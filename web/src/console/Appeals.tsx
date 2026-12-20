@@ -316,8 +316,22 @@ function valid(v: unknown): v is Listing {
  *  from `useInFlight` disarms both the hold and confirm paths together. */
 const SAME_POINT_RADIUS_PX = 24
 const REFLOW_MOVE_PX = 8
+const TOUCH_FUZZ_PX = 12
 
 type ScreenPoint = { x: number; y: number }
+type ViewportRect = { left: number; top: number; right: number; bottom: number }
+type DisplacedFieldGuard = {
+  rects: ViewportRect[]
+  scrollY: number
+  refused: boolean
+  outsideAnchor: ScreenPoint | null
+}
+type ConfirmPointerAct = {
+  pointerId: number | null
+  pointerType: string
+  blocked: boolean
+  endedAt: number | null
+}
 
 function hasPointCoords(ev: { clientX?: number; clientY?: number }): boolean {
   const x = typeof ev.clientX === 'number' ? ev.clientX : 0
@@ -329,17 +343,65 @@ function isNearPoint(a: ScreenPoint, b: ScreenPoint, radius: number): boolean {
   return Math.hypot(a.x - b.x, a.y - b.y) <= radius
 }
 
-function isInsideElement(el: HTMLElement | null, ev: Event): boolean {
+function readRect(el: HTMLElement | null): ViewportRect | null {
+  if (!el) return null
+  const r = el.getBoundingClientRect()
+  if (r.width <= 0 && r.height <= 0) return null
+  return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
+}
+
+function isPointInRect(pt: ScreenPoint, r: ViewportRect, pad = 0): boolean {
+  return pt.x >= r.left - pad
+    && pt.x <= r.right + pad
+    && pt.y >= r.top - pad
+    && pt.y <= r.bottom + pad
+}
+
+function rectsOverlap(a: ViewportRect, b: ViewportRect, pad = 0): boolean {
+  return a.left - pad <= b.right
+    && a.right + pad >= b.left
+    && a.top - pad <= b.bottom
+    && a.bottom + pad >= b.top
+}
+
+function snapshotPriorFieldRects(btn: HTMLElement | null): ViewportRect[] {
+  const act = btn?.closest('.escact')
+  if (!act) return []
+  const rects: ViewportRect[] = []
+  for (const el of act.querySelectorAll<HTMLElement>('input.reasonin, textarea.reasonin')) {
+    const r = readRect(el)
+    if (r) rects.push(r)
+  }
+  return rects
+}
+
+function focusWithoutDisplacing(el: HTMLElement | null) {
+  if (!el) return
+  const scope = el.closest('.escact') || el
+  const r = scope.getBoundingClientRect()
+  const inView = (r.width <= 0 && r.height <= 0)
+    || (r.bottom > 0 && r.top < (window.innerHeight || 1))
+  if (inView) {
+    el.focus({ preventScroll: true })
+  } else {
+    el.focus()
+  }
+}
+
+function isConfirmPointerActLive(act: ConfirmPointerAct | null, now: number): boolean {
+  if (!act) return false
+  if (act.endedAt === null) return true
+  return now - act.endedAt <= CANCEL_DRAIN_MS
+}
+
+function isInsideElement(el: HTMLElement | null, ev: Event, pad = 0): boolean {
   if (!el || !(ev.target instanceof Node) || !el.contains(ev.target)) return false
   if ('clientX' in ev && 'clientY' in ev) {
     const ptEv = ev as PointerEvent | MouseEvent
     if (hasPointCoords(ptEv)) {
-      const r = el.getBoundingClientRect()
-      if (r.width > 0 || r.height > 0) {
-        return ptEv.clientX >= r.left
-          && ptEv.clientX <= r.right
-          && ptEv.clientY >= r.top
-          && ptEv.clientY <= r.bottom
+      const r = readRect(el)
+      if (r) {
+        return isPointInRect({ x: ptEv.clientX, y: ptEv.clientY }, r, pad)
       }
     }
   }
@@ -364,6 +426,8 @@ function HoldToSign({
   sending,
   draftKey,
   settleSignal = 0,
+  displacedGuards,
+  guardKey,
   label,
   small,
   weight,
@@ -376,6 +440,8 @@ function HoldToSign({
   sending: boolean
   draftKey?: string
   settleSignal?: number
+  displacedGuards?: Map<string, DisplacedFieldGuard>
+  guardKey?: string
   label: string
   small: string
   weight: string
@@ -388,6 +454,7 @@ function HoldToSign({
   const [holding, setHolding] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const activeHoldCleanupRef = useRef<(() => void) | null>(null)
   const completedClickUntil = useRef(0)
   const completedPointerPendingRelease = useRef(false)
   const completedPointerId = useRef<number | null>(null)
@@ -416,13 +483,13 @@ function HoldToSign({
   const lastEffectSettle = useRef(settleSignal)
   const lastHoldTapPointRef = useRef<ScreenPoint | null>(null)
   const openTapPointRef = useRef<ScreenPoint | null>(null)
-  const lastAimPointRef = useRef<ScreenPoint | null>(null)
+  const lastMousePointRef = useRef<ScreenPoint | null>(null)
   const reflowAnchorPointRef = useRef<ScreenPoint | null>(null)
+  const cancelLastRectRef = useRef<ViewportRect | null>(null)
+  const cancelPrevRectRef = useRef<ViewportRect | null>(null)
   const reflowStaleAimRef = useRef(false)
   const confirmReadyAtRef = useRef(0)
-  const confirmPointerDownRef = useRef(false)
-  const confirmPointerBlockedRef = useRef(false)
-  const confirmPointerIdRef = useRef<number | null>(null)
+  const confirmPointerActRef = useRef<ConfirmPointerAct | null>(null)
   readyRef.current = ready
   sendingRef.current = sending
   onCommitRef.current = onCommit
@@ -476,7 +543,8 @@ function HoldToSign({
       }
       // Order B: refusal re-enabled the button before finger lifted -> arm bounded
       // trailing-click suppression at actual release time so compat click is drained.
-      if (isInsideElement(btn, ev)) {
+      const pad = ev.pointerType === 'touch' ? TOUCH_FUZZ_PX : 0
+      if (isInsideElement(btn, ev, pad)) {
         completedClickUntil.current = Date.now() + CANCEL_DRAIN_MS
       } else {
         completedClickUntil.current = 0
@@ -507,6 +575,8 @@ function HoldToSign({
   const stop = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null
+    activeHoldCleanupRef.current?.()
+    activeHoldCleanupRef.current = null
     pointerHold.current = false
     activePointerId.current = null
     holdStartedAt.current = 0
@@ -569,11 +639,11 @@ function HoldToSign({
     const at = document.activeElement
     if (at && at !== document.body && at !== stepRef.current) return
     if (control.current && !control.current.disabled) {
-      control.current.focus()
+      focusWithoutDisplacing(control.current)
       return
     }
     const refusal = control.current?.closest('.escact')?.querySelector<HTMLElement>('p.refused[tabindex="-1"]')
-    refusal?.focus()
+    focusWithoutDisplacing(refusal || null)
   }, [])
 
   useEffect(() => () => {
@@ -624,9 +694,7 @@ function HoldToSign({
     }
   }, [settleSignal, abortHold])
   const clearConfirmPointerState = useCallback(() => {
-    confirmPointerDownRef.current = false
-    confirmPointerBlockedRef.current = false
-    confirmPointerIdRef.current = null
+    confirmPointerActRef.current = null
   }, [])
 
   const matchesConfirmPointer = useCallback((ev: {
@@ -637,64 +705,121 @@ function HoldToSign({
     nativeEvent?: { isTrusted?: boolean }
   }) => {
     if (isSecondaryPointer(ev)) return false
-    if (confirmPointerIdRef.current !== null && typeof ev.pointerId === 'number') {
-      return ev.pointerId === confirmPointerIdRef.current
+    const act = confirmPointerActRef.current
+    if (act && act.pointerId !== null && typeof ev.pointerId === 'number') {
+      return ev.pointerId === act.pointerId
     }
     return true
   }, [])
 
   useEffect(() => {
+    if (sending || !ready) clearConfirmPointerState()
+  }, [sending, ready, clearConfirmPointerState])
+
+  useEffect(() => {
+    if (!displacedGuards || !guardKey) return
+    const onDisplacedMove = (ev: PointerEvent) => {
+      const guard = displacedGuards.get(guardKey)
+      if (!guard || !guard.refused || guard.rects.length === 0) return
+      if (isSecondaryPointer(ev) || ev.pointerType === 'touch' || !hasPointCoords(ev)) return
+      const pt: ScreenPoint = { x: ev.clientX, y: ev.clientY }
+      const insideAny = guard.rects.some((r) => isPointInRect(pt, r, TOUCH_FUZZ_PX))
+      if (insideAny) {
+        guard.outsideAnchor = null
+        return
+      }
+      if (!guard.outsideAnchor) {
+        guard.outsideAnchor = pt
+      } else if (!isNearPoint(pt, guard.outsideAnchor, REFLOW_MOVE_PX)) {
+        displacedGuards.delete(guardKey)
+      }
+    }
+    window.addEventListener('pointermove', onDisplacedMove, { passive: true })
+    return () => {
+      window.removeEventListener('pointermove', onDisplacedMove)
+    }
+  }, [displacedGuards, guardKey])
+
+  useEffect(() => {
     if (!confirming) return
     stepRef.current?.focus()
+    cancelLastRectRef.current = readRect(cancelBtnRef.current)
     const armSettle = () => {
       confirmReadyAtRef.current = Math.max(confirmReadyAtRef.current, Date.now() + CANCEL_DRAIN_MS)
     }
     const armReflow = () => {
       armSettle()
       reflowStaleAimRef.current = true
-      reflowAnchorPointRef.current = lastAimPointRef.current
+      reflowAnchorPointRef.current = lastMousePointRef.current
+      if (cancelLastRectRef.current) {
+        cancelPrevRectRef.current = cancelLastRectRef.current
+      }
+      const freshCancel = readRect(cancelBtnRef.current)
+      if (freshCancel) cancelLastRectRef.current = freshCancel
     }
     const onScroll = () => {
       armSettle()
       if (cancelBtnRef.current && document.activeElement === cancelBtnRef.current) {
-        reflowStaleAimRef.current = true
-        reflowAnchorPointRef.current = lastAimPointRef.current
+        armReflow()
+      } else {
+        const freshCancel = readRect(cancelBtnRef.current)
+        if (freshCancel) cancelLastRectRef.current = freshCancel
       }
     }
     const onPointerMove = (ev: PointerEvent) => {
       if (isSecondaryPointer(ev) || !hasPointCoords(ev)) return
       const pt: ScreenPoint = { x: ev.clientX, y: ev.clientY }
-      lastAimPointRef.current = pt
-      if (openTapPointRef.current && !isNearPoint(pt, openTapPointRef.current, SAME_POINT_RADIUS_PX)) {
+      const isNonTouch = ev.pointerType !== 'touch'
+      if (isNonTouch) {
+        lastMousePointRef.current = pt
+      }
+      const inFormerCancel = cancelPrevRectRef.current !== null
+        && isPointInRect(pt, cancelPrevRectRef.current, TOUCH_FUZZ_PX)
+      if (
+        openTapPointRef.current
+        && !isNearPoint(pt, openTapPointRef.current, SAME_POINT_RADIUS_PX)
+        && !inFormerCancel
+      ) {
         openTapPointRef.current = null
       }
-      if (reflowStaleAimRef.current) {
+      if (reflowStaleAimRef.current && isNonTouch) {
         if (!reflowAnchorPointRef.current) {
           reflowAnchorPointRef.current = pt
-        } else if (!isNearPoint(pt, reflowAnchorPointRef.current, REFLOW_MOVE_PX)) {
+        } else if (
+          !isNearPoint(pt, reflowAnchorPointRef.current, REFLOW_MOVE_PX)
+          && !inFormerCancel
+        ) {
           reflowStaleAimRef.current = false
           reflowAnchorPointRef.current = null
+          cancelPrevRectRef.current = null
         }
       }
     }
     const onWindowPointerUp = (ev: PointerEvent) => {
-      if (!confirmPointerDownRef.current && !confirmPointerBlockedRef.current) return
+      const act = confirmPointerActRef.current
+      if (!act || act.endedAt !== null) return
       if (!matchesConfirmPointer(ev)) return
-      if (!isInsideElement(confirmBtnRef.current, ev)) {
+      const pad = ev.pointerType === 'touch' ? TOUCH_FUZZ_PX : 0
+      if (!isInsideElement(confirmBtnRef.current, ev, pad)) {
         clearConfirmPointerState()
+      } else {
+        act.endedAt = Date.now()
       }
     }
     const onWindowPointerCancel = (ev: PointerEvent) => {
-      if (!confirmPointerDownRef.current && !confirmPointerBlockedRef.current) return
+      const act = confirmPointerActRef.current
+      if (!act) return
       if (!matchesConfirmPointer(ev)) return
       clearConfirmPointerState()
     }
     const onWindowMouseUp = (ev: MouseEvent) => {
       if (ev.button !== 0) return
-      if (!confirmPointerDownRef.current && !confirmPointerBlockedRef.current) return
-      if (confirmPointerIdRef.current !== null) return
+      const act = confirmPointerActRef.current
+      if (!act || act.pointerId !== null || act.endedAt !== null) return
       if (!isInsideElement(confirmBtnRef.current, ev)) {
         clearConfirmPointerState()
+      } else {
+        act.endedAt = Date.now()
       }
     }
     const onWindowBlur = () => {
@@ -753,6 +878,39 @@ function HoldToSign({
     focusControlOrRefusal()
   }, [confirming, sending, focusControlOrRefusal])
 
+  function snapshotDisplacedFields() {
+    if (!displacedGuards || !guardKey) return
+    const rects = snapshotPriorFieldRects(control.current)
+    if (rects.length > 0) {
+      displacedGuards.set(guardKey, {
+        rects,
+        scrollY: typeof window.scrollY === 'number' ? window.scrollY : 0,
+        refused: false,
+        outsideAnchor: null,
+      })
+    }
+  }
+
+  function isBlockedByDisplacedField(ev: { clientX?: number; clientY?: number }): boolean {
+    if (!displacedGuards || !guardKey) return false
+    const guard = displacedGuards.get(guardKey)
+    if (!guard || !guard.refused || guard.rects.length === 0) return false
+    if (!hasPointCoords(ev)) return false
+    const pt: ScreenPoint = {
+      x: typeof ev.clientX === 'number' ? ev.clientX : 0,
+      y: typeof ev.clientY === 'number' ? ev.clientY : 0,
+    }
+    const holdRect = readRect(control.current)
+    const curScrollY = typeof window.scrollY === 'number' ? window.scrollY : 0
+    const scrolled = Math.abs(curScrollY - guard.scrollY) > 0.5
+    const overlaps = holdRect !== null
+      && guard.rects.some((r) => rectsOverlap(holdRect, r, TOUCH_FUZZ_PX))
+    if (!scrolled && !overlaps) return false
+    if (guard.rects.some((r) => isPointInRect(pt, r, TOUCH_FUZZ_PX))) return true
+    displacedGuards.delete(guardKey)
+    return false
+  }
+
   const commit = async () => {
     const wasPointer = pointerHold.current
     const pointerId = activePointerId.current
@@ -767,6 +925,8 @@ function HoldToSign({
       return
     }
     if (!readyRef.current || sendingRef.current || inFlightRef.current) return
+    setConfirming(false)
+    snapshotDisplacedFields()
     const at = document.activeElement
     const act = control.current?.closest('.escact')
     const hadFocus = !at || at === document.body || at === control.current || Boolean(act && act.contains(at))
@@ -804,15 +964,63 @@ function HoldToSign({
     startedSettleSignalRef.current = settleSignalRef.current
     setHolding(true)
     timer.current = setTimeout(commit, HOLD_MS)
+    const onHoldWindowBlur = () => abortHold(false, true)
+    const onHoldVisibilityChange = () => {
+      if (document.hidden) abortHold(false, true)
+    }
+    window.addEventListener('blur', onHoldWindowBlur)
+    document.addEventListener('visibilitychange', onHoldVisibilityChange)
+    if (fromPointer) {
+      const onHoldPointerUp = (ev: PointerEvent) => {
+        if (timer.current === null || !pointerHold.current) return
+        if (isSecondaryPointer(ev) || ignorePointerEvent(ev)) return
+        const pad = ev.pointerType === 'touch' ? TOUCH_FUZZ_PX : 0
+        if (!isInsideElement(control.current, ev, pad)) {
+          abortHold(false, true)
+        }
+      }
+      const onHoldPointerCancel = (ev: PointerEvent) => {
+        if (timer.current === null || !pointerHold.current) return
+        if (isSecondaryPointer(ev) || ignorePointerEvent(ev)) return
+        abortHold(false, true)
+      }
+      const onHoldPointerMove = (ev: PointerEvent) => {
+        if (timer.current === null || !pointerHold.current) return
+        if (isSecondaryPointer(ev) || ignorePointerEvent(ev) || !hasPointCoords(ev)) return
+        const r = readRect(control.current)
+        if (!r) return
+        if (!isPointInRect({ x: ev.clientX, y: ev.clientY }, r, TOUCH_FUZZ_PX)) {
+          abortHold(false, true)
+        }
+      }
+      window.addEventListener('pointerup', onHoldPointerUp, true)
+      window.addEventListener('pointercancel', onHoldPointerCancel, true)
+      window.addEventListener('pointermove', onHoldPointerMove, { capture: true, passive: true })
+      activeHoldCleanupRef.current = () => {
+        window.removeEventListener('blur', onHoldWindowBlur)
+        document.removeEventListener('visibilitychange', onHoldVisibilityChange)
+        window.removeEventListener('pointerup', onHoldPointerUp, true)
+        window.removeEventListener('pointercancel', onHoldPointerCancel, true)
+        window.removeEventListener('pointermove', onHoldPointerMove, { capture: true })
+      }
+    } else {
+      activeHoldCleanupRef.current = () => {
+        window.removeEventListener('blur', onHoldWindowBlur)
+        document.removeEventListener('visibilitychange', onHoldVisibilityChange)
+      }
+    }
   }
 
   function openStep(openPoint: ScreenPoint | null = null) {
     if (!ready || confirming || sending || inFlightRef.current) return
+    if (timer.current !== null) stop()
     confirmReadyAtRef.current = Date.now() + CANCEL_DRAIN_MS
     openTapPointRef.current = openPoint
-    lastAimPointRef.current = openPoint
+    lastMousePointRef.current = null
     reflowStaleAimRef.current = false
     reflowAnchorPointRef.current = null
+    cancelLastRectRef.current = null
+    cancelPrevRectRef.current = null
     clearConfirmPointerState()
     staleConfirmRef.current = false
     stepDraftKeyRef.current = draftKeyRef.current
@@ -824,8 +1032,11 @@ function HoldToSign({
     if (sendingRef.current || inFlightRef.current) return
     staleConfirmRef.current = false
     openTapPointRef.current = null
+    lastMousePointRef.current = null
     reflowStaleAimRef.current = false
     reflowAnchorPointRef.current = null
+    cancelLastRectRef.current = null
+    cancelPrevRectRef.current = null
     clearConfirmPointerState()
     if (dismissed) {
       control.current?.focus()
@@ -833,31 +1044,39 @@ function HoldToSign({
     setConfirming(false)
   }
 
-  function shouldBlockConfirmPointer(ev: { clientX?: number; clientY?: number }): boolean {
+  function shouldBlockConfirmPointer(
+    ev: { clientX?: number; clientY?: number; pointerType?: string },
+    pointerTypeOverride?: string,
+  ): boolean {
     if (Date.now() < confirmReadyAtRef.current) return true
-    if (reflowStaleAimRef.current) return true
-    if (
-      openTapPointRef.current
-      && hasPointCoords(ev)
-      && isNearPoint(
-        {
-          x: typeof ev.clientX === 'number' ? ev.clientX : 0,
-          y: typeof ev.clientY === 'number' ? ev.clientY : 0,
-        },
-        openTapPointRef.current,
-        SAME_POINT_RADIUS_PX,
-      )
-    ) {
+    const hasCoords = hasPointCoords(ev)
+    const pt: ScreenPoint = {
+      x: typeof ev.clientX === 'number' ? ev.clientX : 0,
+      y: typeof ev.clientY === 'number' ? ev.clientY : 0,
+    }
+    if (openTapPointRef.current && hasCoords && isNearPoint(pt, openTapPointRef.current, SAME_POINT_RADIUS_PX)) {
+      return true
+    }
+    if (cancelPrevRectRef.current && hasCoords && isPointInRect(pt, cancelPrevRectRef.current, TOUCH_FUZZ_PX)) {
+      return true
+    }
+    if (reflowStaleAimRef.current) {
+      const pType = pointerTypeOverride || ev.pointerType || ''
+      if (pType === 'touch' && hasCoords && cancelPrevRectRef.current !== null) {
+        reflowStaleAimRef.current = false
+        reflowAnchorPointRef.current = null
+        cancelPrevRectRef.current = null
+        return false
+      }
       return true
     }
     return false
   }
 
   function consumeBlockedConfirmPointer() {
+    // Extend settle window only; NEVER infer re-selection by clearing
+    // openTapPointRef, reflowStaleAimRef, or cancelPrevRectRef on a blocked tap.
     confirmReadyAtRef.current = Math.max(confirmReadyAtRef.current, Date.now() + CANCEL_DRAIN_MS)
-    openTapPointRef.current = null
-    reflowStaleAimRef.current = false
-    reflowAnchorPointRef.current = null
   }
 
   async function confirm() {
@@ -870,6 +1089,7 @@ function HoldToSign({
     ) {
       return
     }
+    snapshotDisplacedFields()
     const hadFocus = Boolean(stepRef.current?.contains(document.activeElement))
     inFlightRef.current = true
     try {
@@ -900,6 +1120,10 @@ function HoldToSign({
         aria-describedby={describedBy}
         onPointerDown={(ev) => {
           if (ev.button !== 0 || ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey || isSecondaryPointer(ev)) return
+          if (isBlockedByDisplacedField(ev)) {
+            ev.preventDefault()
+            return
+          }
           if (hasPointCoords(ev)) {
             lastHoldTapPointRef.current = { x: ev.clientX, y: ev.clientY }
           }
@@ -917,6 +1141,14 @@ function HoldToSign({
         onContextMenu={cancelInterrupt}
         onClick={(ev) => {
           if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return
+          if (hasPointCoords(ev)) {
+            if (isBlockedByDisplacedField(ev)) {
+              lastHoldTapPointRef.current = null
+              return
+            }
+          } else if (displacedGuards && guardKey) {
+            displacedGuards.delete(guardKey)
+          }
           const now = Date.now()
           if (completedPointerPendingRelease.current) {
             const leftBeforeClick = leftWhileCompletedRef.current
@@ -948,6 +1180,7 @@ function HoldToSign({
             && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey
           ) {
             ev.preventDefault()
+            if (displacedGuards && guardKey) displacedGuards.delete(guardKey)
             lastHoldTapPointRef.current = null
             if (!ev.repeat) openStep(null)
           }
@@ -956,6 +1189,7 @@ function HoldToSign({
             && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey
           ) {
             ev.preventDefault()
+            if (displacedGuards && guardKey) displacedGuards.delete(guardKey)
             if (!ev.repeat) start(false)
           }
         }}
@@ -1004,43 +1238,65 @@ function HoldToSign({
             aria-describedby={named.description}
             disabled={!ready || sending}
             onPointerDown={(ev) => {
-              if (ev.button !== 0 || isSecondaryPointer(ev)) return
-              confirmPointerDownRef.current = true
-              confirmPointerIdRef.current = typeof ev.pointerId === 'number' ? ev.pointerId : null
-              if (shouldBlockConfirmPointer(ev)) {
+              if (ev.button !== 0 || ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey || isSecondaryPointer(ev)) return
+              const blocked = shouldBlockConfirmPointer(ev)
+              if (blocked) {
                 ev.preventDefault()
-                confirmPointerBlockedRef.current = true
                 consumeBlockedConfirmPointer()
-              } else {
-                confirmPointerBlockedRef.current = false
+              }
+              confirmPointerActRef.current = {
+                pointerId: typeof ev.pointerId === 'number' ? ev.pointerId : null,
+                pointerType: ev.pointerType || '',
+                blocked,
+                endedAt: null,
               }
             }}
             onMouseDown={(ev) => {
-              if (ev.button !== 0) return
-              if (confirmPointerBlockedRef.current || shouldBlockConfirmPointer(ev)) {
+              if (ev.button !== 0 || ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return
+              const now = Date.now()
+              const act = confirmPointerActRef.current
+              if (isConfirmPointerActLive(act, now)) {
+                if (act && act.blocked) ev.preventDefault()
+                return
+              }
+              const blocked = shouldBlockConfirmPointer(ev, 'mouse')
+              if (blocked) {
                 ev.preventDefault()
-                confirmPointerBlockedRef.current = true
                 consumeBlockedConfirmPointer()
+              }
+              confirmPointerActRef.current = {
+                pointerId: null,
+                pointerType: 'mouse',
+                blocked,
+                endedAt: null,
               }
             }}
             onPointerCancel={(ev) => {
               if (!matchesConfirmPointer(ev)) return
               clearConfirmPointerState()
             }}
+            onContextMenu={() => {
+              clearConfirmPointerState()
+            }}
             onFocus={() => {
-              if (confirmPointerDownRef.current || confirmPointerBlockedRef.current) return
+              const now = Date.now()
+              if (isConfirmPointerActLive(confirmPointerActRef.current, now)) return
+              clearConfirmPointerState()
               openTapPointRef.current = null
               reflowStaleAimRef.current = false
               reflowAnchorPointRef.current = null
+              cancelPrevRectRef.current = null
               confirmReadyAtRef.current = 0
             }}
             onClick={(ev) => {
-              const hadPointerDown = confirmPointerDownRef.current
-              const wasBlocked = confirmPointerBlockedRef.current
+              if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return
+              const now = Date.now()
+              const act = confirmPointerActRef.current
+              const liveAct = isConfirmPointerActLive(act, now) ? act : null
               clearConfirmPointerState()
-              if (wasBlocked) return
-              const isPointerClick = hadPointerDown || hasPointCoords(ev)
-              if (isPointerClick && shouldBlockConfirmPointer(ev)) {
+              if (liveAct && liveAct.blocked) return
+              const isPointerClick = liveAct !== null || hasPointCoords(ev)
+              if (isPointerClick && shouldBlockConfirmPointer(ev, liveAct ? liveAct.pointerType : undefined)) {
                 consumeBlockedConfirmPointer()
                 return
               }
@@ -1054,6 +1310,14 @@ function HoldToSign({
             ref={cancelBtnRef}
             className="quiet"
             disabled={sending}
+            onFocus={() => {
+              const r = readRect(cancelBtnRef.current)
+              if (r) cancelLastRectRef.current = r
+            }}
+            onPointerEnter={() => {
+              const r = readRect(cancelBtnRef.current)
+              if (r) cancelLastRectRef.current = r
+            }}
             onClick={() => { if (!sendingRef.current && !inFlightRef.current) close(true) }}
           >
             {CANCEL}
@@ -1069,6 +1333,7 @@ function AnswerAct({
   seat,
   fallbackRefusal,
   keptPolicySlots,
+  displacedGuards,
   onActed,
   onStale,
   onEdit,
@@ -1078,6 +1343,7 @@ function AnswerAct({
   seat: Seat
   fallbackRefusal: string | null
   keptPolicySlots: Set<string>
+  displacedGuards: Map<string, DisplacedFieldGuard>
   onActed: (appealId: string, said: string) => void
   onStale: (appealId: string, kind: ActKind, said: string, authAtEpoch?: number) => void
   onEdit: () => void
@@ -1148,10 +1414,13 @@ function AnswerAct({
         (s) => { status = s },
       )
       keptPolicySlots.delete(a.appeal_id)
+      displacedGuards.delete(a.appeal_id)
       if (policySlotDraft !== '') setPolicySlotDraft('')
       onClearSibling()
       onActed(a.appeal_id, `Answer recorded for appeal ${a.appeal_id}.`)
     } catch (err) {
+      const guard = displacedGuards.get(a.appeal_id)
+      if (guard) guard.refused = true
       const msg = visibleOrFallback(err instanceof Error ? err.message : '', 'the appeal answer was refused')
       const authEpoch = authEpochOf(err)
       setRefused(msg, authEpoch)
@@ -1184,6 +1453,7 @@ function AnswerAct({
         onChange={(ev) => {
           const next = ev.target.value
           const prev = outcome
+          displacedGuards.delete(a.appeal_id)
           setRefused(null)
           onEdit()
           const willKeepPolicy = keepPolicySlot || prev === 'record_expired' || next === 'record_expired'
@@ -1222,6 +1492,7 @@ function AnswerAct({
             aria-describedby={ids.meta}
             onChange={(ev) => {
               if (!needsPolicy) return
+              displacedGuards.delete(a.appeal_id)
               setRefused(null)
               onEdit()
               setPolicy(ev.target.value)
@@ -1242,7 +1513,7 @@ function AnswerAct({
             disabled={sending}
             aria-labelledby={`${ids.who} ${cardsLabelId}`}
             aria-describedby={ids.meta}
-            onChange={(ev) => { setRefused(null); onEdit(); setCards(ev.target.value) }}
+            onChange={(ev) => { displacedGuards.delete(a.appeal_id); setRefused(null); onEdit(); setCards(ev.target.value) }}
           />
         </>
       )}
@@ -1257,7 +1528,7 @@ function AnswerAct({
         disabled={sending}
         aria-labelledby={`${ids.who} ${reasonLabelId}`}
         aria-describedby={ids.meta}
-        onChange={(ev) => { setRefused(null); onEdit(); setReason(ev.target.value) }}
+        onChange={(ev) => { displacedGuards.delete(a.appeal_id); setRefused(null); onEdit(); setReason(ev.target.value) }}
       />
 
       <HoldToSign
@@ -1265,6 +1536,8 @@ function AnswerAct({
         sending={sending}
         draftKey={`${outcome}\u0000${policy}\u0000${cards}\u0000${reason}`}
         settleSignal={effectiveSettleSignal}
+        displacedGuards={displacedGuards}
+        guardKey={a.appeal_id}
         label="Hold to record this answer"
         small={`answered by ${by(seat)} · reason required · sealed`}
         weight={WEIGHT.answer}
@@ -1294,6 +1567,7 @@ function TakeOverAct({
   a,
   seat,
   fallbackRefusal,
+  displacedGuards,
   onActed,
   onStale,
   onEdit,
@@ -1302,6 +1576,7 @@ function TakeOverAct({
   a: OpenAppeal
   seat: Seat
   fallbackRefusal: string | null
+  displacedGuards: Map<string, DisplacedFieldGuard>
   onActed: (appealId: string, said: string) => void
   onStale: (appealId: string, kind: ActKind, said: string, authAtEpoch?: number) => void
   onEdit: () => void
@@ -1328,9 +1603,12 @@ function TakeOverAct({
         answer,
         (s) => { status = s },
       )
+      displacedGuards.delete(a.appeal_id)
       onClearSibling()
       onActed(a.appeal_id, `Took over appeal ${a.appeal_id}.`)
     } catch (err) {
+      const guard = displacedGuards.get(a.appeal_id)
+      if (guard) guard.refused = true
       const msg = visibleOrFallback(err instanceof Error ? err.message : '', 'taking this appeal over was refused')
       const authEpoch = authEpochOf(err)
       setRefused(msg, authEpoch)
@@ -1353,13 +1631,15 @@ function TakeOverAct({
         disabled={sending}
         aria-labelledby={`${ids.who} ${reasonLabelId}`}
         aria-describedby={ids.meta}
-        onChange={(ev) => { setRefused(null); onEdit(); setReason(ev.target.value) }}
+        onChange={(ev) => { displacedGuards.delete(a.appeal_id); setRefused(null); onEdit(); setReason(ev.target.value) }}
       />
 
       <HoldToSign
         ready={ready}
         sending={sending}
         draftKey={reason}
+        displacedGuards={displacedGuards}
+        guardKey={a.appeal_id}
         label="Hold to take over this appeal"
         small={`taken over by ${by(seat)} · reason required · sealed`}
         weight={WEIGHT.takeOver}
@@ -1387,6 +1667,7 @@ function AppealRow({
   now,
   staleNotice,
   keptPolicySlots,
+  displacedGuards,
   onActed,
   onStale,
   onEdit,
@@ -1396,6 +1677,7 @@ function AppealRow({
   now: () => number
   staleNotice: { act: ActKind; message: string } | null
   keptPolicySlots: Set<string>
+  displacedGuards: Map<string, DisplacedFieldGuard>
   onActed: (appealId: string, said: string) => void
   onStale: (appealId: string, kind: ActKind, said: string, authAtEpoch?: number) => void
   onEdit: (appealId: string) => void
@@ -1512,6 +1794,7 @@ function AppealRow({
           seat={seat}
           fallbackRefusal={staleNotice?.act === 'answer' ? staleNotice.message : null}
           keptPolicySlots={keptPolicySlots}
+          displacedGuards={displacedGuards}
           onActed={onActed}
           onStale={onStale}
           onEdit={editThisRow}
@@ -1523,6 +1806,7 @@ function AppealRow({
           a={a}
           seat={seat}
           fallbackRefusal={staleNotice?.act === 'take-over' ? staleNotice.message : null}
+          displacedGuards={displacedGuards}
           onActed={onActed}
           onStale={onStale}
           onEdit={editThisRow}
@@ -1547,6 +1831,7 @@ export function Appeals({
   )
   const presentedRef = useRef<Map<string, string>>(new Map())
   const keptPolicySlotsRef = useRef<Set<string>>(new Set())
+  const displacedGuardsRef = useRef<Map<string, DisplacedFieldGuard>>(new Map())
   const [acted, markActed] = useActed('appeals')
   const sectionRef = useRef<HTMLElement | null>(null)
   const status = useRef<HTMLParagraphElement | null>(null)
@@ -1645,6 +1930,7 @@ export function Appeals({
       prevSeat.current = seatHandle
       reqSeq.current += 1
       keptPolicySlotsRef.current.clear()
+      displacedGuardsRef.current.clear()
       setListing(null)
       clearAllNotices()
     }
@@ -1709,7 +1995,7 @@ export function Appeals({
         : undefined
       const rowRefusal = matchedRefusal || refusals[0]
       if (rowRefusal) {
-        rowRefusal.focus()
+        focusWithoutDisplacing(rowRefusal)
       } else if (calmRef.current) {
         calmRef.current.focus()
       } else if (listHeadingRef.current) {
@@ -1738,6 +2024,7 @@ export function Appeals({
 
   const handleActed = useCallback((appealId: string, message: string) => {
     keptPolicySlotsRef.current.delete(appealId)
+    displacedGuardsRef.current.delete(appealId)
     updateNotices((prev) => {
       const next = cloneNotices(prev)
       next[appealId] = { kind: 'acted', message }
@@ -1805,6 +2092,7 @@ export function Appeals({
                 now={now}
                 staleNotice={staleNotice}
                 keptPolicySlots={keptPolicySlotsRef.current}
+                displacedGuards={displacedGuardsRef.current}
                 onActed={handleActed}
                 onStale={handleStale}
                 onEdit={clearNoticeFor}

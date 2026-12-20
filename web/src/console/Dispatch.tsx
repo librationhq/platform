@@ -239,6 +239,87 @@ const assignmentNamed = (id: string, act: string): Named => ({
  *  fill face, the `.fill small` accountability line naming the human, the
  *  weight-note beside it. One local component so a second dialect of the
  *  hold is impossible on this surface by construction. */
+const TOUCH_FUZZ_PX = 12
+const REFLOW_MOVE_PX = 8
+
+type ScreenPoint = { x: number; y: number }
+type ViewportRect = { left: number; top: number; right: number; bottom: number }
+type DisplacedFieldGuard = {
+  rects: ViewportRect[]
+  scrollY: number
+  refused: boolean
+  outsideAnchor: ScreenPoint | null
+}
+
+function hasPointCoords(ev: { clientX?: number; clientY?: number }): boolean {
+  const x = typeof ev.clientX === 'number' ? ev.clientX : 0
+  const y = typeof ev.clientY === 'number' ? ev.clientY : 0
+  return x !== 0 || y !== 0
+}
+
+function isNearPoint(a: ScreenPoint, b: ScreenPoint, radius: number): boolean {
+  return Math.hypot(a.x - b.x, a.y - b.y) <= radius
+}
+
+function readRect(el: HTMLElement | null): ViewportRect | null {
+  if (!el) return null
+  const r = el.getBoundingClientRect()
+  if (r.width <= 0 && r.height <= 0) return null
+  return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
+}
+
+function isPointInRect(pt: ScreenPoint, r: ViewportRect, pad = 0): boolean {
+  return pt.x >= r.left - pad
+    && pt.x <= r.right + pad
+    && pt.y >= r.top - pad
+    && pt.y <= r.bottom + pad
+}
+
+function rectsOverlap(a: ViewportRect, b: ViewportRect, pad = 0): boolean {
+  return a.left - pad <= b.right
+    && a.right + pad >= b.left
+    && a.top - pad <= b.bottom
+    && a.bottom + pad >= b.top
+}
+
+function snapshotPriorFieldRects(btn: HTMLElement | null): ViewportRect[] {
+  const act = btn?.closest('.escact')
+  if (!act) return []
+  const rects: ViewportRect[] = []
+  for (const el of act.querySelectorAll<HTMLElement>('input.reasonin, textarea.reasonin')) {
+    const r = readRect(el)
+    if (r) rects.push(r)
+  }
+  return rects
+}
+
+function isInsideElement(el: HTMLElement | null, ev: Event, pad = 0): boolean {
+  if (!el || !(ev.target instanceof Node) || !el.contains(ev.target)) return false
+  if ('clientX' in ev && 'clientY' in ev) {
+    const ptEv = ev as PointerEvent | MouseEvent
+    if (hasPointCoords(ptEv)) {
+      const r = readRect(el)
+      if (r) {
+        return isPointInRect({ x: ptEv.clientX, y: ptEv.clientY }, r, pad)
+      }
+    }
+  }
+  return true
+}
+
+function focusWithoutDisplacing(el: HTMLElement | null) {
+  if (!el) return
+  const scope = el.closest('.escact') || el
+  const r = scope.getBoundingClientRect()
+  const inView = (r.width <= 0 && r.height <= 0)
+    || (r.bottom > 0 && r.top < (window.innerHeight || 1))
+  if (inView) {
+    el.focus({ preventScroll: true })
+  } else {
+    el.focus()
+  }
+}
+
 function isSecondaryPointer(ev: {
   isPrimary?: boolean
   isTrusted?: boolean
@@ -253,12 +334,16 @@ function isSecondaryPointer(ev: {
 }
 
 function HoldToSign(
-  { ready, draftKey, settleSignal = 0, label, small, weightId, named, onCommit, children }:
-  { ready: boolean; draftKey?: string; settleSignal?: number; label: string; small: string
-    weightId: string; named?: Named; onCommit: () => void; children: React.ReactNode },
+  { ready, draftKey, settleSignal = 0, displacedGuards, guardKey, label, small, weightId, named, onCommit, children }:
+  { ready: boolean; draftKey?: string; settleSignal?: number
+    displacedGuards?: Map<string, DisplacedFieldGuard>; guardKey?: string
+    label: string; small: string; weightId: string; named?: Named
+    onCommit: () => void; children: React.ReactNode },
 ) {
   const [holding, setHolding] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const activeHoldCleanupRef = useRef<(() => void) | null>(null)
+  const control = useRef<HTMLButtonElement | null>(null)
   const readyRef = useRef(ready)
   const onCommitRef = useRef(onCommit)
   const draftKeyRef = useRef(draftKey)
@@ -287,6 +372,8 @@ function HoldToSign(
   const stop = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null
+    activeHoldCleanupRef.current?.()
+    activeHoldCleanupRef.current = null
     pointerHold.current = false
     activePointerId.current = null
     setHolding(false)
@@ -310,6 +397,29 @@ function HoldToSign(
 
   useEffect(() => stop, [stop])
   useEffect(() => {
+    if (!displacedGuards || !guardKey) return
+    const onDisplacedMove = (ev: PointerEvent) => {
+      const guard = displacedGuards.get(guardKey)
+      if (!guard || !guard.refused || guard.rects.length === 0) return
+      if (isSecondaryPointer(ev) || ev.pointerType === 'touch' || !hasPointCoords(ev)) return
+      const pt: ScreenPoint = { x: ev.clientX, y: ev.clientY }
+      const insideAny = guard.rects.some((r) => isPointInRect(pt, r, TOUCH_FUZZ_PX))
+      if (insideAny) {
+        guard.outsideAnchor = null
+        return
+      }
+      if (!guard.outsideAnchor) {
+        guard.outsideAnchor = pt
+      } else if (!isNearPoint(pt, guard.outsideAnchor, REFLOW_MOVE_PX)) {
+        displacedGuards.delete(guardKey)
+      }
+    }
+    window.addEventListener('pointermove', onDisplacedMove, { passive: true })
+    return () => {
+      window.removeEventListener('pointermove', onDisplacedMove)
+    }
+  }, [displacedGuards, guardKey])
+  useEffect(() => {
     if (!ready) abortHold()
   }, [ready, abortHold])
   useEffect(() => {
@@ -325,6 +435,26 @@ function HoldToSign(
     }
   }, [settleSignal, abortHold])
 
+  function isBlockedByDisplacedField(ev: { clientX?: number; clientY?: number }): boolean {
+    if (!displacedGuards || !guardKey) return false
+    const guard = displacedGuards.get(guardKey)
+    if (!guard || !guard.refused || guard.rects.length === 0) return false
+    if (!hasPointCoords(ev)) return false
+    const pt: ScreenPoint = {
+      x: typeof ev.clientX === 'number' ? ev.clientX : 0,
+      y: typeof ev.clientY === 'number' ? ev.clientY : 0,
+    }
+    const holdRect = readRect(control.current)
+    const curScrollY = typeof window.scrollY === 'number' ? window.scrollY : 0
+    const scrolled = Math.abs(curScrollY - guard.scrollY) > 0.5
+    const overlaps = holdRect !== null
+      && guard.rects.some((r) => rectsOverlap(holdRect, r, TOUCH_FUZZ_PX))
+    if (!scrolled && !overlaps) return false
+    if (guard.rects.some((r) => isPointInRect(pt, r, TOUCH_FUZZ_PX))) return true
+    displacedGuards.delete(guardKey)
+    return false
+  }
+
   const commit = () => {
     stop()
     if (
@@ -335,6 +465,17 @@ function HoldToSign(
       return
     }
     if (!readyRef.current) return
+    if (displacedGuards && guardKey) {
+      const rects = snapshotPriorFieldRects(control.current)
+      if (rects.length > 0) {
+        displacedGuards.set(guardKey, {
+          rects,
+          scrollY: typeof window.scrollY === 'number' ? window.scrollY : 0,
+          refused: false,
+          outsideAnchor: null,
+        })
+      }
+    }
     onCommitRef.current()
   }
   function start(source: 'pointer' | 'key', pointerId: number | null = null) {
@@ -348,11 +489,57 @@ function HoldToSign(
     startedSettleSignalRef.current = settleSignalRef.current
     setHolding(true)
     timer.current = setTimeout(commit, HOLD_MS)
+    const onHoldWindowBlur = () => abortHold()
+    const onHoldVisibilityChange = () => {
+      if (document.hidden) abortHold()
+    }
+    window.addEventListener('blur', onHoldWindowBlur)
+    document.addEventListener('visibilitychange', onHoldVisibilityChange)
+    if (source === 'pointer') {
+      const onHoldPointerUp = (ev: PointerEvent) => {
+        if (timer.current === null || !pointerHold.current) return
+        if (isSecondaryPointer(ev) || ignorePointerEvent(ev)) return
+        const pad = ev.pointerType === 'touch' ? TOUCH_FUZZ_PX : 0
+        if (!isInsideElement(control.current, ev, pad)) {
+          abortHold()
+        }
+      }
+      const onHoldPointerCancel = (ev: PointerEvent) => {
+        if (timer.current === null || !pointerHold.current) return
+        if (isSecondaryPointer(ev) || ignorePointerEvent(ev)) return
+        abortHold()
+      }
+      const onHoldPointerMove = (ev: PointerEvent) => {
+        if (timer.current === null || !pointerHold.current) return
+        if (isSecondaryPointer(ev) || ignorePointerEvent(ev) || !hasPointCoords(ev)) return
+        const r = readRect(control.current)
+        if (!r) return
+        if (!isPointInRect({ x: ev.clientX, y: ev.clientY }, r, TOUCH_FUZZ_PX)) {
+          abortHold()
+        }
+      }
+      window.addEventListener('pointerup', onHoldPointerUp, true)
+      window.addEventListener('pointercancel', onHoldPointerCancel, true)
+      window.addEventListener('pointermove', onHoldPointerMove, { capture: true, passive: true })
+      activeHoldCleanupRef.current = () => {
+        window.removeEventListener('blur', onHoldWindowBlur)
+        document.removeEventListener('visibilitychange', onHoldVisibilityChange)
+        window.removeEventListener('pointerup', onHoldPointerUp, true)
+        window.removeEventListener('pointercancel', onHoldPointerCancel, true)
+        window.removeEventListener('pointermove', onHoldPointerMove, { capture: true })
+      }
+    } else {
+      activeHoldCleanupRef.current = () => {
+        window.removeEventListener('blur', onHoldWindowBlur)
+        document.removeEventListener('visibilitychange', onHoldVisibilityChange)
+      }
+    }
   }
   return (
     <div className="actrow">
       <button
         type="button"
+        ref={control}
         // a row's hold names its row first (issue 1090); the assign form,
         // which is no row, passes no `named` and stays as it was
         id={named && named.act}
@@ -365,6 +552,10 @@ function HoldToSign(
         // be where the focus was. Enter is swallowed.
         onPointerDown={(ev) => {
           if (ev.button !== 0 || ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey || isSecondaryPointer(ev)) return
+          if (isBlockedByDisplacedField(ev)) {
+            ev.preventDefault()
+            return
+          }
           start('pointer', typeof ev.pointerId === 'number' ? ev.pointerId : null)
         }}
         onPointerUp={(ev) => { if (!ignorePointerEvent(ev)) abortHold() }}
@@ -381,6 +572,7 @@ function HoldToSign(
             && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey
           ) {
             ev.preventDefault()
+            if (displacedGuards && guardKey) displacedGuards.delete(guardKey)
             if (!ev.repeat) start('key')
           }
         }}
@@ -424,7 +616,7 @@ function RefusalNote({ message }: { message: string | null }) {
     const at = document.activeElement
     const act = ref.current.closest('.escact')
     if (!at || at === document.body || (act !== null && act.contains(at))) {
-      ref.current.focus()
+      focusWithoutDisplacing(ref.current)
     }
   }, [message])
   if (!message) return null
@@ -546,8 +738,8 @@ type ManualOutcome = '' | 'attempted' | 'reached' | 'unreachable'
  *  or claims that a wire receipt reached a person. The server derives actor
  *  from the session and refuses a second record or an answered page. */
 function ManualFallbackAct(
-  { p, seat, keptReachedSlots, onActed }:
-  { p: DispatchPage; seat: Seat | null; keptReachedSlots: Set<string>; onActed: () => void },
+  { p, seat, keptReachedSlots, displacedGuards, onActed }:
+  { p: DispatchPage; seat: Seat | null; keptReachedSlots: Set<string>; displacedGuards: Map<string, DisplacedFieldGuard>; onActed: () => void },
 ) {
   // the outcome is kept with the reference; once Reached is selected, the
   // reference slot stays mounted (disabled & cleared) across subsequent
@@ -602,9 +794,12 @@ function ManualFallbackAct(
         : { outcome }
       await post(url, body, 'the manual-path record was refused', answer)
       keptReachedSlots.delete(p.page_id)
+      displacedGuards.delete(p.page_id)
       if (reachedSlotDraft !== '') setReachedSlotDraft('')
       onActed()
     } catch (err) {
+      const guard = displacedGuards.get(p.page_id)
+      if (guard) guard.refused = true
       const msg = visibleOrFallback(err instanceof Error ? err.message : '', 'the manual-path record was refused')
       setRefused(msg, authEpochOf(err))
     }
@@ -638,6 +833,7 @@ function ManualFallbackAct(
             onChange={(ev) => {
               const next = ev.target.value as ManualOutcome
               const prev = outcome
+              displacedGuards.delete(p.page_id)
               setRefused(null)
               const willKeepReached = keepReachedSlot || prev === 'reached' || next === 'reached'
               if (willKeepReached) {
@@ -678,6 +874,7 @@ function ManualFallbackAct(
                 disabled={sending || outcome !== 'reached'}
                 onChange={(ev) => {
                   if (outcome !== 'reached') return
+                  displacedGuards.delete(p.page_id)
                   setRefused(null)
                   setReachedRef(ev.target.value)
                 }}
@@ -688,6 +885,8 @@ function ManualFallbackAct(
             ready={ready}
             draftKey={`${outcome}\u0000${reachedRef}`}
             settleSignal={effectiveSettleSignal}
+            displacedGuards={displacedGuards}
+            guardKey={p.page_id}
             label="Hold to record manual path"
             small={`Record as ${seat.display_name}`}
             weightId={`manual-weight-${p.page_id}`}
@@ -1070,8 +1269,8 @@ function AssignAct(
  *  nothing broke, an answer is owed). Loud is gated on the record's mark,
  *  never on a client clock. */
 function PageRow(
-  { p, seat, keptReachedSlots, onActed }:
-  { p: DispatchPage; seat: Seat | null; keptReachedSlots: Set<string>; onActed: () => void },
+  { p, seat, keptReachedSlots, displacedGuards, onActed }:
+  { p: DispatchPage; seat: Seat | null; keptReachedSlots: Set<string>; displacedGuards: Map<string, DisplacedFieldGuard>; onActed: () => void },
 ) {
   const stale = p.stale_sealed_at !== null
   return (
@@ -1099,7 +1298,7 @@ function PageRow(
       </div>
       <AckPageAct p={p} seat={seat} onActed={onActed} />
       {typeof p.manual_required_at === 'string' &&
-        <ManualFallbackAct p={p} seat={seat} keptReachedSlots={keptReachedSlots} onActed={onActed} />}
+        <ManualFallbackAct p={p} seat={seat} keptReachedSlots={keptReachedSlots} displacedGuards={displacedGuards} onActed={onActed} />}
     </div>
   )
 }
@@ -1196,11 +1395,13 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
   const [data, setData] = useState<OpenDispatch | null>(null)
   const [refused, setRefused] = useState<string | null>(null)
   const keptReachedSlotsRef = useRef<Set<string>>(new Set())
+  const displacedGuardsRef = useRef<Map<string, DisplacedFieldGuard>>(new Map())
   const seatHandle = seat ? seat.handle : null
   const prevSeatRef = useRef<string | null>(seatHandle)
   if (prevSeatRef.current !== seatHandle) {
     prevSeatRef.current = seatHandle
     keptReachedSlotsRef.current.clear()
+    displacedGuardsRef.current.clear()
   }
   // A RE-READ AFTER EVERY ACT, not a local state patch (the siblings'
   // precedent): what the surface then shows is the RECORD's answer to what
@@ -1303,7 +1504,7 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
               + ' unanswered · a named answer is owed'}
           </div>
           {data.pages.map((p) => (
-            <PageRow key={p.page_id} p={p} seat={seat} keptReachedSlots={keptReachedSlotsRef.current} onActed={onActed} />
+            <PageRow key={p.page_id} p={p} seat={seat} keptReachedSlots={keptReachedSlotsRef.current} displacedGuards={displacedGuardsRef.current} onActed={onActed} />
           ))}
         </div>
       )}
