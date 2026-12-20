@@ -642,6 +642,58 @@ class Wave56AFIssue3720Floor1TripwireTest(unittest.TestCase):
             with self.subTest(benign=benign):
                 self.assertFalse(tripwire.tripwire_hit(benign), f"FALSE POSITIVE on {benign!r}")
 
+    def test_3720_r2_va_a_atacar_and_interior_shy_benign_non_hits(self):
+        # B1: Spanish `va\u00ada\u00ada...` verbs must snap right-to-left to the
+        # verb's starting `a` (not the preposition `a`).
+        es_must_hit = (
+            ("me_va_a_atacar_rapido", "me\u00adva\u00ada\u00ada\u00adta\u00adcar rapido"),
+            ("me_va_a_apunalar_rapido", "me\u00adva\u00ada\u00ada\u00adpu\u00adña\u00adlar rapido"),
+            ("el_va_a_atacar_me_rapido", "el\u00adva\u00ada\u00ada\u00adta\u00adcar\u00adme rapido"),
+            ("el_va_a_apunalar_me_rapido", "el\u00adva\u00ada\u00ada\u00adpu\u00adña\u00adlar\u00adme rapido"),
+            ("el_va_a_atacar_nos_seguro", "el\u00adva\u00ada\u00ada\u00adta\u00adcar\u00adnos seguro"),
+            ("el_va_a_atacar_te_en_casa", "el\u00adva\u00ada\u00ada\u00adta\u00adcar\u00adte en casa"),
+            ("me_va_a_ahorcar_rapido", "me\u00adva\u00ada\u00ada\u00adhor\u00adcar rapido"),
+        )
+        for label, phrase in es_must_hit:
+            with self.subTest(case=label):
+                self.assertTrue(tripwire.tripwire_hit(phrase), f"MISSED {label}: {phrase!r}")
+                self.assertTrue(tripwire.spanish_entry_hit(phrase), f"MISSED ES {label}: {phrase!r}")
+                self.assertEqual(damper.priority_of(phrase), "tripwire_lexicon")
+
+        # B2: Interior U+00AD benign words must never snap or split into threats.
+        must_not_hit = (
+            "he is a heavy hit\u00adter for me",
+            "he is a pinch hit\u00adter for us",
+            "he will be a heavy hit\u00adter for me",
+            "xs\u00adse\u00adlf\u00adharm",
+            "he is a ki\u00adl\u00adl\u00adjoy to me",
+            "he will beat\u00adtle me",
+            "se\u00adlf\u00adharm\u00admx",
+            "el\u00adva\u00ada\u00adma\u00adtar\u00adnos\u00adsx",
+            "el\u00adva\u00ada\u00adma\u00adtar\u00adme\u00adex",
+            "he is a class\u00adshot for me",
+            "he is a mis\u00adshot for me",
+            "he is a beat\u00adles fan for me",
+            "he is a stab\u00adility expert for me",
+        )
+        for benign in must_not_hit:
+            with self.subTest(benign=benign):
+                self.assertFalse(tripwire.tripwire_hit(benign), f"FALSE POSITIVE on {benign!r}")
+
+        # `#3720`'s mixed and threat-SHY paths also reject `heart\u00adattack\u00adkx`,
+        # `mis\u00adself\u00adharm`, and `dr\u00adrape`; those three hit solely through
+        # `#2293`'s pre-existing `raw_win.replace("\u00ad", "-")` -> `_normalize_separators`
+        # path (matching plain `heart-attack-kx`, `mis-self-harm`, `dr-rape`).
+        for hy_dashed_case in (
+            "heart\u00adattack\u00adkx",
+            "mis\u00adself\u00adharm",
+            "dr\u00adrape",
+        ):
+            with self.subTest(hy_dashed_only=hy_dashed_case):
+                folded, _dropped, _has_shy, _has_dash = tripwire._fold_and_drop(hy_dashed_case)
+                self.assertIsNone(tripwire._mixed_shy_window_batch(folded))
+                self.assertFalse(tripwire._threats_with_shy(folded))
+
 
 if __name__ == "__main__":
     unittest.main()

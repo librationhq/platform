@@ -1260,10 +1260,7 @@ def _collapse_shy_parts(
                 run_len = j - i
                 prev_same = bool(out) and out[-1].endswith(c)
                 if run_len >= 3 or (prev_same and run_len >= 2):
-                    if prev_same:
-                        out[-1] = out[-1].rstrip(c) + (c * 3)
-                    else:
-                        out.append(c * 3)
+                    out.append(c * 3)
                     target_idx = len(out) - 1
                     if part_lo is not None and i <= part_lo < j:
                         new_lo = target_idx
@@ -1424,13 +1421,55 @@ def _compact_shy_with_map(
     return "".join(chars), starts, ends
 
 
-def _snap_collapsed_left(norm_win: str, abs_lo: int, first_end: int) -> int | None:
+def _is_non_shy_sep(ch: str) -> bool:
+    return ch != "\u00ad" and not _is_word_char(ch)
+
+
+def _shy_adjacent_ok(norm_win: str, shy_pos: int, direction: int, pred) -> bool:
+    wn = len(norm_win)
+    parts: list[str] = []
+    idx = shy_pos + direction
+    for _ in range(4):
+        if direction < 0:
+            end = idx + 1
+            while idx >= 0 and _is_word_char(norm_win[idx]):
+                idx -= 1
+            start = idx + 1
+            if start < end:
+                parts.append(norm_win[start:end])
+                if pred("".join(reversed(parts))):
+                    return True
+            if idx < 0 or norm_win[idx] != "\u00ad":
+                break
+            idx -= 1
+        else:
+            start = idx
+            while idx < wn and _is_word_char(norm_win[idx]):
+                idx += 1
+            if start < idx:
+                parts.append(norm_win[start:idx])
+                if pred("".join(parts)):
+                    return True
+            if idx >= wn or norm_win[idx] != "\u00ad":
+                break
+            idx += 1
+    return False
+
+
+def _snap_collapsed_left(
+    norm_win: str, abs_lo: int, first_end: int, *, shy_prev_ok=None
+) -> int | None:
     if abs_lo == 0 or not _is_word_char(norm_win[abs_lo - 1]):
         return abs_lo
     lead_ch = norm_win[abs_lo]
-    for p_idx in range(abs_lo + 1, first_end):
-        if norm_win[p_idx] == lead_ch and not _is_word_char(norm_win[p_idx - 1]):
+    for p_idx in range(first_end - 1, abs_lo, -1):
+        if norm_win[p_idx] == lead_ch and _is_non_shy_sep(norm_win[p_idx - 1]):
             return p_idx
+    if shy_prev_ok is not None:
+        for p_idx in range(first_end - 1, abs_lo, -1):
+            if norm_win[p_idx] == lead_ch and norm_win[p_idx - 1] == "\u00ad":
+                if _shy_adjacent_ok(norm_win, p_idx - 1, -1, shy_prev_ok):
+                    return p_idx
     return None
 
 
@@ -1439,7 +1478,7 @@ def _snap_collapsed_right(norm_win: str, last_start: int, abs_hi: int, wn: int) 
         return abs_hi
     tail_ch = norm_win[last_start]
     for p_idx in range(abs_hi - 1, last_start, -1):
-        if norm_win[p_idx - 1] == tail_ch and not _is_word_char(norm_win[p_idx]):
+        if norm_win[p_idx - 1] == tail_ch and _is_non_shy_sep(norm_win[p_idx]):
             return p_idx
     return None
 
@@ -1673,9 +1712,12 @@ def _mixed_shy_window_batch(
                 if snapped is not None:
                     _end_k, abs_hi = snapped
                     span_hi = abs_hi - chunk_start
-                elif cm.group() in _LEXICON_EXACT_ONLY_SKELS and not (
+                elif not (
                     abs_hi + 2 < wn
                     and norm_win[abs_hi] == norm_win[abs_hi + 1] == norm_win[abs_hi + 2]
+                ) and (
+                    cm.group() in _LEXICON_EXACT_ONLY_SKELS
+                    or "\u00ad" in norm_win[chunk_start + starts[cm.end() - 1] : abs_hi]
                 ):
                     continue
             if "\u00ad" not in chunk[max(0, span_lo - 1) : min(cn, span_hi + 1)]:
@@ -1780,7 +1822,7 @@ def _threat_hit_in(text: str, lang_filter: str | None) -> bool:
     return any(lang == lang_filter for _c, _a, lang in _threats_from_dropped(text))
 
 
-def _shy_enclitic_tail_end(
+def _shy_enclitic_tail_check(
     chunk: str,
     compact: str,
     starts: list[int],
@@ -1789,11 +1831,13 @@ def _shy_enclitic_tail_end(
     chunk_start: int,
     norm_win: str,
     wn: int,
-) -> tuple[str, int] | None:
+) -> tuple[str, int] | bool | None:
     """Match 1 or 2 Spanish enclitics on `compact` starting at `cm_end`
     without crossing any non-U+00AD separator (` `, `-`, `_`, whitespace), then
     validate the right word boundary (or >= 3-char trailing stretch run) on
-    `norm_win` (#3720)."""
+    `norm_win` (#3720). Returns `(tail, abs_end)` on match, `False` if an
+    enclitic matched but failed its right boundary, or `None` if no enclitic
+    started at `cm_end`."""
     c_len = len(compact)
     if cm_end >= c_len:
         return None
@@ -1826,7 +1870,23 @@ def _shy_enclitic_tail_end(
         and norm_win[abs_e_end] == norm_win[abs_e_end + 1] == norm_win[abs_e_end + 2]
     ):
         return em.group(), abs_e_end
-    return None
+    return False
+
+
+def _shy_enclitic_tail_end(
+    chunk: str,
+    compact: str,
+    starts: list[int],
+    ends: list[int],
+    cm_end: int,
+    chunk_start: int,
+    norm_win: str,
+    wn: int,
+) -> tuple[str, int] | None:
+    res = _shy_enclitic_tail_check(
+        chunk, compact, starts, ends, cm_end, chunk_start, norm_win, wn
+    )
+    return res if isinstance(res, tuple) else None
 
 
 def _shy_threat_right_boundary_ok(
@@ -2116,13 +2176,21 @@ def _threats_with_shy(
                 abs_lo = chunk_start + span_lo
                 abs_hi = chunk_start + span_hi
                 snapped_lo = _snap_collapsed_left(
-                    norm_win, abs_lo, chunk_start + ends[cm.start()]
+                    norm_win,
+                    abs_lo,
+                    chunk_start + ends[cm.start()],
+                    shy_prev_ok=_is_threat_shy_or_es_a,
                 )
                 if snapped_lo is None:
                     continue
                 abs_lo = snapped_lo
                 span_lo = abs_lo - chunk_start
                 cm_end = cm.end()
+                is_es_act = (
+                    lang_filter == "es"
+                    or _RULE_SHY_ES_ACT_SKEL_RE.fullmatch(compact, cm.start(), cm_end)
+                    is not None
+                )
                 es_tail: str | None = None
                 if abs_hi < wn and _is_word_char(norm_win[abs_hi]):
                     snapped = _snap_match_right(
@@ -2131,10 +2199,17 @@ def _threats_with_shy(
                     if snapped is not None:
                         cm_end, abs_hi = snapped
                         span_hi = abs_hi - chunk_start
+                        is_es_act = (
+                            lang_filter == "es"
+                            or _RULE_SHY_ES_ACT_SKEL_RE.fullmatch(compact, cm.start(), cm_end)
+                            is not None
+                        )
                     elif not (
                         abs_hi + 2 < wn
                         and norm_win[abs_hi] == norm_win[abs_hi + 1] == norm_win[abs_hi + 2]
                     ):
+                        if not is_es_act:
+                            continue
                         tail_res = _shy_enclitic_tail_end(
                             chunk, compact, starts, ends, cm_end, chunk_start, norm_win, wn
                         )
@@ -2142,11 +2217,18 @@ def _threats_with_shy(
                             continue
                         es_tail = tail_res[0]
                 if es_tail is None and abs_hi < wn and norm_win[abs_hi] == "\u00ad":
-                    tail_res = _shy_enclitic_tail_end(
-                        chunk, compact, starts, ends, cm_end, chunk_start, norm_win, wn
-                    )
-                    if tail_res is not None:
-                        es_tail = tail_res[0]
+                    if is_es_act:
+                        tail_res = _shy_enclitic_tail_check(
+                            chunk, compact, starts, ends, cm_end, chunk_start, norm_win, wn
+                        )
+                        if tail_res is False:
+                            continue
+                        if isinstance(tail_res, tuple):
+                            es_tail = tail_res[0]
+                    if es_tail is None and not _shy_adjacent_ok(
+                        norm_win, abs_hi, 1, _is_threat_shy_word
+                    ):
+                        continue
                 ctx_lo, ctx_hi = _safe_slice_bounds(
                     chunk, max(0, span_lo - radius), min(cn, span_hi + radius)
                 )
@@ -2162,7 +2244,7 @@ def _threats_with_shy(
                     if ctx_key in seen_dp_ctx:
                         continue
                     seen_dp_ctx.add(ctx_key)
-                cands: list[str] = [ctx.replace("\u00ad", " ")]
+                cands: list[str] = []
                 if dp_budget[0] > 0:
                     cands.append(
                         _segment_shy_text_bounded(
@@ -2174,6 +2256,8 @@ def _threats_with_shy(
                             focus_only=True,
                         )
                     )
+                else:
+                    cands.append(ctx.replace("\u00ad", " "))
                 for cand in cands:
                     cand_key = _threat_dedupe_key(cand)
                     if cand_key in seen_cands:
@@ -2899,6 +2983,10 @@ def _is_threat_shy_word(word: str) -> bool:
     if _LEXICON_ASCII_STRETCH_RUN.search(word) is not None:
         return any(v != word and _is_threat_shy_atom(v) for v in _stretched(word))
     return False
+
+
+def _is_threat_shy_or_es_a(word: str) -> bool:
+    return word == "a" or _is_threat_shy_word(word)
 
 
 def _which(m) -> int:
