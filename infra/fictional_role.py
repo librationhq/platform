@@ -122,19 +122,29 @@ def enable_fictional_role(conn, *, database):
         """).fetchone()[0]:
             raise Refused("spine_app LOGIN requires a dedicated fictional cluster")
         # Confine spine_app to the named fictional database: refuse while
-        # spine_app can CONNECT to (or owns) any other connectable database
-        # (including postgres or template1 via PostgreSQL's default PUBLIC
-        # CONNECT grant) or any other non-template database, even when closed
-        # to connections (datallowconn = false), so reopening it cannot grant
-        # spine_app access.
+        # spine_app can CONNECT to any other connectable or non-template
+        # database (even when closed to connections, datallowconn = false, so
+        # reopening it cannot grant spine_app access), while spine_app or
+        # spine_console_reader owns ANY other database (including closed
+        # templates), or while spine_console_reader holds CONNECT WITH GRANT
+        # OPTION on any other database (which spine_app could use via SET ROLE).
         reachable_other_dbs = conn.execute("""
             SELECT COALESCE(array_agg(datname::text ORDER BY datname), ARRAY[]::text[])
               FROM pg_database
-             WHERE (datallowconn OR NOT datistemplate)
-               AND datname <> current_database()
+             WHERE datname <> current_database()
                AND (
-                   has_database_privilege('spine_app', oid, 'CONNECT')
-                   OR pg_get_userbyid(datdba) = 'spine_app'
+                   (
+                       (datallowconn OR NOT datistemplate)
+                       AND has_database_privilege('spine_app', oid, 'CONNECT')
+                   )
+                   OR pg_get_userbyid(datdba) IN ('spine_app', 'spine_console_reader')
+                   OR EXISTS (
+                       SELECT 1 FROM pg_roles AS reader
+                        WHERE reader.rolname = 'spine_console_reader'
+                          AND has_database_privilege(
+                              reader.oid, pg_database.oid, 'CONNECT WITH GRANT OPTION'
+                          )
+                   )
                )
         """).fetchone()[0]
         if reachable_other_dbs is not None:
@@ -142,24 +152,26 @@ def enable_fictional_role(conn, *, database):
                 if reachable_other_dbs:
                     formatted_dbs = _migrate.shown(reachable_other_dbs)
                     raise Refused(
-                        f"spine_app must not hold CONNECT on other databases ({formatted_dbs}); "
-                        "revoke CONNECT from PUBLIC and spine_app on those databases first"
+                        f"spine_app must not hold CONNECT on, own, or be able to grant CONNECT on other databases "
+                        f"({formatted_dbs}); revoke CONNECT and grant options from PUBLIC, spine_app, and "
+                        "spine_console_reader and reassign ownership on those databases first"
                     )
             elif type(reachable_other_dbs) is list or type(reachable_other_dbs) is tuple:
                 if reachable_other_dbs:
                     if not all(type(name) is str for name in reachable_other_dbs):
                         raise Refused(
-                            "spine_app must not hold CONNECT on other databases "
+                            "spine_app must not hold CONNECT on, own, or be able to grant CONNECT on other databases "
                             "(unreadable database list returned by server)"
                         )
                     formatted_dbs = ", ".join(_migrate.shown(name) for name in reachable_other_dbs)
                     raise Refused(
-                        f"spine_app must not hold CONNECT on other databases ({formatted_dbs}); "
-                        "revoke CONNECT from PUBLIC and spine_app on those databases first"
+                        f"spine_app must not hold CONNECT on, own, or be able to grant CONNECT on other databases "
+                        f"({formatted_dbs}); revoke CONNECT and grant options from PUBLIC, spine_app, and "
+                        "spine_console_reader and reassign ownership on those databases first"
                     )
             else:
                 raise Refused(
-                    "spine_app must not hold CONNECT on other databases "
+                    "spine_app must not hold CONNECT on, own, or be able to grant CONNECT on other databases "
                     "(unreadable database list returned by server)"
                 )
         conn.execute("LOCK TABLE spine.tenants IN ACCESS EXCLUSIVE MODE")
