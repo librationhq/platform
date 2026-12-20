@@ -249,7 +249,12 @@ it('keeps A’s warning accessible and the report form usable after B’s report
   await act(async () => firstAppeal.resolve(emergencyAppeal(false)))
   expect(main.querySelector('#report-status')!.textContent).toBe(failed)
   expect(document.activeElement).toBe(report)
+  // For the unchanged failed draft, retry is the sole enabled send control; editing re-enables Send report.
+  expect(within(main).getByRole('button', {name: 'Send report'})).toHaveProperty('disabled', true)
+  expect(within(main).getByRole('button', {name: 'Send report again'})).toHaveProperty('disabled', false)
+  fireEvent.change(report, { target: { value: 'The fictional sink still needs repair.' } })
   expect(within(main).getByRole('button', {name: 'Send report'})).toHaveProperty('disabled', false)
+  expect(within(main).queryByRole('button', {name: 'Send report again'})).toBeNull()
   const warning = screen.getByRole('region', {name: heading})
   expect(within(warning).getByRole('link', {name: statusLink}).getAttribute('href')).toBe('/r/' + first)
   expect(seals).toEqual([{ path: '/api/reports/' + firstId + '/deflection-rendered',

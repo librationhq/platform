@@ -177,9 +177,50 @@ function placeFocus(
   return true
 }
 
+// Keep an existing intended keyboard focus inside the viewport when earlier
+// urgent guidance or appeal notices insert above it, without moving focus.
+function keepFocusedInViewport(main: HTMLElement | null) {
+  if (!main || typeof window === 'undefined') return
+  const doc = main.ownerDocument
+  const active = doc.activeElement
+  if (!(active instanceof HTMLElement) || active === doc.body || !main.contains(active)) return
+  if (typeof active.scrollIntoView !== 'function') return
+  const vv = window.visualViewport
+  const vpTop = vv ? (vv.offsetTop ?? 0) : 0
+  const vpLeft = vv ? (vv.offsetLeft ?? 0) : 0
+  const vpHeight = vv ? vv.height : (window.innerHeight || doc.documentElement.clientHeight)
+  const vpWidth = vv ? vv.width : (window.innerWidth || doc.documentElement.clientWidth)
+  const vpBottom = vpTop + vpHeight
+  const vpRight = vpLeft + vpWidth
+  const rect = active.getBoundingClientRect()
+  if (
+    rect.width === 0 &&
+    rect.height === 0 &&
+    rect.top === 0 &&
+    rect.left === 0 &&
+    rect.bottom === 0 &&
+    rect.right === 0
+  ) {
+    return
+  }
+  if (
+    rect.top < vpTop ||
+    rect.bottom > vpBottom ||
+    rect.left < vpLeft ||
+    rect.right > vpRight
+  ) {
+    try {
+      active.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+    } catch {
+      active.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    }
+  }
+}
+
 export function ReportPage() {
   const [text, setText] = useState('')
   const [submittedText, setSubmittedText] = useState<string | null>(null)
+  const [failedText, setFailedText] = useState<string | null>(null)
   const [state, setState] = useState<'idle' | 'sending' | 'done' | 'failed'>(
     'idle',
   )
@@ -201,6 +242,7 @@ export function ReportPage() {
   // Earlier warnings that have already had their chance to focus never steal
   // focus from a newer current-appeal warning when the tree switches.
   const [offeredWarnings] = useState(() => new Set<number>())
+  const mainRef = useRef<HTMLElement>(null)
   const statusRef = useRef<HTMLDivElement>(null)
   const priorReceiptRef = useRef<HTMLDivElement>(null)
   const retryButtonRef = useRef<HTMLButtonElement>(null)
@@ -246,6 +288,7 @@ export function ReportPage() {
   const live = useRef(false)
   const submissionGeneration = useRef(0)
   const submissionController = useRef<AbortController | null>(null)
+  const failedDraftRef = useRef<string | null>(null)
   useEffect(() => {
     live.current = true
     return () => {
@@ -296,9 +339,10 @@ export function ReportPage() {
     }
   }, [])
 
-  async function submitReport() {
+  async function submitReport(isRetry = false) {
     if (!live.current || submissionController.current) return
     const draftText = text
+    if (!isRetry && failedDraftRef.current !== null && draftText === failedDraftRef.current) return
     const controller = new AbortController()
     submissionController.current = controller
     const generation = ++submissionGeneration.current
@@ -334,6 +378,8 @@ export function ReportPage() {
         setContest(null)
         setWhy('')
       }
+      failedDraftRef.current = null
+      setFailedText(null)
       setSubmittedText(draftText)
       setResult(received)
       setState('done')
@@ -341,6 +387,10 @@ export function ReportPage() {
     } catch {
       // Client abort/departure is not evidence of server cancellation/nonreceipt.
       if (current()) {
+        // Set synchronously before finally clears submissionController so a
+        // microtask requestSubmit() before React commits cannot duplicate POST.
+        failedDraftRef.current = draftText
+        setFailedText(draftText)
         setState('failed')
         setCompletion((value) => value + 1)
       }
@@ -349,16 +399,19 @@ export function ReportPage() {
     }
   }
 
+  const failedUnchanged = state === 'failed' && failedText !== null && text === failedText
+
   async function submit(e: React.FormEvent) {
     e.preventDefault()
-    await submitReport()
+    if (failedUnchanged || (failedDraftRef.current !== null && text === failedDraftRef.current)) return
+    await submitReport(false)
   }
 
   function retryReport() {
     if (document.activeElement === retryButtonRef.current && statusRef.current) {
       placeFocus(statusRef.current, lastCall.current, null, lastWarningControl.current)
     }
-    void submitReport()
+    void submitReport(true)
   }
 
   // ruling 252: "this is wrong", through the same door, proved by ~~the
@@ -471,6 +524,18 @@ export function ReportPage() {
       placeFocus(target, lastCall.current, null, lastWarningControl.current)
     }
   }, [contestAnswered])
+  // The receipt on screen tells its own outcome in its status; every other
+  // receipt's appeal outcome is told here, with that receipt's link.
+  const shownReceipt = state === 'done' ? result?.receipt ?? null : null
+  shownNow.current = shownReceipt
+  // Keep intended focus visible when earlier urgent guidance or appeal notices
+  // shift layout above it (including when shownReceipt flips A -> null and
+  // surfaces an already-present notice for A). Runs after child Deflection
+  // effects so genuine focus handoffs to a new urgent warning are preserved.
+  useEffect(() => {
+    if (appealGuidance.length === 0 && notices.length === 0) return
+    keepFocusedInViewport(mainRef.current)
+  }, [appealGuidance, notices, shownReceipt])
 
   // An emergency appeal still needs its own guidance when a newer receipt
   // is on screen. Only a render for the admitted original can confirm it.
@@ -491,10 +556,6 @@ export function ReportPage() {
   const warnings = primaryAppealWarning
     ? [renderWarning(primaryAppealWarning, false), ...secondaryWarnings]
     : secondaryWarnings
-  // The receipt on screen tells its own outcome in its status; every other
-  // receipt's appeal outcome is told here, with that receipt's link.
-  const shownReceipt = state === 'done' ? result?.receipt ?? null : null
-  shownNow.current = shownReceipt
   const hasResultNotice = Boolean(result?.receipt
     && notices.some(item => item.attempt.receipt === result.receipt))
   const hasResultWarning = Boolean(result?.receipt
@@ -562,7 +623,7 @@ export function ReportPage() {
   )
 
   return <>
-    <main>
+    <main ref={mainRef}>
       <h1>Report a campus issue</h1>
       {/* ARCHITECTURE.md 5.8: an earlier receipt's emergency direction is
           read before any other response on the page. */}
@@ -583,13 +644,19 @@ export function ReportPage() {
           rows={5}
           maxLength={20000}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value)
+            if (failedDraftRef.current !== null || failedText !== null) {
+              failedDraftRef.current = null
+              setFailedText(null)
+            }
+          }}
           disabled={state === 'sending'}
         />
         <button
           type="submit"
           data-action-key="report-submit"
-          disabled={state === 'sending' || !text.trim()}
+          disabled={state === 'sending' || failedUnchanged || !text.trim()}
         >
           {state === 'sending' ? 'Sending…' : 'Send report'}
         </button>
@@ -625,17 +692,19 @@ export function ReportPage() {
                 anyone is in danger, call <a href="tel:911">911</a> now.{' '}
                 <small>DRAFT — not seated</small>
               </div>
-              <button
-                ref={retryButtonRef}
-                type="button"
-                className="button--retry"
-                data-action-key="report-retry"
-                disabled={!text.trim()}
-                aria-describedby={failureNoticeId}
-                onClick={retryReport}
-              >
-                Send report again
-              </button>
+              {failedUnchanged && (
+                <button
+                  ref={retryButtonRef}
+                  type="button"
+                  className="button--retry"
+                  data-action-key="report-retry"
+                  disabled={!text.trim()}
+                  aria-describedby={failureNoticeId}
+                  onClick={retryReport}
+                >
+                  Send report again
+                </button>
+              )}
             </div>
           )}
           {state === 'done' && !draftEdited && result && !result.emergency_redirect &&
