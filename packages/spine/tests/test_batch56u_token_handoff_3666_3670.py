@@ -1060,6 +1060,7 @@ class Issue3666TokenHealthGuardsTest(unittest.TestCase):
             pass
         token_mod._inspect_cursor_health(MagicMock())
         token_mod._inspect_cursor_health(NonCallableMock())
+        token_mod._inspect_cursor_health(_NotifySpyConn().cursor())
 
 
 class Issue3667IsolatedCloseAndFakeValidationTest(unittest.TestCase):
@@ -1260,6 +1261,23 @@ class Issue3667IsolatedCloseAndFakeValidationTest(unittest.TestCase):
                 c = _AlreadyClosedConn()
                 handoff._unless_idle(c)
                 self.assertEqual(c.close_calls, 0)
+
+        # int subclasses (0 and 1) are NOT exact int -> fail closed across _conn_closed_or_broken/_conn_unusable/_unless_idle
+        class _IntSub(int):
+            pass
+
+        for sub_val in (_IntSub(0), _IntSub(1)):
+            with self.subTest(closed_int_sub=int(sub_val)):
+                class _IntSubClosedConn(_BaseCloseSpy):
+                    closed = sub_val
+                    broken = False
+                    info = SimpleNamespace(transaction_status=TransactionStatus.IDLE)
+
+                c_sub = _IntSubClosedConn()
+                self.assertTrue(handoff._conn_closed_or_broken(c_sub))
+                self.assertTrue(handoff._conn_unusable(c_sub))
+                handoff._unless_idle(c_sub)
+                self.assertEqual(c_sub.close_calls, 1)
 
         # 4. Non-bool/non-int closed, non-mock MagicMock leaves, and __class__->NonCallableMock spoofs close
         class _WeirdClosedConn(_BaseCloseSpy):
