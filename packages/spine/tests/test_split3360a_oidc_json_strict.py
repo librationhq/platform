@@ -213,6 +213,15 @@ class Test3307OidcAndStrictJsonExactTypes(unittest.TestCase):
                 now=oidc_fx._FIXED_NOW,
             )
         )
+        self.assertIsNone(
+            oidc.validate_id_token(
+                _PlainStrSub(valid_token),
+                prov=self.prov,
+                keys=[self.jwk],
+                nonce=oidc_fx._NONCE,
+                now=oidc_fx._FIXED_NOW,
+            )
+        )
 
     def test_validate_id_token_rejects_str_subclasses_in_provider_and_claims(self):
         valid_token = oidc_fx._mint_id_token(sub="legit-operator@example.edu")
@@ -367,15 +376,22 @@ class Test3307OidcAndStrictJsonExactTypes(unittest.TestCase):
         self.assertIsNone(
             oidc._select_key([{**self.jwk, "kty": _PlainStrSub("RSA")}], None)
         )
-        self.assertFalse(oidc._rs256_ok(b"payload", b"\x00" * 256, flip_jwk))
+        hdr_b64, pay_b64, sig_b64 = valid_token.split(".")
+        signing_input = f"{hdr_b64}.{pay_b64}".encode("ascii")
+        signature = oidc._b64d(sig_b64)
+        self.assertTrue(oidc._rs256_ok(signing_input, signature, self.jwk))
+        self.assertFalse(oidc._rs256_ok(signing_input, signature, flip_jwk))
+        self.assertFalse(oidc._rs256_ok(signing_input, signature, _DictSub(self.jwk)))
         self.assertFalse(
-            oidc._rs256_ok(_PlainBytesSub(b"payload"), b"\x00" * 256, self.jwk)
+            oidc._rs256_ok(_PlainBytesSub(signing_input), signature, self.jwk)
         )
         self.assertFalse(
-            oidc._rs256_ok(b"payload", _PlainBytesSub(b"\x00" * 256), self.jwk)
+            oidc._rs256_ok(signing_input, _PlainBytesSub(signature), self.jwk)
         )
         self.assertFalse(
-            oidc._rs256_ok(b"payload", b"\x00" * 256, {**self.jwk, "kty": _PlainStrSub("RSA")})
+            oidc._rs256_ok(
+                signing_input, signature, {**self.jwk, "kty": _PlainStrSub("RSA")}
+            )
         )
         with self.assertRaises(ValueError):
             oidc._b64d(_PlainStrSub("YWJj"))
@@ -507,6 +523,15 @@ class Test3307OidcAndStrictJsonExactTypes(unittest.TestCase):
                     {"code": "abc", "redirect_uri": "https://app.example.edu/cb"},
                     oidc.Provider(
                         issuer=self.prov.issuer,
+                        client_id=_PlainStrSub(self.prov.client_id),
+                        client_secret=self.prov.client_secret,
+                    ),
+                    doc,
+                ),
+                (
+                    {"code": "abc", "redirect_uri": "https://app.example.edu/cb"},
+                    oidc.Provider(
+                        issuer=self.prov.issuer,
                         client_id=self.prov.client_id,
                         client_secret=_PlainStrSub("secret"),
                     ),
@@ -546,6 +571,23 @@ class Test3307OidcAndStrictJsonExactTypes(unittest.TestCase):
             self.assertEqual(tok, "tok.en.val")
             sent_headers = fetch_mock.call_args.kwargs["headers"]
             self.assertNotIn("Authorization", sent_headers)
+
+        # Non-exact list subclass for methods must fall back to Basic auth without iterating
+        for bad_methods in (
+            _PlainKeysListSub(["client_secret_post"]),
+            _HostileKeysList(["client_secret_post"]),
+        ):
+            with mock.patch.object(
+                oidc, "_fetch", return_value={"id_token": "tok.en.val"}
+            ) as fetch_mock:
+                tok = oidc.exchange_code(
+                    {**doc, "token_endpoint_auth_methods_supported": bad_methods},
+                    self.prov,
+                    code="abc",
+                    redirect_uri="https://app.example.edu/cb",
+                )
+                self.assertEqual(tok, "tok.en.val")
+                self.assertIn("Authorization", fetch_mock.call_args.kwargs["headers"])
 
         with mock.patch.object(
             oidc, "_fetch", return_value={"id_token": _PlainStrSub("a.b.c")}
@@ -777,6 +819,7 @@ class Test3311LoopbackConnectionCaseInsensitiveLocalhost(unittest.TestCase):
             oidc._assert_reachable("http://LOCALHOST:8080/jwks")
             conn = oidc._LoopbackHTTPConnection("LOCALHOST", 8080)
             with (
+                mock.patch.object(oidc.sys, "audit") as audit_mock,
                 mock.patch.object(
                     oidc,
                     "_resolve_pinned_endpoints",
@@ -788,6 +831,7 @@ class Test3311LoopbackConnectionCaseInsensitiveLocalhost(unittest.TestCase):
                 mock.patch.object(oidc, "_set_tcp_nodelay"),
             ):
                 _open_loopback_http(conn)
+        audit_mock.assert_any_call("http.client.connect", conn, "localhost", 8080)
         resolve_mock.assert_called_once()
         self.assertEqual(resolve_mock.call_args.args[0], "localhost")
         connect_mock.assert_called_once()
