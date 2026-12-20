@@ -302,6 +302,19 @@ type Row = { name: string; description: string }
  *  below without a new prop, so the ceremony's props (and the reason
  *  census's anchors on them) stay as they were; null for the overlay row. */
 const HoldNamed = createContext<{ act: string; name: string } | null>(null)
+/** Action-safety state handed from `ReleaseAct` to `HoldToSign` without
+ *  adding props, keeping the reason census's anchors on `HoldToSign` intact. */
+const HoldActionSafety = createContext<{
+  sending: boolean
+  draftKey?: string
+  refusalSignal: RefusalSignal | null
+  hasRefusal: boolean
+}>({
+  sending: false,
+  draftKey: undefined,
+  refusalSignal: null,
+  hasRefusal: false,
+})
 const audienceIds = (cardId: string, idx: number) => ({
   who: `holds-audience-who-${cardId}-${idx}`, meta: `holds-audience-meta-${cardId}-${idx}`,
 })
@@ -319,24 +332,12 @@ const taskIds = (id: string) => ({
  *  naming the human, the weight-note beside it. One local component so a
  *  second dialect of the hold is impossible on this surface. */
 function HoldToSign(
-  {
-    ready, sending = false, draftKey, refusalSignal = null, hasRefusal = false,
-    label, small, weightId, onCommit, children,
-  }:
-  {
-    ready: boolean
-    sending?: boolean
-    draftKey?: string
-    refusalSignal?: RefusalSignal | null
-    hasRefusal?: boolean
-    label: string
-    small: string
-    weightId: string
-    onCommit: () => void | Promise<void>
-    children: React.ReactNode
-  },
+  { ready, label, small, weightId, onCommit, children }:
+  { ready: boolean; label: string; small: string; weightId: string
+    onCommit: () => void | Promise<void>; children: React.ReactNode },
 ) {
   const named = useContext(HoldNamed)
+  const { sending, draftKey, refusalSignal, hasRefusal } = useContext(HoldActionSafety)
   const [phase, setPhase] = useState<HoldPhase>('idle')
   const phaseRef = useRef<HoldPhase>('idle')
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -537,9 +538,8 @@ function HoldToSign(
     }
   }
   function start(source: 'pointer' | 'key', pointerId: number | null) {
-    if (!readyRef.current || sendingRef.current || inFlight.current || timer.current !== null) {
-      return
-    }
+    if (!ready || timer.current !== null) return
+    if (!readyRef.current || sendingRef.current || inFlight.current) return
     stopDrain()
     startRect.current = readBoxRect(control.current)
     activePointerId.current = pointerId
@@ -746,12 +746,14 @@ function ReleaseAct(
           setReason(ev.target.value)
         }}
       />
+      <HoldActionSafety.Provider value={{
+        sending,
+        draftKey: `${url}\u0000${reason}`,
+        refusalSignal,
+        hasRefusal: refused !== null,
+      }}>
       <HoldToSign
         ready={ready}
-        sending={sending}
-        draftKey={`${url}\u0000${reason}`}
-        refusalSignal={refusalSignal}
-        hasRefusal={refused !== null}
         label={label}
         small={`${small} by ${seat.display_name} · reason required · sealed`}
         // what the hold is described by: its row's meta line, then its
@@ -765,6 +767,7 @@ function ReleaseAct(
           <span className="wmeta">{meta}</span>
         </p>
       </HoldToSign>
+      </HoldActionSafety.Provider>
       {refused && (
         // §7.3 / DON'T 2 — amber ATTENTION carrying the server's sentence,
         // never alarm, and the row STAYS OPEN: a refused act must leave the
