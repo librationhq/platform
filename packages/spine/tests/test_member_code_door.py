@@ -486,15 +486,16 @@ class TheLane(_Door):
         self.assertEqual(self.rows(blip), [("done", "sent", True, True)])
 
     def test_F14_a_CRASH_after_the_commit_is_never_sent_again(self):
-        """F14 (T16a). The wire takes the body and the call dies outside the seam's vocabulary: the row stays
-        `sending`, and later beats on a working wire send nothing for it."""
+        """F14 (T16a) + #3684. The wire takes the body and the call dies outside the seam's vocabulary:
+        T2 settles the row `done/ambiguous` (scrubbing `contact_ids` PII), and later beats on a working
+        wire send nothing for it."""
         ep = number()
         self.member(ep)
         self.ask(ep)
         crash = Crashes()
         worker.beat(self.conn, tenant_id=T1, adapter=crash, now=wc.NOW)
         self.assertEqual(len(crash.bodies), 1)
-        self.assertEqual(self.rows(ep), [("sending", None, False, True)])
+        self.assertEqual(self.rows(ep), [("done", "ambiguous", True, True)])
         fake = self.fake()
         self.beat(self.adapter(fake.port))
         self.beat(self.adapter(fake.port))
@@ -759,9 +760,9 @@ class TheLaneHolds(_Door):
         self.assertEqual(sorted(r[1] for r in self.rows(ep)), ["ambiguous"] * 3 + ["throttled"])
 
     def test_H3_a_CRASHED_send_counts_toward_her_cap(self):
-        """F5, F14. Four requests, and the worker dies after the fake took each text: three rows stay `sending`,
-        and they count, so the fourth is `throttled` and the fake took three (break M05: a row left `sending` not
-        counted)."""
+        """F5, F14, #3684. Four requests, and the worker raises outside the seam's vocabulary after the fake
+        took each text: three rows settle `done/ambiguous` (scrubbing `contact_ids`), and they count, so the
+        fourth is `throttled` and the fake took three."""
         ep = number()
         self.member(ep)
         fake = self.fake()
@@ -769,13 +770,13 @@ class TheLaneHolds(_Door):
             self.ask(ep)
         self.beat(Seam(self.adapter(fake.port), after_send=_crash))
         self.assertEqual(len(self.texts(fake, ep)), 3, "a crashed send did not count toward her cap")
-        self.assertEqual([r[:2] for r in self.rows(ep)], [("sending", None)] * 3 + [("done", "throttled")])
+        self.assertEqual([r[:2] for r in self.rows(ep)], [("done", "ambiguous")] * 3 + [("done", "throttled")])
 
     def test_H4_a_row_ANOTHER_LANE_left_SENDING_while_this_wire_opened_is_not_texted_again(self):
-        """F14, F15. While this lane's wire opens for her row, a second lane claims the same row, the fake takes
-        its text and that worker dies (the row stays `sending`). This lane reads the row again, finds it no longer
-        queued, closes its wire unwritten and says `contended`: one text in all (break M06: only a missing row
-        re-read, so the row is checked and texted a second time)."""
+        """F14, F15, #3684. While this lane's wire opens for her row, a second lane claims the same row,
+        the fake takes its text and raises outside the seam's vocabulary (settling `done/ambiguous`). This
+        lane reads the row again, finds it no longer queued, closes its wire unwritten and says `contended`:
+        one text in all."""
         ep = number()
         self.member(ep)
         self.ask(ep)
@@ -791,7 +792,7 @@ class TheLaneHolds(_Door):
         self.assertEqual(len(fired), 1, "the second lane never ran while the wire opened")
         self.assertEqual(len(self.texts(fake, ep)), 1, "her one request was texted twice")
         self.assertEqual(out["member_code"].get("contended"), 1, out["member_code"])
-        self.assertEqual([r[:2] for r in self.rows(ep)], [("sending", None)])
+        self.assertEqual([r[:2] for r in self.rows(ep)], [("done", "ambiguous")])
 
     def test_H5_TWO_LANES_at_once_on_one_number_keep_its_cap(self):
         """F5. Two sent, two more asked, two lanes at once, each holding one of the two with its wire open. Both

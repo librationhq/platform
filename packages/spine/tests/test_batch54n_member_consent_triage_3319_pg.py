@@ -277,16 +277,26 @@ class Batch54nMemberConsentTriage3319PgTest(unittest.TestCase):
                     )
                 self.assertEqual(app.info.transaction_status, TransactionStatus.IDLE)
 
-            # 2) Wrong session tenant + unset secret refuses tenancy first & stays IDLE
+            # 2a) #3686: unset secret refuses pre-tx & stays IDLE
             wrong = self._app_conn(T2_OTHER, autocommit=False)
             with mock.patch.dict(os.environ, {"SPINE_SESSION_SECRET": ""}):
-                with self.assertRaisesRegex(ValueError, "different campus"):
+                with self.assertRaisesRegex(ValueError, "SPINE_SESSION_SECRET"):
                     ms.request(
                         wrong,
                         tenant_id=T1_FICT,
                         challenge_hash=CHALLENGE_HASH,
                         endpoint=PHONE_SIGNIN,
                     )
+            self.assertEqual(wrong.info.transaction_status, TransactionStatus.IDLE)
+
+            # 2b) Valid secret + wrong session tenant refuses tenancy & stays IDLE
+            with self.assertRaisesRegex(ValueError, "different campus"):
+                ms.request(
+                    wrong,
+                    tenant_id=T1_FICT,
+                    challenge_hash=CHALLENGE_HASH,
+                    endpoint=PHONE_SIGNIN,
+                )
             self.assertEqual(wrong.info.transaction_status, TransactionStatus.IDLE)
 
             # 3) Uppercase tenant_id in request() commits cleanly, returns IDLE, canonical MAC

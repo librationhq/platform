@@ -65,6 +65,32 @@ from packages.spine.tenancy import assert_session_tenant
 
 _MISSING = object()
 _MAX_UTC_OFFSET = timedelta(hours=24)
+MAX_ENDPOINT_LENGTH = 256
+_TYPE_DIR = type.__dir__
+_EXC_TB_GET = BaseException.__traceback__.__get__
+
+#: Invisible / blank-rendering non-C*/Z* code points (Braille Pattern Blank
+#: U+2800, Hangul fillers, variation selectors, invisible joiners, blank fillers).
+_NON_VISIBLE_EXTRA = frozenset(
+    {
+        0x034F,   # COMBINING GRAPHEME JOINER
+        0x115F,   # HANGUL CHOSEONG FILLER
+        0x1160,   # HANGUL JUNGSEONG FILLER
+        0x17B4,   # KHMER VOWEL INHERENT AQ
+        0x17B5,   # KHMER VOWEL INHERENT AA
+        0x2800,   # BRAILLE PATTERN BLANK
+        0x3164,   # HANGUL FILLER
+        0xFFA0,   # HALFWIDTH HANGUL FILLER
+        0x13441,  # EGYPTIAN HIEROGLYPH FULL BLANK
+        0x13442,  # EGYPTIAN HIEROGLYPH HALF BLANK
+        0x16FE4,  # KHITAN SMALL SCRIPT FILLER
+        0x1BC9D,  # DUPLOYAN THICK LETTER SELECTOR
+        0x1D159,  # MUSICAL SYMBOL NULL NOTEHEAD
+    }
+    | set(range(0x180B, 0x1810))    # MONGOLIAN FREE VARIATION SELECTORS
+    | set(range(0xFE00, 0xFE10))    # VARIATION SELECTORS 1..16
+    | set(range(0xE0100, 0xE01F0))  # VARIATION SELECTORS SUPPLEMENT
+)
 
 _PG_UUID_RE = re.compile(
     r"(?:\{[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\}"
@@ -166,6 +192,158 @@ def _is_mock_obj(obj: object) -> bool:
     return _MockBase is not None and issubclass(type(obj), _MockBase)
 
 
+def _safe_type_name(t: object) -> str:
+    """Return a bounded ASCII identifier type name (`<= 64` chars) or `'<type>'`."""
+    if not isinstance(t, type):
+        return "<type>"
+    try:
+        name = t.__name__
+    except Exception:  # noqa: BLE001 — hostile metaclass
+        return "<type>"
+    if type(name) is str and 1 <= len(name) <= 64 and name.isascii() and name.isidentifier():
+        return name
+    return "<type>"
+
+
+def _is_descriptor_or_getattr_attr_error(obj: object, exc: AttributeError, attr: str) -> bool:
+    """Return True iff `exc` originated from a descriptor, `__getattr__`, or
+    missing/spoofed traceback rather than an absent plain attribute on `obj`."""
+    tb = _EXC_TB_GET(exc)
+    if tb is None or tb.tb_next is not None:
+        return True
+    try:
+        type_dir = _TYPE_DIR(type(obj))
+    except Exception:  # noqa: BLE001 — hostile type
+        return True
+    return attr in type_dir or "__getattr__" in type_dir
+
+
+def _read_closed(obj: object, *, action: str, label: str) -> object:
+    try:
+        return obj.closed
+    except AttributeError as exc:
+        if _is_descriptor_or_getattr_attr_error(obj, exc, "closed"):
+            raise RuntimeError(f"{action} refused: {label} is unavailable") from None
+        return _MISSING
+    except Exception:  # noqa: BLE001 — hostile property
+        raise RuntimeError(f"{action} refused: {label} is unavailable") from None
+
+
+def _read_broken(obj: object, *, action: str, label: str) -> object:
+    try:
+        return obj.broken
+    except AttributeError as exc:
+        if _is_descriptor_or_getattr_attr_error(obj, exc, "broken"):
+            raise RuntimeError(f"{action} refused: {label} is unavailable") from None
+        return _MISSING
+    except Exception:  # noqa: BLE001 — hostile property
+        raise RuntimeError(f"{action} refused: {label} is unavailable") from None
+
+
+def _read_cursor(conn: object, *, action: str) -> object:
+    try:
+        return conn.cursor
+    except AttributeError as exc:
+        if _is_descriptor_or_getattr_attr_error(conn, exc, "cursor"):
+            raise RuntimeError(f"{action} refused: database connection cursor is unavailable") from None
+        return _MISSING
+    except Exception:  # noqa: BLE001
+        raise RuntimeError(f"{action} refused: database connection cursor is unavailable") from None
+
+
+def _read_transaction(conn: object, *, action: str) -> object:
+    try:
+        return conn.transaction
+    except AttributeError as exc:
+        if _is_descriptor_or_getattr_attr_error(conn, exc, "transaction"):
+            raise RuntimeError(
+                f"{action} refused: database connection transaction is unavailable"
+            ) from None
+        return _MISSING
+    except Exception:  # noqa: BLE001
+        raise RuntimeError(
+            f"{action} refused: database connection transaction is unavailable"
+        ) from None
+
+
+def _read_autocommit(conn: object, *, action: str) -> object:
+    try:
+        return conn.autocommit
+    except AttributeError as exc:
+        if _is_descriptor_or_getattr_attr_error(conn, exc, "autocommit"):
+            raise RuntimeError(
+                f"{action} refused: database connection autocommit is unavailable"
+            ) from None
+        return _MISSING
+    except Exception:  # noqa: BLE001
+        raise RuntimeError(
+            f"{action} refused: database connection autocommit is unavailable"
+        ) from None
+
+
+def _read_info(conn: object, *, action: str) -> object:
+    try:
+        return conn.info
+    except AttributeError as exc:
+        if _is_descriptor_or_getattr_attr_error(conn, exc, "info"):
+            raise RuntimeError(f"{action} refused: database connection info is unavailable") from None
+        return _MISSING
+    except Exception:  # noqa: BLE001
+        raise RuntimeError(f"{action} refused: database connection info is unavailable") from None
+
+
+def _read_transaction_status(info: object, *, action: str) -> object:
+    try:
+        return info.transaction_status
+    except AttributeError as exc:
+        if _is_descriptor_or_getattr_attr_error(info, exc, "transaction_status"):
+            raise RuntimeError(
+                f"{action} refused: database connection transaction_status is unavailable"
+            ) from None
+        return _MISSING
+    except Exception:  # noqa: BLE001
+        raise RuntimeError(
+            f"{action} refused: database connection transaction_status is unavailable"
+        ) from None
+
+
+def _read_execute(cur: object, *, action: str) -> object:
+    try:
+        return cur.execute
+    except AttributeError as exc:
+        if _is_descriptor_or_getattr_attr_error(cur, exc, "execute"):
+            raise RuntimeError(f"{action} refused: database cursor execute is unavailable") from None
+        return _MISSING
+    except Exception:  # noqa: BLE001
+        raise RuntimeError(f"{action} refused: database cursor execute is unavailable") from None
+
+
+def _read_connection(cur: object, *, action: str) -> object:
+    try:
+        return cur.connection
+    except AttributeError as exc:
+        if _is_descriptor_or_getattr_attr_error(cur, exc, "connection"):
+            raise RuntimeError(
+                f"{action} refused: database cursor connection is unavailable"
+            ) from None
+        return _MISSING
+    except Exception:  # noqa: BLE001
+        raise RuntimeError(
+            f"{action} refused: database cursor connection is unavailable"
+        ) from None
+
+
+def _read_spent(budget: object) -> object:
+    try:
+        return budget.spent
+    except AttributeError as exc:
+        if _is_descriptor_or_getattr_attr_error(budget, exc, "spent"):
+            raise ValueError("budget must provide a callable spent() method") from None
+        return _MISSING
+    except Exception:  # noqa: BLE001
+        raise ValueError("budget must provide a callable spent() method") from None
+
+
 def _tx_status_label(tx_status: object) -> str:
     """Identity-only `TransactionStatus` label (never accesses `.name` or `repr()`)."""
     if _PgTransactionStatus is not None:
@@ -190,10 +368,12 @@ def _check_not_flagged(
     label: str,
     allow_mock: bool,
 ) -> None:
-    try:
-        val = getattr(obj, attr, _MISSING)
-    except Exception:  # noqa: BLE001 — hostile property
-        raise RuntimeError(f"{action} refused: {label} is unavailable") from None
+    if attr == "closed":
+        val = _read_closed(obj, action=action, label=label)
+    elif attr == "broken":
+        val = _read_broken(obj, action=action, label=label)
+    else:
+        raise RuntimeError(f"{action} refused: {label} has unsupported flag check")
     if val is _MISSING or val is False:
         return
     if allow_mock and _is_mock_obj(val):
@@ -208,56 +388,41 @@ def _inspect_conn(
     *,
     action: str,
     require_transaction: bool = False,
+    allow_mock: bool = True,
 ) -> tuple[bool, object, object]:
     """Single-read connection readiness and transaction state check (no TOCTOU).
 
     Returns `(wrap_tx, cursor_fn, tx_fn)` where `wrap_tx` is `True` iff the
     connection is `autocommit=False` and `TransactionStatus.IDLE`. Fails closed
     with `RuntimeError` on closed/broken/non-exact flags, forged or non-IDLE/INTRANS
-    `TransactionStatus` (identity-only), or non-callable `cursor`/`transaction`,
-    while preserving offline stub and `MagicMock` compatibility.
+    `TransactionStatus` (identity-only), descriptor `AttributeError`, or
+    non-callable `cursor`/`transaction`, while preserving minimal offline stub
+    and `MagicMock` compatibility.
     """
     if conn is None:
         raise RuntimeError(f"{action} refused: database connection is unavailable")
-    is_mock = _is_mock_obj(conn)
-    _check_not_flagged(conn, "closed", action=action, label="database connection", allow_mock=is_mock)
-    _check_not_flagged(conn, "broken", action=action, label="database connection", allow_mock=is_mock)
-    try:
-        cursor_fn = getattr(conn, "cursor", _MISSING)
-    except Exception:  # noqa: BLE001
-        raise RuntimeError(f"{action} refused: database connection cursor is unavailable") from None
+    conn_is_mock = allow_mock and _is_mock_obj(conn)
+    _check_not_flagged(conn, "closed", action=action, label="database connection", allow_mock=conn_is_mock)
+    _check_not_flagged(conn, "broken", action=action, label="database connection", allow_mock=conn_is_mock)
+    cursor_fn = _read_cursor(conn, action=action)
     if not callable(cursor_fn):
         raise RuntimeError(f"{action} refused: database connection cursor is not callable")
-    try:
-        tx_fn = getattr(conn, "transaction", _MISSING)
-    except Exception:  # noqa: BLE001
-        raise RuntimeError(f"{action} refused: database connection transaction is unavailable") from None
+    tx_fn = _read_transaction(conn, action=action)
     if require_transaction and not callable(tx_fn):
         raise RuntimeError(f"{action} refused: database connection transaction is not callable")
-    try:
-        autocommit = getattr(conn, "autocommit", _MISSING)
-    except Exception:  # noqa: BLE001
-        raise RuntimeError(f"{action} refused: database connection autocommit is unavailable") from None
+    autocommit = _read_autocommit(conn, action=action)
     if autocommit is not _MISSING and type(autocommit) is not bool:
-        if not (is_mock and _is_mock_obj(autocommit)):
+        if not (conn_is_mock and _is_mock_obj(autocommit)):
             raise RuntimeError(f"{action} refused: database connection autocommit state is invalid")
-    try:
-        info = getattr(conn, "info", _MISSING)
-    except Exception:  # noqa: BLE001
-        raise RuntimeError(f"{action} refused: database connection info is unavailable") from None
+    info = _read_info(conn, action=action)
     if info is _MISSING:
         if autocommit is False:
             raise RuntimeError(f"{action} refused: database connection info is unavailable")
         return False, cursor_fn, tx_fn
     if info is None:
         raise RuntimeError(f"{action} refused: database connection info is unavailable")
-    info_is_mock = is_mock and _is_mock_obj(info)
-    try:
-        tx_status = getattr(info, "transaction_status", _MISSING)
-    except Exception:  # noqa: BLE001
-        raise RuntimeError(
-            f"{action} refused: database connection transaction_status is unavailable"
-        ) from None
+    info_is_mock = conn_is_mock and _is_mock_obj(info)
+    tx_status = _read_transaction_status(info, action=action)
     if info_is_mock and _is_mock_obj(tx_status):
         return False, cursor_fn, tx_fn
     if _PgTransactionStatus is None:
@@ -295,25 +460,17 @@ def _assert_cursor_ready(cur, *, action: str) -> None:
     broken, or not in `IDLE`/`INTRANS` (#3319). Offline-stub & `MagicMock`-compatible."""
     if cur is None:
         raise RuntimeError(f"{action} refused: database cursor is unavailable")
-    is_mock = _is_mock_obj(cur)
-    _check_not_flagged(cur, "closed", action=action, label="database cursor", allow_mock=is_mock)
-    try:
-        exec_fn = getattr(cur, "execute", _MISSING)
-    except Exception:  # noqa: BLE001
-        raise RuntimeError(f"{action} refused: database cursor execute is unavailable") from None
+    cur_is_mock = _is_mock_obj(cur)
+    _check_not_flagged(cur, "closed", action=action, label="database cursor", allow_mock=cur_is_mock)
+    exec_fn = _read_execute(cur, action=action)
     if not callable(exec_fn):
         raise RuntimeError(f"{action} refused: database cursor execute is not callable")
-    try:
-        conn = getattr(cur, "connection", _MISSING)
-    except Exception:  # noqa: BLE001
-        raise RuntimeError(
-            f"{action} refused: database cursor connection is unavailable"
-        ) from None
+    conn = _read_connection(cur, action=action)
     if conn is _MISSING:
         return
     if conn is None:
         raise RuntimeError(f"{action} refused: database cursor connection is unavailable")
-    _inspect_conn(conn, action=action, require_transaction=False)
+    _inspect_conn(conn, action=action, require_transaction=False, allow_mock=cur_is_mock)
 
 
 @contextmanager
@@ -414,10 +571,19 @@ def _campus_records_last_gave_to(live_holders, superseded_rows, sole_member: str
       * every superseded campus-record assignment to another member on the number."""
     if type(sole_member) is not str:
         return False
-    sole_rows = [row for row in live_holders if type(row[0]) is str and row[0] == sole_member]
-    other_live_rows = [row for row in live_holders if type(row[0]) is not str or row[0] != sole_member]
+    try:
+        live_rows = tuple(live_holders)
+        sup_rows = tuple(superseded_rows)
+    except TypeError:
+        return False
+    if any(type(row) is not tuple or len(row) < 5 for row in live_rows):
+        return False
+    if any(type(row) is not tuple or len(row) < 5 for row in sup_rows):
+        return False
+    sole_rows = [row for row in live_rows if type(row[0]) is str and row[0] == sole_member]
+    other_live_rows = [row for row in live_rows if type(row[0]) is not str or row[0] != sole_member]
     other_superseded_campus_rows = [
-        row for row in superseded_rows
+        row for row in sup_rows
         if (type(row[0]) is not str or row[0] != sole_member) and _is_campus_contact_source(row[2])
     ]
     sole_campus_rows = [row for row in sole_rows if _is_campus_contact_source(row[2])]
@@ -437,6 +603,26 @@ def _campus_records_last_gave_to(live_holders, superseded_rows, sole_member: str
         all(c_as_of > comp_as_of and c_mirrored >= comp_mirrored for comp_as_of, comp_mirrored in competing_ts)
         for c_as_of, c_mirrored in sole_campus_ts
     )
+
+
+def _is_genuinely_visible_char(ch: str) -> bool:
+    return ch.isprintable() and not ch.isspace() and ord(ch) not in _NON_VISIBLE_EXTRA
+
+
+def _require_endpoint(endpoint: object) -> str:
+    """Enforce exact `str`, bounded length (`<= MAX_ENDPOINT_LENGTH`), trimmed
+    (no leading/trailing whitespace or invisible/Braille-blank characters), and
+    genuinely visible single-line text without reflecting the raw value."""
+    if type(endpoint) is not str:
+        raise ValueError("endpoint must be a non-empty plain-text string")
+    if not endpoint or len(endpoint) > MAX_ENDPOINT_LENGTH:
+        raise ValueError(f"endpoint must be between 1 and {MAX_ENDPOINT_LENGTH} characters")
+    endpoint = require_visible_single_line(endpoint, field="endpoint")
+    if not _is_genuinely_visible_char(endpoint[0]) or not _is_genuinely_visible_char(endpoint[-1]):
+        raise ValueError("endpoint must be trimmed with no leading or trailing whitespace or invisible characters")
+    if not any(_is_genuinely_visible_char(ch) for ch in endpoint):
+        raise ValueError("endpoint must contain at least one visible character")
+    return endpoint
 
 
 def secret() -> bytes | None:
@@ -500,21 +686,23 @@ _REQUEST = (
 
 def request(conn, *, tenant_id: str, challenge_hash: bytes, endpoint: str) -> None:
     tenant_id = _require_uuid(tenant_id, field="tenant_id")
+    key = secret()
+    if key is None:
+        raise ValueError("SPINE_SESSION_SECRET is unset or has no visible character")
+    if type(challenge_hash) is not bytes or len(challenge_hash) != 32:
+        raise ValueError("challenge_hash must be 32 raw bytes")
+    endpoint = _require_endpoint(endpoint)
+    mac = handle_mac(key, tenant_id, endpoint)
     with _write_tx(conn, action="member_sign_in.request") as cursor_fn:
         with cursor_fn() as cur:
             assert_session_tenant(cur, tenant_id)
-            key = secret()
-            if key is None:
-                raise ValueError("SPINE_SESSION_SECRET is unset or has no visible character")
-            if type(challenge_hash) is not bytes or len(challenge_hash) != 32:
-                raise ValueError("challenge_hash must be 32 raw bytes")
-            endpoint = require_visible_single_line(endpoint, field="endpoint")
-            cur.execute(_REQUEST, {"t": tenant_id, "c": challenge_hash, "e": endpoint,
-                                   "h": handle_mac(key, tenant_id, endpoint)})
+            cur.execute(_REQUEST, {"t": tenant_id, "c": challenge_hash, "e": endpoint, "h": mac})
 
 
 # ── the lane ────────────────────────────────────────────────────────────────────────────────────────────────────
 def _tally(report: dict, key: str, n: int = 1) -> None:
+    if type(n) is not int or n < 0:
+        raise ValueError("member_sign_in._tally count must be a non-negative exact int")
     if n:
         report[key] = report.get(key, 0) + n
 
@@ -540,7 +728,10 @@ def _settle(cur, tenant_id: str, outcome: str, where: str) -> int:
         "WHERE tenant_id = %(t)s AND sign_in_id IN (SELECT s.sign_in_id FROM spine.member_sign_ins s "
         "WHERE s.tenant_id = %(t)s AND s.state = 'queued' " + where + " FOR UPDATE SKIP LOCKED)",
         {"o": outcome, "t": tenant_id, "m": STALE_MINUTES})
-    return cur.rowcount
+    rc = cur.rowcount
+    if type(rc) is not int or rc < 0:
+        raise RuntimeError("member_sign_in._settle received invalid cursor rowcount")
+    return rc
 
 
 def lane(conn, *, tenant_id: str, adapter, budget) -> dict:
@@ -552,10 +743,7 @@ def lane(conn, *, tenant_id: str, adapter, budget) -> dict:
     key = secret()
     if key is None:
         return {"unconfigured": "SPINE_SESSION_SECRET"}
-    try:
-        budget_spent = getattr(budget, "spent", _MISSING)
-    except Exception:  # noqa: BLE001
-        raise ValueError("budget must provide a callable spent() method") from None
+    budget_spent = _read_spent(budget)
     if not callable(budget_spent):
         raise ValueError("budget must provide a callable spent() method")
     report: dict = {}
@@ -570,14 +758,28 @@ def lane(conn, *, tenant_id: str, adapter, budget) -> dict:
     tried: list[str] = []
     moved: list[str] = []
     while len(moved) < SENDS_PER_BEAT:
-        if budget_spent():
+        try:
+            spent = budget_spent()
+        except Exception as exc:  # noqa: BLE001 — fail closed on budget error (#3684)
+            report.setdefault("errors", []).append(
+                {"code": "budget", "error": _safe_type_name(type(exc))}
+            )
+            _tally(report, "over_budget")
+            break
+        if type(spent) is not bool:
+            report.setdefault("errors", []).append(
+                {"code": "budget", "error": "TypeError"}
+            )
+            _tally(report, "over_budget")
+            break
+        if spent:
             _tally(report, "over_budget")
             break
         claimed = len(tried)
         try:
             outcome = _one(conn, tenant_id, key, adapter, tried, moved)
         except Exception as exc:  # noqa: BLE001 — one row, never the organ
-            report.setdefault("errors", []).append({"code": "send", "error": type(exc).__name__})
+            report.setdefault("errors", []).append({"code": "send", "error": _safe_type_name(type(exc))})
             if len(tried) == claimed:
                 break
             continue
@@ -818,12 +1020,18 @@ def _one(conn, tenant_id: str, key: bytes, adapter, tried: list, moved: list) ->
                 "WHERE tenant_id = %s AND sign_in_id = %s AND state = 'queued'",
                 (code_mac(key, tenant_id, challenge, code), at, at, CODE_MINUTES, tenant_id, sign_in_id),
             )
+            rc = cur.rowcount
+            if type(rc) is not int or rc != 1:
+                return "contended"
         moved.append(sign_in_id)
         try:
             wire_open.send()
         except SendRefused:
             outcome = "refused"
         except (SendAmbiguous, SendNotAttempted):
+            outcome = "ambiguous"
+        except Exception as exc:  # noqa: BLE001 — post-commit wire failure must settle & scrub PII (#3684)
+            _log.warning("member_sign_in wire send failed: %s", _safe_type_name(type(exc)))
             outcome = "ambiguous"
         else:
             outcome = "sent"
@@ -836,5 +1044,5 @@ def _one(conn, tenant_id: str, key: bytes, adapter, tried: list, moved: list) ->
         try:
             wire_open.close()
         except Exception as exc:  # noqa: BLE001 — teardown error must never abort settlement or mask an earlier failure
-            _log.warning("member_sign_in wire close failed: %s", type(exc).__name__)
+            _log.warning("member_sign_in wire close failed: %s", _safe_type_name(type(exc)))
 
