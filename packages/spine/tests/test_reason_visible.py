@@ -65,10 +65,12 @@ Hand-run: `SPINE_TEST_WORKER=3703 python3 -m unittest
 packages.spine.tests.test_reason_visible -v`.
 """
 import ast
+import atexit
 import json
 import os
 import pathlib
 import re
+import select
 import shutil
 import subprocess
 import sys
@@ -219,6 +221,10 @@ const FORBIDDEN_DOM_QUERY_METHODS = new Set([
 ])
 const FORBIDDEN_DOCUMENT_QUERY_METHODS = new Set(['querySelector', 'querySelectorAll'])
 const FORBIDDEN_DOCUMENT_SUBPROPS = new Set(['documentElement', 'forms', 'all', 'links'])
+const SAFE_DOC_ELEMENT_PROPS = new Set([
+  'clientHeight', 'clientWidth', 'scrollTop', 'scrollLeft',
+  'offsetHeight', 'offsetWidth', 'scrollHeight', 'scrollWidth',
+])
 const FORBIDDEN_DOM_TRAVERSAL_PROPS = new Set([
   'firstElementChild', 'lastElementChild', 'children', 'childNodes',
   'parentElement', 'parentNode', 'nextElementSibling', 'previousElementSibling',
@@ -226,7 +232,7 @@ const FORBIDDEN_DOM_TRAVERSAL_PROPS = new Set([
   'closest', 'elements',
 ])
 const FORBIDDEN_META_METHODS = new Set([
-  'defineProperty', 'defineProperties', 'assign', 'fromEntries',
+  'defineProperty', 'defineProperties',
   'getOwnPropertyDescriptor', 'getOwnPropertyDescriptors',
   'setPrototypeOf', 'getPrototypeOf',
   'constructor', '__proto__', 'prototype',
@@ -236,10 +242,10 @@ const FORBIDDEN_REFLECT_METHODS = new Set([
   'apply', 'construct', 'getOwnPropertyDescriptor',
   'setPrototypeOf', 'getPrototypeOf',
 ])
-const FORBIDDEN_GLOBAL_ALIAS_PROPS = new Set([
-  'defaultView', 'ownerDocument', 'frames', 'parent', 'top',
-  'contentWindow', 'contentDocument', 'opener',
+const STRICT_GLOBAL_ALIAS_PROPS = new Set([
+  'defaultView', 'ownerDocument', 'contentWindow', 'contentDocument', 'opener',
 ])
+const WINDOW_ONLY_ALIAS_PROPS = new Set(['frames', 'parent', 'top'])
 const ARRAY_ITER_METHODS = new Set(['map', 'flatMap', 'forEach', 'filter', 'find', 'findIndex', 'some', 'every'])
 const ARRAY_REDUCE_METHODS = new Set(['reduce', 'reduceRight'])
 const COERCING_BINARY_OPS = new Set([
@@ -1076,10 +1082,50 @@ function isPlainObjectLiteralTree(expr) {
   if (ts.isObjectLiteralExpression(expr)) {
     return !expr.properties.some(p =>
       ts.isSpreadAssignment(p) || ts.isGetAccessorDeclaration(p)
-      || ts.isSetAccessorDeclaration(p) || ts.isMethodDeclaration(p))
+      || ts.isSetAccessorDeclaration(p) || ts.isMethodDeclaration(p)
+      || (ts.isPropertyAssignment(p) && ts.isComputedPropertyName(p.name)
+          && literalStringValue(p.name) === null))
   }
   if (ts.isConditionalExpression(expr)) {
     return isPlainObjectLiteralTree(expr.whenTrue) && isPlainObjectLiteralTree(expr.whenFalse)
+  }
+  return false
+}
+
+function hasDynamicBracketWriteOnSym(sym, scopeNode, refSymbol) {
+  if (!sym || !scopeNode) return false
+  let found = false
+  visitValue(scopeNode, n => {
+    if (found) return false
+    if (ts.isBinaryExpression(n) && isAssignmentOperator(n.operatorToken.kind)) {
+      const lhs = unwrapExpr(n.left)
+      if (lhs && ts.isElementAccessExpression(lhs)
+          && literalStringValue(lhs.argumentExpression) === null
+          && receiverRootSymbol(lhs.expression, refSymbol) === sym) {
+        found = true
+        return false
+      }
+    }
+  }, false)
+  return found
+}
+
+function isPlainUrlStringExpr(expr, refSymbol, fileAssigned) {
+  expr = unwrapExpr(expr)
+  if (!expr || ts.isSpreadElement(expr)) return false
+  if (ts.isStringLiteral(expr) || ts.isNoSubstitutionTemplateLiteral(expr)
+      || ts.isTemplateExpression(expr)) return true
+  if (ts.isBinaryExpression(expr) && expr.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+    return isPlainUrlStringExpr(expr.left, refSymbol, fileAssigned)
+      && isPlainUrlStringExpr(expr.right, refSymbol, fileAssigned)
+  }
+  if (ts.isIdentifier(expr)) {
+    const sym = refSymbol(expr)
+    if (!sym || fileAssigned.has(sym) || sym.declarations?.length !== 1) return false
+    const decl = sym.declarations[0]
+    if (!ts.isVariableDeclaration(decl) || !decl.initializer) return false
+    if (!ts.isVariableDeclarationList(decl.parent) || !(decl.parent.flags & ts.NodeFlags.Const)) return false
+    return isPlainUrlStringExpr(decl.initializer, refSymbol, fileAssigned)
   }
   return false
 }
@@ -1131,13 +1177,15 @@ function isAllowedPayloadArg(arg, { compNode, allowParam, allowInnerTransportPar
     if (!ts.isVariableDeclaration(decl) || !decl.initializer) return false
     if (!ts.isVariableDeclarationList(decl.parent) || !(decl.parent.flags & ts.NodeFlags.Const)) return false
     if (compNode && (decl.getStart() < compNode.getStart() || decl.end > compNode.end)) return false
-    return isPlainObjectLiteralTree(decl.initializer)
+    if (!isPlainObjectLiteralTree(decl.initializer)) return false
+    if (compNode && hasDynamicBracketWriteOnSym(sym, compNode, refSymbol)) return false
+    return true
   }
   return false
 }
 
 function inspectFetchBody(callNode, opts) {
-  const { refSymbol } = opts
+  const { refSymbol, fileAssigned } = opts
   const callee = unwrapExpr(callNode.expression)
   if (!callee) return { ok: true, hasBody: false }
   const isFetch = (ts.isIdentifier(callee) && callee.text === 'fetch')
@@ -1158,12 +1206,10 @@ function inspectFetchBody(callNode, opts) {
   if (!isFetch) return { ok: true, hasBody: false }
   if (callNode.arguments.length === 0) return { ok: false, hasBody: true, badNode: callNode }
   if (callNode.arguments.length === 1) {
-    const arg0 = unwrapExpr(callNode.arguments[0])
-    const isPlainUrlString = Boolean(arg0 && !ts.isSpreadElement(arg0)
-      && (ts.isStringLiteral(arg0) || ts.isNoSubstitutionTemplateLiteral(arg0)
-          || ts.isTemplateExpression(arg0)))
-    if (isPlainUrlString) return { ok: true, hasBody: false }
-    return { ok: false, hasBody: true, badNode: arg0 ?? callNode }
+    if (isPlainUrlStringExpr(callNode.arguments[0], refSymbol, fileAssigned)) {
+      return { ok: true, hasBody: false }
+    }
+    return { ok: false, hasBody: true, badNode: unwrapExpr(callNode.arguments[0]) ?? callNode }
   }
   const init = unwrapExpr(callNode.arguments[1])
   if (!init || !ts.isObjectLiteralExpression(init)) {
@@ -1501,7 +1547,11 @@ function findFreshNullDictFactoryFns(source, symbolAt, refSymbol, fileAssigned) 
   return factories
 }
 
-function isFreshNullDictVar(expr, freshFactories, refSymbol, fileAssigned) {
+function isFreshLocalContainerVar(expr, freshFactories, refSymbol, fileAssigned) {
+  // Allow dynamic bracket writes `x[k] = v` on freshly constructed local
+  // containers (`{}`, `[]`, `Object.create(null)`, or `freshDictFactories`
+  // calls) that are never reassigned — these can never alias a DOM element or
+  // function parameter.
   expr = unwrapExpr(expr)
   if (!expr || !ts.isIdentifier(expr)) return false
   const sym = refSymbol(expr)
@@ -1510,12 +1560,246 @@ function isFreshNullDictVar(expr, freshFactories, refSymbol, fileAssigned) {
   if (!ts.isVariableDeclaration(decl) || !decl.initializer) return false
   if (!ts.isVariableDeclarationList(decl.parent) || !(decl.parent.flags & ts.NodeFlags.Const)) return false
   const init = unwrapExpr(decl.initializer)
+  if (!init) return false
+  if (ts.isObjectLiteralExpression(init) || ts.isArrayLiteralExpression(init)) return true
   if (isNullProtoCreateCall(init, refSymbol)) return true
-  if (init && ts.isCallExpression(init) && !init.questionDotToken) {
+  if (ts.isCallExpression(init) && !init.questionDotToken) {
     const callee = unwrapExpr(init.expression)
     if (callee && ts.isIdentifier(callee) && freshFactories.has(refSymbol(callee))) return true
   }
   return false
+}
+
+function isSafeFocusOptionsArg(arg) {
+  arg = unwrapExpr(arg)
+  if (!arg || !ts.isObjectLiteralExpression(arg)) return false
+  return arg.properties.every(p => {
+    if (!ts.isPropertyAssignment(p)) return false
+    const k = ts.isIdentifier(p.name) ? p.name.text : literalStringValue(p.name)
+    if (k !== 'preventScroll' && k !== 'focusVisible') return false
+    const v = unwrapExpr(p.initializer)
+    return Boolean(v && (v.kind === ts.SyntaxKind.TrueKeyword || v.kind === ts.SyntaxKind.FalseKeyword))
+  })
+}
+
+function isSafeFocusCall(call) {
+  if (!call || !ts.isCallExpression(call)) return false
+  if (call.arguments.length === 0) return true
+  if (call.arguments.length === 1 && !ts.isSpreadElement(call.arguments[0])) {
+    return isSafeFocusOptionsArg(call.arguments[0])
+  }
+  return false
+}
+
+function isDeclaredInSource(sym, source) {
+  return Boolean(sym && sym.declarations?.some(d => d.getSourceFile() === source))
+}
+
+function findSafeDomReadHelpers(source, fileNetworkFns, symbolAt, refSymbol, fileAssigned) {
+  // Top-level same-file functions (e.g. `focusControl`, `focusWithoutDisplacing`,
+  // `readRectBox`, `snapshotPriorFieldRects`, `isPointerWithinControl`,
+  // `isInsideElement`) that NEVER mutate properties/attributes or dispatch
+  // clicks/submits on any parameter, and never return a DOM element.
+  const SAFE_DOM_METHODS = new Set([
+    'focus', 'getBoundingClientRect', 'contains', 'scrollIntoView',
+    'matches', 'getAttribute', 'hasAttribute', 'getClientRects',
+    'closest', 'querySelector', 'querySelectorAll',
+  ])
+  const DOM_QUERY_RETURNS = new Set(['closest', 'querySelector', 'querySelectorAll'])
+  const SAFE_GLOBAL_MATH = new Set(['Math', 'Number', 'Date', 'Array', 'String', 'Boolean', 'isFinite', 'isNaN'])
+  const candidates = []
+  for (const stmt of source.statements) {
+    if (ts.isFunctionDeclaration(stmt) && stmt.name && stmt.body) {
+      const sym = symbolAt(stmt.name)
+      if (sym && !fileAssigned.has(sym) && !fileNetworkFns.has(sym)) candidates.push({ sym, fn: stmt })
+    } else if (ts.isVariableStatement(stmt) && (stmt.declarationList.flags & ts.NodeFlags.Const)) {
+      for (const decl of stmt.declarationList.declarations) {
+        if (!ts.isIdentifier(decl.name) || !decl.initializer) continue
+        const sym = symbolAt(decl.name)
+        const init = unwrapExpr(decl.initializer)
+        if (sym && !fileAssigned.has(sym) && !fileNetworkFns.has(sym)
+            && init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) && init.body) {
+          candidates.push({ sym, fn: init })
+        }
+      }
+    }
+  }
+  const safeHelpers = new Set()
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const { sym, fn } of candidates) {
+      if (safeHelpers.has(sym)) continue
+      const domVars = new Set()
+      for (const p of fn.parameters) collectBindingSymbols(p.name, domVars, symbolAt)
+      const localFreshArrays = new Set()
+      visitValue(fn.body, n => {
+        if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer
+            && n.parent && ts.isVariableDeclarationList(n.parent) && (n.parent.flags & ts.NodeFlags.Const)) {
+          const init = unwrapExpr(n.initializer)
+          const s = symbolAt(n.name)
+          if (s && !fileAssigned.has(s) && init && ts.isArrayLiteralExpression(init) && init.elements.length === 0) {
+            localFreshArrays.add(s)
+          }
+        }
+      }, false)
+      const DOM_RETURN_PROPS = new Set([
+        ...FORBIDDEN_DOM_TRAVERSAL_PROPS, 'target', 'currentTarget', 'relatedTarget', 'activeElement',
+      ])
+      function exprMayReturnDom(e) {
+        e = unwrapExpr(e)
+        if (!e) return false
+        if (ts.isIdentifier(e)) return domVars.has(refSymbol(e))
+        if (ts.isCallExpression(e)) {
+          const c = unwrapExpr(e.expression)
+          if (c && ts.isIdentifier(c) && safeHelpers.has(refSymbol(c))) return false
+          if (c && ts.isPropertyAccessExpression(c) && DOM_QUERY_RETURNS.has(c.name.text)) return true
+          return false
+        }
+        if (ts.isPropertyAccessExpression(e)) {
+          return DOM_RETURN_PROPS.has(e.name.text)
+        }
+        if (ts.isElementAccessExpression(e)) {
+          return exprMayReturnDom(e.expression)
+        }
+        if (ts.isObjectLiteralExpression(e)) {
+          return e.properties.some(p =>
+            ts.isSpreadAssignment(p) ? exprMayReturnDom(p.expression)
+              : ts.isPropertyAssignment(p) ? exprMayReturnDom(p.initializer)
+              : ts.isShorthandPropertyAssignment(p) ? domVars.has(refSymbol(p.name))
+              : false)
+        }
+        if (ts.isArrayLiteralExpression(e)) {
+          return e.elements.some(el => exprMayReturnDom(ts.isSpreadElement(el) ? el.expression : el))
+        }
+        if (ts.isConditionalExpression(e)) {
+          return exprMayReturnDom(e.whenTrue) || exprMayReturnDom(e.whenFalse)
+        }
+        if (ts.isBinaryExpression(e) && [
+          ts.SyntaxKind.AmpersandAmpersandToken,
+          ts.SyntaxKind.BarBarToken,
+          ts.SyntaxKind.QuestionQuestionToken,
+        ].includes(e.operatorToken.kind)) {
+          return exprMayReturnDom(e.left) || exprMayReturnDom(e.right)
+        }
+        return false
+      }
+      // Track any local variable that may hold a DOM element from a parameter or query.
+      let domChanged = true
+      while (domChanged) {
+        domChanged = false
+        visitValue(fn.body, n => {
+          if (ts.isVariableDeclaration(n) && n.initializer && exprMayReturnDom(n.initializer)) {
+            const bound = new Set()
+            collectBindingSymbols(n.name, bound, symbolAt)
+            for (const b of bound) { if (!domVars.has(b)) { domVars.add(b); domChanged = true } }
+          } else if (ts.isForOfStatement(n) && ts.isVariableDeclarationList(n.initializer)
+              && exprMayReturnDom(n.expression)) {
+            for (const d of n.initializer.declarations) {
+              const bound = new Set()
+              collectBindingSymbols(d.name, bound, symbolAt)
+              for (const b of bound) { if (!domVars.has(b)) { domVars.add(b); domChanged = true } }
+            }
+          }
+        }, false)
+      }
+      let ok = true
+      visitValue(fn.body, n => {
+        if (!ok) return false
+        if (ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n) || ts.isJsxFragment(n)
+            || ts.isArrowFunction(n) || ts.isFunctionExpression(n) || ts.isFunctionDeclaration(n)) {
+          ok = false; return false
+        }
+        if (ts.isBinaryExpression(n) && isAssignmentOperator(n.operatorToken.kind)) {
+          const lhs = unwrapExpr(n.left)
+          if (lhs && (ts.isPropertyAccessExpression(lhs) || ts.isElementAccessExpression(lhs))) {
+            ok = false; return false
+          }
+          if (lhs && ts.isIdentifier(lhs)) {
+            const ls = refSymbol(lhs)
+            const decls = ls?.declarations
+            if (!decls || decls.length === 0
+                || !decls.every(d => d.getStart() >= fn.getStart() && d.end <= fn.end)) {
+              ok = false; return false
+            }
+          }
+        }
+        if (ts.isDeleteExpression(n)) { ok = false; return false }
+        if (ts.isReturnStatement(n) && n.expression && exprMayReturnDom(n.expression)) {
+          ok = false; return false
+        }
+        if (ts.isCallExpression(n)) {
+          const callee = unwrapExpr(n.expression)
+          if (!callee) { ok = false; return false }
+          if (ts.isIdentifier(callee)) {
+            const cs = refSymbol(callee)
+            if (cs && safeHelpers.has(cs)) return
+            if (!isDeclaredInSource(cs, source) && SAFE_GLOBAL_MATH.has(callee.text)) return
+            ok = false; return false
+          }
+          if (ts.isPropertyAccessExpression(callee)) {
+            const m = callee.name.text
+            const base = unwrapExpr(callee.expression)
+            if (base && ts.isIdentifier(base) && !isDeclaredInSource(refSymbol(base), source)
+                && SAFE_GLOBAL_MATH.has(base.text)) return
+            if (m === 'focus') {
+              if (!isSafeFocusCall(n)) { ok = false; return false }
+              return
+            }
+            if (m === 'push' && base && ts.isIdentifier(base) && localFreshArrays.has(refSymbol(base))
+                && !n.arguments.some(a => exprMayReturnDom(a))) {
+              return
+            }
+            if (SAFE_DOM_METHODS.has(m)) return
+            if (m === 'matchMedia' && base && ts.isIdentifier(base) && base.text === 'window'
+                && !isDeclaredInSource(refSymbol(base), source)) return
+            ok = false; return false
+          }
+          ok = false; return false
+        }
+      }, false)
+      if (ok) { safeHelpers.add(sym); changed = true }
+    }
+  }
+  return safeHelpers
+}
+
+function isGlobalWindowRoot(expr, refSymbol, source) {
+  expr = unwrapExpr(expr)
+  if (!expr) return false
+  if (ts.isIdentifier(expr)) {
+    return NETWORK_GLOBAL_OWNERS.has(expr.text) && !isDeclaredInSource(refSymbol(expr), source)
+  }
+  if (ts.isPropertyAccessExpression(expr)) {
+    return (WINDOW_ONLY_ALIAS_PROPS.has(expr.name.text) || STRICT_GLOBAL_ALIAS_PROPS.has(expr.name.text))
+      && isGlobalWindowRoot(expr.expression, refSymbol, source)
+  }
+  return false
+}
+
+function isSafeObjectAssignCall(propAccessNode, refSymbol, source) {
+  // Allow `Object.assign({}, ...)` when target arg 0 is a fresh object literal
+  // (can never mutate an existing DOM button or payload variable).
+  const base = unwrapExpr(propAccessNode.expression)
+  if (!(base && ts.isIdentifier(base) && base.text === 'Object'
+      && !isDeclaredInSource(refSymbol(base), source))) return false
+  const call = propAccessNode.parent
+  if (!(call && ts.isCallExpression(call) && call.expression === propAccessNode
+      && !call.questionDotToken && call.arguments.length >= 1
+      && !ts.isSpreadElement(call.arguments[0]))) return false
+  const arg0 = unwrapExpr(call.arguments[0])
+  return Boolean(arg0 && ts.isObjectLiteralExpression(arg0))
+}
+
+function isSafeDocumentElementRead(propAccessNode) {
+  // Allow `document.documentElement?.clientHeight` / `clientWidth` / `scrollTop`
+  // viewport geometry reads without exposing `document.documentElement` as a
+  // DOM query/traversal root.
+  let cur = propAccessNode
+  while (cur.parent && ts.isParenthesizedExpression(cur.parent)) cur = cur.parent
+  const p = cur.parent
+  return Boolean(p && ts.isPropertyAccessExpression(p) && p.expression === cur
+    && SAFE_DOC_ELEMENT_PROPS.has(p.name.text) && !isOnAssignmentLhs(p))
 }
 
 function checkForbiddenDynamicConstructs(root, filename, symbolAt, refSymbol, fileAssigned) {
@@ -1529,16 +1813,27 @@ function checkForbiddenDynamicConstructs(root, filename, symbolAt, refSymbol, fi
     } else if (ts.isBindingElement(node)) {
       const prop = node.propertyName ?? node.name
       const name = ts.isIdentifier(prop) ? prop.text : literalStringValue(prop)
+      const destructuredFromGlobal = (() => {
+        const pat = node.parent
+        if (pat && ts.isObjectBindingPattern(pat) && pat.parent
+            && ts.isVariableDeclaration(pat.parent) && pat.parent.initializer) {
+          return isGlobalWindowRoot(pat.parent.initializer, refSymbol, root)
+        }
+        return false
+      })()
       if (name && (FORBIDDEN_DYNAMIC_NAMES.has(name) || FORBIDDEN_DOM_METHODS.has(name)
           || FORBIDDEN_DOM_PROPS.has(name) || FORBIDDEN_DOM_QUERY_METHODS.has(name)
-          || FORBIDDEN_META_METHODS.has(name) || FORBIDDEN_GLOBAL_ALIAS_PROPS.has(name))) {
+          || FORBIDDEN_META_METHODS.has(name) || name === 'assign'
+          || STRICT_GLOBAL_ALIAS_PROPS.has(name)
+          || (WINDOW_ONLY_ALIAS_PROPS.has(name) && destructuredFromGlobal))) {
         throw new Error(`${filename}: unreadable dynamic destructuring of ${name}`)
       }
     } else if (ts.isIdentifier(node) && isValueReadIdentifier(node)) {
       if (FORBIDDEN_DYNAMIC_NAMES.has(node.text)) {
         throw new Error(`${filename}: unreadable dynamic reference ${node.text}`)
       }
-      if (FORBIDDEN_GLOBAL_ALIAS_PROPS.has(node.text) && !refSymbol(node)) {
+      if ((STRICT_GLOBAL_ALIAS_PROPS.has(node.text) || WINDOW_ONLY_ALIAS_PROPS.has(node.text))
+          && !isDeclaredInSource(refSymbol(node), root)) {
         throw new Error(`${filename}: unreadable dynamic global reference ${node.text}`)
       }
       if (node.text === 'Request') {
@@ -1549,11 +1844,13 @@ function checkForbiddenDynamicConstructs(root, filename, symbolAt, refSymbol, fi
           throw new Error(`${filename}: unreadable dynamic Request reference ${node.getText()}`)
         }
       }
-      if ((NETWORK_GLOBAL_OWNERS.has(node.text) || node.text === 'navigator'
-          || node.text === 'document' || node.text === 'Object' || node.text === 'Reflect'
-          || isReactNamespaceOrDefault(node, symbolAt))
+      const isGlobalIdent = (NETWORK_GLOBAL_OWNERS.has(node.text) || node.text === 'navigator'
+        || node.text === 'document' || node.text === 'Object' || node.text === 'Reflect')
+        && !isDeclaredInSource(refSymbol(node), root)
+      if ((isGlobalIdent || isReactNamespaceOrDefault(node, symbolAt))
           && !(node.parent && ts.isPropertyAccessExpression(node.parent) && node.parent.expression === node)
-          && !(node.parent && ts.isElementAccessExpression(node.parent) && node.parent.expression === node)) {
+          && !(node.parent && ts.isElementAccessExpression(node.parent) && node.parent.expression === node)
+          && !(node.parent && ts.isTypeOfExpression(node.parent) && node.parent.expression === node)) {
         throw new Error(`${filename}: unreadable dynamic global/React value alias ${node.text}`)
       }
     } else if (ts.isCallExpression(node) && ts.isElementAccessExpression(unwrapExpr(node.expression))) {
@@ -1564,7 +1861,7 @@ function checkForbiddenDynamicConstructs(root, filename, symbolAt, refSymbol, fi
       if (FORBIDDEN_DYNAMIC_NAMES.has(prop)) {
         throw new Error(`${filename}: unreadable dynamic access ${node.getText()}`)
       }
-      if (prop === 'Request' && base && ts.isIdentifier(base) && NETWORK_GLOBAL_OWNERS.has(base.text)) {
+      if (prop === 'Request' && isGlobalWindowRoot(base, refSymbol, root)) {
         throw new Error(`${filename}: unreadable dynamic Request access ${node.getText()}`)
       }
       if (FORBIDDEN_DOM_METHODS.has(prop) || FORBIDDEN_DOM_PROPS.has(prop)) {
@@ -1572,16 +1869,21 @@ function checkForbiddenDynamicConstructs(root, filename, symbolAt, refSymbol, fi
       }
       if (FORBIDDEN_DOM_QUERY_METHODS.has(prop)
           || (FORBIDDEN_DOCUMENT_QUERY_METHODS.has(prop) && isDocumentRoot(base))
-          || (FORBIDDEN_DOCUMENT_SUBPROPS.has(prop) && isDocumentRoot(base))) {
+          || (FORBIDDEN_DOCUMENT_SUBPROPS.has(prop) && isDocumentRoot(base)
+              && !(prop === 'documentElement' && isSafeDocumentElementRead(node)))) {
         throw new Error(`${filename}: unreadable DOM query ${node.getText()}`)
       }
-      if (FORBIDDEN_GLOBAL_ALIAS_PROPS.has(prop)) {
+      if (STRICT_GLOBAL_ALIAS_PROPS.has(prop)
+          || (WINDOW_ONLY_ALIAS_PROPS.has(prop) && isGlobalWindowRoot(base, refSymbol, root))) {
         throw new Error(`${filename}: unreadable dynamic global alias ${node.getText()}`)
       }
-      if (FORBIDDEN_META_METHODS.has(prop)) {
+      if (FORBIDDEN_META_METHODS.has(prop)
+          || (prop === 'assign' && !isSafeObjectAssignCall(node, refSymbol, root))) {
         throw new Error(`${filename}: unreadable dynamic property definition ${node.getText()}`)
       }
-      if (base && ts.isIdentifier(base) && base.text === 'Reflect' && FORBIDDEN_REFLECT_METHODS.has(prop)) {
+      if (base && ts.isIdentifier(base) && base.text === 'Reflect'
+          && !isDeclaredInSource(refSymbol(base), root)
+          && FORBIDDEN_REFLECT_METHODS.has(prop)) {
         throw new Error(`${filename}: unreadable dynamic Reflect mutation ${node.getText()}`)
       }
     } else if (ts.isElementAccessExpression(node)) {
@@ -1602,18 +1904,22 @@ function checkForbiddenDynamicConstructs(root, filename, symbolAt, refSymbol, fi
             || (FORBIDDEN_DOCUMENT_SUBPROPS.has(key) && isDocumentRoot(base))) {
           throw new Error(`${filename}: unreadable DOM query ${node.getText()}`)
         }
-        if (FORBIDDEN_GLOBAL_ALIAS_PROPS.has(key)) {
+        if (STRICT_GLOBAL_ALIAS_PROPS.has(key)
+            || (WINDOW_ONLY_ALIAS_PROPS.has(key) && isGlobalWindowRoot(base, refSymbol, root))) {
           throw new Error(`${filename}: unreadable dynamic global alias ${node.getText()}`)
         }
-        if (FORBIDDEN_META_METHODS.has(key)) {
+        if (FORBIDDEN_META_METHODS.has(key) || key === 'assign') {
           throw new Error(`${filename}: unreadable dynamic property definition ${node.getText()}`)
         }
-        if (base && ts.isIdentifier(base) && base.text === 'Reflect' && FORBIDDEN_REFLECT_METHODS.has(key)) {
+        if (base && ts.isIdentifier(base) && base.text === 'Reflect'
+            && !isDeclaredInSource(refSymbol(base), root)
+            && FORBIDDEN_REFLECT_METHODS.has(key)) {
           throw new Error(`${filename}: unreadable dynamic Reflect mutation ${node.getText()}`)
         }
       } else if (base && ts.isIdentifier(base)
-          && (NETWORK_GLOBAL_OWNERS.has(base.text) || base.text === 'navigator'
-              || base.text === 'document' || base.text === 'Object' || base.text === 'Reflect'
+          && (((NETWORK_GLOBAL_OWNERS.has(base.text) || base.text === 'navigator'
+                || base.text === 'document' || base.text === 'Object' || base.text === 'Reflect')
+               && !isDeclaredInSource(refSymbol(base), root))
               || isReactNamespaceOrDefault(base, symbolAt))) {
         throw new Error(`${filename}: unreadable dynamic bracket access ${node.getText()}`)
       }
@@ -1624,7 +1930,7 @@ function checkForbiddenDynamicConstructs(root, filename, symbolAt, refSymbol, fi
       const lhs = unwrapExpr(node.left)
       if (lhs && ts.isElementAccessExpression(lhs)
           && literalStringValue(lhs.argumentExpression) === null) {
-        if (!isFreshNullDictVar(lhs.expression, freshDictFactories, refSymbol, fileAssigned)) {
+        if (!isFreshLocalContainerVar(lhs.expression, freshDictFactories, refSymbol, fileAssigned)) {
           throw new Error(`${filename}: unreadable dynamic bracket write ${node.getText()}`)
         }
       }
@@ -1634,7 +1940,7 @@ function checkForbiddenDynamicConstructs(root, filename, symbolAt, refSymbol, fi
   })
 }
 
-function checkForbiddenComponentConstructs(component, filename, refSymbol, propsObjectSymbol) {
+function checkForbiddenComponentConstructs(component, filename, symbolAt, refSymbol, propsObjectSymbol, safeDomReadHelpers, freshDictFactories, fileAssigned) {
   function isReactPropsChildrenRead(node, name) {
     if (name !== 'children' || !propsObjectSymbol) return false
     if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
@@ -1649,11 +1955,91 @@ function checkForbiddenComponentConstructs(component, filename, refSymbol, props
     }
     return false
   }
+  function isReadOnlyBoolTest(expr) {
+    let cur = expr
+    while (cur.parent && ts.isParenthesizedExpression(cur.parent)) cur = cur.parent
+    const p = cur.parent
+    if (!p) return false
+    if (ts.isPrefixUnaryExpression(p) && p.operator === ts.SyntaxKind.ExclamationToken) return true
+    if (ts.isIfStatement(p) && p.expression === cur) return true
+    if (ts.isConditionalExpression(p) && p.condition === cur) return true
+    if (ts.isCallExpression(p) && p.arguments.length === 1 && p.arguments[0] === cur) {
+      const callee = unwrapExpr(p.expression)
+      if (callee && ts.isIdentifier(callee) && callee.text === 'Boolean') return true
+    }
+    if (ts.isBinaryExpression(p) && (p.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
+        || p.operatorToken.kind === ts.SyntaxKind.BarBarToken)) {
+      return isReadOnlyBoolTest(p)
+    }
+    if (ts.isBinaryExpression(p) && [
+      ts.SyntaxKind.EqualsEqualsToken, ts.SyntaxKind.EqualsEqualsEqualsToken,
+      ts.SyntaxKind.ExclamationEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken,
+    ].includes(p.operatorToken.kind)) return true
+    return false
+  }
+  function isSafeReadOnlyQueryChain(propAccessNode) {
+    // Allow `control.current?.closest('.escact')` and
+    // `control.current?.closest('.escact')?.querySelector('p.refused...')`
+    // ONLY when the queried element is stored in a const and ONLY read via
+    // `.contains(...)`, `.focus(...)`, boolean tests, or verified
+    // `safeDomReadHelpers` (zero mutations).
+    const call = propAccessNode.parent
+    if (!(call && ts.isCallExpression(call) && call.expression === propAccessNode
+        && call.arguments.length === 1 && literalStringValue(call.arguments[0]) !== null)) {
+      return false
+    }
+    let cur = call
+    while (cur.parent && ts.isPropertyAccessExpression(cur.parent)
+        && cur.parent.expression === cur
+        && (cur.parent.name.text === 'querySelector' || cur.parent.name.text === 'closest')
+        && cur.parent.parent && ts.isCallExpression(cur.parent.parent)
+        && cur.parent.parent.expression === cur.parent
+        && cur.parent.parent.arguments.length === 1
+        && literalStringValue(cur.parent.parent.arguments[0]) !== null) {
+      cur = cur.parent.parent
+    }
+    if (cur.parent && ts.isVariableDeclaration(cur.parent) && ts.isIdentifier(cur.parent.name)
+        && cur.parent.initializer === cur) {
+      const sym = symbolAt(cur.parent.name)
+      if (!sym || fileAssigned.has(sym)) return false
+      let onlySafeReads = true
+      visitValue(component.body, n => {
+        if (!onlySafeReads) return false
+        if (ts.isIdentifier(n) && isValueReadIdentifier(n) && refSymbol(n) === sym) {
+          let p = n.parent
+          if (p && ts.isBinaryExpression(p)
+              && (p.operatorToken.kind === ts.SyntaxKind.BarBarToken
+                  || p.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken)
+              && p.left === n && unwrapExpr(p.right)?.kind === ts.SyntaxKind.NullKeyword) {
+            p = p.parent
+          }
+          if (p && ts.isCallExpression(p) && p.arguments.includes(n.parent === p ? n : n.parent)) {
+            const callee = unwrapExpr(p.expression)
+            if (callee && ts.isIdentifier(callee) && safeDomReadHelpers.has(refSymbol(callee))) return
+          }
+          if (p && ts.isPropertyAccessExpression(p) && p.expression === n && p.name.text === 'focus'
+              && p.parent && isSafeFocusCall(p.parent)) return
+          if (p && ts.isPropertyAccessExpression(p) && p.expression === n && p.name.text === 'contains'
+              && p.parent && ts.isCallExpression(p.parent) && p.parent.expression === p
+              && p.parent.arguments.length === 1) return
+          if (isReadOnlyBoolTest(n)) return
+          onlySafeReads = false
+          return false
+        }
+      }, false)
+      return onlySafeReads
+    }
+    return false
+  }
   visitValue(component.body, node => {
     if (ts.isPropertyAccessExpression(node)
         && (FORBIDDEN_DOCUMENT_QUERY_METHODS.has(node.name.text)
             || (FORBIDDEN_DOM_TRAVERSAL_PROPS.has(node.name.text)
                 && !isReactPropsChildrenRead(node, node.name.text)))) {
+      if ((node.name.text === 'closest' || node.name.text === 'querySelector')
+          && isSafeReadOnlyQueryChain(node)) {
+        return
+      }
       throw new Error(`${filename}: unreadable DOM query/traversal ${node.getText()} in acting component`)
     }
     if (ts.isElementAccessExpression(node)) {
@@ -1676,7 +2062,9 @@ function checkForbiddenComponentConstructs(component, filename, refSymbol, props
     if (ts.isBinaryExpression(node) && isAssignmentOperator(node.operatorToken.kind)) {
       const lhs = unwrapExpr(node.left)
       if (lhs && ts.isElementAccessExpression(lhs) && literalStringValue(lhs.argumentExpression) === null) {
-        throw new Error(`${filename}: unreadable dynamic bracket write ${node.getText()} in acting component`)
+        if (!isFreshLocalContainerVar(lhs.expression, freshDictFactories, refSymbol, fileAssigned)) {
+          throw new Error(`${filename}: unreadable dynamic bracket write ${node.getText()} in acting component`)
+        }
       }
     }
   })
@@ -1833,8 +2221,10 @@ function panelArming(filename, text) {
   const symbolAt = node => checker.getSymbolAtLocation(node)
   const refSymbol = makeRefSymbol(checker)
   const fileAssigned = assignedSymbols(source, refSymbol)
+  const freshDictFactories = findFreshNullDictFactoryFns(source, symbolAt, refSymbol, fileAssigned)
   checkForbiddenDynamicConstructs(source, filename, symbolAt, refSymbol, fileAssigned)
   const fileNetworkFns = findFileNetworkFns(source, symbolAt, refSymbol)
+  const safeDomReadHelpers = findSafeDomReadHelpers(source, fileNetworkFns, symbolAt, refSymbol, fileAssigned)
   const fileNetworkBodyParams = computeFileNetworkBodyParams(source, fileNetworkFns, symbolAt, refSymbol, fileAssigned)
   const fileReasonPayloadFns = findFileReasonPayloadFns(source, symbolAt, refSymbol, fileAssigned)
   const hookTupleSyms = findHookTupleSyms(source, symbolAt, refSymbol)
@@ -2092,19 +2482,17 @@ function panelArming(filename, text) {
     return null
   }
 
-  function extractSentReasons(compInfo) {
-    // TypeScript AST symbol-resolved extraction of posted `reason` payloads:
-    // ignores comments and type annotations (e.g. `{ reason: string }`),
-    // reads quoted keys (`{"reason": ...}`) and template-literal JSON, and
-    // keys identifiers by `ts.Symbol` so shadowed bindings never conflate.
-    const sent = new Set()
-    const { constants, reason: actReasonSym } = compInfo
-    const transportSymMap = buildCompTransportSymMap(compInfo)
+  function extractReasonsFromPayloadExpr(expr, scopeNode, constants, actReasonSym, sent) {
+    // Extract posted `'reason'` bindings strictly from network-reaching payload
+    // expressions (plain object literals, conditionals of plain literals, or a
+    // local `const` initialized to one, plus any `payload.reason = ...` writes
+    // on that variable) — never picking up unrelated UI display objects or
+    // `setState(prev => ({ ...prev, [id]: ... }))` updates.
     function resolvePropKey(nameNode) {
       if (ts.isIdentifier(nameNode)) return nameNode.text
       const lit = literalStringValue(nameNode)
       if (lit !== null) return lit
-      if (ts.isComputedPropertyName(nameNode)) {
+      if (ts.isComputedPropertyName(nameNode) && constants) {
         const inner = unwrapExpr(nameNode.expression)
         if (inner && ts.isIdentifier(inner)) {
           const sym = refSymbol(inner)
@@ -2114,19 +2502,26 @@ function panelArming(filename, text) {
       }
       return null
     }
-    function recordReasonExpr(expr) {
-      expr = unwrapExpr(expr)
-      if (!expr) { sent.add('<expr:empty>'); return }
-      if (ts.isIdentifier(expr)) {
-        const sym = refSymbol(expr)
-        sent.add(sym ? symKey(sym, actReasonSym) : `<unresolved:${expr.text}>`)
+    function recordReasonExpr(valExpr) {
+      valExpr = unwrapExpr(valExpr)
+      if (!valExpr) { sent.add('<expr:empty>'); return }
+      if (ts.isIdentifier(valExpr)) {
+        const sym = refSymbol(valExpr)
+        sent.add(sym ? symKey(sym, actReasonSym) : `<unresolved:${valExpr.text}>`)
       } else {
-        sent.add(`<expr:${expr.getText().slice(0, 40)}>`)
+        sent.add(`<expr:${valExpr.getText().slice(0, 40)}>`)
       }
     }
-    visitValue(compInfo.node.body, n => {
-      if (ts.isObjectLiteralExpression(n) && !isOnAssignmentLhs(n)) {
-        for (const prop of n.properties) {
+    function inspectObjOrCond(node) {
+      node = unwrapExpr(node)
+      if (!node) return
+      if (ts.isConditionalExpression(node)) {
+        inspectObjOrCond(node.whenTrue)
+        inspectObjOrCond(node.whenFalse)
+        return
+      }
+      if (ts.isObjectLiteralExpression(node) && !isOnAssignmentLhs(node)) {
+        for (const prop of node.properties) {
           if (ts.isShorthandPropertyAssignment(prop) && prop.name.text === 'reason') {
             const sym = refSymbol(prop.name)
             sent.add(sym ? symKey(sym, actReasonSym) : '<unresolved:reason>')
@@ -2144,12 +2539,45 @@ function panelArming(filename, text) {
             }
           }
         }
-      } else if (isReasonPropertyWrite(n)) {
-        recordReasonExpr(n.right)
-      } else if (ts.isCallExpression(n)) {
-        const { hasJsx, hasDraft } = subtreeHasJsxOrDraft(compInfo.node)
-        const allowParam = !compInfo.reason && !hasJsx && !hasDraft
-        const allowInnerTransportParam = !compInfo.reason && !hasDraft
+      }
+    }
+    expr = unwrapExpr(expr)
+    if (!expr) return
+    if (ts.isObjectLiteralExpression(expr) || ts.isConditionalExpression(expr)) {
+      inspectObjOrCond(expr)
+      return
+    }
+    if (ts.isIdentifier(expr)) {
+      const sym = refSymbol(expr)
+      if (!sym || sym.declarations?.length !== 1) return
+      const decl = sym.declarations[0]
+      if (ts.isVariableDeclaration(decl) && decl.initializer) {
+        inspectObjOrCond(decl.initializer)
+      }
+      if (scopeNode) {
+        visitValue(scopeNode, n => {
+          if (isReasonPropertyWrite(n) && receiverRootSymbol(n.left, refSymbol) === sym) {
+            recordReasonExpr(n.right)
+          }
+        }, false)
+      }
+    }
+  }
+
+  function extractSentReasons(compInfo) {
+    // TypeScript AST symbol-resolved extraction of posted `reason` payloads:
+    // inspects network/transport call payloads (ignoring comments, TS types,
+    // UI state setters like `{ ...prev, [id]: !prev[id] }`, and display-only
+    // objects like `{ id, reason: q.reason }`), keying identifiers by `ts.Symbol`.
+    const sent = new Set()
+    const { constants, reason: actReasonSym } = compInfo
+    const transportSymMap = buildCompTransportSymMap(compInfo)
+    const { hasJsx, hasDraft } = subtreeHasJsxOrDraft(compInfo.node)
+    const allowParam = !compInfo.reason && !hasJsx && !hasDraft
+    const allowInnerTransportParam = !compInfo.reason && !hasDraft
+
+    visitValue(compInfo.node.body, n => {
+      if (ts.isCallExpression(n)) {
         const fetchRes = inspectFetchBody(n, {
           compNode: compInfo.node,
           allowParam,
@@ -2159,10 +2587,13 @@ function panelArming(filename, text) {
         })
         if (!fetchRes.ok) {
           sent.add(`<raw-body:${fetchRes.badNode.getText().slice(0, 40)}>`)
+        } else if (fetchRes.hasBody && fetchRes.payloadArg) {
+          extractReasonsFromPayloadExpr(fetchRes.payloadArg, compInfo.node.body, constants, actReasonSym, sent)
         }
         const calleeSym = receiverRootSymbol(n.expression, refSymbol)
         if (calleeSym && fileNetworkBodyParams.has(calleeSym)) {
-          const check = validateCallBodyIndices(n, fileNetworkBodyParams.get(calleeSym), {
+          const indices = fileNetworkBodyParams.get(calleeSym)
+          const check = validateCallBodyIndices(n, indices, {
             compNode: compInfo.node,
             allowParam,
             allowInnerTransportParam,
@@ -2171,6 +2602,10 @@ function panelArming(filename, text) {
           })
           if (!check.ok) {
             sent.add(`<opaque-payload:${check.badNode.getText().slice(0, 40)}>`)
+          } else if (indices && indices !== 'opaque') {
+            for (const idx of indices) {
+              extractReasonsFromPayloadExpr(n.arguments[idx], compInfo.node.body, constants, actReasonSym, sent)
+            }
           }
         }
         const propIndices = compTransportCallIndices(n, compInfo, transportSymMap)
@@ -2184,12 +2619,20 @@ function panelArming(filename, text) {
           })
           if (!check.ok) {
             sent.add(`<opaque-payload:${check.badNode.getText().slice(0, 40)}>`)
+          } else if (propIndices !== 'opaque') {
+            for (const idx of propIndices) {
+              extractReasonsFromPayloadExpr(n.arguments[idx], compInfo.node.body, constants, actReasonSym, sent)
+            }
+          }
+        }
+        if (calleeSym && isUntrustedImportSymbol(calleeSym)) {
+          for (const arg of n.arguments) {
+            extractReasonsFromPayloadExpr(arg, compInfo.node.body, constants, actReasonSym, sent)
           }
         }
         // Inside an act calling an unpropagated prop transport, also check arg 1.
         if (compInfo.reason && !propIndices && calleeSym && compInfo.allPropBindings.has(calleeSym)
-            && n.arguments.length >= 2
-            && !isAllowedPayloadArg(n.arguments[1], { compNode: compInfo.node, allowParam: false, refSymbol, fileAssigned })) {
+            && n.arguments.length >= 2) {
           let usedAsPayloadTransport = false
           visitValue(compInfo.node.body, call => {
             if (usedAsPayloadTransport) return false
@@ -2201,40 +2644,17 @@ function panelArming(filename, text) {
             }
           }, false)
           if (usedAsPayloadTransport) {
-            sent.add(`<opaque-payload:${n.arguments[1].getText().slice(0, 40)}>`)
+            if (!isAllowedPayloadArg(n.arguments[1], { compNode: compInfo.node, allowParam: false, refSymbol, fileAssigned })) {
+              sent.add(`<opaque-payload:${n.arguments[1].getText().slice(0, 40)}>`)
+            } else {
+              extractReasonsFromPayloadExpr(n.arguments[1], compInfo.node.body, constants, actReasonSym, sent)
+            }
           }
         }
       } else if (ts.isIdentifier(n) && isValueReadIdentifier(n)) {
         const sym = refSymbol(n)
         if (sym && fileReasonPayloadFns.has(sym)) {
           sent.add(`<helper-payload:${n.text}>`)
-        }
-      } else if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) {
-        if (/"reason"\s*:/.test(n.text)) {
-          sent.add(`<json-literal:${n.text.slice(0, 40)}>`)
-        }
-      } else if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.PlusToken) {
-        const lit = literalStringValue(n)
-        if (lit !== null && /"reason"\s*:/.test(lit)) {
-          sent.add(`<json-concat:${lit.slice(0, 40)}>`)
-        }
-      } else if (ts.isTemplateExpression(n)) {
-        const checkSegment = (text, nextExpr) => {
-          if (!/"reason"\s*:/.test(text)) return
-          if (/"reason"\s*:\s*$/.test(text) && nextExpr) {
-            const e = unwrapExpr(nextExpr)
-            if (e && isSafeJsonStringifyCall(e, refSymbol, null)) {
-              recordReasonExpr(e.arguments[0])
-            } else {
-              recordReasonExpr(e)
-            }
-          } else {
-            sent.add(`<json-template:${n.getText().slice(0, 40)}>`)
-          }
-        }
-        checkSegment(n.head.text, n.templateSpans[0]?.expression)
-        for (let i = 0; i < n.templateSpans.length; i++) {
-          checkSegment(n.templateSpans[i].literal.text, n.templateSpans[i + 1]?.expression)
         }
       }
     }, false)
@@ -2245,7 +2665,8 @@ function panelArming(filename, text) {
     const { node, names, assigned, constants, fns, stableProps, allPropBindings,
             propsObjectSymbol, restPropsSymbol } = compInfo
     const bodyStatements = ts.isBlock(node.body) ? node.body.statements : []
-    checkForbiddenComponentConstructs(node, filename, refSymbol, propsObjectSymbol)
+    checkForbiddenComponentConstructs(
+      node, filename, symbolAt, refSymbol, propsObjectSymbol, safeDomReadHelpers, freshDictFactories, fileAssigned)
 
     // Scope for evaluating condition trees in this component.
     const evalScope = {
@@ -2307,6 +2728,70 @@ function panelArming(filename, text) {
       return false
     }
 
+    function isSafeElementExprUsage(cur, depth = 0) {
+      while (cur.parent && ts.isParenthesizedExpression(cur.parent)) cur = cur.parent
+      const p = cur.parent
+      if (!p) return false
+      if (ts.isPropertyAccessExpression(p) && p.expression === cur && p.name.text === 'focus') {
+        return isSafeFocusCall(p.parent)
+      }
+      if (ts.isPropertyAccessExpression(p) && p.expression === cur && p.name.text === 'contains') {
+        const call = p.parent
+        return Boolean(call && ts.isCallExpression(call) && call.expression === p
+          && call.arguments.length === 1)
+      }
+      if (ts.isPropertyAccessExpression(p) && p.expression === cur
+          && (p.name.text === 'getBoundingClientRect' || p.name.text === 'getClientRects')) {
+        const call = p.parent
+        return Boolean(call && ts.isCallExpression(call) && call.expression === p
+          && call.arguments.length === 0)
+      }
+      if (ts.isPropertyAccessExpression(p) && p.expression === cur && p.name.text === 'disabled') {
+        if (isOnAssignmentLhs(p)) return false
+        if (p.parent && (ts.isDeleteExpression(p.parent)
+            || ((ts.isPrefixUnaryExpression(p.parent) || ts.isPostfixUnaryExpression(p.parent))
+                && (p.parent.operator === ts.SyntaxKind.PlusPlusToken
+                    || p.parent.operator === ts.SyntaxKind.MinusMinusToken)))) return false
+        return true
+      }
+      if (ts.isPropertyAccessExpression(p) && p.expression === cur && p.name.text === 'closest'
+          && p.parent && ts.isCallExpression(p.parent) && p.parent.expression === p
+          && p.parent.arguments.length === 1 && literalStringValue(p.parent.arguments[0]) !== null) {
+        // Safe only if already permitted by `checkForbiddenComponentConstructs`'s read-only query chain.
+        return true
+      }
+      if (ts.isCallExpression(p) && p.arguments.includes(cur)) {
+        const callee = unwrapExpr(p.expression)
+        if (callee && ts.isIdentifier(callee) && safeDomReadHelpers.has(refSymbol(callee))) return true
+        if (callee && ts.isPropertyAccessExpression(callee)
+            && (callee.name.text === 'observe' || callee.name.text === 'unobserve')
+            && p.arguments.length === 1 && p.arguments[0] === cur) return true
+      }
+      if (ts.isBinaryExpression(p) && [
+        ts.SyntaxKind.EqualsEqualsToken,
+        ts.SyntaxKind.EqualsEqualsEqualsToken,
+        ts.SyntaxKind.ExclamationEqualsToken,
+        ts.SyntaxKind.ExclamationEqualsEqualsToken,
+      ].includes(p.operatorToken.kind)) return true
+      if (isInBooleanTestPosition(cur)) return true
+      // Allow read-only local `const btn = control.current` aliases when every
+      // read of `btn` itself satisfies `isSafeElementExprUsage`.
+      if (depth < 2 && ts.isVariableDeclaration(p) && p.initializer === cur && ts.isIdentifier(p.name)
+          && p.parent && ts.isVariableDeclarationList(p.parent) && (p.parent.flags & ts.NodeFlags.Const)) {
+        const aliasSym = symbolAt(p.name)
+        if (!aliasSym || assigned.has(aliasSym) || fileAssigned.has(aliasSym)) return false
+        let allSafe = true
+        visitValue(node.body, n => {
+          if (!allSafe) return false
+          if (ts.isIdentifier(n) && isValueReadIdentifier(n) && refSymbol(n) === aliasSym) {
+            if (!isSafeElementExprUsage(n, depth + 1)) { allSafe = false; return false }
+          }
+        }, false)
+        return allSafe
+      }
+      return false
+    }
+
     function isSafeRefUsage(id) {
       const parent = id.parent
       if (!parent) return false
@@ -2316,45 +2801,18 @@ function panelArming(filename, text) {
       }
       if (ts.isPropertyAccessExpression(parent) && parent.expression === id
           && parent.name.text === 'current') {
-        let cur = parent
-        while (cur.parent && ts.isParenthesizedExpression(cur.parent)) cur = cur.parent
-        const p = cur.parent
-        if (!p) return false
-        if (ts.isPropertyAccessExpression(p) && p.expression === cur && p.name.text === 'focus') {
-          const call = p.parent
-          return Boolean(call && ts.isCallExpression(call) && call.expression === p
-            && call.arguments.length === 0)
-        }
-        if (ts.isPropertyAccessExpression(p) && p.expression === cur && p.name.text === 'contains') {
-          const call = p.parent
-          return Boolean(call && ts.isCallExpression(call) && call.expression === p
-            && call.arguments.length === 1)
-        }
-        if (ts.isPropertyAccessExpression(p) && p.expression === cur && p.name.text === 'disabled') {
-          if (isOnAssignmentLhs(p)) return false
-          if (p.parent && (ts.isDeleteExpression(p.parent)
-              || ((ts.isPrefixUnaryExpression(p.parent) || ts.isPostfixUnaryExpression(p.parent))
-                  && (p.parent.operator === ts.SyntaxKind.PlusPlusToken
-                      || p.parent.operator === ts.SyntaxKind.MinusMinusToken)))) return false
-          return true
-        }
-        if (ts.isBinaryExpression(p) && [
-          ts.SyntaxKind.EqualsEqualsToken,
-          ts.SyntaxKind.EqualsEqualsEqualsToken,
-          ts.SyntaxKind.ExclamationEqualsToken,
-          ts.SyntaxKind.ExclamationEqualsEqualsToken,
-        ].includes(p.operatorToken.kind)) return true
-        if (isInBooleanTestPosition(cur)) return true
-        return false
+        return isSafeElementExprUsage(parent, 0)
       }
       return false
     }
 
     // Track ALL local `useRef(...)` symbols (for `useCallback` dep checking —
-    // ref identities are stable across renders) and the strict subset
-    // `localRefSymbols` safe to attach as DOM `ref={r}` attributes.
+    // ref identities are stable across renders), the strict subset
+    // `localRefSymbols` safe to attach as DOM `ref={r}` attributes, and
+    // `allRefDecls` for checking render-time `.current = ...` synchronization.
     const allLocalRefSyms = new Set()
     const localRefSymbols = new Set()
+    const allRefDecls = []
     for (const stmt of bodyStatements) {
       if (!ts.isVariableStatement(stmt) || !(stmt.declarationList.flags & ts.NodeFlags.Const)) continue
       for (const decl of stmt.declarationList.declarations) {
@@ -2366,6 +2824,7 @@ function panelArming(filename, text) {
         if (init && ts.isCallExpression(init) && !init.questionDotToken
             && isReactImport(unwrapExpr(init.expression), symbolAt, 'useRef')) {
           allLocalRefSyms.add(sym)
+          allRefDecls.push({ sym, name: decl.name.text, initArg: init.arguments[0] ? unwrapExpr(init.arguments[0]) : null })
           let allSafe = true
           visitValue(node.body, n => {
             if (!allSafe) return false
@@ -2378,8 +2837,9 @@ function panelArming(filename, text) {
       }
     }
 
-    // Track `useState` setter -> value symbol pairs (and setter aliases) so
-    // `setRetry(() => commit)` propagates taint to `retry`.
+    // Track `useState` & `useReducer` setter/dispatch -> value symbol pairs
+    // (and aliases), plus local wrapper helpers `saveRetry(fn)` / `remember(fn)`
+    // that store a parameter into state/ref/container (`FN3a–c`).
     const stateSetterToValue = new Map()
     visitValue(node.body, n => {
       if (!ts.isVariableDeclaration(n) || !ts.isArrayBindingPattern(n.name) || !n.initializer) return
@@ -2388,7 +2848,8 @@ function panelArming(filename, text) {
       if (!setEl || !ts.isBindingElement(setEl) || !ts.isIdentifier(setEl.name)) return
       const init = unwrapExpr(n.initializer)
       if (!init || !ts.isCallExpression(init) || init.questionDotToken) return
-      if (!isReactImport(unwrapExpr(init.expression), symbolAt, 'useState')) return
+      const callee = unwrapExpr(init.expression)
+      if (!isReactImport(callee, symbolAt, 'useState') && !isReactImport(callee, symbolAt, 'useReducer')) return
       const valSym = symbolAt(valEl.name)
       const setSym = symbolAt(setEl.name)
       if (valSym && setSym) stateSetterToValue.set(setSym, valSym)
@@ -2407,6 +2868,85 @@ function panelArming(filename, text) {
           }
         }
       })
+    }
+
+    // Track local helper functions `h(p)` whose body writes a parameter into a
+    // component-scoped state setter, ref, variable, or container (`FN3b`/`FN3c`).
+    const localParamSinks = new Map()
+    const localHelperFns = []
+    visitValue(node.body, n => {
+      if (ts.isFunctionDeclaration(n) && n.name && n.body) {
+        const s = symbolAt(n.name)
+        if (s) localHelperFns.push({ sym: s, fnNode: n })
+      } else if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer) {
+        let init = unwrapExpr(n.initializer)
+        if (init && ts.isCallExpression(init) && !init.questionDotToken
+            && init.arguments.length >= 1 && !ts.isSpreadElement(init.arguments[0])
+            && isReactImport(unwrapExpr(init.expression), symbolAt, 'useCallback')) {
+          init = unwrapExpr(init.arguments[0])
+        }
+        if (init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) && init.body) {
+          const s = symbolAt(n.name)
+          if (s) localHelperFns.push({ sym: s, fnNode: init })
+        }
+      }
+    }, false)
+    let sinkChanged = true
+    while (sinkChanged) {
+      sinkChanged = false
+      for (const { sym: fnSym, fnNode } of localHelperFns) {
+        if (fnNode.parameters.length === 0) continue
+        const pSyms = new Set()
+        for (const p of fnNode.parameters) collectBindingSymbols(p.name, pSyms, symbolAt)
+        if (pSyms.size === 0) continue
+        const readsParam = expr => {
+          let hit = false
+          visitValue(expr, cur => {
+            if (hit) return false
+            if (ts.isIdentifier(cur) && isValueReadIdentifier(cur) && pSyms.has(refSymbol(cur))) {
+              hit = true; return false
+            }
+          }, true)
+          return hit
+        }
+        let pAliasChanged = true
+        while (pAliasChanged) {
+          pAliasChanged = false
+          visitValue(fnNode.body, cur => {
+            if (ts.isVariableDeclaration(cur) && cur.initializer && readsParam(cur.initializer)) {
+              const bound = new Set()
+              collectBindingSymbols(cur.name, bound, symbolAt)
+              for (const b of bound) { if (!pSyms.has(b)) { pSyms.add(b); pAliasChanged = true } }
+            }
+          }, true)
+        }
+        let dstSet = localParamSinks.get(fnSym)
+        const addDst = dst => {
+          if (!dst || isDeclaredInside(dst, fnNode)) return
+          if (!dstSet) { dstSet = new Set(); localParamSinks.set(fnSym, dstSet) }
+          if (!dstSet.has(dst)) { dstSet.add(dst); sinkChanged = true }
+        }
+        visitValue(fnNode.body, cur => {
+          if (ts.isBinaryExpression(cur) && isAssignmentOperator(cur.operatorToken.kind)
+              && !isTimerScheduleCall(cur.right, refSymbol) && readsParam(cur.right)) {
+            const targets = new Set()
+            collectWriteTargets(cur.left, targets, refSymbol, true)
+            for (const t of targets) addDst(t)
+          } else if (ts.isCallExpression(cur)) {
+            const callee = unwrapExpr(cur.expression)
+            if (callee && ts.isIdentifier(callee)) {
+              const cs = refSymbol(callee)
+              const sv = stateSetterToValue.get(cs)
+              if (sv && cur.arguments.some(a => readsParam(a))) addDst(sv)
+              const chained = localParamSinks.get(cs)
+              if (chained && cur.arguments.some(a => readsParam(a))) {
+                for (const d of chained) addDst(d)
+              }
+            }
+            for (const t of mutatorTargets(cur, a => readsParam(a))) addDst(t)
+          }
+        }, true)
+      }
     }
 
     function hasUnsafeRefAttr(item) {
@@ -2561,11 +3101,19 @@ function panelArming(filename, text) {
             }
           } else if (ts.isCallExpression(n)) {
             const callee = unwrapExpr(n.expression)
-            // `useState` setter call: `setRetry(() => commit)` -> taints `retry`.
+            // `useState`/`useReducer` setter/dispatch and local param-sink helpers
+            // (`saveRetry(commit)`, `remember(commit)`) propagate taint to targets.
             if (callee && ts.isIdentifier(callee)) {
-              const valSym = stateSetterToValue.get(refSymbol(callee))
+              const cs = refSymbol(callee)
+              const valSym = stateSetterToValue.get(cs)
               if (valSym && n.arguments.some(arg => !skipRight(arg) && matches(arg))) {
                 if (addSym(valSym)) changed = true
+              }
+              const sinkSyms = localParamSinks.get(cs)
+              if (sinkSyms && n.arguments.some(arg => !skipRight(arg) && matches(arg))) {
+                for (const dst of sinkSyms) {
+                  if (handleTarget(dst, n)) changed = true
+                }
               }
             }
             // Array iterator/reducer callback params: taint element param,
@@ -2719,6 +3267,17 @@ function panelArming(filename, text) {
       visitValue(root, n => {
         if (found) return false
         if (ts.isCallExpression(n) && predicate(unwrapExpr(n.expression))) return false
+        // Plain write `localRef.current = rhs` overwrites the ref without reading its value.
+        if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+          const lhs = unwrapExpr(n.left)
+          if (lhs && ts.isPropertyAccessExpression(lhs) && lhs.name.text === 'current') {
+            const base = unwrapExpr(lhs.expression)
+            if (base && ts.isIdentifier(base) && allLocalRefSyms.has(refSymbol(base))) {
+              if (nodeReadsReason(n.right, stopAtJsx)) found = true
+              return false
+            }
+          }
+        }
         if (ts.isIdentifier(n) && isValueReadIdentifier(n)) {
           const sym = refSymbol(n)
           if (sym && reasonTainted.has(sym)) { found = true; return false }
@@ -2799,8 +3358,13 @@ function panelArming(filename, text) {
       if (!ts.isCallExpression(n) || isSafeJsonStringifyCall(n, refSymbol, null)) return
       const callee = unwrapExpr(n.expression)
       if (predicate(callee) || isAnyReactHook(callee, symbolAt)) return
+      const isDomListenerCall = Boolean(callee && ts.isPropertyAccessExpression(callee)
+        && (callee.name.text === 'addEventListener' || callee.name.text === 'removeEventListener')
+        && ts.isIdentifier(unwrapExpr(callee.expression))
+        && (unwrapExpr(callee.expression).text === 'window' || unwrapExpr(callee.expression).text === 'document')
+        && !isDeclaredInSource(refSymbol(unwrapExpr(callee.expression)), source))
       const calleeReadsProp = Boolean(callee && nodeReadsProp(callee, true))
-      const argReadsProp = n.arguments.some(arg => nodeReadsProp(arg, true))
+      const argReadsProp = !isDomListenerCall && n.arguments.some(arg => nodeReadsProp(arg, true))
       const isPropInvolvedCall = calleeReadsProp || argReadsProp
       if (argReadsProp && callee && nodeReadsReason(callee, true)) {
         directSinks.add(n)
@@ -2855,6 +3419,7 @@ function panelArming(filename, text) {
     }
 
     const safeMapParamProps = new Map()
+    const safeMapDestructuredSyms = new Set()
     function isSafeMapPropAccess(n) {
       if (!ts.isPropertyAccessExpression(n)) return false
       const base = unwrapExpr(n.expression)
@@ -2872,7 +3437,9 @@ function panelArming(filename, text) {
         if (directSinks.has(n)) { found = true; return false }
         if (ts.isIdentifier(n) && isValueReadIdentifier(n)) {
           const sym = refSymbol(n)
-          if (sym && committingSymbols.has(sym)) { found = true; return false }
+          if (sym && committingSymbols.has(sym) && !safeMapDestructuredSyms.has(sym)) {
+            found = true; return false
+          }
         }
       }, stopAtJsx)
       return found
@@ -2891,9 +3458,33 @@ function panelArming(filename, text) {
       return found
     }
 
+    function unwrapUseMemoArrayLiteral(expr) {
+      expr = unwrapExpr(expr)
+      if (!expr) return null
+      if (ts.isArrayLiteralExpression(expr)) return expr
+      if (ts.isCallExpression(expr) && !expr.questionDotToken && expr.arguments.length >= 1
+          && !ts.isSpreadElement(expr.arguments[0])
+          && isReactImport(unwrapExpr(expr.expression), symbolAt, 'useMemo')) {
+        const factory = unwrapExpr(expr.arguments[0])
+        if (factory && (ts.isArrowFunction(factory) || ts.isFunctionExpression(factory)) && factory.body) {
+          if (!ts.isBlock(factory.body)) {
+            const ret = unwrapExpr(factory.body)
+            return ret && ts.isArrayLiteralExpression(ret) ? ret : null
+          }
+          if (factory.body.statements.length === 1 && ts.isReturnStatement(factory.body.statements[0])
+              && factory.body.statements[0].expression) {
+            const ret = unwrapExpr(factory.body.statements[0].expression)
+            return ret && ts.isArrayLiteralExpression(ret) ? ret : null
+          }
+        }
+      }
+      return null
+    }
+
     // Track symbols whose properties/elements are mutated anywhere in the
     // component (via member assignment or non-read method calls) so
-    // `isProvableArrayExpr` only certifies genuine unmutated JS Arrays.
+    // `isProvableArrayExpr` only certifies genuine unmutated JS Arrays
+    // (including `useMemo(() => [...], [deps])`).
     const provableArraySyms = new Set()
     const memberWrittenSyms = new Set()
     visitValue(node.body, n => {
@@ -2907,8 +3498,7 @@ function panelArming(filename, text) {
         if (!ts.isIdentifier(decl.name) || !decl.initializer || names.get(decl.name.text) !== 1) continue
         const arrSym = symbolAt(decl.name)
         if (!arrSym || assigned.has(arrSym) || fileAssigned.has(arrSym) || memberWrittenSyms.has(arrSym)) continue
-        const init = unwrapExpr(decl.initializer)
-        if (init && ts.isArrayLiteralExpression(init)) provableArraySyms.add(arrSym)
+        if (unwrapUseMemoArrayLiteral(decl.initializer)) provableArraySyms.add(arrSym)
       }
     }
 
@@ -3017,6 +3607,14 @@ function panelArming(filename, text) {
       if (ts.isTemplateExpression(e)) {
         return e.templateSpans.every(sp => isSafePlainDataExpr(sp.expression))
       }
+      if (ts.isConditionalExpression(e)) {
+        return !nodeCanCommit(e.condition, false)
+          && isSafePlainDataExpr(e.whenTrue)
+          && isSafePlainDataExpr(e.whenFalse)
+      }
+      if (ts.isPrefixUnaryExpression(e) && e.operator === ts.SyntaxKind.ExclamationToken) {
+        return !nodeCanCommit(e.operand, false) && isSafePlainDataExpr(e.operand)
+      }
       if (ts.isIdentifier(e)) {
         const s = refSymbol(e)
         return Boolean(s && !committingSymbols.has(s) && !assigned.has(s) && !fileAssigned.has(s)
@@ -3025,11 +3623,60 @@ function panelArming(filename, text) {
       if (ts.isPropertyAccessExpression(e)) {
         return !nodeCanCommit(e, false) && isSafePlainDataExpr(e.expression)
       }
-      if (ts.isBinaryExpression(e) && e.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+      if (ts.isBinaryExpression(e) && [
+        ts.SyntaxKind.PlusToken, ts.SyntaxKind.BarBarToken,
+        ts.SyntaxKind.AmpersandAmpersandToken, ts.SyntaxKind.QuestionQuestionToken,
+      ].includes(e.operatorToken.kind)) {
         return isSafePlainDataExpr(e.left) && isSafePlainDataExpr(e.right)
       }
       return false
     }
+
+    function computeArrayLiteralSafeProps(arrLit) {
+      if (!arrLit || !ts.isArrayLiteralExpression(arrLit) || arrLit.elements.length === 0) return null
+      if (!arrLit.elements.every(el => ts.isObjectLiteralExpression(unwrapExpr(el)))) return null
+      let intersected = null
+      for (const el of arrLit.elements) {
+        const obj = unwrapExpr(el)
+        const objSafe = new Set()
+        const objUnsafe = new Set()
+        let validObj = true
+        for (const prop of obj.properties) {
+          if (ts.isSpreadAssignment(prop)) { validObj = false; break }
+          if (ts.isPropertyAssignment(prop)) {
+            const pname = ts.isIdentifier(prop.name) ? prop.name.text : literalStringValue(prop.name)
+            if (pname === null) { validObj = false; break }
+            if (!nodeCanCommit(prop.initializer, false) && isSafePlainDataExpr(prop.initializer)) {
+              objSafe.add(pname)
+            } else {
+              objUnsafe.add(pname)
+            }
+          } else if (ts.isShorthandPropertyAssignment(prop)) {
+            const pname = prop.name.text
+            if (!nodeCanCommit(prop.name, false) && isSafePlainDataExpr(prop.name)) {
+              objSafe.add(pname)
+            } else {
+              objUnsafe.add(pname)
+            }
+          } else {
+            const pname = prop.name && (ts.isIdentifier(prop.name) ? prop.name.text : literalStringValue(prop.name))
+            if (pname === null || pname === undefined) { validObj = false; break }
+            objUnsafe.add(pname)
+          }
+        }
+        if (!validObj) { intersected = new Set(); break }
+        for (const u of objUnsafe) objSafe.delete(u)
+        if (intersected === null) {
+          intersected = objSafe
+        } else {
+          for (const k of [...intersected]) {
+            if (!objSafe.has(k)) intersected.delete(k)
+          }
+        }
+      }
+      return intersected && intersected.size > 0 ? intersected : null
+    }
+
     const immutableArraySafeProps = new Map()
     for (const stmt of bodyStatements) {
       if (!ts.isVariableStatement(stmt) || !(stmt.declarationList.flags & ts.NodeFlags.Const)) continue
@@ -3037,9 +3684,8 @@ function panelArming(filename, text) {
         if (!ts.isIdentifier(decl.name) || !decl.initializer || names.get(decl.name.text) !== 1) continue
         const arrSym = symbolAt(decl.name)
         if (!arrSym || assigned.has(arrSym) || fileAssigned.has(arrSym)) continue
-        const init = unwrapExpr(decl.initializer)
-        if (!init || !ts.isArrayLiteralExpression(init) || init.elements.length === 0) continue
-        if (!init.elements.every(el => ts.isObjectLiteralExpression(unwrapExpr(el)))) continue
+        const arrLit = unwrapUseMemoArrayLiteral(decl.initializer)
+        if (!arrLit) continue
         let onlySafeArrayReads = true
         visitValue(node.body, n => {
           if (!onlySafeArrayReads) return false
@@ -3055,74 +3701,220 @@ function panelArming(filename, text) {
           }
         }, false)
         if (!onlySafeArrayReads) continue
-        let intersected = null
-        for (const el of init.elements) {
-          const obj = unwrapExpr(el)
-          const objSafe = new Set()
-          const objUnsafe = new Set()
-          let validObj = true
-          for (const prop of obj.properties) {
-            if (ts.isSpreadAssignment(prop)) { validObj = false; break }
-            if (ts.isPropertyAssignment(prop)) {
-              const pname = ts.isIdentifier(prop.name) ? prop.name.text : literalStringValue(prop.name)
-              if (pname === null) { validObj = false; break }
-              if (!nodeCanCommit(prop.initializer, false) && isSafePlainDataExpr(prop.initializer)) {
-                objSafe.add(pname)
-              } else {
-                objUnsafe.add(pname)
-              }
-            } else if (ts.isShorthandPropertyAssignment(prop)) {
-              const pname = prop.name.text
-              if (!nodeCanCommit(prop.name, false) && isSafePlainDataExpr(prop.name)) {
-                objSafe.add(pname)
-              } else {
-                objUnsafe.add(pname)
-              }
-            } else {
-              const pname = prop.name && (ts.isIdentifier(prop.name) ? prop.name.text : literalStringValue(prop.name))
-              if (pname === null || pname === undefined) { validObj = false; break }
-              objUnsafe.add(pname)
-            }
-          }
-          if (!validObj) { intersected = new Set(); break }
-          for (const u of objUnsafe) objSafe.delete(u)
-          if (intersected === null) {
-            intersected = objSafe
-          } else {
-            for (const k of [...intersected]) {
-              if (!objSafe.has(k)) intersected.delete(k)
-            }
-          }
-        }
-        if (intersected && intersected.size > 0) {
-          immutableArraySafeProps.set(arrSym, intersected)
-        }
+        const safe = computeArrayLiteralSafeProps(arrLit)
+        if (safe) immutableArraySafeProps.set(arrSym, safe)
       }
     }
-    if (immutableArraySafeProps.size > 0) {
-      visitValue(node.body, n => {
-        if (!ts.isCallExpression(n) || n.questionDotToken || n.arguments.length !== 1) return
-        const callee = unwrapExpr(n.expression)
-        if (!callee || !ts.isPropertyAccessExpression(callee)) return
-        if (callee.name.text !== 'map' && callee.name.text !== 'flatMap') return
-        const recv = unwrapExpr(callee.expression)
-        if (!recv || !ts.isIdentifier(recv)) return
-        const safeProps = immutableArraySafeProps.get(refSymbol(recv))
-        if (!safeProps) return
-        const cb = unwrapExpr(n.arguments[0])
-        if (!cb || !(ts.isArrowFunction(cb) || ts.isFunctionExpression(cb)) || cb.parameters.length < 1) return
-        const p0 = cb.parameters[0].name
-        if (ts.isIdentifier(p0)) {
-          const psym = symbolAt(p0)
-          if (psym && !assigned.has(psym) && !fileAssigned.has(psym)) {
-            safeMapParamProps.set(psym, safeProps)
+    visitValue(node.body, n => {
+      if (!ts.isCallExpression(n) || n.questionDotToken || n.arguments.length !== 1) return
+      const callee = unwrapExpr(n.expression)
+      if (!callee || !ts.isPropertyAccessExpression(callee)) return
+      if (callee.name.text !== 'map' && callee.name.text !== 'flatMap') return
+      const recv = unwrapExpr(callee.expression)
+      if (!recv) return
+      const safeProps = ts.isIdentifier(recv)
+        ? immutableArraySafeProps.get(refSymbol(recv))
+        : (ts.isArrayLiteralExpression(recv) ? computeArrayLiteralSafeProps(recv) : null)
+      if (!safeProps) return
+      const cb = unwrapExpr(n.arguments[0])
+      if (!cb || !(ts.isArrowFunction(cb) || ts.isFunctionExpression(cb)) || cb.parameters.length < 1) return
+      const p0 = cb.parameters[0].name
+      if (ts.isIdentifier(p0)) {
+        const psym = symbolAt(p0)
+        if (psym && !assigned.has(psym) && !fileAssigned.has(psym)) {
+          safeMapParamProps.set(psym, safeProps)
+        }
+      } else if (ts.isObjectBindingPattern(p0)
+          && !p0.elements.some(el => Boolean(el.dotDotDotToken))) {
+        for (const el of p0.elements) {
+          if (el.initializer || !ts.isIdentifier(el.name)) continue
+          const propNode = el.propertyName ?? el.name
+          const pname = ts.isIdentifier(propNode) ? propNode.text : literalStringValue(propNode)
+          if (pname && safeProps.has(pname)) {
+            const sym = symbolAt(el.name)
+            if (sym && !assigned.has(sym) && !fileAssigned.has(sym)) {
+              safeMapDestructuredSyms.add(sym)
+            }
           }
         }
-      }, false)
-    }
+      }
+    }, false)
 
     const results = []
     const prefix = ctx.prefix ? `${ctx.prefix} -> ` : ''
+
+    // 1b. Side-Kick R2 [P1-1]: Verify dependency arrays on EVERY committing or
+    //     reason-capturing `useCallback(fn, deps)` and `useMemo(fn, deps)`, AND
+    //     require unconditional top-level render-body `.current = ...`
+    //     synchronization for every `useRef` holding a committing callback or
+    //     `reason` (`FN1a–d`, `FN4`, `FN5`).
+    visitValue(node.body, n => {
+      if (!ts.isCallExpression(n) || n.questionDotToken || n.arguments.length < 2) return
+      const callee = unwrapExpr(n.expression)
+      const isCb = isReactImport(callee, symbolAt, 'useCallback')
+      const isMemo = isReactImport(callee, symbolAt, 'useMemo')
+      if (!isCb && !isMemo) return
+      const fn = unwrapExpr(n.arguments[0])
+      if (!fn || !(ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) || !fn.body) return
+      if (!nodeCanCommit(fn, true) && !nodeReadsReason(fn, true)) return
+      const hookLabel = isCb ? 'useCallback' : 'useMemo'
+      const depsExpr = unwrapExpr(n.arguments[1])
+      if (!depsExpr || !ts.isArrayLiteralExpression(depsExpr)
+          || depsExpr.elements.some(el => ts.isSpreadElement(el))) {
+        results.push({
+          label: `${prefix}stale ${hookLabel} unreadable deps`,
+          staticGates: [['atom', `<stale ${hookLabel} deps>`, null]],
+          twoStep: null,
+        })
+        return
+      }
+      const listedSyms = new Set()
+      const listedMemberTexts = new Set()
+      for (const el of depsExpr.elements) {
+        const u = unwrapExpr(el)
+        if (!u) continue
+        if (ts.isIdentifier(u)) {
+          const s = refSymbol(u)
+          if (s) listedSyms.add(s)
+        } else if (ts.isPropertyAccessExpression(u)) {
+          listedMemberTexts.add(u.getText())
+        }
+      }
+      const missing = new Set()
+      visitValue(fn.body, cur => {
+        if (!ts.isIdentifier(cur) || !isValueReadIdentifier(cur)) return
+        const s = refSymbol(cur)
+        if (!s || predicate(cur)) return
+        if (!isDeclaredInside(s, node) || isDeclaredInside(s, fn)) return
+        if (allLocalRefSyms.has(s) || stateSetterToValue.has(s)) return
+        const isDynamicRelevant = s === compInfo.reason
+          || reasonTainted.has(s)
+          || committingSymbols.has(s)
+          || allPropBindings.has(s)
+          || s === propsObjectSymbol
+          || s === restPropsSymbol
+        if (!isDynamicRelevant) return
+        if (listedSyms.has(s)) return
+        // Allow `[r.reference]` in deps for non-committing, non-reason data props.
+        if (cur.parent && ts.isPropertyAccessExpression(cur.parent) && cur.parent.expression === cur
+            && !committingSymbols.has(s) && !reasonTainted.has(s) && s !== compInfo.reason
+            && listedMemberTexts.has(cur.parent.getText())) {
+          return
+        }
+        missing.add(s.getName())
+      }, false)
+      if (missing.size > 0) {
+        results.push({
+          label: `${prefix}stale ${hookLabel} missing dep(s) [${[...missing].sort().join(', ')}]`,
+          staticGates: [['atom', `<stale ${hookLabel} deps>`, null]],
+          twoStep: null,
+        })
+      }
+    }, false)
+
+    function isStrictEqualityOnlyRef(refSym) {
+      // Pure draft-change detection refs (`lastDraft`, `holdDraftKeyRef`,
+      // `confirmDraftKeyRef`, `startedDraftKeyRef`) hold `draftKey` only to
+      // compare `ref.current !== draftKey` (or via a single-assignment const
+      // local `const armedDraft = ref.current`) and never escape into payloads,
+      // calls, or truthy/falsy gates (`!readyRef.current`).
+      function isEqualityRead(expr, depth) {
+        let cur = expr
+        while (cur.parent && ts.isParenthesizedExpression(cur.parent)) cur = cur.parent
+        const p = cur.parent
+        if (!p) return false
+        if (ts.isBinaryExpression(p) && (p.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken
+            || p.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsEqualsToken)) {
+          const other = unwrapExpr(p.left === cur ? p.right : p.left)
+          if (other && (other.kind === ts.SyntaxKind.TrueKeyword || other.kind === ts.SyntaxKind.FalseKeyword)) {
+            return false
+          }
+          return true
+        }
+        if (depth === 0 && ts.isVariableDeclaration(p) && p.initializer === cur && ts.isIdentifier(p.name)
+            && p.parent && ts.isVariableDeclarationList(p.parent) && (p.parent.flags & ts.NodeFlags.Const)) {
+          const aliasSym = symbolAt(p.name)
+          if (!aliasSym || assigned.has(aliasSym) || fileAssigned.has(aliasSym)) return false
+          let ok = true
+          visitValue(node.body, sub => {
+            if (!ok) return false
+            if (ts.isIdentifier(sub) && isValueReadIdentifier(sub) && refSymbol(sub) === aliasSym) {
+              if (!isEqualityRead(sub, 1)) { ok = false; return false }
+            }
+          }, false)
+          return ok
+        }
+        return false
+      }
+      let allEq = true
+      visitValue(node.body, cur => {
+        if (!allEq) return false
+        if (ts.isIdentifier(cur) && isValueReadIdentifier(cur) && refSymbol(cur) === refSym) {
+          const p = cur.parent
+          if (!(p && ts.isPropertyAccessExpression(p) && p.expression === cur && p.name.text === 'current')) {
+            allEq = false; return false
+          }
+          // Writes (`ref.current = ...`) are allowed; every READ must be strict `===`/`!==`.
+          if (p.parent && ts.isBinaryExpression(p.parent)
+              && p.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken
+              && p.parent.left === p) {
+            return
+          }
+          if (!isEqualityRead(p, 0)) { allEq = false; return false }
+        }
+      }, false)
+      return allEq
+    }
+
+    for (const refDecl of allRefDecls) {
+      const { sym: refSym, name: refName, initArg } = refDecl
+      const nonTimerWrites = []
+      visitValue(node.body, cur => {
+        if (ts.isBinaryExpression(cur) && isAssignmentOperator(cur.operatorToken.kind)) {
+          const lhs = unwrapExpr(cur.left)
+          if (lhs && ts.isPropertyAccessExpression(lhs) && lhs.name.text === 'current'
+              && ts.isIdentifier(unwrapExpr(lhs.expression))
+              && refSymbol(unwrapExpr(lhs.expression)) === refSym) {
+            if (!isTimerScheduleCall(cur.right, refSymbol)) nonTimerWrites.push(cur)
+          }
+        }
+      }, false)
+      const initHoldsCommit = Boolean(initArg && nodeCanCommit(initArg, true))
+      const writesHoldCommit = nonTimerWrites.some(w => nodeCanCommit(w.right, true))
+      const initHoldsReason = Boolean(initArg && nodeReadsReason(initArg, true))
+      const writesHoldReason = nonTimerWrites.some(w => nodeReadsReason(w.right, true))
+      if (!initHoldsCommit && !writesHoldCommit && !initHoldsReason && !writesHoldReason) continue
+      // Non-committing draft-change refs (`lastDraft`, `holdDraftKeyRef`, etc.)
+      // that are ONLY ever read in `===`/`!==` comparisons never stale-commit.
+      if (!initHoldsCommit && !writesHoldCommit && isStrictEqualityOnlyRef(refSym)) continue
+      const topLevelSyncs = []
+      for (const stmt of bodyStatements) {
+        if (!ts.isExpressionStatement(stmt)) continue
+        const expr = unwrapExpr(stmt.expression)
+        if (expr && ts.isBinaryExpression(expr) && expr.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+          const lhs = unwrapExpr(expr.left)
+          if (lhs && ts.isPropertyAccessExpression(lhs) && lhs.name.text === 'current'
+              && ts.isIdentifier(unwrapExpr(lhs.expression))
+              && refSymbol(unwrapExpr(lhs.expression)) === refSym) {
+            topLevelSyncs.push(expr)
+          }
+        }
+      }
+      const allWritesTopLevel = nonTimerWrites.length > 0
+        && nonTimerWrites.every(w => topLevelSyncs.includes(w))
+      const initSym = initArg && ts.isIdentifier(initArg) ? refSymbol(initArg) : null
+      const syncedSameSym = topLevelSyncs.length > 0 && (!initSym || topLevelSyncs.every(w => {
+        const r = unwrapExpr(w.right)
+        return Boolean(r && ts.isIdentifier(r) && refSymbol(r) === initSym)
+      }))
+      if (!allWritesTopLevel || !syncedSameSym) {
+        results.push({
+          label: `${prefix}unsynced committing/reason ref '${refName}'`,
+          staticGates: [['atom', '<unsynced commit ref>', null]],
+          twoStep: null,
+        })
+      }
+    }
 
     for (const escaped of escapedCommits) {
       results.push({
@@ -3161,6 +3953,24 @@ function panelArming(filename, text) {
             || isSafeJsonStringifyCall(n, refSymbol, nodeHasActiveCommitRef)) {
           for (const arg of n.arguments) checkTopLevelRenderCommits(arg)
           return
+        }
+        // `useMemo(factory, deps)` runs `factory` synchronously on render:
+        // inspect `factory.body` for render-time commit calls so pure array
+        // factories (`useMemo(() => [{ onStart: start }], [start])`) pass while
+        // `useMemo(() => { commit(); return [] }, [commit])` fails closed.
+        if (callee && isReactImport(callee, symbolAt, 'useMemo') && !n.questionDotToken
+            && n.arguments.length >= 1 && !ts.isSpreadElement(n.arguments[0])) {
+          const factory = unwrapExpr(n.arguments[0])
+          if (factory && (ts.isArrowFunction(factory) || ts.isFunctionExpression(factory)) && factory.body) {
+            for (const p of factory.parameters) checkTopLevelRenderCommits(p)
+            if (ts.isBlock(factory.body)) {
+              for (const s of factory.body.statements) checkTopLevelRenderCommits(s)
+            } else {
+              checkTopLevelRenderCommits(factory.body)
+            }
+            for (const arg of n.arguments.slice(1)) checkTopLevelRenderCommits(arg)
+            return
+          }
         }
         if (isSafeJsxMapCall(n)) {
           // Verify receiver has no render-time commit call and verify the
@@ -3667,6 +4477,76 @@ function panelArming(filename, text) {
             }
           }
 
+          // Idiomatic gated `<form onSubmit={(e) => { e.preventDefault(); if (!ready) return; commit() }}>`
+          // with statically gated submit button(s) (`FP12`): require
+          // `preventDefault()`, verified runtime guard on `onSubmit`, NO native
+          // `action`/`method` attributes, and EVERY associated submit control
+          // statically gated (`disabled={!ready}`).
+          if (tagText === 'form' && !twoStep
+              && !item.allAttrs.some(a => a.name === 'action' || a.name === 'method')
+              && blockedEventCommitAttrs.every(a => a.name === 'onSubmit' || a.name === 'onSubmitCapture')) {
+            const hasUnconditionalPreventDefault = attrExpr => {
+              let fn = unwrapExpr(attrExpr)
+              if (fn && ts.isIdentifier(fn)) {
+                const target = fns.get(refSymbol(fn))
+                if (target) fn = target
+              }
+              if (!fn || !(ts.isArrowFunction(fn) || ts.isFunctionExpression(fn) || ts.isFunctionDeclaration(fn))
+                  || !fn.body || !ts.isBlock(fn.body)) return false
+              for (const stmt of fn.body.statements) {
+                if (ts.isExpressionStatement(stmt)) {
+                  const call = unwrapExpr(stmt.expression)
+                  if (call && ts.isCallExpression(call) && !call.questionDotToken) {
+                    const ce = unwrapExpr(call.expression)
+                    if (ce && ts.isPropertyAccessExpression(ce) && ce.name.text === 'preventDefault') {
+                      return true
+                    }
+                  }
+                }
+                if (ts.isIfStatement(stmt) || ts.isReturnStatement(stmt) || ts.isThrowStatement(stmt)) {
+                  break
+                }
+              }
+              return false
+            }
+            const perSubmitGuards = blockedEventCommitAttrs.map(a =>
+              hasUnconditionalPreventDefault(a.expr) ? handlerGuardTrees(a.expr) : null)
+            const hasExternalFormRef = items.some(sub => sub !== item
+              && sub.allAttrs.some(a => a.name === 'form'))
+            if (!hasExternalFormRef && perSubmitGuards.every(g => g && g.trees.length > 0)) {
+              const submitGateLists = []
+              let formSubmitsValid = true
+              for (const sub of items) {
+                if (sub === item) continue
+                if (sub.node.getStart() < item.node.getStart() || sub.node.end > item.node.end) continue
+                const subTag = ts.isIdentifier(sub.tag) ? sub.tag.text : ''
+                if (subTag !== 'button' && subTag !== 'input') continue
+                const typeAttr = sub.allAttrs.find(a => a.name === 'type')
+                const typeLit = typeAttr
+                  ? (typeAttr.initializer && ts.isStringLiteral(typeAttr.initializer)
+                      ? typeAttr.initializer.text
+                      : (typeAttr.expr ? literalStringValue(typeAttr.expr) : null))
+                  : (subTag === 'button' ? 'submit' : 'text')
+                const isSubmitter = subTag === 'button'
+                  ? (typeLit === null || typeLit === 'submit')
+                  : (typeLit === null || typeLit === 'submit' || typeLit === 'image')
+                if (!isSubmitter) continue
+                if (sub.spreads.length > 0 || hasUnsafeRefAttr(sub)
+                    || sub.allAttrs.some(a => a.name === 'formAction')) {
+                  formSubmitsValid = false
+                  break
+                }
+                submitGateLists.push(staticGatesForItem(sub, null, false, true))
+              }
+              if (formSubmitsValid && submitGateLists.length > 0) {
+                twoStep = [[
+                  ...submitGateLists,
+                  ...perSubmitGuards.map(g => g.trees),
+                ]]
+              }
+            }
+          }
+
           results.push({
             label: `${prefix}<${tagText}${disabledDesc} ${handlersDesc}>`,
             staticGates: staticGates.length ? staticGates : [['atom', '<no gate>', null]],
@@ -3776,8 +4656,9 @@ function panelArming(filename, text) {
 
   // File-wide fail-closed sweep over EVERY node outside audited acts: closes
   // unregistered component shapes (class components, object-method components,
-  // nested closures, factories) and unaudited POST/reason payloads anywhere
-  // else in an acting panel.
+  // nested closures, factories) and unaudited network/reason payloads anywhere
+  // else in an acting panel, while allowing benign UI state setters (`FP1`),
+  // display-only objects (`FP16`), and non-reason `useDraft` POSTs (`FP7`).
   function sweepOutsideAuditedActs(n, inUnregisteredContainer, enclosingCompNode, containerHasDraft) {
     if (!n || isTypeOnlyNode(n) || auditedActNodes.has(n)) return
     let nextUnreg = inUnregisteredContainer
@@ -3794,16 +4675,6 @@ function panelArming(filename, text) {
       const info = subtreeHasJsxOrDraft(n)
       if (info.hasJsx || info.hasDraft) nextUnreg = true
       if (info.hasDraft) nextHasDraft = true
-    }
-    if (hasReasonProperty(n) || isReasonPropertyWrite(n) || hasReasonJsonString(n)) {
-      throw new Error(`${filename}: unaudited reason payload outside audited act: ${n.getText().slice(0, 80)}`)
-    }
-    if (ts.isObjectLiteralExpression(n) && !isOnAssignmentLhs(n)) {
-      for (const prop of n.properties) {
-        if (prop.name && ts.isComputedPropertyName(prop.name) && literalStringValue(prop.name) === null) {
-          throw new Error(`${filename}: unaudited computed-key object outside audited act: ${n.getText().slice(0, 80)}`)
-        }
-      }
     }
     if (ts.isNewExpression(n)) {
       const callee = unwrapExpr(n.expression)
@@ -3822,8 +4693,18 @@ function panelArming(filename, text) {
       if (!fetchRes.ok) {
         throw new Error(`${filename}: unaudited fetch body outside audited act: ${n.getText().slice(0, 80)}`)
       }
-      if (fetchRes.hasBody && (nextUnreg || nextHasDraft)) {
-        throw new Error(`${filename}: unaudited POST in unregistered/useDraft component: ${n.getText().slice(0, 80)}`)
+      if (fetchRes.hasBody) {
+        if (nextUnreg) {
+          throw new Error(`${filename}: unaudited POST in unregistered component: ${n.getText().slice(0, 80)}`)
+        }
+        if (fetchRes.payloadArg) {
+          const foundReasons = new Set()
+          const compConsts = nextComp && components.get(nextComp)?.constants
+          extractReasonsFromPayloadExpr(fetchRes.payloadArg, nextComp?.body ?? source, compConsts, null, foundReasons)
+          if (foundReasons.size > 0) {
+            throw new Error(`${filename}: unaudited reason payload posted outside audited act: ${n.getText().slice(0, 80)}`)
+          }
+        }
       }
       const calleeSym = receiverRootSymbol(n.expression, refSymbol)
       if (calleeSym && fileNetworkBodyParams.has(calleeSym) && (nextUnreg || nextComp)) {
@@ -3832,7 +4713,8 @@ function panelArming(filename, text) {
         }
         const compInfo = nextComp && components.get(nextComp)
         const allowParam = Boolean(compInfo && !compInfo.reason && !subtreeHasJsxOrDraft(nextComp).hasJsx && !nextHasDraft)
-        const check = validateCallBodyIndices(n, fileNetworkBodyParams.get(calleeSym), {
+        const indices = fileNetworkBodyParams.get(calleeSym)
+        const check = validateCallBodyIndices(n, indices, {
           compNode: nextComp,
           allowParam,
           allowInnerTransportParam: !nextHasDraft,
@@ -3841,6 +4723,15 @@ function panelArming(filename, text) {
         })
         if (!check.ok) {
           throw new Error(`${filename}: unaudited opaque payload outside audited act: ${n.getText().slice(0, 80)}`)
+        }
+        if (indices && indices !== 'opaque') {
+          const foundReasons = new Set()
+          for (const idx of indices) {
+            extractReasonsFromPayloadExpr(n.arguments[idx], nextComp?.body ?? source, compInfo?.constants, null, foundReasons)
+          }
+          if (foundReasons.size > 0) {
+            throw new Error(`${filename}: unaudited reason payload sent via network helper outside audited act: ${n.getText().slice(0, 80)}`)
+          }
         }
       }
       if (nextComp && components.has(nextComp)) {
@@ -3857,6 +4748,15 @@ function panelArming(filename, text) {
           if (!check.ok) {
             throw new Error(`${filename}: unaudited opaque transport prop payload outside audited act: ${n.getText().slice(0, 80)}`)
           }
+          if (propIndices !== 'opaque') {
+            const foundReasons = new Set()
+            for (const idx of propIndices) {
+              extractReasonsFromPayloadExpr(n.arguments[idx], nextComp.body, compInfo.constants, null, foundReasons)
+            }
+            if (foundReasons.size > 0) {
+              throw new Error(`${filename}: unaudited reason payload sent via transport prop outside audited act: ${n.getText().slice(0, 80)}`)
+            }
+          }
         }
       }
     }
@@ -3869,31 +4769,85 @@ function panelArming(filename, text) {
   return acts
 }
 
-const sources = JSON.parse(fs.readFileSync(0, 'utf8'))
-try {
-  const panels = Object.fromEntries(Object.entries(sources).map(([name, text]) => [name, panelArming(name, text)]))
-  process.stdout.write(JSON.stringify({ panels }))
-} catch (error) {
-  process.stdout.write(JSON.stringify({ error: error.message }))
-}
+const readline = require('node:readline')
+const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity })
+rl.on('line', line => {
+  if (!line) return
+  try {
+    const sources = JSON.parse(line)
+    const panels = Object.fromEntries(Object.entries(sources).map(([name, text]) => [name, panelArming(name, text)]))
+    process.stdout.write(JSON.stringify({ panels }) + '\n')
+  } catch (error) {
+    process.stdout.write(JSON.stringify({ error: error.message }) + '\n')
+  }
+})
 """
+
+_NODE_WORKER: subprocess.Popen | None = None
+_NODE_WORKER_BIN: str | None = None
+
+
+def _close_node_worker() -> None:
+    global _NODE_WORKER, _NODE_WORKER_BIN
+    proc = _NODE_WORKER
+    _NODE_WORKER = None
+    _NODE_WORKER_BIN = None
+    if proc is None:
+        return
+    for stream in (proc.stdin, proc.stdout, proc.stderr):
+        if stream is not None:
+            try:
+                stream.close()
+            except OSError:
+                pass
+    try:
+        proc.wait(timeout=3)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        try:
+            proc.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            pass
+
+
+atexit.register(_close_node_worker)
 
 
 def read_panel_arming(sources):
     """Read each complete panel with the TypeScript package installed by npm ci."""
+    global _NODE_WORKER, _NODE_WORKER_BIN
     node = shutil.which("node")
     if node is None:
         raise RuntimeError("Node is required to parse the console reason gate")
+    if _NODE_WORKER is None or _NODE_WORKER.poll() is not None or _NODE_WORKER_BIN != node:
+        _close_node_worker()
+        try:
+            _NODE_WORKER = subprocess.Popen(
+                [node, "-e", _READ_ARMING_EXPRESSIONS], cwd=_CONSOLE_WEB,
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                text=True, encoding="utf-8", bufsize=1,
+            )
+            _NODE_WORKER_BIN = node
+        except OSError as exc:
+            raise RuntimeError(f"Could not run the console reason parser: {exc}") from exc
+    proc = _NODE_WORKER
+    assert proc.stdin is not None and proc.stdout is not None and proc.stderr is not None
     try:
-        process = subprocess.run(
-            [node, "-e", _READ_ARMING_EXPRESSIONS], cwd=_CONSOLE_WEB,
-            input=json.dumps(sources), capture_output=True, text=True,
-            encoding="utf-8", check=True, timeout=15,
-        )
-    except (OSError, subprocess.SubprocessError) as exc:
-        detail = exc.stderr if isinstance(exc, subprocess.CalledProcessError) else str(exc)
-        raise RuntimeError(f"Could not run the console reason parser: {detail}") from exc
-    answer = json.loads(process.stdout)
+        proc.stdin.write(json.dumps(sources) + "\n")
+        proc.stdin.flush()
+        ready, _, _ = select.select([proc.stdout], [], [], 15.0)
+        if not ready:
+            _close_node_worker()
+            raise RuntimeError("Could not run the console reason parser: timed out")
+        line = proc.stdout.readline()
+        if not line:
+            err = proc.stderr.read()
+            _close_node_worker()
+            raise RuntimeError(f"Could not run the console reason parser: {err}")
+    except OSError as exc:
+        _close_node_worker()
+        raise RuntimeError(f"Could not run the console reason parser: {exc}") from exc
+    answer = json.loads(line)
     if "error" in answer:
         raise ValueError(answer["error"])
     return answer["panels"]
@@ -5347,11 +6301,19 @@ class ConsoleGateParser(unittest.TestCase):
                     ("onClick={() => { void confirm() }}", "onClick={runConfirm}"),
                 )
 
-        with self.subTest("useCallback including ready in deps [ready] passes"):
+        with self.subTest("useCallback with [ready] but missing send is refused"):
+            with self.assertRaisesRegex(AssertionError, "PassAct.*is NOT gated"):
+                self.check_single_panel_edits(
+                    "RecordRequests.tsx",
+                    (confirm_head, "  const confirm = useCallback(async () => {\n"),
+                    (confirm_tail, "        close(stillHere)\n      }\n    }\n  }, [ready])\n"),
+                )
+
+        with self.subTest("useCallback including [ready, send] passes"):
             self.check_single_panel_edits(
                 "RecordRequests.tsx",
                 (confirm_head, "  const confirm = useCallback(async () => {\n"),
-                (confirm_tail, "        close(stillHere)\n      }\n    }\n  }, [ready])\n"),
+                (confirm_tail, "        close(stillHere)\n      }\n    }\n  }, [ready, send])\n"),
             )
 
     def test_sidekick_p1_2_form_submit_selectref_imported_api_and_readonly_usedraft_are_refused(self):
@@ -6215,6 +7177,355 @@ class ConsoleGateParser(unittest.TestCase):
                  + "  let _n: any = { valueOf: () => { void commit(); return 0 } }\n"
                  + "  --_n\n"
                  + "  void _n\n"),
+            ),
+        }
+        for name, edits in fail_cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+    def test_sidekick_r2_p1_1_stale_usecallback_and_unsynced_useref_are_refused(self):
+        """Side-Kick R2 [P1-1]: `useCallback` omitting `reason` or `onCommit`
+        (`FN1a–d`) and `useRef` capturing `readmit`/`onCommit` without
+        unconditional render-time `.current = ...` synchronization (`FN4`,
+        `FN5`) must fail closed."""
+        # FN1a: Quarantine.tsx::ReadmitAct useCallback(readmit, [...]) omitting reason
+        q_readmit_start = "  async function readmit() {\n"
+        q_readmit_end = (
+            "    } catch (err) {\n"
+            "      setRefused((err as Error).message, authEpochOf(res))\n"
+            "    }\n"
+            "  }\n"
+        )
+        with self.subTest("FN1a: Quarantine::ReadmitAct stale useCallback(readmit) omitting reason"):
+            with self.assertRaises((AssertionError, ValueError)):
+                self.check_single_panel_edits(
+                    "Quarantine.tsx",
+                    (q_readmit_start, "  const readmit = useCallback(async () => {\n"),
+                    (q_readmit_end,
+                     "    } catch (err) {\n"
+                     "      setRefused((err as Error).message, authEpochOf(res))\n"
+                     "    }\n"
+                     "  }, [answer, onReadmitted, onStart, route, setRefused])\n"),
+                )
+
+        # FN1b: RecordRequests.tsx::PassAct useCallback(handleCommit, [...]) omitting reason
+        rr_pass_commit = (
+            "      onCommit={async () => {\n"
+            "        let ok = false\n"
+            "        await once(async () => {\n"
+            "          ok = await act(\n"
+            "            url,\n"
+            "            { reason }, `Request ${r.reference} passed to the backup.`, answer)\n"
+            "        })\n"
+            "        return ok\n"
+            "      }} /></div>\n"
+        )
+        with self.subTest("FN1b: RecordRequests::PassAct stale useCallback(handleCommit) omitting reason"):
+            with self.assertRaises((AssertionError, ValueError)):
+                self.check_single_panel_edits(
+                    "RecordRequests.tsx",
+                    ("  const ready = hasVisibleCharacter(reason) && !sending\n  const ids = requestIds(r.request_id)\n",
+                     "  const ready = hasVisibleCharacter(reason) && !sending\n  const ids = requestIds(r.request_id)\n"
+                     "  const handleCommit = useCallback(async () => {\n"
+                     "    let ok = false\n"
+                     "    await once(async () => {\n"
+                     "      ok = await act(url, { reason }, `Request ${r.reference} passed to the backup.`, answer)\n"
+                     "    })\n"
+                     "    return ok\n"
+                     "  }, [act, answer, once, r.reference, url])\n"),
+                    (rr_pass_commit, "      onCommit={handleCommit} /></div>\n"),
+                )
+
+        # FN1c: Holds.tsx::HoldToSign useCallback(commit, [stop]) omitting onCommit
+        h_commit = (
+            "  const commit = () => {\n"
+            "    stop()\n"
+            "    onCommit()\n"
+            "  }\n"
+        )
+        with self.subTest("FN1c: Holds::HoldToSign stale useCallback(commit, [stop]) omitting onCommit"):
+            with self.assertRaises((AssertionError, ValueError)):
+                self.check_single_panel_edits(
+                    "Holds.tsx",
+                    (h_commit,
+                     "  const commit = useCallback(() => {\n"
+                     "    stop()\n"
+                     "    onCommit()\n"
+                     "  }, [stop])\n"),
+                )
+
+        # FN1d: RecordRequests.tsx::HoldToSign useCallback(send, []) omitting onCommit
+        rr_send_head = "  async function send(): Promise<boolean> {\n"
+        rr_send_tail = (
+            "    } finally {\n"
+            "      inFlight.current = false\n"
+            "      setSending(false)\n"
+            "    }\n"
+            "  }\n"
+        )
+        with self.subTest("FN1d: RecordRequests::HoldToSign stale useCallback(send, []) omitting onCommit"):
+            with self.assertRaises((AssertionError, ValueError)):
+                self.check_single_panel_edits(
+                    "RecordRequests.tsx",
+                    (rr_send_head, "  const send = useCallback(async (): Promise<boolean> => {\n"),
+                    (rr_send_tail,
+                     "    } finally {\n"
+                     "      inFlight.current = false\n"
+                     "      setSending(false)\n"
+                     "    }\n"
+                     "  }, [])\n"),
+                )
+
+        # FN4: Quarantine.tsx::ReadmitAct unsynced useRef(readmit)
+        with self.subTest("FN4: Quarantine::ReadmitAct unsynced useRef(readmit)"):
+            with self.assertRaises((AssertionError, ValueError)):
+                self.check_single_panel_edits(
+                    "Quarantine.tsx",
+                    ("  async function commit() {\n    stop()\n    await once(readmit)\n  }\n",
+                     "  const readmitRef = useRef(readmit)\n"
+                     "  async function commit() {\n    stop()\n    await once(() => readmitRef.current())\n  }\n"),
+                )
+
+        # FN5: Appeals.tsx::HoldToSign deleting onCommitRef.current = onCommit
+        with self.subTest("FN5: Appeals::HoldToSign deleting onCommitRef.current = onCommit"):
+            with self.assertRaises((AssertionError, ValueError)):
+                self.check_single_panel_edits(
+                    "Appeals.tsx",
+                    ("  onCommitRef.current = onCommit\n", ""),
+                )
+
+        # Positive control: Holds::HoldToSign useCallback(commit, [stop, onCommit]) passes
+        with self.subTest("POSITIVE CONTROL: Holds::HoldToSign useCallback(commit, [stop, onCommit]) passes"):
+            self.check_single_panel_edits(
+                "Holds.tsx",
+                (h_commit,
+                 "  const commit = useCallback(() => {\n"
+                 "    stop()\n"
+                 "    onCommit()\n"
+                 "  }, [stop, onCommit])\n"),
+            )
+
+    def test_sidekick_r2_p1_2_idiomatic_react_ts_false_positives_pass(self):
+        """Side-Kick R2 [P1-2] & [P2] FP10: idiomatic React/TS patterns
+        (computed UI state keys `FP1`/`FP14`, plain local bracket counts `FP2`,
+        const URL GET `fetch(HEALTH_URL)` `FP3`, `rect.top`/`{ top }`/`const self`
+        `FP6`, non-reason `useDraft` POST `FP7`, `Object.assign({}, ...)` /
+        `Object.fromEntries(...)` display helpers `FP9`, `focus({ preventScroll:
+        true })` `FP10`, gated `<form onSubmit>` `FP12`, `typeof window` `FP13`,
+        and display `{ reason: q.reason }` `FP16`) must all pass without false
+        positives."""
+        act_decl = "function ReadmitAct(\n"
+        start_fn = (
+            "  function start() {\n"
+            "    if (!ready || timer.current !== null) return\n"
+            "    setHolding(true)\n"
+            "    timer.current = setTimeout(commit, HOLD_MS)\n"
+            "  }\n"
+        )
+        btn_end = '          <span className="holdring" data-safety-motion aria-hidden="true" />\n        </button>\n'
+
+        quarantine_pass_cases = {
+            "FP1: computed key in UI state setter outside act": (
+                ("  const loud = q.claimed_lane === 'tripwire_lexicon'\n",
+                 "  const loud = q.claimed_lane === 'tripwire_lexicon'\n"
+                 "  const [expanded, setExpanded] = useState<Record<string, boolean>>({})\n"
+                 "  const toggle = (id: string) => setExpanded((prev) => ({ ...prev, [id]: !prev[id] }))\n"
+                 "  void expanded; void toggle\n"),
+            ),
+            "FP2: plain local dict bracket writes counts[k] = ...": (
+                (act_decl,
+                 "function countByKey(xs: string[]): Record<string, number> {\n"
+                 "  const counts: Record<string, number> = {}\n"
+                 "  for (const k of xs) { counts[k] = (counts[k] ?? 0) + 1 }\n"
+                 "  return counts\n"
+                 "}\n"
+                 "void countByKey\n\n" + act_decl),
+            ),
+            "FP3: 1-arg GET fetch(HEALTH_URL) with const URL": (
+                (act_decl,
+                 "const HEALTH_URL = '/api/console/health'\n"
+                 "function pingHealth() { return fetch(HEALTH_URL) }\n"
+                 "void pingHealth\n\n" + act_decl),
+            ),
+            "FP6: rect.top, { top } destructuring, const self, documentElement.clientHeight": (
+                (act_decl,
+                 "function measureBox(el: HTMLElement | null): number {\n"
+                 "  if (!el) return 0\n"
+                 "  const self = el\n"
+                 "  const rect = self.getBoundingClientRect()\n"
+                 "  const { top } = rect\n"
+                 "  const vh = typeof document !== 'undefined' ? (document.documentElement?.clientHeight || 0) : 0\n"
+                 "  return rect.top + top + vh\n"
+                 "}\n"
+                 "void measureBox\n\n" + act_decl),
+            ),
+            "FP9: Object.assign({}, ...) and Object.fromEntries(...) in display helper": (
+                (act_decl,
+                 "function formatLabels(pairs: [string, string][]): Record<string, string> {\n"
+                 "  return Object.assign({}, Object.fromEntries(pairs), { extra: 'ok' })\n"
+                 "}\n"
+                 "void formatLabels\n\n" + act_decl),
+            ),
+            "FP12: idiomatic gated <form onSubmit> with disabled={!ready} submit button": (
+                (btn_end,
+                 btn_end
+                 + "        <form onSubmit={(e) => { e.preventDefault(); if (!ready) return; void commit() }}>\n"
+                 + "          <button type=\"submit\" disabled={!ready}>Confirm</button>\n"
+                 + "        </form>\n"),
+            ),
+            "FP13: typeof window !== 'undefined' && typeof document !== 'undefined'": (
+                (act_decl,
+                 "function hasDom(): boolean {\n"
+                 "  return typeof window !== 'undefined' && typeof document !== 'undefined'\n"
+                 "}\n"
+                 "void hasDom\n\n" + act_decl),
+            ),
+            "FP14: computed key in UI state setter inside act": (
+                (start_fn,
+                 start_fn
+                 + "  const [expanded, setExpanded] = useState<Record<string, boolean>>({})\n"
+                 + "  const toggle = (id: string) => setExpanded((prev) => ({ ...prev, [id]: !prev[id] }))\n"
+                 + "  void expanded; void toggle\n"),
+            ),
+            "FP16: benign read-only display object carrying reason in QRow": (
+                ("  const loud = q.claimed_lane === 'tripwire_lexicon'\n",
+                 "  const loud = q.claimed_lane === 'tripwire_lexicon'\n"
+                 "  const summary = { id: q.quarantine_id, reason: q.reason }\n"
+                 "  void summary\n"),
+            ),
+        }
+        for name, edits in quarantine_pass_cases.items():
+            with self.subTest(name):
+                self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+        with self.subTest("FP7: RecordRequests::AnswerAct non-reason useDraft direct POST passes"):
+            self.check_single_panel_edits(
+                "RecordRequests.tsx",
+                ("          ok = await act(\n"
+                 "            url,\n"
+                 "            { answer_class: choice }, `Answer recorded for ${r.reference}.`, answer)\n",
+                 "          const res = answer(await fetch(url, { method: 'POST', "
+                 "headers: { 'Content-Type': 'application/json' }, "
+                 "body: JSON.stringify({ answer_class: choice }) }))\n"
+                 "          ok = res.ok\n"),
+            )
+
+        with self.subTest("FP10: control.current.focus({ preventScroll: true }) passes"):
+            self.check_single_panel_edits(
+                "RecordRequests.tsx",
+                ("        control.current.focus()\n",
+                 "        control.current.focus({ preventScroll: true })\n"),
+            )
+
+        with self.subTest("FP12 negative guard: <form onSubmit> with ungated submit button is still refused"):
+            with self.assertRaises((AssertionError, ValueError)):
+                self.check_single_panel_edits(
+                    "Quarantine.tsx",
+                    (btn_end,
+                     btn_end
+                     + "        <form onSubmit={(e) => { e.preventDefault(); if (!ready) return; void commit() }}>\n"
+                     + "          <button type=\"submit\">Confirm</button>\n"
+                     + "        </form>\n"),
+                )
+
+    def test_sidekick_r2_p1_3_gated_map_variants_pass(self):
+        """Side-Kick R2 [P1-3]: destructured `.map(({ key, label, onStart }) => ...)`
+        (`FP4`), conditional label (`FP5`), `useMemo` array (`FP11`), and inline
+        array literal `.map(...)` (`FP15`) must pass when gated, while stale or
+        ungated variants remain refused."""
+        import_line = "import { useCallback, useEffect, useRef, useState } from 'react'\n"
+        start_fn = (
+            "  function start() {\n"
+            "    if (!ready || timer.current !== null) return\n"
+            "    setHolding(true)\n"
+            "    timer.current = setTimeout(commit, HOLD_MS)\n"
+            "  }\n"
+        )
+        btn_end = '          <span className="holdring" data-safety-motion aria-hidden="true" />\n        </button>\n'
+
+        pass_cases = {
+            "FP4: destructured actions.map(({ key, label, onStart }) => ...)": (
+                (start_fn, start_fn + "  const actions = [{ key: 'hold', label: 'Hold', onStart: start }]\n"),
+                (btn_end, btn_end + "        {actions.map(({ key, label, onStart }) => <button key={key} type=\"button\" disabled={!ready} onPointerDown={onStart}>{label}</button>)}\n"),
+            ),
+            "FP5: conditional label sending ? 'Sending...' : 'Hold'": (
+                (start_fn, start_fn + "  const actions = [{ key: 'hold', label: sending ? 'Sending...' : 'Hold', onStart: start }]\n"),
+                (btn_end, btn_end + "        {actions.map((a) => <button key={a.key} type=\"button\" disabled={!ready} onPointerDown={a.onStart}>{a.label}</button>)}\n"),
+            ),
+            "FP11: useMemo(() => [{ ... }], [start])": (
+                (import_line, "import { useCallback, useEffect, useMemo, useRef, useState } from 'react'\n"),
+                (start_fn, start_fn + "  const actions = useMemo(() => [{ key: 'hold', label: 'Hold', onStart: start }], [start])\n"),
+                (btn_end, btn_end + "        {actions.map((a) => <button key={a.key} type=\"button\" disabled={!ready} onPointerDown={a.onStart}>{a.label}</button>)}\n"),
+            ),
+            "FP15: inline array literal [{ ... }].map(...)": (
+                (btn_end, btn_end + "        {[{ key: 'hold', label: 'Hold', onStart: start }].map((a) => <button key={a.key} type=\"button\" disabled={!ready} onPointerDown={a.onStart}>{a.label}</button>)}\n"),
+            ),
+        }
+        for name, edits in pass_cases.items():
+            with self.subTest(name):
+                self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+        fail_cases = {
+            "FP11 negative: stale useMemo(..., []) omitting start": (
+                (import_line, "import { useCallback, useEffect, useMemo, useRef, useState } from 'react'\n"),
+                (start_fn, start_fn + "  const actions = useMemo(() => [{ key: 'hold', label: 'Hold', onStart: start }], [])\n"),
+                (btn_end, btn_end + "        {actions.map((a) => <button key={a.key} type=\"button\" disabled={!ready} onPointerDown={a.onStart}>{a.label}</button>)}\n"),
+            ),
+            "FP11 negative: useMemo executing commit() at render time": (
+                (import_line, "import { useCallback, useEffect, useMemo, useRef, useState } from 'react'\n"),
+                (start_fn, start_fn + "  const actions = useMemo(() => { void commit(); return [] as { key: string; label: string; onStart: () => void }[] }, [commit])\n"),
+                (btn_end, btn_end + "        {actions.map((a) => <button key={a.key} type=\"button\" disabled={!ready} onPointerDown={a.onStart}>{a.label}</button>)}\n"),
+            ),
+            "FP4 negative: ungated destructured actions.map(({ key, label, onStart }) => ...)": (
+                (start_fn, start_fn + "  const actions = [{ key: 'hold', label: 'Hold', onStart: start }]\n"),
+                (btn_end, btn_end + "        {actions.map(({ key, label, onStart }) => <button key={key} type=\"button\" onPointerDown={onStart}>{label}</button>)}\n"),
+            ),
+        }
+        for name, edits in fail_cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+    def test_sidekick_r2_p2_usereducer_and_wrapper_retry_storage_are_refused(self):
+        """Side-Kick R2 [P2] FN3a–c: `useReducer` or local wrapper helpers
+        (`saveRetry(commit)`, `remember(commit)`) storing a commit callback for
+        an ungated Retry button must fail closed."""
+        import_line = "import { useCallback, useEffect, useRef, useState } from 'react'\n"
+        start_fn = (
+            "  function start() {\n"
+            "    if (!ready || timer.current !== null) return\n"
+            "    setHolding(true)\n"
+            "    timer.current = setTimeout(commit, HOLD_MS)\n"
+            "  }\n"
+        )
+        btn_end = '          <span className="holdring" data-safety-motion aria-hidden="true" />\n        </button>\n'
+        readmit_head = "  async function readmit() {\n    setRefused(null)\n"
+
+        fail_cases = {
+            "FN3a: useReducer storing commit callback for ungated Retry button": (
+                (import_line, "import { useCallback, useEffect, useReducer, useRef, useState } from 'react'\n"),
+                (start_fn,
+                 start_fn
+                 + "  const [retry, dispatch] = useReducer((_s: (() => void) | null, next: () => void) => next, null)\n"),
+                (readmit_head, readmit_head + "    dispatch(commit)\n"),
+                (btn_end, btn_end + "        <button type=\"button\" onClick={() => { retry?.() }}>Retry</button>\n"),
+            ),
+            "FN3b: wrapper helper saveRetry(commit) storing into useState for ungated Retry button": (
+                (start_fn,
+                 start_fn
+                 + "  const [retry, setRetry] = useState<(() => void) | null>(null)\n"
+                 + "  function saveRetry(fn: () => void) { setRetry(() => fn) }\n"),
+                (readmit_head, readmit_head + "    saveRetry(commit)\n"),
+                (btn_end, btn_end + "        <button type=\"button\" onClick={() => { retry?.() }}>Retry</button>\n"),
+            ),
+            "FN3c: wrapper helper remember(commit) storing into useRef for ungated Retry button": (
+                (start_fn,
+                 start_fn
+                 + "  const retryRef = useRef<(() => void) | null>(null)\n"
+                 + "  function remember(fn: () => void) { retryRef.current = fn }\n"),
+                (readmit_head, readmit_head + "    remember(commit)\n"),
+                (btn_end, btn_end + "        <button type=\"button\" onClick={() => { retryRef.current?.() }}>Retry</button>\n"),
             ),
         }
         for name, edits in fail_cases.items():
