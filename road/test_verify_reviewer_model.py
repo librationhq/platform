@@ -120,6 +120,37 @@ class TestModelIdAndPolicyGuards(unittest.TestCase):
             with self.subTest(bad=bad):
                 self.assertFalse(vrm.is_valid_model_id(bad))
 
+    _FORBIDDEN_SUBSTRINGS = (
+        "anthropic",
+        "openai",
+        "google",
+        "antigravity",
+        "claude",
+        "gemini",
+        "gpt",
+        "codex",
+        "opus",
+        "sonnet",
+        "haiku",
+        "chatgpt",
+        "cursor",
+        "devin",
+        "windsurf",
+        "neon",
+    )
+    _FORBIDDEN_SHORT_TOKENS = re.compile(r"(?<![A-Za-z])(?:o1|o3|o4)(?![A-Za-z])", re.IGNORECASE)
+
+    @classmethod
+    def _find_forbidden_vendor_or_model(cls, text: str) -> str | None:
+        lowered = text.lower()
+        for token in cls._FORBIDDEN_SUBSTRINGS:
+            if token in lowered:
+                return token
+        match = cls._FORBIDDEN_SHORT_TOKENS.search(text)
+        if match:
+            return match.group(0)
+        return None
+
     def test_no_model_lineages_file_or_vendor_or_cross_family_mandates(self):
         # (a) road/model_lineages.toml is removed and cross-family machinery is absent.
         self.assertFalse(os.path.lexists(os.path.join(HERE, "model_lineages.toml")))
@@ -128,20 +159,17 @@ class TestModelIdAndPolicyGuards(unittest.TestCase):
         for removed_field in ("model_family", "maker_model", "maker_family", "cross_family"):
             self.assertNotIn(removed_field, vrm.VerificationResult.__dataclass_fields__)
 
-        # (b) Verifier and review/governance rules name no vendor, model, or harness.
-        forbidden_names = re.compile(
-            r"\b(?:anthropic|openai|google|antigravity|claude|gemini|gpt|codex|opus|sonnet|"
-            r"haiku|chatgpt|cursor|devin|windsurf|neon|o1|o3|o4)\b",
-            re.IGNORECASE,
-        )
+        # (b) Verifier and review/governance rules name no vendor, model, or harness
+        # (case-insensitive substring match catches snake_case, UPPER_SNAKE_CASE, CamelCase,
+        # and underscored/digit-joined IDs; ASCII-letter boundary guards short o1/o3/o4 tokens).
         policy_docs = ("REVIEW.md", "APPROVAL.md", "OPERATIONS.md", "3_Engineering.md")
         for rel_path in ("road/verify_reviewer_model.py", *policy_docs):
             with open(os.path.join(REPO_ROOT, rel_path), encoding="utf-8") as fh:
                 text = fh.read()
-            match = forbidden_names.search(text)
+            hit = self._find_forbidden_vendor_or_model(text)
             self.assertIsNone(
-                match,
-                f"{rel_path} names a forbidden vendor/model/harness token: {match.group(0) if match else ''!r}",
+                hit,
+                f"{rel_path} names a forbidden vendor/model/harness token: {hit!r}",
             )
 
         # (c) Review and governance rules contain no cross-family/cross-lineage/another-harness mandates.
@@ -161,6 +189,24 @@ class TestModelIdAndPolicyGuards(unittest.TestCase):
                     normalized,
                     f"{rel_path} still enforces cross-family/harness phrase: {phrase!r}",
                 )
+
+    def test_vendor_guard_rejects_snake_case_camel_case_and_short_tokens(self):
+        for token in self._FORBIDDEN_SUBSTRINGS:
+            for sample in (
+                f"{token.upper()}_RECORD_TYPE",
+                f"def _parse_{token}_record(): pass",
+                f"class {token.capitalize()}CodeParser: pass",
+                f"{token}_4_6",
+                f"{token}4",
+            ):
+                with self.subTest(sample=sample):
+                    self.assertIsNotNone(self._find_forbidden_vendor_or_model(sample))
+        for short_sample in ("o1", "o1_mini", "O3_HIGH", "o4-mini", "_o4_"):
+            with self.subTest(sample=short_sample):
+                self.assertIsNotNone(self._find_forbidden_vendor_or_model(short_sample))
+        for benign in ("model-alpha-1", "to100", "protocol3", "fo4bar", "independent session"):
+            with self.subTest(benign=benign):
+                self.assertIsNone(self._find_forbidden_vendor_or_model(benign))
 
 
 class TestVerdictParsing(unittest.TestCase):
