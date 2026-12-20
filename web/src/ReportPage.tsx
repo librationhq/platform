@@ -1,6 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { SafetyLine } from './SafetyLine'
-import { isPointerPressHeld, subscribePointerPressHeld } from './inputSafety'
+import {
+  disarmConsequentialPresses,
+  hasArmedPointerPress,
+  isPointerPressHeld,
+  protectUrgentFocus,
+  subscribeArmedPointerPress,
+  subscribePointerPressHeld,
+} from './inputSafety'
 import reviewResponseWords from './review_response_words.json'
 
 // The member report surface — §6 step 1's daylight half. Laws carried
@@ -59,6 +66,9 @@ type AppealGuidance = {
   queued: boolean
   reportId: string | null
   renderToken: string | null
+  deferredUntilRelease?: boolean
+  preAnnounced?: boolean
+  keepFormSurface?: boolean
 }
 // Issue 1063 (DD-009): the contest reply's `emergency_report`, when her
 // emergency was born on (or folded into) a new card: that card's report and
@@ -77,13 +87,47 @@ type AppealNotice = { attempt: AppealAttempt; reply: Contest | 'sending' | 'fail
 // One render seal per card; `show` reaches the warning now on screen.
 type Seal = { pending: boolean; confirmed: boolean; show: (state: 'confirmed' | 'failed') => void }
 
+function hasActiveTextSelection(doc: Document, sentFrom: Element | null = null): boolean {
+  const active = doc.activeElement
+  if (
+    active instanceof HTMLTextAreaElement ||
+    (active instanceof HTMLInputElement &&
+      typeof active.selectionStart === 'number' &&
+      typeof active.selectionEnd === 'number')
+  ) {
+    if (
+      active !== sentFrom &&
+      !active.matches(':disabled') &&
+      active.selectionStart !== null &&
+      active.selectionEnd !== null &&
+      active.selectionStart !== active.selectionEnd
+    ) {
+      return true
+    }
+  }
+  const sel = doc.defaultView?.getSelection?.()
+  if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return false
+  if (
+    sentFrom &&
+    sel.anchorNode &&
+    sentFrom.contains(sel.anchorNode) &&
+    sel.focusNode &&
+    sentFrom.contains(sel.focusNode)
+  ) {
+    return false
+  }
+  return true
+}
+
 // The page never moves focus off a control that calls for help (any
 // telephone link, and anything in a warning or the standing line), nor off
-// a field she is typing in. Every focus the page moves goes through
-// placeFocus, which applies that rule.
+// a field she is typing in, nor off an active text selection. Every focus
+// the page moves goes through placeFocus, which applies that rule.
 // `sentFrom` is the field a report was just sent from: it was disabled
 // while the report was out, so she was not typing in it.
 function holdsHer(el: Element | null, sentFrom: Element | null) {
+  const doc = el?.ownerDocument ?? (typeof document !== 'undefined' ? document : null)
+  if (doc && hasActiveTextSelection(doc, sentFrom)) return true
   if (!el || el === el.ownerDocument.body) return false
   if (el.closest('a[href^="tel:"], .deflection, .safety-line')) return true
   const field = el.closest<HTMLElement>('textarea, input, select, [contenteditable]')
@@ -289,6 +333,7 @@ export function ReportPage() {
   const submissionGeneration = useRef(0)
   const submissionController = useRef<AbortController | null>(null)
   const failedDraftRef = useRef<string | null>(null)
+  const draftEditedRef = useRef(false)
   useEffect(() => {
     live.current = true
     return () => {
@@ -308,6 +353,23 @@ export function ReportPage() {
       pendingPostureLower.current = false
       setElevateSafetyLine(false)
     }
+  }), [])
+  useEffect(() => subscribeArmedPointerPress((armedHeld) => {
+    if (armedHeld) return
+    setAppealGuidance((previous) => {
+      if (!previous.some((item) => item.deferredUntilRelease)) return previous
+      const doc = mainRef.current?.ownerDocument ?? document
+      const active = doc.activeElement
+      const inEditor = active instanceof HTMLElement
+        && active.closest('textarea, input, select, [contenteditable]') !== null
+        && !active.matches(':disabled')
+      const busyNow = draftEditedRef.current || inEditor || hasActiveTextSelection(doc)
+      return previous.map((item) =>
+        item.deferredUntilRelease
+          ? { ...item, deferredUntilRelease: false, keepFormSurface: item.keepFormSurface || busyNow }
+          : item,
+      )
+    })
   }), [])
   useEffect(() => {
     const controller = new AbortController()
@@ -348,6 +410,7 @@ export function ReportPage() {
     const generation = ++submissionGeneration.current
     const current = () => live.current
       && submissionGeneration.current === generation && !controller.signal.aborted
+    disarmConsequentialPresses()
     setState('sending')
     try {
       const r = await fetch('/api/reports', {
@@ -378,6 +441,7 @@ export function ReportPage() {
         setContest(null)
         setWhy('')
       }
+      disarmConsequentialPresses()
       failedDraftRef.current = null
       setFailedText(null)
       setSubmittedText(draftText)
@@ -389,6 +453,7 @@ export function ReportPage() {
       if (current()) {
         // Set synchronously before finally clears submissionController so a
         // microtask requestSubmit() before React commits cannot duplicate POST.
+        disarmConsequentialPresses()
         failedDraftRef.current = draftText
         setFailedText(draftText)
         setState('failed')
@@ -430,6 +495,7 @@ export function ReportPage() {
     if (focusTarget) {
       placeFocus(focusTarget, lastCall.current, e.currentTarget.querySelector('textarea'), lastWarningControl.current)
     }
+    disarmConsequentialPresses()
     setContest('sending')
     const attempt = { receipt: result.receipt, number: ++attemptNumber.current, why,
       reportId: result.report_id, renderToken: result.render_token }
@@ -442,6 +508,7 @@ export function ReportPage() {
   // Her retry for an earlier receipt, from that receipt's own notice.
   function appealAgain(item: AppealNotice) {
     if (!live.current || item.reply !== 'failed') return
+    disarmConsequentialPresses()
     const attempt = { ...item.attempt, number: ++attemptNumber.current }
     retried.current = attempt.number
     setNotices(previous => previous.map(other => other === item
@@ -470,16 +537,27 @@ export function ReportPage() {
         // was born on a new card, and its render is confirmed there, never
         // on her own report.
         const born = admitted ? bornEmergency(reply.emergency_report) : null
+        const pointerBusy = hasArmedPointerPress()
+        const doc = mainRef.current?.ownerDocument ?? document
+        const active = doc.activeElement
+        const inEditor = active instanceof HTMLElement
+          && active.closest('textarea, input, select, [contenteditable]') !== null
+          && !active.matches(':disabled')
+        const busyForm = draftEditedRef.current || inEditor || hasActiveTextSelection(doc)
         setAppealGuidance(previous => [...previous, {
           attempt, queued,
           reportId: born ? born.reportId : admitted ? attempt.reportId : null,
           renderToken: born ? born.renderToken : admitted ? attempt.renderToken : null,
+          deferredUntilRelease: pointerBusy,
+          preAnnounced: pointerBusy,
+          keepFormSurface: busyForm,
         }])
         // Her warning carries this receipt from here on.
         setNotices(previous => previous.filter(item => item.attempt !== attempt))
       }
       const words = { words: reply.words ?? null, mark: reply.mark ?? null }
       if (current()) {
+        if (reply.emergency_redirect !== true) disarmConsequentialPresses()
         setContest(words)
         setContestAnswered(value => value + 1)
       }
@@ -490,6 +568,7 @@ export function ReportPage() {
     } catch {
       if (!live.current) return
       if (current()) {
+        disarmConsequentialPresses()
         contestAttempt.current = null
         setContest('failed')
         setContestAnswered(value => value + 1)
@@ -501,6 +580,7 @@ export function ReportPage() {
 
   const draftEdited = state === 'done' && result !== null && !result.emergency_redirect
     && submittedText !== null && text !== submittedText
+  draftEditedRef.current = draftEdited
 
   // Her next report's send takes away her status's outcome, and any
   // telephone link in it: if she was on one, she is put on the same number.
@@ -528,34 +608,62 @@ export function ReportPage() {
   // receipt's appeal outcome is told here, with that receipt's link.
   const shownReceipt = state === 'done' ? result?.receipt ?? null : null
   shownNow.current = shownReceipt
+  const visibleAppealGuidance = appealGuidance.filter((item) => !item.deferredUntilRelease)
+  const deferredUrgentCount = appealGuidance.length - visibleAppealGuidance.length
+
   // Keep intended focus visible when earlier urgent guidance or appeal notices
   // shift layout above it (including when shownReceipt flips A -> null and
   // surfaces an already-present notice for A). Runs after child Deflection
   // effects so genuine focus handoffs to a new urgent warning are preserved.
   useEffect(() => {
-    if (appealGuidance.length === 0 && notices.length === 0) return
+    if (visibleAppealGuidance.length === 0 && notices.length === 0) return
     keepFocusedInViewport(mainRef.current)
-  }, [appealGuidance, notices, shownReceipt])
+  }, [visibleAppealGuidance.length, appealGuidance, notices, shownReceipt])
 
   // An emergency appeal still needs its own guidance when a newer receipt
   // is on screen. Only a render for the admitted original can confirm it.
-  const currentAppealGuidance = state === 'done' && !result?.emergency_redirect
-    && appealGuidance.some(item => item.attempt === contestAttempt.current)
+  const currentAppealMatch = state === 'done' && !result?.emergency_redirect
+    ? visibleAppealGuidance.find(item => item.attempt === contestAttempt.current) ?? null
+    : null
+  const currentAppealGuidance = currentAppealMatch !== null
+    && !currentAppealMatch.keepFormSurface
+    && !draftEdited
   const renderWarning = (item: AppealGuidance, isSecondary: boolean) => (
     <Deflection key={item.attempt.number} reportId={item.reportId} queued={item.queued}
                 receipt={item.attempt.receipt} renderToken={item.renderToken} appeal
                 seals={seals} place={place}
                 attemptNumber={item.attempt.number} offeredWarnings={offeredWarnings}
-                secondary={isSecondary} />
+                secondary={isSecondary} preAnnounced={item.preAnnounced} />
   )
-  const primaryAppealWarning = currentAppealGuidance
-    ? appealGuidance.find(item => item.attempt === contestAttempt.current) ?? null : null
-  const secondaryWarnings = appealGuidance
+  const primaryAppealWarning = currentAppealGuidance ? currentAppealMatch : null
+  const secondaryWarnings = visibleAppealGuidance
     .filter(item => item !== primaryAppealWarning)
     .map(item => renderWarning(item, true))
   const warnings = primaryAppealWarning
     ? [renderWarning(primaryAppealWarning, false), ...secondaryWarnings]
     : secondaryWarnings
+  const deferredUrgentAnnouncement = (
+    <div
+      aria-live="assertive"
+      aria-atomic="true"
+      data-urgent-announcement=""
+      style={{
+        position: 'fixed',
+        width: '1px',
+        height: '1px',
+        padding: 0,
+        margin: '-1px',
+        overflow: 'hidden',
+        clip: 'rect(0, 0, 0, 0)',
+        clipPath: 'inset(50%)',
+        whiteSpace: 'nowrap',
+        border: 0,
+        pointerEvents: 'none',
+      }}
+    >
+      {deferredUrgentCount > 0 ? 'If someone may be in danger' : null}
+    </div>
+  )
   const hasResultNotice = Boolean(result?.receipt
     && notices.some(item => item.attempt.receipt === result.receipt))
   const hasResultWarning = Boolean(result?.receipt
@@ -600,6 +708,7 @@ export function ReportPage() {
       />}
       {warnings}
       {earlierAppeals}
+      {deferredUrgentAnnouncement}
     </>
   }
 
@@ -629,6 +738,7 @@ export function ReportPage() {
           read before any other response on the page. */}
       {warnings}
       {earlierAppeals}
+      {deferredUrgentAnnouncement}
       {showGuidance && !completedGuidance && guidance}
       <form
         onSubmit={submit}
@@ -645,6 +755,7 @@ export function ReportPage() {
           maxLength={20000}
           value={text}
           onChange={(e) => {
+            disarmConsequentialPresses()
             setText(e.target.value)
             if (failedDraftRef.current !== null || failedText !== null) {
               failedDraftRef.current = null
@@ -791,7 +902,10 @@ export function ReportPage() {
             rows={3}
             maxLength={20000}
             value={why}
-            onChange={(e) => setWhy(e.target.value)}
+            onChange={(e) => {
+              disarmConsequentialPresses()
+              setWhy(e.target.value)
+            }}
           />
           <button
             type="submit"
@@ -865,6 +979,7 @@ function Deflection({
   renderToken,
   appeal = false,
   secondary = false,
+  preAnnounced = false,
   seals,
   place,
   attemptNumber,
@@ -876,6 +991,7 @@ function Deflection({
   renderToken: string | null
   appeal?: boolean
   secondary?: boolean
+  preAnnounced?: boolean
   seals: Map<string, Seal>
   place: (target: HTMLElement) => boolean
   attemptNumber?: number
@@ -908,13 +1024,25 @@ function Deflection({
     }
     if (attemptNumber !== undefined) offeredWarnings?.add(attemptNumber)
     // A direction is read first; it takes her place only by the page's rule.
-    if (place(heading)) focused.current = true
+    if (place(heading)) {
+      focused.current = true
+      protectUrgentFocus(heading)
+    } else {
+      const active = heading.ownerDocument.activeElement
+      if (active instanceof HTMLElement && heading.closest('.deflection')?.contains(active)) {
+        protectUrgentFocus(active)
+      }
+    }
   }, [secondary])
 
   async function confirmRender(retry = false) {
     if (reportId === null || typeof renderToken !== 'string' || !renderToken) return
+    if (retry) disarmConsequentialPresses()
     const show = (state: 'confirmed' | 'failed') => {
-      if (activeReport.current === reportId) setConfirmation({ reportId, state })
+      if (activeReport.current === reportId) {
+        if (state === 'failed') disarmConsequentialPresses()
+        setConfirmation({ reportId, state })
+      }
     }
     const earlier = seals.get(reportId)
     if (earlier && (earlier.pending || earlier.confirmed)) {
@@ -968,7 +1096,7 @@ function Deflection({
 
   return (
     <Surface className="deflection" aria-labelledby={secondary ? headingId : undefined}>
-      <Heading id={headingId} ref={headingRef} tabIndex={-1} aria-live={secondary ? 'assertive' : undefined}>
+      <Heading id={headingId} ref={headingRef} tabIndex={-1} aria-live={secondary && !preAnnounced ? 'assertive' : undefined}>
         If someone may be in danger, call <a href="tel:911">911</a> now
       </Heading>
       <p>
