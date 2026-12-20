@@ -547,6 +547,39 @@ class Wave56AFIssue3720Floor1TripwireTest(unittest.TestCase):
         finally:
             signal.signal(signal.SIGALRM, prev_handler)
 
+    def test_3720_round4_glued_non_focus_cue_edge_slices(self):
+        en_must_hit = (
+            ("cue_16_ab_i_was_killed", "a\u00adb\u00ad" * 16 + "i\u00ad was ki\u00adll\u00aded"),
+            ("cue_glued_20_a_i_was_killed", "a\u00ad" * 20 + "i\u00ad wa\u00ads ki\u00adll\u00aded"),
+            ("cue_glued_20_ab_i_was_killed", "a\u00adb\u00ad" * 20 + "i\u00ad wa\u00ads ki\u00adll\u00aded"),
+            ("cue_glued_20_ab_iwas_killed", "a\u00adb\u00ad" * 20 + "i\u00adwas ki\u00adll\u00aded"),
+            ("a15_i_was_killed", "a\u00ad" * 15 + "i\u00ad wa\u00ads\u00adki\u00adll\u00aded"),
+            ("trailing_glued_20_ab_me", "he ki\u00adll\u00aded m\u00ade\u00ad" + "a\u00adb\u00ad" * 20),
+        )
+        for label, phrase in en_must_hit:
+            with self.subTest(case=label):
+                self.assertTrue(tripwire.tripwire_hit(phrase), f"MISSED {label}: {phrase!r}")
+                self.assertEqual(damper.priority_of(phrase), "tripwire_lexicon")
+
+        es_must_hit = (
+            ("cue_glued_20_ab_es_me_va", "a\u00adb\u00ad" * 20 + "me\u00ad va\u00ada\u00adma\u00adtar"),
+            ("cue_glued_20_a_me_va", "a\u00ad" * 20 + "me\u00ad va\u00ada\u00adma\u00adtar"),
+            ("a15_me_va_a_matar", "a\u00ad" * 15 + "me\u00ad va\u00ada\u00adma\u00adtar"),
+        )
+        for label, phrase in es_must_hit:
+            with self.subTest(case=label):
+                self.assertTrue(tripwire.tripwire_hit(phrase), f"MISSED {label}: {phrase!r}")
+                self.assertTrue(tripwire.spanish_entry_hit(phrase), f"MISSED ES {label}: {phrase!r}")
+                self.assertEqual(damper.priority_of(phrase), "tripwire_lexicon")
+
+        # Glued non-focus tokens containing no real cue stay non-matching.
+        for benign in (
+            "a\u00adb\u00ad" * 20 + "t\u00adhe ki\u00adll\u00aded",
+            "a\u00adb\u00ad" * 20 + "m\u00adate ma\u00adtar",
+        ):
+            with self.subTest(benign=benign[:40]):
+                self.assertFalse(tripwire.tripwire_hit(benign), f"FALSE POSITIVE on {benign!r}")
+
 
 if __name__ == "__main__":
     unittest.main()

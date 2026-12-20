@@ -1497,10 +1497,28 @@ def _segment_shy_text_bounded(
             part_hi = tok.count("\u00ad", 0, rel_hi - 1)
         if len(parts) >= 3:
             parts, part_lo, part_hi = _collapse_shy_parts(parts, part_lo, part_hi)
-        if focus_only and not in_focus and (
-            len(parts) > _SHY_MAX_TOKEN_SLICE_PARTS or is_word("".join(parts))
-        ):
-            out.append("".join(parts))
+        if focus_only and not in_focus:
+            if is_word("".join(parts)):
+                out.append("".join(parts))
+            elif len(parts) > _SHY_MAX_TOKEN_SLICE_PARTS:
+                if focus_lo is not None and m.end() <= focus_lo:
+                    sub_lo = len(parts) - _SHY_MAX_TOKEN_SLICE_PARTS
+                    prefix = "".join(parts[:sub_lo])
+                    seg = _segment_shy_token(
+                        "\u00ad".join(parts[sub_lo:]), dp_budget, is_word
+                    )
+                    out.append(prefix + " " + seg if prefix else seg)
+                elif focus_hi is not None and m.start() >= focus_hi:
+                    sub_hi = _SHY_MAX_TOKEN_SLICE_PARTS
+                    seg = _segment_shy_token(
+                        "\u00ad".join(parts[:sub_hi]), dp_budget, is_word
+                    )
+                    suffix = "".join(parts[sub_hi:])
+                    out.append(seg + " " + suffix if suffix else seg)
+                else:
+                    out.append("".join(parts))
+            else:
+                out.append(_segment_shy_token("\u00ad".join(parts), dp_budget, is_word))
         elif (
             len(parts) > slice_limit
             and part_lo is not None
@@ -1859,6 +1877,59 @@ def _is_cue_word_form(word: str, cue_words: frozenset[str]) -> bool:
     return False
 
 
+def _build_cue_prefix_table(
+    cue_words: frozenset[str],
+) -> tuple[frozenset[str], frozenset[str], frozenset[str]]:
+    any_words: set[str] = set()
+    prefixes: set[str] = set()
+    starts: set[str] = set()
+    for w in cue_words:
+        col = _LEXICON_ASCII_ANY_RUN.sub(r"\1", w)
+        any_words.add(col)
+        starts.add(col[0])
+        for k in range(1, len(col) + 1):
+            prefixes.add(col[:k])
+    return frozenset(starts), frozenset(prefixes), frozenset(any_words)
+
+
+def _slice_has_threat_cue(
+    parts: list[str],
+    cue_words: frozenset[str],
+    cue_starts: frozenset[str],
+    cue_prefixes: frozenset[str],
+    cue_any: frozenset[str],
+) -> bool:
+    pn = len(parts)
+    for i in range(pn):
+        p0 = parts[i]
+        if not p0 or p0[0] not in cue_starts:
+            continue
+        acc = ""
+        col = ""
+        last_ch = ""
+        for j in range(i, pn):
+            p = parts[j]
+            if not p:
+                continue
+            acc += p
+            if len(p) == 1:
+                if p != last_ch:
+                    col += p
+                    last_ch = p
+            else:
+                for ch in p:
+                    if ch != last_ch:
+                        col += ch
+                        last_ch = ch
+            if col not in cue_prefixes:
+                break
+            if col in cue_any and _is_cue_word_form(acc, cue_words):
+                return True
+            if len(acc) > 16:
+                break
+    return False
+
+
 def _ctx_has_threat_cue(
     ctx: str,
     focus_lo: int,
@@ -1874,6 +1945,10 @@ def _ctx_has_threat_cue(
         for p in _RULE_SHY_ES_CUE_PRONOUNS
     ):
         return True
+    cue_meta = _CUE_PREFIX_TABLES.get(cue_words)
+    if cue_meta is None:
+        cue_meta = _build_cue_prefix_table(cue_words)
+    cue_starts, cue_prefixes, cue_any = cue_meta
     for m in _SHY_WORD_TOKEN.finditer(ctx):
         tok = m.group()
         if "\u00ad" not in tok:
@@ -1900,26 +1975,22 @@ def _ctx_has_threat_cue(
                     max(0, part_lo - _SHY_MAX_TOKEN_SLICE_PARTS)
                     : min(len(parts), part_hi + 1 + _SHY_MAX_TOKEN_SLICE_PARTS)
                 ]
-            pn = len(parts)
-            for i in range(pn):
-                acc = ""
-                for j in range(i, pn):
-                    acc += parts[j]
-                    if _is_cue_word_form(acc, cue_words):
-                        return True
-                    if len(acc) > 16:
-                        break
-        elif len(parts) <= _SHY_MAX_TOKEN_SLICE_PARTS:
-            for part in parts:
-                if _is_cue_word_form(part, cue_words):
+            if _slice_has_threat_cue(parts, cue_words, cue_starts, cue_prefixes, cue_any):
+                return True
+        else:
+            if len(parts) >= 3:
+                parts, _, _ = _collapse_shy_parts(parts)
+            slices = (
+                (parts,)
+                if len(parts) <= _SHY_MAX_TOKEN_SLICE_PARTS
+                else (
+                    parts[:_SHY_MAX_TOKEN_SLICE_PARTS],
+                    parts[-_SHY_MAX_TOKEN_SLICE_PARTS:],
+                )
+            )
+            for s in slices:
+                if _slice_has_threat_cue(s, cue_words, cue_starts, cue_prefixes, cue_any):
                     return True
-            acc = ""
-            for part in parts:
-                acc += part
-                if _is_cue_word_form(acc, cue_words):
-                    return True
-                if len(acc) > 16:
-                    break
     return False
 
 
@@ -2703,6 +2774,10 @@ def _build_threat_shy_tables():
     _RULE_SHY_ES_CUE_WORDS,
     _RULE_SHY_ES_CUE_PRONOUNS,
 ) = _build_threat_shy_tables()
+_CUE_PREFIX_TABLES = MappingProxyType({
+    _RULE_SHY_CUE_WORDS: _build_cue_prefix_table(_RULE_SHY_CUE_WORDS),
+    _RULE_SHY_ES_CUE_WORDS: _build_cue_prefix_table(_RULE_SHY_ES_CUE_WORDS),
+})
 
 
 def _is_threat_shy_atom(word: str) -> bool:
