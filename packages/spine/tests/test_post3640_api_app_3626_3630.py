@@ -657,8 +657,11 @@ class Issue3626ConnectionHealthAndTxStatusTest(unittest.TestCase):
             ("mm_ac_int", mm_ac_int),
         ):
             with self.subTest(magic_mock_ac=label):
-                with self.assertRaises(ValueError):
+                with self.assertRaises(ValueError) as exc_cm:
                     self._call_receive(bad_mm)
+                self.assertIn("autocommit", str(exc_cm.exception))
+                self.assertEqual(bad_mm.transaction.call_count, 0)
+                self.assertEqual(bad_mm.cursor.call_count, 0)
 
         # HostileRepr / uninitialized UUID inputs fail closed with ValueError (M22/M23)
         healthy = _TxConn(autocommit=True, tx_status=TX_IDLE)
@@ -1381,6 +1384,17 @@ class Issue3630ValidationRefusedAndSafetyLineTest(unittest.TestCase):
                     "msg": "Value error, spoofing \u202e text",
                 },
             ),
+            (
+                "dict_subclass_ctx_with_surrogate_error",
+                {
+                    "type": "value_error",
+                    "loc": ("body", "field"),
+                    "msg": "Value error, valid-looking message",
+                    "ctx": type("_DictSubclass", (dict,), {})(
+                        {"error": UnicodeEncodeError("utf-8", "\ud800", 0, 1, "bad")}
+                    ),
+                },
+            ),
         )
         for label, err_dict in bad_errors:
             with self.subTest(case=label):
@@ -1431,6 +1445,36 @@ class Issue3630ValidationRefusedAndSafetyLineTest(unittest.TestCase):
                 "hostile_eq_in_type",
                 {"type": _HostileEqBoom(), "loc": ("body",), "msg": "Value error, ok"},
                 {"type": "value_error", "loc": ["body"], "msg": "Invalid input."},
+            ),
+            (
+                "oversized_type_129",
+                {"type": "a" * 129, "loc": ("body",), "msg": "x"},
+                {"type": "value_error", "loc": ["body"], "msg": "Invalid input."},
+            ),
+            (
+                "exact_type_128_kept",
+                {"type": "a" * 128, "loc": ("body",), "msg": "x"},
+                {"type": "a" * 128, "loc": ["body"], "msg": "Invalid input."},
+            ),
+            (
+                "oversized_loc_129",
+                {"type": "missing", "loc": ("b" * 129,), "msg": "x"},
+                {"type": "missing", "loc": [], "msg": "Invalid input."},
+            ),
+            (
+                "exact_loc_128_kept",
+                {"type": "missing", "loc": ("b" * 128,), "msg": "x"},
+                {"type": "missing", "loc": ["b" * 128], "msg": "Invalid input."},
+            ),
+            (
+                "bool_loc_rejected",
+                {"type": "missing", "loc": (True,), "msg": "x"},
+                {"type": "missing", "loc": [], "msg": "Invalid input."},
+            ),
+            (
+                "int_loc_kept",
+                {"type": "missing", "loc": (0,), "msg": "x"},
+                {"type": "missing", "loc": [0], "msg": "Invalid input."},
             ),
         )
         for label, bad_entry, expected in malformed_entries:
