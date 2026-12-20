@@ -5702,3 +5702,239 @@ describe('R8 UI #563 + Side-Kick R3 regressions: all remaining findings', () => 
     }
   })
 })
+
+describe('R9 Attacker regressions (5 P0, 1 P1): all 6 R8 audit findings', () => {
+  it('[R9 P0-1] shifted settledMouse released on focused standing tel:911 cancels empty-pointerType click while unrelated VO+Space still succeeds', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      return new Response(null, { status: 404 })
+    })
+
+    await at('/')
+    const p = screen.getByRole('main').querySelector<HTMLParagraphElement>('p')!
+    const standing911 = within(document.querySelector<HTMLElement>('header .safety-line')!).getByRole('link', { name: '911' })
+
+    // Standing 911 already has focus; mouse presses <p>, scrolls 200px, then releases on standing 911 with empty pointerType click!
+    standing911.focus()
+    Object.defineProperty(window, 'scrollY', { configurable: true, writable: true, value: 0 })
+    try {
+      dispatchPointerEvent(p, 'pointerdown', { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 60, clientY: 160 })
+      p.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientX: 60, clientY: 160 }))
+      Object.defineProperty(window, 'scrollY', { configurable: true, writable: true, value: 200 })
+      window.dispatchEvent(new Event('scroll'))
+      dispatchPointerEvent(standing911, 'pointerup', { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 80, clientY: 20 })
+      standing911.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, clientX: 80, clientY: 20 }))
+
+      let dialedShifted = false
+      const listener = (e: MouseEvent) => {
+        dialedShifted = !e.defaultPrevented
+        e.preventDefault()
+      }
+      standing911.addEventListener('click', listener)
+      try {
+        const shiftedClick = dispatchClick(standing911, { detail: 1, clientX: 80, clientY: 20, pointerType: '' })
+        expect(shiftedClick.defaultPrevented).toBe(true)
+        expect(dialedShifted).toBe(false)
+      } finally {
+        standing911.removeEventListener('click', listener)
+      }
+    } finally {
+      Object.defineProperty(window, 'scrollY', { configurable: true, writable: true, value: 0 })
+    }
+  })
+
+  it('[R9 P0-2] pre-mount scroll or viewport resize while servedFallbackMain is still mounted never overwrites startup baseline for touch/mouse/pen', async () => {
+    const restore = staticDocument()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      return new Response(null, { status: 404 })
+    })
+
+    try {
+      Object.defineProperty(window, 'scrollY', { configurable: true, writable: true, value: 0 })
+      resetInputSafetyForTests()
+      captureStartupFallbackSnapshot()
+
+      // Scroll 200px while servedFallbackMain() is STILL mounted BEFORE React replaces #root!
+      Object.defineProperty(window, 'scrollY', { configurable: true, writable: true, value: 200 })
+      window.dispatchEvent(new Event('scroll'))
+
+      const rootEl = document.getElementById('root')!
+      router.update({ history: createMemoryHistory({ initialEntries: ['/'] }) })
+      await router.load()
+      const view = render(
+        <>
+          <StandingHelpEnhancement router={router} />
+          <RouterProvider router={router} />
+        </>,
+        { container: rootEl },
+      )
+      await waitFor(() => expect(rootEl.querySelector('textarea')).not.toBeNull())
+
+      const standing911 = within(document.getElementById('standing-safety')!).getByRole('link', { name: '911' })
+
+      // Orphan mouse release on standing 911 after pre-mount 200px scroll MUST BE CANCELLED!
+      dispatchPointerEvent(standing911, 'pointerup', { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 80, clientY: 20 })
+      standing911.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, clientX: 80, clientY: 20 }))
+      const orphanMouseClick = dispatchClick(standing911, { detail: 1, clientX: 80, clientY: 20, pointerType: 'mouse', pointerId: 1 })
+      expect(orphanMouseClick.defaultPrevented).toBe(true)
+
+      view.unmount()
+    } finally {
+      Object.defineProperty(window, 'scrollY', { configurable: true, writable: true, value: 0 })
+      restore()
+    }
+  })
+
+  it('[R9 P0-3] invalid pen compat mousedown/mouseup stamps compatMouseTarget so empty-pointerType compat click on focused standing tel:911 is cancelled', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      return new Response(null, { status: 404 })
+    })
+
+    await at('/')
+    const p = screen.getByRole('main').querySelector<HTMLParagraphElement>('p')!
+    const standing911 = within(document.querySelector<HTMLElement>('header .safety-line')!).getByRole('link', { name: '911' })
+
+    standing911.focus()
+    Object.defineProperty(window, 'scrollY', { configurable: true, writable: true, value: 0 })
+    try {
+      dispatchPointerEvent(p, 'pointerdown', { pointerId: 2, pointerType: 'pen', clientX: 60, clientY: 160 })
+      Object.defineProperty(window, 'scrollY', { configurable: true, writable: true, value: 200 })
+      window.dispatchEvent(new Event('scroll'))
+      const md = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientX: 80, clientY: 20 })
+      standing911.dispatchEvent(md)
+      expect(md.defaultPrevented).toBe(true)
+      dispatchPointerEvent(standing911, 'pointerup', { pointerId: 2, pointerType: 'pen', clientX: 80, clientY: 20 })
+      const mu = new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, clientX: 80, clientY: 20 })
+      standing911.dispatchEvent(mu)
+      expect(mu.defaultPrevented).toBe(true)
+
+      const compatClick = dispatchClick(standing911, { detail: 1, clientX: 80, clientY: 20, pointerType: '' })
+      expect(compatClick.defaultPrevented).toBe(true)
+    } finally {
+      Object.defineProperty(window, 'scrollY', { configurable: true, writable: true, value: 0 })
+    }
+  })
+
+  it('[R9 P0-4] older abandoned valid Send press with same pointerId never masks a newer shifted/mismatched pen press landing on Send', async () => {
+    let postCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      if (url === '/api/reports' && init?.method === 'POST') {
+        postCount += 1
+        return response(receiptPayload(A))
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    await at('/')
+    const field = screen.getByLabelText<HTMLTextAreaElement>(reportLabel)
+    fireEvent.change(field, { target: { value: 'Fictional lab alarm.' } })
+    const sendBtn = screen.getByRole('button', { name: 'Send report' })
+    const helpLink = within(document.querySelector<HTMLElement>('header .safety-line')!).getByRole('link', {
+      name: 'Is this an emergency?',
+    })
+    const p = screen.getByRole('main').querySelector<HTMLParagraphElement>('p')!
+
+    // Tap 1 (pid=2): valid Send press, abandoned without emitting click.
+    dispatchPointerEvent(sendBtn, 'pointerdown', { pointerId: 2, pointerType: 'pen', clientX: 90, clientY: 280 })
+    dispatchPointerEvent(sendBtn, 'pointerup', { pointerId: 2, pointerType: 'pen', clientX: 90, clientY: 280 })
+
+    // Tap 2 (same pid=2): starts on Help link, layout shifts, lifts over <p> (upTargetMismatch=true!), compat click lands on Send!
+    dispatchPointerEvent(helpLink, 'pointerdown', { pointerId: 2, pointerType: 'pen', clientX: 180, clientY: 20 })
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 320 })
+    window.dispatchEvent(new Event('resize'))
+    dispatchPointerEvent(p, 'pointerup', { pointerId: 2, pointerType: 'pen', clientX: 90, clientY: 280 })
+
+    const accidentalClick = dispatchClick(sendBtn, { detail: 1, clientX: 90, clientY: 280, pointerType: 'pen', pointerId: 2 })
+    expect(accidentalClick.defaultPrevented).toBe(true)
+    expect(postCount).toBe(0)
+  })
+
+  it('[R9 P0-5] non-shifted keyboard-superseded active pen on textarea never blocks non-pointerdown mouse activation on standing tel:911', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      return new Response(null, { status: 404 })
+    })
+
+    await at('/')
+    const field = screen.getByLabelText<HTMLTextAreaElement>(reportLabel)
+    const standing911 = within(document.querySelector<HTMLElement>('header .safety-line')!).getByRole('link', { name: '911' })
+
+    // Hold pen on textarea, Shift+Tab to standing 911 (pen stays in activeTouches, non-shifted).
+    field.focus()
+    dispatchPointerEvent(field, 'pointerdown', { pointerId: 7, pointerType: 'pen', clientX: 120, clientY: 300 })
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }))
+    standing911.focus()
+
+    const md = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientX: 80, clientY: 20 })
+    standing911.dispatchEvent(md)
+    expect(md.defaultPrevented).toBe(false)
+    const mu = new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, clientX: 80, clientY: 20 })
+    standing911.dispatchEvent(mu)
+    expect(mu.defaultPrevented).toBe(false)
+    let dialed911 = false
+    standing911.addEventListener(
+      'click',
+      (e) => {
+        dialed911 = !e.defaultPrevented
+        e.preventDefault()
+      },
+      { once: true },
+    )
+    dispatchClick(standing911, { detail: 1, clientX: 80, clientY: 20, pointerType: '' })
+    expect(dialed911).toBe(true)
+  })
+
+  it('[R9 P1-1] disarmed active pen compat mousedown under protectUrgentFocus arms staleFocusGuard and restores urgentHeading focus', async () => {
+    const held: ReturnType<typeof deferred>[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      if (url === '/api/reports' && init?.method === 'POST') {
+        const reply = deferred()
+        held.push(reply)
+        return reply.promise
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    await at('/')
+    fireEvent.change(screen.getByLabelText(reportLabel), { target: { value: 'Fictional smoke alarm.' } })
+    const sendBtn = screen.getByRole('button', { name: 'Send report' })
+    dispatchPointerEvent(sendBtn, 'pointerdown', { pointerId: 9, pointerType: 'pen', clientX: 90, clientY: 280 })
+    sendBtn.focus()
+    await act(async () => {
+      dispatchClick(sendBtn, { detail: 0, clientX: 0, clientY: 0, pointerType: '' })
+    })
+    await act(async () => {
+      held[0].resolve(
+        response({
+          disposition: 'queued',
+          card_id: null,
+          report_id: null,
+          receipt: null,
+          render_token: null,
+          emergency_redirect: true,
+        }),
+      )
+    })
+
+    const main = screen.getByRole('main')
+    const urgentHeading = within(main).getByRole('heading', { level: 1, name: warningHeading })
+    const paragraph = main.querySelector<HTMLParagraphElement>('p')!
+    expect(document.activeElement).toBe(urgentHeading)
+
+    // Disarmed active pen emits compat mousedown over <p> and browser tries to blur urgentHeading!
+    const md = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientX: 90, clientY: 280 })
+    paragraph.dispatchEvent(md)
+    expect(md.defaultPrevented).toBe(true)
+    urgentHeading.blur()
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(document.activeElement).toBe(urgentHeading)
+  })
+})

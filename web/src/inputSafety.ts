@@ -1270,18 +1270,79 @@ function onMouseDown(event: MouseEvent) {
   // pointerdown(pen). Handle it against active pen presses so it never creates a phantom
   // activeMouse or misclassifies a valid pen tap as stale touch compatibility.
   if (hasActivePenPress()) {
+    const targetAction = describeAction(event.target)
+    const targetIsEmergency = isEmergencyLinkAction(targetAction)
     const matchingValidPen = activeTouches.some(
       (p) => p.kind === 'pen' && !isPressInvalidForTarget(p, event.target),
     )
-    if (!matchingValidPen) {
-      const matchingInvalidPen = activeTouches.find(
-        (p) => p.kind === 'pen' && isPressInvalidForTarget(p, event.target),
-      )
-      if (matchingInvalidPen && event.cancelable) {
-        event.preventDefault()
-      }
+    if (matchingValidPen) {
+      return
     }
-    return
+    const invalidPens = activeTouches.filter(
+      (p) => p.kind === 'pen' && isPressInvalidForTarget(p, event.target),
+    )
+    const allSupersededNonShifted =
+      targetIsEmergency &&
+      invalidPens.length > 0 &&
+      invalidPens.every((rec) => {
+        const scrollMoved =
+          Math.abs(window.scrollY - rec.scrollY) > 4 ||
+          Math.abs(window.scrollX - rec.scrollX) > 4
+        const viewportMoved =
+          window.innerWidth !== rec.width || window.innerHeight !== rec.height
+        const shiftedOrDisconnected =
+          rec.shifted ||
+          scrollMoved ||
+          viewportMoved ||
+          (rec.downAction !== null && !rec.downAction.element.isConnected)
+        return rec.supersededByKeyboardFocus && !shiftedOrDisconnected
+      })
+    if (!allSupersededNonShifted) {
+      const matchingInvalidPen = invalidPens[invalidPens.length - 1] ?? null
+      if (matchingInvalidPen) {
+        setRecordCompatMouse(matchingInvalidPen, event.target)
+        sawCompatMouseSinceTouchEndPrevent = true
+        if (event.cancelable) event.preventDefault()
+        if (matchingInvalidPen.suppressCompatFocus) {
+          const active = typeof document !== 'undefined' ? document.activeElement : null
+          const fallbackActive =
+            matchingInvalidPen.supersededByKeyboardFocus &&
+            active instanceof HTMLElement &&
+            active !== document.body &&
+            active.isConnected &&
+            !targetsOverlap(event.target, active)
+              ? active
+              : null
+          const restoreFocus =
+            matchingInvalidPen.restoreFocusOnCompatBlur ??
+            fallbackActive ??
+            currentProtectedFocus()
+          if (
+            restoreFocus &&
+            restoreFocus.isConnected &&
+            (matchingInvalidPen.supersededByKeyboardFocus ||
+              (protectedUrgentHeading !== null && protectedUrgentHeading.isConnected))
+          ) {
+            if (isActiveDeliberateOtherControl(restoreFocus, event.target)) {
+              const preserve = document.activeElement as HTMLElement
+              clearStaleFocusGuard()
+              inInvalidCompatMouseSequence = true
+              armStaleFocusGuard(preserve, 0)
+              queueMicrotask(() => {
+                restoreStaleFocusIfLost(preserve)
+              })
+            } else {
+              inInvalidCompatMouseSequence = true
+              armStaleFocusGuard(restoreFocus, 0)
+              queueMicrotask(() => {
+                restoreStaleFocusIfLost(restoreFocus)
+              })
+            }
+          }
+        }
+      }
+      return
+    }
   }
   if (isAwaitingTouchCompat()) {
     const compat = findInvalidTouchCompatForMouseEvent(event)
@@ -1758,6 +1819,7 @@ function onMouseUp(event: MouseEvent) {
     }
     if (matchedPen) {
       if (isPressInvalidForTarget(matchedPen, event.target)) {
+        setRecordCompatMouse(matchedPen, event.target)
         if (event.cancelable) event.preventDefault()
         if (
           matchedPen.restoreFocusOnCompatBlur &&
@@ -2024,11 +2086,13 @@ function onResize() {
   clearDisplacedDisabledGuard()
   markAllShiftedIfMoved(true)
   if (servedFallbackMain()) {
+    if (!sawStartupFallback) {
+      startupWidth = window.innerWidth
+      startupHeight = window.innerHeight
+    }
     sawStartupFallback = true
     fallbackWasReplaced = false
     setPreLoadFlags()
-    startupWidth = window.innerWidth
-    startupHeight = window.innerHeight
   }
 }
 
@@ -2036,11 +2100,13 @@ function onScroll() {
   clearDisplacedDisabledGuard()
   markAllShiftedIfMoved(false)
   if (servedFallbackMain()) {
+    if (!sawStartupFallback) {
+      startupScrollX = window.scrollX
+      startupScrollY = window.scrollY
+    }
     sawStartupFallback = true
     fallbackWasReplaced = false
     setPreLoadFlags()
-    startupScrollX = window.scrollX
-    startupScrollY = window.scrollY
   }
 }
 
@@ -2313,9 +2379,24 @@ function consumeSettledTouch(
           break
         }
       }
-      if (newestMatchingIdx !== -1) {
-        const rec = settledTouches[newestMatchingIdx].record
-        const isValidMatch = event !== null && !shouldCancelPressClick(rec, event)
+      // Never let an older abandoned valid press with the same pointerId mask a newer
+      // suspicious/mismatched press (e.g. shifted Help -> <p> whose compat click hit Send).
+      let newerSuspiciousIdx = -1
+      for (let i = settledTouches.length - 1; i > newestMatchingIdx; i--) {
+        const rec = settledTouches[i].record
+        if (
+          rec.pointerId === pointerId &&
+          isSuspiciousTouchForFallbackMatch(rec, clickAction, rawPointerType)
+        ) {
+          newerSuspiciousIdx = i
+          break
+        }
+      }
+      const chosenIdx = newerSuspiciousIdx !== -1 ? newerSuspiciousIdx : newestMatchingIdx
+      if (chosenIdx !== -1) {
+        const rec = settledTouches[chosenIdx].record
+        const isValidMatch =
+          newerSuspiciousIdx === -1 && event !== null && !shouldCancelPressClick(rec, event)
         if (!isValidMatch) {
           const hasSettledCompatMouseForPid = settledTouches.some((entry) =>
             targetsOverlap(entry.record.compatMouseTarget, clickAction.element),
@@ -2324,7 +2405,7 @@ function consumeSettledTouch(
             return null
           }
         }
-        const [entry] = settledTouches.splice(newestMatchingIdx, 1)
+        const [entry] = settledTouches.splice(chosenIdx, 1)
         clearTimeout(entry.timer)
         clearRecordCompatMouse(entry.record)
         return entry.record
@@ -2723,7 +2804,11 @@ function onClickCapture(event: MouseEvent) {
     return
   }
   if (settledMouse) {
-    if (isVoiceOverEmergencyActivation(clickAction, rawPointerType, false)) {
+    const mouseTargetedClick =
+      targetsOverlap(settledMouse.upTarget, event.target) ||
+      settledMouse.upAction?.key === clickAction.key ||
+      settledMouse.altUpAction?.key === clickAction.key
+    if (isVoiceOverEmergencyActivation(clickAction, rawPointerType, mouseTargetedClick)) {
       return
     }
     const press = settledMouse
