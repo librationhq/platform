@@ -82,7 +82,8 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
         past the stale bound when the database returns, by the database's own
         clock, so the outage episode cannot end at any speed. Against an
         unreachable database the observer writes no page and claims none; the
-        console's health route answers db_reachable false; when the database
+        console's health route refuses fail-closed with 503 while operator
+        shield authorization cannot be verified (Ruling 140); when the database
         returns with the beat still stopped, the page is written then, for the
         same episode."""
         self.campus(tenant_id(6))
@@ -96,7 +97,8 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
         self.assertEqual(down.get("alarms", []), [], "the observer journaled a page it could not write")
         self.assertEqual(self.pages(), [])
         status, health = self.console_get("/api/console/health", dsn=UNAVAILABLE_LOCAL_DSN)
-        self.assertEqual((status, health["db_reachable"]), (200, False), health)
+        self.assertEqual(status, 503, health)
+        self.assertNotIn("db_reachable", health, health)
         stale = self.config["policy"]["stale_seconds"]
         self.assertTrue(self.wait(lambda: self.rows(
             "SELECT now() - last_beat_at > make_interval(secs => %s) FROM spine.tenants WHERE tenant_id = %s",
