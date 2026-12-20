@@ -33,6 +33,7 @@ from packages.spine import access, record_requests as rr
 from packages.spine.api import json_strict, session
 from packages.spine.api.session import (
     WitnessedOperator, _conn, require_operator)
+from packages.spine.pii import non_fictional_pii
 from packages.spine.reasons import is_visible_single_line, require_canonical_uuid
 
 router = APIRouter(prefix="/api/console/record-requests", tags=["console"])
@@ -116,6 +117,7 @@ def _require_campus_operator(
         or type(op_display_name) is not str
         or type(op_campus) is not str
         or access._HANDLE.fullmatch(op_handle) is None
+        or "email" in non_fictional_pii(op_handle)
         or not is_visible_single_line(op_handle)
         or not is_visible_single_line(op_display_name)
         or not is_visible_single_line(op_campus)

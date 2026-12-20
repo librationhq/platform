@@ -68,7 +68,8 @@ from packages.spine.api.session import (
 from packages.spine.page_delivery import (
     ManualFallbackRefused, record_manual_fallback as record)
 from packages.spine.notify.twilio_shape import is_dialable_fictional_number
-from packages.spine.pii import ALLOWED_PHONE, addresses_a_person
+from packages.spine.pii import (
+    ALLOWED_PHONE, addresses_a_person, non_fictional_pii)
 from packages.spine.reasons import (
     has_visible_character,
     is_visible_single_line,
@@ -210,6 +211,7 @@ def _require_campus_operator(
         or type(op_display_name) is not str
         or type(op_campus) is not str
         or access._HANDLE.fullmatch(op_handle) is None
+        or "email" in non_fictional_pii(op_handle)
         or not is_visible_single_line(op_handle)
         or not is_visible_single_line(op_display_name)
         or not is_visible_single_line(op_campus)

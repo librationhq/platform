@@ -530,6 +530,9 @@ def _request_base_url(request: Request) -> str:
         rp.encode("utf-8")
     except UnicodeEncodeError:
         return _configured_base_url()
+    expected_path = rp[:-1] if rp.endswith("/") else rp
+    if expected_path and not expected_path.startswith("/"):
+        return _configured_base_url()
     raw_headers = scope.get("headers")
     if type(raw_headers) is not list and type(raw_headers) is not tuple:
         return _configured_base_url()
@@ -554,9 +557,11 @@ def _request_base_url(request: Request) -> str:
     if not validated:
         return _configured_base_url()
     parsed = urlsplit(validated)
+    expected_base = f"{scheme}://{hosts[0]}{expected_path}"
     if (
         (parsed.scheme, parsed.netloc) != (scheme, hosts[0])
         or not raw_base.startswith(f"{scheme}://{hosts[0]}")
+        or validated != expected_base
     ):
         return _configured_base_url()
     return validated

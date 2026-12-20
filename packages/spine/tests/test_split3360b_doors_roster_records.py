@@ -414,6 +414,38 @@ class Test3309ReceiptDoorHardening(unittest.TestCase):
             self.assertIsNone(fn(mock_conn, TENANT_A, obj_id))
             mock_conn.transaction.assert_not_called()
 
+    def test_mac_rejects_non_exact_bytes_or_wrong_length_report_and_non_bytes_key(self):
+        """[P2-1] `_mac` enforces exact 16-byte `bytes` for `report` and exact `bytes` for `key`."""
+        class _BytesSub(bytes):
+            pass
+
+        valid_report = uuid.UUID(REPORT_ID).bytes
+        valid_key = b"fictional-mac-key-3360b"
+        for label, bad_report in (
+            ("report_bytes_subclass", _BytesSub(valid_report)),
+            ("report_bytearray", bytearray(valid_report)),
+            ("report_too_short", b"x" * 15),
+            ("report_too_long", b"x" * 17),
+            ("report_str", "0" * 16),
+        ):
+            with self.subTest(case=label):
+                with self.assertRaises(ValueError):
+                    receipt_door._mac(TENANT_A, bad_report, key=valid_key)
+
+        for label, bad_key in (
+            ("key_bytes_subclass", _BytesSub(valid_key)),
+            ("key_bytearray", bytearray(valid_key)),
+            ("key_str", "fictional-mac-key-3360b"),
+            ("key_int", 12345),
+        ):
+            with self.subTest(case=label):
+                with self.assertRaises(ValueError):
+                    receipt_door._mac(TENANT_A, valid_report, key=bad_key)
+
+        mac = receipt_door._mac(TENANT_A, valid_report, key=valid_key)
+        self.assertIs(type(mac), bytes)
+        self.assertEqual(len(mac), 16)
+
 
 # ── 2. [P1-2] Hardened _read_snapshot in ask_door & receipt_door ──────────
 
@@ -654,6 +686,95 @@ class TestP12ReadSnapshotHardening(unittest.TestCase):
                 spec_mock = mock.MagicMock(spec=["cursor"])
                 with snap_fn(spec_mock):
                     pass
+
+    def test_p2_1_autocommit_invalid_class_spoof_and_non_callable_cursor_mutants(self):
+        """[P2-1] Kills surviving `_read_snapshot` mutants on `autocommit`,
+        `_is_mock` / `__class__` spoofing, `TransactionStatus` `__class__`
+        spoofing, and non-callable `cursor` with callable `transaction`."""
+        class _SpoofMockClass:
+            @property
+            def __class__(self):
+                return mock.NonCallableMock
+
+        class _SpoofMockConn:
+            closed = mock.MagicMock()
+            broken = False
+            autocommit = False
+            info = types.SimpleNamespace(transaction_status=TransactionStatus.INTRANS)
+
+            @property
+            def __class__(self):
+                return mock.NonCallableMock
+
+        class _SpoofTxClass:
+            @property
+            def __class__(self):
+                return TransactionStatus
+
+        class _ConnSpoofTxClass:
+            closed = False
+            broken = False
+            autocommit = False
+            info = types.SimpleNamespace(transaction_status=_SpoofTxClass())
+
+        class _ConnCallableTxNonCallableCursor:
+            closed = False
+            broken = False
+            autocommit = False
+            info = types.SimpleNamespace(transaction_status=TransactionStatus.IDLE)
+            cursor = "not-callable"
+
+            @contextlib.contextmanager
+            def transaction(self):
+                yield self
+
+        for mod_name, snap_fn in (
+            ("ask_door", ask_door._read_snapshot),
+            ("receipt_door", receipt_door._read_snapshot),
+        ):
+            # 1. Invalid `autocommit` on an otherwise valid INTRANS _TxTrackingConn
+            for bad_ac in (1, 0, "true", None, mock.MagicMock()):
+                with self.subTest(mod=mod_name, bad_autocommit=bad_ac):
+                    c = _TxTrackingConn(
+                        status=TransactionStatus.INTRANS,
+                        autocommit=bad_ac,
+                        closed=False,
+                        broken=False,
+                    )
+                    with self.assertRaises(RuntimeError) as ctx:
+                        with snap_fn(c):
+                            pass
+                    self.assertIn("autocommit", str(ctx.exception))
+
+            # 2. @property __class__ -> NonCallableMock spoof on conn & leaf flags
+            with self.subTest(mod=mod_name, case="spoof_mock_conn"):
+                self.assertFalse(
+                    (ask_door if mod_name == "ask_door" else receipt_door)._is_mock(
+                        _SpoofMockConn()
+                    )
+                )
+                with self.assertRaises(RuntimeError):
+                    with snap_fn(_SpoofMockConn()):
+                        pass
+
+            with self.subTest(mod=mod_name, case="spoof_mock_leaf_on_real_mock"):
+                real_mock = mock.MagicMock()
+                real_mock.closed = _SpoofMockClass()
+                with self.assertRaises(RuntimeError):
+                    with snap_fn(real_mock):
+                        pass
+
+            # 3. @property __class__ -> TransactionStatus spoof
+            with self.subTest(mod=mod_name, case="spoof_tx_status_class"):
+                with self.assertRaises(RuntimeError):
+                    with snap_fn(_ConnSpoofTxClass()):
+                        pass
+
+            # 4. Callable transaction + non-callable cursor
+            with self.subTest(mod=mod_name, case="callable_tx_non_callable_cursor"):
+                with self.assertRaises(RuntimeError):
+                    with snap_fn(_ConnCallableTxNonCallableCursor()):
+                        pass
 
 
 # ── 3. #3310 [P1] oncall_roster & record_requests_api operator gate ───────
@@ -1108,6 +1229,113 @@ class Test3310OperatorTenantAndSubclassGate(unittest.TestCase):
                         with self.assertRaises(HTTPException) as ctx:
                             fn(valid_op)
                     self.assertEqual(ctx.exception.status_code, 403)
+
+    def test_p1_1_r2_non_fictional_email_handles_shared_priv_attrs_subclass_and_seat_mismatch(self):
+        """[P1-1] & [P2-1] Non-fictional email-shaped `operator.handle` fails
+        closed with HTTP 403 BEFORE `_conn()` (never HTTP 500 `access.Refused`);
+        fictional `op@example.edu` passes; subclass sharing `__private_attributes__`
+        by identity is still rejected; `_seat` rejects mismatched `tenant_id`."""
+        roster_body = oncall_roster.RosterIn(
+            primary_ref="duty-desk", primary_endpoint=DIALABLE_ENDPOINT
+        )
+        fb_body = oncall_roster.ManualFallbackIn(outcome="attempted")
+        ans_body = record_requests_api.AnswerIn(answer_class="proofing_needed")
+        pass_body = record_requests_api.PassIn(reason="conflict_of_interest")
+        flood_body = record_requests_api.FloodCloseIn(
+            answer_all_not_a_record_request=False
+        )
+
+        class _SharedPrivAttrsSub(session.WitnessedOperator):
+            pass
+
+        _SharedPrivAttrsSub.__private_attributes__ = (
+            session.WitnessedOperator.__private_attributes__
+        )
+
+        non_fictional_emails = (
+            ("email_campus_test", "op@" + "campus.test"),
+            ("email_school_edu", "ops@" + "school.edu"),
+            ("email_notexample_edu", "op@" + "notexample.edu"),
+        )
+        bad_ops = [
+            (label, self._operator(handle=handle))
+            for label, handle in non_fictional_emails
+        ]
+        bad_ops.append(
+            ("shared_priv_attrs_sub", self._operator(cls=_SharedPrivAttrsSub))
+        )
+        self.assertIs(
+            _SharedPrivAttrsSub.__private_attributes__,
+            session.WitnessedOperator.__private_attributes__,
+        )
+
+        with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_A}):
+            for label, op in bad_ops:
+                for route_name, call in (
+                    ("put_roster", lambda o=op: oncall_roster.put_roster(roster_body, operator=o)),
+                    ("get_roster", lambda o=op: oncall_roster.get_roster(operator=o)),
+                    ("manual_required", lambda o=op: oncall_roster.manual_required(operator=o)),
+                    (
+                        "record_manual_fallback",
+                        lambda o=op: oncall_roster.record_manual_fallback(PAGE_ID, fb_body, operator=o),
+                    ),
+                ):
+                    with self.subTest(label=label, route=route_name):
+                        with mock.patch.object(oncall_roster, "_conn") as opened:
+                            with self.assertRaises(HTTPException) as ctx:
+                                call()
+                        self.assertEqual(ctx.exception.status_code, 403)
+                        opened.assert_not_called()
+
+                with self.subTest(label=label, route="_seat"):
+                    with mock.patch.object(record_requests_api.rr, "shield_role") as sr:
+                        with self.assertRaises(HTTPException) as ctx:
+                            record_requests_api._seat(mock.MagicMock(), op)
+                    self.assertEqual(ctx.exception.status_code, 403)
+                    sr.assert_not_called()
+
+                for route_name, call in (
+                    ("read_requests", lambda o=op: record_requests_api.read_requests(operator=o)),
+                    (
+                        "answer_request",
+                        lambda o=op: record_requests_api.answer_request(REQ_ID, ans_body, operator=o),
+                    ),
+                    (
+                        "pass_request",
+                        lambda o=op: record_requests_api.pass_request(REQ_ID, pass_body, operator=o),
+                    ),
+                    (
+                        "close_flood",
+                        lambda o=op: record_requests_api.close_flood(FLOOD_ID, flood_body, operator=o),
+                    ),
+                ):
+                    with self.subTest(label=label, route=route_name):
+                        with (
+                            mock.patch.object(record_requests_api, "_conn") as opened,
+                            mock.patch.object(record_requests_api.access, "seal") as sealed,
+                        ):
+                            with self.assertRaises(HTTPException) as ctx:
+                                call()
+                        self.assertEqual(ctx.exception.status_code, 403)
+                        opened.assert_not_called()
+                        sealed.assert_not_called()
+
+            # Positive control: fictional email handle `op@example.edu` passes cleanly
+            fictional_email_op = self._operator(handle="op@example.edu")
+            t_roster, clean_roster = oncall_roster._require_campus_operator(fictional_email_op)
+            t_rr, clean_rr = record_requests_api._require_campus_operator(fictional_email_op)
+            self.assertEqual((t_roster, clean_roster.handle), (TENANT_A, "op@example.edu"))
+            self.assertEqual((t_rr, clean_rr.handle), (TENANT_A, "op@example.edu"))
+
+            # [P2-1] `_seat(conn, valid_op, tenant_id=TENANT_B)` rejects mismatched tenant_id
+            valid_op = self._operator()
+            with mock.patch.object(record_requests_api.rr, "shield_role") as sr:
+                with self.assertRaises(HTTPException) as ctx:
+                    record_requests_api._seat(
+                        mock.MagicMock(), valid_op, tenant_id=TENANT_B
+                    )
+            self.assertEqual(ctx.exception.status_code, 403)
+            sr.assert_not_called()
 
 
 # ── 4. #3308 [P1] ask_door malformed Host + base_url + snapshot ask_read ──
@@ -1752,6 +1980,159 @@ class Test3308AskDoorHostGuardAndSnapshot(unittest.TestCase):
                     ask_door.ask_read(tok)
             self.assertIn(expected_label, str(ctx.exception))
             self.assertNotIn("TransactionStatus.", str(ctx.exception))
+
+    def test_p1_2_and_p2_1_base_url_path_binding_host_limits_and_scope_mutants(self):
+        """[P1-2] & [P2-1] Enforces `validated == f'{scheme}://{hosts[0]}{expected_path}'`
+        against injected/dropped paths, flipping `scope['root_path']`, prefix-matching
+        hosts, `dict`-subclass `scope`, missing-host with matching `scope['server']`,
+        overlong hostnames (>253), and invalid IPv6 literals (`[:::1]`)."""
+        # 1. Pre-cached `_base_url` injecting `/phish/inject/` when rp == ""
+        req_inject = self._make_post_request(
+            b"words=Hello", host=b"campus.example.edu", scheme="https"
+        )
+        req_inject._base_url = URL("https://campus.example.edu/phish/inject/")
+        with mock.patch.dict(os.environ, {"SPINE_PAGE_BASE_URL": ""}):
+            self.assertEqual(ask_door._request_base_url(req_inject), "")
+        with mock.patch.dict(
+            os.environ, {"SPINE_PAGE_BASE_URL": "https://configured.example.edu/"}
+        ):
+            self.assertEqual(
+                ask_door._request_base_url(req_inject),
+                "https://configured.example.edu",
+            )
+
+        # 2. Pre-cached `_base_url` dropping `/campus` root_path
+        req_dropped_rp = Request({
+            "type": "http",
+            "asgi": {"version": "3.0"},
+            "http_version": "1.1",
+            "method": "POST",
+            "scheme": "https",
+            "path": "/campus/ask",
+            "raw_path": b"/campus/ask",
+            "query_string": b"",
+            "headers": [(b"host", b"campus.example.edu")],
+            "server": ("127.0.0.1", 8000),
+            "app_root_path": "/campus",
+        })
+        req_dropped_rp._base_url = URL("https://campus.example.edu/")
+        with mock.patch.dict(os.environ, {"SPINE_PAGE_BASE_URL": ""}):
+            self.assertEqual(ask_door._request_base_url(req_dropped_rp), "")
+
+        # 3. Flipping `scope["root_path"]` across reads
+        class _FlippingRootPathRequest:
+            def __init__(self):
+                self.reads = 0
+
+            @property
+            def scope(self):
+                self.reads += 1
+                rp = "/campus" if self.reads == 1 else "/phish"
+                return {
+                    "type": "http",
+                    "scheme": "https",
+                    "headers": [(b"host", b"campus.example.edu")],
+                    "root_path": rp,
+                }
+
+            @property
+            def base_url(self):
+                return "https://campus.example.edu/phish/"
+
+        with mock.patch.dict(os.environ, {"SPINE_PAGE_BASE_URL": ""}):
+            self.assertEqual(ask_door._request_base_url(_FlippingRootPathRequest()), "")
+
+        # 4. Prefix-matching host `campus.example.edu.evil.com`
+        req_prefix = self._make_post_request(
+            b"words=Hello", host=b"campus.example.edu", scheme="https"
+        )
+        req_prefix._base_url = URL("https://campus.example.edu.evil.com/")
+        with mock.patch.dict(os.environ, {"SPINE_PAGE_BASE_URL": ""}):
+            self.assertEqual(ask_door._request_base_url(req_prefix), "")
+
+        # 5. Non-leading-slash `app_root_path = "campus"` rejected; `/campus/` and `/` accepted
+        req_rel_rp = Request({
+            "type": "http",
+            "asgi": {"version": "3.0"},
+            "http_version": "1.1",
+            "method": "POST",
+            "scheme": "https",
+            "path": "/ask",
+            "raw_path": b"/ask",
+            "query_string": b"",
+            "headers": [(b"host", b"campus.example.edu")],
+            "server": ("127.0.0.1", 8000),
+            "app_root_path": "campus",
+        })
+        with mock.patch.dict(os.environ, {"SPINE_PAGE_BASE_URL": ""}):
+            self.assertEqual(ask_door._request_base_url(req_rel_rp), "")
+
+        for rp, expected in (
+            ("/", "https://campus.example.edu"),
+            ("/campus/", "https://campus.example.edu/campus"),
+        ):
+            good = Request({
+                "type": "http",
+                "asgi": {"version": "3.0"},
+                "http_version": "1.1",
+                "method": "POST",
+                "scheme": "https",
+                "path": "/ask",
+                "raw_path": b"/ask",
+                "query_string": b"",
+                "headers": [(b"host", b"campus.example.edu")],
+                "server": ("127.0.0.1", 8000),
+                "app_root_path": rp,
+            })
+            with mock.patch.dict(os.environ, {"SPINE_PAGE_BASE_URL": ""}):
+                self.assertEqual(ask_door._request_base_url(good), expected)
+
+        # 6. `dict` subclass `scope` rejected
+        class _ScopeDictSub(dict):
+            pass
+
+        sub_scope_req = Request(_ScopeDictSub({
+            "type": "http",
+            "asgi": {"version": "3.0"},
+            "http_version": "1.1",
+            "method": "POST",
+            "scheme": "https",
+            "path": "/ask",
+            "raw_path": b"/ask",
+            "query_string": b"",
+            "headers": [(b"host", b"campus.example.edu")],
+            "server": ("127.0.0.1", 8000),
+        }))
+        with mock.patch.dict(os.environ, {"SPINE_PAGE_BASE_URL": ""}):
+            self.assertEqual(ask_door._request_base_url(sub_scope_req), "")
+
+        # 7. Non-`b"host"` header with matching `scope["server"]` falls back
+        no_host_req = Request({
+            "type": "http",
+            "asgi": {"version": "3.0"},
+            "http_version": "1.1",
+            "method": "POST",
+            "scheme": "https",
+            "path": "/ask",
+            "raw_path": b"/ask",
+            "query_string": b"",
+            "headers": [(b"x-forwarded-for", b"198.51.100.1")],
+            "server": ("campus.example.edu", 443),
+        })
+        with mock.patch.dict(os.environ, {"SPINE_PAGE_BASE_URL": ""}):
+            self.assertEqual(ask_door._request_base_url(no_host_req), "")
+
+        # 8. `_host_header_valid`: hostname > 253 chars and invalid IPv6 `[:::1]`
+        host_253 = "a" * 63 + "." + "b" * 63 + "." + "c" * 63 + "." + "d" * 61
+        host_254 = "a" * 63 + "." + "b" * 63 + "." + "c" * 63 + "." + "d" * 62
+        self.assertEqual(len(host_253), 253)
+        self.assertEqual(len(host_254), 254)
+        self.assertTrue(ask_door._host_header_valid(host_253))
+        self.assertFalse(ask_door._host_header_valid(host_254))
+        self.assertFalse(ask_door._host_header_valid("[:::1]"))
+        self.assertFalse(ask_door._host_header_valid("[:::1]:8443"))
+        self.assertTrue(ask_door._host_header_valid("[::1]"))
+        self.assertTrue(ask_door._host_header_valid("[::1]:8443"))
 
 
 if __name__ == "__main__":
