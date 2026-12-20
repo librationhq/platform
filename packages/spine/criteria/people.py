@@ -82,10 +82,11 @@ def _thaw_threshold_value(
     if _depth > _MAX_THRESHOLD_DEPTH:
         raise ValueError("threshold nests deeper than allowed limit")
     t = type(value)
-    if t is MappingProxyType:
+    if t is MappingProxyType or isinstance(value, (dict, list, tuple)):
         _container_budget[0] -= 1
         if _container_budget[0] < 0:
             raise ValueError("threshold structure exceeds node budget")
+    if t is MappingProxyType:
         vid = id(value)
         if vid in _active:
             raise ValueError("cyclic threshold structure")
@@ -105,9 +106,6 @@ def _thaw_threshold_value(
         finally:
             _active.discard(vid)
     if isinstance(value, dict):
-        _container_budget[0] -= 1
-        if _container_budget[0] < 0:
-            raise ValueError("threshold structure exceeds node budget")
         vid = id(value)
         if vid in _active:
             raise ValueError("cyclic threshold structure")
@@ -126,9 +124,6 @@ def _thaw_threshold_value(
         finally:
             _active.discard(vid)
     if t is _FrozenSequence:
-        _container_budget[0] -= 1
-        if _container_budget[0] < 0:
-            raise ValueError("threshold structure exceeds node budget")
         return [
             _thaw_threshold_value(
                 item,
@@ -140,9 +135,6 @@ def _thaw_threshold_value(
             for item in tuple.__iter__(value)
         ]
     if isinstance(value, list):
-        _container_budget[0] -= 1
-        if _container_budget[0] < 0:
-            raise ValueError("threshold structure exceeds node budget")
         vid = id(value)
         if vid in _active:
             raise ValueError("cyclic threshold structure")
@@ -161,9 +153,6 @@ def _thaw_threshold_value(
         finally:
             _active.discard(vid)
     if isinstance(value, tuple):
-        _container_budget[0] -= 1
-        if _container_budget[0] < 0:
-            raise ValueError("threshold structure exceeds node budget")
         return tuple(
             _thaw_threshold_value(
                 item,

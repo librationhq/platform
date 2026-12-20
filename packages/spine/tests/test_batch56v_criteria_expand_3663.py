@@ -344,6 +344,93 @@ class _LyingInfiniteItemsDict(dict):
             yield ("a", 1)
 
 
+class _LyingLenDict(dict):
+    """[P1-3 S7] Dict subclass whose copy() has 1 entry while __len__ & items() lie 0."""
+
+    def __init__(self):
+        super().__init__({"a": 1})
+
+    def __len__(self):
+        return 0
+
+    def items(self):
+        return []
+
+
+class _ShortItemsDict(dict):
+    """[P1-3 S9] Dict subclass whose copy() & len() report 1 while items() is empty."""
+
+    def __init__(self):
+        super().__init__({"a": 1})
+
+    def items(self):
+        return []
+
+
+class _NonTupleItemsDict(dict):
+    """[P1-3 S10] Dict subclass whose items() yields a non-tuple list pair."""
+
+    def __init__(self):
+        super().__init__({"a": 1})
+
+    def items(self):
+        return [["a", 1]]
+
+
+class _SubStrKeyItemsDict(dict):
+    """[P1-3 S11] Dict subclass whose items() yields a str-subclass key."""
+
+    def __init__(self):
+        super().__init__({"a": 1})
+
+    def items(self):
+        return [(_SubStr("a"), 1)]
+
+
+class _DupKeyItemsDict(dict):
+    """[P1-3 S12] Dict subclass whose items() repeats the same key twice."""
+
+    def __init__(self):
+        super().__init__({"a": 1, "b": 2})
+
+    def items(self):
+        return [("a", 1), ("a", 1)]
+
+
+class _ExtraKeyItemsDict(dict):
+    """[P1-3 S13] Dict subclass whose items() yields a key absent from copy()."""
+
+    def __init__(self):
+        super().__init__({"a": 1})
+
+    def items(self):
+        return [("b", 1)]
+
+
+class _BoolVsIntItemsDict(dict):
+    """[P1-3 S14] Dict subclass whose copy() holds int 1 while items() and
+    __getitem__() both agree on bool True (isolates copied[k] is not v)."""
+
+    def __init__(self):
+        super().__init__({"a": 1})
+
+    def items(self):
+        return [("a", True)]
+
+    def __getitem__(self, key):
+        return True
+
+
+class _BoolVsIntGetitemDict(dict):
+    """[P1-3 S17] Dict subclass whose copy() & items() hold int 1 while __getitem__ returns True."""
+
+    def __init__(self):
+        super().__init__({"a": 1})
+
+    def __getitem__(self, key):
+        return True
+
+
 class _FlipMapping(Mapping):
     """[A2b] Custom Mapping whose copy() returns a clean plain dict while live
     reads flip between a clean value and free-prose/invalid content."""
@@ -713,6 +800,16 @@ class CriteriaExpand3663OfflineTests(unittest.TestCase):
             ("str_nul", MappingProxyType({"label": "ok\x00tail"})),
             ("str_high_surrogate", MappingProxyType({"label": "ok\ud800tail"})),
             ("str_low_surrogate", MappingProxyType({"label": "\udfff"})),
+            ("key_nul_top", MappingProxyType({"ok\x00key": 1})),
+            ("key_surrogate_top", MappingProxyType({"ok\ud800key": 1})),
+            (
+                "key_nul_nested",
+                MappingProxyType({"outer": MappingProxyType({"in\x00key": 1})}),
+            ),
+            (
+                "key_surrogate_nested",
+                MappingProxyType({"outer": MappingProxyType({"in\udfffkey": 1})}),
+            ),
         )
         for label, bad in bad_thresholds:
             with self.subTest(case=label):
@@ -1270,6 +1367,14 @@ class CriteriaExpand3663OfflineTests(unittest.TestCase):
             ),
             ("lying_substr_copy", MappingProxyType(_LyingSubStrCopyDict("depth_bound", 2))),
             ("lying_infinite_items", MappingProxyType(_LyingInfiniteItemsDict())),
+            ("lying_len_s7", MappingProxyType(_LyingLenDict())),
+            ("short_items_s9", MappingProxyType(_ShortItemsDict())),
+            ("non_tuple_items_s10", MappingProxyType(_NonTupleItemsDict())),
+            ("substr_key_items_s11", MappingProxyType(_SubStrKeyItemsDict())),
+            ("dup_key_items_s12", MappingProxyType(_DupKeyItemsDict())),
+            ("extra_key_items_s13", MappingProxyType(_ExtraKeyItemsDict())),
+            ("bool_vs_int_items_s14", MappingProxyType(_BoolVsIntItemsDict())),
+            ("bool_vs_int_getitem_s17", MappingProxyType(_BoolVsIntGetitemDict())),
         ):
             with self.subTest(a1c=label):
                 with self.assertRaises(ValueError):
@@ -1485,7 +1590,14 @@ class CriteriaExpand3663OfflineTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             people_mod._thaw_thresholds_mapping({"wide": [1] * 8193})
 
-        # Positive control: small lawful shared tuple succeeds (not misflagged as cycle)
+        # [P1-2] Container budget isolated in people (1027 <= 8192 total nodes,
+        # 1027 > 1024 containers) -> refused by _container_budget alone.
+        with self.assertRaises(ValueError) as ppl_container_cap:
+            people_mod._thaw_thresholds_mapping({"x": [()] * 1025})
+        self.assertIn("node budget", str(ppl_container_cap.exception))
+
+        # Positive controls: small lawful shared tuple AND shared diamond
+        # MappingProxyType / dict / list succeed (kills _active.discard(vid) mutations).
         shared = ("a", "b")
         ok_exp = expand_mod.Expansion(
             reached=(),
@@ -1496,6 +1608,31 @@ class CriteriaExpand3663OfflineTests(unittest.TestCase):
         self.assertEqual(
             people_mod._thaw_thresholds_mapping(ok_exp.thresholds),
             {"pair": (("a", "b"), ("a", "b"))},
+        )
+
+        shared_mp = MappingProxyType({"k": 1})
+        diamond_mp = MappingProxyType({"a": shared_mp, "b": shared_mp})
+        diamond_exp = expand_mod.Expansion(
+            reached=(),
+            truncated_at_depth=False,
+            thresholds=diamond_mp,
+        )
+        self.assertEqual(diamond_exp.thresholds["a"], {"k": 1})
+        self.assertEqual(diamond_exp.thresholds["b"], {"k": 1})
+        self.assertEqual(
+            people_mod._thaw_thresholds_mapping(diamond_mp),
+            {"a": {"k": 1}, "b": {"k": 1}},
+        )
+
+        shared_dict = {"k": 1}
+        self.assertEqual(
+            people_mod._thaw_thresholds_mapping({"a": shared_dict, "b": shared_dict}),
+            {"a": {"k": 1}, "b": {"k": 1}},
+        )
+        shared_list = [1, 2]
+        self.assertEqual(
+            people_mod._thaw_thresholds_mapping({"a": shared_list, "b": shared_list}),
+            {"a": [1, 2], "b": [1, 2]},
         )
 
         # Cyclic MappingProxyType refused with explicit cycle error in both expand & people

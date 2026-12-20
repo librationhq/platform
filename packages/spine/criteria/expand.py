@@ -111,7 +111,7 @@ def _snapshot_mapping_strict(mapping: object) -> dict[str, object]:
         raise ValueError(
             "threshold mapping proxy must wrap a plain dict"
         ) from None
-    if type(live_len) is not int or live_len != len(copied):
+    if live_len != len(copied):
         raise ValueError("threshold mapping proxy failed consistency check")
     try:
         live_items = tuple(islice(mapping.items(), live_len + 1))
@@ -140,6 +140,13 @@ def _snapshot_mapping_strict(mapping: object) -> dict[str, object]:
             raise ValueError("threshold mapping proxy failed consistency check")
         out[k] = v
     return out
+
+
+def _assert_clean_threshold_str(value: str) -> None:
+    if "\x00" in value or any(0xD800 <= ord(ch) <= 0xDFFF for ch in value):
+        raise ValueError(
+            "Expansion.thresholds must not hold NUL or lone surrogate characters"
+        )
 
 
 def _clone_immutable_threshold_value(
@@ -171,6 +178,7 @@ def _clone_immutable_threshold_value(
             copied = _snapshot_mapping_strict(value)
             cloned: dict[str, object] = {}
             for k, v in dict.items(copied):
+                _assert_clean_threshold_str(k)
                 cloned[k] = _clone_immutable_threshold_value(
                     v, _depth=_depth + 1, _budget=_budget, _active=_active
                 )
@@ -194,11 +202,7 @@ def _clone_immutable_threshold_value(
             )
         return value
     if t is str:
-        if "\x00" in value or any(0xD800 <= ord(ch) <= 0xDFFF for ch in value):
-            raise ValueError(
-                "Expansion.thresholds must not hold NUL or lone surrogate "
-                "characters"
-            )
+        _assert_clean_threshold_str(value)
         return value
     raise ValueError(
         "Expansion.thresholds must be an immutable MappingProxyType of "
