@@ -346,6 +346,20 @@ function onFocusOut(event: FocusEvent) {
   })
 }
 
+function isPointerClick(event: MouseEvent): boolean {
+  const pointerType =
+    'pointerType' in event ? (event as PointerEvent).pointerType : ''
+  if (pointerType === 'mouse' || pointerType === 'touch' || pointerType === 'pen') {
+    return true
+  }
+  return (
+    event.clientX !== 0 ||
+    event.clientY !== 0 ||
+    event.screenX !== 0 ||
+    event.screenY !== 0
+  )
+}
+
 function onClickCapture(event: MouseEvent) {
   const clickAction = describeAction(event.target)
   const inStandingHeader =
@@ -367,7 +381,8 @@ function onClickCapture(event: MouseEvent) {
     return
   }
 
-  const press = settledPress ?? (event.detail > 0 ? activePress : null)
+  const pointerClick = isPointerClick(event)
+  const press = settledPress ?? (pointerClick ? activePress : null)
   if (press) {
     settledPress = null
     activePress = null
@@ -382,9 +397,9 @@ function onClickCapture(event: MouseEvent) {
     return
   }
 
-  // Real pointer click (detail > 0) with no preceding down event observed by JS:
+  // Real pointer click with no preceding down event observed by JS:
   // only possible from a pre-load press while preLoadPressPossible is still true.
-  if (preLoadPressPossible && event.detail > 0 && clickAction) {
+  if (preLoadPressPossible && pointerClick && clickAction) {
     const scrollMoved = scrollChangedSinceStartup()
     const viewportMoved = viewportChangedSinceStartup()
     if (inStandingHeader && !scrollMoved && !viewportMoved) return
