@@ -948,12 +948,15 @@ def _read_snapshot(conn):
         return
     info = _get_info(conn)
     if info is _MISSING:
-        yield
-        return
+        if autocommit is _MISSING:
+            yield
+            return
+        raise RuntimeError("ask door read refused: connection info is unavailable")
     if info is None:
         raise RuntimeError("ask door read refused: connection info is unavailable")
+    info_is_mock = is_mock and _is_mock(info)
     tx_status = _get_transaction_status(info)
-    if is_mock and (tx_status is _MISSING or _is_mock(tx_status)):
+    if info_is_mock and (tx_status is _MISSING or _is_mock(tx_status)):
         yield
         return
     if type(tx_status) is not _PgTransactionStatus:
@@ -961,6 +964,10 @@ def _read_snapshot(conn):
             "ask door read refused: connection transaction_status is invalid"
         )
     if tx_status is _PG_TX_IDLE:
+        if type(autocommit) is not bool and not (is_mock and _is_mock(autocommit)):
+            raise RuntimeError(
+                "ask door read refused: connection autocommit state is invalid"
+            )
         try:
             tx_fn = conn.transaction
             cursor_fn = conn.cursor
@@ -980,6 +987,35 @@ def _read_snapshot(conn):
             yield
         return
     if tx_status is _PG_TX_INTRANS:
+        try:
+            cursor_fn = conn.cursor
+        except Exception:
+            raise RuntimeError(
+                "ask door read refused: connection cursor unavailable"
+            ) from None
+        if not callable(cursor_fn):
+            raise RuntimeError(
+                "ask door read refused: connection cursor not callable"
+            )
+        with cursor_fn() as cur:
+            cur.execute("SHOW transaction_isolation")
+            row = cur.fetchone()
+        if (
+            (type(row) is not tuple and type(row) is not list)
+            or len(row) == 0
+        ):
+            raise RuntimeError(
+                "ask door read refused: connection transaction_isolation is invalid"
+            )
+        isolation = row[0]
+        if (
+            type(isolation) is not str
+            or isolation.lower() not in ("repeatable read", "serializable")
+        ):
+            raise RuntimeError(
+                "ask door read refused: caller INTRANS transaction must use "
+                "REPEATABLE READ or SERIALIZABLE isolation"
+            )
         yield
         return
     raise RuntimeError(

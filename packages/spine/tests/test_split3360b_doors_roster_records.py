@@ -136,6 +136,7 @@ class _TxTrackingConn:
         closed: bool = False,
         broken: bool = False,
         session_tenant: str = TENANT_A,
+        isolation: object = "repeatable read",
         fetchone_map=None,
     ):
         self.autocommit = autocommit
@@ -143,6 +144,7 @@ class _TxTrackingConn:
         self.broken = broken
         self.info = types.SimpleNamespace(transaction_status=status)
         self.session_tenant = session_tenant
+        self.isolation = isolation
         self.fetchone_map = fetchone_map
         self.executed: list[tuple[str, object]] = []
         self.tx_entries = 0
@@ -177,7 +179,11 @@ class _TxTrackingConn:
                 if normalized == "SELECT spine.current_tenant()":
                     return (conn.session_tenant,)
                 if conn.fetchone_map is not None:
-                    return conn.fetchone_map(sql, params)
+                    mapped = conn.fetchone_map(sql, params)
+                    if mapped is not None or normalized != "SHOW transaction_isolation":
+                        return mapped
+                if normalized == "SHOW transaction_isolation":
+                    return (conn.isolation,)
                 return None
 
             def fetchall(self):
@@ -775,6 +781,194 @@ class TestP12ReadSnapshotHardening(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     with snap_fn(_ConnCallableTxNonCallableCursor()):
                         pass
+
+    def test_b1a_through_b1e_read_snapshot_fail_closed_witnesses(self):
+        """PR #3715 R1 [P1] B1a-B1e: all 10 fail-closed witnesses across BOTH
+        `ask_door._read_snapshot` and `receipt_door._read_snapshot`, plus
+        spoofed `SHOW transaction_isolation` rows and positive controls."""
+        class _PartialAutocommitTrueNoInfo:
+            closed = False
+            broken = False
+            autocommit = True
+
+        class _PartialAutocommitFalseNoInfo:
+            closed = False
+            broken = False
+            autocommit = False
+
+        class _IdleNoAutocommit:
+            closed = False
+            broken = False
+            info = types.SimpleNamespace(transaction_status=TransactionStatus.IDLE)
+
+            @contextlib.contextmanager
+            def transaction(self):
+                yield self
+
+            @contextlib.contextmanager
+            def cursor(self):
+                class _C:
+                    def execute(self, sql, params=None):
+                        pass
+
+                yield _C()
+
+        class _IntransNonCallableCursor:
+            closed = False
+            broken = False
+            autocommit = False
+            info = types.SimpleNamespace(transaction_status=TransactionStatus.INTRANS)
+            cursor = "not-callable"
+
+        class _SpoofTupleRow(tuple):
+            pass
+
+        class _SpoofListRow(list):
+            pass
+
+        class _BadLenTuple(tuple):
+            def __len__(self) -> int:
+                return 1
+
+        class _BadGetItemTuple(tuple):
+            def __getitem__(self, idx):
+                return "repeatable read"
+
+        def _intrans_conn_returning(row_value):
+            class _RowConn:
+                closed = False
+                broken = False
+                autocommit = False
+                info = types.SimpleNamespace(transaction_status=TransactionStatus.INTRANS)
+
+                @contextlib.contextmanager
+                def cursor(self):
+                    class _C:
+                        def execute(self, sql, params=None):
+                            pass
+
+                        def fetchone(self):
+                            return row_value
+
+                    yield _C()
+
+            return _RowConn()
+
+        # B1e: MagicMock whose .info was explicitly replaced with a non-mock object
+        mock_nonmock_empty_info = mock.MagicMock()
+        mock_nonmock_empty_info.info = types.SimpleNamespace()
+
+        mock_nonmock_mock_tx = mock.MagicMock()
+        mock_nonmock_mock_tx.info = types.SimpleNamespace(
+            transaction_status=mock.MagicMock()
+        )
+
+        mock_nonmock_bad_tx = mock.MagicMock()
+        mock_nonmock_bad_tx.info = types.SimpleNamespace(transaction_status="bad")
+
+        # B1d: MagicMock(spec=...) with IDLE but missing .autocommit
+        mock_idle_missing_autocommit = mock.MagicMock(
+            spec=["closed", "broken", "info", "transaction", "cursor"]
+        )
+        mock_idle_missing_autocommit.closed = False
+        mock_idle_missing_autocommit.broken = False
+        mock_idle_missing_autocommit.info = types.SimpleNamespace(
+            transaction_status=TransactionStatus.IDLE
+        )
+
+        # B1a/B1b: MagicMock(spec=...) exposing .autocommit without .info
+        mock_autocommit_no_info = mock.MagicMock(spec=["cursor", "autocommit"])
+
+        fail_closed_cases = (
+            ("B1a_partial_autocommit_true_no_info", _PartialAutocommitTrueNoInfo()),
+            ("B1b_partial_autocommit_false_no_info", _PartialAutocommitFalseNoInfo()),
+            ("B1ab_mock_autocommit_no_info", mock_autocommit_no_info),
+            (
+                "B1c_intrans_read_committed",
+                _TxTrackingConn(
+                    status=TransactionStatus.INTRANS,
+                    autocommit=False,
+                    isolation="read committed",
+                ),
+            ),
+            (
+                "B1c_intrans_read_uncommitted",
+                _TxTrackingConn(
+                    status=TransactionStatus.INTRANS,
+                    autocommit=False,
+                    isolation="read uncommitted",
+                ),
+            ),
+            ("B1c_intrans_none_row", _intrans_conn_returning(None)),
+            ("B1c_intrans_empty_tuple", _intrans_conn_returning(())),
+            ("B1c_intrans_empty_list", _intrans_conn_returning([])),
+            (
+                "B1c_intrans_spoof_tuple_row",
+                _intrans_conn_returning(_SpoofTupleRow(("repeatable read",))),
+            ),
+            (
+                "B1c_intrans_spoof_list_row",
+                _intrans_conn_returning(_SpoofListRow(["repeatable read"])),
+            ),
+            (
+                "B1c_intrans_bad_len_tuple",
+                _intrans_conn_returning(_BadLenTuple()),
+            ),
+            (
+                "B1c_intrans_bad_getitem_tuple",
+                _intrans_conn_returning(_BadGetItemTuple()),
+            ),
+            (
+                "B1c_intrans_str_subclass_isolation",
+                _intrans_conn_returning((_PlainStrSub("repeatable read"),)),
+            ),
+            ("B1c_intrans_non_callable_cursor", _IntransNonCallableCursor()),
+            ("B1d_idle_missing_autocommit", _IdleNoAutocommit()),
+            ("B1d_mock_idle_missing_autocommit", mock_idle_missing_autocommit),
+            ("B1e_mock_nonmock_empty_info", mock_nonmock_empty_info),
+            ("B1e_mock_nonmock_mock_tx_status", mock_nonmock_mock_tx),
+            ("B1e_mock_nonmock_bad_tx_status", mock_nonmock_bad_tx),
+        )
+
+        class _MinimalStubNoInfoNoAutocommit:
+            pass
+
+        for mod_name, snap_fn in (
+            ("ask_door", ask_door._read_snapshot),
+            ("receipt_door", receipt_door._read_snapshot),
+        ):
+            for label, bad_conn in fail_closed_cases:
+                with self.subTest(mod=mod_name, case=label):
+                    with self.assertRaises(RuntimeError):
+                        with snap_fn(bad_conn):
+                            pass
+
+            # Positive controls
+            for iso_row in (
+                ("repeatable read",),
+                ("REPEATABLE READ",),
+                ("serializable",),
+                ("SERIALIZABLE",),
+                ["repeatable read"],
+            ):
+                with self.subTest(mod=mod_name, ok_iso=iso_row):
+                    with snap_fn(_intrans_conn_returning(iso_row)):
+                        pass
+
+            with self.subTest(mod=mod_name, ok_case="minimal_stub_no_info_no_autocommit"):
+                with snap_fn(_MinimalStubNoInfoNoAutocommit()):
+                    pass
+
+            with self.subTest(mod=mod_name, ok_case="genuine_magic_mock"):
+                with snap_fn(mock.MagicMock()):
+                    pass
+
+            with self.subTest(mod=mod_name, ok_case="magic_mock_idle_auto_autocommit"):
+                m_idle = mock.MagicMock()
+                m_idle.info.transaction_status = TransactionStatus.IDLE
+                with snap_fn(m_idle):
+                    pass
+                m_idle.transaction.assert_called_once()
 
 
 # ── 3. #3310 [P1] oncall_roster & record_requests_api operator gate ───────

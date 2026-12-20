@@ -215,6 +215,27 @@ class Split3360BLivePgWitness(unittest.TestCase):
         self.assertNotIn(ask_door.ASK_DRAFTS["N-12"], after_body)
         self.assertEqual(read_conn.info.transaction_status, TransactionStatus.IDLE)
 
+        # B1c: caller-owned INTRANS READ COMMITTED fails closed with RuntimeError
+        rc_conn = self._app_conn(t, autocommit=False)
+
+        @contextlib.contextmanager
+        def _yield_rc_conn(_tid):
+            yield rc_conn
+
+        with rc_conn.transaction():
+            self.assertEqual(rc_conn.info.transaction_status, TransactionStatus.INTRANS)
+            with (
+                mock.patch.dict(os.environ, {"SPINE_TENANT_ID": t}),
+                mock.patch.object(ask_door, "_conn", side_effect=_yield_rc_conn),
+                mock.patch.object(ask_door.access, "seal_page"),
+            ):
+                with self.assertRaises(RuntimeError):
+                    ask_door.ask_read(token)
+            self.assertEqual(rc_conn.info.transaction_status, TransactionStatus.INTRANS)
+            with rc_conn.cursor() as cur:
+                self.assertEqual(cur.execute("SELECT 1").fetchone(), (1,))
+        self.assertEqual(rc_conn.info.transaction_status, TransactionStatus.IDLE)
+
     # ── 2. [P0] #3309 — receipt_door.status & appeal_said on live PG18 ────
 
     def test_pg_3309_receipt_door_status_and_appeal_said_hygiene_and_uuids(self):
@@ -281,7 +302,22 @@ class Split3360BLivePgWitness(unittest.TestCase):
         self.assertIsNotNone(said_ac)
         self.assertEqual(ac_conn.info.transaction_status, TransactionStatus.IDLE)
 
+        # B1c: caller-owned INTRANS READ COMMITTED fails closed with RuntimeError
         with ro_conn.transaction():
+            self.assertEqual(ro_conn.info.transaction_status, TransactionStatus.INTRANS)
+            with self.assertRaises(RuntimeError):
+                receipt_door.status(ro_conn, t, report_id)
+            with self.assertRaises(RuntimeError):
+                receipt_door.appeal_said(ro_conn, t, appeal_id)
+            self.assertEqual(ro_conn.info.transaction_status, TransactionStatus.INTRANS)
+            with ro_conn.cursor() as cur:
+                self.assertEqual(cur.execute("SELECT 1").fetchone(), (1,))
+        self.assertEqual(ro_conn.info.transaction_status, TransactionStatus.IDLE)
+
+        # Lawful caller-owned INTRANS REPEATABLE READ preserves caller tx on bad UUIDs
+        with ro_conn.transaction():
+            with ro_conn.cursor() as cur:
+                cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
             self.assertEqual(ro_conn.info.transaction_status, TransactionStatus.INTRANS)
             with self.assertRaises(ValueError):
                 receipt_door.status(ro_conn, t, f"urn:uuid:{report_id}")
