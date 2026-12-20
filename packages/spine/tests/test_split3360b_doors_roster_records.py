@@ -854,6 +854,28 @@ class TestP12ReadSnapshotHardening(unittest.TestCase):
 
             return _RowConn()
 
+        class _IntransMissingCursor:
+            closed = False
+            broken = False
+            autocommit = False
+            info = types.SimpleNamespace(transaction_status=TransactionStatus.INTRANS)
+
+        class _IntransExplodingCursor:
+            closed = False
+            broken = False
+            autocommit = False
+            info = types.SimpleNamespace(transaction_status=TransactionStatus.INTRANS)
+
+            @property
+            def cursor(self):
+                raise AttributeError("boom")
+
+        class _NonMockWithMockInfo:
+            closed = False
+            broken = False
+            autocommit = False
+            info = mock.MagicMock()
+
         # B1e: MagicMock whose .info was explicitly replaced with a non-mock object
         mock_nonmock_empty_info = mock.MagicMock()
         mock_nonmock_empty_info.info = types.SimpleNamespace()
@@ -923,8 +945,11 @@ class TestP12ReadSnapshotHardening(unittest.TestCase):
                 _intrans_conn_returning((_PlainStrSub("repeatable read"),)),
             ),
             ("B1c_intrans_non_callable_cursor", _IntransNonCallableCursor()),
+            ("B1c_intrans_missing_cursor", _IntransMissingCursor()),
+            ("B1c_intrans_exploding_cursor", _IntransExplodingCursor()),
             ("B1d_idle_missing_autocommit", _IdleNoAutocommit()),
             ("B1d_mock_idle_missing_autocommit", mock_idle_missing_autocommit),
+            ("B1e_nonmock_with_mock_info", _NonMockWithMockInfo()),
             ("B1e_mock_nonmock_empty_info", mock_nonmock_empty_info),
             ("B1e_mock_nonmock_mock_tx_status", mock_nonmock_mock_tx),
             ("B1e_mock_nonmock_bad_tx_status", mock_nonmock_bad_tx),
@@ -969,6 +994,12 @@ class TestP12ReadSnapshotHardening(unittest.TestCase):
                 with snap_fn(m_idle):
                     pass
                 m_idle.transaction.assert_called_once()
+
+            with self.subTest(mod=mod_name, ok_case="magic_mock_spec_info_missing_tx"):
+                m_spec_info = mock.MagicMock()
+                m_spec_info.info = mock.MagicMock(spec=["other"])
+                with snap_fn(m_spec_info):
+                    pass
 
 
 # ── 3. #3310 [P1] oncall_roster & record_requests_api operator gate ───────
