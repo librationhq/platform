@@ -428,5 +428,63 @@ class StoppedBeatAlarmSnapshotCure(StoppedBeatAlarmFixture, unittest.TestCase):
             self.assertEqual([r["run_id"] for r in exported["runs"]], ["run-sigterm"])
 
 
+class BeatWatchSidecarRaceCure(unittest.TestCase):
+    def test_check_journal_sidecars_retries_transient_delete_journal_race_and_refuses_symlinks(self):
+        import os
+        import tempfile
+        from unittest import mock
+        from packages.spine.operations import beat_watch as bw
+
+        with tempfile.TemporaryDirectory() as td:
+            state_dir = pathlib.Path(td)
+            journal_sidecar = state_dir / "journal.sqlite-journal"
+            journal_sidecar.write_bytes(b"rollback")
+            dir_fd = os.open(state_dir, os.O_RDONLY)
+            try:
+                dir_st = os.fstat(dir_fd)
+                real_lstat = os.lstat
+                # Simulate a DELETE-mode commit unlinking journal.sqlite-journal between
+                # dir_fd lstat (sees regular file) and full-path lstat (sees ENOENT).
+                unlinked = {"done": False}
+
+                def racy_lstat(path, *, dir_fd=None):
+                    st = real_lstat(path, dir_fd=dir_fd)
+                    if dir_fd is not None and path == "journal.sqlite-journal" and not unlinked["done"]:
+                        unlinked["done"] = True
+                        journal_sidecar.unlink()
+                    return st
+
+                with mock.patch.object(bw.os, "lstat", side_effect=racy_lstat):
+                    bw._check_journal_sidecars(state_dir, dir_fd, dir_st=dir_st)
+                self.assertTrue(unlinked["done"])
+
+                # Symlinked sidecar must fail immediately on attempt 0 without sleeping/retrying.
+                os.symlink(state_dir / "outside", journal_sidecar)
+                with mock.patch.object(bw.time, "sleep") as sleep_mock:
+                    with self.assertRaises(bw.Refusal) as ctx:
+                        bw._check_journal_sidecars(state_dir, dir_fd, dir_st=dir_st)
+                self.assertEqual(ctx.exception.code, 3)
+                sleep_mock.assert_not_called()
+                journal_sidecar.unlink()
+
+                # Swapped state_dir between attempts must fail immediately.
+                alt_dir = state_dir / "alt"
+                alt_dir.mkdir()
+                alt_st = os.lstat(alt_dir)
+                with self.assertRaises(bw.Refusal) as ctx:
+                    bw._check_journal_sidecars(state_dir, dir_fd, dir_st=alt_st)
+                self.assertEqual(ctx.exception.code, 3)
+
+                # forbid_existing=True must still refuse a regular sidecar immediately with zero retries.
+                journal_sidecar.write_bytes(b"hot")
+                with mock.patch.object(bw.time, "sleep") as sleep_mock:
+                    with self.assertRaises(bw.Refusal) as ctx:
+                        bw._check_journal_sidecars(state_dir, dir_fd, forbid_existing=True, dir_st=dir_st)
+                self.assertEqual(ctx.exception.code, 3)
+                sleep_mock.assert_not_called()
+            finally:
+                os.close(dir_fd)
+
+
 if __name__ == "__main__":
     unittest.main()
