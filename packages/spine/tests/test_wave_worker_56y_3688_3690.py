@@ -1308,13 +1308,21 @@ class TestAttackerR1CuresAndMutantKillers(unittest.TestCase):
                 self.autocommit = False
                 self.info = SimpleNamespace(transaction_status=TransactionStatus.IDLE)
 
+        # Lightweight offline stubs without `.autocommit` (e.g. FictionalStore)
+        # yield cleanly, while any broken descriptor/slot/non-bool fails closed.
+        stub_no_ac = SimpleNamespace(
+            closed=False, broken=False,
+            info=SimpleNamespace(transaction_status=TransactionStatus.IDLE),
+        )
+        with worker._read_only_tx_if_idle(stub_no_ac):
+            pass
+
         bad_conns = [
             ("none", None),
             ("dead_inerror", _StatefulConn(tx_status=TransactionStatus.INERROR)),
             ("autocommit_mock_nonmock", _StatefulConn(autocommit=mock.MagicMock())),
             ("autocommit_int_1", _StatefulConn(autocommit=1)),
             ("autocommit_none", _StatefulConn(autocommit=None)),
-            ("autocommit_missing", SimpleNamespace(closed=False, broken=False, info=SimpleNamespace(transaction_status=TransactionStatus.IDLE))),
             ("autocommit_prop_boom", _BadAutocommitProp()),
             ("autocommit_unset_slot", _UnsetAutocommitSlot()),
             ("tx_noncallable", SimpleNamespace(closed=False, broken=False, autocommit=False, info=SimpleNamespace(transaction_status=TransactionStatus.IDLE), transaction="not-callable")),

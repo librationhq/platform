@@ -677,13 +677,13 @@ def _read_only_tx_if_idle(conn):
                 "worker read refused: IDLE connection autocommit flag could "
                 f"not be read ({type(exc).__name__})"
             ) from exc
-        if conn_is_mock and _is_mock_obj(autocommit):
+        if autocommit is _UNSET or (conn_is_mock and _is_mock_obj(autocommit)):
             yield
             return
-        if autocommit is _UNSET or type(autocommit) is not bool:
+        if type(autocommit) is not bool:
             raise RuntimeError(
                 "worker read refused: IDLE connection autocommit flag is "
-                "missing or invalid"
+                "invalid"
             )
         if autocommit is False:
             try:
