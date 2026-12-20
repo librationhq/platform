@@ -1116,8 +1116,11 @@ def _arm_approved(conn, *, tenant_id: str, fictional_only: bool = False) -> int:
         return armed
 
 
-def _pending_items(conn, *, tenant_id: str) -> list[str]:
-    """The rail's claimable notice dispatches.
+def _pending_items(conn, *, tenant_id: str) -> list:
+    """The rail's claimable notice dispatches, carrying each notice's priority
+    flags `(outbox_id, harm_correction, safety_adjacent, urgency)` so
+    `_partition_pending_tiers` never demotes a Tx-2 pending notice that was
+    absent from Tx-1's `se_batch.scheduled` (#945).
 
     `side_effect_type = 'notice.dispatch'` is a FILTER, not a courtesy:
     §5.7's rail carries every external side effect, and `dispatch.py`
@@ -1128,7 +1131,9 @@ def _pending_items(conn, *, tenant_id: str) -> list[str]:
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
-            "SELECT o.outbox_id FROM spine.outbox o "
+            "SELECT o.outbox_id, COALESCE(n.harm_correction, false), "
+            "  COALESCE(n.safety_adjacent, false), n.urgency "
+            "FROM spine.outbox o "
             "LEFT JOIN spine.notices n ON n.tenant_id = o.tenant_id "
             f"  AND n.notice_id = {_ARM_OUTBOX_NOTICE_UUID} "
             "WHERE o.tenant_id = %s "
@@ -1141,7 +1146,13 @@ def _pending_items(conn, *, tenant_id: str) -> list[str]:
             "    WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
             "    WHEN 'routine' THEN 3 ELSE 4 END ASC, "
             "  o.created_at, o.outbox_id", (tenant_id,))
-        return [str(o) for (o,) in cur.fetchall()]
+        out = []
+        for row in cur.fetchall():
+            if len(row) >= 4:
+                out.append((str(row[0]), bool(row[1]), bool(row[2]), row[3]))
+            else:
+                out.append(str(row[0]))
+        return out
 
 
 def _budget_stopped(budget) -> bool:
@@ -1158,7 +1169,8 @@ _PRIORITY_TIERS = frozenset({
 
 
 def _partition_pending_tiers(
-    se_batch, pending_ids: list[str],
+    se_batch, pending_ids: list[str], *,
+    pending_meta: dict[str, tuple[bool, bool, str | None]] | None = None,
 ) -> tuple[list[str], list[str], list[str]]:
     """Partition `pending_ids` into three unified priority tiers REGARDLESS of
     whether Serious-Event Mode is active (#945):
@@ -1169,23 +1181,31 @@ def _partition_pending_tiers(
         (critical=0, urgent=1, other=2) ASC`, FIFO tiebreak;
       - Tier 3 (`elevated` / `routine` / unclassified / orphan): ordinary
         notices ordered by `urgency (elevated=0, routine=1, other=2) ASC`,
-        FIFO tiebreak."""
+        FIFO tiebreak.
+
+    Falls back to `pending_meta` (loaded alongside `_pending_items` in Tx 2)
+    whenever an outbox item is absent from Tx-1 `se_batch.scheduled`."""
     by_oid = {
         str(getattr(it, "outbox_id")).lower(): it
         for it in (getattr(se_batch, "scheduled", ()) or ())
         if getattr(it, "outbox_id", None) is not None
     }
+    meta = pending_meta or {}
     tier1: list[tuple[int, str]] = []
     tier2: list[tuple[int, int, int, str]] = []
     tier3: list[tuple[int, int, str]] = []
     for idx, oid in enumerate(pending_ids):
-        it = by_oid.get(str(oid).lower())
-        if it is None:
+        key = str(oid).lower()
+        it = by_oid.get(key)
+        if it is not None:
+            is_hc = getattr(it, "harm_correction", False) is True
+            is_sa = getattr(it, "safety_adjacent", False) is True
+            urg = getattr(it, "urgency", None)
+        elif key in meta:
+            is_hc, is_sa, urg = meta[key]
+        else:
             tier3.append((2, idx, oid))
             continue
-        is_hc = getattr(it, "harm_correction", False) is True
-        is_sa = getattr(it, "safety_adjacent", False) is True
-        urg = getattr(it, "urgency", None)
         if is_hc:
             tier1.append((idx, oid))
         elif is_sa or urg in ("critical", "urgent"):
@@ -1319,29 +1339,42 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
         for it in (getattr(se_batch, "suppressed_duplicates", ()) or ())
         if isinstance(it.outbox_id, str)
     }
+    raw_pending = _pending_items(conn, tenant_id=tenant_id)
+    pending_meta: dict[str, tuple[bool, bool, str | None]] = {}
+    pending_raw_ids: list[str] = []
+    for item in raw_pending:
+        if isinstance(item, tuple):
+            oid = str(item[0])
+            pending_raw_ids.append(oid)
+            if len(item) >= 4:
+                pending_meta[oid.lower()] = (
+                    bool(item[1]), bool(item[2]), item[3],
+                )
+        else:
+            pending_raw_ids.append(str(item))
     if se_batch.mode_applied:
         scheduled_ids = [
             it.outbox_id for it in se_batch.scheduled
             if it.outbox_id is not None
         ]
         deferred_ids = {
-            it.outbox_id for it in se_batch.deferred_ordinary
+            it.outbox_id.lower() for it in se_batch.deferred_ordinary
             if it.outbox_id is not None
         }
-        scheduled_set = set(scheduled_ids)
+        scheduled_set = {oid.lower() for oid in scheduled_ids}
         # Keep any orphan/malformed pending outbox item behind scheduled rows
         # so the fence still refuses it honestly instead of hiding it, while
         # excluding deferred ordinary rows and suppressed duplicate outbox rows
         # (#3228, #3428).
         pending_ids = scheduled_ids + [
-            oid for oid in _pending_items(conn, tenant_id=tenant_id)
-            if oid not in scheduled_set
-            and oid not in deferred_ids
+            oid for oid in pending_raw_ids
+            if oid.lower() not in scheduled_set
+            and oid.lower() not in deferred_ids
             and oid.lower() not in suppressed_dup_ids
         ]
     else:
         pending_ids = [
-            oid for oid in _pending_items(conn, tenant_id=tenant_id)
+            oid for oid in pending_raw_ids
             if oid.lower() not in suppressed_dup_ids
         ]
     # #945: when the beat runs under a per-beat send budget, unify strict
@@ -1366,7 +1399,11 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                     epoch_refused.add(entry["notice_id"])
         _merge_released_entries(released, entries)
 
-    def _run_resume_pass(*, priority_tier: str | None = None) -> bool:
+    def _run_resume_pass(
+        *, priority_tier: str | None = None,
+        defer_lower_tiers: dict[str, list[str]] | None = None,
+        preloaded_notice_ids: list[str] | None = None,
+    ) -> bool:
         nonlocal resumed
         if _budget_stopped(budget):
             return False
@@ -1375,6 +1412,10 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
             kw["priority_tier"] = priority_tier
         if budget is not None:
             kw["handled_notice_ids"] = pass1_notice_ids
+        if defer_lower_tiers is not None:
+            kw["defer_lower_tiers"] = defer_lower_tiers
+        if preloaded_notice_ids is not None:
+            kw["preloaded_notice_ids"] = preloaded_notice_ids
         try:
             got = _resume_stranded(
                 conn, tenant_id=tenant_id, adapter=adapter,
@@ -1390,13 +1431,12 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
             resumed["error"] = f"{type(exc).__name__}: {exc}"
             return False
         if isinstance(got, dict) and any(got.values()):
-            if "error" not in resumed:
-                resumed["resumed"] = (
-                    resumed.get("resumed", 0) + got.get("resumed", 0)
-                )
-                resumed["refused"] = (
-                    resumed.get("refused", 0) + got.get("refused", 0)
-                )
+            resumed["resumed"] = (
+                resumed.get("resumed", 0) + got.get("resumed", 0)
+            )
+            resumed["refused"] = (
+                resumed.get("refused", 0) + got.get("refused", 0)
+            )
         return False
 
     def _run_release_pass(*, priority_tier: str | None = None,
@@ -1455,14 +1495,29 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     released_early = False
     if budget is not None:
         tier1_pending, tier2_pending, tier3_pending = _partition_pending_tiers(
-            se_batch, pending_ids
+            se_batch, pending_ids, pending_meta=pending_meta,
         )
-        if not tier1_pending and not tier2_pending:
-            # No pending Tier-1/Tier-2 items: one `_resume_stranded` pass and
-            # one `release_deferred` pass already order Tier 1 -> Tier 2 ->
-            # Tier 3 ahead of ordinary pending notices.
-            if _run_resume_pass():
-                return _enclosure_stop()
+        # Scan stranded `dispatching` notices ONCE: resume Tier-1
+        # (`harm_correction`) immediately and hold Tier-2 (`life_safety`) /
+        # Tier-3 (`ordinary`) stranded notices for their own tiers so a lower-
+        # tier stranded notice can NEVER invert ahead of higher-tier queued
+        # rows (#945 Side-Kick R2 Finding 1).
+        deferred_stranded: dict[str, list[str]] = {
+            "life_safety": [], "ordinary": [],
+        }
+        if _run_resume_pass(defer_lower_tiers=deferred_stranded):
+            return _enclosure_stop()
+        has_interleaved = bool(
+            tier1_pending
+            or tier2_pending
+            or deferred_stranded["life_safety"]
+            or deferred_stranded["ordinary"]
+        )
+        if not has_interleaved:
+            # No Tier-1/Tier-2 pending AND no Tier-2/Tier-3 stranded notices:
+            # one `release_deferred` pass (already ordered Tier 1 -> Tier 2 ->
+            # Tier 3) is strictly equivalent to the 3-tier loop with zero
+            # priority inversion, ahead of `tier3_pending`.
             if _run_release_pass(exclude=pass1_notice_ids):
                 return _enclosure_stop()
             if not _budget_stopped(budget):
@@ -1471,43 +1526,25 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                 cutover, _ = _drive_pending_batch(tier3_pending)
                 if cutover:
                     return _enclosure_stop()
-        elif not tier1_pending:
-            # Tiers 1+2 (`priority`): stranded -> queued -> Tier-2 pending.
-            if _run_resume_pass(priority_tier="priority"):
-                return _enclosure_stop()
-            if _run_release_pass(priority_tier="priority",
-                                 exclude=pass1_notice_ids):
-                return _enclosure_stop()
-            cutover, tier2_nids = _drive_pending_batch(tier2_pending)
-            if cutover:
-                return _enclosure_stop()
-            pass1_notice_ids.update(tier2_nids)
-            # Tier 3 (`ordinary`): stranded -> queued -> Tier-3 pending.
-            if _run_resume_pass(priority_tier="ordinary"):
-                return _enclosure_stop()
-            if _run_release_pass(priority_tier="ordinary",
-                                 exclude=pass1_notice_ids):
-                return _enclosure_stop()
-            if not _budget_stopped(budget):
-                released_early = True
-            if tier3_pending:
-                cutover, _ = _drive_pending_batch(tier3_pending)
-                if cutover:
-                    return _enclosure_stop()
         else:
-            # Tier 1 (`harm_correction`): stranded -> queued -> Tier-1 pending.
-            if _run_resume_pass(priority_tier="harm_correction"):
-                return _enclosure_stop()
+            # Strict 3-tier execution (`harm_correction` -> `life_safety` ->
+            # `ordinary`): stranded -> queued -> pending per tier.
+            # Tier 1 (`harm_correction`): stranded already ran above.
             if _run_release_pass(priority_tier="harm_correction",
                                  exclude=pass1_notice_ids):
                 return _enclosure_stop()
-            cutover, tier1_nids = _drive_pending_batch(tier1_pending)
-            if cutover:
-                return _enclosure_stop()
-            pass1_notice_ids.update(tier1_nids)
-            # Tier 2 (`life_safety`): stranded -> queued -> Tier-2 pending.
-            if _run_resume_pass(priority_tier="life_safety"):
-                return _enclosure_stop()
+            if tier1_pending:
+                cutover, tier1_nids = _drive_pending_batch(tier1_pending)
+                if cutover:
+                    return _enclosure_stop()
+                pass1_notice_ids.update(tier1_nids)
+            # Tier 2 (`life_safety`): deferred stranded -> queued -> pending.
+            if deferred_stranded["life_safety"]:
+                if _run_resume_pass(
+                    priority_tier="life_safety",
+                    preloaded_notice_ids=deferred_stranded["life_safety"],
+                ):
+                    return _enclosure_stop()
             if _run_release_pass(priority_tier="life_safety",
                                  exclude=pass1_notice_ids):
                 return _enclosure_stop()
@@ -1516,9 +1553,13 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                 if cutover:
                     return _enclosure_stop()
                 pass1_notice_ids.update(tier2_nids)
-            # Tier 3 (`ordinary`): stranded -> queued -> Tier-3 pending.
-            if _run_resume_pass(priority_tier="ordinary"):
-                return _enclosure_stop()
+            # Tier 3 (`ordinary`): deferred stranded -> queued -> pending.
+            if deferred_stranded["ordinary"]:
+                if _run_resume_pass(
+                    priority_tier="ordinary",
+                    preloaded_notice_ids=deferred_stranded["ordinary"],
+                ):
+                    return _enclosure_stop()
             if _run_release_pass(priority_tier="ordinary",
                                  exclude=pass1_notice_ids):
                 return _enclosure_stop()
@@ -1686,7 +1727,9 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
                      unsendable: dict | None = None,
                      epoch_refused: set | None = None, budget=None,
                      priority_tier: str | None = None,
-                     handled_notice_ids: set[str] | None = None) -> dict:
+                     handled_notice_ids: set[str] | None = None,
+                     defer_lower_tiers: dict[str, list[str]] | None = None,
+                     preloaded_notice_ids: list[str] | None = None) -> dict:
     """`resume_send` for every `dispatching` notice none of whose rows has
     moved for `SEND_UNKNOWN_SECONDS` — the notice a dead worker left mid
     fan-out, which `release_deferred` drives row by row but never
@@ -1712,92 +1755,124 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
             f"unknown priority_tier {priority_tier!r}; expected one of "
             f"{sorted(_PRIORITY_TIERS)} or None"
         )
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        if priority_tier == "harm_correction":
-            cur.execute(
-                "SELECT n.notice_id FROM spine.notices n "
-                "WHERE n.tenant_id = %s AND n.state = 'dispatching' "
-                "AND n.harm_correction IS TRUE "
-                "AND NOT EXISTS (SELECT 1 FROM spine.delivery_projections d "
-                "  WHERE d.tenant_id = n.tenant_id AND d.notice_id = n.notice_id "
-                "  AND d.updated_at >= %s - make_interval(secs => %s)) "
-                "ORDER BY COALESCE(n.harm_correction, false) DESC, "
-                "  (COALESCE(n.safety_adjacent, false) "
-                "   OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) DESC, "
-                "  COALESCE(n.safety_adjacent, false) DESC, "
-                "  CASE n.urgency WHEN 'critical' THEN 0 "
-                "    WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
-                "    WHEN 'routine' THEN 3 ELSE 4 END ASC, n.notice_id",
-                (tenant_id, send_clock, SEND_UNKNOWN_SECONDS))
-        elif priority_tier == "life_safety":
-            cur.execute(
-                "SELECT n.notice_id FROM spine.notices n "
-                "WHERE n.tenant_id = %s AND n.state = 'dispatching' "
-                "AND NOT COALESCE(n.harm_correction, false) "
-                "AND (n.safety_adjacent IS TRUE OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) "
-                "AND NOT EXISTS (SELECT 1 FROM spine.delivery_projections d "
-                "  WHERE d.tenant_id = n.tenant_id AND d.notice_id = n.notice_id "
-                "  AND d.updated_at >= %s - make_interval(secs => %s)) "
-                "ORDER BY COALESCE(n.harm_correction, false) DESC, "
-                "  (COALESCE(n.safety_adjacent, false) "
-                "   OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) DESC, "
-                "  COALESCE(n.safety_adjacent, false) DESC, "
-                "  CASE n.urgency WHEN 'critical' THEN 0 "
-                "    WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
-                "    WHEN 'routine' THEN 3 ELSE 4 END ASC, n.notice_id",
-                (tenant_id, send_clock, SEND_UNKNOWN_SECONDS))
-        elif priority_tier == "priority":
-            cur.execute(
-                "SELECT n.notice_id FROM spine.notices n "
-                "WHERE n.tenant_id = %s AND n.state = 'dispatching' "
-                "AND (n.harm_correction IS TRUE OR n.safety_adjacent IS TRUE "
-                "     OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) "
-                "AND NOT EXISTS (SELECT 1 FROM spine.delivery_projections d "
-                "  WHERE d.tenant_id = n.tenant_id AND d.notice_id = n.notice_id "
-                "  AND d.updated_at >= %s - make_interval(secs => %s)) "
-                "ORDER BY COALESCE(n.harm_correction, false) DESC, "
-                "  (COALESCE(n.safety_adjacent, false) "
-                "   OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) DESC, "
-                "  COALESCE(n.safety_adjacent, false) DESC, "
-                "  CASE n.urgency WHEN 'critical' THEN 0 "
-                "    WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
-                "    WHEN 'routine' THEN 3 ELSE 4 END ASC, n.notice_id",
-                (tenant_id, send_clock, SEND_UNKNOWN_SECONDS))
-        elif priority_tier == "ordinary":
-            cur.execute(
-                "SELECT n.notice_id FROM spine.notices n "
-                "WHERE n.tenant_id = %s AND n.state = 'dispatching' "
-                "AND NOT COALESCE(n.harm_correction, false) "
-                "AND NOT COALESCE(n.safety_adjacent, false) "
-                "AND COALESCE(n.urgency, '') NOT IN ('critical', 'urgent') "
-                "AND NOT EXISTS (SELECT 1 FROM spine.delivery_projections d "
-                "  WHERE d.tenant_id = n.tenant_id AND d.notice_id = n.notice_id "
-                "  AND d.updated_at >= %s - make_interval(secs => %s)) "
-                "ORDER BY COALESCE(n.harm_correction, false) DESC, "
-                "  (COALESCE(n.safety_adjacent, false) "
-                "   OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) DESC, "
-                "  COALESCE(n.safety_adjacent, false) DESC, "
-                "  CASE n.urgency WHEN 'critical' THEN 0 "
-                "    WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
-                "    WHEN 'routine' THEN 3 ELSE 4 END ASC, n.notice_id",
-                (tenant_id, send_clock, SEND_UNKNOWN_SECONDS))
-        else:
-            cur.execute(
-                "SELECT n.notice_id FROM spine.notices n "
-                "WHERE n.tenant_id = %s AND n.state = 'dispatching' "
-                "AND NOT EXISTS (SELECT 1 FROM spine.delivery_projections d "
-                "  WHERE d.tenant_id = n.tenant_id AND d.notice_id = n.notice_id "
-                "  AND d.updated_at >= %s - make_interval(secs => %s)) "
-                "ORDER BY COALESCE(n.harm_correction, false) DESC, "
-                "  (COALESCE(n.safety_adjacent, false) "
-                "   OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) DESC, "
-                "  COALESCE(n.safety_adjacent, false) DESC, "
-                "  CASE n.urgency WHEN 'critical' THEN 0 "
-                "    WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
-                "    WHEN 'routine' THEN 3 ELSE 4 END ASC, n.notice_id",
-                (tenant_id, send_clock, SEND_UNKNOWN_SECONDS))
-        stranded = [str(n) for (n,) in cur.fetchall()]
+    if preloaded_notice_ids is not None:
+        stranded = [str(n) for n in preloaded_notice_ids]
+    else:
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            if defer_lower_tiers is not None and priority_tier is None:
+                cur.execute(
+                    "SELECT n.notice_id, "
+                    "  CASE WHEN COALESCE(n.harm_correction, false) "
+                    "    THEN 'harm_correction' "
+                    "    WHEN COALESCE(n.safety_adjacent, false) "
+                    "      OR COALESCE(n.urgency, '') IN ('critical', 'urgent') "
+                    "    THEN 'life_safety' ELSE 'ordinary' END "
+                    "FROM spine.notices n "
+                    "WHERE n.tenant_id = %s AND n.state = 'dispatching' "
+                    "AND NOT EXISTS (SELECT 1 FROM spine.delivery_projections d "
+                    "  WHERE d.tenant_id = n.tenant_id AND d.notice_id = n.notice_id "
+                    "  AND d.updated_at >= %s - make_interval(secs => %s)) "
+                    "ORDER BY COALESCE(n.harm_correction, false) DESC, "
+                    "  (COALESCE(n.safety_adjacent, false) "
+                    "   OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) DESC, "
+                    "  COALESCE(n.safety_adjacent, false) DESC, "
+                    "  CASE n.urgency WHEN 'critical' THEN 0 "
+                    "    WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
+                    "    WHEN 'routine' THEN 3 ELSE 4 END ASC, n.notice_id",
+                    (tenant_id, send_clock, SEND_UNKNOWN_SECONDS))
+            elif priority_tier == "harm_correction":
+                cur.execute(
+                    "SELECT n.notice_id FROM spine.notices n "
+                    "WHERE n.tenant_id = %s AND n.state = 'dispatching' "
+                    "AND n.harm_correction IS TRUE "
+                    "AND NOT EXISTS (SELECT 1 FROM spine.delivery_projections d "
+                    "  WHERE d.tenant_id = n.tenant_id AND d.notice_id = n.notice_id "
+                    "  AND d.updated_at >= %s - make_interval(secs => %s)) "
+                    "ORDER BY COALESCE(n.harm_correction, false) DESC, "
+                    "  (COALESCE(n.safety_adjacent, false) "
+                    "   OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) DESC, "
+                    "  COALESCE(n.safety_adjacent, false) DESC, "
+                    "  CASE n.urgency WHEN 'critical' THEN 0 "
+                    "    WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
+                    "    WHEN 'routine' THEN 3 ELSE 4 END ASC, n.notice_id",
+                    (tenant_id, send_clock, SEND_UNKNOWN_SECONDS))
+            elif priority_tier == "life_safety":
+                cur.execute(
+                    "SELECT n.notice_id FROM spine.notices n "
+                    "WHERE n.tenant_id = %s AND n.state = 'dispatching' "
+                    "AND NOT COALESCE(n.harm_correction, false) "
+                    "AND (n.safety_adjacent IS TRUE OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) "
+                    "AND NOT EXISTS (SELECT 1 FROM spine.delivery_projections d "
+                    "  WHERE d.tenant_id = n.tenant_id AND d.notice_id = n.notice_id "
+                    "  AND d.updated_at >= %s - make_interval(secs => %s)) "
+                    "ORDER BY COALESCE(n.harm_correction, false) DESC, "
+                    "  (COALESCE(n.safety_adjacent, false) "
+                    "   OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) DESC, "
+                    "  COALESCE(n.safety_adjacent, false) DESC, "
+                    "  CASE n.urgency WHEN 'critical' THEN 0 "
+                    "    WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
+                    "    WHEN 'routine' THEN 3 ELSE 4 END ASC, n.notice_id",
+                    (tenant_id, send_clock, SEND_UNKNOWN_SECONDS))
+            elif priority_tier == "priority":
+                cur.execute(
+                    "SELECT n.notice_id FROM spine.notices n "
+                    "WHERE n.tenant_id = %s AND n.state = 'dispatching' "
+                    "AND (n.harm_correction IS TRUE OR n.safety_adjacent IS TRUE "
+                    "     OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) "
+                    "AND NOT EXISTS (SELECT 1 FROM spine.delivery_projections d "
+                    "  WHERE d.tenant_id = n.tenant_id AND d.notice_id = n.notice_id "
+                    "  AND d.updated_at >= %s - make_interval(secs => %s)) "
+                    "ORDER BY COALESCE(n.harm_correction, false) DESC, "
+                    "  (COALESCE(n.safety_adjacent, false) "
+                    "   OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) DESC, "
+                    "  COALESCE(n.safety_adjacent, false) DESC, "
+                    "  CASE n.urgency WHEN 'critical' THEN 0 "
+                    "    WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
+                    "    WHEN 'routine' THEN 3 ELSE 4 END ASC, n.notice_id",
+                    (tenant_id, send_clock, SEND_UNKNOWN_SECONDS))
+            elif priority_tier == "ordinary":
+                cur.execute(
+                    "SELECT n.notice_id FROM spine.notices n "
+                    "WHERE n.tenant_id = %s AND n.state = 'dispatching' "
+                    "AND NOT COALESCE(n.harm_correction, false) "
+                    "AND NOT COALESCE(n.safety_adjacent, false) "
+                    "AND COALESCE(n.urgency, '') NOT IN ('critical', 'urgent') "
+                    "AND NOT EXISTS (SELECT 1 FROM spine.delivery_projections d "
+                    "  WHERE d.tenant_id = n.tenant_id AND d.notice_id = n.notice_id "
+                    "  AND d.updated_at >= %s - make_interval(secs => %s)) "
+                    "ORDER BY COALESCE(n.harm_correction, false) DESC, "
+                    "  (COALESCE(n.safety_adjacent, false) "
+                    "   OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) DESC, "
+                    "  COALESCE(n.safety_adjacent, false) DESC, "
+                    "  CASE n.urgency WHEN 'critical' THEN 0 "
+                    "    WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
+                    "    WHEN 'routine' THEN 3 ELSE 4 END ASC, n.notice_id",
+                    (tenant_id, send_clock, SEND_UNKNOWN_SECONDS))
+            else:
+                cur.execute(
+                    "SELECT n.notice_id FROM spine.notices n "
+                    "WHERE n.tenant_id = %s AND n.state = 'dispatching' "
+                    "AND NOT EXISTS (SELECT 1 FROM spine.delivery_projections d "
+                    "  WHERE d.tenant_id = n.tenant_id AND d.notice_id = n.notice_id "
+                    "  AND d.updated_at >= %s - make_interval(secs => %s)) "
+                    "ORDER BY COALESCE(n.harm_correction, false) DESC, "
+                    "  (COALESCE(n.safety_adjacent, false) "
+                    "   OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) DESC, "
+                    "  COALESCE(n.safety_adjacent, false) DESC, "
+                    "  CASE n.urgency WHEN 'critical' THEN 0 "
+                    "    WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
+                    "    WHEN 'routine' THEN 3 ELSE 4 END ASC, n.notice_id",
+                    (tenant_id, send_clock, SEND_UNKNOWN_SECONDS))
+            raw_rows = cur.fetchall()
+        stranded = []
+        for row in raw_rows:
+            nid = str(row[0])
+            tier = row[1] if len(row) >= 2 else None
+            if defer_lower_tiers is not None and tier in defer_lower_tiers:
+                defer_lower_tiers[tier].append(nid)
+            else:
+                stranded.append(nid)
     fictional_only = _any_fictional_only(
         {"sms": adapter, "email": email_adapter})
     out = {"resumed": 0, "refused": 0}

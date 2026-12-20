@@ -649,8 +649,8 @@ class TestCure945WorkerDispatchAndSend(unittest.TestCase):
         order: list[str] = []
 
         def fake_release(_conn, *, priority_tier=None, exclude_notice_ids=None, **_kw):
-            if priority_tier == "priority":
-                order.append("release:priority")
+            if priority_tier in ("harm_correction", "life_safety"):
+                order.append(f"release:{priority_tier}")
                 return []
             order.append(f"release:{priority_tier}:excl={sorted(exclude_notice_ids or ())}")
             return [{"notice_id": NOTICE_OLD, "accepted": 1}]
@@ -705,7 +705,8 @@ class TestCure945WorkerDispatchAndSend(unittest.TestCase):
         self.assertEqual(
             order,
             [
-                "release:priority",
+                "release:harm_correction",
+                "release:life_safety",
                 f"run_send:{OUTBOX_CRIT}",
                 f"release:ordinary:excl={[NOTICE_CRIT]}",
                 f"run_send:{OUTBOX_ORD}",
@@ -1579,8 +1580,9 @@ class TestCure945WorkerDispatchAndSend(unittest.TestCase):
         )
 
         # (3) [P2-2] `_run_resume_pass` preserves Tier-1 committed counts if Tier 2 raises.
-        def fake_resume_err(_conn, *, priority_tier=None, **_kw):
-            if priority_tier == "harm_correction":
+        def fake_resume_err(_conn, *, priority_tier=None, defer_lower_tiers=None, **_kw):
+            if defer_lower_tiers is not None:
+                defer_lower_tiers["life_safety"].append(NOTICE_OLD)
                 return {"resumed": 2, "refused": 0}
             if priority_tier == "life_safety":
                 raise RuntimeError("tier2 transient")
@@ -1620,6 +1622,255 @@ class TestCure945WorkerDispatchAndSend(unittest.TestCase):
             )
         self.assertEqual(rep["resumed"].get("resumed"), 2, rep["resumed"])
         self.assertIn("RuntimeError: tier2 transient", rep["resumed"].get("error", ""))
+
+    def test_r2_e1a_routine_stranded_never_starves_tier1_or_tier2_queued_when_no_priority_pending(self) -> None:
+        """[Side-Kick R2 Finding 1 P0 — E1A] Even when `tier1_pending` and
+        `tier2_pending` are empty, a Tier-3 `routine` stranded `dispatching`
+        notice MUST NOT resume ahead of Tier-1 (`harm_correction`) or Tier-2
+        (`critical+safety_adjacent`) queued rows."""
+        order: list[str] = []
+
+        def fake_resume_send(_conn, *, notice_id, **_kw):
+            order.append(f"resume_send:{notice_id}")
+            return {"notice_id": notice_id, "accepted": 1}
+
+        def fake_release(_conn, *, priority_tier=None, **_kw):
+            order.append(f"release:{priority_tier}")
+            return []
+
+        def handler(sql, _p):
+            if "FROM spine.notices n" in sql and "dispatching" in sql:
+                return [(NOTICE_OLD, "ordinary")]
+            return []
+
+        se_batch = SimpleNamespace(
+            mode_applied=False, scheduled=(), deferred_ordinary=(), suppressed_duplicates=()
+        )
+        with (
+            mock.patch.object(worker, "_enclosure"),
+            mock.patch.object(worker, "_arm_approved", return_value=0),
+            mock.patch.object(worker, "prioritize_pending_dispatches", return_value=se_batch),
+            mock.patch.object(worker, "_pending_items", return_value=[]),
+            mock.patch.object(worker, "verify_hold_epoch"),
+            mock.patch.object(worker, "check_sendable"),
+            mock.patch.object(worker, "resume_send", side_effect=fake_resume_send),
+            mock.patch.object(worker, "release_deferred", side_effect=fake_release),
+            mock.patch.object(worker, "mark_ambiguous", return_value=0),
+            mock.patch.object(worker, "reconcile_ambiguous", return_value={}),
+            mock.patch.object(worker.ride_back, "send_due", return_value={}),
+        ):
+            worker._dispatch(
+                _SqlConn(handler),
+                tenant_id=T1,
+                adapter=SimpleNamespace(wire="fake"),
+                claimant="worker-945",
+                send_clock=NOW,
+                budget=SendBudget(SEND_BUDGET_SECONDS, clock=_ManualClock()),
+            )
+
+        self.assertEqual(
+            order,
+            [
+                "release:harm_correction",
+                "release:life_safety",
+                f"resume_send:{NOTICE_OLD}",
+                "release:ordinary",
+            ],
+            f"Tier-3 routine stranded notice inverted ahead of Tier-1/Tier-2 queued: {order}",
+        )
+
+    def test_r2_e1b_urgent_stranded_never_starves_tier1_harm_correction_queued(self) -> None:
+        """[Side-Kick R2 Finding 1 P0 — E1B] Even when `tier1_pending` is empty,
+        a Tier-2 `urgent` stranded `dispatching` notice MUST NOT resume ahead of
+        a Tier-1 `harm_correction` queued tail."""
+        for label, pending_items, scheduled in (
+            ("no_priority_pending", [], ()),
+            (
+                "with_tier2_pending",
+                [OUTBOX_NEW],
+                (
+                    SimpleNamespace(
+                        outbox_id=OUTBOX_NEW, notice_id=NOTICE_NEW,
+                        harm_correction=False, safety_adjacent=False, urgency="urgent",
+                    ),
+                ),
+            ),
+        ):
+            with self.subTest(case=label):
+                order: list[str] = []
+
+                def fake_resume_send(_conn, *, notice_id, **_kw):
+                    order.append(f"resume_send:{notice_id}")
+                    return {"notice_id": notice_id, "accepted": 1}
+
+                def fake_release(_conn, *, priority_tier=None, **_kw):
+                    order.append(f"release:{priority_tier}")
+                    return []
+
+                def fake_run_send(_conn, *, outbox_id, **_kw):
+                    order.append(f"run_send:{outbox_id}")
+                    return {"notice_id": NOTICE_NEW, "accepted": 1}
+
+                def handler(sql, _p):
+                    if "FROM spine.notices n" in sql and "dispatching" in sql:
+                        return [(NOTICE_OLD, "life_safety")]
+                    return []
+
+                se_batch = SimpleNamespace(
+                    mode_applied=False, scheduled=scheduled,
+                    deferred_ordinary=(), suppressed_duplicates=(),
+                )
+                with (
+                    mock.patch.object(worker, "_enclosure"),
+                    mock.patch.object(worker, "_arm_approved", return_value=len(pending_items)),
+                    mock.patch.object(worker, "prioritize_pending_dispatches", return_value=se_batch),
+                    mock.patch.object(worker, "_pending_items", return_value=list(pending_items)),
+                    mock.patch.object(worker, "verify_hold_epoch"),
+                    mock.patch.object(worker, "check_sendable"),
+                    mock.patch.object(worker, "resume_send", side_effect=fake_resume_send),
+                    mock.patch.object(worker, "release_deferred", side_effect=fake_release),
+                    mock.patch.object(worker, "run_send", side_effect=fake_run_send),
+                    mock.patch.object(worker, "mark_ambiguous", return_value=0),
+                    mock.patch.object(worker, "reconcile_ambiguous", return_value={}),
+                    mock.patch.object(worker.ride_back, "send_due", return_value={}),
+                ):
+                    worker._dispatch(
+                        _SqlConn(handler),
+                        tenant_id=T1,
+                        adapter=SimpleNamespace(wire="fake"),
+                        claimant="worker-945",
+                        send_clock=NOW,
+                        budget=SendBudget(SEND_BUDGET_SECONDS, clock=_ManualClock()),
+                    )
+
+                self.assertIn("release:harm_correction", order, order)
+                self.assertIn(f"resume_send:{NOTICE_OLD}", order, order)
+                self.assertLess(
+                    order.index("release:harm_correction"),
+                    order.index(f"resume_send:{NOTICE_OLD}"),
+                    f"Tier-2 urgent stranded ran ahead of Tier-1 harm_correction queued: {order}",
+                )
+
+    def test_r2_e2_tx2_pending_tier1_tier2_absent_from_tx1_se_batch_preserves_priority(self) -> None:
+        """[Side-Kick R2 Finding 2 P1 — E2] Tier-1 (`harm_correction`) and Tier-2
+        (`critical+safety_adjacent`) pending notices returned by Tx-2 `_pending_items`
+        (absent from Tx-1 `se_batch.scheduled` due to commit skew or UUID whitespace)
+        MUST NOT be demoted to Tier 3 behind older `routine` queued tails."""
+        # Verify `_pending_items` itself selects all 4 priority metadata columns.
+        conn_p = _SqlConn(
+            lambda sql, _p: [(OUTBOX_HC, True, True, "urgent")] if "FROM spine.outbox" in sql else []
+        )
+        got_rows = worker._pending_items(conn_p, tenant_id=T1)
+        self.assertEqual(got_rows, [(OUTBOX_HC, True, True, "urgent")])
+        pend_sql = [sql for sql, _p in conn_p.executed if "FROM spine.outbox" in sql][0]
+        self.assertIn("COALESCE(n.harm_correction, false)", pend_sql)
+        self.assertIn("COALESCE(n.safety_adjacent, false)", pend_sql)
+        self.assertIn("n.urgency", pend_sql)
+
+        # End-to-end `_dispatch` with EMPTY Tx-1 `se_batch.scheduled` and Tx-2
+        # `_pending_items` carrying Tier-1 HC, Tier-2 critical, Tier-3 routine.
+        order: list[str] = []
+
+        def fake_release(_conn, *, priority_tier=None, **_kw):
+            order.append(f"release:{priority_tier}")
+            return []
+
+        def fake_run_send(_conn, *, outbox_id, **_kw):
+            order.append(f"run_send:{outbox_id}")
+            nid = (
+                NOTICE_HC_NEW if outbox_id == OUTBOX_HC
+                else (NOTICE_CRIT if outbox_id == OUTBOX_CRIT else NOTICE_NEW)
+            )
+            return {"notice_id": nid, "accepted": 1}
+
+        se_empty = SimpleNamespace(
+            mode_applied=False, scheduled=(), deferred_ordinary=(), suppressed_duplicates=()
+        )
+        tx2_pending = [
+            (OUTBOX_HC, True, True, "urgent"),
+            (OUTBOX_CRIT, False, True, "critical"),
+            (OUTBOX_ORD, False, False, "routine"),
+        ]
+        with (
+            mock.patch.object(worker, "_enclosure"),
+            mock.patch.object(worker, "_arm_approved", return_value=3),
+            mock.patch.object(worker, "prioritize_pending_dispatches", return_value=se_empty),
+            mock.patch.object(worker, "_pending_items", return_value=tx2_pending),
+            mock.patch.object(worker, "_resume_stranded", return_value={}),
+            mock.patch.object(worker, "release_deferred", side_effect=fake_release),
+            mock.patch.object(worker, "run_send", side_effect=fake_run_send),
+            mock.patch.object(worker, "mark_ambiguous", return_value=0),
+            mock.patch.object(worker, "reconcile_ambiguous", return_value={}),
+            mock.patch.object(worker.ride_back, "send_due", return_value={}),
+        ):
+            worker._dispatch(
+                _SqlConn(),
+                tenant_id=T1,
+                adapter=SimpleNamespace(wire="fake"),
+                claimant="worker-945",
+                send_clock=NOW,
+                budget=SendBudget(SEND_BUDGET_SECONDS, clock=_ManualClock()),
+            )
+
+        self.assertEqual(
+            order,
+            [
+                "release:harm_correction",
+                f"run_send:{OUTBOX_HC}",
+                "release:life_safety",
+                f"run_send:{OUTBOX_CRIT}",
+                "release:ordinary",
+                f"run_send:{OUTBOX_ORD}",
+            ],
+            f"Tx-2 pending priority notices were demoted below routine tail: {order}",
+        )
+
+    def test_r2_e3_tier1_resume_error_preserves_tier2_resumed_and_refused_counts(self) -> None:
+        """[Side-Kick R2 P2 — E3] If Tier-1 `_resume_stranded` raises, committed
+        `resumed`/`refused` counts from Tier 2 / Tier 3 MUST still be preserved
+        in `report['resumed']` alongside `error`."""
+        def fake_resume(_conn, *, defer_lower_tiers=None, preloaded_notice_ids=None, **_kw):
+            if defer_lower_tiers is not None:
+                defer_lower_tiers["life_safety"].append(NOTICE_OLD)
+                raise RuntimeError("tier1 boom")
+            if preloaded_notice_ids:
+                return {"resumed": 3, "refused": 1}
+            return {}
+
+        se_hc = SimpleNamespace(
+            mode_applied=False,
+            scheduled=(
+                SimpleNamespace(
+                    outbox_id=OUTBOX_HC, notice_id=NOTICE_HC_NEW,
+                    harm_correction=True, safety_adjacent=True, urgency="urgent",
+                ),
+            ),
+            deferred_ordinary=(),
+            suppressed_duplicates=(),
+        )
+        with (
+            mock.patch.object(worker, "_enclosure"),
+            mock.patch.object(worker, "_arm_approved", return_value=1),
+            mock.patch.object(worker, "prioritize_pending_dispatches", return_value=se_hc),
+            mock.patch.object(worker, "_pending_items", return_value=[OUTBOX_HC]),
+            mock.patch.object(worker, "_resume_stranded", side_effect=fake_resume),
+            mock.patch.object(worker, "release_deferred", return_value=[]),
+            mock.patch.object(worker, "run_send", return_value={"notice_id": NOTICE_HC_NEW, "accepted": 1}),
+            mock.patch.object(worker, "mark_ambiguous", return_value=0),
+            mock.patch.object(worker, "reconcile_ambiguous", return_value={}),
+            mock.patch.object(worker.ride_back, "send_due", return_value={}),
+        ):
+            rep = worker._dispatch(
+                _SqlConn(),
+                tenant_id=T1,
+                adapter=SimpleNamespace(wire="fake"),
+                claimant="worker-945",
+                send_clock=NOW,
+                budget=SendBudget(SEND_BUDGET_SECONDS, clock=_ManualClock()),
+            )
+        self.assertEqual(rep["resumed"].get("error"), "RuntimeError: tier1 boom")
+        self.assertEqual(rep["resumed"].get("resumed"), 3, rep["resumed"])
+        self.assertEqual(rep["resumed"].get("refused"), 1, rep["resumed"])
 
 
 class TestCure891MixedDeployReconcile(unittest.TestCase):
