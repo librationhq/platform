@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { useConsoleRead } from './session'
-import { visibleOrFallback } from './visibleText'
+import { hasGenuinelyVisibleGlyph, visibleOrFallback } from './visibleText'
 
 // Wave P (issue 3748 Group 4) — Quiet Cockpit §8.4 Operator Console Health readout.
 // Mirrors `ConsoleHealth` in `packages/spine/api/console_api.py`
 // (`GET /api/console/health`): factual posture only — no health verdict, no
 // invented threshold, zero PII. Mounted collapsed so zero fetches and zero
-// controls appear until expanded. Silently degrades (`return null`) on HTTP
-// 403 for shield seats (Ruling 140 / `_forbid_shield_seat`); always renders
-// amber `.escrefused` + Refresh on 5xx, network rejection, or malformed JSON
-// (DON'T 6). Carries the single F5 `DRAFT, not locked` mark while unseated.
+// controls appear until expanded. Surfaces HTTP 403 and 5xx/network/malformed
+// JSON honestly inside the expanded card via `.escrefused` + Refresh without
+// unmounting `<summary>` or dropping focus (DON'T 6, Ruling 140). Carries the
+// single F5 `DRAFT, not locked` mark while unseated.
+
+export type Seat = { handle: string; display_name?: string }
 
 export type ConsoleHealthSnapshot = {
   db_reachable: boolean
@@ -23,11 +25,9 @@ export type ConsoleHealthSnapshot = {
 }
 
 type HealthState =
-  | { kind: 'idle' }
-  | { kind: 'loading' }
-  | { kind: 'forbidden' }
-  | { kind: 'ready'; data: ConsoleHealthSnapshot }
-  | { kind: 'failed'; message: string }
+  | { kind: 'idle'; seat: string | null }
+  | { kind: 'ready'; seat: string | null; data: ConsoleHealthSnapshot }
+  | { kind: 'failed'; seat: string | null; message: string }
 
 const REQUIRED_KEYS = [
   'db_reachable',
@@ -106,17 +106,23 @@ async function throwRefusal(r: Response, fallback: string): Promise<never> {
   throw new Error(detail || `${fallback} (${r.status})`)
 }
 
-export function ConsoleHealth() {
+export function ConsoleHealth({ seat = null }: { seat?: Seat | null } = {}) {
   const read = useConsoleRead()
+  const seatKey = seat ? seat.handle : null
   const [open, setOpen] = useState(false)
-  const [state, setState] = useState<HealthState>({ kind: 'idle' })
+  const [state, setState] = useState<HealthState>({ kind: 'idle', seat: seatKey })
+  const [loading, setLoading] = useState(false)
   const [refreshSeq, setRefreshSeq] = useState(0)
   const [statusNotice, setStatusNotice] = useState('')
   const reqSeq = useRef(0)
   const unmounted = useRef(false)
+  const prevSeatRef = useRef<string | null>(seatKey)
+  const activeSeatRef = useRef<string | null>(seatKey)
+  activeSeatRef.current = seatKey
   const refreshedByUser = useRef(false)
   const statusRef = useRef<HTMLParagraphElement | null>(null)
   const failedRef = useRef<HTMLParagraphElement | null>(null)
+  const refreshBtnRef = useRef<HTMLButtonElement | null>(null)
 
   useEffect(() => {
     unmounted.current = false
@@ -127,20 +133,25 @@ export function ConsoleHealth() {
   }, [])
 
   useEffect(() => {
+    if (prevSeatRef.current !== seatKey) {
+      prevSeatRef.current = seatKey
+      reqSeq.current += 1
+      refreshedByUser.current = false
+      setStatusNotice('')
+      setState({ kind: 'idle', seat: seatKey })
+      setLoading(false)
+    }
     if (!open) {
       reqSeq.current += 1
+      setLoading(false)
       return
     }
+    const forSeat = seatKey
     const seq = ++reqSeq.current
-    setState({ kind: 'loading' })
+    setLoading(true)
     read('/api/console/health')
       .then(async (r) => {
-        if (unmounted.current || seq !== reqSeq.current) return
-        if (r.status === 403) {
-          refreshedByUser.current = false
-          setState({ kind: 'forbidden' })
-          return
-        }
+        if (unmounted.current || seq !== reqSeq.current || activeSeatRef.current !== forSeat) return
         if (!r.ok) {
           try {
             await throwRefusal(r, 'the console health read failed')
@@ -150,53 +161,66 @@ export function ConsoleHealth() {
           }
         }
         const body: unknown = await r.json().catch(() => null)
-        if (unmounted.current || seq !== reqSeq.current) return
+        if (unmounted.current || seq !== reqSeq.current || activeSeatRef.current !== forSeat) return
         if (!isConsoleHealth(body)) {
           setStatusNotice('')
-          setState({ kind: 'failed', message: 'the console health read answered with an incomplete record' })
+          setState({
+            kind: 'failed',
+            seat: forSeat,
+            message: 'the console health read answered with an incomplete record',
+          })
+          setLoading(false)
           return
         }
         if (refreshedByUser.current) {
           setStatusNotice('Console health refreshed.')
         }
-        setState({ kind: 'ready', data: body })
+        setState({ kind: 'ready', seat: forSeat, data: body })
+        setLoading(false)
       })
       .catch((err: unknown) => {
-        if (unmounted.current || seq !== reqSeq.current) return
+        if (unmounted.current || seq !== reqSeq.current || activeSeatRef.current !== forSeat) return
         const raw = err instanceof Error ? err.message : ''
         setStatusNotice('')
         setState({
           kind: 'failed',
+          seat: forSeat,
           message: visibleOrFallback(raw, 'the console health read failed'),
         })
+        setLoading(false)
       })
     return () => {
       if (reqSeq.current === seq) reqSeq.current += 1
     }
-  }, [open, refreshSeq, read])
+  }, [open, seatKey, refreshSeq, read])
+
+  const matchedState: HealthState = state.seat === seatKey
+    ? state
+    : { kind: 'idle', seat: seatKey }
 
   useEffect(() => {
-    if (!refreshedByUser.current) return
-    if (state.kind !== 'ready' && state.kind !== 'failed') return
+    if (!refreshedByUser.current || loading) return
+    if (matchedState.kind !== 'ready' && matchedState.kind !== 'failed') return
     refreshedByUser.current = false
     const at = document.activeElement
     if (at && at !== document.body) return
-    if (state.kind === 'failed') {
-      failedRef.current?.focus()
+    if (matchedState.kind === 'failed') {
+      if (failedRef.current) failedRef.current.focus()
+      else refreshBtnRef.current?.focus()
+    } else if (statusRef.current && hasGenuinelyVisibleGlyph(statusRef.current.textContent || '')) {
+      statusRef.current.focus()
     } else {
-      statusRef.current?.focus()
+      refreshBtnRef.current?.focus()
     }
-  }, [state])
+  }, [matchedState, loading])
 
   const handleRefresh = useCallback(() => {
+    setStatusNotice('')
     refreshedByUser.current = true
     setRefreshSeq((n) => n + 1)
   }, [])
 
-  if (state.kind === 'forbidden') return null
-
-  const loading = state.kind === 'loading'
-  const data = state.kind === 'ready' ? state.data : null
+  const data = matchedState.kind === 'ready' ? matchedState.data : null
   const spendNotRead = data !== null
     && data.spend_this_month_usd === null
     && data.spend_ceiling_reached === null
@@ -214,7 +238,10 @@ export function ConsoleHealth() {
         open={open}
         onToggle={(ev) => {
           const nextOpen = ev.currentTarget.open
-          if (!nextOpen) setStatusNotice('')
+          if (!nextOpen) {
+            refreshedByUser.current = false
+            setStatusNotice('')
+          }
           setOpen(nextOpen)
         }}
       >
@@ -226,6 +253,7 @@ export function ConsoleHealth() {
               <button
                 type="button"
                 className="quiet"
+                ref={refreshBtnRef}
                 disabled={loading}
                 onClick={handleRefresh}
               >
@@ -235,10 +263,10 @@ export function ConsoleHealth() {
             <p role="status" aria-live="polite" tabIndex={-1} ref={statusRef}>
               {statusNotice}
             </p>
-            {state.kind === 'failed' && (
+            {matchedState.kind === 'failed' && (
               <p className="escrefused" role="status" tabIndex={-1} ref={failedRef}>
                 <b>Console health could not be read</b>
-                {` — ${state.message}`}
+                {` — ${matchedState.message}`}
               </p>
             )}
             {data && (

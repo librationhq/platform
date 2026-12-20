@@ -19,7 +19,7 @@ docket for top-level sources.
 | Source | First landed | Scope |
 |---|---|---|
 | `Appeals.tsx` | 2026-12-13 | Open appeals operator panel (#652, Founder Ruling F3 Phase 3B PR-1). Lists unanswered appeals on this campus, offers hold-and-confirm answer or take-over per `this_seat` permission with typed reason, and carries the single F5 DRAFT mark. |
-| `ConsoleHealth.tsx` | 2026-12-20 | Collapsed Quiet Cockpit §8.4 console health readout (#3748 Group 4, Wave P). Reads `GET /api/console/health` only when expanded, reports factual database/beat/breaker/spend/mind posture with Refresh, silently degrades on 403 shield seats, and carries the single F5 DRAFT mark. |
+| `ConsoleHealth.tsx` | 2026-12-20 | Collapsed Quiet Cockpit §8.4 console health readout (#3748 Group 4, Wave P). Reads `GET /api/console/health` only when expanded, reports factual database/beat/breaker/spend/mind posture with Refresh, surfaces HTTP 403/5xx refusals honestly inside the card without unmounting `<summary>`, and carries the single F5 DRAFT mark. |
 | `Dispatch.tsx` | 2026-08-29 | The council ruled the dispatcher lane and its placement. |
 | `Entry.tsx` | 2026-08-12 | Shared evidence-entry component. A44 row 1 pins the case-room's passed wording. A44 F-A records the drawn L382 wording and the open reporter-withholding question. |
 | `Holds.tsx` | 2026-08-30 | Last-mile duties. Ruling 267 seated the texted overlay's W-1 through W-8 on 2026-10-13. PANEL-SITTING-1 asks about adding their pin. |
@@ -27,7 +27,7 @@ docket for top-level sources.
 | `Ledger.tsx` | 2026-08-12 | Sealed-record read under §5.7, with mapped words held under R8. |
 | `RecordRequests.tsx` | 2026-11-26 | Record request queue for the campus shield officer and named backup. Its acts include individual answers, officer-only passes to an active backup with a reason, and flood closure with or without a bulk answer for eligible marked requests. |
 | `SeriousEvent.tsx` | 2026-12-14 | Bounded serious-event mode posture readout and approver activate/renew/stand-down controls inside the send-posture rail card. |
-| `StaleTasks.tsx` | 2026-12-20 | Collapsed campus-wide stale tasks panel (#3748 Group 4, Wave P). Reads `GET /api/console/stale` only when expanded, directs `task_id: null` (`appeal_unanswered`) rows to Appeals without a resolve form, wires hardened 900ms hold-and-confirm `POST /api/console/stale/{task_id}/resolve` with typed reason for task rows, silently degrades on 403 shield seats, and carries the single F5 DRAFT mark. |
+| `StaleTasks.tsx` | 2026-12-20 | Collapsed campus-wide stale tasks panel (#3748 Group 4, Wave P). Reads `GET /api/console/stale` only when expanded, directs `task_id: null` (`appeal_unanswered`) rows to Appeals without a resolve form, wires hardened 900ms hold-and-confirm `POST /api/console/stale/{task_id}/resolve` with typed reason for task rows, surfaces HTTP 403/5xx refusals honestly inside the card without showing operational forms, and carries the single F5 DRAFT mark. |
 | `Storm.tsx` | 2026-08-28 | Queue screen locked on 2026-08-11. The screen lock preceded sentence sittings. |
 | `lexicon.ts` | 2026-08-13 | Maps console vocabulary to ruled sentences. |
 | `reason.ts` | 2026-08-19 | Checks whether an operator's reason has a visible character. |

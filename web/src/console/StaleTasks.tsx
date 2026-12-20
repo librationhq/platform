@@ -1,22 +1,23 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import type { PointerEvent as ReactPointerEvent } from 'react'
 
 import { hasVisibleCharacter } from './reason'
 import {
   authEpochOf, tagAuthError, useAct, useActed, useConsoleRead, useDraft,
   useInFlight, useRefusal,
 } from './session'
-import { visibleOrFallback } from './visibleText'
+import { hasGenuinelyVisibleGlyph, visibleOrFallback } from './visibleText'
 
 // Wave P (issue 3748 Group 4) — Campus-Wide Stale Tasks panel.
 // Mirrors `GET /api/console/stale` (`packages/spine/escalation.py::read_stale_tasks`)
 // and paired `POST /api/console/stale/{task_id}/resolve` (`console_api.py`).
 // Mounted collapsed so zero fetches and zero form controls appear until
-// expanded. Silently degrades (`return null`) on HTTP 403 for shield seats
-// (Ruling 140 / `_forbid_shield_seat`); always renders amber `.escrefused` +
-// Refresh on 5xx, network rejection, or malformed JSON (DON'T 6).
-// Rows with `task_id === null` (e.g. `kind === "appeal_unanswered"`) render
-// factual guidance pointing to the Open appeals panel with NO resolve form or
-// hold button. Carries the single F5 `DRAFT, not locked` mark while unseated.
+// expanded. Surfaces HTTP 403 and 5xx/network/malformed JSON honestly inside
+// the expanded card via `.escrefused` + Refresh while withholding operational
+// rows and acts (DON'T 6, Ruling 140). Rows with `task_id === null` (e.g.
+// `kind === "appeal_unanswered"`) render factual guidance pointing to the Open
+// appeals panel with NO resolve form or hold button. Carries the single F5
+// `DRAFT, not locked` mark while unseated.
 
 export type Seat = { handle: string; display_name?: string }
 
@@ -33,11 +34,11 @@ export type StaleTaskRow = {
 type StaleListing = { tasks: StaleTaskRow[] }
 
 type StaleState =
-  | { kind: 'idle' }
-  | { kind: 'loading' }
-  | { kind: 'forbidden' }
-  | { kind: 'ready'; data: StaleListing }
-  | { kind: 'failed'; message: string }
+  | { kind: 'idle'; seat: string | null }
+  | { kind: 'ready'; seat: string | null; data: StaleListing }
+  | { kind: 'failed'; seat: string | null; message: string }
+
+type MutationToken = { seat: string | null; gen: number }
 
 /** THE HOLD'S DURATION (§7.5): equal to `--dur-hold-sign` and every sibling's
  *  `HOLD_MS`; `test_console_design.py` holds them all equal to the token. */
@@ -124,6 +125,22 @@ const staleRowIds = (taskId: string) => ({
   act: `stale-task-act-${taskId}`,
 })
 
+function pointerIdOf(ev: { pointerId?: number }): number {
+  return typeof ev.pointerId === 'number' ? ev.pointerId : 0
+}
+
+function isSecondaryPointer(ev: ReactPointerEvent<HTMLButtonElement>): boolean {
+  const isSyntheticDefault = ev.isTrusted === false
+    && !ev.pointerType
+    && (!ev.pointerId || ev.pointerId === 0)
+  return ev.button !== 0
+    || (ev.isPrimary === false && !isSyntheticDefault)
+    || ev.ctrlKey
+    || ev.altKey
+    || ev.metaKey
+    || ev.shiftKey
+}
+
 async function throwRefusal(r: Response, fallback: string): Promise<never> {
   const parsed = await r.json().catch(() => null)
   const detail = typeof parsed?.detail === 'string'
@@ -142,6 +159,7 @@ async function postResolve(
   payload: { reason: string },
   fallback: string,
   answer: (r: Response) => Response,
+  onStatus?: (status: number) => void,
 ): Promise<void> {
   const r = answer(await fetch(url, {
     method: 'POST',
@@ -149,6 +167,7 @@ async function postResolve(
     body: JSON.stringify(payload),
   }))
   if (!r.ok) {
+    onStatus?.(r.status)
     try {
       await throwRefusal(r, fallback)
     } catch (err) {
@@ -161,14 +180,15 @@ async function postResolve(
 }
 
 /** Hardened hold + Issue 961 accessible confirm-step ceremony:
- *  - `onContextMenu={cancelHold}` + modifier-key guards on Space and Enter
+ *  - `onContextMenu={cancelHold}` + modifier-key guards on Space, Enter, Click
+ *  - Space key-repeat `preventDefault` + Firefox Space-keyup click drain
+ *  - Primary-pointer & `pointerId`-isolated tracking with capture-phase window
+ *    release (`Order A`/`Order B`), off-window `blur`/`visibilitychange`, and
+ *    dragged-off `pointerLeave` cleanup (zero extra `setTimeout`s)
  *  - Serialized `\u0000`-delimited `draftKey` cancellation (issue 3095)
  *  - Separate `sending` from `ready` so `.confirmstep` stays mounted mid-flight
  *    with Cancel/Escape/blur blocked; focus returns to hold button on 409/422
- *    and moves to top `<p role="status" tabIndex={-1}>` on 2xx
- *  - Time-bounded `SUPPRESS_CLICK_MS = 450` timestamp guard (zero extra
- *    `setTimeout`s) set on pointer commit & aborted pointer hold, cleared on
- *    fresh `pointerDown` and unmount. */
+ *    (including Safari `<input>` focus loss) and moves to top status on 2xx. */
 function HoldToSign({
   ready,
   sending,
@@ -199,7 +219,12 @@ function HoldToSign({
   sendingRef.current = busy
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const holdSource = useRef<'pointer' | 'key' | null>(null)
+  const activePointerIdRef = useRef<number | null>(null)
+  const committedPointerIdRef = useRef<number | null>(null)
+  const keyHoldActiveRef = useRef(false)
+  const keyHoldCommittedRef = useRef(false)
   const suppressClickUntil = useRef<number>(0)
+  const windowCleanupRef = useRef<(() => void) | null>(null)
   const readyRef = useRef(ready)
   readyRef.current = ready
   const onCommitRef = useRef(onCommit)
@@ -208,6 +233,13 @@ function HoldToSign({
   const control = useRef<HTMLButtonElement | null>(null)
   const stepRef = useRef<HTMLDivElement | null>(null)
   const returnFocus = useRef(false)
+
+  const detachWindowListeners = useCallback(() => {
+    if (windowCleanupRef.current) {
+      windowCleanupRef.current()
+      windowCleanupRef.current = null
+    }
+  }, [])
 
   const stop = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current)
@@ -219,15 +251,102 @@ function HoldToSign({
   const cancelHold = useCallback(() => {
     const wasPointerHold = holdSource.current === 'pointer' && timer.current !== null
     stop()
+    activePointerIdRef.current = null
+    if (committedPointerIdRef.current === null) {
+      detachWindowListeners()
+    }
     if (wasPointerHold) {
       suppressClickUntil.current = Date.now() + SUPPRESS_CLICK_MS
     }
-  }, [stop])
+  }, [stop, detachWindowListeners])
+
+  const handleCommittedRelease = useCallback((releasedOnControl: boolean) => {
+    committedPointerIdRef.current = null
+    detachWindowListeners()
+    const isBusyOrDisabled = inFlight.current
+      || sendingRef.current
+      || Boolean(control.current?.disabled)
+    if (isBusyOrDisabled || !releasedOnControl) {
+      // Order A (released while disabled/busy) or off-button release:
+      // browser synthesizes no click, so clear suppression immediately.
+      suppressClickUntil.current = 0
+    } else {
+      // Order B (released on re-enabled button after commit settled):
+      // arm suppression at release time so trailing compat click is drained.
+      suppressClickUntil.current = Date.now() + SUPPRESS_CLICK_MS
+    }
+  }, [detachWindowListeners])
+
+  const attachWindowListeners = useCallback(() => {
+    detachWindowListeners()
+    const onWinPointerUp = (ev: PointerEvent) => {
+      const pid = pointerIdOf(ev)
+      if (activePointerIdRef.current !== null) {
+        if (pid !== activePointerIdRef.current) return
+        activePointerIdRef.current = null
+        if (committedPointerIdRef.current === null) detachWindowListeners()
+        stop()
+        return
+      }
+      if (committedPointerIdRef.current !== null) {
+        if (pid !== committedPointerIdRef.current) return
+        const targetNode = ev.target instanceof Node ? ev.target : null
+        const onControl = targetNode !== null
+          && control.current !== null
+          && control.current.contains(targetNode)
+        handleCommittedRelease(onControl)
+      }
+    }
+    const onWinPointerCancel = (ev: PointerEvent) => {
+      const pid = pointerIdOf(ev)
+      if (activePointerIdRef.current !== null) {
+        if (pid !== activePointerIdRef.current) return
+        cancelHold()
+        return
+      }
+      if (committedPointerIdRef.current !== null) {
+        if (pid !== committedPointerIdRef.current) return
+        committedPointerIdRef.current = null
+        detachWindowListeners()
+        suppressClickUntil.current = 0
+      }
+    }
+    const onOffWindow = () => {
+      keyHoldActiveRef.current = false
+      keyHoldCommittedRef.current = false
+      if (activePointerIdRef.current !== null) {
+        cancelHold()
+      }
+      if (committedPointerIdRef.current !== null) {
+        committedPointerIdRef.current = null
+        detachWindowListeners()
+        suppressClickUntil.current = 0
+      }
+    }
+    const onVisibilityChange = () => {
+      if (document.hidden) onOffWindow()
+    }
+    window.addEventListener('pointerup', onWinPointerUp, true)
+    window.addEventListener('pointercancel', onWinPointerCancel, true)
+    window.addEventListener('blur', onOffWindow)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    windowCleanupRef.current = () => {
+      window.removeEventListener('pointerup', onWinPointerUp, true)
+      window.removeEventListener('pointercancel', onWinPointerCancel, true)
+      window.removeEventListener('blur', onOffWindow)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [detachWindowListeners, stop, cancelHold, handleCommittedRelease])
 
   useEffect(() => () => {
+    detachWindowListeners()
+    activePointerIdRef.current = null
+    committedPointerIdRef.current = null
+    keyHoldActiveRef.current = false
+    keyHoldCommittedRef.current = false
     suppressClickUntil.current = 0
     stop()
-  }, [stop])
+  }, [stop, detachWindowListeners])
 
   useEffect(() => {
     if (!ready) {
@@ -290,6 +409,7 @@ function HoldToSign({
     const atBefore = document.activeElement
     const hadFocusBefore = atBefore === control.current
       || Boolean(stepRef.current?.contains(atBefore))
+      || Boolean(control.current?.closest('.escact')?.contains(atBefore))
     inFlight.current = true
     setLocalSending(true)
     let accepted = false
@@ -319,9 +439,18 @@ function HoldToSign({
 
   const commit = () => {
     const source = holdSource.current
+    const pid = activePointerIdRef.current
+    activePointerIdRef.current = null
     stop()
-    if (!readyRef.current || inFlight.current || sendingRef.current) return
+    if (!readyRef.current || inFlight.current || sendingRef.current) {
+      if (committedPointerIdRef.current === null) detachWindowListeners()
+      return
+    }
     if (source === 'pointer') {
+      committedPointerIdRef.current = pid !== null ? pid : 0
+      suppressClickUntil.current = Date.now() + SUPPRESS_CLICK_MS
+    } else if (source === 'key' && keyHoldActiveRef.current) {
+      keyHoldCommittedRef.current = true
       suppressClickUntil.current = Date.now() + SUPPRESS_CLICK_MS
     }
     void send(false)
@@ -361,15 +490,77 @@ function HoldToSign({
         aria-labelledby={`${named.name} ${named.act}`}
         aria-describedby={`${named.description} ${weightId}`}
         onPointerDown={(ev) => {
-          if (ev.button !== 0) return
+          if (isSecondaryPointer(ev)) return
+          if (timer.current !== null || activePointerIdRef.current !== null) return
+          committedPointerIdRef.current = null
           suppressClickUntil.current = 0
+          detachWindowListeners()
+          if (!readyRef.current || inFlight.current || sendingRef.current) return
+          activePointerIdRef.current = pointerIdOf(ev)
+          attachWindowListeners()
           start('pointer')
         }}
-        onPointerUp={stop}
-        onPointerLeave={cancelHold}
-        onPointerCancel={cancelHold}
-        onContextMenu={cancelHold}
-        onClick={() => {
+        onPointerUp={(ev) => {
+          const pid = pointerIdOf(ev)
+          if (activePointerIdRef.current !== null) {
+            if (pid !== activePointerIdRef.current) return
+            activePointerIdRef.current = null
+            if (committedPointerIdRef.current === null) detachWindowListeners()
+            stop()
+            return
+          }
+          if (committedPointerIdRef.current !== null) {
+            if (pid !== committedPointerIdRef.current) return
+            handleCommittedRelease(true)
+          }
+        }}
+        onPointerLeave={(ev) => {
+          const pid = pointerIdOf(ev)
+          if (activePointerIdRef.current !== null) {
+            if (pid !== activePointerIdRef.current) return
+            cancelHold()
+            return
+          }
+          if (committedPointerIdRef.current !== null) {
+            if (pid !== committedPointerIdRef.current) return
+            committedPointerIdRef.current = null
+            detachWindowListeners()
+            suppressClickUntil.current = 0
+          }
+        }}
+        onPointerCancel={(ev) => {
+          const pid = pointerIdOf(ev)
+          if (activePointerIdRef.current !== null) {
+            if (pid !== activePointerIdRef.current) return
+            cancelHold()
+            return
+          }
+          if (committedPointerIdRef.current !== null) {
+            if (pid !== committedPointerIdRef.current) return
+            committedPointerIdRef.current = null
+            detachWindowListeners()
+            suppressClickUntil.current = 0
+          }
+        }}
+        onContextMenu={() => {
+          if (activePointerIdRef.current !== null) {
+            cancelHold()
+            return
+          }
+          if (committedPointerIdRef.current !== null) {
+            committedPointerIdRef.current = null
+            detachWindowListeners()
+            suppressClickUntil.current = 0
+            return
+          }
+          cancelHold()
+        }}
+        onClick={(ev) => {
+          if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return
+          if (committedPointerIdRef.current !== null) {
+            committedPointerIdRef.current = null
+            detachWindowListeners()
+          }
           if (suppressClickUntil.current > 0) {
             const suppressed = Date.now() <= suppressClickUntil.current
             suppressClickUntil.current = 0
@@ -383,13 +574,32 @@ function HoldToSign({
             ev.preventDefault()
             if (!ev.repeat) openStep()
           }
-          if (ev.key === ' ' && !ev.repeat && noMod) {
+          if (ev.key === ' ' && noMod) {
             ev.preventDefault()
-            start('key')
+            if (!ev.repeat) {
+              keyHoldActiveRef.current = true
+              keyHoldCommittedRef.current = false
+              start('key')
+            }
           }
         }}
-        onKeyUp={(ev) => { if (ev.key === ' ') stop() }}
-        onBlur={cancelHold}
+        onKeyUp={(ev) => {
+          if (ev.key === ' ') {
+            ev.preventDefault()
+            const wasCommitted = keyHoldCommittedRef.current
+            keyHoldActiveRef.current = false
+            keyHoldCommittedRef.current = false
+            stop()
+            if (wasCommitted) {
+              suppressClickUntil.current = Date.now() + SUPPRESS_CLICK_MS
+            }
+          }
+        }}
+        onBlur={() => {
+          keyHoldActiveRef.current = false
+          keyHoldCommittedRef.current = false
+          cancelHold()
+        }}
       >
         {label}
         <small>{small}</small>
@@ -452,14 +662,16 @@ function ResolveStaleAct({
   onMutationStart,
   onMutationEnd,
   onResolved,
+  onForbidden,
 }: {
   taskId: string
   seat: Seat
   nameIds: string
   metaId: string
-  onMutationStart: () => void
-  onMutationEnd: () => void
-  onResolved: (taskId: string, message: string) => void
+  onMutationStart: () => MutationToken
+  onMutationEnd: (token: MutationToken) => void
+  onResolved: (token: MutationToken, taskId: string, message: string) => void
+  onForbidden: (token: MutationToken, message: string) => void
 }) {
   const url = `/api/console/stale/${encodeURIComponent(taskId)}/resolve`
   const [reason, setReason] = useDraft(`stale:resolve:${taskId}`)
@@ -471,23 +683,28 @@ function ResolveStaleAct({
 
   async function submit(): Promise<boolean> {
     setRefused(null)
-    onMutationStart()
+    const token = onMutationStart()
+    let status = 0
     try {
       await postResolve(
         `/api/console/stale/${encodeURIComponent(taskId)}/resolve`,
         { reason },
         'the stale task resolution was refused',
         answer,
+        (s) => { status = s },
       )
-      onResolved(taskId, `Stale clock ${taskId} resolved.`)
+      onResolved(token, taskId, `Stale clock ${taskId} resolved.`)
       return true
     } catch (err) {
       const raw = err instanceof Error ? err.message : ''
       const msg = visibleOrFallback(raw, 'the stale task resolution was refused')
       setRefused(msg, authEpochOf(err))
+      if (status === 403) {
+        onForbidden(token, msg)
+      }
       return false
     } finally {
-      onMutationEnd()
+      onMutationEnd(token)
     }
   }
 
@@ -577,13 +794,15 @@ function ResolvableStaleRow({
   onMutationStart,
   onMutationEnd,
   onResolved,
+  onForbidden,
 }: {
   row: StaleTaskRow
   taskId: string
   seat: Seat | null
-  onMutationStart: () => void
-  onMutationEnd: () => void
-  onResolved: (taskId: string, message: string) => void
+  onMutationStart: () => MutationToken
+  onMutationEnd: (token: MutationToken) => void
+  onResolved: (token: MutationToken, taskId: string, message: string) => void
+  onForbidden: (token: MutationToken, message: string) => void
 }) {
   const ids = staleRowIds(taskId)
   const nameIds = `${ids.who} ${ids.id}`
@@ -592,7 +811,7 @@ function ResolvableStaleRow({
     <article className="esc">
       <div className="esckick">
         {row.kind === 'handoff_unconfirmed'
-          ? 'open clock · handoff unconfirmed past cadence'
+          ? 'open clock · handoff went unconfirmed past cadence'
           : 'open clock · stale task'}
       </div>
       <div className="escwho" id={ids.who}>{row.kind}</div>
@@ -616,6 +835,7 @@ function ResolvableStaleRow({
           onMutationStart={onMutationStart}
           onMutationEnd={onMutationEnd}
           onResolved={onResolved}
+          onForbidden={onForbidden}
         />
       ) : (
         <p className="unsigned">Sign in to answer this clock.</p>
@@ -626,18 +846,29 @@ function ResolvableStaleRow({
 
 export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
   const read = useConsoleRead()
+  const seatKey = seat ? seat.handle : null
   const [acted, markActed] = useActed('stale-tasks')
   const [open, setOpen] = useState(false)
-  const [state, setState] = useState<StaleState>({ kind: 'idle' })
+  const [state, setState] = useState<StaleState>({ kind: 'idle', seat: seatKey })
+  const [loading, setLoading] = useState(false)
   const [refreshSeq, setRefreshSeq] = useState(0)
   const [statusNotice, setStatusNotice] = useState('')
+  const [panelRefusal, setPanelRefusal] = useState<string | null>(null)
   const [activeMutations, setActiveMutations] = useState(0)
   const reqSeq = useRef(0)
   const unmounted = useRef(false)
-  const focusTargetRef = useRef<'none' | 'status' | 'refresh'>('none')
+  const prevSeatRef = useRef<string | null>(seatKey)
+  const activeSeatRef = useRef<string | null>(seatKey)
+  activeSeatRef.current = seatKey
+  const sessionGenRef = useRef(0)
+  const activeMutationsRef = useRef(0)
+  const pendingReReadRef = useRef(false)
+  const focusTargetRef = useRef<'none' | 'status' | 'refresh' | 'refusal'>('none')
   const sectionRef = useRef<HTMLElement | null>(null)
   const statusRef = useRef<HTMLParagraphElement | null>(null)
   const failedRef = useRef<HTMLParagraphElement | null>(null)
+  const panelRefusalRef = useRef<HTMLParagraphElement | null>(null)
+  const refreshBtnRef = useRef<HTMLButtonElement | null>(null)
 
   useEffect(() => {
     unmounted.current = false
@@ -648,18 +879,36 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
   }, [])
 
   useEffect(() => {
+    if (prevSeatRef.current !== seatKey) {
+      prevSeatRef.current = seatKey
+      sessionGenRef.current += 1
+      reqSeq.current += 1
+      activeMutationsRef.current = 0
+      pendingReReadRef.current = false
+      focusTargetRef.current = 'none'
+      setActiveMutations(0)
+      setStatusNotice('')
+      setPanelRefusal(null)
+      setState({ kind: 'idle', seat: seatKey })
+      setLoading(false)
+    }
     if (!open) {
       reqSeq.current += 1
+      setLoading(false)
       return
     }
+    const forSeat = seatKey
+    const forGen = sessionGenRef.current
     const seq = ++reqSeq.current
-    setState({ kind: 'loading' })
+    setLoading(true)
     read('/api/console/stale')
       .then(async (r) => {
-        if (unmounted.current || seq !== reqSeq.current) return
-        if (r.status === 403) {
-          focusTargetRef.current = 'none'
-          setState({ kind: 'forbidden' })
+        if (
+          unmounted.current
+          || seq !== reqSeq.current
+          || activeSeatRef.current !== forSeat
+          || sessionGenRef.current !== forGen
+        ) {
           return
         }
         if (!r.ok) {
@@ -671,68 +920,146 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
           }
         }
         const body: unknown = await r.json().catch(() => null)
-        if (unmounted.current || seq !== reqSeq.current) return
-        if (!isStaleListing(body)) {
-          setState({ kind: 'failed', message: 'the stale tasks read answered with an incomplete record' })
+        if (
+          unmounted.current
+          || seq !== reqSeq.current
+          || activeSeatRef.current !== forSeat
+          || sessionGenRef.current !== forGen
+        ) {
           return
         }
-        setState({ kind: 'ready', data: body })
+        if (!isStaleListing(body)) {
+          setState({
+            kind: 'failed',
+            seat: forSeat,
+            message: 'the stale tasks read answered with an incomplete record',
+          })
+          setLoading(false)
+          return
+        }
+        if (focusTargetRef.current === 'refresh') {
+          setStatusNotice('Stale tasks refreshed.')
+        }
+        setState({ kind: 'ready', seat: forSeat, data: body })
+        setLoading(false)
       })
       .catch((err: unknown) => {
-        if (unmounted.current || seq !== reqSeq.current) return
+        if (
+          unmounted.current
+          || seq !== reqSeq.current
+          || activeSeatRef.current !== forSeat
+          || sessionGenRef.current !== forGen
+        ) {
+          return
+        }
         const raw = err instanceof Error ? err.message : ''
         setState({
           kind: 'failed',
+          seat: forSeat,
           message: visibleOrFallback(raw, 'the stale tasks read failed'),
         })
+        setLoading(false)
       })
     return () => {
       if (reqSeq.current === seq) reqSeq.current += 1
     }
-  }, [open, acted, refreshSeq, read])
+  }, [open, seatKey, acted, refreshSeq, read])
+
+  const matchedState: StaleState = state.seat === seatKey
+    ? state
+    : { kind: 'idle', seat: seatKey }
 
   useEffect(() => {
     const target = focusTargetRef.current
-    if (target === 'none') return
-    if (state.kind !== 'ready' && state.kind !== 'failed') return
+    if (target === 'none' || loading) return
+    if (matchedState.kind !== 'ready' && matchedState.kind !== 'failed') return
     focusTargetRef.current = 'none'
     const at = document.activeElement
     const insideOrLost = !at || at === document.body || Boolean(sectionRef.current?.contains(at))
     if (!insideOrLost) return
-    if (target === 'status') {
-      statusRef.current?.focus()
-    } else if (state.kind === 'failed') {
-      failedRef.current?.focus()
+    if (target === 'refusal') {
+      if (panelRefusalRef.current) panelRefusalRef.current.focus()
+      else if (failedRef.current) failedRef.current.focus()
+      else refreshBtnRef.current?.focus()
+    } else if (matchedState.kind === 'failed') {
+      if (failedRef.current) failedRef.current.focus()
+      else refreshBtnRef.current?.focus()
+    } else if (statusRef.current && hasGenuinelyVisibleGlyph(statusRef.current.textContent || '')) {
+      statusRef.current.focus()
     } else {
-      statusRef.current?.focus()
+      refreshBtnRef.current?.focus()
     }
-  }, [state])
+  }, [matchedState, loading])
 
-  const handleMutationStart = useCallback(() => {
-    setActiveMutations((n) => n + 1)
+  const handleMutationStart = useCallback((): MutationToken => {
+    const token: MutationToken = { seat: activeSeatRef.current, gen: sessionGenRef.current }
+    activeMutationsRef.current += 1
+    setActiveMutations(activeMutationsRef.current)
+    return token
   }, [])
 
-  const handleMutationEnd = useCallback(() => {
-    setActiveMutations((n) => Math.max(0, n - 1))
-  }, [])
-
-  const handleResolved = useCallback((_taskId: string, message: string) => {
-    setStatusNotice(message)
-    focusTargetRef.current = 'status'
-    markActed()
+  const handleMutationEnd = useCallback((token: MutationToken) => {
+    if (
+      unmounted.current
+      || token.seat !== activeSeatRef.current
+      || token.gen !== sessionGenRef.current
+    ) {
+      return
+    }
+    activeMutationsRef.current = Math.max(0, activeMutationsRef.current - 1)
+    setActiveMutations(activeMutationsRef.current)
+    if (activeMutationsRef.current === 0 && pendingReReadRef.current) {
+      pendingReReadRef.current = false
+      markActed()
+    }
   }, [markActed])
 
+  const handleResolved = useCallback((token: MutationToken, taskId: string, message: string) => {
+    if (
+      unmounted.current
+      || token.seat !== activeSeatRef.current
+      || token.gen !== sessionGenRef.current
+    ) {
+      return
+    }
+    setPanelRefusal(null)
+    setStatusNotice(message)
+    setState((prev) => {
+      if (prev.kind !== 'ready' || prev.seat !== token.seat) return prev
+      return {
+        kind: 'ready',
+        seat: prev.seat,
+        data: { tasks: prev.data.tasks.filter((row) => row.task_id !== taskId) },
+      }
+    })
+    focusTargetRef.current = 'status'
+    pendingReReadRef.current = true
+  }, [])
+
+  const handleForbidden = useCallback((token: MutationToken, message: string) => {
+    if (
+      unmounted.current
+      || token.seat !== activeSeatRef.current
+      || token.gen !== sessionGenRef.current
+    ) {
+      return
+    }
+    setPanelRefusal(message)
+    focusTargetRef.current = 'refusal'
+    pendingReReadRef.current = true
+  }, [])
+
   const handleRefresh = useCallback(() => {
-    if (activeMutations > 0) return
+    if (activeMutationsRef.current > 0) return
     setStatusNotice('')
+    setPanelRefusal(null)
     focusTargetRef.current = 'refresh'
     setRefreshSeq((n) => n + 1)
-  }, [activeMutations])
+  }, [])
 
-  if (state.kind === 'forbidden') return null
-
-  const loading = state.kind === 'loading'
-  const tasks = state.kind === 'ready' ? state.data.tasks : null
+  const tasks = matchedState.kind === 'ready' ? matchedState.data.tasks : null
+  const showPanelRefusal = panelRefusal !== null
+    && (matchedState.kind !== 'failed' || !matchedState.message.includes(panelRefusal))
 
   return (
     <section className="holds" aria-label="Campus-wide stale tasks" ref={sectionRef}>
@@ -741,7 +1068,11 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
         open={open}
         onToggle={(ev) => {
           const nextOpen = ev.currentTarget.open
-          if (!nextOpen) setStatusNotice('')
+          if (!nextOpen) {
+            setStatusNotice('')
+            setPanelRefusal(null)
+            focusTargetRef.current = 'none'
+          }
           setOpen(nextOpen)
         }}
       >
@@ -753,6 +1084,7 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
               <button
                 type="button"
                 className="quiet"
+                ref={refreshBtnRef}
                 disabled={loading || activeMutations > 0}
                 onClick={handleRefresh}
               >
@@ -762,10 +1094,15 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
             <p role="status" aria-live="polite" tabIndex={-1} ref={statusRef}>
               {statusNotice}
             </p>
-            {state.kind === 'failed' && (
+            {showPanelRefusal && (
+              <p className="escrefused" role="status" tabIndex={-1} ref={panelRefusalRef}>
+                {panelRefusal}
+              </p>
+            )}
+            {matchedState.kind === 'failed' && (
               <p className="escrefused" role="status" tabIndex={-1} ref={failedRef}>
                 <b>Stale tasks could not be read</b>
-                {` — ${state.message}`}
+                {` — ${matchedState.message}`}
               </p>
             )}
             {tasks !== null && tasks.length === 0 && (
@@ -786,6 +1123,7 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
                       onMutationStart={handleMutationStart}
                       onMutationEnd={handleMutationEnd}
                       onResolved={handleResolved}
+                      onForbidden={handleForbidden}
                     />
                   ) : (
                     <NonResolvableStaleRow

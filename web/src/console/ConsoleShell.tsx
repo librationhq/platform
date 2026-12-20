@@ -1596,7 +1596,7 @@ export function ConsoleShell() {
             <Appeals seat={who} />
           </SessionRead>}
           {reading && <SessionRead session={seat}>
-            <ConsoleHealth />
+            <ConsoleHealth seat={who} />
             <StaleTasks seat={who} />
           </SessionRead>}
           {seat.at === 'out' && <SignIn onSignedIn={onSignedIn} ended={seat.ended} />}
