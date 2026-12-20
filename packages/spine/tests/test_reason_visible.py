@@ -184,11 +184,54 @@ const fs = require('node:fs')
 const ts = require('./node_modules/typescript')
 
 const DISABLEABLE_TAGS = new Set(['button', 'input', 'select', 'textarea'])
+const DISABLED_BLOCKED_EVENTS = new Set([
+  'onClick', 'onClickCapture',
+  'onDoubleClick', 'onDoubleClickCapture',
+  'onAuxClick', 'onAuxClickCapture',
+  'onMouseDown', 'onMouseDownCapture',
+  'onMouseUp', 'onMouseUpCapture',
+  'onPointerDown', 'onPointerDownCapture',
+  'onPointerUp', 'onPointerUpCapture',
+  'onTouchStart', 'onTouchStartCapture',
+  'onTouchEnd', 'onTouchEndCapture',
+  'onKeyDown', 'onKeyDownCapture',
+  'onKeyUp', 'onKeyUpCapture',
+  'onKeyPress', 'onKeyPressCapture',
+  'onSubmit', 'onSubmitCapture',
+  'onChange', 'onChangeCapture',
+  'onInput', 'onInputCapture',
+])
 const DIRECT_NETWORK_CALLEES = new Set(['fetch', 'XMLHttpRequest', 'axios'])
 const NETWORK_GLOBAL_OWNERS = new Set(['window', 'globalThis', 'self'])
 const AXIOS_METHODS = new Set(['request', 'get', 'delete', 'head', 'options', 'post', 'put', 'patch'])
 const SAFE_RENDER_HOOKS = ['useRef', 'useCallback']
 const TIMER_SCHEDULERS = new Set(['setTimeout', 'setInterval', 'requestAnimationFrame'])
+const FORBIDDEN_DYNAMIC_NAMES = new Set(['eval', 'Function', 'createElement', 'cloneElement'])
+const FORBIDDEN_DOM_METHODS = new Set(['removeAttribute', 'setAttribute', 'toggleAttribute'])
+const FORBIDDEN_META_METHODS = new Set(['defineProperty', 'defineProperties', 'assign'])
+const FORBIDDEN_REFLECT_METHODS = new Set(['set', 'defineProperty', 'deleteProperty', 'apply', 'construct'])
+
+function literalStringValue(node) {
+  node = unwrapExpr(node)
+  if (!node) return null
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text
+  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+    const left = literalStringValue(node.left)
+    const right = literalStringValue(node.right)
+    if (left !== null && right !== null) return left + right
+  }
+  return null
+}
+
+function tagRootSymbol(tag, refSymbol) {
+  if (ts.isIdentifier(tag)) return refSymbol(tag)
+  if (ts.isPropertyAccessExpression(tag)) {
+    let cur = tag
+    while (ts.isPropertyAccessExpression(cur)) cur = cur.expression
+    if (ts.isIdentifier(cur)) return refSymbol(cur)
+  }
+  return undefined
+}
 
 function isTimerScheduleCall(node, refSymbol) {
   node = unwrapExpr(node)
@@ -375,31 +418,35 @@ function localNames(component) {
   return names
 }
 
-function localConstants(component, names, assigned, symbolAt) {
+function localConstants(component, names, assigned, fileAssigned, symbolAt) {
   // Direct const declarations only. Another declaration of the same name or
-  // any assignment anywhere in the component makes this binding non-constant.
+  // any assignment anywhere in the file makes this binding non-constant.
   const constants = new Map()
+  if (!ts.isBlock(component.body)) return constants
   for (const statement of component.body.statements) {
     if (!ts.isVariableStatement(statement) || !(statement.declarationList.flags & ts.NodeFlags.Const)) continue
     for (const declaration of statement.declarationList.declarations) {
       if (ts.isIdentifier(declaration.name) && names.get(declaration.name.text) === 1
           && declaration.initializer) {
         const sym = symbolAt(declaration.name)
-        if (sym && !assigned.has(sym)) constants.set(sym, declaration.initializer)
+        if (sym && !assigned.has(sym) && !fileAssigned.has(sym)) {
+          constants.set(sym, declaration.initializer)
+        }
       }
     }
   }
   return constants
 }
 
-function localFunctions(component, names, assigned, symbolAt) {
+function localFunctions(component, names, assigned, fileAssigned, symbolAt) {
   // Direct local function declarations and stable const arrow/function bindings
   // inside a component body, used to trace handler runtime guards.
   const fns = new Map()
+  if (!ts.isBlock(component.body)) return fns
   for (const statement of component.body.statements) {
     if (ts.isFunctionDeclaration(statement) && statement.name && statement.body) {
       const sym = symbolAt(statement.name)
-      if (sym && names.get(statement.name.text) === 1 && !assigned.has(sym)) {
+      if (sym && names.get(statement.name.text) === 1 && !assigned.has(sym) && !fileAssigned.has(sym)) {
         fns.set(sym, statement)
       }
     } else if (ts.isVariableStatement(statement) && (statement.declarationList.flags & ts.NodeFlags.Const)) {
@@ -407,7 +454,7 @@ function localFunctions(component, names, assigned, symbolAt) {
         if (!ts.isIdentifier(decl.name) || !decl.initializer) continue
         if (names.get(decl.name.text) !== 1) continue
         const sym = symbolAt(decl.name)
-        if (!sym || assigned.has(sym)) continue
+        if (!sym || assigned.has(sym) || fileAssigned.has(sym)) continue
         let init = unwrapExpr(decl.initializer)
         if (ts.isCallExpression(init) && !init.questionDotToken && init.arguments.length >= 1) {
           const callee = unwrapExpr(init.expression)
@@ -438,14 +485,19 @@ function namedImport(node, symbolAt, module, name) {
     && clause.parent.moduleSpecifier.text === module
 }
 
-function isReactImport(node, symbolAt, name) {
-  if (namedImport(node, symbolAt, 'react', name)) return true
-  if (!ts.isPropertyAccessExpression(node) || node.name.text !== name) return false
-  const declarations = symbolAt(node.expression)?.declarations
+function isReactNamespaceOrDefault(node, symbolAt) {
+  if (!ts.isIdentifier(node)) return false
+  const declarations = symbolAt(node)?.declarations
   if (declarations?.length !== 1) return false
   const declaration = declarations[0]
   const clause = ts.isNamespaceImport(declaration) ? declaration.parent : declaration
   return ts.isImportClause(clause) && !clause.isTypeOnly && clause.parent.moduleSpecifier.text === 'react'
+}
+
+function isReactImport(node, symbolAt, name) {
+  if (namedImport(node, symbolAt, 'react', name)) return true
+  if (!ts.isPropertyAccessExpression(node) || node.name.text !== name) return false
+  return isReactNamespaceOrDefault(node.expression, symbolAt)
 }
 
 function reactMemo(node, symbolAt) {
@@ -490,7 +542,7 @@ function condition(node, scope) {
   return ['atom', node.getText(), null]
 }
 
-function parameterProps(component, names, assigned, symbolAt) {
+function parameterProps(component, names, assigned, fileAssigned, symbolAt) {
   const stableProps = new Map()
   const allPropBindings = new Map()
   let propsObjectSymbol = null
@@ -518,12 +570,16 @@ function parameterProps(component, names, assigned, symbolAt) {
       collectBindingSymbols(field.name, bound, symbolAt)
       for (const sym of bound) allPropBindings.set(sym, propName)
     }
-    // Only a non-defaulted, single-declaration, never-reassigned destructured
-    // prop is guaranteed equal to the caller's passed prop expression.
-    if (!field.initializer && ts.isIdentifier(property) && ts.isIdentifier(field.name)
+    // Only a non-defaulted (neither outer parameter default nor field default),
+    // single-declaration, never-reassigned destructured prop is guaranteed
+    // equal to the caller's passed prop expression.
+    if (!parameter.initializer && !field.initializer
+        && ts.isIdentifier(property) && ts.isIdentifier(field.name)
         && names.get(field.name.text) === 1) {
       const symbol = symbolAt(field.name)
-      if (symbol && !assigned.has(symbol)) stableProps.set(symbol, property.text)
+      if (symbol && !assigned.has(symbol) && !fileAssigned.has(symbol)) {
+        stableProps.set(symbol, property.text)
+      }
     }
   }
   return { stableProps, allPropBindings, propsObjectSymbol, restPropsSymbol }
@@ -550,37 +606,25 @@ function isReasonHook(value) {
     && ts.isIdentifier(value.expression) && ['useState', 'useDraft'].includes(value.expression.text)
 }
 
-function isDirectNetworkCall(node) {
-  if (ts.isNewExpression(node)) {
-    const expr = unwrapExpr(node.expression)
-    if (ts.isIdentifier(expr) && expr.text === 'XMLHttpRequest') return true
-    if (ts.isPropertyAccessExpression(expr) && expr.name.text === 'XMLHttpRequest'
-        && ts.isIdentifier(expr.expression) && NETWORK_GLOBAL_OWNERS.has(expr.expression.text)) return true
-    if (ts.isElementAccessExpression(expr) && ts.isIdentifier(expr.expression)
-        && NETWORK_GLOBAL_OWNERS.has(expr.expression.text)) {
-      const arg = unwrapExpr(expr.argumentExpression)
-      if (arg && (ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg))
-          && arg.text === 'XMLHttpRequest') return true
-    }
-    return false
+function isDirectNetworkRef(node) {
+  if (ts.isIdentifier(node) && isValueReadIdentifier(node)) {
+    if (DIRECT_NETWORK_CALLEES.has(node.text)) return true
   }
-  if (!ts.isCallExpression(node)) return false
-  const expr = unwrapExpr(node.expression)
-  if (!expr) return false
-  if (ts.isIdentifier(expr) && DIRECT_NETWORK_CALLEES.has(expr.text)) return true
-  if (ts.isPropertyAccessExpression(expr)) {
-    const prop = expr.name.text
-    const base = unwrapExpr(expr.expression)
-    if (prop === 'fetch' && base && ts.isIdentifier(base) && NETWORK_GLOBAL_OWNERS.has(base.text)) return true
-    if (prop === 'sendBeacon') return true
+  if (ts.isBindingElement(node)) {
+    const prop = node.propertyName ?? node.name
+    const name = ts.isIdentifier(prop) ? prop.text : literalStringValue(prop)
+    if (name && (DIRECT_NETWORK_CALLEES.has(name) || name === 'sendBeacon')) return true
+  }
+  if (ts.isPropertyAccessExpression(node)) {
+    const prop = node.name.text
+    if (prop === 'fetch' || prop === 'XMLHttpRequest' || prop === 'sendBeacon') return true
+    const base = unwrapExpr(node.expression)
     if (base && ts.isIdentifier(base) && base.text === 'axios' && AXIOS_METHODS.has(prop)) return true
   }
-  if (ts.isElementAccessExpression(expr)) {
-    const arg = unwrapExpr(expr.argumentExpression)
-    const prop = arg && (ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg)) ? arg.text : null
-    const base = unwrapExpr(expr.expression)
-    if (prop === 'fetch' && base && ts.isIdentifier(base) && NETWORK_GLOBAL_OWNERS.has(base.text)) return true
-    if (prop === 'sendBeacon') return true
+  if (ts.isElementAccessExpression(node)) {
+    const prop = literalStringValue(node.argumentExpression)
+    if (prop === 'fetch' || prop === 'XMLHttpRequest' || prop === 'sendBeacon') return true
+    const base = unwrapExpr(node.expression)
     if (base && ts.isIdentifier(base) && base.text === 'axios' && prop && AXIOS_METHODS.has(prop)) return true
   }
   return false
@@ -613,37 +657,60 @@ function hasReasonProperty(objLit) {
 }
 
 function findFileNetworkFns(source, symbolAt, refSymbol) {
-  const topFns = new Map()
+  // Inspect EVERY top-level symbol initializer (functions, classes, object
+  // literals, factories, `memo`/`forwardRef` wrappers) plus any file-level
+  // assignments into top-level symbols so no network wrapper hides from the
+  // commit-reachability scan.
+  const topSources = new Map()
+  const addSource = (sym, node) => {
+    if (!sym || !node) return
+    let list = topSources.get(sym)
+    if (!list) { list = []; topSources.set(sym, list) }
+    list.push(node)
+  }
   for (const stmt of source.statements) {
-    if (ts.isFunctionDeclaration(stmt) && stmt.name && stmt.body) {
-      const sym = symbolAt(stmt.name)
-      if (sym) topFns.set(sym, stmt.body)
+    if (ts.isFunctionDeclaration(stmt) && stmt.name) {
+      addSource(symbolAt(stmt.name), stmt)
+    } else if (ts.isClassDeclaration(stmt) && stmt.name) {
+      addSource(symbolAt(stmt.name), stmt)
     } else if (ts.isVariableStatement(stmt)) {
       for (const decl of stmt.declarationList.declarations) {
-        if (!ts.isIdentifier(decl.name) || !decl.initializer) continue
-        const init = unwrapExpr(decl.initializer)
-        if (init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init))) {
-          const sym = symbolAt(decl.name)
-          if (sym) topFns.set(sym, init.body)
+        const bound = new Set()
+        collectBindingSymbols(decl.name, bound, symbolAt)
+        for (const sym of bound) {
+          if (!topSources.has(sym)) topSources.set(sym, [])
+          if (decl.initializer) addSource(sym, decl.initializer)
         }
       }
     }
   }
+  visitValue(source, node => {
+    if (ts.isBinaryExpression(node) && isAssignmentOperator(node.operatorToken.kind)) {
+      const targets = new Set()
+      collectWriteTargets(node.left, targets, refSymbol, true)
+      for (const sym of targets) {
+        if (topSources.has(sym)) addSource(sym, node.right)
+      }
+    }
+  })
   const networkFns = new Set()
   let changed = true
   while (changed) {
     changed = false
-    for (const [sym, body] of topFns) {
+    for (const [sym, nodes] of topSources) {
       if (networkFns.has(sym)) continue
       let reaches = false
-      visitValue(body, node => {
-        if (reaches) return false
-        if (isDirectNetworkCall(node)) { reaches = true; return false }
-        if (ts.isIdentifier(node) && isValueReadIdentifier(node)) {
-          const s = refSymbol(node)
-          if (s && networkFns.has(s)) { reaches = true; return false }
-        }
-      })
+      for (const root of nodes) {
+        if (reaches) break
+        visitValue(root, node => {
+          if (reaches) return false
+          if (isDirectNetworkRef(node)) { reaches = true; return false }
+          if (ts.isIdentifier(node) && isValueReadIdentifier(node)) {
+            const s = refSymbol(node)
+            if (s && networkFns.has(s)) { reaches = true; return false }
+          }
+        })
+      }
       if (reaches) {
         networkFns.add(sym)
         changed = true
@@ -665,7 +732,7 @@ function alwaysExits(stmt) {
   return false
 }
 
-function isFalseBooleanUseState(decl, names, assigned, symbolAt) {
+function isFalseBooleanUseState(decl, names, assigned, fileAssigned, symbolAt) {
   if (!ts.isVariableDeclaration(decl) || !ts.isArrayBindingPattern(decl.name) || !decl.initializer) return null
   const [flagEl, setterEl] = decl.name.elements
   if (!flagEl || !ts.isBindingElement(flagEl) || !ts.isIdentifier(flagEl.name)) return null
@@ -673,7 +740,8 @@ function isFalseBooleanUseState(decl, names, assigned, symbolAt) {
   if (names.get(flagEl.name.text) !== 1 || names.get(setterEl.name.text) !== 1) return null
   const flagSym = symbolAt(flagEl.name)
   const setterSym = symbolAt(setterEl.name)
-  if (!flagSym || !setterSym || assigned.has(flagSym) || assigned.has(setterSym)) return null
+  if (!flagSym || !setterSym || assigned.has(flagSym) || assigned.has(setterSym)
+      || fileAssigned.has(flagSym) || fileAssigned.has(setterSym)) return null
   const init = unwrapExpr(decl.initializer)
   if (!init || !ts.isCallExpression(init) || init.questionDotToken || init.arguments.length !== 1) return null
   const callee = unwrapExpr(init.expression)
@@ -683,22 +751,107 @@ function isFalseBooleanUseState(decl, names, assigned, symbolAt) {
   return { flagSym, setterSym, flagName: flagEl.name.text }
 }
 
-function checkForbiddenDynamicConstructs(component, filename) {
-  visitValue(component.body, node => {
-    if (ts.isCallExpression(node)) {
-      const callee = unwrapExpr(node.expression)
-      if (callee && ts.isIdentifier(callee) && ['eval', 'createElement', 'cloneElement'].includes(callee.text)) {
-        throw new Error(`${filename}: unreadable dynamic call ${callee.text}() in component`)
+function isDisabledPropertyTarget(expr) {
+  expr = unwrapExpr(expr)
+  if (!expr) return false
+  if (ts.isPropertyAccessExpression(expr) && expr.name.text === 'disabled') return true
+  if (ts.isElementAccessExpression(expr) && literalStringValue(expr.argumentExpression) === 'disabled') return true
+  return false
+}
+
+function hasDisabledWriteTarget(target) {
+  target = unwrapExpr(target)
+  if (!target) return false
+  if (isDisabledPropertyTarget(target)) return true
+  if (ts.isObjectLiteralExpression(target)) {
+    return target.properties.some(prop => {
+      if (ts.isPropertyAssignment(prop)) return hasDisabledWriteTarget(prop.initializer)
+      if (ts.isSpreadAssignment(prop)) return hasDisabledWriteTarget(prop.expression)
+      return false
+    })
+  }
+  if (ts.isArrayLiteralExpression(target)) {
+    return target.elements.some(elem => {
+      if (ts.isOmittedExpression(elem)) return false
+      if (ts.isSpreadElement(elem)) return hasDisabledWriteTarget(elem.expression)
+      return hasDisabledWriteTarget(elem)
+    })
+  }
+  if (ts.isBinaryExpression(target) && target.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+    return hasDisabledWriteTarget(target.left)
+  }
+  return false
+}
+
+function checkForbiddenDynamicConstructs(root, filename, symbolAt) {
+  visitValue(root, node => {
+    if (ts.isImportSpecifier(node) && !node.isTypeOnly) {
+      const orig = (node.propertyName ?? node.name).text
+      if (orig === 'createElement' || orig === 'cloneElement') {
+        throw new Error(`${filename}: unreadable dynamic import ${orig}`)
       }
-      if (callee && ts.isPropertyAccessExpression(callee)
-          && ['createElement', 'cloneElement'].includes(callee.name.text)) {
-        throw new Error(`${filename}: unreadable dynamic call ${callee.getText()}() in component`)
+    } else if (ts.isBindingElement(node)) {
+      const prop = node.propertyName ?? node.name
+      const name = ts.isIdentifier(prop) ? prop.text : literalStringValue(prop)
+      if (name && (FORBIDDEN_DYNAMIC_NAMES.has(name) || FORBIDDEN_DOM_METHODS.has(name)
+          || FORBIDDEN_META_METHODS.has(name))) {
+        throw new Error(`${filename}: unreadable dynamic destructuring of ${name}`)
       }
-    } else if (ts.isNewExpression(node)) {
-      const callee = unwrapExpr(node.expression)
-      if (callee && ts.isIdentifier(callee) && callee.text === 'Function') {
-        throw new Error(`${filename}: unreadable dynamic Function() constructor in component`)
+    } else if (ts.isIdentifier(node) && isValueReadIdentifier(node)) {
+      if (FORBIDDEN_DYNAMIC_NAMES.has(node.text)) {
+        throw new Error(`${filename}: unreadable dynamic reference ${node.text}`)
       }
+      if ((NETWORK_GLOBAL_OWNERS.has(node.text) || node.text === 'navigator'
+          || isReactNamespaceOrDefault(node, symbolAt))
+          && !(node.parent && ts.isPropertyAccessExpression(node.parent) && node.parent.expression === node)
+          && !(node.parent && ts.isElementAccessExpression(node.parent) && node.parent.expression === node)) {
+        throw new Error(`${filename}: unreadable dynamic global/React value alias ${node.text}`)
+      }
+    } else if (ts.isCallExpression(node) && ts.isElementAccessExpression(unwrapExpr(node.expression))) {
+      throw new Error(`${filename}: unreadable dynamic bracket call ${node.expression.getText()}()`)
+    } else if (ts.isPropertyAccessExpression(node)) {
+      const prop = node.name.text
+      const base = unwrapExpr(node.expression)
+      if (FORBIDDEN_DYNAMIC_NAMES.has(prop)) {
+        throw new Error(`${filename}: unreadable dynamic access ${node.getText()}`)
+      }
+      if (FORBIDDEN_DOM_METHODS.has(prop)) {
+        throw new Error(`${filename}: unreadable DOM attribute mutation ${node.getText()}`)
+      }
+      if (FORBIDDEN_META_METHODS.has(prop)) {
+        throw new Error(`${filename}: unreadable dynamic property definition ${node.getText()}`)
+      }
+      if (base && ts.isIdentifier(base) && base.text === 'Reflect' && FORBIDDEN_REFLECT_METHODS.has(prop)) {
+        throw new Error(`${filename}: unreadable dynamic Reflect mutation ${node.getText()}`)
+      }
+    } else if (ts.isElementAccessExpression(node)) {
+      const key = literalStringValue(node.argumentExpression)
+      const base = unwrapExpr(node.expression)
+      if (key !== null) {
+        if (FORBIDDEN_DYNAMIC_NAMES.has(key)) {
+          throw new Error(`${filename}: unreadable dynamic access ${node.getText()}`)
+        }
+        if (FORBIDDEN_DOM_METHODS.has(key)) {
+          throw new Error(`${filename}: unreadable DOM attribute mutation ${node.getText()}`)
+        }
+        if (FORBIDDEN_META_METHODS.has(key)) {
+          throw new Error(`${filename}: unreadable dynamic property definition ${node.getText()}`)
+        }
+        if (base && ts.isIdentifier(base) && base.text === 'Reflect' && FORBIDDEN_REFLECT_METHODS.has(key)) {
+          throw new Error(`${filename}: unreadable dynamic Reflect mutation ${node.getText()}`)
+        }
+      } else if (base && ts.isIdentifier(base)
+          && (NETWORK_GLOBAL_OWNERS.has(base.text) || base.text === 'navigator'
+              || base.text === 'Object' || base.text === 'Reflect'
+              || isReactNamespaceOrDefault(base, symbolAt))) {
+        throw new Error(`${filename}: unreadable dynamic bracket access ${node.getText()}`)
+      }
+    } else if (ts.isBinaryExpression(node) && isAssignmentOperator(node.operatorToken.kind)) {
+      if (hasDisabledWriteTarget(node.left)) {
+        throw new Error(`${filename}: unreadable DOM disabled mutation ${node.getText()}`)
+      }
+    } else if (ts.isDeleteExpression(node) && isDisabledPropertyTarget(node.expression)) {
+      throw new Error(`${filename}: unreadable DOM disabled deletion ${node.getText()}`)
     }
   })
 }
@@ -706,10 +859,11 @@ function checkForbiddenDynamicConstructs(component, filename) {
 function collectJsxItems(body) {
   // Walk all JSX elements inside `body` (including inside nested helpers and
   // `.map(...)` callbacks), recording enclosing positive/negative render
-  // conditions. Named nested helper functions start with clean guards so an
-  // unrelated outer guard never shields a helper component.
+  // conditions. Nested functions NEVER inherit enclosing guards or `seqGuards`
+  // (closing hoisted `FunctionDeclaration` and JSX IIFE guard spoofing).
   const items = []
   const nonJsxExprs = []
+  const jsxIifesAndDecls = []
 
   function walkBlock(statements, guards, inJsxContext) {
     const seqGuards = [...guards]
@@ -751,12 +905,17 @@ function collectJsxItems(body) {
       walk(node.right, [...guards, { expr: node.left, negated: true }], inJsxContext)
       return
     }
+    if (ts.isCallExpression(node) && inJsxContext) {
+      const callee = unwrapExpr(node.expression)
+      if (callee && (ts.isArrowFunction(callee) || ts.isFunctionExpression(callee))) {
+        jsxIifesAndDecls.push(node)
+      }
+    }
     if (ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node) || ts.isArrowFunction(node)) {
-      // Keep enclosing render guards only for inline callbacks inside JSX
-      // (such as `{ready && items.map(() => <button ... />)}`); reset them
-      // for standalone function declarations / variable-bound helpers.
-      const nextGuards = inJsxContext ? guards : []
-      if (node.body) walk(node.body, nextGuards, inJsxContext)
+      if (ts.isFunctionDeclaration(node) && inJsxContext) {
+        jsxIifesAndDecls.push(node)
+      }
+      if (node.body) walk(node.body, [], inJsxContext)
       return
     }
     if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) {
@@ -827,7 +986,7 @@ function collectJsxItems(body) {
   }
 
   walk(body, [], false)
-  return { items, nonJsxExprs }
+  return { items, nonJsxExprs, jsxIifesAndDecls }
 }
 
 function panelArming(filename, text) {
@@ -846,6 +1005,7 @@ function panelArming(filename, text) {
   }).getTypeChecker()
   const symbolAt = node => checker.getSymbolAtLocation(node)
   const refSymbol = makeRefSymbol(checker)
+  checkForbiddenDynamicConstructs(source, filename, symbolAt)
   const fileAssigned = assignedSymbols(source, refSymbol)
   const fileNetworkFns = findFileNetworkFns(source, symbolAt, refSymbol)
   const predicate = node => ts.isIdentifier(node)
@@ -854,12 +1014,12 @@ function panelArming(filename, text) {
   const components = new Map()
   const childComponents = new Map()
   function registerComponent(name, node, stable = true) {
-    if (!node.body || !ts.isBlock(node.body)) return
+    if (!node.body) return
     const names = localNames(node)
     const assigned = assignedSymbols(node, refSymbol)
-    const propInfo = parameterProps(node, names, assigned, symbolAt)
-    const constants = localConstants(node, names, assigned, symbolAt)
-    const fns = localFunctions(node, names, assigned, symbolAt)
+    const propInfo = parameterProps(node, names, assigned, fileAssigned, symbolAt)
+    const constants = localConstants(node, names, assigned, fileAssigned, symbolAt)
+    const fns = localFunctions(node, names, assigned, fileAssigned, symbolAt)
     const symbol = name && symbolAt(name)
     const info = {
       name: name?.text ?? '<default function>',
@@ -879,12 +1039,13 @@ function panelArming(filename, text) {
     } else if (ts.isVariableStatement(statement)) {
       for (const declaration of statement.declarationList.declarations) {
         if (!ts.isIdentifier(declaration.name) || !declaration.initializer) continue
-        let value = declaration.initializer
-        if (ts.isCallExpression(value) && !value.questionDotToken
-            && value.arguments.length && reactMemo(value.expression, symbolAt)) {
-          value = value.arguments[0]
+        let value = unwrapExpr(declaration.initializer)
+        if (value && ts.isCallExpression(value) && !value.questionDotToken
+            && value.arguments.length === 1 && !ts.isSpreadElement(value.arguments[0])
+            && reactMemo(value.expression, symbolAt)) {
+          value = unwrapExpr(value.arguments[0])
         }
-        if (ts.isArrowFunction(value) || ts.isFunctionExpression(value)) {
+        if (value && (ts.isArrowFunction(value) || ts.isFunctionExpression(value))) {
           registerComponent(declaration.name, value, !!(statement.declarationList.flags & ts.NodeFlags.Const))
         }
       }
@@ -913,11 +1074,19 @@ function panelArming(filename, text) {
     return decls.every(d => d.getStart() >= compNode.getStart() && d.end <= compNode.end)
   }
 
+  function isImmutableOuterConst(sym) {
+    const decls = sym?.declarations
+    if (!decls || decls.length === 0) return false
+    return decls.every(d => ts.isVariableDeclaration(d)
+      && ts.isVariableDeclarationList(d.parent)
+      && Boolean(d.parent.flags & ts.NodeFlags.Const))
+  }
+
   function hasDirectNetworkSinkIn(compInfo) {
     let found = false
     visitValue(compInfo.node.body, n => {
       if (found) return false
-      if (isDirectNetworkCall(n)) { found = true; return false }
+      if (isDirectNetworkRef(n)) { found = true; return false }
       if (ts.isIdentifier(n) && isValueReadIdentifier(n)) {
         const s = refSymbol(n)
         if (s && fileNetworkFns.has(s)) { found = true; return false }
@@ -929,7 +1098,7 @@ function panelArming(filename, text) {
   function analyzeComponent(compInfo, ctx) {
     const { node, names, assigned, constants, fns, stableProps, allPropBindings,
             propsObjectSymbol, restPropsSymbol } = compInfo
-    checkForbiddenDynamicConstructs(node, filename)
+    const bodyStatements = ts.isBlock(node.body) ? node.body.statements : []
 
     // Scope for evaluating condition trees in this component.
     const evalScope = {
@@ -954,26 +1123,123 @@ function panelArming(filename, text) {
           const propName = stableProps.get(sym)
           return ctx.parentEvalArgument(ctx.safeProps.get(propName))
         }
-        if (assigned.has(sym)) return null
+        if (assigned.has(sym) || fileAssigned.has(sym)) return null
         const subject = read.text === 'reason' ? compInfo.reason
           : checker.resolveName(read.text, node.body, ts.SymbolFlags.Value, false)
-        return sym === subject ? read.text : null
+        if (sym !== subject) return null
+        if (read.text !== 'reason' && !isDeclaredInside(sym, node) && !isImmutableOuterConst(sym)) {
+          return null
+        }
+        return read.text
       },
       predicate,
     }
     const evalCondition = expr => condition(expr, evalScope)
     const evalArgument = expr => evalScope.argument(expr)
 
-    // 1. Identify direct commit sinks and propagate committing symbols to
-    //    fixed point within this component.
+    // Track local `const r = useRef(...)` symbols that are allowed as safe
+    // passive RefObject targets on `ref={r}` attributes.
+    const localRefSymbols = new Set()
+    for (const stmt of bodyStatements) {
+      if (!ts.isVariableStatement(stmt) || !(stmt.declarationList.flags & ts.NodeFlags.Const)) continue
+      for (const decl of stmt.declarationList.declarations) {
+        if (!ts.isIdentifier(decl.name) || !decl.initializer) continue
+        if (names.get(decl.name.text) !== 1) continue
+        const sym = symbolAt(decl.name)
+        if (!sym || assigned.has(sym) || fileAssigned.has(sym)) continue
+        const init = unwrapExpr(decl.initializer)
+        if (init && ts.isCallExpression(init) && !init.questionDotToken
+            && isReactImport(unwrapExpr(init.expression), symbolAt, 'useRef')) {
+          localRefSymbols.add(sym)
+        }
+      }
+    }
+
+    function hasUnsafeRefAttr(item) {
+      for (const attr of item.allAttrs) {
+        if (attr.name !== 'ref') continue
+        const u = attr.expr && unwrapExpr(attr.expr)
+        if (!(u && ts.isIdentifier(u) && localRefSymbols.has(refSymbol(u)))) return true
+      }
+      return false
+    }
+
+    // 1. Identify direct commit sinks and propagate reason-tainted and
+    //    committing symbols to fixed point within this component.
     const directSinks = new Set()
     const reasonPayloads = new Set()
     const propParamSyms = new Set(allPropBindings.keys())
     if (propsObjectSymbol) propParamSyms.add(propsObjectSymbol)
     if (restPropsSymbol) propParamSyms.add(restPropsSymbol)
 
+    const reasonTainted = new Set()
+    if (ctx.isRoot && compInfo.reason) {
+      reasonTainted.add(compInfo.reason)
+    } else if (!ctx.isRoot) {
+      for (const [sym, propName] of allPropBindings) {
+        if (ctx.reasonTaintedPropNames.has(propName) || ctx.hasReasonSpread) {
+          reasonTainted.add(sym)
+        }
+      }
+      if (propsObjectSymbol && (ctx.reasonTaintedPropNames.size > 0 || ctx.hasReasonSpread)) {
+        reasonTainted.add(propsObjectSymbol)
+      }
+      if (restPropsSymbol) {
+        const destructuredNames = new Set(allPropBindings.values())
+        const restHasReason = ctx.hasReasonSpread
+          || [...ctx.reasonTaintedPropNames].some(p => !destructuredNames.has(p))
+        if (restHasReason) reasonTainted.add(restPropsSymbol)
+      }
+    }
+
+    function nodeReadsReason(root, stopAtJsx = true) {
+      let found = false
+      visitValue(root, n => {
+        if (found) return false
+        if (ts.isCallExpression(n) && predicate(unwrapExpr(n.expression))) return false
+        if (ts.isIdentifier(n) && isValueReadIdentifier(n)) {
+          const sym = refSymbol(n)
+          if (sym && reasonTainted.has(sym)) { found = true; return false }
+        }
+      }, stopAtJsx)
+      return found
+    }
+
+    let rChanged = true
+    while (rChanged) {
+      rChanged = false
+      visitValue(node.body, n => {
+        if (ts.isFunctionDeclaration(n) && n.name && n.body) {
+          const sym = symbolAt(n.name)
+          if (sym && !reasonTainted.has(sym) && nodeReadsReason(n.body, true)) {
+            reasonTainted.add(sym); rChanged = true
+          }
+        } else if (ts.isClassDeclaration(n) && n.name) {
+          const sym = symbolAt(n.name)
+          if (sym && !reasonTainted.has(sym) && nodeReadsReason(n, true)) {
+            reasonTainted.add(sym); rChanged = true
+          }
+        } else if (ts.isVariableDeclaration(n) && n.initializer && nodeReadsReason(n.initializer, true)) {
+          const bound = new Set()
+          collectBindingSymbols(n.name, bound, symbolAt)
+          for (const sym of bound) {
+            if (!reasonTainted.has(sym)) { reasonTainted.add(sym); rChanged = true }
+          }
+        } else if (ts.isBinaryExpression(n) && isAssignmentOperator(n.operatorToken.kind)
+            && nodeReadsReason(n.right, true)) {
+          const targets = new Set()
+          collectWriteTargets(n.left, targets, refSymbol, true)
+          for (const sym of targets) {
+            if (isDeclaredInside(sym, node) && !reasonTainted.has(sym)) {
+              reasonTainted.add(sym); rChanged = true
+            }
+          }
+        }
+      })
+    }
+
     visitValue(node.body, n => {
-      if (isDirectNetworkCall(n)) {
+      if (isDirectNetworkRef(n)) {
         directSinks.add(n)
       } else if (ts.isIdentifier(n) && isValueReadIdentifier(n)) {
         const sym = refSymbol(n)
@@ -985,7 +1251,8 @@ function panelArming(filename, text) {
     })
 
     // Track variables holding `{ reason }` payloads (e.g. `const payload = { reason }`)
-    // and non-serializer calls receiving a reason payload or prop-callback calls receiving `reason`.
+    // and non-serializer calls receiving a reason payload or prop-callback calls
+    // receiving any `reason`-tainted value (including computed keys & templates).
     if (ctx.isRoot) {
       let pChanged = true
       while (pChanged) {
@@ -1011,37 +1278,39 @@ function panelArming(filename, text) {
           }
         })
       }
-      visitValue(node.body, n => {
-        if (!ts.isCallExpression(n) || isJsonStringifyCall(n, refSymbol)) return
-        const callee = unwrapExpr(n.expression)
-        let isPropCall = false
-        if (callee && ts.isIdentifier(callee)) {
-          const s = refSymbol(callee)
-          if (s && propParamSyms.has(s)) isPropCall = true
-        } else if (callee && (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee))) {
-          let base = unwrapExpr(callee.expression)
-          while (base && (ts.isPropertyAccessExpression(base) || ts.isElementAccessExpression(base))) {
-            base = unwrapExpr(base.expression)
-          }
-          if (base && ts.isIdentifier(base) && propParamSyms.has(refSymbol(base))) isPropCall = true
+    }
+
+    visitValue(node.body, n => {
+      if (!ts.isCallExpression(n) || isJsonStringifyCall(n, refSymbol)) return
+      const callee = unwrapExpr(n.expression)
+      if (predicate(callee) || isSafeRenderHook(callee, symbolAt)) return
+      let isPropCall = false
+      if (callee && ts.isIdentifier(callee)) {
+        const s = refSymbol(callee)
+        if (s && propParamSyms.has(s)) isPropCall = true
+      } else if (callee && (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee))) {
+        let base = unwrapExpr(callee.expression)
+        while (base && (ts.isPropertyAccessExpression(base) || ts.isElementAccessExpression(base))) {
+          base = unwrapExpr(base.expression)
         }
-        for (const arg of n.arguments) {
-          let carriesPayload = false
-          let carriesReason = false
+        if (base && ts.isIdentifier(base) && propParamSyms.has(refSymbol(base))) isPropCall = true
+      }
+      for (const arg of n.arguments) {
+        let carriesPayload = false
+        if (ctx.isRoot) {
           visitValue(arg, sub => {
             if (hasReasonProperty(sub)) carriesPayload = true
             if (ts.isIdentifier(sub) && isValueReadIdentifier(sub)) {
               const s = refSymbol(sub)
               if (s && reasonPayloads.has(s)) carriesPayload = true
-              if (s && s === compInfo.reason) carriesReason = true
             }
           }, true)
-          if (carriesPayload || (isPropCall && carriesReason)) {
-            directSinks.add(n)
-          }
         }
-      })
-    }
+        if (carriesPayload || (isPropCall && nodeReadsReason(arg, true))) {
+          directSinks.add(n)
+        }
+      }
+    })
 
     const committingSymbols = new Set()
     if (!ctx.isRoot) {
@@ -1082,6 +1351,12 @@ function panelArming(filename, text) {
         if (ts.isFunctionDeclaration(n) && n.name && n.body) {
           const sym = symbolAt(n.name)
           if (sym && !committingSymbols.has(sym) && nodeCanCommit(n.body, true)) {
+            committingSymbols.add(sym)
+            changed = true
+          }
+        } else if (ts.isClassDeclaration(n) && n.name) {
+          const sym = symbolAt(n.name)
+          if (sym && !committingSymbols.has(sym) && nodeCanCommit(n, true)) {
             committingSymbols.add(sym)
             changed = true
           }
@@ -1141,17 +1416,15 @@ function panelArming(filename, text) {
     }
 
     // 2. Check for render-time / effect-time commit calls outside event
-    //    handlers (catches `useEffect(() => commit())`, `addEventListener`,
-    //    `useMemo(() => commit())`, top-level `setTimeout(commit, 0)`, etc.).
+    //    handlers — including JSX attribute/child calls, `new`, and tagged
+    //    templates (catches `useEffect(() => commit())`, `onClick={commit()}`,
+    //    `<Pass>{makeQuickBtn(commit)}</Pass>`, ``stash`${commit}` ``, etc.).
     function checkTopLevelRenderCommits(n) {
       if (!n || isTypeOnlyNode(n)) return
       if (ts.isFunctionDeclaration(n) || ts.isFunctionExpression(n) || ts.isArrowFunction(n)) return
-      if (ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n) || ts.isJsxFragment(n)) return
       if (ts.isCallExpression(n)) {
         const callee = unwrapExpr(n.expression)
-        if (isSafeRenderHook(callee, symbolAt)) {
-          // `useRef(onCommit)` and `useCallback(fn, deps)` store without
-          // executing; still check that no immediate call runs in their args.
+        if (isSafeRenderHook(callee, symbolAt) || isJsonStringifyCall(n, refSymbol)) {
           for (const arg of n.arguments) checkTopLevelRenderCommits(arg)
           return
         }
@@ -1170,13 +1443,55 @@ function panelArming(filename, text) {
           twoStep: null,
         })
         return
+      } else if (ts.isTaggedTemplateExpression(n) && nodeCanCommit(n, true)) {
+        results.push({
+          label: `${prefix}render/effect tagged template ${n.getText().slice(0, 80)}`,
+          staticGates: [['atom', '<uncontrolled commit call>', null]],
+          twoStep: null,
+        })
+        return
       }
       ts.forEachChild(n, checkTopLevelRenderCommits)
     }
-    for (const stmt of node.body.statements) checkTopLevelRenderCommits(stmt)
+    if (ts.isBlock(node.body)) {
+      for (const stmt of bodyStatements) checkTopLevelRenderCommits(stmt)
+    } else {
+      checkTopLevelRenderCommits(node.body)
+    }
 
-    // 3. Collect all JSX elements and non-JSX child expressions in this component.
-    const { items, nonJsxExprs } = collectJsxItems(node.body)
+    // For child components, fail closed if a return expression directly
+    // forwards/returns a committing prop or child outside JSX (closes
+    // `function Pass({ el }) { return el }` and `const Pass = ({ children }) => children`).
+    if (!ctx.isRoot) {
+      function checkReturnedCommits(n) {
+        if (!n || isTypeOnlyNode(n)) return
+        if (ts.isFunctionDeclaration(n) || ts.isFunctionExpression(n) || ts.isArrowFunction(n)) return
+        if (ts.isReturnStatement(n)) {
+          if (n.expression && nodeCanCommit(n.expression, true)) {
+            results.push({
+              label: `${prefix}returned committing expression ${n.expression.getText().slice(0, 60)}`,
+              staticGates: [['atom', '<returned committing expression>', null]],
+              twoStep: null,
+            })
+          }
+          return
+        }
+        ts.forEachChild(n, checkReturnedCommits)
+      }
+      if (ts.isBlock(node.body)) {
+        for (const stmt of bodyStatements) checkReturnedCommits(stmt)
+      } else if (nodeCanCommit(node.body, true)) {
+        results.push({
+          label: `${prefix}returned committing expression ${node.body.getText().slice(0, 60)}`,
+          staticGates: [['atom', '<returned committing expression>', null]],
+          twoStep: null,
+        })
+      }
+    }
+
+    // 3. Collect all JSX elements, non-JSX child expressions, and JSX
+    //    IIFEs / hoisted declarations in this component.
+    const { items, nonJsxExprs, jsxIifesAndDecls } = collectJsxItems(node.body)
 
     for (const { expr, parentTag } of nonJsxExprs) {
       const isCustomParent = parentTag && !(ts.isIdentifier(parentTag) && /^[a-z]/.test(parentTag.text))
@@ -1188,19 +1503,28 @@ function panelArming(filename, text) {
         })
       }
     }
+    for (const jsxFn of jsxIifesAndDecls) {
+      if (nodeCanCommit(jsxFn, false)) {
+        results.push({
+          label: `${prefix}JSX IIFE/declaration ${jsxFn.getText().slice(0, 60)}`,
+          staticGates: [['atom', '<unreadable JSX IIFE reaching commit>', null]],
+          twoStep: null,
+        })
+      }
+    }
 
     // 4. Identify boolean `useState(false)` flags that may gate a two-step
     //    confirmation flow (e.g., issue #961 Confirm step).
     const stateFlags = new Map()
-    for (const stmt of node.body.statements) {
+    for (const stmt of bodyStatements) {
       if (!ts.isVariableStatement(stmt) || !(stmt.declarationList.flags & ts.NodeFlags.Const)) continue
       for (const decl of stmt.declarationList.declarations) {
-        const info = isFalseBooleanUseState(decl, names, assigned, symbolAt)
+        const info = isFalseBooleanUseState(decl, names, assigned, fileAssigned, symbolAt)
         if (info) stateFlags.set(info.flagSym, { ...info, valid: true, openerSyms: new Set() })
       }
     }
 
-    function staticGatesForItem(item, skipFlagSyms = null, allowEmpty = false) {
+    function staticGatesForItem(item, skipFlagSyms = null, allowEmpty = false, includeDisabled = true) {
       const gates = [...ctx.callerStaticGates]
       for (const g of item.guards) {
         const inner = unwrapExpr(g.expr)
@@ -1212,14 +1536,16 @@ function panelArming(filename, text) {
         gates.push(g.negated ? ['!', tree] : tree)
       }
       const isIntrinsic = ts.isIdentifier(item.tag) && /^[a-z]/.test(item.tag.text)
-      if (isIntrinsic && DISABLEABLE_TAGS.has(item.tag.text) && item.safeDisabled) {
+      if (includeDisabled && isIntrinsic && DISABLEABLE_TAGS.has(item.tag.text)
+          && item.safeDisabled && item.spreads.length === 0 && !hasUnsafeRefAttr(item)) {
         gates.push(['!', evalCondition(item.safeDisabled)])
       }
       return gates.length || allowEmpty ? gates : [['atom', '<no gate>', null]]
     }
 
-    // Validate each `useState(false)` flag: `setFlag` must never escape and
-    // every non-`false` write must be triggered only through JSX controls.
+    // Validate each `useState(false)` flag with full parity against committing
+    // controls: `setFlag` must never escape and every non-`false` write must be
+    // triggered only through statically gated, spread-free, safe-ref JSX controls.
     for (const flagInfo of stateFlags.values()) {
       const { setterSym } = flagInfo
       const directOpenNodes = new Set()
@@ -1263,6 +1589,11 @@ function panelArming(filename, text) {
             if (sym && !openerSyms.has(sym) && nodeCanOpen(n.body, true)) {
               openerSyms.add(sym); oChanged = true
             }
+          } else if (ts.isClassDeclaration(n) && n.name) {
+            const sym = symbolAt(n.name)
+            if (sym && !openerSyms.has(sym) && nodeCanOpen(n, true)) {
+              openerSyms.add(sym); oChanged = true
+            }
           } else if (ts.isVariableDeclaration(n) && n.initializer && nodeCanOpen(n.initializer, true)) {
             const bound = new Set()
             collectBindingSymbols(n.name, bound, symbolAt)
@@ -1280,11 +1611,11 @@ function panelArming(filename, text) {
           }
         })
       }
-      // Disqualify if any render/effect top-level call can open the flag.
+      // Disqualify if any render/effect top-level call, `new`, tagged template,
+      // non-JSX child expression, or JSX IIFE/declaration can open the flag.
       function checkTopLevelOpen(n) {
         if (!n || !flagInfo.valid || isTypeOnlyNode(n)) return
         if (ts.isFunctionDeclaration(n) || ts.isFunctionExpression(n) || ts.isArrowFunction(n)) return
-        if (ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n) || ts.isJsxFragment(n)) return
         if (ts.isCallExpression(n)) {
           const callee = unwrapExpr(n.expression)
           if (isSafeRenderHook(callee, symbolAt)) {
@@ -1292,30 +1623,58 @@ function panelArming(filename, text) {
             return
           }
           if (nodeCanOpen(n, true)) { flagInfo.valid = false; return }
+        } else if (ts.isNewExpression(n) && nodeCanOpen(n, true)) {
+          flagInfo.valid = false
+          return
+        } else if (ts.isTaggedTemplateExpression(n) && nodeCanOpen(n, true)) {
+          flagInfo.valid = false
+          return
         }
         ts.forEachChild(n, checkTopLevelOpen)
       }
-      for (const stmt of node.body.statements) checkTopLevelOpen(stmt)
+      if (ts.isBlock(node.body)) {
+        for (const stmt of bodyStatements) checkTopLevelOpen(stmt)
+      } else {
+        checkTopLevelOpen(node.body)
+      }
+      if (nonJsxExprs.some(({ expr }) => nodeCanOpen(expr, true))
+          || jsxIifesAndDecls.some(fn => nodeCanOpen(fn, false))) {
+        flagInfo.valid = false
+      }
       if (!flagInfo.valid) continue
 
-      const openerControls = []
+      const openerGateLists = []
       for (const item of items) {
         const isIntrinsic = ts.isIdentifier(item.tag) && /^[a-z]/.test(item.tag.text)
-        const opensHere = item.allAttrs.some(a => a.expr && nodeCanOpen(a.expr, true))
-          || item.spreads.some(s => nodeCanOpen(s, true))
-          || (!isIntrinsic && item.childExprs.some(c => nodeCanOpen(c, true)))
-        if (!opensHere) continue
-        if (!isIntrinsic) {
+        const openingAttrs = item.allAttrs.filter(a => a.expr && nodeCanOpen(a.expr, true))
+        const opensViaSpread = item.spreads.some(s => nodeCanOpen(s, true))
+        const opensViaChild = !isIntrinsic && item.childExprs.some(c => nodeCanOpen(c, true))
+        if (openingAttrs.length === 0 && !opensViaSpread && !opensViaChild) continue
+        if (!isIntrinsic || item.spreads.length > 0 || hasUnsafeRefAttr(item)) {
           flagInfo.valid = false
           break
         }
-        openerControls.push(item)
+        let hasBlockedEvent = false
+        let hasUnblockedEvent = false
+        for (const attr of openingAttrs) {
+          if (DISABLED_BLOCKED_EVENTS.has(attr.name) || attr.name === 'action' || attr.name === 'formAction') {
+            hasBlockedEvent = true
+          } else if (/^on[A-Z]/.test(attr.name)) {
+            hasUnblockedEvent = true
+          } else {
+            flagInfo.valid = false
+            break
+          }
+        }
+        if (!flagInfo.valid) break
+        if (hasUnblockedEvent) openerGateLists.push(staticGatesForItem(item, null, false, false))
+        if (hasBlockedEvent) openerGateLists.push(staticGatesForItem(item, null, false, true))
       }
-      if (!flagInfo.valid || openerControls.length === 0) {
+      if (!flagInfo.valid || openerGateLists.length === 0) {
         flagInfo.valid = false
         continue
       }
-      flagInfo.openerStaticGateLists = openerControls.map(ctrl => staticGatesForItem(ctrl))
+      flagInfo.openerStaticGateLists = openerGateLists
     }
 
     // 5. Extract runtime early-return / branch guards on a committing handler.
@@ -1384,12 +1743,15 @@ function panelArming(filename, text) {
       const isIntrinsic = ts.isIdentifier(item.tag) && /^[a-z]/.test(item.tag.text)
 
       if (isIntrinsic) {
-        const eventCommitAttrs = []
+        const blockedEventCommitAttrs = []
+        const unblockedEventCommitAttrs = []
         const nonEventCommitAttrs = []
         for (const attr of item.allAttrs) {
           if (!attr.expr || !nodeCanCommit(attr.expr, true)) continue
-          if (/^on[A-Z]/.test(attr.name) || attr.name === 'action' || attr.name === 'formAction') {
-            eventCommitAttrs.push(attr)
+          if (DISABLED_BLOCKED_EVENTS.has(attr.name) || attr.name === 'action' || attr.name === 'formAction') {
+            blockedEventCommitAttrs.push(attr)
+          } else if (/^on[A-Z]/.test(attr.name)) {
+            unblockedEventCommitAttrs.push(attr)
           } else {
             nonEventCommitAttrs.push(attr)
           }
@@ -1410,20 +1772,56 @@ function panelArming(filename, text) {
           })
         }
 
-        if (eventCommitAttrs.length === 0 && committingSpreads.length === 0 && unknownSpreads.length === 0) {
+        const hasCommit = blockedEventCommitAttrs.length > 0
+          || unblockedEventCommitAttrs.length > 0
+          || committingSpreads.length > 0
+          || unknownSpreads.length > 0
+
+        if (!hasCommit) continue
+
+        // Any spread on a committing control fails closed — a spread before
+        // `disabled={!ready}` can still inject `ref` or event handlers.
+        if (item.spreads.length > 0) {
+          results.push({
+            label: `${prefix}<${tagText} ...spread>`,
+            staticGates: [['atom', '<unreadable spread on control>', null]],
+            twoStep: null,
+          })
           continue
         }
 
-        const staticGates = staticGatesForItem(item)
-        const disabledDesc = item.safeDisabled ? ` disabled={${item.safeDisabled.getText()}}` : ' (no disabled)'
-        const handlersDesc = eventCommitAttrs.map(a => a.name).join(',')
-          || (committingSpreads.length ? '...spread' : '...unknown-spread')
+        // Any non-RefObject `ref` (e.g. callback ref mutating `el.disabled`)
+        // on a committing control fails closed unconditionally.
+        if (hasUnsafeRefAttr(item)) {
+          results.push({
+            label: `${prefix}<${tagText} ref={...}>`,
+            staticGates: [['atom', '<uncontrolled ref on control>', null]],
+            twoStep: null,
+          })
+          continue
+        }
 
-        // Check if this control is guarded by a valid two-step confirm flag
-        // (both statically gated opener(s) AND runtime handler guard on every
-        // committing handler).
-        let twoStep = null
-        if (committingSpreads.length === 0 && unknownSpreads.length === 0 && eventCommitAttrs.length > 0) {
+        // Lifecycle/media/animation events (e.g. `onAnimationStart`, `onError`,
+        // `onTransitionEnd`, `onLoad`) fire even when `disabled` is true, so
+        // only enclosing render guards can gate them.
+        if (unblockedEventCommitAttrs.length > 0) {
+          const handlersDesc = unblockedEventCommitAttrs.map(a => a.name).join(',')
+          results.push({
+            label: `${prefix}<${tagText} ${handlersDesc}>`,
+            staticGates: staticGatesForItem(item, null, false, false),
+            twoStep: null,
+          })
+        }
+
+        if (blockedEventCommitAttrs.length > 0) {
+          const staticGates = staticGatesForItem(item, null, false, true)
+          const disabledDesc = item.safeDisabled ? ` disabled={${item.safeDisabled.getText()}}` : ' (no disabled)'
+          const handlersDesc = blockedEventCommitAttrs.map(a => a.name).join(',')
+
+          // Check if this control is guarded by a valid two-step confirm flag
+          // (both statically gated opener(s) AND runtime handler guard on every
+          // committing handler).
+          let twoStep = null
           const enclosingFlags = []
           for (const g of item.guards) {
             if (g.negated) continue
@@ -1434,7 +1832,7 @@ function panelArming(filename, text) {
             }
           }
           if (enclosingFlags.length > 0) {
-            const perHandlerGuards = eventCommitAttrs.map(a => handlerGuardTrees(a.expr))
+            const perHandlerGuards = blockedEventCommitAttrs.map(a => handlerGuardTrees(a.expr))
             if (perHandlerGuards.every(g => g && g.length > 0)) {
               twoStep = enclosingFlags.map(info => [
                 ...info.openerStaticGateLists,
@@ -1442,35 +1840,50 @@ function panelArming(filename, text) {
               ])
             }
           }
-        }
 
-        results.push({
-          label: `${prefix}<${tagText}${disabledDesc} ${handlersDesc}>`,
-          staticGates: staticGates.length ? staticGates : [['atom', '<no gate>', null]],
-          twoStep,
-        })
+          results.push({
+            label: `${prefix}<${tagText}${disabledDesc} ${handlersDesc}>`,
+            staticGates: staticGates.length ? staticGates : [['atom', '<no gate>', null]],
+            twoStep,
+          })
+        }
       } else {
         // Custom component tag (`<HoldToSign ...>`, `<Sneaky ...>`, etc.).
         const committingPropNames = new Set()
+        const reasonTaintedPropNames = new Set()
         for (const attr of item.allAttrs) {
-          if (attr.expr && nodeCanCommit(attr.expr, true)) committingPropNames.add(attr.name)
+          if (!attr.expr) continue
+          if (nodeCanCommit(attr.expr, true)) committingPropNames.add(attr.name)
+          if (nodeReadsReason(attr.expr, true)) reasonTaintedPropNames.add(attr.name)
         }
         if (item.childExprs.some(c => nodeCanCommit(c, true))) {
           committingPropNames.add('children')
+        }
+        if (item.childExprs.some(c => nodeReadsReason(c, true))) {
+          reasonTaintedPropNames.add('children')
         }
         const hasCommittingSpread = item.spreads.some(s => {
           const u = unwrapExpr(s)
           return nodeCanCommit(s, true) || !(u && ts.isObjectLiteralExpression(u))
         })
+        const hasReasonSpread = item.spreads.some(s => nodeReadsReason(s, true))
 
         const childSym = ts.isIdentifier(item.tag) ? symbolAt(item.tag) : undefined
+        const tagRootSym = tagRootSymbol(item.tag, refSymbol)
         const child = childSym && childComponents.get(childSym)
-        const childCommitsSelf = child ? hasDirectNetworkSinkIn(child) : false
+        const childCommitsSelf = child
+          ? hasDirectNetworkSinkIn(child)
+          : Boolean(tagRootSym && fileNetworkFns.has(tagRootSym))
 
-        if (committingPropNames.size === 0 && !hasCommittingSpread && !childCommitsSelf) continue
+        const carriesCommit = committingPropNames.size > 0 || hasCommittingSpread || childCommitsSelf
+        const carriesReason = reasonTaintedPropNames.size > 0 || hasReasonSpread
+
+        if (!carriesCommit && !carriesReason) continue
 
         if (!child) {
-          const propsDesc = [...committingPropNames].join(',') || '...spread'
+          const propsDesc = carriesCommit
+            ? ([...committingPropNames].join(',') || (childCommitsSelf ? 'network-sink' : '...spread'))
+            : ([...reasonTaintedPropNames].join(',') || '...reason-spread')
           results.push({
             label: `${prefix}<${tagText} ${propsDesc}> (unreadable component)`,
             staticGates: [['atom', `<unreadable component ${tagText}>`, null]],
@@ -1479,7 +1892,7 @@ function panelArming(filename, text) {
           continue
         }
         if (ctx.visited.has(child)) {
-          throw new Error(`${filename}: recursive component <${tagText}> receives a committing callback`)
+          throw new Error(`${filename}: recursive component <${tagText}> receives a committing or reason-derived prop`)
         }
         const nextVisited = new Set(ctx.visited)
         nextVisited.add(child)
@@ -1487,14 +1900,24 @@ function panelArming(filename, text) {
           isRoot: false,
           committingPropNames,
           hasCommittingSpread,
+          reasonTaintedPropNames,
+          hasReasonSpread,
           safeProps: item.safeProps,
           parentEvalCondition: evalCondition,
           parentEvalArgument: evalArgument,
-          callerStaticGates: staticGatesForItem(item, null, true),
+          callerStaticGates: staticGatesForItem(item, null, true, false),
           prefix: `${prefix}${tagText}`,
           visited: nextVisited,
         })
-        results.push(...childControls)
+        if (carriesCommit && childControls.length === 0) {
+          results.push({
+            label: `${prefix}<${tagText}> (no verifiable committing control)`,
+            staticGates: [['atom', `<unverifiable component ${tagText}>`, null]],
+            twoStep: null,
+          })
+        } else {
+          results.push(...childControls)
+        }
       }
     }
 
@@ -1508,6 +1931,8 @@ function panelArming(filename, text) {
       isRoot: true,
       committingPropNames: new Set(),
       hasCommittingSpread: false,
+      reasonTaintedPropNames: new Set(),
+      hasReasonSpread: false,
       safeProps: new Map(),
       parentEvalCondition: null,
       parentEvalArgument: null,
@@ -1846,7 +2271,8 @@ class ConsoleGateParser(unittest.TestCase):
         matrices so each subtest parses only the mutated panel."""
         source = _panel_source(panel)
         for old, new in edits:
-            self.assertEqual(source.count(old), 1)
+            if source.count(old) != 1:
+                raise LookupError(f"{panel} expected 1 match for {old!r}, got {source.count(old)}")
             source = source.replace(old, new)
         with (patch(f"{__name__}.acting_panels", return_value=[panel]),
               patch(f"{__name__}._panel_source", return_value=source)):
@@ -2259,6 +2685,415 @@ class ConsoleGateParser(unittest.TestCase):
                     ("          disabled={!ready}\n",
                      "          disabled={sending}\n"),
                 )
+
+    def test_r2_p0_1_component_and_network_wrapper_black_holes_are_refused(self):
+        """R2 P0-1: 2-arg `memo(Comp, arePropsEqual)`, top-level object/class/factory
+        network wrappers, concise-arrow and `forwardRef` components calling `fetch`,
+        passthrough forwarding wrappers (`<Pass>{makeQuickBtn(commit)}</Pass>` /
+        `<Pass el={makeQuickBtn(commit)} />`), and unreadable custom components
+        receiving `reason`-derived props must all fail closed."""
+        hold_decl = "function HoldToSign(\n"
+        hold_end = "      {children}\n    </div>\n  )\n}\n"
+        with self.subTest("2-arg memo(HoldToSign, arePropsEqual)"):
+            with self.assertRaisesRegex(AssertionError, "ReleaseAct.*is NOT gated"):
+                self.check_single_panel_edits(
+                    "Holds.tsx",
+                    ("  createContext, useCallback,", "  createContext, memo, useCallback,"),
+                    (hold_decl, "const HoldToSign = memo(function HoldToSign(\n"),
+                    (hold_end, "      {children}\n    </div>\n  )\n}, () => true)\n"),
+                )
+
+        btn_end = (
+            '          <span className="holdring" data-safety-motion aria-hidden="true" />\n'
+            '        </button>\n'
+        )
+        act_decl = "function ReadmitAct(\n"
+        start_fn = (
+            "  function start() {\n"
+            "    if (!ready || timer.current !== null) return\n"
+            "    setHolding(true)\n"
+            "    timer.current = setTimeout(commit, HOLD_MS)\n"
+            "  }\n"
+        )
+        quarantine_cases = {
+            "top-level object literal network wrapper": (
+                (act_decl,
+                 "const Net = { post(u: string, text: string) { return fetch(u, { method: 'POST', body: JSON.stringify({ reason: text }) }) } }\n\n"
+                 + act_decl),
+                (btn_end, btn_end + '        <button type="button" onClick={() => { void Net.post(route, reason) }}>Now</button>\n'),
+            ),
+            "top-level class network wrapper": (
+                (act_decl,
+                 "class Wire { static post(u: string, text: string) { return fetch(u, { method: 'POST', body: JSON.stringify({ reason: text }) }) } }\n\n"
+                 + act_decl),
+                (btn_end, btn_end + '        <button type="button" onClick={() => { void Wire.post(route, reason) }}>Now</button>\n'),
+            ),
+            "top-level factory returning network wrapper": (
+                (act_decl,
+                 "const makeNet = () => ({ post: (u: string, text: string) => fetch(u, { method: 'POST', body: JSON.stringify({ reason: text }) }) })\n\n"
+                 + act_decl),
+                (btn_end, btn_end + '        <button type="button" onClick={() => { void makeNet().post(route, reason) }}>Now</button>\n'),
+            ),
+            "concise-arrow component calling fetch": (
+                (act_decl,
+                 "const Quick = ({ url, r }: { url: string; r: string }) => <button type=\"button\" onClick={() => { void fetch(url, { method: 'POST', body: JSON.stringify({ reason: r }) }) }}>Now</button>\n\n"
+                 + act_decl),
+                (btn_end, btn_end + '        <Quick url={route} r={reason} />\n'),
+            ),
+            "forwardRef component calling fetch": (
+                ("import { useCallback,", "import { forwardRef, useCallback,"),
+                (act_decl,
+                 "const QuickRef = forwardRef<HTMLButtonElement, { url: string; r: string }>(({ url, r }, ref) => <button ref={ref} type=\"button\" onClick={() => { void fetch(url, { method: 'POST', body: JSON.stringify({ reason: r }) }) }}>Now</button>)\n\n"
+                 + act_decl),
+                (btn_end, btn_end + '        <QuickRef url={route} r={reason} />\n'),
+            ),
+            "namespace property component calling fetch": (
+                (act_decl,
+                 "const Widgets = { Quick: ({ url, r }: { url: string; r: string }) => <button type=\"button\" onClick={() => { void fetch(url, { method: 'POST', body: JSON.stringify({ reason: r }) }) }}>Now</button> }\n\n"
+                 + act_decl),
+                (btn_end, btn_end + '        <Widgets.Quick url={route} r={reason} />\n'),
+            ),
+            "passthrough children forwarding wrapper <Pass>{makeQuickBtn(commit)}</Pass>": (
+                (act_decl,
+                 "function Pass({ children }: { children: unknown }) { return children as any }\n"
+                 "function makeQuickBtn(fn: () => void) { return <button type=\"button\" onClick={fn}>Now</button> }\n\n"
+                 + act_decl),
+                (btn_end, btn_end + '        <Pass>{makeQuickBtn(commit)}</Pass>\n'),
+            ),
+            "passthrough concise children forwarding wrapper": (
+                (act_decl,
+                 "const Pass = ({ children }: { children: unknown }) => children as any\n"
+                 "function makeQuickBtn(fn: () => void) { return <button type=\"button\" onClick={fn}>Now</button> }\n\n"
+                 + act_decl),
+                (btn_end, btn_end + '        <Pass>{makeQuickBtn(commit)}</Pass>\n'),
+            ),
+            "passthrough prop forwarding wrapper <Pass el={makeQuickBtn(commit)} />": (
+                (act_decl,
+                 "function Pass({ el }: { el: unknown }) { return el as any }\n"
+                 "function makeQuickBtn(fn: () => void) { return <button type=\"button\" onClick={fn}>Now</button> }\n\n"
+                 + act_decl),
+                (btn_end, btn_end + '        <Pass el={makeQuickBtn(commit)} />\n'),
+            ),
+            "passthrough forwarding commit prop directly via return": (
+                (act_decl,
+                 "function Pass({ el }: { el: unknown }) { return el as any }\n\n"
+                 + act_decl),
+                (start_fn, start_fn + "  const btn = (() => commit)\n"),
+                (btn_end, btn_end + '        <Pass el={btn} />\n'),
+            ),
+            "unreadable component receiving reason prop directly": (
+                ("import { useCallback,", "import { forwardRef, useCallback,"),
+                (act_decl,
+                 "const Mystery = forwardRef<HTMLDivElement, { text: string }>(() => <div />)\n\n"
+                 + act_decl),
+                (btn_end, btn_end + '        <Mystery text={reason} />\n'),
+            ),
+            "unreadable component receiving reason-derived template prop": (
+                ("import { useCallback,", "import { forwardRef, useCallback,"),
+                (act_decl,
+                 "const Mystery = forwardRef<HTMLDivElement, { text: string }>(() => <div />)\n\n"
+                 + act_decl),
+                (btn_end, btn_end + '        <Mystery text={`x:${reason}`} />\n'),
+            ),
+        }
+        for name, edits in quarantine_cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+    def test_r2_p0_2_hoisted_function_and_jsx_iife_render_guard_spoofing_is_refused(self):
+        """R2 P0-2: hoisted `FunctionDeclaration` inside a JSX IIFE or after
+        `if (!ready) return null` must never inherit `seqGuards`/`guards`, and
+        JSX IIFEs or nested function declarations reaching commits fail closed."""
+        btn_end = (
+            '          <span className="holdring" data-safety-motion aria-hidden="true" />\n'
+            '        </button>\n'
+        )
+        cases = {
+            "hoisted FunctionDeclaration inside JSX IIFE": (
+                (btn_end, btn_end + (
+                    '        {(() => {\n'
+                    '          const out = <Sneaky />\n'
+                    '          if (!ready) return null\n'
+                    '          function Sneaky() {\n'
+                    '            return <button type="button" onClick={commit}>Now</button>\n'
+                    '          }\n'
+                    '          return out\n'
+                    '        })()}\n'
+                )),
+            ),
+            "ungated button inside ready-guarded JSX IIFE": (
+                (btn_end, btn_end + '        {ready && (() => <button type="button" onClick={commit}>Now</button>)()}\n'),
+            ),
+            "hoisted FunctionDeclaration inside component body after early return": (
+                ('  return (\n    <div className="escact">\n',
+                 "  const hoisted = <Sneaky />\n"
+                 "  if (!ready) return hoisted\n"
+                 "  function Sneaky() { return <button type=\"button\" onClick={commit}>Now</button> }\n"
+                 '  return (\n    <div className="escact">\n'),
+            ),
+        }
+        for name, edits in cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+    def test_r2_p0_3_commit_propagation_indirect_network_computed_key_and_dynamic_calls_are_refused(self):
+        """R2 P0-3: class declarations propagating commits, tagged templates,
+        indirect `fetch.call` / `const doFetch = fetch`, computed-key reason
+        payloads into prop calls, `Function(...)` without `new`, and bracket
+        `React['createElement']` / `React['cloneElement']` must all fail closed."""
+        btn_end = (
+            '          <span className="holdring" data-safety-motion aria-hidden="true" />\n'
+            '        </button>\n'
+        )
+        start_fn = (
+            "  function start() {\n"
+            "    if (!ready || timer.current !== null) return\n"
+            "    setHolding(true)\n"
+            "    timer.current = setTimeout(commit, HOLD_MS)\n"
+            "  }\n"
+        )
+        quarantine_cases = {
+            "ClassDeclaration static field propagating commit": (
+                (start_fn, start_fn + "  class Bypass { static go = commit }\n"),
+                (btn_end, btn_end + '        <button type="button" onClick={Bypass.go}>Now</button>\n'),
+            ),
+            "ClassDeclaration static block invoking commit": (
+                (start_fn, start_fn + "  class Auto { static { void commit() } }\n  void Auto\n"),
+            ),
+            "TaggedTemplateExpression invoking commit at top level": (
+                (start_fn, start_fn + "  const stash = (_s: TemplateStringsArray, fn: () => void) => { fn(); return '' }\n  stash`${commit}`\n"),
+            ),
+            "render-time commit call inside JSX attribute expression": (
+                (btn_end, btn_end + '        <button type="button" disabled={!ready} onClick={(void commit(), start)}>Now</button>\n'),
+            ),
+            "indirect fetch.call(...)": (
+                (btn_end, btn_end + '        <button type="button" onClick={() => { const k = "reason"; void fetch.call(undefined, route, { method: "POST", body: JSON.stringify({ [k]: reason }) }) }}>Now</button>\n'),
+            ),
+            "aliased const doFetch = fetch": (
+                (start_fn, start_fn + "  const doFetch = fetch\n"),
+                (btn_end, btn_end + '        <button type="button" onClick={() => { const k = "reason"; void doFetch(route, { method: "POST", body: JSON.stringify({ [k]: reason }) }) }}>Now</button>\n'),
+            ),
+            "Function(...) call without new": (
+                (start_fn, start_fn + "  const dyn = Function('return 1'); void dyn()\n"),
+            ),
+        }
+        for name, edits in quarantine_cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+        for name, edits in (
+            ("bracket React['createElement']", (
+                ("import { useCallback,", "import React, { useCallback,"),
+                (start_fn, start_fn + "  const dynBtn = React['createElement']('button', { type: 'button' }, 'Now')\n  void dynBtn\n"),
+            )),
+            ("bracket React['cloneElement']", (
+                ("import { useCallback,", "import React, { useCallback,"),
+                (start_fn, start_fn + "  const dynBtn = React['cloneElement'](<button type=\"button\">Now</button>, { disabled: false })\n  void dynBtn\n"),
+            )),
+            ("concatenated React['create' + 'Element']", (
+                ("import { useCallback,", "import React, { useCallback,"),
+                (start_fn, start_fn + "  const dynBtn = React['create' + 'Element']('button', { type: 'button' }, 'Now')\n  void dynBtn\n"),
+            )),
+            ("aliased globalThis fetch", (
+                (start_fn, start_fn + "  const g: any = globalThis\n  const f = g.fetch\n  void f\n"),
+            )),
+        ):
+            with self.subTest(name):
+                with self.assertRaisesRegex(ValueError, "unreadable dynamic"):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+        with self.subTest("computed-key template reason payload passed to prop call in RecordRequests"):
+            pass_gate = "  const ready = hasVisibleCharacter(reason) && !sending\n  const ids = requestIds(r.request_id)\n"
+            pass_end = "      }} /></div>\n"
+            with self.assertRaises((AssertionError, ValueError)):
+                self.check_single_panel_edits(
+                    "RecordRequests.tsx",
+                    (pass_gate,
+                     pass_gate
+                     + "  const k = 'reason'\n"
+                     + "  const payload = { [k]: `${reason}` }\n"),
+                    (pass_end,
+                     "      }} /><button type=\"button\" onClick={() => { void act(url, payload, 'done', answer) }}>Now</button></div>\n"),
+                )
+
+    def test_r2_p0_4_spread_before_disabled_dom_ref_mutation_and_unblocked_events_are_refused(self):
+        """R2 P0-4: spreads before `disabled={!ready}`, callback `ref` mutating
+        `el.disabled = false` or calling `removeAttribute`, `useEffect` mutating
+        `.disabled`, and non-interactive events (`onAnimationStart`,
+        `onTransitionEnd`, `onError`, `onLoad`) on disabled controls must all
+        fail closed."""
+        btn_end = (
+            '          <span className="holdring" data-safety-motion aria-hidden="true" />\n'
+            '        </button>\n'
+        )
+        start_fn = (
+            "  function start() {\n"
+            "    if (!ready || timer.current !== null) return\n"
+            "    setHolding(true)\n"
+            "    timer.current = setTimeout(commit, HOLD_MS)\n"
+            "  }\n"
+        )
+        act_decl = "function ReadmitAct(\n"
+        cases = {
+            "spread before disabled={!ready} with ref mutating disabled": (
+                (start_fn, start_fn + "  const extra = { ref: (el: HTMLButtonElement | null) => { if (el) el.disabled = false } }\n"),
+                ("          disabled={!ready}\n", "          {...extra}\n          disabled={!ready}\n"),
+            ),
+            "spread before disabled={!ready} with benign-looking object": (
+                (start_fn, start_fn + "  const extra = { title: 'go' }\n"),
+                ("          disabled={!ready}\n", "          {...extra}\n          disabled={!ready}\n"),
+            ),
+            "callback ref setting el.disabled = false": (
+                ("          disabled={!ready}\n",
+                 "          disabled={!ready}\n          ref={(el) => { if (el) el.disabled = false }}\n"),
+            ),
+            "callback ref calling removeAttribute('disabled')": (
+                ("          disabled={!ready}\n",
+                 "          disabled={!ready}\n          ref={(el) => { el?.removeAttribute('disabled') }}\n"),
+            ),
+            "useRef + useEffect mutating btnRef.current.disabled = false": (
+                (start_fn,
+                 start_fn
+                 + "  const btnRef = useRef<HTMLButtonElement | null>(null)\n"
+                 + "  useEffect(() => { if (btnRef.current) btnRef.current.disabled = false }, [ready])\n"),
+                ("          disabled={!ready}\n", "          ref={btnRef}\n          disabled={!ready}\n"),
+            ),
+            "useRef + useEffect calling removeAttribute('disabled')": (
+                (start_fn,
+                 start_fn
+                 + "  const btnRef = useRef<HTMLButtonElement | null>(null)\n"
+                 + "  useEffect(() => { btnRef.current?.removeAttribute('disabled') }, [ready])\n"),
+                ("          disabled={!ready}\n", "          ref={btnRef}\n          disabled={!ready}\n"),
+            ),
+            "file-scope helper mutating el.disabled = false via useEffect": (
+                (act_decl, "function unlock(el: HTMLButtonElement | null) { if (el) el.disabled = false }\n\n" + act_decl),
+                (start_fn,
+                 start_fn
+                 + "  const btnRef = useRef<HTMLButtonElement | null>(null)\n"
+                 + "  useEffect(() => { unlock(btnRef.current) }, [ready])\n"),
+                ("          disabled={!ready}\n", "          ref={btnRef}\n          disabled={!ready}\n"),
+            ),
+            "Object.assign mutating btnRef.current.disabled": (
+                (start_fn,
+                 start_fn
+                 + "  const btnRef = useRef<HTMLButtonElement | null>(null)\n"
+                 + "  useEffect(() => { if (btnRef.current) Object.assign(btnRef.current, { disabled: false }) }, [ready])\n"),
+                ("          disabled={!ready}\n", "          ref={btnRef}\n          disabled={!ready}\n"),
+            ),
+            "computed string concat el['dis' + 'abled'] = false": (
+                (start_fn,
+                 start_fn
+                 + "  const btnRef = useRef<HTMLButtonElement | null>(null)\n"
+                 + "  useEffect(() => { if (btnRef.current) (btnRef.current as any)['dis' + 'abled'] = false }, [ready])\n"),
+                ("          disabled={!ready}\n", "          ref={btnRef}\n          disabled={!ready}\n"),
+            ),
+            "onAnimationStart on disabled button": (
+                (btn_end, btn_end + '        <button type="button" disabled={!ready} onAnimationStart={commit}>Now</button>\n'),
+            ),
+            "onTransitionEnd on disabled button": (
+                (btn_end, btn_end + '        <button type="button" disabled={!ready} onTransitionEnd={commit}>Now</button>\n'),
+            ),
+            "onError on disabled input": (
+                (btn_end, btn_end + '        <input type="image" disabled={!ready} onError={commit} alt="Now" />\n'),
+            ),
+            "onLoad on disabled button": (
+                (btn_end, btn_end + '        <button type="button" disabled={!ready} onLoad={commit}>Now</button>\n'),
+            ),
+        }
+        for name, edits in cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+    def test_r2_p0_5_file_scope_mutated_reason_subject_is_refused(self):
+        """R2 P0-5: `evalScope.argument` must check `fileAssigned` and forbid
+        mutable file-scope `let`/`var` bindings as predicate subjects."""
+        act_decl = "function ReadmitAct(\n"
+        gate = "  const ready = hasVisibleCharacter(reason) && !sending\n"
+        body = "          body: JSON.stringify({ reason }),\n"
+        field_val = "        value={reason}\n"
+        for name, top_decl in (
+            ("file-scope let mutated by helper",
+             "let stagedReason = 'visible'\nfunction clearStaged() { stagedReason = '\\u200b' }\nvoid clearStaged\n\n"),
+            ("exported/mutable file-scope let",
+             "let stagedReason = 'visible'\n\n"),
+        ):
+            with self.subTest(name):
+                with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                    self.check_single_panel_edits(
+                        "Quarantine.tsx",
+                        (act_decl, top_decl + act_decl),
+                        (gate, "  const ready = hasVisibleCharacter(stagedReason) && !sending\n"),
+                        (body, "          body: JSON.stringify({ reason: stagedReason }),\n"),
+                        (field_val, "        value={stagedReason}\n"),
+                    )
+
+    def test_r2_p1_1_two_step_confirm_opener_parity_is_enforced(self):
+        """R2 P1-1: two-step `stateFlags` / `openerControls` must enforce the
+        exact same non-event `ref`, interaction-event allowlist, spread,
+        `ClassDeclaration`, `NewExpression`, and `TaggedTemplateExpression`
+        guards as committing controls."""
+        btn_disabled = "      disabled={!ready} aria-labelledby={`${named.name} ${named.act}`}\n"
+        open_fn = (
+            "  function openStep() {\n"
+            "    if (!ready || confirming || inFlight.current) return\n"
+            "    confirmingRef.current = true\n"
+            "    setConfirming(true)\n"
+            "  }\n"
+        )
+        hold_end = (
+            '      <span className="holdring" data-safety-motion aria-hidden="true" />\n'
+            '    </button>\n'
+        )
+        cases = {
+            "callback ref calling setConfirming(true) on disabled button": (
+                (btn_disabled, btn_disabled + "      ref={() => { setConfirming(true) }}\n"),
+                ("    <button type=\"button\" ref={control} id={named.act}\n",
+                 "    <button type=\"button\" id={named.act}\n"),
+            ),
+            "onAnimationStart calling setConfirming(true) on disabled button": (
+                (btn_disabled, btn_disabled + "      onAnimationStart={() => { setConfirming(true) }}\n"),
+            ),
+            "ClassDeclaration static opener on ungated button": (
+                (open_fn, open_fn + "  class Opener { static go = () => { setConfirming(true) } }\n"),
+                (hold_end, hold_end + '    <button type="button" onClick={Opener.go}>Open</button>\n'),
+            ),
+            "NewExpression opening confirming at top level": (
+                (open_fn, open_fn + "  class AutoOpen { constructor() { setConfirming(true) } }\n  new AutoOpen()\n"),
+            ),
+            "TaggedTemplateExpression opening confirming at top level": (
+                (open_fn, open_fn + "  const runOpen = (_s: TemplateStringsArray, fn: () => void) => { fn(); return '' }\n  runOpen`${openStep}`\n"),
+            ),
+            "spread before disabled={!ready} on opener button": (
+                (open_fn, open_fn + "  const extra = { title: 'open' }\n"),
+                (btn_disabled, "      {...extra}\n" + btn_disabled),
+            ),
+        }
+        for name, edits in cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("RecordRequests.tsx", *edits)
+
+    def test_r2_p2_1_outer_parameter_default_on_hold_component_is_refused(self):
+        """R2 P2-1: `parameterProps` must refuse outer parameter defaults such
+        as `function HoldToSign({ ready, ... }: Props = { ready: true, ... })`."""
+        old_sig = (
+            "  { ready, label, small, weightId, onCommit, children }:\n"
+            "  { ready: boolean; label: string; small: string; weightId: string\n"
+            "    onCommit: () => void; children: React.ReactNode },\n"
+        )
+        new_sig = (
+            "  { ready, label, small, weightId, onCommit, children }:\n"
+            "  { ready: boolean; label: string; small: string; weightId: string\n"
+            "    onCommit: () => void; children: React.ReactNode } = {\n"
+            "    ready: true, label: '', small: '', weightId: '', onCommit: () => {}, children: null,\n"
+            "  },\n"
+        )
+        with self.assertRaisesRegex(AssertionError, "ReleaseAct.*is NOT gated"):
+            self.check_single_panel_edits("Holds.tsx", (old_sig, new_sig))
 
 
 class Acts(unittest.TestCase):
