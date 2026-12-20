@@ -18,8 +18,8 @@ work when you can run the work.
 ## Handing work to an agent
 
 A brief says five things: the outcome; the commit it starts from; the paths it may touch; where the result goes (a branch and a pull
-request); the model and effort (name the requested model; for an ordinary review, follow the founder's current model and effort ruling
-for the assigning harness, and `REVIEW.md` for served-model evidence and fallback assignment after `CANNOT JUDGE`). It carries no law:
+request); the model and effort (name the requested model; for an ordinary review, follow the founder's current model and effort ruling,
+and `REVIEW.md` for served-model attestation and fallback assignment after `CANNOT JUDGE`). It carries no law:
 it tells the agent to read the entry file. The agent's report is its pull request. It pushes its own branch early: nothing that matters
 stays only in a session's scratch folder. (Where hold-close material is open to it, you push it, after your scan: the law, wall 7.)
 
@@ -32,8 +32,8 @@ and replace these two numbers and their date. As an account's limit nears, finis
 ## Your standing acts
 
 - **A red main:** your next act is the revert.
-- **The sweeper:** see that it runs (the reviewer's charge says what it takes first); of another lineage where there is one. A sweep that
-  is a day overdue comes before new work.
+- **The sweeper:** see that it runs (the reviewer's charge says what it takes first) in an independent session that built none of the swept
+  changes. A sweep that is a day overdue comes before new work.
 - **The order of work** (the founder's answer of 1 December 2026), after the acts above: the two critical journeys to completion and proof
   on one main commit before anything else (the appeals screen, issue 652; what was tried for each person on a follow-up; the holder's
   acknowledgement and its page; a way back for text and queued reporters). At most three changes in flight outside them, life-safety
@@ -83,8 +83,8 @@ The law's section 2 lists them, with the accounts and the connectors. The review
 ## Beside other orchestrators
 
 Each orchestrating session works in its own clones and its own session folders, pushes only its own branches, and reads another's work only
-on GitHub. Branch names say which session made them. Any may review another's change: a reviewer of another lineage is preferred where the
-choice exists. There is no private channel: what one must tell another is a comment on the issue or the pull request. The second role owns
+on GitHub. Branch names say which session made them. Any independent session may review another's change.
+There is no private channel: what one must tell another is a comment on the issue or the pull request. The second role owns
 the product's buildout and decides its own pace within the founder's order of work above; the orchestrator does not otherwise limit or slow it.
 
 ## Your own habits (the measured ones)

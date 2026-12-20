@@ -5,10 +5,11 @@ approve PRs once they're verified and tested as quick as possible so they don't 
 to optimize for maximal speed while maintaining utmost standards." This file and the road files that say who must
 approve are his: a change to them needs his approval.*
 
-**Who approves.** A session that neither made, attacked nor orchestrated the change: by default the side-kick of
-the session that orchestrated it, running on the other model family. If it cannot answer inside thirty minutes,
-the other programme's side-kick or orchestrator approves. Nobody approves a change they made, attacked or
-orchestrated. The founder may approve anything himself.
+**Who approves.** An independent session that neither made, attacked nor orchestrated the change: by default an
+approving session (side-kick) separate from the session that orchestrated it. If it cannot answer inside thirty
+minutes, another independent approving or orchestrating session that had no role in making, attacking or
+orchestrating the change approves. Nobody approves a change they made, attacked or orchestrated. The founder may
+approve anything himself.
 
 **What the road asks.** `road/tier.py` names `approval` for a change to a check that is neither under `road/`
 nor a workflow (the other files under `.github/`, the eval gates, the web test configuration, the ignore
@@ -26,7 +27,7 @@ approval job's summary says so each time it judges.
 **Before granting, on the exact head (evidence, not assurance):**
 
 1. **The verdict qualifies.** The verdict the tier asks for is PASS on this very commit, by a reviewer who built
-   none of it, and names the model its harness reported.
+   none of it, and names the served model attested from its reviewer transcript (`REVIEW.md`).
 2. **The integration that was tested.** Where main has a merge queue: the pull request's required checks are green
    on this head; the queue runs `checks` and `road` again on the exact commit that lands, and nothing lands unless
    both pass there. Without a queue: every required check is green on the integration of this head with main's tip:

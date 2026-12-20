@@ -1246,7 +1246,7 @@ class Decide(Tmp):
 
 GOOD = ("APPROVAL: GRANTED\n"
         f"Commit approved: {SHA}\n"
-        "Approved by: Buildout Side-Kick (the other model family)\n"
+        "Approved by: Buildout Side-Kick (independent session)\n"
         "Made by: Buildout's maker\n"
         "Attacked by: Consolidation's reviewer\n"
         "Orchestrated by: Buildout\n"
@@ -1297,7 +1297,7 @@ class ApprovalRecord(Tmp):
         self.assertIn("NOT APPLIED", out); self.assertNotIn("APPLIED\n", out.replace("NOT APPLIED", ""))
 
     def test_a_record_it_cannot_read_as_exactly_this_is_refused_and_nothing_is_sent(self):
-        name = "Approved by: Buildout Side-Kick (the other model family)\n"
+        name = "Approved by: Buildout Side-Kick (independent session)\n"
         orch = "Orchestrated by: Buildout\n"
         integration = f"Integration: main {'1' * 40} with head {SHA}, tree {'2' * 40}\n"
         bad = {
@@ -1306,16 +1306,16 @@ class ApprovalRecord(Tmp):
             "a short commit": GOOD.replace(f"Commit approved: {SHA}", f"Commit approved: {SHA[:39]}"),
             "the same two names": GOOD.replace(name, "Approved by: Buildout\n"),
             "the same, but for case and blanks": GOOD.replace(name, "Approved by:   bUILDOUT  \n"),
-            "the same, with a parenthesis": GOOD.replace(name, "Approved by: Buildout (Codex)\n"),
+            "the same, with a parenthesis": GOOD.replace(name, "Approved by: Buildout (session note)\n"),
             "the same, the parenthesis on the other": GOOD.replace(name, "Approved by: Buildout Side-Kick\n").replace(
-                orch, "Orchestrated by: Buildout Side-Kick (Claude Code)\n"),
+                orch, "Orchestrated by: Buildout Side-Kick (orchestrating session)\n"),
             "the same, but for an inner blank": GOOD.replace(orch, "Orchestrated by: Buildout  Side-Kick\n").replace(
                 name, "Approved by: Buildout Side-Kick\n"),
             "the same, but for a zero-width space": GOOD.replace(name, "Approved by: Build\u200bout\n"),
             "the same, but for a full-width letter": GOOD.replace(name, "Approved by: \uff22uildout\n"),
             "no approver": GOOD.replace(name, ""),
             "an empty approver": GOOD.replace(name, "Approved by:   \n"),
-            "an approver that is only a parenthesis": GOOD.replace(name, "Approved by: (the other model family)\n"),
+            "an approver that is only a parenthesis": GOOD.replace(name, "Approved by: (independent session)\n"),
             "no orchestrator": GOOD.replace(orch, ""),
             "an empty orchestrator": GOOD.replace(orch, "Orchestrated by:\n"),
             "no commit line": GOOD.replace(f"Commit approved: {SHA}\n", ""),
@@ -1372,7 +1372,7 @@ class ApprovalRecord(Tmp):
 
     def test_the_description_names_the_approver_on_one_line_within_githubs_limit(self):
         long = "Approved by: A\x1b[0m|`" + "x" * 300 + "\n"
-        code, out, err, sent = self.record(GOOD.replace("Approved by: Buildout Side-Kick (the other model family)\n", long),
+        code, out, err, sent = self.record(GOOD.replace("Approved by: Buildout Side-Kick (independent session)\n", long),
                                            "--apply")
         self.assertEqual(code, 0, err)
         words = [a for a in sent[0] if a.startswith("description=")][0][len("description="):]
