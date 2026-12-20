@@ -2106,21 +2106,26 @@ class Test3308AskDoorHostGuardAndSnapshot(unittest.TestCase):
         with mock.patch.dict(os.environ, {"SPINE_PAGE_BASE_URL": ""}):
             self.assertEqual(ask_door._request_base_url(sub_scope_req), "")
 
-        # 7. Non-`b"host"` header with matching `scope["server"]` falls back
-        no_host_req = Request({
-            "type": "http",
-            "asgi": {"version": "3.0"},
-            "http_version": "1.1",
-            "method": "POST",
-            "scheme": "https",
-            "path": "/ask",
-            "raw_path": b"/ask",
-            "query_string": b"",
-            "headers": [(b"x-forwarded-for", b"198.51.100.1")],
-            "server": ("campus.example.edu", 443),
-        })
-        with mock.patch.dict(os.environ, {"SPINE_PAGE_BASE_URL": ""}):
-            self.assertEqual(ask_door._request_base_url(no_host_req), "")
+        # 7. Non-`b"host"` header and uppercase `b"HOST"` with matching
+        #    `scope["server"]` both fall back (kills `if key != b"host":` -> `if False:`)
+        for hdrs in (
+            [(b"x-forwarded-for", b"198.51.100.1")],
+            [(b"HOST", b"campus.example.edu")],
+        ):
+            no_host_req = Request({
+                "type": "http",
+                "asgi": {"version": "3.0"},
+                "http_version": "1.1",
+                "method": "POST",
+                "scheme": "https",
+                "path": "/ask",
+                "raw_path": b"/ask",
+                "query_string": b"",
+                "headers": hdrs,
+                "server": ("campus.example.edu", 443),
+            })
+            with mock.patch.dict(os.environ, {"SPINE_PAGE_BASE_URL": ""}):
+                self.assertEqual(ask_door._request_base_url(no_host_req), "")
 
         # 8. `_host_header_valid`: hostname > 253 chars and invalid IPv6 `[:::1]`
         host_253 = "a" * 63 + "." + "b" * 63 + "." + "c" * 63 + "." + "d" * 61
