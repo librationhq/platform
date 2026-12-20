@@ -327,12 +327,16 @@ function rectShifted(a: BoxRect | null, b: BoxRect | null): boolean {
 }
 
 function HoldToSign(
-  { ready, sending = false, draftKey, refusalSignal = null, label, small, weight, named, onCommit }:
+  {
+    ready, sending = false, draftKey, refusalSignal = null, hasRefusal = false,
+    label, small, weight, named, onCommit,
+  }:
   {
     ready: boolean
     sending?: boolean
     draftKey?: string
     refusalSignal?: RefusalSignal | null
+    hasRefusal?: boolean
     label: string
     small: string
     weight: string
@@ -365,6 +369,7 @@ function HoldToSign(
   onCommitRef.current = onCommit
   const lastDraft = useRef(draftKey)
   const lastRefusalSeq = useRef<number | null>(null)
+  const prevHasRefusal = useRef(hasRefusal)
   const control = useRef<HTMLButtonElement | null>(null)
   const stepRef = useRef<HTMLDivElement | null>(null)
   const returnFocus = useRef(false)
@@ -417,8 +422,8 @@ function HoldToSign(
 
   const cancelWithDrain = useCallback((suppressNextClick = false) => {
     held.current = false
-    if (suppressNextClick) suppressClick.current = true
     if (phaseRef.current !== 'holding') return
+    if (suppressNextClick) suppressClick.current = true
     stopHoldTimer()
     stopDrain()
     if (typeof requestAnimationFrame !== 'function') {
@@ -440,7 +445,6 @@ function HoldToSign(
   }, [stopHoldTimer, stopDrain, setHoldPhase])
 
   const cancelHold = useCallback(() => {
-    suppressClick.current = false
     cancelWithDrain(false)
   }, [cancelWithDrain])
 
@@ -456,8 +460,21 @@ function HoldToSign(
       }
     }
     const onScrollOrResize = () => { cancelWithDrain(true) }
+    const onHide = () => {
+      held.current = false
+      suppressClick.current = false
+      clearImmediate('idle')
+      if (confirmingRef.current && !inFlight.current && !sendingRef.current) {
+        close(false)
+      }
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') onHide()
+    }
     window.addEventListener('scroll', onScrollOrResize, { capture: true, passive: true })
     window.addEventListener('resize', onScrollOrResize, { passive: true })
+    window.addEventListener('pagehide', onHide)
+    document.addEventListener('visibilitychange', onVisibility)
     const vv = window.visualViewport
     if (vv) {
       vv.addEventListener('resize', onScrollOrResize, { passive: true })
@@ -480,6 +497,8 @@ function HoldToSign(
     detachGuards.current = () => {
       window.removeEventListener('scroll', onScrollOrResize, { capture: true })
       window.removeEventListener('resize', onScrollOrResize)
+      window.removeEventListener('pagehide', onHide)
+      document.removeEventListener('visibilitychange', onVisibility)
       if (vv) {
         vv.removeEventListener('resize', onScrollOrResize)
         vv.removeEventListener('scroll', onScrollOrResize)
@@ -487,7 +506,7 @@ function HoldToSign(
       ro?.disconnect()
       po?.disconnect()
     }
-  }, [cancelWithDrain])
+  }, [cancelWithDrain, clearImmediate, close])
 
   useEffect(() => () => {
     held.current = false
@@ -496,7 +515,7 @@ function HoldToSign(
   }, [clearImmediate])
 
   useEffect(() => {
-    if (phase !== 'holding' && !confirming) return
+    if (phase !== 'holding' && phase !== 'draining' && !confirming) return
     const onPopState = () => {
       if (phaseRef.current === 'holding') cancelWithDrain(true)
       if (confirmingRef.current && !inFlight.current && !sendingRef.current) {
@@ -552,7 +571,6 @@ function HoldToSign(
     }
     if (lastRefusalSeq.current !== refusalSignal.seq) {
       lastRefusalSeq.current = refusalSignal.seq
-      held.current = false
       suppressClick.current = false
       clearImmediate('refused')
       if (confirmingRef.current) {
@@ -563,6 +581,16 @@ function HoldToSign(
       }
     }
   }, [refusalSignal, clearImmediate, setHoldPhase, close])
+  useEffect(() => {
+    if (hasRefusal && !prevHasRefusal.current) {
+      if (phaseRef.current === 'holding' || phaseRef.current === 'draining') {
+        clearImmediate('refused')
+      }
+    } else if (!hasRefusal && prevHasRefusal.current && refusalSignal === null) {
+      if (phaseRef.current === 'refused') setHoldPhase('idle')
+    }
+    prevHasRefusal.current = hasRefusal
+  }, [hasRefusal, refusalSignal, clearImmediate, setHoldPhase])
   useEffect(() => { if (confirming) stepRef.current?.focus() }, [confirming])
   useEffect(() => {
     if (!busy && !ready) returnFocus.current = false
@@ -589,7 +617,7 @@ function HoldToSign(
 
   const commit = () => {
     const source = holdSource.current
-    if (!readyRef.current || inFlight.current || sendingRef.current) {
+    if (!readyRef.current || inFlight.current || sendingRef.current || confirmingRef.current) {
       clearImmediate('idle')
       return
     }
@@ -625,6 +653,7 @@ function HoldToSign(
 
   function openStep() {
     if (!ready || confirming || inFlight.current || busy) return
+    if (phaseRef.current === 'holding') cancelWithDrain(false)
     confirmingRef.current = true
     setConfirming(true)
   }
@@ -677,15 +706,14 @@ function HoldToSign(
           if (phaseRef.current === 'holding') cancelWithDrain(false)
         }}
         onPointerLeave={(ev) => {
+          if (holdSource.current === 'key') return
           if (holdSource.current === 'pointer' && activePointerId.current !== null && ev.pointerId !== activePointerId.current) {
             return
           }
           cancelHold()
         }}
         onPointerCancel={(ev) => {
-          if (holdSource.current === 'pointer' && activePointerId.current !== null && ev.pointerId !== activePointerId.current) {
-            return
-          }
+          if (!matchesPointer(ev.pointerId)) return
           cancelWithDrain(true)
         }}
         onTouchMove={() => {
@@ -785,7 +813,7 @@ function HoldToSign(
 
 function ActivateForm(
   {
-    seat, seatScope, route, sending, once, setRefused,
+    seat, seatScope, route, sending, once, hasRefusal, setRefused,
     refusalSignal, onRefusalSignal,
     captureSessionGen, isSessionGenCurrent,
     onMutationStart, onMutationEnd, onUpdated, onStaleActivate, onClearNotice, onClose,
@@ -796,6 +824,7 @@ function ActivateForm(
     route: string
     sending: boolean
     once: (send: () => Promise<void>) => Promise<void>
+    hasRefusal: boolean
     setRefused: (message: string | null, authAtEpoch?: number) => void
     refusalSignal: RefusalSignal | null
     onRefusalSignal: (status: number | null) => void
@@ -1020,6 +1049,7 @@ function ActivateForm(
         sending={sending}
         draftKey={`${zone.ok ? (zone.value !== null ? zone.value : '') : zoneRaw}\u0000${reason}\u0000${ttlRaw}`}
         refusalSignal={refusalSignal}
+        hasRefusal={hasRefusal}
         label="Hold to activate serious-event mode"
         small={`signs ${signerName(seat)} · reason required · bounded window`}
         weight="Opens a bounded serious-event window; ordinary notices stay bounded."
@@ -1039,7 +1069,7 @@ function ActivateForm(
 
 function RenewForm(
   {
-    episode, episodeNameIds, seat, route, sending, once, setRefused,
+    episode, episodeNameIds, seat, route, sending, once, hasRefusal, setRefused,
     captureSessionGen, isSessionGenCurrent,
     onMutationStart, onMutationEnd, onUpdated, onStaleRefusal, onClearNotice, onClose, onCloseAfterCommit,
   }:
@@ -1050,6 +1080,7 @@ function RenewForm(
     route: string
     sending: boolean
     once: (send: () => Promise<void>) => Promise<void>
+    hasRefusal: boolean
     setRefused: (message: string | null, authAtEpoch?: number) => void
     captureSessionGen: () => number
     isSessionGenCurrent: (gen: number) => boolean
@@ -1121,7 +1152,7 @@ function RenewForm(
           (r) => {
             res = r
             status = r.status
-            if (!r.ok) {
+            if (!r.ok && isSessionGenCurrent(gen)) {
               refusalSeqRef.current += 1
               setRefusalSignal({ seq: refusalSeqRef.current, status: r.status })
             }
@@ -1131,7 +1162,7 @@ function RenewForm(
         if (mounted.current && isSessionGenCurrent(gen)) onCloseAfterCommit()
         onUpdated(next, 'Serious-event window renewed.', 'status', gen)
       } catch (err) {
-        if (status === 0) {
+        if (status === 0 && isSessionGenCurrent(gen)) {
           refusalSeqRef.current += 1
           setRefusalSignal({ seq: refusalSeqRef.current, status: null })
         }
@@ -1208,6 +1239,7 @@ function RenewForm(
         sending={sending}
         draftKey={`${episode.mode_id}\u0000${reason}\u0000${ttlRaw}`}
         refusalSignal={refusalSignal}
+        hasRefusal={hasRefusal}
         label="Hold to renew serious-event mode"
         small={`signs ${signerName(seat)} · reason required · bounded renewal`}
         weight="Extends this serious-event window within the renewal and 480-minute caps."
@@ -1229,7 +1261,7 @@ function RenewForm(
 
 function StandDownForm(
   {
-    episode, episodeNameIds, seat, route, sending, once, setRefused,
+    episode, episodeNameIds, seat, route, sending, once, hasRefusal, setRefused,
     captureSessionGen, isSessionGenCurrent,
     onMutationStart, onMutationEnd, onUpdated, onStaleRefusal, onClearNotice, onClose, onCloseAfterCommit,
   }:
@@ -1240,6 +1272,7 @@ function StandDownForm(
     route: string
     sending: boolean
     once: (send: () => Promise<void>) => Promise<void>
+    hasRefusal: boolean
     setRefused: (message: string | null, authAtEpoch?: number) => void
     captureSessionGen: () => number
     isSessionGenCurrent: (gen: number) => boolean
@@ -1303,7 +1336,7 @@ function StandDownForm(
           (r) => {
             res = r
             status = r.status
-            if (!r.ok) {
+            if (!r.ok && isSessionGenCurrent(gen)) {
               refusalSeqRef.current += 1
               setRefusalSignal({ seq: refusalSeqRef.current, status: r.status })
             }
@@ -1313,7 +1346,7 @@ function StandDownForm(
         if (mounted.current && isSessionGenCurrent(gen)) onCloseAfterCommit()
         onUpdated(next, 'Serious-event window stood down.', 'status', gen)
       } catch (err) {
-        if (status === 0) {
+        if (status === 0 && isSessionGenCurrent(gen)) {
           refusalSeqRef.current += 1
           setRefusalSignal({ seq: refusalSeqRef.current, status: null })
         }
@@ -1364,6 +1397,7 @@ function StandDownForm(
         sending={sending}
         draftKey={`${episode.mode_id}\u0000${reason}`}
         refusalSignal={refusalSignal}
+        hasRefusal={hasRefusal}
         label="Hold to stand down serious-event mode"
         small={`signs ${signerName(seat)} · reason required · ends window`}
         weight="Ends this serious-event window immediately and records the stand-down."
@@ -1571,6 +1605,7 @@ function EpisodeItem(
           route={renewRoute}
           sending={episodeBusy}
           once={onceRenew}
+          hasRefusal={renewRefused !== null}
           setRefused={setRenewRefused}
           captureSessionGen={captureSessionGen}
           isSessionGenCurrent={isSessionGenCurrent}
@@ -1591,6 +1626,7 @@ function EpisodeItem(
           route={standDownRoute}
           sending={episodeBusy}
           once={onceStandDown}
+          hasRefusal={standDownRefused !== null}
           setRefused={setStandDownRefused}
           captureSessionGen={captureSessionGen}
           isSessionGenCurrent={isSessionGenCurrent}
@@ -1977,6 +2013,7 @@ export function SeriousEvent(
           setPosture(res.data)
           if (res.data.this_seat.posture_scope === 'none') {
             setActivating(false)
+            setActivateRefusalSignal(null)
           }
           if (!res.data.active || res.data.episodes.length === 0) {
             expiryRetryRef.current = null
@@ -2064,6 +2101,7 @@ export function SeriousEvent(
   useEffect(() => {
     if (posture !== null && posture.this_seat.posture_scope === 'none') {
       setActivating(false)
+      setActivateRefusalSignal(null)
     }
   }, [posture])
 
@@ -2280,6 +2318,7 @@ export function SeriousEvent(
               route={activateRoute}
               sending={activateSending}
               once={onceActivate}
+              hasRefusal={activateRefused !== null}
               setRefused={setActivateRefused}
               refusalSignal={activateRefusalSignal}
               onRefusalSignal={setActivateRefusal}

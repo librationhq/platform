@@ -639,4 +639,211 @@ describe('issue 3671 — SeriousEvent.tsx 450ms drain, shifted-touch/Back safety
     expect(screen.queryByRole('group')).toBeNull()
     expect(screen.getByRole('status').textContent).toBe('renewal cap reached')
   })
+
+  it('PROBE-1: fast non-remounting 422 refusal while pointer is held does not pop open .confirmstep on release', async () => {
+    const pending422 = deferred<Response>()
+    await mountSeriousEvent(() => pending422.promise)
+    fireEvent.click(screen.getByRole('button', { name: /activate serious-event mode/i }))
+    fireEvent.change(screen.getByLabelText(/why serious-event mode is needed/i), {
+      target: { value: 'Checking held.current on 422' },
+    })
+    const btn = screen.getByRole('button', { name: /hold to activate serious-event mode/i })
+
+    vi.useFakeTimers()
+    fireEvent.pointerDown(btn, { button: 0, pointerId: 1 })
+    await act(async () => { vi.advanceTimersByTime(SE_HOLD_MS); await flushMicrotasks() })
+    await act(async () => {
+      pending422.resolve(jsonResponse({ detail: [{ loc: ['body', 'reason'], msg: 'invalid' }] }, 422))
+      await flushMicrotasks()
+    })
+    expect(btn.getAttribute('data-hold-state')).toBe('refused')
+    // User now releases pointer and browser fires trailing synthetic click
+    fireEvent.pointerUp(btn, { button: 0, pointerId: 1 })
+    fireEvent.click(btn)
+    expect(screen.queryByRole('group')).toBeNull()
+    // Next deliberate click opens .confirmstep cleanly
+    fireEvent.click(btn)
+    expect(screen.getByRole('group')).toBeTruthy()
+  })
+
+  it('PROBE-2: pointerLeave or blur after > 4px shift cancellation does not wipe click suppression', async () => {
+    await mountSeriousEvent()
+    fireEvent.click(screen.getByRole('button', { name: /activate serious-event mode/i }))
+    fireEvent.change(screen.getByLabelText(/why serious-event mode is needed/i), {
+      target: { value: 'Checking suppressClick persistence' },
+    })
+    const btn = screen.getByRole('button', { name: /hold to activate serious-event mode/i })
+    let rect = makeRect(80, 160)
+    vi.spyOn(btn, 'getBoundingClientRect').mockImplementation(() => rect)
+
+    vi.useFakeTimers()
+    // Leg A: shift > 4px then pointerLeave then synthetic click -> must stay suppressed
+    fireEvent.pointerDown(btn, { button: 0, pointerId: 1 })
+    rect = makeRect(80, 170)
+    fireEvent.pointerMove(btn, { pointerId: 1 })
+    expect(btn.classList.contains('draining')).toBe(true)
+    fireEvent.pointerLeave(btn, { pointerId: 1 })
+    fireEvent.click(btn)
+    expect(screen.queryByRole('group')).toBeNull()
+
+    // Leg B: contextMenu then blur then synthetic click -> must stay suppressed
+    act(() => { vi.advanceTimersByTime(DRAIN_MS + 50) })
+    rect = makeRect(80, 160)
+    fireEvent.pointerDown(btn, { button: 0, pointerId: 2 })
+    fireEvent.contextMenu(btn)
+    fireEvent.blur(btn)
+    fireEvent.click(btn)
+    expect(screen.queryByRole('group')).toBeNull()
+  })
+
+  it('PROBE-3: pagehide and hidden tab cancel an active 450ms drain immediately on Holds.tsx and SeriousEvent.tsx', async () => {
+    // Holds.tsx leg
+    const holdsView = await mountHolds()
+    const holdsBtn = holdButtonIn(holdsView.container, 'discharge the obligation')
+    typeReason(holdsBtn, 'verified empty floor')
+
+    vi.useFakeTimers()
+    fireEvent.pointerDown(holdsBtn, { button: 0, pointerId: 1 })
+    act(() => { vi.advanceTimersByTime(200) })
+    fireEvent.pointerUp(holdsBtn, { button: 0, pointerId: 1 })
+    expect(holdsBtn.getAttribute('data-hold-state')).toBe('draining')
+    act(() => { window.dispatchEvent(new Event('pagehide')) })
+    expect(holdsBtn.getAttribute('data-hold-state')).toBe('idle')
+    expect(vi.getTimerCount()).toBe(0)
+
+    fireEvent.pointerDown(holdsBtn, { button: 0, pointerId: 2 })
+    act(() => { vi.advanceTimersByTime(200) })
+    fireEvent.pointerUp(holdsBtn, { button: 0, pointerId: 2 })
+    expect(holdsBtn.getAttribute('data-hold-state')).toBe('draining')
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(holdsBtn.getAttribute('data-hold-state')).toBe('idle')
+    expect(vi.getTimerCount()).toBe(0)
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+    holdsView.unmount()
+
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+
+    // SeriousEvent.tsx leg
+    await mountSeriousEvent()
+    fireEvent.click(screen.getByRole('button', { name: /activate serious-event mode/i }))
+    fireEvent.change(screen.getByLabelText(/why serious-event mode is needed/i), {
+      target: { value: 'Checking draining pagehide' },
+    })
+    const seBtn = screen.getByRole('button', { name: /hold to activate serious-event mode/i })
+    let rect = makeRect(80, 160)
+    vi.spyOn(seBtn, 'getBoundingClientRect').mockImplementation(() => rect)
+
+    vi.useFakeTimers()
+    fireEvent.pointerDown(seBtn, { button: 0, pointerId: 3 })
+    rect = makeRect(80, 170)
+    fireEvent.pointerMove(seBtn, { pointerId: 3 })
+    expect(seBtn.getAttribute('data-hold-state')).toBe('draining')
+    act(() => { window.dispatchEvent(new Event('pagehide')) })
+    expect(seBtn.getAttribute('data-hold-state')).toBe('idle')
+    expect(vi.getTimerCount()).toBe(0)
+    // pagehide also cleared suppressClick so returning user's bare click works
+    fireEvent.click(seBtn)
+    expect(screen.getByRole('group')).toBeTruthy()
+  })
+
+  it('PROBE-4: foreign pointerCancel and stray pointerLeave during Space hold do not cancel the active hold', async () => {
+    const { posts } = await mountSeriousEvent()
+    fireEvent.click(screen.getByRole('button', { name: /activate serious-event mode/i }))
+    fireEvent.change(screen.getByLabelText(/why serious-event mode is needed/i), {
+      target: { value: 'Checking pointer isolation' },
+    })
+    const btn = screen.getByRole('button', { name: /hold to activate serious-event mode/i })
+
+    vi.useFakeTimers()
+    // Foreign pointerCancel (pointerId 99 while holding pointerId 1) must be ignored
+    fireEvent.pointerDown(btn, { button: 0, pointerId: 1 })
+    act(() => { vi.advanceTimersByTime(300) })
+    fireEvent.pointerCancel(btn, { pointerId: 99 })
+    expect(btn.getAttribute('data-hold-state')).toBe('holding')
+    fireEvent.pointerUp(btn, { button: 0, pointerId: 1 })
+    act(() => { vi.advanceTimersByTime(DRAIN_MS + 50) })
+
+    // Stray pointerLeave during Space-hold must be ignored and allow full 900ms Space commit
+    fireEvent.keyDown(btn, { key: ' ' })
+    act(() => { vi.advanceTimersByTime(400) })
+    fireEvent.pointerLeave(btn, { pointerId: 5 })
+    expect(btn.getAttribute('data-hold-state')).toBe('holding')
+    await act(async () => { vi.advanceTimersByTime(SE_HOLD_MS); await flushMicrotasks() })
+    expect(posts).toHaveLength(1)
+  })
+
+  it('PROBE-5: idle contextMenu does not swallow the next assistive bare click', async () => {
+    await mountSeriousEvent()
+    fireEvent.click(screen.getByRole('button', { name: /activate serious-event mode/i }))
+    fireEvent.change(screen.getByLabelText(/why serious-event mode is needed/i), {
+      target: { value: 'Checking idle contextmenu' },
+    })
+    const btn = screen.getByRole('button', { name: /hold to activate serious-event mode/i })
+
+    expect(btn.getAttribute('data-hold-state')).toBe('idle')
+    fireEvent.contextMenu(btn)
+    fireEvent.click(btn)
+    expect(screen.getByRole('group')).toBeTruthy()
+  })
+
+  it('PROBE-6: Enter pressed mid-hold cancels the hold synchronously so HOLD_MS never races to fire POST', async () => {
+    const { posts } = await mountSeriousEvent()
+    fireEvent.click(screen.getByRole('button', { name: /activate serious-event mode/i }))
+    fireEvent.change(screen.getByLabelText(/why serious-event mode is needed/i), {
+      target: { value: 'Checking Enter mid-hold race' },
+    })
+    const btn = screen.getByRole('button', { name: /hold to activate serious-event mode/i })
+
+    vi.useFakeTimers()
+    fireEvent.pointerDown(btn, { button: 0, pointerId: 1 })
+    act(() => { vi.advanceTimersByTime(SE_HOLD_MS - 1) })
+    fireEvent.keyDown(btn, { key: 'Enter' })
+    expect(screen.getByRole('group')).toBeTruthy()
+    await act(async () => { vi.advanceTimersByTime(50); await flushMicrotasks() })
+    expect(posts).toEqual([])
+  })
+
+  it('PROBE-7: SeriousEvent interrupts an active 450ms drain immediately (0ms lag) when a refusal lands in seat memory', async () => {
+    let storeRef: ReturnType<typeof useSeatMemory> | null = null
+    function Probe({ children }: { children: React.ReactNode }) {
+      const store = useSeatMemory(SEAT.handle)
+      storeRef = store
+      return <Drafts.Provider value={store}>{children}</Drafts.Provider>
+    }
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      if (init?.method === 'POST') return jsonResponse(ACTIVE_POSTURE)
+      return jsonResponse(ACTIVE_POSTURE)
+    })
+
+    render(
+      <SeatMemoryScope>
+        <Probe>
+          <main className="console">
+            <SeriousEvent seat={SEAT} reading now={FIXED_NOW} />
+          </main>
+        </Probe>
+      </SeatMemoryScope>,
+    )
+    await screen.findByText('active')
+    fireEvent.click(screen.getByRole('button', { name: /renew$/i }))
+    fireEvent.change(screen.getByLabelText(/why this window needs renewal/i), {
+      target: { value: 'Checking seat memory refusal mid-drain' },
+    })
+    const renewBtn = screen.getByRole('button', { name: /hold to renew serious-event mode/i })
+
+    vi.useFakeTimers()
+    fireEvent.pointerDown(renewBtn, { button: 0, pointerId: 1 })
+    act(() => { vi.advanceTimersByTime(200) })
+    fireEvent.pointerUp(renewBtn, { button: 0, pointerId: 1 })
+    expect(renewBtn.getAttribute('data-hold-state')).toBe('draining')
+
+    act(() => {
+      storeRef!.setRefusal(`/api/console/send-posture/serious-event/${encodeURIComponent(EP1_ID)}/renew`, 'renewal cap reached')
+    })
+    expect(renewBtn.classList.contains('draining')).toBe(false)
+    expect(renewBtn.getAttribute('data-hold-state')).toBe('refused')
+    expect(vi.getTimerCount()).toBe(0)
+  })
 })

@@ -469,6 +469,19 @@ function HoldToSign(
 
   useEffect(() => () => clearImmediate('idle'), [clearImmediate])
   useEffect(() => {
+    if (phase !== 'holding' && phase !== 'draining') return
+    const onPageHide = () => { clearImmediate('idle') }
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') clearImmediate('idle')
+    }
+    window.addEventListener('pagehide', onPageHide)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.removeEventListener('pagehide', onPageHide)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [phase, clearImmediate])
+  useEffect(() => {
     if (sending) {
       clearImmediate('idle')
       return
