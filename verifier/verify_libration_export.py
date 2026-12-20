@@ -797,6 +797,40 @@ def tenant_root(row_hashes):
     return tree([hashlib.sha256(b"\x02" + h).digest() for h in row_hashes])
 
 
+def _tenant_prefix_root(events, first, to):
+    """Recompute the tenant Merkle root over the contiguous integer sequence
+    `first..to` carried in `events`, or None when `events` does not carry
+    every exact integer sequence from `first` through `to` in order without
+    gaps or duplicates (#3742). MUST match proof/verify.py."""
+    if type(events) is not list and type(events) is not tuple:
+        return None
+    if type(first) is not int or type(to) is not int or first < 1 or to < first:
+        return None
+    expected_len = to - first + 1
+    inside = []
+    expected_seq = first
+    past_to = False
+    for e in events:
+        if type(e) is not dict or "seq" not in e or "row_hash" not in e:
+            return None
+        seq = e["seq"]
+        if type(seq) is not int:
+            return None
+        if seq > to:
+            past_to = True
+            continue
+        if past_to or seq != expected_seq:
+            return None
+        rh = e["row_hash"]
+        if type(rh) is not bytes or len(rh) != 32:
+            return None
+        inside.append(rh)
+        expected_seq += 1
+    if not inside or len(inside) != expected_len:
+        return None
+    return tenant_root(inside)
+
+
 def checkpoint_digest(root, seq_from, seq_to):
     """The 32 bytes the TSA signed: the Merkle root BOUND to the seq range
     (D-141). Re-derived here so this tool trusts no producer. A bundle that
@@ -1340,6 +1374,13 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
                 return False, (f"RED [chain]: event seq {seq!r} — prev_hash "
                                "references a non-adjacent event in the bundle")
             gapped.append(e)
+        else:
+            if (prior_seq is not None and type(prior_seq) is int
+                    and t_seq is int and seq != prior_seq + 1):
+                return False, (f"RED [chain]: event seq {seq!r} — "
+                               f"non-contiguous seq jump from {prior_seq} "
+                               f"to {seq} on linked event (expected "
+                               f"{prior_seq + 1})")
         if got_prev in seen_prevs:
             return False, (f"RED [chain]: event seq {seq!r} — duplicate "
                            "prev_hash in chain")
@@ -1514,7 +1555,7 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
     first, tenant_to = events[0]["seq"], None
     if (v2 and scoped is None and not gapped
             and events[0]["prev_hash"] in (None, b"")
-            and type(first) is int):
+            and type(first) is int and first == 1):
         roots = {}
         for name, cp, _ in sorted(
                 (o for o in checkpoints
@@ -1524,9 +1565,7 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
             if tenant_to is not None and to < tenant_to:
                 break
             if to not in roots:
-                inside = [e["row_hash"] for e in events
-                          if type(e["seq"]) is int and e["seq"] <= to]
-                roots[to] = tenant_root(inside) if inside else None
+                roots[to] = _tenant_prefix_root(events, first, to)
             if roots[to] is None or roots[to] != cp["root_hash"]:
                 continue  # not a tenant checkpoint over this bundle's chain
             if verify_token(openssl, cp["_token"],

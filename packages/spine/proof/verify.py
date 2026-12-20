@@ -339,6 +339,40 @@ def _tenant_root(row_hashes: list[bytes]) -> bytes:
     return tree([hashlib.sha256(b"\x02" + h).digest() for h in row_hashes])
 
 
+def _tenant_prefix_root(events, first: int, to: int) -> bytes | None:
+    """Recompute the tenant Merkle root over the contiguous integer sequence
+    `first..to` carried in `events`, or None when `events` does not carry
+    every exact integer sequence from `first` through `to` in order without
+    gaps or duplicates (#3742)."""
+    if type(events) is not list and type(events) is not tuple:
+        return None
+    if type(first) is not int or type(to) is not int or first < 1 or to < first:
+        return None
+    expected_len = to - first + 1
+    inside = []
+    expected_seq = first
+    past_to = False
+    for e in events:
+        if type(e) is not dict or "seq" not in e or "row_hash" not in e:
+            return None
+        seq = e["seq"]
+        if type(seq) is not int:
+            return None
+        if seq > to:
+            past_to = True
+            continue
+        if past_to or seq != expected_seq:
+            return None
+        rh = e["row_hash"]
+        if type(rh) is not bytes or len(rh) != 32:
+            return None
+        inside.append(rh)
+        expected_seq += 1
+    if not inside or len(inside) != expected_len:
+        return None
+    return _tenant_root(inside)
+
+
 def _checkpoint_digest(root: bytes, seq_from: int, seq_to: int) -> bytes:
     # MUST match store/anchor.py.checkpoint_digest byte-for-byte, re-stated
     # here so the verifier trusts no producer (D-141). The token signs the
@@ -1294,6 +1328,12 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
                 return _fail("chain", f"event seq {seq!r}: prev_hash "
                              "references a non-adjacent event in the bundle")
             gapped.append(e)
+        else:
+            if (prior_seq is not None and type(prior_seq) is int
+                    and t_seq is int and seq != prior_seq + 1):
+                return _fail("chain", f"event seq {seq!r}: non-contiguous "
+                             f"seq jump from {prior_seq} to {seq} on linked "
+                             f"event (expected {prior_seq + 1})")
         if got_prev in seen_prevs:
             return _fail("chain", f"event seq {seq!r}: duplicate prev_hash "
                          "in chain")
@@ -1444,7 +1484,7 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
     first, tenant_to = events[0]["seq"], None
     if (v2 and scoped is None and not gapped
             and events[0]["prev_hash"] in (None, b"")
-            and type(first) is int):
+            and type(first) is int and first == 1):
         roots = {}
         for name, cp, _ in sorted(
                 (o for o in rows if not o[2] and o[1]["seq_from"] == first),
@@ -1453,9 +1493,7 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
             if tenant_to is not None and to < tenant_to:
                 break
             if to not in roots:
-                inside = [e["row_hash"] for e in events
-                          if type(e["seq"]) is int and e["seq"] <= to]
-                roots[to] = _tenant_root(inside) if inside else None
+                roots[to] = _tenant_prefix_root(events, first, to)
             if roots[to] is None or roots[to] != cp["root_hash"]:
                 continue  # not a tenant checkpoint over this bundle's chain
             token = base64.b64decode(cp["tsa1_ref"])
