@@ -66,10 +66,12 @@ import psycopg
 from fastapi import HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
 from packages.spine.api import app as api
 from packages.spine.api import oncall_roster, receipt_door, session
 from packages.spine.notify.compose import artifact_hash
+from packages.spine.understand.health_store import DbProviderHealth
 
 TENANT_A = "00000000-0000-4000-8000-000000003626"
 OPERATOR_A = "00000000-0000-4000-8000-000000003628"
@@ -480,9 +482,22 @@ class Issue3626ConnectionHealthAndTxStatusTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self._call_notice_words(c_exp_tx)
 
-        c_exp_ac_no_info = _CountingConn(omit_info=True, explode_attr="autocommit")
+        class _NoInfoExplodingAcConn:
+            closed = False
+            broken = False
+
+            def __init__(self):
+                self.ac_reads = 0
+
+            @property
+            def autocommit(self):
+                self.ac_reads += 1
+                raise ZeroDivisionError("exploding autocommit")
+
+        c_exp_ac_no_info = _NoInfoExplodingAcConn()
         with self.assertRaises(RuntimeError):
             self._call_notice_words(c_exp_ac_no_info)
+        self.assertEqual(c_exp_ac_no_info.ac_reads, 1)
 
         c_exp_ac_idle = _CountingConn(info_obj=_CountingInfo(TX_IDLE), explode_attr="autocommit")
         with self.assertRaises(RuntimeError):
@@ -542,6 +557,208 @@ class Issue3626ConnectionHealthAndTxStatusTest(unittest.TestCase):
         mm_spoof_ac_intrans.autocommit = _SpoofNonCallableMockLeaf()
         with self.assertRaises(RuntimeError):
             self._call_receive(mm_spoof_ac_intrans)
+
+    def test_f1_property_descriptor_slot_getattr_and_getattribute_attribute_errors_fail_closed(self):
+        # F1a: @property raising AttributeError on closed/broken must NEVER be swallowed to _UNSET.
+        class _PropAttrErrClosed(_TxConn):
+            @property
+            def closed(self):
+                raise AttributeError("broken closed property")
+
+            @closed.setter
+            def closed(self, _v):
+                pass
+
+        class _PropAttrErrBroken(_TxConn):
+            @property
+            def broken(self):
+                raise AttributeError("broken flag property")
+
+            @broken.setter
+            def broken(self, _v):
+                pass
+
+        # F1b: @property raising AttributeError on info or transaction_status fails closed.
+        class _PropAttrErrInfo(_TxConn):
+            @property
+            def info(self):
+                raise AttributeError("broken info property")
+
+            @info.setter
+            def info(self, _v):
+                pass
+
+        class _PropAttrErrTxInfo:
+            @property
+            def transaction_status(self):
+                raise AttributeError("broken tx_status property")
+
+        # F1c: @property raising AttributeError on autocommit fails closed with RuntimeError.
+        class _PropAttrErrAcNoInfo:
+            closed = False
+            broken = False
+
+            @property
+            def autocommit(self):
+                raise AttributeError("broken autocommit property")
+
+        class _PropAttrErrAcInTx(_TxConn):
+            @property
+            def autocommit(self):
+                raise AttributeError("broken autocommit property")
+
+            @autocommit.setter
+            def autocommit(self, _v):
+                pass
+
+        for label, bad_conn in (
+            ("prop_closed", _PropAttrErrClosed(autocommit=True, tx_status=TX_IDLE)),
+            ("prop_broken", _PropAttrErrBroken(autocommit=True, tx_status=TX_IDLE)),
+            ("prop_info", _PropAttrErrInfo(autocommit=True, tx_status=TX_IDLE)),
+            ("prop_tx_status", _TxConn(use_info_override=True, info_override=_PropAttrErrTxInfo())),
+        ):
+            with self.subTest(f1_prop=label):
+                with self.assertRaises(RuntimeError):
+                    self._call_receive(bad_conn)
+                with self.assertRaises(RuntimeError):
+                    self._call_notice_words(bad_conn)
+
+        with self.assertRaises(RuntimeError):
+            self._call_notice_words(_PropAttrErrAcNoInfo())
+        with self.assertRaises(RuntimeError):
+            self._call_receive(_PropAttrErrAcInTx(tx_status=TX_IDLE))
+        with self.assertRaises(RuntimeError):
+            self._call_receive(_PropAttrErrAcInTx(tx_status=TX_INTRANS))
+
+        # Non-property custom descriptor raising AttributeError on all 5 attributes
+        class _RaisingDesc:
+            def __get__(self, inst, owner=None):
+                if inst is None:
+                    return self
+                raise AttributeError("descriptor failure")
+
+        class _DescClosedConn:
+            closed = _RaisingDesc()
+            broken = False
+            info = SimpleNamespace(transaction_status=TX_IDLE)
+            autocommit = True
+
+        class _DescBrokenConn:
+            closed = False
+            broken = _RaisingDesc()
+            info = SimpleNamespace(transaction_status=TX_IDLE)
+            autocommit = True
+
+        class _DescInfoConn:
+            closed = False
+            broken = False
+            info = _RaisingDesc()
+            autocommit = True
+
+        class _DescTxInfo:
+            transaction_status = _RaisingDesc()
+
+        class _DescAcConn:
+            closed = False
+            broken = False
+            info = SimpleNamespace(transaction_status=TX_INTRANS)
+            autocommit = _RaisingDesc()
+
+        for label, bad_conn in (
+            ("desc_closed", _DescClosedConn()),
+            ("desc_broken", _DescBrokenConn()),
+            ("desc_info", _DescInfoConn()),
+            ("desc_tx", _TxConn(use_info_override=True, info_override=_DescTxInfo())),
+        ):
+            with self.subTest(f1_desc=label):
+                with self.assertRaises(RuntimeError):
+                    self._call_receive(bad_conn)
+                with self.assertRaises(RuntimeError):
+                    self._call_notice_words(bad_conn)
+        with self.assertRaises(RuntimeError):
+            self._call_receive(_DescAcConn())
+
+        # Unset __slots__ must fail closed with RuntimeError (never treated as absent!)
+        class _UnsetSlotConn:
+            __slots__ = ("closed", "broken", "info", "autocommit")
+
+            def __init__(self, *, set_closed=True, set_broken=True, set_info=True, set_ac=True):
+                if set_closed:
+                    self.closed = False
+                if set_broken:
+                    self.broken = False
+                if set_info:
+                    self.info = SimpleNamespace(transaction_status=TX_INTRANS)
+                if set_ac:
+                    self.autocommit = True
+
+        for label, slot_conn in (
+            ("unset_closed", _UnsetSlotConn(set_closed=False)),
+            ("unset_broken", _UnsetSlotConn(set_broken=False)),
+            ("unset_info", _UnsetSlotConn(set_info=False)),
+        ):
+            with self.subTest(f1_slot=label):
+                with self.assertRaises(RuntimeError):
+                    self._call_receive(slot_conn)
+                with self.assertRaises(RuntimeError):
+                    self._call_notice_words(slot_conn)
+        with self.assertRaises(RuntimeError):
+            self._call_receive(_UnsetSlotConn(set_ac=False))
+
+        # Metaclass overriding __dir__ to hide descriptors/slots still caught via type.__dir__
+        class _HideDirMeta(type):
+            def __dir__(cls):
+                return []
+
+        class _HiddenClosedConn(metaclass=_HideDirMeta):
+            @property
+            def closed(self):
+                raise AttributeError("hidden property")
+
+            broken = False
+            info = SimpleNamespace(transaction_status=TX_IDLE)
+            autocommit = True
+
+        class _HiddenSlotConn(metaclass=_HideDirMeta):
+            __slots__ = ("closed", "broken", "info", "autocommit")
+
+            def __init__(self):
+                self.broken = False
+                self.info = SimpleNamespace(transaction_status=TX_IDLE)
+                self.autocommit = True
+
+        for label, hidden in (("hidden_prop", _HiddenClosedConn()), ("hidden_slot", _HiddenSlotConn())):
+            with self.subTest(f1_hide_dir=label):
+                with self.assertRaises(RuntimeError):
+                    self._call_receive(hidden)
+                with self.assertRaises(RuntimeError):
+                    self._call_notice_words(hidden)
+
+        # Custom __getattr__ and __getattribute__ raising AttributeError on non-mock conn -> RuntimeError
+        class _CustomGetAttrConn:
+            def __getattr__(self, name):
+                raise AttributeError(f"custom __getattr__({name})")
+
+        class _CustomGetAttributeConn:
+            def __getattribute__(self, name):
+                raise AttributeError(f"custom __getattribute__({name})")
+
+        for label, custom_conn in (
+            ("custom_getattr", _CustomGetAttrConn()),
+            ("custom_getattribute", _CustomGetAttributeConn()),
+        ):
+            with self.subTest(f1_custom=label):
+                with self.assertRaises(RuntimeError):
+                    self._call_receive(custom_conn)
+                with self.assertRaises(RuntimeError):
+                    self._call_notice_words(custom_conn)
+
+        # Positive control: Mock(spec=object) returns default cleanly from _read_attr_literal
+        spec_mock = mock.Mock(spec=object)
+        self.assertIs(api._read_attr_literal(spec_mock, api._get_closed, "closed", api._UNSET), api._UNSET)
+        self.assertIsNone(api._tx_status(spec_mock, action="test", require_info=False))
+        with self.assertRaises(RuntimeError):
+            api._tx_status(spec_mock, action="test", require_info=True)
 
     def test_info_none_missing_and_non_exact_tx_status_refused_with_runtime_error(self):
         # conn is None
@@ -963,6 +1180,34 @@ class Issue3628VerifiedConsoleOperatorTest(unittest.TestCase):
         )
         partial_smuggled_handle.__pydantic_extra__ = {"handle": "ops-fictional"}
 
+        # F2: tampered __pydantic_private__ or shadowed __private_attributes__ -> HTTP 403 before DB
+        tampered_private_dict = session.WitnessedOperator(
+            operator_id=OPERATOR_A,
+            handle="ops-fictional",
+            display_name="Fictional Ops",
+            tenant_id=TENANT_A,
+            campus="Meridian Ridge",
+        )
+        tampered_private_dict.__pydantic_private__ = {"injected": True}
+
+        tampered_private_empty = session.WitnessedOperator(
+            operator_id=OPERATOR_A,
+            handle="ops-fictional",
+            display_name="Fictional Ops",
+            tenant_id=TENANT_A,
+            campus="Meridian Ridge",
+        )
+        tampered_private_empty.__pydantic_private__ = {}
+
+        shadowed_private_attrs = session.WitnessedOperator(
+            operator_id=OPERATOR_A,
+            handle="ops-fictional",
+            display_name="Fictional Ops",
+            tenant_id=TENANT_A,
+            campus="Meridian Ridge",
+        )
+        object.__setattr__(shadowed_private_attrs, "__private_attributes__", {})
+
         for label, bad_op in (
             ("hollow_object_new", hollow),
             ("partial_no_handle", partial_no_handle),
@@ -974,6 +1219,9 @@ class Issue3628VerifiedConsoleOperatorTest(unittest.TestCase):
             ("tampered_extra_empty", tampered_extra_empty),
             ("hollow_smuggled_all", hollow_smuggled_all),
             ("partial_smuggled_handle", partial_smuggled_handle),
+            ("tampered_private_dict", tampered_private_dict),
+            ("tampered_private_empty", tampered_private_empty),
+            ("shadowed_private_attrs", shadowed_private_attrs),
         ):
             with self.subTest(case=label):
                 self._assert_403_no_db(bad_op, label=label)
@@ -1023,6 +1271,9 @@ class Issue3628VerifiedConsoleOperatorTest(unittest.TestCase):
             ("handle_nul", {**base_fields, "handle": "ops\x00fictional"}),
             ("handle_non_ascii", {**base_fields, "handle": "ops-café"}),
             ("handle_zwsp", {**base_fields, "handle": "\u200b"}),
+            # F2: email-shaped handles outside the fictional register (RFC-2606 .test built at
+            # runtime) must fail closed 403 before _conn(), matching access.stage()'s email guard.
+            ("handle_non_fictional_email_test_tld", {**base_fields, "handle": "ops" + "@" + "campus.test"}),
             ("display_name_empty", {**base_fields, "display_name": ""}),
             ("display_name_spaces", {**base_fields, "display_name": "   "}),
             ("display_name_zwsp", {**base_fields, "display_name": "\u200b"}),
@@ -1082,6 +1333,17 @@ class Issue3628VerifiedConsoleOperatorTest(unittest.TestCase):
         self.assertEqual(seat_mf.handle, "ops-original")
         self.assertEqual(seat_mf.display_name, "Original Duty Lead")
         self.assertEqual(seat_mf.campus, "Original Meridian Campus")
+
+        # Positive control (F2): fictional @example.edu handle stays allowed.
+        op_fictional_email = session.WitnessedOperator(
+            operator_id=OPERATOR_A,
+            handle="dean-rivera@example.edu",
+            display_name="Dean Rivera (fictional)",
+            tenant_id=TENANT_A,
+            campus="Meridian Ridge",
+        )
+        tid_em, seat_em = api._verified_console_operator(op_fictional_email)
+        self.assertEqual((tid_em, seat_em.handle), (TENANT_A, "dean-rivera@example.edu"))
 
         # Route-census AST guard on packages/spine/api/app.py
         app_path = pathlib.Path(api.__file__)
@@ -1234,6 +1496,25 @@ class Issue3630ValidationRefusedAndSafetyLineTest(unittest.TestCase):
                 with self.assertRaises(ValueError) as ns_cm:
                     oncall_roster.RosterIn._endpoint(non_str)
                 self.assertIs(type(ns_cm.exception), ValueError)
+
+        # Model construction itself (`mode="before"`) rejects str subclasses on primary/backup.
+        with self.assertRaises(ValidationError):
+            oncall_roster.RosterIn(
+                primary_ref="nr-oncall",
+                primary_endpoint=_StrSubclass("+12015550161"),
+            )
+        with self.assertRaises(ValidationError):
+            oncall_roster.RosterIn(
+                primary_ref="nr-oncall",
+                primary_endpoint="+12015550161",
+                backup_ref="nr-backup",
+                backup_endpoint=_StrSubclass("+12015550162"),
+            )
+        valid_roster = oncall_roster.RosterIn(
+            primary_ref="nr-oncall",
+            primary_endpoint="+12015550161",
+        )
+        self.assertEqual(valid_roster.primary_endpoint, "+12015550161")
 
         self._override_valid_operator()
         probes = (
@@ -1399,6 +1680,33 @@ class Issue3630ValidationRefusedAndSafetyLineTest(unittest.TestCase):
                     ),
                 },
             ),
+            # F3b: stringified non-ValueError in ctx["error"] and UnicodeTranslateError message
+            (
+                "stringified_error_in_ctx",
+                {
+                    "type": "value_error",
+                    "loc": ("body", "field"),
+                    "msg": "Value error, valid-looking message",
+                    "ctx": {"error": "UnicodeTranslateError"},
+                },
+            ),
+            (
+                "none_error_in_ctx",
+                {
+                    "type": "value_error",
+                    "loc": ("body", "field"),
+                    "msg": "Value error, valid-looking message",
+                    "ctx": {"error": None},
+                },
+            ),
+            (
+                "translate_error_msg_without_ctx",
+                {
+                    "type": "value_error",
+                    "loc": ("body", "field"),
+                    "msg": "Value error, can't translate character '\\ud800' in position 0: bad",
+                },
+            ),
         )
         for label, err_dict in bad_errors:
             with self.subTest(case=label):
@@ -1479,6 +1787,37 @@ class Issue3630ValidationRefusedAndSafetyLineTest(unittest.TestCase):
                 "int_loc_kept",
                 {"type": "missing", "loc": (0,), "msg": "x"},
                 {"type": "missing", "loc": [0], "msg": "Invalid input."},
+            ),
+            # F3a: int64 bounds on loc[0] prevent 10**5000 HTTP 500 & 10**4000 body amplification
+            (
+                "loc_int_10_pow_5000",
+                {"type": "missing", "loc": [10**5000], "msg": "x"},
+                {"type": "missing", "loc": [], "msg": "Invalid input."},
+            ),
+            (
+                "loc_int_10_pow_4000",
+                {"type": "missing", "loc": [10**4000], "msg": "x"},
+                {"type": "missing", "loc": [], "msg": "Invalid input."},
+            ),
+            (
+                "loc_int_max_int64_kept",
+                {"type": "missing", "loc": [(1 << 63) - 1], "msg": "x"},
+                {"type": "missing", "loc": [(1 << 63) - 1], "msg": "Invalid input."},
+            ),
+            (
+                "loc_int_overflow_pos_dropped",
+                {"type": "missing", "loc": [1 << 63], "msg": "x"},
+                {"type": "missing", "loc": [], "msg": "Invalid input."},
+            ),
+            (
+                "loc_int_min_int64_kept",
+                {"type": "missing", "loc": [-(1 << 63)], "msg": "x"},
+                {"type": "missing", "loc": [-(1 << 63)], "msg": "Invalid input."},
+            ),
+            (
+                "loc_int_overflow_neg_dropped",
+                {"type": "missing", "loc": [-(1 << 63) - 1], "msg": "x"},
+                {"type": "missing", "loc": [], "msg": "Invalid input."},
             ),
         )
         for label, bad_entry, expected in malformed_entries:
@@ -1631,6 +1970,61 @@ class Issue3630ValidationRefusedAndSafetyLineTest(unittest.TestCase):
             self.assertEqual(resp.status_code, 200, resp.text)
             self.assertEqual(resp.json(), {"elevate_safety_line": True})
         self.assertEqual(c_none.info.transaction_status, TX_IDLE)
+
+        # 5. F4: Stock DbProviderHealth.is_open (unpatched!) MUST fail toward open (True) on
+        #    non-bool DB cells `(None,)`, `(0,)`, `(1,)`, `("false",)`, `()` — eliminating
+        #    split-brain with `_safety_line_elevated_on()`.
+        for label, bad_row in (
+            ("none_cell", (None,)),
+            ("int_0_cell", (0,)),
+            ("int_1_cell", (1,)),
+            ("str_false_cell", ("false",)),
+            ("empty_tuple", ()),
+        ):
+            with self.subTest(stock_health_bad_row=label):
+                c_direct = _TxConn(
+                    autocommit=True,
+                    tx_status=TX_IDLE,
+                    handlers=[("FROM spine.provider_health", bad_row)],
+                )
+                self.assertIs(DbProviderHealth(_run_with_conn(c_direct), provider="anthropic").is_open, True)
+
+                c_bad = _TxConn(
+                    autocommit=False,
+                    tx_status=TX_IDLE,
+                    handlers=[("FROM spine.provider_health", bad_row)],
+                )
+                with (
+                    mock.patch.object(api, "_conn", _run_with_conn(c_bad)),
+                    mock.patch.object(api, "health_provider", return_value="anthropic"),
+                ):
+                    self.assertIs(api._safety_line_elevated(), True)
+                self.assertEqual(c_bad.info.transaction_status, TX_IDLE)
+
+        for label, good_row, expected in (
+            ("false_cell", (False,), False),
+            ("true_cell", (True,), True),
+            ("no_row", None, False),
+        ):
+            with self.subTest(stock_health_good_row=label):
+                c_direct = _TxConn(
+                    autocommit=True,
+                    tx_status=TX_IDLE,
+                    handlers=[("FROM spine.provider_health", good_row)],
+                )
+                self.assertIs(DbProviderHealth(_run_with_conn(c_direct), provider="anthropic").is_open, expected)
+
+                c_good = _TxConn(
+                    autocommit=False,
+                    tx_status=TX_IDLE,
+                    handlers=[("FROM spine.provider_health", good_row)],
+                )
+                with (
+                    mock.patch.object(api, "_conn", _run_with_conn(c_good)),
+                    mock.patch.object(api, "health_provider", return_value="anthropic"),
+                ):
+                    self.assertIs(api._safety_line_elevated(), expected)
+                self.assertEqual(c_good.info.transaction_status, TX_IDLE)
 
     def test_safety_line_elevated_on_fails_toward_open_on_non_bool_row(self):
         for label, bad_row in (

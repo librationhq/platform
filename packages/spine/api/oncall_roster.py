@@ -125,7 +125,7 @@ class RosterIn(BaseModel):
                              "may hold at most four digits")
         return v
 
-    @field_validator("primary_endpoint", "backup_endpoint")
+    @field_validator("primary_endpoint", "backup_endpoint", mode="before")
     @classmethod
     def _endpoint(cls, v):
         if v is not None:

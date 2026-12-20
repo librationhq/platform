@@ -147,7 +147,12 @@ class DbProviderHealth:
                             "spine.provider_health WHERE provider = %s",
                             (self.provider,))
                 row = cur.fetchone()
-        return bool(row[0]) if row else False
+        if row is None:
+            return False
+        if not row:
+            return True
+        val = row[0]
+        return val if type(val) is bool else True
 
     def admit(self) -> tuple[bool, bool]:
         """`(may this step go, did it spend the half-open probe)`. The

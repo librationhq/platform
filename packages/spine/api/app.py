@@ -64,6 +64,7 @@ from packages.spine.notify.send import (BrokenSeal, ForeignSeal, LegacySeal,
                                         record_endpoint_suppression,
                                         stop_email_by_link,
                                         verified_signed_words)
+from packages.spine.pii import non_fictional_pii
 from packages.spine.reasons import (
     has_visible_character,
     is_visible_single_line,
@@ -76,7 +77,8 @@ from packages.spine.understand.health_store import (
 _MAX_VALIDATION_ERRORS = 20
 _MAX_VALIDATION_MSG_LEN = 320
 _MAX_VALIDATION_META_LEN = 128
-_CODEC_ERROR_RE = re.compile(r"codec can't (?:encode|decode)", re.IGNORECASE)
+_CODEC_ERROR_RE = re.compile(r"can't (?:encode|decode|translate)", re.IGNORECASE)
+_TYPE_DIR = type.__dir__
 _UNSET = object()
 _TX_IDLE = psycopg.pq.TransactionStatus.IDLE
 _TX_ACTIVE = psycopg.pq.TransactionStatus.ACTIVE
@@ -137,8 +139,58 @@ def _tx_status_label(tx_status: object) -> str:
     return "invalid"
 
 
+def _get_closed(obj: object) -> object:
+    return obj.closed  # type: ignore[attr-defined]
+
+
+def _get_broken(obj: object) -> object:
+    return obj.broken  # type: ignore[attr-defined]
+
+
+def _get_info(obj: object) -> object:
+    return obj.info  # type: ignore[attr-defined]
+
+
+def _get_transaction_status(obj: object) -> object:
+    return obj.transaction_status  # type: ignore[attr-defined]
+
+
+def _get_autocommit(obj: object) -> object:
+    return obj.autocommit  # type: ignore[attr-defined]
+
+
+def _read_attr_literal(
+    obj: object,
+    reader,
+    attr_name: str,
+    default: object,
+) -> object:
+    """Read a literal attribute via `reader(obj)`, distinguishing genuinely
+    absent attributes (returning `default`) from `@property`/descriptor/slot/
+    `__getattr__`/`__getattribute__`-raised `AttributeError`s (which re-raise
+    to fail closed with `RuntimeError`) while tolerating `Mock(spec=...)`."""
+    try:
+        return reader(obj)
+    except AttributeError as exc:
+        type_names = _TYPE_DIR(type(obj))
+        if attr_name in type_names or (
+            not _is_mock_obj(obj)
+            and (
+                "__getattr__" in type_names
+                or (
+                    exc.__traceback__ is not None
+                    and exc.__traceback__.tb_next is not None
+                    and exc.__traceback__.tb_next.tb_next is not None
+                )
+            )
+        ):
+            raise
+        return default
+
+
 def _check_conn_flag(
     conn: object,
+    reader,
     attr: str,
     *,
     action: str,
@@ -147,8 +199,8 @@ def _check_conn_flag(
     """Single-read connection flag check refusing any non-`False` value
     (except mock-leaf children when `conn` itself is a `unittest.mock.Base`)."""
     try:
-        val = getattr(conn, attr, _UNSET)
-    except Exception:  # noqa: BLE001 — hostile property on connection
+        val = _read_attr_literal(conn, reader, attr, _UNSET)
+    except Exception:  # noqa: BLE001 — hostile property/descriptor/slot on connection
         raise RuntimeError(
             f"{action} refused: connection {attr} state is unavailable"
         ) from None
@@ -180,18 +232,18 @@ def _tx_status(
     if conn is None:
         raise RuntimeError(f"{action} refused: database connection is unavailable")
     is_mock = _is_mock_obj(conn)
-    _check_conn_flag(conn, "closed", action=action, allow_mock=is_mock)
-    _check_conn_flag(conn, "broken", action=action, allow_mock=is_mock)
+    _check_conn_flag(conn, _get_closed, "closed", action=action, allow_mock=is_mock)
+    _check_conn_flag(conn, _get_broken, "broken", action=action, allow_mock=is_mock)
     try:
-        info = getattr(conn, "info", _UNSET)
-    except Exception:  # noqa: BLE001 — hostile property on connection
+        info = _read_attr_literal(conn, _get_info, "info", _UNSET)
+    except Exception:  # noqa: BLE001 — hostile property/descriptor/slot on connection
         raise RuntimeError(f"{action} refused: connection info is unavailable") from None
     if info is _UNSET:
         if require_info:
             raise RuntimeError(f"{action} refused: connection info is unavailable")
         try:
-            autocommit = getattr(conn, "autocommit", _UNSET)
-        except Exception:  # noqa: BLE001 — hostile property on connection
+            autocommit = _read_attr_literal(conn, _get_autocommit, "autocommit", _UNSET)
+        except Exception:  # noqa: BLE001 — hostile property/descriptor/slot on connection
             raise RuntimeError(
                 f"{action} refused: connection autocommit state is unavailable"
             ) from None
@@ -201,8 +253,10 @@ def _tx_status(
     if info is None:
         raise RuntimeError(f"{action} refused: connection info is unavailable")
     try:
-        tx_status = getattr(info, "transaction_status", _UNSET)
-    except Exception:  # noqa: BLE001 — hostile property on info
+        tx_status = _read_attr_literal(
+            info, _get_transaction_status, "transaction_status", _UNSET
+        )
+    except Exception:  # noqa: BLE001 — hostile property/descriptor/slot on info
         raise RuntimeError(
             f"{action} refused: connection transaction_status is unavailable"
         ) from None
@@ -300,7 +354,7 @@ def _safe_validation_msg(error: object) -> str:
             return "Invalid input."
         if "error" in ctx:
             err_obj = ctx["error"]
-            if isinstance(err_obj, BaseException) and type(err_obj) is not ValueError:
+            if type(err_obj) is not ValueError:
                 return "Invalid input."
     msg = error.get("msg")
     if type(msg) is not str or not msg or len(msg) > _MAX_VALIDATION_MSG_LEN:
@@ -333,7 +387,8 @@ def _safe_validation_entry(error: object) -> dict[str, object]:
     if (type(raw_loc) is list or type(raw_loc) is tuple) and len(raw_loc) > 0:
         first = raw_loc[0]
         if type(first) is int:
-            safe_loc = [first]
+            if -(1 << 63) <= first < (1 << 63):
+                safe_loc = [first]
         elif (
             type(first) is str
             and len(first) <= _MAX_VALIDATION_META_LEN
@@ -1419,6 +1474,8 @@ def _verified_console_operator(
         )
     try:
         raw_extra = operator.model_extra
+        raw_private = operator.__pydantic_private__
+        raw_private_attrs = operator.__private_attributes__
         raw_operator_id = operator.operator_id
         raw_tenant_id = operator.tenant_id
         raw_handle = operator.handle
@@ -1429,7 +1486,11 @@ def _verified_console_operator(
             status_code=403,
             detail="operator session is not valid for this campus",
         ) from None
-    if raw_extra is not None:
+    if (
+        raw_extra is not None
+        or raw_private is not None
+        or raw_private_attrs is not session.WitnessedOperator.__private_attributes__
+    ):
         raise HTTPException(
             status_code=403,
             detail="operator session is not valid for this campus",
@@ -1447,6 +1508,7 @@ def _verified_console_operator(
         )
     if (
         access._HANDLE.fullmatch(raw_handle) is None
+        or "email" in non_fictional_pii(raw_handle)
         or not is_visible_single_line(raw_display_name)
         or not is_visible_single_line(raw_campus)
     ):
@@ -1644,8 +1706,8 @@ def _receive_ordinary_web_report(
     in_tx = tx_status is _TX_INTRANS
     is_mock_conn = _is_mock_obj(conn)
     try:
-        autocommit = getattr(conn, "autocommit", _UNSET)
-    except Exception:  # noqa: BLE001 — hostile property on connection
+        autocommit = _read_attr_literal(conn, _get_autocommit, "autocommit", _UNSET)
+    except Exception:  # noqa: BLE001 — hostile property/descriptor/slot on connection
         raise RuntimeError(
             "_receive_ordinary_web_report refused: connection autocommit state is unavailable"
         ) from None
