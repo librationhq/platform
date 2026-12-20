@@ -53,6 +53,7 @@ let startupScrollX = 0
 let startupScrollY = 0
 let startupWidth = 0
 let startupHeight = 0
+let sawStartupFallback = false
 let fallbackWasReplaced = false
 let preLoadPressPossible = true
 let pendingFallbackFocus: FallbackFocus | null = null
@@ -306,6 +307,8 @@ function onResize() {
   if (activePress) activePress.shifted = true
   if (settledPress) settledPress.shifted = true
   if (servedFallbackMain()) {
+    sawStartupFallback = true
+    fallbackWasReplaced = false
     preLoadPressPossible = true
     startupWidth = window.innerWidth
     startupHeight = window.innerHeight
@@ -316,6 +319,8 @@ function onScroll() {
   if (activePress) activePress.shifted = true
   if (settledPress) settledPress.shifted = true
   if (servedFallbackMain()) {
+    sawStartupFallback = true
+    fallbackWasReplaced = false
     preLoadPressPossible = true
     startupScrollX = window.scrollX
     startupScrollY = window.scrollY
@@ -326,6 +331,8 @@ function onFocusIn(event: FocusEvent) {
   const target = event.target instanceof Element ? event.target : null
   const fallback = servedFallbackMain()
   if (target && fallback && fallback.contains(target)) {
+    sawStartupFallback = true
+    fallbackWasReplaced = false
     preLoadPressPossible = true
     pendingFallbackFocus = { el: target, href: target.getAttribute('href') }
   } else if (target && target !== document.body) {
@@ -370,6 +377,7 @@ function onClickCapture(event: MouseEvent) {
     const orphan = orphanUp
     orphanUp = null
     awaitingTouchClick = false
+    preLoadPressPossible = false
     clearReleaseTimer()
     if (!clickAction) return
     if (inStandingHeader && !orphan.scrollChanged && !orphan.viewportChanged) {
@@ -399,7 +407,9 @@ function onClickCapture(event: MouseEvent) {
 
   // Real pointer click with no preceding down event observed by JS:
   // only possible from a pre-load press while preLoadPressPossible is still true.
-  if (preLoadPressPossible && pointerClick && clickAction) {
+  if (preLoadPressPossible && pointerClick) {
+    if (!servedFallbackMain()) preLoadPressPossible = false
+    if (!clickAction) return
     const scrollMoved = scrollChangedSinceStartup()
     const viewportMoved = viewportChangedSinceStartup()
     if (inStandingHeader && !scrollMoved && !viewportMoved) return
@@ -413,6 +423,8 @@ export function captureStartupFallbackSnapshot() {
   if (typeof window === 'undefined' || typeof document === 'undefined') return
   const fallback = servedFallbackMain()
   if (!fallback) return
+  sawStartupFallback = true
+  fallbackWasReplaced = false
   preLoadPressPossible = true
   startupScrollX = window.scrollX
   startupScrollY = window.scrollY
@@ -465,7 +477,7 @@ export function ensureInputSafety() {
 export function notifyMountedAppSurface() {
   if (typeof document === 'undefined') return
   const root = document.getElementById('root')
-  if (root && !servedFallbackMain()) {
+  if (sawStartupFallback && root && !servedFallbackMain()) {
     fallbackWasReplaced = true
   }
   const captured = pendingFallbackFocus
@@ -498,6 +510,25 @@ export function notifyMountedAppSurface() {
     if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1')
     main.focus()
   }
+}
+
+export function resetInputSafetyForTests() {
+  clearReleaseTimer()
+  activePress = null
+  settledPress = null
+  awaitingTouchClick = false
+  orphanUp = null
+  sawStartupFallback = false
+  fallbackWasReplaced = false
+  preLoadPressPossible = true
+  pendingFallbackFocus = null
+  if (typeof window !== 'undefined') {
+    startupScrollX = window.scrollX
+    startupScrollY = window.scrollY
+    startupWidth = window.innerWidth
+    startupHeight = window.innerHeight
+  }
+  notifyHoldState()
 }
 
 export function isPointerPressHeld(): boolean {

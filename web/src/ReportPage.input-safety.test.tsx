@@ -5,7 +5,12 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { admitted, at, deferred, norm, response, staticDocument } from './FrontDoor.fixture'
-import { captureStartupFallbackSnapshot, isPointerPressHeld } from './inputSafety'
+import {
+  captureStartupFallbackSnapshot,
+  isPointerPressHeld,
+  notifyMountedAppSurface,
+  resetInputSafetyForTests,
+} from './inputSafety'
 import { router } from './router'
 import { StandingHelpEnhancement } from './SafetyLine'
 
@@ -315,14 +320,36 @@ describe('Requirement 1: stationary touch and layout-shift input safety', () => 
       expect(orphanClick.defaultPrevented).toBe(true)
       expect(posts).toEqual([])
 
-      // Orphan pre-load release on standing header after scroll reset is also cancelled
-      const headerHelp = document.querySelector<HTMLAnchorElement>('#standing-safety a[href="/emergency-help"]')!
-      fireEvent.pointerUp(headerHelp, { pointerType: 'touch', clientX: 100, clientY: 20 })
-      const orphanHeaderClick = dispatchClick(headerHelp, { detail: 1, clientX: 100, clientY: 20 })
-      expect(orphanHeaderClick.defaultPrevented).toBe(true)
-      expect(router.state.location.pathname).toBe('/')
-
       view.unmount()
+
+      // 1b) Orphan pre-load release on standing header after scroll reset on a fresh scrolled startup is also cancelled
+      restore()
+      const restoreHeader = staticDocument()
+      try {
+        resetInputSafetyForTests()
+        captureStartupFallbackSnapshot()
+        setScrollY(180)
+        const rootElH = document.getElementById('root')!
+        router.update({ history: createMemoryHistory({ initialEntries: ['/'] }) })
+        await router.load()
+        const viewH = render(
+          <>
+            <StandingHelpEnhancement router={router} />
+            <RouterProvider router={router} />
+          </>,
+          { container: rootElH },
+        )
+        await waitFor(() => expect(rootElH.querySelector('textarea')).not.toBeNull())
+        setScrollY(0)
+        const headerHelp = document.querySelector<HTMLAnchorElement>('#standing-safety a[href="/emergency-help"]')!
+        fireEvent.pointerUp(headerHelp, { pointerType: 'touch', clientX: 100, clientY: 20 })
+        const orphanHeaderClick = dispatchClick(headerHelp, { detail: 1, clientX: 100, clientY: 20 })
+        expect(orphanHeaderClick.defaultPrevented).toBe(true)
+        expect(router.state.location.pathname).toBe('/')
+        viewH.unmount()
+      } finally {
+        restoreHeader()
+      }
 
       // 2) Direct /emergency-help entry: fallback tel:555-0100 press replaced by EmergencyHelp's "Back to reporting" link
       restore()
@@ -1130,6 +1157,166 @@ describe('Attacker R1 regressions: inputSafety edge cases (P0-1..P2-6)', () => {
 
       expect(strayClick.defaultPrevented).toBe(true)
       expect(posts).toEqual([])
+      view.unmount()
+    } finally {
+      restore()
+    }
+  })
+})
+
+describe('PR #3711 R1 Side-Kick [P1]: bare assistive clicks & preLoadPressPossible lifecycle', () => {
+  it('allows 5/5 bare assistive clicks on tel:911 and 5/5 on Send report after clean mount with no static fallback served', async () => {
+    const posts: unknown[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/intake/safety-posture') return response({ elevate_safety_line: true })
+      if (url === '/api/reports' && init?.method === 'POST') {
+        posts.push(JSON.parse(String(init.body)))
+        return response(receiptPayload(A))
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    // Simulate clean mount inside a #root with NO served static fallback HTML
+    const rootEl = document.createElement('div')
+    rootEl.id = 'root'
+    document.body.appendChild(rootEl)
+    try {
+      resetInputSafetyForTests()
+      router.update({ history: createMemoryHistory({ initialEntries: ['/'] }) })
+      await router.load()
+      const view = render(<RouterProvider router={router} />, { container: rootEl })
+      await waitFor(() => expect(rootEl.querySelector('textarea')).not.toBeNull())
+      notifyMountedAppSurface()
+
+      const guidance = screen.getByRole('region', { name: 'If someone may be in danger' })
+      const tel911 = within(guidance).getByRole('link', { name: '911' })
+
+      // 5 consecutive bare assistive clicks (no prior pointerdown/keydown) on tel:911 -> ALL 5 succeed
+      let telAllowed = 0
+      for (let i = 0; i < 5; i++) {
+        tel911.addEventListener(
+          'click',
+          (e) => {
+            if (!e.defaultPrevented) telAllowed += 1
+            e.preventDefault()
+          },
+          { once: true },
+        )
+        dispatchClick(tel911, { clientX: 80, clientY: 120 })
+      }
+      expect(telAllowed).toBe(5)
+
+      // 5 consecutive bare assistive clicks (no prior pointerdown/keydown) on Send report -> ALL 5 submit
+      fireEvent.change(screen.getByLabelText(reportLabel), {
+        target: { value: 'The fictional ramp sensor needs calibration.' },
+      })
+      for (let i = 0; i < 5; i++) {
+        const sendBtn = screen.getByRole('button', { name: 'Send report' })
+        await act(async () => {
+          dispatchClick(sendBtn, { clientX: 80, clientY: 120 })
+        })
+        await waitFor(() => expect(posts).toHaveLength(i + 1))
+      }
+      expect(posts).toHaveLength(5)
+      view.unmount()
+    } finally {
+      rootEl.remove()
+    }
+  })
+
+  it('cancels only the first bare pre-load click after real served fallback replacement, then allows 2nd and 3rd bare assistive clicks', async () => {
+    const restore = staticDocument()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/api/intake/safety-posture') return response({ elevate_safety_line: true })
+      return new Response(null, { status: 404 })
+    })
+
+    try {
+      resetInputSafetyForTests()
+      captureStartupFallbackSnapshot()
+      const rootEl = document.getElementById('root')!
+      router.update({ history: createMemoryHistory({ initialEntries: ['/'] }) })
+      await router.load()
+      const view = render(
+        <>
+          <StandingHelpEnhancement router={router} />
+          <RouterProvider router={router} />
+        </>,
+        { container: rootEl },
+      )
+      await waitFor(() => expect(rootEl.querySelector('textarea')).not.toBeNull())
+
+      const guidance = screen.getByRole('region', { name: 'If someone may be in danger' })
+      const tel911 = within(guidance).getByRole('link', { name: '911' })
+
+      // 1st bare click right after served fallback replacement -> cancelled safely
+      const firstClick = dispatchClick(tel911, { clientX: 80, clientY: 120 })
+      expect(firstClick.defaultPrevented).toBe(true)
+
+      // 2nd and 3rd bare assistive clicks -> preLoadPressPossible is now cleared, so BOTH succeed!
+      let subsequentAllowed = 0
+      for (let i = 0; i < 2; i++) {
+        tel911.addEventListener(
+          'click',
+          (e) => {
+            if (!e.defaultPrevented) subsequentAllowed += 1
+            e.preventDefault()
+          },
+          { once: true },
+        )
+        dispatchClick(tel911, { clientX: 80, clientY: 120 })
+      }
+      expect(subsequentAllowed).toBe(2)
+      view.unmount()
+    } finally {
+      restore()
+    }
+  })
+
+  it('clears preLoadPressPossible once orphanUp is consumed so a subsequent bare assistive click on tel:911 succeeds', async () => {
+    const restore = staticDocument()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/api/intake/safety-posture') return response({ elevate_safety_line: true })
+      return new Response(null, { status: 404 })
+    })
+
+    try {
+      resetInputSafetyForTests()
+      captureStartupFallbackSnapshot()
+      const rootEl = document.getElementById('root')!
+      router.update({ history: createMemoryHistory({ initialEntries: ['/'] }) })
+      await router.load()
+      const view = render(
+        <>
+          <StandingHelpEnhancement router={router} />
+          <RouterProvider router={router} />
+        </>,
+        { container: rootEl },
+      )
+      await waitFor(() => expect(rootEl.querySelector('textarea')).not.toBeNull())
+
+      const guidance = screen.getByRole('region', { name: 'If someone may be in danger' })
+      const tel911 = within(guidance).getByRole('link', { name: '911' })
+
+      // Stray pre-load orphan release is cancelled
+      fireEvent.pointerUp(tel911, { pointerType: 'touch', clientX: 80, clientY: 120 })
+      const orphanClick = dispatchClick(tel911, { clientX: 80, clientY: 120 })
+      expect(orphanClick.defaultPrevented).toBe(true)
+
+      // Subsequent bare assistive click on tel:911 MUST succeed immediately
+      let assistiveAllowed = false
+      tel911.addEventListener(
+        'click',
+        (e) => {
+          assistiveAllowed = !e.defaultPrevented
+          e.preventDefault()
+        },
+        { once: true },
+      )
+      dispatchClick(tel911, { clientX: 80, clientY: 120 })
+      expect(assistiveAllowed).toBe(true)
+
       view.unmount()
     } finally {
       restore()
