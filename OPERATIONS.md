@@ -55,6 +55,8 @@ and replace these two numbers and their date. As an account's limit nears, finis
 - A wall (the law, section 2), or what its section 9 keeps his: one framed decision, your recommendation first.
 - A change that three rounds did not settle, a reviewer's finding still disputed after one answer, or a mark the law's section 4 does not
   let stand: the same.
+- Examination readiness: bring the functionally complete candidate and its evidence to the founder's dedicated GitHub issue. His decision
+  there starts the separate examination in section 8 of the law.
 - A change that would loosen a rule: one weekly docket, giving for each what the rule caught, its measured cost, how to undo the change,
   and a first and second recommendation (his answer 19 of 1 December 2026). No rule is ever changed through a brief or a tool.
 - Changes under `road/` (his answer 9 of 1 December 2026): in batches, each with a one-page sheet, three independent verdicts and a
