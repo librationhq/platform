@@ -149,13 +149,14 @@ class MemberErrorWords(unittest.TestCase):
             crashed = self.client.get("/api/intake/safety-posture", headers=HTML)
         self.assertEqual((crashed.status_code, crashed.text), (500, "Internal Server Error"))
 
-    def test_ask_framework_responses_stay_neutral_under_browser_accept(self):
+    def test_ask_framework_responses_render_member_error_page_under_browser_accept(self):
         for method, path in (("PUT", "/ask"), ("DELETE", "/ask"), ("PUT", "/ask/report")):
             with self.subTest(method=method, path=path):
                 reply = self.client.request(method, path, headers=HTML)
-                self.assertEqual((reply.status_code, reply.json()), (405, {"detail": "Method Not Allowed"}))
-                self.assertNotIn("tel:911", reply.text)
-                self.assertNotIn("DRAFT, not locked", reply.text)
+                self.assert_page(
+                    reply, 405, "This page does not support that action", "Method Not Allowed",
+                )
+                self.assertTrue(reply.headers.get("allow"))
 
         is_file = Path.is_file
 
@@ -166,9 +167,7 @@ class MemberErrorWords(unittest.TestCase):
             for path in ("/ask/a/b", "/ASK/a/b"):
                 with self.subTest(path=path):
                     reply = self.client.get(path, headers=HTML)
-                    self.assertEqual((reply.status_code, reply.json()), (404, {"detail": "Not Found"}))
-                    self.assertNotIn("tel:911", reply.text)
-                    self.assertNotIn("DRAFT, not locked", reply.text)
+                    self.assert_page(reply, 404, "That page does not exist", "Not Found")
 
     def test_missing_console_assets_keep_json_404_under_root_and_prefixed_mounts(self):
         with TemporaryDirectory() as directory:

@@ -89,6 +89,8 @@ class MountConsole405RegressionTest(unittest.TestCase):
             ("PUT", "/webhooks/nonexistent"),
             ("DELETE", "/webhooks/nonexistent"),
             ("HEAD", "/webhooks/nonexistent"),
+        )
+        ask_miss_cases = (
             ("POST", "/ask/nonexistent/sub"),
             ("PUT", "/ask/nonexistent/sub"),
             ("DELETE", "/ask/nonexistent/sub"),
@@ -111,12 +113,26 @@ class MountConsole405RegressionTest(unittest.TestCase):
                 with self.subTest(case=label):
                     reply = self.client.request(method, path, headers=headers)
                     self._assert_flat_json_404(reply, method, label)
-                    if path.startswith("/ask/"):
-                        self.assertEqual(
-                            {k: reply.headers.get(k) for k in ask_door.HEADERS},
-                            dict(ask_door.HEADERS),
-                            f"{label}: /ask DoorPolicy headers missing",
+            for method, path in ask_miss_cases:
+                label = f"{method} {path} ({headers_name})"
+                with self.subTest(case=label):
+                    reply = self.client.request(method, path, headers=headers)
+                    if headers_name == "html":
+                        self.assertEqual(reply.status_code, 404, label)
+                        self.assertNotIn("allow", reply.headers, label)
+                        self.assertTrue(
+                            reply.headers.get("content-type", "").startswith("text/html"),
+                            label,
                         )
+                        self.assertIn("<h1>That page does not exist</h1>", reply.text, label)
+                        self.assertIn('call <a href="tel:911">911</a>', reply.text, label)
+                    else:
+                        self._assert_flat_json_404(reply, method, label)
+                    self.assertEqual(
+                        {k: reply.headers.get(k) for k in ask_door.HEADERS},
+                        dict(ask_door.HEADERS),
+                        f"{label}: /ask DoorPolicy headers missing",
+                    )
 
     def test_browser_non_get_misses_return_404_not_405(self):
         for method in ("POST", "PUT", "PATCH", "DELETE", "OPTIONS"):
@@ -166,6 +182,14 @@ class MountConsole405RegressionTest(unittest.TestCase):
             ("POST", "/healthz", "GET"),
             ("PUT", "/api/reports", "POST"),
             ("DELETE", "/api/reports", "POST"),
+        ):
+            with self.subTest(method=method, path=path):
+                reply = self.client.request(method, path, headers=HTML)
+                self.assertEqual(reply.status_code, 405, f"{method} {path}")
+                self.assertEqual(reply.json(), {"detail": "Method Not Allowed"})
+                self.assertIn(expected_allow, reply.headers.get("allow", ""))
+
+        for method, path, expected_allow in (
             ("PUT", "/ask", "GET"),
             ("DELETE", "/ask", "GET"),
             ("PUT", "/ask/report", "GET"),
@@ -174,7 +198,12 @@ class MountConsole405RegressionTest(unittest.TestCase):
             with self.subTest(method=method, path=path):
                 reply = self.client.request(method, path, headers=HTML)
                 self.assertEqual(reply.status_code, 405, f"{method} {path}")
-                self.assertEqual(reply.json(), {"detail": "Method Not Allowed"})
+                self.assertTrue(
+                    reply.headers.get("content-type", "").startswith("text/html"),
+                    f"{method} {path}: {reply.headers}",
+                )
+                self.assertIn("<h1>This page does not support that action</h1>", reply.text)
+                self.assertIn('call <a href="tel:911">911</a>', reply.text)
                 self.assertIn(expected_allow, reply.headers.get("allow", ""))
 
         member_405 = self.client.put("/r/fictional-status-link", headers=HTML)
@@ -268,7 +297,6 @@ class MountConsoleIsolatedAppsTest(unittest.TestCase):
                     for method, path in (
                         ("POST", "/campus/api/nonexistent"),
                         ("PUT", "/campus/webhooks/nonexistent"),
-                        ("DELETE", "/campus/ask/nonexistent"),
                         ("HEAD", "/campus/api/nonexistent"),
                     ):
                         reply = client.request(method, path, headers=HTML)
@@ -277,6 +305,13 @@ class MountConsoleIsolatedAppsTest(unittest.TestCase):
                         self.assertTrue(reply.headers["content-type"].startswith("application/json"))
                         if method != "HEAD":
                             self.assertEqual(reply.json(), {"detail": "Not Found"})
+
+                    ask_miss = client.delete("/campus/ask/nonexistent", headers=HTML)
+                    self.assertEqual(ask_miss.status_code, 404)
+                    self.assertNotIn("allow", ask_miss.headers)
+                    self.assertTrue(ask_miss.headers["content-type"].startswith("text/html"))
+                    self.assertIn("<h1>That page does not exist</h1>", ask_miss.text)
+                    self.assertIn('call <a href="tel:911">911</a>', ask_miss.text)
 
                     html_miss = client.post("/campus/no-such-page", headers=HTML)
                     self.assertEqual(html_miss.status_code, 404)

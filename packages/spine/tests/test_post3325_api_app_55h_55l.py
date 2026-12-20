@@ -366,7 +366,6 @@ class Issue3455SubAppMountRootPathTest(unittest.TestCase):
                 for prefix in (
                     "api",
                     "webhooks",
-                    "ask",
                     "assets",
                     "console",
                     "docs",
@@ -383,6 +382,11 @@ class Issue3455SubAppMountRootPathTest(unittest.TestCase):
                             resp.headers,
                         )
                         self.assertNotIn("tel:911", resp.text)
+                ask_404 = client.post("/campus/ask/missing", headers=HTML_HDR)
+                self.assertEqual(ask_404.status_code, 404, ask_404.text)
+                self.assertIn("<h1>That page does not exist</h1>", ask_404.text)
+                self.assertIn('call <a href="tel:911">911</a>', ask_404.text)
+                self.assertNotIn('href="/"', ask_404.text)
                 asset_get_404 = client.get("/campus/assets/missing.js", headers=HTML_HDR)
                 self.assertEqual(asset_get_404.status_code, 404)
                 self.assertTrue(
