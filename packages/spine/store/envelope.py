@@ -13,6 +13,7 @@ import hashlib
 import json
 import re
 import secrets
+import types
 import uuid
 
 from packages.spine.reasons import (
@@ -593,7 +594,7 @@ def content_commitment(salt: bytes, content_text: str) -> dict:
 # `COALESCE(NULLIF(ref, ''), 'anonymous')` across Organ 1). The earlier
 # `IS NULL`-only form silently skipped `''` behind a successful shred or
 # raised `ValueError` on a sole `''` slice.
-_CONTENT_OF_CLASS = {
+_CONTENT_OF_CLASS = types.MappingProxyType({
     "report_content": (
         "UPDATE spine.reports SET content_text = '' "
         "WHERE tenant_id = %s AND card_id = %s "
@@ -614,7 +615,7 @@ _CONTENT_OF_CLASS = {
         "AND (person_ref = %s "
         "     OR (%s = 'anonymous' "
         "         AND (person_ref IS NULL OR person_ref = '')))"),
-}
+})
 
 
 def shred_envelope(conn, *, tenant_id: str, dek_id: str) -> None:

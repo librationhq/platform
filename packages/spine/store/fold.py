@@ -18,6 +18,7 @@
 import hashlib
 import json
 import math
+import unicodedata
 
 from packages.spine.reasons import has_visible_character, require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
@@ -304,18 +305,37 @@ _INVISIBLE_ACTOR_FILLERS = frozenset({
     0xFFA0, 0x13441, 0x13442, 0x16FE4, 0x1BC9D, 0x1D159,
 })
 
+_NON_BASE_ACTOR_CATEGORIES = frozenset({
+    "Mn", "Me", "Cf", "Cc", "Cs", "Co", "Cn", "Zs", "Zl", "Zp",
+})
+
+
+def _is_visible_actor_char(c: str) -> bool:
+    if not has_visible_character(c):
+        return False
+    cp = ord(c)
+    if (
+        cp in _INVISIBLE_ACTOR_FILLERS
+        or 0xFE00 <= cp <= 0xFE0F
+        or 0xE0100 <= cp <= 0xE01EF
+    ):
+        return False
+    return unicodedata.category(c) not in _NON_BASE_ACTOR_CATEGORIES
+
 
 def _has_visible_actor_ref(ref: object) -> bool:
-    return type(ref) is str and any(
-        has_visible_character(c) and ord(c) not in _INVISIBLE_ACTOR_FILLERS
-        for c in ref
-    )
+    return type(ref) is str and any(_is_visible_actor_char(c) for c in ref)
 
 
 #: Upper bound on container nesting depth inside an event envelope so exported
 #: bundles (`export -> events -> event -> payload`, +2 containers over the
 #: envelope) stay strictly within `MAX_DEPTH = 100` in both export verifiers.
 _MAX_CANONICAL_DEPTH = 98
+
+#: Upper bound on total expanded JSON nodes (containers + scalar values) after
+#: DAG-to-tree expansion in `json.dumps()`, preventing exponential memory/CPU
+#: bombs from shared-reference diamond DAGs within `_MAX_CANONICAL_DEPTH` (#3695).
+_MAX_CANONICAL_EXPANDED_NODES = 10_000
 
 
 def _check_canonical_string(value: str) -> None:
@@ -331,10 +351,11 @@ def _check_canonical_string(value: str) -> None:
 
 def _validate_canonical_envelope(envelope: object) -> None:
     """Validate that `envelope` is a cycle-free exact-type JSON tree within
-    `_MAX_CANONICAL_DEPTH` (O(V+E) with shared-DAG height memoization), with
-    finite floats, exact `str` keys, and no NUL bytes or lone UTF-16
-    surrogates so stored `canonical_bytes` always verify under both export
-    verifiers (#3411)."""
+    `_MAX_CANONICAL_DEPTH` and `_MAX_CANONICAL_EXPANDED_NODES` (O(V+E) with
+    shared-DAG height and expanded subtree-size memoization), with finite
+    floats, exact `str` keys, and no NUL bytes or lone UTF-16 surrogates so
+    stored `canonical_bytes` always verify under both export verifiers
+    (#3411, #3695)."""
     if type(envelope) is not dict:
         raise ValueError(
             f"canonical envelope must be an exact dict, got "
@@ -343,6 +364,8 @@ def _validate_canonical_envelope(envelope: object) -> None:
     stack: list[tuple[object, int, bool]] = [(envelope, 1, False)]
     active: set[int] = set()
     height: dict[int, int] = {}
+    subtree_size: dict[int, int] = {}
+    visited_nodes = 0
     while stack:
         v, depth, exiting = stack.pop()
         if exiting:
@@ -350,13 +373,30 @@ def _validate_canonical_envelope(envelope: object) -> None:
             active.discard(vid)
             children = v.values() if type(v) is dict else v
             max_child = 0
+            total = 1
             for c in children:
                 if type(c) in (dict, list, tuple):
-                    ch = height[id(c)]
+                    cid = id(c)
+                    ch = height[cid]
                     if ch > max_child:
                         max_child = ch
+                    total += subtree_size[cid]
+                else:
+                    total += 1
+                if total > _MAX_CANONICAL_EXPANDED_NODES:
+                    raise ValueError(
+                        f"canonical envelope exceeds maximum expanded node "
+                        f"count ({_MAX_CANONICAL_EXPANDED_NODES})"
+                    )
             height[vid] = 1 + max_child
+            subtree_size[vid] = total
             continue
+        visited_nodes += 1
+        if visited_nodes > _MAX_CANONICAL_EXPANDED_NODES:
+            raise ValueError(
+                f"canonical envelope exceeds maximum expanded node count "
+                f"({_MAX_CANONICAL_EXPANDED_NODES})"
+            )
         vtype = type(v)
         if v is None or vtype is bool or vtype is int:
             continue
@@ -385,6 +425,11 @@ def _validate_canonical_envelope(envelope: object) -> None:
                         f"({_MAX_CANONICAL_DEPTH})"
                     )
                 continue
+            if len(v) >= _MAX_CANONICAL_EXPANDED_NODES:
+                raise ValueError(
+                    f"canonical envelope exceeds maximum expanded node count "
+                    f"({_MAX_CANONICAL_EXPANDED_NODES})"
+                )
             active.add(vid)
             stack.append((v, depth, True))
             if vtype is dict:
