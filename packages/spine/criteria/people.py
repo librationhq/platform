@@ -45,41 +45,135 @@ from packages.spine.reasons import (
     has_visible_character,
     require_canonical_uuid,
 )
-from packages.spine.criteria.expand import _FrozenSequence, expansion_rules
+from packages.spine.criteria.expand import (
+    _FrozenSequence,
+    _MAX_THRESHOLD_DEPTH,
+    _MAX_THRESHOLD_NODES,
+    _snapshot_mapping_strict,
+    expansion_rules,
+)
 from packages.spine.workorder.contract import is_name_shaped
 from packages.spine.tenancy import assert_session_tenant
 
 
-def _thaw_threshold_value(value, _depth: int = 0):
+_MAX_PEOPLE_THRESHOLD_NODES = 8192
+
+
+def _thaw_threshold_value(
+    value,
+    _depth: int = 0,
+    *,
+    _budget: list[int] | None = None,
+    _container_budget: list[int] | None = None,
+    _active: set[int] | None = None,
+):
     """Copy read-only `MappingProxyType` / `_FrozenSequence` threshold views
-    into plain JSON-serializable `dict` / `list` containers without masking
-    deeper nesting or disallowed leaf types (`#3663`)."""
-    if _depth > 6:
-        return value
+    into plain JSON-serializable `dict` / `list` containers with aligned
+    depth, cycle, and node-budget bounds (`#3663`)."""
+    if _budget is None:
+        _budget = [_MAX_PEOPLE_THRESHOLD_NODES]
+    if _container_budget is None:
+        _container_budget = [_MAX_THRESHOLD_NODES]
+    if _active is None:
+        _active = set()
+    _budget[0] -= 1
+    if _budget[0] < 0:
+        raise ValueError("threshold structure exceeds node budget")
+    if _depth > _MAX_THRESHOLD_DEPTH:
+        raise ValueError("threshold nests deeper than allowed limit")
     t = type(value)
     if t is MappingProxyType:
+        _container_budget[0] -= 1
+        if _container_budget[0] < 0:
+            raise ValueError("threshold structure exceeds node budget")
+        vid = id(value)
+        if vid in _active:
+            raise ValueError("cyclic threshold structure")
+        _active.add(vid)
         try:
-            copied = value.copy()
-        except Exception:
-            raise ValueError(
-                "threshold mapping proxy must wrap a plain dict"
-            ) from None
-        if type(copied) is not dict:
-            raise ValueError("threshold mapping proxy must wrap a plain dict")
-        return {k: _thaw_threshold_value(v, _depth + 1)
-                for k, v in dict.items(copied)}
+            copied = _snapshot_mapping_strict(value)
+            return {
+                k: _thaw_threshold_value(
+                    v,
+                    _depth + 1,
+                    _budget=_budget,
+                    _container_budget=_container_budget,
+                    _active=_active,
+                )
+                for k, v in dict.items(copied)
+            }
+        finally:
+            _active.discard(vid)
     if isinstance(value, dict):
-        return {k: _thaw_threshold_value(v, _depth + 1)
-                for k, v in dict.items(value)}
+        _container_budget[0] -= 1
+        if _container_budget[0] < 0:
+            raise ValueError("threshold structure exceeds node budget")
+        vid = id(value)
+        if vid in _active:
+            raise ValueError("cyclic threshold structure")
+        _active.add(vid)
+        try:
+            return {
+                k: _thaw_threshold_value(
+                    v,
+                    _depth + 1,
+                    _budget=_budget,
+                    _container_budget=_container_budget,
+                    _active=_active,
+                )
+                for k, v in dict.items(value)
+            }
+        finally:
+            _active.discard(vid)
     if t is _FrozenSequence:
-        return [_thaw_threshold_value(item, _depth + 1)
-                for item in tuple.__iter__(value)]
+        _container_budget[0] -= 1
+        if _container_budget[0] < 0:
+            raise ValueError("threshold structure exceeds node budget")
+        return [
+            _thaw_threshold_value(
+                item,
+                _depth + 1,
+                _budget=_budget,
+                _container_budget=_container_budget,
+                _active=_active,
+            )
+            for item in tuple.__iter__(value)
+        ]
     if isinstance(value, list):
-        return [_thaw_threshold_value(item, _depth + 1)
-                for item in list.__iter__(value)]
+        _container_budget[0] -= 1
+        if _container_budget[0] < 0:
+            raise ValueError("threshold structure exceeds node budget")
+        vid = id(value)
+        if vid in _active:
+            raise ValueError("cyclic threshold structure")
+        _active.add(vid)
+        try:
+            return [
+                _thaw_threshold_value(
+                    item,
+                    _depth + 1,
+                    _budget=_budget,
+                    _container_budget=_container_budget,
+                    _active=_active,
+                )
+                for item in list.__iter__(value)
+            ]
+        finally:
+            _active.discard(vid)
     if isinstance(value, tuple):
-        return tuple(_thaw_threshold_value(item, _depth + 1)
-                     for item in tuple.__iter__(value))
+        _container_budget[0] -= 1
+        if _container_budget[0] < 0:
+            raise ValueError("threshold structure exceeds node budget")
+        return tuple(
+            _thaw_threshold_value(
+                item,
+                _depth + 1,
+                _budget=_budget,
+                _container_budget=_container_budget,
+                _active=_active,
+            )
+            for item in tuple.__iter__(value)
+        )
     return value
 
 
@@ -895,6 +989,8 @@ def _assert_no_free_prose(where: str, value, depth: int = 0) -> None:
         raise ValueError(
             f"threshold {where!r} nests deeper than a threshold needs "
             f"to; this row is INSERT-only")
+    if type(value) is MappingProxyType:
+        value = _thaw_thresholds_mapping(value)
     if value is None or isinstance(value, (bool, int, float)):
         return
     if isinstance(value, str):
@@ -908,8 +1004,8 @@ def _assert_no_free_prose(where: str, value, depth: int = 0) -> None:
         for i, item in enumerate(value):
             _assert_no_free_prose(f"{where}[{i}]", item, depth + 1)
         return
-    if isinstance(value, dict) or type(value) is MappingProxyType:
-        for key, item in value.items():
+    if isinstance(value, dict):
+        for key, item in dict.items(value):
             _assert_no_free_prose(f"{where}.{key}", key, depth + 1)
             _assert_no_free_prose(f"{where}.{key}", item, depth + 1)
         return
@@ -945,7 +1041,9 @@ def _assert_lawful_threshold(name: str, value) -> None:
     # `ratified_value` is CLAIMING to be a declared absence, and a
     # half-declaration in an uncorrectable row is the ambiguity
     # `not_consumed()` exists to remove. Refused as what it is.
-    if ((isinstance(value, dict) or type(value) is MappingProxyType)
+    if type(value) is MappingProxyType:
+        value = _thaw_thresholds_mapping(value)
+    if (isinstance(value, dict)
             and {"consumed", "ratified_value", "why"} & set(value)
             and set(value) != {"consumed", "ratified_value", "why"}):
         raise ValueError(
@@ -953,7 +1051,7 @@ def _assert_lawful_threshold(name: str, value) -> None:
             f"declaration's fields and not all of them; "
             f"a half-declaration cannot be read as "
             f"either a value or an absence, and this row is immutable")
-    if ((isinstance(value, dict) or type(value) is MappingProxyType)
+    if (isinstance(value, dict)
             and set(value) == {"consumed", "ratified_value", "why"}):
         # **A DECLARED ABSENCE MUST ACTUALLY DECLARE SOMETHING.** A door
         # sealed `why` as a nested list, sealed an "absence" claiming
@@ -1216,12 +1314,12 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
     # it is not using. They cannot be defaulted here: a default would be
     # this function inventing a threshold nobody consumed, sealed into a
     # row nobody can correct.
-    for key, value in sorted(registry_thresholds.items()):
+    for key, value in sorted(_thaw_thresholds_mapping(registry_thresholds).items()):
         if key in thresholds:
             raise ValueError(
                 f"{key} was recorded by a step AND supplied by the "
                 f"caller; the seal will not choose between them")
-        thresholds[key] = _thaw_threshold_value(value)
+        thresholds[key] = value
 
     # **NOT `is None`.** A door's mutant defaulted the magnitude
     # absence to `{}` and this referee accepted it — an empty mapping

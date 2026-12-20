@@ -29,6 +29,8 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from itertools import islice
+import math
 from types import MappingProxyType
 import unicodedata
 from uuid import UUID
@@ -44,6 +46,8 @@ _FOLLOW: Mapping[str, str] = MappingProxyType({"fwd": "fwd", "rev": "rev"})
 
 _MISSING = object()
 _EMPTY_THRESHOLDS: Mapping[str, object] = MappingProxyType({})
+_MAX_THRESHOLD_DEPTH = 8
+_MAX_THRESHOLD_NODES = 1024
 _INVISIBLE_IDENTIFIER_CHARS: frozenset[str] = frozenset({
     "\U00013441", "\U00013442",
     "\U00016fe4", "\U0001bc9d", "\U0001d159",
@@ -75,41 +79,126 @@ class _FrozenSequence(tuple):
     __hash__ = None  # type: ignore[assignment]
 
 
+def _snapshot_mapping_strict(mapping: object) -> dict[str, object]:
+    """Snapshot an exact `dict` or exact `MappingProxyType` into a fresh plain
+    `dict` with exact `str` keys, enforcing 3-way pointer-identity agreement
+    across `.copy()`, `.items()`, and `__getitem__` on `MappingProxyType` so a
+    `MappingProxyType(LyingDict)` cannot split-brain copy vs live reads (`#3663`)."""
+    t = type(mapping)
+    if t is dict:
+        copied = dict.copy(mapping)
+        for k in dict.keys(copied):
+            if type(k) is not str:
+                raise ValueError("threshold mapping keys must be exact str")
+        return copied
+    if t is not MappingProxyType:
+        raise ValueError(
+            "threshold mapping must be an exact dict or MappingProxyType"
+        )
+    try:
+        copied = mapping.copy()
+    except Exception:
+        raise ValueError(
+            "threshold mapping proxy must wrap a plain dict"
+        ) from None
+    if type(copied) is not dict:
+        raise ValueError("threshold mapping proxy must wrap a plain dict")
+    if not all(type(ck) is str for ck in dict.keys(copied)):
+        raise ValueError("threshold mapping keys must be exact str")
+    try:
+        live_len = len(mapping)
+    except Exception:
+        raise ValueError(
+            "threshold mapping proxy must wrap a plain dict"
+        ) from None
+    if type(live_len) is not int or live_len != len(copied):
+        raise ValueError("threshold mapping proxy failed consistency check")
+    try:
+        live_items = tuple(islice(mapping.items(), live_len + 1))
+    except Exception:
+        raise ValueError(
+            "threshold mapping proxy must wrap a plain dict"
+        ) from None
+    if len(live_items) != live_len:
+        raise ValueError("threshold mapping proxy failed consistency check")
+    out: dict[str, object] = {}
+    for entry in live_items:
+        if type(entry) is not tuple or len(entry) != 2:
+            raise ValueError("threshold mapping proxy failed consistency check")
+        k, v = entry
+        if type(k) is not str or k in out or k not in copied:
+            raise ValueError("threshold mapping proxy failed consistency check")
+        if copied[k] is not v:
+            raise ValueError("threshold mapping proxy failed consistency check")
+        try:
+            live_v = mapping[k]
+        except Exception:
+            raise ValueError(
+                "threshold mapping proxy failed consistency check"
+            ) from None
+        if live_v is not v:
+            raise ValueError("threshold mapping proxy failed consistency check")
+        out[k] = v
+    return out
+
+
 def _clone_immutable_threshold_value(
-    value: object, *, _depth: int = 0
+    value: object,
+    *,
+    _depth: int = 0,
+    _budget: list[int] | None = None,
+    _active: set[int] | None = None,
 ) -> object:
     """Snapshot and deep-clone immutable threshold values into brand-new
-    anonymous backing dicts so no retained dict or `FlipDict`/`NonDictMap`
-    can mutate or flip an `Expansion.thresholds` view (`#3663`)."""
-    if _depth > 8:
+    anonymous backing dicts so no retained dict or `FlipDict`/`LyingDict`
+    can mutate, flip, cycle, or DAG-amplify `Expansion.thresholds` (`#3663`)."""
+    if _budget is None:
+        _budget = [_MAX_THRESHOLD_NODES]
+    if _active is None:
+        _active = set()
+    _budget[0] -= 1
+    if _budget[0] < 0:
+        raise ValueError("threshold structure exceeds node budget")
+    if _depth > _MAX_THRESHOLD_DEPTH:
         raise ValueError("Expansion.thresholds nesting exceeds limit")
     t = type(value)
     if t is MappingProxyType:
+        vid = id(value)
+        if vid in _active:
+            raise ValueError("cyclic threshold structure")
+        _active.add(vid)
         try:
-            copied = value.copy()
-        except Exception:
+            copied = _snapshot_mapping_strict(value)
+            cloned: dict[str, object] = {}
+            for k, v in dict.items(copied):
+                cloned[k] = _clone_immutable_threshold_value(
+                    v, _depth=_depth + 1, _budget=_budget, _active=_active
+                )
+            return MappingProxyType(cloned)
+        finally:
+            _active.discard(vid)
+    if t is _FrozenSequence or t is tuple:
+        items = tuple(
+            _clone_immutable_threshold_value(
+                item, _depth=_depth + 1, _budget=_budget, _active=_active
+            )
+            for item in tuple.__iter__(value)
+        )
+        return _FrozenSequence(items) if t is _FrozenSequence else items
+    if value is None or t is bool or t is int:
+        return value
+    if t is float:
+        if math.isnan(value) or math.isinf(value):
             raise ValueError(
-                "Expansion.thresholds must wrap a plain dict"
-            ) from None
-        if type(copied) is not dict:
-            raise ValueError("Expansion.thresholds must wrap a plain dict")
-        cloned: dict[str, object] = {}
-        for k, v in dict.items(copied):
-            if type(k) is not str:
-                raise ValueError("Expansion.thresholds keys must be exact str")
-            cloned[k] = _clone_immutable_threshold_value(v, _depth=_depth + 1)
-        return MappingProxyType(cloned)
-    if t is _FrozenSequence:
-        return _FrozenSequence(
-            _clone_immutable_threshold_value(item, _depth=_depth + 1)
-            for item in tuple.__iter__(value)
-        )
-    if t is tuple:
-        return tuple(
-            _clone_immutable_threshold_value(item, _depth=_depth + 1)
-            for item in tuple.__iter__(value)
-        )
-    if value is None or t is bool or t is int or t is float or t is str:
+                "Expansion.thresholds must not hold non-finite floats"
+            )
+        return value
+    if t is str:
+        if "\x00" in value or any(0xD800 <= ord(ch) <= 0xDFFF for ch in value):
+            raise ValueError(
+                "Expansion.thresholds must not hold NUL or lone surrogate "
+                "characters"
+            )
         return value
     raise ValueError(
         "Expansion.thresholds must be an immutable MappingProxyType of "

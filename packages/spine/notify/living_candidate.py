@@ -25,7 +25,12 @@ from uuid import UUID, uuid4
 from psycopg import Error as DatabaseError
 from psycopg.pq import TransactionStatus
 
-from packages.spine.criteria.expand import Expansion, Reached, expand
+from packages.spine.criteria.expand import (
+    Expansion,
+    Reached,
+    _snapshot_mapping_strict,
+    expand,
+)
 from packages.spine.criteria.people import (
     Audience, Person, Recipient, assert_active_card, dedupe, dedupe_recipients, resolve_people,
     union_declared_dependencies,
@@ -233,35 +238,18 @@ def _tuples(values, length):
 
 
 def _thresholds(value, depth):
-    t_value = type(value)
-    if t_value is MappingProxyType:
-        try:
-            raw = value.copy()
-        except Exception:
-            raise _Refusal("computation-unavailable") from None
-        _require(type(raw) is dict)
-    elif t_value is dict:
-        raw = value
-    else:
-        raise _Refusal("computation-unavailable")
-    _require(all(type(k) is str for k in raw)
-             and set(raw) == {"depth_bound", "doubt_expansion"})
+    try:
+        raw = _snapshot_mapping_strict(value)
+    except ValueError:
+        raise _Refusal("computation-unavailable") from None
+    _require(set(raw) == {"depth_bound", "doubt_expansion"})
     depth_val = raw["depth_bound"]
     _require(type(depth_val) is int and depth_val == depth)
-    margin_obj = raw["doubt_expansion"]
-    t_margin = type(margin_obj)
-    if t_margin is MappingProxyType:
-        try:
-            margin = margin_obj.copy()
-        except Exception:
-            raise _Refusal("computation-unavailable") from None
-        _require(type(margin) is dict)
-    elif t_margin is dict:
-        margin = margin_obj
-    else:
-        raise _Refusal("computation-unavailable")
-    _require(all(type(k) is str for k in margin)
-             and set(margin) == {"doubt", "relations"}
+    try:
+        margin = _snapshot_mapping_strict(raw["doubt_expansion"])
+    except ValueError:
+        raise _Refusal("computation-unavailable") from None
+    _require(set(margin) == {"doubt", "relations"}
              and margin["doubt"] is False and margin["relations"] is None)
 
 

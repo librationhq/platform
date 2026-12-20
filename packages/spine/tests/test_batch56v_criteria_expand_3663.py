@@ -292,6 +292,81 @@ class _NonDictMapBadCopy(_NonDictMapNoCopy):
         return _NonDictMapNoCopy(self._data)
 
 
+class _LyingCopyDict(dict):
+    """[A1] Dict subclass whose .copy() returns a clean plain dict while live
+    items()/__getitem__() expose poisoned values."""
+
+    def __init__(self, live: dict, fake_copy: dict):
+        super().__init__(live)
+        self._fake_copy = dict(fake_copy)
+
+    def copy(self):
+        return dict(self._fake_copy)
+
+
+class _LyingGetitemDict(dict):
+    """[A1] Dict subclass whose .copy() and .items() agree on clean values while
+    __getitem__() returns a poisoned value."""
+
+    def __init__(self, clean: dict, poisoned_key: str, poisoned_val: object):
+        super().__init__(clean)
+        self._poisoned_key = poisoned_key
+        self._poisoned_val = poisoned_val
+
+    def __getitem__(self, key):
+        if key == self._poisoned_key:
+            return self._poisoned_val
+        return super().__getitem__(key)
+
+
+class _LyingSubStrCopyDict(dict):
+    """[A1] Dict subclass whose .copy() hides a str-subclass key while .items()
+    and __getitem__() present exact str keys."""
+
+    def __init__(self, key: str, value: object):
+        super().__init__({key: value})
+        self._key = key
+        self._value = value
+
+    def copy(self):
+        return {_SubStr(self._key): self._value}
+
+
+class _LyingInfiniteItemsDict(dict):
+    """[A1] Dict subclass whose len() and copy() report 1 entry while items()
+    yields an unbounded generator."""
+
+    def __init__(self):
+        super().__init__({"a": 1})
+
+    def items(self):
+        while True:
+            yield ("a", 1)
+
+
+class _FlipMapping(Mapping):
+    """[A2b] Custom Mapping whose copy() returns a clean plain dict while live
+    reads flip between a clean value and free-prose/invalid content."""
+
+    def __init__(self, first: dict, second: dict):
+        self._first = dict(first)
+        self._second = dict(second)
+        self._reads = 0
+
+    def copy(self):
+        return dict(self._first)
+
+    def __getitem__(self, key):
+        self._reads += 1
+        return (self._first if self._reads == 1 else self._second)[key]
+
+    def __iter__(self):
+        return iter(self._first)
+
+    def __len__(self):
+        return len(self._first)
+
+
 class _FakeGraphCursor:
     """Offline cursor double for `criteria/expand.py` graph.* views."""
 
@@ -632,6 +707,12 @@ class CriteriaExpand3663OfflineTests(unittest.TestCase):
             ("non_dict_map_bad_copy", MappingProxyType(_NonDictMapBadCopy({"depth_bound": 1}))),
             ("copy_self_dict", MappingProxyType(_CopySelfDict({"depth_bound": 1}))),
             ("metaclass_eq_spoof", spoof),
+            ("float_nan", MappingProxyType({"ratio": float("nan")})),
+            ("float_inf", MappingProxyType({"ratio": float("inf")})),
+            ("float_neg_inf", MappingProxyType({"ratio": float("-inf")})),
+            ("str_nul", MappingProxyType({"label": "ok\x00tail"})),
+            ("str_high_surrogate", MappingProxyType({"label": "ok\ud800tail"})),
+            ("str_low_surrogate", MappingProxyType({"label": "\udfff"})),
         )
         for label, bad in bad_thresholds:
             with self.subTest(case=label):
@@ -672,14 +753,14 @@ class CriteriaExpand3663OfflineTests(unittest.TestCase):
         self.assertEqual(exp_pos.thresholds["depth_bound"], 2)
         self.assertFalse(exp_pos.thresholds["doubt_expansion"]["doubt"])
 
+        # [A1] MappingProxyType wrapping a FlipDict fails 3-way consistency check.
         flip_backing = _FlipDict({"depth_bound": 2}, {"depth_bound": -5})
-        exp_flip = expand_mod.Expansion(
-            reached=(),
-            truncated_at_depth=False,
-            thresholds=MappingProxyType(flip_backing),
-        )
-        self.assertEqual(exp_flip.thresholds["depth_bound"], 2)
-        self.assertEqual(exp_flip.thresholds["depth_bound"], 2)
+        with self.assertRaises(ValueError):
+            expand_mod.Expansion(
+                reached=(),
+                truncated_at_depth=False,
+                thresholds=MappingProxyType(flip_backing),
+            )
 
         # [P1-5 E8/E11] Positive controls: tuple & float inside immutable MappingProxyType.
         ok = expand_mod.Expansion(
@@ -1108,12 +1189,342 @@ class CriteriaExpand3663OfflineTests(unittest.TestCase):
                     }
                 ),
             ),
+            (
+                "substr_key_plain_dict",
+                {
+                    _SubStr("depth_bound"): 2,
+                    "doubt_expansion": {"doubt": False, "relations": None},
+                },
+            ),
         )
         for label, bad_t in bad_cases:
             with self.subTest(case=label):
                 with self.assertRaises(lc_mod._Refusal) as caught:
                     lc_mod._thresholds(bad_t, 2)
                 self.assertEqual(caught.exception.code, "computation-unavailable")
+
+    # ── Round-2 PR #3706 Block Cures: A1, A2a, A2b, A2d ──────────────────
+
+    def test_a1_lying_dict_split_brain_refused_across_expand_people_and_living_candidate(self):
+        clean_inner = {"doubt": False, "relations": None}
+        poisoned_inner = {"doubt": True, "relations": ["below"]}
+        clean_outer = {"depth_bound": 2, "doubt_expansion": clean_inner}
+        poisoned_outer = {"depth_bound": 999, "doubt_expansion": poisoned_inner}
+
+        # A1a: living_candidate._thresholds outer MappingProxyType(LyingDict)
+        outer_lying_cases = (
+            ("lying_copy_outer", MappingProxyType(_LyingCopyDict(poisoned_outer, clean_outer))),
+            (
+                "lying_getitem_outer",
+                MappingProxyType(_LyingGetitemDict(clean_outer, "depth_bound", 999)),
+            ),
+            (
+                "lying_substr_copy_outer",
+                MappingProxyType(_LyingSubStrCopyDict("depth_bound", 2)),
+            ),
+            ("lying_infinite_items_outer", MappingProxyType(_LyingInfiniteItemsDict())),
+        )
+        for label, bad_outer in outer_lying_cases:
+            with self.subTest(a1a=label):
+                with self.assertRaises(lc_mod._Refusal) as caught:
+                    lc_mod._thresholds(bad_outer, 2)
+                self.assertEqual(caught.exception.code, "computation-unavailable")
+
+        # A1b: living_candidate._thresholds inner doubt_expansion MappingProxyType(LyingDict)
+        inner_lying_cases = (
+            (
+                "lying_copy_inner",
+                MappingProxyType(
+                    {
+                        "depth_bound": 2,
+                        "doubt_expansion": MappingProxyType(
+                            _LyingCopyDict(poisoned_inner, clean_inner)
+                        ),
+                    }
+                ),
+            ),
+            (
+                "lying_getitem_inner",
+                MappingProxyType(
+                    {
+                        "depth_bound": 2,
+                        "doubt_expansion": MappingProxyType(
+                            _LyingGetitemDict(clean_inner, "doubt", True)
+                        ),
+                    }
+                ),
+            ),
+        )
+        for label, bad_inner in inner_lying_cases:
+            with self.subTest(a1b=label):
+                with self.assertRaises(lc_mod._Refusal) as caught:
+                    lc_mod._thresholds(bad_inner, 2)
+                self.assertEqual(caught.exception.code, "computation-unavailable")
+
+        # A1c: expand.Expansion & people._thaw_thresholds_mapping / seal_assessment
+        for label, bad_proxy in (
+            ("lying_copy", MappingProxyType(_LyingCopyDict(poisoned_outer, clean_outer))),
+            (
+                "lying_getitem",
+                MappingProxyType(_LyingGetitemDict(clean_outer, "depth_bound", 999)),
+            ),
+            ("lying_substr_copy", MappingProxyType(_LyingSubStrCopyDict("depth_bound", 2))),
+            ("lying_infinite_items", MappingProxyType(_LyingInfiniteItemsDict())),
+        ):
+            with self.subTest(a1c=label):
+                with self.assertRaises(ValueError):
+                    expand_mod.Expansion(
+                        reached=(),
+                        truncated_at_depth=False,
+                        thresholds=bad_proxy,
+                    )
+                with self.assertRaises(ValueError):
+                    people_mod._thaw_thresholds_mapping(bad_proxy)
+
+    def test_a2a_aligned_depth_8_thaws_cleanly_and_depth_9_refuses(self):
+        def _nest_proxy(depth: int) -> MappingProxyType:
+            val: object = 1
+            for _ in range(depth):
+                val = MappingProxyType({"a": val})
+            assert isinstance(val, MappingProxyType)
+            return val
+
+        # Depth 8: valid Expansion AND thaws completely with zero raw MappingProxyType
+        p8 = _nest_proxy(8)
+        exp8 = expand_mod.Expansion(reached=(), truncated_at_depth=False, thresholds=p8)
+        thawed8 = people_mod._thaw_thresholds_mapping(exp8.thresholds)
+        self.assertEqual(
+            json.dumps(thawed8),
+            '{"a": {"a": {"a": {"a": {"a": {"a": {"a": {"a": 1}}}}}}}}',
+        )
+
+        # Depth 9: refused in BOTH expand.py and people.py
+        p9 = _nest_proxy(9)
+        with self.assertRaises(ValueError):
+            expand_mod.Expansion(reached=(), truncated_at_depth=False, thresholds=p9)
+        with self.assertRaises(ValueError) as caught_p9:
+            people_mod._thaw_thresholds_mapping(p9)
+        self.assertIn("nests deeper", str(caught_p9.exception))
+
+        # Floor preservation witnesses (test_criteria_seal.py:440 & 461):
+        exp = expand_mod.expand(
+            _FakeGraphCursor(),
+            tenant_id=TENANT_A,
+            release_id=RELEASE,
+            ontology_release=ONTOLOGY,
+            seeds=["space-aspen-3f"],
+            max_depth=2,
+        )
+        conn = _FakePeopleConn(session_tenant=TENANT_A)
+        with conn.cursor() as cur:
+            aud = people_mod.dedupe(
+                people_mod.resolve_people(
+                    cur,
+                    tenant_id=TENANT_A,
+                    card_id=CARD_A,
+                    expansion=exp,
+                    window_start=NOW - timedelta(days=1),
+                    window_end=NOW + timedelta(days=1),
+                    now=NOW,
+                    freshness_threshold=timedelta(days=2),
+                )
+            )
+        # 5,000 flat leaves still reach seal_assessment's "serialized bytes" guard.
+        big_flat_aud = people_mod.Audience(
+            recipients=aud.recipients,
+            people=aud.people,
+            freshness_threshold_seconds=aud.freshness_threshold_seconds,
+            tenant_id=TENANT_A,
+            card_id=CARD_A,
+            release_id=RELEASE,
+            ontology_release=ONTOLOGY,
+            rules_applied=exp.rules_applied,
+            thresholds={
+                "depth_bound": 2,
+                "doubt_expansion": {"doubt": False, "relations": None},
+                "joined": ["token_" + "x" * 50 for _ in range(5000)],
+            },
+        )
+        with self.assertRaises(ValueError) as caught_bytes:
+            people_mod.seal_assessment(
+                conn,
+                audience=big_flat_aud,
+                criteria_version="criteria/v1",
+                registry_thresholds={
+                    "magnitude_seeds": people_mod.NO_MAGNITUDE_SEEDS,
+                    "doubt_expansion_ceiling": people_mod.NO_DOUBT_EXPANSION_CEILING,
+                },
+            )
+        self.assertIn("serialized bytes", str(caught_bytes.exception))
+
+        # Depth-8 dict under "nested" still raises "nests deeper" in seal_assessment.
+        deep_dict: object = 1
+        for _ in range(8):
+            deep_dict = {"a": deep_dict}
+        deep_aud = people_mod.Audience(
+            recipients=aud.recipients,
+            people=aud.people,
+            freshness_threshold_seconds=aud.freshness_threshold_seconds,
+            tenant_id=TENANT_A,
+            card_id=CARD_A,
+            release_id=RELEASE,
+            ontology_release=ONTOLOGY,
+            rules_applied=exp.rules_applied,
+            thresholds={
+                "depth_bound": 2,
+                "doubt_expansion": {"doubt": False, "relations": None},
+                "nested": deep_dict,
+            },
+        )
+        with self.assertRaises(ValueError) as caught_deep:
+            people_mod.seal_assessment(
+                conn,
+                audience=deep_aud,
+                criteria_version="criteria/v1",
+                registry_thresholds={
+                    "magnitude_seeds": people_mod.NO_MAGNITUDE_SEEDS,
+                    "doubt_expansion_ceiling": people_mod.NO_DOUBT_EXPANSION_CEILING,
+                },
+            )
+        self.assertIn("nests deeper", str(caught_deep.exception))
+
+    def test_a2b_mapping_proxy_flip_toctou_refused_in_people_validators(self):
+        flip_decl = MappingProxyType(
+            _FlipMapping(
+                people_mod.NO_MAGNITUDE_SEEDS,
+                {"consumed": True, "ratified_value": "bad", "why": "flipped"},
+            )
+        )
+        flip_prose = MappingProxyType(
+            _FlipMapping(
+                {"safe_key": "name_ok"},
+                {"safe_key": "Rowan said call 555-0164 free prose"},
+            )
+        )
+        flip_dict_proxy = MappingProxyType(
+            _FlipDict(
+                {"safe_key": "name_ok"},
+                {"safe_key": "Rowan said call 555-0164 free prose"},
+            )
+        )
+        for label, bad_proxy in (
+            ("flip_decl_mapping", flip_decl),
+            ("flip_prose_mapping", flip_prose),
+            ("flip_dict_proxy", flip_dict_proxy),
+        ):
+            with self.subTest(a2b=label):
+                with self.assertRaises(ValueError):
+                    people_mod._assert_lawful_threshold("magnitude_seeds", bad_proxy)
+                with self.assertRaises(ValueError):
+                    people_mod._assert_no_free_prose("nested", bad_proxy)
+
+        # Nested inside a list also snapshots & refuses TOCTOU proxy.
+        with self.assertRaises(ValueError):
+            people_mod._assert_no_free_prose(
+                "list_wrapped",
+                [
+                    MappingProxyType(
+                        _FlipDict({"k": "ok"}, {"k": "free prose with spaces"})
+                    )
+                ],
+            )
+
+        # Positive single-snapshot witness: after _snapshot_mapping_strict verifies
+        # each key once, neither _assert_lawful_threshold nor _assert_no_free_prose
+        # ever performs a live re-read on the MappingProxyType.
+        class _SingleReadDict(dict):
+            def __init__(self, data: dict):
+                super().__init__(data)
+                self._key_reads: dict[str, int] = {}
+
+            def __getitem__(self, key):
+                self._key_reads[key] = self._key_reads.get(key, 0) + 1
+                if self._key_reads[key] > 1:
+                    raise AssertionError(f"live re-read on key {key!r} after snapshot")
+                return super().__getitem__(key)
+
+        people_mod._assert_lawful_threshold(
+            "magnitude_seeds",
+            MappingProxyType(_SingleReadDict(people_mod.NO_MAGNITUDE_SEEDS)),
+        )
+        people_mod._assert_no_free_prose(
+            "nested",
+            MappingProxyType(_SingleReadDict({"seed_version": "v3", "count": 12})),
+        )
+
+    def test_a2d_dag_node_amplification_and_cycles_refused_in_expand_and_people(self):
+        # Shared-tuple exponential DAG strictly within depth 8 (leaf at depth 8,
+        # 4^6 * 2 = 8,192 leaves and 1,365 containers) — only node budget catches it.
+        dag: object = ("x", "y")
+        for _ in range(6):
+            dag = (dag, dag, dag, dag)
+
+        with self.assertRaises(ValueError) as exp_dag:
+            expand_mod.Expansion(
+                reached=(),
+                truncated_at_depth=False,
+                thresholds=MappingProxyType({"dag": dag}),
+            )
+        self.assertIn("node budget", str(exp_dag.exception))
+
+        with self.assertRaises(ValueError) as ppl_dag:
+            people_mod._thaw_thresholds_mapping({"dag": dag})
+        self.assertIn("node budget", str(ppl_dag.exception))
+
+        with self.assertRaises(ValueError) as ppl_dag_proxy:
+            people_mod._thaw_thresholds_mapping(MappingProxyType({"dag": dag}))
+        self.assertIn("node budget", str(ppl_dag_proxy.exception))
+
+        # Flat width beyond budget refused in both expand (>1024) and people (>8192)
+        with self.assertRaises(ValueError):
+            expand_mod.Expansion(
+                reached=(),
+                truncated_at_depth=False,
+                thresholds=MappingProxyType({"wide": tuple(range(1025))}),
+            )
+        with self.assertRaises(ValueError):
+            people_mod._thaw_thresholds_mapping({"wide": [1] * 8193})
+
+        # Positive control: small lawful shared tuple succeeds (not misflagged as cycle)
+        shared = ("a", "b")
+        ok_exp = expand_mod.Expansion(
+            reached=(),
+            truncated_at_depth=False,
+            thresholds=MappingProxyType({"pair": (shared, shared)}),
+        )
+        self.assertEqual(ok_exp.thresholds["pair"], (("a", "b"), ("a", "b")))
+        self.assertEqual(
+            people_mod._thaw_thresholds_mapping(ok_exp.thresholds),
+            {"pair": (("a", "b"), ("a", "b"))},
+        )
+
+        # Cyclic MappingProxyType refused with explicit cycle error in both expand & people
+        cyc_backing: dict[str, object] = {}
+        cyc_proxy = MappingProxyType(cyc_backing)
+        cyc_backing["self"] = cyc_proxy
+        with self.assertRaises(ValueError) as exp_cyc:
+            expand_mod.Expansion(
+                reached=(),
+                truncated_at_depth=False,
+                thresholds=cyc_proxy,
+            )
+        self.assertIn("cyclic", str(exp_cyc.exception))
+        with self.assertRaises(ValueError) as ppl_cyc:
+            people_mod._thaw_thresholds_mapping(cyc_proxy)
+        self.assertIn("cyclic", str(ppl_cyc.exception))
+
+        # Cyclic plain dict and cyclic list refused in people._thaw_thresholds_mapping
+        cyc_dict: dict[str, object] = {}
+        cyc_dict["self"] = cyc_dict
+        with self.assertRaises(ValueError) as ppl_cyc_dict:
+            people_mod._thaw_thresholds_mapping(cyc_dict)
+        self.assertIn("cyclic", str(ppl_cyc_dict.exception))
+
+        cyc_list: list[object] = []
+        cyc_list.append(cyc_list)
+        with self.assertRaises(ValueError) as ppl_cyc_list:
+            people_mod._thaw_thresholds_mapping({"cyc": cyc_list})
+        self.assertIn("cyclic", str(ppl_cyc_list.exception))
 
     # ── Defect 2A: Raw-string admission before any graph.* SQL ───────────
 
