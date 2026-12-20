@@ -459,6 +459,14 @@ class Issue3193AppealElevatedShieldOfflineTest(unittest.TestCase):
                     def handler(sql, params):
                         if sql == "SELECT spine.current_tenant()":
                             return (TENANT,)
+                        if "SHOW transaction_isolation" in sql:
+                            return ("read committed",)
+                        if "FROM spine.operators o" in sql and "FOR SHARE" in sql:
+                            return ("__rows__", [])
+                        if "LOCK TABLE spine.operator_roles IN SHARE MODE" in sql:
+                            return None
+                        if "FROM spine.appeals a WHERE a.tenant_id = %s AND a.appeal_id = %s" in sql and "FOR UPDATE" not in sql:
+                            return (None,)
                         if "current_setting('lock_timeout')" in sql:
                             return ("0",)
                         if "set_config('lock_timeout'" in sql:
@@ -513,6 +521,14 @@ class Issue3193AppealElevatedShieldOfflineTest(unittest.TestCase):
         def handler(sql, params):
             if sql == "SELECT spine.current_tenant()":
                 return (TENANT,)
+            if "SHOW transaction_isolation" in sql:
+                return ("read committed",)
+            if "FROM spine.operators o" in sql and "FOR SHARE" in sql:
+                return ("__rows__", [])
+            if "LOCK TABLE spine.operator_roles IN SHARE MODE" in sql:
+                return None
+            if "FROM spine.appeals a WHERE a.tenant_id = %s AND a.appeal_id = %s" in sql and "FOR UPDATE" not in sql:
+                return (None,)
             if "current_setting('lock_timeout')" in sql:
                 return ("0",)
             if "set_config('lock_timeout'" in sql:
@@ -564,6 +580,12 @@ class Issue3193AppealElevatedShieldOfflineTest(unittest.TestCase):
 
     def test_route_elevated_selects_shield_seats_only_and_excludes_implicated(self):
         def handler(sql, params):
+            if "SHOW transaction_isolation" in sql:
+                return ("read committed",)
+            if "FROM spine.operators o" in sql and "FOR SHARE" in sql:
+                return ("__rows__", [])
+            if "LOCK TABLE spine.operator_roles IN SHARE MODE" in sql:
+                return None
             if "shield_level <> 'default'" in sql:
                 return (True, ["shield-officer"])
             if "SELECT operator_id, handle FROM spine.operators" in sql:
@@ -861,6 +883,16 @@ class Issue3193AppealElevatedShieldOfflineTest(unittest.TestCase):
                 def collapse_handler(sql, _p, _refs=refs):
                     if sql == "SELECT spine.current_tenant()":
                         return (TENANT,)
+                    if "SHOW transaction_isolation" in sql:
+                        return ("read committed",)
+                    if "FROM spine.operators o" in sql and "FOR SHARE" in sql:
+                        return ("__rows__", [])
+                    if "LOCK TABLE spine.operator_roles IN SHARE MODE" in sql:
+                        return None
+                    if "FROM spine.cards" in sql and "FOR KEY SHARE" in sql:
+                        return (1,)
+                    if "FROM spine.reports" in sql and "FOR SHARE" in sql:
+                        return ("__rows__", [(1,)])
                     if "FROM spine.reports r JOIN spine.tenants" in sql:
                         return (CARD_ID, "unverified")
                     if "pg_advisory_xact_lock" in sql:
@@ -888,6 +920,12 @@ class Issue3193AppealElevatedShieldOfflineTest(unittest.TestCase):
             executed.append(sql)
             if sql == "SELECT spine.current_tenant()":
                 return (TENANT,)
+            if "SHOW transaction_isolation" in sql:
+                return ("read committed",)
+            if "FROM spine.operators o" in sql and "FOR SHARE" in sql:
+                return ("__rows__", [])
+            if "LOCK TABLE spine.operator_roles IN SHARE MODE" in sql:
+                return None
             if "FROM spine.reports r JOIN spine.tenants" in sql:
                 return (CARD_ID, "unverified")
             if "pg_advisory_xact_lock" in sql:
