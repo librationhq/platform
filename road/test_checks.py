@@ -325,7 +325,7 @@ class Suite(Tmp):
                 """,
         )
         output, workers = self.run_receipt(tree, workers=3, exit_code=1)
-        self.assertRegex(output, r"tests=0 .* exits=0,\d+,-15 FAIL")
+        self.assertRegex(output, r"tests=0 .* exits=1,\d+,-15 FAIL")
         stopped, empty, interrupted = workers
         self.assertIn({"event": "module", "module": "packages.spine.tests.test_receipt_a", "phase": "test"}, stopped)
         self.assertEqual(stopped[-1], {"event": "exit", "code": 0})
