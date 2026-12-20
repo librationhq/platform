@@ -469,17 +469,50 @@ class DispatchExpiryAttackR6(unittest.TestCase):
             r"'delivery:endpoint_suppressed':\s*'([^']*)'",
             LEXICON.read_text(encoding="utf-8")).group(1)
         caseroom_src = CASEROOM.read_text(encoding="utf-8")
-        self.assertRegex(
+        caseroom_code = re.sub(
+            r"\{\s*/\*.*?\*/\s*\}|/\*.*?\*/|//[^\n]*",
+            "",
             caseroom_src,
+            flags=re.S,
+        )
+        self.assertRegex(
+            caseroom_code,
             r"function saysStop\(d: DeliveryRung\): boolean \{\s*"
             r"return d\.state === 'endpoint_suppressed' && d\.why === 'opted_out'\s*"
             r"&& chan\(d\.channel\) === chan\('sms'\)\s*\}",
             "CaseRoom.tsx saysStop() must restrict STOP wording strictly to SMS opted_out",
         )
-        self.assertIn(
-            "<WithheldWhyLabel",
-            caseroom_src,
-            "CaseRoom.tsx must render non-STOP withheld causes via WithheldWhyLabel",
+        self.assertRegex(
+            caseroom_code,
+            r"function foldFates\(fates: DeliveryRung\[\]\): DeliveryRung\[\] \{\s*"
+            r"const rows: DeliveryRung\[\] = \[\]\s*"
+            r"for \(const d of fates\) \{\s*"
+            r"const cause = withheldCauseKey\(d\.state, d\.why, saysStop\(d\)\)\s*"
+            r"const same = rows\.find\(\(r\) => chan\(r\.channel\) === chan\(d\.channel\)\s*"
+            r"&& r\.state === d\.state\s*"
+            r"&& withheldCauseKey\(r\.state, r\.why, saysStop\(r\)\) === cause\)\s*"
+            r"if \(same\) same\.count \+= d\.count\s*"
+            r"else rows\.push\(\{ \.\.\.d \}\)\s*"
+            r"\}\s*return rows\s*\}",
+            "CaseRoom.tsx foldFates() must group fates by withheldCauseKey(state, why, saysStop)",
+        )
+        self.assertRegex(
+            caseroom_code,
+            r"\{fates\.map\(\(d\) => \{\s*"
+            r"const held = d\.state === 'endpoint_suppressed'\s*"
+            r"const stop = saysStop\(d\)\s*"
+            r"const cause = withheldCauseKey\(d\.state, d\.why, stop\)\s*"
+            r"const said = held && !stop\s*\?\s*null\s*:\s*sentence\(`delivery:\$\{d\.state\}`\)\s*"
+            r"return \(\s*"
+            r"<div className=\{`fate \$\{held \? 'held' : 'gone'\}`\}\s*"
+            r"key=\{`\$\{chan\(d\.channel\)\}-\$\{d\.state\}-\$\{cause\}`\}>\s*"
+            r"<b>\{held \? '◦' : '✕'\}</b>\{' '\}\s*"
+            r"\{`\$\{d\.count\} \$\{chan\(d\.channel\)\} · `\}\s*"
+            r"\{held && !stop\s*"
+            r"\?\s*<WithheldWhyLabel why=\{d\.why\} channel=\{chan\(d\.channel\)\} />\s*"
+            r":\s*\(said \?\? d\.state\)\}\s*"
+            r"</div>\s*\)\s*\}\)\}",
+            "CaseRoom.tsx Delivery fate map must gate delivery:endpoint_suppressed behind stop and render non-STOP causes via WithheldWhyLabel",
         )
         withheld_src = WITHHELD_WHY.read_text(encoding="utf-8")
         labels_match = re.search(
@@ -526,10 +559,10 @@ class DispatchExpiryAttackR6(unittest.TestCase):
             else:
                 self.assertIn(why, withheld_labels, rung)
                 words = withheld_labels[why]
-            if "STOP" in words:
+            if re.search(r"\bstop\b", words, re.I):
                 shown_as_stop[channel] += count
             if why == "notice_dispatch_expired":
-                self.assertNotIn("STOP", words, rung)
+                self.assertNotRegex(words, r"(?i)\bstop\b", rung)
                 shown_as_dispatch_expired[channel] += count
 
         self.assertEqual(

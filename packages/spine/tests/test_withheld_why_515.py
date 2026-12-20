@@ -27,6 +27,58 @@ ATTACK_R6_PY = REPO / "packages" / "spine" / "tests" / "test_dispatch_expiry_att
 
 _LABEL_ENTRY = re.compile(r"^\s*([a-z_]+)\s*:\s*'([^']+)'\s*,?\s*$", re.M)
 
+_SAYS_STOP_RE = re.compile(
+    r"function saysStop\(d: DeliveryRung\): boolean \{\s*"
+    r"return d\.state === 'endpoint_suppressed' && d\.why === 'opted_out'\s*"
+    r"&& chan\(d\.channel\) === chan\('sms'\)\s*\}"
+)
+_FOLD_FATES_RE = re.compile(
+    r"function foldFates\(fates: DeliveryRung\[\]\): DeliveryRung\[\] \{\s*"
+    r"const rows: DeliveryRung\[\] = \[\]\s*"
+    r"for \(const d of fates\) \{\s*"
+    r"const cause = withheldCauseKey\(d\.state, d\.why, saysStop\(d\)\)\s*"
+    r"const same = rows\.find\(\(r\) => chan\(r\.channel\) === chan\(d\.channel\)\s*"
+    r"&& r\.state === d\.state\s*"
+    r"&& withheldCauseKey\(r\.state, r\.why, saysStop\(r\)\) === cause\)\s*"
+    r"if \(same\) same\.count \+= d\.count\s*"
+    r"else rows\.push\(\{ \.\.\.d \}\)\s*"
+    r"\}\s*return rows\s*\}"
+)
+_DELIVERY_FATE_MAP_RE = re.compile(
+    r"\{fates\.map\(\(d\) => \{\s*"
+    r"const held = d\.state === 'endpoint_suppressed'\s*"
+    r"const stop = saysStop\(d\)\s*"
+    r"const cause = withheldCauseKey\(d\.state, d\.why, stop\)\s*"
+    r"const said = held && !stop\s*\?\s*null\s*:\s*sentence\(`delivery:\$\{d\.state\}`\)\s*"
+    r"return \(\s*"
+    r"<div className=\{`fate \$\{held \? 'held' : 'gone'\}`\}\s*"
+    r"key=\{`\$\{chan\(d\.channel\)\}-\$\{d\.state\}-\$\{cause\}`\}>\s*"
+    r"<b>\{held \? '◦' : '✕'\}</b>\{' '\}\s*"
+    r"\{`\$\{d\.count\} \$\{chan\(d\.channel\)\} · `\}\s*"
+    r"\{held && !stop\s*"
+    r"\?\s*<WithheldWhyLabel why=\{d\.why\} channel=\{chan\(d\.channel\)\} />\s*"
+    r":\s*\(said \?\? d\.state\)\}\s*"
+    r"</div>\s*\)\s*\}\)\}"
+)
+
+
+def _strip_ts_comments(src: str) -> str:
+    return re.sub(r"\{\s*/\*.*?\*/\s*\}|/\*.*?\*/|//[^\n]*", "", src, flags=re.S)
+
+
+def _caseroom_wiring_ok(src: str) -> tuple[bool, str]:
+    code = _strip_ts_comments(src)
+    if not _SAYS_STOP_RE.search(code):
+        return False, "CaseRoom.tsx saysStop() must restrict STOP wording strictly to SMS opted_out"
+    if not _FOLD_FATES_RE.search(code):
+        return False, "CaseRoom.tsx foldFates() must group fates by withheldCauseKey(state, why, saysStop)"
+    if not _DELIVERY_FATE_MAP_RE.search(code):
+        return False, (
+            "CaseRoom.tsx Delivery fate map must gate delivery:endpoint_suppressed behind "
+            "stop and render non-STOP causes via <WithheldWhyLabel>"
+        )
+    return True, ""
+
 
 def _parse_withheld_why_labels(src: str) -> dict[str, str]:
     match = re.search(
@@ -78,18 +130,36 @@ class WithheldWhy515ParityTest(unittest.TestCase):
 
     def test_CaseRoom_tsx_separates_non_STOP_withheld_causes_and_delegates_to_WithheldWhyLabel(self):
         src = CASEROOM_TSX.read_text(encoding="utf-8")
-        self.assertTrue("WithheldWhyLabel" in src, "CaseRoom.tsx must import and use WithheldWhyLabel")
-        self.assertTrue("withheldCauseKey" in src, "CaseRoom.tsx must group/key fates via withheldCauseKey")
-        self.assertTrue("<WithheldWhyLabel" in src, "CaseRoom.tsx must render <WithheldWhyLabel>")
-        self.assertTrue(
-            re.search(
-                r"function saysStop\(d: DeliveryRung\): boolean \{\s*"
-                r"return d\.state === 'endpoint_suppressed' && d\.why === 'opted_out'\s*"
-                r"&& chan\(d\.channel\) === chan\('sms'\)\s*\}",
-                src,
-            ),
-            "CaseRoom.tsx saysStop() must restrict STOP wording strictly to SMS opted_out",
+        ok, why = _caseroom_wiring_ok(src)
+        self.assertTrue(ok, why)
+
+        # Negative sabotage checks in memory so the wiring guard cannot pass vacuously
+        # if foldFates or Delivery's fate render ternary is reverted.
+        reverted_fold = src.replace(
+            "&& withheldCauseKey(r.state, r.why, saysStop(r)) === cause)",
+            "&& saysStop(r) === saysStop(d))",
+            1,
         )
+        self.assertNotEqual(reverted_fold, src)
+        self.assertFalse(_caseroom_wiring_ok(reverted_fold)[0], "guard must catch reverted foldFates")
+
+        reverted_render = src.replace(
+            "{held && !stop\n"
+            "              ? <WithheldWhyLabel why={d.why} channel={chan(d.channel)} />\n"
+            "              : (said ?? d.state)}",
+            "{said ?? d.state}",
+            1,
+        )
+        self.assertNotEqual(reverted_render, src)
+        self.assertFalse(_caseroom_wiring_ok(reverted_render)[0], "guard must catch reverted fate ternary")
+
+        ungated_said = src.replace(
+            "const said = held && !stop\n          ? null\n          : sentence(`delivery:${d.state}`)",
+            "const said = sentence(`delivery:${d.state}`)",
+            1,
+        )
+        self.assertNotEqual(ungated_said, src)
+        self.assertFalse(_caseroom_wiring_ok(ungated_said)[0], "guard must catch ungated delivery:endpoint_suppressed")
 
     def test_attack_r6_test_G_lifted_expectedFailure_and_checks_raw_deliveries_why(self):
         src = ATTACK_R6_PY.read_text(encoding="utf-8")
