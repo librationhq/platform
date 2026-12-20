@@ -5,6 +5,7 @@ import {
   hasArmedPointerPress,
   isPointerPressHeld,
   protectUrgentFocus,
+  releaseUrgentFocusProtection,
   subscribeArmedPointerPress,
   subscribePointerPressHeld,
 } from './inputSafety'
@@ -334,6 +335,7 @@ export function ReportPage() {
   const submissionController = useRef<AbortController | null>(null)
   const failedDraftRef = useRef<string | null>(null)
   const draftEditedRef = useRef(false)
+  const deferredUrgentNoticesRef = useRef<Set<AppealAttempt>>(new Set())
   useEffect(() => {
     live.current = true
     return () => {
@@ -341,6 +343,7 @@ export function ReportPage() {
       ++submissionGeneration.current
       submissionController.current?.abort()
       submissionController.current = null
+      deferredUrgentNoticesRef.current.clear()
     }
   }, [])
   // §5.1a(iv): uncertainty keeps help prominent. Only a successful,
@@ -356,6 +359,11 @@ export function ReportPage() {
   }), [])
   useEffect(() => subscribeArmedPointerPress((armedHeld) => {
     if (armedHeld) return
+    if (deferredUrgentNoticesRef.current.size > 0) {
+      const toClear = new Set(deferredUrgentNoticesRef.current)
+      deferredUrgentNoticesRef.current.clear()
+      setNotices((previous) => previous.filter((item) => !toClear.has(item.attempt)))
+    }
     setAppealGuidance((previous) => {
       if (!previous.some((item) => item.deferredUntilRelease)) return previous
       const doc = mainRef.current?.ownerDocument ?? document
@@ -552,23 +560,36 @@ export function ReportPage() {
           preAnnounced: pointerBusy,
           keepFormSurface: busyForm,
         }])
-        // Her warning carries this receipt from here on.
-        setNotices(previous => previous.filter(item => item.attempt !== attempt))
-      }
-      const words = { words: reply.words ?? null, mark: reply.mark ?? null }
-      if (current()) {
-        if (reply.emergency_redirect !== true) disarmConsequentialPresses()
-        setContest(words)
-        setContestAnswered(value => value + 1)
-      }
-      if (reply.emergency_redirect !== true && shownNow.current !== attempt.receipt) {
-        setNotices(previous => [...previous.filter(item => item.attempt.receipt !== attempt.receipt),
-          { attempt, reply: words }])
+        // Her warning carries this receipt from here on; when an armed pointer
+        // contact is held, defer removing the sending notice until release so
+        // layout does not shift under the held contact.
+        if (pointerBusy) {
+          deferredUrgentNoticesRef.current.add(attempt)
+        } else {
+          setNotices(previous => previous.filter(item => item.attempt !== attempt))
+        }
+        if (current()) {
+          // Do not render an empty .banner--ok or move focus to #report-status
+          // for an emergency redirect; the warning (and hasResultWarning) owns it.
+          setContest(null)
+        }
+      } else {
+        const words = { words: reply.words ?? null, mark: reply.mark ?? null }
+        if (current()) {
+          disarmConsequentialPresses()
+          setContest(words)
+          setContestAnswered(value => value + 1)
+        }
+        if (shownNow.current !== attempt.receipt) {
+          disarmConsequentialPresses()
+          setNotices(previous => [...previous.filter(item => item.attempt.receipt !== attempt.receipt),
+            { attempt, reply: words }])
+        }
       }
     } catch {
       if (!live.current) return
+      disarmConsequentialPresses()
       if (current()) {
-        disarmConsequentialPresses()
         contestAttempt.current = null
         setContest('failed')
         setContestAnswered(value => value + 1)
@@ -675,6 +696,7 @@ export function ReportPage() {
       && !hasResultNotice && !hasResultWarning)
   const showAppealForm = Boolean(result?.receipt)
     && contestState !== 'sending' && !(contestState && typeof contestState === 'object')
+    && !hasResultWarning
     && (state === 'done' || (state === 'failed' && showPriorReceipt))
   // Her retry's button leaves with its reviewResponseWords.unconfirmed notice while the retry is
   // out; its notice stays, and tells the answer, so it takes her place once.
@@ -1014,7 +1036,14 @@ function Deflection({
   const Surface = secondary ? 'section' : 'main'
   const Heading = secondary ? 'h2' : 'h1'
   const headingRef = useRef<HTMLHeadingElement>(null)
+  const protectedElRef = useRef<HTMLElement | null>(null)
   const focused = useRef(false)
+  useEffect(() => () => {
+    if (protectedElRef.current) {
+      releaseUrgentFocusProtection(protectedElRef.current)
+      protectedElRef.current = null
+    }
+  }, [])
   useEffect(() => {
     const heading = headingRef.current
     if (focused.current || !heading) return
@@ -1026,10 +1055,12 @@ function Deflection({
     // A direction is read first; it takes her place only by the page's rule.
     if (place(heading)) {
       focused.current = true
+      protectedElRef.current = heading
       protectUrgentFocus(heading)
     } else {
       const active = heading.ownerDocument.activeElement
       if (active instanceof HTMLElement && heading.closest('.deflection')?.contains(active)) {
+        protectedElRef.current = active
         protectUrgentFocus(active)
       }
     }
