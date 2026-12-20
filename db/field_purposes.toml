@@ -3873,6 +3873,52 @@ purpose = "Monotonic sequence number breaking timestamp ties to prove exact free
 data_class = "audit_proof"
 retention_basis = "permanent_proof"
 
+[spine.send_freeze_episodes.situation_changed]
+purpose = "Immutable flag recording when a campus stop landed after an intervening freeze/lift changed the open period since the operator typed her reason."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+# ── spine.send_freeze_reason_reviews ─────────────────────────────────────────
+[spine.send_freeze_reason_reviews.review_id]
+purpose = "Primary key identifying one immutable operator confirmation or replacement of a stale-situation freeze reason."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.send_freeze_reason_reviews.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on stale-situation freeze reason reviews."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.send_freeze_reason_reviews.episode_id]
+purpose = "Campus freeze episode UUID whose stale-situation reason was confirmed or replaced."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.send_freeze_reason_reviews.decision]
+purpose = "Operator review decision ('confirmed' or 'replaced') recorded without ever unfreezing."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.send_freeze_reason_reviews.actor_ref]
+purpose = "Named human who threw the stale-situation freeze and confirmed or replaced its reason."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.send_freeze_reason_reviews.reason]
+purpose = "Visible plain-text reason confirmed or newly recorded for the standing campus freeze."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.send_freeze_reason_reviews.at]
+purpose = "Timestamp when the operator confirmed or replaced the stale-situation freeze reason."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.send_freeze_reason_reviews.review_seq]
+purpose = "Monotonic sequence number ordering append-only freeze reason review records."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
 # ── spine.send_policy ─────────────────────────────────────────
 [spine.send_policy.policy_key]
 purpose = "Primary key naming a ratified operational policy setting (freeze, caps, clocks, budgets)."
