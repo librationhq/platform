@@ -70,6 +70,7 @@ _FATAL_DB_ERRORS: tuple[type[BaseException], ...] = tuple(
 )
 
 _UNSET = object()
+_TYPE_DIR = type.__dir__
 
 
 def _strict_canonical_uuid(value, *, field: str) -> str:
@@ -90,15 +91,106 @@ def _is_mock(value) -> bool:
     return issubclass(type(value), _MockBase)
 
 
-def _flag_is_bad(value) -> bool:
+def _flag_is_bad(value, *, allow_mock: bool = False) -> bool:
     """Fail-closed check for psycopg `closed`/`broken` flags."""
-    if _is_mock(value):
+    t = type(value)
+    if allow_mock and issubclass(t, _MockBase):
         return False
-    if type(value) is bool:
+    if t is bool:
         return value
-    if type(value) is int:
+    if t is int:
         return value != 0
     return True
+
+
+def _read_closed(obj, *, message: str):
+    try:
+        return obj.closed
+    except AttributeError as exc:
+        if (
+            exc.__traceback__ is None
+            or exc.__traceback__.tb_next is not None
+            or "closed" in _TYPE_DIR(type(obj))
+        ):
+            raise _DeadConnectionError(message) from None
+        return _UNSET
+    except Exception:
+        raise _DeadConnectionError(message) from None
+
+
+def _read_broken(conn, *, message: str):
+    try:
+        return conn.broken
+    except AttributeError as exc:
+        if (
+            exc.__traceback__ is None
+            or exc.__traceback__.tb_next is not None
+            or "broken" in _TYPE_DIR(type(conn))
+        ):
+            raise _DeadConnectionError(message) from None
+        return _UNSET
+    except Exception:
+        raise _DeadConnectionError(message) from None
+
+
+def _read_connection(cur, *, message: str):
+    try:
+        return cur.connection
+    except AttributeError as exc:
+        if (
+            exc.__traceback__ is None
+            or exc.__traceback__.tb_next is not None
+            or "connection" in _TYPE_DIR(type(cur))
+        ):
+            raise _DeadConnectionError(message) from None
+        return _UNSET
+    except Exception:
+        raise _DeadConnectionError(message) from None
+
+
+def _read_autocommit(conn, *, message: str):
+    try:
+        return conn.autocommit
+    except AttributeError as exc:
+        if (
+            exc.__traceback__ is None
+            or exc.__traceback__.tb_next is not None
+            or "autocommit" in _TYPE_DIR(type(conn))
+        ):
+            raise _DeadConnectionError(message) from None
+        return _UNSET
+    except Exception:
+        raise _DeadConnectionError(message) from None
+
+
+def _read_info(conn, *, message: str):
+    try:
+        return conn.info
+    except AttributeError as exc:
+        if (
+            exc.__traceback__ is None
+            or exc.__traceback__.tb_next is not None
+            or "info" in _TYPE_DIR(type(conn))
+        ):
+            raise _DeadConnectionError(message) from None
+        return _UNSET
+    except Exception:
+        raise _DeadConnectionError(message) from None
+
+
+def _read_tx_status(info, *, message: str):
+    try:
+        return info.transaction_status
+    except AttributeError as exc:
+        if (
+            exc.__traceback__ is None
+            or exc.__traceback__.tb_next is not None
+            or "transaction_status" in _TYPE_DIR(type(info))
+        ):
+            raise _DeadConnectionError(message) from None
+        return _UNSET
+    except Exception:
+        raise _DeadConnectionError(message) from None
 
 
 def _exact_tx_status(value):
@@ -112,10 +204,20 @@ def _exact_tx_status(value):
 
 
 def _conn_is_closed_or_broken(conn) -> bool:
-    return (
-        _flag_is_bad(getattr(conn, "closed", False))
-        or _flag_is_bad(getattr(conn, "broken", False))
+    conn_is_mock = _is_mock(conn)
+    closed = _read_closed(
+        conn,
+        message="last-inch operation refused: connection is closed or broken",
     )
+    if closed is not _UNSET and _flag_is_bad(closed, allow_mock=conn_is_mock):
+        return True
+    broken = _read_broken(
+        conn,
+        message="last-inch operation refused: connection is closed or broken",
+    )
+    if broken is not _UNSET and _flag_is_bad(broken, allow_mock=conn_is_mock):
+        return True
+    return False
 
 
 def _require_conn_alive(conn):
@@ -124,32 +226,50 @@ def _require_conn_alive(conn):
 
     Returns `(status, autocommit)` from a single read of each attribute so
     callers never re-read `conn.info`, `conn.autocommit`, or
-    `info.transaction_status` (#3635, #3637)."""
+    `info.transaction_status` (#3635, #3637, #3708)."""
     if conn is None or _conn_is_closed_or_broken(conn):
         raise _DeadConnectionError(
             "last-inch operation refused: connection is closed or broken"
         )
-    autocommit = getattr(conn, "autocommit", _UNSET)
+    conn_is_mock = _is_mock(conn)
+    autocommit = _read_autocommit(
+        conn,
+        message="last-inch operation refused: connection autocommit state is invalid",
+    )
     if (
         autocommit is not _UNSET
-        and not _is_mock(autocommit)
+        and not (conn_is_mock and _is_mock(autocommit))
         and type(autocommit) is not bool
     ):
         raise _DeadConnectionError(
             "last-inch operation refused: connection autocommit state is invalid"
         )
-    info = getattr(conn, "info", _UNSET)
+    info = _read_info(
+        conn,
+        message="last-inch operation refused: connection info is unavailable",
+    )
     if info is _UNSET and autocommit is _UNSET:
         return None, _UNSET
     if info is _UNSET or info is None:
         raise _DeadConnectionError(
             "last-inch operation refused: connection info is unavailable"
         )
-    tx_status = getattr(info, "transaction_status", None)
-    if _is_mock(tx_status):
+    tx_status = _read_tx_status(
+        info,
+        message=(
+            "last-inch operation refused: connection transaction_status "
+            "is invalid or unavailable"
+        ),
+    )
+    if conn_is_mock and _is_mock(info) and _is_mock(tx_status):
         return None, autocommit
     if _PgTransactionStatus is None:
         return None, autocommit
+    if tx_status is _UNSET:
+        raise _DeadConnectionError(
+            "last-inch operation refused: connection transaction_status "
+            "is invalid or unavailable"
+        )
     status = _exact_tx_status(tx_status)
     if status is None:
         raise _DeadConnectionError(
@@ -169,12 +289,22 @@ def _require_conn_alive(conn):
 
 def _require_cursor_alive(cur, *, op: str = "last-inch operation") -> None:
     """Fail closed with `_DeadConnectionError` when `cur` is closed or attached
-    to an unhealthy connection (#3635, #3637)."""
-    if cur is None or _flag_is_bad(getattr(cur, "closed", False)):
+    to an unhealthy connection (#3635, #3637, #3708)."""
+    if cur is None:
         raise _DeadConnectionError(f"{op} refused: cursor is closed")
-    cur_conn = getattr(cur, "connection", _UNSET)
+    cur_is_mock = _is_mock(cur)
+    cur_closed = _read_closed(cur, message=f"{op} refused: cursor is closed")
+    if cur_closed is not _UNSET and _flag_is_bad(
+        cur_closed, allow_mock=cur_is_mock
+    ):
+        raise _DeadConnectionError(f"{op} refused: cursor is closed")
+    cur_conn = _read_connection(
+        cur, message=f"{op} refused: cursor connection is unavailable"
+    )
     if cur_conn is _UNSET:
         return
+    if not cur_is_mock and _is_mock(cur_conn):
+        raise _DeadConnectionError(f"{op} refused: cursor connection is invalid")
     _require_conn_alive(cur_conn)
 
 
@@ -192,18 +322,34 @@ def _require_intrans_status(status) -> None:
 
 def _require_hold_tx(conn, cur) -> None:
     """Enforce live connection, open cursor bound to `conn`, and active
-    `INTRANS` transaction before `hold()` validates inputs or runs SQL (#3635)."""
+    `INTRANS` transaction before `hold()` validates inputs or runs SQL (#3635, #3708)."""
     status, _ = _require_conn_alive(conn)
     _require_intrans_status(status)
-    if cur is None or _flag_is_bad(getattr(cur, "closed", False)):
+    if cur is None:
         raise _DeadConnectionError(
             "owed.hold refused: cursor is closed or unavailable"
         )
-    cur_conn = getattr(cur, "connection", _UNSET)
+    cur_is_mock = _is_mock(cur)
+    cur_closed = _read_closed(
+        cur, message="owed.hold refused: cursor is closed or unavailable"
+    )
+    if cur_closed is not _UNSET and _flag_is_bad(
+        cur_closed, allow_mock=cur_is_mock
+    ):
+        raise _DeadConnectionError(
+            "owed.hold refused: cursor is closed or unavailable"
+        )
+    cur_conn = _read_connection(
+        cur, message="owed.hold refused: cursor connection is unavailable"
+    )
     if cur_conn is not _UNSET:
         if cur_conn is None:
             raise _DeadConnectionError(
                 "owed.hold refused: cursor connection is unavailable"
+            )
+        if not cur_is_mock and _is_mock(cur_conn):
+            raise _DeadConnectionError(
+                "owed.hold refused: cursor connection is invalid"
             )
         if cur_conn is not conn:
             if not (_is_mock(cur_conn) and _is_mock(conn)):
@@ -214,10 +360,12 @@ def _require_hold_tx(conn, cur) -> None:
             _require_intrans_status(cur_status)
 
 
-def _check_idle_autocommit(status, autocommit) -> None:
+def _check_idle_autocommit(status, autocommit, *, conn_is_mock: bool = False) -> None:
     if status is None and autocommit is _UNSET:
         return
-    if autocommit is _UNSET or (not _is_mock(autocommit) and autocommit is not True):
+    if autocommit is _UNSET or (
+        not (conn_is_mock and _is_mock(autocommit)) and autocommit is not True
+    ):
         raise ValueError("hold_unheld requires an idle AUTOCOMMIT connection")
     if (
         status is not None
@@ -231,38 +379,70 @@ def _require_idle_autocommit(conn) -> None:
     """Enforce `hold_unheld()`'s idle AUTOCOMMIT contract before executing SQL
     so bare cursors never leak `IDLE -> INTRANS` or poison `INERROR`."""
     status, autocommit = _require_conn_alive(conn)
-    _check_idle_autocommit(status, autocommit)
+    _check_idle_autocommit(status, autocommit, conn_is_mock=_is_mock(conn))
 
 
 def _is_fatal_db_exception(conn, cur, exc: BaseException | None) -> bool:
-    """Return True if `exc` (or any `__cause__`/`__context__` node in its chain,
-    cycle-guarded) is a fatal DB error OR if `conn`/`cur` transitioned to an
-    unhealthy state (`closed`, `broken`, `info is None`, `UNKNOWN`/`INERROR`/
-    `ACTIVE`, or forged `TransactionStatus`) (#3635)."""
+    """Return True if `exc` (or any `__cause__`/`__context__`/`BaseExceptionGroup`
+    child in its graph, cycle-guarded) is a fatal DB error (verified via C-level
+    `issubclass(type(node), _FATAL_DB_ERRORS)`) OR if `conn`/`cur` transitioned
+    to an unhealthy state (`closed`, `broken`, `info is None`, `UNKNOWN`/
+    `INERROR`/`ACTIVE`, descriptor error, or forged `TransactionStatus`)
+    (#3635, #3708)."""
     seen: set[int] = set()
-    stack: list[BaseException] = [exc] if exc is not None else []
+    stack: list[BaseException] = (
+        [exc] if exc is not None and issubclass(type(exc), BaseException) else []
+    )
     while stack:
         node = stack.pop()
         nid = id(node)
         if nid in seen:
             continue
         seen.add(nid)
-        if isinstance(node, _FATAL_DB_ERRORS):
+        node_type = type(node)
+        if issubclass(node_type, _FATAL_DB_ERRORS):
             return True
-        cause = getattr(node, "__cause__", None)
-        if isinstance(cause, BaseException) and id(cause) not in seen:
+        if issubclass(node_type, BaseExceptionGroup):
+            try:
+                subs = node.exceptions
+            except Exception:
+                return True
+            if issubclass(type(subs), tuple):
+                for sub in subs:
+                    if issubclass(type(sub), BaseException) and id(sub) not in seen:
+                        stack.append(sub)
+        try:
+            cause = node.__cause__
+        except Exception:
+            cause = None
+        if issubclass(type(cause), BaseException) and id(cause) not in seen:
             stack.append(cause)
-        context = getattr(node, "__context__", None)
-        if isinstance(context, BaseException) and id(context) not in seen:
+        try:
+            context = node.__context__
+        except Exception:
+            context = None
+        if issubclass(type(context), BaseException) and id(context) not in seen:
             stack.append(context)
     try:
         _require_conn_alive(conn)
         if cur is not None:
-            if _flag_is_bad(getattr(cur, "closed", False)):
+            cur_is_mock = _is_mock(cur)
+            cur_closed = _read_closed(
+                cur, message="last-inch operation refused: cursor is closed"
+            )
+            if cur_closed is not _UNSET and _flag_is_bad(
+                cur_closed, allow_mock=cur_is_mock
+            ):
                 return True
-            cur_conn = getattr(cur, "connection", _UNSET)
-            if cur_conn is not _UNSET and cur_conn is not conn:
-                _require_conn_alive(cur_conn)
+            cur_conn = _read_connection(
+                cur,
+                message="last-inch operation refused: cursor connection is unavailable",
+            )
+            if cur_conn is not _UNSET:
+                if not cur_is_mock and _is_mock(cur_conn):
+                    return True
+                if cur_conn is not conn:
+                    _require_conn_alive(cur_conn)
     except _DeadConnectionError:
         return True
     return False
@@ -277,7 +457,15 @@ def _checked_cursor(conn, closed_flag: list[bool]):
         try:
             yield cur
         except Exception:
-            if _flag_is_bad(getattr(cur, "closed", False)):
+            try:
+                cur_closed = _read_closed(
+                    cur, message="hold_unheld refused: cursor is closed"
+                )
+                if cur_closed is not _UNSET and _flag_is_bad(
+                    cur_closed, allow_mock=_is_mock(cur)
+                ):
+                    closed_flag[0] = True
+            except _DeadConnectionError:
                 closed_flag[0] = True
             raise
 
@@ -361,11 +549,24 @@ def ack_window(conn, cur, *, tenant_id: str, owner_ref: str | None,
     fallback and leaves the caller's transaction usable."""
     _require_conn_alive(conn)
     if cur is not None:
-        if _flag_is_bad(getattr(cur, "closed", False)):
+        cur_is_mock = _is_mock(cur)
+        cur_closed = _read_closed(
+            cur, message="ack_window refused: cursor is closed"
+        )
+        if cur_closed is not _UNSET and _flag_is_bad(
+            cur_closed, allow_mock=cur_is_mock
+        ):
             raise _DeadConnectionError("ack_window refused: cursor is closed")
-        cur_conn = getattr(cur, "connection", _UNSET)
-        if cur_conn is not _UNSET and cur_conn is not conn:
-            _require_conn_alive(cur_conn)
+        cur_conn = _read_connection(
+            cur, message="ack_window refused: cursor connection is unavailable"
+        )
+        if cur_conn is not _UNSET:
+            if not cur_is_mock and _is_mock(cur_conn):
+                raise _DeadConnectionError(
+                    "ack_window refused: cursor connection is invalid"
+                )
+            if cur_conn is not conn:
+                _require_conn_alive(cur_conn)
     fallback = (_FALLBACK_MINUTES, "ungoverned", None)
     if urgency is not None and type(urgency) is not str:
         return fallback
@@ -534,7 +735,7 @@ def hold_unheld(conn, *, tenant_id: str,
     raises into the beat. Requires an idle AUTOCOMMIT connection."""
     status, autocommit = _require_conn_alive(conn)
     tenant_id = _strict_canonical_uuid(tenant_id, field="tenant_id")
-    _check_idle_autocommit(status, autocommit)
+    _check_idle_autocommit(status, autocommit, conn_is_mock=_is_mock(conn))
     with conn.cursor() as cur:
         _require_cursor_alive(cur, op="hold_unheld")
         # a set from a tenant-scoped table: the session must see this

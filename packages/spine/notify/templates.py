@@ -151,22 +151,100 @@ URGENCY_CLASSES = ("routine", "elevated", "urgent", "critical")
 
 
 _UNSET = object()
+_TYPE_DIR = type.__dir__
 
 
 def _is_mock(value) -> bool:
     return issubclass(type(value), _MockBase)
 
 
-def _flag_is_bad(value) -> bool:
+def _flag_is_bad(value, *, allow_mock: bool = False) -> bool:
     """Fail-closed check for psycopg `closed`/`broken` flags: permits only
-    exact `False`, exact `int` `0`, or a leaf `unittest.mock.Base` double."""
-    if _is_mock(value):
+    exact `False`, exact `int` `0`, or (only when `allow_mock=True`) a genuine
+    `unittest.mock.Base` leaf."""
+    t = type(value)
+    if allow_mock and issubclass(t, _MockBase):
         return False
-    if type(value) is bool:
+    if t is bool:
         return value
-    if type(value) is int:
+    if t is int:
         return value != 0
     return True
+
+
+def _read_closed(conn, *, message: str):
+    try:
+        return conn.closed
+    except AttributeError as exc:
+        if (
+            exc.__traceback__ is None
+            or exc.__traceback__.tb_next is not None
+            or "closed" in _TYPE_DIR(type(conn))
+        ):
+            raise RuntimeError(message) from None
+        return _UNSET
+    except Exception:
+        raise RuntimeError(message) from None
+
+
+def _read_broken(conn, *, message: str):
+    try:
+        return conn.broken
+    except AttributeError as exc:
+        if (
+            exc.__traceback__ is None
+            or exc.__traceback__.tb_next is not None
+            or "broken" in _TYPE_DIR(type(conn))
+        ):
+            raise RuntimeError(message) from None
+        return _UNSET
+    except Exception:
+        raise RuntimeError(message) from None
+
+
+def _read_autocommit(conn, *, message: str):
+    try:
+        return conn.autocommit
+    except AttributeError as exc:
+        if (
+            exc.__traceback__ is None
+            or exc.__traceback__.tb_next is not None
+            or "autocommit" in _TYPE_DIR(type(conn))
+        ):
+            raise RuntimeError(message) from None
+        return _UNSET
+    except Exception:
+        raise RuntimeError(message) from None
+
+
+def _read_info(conn, *, message: str):
+    try:
+        return conn.info
+    except AttributeError as exc:
+        if (
+            exc.__traceback__ is None
+            or exc.__traceback__.tb_next is not None
+            or "info" in _TYPE_DIR(type(conn))
+        ):
+            raise RuntimeError(message) from None
+        return _UNSET
+    except Exception:
+        raise RuntimeError(message) from None
+
+
+def _read_tx_status(info, *, message: str):
+    try:
+        return info.transaction_status
+    except AttributeError as exc:
+        if (
+            exc.__traceback__ is None
+            or exc.__traceback__.tb_next is not None
+            or "transaction_status" in _TYPE_DIR(type(info))
+        ):
+            raise RuntimeError(message) from None
+        return _UNSET
+    except Exception:
+        raise RuntimeError(message) from None
 
 
 def _exact_tx_status(value):
@@ -200,22 +278,39 @@ def _safe_notice_id(notice_id) -> str:
 
 
 def _check_conn_health(conn):
-    """Zero-SQL fail-closed connection health check (#3566, #3637).
+    """Zero-SQL fail-closed connection health check (#3566, #3637, #3708).
 
     Returns `(tx_status_member_or_None, autocommit_value)` for `_read_snapshot`.
     Never short-circuits parent `_MockBase` doubles (`conn`, `conn.info`); only
-    skips an individual leaf attribute check when that leaf itself is `_MockBase`.
+    permits `_MockBase` leaf attributes when `conn` itself is a genuine
+    `_MockBase` double.
     """
+    if conn is None:
+        raise RuntimeError(
+            "template read refused: connection is closed or broken"
+        )
+    conn_is_mock = _is_mock(conn)
+    conn_closed = _read_closed(
+        conn, message="template read refused: connection is closed or broken"
+    )
+    conn_broken = _read_broken(
+        conn, message="template read refused: connection is closed or broken"
+    )
     if (
-        conn is None
-        or _flag_is_bad(getattr(conn, "closed", False))
-        or _flag_is_bad(getattr(conn, "broken", False))
+        conn_closed is not _UNSET
+        and _flag_is_bad(conn_closed, allow_mock=conn_is_mock)
+    ) or (
+        conn_broken is not _UNSET
+        and _flag_is_bad(conn_broken, allow_mock=conn_is_mock)
     ):
         raise RuntimeError(
             "template read refused: connection is closed or broken"
         )
-    autocommit = getattr(conn, "autocommit", _UNSET)
-    if autocommit is not _UNSET and not _is_mock(autocommit):
+    autocommit = _read_autocommit(
+        conn,
+        message="template read refused: connection autocommit state is invalid",
+    )
+    if autocommit is not _UNSET and not (conn_is_mock and _is_mock(autocommit)):
         if not (
             autocommit is True
             or autocommit is False
@@ -225,18 +320,27 @@ def _check_conn_health(conn):
                 "template read refused: connection autocommit state is invalid "
                 f"({type(autocommit).__name__})"
             )
-    info = getattr(conn, "info", _UNSET)
+    info = _read_info(
+        conn, message="template read refused: connection info is unavailable"
+    )
     if info is _UNSET and autocommit is _UNSET:
         return None, _UNSET
     if info is _UNSET or info is None:
         raise RuntimeError(
             "template read refused: connection info is unavailable"
         )
-    tx_status = getattr(info, "transaction_status", None)
-    if _is_mock(tx_status):
+    tx_status = _read_tx_status(
+        info,
+        message="template read refused: connection transaction_status is invalid",
+    )
+    if conn_is_mock and _is_mock(info) and _is_mock(tx_status):
         return None, autocommit
     if _PgTransactionStatus is None:
         return None, autocommit
+    if tx_status is _UNSET:
+        raise RuntimeError(
+            "template read refused: connection transaction_status is invalid"
+        )
     status = _exact_tx_status(tx_status)
     if status is None:
         raise RuntimeError(
@@ -261,13 +365,13 @@ def _check_conn_health(conn):
 @contextmanager
 def _read_snapshot(conn, *, atomic_on_autocommit: bool = False, _health=None):
     """Run template reads in a bounded ``REPEATABLE READ, READ ONLY`` snapshot
-    without leaking an open transaction (#3322, #3566, #3637)."""
+    without leaking an open transaction (#3322, #3566, #3637, #3708)."""
     status, autocommit = _check_conn_health(conn) if _health is None else _health
     if status is None or _PgTransactionStatus is None:
         yield
         return
     if status is _PgTransactionStatus.IDLE:
-        if _is_mock(autocommit):
+        if _is_mock(conn) and _is_mock(autocommit):
             yield
             return
         if autocommit is True and not atomic_on_autocommit:

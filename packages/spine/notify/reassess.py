@@ -107,21 +107,113 @@ from packages.spine.tenancy import assert_session_tenant
 
 
 _UNSET = object()
+_TYPE_DIR = type.__dir__
 
 
 def _is_mock(value) -> bool:
     return issubclass(type(value), _MockBase)
 
 
-def _flag_is_bad(value) -> bool:
+def _flag_is_bad(value, *, allow_mock: bool = False) -> bool:
     """Fail-closed check for psycopg `closed`/`broken` flags."""
-    if _is_mock(value):
+    t = type(value)
+    if allow_mock and issubclass(t, _MockBase):
         return False
-    if type(value) is bool:
+    if t is bool:
         return value
-    if type(value) is int:
+    if t is int:
         return value != 0
     return True
+
+
+def _read_closed(obj, *, message: str):
+    try:
+        return obj.closed
+    except AttributeError as exc:
+        if (
+            exc.__traceback__ is None
+            or exc.__traceback__.tb_next is not None
+            or "closed" in _TYPE_DIR(type(obj))
+        ):
+            raise RuntimeError(message) from None
+        return _UNSET
+    except Exception:
+        raise RuntimeError(message) from None
+
+
+def _read_broken(conn, *, message: str):
+    try:
+        return conn.broken
+    except AttributeError as exc:
+        if (
+            exc.__traceback__ is None
+            or exc.__traceback__.tb_next is not None
+            or "broken" in _TYPE_DIR(type(conn))
+        ):
+            raise RuntimeError(message) from None
+        return _UNSET
+    except Exception:
+        raise RuntimeError(message) from None
+
+
+def _read_connection(cur, *, message: str):
+    try:
+        return cur.connection
+    except AttributeError as exc:
+        if (
+            exc.__traceback__ is None
+            or exc.__traceback__.tb_next is not None
+            or "connection" in _TYPE_DIR(type(cur))
+        ):
+            raise RuntimeError(message) from None
+        return _UNSET
+    except Exception:
+        raise RuntimeError(message) from None
+
+
+def _read_autocommit(conn, *, message: str):
+    try:
+        return conn.autocommit
+    except AttributeError as exc:
+        if (
+            exc.__traceback__ is None
+            or exc.__traceback__.tb_next is not None
+            or "autocommit" in _TYPE_DIR(type(conn))
+        ):
+            raise RuntimeError(message) from None
+        return _UNSET
+    except Exception:
+        raise RuntimeError(message) from None
+
+
+def _read_info(conn, *, message: str):
+    try:
+        return conn.info
+    except AttributeError as exc:
+        if (
+            exc.__traceback__ is None
+            or exc.__traceback__.tb_next is not None
+            or "info" in _TYPE_DIR(type(conn))
+        ):
+            raise RuntimeError(message) from None
+        return _UNSET
+    except Exception:
+        raise RuntimeError(message) from None
+
+
+def _read_tx_status(info, *, message: str):
+    try:
+        return info.transaction_status
+    except AttributeError as exc:
+        if (
+            exc.__traceback__ is None
+            or exc.__traceback__.tb_next is not None
+            or "transaction_status" in _TYPE_DIR(type(info))
+        ):
+            raise RuntimeError(message) from None
+        return _UNSET
+    except Exception:
+        raise RuntimeError(message) from None
 
 
 def _exact_tx_status(value):
@@ -136,32 +228,51 @@ def _exact_tx_status(value):
 
 def _require_conn_healthy(conn, *, op: str) -> None:
     """Fail closed with `RuntimeError` when `conn` is closed, broken, detached,
-    or in a failed/active/unknown transaction state (#3634, #3637)."""
+    or in a failed/active/unknown transaction state (#3634, #3637, #3708)."""
+    if conn is None:
+        raise RuntimeError(f"{op} refused: connection is closed or broken")
+    conn_is_mock = _is_mock(conn)
+    conn_closed = _read_closed(
+        conn, message=f"{op} refused: connection is closed or broken"
+    )
+    conn_broken = _read_broken(
+        conn, message=f"{op} refused: connection is closed or broken"
+    )
     if (
-        conn is None
-        or _flag_is_bad(getattr(conn, "closed", False))
-        or _flag_is_bad(getattr(conn, "broken", False))
+        conn_closed is not _UNSET
+        and _flag_is_bad(conn_closed, allow_mock=conn_is_mock)
+    ) or (
+        conn_broken is not _UNSET
+        and _flag_is_bad(conn_broken, allow_mock=conn_is_mock)
     ):
         raise RuntimeError(f"{op} refused: connection is closed or broken")
-    autocommit = getattr(conn, "autocommit", _UNSET)
+    autocommit = _read_autocommit(
+        conn, message=f"{op} refused: connection autocommit state is invalid"
+    )
     if (
         autocommit is not _UNSET
-        and not _is_mock(autocommit)
+        and not (conn_is_mock and _is_mock(autocommit))
         and type(autocommit) is not bool
     ):
         raise RuntimeError(
             f"{op} refused: connection autocommit state is invalid"
         )
-    info = getattr(conn, "info", _UNSET)
+    info = _read_info(conn, message=f"{op} refused: connection info is unavailable")
     if info is _UNSET and autocommit is _UNSET:
         return
     if info is _UNSET or info is None:
         raise RuntimeError(f"{op} refused: connection info is unavailable")
-    tx_status = getattr(info, "transaction_status", None)
-    if _is_mock(tx_status):
+    tx_status = _read_tx_status(
+        info, message=f"{op} refused: connection transaction_status is invalid"
+    )
+    if conn_is_mock and _is_mock(info) and _is_mock(tx_status):
         return
     if _PgTransactionStatus is None:
         return
+    if tx_status is _UNSET:
+        raise RuntimeError(
+            f"{op} refused: connection transaction_status is invalid"
+        )
     status = _exact_tx_status(tx_status)
     if status is None:
         raise RuntimeError(
@@ -180,12 +291,22 @@ def _require_conn_healthy(conn, *, op: str) -> None:
 
 def _require_cursor_healthy(cur, *, op: str) -> None:
     """Fail closed with `RuntimeError` when `cur` is closed or attached to an
-    unhealthy connection (#3634, #3637)."""
-    if cur is None or _flag_is_bad(getattr(cur, "closed", False)):
+    unhealthy connection (#3634, #3637, #3708)."""
+    if cur is None:
         raise RuntimeError(f"{op} refused: cursor is closed")
-    conn = getattr(cur, "connection", _UNSET)
+    cur_is_mock = _is_mock(cur)
+    cur_closed = _read_closed(cur, message=f"{op} refused: cursor is closed")
+    if cur_closed is not _UNSET and _flag_is_bad(
+        cur_closed, allow_mock=cur_is_mock
+    ):
+        raise RuntimeError(f"{op} refused: cursor is closed")
+    conn = _read_connection(
+        cur, message=f"{op} refused: cursor connection is unavailable"
+    )
     if conn is _UNSET:
         return
+    if not cur_is_mock and _is_mock(conn):
+        raise RuntimeError(f"{op} refused: cursor connection is invalid")
     _require_conn_healthy(conn, op=op)
 
 

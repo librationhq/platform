@@ -102,7 +102,8 @@ from packages.spine.reasons import (
     require_canonical_uuid,
 )
 from packages.spine.route.apply import ActionRefused, commit_action
-from packages.spine.statespec.model import TERMINALS, Base, Protect
+from packages.spine.statespec.model import (
+    CLOSED_LITERALS, TERMINALS, Base, Protect)
 from packages.spine.tenancy import assert_session_tenant
 
 #: The keys a sealed `threshold_versions` carries that THIS audience supplies
@@ -129,14 +130,26 @@ _SEAL_TYPED_KEYS = ("freshness_threshold_seconds", "ontology_release",
 
 
 _MISSING = object()
+_TYPE_DIR = type.__dir__
 
 
 def _safe_label(value: object) -> str:
-    """Format an untrusted value for refusal messages without invoking
-    arbitrary `__repr__` on subclasses or hostile objects."""
-    if value is None or type(value) is str:
-        return repr(value)
+    """Format an untrusted value for refusal messages using bounded metadata
+    only (never invoking `__repr__` and never echoing raw caller text, ANSI,
+    or PII)."""
+    if value is None:
+        return "None"
+    if type(value) is str:
+        return f"<str len={len(value)}>"
     return f"<{type(value).__name__}>"
+
+
+def _safe_event_literal_label(literal: object) -> str:
+    """Echo ONLY closed schema event literals from `CLOSED_LITERALS`; format
+    any other string or object through `_safe_label()`."""
+    if type(literal) is str and literal in CLOSED_LITERALS:
+        return repr(literal)
+    return _safe_label(literal)
 
 
 def _safe_expiry_label(expiry: object, expiry_utc: datetime | None) -> str:
@@ -168,76 +181,225 @@ def _require_uuid(value: object, *, field: str = "id") -> str:
         f"got <{t.__name__}>")
 
 
-def _is_bool_or_int_flag_set(value: object) -> bool:
-    """True unless `value` is exact `False`, exact `0`, or a `unittest.mock`
-    sentinel — fails closed on `True`, non-zero `int` (`closed=1`), `int`
-    subclasses (`EvilInt(1)`), and hostile objects (`HostileBool`)."""
+def _is_bool_or_int_flag_set(value: object, *, allow_mock: bool = False) -> bool:
+    """True unless `value` is exact `False`, exact `0`, or (only when
+    `allow_mock=True`) a genuine `unittest.mock.Base` leaf — fails closed on
+    `True`, non-zero `int` (`closed=1`), `int` subclasses (`_IntSub(0)`/
+    `_IntSub(1)`), `@property __class__` spoofs, and hostile objects."""
     t = type(value)
     if t is bool:
         return value
     if t is int:
         return value != 0
-    if isinstance(value, _MockBase):
+    if allow_mock and issubclass(t, _MockBase):
         return False
     return True
 
 
+def _exact_tx_status(value):
+    """Return the matching `pq.TransactionStatus` member by identity, or `None`
+    (defeating raw ints, metaclass `__eq__`, `@property __class__`, and
+    forged `int.__new__(TransactionStatus, ...)`)."""
+    for member in pq.TransactionStatus:
+        if value is member:
+            return member
+    return None
+
+
 def _safe_tx_status_label(tx_status: object) -> str:
-    if type(tx_status) is pq.TransactionStatus:
-        return tx_status.name
+    member = _exact_tx_status(tx_status)
+    if member is not None:
+        return member.name
     return f"<{type(tx_status).__name__}>"
+
+
+def _read_conn_closed(conn, *, action: str):
+    try:
+        return conn.closed
+    except AttributeError as exc:
+        if (
+            exc.__traceback__ is None
+            or exc.__traceback__.tb_next is not None
+            or "closed" in _TYPE_DIR(type(conn))
+        ):
+            raise ValueError(
+                f"{action} refused: database connection closed state is unreadable"
+            ) from None
+        return _MISSING
+    except Exception:
+        raise ValueError(
+            f"{action} refused: database connection closed state is unreadable"
+        ) from None
+
+
+def _read_conn_broken(conn, *, action: str):
+    try:
+        return conn.broken
+    except AttributeError as exc:
+        if (
+            exc.__traceback__ is None
+            or exc.__traceback__.tb_next is not None
+            or "broken" in _TYPE_DIR(type(conn))
+        ):
+            raise ValueError(
+                f"{action} refused: database connection broken state is unreadable"
+            ) from None
+        return _MISSING
+    except Exception:
+        raise ValueError(
+            f"{action} refused: database connection broken state is unreadable"
+        ) from None
+
+
+def _read_conn_autocommit(conn, *, action: str):
+    try:
+        return conn.autocommit
+    except AttributeError as exc:
+        if (
+            exc.__traceback__ is None
+            or exc.__traceback__.tb_next is not None
+            or "autocommit" in _TYPE_DIR(type(conn))
+        ):
+            raise ValueError(
+                f"{action} refused: database connection autocommit state is unreadable"
+            ) from None
+        return _MISSING
+    except Exception:
+        raise ValueError(
+            f"{action} refused: database connection autocommit state is unreadable"
+        ) from None
+
+
+def _read_conn_info(conn, *, action: str):
+    try:
+        return conn.info
+    except AttributeError as exc:
+        if (
+            exc.__traceback__ is None
+            or exc.__traceback__.tb_next is not None
+            or "info" in _TYPE_DIR(type(conn))
+        ):
+            raise ValueError(
+                f"{action} refused: database connection info is unreadable"
+            ) from None
+        return _MISSING
+    except Exception:
+        raise ValueError(
+            f"{action} refused: database connection info is unreadable"
+        ) from None
+
+
+def _read_info_tx_status(info, *, action: str):
+    try:
+        return info.transaction_status
+    except AttributeError as exc:
+        if (
+            exc.__traceback__ is None
+            or exc.__traceback__.tb_next is not None
+            or "transaction_status" in _TYPE_DIR(type(info))
+        ):
+            raise ValueError(
+                f"{action} refused: connection transaction_status is unreadable"
+            ) from None
+        return _MISSING
+    except Exception:
+        raise ValueError(
+            f"{action} refused: connection transaction_status is unreadable"
+        ) from None
 
 
 def _is_idle_status(conn) -> bool:
     """Exact pointer-identity check for `pq.TransactionStatus.IDLE` (immune to
-    `False == 0`, plain `0`, `info=None`, and IntEnum `==` subclasses)."""
-    info = getattr(conn, "info", None)
-    if info is None:
+    `False == 0`, plain `0`, `info=None`, descriptor errors, and IntEnum `==`
+    subclasses)."""
+    if conn is None:
         return False
-    return getattr(info, "transaction_status", None) is pq.TransactionStatus.IDLE
+    info = _read_conn_info(conn, action="confession operation")
+    if info is _MISSING or info is None:
+        return False
+    tx_status = _read_info_tx_status(info, action="confession operation")
+    return _exact_tx_status(tx_status) is pq.TransactionStatus.IDLE
+
+
+def _inspect_open_conn(conn, *, action: str = "confession operation",
+                       allow_active: bool = False):
+    """Single-read fail-closed connection inspector (#3699).
+
+    Computes `conn_is_mock = issubclass(type(conn), _MockBase)` once, reads
+    each connection/info attribute at most once through descriptor-aware
+    literal readers, permits `_MockBase` leaf values ONLY on genuine `_MockBase`
+    connections, and returns `(tx_status, autocommit, conn_is_mock)`.
+    """
+    if conn is None:
+        raise ValueError(f"a database connection is required for {action}")
+    conn_is_mock = issubclass(type(conn), _MockBase)
+    closed = _read_conn_closed(conn, action=action)
+    if closed is not _MISSING and _is_bool_or_int_flag_set(
+        closed, allow_mock=conn_is_mock
+    ):
+        raise ValueError(f"{action} refused: database connection is closed")
+    broken = _read_conn_broken(conn, action=action)
+    if broken is not _MISSING and _is_bool_or_int_flag_set(
+        broken, allow_mock=conn_is_mock
+    ):
+        raise ValueError(f"{action} refused: database connection is broken")
+    autocommit = _read_conn_autocommit(conn, action=action)
+    if (
+        autocommit is not _MISSING
+        and autocommit is not True
+        and autocommit is not False
+        and not (type(autocommit) is int and autocommit == 0)
+        and not (conn_is_mock and issubclass(type(autocommit), _MockBase))
+    ):
+        raise ValueError(
+            f"{action} refused: unsupported connection autocommit value "
+            f"<{type(autocommit).__name__}>")
+    info = _read_conn_info(conn, action=action)
+    if info is None:
+        raise ValueError(
+            f"{action} refused: database connection info is unavailable")
+    tx_status = _MISSING
+    if info is not _MISSING:
+        raw_tx_status = _read_info_tx_status(info, action=action)
+        if raw_tx_status is _MISSING:
+            raise ValueError(
+                f"{action} refused: connection transaction_status is unavailable")
+        status = _exact_tx_status(raw_tx_status)
+        if (
+            status is pq.TransactionStatus.IDLE
+            or status is pq.TransactionStatus.INTRANS
+            or (allow_active and status is pq.TransactionStatus.ACTIVE)
+        ):
+            tx_status = status
+        elif (
+            conn_is_mock
+            and issubclass(type(info), _MockBase)
+            and issubclass(type(raw_tx_status), _MockBase)
+        ):
+            tx_status = _MISSING
+        else:
+            raise ValueError(
+                f"{action} refused: connection transaction_status is "
+                f"{_safe_tx_status_label(raw_tx_status)}")
+    return tx_status, autocommit, conn_is_mock
 
 
 def _require_open_conn(conn, *, action: str = "confession operation",
                        allow_active: bool = False) -> None:
     """Fail closed on `None`, closed (`True`/`1`), broken (`True`/`1`),
-    explicit `info=None`, or unhealthy/spoofed `transaction_status`."""
-    if conn is None:
-        raise ValueError(f"a database connection is required for {action}")
-    if _is_bool_or_int_flag_set(getattr(conn, "closed", False)):
-        raise ValueError(f"{action} refused: database connection is closed")
-    if _is_bool_or_int_flag_set(getattr(conn, "broken", False)):
-        raise ValueError(f"{action} refused: database connection is broken")
-    info = getattr(conn, "info", _MISSING)
-    if info is None:
-        raise ValueError(
-            f"{action} refused: database connection info is unavailable")
-    if info is not _MISSING:
-        tx_status = getattr(info, "transaction_status", _MISSING)
-        if tx_status is not _MISSING:
-            if (
-                tx_status is pq.TransactionStatus.IDLE
-                or tx_status is pq.TransactionStatus.INTRANS
-                or (allow_active and tx_status is pq.TransactionStatus.ACTIVE)
-            ):
-                return
-            raise ValueError(
-                f"{action} refused: connection transaction_status is "
-                f"{_safe_tx_status_label(tx_status)}")
+    explicit `info=None`, invalid `autocommit`, descriptor errors, or
+    unhealthy/spoofed `transaction_status`."""
+    _inspect_open_conn(conn, action=action, allow_active=allow_active)
 
 
 @contextmanager
 def _read_only_tx_if_idle(conn):
-    """Validate connection health and, on an `autocommit=False, IDLE`
-    connection, wrap reads in `conn.transaction()` + `SET TRANSACTION READ
-    ONLY` so neither success, caught `ValueError`, nor SQL error leaks dirty
-    `INTRANS` or `INERROR` (#3419)."""
-    _require_open_conn(conn, action="confession read")
-    autocommit = getattr(conn, "autocommit", _MISSING)
-    info = getattr(conn, "info", _MISSING)
-    tx_status = (
-        getattr(info, "transaction_status", _MISSING)
-        if info is not _MISSING else _MISSING
-    )
+    """Validate connection health in a single pass and, on an
+    `autocommit=False, IDLE` connection, wrap reads in `conn.transaction()` +
+    `SET TRANSACTION READ ONLY` so neither success, caught `ValueError`, nor
+    SQL error leaks dirty `INTRANS` or `INERROR` (#3419, #3699)."""
+    tx_status, autocommit, conn_is_mock = _inspect_open_conn(
+        conn, action="confession read")
     if autocommit is False or (type(autocommit) is int and autocommit == 0):
         if tx_status is pq.TransactionStatus.IDLE:
             with conn.transaction():
@@ -254,7 +416,7 @@ def _read_only_tx_if_idle(conn):
     if (
         autocommit is True
         or autocommit is _MISSING
-        or isinstance(autocommit, _MockBase)
+        or (conn_is_mock and issubclass(type(autocommit), _MockBase))
     ):
         yield
         return
@@ -1294,10 +1456,10 @@ def _run_under_confession_lease(conn, *, tenant_id: str, card_id: str,
     # transaction_status AND non-autocommit BEFORE touching conn.cursor() or
     # acquiring any lock. Allow ACTIVE here so a sibling thread sharing one
     # connection blocks cleanly on `_ONE_CONFESSION_AT_A_TIME`.
-    _require_open_conn(
+    tx_status, autocommit, _ = _inspect_open_conn(
         conn, action="authorize_confession_send", allow_active=True)
-    if getattr(conn, "autocommit", None) is not True:
-        busy = not _is_idle_status(conn)
+    if autocommit is not True:
+        busy = tx_status is not pq.TransactionStatus.IDLE
         raise _connection_mode_error(False, busy)
 
     # Enforce session tenant authority BEFORE secondary validation, the
@@ -1384,11 +1546,11 @@ def _run_under_confession_lease(conn, *, tenant_id: str, card_id: str,
         # being refused — one act deep, NOT time-bounded (the act's own
         # lease WAITS, so the act ahead has no clock of its own), on a
         # path that runs when a named human has sealed a correction.
-        _require_open_conn(conn, action="authorize_confession_send")
-        busy = not _is_idle_status(conn)
-        if getattr(conn, "autocommit", None) is not True or busy:
-            raise _connection_mode_error(
-                getattr(conn, "autocommit", None) is True, busy)
+        tx_status, autocommit, _ = _inspect_open_conn(
+            conn, action="authorize_confession_send")
+        busy = tx_status is not pq.TransactionStatus.IDLE
+        if autocommit is not True or busy:
+            raise _connection_mode_error(autocommit is True, busy)
         with conn.cursor() as cur:
             cur.execute("SELECT pg_advisory_lock(hashtextextended(%s, 0))",
                         (key,))
@@ -1515,7 +1677,8 @@ def _authorize_under_the_lease_record(conn, *, tenant_id: str, card_id: str,
     literal, actor_type, actor_ref, payload, event_card = row
     if type(literal) is not str or literal != "correction.issued":
         raise ValueError(
-            f"event {canonical_correction_event_id!r} is a {_safe_label(literal)}, not a "
+            f"event {canonical_correction_event_id!r} is a "
+            f"{_safe_event_literal_label(literal)}, not a "
             "'correction.issued': a confession is driven by the act that "
             "NAMED the harm, and no other event carries a harmed set to be "
             "owed to")
