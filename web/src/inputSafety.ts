@@ -22,6 +22,7 @@ type PressRecord = {
   kind: PressKind
   pointerId: number | null
   touchId: number | null
+  downTarget: EventTarget | null
   downAction: ActionDescriptor | null
   upAction: ActionDescriptor | null
   upTarget: EventTarget | null
@@ -31,6 +32,7 @@ type PressRecord = {
   height: number
   shifted: boolean
   disarmed: boolean
+  deferralReleased: boolean
   suppressCompatFocus: boolean
   restoreFocusOnCompatBlur: HTMLElement | null
 }
@@ -93,6 +95,9 @@ let protectedUrgentHeading: HTMLElement | null = null
 let releasingStaleFocusTarget: HTMLElement | null = null
 let staleFocusReleaseTimer: ReturnType<typeof setTimeout> | null = null
 let sawCompatMouseSinceTouchEndPrevent = false
+let inInvalidCompatMouseSequence = false
+let restoringFallbackFocus = false
+let lastCompatMouseTarget: EventTarget | null = null
 
 const holdListeners = new Set<(held: boolean) => void>()
 let lastNotifiedHeld = false
@@ -179,10 +184,39 @@ function isEmergencyLinkAction(action: ActionDescriptor | null): boolean {
 
 function clearStaleFocusGuard() {
   releasingStaleFocusTarget = null
+  inInvalidCompatMouseSequence = false
   if (staleFocusReleaseTimer !== null) {
     clearTimeout(staleFocusReleaseTimer)
     staleFocusReleaseTimer = null
   }
+}
+
+function clearAllRestoreFocusTargets(matchHeading?: HTMLElement) {
+  const clearRecord = (rec: { restoreFocusOnCompatBlur: HTMLElement | null } | null) => {
+    if (!rec) return
+    if (!matchHeading || rec.restoreFocusOnCompatBlur === matchHeading) {
+      rec.restoreFocusOnCompatBlur = null
+    }
+  }
+  clearRecord(activeMouse)
+  clearRecord(settledMouse)
+  for (const rec of activeTouches) clearRecord(rec)
+  for (const entry of settledTouches) clearRecord(entry.record)
+  clearRecord(orphanMouseUp)
+  clearRecord(orphanTouchUp)
+}
+
+function hasValidEmergencyPress(): boolean {
+  return (
+    (activeMouse !== null && !activeMouse.disarmed && isEmergencyLinkAction(activeMouse.downAction)) ||
+    (settledMouse !== null && !settledMouse.disarmed && isEmergencyLinkAction(settledMouse.downAction)) ||
+    activeTouches.some((p) => !p.disarmed && isEmergencyLinkAction(p.downAction)) ||
+    settledTouches.some((entry) => !entry.record.disarmed && isEmergencyLinkAction(entry.record.downAction))
+  )
+}
+
+function isFallbackReplacedNow(): boolean {
+  return fallbackWasReplaced || (sawStartupFallback && !servedFallbackMain())
 }
 
 function hasPendingStaleCompatRelease(): boolean {
@@ -206,6 +240,7 @@ function releaseStaleFocusGuardIfDone() {
 function clearUrgentFocusProtection() {
   protectedUrgentHeading = null
   clearStaleFocusGuard()
+  clearAllRestoreFocusTargets()
 }
 
 function currentProtectedFocus(): HTMLElement | null {
@@ -222,20 +257,31 @@ function currentProtectedFocus(): HTMLElement | null {
   return null
 }
 
-function armStaleFocusGuard(target: HTMLElement | null) {
+function armStaleFocusGuard(target: HTMLElement | null, durationMs = 0) {
   if (!target || !target.isConnected) return
   releasingStaleFocusTarget = target
   if (staleFocusReleaseTimer !== null) clearTimeout(staleFocusReleaseTimer)
   staleFocusReleaseTimer = setTimeout(() => {
     releasingStaleFocusTarget = null
+    inInvalidCompatMouseSequence = false
     staleFocusReleaseTimer = null
-  }, TOUCH_COMPAT_MS)
+  }, durationMs)
 }
 
 function restoreStaleFocusIfLost(expected: HTMLElement | null) {
   if (!expected || !expected.isConnected) return
   if (releasingStaleFocusTarget !== expected) return
-  if (document.activeElement !== expected) {
+  const active = document.activeElement
+  if (
+    !inInvalidCompatMouseSequence &&
+    active instanceof HTMLElement &&
+    active !== expected &&
+    active.closest('a[href^="tel:"], .safety-line') !== null
+  ) {
+    clearStaleFocusGuard()
+    return
+  }
+  if (active !== expected) {
     expected.focus()
   }
 }
@@ -294,8 +340,8 @@ function servedFallbackMain(): Element | null {
 
 function isHeldNow(): boolean {
   return (
-    activeMouse !== null ||
-    settledMouse !== null ||
+    (activeMouse !== null && !activeMouse.deferralReleased) ||
+    (settledMouse !== null && !settledMouse.deferralReleased) ||
     activeTouches.length > 0 ||
     settledTouches.length > 0
   )
@@ -303,9 +349,9 @@ function isHeldNow(): boolean {
 
 function isArmedHeldNow(): boolean {
   return (
-    (activeMouse !== null && !activeMouse.disarmed) ||
-    (settledMouse !== null && !settledMouse.disarmed) ||
-    activeTouches.some((p) => !p.disarmed) ||
+    (activeMouse !== null && !activeMouse.deferralReleased) ||
+    (settledMouse !== null && !settledMouse.disarmed && !settledMouse.deferralReleased) ||
+    activeTouches.length > 0 ||
     settledTouches.some((entry) => !entry.record.disarmed)
   )
 }
@@ -357,6 +403,7 @@ function clearOrphanMouse() {
 function clearOrphanTouch() {
   clearOrphanTouchTimer()
   orphanTouchUp = null
+  if (settledTouches.length === 0) lastCompatMouseTarget = null
 }
 
 function clearSettledTouches() {
@@ -364,6 +411,7 @@ function clearSettledTouches() {
     clearTimeout(entry.timer)
   }
   settledTouches = []
+  if (orphanTouchUp === null) lastCompatMouseTarget = null
 }
 
 function createPress(
@@ -376,6 +424,7 @@ function createPress(
     kind,
     pointerId,
     touchId,
+    downTarget: target,
     downAction: describeAction(target),
     upAction: null,
     upTarget: null,
@@ -385,9 +434,41 @@ function createPress(
     height: window.innerHeight,
     shifted: false,
     disarmed: false,
+    deferralReleased: false,
     suppressCompatFocus: false,
     restoreFocusOnCompatBlur: null,
   }
+}
+
+function targetsOverlap(a: EventTarget | null, b: EventTarget | null): boolean {
+  if (!a || !b) return false
+  if (a === b) return true
+  if (a instanceof Element && b instanceof Node && a.contains(b)) return true
+  if (b instanceof Element && a instanceof Node && b.contains(a)) return true
+  return false
+}
+
+function findUnlinkedIndex(
+  list: PressRecord[],
+  field: 'touchId' | 'pointerId',
+  target: EventTarget | null,
+): number {
+  const targetAction = describeAction(target)
+  if (target !== null) {
+    const exact = list.findIndex(
+      (p) => p[field] === null && (targetsOverlap(p.downTarget, target) || targetsOverlap(p.upTarget, target)),
+    )
+    if (exact !== -1) return exact
+  }
+  if (targetAction !== null) {
+    const byAction = list.findIndex(
+      (p) =>
+        p[field] === null &&
+        (p.downAction?.key === targetAction.key || p.upAction?.key === targetAction.key),
+    )
+    if (byAction !== -1) return byAction
+  }
+  return list.findIndex((p) => p[field] === null)
 }
 
 function pointerIdOf(event: PointerEvent): number | null {
@@ -436,6 +517,7 @@ function settleTouchRecord(record: PressRecord) {
     timer: setTimeout(() => {
       const idx = settledTouches.indexOf(entry)
       if (idx !== -1) settledTouches.splice(idx, 1)
+      if (settledTouches.length === 0 && orphanTouchUp === null) lastCompatMouseTarget = null
       releaseStaleFocusGuardIfDone()
       notifyHoldState()
     }, TOUCH_COMPAT_MS),
@@ -518,8 +600,23 @@ function cancelClick(
 ) {
   event.preventDefault()
   event.stopImmediatePropagation()
-  if (restoreFocus && restoreFocus.isConnected) {
-    if (document.activeElement !== restoreFocus) restoreFocus.focus()
+  inInvalidCompatMouseSequence = false
+  if (
+    restoreFocus &&
+    restoreFocus.isConnected &&
+    protectedUrgentHeading !== null &&
+    protectedUrgentHeading.isConnected
+  ) {
+    const active = document.activeElement
+    const activeIsDeliberateOther =
+      active instanceof HTMLElement &&
+      active !== restoreFocus &&
+      active !== document.body &&
+      (!clickAction || !clickAction.element.contains(active)) &&
+      active.closest('a[href^="tel:"], .safety-line, textarea, input, select, [contenteditable]') !== null
+    if (!activeIsDeliberateOther && active !== restoreFocus) {
+      restoreFocus.focus()
+    }
     return
   }
   // Never leave keyboard focus stranded on a suppressed substituted target
@@ -575,18 +672,13 @@ function recordPressUpTarget(press: PressRecord, target: EventTarget | null) {
     }
   }
   if (press.suppressCompatFocus) {
-    const hasValidEmergencyPress =
-      (activeMouse !== null && !activeMouse.disarmed && isEmergencyLinkAction(activeMouse.downAction)) ||
-      (settledMouse !== null && !settledMouse.disarmed && isEmergencyLinkAction(settledMouse.downAction)) ||
-      activeTouches.some((p) => !p.disarmed && isEmergencyLinkAction(p.downAction)) ||
-      settledTouches.some((entry) => !entry.record.disarmed && isEmergencyLinkAction(entry.record.downAction))
     if (
       protectedUrgentHeading !== null &&
       protectedUrgentHeading.isConnected &&
-      !hasValidEmergencyPress
+      !hasValidEmergencyPress()
     ) {
       press.restoreFocusOnCompatBlur = press.restoreFocusOnCompatBlur ?? currentProtectedFocus()
-      armStaleFocusGuard(press.restoreFocusOnCompatBlur)
+      armStaleFocusGuard(press.restoreFocusOnCompatBlur, 0)
     } else {
       press.restoreFocusOnCompatBlur = null
     }
@@ -594,6 +686,7 @@ function recordPressUpTarget(press: PressRecord, target: EventTarget | null) {
 }
 
 function isConnectedStandingEmergencyOrphan(orphan: OrphanUp): boolean {
+  if (orphan.rootReplaced || isFallbackReplacedNow()) return false
   return (
     !orphan.targetMismatch &&
     orphan.upAction !== null &&
@@ -635,6 +728,7 @@ function isOrphanInvalidForTarget(
   inStandingHeader: boolean,
 ): boolean {
   if (orphan.suppressCompatFocus) return true
+  if (orphan.rootReplaced || isFallbackReplacedNow()) return true
   const targetAction = describeAction(target)
   if (!targetAction) return orphan.sawUpTarget && orphan.upAction !== null
   if (!orphanTargetMatchesClick(orphan, targetAction)) return true
@@ -646,7 +740,7 @@ function isOrphanInvalidForTarget(
       standingHeaderGeometryChanged(targetAction)
     )
   }
-  return orphan.rootReplaced || orphan.scrollChanged || orphan.viewportChanged
+  return orphan.scrollChanged || orphan.viewportChanged
 }
 
 function shouldCancelPressClick(press: PressRecord, event: MouseEvent): boolean {
@@ -702,6 +796,11 @@ function onPointerDown(event: PointerEvent) {
     if (pid !== null) {
       evictSettledTouchByPointerId(pid)
       if (activeTouches.some((p) => p.pointerId === pid)) return
+      const unlinkedIdx = findUnlinkedIndex(activeTouches, 'pointerId', event.target)
+      if (unlinkedIdx !== -1) {
+        activeTouches[unlinkedIdx].pointerId = pid
+        return
+      }
     }
     activeTouches.push(createPress(event.target, 'touch', pid, null))
     notifyHoldState()
@@ -728,17 +827,12 @@ function onTouchStart(event: TouchEvent) {
     for (const touch of Array.from(event.changedTouches)) {
       evictSettledTouchByTouchId(touch.identifier)
       if (activeTouches.some((p) => p.touchId === touch.identifier)) continue
-      let unlinked: PressRecord | undefined
-      for (let i = activeTouches.length - 1; i >= 0; i--) {
-        if (activeTouches[i].touchId === null) {
-          unlinked = activeTouches[i]
-          break
-        }
-      }
-      if (unlinked) {
-        unlinked.touchId = touch.identifier
+      const touchTarget = touch.target ?? event.target
+      const unlinkedIdx = findUnlinkedIndex(activeTouches, 'touchId', touchTarget)
+      if (unlinkedIdx !== -1) {
+        activeTouches[unlinkedIdx].touchId = touch.identifier
       } else {
-        activeTouches.push(createPress(touch.target ?? event.target, 'touch', null, touch.identifier))
+        activeTouches.push(createPress(touchTarget, 'touch', null, touch.identifier))
       }
     }
   } else if (!activeTouches.some((p) => p.touchId === null) && activeTouches.length === 0) {
@@ -793,12 +887,14 @@ function onMouseDown(event: MouseEvent) {
   // A fresh mouse pointerdown already set activeMouse: never let stale touch compat hijack it.
   if (activeMouse !== null) return
   if (isAwaitingTouchCompat()) {
+    lastCompatMouseTarget = event.target
     const compat = findInvalidTouchCompatForMouseEvent(event)
     if (compat.invalid) {
       sawCompatMouseSinceTouchEndPrevent = true
+      inInvalidCompatMouseSequence = true
       if (event.cancelable) event.preventDefault()
       if (compat.restoreFocus && protectedUrgentHeading?.isConnected) {
-        armStaleFocusGuard(compat.restoreFocus)
+        armStaleFocusGuard(compat.restoreFocus, 0)
         queueMicrotask(() => {
           restoreStaleFocusIfLost(compat.restoreFocus)
         })
@@ -826,16 +922,18 @@ function createOrphan(kind: PressKind, target: EventTarget | null, pointerId: nu
     targetMismatch: false,
     scrollChanged: scrollChangedSinceStartup(),
     viewportChanged: viewportChangedSinceStartup(),
-    rootReplaced: fallbackWasReplaced,
+    rootReplaced: isFallbackReplacedNow(),
     headerGeometryChanged: standingHeaderGeometryChanged(),
     suppressCompatFocus: false,
     restoreFocusOnCompatBlur: null,
   }
   if (protectedUrgentHeading !== null && protectedUrgentHeading.isConnected && !isConnectedStandingEmergencyOrphan(orphan)) {
-    const restore = currentProtectedFocus()
     orphan.suppressCompatFocus = true
-    orphan.restoreFocusOnCompatBlur = restore
-    if (restore) armStaleFocusGuard(restore)
+    if (!hasValidEmergencyPress()) {
+      const restore = currentProtectedFocus()
+      orphan.restoreFocusOnCompatBlur = restore
+      if (restore) armStaleFocusGuard(restore, 0)
+    }
   }
   return orphan
 }
@@ -865,15 +963,31 @@ function mergeOrphanUpTarget(orphan: OrphanUp, target: EventTarget | null) {
 function onPointerUp(event: PointerEvent) {
   const pid = pointerIdOf(event)
   if (isTouchPointer(event)) {
-    const idx = activeTouches.findIndex((p) => p.pointerId === pid)
+    let idx = activeTouches.findIndex((p) => p.pointerId === pid)
+    if (idx === -1 && pid !== null) {
+      idx = findUnlinkedIndex(activeTouches, 'pointerId', event.target)
+      if (idx !== -1) activeTouches[idx].pointerId = pid
+    }
     if (idx !== -1) {
       const [record] = activeTouches.splice(idx, 1)
       recordPressUpTarget(record, event.target)
       settleTouchRecord(record)
+      notifyHoldState()
       return
     }
     if (pid !== null) {
-      const settledMatch = settledTouches.find((entry) => entry.record.pointerId === pid)
+      let settledMatch = settledTouches.find((entry) => entry.record.pointerId === pid)
+      if (!settledMatch) {
+        const unlinkedIdx = findUnlinkedIndex(
+          settledTouches.map((e) => e.record),
+          'pointerId',
+          event.target,
+        )
+        if (unlinkedIdx !== -1) {
+          settledMatch = settledTouches[unlinkedIdx]
+          settledMatch.record.pointerId = pid
+        }
+      }
       if (settledMatch) {
         recordPressUpTarget(settledMatch.record, event.target)
         refreshSettledTouchEntry(settledMatch)
@@ -896,11 +1010,13 @@ function onPointerUp(event: PointerEvent) {
     return
   }
 
+  if (event.button !== 0) return
   if (activeMouse) {
     recordPressUpTarget(activeMouse, event.target)
     settledMouse = activeMouse
     activeMouse = null
     scheduleSettledMouseRelease()
+    notifyHoldState()
     return
   }
   if (settledMouse) {
@@ -937,9 +1053,45 @@ function onTouchEnd(event: TouchEvent) {
         refreshSettledTouchEntry(settledMatch)
         if (isPressInvalidForTarget(settledMatch.record, target)) shouldPrevent = true
         matched = true
+        continue
+      }
+      const unlinkedActiveIdx = findUnlinkedIndex(activeTouches, 'touchId', target)
+      if (unlinkedActiveIdx !== -1) {
+        const [record] = activeTouches.splice(unlinkedActiveIdx, 1)
+        record.touchId = touch.identifier
+        recordPressUpTarget(record, target)
+        settleTouchRecord(record)
+        if (isPressInvalidForTarget(record, target)) shouldPrevent = true
+        matched = true
+        continue
+      }
+      const unlinkedSettledIdx = findUnlinkedIndex(
+        settledTouches.map((e) => e.record),
+        'touchId',
+        target,
+      )
+      if (unlinkedSettledIdx !== -1) {
+        const entry = settledTouches[unlinkedSettledIdx]
+        entry.record.touchId = touch.identifier
+        recordPressUpTarget(entry.record, target)
+        refreshSettledTouchEntry(entry)
+        if (isPressInvalidForTarget(entry.record, target)) shouldPrevent = true
+        matched = true
+      }
+    }
+    if (event.touches && event.touches.length === 0) {
+      for (let i = activeTouches.length - 1; i >= 0; i--) {
+        if (activeTouches[i].touchId === null) {
+          const [record] = activeTouches.splice(i, 1)
+          recordPressUpTarget(record, event.target)
+          settleTouchRecord(record)
+          if (isPressInvalidForTarget(record, event.target)) shouldPrevent = true
+          matched = true
+        }
       }
     }
     if (matched) {
+      notifyHoldState()
       if (shouldPrevent) preventInvalidTouchEnd(event)
       return
     }
@@ -947,6 +1099,7 @@ function onTouchEnd(event: TouchEvent) {
     const record = activeTouches.pop()!
     recordPressUpTarget(record, event.target)
     settleTouchRecord(record)
+    notifyHoldState()
     if (isPressInvalidForTarget(record, event.target)) preventInvalidTouchEnd(event)
     return
   } else if (settledTouches.length > 0) {
@@ -976,11 +1129,13 @@ function onTouchEnd(event: TouchEvent) {
 }
 
 function onMouseUp(event: MouseEvent) {
+  if (event.button !== 0) return
   if (activeMouse) {
     recordPressUpTarget(activeMouse, event.target)
     settledMouse = activeMouse
     activeMouse = null
     scheduleSettledMouseRelease()
+    notifyHoldState()
     if (settledMouse.suppressCompatFocus && event.cancelable) event.preventDefault()
     if (settledMouse.restoreFocusOnCompatBlur) {
       restoreStaleFocusIfLost(settledMouse.restoreFocusOnCompatBlur)
@@ -989,6 +1144,7 @@ function onMouseUp(event: MouseEvent) {
   }
   // A fresh mouse pointerup already set settledMouse: handle it before stale touch compat.
   if (settledMouse) {
+    recordPressUpTarget(settledMouse, event.target)
     if (settledMouse.suppressCompatFocus && event.cancelable) event.preventDefault()
     if (settledMouse.restoreFocusOnCompatBlur) {
       restoreStaleFocusIfLost(settledMouse.restoreFocusOnCompatBlur)
@@ -996,16 +1152,18 @@ function onMouseUp(event: MouseEvent) {
     return
   }
   if (isAwaitingTouchCompat()) {
+    lastCompatMouseTarget = event.target
     const compat = findInvalidTouchCompatForMouseEvent(event)
     if (compat.invalid) {
       if (event.cancelable) event.preventDefault()
       if (compat.restoreFocus) restoreStaleFocusIfLost(compat.restoreFocus)
-    } else if (releasingStaleFocusTarget) {
-      restoreStaleFocusIfLost(releasingStaleFocusTarget)
     }
     return
   }
-  if (orphanMouseUp) return
+  if (orphanMouseUp) {
+    mergeOrphanUpTarget(orphanMouseUp, event.target)
+    return
+  }
   if (!preLoadPressPossible) return
   orphanMouseUp = createOrphan('mouse', event.target, null)
   scheduleOrphanMouseRelease()
@@ -1014,11 +1172,30 @@ function onMouseUp(event: MouseEvent) {
 function onPointerCancel(event: PointerEvent) {
   const pid = pointerIdOf(event)
   if (isTouchPointer(event)) {
+    const beforeActive = activeTouches.length
     activeTouches = activeTouches.filter((p) => p.pointerId !== pid)
+    let removed = beforeActive - activeTouches.length
     for (let i = settledTouches.length - 1; i >= 0; i--) {
       if (settledTouches[i].record.pointerId === pid) {
         clearTimeout(settledTouches[i].timer)
         settledTouches.splice(i, 1)
+        removed += 1
+      }
+    }
+    if (removed === 0 && pid !== null) {
+      const unlinkedIdx = findUnlinkedIndex(activeTouches, 'pointerId', event.target)
+      if (unlinkedIdx !== -1) {
+        activeTouches.splice(unlinkedIdx, 1)
+      } else {
+        const settledUnlinked = findUnlinkedIndex(
+          settledTouches.map((e) => e.record),
+          'pointerId',
+          event.target,
+        )
+        if (settledUnlinked !== -1) {
+          clearTimeout(settledTouches[settledUnlinked].timer)
+          settledTouches.splice(settledUnlinked, 1)
+        }
       }
     }
     releaseStaleFocusGuardIfDone()
@@ -1032,6 +1209,23 @@ function onPointerCancel(event: PointerEvent) {
   clearOrphanMouse()
   releaseStaleFocusGuardIfDone()
   notifyHoldState()
+}
+
+function onPointerMove(event: PointerEvent) {
+  if (isTouchPointer(event)) return
+  if (activeMouse && typeof event.buttons === 'number' && (event.buttons & 1) === 0) {
+    activeMouse = null
+    releaseStaleFocusGuardIfDone()
+    notifyHoldState()
+  }
+}
+
+function onMouseMove(event: MouseEvent) {
+  if (activeMouse && typeof event.buttons === 'number' && (event.buttons & 1) === 0) {
+    activeMouse = null
+    releaseStaleFocusGuardIfDone()
+    notifyHoldState()
+  }
 }
 
 function onTouchCancel(event: TouchEvent) {
@@ -1108,6 +1302,17 @@ function onKeyDown(event: KeyboardEvent) {
       preLoadBareClickPossible = false
     }
   }
+  // An off-window mouse release cannot emit mouseup in-window; Escape/Tab unblocks
+  // deferred layout while keeping an interactive activeMouse click-safety record intact.
+  if ((event.key === 'Escape' || event.key === 'Tab') && activeMouse) {
+    if (activeMouse.downAction === null) {
+      activeMouse = null
+    } else {
+      activeMouse.deferralReleased = true
+    }
+    releaseStaleFocusGuardIfDone()
+    notifyHoldState()
+  }
 }
 
 function markShiftedIfMoved(record: PressRecord, isResize: boolean) {
@@ -1164,6 +1369,12 @@ function onFocusIn(event: FocusEvent) {
     pendingFallbackFocus = { el: target, href: target.getAttribute('href') }
   } else if (target && target !== document.body) {
     pendingFallbackFocus = null
+    // Post-mount focus movement (e.g. VoiceOver swipe or keyboard focus onto a control)
+    // means a subsequent bare click on that focused control is assistive activation, not
+    // an unobserved pre-load press; preLoadPressPossible stays armed for real pointerup.
+    if (!restoringFallbackFocus && !fallback) {
+      preLoadBareClickPossible = false
+    }
   }
 }
 
@@ -1176,7 +1387,13 @@ function onFocusOut(event: FocusEvent) {
   ) {
     const expected = releasingStaleFocusTarget
     const related = event.relatedTarget
-    if (!(related instanceof HTMLElement && related === expected)) {
+    if (
+      !inInvalidCompatMouseSequence &&
+      related instanceof HTMLElement &&
+      related.closest('a[href^="tel:"], .safety-line') !== null
+    ) {
+      clearStaleFocusGuard()
+    } else if (!(related instanceof HTMLElement && related === expected)) {
       queueMicrotask(() => {
         restoreStaleFocusIfLost(expected)
       })
@@ -1227,7 +1444,8 @@ function handleOrphanClick(
   const headerShifted =
     inStandingHeader &&
     (orphan.headerGeometryChanged || standingHeaderGeometryChanged(clickAction, event))
-  if (targetChanged || headerShifted) {
+  const fallbackReplaced = orphan.rootReplaced || isFallbackReplacedNow()
+  if (orphan.suppressCompatFocus || targetChanged || headerShifted || fallbackReplaced) {
     if (orphan.kind !== 'touch' && !inStandingHeader) clearPreLoadFlags()
     cancelClick(event, clickAction, orphan.restoreFocusOnCompatBlur)
     releaseStaleFocusGuardIfDone()
@@ -1236,11 +1454,104 @@ function handleOrphanClick(
   if (inStandingHeader && !orphan.scrollChanged && !orphan.viewportChanged) {
     return
   }
-  if (orphan.rootReplaced || orphan.scrollChanged || orphan.viewportChanged) {
+  if (orphan.scrollChanged || orphan.viewportChanged) {
     if (orphan.kind !== 'touch' && !inStandingHeader) clearPreLoadFlags()
     cancelClick(event, clickAction, orphan.restoreFocusOnCompatBlur)
     releaseStaleFocusGuardIfDone()
   }
+}
+
+function handlePreLoadBareClick(
+  event: MouseEvent,
+  clickAction: ActionDescriptor | null,
+  inStandingHeader: boolean,
+) {
+  if (!preLoadBareClickPossible) return
+  if (!clickAction) {
+    if (!sawStartupFallback && !servedFallbackMain()) clearPreLoadFlags()
+    return
+  }
+  if (!servedFallbackMain()) clearPreLoadFlags()
+  const scrollMoved = scrollChangedSinceStartup()
+  const viewportMoved = viewportChangedSinceStartup()
+  const headerShifted = inStandingHeader && standingHeaderGeometryChanged(clickAction, event)
+  const fallbackReplaced = isFallbackReplacedNow()
+  if (inStandingHeader && !fallbackReplaced && !scrollMoved && !viewportMoved && !headerShifted) {
+    return
+  }
+  if (fallbackReplaced || scrollMoved || viewportMoved || headerShifted) {
+    cancelClick(event, clickAction)
+  }
+}
+
+function isSuspiciousTouchForFallbackMatch(
+  rec: PressRecord,
+  clickAction: ActionDescriptor | null,
+): boolean {
+  if (clickAction && targetsOverlap(lastCompatMouseTarget, clickAction.element)) {
+    return true
+  }
+  const scrollMoved =
+    Math.abs(window.scrollY - rec.scrollY) > 4 ||
+    Math.abs(window.scrollX - rec.scrollX) > 4
+  const viewportMoved =
+    window.innerWidth !== rec.width || window.innerHeight !== rec.height
+  return (
+    rec.shifted ||
+    scrollMoved ||
+    viewportMoved ||
+    (rec.downAction !== null && !rec.downAction.element.isConnected) ||
+    (rec.upTarget instanceof Element && !rec.upTarget.isConnected) ||
+    (rec.upAction === null && (rec.disarmed || rec.suppressCompatFocus))
+  )
+}
+
+function consumeValidPlainSettledTouch(
+  pointerId: number | null,
+  eventTarget: EventTarget | null,
+): PressRecord | null {
+  if (settledTouches.length === 0) return null
+  const isValidPlain = (rec: PressRecord) =>
+    !rec.disarmed && !rec.suppressCompatFocus && rec.downAction === null && rec.upAction === null
+
+  if (pointerId !== null) {
+    const exactIdx = settledTouches.findIndex(
+      (entry) => entry.record.pointerId === pointerId && isValidPlain(entry.record),
+    )
+    if (exactIdx !== -1) {
+      const [entry] = settledTouches.splice(exactIdx, 1)
+      clearTimeout(entry.timer)
+      return entry.record
+    }
+    const unlinkedIdx = settledTouches.findIndex(
+      (entry) => entry.record.pointerId === null && isValidPlain(entry.record),
+    )
+    if (unlinkedIdx !== -1) {
+      const [entry] = settledTouches.splice(unlinkedIdx, 1)
+      clearTimeout(entry.timer)
+      return entry.record
+    }
+    return null
+  }
+  for (let i = settledTouches.length - 1; i >= 0; i--) {
+    const rec = settledTouches[i].record
+    if (
+      isValidPlain(rec) &&
+      (targetsOverlap(rec.upTarget, eventTarget) || targetsOverlap(rec.downTarget, eventTarget))
+    ) {
+      const [entry] = settledTouches.splice(i, 1)
+      clearTimeout(entry.timer)
+      return entry.record
+    }
+  }
+  for (let i = settledTouches.length - 1; i >= 0; i--) {
+    if (isValidPlain(settledTouches[i].record)) {
+      const [entry] = settledTouches.splice(i, 1)
+      clearTimeout(entry.timer)
+      return entry.record
+    }
+  }
+  return null
 }
 
 function consumeSettledTouch(
@@ -1249,14 +1560,46 @@ function consumeSettledTouch(
   event: MouseEvent | null = null,
 ): PressRecord | null {
   if (settledTouches.length === 0) return null
+  const eventTarget = event?.target ?? null
   if (pointerId !== null) {
     const idx = settledTouches.findIndex((entry) => entry.record.pointerId === pointerId)
-    if (idx === -1) return null
-    const [entry] = settledTouches.splice(idx, 1)
-    clearTimeout(entry.timer)
-    return entry.record
+    if (idx !== -1) {
+      const [entry] = settledTouches.splice(idx, 1)
+      clearTimeout(entry.timer)
+      return entry.record
+    }
+    // Fall back to matching a touchstart-only settled touch (pointerId === null).
+    if (clickAction !== null) {
+      if (event !== null) {
+        for (let i = settledTouches.length - 1; i >= 0; i--) {
+          const rec = settledTouches[i].record
+          if (
+            rec.pointerId === null &&
+            (rec.upAction?.key === clickAction.key || rec.upTarget === eventTarget) &&
+            !shouldCancelPressClick(rec, event)
+          ) {
+            const [entry] = settledTouches.splice(i, 1)
+            clearTimeout(entry.timer)
+            return entry.record
+          }
+        }
+      }
+      for (let i = settledTouches.length - 1; i >= 0; i--) {
+        const rec = settledTouches[i].record
+        if (
+          rec.pointerId === null &&
+          (rec.upAction?.key === clickAction.key ||
+            rec.upTarget === eventTarget ||
+            isSuspiciousTouchForFallbackMatch(rec, clickAction))
+        ) {
+          const [entry] = settledTouches.splice(i, 1)
+          clearTimeout(entry.timer)
+          return entry.record
+        }
+      }
+    }
+    return null
   }
-  const eventTarget = event?.target ?? null
   if (clickAction !== null) {
     // Pass 1: prefer a valid matching settled touch so a concurrent stale touch
     // releasing over the same control cannot cancel a fresh deliberate tap.
@@ -1282,10 +1625,17 @@ function consumeSettledTouch(
         return entry.record
       }
     }
+    // Pass 3: match only a shifted/disconnected/compat-matched settled touch whose
+    // compat click landed on a substituted target (never blind splice(0, 1)).
+    for (let i = settledTouches.length - 1; i >= 0; i--) {
+      if (isSuspiciousTouchForFallbackMatch(settledTouches[i].record, clickAction)) {
+        const [entry] = settledTouches.splice(i, 1)
+        clearTimeout(entry.timer)
+        return entry.record
+      }
+    }
   }
-  const [entry] = settledTouches.splice(0, 1)
-  clearTimeout(entry.timer)
-  return entry.record
+  return null
 }
 
 function consumeSettledTouchForStalePlainClick(pointerId: number | null): PressRecord | null {
@@ -1293,7 +1643,7 @@ function consumeSettledTouchForStalePlainClick(pointerId: number | null): PressR
   if (pointerId !== null) {
     const idx = settledTouches.findIndex(
       (entry) =>
-        entry.record.pointerId === pointerId &&
+        (entry.record.pointerId === pointerId || entry.record.pointerId === null) &&
         (entry.record.suppressCompatFocus || entry.record.disarmed),
     )
     if (idx === -1) return null
@@ -1314,16 +1664,45 @@ function consumeSettledTouchForStalePlainClick(pointerId: number | null): PressR
   return null
 }
 
-function consumeActiveTouch(pointerId: number | null): PressRecord | null {
+function consumeActiveTouch(
+  pointerId: number | null,
+  clickAction: ActionDescriptor | null = null,
+  eventTarget: EventTarget | null = null,
+): PressRecord | null {
   if (activeTouches.length === 0) return null
   if (pointerId !== null) {
     const idx = activeTouches.findIndex((record) => record.pointerId === pointerId)
-    if (idx === -1) return null
-    const [record] = activeTouches.splice(idx, 1)
-    return record
+    if (idx !== -1) {
+      const [record] = activeTouches.splice(idx, 1)
+      return record
+    }
+    const unlinkedIdx = activeTouches.findIndex(
+      (record) =>
+        record.pointerId === null &&
+        ((clickAction !== null && record.downAction?.key === clickAction.key) ||
+          targetsOverlap(record.downTarget, eventTarget) ||
+          record.shifted ||
+          (record.downAction !== null && !record.downAction.element.isConnected)),
+    )
+    if (unlinkedIdx !== -1) {
+      const [record] = activeTouches.splice(unlinkedIdx, 1)
+      return record
+    }
+    return null
   }
-  const [record] = activeTouches.splice(0, 1)
-  return record
+  for (let i = activeTouches.length - 1; i >= 0; i--) {
+    const record = activeTouches[i]
+    if (
+      (clickAction !== null && record.downAction?.key === clickAction.key) ||
+      targetsOverlap(record.downTarget, eventTarget) ||
+      record.shifted ||
+      (record.downAction !== null && !record.downAction.element.isConnected)
+    ) {
+      const [matched] = activeTouches.splice(i, 1)
+      return matched
+    }
+  }
+  return null
 }
 
 function onClickCapture(event: MouseEvent) {
@@ -1340,6 +1719,8 @@ function onClickCapture(event: MouseEvent) {
   const pointerClick = isPointerClick(event)
 
   const handlePress = (press: PressRecord) => {
+    lastCompatMouseTarget = null
+    notifyHoldState()
     queueMicrotask(() => {
       notifyHoldState()
     })
@@ -1348,10 +1729,10 @@ function onClickCapture(event: MouseEvent) {
       releaseStaleFocusGuardIfDone()
       return
     }
-    // A deliberate non-cancelled post-mount touch tap on a tel: link proves
-    // subsequent bare assistive clicks (without pointerup) are safe to allow,
-    // while keeping preLoadPressPossible armed for any real pre-load finger release.
-    if (press.kind === 'touch' && clickAction && clickAction.key.startsWith('tel:')) {
+    // Any deliberate non-cancelled post-mount press proves subsequent bare
+    // assistive clicks (without pointerup) are safe to allow, while keeping
+    // preLoadPressPossible armed for any real pre-load finger release.
+    if (!servedFallbackMain()) {
       preLoadBareClickPossible = false
     }
   }
@@ -1376,11 +1757,50 @@ function onClickCapture(event: MouseEvent) {
       handlePress(press)
       return
     }
+    if (pointerClick) {
+      handlePreLoadBareClick(event, clickAction, inStandingHeader)
+    }
     return
   }
 
   // Explicit touch/pen click only consumes touch tracking.
   if (rawPointerType === 'touch' || rawPointerType === 'pen') {
+    if (!clickAction) {
+      const validPlain = consumeValidPlainSettledTouch(eventPointerId, event.target)
+      if (validPlain) {
+        handlePress(validPlain)
+        return
+      }
+      const stalePlain = consumeSettledTouchForStalePlainClick(eventPointerId)
+      if (stalePlain) {
+        notifyHoldState()
+        cancelClick(event, null, stalePlain.restoreFocusOnCompatBlur)
+        releaseStaleFocusGuardIfDone()
+        return
+      }
+      if (orphanTouchUp?.suppressCompatFocus) {
+        const orphan = orphanTouchUp
+        clearOrphanTouch()
+        handleOrphanClick(orphan, event, null, inStandingHeader)
+        return
+      }
+      if (eventPointerId !== null) {
+        const settled = consumeSettledTouch(eventPointerId, null, event)
+        if (settled) {
+          handlePress(settled)
+          return
+        }
+        const active = consumeActiveTouch(eventPointerId, null, event.target)
+        if (active) {
+          handlePress(active)
+          return
+        }
+      }
+      if (pointerClick) {
+        handlePreLoadBareClick(event, null, inStandingHeader)
+      }
+      return
+    }
     const settled = consumeSettledTouch(eventPointerId, clickAction, event)
     if (settled) {
       handlePress(settled)
@@ -1392,24 +1812,13 @@ function onClickCapture(event: MouseEvent) {
       handleOrphanClick(orphan, event, clickAction, inStandingHeader)
       return
     }
-    const active = consumeActiveTouch(eventPointerId)
+    const active = consumeActiveTouch(eventPointerId, clickAction, event.target)
     if (active) {
       handlePress(active)
       return
     }
-    if (preLoadBareClickPossible && pointerClick) {
-      if (!clickAction) {
-        if (!sawStartupFallback && !servedFallbackMain()) clearPreLoadFlags()
-        return
-      }
-      if (!servedFallbackMain()) clearPreLoadFlags()
-      const scrollMoved = scrollChangedSinceStartup()
-      const viewportMoved = viewportChangedSinceStartup()
-      const headerShifted = inStandingHeader && standingHeaderGeometryChanged(clickAction, event)
-      if (inStandingHeader && !scrollMoved && !viewportMoved && !headerShifted) return
-      if (fallbackWasReplaced || scrollMoved || viewportMoved || headerShifted) {
-        cancelClick(event, clickAction)
-      }
+    if (pointerClick) {
+      handlePreLoadBareClick(event, clickAction, inStandingHeader)
     }
     return
   }
@@ -1419,8 +1828,8 @@ function onClickCapture(event: MouseEvent) {
   if (!pointerClick) return
 
   // Legacy/compat or synthetic click without pointerType on plain non-interactive
-  // text may consume mouse tracking or a stale touch that lifted off non-interactive
-  // text, but never drains an unrelated shifted settled touch or active touch.
+  // elements (h1, textarea, label, checkbox) matches fresh valid plain touches FIRST
+  // before stale/orphan plain-click cancellation, and never drains unrelated interactive touches.
   if (!clickAction) {
     if (settledMouse && !settledMouse.disarmed && !settledMouse.suppressCompatFocus) {
       const press = settledMouse
@@ -1428,8 +1837,14 @@ function onClickCapture(event: MouseEvent) {
       handlePress(press)
       return
     }
+    const validPlainTouch = consumeValidPlainSettledTouch(eventPointerId, event.target)
+    if (validPlainTouch) {
+      handlePress(validPlainTouch)
+      return
+    }
     const stalePlainTouch = consumeSettledTouchForStalePlainClick(eventPointerId)
     if (stalePlainTouch) {
+      notifyHoldState()
       queueMicrotask(() => {
         notifyHoldState()
       })
@@ -1498,7 +1913,7 @@ function onClickCapture(event: MouseEvent) {
     return
   }
   if (activeTouches.length > 0) {
-    const active = consumeActiveTouch(eventPointerId)
+    const active = consumeActiveTouch(eventPointerId, clickAction, event.target)
     if (active) {
       handlePress(active)
       return
@@ -1513,16 +1928,7 @@ function onClickCapture(event: MouseEvent) {
 
   // Real pointer click with no preceding down event observed by JS:
   // only possible from a pre-load press while preLoadBareClickPossible is still true.
-  if (preLoadBareClickPossible) {
-    if (!servedFallbackMain()) clearPreLoadFlags()
-    const scrollMoved = scrollChangedSinceStartup()
-    const viewportMoved = viewportChangedSinceStartup()
-    const headerShifted = inStandingHeader && standingHeaderGeometryChanged(clickAction, event)
-    if (inStandingHeader && !scrollMoved && !viewportMoved && !headerShifted) return
-    if (fallbackWasReplaced || scrollMoved || viewportMoved || headerShifted) {
-      cancelClick(event, clickAction)
-    }
-  }
+  handlePreLoadBareClick(event, clickAction, inStandingHeader)
 }
 
 export function captureStartupFallbackSnapshot() {
@@ -1560,6 +1966,8 @@ export function ensureInputSafety() {
   window.addEventListener('pointerup', onPointerUp, true)
   window.addEventListener('touchend', onTouchEnd, true)
   window.addEventListener('mouseup', onMouseUp, true)
+  window.addEventListener('pointermove', onPointerMove, true)
+  window.addEventListener('mousemove', onMouseMove, true)
   window.addEventListener('pointercancel', onPointerCancel, true)
   window.addEventListener('touchcancel', onTouchCancel, true)
   window.addEventListener('blur', onPressCancel)
@@ -1597,7 +2005,12 @@ export function notifyMountedAppSurface() {
     const anywhere = inMain ?? [...document.querySelectorAll<HTMLElement>('a[href^="tel:"]')]
       .find((link) => link.getAttribute('href') === captured.href)
     if (anywhere) {
-      anywhere.focus()
+      restoringFallbackFocus = true
+      try {
+        anywhere.focus()
+      } finally {
+        restoringFallbackFocus = false
+      }
       return
     }
   }
@@ -1605,19 +2018,31 @@ export function notifyMountedAppSurface() {
   const heading = document.querySelector<HTMLElement>('#root main h1, main h1')
   if (heading) {
     if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1')
-    heading.focus()
+    restoringFallbackFocus = true
+    try {
+      heading.focus()
+    } finally {
+      restoringFallbackFocus = false
+    }
     return
   }
   const main = document.querySelector<HTMLElement>('#root main, main')
   if (main) {
     if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1')
-    main.focus()
+    restoringFallbackFocus = true
+    try {
+      main.focus()
+    } finally {
+      restoringFallbackFocus = false
+    }
   }
 }
 
 export function resetInputSafetyForTests() {
   activeMouse = null
   activeTouches = []
+  lastCompatMouseTarget = null
+  restoringFallbackFocus = false
   clearSettledMouse()
   clearSettledTouches()
   clearOrphanMouse()
@@ -1642,7 +2067,10 @@ export function resetInputSafetyForTests() {
 export function disarmConsequentialPresses() {
   const disarmRecord = (record: PressRecord | null) => {
     if (!record) return
-    if (!isEmergencyLinkAction(record.downAction) || !record.downAction?.element.isConnected) {
+    // Plain text-selection drags (downAction === null) are never consequential
+    // submits; keep them armed so layout deferral holds until physical release.
+    if (record.downAction === null) return
+    if (!isEmergencyLinkAction(record.downAction) || !record.downAction.element.isConnected) {
       record.disarmed = true
       record.suppressCompatFocus = true
     }
@@ -1656,15 +2084,16 @@ export function disarmConsequentialPresses() {
 
 export function protectUrgentFocus(heading: HTMLElement) {
   protectedUrgentHeading = heading
+  const emergencyPressActive = hasValidEmergencyPress()
   const guardRecord = (record: PressRecord | null, settled: boolean) => {
     if (!record) return
     // Never suppress or disarm a live press on a connected emergency link (tel:911, Campus Safety, Help).
     if (!isEmergencyLinkAction(record.downAction) || !record.downAction?.element.isConnected) {
       record.disarmed = true
       record.suppressCompatFocus = true
-      if (settled) {
+      if (settled && !emergencyPressActive) {
         record.restoreFocusOnCompatBlur = heading
-        armStaleFocusGuard(heading)
+        armStaleFocusGuard(heading, 0)
       }
     }
   }
@@ -1674,13 +2103,17 @@ export function protectUrgentFocus(heading: HTMLElement) {
   for (const entry of settledTouches) guardRecord(entry.record, true)
   if (orphanTouchUp && !isConnectedStandingEmergencyOrphan(orphanTouchUp)) {
     orphanTouchUp.suppressCompatFocus = true
-    orphanTouchUp.restoreFocusOnCompatBlur = heading
-    armStaleFocusGuard(heading)
+    if (!emergencyPressActive) {
+      orphanTouchUp.restoreFocusOnCompatBlur = heading
+      armStaleFocusGuard(heading, 0)
+    }
   }
   if (orphanMouseUp && !isConnectedStandingEmergencyOrphan(orphanMouseUp)) {
     orphanMouseUp.suppressCompatFocus = true
-    orphanMouseUp.restoreFocusOnCompatBlur = heading
-    armStaleFocusGuard(heading)
+    if (!emergencyPressActive) {
+      orphanMouseUp.restoreFocusOnCompatBlur = heading
+      armStaleFocusGuard(heading, 0)
+    }
   }
   notifyHoldState()
 }
@@ -1692,6 +2125,7 @@ export function releaseUrgentFocusProtection(heading?: HTMLElement) {
   if (!heading || releasingStaleFocusTarget === heading) {
     clearStaleFocusGuard()
   }
+  clearAllRestoreFocusTargets(heading)
 }
 
 export function isPointerPressHeld(): boolean {

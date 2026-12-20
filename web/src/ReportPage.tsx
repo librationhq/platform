@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { SafetyLine } from './SafetyLine'
 import {
   disarmConsequentialPresses,
@@ -336,6 +336,28 @@ export function ReportPage() {
   const failedDraftRef = useRef<string | null>(null)
   const draftEditedRef = useRef(false)
   const deferredUrgentNoticesRef = useRef<Set<AppealAttempt>>(new Set())
+  const [deferredUrgentSeq, setDeferredUrgentSeq] = useState(0)
+  const revealDeferredUrgentGuidance = () => {
+    if (deferredUrgentNoticesRef.current.size > 0) {
+      const toClear = new Set(deferredUrgentNoticesRef.current)
+      deferredUrgentNoticesRef.current.clear()
+      setNotices((previous) => previous.filter((item) => !toClear.has(item.attempt)))
+    }
+    setAppealGuidance((previous) => {
+      if (!previous.some((item) => item.deferredUntilRelease)) return previous
+      const doc = mainRef.current?.ownerDocument ?? document
+      const active = doc.activeElement
+      const inEditor = active instanceof HTMLElement
+        && active.closest('textarea, input, select, [contenteditable]') !== null
+        && !active.matches(':disabled')
+      const busyNow = draftEditedRef.current || inEditor || hasActiveTextSelection(doc)
+      return previous.map((item) =>
+        item.deferredUntilRelease
+          ? { ...item, deferredUntilRelease: false, keepFormSurface: item.keepFormSurface || busyNow }
+          : item,
+      )
+    })
+  }
   useEffect(() => {
     live.current = true
     return () => {
@@ -359,25 +381,7 @@ export function ReportPage() {
   }), [])
   useEffect(() => subscribeArmedPointerPress((armedHeld) => {
     if (armedHeld) return
-    if (deferredUrgentNoticesRef.current.size > 0) {
-      const toClear = new Set(deferredUrgentNoticesRef.current)
-      deferredUrgentNoticesRef.current.clear()
-      setNotices((previous) => previous.filter((item) => !toClear.has(item.attempt)))
-    }
-    setAppealGuidance((previous) => {
-      if (!previous.some((item) => item.deferredUntilRelease)) return previous
-      const doc = mainRef.current?.ownerDocument ?? document
-      const active = doc.activeElement
-      const inEditor = active instanceof HTMLElement
-        && active.closest('textarea, input, select, [contenteditable]') !== null
-        && !active.matches(':disabled')
-      const busyNow = draftEditedRef.current || inEditor || hasActiveTextSelection(doc)
-      return previous.map((item) =>
-        item.deferredUntilRelease
-          ? { ...item, deferredUntilRelease: false, keepFormSurface: item.keepFormSurface || busyNow }
-          : item,
-      )
-    })
+    revealDeferredUrgentGuidance()
   }), [])
   useEffect(() => {
     const controller = new AbortController()
@@ -565,6 +569,7 @@ export function ReportPage() {
         // layout does not shift under the held contact.
         if (pointerBusy) {
           deferredUrgentNoticesRef.current.add(attempt)
+          setDeferredUrgentSeq((seq) => seq + 1)
         } else {
           setNotices(previous => previous.filter(item => item.attempt !== attempt))
         }
@@ -632,6 +637,17 @@ export function ReportPage() {
   const visibleAppealGuidance = appealGuidance.filter((item) => !item.deferredUntilRelease)
   const deferredUrgentCount = appealGuidance.length - visibleAppealGuidance.length
 
+  // Bound urgent deflection deferral so emergency 911 guidance and its §5.8 seal
+  // can never stall indefinitely if a browser or OS drops pointer-release events.
+  const hasDeferredUrgent = deferredUrgentCount > 0
+  useEffect(() => {
+    if (!hasDeferredUrgent) return
+    const timer = setTimeout(() => {
+      revealDeferredUrgentGuidance()
+    }, DEFER_URGENT_MAX_MS)
+    return () => { clearTimeout(timer) }
+  }, [hasDeferredUrgent])
+
   // Keep intended focus visible when earlier urgent guidance or appeal notices
   // shift layout above it (including when shownReceipt flips A -> null and
   // surfaces an already-present notice for A). Runs after child Deflection
@@ -649,20 +665,6 @@ export function ReportPage() {
   const currentAppealGuidance = currentAppealMatch !== null
     && !currentAppealMatch.keepFormSurface
     && !draftEdited
-  const renderWarning = (item: AppealGuidance, isSecondary: boolean) => (
-    <Deflection key={item.attempt.number} reportId={item.reportId} queued={item.queued}
-                receipt={item.attempt.receipt} renderToken={item.renderToken} appeal
-                seals={seals} place={place}
-                attemptNumber={item.attempt.number} offeredWarnings={offeredWarnings}
-                secondary={isSecondary} preAnnounced={item.preAnnounced} />
-  )
-  const primaryAppealWarning = currentAppealGuidance ? currentAppealMatch : null
-  const secondaryWarnings = visibleAppealGuidance
-    .filter(item => item !== primaryAppealWarning)
-    .map(item => renderWarning(item, true))
-  const warnings = primaryAppealWarning
-    ? [renderWarning(primaryAppealWarning, false), ...secondaryWarnings]
-    : secondaryWarnings
   const deferredUrgentAnnouncement = (
     <div
       aria-live="assertive"
@@ -682,9 +684,32 @@ export function ReportPage() {
         pointerEvents: 'none',
       }}
     >
-      {deferredUrgentCount > 0 ? 'If someone may be in danger' : null}
+      {deferredUrgentCount > 0 ? (
+        <span key={deferredUrgentSeq}>
+          If someone may be in danger, call <a href="tel:911" tabIndex={-1}>911</a> now
+        </span>
+      ) : null}
     </div>
   )
+  const renderWarning = (
+    item: AppealGuidance,
+    isSecondary: boolean,
+    extraLiveAnnouncement?: ReactNode,
+  ) => (
+    <Deflection key={item.attempt.number} reportId={item.reportId} queued={item.queued}
+                receipt={item.attempt.receipt} renderToken={item.renderToken} appeal
+                seals={seals} place={place}
+                attemptNumber={item.attempt.number} offeredWarnings={offeredWarnings}
+                secondary={isSecondary} preAnnounced={item.preAnnounced}
+                extraLiveAnnouncement={extraLiveAnnouncement} />
+  )
+  const primaryAppealWarning = currentAppealGuidance ? currentAppealMatch : null
+  const secondaryWarnings = visibleAppealGuidance
+    .filter(item => item !== primaryAppealWarning)
+    .map(item => renderWarning(item, true))
+  const warnings = primaryAppealWarning
+    ? [renderWarning(primaryAppealWarning, false, result?.emergency_redirect ? undefined : deferredUrgentAnnouncement), ...secondaryWarnings]
+    : secondaryWarnings
   const hasResultNotice = Boolean(result?.receipt
     && notices.some(item => item.attempt.receipt === result.receipt))
   const hasResultWarning = Boolean(result?.receipt
@@ -727,10 +752,10 @@ export function ReportPage() {
         receipt={result.receipt}
         renderToken={result.render_token}
         seals={seals} place={place}
+        extraLiveAnnouncement={deferredUrgentAnnouncement}
       />}
       {warnings}
       {earlierAppeals}
-      {deferredUrgentAnnouncement}
     </>
   }
 
@@ -993,6 +1018,9 @@ function ReceiptLink({ receipt }: { receipt: string }) {
 // PROVISIONAL (ruling 72): chosen by the hand on 2026-10-25, unmeasured,
 // with its row in exchange/PROVISIONAL_SETTINGS.md.
 const SEAL_WAIT_MS = 10_000
+// Maximum deferral bound while an armed pointer contact is held so emergency
+// 911 guidance and its §5.8 seal can never stall indefinitely.
+const DEFER_URGENT_MAX_MS = 3_000
 
 function Deflection({
   reportId,
@@ -1006,6 +1034,7 @@ function Deflection({
   place,
   attemptNumber,
   offeredWarnings,
+  extraLiveAnnouncement,
 }: {
   reportId: string | null
   queued: boolean
@@ -1018,6 +1047,7 @@ function Deflection({
   place: (target: HTMLElement) => boolean
   attemptNumber?: number
   offeredWarnings?: Set<number>
+  extraLiveAnnouncement?: ReactNode
 }) {
   // §5.8: the deflection RENDERED — confirm that render. The seal
   // fires from the render effect, never from the submit path: a seal for
@@ -1038,6 +1068,7 @@ function Deflection({
   const headingRef = useRef<HTMLHeadingElement>(null)
   const protectedElRef = useRef<HTMLElement | null>(null)
   const focused = useRef(false)
+  const [focusKeptAway, setFocusKeptAway] = useState(false)
   useEffect(() => () => {
     if (protectedElRef.current) {
       releaseUrgentFocusProtection(protectedElRef.current)
@@ -1059,9 +1090,17 @@ function Deflection({
       protectUrgentFocus(heading)
     } else {
       const active = heading.ownerDocument.activeElement
-      if (active instanceof HTMLElement && heading.closest('.deflection')?.contains(active)) {
+      const deflectionEl = heading.closest('.deflection')
+      const inDeflection = active instanceof HTMLElement && deflectionEl !== null && deflectionEl.contains(active)
+      if (inDeflection) {
         protectedElRef.current = active
         protectUrgentFocus(active)
+      } else {
+        setFocusKeptAway(true)
+        if (active instanceof HTMLElement && active.closest('.safety-line, a[href^="tel:"]') !== null) {
+          protectedElRef.current = active
+          protectUrgentFocus(active)
+        }
       }
     }
   }, [secondary])
@@ -1127,8 +1166,19 @@ function Deflection({
 
   return (
     <Surface className="deflection" aria-labelledby={secondary ? headingId : undefined}>
-      <Heading id={headingId} ref={headingRef} tabIndex={-1} aria-live={secondary && !preAnnounced ? 'assertive' : undefined}>
-        If someone may be in danger, call <a href="tel:911">911</a> now
+      <Heading
+        id={headingId}
+        ref={headingRef}
+        tabIndex={-1}
+        aria-live={(secondary || focusKeptAway) && !preAnnounced ? 'assertive' : undefined}
+      >
+        {focusKeptAway ? (
+          <span>
+            If someone may be in danger, call <a href="tel:911">911</a> now
+          </span>
+        ) : (
+          <>If someone may be in danger, call <a href="tel:911">911</a> now</>
+        )}
       </Heading>
       <p>
         Your words suggest this could be an emergency. <strong>Call <a href="tel:911">911</a></strong>,
@@ -1179,6 +1229,7 @@ function Deflection({
         cheap; a missed emergency is not.
       </p>
       {receipt && <ReceiptLink receipt={receipt} />}
+      {extraLiveAnnouncement}
     </Surface>
   )
 }
