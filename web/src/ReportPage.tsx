@@ -562,7 +562,7 @@ export function ReportPage() {
           reportId: born ? born.reportId : admitted ? attempt.reportId : null,
           renderToken: born ? born.renderToken : admitted ? attempt.renderToken : null,
           deferredUntilRelease: pointerBusy,
-          preAnnounced: pointerBusy,
+          preAnnounced: false,
           keepFormSurface: busyForm,
         }])
         // Her warning carries this receipt from here on; when an armed pointer
@@ -637,6 +637,27 @@ export function ReportPage() {
   shownNow.current = shownReceipt
   const visibleAppealGuidance = appealGuidance.filter((item) => !item.deferredUntilRelease)
   const deferredUrgentCount = appealGuidance.length - visibleAppealGuidance.length
+
+  // Mark deferred urgent guidance as preAnnounced ONLY after a render with
+  // deferredUrgentCount > 0 actually commits [data-urgent-announcement] to the DOM.
+  // If pointer release batches before commit, preAnnounced stays false so the
+  // mounted <Deflection> heading itself announces assertively.
+  const hasUnmarkedDeferredUrgent = appealGuidance.some(
+    (item) => item.deferredUntilRelease && !item.preAnnounced,
+  )
+  useEffect(() => {
+    if (!hasUnmarkedDeferredUrgent) return
+    setAppealGuidance((previous) => {
+      if (!previous.some((item) => item.deferredUntilRelease && !item.preAnnounced)) {
+        return previous
+      }
+      return previous.map((item) =>
+        item.deferredUntilRelease && !item.preAnnounced
+          ? { ...item, preAnnounced: true }
+          : item,
+      )
+    })
+  }, [hasUnmarkedDeferredUrgent])
 
   // Bound urgent deflection deferral so emergency 911 guidance and its §5.8 seal
   // can never stall indefinitely if a browser or OS drops pointer-release events.
