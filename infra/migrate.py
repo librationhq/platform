@@ -586,7 +586,7 @@ def script(migrations: Sequence[Migration], *, bundle_files: Mapping[str, bytes]
                 raise ValueError('bootstrap implementation digest differs from verified bundle')
     else:
         root = Path(__file__).resolve().parents[1]
-        if os.path.lexists(root / MANIFEST):
+        if _manifest_present_at_root(root):
             raise ValueError('verified bundle files are required when a release manifest is present')
         bootstrap = _bootstrap()
         captured = bootstrap.from_sources(
@@ -834,15 +834,164 @@ def _exact_tree(root: Path, listed: set) -> None:
         raise ValueError(f'bundle file {shown(rel)} is missing')
 
 
+def _manifest_present(path: Path | str, *, dir_fd: int | None = None) -> bool:
+    """Fail-closed lstat check for RELEASE_MANIFEST.json.
+
+    Returns False ONLY on ENOENT or ENOTDIR; ENAMETOOLONG, EACCES, ELOOP, and
+    any other OSError refuse loudly rather than silently claiming absence.
+    """
+    try:
+        if dir_fd is None:
+            os.lstat(path)
+        else:
+            os.lstat(path, dir_fd=dir_fd)
+        return True
+    except OSError as exc:
+        if exc.errno in (errno.ENOENT, errno.ENOTDIR):
+            return False
+        raise ValueError('release manifest presence could not be verified') from None
+
+
+def _manifest_present_at_root(root: Path | str) -> bool:
+    """Fail-closed dir_fd-anchored check for RELEASE_MANIFEST.json directly inside root."""
+    dfd = None
+    try:
+        try:
+            dfd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NONBLOCK)
+        except OSError as exc:
+            if exc.errno in (errno.ENOENT, errno.ENOTDIR):
+                return False
+            raise ValueError('release manifest presence could not be verified') from None
+        return _manifest_present(MANIFEST, dir_fd=dfd)
+    finally:
+        if dfd is not None:
+            os.close(dfd)
+
+
+def _stat_dir(path: Path | str, *, dir_fd: int | None = None, label: str) -> os.stat_result:
+    """Stat a directory fail-closed without echoing host paths."""
+    try:
+        st = os.stat(path) if dir_fd is None else os.stat(path, dir_fd=dir_fd)
+    except OSError:
+        raise ValueError(f'{label} cannot be resolved') from None
+    if not stat.S_ISDIR(st.st_mode):
+        raise ValueError(f'{label} cannot be resolved')
+    return st
+
+
+def _validate_path_str(value: Path | str, *, error_msg: str) -> str:
+    try:
+        raw = os.fspath(value)
+    except Exception:
+        raise ValueError(error_msg) from None
+    if type(raw) is not str or not raw or '\x00' in raw:
+        raise ValueError(error_msg)
+    return raw
+
+
+_FOREIGN_BUNDLE_REFUSAL = (
+    "MIGRATIONS_DIR points to a release bundle; "
+    "run that bundle's own infra/migrate.sh with RELEASE_BUNDLE set"
+)
+
+
+def _check_not_foreign_bundle_candidates(runner_stat: os.stat_result, view: Path) -> None:
+    seen: set[Path] = set()
+    for candidate in (view, view.parent, view.parent.parent):
+        if candidate in seen:
+            continue
+        seen.add(candidate)
+        if not _manifest_present(candidate / MANIFEST):
+            continue
+        try:
+            candidate_stat = os.stat(candidate)
+        except OSError:
+            candidate_stat = None
+        if candidate_stat is None or not os.path.samestat(candidate_stat, runner_stat):
+            raise ValueError(_FOREIGN_BUNDLE_REFUSAL)
+
+
+def _check_not_foreign_bundle_lexical(runner_stat: os.stat_result, raw: str) -> None:
+    """Pre-open lexical check catching paths inside a foreign bundle (even if symlinked outward)."""
+    try:
+        lexical = Path(os.path.abspath(raw))
+    except OSError:
+        raise ValueError('migration directory cannot be opened') from None
+    _check_not_foreign_bundle_candidates(runner_stat, lexical)
+
+
+def _check_not_foreign_bundle_fd(runner_stat: os.stat_result, dfd: int) -> None:
+    """Verify an already-open migration directory fd does not sit inside a foreign release bundle."""
+    for rel_dir, rel_manifest in (
+        ('.', MANIFEST),
+        ('..', '../' + MANIFEST),
+        ('../..', '../../' + MANIFEST),
+    ):
+        if not _manifest_present(rel_manifest, dir_fd=dfd):
+            continue
+        try:
+            candidate_stat = os.stat(rel_dir, dir_fd=dfd)
+        except OSError:
+            candidate_stat = None
+        if candidate_stat is None or not os.path.samestat(candidate_stat, runner_stat):
+            raise ValueError(_FOREIGN_BUNDLE_REFUSAL)
+
+
+def _check_not_foreign_bundle(runner_root: Path | str, migrations_dir: Path | str) -> tuple[Path, Path]:
+    """Refuse before connecting when MIGRATIONS_DIR sits inside another release bundle."""
+    raw_root = _validate_path_str(runner_root, error_msg='runner root cannot be resolved')
+    runner_stat = _stat_dir(raw_root, label='runner root')
+    raw_migs = _validate_path_str(migrations_dir, error_msg='migration directory cannot be opened')
+    _check_not_foreign_bundle_lexical(runner_stat, raw_migs)
+    dfd = None
+    try:
+        try:
+            dfd = os.open(raw_migs, os.O_RDONLY | os.O_DIRECTORY | os.O_NONBLOCK)
+        except OSError as exc:
+            if exc.errno in (errno.ENOENT, errno.ENOTDIR):
+                try:
+                    resolved = Path(os.path.realpath(raw_migs))
+                except OSError:
+                    raise ValueError('migration directory cannot be opened') from None
+                _check_not_foreign_bundle_candidates(runner_stat, resolved)
+                return Path(raw_root), Path(raw_migs)
+            raise ValueError('migration directory cannot be opened') from None
+        _check_not_foreign_bundle_fd(runner_stat, dfd)
+    finally:
+        if dfd is not None:
+            os.close(dfd)
+    return Path(raw_root), Path(raw_migs)
+
+
+def _capture_unbundled(runner_root: Path | str, migrations_dir: Path | str) -> list[Migration]:
+    """Open migrations_dir once, verify via dir_fd that it is not in a foreign bundle, and capture from that fd."""
+    raw_root = _validate_path_str(runner_root, error_msg='runner root cannot be resolved')
+    runner_stat = _stat_dir(raw_root, label='runner root')
+    raw_migs = _validate_path_str(migrations_dir, error_msg='migration directory cannot be opened')
+    _check_not_foreign_bundle_lexical(runner_stat, raw_migs)
+    dfd = None
+    try:
+        try:
+            dfd = os.open(raw_migs, os.O_RDONLY | os.O_DIRECTORY | os.O_NONBLOCK)
+        except OSError:
+            raise ValueError('migration directory cannot be opened') from None
+        _check_not_foreign_bundle_fd(runner_stat, dfd)
+        return _capture_fd(dfd)
+    finally:
+        if dfd is not None:
+            os.close(dfd)
+
+
 def check_release(root: Path, named, migrations_dir: Path) -> CheckedRelease:
     """Refuse, before anything connects, a bundle that is not exactly the named release.
 
     -> CheckedRelease(version, manifest sha256, captured corpus, verified bundle files).
     Every file is read once via _read(); neither migrations nor bootstrap files are reopened.
     """
+    root, migrations_dir = _check_not_foreign_bundle(root, migrations_dir)
     if named is None:
         raise ValueError('a release bundle is present; name it in RELEASE_BUNDLE as <version>@<manifest sha256>')
-    if not os.path.lexists(root / MANIFEST):
+    if not _manifest_present_at_root(root):
         raise ValueError('RELEASE_BUNDLE is set but no RELEASE_MANIFEST.json stands at the bundle root')
     if type(named) is not str:
         raise ValueError('RELEASE_BUNDLE must be <version>@<64 lowercase hex digits>')
@@ -865,7 +1014,7 @@ def check_release(root: Path, named, migrations_dir: Path) -> CheckedRelease:
             raise ValueError(f'bundle file {shown(rel)} differs from its manifest digest')
         verified_files[rel] = body
     try:
-        same_dir = Path(migrations_dir).resolve() == (root / 'db/migrations').resolve()
+        same_dir = os.path.samefile(migrations_dir, root / 'db/migrations')
     except OSError:
         same_dir = False
     if not same_dir:
@@ -1571,14 +1720,18 @@ def main() -> int:
     if not dsn: raise ValueError('SPINE_MIGRATE_DATABASE_URL is required')
     merged_pg_env = prepare_pg_env(dsn, os.environ)
     root = Path(__file__).resolve().parents[1]
+    if len(sys.argv) < 2 or type(sys.argv[1]) is not str or not sys.argv[1] or '\x00' in sys.argv[1]:
+        raise ValueError('migration directory cannot be opened')
+    migrations_dir = Path(sys.argv[1])
     named = os.environ.get('RELEASE_BUNDLE')
+    has_runner_manifest = _manifest_present_at_root(root)
     bundle = None
-    if named is not None or os.path.lexists(root / MANIFEST):
-        bundle = check_release(root, named, Path(sys.argv[1]))
+    if named is not None or has_runner_manifest:
+        bundle = check_release(root, named, migrations_dir)
         migrations = bundle.migrations
         payload = script(migrations, bundle_files=bundle.files)
     else:
-        migrations = capture(Path(sys.argv[1]))
+        migrations = _capture_unbundled(root, migrations_dir)
         payload = script(migrations)
     # Pass connection parameters strictly via libpq PG* environment variables
     # (never via psql argv) so credentials never appear in process listings and
