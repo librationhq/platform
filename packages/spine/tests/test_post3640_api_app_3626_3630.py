@@ -2064,6 +2064,42 @@ class Issue3630ValidationRefusedAndSafetyLineTest(unittest.TestCase):
                 self.assertIs(got, expected)
                 self.assertEqual(conn.info.transaction_status, TX_IDLE)
 
+    def test_f1_delta_prop_info_no_ac_and_c_getattr_fail_closed(self):
+        import operator
+
+        class _PropAttrErrInfoNoAc:
+            closed = False
+            broken = False
+
+            @property
+            def info(self):
+                raise AttributeError("broken info")
+
+        with self.assertRaises(RuntimeError):
+            api._tx_status(
+                _PropAttrErrInfoNoAc(),
+                action="_notice_words",
+                require_info=False,
+            )
+
+        class _CGetAttrConn:
+            closed = False
+            broken = False
+            __getattr__ = operator.attrgetter("_missing")
+
+        with self.assertRaises(RuntimeError):
+            api._tx_status(
+                _CGetAttrConn(),
+                action="_notice_words",
+                require_info=False,
+            )
+        with self.assertRaises(RuntimeError):
+            api._tx_status(
+                _CGetAttrConn(),
+                action="_receive_ordinary_web_report",
+                require_info=True,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

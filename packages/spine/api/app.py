@@ -167,7 +167,7 @@ def _read_attr_literal(
 ) -> object:
     """Read a literal attribute via `reader(obj)`, distinguishing genuinely
     absent attributes (returning `default`) from `@property`/descriptor/slot/
-    `__getattr__`/`__getattribute__`-raised `AttributeError`s (which re-raise
+    custom attribute-lookup-raised `AttributeError`s (which re-raise
     to fail closed with `RuntimeError`) while tolerating `Mock(spec=...)`."""
     try:
         return reader(obj)
