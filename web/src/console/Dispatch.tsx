@@ -332,14 +332,18 @@ function HoldToSign(
           }
           if (
             ev.key === ' '
-            && !ev.repeat
             && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey
           ) {
             ev.preventDefault()
-            start('key')
+            if (!ev.repeat) start('key')
           }
         }}
-        onKeyUp={(ev) => { if (ev.key === ' ') abortHold() }}
+        onKeyUp={(ev) => {
+          if (ev.key === ' ') {
+            ev.preventDefault()
+            abortHold()
+          }
+        }}
         onBlur={abortHold}
       >
         {label}
@@ -389,11 +393,17 @@ async function post(url: string, body: unknown, fallback: string,
   // The act's answer passes through its `useAct` (ruling 213, issue 534): a
   // 401 asks the session seam, and an accepted act empties the drafts it
   // carried. The act still throws its own refusal below.
-  const r = answer(await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  }))
+  let r: Response
+  try {
+    r = answer(await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }))
+  } catch (err) {
+    const raw = err instanceof Error ? err.message : ''
+    throw new Error(visibleOrFallback(raw, fallback))
+  }
   if (!r.ok) {
     const parsed = await r.json().catch(() => null)
     try {
@@ -455,7 +465,8 @@ function AckPageAct(
       await post(url, {}, 'the acknowledgment was refused', answer)
       onActed()
     } catch (err) {
-      setRefused((err as Error).message, authEpochOf(err))
+      const msg = visibleOrFallback(err instanceof Error ? err.message : '', 'the acknowledgment was refused')
+      setRefused(msg, authEpochOf(err))
     }
   }
   if (!seat) return <Unsigned act="acknowledge this page" />
@@ -493,10 +504,10 @@ function ManualFallbackAct(
   { p: DispatchPage; seat: Seat | null; onActed: () => void },
 ) {
   // the outcome is kept with the reference; once Reached is selected, the
-  // reference slot stays mounted (disabled & cleared) while switching to
-  // another non-empty outcome so the Hold button never collapses upward onto
-  // the reference input's coordinates (issue 3671), while an accepted/empty
-  // reset (`outcome === ''`) disarms the Hold button and clears the slot.
+  // reference slot stays mounted (disabled & cleared) across subsequent
+  // outcome switches — including intermediate empty selections — so the Hold
+  // button never collapses upward onto the reference input's coordinates
+  // (issue 3671), resetting only after an accepted submit clears the form.
   const [chosen, setOutcome] = useDraft(`manual-outcome:${p.page_id}`)
   const outcome = chosen as ManualOutcome
   const [reachedRef, setReachedRef] = useDraft(`manual:${p.page_id}`)
@@ -513,7 +524,7 @@ function ManualFallbackAct(
   if (prevOutcomeRef.current !== outcome) {
     const prev = prevOutcomeRef.current
     prevOutcomeRef.current = outcome
-    if (prev !== '' && outcome !== '') {
+    if ((prev !== '' && outcome !== '') || (keepReachedSlot && outcome !== '' && outcome !== 'reached')) {
       crossMountSettleRef.current += 1
     }
   }
@@ -521,12 +532,12 @@ function ManualFallbackAct(
   useEffect(() => {
     if (outcome === 'reached') {
       setKeepReachedSlot(true)
-    } else if (prevSendingRef.current && !sending && outcome === '') {
+    } else if (outcome === '' && (sending || prevSendingRef.current)) {
       setKeepReachedSlot(false)
     }
     prevSendingRef.current = sending
   }, [outcome, sending])
-  const showReachedSlot = outcome === 'reached' || (keepReachedSlot && outcome !== '')
+  const showReachedSlot = outcome === 'reached' || keepReachedSlot
   const ready = outcome !== '' && !sending &&
     (outcome !== 'reached' || /^[!-~]{1,64}$/.test(reachedRef))
   // issue 1090: each box and the hold are named by this page's row
@@ -543,7 +554,8 @@ function ManualFallbackAct(
       setKeepReachedSlot(false)
       onActed()
     } catch (err) {
-      setRefused((err as Error).message, authEpochOf(err))
+      const msg = visibleOrFallback(err instanceof Error ? err.message : '', 'the manual-path record was refused')
+      setRefused(msg, authEpochOf(err))
     }
   }
 
@@ -576,10 +588,14 @@ function ManualFallbackAct(
               const next = ev.target.value as ManualOutcome
               const prev = outcome
               setRefused(null)
-              if (prev === 'reached' || next === 'reached') {
+              const willKeepReached = keepReachedSlot || prev === 'reached' || next === 'reached'
+              if (willKeepReached) {
                 setKeepReachedSlot(true)
               }
-              if (prev !== '' && next !== prev) {
+              if (
+                (prev !== '' && next !== prev)
+                || (willKeepReached && next !== '' && next !== 'reached' && next !== prev)
+              ) {
                 setSettleSignal((n) => n + 1)
               }
               prevOutcomeRef.current = next
@@ -666,7 +682,8 @@ function OnBehalfAct(
       await post(url, { reason }, 'the close was refused', answer)
       onActed()
     } catch (err) {
-      setRefused((err as Error).message, authEpochOf(err))
+      const msg = visibleOrFallback(err instanceof Error ? err.message : '', 'the close was refused')
+      setRefused(msg, authEpochOf(err))
     }
   }
   return (
@@ -755,7 +772,8 @@ function ReassignAct(
                  'the reassignment was refused', answer)
       onActed()
     } catch (err) {
-      setRefused((err as Error).message, authEpochOf(err))
+      const msg = visibleOrFallback(err instanceof Error ? err.message : '', 'the reassignment was refused')
+      setRefused(msg, authEpochOf(err))
     }
   }
   return (
@@ -850,7 +868,8 @@ function AckAssignmentAct(
       await post(url, {}, 'the acknowledgment was refused', answer)
       onActed()
     } catch (err) {
-      setRefused((err as Error).message, authEpochOf(err))
+      const msg = visibleOrFallback(err instanceof Error ? err.message : '', 'the acknowledgment was refused')
+      setRefused(msg, authEpochOf(err))
     }
   }
   if (!seat) return <Unsigned act="acknowledge this assignment" />
@@ -925,7 +944,8 @@ function AssignAct(
       setMinutes('30')  // back to the ratified default, not to empty
       onActed()
     } catch (err) {
-      setRefused((err as Error).message, authEpochOf(err))
+      const msg = visibleOrFallback(err instanceof Error ? err.message : '', 'the assignment was refused')
+      setRefused(msg, authEpochOf(err))
     }
   }
   return (
@@ -1178,7 +1198,12 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
           setRefused('the read answered with no record')
         }
       })
-      .catch((err: Error) => { if (live) setRefused(err.message) })
+      .catch((err: unknown) => {
+        if (live) {
+          const raw = err instanceof Error ? err.message : ''
+          setRefused(visibleOrFallback(raw, 'the read failed'))
+        }
+      })
     return () => { live = false }
   }, [acted, read])
 

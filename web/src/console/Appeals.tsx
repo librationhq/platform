@@ -214,11 +214,17 @@ async function post(
   answer: (r: Response) => Response,
   onStatus?: (status: number) => void,
 ): Promise<void> {
-  const r = answer(await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  }))
+  let r: Response
+  try {
+    r = answer(await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }))
+  } catch (err) {
+    const raw = err instanceof Error ? err.message : ''
+    throw new Error(visibleOrFallback(raw, fallback))
+  }
   if (!r.ok) {
     onStatus?.(r.status)
     const parsed = await r.json().catch(() => null)
@@ -338,11 +344,16 @@ function HoldToSign({
   const [confirming, setConfirming] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const completedClickUntil = useRef(0)
+  const completedPointerPendingRelease = useRef(false)
+  const completedPointerId = useRef<number | null>(null)
+  const completedCleanupRef = useRef<(() => void) | null>(null)
+  const activePointerId = useRef<number | null>(null)
   const cancelDrainUntil = useRef(0)
   const cancelClickUntil = useRef(0)
   const settleUntil = useRef(0)
   const holdStartedAt = useRef(0)
   const pointerHold = useRef(false)
+  const inFlightRef = useRef(false)
   const readyRef = useRef(ready)
   const sendingRef = useRef(sending)
   const onCommitRef = useRef(onCommit)
@@ -362,111 +373,199 @@ function HoldToSign({
     }
   }
 
+  const clearCompletedPointerWatcher = useCallback(() => {
+    completedCleanupRef.current?.()
+    completedCleanupRef.current = null
+    completedPointerPendingRelease.current = false
+    completedPointerId.current = null
+  }, [])
+
+  const armCompletedPointerWatcher = useCallback((pointerId: number | null) => {
+    clearCompletedPointerWatcher()
+    completedPointerPendingRelease.current = true
+    completedPointerId.current = pointerId
+    const onPointerEnd = (ev: PointerEvent) => {
+      if (
+        completedPointerId.current !== null
+        && typeof ev.pointerId === 'number'
+        && ev.pointerId !== completedPointerId.current
+      ) {
+        return
+      }
+      clearCompletedPointerWatcher()
+      if (ev.type === 'pointercancel') {
+        completedClickUntil.current = 0
+        return
+      }
+      const btn = control.current
+      const isDisabled = !btn || btn.disabled || sendingRef.current || inFlightRef.current
+      if (isDisabled) {
+        // Order A: pointer lifted while button was disabled -> browser emits no click,
+        // so clear trailing-click suppression immediately for bare assistive clicks.
+        completedClickUntil.current = 0
+        return
+      }
+      // Order B: refusal re-enabled the button before finger lifted -> arm bounded
+      // trailing-click suppression at actual release time so compat click is drained.
+      const target = ev.target as Node | null
+      if (target && btn.contains(target)) {
+        completedClickUntil.current = Date.now() + CANCEL_DRAIN_MS
+      } else {
+        completedClickUntil.current = 0
+      }
+    }
+    window.addEventListener('pointerup', onPointerEnd, true)
+    window.addEventListener('pointercancel', onPointerEnd, true)
+    completedCleanupRef.current = () => {
+      window.removeEventListener('pointerup', onPointerEnd, true)
+      window.removeEventListener('pointercancel', onPointerEnd, true)
+    }
+  }, [clearCompletedPointerWatcher])
+
   const stop = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null
     pointerHold.current = false
+    activePointerId.current = null
     holdStartedAt.current = 0
     setHolding(false)
   }, [])
 
-  const abortHold = useCallback((clearCompletedClick: boolean, alwaysDrainClick: boolean) => {
+  const abortHold = useCallback((clearCompletedClick: boolean, alwaysDrain: boolean) => {
     const wasHolding = timer.current !== null
     const wasPointer = pointerHold.current
     const startedAt = holdStartedAt.current
     stop()
     if (wasHolding) {
       const now = Date.now()
-      if (wasPointer || alwaysDrainClick) {
+      const abortedMidHold = alwaysDrain
+        || (wasPointer && startedAt > 0 && now - startedAt >= ABORTED_HOLD_CLICK_MS)
+      if (abortedMidHold) {
         cancelDrainUntil.current = now + CANCEL_DRAIN_MS
-      }
-      if (alwaysDrainClick || (wasPointer && startedAt > 0 && now - startedAt >= ABORTED_HOLD_CLICK_MS)) {
         cancelClickUntil.current = now + CANCEL_DRAIN_MS
       }
     } else if (clearCompletedClick) {
+      clearCompletedPointerWatcher()
       completedClickUntil.current = 0
     }
-  }, [stop])
+  }, [stop, clearCompletedPointerWatcher])
 
   const cancelLeave = useCallback(() => abortHold(true, true), [abortHold])
   const cancelInterrupt = useCallback(() => abortHold(true, true), [abortHold])
-  const cancelBlur = useCallback(() => abortHold(!sendingRef.current, true), [abortHold])
+  const cancelBlur = useCallback(() => {
+    const canClearCompleted = !sendingRef.current
+      && !inFlightRef.current
+      && !completedPointerPendingRelease.current
+    abortHold(canClearCompleted, true)
+  }, [abortHold])
   const releasePointer = useCallback(() => abortHold(false, false), [abortHold])
 
-  useEffect(() => stop, [stop])
+  const focusControlOrRefusal = useCallback(() => {
+    const at = document.activeElement
+    if (at && at !== document.body && at !== stepRef.current) return
+    if (control.current && !control.current.disabled) {
+      control.current.focus()
+      return
+    }
+    const refusal = control.current?.closest('.escact')?.querySelector<HTMLElement>('p.refused[tabindex="-1"]')
+    refusal?.focus()
+  }, [])
+
+  useEffect(() => () => {
+    stop()
+    clearCompletedPointerWatcher()
+  }, [stop, clearCompletedPointerWatcher])
   useEffect(() => {
     if (!ready) {
-      stop()
-      setConfirming(false)
+      abortHold(false, true)
+      if (!sendingRef.current && !inFlightRef.current) setConfirming(false)
     }
-  }, [ready, stop])
+  }, [ready, abortHold])
   useEffect(() => {
     if (sending) stop()
   }, [sending, stop])
   useEffect(() => {
     if (lastDraft.current !== draftKey) {
       lastDraft.current = draftKey
-      stop()
-      setConfirming(false)
+      abortHold(false, true)
+      if (!sendingRef.current && !inFlightRef.current) setConfirming(false)
     }
-  }, [draftKey, stop])
+  }, [draftKey, abortHold])
   useEffect(() => {
     if (settleSignal > 0) {
-      stop()
-      setConfirming(false)
+      abortHold(false, true)
+      if (!sendingRef.current && !inFlightRef.current) setConfirming(false)
     }
-  }, [settleSignal, stop])
+  }, [settleSignal, abortHold])
   useEffect(() => { if (confirming) stepRef.current?.focus() }, [confirming])
   useEffect(() => {
     if (!returnFocusRef.current || confirming || sending) return
     returnFocusRef.current = false
-    const at = document.activeElement
-    if (!at || at === document.body || at === stepRef.current) {
-      control.current?.focus()
-    }
-  }, [confirming, sending])
+    focusControlOrRefusal()
+  }, [confirming, sending, focusControlOrRefusal])
 
-  const commit = () => {
+  const commit = async () => {
     const wasPointer = pointerHold.current
+    const pointerId = activePointerId.current
     stop()
-    if (!readyRef.current || sendingRef.current) return
-    if (wasPointer) completedClickUntil.current = Date.now() + CANCEL_DRAIN_MS
-    void onCommitRef.current()
+    if (!readyRef.current || sendingRef.current || inFlightRef.current) return
+    const at = document.activeElement
+    const hadFocus = at === control.current || !at || at === document.body
+    if (wasPointer) {
+      armCompletedPointerWatcher(pointerId)
+    }
+    inFlightRef.current = true
+    try {
+      await onCommitRef.current()
+    } finally {
+      inFlightRef.current = false
+      const nowAt = document.activeElement
+      const lostFocus = !nowAt || nowAt === document.body
+      if (hadFocus && lostFocus) {
+        returnFocusRef.current = true
+        if (!sendingRef.current) {
+          returnFocusRef.current = false
+          focusControlOrRefusal()
+        }
+      }
+    }
   }
 
-  function start(fromPointer: boolean) {
-    if (!readyRef.current || sendingRef.current || timer.current !== null) return
+  function start(fromPointer: boolean, pointerId: number | null = null) {
+    if (!readyRef.current || sendingRef.current || inFlightRef.current || timer.current !== null) return
     const now = Date.now()
-    if (fromPointer && (now < cancelDrainUntil.current || now < settleUntil.current)) return
+    if (now < cancelDrainUntil.current) return
+    if (fromPointer && now < settleUntil.current) return
+    clearCompletedPointerWatcher()
     completedClickUntil.current = 0
     pointerHold.current = fromPointer
+    activePointerId.current = fromPointer ? pointerId : null
     holdStartedAt.current = fromPointer ? now : 0
     setHolding(true)
     timer.current = setTimeout(commit, HOLD_MS)
   }
 
   function openStep() {
-    if (!ready || confirming || sending) return
+    if (!ready || confirming || sending || inFlightRef.current) return
     setConfirming(true)
   }
 
   function close(dismissed: boolean) {
+    if (sendingRef.current || inFlightRef.current) return
     if (dismissed) {
-      if (sendingRef.current) {
-        returnFocusRef.current = true
-      } else {
-        control.current?.focus()
-      }
+      control.current?.focus()
     }
     setConfirming(false)
   }
 
   async function confirm() {
-    if (!readyRef.current || sendingRef.current) return
+    if (!readyRef.current || sendingRef.current || inFlightRef.current) return
     const hadFocus = Boolean(stepRef.current?.contains(document.activeElement))
+    inFlightRef.current = true
     try {
       await onCommitRef.current()
     } finally {
+      inFlightRef.current = false
       const at = document.activeElement
       const stillHere = !at || at === document.body || Boolean(stepRef.current?.contains(at))
       returnFocusRef.current = hadFocus && stillHere
@@ -490,7 +589,7 @@ function HoldToSign({
         aria-describedby={describedBy}
         onPointerDown={(ev) => {
           if (ev.button !== 0 || ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return
-          start(true)
+          start(true, typeof ev.pointerId === 'number' ? ev.pointerId : null)
         }}
         onPointerUp={releasePointer}
         onPointerLeave={cancelLeave}
@@ -499,6 +598,11 @@ function HoldToSign({
         onClick={(ev) => {
           if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return
           const now = Date.now()
+          if (completedPointerPendingRelease.current) {
+            clearCompletedPointerWatcher()
+            completedClickUntil.current = 0
+            return
+          }
           if (now < completedClickUntil.current) {
             completedClickUntil.current = 0
             return
@@ -516,14 +620,18 @@ function HoldToSign({
           }
           if (
             ev.key === ' '
-            && !ev.repeat
             && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey
           ) {
             ev.preventDefault()
-            start(false)
+            if (!ev.repeat) start(false)
           }
         }}
-        onKeyUp={(ev) => { if (ev.key === ' ') stop() }}
+        onKeyUp={(ev) => {
+          if (ev.key === ' ') {
+            ev.preventDefault()
+            abortHold(false, true)
+          }
+        }}
         onBlur={cancelBlur}
       >
         {label}
@@ -540,11 +648,14 @@ function HoldToSign({
           ref={stepRef}
           className="confirmstep"
           onKeyDown={(ev) => {
-            if (ev.key === 'Escape') { ev.preventDefault(); close(true) }
+            if (ev.key === 'Escape') {
+              ev.preventDefault()
+              if (!sendingRef.current && !inFlightRef.current) close(true)
+            }
           }}
           onBlur={(ev) => {
+            if (sendingRef.current || inFlightRef.current) return
             const next = ev.relatedTarget as Node | null
-            if (sendingRef.current && !next) return
             if (!next || !stepRef.current?.contains(next)) close(false)
           }}
         >
@@ -561,7 +672,12 @@ function HoldToSign({
           >
             {CONFIRM(label)}
           </button>{' '}
-          <button type="button" className="quiet" onClick={() => { close(true) }}>
+          <button
+            type="button"
+            className="quiet"
+            disabled={sending}
+            onClick={() => { if (!sendingRef.current && !inFlightRef.current) close(true) }}
+          >
             {CANCEL}
           </button>
         </div>
@@ -601,7 +717,7 @@ function AnswerAct({
   const ids = appealIds(a.appeal_id)
   const needsPolicy = outcome === 'record_expired'
   const needsCards = !anchored && !needsPolicy
-  const [keepPolicySlot, setKeepPolicySlot] = useState(() => anchored && needsPolicy)
+  const [keepPolicySlot, setKeepPolicySlot] = useState(() => needsPolicy)
   const [settleSignal, setSettleSignal] = useState(0)
   const prevOutcomeRef = useRef(outcome)
   const prevSendingRef = useRef(sending)
@@ -609,20 +725,23 @@ function AnswerAct({
   if (prevOutcomeRef.current !== outcome) {
     const prev = prevOutcomeRef.current
     prevOutcomeRef.current = outcome
-    if (prev === 'record_expired' && outcome !== '' && outcome !== 'record_expired') {
+    if (
+      (prev === 'record_expired' && outcome !== '' && outcome !== 'record_expired')
+      || (keepPolicySlot && outcome !== '' && outcome !== 'record_expired')
+    ) {
       crossMountSettleRef.current += 1
     }
   }
   const effectiveSettleSignal = settleSignal + crossMountSettleRef.current
   useEffect(() => {
-    if (anchored && needsPolicy) {
+    if (needsPolicy) {
       setKeepPolicySlot(true)
-    } else if (prevSendingRef.current && !sending && outcome === '') {
+    } else if (outcome === '' && (sending || prevSendingRef.current)) {
       setKeepPolicySlot(false)
     }
     prevSendingRef.current = sending
-  }, [anchored, needsPolicy, outcome, sending])
-  const showPolicySlot = needsPolicy || (anchored && keepPolicySlot && outcome !== '')
+  }, [needsPolicy, outcome, sending])
+  const showPolicySlot = needsPolicy || (anchored && keepPolicySlot)
   const ready = hasVisibleCharacter(reason)
     && Boolean(outcome)
     && (!needsPolicy || hasVisibleCharacter(policy))
@@ -649,7 +768,7 @@ function AnswerAct({
       onClearSibling()
       onActed(a.appeal_id, `Answer recorded for appeal ${a.appeal_id}.`)
     } catch (err) {
-      const msg = (err as Error).message
+      const msg = visibleOrFallback(err instanceof Error ? err.message : '', 'the appeal answer was refused')
       const authEpoch = authEpochOf(err)
       setRefused(msg, authEpoch)
       if (status === 403 || status === 404 || status === 409) {
@@ -683,13 +802,17 @@ function AnswerAct({
           const prev = outcome
           setRefused(null)
           onEdit()
-          if (anchored && (prev === 'record_expired' || next === 'record_expired')) {
+          const willKeepPolicy = keepPolicySlot || prev === 'record_expired' || next === 'record_expired'
+          if (willKeepPolicy) {
             setKeepPolicySlot(true)
           }
           if (next !== 'record_expired' && policy !== '') {
             setPolicy('')
           }
-          if (prev === 'record_expired' && next !== 'record_expired') {
+          if (
+            (prev === 'record_expired' && next !== 'record_expired')
+            || (willKeepPolicy && next !== '' && next !== 'record_expired' && next !== prev)
+          ) {
             setSettleSignal((n) => n + 1)
           }
           prevOutcomeRef.current = next
@@ -823,7 +946,7 @@ function TakeOverAct({
       onClearSibling()
       onActed(a.appeal_id, `Took over appeal ${a.appeal_id}.`)
     } catch (err) {
-      const msg = (err as Error).message
+      const msg = visibleOrFallback(err instanceof Error ? err.message : '', 'taking this appeal over was refused')
       const authEpoch = authEpochOf(err)
       setRefused(msg, authEpoch)
       if (status === 403 || status === 404 || status === 409) {
