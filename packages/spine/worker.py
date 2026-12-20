@@ -434,160 +434,168 @@ def _is_mock_obj(obj: object) -> bool:
     return issubclass(type(obj), _NonCallableMock)
 
 
+def _is_genuinely_absent_attr(
+    obj: object, attr_name: str, exc: AttributeError,
+) -> bool:
+    """True iff `exc` came from a plain missing attribute on `obj` (no Python
+    descriptor/lookup frame in `exc.__traceback__.tb_next`, and `attr_name` is
+    not declared on `type(obj)` via `_TYPE_DIR`)."""
+    tb = exc.__traceback__
+    if tb is not None and tb.tb_next is not None:
+        return False
+    return attr_name not in _TYPE_DIR(type(obj))
+
+
 def _read_attr_closed(obj: object):
     try:
         return obj.closed
     except AttributeError as exc:
-        tb = exc.__traceback__
-        if tb is not None and tb.tb_next is not None:
-            raise
-        if "closed" in _TYPE_DIR(type(obj)):
-            raise
-        return _UNSET
+        if _is_genuinely_absent_attr(obj, "closed", exc):
+            return _UNSET
+        raise
 
 
 def _read_attr_broken(obj: object):
     try:
         return obj.broken
     except AttributeError as exc:
-        tb = exc.__traceback__
-        if tb is not None and tb.tb_next is not None:
-            raise
-        if "broken" in _TYPE_DIR(type(obj)):
-            raise
-        return _UNSET
+        if _is_genuinely_absent_attr(obj, "broken", exc):
+            return _UNSET
+        raise
 
 
 def _read_attr_info(obj: object):
     try:
         return obj.info
     except AttributeError as exc:
-        tb = exc.__traceback__
-        if tb is not None and tb.tb_next is not None:
-            raise
-        if "info" in _TYPE_DIR(type(obj)):
-            raise
-        return _UNSET
+        if _is_genuinely_absent_attr(obj, "info", exc):
+            return _UNSET
+        raise
 
 
 def _read_attr_transaction_status(obj: object):
     try:
         return obj.transaction_status
     except AttributeError as exc:
-        tb = exc.__traceback__
-        if tb is not None and tb.tb_next is not None:
-            raise
-        if "transaction_status" in _TYPE_DIR(type(obj)):
-            raise
-        return _UNSET
+        if _is_genuinely_absent_attr(obj, "transaction_status", exc):
+            return _UNSET
+        raise
 
 
 def _read_attr_autocommit(obj: object):
     try:
         return obj.autocommit
     except AttributeError as exc:
-        tb = exc.__traceback__
-        if tb is not None and tb.tb_next is not None:
-            raise
-        if "autocommit" in _TYPE_DIR(type(obj)):
-            raise
-        return _UNSET
+        if _is_genuinely_absent_attr(obj, "autocommit", exc):
+            return _UNSET
+        raise
 
 
 def _read_attr_transaction(obj: object):
     try:
         return obj.transaction
     except AttributeError as exc:
-        tb = exc.__traceback__
-        if tb is not None and tb.tb_next is not None:
-            raise
-        if "transaction" in _TYPE_DIR(type(obj)):
-            raise
-        return _UNSET
+        if _is_genuinely_absent_attr(obj, "transaction", exc):
+            return _UNSET
+        raise
 
 
 def _read_attr_clock(obj: object):
     try:
         return obj.clock
     except AttributeError as exc:
-        tb = exc.__traceback__
-        if tb is not None and tb.tb_next is not None:
-            raise
-        if "clock" in _TYPE_DIR(type(obj)):
-            raise
-        return _UNSET
+        if _is_genuinely_absent_attr(obj, "clock", exc):
+            return _UNSET
+        raise
 
 
 def _read_attr_call(obj: object):
     try:
         return obj.call
     except AttributeError as exc:
-        tb = exc.__traceback__
-        if tb is not None and tb.tb_next is not None:
-            raise
-        if "call" in _TYPE_DIR(type(obj)):
-            raise
-        return _UNSET
+        if _is_genuinely_absent_attr(obj, "call", exc):
+            return _UNSET
+        raise
 
 
 def _read_attr_prompts_for(obj: object):
     try:
         return obj.prompts_for
     except AttributeError as exc:
-        tb = exc.__traceback__
-        if tb is not None and tb.tb_next is not None:
-            raise
-        if "prompts_for" in _TYPE_DIR(type(obj)):
-            raise
-        return _UNSET
+        if _is_genuinely_absent_attr(obj, "prompts_for", exc):
+            return _UNSET
+        raise
 
 
 def _read_attr_model_for(obj: object):
     try:
         return obj.model_for
     except AttributeError as exc:
-        tb = exc.__traceback__
-        if tb is not None and tb.tb_next is not None:
-            raise
-        if "model_for" in _TYPE_DIR(type(obj)):
-            raise
-        return _UNSET
+        if _is_genuinely_absent_attr(obj, "model_for", exc):
+            return _UNSET
+        raise
 
 
 def _read_attr_window_at(obj: object):
     try:
         return obj.window_at
     except AttributeError as exc:
-        tb = exc.__traceback__
-        if tb is not None and tb.tb_next is not None:
-            raise
-        if "window_at" in _TYPE_DIR(type(obj)):
-            raise
-        return _UNSET
+        if _is_genuinely_absent_attr(obj, "window_at", exc):
+            return _UNSET
+        raise
 
 
 def _read_attr_taxonomy_release(obj: object):
     try:
         return obj.taxonomy_release
     except AttributeError as exc:
-        tb = exc.__traceback__
-        if tb is not None and tb.tb_next is not None:
-            raise
-        if "taxonomy_release" in _TYPE_DIR(type(obj)):
-            raise
-        return _UNSET
+        if _is_genuinely_absent_attr(obj, "taxonomy_release", exc):
+            return _UNSET
+        raise
 
 
 def _read_attr_suppressed_duplicates(obj: object):
     try:
         return obj.suppressed_duplicates
     except AttributeError as exc:
-        tb = exc.__traceback__
-        if tb is not None and tb.tb_next is not None:
-            raise
-        if "suppressed_duplicates" in _TYPE_DIR(type(obj)):
-            raise
-        return _UNSET
+        if _is_genuinely_absent_attr(obj, "suppressed_duplicates", exc):
+            return _UNSET
+        raise
+
+
+def _inspect_conn_snapshot(conn) -> tuple[bool, bool, object]:
+    """Read `closed`, `broken`, `info`, and `transaction_status` ONCE and
+    return `(is_dead, conn_is_mock, tx_status)` fail-closed (#3475, #3689,
+    #3303)."""
+    if conn is None:
+        return True, False, _UNSET
+    conn_is_mock = _is_mock_obj(conn)
+    try:
+        closed = _read_attr_closed(conn)
+        if closed is not _UNSET and closed is not False:
+            if not (conn_is_mock and _is_mock_obj(closed)):
+                return True, conn_is_mock, _UNSET
+        broken = _read_attr_broken(conn)
+        if broken is not _UNSET and broken is not False:
+            if not (conn_is_mock and _is_mock_obj(broken)):
+                return True, conn_is_mock, _UNSET
+        info = _read_attr_info(conn)
+        if info is _UNSET:
+            return False, conn_is_mock, _UNSET
+        if info is None:
+            return True, conn_is_mock, _UNSET
+        tx_status = _read_attr_transaction_status(info)
+        if tx_status is _UNSET:
+            return True, conn_is_mock, _UNSET
+        if conn_is_mock and _is_mock_obj(tx_status):
+            return False, conn_is_mock, _UNSET
+        if type(tx_status) is _PgTransactionStatus and (
+            tx_status is _TX_IDLE or tx_status is _TX_INTRANS
+        ):
+            return False, conn_is_mock, tx_status
+        return True, conn_is_mock, _UNSET
+    except Exception:  # noqa: BLE001 — unreadable connection fails closed
+        return True, conn_is_mock, _UNSET
 
 
 def _conn_is_dead(conn) -> bool:
@@ -597,35 +605,7 @@ def _conn_is_dead(conn) -> bool:
     exact `False` (allowing mock leaves ONLY on genuine `NonCallableMock`
     connections), or `info` is present and `info.transaction_status` is not
     exact `IDLE`/`INTRANS` (#3475, #3689)."""
-    if conn is None:
-        return True
-    conn_is_mock = _is_mock_obj(conn)
-    try:
-        closed = _read_attr_closed(conn)
-        if closed is not _UNSET and closed is not False:
-            if not (conn_is_mock and _is_mock_obj(closed)):
-                return True
-        broken = _read_attr_broken(conn)
-        if broken is not _UNSET and broken is not False:
-            if not (conn_is_mock and _is_mock_obj(broken)):
-                return True
-        info = _read_attr_info(conn)
-        if info is _UNSET:
-            return False
-        if info is None:
-            return True
-        tx_status = _read_attr_transaction_status(info)
-        if tx_status is _UNSET:
-            return True
-        if conn_is_mock and _is_mock_obj(tx_status):
-            return False
-        if type(tx_status) is _PgTransactionStatus and (
-            tx_status is _TX_IDLE or tx_status is _TX_INTRANS
-        ):
-            return False
-        return True
-    except Exception:  # noqa: BLE001 — unreadable connection fails closed
-        return True
+    return _inspect_conn_snapshot(conn)[0]
 
 
 def _find_fatal_world_error(
@@ -677,26 +657,26 @@ def _read_only_tx_if_idle(conn):
     ONLY` when `conn` is a psycopg3 `autocommit=False, IDLE` connection so
     bare-cursor reads never leak an open `IDLE -> INTRANS` transaction (#3303).
 
-    Dead/broken/unreadable connections fail closed with `RuntimeError`.
-    `autocommit=True`, caller-owned `INTRANS`, minimal stubs without `.info`,
-    and unconfigured `NonCallableMock` connections yield directly.
+    Uses single-read `_inspect_conn_snapshot(conn)` so `closed`/`broken`/
+    `info`/`transaction_status` are read ONCE. Dead/broken/unreadable
+    connections fail closed with `RuntimeError`. `autocommit=True`,
+    caller-owned `INTRANS`, minimal stubs without `.info`, and unconfigured
+    `NonCallableMock` connections yield directly.
     """
-    if _conn_is_dead(conn):
+    is_dead, conn_is_mock, tx_status = _inspect_conn_snapshot(conn)
+    if is_dead:
         raise RuntimeError(
             "worker read refused: connection is closed, broken, or in an "
             "invalid transaction state"
         )
-    conn_is_mock = _is_mock_obj(conn)
-    info = _read_attr_info(conn)
-    if info is _UNSET:
-        yield
-        return
-    tx_status = _read_attr_transaction_status(info)
-    if conn_is_mock and _is_mock_obj(tx_status):
-        yield
-        return
     if tx_status is _TX_IDLE:
-        autocommit = _read_attr_autocommit(conn)
+        try:
+            autocommit = _read_attr_autocommit(conn)
+        except Exception as exc:  # noqa: BLE001
+            raise RuntimeError(
+                "worker read refused: IDLE connection autocommit flag could "
+                f"not be read ({type(exc).__name__})"
+            ) from exc
         if conn_is_mock and _is_mock_obj(autocommit):
             yield
             return
@@ -706,8 +686,14 @@ def _read_only_tx_if_idle(conn):
                 "missing or invalid"
             )
         if autocommit is False:
-            tx_factory = _read_attr_transaction(conn)
-            if not callable(tx_factory):
+            try:
+                tx_factory = _read_attr_transaction(conn)
+            except Exception as exc:  # noqa: BLE001
+                raise RuntimeError(
+                    "worker read refused: IDLE autocommit=False connection "
+                    f"transaction attribute could not be read ({type(exc).__name__})"
+                ) from exc
+            if tx_factory is _UNSET or not callable(tx_factory):
                 raise RuntimeError(
                     "worker read refused: IDLE autocommit=False connection "
                     "does not support conn.transaction()"
@@ -772,19 +758,23 @@ def _validate_aware_clock(
     and lies strictly within `(-24h, +24h)` without overflowing UTC bounds
     (#3300).
 
-    Exact built-in `datetime` with exact built-in `timezone` is immutable and
-    range-verified, so its object identity is preserved for existing clock
-    witnesses. Any custom `tzinfo` (`FlipTz`) or `datetime` subclass
-    (`FalsyDatetime`) is snapshotted once into a fresh plain UTC `datetime`.
+    Uses strict `issubclass(type(value), datetime)` and C-level `datetime`
+    field descriptors so `@property __class__ -> datetime` and hostile
+    subclass field properties cannot bypass validation. Exact built-in
+    `datetime` with exact built-in `timezone` is immutable and range-verified,
+    so its object identity is preserved for existing clock witnesses. Any
+    custom `tzinfo` (`FlipTz`) or `datetime` subclass (`FalsyDatetime`) is
+    snapshotted once into a fresh plain UTC `datetime`.
     """
-    if not isinstance(value, _DATETIME_CLS):
+    value_type = type(value)
+    if not issubclass(value_type, _DATETIME_CLS):
         raise ValueError(
             message
             or f"{field} must be a timezone-aware datetime "
-               f"(got {type(value).__name__})"
+               f"(got {value_type.__name__})"
         )
     try:
-        tz = value.tzinfo
+        tz = _DATETIME_CLS.tzinfo.__get__(value, value_type)
     except Exception as exc:  # noqa: BLE001
         raise ValueError(
             message or f"{field} tzinfo could not be read ({type(exc).__name__})"
@@ -805,24 +795,33 @@ def _validate_aware_clock(
             message or f"{field} must carry a valid UTC offset within (-24h, +24h)"
         )
     try:
+        year = _DATETIME_CLS.year.__get__(value, value_type)
+        month = _DATETIME_CLS.month.__get__(value, value_type)
+        day = _DATETIME_CLS.day.__get__(value, value_type)
+        hour = _DATETIME_CLS.hour.__get__(value, value_type)
+        minute = _DATETIME_CLS.minute.__get__(value, value_type)
+        second = _DATETIME_CLS.second.__get__(value, value_type)
+        microsecond = _DATETIME_CLS.microsecond.__get__(value, value_type)
+        fold = _DATETIME_CLS.fold.__get__(value, value_type)
         utc_dt = (
             _DATETIME_CLS(
-                value.year,
-                value.month,
-                value.day,
-                value.hour,
-                value.minute,
-                value.second,
-                value.microsecond,
+                year,
+                month,
+                day,
+                hour,
+                minute,
+                second,
+                microsecond,
                 tzinfo=timezone.utc,
+                fold=fold,
             )
             - offset
         )
-    except (OverflowError, TypeError, ValueError) as exc:
+    except Exception as exc:  # noqa: BLE001
         raise ValueError(
             f"{field} exceeds UTC datetime bounds ({type(exc).__name__})"
         ) from exc
-    if type(value) is _DATETIME_CLS and type(tz) is timezone:
+    if value_type is _DATETIME_CLS and type(tz) is timezone:
         return value
     return utc_dt
 
@@ -1180,7 +1179,8 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
             failures.append({"card_id": card_id,
                              "error": f"recover: {type(exc).__name__}: {exc}"})
             continue
-        graph_release = graph_release_in_force(conn)
+        with _read_only_tx_if_idle(conn):
+            graph_release = graph_release_in_force(conn)
         try:
             walked = understand_and_route(
                 conn, tenant_id=tenant_id, card_id=card_id,
@@ -1592,12 +1592,12 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     se_batch = prioritize_pending_dispatches(
         conn, tenant_id=tenant_id, now=send_clock)
     raw_suppressed = _read_attr_suppressed_duplicates(se_batch)
-    suppressed_dup_ids = {
-        it.outbox_id.lower()
-        for it in (() if raw_suppressed is _UNSET or raw_suppressed is None
-                   else raw_suppressed)
-        if type(it.outbox_id) is str
-    }
+    suppressed_dup_ids: set[str] = set()
+    if raw_suppressed is not _UNSET and raw_suppressed is not None:
+        for it in raw_suppressed:
+            oid = it.outbox_id
+            if type(oid) is str:
+                suppressed_dup_ids.add(oid.lower())
     if se_batch.mode_applied:
         scheduled_ids: list[str] = []
         scheduled_set_lower: set[str] = set()
@@ -1609,11 +1609,11 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                         and oid_lower not in suppressed_dup_ids):
                     scheduled_set_lower.add(oid_lower)
                     scheduled_ids.append(oid)
-        deferred_ids_lower = {
-            it.outbox_id.lower()
-            for it in se_batch.deferred_ordinary
-            if type(it.outbox_id) is str
-        }
+        deferred_ids_lower: set[str] = set()
+        for it in se_batch.deferred_ordinary:
+            oid = it.outbox_id
+            if type(oid) is str:
+                deferred_ids_lower.add(oid.lower())
         # Keep any orphan/malformed pending outbox item behind scheduled rows
         # so the fence still refuses it honestly instead of hiding it, while
         # excluding deferred ordinary rows and suppressed duplicate outbox rows
@@ -3784,7 +3784,7 @@ def assemble_signer(env=os.environ):
     `main`, which hands them to the terminal: one read, one authority, for
     the anchor and the verdict alike.
     """
-    if not isinstance(env, Mapping):
+    if not issubclass(type(env), Mapping):
         raise SystemExit(
             "worker: assemble_signer env must be a mapping "
             f"(got {type(env).__name__}) — a worker told to anchor refuses "
@@ -3863,14 +3863,18 @@ def assemble_signer(env=os.environ):
         return token
 
     sign.pin = pin
+    failure: str | None = None
     try:
         sign(make_query(hashlib.sha256(b"boot").digest()))
-        failure = None
     except ValueError as exc:  # `sign`'s own refusal, its own sentence
-        failure = str(exc)
+        try:
+            msg = str(exc)
+        except Exception:  # noqa: BLE001
+            msg = ""
+        failure = msg if msg else type(exc).__name__
     except Exception as exc:  # noqa: BLE001 — class only, never openssl's bytes
         failure = type(exc).__name__
-    if failure:
+    if failure is not None:
         raise SystemExit(
             f"worker: SPINE_LOCAL_TSA_DIR names {named}, whose trial sign "
             f"failed ({failure}; the pin is {ca!r}) — a worker told to anchor "

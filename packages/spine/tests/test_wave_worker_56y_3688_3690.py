@@ -1069,5 +1069,526 @@ class TestIssue3303IdleToIntransLeakPrevention(unittest.TestCase):
         self.assertEqual(conn_tx.tx_entries, [])
 
 
+class _HideDirMeta(type):
+    __hash__ = type.__hash__
+
+    def __dir__(cls):
+        return []
+
+
+class _BoomDirMeta(type):
+    __hash__ = type.__hash__
+
+    def __dir__(cls):
+        raise RuntimeError("hostile metaclass __dir__")
+
+
+class _SpoofMockClass:
+    """Non-mock connection spoofing `@property __class__ -> MagicMock` (M01)."""
+
+    def __init__(self, *, closed=False, broken=False, info=None, has_info=False):
+        self.closed = closed
+        self.broken = broken
+        if has_info:
+            self.info = info
+
+    @property
+    def __class__(self):
+        return mock.MagicMock
+
+
+class _SpoofNonCallableMockClass:
+    def __init__(self, *, closed=False, broken=False):
+        self.closed = closed
+        self.broken = broken
+
+    @property
+    def __class__(self):
+        return mock.NonCallableMock
+
+
+class _SpoofDatetimeClass:
+    """Non-datetime object spoofing `@property __class__ -> datetime` (P1-4)."""
+
+    tzinfo = timezone.utc
+
+    def utcoffset(self):
+        return timedelta(0)
+
+    @property
+    def __class__(self):
+        return datetime
+
+
+class _SpoofDictEnv:
+    """Non-Mapping object WITH `.get()` spoofing `@property __class__ -> dict` (P2-2, M56)."""
+
+    def get(self, key, default=None):
+        return None
+
+    @property
+    def __class__(self):
+        return dict
+
+
+class _PlainEnvWithGet:
+    """Non-Mapping object WITH `.get()` (M56)."""
+
+    def get(self, key, default=None):
+        return None
+
+
+class _TimedeltaSub(timedelta):
+    pass
+
+
+class _CustomOffsetTz(tzinfo):
+    def __init__(self, offset):
+        self._offset = offset
+
+    def utcoffset(self, dt):
+        return self._offset
+
+    def dst(self, dt):
+        return timedelta(0)
+
+    def tzname(self, dt):
+        return "CUST"
+
+
+class _HostileFieldDatetime(datetime):
+    """Datetime subclass overriding calendar/tzinfo properties to explode if read via attribute lookup (P1-4)."""
+
+    @property
+    def tzinfo(self):
+        raise RuntimeError("hostile tzinfo property")
+
+    @property
+    def year(self):
+        raise RuntimeError("hostile year property")
+
+    @property
+    def month(self):
+        raise RuntimeError("hostile month property")
+
+    @property
+    def fold(self):
+        raise RuntimeError("hostile fold property")
+
+
+class _HostileValueError(ValueError):
+    def __str__(self):
+        raise RuntimeError("hostile ValueError.__str__")
+
+
+class _HidingExceptionGroup(BaseExceptionGroup):
+    @property
+    def exceptions(self):
+        return ()
+
+
+class _HidingCauseError(RuntimeError):
+    @property
+    def __cause__(self):
+        return None
+
+
+class _HidingContextError(RuntimeError):
+    @property
+    def __context__(self):
+        return None
+
+
+class TestAttackerR1CuresAndMutantKillers(unittest.TestCase):
+    """Red-first cures for Local Attacker 3d89df8c (4x [P1], 2x [P2], 29 mutants)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tsa = tempfile.mkdtemp(prefix="libration-w56y-r1-")
+        cls.addClassCleanup(shutil.rmtree, cls.tsa, True)
+        _generate_local_tsa(cls.tsa)
+        cls.ca = pathlib.Path(cls.tsa, "ca.crt").read_bytes()
+
+    def test_p1_1_assemble_signer_empty_and_hostile_value_error_raise_system_exit(self):
+        for exc_factory in (
+            lambda: ValueError(""),
+            lambda: _HostileValueError("hidden"),
+        ):
+            with self.subTest(exc=type(exc_factory()).__name__):
+                with mock.patch.object(
+                    worker, "local_tsa_signer",
+                    return_value=lambda _q, _f=exc_factory: (_ for _ in ()).throw(_f()),
+                ):
+                    with self.assertRaises(SystemExit) as ctx:
+                        worker.assemble_signer({"SPINE_LOCAL_TSA_DIR": self.tsa})
+                self.assertIn(type(exc_factory()).__name__, str(ctx.exception))
+
+    def test_p1_2_read_only_tx_if_idle_reads_conn_attrs_once_and_fails_closed(self):
+        # Single-read counter spy: closed, broken, info, transaction_status read ONCE each!
+        counts = {"closed": 0, "broken": 0, "info": 0, "tx": 0}
+
+        class _CountingInfo:
+            @property
+            def transaction_status(self):
+                counts["tx"] += 1
+                if counts["tx"] > 1:
+                    return TransactionStatus.INERROR
+                return TransactionStatus.IDLE
+
+        class _CountingConn:
+            autocommit = True
+
+            @property
+            def closed(self):
+                counts["closed"] += 1
+                return False
+
+            @property
+            def broken(self):
+                counts["broken"] += 1
+                return False
+
+            @property
+            def info(self):
+                counts["info"] += 1
+                return _CountingInfo()
+
+        with worker._read_only_tx_if_idle(_CountingConn()):
+            pass
+        self.assertEqual(counts, {"closed": 1, "broken": 1, "info": 1, "tx": 1})
+
+        # M29, M30, M32: dead conn, invalid/unreadable autocommit, non-callable/unreadable transaction -> RuntimeError
+        class _BadAutocommitProp:
+            closed = False
+            broken = False
+            info = SimpleNamespace(transaction_status=TransactionStatus.IDLE)
+
+            @property
+            def autocommit(self):
+                raise RuntimeError("autocommit boom")
+
+        class _UnsetAutocommitSlot:
+            __slots__ = ("closed", "broken", "info", "autocommit")
+
+            def __init__(self):
+                self.closed = False
+                self.broken = False
+                self.info = SimpleNamespace(transaction_status=TransactionStatus.IDLE)
+
+        class _BadTxProp:
+            closed = False
+            broken = False
+            autocommit = False
+            info = SimpleNamespace(transaction_status=TransactionStatus.IDLE)
+
+            @property
+            def transaction(self):
+                raise AttributeError("tx attr boom")
+
+        class _UnsetTxSlot:
+            __slots__ = ("closed", "broken", "info", "autocommit", "transaction")
+
+            def __init__(self):
+                self.closed = False
+                self.broken = False
+                self.autocommit = False
+                self.info = SimpleNamespace(transaction_status=TransactionStatus.IDLE)
+
+        bad_conns = [
+            ("none", None),
+            ("dead_inerror", _StatefulConn(tx_status=TransactionStatus.INERROR)),
+            ("autocommit_mock_nonmock", _StatefulConn(autocommit=mock.MagicMock())),
+            ("autocommit_int_1", _StatefulConn(autocommit=1)),
+            ("autocommit_none", _StatefulConn(autocommit=None)),
+            ("autocommit_missing", SimpleNamespace(closed=False, broken=False, info=SimpleNamespace(transaction_status=TransactionStatus.IDLE))),
+            ("autocommit_prop_boom", _BadAutocommitProp()),
+            ("autocommit_unset_slot", _UnsetAutocommitSlot()),
+            ("tx_noncallable", SimpleNamespace(closed=False, broken=False, autocommit=False, info=SimpleNamespace(transaction_status=TransactionStatus.IDLE), transaction="not-callable")),
+            ("tx_missing", SimpleNamespace(closed=False, broken=False, autocommit=False, info=SimpleNamespace(transaction_status=TransactionStatus.IDLE))),
+            ("tx_prop_boom", _BadTxProp()),
+            ("tx_unset_slot", _UnsetTxSlot()),
+        ]
+        for label, bad_conn in bad_conns:
+            with self.subTest(case=label):
+                with self.assertRaises(RuntimeError):
+                    with worker._read_only_tx_if_idle(bad_conn):
+                        pass
+
+    def test_p1_3_understand_wraps_graph_release_in_force_in_read_only_tx(self):
+        conn = _StatefulConn(autocommit=False, tx_status=TransactionStatus.IDLE)
+        observed_in_walk: list[TransactionStatus] = []
+
+        def _fake_graph_release(c):
+            with c.cursor() as cur:
+                cur.execute("SELECT release_id FROM spine.releases WHERE kind = 'graph'")
+            return "graph/v1"
+
+        def _fake_walk(c, **_kw):
+            observed_in_walk.append(c.info.transaction_status)
+            return {"route": "triage_review"}
+
+        with (
+            mock.patch(
+                "packages.spine.notify.serious_event.active_serious_event_mode",
+                return_value=None,
+            ),
+            mock.patch.object(worker, "_pending_cards", return_value=[(CARD_1, ["report:1"])]),
+            mock.patch.object(worker, "_recover_sealed_strand", return_value=False),
+            mock.patch.object(worker, "graph_release_in_force", side_effect=_fake_graph_release),
+            mock.patch.object(worker, "understand_and_route", side_effect=_fake_walk),
+        ):
+            rep = worker._understand(conn, tenant_id=T1, understanding=_valid_understanding(), now=NOW)
+        self.assertEqual(rep["understood"], 1)
+        self.assertEqual(observed_in_walk, [TransactionStatus.IDLE])
+        self.assertIs(conn.info.transaction_status, TransactionStatus.IDLE)
+        self.assertTrue(any("SET TRANSACTION READ ONLY" in sql for sql, _ in conn.sqls), conn.sqls)
+
+    def test_p1_4_and_m37_m38_validate_aware_clock_defeats_spoof_hostile_fields_and_bad_offsets(self):
+        # @property __class__ -> datetime spoofing defeated!
+        spoof_dt = _SpoofDatetimeClass()
+        self.assertTrue(isinstance(spoof_dt, datetime))  # proves spoof fools isinstance()
+        with self.assertRaises(ValueError):
+            worker.beat(_MinimalConn(), tenant_id=T1, send_clock=spoof_dt, now=NOW)
+        with self.assertRaises(ValueError):
+            worker.beat(_MinimalConn(), tenant_id=T1, now=spoof_dt)
+        with self.assertRaises(ValueError):
+            worker._dispatch(
+                _MinimalConn(), tenant_id=T1, adapter=SimpleNamespace(wire="fake"),
+                claimant="w-1", send_clock=spoof_dt,
+            )
+
+        # Hostile calendar/tzinfo properties on datetime subclass bypassed via C descriptors
+        hostile_dt = _HostileFieldDatetime(2026, 12, 20, 12, 0, 0, tzinfo=timezone.utc)
+        snap = worker._validate_aware_clock(hostile_dt, field="now")
+        self.assertIs(type(snap), datetime)
+        self.assertEqual(snap, datetime(2026, 12, 20, 12, 0, 0, tzinfo=timezone.utc))
+
+        # M37: timedelta subclass offset rejected
+        dt_td_sub = datetime(2026, 12, 20, 12, 0, tzinfo=_CustomOffsetTz(_TimedeltaSub(hours=1)))
+        with self.assertRaises(ValueError):
+            worker._validate_aware_clock(dt_td_sub, field="send_clock")
+
+        # M38: exact +24h and -24h boundary offsets rejected
+        for boundary in (timedelta(days=1), timedelta(days=-1)):
+            with self.subTest(boundary=boundary):
+                dt_edge = datetime(2026, 12, 20, 12, 0, tzinfo=_CustomOffsetTz(boundary))
+                with self.assertRaises(ValueError):
+                    worker._validate_aware_clock(dt_edge, field="send_clock")
+
+    def test_p2_1_and_m45_m48_m51_dispatch_single_read_and_case_variants(self):
+        # P2-1: outbox_id read ONCE per item in suppressed_duplicates and deferred_ordinary
+        class _SingleReadOutboxItem:
+            def __init__(self, oid: str):
+                self._oid = oid
+                self.reads = 0
+
+            @property
+            def outbox_id(self):
+                self.reads += 1
+                if self.reads > 1:
+                    raise RuntimeError("outbox_id read more than once!")
+                return self._oid
+
+        sup_item = _SingleReadOutboxItem(OUTBOX_3.lower())
+        def_item = _SingleReadOutboxItem(OUTBOX_2.lower())
+        sch_item = _SingleReadOutboxItem(OUTBOX_1.lower())
+        # M45/M48: _StrSubclass items must be ignored by exact `type(oid) is str`
+        sub_sup_item = SimpleNamespace(outbox_id=_StrSubclass(OUTBOX_4.lower()))
+        sub_def_item = SimpleNamespace(outbox_id=_StrSubclass(OUTBOX_4.lower()))
+
+        se_batch = SimpleNamespace(
+            mode_applied=True,
+            serious_event_mode_id=MODE_1,
+            scheduled=(sch_item,),
+            deferred_ordinary=(def_item, sub_def_item),
+            suppressed_duplicates=(sup_item, sub_sup_item),
+        )
+        sent: list[str] = []
+        with (
+            mock.patch.object(worker, "_enclosure"),
+            mock.patch.object(worker, "_arm_approved", return_value=0),
+            mock.patch.object(worker, "prioritize_pending_dispatches", return_value=se_batch),
+            # M49/M50/M51: _pending_items returns UPPERCASE/MIXED-CASE UUIDs!
+            mock.patch.object(
+                worker, "_pending_items",
+                return_value=[OUTBOX_1.upper(), OUTBOX_2.upper(), OUTBOX_3.upper(), OUTBOX_4.upper()],
+            ),
+            mock.patch.object(
+                worker, "run_send",
+                side_effect=lambda _c, *, outbox_id, **_kw: sent.append(outbox_id) or {"outbox_id": outbox_id},
+            ),
+            mock.patch.object(worker, "_resume_stranded", return_value={}),
+            mock.patch.object(worker, "mark_ambiguous", return_value=0),
+            mock.patch.object(worker, "reconcile_ambiguous", return_value={}),
+            mock.patch.object(worker, "release_deferred", return_value=[]),
+            mock.patch.object(worker.ride_back, "send_due", return_value={}),
+        ):
+            worker._dispatch(
+                _MinimalConn(), tenant_id=T1, adapter=SimpleNamespace(wire="fake"),
+                claimant="w-1", send_clock=NOW,
+            )
+        self.assertEqual(sup_item.reads, 1)
+        self.assertEqual(def_item.reads, 1)
+        self.assertEqual(sch_item.reads, 1)
+        # OUTBOX_1 scheduled once (uppercase pending deduped), OUTBOX_2 deferred (uppercase excluded),
+        # OUTBOX_3 suppressed (uppercase excluded), OUTBOX_4 NOT suppressed/deferred by _StrSubclass!
+        self.assertEqual([s.lower() for s in sent], [OUTBOX_1, OUTBOX_4])
+
+    def test_p2_2_and_m56_assemble_signer_rejects_non_mapping_and_spoofed_dict_with_get(self):
+        spoof_env = _SpoofDictEnv()
+        self.assertTrue(isinstance(spoof_env, dict))  # proves spoof fools isinstance(env, Mapping)
+        for bad_env in (spoof_env, _PlainEnvWithGet()):
+            with self.subTest(bad_env=type(bad_env).__name__):
+                with self.assertRaises(SystemExit):
+                    worker.assemble_signer(bad_env)
+
+    def test_m01_mock_class_spoofing_fails_closed(self):
+        self.assertTrue(worker._conn_is_dead(_SpoofMockClass(closed=mock.MagicMock(), broken=False)))
+        self.assertTrue(worker._conn_is_dead(_SpoofMockClass(closed=False, broken=mock.MagicMock())))
+        self.assertTrue(worker._conn_is_dead(_SpoofMockClass(
+            closed=False, broken=False,
+            info=SimpleNamespace(transaction_status=mock.MagicMock()), has_info=True,
+        )))
+        self.assertTrue(worker._conn_is_dead(_SpoofNonCallableMockClass(closed=mock.MagicMock())))
+
+    def test_m02_to_m14_isolated_slots_metaclass_dir_and_custom_getattr_readers(self):
+        # 1. Isolated unset __slots__ + _HideDirMeta (hiding dir on metaclass) for EVERY checked attr
+        class _SlotClosed(metaclass=_HideDirMeta):
+            __slots__ = ("closed",)
+
+        class _SlotBroken(metaclass=_HideDirMeta):
+            __slots__ = ("broken",)
+
+        class _SlotInfo(metaclass=_HideDirMeta):
+            __slots__ = ("info",)
+
+        class _SlotTx(metaclass=_HideDirMeta):
+            __slots__ = ("transaction_status",)
+
+        class _SlotClock(metaclass=_HideDirMeta):
+            __slots__ = ("clock",)
+
+        class _SlotSup(metaclass=_HideDirMeta):
+            __slots__ = ("suppressed_duplicates",)
+
+        self.assertTrue(worker._conn_is_dead(_SlotClosed()))
+        self.assertTrue(worker._conn_is_dead(_SlotBroken()))
+        self.assertTrue(worker._conn_is_dead(_SlotInfo()))
+        self.assertTrue(worker._conn_is_dead(SimpleNamespace(closed=False, broken=False, info=_SlotTx())))
+        with self.assertRaises(AttributeError):
+            worker._read_attr_clock(_SlotClock())
+        with self.assertRaises(AttributeError):
+            worker._read_attr_suppressed_duplicates(_SlotSup())
+
+        # 2. _BoomDirMeta with genuinely absent attrs must NOT crash (_TYPE_DIR bypasses metaclass __dir__)
+        class _AbsentBoomDir(metaclass=_BoomDirMeta):
+            pass
+
+        self.assertFalse(worker._conn_is_dead(_AbsentBoomDir()))
+        self.assertIs(worker._read_attr_clock(_AbsentBoomDir()), worker._UNSET)
+        self.assertIs(worker._read_attr_suppressed_duplicates(_AbsentBoomDir()), worker._UNSET)
+
+        # 3. Custom __getattr__ raising AttributeError fails closed on every reader
+        class _CustomGA:
+            def __getattr__(self, name):
+                raise AttributeError(f"boom:{name}")
+
+        self.assertTrue(worker._conn_is_dead(_CustomGA()))
+        with self.assertRaises(AttributeError):
+            worker._read_attr_clock(_CustomGA())
+        with self.assertRaises(AttributeError):
+            worker._read_attr_suppressed_duplicates(_CustomGA())
+
+    def test_m25_m26_m28_find_fatal_world_reads_c_descriptors_past_hiding_properties(self):
+        real_os = OSError("hidden fatal io")
+
+        # M25: ExceptionGroup subclass hiding .exceptions via @property
+        eg = _HidingExceptionGroup("hide-eg", [ValueError("v"), real_os])
+        self.assertEqual(eg.exceptions, ())
+        self.assertIs(worker._find_fatal_world_error(eg), real_os)
+
+        # M26: Exception subclass hiding __cause__ via @property
+        try:
+            raise _HidingCauseError("hide-cause") from real_os
+        except _HidingCauseError as err_cause:
+            self.assertIsNone(err_cause.__cause__)
+            self.assertIs(worker._find_fatal_world_error(err_cause), real_os)
+
+        # M28: Exception subclass hiding __context__ via @property
+        try:
+            try:
+                raise real_os
+            except OSError:
+                raise _HidingContextError("hide-ctx")
+        except _HidingContextError as err_ctx:
+            self.assertIsNone(err_ctx.__context__)
+            self.assertIs(worker._find_fatal_world_error(err_ctx), real_os)
+
+    def test_m58_terminal_rest_holds_executes_sql_inside_read_only_tx_leaving_idle(self):
+        def _handler(sql, _params):
+            if "FROM spine.cards WHERE tenant_id = %s AND base IN ('active', 'resolved_pending_proof')" in sql:
+                return [(CARD_1, "active")]
+            return []
+
+        conn = _StatefulConn(autocommit=False, tx_status=TransactionStatus.IDLE, query_handler=_handler)
+        observed_before_commit: list[TransactionStatus] = []
+
+        def _sql_rest_holds(cur, *, tenant_id, card_id):
+            cur.execute("SELECT 1 FROM spine.notices WHERE card_id = %s", (card_id,))
+            return []
+
+        def _fake_commit(c, *_a, **_kw):
+            observed_before_commit.append(c.info.transaction_status)
+
+        with (
+            mock.patch.object(worker, "complete_recalls", return_value=0),
+            mock.patch.object(worker.ride_back, "terminal_close_candidates", return_value={}),
+            mock.patch.object(worker, "rest_holds", side_effect=_sql_rest_holds),
+            mock.patch.object(worker, "commit_action", side_effect=_fake_commit),
+            mock.patch.object(
+                worker, "verify_export_for_terminal_seal",
+                return_value=(VerifyResult(True, None, "ok"), "b" * 64, set()),
+            ),
+            mock.patch.object(worker, "_seal", return_value={"sealed": 1}),
+        ):
+            out = worker._terminal(conn, tenant_id=T1, sign=lambda q: b"sig", trusted_ca_pem=self.ca)
+        self.assertEqual(out["resolved"], 1)
+        self.assertEqual(observed_before_commit, [TransactionStatus.IDLE, TransactionStatus.IDLE])
+        self.assertIs(conn.info.transaction_status, TransactionStatus.IDLE)
+
+    def test_m62_read_ingredients_model_none_exercises_route_and_price_inside_read_only_tx(self):
+        def _handler(sql, _params):
+            if "FROM spine.releases" in sql:
+                return [("issue-taxonomy/v0",)]
+            return []
+
+        conn = _StatefulConn(autocommit=False, tx_status=TransactionStatus.IDLE, query_handler=_handler)
+        route_obj = SimpleNamespace(provider="anthropic", model_id="fictional-m", model_version="v1")
+
+        def _fake_route(c, *, step=None):
+            with c.cursor() as cur:
+                cur.execute("SELECT 1 FROM spine.ai_model_routing")
+            return route_obj
+
+        def _fake_price(c, provider, model_id):
+            with c.cursor() as cur:
+                cur.execute("SELECT 1 FROM spine.ai_model_prices")
+            return (1, 1)
+
+        with (
+            mock.patch.dict(os.environ, {
+                "ANTHROPIC_API_KEY": "sk-fictional-test-key",
+                "SPINE_DATABASE_URL": FAKE_PG_URL,
+            }),
+            mock.patch.object(worker, "route_in_force", side_effect=_fake_route),
+            mock.patch.object(worker, "price_in_force", side_effect=_fake_price),
+        ):
+            gaps = worker.understanding_gaps(conn, model=None, window_at=lambda _n: "business_hours")
+        self.assertEqual(gaps, [])
+        self.assertIs(conn.info.transaction_status, TransactionStatus.IDLE)
+        self.assertEqual(len(conn.tx_entries), 1)
+        self.assertTrue(any("SET TRANSACTION READ ONLY" in sql for sql, _ in conn.sqls), conn.sqls)
+
+
 if __name__ == "__main__":
     unittest.main()
