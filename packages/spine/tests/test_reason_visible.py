@@ -240,7 +240,28 @@ const FORBIDDEN_GLOBAL_ALIAS_PROPS = new Set([
   'defaultView', 'ownerDocument', 'frames', 'parent', 'top',
   'contentWindow', 'contentDocument', 'opener',
 ])
-const ARRAY_ITER_METHODS = new Set(['map', 'flatMap', 'forEach', 'filter', 'find', 'some', 'every'])
+const ARRAY_ITER_METHODS = new Set(['map', 'flatMap', 'forEach', 'filter', 'find', 'findIndex', 'some', 'every'])
+const ARRAY_REDUCE_METHODS = new Set(['reduce', 'reduceRight'])
+const COERCING_BINARY_OPS = new Set([
+  ts.SyntaxKind.PlusToken, ts.SyntaxKind.MinusToken, ts.SyntaxKind.AsteriskToken,
+  ts.SyntaxKind.SlashToken, ts.SyntaxKind.PercentToken, ts.SyntaxKind.AsteriskAsteriskToken,
+  ts.SyntaxKind.LessThanToken, ts.SyntaxKind.LessThanEqualsToken,
+  ts.SyntaxKind.GreaterThanToken, ts.SyntaxKind.GreaterThanEqualsToken,
+  ts.SyntaxKind.EqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsToken,
+  ts.SyntaxKind.AmpersandToken, ts.SyntaxKind.BarToken, ts.SyntaxKind.CaretToken,
+  ts.SyntaxKind.LessThanLessThanToken, ts.SyntaxKind.GreaterThanGreaterThanToken,
+  ts.SyntaxKind.GreaterThanGreaterThanGreaterThanToken,
+  ts.SyntaxKind.InKeyword, ts.SyntaxKind.InstanceOfKeyword,
+  ts.SyntaxKind.PlusEqualsToken, ts.SyntaxKind.MinusEqualsToken,
+  ts.SyntaxKind.AsteriskEqualsToken, ts.SyntaxKind.SlashEqualsToken,
+  ts.SyntaxKind.PercentEqualsToken, ts.SyntaxKind.AsteriskAsteriskEqualsToken,
+  ts.SyntaxKind.AmpersandEqualsToken, ts.SyntaxKind.BarEqualsToken, ts.SyntaxKind.CaretEqualsToken,
+  ts.SyntaxKind.LessThanLessThanEqualsToken, ts.SyntaxKind.GreaterThanGreaterThanEqualsToken,
+  ts.SyntaxKind.GreaterThanGreaterThanGreaterThanEqualsToken,
+])
+const COERCING_PREFIX_OPS = new Set([
+  ts.SyntaxKind.PlusToken, ts.SyntaxKind.MinusToken, ts.SyntaxKind.TildeToken,
+])
 const SAFE_SESSION_HOOKS = new Set([
   'useAct', 'useActed', 'useConsoleRead', 'useDraft',
   'useInFlight', 'useRefusal', 'useSeatFlag', 'useSeatSession',
@@ -1039,7 +1060,148 @@ function hasDisabledWriteTarget(target) {
   return false
 }
 
-function findFileReasonPayloadFns(source, symbolAt, refSymbol) {
+function isReasonPropertyWrite(node) {
+  if (!ts.isBinaryExpression(node) || !isAssignmentOperator(node.operatorToken.kind)) return false
+  const lhs = unwrapExpr(node.left)
+  if (!lhs) return false
+  if (ts.isPropertyAccessExpression(lhs) && lhs.name.text === 'reason') return true
+  if (ts.isElementAccessExpression(lhs) && literalStringValue(lhs.argumentExpression) === 'reason') return true
+  return false
+}
+
+function isPlainObjectLiteralTree(expr) {
+  expr = unwrapExpr(expr)
+  if (!expr) return false
+  if (ts.isObjectLiteralExpression(expr)) {
+    return !expr.properties.some(p =>
+      ts.isSpreadAssignment(p) || ts.isGetAccessorDeclaration(p)
+      || ts.isSetAccessorDeclaration(p) || ts.isMethodDeclaration(p))
+  }
+  if (ts.isConditionalExpression(expr)) {
+    return isPlainObjectLiteralTree(expr.whenTrue) && isPlainObjectLiteralTree(expr.whenFalse)
+  }
+  return false
+}
+
+function isInnerTransportParam(arg, compNode, refSymbol) {
+  // Allow `fetch(url, { body: JSON.stringify(body) })` inside a non-act outer
+  // shell's transport helper like `RecordRequests.tsx::act = async (url, body) => ...`,
+  // ONLY when `body` is a parameter of a nested function (never a component
+  // prop) and that nested helper is never called directly inside `compNode`.
+  arg = unwrapExpr(arg)
+  if (!arg || !ts.isIdentifier(arg)) return false
+  const sym = refSymbol(arg)
+  if (!sym || sym.declarations?.length !== 1 || !ts.isParameter(sym.declarations[0])) return false
+  const fnNode = sym.declarations[0].parent
+  if (!fnNode || fnNode === compNode || !ts.isFunctionLike(fnNode)) return false
+  if (fnNode.getStart() < compNode.getStart() || fnNode.end > compNode.end) return false
+  let fnSym = null
+  if (ts.isFunctionDeclaration(fnNode) && fnNode.name) {
+    fnSym = refSymbol(fnNode.name)
+  } else if (fnNode.parent && ts.isVariableDeclaration(fnNode.parent) && ts.isIdentifier(fnNode.parent.name)) {
+    fnSym = refSymbol(fnNode.parent.name)
+  } else if (fnNode.parent && ts.isCallExpression(fnNode.parent)
+      && fnNode.parent.parent && ts.isVariableDeclaration(fnNode.parent.parent)
+      && ts.isIdentifier(fnNode.parent.parent.name)) {
+    fnSym = refSymbol(fnNode.parent.parent.name)
+  }
+  if (!fnSym) return false
+  let calledInside = false
+  visitValue(compNode.body, n => {
+    if (calledInside) return false
+    if (ts.isCallExpression(n) && receiverRootSymbol(n.expression, refSymbol) === fnSym) {
+      calledInside = true; return false
+    }
+  }, false)
+  return !calledInside
+}
+
+function isAllowedPayloadArg(arg, { compNode, allowParam, allowInnerTransportParam, refSymbol, fileAssigned }) {
+  arg = unwrapExpr(arg)
+  if (!arg) return false
+  if (isPlainObjectLiteralTree(arg)) return true
+  if (ts.isIdentifier(arg)) {
+    const sym = refSymbol(arg)
+    if (!sym) return false
+    if (allowParam && sym.declarations?.some(d => ts.isParameter(d))) return true
+    if (allowInnerTransportParam && compNode && isInnerTransportParam(arg, compNode, refSymbol)) return true
+    if (fileAssigned.has(sym) || sym.declarations?.length !== 1) return false
+    const decl = sym.declarations[0]
+    if (!ts.isVariableDeclaration(decl) || !decl.initializer) return false
+    if (!ts.isVariableDeclarationList(decl.parent) || !(decl.parent.flags & ts.NodeFlags.Const)) return false
+    if (compNode && (decl.getStart() < compNode.getStart() || decl.end > compNode.end)) return false
+    return isPlainObjectLiteralTree(decl.initializer)
+  }
+  return false
+}
+
+function inspectFetchBody(callNode, opts) {
+  const { refSymbol } = opts
+  const callee = unwrapExpr(callNode.expression)
+  if (!callee) return { ok: true, hasBody: false }
+  const isFetch = (ts.isIdentifier(callee) && callee.text === 'fetch')
+    || (ts.isPropertyAccessExpression(callee) && callee.name.text === 'fetch')
+  const isSendBeacon = (ts.isPropertyAccessExpression(callee) && callee.name.text === 'sendBeacon')
+  const isAxiosWrite = ts.isPropertyAccessExpression(callee)
+    && ts.isIdentifier(unwrapExpr(callee.expression))
+    && unwrapExpr(callee.expression).text === 'axios'
+    && ['post', 'put', 'patch', 'request'].includes(callee.name.text)
+  if (isSendBeacon) return { ok: false, hasBody: true, badNode: callNode }
+  if (isAxiosWrite) {
+    const bodyArg = callee.name.text === 'request' ? callNode.arguments[0] : callNode.arguments[1]
+    if (!bodyArg || !isAllowedPayloadArg(bodyArg, opts)) {
+      return { ok: false, hasBody: true, badNode: bodyArg ?? callNode }
+    }
+    return { ok: true, hasBody: true, payloadArg: unwrapExpr(bodyArg) }
+  }
+  if (!isFetch || callNode.arguments.length < 2) return { ok: true, hasBody: false }
+  const init = unwrapExpr(callNode.arguments[1])
+  if (!init || !ts.isObjectLiteralExpression(init)) {
+    return { ok: false, hasBody: true, badNode: init ?? callNode }
+  }
+  let bodyProp = null
+  for (const prop of init.properties) {
+    if (ts.isSpreadAssignment(prop)) return { ok: false, hasBody: true, badNode: init }
+    const key = ts.isShorthandPropertyAssignment(prop) ? prop.name.text
+      : (ts.isPropertyAssignment(prop)
+          ? (ts.isIdentifier(prop.name) ? prop.name.text : literalStringValue(prop.name))
+          : null)
+    if (key === null) return { ok: false, hasBody: true, badNode: prop }
+    if (key === 'body') bodyProp = prop
+  }
+  if (!bodyProp) return { ok: true, hasBody: false }
+  if (!ts.isPropertyAssignment(bodyProp)) return { ok: false, hasBody: true, badNode: bodyProp }
+  const bodyExpr = unwrapExpr(bodyProp.initializer)
+  if (!isSafeJsonStringifyCall(bodyExpr, refSymbol, null)) {
+    return { ok: false, hasBody: true, badNode: bodyExpr ?? bodyProp }
+  }
+  const arg = unwrapExpr(bodyExpr.arguments[0])
+  if (!isAllowedPayloadArg(arg, opts)) {
+    return { ok: false, hasBody: true, badNode: bodyExpr }
+  }
+  return { ok: true, hasBody: true, payloadArg: arg }
+}
+
+function unwrapComponentWrapper(expr, symbolAt) {
+  let cur = unwrapExpr(expr)
+  let stable = true
+  while (cur && ts.isCallExpression(cur) && !cur.questionDotToken
+      && cur.arguments.length >= 1 && !ts.isSpreadElement(cur.arguments[0])) {
+    const callee = unwrapExpr(cur.expression)
+    if (callee && reactMemo(callee, symbolAt)) {
+      if (cur.arguments.length !== 1) stable = false
+      cur = unwrapExpr(cur.arguments[0])
+    } else if (callee && isReactImport(callee, symbolAt, 'forwardRef')) {
+      stable = false
+      cur = unwrapExpr(cur.arguments[0])
+    } else {
+      break
+    }
+  }
+  return { value: cur, stable }
+}
+
+function findFileReasonPayloadFns(source, symbolAt, refSymbol, fileAssigned) {
   // Track non-JSX top-level helpers (functions/classes/objects) that construct
   // a `reason` payload or an unresolvable computed-key object literal so
   // calling `mkPayload(text)` from a sibling component or act never hides the
@@ -1103,7 +1265,13 @@ function findFileReasonPayloadFns(source, symbolAt, refSymbol) {
         if (reaches) break
         visitValue(root, node => {
           if (reaches) return false
-          if (hasReasonProperty(node) || hasReasonJsonString(node)) { reaches = true; return false }
+          if (hasReasonProperty(node) || isReasonPropertyWrite(node) || hasReasonJsonString(node)) {
+            reaches = true; return false
+          }
+          if (ts.isCallExpression(node)) {
+            const check = inspectFetchBody(node, { compNode: null, allowParam: true, refSymbol, fileAssigned })
+            if (!check.ok) { reaches = true; return false }
+          }
           if (ts.isObjectLiteralExpression(node) && !isOnAssignmentLhs(node)) {
             for (const prop of node.properties) {
               if (prop.name && ts.isComputedPropertyName(prop.name)
@@ -1526,7 +1694,7 @@ function panelArming(filename, text) {
   const fileAssigned = assignedSymbols(source, refSymbol)
   checkForbiddenDynamicConstructs(source, filename, symbolAt, refSymbol, fileAssigned)
   const fileNetworkFns = findFileNetworkFns(source, symbolAt, refSymbol)
-  const fileReasonPayloadFns = findFileReasonPayloadFns(source, symbolAt, refSymbol)
+  const fileReasonPayloadFns = findFileReasonPayloadFns(source, symbolAt, refSymbol, fileAssigned)
   const hookTupleSyms = findHookTupleSyms(source, symbolAt, refSymbol)
   const predicate = node => ts.isIdentifier(node)
     && namedImport(node, symbolAt, './reason', 'hasVisibleCharacter')
@@ -1567,17 +1735,18 @@ function panelArming(filename, text) {
     if (ts.isFunctionDeclaration(statement)) {
       registerComponent(statement.name, statement)
     } else if (ts.isVariableStatement(statement)) {
+      const isConst = !!(statement.declarationList.flags & ts.NodeFlags.Const)
       for (const declaration of statement.declarationList.declarations) {
         if (!ts.isIdentifier(declaration.name) || !declaration.initializer) continue
-        let value = unwrapExpr(declaration.initializer)
-        if (value && ts.isCallExpression(value) && !value.questionDotToken
-            && value.arguments.length === 1 && !ts.isSpreadElement(value.arguments[0])
-            && reactMemo(value.expression, symbolAt)) {
-          value = unwrapExpr(value.arguments[0])
-        }
+        const { value, stable } = unwrapComponentWrapper(declaration.initializer, symbolAt)
         if (value && (ts.isArrowFunction(value) || ts.isFunctionExpression(value))) {
-          registerComponent(declaration.name, value, !!(statement.declarationList.flags & ts.NodeFlags.Const))
+          registerComponent(declaration.name, value, isConst && stable)
         }
+      }
+    } else if (ts.isExportAssignment(statement) && !statement.isExportEquals) {
+      const { value } = unwrapComponentWrapper(statement.expression, symbolAt)
+      if (value && (ts.isArrowFunction(value) || ts.isFunctionExpression(value))) {
+        registerComponent(null, value, false)
       }
     }
   }
@@ -1638,6 +1807,19 @@ function panelArming(filename, text) {
     return found
   }
 
+  function subtreeHasJsxOrDraft(root) {
+    let hasJsx = false
+    let hasDraft = false
+    visitValue(root, n => {
+      if (hasJsx && hasDraft) return false
+      if (ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n) || ts.isJsxFragment(n)) hasJsx = true
+      if (ts.isCallExpression(n) && !n.questionDotToken
+          && ts.isIdentifier(unwrapExpr(n.expression))
+          && unwrapExpr(n.expression).text === 'useDraft') hasDraft = true
+    }, false)
+    return { hasJsx, hasDraft }
+  }
+
   function extractSentReasons(compInfo) {
     // TypeScript AST symbol-resolved extraction of posted `reason` payloads:
     // ignores comments and type annotations (e.g. `{ reason: string }`),
@@ -1687,6 +1869,49 @@ function panelArming(filename, text) {
             if (key === 'reason' || key === null) {
               sent.add(`<accessor-reason:${prop.name?.getText().slice(0, 30) ?? ''}>`)
             }
+          }
+        }
+      } else if (isReasonPropertyWrite(n)) {
+        recordReasonExpr(n.right)
+      } else if (ts.isCallExpression(n)) {
+        const { hasJsx, hasDraft } = subtreeHasJsxOrDraft(compInfo.node)
+        const allowParam = !compInfo.reason && !hasJsx && !hasDraft
+        const allowInnerTransportParam = !compInfo.reason && !hasDraft
+        const fetchRes = inspectFetchBody(n, {
+          compNode: compInfo.node,
+          allowParam,
+          allowInnerTransportParam,
+          refSymbol,
+          fileAssigned,
+        })
+        if (!fetchRes.ok) {
+          sent.add(`<raw-body:${fetchRes.badNode.getText().slice(0, 40)}>`)
+        }
+        const calleeSym = receiverRootSymbol(n.expression, refSymbol)
+        if (calleeSym && fileNetworkFns.has(calleeSym) && n.arguments.length >= 2) {
+          if (!isAllowedPayloadArg(n.arguments[1], { compNode: compInfo.node, allowParam: false, refSymbol, fileAssigned })) {
+            sent.add(`<opaque-payload:${n.arguments[1].getText().slice(0, 40)}>`)
+          }
+        }
+        // Inside an act calling a prop transport like `PassAct`'s `act(url, body, ...)`,
+        // enforce the exact same plain-object payload allowlist on arg 1.
+        if (compInfo.reason && calleeSym && compInfo.allPropBindings.has(calleeSym)
+            && n.arguments.length >= 2
+            && !isAllowedPayloadArg(n.arguments[1], { compNode: compInfo.node, allowParam: false, refSymbol, fileAssigned })) {
+          // Only flag when this prop callback is used as a transport (called with
+          // an object literal or reason-bearing call somewhere in the act).
+          let usedAsPayloadTransport = false
+          visitValue(compInfo.node.body, call => {
+            if (usedAsPayloadTransport) return false
+            if (ts.isCallExpression(call) && receiverRootSymbol(call.expression, refSymbol) === calleeSym
+                && call.arguments.length >= 2
+                && (hasReasonProperty(unwrapExpr(call.arguments[1]))
+                    || isPlainObjectLiteralTree(call.arguments[1]))) {
+              usedAsPayloadTransport = true; return false
+            }
+          }, false)
+          if (usedAsPayloadTransport) {
+            sent.add(`<opaque-payload:${n.arguments[1].getText().slice(0, 40)}>`)
           }
         }
       } else if (ts.isIdentifier(n) && isValueReadIdentifier(n)) {
@@ -2053,18 +2278,26 @@ function panelArming(filename, text) {
                 if (addSym(valSym)) changed = true
               }
             }
-            // Array iterator callback param: `actions.map(a => ...)` -> taints `a`.
+            // Array iterator/reducer callback params: taint element param,
+            // `...rest`, and 3rd+ (`array`) param (for `reduce`/`reduceRight`,
+            // accumulator, element, `...rest`, and 4th+ `array` param).
             if (callee && ts.isPropertyAccessExpression(callee)
-                && ARRAY_ITER_METHODS.has(callee.name.text)
+                && (ARRAY_ITER_METHODS.has(callee.name.text) || ARRAY_REDUCE_METHODS.has(callee.name.text))
                 && matches(callee.expression)
                 && n.arguments.length >= 1) {
               const cb = unwrapExpr(n.arguments[0])
-              if (cb && (ts.isArrowFunction(cb) || ts.isFunctionExpression(cb))
-                  && cb.parameters.length >= 1) {
-                const bound = new Set()
-                collectBindingSymbols(cb.parameters[0].name, bound, symbolAt)
-                for (const sym of bound) {
-                  if (addSym(sym)) changed = true
+              if (cb && (ts.isArrowFunction(cb) || ts.isFunctionExpression(cb))) {
+                const isReduce = ARRAY_REDUCE_METHODS.has(callee.name.text)
+                for (let idx = 0; idx < cb.parameters.length; idx++) {
+                  const param = cb.parameters[idx]
+                  const taintedParam = Boolean(param.dotDotDotToken)
+                    || (isReduce ? (idx === 0 || idx === 1 || idx >= 3) : (idx === 0 || idx >= 2))
+                  if (!taintedParam) continue
+                  const bound = new Set()
+                  collectBindingSymbols(param.name, bound, symbolAt)
+                  for (const sym of bound) {
+                    if (addSym(sym)) changed = true
+                  }
                 }
               }
             }
@@ -2245,7 +2478,7 @@ function panelArming(filename, text) {
           directActiveSinks.add(n)
         }
       }
-      if (ctx.isRoot && (hasReasonProperty(n) || hasReasonJsonString(n))) {
+      if (ctx.isRoot && (hasReasonProperty(n) || isReasonPropertyWrite(n) || hasReasonJsonString(n))) {
         directSinks.add(n)
       }
     })
@@ -2255,7 +2488,9 @@ function panelArming(filename, text) {
         let hasPayload = false
         visitValue(root, sub => {
           if (hasPayload) return false
-          if (hasReasonProperty(sub) || hasReasonJsonString(sub)) { hasPayload = true; return false }
+          if (hasReasonProperty(sub) || isReasonPropertyWrite(sub) || hasReasonJsonString(sub)) {
+            hasPayload = true; return false
+          }
           if (ts.isIdentifier(sub) && isValueReadIdentifier(sub)) {
             const s = refSymbol(sub)
             if (s && reasonPayloads.has(s)) { hasPayload = true; return false }
@@ -2408,6 +2643,7 @@ function panelArming(filename, text) {
       if (!isProvableArrayExpr(callee.expression)) return false
       const cb = unwrapExpr(expr.arguments[0])
       if (!cb || !(ts.isArrowFunction(cb) || ts.isFunctionExpression(cb)) || !cb.body) return false
+      if (cb.parameters.length > 2 || cb.parameters.some(p => Boolean(p.dotDotDotToken))) return false
       for (const p of cb.parameters) {
         if (nodeCanCommit(p, false)) return false
         let hasParamExec = false
@@ -2679,6 +2915,36 @@ function panelArming(filename, text) {
           twoStep: null,
         })
         return
+      } else if (ts.isBinaryExpression(n) && COERCING_BINARY_OPS.has(n.operatorToken.kind)
+          && (nodeCanCommit(n.left, true) || nodeCanCommit(n.right, true))) {
+        results.push({
+          label: `${prefix}render/effect coercing expr ${n.getText().slice(0, 80)}`,
+          staticGates: [['atom', '<uncontrolled commit call>', null]],
+          twoStep: null,
+        })
+        return
+      } else if (ts.isPrefixUnaryExpression(n) && COERCING_PREFIX_OPS.has(n.operator)
+          && nodeCanCommit(n.operand, true)) {
+        results.push({
+          label: `${prefix}render/effect unary coercion ${n.getText().slice(0, 80)}`,
+          staticGates: [['atom', '<uncontrolled commit call>', null]],
+          twoStep: null,
+        })
+        return
+      } else if (ts.isSpreadElement(n) && nodeCanCommit(n.expression, true)) {
+        results.push({
+          label: `${prefix}render/effect spread coercion ${n.getText().slice(0, 80)}`,
+          staticGates: [['atom', '<uncontrolled commit call>', null]],
+          twoStep: null,
+        })
+        return
+      } else if (ts.isForOfStatement(n) && nodeCanCommit(n.expression, true)) {
+        results.push({
+          label: `${prefix}render/effect for-of coercion ${n.getText().slice(0, 80)}`,
+          staticGates: [['atom', '<uncontrolled commit call>', null]],
+          twoStep: null,
+        })
+        return
       }
       ts.forEachChild(n, checkTopLevelRenderCommits)
     }
@@ -2831,6 +3097,20 @@ function panelArming(filename, text) {
           return
         } else if (ts.isTemplateExpression(n)
             && n.templateSpans.some(sp => nodeCanOpen(sp.expression, true))) {
+          flagInfo.valid = false
+          return
+        } else if (ts.isBinaryExpression(n) && COERCING_BINARY_OPS.has(n.operatorToken.kind)
+            && (nodeCanOpen(n.left, true) || nodeCanOpen(n.right, true))) {
+          flagInfo.valid = false
+          return
+        } else if (ts.isPrefixUnaryExpression(n) && COERCING_PREFIX_OPS.has(n.operator)
+            && nodeCanOpen(n.operand, true)) {
+          flagInfo.valid = false
+          return
+        } else if (ts.isSpreadElement(n) && nodeCanOpen(n.expression, true)) {
+          flagInfo.valid = false
+          return
+        } else if (ts.isForOfStatement(n) && nodeCanOpen(n.expression, true)) {
           flagInfo.valid = false
           return
         }
@@ -3171,11 +3451,13 @@ function panelArming(filename, text) {
   }
 
   const acts = []
+  const auditedActNodes = new Set()
   for (const [node, compInfo] of components) {
     const sentReasons = extractSentReasons(compInfo)
     const isAct = Boolean(compInfo.reason)
       || (sentReasons.length > 0 && (hasDirectNetworkSinkIn(compInfo) || componentHasDraftOrJsx(compInfo)))
     if (!isAct) continue
+    auditedActNodes.add(node)
     const controls = analyzeComponent(compInfo, {
       isRoot: true,
       committingPropNames: new Set(),
@@ -3191,6 +3473,75 @@ function panelArming(filename, text) {
     })
     acts.push([compInfo.name, sentReasons, controls])
   }
+
+  // File-wide fail-closed sweep over EVERY node outside audited acts: closes
+  // unregistered component shapes (class components, object-method components,
+  // nested closures, factories) and unaudited POST/reason payloads anywhere
+  // else in an acting panel.
+  function sweepOutsideAuditedActs(n, inUnregisteredContainer, enclosingCompNode, containerHasDraft) {
+    if (!n || isTypeOnlyNode(n) || auditedActNodes.has(n)) return
+    let nextUnreg = inUnregisteredContainer
+    let nextComp = enclosingCompNode
+    let nextHasDraft = containerHasDraft
+    if (components.has(n)) {
+      nextComp = n
+      nextHasDraft = subtreeHasJsxOrDraft(n).hasDraft
+    } else if (ts.isClassDeclaration(n) || ts.isClassExpression(n)) {
+      const info = subtreeHasJsxOrDraft(n)
+      if (info.hasJsx || info.hasDraft) nextUnreg = true
+      if (info.hasDraft) nextHasDraft = true
+    } else if (ts.isObjectLiteralExpression(n) && !isOnAssignmentLhs(n)) {
+      const info = subtreeHasJsxOrDraft(n)
+      if (info.hasJsx || info.hasDraft) nextUnreg = true
+      if (info.hasDraft) nextHasDraft = true
+    }
+    if (hasReasonProperty(n) || isReasonPropertyWrite(n) || hasReasonJsonString(n)) {
+      throw new Error(`${filename}: unaudited reason payload outside audited act: ${n.getText().slice(0, 80)}`)
+    }
+    if (ts.isObjectLiteralExpression(n) && !isOnAssignmentLhs(n)) {
+      for (const prop of n.properties) {
+        if (prop.name && ts.isComputedPropertyName(prop.name) && literalStringValue(prop.name) === null) {
+          throw new Error(`${filename}: unaudited computed-key object outside audited act: ${n.getText().slice(0, 80)}`)
+        }
+      }
+    }
+    if (ts.isNewExpression(n)) {
+      const callee = unwrapExpr(n.expression)
+      if (callee && ((ts.isIdentifier(callee) && callee.text === 'XMLHttpRequest')
+          || (ts.isPropertyAccessExpression(callee) && callee.name.text === 'XMLHttpRequest'))) {
+        throw new Error(`${filename}: unaudited XMLHttpRequest outside audited act: ${n.getText().slice(0, 80)}`)
+      }
+    }
+    if (ts.isCallExpression(n)) {
+      const fetchRes = inspectFetchBody(n, {
+        compNode: nextComp,
+        allowParam: !nextUnreg,
+        refSymbol,
+        fileAssigned,
+      })
+      if (!fetchRes.ok) {
+        throw new Error(`${filename}: unaudited fetch body outside audited act: ${n.getText().slice(0, 80)}`)
+      }
+      if (fetchRes.hasBody && (nextUnreg || nextHasDraft)) {
+        throw new Error(`${filename}: unaudited POST in unregistered/useDraft component: ${n.getText().slice(0, 80)}`)
+      }
+      const calleeSym = receiverRootSymbol(n.expression, refSymbol)
+      if (calleeSym && fileNetworkFns.has(calleeSym) && (nextUnreg || nextComp)) {
+        if (nextUnreg) {
+          throw new Error(`${filename}: unaudited network call in unregistered component: ${n.getText().slice(0, 80)}`)
+        }
+        if (n.arguments.length >= 2
+            && !isAllowedPayloadArg(n.arguments[1], { compNode: nextComp, allowParam: false, refSymbol, fileAssigned })) {
+          throw new Error(`${filename}: unaudited opaque payload outside audited act: ${n.getText().slice(0, 80)}`)
+        }
+      }
+    }
+    ts.forEachChild(n, child => sweepOutsideAuditedActs(child, nextUnreg, nextComp, nextHasDraft))
+  }
+  for (const stmt of source.statements) {
+    sweepOutsideAuditedActs(stmt, false, null, false)
+  }
+
   return acts
 }
 
@@ -5165,6 +5516,212 @@ class ConsoleGateParser(unittest.TestCase):
                  "  const ready = hasVisibleCharacter(note) && !sending\n"),
                 (body_line,
                  "          body: JSON.stringify(mkPayload(reason)),\n"),
+            ),
+        }
+        for name, edits in fail_cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+    def test_r5_p0_1_unregistered_top_level_components_are_refused(self):
+        """R5 [P0-1]: unregistered component shapes (`memo(fn, cmp)`,
+        `forwardRef(fn)`, `memo(forwardRef(fn))`, object-method
+        `const UI = { Quick(...) }`, `class Quick extends Component`, and
+        nested closures) must never hide an ungated act or POST."""
+        import_line = "import { useCallback, useEffect, useRef, useState } from 'react'\n"
+        act_decl = "function ReadmitAct(\n"
+        fail_cases = {
+            "2-arg memo(fn, cmp) ungated sibling component": (
+                (import_line, "import { memo, useCallback, useEffect, useRef, useState } from 'react'\n"),
+                (act_decl,
+                 "const QuickMemo = memo(({ q }: { q: Quarantined }) => {\n"
+                 "  const [text] = useDraft(`readmit:${q.quarantine_id}`)\n"
+                 "  return <button type=\"button\" onClick={() => { void fetch(`/api/console/quarantine/${q.quarantine_id}/readmit`, "
+                 "{ method: 'POST', body: JSON.stringify({ reason: text }) }) }}>Now</button>\n"
+                 "}, () => true)\n"
+                 "void QuickMemo\n\n" + act_decl),
+            ),
+            "forwardRef(fn) ungated sibling component": (
+                (import_line, "import { forwardRef, useCallback, useEffect, useRef, useState } from 'react'\n"),
+                (act_decl,
+                 "const QuickFwd = forwardRef<HTMLButtonElement, { q: Quarantined }>(({ q }, ref) => {\n"
+                 "  const [text] = useDraft(`readmit:${q.quarantine_id}`)\n"
+                 "  return <button ref={ref} type=\"button\" onClick={() => { void fetch(`/api/console/quarantine/${q.quarantine_id}/readmit`, "
+                 "{ method: 'POST', body: JSON.stringify({ reason: text }) }) }}>Now</button>\n"
+                 "})\n"
+                 "void QuickFwd\n\n" + act_decl),
+            ),
+            "memo(forwardRef(fn)) ungated sibling component": (
+                (import_line, "import { forwardRef, memo, useCallback, useEffect, useRef, useState } from 'react'\n"),
+                (act_decl,
+                 "const QuickMemoFwd = memo(forwardRef<HTMLButtonElement, { q: Quarantined }>(({ q }, ref) => {\n"
+                 "  const [text] = useDraft(`readmit:${q.quarantine_id}`)\n"
+                 "  return <button ref={ref} type=\"button\" onClick={() => { void fetch(`/api/console/quarantine/${q.quarantine_id}/readmit`, "
+                 "{ method: 'POST', body: JSON.stringify({ reason: text }) }) }}>Now</button>\n"
+                 "}))\n"
+                 "void QuickMemoFwd\n\n" + act_decl),
+            ),
+            "object-method component const UI = { Quick(...) }": (
+                (act_decl,
+                 "const UI = {\n"
+                 "  Quick({ q }: { q: Quarantined }) {\n"
+                 "    const [text] = useDraft(`readmit:${q.quarantine_id}`)\n"
+                 "    return <button type=\"button\" onClick={() => { void fetch(`/api/console/quarantine/${q.quarantine_id}/readmit`, "
+                 "{ method: 'POST', body: JSON.stringify({ reason: text }) }) }}>Now</button>\n"
+                 "  },\n"
+                 "}\n"
+                 "void UI\n\n" + act_decl),
+            ),
+            "class component class Quick extends Component": (
+                (import_line, "import { Component, useCallback, useEffect, useRef, useState } from 'react'\n"),
+                (act_decl,
+                 "class QuickClass extends Component<{ q: Quarantined }> {\n"
+                 "  render() {\n"
+                 "    const { q } = this.props\n"
+                 "    return <button type=\"button\" onClick={() => { void fetch(`/api/console/quarantine/${q.quarantine_id}/readmit`, "
+                 "{ method: 'POST', body: JSON.stringify({ reason: '\\u200b' }) }) }}>Now</button>\n"
+                 "  }\n"
+                 "}\n"
+                 "void QuickClass\n\n" + act_decl),
+            ),
+            "nested closure component inside outer QRow": (
+                ("function QRow(\n",
+                 "function QRowOuterWrapper({ q }: { q: Quarantined }) {\n"
+                 "  const Nested = () => {\n"
+                 "    const [text] = useDraft(`readmit:${q.quarantine_id}`)\n"
+                 "    return <button type=\"button\" onClick={() => { void fetch(`/api/console/quarantine/${q.quarantine_id}/readmit`, "
+                 "{ method: 'POST', body: JSON.stringify({ reason: text }) }) }}>Now</button>\n"
+                 "  }\n"
+                 "  return <Nested />\n"
+                 "}\n"
+                 "void QRowOuterWrapper\n\nfunction QRow(\n"),
+            ),
+        }
+        for name, edits in fail_cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+    def test_r5_p0_2_payload_key_evasions_and_raw_fetch_body_are_refused(self):
+        """R5 [P0-2]: `payload.reason = x`, `Object.create(null)` dict passed to
+        `fetch` `body:`, split template-literal JSON, and `.replace()` on
+        `JSON.stringify` must all fail closed."""
+        act_decl = "function ReadmitAct(\n"
+        ready_line = "  const ready = hasVisibleCharacter(reason) && !sending\n"
+        body_line = "          body: JSON.stringify({ reason }),\n"
+        decoy_ready = (
+            "  const note = 'visible'\n"
+            "  const _decoy = { reason: note }\n"
+            "  void _decoy\n"
+            "  const ready = hasVisibleCharacter(note) && !sending\n"
+        )
+        fail_cases = {
+            "property write payload.reason = reason with decoy": (
+                (ready_line, decoy_ready),
+                (body_line,
+                 "          body: JSON.stringify((() => { const p: Record<string, string> = {}; p.reason = reason; return p })()),\n"),
+            ),
+            "bracket literal write payload['reason'] = reason with decoy": (
+                (ready_line, decoy_ready),
+                (body_line,
+                 "          body: JSON.stringify((() => { const p: Record<string, string> = {}; p['reason'] = reason; return p })()),\n"),
+            ),
+            "Object.create(null) factory dict passed to fetch body with decoy": (
+                (act_decl,
+                 "function mkDict(k: string, v: string) {\n"
+                 "  const d = Object.create(null) as Record<string, string>\n"
+                 "  d[k] = v\n"
+                 "  return d\n"
+                 "}\n\n" + act_decl),
+                (ready_line, decoy_ready),
+                (body_line,
+                 "          body: JSON.stringify(mkDict('rea' + 'son', reason)),\n"),
+            ),
+            "split template-literal JSON body with decoy": (
+                (ready_line, decoy_ready),
+                (body_line,
+                 '          body: `{"rea${"son"}":${JSON.stringify(reason)}}`,\n'),
+            ),
+            "JSON.stringify().replace() body mutation with decoy": (
+                (ready_line, decoy_ready),
+                (body_line,
+                 '          body: JSON.stringify({ x: reason }).replace(\'"x"\', \'"reason"\'),\n'),
+            ),
+            "pre-serialized string variable passed to fetch body with decoy": (
+                (ready_line, decoy_ready),
+                (body_line,
+                 "          body: String(JSON.stringify({ x: reason })).replace('x', 'reason'),\n"),
+            ),
+        }
+        for name, edits in fail_cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+    def test_r5_p0_3_map_third_param_and_rest_param_are_refused(self):
+        """R5 [P0-3]: `.map()` / `.flatMap()` 3rd callback parameter (`array`)
+        and `...rest` parameters must propagate commit taint and fail closed."""
+        start_fn = (
+            "  function start() {\n"
+            "    if (!ready || timer.current !== null) return\n"
+            "    setHolding(true)\n"
+            "    timer.current = setTimeout(commit, HOLD_MS)\n"
+            "  }\n"
+        )
+        btn_end = '          <span className="holdring" data-safety-motion aria-hidden="true" />\n        </button>\n'
+        fail_cases = {
+            ".map((_a, _i, arr) => ungated button via arr[0])": (
+                (start_fn, start_fn + "  const actions = [{ key: 'hold', label: 'Hold', onStart: start }]\n"),
+                (btn_end, btn_end + '        {actions.map((_a, _i, arr) => <button key="x" type="button" onClick={arr[0].onStart}>Now</button>)}\n'),
+            ),
+            ".map((_a, _i, arr) => render-time call via arr[0].onStart())": (
+                (start_fn, start_fn + "  const actions = [{ key: 'hold', label: 'Hold', onStart: commit }]\n"),
+                (btn_end, btn_end + '        {actions.map((_a, _i, arr) => { void arr[0].onStart(); return <span key="x" /> })}\n'),
+            ),
+            ".map((...args) => ungated button via rest param)": (
+                (start_fn, start_fn + "  const actions = [{ key: 'hold', label: 'Hold', onStart: start }]\n"),
+                (btn_end, btn_end + '        {actions.map((...args) => <button key="x" type="button" onClick={args[0].onStart}>Now</button>)}\n'),
+            ),
+        }
+        for name, edits in fail_cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+    def test_r5_p0_4_render_time_implicit_coercion_is_refused(self):
+        """R5 [P0-4]: render-time implicit coercion via binary `+` / unary `+` /
+        spread `[...iter]` / `for-of` on a committing object must fail closed."""
+        start_fn = (
+            "  function start() {\n"
+            "    if (!ready || timer.current !== null) return\n"
+            "    setHolding(true)\n"
+            "    timer.current = setTimeout(commit, HOLD_MS)\n"
+            "  }\n"
+        )
+        fail_cases = {
+            "binary + implicit toString coercion calling readmit": (
+                (start_fn,
+                 start_fn
+                 + "  const s = '' + ({ toString: () => { void readmit(); return '' } } as unknown as string)\n"
+                 + "  void s\n"),
+            ),
+            "unary + implicit valueOf coercion calling commit": (
+                (start_fn,
+                 start_fn
+                 + "  const n = +({ valueOf: () => { void commit(); return 0 } } as unknown as number)\n"
+                 + "  void n\n"),
+            ),
+            "array spread implicit Symbol.iterator coercion calling commit": (
+                (start_fn,
+                 start_fn
+                 + "  const xs = [...({ [Symbol.iterator]: function* () { void commit(); yield 1 } })]\n"
+                 + "  void xs\n"),
+            ),
+            "for-of implicit Symbol.iterator coercion calling commit": (
+                (start_fn,
+                 start_fn
+                 + "  const it = { [Symbol.iterator]: function* () { void commit(); yield 1 } }\n"
+                 + "  for (const x of it) { void x }\n"),
             ),
         }
         for name, edits in fail_cases.items():
