@@ -771,8 +771,8 @@ class BoundedSetU8EnforcementTest(unittest.TestCase):
                 self.assertIn("non-fictional person-data", msg)
                 self.assertNotIn(secret, msg)
 
-        # addresses_a_person tokens (even fictional @example.edu / 555-01xx) rejected in u8 bounded_set.
-        for addr in ("alex@example.edu", "555-0142", "mailto:alex@example.edu"):
+        # addresses_a_person tokens (even fictional @example.edu / dialable E.164 fictional) rejected in u8 bounded_set.
+        for addr in ("alex@example.edu", "+12015550142", "mailto:alex@example.edu"):
             with self.subTest(addr=addr):
                 person_case = _minimal_case(
                     constraints={"u8": {"affected_entities": {"bounded_set": [addr]}}},
