@@ -354,10 +354,17 @@ class _FakeCursor:
                 self._rows = [({"cap": self.conn.db.blast_radius_cap},)]
             return
 
+        if norm.startswith("SELECT pg_advisory_xact_lock("):
+            self._rows = [(None,)]
+            return
+
         if "FROM spine.tenant_send_freeze" in norm and norm.startswith("SELECT"):
             t_id = params[0]
             if t_id in self.conn.db.tenant_frozen:
-                self._rows = [(self.conn.db.tenant_frozen[t_id],)]
+                if "thrown_by" in norm:
+                    self._rows = [(self.conn.db.tenant_frozen[t_id], "actor", "reason", BASE_NOW)]
+                else:
+                    self._rows = [(self.conn.db.tenant_frozen[t_id],)]
             else:
                 self._rows = []
             return

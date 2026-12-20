@@ -1026,10 +1026,22 @@ class FreezeRoute(unittest.TestCase):
         probe_campus, _ = make_stale_campus()
         probe = _Between(self.conn, after=0, act=lambda: None)
         read_send_posture(probe, tenant_id=probe_campus)
-        self.assertGreater(probe.statements, 1)
+        self.assertEqual(
+            probe.statements, 1,
+            "autocommit=True read_send_posture must execute one atomic CTE "
+            "statement (zero inter-statement tear window)")
 
-        with psycopg.connect(db_util.DSN, autocommit=True) as writer:
-            for after in range(1, probe.statements):
+        with (
+            psycopg.connect(db_util.DSN, autocommit=False) as idle_conn,
+            psycopg.connect(db_util.DSN, autocommit=True) as writer,
+        ):
+            idle_probe = _Between(idle_conn, after=0, act=lambda: None)
+            read_send_posture(idle_probe, tenant_id=probe_campus)
+            self.assertEqual(
+                idle_probe.statements, 2,
+                "autocommit=False IDLE read_send_posture must execute "
+                "SET TRANSACTION + 1 atomic CTE statement")
+            for after in range(1, idle_probe.statements):
                 campus, ep = make_stale_campus()
                 with writer.cursor() as cur:
                     cur.execute("SELECT set_config('app.tenant_id', %s, false)",
@@ -1040,9 +1052,9 @@ class FreezeRoute(unittest.TestCase):
                         writer, tenant_id=c, actor_ref=SEAT, episode_id=e,
                         decision="replaced", reason="replaced after review")
 
-                between = _Between(self.conn, after=after, act=replace_now)
+                between = _Between(idle_conn, after=after, act=replace_now)
                 p = read_send_posture(between, tenant_id=campus)
-                self.assertEqual(between.statements, probe.statements)
+                self.assertEqual(between.statements, idle_probe.statements)
                 # Must be consistently EITHER pre-review OR post-review —
                 # never replaced text paired with pending=True!
                 if p.reason == "replaced after review":

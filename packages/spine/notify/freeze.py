@@ -54,6 +54,30 @@ _ANONYMOUS_FREEZE_MSG = (
 )
 
 
+def _has_non_forbidden_visible_char(text: str) -> bool:
+    return any(
+        ch.isprintable()
+        and not ch.isspace()
+        and ord(ch) not in _dual_control._FORBIDDEN_CODEPOINTS
+        for ch in text
+    )
+
+
+def validate_freeze_reason(reason: str) -> None:
+    """Enforce exact ``str`` + 0107/0109 single-line visible text + #3135
+    non-forbidden visible character + 0083 length ceiling on a freeze or
+    replacement reason."""
+    require_visible_single_line(
+        reason, empty_message=_ANONYMOUS_FREEZE_MSG, field="reason",
+    )
+    if not _has_non_forbidden_visible_char(reason):
+        raise ValueError(_ANONYMOUS_FREEZE_MSG)
+    if len(reason) > MAX_FREEZE_REASON_LENGTH:
+        raise ValueError(
+            f"reason exceeds maximum length ({MAX_FREEZE_REASON_LENGTH})"
+        )
+
+
 def _validate_freeze_actor_and_reason(*, actor_ref: str, reason: str) -> None:
     """Enforce exact ``str`` + 0107/0109 single-line visible text + 0083 length
     ceiling (``MAX_FREEZE_REASON_LENGTH`` = 512) on ``actor_ref`` and ``reason``
@@ -61,33 +85,14 @@ def _validate_freeze_actor_and_reason(*, actor_ref: str, reason: str) -> None:
     require_visible_single_line(
         actor_ref, empty_message=_ANONYMOUS_FREEZE_MSG, field="actor_ref",
     )
-    require_visible_single_line(
-        reason, empty_message=_ANONYMOUS_FREEZE_MSG, field="reason",
-    )
-    if not (
-        any(
-            ch.isprintable()
-            and not ch.isspace()
-            and ord(ch) not in _dual_control._FORBIDDEN_CODEPOINTS
-            for ch in actor_ref
-        )
-        and any(
-            ch.isprintable()
-            and not ch.isspace()
-            and ord(ch) not in _dual_control._FORBIDDEN_CODEPOINTS
-            for ch in reason
-        )
-    ):
+    if not _has_non_forbidden_visible_char(actor_ref):
         # Requiring a SINGLE character to satisfy
         # `isprintable() and not isspace() and ord(ch) not in _FORBIDDEN_CODEPOINTS`
         # closes spaces, zero-width controls, invisible blank fillers, and
         # split-witness pairs (`\u00ad\U00013441`, `\ue000\u2800`) simultaneously
         # while still accepting visible-plus-invisible strings byte-for-byte.
         raise ValueError(_ANONYMOUS_FREEZE_MSG)
-    if len(reason) > MAX_FREEZE_REASON_LENGTH:
-        raise ValueError(
-            f"reason exceeds maximum length ({MAX_FREEZE_REASON_LENGTH})"
-        )
+    validate_freeze_reason(reason)
 
 
 def _is_platform_role(conn) -> bool:
@@ -774,18 +779,27 @@ def review_freeze_reason(conn, *, tenant_id: str, actor_ref: str,
     without an existing review, and inserts one immutable row into
     `spine.send_freeze_reason_reviews`. Never unfreezes the campus.
     """
-    if not is_visible_single_line(actor_ref):
+    require_visible_single_line(
+        actor_ref,
+        empty_message="a freeze reason review needs a named human",
+        field="actor_ref",
+    )
+    if not _has_non_forbidden_visible_char(actor_ref):
         raise ValueError("a freeze reason review needs a named human")
     if decision not in ("confirmed", "replaced"):
         raise ValueError(f"unknown freeze reason review decision: {decision!r}")
     if decision == "replaced":
-        if (reason is None
-                or not is_visible_single_line(reason)
-                or len(reason) > MAX_FREEZE_REASON_LENGTH
-                or _CONTROL.search(reason)):
+        if reason is None or _CONTROL.search(reason):
             raise ValueError(
                 "replacing a freeze reason needs one line of visible plain "
                 "text (1..512 chars, no control or bidi override characters)")
+        try:
+            validate_freeze_reason(reason)
+        except ValueError as exc:
+            raise ValueError(
+                "replacing a freeze reason needs one line of visible plain "
+                "text (1..512 chars, no control or bidi override characters)"
+            ) from exc
     with conn.transaction(), conn.cursor() as cur:
         cur.execute(
             "SELECT frozen FROM spine.tenant_send_freeze "

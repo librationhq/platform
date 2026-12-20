@@ -270,7 +270,7 @@ from packages.spine.notify.correction import (
     issue_correction, reopen_for_correction)
 from packages.spine.notify.freeze import (
     FreezeAlreadyAtState, FreezeReasonReviewError, StaleFreezeLift,
-    review_freeze_reason, set_freeze)
+    review_freeze_reason, set_freeze, validate_freeze_reason)
 from packages.spine.notify.serious_event import (
     DEFAULT_TTL_MINUTES, MAX_TTL_MINUTES, MIN_TTL_MINUTES,
     _FLAT_MISS_SERIOUS_EVENT, SeriousEventError, SeriousEventNotFound,
@@ -2757,7 +2757,18 @@ def _move_switch(*, frozen: bool, reason: str,
                    "refuses control characters at the schema, and this reason "
                    "is read back on a standing row beside the human who "
                    "typed it")
+    try:
+        validate_freeze_reason(reason)
+    except ValueError:
+        raise HTTPException(
+            status_code=422,
+            detail="the gravest switch is never unexplained — say what is "
+                   "happening on this campus. A freeze with no account of "
+                   "itself is every send stopped on nobody's stated grounds, "
+                   "and a lift with none is a campus un-silenced the same way"
+        ) from None
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
         try:
             # THE HANDLE NEEDS NO EDGE GUARD OF ITS OWN, AND THAT IS MEASURED
             # RATHER THAN ASSUMED: 0092's `operators_handle_is_a_name` is
@@ -2964,8 +2975,16 @@ def console_review_freeze_reason(
                        "refuses control characters at the schema, and this "
                        "reason is read back on a standing row beside the "
                        "human who typed it")
+        try:
+            validate_freeze_reason(body.reason)
+        except ValueError:
+            raise HTTPException(
+                status_code=422,
+                detail="replacing the freeze reason requires visible plain "
+                       "text stating why this campus stays stopped") from None
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
         try:
             review_freeze_reason(
                 conn,
