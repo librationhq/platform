@@ -834,10 +834,10 @@ def _lock_shield_directory(cur, tenant_id: str) -> None:
 #: braced hyphenated/32-hex, no trailing newline) for validating
 #: `a.concerns->'emergency'->>'card_id'` before casting to `::uuid` (#3727).
 _PG_UUID_ARE = (
-    r"\A(?:\{[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
-    r"[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\}|\{[0-9a-fA-F]{32}\}|"
+    r"\A(?:[{][0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
+    r"[0-9a-fA-F]{4}-[0-9a-fA-F]{12}[}]|[{][0-9a-fA-F]{32}[}]|"
     r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
-    r"[0-9a-fA-F]{12}|[0-9a-fA-F]{32})\z"
+    r"[0-9a-fA-F]{12}|[0-9a-fA-F]{32})\Z"
 )
 
 
@@ -2474,8 +2474,8 @@ _ELIGIBLE_ACTIVE_HOLDER_SQL = (
     "                  AND _oh.handle = _ex.exact)) "
     "            OR regexp_replace("
     "              regexp_replace(_nr.norm, "
-    r"'^(?:\{|\}|urn:uuid:|uuid:|urn:)+', ''), "
-    r"'[\{\}]+$', '') "
+    r"'^(?:[{}]|urn:uuid:|uuid:|urn:)+', ''), "
+    r"'[{}]+$', '') "
     "              IN (lower(h.operator_id::text), "
     "                  replace(lower(h.operator_id::text), '-', '')))))))"
 )

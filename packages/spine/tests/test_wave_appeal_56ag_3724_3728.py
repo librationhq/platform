@@ -723,8 +723,15 @@ class Issue3725SqlParityRedactionLockingAnd503OracleTest(unittest.TestCase):
             token = f"\\u{cp:04X}" if cp <= 0xFFFF else f"\\U{cp:08X}"
             self.assertIn(token, appeal._SQL_STRIP_SEAT_RE)
         self.assertNotIn("translate(_nr.norm, '{}', '')", appeal._ELIGIBLE_ACTIVE_HOLDER_SQL)
-        self.assertIn(r"^(?:\{|\}|urn:uuid:|uuid:|urn:)+", appeal._ELIGIBLE_ACTIVE_HOLDER_SQL)
-        self.assertIn(r"[\{\}]+$", appeal._ELIGIBLE_ACTIVE_HOLDER_SQL)
+        self.assertIn(r"^(?:[{}]|urn:uuid:|uuid:|urn:)+", appeal._ELIGIBLE_ACTIVE_HOLDER_SQL)
+        self.assertIn(r"[{}]+$", appeal._ELIGIBLE_ACTIVE_HOLDER_SQL)
+        # PG18 ARE uses \Z (not \z) and forbids backslash escapes in [...].
+        self.assertIn(r"\Z", appeal._PG_UUID_ARE)
+        self.assertNotIn(r"\z", appeal._PG_UUID_ARE)
+        self.assertNotIn(r"\{", appeal._PG_UUID_ARE)
+        self.assertNotIn(r"\}", appeal._PG_UUID_ARE)
+        self.assertNotIn(r"\{", appeal._ELIGIBLE_ACTIVE_HOLDER_SQL)
+        self.assertNotIn(r"\}", appeal._ELIGIBLE_ACTIVE_HOLDER_SQL)
         # Ensure all SQL_INVISIBLE_CHARS_REGEX ranges (except NUL) are represented
         core = reasons.SQL_INVISIBLE_CHARS_REGEX.replace(r"\u0000-\u0020", r"\u0001-\u0020")
         self.assertIn(core.strip("[]").replace(r"\u205F-\u2064\u2066-\u206F", r"\u205F-\u206F"), appeal._SQL_STRIP_SEAT_RE)
