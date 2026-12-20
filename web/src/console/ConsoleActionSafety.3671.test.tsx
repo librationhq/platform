@@ -92,8 +92,9 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 function deferred<T>() {
   let resolve!: (value: T) => void
-  const promise = new Promise<T>((res) => { resolve = res })
-  return { promise, resolve }
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej })
+  return { promise, resolve, reject }
 }
 
 function makeRect(left: number, top: number, width = 180, height = 44): DOMRect {
@@ -845,5 +846,88 @@ describe('issue 3671 — SeriousEvent.tsx 450ms drain, shifted-touch/Back safety
     expect(renewBtn.classList.contains('draining')).toBe(false)
     expect(renewBtn.getAttribute('data-hold-state')).toBe('refused')
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('C1: ActivateForm network refusal (status === 0) sets data-hold-state="refused" immediately with absent data-refusal-status and clears on edit', async () => {
+    const first = deferred<Response>()
+    const second = deferred<Response>()
+    const queue = [first.promise, second.promise]
+    const { posts } = await mountSeriousEvent(() => queue.shift()!)
+    fireEvent.click(screen.getByRole('button', { name: /activate serious-event mode/i }))
+    const reasonIn = screen.getByLabelText(/why serious-event mode is needed/i)
+    fireEvent.change(reasonIn, { target: { value: 'Checking network failure refusal signal' } })
+    const btn = screen.getByRole('button', { name: /hold to activate serious-event mode/i })
+
+    vi.useFakeTimers()
+    fireEvent.click(btn)
+    fireEvent.click(within(screen.getByRole('group')).getByRole('button', { name: /confirm:/i }))
+    expect(posts).toHaveLength(1)
+
+    await act(async () => {
+      first.reject(new TypeError('Failed to fetch'))
+      await flushMicrotasks()
+    })
+    expect(btn.classList.contains('holding')).toBe(false)
+    expect(btn.classList.contains('draining')).toBe(false)
+    expect(btn.getAttribute('data-hold-state')).toBe('refused')
+    expect(btn.getAttribute('data-refusal-status')).toBeNull()
+    expect(screen.queryByRole('group')).toBeNull()
+    expect(screen.getByRole('status').textContent).toContain('Failed to fetch')
+
+    // Editing clears refusal state cleanly back to idle
+    fireEvent.change(reasonIn, { target: { value: 'Retrying after network failure' } })
+    expect(btn.getAttribute('data-hold-state')).toBe('idle')
+    expect(screen.queryByRole('status')).toBeNull()
+
+    // Fresh deliberate gesture after network refusal also transitions back to refused on repeat status === 0
+    fireEvent.click(btn)
+    fireEvent.click(within(screen.getByRole('group')).getByRole('button', { name: /confirm:/i }))
+    expect(posts).toHaveLength(2)
+    await act(async () => {
+      second.reject(new TypeError('Failed to fetch'))
+      await flushMicrotasks()
+    })
+    expect(btn.getAttribute('data-hold-state')).toBe('refused')
+    expect(btn.getAttribute('data-refusal-status')).toBeNull()
+  })
+
+  it.each([
+    ['scroll', () => { window.dispatchEvent(new Event('scroll')) }],
+    ['popstate', () => { window.dispatchEvent(new PopStateEvent('popstate')) }],
+    ['pointercancel', (btn: HTMLElement) => { fireEvent.pointerCancel(btn, { pointerId: 1 }) }],
+    ['touchcancel', (btn: HTMLElement) => { fireEvent.touchCancel(btn) }],
+    ['contextmenu', (btn: HTMLElement) => { fireEvent.contextMenu(btn) }],
+  ])('C2: clears suppressClick when the 450ms drain completes after %s so a subsequent bare assistive click works', async (_name, cancel) => {
+    const { posts } = await mountSeriousEvent()
+    fireEvent.click(screen.getByRole('button', { name: /activate serious-event mode/i }))
+    fireEvent.change(screen.getByLabelText(/why serious-event mode is needed/i), {
+      target: { value: 'Checking suppressClick reset after drain' },
+    })
+    const btn = screen.getByRole('button', { name: /hold to activate serious-event mode/i })
+
+    vi.useFakeTimers()
+
+    // During active drain, a trailing synthetic click is still suppressed
+    fireEvent.pointerDown(btn, { button: 0, pointerId: 1 })
+    expect(btn.getAttribute('data-hold-state')).toBe('holding')
+    act(() => { cancel(btn) })
+    expect(btn.getAttribute('data-hold-state')).toBe('draining')
+    fireEvent.click(btn)
+    expect(screen.queryByRole('group')).toBeNull()
+    act(() => { vi.advanceTimersByTime(DRAIN_MS + 50) })
+    expect(btn.getAttribute('data-hold-state')).toBe('idle')
+
+    // After cancellation with NO trailing browser click finishes draining to idle,
+    // a subsequent bare assistive click must NOT be swallowed
+    fireEvent.pointerDown(btn, { button: 0, pointerId: 1 })
+    expect(btn.getAttribute('data-hold-state')).toBe('holding')
+    act(() => { cancel(btn) })
+    expect(btn.getAttribute('data-hold-state')).toBe('draining')
+    act(() => { vi.advanceTimersByTime(DRAIN_MS + 50) })
+    expect(btn.getAttribute('data-hold-state')).toBe('idle')
+
+    fireEvent.click(btn)
+    expect(screen.getByRole('group')).toBeTruthy()
+    expect(posts).toEqual([])
   })
 })

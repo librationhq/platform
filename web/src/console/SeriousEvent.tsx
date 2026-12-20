@@ -436,6 +436,7 @@ function HoldToSign(
       if (drainStart.current === null || clockNow() - drainStart.current >= DRAIN_MS) {
         drainRaf.current = null
         drainStart.current = null
+        suppressClick.current = false
         setHoldPhase('idle')
         return
       }
@@ -827,7 +828,7 @@ function ActivateForm(
     hasRefusal: boolean
     setRefused: (message: string | null, authAtEpoch?: number) => void
     refusalSignal: RefusalSignal | null
-    onRefusalSignal: (status: number | null) => void
+    onRefusalSignal: (signal: { status: number | null } | null) => void
     captureSessionGen: () => number
     isSessionGenCurrent: (gen: number) => boolean
     onMutationStart: (gen: number) => void
@@ -913,7 +914,7 @@ function ActivateForm(
             res = r
             status = r.status
             if (!r.ok && isSessionGenCurrent(gen)) {
-              onRefusalSignal(r.status)
+              onRefusalSignal({ status: r.status })
             }
           },
         )
@@ -924,7 +925,7 @@ function ActivateForm(
         onUpdated(next, msg, 'activate', gen)
       } catch (err) {
         if (status === 0 && isSessionGenCurrent(gen)) {
-          onRefusalSignal(null)
+          onRefusalSignal({ status: null })
         }
         if (isSessionGenCurrent(gen)) {
           setRefused((err as Error).message, authEpochOf(res))
@@ -1689,13 +1690,13 @@ export function SeriousEvent(
   const [staleRefusalRaw, setStaleRefusalRaw] = useRefusal(STALE_REFUSAL_KEY)
   const activateRefusalSeqRef = useRef(0)
   const [activateRefusalSignal, setActivateRefusalSignal] = useState<RefusalSignal | null>(null)
-  const setActivateRefusal = useCallback((status: number | null) => {
-    if (status === null) {
+  const setActivateRefusal = useCallback((signal: { status: number | null } | null) => {
+    if (signal === null) {
       setActivateRefusalSignal(null)
       return
     }
     activateRefusalSeqRef.current += 1
-    setActivateRefusalSignal({ seq: activateRefusalSeqRef.current, status })
+    setActivateRefusalSignal({ seq: activateRefusalSeqRef.current, status: signal.status })
   }, [])
   const staleRefusal = parseStaleRefusal(staleRefusalRaw)
 
