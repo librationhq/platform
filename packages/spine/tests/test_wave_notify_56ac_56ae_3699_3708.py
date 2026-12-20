@@ -38,11 +38,12 @@ Covers every post-landing audit finding in one cohesive zero-DB suite:
          and performs cycle-safe traversal over `__cause__`, `__context__`, and
          `BaseExceptionGroup.exceptions`.
 
-Fictional data only (`example.edu`, `+120155501xx`). No database required.
+Fictional data only (`example.edu`, `555-01xx`). No database required.
 """
 from __future__ import annotations
 
 import contextlib
+import functools
 import pathlib
 import sys
 import unittest
@@ -934,6 +935,454 @@ class TestIssue3708NotifyFourModulesHardening(unittest.TestCase):
         self.assertTrue(
             owed_mod._is_fatal_db_exception(healthy_conn, bad_cur, ValueError("x"))
         )
+
+
+class TestAttackerAuditCuresAndMutantKillers(unittest.TestCase):
+    """Cures for brutal-attacker audit findings (3 P1 + 1 P2 + all 16 surviving mutants)."""
+
+    def _hostile_type_instances(self):
+        class _RaisingNameMeta(type):
+            @property
+            def __name__(cls):
+                raise KeyError("HOSTILE_TYPE_NAME_BOOM")
+
+        class _AnsiNameMeta(type):
+            @property
+            def __name__(cls):
+                return "\x1b[31m" + ("A" * 5000)
+
+        class _EmailNameMeta(type):
+            @property
+            def __name__(cls):
+                return SECRET_PII
+
+        class _RaisingNameObj(metaclass=_RaisingNameMeta):
+            pass
+
+        class _AnsiNameObj(metaclass=_AnsiNameMeta):
+            pass
+
+        class _EmailNameObj(metaclass=_EmailNameMeta):
+            pass
+
+        dyn_ansi = type("evil\x1b[31mRED\x1b[0m", (), {})()
+        dyn_huge = type("A" * 5000, (), {})()
+        dyn_email = type(SECRET_PII, (), {})()
+        return [
+            ("raising_meta_name", _RaisingNameObj()),
+            ("ansi_5kb_meta_name", _AnsiNameObj()),
+            ("email_meta_name", _EmailNameObj()),
+            ("dyn_ansi_name", dyn_ansi),
+            ("dyn_5kb_name", dyn_huge),
+            ("dyn_email_name", dyn_email),
+        ]
+
+    def test_p1_p2_hostile_type_name_never_crashes_or_leaks_across_four_modules(self):
+        for label, bad in self._hostile_type_instances():
+            with self.subTest(case=label):
+                # 1. confession.py helpers
+                lbl = confession_mod._safe_label(bad)
+                self.assertEqual(lbl, "<type>")
+                self.assertEqual(confession_mod._safe_event_literal_label(bad), "<type>")
+                self.assertEqual(confession_mod._safe_expiry_label(bad, None), "<type>")
+                self.assertEqual(confession_mod._safe_tx_status_label(bad), "<type>")
+                with self.assertRaises(ValueError) as c_uuid:
+                    confession_mod._require_uuid(bad, field="tenant_id")
+                for forbidden in ("\x1b", SECRET_PII, "A" * 100, "HOSTILE_TYPE_NAME_BOOM"):
+                    self.assertNotIn(forbidden, str(c_uuid.exception))
+
+                # confession._inspect_open_conn & _read_only_tx_if_idle bad autocommit / tx_status
+                with self.assertRaises(ValueError) as c_ac:
+                    confession_mod._inspect_open_conn(_SpyConn(autocommit=bad))
+                with self.assertRaises(ValueError) as c_ro:
+                    with confession_mod._read_only_tx_if_idle(_SpyConn(autocommit=bad)):
+                        pass
+                with self.assertRaises(ValueError) as c_tx:
+                    confession_mod._inspect_open_conn(_SpyConn(tx_status=bad))
+                for err in (c_ac.exception, c_ro.exception, c_tx.exception):
+                    msg = str(err)
+                    self.assertLess(len(msg), 256)
+                    for forbidden in ("\x1b", SECRET_PII, "A" * 100, "HOSTILE_TYPE_NAME_BOOM"):
+                        self.assertNotIn(forbidden, msg)
+
+                # 2. locking.py _require_active_transaction bad tx_status
+                with self.assertRaises(RuntimeError) as c_lock:
+                    locking_mod.lock_notice_parent(
+                        _SpyCursor(_SpyConn(autocommit=False, tx_status=bad)),
+                        tenant_id=TENANT_A,
+                        notice_id=NOTICE_1,
+                    )
+                for forbidden in ("\x1b", SECRET_PII, "A" * 100, "HOSTILE_TYPE_NAME_BOOM"):
+                    self.assertNotIn(forbidden, str(c_lock.exception))
+
+                # 3. reassess.py _require_conn_healthy bad tx_status
+                with self.assertRaises(RuntimeError) as c_reas:
+                    reassess_mod.reassess_notice(
+                        _SpyConn(autocommit=False, tx_status=bad),
+                        tenant_id=TENANT_A,
+                        card_id=CARD_1,
+                        notice_id=NOTICE_1,
+                        entities=["space-1"],
+                        now=NOW,
+                    )
+                for forbidden in ("\x1b", SECRET_PII, "A" * 100, "HOSTILE_TYPE_NAME_BOOM"):
+                    self.assertNotIn(forbidden, str(c_reas.exception))
+
+                # 4. templates.py _safe_label and _check_conn_health bad autocommit & tx_status
+                self.assertEqual(templates_mod._safe_label(bad), "<type>")
+                with self.assertRaises(RuntimeError) as c_tac:
+                    templates_mod.release_in_force(_SpyConn(autocommit=bad))
+                with self.assertRaises(RuntimeError) as c_ttx:
+                    templates_mod.release_in_force(_SpyConn(tx_status=bad))
+                for err in (c_tac.exception, c_ttx.exception):
+                    msg = str(err)
+                    for forbidden in ("\x1b", SECRET_PII, "A" * 100, "HOSTILE_TYPE_NAME_BOOM"):
+                        self.assertNotIn(forbidden, msg)
+
+    def test_p1_c_callable_getattr_and_stealth_traceback_attr_error_fail_closed_across_all_5_modules(self):
+        class _StealthAttrError(AttributeError):
+            @property
+            def __traceback__(self):
+                return SimpleNamespace(tb_next=None)
+
+        class _CGetAttrConn:
+            __getattr__ = staticmethod(functools.partial(getattr, object()))
+
+            def cursor(self):
+                raise AssertionError("cursor must never be called")
+
+            def transaction(self):
+                raise AssertionError("transaction must never be called")
+
+        class _CGetAttrInfo:
+            __getattr__ = staticmethod(functools.partial(getattr, object()))
+
+        class _CGetAttrCur:
+            __getattr__ = staticmethod(functools.partial(getattr, object()))
+
+            def execute(self, *_a, **_k):
+                raise AssertionError("execute must never be called")
+
+        class _StealthPropConn:
+            @property
+            def closed(self):
+                raise _StealthAttrError("stealth closed")
+
+            def cursor(self):
+                raise AssertionError("cursor must never be called")
+
+        class _StealthGetAttrConn:
+            def __getattr__(self, name):
+                raise _StealthAttrError(f"stealth {name}")
+
+            def cursor(self):
+                raise AssertionError("cursor must never be called")
+
+        class _StealthPropInfo:
+            @property
+            def transaction_status(self):
+                raise _StealthAttrError("stealth tx_status")
+
+        class _StealthCur:
+            @property
+            def closed(self):
+                raise _StealthAttrError("stealth cur closed")
+
+        class _StealthCurConn:
+            closed = False
+
+            @property
+            def connection(self):
+                raise _StealthAttrError("stealth cur connection")
+
+        bad_conns = [
+            ("c_getattr_conn", _CGetAttrConn()),
+            ("c_getattr_info", _SpyConn(autocommit=False, info=_CGetAttrInfo())),
+            ("stealth_prop_conn", _StealthPropConn()),
+            ("stealth_getattr_conn", _StealthGetAttrConn()),
+            ("stealth_prop_info", _SpyConn(autocommit=False, info=_StealthPropInfo())),
+        ]
+        for label, conn in bad_conns:
+            with self.subTest(conn_case=label):
+                with self.assertRaises(ValueError):
+                    confession_mod.confession_reach(conn, tenant_id=TENANT_A, notice_id=NOTICE_1)
+                with self.assertRaises(RuntimeError):
+                    locking_mod.lock_notice_parent(_SpyCursor(conn), tenant_id=TENANT_A, notice_id=NOTICE_1)
+                with self.assertRaises(owed_mod._DeadConnectionError):
+                    owed_mod.ack_window(conn, None, tenant_id=TENANT_A, owner_ref="seat-duty", urgency="urgent")
+                with self.assertRaises(RuntimeError):
+                    templates_mod.release_in_force(conn)
+                with self.assertRaises(RuntimeError):
+                    reassess_mod.reassess_notice(
+                        conn, tenant_id=TENANT_A, card_id=CARD_1,
+                        notice_id=NOTICE_1, entities=["space-1"], now=NOW
+                    )
+
+        for label, cur in (
+            ("c_getattr_cur", _CGetAttrCur()),
+            ("stealth_cur_closed", _StealthCur()),
+            ("stealth_cur_conn", _StealthCurConn()),
+        ):
+            with self.subTest(cur_case=label):
+                with self.assertRaises(RuntimeError):
+                    locking_mod.lock_notice_parent(cur, tenant_id=TENANT_A, notice_id=NOTICE_1)
+                with self.assertRaises(owed_mod._DeadConnectionError):
+                    owed_mod.resolve_holder(cur, tenant_id=TENANT_A, notice_id=NOTICE_1)
+                with self.assertRaises(RuntimeError):
+                    reassess_mod._approved_people(cur, tenant_id=TENANT_A, traces=[], count=0)
+
+    def test_p1_owed_is_fatal_db_exception_defeats_shadowed_and_raising_slots(self):
+        healthy_conn = _SpyConn(autocommit=True, tx_status=TransactionStatus.IDLE)
+        healthy_cur = _SpyCursor(healthy_conn)
+
+        class _ShadowEGEmpty(ExceptionGroup):
+            @property
+            def exceptions(self):
+                return ()
+
+        class _NoneEG(ExceptionGroup):
+            @property
+            def exceptions(self):
+                return None
+
+        class _RaisingEG(ExceptionGroup):
+            @property
+            def exceptions(self):
+                raise RuntimeError("boom exceptions")
+
+        class _BoomTuple(tuple):
+            def __iter__(self):
+                raise RuntimeError("boom tuple iter")
+
+        class _BoomTupleEG(ExceptionGroup):
+            @property
+            def exceptions(self):
+                return _BoomTuple((ValueError("a"),))
+
+        class _BoomCauseExc(ValueError):
+            @property
+            def __cause__(self):
+                raise RuntimeError("boom cause")
+
+        class _ShadowCauseExc(ValueError):
+            @property
+            def __cause__(self):
+                return None
+
+        class _BoomContextExc(ValueError):
+            @property
+            def __context__(self):
+                raise RuntimeError("boom context")
+
+        class _ShadowContextExc(ValueError):
+            @property
+            def __context__(self):
+                return None
+
+        shadow_eg = _ShadowEGEmpty("hidden fatal", [psycopg.OperationalError("dead")])
+        none_eg = _NoneEG("none subs", [ValueError("minor")])
+        raising_eg = _RaisingEG("raising subs", [ValueError("minor")])
+        boom_tuple_eg = _BoomTupleEG("boom tuple", [ValueError("minor")])
+        boom_cause = _BoomCauseExc("boom cause")
+        shadow_cause = _ShadowCauseExc("shadow cause")
+        BaseException.__cause__.__set__(shadow_cause, psycopg.OperationalError("hidden cause"))
+        boom_context = _BoomContextExc("boom context")
+        shadow_context = _ShadowContextExc("shadow context")
+        BaseException.__context__.__set__(shadow_context, psycopg.InterfaceError("hidden context"))
+
+        for label, exc in (
+            ("_ShadowEGEmpty", shadow_eg),
+            ("_NoneEG", none_eg),
+            ("_RaisingEG", raising_eg),
+            ("_BoomTupleEG", boom_tuple_eg),
+            ("_BoomCauseExc", boom_cause),
+            ("_ShadowCauseExc", shadow_cause),
+            ("_BoomContextExc", boom_context),
+            ("_ShadowContextExc", shadow_context),
+        ):
+            with self.subTest(case=label):
+                self.assertTrue(owed_mod._is_fatal_db_exception(healthy_conn, healthy_cur, exc))
+                with mock.patch.object(owed_mod, "_release_in_force", side_effect=exc):
+                    with self.assertRaises(type(exc)):
+                        owed_mod.ack_window(
+                            healthy_conn, healthy_cur, tenant_id=TENANT_A,
+                            owner_ref="seat-duty", urgency="urgent"
+                        )
+
+    def test_kill_all_16_surviving_mutants(self):
+        # Mutant 1 (confession.py:150): _StrSub("notice.approved") rejected by _safe_event_literal_label
+        class _StrSub(str):
+            pass
+
+        self.assertEqual(
+            confession_mod._safe_event_literal_label(_StrSub("notice.approved")),
+            "<_StrSub>",
+        )
+
+        # Mutant 2 (confession.py:194): MagicMock conn with closed/broken = _MockClassSpoofLeaf
+        for flag in ("closed", "broken"):
+            with self.subTest(mutant="2_confession_flag_spoof", flag=flag):
+                m_conn = mock.MagicMock()
+                setattr(m_conn, flag, _MockClassSpoofLeaf())
+                with self.assertRaises(ValueError):
+                    confession_mod._require_open_conn(m_conn, action="test")
+
+        # Mutants 3-4: dead _is_idle_status removed
+        self.assertFalse(hasattr(confession_mod, "_is_idle_status"))
+
+        # Mutant 5 (confession.py:352): MagicMock conn with autocommit = _MockClassSpoofLeaf
+        m_ac = mock.MagicMock()
+        m_ac.autocommit = _MockClassSpoofLeaf()
+        with self.assertRaises(ValueError):
+            confession_mod._require_open_conn(m_ac, action="test")
+        with self.assertRaises(ValueError):
+            confession_mod.mint_correction_audience(
+                m_ac, tenant_id=TENANT_A, card_id=CARD_1,
+                corrected_notice_id=NOTICE_1, harmed_recipients=["m1@example.edu"]
+            )
+        with self.assertRaises(ValueError):
+            correction_mod.issue_correction(
+                m_ac, tenant_id=TENANT_A, card_id=CARD_1,
+                corrects_event_id=EVENT_1, reason="r", actor_ref="dean-rivera"
+            )
+
+        # Mutant 6 (confession.py:376): genuine MagicMock conn with non-mock info carrying MagicMock tx_status
+        m_nonmock_info = mock.MagicMock()
+        m_nonmock_info.info = SimpleNamespace(transaction_status=mock.MagicMock())
+        with self.assertRaises(ValueError):
+            confession_mod._require_open_conn(m_nonmock_info, action="test")
+
+        # Mutant 7 (confession.py:377): genuine MagicMock conn with info.transaction_status = _MockClassSpoofLeaf
+        m_spoof_tx = mock.MagicMock()
+        m_spoof_tx.info.transaction_status = _MockClassSpoofLeaf()
+        with self.assertRaises(ValueError):
+            confession_mod._require_open_conn(m_spoof_tx, action="test")
+
+        # Mutant 8 (confession.py:1551): in-lock single-read TOCTOU in _run_under_confession_lease with autocommit=True
+        class _InLockFlipConn:
+            closed = False
+            broken = False
+            autocommit = True
+
+            def __init__(self):
+                self.info_reads = 0
+                self.tx_reads = 0
+                self.lock_sql_ran = False
+
+            @property
+            def info(self):
+                self.info_reads += 1
+                outer = self
+
+                class _Info:
+                    @property
+                    def transaction_status(self):
+                        outer.tx_reads += 1
+                        # Read 1 (pre-lock): IDLE; Read 2 (in-lock): INTRANS; Read 3 (if double-read): IDLE!
+                        if outer.tx_reads == 1:
+                            return TransactionStatus.IDLE
+                        if outer.tx_reads == 2:
+                            return TransactionStatus.INTRANS
+                        return TransactionStatus.IDLE
+
+                return _Info()
+
+            def cursor(self):
+                outer = self
+
+                class _Cur:
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *_exc):
+                        return False
+
+                    def execute(self, sql: str, params=()):
+                        if "pg_advisory_lock" in sql:
+                            outer.lock_sql_ran = True
+
+                    def fetchone(self):
+                        return (TENANT_A,)
+
+                return _Cur()
+
+        c_inlock = _InLockFlipConn()
+        with self.assertRaises(ValueError):
+            confession_mod.authorize_confession_send(
+                c_inlock, tenant_id=TENANT_A, card_id=CARD_1,
+                correction_event_id=EVENT_1, expiry=FUTURE_EXPIRY,
+                authorizer=AUTHORIZER,
+            )
+        self.assertEqual(c_inlock.info_reads, 2)
+        self.assertEqual(c_inlock.tx_reads, 2)
+        self.assertFalse(c_inlock.lock_sql_ran)
+
+        # Mutants 9, 10, 15, 16: genuine MagicMock conn with non-mock info carrying MagicMock tx_status
+        m_shared = mock.MagicMock()
+        m_shared.info = SimpleNamespace(transaction_status=mock.MagicMock())
+        m_cur_shared = mock.MagicMock()
+        m_cur_shared.connection = m_shared
+        with self.assertRaises(RuntimeError):
+            locking_mod.lock_notice_parent(m_cur_shared, tenant_id=TENANT_A, notice_id=NOTICE_1)
+        with self.assertRaises(owed_mod._DeadConnectionError):
+            owed_mod._require_conn_alive(m_shared)
+        with self.assertRaises(RuntimeError):
+            reassess_mod._require_conn_healthy(m_shared, op="test")
+        with self.assertRaises(RuntimeError):
+            templates_mod._check_conn_health(m_shared)
+
+        # Mutant 11 (owed.py:367): _check_idle_autocommit(None, MagicMock(), conn_is_mock=False)
+        with self.assertRaises(ValueError):
+            owed_mod._check_idle_autocommit(None, mock.MagicMock(), conn_is_mock=False)
+
+        # Mutants 13 & 14 (owed.py:465, 468-469): _checked_cursor on hold_unheld when non-mock
+        # cursor's `closed` flips to MagicMock() or raises a descriptor error during an exception
+        for mode in ("closed_turns_magicmock", "closed_raises_descriptor_error"):
+            with self.subTest(mutant="13_14_checked_cursor", mode=mode):
+                class _DynamicCur:
+                    def __init__(self, conn, fail_mode: str):
+                        self.connection = conn
+                        self._fail_mode = fail_mode
+                        self._errored = False
+                        self._call = 0
+
+                    @property
+                    def closed(self):
+                        if not self._errored:
+                            return False
+                        if self._fail_mode == "closed_turns_magicmock":
+                            return mock.MagicMock()
+                        raise AttributeError("broken closed during exception")
+
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *_exc):
+                        return False
+
+                    def execute(self, sql: str, params=()):
+                        self._call += 1
+                        if "current_tenant" in sql:
+                            return
+                        self._errored = True
+                        raise ValueError("simulated query error")
+
+                    def fetchone(self):
+                        return (TENANT_A,)
+
+                    def fetchall(self):
+                        return []
+
+                class _HoldUnheldConn(_SpyConn):
+                    def __init__(self, fail_mode: str):
+                        super().__init__(autocommit=True, tx_status=TransactionStatus.IDLE)
+                        self._fail_mode = fail_mode
+
+                    def cursor(self):
+                        return _DynamicCur(self, self._fail_mode)
+
+                with self.assertRaisesRegex(ValueError, "simulated query error"):
+                    owed_mod.hold_unheld(_HoldUnheldConn(mode), tenant_id=TENANT_A, notice_id=NOTICE_1)
 
 
 if __name__ == "__main__":

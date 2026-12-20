@@ -131,6 +131,30 @@ _SEAL_TYPED_KEYS = ("freshness_threshold_seconds", "ontology_release",
 
 _MISSING = object()
 _TYPE_DIR = type.__dir__
+_EXC_TB_GET = BaseException.__traceback__.__get__
+
+
+def _safe_type_name(t: type) -> str:
+    """Return a bounded ASCII-identifier type name, failing safe to `'<type>'`
+    on metaclass `@property __name__` exceptions, non-str/oversized names,
+    ANSI/control/whitespace characters, or PII-shaped names."""
+    try:
+        name = t.__name__
+    except Exception:
+        return "<type>"
+    if (
+        type(name) is str
+        and 0 < len(name) <= 64
+        and name.isascii()
+        and name.isidentifier()
+    ):
+        return name
+    return "<type>"
+
+
+def _bracketed_type_name(t: type) -> str:
+    name = _safe_type_name(t)
+    return name if name == "<type>" else f"<{name}>"
 
 
 def _safe_label(value: object) -> str:
@@ -141,7 +165,7 @@ def _safe_label(value: object) -> str:
         return "None"
     if type(value) is str:
         return f"<str len={len(value)}>"
-    return f"<{type(value).__name__}>"
+    return _bracketed_type_name(type(value))
 
 
 def _safe_event_literal_label(literal: object) -> str:
@@ -159,7 +183,7 @@ def _safe_expiry_label(expiry: object, expiry_utc: datetime | None) -> str:
         return repr(expiry_utc.isoformat())
     if expiry is None:
         return "None"
-    return f"<{type(expiry).__name__}>"
+    return _bracketed_type_name(type(expiry))
 
 
 def _require_uuid(value: object, *, field: str = "id") -> str:
@@ -178,7 +202,7 @@ def _require_uuid(value: object, *, field: str = "id") -> str:
         return require_canonical_uuid(value, field=field)
     raise ValueError(
         f"{field} must be a valid UUID (hyphenated, 32-hex, or braced), "
-        f"got <{t.__name__}>")
+        f"got {_bracketed_type_name(t)}")
 
 
 def _is_bool_or_int_flag_set(value: object, *, allow_mock: bool = False) -> bool:
@@ -210,17 +234,20 @@ def _safe_tx_status_label(tx_status: object) -> str:
     member = _exact_tx_status(tx_status)
     if member is not None:
         return member.name
-    return f"<{type(tx_status).__name__}>"
+    return _bracketed_type_name(type(tx_status))
 
 
 def _read_conn_closed(conn, *, action: str):
     try:
         return conn.closed
     except AttributeError as exc:
+        tb = _EXC_TB_GET(exc)
+        type_dir = _TYPE_DIR(type(conn))
         if (
-            exc.__traceback__ is None
-            or exc.__traceback__.tb_next is not None
-            or "closed" in _TYPE_DIR(type(conn))
+            tb is None
+            or tb.tb_next is not None
+            or "closed" in type_dir
+            or "__getattr__" in type_dir
         ):
             raise ValueError(
                 f"{action} refused: database connection closed state is unreadable"
@@ -236,10 +263,13 @@ def _read_conn_broken(conn, *, action: str):
     try:
         return conn.broken
     except AttributeError as exc:
+        tb = _EXC_TB_GET(exc)
+        type_dir = _TYPE_DIR(type(conn))
         if (
-            exc.__traceback__ is None
-            or exc.__traceback__.tb_next is not None
-            or "broken" in _TYPE_DIR(type(conn))
+            tb is None
+            or tb.tb_next is not None
+            or "broken" in type_dir
+            or "__getattr__" in type_dir
         ):
             raise ValueError(
                 f"{action} refused: database connection broken state is unreadable"
@@ -255,10 +285,13 @@ def _read_conn_autocommit(conn, *, action: str):
     try:
         return conn.autocommit
     except AttributeError as exc:
+        tb = _EXC_TB_GET(exc)
+        type_dir = _TYPE_DIR(type(conn))
         if (
-            exc.__traceback__ is None
-            or exc.__traceback__.tb_next is not None
-            or "autocommit" in _TYPE_DIR(type(conn))
+            tb is None
+            or tb.tb_next is not None
+            or "autocommit" in type_dir
+            or "__getattr__" in type_dir
         ):
             raise ValueError(
                 f"{action} refused: database connection autocommit state is unreadable"
@@ -274,10 +307,13 @@ def _read_conn_info(conn, *, action: str):
     try:
         return conn.info
     except AttributeError as exc:
+        tb = _EXC_TB_GET(exc)
+        type_dir = _TYPE_DIR(type(conn))
         if (
-            exc.__traceback__ is None
-            or exc.__traceback__.tb_next is not None
-            or "info" in _TYPE_DIR(type(conn))
+            tb is None
+            or tb.tb_next is not None
+            or "info" in type_dir
+            or "__getattr__" in type_dir
         ):
             raise ValueError(
                 f"{action} refused: database connection info is unreadable"
@@ -293,10 +329,13 @@ def _read_info_tx_status(info, *, action: str):
     try:
         return info.transaction_status
     except AttributeError as exc:
+        tb = _EXC_TB_GET(exc)
+        type_dir = _TYPE_DIR(type(info))
         if (
-            exc.__traceback__ is None
-            or exc.__traceback__.tb_next is not None
-            or "transaction_status" in _TYPE_DIR(type(info))
+            tb is None
+            or tb.tb_next is not None
+            or "transaction_status" in type_dir
+            or "__getattr__" in type_dir
         ):
             raise ValueError(
                 f"{action} refused: connection transaction_status is unreadable"
@@ -306,19 +345,6 @@ def _read_info_tx_status(info, *, action: str):
         raise ValueError(
             f"{action} refused: connection transaction_status is unreadable"
         ) from None
-
-
-def _is_idle_status(conn) -> bool:
-    """Exact pointer-identity check for `pq.TransactionStatus.IDLE` (immune to
-    `False == 0`, plain `0`, `info=None`, descriptor errors, and IntEnum `==`
-    subclasses)."""
-    if conn is None:
-        return False
-    info = _read_conn_info(conn, action="confession operation")
-    if info is _MISSING or info is None:
-        return False
-    tx_status = _read_info_tx_status(info, action="confession operation")
-    return _exact_tx_status(tx_status) is pq.TransactionStatus.IDLE
 
 
 def _inspect_open_conn(conn, *, action: str = "confession operation",
@@ -353,7 +379,7 @@ def _inspect_open_conn(conn, *, action: str = "confession operation",
     ):
         raise ValueError(
             f"{action} refused: unsupported connection autocommit value "
-            f"<{type(autocommit).__name__}>")
+            f"{_bracketed_type_name(type(autocommit))}")
     info = _read_conn_info(conn, action=action)
     if info is None:
         raise ValueError(
@@ -422,7 +448,7 @@ def _read_only_tx_if_idle(conn):
         return
     raise ValueError(
         "confession read refused: unsupported connection autocommit value "
-        f"<{type(autocommit).__name__}>")
+        f"{_bracketed_type_name(type(autocommit))}")
 
 
 def _validate_harmed_recipients(harmed_recipients) -> list[str]:
@@ -1700,12 +1726,12 @@ def _authorize_under_the_lease_record(conn, *, tenant_id: str, card_id: str,
     if type(payload) is not dict:
         raise ValueError(
             f"correction {canonical_correction_event_id!r} carries a non-object "
-            f"payload (<{type(payload).__name__}>)")
+            f"payload ({_bracketed_type_name(type(payload))})")
     raw_harmed = payload.get("harmed_recipients")
     if type(raw_harmed) is not list:
         raise ValueError(
             f"correction {canonical_correction_event_id!r} carries a non-list "
-            f"harmed_recipients value ({type(raw_harmed).__name__}): a "
+            f"harmed_recipients value ({_safe_type_name(type(raw_harmed))}): a "
             "confession requires an explicit JSON list of named harmed people")
     if not raw_harmed:
         raise ValueError(

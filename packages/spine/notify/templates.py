@@ -152,6 +152,30 @@ URGENCY_CLASSES = ("routine", "elevated", "urgent", "critical")
 
 _UNSET = object()
 _TYPE_DIR = type.__dir__
+_EXC_TB_GET = BaseException.__traceback__.__get__
+
+
+def _safe_type_name(t: type) -> str:
+    """Return a bounded ASCII-identifier type name, failing safe to `'<type>'`
+    on metaclass `@property __name__` exceptions, non-str/oversized names,
+    ANSI/control/whitespace characters, or PII-shaped names."""
+    try:
+        name = t.__name__
+    except Exception:
+        return "<type>"
+    if (
+        type(name) is str
+        and 0 < len(name) <= 64
+        and name.isascii()
+        and name.isidentifier()
+    ):
+        return name
+    return "<type>"
+
+
+def _bracketed_type_name(t: type) -> str:
+    name = _safe_type_name(t)
+    return name if name == "<type>" else f"<{name}>"
 
 
 def _is_mock(value) -> bool:
@@ -176,10 +200,13 @@ def _read_closed(conn, *, message: str):
     try:
         return conn.closed
     except AttributeError as exc:
+        tb = _EXC_TB_GET(exc)
+        type_dir = _TYPE_DIR(type(conn))
         if (
-            exc.__traceback__ is None
-            or exc.__traceback__.tb_next is not None
-            or "closed" in _TYPE_DIR(type(conn))
+            tb is None
+            or tb.tb_next is not None
+            or "closed" in type_dir
+            or "__getattr__" in type_dir
         ):
             raise RuntimeError(message) from None
         return _UNSET
@@ -191,10 +218,13 @@ def _read_broken(conn, *, message: str):
     try:
         return conn.broken
     except AttributeError as exc:
+        tb = _EXC_TB_GET(exc)
+        type_dir = _TYPE_DIR(type(conn))
         if (
-            exc.__traceback__ is None
-            or exc.__traceback__.tb_next is not None
-            or "broken" in _TYPE_DIR(type(conn))
+            tb is None
+            or tb.tb_next is not None
+            or "broken" in type_dir
+            or "__getattr__" in type_dir
         ):
             raise RuntimeError(message) from None
         return _UNSET
@@ -206,10 +236,13 @@ def _read_autocommit(conn, *, message: str):
     try:
         return conn.autocommit
     except AttributeError as exc:
+        tb = _EXC_TB_GET(exc)
+        type_dir = _TYPE_DIR(type(conn))
         if (
-            exc.__traceback__ is None
-            or exc.__traceback__.tb_next is not None
-            or "autocommit" in _TYPE_DIR(type(conn))
+            tb is None
+            or tb.tb_next is not None
+            or "autocommit" in type_dir
+            or "__getattr__" in type_dir
         ):
             raise RuntimeError(message) from None
         return _UNSET
@@ -221,10 +254,13 @@ def _read_info(conn, *, message: str):
     try:
         return conn.info
     except AttributeError as exc:
+        tb = _EXC_TB_GET(exc)
+        type_dir = _TYPE_DIR(type(conn))
         if (
-            exc.__traceback__ is None
-            or exc.__traceback__.tb_next is not None
-            or "info" in _TYPE_DIR(type(conn))
+            tb is None
+            or tb.tb_next is not None
+            or "info" in type_dir
+            or "__getattr__" in type_dir
         ):
             raise RuntimeError(message) from None
         return _UNSET
@@ -236,10 +272,13 @@ def _read_tx_status(info, *, message: str):
     try:
         return info.transaction_status
     except AttributeError as exc:
+        tb = _EXC_TB_GET(exc)
+        type_dir = _TYPE_DIR(type(info))
         if (
-            exc.__traceback__ is None
-            or exc.__traceback__.tb_next is not None
-            or "transaction_status" in _TYPE_DIR(type(info))
+            tb is None
+            or tb.tb_next is not None
+            or "transaction_status" in type_dir
+            or "__getattr__" in type_dir
         ):
             raise RuntimeError(message) from None
         return _UNSET
@@ -262,7 +301,7 @@ def _safe_label(value, *, fallback: str = "<redacted>") -> str:
     carrying zero non-fictional PII; otherwise return a redacted/type-only
     placeholder (#3636)."""
     if type(value) is not str:
-        return f"<{type(value).__name__}>"
+        return _bracketed_type_name(type(value))
     if non_fictional_pii(value):
         return fallback
     return repr(value)
@@ -318,7 +357,7 @@ def _check_conn_health(conn):
         ):
             raise RuntimeError(
                 "template read refused: connection autocommit state is invalid "
-                f"({type(autocommit).__name__})"
+                f"({_safe_type_name(type(autocommit))})"
             )
     info = _read_info(
         conn, message="template read refused: connection info is unavailable"
@@ -345,7 +384,7 @@ def _check_conn_health(conn):
     if status is None:
         raise RuntimeError(
             "template read refused: connection transaction_status is invalid "
-            f"({type(tx_status).__name__})"
+            f"({_safe_type_name(type(tx_status))})"
         )
     if status is _PgTransactionStatus.IDLE:
         if autocommit is _UNSET:

@@ -13,6 +13,25 @@ from packages.spine.tenancy import assert_session_tenant
 
 _UNSET = object()
 _TYPE_DIR = type.__dir__
+_EXC_TB_GET = BaseException.__traceback__.__get__
+
+
+def _safe_type_name(t: type) -> str:
+    """Return a bounded ASCII-identifier type name, failing safe to `'<type>'`
+    on metaclass `@property __name__` exceptions, non-str/oversized names,
+    ANSI/control/whitespace characters, or PII-shaped names."""
+    try:
+        name = t.__name__
+    except Exception:
+        return "<type>"
+    if (
+        type(name) is str
+        and 0 < len(name) <= 64
+        and name.isascii()
+        and name.isidentifier()
+    ):
+        return name
+    return "<type>"
 
 
 def _is_mock(value) -> bool:
@@ -35,10 +54,13 @@ def _read_closed(obj, *, message: str):
     try:
         return obj.closed
     except AttributeError as exc:
+        tb = _EXC_TB_GET(exc)
+        type_dir = _TYPE_DIR(type(obj))
         if (
-            exc.__traceback__ is None
-            or exc.__traceback__.tb_next is not None
-            or "closed" in _TYPE_DIR(type(obj))
+            tb is None
+            or tb.tb_next is not None
+            or "closed" in type_dir
+            or "__getattr__" in type_dir
         ):
             raise RuntimeError(message) from None
         return _UNSET
@@ -50,10 +72,13 @@ def _read_broken(conn, *, message: str):
     try:
         return conn.broken
     except AttributeError as exc:
+        tb = _EXC_TB_GET(exc)
+        type_dir = _TYPE_DIR(type(conn))
         if (
-            exc.__traceback__ is None
-            or exc.__traceback__.tb_next is not None
-            or "broken" in _TYPE_DIR(type(conn))
+            tb is None
+            or tb.tb_next is not None
+            or "broken" in type_dir
+            or "__getattr__" in type_dir
         ):
             raise RuntimeError(message) from None
         return _UNSET
@@ -65,10 +90,13 @@ def _read_connection(cur, *, message: str):
     try:
         return cur.connection
     except AttributeError as exc:
+        tb = _EXC_TB_GET(exc)
+        type_dir = _TYPE_DIR(type(cur))
         if (
-            exc.__traceback__ is None
-            or exc.__traceback__.tb_next is not None
-            or "connection" in _TYPE_DIR(type(cur))
+            tb is None
+            or tb.tb_next is not None
+            or "connection" in type_dir
+            or "__getattr__" in type_dir
         ):
             raise RuntimeError(message) from None
         return _UNSET
@@ -80,10 +108,13 @@ def _read_autocommit(conn, *, message: str):
     try:
         return conn.autocommit
     except AttributeError as exc:
+        tb = _EXC_TB_GET(exc)
+        type_dir = _TYPE_DIR(type(conn))
         if (
-            exc.__traceback__ is None
-            or exc.__traceback__.tb_next is not None
-            or "autocommit" in _TYPE_DIR(type(conn))
+            tb is None
+            or tb.tb_next is not None
+            or "autocommit" in type_dir
+            or "__getattr__" in type_dir
         ):
             raise RuntimeError(message) from None
         return _UNSET
@@ -95,10 +126,13 @@ def _read_info(conn, *, message: str):
     try:
         return conn.info
     except AttributeError as exc:
+        tb = _EXC_TB_GET(exc)
+        type_dir = _TYPE_DIR(type(conn))
         if (
-            exc.__traceback__ is None
-            or exc.__traceback__.tb_next is not None
-            or "info" in _TYPE_DIR(type(conn))
+            tb is None
+            or tb.tb_next is not None
+            or "info" in type_dir
+            or "__getattr__" in type_dir
         ):
             raise RuntimeError(message) from None
         return _UNSET
@@ -110,10 +144,13 @@ def _read_tx_status(info, *, message: str):
     try:
         return info.transaction_status
     except AttributeError as exc:
+        tb = _EXC_TB_GET(exc)
+        type_dir = _TYPE_DIR(type(info))
         if (
-            exc.__traceback__ is None
-            or exc.__traceback__.tb_next is not None
-            or "transaction_status" in _TYPE_DIR(type(info))
+            tb is None
+            or tb.tb_next is not None
+            or "transaction_status" in type_dir
+            or "__getattr__" in type_dir
         ):
             raise RuntimeError(message) from None
         return _UNSET
@@ -222,7 +259,7 @@ def _require_active_transaction(cur) -> None:
     if status is None:
         raise RuntimeError(
             "lock_notice_parent refused: connection transaction_status is "
-            f"invalid ({type(tx_status).__name__})"
+            f"invalid ({_safe_type_name(type(tx_status))})"
         )
     if status is not _PgTransactionStatus.INTRANS:
         raise RuntimeError(

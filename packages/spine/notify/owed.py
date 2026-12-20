@@ -71,6 +71,10 @@ _FATAL_DB_ERRORS: tuple[type[BaseException], ...] = tuple(
 
 _UNSET = object()
 _TYPE_DIR = type.__dir__
+_EXC_TB_GET = BaseException.__traceback__.__get__
+_EXC_CAUSE_GET = BaseException.__cause__.__get__
+_EXC_CONTEXT_GET = BaseException.__context__.__get__
+_EXG_EXCEPTIONS_GET = BaseExceptionGroup.exceptions.__get__
 
 
 def _strict_canonical_uuid(value, *, field: str) -> str:
@@ -107,10 +111,13 @@ def _read_closed(obj, *, message: str):
     try:
         return obj.closed
     except AttributeError as exc:
+        tb = _EXC_TB_GET(exc)
+        type_dir = _TYPE_DIR(type(obj))
         if (
-            exc.__traceback__ is None
-            or exc.__traceback__.tb_next is not None
-            or "closed" in _TYPE_DIR(type(obj))
+            tb is None
+            or tb.tb_next is not None
+            or "closed" in type_dir
+            or "__getattr__" in type_dir
         ):
             raise _DeadConnectionError(message) from None
         return _UNSET
@@ -122,10 +129,13 @@ def _read_broken(conn, *, message: str):
     try:
         return conn.broken
     except AttributeError as exc:
+        tb = _EXC_TB_GET(exc)
+        type_dir = _TYPE_DIR(type(conn))
         if (
-            exc.__traceback__ is None
-            or exc.__traceback__.tb_next is not None
-            or "broken" in _TYPE_DIR(type(conn))
+            tb is None
+            or tb.tb_next is not None
+            or "broken" in type_dir
+            or "__getattr__" in type_dir
         ):
             raise _DeadConnectionError(message) from None
         return _UNSET
@@ -137,10 +147,13 @@ def _read_connection(cur, *, message: str):
     try:
         return cur.connection
     except AttributeError as exc:
+        tb = _EXC_TB_GET(exc)
+        type_dir = _TYPE_DIR(type(cur))
         if (
-            exc.__traceback__ is None
-            or exc.__traceback__.tb_next is not None
-            or "connection" in _TYPE_DIR(type(cur))
+            tb is None
+            or tb.tb_next is not None
+            or "connection" in type_dir
+            or "__getattr__" in type_dir
         ):
             raise _DeadConnectionError(message) from None
         return _UNSET
@@ -152,10 +165,13 @@ def _read_autocommit(conn, *, message: str):
     try:
         return conn.autocommit
     except AttributeError as exc:
+        tb = _EXC_TB_GET(exc)
+        type_dir = _TYPE_DIR(type(conn))
         if (
-            exc.__traceback__ is None
-            or exc.__traceback__.tb_next is not None
-            or "autocommit" in _TYPE_DIR(type(conn))
+            tb is None
+            or tb.tb_next is not None
+            or "autocommit" in type_dir
+            or "__getattr__" in type_dir
         ):
             raise _DeadConnectionError(message) from None
         return _UNSET
@@ -167,10 +183,13 @@ def _read_info(conn, *, message: str):
     try:
         return conn.info
     except AttributeError as exc:
+        tb = _EXC_TB_GET(exc)
+        type_dir = _TYPE_DIR(type(conn))
         if (
-            exc.__traceback__ is None
-            or exc.__traceback__.tb_next is not None
-            or "info" in _TYPE_DIR(type(conn))
+            tb is None
+            or tb.tb_next is not None
+            or "info" in type_dir
+            or "__getattr__" in type_dir
         ):
             raise _DeadConnectionError(message) from None
         return _UNSET
@@ -182,10 +201,13 @@ def _read_tx_status(info, *, message: str):
     try:
         return info.transaction_status
     except AttributeError as exc:
+        tb = _EXC_TB_GET(exc)
+        type_dir = _TYPE_DIR(type(info))
         if (
-            exc.__traceback__ is None
-            or exc.__traceback__.tb_next is not None
-            or "transaction_status" in _TYPE_DIR(type(info))
+            tb is None
+            or tb.tb_next is not None
+            or "transaction_status" in type_dir
+            or "__getattr__" in type_dir
         ):
             raise _DeadConnectionError(message) from None
         return _UNSET
@@ -404,25 +426,60 @@ def _is_fatal_db_exception(conn, cur, exc: BaseException | None) -> bool:
             return True
         if issubclass(node_type, BaseExceptionGroup):
             try:
-                subs = node.exceptions
+                c_subs = _EXG_EXCEPTIONS_GET(node)
+                if type(c_subs) is not tuple:
+                    return True
+                for sub in c_subs:
+                    if not issubclass(type(sub), BaseException):
+                        return True
+                    if id(sub) not in seen:
+                        stack.append(sub)
+                py_subs = node.exceptions
+                if type(py_subs) is not tuple:
+                    return True
+                for sub in py_subs:
+                    if not issubclass(type(sub), BaseException):
+                        return True
+                    if id(sub) not in seen:
+                        stack.append(sub)
             except Exception:
                 return True
-            if issubclass(type(subs), tuple):
-                for sub in subs:
-                    if issubclass(type(sub), BaseException) and id(sub) not in seen:
-                        stack.append(sub)
         try:
-            cause = node.__cause__
+            c_cause = _EXC_CAUSE_GET(node)
         except Exception:
-            cause = None
-        if issubclass(type(cause), BaseException) and id(cause) not in seen:
-            stack.append(cause)
+            return True
+        if c_cause is not None:
+            if not issubclass(type(c_cause), BaseException):
+                return True
+            if id(c_cause) not in seen:
+                stack.append(c_cause)
         try:
-            context = node.__context__
+            py_cause = node.__cause__
         except Exception:
-            context = None
-        if issubclass(type(context), BaseException) and id(context) not in seen:
-            stack.append(context)
+            return True
+        if py_cause is not None:
+            if not issubclass(type(py_cause), BaseException):
+                return True
+            if id(py_cause) not in seen:
+                stack.append(py_cause)
+        try:
+            c_context = _EXC_CONTEXT_GET(node)
+        except Exception:
+            return True
+        if c_context is not None:
+            if not issubclass(type(c_context), BaseException):
+                return True
+            if id(c_context) not in seen:
+                stack.append(c_context)
+        try:
+            py_context = node.__context__
+        except Exception:
+            return True
+        if py_context is not None:
+            if not issubclass(type(py_context), BaseException):
+                return True
+            if id(py_context) not in seen:
+                stack.append(py_context)
     try:
         _require_conn_alive(conn)
         if cur is not None:
