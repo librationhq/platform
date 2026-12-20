@@ -14,6 +14,7 @@ import hashlib
 import json
 import re
 from dataclasses import asdict
+from types import MappingProxyType
 
 import psycopg
 
@@ -36,6 +37,7 @@ from packages.spine.verification import walk_facts
 from packages.spine.workorder.contract import (
     CONTRACT_VERSION, Created, CreateRequest, PollResult, RedactedPacketView,
     DIVERGENT_STATUS, FOREIGN_STATUS, POLLABLE_STATES, Refused,
+    _is_sealed_instance, _verify_redacted_packet,
     idempotency_key, is_name_shaped)
 
 _SURROGATE_OR_NUL_RE = re.compile(r"[\x00\ud800-\udfff]")
@@ -171,6 +173,7 @@ def compose_packet(conn, *, tenant_id: str, card_id: str) -> RedactedPacketView:
 
 
 def packet_sha256(packet: RedactedPacketView) -> str:
+    _verify_redacted_packet(packet)
     return hashlib.sha256(
         json.dumps(asdict(packet), sort_keys=True).encode()).hexdigest()
 
@@ -187,13 +190,30 @@ def _refuse_a_foreign_contract(request: CreateRequest) -> None:
         raise ValueError(
             "request must be an exact CreateRequest, not a subclass or "
             "unrecognized type")
-    contract_version = object.__getattribute__(request, "contract_version")
-    if type(contract_version) is not str or contract_version != CONTRACT_VERSION:
+    if not _is_sealed_instance(request, CreateRequest):
+        raise ValueError(
+            "request was not constructed through CreateRequest.__init__")
+    try:
+        contract_version = object.__getattribute__(request, "contract_version")
+        key = object.__getattribute__(request, "idempotency_key")
+        packet = object.__getattribute__(request, "packet")
+    except AttributeError as exc:
+        raise ValueError(
+            "request is missing a required CreateRequest attribute"
+        ) from exc
+    if type(contract_version) is not str:
+        raise ValueError(
+            f"this port speaks {CONTRACT_VERSION!r}; "
+            f"request.contract_version must be an exact str, got "
+            f"{type(contract_version).__name__}")
+    if contract_version != CONTRACT_VERSION:
         raise ValueError(
             f"this port speaks {CONTRACT_VERSION!r}; the request "
             f"declares {contract_version!r}. A packet composed "
             "under a different contract may mean different things field "
             "for field, and guessing which is how a wire starts lying")
+    _require_exact_text(key, field="idempotency_key")
+    _verify_redacted_packet(packet)
 
 
 def _seal(cur, tenant_id, card_id, literal, payload):
@@ -265,7 +285,8 @@ def draft_work_order(conn, *, tenant_id: str, card_id: str,
                     "SELECT 1 FROM spine.cards WHERE tenant_id = %s "
                     "AND card_id = %s FOR SHARE",
                     (tenant_id, card_id))
-                cur.fetchone()
+                if cur.fetchone() is None:
+                    raise ValueError(f"no card {card_id}")
                 cur.execute(
                     "SELECT bool_or(shield_level = 'elevated') "
                     "FROM spine.reports "
@@ -274,7 +295,9 @@ def draft_work_order(conn, *, tenant_id: str, card_id: str,
                 elevated_row = cur.fetchone()
                 if refuse_elevated and bool(elevated_row and elevated_row[0]):
                     return Refused(cause="elevated_withheld")
-            packet = compose_packet(conn, tenant_id=tenant_id, card_id=card_id)
+            packet = _verify_redacted_packet(
+                compose_packet(conn, tenant_id=tenant_id, card_id=card_id)
+            )
             if refuse_elevated and packet.elevated:
                 return Refused(cause="elevated_withheld")
             sha = packet_sha256(packet)
@@ -309,6 +332,7 @@ def draft_work_order(conn, *, tenant_id: str, card_id: str,
         # transaction owns nothing.)
         with _read_only_tx(conn):
             with conn.cursor() as cur:
+                assert_session_tenant(cur, tenant_id)
                 cur.execute(
                     "SELECT count(*) FROM spine.work_orders WHERE "
                     "tenant_id = %s AND card_id = %s AND state = 'closed'",
@@ -321,37 +345,51 @@ def draft_work_order(conn, *, tenant_id: str, card_id: str,
     raw_outcome = port.create(CreateRequest(idempotency_key=key, packet=packet))
     created_ref: str | None = None
     if type(raw_outcome) is Created:
-        raw_their_ref = object.__getattribute__(raw_outcome, "their_ref")
-        if type(raw_their_ref) is str and is_name_shaped(raw_their_ref):
-            created_ref = raw_their_ref
-            outcome: Created | Refused = Created(their_ref=created_ref)
+        if _is_sealed_instance(raw_outcome, Created):
+            try:
+                raw_their_ref = object.__getattribute__(raw_outcome, "their_ref")
+            except AttributeError:
+                raw_their_ref = None
+            if type(raw_their_ref) is str and is_name_shaped(raw_their_ref):
+                created_ref = raw_their_ref
+                outcome: Created | Refused = Created(their_ref=created_ref)
+            else:
+                # **THE FILTER WAS ON THE TRUSTED HALF.** `record_manual_entry`
+                # checked the id a human types; this path wrote whatever a PORT
+                # answered with, straight into the store and the seal. A rider
+                # returned `Created(their_ref="Rowan Hale said the west door was
+                # propped, call 555-0164")` from a contract-conformant port and
+                # watched it land in both — in the cure whose own comment says
+                # `their_ref` is "precisely the field a Phase-2 wire polls on".
+                # A foreign system is the LESS trusted of the two, not the more.
+                # **A TYPED REFUSAL, NOT A CRASH** — the module's own ratio
+                # (`_refuse_a_foreign_contract`): a caller error is loud, an
+                # operational outcome is a refusal. A foreign system answering
+                # badly is an operational outcome, and raising here left the
+                # draft row committed, the card's lease HELD, and no
+                # `sync_degraded` seal — the outage invisible in the record and
+                # the card recoverable only by an explicit abandonment.
+                outcome = Refused(cause="their_ref_not_a_name",
+                                  packet_sha256=sha, idempotency_key=key)
         else:
-            # **THE FILTER WAS ON THE TRUSTED HALF.** `record_manual_entry`
-            # checked the id a human types; this path wrote whatever a PORT
-            # answered with, straight into the store and the seal. A rider
-            # returned `Created(their_ref="Rowan Hale said the west door was
-            # propped, call 555-0164")` from a contract-conformant port and
-            # watched it land in both — in the cure whose own comment says
-            # `their_ref` is "precisely the field a Phase-2 wire polls on".
-            # A foreign system is the LESS trusted of the two, not the more.
-            # **A TYPED REFUSAL, NOT A CRASH** — the module's own ratio
-            # (`_refuse_a_foreign_contract`): a caller error is loud, an
-            # operational outcome is a refusal. A foreign system answering
-            # badly is an operational outcome, and raising here left the
-            # draft row committed, the card's lease HELD, and no
-            # `sync_degraded` seal — the outage invisible in the record and
-            # the card recoverable only by an explicit abandonment.
-            outcome = Refused(cause="their_ref_not_a_name",
+            outcome = Refused(cause="port_outcome_invalid",
                               packet_sha256=sha, idempotency_key=key)
     elif type(raw_outcome) is Refused:
-        raw_cause = object.__getattribute__(raw_outcome, "cause")
-        safe_cause = (
-            raw_cause
-            if (type(raw_cause) is str and is_name_shaped(raw_cause))
-            else "port_refused_unvalidated"
-        )
-        outcome = Refused(cause=safe_cause,
-                          packet_sha256=sha, idempotency_key=key)
+        if _is_sealed_instance(raw_outcome, Refused):
+            try:
+                raw_cause = object.__getattribute__(raw_outcome, "cause")
+            except AttributeError:
+                raw_cause = None
+            safe_cause = (
+                raw_cause
+                if (type(raw_cause) is str and is_name_shaped(raw_cause))
+                else "port_refused_unvalidated"
+            )
+            outcome = Refused(cause=safe_cause,
+                              packet_sha256=sha, idempotency_key=key)
+        else:
+            outcome = Refused(cause="port_outcome_invalid",
+                              packet_sha256=sha, idempotency_key=key)
     else:
         outcome = Refused(cause="port_outcome_invalid",
                           packet_sha256=sha, idempotency_key=key)
@@ -480,11 +518,17 @@ def record_poll(conn, *, tenant_id: str, wo_id: str,
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             wo_id = require_canonical_uuid(wo_id, field="wo_id")
-            if type(result) is not PollResult:
+            if (type(result) is not PollResult
+                    or not _is_sealed_instance(result, PollResult)):
                 raise ValueError("result must be an exact PollResult")
-            polled_status = object.__getattribute__(result, "status")
-            polled_ref = object.__getattribute__(result, "their_ref")
-            polled_assignee = object.__getattribute__(result, "assignee")
+            try:
+                polled_status = object.__getattribute__(result, "status")
+                polled_ref = object.__getattribute__(result, "their_ref")
+                polled_assignee = object.__getattribute__(result, "assignee")
+            except AttributeError as exc:
+                raise ValueError(
+                    "result is missing a required PollResult attribute"
+                ) from exc
             if type(polled_status) is not str or polled_status not in FOREIGN_STATUS:
                 # The foreign word is NOT echoed: it is untrusted input and this
                 # message reaches logs, where `pii-lint` is an unwired
@@ -992,8 +1036,11 @@ class OwnStore:
     #: work-order store — SAME PROJECTION INTERFACE, so proof never
     #: forks" forked: a CMMS campus could reach `status_synced` and a
     #: no-CMMS campus could not.
-    _AS_FOREIGN = {"linked": "in_progress", "status_synced": "in_progress",
-                   "closed": "closed"}
+    _AS_FOREIGN = MappingProxyType({
+        "linked": "in_progress",
+        "status_synced": "in_progress",
+        "closed": "closed",
+    })
 
     def poll(self, their_ref: str) -> PollResult:
         tenant_id = self._tenant
@@ -1044,6 +1091,8 @@ def manual_entry_packet(conn, *, tenant_id: str, wo_id: str) -> dict:
                 f"work order {wo_id} is {state!r}, not push_failed — the "
                 "manual path exists for a wire that did not convey, and "
                 "offering it elsewhere invites double entry")
-        packet = compose_packet(conn, tenant_id=tenant_id, card_id=card_id)
+        packet = _verify_redacted_packet(
+            compose_packet(conn, tenant_id=tenant_id, card_id=card_id)
+        )
     return {"work_order": wo_id, "correlation_key": key,
             "packet": asdict(packet)}

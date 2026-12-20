@@ -81,7 +81,7 @@ import time
 import psycopg
 
 from packages.spine.intake import damper
-from packages.spine.reasons import require_canonical_uuid
+from packages.spine.intake.intake import _require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 
 # ponytail: the tick interval is NOT a rate limit and must never be
@@ -109,7 +109,7 @@ def _queued_channels(conn, *, tenant_id: str) -> list[str]:
     not appear, because `sweep_unchanneled` has already carried them to
     the dead-letter where they belong.
     """
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
     with damper._read_snapshot(conn):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
@@ -123,7 +123,7 @@ def _queued_channels(conn, *, tenant_id: str) -> list[str]:
 
 
 def _still_queued(conn, *, tenant_id: str, channel: str) -> bool:
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
     with damper._read_snapshot(conn):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
@@ -144,8 +144,8 @@ def _still_queued(conn, *, tenant_id: str, channel: str) -> bool:
 
 def drain_tick(conn, *, tenant_id: str) -> dict:
     """One standing pass. Never lands more than each window admits."""
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with damper._read_snapshot(conn):
+    tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
+    with damper._read_snapshot(conn, require_snapshot_isolation=False):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
     # Rows that name no usable channel are dead-lettered FIRST and
@@ -183,11 +183,12 @@ def drain_tick(conn, *, tenant_id: str) -> dict:
                         (f"{tenant_id}:{channel}",))
                     if not cur.fetchone()[0]:
                         break
-                if damper.headroom(conn, tenant_id=tenant_id,
-                                   source_channel=channel) > 0:
-                    got = damper.drain_overflow(
-                        conn, tenant_id=tenant_id,
-                        source_channel=channel, limit=1)
+                with damper._locked_tx_scope(conn):
+                    if damper.headroom(conn, tenant_id=tenant_id,
+                                       source_channel=channel) > 0:
+                        got = damper.drain_overflow(
+                            conn, tenant_id=tenant_id,
+                            source_channel=channel, limit=1)
             if got is None:
                 break                       # this channel's window is full
             if not got:
@@ -206,7 +207,7 @@ def drain_tick(conn, *, tenant_id: str) -> dict:
 
 
 def _connect(dsn: str, tenant_id: str):
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
     conn = psycopg.connect(dsn, autocommit=True)
     try:
         with conn.cursor() as cur:
@@ -247,7 +248,7 @@ def run_forever(dsn: str, *, tenant_id: str,
     process. A supervisor restarting a dead worker is recoverable; a
     worker that wedges quietly is not.
     """
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
     conn = None
     while True:
         try:
@@ -263,12 +264,20 @@ def run_forever(dsn: str, *, tenant_id: str,
                       + (f"oldest {age:.0f}s" if age is not None
                          else "empty"), flush=True)
             time.sleep(interval)
-        except damper.WORLD as exc:
+        except Exception as exc:
+            world_exc = damper._find_reconnectable_world_error(exc, conn=conn)
+            if world_exc is None:
+                raise
             # The CONNECT is inside the try on purpose: it was in this
             # handler once, so an outage lasting longer than one backoff
             # killed the process on the reconnect attempt — while the
             # docstring claimed only non-WORLD errors could do that.
-            print(f"drain: the world failed ({type(exc).__name__}) — "
+            # Exact-type recursive classification (#3718) also catches
+            # `assert_session_tenant()`-wrapped `WORLD` errors,
+            # `ExceptionGroup`s carrying `WORLD`, and `_read_snapshot()`
+            # dead-connection errors while rejecting `@property __class__`
+            # spoofs and non-WORLD errors.
+            print(f"drain: the world failed ({type(world_exc).__name__}) — "
                   f"reconnecting in {BACKOFF_SECONDS}s", flush=True)
             try:
                 if conn is not None:

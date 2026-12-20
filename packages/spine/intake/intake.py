@@ -9,10 +9,11 @@ import json
 import math
 import re
 from typing import Any
+import uuid
 
 from packages.spine.intake.tripwire import (
     RESERVED_WORD_VERSION, TRIPWIRE_VERSION, reserved_word_hit, tripwire_hit)
-from packages.spine.reasons import has_visible_character, require_canonical_uuid
+from packages.spine.reasons import has_visible_character
 from packages.spine.store.envelope import content_commitment, ensure_envelope
 from packages.spine.tenancy import assert_session_tenant
 
@@ -20,13 +21,67 @@ _MAX_PG_TZ_OFFSET = timedelta(hours=15, minutes=59)
 _MAX_JSON_DEPTH = 32
 _MAX_JSON_NODES = 10_000
 _MAX_PAYLOAD_CHARS = 1_048_576
+_STR_BUDGET_CHUNK = 4096
 _MAX_INT_DIGITS = 4300
 _MAX_INT_ABS = 10**_MAX_INT_DIGITS - 1
 _MAX_INT_BITS = _MAX_INT_ABS.bit_length()
+_PG_UUID_RE = re.compile(
+    r"(?:\{[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\}"
+    r"|\{[0-9a-fA-F]{32}\}"
+    r"|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+    r"|[0-9a-fA-F]{32})"
+)
 _STRICT_ISO_TS = re.compile(
     r"^[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}"
     r"(?:\.[0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-9]{2})\Z"
 )
+
+
+def _require_canonical_uuid(value: object, *, field: str) -> str:
+    """Validate an exact initialized `uuid.UUID` or exact PostgreSQL-accepted
+    UUID `str` and return canonical lowercase hyphenated RFC-4122 text.
+
+    Rejects subclasses, uninitialized/forged `uuid.UUID` instances (missing,
+    non-`int`, or out-of-range 128-bit `int` slot), `urn:uuid:`, NUL bytes,
+    lone surrogates, and non-UUID inputs with a fixed field-only `ValueError`
+    without ever calling `repr()` or `str()` on untrusted values (#3716)."""
+    t = type(value)
+    if t is uuid.UUID:
+        try:
+            v_int = value.int
+        except AttributeError:
+            raise ValueError(f"{field} must be a valid UUID") from None
+        if type(v_int) is not int or not (0 <= v_int < (1 << 128)):
+            raise ValueError(f"{field} must be a valid UUID")
+        return str(uuid.UUID(int=v_int))
+    if t is not str or _PG_UUID_RE.fullmatch(value) is None:
+        raise ValueError(f"{field} must be a valid UUID")
+    return str(uuid.UUID(value))
+
+
+def _consume_json_str_budget(
+    value: str, *, overhead: int, field: str, budget: list[int]
+) -> None:
+    """Deduct the exact `ensure_ascii=True` JSON-encoded character length of
+    `value` plus framing `overhead` in bounded chunks so non-BMP (12x), BMP
+    non-ASCII / C0 control (6x), and escape (2x) expansion cannot bypass
+    `_MAX_PAYLOAD_CHARS` or allocate multi-megabyte temporary buffers (#3719)."""
+    n = len(value)
+    if budget[1] - (n + overhead) < 0:
+        raise ValueError(
+            f"{field} exceeds maximum serialized payload size ({_MAX_PAYLOAD_CHARS} chars)"
+        )
+    remaining = budget[1] - overhead
+    for start in range(0, n, _STR_BUDGET_CHUNK):
+        chunk = value[start:start + _STR_BUDGET_CHUNK]
+        # Subtract the 2 surrounding quotes added by json.dumps per chunk.
+        remaining -= len(json.dumps(chunk, ensure_ascii=True)) - 2
+        if remaining < 0:
+            budget[1] = remaining
+            raise ValueError(
+                f"{field} exceeds maximum serialized payload size ({_MAX_PAYLOAD_CHARS} chars)"
+            )
+    budget[1] = remaining
 
 
 def _require_storable_text(
@@ -74,14 +129,14 @@ def _materialize_json_value(
         raise ValueError(f"{field} nesting depth exceeds maximum ({_MAX_JSON_DEPTH})")
     t = type(value)
     if value is None:
-        _budget[1] -= 5
+        _budget[1] -= 6
         if _budget[1] < 0:
             raise ValueError(
                 f"{field} exceeds maximum serialized payload size ({_MAX_PAYLOAD_CHARS} chars)"
             )
         return value
     if t is bool:
-        _budget[1] -= 6
+        _budget[1] -= 7
         if _budget[1] < 0:
             raise ValueError(
                 f"{field} exceeds maximum serialized payload size ({_MAX_PAYLOAD_CHARS} chars)"
@@ -94,7 +149,7 @@ def _materialize_json_value(
                 f"{field} integer exceeds maximum allowed magnitude "
                 f"({_MAX_INT_DIGITS} digits)"
             )
-        _budget[1] -= bits * 30103 // 100000 + 3
+        _budget[1] -= bits * 30103 // 100000 + 4
         if _budget[1] < 0:
             raise ValueError(
                 f"{field} exceeds maximum serialized payload size ({_MAX_PAYLOAD_CHARS} chars)"
@@ -110,14 +165,10 @@ def _materialize_json_value(
             )
         return value
     if t is str:
-        _budget[1] -= len(value) + 3
-        if _budget[1] < 0:
-            raise ValueError(
-                f"{field} exceeds maximum serialized payload size ({_MAX_PAYLOAD_CHARS} chars)"
-            )
+        _consume_json_str_budget(value, overhead=4, field=field, budget=_budget)
         return _require_storable_text(value, field=field)
     if t is list:
-        _budget[1] -= 3
+        _budget[1] -= 4
         if _budget[1] < 0:
             raise ValueError(
                 f"{field} exceeds maximum serialized payload size ({_MAX_PAYLOAD_CHARS} chars)"
@@ -129,7 +180,7 @@ def _materialize_json_value(
             for item in value
         ]
     if t is dict:
-        _budget[1] -= 3
+        _budget[1] -= 4
         if _budget[1] < 0:
             raise ValueError(
                 f"{field} exceeds maximum serialized payload size ({_MAX_PAYLOAD_CHARS} chars)"
@@ -143,11 +194,7 @@ def _materialize_json_value(
                 )
             if type(k) is not str:
                 raise ValueError(f"{field} keys must be exact str")
-            _budget[1] -= len(k) + 4
-            if _budget[1] < 0:
-                raise ValueError(
-                    f"{field} exceeds maximum serialized payload size ({_MAX_PAYLOAD_CHARS} chars)"
-                )
+            _consume_json_str_budget(k, overhead=4, field=field, budget=_budget)
             _require_storable_text(k, field=f"{field} key")
             out[k] = _materialize_json_value(
                 v, field=field, _depth=_depth + 1, _budget=_budget
@@ -326,9 +373,10 @@ def intake_report(conn, *, tenant_id: str, source_channel: str,
     # (which needs it before deciding to overflow, for the tripwire/LEP
     # carve-outs) and never recomputed here: two call sites can disagree,
     # and after a shred the text this is derived from is gone.
-    # Canonicalize tenant_id BEFORE any SQL (#3263): rejects CrossTenantStr
-    # subclasses and raw `urn:uuid:` strings before touching the connection.
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    # Canonicalize tenant_id BEFORE any SQL (#3263, #3716): rejects
+    # CrossTenantStr subclasses, uninitialized UUIDs, HostileRepr, huge ints,
+    # and raw `urn:uuid:` strings before touching the connection.
+    tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
 
     with conn.transaction():
         # Prove session tenancy FIRST inside the transaction (#3263) so
@@ -338,11 +386,11 @@ def intake_report(conn, *, tenant_id: str, source_channel: str,
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
         if type(intake_priority) is not str or intake_priority not in PRIORITY_ORDER:
-            raise ValueError(f"unknown intake_priority {intake_priority!r}")
+            raise ValueError("unknown intake_priority")
         if type(source_channel) is not str or source_channel not in _ALLOWED_CHANNELS:
-            raise ValueError(f"unknown source_channel {source_channel!r}")
+            raise ValueError("unknown source_channel")
         if type(verification_tier) is not str or verification_tier not in _ALLOWED_TIERS:
-            raise ValueError(f"unknown verification_tier {verification_tier!r}")
+            raise ValueError("unknown verification_tier")
         reporter_ref = _require_storable_text(
             reporter_ref, field="reporter_ref", allow_none=True
         )
@@ -350,7 +398,7 @@ def intake_report(conn, *, tenant_id: str, source_channel: str,
             content_text, field="content_text", allow_none=True
         )
         if report_id is not None:
-            report_id = require_canonical_uuid(report_id, field="report_id")
+            report_id = _require_canonical_uuid(report_id, field="report_id")
         occurred_at = _normalize_occurred_at(occurred_at)
         normalized_arrived_at: datetime | None = None
         arrived_is_aware = False
