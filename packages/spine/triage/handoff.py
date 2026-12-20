@@ -883,8 +883,7 @@ class HandoffAuthority:
 
 
 _ISSUED_AUTHORITIES: dict[int, tuple[weakref.ref, tuple]] = {}
-_ISSUED_LOCK = threading.Lock()
-_MISSING = object()
+_ISSUED_LOCK = threading.RLock()
 _PATH_TYPE = type(Path())
 
 
@@ -912,8 +911,9 @@ def _register_authority(authority: HandoffAuthority) -> None:
                 _ISSUED_AUTHORITIES.pop(_aid, None)
 
     ref = weakref.ref(authority, _cleanup)
+    entry = (ref, snapshot)
     with _ISSUED_LOCK:
-        _ISSUED_AUTHORITIES[aid] = (ref, snapshot)
+        _ISSUED_AUTHORITIES[aid] = entry
 
 
 def _is_issued_authority(authority) -> bool:
@@ -929,8 +929,6 @@ def _is_issued_authority(authority) -> bool:
     try:
         current = _authority_snapshot(authority)
     except AttributeError:
-        return False
-    if len(current) != len(snapshot):
         return False
     return all(cur is exp for cur, exp in zip(current, snapshot))
 
@@ -2239,9 +2237,12 @@ def _nominate(conn, t, sql, params):
 def _validate_fake(fake) -> str:
     if type(fake) is not GovernedHandoffFake:
         _fail("store_refused", "A concrete governed handoff fake store is required.")
-    store_uuid = getattr(fake, "store_uuid", _MISSING)
-    path = getattr(fake, "path", _MISSING)
-    enrollment = getattr(fake, "enrollment", _MISSING)
+    try:
+        store_uuid = fake.store_uuid
+        path = fake.path
+        enrollment = fake.enrollment
+    except Exception:
+        _fail("store_refused", "A concrete governed handoff fake store is required.")
     if type(store_uuid) is not str:
         _fail("store_refused", "A concrete governed handoff fake store is required.")
     try:

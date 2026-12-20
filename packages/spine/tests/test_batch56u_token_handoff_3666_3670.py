@@ -745,13 +745,126 @@ class Issue3666TokenHealthGuardsTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             token_mod.load_token(_ExplodingAutocommitIdleConn(), tenant_id=TENANT_A, token_id=TOKEN_ID)
 
-        # Compatibility: real Mock/MagicMock and lightweight stubs without .info/.autocommit succeed
+        # Compatibility: real Mock/MagicMock, Mock(spec=psycopg.Connection), and lightweight stubs succeed
         self.assertIsNone(token_mod._inspect_conn_status(Mock()))
         self.assertIsNone(token_mod._inspect_conn_status(MagicMock()))
+        self.assertIsNone(token_mod._inspect_conn_status(Mock(spec=psycopg.Connection)))
         self.assertIsNone(token_mod._inspect_conn_status(Mock(spec=["cursor", "transaction"])))
         self.assertIsNone(token_mod._inspect_conn_status(Mock(spec=["cursor", "transaction", "autocommit"])))
         minimal_stub = _NotifySpyConn(omit_info=True, omit_autocommit=True)
         self.assertIsNone(token_mod._inspect_conn_status(minimal_stub))
+
+    def test_p1_1_exploding_properties_and_descriptors_fail_closed_across_all_7_health_attrs(self):
+        """[P1-1]: Exploding @property raising EITHER ValueError OR AttributeError
+        (plus custom descriptor raising AttributeError on class access) on all 7
+        connection/cursor health attributes must fail closed with RuntimeError."""
+        class _AlwaysAttrErrDesc:
+            def __get__(self, inst, owner=None):
+                raise AttributeError("always attr error descriptor")
+
+        def _make_prop_class(attr: str, exc_factory, *, bases=()):
+            ns = {
+                "closed": False,
+                "broken": False,
+                "cursor": lambda self: (_ for _ in ()).throw(AssertionError("cursor must not open")),
+                "transaction": lambda self: (_ for _ in ()).throw(AssertionError("tx must not open")),
+            }
+            if attr == "autocommit_idle":
+                ns["info"] = SimpleNamespace(transaction_status=pq.TransactionStatus.IDLE)
+                target = "autocommit"
+            elif attr == "autocommit_no_info":
+                target = "autocommit"
+            else:
+                target = attr
+
+            if exc_factory is _AlwaysAttrErrDesc:
+                ns[target] = _AlwaysAttrErrDesc()
+            else:
+                def _boom(self, _f=exc_factory):
+                    raise _f()
+
+                ns[target] = property(_boom)
+            return type(f"_Boom_{attr}", bases, ns)
+
+        for exc_label, exc_factory in (
+            ("value_error", lambda: ValueError("boom value")),
+            ("attribute_error", lambda: AttributeError("boom attr")),
+            ("always_attr_err_descriptor", _AlwaysAttrErrDesc),
+        ):
+            # 1-5: conn.closed, conn.broken, conn.info, conn.autocommit (no info), conn.autocommit (IDLE)
+            for attr in ("closed", "broken", "info", "autocommit_no_info", "autocommit_idle"):
+                with self.subTest(exc=exc_label, target=f"conn.{attr}"):
+                    conn = _make_prop_class(attr, exc_factory)()
+                    with self.assertRaises(RuntimeError):
+                        token_mod.load_token(conn, tenant_id=TENANT_A, token_id=TOKEN_ID)
+
+            # 6: info.transaction_status
+            with self.subTest(exc=exc_label, target="info.transaction_status"):
+                info_cls = _make_prop_class("transaction_status", exc_factory)
+                conn = _NotifySpyConn(info=info_cls())
+                with self.assertRaises(RuntimeError):
+                    token_mod.load_token(conn, tenant_id=TENANT_A, token_id=TOKEN_ID)
+                self.assertEqual(conn.executed, [])
+
+            # 7a: cur.closed, 7b: cur.connection
+            for cur_attr in ("closed", "connection"):
+                with self.subTest(exc=exc_label, target=f"cur.{cur_attr}"):
+                    cur_cls = _make_prop_class(cur_attr, exc_factory)
+                    cur = cur_cls()
+                    with self.assertRaises(RuntimeError):
+                        lifecycle_mod.complete_protect(cur, tenant_id=TENANT_A, card_id=CARD_ID)
+                    with self.assertRaises(RuntimeError):
+                        lifecycle_mod.rest_holds(cur, tenant_id=TENANT_A, card_id=CARD_ID)
+
+        # Custom __getattr__ raising AttributeError on non-mock conn/cur must fail closed
+        class _CustomGetattrConn:
+            def __getattr__(self, name):
+                raise AttributeError(f"dynamic attr {name} missing")
+
+            def cursor(self):
+                raise AssertionError("cursor must not open")
+
+        with self.assertRaises(RuntimeError):
+            token_mod.load_token(_CustomGetattrConn(), tenant_id=TENANT_A, token_id=TOKEN_ID)
+        with self.assertRaises(RuntimeError):
+            lifecycle_mod.complete_protect(_CustomGetattrConn(), tenant_id=TENANT_A, card_id=CARD_ID)
+
+        # Unset __slots__ attribute raising AttributeError must fail closed
+        class _UnsetSlotConn:
+            __slots__ = ("closed",)
+
+            def cursor(self):
+                raise AssertionError("cursor must not open")
+
+        with self.assertRaises(RuntimeError):
+            token_mod.load_token(_UnsetSlotConn(), tenant_id=TENANT_A, token_id=TOKEN_ID)
+
+        # Metaclass hiding __dir__ still fails closed via on_type(cls); exploding __dir__ also fails closed
+        class _HideDirMeta(type):
+            def __dir__(cls):
+                return []
+
+        class _HiddenDirPropConn(metaclass=_HideDirMeta):
+            @property
+            def closed(self):
+                raise AttributeError("hidden dir closed boom")
+
+            def cursor(self):
+                raise AssertionError("cursor must not open")
+
+        with self.assertRaises(RuntimeError):
+            token_mod.load_token(_HiddenDirPropConn(), tenant_id=TENANT_A, token_id=TOKEN_ID)
+
+        class _BoomDirMeta(type):
+            def __dir__(cls):
+                raise ValueError("dir boom")
+
+        class _BoomDirConn(metaclass=_BoomDirMeta):
+            def cursor(self):
+                raise AssertionError("cursor must not open")
+
+        with self.assertRaises(RuntimeError):
+            token_mod.load_token(_BoomDirConn(), tenant_id=TENANT_A, token_id=TOKEN_ID)
 
 
 class Issue3667IsolatedCloseAndFakeValidationTest(unittest.TestCase):
@@ -801,6 +914,23 @@ class Issue3667IsolatedCloseAndFakeValidationTest(unittest.TestCase):
         self.assertEqual(healthy_conn.close_calls, 0)
         self.assertFalse(healthy_conn.closed)
 
+        # H10: Unusable open conn raising not_fictional MUST STILL be closed before re-raising!
+        for label, bad_kwargs in (
+            ("not_fictional_broken", {"broken": True, "tx_status": TransactionStatus.IDLE}),
+            ("not_fictional_inerror", {"broken": False, "tx_status": TransactionStatus.INERROR}),
+        ):
+            with self.subTest(case=label):
+                bad_nf_conn = _HandoffStubConn(**bad_kwargs)
+                out_bad_nf = {"failures": [], "contention": 0, "held": {"drift": 0, "cap": 0}}
+                with self.assertRaises(handoff.HandoffRefused) as caught_bad:
+                    handoff._isolated(
+                        bad_nf_conn, TENANT_A, EPISODE_ID, out_bad_nf,
+                        lambda: handoff._fail("not_fictional", "enclosure only"),
+                    )
+                self.assertEqual(caught_bad.exception.code, "not_fictional")
+                self.assertEqual(bad_nf_conn.close_calls, 1)
+                self.assertTrue(bad_nf_conn.closed)
+
         # End-to-end through worker._handoff: pass error leaving conn broken/INTRANS MUST re-raise
         # (NOT wrap in worker._Partial) because _isolated closes conn first!
         def broken_on_discover_handler(sql, params):
@@ -826,6 +956,76 @@ class Issue3667IsolatedCloseAndFakeValidationTest(unittest.TestCase):
             worker_mod._handoff(worker_conn, tenant_id=TENANT_A, fake=None, claimant="worker-56u")
         self.assertTrue(worker_conn.closed)
         self.assertEqual(worker_conn.close_calls, 1)
+
+    def test_h7_h8_isolated_double_close_suppression_and_contextvar_reset(self):
+        """Kills mutants H7/H8: double-close suppression on failing close + ContextVar reset
+        across normal, handled refusal, OperationalError, Exception, BaseException, nested,
+        and repeated calls."""
+        out = {"failures": [], "contention": 0, "held": {"drift": 0, "cap": 0}}
+
+        # 1. Double-close suppression when inner step calls _unless_idle and close() fails leaving open
+        stuck_conn = _HandoffStubConn(
+            broken=True,
+            close_error=psycopg.OperationalError("close failed"),
+        )
+
+        def _inner_closes_then_raises():
+            handoff._unless_idle(stuck_conn)
+            raise psycopg.OperationalError("after inner _unless_idle")
+
+        with self.assertRaises(psycopg.OperationalError):
+            handoff._isolated(stuck_conn, TENANT_A, EPISODE_ID, out, _inner_closes_then_raises)
+        self.assertEqual(stuck_conn.close_calls, 1)
+        self.assertIsNone(handoff._CLOSE_ATTEMPTED.get())
+
+        # 2. Repeated sequential call on the SAME conn object MUST NOT remember id(conn)
+        with self.assertRaises(psycopg.OperationalError):
+            handoff._isolated(stuck_conn, TENANT_A, EPISODE_ID, out, _inner_closes_then_raises)
+        self.assertEqual(stuck_conn.close_calls, 2)
+        self.assertIsNone(handoff._CLOSE_ATTEMPTED.get())
+
+        # 3. Normal return resets ContextVar
+        ok_conn = _HandoffStubConn()
+        handoff._isolated(ok_conn, TENANT_A, EPISODE_ID, out, lambda: None)
+        self.assertIsNone(handoff._CLOSE_ATTEMPTED.get())
+
+        # 4. Handled refusal resets ContextVar
+        handoff._isolated(
+            ok_conn, TENANT_A, EPISODE_ID, out,
+            lambda: handoff._fail("store_refused", "handled"),
+        )
+        self.assertIsNone(handoff._CLOSE_ATTEMPTED.get())
+
+        # 5. Uncaught Exception resets ContextVar
+        with self.assertRaises(RuntimeError):
+            handoff._isolated(
+                ok_conn, TENANT_A, EPISODE_ID, out,
+                lambda: (_ for _ in ()).throw(RuntimeError("uncaught")),
+            )
+        self.assertIsNone(handoff._CLOSE_ATTEMPTED.get())
+
+        # 6. BaseException (KeyboardInterrupt) resets ContextVar
+        with self.assertRaises(KeyboardInterrupt):
+            handoff._isolated(
+                ok_conn, TENANT_A, EPISODE_ID, out,
+                lambda: (_ for _ in ()).throw(KeyboardInterrupt()),
+            )
+        self.assertIsNone(handoff._CLOSE_ATTEMPTED.get())
+
+        # 7. Nested _isolated via "regressed" -> inner close failure still suppresses double-close
+        #    and outer finally resets ContextVar to None
+        nested_conn = _HandoffStubConn(
+            broken=True,
+            close_error=psycopg.OperationalError("nested close failed"),
+        )
+        with mock.patch.object(
+            handoff, "_clock",
+            side_effect=psycopg.OperationalError("clock failed on broken conn"),
+        ):
+            with self.assertRaises(psycopg.OperationalError):
+                handoff._isolated(nested_conn, TENANT_A, EPISODE_ID, out, lambda: "regressed")
+        self.assertEqual(nested_conn.close_calls, 1)
+        self.assertIsNone(handoff._CLOSE_ATTEMPTED.get())
 
     def test_sweep_refuses_uninitialized_or_malformed_fake_before_passes_1_to_2b(self):
         def tenancy_only(sql, params):
@@ -877,15 +1077,51 @@ class Issue3667IsolatedCloseAndFakeValidationTest(unittest.TestCase):
             bad_enroll_pure.path = store_path
             bad_enroll_pure.enrollment = PurePosixPath("/tmp/e.json")
 
+            class _EvilPath(type(Path())):
+                pass
+
+            class _FakeSub(handoff_fake.GovernedHandoffFake):
+                pass
+
+            class _DuckFake:
+                store_uuid = suid
+                path = store_path
+                enrollment = edir / "e.json"
+
+            missing_path = object.__new__(handoff_fake.GovernedHandoffFake)
+            missing_path.store_uuid = suid
+            missing_path.enrollment = edir / "e.json"
+
+            bad_uuid_urn = object.__new__(handoff_fake.GovernedHandoffFake)
+            bad_uuid_urn.store_uuid = f"urn:uuid:{suid}"
+            bad_uuid_urn.path = store_path
+            bad_uuid_urn.enrollment = edir / "e.json"
+
+            bad_path_sub = object.__new__(handoff_fake.GovernedHandoffFake)
+            bad_path_sub.store_uuid = suid
+            bad_path_sub.path = _EvilPath(store_path)
+            bad_path_sub.enrollment = edir / "e.json"
+
+            bad_enroll_sub = object.__new__(handoff_fake.GovernedHandoffFake)
+            bad_enroll_sub.store_uuid = suid
+            bad_enroll_sub.path = store_path
+            bad_enroll_sub.enrollment = _EvilPath(edir / "e.json")
+
             bad_fakes = (
                 ("bare_object_new", bare_uninit),
                 ("only_store_uuid", only_uuid),
                 ("missing_enrollment", missing_enrollment),
+                ("missing_path", missing_path),
                 ("uppercase_store_uuid", bad_uuid_upper),
+                ("urn_uuid_store_uuid", bad_uuid_urn),
                 ("uuid_obj_store_uuid", bad_uuid_obj),
                 ("str_sub_store_uuid", bad_uuid_str_sub),
                 ("str_path", bad_path_str),
                 ("pure_posix_enrollment", bad_enroll_pure),
+                ("evil_path_subclass", bad_path_sub),
+                ("evil_enrollment_subclass", bad_enroll_sub),
+                ("fake_subclass", _FakeSub(store_path, store_uuid=suid, enrollment=edir / "e.json")),
+                ("duck_fake", _DuckFake()),
             )
             for label, bad_fake in bad_fakes:
                 with self.subTest(fake=label):
@@ -895,6 +1131,70 @@ class Issue3667IsolatedCloseAndFakeValidationTest(unittest.TestCase):
                         handoff.sweep(conn, tenant_id=TENANT_A, fake=bad_fake, claimant="worker-56u", out=out_before)
                     self.assertEqual(caught.exception.code, "store_refused")
                     self.assertEqual(out_before, {"sentinel": 1})
+
+            # [P1-3]: Hostile @property on store_uuid/path/enrollment raising RuntimeError or AttributeError
+            valid_fake = handoff_fake.GovernedHandoffFake(store_path, store_uuid=suid, enrollment=edir / "e.json")
+            for prop_attr in ("store_uuid", "path", "enrollment"):
+                for exc_cls in (RuntimeError, AttributeError):
+                    with self.subTest(hostile_prop=prop_attr, exc=exc_cls.__name__):
+                        def _boom(self, _e=exc_cls):
+                            raise _e(f"boom {prop_attr}")
+
+                        conn = _HandoffStubConn(tenancy_only)
+                        out_before = {"sentinel": 1}
+                        with mock.patch.object(
+                            handoff_fake.GovernedHandoffFake,
+                            prop_attr,
+                            property(_boom),
+                            create=True,
+                        ):
+                            with self.assertRaises(handoff.HandoffRefused) as caught:
+                                handoff.sweep(
+                                    conn, tenant_id=TENANT_A, fake=valid_fake,
+                                    claimant="worker-56u", out=out_before,
+                                )
+                        self.assertEqual(caught.exception.code, "store_refused")
+                        self.assertEqual(out_before, {"sentinel": 1})
+
+    def test_h16_sweep_binds_entry_validated_store_uuid_even_if_mutated_mid_pass1(self):
+        """Kills mutant H16: Pass 3 _RECONCILE and _RESTORABLE must bind the entry-validated
+        fake_store_uuid even if fake.store_uuid is mutated during Pass 1."""
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td).resolve()
+            sdir = tmp / "store"
+            sdir.mkdir()
+            edir = tmp / "enroll"
+            edir.mkdir()
+            store_path, suid = handoff_fake.initialize_fake_store(sdir, enrollment=edir / "e.json")
+            fake = handoff_fake.GovernedHandoffFake(store_path, store_uuid=suid, enrollment=edir / "e.json")
+            mutated_uuid = "99999999-9999-4999-8999-9999999956f9"
+            pass3_store_uuids: list[str] = []
+
+            def sweep_handler(sql, params):
+                if sql == "SHOW transaction_isolation":
+                    return ("read committed",)
+                if sql == "SELECT spine.current_tenant()":
+                    return (TENANT_A,)
+                if sql.startswith("SELECT synthetic FROM spine.tenants"):
+                    return (True,)
+                if sql == "SELECT clock_timestamp()":
+                    return (FIXED_NOW,)
+                if "c.overlay='contact_attempted'" in sql:
+                    # Mutate fake.store_uuid during Pass 1 nomination!
+                    fake.store_uuid = mutated_uuid
+                    return ("__rows__", [])
+                if "o.state='reconcile'" in sql or "a.expected_store_uuid IS NULL OR a.expected_store_uuid=%s" in sql:
+                    pass3_store_uuids.append(params[1])
+                    return ("__rows__", [])
+                if sql.startswith("SELECT value FROM spine.send_policy"):
+                    return ({"minutes": 15},)
+                if sql.startswith("SELECT contact_ref,channel FROM spine.oncall_contacts"):
+                    return None
+                return ("__rows__", [])
+
+            conn = _HandoffStubConn(sweep_handler)
+            handoff.sweep(conn, tenant_id=TENANT_A, fake=fake, claimant="worker-56u")
+            self.assertEqual(pass3_store_uuids, [suid, suid])
 
     def test_fake_init_validates_invariants_and_lookup_accept_catch_attribute_error(self):
         with tempfile.TemporaryDirectory() as td:
@@ -911,6 +1211,44 @@ class Issue3667IsolatedCloseAndFakeValidationTest(unittest.TestCase):
                 def __fspath__(self):
                     return b"/tmp/x"
 
+            class _StrSubPathLike:
+                def __init__(self, s: str):
+                    self._s = s
+
+                def __fspath__(self):
+                    return _StrSub(self._s)
+
+            class _LawfulPathLike:
+                def __init__(self, s: str):
+                    self._s = s
+
+                def __fspath__(self):
+                    return self._s
+
+            class _ExplodingPathLike:
+                def __fspath__(self):
+                    raise RuntimeError("fspath boom")
+
+            class _EvilPathSubBoomFspath(type(Path())):
+                def __fspath__(self):
+                    raise RuntimeError("evil path sub fspath boom")
+
+            class _EvilPathSubCoerced(type(Path())):
+                def is_absolute(self):
+                    raise AssertionError("subclass method must never run after coercion")
+
+            class _BoomPath(type(Path())):
+                def is_absolute(self):
+                    raise AssertionError("BoomPath.is_absolute must never be called")
+
+                def __fspath__(self):
+                    raise AssertionError("BoomPath.__fspath__ must never be called")
+
+            class _RuntimeErrorClassProp:
+                @property
+                def __class__(self):
+                    raise RuntimeError("boom __class__ must not be read")
+
             bad_init_cases = (
                 ("non_uuid_str", store_path, "not-a-uuid", enroll_path),
                 ("uppercase_uuid", store_path, suid.upper(), enroll_path),
@@ -919,23 +1257,60 @@ class Issue3667IsolatedCloseAndFakeValidationTest(unittest.TestCase):
                 ("none_path", None, suid, enroll_path),
                 ("bytes_path", b"/tmp/x", suid, enroll_path),
                 ("bytes_pathlike_path", _BytesPathLike(), suid, enroll_path),
+                ("str_sub_pathlike_path", _StrSubPathLike(str(store_path)), suid, enroll_path),
+                ("exploding_class_path", _RuntimeErrorClassProp(), suid, enroll_path),
+                ("exploding_pathlike_path", _ExplodingPathLike(), suid, enroll_path),
+                ("evil_path_sub_boom_path", _EvilPathSubBoomFspath(store_path), suid, enroll_path),
                 ("none_enrollment", store_path, suid, None),
                 ("bytes_enrollment", store_path, suid, b"/tmp/e"),
                 ("bytes_pathlike_enrollment", store_path, suid, _BytesPathLike()),
+                ("str_sub_pathlike_enrollment", store_path, suid, _StrSubPathLike(str(enroll_path))),
+                ("exploding_class_enrollment", store_path, suid, _RuntimeErrorClassProp()),
+                ("exploding_pathlike_enrollment", store_path, suid, _ExplodingPathLike()),
+                ("evil_path_sub_boom_enrollment", store_path, suid, _EvilPathSubBoomFspath(enroll_path)),
             )
             for label, p, u, e in bad_init_cases:
                 with self.subTest(init_case=label):
                     with self.assertRaises(ValueError):
                         handoff_fake.GovernedHandoffFake(p, store_uuid=u, enrollment=e)
 
-            # Lawful str and Path inputs succeed in __init__
+            # Lawful str, Path, PathLike (exact str -> kills F7), and Path subclass coerce to exact _PATH_TYPE
             ok_fake = handoff_fake.GovernedHandoffFake(str(store_path), store_uuid=suid, enrollment=str(enroll_path))
             self.assertIs(type(ok_fake.path), type(Path()))
             self.assertIs(type(ok_fake.enrollment), type(Path()))
 
-            # Uninitialized object.__new__ and partially-deleted fakes return Lookup("unavailable")
+            pl_fake = handoff_fake.GovernedHandoffFake(
+                _LawfulPathLike(str(store_path)),
+                store_uuid=suid,
+                enrollment=_LawfulPathLike(str(enroll_path)),
+            )
+            self.assertIs(type(pl_fake.path), type(Path()))
+            self.assertIs(type(pl_fake.enrollment), type(Path()))
+            self.assertEqual(
+                pl_fake.lookup(tenant_id=TENANT_A, attempt_id=ATTEMPT_ID, request_sha256="a" * 64).status,
+                "not_seen",
+            )
+
+            sub_coerced = handoff_fake.GovernedHandoffFake(
+                _EvilPathSubCoerced(store_path),
+                store_uuid=suid,
+                enrollment=_EvilPathSubCoerced(enroll_path),
+            )
+            self.assertIs(type(sub_coerced.path), type(Path()))
+            self.assertIs(type(sub_coerced.enrollment), type(Path()))
+            self.assertEqual(
+                sub_coerced.lookup(tenant_id=TENANT_A, attempt_id=ATTEMPT_ID, request_sha256="a" * 64).status,
+                "not_seen",
+            )
+
+            # Mutated fake.path / fake.enrollment = BoomPath(...) fails closed in _connect() before touching BoomPath
             req_bytes, entry_bytes = _valid_handoff_request_and_entry()
             req_sha = hashlib.sha256(req_bytes).hexdigest()
+
+            mutated_path_fake = handoff_fake.GovernedHandoffFake(store_path, store_uuid=suid, enrollment=enroll_path)
+            mutated_path_fake.path = _BoomPath(store_path)
+            mutated_enroll_fake = handoff_fake.GovernedHandoffFake(store_path, store_uuid=suid, enrollment=enroll_path)
+            mutated_enroll_fake.enrollment = _BoomPath(enroll_path)
 
             uninit_bare = object.__new__(handoff_fake.GovernedHandoffFake)
             uninit_only_uuid = object.__new__(handoff_fake.GovernedHandoffFake)
@@ -947,12 +1322,20 @@ class Issue3667IsolatedCloseAndFakeValidationTest(unittest.TestCase):
                 ("bare_object_new", uninit_bare),
                 ("only_store_uuid", uninit_only_uuid),
                 ("deleted_enrollment", deleted_enroll),
+                ("mutated_boom_path", mutated_path_fake),
+                ("mutated_boom_enrollment", mutated_enroll_fake),
             ):
                 with self.subTest(broken_fake=label):
                     res_l = broken_fake.lookup(tenant_id=TENANT_A, attempt_id=ATTEMPT_ID, request_sha256=req_sha)
                     self.assertEqual(res_l, handoff_fake.Lookup("unavailable"))
                     res_a = broken_fake.accept(req_bytes, entry=entry_bytes)
                     self.assertEqual(res_a, handoff_fake.Lookup("unavailable"))
+
+            # F10: Direct _enrolled() calls on deleted_enroll / uninit_bare raise ValueError("fixture enrollment unavailable")
+            for label, broken_fake in (("deleted_enrollment", deleted_enroll), ("bare_object_new", uninit_bare)):
+                with self.subTest(direct_enrolled=label):
+                    with self.assertRaisesRegex(ValueError, "fixture enrollment unavailable"):
+                        broken_fake._enrolled()
 
 
 class Issue3668HandoffAuthorityMutationTest(unittest.TestCase):
@@ -1059,13 +1442,14 @@ class Issue3668HandoffAuthorityMutationTest(unittest.TestCase):
         object.__delattr__(valid_del, "tenant_id")
         self.assertFalse(handoff._is_issued_authority(valid_del))
 
-        # GC cleanup removes dead entry from _ISSUED_AUTHORITIES
+        # GC cleanup removes dead entry from _ISSUED_AUTHORITIES even while _ISSUED_LOCK is held ([P2-1] RLock)
         conn_gc = _HandoffStubConn(_artifact_handler(row, stage_row, event_row))
         ephemeral = handoff.load_authority(conn_gc, tenant_id=TENANT_A, artifact_id=ARTIFACT_ID)
         aid = id(ephemeral)
         self.assertIn(aid, handoff._ISSUED_AUTHORITIES)
-        del ephemeral
-        gc.collect()
+        with handoff._ISSUED_LOCK:
+            del ephemeral
+            gc.collect()
         self.assertNotIn(aid, handoff._ISSUED_AUTHORITIES)
 
 
@@ -1163,9 +1547,18 @@ class Issue3670LifecycleRequireDueAndAccumulatorsTest(unittest.TestCase):
     """#3670 [P1]: _end_notice require_due exact bool + due_before gate; expire_due_notices accumulators."""
 
     def test_end_notice_rejects_flip_bool_hostile_bool_and_non_bool_require_due_after_tenancy(self):
+        class _ClassSpoofAsBool:
+            @property
+            def __class__(self):
+                return bool
+
+            def __bool__(self) -> bool:
+                return True
+
         bad_require_dues = (
             ("flip_bool", _FlipBool([False, False, True])),
             ("hostile_bool", _HostileBool()),
+            ("class_spoof_bool", _ClassSpoofAsBool()),
             ("int_1", 1),
             ("int_0", 0),
             ("str_true", "true"),

@@ -338,10 +338,10 @@ def _coerce_path(value, *, label: str) -> Path:
         return value
     if type(value) is str:
         return Path(value)
-    if isinstance(value, os.PathLike):
+    if issubclass(type(value), os.PathLike):
         try:
             raw = os.fspath(value)
-        except TypeError as exc:
+        except Exception as exc:
             raise ValueError(f"{label} path required") from exc
         if type(raw) is str:
             return Path(raw)
@@ -413,6 +413,8 @@ class GovernedHandoffFake:
 
     def _connect(self):
         _uuid(self.store_uuid)
+        if type(self.path) is not _PATH_TYPE or type(self.enrollment) is not _PATH_TYPE:
+            raise ValueError("concrete fixture path required")
         _regular_path(self.path)
         identity = self._enrolled()
         self._is_enrolled_file(identity)

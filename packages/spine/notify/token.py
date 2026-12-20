@@ -102,6 +102,91 @@ def _check_conn_flag(val: object, *, label: str) -> None:
     )
 
 
+def _get_closed(obj: object) -> object:
+    return obj.closed
+
+
+def _type_closed(cls: type) -> object:
+    return getattr(cls, "closed", _UNSET)
+
+
+def _get_broken(obj: object) -> object:
+    return obj.broken
+
+
+def _type_broken(cls: type) -> object:
+    return getattr(cls, "broken", _UNSET)
+
+
+def _get_info(obj: object) -> object:
+    return obj.info
+
+
+def _type_info(cls: type) -> object:
+    return getattr(cls, "info", _UNSET)
+
+
+def _get_autocommit(obj: object) -> object:
+    return obj.autocommit
+
+
+def _type_autocommit(cls: type) -> object:
+    return getattr(cls, "autocommit", _UNSET)
+
+
+def _get_connection(obj: object) -> object:
+    return obj.connection
+
+
+def _type_connection(cls: type) -> object:
+    return getattr(cls, "connection", _UNSET)
+
+
+def _type_getattr(cls: type) -> object:
+    return getattr(cls, "__getattr__", _UNSET)
+
+
+def _read_optional_attr(
+    obj: object,
+    reader,
+    on_type,
+    attr_name: str,
+    default: object,
+    *,
+    label: str,
+) -> object:
+    """Read an attribute fail-closed so exploding getters (raising either a
+    non-`AttributeError` exception OR `AttributeError` on a declared property,
+    descriptor, slot, or custom `__getattr__`) raise `RuntimeError` instead of
+    escaping or silently falling back to `default`."""
+    try:
+        return reader(obj)
+    except AttributeError as exc:
+        cls = type(obj)
+        try:
+            declared = (
+                on_type(cls) is not _UNSET
+                or attr_name in dir(cls)
+                or (not _is_unittest_mock(obj) and _type_getattr(cls) is not _UNSET)
+            )
+        except Exception as type_exc:
+            raise RuntimeError(
+                f"database {label} could not be read; "
+                "refusing to operate on an unreadable connection state"
+            ) from type_exc
+        if declared:
+            raise RuntimeError(
+                f"database {label} could not be read; "
+                "refusing to operate on an unreadable connection state"
+            ) from exc
+        return default
+    except Exception as exc:
+        raise RuntimeError(
+            f"database {label} could not be read; "
+            "refusing to operate on an unreadable connection state"
+        ) from exc
+
+
 def _inspect_conn_status(conn: object):
     """Validate connection health (`closed`, `broken`, `info`,
     `transaction_status`) fail-closed and return exact `_PgTransactionStatus`
@@ -114,17 +199,29 @@ def _inspect_conn_status(conn: object):
     """
     if conn is None:
         raise RuntimeError("database connection is required")
-    _check_conn_flag(getattr(conn, "closed", False), label="closed")
-    _check_conn_flag(getattr(conn, "broken", False), label="broken")
-    info = getattr(conn, "info", _UNSET)
+    _check_conn_flag(
+        _read_optional_attr(
+            conn, _get_closed, _type_closed, "closed", False,
+            label="connection closed flag",
+        ),
+        label="closed",
+    )
+    _check_conn_flag(
+        _read_optional_attr(
+            conn, _get_broken, _type_broken, "broken", False,
+            label="connection broken flag",
+        ),
+        label="broken",
+    )
+    info = _read_optional_attr(
+        conn, _get_info, _type_info, "info", _UNSET,
+        label="connection info",
+    )
     if info is _UNSET:
-        try:
-            autocommit = getattr(conn, "autocommit", _UNSET)
-        except Exception as exc:
-            raise RuntimeError(
-                "database connection autocommit flag could not be read; "
-                "refusing to operate without connection info"
-            ) from exc
+        autocommit = _read_optional_attr(
+            conn, _get_autocommit, _type_autocommit, "autocommit", _UNSET,
+            label="connection autocommit flag",
+        )
         if autocommit is not _UNSET and not _is_unittest_mock(autocommit):
             raise RuntimeError(
                 "database connection carries autocommit without info; "
@@ -136,12 +233,13 @@ def _inspect_conn_status(conn: object):
             "database connection info is None; refusing to operate on an "
             "unreadable connection state"
         )
-    tx_status = getattr(info, "transaction_status", _UNSET)
-    if tx_status is _UNSET:
+    try:
+        tx_status = info.transaction_status
+    except Exception as exc:
         raise RuntimeError(
-            "database connection info carries no transaction_status; "
+            "database connection info transaction_status could not be read; "
             "refusing to operate on an unreadable connection state"
-        )
+        ) from exc
     if _PgTransactionStatus is not None and type(tx_status) is _PgTransactionStatus:
         if tx_status is _TX_IDLE:
             return _TX_IDLE
@@ -164,8 +262,17 @@ def _inspect_cursor_health(cur: object) -> None:
     is missing, closed, broken, or in an invalid transaction state."""
     if cur is None:
         raise RuntimeError("database cursor is required")
-    _check_conn_flag(getattr(cur, "closed", False), label="cursor closed")
-    conn = getattr(cur, "connection", _UNSET)
+    _check_conn_flag(
+        _read_optional_attr(
+            cur, _get_closed, _type_closed, "closed", False,
+            label="cursor closed flag",
+        ),
+        label="cursor closed",
+    )
+    conn = _read_optional_attr(
+        cur, _get_connection, _type_connection, "connection", _UNSET,
+        label="cursor connection",
+    )
     if conn is _UNSET:
         return
     if conn is None:
@@ -208,17 +315,12 @@ def _read_only_tx_if_idle(conn):
     tx_status = _inspect_conn_status(conn)
     if _TX_IDLE is not None and tx_status is _TX_IDLE:
         try:
-            autocommit = getattr(conn, "autocommit", _UNSET)
+            autocommit = conn.autocommit
         except Exception as exc:
             raise RuntimeError(
                 "database connection autocommit flag could not be read; "
                 "refusing to assume autocommit mode"
             ) from exc
-        if autocommit is _UNSET:
-            raise RuntimeError(
-                "database connection is IDLE without an autocommit flag; "
-                "refusing to assume autocommit mode"
-            )
         t_ac = type(autocommit)
         if autocommit is False or (t_ac is int and autocommit == 0):
             with conn.transaction():
