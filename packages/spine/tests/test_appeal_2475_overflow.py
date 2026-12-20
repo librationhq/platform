@@ -551,6 +551,14 @@ class _FakeCursor:
             self._rows = [(False, None)]
             return
 
+        if "show transaction_isolation" in ql:
+            self._rows = [("read committed",)]
+            return
+
+        if "lock table spine.operator_roles in share mode" in ql:
+            self._rows = []
+            return
+
         if "spine.oncall_contacts" in ql or "spine.operators" in ql or "spine.assignment_states" in ql:
             self._rows = []
             return

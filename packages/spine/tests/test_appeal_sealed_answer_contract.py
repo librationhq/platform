@@ -214,6 +214,8 @@ class SealedAppealAnswerContract(unittest.TestCase):
         row lock."""
         now = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
         cur = _RecordingCursor(ones=[
+            ("read committed",),    # _assert_read_committed (#3725)
+            (None,),                # _fetch_emergency_card_id (#3727)
             ("1s",),                # _hold_cards: current_setting lock_timeout
             ("routed", SEAT, CARD_ID, True, now),  # _locked: short FOR UPDATE
             (SEAT, False, None),                   # _locked: post-lock meta
@@ -259,6 +261,8 @@ class SealedAppealAnswerContract(unittest.TestCase):
         payloads so 0153 and `card_scope` admit and fold them."""
         now = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
         cur = _RecordingCursor(ones=[
+            ("read committed",),                   # _assert_read_committed (#3725)
+            (None,),                               # _fetch_emergency_card_id (#3727)
             ("routed", SEAT, None, False, now),    # _locked: short FOR UPDATE
             (SEAT, False, None),                   # _locked: post-lock meta
             (False,),                              # _shield
@@ -282,6 +286,8 @@ class SealedAppealAnswerContract(unittest.TestCase):
         self.assertEqual(payload["checked_cards"], [])
 
         tcur = _RecordingCursor(ones=[
+            ("read committed",),                         # _assert_read_committed (#3725)
+            (None,),                                     # _fetch_emergency_card_id (#3727)
             ("routed", "other-seat", None, False, now),  # _locked: FOR UPDATE
             ("other-seat", False, None),                 # _locked: meta
             (False,),                                    # _shield
@@ -378,6 +384,8 @@ class SealedAppealAnswerContract(unittest.TestCase):
 
         def _run(tenant_id, policy):
             cur = _PolicyTableCursor(ones=[
+                ("read committed",),                   # _assert_read_committed (#3725)
+                (None,),                               # _fetch_emergency_card_id (#3727)
                 ("1s",),                               # current_setting
                 ("routed", SEAT, CARD_ID, True, now),  # _locked: FOR UPDATE
                 (SEAT, False, None),                   # _locked: meta
@@ -430,6 +438,8 @@ class SealedAppealAnswerContract(unittest.TestCase):
         ):
             with self.subTest(tenant=bad_tenant, refused_policy=bad_pol):
                 cur = _PolicyTableCursor(ones=[
+                    ("read committed",),
+                    (None,),
                     ("1s",),
                     ("routed", SEAT, CARD_ID, True, now),
                     (SEAT, False, None),
@@ -465,6 +475,8 @@ class SealedAppealAnswerContract(unittest.TestCase):
 
         # answer_appeal canonicalizes uppercase UUID
         cur = _RecordingCursor(ones=[
+            ("read committed",),
+            (None,),
             ("1s",),
             ("routed", SEAT, CARD_ID, True, now),
             (SEAT, False, None),
@@ -495,6 +507,8 @@ class SealedAppealAnswerContract(unittest.TestCase):
 
         # take_over_appeal canonicalizes uppercase UUID too
         tcur = _RecordingCursor(ones=[
+            ("read committed",),
+            (None,),
             ("1s",),
             ("routed", "other-seat", CARD_ID, True, now),
             ("other-seat", False, None),
@@ -537,6 +551,8 @@ class SealedAppealAnswerContract(unittest.TestCase):
         card_id` matches zero rows, rolling back the staged event."""
         now = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
         cur = _RecordingCursor(ones=[
+            ("read committed",),
+            (None,),
             ("1s",),
             ("routed", SEAT, CARD_ID, True, now),
             (SEAT, False, None),

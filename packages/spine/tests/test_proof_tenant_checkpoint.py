@@ -1561,7 +1561,10 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
         write_export(path, export_card(self.conn, tenant_id=tenant,
                                        card_id=card))
         res, cli, said = TenantCheckpointRules._both(self, None, file=path)
-        layer = "coverage" if delete_leaves else "merkle"
+        # Post-#3702: Layer (b) `chain` catches a rewritten genesis event whose
+        # `prev_hash` is empty with `seq != 1` before later `merkle`/`coverage`
+        # layers run (both W25 and W26 still earn zero tenant rows and hold).
+        layer = "chain"
         said = (f"chain {old[0]}..{old[-1]}, seq {old[0]} deleted; rows "
                 f"{before} -> {after}, new {new!r}; chain "
                 f"{out.get('chain')!r}; errors {out['errors']!r}; terminal "
@@ -1586,8 +1589,11 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
         # both verifiers (`_both` asserts they agree)
         self.assertEqual(res.failed_layer, layer, said)
         self.assertTrue(cli.startswith(f"RED [{layer}]"), said)
-        if delete_leaves:
-            self.assertIn(f"event seq {old[1]} ", res.detail, said)
+        self.assertIn(
+            f"event seq {old[1]}: genesis event with empty prev_hash must have seq 1",
+            res.detail,
+            said,
+        )
 
     def test_W25_the_chain_s_FIRST_event_deleted_at_rest_earns_no_signature(self):
         """F15 (the events trigger alone): every row from the old first seq

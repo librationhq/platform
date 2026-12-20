@@ -401,9 +401,10 @@ class MemberSignInCloseUnitTests(unittest.TestCase):
                 db.events,
             )
 
-    def test_F4_close_oserror_after_unexpected_send_crash_does_not_mask_send_error(self):
-        """When `send()` crashes outside the provider vocabulary (`RuntimeError`) AND `close()` also raises
-        `OSError`, `close()` still runs, the row stays `'sending'` (F14), and `lane()` reports `RuntimeError`."""
+    def test_F4_close_oserror_after_unexpected_send_crash_settles_ambiguous_and_scrubs_contacts(self):
+        """#3684: when `send()` crashes outside the provider vocabulary (`RuntimeError`) after T1 committed
+        `'sending'` AND `close()` also raises `OSError`, T2 settles `done/ambiguous` with `contact_ids=None`
+        before `close()`, `close()` still runs with its `OSError` isolated, and `lane()` reports `ambiguous=1`."""
         ep = _fictional_phone(4)
         db = _FakeDB(ep)
         sid = db.add_queued(4)
@@ -413,12 +414,21 @@ class MemberSignInCloseUnitTests(unittest.TestCase):
             close_error=OSError(errno.EBADF, "Bad file descriptor"),
             fail_close_from_call=2,
         )
-        with self.assertLogs(ms.__name__, level=logging.WARNING):
+        with self.assertLogs(ms.__name__, level=logging.WARNING) as logs:
             report = self._run_lane(db, adapter)
-            self.assertEqual(report, {"errors": [{"code": "send", "error": "RuntimeError"}]})
+            self.assertEqual(report, {"ambiguous": 1})
             self.assertEqual(adapter.close_calls, [1, 2])
-            self.assertEqual(db.rows[sid]["state"], "sending")
-            self.assertIsNone(db.rows[sid]["outcome"])
+            self.assertEqual(db.rows[sid]["state"], "done")
+            self.assertEqual(db.rows[sid]["outcome"], "ambiguous")
+            self.assertIsNone(db.rows[sid]["contact_ids"])
+            self.assertLess(
+                db.events.index(f"T2:commit:done:ambiguous:{sid}"),
+                db.events.index(f"wire:close:2:{sid}"),
+                db.events,
+            )
+        joined = "\n".join(logs.output)
+        self.assertIn("RuntimeError", joined)
+        self.assertIn("OSError", joined)
 
     def test_F5_close_oserror_when_T1_raises_still_closes_wire_and_preserves_T1_error(self):
         """When T1 raises before `send()` AND `wire_open.close()` also raises `OSError`, `send()` never runs,

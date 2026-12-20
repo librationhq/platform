@@ -538,23 +538,35 @@ class MemberSignInHardeningTest(unittest.TestCase):
                 self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
 
     def test_request_tenancy_first_exact_str_and_no_intrans_leak(self):
-        # 1) Wrong session tenant refuses BEFORE checking unset secret or bad endpoint!
+        # 1a) #3686: unset secret / invalid inputs fail BEFORE opening _write_tx (zero SQL, IDLE)
         with mock.patch.dict(os.environ, {"SPINE_SESSION_SECRET": ""}):
             conn = _StrictConn(session_tenant=T2, autocommit=False)
-            with self.assertRaisesRegex(ValueError, "different campus"):
+            with self.assertRaisesRegex(ValueError, "SPINE_SESSION_SECRET"):
                 ms.request(
                     conn,
                     tenant_id=T1,
                     challenge_hash=b"bad",
                     endpoint=_EvilStrSub(PHONE_1),
                 )
-            self.assertEqual(
-                [q for q, _ in conn.executed],
-                ["SELECT spine.current_tenant()"],
-            )
+            self.assertEqual(conn.executed, [])
             self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
 
-        # 2) Valid session tenant rejects str-subclass endpoint & leaves IDLE
+        # 1b) With valid inputs, wrong session tenant refuses before any INSERT & leaves IDLE
+        conn_wrong = _StrictConn(session_tenant=T2, autocommit=False)
+        with self.assertRaisesRegex(ValueError, "different campus"):
+            ms.request(
+                conn_wrong,
+                tenant_id=T1,
+                challenge_hash=CHALLENGE_HASH,
+                endpoint=PHONE_1,
+            )
+        self.assertEqual(
+            [q for q, _ in conn_wrong.executed],
+            ["SELECT spine.current_tenant()"],
+        )
+        self.assertEqual(conn_wrong.info.transaction_status, TransactionStatus.IDLE)
+
+        # 2) str-subclass endpoint rejected before opening _write_tx (zero SQL, IDLE)
         conn_bad_ep = _StrictConn(session_tenant=T1, autocommit=False)
         with self.assertRaises(ValueError):
             ms.request(
@@ -564,10 +576,7 @@ class MemberSignInHardeningTest(unittest.TestCase):
                 endpoint=_EvilStrSub(PHONE_1),
             )
         self.assertEqual(conn_bad_ep.info.transaction_status, TransactionStatus.IDLE)
-        self.assertEqual(
-            [q for q, _ in conn_bad_ep.executed],
-            ["SELECT spine.current_tenant()"],
-        )
+        self.assertEqual(conn_bad_ep.executed, [])
 
         # 3) Variant uppercase UUID produces identical canonical handle_mac & leaves IDLE
         conn_ok = _StrictConn(session_tenant=T1, autocommit=False)

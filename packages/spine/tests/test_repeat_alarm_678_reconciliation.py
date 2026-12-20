@@ -72,6 +72,12 @@ class _FakeCursor:
         self._all = []
         if "spine.current_tenant()" in sql:
             self._last = (TENANT,)
+        elif "SHOW transaction_isolation" in sql:
+            self._last = ("read committed",)
+        elif "FROM spine.operators o" in sql and "FOR SHARE" in sql:
+            self._all = []
+        elif "LOCK TABLE spine.operator_roles IN SHARE MODE" in sql:
+            self._last = None
         elif "FROM spine.reports r" in sql and "r.verification_tier" in sql:
             self._last = (ORIG_CARD, "unverified")
         elif "FROM spine.cards" in sql and "FOR NO KEY UPDATE" in sql:
