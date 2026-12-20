@@ -694,6 +694,37 @@ class Wave56AFIssue3720Floor1TripwireTest(unittest.TestCase):
                 self.assertIsNone(tripwire._mixed_shy_window_batch(folded))
                 self.assertFalse(tripwire._threats_with_shy(folded))
 
+    def test_3720_r3_left_glued_cue_with_ordinary_shy_tail(self):
+        en_must_hit = (
+            ("i_was_shot_now", "i\u00adwas\u00adshot\u00adnow"),
+            ("i_was_killed_please", "i\u00adwas\u00adkilled\u00adplease"),
+            ("i_was_killed_at_home", "i\u00adwas\u00adkilled\u00adat\u00adhome"),
+            ("i_was_killed_here", "i\u00adwas\u00adki\u00adll\u00aded\u00adhere"),
+            ("i_was_killed_downtown", "i\u00adwas\u00adki\u00adll\u00aded\u00addowntown"),
+            ("i_was_killed_in_car_tonight", "i\u00adwas\u00adki\u00adll\u00aded\u00adin\u00adthe\u00adcar\u00adtonight"),
+        )
+        for label, phrase in en_must_hit:
+            with self.subTest(case=label):
+                self.assertTrue(tripwire.tripwire_hit(phrase), f"MISSED {label}: {phrase!r}")
+                self.assertEqual(damper.priority_of(phrase), "tripwire_lexicon")
+
+        es_must_hit = (
+            ("me_va_a_matar_hoy", "me\u00adva\u00ada\u00adma\u00adtar\u00adhoy"),
+            ("me_va_a_matar_rapido_shy", "me\u00adva\u00ada\u00adma\u00adtar\u00adrapido"),
+        )
+        for label, phrase in es_must_hit:
+            with self.subTest(case=label):
+                self.assertTrue(tripwire.tripwire_hit(phrase), f"MISSED {label}: {phrase!r}")
+                self.assertTrue(tripwire.spanish_entry_hit(phrase), f"MISSED ES {label}: {phrase!r}")
+                self.assertEqual(damper.priority_of(phrase), "tripwire_lexicon")
+
+        for benign in (
+            "he\u00adis\u00ada\u00adki\u00adl\u00adl\u00adjoy\u00adto\u00adme",
+            "he\u00adis\u00ada\u00adheavy\u00adhit\u00adter\u00adfor\u00adme",
+        ):
+            with self.subTest(benign=benign):
+                self.assertFalse(tripwire.tripwire_hit(benign), f"FALSE POSITIVE on {benign!r}")
+
 
 if __name__ == "__main__":
     unittest.main()

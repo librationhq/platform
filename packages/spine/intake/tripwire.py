@@ -1473,13 +1473,24 @@ def _snap_collapsed_left(
     return None
 
 
-def _snap_collapsed_right(norm_win: str, last_start: int, abs_hi: int, wn: int) -> int | None:
+def _snap_collapsed_right(
+    norm_win: str,
+    last_start: int,
+    abs_hi: int,
+    wn: int,
+    *,
+    allow_shy: bool = False,
+) -> int | None:
     if abs_hi >= wn or not _is_word_char(norm_win[abs_hi]):
         return abs_hi
     tail_ch = norm_win[last_start]
     for p_idx in range(abs_hi - 1, last_start, -1):
         if norm_win[p_idx - 1] == tail_ch and _is_non_shy_sep(norm_win[p_idx]):
             return p_idx
+    if allow_shy:
+        for p_idx in range(abs_hi - 1, last_start, -1):
+            if norm_win[p_idx - 1] == tail_ch and norm_win[p_idx] == "\u00ad":
+                return p_idx
     return None
 
 
@@ -1493,20 +1504,22 @@ def _snap_match_right(
     chunk_start: int,
     norm_win: str,
     wn: int,
+    *,
+    allow_shy: bool = False,
 ) -> tuple[int, int] | None:
     """Return `(cm_end, abs_hi)` snapped to a right word boundary (or inside a
     collapsed boundary-letter run), shrinking greedy `pattern` matches that
     overshot a separator (e.g. `matar rapido` matching `matara`)."""
     abs_hi = chunk_start + ends[cm_end - 1]
     snapped_hi = _snap_collapsed_right(
-        norm_win, chunk_start + starts[cm_end - 1], abs_hi, wn
+        norm_win, chunk_start + starts[cm_end - 1], abs_hi, wn, allow_shy=allow_shy
     )
     if snapped_hi is not None:
         return cm_end, snapped_hi
     for end_k in range(cm_end - 1, cm_start, -1):
         k_hi = chunk_start + ends[end_k - 1]
         sk = _snap_collapsed_right(
-            norm_win, chunk_start + starts[end_k - 1], k_hi, wn
+            norm_win, chunk_start + starts[end_k - 1], k_hi, wn, allow_shy=allow_shy
         )
         if (
             sk is not None
@@ -2191,19 +2204,50 @@ def _threats_with_shy(
                     or _RULE_SHY_ES_ACT_SKEL_RE.fullmatch(compact, cm.start(), cm_end)
                     is not None
                 )
+                left_glued_cue = (
+                    abs_lo > 0
+                    and norm_win[abs_lo - 1] == "\u00ad"
+                    and _shy_adjacent_ok(
+                        norm_win,
+                        abs_lo - 1,
+                        -1,
+                        _is_threat_shy_or_es_a if is_es_act else _is_threat_shy_word,
+                    )
+                )
                 es_tail: str | None = None
                 if abs_hi < wn and _is_word_char(norm_win[abs_hi]):
                     snapped = _snap_match_right(
-                        act_re, compact, cm.start(), cm_end, starts, ends, chunk_start, norm_win, wn
+                        act_re,
+                        compact,
+                        cm.start(),
+                        cm_end,
+                        starts,
+                        ends,
+                        chunk_start,
+                        norm_win,
+                        wn,
+                        allow_shy=left_glued_cue,
                     )
                     if snapped is not None:
                         cm_end, abs_hi = snapped
                         span_hi = abs_hi - chunk_start
-                        is_es_act = (
+                        new_is_es_act = (
                             lang_filter == "es"
                             or _RULE_SHY_ES_ACT_SKEL_RE.fullmatch(compact, cm.start(), cm_end)
                             is not None
                         )
+                        if new_is_es_act != is_es_act:
+                            is_es_act = new_is_es_act
+                            left_glued_cue = (
+                                abs_lo > 0
+                                and norm_win[abs_lo - 1] == "\u00ad"
+                                and _shy_adjacent_ok(
+                                    norm_win,
+                                    abs_lo - 1,
+                                    -1,
+                                    _is_threat_shy_or_es_a if is_es_act else _is_threat_shy_word,
+                                )
+                            )
                     elif not (
                         abs_hi + 2 < wn
                         and norm_win[abs_hi] == norm_win[abs_hi + 1] == norm_win[abs_hi + 2]
@@ -2225,8 +2269,10 @@ def _threats_with_shy(
                             continue
                         if isinstance(tail_res, tuple):
                             es_tail = tail_res[0]
-                    if es_tail is None and not _shy_adjacent_ok(
-                        norm_win, abs_hi, 1, _is_threat_shy_word
+                    if (
+                        es_tail is None
+                        and not left_glued_cue
+                        and not _shy_adjacent_ok(norm_win, abs_hi, 1, _is_threat_shy_word)
                     ):
                         continue
                 ctx_lo, ctx_hi = _safe_slice_bounds(
