@@ -9,12 +9,18 @@
 # impossible and a shared tenant would let one test's tokens gate the
 # next). The reader's month math is witnessed directly; the breaker's
 # refusal-to-call is witnessed through the real pipeline.
+from __future__ import annotations
+
+from contextlib import contextmanager
 import json
+import os
 import pathlib
 import sys
 import unittest
 import uuid
 from datetime import datetime, timedelta, timezone
+from functools import partial
+from unittest.mock import patch
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -465,6 +471,317 @@ class SpendTest(unittest.TestCase):
                     "(P-8)")
             c2.rollback()
         self.assertEqual(self._ceiling_row(), (before_value, before_version))
+
+    # ── Option B: per-campus ceiling under spine_app (NOSUPERUSER NOBYPASSRLS) ─
+    @contextmanager
+    def _as_spine_app(self, tenant_id: str | None):
+        """Open a real PostgreSQL session bound by FORCE RLS as spine_app."""
+        with psycopg.connect(db_util.DSN, autocommit=True) as app_conn:
+            with app_conn.cursor() as cur:
+                cur.execute("SET ROLE spine_app")
+                if tenant_id is not None:
+                    cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                                (tenant_id,))
+            try:
+                yield app_conn
+            finally:
+                with app_conn.cursor() as cur:
+                    cur.execute("RESET ROLE")
+
+    def test_per_campus_utc_month_rollover_with_local_timezones(self):
+        """A local timezone near the UTC month boundary converts to UTC before
+        computing the half-open month window, and each campus's spend stays
+        isolated from other campuses in the same UTC month."""
+        first = self._fresh_tenant()
+        first_card = self._card(first)
+        second = self._fresh_tenant()
+        second_card = self._card(second)
+        boundary = datetime(2000, 4, 1, tzinfo=timezone.utc)
+        before = boundary - timedelta(microseconds=1)
+        self._use(first)
+        self._run_row(first, first_card, tokens_out=14_000_000, created_at=before)  # $210
+        self._run_row(first, first_card, tokens_out=1_000_000, created_at=boundary)  # $15
+        self._use(second)
+        self._run_row(second, second_card, tokens_out=6_000_000, created_at=before)  # $90
+
+        east = timezone(timedelta(hours=5, minutes=30))
+        west = timezone(timedelta(hours=-5))
+        self._use(first)
+        self.assertEqual(S.spend_this_month_usd(self.conn, tenant_id=first, now=before), 210.0)
+        self.assertTrue(S.spend_ceiling_reached(
+            self.conn, tenant_id=first, now=before.astimezone(east)))
+        self.assertFalse(S.spend_ceiling_reached(
+            self.conn, tenant_id=first, now=boundary.astimezone(west)))
+        self.assertEqual(S.spend_this_month_usd(self.conn, tenant_id=first, now=boundary), 15.0)
+
+        self._use(second)
+        self.assertEqual(S.spend_this_month_usd(self.conn, tenant_id=second, now=before), 90.0)
+        self.assertFalse(S.spend_ceiling_reached(
+            self.conn, tenant_id=second, now=before.astimezone(east)))
+
+    def test_spine_app_enforces_per_campus_ceiling_independently(self):
+        """Under the spine_app (NOSUPERUSER NOBYPASSRLS, created NOLOGIN in
+        0116 with login granted at Gate A while main still connects via
+        SPINE_DATABASE_URL) role and founder Option B (per-campus ceiling),
+        Campus A reaching $200 trips Campus A (month_spend,
+        spend_ceiling_reached, run_pipeline, and GET /api/console/health)
+        while Campus B stays open under its own $200 ceiling."""
+        from fastapi.testclient import TestClient
+        from packages.spine.api import console_api
+        from packages.spine.api.app import app as api_app
+        from packages.spine.api.session import WitnessedOperator, require_operator
+
+        campus_a = self._fresh_tenant()
+        card_a = self._card(campus_a)
+        campus_b = self._fresh_tenant()
+        card_b = self._card(campus_b)
+        june = datetime(2000, 6, 15, tzinfo=timezone.utc)
+
+        with self._as_spine_app(campus_a) as c_a:
+            with c_a.cursor() as cur:
+                cur.execute(
+                    "SELECT current_user, row_security_active('spine.ai_runs'::regclass)")
+                self.assertEqual(cur.fetchone(), ("spine_app", True))
+                cur.execute(
+                    "INSERT INTO spine.ai_runs (tenant_id, card_id, step, model_id, "
+                    "model_version, prompt_hash, input_refs, output, tokens_in, "
+                    "tokens_out, provider, created_at) VALUES "
+                    "(%s, %s, 'u1', 'm', 'v', %s, '[]', '{}', 0, 14000000, NULL, %s)",
+                    (campus_a, card_a, b"\x00", june),
+                )  # $210
+            self.assertEqual(
+                S.month_spend(c_a, tenant_id=campus_a, now=june),
+                S.MonthSpend(amount_usd=210.0, reached=True),
+            )
+            self.assertTrue(S.spend_ceiling_reached(c_a, tenant_id=campus_a, now=june))
+
+            over_calls = []
+            def refuse_call(step, prompt, on_progress):
+                over_calls.append(step)
+                raise AssertionError("model must not be called over campus ceiling")
+
+            with patch.object(P, "spend_ceiling_reached",
+                              partial(S.spend_ceiling_reached, now=june)):
+                over_out = P.run_pipeline(
+                    c_a, tenant_id=campus_a, card_id=card_a, call=refuse_call,
+                    prompts=self._prompts(), input_refs=["report:1"],
+                    taxonomy_release="issue-taxonomy/v0",
+                    model_for=lambda step: ("claude-haiku-4-5", "20251001"))
+            self.assertEqual(over_calls, [])
+            self.assertEqual(over_out["route"], "triage_review")
+            self.assertEqual(over_out["causes"], ["spend_ceiling"])
+
+        # Campus B has $90 in the same month and stays open under its own ceiling.
+        with self._as_spine_app(campus_b) as c_b:
+            with c_b.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO spine.ai_runs (tenant_id, card_id, step, model_id, "
+                    "model_version, prompt_hash, input_refs, output, tokens_in, "
+                    "tokens_out, provider, created_at) VALUES "
+                    "(%s, %s, 'u1', 'm', 'v', %s, '[]', '{}', 0, 6000000, NULL, %s)",
+                    (campus_b, card_b, b"\x00", june),
+                )  # $90
+            self.assertEqual(
+                S.month_spend(c_b, tenant_id=campus_b, now=june),
+                S.MonthSpend(amount_usd=90.0, reached=False),
+            )
+            self.assertFalse(S.spend_ceiling_reached(c_b, tenant_id=campus_b, now=june))
+
+        # Seeded tenant T (also below its own $200 ceiling in june) dispatches cleanly under spine_app.
+        self._use(T)
+        t_card = self._card(T)
+        ok_calls = []
+        def ok_spy(step, prompt, on_progress):
+            ok_calls.append(step)
+            on_progress()
+            return _claim(step)
+
+        with self._as_spine_app(T) as c_t:
+            with patch.object(P, "spend_ceiling_reached",
+                              partial(S.spend_ceiling_reached, now=june)):
+                ok_out = P.run_pipeline(
+                    c_t, tenant_id=T, card_id=t_card, call=ok_spy,
+                    prompts=self._prompts(), input_refs=["report:1"],
+                    taxonomy_release="issue-taxonomy/v0",
+                    model_for=lambda step: ("claude-haiku-4-5", "20251001"))
+        self.assertTrue(ok_calls)
+        self.assertNotIn("spend_ceiling", ok_out["causes"])
+
+        # GET /api/console/health under spine_app reports Campus A's own ceiling & subtotal.
+        fake_op = WitnessedOperator(
+            operator_id=str(uuid.uuid4()),
+            handle="fictional-health-op",
+            display_name="Fictional Health Operator",
+            tenant_id=campus_a,
+            campus="Fictional Campus",
+        )
+        api_app.dependency_overrides[require_operator] = lambda: fake_op
+        self.addCleanup(api_app.dependency_overrides.pop, require_operator, None)
+
+        @contextmanager
+        def app_conn_factory():
+            with self._as_spine_app(campus_a) as c:
+                yield c
+
+        with (
+            patch.dict(os.environ, {"SPINE_TENANT_ID": campus_a, "SPINE_DATABASE_URL": db_util.DSN}),
+            patch.object(console_api, "_conn", app_conn_factory),
+            patch.object(console_api, "spend_ceiling_reached",
+                         partial(S.spend_ceiling_reached, now=june)),
+            patch.object(console_api, "spend_this_month_usd",
+                         partial(S.spend_this_month_usd, now=june)),
+        ):
+            resp = TestClient(api_app).get("/api/console/health")
+
+        self.assertEqual(resp.status_code, 200, resp.text)
+        body = resp.json()
+        self.assertTrue(body["db_reachable"])
+        self.assertTrue(body["spend_ceiling_reached"])
+        self.assertAlmostEqual(body["spend_this_month_usd"], 210.0, places=6)
+
+    def test_spine_app_without_session_tenant_or_mismatched_tenant_fails_closed(self):
+        """Buildout's Option B edge case: under spine_app (FORCE RLS on
+        spine.ai_runs), a session with no app.tenant_id set (or empty,
+        malformed, or mismatched app.tenant_id) would sum zero rows if
+        unguarded. assert_session_tenant must fail closed with ValueError
+        rather than returning $0 / False or calling the model."""
+        campus_a = self._fresh_tenant()
+        card_a = self._card(campus_a)
+        campus_b = self._fresh_tenant()
+        july = datetime(2000, 7, 15, tzinfo=timezone.utc)
+        self._use(campus_a)
+        self._run_row(campus_a, card_a, tokens_out=15_000_000, created_at=july)  # $225 > $200
+
+        for label, session_tid in (
+            ("unset", None),
+            ("empty", ""),
+            ("malformed", "not-a-uuid"),
+            ("other_campus", campus_b),
+        ):
+            with self.subTest(session_tenant=label):
+                with self._as_spine_app(session_tid) as app_conn:
+                    with self.assertRaises(ValueError):
+                        S.month_spend(app_conn, tenant_id=campus_a, now=july)
+                    with self.assertRaises(ValueError):
+                        S.spend_this_month_usd(app_conn, tenant_id=campus_a, now=july)
+                    with self.assertRaises(ValueError):
+                        S.spend_ceiling_reached(app_conn, tenant_id=campus_a, now=july)
+
+        # Through the real pipeline on an unset-tenant spine_app connection:
+        # fails closed before any model call happens.
+        calls = []
+        def spy(step, prompt, on_progress):
+            calls.append(step)
+            raise AssertionError("model must never be called when session tenant is unset")
+
+        with self._as_spine_app(None) as app_conn:
+            with patch.object(P, "spend_ceiling_reached",
+                              partial(S.spend_ceiling_reached, now=july)):
+                with self.assertRaises(ValueError):
+                    P.run_pipeline(
+                        app_conn, tenant_id=campus_a, card_id=card_a, call=spy,
+                        prompts=self._prompts(), input_refs=["report:1"],
+                        taxonomy_release="issue-taxonomy/v0",
+                        model_for=lambda step: ("claude-haiku-4-5", "20251001"))
+        self.assertEqual(calls, [])
+
+        # Also reach spend.py's assert_session_tenant directly inside run_pipeline
+        # on an unset-tenant connection (bypassing enter_understanding's earlier card
+        # lookup) and verify the refusal cites app.tenant_id with zero model calls.
+        with self._as_spine_app(None) as app_conn:
+            with (
+                patch.object(P, "enter_understanding"),
+                patch.object(P, "spend_ceiling_reached",
+                             partial(S.spend_ceiling_reached, now=july)),
+            ):
+                with self.assertRaises(ValueError) as ctx:
+                    P.run_pipeline(
+                        app_conn, tenant_id=campus_a, card_id=card_a, call=spy,
+                        prompts=self._prompts(), input_refs=["report:1"],
+                        taxonomy_release="issue-taxonomy/v0",
+                        model_for=lambda step: ("claude-haiku-4-5", "20251001"))
+        self.assertIn("app.tenant_id", str(ctx.exception))
+        self.assertEqual(calls, [])
+
+    def test_negative_token_row_fails_closed_in_live_sql(self):
+        """A corrupt row carrying negative tokens in spine.ai_runs must fail
+        closed with SpendScopeUnavailable even when larger positive rows
+        exist in the same month."""
+        tid = self._fresh_tenant()
+        card = self._card(tid)
+        aug = datetime(2000, 8, 15, tzinfo=timezone.utc)
+        self._use(tid)
+        self._run_row(tid, card, tokens_out=2_000_000, created_at=aug)
+        self._run_row(tid, card, tokens_out=-100, created_at=aug)
+
+        with self._as_spine_app(tid) as app_conn:
+            with self.assertRaises(S.SpendScopeUnavailable):
+                S.month_spend(app_conn, tenant_id=tid, now=aug)
+            with self.assertRaises(S.SpendScopeUnavailable):
+                S.spend_this_month_usd(app_conn, tenant_id=tid, now=aug)
+            with self.assertRaises(S.SpendScopeUnavailable):
+                S.spend_ceiling_reached(app_conn, tenant_id=tid, now=aug)
+
+    def test_console_health_returns_200_with_unread_spend_on_corrupt_row_and_keeps_other_campus_intact(self):
+        """A corrupt negative-token row in Campus A makes GET /api/console/health
+        return 200 with db_reachable=True and unread spend (None, never False),
+        while Campus B in the same UTC month still reports its exact $ and False."""
+        from fastapi.testclient import TestClient
+        from packages.spine.api import console_api
+        from packages.spine.api.app import app as api_app
+        from packages.spine.api.session import WitnessedOperator, require_operator
+
+        campus_a = self._fresh_tenant()
+        card_a = self._card(campus_a)
+        campus_b = self._fresh_tenant()
+        card_b = self._card(campus_b)
+        sep = datetime(2000, 9, 15, tzinfo=timezone.utc)
+
+        self._use(campus_a)
+        self._run_row(campus_a, card_a, tokens_out=2_000_000, created_at=sep)
+        self._run_row(campus_a, card_a, tokens_out=-100, created_at=sep)
+
+        self._use(campus_b)
+        self._run_row(campus_b, card_b, tokens_out=6_000_000, created_at=sep)  # $90
+
+        def call_health(tenant_id: str):
+            op = WitnessedOperator(
+                operator_id=str(uuid.uuid4()),
+                handle="fictional-health-op",
+                display_name="Fictional Health Operator",
+                tenant_id=tenant_id,
+                campus="Fictional Campus",
+            )
+            api_app.dependency_overrides[require_operator] = lambda: op
+            try:
+                with (
+                    patch.dict(os.environ, {"SPINE_TENANT_ID": tenant_id,
+                                            "SPINE_DATABASE_URL": db_util.DSN}),
+                    patch.object(console_api, "spend_ceiling_reached",
+                                 partial(S.spend_ceiling_reached, now=sep)),
+                    patch.object(console_api, "spend_this_month_usd",
+                                 partial(S.spend_this_month_usd, now=sep)),
+                ):
+                    return TestClient(api_app, raise_server_exceptions=False).get(
+                        "/api/console/health")
+            finally:
+                api_app.dependency_overrides.pop(require_operator, None)
+
+        resp_a = call_health(campus_a)
+        self.assertEqual(resp_a.status_code, 200, resp_a.text[:200])
+        body_a = resp_a.json()
+        self.assertTrue(body_a["db_reachable"])
+        self.assertIsNone(body_a["spend_ceiling_reached"])
+        self.assertIsNone(body_a["spend_this_month_usd"])
+        self.assertIsInstance(body_a["provider_breaker_open"], bool)
+        self.assertIn(body_a["mind"], ("configured", "unconfigured"))
+
+        resp_b = call_health(campus_b)
+        self.assertEqual(resp_b.status_code, 200, resp_b.text[:200])
+        body_b = resp_b.json()
+        self.assertTrue(body_b["db_reachable"])
+        self.assertIs(body_b["spend_ceiling_reached"], False)
+        self.assertAlmostEqual(body_b["spend_this_month_usd"], 90.0, places=6)
 
 
 if __name__ == "__main__":
