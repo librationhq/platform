@@ -143,6 +143,7 @@ from datetime import timedelta
 from unittest.mock import Base as _MockBase
 
 import psycopg
+from psycopg import IsolationLevel as _PgIsolationLevel
 from psycopg.pq import TransactionStatus as _PgTransactionStatus
 
 from packages.spine.appeal import _NON_CONTESTED_ACTS
@@ -171,6 +172,12 @@ _TX_STATUS_NAMES: tuple[tuple[object, str], ...] = (
     (_PgTransactionStatus.INTRANS, "INTRANS"),
     (_PgTransactionStatus.INERROR, "INERROR"),
     (_PgTransactionStatus.UNKNOWN, "UNKNOWN"),
+)
+_ISO_NAMES: tuple[tuple[object, str], ...] = (
+    (_PgIsolationLevel.READ_UNCOMMITTED, "READ_UNCOMMITTED"),
+    (_PgIsolationLevel.READ_COMMITTED, "READ_COMMITTED"),
+    (_PgIsolationLevel.REPEATABLE_READ, "REPEATABLE_READ"),
+    (_PgIsolationLevel.SERIALIZABLE, "SERIALIZABLE"),
 )
 
 
@@ -275,6 +282,123 @@ def _get_cursor(obj: object) -> object:
         return _ATTR_ERR
 
 
+def _get_connection(obj: object) -> object:
+    try:
+        return obj.connection
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "connection", exc)
+    except Exception:  # noqa: BLE001
+        return _ATTR_ERR
+
+
+def _get_isolation_level(obj: object) -> object:
+    try:
+        return obj.isolation_level
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "isolation_level", exc)
+    except Exception:  # noqa: BLE001
+        return _ATTR_ERR
+
+
+def _isolation_level_label(level: object) -> str:
+    for singleton, label in _ISO_NAMES:
+        if level is singleton:
+            return label
+    return "invalid"
+
+
+def _check_conn_isolation_level(conn, *, action: str) -> object:
+    """Validate `conn.isolation_level` if present (exact `IsolationLevel`
+    identity, immune to `@property AttributeError`/stealth descriptors/hostile
+    `repr()`). Returns the validated `IsolationLevel` (or `None`/`_MISSING`)."""
+    if conn is None:
+        return None
+    conn_is_mock = _is_mock_obj(conn)
+    conn_iso = _get_isolation_level(conn)
+    if conn_iso is _ATTR_ERR:
+        raise RuntimeError(
+            f"{action} refused: connection isolation_level is unavailable"
+        )
+    if conn_iso is _MISSING or conn_iso is None:
+        return conn_iso
+    if conn_is_mock and _is_mock_obj(conn_iso):
+        return None
+    if type(conn_iso) is not _PgIsolationLevel:
+        raise RuntimeError(
+            f"{action} refused: connection isolation_level is invalid "
+            f"({type(conn_iso).__name__})"
+        )
+    if conn_iso is not _PgIsolationLevel.READ_COMMITTED:
+        raise RuntimeError(
+            f"{action} requires READ COMMITTED isolation "
+            f"(got isolation_level={_isolation_level_label(conn_iso)}) so "
+            "concurrent operator deactivation and shield promotion cannot "
+            "hide behind a stale snapshot"
+        )
+    return conn_iso
+
+
+def _require_read_committed(
+    cur,
+    *,
+    conn=None,
+    default_only: bool = False,
+    action: str = "page delivery",
+) -> None:
+    """Enforce READ COMMITTED isolation before page-delivery seat-eligibility
+    locking and writes (#3583): verifies client-side `conn.isolation_level`
+    (when set) and server-side `SHOW transaction_isolation` (or
+    `SHOW default_transaction_isolation` when inspecting an IDLE connection or
+    inside `_read_snapshot`'s temporary `REPEATABLE READ, READ ONLY` wrapper)."""
+    if conn is None and cur is not None:
+        cur_conn = _get_connection(cur)
+        if cur_conn is _ATTR_ERR:
+            raise RuntimeError(
+                f"{action} refused: cursor connection is unavailable"
+            )
+        if cur_conn is not _MISSING:
+            conn = cur_conn
+    conn_iso = _check_conn_isolation_level(conn, action=action)
+    if default_only and conn_iso is _PgIsolationLevel.READ_COMMITTED:
+        return
+    is_mock = (
+        (conn is not None and _is_mock_obj(conn))
+        or (conn is None and cur is not None and _is_mock_obj(cur))
+    )
+    stmt = (
+        "SHOW default_transaction_isolation"
+        if default_only
+        else "SHOW transaction_isolation"
+    )
+    cur.execute(stmt)
+    row = cur.fetchone()
+    if is_mock and (row is None or _is_mock_obj(row)):
+        return
+    if (type(row) is not tuple and type(row) is not list) or len(row) == 0:
+        raise RuntimeError(
+            f"{action} refused: active transaction isolation is unavailable"
+        )
+    isolation = row[0]
+    if is_mock and _is_mock_obj(isolation):
+        return
+    if type(isolation) is not str or isolation != "read committed":
+        got = (
+            isolation
+            if type(isolation) is str
+            and isolation in (
+                "read uncommitted",
+                "repeatable read",
+                "serializable",
+            )
+            else type(isolation).__name__
+        )
+        raise RuntimeError(
+            f"{action} requires READ COMMITTED isolation "
+            f"(got {got!r}) so concurrent operator deactivation and shield "
+            "promotion cannot hide behind a stale snapshot"
+        )
+
+
 def _check_flag_value(
     val: object,
     *,
@@ -364,7 +488,7 @@ def _read_snapshot(conn, *, require_repeatable_intrans: bool = True):
         )
     if info is _MISSING:
         if autocommit is _MISSING:
-            yield
+            yield False
             return
         raise RuntimeError(
             "page delivery read refused: connection info is unavailable"
@@ -380,7 +504,7 @@ def _read_snapshot(conn, *, require_repeatable_intrans: bool = True):
             "page delivery read refused: connection transaction_status is unavailable"
         )
     if info_is_mock and _is_mock_obj(tx_status):
-        yield
+        yield False
         return
     if type(tx_status) is not _PgTransactionStatus:
         raise RuntimeError(
@@ -408,7 +532,7 @@ def _read_snapshot(conn, *, require_repeatable_intrans: bool = True):
                 cur.execute(
                     "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
                 )
-            yield
+            yield True
         return
     if tx_status is _TX_INTRANS:
         if require_repeatable_intrans:
@@ -421,16 +545,16 @@ def _read_snapshot(conn, *, require_repeatable_intrans: bool = True):
                 cur.execute("SHOW transaction_isolation")
                 row = cur.fetchone()
             if conn_is_mock and (row is None or _is_mock_obj(row)):
-                yield
+                yield False
                 return
-            if not isinstance(row, (tuple, list)) or len(row) == 0:
+            if (type(row) is not tuple and type(row) is not list) or len(row) == 0:
                 raise RuntimeError(
                     "page delivery read refused: active transaction isolation is "
                     "unavailable"
                 )
             iso = row[0]
             if conn_is_mock and _is_mock_obj(iso):
-                yield
+                yield False
                 return
             if type(iso) is not str or iso not in (
                 "repeatable read",
@@ -446,7 +570,7 @@ def _read_snapshot(conn, *, require_repeatable_intrans: bool = True):
                     "page delivery read refused: active transaction isolation is "
                     f"{got!r} (expected 'repeatable read' or 'serializable')"
                 )
-        yield
+        yield False
         return
     raise RuntimeError(
         "page delivery read refused: connection transaction_status is "
@@ -780,6 +904,7 @@ def beat(conn, *, tenant_id: str, wire, now=None, judgment=None) -> dict:
     wire_name = _wire_name(wire) if wire is not None else None
     judgment = _validate_judgment(judgment)
     with conn.cursor() as cur:
+        _require_read_committed(cur, conn=conn, default_only=True, action="beat")
         cur.execute("SELECT synthetic FROM spine.tenants "
                     "WHERE tenant_id = %s", (tenant_id,))
         row = cur.fetchone()
@@ -866,9 +991,12 @@ def escalate_due(conn, *, tenant_id: str, out=None) -> dict:
     The seal's `cascade` decides whether; the newest roster decides who."""
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     out = _validate_out(out, int_keys=_ESCALATE_OUT_KEYS, require_failed=True)
-    with _read_snapshot(conn, require_repeatable_intrans=False):
+    with _read_snapshot(conn, require_repeatable_intrans=False) as opened_rr:
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            _require_read_committed(
+                cur, conn=conn, default_only=opened_rr, action="escalate_due"
+            )
             cur.execute(
                 "SELECT p.page_id FROM spine.pages p "
                 "WHERE p.tenant_id = %s AND p.acked_at IS NULL "
@@ -880,7 +1008,7 @@ def escalate_due(conn, *, tenant_id: str, out=None) -> dict:
     for page_id in due:
         try:
             with conn.transaction(), conn.cursor() as cur:
-                moved = _escalate_one(cur, tenant_id, page_id)
+                moved = _escalate_one(cur, tenant_id, page_id, conn=conn)
         except psycopg.Error as exc:
             if _is_fatal_world_error(conn, exc):
                 raise
@@ -893,8 +1021,11 @@ def escalate_due(conn, *, tenant_id: str, out=None) -> dict:
     return out
 
 
-def _escalate_one(cur, tenant_id, page_id):
+def _escalate_one(cur, tenant_id, page_id, *, conn=None):
     assert_session_tenant(cur, tenant_id)
+    _require_read_committed(
+        cur, conn=conn, default_only=False, action="escalate_one"
+    )
     page = _lock_page(cur, tenant_id, page_id)
     if page is None or page[0] is not None or page[1] is None:
         return None
@@ -1195,6 +1326,11 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
                  out=None, judgment=None) -> dict:
     out = _validate_out(out, int_keys=_DELIVER_OUT_KEYS, require_failed=False)
     judgment = _validate_judgment(judgment)
+    with _read_snapshot(conn, require_repeatable_intrans=False) as opened_rr:
+        with conn.cursor() as cur:
+            _require_read_committed(
+                cur, conn=conn, default_only=opened_rr, action="deliver_due"
+            )
     touched: set = set()
     with conn.cursor() as cur:
         _frozen(cur, tenant_id, out)
@@ -1512,6 +1648,9 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
 
     with conn.transaction():
         with conn.cursor() as cur:
+            _require_read_committed(
+                cur, conn=conn, default_only=False, action="page delivery"
+            )
             if _lock_page(cur, tenant_id, page_id) is None:
                 closed_unwritten()
                 return

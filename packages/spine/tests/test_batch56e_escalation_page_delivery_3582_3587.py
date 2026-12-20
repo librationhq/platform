@@ -244,15 +244,15 @@ class _ScriptedCursor:
         self._result = self._handler(compact, params)
 
     def fetchone(self):
-        if isinstance(self._result, tuple) and len(self._result) == 2 and self._result[0] == "__rows__":
+        if type(self._result) is tuple and len(self._result) == 2 and self._result[0] == "__rows__":
             rows = self._result[1]
             return rows[0] if rows else None
         return self._result
 
     def fetchall(self):
-        if isinstance(self._result, tuple) and len(self._result) == 2 and self._result[0] == "__rows__":
+        if type(self._result) is tuple and len(self._result) == 2 and self._result[0] == "__rows__":
             return list(self._result[1])
-        if isinstance(self._result, list):
+        if type(self._result) is list:
             return list(self._result)
         return []
 
@@ -456,6 +456,8 @@ class Issue3582JudgmentPreCommitAndRefusedTest(unittest.TestCase):
                         )
 
                 def handler(sql, _p):
+                    if sql in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
+                        return ("read committed",)
                     if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
                         return (None, None)
                     if sql.startswith("SELECT o.operator_id FROM spine.operators o") or sql == "LOCK TABLE spine.operator_roles IN SHARE MODE":
@@ -503,6 +505,8 @@ class Issue3583SeatEligibilityLockingTest(unittest.TestCase):
         def handler(sql, _p):
             if sql == "SELECT spine.current_tenant()":
                 return (TENANT_A,)
+            if sql in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
+                return ("read committed",)
             if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
                 return (None, FIXED_NOW)
             if "SELECT s.payload->>'cascade'" in sql:
@@ -544,6 +548,8 @@ class Issue3583SeatEligibilityLockingTest(unittest.TestCase):
         attempt_id = uuid.uuid4()
 
         def handler(sql, _p):
+            if sql in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
+                return ("read committed",)
             if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
                 return (None, None)
             if "FROM spine.operators o" in sql and "FOR SHARE" in sql:
@@ -953,6 +959,8 @@ class Issue3585ReadSnapshotHardeningTest(unittest.TestCase):
         def esc_handler(sql, _p):
             if sql == "SELECT spine.current_tenant()":
                 return (TENANT_A,)
+            if sql in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
+                return ("read committed",)
             return ("__rows__", [])
 
         conn_pd = _ScriptedConn(esc_handler, autocommit=True, tx_status=TransactionStatus.IDLE)
@@ -1708,6 +1716,257 @@ class Round2AttackerAndMutantKillRegressionTest(unittest.TestCase):
             )
         with self.assertRaises(TypeError):
             page_delivery._validate_judgment(_JudgmentSub())
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# PR #3709 R2 Side-Kick BLOCK Cures ([P1-1] READ COMMITTED, [P1-2] exact row)
+# ═══════════════════════════════════════════════════════════════════════════
+class _SpoofTupleRow:
+    """Non-tuple spoofing `@property __class__ -> tuple` so `isinstance(x, tuple)`
+    returns True while `len(x)` raises `TypeError`."""
+
+    @property
+    def __class__(self):
+        return tuple
+
+
+class _BadLenTuple(tuple):
+    def __len__(self):
+        raise ValueError("hostile __len__")
+
+
+class _BadGetItemTuple(tuple):
+    def __getitem__(self, idx):
+        raise ValueError("hostile __getitem__")
+
+
+class _BadLenList(list):
+    def __len__(self):
+        raise ValueError("hostile __len__")
+
+
+class _BadGetItemList(list):
+    def __getitem__(self, idx):
+        raise ValueError("hostile __getitem__")
+
+
+class PR3709SideKickBlockCuresTest(unittest.TestCase):
+    def test_p1_1_escalate_due_refuses_intrans_repeatable_read_and_serializable_before_lock(self):
+        for bad_iso in ("repeatable read", "serializable", "read uncommitted"):
+            with self.subTest(isolation=bad_iso):
+                def handler(sql, _p, iso=bad_iso):
+                    if sql == "SELECT spine.current_tenant()":
+                        return (TENANT_A,)
+                    if sql == "SHOW transaction_isolation":
+                        return (iso,)
+                    raise AssertionError(f"Must refuse before page query or LOCK TABLE, saw: {sql}")
+
+                conn = _ScriptedConn(handler, autocommit=False, tx_status=TransactionStatus.INTRANS)
+                with self.assertRaises(RuntimeError) as ctx:
+                    page_delivery.escalate_due(conn, tenant_id=TENANT_A)
+                self.assertIn("READ COMMITTED", str(ctx.exception))
+                self.assertFalse(any("LOCK TABLE" in s for s, _ in conn.calls))
+
+    def test_p1_1_deliver_due_refuses_intrans_repeatable_read_and_serializable(self):
+        wire = SimpleNamespace(wire="fake")
+        for bad_iso in ("repeatable read", "serializable"):
+            with self.subTest(isolation=bad_iso):
+                def handler(sql, _p, iso=bad_iso):
+                    if sql == "SHOW transaction_isolation":
+                        return (iso,)
+                    raise AssertionError(f"Must refuse before delivery queries or LOCK TABLE, saw: {sql}")
+
+                conn = _ScriptedConn(handler, autocommit=False, tx_status=TransactionStatus.INTRANS)
+                with self.assertRaises(RuntimeError) as ctx:
+                    page_delivery.deliver_due(conn, tenant_id=TENANT_A, wire=wire)
+                self.assertIn("READ COMMITTED", str(ctx.exception))
+                self.assertFalse(any("LOCK TABLE" in s for s, _ in conn.calls))
+
+    def test_p1_1_beat_escalate_due_and_attempt_open_refuse_idle_non_rc_isolation(self):
+        wire = SimpleNamespace(wire="fake")
+        # (a) Client-side conn.isolation_level = REPEATABLE_READ / SERIALIZABLE / forged / hostile
+        forged_rc = int.__new__(psycopg.IsolationLevel, 2)
+        for label, bad_iso_level in (
+            ("repeatable_read", psycopg.IsolationLevel.REPEATABLE_READ),
+            ("serializable", psycopg.IsolationLevel.SERIALIZABLE),
+            ("read_uncommitted", psycopg.IsolationLevel.READ_UNCOMMITTED),
+            ("forged_rc", forged_rc),
+            ("raw_str", "read committed"),
+            ("hostile_repr", _HostileRepr()),
+        ):
+            with self.subTest(entry="beat", iso_level=label):
+                def handler(sql, _p):
+                    if sql == "SELECT spine.current_tenant()":
+                        return (TENANT_A,)
+                    raise AssertionError(f"Must fail on isolation_level before SQL: {sql}")
+
+                conn = _ScriptedConn(handler, autocommit=True, tx_status=TransactionStatus.IDLE)
+                conn.isolation_level = bad_iso_level
+                with self.assertRaises(RuntimeError):
+                    page_delivery.beat(conn, tenant_id=TENANT_A, wire=wire)
+
+            with self.subTest(entry="attempt_open", iso_level=label):
+                conn = _ScriptedConn(
+                    lambda sql, _p: (_ for _ in ()).throw(AssertionError(f"No SQL before isolation check: {sql}")),
+                    autocommit=True,
+                    tx_status=TransactionStatus.IDLE,
+                )
+                conn.isolation_level = bad_iso_level
+                with self.assertRaises(RuntimeError):
+                    page_delivery._attempt_open(
+                        conn,
+                        page_delivery._counts(),
+                        tenant_id=TENANT_A,
+                        wire_open=SimpleNamespace(send=lambda: None, close=lambda: None),
+                        wire_name="fake",
+                        page_id=PAGE_ID,
+                        slot="primary",
+                        try_no=1,
+                        revision=1,
+                        client_ref=uuid.uuid4(),
+                        attempt_id=uuid.uuid4(),
+                        lease_token=uuid.uuid4(),
+                        judgment=page_delivery.Judgment(),
+                        opened_for=0.0,
+                        refusal=None,
+                    )
+
+        # (b) StealthDesc / @property AttributeError on conn.isolation_level fails closed
+        for label, desc in (
+            ("prop_attr_err", property(lambda self: (_ for _ in ()).throw(AttributeError("iso boom")))),
+            ("stealth_desc", _StealthDesc()),
+        ):
+            with self.subTest(entry="escalate_due", iso_desc=label):
+                cls = type(f"_IsoDescConn_{label}", (_ScriptedConn,), {"isolation_level": desc})
+                conn = cls(
+                    lambda sql, _p: (TENANT_A,) if sql == "SELECT spine.current_tenant()" else None,
+                    autocommit=True,
+                    tx_status=TransactionStatus.IDLE,
+                )
+                with self.assertRaises(RuntimeError):
+                    page_delivery.escalate_due(conn, tenant_id=TENANT_A)
+
+        # (c) Session default_transaction_isolation = 'repeatable read' / 'serializable' on IDLE
+        for bad_default in ("repeatable read", "serializable"):
+            with self.subTest(entry="beat_default_iso", default_iso=bad_default):
+                def handler(sql, _p, iso=bad_default):
+                    if sql == "SELECT spine.current_tenant()":
+                        return (TENANT_A,)
+                    if sql == "SHOW default_transaction_isolation":
+                        return (iso,)
+                    raise AssertionError(f"Must refuse before synthetic/roster/writes: {sql}")
+
+                conn = _ScriptedConn(handler, autocommit=True, tx_status=TransactionStatus.IDLE)
+                with self.assertRaises(RuntimeError) as ctx:
+                    page_delivery.beat(conn, tenant_id=TENANT_A, wire=wire)
+                self.assertIn("READ COMMITTED", str(ctx.exception))
+
+            with self.subTest(entry="escalate_due_default_iso", default_iso=bad_default):
+                def handler_esc(sql, _p, iso=bad_default):
+                    if sql == "SELECT spine.current_tenant()":
+                        return (TENANT_A,)
+                    if sql == "SHOW default_transaction_isolation":
+                        return (iso,)
+                    raise AssertionError(f"Must refuse before due-pages query: {sql}")
+
+                conn = _ScriptedConn(handler_esc, autocommit=True, tx_status=TransactionStatus.IDLE)
+                with self.assertRaises(RuntimeError) as ctx:
+                    page_delivery.escalate_due(conn, tenant_id=TENANT_A)
+                self.assertIn("READ COMMITTED", str(ctx.exception))
+
+            with self.subTest(entry="deliver_due_default_iso", default_iso=bad_default):
+                def handler_del(sql, _p, iso=bad_default):
+                    if sql == "SHOW default_transaction_isolation":
+                        return (iso,)
+                    raise AssertionError(f"Must refuse before delivery queries: {sql}")
+
+                conn = _ScriptedConn(handler_del, autocommit=True, tx_status=TransactionStatus.IDLE)
+                with self.assertRaises(RuntimeError) as ctx:
+                    page_delivery.deliver_due(conn, tenant_id=TENANT_A, wire=wire)
+                self.assertIn("READ COMMITTED", str(ctx.exception))
+
+        # (d) Direct _escalate_one() and _attempt_open() refuse REPEATABLE READ / SERIALIZABLE before _lock_page / LOCK TABLE
+        for bad_iso in ("repeatable read", "serializable"):
+            with self.subTest(entry="direct_escalate_one", iso=bad_iso):
+                def handler_one(sql, _p, iso=bad_iso):
+                    if sql == "SELECT spine.current_tenant()":
+                        return (TENANT_A,)
+                    if sql == "SHOW transaction_isolation":
+                        return (iso,)
+                    raise AssertionError(f"Must refuse before _lock_page / LOCK TABLE: {sql}")
+
+                cur = _ScriptedCursor(handler_one)
+                with self.assertRaises(RuntimeError) as ctx:
+                    page_delivery._escalate_one(cur, TENANT_A, PAGE_ID)
+                self.assertIn("READ COMMITTED", str(ctx.exception))
+                self.assertFalse(any("FOR UPDATE" in s or "LOCK TABLE" in s for s, _ in cur.calls))
+
+            with self.subTest(entry="direct_attempt_open", iso=bad_iso):
+                def handler_open(sql, _p, iso=bad_iso):
+                    if sql == "SHOW transaction_isolation":
+                        return (iso,)
+                    raise AssertionError(f"Must refuse before _lock_page / LOCK TABLE: {sql}")
+
+                conn = _ScriptedConn(handler_open, autocommit=True, tx_status=TransactionStatus.IDLE)
+                with self.assertRaises(RuntimeError) as ctx:
+                    page_delivery._attempt_open(
+                        conn,
+                        page_delivery._counts(),
+                        tenant_id=TENANT_A,
+                        wire_open=SimpleNamespace(send=lambda: None, close=lambda: None),
+                        wire_name="fake",
+                        page_id=PAGE_ID,
+                        slot="primary",
+                        try_no=1,
+                        revision=1,
+                        client_ref=uuid.uuid4(),
+                        attempt_id=uuid.uuid4(),
+                        lease_token=uuid.uuid4(),
+                        judgment=page_delivery.Judgment(),
+                        opened_for=0.0,
+                        refusal=None,
+                    )
+                self.assertIn("READ COMMITTED", str(ctx.exception))
+                self.assertFalse(any("FOR UPDATE" in s or "LOCK TABLE" in s for s, _ in conn.calls))
+
+    def test_p1_2_read_snapshot_and_read_committed_reject_spoofed_and_hostile_tuple_rows(self):
+        hostile_rows = (
+            ("SpoofTupleRow", _SpoofTupleRow()),
+            ("BadLenTuple", _BadLenTuple(("repeatable read",))),
+            ("BadGetItemTuple", _BadGetItemTuple(("repeatable read",))),
+            ("BadLenList", _BadLenList(["repeatable read"])),
+            ("BadGetItemList", _BadGetItemList(["repeatable read"])),
+        )
+        # 1. escalation._read_snapshot and page_delivery._read_snapshot (6/6+ -> RuntimeError)
+        for mod_name, mod in (("escalation", escalation), ("page_delivery", page_delivery)):
+            for label, bad_row in hostile_rows:
+                with self.subTest(module=mod_name, target="read_snapshot", row=label):
+                    conn = _ScriptedConn(
+                        lambda sql, _p, r=bad_row: r if sql == "SHOW transaction_isolation" else None,
+                        autocommit=False,
+                        tx_status=TransactionStatus.INTRANS,
+                    )
+                    with self.assertRaises(RuntimeError):
+                        with mod._read_snapshot(conn):
+                            pass
+
+        # 2. page_delivery._require_read_committed -> RuntimeError (never TypeError / hostile ValueError)
+        for label, bad_row in hostile_rows:
+            with self.subTest(target="page_delivery._require_read_committed", row=label):
+                cur = _ScriptedCursor(
+                    lambda sql, _p, r=bad_row: r if sql == "SHOW transaction_isolation" else None
+                )
+                with self.assertRaises(RuntimeError):
+                    page_delivery._require_read_committed(cur, default_only=False)
+
+        # 3. escalation._require_read_committed -> _IsolationError (ValueError, never TypeError / hostile message)
+        for label, bad_row in hostile_rows:
+            with self.subTest(target="escalation._require_read_committed", row=label):
+                cur = _ScriptedCursor(
+                    lambda sql, _p, r=bad_row: r if sql == "SHOW transaction_isolation" else None
+                )
+                with self.assertRaises(escalation._IsolationError):
+                    escalation._require_read_committed(cur, default_only=False)
 
 
 if __name__ == "__main__":

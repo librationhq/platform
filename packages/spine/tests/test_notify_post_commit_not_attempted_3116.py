@@ -134,6 +134,9 @@ class _PageDeliveryFakeCursor:
     def execute(self, sql: str, params=None) -> None:
         self._rows = []
         self.rowcount = 0
+        if sql in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
+            self._rows = [("read committed",)]
+            return
         if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
             self._rows = [(None, None)]
             return

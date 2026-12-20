@@ -482,7 +482,7 @@ def _read_snapshot(conn, *, require_repeatable_intrans: bool = True):
             if conn_is_mock and (row is None or _is_mock_obj(row)):
                 yield False
                 return
-            if not isinstance(row, (tuple, list)) or len(row) == 0:
+            if (type(row) is not tuple and type(row) is not list) or len(row) == 0:
                 raise RuntimeError(
                     "escalation read refused: active transaction isolation is "
                     "unavailable"
@@ -552,7 +552,10 @@ def _require_read_committed(cur, *, conn=None, default_only: bool = False) -> No
     )
     cur.execute(stmt)
     row = cur.fetchone()
-    isolation = row[0] if row is not None and len(row) > 0 else None
+    if (type(row) is not tuple and type(row) is not list) or len(row) == 0:
+        isolation = None
+    else:
+        isolation = row[0]
     if type(isolation) is not str or isolation != "read committed":
         got = (
             isolation

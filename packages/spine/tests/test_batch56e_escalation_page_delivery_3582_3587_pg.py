@@ -649,6 +649,74 @@ class Batch56EEscalationPageDeliveryPGTest(unittest.TestCase):
             ("reached", "desk-2026"),
         )
 
+    # ── #3583 / PR #3709 [P1-1]: READ COMMITTED enforcement on live PG18 ──
+    def test_3583_page_delivery_writes_refuse_repeatable_read_and_serializable_live_pg18(self):
+        tenant = self._seed_campus(with_backup=True)
+        _card_id, _task_id, page_id = self._seed_page(tenant, stale_sealed=True)
+        su = self._su_conn(tenant, autocommit=True)
+        wire = _CapturingWire()
+
+        # 1. Caller INTRANS REPEATABLE READ / SERIALIZABLE refused on escalate_due() & deliver_due()
+        for iso_sql in ("REPEATABLE READ", "SERIALIZABLE"):
+            with self.subTest(mode="intrans", iso=iso_sql):
+                app_in = self._app_conn(tenant, autocommit=False)
+                app_in.execute(f"SET TRANSACTION ISOLATION LEVEL {iso_sql}")
+                app_in.execute("SELECT 1")
+                self.assertIs(app_in.info.transaction_status, TransactionStatus.INTRANS)
+                with self.assertRaises(RuntimeError):
+                    page_delivery.escalate_due(app_in, tenant_id=tenant)
+                with self.assertRaises(RuntimeError):
+                    page_delivery.deliver_due(app_in, tenant_id=tenant, wire=wire)
+                app_in.rollback()
+
+        # 2. IDLE conn with client-side psycopg IsolationLevel.REPEATABLE_READ / SERIALIZABLE
+        for iso_lvl in (
+            psycopg.IsolationLevel.REPEATABLE_READ,
+            psycopg.IsolationLevel.SERIALIZABLE,
+        ):
+            with self.subTest(mode="conn_isolation_level", iso=iso_lvl.name):
+                app_iso = self._app_conn(tenant, autocommit=True)
+                app_iso.isolation_level = iso_lvl
+                with self.assertRaises(RuntimeError):
+                    page_delivery.beat(app_iso, tenant_id=tenant, wire=wire)
+                with self.assertRaises(RuntimeError):
+                    page_delivery.escalate_due(app_iso, tenant_id=tenant)
+                with self.assertRaises(RuntimeError):
+                    page_delivery.deliver_due(app_iso, tenant_id=tenant, wire=wire)
+
+        # 3. IDLE conn with session default_transaction_isolation = 'repeatable read' / 'serializable'
+        for default_iso in ("repeatable read", "serializable"):
+            with self.subTest(mode="default_transaction_isolation", iso=default_iso):
+                app_def = self._app_conn(tenant, autocommit=True)
+                app_def.execute(
+                    f"SET default_transaction_isolation = '{default_iso}'"
+                )
+                with self.assertRaises(RuntimeError):
+                    page_delivery.beat(app_def, tenant_id=tenant, wire=wire)
+                with self.assertRaises(RuntimeError):
+                    page_delivery.escalate_due(app_def, tenant_id=tenant)
+                with self.assertRaises(RuntimeError):
+                    page_delivery.deliver_due(app_def, tenant_id=tenant, wire=wire)
+
+        # Zero rows written and zero SMS sent across all refused non-READ-COMMITTED calls
+        self.assertEqual(wire.sent, [])
+        self.assertEqual(
+            su.execute(
+                "SELECT count(*) FROM spine.page_deliveries "
+                "WHERE tenant_id = %s AND page_id = %s",
+                (tenant, page_id),
+            ).fetchone()[0],
+            0,
+        )
+        self.assertEqual(
+            su.execute(
+                "SELECT count(*) FROM spine.page_delivery_attempts "
+                "WHERE tenant_id = %s AND page_id = %s",
+                (tenant, page_id),
+            ).fetchone()[0],
+            0,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
