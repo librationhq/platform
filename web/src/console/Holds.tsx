@@ -257,6 +257,35 @@ const RESOLVABLE_NOTICE = 'notice_active'
  *  `data-safety-motion` and this timer is plain JS; it is deliberation time,
  *  not decoration. */
 export const HOLD_MS = 900
+/** Genuine cancellation drain duration, matching `--dur-hold-drain` in
+ *  `console-tokens.css` (DESIGN.md §7.5). Driven via `requestAnimationFrame`
+ *  so `setTimeout` stays reserved exclusively for `HOLD_MS`. */
+export const DRAIN_MS = 450
+/** Maximum target rect shift (px) tolerated for a stationary touch before the
+ *  hold cancels safely. */
+export const SHIFT_TOLERANCE_PX = 4
+
+type HoldPhase = 'idle' | 'holding' | 'draining' | 'refused'
+type RefusalSignal = { seq: number; status: number | null }
+type BoxRect = { left: number; top: number; right: number; bottom: number }
+
+function clockNow(): number {
+  return typeof performance !== 'undefined' ? performance.now() : Date.now()
+}
+
+function readBoxRect(el: HTMLElement | null): BoxRect | null {
+  if (!el || typeof el.getBoundingClientRect !== 'function') return null
+  const r = el.getBoundingClientRect()
+  return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
+}
+
+function rectShifted(a: BoxRect | null, b: BoxRect | null): boolean {
+  if (!a || !b) return false
+  return (
+    Math.hypot(b.left - a.left, b.top - a.top) > SHIFT_TOLERANCE_PX
+    || Math.hypot(b.right - a.right, b.bottom - a.bottom) > SHIFT_TOLERANCE_PX
+  )
+}
 
 /** WHICH HOLD AN ACT RELEASES, in the accessibility tree (issue 1090). A
  *  screen-reader user moving by control hears its name and its description,
@@ -290,50 +319,285 @@ const taskIds = (id: string) => ({
  *  naming the human, the weight-note beside it. One local component so a
  *  second dialect of the hold is impossible on this surface. */
 function HoldToSign(
-  { ready, label, small, weightId, onCommit, children }:
-  { ready: boolean; label: string; small: string; weightId: string
-    onCommit: () => void; children: React.ReactNode },
+  {
+    ready, sending = false, draftKey, refusalSignal = null, hasRefusal = false,
+    label, small, weightId, onCommit, children,
+  }:
+  {
+    ready: boolean
+    sending?: boolean
+    draftKey?: string
+    refusalSignal?: RefusalSignal | null
+    hasRefusal?: boolean
+    label: string
+    small: string
+    weightId: string
+    onCommit: () => void | Promise<void>
+    children: React.ReactNode
+  },
 ) {
   const named = useContext(HoldNamed)
-  const [holding, setHolding] = useState(false)
+  const [phase, setPhase] = useState<HoldPhase>('idle')
+  const phaseRef = useRef<HoldPhase>('idle')
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const stop = useCallback(() => {
+  const drainRaf = useRef<number | null>(null)
+  const drainStart = useRef<number | null>(null)
+  const control = useRef<HTMLButtonElement | null>(null)
+  const startRect = useRef<BoxRect | null>(null)
+  const activePointerId = useRef<number | null>(null)
+  const holdSource = useRef<'pointer' | 'key' | null>(null)
+  const detachGuards = useRef<(() => void) | null>(null)
+  const readyRef = useRef(ready)
+  readyRef.current = ready
+  const sendingRef = useRef(sending)
+  sendingRef.current = sending
+  const onCommitRef = useRef(onCommit)
+  onCommitRef.current = onCommit
+  const inFlight = useRef(false)
+  const lastDraft = useRef(draftKey)
+  const lastRefusalSeq = useRef<number | null>(null)
+  const prevHasRefusal = useRef(hasRefusal)
+
+  const setHoldPhase = useCallback((next: HoldPhase) => {
+    phaseRef.current = next
+    setPhase(next)
+  }, [])
+
+  const stopHoldTimer = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null
-    setHolding(false)
+    if (detachGuards.current !== null) {
+      detachGuards.current()
+      detachGuards.current = null
+    }
+    startRect.current = null
+    activePointerId.current = null
+    holdSource.current = null
   }, [])
-  useEffect(() => stop, [stop])
+
+  const stopDrain = useCallback(() => {
+    if (drainRaf.current !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(drainRaf.current)
+    }
+    drainRaf.current = null
+    drainStart.current = null
+  }, [])
+
+  const clearImmediate = useCallback((next: HoldPhase = 'idle') => {
+    stopHoldTimer()
+    stopDrain()
+    setHoldPhase(next)
+  }, [stopHoldTimer, stopDrain, setHoldPhase])
+
+  const cancelWithDrain = useCallback(() => {
+    if (phaseRef.current !== 'holding') return
+    stopHoldTimer()
+    stopDrain()
+    if (typeof requestAnimationFrame !== 'function') {
+      setHoldPhase('idle')
+      return
+    }
+    drainStart.current = clockNow()
+    setHoldPhase('draining')
+    const step = () => {
+      if (drainStart.current === null || clockNow() - drainStart.current >= DRAIN_MS) {
+        drainRaf.current = null
+        drainStart.current = null
+        setHoldPhase('idle')
+        return
+      }
+      drainRaf.current = requestAnimationFrame(step)
+    }
+    drainRaf.current = requestAnimationFrame(step)
+  }, [stopHoldTimer, stopDrain, setHoldPhase])
+
+  const attachGuards = useCallback(() => {
+    if (detachGuards.current !== null) {
+      detachGuards.current()
+      detachGuards.current = null
+    }
+    const checkShift = () => {
+      if (phaseRef.current !== 'holding') return
+      if (rectShifted(startRect.current, readBoxRect(control.current))) {
+        cancelWithDrain()
+      }
+    }
+    const onScrollOrResize = () => { cancelWithDrain() }
+    const onPopState = () => { cancelWithDrain() }
+    const onPageHide = () => { clearImmediate('idle') }
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') clearImmediate('idle')
+    }
+    window.addEventListener('scroll', onScrollOrResize, { capture: true, passive: true })
+    window.addEventListener('resize', onScrollOrResize, { passive: true })
+    window.addEventListener('popstate', onPopState)
+    window.addEventListener('pagehide', onPageHide)
+    document.addEventListener('visibilitychange', onVisibility)
+    const vv = window.visualViewport
+    if (vv) {
+      vv.addEventListener('resize', onScrollOrResize, { passive: true })
+      vv.addEventListener('scroll', onScrollOrResize, { passive: true })
+    }
+    let ro: ResizeObserver | null = null
+    if (typeof ResizeObserver === 'function' && control.current) {
+      ro = new ResizeObserver(checkShift)
+      ro.observe(control.current)
+    }
+    let po: PerformanceObserver | null = null
+    if (typeof PerformanceObserver === 'function') {
+      try {
+        po = new PerformanceObserver(checkShift)
+        po.observe({ type: 'layout-shift', buffered: false })
+      } catch {
+        po = null
+      }
+    }
+    detachGuards.current = () => {
+      window.removeEventListener('scroll', onScrollOrResize, { capture: true })
+      window.removeEventListener('resize', onScrollOrResize)
+      window.removeEventListener('popstate', onPopState)
+      window.removeEventListener('pagehide', onPageHide)
+      document.removeEventListener('visibilitychange', onVisibility)
+      if (vv) {
+        vv.removeEventListener('resize', onScrollOrResize)
+        vv.removeEventListener('scroll', onScrollOrResize)
+      }
+      ro?.disconnect()
+      po?.disconnect()
+    }
+  }, [cancelWithDrain, clearImmediate])
+
+  useEffect(() => () => clearImmediate('idle'), [clearImmediate])
+  useEffect(() => {
+    if (sending) {
+      clearImmediate('idle')
+      return
+    }
+    if (!ready) {
+      if (phaseRef.current === 'holding') cancelWithDrain()
+    }
+  }, [ready, sending, clearImmediate, cancelWithDrain])
+  useEffect(() => {
+    if (lastDraft.current !== draftKey) {
+      lastDraft.current = draftKey
+      if (phaseRef.current === 'holding') cancelWithDrain()
+    }
+  }, [draftKey, cancelWithDrain])
+  useEffect(() => {
+    if (refusalSignal === null) {
+      if (phaseRef.current === 'refused') setHoldPhase('idle')
+      return
+    }
+    if (lastRefusalSeq.current !== refusalSignal.seq) {
+      lastRefusalSeq.current = refusalSignal.seq
+      clearImmediate('refused')
+    }
+  }, [refusalSignal, clearImmediate, setHoldPhase])
+  useEffect(() => {
+    if (hasRefusal && !prevHasRefusal.current) {
+      if (phaseRef.current === 'holding' || phaseRef.current === 'draining') {
+        clearImmediate('refused')
+      }
+    } else if (!hasRefusal && prevHasRefusal.current && refusalSignal === null) {
+      if (phaseRef.current === 'refused') setHoldPhase('idle')
+    }
+    prevHasRefusal.current = hasRefusal
+  }, [hasRefusal, refusalSignal, clearImmediate, setHoldPhase])
+
   const commit = () => {
-    stop()
-    onCommit()
+    if (!readyRef.current || sendingRef.current || inFlight.current) {
+      clearImmediate('idle')
+      return
+    }
+    if (rectShifted(startRect.current, readBoxRect(control.current))) {
+      cancelWithDrain()
+      return
+    }
+    clearImmediate('idle')
+    inFlight.current = true
+    try {
+      Promise.resolve(onCommitRef.current()).finally(() => {
+        inFlight.current = false
+      })
+    } catch {
+      inFlight.current = false
+    }
   }
-  function start() {
-    if (!ready || timer.current !== null) return
-    setHolding(true)
+  function start(source: 'pointer' | 'key', pointerId: number | null) {
+    if (!readyRef.current || sendingRef.current || inFlight.current || timer.current !== null) {
+      return
+    }
+    stopDrain()
+    startRect.current = readBoxRect(control.current)
+    activePointerId.current = pointerId
+    holdSource.current = source
+    setHoldPhase('holding')
+    attachGuards()
     timer.current = setTimeout(commit, HOLD_MS)
+  }
+  function matchesPointer(pointerId: number | undefined): boolean {
+    if (holdSource.current !== 'pointer') return false
+    if (activePointerId.current === null) return true
+    return pointerId === activePointerId.current
   }
   return (
     <div className="actrow">
       <button
         type="button"
+        ref={control}
         id={named ? named.act : undefined}
-        className={`fill signhold${holding ? ' holding' : ''}`}
+        className={`fill signhold${phase === 'holding' ? ' holding' : ''}${phase === 'draining' ? ' draining' : ''}`}
+        data-hold-state={phase}
+        data-refusal-status={phase === 'refused' && refusalSignal?.status ? String(refusalSignal.status) : undefined}
         disabled={!ready}
         aria-describedby={weightId}
         aria-labelledby={named ? `${named.name} ${named.act}` : undefined}
         // POINTER-HOLD OR SPACE-HOLD, NEVER ENTER (§7.5's keyboard law): an
         // act on the record must not land on a keypress that happens to be
         // where the focus was. Enter is swallowed.
-        onPointerDown={start}
-        onPointerUp={stop}
-        onPointerLeave={stop}
-        onPointerCancel={stop}
+        onPointerDown={(ev) => {
+          if (ev.button !== 0) return
+          start('pointer', typeof ev.pointerId === 'number' ? ev.pointerId : null)
+        }}
+        onPointerMove={(ev) => {
+          if (!matchesPointer(ev.pointerId)) return
+          if (rectShifted(startRect.current, readBoxRect(control.current))) {
+            cancelWithDrain()
+          }
+        }}
+        onPointerUp={(ev) => {
+          if (!matchesPointer(ev.pointerId)) return
+          cancelWithDrain()
+        }}
+        onPointerLeave={(ev) => {
+          if (!matchesPointer(ev.pointerId)) return
+          cancelWithDrain()
+        }}
+        onPointerCancel={(ev) => {
+          if (!matchesPointer(ev.pointerId)) return
+          cancelWithDrain()
+        }}
+        onTouchMove={() => {
+          if (phaseRef.current !== 'holding') return
+          if (rectShifted(startRect.current, readBoxRect(control.current))) {
+            cancelWithDrain()
+          }
+        }}
+        onTouchCancel={cancelWithDrain}
+        onContextMenu={cancelWithDrain}
         onKeyDown={(ev) => {
           if (ev.key === 'Enter') ev.preventDefault()
-          if (ev.key === ' ' && !ev.repeat) { ev.preventDefault(); start() }
+          if (
+            ev.key === ' '
+            && !ev.repeat
+            && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey
+          ) {
+            ev.preventDefault()
+            start('key', null)
+          }
         }}
-        onKeyUp={(ev) => { if (ev.key === ' ') stop() }}
-        onBlur={stop}
+        onKeyUp={(ev) => { if (ev.key === ' ') cancelWithDrain() }}
+        onBlur={cancelWithDrain}
       >
         {label}
         {/* the accountability line, never optional — it names the human
@@ -355,7 +619,8 @@ function HoldToSign(
  *  surfaced whole (§7.3 — never narrowed), a machine fallback only when a
  *  response carries no sentence at all (⚑ build-authored fallbacks). */
 async function post(url: string, body: unknown, fallback: string,
-                    answer: (r: Response) => Response) {
+                    answer: (r: Response) => Response,
+                    onResponse?: (r: Response) => void) {
   // The act's answer passes through its `useAct` (ruling 213, issue 534): a
   // 401 asks the session seam, and an accepted act empties the drafts it
   // carried. The act still throws its own refusal below.
@@ -364,6 +629,7 @@ async function post(url: string, body: unknown, fallback: string,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   }))
+  onResponse?.(r)
   if (!r.ok) {
     const parsed = await r.json().catch(() => null)
     try {
@@ -413,16 +679,36 @@ function ReleaseAct(
   // in flight is the seat's, not this mount's (issue 941, slice 0)
   const [sending, once] = useInFlight(url)
   const [refused, setRefused] = useRefusal(refusalKey)
+  const refusalSeqRef = useRef(0)
+  const [refusalSignal, setRefusalSignal] = useState<RefusalSignal | null>(null)
   const ready = hasVisibleCharacter(reason) && !sending
   const commit = () => once(release)
   async function release() {
     setRefused(null)
+    setRefusalSignal(null)
+    let status = 0
     try {
       // The reason is the body's ONE fact — the human is the session's
       // witnessed operator, and every one of these bodies FORBIDS extras.
-      await post(url, { reason }, 'the act was refused', answer)
+      await post(
+        url,
+        { reason },
+        'the act was refused',
+        answer,
+        (r) => {
+          if (!r.ok) {
+            status = r.status
+            refusalSeqRef.current += 1
+            setRefusalSignal({ seq: refusalSeqRef.current, status: r.status })
+          }
+        },
+      )
       onActed()
     } catch (err) {
+      if (status === 0) {
+        refusalSeqRef.current += 1
+        setRefusalSignal({ seq: refusalSeqRef.current, status: null })
+      }
       setRefused((err as Error).message, authEpochOf(err))
     }
   }
@@ -441,10 +727,18 @@ function ReleaseAct(
         aria-describedby={row && row.description}
         value={reason}
         disabled={sending}
-        onChange={(ev) => { setRefused(null); setReason(ev.target.value) }}
+        onChange={(ev) => {
+          setRefused(null)
+          setRefusalSignal(null)
+          setReason(ev.target.value)
+        }}
       />
       <HoldToSign
         ready={ready}
+        sending={sending}
+        draftKey={`${url}\u0000${reason}`}
+        refusalSignal={refusalSignal}
+        hasRefusal={refused !== null}
         label={label}
         small={`${small} by ${seat.display_name} · reason required · sealed`}
         // what the hold is described by: its row's meta line, then its

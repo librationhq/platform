@@ -15,6 +15,13 @@ import { hasGenuinelyVisibleGlyph, visibleOrFallback } from './visibleText'
 // 480 min total) and suspends campus automation on campus-wide episodes.
 
 export const HOLD_MS = 900
+/** Genuine cancellation drain duration, matching `--dur-hold-drain` in
+ *  `console-tokens.css` (DESIGN.md §7.5). Driven via `requestAnimationFrame`
+ *  so `setTimeout` stays reserved exclusively for `HOLD_MS`. */
+export const DRAIN_MS = 450
+/** Maximum target rect shift (px) tolerated for a stationary touch before the
+ *  hold cancels safely. */
+export const SHIFT_TOLERANCE_PX = 4
 export const MIN_TTL_MINUTES = 5
 export const MAX_TTL_MINUTES = 240
 export const DEFAULT_TTL_MINUTES = 60
@@ -297,12 +304,35 @@ function parseStaleRefusal(raw: string | null): StaleEpisodeRefusal | null {
   }
 }
 
+type HoldPhase = 'idle' | 'holding' | 'draining' | 'refused'
+type RefusalSignal = { seq: number; status: number | null }
+type BoxRect = { left: number; top: number; right: number; bottom: number }
+
+function clockNow(): number {
+  return typeof performance !== 'undefined' ? performance.now() : Date.now()
+}
+
+function readBoxRect(el: HTMLElement | null): BoxRect | null {
+  if (!el || typeof el.getBoundingClientRect !== 'function') return null
+  const r = el.getBoundingClientRect()
+  return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
+}
+
+function rectShifted(a: BoxRect | null, b: BoxRect | null): boolean {
+  if (!a || !b) return false
+  return (
+    Math.hypot(b.left - a.left, b.top - a.top) > SHIFT_TOLERANCE_PX
+    || Math.hypot(b.right - a.right, b.bottom - a.bottom) > SHIFT_TOLERANCE_PX
+  )
+}
+
 function HoldToSign(
-  { ready, sending = false, draftKey, label, small, weight, named, onCommit }:
+  { ready, sending = false, draftKey, refusalSignal = null, label, small, weight, named, onCommit }:
   {
     ready: boolean
     sending?: boolean
     draftKey?: string
+    refusalSignal?: RefusalSignal | null
     label: string
     small: string
     weight: string
@@ -311,7 +341,8 @@ function HoldToSign(
   },
 ) {
   const weightId = useId()
-  const [holding, setHolding] = useState(false)
+  const [phase, setPhase] = useState<HoldPhase>('idle')
+  const phaseRef = useRef<HoldPhase>('idle')
   const [confirming, setConfirming] = useState(false)
   const [localSending, setLocalSending] = useState(false)
   const busy = sending || localSending
@@ -320,39 +351,190 @@ function HoldToSign(
   const sendingRef = useRef(busy)
   sendingRef.current = busy
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const drainRaf = useRef<number | null>(null)
+  const drainStart = useRef<number | null>(null)
   const holdSource = useRef<'pointer' | 'key' | null>(null)
+  const activePointerId = useRef<number | null>(null)
+  const startRect = useRef<BoxRect | null>(null)
+  const detachGuards = useRef<(() => void) | null>(null)
   const held = useRef(false)
+  const suppressClick = useRef(false)
   const readyRef = useRef(ready)
   readyRef.current = ready
   const onCommitRef = useRef(onCommit)
   onCommitRef.current = onCommit
   const lastDraft = useRef(draftKey)
+  const lastRefusalSeq = useRef<number | null>(null)
   const control = useRef<HTMLButtonElement | null>(null)
   const stepRef = useRef<HTMLDivElement | null>(null)
   const returnFocus = useRef(false)
 
-  const stop = useCallback(() => {
+  const setHoldPhase = useCallback((next: HoldPhase) => {
+    phaseRef.current = next
+    setPhase(next)
+  }, [])
+
+  const stopHoldTimer = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null
+    if (detachGuards.current !== null) {
+      detachGuards.current()
+      detachGuards.current = null
+    }
     holdSource.current = null
-    setHolding(false)
+    activePointerId.current = null
+    startRect.current = null
   }, [])
-  const cancelHold = useCallback(() => {
-    held.current = false
-    stop()
-  }, [stop])
 
-  useEffect(() => cancelHold, [cancelHold])
+  const stopDrain = useCallback(() => {
+    if (drainRaf.current !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(drainRaf.current)
+    }
+    drainRaf.current = null
+    drainStart.current = null
+  }, [])
+
+  const clearImmediate = useCallback((next: HoldPhase = 'idle') => {
+    stopHoldTimer()
+    stopDrain()
+    setHoldPhase(next)
+  }, [stopHoldTimer, stopDrain, setHoldPhase])
+
+  const close = useCallback((dismissed: boolean) => {
+    confirmingRef.current = false
+    setConfirming(false)
+    if (dismissed) {
+      if (control.current && !control.current.disabled) {
+        returnFocus.current = false
+        control.current.focus()
+      } else {
+        returnFocus.current = true
+      }
+    } else {
+      returnFocus.current = false
+    }
+  }, [])
+
+  const cancelWithDrain = useCallback((suppressNextClick = false) => {
+    held.current = false
+    if (suppressNextClick) suppressClick.current = true
+    if (phaseRef.current !== 'holding') return
+    stopHoldTimer()
+    stopDrain()
+    if (typeof requestAnimationFrame !== 'function') {
+      setHoldPhase('idle')
+      return
+    }
+    drainStart.current = clockNow()
+    setHoldPhase('draining')
+    const step = () => {
+      if (drainStart.current === null || clockNow() - drainStart.current >= DRAIN_MS) {
+        drainRaf.current = null
+        drainStart.current = null
+        setHoldPhase('idle')
+        return
+      }
+      drainRaf.current = requestAnimationFrame(step)
+    }
+    drainRaf.current = requestAnimationFrame(step)
+  }, [stopHoldTimer, stopDrain, setHoldPhase])
+
+  const cancelHold = useCallback(() => {
+    suppressClick.current = false
+    cancelWithDrain(false)
+  }, [cancelWithDrain])
+
+  const attachGuards = useCallback(() => {
+    if (detachGuards.current !== null) {
+      detachGuards.current()
+      detachGuards.current = null
+    }
+    const checkShift = () => {
+      if (phaseRef.current !== 'holding') return
+      if (rectShifted(startRect.current, readBoxRect(control.current))) {
+        cancelWithDrain(true)
+      }
+    }
+    const onScrollOrResize = () => { cancelWithDrain(true) }
+    window.addEventListener('scroll', onScrollOrResize, { capture: true, passive: true })
+    window.addEventListener('resize', onScrollOrResize, { passive: true })
+    const vv = window.visualViewport
+    if (vv) {
+      vv.addEventListener('resize', onScrollOrResize, { passive: true })
+      vv.addEventListener('scroll', onScrollOrResize, { passive: true })
+    }
+    let ro: ResizeObserver | null = null
+    if (typeof ResizeObserver === 'function' && control.current) {
+      ro = new ResizeObserver(checkShift)
+      ro.observe(control.current)
+    }
+    let po: PerformanceObserver | null = null
+    if (typeof PerformanceObserver === 'function') {
+      try {
+        po = new PerformanceObserver(checkShift)
+        po.observe({ type: 'layout-shift', buffered: false })
+      } catch {
+        po = null
+      }
+    }
+    detachGuards.current = () => {
+      window.removeEventListener('scroll', onScrollOrResize, { capture: true })
+      window.removeEventListener('resize', onScrollOrResize)
+      if (vv) {
+        vv.removeEventListener('resize', onScrollOrResize)
+        vv.removeEventListener('scroll', onScrollOrResize)
+      }
+      ro?.disconnect()
+      po?.disconnect()
+    }
+  }, [cancelWithDrain])
+
+  useEffect(() => () => {
+    held.current = false
+    suppressClick.current = false
+    clearImmediate('idle')
+  }, [clearImmediate])
+
+  useEffect(() => {
+    if (phase !== 'holding' && !confirming) return
+    const onPopState = () => {
+      if (phaseRef.current === 'holding') cancelWithDrain(true)
+      if (confirmingRef.current && !inFlight.current && !sendingRef.current) {
+        close(false)
+      }
+    }
+    const onHide = () => {
+      held.current = false
+      suppressClick.current = false
+      clearImmediate('idle')
+      if (confirmingRef.current && !inFlight.current && !sendingRef.current) {
+        close(false)
+      }
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') onHide()
+    }
+    window.addEventListener('popstate', onPopState)
+    window.addEventListener('pagehide', onHide)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.removeEventListener('popstate', onPopState)
+      window.removeEventListener('pagehide', onHide)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [phase, confirming, cancelWithDrain, clearImmediate, close])
+
   useEffect(() => {
     if (!ready) {
-      cancelHold()
+      if (sendingRef.current) clearImmediate('idle')
+      else cancelWithDrain(false)
       if (!inFlight.current && !sendingRef.current) {
         confirmingRef.current = false
         setConfirming(false)
       }
     }
-  }, [ready, cancelHold])
-  useEffect(() => { if (busy) stop() }, [busy, stop])
+  }, [ready, clearImmediate, cancelWithDrain])
+  useEffect(() => { if (busy) clearImmediate('idle') }, [busy, clearImmediate])
   useEffect(() => {
     if (lastDraft.current !== draftKey) {
       lastDraft.current = draftKey
@@ -363,6 +545,24 @@ function HoldToSign(
       }
     }
   }, [draftKey, cancelHold])
+  useEffect(() => {
+    if (refusalSignal === null) {
+      if (phaseRef.current === 'refused') setHoldPhase('idle')
+      return
+    }
+    if (lastRefusalSeq.current !== refusalSignal.seq) {
+      lastRefusalSeq.current = refusalSignal.seq
+      held.current = false
+      suppressClick.current = false
+      clearImmediate('refused')
+      if (confirmingRef.current) {
+        const at = document.activeElement
+        const stillHere = !at || at === document.body
+          || stepRef.current?.contains(at) === true
+        close(stillHere)
+      }
+    }
+  }, [refusalSignal, clearImmediate, setHoldPhase, close])
   useEffect(() => { if (confirming) stepRef.current?.focus() }, [confirming])
   useEffect(() => {
     if (!busy && !ready) returnFocus.current = false
@@ -389,41 +589,44 @@ function HoldToSign(
 
   const commit = () => {
     const source = holdSource.current
-    stop()
-    if (!readyRef.current || inFlight.current || sendingRef.current) return
+    if (!readyRef.current || inFlight.current || sendingRef.current) {
+      clearImmediate('idle')
+      return
+    }
+    if (rectShifted(startRect.current, readBoxRect(control.current))) {
+      cancelWithDrain(true)
+      return
+    }
+    clearImmediate('idle')
     if (source === 'pointer') held.current = true
     void send()
   }
 
-  function start(source: 'pointer' | 'key') {
+  function start(source: 'pointer' | 'key', pointerId: number | null) {
     if (!readyRef.current || inFlight.current || sendingRef.current || timer.current !== null) {
       return
     }
+    stopDrain()
     held.current = false
+    suppressClick.current = false
     holdSource.current = source
-    setHolding(true)
+    activePointerId.current = pointerId
+    startRect.current = readBoxRect(control.current)
+    setHoldPhase('holding')
+    attachGuards()
     timer.current = setTimeout(commit, HOLD_MS)
+  }
+
+  function matchesPointer(pointerId: number | undefined): boolean {
+    if (holdSource.current !== 'pointer') return false
+    if (activePointerId.current === null) return true
+    return pointerId === activePointerId.current
   }
 
   function openStep() {
     if (!ready || confirming || inFlight.current || busy) return
     confirmingRef.current = true
     setConfirming(true)
-  }
-
-  function close(dismissed: boolean) {
-    confirmingRef.current = false
-    setConfirming(false)
-    if (dismissed) {
-      if (control.current && !control.current.disabled) {
-        returnFocus.current = false
-        control.current.focus()
-      } else {
-        returnFocus.current = true
-      }
-    } else {
-      returnFocus.current = false
-    }
   }
 
   async function confirm() {
@@ -453,20 +656,49 @@ function HoldToSign(
         type="button"
         ref={control}
         id={named?.act}
-        className={`fill signhold${holding ? ' holding' : ''}`}
+        className={`fill signhold${phase === 'holding' ? ' holding' : ''}${phase === 'draining' ? ' draining' : ''}`}
+        data-hold-state={phase}
+        data-refusal-status={phase === 'refused' && refusalSignal?.status ? String(refusalSignal.status) : undefined}
         disabled={!ready || busy}
         aria-labelledby={named ? `${named.name} ${named.act}` : undefined}
         aria-describedby={weightId}
         onPointerDown={(ev) => {
           if (ev.button !== 0) return
-          start('pointer')
+          start('pointer', typeof ev.pointerId === 'number' ? ev.pointerId : null)
         }}
-        onPointerUp={stop}
-        onPointerLeave={cancelHold}
-        onPointerCancel={cancelHold}
-        onContextMenu={cancelHold}
+        onPointerMove={(ev) => {
+          if (!matchesPointer(ev.pointerId)) return
+          if (rectShifted(startRect.current, readBoxRect(control.current))) {
+            cancelWithDrain(true)
+          }
+        }}
+        onPointerUp={(ev) => {
+          if (!matchesPointer(ev.pointerId)) return
+          if (phaseRef.current === 'holding') cancelWithDrain(false)
+        }}
+        onPointerLeave={(ev) => {
+          if (holdSource.current === 'pointer' && activePointerId.current !== null && ev.pointerId !== activePointerId.current) {
+            return
+          }
+          cancelHold()
+        }}
+        onPointerCancel={(ev) => {
+          if (holdSource.current === 'pointer' && activePointerId.current !== null && ev.pointerId !== activePointerId.current) {
+            return
+          }
+          cancelWithDrain(true)
+        }}
+        onTouchMove={() => {
+          if (phaseRef.current !== 'holding') return
+          if (rectShifted(startRect.current, readBoxRect(control.current))) {
+            cancelWithDrain(true)
+          }
+        }}
+        onTouchCancel={() => cancelWithDrain(true)}
+        onContextMenu={() => cancelWithDrain(true)}
         onClick={() => {
           if (held.current) { held.current = false; return }
+          if (suppressClick.current) { suppressClick.current = false; return }
           openStep()
         }}
         onKeyDown={(ev) => {
@@ -483,10 +715,12 @@ function HoldToSign(
             && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey
           ) {
             ev.preventDefault()
-            start('key')
+            start('key', null)
           }
         }}
-        onKeyUp={(ev) => { if (ev.key === ' ') stop() }}
+        onKeyUp={(ev) => {
+          if (ev.key === ' ' && phaseRef.current === 'holding') cancelWithDrain(false)
+        }}
         onBlur={cancelHold}
       >
         {label}
@@ -552,6 +786,7 @@ function HoldToSign(
 function ActivateForm(
   {
     seat, seatScope, route, sending, once, setRefused,
+    refusalSignal, onRefusalSignal,
     captureSessionGen, isSessionGenCurrent,
     onMutationStart, onMutationEnd, onUpdated, onStaleActivate, onClearNotice, onClose,
   }:
@@ -562,6 +797,8 @@ function ActivateForm(
     sending: boolean
     once: (send: () => Promise<void>) => Promise<void>
     setRefused: (message: string | null, authAtEpoch?: number) => void
+    refusalSignal: RefusalSignal | null
+    onRefusalSignal: (status: number | null) => void
     captureSessionGen: () => number
     isSessionGenCurrent: (gen: number) => boolean
     onMutationStart: (gen: number) => void
@@ -633,6 +870,7 @@ function ActivateForm(
     await once(async () => {
       onMutationStart(gen)
       setRefused(null)
+      onRefusalSignal(null)
       onClearNotice()
       let res: Response | null = null
       let status = 0
@@ -642,7 +880,13 @@ function ActivateForm(
           { reason, ttl_minutes: ttl, scope_zone: zone.value },
           'serious-event activation was refused',
           answer,
-          (r) => { res = r; status = r.status },
+          (r) => {
+            res = r
+            status = r.status
+            if (!r.ok && isSessionGenCurrent(gen)) {
+              onRefusalSignal(r.status)
+            }
+          },
         )
         accepted = true
         const msg = zone.value
@@ -650,6 +894,9 @@ function ActivateForm(
           : 'Serious-event mode activated campus-wide.'
         onUpdated(next, msg, 'activate', gen)
       } catch (err) {
+        if (status === 0 && isSessionGenCurrent(gen)) {
+          onRefusalSignal(null)
+        }
         if (isSessionGenCurrent(gen)) {
           setRefused((err as Error).message, authEpochOf(res))
           if (status === 403 || status === 404 || status === 409) {
@@ -679,6 +926,7 @@ function ActivateForm(
         onChange={(e) => {
           setReasonTouched(true)
           setRefused(null)
+          onRefusalSignal(null)
           onClearNotice()
           setReason(e.target.value)
         }}
@@ -702,6 +950,7 @@ function ActivateForm(
         aria-describedby={ttl === null ? ttlErrId : undefined}
         onChange={(e) => {
           setRefused(null)
+          onRefusalSignal(null)
           onClearNotice()
           setTtlDraft(encodeTtlDraft(e.target.value))
         }}
@@ -737,7 +986,7 @@ function ActivateForm(
             className="reasonin mono"
             value={zone.ok && zone.value !== null ? zone.value : allowedZones[0]}
             disabled={sending}
-            onChange={(e) => { setRefused(null); onClearNotice(); setZoneRaw(e.target.value) }}
+            onChange={(e) => { setRefused(null); onRefusalSignal(null); onClearNotice(); setZoneRaw(e.target.value) }}
           >
             {allowedZones.map((z) => (
               <option key={z} value={z}>{z}</option>
@@ -756,7 +1005,7 @@ function ActivateForm(
             disabled={sending}
             aria-invalid={!zone.ok ? true : undefined}
             aria-describedby={!zone.ok ? zoneErrId : undefined}
-            onChange={(e) => { setRefused(null); onClearNotice(); setZoneRaw(e.target.value) }}
+            onChange={(e) => { setRefused(null); onRefusalSignal(null); onClearNotice(); setZoneRaw(e.target.value) }}
           />
           {!zone.ok && (
             <p className="sehint" id={zoneErrId}>
@@ -770,6 +1019,7 @@ function ActivateForm(
         ready={ready}
         sending={sending}
         draftKey={`${zone.ok ? (zone.value !== null ? zone.value : '') : zoneRaw}\u0000${reason}\u0000${ttlRaw}`}
+        refusalSignal={refusalSignal}
         label="Hold to activate serious-event mode"
         small={`signs ${signerName(seat)} · reason required · bounded window`}
         weight="Opens a bounded serious-event window; ordinary notices stay bounded."
@@ -836,6 +1086,8 @@ function RenewForm(
   const [ttlDraft, setTtlDraft] = useDraft(`serious-event:renew:${episode.mode_id}:ttl`)
   const answer = useAct(setReason, setTtlDraft)
   const [reasonTouched, setReasonTouched] = useState(false)
+  const refusalSeqRef = useRef(0)
+  const [refusalSignal, setRefusalSignal] = useState<RefusalSignal | null>(null)
   const mounted = useRef(true)
 
   useEffect(() => {
@@ -856,6 +1108,7 @@ function RenewForm(
     await once(async () => {
       onMutationStart(gen)
       setRefused(null)
+      setRefusalSignal(null)
       onClearNotice()
       let res: Response | null = null
       let status = 0
@@ -865,12 +1118,23 @@ function RenewForm(
           { reason, ttl_minutes: ttl },
           'serious-event renewal was refused',
           answer,
-          (r) => { res = r; status = r.status },
+          (r) => {
+            res = r
+            status = r.status
+            if (!r.ok) {
+              refusalSeqRef.current += 1
+              setRefusalSignal({ seq: refusalSeqRef.current, status: r.status })
+            }
+          },
         )
         accepted = true
         if (mounted.current && isSessionGenCurrent(gen)) onCloseAfterCommit()
         onUpdated(next, 'Serious-event window renewed.', 'status', gen)
       } catch (err) {
+        if (status === 0) {
+          refusalSeqRef.current += 1
+          setRefusalSignal({ seq: refusalSeqRef.current, status: null })
+        }
         if (isSessionGenCurrent(gen)) {
           const msg = (err as Error).message
           const authEpoch = authEpochOf(res)
@@ -903,6 +1167,7 @@ function RenewForm(
         onChange={(e) => {
           setReasonTouched(true)
           setRefused(null)
+          setRefusalSignal(null)
           onClearNotice()
           setReason(e.target.value)
         }}
@@ -927,6 +1192,7 @@ function RenewForm(
         aria-describedby={ttl === null ? ttlErrId : undefined}
         onChange={(e) => {
           setRefused(null)
+          setRefusalSignal(null)
           onClearNotice()
           setTtlDraft(encodeTtlDraft(e.target.value))
         }}
@@ -941,6 +1207,7 @@ function RenewForm(
         ready={ready}
         sending={sending}
         draftKey={`${episode.mode_id}\u0000${reason}\u0000${ttlRaw}`}
+        refusalSignal={refusalSignal}
         label="Hold to renew serious-event mode"
         small={`signs ${signerName(seat)} · reason required · bounded renewal`}
         weight="Extends this serious-event window within the renewal and 480-minute caps."
@@ -1005,6 +1272,8 @@ function StandDownForm(
   const [reason, setReason] = useDraft(`serious-event:stand-down:${episode.mode_id}`)
   const answer = useAct(setReason)
   const [reasonTouched, setReasonTouched] = useState(false)
+  const refusalSeqRef = useRef(0)
+  const [refusalSignal, setRefusalSignal] = useState<RefusalSignal | null>(null)
   const mounted = useRef(true)
 
   useEffect(() => {
@@ -1021,6 +1290,7 @@ function StandDownForm(
     await once(async () => {
       onMutationStart(gen)
       setRefused(null)
+      setRefusalSignal(null)
       onClearNotice()
       let res: Response | null = null
       let status = 0
@@ -1030,12 +1300,23 @@ function StandDownForm(
           { reason },
           'serious-event stand-down was refused',
           answer,
-          (r) => { res = r; status = r.status },
+          (r) => {
+            res = r
+            status = r.status
+            if (!r.ok) {
+              refusalSeqRef.current += 1
+              setRefusalSignal({ seq: refusalSeqRef.current, status: r.status })
+            }
+          },
         )
         accepted = true
         if (mounted.current && isSessionGenCurrent(gen)) onCloseAfterCommit()
         onUpdated(next, 'Serious-event window stood down.', 'status', gen)
       } catch (err) {
+        if (status === 0) {
+          refusalSeqRef.current += 1
+          setRefusalSignal({ seq: refusalSeqRef.current, status: null })
+        }
         if (isSessionGenCurrent(gen)) {
           const msg = (err as Error).message
           const authEpoch = authEpochOf(res)
@@ -1068,6 +1349,7 @@ function StandDownForm(
         onChange={(e) => {
           setReasonTouched(true)
           setRefused(null)
+          setRefusalSignal(null)
           onClearNotice()
           setReason(e.target.value)
         }}
@@ -1081,6 +1363,7 @@ function StandDownForm(
         ready={ready}
         sending={sending}
         draftKey={`${episode.mode_id}\u0000${reason}`}
+        refusalSignal={refusalSignal}
         label="Hold to stand down serious-event mode"
         small={`signs ${signerName(seat)} · reason required · ends window`}
         weight="Ends this serious-event window immediately and records the stand-down."
@@ -1368,6 +1651,16 @@ export function SeriousEvent(
   const [activateSending, onceActivate] = useInFlight(activateRoute)
   const [activateRefused, setActivateRefused] = useRefusal(activateRoute)
   const [staleRefusalRaw, setStaleRefusalRaw] = useRefusal(STALE_REFUSAL_KEY)
+  const activateRefusalSeqRef = useRef(0)
+  const [activateRefusalSignal, setActivateRefusalSignal] = useState<RefusalSignal | null>(null)
+  const setActivateRefusal = useCallback((status: number | null) => {
+    if (status === null) {
+      setActivateRefusalSignal(null)
+      return
+    }
+    activateRefusalSeqRef.current += 1
+    setActivateRefusalSignal({ seq: activateRefusalSeqRef.current, status })
+  }, [])
   const staleRefusal = parseStaleRefusal(staleRefusalRaw)
 
   // Monotonic seat/session token bumped synchronously whenever seat identity,
@@ -1499,6 +1792,7 @@ export function SeriousEvent(
     presentedStaleRef.current = null
     pendingRefusalModeIdRef.current = null
     setActivateRefused(null)
+    setActivateRefusalSignal(null)
     setStaleRefusal(null)
     expiryRetryRef.current = null
     if (!panelMountedRef.current) {
@@ -1564,6 +1858,7 @@ export function SeriousEvent(
     if (activateRefused !== null && presentedActivateRef.current === activateRefused) {
       presentedActivateRef.current = null
       setActivateRefused(null)
+      setActivateRefusalSignal(null)
     }
     if (staleRefusalRaw !== null && presentedStaleRef.current === staleRefusalRaw) {
       presentedStaleRef.current = null
@@ -1580,6 +1875,7 @@ export function SeriousEvent(
     pendingFocusRef.current = 'activate'
     presentedActivateRef.current = null
     setActivateRefused(null)
+    setActivateRefusalSignal(null)
     setStatusNotice(null)
     setActivating(false)
   }, [setActivateRefused])
@@ -1606,6 +1902,7 @@ export function SeriousEvent(
       pendingRefusalModeIdRef.current = null
       presentedActivateRef.current = null
       presentedStaleRef.current = null
+      setActivateRefusalSignal(null)
       if (wasReading) {
         setActivateRefused(null)
         setStaleRefusal(null)
@@ -1623,6 +1920,7 @@ export function SeriousEvent(
       pendingRefusalModeIdRef.current = null
       presentedActivateRef.current = null
       presentedStaleRef.current = null
+      setActivateRefusalSignal(null)
       if (!store) {
         setActivateRefused(null)
         setStaleRefusal(null)
@@ -1983,6 +2281,8 @@ export function SeriousEvent(
               sending={activateSending}
               once={onceActivate}
               setRefused={setActivateRefused}
+              refusalSignal={activateRefusalSignal}
+              onRefusalSignal={setActivateRefusal}
               captureSessionGen={captureSessionGen}
               isSessionGenCurrent={isSessionGenCurrent}
               onMutationStart={onMutationStart}
