@@ -153,7 +153,20 @@ class _Campus:
                 (T1, json.dumps({"notice_id": drafted["notice_id"]})))
             return drafted["notice_id"], str(cur.fetchone()[0])
 
+    def _set_db_clock(self, target: datetime) -> None:
+        """Align PostgreSQL's test clock to `target` so notice expiry checks
+        (`expiry > clock_timestamp()`) track the injected DST instant
+        regardless of the host's calendar date."""
+        if not getattr(self, "_clock_stepped", False):
+            self._clock_stepped = True
+            self.addCleanup(db_util.reset_clock, self.conn)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT clock_timestamp()")
+            db_now = cur.fetchone()[0]
+        db_util.step_clock((target - db_now).total_seconds(), self.conn)
+
     def _send(self, sfx, endpoint, clock):
+        self._set_db_clock(clock)
         notice, outbox = self._notice(sfx, endpoint)
         wire = Wire()
         out = run_send(self.conn, tenant_id=T1, outbox_id=outbox,
@@ -196,6 +209,7 @@ class SpringForwardRelease(_Campus, unittest.TestCase):
                          "it does not read the window as over, the premise "
                          "is gone")
         released = Wire()
+        self._set_db_clock(self.LATE_AT)
         release_deferred(self.conn, tenant_id=T1, adapter=released,
                          send_clock=self.LATE_AT)
         state, until = self._row(held)

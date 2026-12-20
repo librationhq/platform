@@ -300,6 +300,85 @@ class TestCure896DstQuietHours(unittest.TestCase):
             datetime(2026, 8, 8, 15, 0, tzinfo=timezone.utc),
         )
 
+    def test_abutting_quiet_windows_across_forward_jumps_never_release_inside_quiet_hours(self) -> None:
+        """[P1-1] When a forward clock jump skips the loud gap [end, start),
+        consecutive daily quiet intervals abut (f(end_d) == f(start_{d+1})).
+        Both `plan_channels` and `_next_window_end` must coalesce abutting
+        windows so the returned release instant is strictly outside quiet hours."""
+        cases = [
+            (
+                "LA_0300_0200_spring_forward",
+                "America/Los_Angeles",
+                {"start": "03:00", "end": "02:00"},
+                datetime(2027, 3, 14, 9, 55, tzinfo=timezone.utc),   # 01:55 PST
+                datetime(2027, 3, 15, 9, 0, tzinfo=timezone.utc),    # 2027-03-15 02:00 PDT
+            ),
+            (
+                "LA_0245_0215_spring_forward",
+                "America/Los_Angeles",
+                {"start": "02:45", "end": "02:15"},
+                datetime(2027, 3, 14, 9, 55, tzinfo=timezone.utc),   # 01:55 PST
+                datetime(2027, 3, 15, 9, 15, tzinfo=timezone.utc),   # 2027-03-15 02:15 PDT
+            ),
+            (
+                "Havana_0100_0000_midnight_spring_forward",
+                "America/Havana",
+                {"start": "01:00", "end": "00:00"},
+                datetime(2026, 3, 8, 4, 55, tzinfo=timezone.utc),    # 2026-03-07 23:55 CST
+                datetime(2026, 3, 9, 4, 0, tzinfo=timezone.utc),     # 2026-03-09 00:00 CDT
+            ),
+            (
+                "Apia_2100_0800_skipped_day",
+                "Pacific/Apia",
+                {"start": "21:00", "end": "08:00"},
+                datetime(2011, 12, 30, 8, 0, tzinfo=timezone.utc),   # 2011-12-29 22:00-10:00
+                datetime(2011, 12, 30, 18, 0, tzinfo=timezone.utc),  # 2011-12-31 08:00+14:00
+            ),
+        ]
+        for label, tz_name, quiet, now_utc, expected_utc in cases:
+            with self.subTest(case=label):
+                tz = ZoneInfo(tz_name)
+                local = now_utc.astimezone(tz)
+                self.assertTrue(_in_quiet_hours(local, quiet))
+                release = _next_window_end(local, quiet)
+                self.assertEqual(release.astimezone(timezone.utc), expected_utc)
+                self.assertFalse(
+                    _in_quiet_hours(release, quiet),
+                    f"{label}: release instant {release.isoformat()} is still inside quiet hours",
+                )
+                planned = _plan(now=now_utc, tz=tz_name, quiet=quiet)
+                self.assertIsNotNone(planned["sms"].deferred_until)
+                self.assertEqual(
+                    planned["sms"].deferred_until.astimezone(timezone.utc),
+                    expected_utc,
+                )
+                # At the release instant itself, a fresh routine notice goes immediately.
+                self.assertIsNone(_plan(now=expected_utc, tz=tz_name, quiet=quiet)["sms"].deferred_until)
+
+        # Also verify `_next_window_end` when called OUTSIDE quiet hours just before
+        # an abutting transition (2027-03-13 02:30 PST is loud for 03:00-02:00).
+        la = ZoneInfo("America/Los_Angeles")
+        q_abut = {"start": "03:00", "end": "02:00"}
+        loud_before = datetime(2027, 3, 13, 10, 30, tzinfo=timezone.utc).astimezone(la)
+        self.assertFalse(_in_quiet_hours(loud_before, q_abut))
+        nxt = _next_window_end(loud_before, q_abut)
+        self.assertEqual(
+            nxt.astimezone(timezone.utc),
+            datetime(2027, 3, 15, 9, 0, tzinfo=timezone.utc),
+        )
+        self.assertFalse(_in_quiet_hours(nxt, q_abut))
+
+    def test_naive_datetime_date_min_and_date_max_overflow_guard(self) -> None:
+        quiet = {"start": "21:00", "end": "08:00"}
+        # date.min early morning: inside overnight window ending 0001-01-01 08:00 without OverflowError.
+        at_min = datetime(1, 1, 1, 2, 0)
+        self.assertTrue(_in_quiet_hours(at_min, quiet))
+        self.assertEqual(_next_window_end(at_min, quiet), datetime(1, 1, 1, 8, 0))
+        # date.max late evening: cannot represent next-day end -> clean OverflowError.
+        at_max = datetime(9999, 12, 31, 23, 0)
+        with self.assertRaises(OverflowError):
+            _next_window_end(at_max, quiet)
+
 
 class _AckSweepFakeInfo:
     def __init__(self, status: TransactionStatus = TransactionStatus.IDLE) -> None:

@@ -115,6 +115,7 @@ from packages.spine.roles import (
     is_canonical_operator_handle,
     require_active_non_shield_operator,
 )
+from packages.spine.statespec.model import TERMINALS
 from packages.spine.tenancy import assert_session_tenant
 
 _MAX_PG_TZ_OFFSET = timedelta(hours=15, minutes=59)
@@ -659,9 +660,7 @@ def _normalize_opened_at(opened_at: object) -> datetime | None:
 #: survives the drift; the number does not.
 _CARD_WAITING_BASES = ("received", "understanding", "triage_review",
                        "routing_exception", "triaged")
-_TERMINAL_CARD_BASES = frozenset({
-    "resolved", "closed_unverified", "closed_not_campus", "merged",
-})
+_TERMINAL_CARD_BASES = frozenset(b.value for b in TERMINALS)
 
 #: THE HANDOFF WAIT'S CADENCE, ratified (ruling 189 of 2026-09-30,
 #: `exchange/RULINGS_2026-09-30.md:428`; Registry row 15): a claimed
