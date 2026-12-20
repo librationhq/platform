@@ -60,7 +60,7 @@ from datetime import timedelta
 from unittest import mock
 
 import psycopg
-from fastapi import HTTPException
+from fastapi import Cookie, HTTPException
 
 from packages.spine import appeal, worker
 from packages.spine import page_delivery
@@ -1111,16 +1111,26 @@ def _beat_beside_a_reader_connection(conn, **kwargs):
 _resolve_operator = session._resolve_operator
 
 
-def _a_seat_of_another_campus_taken(operator_id, token_tenant):
+def _a_seat_of_another_campus_taken(
+    cookie: str | None = Cookie(default=None, alias=session.SESSION_COOKIE),
+):
     """R2: a seat of another campus is taken as a seat of this one."""
+    if walk.RUNNING["step"] != "R2":
+        return session.require_operator(session=cookie)
+    payload = (
+        session._verify_token(cookie)
+        if type(cookie) is str and cookie
+        else None
+    )
     here = os.environ["SPINE_TENANT_ID"]
-    if token_tenant == here:
-        return _resolve_operator(operator_id, token_tenant)
-    os.environ["SPINE_TENANT_ID"] = token_tenant
-    try:
-        return _resolve_operator(operator_id, token_tenant)
-    finally:
-        os.environ["SPINE_TENANT_ID"] = here
+    tid = payload.get("tid") if type(payload) is dict else None
+    if type(tid) is str and tid != here:
+        os.environ["SPINE_TENANT_ID"] = tid
+        try:
+            return session.require_operator(session=cookie)
+        finally:
+            os.environ["SPINE_TENANT_ID"] = here
+    return session.require_operator(session=cookie)
 
 
 def _ack_not_written(conn, **kwargs):

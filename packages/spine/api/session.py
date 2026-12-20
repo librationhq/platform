@@ -390,6 +390,36 @@ def _sign(msg: str) -> str:
     return _b64e(hmac.new(_secret(), msg.encode("ascii"), hashlib.sha256).digest())
 
 
+#: Upper bound for `now` timestamps in signed tokens (ISO-8601 year 9999 minus
+#: the session TTL so `iat` and `exp` stay bounded 12-digit integers safe for
+#: `int_max_str_digits` and PostgreSQL `to_timestamp`).
+_MAX_TOKEN_EPOCH_SECONDS = 253_402_300_799 - SESSION_TTL_SECONDS
+
+
+def _require_token_claim_str(value: object, *, field: str) -> str:
+    """Require an exact non-empty single-line storable `str` for a signed token
+    claim (refusing `str` subclasses, NUL bytes, lone surrogates, controls,
+    newlines, bidi controls, and invisible-only values) without echoing raw
+    values in raised errors (#3721)."""
+    if type(value) is not str:
+        raise ValueError(f"{field} must be a plain string")
+    storable_text(value)
+    if not is_visible_single_line(value):
+        raise ValueError(f"{field} must be a non-empty single-line string")
+    return value
+
+
+def _require_epoch_now(now: int | float | None) -> int:
+    """Validate an exact finite non-`bool` non-negative epoch timestamp within
+    `[0, _MAX_TOKEN_EPOCH_SECONDS]` and return `int(value)` (#3721)."""
+    raw = time.time() if now is None else now
+    if not oidc._is_finite_number(raw):
+        raise ValueError("now must be a finite int or float timestamp")
+    if raw < 0 or raw > _MAX_TOKEN_EPOCH_SECONDS:
+        raise ValueError("now must be a non-negative epoch timestamp within range")
+    return int(raw)
+
+
 def mint_token(operator_id: str, tenant_id: str, *, now: int | None = None) -> str:
     """A signed session for a witnessed operator. `msg.sig`, where `msg` is the
     base64url payload and `sig` is its HMAC — tamper either half and the guard
@@ -398,11 +428,13 @@ def mint_token(operator_id: str, tenant_id: str, *, now: int | None = None) -> s
     `sid` is a fresh random id for THIS session (issue #602): two sign-ins of
     one seat are two sessions, and `logout` ends only the one it is handed.
     It names no person."""
-    issued = int(now if now is not None else time.time())
-    payload = {"op": operator_id, "tid": tenant_id, "sid": str(uuid.uuid4()),
+    clean_op = _require_token_claim_str(operator_id, field="operator_id")
+    clean_tid = _require_token_claim_str(tenant_id, field="tenant_id")
+    issued = _require_epoch_now(now)
+    payload = {"op": clean_op, "tid": clean_tid, "sid": str(uuid.uuid4()),
                "iat": issued, "exp": issued + SESSION_TTL_SECONDS}
     msg = _b64e(json.dumps(payload, separators=(",", ":"),
-                           sort_keys=True).encode("utf-8"))
+                           sort_keys=True, allow_nan=False).encode("utf-8"))
     return f"{msg}.{_sign(msg)}"
 
 
@@ -435,7 +467,7 @@ def _verify_token(token: str) -> dict | None:
         payload = oidc._loads_strict_json(_b64d(msg))
     except (ValueError, json.JSONDecodeError):
         return None
-    if not isinstance(payload, dict):
+    if type(payload) is not dict:
         return None
     exp = payload.get("exp")
     if not oidc._is_finite_number(exp) or exp < time.time():
@@ -454,11 +486,13 @@ def _mint_flow(state: str, nonce: str, *, now: int | None = None) -> str:
     flow payload anyway (its `op` is absent, and absent is not a UUID), so the
     class is closed from both ends rather than one.
     """
-    issued = int(now if now is not None else time.time())
-    payload = {"t": "flow", "st": state, "no": nonce,
+    clean_state = _require_token_claim_str(state, field="state")
+    clean_nonce = _require_token_claim_str(nonce, field="nonce")
+    issued = _require_epoch_now(now)
+    payload = {"t": "flow", "st": clean_state, "no": clean_nonce,
                "exp": issued + OIDC_FLOW_TTL_SECONDS}
     msg = _b64e(json.dumps(payload, separators=(",", ":"),
-                           sort_keys=True).encode("utf-8"))
+                           sort_keys=True, allow_nan=False).encode("utf-8"))
     return f"{msg}.{_sign(msg)}"
 
 
@@ -708,6 +742,78 @@ _STOCK_RESOLVE_OPERATOR = _resolve_operator
 _STOCK_SESSION_IS_OPEN = _session_is_open
 
 
+def _validate_witnessed_operator(
+    operator: object,
+    *,
+    expected_tenant: str | None = None,
+) -> tuple[WitnessedOperator | None, str | None]:
+    """Validate an exact `WitnessedOperator` instance with canonical UUID
+    identifiers, visible single-line seat fields, and (when provided) matching
+    `expected_tenant`. Returns `(canonical_operator, None)` or
+    `(None, reason_tag)` without letting corrupted/hollow models raise (#3721)."""
+    if type(operator) is not WitnessedOperator:
+        return None, "type"
+    try:
+        raw_op_id = operator.operator_id
+        raw_op_tenant = operator.tenant_id
+        raw_handle = operator.handle
+        raw_display_name = operator.display_name
+        raw_campus = operator.campus
+        op_id = _require_exact_uuid_str(raw_op_id, field="operator_id")
+        op_tenant = _require_exact_uuid_str(raw_op_tenant, field="tenant_id")
+        if (
+            not is_visible_single_line(raw_handle)
+            or not is_visible_single_line(raw_display_name)
+            or not is_visible_single_line(raw_campus)
+        ):
+            return None, "fields"
+    except Exception:  # noqa: BLE001 — fail closed on corrupted hollow WitnessedOperator
+        return None, "fields"
+    if expected_tenant is not None and op_tenant != expected_tenant:
+        return None, "tenant"
+    return (
+        WitnessedOperator(
+            operator_id=op_id,
+            handle=raw_handle,
+            display_name=raw_display_name,
+            tenant_id=op_tenant,
+            campus=raw_campus,
+        ),
+        None,
+    )
+
+
+def _transient_psycopg_cause(exc: BaseException) -> BaseException | None:
+    """Return the first transient `psycopg.Error` (excluding
+    `InvalidTextRepresentation`) in `exc`'s `__cause__`/`__context__` chain, or
+    `None` for genuine tenancy mismatches.
+
+    Reads C-level `BaseException` descriptors and tests exact runtime classes
+    via `issubclass(type(c), ...)` so `@property __class__`/`__cause__` spoofs
+    cannot mask a tenancy failure, with a visited-id set and depth cap guarding
+    cycles (#3721)."""
+    seen: set[int] = {id(exc)}
+    cur: BaseException = exc
+    for _ in range(64):
+        cause = BaseException.__cause__.__get__(cur)
+        if cause is not None:
+            nxt = cause
+        elif not BaseException.__suppress_context__.__get__(cur):
+            nxt = BaseException.__context__.__get__(cur)
+        else:
+            return None
+        if nxt is None or id(nxt) in seen:
+            return None
+        seen.add(id(nxt))
+        nxt_type = type(nxt)
+        if issubclass(nxt_type, psycopg.errors.InvalidTextRepresentation):
+            return None
+        if issubclass(nxt_type, psycopg.Error):
+            return nxt
+        cur = nxt
+    return None
+
+
 def require_operator(
     session: str | None = Cookie(default=None, alias=SESSION_COOKIE),
 ) -> WitnessedOperator:
@@ -735,26 +841,41 @@ def require_operator(
     session_id = _session_id(payload)
     if session_id is None:
         raise _unwitnessed()
-    raw_op = payload.get("op")
-    raw_tid = payload.get("tid")
-    if type(raw_op) is not str or type(raw_tid) is not str:
+    canonical_op = _optional_exact_uuid_str(payload.get("op"), field="op")
+    canonical_tid = _optional_exact_uuid_str(payload.get("tid"), field="tid")
+    if canonical_op is None or canonical_tid is None:
+        raise _unwitnessed()
+    env_tenant = _env_tenant_id()
+    if canonical_tid != env_tenant:
         raise _unwitnessed()
     if (
         _resolve_operator is _STOCK_RESOLVE_OPERATOR
         and _session_is_open is _STOCK_SESSION_IS_OPEN
     ):
-        operator = _resolve_operator(raw_op, raw_tid, session_id=session_id)
+        operator = _resolve_operator(
+            canonical_op, canonical_tid, session_id=session_id
+        )
         if operator is None:
             raise _unwitnessed()
-        return operator
+        validated, _reason = _validate_witnessed_operator(
+            operator, expected_tenant=env_tenant
+        )
+        if validated is None:
+            raise _unwitnessed()
+        return validated
     # Compatibility path when tests patch `_resolve_operator` or
     # `_session_is_open` individually with the legacy 2-argument signature.
-    operator = _resolve_operator(raw_op, raw_tid)
+    operator = _resolve_operator(canonical_op, canonical_tid)
     if operator is None:
         raise _unwitnessed()
-    if not _session_is_open(session_id):
+    validated, _reason = _validate_witnessed_operator(
+        operator, expected_tenant=env_tenant
+    )
+    if validated is None:
         raise _unwitnessed()
-    return operator
+    if _session_is_open(session_id) is not True:
+        raise _unwitnessed()
+    return validated
 
 
 def storable_text(value: str | None) -> str | None:
@@ -1139,38 +1260,22 @@ def oidc_callback(
         _LOG.warning("an authenticated identity holds no seat on this campus "
                      "— refused, and NOTHING was provisioned")
         raise _oidc_refused()
-    if type(operator) is not WitnessedOperator:
-        _LOG.warning("an OIDC subject lookup returned a non-WitnessedOperator "
-                     "seat — refused")
+    validated, reason = _validate_witnessed_operator(operator)
+    if validated is None:
+        if reason == "type":
+            _LOG.warning("an OIDC subject lookup returned a non-WitnessedOperator "
+                         "seat — refused")
+        else:
+            _LOG.warning("an OIDC subject lookup returned malformed operator fields "
+                         "— refused")
         raise _oidc_refused()
-    operator_invalid = False
-    op_id = ""
-    op_tenant = ""
-    try:
-        raw_op_id = operator.operator_id
-        raw_op_tenant = operator.tenant_id
-        raw_handle = operator.handle
-        raw_display_name = operator.display_name
-        raw_campus = operator.campus
-        op_id = _require_exact_uuid_str(raw_op_id, field="operator_id")
-        op_tenant = _require_exact_uuid_str(raw_op_tenant, field="tenant_id")
-        if (
-            not is_visible_single_line(raw_handle)
-            or not is_visible_single_line(raw_display_name)
-            or not is_visible_single_line(raw_campus)
-        ):
-            operator_invalid = True
-    except Exception:  # noqa: BLE001 — fail closed on corrupted hollow WitnessedOperator
-        operator_invalid = True
-    if operator_invalid:
-        _LOG.warning("an OIDC subject lookup returned malformed operator fields "
-                     "— refused")
-        raise _oidc_refused() from None
     env_tenant = _env_tenant_id()
-    if op_tenant != env_tenant:
+    if validated.tenant_id != env_tenant:
         _LOG.warning("an OIDC subject lookup returned a cross-tenant operator "
                      "— refused")
         raise _oidc_refused()
+    op_id = validated.operator_id
+    op_tenant = validated.tenant_id
     new_token = mint_token(op_id, op_tenant)
     new_payload = _verify_token(new_token)
     new_sid = None if new_payload is None else _session_id(new_payload)
@@ -1195,14 +1300,19 @@ def oidc_callback(
                     _LOG.warning(
                         "session: prior session revocation failed on oidc callback (%s)",
                         type(exc).__name__)
-        except ValueError:
-            raise
+        except ValueError as exc:
+            cause = _transient_psycopg_cause(exc)
+            if cause is None:
+                raise
+            _LOG.warning(
+                "session: prior session revocation failed on oidc callback (%s)",
+                type(cause).__name__)
         except Exception as exc:  # noqa: BLE001 — log class only, never break sign-in
             _LOG.warning(
                 "session: prior session revocation failed on oidc callback (%s)",
                 type(exc).__name__)
     response = RedirectResponse(OIDC_LANDING, status_code=303)
-    _set_session_cookie(request, response, operator, op_tenant, token=new_token)
+    _set_session_cookie(request, response, validated, op_tenant, token=new_token)
     response.delete_cookie(OIDC_FLOW_COOKIE, path="/api/console/session/oidc")
     return response
 
