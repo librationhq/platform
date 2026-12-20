@@ -239,6 +239,19 @@ UNRULED_SURFACES: dict[str, str] = {
         "controls under #2397. No sentence sitting has happened since it "
         "existed; its labels are routine operator labels inside approved "
         "behaviour, and no founder wording authority is claimed",
+    "ConsoleHealth.tsx":
+        "Wave P (#3748 Group 4, Founder Ruling B2 + F5), prepared 2026-12-20: "
+        "collapsed operator console health posture readout (§8.4). No sentence "
+        "sitting has happened since it existed; it carries the single F5 "
+        "DRAFT, not locked mark and routine operator labels inside approved "
+        "behaviour, and no founder wording authority is claimed",
+    "StaleTasks.tsx":
+        "Wave P (#3748 Group 4, Founder Ruling B2 + F5), prepared 2026-12-20: "
+        "collapsed campus-wide open stale clocks list and paired task-resolve "
+        "ceremony (with non-resolvable appeal escalations directed to Appeals). "
+        "No sentence sitting has happened since it existed; it carries the "
+        "single F5 DRAFT, not locked mark and routine operator labels inside "
+        "approved behaviour, and no founder wording authority is claimed",
 }
 
 

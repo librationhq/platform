@@ -6,6 +6,7 @@ import './console-tokens.css'
 import './console-shell.css'
 import { Appeals } from './Appeals'
 import { CaseRoom } from './CaseRoom'
+import { ConsoleHealth } from './ConsoleHealth'
 import { Dispatch } from './Dispatch'
 import { Escalations } from './Escalations'
 import { Holds } from './Holds'
@@ -14,6 +15,7 @@ import { Ledger } from './Ledger'
 import { Quarantine } from './Quarantine'
 import { RecordRequests } from './RecordRequests'
 import { SeriousEvent } from './SeriousEvent'
+import { StaleTasks } from './StaleTasks'
 import { Storm } from './Storm'
 import { hasVisibleCharacter } from './reason'
 import {
@@ -1592,6 +1594,10 @@ export function ConsoleShell() {
               this seat may do (answer, take over, or why neither). */}
           {reading && <SessionRead session={seat}>
             <Appeals seat={who} />
+          </SessionRead>}
+          {reading && <SessionRead session={seat}>
+            <ConsoleHealth />
+            <StaleTasks seat={who} />
           </SessionRead>}
           {seat.at === 'out' && <SignIn onSignedIn={onSignedIn} ended={seat.ended} />}
           {/* THE SEAT TRAVELS INTO THE CASE-ROOM, because the act there names

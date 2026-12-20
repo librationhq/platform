@@ -87,6 +87,10 @@ ACT_PANELS = frozenset({
     # renew, and stand-down each require a visible reason and the house's hold
     # ceremony on `HOLD_MS`
     "SeriousEvent.tsx",
+    # (2026-12-20, Wave P / #3748 Group 4) campus-wide stale tasks panel:
+    # resolving a stale escalation task collects a typed reason via `useDraft`
+    # and commits through the house's hold ceremony on `HOLD_MS`
+    "StaleTasks.tsx",
 })
 
 #: THE HOUSE'S OWN MARKER for a panel that collects an operator's typed
