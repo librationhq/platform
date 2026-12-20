@@ -35,6 +35,7 @@ Fictional data only (`@example.edu`, `555-01xx`).
 """
 from __future__ import annotations
 
+import abc
 from collections import deque
 from collections.abc import Iterator, Mapping, MappingView, Sequence, Set as AbstractSet
 from datetime import datetime, timezone
@@ -461,6 +462,11 @@ class Anchor3693HardeningTest(unittest.TestCase):
             def __fspath__(self):
                 return ca_path
 
+        # bytearray subclass implementing __fspath__ (kills M_ANC_4)
+        class _ByteArrayPath(bytearray):
+            def __fspath__(self):
+                return ca_path
+
         # Hostile __class__ property raising RuntimeError (proves C-level type() is used).
         class _ExplodingClassPath:
             @property
@@ -484,6 +490,7 @@ class Anchor3693HardeningTest(unittest.TestCase):
             ("spoofed_non_pathlike", _SpoofedPathClass()),
             ("spoofed_str_subclass", _SpoofedStrPath(ca_path)),
             ("spoofed_bytes_subclass", _SpoofedBytesPath(ca_path.encode("utf-8"))),
+            ("bytearray_path_subclass", _ByteArrayPath(ca_path.encode("utf-8"))),
             ("exploding_class_property", _ExplodingClassPath()),
             ("fspath_returns_str_subclass", _ReturnsEvilStr()),
             ("fspath_returns_bytes", _ReturnsBytes()),
@@ -503,6 +510,69 @@ class Anchor3693HardeningTest(unittest.TestCase):
             anchor.verify_reply(self.query, self.reply, pathlib.Path(self.ca_path)),
             True,
         )
+
+        # Real PathLike (not a str/bytes subclass) whose @property __class__ returns str
+        # or raises RuntimeError MUST still succeed via C-level type() (kills M_ANC_3).
+        class _PathLikeSpoofingStr:
+            @property
+            def __class__(self):
+                return str
+
+            def __fspath__(self):
+                return ca_path
+
+        class _PathLikeExplodingClass:
+            @property
+            def __class__(self):
+                raise RuntimeError("hostile __class__ on valid PathLike")
+
+            def __fspath__(self):
+                return ca_path
+
+        for label, good_pl in (
+            ("pathlike_spoofing_str_class", _PathLikeSpoofingStr()),
+            ("pathlike_exploding_class", _PathLikeExplodingClass()),
+        ):
+            with self.subTest(valid_pathlike=label):
+                self.assertIsInstance(anchor._validate_ca_file(good_pl), bytes)
+                self.assertIs(anchor.verify_reply(self.query, self.reply, good_pl), True)
+
+    def test_3693_validate_ca_file_and_verify_reply_refuse_unhashable_and_exploding_hash_metaclasses(self):
+        ca_path = self.ca_path
+
+        class _UnhashableMeta(type):
+            __hash__ = None  # type: ignore[assignment]
+
+        class _ExplodingHashMeta(type):
+            def __hash__(cls):
+                raise RuntimeError("metaclass __hash__ exploded")
+
+        class _UnhashablePathLike(metaclass=_UnhashableMeta):
+            def __fspath__(self):
+                return ca_path
+
+        class _UnhashableNonPathLike(metaclass=_UnhashableMeta):
+            pass
+
+        class _ExplodingHashPathLike(metaclass=_ExplodingHashMeta):
+            def __fspath__(self):
+                return ca_path
+
+        for label, bad in (
+            ("unhashable_meta_pathlike", _UnhashablePathLike()),
+            ("unhashable_meta_non_pathlike", _UnhashableNonPathLike()),
+            ("exploding_hash_meta_pathlike", _ExplodingHashPathLike()),
+        ):
+            with self.subTest(meta=label):
+                with self.assertRaises(ValueError) as ctx:
+                    anchor._validate_ca_file(bad)
+                self.assertEqual(
+                    str(ctx.exception),
+                    "ca_path must name a readable PEM X.509 CA file",
+                )
+                self.assertIsNone(ctx.exception.__cause__)
+                self.assertTrue(ctx.exception.__suppress_context__)
+                self.assertIs(anchor.verify_reply(self.query, self.reply, bad), False)
 
     def test_3693_tenant_root_defeats_spoofed_class_list_on_set_wrappers(self):
         h1, h2, h3 = _sample_hashes(3)
@@ -583,6 +653,52 @@ class Anchor3693HardeningTest(unittest.TestCase):
             anchor.tenant_root(_SpoofedEagerSetIterator(backing_set))
         with self.assertRaises(ValueError):
             anchor.tenant_root(_SpoofedLazySetIterator(backing_set))
+
+        # Wrapped spoofed iterators inside C iterator wrappers (kills M_ANC_18).
+        with self.assertRaises(ValueError):
+            anchor.tenant_root(map(lambda x: x, _SpoofedEagerSetIterator(backing_set)))
+        with self.assertRaises(ValueError):
+            anchor.tenant_root(itertools.islice(_SpoofedEagerSetIterator(backing_set), 3))
+        with self.assertRaises(ValueError):
+            anchor.tenant_root(filter(None, _SpoofedEagerSetIterator(backing_set)))
+
+        # Iterable returning a lazy Iterator spoofing __class__ -> list_iterator whose
+        # set_iterator is only created on first __next__() (kills M_ANC_26).
+        class _ClosureLazySpoofedIter:
+            def __init__(self, make_it):
+                self._make = make_it
+                self._it = None
+
+            @property
+            def __class__(self):
+                return list_iter_cls
+
+            def __iter__(self):
+                return self
+
+            def __next__(self):
+                if self._it is None:
+                    self._it = self._make()
+                return next(self._it)
+
+        class _IterableReturningLazySpoofedIter:
+            def __init__(self, items):
+                self._make = lambda: iter(items)
+
+            def __iter__(self):
+                return _ClosureLazySpoofedIter(self._make)
+
+        with self.assertRaises(ValueError):
+            anchor.tenant_root(_IterableReturningLazySpoofedIter(backing_set))
+
+        # Spoofed GeneratorType __class__ on non-generator unordered obj (kills M_ANC_23).
+        class _FakeGenSet(set):
+            @property
+            def __class__(self):
+                return types.GeneratorType
+
+        self.assertFalse(anchor._is_unordered_generator(_FakeGenSet(backing_set)))
+        self.assertTrue(anchor._is_unordered_generator((h for h in backing_set)))
 
         # Wrapper whose __class__ raises RuntimeError (proves C-level type() is used).
         class _ExplodingClassSetWrapper:
@@ -700,6 +816,118 @@ class Anchor3693HardeningTest(unittest.TestCase):
             with self.subTest(ordered=label):
                 self.assertEqual(anchor.tenant_root(good), expected)
 
+    def test_3693_tenant_root_handles_unhashable_meta_exploding_dict_and_fail_closed_bounds(self):
+        hs = _sample_hashes(3)
+        backing_set = set(hs)
+        expected = proof_verify._tenant_root(hs)
+
+        class _UnhashableMeta(type):
+            __hash__ = None  # type: ignore[assignment]
+
+        class _UnhashableABCMeta(abc.ABCMeta):
+            __hash__ = None  # type: ignore[assignment]
+
+        class _ExplodingHashMeta(type):
+            def __hash__(cls):
+                raise RuntimeError("metaclass __hash__ exploded")
+
+        class _UnhashableList(list, metaclass=_UnhashableMeta):
+            pass
+
+        class _UnhashableSet(set, metaclass=_UnhashableMeta):
+            def __iter__(self):
+                raise AssertionError("unhashable set must be rejected before iteration")
+
+        class _UnhashableAbstractSet(AbstractSet, metaclass=_UnhashableABCMeta):
+            def __contains__(self, item):
+                return False
+
+            def __len__(self):
+                return 2
+
+            def __iter__(self):
+                raise AssertionError("unhashable AbstractSet must be rejected before iteration")
+
+        class _UnhashableSetIter(metaclass=_UnhashableMeta):
+            def __init__(self, items):
+                self._it = iter(items)
+
+            def __iter__(self):
+                return self
+
+            def __next__(self):
+                return next(self._it)
+
+        class _ExplodingHashSetIter(metaclass=_ExplodingHashMeta):
+            def __init__(self, items):
+                self._it = iter(items)
+
+            def __iter__(self):
+                return self
+
+            def __next__(self):
+                return next(self._it)
+
+        # Unhashable list subclass succeeds cleanly without uncaught TypeError.
+        self.assertEqual(anchor.tenant_root(_UnhashableList(hs)), expected)
+
+        # Unhashable / exploding-hash unordered containers and set iterators fail closed.
+        for label, bad in (
+            ("unhashable_set", _UnhashableSet(hs)),
+            ("unhashable_abstract_set", _UnhashableAbstractSet()),
+            ("unhashable_set_iter", _UnhashableSetIter(backing_set)),
+            ("exploding_hash_set_iter", _ExplodingHashSetIter(backing_set)),
+        ):
+            with self.subTest(unhashable_case=label):
+                with self.assertRaises(ValueError):
+                    anchor.tenant_root(bad)
+
+        # Exploding @property __dict__ on custom Iterator fails closed.
+        class _ExplodingDictIter:
+            def __init__(self, items):
+                object.__setattr__(self, "_backing", iter(items))
+
+            @property
+            def __dict__(self):
+                raise RuntimeError("exploding __dict__")
+
+            def __iter__(self):
+                return self
+
+            def __next__(self):
+                return next(object.__getattribute__(self, "_backing"))
+
+        bad_dict_iter = _ExplodingDictIter(backing_set)
+        self.assertTrue(anchor._has_unordered_source(bad_dict_iter))
+        with self.assertRaises(ValueError):
+            anchor.tenant_root(bad_dict_iter)
+
+        # 9-deep map(..., iter(set)) exceeds max_depth=8 and fails closed.
+        deep_set_it: object = iter(backing_set)
+        for _ in range(9):
+            deep_set_it = map(lambda x: x, deep_set_it)
+        self.assertTrue(anchor._has_unordered_source(deep_set_it))
+        with self.assertRaises(ValueError):
+            anchor.tenant_root(deep_set_it)
+
+        # 260-dummy-attr iterator wrapping iter(set) exceeds max_nodes=256 and fails closed.
+        class _CrowdedSetIter:
+            def __init__(self, items):
+                self._it = iter(items)
+                for idx in range(260):
+                    setattr(self, f"_pad_{idx}", iter(()))
+
+            def __iter__(self):
+                return self
+
+            def __next__(self):
+                return next(self._it)
+
+        crowded = _CrowdedSetIter(backing_set)
+        self.assertTrue(anchor._has_unordered_source(crowded))
+        with self.assertRaises(ValueError):
+            anchor.tenant_root(crowded)
+
 
 # ── #3695 [P1]: fold._validate_canonical_envelope DAG cap & actor visibility ─
 
@@ -744,6 +972,25 @@ class Fold3695DagCapAndActorVisibilityTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             fold._canonical({"payload": [0] * (fold._MAX_CANONICAL_EXPANDED_NODES + 1)})
 
+        # Exact-boundary shared DAG: 10,000 expanded nodes accepted vs 10,001 rejected
+        # (visited_nodes is only ~298, isolating subtree_size cap; kills M_FLD_10).
+        leaf_100 = [0] * 99  # subtree_size = 100
+        shared_9901 = [leaf_100] * 99  # subtree_size = 1 + 99 * 100 = 9,901
+        dag_10000 = {"dag": shared_9901, "pad": [0] * 97}  # 1 + 9,901 + 98 = 10,000
+        dag_10001 = {"dag": shared_9901, "pad": [0] * 98}  # 1 + 9,901 + 99 = 10,001
+        self.assertIsInstance(fold._canonical(dag_10000), bytes)
+        with self.assertRaises(ValueError):
+            fold._canonical(dag_10001)
+
+        # Exact-boundary flat envelopes: 10,000 nodes accepted vs 10,001 rejected
+        # (kills M_FLD_12).
+        self.assertIsInstance(fold._canonical({"a": [0] * 9998}), bytes)
+        with self.assertRaises(ValueError):
+            fold._canonical({"a": [0] * 9999})
+        self.assertIsInstance(fold._canonical({str(i): i for i in range(9999)}), bytes)
+        with self.assertRaises(ValueError):
+            fold._canonical({str(i): i for i in range(10000)})
+
         # Small legitimate shared DAG and depth-98 chain remain accepted.
         small_dag: object = {"v": 1}
         for _ in range(5):
@@ -769,6 +1016,60 @@ class Fold3695DagCapAndActorVisibilityTest(unittest.TestCase):
         self.assertEqual(conn.events, [])
         self.assertEqual(len(conn.quarantine), 1)
         self.assertIn("ValueError", conn.quarantine[0]["reason"])
+        self.assertEqual(
+            conn.quarantine[0]["staging_row"]["payload"],
+            {"_unserializable_payload": "ValueError"},
+        )
+
+    def test_3695_fold_staging_quarantines_cyclic_and_40_level_diamond_dag_safely(self):
+        # 1. Cyclic payload must quarantine cleanly without uncaught ValueError
+        #    ("Circular reference detected") in json.dumps().
+        cyclic: dict = {"_actor": {"type": "system_job", "ref": "worker.test"}}
+        cyclic["self"] = cyclic
+        conn_cyc = _FoldConn()
+        conn_cyc.stage("report.stale_escalated", cyclic)
+        out_cyc = fold.fold_staging(conn_cyc, tenant_id=T_56Z)
+        self.assertEqual(out_cyc, {"sealed": 0, "quarantined": 1})
+        self.assertEqual(conn_cyc.events, [])
+        self.assertEqual(len(conn_cyc.quarantine), 1)
+        self.assertIn("ValueError", conn_cyc.quarantine[0]["reason"])
+        self.assertEqual(
+            conn_cyc.quarantine[0]["staging_row"]["payload"],
+            {"_unserializable_payload": "ValueError"},
+        )
+
+        # 2. 40-level shared diamond DAG must quarantine in <1ms without hanging/OOMing
+        #    inside quarantine json.dumps().
+        node40: object = {}
+        for _ in range(40):
+            node40 = [node40, node40]
+        conn_dag = _FoldConn()
+        conn_dag.stage(
+            "report.stale_escalated",
+            {"bomb40": node40, "_actor": {"type": "system_job", "ref": "worker.test"}},
+        )
+        out_dag = fold.fold_staging(conn_dag, tenant_id=T_56Z)
+        self.assertEqual(out_dag, {"sealed": 0, "quarantined": 1})
+        self.assertEqual(conn_dag.events, [])
+        self.assertEqual(len(conn_dag.quarantine), 1)
+        self.assertIn("ValueError", conn_dag.quarantine[0]["reason"])
+        self.assertEqual(
+            conn_dag.quarantine[0]["staging_row"]["payload"],
+            {"_unserializable_payload": "ValueError"},
+        )
+
+        # 3. NaN payload must quarantine as valid JSON (no bare NaN) using bounded marker.
+        conn_nan = _FoldConn()
+        conn_nan.stage(
+            "report.stale_escalated",
+            {"bad": float("nan"), "_actor": {"type": "system_job", "ref": "worker.test"}},
+        )
+        out_nan = fold.fold_staging(conn_nan, tenant_id=T_56Z)
+        self.assertEqual(out_nan, {"sealed": 0, "quarantined": 1})
+        self.assertEqual(
+            conn_nan.quarantine[0]["staging_row"]["payload"],
+            {"_unserializable_payload": "ValueError"},
+        )
 
     def test_3695_has_visible_actor_ref_rejects_combining_marks_and_variation_selectors(self):
         invisible_refs = (

@@ -381,18 +381,17 @@ def _validate_ca_file(ca_path: str | os.PathLike) -> bytes:
     ca_type = type(ca_path)
     if ca_type is str:
         path = ca_path
-    elif (
-        issubclass(ca_type, os.PathLike)
-        and not issubclass(ca_type, (str, bytes, bytearray, memoryview))
-    ):
+    else:
         try:
-            path = os.fspath(ca_path)
+            is_pathlike = (
+                issubclass(ca_type, os.PathLike)
+                and not issubclass(ca_type, (str, bytes, bytearray, memoryview))
+            )
+            path = os.fspath(ca_path) if is_pathlike else None
         except Exception:
             raise ValueError(
                 "ca_path must name a readable PEM X.509 CA file"
             ) from None
-    else:
-        raise ValueError("ca_path must name a readable PEM X.509 CA file")
     if (
         type(path) is not str
         or not path
@@ -843,27 +842,67 @@ _REFERENT_SKIP_TYPES: tuple[type, ...] = (
     type(None),
 )
 
-_UNORDERED_CONTAINER_TYPES: tuple[type, ...] = tuple(dict.fromkeys((
+_CONCRETE_UNORDERED_TYPES: tuple[type, ...] = tuple(dict.fromkeys((
     set,
     frozenset,
     dict,
-    AbstractSet,
-    Mapping,
-    MappingView,
     *_UNORDERED_ITERATOR_TYPES,
 )))
 
-_ORDERED_TERMINAL_TYPES: tuple[type, ...] = tuple(dict.fromkeys((
-    Sequence,
+_ABC_UNORDERED_TYPES: tuple[type, ...] = (
+    AbstractSet,
+    Mapping,
+    MappingView,
+)
+
+_CONCRETE_ORDERED_TERMINAL_TYPES: tuple[type, ...] = tuple(dict.fromkeys((
+    list,
+    tuple,
     deque,
     range,
     *_ORDERED_ITERATOR_TYPES,
 )))
 
-_ITER_OR_UNORDERED_TYPES: tuple[type, ...] = tuple(dict.fromkeys((
-    Iterator,
-    *_UNORDERED_CONTAINER_TYPES,
-)))
+
+def _is_unordered_type(cls: type) -> bool:
+    if issubclass(cls, _CONCRETE_UNORDERED_TYPES):
+        return True
+    try:
+        return issubclass(cls, _ABC_UNORDERED_TYPES)
+    except Exception:
+        return any(
+            base is abc_cls
+            for base in cls.__mro__
+            for abc_cls in _ABC_UNORDERED_TYPES
+        )
+
+
+def _is_ordered_terminal_type(cls: type) -> bool:
+    if issubclass(cls, _CONCRETE_ORDERED_TERMINAL_TYPES):
+        return True
+    try:
+        return issubclass(cls, Sequence)
+    except Exception:
+        return any(base is Sequence for base in cls.__mro__)
+
+
+def _is_iterator_type(cls: type) -> bool:
+    try:
+        return issubclass(cls, Iterator)
+    except Exception:
+        has_iter = any(
+            "__iter__" in base.__dict__ and base.__dict__["__iter__"] is not None
+            for base in cls.__mro__
+        )
+        has_next = any(
+            "__next__" in base.__dict__ and base.__dict__["__next__"] is not None
+            for base in cls.__mro__
+        )
+        return has_iter and has_next
+
+
+def _is_iter_or_unordered_type(cls: type) -> bool:
+    return _is_unordered_type(cls) or _is_iterator_type(cls)
 
 
 def _has_unordered_source(
@@ -879,8 +918,10 @@ def _has_unordered_source(
     generators, or custom iterators (#3269, #3693).
 
     All type checks inspect C-level `type(obj)` via `issubclass(type(obj), ...)`
-    rather than spoofable `isinstance()`, defeating `@property def __class__`
-    masquerading as `list` or another ordered container.
+    with unhashable-metaclass fallback rather than spoofable `isinstance()`,
+    defeating `@property def __class__` masquerading as `list` or another
+    ordered container. Exceeding `max_depth` or `max_nodes`, or encountering a
+    hostile `__dict__` descriptor, fails closed (`return True`).
 
     Ordered containers (`Sequence`, `deque`, `range`) and their built-in
     iterators are terminal safe leaves: their elements and metadata attributes
@@ -898,14 +939,14 @@ def _has_unordered_source(
         visited.add(oid)
         nodes += 1
         if nodes > max_nodes:
-            break
+            return True
         obj_type = type(obj)
         # 1. Explicit unordered containers, views, and built-in iterators.
-        if issubclass(obj_type, _UNORDERED_CONTAINER_TYPES):
+        if _is_unordered_type(obj_type):
             return True
         # 2. Terminal safe leaves: ordered containers & their built-in iterators.
         #    Never recurse into their elements or __dict__.
-        if issubclass(obj_type, _ORDERED_TERMINAL_TYPES):
+        if _is_ordered_terminal_type(obj_type):
             continue
         # 3. Generators (generator expressions & generator functions).
         if obj_type is GeneratorType:
@@ -916,7 +957,7 @@ def _has_unordered_source(
                 if safe_codes is not None:
                     safe_codes.add(code)
             if depth >= max_depth:
-                continue
+                return True
             if obj.gi_yieldfrom is not None:
                 stack.append((obj.gi_yieldfrom, depth + 1))
             frame = obj.gi_frame
@@ -930,11 +971,13 @@ def _has_unordered_source(
             # (catches nested loops and `for h in set` once suspended, without
             # inspecting non-iterator dict/set locals or closures).
             for ref in gc.get_referents(obj):
-                if issubclass(type(ref), Iterator):
+                if _is_iterator_type(type(ref)):
                     stack.append((ref, depth + 1))
             continue
-        if depth >= max_depth or issubclass(obj_type, _REFERENT_SKIP_TYPES):
+        if issubclass(obj_type, _REFERENT_SKIP_TYPES):
             continue
+        if depth >= max_depth:
+            return True
         # 4. Built-in C iterator wrappers (`map`, `filter`, `zip`, `enumerate`,
         #    `reversed`, `itertools.*`, `_tee` / `_tee_dataobject`).
         #    Never walk callables (`FunctionType`, `MethodType`, callable objs)
@@ -951,20 +994,20 @@ def _has_unordered_source(
                     # directly: CPython's `itertools.zip_longest` stores C NULL
                     # pointers in exhausted slots of its internal `ittuple`.
                     for item in gc.get_referents(ref):
-                        if issubclass(type(item), Iterator) or _is_tee_dataobject(item):
+                        if _is_iterator_type(type(item)) or _is_tee_dataobject(item):
                             stack.append((item, depth + 1))
                     continue
-                if issubclass(ref_type, _ORDERED_TERMINAL_TYPES):
+                if _is_ordered_terminal_type(ref_type):
                     continue
                 if (
-                    issubclass(ref_type, _ITER_OR_UNORDERED_TYPES if is_rev else Iterator)
+                    (_is_iter_or_unordered_type(ref_type) if is_rev else _is_iterator_type(ref_type))
                     or _is_tee_dataobject(ref)
                 ):
                     stack.append((ref, depth + 1))
             continue
         # 5. Custom Python iterators (implementing `__iter__` + `__next__`):
         #    inspect only direct iterator / unordered-container referents.
-        if issubclass(obj_type, Iterator):
+        if _is_iterator_type(obj_type):
             inst_dict = None
             try:
                 d = object.__getattribute__(obj, "__dict__")
@@ -972,13 +1015,15 @@ def _has_unordered_source(
                     inst_dict = d
             except AttributeError:
                 pass
+            except Exception:
+                return True
             for ref in gc.get_referents(obj):
                 if inst_dict is not None and ref is inst_dict:
                     for val in dict.values(inst_dict):
-                        if issubclass(type(val), _ITER_OR_UNORDERED_TYPES) or _is_tee_dataobject(val):
+                        if _is_iter_or_unordered_type(type(val)) or _is_tee_dataobject(val):
                             stack.append((val, depth + 1))
                     continue
-                if issubclass(type(ref), _ITER_OR_UNORDERED_TYPES) or _is_tee_dataobject(ref):
+                if _is_iter_or_unordered_type(type(ref)) or _is_tee_dataobject(ref):
                     stack.append((ref, depth + 1))
             continue
     return False
@@ -1007,18 +1052,12 @@ def tenant_root(row_hashes: Iterable[bytes]) -> bytes:
         "not a bare bytes/str, set, mapping, mapping view, or set/mapping iterator"
     )
     row_type = type(row_hashes)
-    if issubclass(
-        row_type,
-        (
-            bytes,
-            bytearray,
-            memoryview,
-            str,
-            *_UNORDERED_CONTAINER_TYPES,
-        ),
+    if (
+        issubclass(row_type, (bytes, bytearray, memoryview, str))
+        or _is_unordered_type(row_type)
     ):
         raise ValueError(_unordered_msg)
-    is_ordered_terminal = issubclass(row_type, _ORDERED_TERMINAL_TYPES)
+    is_ordered_terminal = _is_ordered_terminal_type(row_type)
     safe_codes: set[CodeType] = set()
     if not is_ordered_terminal and _has_unordered_source(
         row_hashes, safe_codes=safe_codes

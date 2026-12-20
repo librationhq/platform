@@ -882,16 +882,35 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
                     reason = (
                         str(exc) if isinstance(exc, _Refused)
                         else f"unfoldable staging row: {type(exc).__name__}")
+                    try:
+                        _validate_canonical_envelope(payload)
+                        quarantine_json = json.dumps(
+                            {
+                                "staging_id": str(staging_id),
+                                "card_id": str(card_id) if card_id else None,
+                                "literal": literal,
+                                "payload": payload,
+                            },
+                            allow_nan=False,
+                        )
+                    except Exception as q_exc:
+                        quarantine_json = json.dumps(
+                            {
+                                "staging_id": str(staging_id),
+                                "card_id": str(card_id) if card_id else None,
+                                "literal": literal,
+                                "payload": {
+                                    "_unserializable_payload": type(q_exc).__name__,
+                                },
+                            },
+                            allow_nan=False,
+                        )
                     with conn.transaction():
                         cur.execute(
                             "INSERT INTO spine.staging_quarantine "
                             "(tenant_id, staging_row, reason) "
                             "VALUES (%s, %s, %s)",
-                            (tenant_id, json.dumps({
-                                "staging_id": str(staging_id),
-                                "card_id": str(card_id) if card_id else None,
-                                "literal": literal, "payload": payload}),
-                             reason))
+                            (tenant_id, quarantine_json, reason))
                         cur.execute(
                             "UPDATE spine.event_staging SET folded = true "
                             "WHERE tenant_id = %s AND staging_id = %s",
