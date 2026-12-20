@@ -562,3 +562,15 @@ class RequestBodyLimitMiddleware:
                     )
                     return
             raise
+        finally:
+            if type(scope) is dict:
+                for _meta_key in (
+                    "app",
+                    "route",
+                    "endpoint",
+                    "path_params",
+                    "router",
+                    "app_root_path",
+                ):
+                    if _meta_key in snap_scope:
+                        scope[_meta_key] = snap_scope[_meta_key]

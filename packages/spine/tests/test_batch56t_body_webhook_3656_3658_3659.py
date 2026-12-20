@@ -1974,6 +1974,47 @@ class WebhookAuthHeaderHardening3658Tests(unittest.TestCase):
                 )
             )
 
+    def test_3659_body_limit_propagates_route_metadata_to_exact_dict_scope_only(self):
+        route_sentinel = object()
+        endpoint_sentinel = object()
+        app_sentinel = object()
+        router_sentinel = object()
+
+        async def _inner(scope, _receive, send):
+            scope["app"] = app_sentinel
+            scope["route"] = route_sentinel
+            scope["endpoint"] = endpoint_sentinel
+            scope["path_params"] = {"receipt": "fictional"}
+            scope["router"] = router_sentinel
+            scope["app_root_path"] = ""
+            await send({"type": "http.response.start", "status": 200, "headers": []})
+            await send({"type": "http.response.body", "body": b"ok", "more_body": False})
+
+        async def _rec():
+            return {"type": "http.request", "body": b"", "more_body": False}
+
+        async def _send(_msg):
+            return None
+
+        wrapped = body_limit.RequestBodyLimitMiddleware(_inner, default_max_bytes=1024)
+
+        exact_scope = _make_scope("GET", "/r/fictional")
+        asyncio.run(wrapped(exact_scope, _rec, _send))
+        self.assertIs(exact_scope.get("app"), app_sentinel)
+        self.assertIs(exact_scope.get("route"), route_sentinel)
+        self.assertIs(exact_scope.get("endpoint"), endpoint_sentinel)
+        self.assertEqual(exact_scope.get("path_params"), {"receipt": "fictional"})
+        self.assertIs(exact_scope.get("router"), router_sentinel)
+        self.assertEqual(exact_scope.get("app_root_path"), "")
+
+        class _HostileScopeDict(dict):
+            def __setitem__(self, k, v):
+                raise AssertionError(f"must not call __setitem__ on dict subclass: {k}")
+
+        sub_scope = _HostileScopeDict(_make_scope("GET", "/r/fictional"))
+        asyncio.run(wrapped(sub_scope, _rec, _send))
+        self.assertNotIn("route", sub_scope)
+
 
 if __name__ == "__main__":
     unittest.main()
