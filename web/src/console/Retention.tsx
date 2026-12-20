@@ -27,6 +27,8 @@ const CONFIRM_DWELL_MS = 450
 const CONFIRM_SAME_SPOT_PX = 24
 const TOUCH_HOLD_SLOP_PX = 12
 const CANCEL_RECT_SLOP_PX = 12
+const CANCEL_SHIFT_MIN_PX = 2
+const CANCEL_RECT_TTL_MS = 3000
 const POLICY_REF_RE = /^[!-~]{1,128}$/
 const COMMITMENT_HEX_RE = /^[0-9a-fA-F]{64}$/
 const MIN_RETENTION_SECONDS = 60
@@ -163,6 +165,7 @@ type ActFn = (
 type Named = { act: string; name: string; description?: string }
 
 type RectBox = { left: number; top: number; right: number; bottom: number }
+type FormerCancelRect = { box: RectBox; at: number }
 
 type ConfirmPointerAct = {
   pointerId: number | null
@@ -356,11 +359,22 @@ function isSecondaryPointer(
   return false
 }
 
-function sameRect(a: RectBox, b: RectBox): boolean {
-  return Math.abs(a.left - b.left) < 0.5
-    && Math.abs(a.top - b.top) < 0.5
-    && Math.abs(a.right - b.right) < 0.5
-    && Math.abs(a.bottom - b.bottom) < 0.5
+function sameRect(a: RectBox, b: RectBox, tol = 0.5): boolean {
+  return Math.abs(a.left - b.left) <= tol
+    && Math.abs(a.top - b.top) <= tol
+    && Math.abs(a.right - b.right) <= tol
+    && Math.abs(a.bottom - b.bottom) <= tol
+}
+
+function cancelVacatedTerritory(prev: RectBox, next: RectBox): boolean {
+  return next.left > prev.left + CANCEL_SHIFT_MIN_PX
+    || next.right < prev.right - CANCEL_SHIFT_MIN_PX
+    || next.top > prev.top + CANCEL_SHIFT_MIN_PX
+    || next.bottom < prev.bottom - CANCEL_SHIFT_MIN_PX
+}
+
+function rectsOverlap(a: RectBox, b: RectBox): boolean {
+  return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
 }
 
 function readRectBox(el: HTMLElement | null): RectBox | null {
@@ -421,11 +435,19 @@ function HoldToSign({
   const openTapPointRef = useRef<{ x: number; y: number } | null>(null)
   const reflowStaleAimRef = useRef(false)
   const confirmPointerActRef = useRef<ConfirmPointerAct | null>(null)
-  const cancelPrevRectsRef = useRef<RectBox[]>([])
-  const keyboardModalityRef = useRef(false)
+  const cancelPrevRectsRef = useRef<FormerCancelRect[]>([])
+  const cancelLastRectRef = useRef<RectBox | null>(null)
+  const confirmLastRectRef = useRef<RectBox | null>(null)
+  const lastResizeBurstAtRef = useRef(0)
+  const cancelShiftReadyAtRef = useRef(0)
+  const tabFocusPendingRef = useRef(false)
+  const confirmKeyboardFocusedRef = useRef(false)
+  const confirmKeyActivatedRef = useRef(false)
+  const suppressClickUntilRef = useRef(0)
 
   const control = useRef<HTMLButtonElement | null>(null)
   const stepRef = useRef<HTMLDivElement | null>(null)
+  const confirmBtnRef = useRef<HTMLButtonElement | null>(null)
   const cancelBtnRef = useRef<HTMLButtonElement | null>(null)
   const returnFocus = useRef(false)
 
@@ -449,6 +471,13 @@ function HoldToSign({
     reflowStaleAimRef.current = false
     confirmPointerActRef.current = null
     cancelPrevRectsRef.current = []
+    cancelLastRectRef.current = null
+    confirmLastRectRef.current = null
+    lastResizeBurstAtRef.current = 0
+    cancelShiftReadyAtRef.current = 0
+    tabFocusPendingRef.current = false
+    confirmKeyboardFocusedRef.current = false
+    confirmKeyActivatedRef.current = false
     setConfirming(false)
     if (dismissed) {
       if (control.current && !control.current.disabled) {
@@ -464,20 +493,60 @@ function HoldToSign({
 
   const recordCancelRect = useCallback(() => {
     const box = readRectBox(cancelBtnRef.current)
+    const confirmBox = readRectBox(confirmBtnRef.current)
     if (!box) return
-    const list = cancelPrevRectsRef.current
-    if (list.length === 0 || !sameRect(list[list.length - 1], box)) {
-      list.push(box)
-      if (list.length > 16) list.shift()
+    const prev = cancelLastRectRef.current
+    if (!prev) {
+      cancelLastRectRef.current = box
+      confirmLastRectRef.current = confirmBox
+      return
     }
+    // P0-R2-3: ignore sub-threshold (<=2px) / non-vacating height-only resizes
+    if (!cancelVacatedTerritory(prev, box)) {
+      if (confirmBox) confirmLastRectRef.current = confirmBox
+      return
+    }
+    const prevConfirm = confirmLastRectRef.current
+    const confirmStationaryAndSeparate = confirmBox !== null
+      && prevConfirm !== null
+      && sameRect(prevConfirm, confirmBox, CANCEL_SHIFT_MIN_PX)
+      && !rectsOverlap(prev, confirmBox)
+    const now = Date.now()
+    const inBurst = lastResizeBurstAtRef.current > 0
+      && now - lastResizeBurstAtRef.current <= CONFIRM_DWELL_MS
+    const list = cancelPrevRectsRef.current
+    if (inBurst) {
+      // Deduplicate continuous drag-resize bursts: never push transient mid-drag frames
+      if (list.length > 0) {
+        list[list.length - 1].at = now
+        cancelShiftReadyAtRef.current = now + CONFIRM_DWELL_MS
+      }
+    } else if (!confirmStationaryAndSeparate) {
+      list.push({ box: prev, at: now })
+      if (list.length > 16) list.shift()
+      cancelShiftReadyAtRef.current = now + CONFIRM_DWELL_MS
+    }
+    lastResizeBurstAtRef.current = now
+    cancelLastRectRef.current = box
+    if (confirmBox) confirmLastRectRef.current = confirmBox
   }, [])
 
   const inFormerCancelRect = useCallback((x: number, y: number): boolean => {
     const list = cancelPrevRectsRef.current
     if (list.length === 0) return false
+    const now = Date.now()
+    let write = 0
+    for (let i = 0; i < list.length; i += 1) {
+      if (now - list[i].at < CANCEL_RECT_TTL_MS) {
+        list[write] = list[i]
+        write += 1
+      }
+    }
+    list.length = write
+    if (list.length === 0) return false
     const currentCancel = readRectBox(cancelBtnRef.current)
-    for (const box of list) {
-      if (currentCancel && sameRect(box, currentCancel)) continue
+    for (const { box } of list) {
+      if (currentCancel && sameRect(box, currentCancel, CANCEL_SHIFT_MIN_PX)) continue
       if (
         x >= box.left - CANCEL_RECT_SLOP_PX
         && x <= box.right + CANCEL_RECT_SLOP_PX
@@ -621,7 +690,10 @@ function HoldToSign({
     if (armed !== draftKeyRef.current || !readyRef.current || inFlight.current || sendingRef.current) {
       return
     }
-    if (source === 'pointer') held.current = true
+    if (source === 'pointer') {
+      held.current = true
+      suppressClickUntilRef.current = Date.now() + CONFIRM_DWELL_MS
+    }
     void send()
   }
 
@@ -648,6 +720,13 @@ function HoldToSign({
     armedDraftKeyRef.current = draftKeyRef.current
     confirmPointerActRef.current = null
     cancelPrevRectsRef.current = []
+    cancelLastRectRef.current = null
+    confirmLastRectRef.current = null
+    lastResizeBurstAtRef.current = 0
+    cancelShiftReadyAtRef.current = 0
+    tabFocusPendingRef.current = false
+    confirmKeyboardFocusedRef.current = false
+    confirmKeyActivatedRef.current = false
     if (tapPoint !== null) {
       openTapPointRef.current = tapPoint
       confirmReadyAtRef.current = Date.now() + CONFIRM_DWELL_MS
@@ -713,7 +792,6 @@ function HoldToSign({
         aria-labelledby={named ? `${named.name} ${named.act}` : undefined}
         aria-describedby={describedBy}
         onPointerDown={(ev) => {
-          keyboardModalityRef.current = false
           if (ev.isPrimary === false) return
           if (ev.pointerType !== 'touch' && ev.button !== 0) return
           if (activePointerId.current !== null && activePointerId.current !== ev.pointerId) return
@@ -733,6 +811,8 @@ function HoldToSign({
         }}
         onContextMenu={() => {
           confirmPointerActRef.current = null
+          // P1-R2-2: suppress trailing click after long-press context menu for 450ms TTL
+          suppressClickUntilRef.current = Date.now() + CONFIRM_DWELL_MS
           cancelHold()
         }}
         onClick={(ev) => {
@@ -740,8 +820,12 @@ function HoldToSign({
             held.current = false
             return
           }
-          const isPointerClick = ev.clientX !== 0 || ev.clientY !== 0
-          openStep(isPointerClick ? { x: ev.clientX, y: ev.clientY } : null)
+          if (Date.now() < suppressClickUntilRef.current) {
+            return
+          }
+          // P0-R2-2: never treat unknown-origin (0, 0) click as keyboard activation;
+          // genuine Enter opens via onKeyDown -> openStep(null), while click arms dwell + stale-aim.
+          openStep({ x: ev.clientX, y: ev.clientY })
         }}
         onKeyDown={(ev) => {
           if (
@@ -750,7 +834,7 @@ function HoldToSign({
           ) {
             ev.preventDefault()
             held.current = false
-            keyboardModalityRef.current = true
+            suppressClickUntilRef.current = 0
             if (!ev.repeat) openStep(null)
           }
           if (
@@ -759,7 +843,6 @@ function HoldToSign({
             && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey
           ) {
             ev.preventDefault()
-            keyboardModalityRef.current = true
             start('key', null)
           }
         }}
@@ -782,23 +865,32 @@ function HoldToSign({
           tabIndex={-1}
           ref={stepRef}
           className="confirmstep"
+          onPointerDown={() => {
+            tabFocusPendingRef.current = false
+          }}
+          onMouseDown={() => {
+            tabFocusPendingRef.current = false
+          }}
           onPointerMove={(ev) => {
+            const now = Date.now()
+            if (now < confirmReadyAtRef.current) return
             const pt = openTapPointRef.current
-            if (!pt || !reflowStaleAimRef.current) return
-            if (
-              Date.now() >= confirmReadyAtRef.current
-              && Math.hypot(ev.clientX - pt.x, ev.clientY - pt.y) > CONFIRM_SAME_SPOT_PX
-              && !inFormerCancelRect(ev.clientX, ev.clientY)
-            ) {
+            const clearedOpenTap = !pt
+              || Math.hypot(ev.clientX - pt.x, ev.clientY - pt.y) > CONFIRM_SAME_SPOT_PX
+            if (clearedOpenTap && !inFormerCancelRect(ev.clientX, ev.clientY)) {
               reflowStaleAimRef.current = false
+              if (now >= cancelShiftReadyAtRef.current) {
+                cancelPrevRectsRef.current = []
+              }
             }
           }}
           onContextMenu={() => {
             confirmPointerActRef.current = null
           }}
           onKeyDown={(ev) => {
-            if (ev.key === 'Tab' || ev.key === 'Enter' || ev.key === ' ' || ev.key.startsWith('Arrow')) {
-              keyboardModalityRef.current = true
+            // P1-R2-1: one-shot Tab focus flag only (never Arrow*, Enter, or Space)
+            if (ev.key === 'Tab' && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
+              tabFocusPendingRef.current = true
             }
             if (ev.key === 'Escape') {
               ev.preventDefault()
@@ -821,6 +913,7 @@ function HoldToSign({
           <button
             type="button"
             className="fill"
+            ref={confirmBtnRef}
             id={confirmId}
             aria-labelledby={named && confirmId ? `${named.name} ${confirmId}` : undefined}
             aria-describedby={describedBy}
@@ -828,7 +921,9 @@ function HoldToSign({
             onPointerDown={(ev) => {
               if (ev.isPrimary === false) return
               if (ev.pointerType !== 'touch' && ev.button !== 0) return
-              keyboardModalityRef.current = false
+              tabFocusPendingRef.current = false
+              confirmKeyboardFocusedRef.current = false
+              confirmKeyActivatedRef.current = false
               recordCancelRect()
               const blocked = isPointerConfirmBlocked(ev.clientX, ev.clientY)
               confirmPointerActRef.current = {
@@ -858,7 +953,9 @@ function HoldToSign({
                 return
               }
               if (ev.button !== 0) return
-              keyboardModalityRef.current = false
+              tabFocusPendingRef.current = false
+              confirmKeyboardFocusedRef.current = false
+              confirmKeyActivatedRef.current = false
               recordCancelRect()
               const blocked = isPointerConfirmBlocked(ev.clientX, ev.clientY)
               confirmPointerActRef.current = {
@@ -870,15 +967,35 @@ function HoldToSign({
                 y: ev.clientY,
               }
             }}
+            onKeyDown={(ev) => {
+              if (
+                (ev.key === 'Enter' || ev.key === ' ')
+                && !ev.repeat
+                && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey
+              ) {
+                confirmKeyActivatedRef.current = true
+              } else {
+                confirmKeyActivatedRef.current = false
+              }
+            }}
             onFocus={() => {
-              // Keep openTapPointRef & reflowStaleAimRef intact unless keyboard modality with no active pointer act
+              // P1-R2-1: consume one-shot Tab focus flag; hesitant touch / Arrow* never clears guards
+              const fromTab = tabFocusPendingRef.current
+              tabFocusPendingRef.current = false
               const cur = confirmPointerActRef.current
-              const pointerLive = cur !== null && (cur.endedAt === null || Date.now() - cur.endedAt <= CONFIRM_DWELL_MS)
-              if (keyboardModalityRef.current && !pointerLive) {
+              const pointerLive = cur !== null
+                && (cur.endedAt === null || Date.now() - cur.endedAt <= CONFIRM_DWELL_MS)
+              if (fromTab && !pointerLive) {
                 openTapPointRef.current = null
                 reflowStaleAimRef.current = false
                 confirmReadyAtRef.current = 0
+                cancelPrevRectsRef.current = []
+                confirmKeyboardFocusedRef.current = true
               }
+            }}
+            onBlur={() => {
+              confirmKeyboardFocusedRef.current = false
+              confirmKeyActivatedRef.current = false
             }}
             onContextMenu={() => {
               confirmPointerActRef.current = null
@@ -887,6 +1004,8 @@ function HoldToSign({
               const cur = confirmPointerActRef.current
               const pointerLive = cur !== null
                 && (cur.endedAt === null || Date.now() - cur.endedAt <= CONFIRM_DWELL_MS)
+              const wasKeyAct = confirmKeyActivatedRef.current
+              confirmKeyActivatedRef.current = false
               if (pointerLive && cur) {
                 confirmPointerActRef.current = null
                 // NEVER clear reflowStaleAimRef or openTapPointRef in the blocked branch!
@@ -895,9 +1014,22 @@ function HoldToSign({
                 }
               } else {
                 confirmPointerActRef.current = null
-                const hasPointerCoords = ev.clientX !== 0 || ev.clientY !== 0
-                if (hasPointerCoords && isPointerConfirmBlocked(ev.clientX, ev.clientY)) {
-                  return
+                const zeroOrigin = ev.clientX === 0 && ev.clientY === 0
+                const keyboardActivated = wasKeyAct || (zeroOrigin && confirmKeyboardFocusedRef.current)
+                if (!keyboardActivated) {
+                  // P0-R2-2: unknown-origin (0, 0) clicks must stay blocked while
+                  // dwell or reflowStaleAimRef is active.
+                  if (zeroOrigin) {
+                    if (
+                      (confirmReadyAtRef.current > 0 && Date.now() < confirmReadyAtRef.current)
+                      || reflowStaleAimRef.current
+                      || inFormerCancelRect(0, 0)
+                    ) {
+                      return
+                    }
+                  } else if (isPointerConfirmBlocked(ev.clientX, ev.clientY)) {
+                    return
+                  }
                 }
               }
               void confirm()
@@ -912,6 +1044,9 @@ function HoldToSign({
             id={cancelId}
             aria-labelledby={named && cancelId ? `${named.name} ${cancelId}` : undefined}
             disabled={busy}
+            onFocus={() => {
+              tabFocusPendingRef.current = false
+            }}
             onClick={() => {
               if (!inFlight.current && !sendingRef.current) close(true)
             }}
@@ -1541,7 +1676,9 @@ export function Retention({ seat }: { seat: Seat | null }) {
   const [said, setSaid] = useRefusal('retention:said')
   const [acted, markActed] = useActed('retention')
   const statusRef = useRef<HTMLParagraphElement | null>(null)
+  const refreshBtnRef = useRef<HTMLButtonElement | null>(null)
   const landAfterSuccess = useRef(false)
+  const landOnRefreshRef = useRef(false)
   const unmountedRef = useRef(false)
   const consoleRead = useConsoleRead()
 
@@ -1583,11 +1720,22 @@ export function Retention({ seat }: { seat: Seat | null }) {
   }, [seatHandle, acted, consoleRead])
 
   useEffect(() => {
-    if (!landAfterSuccess.current || reReadPending) return
-    landAfterSuccess.current = false
+    if (reReadPending) return
     const at = document.activeElement
-    if (!at || at === document.body) statusRef.current?.focus()
-  }, [currentRead, reReadPending])
+    const lost = !at || at === document.body
+    if (landAfterSuccess.current) {
+      landAfterSuccess.current = false
+      if (lost) {
+        if (statusRef.current) statusRef.current.focus()
+        else refreshBtnRef.current?.focus()
+      }
+      return
+    }
+    if (landOnRefreshRef.current) {
+      landOnRefreshRef.current = false
+      if (lost) refreshBtnRef.current?.focus()
+    }
+  }, [currentRead, reReadPending, said])
 
   const clearSaid = useCallback(() => setSaid(null), [setSaid])
 
@@ -1606,12 +1754,14 @@ export function Retention({ seat }: { seat: Seat | null }) {
       return false
     }
     if (!r.ok) {
-      // P1-6: persist refusal BEFORE unmount check and refresh on 403/404/409
+      // P1-6 & R3 P1-R2-3: persist refusal BEFORE unmount check, refresh on
+      // 403/404/409, and land focus on statusRef once re-read settles.
       setSaid(
         REFUSED[r.status] || `The retention act was refused (${r.status}).`,
         authEpochOf(r),
       )
       if (r.status === 403 || r.status === 404 || r.status === 409) {
+        if (!unmountedRef.current) landAfterSuccess.current = true
         markActed()
       }
       return false
@@ -1637,8 +1787,11 @@ export function Retention({ seat }: { seat: Seat | null }) {
           <button
             type="button"
             className="quiet"
-            disabled={reReadPending}
+            ref={refreshBtnRef}
+            aria-disabled={reReadPending || undefined}
             onClick={() => {
+              if (reReadPending) return
+              landOnRefreshRef.current = true
               clearSaid()
               markActed()
             }}

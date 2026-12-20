@@ -140,6 +140,19 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+/** Drive a genuine keyboard Enter -> Tab -> Enter confirmation ceremony. */
+function confirmViaKeyboard(holdBtn: HTMLElement, confirmMatcher: RegExp, container?: HTMLElement) {
+  fireEvent.keyDown(holdBtn, { key: 'Enter' })
+  const confirmBtn = container
+    ? within(container).getByRole('button', { name: confirmMatcher })
+    : screen.getByRole('button', { name: confirmMatcher })
+  const confirmGroup = confirmBtn.closest('.confirmstep') as HTMLElement
+  fireEvent.keyDown(confirmGroup, { key: 'Tab' })
+  fireEvent.focus(confirmBtn)
+  fireEvent.keyDown(confirmBtn, { key: 'Enter' })
+  fireEvent.click(confirmBtn, { clientX: 0, clientY: 0 })
+}
+
 describe('Retention panel (issue 3743)', () => {
   it('silently hides on 403 and fails closed without false calm on 500 or malformed JSON', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(jsonResponse({ detail: 'forbidden' }, 403))
@@ -196,8 +209,11 @@ describe('Retention panel (issue 3743)', () => {
     fireEvent.change(within(section).getByLabelText(/Why this schedule is proposed/i), {
       target: { value: 'Board ratified 180d schedule' },
     })
-    fireEvent.click(within(section).getByRole('button', { name: /Hold to propose schedule/i }))
-    fireEvent.click(within(section).getByRole('button', { name: /Confirm: propose schedule/i }))
+    confirmViaKeyboard(
+      within(section).getByRole('button', { name: /Hold to propose schedule/i }),
+      /Confirm: propose schedule/i,
+      section,
+    )
     await waitFor(() =>
       expect(calls.some((c) => c.method === 'POST' && c.url === '/api/console/retention/policies/proposals')).toBe(
         true,
@@ -208,8 +224,11 @@ describe('Retention panel (issue 3743)', () => {
     fireEvent.change(within(section).getByLabelText(/Why you co-sign this proposal/i), {
       target: { value: 'Verified institutional retention requirement' },
     })
-    fireEvent.click(within(section).getByRole('button', { name: /Hold to co-sign/i }))
-    fireEvent.click(within(section).getByRole('button', { name: /Confirm: co-sign/i }))
+    confirmViaKeyboard(
+      within(section).getByRole('button', { name: /Hold to co-sign/i }),
+      /Confirm: co-sign/i,
+      section,
+    )
     await waitFor(() =>
       expect(
         calls.some(
@@ -225,8 +244,11 @@ describe('Retention panel (issue 3743)', () => {
     fireEvent.change(within(section).getByLabelText(/Why you refuse this proposal/i), {
       target: { value: 'Duration too short for audit policy' },
     })
-    fireEvent.click(within(section).getByRole('button', { name: /Hold to refuse/i }))
-    fireEvent.click(within(section).getByRole('button', { name: /Confirm: refuse/i }))
+    confirmViaKeyboard(
+      within(section).getByRole('button', { name: /Hold to refuse/i }),
+      /Confirm: refuse/i,
+      section,
+    )
     await waitFor(() =>
       expect(
         calls.some(
@@ -239,8 +261,11 @@ describe('Retention panel (issue 3743)', () => {
     fireEvent.change(within(section).getByLabelText(/Why you revoke this proposal/i), {
       target: { value: 'Superseded by corrected draft' },
     })
-    fireEvent.click(within(section).getByRole('button', { name: /Hold to revoke/i }))
-    fireEvent.click(within(section).getByRole('button', { name: /Confirm: revoke/i }))
+    confirmViaKeyboard(
+      within(section).getByRole('button', { name: /Hold to revoke/i }),
+      /Confirm: revoke/i,
+      section,
+    )
     await waitFor(() =>
       expect(
         calls.some(
@@ -254,8 +279,11 @@ describe('Retention panel (issue 3743)', () => {
     fireEvent.change(within(section).getByLabelText(/Why this legal hold is placed/i), {
       target: { value: 'Preservation notice received' },
     })
-    fireEvent.click(within(section).getByRole('button', { name: /Hold to place legal hold/i }))
-    fireEvent.click(within(section).getByRole('button', { name: /Confirm: place legal hold/i }))
+    confirmViaKeyboard(
+      within(section).getByRole('button', { name: /Hold to place legal hold/i }),
+      /Confirm: place legal hold/i,
+      section,
+    )
     await waitFor(() =>
       expect(calls.some((c) => c.method === 'POST' && c.url === '/api/console/retention/legal-holds')).toBe(true),
     )
@@ -264,8 +292,11 @@ describe('Retention panel (issue 3743)', () => {
     fireEvent.change(within(section).getByLabelText(/Why this legal hold is lifted/i), {
       target: { value: 'Preservation order concluded' },
     })
-    fireEvent.click(within(section).getByRole('button', { name: /Hold to lift legal hold/i }))
-    fireEvent.click(within(section).getByRole('button', { name: /Confirm: lift legal hold/i }))
+    confirmViaKeyboard(
+      within(section).getByRole('button', { name: /Hold to lift legal hold/i }),
+      /Confirm: lift legal hold/i,
+      section,
+    )
     await waitFor(() =>
       expect(calls.some((c) => c.method === 'POST' && c.url === `/api/console/retention/legal-holds/${HOLD_1}/lift`)).toBe(
         true,
@@ -276,8 +307,7 @@ describe('Retention panel (issue 3743)', () => {
     const pauseReasons = within(section).getAllByLabelText(/Why this clock is paused/i)
     fireEvent.change(pauseReasons[0], { target: { value: 'Active discovery review' } })
     const pauseButtons = within(section).getAllByRole('button', { name: /Hold to pause clock/i })
-    fireEvent.click(pauseButtons[0])
-    fireEvent.click(within(section).getByRole('button', { name: /Confirm: pause clock/i }))
+    confirmViaKeyboard(pauseButtons[0], /Confirm: pause clock/i, section)
     await waitFor(() =>
       expect(calls.some((c) => c.method === 'POST' && c.url === `/api/console/retention/clocks/${CLOCK_1}/pause`)).toBe(
         true,
@@ -288,8 +318,11 @@ describe('Retention panel (issue 3743)', () => {
     fireEvent.change(within(section).getByLabelText(/Why this clock is resumed/i), {
       target: { value: 'Discovery review complete' },
     })
-    fireEvent.click(within(section).getByRole('button', { name: /Hold to resume clock/i }))
-    fireEvent.click(within(section).getByRole('button', { name: /Confirm: resume clock/i }))
+    confirmViaKeyboard(
+      within(section).getByRole('button', { name: /Hold to resume clock/i }),
+      /Confirm: resume clock/i,
+      section,
+    )
     await waitFor(() =>
       expect(calls.some((c) => c.method === 'POST' && c.url === `/api/console/retention/clocks/${CLOCK_1}/resume`)).toBe(
         true,
@@ -329,8 +362,10 @@ describe('Retention panel (issue 3743)', () => {
     fireEvent.change(screen.getByLabelText(/Why this legal hold is lifted/i), {
       target: { value: 'Closed while navigating away' },
     })
-    fireEvent.click(screen.getByRole('button', { name: /Hold to lift legal hold/i }))
-    fireEvent.click(screen.getByRole('button', { name: /Confirm: lift legal hold/i }))
+    confirmViaKeyboard(
+      screen.getByRole('button', { name: /Hold to lift legal hold/i }),
+      /Confirm: lift legal hold/i,
+    )
 
     const getsBeforeUnmount = getCount
     rerender(
@@ -570,8 +605,10 @@ describe('Retention panel (issue 3743)', () => {
     fireEvent.change(screen.getByLabelText(/Why you co-sign this proposal/i), {
       target: { value: 'Approving first schedule' },
     })
-    fireEvent.click(screen.getByRole('button', { name: /Hold to co-sign/i }))
-    fireEvent.click(screen.getByRole('button', { name: /Confirm: co-sign/i }))
+    confirmViaKeyboard(
+      screen.getByRole('button', { name: /Hold to co-sign/i }),
+      /Confirm: co-sign/i,
+    )
     await waitFor(() => expect(getCalls).toBe(2))
     expect(screen.queryByText(/No active retention schedule established yet/i)).toBeNull()
     expect(screen.queryByRole('button', { name: /Hold to co-sign/i })).toBeNull()
@@ -588,8 +625,10 @@ describe('Retention panel (issue 3743)', () => {
     fireEvent.change(screen.getByLabelText(/Why this legal hold is lifted/i), {
       target: { value: 'Stale lift conflict' },
     })
-    fireEvent.click(screen.getByRole('button', { name: /Hold to lift legal hold/i }))
-    fireEvent.click(screen.getByRole('button', { name: /Confirm: lift legal hold/i }))
+    confirmViaKeyboard(
+      screen.getByRole('button', { name: /Hold to lift legal hold/i }),
+      /Confirm: lift legal hold/i,
+    )
     await waitFor(() => expect(getCalls).toBeGreaterThan(getsBefore409))
 
     // P1-6b: 409 settling while unmounted persists refusal into SeatMemoryScope for remount!
@@ -597,8 +636,10 @@ describe('Retention panel (issue 3743)', () => {
     fireEvent.change(screen.getByLabelText(/Why this legal hold is lifted/i), {
       target: { value: 'Unmount refusal check' },
     })
-    fireEvent.click(screen.getByRole('button', { name: /Hold to lift legal hold/i }))
-    fireEvent.click(screen.getByRole('button', { name: /Confirm: lift legal hold/i }))
+    confirmViaKeyboard(
+      screen.getByRole('button', { name: /Hold to lift legal hold/i }),
+      /Confirm: lift legal hold/i,
+    )
     rerender(
       <SeatMemoryScope>
         <Scoped seat={SEAT_SHIELD} show={false} />
@@ -641,5 +682,312 @@ describe('Retention panel (issue 3743)', () => {
       unmount()
       vi.restoreAllMocks()
     }
+  })
+
+  it('R3 P0-R2-2: blocks unknown-origin (0,0) clicks on Hold & Confirm while allowing Enter -> Tab -> Enter', async () => {
+    let postCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      if ((init?.method ?? 'GET') === 'POST') {
+        postCount += 1
+        return jsonResponse({ hold_id: HOLD_1 })
+      }
+      return jsonResponse(sampleListing())
+    })
+
+    renderRetention(SEAT_SHIELD)
+    await screen.findByRole('region', { name: 'Retention and legal holds' })
+    fireEvent.change(screen.getByLabelText(/Why this legal hold is lifted/i), {
+      target: { value: 'Unknown origin 0,0 guard test' },
+    })
+    const holdBtn = screen.getByRole('button', { name: /Hold to lift legal hold/i })
+
+    vi.useFakeTimers()
+
+    // 1A: Non-keyboard click on Hold at (0,0) must arm dwell & stale-aim
+    fireEvent.click(holdBtn, { clientX: 0, clientY: 0 })
+    const confirm1 = screen.getByRole('button', { name: /Confirm: lift legal hold/i })
+    fireEvent.click(confirm1, { clientX: 0, clientY: 0 })
+    expect(postCount).toBe(0)
+
+    // 1B: Pointer tap opens confirmstep at (120,120); bare Confirm click at (0,0)
+    // WITHOUT pointerDown or keyboard activation is blocked during dwell AND stale-aim
+    fireEvent.click(screen.getByRole('button', { name: /Cancel/i }))
+    fireEvent.click(holdBtn, { clientX: 120, clientY: 120 })
+    const confirm2 = screen.getByRole('button', { name: /Confirm: lift legal hold/i })
+    fireEvent.click(confirm2, { clientX: 0, clientY: 0 })
+    expect(postCount).toBe(0)
+    await act(async () => {
+      vi.advanceTimersByTime(500)
+      await Promise.resolve()
+    })
+    fireEvent.click(confirm2, { clientX: 0, clientY: 0 })
+    expect(postCount).toBe(0)
+
+    // Genuine keyboard path: Enter on Hold -> Tab -> Focus Confirm -> Enter + click commits
+    fireEvent.click(screen.getByRole('button', { name: /Cancel/i }))
+    fireEvent.keyDown(holdBtn, { key: 'Enter' })
+    const confirm3 = screen.getByRole('button', { name: /Confirm: lift legal hold/i })
+    const confirmGroup = confirm3.closest('.confirmstep') as HTMLElement
+    fireEvent.keyDown(confirmGroup, { key: 'Tab' })
+    fireEvent.focus(confirm3)
+    fireEvent.keyDown(confirm3, { key: 'Enter' })
+    fireEvent.click(confirm3, { clientX: 0, clientY: 0 })
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(postCount).toBe(1)
+  })
+
+  it('R3 P0-R2-3: prevents permanent Confirm deadlock on 5-frame drag-resize (2A) & 2px height-only resize (2B) while blocking rapid former-Cancel taps', async () => {
+    let postCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      if ((init?.method ?? 'GET') === 'POST') {
+        postCount += 1
+        return jsonResponse({ hold_id: HOLD_1 })
+      }
+      return jsonResponse(sampleListing())
+    })
+
+    const mkRect = (left: number, top: number, right: number, bottom: number): DOMRect => ({
+      left,
+      top,
+      right,
+      bottom,
+      width: right - left,
+      height: bottom - top,
+      x: left,
+      y: top,
+      toJSON: () => ({}),
+    })
+
+    renderRetention(SEAT_SHIELD)
+    await screen.findByRole('region', { name: 'Retention and legal holds' })
+    fireEvent.change(screen.getByLabelText(/Why this legal hold is lifted/i), {
+      target: { value: 'Drag resize and 2px reflow check' },
+    })
+
+    vi.useFakeTimers()
+
+    // 2A: 5-frame continuous drag-resize moving Cancel across Confirm's center (150, 120)
+    const hold1 = screen.getByRole('button', { name: /Hold to lift legal hold/i })
+    fireEvent.click(hold1, { clientX: 50, clientY: 50 })
+    const confirm1 = screen.getByRole('button', { name: /Confirm: lift legal hold/i })
+    const cancel1 = screen.getByRole('button', { name: /Cancel/i })
+    let cancelBox = mkRect(200, 100, 280, 140)
+    let confirmBox = mkRect(100, 100, 200, 140)
+    vi.spyOn(cancel1, 'getBoundingClientRect').mockImplementation(() => cancelBox)
+    vi.spyOn(confirm1, 'getBoundingClientRect').mockImplementation(() => confirmBox)
+    // Establish baseline initial rect after mocking
+    fireEvent(window, new Event('resize'))
+    for (const left of [180, 160, 140, 120]) {
+      await act(async () => {
+        vi.advanceTimersByTime(50)
+      })
+      cancelBox = mkRect(left, 100, left + 80, 140)
+      fireEvent(window, new Event('resize'))
+    }
+    // 10s later, deliberate click on Confirm center (150, 120) MUST NOT deadlock
+    await act(async () => {
+      vi.advanceTimersByTime(10_000)
+      await Promise.resolve()
+    })
+    fireEvent.pointerDown(confirm1, { button: 0, pointerType: 'mouse', pointerId: 31, isPrimary: true, clientX: 150, clientY: 120 })
+    fireEvent.pointerUp(confirm1, { button: 0, pointerType: 'mouse', pointerId: 31, isPrimary: true, clientX: 150, clientY: 120 })
+    fireEvent.click(confirm1, { clientX: 150, clientY: 120 })
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(postCount).toBe(1)
+
+    // 2B: 2px height-only resize must NEVER arm 12px slop over Confirm's right edge (108, 120)
+    fireEvent.change(screen.getByLabelText(/Why this legal hold is lifted/i), {
+      target: { value: 'Two px height reflow check' },
+    })
+    const hold2 = screen.getByRole('button', { name: /Hold to lift legal hold/i })
+    fireEvent.click(hold2, { clientX: 50, clientY: 50 })
+    const confirm2 = screen.getByRole('button', { name: /Confirm: lift legal hold/i })
+    const cancel2 = screen.getByRole('button', { name: /Cancel/i })
+    cancelBox = mkRect(118, 100, 200, 140)
+    confirmBox = mkRect(20, 100, 112, 140)
+    vi.spyOn(cancel2, 'getBoundingClientRect').mockImplementation(() => cancelBox)
+    vi.spyOn(confirm2, 'getBoundingClientRect').mockImplementation(() => confirmBox)
+    fireEvent(window, new Event('resize'))
+    await act(async () => {
+      vi.advanceTimersByTime(600)
+    })
+    cancelBox = mkRect(118, 100, 200, 142)
+    fireEvent(window, new Event('resize'))
+    fireEvent.pointerDown(confirm2, { button: 0, pointerType: 'mouse', pointerId: 32, isPrimary: true, clientX: 108, clientY: 120 })
+    fireEvent.pointerUp(confirm2, { button: 0, pointerType: 'mouse', pointerId: 32, isPrimary: true, clientX: 108, clientY: 120 })
+    fireEvent.click(confirm2, { clientX: 108, clientY: 120 })
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(postCount).toBe(2)
+
+    // Genuine former-Cancel protection: 1st/2nd/3rd rapid stationary taps right after shift stay BLOCKED;
+    // deliberate click 10s later succeeds
+    fireEvent.change(screen.getByLabelText(/Why this legal hold is lifted/i), {
+      target: { value: 'Rapid former cancel tap guard' },
+    })
+    const hold3 = screen.getByRole('button', { name: /Hold to lift legal hold/i })
+    fireEvent.click(hold3, { clientX: 50, clientY: 50 })
+    const confirm3 = screen.getByRole('button', { name: /Confirm: lift legal hold/i })
+    const cancel3 = screen.getByRole('button', { name: /Cancel/i })
+    cancelBox = mkRect(200, 100, 280, 140)
+    confirmBox = mkRect(100, 100, 190, 140)
+    vi.spyOn(cancel3, 'getBoundingClientRect').mockImplementation(() => cancelBox)
+    vi.spyOn(confirm3, 'getBoundingClientRect').mockImplementation(() => confirmBox)
+    fireEvent(window, new Event('resize'))
+    await act(async () => {
+      vi.advanceTimersByTime(600)
+    })
+    // Shift Cancel away and move Confirm directly onto Cancel's old spot (200..280, 100..140)
+    cancelBox = mkRect(20, 180, 100, 220)
+    confirmBox = mkRect(200, 100, 280, 140)
+    fireEvent(window, new Event('resize'))
+    for (const dt of [50, 250, 300]) {
+      await act(async () => {
+        vi.advanceTimersByTime(dt)
+      })
+      fireEvent.pointerDown(confirm3, { button: 0, pointerType: 'touch', pointerId: 33, isPrimary: true, clientX: 240, clientY: 120 })
+      fireEvent.pointerUp(confirm3, { button: 0, pointerType: 'touch', pointerId: 33, isPrimary: true, clientX: 240, clientY: 120 })
+      fireEvent.click(confirm3, { clientX: 240, clientY: 120 })
+    }
+    expect(postCount).toBe(2)
+
+    await act(async () => {
+      vi.advanceTimersByTime(10_000)
+      await Promise.resolve()
+    })
+    fireEvent.pointerDown(confirm3, { button: 0, pointerType: 'touch', pointerId: 34, isPrimary: true, clientX: 240, clientY: 120 })
+    fireEvent.pointerUp(confirm3, { button: 0, pointerType: 'touch', pointerId: 34, isPrimary: true, clientX: 240, clientY: 120 })
+    fireEvent.click(confirm3, { clientX: 240, clientY: 120 })
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(postCount).toBe(3)
+  })
+
+  it('R3 P1-R2-1: ArrowDown does not latch keyboard focus clearing for hesitant touch onFocus', async () => {
+    let postCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      if ((init?.method ?? 'GET') === 'POST') {
+        postCount += 1
+        return jsonResponse({ hold_id: HOLD_1 })
+      }
+      return jsonResponse(sampleListing())
+    })
+
+    renderRetention(SEAT_SHIELD)
+    await screen.findByRole('region', { name: 'Retention and legal holds' })
+    fireEvent.change(screen.getByLabelText(/Why this legal hold is lifted/i), {
+      target: { value: 'ArrowDown touch focus guard' },
+    })
+    const holdBtn = screen.getByRole('button', { name: /Hold to lift legal hold/i })
+
+    vi.useFakeTimers()
+
+    fireEvent.click(holdBtn, { clientX: 120, clientY: 120 })
+    const confirmBtn = screen.getByRole('button', { name: /Confirm: lift legal hold/i })
+    const confirmGroup = confirmBtn.closest('.confirmstep') as HTMLElement
+    // ArrowDown must NOT arm Tab focus guard clearing
+    fireEvent.keyDown(confirmGroup, { key: 'ArrowDown' })
+    await act(async () => {
+      vi.advanceTimersByTime(10)
+    })
+    fireEvent.focus(confirmBtn)
+    await act(async () => {
+      vi.advanceTimersByTime(10)
+    })
+    fireEvent.click(confirmBtn, { clientX: 122, clientY: 122 })
+    expect(postCount).toBe(0)
+  })
+
+  it('R3 P1-R2-2: contextMenu during long-press suppresses trailing click within 450ms TTL', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(sampleListing()))
+
+    renderRetention(SEAT_SHIELD)
+    await screen.findByRole('region', { name: 'Retention and legal holds' })
+    fireEvent.change(screen.getByLabelText(/Why this legal hold is lifted/i), {
+      target: { value: 'Context menu trailing click guard' },
+    })
+    const holdBtn = screen.getByRole('button', { name: /Hold to lift legal hold/i })
+
+    vi.useFakeTimers()
+
+    fireEvent.pointerDown(holdBtn, { button: 0, pointerType: 'touch', pointerId: 40, isPrimary: true, clientX: 120, clientY: 120 })
+    await act(async () => {
+      vi.advanceTimersByTime(200)
+    })
+    fireEvent.contextMenu(holdBtn)
+    await act(async () => {
+      vi.advanceTimersByTime(50)
+    })
+    fireEvent.pointerUp(holdBtn, { button: 0, pointerType: 'touch', pointerId: 40, isPrimary: true, clientX: 120, clientY: 120 })
+    fireEvent.click(holdBtn, { clientX: 120, clientY: 120 })
+    expect(screen.queryByRole('button', { name: /Confirm: lift legal hold/i })).toBeNull()
+
+    // After 450ms TTL expires, deliberate click opens .confirmstep cleanly
+    await act(async () => {
+      vi.advanceTimersByTime(500)
+    })
+    fireEvent.click(holdBtn, { clientX: 120, clientY: 120 })
+    expect(screen.getByRole('button', { name: /Confirm: lift legal hold/i })).toBeTruthy()
+  })
+
+  it('R3 P1-R2-3: 409 auto-refresh lands focus on status banner and manual Refresh preserves focus (never document.body)', async () => {
+    let getCalls = 0
+    let resolve409Get!: (r: Response) => void
+    let resolveManualGet!: (r: Response) => void
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+      if ((init?.method ?? 'GET') === 'POST') {
+        return Promise.resolve(jsonResponse({ detail: 'conflict' }, 409))
+      }
+      getCalls += 1
+      if (getCalls === 1) return Promise.resolve(jsonResponse(sampleListing()))
+      if (getCalls === 2) return new Promise<Response>((res) => { resolve409Get = res })
+      return new Promise<Response>((res) => { resolveManualGet = res })
+    })
+
+    renderRetention(SEAT_SHIELD)
+    await screen.findByRole('region', { name: 'Retention and legal holds' })
+
+    // Trigger 409 conflict via keyboard confirmation so focus starts inside .confirmstep
+    fireEvent.change(screen.getByLabelText(/Why this legal hold is lifted/i), {
+      target: { value: 'Conflict focus landing test' },
+    })
+    const holdBtn = screen.getByRole('button', { name: /Hold to lift legal hold/i })
+    fireEvent.keyDown(holdBtn, { key: 'Enter' })
+    const confirmBtn = screen.getByRole('button', { name: /Confirm: lift legal hold/i })
+    confirmBtn.focus()
+    fireEvent.keyDown(confirmBtn, { key: 'Enter' })
+    fireEvent.click(confirmBtn, { clientX: 0, clientY: 0 })
+
+    await waitFor(() => expect(getCalls).toBe(2))
+    await act(async () => {
+      resolve409Get(jsonResponse(sampleListing()))
+      await Promise.resolve()
+    })
+    const statusBanner = await screen.findByText(/conflicts with the current state/i)
+    await waitFor(() => expect(document.activeElement).toBe(statusBanner))
+
+    // Manual Refresh preserves focus on Refresh button during AND after refresh (never document.body)
+    const refreshBtn = screen.getByRole('button', { name: /Refresh/i })
+    refreshBtn.focus()
+    expect(document.activeElement).toBe(refreshBtn)
+    fireEvent.click(refreshBtn)
+    await waitFor(() => expect(getCalls).toBe(3))
+    expect(document.activeElement).toBe(refreshBtn)
+    await act(async () => {
+      resolveManualGet(jsonResponse(sampleListing()))
+      await Promise.resolve()
+    })
+    await screen.findByRole('button', { name: /Hold to lift legal hold/i })
+    expect(document.activeElement).toBe(refreshBtn)
   })
 })

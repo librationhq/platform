@@ -1004,8 +1004,10 @@ class RetentionR2HardeningTest(unittest.TestCase):
             )
         self.assertEqual(out_w0, [], "P0-3: World-0 zero-card non-self person hold must match World-1 omission")
 
-        # Case C (P0-2 partial visibility): Shield seat sees CARD_1 but is implicated on CARD_HIDDEN
-        # covered by the SAME person hold -> hold is listed, but raw person_ref MUST stay redacted!
+        # Case C (R3 P0-R2-1 non-interference): Shield seat sees CARD_1 and is
+        # implicated on CARD_HIDDEN covered by the SAME person hold -> hold is
+        # listed identically to World 0 ([CARD_1]) without flipping person_ref_redacted
+        # (which would broadcast the existence of CARD_HIDDEN).
         conn_partial = _ScriptedConn([
             (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
             (lambda sql, _p: "FROM spine.operators o" in sql, [(True, OP_SHIELD)]),
@@ -1038,9 +1040,8 @@ class RetentionR2HardeningTest(unittest.TestCase):
         self.assertEqual(len(out_partial), 1)
         self.assertEqual(
             out_partial[0]["scope"],
-            {"kind": "person", "person_ref_redacted": True},
+            {"kind": "person", "person_ref": "target-a@example.edu", "person_ref_redacted": False},
         )
-        self.assertNotIn("target-a@example.edu", json.dumps(out_partial, default=str))
 
     def test_r2_p1_1_0167_cross_table_proposal_policy_trigger_guards(self):
         sql = strip_comments(MIG_0167.read_text(encoding="utf-8"))
@@ -1048,11 +1049,11 @@ class RetentionR2HardeningTest(unittest.TestCase):
         self.assertIn("FROM spine.retention_policies rp", sql)
         self.assertIn("rp.proposal_id = OLD.proposal_id", sql)
         self.assertIn("rp.co_signed_by = NEW.co_signed_by", sql)
-        # Policy INSERT with proposal_id must verify referenced proposal exists, state pending/approved,
+        # Policy INSERT with proposal_id must verify referenced proposal exists, state = 'pending',
         # unexpired, and matches (data_class, policy_ref, retention_seconds, established_by = proposed_by)
         self.assertIn("BEFORE INSERT OR UPDATE ON spine.retention_policies", sql)
         self.assertIn("FROM spine.retention_policy_proposals p", sql)
-        self.assertIn("p.state IN ('pending', 'approved')", sql)
+        self.assertIn("p.state = 'pending'", sql)
         self.assertIn("NEW.established_at < p.expires_at", sql)
 
     def test_r2_p1_2_person_scope_rejects_line_separators_and_bidi_override_422(self):
@@ -1123,6 +1124,110 @@ class RetentionR2HardeningTest(unittest.TestCase):
                 viewer_operator_id=OP_SHIELD,
             )
         self.assertEqual(clocks, [], "P2-2: card:<hidden_uuid> clock must be filtered even for shield seat")
+
+
+class RetentionR3HardeningTest(unittest.TestCase):
+    """Fail-first witnesses for R3 brutal-attacker findings P0-R2-1 and P2-R2-1."""
+
+    def setUp(self):
+        self.env = mock.patch.dict(
+            os.environ,
+            {
+                "SPINE_TENANT_ID": T1,
+                "SPINE_DATABASE_URL": "postgresql://fictional/db",
+                "SPINE_SESSION_SECRET": "fictional-test-secret",
+            },
+        )
+        self.env.start()
+        self.addCleanup(self.env.stop)
+
+    def _run_shield_person_hold(self, *, placed_by: str, person_ref: str, covered_cards: list[str]):
+        conn = _ScriptedConn([
+            (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
+            (lambda sql, _p: "FROM spine.operators o" in sql, [(True, OP_SHIELD)]),
+            (lambda sql, _p: "current_setting('app.reader_seat'" in sql, [("", "", "", "")]),
+            (
+                lambda sql, _p: "FROM spine.operator_roles r" in sql and "shield_officer" in sql,
+                [(OP_SHIELD, "shield-officer")],
+            ),
+            (
+                lambda sql, _p: "FROM spine.legal_holds" in sql,
+                [(HOLD_1, {"kind": "person", "person_ref": person_ref}, placed_by, T0, None)],
+            ),
+            (
+                lambda sql, _p: "FROM spine.reports" in sql and "reporter_ref" in sql,
+                [(cid,) for cid in covered_cards],
+            ),
+            (
+                lambda sql, _p: "FROM spine.cards c" in sql and "implicated_refs" in sql,
+                [(CARD_HIDDEN, ["shield-officer"])] if CARD_HIDDEN in covered_cards else [],
+            ),
+            (
+                lambda sql, _p: "SELECT operator_id, handle FROM spine.operators" in sql,
+                [(OP_DEAN, "dean-rivera"), (OP_SHIELD, "shield-officer")],
+            ),
+        ])
+        with mock.patch("packages.spine.retention.holds_role", return_value=True):
+            return retention.list_legal_holds(
+                conn,
+                tenant_id=T1,
+                viewer_ref="shield-officer",
+                viewer_operator_id=OP_SHIELD,
+            )
+
+    def test_r3_p0_1_exploit_a_shield_canary_self_hold_world0_equals_world1(self):
+        # Exploit A: Implicated shield seat's own canary self-hold must produce
+        # byte-identical output in World 0 ([]) and World 1 ([CARD_HIDDEN]).
+        out_w0 = self._run_shield_person_hold(
+            placed_by="shield-officer",
+            person_ref="canary@example.edu",
+            covered_cards=[],
+        )
+        out_w1 = self._run_shield_person_hold(
+            placed_by="shield-officer",
+            person_ref="canary@example.edu",
+            covered_cards=[CARD_HIDDEN],
+        )
+        self.assertEqual(len(out_w0), 1)
+        self.assertEqual(
+            out_w0[0]["scope"],
+            {"kind": "person", "person_ref": "canary@example.edu", "person_ref_redacted": False},
+        )
+        self.assertEqual(out_w0, out_w1, "P0-R2-1 Exploit A: World 0 must equal World 1 on canary self-hold")
+
+    def test_r3_p0_1_exploit_b_shield_peer_hold_with_ordinary_card_world0_equals_world1(self):
+        # Exploit B: Peer-placed person hold covering an ordinary visible card must
+        # produce byte-identical output in World 0 ([CARD_1]) and World 1 ([CARD_1, CARD_HIDDEN]).
+        out_w0 = self._run_shield_person_hold(
+            placed_by="dean-rivera",
+            person_ref="student-b@example.edu",
+            covered_cards=[CARD_1],
+        )
+        out_w1 = self._run_shield_person_hold(
+            placed_by="dean-rivera",
+            person_ref="student-b@example.edu",
+            covered_cards=[CARD_1, CARD_HIDDEN],
+        )
+        self.assertEqual(len(out_w0), 1)
+        self.assertEqual(
+            out_w0[0]["scope"],
+            {"kind": "person", "person_ref": "student-b@example.edu", "person_ref_redacted": False},
+        )
+        self.assertEqual(out_w0, out_w1, "P0-R2-1 Exploit B: World 0 must equal World 1 on peer hold with ordinary card")
+
+    def test_r3_p2_1_sql_0167_pending_only_and_forbids_refuse_revoke_with_existing_policy(self):
+        sql = strip_comments(MIG_0167.read_text(encoding="utf-8"))
+        self.assertIn("AND p.state = 'pending'", sql)
+        self.assertNotIn("p.state IN ('pending', 'approved')", sql)
+        # In the refused/revoked branch of a_retention_policy_proposal_is_kept,
+        # reject transitioning to refused/revoked if a policy already references OLD.proposal_id.
+        refuse_idx = sql.index("-- refused or revoked") if "-- refused or revoked" in sql else sql.index("decided_operator_id does not match decided_by")
+        # strip_comments removes SQL comments; inspect slice between approved RETURN NEW and decided_operator_id
+        slice_start = sql.index("approved retention policy proposal must link")
+        slice_end = sql.index("decided_operator_id does not match decided_by")
+        refuse_branch = sql[slice_start:slice_end]
+        self.assertIn("FROM spine.retention_policies rp", refuse_branch)
+        self.assertIn("rp.proposal_id = OLD.proposal_id", refuse_branch)
 
 
 @contextmanager

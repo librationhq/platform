@@ -262,6 +262,14 @@ BEGIN
         RETURN NEW;
     END IF;
     -- refused or revoked
+    IF EXISTS (
+        SELECT 1 FROM spine.retention_policies rp
+        WHERE rp.tenant_id = OLD.tenant_id
+          AND rp.proposal_id = OLD.proposal_id
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
+            MESSAGE = 'cannot refuse or revoke a retention policy proposal that already established a policy';
+    END IF;
     IF NOT EXISTS (
         SELECT 1 FROM spine.operators o
         WHERE o.tenant_id = NEW.tenant_id
@@ -330,7 +338,7 @@ BEGIN
                 SELECT 1 FROM spine.retention_policy_proposals p
                 WHERE p.tenant_id = NEW.tenant_id
                   AND p.proposal_id = NEW.proposal_id
-                  AND p.state IN ('pending', 'approved')
+                  AND p.state = 'pending'
                   AND NEW.established_at >= p.proposed_at
                   AND NEW.established_at < p.expires_at
                   AND p.data_class = NEW.data_class
@@ -339,7 +347,7 @@ BEGIN
                   AND p.proposed_by = NEW.established_by
             ) THEN
                 RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
-                    MESSAGE = 'retention policy proposal_id must reference an unexpired pending or approved proposal with matching parameters';
+                    MESSAGE = 'retention policy proposal_id must reference an unexpired pending proposal with matching parameters';
             END IF;
         END IF;
         RETURN NEW;

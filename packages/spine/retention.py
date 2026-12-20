@@ -2200,9 +2200,12 @@ def list_legal_holds(
                         if _canonical_uuid(c, "card_id") not in hidden_cards
                     ]
                     # Enforce World-0 vs World-1 indistinguishability AND zero
-                    # W6-3 bypass for implicated shield seats (R2 P0-2 / P0-3):
-                    # omit any person hold with zero visible cards unless genuine
-                    # self-lift, regardless of `is_shield`.
+                    # W6-3 bypass for implicated shield seats (R2 P0-2 / P0-3,
+                    # R3 P0-R2-1): omit any person hold with zero visible cards
+                    # unless genuine self-lift, regardless of `is_shield`. Once
+                    # the hold survives that gate, branch solely on `is_shield`
+                    # (never on whether any hidden card exists) so World 0 and
+                    # World 1 produce byte-identical output across all 4 quadrants.
                     if not visible_pcards and not _is_genuine_self_lift(
                         cur,
                         tenant_id=tid,
@@ -2213,13 +2216,7 @@ def list_legal_holds(
                         session_gucs=session_gucs,
                     ):
                         continue
-                    # Never unredact `person_ref` if ANY covered card is hidden
-                    # from this viewer (even a designated shield seat).
-                    has_hidden_pcard = any(
-                        _canonical_uuid(c, "card_id") in hidden_cards
-                        for c in pcards
-                    )
-                    if is_shield and not has_hidden_pcard:
+                    if is_shield:
                         out_scope = {
                             "kind": "person",
                             "person_ref": valid_scope["person_ref"],
