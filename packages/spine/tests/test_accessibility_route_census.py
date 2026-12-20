@@ -326,6 +326,7 @@ ENROLLED_HTML_ROUTES: frozenset[tuple[str, str]] = frozenset({
 })
 
 HTML_MEDIA_TYPES: frozenset[str] = frozenset({"text/html", "application/xhtml+xml"})
+XML_MEDIA_TYPES: frozenset[str] = frozenset({"application/xml", "text/xml"})
 MACHINE_PATH_PREFIXES: tuple[str, ...] = ("/api/", "/webhooks/")
 MACHINE_EXACT_PATHS: frozenset[str] = frozenset({"/healthz"})
 SPA_CATCHALL_PATH = "/{spa_path:path}"
@@ -1073,15 +1074,42 @@ def is_html(media_type: str | None) -> bool:
     return essence in HTML_MEDIA_TYPES
 
 
+def _is_xml_media(media_type: str | None) -> bool:
+    """Return True for WHATWG XML MIME types (`application/xml`, `text/xml`, or `<type>/<subtype>+xml`)."""
+    if type(media_type) is not str or not media_type:
+        return False
+    essence = media_type.split(";", 1)[0].strip(" \t").lower()
+    if essence in XML_MEDIA_TYPES:
+        return True
+    if "/" in essence:
+        _, subtype = essence.split("/", 1)
+        return subtype.endswith("+xml")
+    return False
+
+
 def _is_broad_or_html_media(media_type: str | None) -> bool:
     if not media_type:
         return False
+    if type(media_type) is not str:
+        return True
     essence = media_type.split(";", 1)[0].strip().lower()
-    return essence in HTML_MEDIA_TYPES or essence.startswith("text/") or essence == "*/*" or essence.endswith("/*")
+    if (
+        essence in HTML_MEDIA_TYPES
+        or essence in XML_MEDIA_TYPES
+        or essence.startswith("text/")
+        or essence == "*/*"
+        or essence.endswith("/*")
+    ):
+        return True
+    if "/" in essence:
+        _, subtype = essence.split("/", 1)
+        if subtype.endswith("+xml"):
+            return True
+    return False
 
 
 def _is_unsafe_or_empty_media(media_type: str | None) -> bool:
-    """Fail closed when `media_type` is empty, not exact `str`, contains RFC 9110 forbidden CTLs, lacks a valid RFC 9110/WHATWG HTTP-token `type/subtype` essence before `;`, or is broad/HTML."""
+    """Fail closed when `media_type` is empty, not exact `str`, contains RFC 9110 forbidden CTLs, lacks a valid RFC 9110/WHATWG HTTP-token `type/subtype` essence before `;`, or is broad/HTML/XML."""
     if type(media_type) is not str or any((ord(ch) < 0x20 and ch != "\t") or ord(ch) == 0x7F for ch in media_type):
         return True
     essence = media_type.split(";", 1)[0].strip(" \t").lower()
@@ -9909,12 +9937,25 @@ def html_route_inventory(app: FastAPI) -> tuple[set[tuple[str, str]], list[str]]
                         for asset_file in sorted(dir_path.rglob("*")):
                             guessed_ct, _ = mimetypes.guess_type(asset_file.name)
                             if asset_file.is_file() and (
-                                asset_file.suffix.lower() in {".html", ".htm", ".xhtml", ".xht", ".shtml"}
+                                asset_file.suffix.lower()
+                                in {
+                                    ".html",
+                                    ".htm",
+                                    ".xhtml",
+                                    ".xht",
+                                    ".shtml",
+                                    ".xml",
+                                    ".svg",
+                                    ".svgz",
+                                    ".xsl",
+                                    ".xslt",
+                                }
                                 or is_html(guessed_ct)
+                                or _is_xml_media(guessed_ct)
                             ):
                                 rel_asset = asset_file.relative_to(dir_path).as_posix()
                                 violations.append(
-                                    f"forbidden HTML file inside console-assets Mount {ctx.path!r}: {rel_asset}"
+                                    f"forbidden HTML/XML file inside console-assets Mount {ctx.path!r}: {rel_asset}"
                                 )
             else:
                 mount_path, effective_path = _reconstruct_mount_path(ctx, orig, router_prefix)
@@ -17924,6 +17965,249 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
                     ("GET", r.path) in obs_bm or any(r.path in v for v in viol_bm),
                     f"unsafe bound-method route ({label}) escaped html_route_inventory: obs={obs_bm} viol={viol_bm}",
                 )
+
+    def test_xml_and_svg_media_types_require_enrolment_without_breaking_json_routes(self):
+        """Regression test for #454: WHATWG XML MIME types (`application/xml`, `text/xml`, `*/*+xml`) fail closed."""
+        # 1. Direct media-type predicate checks: XML/SVG/XHTML refused; safe JSON/binary types allowed.
+        for xml_mt in (
+            "application/xml",
+            "application/xml; charset=utf-8",
+            "APPLICATION/XML ; charset=UTF-8",
+            "text/xml",
+            "text/xml; charset=utf-8",
+            "image/svg+xml",
+            "IMAGE/SVG+XML; charset=utf-8",
+            "application/xhtml+xml",
+            "application/atom+xml",
+            "application/rss+xml",
+            "application/mathml+xml",
+            "application/vnd.fictional.form+xml",
+            "application/+xml",
+        ):
+            with self.subTest(xml_mt=xml_mt):
+                self.assertTrue(_is_xml_media(xml_mt), f"expected XML media type: {xml_mt!r}")
+                self.assertTrue(_is_broad_or_html_media(xml_mt), f"expected broad/HTML/XML: {xml_mt!r}")
+                self.assertTrue(_is_unsafe_or_empty_media(xml_mt), f"expected unsafe media type: {xml_mt!r}")
+
+        for safe_mt in (
+            "application/json",
+            "application/json; charset=utf-8",
+            "application/problem+json",
+            "application/vnd.api+json",
+            "application/xml+json",
+            "application/octet-stream",
+            "application/x-ndjson",
+            "image/png",
+            "application/pdf",
+        ):
+            with self.subTest(safe_mt=safe_mt):
+                self.assertFalse(_is_xml_media(safe_mt), f"false positive XML media type: {safe_mt!r}")
+                self.assertFalse(_is_broad_or_html_media(safe_mt), f"false positive broad/HTML/XML: {safe_mt!r}")
+                self.assertFalse(_is_unsafe_or_empty_media(safe_mt), f"false positive unsafe media type: {safe_mt!r}")
+
+        # 2. Public-entry route census checks across Response/StreamingResponse/FileResponse/HTTPException/
+        #    prebuilt/partial/headers/OpenAPI/dynamic media_type/response_class shapes.
+        xhtml_doc = (
+            '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml" lang="en">'
+            "<head><title>Fictional XML page</title></head>"
+            "<body><main><h1>Fictional ramp</h1><form><textarea name=details></textarea></form></main></body></html>"
+        )
+        svg_doc = (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200">'
+            '<foreignObject width="400" height="200">'
+            '<div xmlns="http://www.w3.org/1999/xhtml"><form><textarea name=details></textarea></form></div>'
+            "</foreignObject></svg>"
+        )
+        tmp_dir = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory(prefix="spine-census-454-")))
+        svg_file = tmp_dir / "fictional.svg"
+        svg_file.write_text(svg_doc, encoding="utf-8")
+
+        prebuilt_svg = Response(svg_doc, media_type="image/svg+xml")
+        partial_xml = functools.partial(Response, media_type="application/xml")
+
+        class _FictionalXmlResponse(Response):
+            media_type = "application/xml"
+
+        scratch = FastAPI()
+
+        @scratch.post("/api/_454_app_xml")
+        def ep_app_xml():
+            return Response(xhtml_doc, media_type="application/xml")
+
+        @scratch.post("/api/_454_svg_xml")
+        def ep_svg_xml():
+            return Response(svg_doc, media_type="image/svg+xml")
+
+        @scratch.post("/api/_454_text_xml")
+        def ep_text_xml():
+            return Response(xhtml_doc, media_type="text/xml")
+
+        @scratch.post("/api/_454_xml_params_case")
+        def ep_xml_params_case():
+            return Response(xhtml_doc, media_type="APPLICATION/XML; charset=utf-8")
+
+        @scratch.post("/api/_454_svg_params_case")
+        def ep_svg_params_case():
+            return Response(svg_doc, media_type="Image/SVG+XML; charset=UTF-8")
+
+        @scratch.post("/api/_454_atom_xml")
+        def ep_atom_xml():
+            return Response(xhtml_doc, media_type="application/atom+xml")
+
+        @scratch.post("/api/_454_hdr_xml")
+        def ep_hdr_xml():
+            return Response(xhtml_doc, headers={"Content-Type": "application/xml; charset=utf-8"})
+
+        @scratch.post("/api/_454_hdr_svg")
+        def ep_hdr_svg():
+            return Response(svg_doc, headers={"content-type": "image/svg+xml"})
+
+        @scratch.post("/api/_454_jsonresp_xml_mt")
+        def ep_jsonresp_xml_mt():
+            return JSONResponse(xhtml_doc, media_type="application/xml")
+
+        @scratch.post("/api/_454_stream_svg")
+        def ep_stream_svg():
+            return StreamingResponse(iter([svg_doc]), media_type="image/svg+xml")
+
+        @scratch.post("/api/_454_file_svg")
+        def ep_file_svg():
+            return FileResponse(svg_file, media_type="image/svg+xml")
+
+        @scratch.post("/api/_454_http_exc_xml")
+        def ep_http_exc_xml():
+            raise HTTPException(200, xhtml_doc, headers={"content-type": "application/xml"})
+
+        @scratch.post("/api/_454_prebuilt_svg")
+        def ep_prebuilt_svg():
+            return prebuilt_svg
+
+        @scratch.post("/api/_454_partial_xml")
+        def ep_partial_xml():
+            return partial_xml(xhtml_doc)
+
+        @scratch.post("/api/_454_dynamic_xml")
+        def ep_dynamic_xml(as_xml: bool = True):
+            mt = "application/xml" if as_xml else "application/json"
+            return Response(xhtml_doc, media_type=mt)
+
+        @scratch.post("/api/_454_openapi_xml", responses={200: {"content": {"application/xml": {}}}})
+        def ep_openapi_xml():
+            return {"ok": True}
+
+        @scratch.post("/api/_454_openapi_svg", responses={200: {"content": {"image/svg+xml": {}}}})
+        def ep_openapi_svg():
+            return {"ok": True}
+
+        @scratch.post("/api/_454_response_cls_xml", response_class=_FictionalXmlResponse)
+        def ep_response_cls_xml():
+            return xhtml_doc
+
+        bad_paths = (
+            "/api/_454_app_xml",
+            "/api/_454_svg_xml",
+            "/api/_454_text_xml",
+            "/api/_454_xml_params_case",
+            "/api/_454_svg_params_case",
+            "/api/_454_atom_xml",
+            "/api/_454_hdr_xml",
+            "/api/_454_hdr_svg",
+            "/api/_454_jsonresp_xml_mt",
+            "/api/_454_stream_svg",
+            "/api/_454_file_svg",
+            "/api/_454_http_exc_xml",
+            "/api/_454_prebuilt_svg",
+            "/api/_454_partial_xml",
+            "/api/_454_dynamic_xml",
+            "/api/_454_openapi_xml",
+            "/api/_454_openapi_svg",
+            "/api/_454_response_cls_xml",
+        )
+
+        safe_scratch = FastAPI()
+
+        @safe_scratch.post("/api/_454_safe_dict")
+        def ep_safe_dict():
+            return {"ok": True}
+
+        @safe_scratch.post("/api/_454_safe_json_mt")
+        def ep_safe_json_mt():
+            return Response('{"ok": true}', media_type="application/json; charset=utf-8")
+
+        @safe_scratch.post("/api/_454_safe_problem_json")
+        def ep_safe_problem_json():
+            return Response('{"ok": true}', media_type="application/problem+json")
+
+        @safe_scratch.post("/api/_454_safe_xml_plus_json")
+        def ep_safe_xml_plus_json():
+            return Response('{"ok": true}', media_type="application/xml+json")
+
+        @safe_scratch.post("/api/_454_safe_png")
+        def ep_safe_png():
+            return Response(b"\x89PNG\r\n\x1a\n", media_type="image/png")
+
+        @safe_scratch.post("/api/_454_safe_hdr_json")
+        def ep_safe_hdr_json():
+            return Response('{"ok": true}', headers={"content-type": "application/json"}, media_type="application/json")
+
+        safe_paths = (
+            "/api/_454_safe_dict",
+            "/api/_454_safe_json_mt",
+            "/api/_454_safe_problem_json",
+            "/api/_454_safe_xml_plus_json",
+            "/api/_454_safe_png",
+            "/api/_454_safe_hdr_json",
+        )
+
+        target_app = _enrolled_census_app(api.app)
+        with _restored_routes(target_app):
+            for r in scratch.router.routes[-len(bad_paths):]:
+                _insert_before_catchall(target_app, r)
+            for r in safe_scratch.router.routes[-len(safe_paths):]:
+                _insert_before_catchall(target_app, r)
+            obs_454, viol_454 = html_route_inventory(target_app)
+
+        for path in bad_paths:
+            with self.subTest(bad_xml_path=path):
+                self.assertIn(("POST", path), obs_454, f"XML/SVG route escaped observed_html: {path}")
+                self.assertTrue(
+                    any(f"unlisted declared HTML route POST {path}" in v for v in viol_454),
+                    f"XML/SVG route escaped census violations: {path} not in {viol_454}",
+                )
+
+        for path in safe_paths:
+            with self.subTest(safe_path=path):
+                self.assertNotIn(("POST", path), obs_454, f"Safe route false-positived in observed_html: {path}")
+                self.assertFalse(
+                    any(path in v for v in viol_454),
+                    f"Safe route false-positived in violations: {path} in {viol_454}",
+                )
+
+        # 3. Built console-assets mount refuses XML/SVG files alongside HTML while allowing JS/CSS.
+        assets_dist = tmp_dir / "dist"
+        (assets_dist / "assets").mkdir(parents=True)
+        (assets_dist / "index.html").write_text(FIXTURE_SPA_INDEX, encoding="utf-8")
+        (assets_dist / "assets" / "fictional.js").write_text("// ok\n", encoding="utf-8")
+        (assets_dist / "assets" / "fictional.css").write_text("body {}\n", encoding="utf-8")
+        (assets_dist / "assets" / "fictional-page.svg").write_text(svg_doc, encoding="utf-8")
+        (assets_dist / "assets" / "fictional-page.xml").write_text(xhtml_doc, encoding="utf-8")
+
+        assets_app = FastAPI(openapi_url=None)
+        assets_app.router.routes.extend(campus_routes())
+        api.mount_console(assets_app, assets_dist)
+        _, viol_assets = html_route_inventory(assets_app)
+        self.assertTrue(
+            any("fictional-page.svg" in v for v in viol_assets),
+            f"SVG file inside /assets mount escaped census: {viol_assets}",
+        )
+        self.assertTrue(
+            any("fictional-page.xml" in v for v in viol_assets),
+            f"XML file inside /assets mount escaped census: {viol_assets}",
+        )
+        self.assertFalse(
+            any("fictional.js" in v or "fictional.css" in v for v in viol_assets),
+            f"JS/CSS asset false-positived in /assets mount: {viol_assets}",
+        )
 
 
 _FP_LOG = logging.getLogger("fictional.route_census.fp")
