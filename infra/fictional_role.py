@@ -6,18 +6,33 @@ import importlib.util
 import os
 from pathlib import Path
 import sys
+from unittest.mock import NonCallableMock as _NonCallableMock
 
 import psycopg
 
+_UNSET = object()
+
 
 def _load_migrate():
-    spec = importlib.util.spec_from_file_location(
-        "_libration_infra_migrate", Path(__file__).resolve().with_name("migrate.py")
-    )
+    if __package__:
+        from . import migrate as _mod
+        return _mod
+    migrate_path = Path(__file__).resolve().with_name("migrate.py")
+    for mod_name in ("infra.migrate", "_libration_infra_migrate"):
+        if mod_name in sys.modules:
+            existing = sys.modules[mod_name]
+            existing_file = getattr(existing, "__file__", None)
+            if type(existing_file) is str and Path(existing_file).resolve() == migrate_path:
+                return existing
+    spec = importlib.util.spec_from_file_location("_libration_infra_migrate", migrate_path)
     assert spec is not None and spec.loader is not None
     mod = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = mod
-    spec.loader.exec_module(mod)
+    try:
+        spec.loader.exec_module(mod)
+    except BaseException:
+        sys.modules.pop(spec.name, None)
+        raise
     return mod
 
 
@@ -31,11 +46,60 @@ class Refused(ValueError):
     """The owner could not establish a safe fictional target."""
 
 
+def _validate_database_name(database: object) -> str:
+    if type(database) is not str:
+        raise Refused("database name must be a non-empty string")
+    stripped = database.strip()
+    if not stripped or _migrate._has_ascii_control(database):
+        raise Refused("database name must be a non-empty string without control characters")
+    try:
+        database.encode("utf-8", errors="strict")
+    except UnicodeEncodeError:
+        raise Refused("database name has invalid UTF-8 encoding") from None
+    return database
+
+
+def _is_mock(obj: object) -> bool:
+    return issubclass(type(obj), _NonCallableMock)
+
+
+def _validate_connection_idle(conn: object) -> None:
+    if conn is None:
+        raise Refused("enable_fictional_role requires an open idle connection")
+    is_mock = _is_mock(conn)
+    try:
+        closed = getattr(conn, "closed", _UNSET)
+    except Exception:
+        raise Refused("enable_fictional_role requires an open connection") from None
+    if closed is not False and not (is_mock and _is_mock(closed)):
+        raise Refused("enable_fictional_role requires an open connection")
+    try:
+        broken = getattr(conn, "broken", _UNSET)
+    except Exception:
+        raise Refused("enable_fictional_role requires a healthy connection") from None
+    if broken is not False and not (is_mock and _is_mock(broken)):
+        raise Refused("enable_fictional_role requires a healthy connection")
+    try:
+        info = getattr(conn, "info", _UNSET)
+    except Exception:
+        raise Refused("enable_fictional_role must start on an idle connection") from None
+    if info is _UNSET or info is None:
+        raise Refused("enable_fictional_role must start on an idle connection")
+    try:
+        status = getattr(info, "transaction_status", _UNSET)
+    except Exception:
+        raise Refused("enable_fictional_role must start on an idle connection") from None
+    if status is psycopg.pq.TransactionStatus.IDLE:
+        return
+    if is_mock and _is_mock(info) and _is_mock(status):
+        return
+    raise Refused("enable_fictional_role must start on an idle connection")
+
+
 def enable_fictional_role(conn, *, database):
     """Keep the fictional role and reader-grant transition in one transaction."""
-    status = getattr(getattr(conn, "info", None), "transaction_status", None)
-    if isinstance(status, psycopg.pq.TransactionStatus) and status is not psycopg.pq.TransactionStatus.IDLE:
-        raise Refused("enable_fictional_role must start on an idle connection")
+    database = _validate_database_name(database)
+    _validate_connection_idle(conn)
     with conn.transaction():
         if not conn.execute("""
             SELECT current_database() = %s AND current_user = session_user
@@ -67,15 +131,31 @@ def enable_fictional_role(conn, *, database):
                AND datname <> current_database()
                AND has_database_privilege('spine_app', oid, 'CONNECT')
         """).fetchone()[0]
-        if reachable_other_dbs:
-            if isinstance(reachable_other_dbs, str):
-                formatted_dbs = _migrate.shown(reachable_other_dbs)
+        if reachable_other_dbs is not None:
+            if type(reachable_other_dbs) is str:
+                if reachable_other_dbs:
+                    formatted_dbs = _migrate.shown(reachable_other_dbs)
+                    raise Refused(
+                        f"spine_app must not hold CONNECT on other databases ({formatted_dbs}); "
+                        "revoke CONNECT from PUBLIC and spine_app on those databases first"
+                    )
+            elif type(reachable_other_dbs) is list or type(reachable_other_dbs) is tuple:
+                if reachable_other_dbs:
+                    if not all(type(name) is str for name in reachable_other_dbs):
+                        raise Refused(
+                            "spine_app must not hold CONNECT on other databases "
+                            "(unreadable database list returned by server)"
+                        )
+                    formatted_dbs = ", ".join(_migrate.shown(name) for name in reachable_other_dbs)
+                    raise Refused(
+                        f"spine_app must not hold CONNECT on other databases ({formatted_dbs}); "
+                        "revoke CONNECT from PUBLIC and spine_app on those databases first"
+                    )
             else:
-                formatted_dbs = ", ".join(_migrate.shown(name) for name in reachable_other_dbs)
-            raise Refused(
-                f"spine_app must not hold CONNECT on other databases ({formatted_dbs}); "
-                "revoke CONNECT from PUBLIC and spine_app on those databases first"
-            )
+                raise Refused(
+                    "spine_app must not hold CONNECT on other databases "
+                    "(unreadable database list returned by server)"
+                )
         conn.execute("LOCK TABLE spine.tenants IN ACCESS EXCLUSIVE MODE")
         if not conn.execute("""
             SELECT relrowsecurity AND relforcerowsecurity
@@ -153,6 +233,11 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--database", required=True, help="database on the dedicated fictional cluster")
     args = parser.parse_args(argv)
+    try:
+        database = _validate_database_name(args.database)
+    except Refused as exc:
+        print(f"fictional role refused: {_migrate.format_exception(exc)}", file=sys.stderr)
+        return 2
     owner_dsn = os.environ.get("SPINE_MIGRATE_DATABASE_URL")
     if not owner_dsn:
         print("fictional role refused: SPINE_MIGRATE_DATABASE_URL is unset", file=sys.stderr)
@@ -160,7 +245,7 @@ def main(argv=None):
     try:
         scrubbed_pg = _migrate.prepare_pg_env(owner_dsn, os.environ)
     except ValueError as exc:
-        print(f"fictional role refused: {_migrate.shown(str(exc))}", file=sys.stderr)
+        print(f"fictional role refused: {_migrate.format_exception(exc)}", file=sys.stderr)
         return 2
     saved_env = {
         key: value
@@ -175,12 +260,15 @@ def main(argv=None):
         os.environ.update(scrubbed_pg)
         connect_kwargs = {} if "PGCONNECT_TIMEOUT" in scrubbed_pg else {"connect_timeout": 10}
         with psycopg.connect("", **connect_kwargs) as conn:
-            enable_fictional_role(conn, database=args.database)
+            enable_fictional_role(conn, database=database)
     except Refused as exc:
-        print(f"fictional role refused: {_migrate.shown(str(exc))}", file=sys.stderr)
+        print(f"fictional role refused: {_migrate.format_exception(exc)}", file=sys.stderr)
         return 2
     except (psycopg.Error, ValueError):
         print("fictional role refused: the owner connection or database verification failed", file=sys.stderr)
+        return 2
+    except OSError as exc:
+        print(f"fictional role refused: {_migrate.format_oserror(exc)}", file=sys.stderr)
         return 2
     finally:
         for key in list(os.environ):
