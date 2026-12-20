@@ -139,7 +139,7 @@ class SixTableTriggersOfflineContract(unittest.TestCase):
         captured = infra_migrate.capture(REPO / "db" / "migrations")
         versions = [m.version for m in captured]
         self.assertIn("0162", versions)
-        self.assertEqual(versions[-1], "0162")
+        self.assertGreaterEqual(versions[-1], "0162")
 
     def test_sql_lint_and_six_table_trigger_declarations(self):
         raw = MIGRATION_SQL.read_text(encoding="utf-8")

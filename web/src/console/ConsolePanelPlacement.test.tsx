@@ -146,6 +146,7 @@ const CONSOLE_READS = [
     active: false, campus_wide_active: false, automation_suspended: false, episodes: [],
     this_seat: { posture_scope: 'campus_wide', may_activate_campus_wide: true, allowed_zones: [] },
   }),
+  answer('/api/console/beat-alarm', { page_id: null, raised_at: null, delivery: null, seat_ref: null, hold_scope: null, acknowledged_by: null, acknowledged_at: null, observer_looked_at: null }),
   answer('/api/console/escalations', { escalations: [] }),
   answer(QUARANTINE_READ, { quarantined: [] }),
   answer('/api/console/queue', { rows: [], total: 0, assist_banner: null,

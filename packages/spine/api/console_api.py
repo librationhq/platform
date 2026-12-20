@@ -202,7 +202,8 @@ further down.
 `/quarantine`, `/cards/{id}/export`, `/cards/{id}/ledger` since the
 reporter-shield ruling of 2026-08-27, `/stale`, born gated with its acting
 sibling, `/dispatch` since 2026-08-29, born gated with its three acts, and
-`/cards/{id}/holds` since 2026-08-30, born gated with its two;
+`/cards/{id}/holds` since 2026-08-30, born gated with its two, and
+`/beat-alarm` since 0163, born gated (it names a seat and who answered);
 `console/escalation_read.py` records them beside those that ~~stay open under
 the declared T0 posture~~ stayed open until ruling 213; since #534 the
 send-posture and notices reads here, and the queue and evidence reads in
@@ -256,7 +257,8 @@ from packages.spine.console.ledger import (
     AsRecordedLedger, CardLedger, read_ledger, read_ledger_as_recorded)
 from packages.spine.console.notice_read import CardNotices, read_notices
 from packages.spine.console.posture import (
-    SendPosture, SeriousEventPosture, authorized_serious_event_scopes,
+    BeatAlarm, SendPosture, SeriousEventPosture,
+    authorized_serious_event_scopes, read_beat_alarm,
     read_send_posture, read_serious_event_posture)
 from packages.spine.console.quarantine_read import (
     OpenQuarantine, read_quarantine)
@@ -753,6 +755,21 @@ def console_health(
                          provider_breaker_open=breaker,
                          spend_ceiling_reached=over,
                          spend_this_month_usd=spent, mind=mind)
+
+
+@router.get("/beat-alarm", response_model=BeatAlarm)
+def console_beat_alarm(
+    operator: WitnessedOperator = Depends(require_operator),
+) -> BeatAlarm:
+    """The rail's stopped-beat alarm (0163): the standing `stopped_beat` page,
+    how far its delivery got, who answered it, and when the beat observer
+    last looked. Facts the observer and the page lane wrote; this route
+    decides no staleness. Gated, because it names a seat and the human who
+    acknowledged."""
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
+        return read_beat_alarm(conn, tenant_id=tenant_id)
 
 
 @router.get("/escalations", response_model=OpenEscalations)
