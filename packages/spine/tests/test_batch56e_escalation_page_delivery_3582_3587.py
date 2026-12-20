@@ -1968,6 +1968,100 @@ class PR3709SideKickBlockCuresTest(unittest.TestCase):
                 with self.assertRaises(escalation._IsolationError):
                     escalation._require_read_committed(cur, default_only=False)
 
+    def test_p2_fec_mutant_killer_witnesses(self):
+        # 1. fec_pd_M08: default_only=False still checks SHOW transaction_isolation even when conn.isolation_level == READ_COMMITTED
+        cur_rr = _ScriptedCursor(
+            lambda sql, _p: ("repeatable read",) if sql == "SHOW transaction_isolation" else None
+        )
+        with self.assertRaises(RuntimeError):
+            page_delivery._require_read_committed(
+                cur_rr,
+                conn=SimpleNamespace(isolation_level=psycopg.IsolationLevel.READ_COMMITTED),
+                default_only=False,
+            )
+
+        # 2. fec_pd_M09: default_only=True with explicit IsolationLevel.READ_COMMITTED succeeds even if server default is repeatable read
+        cur_def_rr = _ScriptedCursor(
+            lambda sql, _p: ("repeatable read",) if sql == "SHOW default_transaction_isolation" else None
+        )
+        page_delivery._require_read_committed(
+            cur_def_rr,
+            conn=SimpleNamespace(isolation_level=psycopg.IsolationLevel.READ_COMMITTED),
+            default_only=True,
+        )
+
+        # 3. fec_pd_M02: non-mock conn with MagicMock isolation_level fails closed
+        cur_rc = _ScriptedCursor(
+            lambda sql, _p: ("read committed",) if "transaction_isolation" in sql else None
+        )
+        with self.assertRaises(RuntimeError):
+            page_delivery._require_read_committed(
+                cur_rc,
+                conn=SimpleNamespace(isolation_level=mock.MagicMock()),
+                default_only=False,
+            )
+
+        # 4. fec_pd_M06: conn=None resolves cur.connection and rejects REPEATABLE_READ
+        cur_with_rr_conn = _ScriptedCursor(
+            lambda sql, _p: ("read committed",) if "transaction_isolation" in sql else None,
+            conn=SimpleNamespace(isolation_level=psycopg.IsolationLevel.REPEATABLE_READ),
+        )
+        with self.assertRaises(RuntimeError):
+            page_delivery._require_read_committed(cur_with_rr_conn)
+
+        # 5. fec_pd_M07: conn=None rejects cur.connection StealthDesc
+        stealth_cur_cls = type("_StealthConnCur", (_ScriptedCursor,), {"connection": _StealthDesc()})
+        cur_stealth_conn = stealth_cur_cls(
+            lambda sql, _p: ("read committed",) if "transaction_isolation" in sql else None
+        )
+        with self.assertRaises(RuntimeError):
+            page_delivery._require_read_committed(cur_stealth_conn)
+
+        # 6. fec_pd_M10: MagicMock cur with non-mock conn fails closed on mock row
+        with self.assertRaises(RuntimeError):
+            page_delivery._require_read_committed(
+                mock.MagicMock(),
+                conn=SimpleNamespace(isolation_level=None),
+            )
+
+        # 7. fec_pd_M13 & fec_pd_M15: non-mock cur returning None, MagicMock(), (MagicMock(),)
+        for label, bad_row in (
+            ("none_row", None),
+            ("mock_row", mock.MagicMock()),
+            ("tuple_mock_iso", (mock.MagicMock(),)),
+        ):
+            with self.subTest(bad_rc_row=label):
+                cur_bad = _ScriptedCursor(
+                    lambda sql, _p, r=bad_row: r if "transaction_isolation" in sql else None
+                )
+                with self.assertRaises(RuntimeError):
+                    page_delivery._require_read_committed(cur_bad, default_only=False)
+
+        # 8. fec_pd_M16: non-mock cur returning (_StrSub("read committed"),) fails closed
+        cur_str_sub = _ScriptedCursor(
+            lambda sql, _p: (_StrSub("read committed"),) if "transaction_isolation" in sql else None
+        )
+        with self.assertRaises(RuntimeError):
+            page_delivery._require_read_committed(cur_str_sub, default_only=False)
+
+        # 9. fec_esc_M2: exact list ["repeatable read"] accepted by escalation._read_snapshot (and page_delivery._read_snapshot)
+        for mod_name, mod in (("escalation", escalation), ("page_delivery", page_delivery)):
+            with self.subTest(module=mod_name, exact_list="repeatable read"):
+                conn_list = _ScriptedConn(
+                    lambda sql, _p: ["repeatable read"] if sql == "SHOW transaction_isolation" else None,
+                    autocommit=False,
+                    tx_status=TransactionStatus.INTRANS,
+                )
+                with mod._read_snapshot(conn_list):
+                    pass
+
+        # 10. fec_esc_M4: escalation._require_read_committed with empty tuple () raises _IsolationError (not IndexError)
+        cur_empty = _ScriptedCursor(
+            lambda sql, _p: () if sql == "SHOW transaction_isolation" else None
+        )
+        with self.assertRaises(escalation._IsolationError):
+            escalation._require_read_committed(cur_empty, default_only=False)
+
 
 if __name__ == "__main__":
     unittest.main()
