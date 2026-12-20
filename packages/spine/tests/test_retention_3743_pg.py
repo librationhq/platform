@@ -31,7 +31,7 @@ Covers on real PostgreSQL 18 with migration `0167_retention_policy_proposals.sql
      - manual clock pause/resume succeeds; worker-managed pause appears
        read-only (`is_worker_pause=True`) and manual HTTP resume fails 409.
 
-Fictional data only (`example.edu`, `+120155501xx`).
+Fictional data only (`example.edu`, `555-01xx`).
 """
 from __future__ import annotations
 

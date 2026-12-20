@@ -383,9 +383,15 @@ describe('Retention panel (issue 3743)', () => {
     expect(postCount).toBe(1)
     expect(screen.queryByRole('button', { name: /Confirm: lift legal hold/i })).toBeNull()
 
-    // Window blur cancels an active hold before HOLD_MS
-    fireEvent.change(reasonInput, { target: { value: 'Blur abort check' } })
-    fireEvent.pointerDown(holdBtn, { button: 0, pointerId: 3, isPrimary: true })
+    // Window blur cancels an active hold before HOLD_MS (re-query live controls after Order-A refresh)
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    const liveReasonInput = screen.getByLabelText(/Why this legal hold is lifted/i)
+    const liveHoldBtn = screen.getByRole('button', { name: /Hold to lift legal hold/i })
+    fireEvent.change(liveReasonInput, { target: { value: 'Blur abort check' } })
+    fireEvent.pointerDown(liveHoldBtn, { button: 0, pointerId: 3, isPrimary: true })
     fireEvent(window, new Event('blur'))
     await act(async () => {
       vi.advanceTimersByTime(HOLD_MS)
@@ -394,7 +400,7 @@ describe('Retention panel (issue 3743)', () => {
     expect(postCount).toBe(1)
 
     // Order-B: short click opens .confirmstep; rapid pointer double-tap (<450ms at same point) is ignored!
-    fireEvent.click(holdBtn, { detail: 1, clientX: 120, clientY: 120 })
+    fireEvent.click(liveHoldBtn, { detail: 1, clientX: 120, clientY: 120 })
     const confirmBtn = screen.getByRole('button', { name: /Confirm: lift legal hold/i })
     fireEvent.click(confirmBtn, { detail: 1, clientX: 125, clientY: 125 })
     expect(postCount).toBe(1)
@@ -409,5 +415,231 @@ describe('Retention panel (issue 3743)', () => {
       await Promise.resolve()
     })
     expect(postCount).toBe(2)
+  })
+
+  it('R2 P0-4 & P1-4: window pointerup/move aborts active hold, sync draftKey bails, right-button pointerup does not abort', async () => {
+    let postCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      if ((init?.method ?? 'GET') === 'POST') {
+        postCount += 1
+        return jsonResponse({ hold_id: HOLD_1 })
+      }
+      return jsonResponse(sampleListing())
+    })
+
+    renderRetention(SEAT_SHIELD)
+    await screen.findByRole('region', { name: 'Retention and legal holds' })
+    const reasonInput = screen.getByLabelText(/Why this legal hold is lifted/i)
+    fireEvent.change(reasonInput, { target: { value: 'Window abort check' } })
+    const holdBtn = screen.getByRole('button', { name: /Hold to lift legal hold/i })
+
+    vi.spyOn(holdBtn, 'getBoundingClientRect').mockReturnValue({
+      left: 100, top: 100, right: 200, bottom: 140, width: 100, height: 40, x: 100, y: 100, toJSON: () => ({}),
+    })
+
+    vi.useFakeTimers()
+
+    // P0-4a: window pointerup outside button aborts active 900ms hold
+    fireEvent.pointerDown(holdBtn, { button: 0, pointerType: 'mouse', pointerId: 10, isPrimary: true, clientX: 150, clientY: 120 })
+    fireEvent(window, new MouseEvent('pointerup', { bubbles: true, button: 0, clientX: 10, clientY: 10 }))
+    await act(async () => {
+      vi.advanceTimersByTime(HOLD_MS)
+      await Promise.resolve()
+    })
+    expect(postCount).toBe(0)
+
+    // P0-4b: window pointermove outside button rect aborts active 900ms hold
+    fireEvent.pointerDown(holdBtn, { button: 0, pointerType: 'mouse', pointerId: 11, isPrimary: true, clientX: 150, clientY: 120 })
+    fireEvent(window, new MouseEvent('pointermove', { bubbles: true, clientX: 400, clientY: 400 }))
+    await act(async () => {
+      vi.advanceTimersByTime(HOLD_MS)
+      await Promise.resolve()
+    })
+    expect(postCount).toBe(0)
+
+    // P1-4: right-button mouse pointerup (button: 2) during left-button hold (button: 0) does NOT abort hold
+    fireEvent.pointerDown(holdBtn, { button: 0, pointerType: 'mouse', pointerId: 12, isPrimary: true, clientX: 150, clientY: 120 })
+    fireEvent.pointerUp(holdBtn, { button: 2, pointerType: 'mouse', pointerId: 12, isPrimary: true, clientX: 150, clientY: 120 })
+    await act(async () => {
+      vi.advanceTimersByTime(HOLD_MS)
+      await Promise.resolve()
+    })
+    expect(postCount).toBe(1)
+  })
+
+  it('R2 P0-5 & P1-3: confirmstep blocks 2nd & 3rd stationary taps, blocks (0,0) pointer tap, survives non-Node blur', async () => {
+    let postCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      if ((init?.method ?? 'GET') === 'POST') {
+        postCount += 1
+        return jsonResponse({ hold_id: HOLD_1 })
+      }
+      return jsonResponse(sampleListing())
+    })
+
+    renderRetention(SEAT_SHIELD)
+    await screen.findByRole('region', { name: 'Retention and legal holds' })
+    const reasonInput = screen.getByLabelText(/Why this legal hold is lifted/i)
+    fireEvent.change(reasonInput, { target: { value: 'Confirmstep multi-tap guard' } })
+    const holdBtn = screen.getByRole('button', { name: /Hold to lift legal hold/i })
+
+    vi.useFakeTimers()
+
+    // Open confirmstep via pointer tap at (120, 120)
+    fireEvent.click(holdBtn, { detail: 1, clientX: 120, clientY: 120 })
+    const confirmBtn = screen.getByRole('button', { name: /Confirm: lift legal hold/i })
+    const confirmGroup = confirmBtn.closest('.confirmstep') as HTMLElement
+
+    // P1-3: non-Node EventTarget (window) relatedTarget on blur must not throw
+    const nonNodeBlur = new FocusEvent('focusout', { bubbles: true })
+    Object.defineProperty(nonNodeBlur, 'relatedTarget', { value: window })
+    expect(() => {
+      fireEvent(confirmGroup, nonNodeBlur)
+    }).not.toThrow()
+
+    // Re-open confirmstep at (120, 120)
+    fireEvent.click(holdBtn, { detail: 1, clientX: 120, clientY: 120 })
+    const confirmBtn2 = screen.getByRole('button', { name: /Confirm: lift legal hold/i })
+
+    // Advance past 450ms dwell; 2nd AND 3rd stationary taps at same spot MUST STILL be blocked!
+    await act(async () => {
+      vi.advanceTimersByTime(HOLD_MS)
+      await Promise.resolve()
+    })
+    fireEvent.click(confirmBtn2, { detail: 1, clientX: 122, clientY: 122 })
+    fireEvent.click(confirmBtn2, { detail: 1, clientX: 121, clientY: 121 })
+    expect(postCount).toBe(0)
+
+    // P0-5: pointer tap at (0,0) right after open must NOT bypass dwell guard as bare AT click!
+    fireEvent.click(screen.getByRole('button', { name: /Cancel/i }))
+    fireEvent.click(holdBtn, { detail: 1, clientX: 120, clientY: 120 })
+    const confirmBtn3 = screen.getByRole('button', { name: /Confirm: lift legal hold/i })
+    fireEvent.pointerDown(confirmBtn3, { button: 0, pointerType: 'touch', pointerId: 21, isPrimary: true, clientX: 0, clientY: 0 })
+    fireEvent.pointerUp(confirmBtn3, { button: 0, pointerType: 'touch', pointerId: 21, isPrimary: true, clientX: 0, clientY: 0 })
+    fireEvent.click(confirmBtn3, { detail: 1, clientX: 0, clientY: 0 })
+    expect(postCount).toBe(0)
+
+    // After dwell + distinct pointer position >24px away, Confirm commits cleanly
+    await act(async () => {
+      vi.advanceTimersByTime(HOLD_MS)
+      await Promise.resolve()
+    })
+    fireEvent.pointerDown(confirmBtn3, { button: 0, pointerType: 'mouse', pointerId: 22, isPrimary: true, clientX: 250, clientY: 250 })
+    fireEvent.pointerUp(confirmBtn3, { button: 0, pointerType: 'mouse', pointerId: 22, isPrimary: true, clientX: 250, clientY: 250 })
+    fireEvent.click(confirmBtn3, { detail: 1, clientX: 250, clientY: 250 })
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(postCount).toBe(1)
+  })
+
+  it('R2 P0-6 & P1-6: hides false calm and disables stale buttons while follow-up GET is in flight, refreshes on 409, and persists refusal across unmount', async () => {
+    let getCalls = 0
+    let resolveFollowUpGet!: (r: Response) => void
+    let resolveRefusalPost!: (r: Response) => void
+    let mode: 'success-hold-get' | 'conflict-409' | 'unmount-409' = 'success-hold-get'
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+      if ((init?.method ?? 'GET') === 'POST') {
+        if (mode === 'conflict-409') {
+          return Promise.resolve(jsonResponse({ detail: 'conflict' }, 409))
+        }
+        if (mode === 'unmount-409') {
+          return new Promise<Response>((res) => { resolveRefusalPost = res })
+        }
+        return Promise.resolve(jsonResponse({ ok: true }))
+      }
+      getCalls += 1
+      if (getCalls === 1) {
+        return Promise.resolve(jsonResponse(sampleListing({ active_policy: null })))
+      }
+      if (mode === 'success-hold-get' && getCalls === 2) {
+        return new Promise<Response>((res) => { resolveFollowUpGet = res })
+      }
+      return Promise.resolve(jsonResponse(sampleListing()))
+    })
+
+    const { rerender } = render(
+      <SeatMemoryScope>
+        <Scoped seat={SEAT_SHIELD} show />
+      </SeatMemoryScope>,
+    )
+    await screen.findByText(/No active retention schedule established yet/i)
+
+    // P0-6: co-sign succeeds, follow-up GET is pending -> NO false calm & stale buttons disabled!
+    fireEvent.change(screen.getByLabelText(/Why you co-sign this proposal/i), {
+      target: { value: 'Approving first schedule' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /Hold to co-sign/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Confirm: co-sign/i }))
+    await waitFor(() => expect(getCalls).toBe(2))
+    expect(screen.queryByText(/No active retention schedule established yet/i)).toBeNull()
+    expect(screen.queryByRole('button', { name: /Hold to co-sign/i })).toBeNull()
+
+    await act(async () => {
+      resolveFollowUpGet(jsonResponse(sampleListing()))
+      await Promise.resolve()
+    })
+    await screen.findByRole('button', { name: /Refresh/i })
+
+    // P1-6a: 409 conflict automatically triggers follow-up GET
+    mode = 'conflict-409'
+    const getsBefore409 = getCalls
+    fireEvent.change(screen.getByLabelText(/Why this legal hold is lifted/i), {
+      target: { value: 'Stale lift conflict' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /Hold to lift legal hold/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Confirm: lift legal hold/i }))
+    await waitFor(() => expect(getCalls).toBeGreaterThan(getsBefore409))
+
+    // P1-6b: 409 settling while unmounted persists refusal into SeatMemoryScope for remount!
+    mode = 'unmount-409'
+    fireEvent.change(screen.getByLabelText(/Why this legal hold is lifted/i), {
+      target: { value: 'Unmount refusal check' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /Hold to lift legal hold/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Confirm: lift legal hold/i }))
+    rerender(
+      <SeatMemoryScope>
+        <Scoped seat={SEAT_SHIELD} show={false} />
+      </SeatMemoryScope>,
+    )
+    await act(async () => {
+      resolveRefusalPost(jsonResponse({ detail: 'conflict' }, 409))
+      await Promise.resolve()
+    })
+    mode = 'conflict-409'
+    rerender(
+      <SeatMemoryScope>
+        <Scoped seat={SEAT_SHIELD} show />
+      </SeatMemoryScope>,
+    )
+    await screen.findByText(/conflicts with the current state/i)
+  })
+
+  it('R2 P1-5: fails closed on malformed GET payloads (missing scope.card_id, non-integer retention_seconds, unredacted person without person_ref)', async () => {
+    const malformedPayloads = [
+      sampleListing({
+        legal_holds: [
+          { hold_id: HOLD_1, scope: { kind: 'card' } as unknown as { kind: 'card'; card_id: string }, placed_by: 'shield-officer', placed_at: '2026-12-15T09:00:00+00:00', lifted_at: null },
+        ],
+      }),
+      sampleListing({
+        active_policy: { ...sampleListing().active_policy!, retention_seconds: 12.5 },
+      }),
+      sampleListing({
+        legal_holds: [
+          { hold_id: HOLD_1, scope: { kind: 'person', person_ref_redacted: false }, placed_by: 'shield-officer', placed_at: '2026-12-15T09:00:00+00:00', lifted_at: null },
+        ],
+      }),
+    ]
+    for (const payload of malformedPayloads) {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(jsonResponse(payload))
+      const { unmount } = renderRetention(SEAT_SHIELD)
+      await screen.findByText(/could not be read/i)
+      expect(screen.queryByText(/undefined/i)).toBeNull()
+      unmount()
+      vi.restoreAllMocks()
+    }
   })
 })

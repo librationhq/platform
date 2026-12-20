@@ -26,7 +26,7 @@ Covers:
      - `GET /api/console/retention` calls `access.seal(...)` with zero PII;
      - clean status mapping: 403, flat 404, 409, 422.
 
-Fictional data only (`example.edu`, `+120155501xx`).
+Fictional data only (`example.edu`, `555-01xx`).
 """
 from __future__ import annotations
 
@@ -924,6 +924,205 @@ class RetentionHttpApiTest(unittest.TestCase):
             self.assertEqual(r7.status_code, 200, r7.text)
             r8 = client.post(f"/api/console/retention/clocks/{CLOCK_1}/resume", json={"reason": "Audit complete", "pause_id": PAUSE_1})
             self.assertEqual(r8.status_code, 200, r8.text)
+
+
+class RetentionR2HardeningTest(unittest.TestCase):
+    """Fail-first witnesses for R2 brutal-attacker findings P0-2..3, P1-1..2, P2-1..2."""
+
+    def setUp(self):
+        self.env = mock.patch.dict(
+            os.environ,
+            {
+                "SPINE_TENANT_ID": T1,
+                "SPINE_DATABASE_URL": "postgresql://fictional/db",
+                "SPINE_SESSION_SECRET": "fictional-test-secret",
+            },
+        )
+        self.env.start()
+        self.addCleanup(self.env.stop)
+
+    def test_r2_p0_2_and_p0_3_list_legal_holds_implicated_shield_world0_oracle_and_redaction(self):
+        # Case A (P0-2): Implicated designated shield seat on a person hold whose ONLY
+        # covered card is CARD_HIDDEN (not placed by shield seat) -> MUST be omitted!
+        holds_hidden_only = [
+            (HOLD_1, {"kind": "person", "person_ref": "target-a@example.edu"}, "dean-rivera", T0, None),
+        ]
+        conn_shield_impl = _ScriptedConn([
+            (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
+            (lambda sql, _p: "FROM spine.operators o" in sql, [(True, OP_SHIELD)]),
+            (lambda sql, _p: "current_setting('app.reader_seat'" in sql, [("", "", "", "")]),
+            (
+                lambda sql, _p: "FROM spine.operator_roles r" in sql and "shield_officer" in sql,
+                [(OP_SHIELD, "shield-officer")],
+            ),
+            (lambda sql, _p: "FROM spine.legal_holds" in sql, holds_hidden_only),
+            (lambda sql, _p: "FROM spine.reports" in sql and "reporter_ref" in sql, [(CARD_HIDDEN,)]),
+            (
+                lambda sql, _p: "FROM spine.cards c" in sql and "implicated_refs" in sql,
+                [(CARD_HIDDEN, ["shield-officer"])],
+            ),
+            (
+                lambda sql, _p: "SELECT operator_id, handle FROM spine.operators" in sql,
+                [(OP_DEAN, "dean-rivera"), (OP_SHIELD, "shield-officer")],
+            ),
+        ])
+        with mock.patch("packages.spine.retention.holds_role", return_value=True):
+            out_impl = retention.list_legal_holds(
+                conn_shield_impl,
+                tenant_id=T1,
+                viewer_ref="shield-officer",
+                viewer_operator_id=OP_SHIELD,
+            )
+        self.assertEqual(out_impl, [], "P0-2: implicated shield seat must not see all-hidden person hold")
+
+        # Case B (P0-3 World-0 vs World-1 oracle): A person hold with ZERO cards (World 0)
+        # placed by another seat must ALSO be omitted, indistinguishable from World 1!
+        conn_world0 = _ScriptedConn([
+            (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
+            (lambda sql, _p: "FROM spine.operators o" in sql, [(True, OP_DEAN)]),
+            (lambda sql, _p: "current_setting('app.reader_seat'" in sql, [("", "", "", "")]),
+            (
+                lambda sql, _p: "FROM spine.operator_roles r" in sql and "shield_officer" in sql,
+                [(OP_SHIELD, "shield-officer")],
+            ),
+            (
+                lambda sql, _p: "FROM spine.legal_holds" in sql,
+                [(HOLD_1, {"kind": "person", "person_ref": "target-0@example.edu"}, "shield-officer", T0, None)],
+            ),
+            (lambda sql, _p: "FROM spine.reports" in sql and "reporter_ref" in sql, []),
+            (
+                lambda sql, _p: "SELECT operator_id, handle FROM spine.operators" in sql,
+                [(OP_DEAN, "dean-rivera"), (OP_SHIELD, "shield-officer")],
+            ),
+        ])
+        with mock.patch("packages.spine.retention.holds_role", return_value=True):
+            out_w0 = retention.list_legal_holds(
+                conn_world0,
+                tenant_id=T1,
+                viewer_ref="dean-rivera",
+                viewer_operator_id=OP_DEAN,
+            )
+        self.assertEqual(out_w0, [], "P0-3: World-0 zero-card non-self person hold must match World-1 omission")
+
+        # Case C (P0-2 partial visibility): Shield seat sees CARD_1 but is implicated on CARD_HIDDEN
+        # covered by the SAME person hold -> hold is listed, but raw person_ref MUST stay redacted!
+        conn_partial = _ScriptedConn([
+            (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
+            (lambda sql, _p: "FROM spine.operators o" in sql, [(True, OP_SHIELD)]),
+            (lambda sql, _p: "current_setting('app.reader_seat'" in sql, [("", "", "", "")]),
+            (
+                lambda sql, _p: "FROM spine.operator_roles r" in sql and "shield_officer" in sql,
+                [(OP_SHIELD, "shield-officer")],
+            ),
+            (lambda sql, _p: "FROM spine.legal_holds" in sql, holds_hidden_only),
+            (
+                lambda sql, _p: "FROM spine.reports" in sql and "reporter_ref" in sql,
+                [(CARD_1,), (CARD_HIDDEN,)],
+            ),
+            (
+                lambda sql, _p: "FROM spine.cards c" in sql and "implicated_refs" in sql,
+                [(CARD_HIDDEN, ["shield-officer"])],
+            ),
+            (
+                lambda sql, _p: "SELECT operator_id, handle FROM spine.operators" in sql,
+                [(OP_DEAN, "dean-rivera"), (OP_SHIELD, "shield-officer")],
+            ),
+        ])
+        with mock.patch("packages.spine.retention.holds_role", return_value=True):
+            out_partial = retention.list_legal_holds(
+                conn_partial,
+                tenant_id=T1,
+                viewer_ref="shield-officer",
+                viewer_operator_id=OP_SHIELD,
+            )
+        self.assertEqual(len(out_partial), 1)
+        self.assertEqual(
+            out_partial[0]["scope"],
+            {"kind": "person", "person_ref_redacted": True},
+        )
+        self.assertNotIn("target-a@example.edu", json.dumps(out_partial, default=str))
+
+    def test_r2_p1_1_0167_cross_table_proposal_policy_trigger_guards(self):
+        sql = strip_comments(MIG_0167.read_text(encoding="utf-8"))
+        # Proposal approval must verify resulting_policy_id matches proposal parameters + co_signed_by
+        self.assertIn("FROM spine.retention_policies rp", sql)
+        self.assertIn("rp.proposal_id = OLD.proposal_id", sql)
+        self.assertIn("rp.co_signed_by = NEW.co_signed_by", sql)
+        # Policy INSERT with proposal_id must verify referenced proposal exists, state pending/approved,
+        # unexpired, and matches (data_class, policy_ref, retention_seconds, established_by = proposed_by)
+        self.assertIn("BEFORE INSERT OR UPDATE ON spine.retention_policies", sql)
+        self.assertIn("FROM spine.retention_policy_proposals p", sql)
+        self.assertIn("p.state IN ('pending', 'approved')", sql)
+        self.assertIn("NEW.established_at < p.expires_at", sql)
+
+    def test_r2_p1_2_person_scope_rejects_line_separators_and_bidi_override_422(self):
+        client = TestClient(app_mod.app, raise_server_exceptions=False)
+        app_mod.app.dependency_overrides[session_mod.require_operator] = lambda: _make_operator()
+        self.addCleanup(app_mod.app.dependency_overrides.clear)
+        for bad_ref in ("student\u2028line@example.edu", "student\u2029para@example.edu", "student\u202ebidi@example.edu"):
+            with self.subTest(bad_ref=repr(bad_ref)):
+                r = client.post(
+                    "/api/console/retention/legal-holds",
+                    json={"scope": {"kind": "person", "person_ref": bad_ref}, "reason": "Preservation"},
+                )
+                self.assertEqual(r.status_code, 422, f"Expected 422 for {bad_ref!r}, got {r.status_code}")
+
+    def test_r2_p2_1_w63_session_gucs_bind_reader_operator_id(self):
+        from packages.spine.api import retention_api
+
+        conn = _ScriptedConn([
+            (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
+        ])
+        client = TestClient(app_mod.app, raise_server_exceptions=False)
+        app_mod.app.dependency_overrides[session_mod.require_operator] = lambda: _make_operator()
+        self.addCleanup(app_mod.app.dependency_overrides.clear)
+        with (
+            mock.patch.object(retention_api, "_conn", side_effect=lambda: _cm(conn)),
+            mock.patch.object(retention, "retention_seat_capabilities", return_value={"can_manage_policy": True, "can_manage_holds": True}),
+            mock.patch.object(retention, "list_retention_policies", return_value=[]),
+            mock.patch.object(retention, "list_retention_policy_proposals", return_value=[]),
+            mock.patch.object(retention, "list_legal_holds", return_value=[]),
+            mock.patch.object(retention, "list_retention_clocks", return_value=[]),
+            mock.patch.object(access, "seal"),
+        ):
+            r = client.get("/api/console/retention")
+        self.assertEqual(r.status_code, 200, r.text)
+        guc_calls = [sql for sql, _ in conn.all_sql if "set_config('app.tenant_id'" in sql]
+        self.assertTrue(guc_calls)
+        self.assertIn("app.reader_operator_id", guc_calls[0])
+
+    def test_r2_p2_2_list_retention_clocks_filters_card_prefixed_non_report_subject_for_shield(self):
+        conn_clocks = _ScriptedConn([
+            (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
+            (lambda sql, _p: "FROM spine.operators o" in sql, [(True, OP_SHIELD)]),
+            (lambda sql, _p: "current_setting('app.reader_seat'" in sql, [("", "", "", "")]),
+            (
+                lambda sql, _p: "FROM spine.operator_roles r" in sql and "shield_officer" in sql,
+                [(OP_SHIELD, "shield-officer")],
+            ),
+            (
+                lambda sql, _p: "FROM spine.retention_clocks" in sql,
+                [
+                    (CLOCK_1, f"card:{CARD_HIDDEN}", "report_content", "meridian-30d-v1", T0 + timedelta(days=5), "running"),
+                ],
+            ),
+            (
+                lambda sql, _p: "FROM spine.cards c" in sql and "implicated_refs" in sql,
+                [(CARD_HIDDEN, ["shield-officer"])],
+            ),
+            (
+                lambda sql, _p: "SELECT operator_id, handle FROM spine.operators" in sql,
+                [(OP_DEAN, "dean-rivera"), (OP_SHIELD, "shield-officer")],
+            ),
+        ])
+        with mock.patch("packages.spine.retention.holds_role", return_value=True):
+            clocks = retention.list_retention_clocks(
+                conn_clocks,
+                tenant_id=T1,
+                viewer_ref="shield-officer",
+                viewer_operator_id=OP_SHIELD,
+            )
+        self.assertEqual(clocks, [], "P2-2: card:<hidden_uuid> clock must be filtered even for shield seat")
 
 
 @contextmanager

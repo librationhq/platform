@@ -392,6 +392,8 @@ const EXEMPT: Array<[string, (el: Element) => boolean]> = [
   ['the serious-event activate control', (el) => el.closest('.sebox') !== null && el.closest('.seep') === null],
   ['the open appeals failed-read refresh control',
     (el) => el.closest('section.holds[aria-label="Open appeals"]') !== null && el.closest('.esc') === null],
+  ['the retention failed-read refresh control',
+    (el) => el.closest('section.holds[aria-label="Retention and legal holds"]') !== null && el.closest('article') === null],
   ['the assign form', (el) => el.closest('section.dispatch') !== null && el.closest('.esc') === null
     && el.closest('.card') !== null
     && el.closest('.card')!.querySelector('[id="assign-card"]') !== null],

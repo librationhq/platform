@@ -516,6 +516,21 @@ def parse_report_subject_ref(subject_ref: Any) -> str | None:
         return None
 
 
+def parse_card_subject_ref(subject_ref: Any) -> str | None:
+    """Extract canonical card UUID from `'card:<uuid>'`, or None."""
+    if not isinstance(subject_ref, str):
+        return None
+    if not subject_ref.startswith("card:"):
+        return None
+    tail = subject_ref[5:]
+    if not tail or any(ch.isspace() for ch in tail):
+        return None
+    try:
+        return str(uuid.UUID(tail))
+    except (ValueError, AttributeError, TypeError):
+        return None
+
+
 def _merged_pause_span(
     pauses: Sequence[tuple[datetime, datetime | None]],
 ) -> timedelta:
@@ -2179,20 +2194,32 @@ def list_legal_holds(
                     out_scope = dict(valid_scope)
                 elif kind == "person":
                     pcards = person_to_cards.get(valid_scope["person_ref"], [])
-                    if pcards and all(
-                        _canonical_uuid(c, "card_id") in hidden_cards for c in pcards
+                    visible_pcards = [
+                        c
+                        for c in pcards
+                        if _canonical_uuid(c, "card_id") not in hidden_cards
+                    ]
+                    # Enforce World-0 vs World-1 indistinguishability AND zero
+                    # W6-3 bypass for implicated shield seats (R2 P0-2 / P0-3):
+                    # omit any person hold with zero visible cards unless genuine
+                    # self-lift, regardless of `is_shield`.
+                    if not visible_pcards and not _is_genuine_self_lift(
+                        cur,
+                        tenant_id=tid,
+                        placed_by=placed_by,
+                        raw_handle=viewer_ref,
+                        actor=actor,
+                        operator_id=effective_op_id,
+                        session_gucs=session_gucs,
                     ):
-                        if not is_shield and not _is_genuine_self_lift(
-                            cur,
-                            tenant_id=tid,
-                            placed_by=placed_by,
-                            raw_handle=viewer_ref,
-                            actor=actor,
-                            operator_id=effective_op_id,
-                            session_gucs=session_gucs,
-                        ):
-                            continue
-                    if is_shield:
+                        continue
+                    # Never unredact `person_ref` if ANY covered card is hidden
+                    # from this viewer (even a designated shield seat).
+                    has_hidden_pcard = any(
+                        _canonical_uuid(c, "card_id") in hidden_cards
+                        for c in pcards
+                    )
+                    if is_shield and not has_hidden_pcard:
                         out_scope = {
                             "kind": "person",
                             "person_ref": valid_scope["person_ref"],
@@ -2262,15 +2289,19 @@ def list_retention_clocks(
             return []
 
         report_ids: set[str] = set()
-        parsed_clocks: list[tuple[str, str, str | None, str, str, Any, str]] = []
+        direct_card_ids: set[str] = set()
+        parsed_clocks: list[tuple[str, str, str | None, str | None, str, str, Any, str]] = []
         for r in clock_rows:
             clk_id = str(r[0])
             subj = str(r[1])
             rep_id = parse_report_subject_ref(subj)
+            direct_cid = parse_card_subject_ref(subj) if rep_id is None else None
             if rep_id is not None:
                 report_ids.add(rep_id)
+            if direct_cid is not None:
+                direct_card_ids.add(direct_cid)
             parsed_clocks.append(
-                (clk_id, subj, rep_id, str(r[2]), str(r[3]), r[4], str(r[5]))
+                (clk_id, subj, rep_id, direct_cid, str(r[2]), str(r[3]), r[4], str(r[5]))
             )
 
         report_to_card: dict[str, str] = {}
@@ -2285,7 +2316,7 @@ def list_retention_clocks(
                     card_raw, "card_id"
                 )
 
-        candidate_cards = sorted(set(report_to_card.values()))
+        candidate_cards = sorted(set(report_to_card.values()) | direct_card_ids)
         if filter_card is not None and filter_card not in candidate_cards:
             candidate_cards.append(filter_card)
         hidden_cards = _elevated_implicated_card_ids(
@@ -2299,8 +2330,12 @@ def list_retention_clocks(
         )
 
         visible_clocks: list[tuple[str, str, str | None, str | None, str, str, Any, str]] = []
-        for clk_id, subj, rep_id, data_class, policy_ref, expires_at, state in parsed_clocks:
-            cid_resolved = report_to_card.get(rep_id) if rep_id is not None else None
+        for clk_id, subj, rep_id, direct_cid, data_class, policy_ref, expires_at, state in parsed_clocks:
+            cid_resolved = (
+                report_to_card.get(rep_id)
+                if rep_id is not None
+                else direct_cid
+            )
             if cid_resolved is None:
                 if filter_card is not None or not is_shield:
                     continue

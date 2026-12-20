@@ -226,8 +226,11 @@ class PersonScopeIn(BaseModel):
     @classmethod
     def _v_person_ref(cls, v: object) -> str:
         s = _require_strict_str(v, field="person_ref")
-        if _CONTROL_RE.search(s) or not has_visible_character(s) or len(s) > 256:
+        if not is_visible_single_line(s) or len(s) > 256:
             raise ValueError("person_ref must be 1..256 visible single-line characters")
+        dual_control.validate_visible_reason(
+            s, field_name="person_ref", max_length=256
+        )
         return s.strip()
 
 
@@ -444,14 +447,21 @@ def _require_campus_operator(
 def _set_w63_session_gucs(
     cur, *, tenant_id: str, operator: WitnessedOperator
 ) -> None:
-    """Bind transaction-local W6-3 identity GUCs so `_elevated_implicated_card_ids`
+    """Bind all transaction-local W6-3 identity GUCs so `_elevated_implicated_card_ids`
     and `assert_session_tenant` see exact campus and seat identity."""
     cur.execute(
         "SELECT set_config('app.tenant_id', %s, true), "
         "       set_config('app.operator_id', %s, true), "
+        "       set_config('app.reader_operator_id', %s, true), "
         "       set_config('app.operator_ref', %s, true), "
         "       set_config('app.reader_seat', %s, true)",
-        (tenant_id, operator.operator_id, operator.handle, operator.handle),
+        (
+            tenant_id,
+            operator.operator_id,
+            operator.operator_id,
+            operator.handle,
+            operator.handle,
+        ),
     )
 
 

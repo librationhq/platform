@@ -245,6 +245,20 @@ BEGIN
             RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
                 MESSAGE = 'co-signature timestamp must lie within [proposed_at, expires_at)';
         END IF;
+        IF NEW.resulting_policy_id IS NULL OR NOT EXISTS (
+            SELECT 1 FROM spine.retention_policies rp
+            WHERE rp.tenant_id = OLD.tenant_id
+              AND rp.policy_id = NEW.resulting_policy_id
+              AND rp.proposal_id = OLD.proposal_id
+              AND rp.data_class = OLD.data_class
+              AND rp.policy_ref = OLD.policy_ref
+              AND rp.retention_seconds = OLD.retention_seconds
+              AND rp.established_by = OLD.proposed_by
+              AND rp.co_signed_by = NEW.co_signed_by
+        ) THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
+                MESSAGE = 'approved retention policy proposal must link to a matching dual-control retention_policies row';
+        END IF;
         RETURN NEW;
     END IF;
     -- refused or revoked
@@ -303,6 +317,33 @@ LANGUAGE plpgsql
 SET search_path = pg_catalog, pg_temp
 AS $$
 BEGIN
+    IF TG_OP = 'INSERT' THEN
+        IF pg_catalog.current_setting('session_replication_role', true) = 'replica' THEN
+            RETURN NEW;
+        END IF;
+        IF NEW.proposal_id IS NOT NULL OR NEW.co_signed_by IS NOT NULL THEN
+            IF NEW.proposal_id IS NULL OR NEW.co_signed_by IS NULL THEN
+                RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
+                    MESSAGE = 'retention policy dual-control columns (co_signed_by, proposal_id) must be provided together';
+            END IF;
+            IF NOT EXISTS (
+                SELECT 1 FROM spine.retention_policy_proposals p
+                WHERE p.tenant_id = NEW.tenant_id
+                  AND p.proposal_id = NEW.proposal_id
+                  AND p.state IN ('pending', 'approved')
+                  AND NEW.established_at >= p.proposed_at
+                  AND NEW.established_at < p.expires_at
+                  AND p.data_class = NEW.data_class
+                  AND p.policy_ref = NEW.policy_ref
+                  AND p.retention_seconds = NEW.retention_seconds
+                  AND p.proposed_by = NEW.established_by
+            ) THEN
+                RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
+                    MESSAGE = 'retention policy proposal_id must reference an unexpired pending or approved proposal with matching parameters';
+            END IF;
+        END IF;
+        RETURN NEW;
+    END IF;
     IF NEW.co_signed_by IS DISTINCT FROM OLD.co_signed_by
        OR NEW.proposal_id IS DISTINCT FROM OLD.proposal_id THEN
         RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
@@ -312,7 +353,7 @@ BEGIN
 END $$;
 
 CREATE TRIGGER a_retention_policy_dual_control_is_kept
-    BEFORE UPDATE ON spine.retention_policies
+    BEFORE INSERT OR UPDATE ON spine.retention_policies
     FOR EACH ROW EXECUTE FUNCTION spine.a_retention_policy_dual_control_is_kept();
 ALTER TABLE spine.retention_policies
     ENABLE ALWAYS TRIGGER a_retention_policy_dual_control_is_kept;
