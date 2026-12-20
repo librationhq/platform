@@ -72,6 +72,7 @@ let startupHeight = 0
 let sawStartupFallback = false
 let fallbackWasReplaced = false
 let preLoadPressPossible = true
+let preLoadBareClickPossible = true
 let pendingFallbackFocus: FallbackFocus | null = null
 
 const holdListeners = new Set<(held: boolean) => void>()
@@ -193,14 +194,6 @@ function clearSettledTouches() {
   settledTouches = []
 }
 
-function clearSettled() {
-  clearSettledMouse()
-  clearSettledTouches()
-  clearOrphanMouse()
-  clearOrphanTouch()
-  notifyHoldState()
-}
-
 function createPress(
   target: EventTarget | null,
   kind: PressKind,
@@ -269,15 +262,46 @@ function settleTouchRecord(record: PressRecord) {
   settledTouches.push(entry)
 }
 
-function refreshLastSettledTouch() {
-  const last = settledTouches[settledTouches.length - 1]
-  if (!last) return
-  clearTimeout(last.timer)
-  last.timer = setTimeout(() => {
-    const idx = settledTouches.indexOf(last)
+function refreshSettledTouchEntry(entry: SettledTouch) {
+  clearTimeout(entry.timer)
+  entry.timer = setTimeout(() => {
+    const idx = settledTouches.indexOf(entry)
     if (idx !== -1) settledTouches.splice(idx, 1)
     notifyHoldState()
   }, TOUCH_COMPAT_MS)
+}
+
+function refreshLastSettledTouch() {
+  const last = settledTouches[settledTouches.length - 1]
+  if (last) refreshSettledTouchEntry(last)
+}
+
+function evictSettledTouchByPointerId(pointerId: number) {
+  for (let i = settledTouches.length - 1; i >= 0; i--) {
+    if (settledTouches[i].record.pointerId === pointerId) {
+      clearTimeout(settledTouches[i].timer)
+      settledTouches.splice(i, 1)
+    }
+  }
+}
+
+function evictSettledTouchByTouchId(touchId: number) {
+  for (let i = settledTouches.length - 1; i >= 0; i--) {
+    if (settledTouches[i].record.touchId === touchId) {
+      clearTimeout(settledTouches[i].timer)
+      settledTouches.splice(i, 1)
+    }
+  }
+}
+
+function clearPreLoadFlags() {
+  preLoadPressPossible = false
+  preLoadBareClickPossible = false
+}
+
+function setPreLoadFlags() {
+  preLoadPressPossible = true
+  preLoadBareClickPossible = true
 }
 
 function scrollChangedSinceStartup(): boolean {
@@ -356,8 +380,13 @@ function shouldCancelPressClick(press: PressRecord, event: MouseEvent): boolean 
 function onPointerDown(event: PointerEvent) {
   const pid = pointerIdOf(event)
   if (isTouchPointer(event)) {
-    if (!servedFallbackMain()) preLoadPressPossible = false
-    if (pid !== null && activeTouches.some((p) => p.pointerId === pid)) return
+    // Do not clear preLoadPressPossible on a second touch/pen contact after a
+    // served fallback: a palm/thumb graze must not disarm a held pre-load finger.
+    if (!sawStartupFallback && !servedFallbackMain()) clearPreLoadFlags()
+    if (pid !== null) {
+      evictSettledTouchByPointerId(pid)
+      if (activeTouches.some((p) => p.pointerId === pid)) return
+    }
     activeTouches.push(createPress(event.target, 'touch', pid, null))
     notifyHoldState()
     return
@@ -365,7 +394,7 @@ function onPointerDown(event: PointerEvent) {
   if (event.button !== 0) return
   // Do not clear preLoadPressPossible on mouse down after a served fallback:
   // a pre-load touch may still be held down.
-  if (!sawStartupFallback && !servedFallbackMain()) preLoadPressPossible = false
+  if (!sawStartupFallback && !servedFallbackMain()) clearPreLoadFlags()
   clearSettledMouse()
   clearOrphanMouse()
   activeMouse = createPress(event.target, 'mouse', pid, null)
@@ -373,9 +402,10 @@ function onPointerDown(event: PointerEvent) {
 }
 
 function onTouchStart(event: TouchEvent) {
-  if (!servedFallbackMain()) preLoadPressPossible = false
+  if (!sawStartupFallback && !servedFallbackMain()) clearPreLoadFlags()
   if (event.changedTouches && event.changedTouches.length > 0) {
     for (const touch of Array.from(event.changedTouches)) {
+      evictSettledTouchByTouchId(touch.identifier)
       if (activeTouches.some((p) => p.touchId === touch.identifier)) continue
       const unlinked = activeTouches.find((p) => p.touchId === null)
       if (unlinked) {
@@ -393,7 +423,7 @@ function onTouchStart(event: TouchEvent) {
 function onMouseDown(event: MouseEvent) {
   if (event.button !== 0) return
   if (isAwaitingTouchCompat() || activeMouse !== null) return
-  if (!sawStartupFallback && !servedFallbackMain()) preLoadPressPossible = false
+  if (!sawStartupFallback && !servedFallbackMain()) clearPreLoadFlags()
   clearSettledMouse()
   clearOrphanMouse()
   activeMouse = createPress(event.target, 'mouse', null, null)
@@ -418,7 +448,13 @@ function onPointerUp(event: PointerEvent) {
       settleTouchRecord(record)
       return
     }
-    if (settledTouches.length > 0) {
+    if (pid !== null) {
+      const settledMatch = settledTouches.find((entry) => entry.record.pointerId === pid)
+      if (settledMatch) {
+        refreshSettledTouchEntry(settledMatch)
+        return
+      }
+    } else if (settledTouches.length > 0) {
       refreshLastSettledTouch()
       return
     }
@@ -446,22 +482,27 @@ function onPointerUp(event: PointerEvent) {
 
 function onTouchEnd(event: TouchEvent) {
   if (event.changedTouches && event.changedTouches.length > 0) {
-    let settledAny = false
+    let matched = false
     for (const touch of Array.from(event.changedTouches)) {
       const idx = activeTouches.findIndex((p) => p.touchId === touch.identifier)
       if (idx !== -1) {
         const [record] = activeTouches.splice(idx, 1)
         settleTouchRecord(record)
-        settledAny = true
+        matched = true
+        continue
+      }
+      const settledMatch = settledTouches.find((entry) => entry.record.touchId === touch.identifier)
+      if (settledMatch) {
+        refreshSettledTouchEntry(settledMatch)
+        matched = true
       }
     }
-    if (settledAny) return
+    if (matched) return
   } else if (activeTouches.length > 0) {
     const record = activeTouches.pop()!
     settleTouchRecord(record)
     return
-  }
-  if (settledTouches.length > 0) {
+  } else if (settledTouches.length > 0) {
     refreshLastSettledTouch()
     return
   }
@@ -538,12 +579,10 @@ function onPressCancel() {
   notifyHoldState()
 }
 
-function onKeyDown(event: KeyboardEvent) {
-  // Modifier/navigation keys (Shift, Tab, etc.) cannot prove a held pre-load
-  // touch contact was lifted, so never clear preLoadPressPossible here.
-  if (event.key === 'Enter' || event.key === ' ') {
-    clearSettled()
-  }
+function onKeyDown(_event: KeyboardEvent) {
+  // Never clear preLoadPressPossible or settledTouches on keydown:
+  // non-pointer keyboard clicks are bypassed directly in onClickCapture,
+  // while delayed touch compatibility clicks remain guarded.
 }
 
 function markShiftedIfMoved(record: PressRecord, isResize: boolean) {
@@ -573,7 +612,7 @@ function onResize() {
   if (servedFallbackMain()) {
     sawStartupFallback = true
     fallbackWasReplaced = false
-    preLoadPressPossible = true
+    setPreLoadFlags()
     startupWidth = window.innerWidth
     startupHeight = window.innerHeight
   }
@@ -584,7 +623,7 @@ function onScroll() {
   if (servedFallbackMain()) {
     sawStartupFallback = true
     fallbackWasReplaced = false
-    preLoadPressPossible = true
+    setPreLoadFlags()
     startupScrollX = window.scrollX
     startupScrollY = window.scrollY
   }
@@ -596,7 +635,7 @@ function onFocusIn(event: FocusEvent) {
   if (target && fallback && fallback.contains(target)) {
     sawStartupFallback = true
     fallbackWasReplaced = false
-    preLoadPressPossible = true
+    setPreLoadFlags()
     pendingFallbackFocus = { el: target, href: target.getAttribute('href') }
   } else if (target && target !== document.body) {
     pendingFallbackFocus = null
@@ -638,35 +677,40 @@ function handleOrphanClick(
 ) {
   if (!clickAction) return
   if (orphan.kind === 'touch') {
-    preLoadPressPossible = false
+    clearPreLoadFlags()
   }
   if (inStandingHeader && !orphan.scrollChanged && !orphan.viewportChanged) {
     return
   }
   if (orphan.rootReplaced || orphan.scrollChanged || orphan.viewportChanged) {
-    if (orphan.kind !== 'touch' && !inStandingHeader) preLoadPressPossible = false
+    if (orphan.kind !== 'touch' && !inStandingHeader) clearPreLoadFlags()
     cancelClick(event, clickAction)
   }
 }
 
 function consumeSettledTouch(pointerId: number | null): PressRecord | null {
   if (settledTouches.length === 0) return null
-  const idx = pointerId !== null
-    ? settledTouches.findIndex((entry) => entry.record.pointerId === pointerId)
-    : 0
-  const pick = idx !== -1 ? idx : 0
-  const [entry] = settledTouches.splice(pick, 1)
+  if (pointerId !== null) {
+    const idx = settledTouches.findIndex((entry) => entry.record.pointerId === pointerId)
+    if (idx === -1) return null
+    const [entry] = settledTouches.splice(idx, 1)
+    clearTimeout(entry.timer)
+    return entry.record
+  }
+  const [entry] = settledTouches.splice(0, 1)
   clearTimeout(entry.timer)
   return entry.record
 }
 
 function consumeActiveTouch(pointerId: number | null): PressRecord | null {
   if (activeTouches.length === 0) return null
-  const idx = pointerId !== null
-    ? activeTouches.findIndex((record) => record.pointerId === pointerId)
-    : 0
-  const pick = idx !== -1 ? idx : 0
-  const [record] = activeTouches.splice(pick, 1)
+  if (pointerId !== null) {
+    const idx = activeTouches.findIndex((record) => record.pointerId === pointerId)
+    if (idx === -1) return null
+    const [record] = activeTouches.splice(idx, 1)
+    return record
+  }
+  const [record] = activeTouches.splice(0, 1)
   return record
 }
 
@@ -689,6 +733,13 @@ function onClickCapture(event: MouseEvent) {
     })
     if (shouldCancelPressClick(press, event)) {
       cancelClick(event, clickAction)
+      return
+    }
+    // A deliberate non-cancelled post-mount touch tap on a tel: link proves
+    // subsequent bare assistive clicks (without pointerup) are safe to allow,
+    // while keeping preLoadPressPossible armed for any real pre-load finger release.
+    if (press.kind === 'touch' && clickAction && clickAction.key.startsWith('tel:')) {
+      preLoadBareClickPossible = false
     }
   }
 
@@ -733,12 +784,12 @@ function onClickCapture(event: MouseEvent) {
       handlePress(active)
       return
     }
-    if (preLoadPressPossible && pointerClick) {
+    if (preLoadBareClickPossible && pointerClick) {
       if (!clickAction) {
-        if (!sawStartupFallback && !servedFallbackMain()) preLoadPressPossible = false
+        if (!sawStartupFallback && !servedFallbackMain()) clearPreLoadFlags()
         return
       }
-      if (!servedFallbackMain()) preLoadPressPossible = false
+      if (!servedFallbackMain()) clearPreLoadFlags()
       const scrollMoved = scrollChangedSinceStartup()
       const viewportMoved = viewportChangedSinceStartup()
       if (inStandingHeader && !scrollMoved && !viewportMoved) return
@@ -749,8 +800,13 @@ function onClickCapture(event: MouseEvent) {
     return
   }
 
-  // Legacy/compat or synthetic click without pointerType.
-  if (!clickAction && (settledMouse || orphanMouseUp || (pointerClick && activeMouse))) {
+  // Non-pointer keyboard clicks (Enter/Space) pass through without draining
+  // active or settled touch compatibility state.
+  if (!pointerClick) return
+
+  // Legacy/compat or synthetic click without pointerType on plain non-interactive
+  // text may consume mouse tracking, but never drains active, settled, or orphan touches.
+  if (!clickAction) {
     if (settledMouse) {
       const press = settledMouse
       clearSettledMouse()
@@ -769,6 +825,10 @@ function onClickCapture(event: MouseEvent) {
       handlePress(press)
       return
     }
+    if (preLoadBareClickPossible && !sawStartupFallback && !servedFallbackMain()) {
+      clearPreLoadFlags()
+    }
+    return
   }
 
   const settledTouch = consumeSettledTouch(eventPointerId)
@@ -794,14 +854,14 @@ function onClickCapture(event: MouseEvent) {
     handleOrphanClick(orphan, event, clickAction, inStandingHeader)
     return
   }
-  if (pointerClick && activeTouches.length > 0) {
+  if (activeTouches.length > 0) {
     const active = consumeActiveTouch(eventPointerId)
     if (active) {
       handlePress(active)
       return
     }
   }
-  if (pointerClick && activeMouse) {
+  if (activeMouse) {
     const press = activeMouse
     activeMouse = null
     handlePress(press)
@@ -809,13 +869,9 @@ function onClickCapture(event: MouseEvent) {
   }
 
   // Real pointer click with no preceding down event observed by JS:
-  // only possible from a pre-load press while preLoadPressPossible is still true.
-  if (preLoadPressPossible && pointerClick) {
-    if (!clickAction) {
-      if (!sawStartupFallback && !servedFallbackMain()) preLoadPressPossible = false
-      return
-    }
-    if (!servedFallbackMain()) preLoadPressPossible = false
+  // only possible from a pre-load press while preLoadBareClickPossible is still true.
+  if (preLoadBareClickPossible) {
+    if (!servedFallbackMain()) clearPreLoadFlags()
     const scrollMoved = scrollChangedSinceStartup()
     const viewportMoved = viewportChangedSinceStartup()
     if (inStandingHeader && !scrollMoved && !viewportMoved) return
@@ -831,7 +887,7 @@ export function captureStartupFallbackSnapshot() {
   if (!fallback) return
   sawStartupFallback = true
   fallbackWasReplaced = false
-  preLoadPressPossible = true
+  setPreLoadFlags()
   startupScrollX = window.scrollX
   startupScrollY = window.scrollY
   startupWidth = window.innerWidth
@@ -923,7 +979,7 @@ export function resetInputSafetyForTests() {
   clearOrphanTouch()
   sawStartupFallback = false
   fallbackWasReplaced = false
-  preLoadPressPossible = true
+  setPreLoadFlags()
   pendingFallbackFocus = null
   if (typeof window !== 'undefined') {
     startupScrollX = window.scrollX

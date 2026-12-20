@@ -185,10 +185,13 @@ function keepFocusedInViewport(main: HTMLElement | null) {
   const active = doc.activeElement
   if (!(active instanceof HTMLElement) || active === doc.body || !main.contains(active)) return
   if (typeof active.scrollIntoView !== 'function') return
-  const viewportHeight =
-    window.visualViewport?.height ?? (window.innerHeight || doc.documentElement.clientHeight)
-  const viewportWidth =
-    window.visualViewport?.width ?? (window.innerWidth || doc.documentElement.clientWidth)
+  const vv = window.visualViewport
+  const vpTop = vv ? (vv.offsetTop ?? 0) : 0
+  const vpLeft = vv ? (vv.offsetLeft ?? 0) : 0
+  const vpHeight = vv ? vv.height : (window.innerHeight || doc.documentElement.clientHeight)
+  const vpWidth = vv ? vv.width : (window.innerWidth || doc.documentElement.clientWidth)
+  const vpBottom = vpTop + vpHeight
+  const vpRight = vpLeft + vpWidth
   const rect = active.getBoundingClientRect()
   if (
     rect.width === 0 &&
@@ -201,12 +204,16 @@ function keepFocusedInViewport(main: HTMLElement | null) {
     return
   }
   if (
-    rect.top < 0 ||
-    rect.bottom > viewportHeight ||
-    rect.left < 0 ||
-    rect.right > viewportWidth
+    rect.top < vpTop ||
+    rect.bottom > vpBottom ||
+    rect.left < vpLeft ||
+    rect.right > vpRight
   ) {
-    active.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+    try {
+      active.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+    } catch {
+      active.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    }
   }
 }
 
@@ -281,6 +288,7 @@ export function ReportPage() {
   const live = useRef(false)
   const submissionGeneration = useRef(0)
   const submissionController = useRef<AbortController | null>(null)
+  const failedDraftRef = useRef<string | null>(null)
   useEffect(() => {
     live.current = true
     return () => {
@@ -331,9 +339,10 @@ export function ReportPage() {
     }
   }, [])
 
-  async function submitReport() {
+  async function submitReport(isRetry = false) {
     if (!live.current || submissionController.current) return
     const draftText = text
+    if (!isRetry && failedDraftRef.current !== null && draftText === failedDraftRef.current) return
     const controller = new AbortController()
     submissionController.current = controller
     const generation = ++submissionGeneration.current
@@ -369,6 +378,7 @@ export function ReportPage() {
         setContest(null)
         setWhy('')
       }
+      failedDraftRef.current = null
       setFailedText(null)
       setSubmittedText(draftText)
       setResult(received)
@@ -377,6 +387,9 @@ export function ReportPage() {
     } catch {
       // Client abort/departure is not evidence of server cancellation/nonreceipt.
       if (current()) {
+        // Set synchronously before finally clears submissionController so a
+        // microtask requestSubmit() before React commits cannot duplicate POST.
+        failedDraftRef.current = draftText
         setFailedText(draftText)
         setState('failed')
         setCompletion((value) => value + 1)
@@ -390,15 +403,15 @@ export function ReportPage() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
-    if (failedUnchanged) return
-    await submitReport()
+    if (failedUnchanged || (failedDraftRef.current !== null && text === failedDraftRef.current)) return
+    await submitReport(false)
   }
 
   function retryReport() {
     if (document.activeElement === retryButtonRef.current && statusRef.current) {
       placeFocus(statusRef.current, lastCall.current, null, lastWarningControl.current)
     }
-    void submitReport()
+    void submitReport(true)
   }
 
   // ruling 252: "this is wrong", through the same door, proved by ~~the
@@ -511,13 +524,18 @@ export function ReportPage() {
       placeFocus(target, lastCall.current, null, lastWarningControl.current)
     }
   }, [contestAnswered])
+  // The receipt on screen tells its own outcome in its status; every other
+  // receipt's appeal outcome is told here, with that receipt's link.
+  const shownReceipt = state === 'done' ? result?.receipt ?? null : null
+  shownNow.current = shownReceipt
   // Keep intended focus visible when earlier urgent guidance or appeal notices
-  // shift layout above it. Runs after child Deflection effects so genuine focus
-  // handoffs to a new urgent warning are never scrolled back away.
+  // shift layout above it (including when shownReceipt flips A -> null and
+  // surfaces an already-present notice for A). Runs after child Deflection
+  // effects so genuine focus handoffs to a new urgent warning are preserved.
   useEffect(() => {
     if (appealGuidance.length === 0 && notices.length === 0) return
     keepFocusedInViewport(mainRef.current)
-  }, [appealGuidance, notices])
+  }, [appealGuidance, notices, shownReceipt])
 
   // An emergency appeal still needs its own guidance when a newer receipt
   // is on screen. Only a render for the admitted original can confirm it.
@@ -538,10 +556,6 @@ export function ReportPage() {
   const warnings = primaryAppealWarning
     ? [renderWarning(primaryAppealWarning, false), ...secondaryWarnings]
     : secondaryWarnings
-  // The receipt on screen tells its own outcome in its status; every other
-  // receipt's appeal outcome is told here, with that receipt's link.
-  const shownReceipt = state === 'done' ? result?.receipt ?? null : null
-  shownNow.current = shownReceipt
   const hasResultNotice = Boolean(result?.receipt
     && notices.some(item => item.attempt.receipt === result.receipt))
   const hasResultWarning = Boolean(result?.receipt
@@ -632,7 +646,10 @@ export function ReportPage() {
           value={text}
           onChange={(e) => {
             setText(e.target.value)
-            if (failedText !== null) setFailedText(null)
+            if (failedDraftRef.current !== null || failedText !== null) {
+              failedDraftRef.current = null
+              setFailedText(null)
+            }
           }}
           disabled={state === 'sending'}
         />
