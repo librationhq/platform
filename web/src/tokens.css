@@ -102,6 +102,32 @@ button {
 }
 .banner--pending { border-color: var(--lb-danger); }
 .banner--ok { border-color: var(--lb-ok); }
+.banner--prior {
+  border-style: dashed;
+  border-color: var(--lb-hair);
+  background: var(--lb-bg);
+}
+.report-form--edited textarea {
+  border-color: var(--lb-accent);
+}
+.report-failure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+.report-failure .banner {
+  width: 100%;
+}
+.button--retry {
+  margin-top: 0;
+  background: var(--lb-surface);
+  color: var(--lb-text);
+  border: 2px solid var(--lb-danger);
+}
+.prior-receipt {
+  margin-top: 1rem;
+}
 .deflection h1 { color: var(--lb-danger); }
 .dim { color: var(--lb-text-dim); font-size: 0.9rem; }
 
