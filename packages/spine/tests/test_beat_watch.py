@@ -96,11 +96,24 @@ class ProcessFixture:
         self.children.append((p, cmd))
         return p
 
+    @staticmethod
+    def _finish_file_signaled(cmd):
+        args = [str(a) for a in cmd]
+        for idx, arg in enumerate(args):
+            if arg == '--finish-file' and idx + 1 < len(args):
+                if Path(args[idx + 1]).exists():
+                    return True
+            elif arg.startswith('--finish-file='):
+                target = arg.split('=', 1)[1]
+                if target and Path(target).exists():
+                    return True
+        return False
+
     def close_children(self):
         children = list(self.children)
         self.children.clear()
-        for p, _cmd in children:
-            if p.poll() is None:
+        for p, cmd in children:
+            if p.poll() is None and not self._finish_file_signaled(cmd):
                 try:
                     p.send_signal(signal.SIGINT)
                 except ProcessLookupError:
@@ -379,6 +392,45 @@ class BeatWatchLocalProcesses(ProcessFixture, unittest.TestCase):
         del self.config['mode']
         self.save_config()
         self.observer('run', '--once', expected=2)
+
+    def test_close_children_spares_finish_file_signaled_child_and_signals_others(self):
+        finished = self.directory / 'child.finished'
+        finished.touch()
+        for extra in (('--finish-file', str(finished)), (f'--finish-file={finished}',)):
+            with self.subTest(args=extra):
+                cmd = [sys.executable, '-c', 'import time; time.sleep(0.15)', *extra]
+                proc = subprocess.Popen(cmd, cwd=ROOT, env=self.env,
+                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                self.children.append((proc, cmd))
+                self.close_children()
+                self.assertEqual(proc.returncode, 0, 'finish-file child must exit cleanly instead of receiving SIGINT')
+
+        ready = self.directory / 'sigint-ready'
+        trap_code = (
+            'import pathlib, signal, sys, time\n'
+            'done = False\n'
+            'def _stop(*_a):\n'
+            '    nonlocal_done[0] = True\n'
+            'nonlocal_done = [False]\n'
+            'signal.signal(signal.SIGINT, _stop)\n'
+            f'pathlib.Path({str(ready)!r}).write_text("ok", encoding="utf-8")\n'
+            'deadline = time.monotonic() + 30\n'
+            'while not nonlocal_done[0] and time.monotonic() < deadline:\n'
+            '    time.sleep(0.02)\n'
+            'sys.exit(0 if nonlocal_done[0] else 1)\n'
+        )
+        cmd = [sys.executable, '-c', trap_code]
+        proc = subprocess.Popen(cmd, cwd=ROOT, env=self.env,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self.children.append((proc, cmd))
+        deadline = time.monotonic() + 5
+        while not ready.exists() and time.monotonic() < deadline:
+            time.sleep(0.02)
+        self.assertTrue(ready.exists(), 'child never installed SIGINT handler')
+        t0 = time.monotonic()
+        self.close_children()
+        self.assertEqual(proc.returncode, 0)
+        self.assertLess(time.monotonic() - t0, 5.0)
 
 
 class BeatWatchDecisions(unittest.TestCase):
