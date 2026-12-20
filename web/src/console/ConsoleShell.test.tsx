@@ -671,6 +671,12 @@ async function withFreeze({
   posture = OPEN_POSTURE as Record<string, unknown>,
   session = OPERATOR as Record<string, unknown> | null,
   answer = [FROZEN_POSTURE, 200] as [unknown, number],
+  onFreeze,
+}: {
+  posture?: Record<string, unknown>
+  session?: Record<string, unknown> | null
+  answer?: [unknown, number]
+  onFreeze?: (init?: RequestInit) => [unknown, number]
 } = {}) {
   const calls: Call[] = []
   vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
@@ -706,7 +712,8 @@ async function withFreeze({
       return Promise.resolve(jsonResponse(CALM_SERIOUS_EVENT))
     }
     if (url.includes('/send-posture/freeze')) {
-      return Promise.resolve(jsonResponse(answer[0], answer[1]))
+      const reply = onFreeze ? onFreeze(init) : answer
+      return Promise.resolve(jsonResponse(reply[0], reply[1]))
     }
     return Promise.resolve(jsonResponse(posture))
   })
@@ -1127,6 +1134,7 @@ describe('§5.8 — the direction is the SWITCH\'s, never a toggle', () => {
       .toContain('campus fire alarm in West Hall')
     const confirmBtn = screen.getByRole('button', { name: 'Confirm reason' }) as HTMLButtonElement
     expect(confirmBtn.disabled).toBe(false)
+    expect(confirmBtn.getAttribute('aria-describedby')).toBe('freeze-review-campus-reason')
     expect(screen.getByRole('button', { name: 'Replace reason' })).toBeTruthy()
     fireEvent.click(confirmBtn)
     await waitFor(() =>
@@ -1220,6 +1228,92 @@ describe('§5.8 — the direction is the SWITCH\'s, never a toggle', () => {
     expect(screen.queryByRole('button', { name: 'Confirm reason' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Replace reason' })).toBeNull()
   })
+
+  it('R4 stale-target guard: 409 switching review from episode A to episode B '
+     + 'disarms Confirm reason and blocks a rapid second click from confirming B',
+     async () => {
+    const EP_A = '11111111-0000-4000-8000-0000000000aa'
+    const EP_B = '22222222-0000-4000-8000-0000000000bb'
+    const NOTICE = 'The situation changed since your reason was typed; '
+      + 'sending is stopped. Confirm your reason or replace it.'
+    const postureA = {
+      sends_open: false,
+      frozen_globally: false,
+      frozen_for_campus: true,
+      scope: 'tenant' as const,
+      thrown_by: 'dean-rivera',
+      campus_thrown_by: 'dean-rivera',
+      reason: 'campus stop episode A',
+      campus_reason: 'campus stop episode A',
+      at: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+      last_beat_at: null,
+      campus_episode: EP_A,
+      situation_changed: true,
+      reason_confirmation_pending: true,
+      situation_notice: NOTICE,
+    }
+    const postureB = {
+      ...postureA,
+      reason: 'campus stop episode B',
+      campus_reason: 'campus stop episode B',
+      campus_episode: EP_B,
+    }
+    const confirmedB = {
+      ...postureB,
+      reason_confirmation_pending: false,
+      situation_notice: null,
+    }
+
+    let reviewPosts = 0
+    const view = await withFreeze({
+      posture: postureA,
+      session: OPERATOR,
+      onFreeze: () => {
+        reviewPosts += 1
+        if (reviewPosts === 1) {
+          return [{
+            detail: 'Another freeze now stands; review the standing freeze.',
+            posture: postureB,
+          }, 409]
+        }
+        return [confirmedB, 200]
+      },
+    })
+    const reasonCalls = () => view.calls
+      .filter((c) => c.url.endsWith('/api/console/send-posture/freeze/reason'))
+      .map((c) => JSON.parse(String(c.init?.body || '{}')))
+
+    const btnA = screen.getByRole('button', { name: 'Confirm reason' }) as HTMLButtonElement
+    expect(btnA.getAttribute('aria-describedby')).toBe('freeze-effective-reason')
+    expect(btnA.disabled).toBe(false)
+
+    // Click 1: tries to confirm episode A -> server returns 409 with episode B.
+    fireEvent.click(btnA)
+    await waitFor(() =>
+      expect(view.container.textContent).toContain('campus stop episode B'))
+
+    // Immediately after 409 switches A -> B, Confirm reason MUST be disabled
+    // and focus moved to the review notice so a rapid second click/tap sends
+    // nothing for episode B.
+    const btnB = screen.getByRole('button', { name: 'Confirm reason' }) as HTMLButtonElement
+    expect(btnB.disabled).toBe(true)
+    expect(document.activeElement).toBe(
+      view.container.querySelector('.freezereview p.refused[role="status"]'))
+    fireEvent.click(btnB)
+    await new Promise((r) => setTimeout(r, Math.floor(FREEZE_HOLD_MS / 10)))
+    fireEvent.click(btnB)
+    expect(reasonCalls()).toEqual([{ freeze_episode: EP_A, decision: 'confirmed' }])
+
+    // After the deliberate pause (FREEZE_HOLD_MS), Confirm re-arms for episode B.
+    await waitFor(() => expect(btnB.disabled).toBe(false), { timeout: FREEZE_HOLD_MS + 1500 })
+    fireEvent.click(btnB)
+    await waitFor(() =>
+      expect(view.container.querySelector('.freezereview')).toBeNull())
+    expect(reasonCalls()).toEqual([
+      { freeze_episode: EP_A, decision: 'confirmed' },
+      { freeze_episode: EP_B, decision: 'confirmed' },
+    ])
+  }, 20000)
 })
 
 describe('axe — the freeze switch', () => {

@@ -855,7 +855,7 @@ function FreezeSwitch(
     [drafts, setCurrentRefused],
   )
   const [replacing, setReplacing] = useState(() => Boolean(replacement))
-  const episodeRef = useRef(posture.campus_episode)
+  const reviewNoticeRef = useRef<HTMLParagraphElement | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const campusThrower = posture.campus_thrown_by !== undefined
@@ -867,6 +867,43 @@ function FreezeSwitch(
     && seat.handle === campusThrower
     && Boolean(posture.situation_changed)
     && posture.reason_confirmation_pending !== false
+  // Stale-target guard (issue 3671): when an already-displayed `.freezereview`
+  // switches from standing campus episode A to a different episode B (for
+  // example, a 409 `body.posture` update right after clicking Confirm for A),
+  // synchronously disarm `Confirm reason` on that very render, shift focus to
+  // the status banner, and keep Confirm disarmed for FREEZE_HOLD_MS
+  // so a fresh second click/tap at the same coordinate or stray Enter cannot
+  // blindly confirm episode B before the operator reads the changed reason.
+  const [seenEpisode, setSeenEpisode] = useState(posture.campus_episode)
+  const [wasNeedsReview, setWasNeedsReview] = useState(needsReview)
+  const [reviewCooling, setReviewCooling] = useState(false)
+  if (seenEpisode !== posture.campus_episode || wasNeedsReview !== needsReview) {
+    const switchedReviewedEpisode = Boolean(
+      wasNeedsReview
+      && needsReview
+      && seenEpisode
+      && posture.campus_episode
+      && seenEpisode !== posture.campus_episode,
+    )
+    if (seenEpisode !== posture.campus_episode) {
+      setSeenEpisode(posture.campus_episode)
+      setReplacing(false)
+    }
+    if (wasNeedsReview !== needsReview) {
+      setWasNeedsReview(needsReview)
+    }
+    if (switchedReviewedEpisode) {
+      setReviewCooling(true)
+    } else if (!needsReview) {
+      setReviewCooling(false)
+    }
+  }
+  useEffect(() => {
+    if (!reviewCooling) return
+    reviewNoticeRef.current?.focus()
+    const guardTimer = setTimeout(() => setReviewCooling(false), FREEZE_HOLD_MS)
+    return () => clearTimeout(guardTimer)
+  }, [posture.campus_episode, reviewCooling])
   // Under an overlapping platform freeze (`scope === 'global'`), the rail's
   // `Reason` row carries the platform reason. Show this campus episode's own
   // reason beside the Confirm/Replace controls so the operator never confirms
@@ -880,13 +917,6 @@ function FreezeSwitch(
     posture.campus_reason
     && (posture.scope === 'global' || posture.campus_reason !== posture.reason),
   )
-
-  useEffect(() => {
-    if (episodeRef.current !== posture.campus_episode) {
-      episodeRef.current = posture.campus_episode
-      setReplacing(false)
-    }
-  }, [posture.campus_episode])
 
   const ready = hasVisibleCharacter(reason) && !sending
   const stop = useCallback(() => {
@@ -1188,12 +1218,12 @@ function FreezeSwitch(
       )}
       {needsReview && (
         <div className="freezereview">
-          <p className="refused" role="status">
+          <p className="refused" role="status" tabIndex={-1} ref={reviewNoticeRef}>
             {posture.situation_notice
               || 'The situation changed since your reason was typed; sending is stopped. Confirm your reason or replace it.'}
           </p>
           {showCampusReason && (
-            <div className="kv freezecampusreason">
+            <div className="kv freezecampusreason" id="freeze-review-campus-reason">
               <span className="k">Campus reason</span>
               <span className="v">{posture.campus_reason}</span>
             </div>
@@ -1203,7 +1233,10 @@ function FreezeSwitch(
               <button
                 type="button"
                 className="ghost"
-                disabled={reviewing || !canConfirmReason}
+                disabled={reviewing || reviewCooling || !canConfirmReason}
+                aria-describedby={showCampusReason
+                  ? 'freeze-review-campus-reason'
+                  : (posture.reason ? 'freeze-effective-reason' : undefined)}
                 onClick={() => onceReview(confirmReason)}
               >
                 {reviewing ? 'Confirming…' : 'Confirm reason'}
@@ -1409,7 +1442,7 @@ function ThisSeat(
             {!posture.sends_open && posture.reason && (
               <div className="kv">
                 <span className="k">Reason</span>
-                <span className="v">{posture.reason}</span>
+                <span className="v" id="freeze-effective-reason">{posture.reason}</span>
               </div>
             )}
             {/* THE `time` IN THE FOUNDER'S OWN R2 SENTENCE — *"the standing
