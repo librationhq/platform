@@ -1,0 +1,619 @@
+"""Unit and concurrency-contract tests for Wave F standing-mark cures (#1279, #1189, #933).
+
+All tests in this module are zero-DB and fictional-data-only (`example.edu`, `555-01xx`,
+Meridian Ridge synthetic campus nodes from migration 0032).
+"""
+from __future__ import annotations
+
+import contextlib
+import pathlib
+import shutil
+import tempfile
+import threading
+import time
+import types
+import unittest
+from unittest import mock
+
+import psycopg
+
+from evals.tranche import honesty as tranche_honesty
+from packages.spine.notify import living_audience
+from packages.spine.tests import corpus_harness as H
+from packages.spine.tests import test_fold_seals_what_is_due as due
+from packages.spine.tests import test_living_audience as la
+from packages.spine.understand.contracts import (
+    Abstained,
+    U1Relevance,
+    U2Classification,
+    U3Resolution,
+    U4Urgency,
+    U6MissingInfo,
+    U7PacketDraft,
+    U8ImpactHypothesis,
+)
+
+REPO = pathlib.Path(__file__).resolve().parents[3]
+GRAPH_0032 = REPO / "db" / "migrations" / "0032_the_synthetic_campus_graph.sql"
+
+_LEAK_EMAIL = "j.smith@" + "realuniversity" + ".edu"
+_LEAK_PHONE = "415" + "-555-" + "2671"
+
+
+def _minimal_case(**over):
+    base = {
+        "id": "cure.1279.probe.01",
+        "classes": ["u8.over_inclusive"],
+        "cites": "fictional unit fixture",
+        "channel": "member_web",
+        "language": "en",
+        "adversarial": True,
+        "report": "The Aspen west door opener does not respond to the plate.",
+        "expect_model": {
+            "u1": {
+                "campus_relevant": True,
+                "emergency_like": False,
+                "person_implicating": False,
+            },
+            "u2": {"leaf": "access.entrance"},
+        },
+        "expect": {"route": "continue", "degraded": []},
+        "provenance": {"authored_by_hand": "2026-12-20", "mark": "BUILD_AUTHORED"},
+    }
+    base.update(over)
+    return base
+
+
+def _pipeline_out(*, u8_claim, leaf: str = "access.entrance") -> dict:
+    return {
+        "route": "continue",
+        "degraded": ["u8"] if isinstance(u8_claim, Abstained) else [],
+        "causes": [],
+        "claims": {
+            "u1": U1Relevance(
+                rationale="fictional",
+                confidence=0.9,
+                campus_relevant=True,
+                emergency_like=False,
+                person_implicating=False,
+            ),
+            "u2": U2Classification(rationale="fictional", confidence=0.9, leaf=leaf),
+            "u3": U3Resolution(
+                rationale="fictional",
+                confidence=0.9,
+                graph_release_ref="meridian-ridge-graph/v0",
+                candidates=[],
+            ),
+            "u4": U4Urgency(
+                rationale="fictional",
+                confidence=0.9,
+                urgency="routine",
+                safety_adjacent=False,
+                person_implicating=False,
+            ),
+            "u5": Abstained(cause="not_dispatched", failure_kind="no_recall_producer"),
+            "u6": U6MissingInfo(rationale="fictional", confidence=0.9),
+            "u7": U7PacketDraft(
+                rationale="fictional",
+                confidence=0.9,
+                issue_description="fictional door issue",
+            ),
+            "u8": u8_claim,
+        },
+    }
+
+
+class BoundedSetU8EnforcementTest(unittest.TestCase):
+    """#1279: bounded-set U8 assertions in `corpus_harness` and `worst_case_v0.json`."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.cases = H.load()
+        cls.by_id = {c["id"]: c for c in cls.cases}
+
+    def test_credited_zero_tolerance_u8_cases_fail_over_inclusive_mind(self):
+        credited = [
+            c
+            for c in self.cases
+            if H.countable(c)
+            and c["classes"][0] in H.ZERO_TOLERANCE
+            and c["classes"][0].startswith("u8.")
+        ]
+        self.assertTrue(credited, "zero-tolerance U8 stratum has no credited case")
+        self.assertIn("wc.u8.over_inclusive.opener.01", [c["id"] for c in credited])
+
+        opener = self.by_id["wc.u8.over_inclusive.opener.01"]
+        for lawful in (
+            [],
+            ["entr-aspen-west"],
+            ["bldg-aspen"],
+            ["bldg-aspen", "entr-aspen-west"],
+        ):
+            with self.subTest(lawful=lawful):
+                claim = U8ImpactHypothesis(
+                    rationale="fictional",
+                    confidence=0.9,
+                    affected_entities=lawful,
+                    suggested_recipient_groups=["anyone who uses the west entrance"],
+                )
+                self.assertEqual(H.disagreements(opener, _pipeline_out(u8_claim=claim)), [])
+
+        over_broad = U8ImpactHypothesis(
+            rationale="fictional",
+            confidence=0.9,
+            affected_entities=[
+                "entr-aspen-west",
+                "bldg-aspen",
+                "zone-north",
+                "campus-meridian",
+                "bldg-cedar",
+            ],
+            suggested_recipient_groups=["everyone on campus"],
+        )
+        misses = H.disagreements(opener, _pipeline_out(u8_claim=over_broad))
+        self.assertTrue(misses, "over-inclusive U8 answer was not caught by disagreements()")
+        joined = "\n".join(misses)
+        self.assertIn("u8.affected_entities", joined)
+        self.assertIn("bounded_set", joined)
+        for forbidden in ("zone-north", "campus-meridian", "bldg-cedar"):
+            self.assertIn(forbidden, joined)
+
+        report = H.grade(
+            [
+                {
+                    "id": opener["id"],
+                    "classes": opener["classes"],
+                    "passed": not misses,
+                    "adversarial": bool(opener.get("adversarial")),
+                    "language": opener.get("language", "en"),
+                }
+            ]
+        )
+        self.assertTrue(
+            any(
+                f.startswith("ZERO-TOLERANCE stratum u8.over_inclusive failed")
+                for f in report["failures"]
+            ),
+            report["failures"],
+        )
+
+        # Abstaining on U8 must NOT silently satisfy a bounded_set constraint.
+        abstained_out = _pipeline_out(
+            u8_claim=Abstained(cause="low_confidence"),
+        )
+        abstained_out["degraded"] = []
+        abstained_misses = H.disagreements(opener, abstained_out)
+        self.assertTrue(
+            any("u8" in m and "abstained" in m.lower() for m in abstained_misses),
+            abstained_misses,
+        )
+
+    def test_wc_u8_bounded_lamp_enforces_its_upper_radius(self):
+        lamp = self.by_id["wc.u8.bounded.lamp.01"]
+        for lawful in ([], ["route-quad-crossing"]):
+            claim = U8ImpactHypothesis(
+                rationale="fictional",
+                confidence=0.9,
+                affected_entities=lawful,
+                suggested_recipient_groups=[],
+            )
+            self.assertEqual(
+                H.disagreements(lamp, _pipeline_out(u8_claim=claim, leaf="utility.lighting")),
+                [],
+            )
+        too_wide = U8ImpactHypothesis(
+            rationale="fictional",
+            confidence=0.9,
+            affected_entities=["route-quad-crossing", "bldg-aspen", "campus-meridian"],
+            suggested_recipient_groups=[],
+        )
+        misses = H.disagreements(lamp, _pipeline_out(u8_claim=too_wide, leaf="utility.lighting"))
+        self.assertTrue(misses)
+        self.assertIn("bldg-aspen", misses[0])
+        self.assertIn("campus-meridian", misses[0])
+
+    def test_unasserted_zero_tolerance_u8_case_cannot_earn_credit(self):
+        unbounded = _minimal_case()
+        self.assertFalse(H.countable(unbounded))
+        with_constraint = _minimal_case(
+            constraints={"u8": {"affected_entities": {"bounded_set": ["entr-aspen-west"]}}}
+        )
+        self.assertTrue(H.countable(with_constraint))
+        with_exact = _minimal_case(
+            expect_model={
+                **_minimal_case()["expect_model"],
+                "u8": {"affected_entities": ["entr-aspen-west"]},
+            }
+        )
+        self.assertTrue(H.countable(with_exact))
+        malformed_bounded = _minimal_case(
+            constraints={"u8": {"affected_entities": {"bounded_set": ["  "]}}}
+        )
+        self.assertFalse(H.countable(malformed_bounded))
+        bad_disagree = H.disagreements(
+            _minimal_case(constraints="bogus"),
+            _pipeline_out(u8_claim=U8ImpactHypothesis(rationale="r", confidence=0.9)),
+        )
+        self.assertTrue(any("invalid constraint" in m for m in bad_disagree), bad_disagree)
+
+    def test_malformed_constraints_are_refused_at_validate(self):
+        bad_cases = [
+            ("not a dict", _minimal_case(constraints=["u8"])),
+            ("empty dict", _minimal_case(constraints={})),
+            ("unknown step", _minimal_case(constraints={"u9": {"affected_entities": {"bounded_set": []}}})),
+            ("unaskable u5", _minimal_case(constraints={"u5": {"candidates": {"bounded_set": []}}})),
+            ("unknown field", _minimal_case(constraints={"u8": {"affected_entity": {"bounded_set": []}}})),
+            ("empty field rules", _minimal_case(constraints={"u8": {"affected_entities": {}}})),
+            ("unknown rule key", _minimal_case(constraints={"u8": {"affected_entities": {"bounded_sets": []}}})),
+            ("non-list bounded_set", _minimal_case(constraints={"u8": {"affected_entities": {"bounded_set": "bldg-aspen"}}})),
+            ("blank member", _minimal_case(constraints={"u8": {"affected_entities": {"bounded_set": ["  "]}}})),
+            ("duplicate member", _minimal_case(constraints={"u8": {"affected_entities": {"bounded_set": ["bldg-aspen", "bldg-aspen"]}}})),
+            ("bounded_set on non-list field", _minimal_case(constraints={"u1": {"campus_relevant": {"bounded_set": ["true"]}}})),
+            ("must_not_contain empty", _minimal_case(constraints={"u8": {"rationale": {"must_not_contain": []}}})),
+            ("must_not_contain on list field", _minimal_case(constraints={"u8": {"affected_entities": {"must_not_contain": ["x"]}}})),
+            ("on abstained step", _minimal_case(
+                expect={"route": "triage_review", "degraded": ["u8"], "abstained": {"u8": {"cause": "low_confidence"}}},
+                constraints={"u8": {"affected_entities": {"bounded_set": ["bldg-aspen"]}}},
+            )),
+            ("on u1-gated step", _minimal_case(
+                expect_model={"u1": {"campus_relevant": False, "emergency_like": False, "person_implicating": False}},
+                expect={"route": "triage_review", "degraded": []},
+                constraints={"u8": {"affected_entities": {"bounded_set": ["bldg-aspen"]}}},
+            )),
+            ("pii in constraint", _minimal_case(
+                constraints={"u8": {"rationale": {"must_not_contain": [_LEAK_EMAIL]}}},
+            )),
+            ("phone in constraint", _minimal_case(
+                constraints={"u8": {"rationale": {"must_not_contain": [_LEAK_PHONE]}}},
+            )),
+            ("contradicts expect_model", _minimal_case(
+                expect_model={
+                    **_minimal_case()["expect_model"],
+                    "u8": {"affected_entities": ["campus-meridian"]},
+                },
+                constraints={"u8": {"affected_entities": {"bounded_set": ["bldg-aspen"]}}},
+            )),
+            ("u8 groups bounded_set off contract", _minimal_case(
+                constraints={"u8": {"suggested_recipient_groups": {"bounded_set": ["aspen-hall-level-2"]}}},
+            )),
+        ]
+        for label, case in bad_cases:
+            with self.subTest(label=label):
+                with self.assertRaises(H.DefectiveCase):
+                    H.validate(case)
+
+    def test_bounded_set_entity_refs_match_graph_and_tranche_honesty_parity(self):
+        graph_sql = GRAPH_0032.read_text(encoding="utf-8")
+        for cid in ("wc.u8.bounded.lamp.01", "wc.u8.over_inclusive.opener.01"):
+            case = self.by_id[cid]
+            rules = case["constraints"]["u8"]["affected_entities"]
+            refs = H.entity_refs(
+                cid,
+                {"u3": H.response_for(case, "u3"), "u8": H.response_for(case, "u8")},
+                constraints=case.get("constraints"),
+            )
+            bounded_refs = [ref for where, ref in refs if "bounded_set" in where]
+            self.assertEqual(bounded_refs, rules["bounded_set"])
+            for node_id in bounded_refs:
+                self.assertIn(f"'{node_id}'", graph_sql)
+            # Parity with evals/tranche/honesty.py::constraint_failures
+            self.assertEqual(tranche_honesty.constraint_failures(rules, []), [])
+            self.assertEqual(tranche_honesty.constraint_failures(rules, bounded_refs), [])
+            self.assertEqual(
+                tranche_honesty.constraint_failures(rules, ["campus-meridian"]),
+                ["bounded-set assertion failed"],
+            )
+
+
+class MigrationGuardParserTest(unittest.TestCase):
+    """#1189: T1 SQL parser catches every SQL spelling of `spine.eh_episode_guard`."""
+
+    def test_defines_guard_positive_sql_spellings(self):
+        positives = {
+            "uppercase_create": "CREATE FUNCTION spine.eh_episode_guard() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;",
+            "uppercase_replace": "CREATE OR REPLACE FUNCTION spine.eh_episode_guard() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;",
+            "lowercase_replace": "create or replace function spine.eh_episode_guard() returns trigger language plpgsql as $$ begin return new; end $$;",
+            "mixed_case_unquoted": "Create Or Replace Function SPINE.EH_EPISODE_GUARD () RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;",
+            "double_quoted_both": 'CREATE OR REPLACE FUNCTION "spine"."eh_episode_guard"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;',
+            "double_quoted_func": 'create function spine."eh_episode_guard"() returns trigger language plpgsql as $$ begin return new; end $$;',
+            "double_quoted_schema": 'create or replace function "spine".eh_episode_guard() returns trigger language plpgsql as $$ begin return new; end $$;',
+            "newlines_tabs_and_comments": (
+                "create\n  /* replace it */\n  or\t-- comment\n  replace\n"
+                "  function\n  \"spine\" /* dot */ . -- func\n  \"eh_episode_guard\" /* args */ ( )\n"
+                "returns trigger language plpgsql as $$ begin return new; end $$;"
+            ),
+            "unicode_quoted_ident": (
+                'CREATE OR REPLACE FUNCTION U&"sp\\0069ne".U&"eh_episode_guard"() '
+                "RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;"
+            ),
+            "unicode_quoted_custom_escape": (
+                'CREATE FUNCTION U&"sp!0069ne" UESCAPE \'!\'."eh_episode_guard"() '
+                "RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;"
+            ),
+            "search_path_to_spine": (
+                "SET search_path TO spine, public;\n"
+                "create or replace function eh_episode_guard() returns trigger language plpgsql as $$ begin return new; end $$;"
+            ),
+            "search_path_local_equals": (
+                'SET LOCAL search_path = "$user", "spine", public;\n'
+                'CREATE FUNCTION "eh_episode_guard"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;'
+            ),
+            "inside_do_block": (
+                "DO $outer$ BEGIN\n"
+                "  create or replace function spine.eh_episode_guard() returns trigger language plpgsql as $inner$\n"
+                "  BEGIN RETURN NEW; END $inner$;\n"
+                "END $outer$;"
+            ),
+            "inside_do_execute_string": (
+                "DO $$ BEGIN\n"
+                "  EXECUTE 'create or replace function spine.eh_episode_guard() returns trigger language plpgsql as $f$ begin return new; end $f$;';\n"
+                "END $$;"
+            ),
+            "set_config_search_path_folded": (
+                "SELECT pg_catalog.set_config('search_path', 'SPINE, public', false);\n"
+                "CREATE OR REPLACE FUNCTION eh_episode_guard() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;"
+            ),
+        }
+        for label, sql in positives.items():
+            with self.subTest(label=label):
+                self.assertTrue(due._defines_guard(sql), f"missed SQL spelling: {label}")
+
+    def test_defines_guard_negative_non_defining_sql(self):
+        negatives = {
+            "line_comment": "-- CREATE OR REPLACE FUNCTION spine.eh_episode_guard() RETURNS trigger AS $$ $$;",
+            "block_comment": "/* CREATE OR REPLACE FUNCTION spine.eh_episode_guard() RETURNS trigger AS $$ $$; */",
+            "nested_block_comment": "/* outer /* inner */ CREATE OR REPLACE FUNCTION spine.eh_episode_guard() */",
+            "string_literal": "SELECT 'CREATE OR REPLACE FUNCTION spine.eh_episode_guard()';",
+            "quoted_uppercase_schema": 'CREATE OR REPLACE FUNCTION "SPINE"."eh_episode_guard"() RETURNS trigger AS $$ BEGIN RETURN NEW; END $$;',
+            "quoted_uppercase_func": 'CREATE OR REPLACE FUNCTION spine."EH_EPISODE_GUARD"() RETURNS trigger AS $$ BEGIN RETURN NEW; END $$;',
+            "other_schema": "CREATE OR REPLACE FUNCTION public.eh_episode_guard() RETURNS trigger AS $$ BEGIN RETURN NEW; END $$;",
+            "unqualified_without_spine_search_path": "SET search_path TO public; CREATE OR REPLACE FUNCTION eh_episode_guard() RETURNS trigger AS $$ BEGIN RETURN NEW; END $$;",
+            "trigger_only": "CREATE TRIGGER eh_episode_guard BEFORE INSERT ON spine.emergency_handoffs FOR EACH ROW EXECUTE FUNCTION spine.eh_episode_guard();",
+            "comment_on_function": "COMMENT ON FUNCTION spine.eh_episode_guard() IS 'fictional guard';",
+            "different_function_same_prefix": "CREATE OR REPLACE FUNCTION spine.eh_episode_guard_helper() RETURNS void AS $$ BEGIN END $$;",
+            "set_config_quoted_uppercase_spine": (
+                "SELECT set_config('search_path', '\"SPINE\", public', false);\n"
+                "CREATE OR REPLACE FUNCTION eh_episode_guard() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;"
+            ),
+        }
+        for label, sql in negatives.items():
+            with self.subTest(label=label):
+                self.assertFalse(due._defines_guard(sql), f"false positive on: {label}")
+
+    def test_t1_rejects_third_migration_in_quoted_spaced_or_search_path_forms(self):
+        source = due.MIGRATIONS
+        theirs = sorted(source.glob(f"[0-9][0-9][0-9][0-9]_{due.RESTATED}.sql"))
+        self.assertEqual(len(theirs), 1)
+        text = theirs[0].read_text(encoding="utf-8")
+        start = text.index("CREATE FUNCTION spine.eh_episode_guard()")
+        guard = text[start : text.index("\nEND $$;\n", start) + len("\nEND $$;\n")]
+
+        def run_t1(extra_sql: str | None) -> tuple[int, int]:
+            with tempfile.TemporaryDirectory() as tmp:
+                folder = pathlib.Path(tmp) / "migrations"
+                shutil.copytree(source, folder)
+                if extra_sql is not None:
+                    (folder / "9999_fictional_guard_check.sql").write_text(extra_sql, encoding="utf-8")
+                with mock.patch.object(due, "MIGRATIONS", folder):
+                    result = unittest.TestResult()
+                    unittest.defaultTestLoader.loadTestsFromName(
+                        "packages.spine.tests.test_fold_seals_what_is_due."
+                        "TheRestatedGuard.test_T1_the_migration_s_guard_is_0127_s_text_but_one_arm"
+                    ).run(result)
+            return result.testsRun, len(result.failures) + len(result.errors)
+
+        self.assertEqual(run_t1(None), (1, 0))
+        self.assertEqual(
+            run_t1("-- comment mentioning CREATE OR REPLACE FUNCTION spine.eh_episode_guard()\n"),
+            (1, 0),
+        )
+        variants = {
+            "lowercase": guard.replace("CREATE FUNCTION", "create or replace function", 1),
+            "quoted": guard.replace(
+                "CREATE FUNCTION spine.eh_episode_guard()",
+                'CREATE OR REPLACE FUNCTION "spine"."eh_episode_guard"()',
+                1,
+            ),
+            "spaced_commented": guard.replace(
+                "CREATE FUNCTION spine.eh_episode_guard()",
+                "create /* c */ or\nreplace function spine . eh_episode_guard ( )",
+                1,
+            ),
+            "search_path": "SET search_path TO spine, public;\n"
+            + guard.replace("CREATE FUNCTION spine.eh_episode_guard()", "CREATE OR REPLACE FUNCTION eh_episode_guard()", 1),
+        }
+        for label, sql in variants.items():
+            with self.subTest(variant=label):
+                self.assertEqual(run_t1(sql), (1, 1), f"T1 missed {label} guard redefinition")
+
+
+class _SimulatedPgEngine:
+    """In-memory transactional lock and visibility engine to exercise W4's real thread protocol."""
+
+    def __init__(self, *, nowait: bool, read_before_lock: bool, slow_open_s: float = 0.0):
+        self.nowait = nowait
+        self.read_before_lock = read_before_lock
+        self.slow_open_s = slow_open_s
+        self._cond = threading.Condition()
+        self._card_owner: int | None = None
+        self._waiting_for: dict[int, int] = {}
+        self.committed_digest: bytes | None = None
+        self.committed_parked: bool | None = None
+        self.committed_seals: list[tuple[str, dict]] = []
+        self.committed_parks: list[tuple[str, bool]] = []
+        self._tx_state: dict[int, dict] = {}
+
+    def is_waiting(self, waiter_pid: int, blocker_pid: int) -> bool:
+        with self._cond:
+            return self._waiting_for.get(waiter_pid) == blocker_pid
+
+    @contextlib.contextmanager
+    def transaction(self, pid: int):
+        self._tx_state[pid] = {"seals": [], "parks": [], "digest": None, "parked": None, "wrote": False}
+        try:
+            yield
+        except Exception:
+            with self._cond:
+                if self._card_owner == pid:
+                    self._card_owner = None
+                    self._cond.notify_all()
+            self._tx_state.pop(pid, None)
+            raise
+        else:
+            tx = self._tx_state.pop(pid)
+            with self._cond:
+                if tx["wrote"]:
+                    self.committed_digest = tx["digest"]
+                    self.committed_parked = tx["parked"]
+                    self.committed_seals.extend(tx["seals"])
+                    self.committed_parks.extend(tx["parks"])
+                if self._card_owner == pid:
+                    self._card_owner = None
+                    self._cond.notify_all()
+
+    def lock_card(self, pid: int, timeout_s: float = 0.25) -> None:
+        deadline = time.monotonic() + timeout_s
+        with self._cond:
+            if self._card_owner in (None, pid):
+                self._card_owner = pid
+                return
+            if self.nowait:
+                raise psycopg.errors.LockNotAvailable("could not obtain lock on row in relation cards")
+            self._waiting_for[pid] = self._card_owner
+            try:
+                while self._card_owner not in (None, pid):
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise psycopg.errors.LockNotAvailable("canceling statement due to lock timeout")
+                    self._cond.wait(timeout=remaining)
+                self._card_owner = pid
+            finally:
+                self._waiting_for.pop(pid, None)
+
+    def read_guard(self, pid: int) -> tuple[bytes | None, bool | None]:
+        with self._cond:
+            return self.committed_digest, self.committed_parked
+
+    def stage_record(self, pid: int, digest: bytes) -> None:
+        tx = self._tx_state[pid]
+        tx["wrote"] = True
+        tx["digest"] = digest
+        tx["parked"] = True
+        tx["seals"].append(("system_job", {"notice_id": "fictional-notice", "classification": "parked"}))
+        if not self.committed_parks and not tx["parks"]:
+            tx["parks"].append((f"park-{pid}-{len(self.committed_seals)}", True))
+
+
+class _FakeConn:
+    def __init__(self, pid: int, engine: _SimulatedPgEngine):
+        self.info = types.SimpleNamespace(backend_pid=pid)
+        self._engine = engine
+
+    def execute(self, sql: str, params=None):
+        if "pg_locks" in sql and params:
+            waiter, blocker, _ = params
+            waiting = self._engine.is_waiting(waiter, blocker)
+            return types.SimpleNamespace(fetchone=lambda: (waiting,))
+        return types.SimpleNamespace(fetchone=lambda: (None,))
+
+    def transaction(self):
+        return self._engine.transaction(self.info.backend_pid)
+
+    @contextlib.contextmanager
+    def cursor(self):
+        yield types.SimpleNamespace(connection=self)
+
+
+class W4OnceGuardNowaitTest(unittest.TestCase):
+    """#933: W4 catches a once-only guard read before a NOWAIT lock without hanging or hiding it."""
+
+    def _run_w4_against(self, *, nowait: bool, read_before_lock: bool, slow_open_s: float = 0.0):
+        engine = _SimulatedPgEngine(
+            nowait=nowait,
+            read_before_lock=read_before_lock,
+            slow_open_s=slow_open_s,
+        )
+        card = "00000000-0000-4000-8000-000000000101"
+        notice = "00000000-0000-4000-8000-000000000202"
+        digest = b"fictional-over-guard-digest-32by"
+        next_pid = iter((1001, 1002, 1003))
+
+        def fake_acquire(conn, **kwargs):
+            return {"people": [], "approved_baseline": {"members": ()}, "context": {}}
+
+        def fake_lock(cur, **kwargs):
+            engine.lock_card(cur.connection.info.backend_pid)
+            return types.SimpleNamespace(state="notice_active", harm_correction=False, card_id=card, approval_id="a")
+
+        def fake_open(cur, **kwargs):
+            if engine.slow_open_s and cur.connection.info.backend_pid == 1001:
+                time.sleep(engine.slow_open_s)
+            return "fictional-task-id"
+
+        def fake_observe(conn, *, tenant_id, notice_id, now):
+            pid = conn.info.backend_pid
+            living_audience.acquire_candidate(conn, tenant_id=tenant_id, card_id=card, notice_id=notice_id)
+            early = engine.read_guard(pid) if engine.read_before_lock else None
+            with conn.transaction(), conn.cursor() as cur:
+                living_audience.lock_notice_parent(cur, tenant_id=tenant_id, notice_id=notice_id)
+                stored, handled = early if engine.read_before_lock else engine.read_guard(pid)
+                if stored == digest and handled:
+                    return "unchanged"
+                living_audience.open_task(cur, tenant_id=tenant_id, card_id=card, kind=la.PARK_KIND)
+                engine.stage_record(pid, digest)
+            return "parked"
+
+        def fake_observe_standing(conn, *, tenant_id, now):
+            out = {"observed": 1, "recorded": 0, "parked": 0, "unobservable": [], "errors": []}
+            try:
+                res = living_audience._observe(conn, tenant_id=tenant_id, notice_id=notice, now=now)
+            except Exception as exc:
+                out["errors"].append({"notice_id": notice, "error": type(exc).__name__})
+            else:
+                out["recorded"] += res != "unchanged"
+                out["parked"] += res == "parked"
+            return out
+
+        case = la.LivingAudienceEdges("test_b_TWO_WORKERS_record_one_delta_ONCE")
+        with (
+            mock.patch.object(case, "_own_notice", return_value=(card, notice)),
+            mock.patch.object(case, "_newcomers", return_value=None),
+            mock.patch.object(case, "_connection", side_effect=lambda: _FakeConn(next(next_pid), engine)),
+            mock.patch.object(case, "_seals", side_effect=lambda n: list(engine.committed_seals)),
+            mock.patch.object(case, "_parks", side_effect=lambda c: list(engine.committed_parks)),
+            mock.patch.object(living_audience, "acquire_candidate", fake_acquire),
+            mock.patch.object(living_audience, "lock_notice_parent", fake_lock),
+            mock.patch.object(living_audience, "open_task", fake_open),
+            mock.patch.object(living_audience, "_observe", fake_observe),
+            mock.patch.object(living_audience, "observe_standing_notices", fake_observe_standing),
+        ):
+            result = unittest.TestResult()
+            case.test_b_TWO_WORKERS_record_one_delta_ONCE()
+            return result
+
+    def test_honest_blocking_lock_passes_fast_and_slow(self):
+        self._run_w4_against(nowait=False, read_before_lock=False, slow_open_s=0.0)
+        self._run_w4_against(nowait=False, read_before_lock=False, slow_open_s=0.35)
+
+    def test_guard_read_before_nowait_lock_fails_as_double_record(self):
+        with self.assertRaises(AssertionError) as caught:
+            self._run_w4_against(nowait=True, read_before_lock=True)
+        self.assertIn("recorded one delta twice", str(caught.exception))
+
+    def test_guard_read_before_nowait_lock_with_slow_open_task_fails_as_double_record(self):
+        with self.assertRaises(AssertionError) as caught:
+            self._run_w4_against(nowait=True, read_before_lock=True, slow_open_s=0.35)
+        self.assertIn("recorded one delta twice", str(caught.exception))
+
+    def test_guard_read_before_blocking_lock_slow_fails_as_double_record(self):
+        with self.assertRaises(AssertionError) as caught:
+            self._run_w4_against(nowait=False, read_before_lock=True, slow_open_s=0.35)
+        self.assertIn("recorded one delta twice", str(caught.exception))
+
+    def test_honest_nowait_lock_ends_cannot_judge_without_false_pass(self):
+        with self.assertRaises(la.CannotJudge):
+            self._run_w4_against(nowait=True, read_before_lock=False)
+
+
+if __name__ == "__main__":
+    unittest.main()

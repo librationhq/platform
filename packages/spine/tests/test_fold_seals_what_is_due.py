@@ -1031,8 +1031,242 @@ ARM_WIDENED = (
     "    IF moment>=OLD.last_observed_at\n"
     "      AND NOT (OLD.origin_basis='callback_stage' AND OLD.origin_at>moment)\n"
     "      THEN PERFORM spine.eh_refuse('eh_episode_transition'); END IF;\n")
-_DEFINES_GUARD = re.compile(
-    r"CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+spine\.eh_episode_guard\s*\(")
+_DOLLAR_TAG = re.compile(r"\$(?:[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*)?\$")
+
+
+def _pg_fold_ident(word: str) -> str:
+    """PostgreSQL unquoted identifier folding: ASCII A-Z -> a-z only."""
+    return "".join(c.lower() if "A" <= c <= "Z" else c for c in word)
+
+
+def _unescape_unicode_ident(text: str, escape: str = "\\") -> str:
+    """Decode PostgreSQL `U&"..."` escape sequences (`\\XXXX`, `\\+XXXXXX`, `\\\\`)."""
+    out: list[str] = []
+    i, n = 0, len(text)
+    while i < n:
+        if text[i] == escape:
+            if i + 1 < n and text[i + 1] == escape:
+                out.append(escape)
+                i += 2
+                continue
+            if i + 1 < n and text[i + 1] == "+" and i + 8 <= n:
+                hex_part = text[i + 2 : i + 8]
+                if all(ch in "0123456789abcdefABCDEF" for ch in hex_part):
+                    cp = int(hex_part, 16)
+                    if 0 <= cp <= 0x10FFFF:
+                        out.append(chr(cp))
+                        i += 8
+                        continue
+            if i + 5 <= n:
+                hex_part = text[i + 1 : i + 5]
+                if all(ch in "0123456789abcdefABCDEF" for ch in hex_part):
+                    out.append(chr(int(hex_part, 16)))
+                    i += 5
+                    continue
+        out.append(text[i])
+        i += 1
+    return "".join(out)
+
+
+def _read_quoted(sql: str, start: int, quote: str, *, backslash_escape: bool = False) -> tuple[str, int]:
+    """Read a `'...'` or `"..."` literal starting at the opening quote; return `(inner, next_pos)`."""
+    out: list[str] = []
+    i, n = start + 1, len(sql)
+    while i < n:
+        ch = sql[i]
+        if backslash_escape and ch == "\\" and i + 1 < n:
+            out.append(sql[i + 1])
+            i += 2
+            continue
+        if ch == quote:
+            if i + 1 < n and sql[i + 1] == quote:
+                out.append(quote)
+                i += 2
+                continue
+            return "".join(out), i + 1
+        out.append(ch)
+        i += 1
+    return "".join(out), n
+
+
+def _sql_tokens(sql: str) -> list[tuple[str, str]]:
+    """Tokenize PostgreSQL SQL, stripping line/nested block comments and preserving
+    identifier quoting/case rules, string literals, and dollar-quoted bodies."""
+    raw: list[tuple[str, str]] = []
+    i, n = 0, len(sql)
+    while i < n:
+        ch = sql[i]
+        if ch.isspace():
+            i += 1
+            continue
+        if ch == "-" and i + 1 < n and sql[i + 1] == "-":
+            nl = sql.find("\n", i + 2)
+            i = n if nl == -1 else nl + 1
+            continue
+        if ch == "/" and i + 1 < n and sql[i + 1] == "*":
+            depth, i = 1, i + 2
+            while i < n and depth:
+                if sql[i] == "/" and i + 1 < n and sql[i + 1] == "*":
+                    depth += 1
+                    i += 2
+                elif sql[i] == "*" and i + 1 < n and sql[i + 1] == "/":
+                    depth -= 1
+                    i += 2
+                else:
+                    i += 1
+            continue
+        if ch == "$":
+            m = _DOLLAR_TAG.match(sql, i)
+            if m:
+                tag = m.group(0)
+                end = sql.find(tag, m.end())
+                if end == -1:
+                    raw.append(("DOLLAR", sql[m.end():]))
+                    break
+                raw.append(("DOLLAR", sql[m.end():end]))
+                i = end + len(tag)
+                continue
+        if ch in ("u", "U") and i + 2 < n and sql[i + 1] == "&" and sql[i + 2] in ('"', "'"):
+            quote = sql[i + 2]
+            inner, i = _read_quoted(sql, i + 2, quote)
+            raw.append(("UIDENT" if quote == '"' else "STR", inner))
+            continue
+        if ch in ("e", "E") and i + 1 < n and sql[i + 1] == "'":
+            inner, i = _read_quoted(sql, i + 1, "'", backslash_escape=True)
+            raw.append(("STR", inner))
+            continue
+        if ch in ("b", "B", "x", "X", "n", "N") and i + 1 < n and sql[i + 1] == "'":
+            inner, i = _read_quoted(sql, i + 1, "'")
+            raw.append(("STR", inner))
+            continue
+        if ch == '"':
+            inner, i = _read_quoted(sql, i, '"')
+            raw.append(("IDENT", inner))
+            continue
+        if ch == "'":
+            inner, i = _read_quoted(sql, i, "'")
+            raw.append(("STR", inner))
+            continue
+        if ch == "_" or ch.isalpha() or ord(ch) >= 0x80:
+            j = i + 1
+            while j < n and (sql[j] in ("_", "$") or sql[j].isalnum() or ord(sql[j]) >= 0x80):
+                j += 1
+            raw.append(("WORD", _pg_fold_ident(sql[i:j])))
+            i = j
+            continue
+        if ch in ".,();=":
+            raw.append(("PUNCT", ch))
+            i += 1
+            continue
+        raw.append(("OTHER", ch))
+        i += 1
+
+    # Resolve `U&"..." [UESCAPE 'x']` into exact-case `IDENT` tokens.
+    tokens: list[tuple[str, str]] = []
+    i, n = 0, len(raw)
+    while i < n:
+        kind, val = raw[i]
+        if kind == "UIDENT":
+            escape = "\\"
+            if (i + 2 < n and raw[i + 1] == ("WORD", "uescape")
+                    and raw[i + 2][0] == "STR" and len(raw[i + 2][1]) == 1):
+                escape = raw[i + 2][1]
+                i += 2
+            tokens.append(("IDENT", _unescape_unicode_ident(val, escape)))
+        else:
+            tokens.append((kind, val))
+        i += 1
+    return tokens
+
+
+def _parse_search_path_str(value: str) -> list[str]:
+    """Parse a comma-separated PostgreSQL `search_path` GUC string, folding
+    unquoted entries to ASCII lowercase and preserving double-quoted case."""
+    parts: list[str] = []
+    for part in value.split(","):
+        s = part.strip()
+        if len(s) >= 2 and s[0] == '"' and s[-1] == '"':
+            parts.append(s[1:-1].replace('""', '"'))
+        elif s:
+            parts.append(_pg_fold_ident(s))
+    return parts
+
+
+def _defines_guard(sql: str, *, search_path_has_spine: bool = False,
+                   in_do: bool = False) -> bool:
+    """Whether `sql` defines `spine.eh_episode_guard(...)` in any spelling
+    PostgreSQL accepts: keyword casing, double/Unicode identifier quoting,
+    whitespace/comments between tokens, `SET search_path`, or a `DO` block."""
+    tokens = _sql_tokens(sql)
+    n = len(tokens)
+    for i in range(n):
+        kind, val = tokens[i]
+        if kind != "WORD":
+            continue
+        if val == "set":
+            j = i + 1
+            if j < n and tokens[j][0] == "WORD" and tokens[j][1] in ("local", "session"):
+                j += 1
+            if (j < n and tokens[j][0] in ("WORD", "IDENT")
+                    and tokens[j][1] == "search_path"):
+                j += 1
+                if j < n and (tokens[j] == ("WORD", "to") or tokens[j] == ("PUNCT", "=")):
+                    j += 1
+                    schemas: list[str] = []
+                    reset_default = False
+                    while j < n and tokens[j] != ("PUNCT", ";"):
+                        if tokens[j] == ("WORD", "default"):
+                            reset_default = True
+                        elif tokens[j][0] == "STR":
+                            schemas.extend(_parse_search_path_str(tokens[j][1]))
+                        elif tokens[j][0] in ("WORD", "IDENT"):
+                            schemas.append(tokens[j][1])
+                        j += 1
+                    search_path_has_spine = False if reset_default else ("spine" in schemas)
+            continue
+        if (val == "set_config" and i + 4 < n
+                and tokens[i + 1] == ("PUNCT", "(")
+                and tokens[i + 2][0] == "STR" and tokens[i + 2][1].lower() == "search_path"
+                and tokens[i + 3] == ("PUNCT", ",")
+                and tokens[i + 4][0] == "STR"):
+            search_path_has_spine = "spine" in _parse_search_path_str(tokens[i + 4][1])
+            continue
+        if val == "do":
+            j = i + 1
+            while j < n and tokens[j] != ("PUNCT", ";"):
+                if tokens[j][0] == "DOLLAR":
+                    if _defines_guard(tokens[j][1],
+                                      search_path_has_spine=search_path_has_spine,
+                                      in_do=True):
+                        return True
+                j += 1
+            continue
+        if in_do and val == "execute":
+            j = i + 1
+            if j < n and tokens[j][0] in ("STR", "DOLLAR"):
+                if _defines_guard(tokens[j][1],
+                                  search_path_has_spine=search_path_has_spine,
+                                  in_do=True):
+                    return True
+            continue
+        if val == "create":
+            j = i + 1
+            if (j + 1 < n and tokens[j] == ("WORD", "or")
+                    and tokens[j + 1] == ("WORD", "replace")):
+                j += 2
+            if j < n and tokens[j] == ("WORD", "function"):
+                j += 1
+                if (j + 3 < n and tokens[j][0] in ("WORD", "IDENT")
+                        and tokens[j + 1] == ("PUNCT", ".")
+                        and tokens[j + 2][0] in ("WORD", "IDENT")
+                        and tokens[j + 3] == ("PUNCT", "(")):
+                    if tokens[j][1] == "spine" and tokens[j + 2][1] == "eh_episode_guard":
+                        return True
+                elif (j + 1 < n and tokens[j][0] in ("WORD", "IDENT")
+                        and tokens[j + 1] == ("PUNCT", "(")):
+                    if search_path_has_spine and tokens[j][1] == "eh_episode_guard":
+                        return True
+    return False
 
 
 class TheRestatedGuard(unittest.TestCase):
@@ -1076,7 +1310,7 @@ class TheRestatedGuard(unittest.TestCase):
         self.assertEqual(restated, old, f"{mine.name}'s guard differs from "
                          f"{theirs.name}'s beyond its one arm:\n{drift[:4000]}")
         definers = sorted(p.name for p in MIGRATIONS.glob("*.sql")
-                          if _DEFINES_GUARD.search(p.read_text(encoding="utf-8")))
+                          if _defines_guard(p.read_text(encoding="utf-8")))
         self.assertEqual(definers, sorted([theirs.name, mine.name]),
                          "another migration defines spine.eh_episode_guard(), so "
                          f"restating 0127's text would undo it: {definers}")
