@@ -2109,4 +2109,148 @@ describe('Appeals.tsx (issues 3671, 563, 3731) — outcome-switch geometry stabi
     fireEvent.click(confirmBtn)
     expect(posts).toHaveLength(0)
   })
+
+  it('[R6 P1-1] handles window-targeted pointerup and mouseup without TypeError on Confirm drag-off and Order B release', async () => {
+    const posts: Array<{ url: string; body: unknown }> = []
+    let postAttempt = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST') {
+        postAttempt += 1
+        posts.push({ url, body: JSON.parse(String(init.body)) })
+        if (postAttempt === 1) {
+          return json({ detail: 'Slow refusal.' }, 503)
+        }
+        return json({ appeal_id: APPEAL_1, outcome: 'covered', answered_by: SEAT.handle })
+      }
+      return json({ appeals: [anchoredAppeal()] })
+    })
+
+    const uncaught: unknown[] = []
+    const onError = (ev: ErrorEvent) => {
+      ev.preventDefault()
+      uncaught.push(ev.error)
+    }
+    window.addEventListener('error', onError)
+    try {
+      render(
+        <MemoryHost>
+          <Appeals seat={SEAT} now={() => NOW.getTime()} />
+        </MemoryHost>,
+      )
+      const row = await screen.findByRole('article')
+      fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'covered' } })
+      fireEvent.change(within(row).getByLabelText(/Why this answer/i), { target: { value: 'Window target check.' } })
+      const holdBtn = within(row).getByRole('button', { name: /Hold to record this answer/ }) as HTMLButtonElement
+
+      vi.useFakeTimers({ now: NOW })
+
+      // 1. Order B: window-targeted pointerup (ev.target === window, not a Node) MUST NOT throw TypeError
+      fireEvent.pointerDown(holdBtn, { button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true })
+      await act(async () => { await vi.advanceTimersByTimeAsync(APPEALS_HOLD_MS) })
+      await act(async () => {
+        for (let i = 0; i < 6; i++) await Promise.resolve()
+      })
+      expect(holdBtn.disabled).toBe(false)
+      act(() => {
+        const winUp = new Event('pointerup', { bubbles: false })
+        Object.defineProperty(winUp, 'pointerId', { value: 1 })
+        Object.defineProperty(winUp, 'isPrimary', { value: true })
+        window.dispatchEvent(winUp)
+      })
+      expect(uncaught).toHaveLength(0)
+
+      // 2. Confirm drag-off with window-targeted pointerup AND window-targeted mouseup:
+      //    MUST NOT throw TypeError and MUST clear confirmPointerBlockedRef so bare AT click submits!
+      fireEvent.click(holdBtn, { clientX: 215, clientY: 739 })
+      const step = screen.getByRole('group', { name: /Confirm:/ })
+      const confirmBtn = within(step).getByRole('button', { name: /Confirm:/ }) as HTMLButtonElement
+
+      fireEvent.pointerDown(confirmBtn, { button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: 215, clientY: 739 })
+      act(() => {
+        const winUp = new MouseEvent('pointerup', { bubbles: false, button: 0, clientX: 5, clientY: 5 })
+        Object.defineProperty(winUp, 'pointerId', { value: 1 })
+        Object.defineProperty(winUp, 'pointerType', { value: 'mouse' })
+        Object.defineProperty(winUp, 'isPrimary', { value: true })
+        window.dispatchEvent(winUp)
+      })
+      expect(uncaught).toHaveLength(0)
+
+      // Also exercise mouseDown -> window-targeted mouseup (no pointerId tracked)
+      fireEvent.mouseDown(confirmBtn, { button: 0, clientX: 215, clientY: 739 })
+      act(() => {
+        window.dispatchEvent(new MouseEvent('mouseup', { bubbles: false, button: 0, clientX: 5, clientY: 5 }))
+      })
+      expect(uncaught).toHaveLength(0)
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
+      fireEvent.click(confirmBtn)
+      await act(async () => {
+        for (let i = 0; i < 6; i++) await Promise.resolve()
+      })
+      expect(posts).toHaveLength(2)
+    } finally {
+      window.removeEventListener('error', onError)
+    }
+  })
+
+  it('[R6 P1-2] clears confirmPointerBlockedRef and confirmPointerDownRef on touch implicit-capture drag-off (ev.target === confirmBtn, coords 200px outside rect)', async () => {
+    const posts: Array<{ url: string; body: unknown }> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST') {
+        posts.push({ url, body: JSON.parse(String(init.body)) })
+        return json({ appeal_id: APPEAL_1, outcome: 'covered', answered_by: SEAT.handle })
+      }
+      return json({ appeals: [anchoredAppeal()] })
+    })
+
+    render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    const row = await screen.findByRole('article')
+    fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'covered' } })
+    fireEvent.change(within(row).getByLabelText(/Why this answer/i), { target: { value: 'Touch capture drag-off.' } })
+    const holdBtn = within(row).getByRole('button', { name: /Hold to record this answer/ })
+
+    vi.useFakeTimers({ now: NOW })
+    fireEvent.click(holdBtn, { clientX: 215, clientY: 739 })
+    const step = screen.getByRole('group', { name: /Confirm:/ })
+    const confirmBtn = within(step).getByRole('button', { name: /Confirm:/ }) as HTMLButtonElement
+
+    vi.spyOn(confirmBtn, 'getBoundingClientRect').mockReturnValue({
+      x: 160,
+      y: 734,
+      left: 160,
+      top: 734,
+      right: 360,
+      bottom: 778,
+      width: 200,
+      height: 44,
+      toJSON: () => ({}),
+    } as DOMRect)
+
+    // Blocked touch press on Confirm during 450ms settle -> finger drags 200px upward off Confirm
+    // Real touchscreen implicit pointer capture still delivers pointerup with ev.target === confirmBtn!
+    await act(async () => { await vi.advanceTimersByTimeAsync(100) })
+    fireEvent.pointerDown(confirmBtn, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 215, clientY: 750 })
+    act(() => {
+      const up = new MouseEvent('pointerup', { bubbles: true, button: 0, clientX: 215, clientY: 520 })
+      Object.defineProperty(up, 'pointerId', { value: 1 })
+      Object.defineProperty(up, 'pointerType', { value: 'touch' })
+      Object.defineProperty(up, 'isPrimary', { value: true })
+      confirmBtn.dispatchEvent(up)
+    })
+
+    // 10s later: deliberate bare zero-coord AT click MUST NOT be swallowed!
+    await act(async () => { await vi.advanceTimersByTimeAsync(10000) })
+    fireEvent.click(confirmBtn)
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(posts).toHaveLength(1)
+  })
 })

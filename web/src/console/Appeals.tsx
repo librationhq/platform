@@ -329,6 +329,23 @@ function isNearPoint(a: ScreenPoint, b: ScreenPoint, radius: number): boolean {
   return Math.hypot(a.x - b.x, a.y - b.y) <= radius
 }
 
+function isInsideElement(el: HTMLElement | null, ev: Event): boolean {
+  if (!el || !(ev.target instanceof Node) || !el.contains(ev.target)) return false
+  if ('clientX' in ev && 'clientY' in ev) {
+    const ptEv = ev as PointerEvent | MouseEvent
+    if (hasPointCoords(ptEv)) {
+      const r = el.getBoundingClientRect()
+      if (r.width > 0 || r.height > 0) {
+        return ptEv.clientX >= r.left
+          && ptEv.clientX <= r.right
+          && ptEv.clientY >= r.top
+          && ptEv.clientY <= r.bottom
+      }
+    }
+  }
+  return true
+}
+
 function isSecondaryPointer(ev: {
   isPrimary?: boolean
   isTrusted?: boolean
@@ -459,8 +476,7 @@ function HoldToSign({
       }
       // Order B: refusal re-enabled the button before finger lifted -> arm bounded
       // trailing-click suppression at actual release time so compat click is drained.
-      const target = ev.target as Node | null
-      if (target && btn.contains(target)) {
+      if (isInsideElement(btn, ev)) {
         completedClickUntil.current = Date.now() + CANCEL_DRAIN_MS
       } else {
         completedClickUntil.current = 0
@@ -664,8 +680,7 @@ function HoldToSign({
     const onWindowPointerUp = (ev: PointerEvent) => {
       if (!confirmPointerDownRef.current && !confirmPointerBlockedRef.current) return
       if (!matchesConfirmPointer(ev)) return
-      const target = ev.target as Node | null
-      if (!target || !confirmBtnRef.current?.contains(target)) {
+      if (!isInsideElement(confirmBtnRef.current, ev)) {
         clearConfirmPointerState()
       }
     }
@@ -678,8 +693,7 @@ function HoldToSign({
       if (ev.button !== 0) return
       if (!confirmPointerDownRef.current && !confirmPointerBlockedRef.current) return
       if (confirmPointerIdRef.current !== null) return
-      const target = ev.target as Node | null
-      if (!target || !confirmBtnRef.current?.contains(target)) {
+      if (!isInsideElement(confirmBtnRef.current, ev)) {
         clearConfirmPointerState()
       }
     }
@@ -975,8 +989,8 @@ function HoldToSign({
           }}
           onBlur={(ev) => {
             if (sendingRef.current || inFlightRef.current) return
-            const next = ev.relatedTarget as Node | null
-            if (!next || !stepRef.current?.contains(next)) close(false)
+            const next = ev.relatedTarget
+            if (!(next instanceof Node) || !stepRef.current?.contains(next)) close(false)
           }}
         >
           <small>{small}</small>{' '}
