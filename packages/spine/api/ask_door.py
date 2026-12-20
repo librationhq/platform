@@ -411,32 +411,22 @@ def ask_form() -> HTMLResponse:
     return _page(ASK_DRAFTS["N-5"], _heading(), _d("N-6"), _form())
 
 
-async def _words(request: Request) -> str:
-    """Her `words` field as her browser sent it, read the way the receipt
-    door's own form is read (`app.py`, `report_contest`): only
+def _parse_words(headers, raw_body: bytes) -> str:
+    """Parse and validate `words` from a bounded form-encoded body: only
     `application/x-www-form-urlencoded` (optional `charset=utf-8`), decoded
     strictly as UTF-8 so invalid percent-encoded bytes fail loud with 400
     instead of turning into `U+FFFD` and dropping §5.8 deflection (#3733),
     duplicate `words` fields rejected with 422 instead of silently keeping
     only the first, then her line breaks counted as her textarea counts them
-    (`_lines`, decision D). The one reader of both routes, so the two never
-    drift.
-
-    Named `req`, as that reader names it and for its stated reason:
-    `test_notice_templates.OnlyReader` finds a notice template's body reader
-    by a substring of its source (a name ending in `t` followed by the body
-    attribute), and this reads an HTTP request's body, never a template's:
-    this module renders no notice template at all."""
+    (`_lines`, decision D)."""
     from packages.spine.api import app as door
 
-    req = request
-    if not door._is_form_urlencoded_utf8(req.headers):
+    if not door._is_form_urlencoded_utf8(headers):
         raise HTTPException(
             status_code=415,
             detail="Content-Type must be application/x-www-form-urlencoded.",
             headers=dict(HEADERS),
         )
-    raw_body = await req.body()
     try:
         decoded = raw_body.decode("utf-8", "strict")
         fields = parse_qs(
@@ -459,6 +449,20 @@ async def _words(request: Request) -> str:
             headers=dict(HEADERS),
         )
     return _lines(words_values[0] if words_values else "")
+
+
+async def _words(request: Request) -> str:
+    """Her `words` field as her browser sent it, read the way the receipt
+    door's own form is read (`app.py`, `report_contest`). The one reader of
+    both routes, so the two never drift.
+
+    Named `req`, as that reader names it and for its stated reason:
+    `test_notice_templates.OnlyReader` finds a notice template's body reader
+    by a substring of its source (a name ending in `t` followed by the body
+    attribute), and this reads an HTTP request's body, never a template's:
+    this module renders no notice template at all."""
+    req = request
+    return _parse_words(req.headers, await req.body())
 
 
 #: Strict RFC-7230 / RFC-3986 `Host` allowlist (DNS hostname / IPv4 literal or
@@ -632,10 +636,12 @@ def _request_base_url(request: Request) -> str:
 
 @router.post("/ask", response_class=HTMLResponse, include_in_schema=False)
 async def ask_file(request: Request) -> HTMLResponse:
+    req = request
+    raw_body = await req.body()
     gate = await run_in_threadpool(_require_fictional, _tenant())
     if gate is not None:
         return gate
-    words = await _words(request)
+    words = _parse_words(req.headers, raw_body)
     base = _request_base_url(request)
     return await run_in_threadpool(_file, words, base, fictional_checked=True)
 
@@ -1137,10 +1143,12 @@ def ask_read(token: str) -> HTMLResponse:
 @router.post("/ask/report", response_class=HTMLResponse,
              include_in_schema=False)
 async def ask_report(request: Request) -> HTMLResponse:
+    req = request
+    raw_body = await req.body()
     gate = await run_in_threadpool(_require_fictional, _tenant())
     if gate is not None:
         return gate
-    words = await _words(request)
+    words = _parse_words(req.headers, raw_body)
     return await run_in_threadpool(_report, words, fictional_checked=True)
 
 

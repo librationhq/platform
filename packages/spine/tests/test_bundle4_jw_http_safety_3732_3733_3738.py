@@ -408,8 +408,8 @@ class Bundle4HttpSafetyTests(unittest.TestCase):
                                 record_requests, "fictional", return_value=False
                             ) as fic_mock,
                             mock.patch.object(
-                                ask_door, "_words", new_callable=mock.AsyncMock
-                            ) as words_mock,
+                                ask_door, "_parse_words"
+                            ) as parse_mock,
                             mock.patch.object(ask_door, "_file") as file_mock,
                             mock.patch.object(ask_door, "_report") as report_mock,
                         ):
@@ -419,7 +419,7 @@ class Bundle4HttpSafetyTests(unittest.TestCase):
                         self.assertNotIn(ask_door.ASK_DRAFTS["N-5"], resp.text)
                         self._assert_ask_headers(resp.headers)
                         fic_mock.assert_called_once()
-                        words_mock.assert_not_awaited()
+                        parse_mock.assert_not_called()
                         file_mock.assert_not_called()
                         report_mock.assert_not_called()
 
@@ -432,8 +432,8 @@ class Bundle4HttpSafetyTests(unittest.TestCase):
                                 side_effect=psycopg.OperationalError("down"),
                             ),
                             mock.patch.object(
-                                ask_door, "_words", new_callable=mock.AsyncMock
-                            ) as words_mock,
+                                ask_door, "_parse_words"
+                            ) as parse_mock,
                             mock.patch.object(ask_door, "_file") as file_mock,
                             mock.patch.object(ask_door, "_report") as report_mock,
                         ):
@@ -442,7 +442,7 @@ class Bundle4HttpSafetyTests(unittest.TestCase):
                         self.assertEqual(resp.content, outage_body)
                         self.assertNotIn("DRAFT", resp.text)
                         self._assert_ask_headers(resp.headers)
-                        words_mock.assert_not_awaited()
+                        parse_mock.assert_not_called()
                         file_mock.assert_not_called()
                         report_mock.assert_not_called()
 
@@ -457,6 +457,81 @@ class Bundle4HttpSafetyTests(unittest.TestCase):
         self.assertEqual((r_file.status_code, r_file.body), (404, not_here_body))
         self.assertEqual((r_report.status_code, r_report.body), (404, not_here_body))
         self.assertEqual(fic_mock.call_count, 2)
+
+    def test_chunked_over_256kib_ask_and_ask_report_413_before_fictional_gate(self) -> None:
+        import asyncio
+
+        chunks = [b"a" * 16_384 for _ in range(32)]  # 512 KiB > 256 KiB cap
+
+        async def _send_chunked(path: str) -> tuple[int, dict[str, str]]:
+            status = 0
+            headers: dict[str, str] = {}
+            idx = 0
+
+            async def receive():
+                nonlocal idx
+                if idx < len(chunks):
+                    chunk = chunks[idx]
+                    idx += 1
+                    return {
+                        "type": "http.request",
+                        "body": chunk,
+                        "more_body": idx < len(chunks),
+                    }
+                return {"type": "http.request", "body": b"", "more_body": False}
+
+            async def send(message):
+                nonlocal status, headers
+                if message["type"] == "http.response.start":
+                    status = message["status"]
+                    headers = {
+                        k.decode("latin-1").lower(): v.decode("latin-1")
+                        for k, v in message.get("headers", [])
+                    }
+
+            scope = {
+                "type": "http",
+                "asgi": {"version": "3.0"},
+                "http_version": "1.1",
+                "method": "POST",
+                "scheme": "http",
+                "path": path,
+                "raw_path": path.encode("ascii"),
+                "query_string": b"",
+                "headers": [
+                    (b"content-type", b"application/x-www-form-urlencoded"),
+                    (b"transfer-encoding", b"chunked"),
+                ],
+                "server": ("127.0.0.1", 8000),
+            }
+            await api.app(scope, receive, send)
+            return status, headers
+
+        for path in ("/ask", "/ask/report"):
+            with self.subTest(path=path):
+                env_without_tenant = dict(os.environ)
+                env_without_tenant.pop("SPINE_TENANT_ID", None)
+                with (
+                    mock.patch.dict(os.environ, env_without_tenant, clear=True),
+                    mock.patch.object(
+                        ask_door,
+                        "_require_fictional",
+                        side_effect=AssertionError("must not call _require_fictional"),
+                    ) as gate_mock,
+                    mock.patch.object(
+                        ask_door,
+                        "_parse_words",
+                        side_effect=AssertionError("must not call _parse_words"),
+                    ) as parse_mock,
+                ):
+                    status, resp_headers = asyncio.run(_send_chunked(path))
+                self.assertEqual(status, 413)
+                gate_mock.assert_not_called()
+                parse_mock.assert_not_called()
+                self.assertEqual(
+                    {k: resp_headers.get(k.lower()) for k in ask_door.HEADERS},
+                    dict(ask_door.HEADERS),
+                )
 
     def test_door_policy_mounted_root_path_and_trailing_slash(self) -> None:
         # Unmounted trailing-slash baseline: no 307, no Location, all 6 headers.
