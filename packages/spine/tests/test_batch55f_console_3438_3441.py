@@ -514,6 +514,7 @@ class _PostureHoldsCursor:
                     BASE_AT,
                     EPISODE_1,
                     "ops-lead",
+                    "fictional campus freeze",
                     False,
                     None,
                     "tenant",
@@ -526,6 +527,7 @@ class _PostureHoldsCursor:
                     False,
                     False,
                     BASE_AT,
+                    None,
                     None,
                     None,
                     None,
@@ -1203,6 +1205,7 @@ class Issue3441SnapshotTenancyAndAtomicCteTests(unittest.TestCase):
         self.assertFalse(sp.sends_open)
         self.assertTrue(sp.frozen_for_campus)
         self.assertEqual(sp.campus_episode, EPISODE_1)
+        self.assertEqual(sp.campus_reason, "fictional campus freeze")
         self.assertEqual(sp.thrown_by, "ops-lead")
         self.assertEqual(sp.scope, "tenant")
         self.assertEqual(c_send.cte_calls, 1)

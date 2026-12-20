@@ -1083,6 +1083,7 @@ describe('§5.8 — the direction is the SWITCH\'s, never a toggle', () => {
       thrown_by: 'ops-lead',
       campus_thrown_by: 'dean-rivera',
       reason: 'a platform-wide send pause',
+      campus_reason: 'campus fire alarm in West Hall',
       at: new Date(Date.now() - 20 * 60 * 1000).toISOString(),
       last_beat_at: null,
       campus_episode: '11111111-0000-4000-8000-000000000099',
@@ -1109,16 +1110,25 @@ describe('§5.8 — the direction is the SWITCH\'s, never a toggle', () => {
     cleanup()
     vi.restoreAllMocks()
 
-    // 2. Campus thrower (dean-rivera) sees .freezereview and can Confirm cleanly
+    // 2. Campus thrower (dean-rivera) sees BOTH the effective platform reason
+    // on the rail AND her own campus reason inside .freezereview on a fresh
+    // visit with no earlier draft, then can Confirm cleanly.
     const confirmView = await withFreeze({
       posture: staleUnderPlatformFreeze,
       session: OPERATOR,
       answer: [clearedReview, 200],
     })
-    expect(confirmView.container.querySelector('.freezereview')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Confirm reason' })).toBeTruthy()
+    expect(confirmView.container.textContent).toContain('a platform-wide send pause')
+    const reviewBox = confirmView.container.querySelector('.freezereview')
+    expect(reviewBox).toBeTruthy()
+    expect(reviewBox!.querySelector('.freezecampusreason')?.textContent)
+      .toContain('Campus reason')
+    expect(reviewBox!.querySelector('.freezecampusreason')?.textContent)
+      .toContain('campus fire alarm in West Hall')
+    const confirmBtn = screen.getByRole('button', { name: 'Confirm reason' }) as HTMLButtonElement
+    expect(confirmBtn.disabled).toBe(false)
     expect(screen.getByRole('button', { name: 'Replace reason' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm reason' }))
+    fireEvent.click(confirmBtn)
     await waitFor(() =>
       expect(confirmView.container.querySelector('.freezereview')).toBeNull())
     const confirmCall = confirmView.calls.find(
@@ -1154,6 +1164,26 @@ describe('§5.8 — the direction is the SWITCH\'s, never a toggle', () => {
       decision: 'replaced',
       reason: 'confirmed local outage during platform freeze',
     })
+    cleanup()
+    vi.restoreAllMocks()
+
+    // 4. Fail-closed under overlapping platform freeze when campus_reason is
+    // absent: Confirm reason is disabled (never blindly confirm an unreadable
+    // campus reason) while Replace reason stays available.
+    const missingCampusReason = {
+      ...staleUnderPlatformFreeze,
+      campus_reason: null,
+    }
+    const missingView = await withFreeze({
+      posture: missingCampusReason,
+      session: OPERATOR,
+    })
+    expect(missingView.container.querySelector('.freezereview')).toBeTruthy()
+    expect(missingView.container.querySelector('.freezecampusreason')).toBeNull()
+    expect((screen.getByRole('button', { name: 'Confirm reason' }) as HTMLButtonElement).disabled)
+      .toBe(true)
+    expect((screen.getByRole('button', { name: 'Replace reason' }) as HTMLButtonElement).disabled)
+      .toBe(false)
   }, 20000)
 
   it('R3 P1-1: unattributed campus freeze (campus_thrown_by: null) under active platform freeze never shows .freezereview to ops-lead',

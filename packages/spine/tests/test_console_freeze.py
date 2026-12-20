@@ -1220,7 +1220,10 @@ class FreezeRoute(unittest.TestCase):
             self.assertTrue(body["frozen_for_campus"])
             self.assertEqual(body["scope"], "global")
             self.assertEqual(body["thrown_by"], OTHER_SEAT)
+            self.assertEqual(body["reason"], "platform-wide freeze by ops-lead")
             self.assertEqual(body["campus_thrown_by"], SEAT)
+            self.assertEqual(body["campus_reason"],
+                             "dean stale stop under platform freeze")
             self.assertTrue(body["situation_changed"])
             self.assertTrue(body["reason_confirmation_pending"])
             self.assertIsNotNone(body["situation_notice"])
@@ -1246,7 +1249,10 @@ class FreezeRoute(unittest.TestCase):
             cbody = conf.json()
             self.assertEqual(cbody["scope"], "global")
             self.assertEqual(cbody["thrown_by"], OTHER_SEAT)
+            self.assertEqual(cbody["reason"], "platform-wide freeze by ops-lead")
             self.assertEqual(cbody["campus_thrown_by"], SEAT)
+            self.assertEqual(cbody["campus_reason"],
+                             "dean stale stop under platform freeze")
             self.assertTrue(cbody["situation_changed"])
             self.assertFalse(cbody["reason_confirmation_pending"])
             self.assertIsNone(cbody["situation_notice"])
@@ -1262,7 +1268,9 @@ class FreezeRoute(unittest.TestCase):
             self.assertFalse(lbody["frozen_for_campus"])
             self.assertEqual(lbody["scope"], "global")
             self.assertEqual(lbody["thrown_by"], OTHER_SEAT)
+            self.assertEqual(lbody["reason"], "platform-wide freeze by ops-lead")
             self.assertIsNone(lbody["campus_thrown_by"])
+            self.assertIsNone(lbody["campus_reason"])
 
             # Second stale stop under active platform freeze -> Replace (200)
             stale2 = self._throw(reason="dean stale stop two",
@@ -1270,7 +1278,9 @@ class FreezeRoute(unittest.TestCase):
             ep2 = stale2["campus_episode"]
             self.assertEqual(stale2["scope"], "global")
             self.assertEqual(stale2["thrown_by"], OTHER_SEAT)
+            self.assertEqual(stale2["reason"], "platform-wide freeze by ops-lead")
             self.assertEqual(stale2["campus_thrown_by"], SEAT)
+            self.assertEqual(stale2["campus_reason"], "dean stale stop two")
             self.assertTrue(stale2["reason_confirmation_pending"])
 
             self.assertEqual(self._sign_in(handle=OTHER_SEAT).status_code, 200)
@@ -1286,16 +1296,20 @@ class FreezeRoute(unittest.TestCase):
             rbody = rep.json()
             self.assertEqual(rbody["scope"], "global")
             self.assertEqual(rbody["thrown_by"], OTHER_SEAT)
+            self.assertEqual(rbody["reason"], "platform-wide freeze by ops-lead")
             self.assertEqual(rbody["campus_thrown_by"], SEAT)
+            self.assertEqual(rbody["campus_reason"],
+                             "dean replaced reason under platform freeze")
             self.assertFalse(rbody["reason_confirmation_pending"])
             self.assertIsNone(rbody["situation_notice"])
 
-            # Lift again and confirm campus_thrown_by returns to None while
-            # platform freeze remains active
+            # Lift again and confirm campus_thrown_by & campus_reason return to
+            # None while platform freeze remains active
             lifted2 = self._lift(reason="dean lifts stop two",
                                  freeze_episode=ep2)
             self.assertEqual(lifted2.status_code, 200, lifted2.text)
             self.assertIsNone(lifted2.json()["campus_thrown_by"])
+            self.assertIsNone(lifted2.json()["campus_reason"])
             self.assertTrue(lifted2.json()["frozen_globally"])
             self.assertEqual(lifted2.json()["thrown_by"], OTHER_SEAT)
         finally:

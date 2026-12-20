@@ -501,6 +501,7 @@ type SendPosture = {
   thrown_by: string | null
   campus_thrown_by?: string | null
   reason: string | null
+  campus_reason?: string | null
   at: string | null
   last_beat_at: string | null
   campus_episode: string | null
@@ -866,6 +867,19 @@ function FreezeSwitch(
     && seat.handle === campusThrower
     && Boolean(posture.situation_changed)
     && posture.reason_confirmation_pending !== false
+  // Under an overlapping platform freeze (`scope === 'global'`), the rail's
+  // `Reason` row carries the platform reason. Show this campus episode's own
+  // reason beside the Confirm/Replace controls so the operator never confirms
+  // a reason she cannot read, and refuse Confirm (leaving Replace available)
+  // if the campus reason is missing under a global stop.
+  const reviewReason = posture.scope === 'global'
+    ? (posture.campus_reason || null)
+    : (posture.campus_reason || posture.reason || null)
+  const canConfirmReason = reviewReason !== null && hasVisibleCharacter(reviewReason)
+  const showCampusReason = Boolean(
+    posture.campus_reason
+    && (posture.scope === 'global' || posture.campus_reason !== posture.reason),
+  )
 
   useEffect(() => {
     if (episodeRef.current !== posture.campus_episode) {
@@ -1178,12 +1192,18 @@ function FreezeSwitch(
             {posture.situation_notice
               || 'The situation changed since your reason was typed; sending is stopped. Confirm your reason or replace it.'}
           </p>
+          {showCampusReason && (
+            <div className="kv freezecampusreason">
+              <span className="k">Campus reason</span>
+              <span className="v">{posture.campus_reason}</span>
+            </div>
+          )}
           {!replacing ? (
             <div className="actrow">
               <button
                 type="button"
                 className="ghost"
-                disabled={reviewing}
+                disabled={reviewing || !canConfirmReason}
                 onClick={() => onceReview(confirmReason)}
               >
                 {reviewing ? 'Confirming…' : 'Confirm reason'}

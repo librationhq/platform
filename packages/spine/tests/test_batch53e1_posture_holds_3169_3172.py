@@ -180,7 +180,7 @@ class _TxTrackingCursor:
             and "tenant_send_freeze" in compact
         ):
             self._one = (
-                False, False, BASE_CLOCK, None, None, None, None, None, None, None, None,
+                False, False, BASE_CLOCK, None, None, None, None, None, None, None, None, None,
             )
             self._rows = [self._one]
             return self

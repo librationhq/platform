@@ -214,6 +214,8 @@ beat AS (
 campus_ep AS (
     SELECT e.episode_id::text AS episode_id,
            e.actor_ref,
+           CASE WHEN e.situation_changed AND r.decision = 'replaced'
+                THEN r.reason ELSE e.reason END AS reason,
            e.situation_changed,
            r.decision
     FROM fence f
@@ -249,6 +251,7 @@ SELECT f.frozen_globally,
        b.last_beat_at,
        c.episode_id,
        c.actor_ref,
+       c.reason,
        c.situation_changed,
        c.decision,
        ee.scope,
@@ -364,6 +367,17 @@ class SendPosture(BaseModel):
     #: knows which operator owns a pending stale-stop reason review.
     campus_thrown_by: str | None = None
 
+    #: **THIS CAMPUS'S OWN STANDING FREEZE REASON** (issue #1180). Populated
+    #: **ONLY while `frozen_for_campus` is `True`** — `None` while the campus
+    #: switch is open (even when a platform freeze stays active), preserving the
+    #: "never show a lifted freeze's reason beside an open switch" law above.
+    #: Under an overlapping platform freeze (`scope == "global"`), `reason`
+    #: carries the platform's wider reason while `campus_reason` carries this
+    #: campus episode's own effective reason (after any recorded replacement) so
+    #: an operator confirming or replacing a stale-stop reason can read the
+    #: exact campus reason she is deciding on without hiding the platform stop.
+    campus_reason: str | None = None
+
     #: Issue #1180 (founder ruling 2026-12-01, "Refuse the lift, never the
     #: stop"): true while `frozen_for_campus` and the standing campus freeze
     #: episode was recorded after an intervening campus freeze/lift occurred
@@ -398,6 +412,7 @@ def _read_send_posture(cur, tenant_id: str) -> SendPosture:
         last_beat_at,
         campus_episode,
         campus_actor,
+        campus_reason,
         campus_situation_changed,
         campus_review_decision,
         effective_scope,
@@ -411,7 +426,8 @@ def _read_send_posture(cur, tenant_id: str) -> SendPosture:
     # No episode is SHOWN when sends are open, deliberately: the last freeze
     # that was LIFTED is history, and showing its human, reason or time
     # beside an open switch reads as a live freeze. Likewise,
-    # `campus_thrown_by` is populated ONLY while `frozen_for_campus` is True.
+    # `campus_thrown_by` and `campus_reason` are populated ONLY while
+    # `frozen_for_campus` is True.
     return SendPosture(
         sends_open=sends_open,
         frozen_globally=frozen_globally,
@@ -423,6 +439,7 @@ def _read_send_posture(cur, tenant_id: str) -> SendPosture:
         last_beat_at=last_beat_at,
         campus_episode=campus_episode,
         campus_thrown_by=campus_actor if frozen_for_campus else None,
+        campus_reason=campus_reason if frozen_for_campus else None,
         situation_changed=sit_changed,
         reason_confirmation_pending=pending,
         situation_notice=_SITUATION_CHANGED_NOTICE if pending else None,
