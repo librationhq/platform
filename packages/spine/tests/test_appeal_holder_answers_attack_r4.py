@@ -615,8 +615,14 @@ class AppealPageClockSafety(unittest.TestCase):
 
             def execute(self, sql, params=None):
                 self.calls.append((sql, params))
+                self._last_sql = sql
 
             def fetchone(self):
+                if getattr(self, "_last_sql", "") in (
+                    "SHOW transaction_isolation",
+                    "SHOW default_transaction_isolation",
+                ):
+                    return ("read committed",)
                 return self._ones.pop(0)
 
             def fetchall(self):
@@ -685,7 +691,7 @@ class AppealPageClockSafety(unittest.TestCase):
         with mock.patch.object(page_delivery, "assert_session_tenant"):
             self.assertEqual(page_delivery._escalate_one(c_esc, tenant, pid),
                              "manual")
-        self.assertIn("spine.appeals ap", c_esc.calls[2][0])
+        self.assertIn("spine.appeals ap", c_esc.calls[5][0])
 
     def test_direct_to_backup_stale_cascade_and_blank_backup_endpoint_fallback(
             self):
@@ -727,8 +733,14 @@ class AppealPageClockSafety(unittest.TestCase):
 
             def execute(self, sql, params=None):
                 self.calls.append((sql, params))
+                self._last_sql = sql
 
             def fetchone(self):
+                if getattr(self, "_last_sql", "") in (
+                    "SHOW transaction_isolation",
+                    "SHOW default_transaction_isolation",
+                ):
+                    return ("read committed",)
                 return self._ones.pop(0)
 
             def fetchall(self):

@@ -427,6 +427,8 @@ class Issue3292CanonicalUuidEntryPointsTest(unittest.TestCase):
                 def handler(sql, params):
                     if sql == "SELECT spine.current_tenant()":
                         return (TENANT_A,)
+                    if sql in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
+                        return ("read committed",)
                     if "SELECT synthetic FROM spine.tenants" in sql:
                         return (False,)  # stops at enclosure gate
                     raise AssertionError(f"Unexpected SQL: {sql}")
@@ -682,6 +684,8 @@ class Issue3291TransactionHygieneTest(unittest.TestCase):
         def handler(sql, params):
             if sql == "SELECT spine.current_tenant()":
                 return (TENANT_A,)
+            if sql in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
+                return ("read committed",)
             if "SELECT p.page_id FROM spine.pages p" in sql:
                 return ("__rows__", [(PAGE_ID,)])
             if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
@@ -807,9 +811,15 @@ class Issue3291TransactionHygieneTest(unittest.TestCase):
             ("expire_backups", lambda c: page_delivery.expire_backups(c, tenant_id=TENANT_A)),
         ):
             with self.subTest(caller_intrans=name):
-                def handler(sql, _p):
+                def handler(sql, _p, fn_name=name):
                     if sql == "SELECT spine.current_tenant()":
                         return (TENANT_A,)
+                    if sql in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
+                        return (
+                            ("repeatable read",)
+                            if fn_name == "read_stale_tasks"
+                            else ("read committed",)
+                        )
                     if "SELECT EXISTS" in sql:
                         return (False,)
                     return ("__rows__", [])
@@ -876,6 +886,8 @@ class Issue3291TransactionHygieneTest(unittest.TestCase):
         def stale_handler(sql, _p):
             if sql == "SELECT spine.current_tenant()":
                 return (TENANT_A,)
+            if sql == "SHOW transaction_isolation":
+                return ("repeatable read",)
             if "FROM spine.send_policy" in sql:
                 return ({"urgent_minutes": 30, "routine_minutes": 240, "minutes": 240},)
             if "FROM spine.notices n JOIN spine.cards c" in sql:

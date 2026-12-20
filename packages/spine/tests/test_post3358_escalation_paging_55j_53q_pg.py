@@ -308,7 +308,7 @@ class Post3358EscalationPagingPGTest(unittest.TestCase):
             cur.execute("SELECT now()")
             t0_res = cur.fetchone()[0]
         time.sleep(0.05)
-        with su.cursor() as cur:
+        with su.transaction(), su.cursor() as cur:
             task3_id = escalation.open_task(
                 cur, tenant_id=tenant, card_id=card_id, kind="assignment_ack"
             )

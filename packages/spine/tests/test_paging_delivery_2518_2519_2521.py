@@ -100,8 +100,14 @@ class _ScriptedCursor:
 
     def execute(self, sql, params=None):
         self.calls.append((sql, params))
+        self._last_sql = sql
 
     def fetchone(self):
+        if getattr(self, "_last_sql", "") in (
+            "SHOW transaction_isolation",
+            "SHOW default_transaction_isolation",
+        ):
+            return ("read committed",)
         return self._ones.pop(0)
 
     def fetchall(self):

@@ -62,6 +62,7 @@ import json
 import re
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
+from unittest.mock import Base as _MockBase
 
 try:
     import psycopg as _psycopg
@@ -117,44 +118,393 @@ from packages.spine.roles import (
 from packages.spine.tenancy import assert_session_tenant
 
 _MAX_PG_TZ_OFFSET = timedelta(hours=15, minutes=59)
+_MISSING = object()
+_ATTR_ERR = object()
+_TYPE_DIR = type.__dir__
+#: Printable non-whitespace ASCII identifier (1-64 chars) for `escalation_tasks.kind` (#3584).
+_TASK_KIND_RE = re.compile(r"^[!-~]{1,64}\Z", re.ASCII)
+
+
+def _is_mock_obj(obj: object) -> bool:
+    """C-level `unittest.mock.Base` check immune to `@property __class__` spoofing."""
+    return _MockBase is not None and issubclass(type(obj), _MockBase)
+
+
+def _classify_attr_error(obj: object, attr: str, exc: AttributeError) -> object:
+    """Distinguish a genuinely absent attribute (`_MISSING`) from a failing
+    descriptor, unset `__slots__`, custom attribute lookup, or custom
+    `__getattr__` (`_ATTR_ERR`) without bypassing the route census."""
+    cls = type(obj)
+    try:
+        if attr in _TYPE_DIR(cls):
+            return _ATTR_ERR
+    except Exception:  # noqa: BLE001
+        return _ATTR_ERR
+    if not _is_mock_obj(obj):
+        tb = exc.__traceback__
+        if tb is not None and tb.tb_next is not None:
+            return _ATTR_ERR
+        try:
+            if "__getattr__" in _TYPE_DIR(cls):
+                return _ATTR_ERR
+        except Exception:  # noqa: BLE001
+            return _ATTR_ERR
+    return _MISSING
+
+
+def _get_closed(obj: object) -> object:
+    try:
+        return obj.closed
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "closed", exc)
+    except Exception:  # noqa: BLE001
+        return _ATTR_ERR
+
+
+def _get_broken(obj: object) -> object:
+    try:
+        return obj.broken
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "broken", exc)
+    except Exception:  # noqa: BLE001
+        return _ATTR_ERR
+
+
+def _get_execute(obj: object) -> object:
+    try:
+        return obj.execute
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "execute", exc)
+    except Exception:  # noqa: BLE001
+        return _ATTR_ERR
+
+
+def _get_connection(obj: object) -> object:
+    try:
+        return obj.connection
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "connection", exc)
+    except Exception:  # noqa: BLE001
+        return _ATTR_ERR
+
+
+def _get_autocommit(obj: object) -> object:
+    try:
+        return obj.autocommit
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "autocommit", exc)
+    except Exception:  # noqa: BLE001
+        return _ATTR_ERR
+
+
+def _get_info(obj: object) -> object:
+    try:
+        return obj.info
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "info", exc)
+    except Exception:  # noqa: BLE001
+        return _ATTR_ERR
+
+
+def _get_transaction_status(obj: object) -> object:
+    try:
+        return obj.transaction_status
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "transaction_status", exc)
+    except Exception:  # noqa: BLE001
+        return _ATTR_ERR
+
+
+def _get_transaction(obj: object) -> object:
+    try:
+        return obj.transaction
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "transaction", exc)
+    except Exception:  # noqa: BLE001
+        return _ATTR_ERR
+
+
+def _get_cursor(obj: object) -> object:
+    try:
+        return obj.cursor
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "cursor", exc)
+    except Exception:  # noqa: BLE001
+        return _ATTR_ERR
+
+
+def _check_flag_value(
+    val: object,
+    *,
+    action: str,
+    label: str,
+    attr: str,
+    allow_mock: bool,
+) -> None:
+    """Fail-closed check on a single-read `closed`/`broken` value (#3584, #3585)."""
+    if val is _ATTR_ERR:
+        raise RuntimeError(f"{action} refused: {label} is unavailable")
+    if val is _MISSING or val is False or (type(val) is int and val == 0):
+        return
+    if allow_mock and _is_mock_obj(val):
+        return
+    if val is True:
+        raise RuntimeError(f"{action} refused: {label} is {attr}")
+    raise RuntimeError(f"{action} refused: {label} has invalid {attr} state")
+
+
+def _validate_task_kind(kind: object) -> str:
+    """Validate `escalation_tasks.kind` before any SQL (#3584): exact `str`,
+    1-64 printable non-whitespace ASCII characters, refusing empty, whitespace,
+    invisible fillers, controls, bidi overrides, lone surrogates, and non-str
+    values without invoking `repr()`."""
+    if type(kind) is not str or _TASK_KIND_RE.fullmatch(kind) is None:
+        raise ValueError(
+            "escalation task kind must be a non-empty printable ASCII "
+            "identifier (1-64 chars, no whitespace, controls, or invisibles)"
+        )
+    return kind
+
+
+def _require_active_transaction(cur) -> None:
+    """Enforce live cursor/connection health and active `INTRANS` state before
+    `open_task()` executes its two statements (#3584)."""
+    if cur is None:
+        raise RuntimeError("open_task refused: cursor is unavailable")
+    cur_is_mock = _is_mock_obj(cur)
+    cur_closed = _get_closed(cur)
+    _check_flag_value(
+        cur_closed,
+        action="open_task",
+        label="cursor",
+        attr="closed",
+        allow_mock=cur_is_mock,
+    )
+    exec_fn = _get_execute(cur)
+    if exec_fn is _ATTR_ERR or not callable(exec_fn):
+        raise RuntimeError("open_task refused: cursor execute is not callable")
+    conn = _get_connection(cur)
+    if conn is _ATTR_ERR:
+        raise RuntimeError(
+            "open_task refused: cursor connection is unavailable"
+        )
+    if conn is _MISSING:
+        return
+    if conn is None:
+        raise RuntimeError("open_task refused: cursor connection is unavailable")
+    conn_is_mock = _is_mock_obj(conn)
+    conn_closed = _get_closed(conn)
+    _check_flag_value(
+        conn_closed,
+        action="open_task",
+        label="connection",
+        attr="closed",
+        allow_mock=conn_is_mock,
+    )
+    conn_broken = _get_broken(conn)
+    _check_flag_value(
+        conn_broken,
+        action="open_task",
+        label="connection",
+        attr="broken",
+        allow_mock=conn_is_mock,
+    )
+    autocommit = _get_autocommit(conn)
+    if autocommit is _ATTR_ERR:
+        raise RuntimeError(
+            "open_task refused: connection autocommit state is unavailable"
+        )
+    if autocommit is not _MISSING and type(autocommit) is not bool:
+        if not (conn_is_mock and _is_mock_obj(autocommit)):
+            raise RuntimeError(
+                "open_task refused: connection autocommit state is invalid"
+            )
+    info = _get_info(conn)
+    if info is _ATTR_ERR:
+        raise RuntimeError(
+            "open_task refused: connection info is unavailable"
+        )
+    if info is _MISSING:
+        if autocommit is _MISSING:
+            return
+        raise RuntimeError("open_task refused: connection info is unavailable")
+    if info is None:
+        raise RuntimeError("open_task refused: connection info is unavailable")
+    info_is_mock = conn_is_mock and _is_mock_obj(info)
+    tx_status = _get_transaction_status(info)
+    if tx_status is _ATTR_ERR:
+        raise RuntimeError(
+            "open_task refused: connection transaction_status is unavailable"
+        )
+    if info_is_mock and _is_mock_obj(tx_status):
+        return
+    if _PgTransactionStatus is None:
+        if tx_status is _MISSING or tx_status is None:
+            return
+        raise RuntimeError(
+            "open_task refused: connection transaction_status is invalid"
+        )
+    if type(tx_status) is not _PgTransactionStatus:
+        raise RuntimeError(
+            "open_task refused: connection transaction_status is invalid "
+            f"({type(tx_status).__name__})"
+        )
+    if tx_status is not _TX_INTRANS:
+        raise RuntimeError(
+            "open_task requires an active transaction "
+            f"(transaction_status is {_tx_status_label(tx_status)}, "
+            "expected INTRANS)"
+        )
 
 
 @contextmanager
-def _read_snapshot(conn):
+def _read_snapshot(conn, *, require_repeatable_intrans: bool = True):
     """Run escalation read queries inside ONE atomic snapshot without leaking
-    an uncommitted transaction (#3291).
+    an uncommitted transaction (#3291, #3585).
 
-    - ``closed is True`` or live psycopg status outside ``IDLE``/``INTRANS``
-      (``INERROR``, ``ACTIVE``, ``UNKNOWN``): fails closed with ``RuntimeError``.
-    - ``autocommit=False`` + ``IDLE``: enters a ``REPEATABLE READ, READ ONLY``
-      transaction via ``conn.transaction()``, returning ``conn`` cleanly to
-      ``IDLE`` on success, empty result, or exception.
-    - ``INTRANS`` (caller-owned transaction) or ``autocommit=True``: runs
-      directly on ``conn`` without nesting ``BEGIN`` or ``SET TRANSACTION``.
-    - Offline test doubles (including ``MagicMock``) whose
-      ``conn.info.transaction_status`` is not a real
-      ``psycopg.pq.TransactionStatus``: runs directly on ``conn``.
+    - ``conn is None``, bad/truthy ``closed``/``broken``, missing/invalid
+      ``info``/``autocommit``/``transaction_status``, forged enum instances,
+      ``@property __class__`` mock spoofs, or live status outside
+      ``IDLE``/``INTRANS`` (``INERROR``, ``ACTIVE``, ``UNKNOWN``): fails closed
+      with ``RuntimeError`` without calling ``repr()`` on untrusted values.
+    - ``IDLE`` (both ``autocommit=False`` and ``autocommit=True``): enters a
+      ``REPEATABLE READ, READ ONLY`` transaction via ``conn.transaction()``,
+      returning ``conn`` cleanly to ``IDLE`` on success, empty result, or
+      exception.
+    - ``INTRANS`` (caller-owned transaction): when ``require_repeatable_intrans``
+      is ``True`` (default), verifies ``SHOW transaction_isolation`` is
+      ``'repeatable read'`` or ``'serializable'`` (failing closed with
+      ``RuntimeError`` under ``READ COMMITTED``, while tolerating offline
+      non-psycopg stubs). Callers that explicitly enforce ``READ COMMITTED``
+      (``sweep_appeal_clocks``, #3200) pass ``require_repeatable_intrans=False``.
+    - Lightweight offline test doubles (neither ``.info`` nor ``.autocommit``)
+      and direct ``unittest.mock.Base`` leaves: yields directly.
     """
-    if (getattr(conn, "closed", False) is True
-            or getattr(conn, "broken", False) is True):
-        raise RuntimeError("escalation read refused: connection is closed")
-    info = getattr(conn, "info", None)
-    tx_status = getattr(info, "transaction_status", None)
-    if _PgTransactionStatus is None or type(tx_status) is not _PgTransactionStatus:
-        yield False
-        return
-    if tx_status is _TX_IDLE:
-        if getattr(conn, "autocommit", False) is True:
+    if conn is None:
+        raise RuntimeError("escalation read refused: connection is unavailable")
+    conn_is_mock = _is_mock_obj(conn)
+    conn_closed = _get_closed(conn)
+    _check_flag_value(
+        conn_closed,
+        action="escalation read",
+        label="connection",
+        attr="closed",
+        allow_mock=conn_is_mock,
+    )
+    conn_broken = _get_broken(conn)
+    _check_flag_value(
+        conn_broken,
+        action="escalation read",
+        label="connection",
+        attr="broken",
+        allow_mock=conn_is_mock,
+    )
+    autocommit = _get_autocommit(conn)
+    if autocommit is _ATTR_ERR:
+        raise RuntimeError(
+            "escalation read refused: connection autocommit state is unavailable"
+        )
+    if autocommit is not _MISSING and type(autocommit) is not bool:
+        if not (conn_is_mock and _is_mock_obj(autocommit)):
+            raise RuntimeError(
+                "escalation read refused: connection autocommit state is invalid"
+            )
+    info = _get_info(conn)
+    if info is _ATTR_ERR:
+        raise RuntimeError(
+            "escalation read refused: connection info is unavailable"
+        )
+    if info is _MISSING:
+        if autocommit is _MISSING:
             yield False
             return
-        with conn.transaction():
-            with conn.cursor() as cur:
+        raise RuntimeError(
+            "escalation read refused: connection info is unavailable"
+        )
+    if info is None:
+        raise RuntimeError(
+            "escalation read refused: connection info is unavailable"
+        )
+    info_is_mock = conn_is_mock and _is_mock_obj(info)
+    tx_status = _get_transaction_status(info)
+    if tx_status is _ATTR_ERR:
+        raise RuntimeError(
+            "escalation read refused: connection transaction_status is unavailable"
+        )
+    if info_is_mock and _is_mock_obj(tx_status):
+        yield False
+        return
+    if _PgTransactionStatus is None:
+        if tx_status is _MISSING or tx_status is None:
+            yield False
+            return
+        raise RuntimeError(
+            "escalation read refused: connection transaction_status is invalid"
+        )
+    if type(tx_status) is not _PgTransactionStatus:
+        raise RuntimeError(
+            "escalation read refused: connection transaction_status is invalid "
+            f"({type(tx_status).__name__})"
+        )
+    if tx_status is _TX_IDLE:
+        if type(autocommit) is not bool:
+            raise RuntimeError(
+                "escalation read refused: connection autocommit state is invalid"
+            )
+        tx_fn = _get_transaction(conn)
+        cursor_fn = _get_cursor(conn)
+        if tx_fn is _ATTR_ERR or cursor_fn is _ATTR_ERR:
+            raise RuntimeError(
+                "escalation read refused: connection transaction/cursor is unavailable"
+            )
+        if not callable(tx_fn) or not callable(cursor_fn):
+            raise RuntimeError(
+                "escalation read refused: IDLE connection must provide callable "
+                "transaction() and cursor()"
+            )
+        with tx_fn():
+            with cursor_fn() as cur:
                 cur.execute(
                     "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
                 )
             yield True
         return
     if tx_status is _TX_INTRANS:
+        if require_repeatable_intrans:
+            cursor_fn = _get_cursor(conn)
+            if cursor_fn is _ATTR_ERR or not callable(cursor_fn):
+                raise RuntimeError(
+                    "escalation read refused: connection cursor is unavailable"
+                )
+            with cursor_fn() as cur:
+                cur.execute("SHOW transaction_isolation")
+                row = cur.fetchone()
+            if conn_is_mock and (row is None or _is_mock_obj(row)):
+                yield False
+                return
+            if (type(row) is not tuple and type(row) is not list) or len(row) == 0:
+                raise RuntimeError(
+                    "escalation read refused: active transaction isolation is "
+                    "unavailable"
+                )
+            iso = row[0]
+            if conn_is_mock and _is_mock_obj(iso):
+                yield False
+                return
+            if type(iso) is not str or iso not in (
+                "repeatable read",
+                "serializable",
+            ):
+                got = (
+                    iso
+                    if type(iso) is str
+                    and iso in ("read committed", "read uncommitted")
+                    else type(iso).__name__
+                )
+                raise RuntimeError(
+                    "escalation read refused: active transaction isolation is "
+                    f"{got!r} (expected 'repeatable read' or 'serializable')"
+                )
         yield False
         return
     raise RuntimeError(
@@ -202,7 +552,10 @@ def _require_read_committed(cur, *, conn=None, default_only: bool = False) -> No
     )
     cur.execute(stmt)
     row = cur.fetchone()
-    isolation = row[0] if row is not None and len(row) > 0 else None
+    if (type(row) is not tuple and type(row) is not list) or len(row) == 0:
+        isolation = None
+    else:
+        isolation = row[0]
     if type(isolation) is not str or isolation != "read committed":
         got = (
             isolation
@@ -225,7 +578,9 @@ def _normalize_opened_at(opened_at: object) -> datetime | None:
     """Validate and materialize ``opened_at`` to an exact UTC ``datetime``.
 
     Calls ``utcoffset()`` at most once (defeating flipping ``tzinfo``
-    implementations), requires exact ``type(offset) is timedelta`` within
+    implementations), converts ``TypeError``/``ValueError``/``OverflowError``
+    from hostile ``tzinfo`` implementations (such as ``BadTypeTz``) into
+    ``ValueError`` (#3584), requires exact ``type(offset) is timedelta`` within
     PostgreSQL's ``[-15:59, +15:59]`` offset range, and converts ``OverflowError``
     on extreme boundary timestamps to ``ValueError`` (#3293).
     """
@@ -233,7 +588,12 @@ def _normalize_opened_at(opened_at: object) -> datetime | None:
         return None
     if type(opened_at) is not datetime or opened_at.tzinfo is None:
         raise ValueError("opened_at must be a timezone-aware exact datetime")
-    offset = opened_at.utcoffset()
+    try:
+        offset = opened_at.utcoffset()
+    except Exception:  # noqa: BLE001
+        raise ValueError(
+            "opened_at must be a timezone-aware exact datetime"
+        ) from None
     if type(offset) is not timedelta:
         raise ValueError("opened_at must be a timezone-aware exact datetime")
     if offset < -_MAX_PG_TZ_OFFSET or offset > _MAX_PG_TZ_OFFSET:
@@ -242,13 +602,12 @@ def _normalize_opened_at(opened_at: object) -> datetime | None:
             "offset within [-15:59, +15:59]"
         )
     try:
-        utc_naive = opened_at.replace(tzinfo=None) - offset
-    except OverflowError as exc:
+        return opened_at.replace(tzinfo=timezone.utc) - offset
+    except OverflowError:
         raise ValueError(
             "opened_at must be a timezone-aware exact datetime representable "
             "in UTC"
-        ) from exc
-    return utc_naive.replace(tzinfo=timezone.utc)
+        ) from None
 
 #: The waiting classes this sweep clocks, and the literal each seals.
 #: `notice_draft` rides `notice.stale_escalated` (floor 4's approval
@@ -650,7 +1009,9 @@ def open_task(cur, *, tenant_id: str, card_id: str, kind: str,
     rather than falling back to transaction-start `DEFAULT now()`."""
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     card_id = require_canonical_uuid(card_id, field="card_id")
+    kind = _validate_task_kind(kind)
     opened_at = _normalize_opened_at(opened_at)
+    _require_active_transaction(cur)
     if opened_at is None:
         cur.execute(
             "INSERT INTO spine.escalation_tasks (tenant_id, card_id, "
@@ -1185,7 +1546,7 @@ def sweep_appeal_clocks(conn, *, tenant_id: str, now=None) -> dict:
     dated before year one failed the fetch and silenced the campus.)"""
     del now  # the database's clock is the clock
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with _read_snapshot(conn) as opened_rr:
+    with _read_snapshot(conn, require_repeatable_intrans=False) as opened_rr:
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             _require_read_committed(cur, conn=conn, default_only=opened_rr)
@@ -1258,12 +1619,7 @@ def sweep_appeal_clocks(conn, *, tenant_id: str, now=None) -> dict:
                      appeal_id))
                 if cur.fetchone() is None:
                     continue   # another beat escalated it first
-                if card_id is None:
-                    # no writer births a card-less appeal since ruling 252
-                    # (`appeal.py`); a card-free seal would be quarantined by
-                    # card_scope, so it opens listed and paged, unsealed
-                    cardless += 1
-                else:
+                if card_id is not None:
                     cur.execute(
                         "INSERT INTO spine.event_staging (tenant_id, card_id, "
                         "literal, payload) VALUES (%s, %s, %s, %s)",
@@ -1277,6 +1633,12 @@ def sweep_appeal_clocks(conn, *, tenant_id: str, now=None) -> dict:
                              "_actor": {"type": "system_job",
                                         "ref": "escalation.sweep"}})))
             opened += 1
+            if card_id is None:
+                # no writer births a card-less appeal since ruling 252
+                # (`appeal.py`); a card-free seal would be quarantined by
+                # card_scope, so it opens listed and paged, unsealed — counted
+                # strictly after COMMIT (#3587).
+                cardless += 1
         except _IsolationError:
             raise
         except Exception as exc:  # noqa: BLE001 — one appeal never silences the rest

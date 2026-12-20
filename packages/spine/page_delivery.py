@@ -140,8 +140,10 @@ import re
 import time
 import uuid
 from datetime import timedelta
+from unittest.mock import Base as _MockBase
 
 import psycopg
+from psycopg import IsolationLevel as _PgIsolationLevel
 from psycopg.pq import TransactionStatus as _PgTransactionStatus
 
 from packages.spine.appeal import _NON_CONTESTED_ACTS
@@ -154,6 +156,7 @@ from packages.spine.paging import (
     _appeal_seat_eligible_sql,
     _operational_seat_eligible_sql,
 )
+from packages.spine.pii import addresses_a_person
 from packages.spine.reasons import (
     has_visible_character,
     require_canonical_uuid,
@@ -170,6 +173,250 @@ _TX_STATUS_NAMES: tuple[tuple[object, str], ...] = (
     (_PgTransactionStatus.INERROR, "INERROR"),
     (_PgTransactionStatus.UNKNOWN, "UNKNOWN"),
 )
+_ISO_NAMES: tuple[tuple[object, str], ...] = (
+    (_PgIsolationLevel.READ_UNCOMMITTED, "READ_UNCOMMITTED"),
+    (_PgIsolationLevel.READ_COMMITTED, "READ_COMMITTED"),
+    (_PgIsolationLevel.REPEATABLE_READ, "REPEATABLE_READ"),
+    (_PgIsolationLevel.SERIALIZABLE, "SERIALIZABLE"),
+)
+
+
+_MISSING = object()
+_ATTR_ERR = object()
+_TYPE_DIR = type.__dir__
+_SEAT_REF_RE = re.compile(r"^[!-~]{1,64}\Z", re.ASCII)
+_SEAT_REF_MAX_DIGITS = 4
+_ESCALATE_OUT_KEYS = ("escalated", "manual")
+_EXPIRE_OUT_KEYS = ("manual",)
+_DELIVER_OUT_KEYS = ("sent", "accepted", "refused", "unknown", "manual")
+_OPTIONAL_INT_OUT_KEYS = ("held", "not_attempted")
+
+
+def _is_mock_obj(obj: object) -> bool:
+    """C-level `unittest.mock.Base` check immune to `@property __class__` spoofing."""
+    return _MockBase is not None and issubclass(type(obj), _MockBase)
+
+
+def _classify_attr_error(obj: object, attr: str, exc: AttributeError) -> object:
+    """Distinguish a genuinely absent attribute (`_MISSING`) from a failing
+    descriptor, unset `__slots__`, custom attribute lookup, or custom
+    `__getattr__` (`_ATTR_ERR`) without bypassing the route census."""
+    cls = type(obj)
+    try:
+        if attr in _TYPE_DIR(cls):
+            return _ATTR_ERR
+    except Exception:  # noqa: BLE001
+        return _ATTR_ERR
+    if not _is_mock_obj(obj):
+        tb = exc.__traceback__
+        if tb is not None and tb.tb_next is not None:
+            return _ATTR_ERR
+        try:
+            if "__getattr__" in _TYPE_DIR(cls):
+                return _ATTR_ERR
+        except Exception:  # noqa: BLE001
+            return _ATTR_ERR
+    return _MISSING
+
+
+def _get_closed(obj: object) -> object:
+    try:
+        return obj.closed
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "closed", exc)
+    except Exception:  # noqa: BLE001
+        return _ATTR_ERR
+
+
+def _get_broken(obj: object) -> object:
+    try:
+        return obj.broken
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "broken", exc)
+    except Exception:  # noqa: BLE001
+        return _ATTR_ERR
+
+
+def _get_autocommit(obj: object) -> object:
+    try:
+        return obj.autocommit
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "autocommit", exc)
+    except Exception:  # noqa: BLE001
+        return _ATTR_ERR
+
+
+def _get_info(obj: object) -> object:
+    try:
+        return obj.info
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "info", exc)
+    except Exception:  # noqa: BLE001
+        return _ATTR_ERR
+
+
+def _get_transaction_status(obj: object) -> object:
+    try:
+        return obj.transaction_status
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "transaction_status", exc)
+    except Exception:  # noqa: BLE001
+        return _ATTR_ERR
+
+
+def _get_transaction(obj: object) -> object:
+    try:
+        return obj.transaction
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "transaction", exc)
+    except Exception:  # noqa: BLE001
+        return _ATTR_ERR
+
+
+def _get_cursor(obj: object) -> object:
+    try:
+        return obj.cursor
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "cursor", exc)
+    except Exception:  # noqa: BLE001
+        return _ATTR_ERR
+
+
+def _get_connection(obj: object) -> object:
+    try:
+        return obj.connection
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "connection", exc)
+    except Exception:  # noqa: BLE001
+        return _ATTR_ERR
+
+
+def _get_isolation_level(obj: object) -> object:
+    try:
+        return obj.isolation_level
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "isolation_level", exc)
+    except Exception:  # noqa: BLE001
+        return _ATTR_ERR
+
+
+def _isolation_level_label(level: object) -> str:
+    for singleton, label in _ISO_NAMES:
+        if level is singleton:
+            return label
+    return "invalid"
+
+
+def _check_conn_isolation_level(conn, *, action: str) -> object:
+    """Validate `conn.isolation_level` if present (exact `IsolationLevel`
+    identity, immune to `@property AttributeError`/stealth descriptors/hostile
+    `repr()`). Returns the validated `IsolationLevel` (or `None`/`_MISSING`)."""
+    if conn is None:
+        return None
+    conn_is_mock = _is_mock_obj(conn)
+    conn_iso = _get_isolation_level(conn)
+    if conn_iso is _ATTR_ERR:
+        raise RuntimeError(
+            f"{action} refused: connection isolation_level is unavailable"
+        )
+    if conn_iso is _MISSING or conn_iso is None:
+        return conn_iso
+    if conn_is_mock and _is_mock_obj(conn_iso):
+        return None
+    if type(conn_iso) is not _PgIsolationLevel:
+        raise RuntimeError(
+            f"{action} refused: connection isolation_level is invalid "
+            f"({type(conn_iso).__name__})"
+        )
+    if conn_iso is not _PgIsolationLevel.READ_COMMITTED:
+        raise RuntimeError(
+            f"{action} requires READ COMMITTED isolation "
+            f"(got isolation_level={_isolation_level_label(conn_iso)}) so "
+            "concurrent operator deactivation and shield promotion cannot "
+            "hide behind a stale snapshot"
+        )
+    return conn_iso
+
+
+def _require_read_committed(
+    cur,
+    *,
+    conn=None,
+    default_only: bool = False,
+    action: str = "page delivery",
+) -> None:
+    """Enforce READ COMMITTED isolation before page-delivery seat-eligibility
+    locking and writes (#3583): verifies client-side `conn.isolation_level`
+    (when set) and server-side `SHOW transaction_isolation` (or
+    `SHOW default_transaction_isolation` when inspecting an IDLE connection or
+    inside `_read_snapshot`'s temporary `REPEATABLE READ, READ ONLY` wrapper)."""
+    if conn is None and cur is not None:
+        cur_conn = _get_connection(cur)
+        if cur_conn is _ATTR_ERR:
+            raise RuntimeError(
+                f"{action} refused: cursor connection is unavailable"
+            )
+        if cur_conn is not _MISSING:
+            conn = cur_conn
+    conn_iso = _check_conn_isolation_level(conn, action=action)
+    if default_only and conn_iso is _PgIsolationLevel.READ_COMMITTED:
+        return
+    is_mock = (
+        (conn is not None and _is_mock_obj(conn))
+        or (conn is None and cur is not None and _is_mock_obj(cur))
+    )
+    stmt = (
+        "SHOW default_transaction_isolation"
+        if default_only
+        else "SHOW transaction_isolation"
+    )
+    cur.execute(stmt)
+    row = cur.fetchone()
+    if is_mock and (row is None or _is_mock_obj(row)):
+        return
+    if (type(row) is not tuple and type(row) is not list) or len(row) == 0:
+        raise RuntimeError(
+            f"{action} refused: active transaction isolation is unavailable"
+        )
+    isolation = row[0]
+    if is_mock and _is_mock_obj(isolation):
+        return
+    if type(isolation) is not str or isolation != "read committed":
+        got = (
+            isolation
+            if type(isolation) is str
+            and isolation in (
+                "read uncommitted",
+                "repeatable read",
+                "serializable",
+            )
+            else type(isolation).__name__
+        )
+        raise RuntimeError(
+            f"{action} requires READ COMMITTED isolation "
+            f"(got {got!r}) so concurrent operator deactivation and shield "
+            "promotion cannot hide behind a stale snapshot"
+        )
+
+
+def _check_flag_value(
+    val: object,
+    *,
+    action: str,
+    label: str,
+    attr: str,
+    allow_mock: bool,
+) -> None:
+    """Fail-closed check on a single-read `closed`/`broken` value (#3585)."""
+    if val is _ATTR_ERR:
+        raise RuntimeError(f"{action} refused: {label} is unavailable")
+    if val is _MISSING or val is False or (type(val) is int and val == 0):
+        return
+    if allow_mock and _is_mock_obj(val):
+        return
+    if val is True:
+        raise RuntimeError(f"{action} refused: {label} is {attr}")
+    raise RuntimeError(f"{action} refused: {label} has invalid {attr} state")
 
 
 def _tx_status_label(status: object) -> str:
@@ -180,43 +427,150 @@ def _tx_status_label(status: object) -> str:
 
 
 @contextlib.contextmanager
-def _read_snapshot(conn):
+def _read_snapshot(conn, *, require_repeatable_intrans: bool = True):
     """Run pre-loop selection queries inside ONE atomic snapshot without
     leaking an uncommitted ``INTRANS`` that would downgrade subsequent
-    per-page ``conn.transaction()`` calls into uncommitted savepoints (#3291).
+    per-page ``conn.transaction()`` calls into uncommitted savepoints
+    (#3291, #3585).
 
-    - ``closed is True`` or live psycopg status outside ``IDLE``/``INTRANS``
-      (``INERROR``, ``ACTIVE``, ``UNKNOWN``): fails closed with ``RuntimeError``.
-    - ``autocommit=False`` + ``IDLE``: enters a ``REPEATABLE READ, READ ONLY``
-      transaction via ``conn.transaction()``, returning ``conn`` cleanly to
-      ``IDLE`` on success, empty result, or exception.
-    - ``INTRANS`` (caller-owned transaction) or ``autocommit=True``: runs
-      directly on ``conn`` without nesting ``BEGIN`` or ``SET TRANSACTION``.
-    - Offline test doubles (including ``MagicMock``) whose
-      ``conn.info.transaction_status`` is not a real
-      ``psycopg.pq.TransactionStatus``: runs directly on ``conn``.
+    - ``conn is None``, bad/truthy ``closed``/``broken``, missing/invalid
+      ``info``/``autocommit``/``transaction_status``, forged enum instances,
+      ``@property __class__`` mock spoofs, or live status outside
+      ``IDLE``/``INTRANS`` (``INERROR``, ``ACTIVE``, ``UNKNOWN``): fails closed
+      with ``RuntimeError`` without calling ``repr()`` on untrusted values.
+    - ``IDLE`` (both ``autocommit=False`` and ``autocommit=True``): enters a
+      ``REPEATABLE READ, READ ONLY`` transaction via ``conn.transaction()``,
+      returning ``conn`` cleanly to ``IDLE`` on success, empty result, or
+      exception.
+    - ``INTRANS`` (caller-owned transaction): when ``require_repeatable_intrans``
+      is ``True`` (default), verifies ``SHOW transaction_isolation`` is
+      ``'repeatable read'`` or ``'serializable'`` (failing closed with
+      ``RuntimeError`` under ``READ COMMITTED``, while tolerating offline
+      non-psycopg stubs). Single-SELECT write sweeps (``escalate_due``,
+      ``expire_backups``) whose inner locked transitions require
+      ``READ COMMITTED`` pass ``require_repeatable_intrans=False``.
+    - Lightweight offline test doubles (neither ``.info`` nor ``.autocommit``)
+      and direct ``unittest.mock.Base`` leaves: yields directly.
     """
-    if (getattr(conn, "closed", False) is True
-            or getattr(conn, "broken", False) is True):
-        raise RuntimeError("page delivery read refused: connection is closed")
-    info = getattr(conn, "info", None)
-    tx_status = getattr(info, "transaction_status", None)
-    if type(tx_status) is not _PgTransactionStatus:
-        yield
-        return
-    if tx_status is _TX_IDLE:
-        if getattr(conn, "autocommit", False) is True:
-            yield
+    if conn is None:
+        raise RuntimeError("page delivery read refused: connection is unavailable")
+    conn_is_mock = _is_mock_obj(conn)
+    conn_closed = _get_closed(conn)
+    _check_flag_value(
+        conn_closed,
+        action="page delivery read",
+        label="connection",
+        attr="closed",
+        allow_mock=conn_is_mock,
+    )
+    conn_broken = _get_broken(conn)
+    _check_flag_value(
+        conn_broken,
+        action="page delivery read",
+        label="connection",
+        attr="broken",
+        allow_mock=conn_is_mock,
+    )
+    autocommit = _get_autocommit(conn)
+    if autocommit is _ATTR_ERR:
+        raise RuntimeError(
+            "page delivery read refused: connection autocommit state is unavailable"
+        )
+    if autocommit is not _MISSING and type(autocommit) is not bool:
+        if not (conn_is_mock and _is_mock_obj(autocommit)):
+            raise RuntimeError(
+                "page delivery read refused: connection autocommit state is invalid"
+            )
+    info = _get_info(conn)
+    if info is _ATTR_ERR:
+        raise RuntimeError(
+            "page delivery read refused: connection info is unavailable"
+        )
+    if info is _MISSING:
+        if autocommit is _MISSING:
+            yield False
             return
-        with conn.transaction():
-            with conn.cursor() as cur:
+        raise RuntimeError(
+            "page delivery read refused: connection info is unavailable"
+        )
+    if info is None:
+        raise RuntimeError(
+            "page delivery read refused: connection info is unavailable"
+        )
+    info_is_mock = conn_is_mock and _is_mock_obj(info)
+    tx_status = _get_transaction_status(info)
+    if tx_status is _ATTR_ERR:
+        raise RuntimeError(
+            "page delivery read refused: connection transaction_status is unavailable"
+        )
+    if info_is_mock and _is_mock_obj(tx_status):
+        yield False
+        return
+    if type(tx_status) is not _PgTransactionStatus:
+        raise RuntimeError(
+            "page delivery read refused: connection transaction_status is invalid "
+            f"({type(tx_status).__name__})"
+        )
+    if tx_status is _TX_IDLE:
+        if type(autocommit) is not bool:
+            raise RuntimeError(
+                "page delivery read refused: connection autocommit state is invalid"
+            )
+        tx_fn = _get_transaction(conn)
+        cursor_fn = _get_cursor(conn)
+        if tx_fn is _ATTR_ERR or cursor_fn is _ATTR_ERR:
+            raise RuntimeError(
+                "page delivery read refused: connection transaction/cursor is unavailable"
+            )
+        if not callable(tx_fn) or not callable(cursor_fn):
+            raise RuntimeError(
+                "page delivery read refused: IDLE connection must provide callable "
+                "transaction() and cursor()"
+            )
+        with tx_fn():
+            with cursor_fn() as cur:
                 cur.execute(
                     "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
                 )
-            yield
+            yield True
         return
     if tx_status is _TX_INTRANS:
-        yield
+        if require_repeatable_intrans:
+            cursor_fn = _get_cursor(conn)
+            if cursor_fn is _ATTR_ERR or not callable(cursor_fn):
+                raise RuntimeError(
+                    "page delivery read refused: connection cursor is unavailable"
+                )
+            with cursor_fn() as cur:
+                cur.execute("SHOW transaction_isolation")
+                row = cur.fetchone()
+            if conn_is_mock and (row is None or _is_mock_obj(row)):
+                yield False
+                return
+            if (type(row) is not tuple and type(row) is not list) or len(row) == 0:
+                raise RuntimeError(
+                    "page delivery read refused: active transaction isolation is "
+                    "unavailable"
+                )
+            iso = row[0]
+            if conn_is_mock and _is_mock_obj(iso):
+                yield False
+                return
+            if type(iso) is not str or iso not in (
+                "repeatable read",
+                "serializable",
+            ):
+                got = (
+                    iso
+                    if type(iso) is str
+                    and iso in ("read committed", "read uncommitted")
+                    else type(iso).__name__
+                )
+                raise RuntimeError(
+                    "page delivery read refused: active transaction isolation is "
+                    f"{got!r} (expected 'repeatable read' or 'serializable')"
+                )
+        yield False
         return
     raise RuntimeError(
         "page delivery read refused: connection transaction_status is "
@@ -324,7 +678,17 @@ class Judgment:
     default; `worker.beat` hands in its send budget's clock); `stop` is the
     worker's stop flag, or None. Kept by nothing past the beat."""
 
+    __slots__ = ("_clock", "_stop", "found")
+
     def __init__(self, *, clock=time.monotonic, stop=None):
+        if not callable(clock):
+            raise TypeError(
+                f"clock must be callable, got {type(clock).__name__}"
+            )
+        if stop is not None and not callable(stop):
+            raise TypeError(
+                f"stop must be None or callable, got {type(stop).__name__}"
+            )
         self._clock, self._stop = clock, stop
         self.found = False
 
@@ -336,12 +700,108 @@ class Judgment:
         return self._clock()
 
     def judge(self, wire_seconds: float, answered: bool) -> None:
-        """One try's wire time, and whether it got a yes or a no."""
+        """One try's wire time, and whether it got a yes or a no (#3582)."""
         if answered is True:
             return
-        f = _to_finite_nonneg_float(wire_seconds)
-        if f is None or f >= WIRE_BOUND:
-            self.found = True
+        t = type(wire_seconds)
+        if t is int:
+            if wire_seconds < 0 or wire_seconds >= WIRE_BOUND:
+                self.found = True
+            return
+        if t is float:
+            if (not math.isfinite(wire_seconds)
+                    or wire_seconds < 0.0
+                    or wire_seconds >= WIRE_BOUND):
+                self.found = True
+            return
+        self.found = True
+
+
+def _validate_judgment(judgment) -> Judgment:
+    """Validate `judgment` up front before any DB write/transaction (#3582)."""
+    if judgment is None:
+        return Judgment()
+    if type(judgment) is not Judgment:
+        raise TypeError(
+            "judgment must be None or a Judgment, got "
+            f"{type(judgment).__name__}"
+        )
+    clock = getattr(judgment, "_clock", _MISSING)
+    stop = getattr(judgment, "_stop", _MISSING)
+    found = getattr(judgment, "found", _MISSING)
+    if (not callable(clock)
+            or (stop is not None and not callable(stop))
+            or type(found) is not bool
+            or not callable(getattr(judgment, "closed", None))
+            or not callable(getattr(judgment, "now", None))
+            or not callable(getattr(judgment, "judge", None))):
+        raise TypeError("judgment is not an initialized Judgment instance")
+    return judgment
+
+
+def _validate_out(
+    out,
+    *,
+    int_keys: tuple[str, ...],
+    require_failed: bool = False,
+) -> dict:
+    """Validate caller-supplied `out` counter dict before any DB work (#3582)."""
+    if out is None:
+        return _counts()
+    if type(out) is not dict:
+        raise TypeError(
+            f"out must be None or an exact dict, got {type(out).__name__}"
+        )
+    for key in int_keys:
+        if key not in out:
+            raise ValueError(f"out dict missing required counter key {key!r}")
+        if type(out[key]) is not int:
+            raise TypeError(
+                f"out[{key!r}] must be an exact int, got "
+                f"{type(out[key]).__name__}"
+            )
+    for key in _OPTIONAL_INT_OUT_KEYS:
+        if key in out and type(out[key]) is not int:
+            raise TypeError(
+                f"out[{key!r}] must be an exact int, got "
+                f"{type(out[key]).__name__}"
+            )
+    if require_failed or "failed" in out:
+        if "failed" not in out:
+            raise ValueError("out dict missing required key 'failed'")
+        failed = out["failed"]
+        if type(failed) is not dict:
+            raise TypeError(
+                "out['failed'] must be an exact dict, got "
+                f"{type(failed).__name__}"
+            )
+        for fk, fv in failed.items():
+            if type(fk) is not str or type(fv) is not int:
+                raise TypeError(
+                    "out['failed'] entries must map exact str to exact int"
+                )
+    return out
+
+
+def _validate_reached_ref(reached_ref: object) -> str:
+    """Enforce the roster seat-ref and PII screen (#3586, matching
+    `api/oncall_roster.py`) on `reached_ref` strictly before any DB write:
+    exact `str`, 1-64 printable non-whitespace ASCII (`^[!-~]{1,64}\\Z`),
+    at most 4 ASCII digits, and not addressing a person
+    (`pii.addresses_a_person`). Never echoes rejected values."""
+    require_visible_single_line(reached_ref, field="reached_ref")
+    if _SEAT_REF_RE.fullmatch(reached_ref) is None:
+        raise ValueError(
+            "reached_ref must be a seat ref of 1-64 printable non-whitespace "
+            "ASCII characters"
+        )
+    if (sum("0" <= ch <= "9" for ch in reached_ref) > _SEAT_REF_MAX_DIGITS
+            or addresses_a_person(reached_ref)):
+        raise ValueError(
+            "reached_ref must name a seat, not an address, a telephone number "
+            "or a dialling URI, and may hold at most four digits"
+        )
+    return reached_ref
 
 
 def _a_no(exc) -> bool:
@@ -388,14 +848,17 @@ def _connection(conn) -> None:
             "page delivery needs an idle autocommit connection: inside a "
             "caller's transaction the intent would not be durable before "
             "the send")
-    closed = getattr(conn, "closed", True)
-    broken = getattr(conn, "broken", False)
-    autocommit = getattr(conn, "autocommit", False)
-    info = getattr(conn, "info", None)
-    status = (getattr(info, "transaction_status", None)
-              if info is not None else None)
+    closed = _get_closed(conn)
+    broken = _get_broken(conn)
+    autocommit = _get_autocommit(conn)
+    info = _get_info(conn)
+    status = (
+        _get_transaction_status(info)
+        if info is not None and info is not _MISSING and info is not _ATTR_ERR
+        else _MISSING
+    )
     if (closed is not False
-            or broken is not False
+            or (broken is not False and broken is not _MISSING)
             or autocommit is not True
             or type(status) is not _PgTransactionStatus
             or status is not _TX_IDLE):
@@ -439,7 +902,9 @@ def beat(conn, *, tenant_id: str, wire, now=None, judgment=None) -> dict:
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
     wire_name = _wire_name(wire) if wire is not None else None
+    judgment = _validate_judgment(judgment)
     with conn.cursor() as cur:
+        _require_read_committed(cur, conn=conn, default_only=True, action="beat")
         cur.execute("SELECT synthetic FROM spine.tenants "
                     "WHERE tenant_id = %s", (tenant_id,))
         row = cur.fetchone()
@@ -525,10 +990,13 @@ def escalate_due(conn, *, tenant_id: str, out=None) -> dict:
     to `backup` or `manual_required`, each page in its own transaction.
     The seal's `cascade` decides whether; the newest roster decides who."""
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    out = _counts() if out is None else out
-    with _read_snapshot(conn):
+    out = _validate_out(out, int_keys=_ESCALATE_OUT_KEYS, require_failed=True)
+    with _read_snapshot(conn, require_repeatable_intrans=False) as opened_rr:
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            _require_read_committed(
+                cur, conn=conn, default_only=opened_rr, action="escalate_due"
+            )
             cur.execute(
                 "SELECT p.page_id FROM spine.pages p "
                 "WHERE p.tenant_id = %s AND p.acked_at IS NULL "
@@ -540,7 +1008,7 @@ def escalate_due(conn, *, tenant_id: str, out=None) -> dict:
     for page_id in due:
         try:
             with conn.transaction(), conn.cursor() as cur:
-                moved = _escalate_one(cur, tenant_id, page_id)
+                moved = _escalate_one(cur, tenant_id, page_id, conn=conn)
         except psycopg.Error as exc:
             if _is_fatal_world_error(conn, exc):
                 raise
@@ -553,8 +1021,11 @@ def escalate_due(conn, *, tenant_id: str, out=None) -> dict:
     return out
 
 
-def _escalate_one(cur, tenant_id, page_id):
+def _escalate_one(cur, tenant_id, page_id, *, conn=None):
     assert_session_tenant(cur, tenant_id)
+    _require_read_committed(
+        cur, conn=conn, default_only=False, action="escalate_one"
+    )
     page = _lock_page(cur, tenant_id, page_id)
     if page is None or page[0] is not None or page[1] is None:
         return None
@@ -575,6 +1046,17 @@ def _escalate_one(cur, tenant_id, page_id):
     cascade = seals[0][0]
     backup = None
     if cascade == "backup":
+        # #3583: serialize against concurrent operator deactivation and
+        # Ruling-140 shield promotion after _lock_page() in canonical acyclic
+        # lock order: spine.pages (FOR UPDATE) -> spine.operators (ORDER BY
+        # operator_id ASC FOR SHARE) -> spine.operator_roles (SHARE).
+        cur.execute(
+            "SELECT o.operator_id FROM spine.operators o "
+            "WHERE o.tenant_id = %s "
+            "ORDER BY o.operator_id ASC FOR SHARE",
+            (tenant_id,),
+        )
+        cur.execute("LOCK TABLE spine.operator_roles IN SHARE MODE")
         # Issues #730 & #3468: resolve the newest roster's backup revision,
         # prior backup-attempt exclusion, appeal `contact_ref` exclusion, and
         # seat eligibility in ONE atomic SQL statement so a concurrent
@@ -662,8 +1144,8 @@ def expire_backups(conn, *, tenant_id: str, out=None) -> dict:
     `manual_required`, stamped at the stored deadline, each page in its
     own transaction."""
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    out = _counts() if out is None else out
-    with _read_snapshot(conn):
+    out = _validate_out(out, int_keys=_EXPIRE_OUT_KEYS, require_failed=True)
+    with _read_snapshot(conn, require_repeatable_intrans=False):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             cur.execute(
@@ -755,7 +1237,7 @@ def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
             field="actor_ref",
         )
         if reached_ref is not None:
-            require_visible_single_line(reached_ref, field="reached_ref")
+            reached_ref = _validate_reached_ref(reached_ref)
         page_id = require_canonical_uuid(page_id, field="page_id")
         if _lock_page(cur, tenant_id, page_id) is None:
             raise ManualFallbackRefused(
@@ -834,14 +1316,21 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None, judgment=None) -> dict:
     None makes one for this call."""
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     wire_name = _wire_name(wire)
+    out = _validate_out(out, int_keys=_DELIVER_OUT_KEYS, require_failed=False)
+    judgment = _validate_judgment(judgment)
     return _deliver_due(conn, tenant_id=tenant_id, wire=wire,
                         wire_name=wire_name, out=out, judgment=judgment)
 
 
 def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
                  out=None, judgment=None) -> dict:
-    out = _counts() if out is None else out
-    judgment = Judgment() if judgment is None else judgment
+    out = _validate_out(out, int_keys=_DELIVER_OUT_KEYS, require_failed=False)
+    judgment = _validate_judgment(judgment)
+    with _read_snapshot(conn, require_repeatable_intrans=False) as opened_rr:
+        with conn.cursor() as cur:
+            _require_read_committed(
+                cur, conn=conn, default_only=opened_rr, action="deliver_due"
+            )
     touched: set = set()
     with conn.cursor() as cur:
         _frozen(cur, tenant_id, out)
@@ -1078,11 +1567,8 @@ class _Refused:
     """An open send the wire refused outright before writing a byte (the product's fictional-register wall): the
     intent is written and settled `refused`, as a refusal at the wire always was."""
 
-    def __init__(self, text):
-        self._text = text
-
     def send(self):
-        raise SendRefused(self._text)
+        raise SendRefused("refused")
 
     def close(self):
         pass
@@ -1121,7 +1607,7 @@ def _attempt(conn, out, *, tenant_id, wire, wire_name, page_id, slot,
         return
     except SendRefused as exc:
         refusal = exc
-        wire_open = _Refused(str(exc))
+        wire_open = _Refused()
     except OSError as exc:
         # #3471: network/timeout wire crashes (`TimeoutError`, `OSError`,
         # `ConnectionError`) report elapsed wire time to `#946` `Judgment`
@@ -1162,6 +1648,9 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
 
     with conn.transaction():
         with conn.cursor() as cur:
+            _require_read_committed(
+                cur, conn=conn, default_only=False, action="page delivery"
+            )
             if _lock_page(cur, tenant_id, page_id) is None:
                 closed_unwritten()
                 return
@@ -1169,6 +1658,20 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
                 out["held"] += 1
                 closed_unwritten()
                 return  # no row, no wire
+            # #3583: serialize against concurrent operator deactivation and
+            # Ruling-140 shield promotion after _lock_page() in canonical
+            # acyclic order: spine.pages (FOR UPDATE) -> spine.operators
+            # (ORDER BY operator_id ASC FOR SHARE) -> spine.operator_roles (SHARE).
+            cur.execute(
+                "SELECT o.operator_id FROM spine.operators o "
+                "WHERE o.tenant_id = %(t)s "
+                "  AND o.handle IN (SELECT r.seat_ref FROM spine.oncall_roster r "
+                "    WHERE r.tenant_id = %(t)s AND r.revision = %(revision)s "
+                "      AND r.slot = %(slot)s) "
+                "ORDER BY o.operator_id ASC FOR SHARE",
+                {"t": tenant_id, "revision": revision, "slot": slot},
+            )
+            cur.execute("LOCK TABLE spine.operator_roles IN SHARE MODE")
             cur.execute(
                 "INSERT INTO spine.page_delivery_attempts (tenant_id, "
                 "attempt_id, page_id, slot, try_no, roster_revision, "

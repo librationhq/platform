@@ -134,11 +134,17 @@ class _PageDeliveryFakeCursor:
     def execute(self, sql: str, params=None) -> None:
         self._rows = []
         self.rowcount = 0
+        if sql in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
+            self._rows = [("read committed",)]
+            return
         if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
             self._rows = [(None, None)]
             return
         if "global_send_freeze" in sql:
             self._rows = [(False, False)]
+            return
+        if ("SELECT o.operator_id FROM spine.operators o" in sql
+                or sql == "LOCK TABLE spine.operator_roles IN SHARE MODE"):
             return
         if "INSERT INTO spine.page_delivery_attempts" in sql:
             aid = params["attempt_id"]
