@@ -657,7 +657,7 @@ export function ReportPage() {
           : item,
       )
     })
-  }, [hasUnmarkedDeferredUrgent])
+  }, [hasUnmarkedDeferredUrgent, deferredUrgentSeq])
 
   // Bound urgent deflection deferral so emergency 911 guidance and its §5.8 seal
   // can never stall indefinitely if a browser or OS drops pointer-release events.
