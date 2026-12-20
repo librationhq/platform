@@ -122,14 +122,20 @@ def enable_fictional_role(conn, *, database):
         """).fetchone()[0]:
             raise Refused("spine_app LOGIN requires a dedicated fictional cluster")
         # Confine spine_app to the named fictional database: refuse while
-        # spine_app can CONNECT to any other connectable database (including
-        # postgres or template1 via PostgreSQL's default PUBLIC CONNECT grant).
+        # spine_app can CONNECT to (or owns) any other connectable database
+        # (including postgres or template1 via PostgreSQL's default PUBLIC
+        # CONNECT grant) or any other non-template database, even when closed
+        # to connections (datallowconn = false), so reopening it cannot grant
+        # spine_app access.
         reachable_other_dbs = conn.execute("""
             SELECT COALESCE(array_agg(datname::text ORDER BY datname), ARRAY[]::text[])
               FROM pg_database
-             WHERE datallowconn
+             WHERE (datallowconn OR NOT datistemplate)
                AND datname <> current_database()
-               AND has_database_privilege('spine_app', oid, 'CONNECT')
+               AND (
+                   has_database_privilege('spine_app', oid, 'CONNECT')
+                   OR pg_get_userbyid(datdba) = 'spine_app'
+               )
         """).fetchone()[0]
         if reachable_other_dbs is not None:
             if type(reachable_other_dbs) is str:

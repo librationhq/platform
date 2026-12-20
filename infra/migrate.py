@@ -834,12 +834,65 @@ def _exact_tree(root: Path, listed: set) -> None:
         raise ValueError(f'bundle file {shown(rel)} is missing')
 
 
+def _candidate_bundle_roots(migrations_dir: Path | str) -> tuple[Path, ...]:
+    """Candidate release-bundle roots for migrations_dir using both lexical and resolved views."""
+    try:
+        raw = os.fspath(migrations_dir)
+    except Exception:
+        raise ValueError('migration directory cannot be opened') from None
+    if type(raw) is not str or not raw or '\x00' in raw:
+        raise ValueError('migration directory cannot be opened')
+    views: list[Path] = []
+    for fn in (os.path.abspath, os.path.realpath):
+        try:
+            views.append(Path(fn(raw)))
+        except OSError:
+            pass
+    if not views:
+        raise ValueError('migration directory cannot be opened')
+    seen: set[Path] = set()
+    candidates: list[Path] = []
+    for view in views:
+        for candidate in (view, view.parent, view.parent.parent):
+            if candidate not in seen:
+                seen.add(candidate)
+                candidates.append(candidate)
+    return tuple(candidates)
+
+
+def _check_not_foreign_bundle(runner_root: Path | str, migrations_dir: Path | str) -> None:
+    """Refuse before connecting when MIGRATIONS_DIR sits inside another release bundle."""
+    try:
+        raw_root = os.fspath(runner_root)
+    except Exception:
+        raise ValueError('runner root cannot be resolved') from None
+    if type(raw_root) is not str or not raw_root or '\x00' in raw_root:
+        raise ValueError('runner root cannot be resolved')
+    try:
+        resolved_runner = Path(os.path.realpath(raw_root))
+    except OSError:
+        raise ValueError('runner root cannot be resolved') from None
+    for candidate in _candidate_bundle_roots(migrations_dir):
+        if not os.path.lexists(candidate / MANIFEST):
+            continue
+        try:
+            resolved_candidate = Path(os.path.realpath(os.fspath(candidate)))
+        except (OSError, ValueError):
+            resolved_candidate = None
+        if resolved_candidate != resolved_runner:
+            raise ValueError(
+                "MIGRATIONS_DIR points to a release bundle; "
+                "run that bundle's own infra/migrate.sh with RELEASE_BUNDLE set"
+            )
+
+
 def check_release(root: Path, named, migrations_dir: Path) -> CheckedRelease:
     """Refuse, before anything connects, a bundle that is not exactly the named release.
 
     -> CheckedRelease(version, manifest sha256, captured corpus, verified bundle files).
     Every file is read once via _read(); neither migrations nor bootstrap files are reopened.
     """
+    _check_not_foreign_bundle(root, migrations_dir)
     if named is None:
         raise ValueError('a release bundle is present; name it in RELEASE_BUNDLE as <version>@<manifest sha256>')
     if not os.path.lexists(root / MANIFEST):
@@ -1571,14 +1624,18 @@ def main() -> int:
     if not dsn: raise ValueError('SPINE_MIGRATE_DATABASE_URL is required')
     merged_pg_env = prepare_pg_env(dsn, os.environ)
     root = Path(__file__).resolve().parents[1]
+    if len(sys.argv) < 2 or type(sys.argv[1]) is not str or not sys.argv[1] or '\x00' in sys.argv[1]:
+        raise ValueError('migration directory cannot be opened')
+    migrations_dir = Path(sys.argv[1])
+    _check_not_foreign_bundle(root, migrations_dir)
     named = os.environ.get('RELEASE_BUNDLE')
     bundle = None
     if named is not None or os.path.lexists(root / MANIFEST):
-        bundle = check_release(root, named, Path(sys.argv[1]))
+        bundle = check_release(root, named, migrations_dir)
         migrations = bundle.migrations
         payload = script(migrations, bundle_files=bundle.files)
     else:
-        migrations = capture(Path(sys.argv[1]))
+        migrations = capture(migrations_dir)
         payload = script(migrations)
     # Pass connection parameters strictly via libpq PG* environment variables
     # (never via psql argv) so credentials never appear in process listings and
