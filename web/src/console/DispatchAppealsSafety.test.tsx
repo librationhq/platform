@@ -1,0 +1,698 @@
+// Wave M (issues 3671, 563, 3731): Dispatch.tsx & Appeals.tsx action-safety hardening.
+// Fail-first witnesses covering:
+// 1. Dispatch ManualFallbackAct outcome switch (Reached -> Unreachable / Attempted):
+//    stable Reached reference slot (stays mounted, disabled & cleared — zero upward
+//    layout substitution onto the Hold button) + 450ms post-switch pointer settling guard.
+// 2. Appeals AnswerAct outcome switch (Record expired -> Report handling was right):
+//    stable Retention policy reference slot (stays mounted, disabled & cleared — zero
+//    upward layout substitution onto the Hold button), caveat below HoldToSign with
+//    aria-describedby linkage, + 450ms post-switch pointer settling guard.
+// 3. Appeals bounded 450ms post-hold click suppression (never permanently latching
+//    held.current across a 409 refusal where pointerUp fired on a disabled button).
+// 4. Both panels' HoldToSign 450ms cancel drain after aborted holds (pointerLeave,
+//    pointerCancel, blur, contextmenu, early release), non-primary button & modifier-key
+//    guards (Ctrl/Alt/Meta/Shift), mid-hold draftKey cancellation, and refusal focus
+//    reachability.
+// Fictional data only.
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import axe from 'axe-core'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { Appeals, HOLD_MS as APPEALS_HOLD_MS, type OpenAppeal } from './Appeals'
+import { Dispatch, HOLD_MS as DISPATCH_HOLD_MS, type DispatchPage, type OpenDispatch } from './Dispatch'
+import { Drafts, SeatMemoryScope, useSeatMemory } from './session'
+
+const SEAT = { handle: 'dean-rivera', display_name: 'Dean Rivera' }
+const NOW = new Date('2026-12-20T18:00:00.000Z')
+
+const PAGE_1 = 'cccccccc-0000-4000-8000-000000003671'
+const CARD_1 = 'eeeeeeee-0000-4000-8000-000000003671'
+const ASSIGNMENT_1 = 'dddddddd-0000-4000-8000-000000003671'
+const APPEAL_1 = '11111111-0000-4000-8000-000000003671'
+const REPORT_1 = '22222222-0000-4000-8000-000000003671'
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((res) => { resolve = res })
+  return { promise, resolve }
+}
+
+function manualPage(over: Partial<DispatchPage> = {}): DispatchPage {
+  return {
+    page_id: PAGE_1,
+    subject_kind: 'escalation_task',
+    subject_id: 'ffffffff-0000-4000-8000-000000003671',
+    card_id: CARD_1,
+    contact_ref: 'oncall-night',
+    channel: 'seam',
+    sent_at: '2026-12-20T17:00:00.000Z',
+    ack_deadline: '2026-12-20T17:30:00.000Z',
+    stale_sealed_at: '2026-12-20T17:35:00.000Z',
+    manual_required_at: '2026-12-20T17:35:00.000Z',
+    ...over,
+  }
+}
+
+function manualLane(over: Partial<OpenDispatch> = {}): OpenDispatch {
+  return {
+    pages: [manualPage()],
+    assignments: [],
+    follow_ups: [],
+    ...over,
+  }
+}
+
+function anchoredAppeal(over: Partial<OpenAppeal> = {}): OpenAppeal {
+  return {
+    appeal_id: APPEAL_1,
+    card_id: CARD_1,
+    state: 'routed',
+    held_by: SEAT.handle,
+    concerns: {
+      report_id: REPORT_1,
+      description: 'Fictional contest: Cadwell Commons north door latch remained jammed.',
+    },
+    opened_at: '2026-12-20T17:10:00.000Z',
+    overlay: 'none',
+    emergency: false,
+    content_withheld: false,
+    this_seat: {
+      may_answer: true,
+      may_take_over: false,
+      code: null,
+      message: null,
+    },
+    ...over,
+  }
+}
+
+function MemoryHost({ children }: { children: React.ReactNode }) {
+  function Inner() {
+    const store = useSeatMemory(`t-1|op-1|${SEAT.handle}`)
+    return (
+      <main className="console">
+        <Drafts.Provider value={store}>{children}</Drafts.Provider>
+      </main>
+    )
+  }
+  return (
+    <SeatMemoryScope>
+      <Inner />
+    </SeatMemoryScope>
+  )
+}
+
+function precedesInDocument(a: Node, b: Node): boolean {
+  return Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+}
+
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
+
+describe('Dispatch.tsx (issues 3671, 563) — outcome-switch geometry stability and HoldToSign safety', () => {
+  it('keeps Reached reference mounted in place (disabled & cleared) when switching Reached -> Unreachable so the Hold button never collapses upward onto the input slot', async () => {
+    const posts: Array<{ url: string; body: unknown }> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST') {
+        posts.push({ url, body: JSON.parse(String(init.body)) })
+        return json({}, 200)
+      }
+      return json(manualLane())
+    })
+
+    const { container } = render(
+      <MemoryHost>
+        <Dispatch seat={SEAT} />
+      </MemoryHost>,
+    )
+    const outcomeSelect = await screen.findByLabelText('Outcome of manual path') as HTMLSelectElement
+    const holdBtn = [...container.querySelectorAll<HTMLButtonElement>('.signhold')]
+      .find((el) => el.textContent?.includes('Hold to record manual path'))!
+
+    // 1. Choose Reached and leave Reached reference empty (exact issue 563 repro)
+    fireEvent.change(outcomeSelect, { target: { value: 'reached' } })
+    const reachedInput = screen.getByLabelText('Reached reference') as HTMLInputElement
+    expect(reachedInput.disabled).toBe(false)
+    expect(holdBtn.disabled).toBe(true)
+    expect(precedesInDocument(reachedInput, holdBtn)).toBe(true)
+
+    // 2. Switch Outcome to Unreachable: the exact same Reached reference node MUST remain
+    //    mounted above the Hold button (now disabled & empty) rather than collapsing away.
+    fireEvent.change(outcomeSelect, { target: { value: 'unreachable' } })
+    expect(reachedInput.isConnected).toBe(true)
+    expect(reachedInput.disabled).toBe(true)
+    expect(reachedInput.value).toBe('')
+    expect(precedesInDocument(reachedInput, holdBtn)).toBe(true)
+    expect(holdBtn.disabled).toBe(false)
+
+    // 3. Typing a reached reference and switching to Attempted clears and disables the input
+    //    and never leaks reached_ref in the payload.
+    fireEvent.change(outcomeSelect, { target: { value: 'reached' } })
+    expect(reachedInput.disabled).toBe(false)
+    fireEvent.change(reachedInput, { target: { value: 'desk-log-3671' } })
+    expect(reachedInput.value).toBe('desk-log-3671')
+
+    fireEvent.change(outcomeSelect, { target: { value: 'attempted' } })
+    expect(reachedInput.isConnected).toBe(true)
+    expect(reachedInput.disabled).toBe(true)
+    expect(reachedInput.value).toBe('')
+
+    // Accessible in both disabled-slot and active-slot states
+    const axeResult = await axe.run(container, { resultTypes: ['violations'] })
+    expect(axeResult.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+    expect(posts).toEqual([])
+  })
+
+  it('guards the 450ms post-switch pointer settling window on Reached -> Unreachable (including Reached -> empty -> Unreachable) and cancels mid-hold outcome switches', async () => {
+    const posts: Array<{ url: string; body: unknown }> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST') {
+        posts.push({ url, body: JSON.parse(String(init.body)) })
+        return json({}, 200)
+      }
+      return json(manualLane())
+    })
+
+    const { container } = render(
+      <MemoryHost>
+        <Dispatch seat={SEAT} />
+      </MemoryHost>,
+    )
+    const outcomeSelect = await screen.findByLabelText('Outcome of manual path') as HTMLSelectElement
+    const holdBtn = [...container.querySelectorAll<HTMLButtonElement>('.signhold')]
+      .find((el) => el.textContent?.includes('Hold to record manual path'))!
+
+    vi.useFakeTimers({ now: NOW })
+
+    // 1. Mid-hold outcome switch immediately cancels the active hold timer
+    fireEvent.change(outcomeSelect, { target: { value: 'attempted' } })
+    fireEvent.pointerDown(holdBtn, { button: 0 })
+    expect(holdBtn.classList.contains('holding')).toBe(true)
+    await act(async () => { await vi.advanceTimersByTimeAsync(Math.floor(DISPATCH_HOLD_MS / 2)) })
+    fireEvent.change(outcomeSelect, { target: { value: 'unreachable' } })
+    expect(holdBtn.classList.contains('holding')).toBe(false)
+    await act(async () => { await vi.advanceTimersByTimeAsync(DISPATCH_HOLD_MS) })
+    expect(posts).toHaveLength(0)
+
+    // 2. Reached (empty) -> Unreachable: pointerDown within 450ms settling window is ignored
+    //    and HoldToSign stays mounted (same DOM node, never remounted by key)
+    fireEvent.change(outcomeSelect, { target: { value: 'reached' } })
+    fireEvent.change(outcomeSelect, { target: { value: 'unreachable' } })
+    expect(holdBtn.isConnected).toBe(true)
+
+    fireEvent.pointerDown(holdBtn, { button: 0 })
+    expect(holdBtn.classList.contains('holding')).toBe(false)
+    await act(async () => { await vi.advanceTimersByTimeAsync(449) })
+    fireEvent.pointerDown(holdBtn, { button: 0 })
+    expect(holdBtn.classList.contains('holding')).toBe(false)
+    await act(async () => { await vi.advanceTimersByTimeAsync(DISPATCH_HOLD_MS) })
+    expect(posts).toHaveLength(0)
+
+    // 3. Bypass check: Reached -> "" -> Unreachable within 100ms is STILL guarded until 450ms
+    fireEvent.change(outcomeSelect, { target: { value: 'reached' } })
+    fireEvent.change(outcomeSelect, { target: { value: '' } })
+    await act(async () => { await vi.advanceTimersByTimeAsync(100) })
+    fireEvent.change(outcomeSelect, { target: { value: 'unreachable' } })
+    fireEvent.pointerDown(holdBtn, { button: 0 })
+    expect(holdBtn.classList.contains('holding')).toBe(false)
+    await act(async () => { await vi.advanceTimersByTimeAsync(350) })
+
+    // 4. Past 450ms settling window: fresh deliberate hold commits { outcome: 'unreachable' } once
+    fireEvent.pointerDown(holdBtn, { button: 0 })
+    expect(holdBtn.classList.contains('holding')).toBe(true)
+    await act(async () => { await vi.advanceTimersByTimeAsync(DISPATCH_HOLD_MS) })
+    expect(posts).toEqual([{
+      url: `/api/console/pages/${PAGE_1}/manual-fallback`,
+      body: { outcome: 'unreachable' },
+    }])
+  })
+
+  it('enforces 450ms cancel drain after aborted holds, ignores non-primary/modifier inputs, cancels on contextmenu and shared draft mutation, and focuses refusals', async () => {
+    const posts: Array<{ url: string; body: unknown }> = []
+    const conflictDetail = 'This page already has a manual-path record.'
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST') {
+        posts.push({ url, body: JSON.parse(String(init.body)) })
+        return json({ detail: conflictDetail }, 409)
+      }
+      return json(manualLane({
+        assignments: [{
+          assignment_id: ASSIGNMENT_1,
+          card_id: CARD_1,
+          assignee_ref: 'facilities-day',
+          assigned_at: '2026-12-20T17:00:00.000Z',
+          ack_deadline: '2026-12-20T17:30:00.000Z',
+        }],
+      }))
+    })
+
+    const { container } = render(
+      <MemoryHost>
+        <Dispatch seat={SEAT} />
+      </MemoryHost>,
+    )
+    const outcomeSelect = await screen.findByLabelText('Outcome of manual path') as HTMLSelectElement
+    const holdBtn = [...container.querySelectorAll<HTMLButtonElement>('.signhold')]
+      .find((el) => el.textContent?.includes('Hold to record manual path'))!
+    fireEvent.change(outcomeSelect, { target: { value: 'unreachable' } })
+
+    vi.useFakeTimers({ now: NOW })
+
+    // Non-primary pointer buttons and modifier chords never start a hold
+    for (const evInit of [
+      { button: 1 },
+      { button: 2 },
+      { button: 0, ctrlKey: true },
+      { button: 0, altKey: true },
+      { button: 0, metaKey: true },
+      { button: 0, shiftKey: true },
+    ]) {
+      fireEvent.pointerDown(holdBtn, evInit)
+      expect(holdBtn.classList.contains('holding')).toBe(false)
+    }
+    for (const mod of [{ ctrlKey: true }, { altKey: true }, { metaKey: true }, { shiftKey: true }]) {
+      fireEvent.keyDown(holdBtn, { key: ' ', ...mod })
+      expect(holdBtn.classList.contains('holding')).toBe(false)
+    }
+
+    // Aborting via contextmenu / pointerLeave / pointerCancel / blur / early pointerUp enforces 450ms cancel drain
+    const abortTriggers: Array<[string, () => void]> = [
+      ['contextmenu', () => fireEvent.contextMenu(holdBtn)],
+      ['pointerLeave', () => fireEvent.pointerLeave(holdBtn)],
+      ['pointerCancel', () => fireEvent.pointerCancel(holdBtn)],
+      ['blur', () => fireEvent.blur(holdBtn)],
+      ['early pointerUp', () => fireEvent.pointerUp(holdBtn)],
+    ]
+    for (const [label, trigger] of abortTriggers) {
+      fireEvent.pointerDown(holdBtn, { button: 0 })
+      expect(holdBtn.classList.contains('holding'), label).toBe(true)
+      await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+      trigger()
+      expect(holdBtn.classList.contains('holding'), label).toBe(false)
+
+      // Within 450ms cancel drain, immediate re-press is ignored
+      await act(async () => { await vi.advanceTimersByTimeAsync(449) })
+      fireEvent.pointerDown(holdBtn, { button: 0 })
+      expect(holdBtn.classList.contains('holding'), `${label} at 449ms`).toBe(false)
+
+      // At 450ms, drain clears
+      await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+    }
+    expect(posts).toHaveLength(0)
+
+    // Mid-hold draft edit in OnBehalfAct cancels hold timer cleanly
+    const behalfInput = container.querySelector<HTMLInputElement>(`#behalf-${ASSIGNMENT_1}`)!
+    const behalfBtn = [...container.querySelectorAll<HTMLButtonElement>('.signhold')]
+      .find((el) => el.textContent?.includes('Hold to close on their behalf'))!
+    fireEvent.change(behalfInput, { target: { value: 'Initial fictional reason.' } })
+    fireEvent.pointerDown(behalfBtn, { button: 0 })
+    expect(behalfBtn.classList.contains('holding')).toBe(true)
+    await act(async () => { await vi.advanceTimersByTimeAsync(Math.floor(DISPATCH_HOLD_MS / 2)) })
+    fireEvent.change(behalfInput, { target: { value: 'Edited fictional reason mid-hold.' } })
+    expect(behalfBtn.classList.contains('holding')).toBe(false)
+    await act(async () => { await vi.advanceTimersByTimeAsync(DISPATCH_HOLD_MS) })
+    expect(posts).toHaveLength(0)
+
+    // Complete hold on manual fallback -> 409 refusal renders with tabIndex=-1 and receives focus
+    holdBtn.focus()
+    fireEvent.pointerDown(holdBtn, { button: 0 })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(DISPATCH_HOLD_MS)
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(posts).toHaveLength(1)
+    const refusal = container.querySelector<HTMLElement>('.escact p.refused[role="status"]')
+    expect(refusal).toBeTruthy()
+    expect(refusal?.textContent).toBe(conflictDetail)
+    expect(refusal?.getAttribute('tabindex')).toBe('-1')
+    expect(document.activeElement).toBe(refusal)
+  })
+
+  it('does not steal focus on Dispatch 409 refusal if operator moved focus to another control, and keeps failed-read banner focusable', async () => {
+    const pendingPost = deferred<Response>()
+    const conflictDetail = 'This page is already acknowledged.'
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+      if (init?.method === 'POST') return pendingPost.promise
+      return Promise.resolve(json(manualLane()))
+    })
+
+    const { container, unmount } = render(
+      <MemoryHost>
+        <Dispatch seat={SEAT} />
+      </MemoryHost>,
+    )
+    const outcomeSelect = await screen.findByLabelText('Outcome of manual path') as HTMLSelectElement
+    const ackBtn = [...container.querySelectorAll<HTMLButtonElement>('.signhold')]
+      .find((el) => el.textContent?.includes('Hold to acknowledge the page'))!
+
+    vi.useFakeTimers({ now: NOW })
+    fireEvent.pointerDown(ackBtn, { button: 0 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(DISPATCH_HOLD_MS) })
+
+    // Operator moves focus to the manual outcome select while ack POST is in flight
+    outcomeSelect.focus()
+    expect(document.activeElement).toBe(outcomeSelect)
+
+    await act(async () => {
+      pendingPost.resolve(json({ detail: conflictDetail }, 409))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(container.querySelector('.escact p.refused[role="status"]')?.textContent).toBe(conflictDetail)
+    expect(document.activeElement).toBe(outcomeSelect)
+    unmount()
+    vi.useRealTimers()
+
+    // Failed initial read renders escrefused with tabIndex=-1
+    vi.restoreAllMocks()
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ detail: 'dispatch read unavailable' }, 500))
+    const failedView = render(
+      <MemoryHost>
+        <Dispatch seat={SEAT} />
+      </MemoryHost>,
+    )
+    const failedBanner = await screen.findByRole('status')
+    expect(failedBanner.classList.contains('escrefused')).toBe(true)
+    expect(failedBanner.getAttribute('tabindex')).toBe('-1')
+    failedView.unmount()
+  })
+})
+
+describe('Appeals.tsx (issues 3671, 563, 3731) — outcome-switch geometry stability and HoldToSign safety', () => {
+  it('keeps Retention policy reference mounted in place (disabled & cleared) when switching Record expired -> Report handling was right, and places caveat below HoldToSign', async () => {
+    const posts: Array<{ url: string; body: unknown }> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST') {
+        posts.push({ url, body: JSON.parse(String(init.body)) })
+        return json({ appeal_id: APPEAL_1, outcome: 'handling_stands', answered_by: SEAT.handle })
+      }
+      return json({ appeals: [anchoredAppeal()] })
+    })
+
+    const { container } = render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    const row = await screen.findByRole('article')
+    const outcomeSelect = within(row).getByRole('combobox') as HTMLSelectElement
+    const reasonInput = within(row).getByLabelText(/Why this answer/i) as HTMLInputElement
+    const holdBtn = within(row).getByRole('button', { name: /Hold to record this answer/ }) as HTMLButtonElement
+
+    // 1. Exact issue 563 repro: choose Record expired, keep retention reference empty, enter reason
+    fireEvent.change(outcomeSelect, { target: { value: 'record_expired' } })
+    const policyInput = within(row).getByLabelText(/Retention policy reference/i) as HTMLInputElement
+    expect(policyInput.disabled).toBe(false)
+    fireEvent.change(reasonInput, { target: { value: 'Fictional reason verifying review.' } })
+    expect(holdBtn.disabled).toBe(true)
+    expect(precedesInDocument(policyInput, reasonInput)).toBe(true)
+    expect(precedesInDocument(reasonInput, holdBtn)).toBe(true)
+
+    // 2. Return to Outcome and choose Report handling was right:
+    //    the exact same Retention policy reference input stays mounted in place (disabled & cleared),
+    //    so neither Why this answer nor HoldToSign collapses upward onto the input coordinates!
+    fireEvent.change(outcomeSelect, { target: { value: 'handling_stands' } })
+    expect(policyInput.isConnected).toBe(true)
+    expect(policyInput.disabled).toBe(true)
+    expect(policyInput.value).toBe('')
+    expect(precedesInDocument(policyInput, reasonInput)).toBe(true)
+    expect(precedesInDocument(reasonInput, holdBtn)).toBe(true)
+    expect(holdBtn.disabled).toBe(false)
+
+    // 3. Selecting an outcome with a caveat renders the caveat AFTER HoldToSign (zero shift above button)
+    //    and wires its id into aria-describedby so screen readers still announce it.
+    fireEvent.change(outcomeSelect, { target: { value: 'should_have_been' } })
+    const caveatEl = within(row).getByText(/This answer sends no correction by itself\./)
+    expect(precedesInDocument(holdBtn, caveatEl)).toBe(true)
+    expect(holdBtn.getAttribute('aria-describedby')).toContain(caveatEl.id)
+
+    // WCAG 2.2 AA axe scan clean with disabled policy slot + caveat below HoldToSign
+    const axeResult = await axe.run(container, { resultTypes: ['violations'] })
+    expect(axeResult.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+    expect(posts).toEqual([])
+  })
+
+  it('guards the 450ms post-switch settling window when leaving Record expired (blocks stray click and pointerDown, allows deliberate submit after 450ms without leaking policy)', async () => {
+    const posts: Array<{ url: string; body: unknown }> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST') {
+        posts.push({ url, body: JSON.parse(String(init.body)) })
+        return json({ appeal_id: APPEAL_1, outcome: 'handling_stands', answered_by: SEAT.handle })
+      }
+      return json({ appeals: [anchoredAppeal()] })
+    })
+
+    render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    const row = await screen.findByRole('article')
+    const outcomeSelect = within(row).getByRole('combobox') as HTMLSelectElement
+    const reasonInput = within(row).getByLabelText(/Why this answer/i) as HTMLInputElement
+    const holdBtn = within(row).getByRole('button', { name: /Hold to record this answer/ }) as HTMLButtonElement
+
+    vi.useFakeTimers({ now: NOW })
+
+    // Choose Record expired, type a policy + reason, then switch to Report handling was right
+    fireEvent.change(outcomeSelect, { target: { value: 'record_expired' } })
+    const policyInput = within(row).getByLabelText(/Retention policy reference/i) as HTMLInputElement
+    fireEvent.change(policyInput, { target: { value: 'retention-30d' } })
+    fireEvent.change(reasonInput, { target: { value: 'Fictional reason for handling review.' } })
+
+    // Open confirm step while on Record expired -> switching Outcome MUST close it immediately
+    fireEvent.click(holdBtn)
+    expect(screen.queryByRole('group', { name: /Confirm:/ })).not.toBeNull()
+
+    fireEvent.change(outcomeSelect, { target: { value: 'handling_stands' } })
+    expect(screen.queryByRole('group', { name: /Confirm:/ })).toBeNull()
+    expect(policyInput.value).toBe('')
+
+    // Immediately and at +449ms: stray pointerDown and click MUST be rejected
+    fireEvent.pointerDown(holdBtn, { button: 0 })
+    expect(holdBtn.classList.contains('holding')).toBe(false)
+    fireEvent.click(holdBtn)
+    expect(screen.queryByRole('group', { name: /Confirm:/ })).toBeNull()
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(449) })
+    fireEvent.pointerDown(holdBtn, { button: 0 })
+    expect(holdBtn.classList.contains('holding')).toBe(false)
+    fireEvent.click(holdBtn)
+    expect(screen.queryByRole('group', { name: /Confirm:/ })).toBeNull()
+
+    // Bypass check: Record expired -> "" -> Report handling was right within 100ms stays guarded
+    fireEvent.change(outcomeSelect, { target: { value: 'record_expired' } })
+    fireEvent.change(outcomeSelect, { target: { value: '' } })
+    await act(async () => { await vi.advanceTimersByTimeAsync(100) })
+    fireEvent.change(outcomeSelect, { target: { value: 'handling_stands' } })
+    fireEvent.click(holdBtn)
+    expect(screen.queryByRole('group', { name: /Confirm:/ })).toBeNull()
+    await act(async () => { await vi.advanceTimersByTimeAsync(350) })
+
+    // At >= 450ms: deliberate click opens confirm step and Confirm submits cleanly without policy
+    fireEvent.click(holdBtn)
+    const step = screen.getByRole('group', { name: /Confirm:/ })
+    fireEvent.click(within(step).getByRole('button', { name: /Confirm:/ }))
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(posts).toEqual([{
+      url: `/api/console/appeals/${APPEAL_1}/answer`,
+      body: { outcome: 'handling_stands', reason: 'Fictional reason for handling review.' },
+    }])
+  })
+
+  it('never permanently latches held.current across a 409 refusal when pointerUp occurs on the disabled in-flight button — first fresh deliberate click after 450ms opens confirm step (issue 3731)', async () => {
+    const pendingPost = deferred<Response>()
+    const conflictMsg = 'Recording that handling was wrong requires reopening the report first.'
+    let postCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+      if (init?.method === 'POST') {
+        postCount += 1
+        return pendingPost.promise
+      }
+      return Promise.resolve(json({ appeals: [anchoredAppeal()] }))
+    })
+
+    render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    const row = await screen.findByRole('article')
+    fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'handling_was_wrong' } })
+    fireEvent.change(within(row).getByLabelText(/Why this answer/i), {
+      target: { value: 'Needs card reopen first.' },
+    })
+    const holdBtn = within(row).getByRole('button', { name: /Hold to record this answer/ }) as HTMLButtonElement
+
+    vi.useFakeTimers({ now: NOW })
+
+    // Complete 900ms primary pointer hold -> button disables immediately while POST is in flight
+    fireEvent.pointerDown(holdBtn, { button: 0 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(APPEALS_HOLD_MS) })
+    expect(postCount).toBe(1)
+    expect(holdBtn.disabled).toBe(true)
+
+    // Operator lifts pointer while button is disabled -> browser fires NO click event on disabled button!
+    await act(async () => { await vi.advanceTimersByTimeAsync(50) })
+    fireEvent.pointerUp(holdBtn)
+
+    // Server returns 409 conflict -> button re-enables (note: row reloads on 409; same HoldToSign or remount)
+    // Use 503 too? Wait: on 409 Appeals re-reads GET and re-renders AnswerAct — let's test BOTH 503
+    // (guaranteed same HoldToSign instance!) AND 409 (same-row conflict)!
+    await act(async () => {
+      pendingPost.resolve(json({ detail: conflictMsg }, 409))
+      await Promise.resolve()
+      await Promise.resolve()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    const refreshedRow = screen.getByRole('article')
+    expect(refreshedRow.querySelector('p.refused[role="status"]')?.textContent).toBe(conflictMsg)
+    const refreshedHold = within(refreshedRow).getByRole('button', {
+      name: /Hold to record this answer/,
+    }) as HTMLButtonElement
+    expect(refreshedHold.disabled).toBe(false)
+
+    // Advance past 450ms bounded window -> VERY FIRST fresh deliberate click MUST open confirm step
+    await act(async () => { await vi.advanceTimersByTimeAsync(450) })
+    fireEvent.click(refreshedHold)
+    expect(screen.queryByRole('group', { name: /Confirm:/ })).not.toBeNull()
+  })
+
+  it('never permanently latches held.current on a same-instance 503/422 refusal when pointerUp fires while disabled (issue 3731)', async () => {
+    const pendingPost = deferred<Response>()
+    const busyMsg = 'Another transaction holds the card this appeal concerns.'
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+      if (init?.method === 'POST') return pendingPost.promise
+      return Promise.resolve(json({ appeals: [anchoredAppeal()] }))
+    })
+
+    render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    const row = await screen.findByRole('article')
+    fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'covered' } })
+    fireEvent.change(within(row).getByLabelText(/Why this answer/i), {
+      target: { value: 'Verified record.' },
+    })
+    const holdBtn = within(row).getByRole('button', { name: /Hold to record this answer/ }) as HTMLButtonElement
+
+    vi.useFakeTimers({ now: NOW })
+
+    fireEvent.pointerDown(holdBtn, { button: 0 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(APPEALS_HOLD_MS) })
+    expect(holdBtn.disabled).toBe(true)
+
+    // pointerUp fires on disabled button (no trailing click ever fires!)
+    await act(async () => { await vi.advanceTimersByTimeAsync(60) })
+    fireEvent.pointerUp(holdBtn)
+
+    await act(async () => {
+      pendingPost.resolve(json({ detail: { code: 'card_busy', message: busyMsg } }, 503))
+      await Promise.resolve()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    // Exact same HoldToSign instance stayed mounted!
+    expect(holdBtn.isConnected).toBe(true)
+    expect(holdBtn.disabled).toBe(false)
+    expect(row.querySelector('p.refused[role="status"]')?.textContent).toBe(busyMsg)
+    expect(row.querySelector('p.refused[role="status"]')?.getAttribute('tabindex')).toBe('-1')
+
+    // Past 450ms bounded window, the VERY FIRST fresh deliberate click MUST open confirm step
+    await act(async () => { await vi.advanceTimersByTimeAsync(450) })
+    fireEvent.click(holdBtn)
+    expect(screen.queryByRole('group', { name: /Confirm:/ })).not.toBeNull()
+  })
+
+  it('enforces 450ms cancel drain on contextmenu/leave/cancel/blur/early-release and blocks modifier chords while preserving normal short-click confirm step', async () => {
+    let postCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      if (init?.method === 'POST') {
+        postCount += 1
+        return json({ appeal_id: APPEAL_1, outcome: 'covered', answered_by: SEAT.handle })
+      }
+      return json({ appeals: [anchoredAppeal()] })
+    })
+
+    render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    const row = await screen.findByRole('article')
+    fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'covered' } })
+    fireEvent.change(within(row).getByLabelText(/Why this answer/i), {
+      target: { value: 'Checking cancel drain and modifiers.' },
+    })
+    const holdBtn = within(row).getByRole('button', { name: /Hold to record this answer/ }) as HTMLButtonElement
+
+    vi.useFakeTimers({ now: NOW })
+
+    // Modifier chords on Space, Enter, pointerDown, click must never hold or open confirm step
+    for (const mod of [{ ctrlKey: true }, { altKey: true }, { metaKey: true }, { shiftKey: true }]) {
+      fireEvent.keyDown(holdBtn, { key: ' ', ...mod })
+      expect(holdBtn.classList.contains('holding')).toBe(false)
+      fireEvent.keyDown(holdBtn, { key: 'Enter', ...mod })
+      expect(screen.queryByRole('group', { name: /Confirm:/ })).toBeNull()
+      fireEvent.pointerDown(holdBtn, { button: 0, ...mod })
+      expect(holdBtn.classList.contains('holding')).toBe(false)
+      fireEvent.click(holdBtn, mod)
+      expect(screen.queryByRole('group', { name: /Confirm:/ })).toBeNull()
+    }
+
+    // Aborted holds via contextmenu / pointerLeave / pointerCancel / blur / mid-hold early release drain 450ms
+    const abortCases: Array<[string, () => void]> = [
+      ['contextmenu', () => fireEvent.contextMenu(holdBtn)],
+      ['pointerLeave', () => fireEvent.pointerLeave(holdBtn)],
+      ['pointerCancel', () => fireEvent.pointerCancel(holdBtn)],
+      ['blur', () => fireEvent.blur(holdBtn)],
+      ['mid-hold pointerUp', () => fireEvent.pointerUp(holdBtn)],
+    ]
+    for (const [label, abort] of abortCases) {
+      fireEvent.pointerDown(holdBtn, { button: 0 })
+      expect(holdBtn.classList.contains('holding'), label).toBe(true)
+      await act(async () => { await vi.advanceTimersByTimeAsync(400) })
+      abort()
+      expect(holdBtn.classList.contains('holding'), label).toBe(false)
+
+      // Within 450ms: both stray click and bouncing pointerDown are drained
+      await act(async () => { await vi.advanceTimersByTimeAsync(449) })
+      fireEvent.click(holdBtn)
+      expect(screen.queryByRole('group', { name: /Confirm:/ }), `${label} click at 449ms`).toBeNull()
+      fireEvent.pointerDown(holdBtn, { button: 0 })
+      expect(holdBtn.classList.contains('holding'), `${label} pointerDown at 449ms`).toBe(false)
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+    }
+    expect(postCount).toBe(0)
+
+    // Normal short browser click (pointerDown -> 40ms -> pointerUp -> click) MUST still open confirm step!
+    fireEvent.pointerDown(holdBtn, { button: 0 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(40) })
+    fireEvent.pointerUp(holdBtn)
+    fireEvent.click(holdBtn)
+    expect(screen.queryByRole('group', { name: /Confirm:/ })).not.toBeNull()
+  })
+})

@@ -64,6 +64,15 @@ type Listing = { appeals: OpenAppeal[] }
  *  `HOLD_MS`; `test_console_design.py` holds them all equal to the token. */
 export const HOLD_MS = 900
 
+/** Bounded trailing-click suppression, cancel drain, and post-outcome-switch
+ *  pointer settling window (matching `--dur-hold-drain: 450ms`; tracked via
+ *  `Date.now()` so zero extra `setTimeout` timers exist on this surface). */
+const CANCEL_DRAIN_MS = 450
+
+/** Pointer press duration threshold distinguishing an aborted mid-hold from a
+ *  deliberate short click that opens the issue 961 confirm step. */
+const ABORTED_HOLD_CLICK_MS = 250
+
 const LIVE_OVERLAYS = new Set(['engaged', 'contact_attempted'])
 
 const COVERAGE_OUTCOMES: ReadonlyArray<[string, string]> = [
@@ -303,20 +312,24 @@ function HoldToSign({
   ready,
   sending,
   draftKey,
+  settleSignal = 0,
   label,
   small,
   weight,
   records,
+  extraDescribedBy,
   named,
   onCommit,
 }: {
   ready: boolean
   sending: boolean
   draftKey?: string
+  settleSignal?: number
   label: string
   small: string
   weight: string
   records?: string
+  extraDescribedBy?: string
   named: Named
   onCommit: () => Promise<void>
 }) {
@@ -324,30 +337,61 @@ function HoldToSign({
   const [holding, setHolding] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const held = useRef(false)
+  const completedClickUntil = useRef(0)
+  const cancelDrainUntil = useRef(0)
+  const cancelClickUntil = useRef(0)
+  const settleUntil = useRef(0)
+  const holdStartedAt = useRef(0)
   const pointerHold = useRef(false)
   const readyRef = useRef(ready)
   const sendingRef = useRef(sending)
   const onCommitRef = useRef(onCommit)
   const returnFocusRef = useRef(false)
   const lastDraft = useRef(draftKey)
+  const lastSettleSignal = useRef(settleSignal)
   readyRef.current = ready
   sendingRef.current = sending
   onCommitRef.current = onCommit
   const control = useRef<HTMLButtonElement | null>(null)
   const stepRef = useRef<HTMLDivElement | null>(null)
 
+  if (lastSettleSignal.current !== settleSignal) {
+    lastSettleSignal.current = settleSignal
+    if (settleSignal > 0) {
+      settleUntil.current = Date.now() + CANCEL_DRAIN_MS
+    }
+  }
+
   const stop = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null
     pointerHold.current = false
+    holdStartedAt.current = 0
     setHolding(false)
   }, [])
 
-  const cancelHold = useCallback(() => {
-    held.current = false
+  const abortHold = useCallback((clearCompletedClick: boolean, alwaysDrainClick: boolean) => {
+    const wasHolding = timer.current !== null
+    const wasPointer = pointerHold.current
+    const startedAt = holdStartedAt.current
     stop()
+    if (wasHolding) {
+      const now = Date.now()
+      if (wasPointer || alwaysDrainClick) {
+        cancelDrainUntil.current = now + CANCEL_DRAIN_MS
+      }
+      if (alwaysDrainClick || (wasPointer && startedAt > 0 && now - startedAt >= ABORTED_HOLD_CLICK_MS)) {
+        cancelClickUntil.current = now + CANCEL_DRAIN_MS
+      }
+    } else if (clearCompletedClick) {
+      completedClickUntil.current = 0
+    }
   }, [stop])
+
+  const cancelLeave = useCallback(() => abortHold(true, true), [abortHold])
+  const cancelInterrupt = useCallback(() => abortHold(true, true), [abortHold])
+  const cancelBlur = useCallback(() => abortHold(!sendingRef.current, true), [abortHold])
+  const releasePointer = useCallback(() => abortHold(false, false), [abortHold])
 
   useEffect(() => stop, [stop])
   useEffect(() => {
@@ -366,6 +410,12 @@ function HoldToSign({
       setConfirming(false)
     }
   }, [draftKey, stop])
+  useEffect(() => {
+    if (settleSignal > 0) {
+      stop()
+      setConfirming(false)
+    }
+  }, [settleSignal, stop])
   useEffect(() => { if (confirming) stepRef.current?.focus() }, [confirming])
   useEffect(() => {
     if (!returnFocusRef.current || confirming || sending) return
@@ -380,14 +430,17 @@ function HoldToSign({
     const wasPointer = pointerHold.current
     stop()
     if (!readyRef.current || sendingRef.current) return
-    if (wasPointer) held.current = true
+    if (wasPointer) completedClickUntil.current = Date.now() + CANCEL_DRAIN_MS
     void onCommitRef.current()
   }
 
   function start(fromPointer: boolean) {
     if (!readyRef.current || sendingRef.current || timer.current !== null) return
-    held.current = false
+    const now = Date.now()
+    if (fromPointer && (now < cancelDrainUntil.current || now < settleUntil.current)) return
+    completedClickUntil.current = 0
     pointerHold.current = fromPointer
+    holdStartedAt.current = fromPointer ? now : 0
     setHolding(true)
     timer.current = setTimeout(commit, HOLD_MS)
   }
@@ -422,6 +475,9 @@ function HoldToSign({
   }
 
   const confirmId = `${named.act}-confirm`
+  const describedBy = extraDescribedBy
+    ? `${named.description} ${weightId} ${extraDescribedBy}`
+    : `${named.description} ${weightId}`
   return (
     <div className="actrow">
       <button
@@ -431,27 +487,44 @@ function HoldToSign({
         className={`fill signhold${holding ? ' holding' : ''}`}
         disabled={!ready || sending}
         aria-labelledby={`${named.name} ${named.act}`}
-        aria-describedby={`${named.description} ${weightId}`}
+        aria-describedby={describedBy}
         onPointerDown={(ev) => {
-          if (ev.button !== 0) return
+          if (ev.button !== 0 || ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return
           start(true)
         }}
-        onPointerUp={stop}
-        onPointerLeave={cancelHold}
-        onPointerCancel={cancelHold}
-        onClick={() => {
-          if (held.current) { held.current = false; return }
+        onPointerUp={releasePointer}
+        onPointerLeave={cancelLeave}
+        onPointerCancel={cancelInterrupt}
+        onContextMenu={cancelInterrupt}
+        onClick={(ev) => {
+          if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return
+          const now = Date.now()
+          if (now < completedClickUntil.current) {
+            completedClickUntil.current = 0
+            return
+          }
+          if (now < cancelClickUntil.current || now < settleUntil.current) return
           openStep()
         }}
         onKeyDown={(ev) => {
-          if (ev.key === 'Enter') {
+          if (
+            ev.key === 'Enter'
+            && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey
+          ) {
             ev.preventDefault()
             if (!ev.repeat) openStep()
           }
-          if (ev.key === ' ' && !ev.repeat) { ev.preventDefault(); start(false) }
+          if (
+            ev.key === ' '
+            && !ev.repeat
+            && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey
+          ) {
+            ev.preventDefault()
+            start(false)
+          }
         }}
         onKeyUp={(ev) => { if (ev.key === ' ') stop() }}
-        onBlur={cancelHold}
+        onBlur={cancelBlur}
       >
         {label}
         <small>{small}</small>
@@ -528,6 +601,28 @@ function AnswerAct({
   const ids = appealIds(a.appeal_id)
   const needsPolicy = outcome === 'record_expired'
   const needsCards = !anchored && !needsPolicy
+  const [keepPolicySlot, setKeepPolicySlot] = useState(() => anchored && needsPolicy)
+  const [settleSignal, setSettleSignal] = useState(0)
+  const prevOutcomeRef = useRef(outcome)
+  const prevSendingRef = useRef(sending)
+  const crossMountSettleRef = useRef(0)
+  if (prevOutcomeRef.current !== outcome) {
+    const prev = prevOutcomeRef.current
+    prevOutcomeRef.current = outcome
+    if (prev === 'record_expired' && outcome !== '' && outcome !== 'record_expired') {
+      crossMountSettleRef.current += 1
+    }
+  }
+  const effectiveSettleSignal = settleSignal + crossMountSettleRef.current
+  useEffect(() => {
+    if (anchored && needsPolicy) {
+      setKeepPolicySlot(true)
+    } else if (prevSendingRef.current && !sending && outcome === '') {
+      setKeepPolicySlot(false)
+    }
+    prevSendingRef.current = sending
+  }, [anchored, needsPolicy, outcome, sending])
+  const showPolicySlot = needsPolicy || (anchored && keepPolicySlot && outcome !== '')
   const ready = hasVisibleCharacter(reason)
     && Boolean(outcome)
     && (!needsPolicy || hasVisibleCharacter(policy))
@@ -550,6 +645,7 @@ function AnswerAct({
         answer,
         (s) => { status = s },
       )
+      setKeepPolicySlot(false)
       onClearSibling()
       onActed(a.appeal_id, `Answer recorded for appeal ${a.appeal_id}.`)
     } catch (err) {
@@ -566,6 +662,7 @@ function AnswerAct({
   const policyLabelId = `appeal-policy-label-${a.appeal_id}`
   const cardsLabelId = `appeal-cards-label-${a.appeal_id}`
   const reasonLabelId = `appeal-answer-reason-label-${a.appeal_id}`
+  const caveatId = `appeal-caveat-${a.appeal_id}`
   const chosenLabel = outcomes.find(([v]) => v === outcome)?.[1]
   const caveat = OUTCOME_CAVEAT[outcome]
   const confirmRecords = chosenLabel && caveat ? `${chosenLabel} — ${caveat}` : chosenLabel
@@ -581,14 +678,29 @@ function AnswerAct({
         disabled={sending}
         aria-labelledby={`${ids.who} ${outcomeLabelId}`}
         aria-describedby={ids.meta}
-        onChange={(ev) => { setRefused(null); onEdit(); setOutcome(ev.target.value) }}
+        onChange={(ev) => {
+          const next = ev.target.value
+          const prev = outcome
+          setRefused(null)
+          onEdit()
+          if (anchored && (prev === 'record_expired' || next === 'record_expired')) {
+            setKeepPolicySlot(true)
+          }
+          if (next !== 'record_expired' && policy !== '') {
+            setPolicy('')
+          }
+          if (prev === 'record_expired' && next !== 'record_expired') {
+            setSettleSignal((n) => n + 1)
+          }
+          prevOutcomeRef.current = next
+          setOutcome(next)
+        }}
       >
         <option value="">Choose an outcome</option>
         {outcomes.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
-      {caveat && <p className="escmeta">{caveat}</p>}
 
-      {needsPolicy && (
+      {showPolicySlot && (
         <>
           <label className="reasonlabel" htmlFor={`appeal-policy-${a.appeal_id}`} id={policyLabelId}>
             Retention policy reference
@@ -596,11 +708,16 @@ function AnswerAct({
           <input
             id={`appeal-policy-${a.appeal_id}`}
             className="reasonin"
-            value={policy}
-            disabled={sending}
+            value={needsPolicy ? policy : ''}
+            disabled={sending || !needsPolicy}
             aria-labelledby={`${ids.who} ${policyLabelId}`}
             aria-describedby={ids.meta}
-            onChange={(ev) => { setRefused(null); onEdit(); setPolicy(ev.target.value) }}
+            onChange={(ev) => {
+              if (!needsPolicy) return
+              setRefused(null)
+              onEdit()
+              setPolicy(ev.target.value)
+            }}
           />
         </>
       )}
@@ -639,13 +756,17 @@ function AnswerAct({
         ready={ready}
         sending={sending}
         draftKey={`${outcome}\u0000${policy}\u0000${cards}\u0000${reason}`}
+        settleSignal={effectiveSettleSignal}
         label="Hold to record this answer"
         small={`answered by ${by(seat)} · reason required · sealed`}
         weight={WEIGHT.answer}
         records={confirmRecords}
+        extraDescribedBy={caveat ? caveatId : undefined}
         named={{ act: `appeal-answer-act-${a.appeal_id}`, name: ids.who, description: ids.meta }}
         onCommit={() => once(submit)}
       />
+
+      {caveat && <p className="escmeta" id={caveatId}>{caveat}</p>}
 
       {shownRefused && (
         <p

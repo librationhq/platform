@@ -201,6 +201,11 @@ function ackState(deadline: string): string {
  *  time, not decoration. */
 export const HOLD_MS = 900
 
+/** Bounded cancel-drain and post-outcome-switch pointer settling window
+ *  (matching `--dur-hold-drain: 450ms` in `console-tokens.css`; tracked with
+ *  `Date.now()` so zero extra `setTimeout` timers exist on this surface). */
+const CANCEL_DRAIN_MS = 450
+
 /** WHICH ROW AN ACT LANDS ON, in the accessibility tree (issue 1090). A
  *  screen-reader user moving by control hears its name and its description,
  *  never the row above it, so with two rows every box and hold read alike.
@@ -235,24 +240,66 @@ const assignmentNamed = (id: string, act: string): Named => ({
  *  weight-note beside it. One local component so a second dialect of the
  *  hold is impossible on this surface by construction. */
 function HoldToSign(
-  { ready, label, small, weightId, named, onCommit, children }:
-  { ready: boolean; label: string; small: string; weightId: string
-    named?: Named; onCommit: () => void; children: React.ReactNode },
+  { ready, draftKey, settleSignal = 0, label, small, weightId, named, onCommit, children }:
+  { ready: boolean; draftKey?: string; settleSignal?: number; label: string; small: string
+    weightId: string; named?: Named; onCommit: () => void; children: React.ReactNode },
 ) {
   const [holding, setHolding] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const readyRef = useRef(ready)
+  const onCommitRef = useRef(onCommit)
+  const lastDraft = useRef(draftKey)
+  const lastSettleSignal = useRef(settleSignal)
+  const cancelDrainUntil = useRef(0)
+  const settleUntil = useRef(0)
+  readyRef.current = ready
+  onCommitRef.current = onCommit
+
+  if (lastSettleSignal.current !== settleSignal) {
+    lastSettleSignal.current = settleSignal
+    if (settleSignal > 0) {
+      settleUntil.current = Date.now() + CANCEL_DRAIN_MS
+    }
+  }
+
   const stop = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null
     setHolding(false)
   }, [])
+
+  const abortHold = useCallback(() => {
+    const wasHolding = timer.current !== null
+    stop()
+    if (wasHolding) {
+      cancelDrainUntil.current = Date.now() + CANCEL_DRAIN_MS
+    }
+  }, [stop])
+
   useEffect(() => stop, [stop])
+  useEffect(() => {
+    if (!ready) stop()
+  }, [ready, stop])
+  useEffect(() => {
+    if (lastDraft.current !== draftKey) {
+      lastDraft.current = draftKey
+      stop()
+    }
+  }, [draftKey, stop])
+  useEffect(() => {
+    if (settleSignal > 0) stop()
+  }, [settleSignal, stop])
+
   const commit = () => {
     stop()
-    onCommit()
+    if (!readyRef.current) return
+    onCommitRef.current()
   }
-  function start() {
-    if (!ready || timer.current !== null) return
+  function start(source: 'pointer' | 'key') {
+    if (!readyRef.current || timer.current !== null) return
+    const now = Date.now()
+    if (now < cancelDrainUntil.current) return
+    if (source === 'pointer' && now < settleUntil.current) return
     setHolding(true)
     timer.current = setTimeout(commit, HOLD_MS)
   }
@@ -270,16 +317,30 @@ function HoldToSign(
         // POINTER-HOLD OR SPACE-HOLD, NEVER ENTER (§7.5's keyboard law):
         // an act on the record must not land on a keypress that happens to
         // be where the focus was. Enter is swallowed.
-        onPointerDown={start}
-        onPointerUp={stop}
-        onPointerLeave={stop}
-        onPointerCancel={stop}
-        onKeyDown={(ev) => {
-          if (ev.key === 'Enter') ev.preventDefault()
-          if (ev.key === ' ' && !ev.repeat) { ev.preventDefault(); start() }
+        onPointerDown={(ev) => {
+          if (ev.button !== 0 || ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return
+          start('pointer')
         }}
-        onKeyUp={(ev) => { if (ev.key === ' ') stop() }}
-        onBlur={stop}
+        onPointerUp={abortHold}
+        onPointerLeave={abortHold}
+        onPointerCancel={abortHold}
+        onContextMenu={abortHold}
+        onKeyDown={(ev) => {
+          if (ev.key === 'Enter') {
+            if (!ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey) ev.preventDefault()
+            return
+          }
+          if (
+            ev.key === ' '
+            && !ev.repeat
+            && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey
+          ) {
+            ev.preventDefault()
+            start('key')
+          }
+        }}
+        onKeyUp={(ev) => { if (ev.key === ' ') abortHold() }}
+        onBlur={abortHold}
       >
         {label}
         {/* the accountability line, never optional — Round 1's unification:
@@ -298,6 +359,26 @@ function HoldToSign(
       {children}
     </div>
   )
+}
+
+/** §7.3 / DON'T 2 — amber ATTENTION refusal with programmatic focus reachability
+ *  when focus was left on `document.body` or inside this act (never stealing
+ *  focus from another form or sign-in). */
+function RefusalNote({ message }: { message: string | null }) {
+  const ref = useRef<HTMLParagraphElement | null>(null)
+  const prev = useRef<string | null>(null)
+  useEffect(() => {
+    const changed = message !== null && message !== prev.current
+    prev.current = message
+    if (!changed || !ref.current) return
+    const at = document.activeElement
+    const act = ref.current.closest('.escact')
+    if (!at || at === document.body || (act !== null && act.contains(at))) {
+      ref.current.focus()
+    }
+  }, [message])
+  if (!message) return null
+  return <p className="refused" role="status" tabIndex={-1} ref={ref}>{message}</p>
 }
 
 /** One act's POST, the siblings' wire shape: the server's own `detail`
@@ -396,12 +477,7 @@ function AckPageAct(
           </span>
         </p>
       </HoldToSign>
-      {refused && (
-        // §7.3 / DON'T 2 — amber ATTENTION carrying the server's sentence,
-        // never alarm, and the row STAYS OPEN: a refused act must leave the
-        // page exactly where it was.
-        <p className="refused" role="status">{refused}</p>
-      )}
+      <RefusalNote message={refused} />
     </div>
   )
 }
@@ -416,8 +492,11 @@ function ManualFallbackAct(
   { p, seat, onActed }:
   { p: DispatchPage; seat: Seat | null; onActed: () => void },
 ) {
-  // the outcome is kept with the reference: without it the reference's box
-  // is not on screen, and choosing again empties it
+  // the outcome is kept with the reference; once Reached is selected, the
+  // reference slot stays mounted (disabled & cleared) while switching to
+  // another non-empty outcome so the Hold button never collapses upward onto
+  // the reference input's coordinates (issue 3671), while an accepted/empty
+  // reset (`outcome === ''`) disarms the Hold button and clears the slot.
   const [chosen, setOutcome] = useDraft(`manual-outcome:${p.page_id}`)
   const outcome = chosen as ManualOutcome
   const [reachedRef, setReachedRef] = useDraft(`manual:${p.page_id}`)
@@ -426,6 +505,28 @@ function ManualFallbackAct(
   // in flight is the seat's, not this mount's (issue 941, slice 0)
   const [sending, once] = useInFlight(url)
   const [refused, setRefused] = useRefusal(url)
+  const [keepReachedSlot, setKeepReachedSlot] = useState(() => outcome === 'reached')
+  const [settleSignal, setSettleSignal] = useState(0)
+  const prevOutcomeRef = useRef<ManualOutcome>(outcome)
+  const prevSendingRef = useRef(sending)
+  const crossMountSettleRef = useRef(0)
+  if (prevOutcomeRef.current !== outcome) {
+    const prev = prevOutcomeRef.current
+    prevOutcomeRef.current = outcome
+    if (prev !== '' && outcome !== '') {
+      crossMountSettleRef.current += 1
+    }
+  }
+  const effectiveSettleSignal = settleSignal + crossMountSettleRef.current
+  useEffect(() => {
+    if (outcome === 'reached') {
+      setKeepReachedSlot(true)
+    } else if (prevSendingRef.current && !sending && outcome === '') {
+      setKeepReachedSlot(false)
+    }
+    prevSendingRef.current = sending
+  }, [outcome, sending])
+  const showReachedSlot = outcome === 'reached' || (keepReachedSlot && outcome !== '')
   const ready = outcome !== '' && !sending &&
     (outcome !== 'reached' || /^[!-~]{1,64}$/.test(reachedRef))
   // issue 1090: each box and the hold are named by this page's row
@@ -439,6 +540,7 @@ function ManualFallbackAct(
         ? { outcome, reached_ref: reachedRef }
         : { outcome }
       await post(url, body, 'the manual-path record was refused', answer)
+      setKeepReachedSlot(false)
       onActed()
     } catch (err) {
       setRefused((err as Error).message, authEpochOf(err))
@@ -471,8 +573,17 @@ function ManualFallbackAct(
             value={outcome}
             disabled={sending}
             onChange={(ev) => {
+              const next = ev.target.value as ManualOutcome
+              const prev = outcome
               setRefused(null)
-              setOutcome(ev.target.value as ManualOutcome)
+              if (prev === 'reached' || next === 'reached') {
+                setKeepReachedSlot(true)
+              }
+              if (prev !== '' && next !== prev) {
+                setSettleSignal((n) => n + 1)
+              }
+              prevOutcomeRef.current = next
+              setOutcome(next)
               setReachedRef('')
             }}
           >
@@ -481,7 +592,7 @@ function ManualFallbackAct(
             <option value="reached">Reached</option>
             <option value="unreachable">Unreachable</option>
           </select>
-          {outcome === 'reached' && (
+          {showReachedSlot && (
             <>
               <label className="reasonlabel" htmlFor={`manual-reached-${p.page_id}`}
                      id={`manual-reached-label-${p.page_id}`}>
@@ -495,22 +606,27 @@ function ManualFallbackAct(
                 type="text"
                 maxLength={64}
                 autoComplete="off"
-                value={reachedRef}
-                disabled={sending}
-                onChange={(ev) => { setRefused(null); setReachedRef(ev.target.value) }}
+                value={outcome === 'reached' ? reachedRef : ''}
+                disabled={sending || outcome !== 'reached'}
+                onChange={(ev) => {
+                  if (outcome !== 'reached') return
+                  setRefused(null)
+                  setReachedRef(ev.target.value)
+                }}
               />
             </>
           )}
           <HoldToSign
-            key={`${outcome}:${reachedRef}`}
             ready={ready}
+            draftKey={`${outcome}\u0000${reachedRef}`}
+            settleSignal={effectiveSettleSignal}
             label="Hold to record manual path"
             small={`Record as ${seat.display_name}`}
             weightId={`manual-weight-${p.page_id}`}
             named={row}
             onCommit={commit}
           >
-            {refused && <p className="refused" role="status">{refused}</p>}
+            <RefusalNote message={refused} />
           </HoldToSign>
         </>
       )}
@@ -578,6 +694,7 @@ function OnBehalfAct(
       />
       <HoldToSign
         ready={ready}
+        draftKey={reason}
         label="Hold to close on their behalf"
         small={`closed on behalf by ${seat.display_name} · reason `
           + 'required · sealed'}
@@ -594,9 +711,7 @@ function OnBehalfAct(
           </span>
         </p>
       </HoldToSign>
-      {refused && (
-        <p className="refused" role="status">{refused}</p>
-      )}
+      <RefusalNote message={refused} />
     </div>
   )
 }
@@ -689,6 +804,7 @@ function ReassignAct(
       />
       <HoldToSign
         ready={ready}
+        draftKey={`${assignee}\u0000${minutes}\u0000${reason}`}
         label="Hold to reassign"
         small={`reassigned by ${seat.display_name} · reason required `
           + '· sealed'}
@@ -705,9 +821,7 @@ function ReassignAct(
           </span>
         </p>
       </HoldToSign>
-      {refused && (
-        <p className="refused" role="status">{refused}</p>
-      )}
+      <RefusalNote message={refused} />
     </div>
   )
 }
@@ -762,9 +876,7 @@ function AckAssignmentAct(
           </span>
         </p>
       </HoldToSign>
-      {refused && (
-        <p className="refused" role="status">{refused}</p>
-      )}
+      <RefusalNote message={refused} />
     </div>
   )
 }
@@ -857,6 +969,7 @@ function AssignAct(
           />
           <HoldToSign
             ready={ready}
+            draftKey={`${card}\u0000${assignee}\u0000${minutes}`}
             label="Hold to assign the case"
             small={`assigned by ${seat.display_name} · sealed`}
             weightId="weight-assign"
@@ -870,9 +983,7 @@ function AssignAct(
               </span>
             </p>
           </HoldToSign>
-          {refused && (
-            <p className="refused" role="status">{refused}</p>
-          )}
+          <RefusalNote message={refused} />
         </div>
       ) : (
         <Unsigned act="assign a case" />
@@ -1083,7 +1194,7 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
         // §7.3 / DON'T 2 — an amber admission with the bold LEAD, NEVER the
         // calm: an unreadable lane reported as answered would be the false
         // calm the covenant refuses. ⚑ the lead.
-        <p className="escrefused" role="status">
+        <p className="escrefused" role="status" tabIndex={-1}>
           <b>the dispatch lane could not be read</b>
           {` — ${refused}`}
         </p>
