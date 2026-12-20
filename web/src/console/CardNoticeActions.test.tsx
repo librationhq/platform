@@ -6,7 +6,7 @@ import { CardNoticeActions, HOLD_MS } from './CardNoticeActions'
 import type { CardNotice } from './CaseRoom'
 import { ConsoleShell } from './ConsoleShell'
 import type { CardLedger } from './Ledger'
-import { Drafts, SeatMemoryScope, useSeatMemory } from './session'
+import { Drafts, SeatMemoryScope, useActed, useSeatMemory } from './session'
 
 const CARD_ID = '11111111-2222-4333-8444-555555555555'
 const APPROVED_NOTICE_ID = '22222222-2222-4333-8444-555555555501'
@@ -1046,5 +1046,583 @@ describe('Degradation, seat memory, unmount safety, and collapsed disclosure', (
       expect(within(withdrawCard).getByText(/No approved notices on this card to withdraw\./)).toBeTruthy()
     })
     window.history.replaceState({}, '', '/')
+  })
+
+  // ── Round 2 Attacker Regression Tests (P0 + 6 P1 + 5 P2) ─────────────────
+
+  it('[P0] shows amber refusal + Refresh (never calm zero) when /notices fails while /ledger succeeds', async () => {
+    let noticesFail = true
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === `/api/console/cards/${CARD_ID}/notices`) {
+        if (noticesFail) return json({ detail: 'notices store unavailable' }, 500)
+        return json({ card_id: CARD_ID, notices: [makeNotice(APPROVED_NOTICE_ID, 'approved')] })
+      }
+      if (url === `/api/console/cards/${CARD_ID}/ledger`) return json(makeLedger(true))
+      if (url === `/api/console/cards/${CARD_ID}/late-disposition`) return json(makeLateDisposition('resolved'))
+      return json({ detail: `unhandled ${url}` }, 404)
+    })
+
+    render(
+      <main className="console">
+        <CardNoticeActions cardId={CARD_ID} seat={SEAT} />
+      </main>,
+    )
+
+    const withdrawCard = await screen.findByRole('region', { name: 'Withdraw approved notice' })
+    const instCard = screen.getByRole('region', { name: 'Draft instruction line' })
+    const corrCard = screen.getByRole('region', { name: 'Record correction' })
+
+    expect(withdrawCard.textContent).not.toContain('No approved notices on this card to withdraw.')
+    expect(instCard.textContent).not.toContain('No draft or pending-approval notices on this card.')
+    expect(withdrawCard.querySelector('.escrefused')?.textContent).toContain('notices store unavailable')
+    expect(instCard.querySelector('.escrefused')?.textContent).toContain('notices store unavailable')
+    expect(corrCard.querySelector('.escrefused')?.textContent).toContain('notices store unavailable')
+
+    noticesFail = false
+    fireEvent.click(within(withdrawCard).getByRole('button', { name: 'Refresh' }))
+
+    await waitFor(() => {
+      expect(withdrawCard.textContent).toContain(APPROVED_NOTICE_ID)
+    })
+  })
+
+  it('[P0] shows amber refusal + Refresh in Controls 3 & 4 when /ledger fails while /notices succeeds', async () => {
+    let ledgerFail = true
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === `/api/console/cards/${CARD_ID}/notices`) {
+        return json({ card_id: CARD_ID, notices: [makeNotice(APPROVED_NOTICE_ID, 'approved')] })
+      }
+      if (url === `/api/console/cards/${CARD_ID}/ledger`) {
+        if (ledgerFail) return json({ detail: 'ledger reader unavailable' }, 500)
+        return json(makeLedger(true))
+      }
+      if (url === `/api/console/cards/${CARD_ID}/late-disposition`) return json(makeLateDisposition('resolved'))
+      return json({ detail: `unhandled ${url}` }, 404)
+    })
+
+    render(
+      <main className="console">
+        <CardNoticeActions cardId={CARD_ID} seat={SEAT} />
+      </main>,
+    )
+
+    const corrCard = await screen.findByRole('region', { name: 'Record correction' })
+    const confCard = screen.getByRole('region', { name: 'Open confession notice' })
+
+    expect(corrCard.querySelector('.escrefused')?.textContent).toContain('ledger reader unavailable')
+    expect(confCard.querySelector('.escrefused')?.textContent).toContain('ledger reader unavailable')
+    expect(within(corrCard).getByRole('button', { name: 'Refresh' })).toBeTruthy()
+    expect(within(confCard).getByRole('button', { name: 'Refresh' })).toBeTruthy()
+
+    ledgerFail = false
+    fireEvent.click(within(confCard).getByRole('button', { name: 'Refresh' }))
+
+    await waitFor(() => {
+      expect(within(confCard).getByLabelText(/Select folded correction/i)).toBeTruthy()
+    })
+  })
+
+  it('[P1] cancels open confirmstep and active hold immediately when draft input changes', async () => {
+    const wire = mockWire()
+    render(
+      <main className="console">
+        <CardNoticeActions cardId={CARD_ID} seat={SEAT} />
+      </main>,
+    )
+
+    // 1. Withdraw: open confirmstep, then edit reason -> confirmstep closes!
+    const withdrawCard = await screen.findByRole('region', { name: 'Withdraw approved notice' })
+    const withdrawInput = within(withdrawCard).getByLabelText(/Why this approved notice is withdrawn/i)
+    fireEvent.change(withdrawInput, { target: { value: 'Initial withdrawal reason' } })
+    const withdrawHold = within(withdrawCard).getByRole('button', { name: /Hold to withdraw notice/i })
+    fireEvent.click(withdrawHold)
+    expect(within(withdrawCard).getByRole('button', { name: /Confirm: withdraw notice/i })).toBeTruthy()
+    fireEvent.change(withdrawInput, { target: { value: 'Edited withdrawal reason' } })
+    expect(within(withdrawCard).queryByRole('button', { name: /Confirm: withdraw notice/i })).toBeNull()
+
+    // 2. Active hold timer cancelled when draft input changes mid-hold
+    vi.useFakeTimers()
+    fireEvent.pointerDown(withdrawHold, { button: 0 })
+    await act(async () => { vi.advanceTimersByTime(450) })
+    fireEvent.change(withdrawInput, { target: { value: 'Edited mid-hold' } })
+    await act(async () => { vi.advanceTimersByTime(HOLD_MS) })
+    expect(wire.posts).toHaveLength(0)
+    vi.useRealTimers()
+
+    // 3. Correction: changing any field (e.g. harmedRaw) closes confirmstep
+    const corrCard = screen.getByRole('region', { name: 'Record correction' })
+    fireEvent.change(within(corrCard).getByLabelText(/Corrected event ID/i), {
+      target: { value: EVENT_REPORT_ID },
+    })
+    fireEvent.change(within(corrCard).getByLabelText(/Why the record is being corrected/i), {
+      target: { value: 'Correction reason' },
+    })
+    fireEvent.click(within(corrCard).getByRole('button', { name: /Hold to record correction/i }))
+    expect(within(corrCard).getByRole('button', { name: /Confirm: record correction/i })).toBeTruthy()
+    fireEvent.change(within(corrCard).getByLabelText(/Harmed recipient refs/i), {
+      target: { value: 'member-west-01' },
+    })
+    expect(within(corrCard).queryByRole('button', { name: /Confirm: record correction/i })).toBeNull()
+
+    // 4. Confession: changing expiry closes confirmstep
+    const confCard = screen.getByRole('region', { name: 'Open confession notice' })
+    fireEvent.change(within(confCard).getByLabelText(/Correction event ID/i), {
+      target: { value: EVENT_CORRECTION_ID },
+    })
+    fireEvent.change(within(confCard).getByLabelText(/Confession expiry/i), {
+      target: { value: '2026-12-22T18:00:00Z' },
+    })
+    fireEvent.click(within(confCard).getByRole('button', { name: /Hold to authorize confession/i }))
+    expect(within(confCard).getByRole('button', { name: /Confirm: authorize confession/i })).toBeTruthy()
+    fireEvent.change(within(confCard).getByLabelText(/Confession expiry/i), {
+      target: { value: '2026-12-23T18:00:00Z' },
+    })
+    expect(within(confCard).queryByRole('button', { name: /Confirm: authorize confession/i })).toBeNull()
+
+    // 5. Reopen: changing reason closes confirmstep
+    const reopenCard = screen.getByRole('region', { name: 'Reopen terminal card' })
+    const reopenInput = within(reopenCard).getByLabelText(/Why this closed card must be reopened/i)
+    fireEvent.change(reopenInput, { target: { value: 'Initial reopen reason' } })
+    fireEvent.click(within(reopenCard).getByRole('button', { name: /Hold to reopen card/i }))
+    expect(within(reopenCard).getByRole('button', { name: /Confirm: reopen card/i })).toBeTruthy()
+    fireEvent.change(reopenInput, { target: { value: 'Edited reopen reason' } })
+    expect(within(reopenCard).queryByRole('button', { name: /Confirm: reopen card/i })).toBeNull()
+  })
+
+  it('[P1] refreshes on sibling CaseRoom/Holds acts, via header Refresh, and on 409 stale refusal without dropping the refusal sentence', async () => {
+    let phase = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST' && url.endsWith('/withdraw')) {
+        phase = 2
+        return json({ detail: 'notice was already withdrawn by another seat' }, 409)
+      }
+      if (url === `/api/console/cards/${CARD_ID}/notices`) {
+        if (phase === 0) return json({ card_id: CARD_ID, notices: [] })
+        if (phase === 1) return json({ card_id: CARD_ID, notices: [makeNotice(APPROVED_NOTICE_ID, 'approved')] })
+        return json({ card_id: CARD_ID, notices: [makeNotice(APPROVED_NOTICE_ID, 'withdrawn')] })
+      }
+      if (url === `/api/console/cards/${CARD_ID}/ledger`) return json(makeLedger(true))
+      if (url === `/api/console/cards/${CARD_ID}/late-disposition`) return json(makeLateDisposition('resolved'))
+      return json({ detail: `unhandled ${url}` }, 404)
+    })
+
+    function SiblingBridge() {
+      const drafts = useSeatMemory('t-1|op-sibling|dean-rivera')
+      return (
+        <Drafts.Provider value={drafts}>
+          <SiblingInner />
+        </Drafts.Provider>
+      )
+    }
+
+    function SiblingInner() {
+      const [, markCaseRoom] = useActed(`caseroom:${CARD_ID}`)
+      const [, markHolds] = useActed(`holds:${CARD_ID}`)
+      return (
+        <main className="console">
+          <button type="button" onClick={() => { phase = 1; markCaseRoom() }}>
+            Simulate CaseRoom approve
+          </button>
+          <button type="button" onClick={() => { markHolds() }}>
+            Simulate Holds act
+          </button>
+          <CardNoticeActions cardId={CARD_ID} seat={SEAT} />
+        </main>
+      )
+    }
+
+    render(
+      <SeatMemoryScope>
+        <SiblingBridge />
+      </SeatMemoryScope>,
+    )
+
+    const withdrawCard = await screen.findByRole('region', { name: 'Withdraw approved notice' })
+    expect(withdrawCard.textContent).toContain('No approved notices on this card to withdraw.')
+    // Header Refresh button exists when loaded
+    const headerRefresh = screen.getByRole('button', { name: 'Refresh' })
+    expect(headerRefresh).toBeTruthy()
+
+    // Sibling CaseRoom act bumps caseroom:${CARD_ID} -> CardNoticeActions refreshes automatically
+    fireEvent.click(screen.getByRole('button', { name: 'Simulate CaseRoom approve' }))
+    await waitFor(() => {
+      expect(withdrawCard.textContent).toContain(APPROVED_NOTICE_ID)
+    })
+
+    // Sibling Holds act and header Refresh both trigger fresh reads without losing layout
+    fireEvent.click(screen.getByRole('button', { name: 'Simulate Holds act' }))
+    fireEvent.click(headerRefresh)
+    await waitFor(() => {
+      expect(withdrawCard.textContent).toContain(APPROVED_NOTICE_ID)
+    })
+
+    // 409 refusal triggers refresh; notice unmounts, refusal stays visible!
+    fireEvent.change(within(withdrawCard).getByLabelText(/Why this approved notice is withdrawn/i), {
+      target: { value: 'Stale withdrawal attempt' },
+    })
+    await holdPointer(within(withdrawCard).getByRole('button', { name: /Hold to withdraw notice/i }), HOLD_MS)
+
+    await waitFor(() => {
+      expect(withdrawCard.textContent).toContain('No approved notices on this card to withdraw.')
+      expect(withdrawCard.textContent).toContain('notice was already withdrawn by another seat')
+    })
+  })
+
+  it('[P1] shows stale unlisted corrects_notice_id explicitly in select and allows clearing it to null', async () => {
+    const STALE_NOTICE_ID = '22222222-2222-4333-8444-555555555599'
+    const wire = mockWire({
+      notices: [makeNotice(APPROVED_NOTICE_ID, 'approved')],
+      onPost: () => json({ staged: true, harm_correction: false, issued_by: SEAT.handle }),
+    })
+
+    let seeded = false
+    function SeededDraftHarness() {
+      const drafts = useSeatMemory('t-1|op-stale|dean-rivera')
+      if (drafts && !seeded) {
+        seeded = true
+        drafts.set(`cna:corr-notice:${CARD_ID}`, STALE_NOTICE_ID)
+      }
+      return (
+        <Drafts.Provider value={drafts}>
+          <main className="console">
+            <CardNoticeActions cardId={CARD_ID} seat={SEAT} />
+          </main>
+        </Drafts.Provider>
+      )
+    }
+
+    render(<SeededDraftHarness />)
+    const corrCard = await screen.findByRole('region', { name: 'Record correction' })
+    const noticeSelect = within(corrCard).getByLabelText(/Corrected notice/i) as HTMLSelectElement
+
+    // Must NOT hide stale UUID behind "None"!
+    expect(noticeSelect.value).toBe(STALE_NOTICE_ID)
+    expect(noticeSelect.selectedOptions[0]?.textContent).toContain(STALE_NOTICE_ID)
+
+    // Operator can visibly clear it back to None and submit null
+    fireEvent.change(noticeSelect, { target: { value: '' } })
+    expect(noticeSelect.value).toBe('')
+    fireEvent.change(within(corrCard).getByLabelText(/Corrected event ID/i), {
+      target: { value: EVENT_REPORT_ID },
+    })
+    fireEvent.change(within(corrCard).getByLabelText(/Why the record is being corrected/i), {
+      target: { value: 'Cleared stale notice before signing' },
+    })
+    await holdPointer(within(corrCard).getByRole('button', { name: /Hold to record correction/i }), HOLD_MS)
+
+    await waitFor(() => expect(wire.posts).toHaveLength(1))
+    expect(wire.posts[0].body).toEqual({
+      reason: 'Cleared stale notice before signing',
+      corrects_event_id: EVENT_REPORT_ID,
+      corrects_notice_id: null,
+      harmed_recipients: [],
+    })
+  })
+
+  it('[P1] consumes correction handoffEventId once so collapse/reopen never clobbers edited correctionEventId', async () => {
+    mockWire({
+      onPost: () => json({
+        event_id: NEW_CORRECTION_ID,
+        staged: true,
+        harm_correction: true,
+        issued_by: SEAT.handle,
+      }),
+    })
+
+    function CollapsedDraftHarness() {
+      const drafts = useSeatMemory('t-1|op-handoff|dean-rivera')
+      return (
+        <Drafts.Provider value={drafts}>
+          <main className="console">
+            <CardNoticeActions cardId={CARD_ID} seat={SEAT} collapsed />
+          </main>
+        </Drafts.Provider>
+      )
+    }
+
+    const { container } = render(<CollapsedDraftHarness />)
+    const details = container.querySelector('details') as HTMLDetailsElement
+    details.open = true
+    fireEvent(details, new Event('toggle'))
+
+    const corrCard = await screen.findByRole('region', { name: 'Record correction' })
+    fireEvent.change(within(corrCard).getByLabelText(/Corrected event ID/i), {
+      target: { value: EVENT_REPORT_ID },
+    })
+    fireEvent.change(within(corrCard).getByLabelText(/Why the record is being corrected/i), {
+      target: { value: 'Trigger handoff' },
+    })
+    await holdPointer(within(corrCard).getByRole('button', { name: /Hold to record correction/i }), HOLD_MS)
+
+    const confCard = screen.getByRole('region', { name: 'Open confession notice' })
+    const confEventInput = within(confCard).getByLabelText(/Correction event ID/i) as HTMLInputElement
+    await waitFor(() => expect(confEventInput.value).toBe(NEW_CORRECTION_ID))
+
+    // Operator manually edits correctionEventId
+    fireEvent.change(confEventInput, { target: { value: EVENT_CORRECTION_ID } })
+    expect(confEventInput.value).toBe(EVENT_CORRECTION_ID)
+
+    // Collapse and reopen <details> -> edited value MUST survive!
+    details.open = false
+    fireEvent(details, new Event('toggle'))
+    details.open = true
+    fireEvent(details, new Event('toggle'))
+
+    const confCard2 = await screen.findByRole('region', { name: 'Open confession notice' })
+    const confEventInput2 = within(confCard2).getByLabelText(/Correction event ID/i) as HTMLInputElement
+    expect(confEventInput2.value).toBe(EVENT_CORRECTION_ID)
+  })
+
+  it('[P1] gives multi-row withdraw and instruction inputs distinct accessible names containing notice_id', async () => {
+    const SECOND_APPROVED_ID = '22222222-2222-4333-8444-555555555511'
+    mockWire({
+      notices: [
+        makeNotice(APPROVED_NOTICE_ID, 'approved'),
+        makeNotice(SECOND_APPROVED_ID, 'approved'),
+        makeNotice(DRAFT_NOTICE_ID, 'draft'),
+        makeNotice(PENDING_NOTICE_ID, 'pending_approval'),
+      ],
+    })
+
+    render(
+      <main className="console">
+        <CardNoticeActions cardId={CARD_ID} seat={SEAT} />
+      </main>,
+    )
+
+    const withdrawCard = await screen.findByRole('region', { name: 'Withdraw approved notice' })
+    expect(
+      within(withdrawCard).getByRole('textbox', {
+        name: new RegExp(`${APPROVED_NOTICE_ID}.*Why this approved notice is withdrawn`, 'i'),
+      }),
+    ).toBeTruthy()
+    expect(
+      within(withdrawCard).getByRole('textbox', {
+        name: new RegExp(`${SECOND_APPROVED_ID}.*Why this approved notice is withdrawn`, 'i'),
+      }),
+    ).toBeTruthy()
+
+    const instCard = screen.getByRole('region', { name: 'Draft instruction line' })
+    expect(
+      within(instCard).getByRole('textbox', {
+        name: new RegExp(`${DRAFT_NOTICE_ID}.*Operator instruction line`, 'i'),
+      }),
+    ).toBeTruthy()
+    expect(
+      within(instCard).getByRole('textbox', {
+        name: new RegExp(`${PENDING_NOTICE_ID}.*Operator instruction line`, 'i'),
+      }),
+    ).toBeTruthy()
+  })
+
+  it('[P1] handles touch compat click after 900ms hold + pointerleave, cancel drain, and never latches across disabled state', async () => {
+    let postResult = 409
+    mockWire({
+      onPost: () => (postResult === 409
+        ? json({ detail: 'still busy' }, 409)
+        : json({ notice_id: APPROVED_NOTICE_ID, state: 'withdrawn' }, 200)),
+    })
+
+    render(
+      <main className="console">
+        <CardNoticeActions cardId={CARD_ID} seat={SEAT} />
+      </main>,
+    )
+
+    const withdrawCard = await screen.findByRole('region', { name: 'Withdraw approved notice' })
+    const reasonInput = within(withdrawCard).getByLabelText(/Why this approved notice is withdrawn/i)
+    const holdBtn = within(withdrawCard).getByRole('button', { name: /Hold to withdraw notice/i }) as HTMLButtonElement
+    fireEvent.change(reasonInput, { target: { value: 'Touch hold test' } })
+
+    vi.useFakeTimers()
+    // 1. Completed 900ms touch hold -> fast 409 -> pointerUp -> pointerLeave -> delayed compat click (200ms)
+    fireEvent.pointerDown(holdBtn, { button: 0 })
+    await act(async () => { vi.advanceTimersByTime(HOLD_MS) })
+    await act(async () => { await Promise.resolve() })
+    fireEvent.pointerUp(holdBtn)
+    fireEvent.pointerLeave(holdBtn)
+    await act(async () => { vi.advanceTimersByTime(200) })
+    fireEvent.click(holdBtn)
+    expect(within(withdrawCard).queryByRole('button', { name: /Confirm: withdraw notice/i })).toBeNull()
+
+    // 2. After 450ms drain expires (or on fresh pointerDown), a fresh deliberate tap opens confirmstep!
+    await act(async () => { vi.advanceTimersByTime(300) })
+    fireEvent.pointerDown(holdBtn, { button: 0 })
+    await act(async () => { vi.advanceTimersByTime(40) })
+    fireEvent.pointerUp(holdBtn)
+    fireEvent.pointerLeave(holdBtn)
+    fireEvent.click(holdBtn)
+    expect(within(withdrawCard).getByRole('button', { name: /Confirm: withdraw notice/i })).toBeTruthy()
+    fireEvent.click(within(withdrawCard).getByRole('button', { name: /Cancel/i }))
+
+    // 3. Aborted hold (pointerLeave mid-hold) drains trailing compat click within 450ms
+    fireEvent.pointerDown(holdBtn, { button: 0 })
+    await act(async () => { vi.advanceTimersByTime(300) })
+    fireEvent.pointerLeave(holdBtn)
+    await act(async () => { vi.advanceTimersByTime(100) })
+    fireEvent.click(holdBtn)
+    expect(within(withdrawCard).queryByRole('button', { name: /Confirm: withdraw notice/i })).toBeNull()
+
+    // 4. Latched-flag bug: hold completes -> input cleared (button disabled before pointerUp/click)
+    //    -> re-armed -> fresh tap MUST open confirmstep immediately!
+    fireEvent.pointerDown(holdBtn, { button: 0 })
+    await act(async () => { vi.advanceTimersByTime(HOLD_MS) })
+    await act(async () => { await Promise.resolve() })
+    fireEvent.change(reasonInput, { target: { value: '' } })
+    expect(holdBtn.disabled).toBe(true)
+    fireEvent.change(reasonInput, { target: { value: 'Fresh reason after disable' } })
+    expect(holdBtn.disabled).toBe(false)
+    fireEvent.pointerDown(holdBtn, { button: 0 })
+    await act(async () => { vi.advanceTimersByTime(30) })
+    fireEvent.pointerUp(holdBtn)
+    fireEvent.click(holdBtn)
+    expect(within(withdrawCard).getByRole('button', { name: /Confirm: withdraw notice/i })).toBeTruthy()
+    vi.useRealTimers()
+    postResult = 200
+  })
+
+  it('[P2] rejects impossible rollover ISO dates, comma-only harmed refs, >500 harmed refs, and wires aria-invalid/aria-describedby', async () => {
+    mockWire()
+    render(
+      <main className="console">
+        <CardNoticeActions cardId={CARD_ID} seat={SEAT} />
+      </main>,
+    )
+
+    // Rollover calendar dates rejected in Confession
+    const confCard = await screen.findByRole('region', { name: 'Open confession notice' })
+    const confEventInput = within(confCard).getByLabelText(/Correction event ID/i)
+    const expiryInput = within(confCard).getByLabelText(/Confession expiry/i)
+    const confHold = within(confCard).getByRole('button', { name: /Hold to authorize confession/i }) as HTMLButtonElement
+
+    fireEvent.change(confEventInput, { target: { value: 'not-a-uuid' } })
+    expect(confEventInput.getAttribute('aria-invalid')).toBe('true')
+    const confEventHintId = confEventInput.getAttribute('aria-describedby')
+    expect(confEventHintId).toBeTruthy()
+    expect(document.getElementById(confEventHintId!)?.className).toBe('sehint')
+
+    fireEvent.change(confEventInput, { target: { value: EVENT_CORRECTION_ID } })
+    expect(confEventInput.getAttribute('aria-invalid')).toBeNull()
+
+    for (const badIso of [
+      '2026-02-30T18:00:00Z',
+      '2026-02-29T18:00:00Z',
+      '2026-04-31T18:00:00Z',
+      '2026-12-22T24:00:00Z',
+      '2026-12-22T18:00:00+25:00',
+    ]) {
+      fireEvent.change(expiryInput, { target: { value: badIso } })
+      expect(confHold.disabled).toBe(true)
+      expect(expiryInput.getAttribute('aria-invalid')).toBe('true')
+      const hintId = expiryInput.getAttribute('aria-describedby')
+      expect(hintId).toBeTruthy()
+      expect(document.getElementById(hintId!)?.className).toBe('sehint')
+    }
+    // Leap day 2028 and valid timezone offset accepted
+    fireEvent.change(expiryInput, { target: { value: '2028-02-29T18:00:00+05:30' } })
+    expect(confHold.disabled).toBe(false)
+    expect(expiryInput.getAttribute('aria-invalid')).toBeNull()
+
+    // Comma-only harmedRaw & >500 harmed refs rejected in Correction
+    const corrCard = screen.getByRole('region', { name: 'Record correction' })
+    const corrEventInput = within(corrCard).getByLabelText(/Corrected event ID/i)
+    const harmedInput = within(corrCard).getByLabelText(/Harmed recipient refs/i)
+    const corrReasonInput = within(corrCard).getByLabelText(/Why the record is being corrected/i)
+    const corrHold = within(corrCard).getByRole('button', { name: /Hold to record correction/i }) as HTMLButtonElement
+
+    fireEvent.change(corrEventInput, { target: { value: 'bad-id' } })
+    expect(corrEventInput.getAttribute('aria-invalid')).toBe('true')
+    const corrEventHintId = corrEventInput.getAttribute('aria-describedby')
+    expect(corrEventHintId && document.getElementById(corrEventHintId)?.className).toBe('sehint')
+
+    fireEvent.change(corrEventInput, { target: { value: EVENT_REPORT_ID } })
+    fireEvent.change(corrReasonInput, { target: { value: 'Valid reason' } })
+    expect(corrHold.disabled).toBe(false)
+
+    for (const badHarmed of [',', ', ,', Array.from({ length: 501 }, (_, i) => `m-${i}`).join(',')]) {
+      fireEvent.change(harmedInput, { target: { value: badHarmed } })
+      expect(corrHold.disabled).toBe(true)
+      expect(harmedInput.getAttribute('aria-invalid')).toBe('true')
+      const harmedHintId = harmedInput.getAttribute('aria-describedby')
+      expect(harmedHintId && document.getElementById(harmedHintId)?.className).toBe('sehint')
+    }
+  })
+
+  it('[P2] surfaces visible fallback refusal when network fetch throws empty or invisible Error.message', async () => {
+    let rejectWith: Error = new Error('')
+    mockWire({
+      onPost: async () => { throw rejectWith },
+    })
+
+    render(
+      <main className="console">
+        <CardNoticeActions cardId={CARD_ID} seat={SEAT} />
+      </main>,
+    )
+
+    const withdrawCard = await screen.findByRole('region', { name: 'Withdraw approved notice' })
+    fireEvent.change(within(withdrawCard).getByLabelText(/Why this approved notice is withdrawn/i), {
+      target: { value: 'Network failure test' },
+    })
+    await holdPointer(within(withdrawCard).getByRole('button', { name: /Hold to withdraw notice/i }), HOLD_MS)
+
+    await waitFor(() => {
+      const status = within(withdrawCard).getByRole('status')
+      expect(status.textContent).toContain('the withdrawal was refused')
+    })
+
+    rejectWith = new Error('\u200b')
+    await holdPointer(within(withdrawCard).getByRole('button', { name: /Hold to withdraw notice/i }), HOLD_MS)
+    await waitFor(() => {
+      const status = within(withdrawCard).getByRole('status')
+      expect(status.textContent).toContain('the withdrawal was refused')
+    })
+  })
+
+  it('[P2] cancels active hold timer synchronously in openStep() and keeps confirmstep alive for Safari Confirm clicks', async () => {
+    const wire = mockWire({
+      onPost: () => json({ notice_id: APPROVED_NOTICE_ID, state: 'withdrawn' }),
+    })
+    render(
+      <main className="console">
+        <CardNoticeActions cardId={CARD_ID} seat={SEAT} />
+      </main>,
+    )
+
+    const withdrawCard = await screen.findByRole('region', { name: 'Withdraw approved notice' })
+    fireEvent.change(within(withdrawCard).getByLabelText(/Why this approved notice is withdrawn/i), {
+      target: { value: 'Confirm step safety test' },
+    })
+    const holdBtn = within(withdrawCard).getByRole('button', { name: /Hold to withdraw notice/i })
+
+    // 1. Start Space hold, then press Enter mid-hold -> hold timer MUST cancel synchronously
+    vi.useFakeTimers()
+    fireEvent.keyDown(holdBtn, { key: ' ' })
+    await act(async () => { vi.advanceTimersByTime(450) })
+    fireEvent.keyDown(holdBtn, { key: 'Enter' })
+    await act(async () => { vi.advanceTimersByTime(HOLD_MS) })
+    expect(wire.posts).toHaveLength(0)
+    vi.useRealTimers()
+
+    // 2. Outside blur (relatedTarget: null without mousedown inside confirmstep) closes confirmstep
+    const step0 = withdrawCard.querySelector('.confirmstep') as HTMLElement
+    expect(step0).toBeTruthy()
+    fireEvent.blur(step0, { relatedTarget: null })
+    expect(withdrawCard.querySelector('.confirmstep')).toBeNull()
+
+    // 3. macOS Safari Confirm click: mouseDown inside confirmstep -> blur(relatedTarget: null) -> click Confirm
+    fireEvent.click(holdBtn)
+    const step = withdrawCard.querySelector('.confirmstep') as HTMLElement
+    expect(step).toBeTruthy()
+    const confirmBtn = within(withdrawCard).getByRole('button', { name: /Confirm: withdraw notice/i })
+    fireEvent.mouseDown(confirmBtn)
+    fireEvent.blur(step, { relatedTarget: null })
+    expect(withdrawCard.querySelector('.confirmstep')).toBeTruthy()
+    fireEvent.click(confirmBtn)
+
+    await waitFor(() => expect(wire.posts).toHaveLength(1))
   })
 })

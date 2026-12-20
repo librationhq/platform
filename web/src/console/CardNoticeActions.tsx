@@ -29,10 +29,12 @@ import { visibleOrFallback } from './visibleText'
 
 export const HOLD_MS = 900
 
+const COMPAT_CLICK_MS = 450
+const MAX_HARMED_RECIPIENTS = 500
 const DRAFT_MARK = 'DRAFT, not locked'
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MEMBER_REF_RE = /^[!-~]{1,64}$/
-const TZ_AWARE_ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:\d{2})$/i
+const TZ_AWARE_ISO_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,6}))?)?(Z|([+-])(\d{2}):(\d{2}))$/i
 const EDITABLE_NOTICE_STATES = new Set(['draft', 'pending_approval'])
 const REOPENABLE_STATES = new Set([
   'resolved',
@@ -89,18 +91,52 @@ function isValidLedgerEntry(v: unknown): v is LedgerEntry {
     && typeof v.recorded_at === 'string'
 }
 
-function parseHarmedRefs(raw: string): { refs: string[]; invalid: string[] } {
+function parseHarmedRefs(raw: string): {
+  refs: string[]
+  invalid: string[]
+  blankOnlyPunctuation: boolean
+  tooMany: boolean
+} {
   const parts = raw
     .split(/[\s,]+/)
     .map((part) => part.trim())
     .filter((part) => part.length > 0)
   const invalid = parts.filter((part) => !MEMBER_REF_RE.test(part))
-  return { refs: parts, invalid }
+  const blankOnlyPunctuation = hasVisibleCharacter(raw) && parts.length === 0
+  const tooMany = parts.length > MAX_HARMED_RECIPIENTS
+  return { refs: parts, invalid, blankOnlyPunctuation, tooMany }
 }
 
 function isTzAwareIso(raw: string): boolean {
   const trimmed = raw.trim()
-  return TZ_AWARE_ISO_RE.test(trimmed) && Number.isFinite(Date.parse(trimmed))
+  const match = TZ_AWARE_ISO_RE.exec(trimmed)
+  if (!match) return false
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const hour = Number(match[4])
+  const minute = Number(match[5])
+  const second = match[6] !== undefined ? Number(match[6]) : 0
+  if (month < 1 || month > 12) return false
+  if (day < 1 || day > 31) return false
+  if (hour > 23 || minute > 59 || second > 59) return false
+  if (match[8].toUpperCase() !== 'Z') {
+    const offHour = Number(match[10])
+    const offMin = Number(match[11])
+    if (offHour > 23 || offMin > 59) return false
+  }
+  const utcCheck = new Date(Date.UTC(year, month - 1, day, hour, minute, second))
+  if (
+    utcCheck.getUTCFullYear() !== year
+    || utcCheck.getUTCMonth() !== month - 1
+    || utcCheck.getUTCDate() !== day
+    || utcCheck.getUTCHours() !== hour
+    || utcCheck.getUTCMinutes() !== minute
+    || utcCheck.getUTCSeconds() !== second
+  ) {
+    return false
+  }
+  return Number.isFinite(Date.parse(trimmed))
 }
 
 async function throwRefusal(r: Response, fallback: string): Promise<never> {
@@ -130,18 +166,26 @@ async function postAction(
   payload: Record<string, unknown>,
   fallback: string,
   answer: (r: Response) => Response,
+  onStatus?: (status: number) => void,
 ): Promise<Record<string, unknown> | null> {
-  const r = answer(await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  }))
+  let raw: Response
+  try {
+    raw = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+  } catch (err) {
+    throw new Error(visibleOrFallback((err as Error)?.message, fallback))
+  }
+  const r = answer(raw)
   if (!r.ok) {
+    onStatus?.(r.status)
     try {
       await throwRefusal(r, fallback)
     } catch (err) {
       const next = new Error(
-        visibleOrFallback((err as Error).message, `${fallback} (${r.status})`),
+        visibleOrFallback((err as Error)?.message, `${fallback} (${r.status})`),
       )
       tagAuthError(next, r)
       throw next
@@ -181,7 +225,10 @@ function HoldToSign({
   sendingRef.current = busy
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const holdSource = useRef<'pointer' | 'key' | null>(null)
-  const held = useRef(false)
+  const suppressClickUntil = useRef<number>(0)
+  const pointerHeldCommitted = useRef(false)
+  const stepInteracting = useRef(false)
+  const stepInteractSeq = useRef(0)
   const readyRef = useRef(ready)
   readyRef.current = ready
   const onCommitRef = useRef(onCommit)
@@ -191,6 +238,28 @@ function HoldToSign({
   const stepRef = useRef<HTMLDivElement | null>(null)
   const returnFocus = useRef(false)
 
+  const clearClickSuppression = useCallback(() => {
+    suppressClickUntil.current = 0
+    pointerHeldCommitted.current = false
+  }, [])
+
+  const armClickSuppression = useCallback(() => {
+    suppressClickUntil.current = Date.now() + COMPAT_CLICK_MS
+  }, [])
+
+  const clearStepInteracting = useCallback(() => {
+    stepInteractSeq.current += 1
+    stepInteracting.current = false
+  }, [])
+
+  const markStepInteracting = useCallback(() => {
+    const seq = ++stepInteractSeq.current
+    stepInteracting.current = true
+    queueMicrotask(() => {
+      if (stepInteractSeq.current === seq) stepInteracting.current = false
+    })
+  }, [])
+
   const stop = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null
@@ -198,34 +267,47 @@ function HoldToSign({
     setHolding(false)
   }, [])
 
-  const cancelHold = useCallback(() => {
-    held.current = false
+  const abortHold = useCallback(() => {
+    const wasPointerHolding = timer.current !== null && holdSource.current === 'pointer'
+    const hadPointerCommit = pointerHeldCommitted.current
+    pointerHeldCommitted.current = false
     stop()
-  }, [stop])
+    if (wasPointerHolding || hadPointerCommit) {
+      armClickSuppression()
+    }
+  }, [stop, armClickSuppression])
 
-  useEffect(() => cancelHold, [cancelHold])
+  useEffect(() => () => {
+    stop()
+    clearClickSuppression()
+    clearStepInteracting()
+  }, [stop, clearClickSuppression, clearStepInteracting])
   useEffect(() => {
     if (!ready) {
-      cancelHold()
+      pointerHeldCommitted.current = false
+      stop()
       if (!inFlight.current && !sendingRef.current) {
+        clearStepInteracting()
         confirmingRef.current = false
         setConfirming(false)
       }
     }
-  }, [ready, cancelHold])
+  }, [ready, stop, clearStepInteracting])
   useEffect(() => {
     if (busy) stop()
   }, [busy, stop])
   useEffect(() => {
     if (lastDraft.current !== draftKey) {
       lastDraft.current = draftKey
-      cancelHold()
+      pointerHeldCommitted.current = false
+      stop()
       if (!inFlight.current && !sendingRef.current) {
+        clearStepInteracting()
         confirmingRef.current = false
         setConfirming(false)
       }
     }
-  }, [draftKey, cancelHold])
+  }, [draftKey, stop, clearStepInteracting])
   useEffect(() => {
     if (confirming) stepRef.current?.focus()
   }, [confirming])
@@ -256,7 +338,10 @@ function HoldToSign({
     const source = holdSource.current
     stop()
     if (!readyRef.current || inFlight.current || sendingRef.current) return
-    if (source === 'pointer') held.current = true
+    if (source === 'pointer') {
+      pointerHeldCommitted.current = true
+      armClickSuppression()
+    }
     void send()
   }
 
@@ -264,19 +349,21 @@ function HoldToSign({
     if (!readyRef.current || inFlight.current || sendingRef.current || timer.current !== null) {
       return
     }
-    held.current = false
+    clearClickSuppression()
     holdSource.current = source
     setHolding(true)
     timer.current = setTimeout(commit, HOLD_MS)
   }
 
   function openStep() {
+    stop()
     if (!ready || confirming || inFlight.current || busy) return
     confirmingRef.current = true
     setConfirming(true)
   }
 
   function close(dismissed: boolean) {
+    clearStepInteracting()
     confirmingRef.current = false
     setConfirming(false)
     if (dismissed) {
@@ -292,6 +379,7 @@ function HoldToSign({
   }
 
   async function confirm() {
+    clearStepInteracting()
     if (!readyRef.current || inFlight.current || sendingRef.current) return
     let accepted = false
     try {
@@ -326,12 +414,22 @@ function HoldToSign({
           if (ev.button !== 0) return
           start('pointer')
         }}
-        onPointerUp={stop}
-        onPointerLeave={cancelHold}
-        onPointerCancel={cancelHold}
-        onContextMenu={cancelHold}
+        onPointerUp={() => {
+          stop()
+          if (pointerHeldCommitted.current) {
+            pointerHeldCommitted.current = false
+            armClickSuppression()
+          }
+        }}
+        onPointerLeave={abortHold}
+        onPointerCancel={abortHold}
+        onContextMenu={abortHold}
         onClick={() => {
-          if (held.current) { held.current = false; return }
+          if (Date.now() < suppressClickUntil.current) {
+            clearClickSuppression()
+            return
+          }
+          clearClickSuppression()
           openStep()
         }}
         onKeyDown={(ev) => {
@@ -340,6 +438,7 @@ function HoldToSign({
             && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey
           ) {
             ev.preventDefault()
+            clearClickSuppression()
             if (!ev.repeat) openStep()
           }
           if (
@@ -352,7 +451,7 @@ function HoldToSign({
           }
         }}
         onKeyUp={(ev) => { if (ev.key === ' ') stop() }}
-        onBlur={cancelHold}
+        onBlur={abortHold}
       >
         {label}
         <small>{small}</small>
@@ -368,6 +467,8 @@ function HoldToSign({
           tabIndex={-1}
           ref={stepRef}
           className="confirmstep"
+          onPointerDown={markStepInteracting}
+          onMouseDown={markStepInteracting}
           onKeyDown={(ev) => {
             if (ev.key === 'Escape') {
               ev.preventDefault()
@@ -377,7 +478,7 @@ function HoldToSign({
           onBlur={(ev) => {
             const next = ev.relatedTarget as Node | null
             if (!next) {
-              if (inFlight.current || sendingRef.current) return
+              if (inFlight.current || sendingRef.current || stepInteracting.current) return
               close(false)
               return
             }
@@ -404,7 +505,10 @@ function HoldToSign({
             id={cancelId}
             aria-labelledby={named && cancelId ? `${named.name} ${cancelId}` : undefined}
             disabled={busy}
-            onClick={() => { if (!inFlight.current && !sendingRef.current) close(true) }}
+            onClick={() => {
+              clearStepInteracting()
+              if (!inFlight.current && !sendingRef.current) close(true)
+            }}
           >
             Cancel
           </button>
@@ -420,11 +524,13 @@ function WithdrawNoticeAct({
   notice,
   seat,
   onActed,
+  onStale,
   onClearStatus,
 }: {
   notice: CardNotice
   seat: Seat
   onActed: (message: string) => void
+  onStale: (key: string, message: string) => void
   onClearStatus: () => void
 }) {
   const url = `/api/console/notices/${encodeURIComponent(notice.notice_id)}/withdraw`
@@ -435,6 +541,7 @@ function WithdrawNoticeAct({
   const ready = hasVisibleCharacter(reason) && !sending
 
   const inputId = `cna-withdraw-reason-${notice.notice_id}`
+  const labelId = `cna-withdraw-reason-label-${notice.notice_id}`
   const whoId = `cna-withdraw-who-${notice.notice_id}`
 
   async function commit(): Promise<boolean> {
@@ -442,12 +549,23 @@ function WithdrawNoticeAct({
     await once(async () => {
       setRefused(null)
       onClearStatus()
+      let status = 0
       try {
-        await postAction(url, { reason }, 'the withdrawal was refused', answer)
+        await postAction(
+          url,
+          { reason },
+          'the withdrawal was refused',
+          answer,
+          (s) => { status = s },
+        )
         accepted = true
         onActed(`Notice withdrawn (${notice.notice_id}) by ${signerName(seat)}.`)
       } catch (err) {
-        setRefused((err as Error).message, authEpochOf(err))
+        const msg = visibleOrFallback((err as Error)?.message, 'the withdrawal was refused')
+        setRefused(msg, authEpochOf(err))
+        if (status === 404 || status === 409) {
+          onStale(`withdraw:${notice.notice_id}`, msg)
+        }
       }
     })
     return accepted
@@ -463,7 +581,7 @@ function WithdrawNoticeAct({
           : `Owner ${notice.owner_ref}`}
       </div>
       <div className="escact">
-        <label className="reasonlabel" htmlFor={inputId}>
+        <label className="reasonlabel" htmlFor={inputId} id={labelId}>
           Why this approved notice is withdrawn
         </label>
         <input
@@ -471,6 +589,7 @@ function WithdrawNoticeAct({
           className="reasonin"
           value={reason}
           disabled={sending}
+          aria-labelledby={`${whoId} ${labelId}`}
           onChange={(ev) => {
             setRefused(null)
             onClearStatus()
@@ -480,7 +599,7 @@ function WithdrawNoticeAct({
         <HoldToSign
           ready={ready}
           sending={sending}
-          draftKey={`withdraw:${notice.notice_id}`}
+          draftKey={`${notice.notice_id}\u0000${reason}`}
           label="Hold to withdraw notice"
           small={`withdrawn by ${signerName(seat)} · reason required · sealed`}
           weight="Recalls this approved notice before dispatch and supersedes its prior approval on the record."
@@ -501,11 +620,13 @@ function NoticeInstructionAct({
   notice,
   seat,
   onActed,
+  onStale,
   onClearStatus,
 }: {
   notice: CardNotice
   seat: Seat
   onActed: (message: string) => void
+  onStale: (key: string, message: string) => void
   onClearStatus: () => void
 }) {
   const url = `/api/console/notices/${encodeURIComponent(notice.notice_id)}/instruction`
@@ -517,6 +638,7 @@ function NoticeInstructionAct({
   const saveReady = hasVisibleCharacter(line) && !sending
   const clearReady = !sending
   const inputId = `cna-inst-line-${notice.notice_id}`
+  const labelId = `cna-inst-line-label-${notice.notice_id}`
   const whoId = `cna-inst-who-${notice.notice_id}`
 
   async function saveLine(): Promise<boolean> {
@@ -524,18 +646,24 @@ function NoticeInstructionAct({
     await once(async () => {
       setRefused(null)
       onClearStatus()
+      let status = 0
       try {
         const res = await postAction(
           url,
           { line },
           'the instruction update was refused',
           answer,
+          (s) => { status = s },
         )
         accepted = true
         const typedBy = res && typeof res.typed_by === 'string' ? res.typed_by : signerName(seat)
         onActed(`Instruction line saved for ${notice.notice_id} by ${typedBy}.`)
       } catch (err) {
-        setRefused((err as Error).message, authEpochOf(err))
+        const msg = visibleOrFallback((err as Error)?.message, 'the instruction update was refused')
+        setRefused(msg, authEpochOf(err))
+        if (status === 404 || status === 409) {
+          onStale(`inst:${notice.notice_id}`, msg)
+        }
       }
     })
     return accepted
@@ -546,18 +674,24 @@ function NoticeInstructionAct({
     await once(async () => {
       setRefused(null)
       onClearStatus()
+      let status = 0
       try {
         const res = await postAction(
           url,
           { line: null },
           'clearing the instruction was refused',
           answer,
+          (s) => { status = s },
         )
         accepted = true
         const typedBy = res && typeof res.typed_by === 'string' ? res.typed_by : signerName(seat)
         onActed(`Instruction line cleared for ${notice.notice_id} by ${typedBy}.`)
       } catch (err) {
-        setRefused((err as Error).message, authEpochOf(err))
+        const msg = visibleOrFallback((err as Error)?.message, 'clearing the instruction was refused')
+        setRefused(msg, authEpochOf(err))
+        if (status === 404 || status === 409) {
+          onStale(`inst:${notice.notice_id}`, msg)
+        }
       }
     })
     return accepted
@@ -573,7 +707,7 @@ function NoticeInstructionAct({
           : 'No instruction line recorded yet.'}
       </div>
       <div className="escact">
-        <label className="reasonlabel" htmlFor={inputId}>
+        <label className="reasonlabel" htmlFor={inputId} id={labelId}>
           Operator instruction line (editable before approval)
         </label>
         <input
@@ -581,6 +715,7 @@ function NoticeInstructionAct({
           className="reasonin"
           value={line}
           disabled={sending}
+          aria-labelledby={`${whoId} ${labelId}`}
           onChange={(ev) => {
             setRefused(null)
             onClearStatus()
@@ -590,7 +725,7 @@ function NoticeInstructionAct({
         <HoldToSign
           ready={saveReady}
           sending={sending}
-          draftKey={`inst-save:${notice.notice_id}`}
+          draftKey={`save\u0000${notice.notice_id}\u0000${line}`}
           label="Hold to save instruction"
           small={`typed by ${signerName(seat)} · editable until signed`}
           weight="Writes this operator-typed instruction line into the notice draft before approval."
@@ -600,7 +735,7 @@ function NoticeInstructionAct({
         <HoldToSign
           ready={clearReady}
           sending={sending}
-          draftKey={`inst-clear:${notice.notice_id}`}
+          draftKey={`clear\u0000${notice.notice_id}\u0000${line}`}
           label="Hold to clear instruction"
           small={`cleared by ${signerName(seat)} · sets line to null`}
           weight="Clears the operator instruction slot on this draft so it renders empty."
@@ -621,18 +756,26 @@ function RecordCorrectionAct({
   cardId,
   notices,
   entries,
-  ledgerUnavailable,
+  ledgerError,
+  ledgerNotFound,
+  noticesError,
   seat,
+  onRefresh,
   onActed,
+  onStale,
   onCorrectionEventId,
   onClearStatus,
 }: {
   cardId: string
   notices: CardNotice[]
   entries: LedgerEntry[]
-  ledgerUnavailable: boolean
+  ledgerError: string | null
+  ledgerNotFound: boolean
+  noticesError: string | null
   seat: Seat
+  onRefresh: () => void
   onActed: (message: string) => void
+  onStale: (key: string, message: string) => void
   onCorrectionEventId: (eventId: string) => void
   onClearStatus: () => void
 }) {
@@ -651,21 +794,36 @@ function RecordCorrectionAct({
   const validNoticeId = trimmedNoticeId.length === 0 || UUID_RE.test(trimmedNoticeId)
   const parsedHarmed = parseHarmedRefs(harmedRaw)
   const validHarmed = parsedHarmed.invalid.length === 0
+    && !parsedHarmed.blankOnlyPunctuation
+    && !parsedHarmed.tooMany
   const ready = hasVisibleCharacter(reason) && validEventId && validNoticeId && validHarmed && !sending
 
   const selectEventId = `cna-corr-event-select-${cardId}`
   const inputEventId = `cna-corr-event-input-${cardId}`
+  const eventHintId = `cna-corr-event-hint-${cardId}`
   const selectNoticeId = `cna-corr-notice-select-${cardId}`
+  const noticeHintId = `cna-corr-notice-hint-${cardId}`
   const inputHarmedId = `cna-corr-harmed-${cardId}`
+  const harmedHintId = `cna-corr-harmed-hint-${cardId}`
   const inputReasonId = `cna-corr-reason-${cardId}`
+  const eventInvalid = trimmedEventId.length > 0 && !validEventId
+  const noticeInvalid = trimmedNoticeId.length > 0 && !validNoticeId
+  const harmedInvalid = !validHarmed
   const selectedLedgerMatch = entries.some((e) => e.event_id === trimmedEventId) ? trimmedEventId : ''
-  const selectedNoticeMatch = notices.some((n) => n.notice_id === trimmedNoticeId) ? trimmedNoticeId : ''
+  const hasUnlistedNotice = trimmedNoticeId.length > 0
+    && !notices.some((n) => n.notice_id === trimmedNoticeId)
+  const harmedHintText = parsedHarmed.blankOnlyPunctuation
+    ? 'Enter at least one harmed recipient member ref, or clear the field if no recipients were harmed.'
+    : parsedHarmed.tooMany
+      ? `At most ${MAX_HARMED_RECIPIENTS} harmed recipient refs may be listed on one correction.`
+      : 'Each harmed recipient ref must be 1–64 printable ASCII characters with no spaces.'
 
   async function commit(): Promise<boolean> {
     let accepted = false
     await once(async () => {
       setRefused(null)
       onClearStatus()
+      let status = 0
       try {
         const res = await postAction(
           url,
@@ -677,6 +835,7 @@ function RecordCorrectionAct({
           },
           'the correction was refused',
           answer,
+          (s) => { status = s },
         )
         accepted = true
         const issuedBy = res && typeof res.issued_by === 'string' ? res.issued_by : signerName(seat)
@@ -696,7 +855,11 @@ function RecordCorrectionAct({
           )
         }
       } catch (err) {
-        setRefused((err as Error).message, authEpochOf(err))
+        const msg = visibleOrFallback((err as Error)?.message, 'the correction was refused')
+        setRefused(msg, authEpochOf(err))
+        if (status === 404 || status === 409) {
+          onStale(`corr:${cardId}`, msg)
+        }
       }
     })
     return accepted
@@ -704,7 +867,17 @@ function RecordCorrectionAct({
 
   return (
     <div className="escact">
-      {ledgerUnavailable && (
+      {ledgerError !== null && (
+        <>
+          <p className="escrefused" role="status">{ledgerError}</p>
+          <div className="actrow">
+            <button type="button" className="quiet" onClick={onRefresh}>
+              Refresh
+            </button>
+          </div>
+        </>
+      )}
+      {ledgerError === null && ledgerNotFound && (
         <p className="escmeta">
           Sealed ledger events could not be listed here; enter the corrected event UUID directly.
         </p>
@@ -742,24 +915,38 @@ function RecordCorrectionAct({
         className="reasonin"
         value={correctsEventId}
         disabled={sending}
+        aria-invalid={eventInvalid || undefined}
+        aria-describedby={eventInvalid ? eventHintId : undefined}
         onChange={(ev) => {
           setRefused(null)
           onClearStatus()
           setCorrectsEventId(ev.target.value)
         }}
       />
-      {trimmedEventId.length > 0 && !validEventId && (
-        <p className="sehint">Enter a valid UUID for the event being corrected.</p>
+      {eventInvalid && (
+        <p className="sehint" id={eventHintId}>Enter a valid UUID for the event being corrected.</p>
       )}
 
+      {noticesError !== null && (
+        <>
+          <p className="escrefused" role="status">{noticesError}</p>
+          <div className="actrow">
+            <button type="button" className="quiet" onClick={onRefresh}>
+              Refresh
+            </button>
+          </div>
+        </>
+      )}
       <label className="reasonlabel" htmlFor={selectNoticeId}>
         Corrected notice (optional)
       </label>
       <select
         id={selectNoticeId}
         className="reasonin"
-        value={selectedNoticeMatch}
+        value={trimmedNoticeId}
         disabled={sending}
+        aria-invalid={noticeInvalid || undefined}
+        aria-describedby={noticeInvalid ? noticeHintId : undefined}
         onChange={(ev) => {
           setRefused(null)
           onClearStatus()
@@ -767,30 +954,42 @@ function RecordCorrectionAct({
         }}
       >
         <option value="">None (no specific notice)</option>
+        {hasUnlistedNotice && (
+          <option value={trimmedNoticeId}>
+            {`${trimmedNoticeId} · not in current notices list`}
+          </option>
+        )}
         {notices.map((n) => (
           <option key={n.notice_id} value={n.notice_id}>
             {`${n.notice_id} · ${n.state}`}
           </option>
         ))}
       </select>
+      {noticeInvalid && (
+        <p className="sehint" id={noticeHintId}>
+          Select a valid notice UUID or choose None.
+        </p>
+      )}
 
       <label className="reasonlabel" htmlFor={inputHarmedId}>
-        Harmed recipient refs (optional, comma- or space-separated member refs)
+        Harmed recipient refs (optional, up to 500 comma- or space-separated member refs)
       </label>
       <input
         id={inputHarmedId}
         className="reasonin"
         value={harmedRaw}
         disabled={sending}
+        aria-invalid={harmedInvalid || undefined}
+        aria-describedby={harmedInvalid ? harmedHintId : undefined}
         onChange={(ev) => {
           setRefused(null)
           onClearStatus()
           setHarmedRaw(ev.target.value)
         }}
       />
-      {!validHarmed && (
-        <p className="sehint">
-          Each harmed recipient ref must be 1–64 printable ASCII characters with no spaces.
+      {harmedInvalid && (
+        <p className="sehint" id={harmedHintId}>
+          {harmedHintText}
         </p>
       )}
 
@@ -812,7 +1011,7 @@ function RecordCorrectionAct({
       <HoldToSign
         ready={ready}
         sending={sending}
-        draftKey={`corr:${cardId}`}
+        draftKey={`${cardId}\u0000${correctsEventId}\u0000${correctsNoticeId}\u0000${harmedRaw}\u0000${reason}`}
         label="Hold to record correction"
         small={`issued by ${signerName(seat)} · reason required · append-only`}
         weight="Appends a correction event pointing to the sealed event without rewriting prior records."
@@ -830,16 +1029,24 @@ function RecordCorrectionAct({
 function OpenConfessionAct({
   cardId,
   correctionEntries,
+  ledgerError,
   handoffEventId,
   seat,
+  onRefresh,
+  onHandoffConsumed,
   onActed,
+  onStale,
   onClearStatus,
 }: {
   cardId: string
   correctionEntries: LedgerEntry[]
+  ledgerError: string | null
   handoffEventId: string | null
   seat: Seat
+  onRefresh: () => void
+  onHandoffConsumed: () => void
   onActed: (message: string) => void
+  onStale: (key: string, message: string) => void
   onClearStatus: () => void
 }) {
   const url = `/api/console/cards/${encodeURIComponent(cardId)}/confessions`
@@ -848,15 +1055,14 @@ function OpenConfessionAct({
   const answer = useAct(setCorrectionEventId, setExpiry)
   const [sending, once] = useInFlight(url)
   const [refused, setRefused] = useRefusal(url)
-  const lastHandoffRef = useRef<string | null>(null)
 
   useEffect(() => {
-    if (handoffEventId && handoffEventId !== lastHandoffRef.current) {
-      lastHandoffRef.current = handoffEventId
+    if (handoffEventId) {
       setRefused(null)
       setCorrectionEventId(handoffEventId)
+      onHandoffConsumed()
     }
-  }, [handoffEventId, setCorrectionEventId, setRefused])
+  }, [handoffEventId, setCorrectionEventId, setRefused, onHandoffConsumed])
 
   const trimmedEventId = correctionEventId.trim()
   const trimmedExpiry = expiry.trim()
@@ -866,7 +1072,11 @@ function OpenConfessionAct({
 
   const selectId = `cna-conf-select-${cardId}`
   const eventInputId = `cna-conf-event-${cardId}`
+  const eventHintId = `cna-conf-event-hint-${cardId}`
   const expiryInputId = `cna-conf-expiry-${cardId}`
+  const expiryHintId = `cna-conf-expiry-hint-${cardId}`
+  const eventInvalid = trimmedEventId.length > 0 && !validEventId
+  const expiryInvalid = trimmedExpiry.length > 0 && !validExpiry
   const selectedMatch = correctionEntries.some((e) => e.event_id === trimmedEventId)
     ? trimmedEventId
     : ''
@@ -876,6 +1086,7 @@ function OpenConfessionAct({
     await once(async () => {
       setRefused(null)
       onClearStatus()
+      let status = 0
       try {
         const res = await postAction(
           url,
@@ -885,6 +1096,7 @@ function OpenConfessionAct({
           },
           'authorizing the confession was refused',
           answer,
+          (s) => { status = s },
         )
         accepted = true
         const noticeId = res && typeof res.notice_id === 'string' ? res.notice_id : 'approved'
@@ -896,7 +1108,14 @@ function OpenConfessionAct({
           `Confession notice opened (${noticeId}) — approved by ${approvedBy}, authorized by ${authorizedBy}.`,
         )
       } catch (err) {
-        setRefused((err as Error).message, authEpochOf(err))
+        const msg = visibleOrFallback(
+          (err as Error)?.message,
+          'authorizing the confession was refused',
+        )
+        setRefused(msg, authEpochOf(err))
+        if (status === 404 || status === 409) {
+          onStale(`conf:${cardId}`, msg)
+        }
       }
     })
     return accepted
@@ -904,6 +1123,16 @@ function OpenConfessionAct({
 
   return (
     <div className="escact">
+      {ledgerError !== null && (
+        <>
+          <p className="escrefused" role="status">{ledgerError}</p>
+          <div className="actrow">
+            <button type="button" className="quiet" onClick={onRefresh}>
+              Refresh
+            </button>
+          </div>
+        </>
+      )}
       {correctionEntries.length > 0 && (
         <>
           <label className="reasonlabel" htmlFor={selectId}>
@@ -938,14 +1167,16 @@ function OpenConfessionAct({
         className="reasonin"
         value={correctionEventId}
         disabled={sending}
+        aria-invalid={eventInvalid || undefined}
+        aria-describedby={eventInvalid ? eventHintId : undefined}
         onChange={(ev) => {
           setRefused(null)
           onClearStatus()
           setCorrectionEventId(ev.target.value)
         }}
       />
-      {trimmedEventId.length > 0 && !validEventId && (
-        <p className="sehint">Enter a valid UUID for the folded correction event.</p>
+      {eventInvalid && (
+        <p className="sehint" id={eventHintId}>Enter a valid UUID for the folded correction event.</p>
       )}
 
       <label className="reasonlabel" htmlFor={expiryInputId}>
@@ -956,22 +1187,24 @@ function OpenConfessionAct({
         className="reasonin"
         value={expiry}
         disabled={sending}
+        aria-invalid={expiryInvalid || undefined}
+        aria-describedby={expiryInvalid ? expiryHintId : undefined}
         onChange={(ev) => {
           setRefused(null)
           onClearStatus()
           setExpiry(ev.target.value)
         }}
       />
-      {trimmedExpiry.length > 0 && !validExpiry && (
-        <p className="sehint">
-          Confession expiry must be an ISO-8601 timestamp with an explicit timezone offset (Z or ±HH:MM).
+      {expiryInvalid && (
+        <p className="sehint" id={expiryHintId}>
+          Confession expiry must be a valid calendar ISO-8601 timestamp with an explicit timezone offset (Z or ±HH:MM).
         </p>
       )}
 
       <HoldToSign
         ready={ready}
         sending={sending}
-        draftKey={`conf:${cardId}`}
+        draftKey={`${cardId}\u0000${correctionEventId}\u0000${expiry}`}
         label="Hold to authorize confession"
         small={`authorized by ${signerName(seat)} · uses sealed correction reason`}
         weight="Authorizes the confession notice for the harmed set named in the folded correction event."
@@ -991,12 +1224,14 @@ function ReopenCardAct({
   cardBase,
   seat,
   onActed,
+  onStale,
   onClearStatus,
 }: {
   cardId: string
   cardBase: string | null
   seat: Seat
   onActed: (message: string) => void
+  onStale: (key: string, message: string) => void
   onClearStatus: () => void
 }) {
   const url = `/api/console/cards/${encodeURIComponent(cardId)}/reopen`
@@ -1013,8 +1248,15 @@ function ReopenCardAct({
     await once(async () => {
       setRefused(null)
       onClearStatus()
+      let status = 0
       try {
-        const res = await postAction(url, { reason }, 'reopening the card was refused', answer)
+        const res = await postAction(
+          url,
+          { reason },
+          'reopening the card was refused',
+          answer,
+          (s) => { status = s },
+        )
         accepted = true
         const prior = res && typeof res.prior_terminal === 'string'
           ? res.prior_terminal
@@ -1024,7 +1266,11 @@ function ReopenCardAct({
           : signerName(seat)
         onActed(`Card reopened for correction from ${prior} by ${reopenedBy}.`)
       } catch (err) {
-        setRefused((err as Error).message, authEpochOf(err))
+        const msg = visibleOrFallback((err as Error)?.message, 'reopening the card was refused')
+        setRefused(msg, authEpochOf(err))
+        if (status === 404 || status === 409) {
+          onStale(`reopen:${cardId}`, msg)
+        }
       }
     })
     return accepted
@@ -1054,7 +1300,7 @@ function ReopenCardAct({
       <HoldToSign
         ready={ready}
         sending={sending}
-        draftKey={`reopen:${cardId}`}
+        draftKey={`${cardId}\u0000${reason}`}
         label="Hold to reopen card"
         small={`reopened by ${signerName(seat)} · reason required · sealed`}
         weight="Moves a terminal card to reopened_for_correction so a confession can ride its frozen audience."
@@ -1081,10 +1327,11 @@ export function CardNoticeActions({
   const [open, setOpen] = useState(!collapsed)
   const [snapshot, setSnapshot] = useState<CardActionSnapshot | null>(null)
   const [statusNotice, setStatusNotice] = useState<string | null>(null)
+  const [staleRefusal, setStaleRefusal] = useState<{ key: string; message: string } | null>(null)
   const [handoffEventId, setHandoffEventId] = useState<string | null>(null)
   const [acted, markActed] = useActed(`card-actions:${cardId}`)
-  const [, markCaseRoomActed] = useActed(`caseroom:${cardId}`)
-  const [, markHoldsActed] = useActed(`holds:${cardId}`)
+  const [caseRoomActed, markCaseRoomActed] = useActed(`caseroom:${cardId}`)
+  const [holdsActed, markHoldsActed] = useActed(`holds:${cardId}`)
   const read = useConsoleRead()
   const reqSeq = useRef(0)
   const unmounted = useRef(false)
@@ -1103,6 +1350,7 @@ export function CardNoticeActions({
   useEffect(() => {
     setSnapshot(null)
     setStatusNotice(null)
+    setStaleRefusal(null)
     setHandoffEventId(null)
   }, [cardId, seatHandle])
 
@@ -1173,10 +1421,11 @@ export function CardNoticeActions({
     return () => {
       if (reqSeq.current === seq) reqSeq.current += 1
     }
-  }, [open, cardId, seatHandle, acted, read])
+  }, [open, cardId, seatHandle, acted, caseRoomActed, holdsActed, read])
 
   const clearStatus = useCallback(() => {
     setStatusNotice(null)
+    setStaleRefusal(null)
   }, [])
 
   const handleActed = useCallback((message: string) => {
@@ -1186,6 +1435,20 @@ export function CardNoticeActions({
       && activeContextRef.current.seatHandle === seatHandle
     ) {
       setStatusNotice(message)
+      setStaleRefusal(null)
+    }
+    markActed()
+    markCaseRoomActed()
+    markHoldsActed()
+  }, [cardId, seatHandle, markActed, markCaseRoomActed, markHoldsActed])
+
+  const handleStale = useCallback((key: string, message: string) => {
+    if (
+      !unmounted.current
+      && activeContextRef.current.cardId === cardId
+      && activeContextRef.current.seatHandle === seatHandle
+    ) {
+      setStaleRefusal({ key, message })
     }
     markActed()
     markCaseRoomActed()
@@ -1213,9 +1476,15 @@ export function CardNoticeActions({
     }
   }, [cardId, seatHandle])
 
+  const handleHandoffConsumed = useCallback(() => {
+    if (!unmounted.current) {
+      setHandoffEventId(null)
+    }
+  }, [])
+
   const handleRefresh = useCallback(() => {
     setStatusNotice(null)
-    setSnapshot(null)
+    setStaleRefusal(null)
     markActed()
   }, [markActed])
 
@@ -1269,6 +1538,9 @@ export function CardNoticeActions({
       )
     }
 
+    const noticesFailed = current.notices.kind === 'failed' ? current.notices.message : null
+    const ledgerFailed = current.ledger.kind === 'failed' ? current.ledger.message : null
+    const ledgerNotFound = current.ledger.kind === 'not_found'
     const notices = current.notices.kind === 'ok' ? current.notices.data : []
     const entries = current.ledger.kind === 'ok' ? current.ledger.data : []
     const approvedNotices = notices.filter((n) => n.state === 'approved')
@@ -1276,16 +1548,49 @@ export function CardNoticeActions({
     const correctionEntries = entries.filter((e) => e.literal === 'correction.issued')
     const showReopenForm = current.cardBase === null || REOPENABLE_STATES.has(current.cardBase)
 
+    const unmountedWithdrawStale = staleRefusal !== null
+      && staleRefusal.key.startsWith('withdraw:')
+      && !approvedNotices.some((n) => `withdraw:${n.notice_id}` === staleRefusal.key)
+      ? staleRefusal.message
+      : null
+    const unmountedInstStale = staleRefusal !== null
+      && staleRefusal.key.startsWith('inst:')
+      && !editableNotices.some((n) => `inst:${n.notice_id}` === staleRefusal.key)
+      ? staleRefusal.message
+      : null
+    const unmountedReopenStale = staleRefusal !== null
+      && staleRefusal.key === `reopen:${cardId}`
+      && !showReopenForm
+      ? staleRefusal.message
+      : null
+
     return (
       <>
-        <p className="exportnote">{DRAFT_MARK}</p>
+        <div className="actrow">
+          <p className="exportnote">{DRAFT_MARK}</p>
+          <button type="button" className="quiet" onClick={handleRefresh}>
+            Refresh
+          </button>
+        </div>
         {statusNotice && (
           <p className="esccalm" role="status" aria-live="polite">{statusNotice}</p>
         )}
 
         <section className="card esccard" aria-label="Withdraw approved notice">
           <div className="escwhat">Withdraw approved notice</div>
-          {approvedNotices.length === 0 ? (
+          {unmountedWithdrawStale && (
+            <p className="escrefused" role="status">{unmountedWithdrawStale}</p>
+          )}
+          {noticesFailed !== null ? (
+            <>
+              <p className="escrefused" role="status">{noticesFailed}</p>
+              <div className="actrow">
+                <button type="button" className="quiet" onClick={handleRefresh}>
+                  Refresh
+                </button>
+              </div>
+            </>
+          ) : approvedNotices.length === 0 ? (
             <p className="esccalm">No approved notices on this card to withdraw.</p>
           ) : (
             approvedNotices.map((n) => (
@@ -1294,6 +1599,7 @@ export function CardNoticeActions({
                 notice={n}
                 seat={seat}
                 onActed={handleActed}
+                onStale={handleStale}
                 onClearStatus={clearStatus}
               />
             ))
@@ -1302,7 +1608,19 @@ export function CardNoticeActions({
 
         <section className="card esccard" aria-label="Draft instruction line">
           <div className="escwhat">Draft instruction line</div>
-          {editableNotices.length === 0 ? (
+          {unmountedInstStale && (
+            <p className="escrefused" role="status">{unmountedInstStale}</p>
+          )}
+          {noticesFailed !== null ? (
+            <>
+              <p className="escrefused" role="status">{noticesFailed}</p>
+              <div className="actrow">
+                <button type="button" className="quiet" onClick={handleRefresh}>
+                  Refresh
+                </button>
+              </div>
+            </>
+          ) : editableNotices.length === 0 ? (
             <p className="esccalm">No draft or pending-approval notices on this card.</p>
           ) : (
             editableNotices.map((n) => (
@@ -1311,6 +1629,7 @@ export function CardNoticeActions({
                 notice={n}
                 seat={seat}
                 onActed={handleActed}
+                onStale={handleStale}
                 onClearStatus={clearStatus}
               />
             ))
@@ -1323,9 +1642,13 @@ export function CardNoticeActions({
             cardId={cardId}
             notices={notices}
             entries={entries}
-            ledgerUnavailable={current.ledger.kind !== 'ok'}
+            ledgerError={ledgerFailed}
+            ledgerNotFound={ledgerNotFound}
+            noticesError={noticesFailed}
             seat={seat}
+            onRefresh={handleRefresh}
             onActed={handleActed}
+            onStale={handleStale}
             onCorrectionEventId={handleCorrectionEventId}
             onClearStatus={clearStatus}
           />
@@ -1336,21 +1659,29 @@ export function CardNoticeActions({
           <OpenConfessionAct
             cardId={cardId}
             correctionEntries={correctionEntries}
+            ledgerError={ledgerFailed}
             handoffEventId={handoffEventId}
             seat={seat}
+            onRefresh={handleRefresh}
+            onHandoffConsumed={handleHandoffConsumed}
             onActed={handleConfessionActed}
+            onStale={handleStale}
             onClearStatus={clearStatus}
           />
         </section>
 
         <section className="card esccard" aria-label="Reopen terminal card">
           <div className="escwhat">Reopen terminal card</div>
+          {unmountedReopenStale && (
+            <p className="escrefused" role="status">{unmountedReopenStale}</p>
+          )}
           {showReopenForm ? (
             <ReopenCardAct
               cardId={cardId}
               cardBase={current.cardBase}
               seat={seat}
               onActed={handleActed}
+              onStale={handleStale}
               onClearStatus={clearStatus}
             />
           ) : (
