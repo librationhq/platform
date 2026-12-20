@@ -357,6 +357,13 @@ function isPointInRect(pt: ScreenPoint, r: ViewportRect, pad = 0): boolean {
     && pt.y <= r.bottom + pad
 }
 
+function sameRect(a: ViewportRect, b: ViewportRect): boolean {
+  return Math.abs(a.left - b.left) <= 0.5
+    && Math.abs(a.top - b.top) <= 0.5
+    && Math.abs(a.right - b.right) <= 0.5
+    && Math.abs(a.bottom - b.bottom) <= 0.5
+}
+
 function rectsOverlap(a: ViewportRect, b: ViewportRect, pad = 0): boolean {
   return a.left - pad <= b.right
     && a.right + pad >= b.left
@@ -368,7 +375,7 @@ function snapshotPriorFieldRects(btn: HTMLElement | null): ViewportRect[] {
   const act = btn?.closest('.escact')
   if (!act) return []
   const rects: ViewportRect[] = []
-  for (const el of act.querySelectorAll<HTMLElement>('input.reasonin, textarea.reasonin')) {
+  for (const el of act.querySelectorAll<HTMLElement>('input.reasonin, textarea.reasonin, select.reasonin, select')) {
     const r = readRect(el)
     if (r) rects.push(r)
   }
@@ -486,7 +493,7 @@ function HoldToSign({
   const lastMousePointRef = useRef<ScreenPoint | null>(null)
   const reflowAnchorPointRef = useRef<ScreenPoint | null>(null)
   const cancelLastRectRef = useRef<ViewportRect | null>(null)
-  const cancelPrevRectRef = useRef<ViewportRect | null>(null)
+  const cancelPrevRectsRef = useRef<ViewportRect[]>([])
   const reflowStaleAimRef = useRef(false)
   const confirmReadyAtRef = useRef(0)
   const confirmPointerActRef = useRef<ConfirmPointerAct | null>(null)
@@ -593,12 +600,16 @@ function HoldToSign({
       const abortedMidHold = alwaysDrain
         || (wasPointer && startedAt > 0 && now - startedAt >= ABORTED_HOLD_CLICK_MS)
       if (abortedMidHold) {
+        lastHoldTapPointRef.current = null
         cancelDrainUntil.current = now + CANCEL_DRAIN_MS
         cancelClickUntil.current = now + CANCEL_DRAIN_MS
       }
     } else if (clearCompletedClick) {
+      lastHoldTapPointRef.current = null
       clearCompletedPointerWatcher()
       completedClickUntil.current = 0
+    } else if (alwaysDrain) {
+      lastHoldTapPointRef.current = null
     }
   }, [stop, clearCompletedPointerWatcher])
 
@@ -734,9 +745,21 @@ function HoldToSign({
         displacedGuards.delete(guardKey)
       }
     }
+    const onDisplacedViewportChange = () => {
+      const guard = displacedGuards.get(guardKey)
+      if (!guard || !guard.refused || guard.rects.length === 0) return
+      const holdRect = readRect(control.current)
+      if (holdRect && !guard.rects.some((r) => rectsOverlap(holdRect, r, TOUCH_FUZZ_PX))) {
+        displacedGuards.delete(guardKey)
+      }
+    }
     window.addEventListener('pointermove', onDisplacedMove, { passive: true })
+    window.addEventListener('scroll', onDisplacedViewportChange, { capture: true, passive: true })
+    window.addEventListener('resize', onDisplacedViewportChange, { passive: true })
     return () => {
       window.removeEventListener('pointermove', onDisplacedMove)
+      window.removeEventListener('scroll', onDisplacedViewportChange, { capture: true })
+      window.removeEventListener('resize', onDisplacedViewportChange)
     }
   }, [displacedGuards, guardKey])
 
@@ -751,17 +774,20 @@ function HoldToSign({
       armSettle()
       reflowStaleAimRef.current = true
       reflowAnchorPointRef.current = lastMousePointRef.current
-      if (cancelLastRectRef.current) {
-        cancelPrevRectRef.current = cancelLastRectRef.current
-      }
       const freshCancel = readRect(cancelBtnRef.current)
+      const prev = cancelLastRectRef.current
+      if (prev && (!freshCancel || !sameRect(prev, freshCancel))) {
+        if (!cancelPrevRectsRef.current.some((r) => sameRect(r, prev))) {
+          cancelPrevRectsRef.current.push(prev)
+        }
+      }
       if (freshCancel) cancelLastRectRef.current = freshCancel
     }
     const onScroll = () => {
       armSettle()
       if (cancelBtnRef.current && document.activeElement === cancelBtnRef.current) {
         armReflow()
-      } else {
+      } else if (!reflowStaleAimRef.current) {
         const freshCancel = readRect(cancelBtnRef.current)
         if (freshCancel) cancelLastRectRef.current = freshCancel
       }
@@ -773,8 +799,7 @@ function HoldToSign({
       if (isNonTouch) {
         lastMousePointRef.current = pt
       }
-      const inFormerCancel = cancelPrevRectRef.current !== null
-        && isPointInRect(pt, cancelPrevRectRef.current, TOUCH_FUZZ_PX)
+      const inFormerCancel = cancelPrevRectsRef.current.some((r) => isPointInRect(pt, r, TOUCH_FUZZ_PX))
       if (
         openTapPointRef.current
         && !isNearPoint(pt, openTapPointRef.current, SAME_POINT_RADIUS_PX)
@@ -791,7 +816,7 @@ function HoldToSign({
         ) {
           reflowStaleAimRef.current = false
           reflowAnchorPointRef.current = null
-          cancelPrevRectRef.current = null
+          cancelPrevRectsRef.current = []
         }
       }
     }
@@ -905,7 +930,14 @@ function HoldToSign({
     const scrolled = Math.abs(curScrollY - guard.scrollY) > 0.5
     const overlaps = holdRect !== null
       && guard.rects.some((r) => rectsOverlap(holdRect, r, TOUCH_FUZZ_PX))
-    if (!scrolled && !overlaps) return false
+    if (holdRect !== null) {
+      if (!overlaps) {
+        displacedGuards.delete(guardKey)
+        return false
+      }
+    } else if (!scrolled) {
+      return false
+    }
     if (guard.rects.some((r) => isPointInRect(pt, r, TOUCH_FUZZ_PX))) return true
     displacedGuards.delete(guardKey)
     return false
@@ -914,6 +946,7 @@ function HoldToSign({
   const commit = async () => {
     const wasPointer = pointerHold.current
     const pointerId = activePointerId.current
+    lastHoldTapPointRef.current = null
     stop()
     if (
       draftKeyRef.current !== startedDraftKeyRef.current
@@ -1020,7 +1053,7 @@ function HoldToSign({
     reflowStaleAimRef.current = false
     reflowAnchorPointRef.current = null
     cancelLastRectRef.current = null
-    cancelPrevRectRef.current = null
+    cancelPrevRectsRef.current = []
     clearConfirmPointerState()
     staleConfirmRef.current = false
     stepDraftKeyRef.current = draftKeyRef.current
@@ -1036,7 +1069,7 @@ function HoldToSign({
     reflowStaleAimRef.current = false
     reflowAnchorPointRef.current = null
     cancelLastRectRef.current = null
-    cancelPrevRectRef.current = null
+    cancelPrevRectsRef.current = []
     clearConfirmPointerState()
     if (dismissed) {
       control.current?.focus()
@@ -1057,15 +1090,15 @@ function HoldToSign({
     if (openTapPointRef.current && hasCoords && isNearPoint(pt, openTapPointRef.current, SAME_POINT_RADIUS_PX)) {
       return true
     }
-    if (cancelPrevRectRef.current && hasCoords && isPointInRect(pt, cancelPrevRectRef.current, TOUCH_FUZZ_PX)) {
+    if (hasCoords && cancelPrevRectsRef.current.some((r) => isPointInRect(pt, r, TOUCH_FUZZ_PX))) {
       return true
     }
     if (reflowStaleAimRef.current) {
       const pType = pointerTypeOverride || ev.pointerType || ''
-      if (pType === 'touch' && hasCoords && cancelPrevRectRef.current !== null) {
+      if (pType === 'touch' && hasCoords && cancelPrevRectsRef.current.length > 0) {
         reflowStaleAimRef.current = false
         reflowAnchorPointRef.current = null
-        cancelPrevRectRef.current = null
+        cancelPrevRectsRef.current = []
         return false
       }
       return true
@@ -1285,7 +1318,7 @@ function HoldToSign({
               openTapPointRef.current = null
               reflowStaleAimRef.current = false
               reflowAnchorPointRef.current = null
-              cancelPrevRectRef.current = null
+              cancelPrevRectsRef.current = []
               confirmReadyAtRef.current = 0
             }}
             onClick={(ev) => {

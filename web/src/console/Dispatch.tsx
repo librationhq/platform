@@ -286,7 +286,7 @@ function snapshotPriorFieldRects(btn: HTMLElement | null): ViewportRect[] {
   const act = btn?.closest('.escact')
   if (!act) return []
   const rects: ViewportRect[] = []
-  for (const el of act.querySelectorAll<HTMLElement>('input.reasonin, textarea.reasonin')) {
+  for (const el of act.querySelectorAll<HTMLElement>('input.reasonin, textarea.reasonin, select.reasonin, select')) {
     const r = readRect(el)
     if (r) rects.push(r)
   }
@@ -414,9 +414,21 @@ function HoldToSign(
         displacedGuards.delete(guardKey)
       }
     }
+    const onDisplacedViewportChange = () => {
+      const guard = displacedGuards.get(guardKey)
+      if (!guard || !guard.refused || guard.rects.length === 0) return
+      const holdRect = readRect(control.current)
+      if (holdRect && !guard.rects.some((r) => rectsOverlap(holdRect, r, TOUCH_FUZZ_PX))) {
+        displacedGuards.delete(guardKey)
+      }
+    }
     window.addEventListener('pointermove', onDisplacedMove, { passive: true })
+    window.addEventListener('scroll', onDisplacedViewportChange, { capture: true, passive: true })
+    window.addEventListener('resize', onDisplacedViewportChange, { passive: true })
     return () => {
       window.removeEventListener('pointermove', onDisplacedMove)
+      window.removeEventListener('scroll', onDisplacedViewportChange, { capture: true })
+      window.removeEventListener('resize', onDisplacedViewportChange)
     }
   }, [displacedGuards, guardKey])
   useEffect(() => {
@@ -449,7 +461,14 @@ function HoldToSign(
     const scrolled = Math.abs(curScrollY - guard.scrollY) > 0.5
     const overlaps = holdRect !== null
       && guard.rects.some((r) => rectsOverlap(holdRect, r, TOUCH_FUZZ_PX))
-    if (!scrolled && !overlaps) return false
+    if (holdRect !== null) {
+      if (!overlaps) {
+        displacedGuards.delete(guardKey)
+        return false
+      }
+    } else if (!scrolled) {
+      return false
+    }
     if (guard.rects.some((r) => isPointInRect(pt, r, TOUCH_FUZZ_PX))) return true
     displacedGuards.delete(guardKey)
     return false
