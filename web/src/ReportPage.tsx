@@ -177,9 +177,43 @@ function placeFocus(
   return true
 }
 
+// Keep an existing intended keyboard focus inside the viewport when earlier
+// urgent guidance or appeal notices insert above it, without moving focus.
+function keepFocusedInViewport(main: HTMLElement | null) {
+  if (!main || typeof window === 'undefined') return
+  const doc = main.ownerDocument
+  const active = doc.activeElement
+  if (!(active instanceof HTMLElement) || active === doc.body || !main.contains(active)) return
+  if (typeof active.scrollIntoView !== 'function') return
+  const viewportHeight =
+    window.visualViewport?.height ?? (window.innerHeight || doc.documentElement.clientHeight)
+  const viewportWidth =
+    window.visualViewport?.width ?? (window.innerWidth || doc.documentElement.clientWidth)
+  const rect = active.getBoundingClientRect()
+  if (
+    rect.width === 0 &&
+    rect.height === 0 &&
+    rect.top === 0 &&
+    rect.left === 0 &&
+    rect.bottom === 0 &&
+    rect.right === 0
+  ) {
+    return
+  }
+  if (
+    rect.top < 0 ||
+    rect.bottom > viewportHeight ||
+    rect.left < 0 ||
+    rect.right > viewportWidth
+  ) {
+    active.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+  }
+}
+
 export function ReportPage() {
   const [text, setText] = useState('')
   const [submittedText, setSubmittedText] = useState<string | null>(null)
+  const [failedText, setFailedText] = useState<string | null>(null)
   const [state, setState] = useState<'idle' | 'sending' | 'done' | 'failed'>(
     'idle',
   )
@@ -201,6 +235,7 @@ export function ReportPage() {
   // Earlier warnings that have already had their chance to focus never steal
   // focus from a newer current-appeal warning when the tree switches.
   const [offeredWarnings] = useState(() => new Set<number>())
+  const mainRef = useRef<HTMLElement>(null)
   const statusRef = useRef<HTMLDivElement>(null)
   const priorReceiptRef = useRef<HTMLDivElement>(null)
   const retryButtonRef = useRef<HTMLButtonElement>(null)
@@ -334,6 +369,7 @@ export function ReportPage() {
         setContest(null)
         setWhy('')
       }
+      setFailedText(null)
       setSubmittedText(draftText)
       setResult(received)
       setState('done')
@@ -341,6 +377,7 @@ export function ReportPage() {
     } catch {
       // Client abort/departure is not evidence of server cancellation/nonreceipt.
       if (current()) {
+        setFailedText(draftText)
         setState('failed')
         setCompletion((value) => value + 1)
       }
@@ -349,8 +386,11 @@ export function ReportPage() {
     }
   }
 
+  const failedUnchanged = state === 'failed' && failedText !== null && text === failedText
+
   async function submit(e: React.FormEvent) {
     e.preventDefault()
+    if (failedUnchanged) return
     await submitReport()
   }
 
@@ -471,6 +511,13 @@ export function ReportPage() {
       placeFocus(target, lastCall.current, null, lastWarningControl.current)
     }
   }, [contestAnswered])
+  // Keep intended focus visible when earlier urgent guidance or appeal notices
+  // shift layout above it. Runs after child Deflection effects so genuine focus
+  // handoffs to a new urgent warning are never scrolled back away.
+  useEffect(() => {
+    if (appealGuidance.length === 0 && notices.length === 0) return
+    keepFocusedInViewport(mainRef.current)
+  }, [appealGuidance, notices])
 
   // An emergency appeal still needs its own guidance when a newer receipt
   // is on screen. Only a render for the admitted original can confirm it.
@@ -562,7 +609,7 @@ export function ReportPage() {
   )
 
   return <>
-    <main>
+    <main ref={mainRef}>
       <h1>Report a campus issue</h1>
       {/* ARCHITECTURE.md 5.8: an earlier receipt's emergency direction is
           read before any other response on the page. */}
@@ -583,13 +630,16 @@ export function ReportPage() {
           rows={5}
           maxLength={20000}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value)
+            if (failedText !== null) setFailedText(null)
+          }}
           disabled={state === 'sending'}
         />
         <button
           type="submit"
           data-action-key="report-submit"
-          disabled={state === 'sending' || !text.trim()}
+          disabled={state === 'sending' || failedUnchanged || !text.trim()}
         >
           {state === 'sending' ? 'Sending…' : 'Send report'}
         </button>
@@ -625,17 +675,19 @@ export function ReportPage() {
                 anyone is in danger, call <a href="tel:911">911</a> now.{' '}
                 <small>DRAFT — not seated</small>
               </div>
-              <button
-                ref={retryButtonRef}
-                type="button"
-                className="button--retry"
-                data-action-key="report-retry"
-                disabled={!text.trim()}
-                aria-describedby={failureNoticeId}
-                onClick={retryReport}
-              >
-                Send report again
-              </button>
+              {failedUnchanged && (
+                <button
+                  ref={retryButtonRef}
+                  type="button"
+                  className="button--retry"
+                  data-action-key="report-retry"
+                  disabled={!text.trim()}
+                  aria-describedby={failureNoticeId}
+                  onClick={retryReport}
+                >
+                  Send report again
+                </button>
+              )}
             </div>
           )}
           {state === 'done' && !draftEdited && result && !result.emergency_redirect &&

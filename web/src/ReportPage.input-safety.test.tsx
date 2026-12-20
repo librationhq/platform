@@ -600,36 +600,49 @@ describe('Requirement 2: visually distinct retry beside failure, preserved prior
     const sendingBtn = screen.getByRole('button', { name: 'Sending…' }) as HTMLButtonElement
     expect(sendingBtn.disabled).toBe(true)
 
-    // Case A: pointerdown lands directly on the disabled button while sending, then fast failure re-enables it before release
+    // Case A: pointerdown lands directly on the disabled button while sending, then fast 503 failure keeps Send report disabled for the unchanged draft
     fireEvent.pointerDown(sendingBtn, { pointerType: 'touch', clientX: 80, clientY: 220 })
     await act(async () => {
       held[0].resolve(new Response('{}', { status: 503, headers: { 'Content-Type': 'application/json' } }))
     })
     const sendBtn = screen.getByRole('button', { name: 'Send report' }) as HTMLButtonElement
-    expect(sendBtn.disabled).toBe(false)
+    expect(sendBtn.disabled).toBe(true)
+    const retryBtn = within(document.getElementById('report-status')!).getByRole('button', {
+      name: 'Send report again',
+    }) as HTMLButtonElement
+    expect(retryBtn.disabled).toBe(false)
     fireEvent.pointerUp(sendBtn, { pointerType: 'touch', clientX: 80, clientY: 220 })
-    const strayClickA = dispatchClick(sendBtn, { detail: 1, clientX: 80, clientY: 220 })
-    expect(strayClickA.defaultPrevented).toBe(true)
+    dispatchClick(sendBtn, { detail: 1, clientX: 80, clientY: 220 })
     expect(held).toHaveLength(1)
 
-    // Deliberate retry submits request 2
-    fireEvent.pointerDown(sendBtn, { pointerType: 'touch', clientX: 80, clientY: 220 })
-    fireEvent.pointerUp(sendBtn, { pointerType: 'touch', clientX: 80, clientY: 220 })
+    // Deliberate retry via the distinct retry button submits request 2
+    fireEvent.pointerDown(retryBtn, { pointerType: 'touch', clientX: 80, clientY: 220 })
+    fireEvent.pointerUp(retryBtn, { pointerType: 'touch', clientX: 80, clientY: 220 })
     await act(async () => {
-      dispatchClick(sendBtn, { detail: 1, clientX: 80, clientY: 220 })
+      dispatchClick(retryBtn, { detail: 1, clientX: 80, clientY: 220 })
     })
     expect(held).toHaveLength(2)
 
-    // Case B: browser retargets pointerdown on disabled button to parent <form>, then fast failure re-enables button before release
+    // Case B: browser retargets pointerdown on disabled button to parent <form>, then fast failure keeps Send report disabled for the unchanged draft
     const form = sendBtn.closest('form')!
     fireEvent.pointerDown(form, { pointerType: 'mouse', clientX: 80, clientY: 220 })
     await act(async () => {
       held[1].reject(new TypeError('Fictional fast network failure'))
     })
+    expect(sendBtn.disabled).toBe(true)
+    fireEvent.pointerUp(sendBtn, { pointerType: 'mouse', clientX: 80, clientY: 220 })
+    dispatchClick(sendBtn, { detail: 1, clientX: 80, clientY: 220 })
+    expect(held).toHaveLength(2)
+
+    // Editing the draft re-enables Send report, and the prior press on form still cannot submit on stray release
+    fireEvent.pointerDown(form, { pointerType: 'mouse', clientX: 80, clientY: 220 })
+    fireEvent.change(screen.getByLabelText(reportLabel), {
+      target: { value: 'The fictional south door latch is still broken.' },
+    })
     expect(sendBtn.disabled).toBe(false)
     fireEvent.pointerUp(sendBtn, { pointerType: 'mouse', clientX: 80, clientY: 220 })
-    const strayClickB = dispatchClick(sendBtn, { detail: 1, clientX: 80, clientY: 220 })
-    expect(strayClickB.defaultPrevented).toBe(true)
+    const strayClickC = dispatchClick(sendBtn, { detail: 1, clientX: 80, clientY: 220 })
+    expect(strayClickC.defaultPrevented).toBe(true)
     expect(held).toHaveLength(2)
   })
 
