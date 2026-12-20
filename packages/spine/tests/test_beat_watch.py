@@ -97,10 +97,29 @@ class ProcessFixture:
         return p
 
     def close_children(self):
-        for p, cmd in self.children:
-            out, err = p.communicate(timeout=45)  # every child has a natural finite budget
-            self.child_records.append(dict(command=cmd, exit=p.returncode, stdout=out, stderr=err))
+        children = list(self.children)
         self.children.clear()
+        for p, _cmd in children:
+            if p.poll() is None:
+                try:
+                    p.send_signal(signal.SIGINT)
+                except ProcessLookupError:
+                    pass
+        first_exc = None
+        for p, cmd in children:
+            try:
+                out, err = p.communicate(timeout=15)
+            except subprocess.TimeoutExpired as exc:
+                if first_exc is None:
+                    first_exc = exc
+                try:
+                    p.kill()
+                except ProcessLookupError:
+                    pass
+                out, err = p.communicate(timeout=5)
+            self.child_records.append(dict(command=cmd, exit=p.returncode, stdout=out, stderr=err))
+        if first_exc is not None:
+            raise first_exc
 
     def observer(self, command, *args, expected=0):
         return self.run_child(ENTRY, command, '--config', self.config_path, *args, expected=expected)
@@ -228,15 +247,17 @@ class BeatWatchProcesses(ProcessFixture, unittest.TestCase):
                            observer=final, receiver=received)
 
     def test_continued_real_beats_do_not_open_stale_episode(self):
-        # Allow a subprocess-spawned worker beat up to 8s under heavy CI load so
-        # process-launch latency cannot masquerade as a stale beat.
-        self.config['policy']['stale_seconds'] = 8.0
+        # Allow a subprocess-spawned worker beat up to 5s (2x main's 2.5s) under
+        # heavy CI load while holding --run-budget at 10s (2.0x stale_seconds) so
+        # the watcher always observes past stale_seconds + corroboration_seconds.
+        self.config['policy']['stale_seconds'] = 5.0
         self.save_config()
         self.observer('init')
         self.run_child('packages.spine.worker', '--once')
         marks = [self.sample()]
-        watcher = self.spawn(ENTRY, 'run', '--config', self.config_path, '--run-budget', 5)
-        for _ in range(7):
+        watcher = self.spawn(ENTRY, 'run', '--config', self.config_path, '--run-budget', 10)
+        loop_deadline = time.monotonic() + 20
+        while watcher.poll() is None and time.monotonic() < loop_deadline:
             self.run_child('packages.spine.worker', '--once')
             marks.append(self.sample())
             time.sleep(0.35)
@@ -244,6 +265,7 @@ class BeatWatchProcesses(ProcessFixture, unittest.TestCase):
         self.assertEqual(watcher.returncode, 0)
         artifact = self.exported()
         self.assertEqual(artifact['episodes'], [])
+        self.assertGreaterEqual(len(marks), 2)
         self.assertTrue(all(a['mark'] < b['mark'] for a, b in zip(marks, marks[1:])))
         self.assertTrue(any(o['decision']['progress'] for o in artifact['observations']))
         self.close_children()

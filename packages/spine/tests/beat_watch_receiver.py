@@ -68,6 +68,14 @@ def serve(args):
     conn = None
     sock = None
     bound = False
+    stop = False
+
+    def _stop(*_args):
+        nonlocal stop
+        stop = True
+
+    prev_int = signal.signal(signal.SIGINT, _stop)
+    prev_term = signal.signal(signal.SIGTERM, _stop)
     try:
         conn = sqlite3.connect(args.state, isolation_level=None)
         conn.execute('PRAGMA synchronous=FULL')
@@ -77,43 +85,37 @@ def serve(args):
         sock.bind(str(path))
         bound = True
         sock.listen(4)
-        stop = False
-
-        def _stop(*_args):
-            nonlocal stop
-            stop = True
-
-        prev_int = signal.signal(signal.SIGINT, _stop)
-        prev_term = signal.signal(signal.SIGTERM, _stop)
+        deadline = time.monotonic() + args.budget
+        while not stop and time.monotonic() < deadline:
+            if args.finish_file is not None and args.finish_file.exists():
+                break
+            sock.settimeout(min(0.2, max(0.001, deadline - time.monotonic())))
+            try:
+                client, _ = sock.accept()
+            except (TimeoutError, InterruptedError):
+                continue
+            _serve_client(client, conn, args, min(deadline, time.monotonic() + 1))
+        # Drain any connections already queued in the listening socket before exit.
+        sock.setblocking(False)
+        while True:
+            try:
+                client, _ = sock.accept()
+            except InterruptedError:
+                continue
+            except BlockingIOError:
+                break
+            _serve_client(client, conn, args, time.monotonic() + 1)
+    finally:
         try:
-            deadline = time.monotonic() + args.budget
-            while not stop and time.monotonic() < deadline:
-                if args.finish_file is not None and args.finish_file.exists():
-                    break
-                sock.settimeout(min(0.2, max(0.001, deadline - time.monotonic())))
-                try:
-                    client, _ = sock.accept()
-                except (TimeoutError, InterruptedError):
-                    continue
-                _serve_client(client, conn, args, min(deadline, time.monotonic() + 1))
-            # Drain any connections already queued in the listening socket before exit.
-            sock.setblocking(False)
-            while True:
-                try:
-                    client, _ = sock.accept()
-                except BlockingIOError:
-                    break
-                _serve_client(client, conn, args, time.monotonic() + 1)
+            if sock:
+                sock.close()
+            if bound:
+                path.unlink(missing_ok=True)
+            if conn:
+                conn.close()
         finally:
             signal.signal(signal.SIGINT, prev_int)
             signal.signal(signal.SIGTERM, prev_term)
-    finally:
-        if sock:
-            sock.close()
-        if bound:
-            path.unlink(missing_ok=True)
-        if conn:
-            conn.close()
 
 
 def main():
