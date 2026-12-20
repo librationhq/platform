@@ -1281,6 +1281,7 @@ class NoReaderRendersARawDetail(unittest.TestCase):
     #: Adding a row here is the second half of adding a reader.
     READER_SITES = sorted([
         ("console/Appeals.tsx", "${fallback} (${r.status})"),
+        ("console/CardNoticeActions.tsx", "${fallback} (${r.status})"),
         ("console/CaseRoom.tsx", "the approval was refused (${r.status})"),
         ("console/CaseRoom.tsx", "the refusal was refused (${r.status})"),
         ("console/CaseRoom.tsx", "the read failed (${r.status})"),

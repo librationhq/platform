@@ -239,6 +239,14 @@ UNRULED_SURFACES: dict[str, str] = {
         "controls under #2397. No sentence sitting has happened since it "
         "existed; its labels are routine operator labels inside approved "
         "behaviour, and no founder wording authority is claimed",
+    "CardNoticeActions.tsx":
+        "Wave J (#3747, Founder Ruling B2 + Standing F5), prepared 2026-12-20: "
+        "CaseRoom/notice action controls sibling panel (withdraw approved "
+        "notice, draft instruction line, record correction, open confession "
+        "notice, reopen terminal card). No sentence sitting has happened "
+        "since it existed; it carries the single F5 DRAFT, not locked mark "
+        "and routine operator labels inside approved behaviour, and no "
+        "founder wording authority is claimed",
 }
 
 
