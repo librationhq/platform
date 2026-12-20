@@ -1390,7 +1390,11 @@ class Issue3630ValidationRefusedAndSafetyLineTest(unittest.TestCase):
                     "type": "value_error",
                     "loc": ("body", "field"),
                     "msg": "Value error, valid-looking message",
-                    "ctx": type("_DictSubclass", (dict,), {})(
+                    "ctx": type(
+                        "_DictSubclass",
+                        (dict,),
+                        {"__contains__": lambda _s, _k: False},
+                    )(
                         {"error": UnicodeEncodeError("utf-8", "\ud800", 0, 1, "bad")}
                     ),
                 },
