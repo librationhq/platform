@@ -557,11 +557,480 @@ class ScreenCallsUrlPropBindingTests(unittest.TestCase):
         self.assertEqual(
             case.screen_calls(source),
             [
+                ("POST", "/api/other"),
                 ("POST", "/api/fetch-const-url-real"),
                 ("POST", "/api/for-then-fetch-real"),
                 ("POST", "/api/generic-jsx-real"),
                 ("POST", "/api/ternary-a"),
                 ("POST", "/api/ternary-b"),
+            ],
+        )
+
+    def test_ts_return_types_optional_params_and_typeof_annotations(self):
+        source = """
+        async function postObj(url?: string): Promise<{ ok: boolean }> {
+          if (url) await fetch(url, { method: 'POST' })
+          return { ok: true }
+        }
+        const postArrow = async (url: string): Promise<{ ok: boolean; cb: () => void }> => {
+          await fetch(url, { method: 'PUT' })
+          return { ok: true, cb: () => {} }
+        }
+        function ReturnFnType({ url }: { url: string }): Promise<() => void> {
+          return Promise.resolve(() => { postObj(url) })
+        }
+        const ReturnObjArrow = ({ url }: { url: string }): { ok: boolean } | null => {
+          postArrow(url)
+          return { ok: true }
+        }
+        function OptionalProps(props?: { url?: string }) {
+          return <button onClick={() => props?.url && fetch(props.url, { method: 'POST' })}>Go</button>
+        }
+        function OptionalDestr({ url }: { url?: string } = {}) {
+          return <button onClick={() => url && postObj(url)}>Go</button>
+        }
+        function TypeofDisplay({ url }: { url: string }) {
+          type U = typeof url
+          const copy: typeof url = url
+          return <code>{copy}</code>
+        }
+        export function Screen() {
+          return (
+            <div>
+              <ReturnFnType url="/api/ret-fn-real" />
+              <ReturnObjArrow url="/api/ret-obj-real" />
+              <OptionalProps url="/api/opt-props-real" />
+              <OptionalDestr url="/api/opt-destr-real" />
+              <TypeofDisplay url="/api/typeof-ignored" />
+            </div>
+          )
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/ret-fn-real"),
+                ("PUT", "/api/ret-obj-real"),
+                ("POST", "/api/opt-props-real"),
+                ("POST", "/api/opt-destr-real"),
+            ],
+        )
+
+    def test_lexical_shadowing_of_components_helpers_fetch_and_console_read(self):
+        source = """
+        async function post(url: string) {
+          return fetch(url, { method: 'POST' })
+        }
+        function ConfirmAct({ url }: { url: string }) {
+          return <button onClick={() => post(url)}>Go</button>
+        }
+        function ParamShadowsComponent({ ConfirmAct }: { ConfirmAct: React.ComponentType<{ url: string }> }) {
+          return <ConfirmAct url="/api/param-shadow-comp-ignored" />
+        }
+        function LocalShadowsComponent() {
+          const ConfirmAct = ({ url }: { url: string }) => <code>{url}</code>
+          return <ConfirmAct url="/api/local-shadow-comp-ignored" />
+        }
+        function LocalShadowsHelper() {
+          const post = (u: string) => console.log(u)
+          return <button onClick={() => post('/api/local-shadow-helper-ignored')}>No</button>
+        }
+        function LocalShadowsFetch({ url }: { url: string }) {
+          const fetch = (u: string) => console.log(u)
+          fetch(url, { method: 'POST' })
+          fetch('/api/local-shadow-fetch-direct-ignored', { method: 'POST' })
+          return null
+        }
+        function ParamShadowsFetch(fetch: (u: string) => void) {
+          fetch('/api/param-shadow-fetch-ignored')
+        }
+        function LocalShadowsWindow() {
+          const window = { fetch: (u: string) => console.log(u) }
+          window.fetch('/api/local-shadow-window-ignored', { method: 'POST' })
+          return null
+        }
+        function LocalShadowsHook({ url }: { url: string }) {
+          const useConsoleRead = () => (u: string) => console.log(u)
+          const read = useConsoleRead()
+          read(url)
+          read('/api/local-shadow-hook-direct-ignored')
+          return null
+        }
+        function SiblingReaderA() {
+          const read = useConsoleRead()
+          read('/api/sibling-a-real')
+          return null
+        }
+        function SiblingReaderB() {
+          read('/api/sibling-b-no-leak-ignored')
+          return null
+        }
+        function LocalCompOwnerA() {
+          function LocalAct({ url }: { url: string }) {
+            return <button onClick={() => post(url)}>Go</button>
+          }
+          return <LocalAct url="/api/local-comp-real" />
+        }
+        function LocalCompSiblingB() {
+          return <LocalAct url="/api/local-comp-no-leak-ignored" />
+        }
+        export function Screen() {
+          return (
+            <div>
+              <LocalShadowsFetch url="/api/local-shadow-fetch-prop-ignored" />
+              <LocalShadowsHook url="/api/local-shadow-hook-prop-ignored" />
+              <ConfirmAct url="/api/outer-confirm-real" />
+            </div>
+          )
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("GET", "/api/sibling-a-real"),
+                ("POST", "/api/local-comp-real"),
+                ("POST", "/api/outer-confirm-real"),
+            ],
+        )
+
+    def test_object_and_class_methods_and_member_jsx_components(self):
+        source = """
+        async function post(url: string) {
+          return fetch(url, { method: 'POST' })
+        }
+        const api = {
+          send(url: string) {
+            return fetch(url, { method: 'PUT' })
+          },
+          noop(url: string) {
+            return url
+          },
+        }
+        class Client {
+          static dispatch(url: string) {
+            return fetch(url, { method: 'DELETE' })
+          }
+        }
+        const UI = {
+          ConfirmAct({ url }: { url: string }) {
+            return <button onClick={() => post(url)}>Go</button>
+          },
+          CopyText({ url }: { url: string }) {
+            return <code>{url}</code>
+          },
+        }
+        const NS = { UI }
+        function DisplayObjMethodShadow({ url }: { url: string }) {
+          const obj = { run(url: string) { return fetch(url, { method: 'POST' }) } }
+          return <code>{url}{String(Boolean(obj))}</code>
+        }
+        function DisplayClassMethodShadow({ url }: { url: string }) {
+          class Runner {
+            run(url: string) {
+              return fetch(url, { method: 'POST' })
+            }
+          }
+          return <code>{url}{String(Boolean(Runner))}</code>
+        }
+        function ViaObjHelper({ url }: { url: string }) {
+          return <button onClick={() => api.send(url)}>Put</button>
+        }
+        function ViaNoopHelper({ url }: { url: string }) {
+          return <button onClick={() => api.noop(url)}>Noop</button>
+        }
+        function ViaClassHelper({ url }: { url: string }) {
+          return <button onClick={() => Client.dispatch(url)}>Del</button>
+        }
+        export function Screen() {
+          return (
+            <div>
+              <UI.ConfirmAct url="/api/ui-confirm-real" />
+              <UI.CopyText url="/api/ui-copy-ignored" />
+              <NS.UI.ConfirmAct url="/api/ns-ui-confirm-real" />
+              <DisplayObjMethodShadow url="/api/obj-shadow-ignored" />
+              <DisplayClassMethodShadow url="/api/cls-shadow-ignored" />
+              <ViaObjHelper url="/api/obj-helper-real" />
+              <ViaNoopHelper url="/api/noop-helper-ignored" />
+              <ViaClassHelper url="/api/cls-helper-real" />
+            </div>
+          )
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/ui-confirm-real"),
+                ("POST", "/api/ns-ui-confirm-real"),
+                ("PUT", "/api/obj-helper-real"),
+                ("DELETE", "/api/cls-helper-real"),
+            ],
+        )
+
+    def test_concise_arrows_loops_destructuring_reassign_and_multi_let(self):
+        source = """
+        async function post(url: string) {
+          return fetch(url, { method: 'POST' })
+        }
+        function ConfirmAct<T>({ url }: { url: string }) {
+          return <button onClick={() => post(url)}>Go</button>
+        }
+        const OverwriteConcise = ({ url }: { url: string }) => (
+          url = '/api/concise-overwrite-real',
+          fetch(url, { method: 'POST' })
+        )
+        const GenericConcise = ({ url }: { url: string }) => <ConfirmAct<string> url={url} />
+        const LessThanConcise = ({ url, n }: { url: string; n: number }) =>
+          n < 10 ? <ConfirmAct url={url} /> : null
+        function ForDestrShadow({ url, items }: { url: string; items: Array<{ url?: string }> }) {
+          for (const { url = '/api/loop-default-ignored' } of items) {
+            fetch(url, { method: 'POST' })
+          }
+          return <code>{url}</code>
+        }
+        function ForInitMultiDecl({ url }: { url: string }) {
+          for (let i = 0, url = '/api/for-init-real'; i < 1; i++) {
+            fetch(url, { method: 'POST' })
+          }
+          return <code>{url}</code>
+        }
+        function ForBareReassign({ url, items }: { url: string; items: string[] }) {
+          for (url of items) {
+            fetch(url, { method: 'POST' })
+          }
+          return null
+        }
+        function DestrReassign({ url, other }: { url: string; other: { url: string } }) {
+          ({ url } = other)
+          return <button onClick={() => fetch(url, { method: 'POST' })}>No</button>
+        }
+        function ArrReassign({ url, xs }: { url: string; xs: string[] }) {
+          [url] = xs
+          return <button onClick={() => fetch(url, { method: 'POST' })}>No</button>
+        }
+        function MultiDeclLet({ url }: { url: string }) {
+          if (true) {
+            let a = 1, url
+            url = '/api/multi-let-real'
+            fetch(url, { method: 'POST' })
+            void a
+          }
+          return <code>{url}</code>
+        }
+        export function Screen() {
+          return (
+            <div>
+              <OverwriteConcise url="/api/concise-prop-ignored" />
+              <GenericConcise url="/api/generic-concise-real" />
+              <LessThanConcise url="/api/cmp-concise-real" n={1} />
+              <ForDestrShadow url="/api/for-destr-prop-ignored" items={[]} />
+              <ForInitMultiDecl url="/api/for-init-prop-ignored" />
+              <ForBareReassign url="/api/for-bare-prop-ignored" items={[]} />
+              <DestrReassign url="/api/destr-reassign-ignored" other={{ url: '' }} />
+              <ArrReassign url="/api/arr-reassign-ignored" xs={[]} />
+              <MultiDeclLet url="/api/multi-let-prop-ignored" />
+            </div>
+          )
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/concise-overwrite-real"),
+                ("POST", "/api/for-init-real"),
+                ("POST", "/api/multi-let-real"),
+                ("POST", "/api/generic-concise-real"),
+                ("POST", "/api/cmp-concise-real"),
+            ],
+        )
+
+    def test_jsx_generics_regex_templates_nested_method_multiline_spread_and_href(self):
+        source = """
+        async function post(url: string) {
+          return fetch(url, { method: 'POST' })
+        }
+        function Box<T>({ children }: { children: React.ReactNode }) {
+          return <div>{children}</div>
+        }
+        function ConfirmAct<T>({ url }: { url: string; pattern?: boolean; label?: string }) {
+          return <button onClick={() => post(url)}>Go</button>
+        }
+        function CopyText<T>({ url, href }: { url?: string; href?: string; pattern?: boolean }) {
+          return <code>{url}{href}</code>
+        }
+        function QuerySuffixAct({ url, limit }: { url: string; limit?: number }) {
+          return (
+            <div>
+              <button onClick={() => fetch(`${url}?limit=50`, { method: 'GET' })}>Load</button>
+              <button onClick={() => fetch(`${url}?limit=${limit}&p=1`, { method: 'POST' })}>Save</button>
+            </div>
+          )
+        }
+        function ConcatQueryAct({ url }: { url: string }) {
+          return <button onClick={() => fetch(url + '?limit=50')}>Concat</button>
+        }
+        function RegexDisplay({ url, ok, s }: { url: string; ok: boolean; s: string }) {
+          if (ok) /fetch\\(url\\)/.test(s)
+          { const re = /post\\(url\\)/; re.test(s) }
+          return <code>{url}</code>
+        }
+        function BracketProps(props: { alt?: boolean; url: string }) {
+          return (
+            <button onClick={() => fetch(
+              props.alt ? props['url'] : '/api/bracket-fallback-real',
+              { body: JSON.stringify({ method: 'DELETE' }), method: 'POST' },
+            )}>Go</button>
+          )
+        }
+        function SpreadOverrideWrapper(props: { url: string }) {
+          return <ConfirmAct {...props} url="/api/wrapper-fixed-real" />
+        }
+        function SpreadAfterWrapper(props: { url: string }) {
+          return <ConfirmAct url="/api/wrapper-default-real" {...props} />
+        }
+        function HrefFetcher({ href }: { href: string }) {
+          return <button onClick={() => fetch(href, { method: 'POST' })}>PostHref</button>
+        }
+        export function Screen({ cond, x, flags, id }: { cond: boolean; x: number; flags: boolean[]; id: string }) {
+          const fakeProps = { url: '/api/fake-overridden-by-explicit' }
+          const realProps = { url: '/api/real-from-spread' }
+          const spreadA = { url: '/api/overridden-by-spread-b' }
+          const spreadB = { url: '/api/winning-spread-b' }
+          const M = 'PATCH'
+          fetch('/api/nested-method-get-default', { body: JSON.stringify({ method: 'DELETE' }) })
+          fetch('/api/const-method-patch', { method: M })
+          return (
+            <Box<string>>
+              <ConfirmAct<string> /* > */ label="a > b" url="/api/box-generic-real" />
+              <CopyText<string> /* <ConfirmAct */ url="/api/box-generic-ignored" />
+              <ConfirmAct pattern={/a>b/.test('x')} url="/api/regex-jsx-real" />
+              <CopyText pattern={/a<b/.test('x')} url="/api/regex-jsx-ignored" />
+              <RegexDisplay url="/api/regex-display-ignored" ok={true} s="x" />
+              <ConfirmAct url={`/api/console/cards/${cond ? '/sub-a' : '/sub-b'}/handoff`} />
+              <QuerySuffixAct url="/api/query-suffix-real" limit={10} />
+              <ConcatQueryAct url="/api/concat-query-real" />
+              <ConfirmAct
+                url = {
+                  '/api/multiline-attr-real'
+                }
+              />
+              <ConfirmAct {...fakeProps} url="/api/real-override-explicit" />
+              <ConfirmAct url="/api/fake-overridden-by-spread" {...realProps} />
+              <ConfirmAct {...spreadA} {...spreadB} />
+              <SpreadOverrideWrapper url="/api/wrapper-override-prop-ignored" />
+              <SpreadAfterWrapper url="/api/wrapper-spread-after-real" />
+              <ConfirmAct url={isReady(x) ? '/api/call-cond-a' : '/api/call-cond-b'} />
+              <ConfirmAct url={flags[0] ? '/api/idx-cond-a' : '/api/idx-cond-b'} />
+              <BracketProps url="/api/bracket-prop-real" />
+              <HrefFetcher href="/api/real-href-fetch-lit" />
+              <HrefFetcher href={'/api/real-href-fetch-expr'} />
+              <a href="/ask">SPA</a>
+              <a href={`/r/${id}`}>Receipt</a>
+              <CopyText href="/api/copy-href-lit-ignored" />
+              <CopyText href={'/api/copy-href-expr-ignored'} />
+            </Box>
+          )
+        }
+        """
+        calls = case.screen_calls(source)
+        self.assertEqual(
+            calls,
+            [
+                ("POST", "/api/bracket-fallback-real"),
+                ("POST", "/api/wrapper-fixed-real"),
+                ("POST", "/api/wrapper-default-real"),
+                ("POST", "/api/real-from-spread"),
+                ("POST", "/api/winning-spread-b"),
+                ("GET", "/api/nested-method-get-default"),
+                ("PATCH", "/api/const-method-patch"),
+                ("POST", "/api/box-generic-real"),
+                ("POST", "/api/regex-jsx-real"),
+                ("POST", "/api/console/cards/{}/handoff"),
+                ("GET", "/api/query-suffix-real"),
+                ("POST", "/api/query-suffix-real"),
+                ("GET", "/api/concat-query-real"),
+                ("POST", "/api/multiline-attr-real"),
+                ("POST", "/api/real-override-explicit"),
+                ("POST", "/api/wrapper-spread-after-real"),
+                ("POST", "/api/call-cond-a"),
+                ("POST", "/api/call-cond-b"),
+                ("POST", "/api/idx-cond-a"),
+                ("POST", "/api/idx-cond-b"),
+                ("POST", "/api/bracket-prop-real"),
+                ("POST", "/api/real-href-fetch-lit"),
+                ("POST", "/api/real-href-fetch-expr"),
+                ("GET", "/r/{}"),
+            ],
+        )
+
+    def test_malformed_and_truncated_tsx_never_crashes_and_worker_stays_healthy(self):
+        fuzz_inputs = [
+            "",
+            "// comment only\n/* block comment */",
+            "<ConfirmAct url='/api/truncated",
+            "function Broken({ url }: { url: string }) { fetch(url, { method: 'POST'",
+            "(" * 350 + "'/api/deep'" + ")" * 350,
+            "}]]][[{{{<><><>>=>===???",
+            "const x = `unterminated ${",
+        ]
+        for idx, bad in enumerate(fuzz_inputs):
+            with self.subTest(fuzz=idx):
+                res = case.screen_calls(bad)
+                self.assertIsInstance(res, list)
+        # Persistent worker must remain healthy and accurate after fuzz inputs,
+        # and restart cleanly after an explicit close with zero warnings.
+        case._TS_WORKER.close()
+        holds = (case.REPO / "web" / "src" / "console" / "Holds.tsx").read_text(
+            encoding="utf-8")
+        self.assertEqual(
+            case.screen_calls(holds),
+            BASELINE_WEB_SRC_CALLS["web/src/console/Holds.tsx"],
+        )
+
+    def test_branch_overwrites_block_closures_and_object_spread_override(self):
+        source = """
+        async function post(url: string) {
+          return fetch(url, { method: 'POST' })
+        }
+        function ConfirmAct({ url }: { url: string }) {
+          return <button onClick={() => post(url)}>Go</button>
+        }
+        function BranchClosureOverwrite({ url, flag }: { url: string; flag: boolean }) {
+          if (flag) {
+            url = '/api/branch-closure-real'
+            return <button onClick={() => fetch(url, { method: 'POST' })}>A</button>
+          }
+          return <code>{url}</code>
+        }
+        function BothBranchesOverwrite({ url, flag }: { url: string; flag: boolean }) {
+          if (flag) {
+            url = '/api/both-a-real'
+          } else {
+            url = '/api/both-b-real'
+          }
+          fetch(url, { method: 'POST' })
+          return null
+        }
+        function ObjSpreadOverride(props: { url: string }) {
+          const next = { ...props, url: '/api/obj-spread-fixed-real' }
+          return <ConfirmAct {...next} />
+        }
+        export function Screen() {
+          return (
+            <div>
+              <BranchClosureOverwrite url="/api/branch-prop-ignored" flag={true} />
+              <BothBranchesOverwrite url="/api/both-prop-ignored" flag={false} />
+              <ObjSpreadOverride url="/api/obj-spread-prop-ignored" />
+            </div>
+          )
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/branch-closure-real"),
+                ("POST", "/api/both-a-real"),
+                ("POST", "/api/both-b-real"),
+                ("POST", "/api/obj-spread-fixed-real"),
             ],
         )
 
