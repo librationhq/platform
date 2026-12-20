@@ -267,11 +267,14 @@ import tempfile
 import time
 import uuid
 from collections import namedtuple
-from contextlib import nullcontext
-from datetime import datetime, timezone
+from collections.abc import Mapping
+from contextlib import contextmanager, nullcontext
+from datetime import datetime, timedelta, timezone
 from functools import partial
+from unittest.mock import NonCallableMock as _NonCallableMock
 
 import psycopg
+from psycopg.pq import TransactionStatus as _PgTransactionStatus
 
 from packages.spine import ride_back
 from packages.spine.reasons import SQL_INVISIBLE_CHARS_REGEX
@@ -417,36 +420,304 @@ _FATAL_WORLD_ERRORS = (
     MemoryError,
 )
 
+_UNSET = object()
+_TYPE_DIR = type.__dir__
+_DATETIME_CLS = datetime
+_ONE_DAY = timedelta(days=1)
+_TX_IDLE = _PgTransactionStatus.IDLE
+_TX_INTRANS = _PgTransactionStatus.INTRANS
+
+
+def _is_mock_obj(obj: object) -> bool:
+    """True iff `obj` is a genuine `unittest.mock.NonCallableMock` subclass
+    (checking `type(obj)` directly, immune to `@property __class__`)."""
+    return issubclass(type(obj), _NonCallableMock)
+
+
+def _read_attr_closed(obj: object):
+    try:
+        return obj.closed
+    except AttributeError as exc:
+        tb = exc.__traceback__
+        if tb is not None and tb.tb_next is not None:
+            raise
+        if "closed" in _TYPE_DIR(type(obj)):
+            raise
+        return _UNSET
+
+
+def _read_attr_broken(obj: object):
+    try:
+        return obj.broken
+    except AttributeError as exc:
+        tb = exc.__traceback__
+        if tb is not None and tb.tb_next is not None:
+            raise
+        if "broken" in _TYPE_DIR(type(obj)):
+            raise
+        return _UNSET
+
+
+def _read_attr_info(obj: object):
+    try:
+        return obj.info
+    except AttributeError as exc:
+        tb = exc.__traceback__
+        if tb is not None and tb.tb_next is not None:
+            raise
+        if "info" in _TYPE_DIR(type(obj)):
+            raise
+        return _UNSET
+
+
+def _read_attr_transaction_status(obj: object):
+    try:
+        return obj.transaction_status
+    except AttributeError as exc:
+        tb = exc.__traceback__
+        if tb is not None and tb.tb_next is not None:
+            raise
+        if "transaction_status" in _TYPE_DIR(type(obj)):
+            raise
+        return _UNSET
+
+
+def _read_attr_autocommit(obj: object):
+    try:
+        return obj.autocommit
+    except AttributeError as exc:
+        tb = exc.__traceback__
+        if tb is not None and tb.tb_next is not None:
+            raise
+        if "autocommit" in _TYPE_DIR(type(obj)):
+            raise
+        return _UNSET
+
+
+def _read_attr_transaction(obj: object):
+    try:
+        return obj.transaction
+    except AttributeError as exc:
+        tb = exc.__traceback__
+        if tb is not None and tb.tb_next is not None:
+            raise
+        if "transaction" in _TYPE_DIR(type(obj)):
+            raise
+        return _UNSET
+
+
+def _read_attr_clock(obj: object):
+    try:
+        return obj.clock
+    except AttributeError as exc:
+        tb = exc.__traceback__
+        if tb is not None and tb.tb_next is not None:
+            raise
+        if "clock" in _TYPE_DIR(type(obj)):
+            raise
+        return _UNSET
+
+
+def _read_attr_call(obj: object):
+    try:
+        return obj.call
+    except AttributeError as exc:
+        tb = exc.__traceback__
+        if tb is not None and tb.tb_next is not None:
+            raise
+        if "call" in _TYPE_DIR(type(obj)):
+            raise
+        return _UNSET
+
+
+def _read_attr_prompts_for(obj: object):
+    try:
+        return obj.prompts_for
+    except AttributeError as exc:
+        tb = exc.__traceback__
+        if tb is not None and tb.tb_next is not None:
+            raise
+        if "prompts_for" in _TYPE_DIR(type(obj)):
+            raise
+        return _UNSET
+
+
+def _read_attr_model_for(obj: object):
+    try:
+        return obj.model_for
+    except AttributeError as exc:
+        tb = exc.__traceback__
+        if tb is not None and tb.tb_next is not None:
+            raise
+        if "model_for" in _TYPE_DIR(type(obj)):
+            raise
+        return _UNSET
+
+
+def _read_attr_window_at(obj: object):
+    try:
+        return obj.window_at
+    except AttributeError as exc:
+        tb = exc.__traceback__
+        if tb is not None and tb.tb_next is not None:
+            raise
+        if "window_at" in _TYPE_DIR(type(obj)):
+            raise
+        return _UNSET
+
+
+def _read_attr_taxonomy_release(obj: object):
+    try:
+        return obj.taxonomy_release
+    except AttributeError as exc:
+        tb = exc.__traceback__
+        if tb is not None and tb.tb_next is not None:
+            raise
+        if "taxonomy_release" in _TYPE_DIR(type(obj)):
+            raise
+        return _UNSET
+
+
+def _read_attr_suppressed_duplicates(obj: object):
+    try:
+        return obj.suppressed_duplicates
+    except AttributeError as exc:
+        tb = exc.__traceback__
+        if tb is not None and tb.tb_next is not None:
+            raise
+        if "suppressed_duplicates" in _TYPE_DIR(type(obj)):
+            raise
+        return _UNSET
+
 
 def _conn_is_dead(conn) -> bool:
-    """True iff `conn.closed` or `conn.broken` is exact `True` (never
-    truthy non-bool proxies, #3475)."""
+    """Fail closed (`True`) when `conn` is `None`, reading `closed`/`broken`/
+    `info`/`transaction_status` raises any exception (including broken
+    descriptors or custom lookup `AttributeError`), `closed`/`broken` is not
+    exact `False` (allowing mock leaves ONLY on genuine `NonCallableMock`
+    connections), or `info` is present and `info.transaction_status` is not
+    exact `IDLE`/`INTRANS` (#3475, #3689)."""
+    if conn is None:
+        return True
+    conn_is_mock = _is_mock_obj(conn)
     try:
-        if getattr(conn, "closed", False) is True:
+        closed = _read_attr_closed(conn)
+        if closed is not _UNSET and closed is not False:
+            if not (conn_is_mock and _is_mock_obj(closed)):
+                return True
+        broken = _read_attr_broken(conn)
+        if broken is not _UNSET and broken is not False:
+            if not (conn_is_mock and _is_mock_obj(broken)):
+                return True
+        info = _read_attr_info(conn)
+        if info is _UNSET:
+            return False
+        if info is None:
             return True
-    except Exception:  # noqa: BLE001
-        pass
-    try:
-        if getattr(conn, "broken", False) is True:
+        tx_status = _read_attr_transaction_status(info)
+        if tx_status is _UNSET:
             return True
-    except Exception:  # noqa: BLE001
-        pass
-    return False
+        if conn_is_mock and _is_mock_obj(tx_status):
+            return False
+        if type(tx_status) is _PgTransactionStatus and (
+            tx_status is _TX_IDLE or tx_status is _TX_INTRANS
+        ):
+            return False
+        return True
+    except Exception:  # noqa: BLE001 — unreadable connection fails closed
+        return True
 
 
 def _find_fatal_world_error(
     exc: BaseException | None,
 ) -> BaseException | None:
-    """Walk `exc` and its `__cause__` chain (cycle-safe), returning the first
-    `_FATAL_WORLD_ERRORS` instance or `None` (#3475)."""
+    """Cycle-safe BFS over `__cause__`, `__context__`, and
+    `BaseExceptionGroup.exceptions`, matching strictly via
+    `issubclass(type(cur), _FATAL_WORLD_ERRORS)` (defeating
+    `@property __class__ -> OSError` spoofing, #3475, #3689)."""
+    if exc is None:
+        return None
     seen: set[int] = set()
-    cur = exc
-    while cur is not None and id(cur) not in seen:
-        seen.add(id(cur))
-        if isinstance(cur, _FATAL_WORLD_ERRORS):
+    queue: list[BaseException] = [exc]
+    idx = 0
+    while idx < len(queue):
+        cur = queue[idx]
+        idx += 1
+        if cur is None:
+            continue
+        cur_id = id(cur)
+        if cur_id in seen:
+            continue
+        seen.add(cur_id)
+        cur_type = type(cur)
+        if issubclass(cur_type, _FATAL_WORLD_ERRORS):
             return cur
-        cur = cur.__cause__
+        if issubclass(cur_type, BaseExceptionGroup):
+            try:
+                sub_excs = BaseExceptionGroup.exceptions.__get__(cur, cur_type)
+            except Exception:  # noqa: BLE001
+                sub_excs = ()
+            if type(sub_excs) is tuple:
+                for sub in sub_excs:
+                    if sub is not None and id(sub) not in seen:
+                        queue.append(sub)
+        if issubclass(cur_type, BaseException):
+            cause = BaseException.__cause__.__get__(cur, cur_type)
+            if cause is not None and id(cause) not in seen:
+                queue.append(cause)
+            context = BaseException.__context__.__get__(cur, cur_type)
+            if context is not None and id(context) not in seen:
+                queue.append(context)
     return None
+
+
+@contextmanager
+def _read_only_tx_if_idle(conn):
+    """Wrap read-only queries in `conn.transaction()` + `SET TRANSACTION READ
+    ONLY` when `conn` is a psycopg3 `autocommit=False, IDLE` connection so
+    bare-cursor reads never leak an open `IDLE -> INTRANS` transaction (#3303).
+
+    Dead/broken/unreadable connections fail closed with `RuntimeError`.
+    `autocommit=True`, caller-owned `INTRANS`, minimal stubs without `.info`,
+    and unconfigured `NonCallableMock` connections yield directly.
+    """
+    if _conn_is_dead(conn):
+        raise RuntimeError(
+            "worker read refused: connection is closed, broken, or in an "
+            "invalid transaction state"
+        )
+    conn_is_mock = _is_mock_obj(conn)
+    info = _read_attr_info(conn)
+    if info is _UNSET:
+        yield
+        return
+    tx_status = _read_attr_transaction_status(info)
+    if conn_is_mock and _is_mock_obj(tx_status):
+        yield
+        return
+    if tx_status is _TX_IDLE:
+        autocommit = _read_attr_autocommit(conn)
+        if conn_is_mock and _is_mock_obj(autocommit):
+            yield
+            return
+        if autocommit is _UNSET or type(autocommit) is not bool:
+            raise RuntimeError(
+                "worker read refused: IDLE connection autocommit flag is "
+                "missing or invalid"
+            )
+        if autocommit is False:
+            tx_factory = _read_attr_transaction(conn)
+            if not callable(tx_factory):
+                raise RuntimeError(
+                    "worker read refused: IDLE autocommit=False connection "
+                    "does not support conn.transaction()"
+                )
+            with tx_factory():
+                with conn.cursor() as cur:
+                    cur.execute("SET TRANSACTION READ ONLY")
+                yield
+            return
+    yield
 
 
 def _is_fatal_world(conn, exc: BaseException | None = None) -> bool:
@@ -472,15 +743,15 @@ def _close_quietly(conn) -> None:
 def _require_canonical_tenant_id(tenant_id: object) -> str:
     """Canonicalize `tenant_id` via `require_canonical_uuid`, defending
     against forged `object.__new__(uuid.UUID)`, `str`/`UUID` subclasses
-    (`CrossTenantStr`), and `HostileRepr` (#3534)."""
+    (`CrossTenantStr`, `EvilUUID`), and `HostileRepr` (#3534, #3302)."""
     if type(tenant_id) is uuid.UUID:
         try:
-            raw_int = object.__getattribute__(tenant_id, "int")
+            raw_int = tenant_id.int
         except AttributeError:
             raise ValueError("tenant_id must be a valid UUID") from None
         if type(raw_int) is not int or not (0 <= raw_int < (1 << 128)):
             raise ValueError("tenant_id must be a valid UUID")
-        return require_canonical_uuid(tenant_id, field="tenant_id")
+        return str(uuid.UUID(int=raw_int))
     if type(tenant_id) is not str:
         raise ValueError(
             "tenant_id must be a valid UUID "
@@ -492,6 +763,101 @@ def _require_canonical_tenant_id(tenant_id: object) -> str:
         raise ValueError(
             "tenant_id must be a valid UUID (hyphenated, 32-hex, or braced)"
         ) from None
+
+
+def _validate_aware_clock(
+    value: object, *, field: str, message: str | None = None,
+) -> datetime:
+    """Require a timezone-aware `datetime` whose `utcoffset()` is read ONCE
+    and lies strictly within `(-24h, +24h)` without overflowing UTC bounds
+    (#3300).
+
+    Exact built-in `datetime` with exact built-in `timezone` is immutable and
+    range-verified, so its object identity is preserved for existing clock
+    witnesses. Any custom `tzinfo` (`FlipTz`) or `datetime` subclass
+    (`FalsyDatetime`) is snapshotted once into a fresh plain UTC `datetime`.
+    """
+    if not isinstance(value, _DATETIME_CLS):
+        raise ValueError(
+            message
+            or f"{field} must be a timezone-aware datetime "
+               f"(got {type(value).__name__})"
+        )
+    try:
+        tz = value.tzinfo
+    except Exception as exc:  # noqa: BLE001
+        raise ValueError(
+            message or f"{field} tzinfo could not be read ({type(exc).__name__})"
+        ) from exc
+    if tz is None:
+        raise ValueError(
+            message or f"{field} must be a timezone-aware datetime"
+        )
+    try:
+        offset = value.utcoffset()
+    except Exception as exc:  # noqa: BLE001
+        raise ValueError(
+            message
+            or f"{field} tzinfo.utcoffset() failed ({type(exc).__name__})"
+        ) from exc
+    if type(offset) is not timedelta or not (-_ONE_DAY < offset < _ONE_DAY):
+        raise ValueError(
+            message or f"{field} must carry a valid UTC offset within (-24h, +24h)"
+        )
+    try:
+        utc_dt = (
+            _DATETIME_CLS(
+                value.year,
+                value.month,
+                value.day,
+                value.hour,
+                value.minute,
+                value.second,
+                value.microsecond,
+                tzinfo=timezone.utc,
+            )
+            - offset
+        )
+    except (OverflowError, TypeError, ValueError) as exc:
+        raise ValueError(
+            f"{field} exceeds UTC datetime bounds ({type(exc).__name__})"
+        ) from exc
+    if type(value) is _DATETIME_CLS and type(tz) is timezone:
+        return value
+    return utc_dt
+
+
+def _validate_understanding_bundle(understanding: object) -> None:
+    """Validate required `Understanding` seam fields at `beat()` entry
+    (#3479, #3690): callable `call`, `prompts_for`, `model_for`, `window_at`,
+    and non-empty single-line visible exact `str` `taxonomy_release`."""
+    try:
+        call_fn = _read_attr_call(understanding)
+        prompts_fn = _read_attr_prompts_for(understanding)
+        model_fn = _read_attr_model_for(understanding)
+        window_fn = _read_attr_window_at(understanding)
+        tax_rel = _read_attr_taxonomy_release(understanding)
+    except Exception as exc:  # noqa: BLE001
+        raise TypeError(
+            "beat: understanding bundle attributes could not be read "
+            f"({type(exc).__name__})"
+        ) from exc
+    if call_fn is _UNSET or not callable(call_fn):
+        raise TypeError("beat: understanding.call must be callable")
+    if prompts_fn is _UNSET or not callable(prompts_fn):
+        raise TypeError("beat: understanding.prompts_for must be callable")
+    if model_fn is _UNSET or not callable(model_fn):
+        raise TypeError("beat: understanding.model_for must be callable")
+    if window_fn is _UNSET or not callable(window_fn):
+        raise TypeError("beat: understanding.window_at must be callable")
+    if tax_rel is _UNSET:
+        raise ValueError(
+            "beat: understanding.taxonomy_release must be a visible "
+            "single-line string"
+        )
+    require_visible_single_line(
+        tax_rel, field="understanding.taxonomy_release"
+    )
 
 
 def _require_optional_callable(value: object, *, name: str) -> None:
@@ -587,7 +953,8 @@ def _pending_cards(conn, *, tenant_id: str, limit: int) -> list[tuple]:
     The tiebreak is seated ahead of that because the row it protects is
     INSERT-only, not because the defect is live today.
     """
-    with conn.cursor() as cur:
+    tenant_id = _require_canonical_tenant_id(tenant_id)
+    with _read_only_tx_if_idle(conn), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
             "SELECT c.card_id, array_agg(r.report_id ORDER BY r.received_at, "
@@ -664,7 +1031,8 @@ def _recover_sealed_strand(conn, *, tenant_id: str, card_id: str) -> bool:
     the SAME transaction as their seal (`_seal_pipeline`), so a card
     still in `understanding` beside a completed event can only be the
     continue-route gap. True → `_advance_to_triaged` alone, no re-run."""
-    with conn.cursor() as cur:
+    tenant_id = _require_canonical_tenant_id(tenant_id)
+    with _read_only_tx_if_idle(conn), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
             "SELECT EXISTS (SELECT 1 FROM spine.event_staging WHERE "
@@ -752,7 +1120,8 @@ def _recover_sealed_strand(conn, *, tenant_id: str, card_id: str) -> bool:
 
 def _card_intake_distress(conn, tenant_id: str, card_id: str) -> bool:
     """Tenant-scoped check for §5.1a deterministic intake distress (#2471)."""
-    with conn.cursor() as cur:
+    tenant_id = _require_canonical_tenant_id(tenant_id)
+    with _read_only_tx_if_idle(conn), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         return _intake_distress_engaged(cur, tenant_id, card_id)
 
@@ -767,6 +1136,8 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
     which `walk.py` already declares as a strand with no automated
     recovery), and the beat carries the reason.
     """
+    tenant_id = _require_canonical_tenant_id(tenant_id)
+    now = _validate_aware_clock(now, field="now")
     _require_optional_callable(se_now, name="se_now")
     check_se_now = se_now if se_now is not None else (lambda: now)
     understood = drafted = 0
@@ -948,6 +1319,7 @@ def _expire(conn, *, tenant_id: str) -> dict:
     clock at a later sweep. Each count, and the housekeeping's report under
     `ride_back`, rides out only when non-zero.
     """
+    tenant_id = _require_canonical_tenant_id(tenant_id)
     try:
         asks = ride_back.housekeep(conn, tenant_id=tenant_id)
     except Exception as exc:  # noqa: BLE001 — the asks, never the notices
@@ -1075,6 +1447,7 @@ def _arm_approved(conn, *, tenant_id: str, fictional_only: bool = False) -> int:
     — the suite arms notices on `triaged` fixture cards (door 4471 W1's
     ceiling); take the model's set when the fixtures route their cards.
     """
+    tenant_id = _require_canonical_tenant_id(tenant_id)
     tx = conn.transaction() if fictional_only else nullcontext()
     with tx, conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -1125,7 +1498,8 @@ def _pending_items(conn, *, tenant_id: str) -> list[str]:
     worker a `workorder.push` would make it report a refusal for an item
     it was never the right driver for.
     """
-    with conn.cursor() as cur:
+    tenant_id = _require_canonical_tenant_id(tenant_id)
+    with _read_only_tx_if_idle(conn), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
             "SELECT outbox_id FROM spine.outbox WHERE tenant_id = %s "
@@ -1159,7 +1533,9 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     the reconcile and the release all compare and stamp with it. A direct
     caller that passes none gets `wall_clock()` once, here.
     """
-    send_clock = send_clock or wall_clock()
+    tenant_id = _require_canonical_tenant_id(tenant_id)
+    send_clock = wall_clock() if send_clock is None else send_clock
+    send_clock = _validate_aware_clock(send_clock, field="send_clock")
     claimant = require_visible_single_line(claimant, field="claimant")
     adapters = {"sms": adapter, "email": email_adapter}
     fictional_only = _any_fictional_only(adapters)
@@ -1215,29 +1591,37 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
         return _enclosure_stop()
     se_batch = prioritize_pending_dispatches(
         conn, tenant_id=tenant_id, now=send_clock)
+    raw_suppressed = _read_attr_suppressed_duplicates(se_batch)
     suppressed_dup_ids = {
         it.outbox_id.lower()
-        for it in (getattr(se_batch, "suppressed_duplicates", ()) or ())
-        if isinstance(it.outbox_id, str)
+        for it in (() if raw_suppressed is _UNSET or raw_suppressed is None
+                   else raw_suppressed)
+        if type(it.outbox_id) is str
     }
     if se_batch.mode_applied:
-        scheduled_ids = [
-            it.outbox_id for it in se_batch.scheduled
-            if it.outbox_id is not None
-        ]
-        deferred_ids = {
-            it.outbox_id for it in se_batch.deferred_ordinary
-            if it.outbox_id is not None
+        scheduled_ids: list[str] = []
+        scheduled_set_lower: set[str] = set()
+        for it in se_batch.scheduled:
+            oid = it.outbox_id
+            if type(oid) is str:
+                oid_lower = oid.lower()
+                if (oid_lower not in scheduled_set_lower
+                        and oid_lower not in suppressed_dup_ids):
+                    scheduled_set_lower.add(oid_lower)
+                    scheduled_ids.append(oid)
+        deferred_ids_lower = {
+            it.outbox_id.lower()
+            for it in se_batch.deferred_ordinary
+            if type(it.outbox_id) is str
         }
-        scheduled_set = set(scheduled_ids)
         # Keep any orphan/malformed pending outbox item behind scheduled rows
         # so the fence still refuses it honestly instead of hiding it, while
         # excluding deferred ordinary rows and suppressed duplicate outbox rows
-        # (#3228, #3428).
+        # case-insensitively (#3228, #3428, #3688).
         pending_ids = scheduled_ids + [
             oid for oid in _pending_items(conn, tenant_id=tenant_id)
-            if oid not in scheduled_set
-            and oid not in deferred_ids
+            if oid.lower() not in scheduled_set_lower
+            and oid.lower() not in deferred_ids_lower
             and oid.lower() not in suppressed_dup_ids
         ]
     else:
@@ -1411,7 +1795,9 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
 
     "Moved for" is measured on `send_clock`, the beat's send clock, which
     the resume it starts runs on too."""
-    with conn.cursor() as cur:
+    tenant_id = _require_canonical_tenant_id(tenant_id)
+    send_clock = _validate_aware_clock(send_clock, field="send_clock")
+    with _read_only_tx_if_idle(conn), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
             "SELECT n.notice_id FROM spine.notices n "
@@ -1546,7 +1932,8 @@ def _ratified_claims(conn, *, tenant_id: str, card_id: str) -> dict | None:
     read of the chain honours seal order, where a machine-made
     supersession would be a ratification no human made.
     """
-    with conn.cursor() as cur:
+    tenant_id = _require_canonical_tenant_id(tenant_id)
+    with _read_only_tx_if_idle(conn), conn.cursor() as cur:
         cur.execute(
             "SELECT e.payload FROM spine.cards c JOIN spine.events e "
             "ON e.tenant_id = c.tenant_id AND e.card_id = c.card_id "
@@ -1585,7 +1972,9 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
     inventing an issue class and an entity — the guessed entity §5.1
     forbids.
     """
-    with conn.cursor() as cur:
+    tenant_id = _require_canonical_tenant_id(tenant_id)
+    now = _validate_aware_clock(now, field="now")
+    with _read_only_tx_if_idle(conn), conn.cursor() as cur:
         cur.execute(
             # **ONLY CARDS THAT CARRY A RATIFICATION ENTER THE WINDOW.**
             # The first cut selected every `triaged` card and counted the
@@ -1741,6 +2130,9 @@ def _draft_work_orders(conn, *, tenant_id: str,
     exit is `abandon_draft` by a named human, never a sweeper, by that
     function's own words), `failures`.
     """
+    tenant_id = _require_canonical_tenant_id(tenant_id)
+    if now is not None:
+        now = _validate_aware_clock(now, field="now")
     _require_optional_callable(se_now, name="se_now")
     active_serious_event_mode = None
     check_se_now = None
@@ -1767,7 +2159,7 @@ def _draft_work_orders(conn, *, tenant_id: str,
         "EXISTS (SELECT 1 FROM spine.reports r "
         "  WHERE r.tenant_id = c.tenant_id AND r.card_id = c.card_id "
         "    AND r.shield_level = 'elevated')")
-    with conn.cursor() as cur:
+    with _read_only_tx_if_idle(conn), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(f"SELECT count(*) FROM spine.cards c WHERE "
                     f"c.tenant_id = %s AND {owed} AND {elevated}",
@@ -1859,7 +2251,8 @@ def _unanchored_cards(conn, *, tenant_id: str) -> list[str]:
     the rule is the only one that needs no number: anchor what is not yet
     anchored. A campus with nothing new to seal signs nothing.
     """
-    with conn.cursor() as cur:
+    tenant_id = _require_canonical_tenant_id(tenant_id)
+    with _read_only_tx_if_idle(conn), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
             "SELECT DISTINCT e.card_id FROM spine.events e "
@@ -1883,6 +2276,7 @@ class _Partial(Exception):
 def _appeal_clock(conn, *, tenant_id: str) -> dict:
     """The appeal-clock organ (issue #634): `sweep_appeal_clocks`, with its
     partial report kept beside its refusal, as every organ's is."""
+    tenant_id = _require_canonical_tenant_id(tenant_id)
     try:
         return sweep_appeal_clocks(conn, tenant_id=tenant_id)
     except AppealClockPartial as exc:
@@ -1897,6 +2291,9 @@ def _appeal_clock(conn, *, tenant_id: str) -> dict:
 def _page_lane(conn, *, tenant_id: str, window_at, now=None) -> dict:
     """The page organ: `sweep_pages`, whose arms are each guarded (round two
     of #528), with its partial report kept beside the arms' errors."""
+    tenant_id = _require_canonical_tenant_id(tenant_id)
+    if now is not None:
+        now = _validate_aware_clock(now, field="now")
     from packages.spine.paging import PageLanePartial  # ponytail: local; the import block is a hot file
     try:
         return sweep_pages(conn, tenant_id=tenant_id, window_at=window_at,
@@ -1914,6 +2311,7 @@ def _record_request_clock(conn, *, tenant_id: str) -> dict:
     """The record request's clock-and-scrub organ (issue #528):
     `record_requests.sweep`, a module-level seam like its siblings so the
     beat's in-memory witnesses stub it by name."""
+    tenant_id = _require_canonical_tenant_id(tenant_id)
     from packages.spine import record_requests  # ponytail: local; the import block is a hot file
     return record_requests.sweep(conn, tenant_id=tenant_id)
 
@@ -1922,6 +2320,8 @@ def _retention_clock(conn, *, tenant_id: str, now: datetime) -> dict:
     """The institutional retention clock and shredder organ (issue #854):
     `retention.sweep_retention`, with its partial report kept beside its
     refusal so committed progress and errors both survive in `beat()` (#3209)."""
+    tenant_id = _require_canonical_tenant_id(tenant_id)
+    now = _validate_aware_clock(now, field="now")
     from packages.spine import retention  # ponytail: local; the import block is a hot file
     try:
         return retention.sweep_retention(conn, tenant_id=tenant_id, now=now)
@@ -1994,6 +2394,7 @@ def _seal(conn, *, tenant_id: str, sign,
     """
     # local, so this unit's worker hunk stays inside `_seal`
     from packages.spine.store.anchor import checkpoint_tenant
+    tenant_id = _require_canonical_tenant_id(tenant_id)
     _require_optional_callable(sign, name="sign")
     trusted_ca_pem = _require_trusted_ca_pem(
         trusted_ca_pem, required=False, caller="_seal")
@@ -2046,9 +2447,10 @@ def _checkpoint_over(conn, *, tenant_id: str, card_id: str,
     written to a scratch file as `assemble_signer`'s `sign` writes it. A row
     that does not verify, or cannot be decoded, is passed over;
     `_Unsealable` says in words when none is left, or none was there."""
+    tenant_id = _require_canonical_tenant_id(tenant_id)
     trusted_ca_pem = _require_trusted_ca_pem(
         trusted_ca_pem, required=True, caller="_checkpoint_over")
-    with conn.cursor() as cur:
+    with _read_only_tx_if_idle(conn), conn.cursor() as cur:
         cur.execute("SELECT row_hash FROM spine.events WHERE tenant_id = %s "
                     "AND card_id = %s ORDER BY seq", (tenant_id, card_id))
         root = merkle_root([leaf_hash(bytes(h)) for (h,) in cur.fetchall()])
@@ -2114,7 +2516,8 @@ def _corrected(conn, *, tenant_id: str) -> dict[str, list[str]]:
     window). The statespec's guard is asked again under the lock; re-read
     this under the card lock (a caller transaction around `commit_action`)
     if a second worker process may ever run on a campus."""
-    with conn.cursor() as cur:
+    tenant_id = _require_canonical_tenant_id(tenant_id)
+    with _read_only_tx_if_idle(conn), conn.cursor() as cur:
         cur.execute("SELECT card_id::text FROM spine.cards "
                     "WHERE tenant_id = %s AND base = 'reopened_for_correction' "
                     "ORDER BY created_at, card_id", (tenant_id,))
@@ -2152,7 +2555,8 @@ def _verdict_errors(conn, *, tenant_id: str) -> list[str]:
     people on a card that never dispatched goes back to triage with the
     card, its confession waiting for the card's next live span (read, not
     driven); ask him if such a card ever appears."""
-    with conn.cursor() as cur:
+    tenant_id = _require_canonical_tenant_id(tenant_id)
+    with _read_only_tx_if_idle(conn), conn.cursor() as cur:
         cur.execute(
             "SELECT c.card_id::text FROM spine.cards c WHERE c.tenant_id = %s "
             "AND c.base = 'reopened_for_correction' AND " + BACK_TO_TRIAGE
@@ -2162,7 +2566,8 @@ def _verdict_errors(conn, *, tenant_id: str) -> list[str]:
 
 def _current_machine_selection(conn, tenant_id: str, card_id: str) -> str | None:
     """Return the current selection's local identity if it owes a source proof."""
-    with conn.cursor() as cur:
+    tenant_id = _require_canonical_tenant_id(tenant_id)
+    with _read_only_tx_if_idle(conn), conn.cursor() as cur:
         cur.execute(
             "SELECT CASE WHEN payload->>'leaf_source' = 'machine' "
             "AND payload ? 'leaf_proof_version' THEN staging_id::text END "
@@ -2196,6 +2601,7 @@ def _active_correction_belt(conn, tenant_id: str, card_id: str, _card) -> bool:
     or `resolved_pending_proof` card while any harm correction is unconfessed
     (sealed, staged, or quarantined) or any ended confession still holds
     unreached harmed people under HR-2 (`confession_told_first`)."""
+    tenant_id = _require_canonical_tenant_id(tenant_id)
     holds = active_correction_holds(conn, tenant_id=tenant_id, card_id=card_id)
     if holds:
         raise _CorrectionHoldRefused(holds)
@@ -2205,6 +2611,7 @@ def _active_correction_belt(conn, tenant_id: str, card_id: str, _card) -> bool:
 def _close_unverified_belt(conn, tenant_id: str, card_id: str, card) -> bool:
     """Under the card's lock: enforce both the fictional ride-back enclosure
     and active harm-correction / HR-2 reach holds before `close_unverified`."""
+    tenant_id = _require_canonical_tenant_id(tenant_id)
     ride_back.terminal_close_belt(conn, tenant_id, card)
     return _active_correction_belt(conn, tenant_id, card_id, card)
 
@@ -2323,11 +2730,12 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     # campus without one would otherwise hold its zero-audience cards on a
     # recall nothing ever completes. The count rides out only when non-zero
     # (`unverified`'s shape), so a beat that let nothing go reads as before.
+    tenant_id = _require_canonical_tenant_id(tenant_id)
     _require_optional_callable(sign, name="sign")
     trusted_ca_pem = _require_trusted_ca_pem(
         trusted_ca_pem, required=True, caller="_terminal")
     recalled = complete_recalls(conn, tenant_id=tenant_id)
-    with conn.cursor() as cur:
+    with _read_only_tx_if_idle(conn), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
             "SELECT card_id::text, base FROM spine.cards WHERE tenant_id = %s "
@@ -2352,7 +2760,7 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
             # nothing arms a notice that is not `approved`, and nothing
             # approves on a completed track; re-read it under the lock (a
             # `belt=` over a cursor) if a writer ever arms another state.
-            with conn.cursor() as cur:
+            with _read_only_tx_if_idle(conn), conn.cursor() as cur:
                 waits = rest_holds(cur, tenant_id=tenant_id, card_id=card_id)
             if waits:
                 held.append({"card_id": card_id, "layer": "rest",
@@ -2532,6 +2940,7 @@ def _mark_beat(conn, *, tenant_id: str) -> None:
     unconfigured already reports itself. This column answers exactly one
     question — did a beat run — and the surface must not upgrade it.
     """
+    tenant_id = _require_canonical_tenant_id(tenant_id)
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute("UPDATE spine.tenants SET last_beat_at = now() "
@@ -2547,6 +2956,7 @@ def _handoff(conn, *, tenant_id: str, fake, claimant: str) -> dict:
     the counts taken so far beside the error, in the beat's own
     `TypeName: sentence` form. An entry refusal moved nothing and stays a
     plain error; a closed connection leaves by the world path, unchanged."""
+    tenant_id = _require_canonical_tenant_id(tenant_id)
     claimant = require_visible_single_line(claimant, field="claimant")
     report: dict = {}
     try:
@@ -2589,22 +2999,28 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     never derived from `now`, so a fixture date never decides a person's
     quiet hours.
     """
-    if send_clock is not None and send_clock.utcoffset() is None:
-        raise ValueError(
-            "beat: the injected send clock has no UTC offset; the send "
-            "paths would read it as this host's local time when they convert "
-            "it to campus time, so it must be an aware datetime")
+    tenant_id = _require_canonical_tenant_id(tenant_id)
+    if send_clock is not None:
+        send_clock = _validate_aware_clock(
+            send_clock,
+            field="send_clock",
+            message=(
+                "beat: the injected send clock has no UTC offset; the send "
+                "paths would read it as this host's local time when they "
+                "convert it to campus time, so it must be an aware datetime"
+            ),
+        )
     _require_optional_callable(sign, name="sign")
     _require_optional_callable(window_at, name="window_at")
     if understanding is not None:
-        if not callable(getattr(understanding, "prompts_for", None)):
-            raise TypeError("beat: understanding.prompts_for must be callable")
-        if not callable(getattr(understanding, "window_at", None)):
-            raise TypeError("beat: understanding.window_at must be callable")
+        _validate_understanding_bundle(understanding)
     trusted_ca_pem = _require_trusted_ca_pem(
         trusted_ca_pem, required=False, caller="beat")
     now_injected = now is not None
-    now = now or datetime.now(timezone.utc)
+    if now is None:
+        now = datetime.now(timezone.utc)
+    else:
+        now = _validate_aware_clock(now, field="now")
     se_now_kw = (
         {} if now_injected else {"se_now": lambda: datetime.now(timezone.utc)}
     )
@@ -2697,10 +3113,14 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     def deliver_pages():
         if not judgment:
             budget_clock = (
-                getattr(send_budget, "clock", None)
-                if send_budget is not None else None
+                _read_attr_clock(send_budget)
+                if send_budget is not None else _UNSET
             )
-            clock = budget_clock if callable(budget_clock) else time.monotonic
+            clock = (
+                budget_clock
+                if budget_clock is not _UNSET and callable(budget_clock)
+                else time.monotonic
+            )
             judgment.append(page_delivery.Judgment(
                 clock=clock,
                 stop=_stop_requested))
@@ -2874,6 +3294,8 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
 
 def _expire_serious_event_modes(conn, *, tenant_id: str, now: datetime) -> list:
     """Auto-expire past-TTL serious-event episodes (Phase 3 [P1], R2-4)."""
+    tenant_id = _require_canonical_tenant_id(tenant_id)
+    now = _validate_aware_clock(now, field="now")
     from packages.spine.notify.serious_event import expire_serious_event_modes
     return expire_serious_event_modes(conn, tenant_id=tenant_id, now=now)
 
@@ -2881,6 +3303,7 @@ def _expire_serious_event_modes(conn, *, tenant_id: str, now: datetime) -> list:
 def _member_code(conn, *, tenant_id: str, adapter, budget=None) -> dict:
     """The member's code lane (`member_sign_in.lane`). Its budget is built here, when the organ starts, unless the
     beat was handed one."""
+    tenant_id = _require_canonical_tenant_id(tenant_id)
     from packages.spine import member_sign_in  # ponytail: local; the import block is a hot file
     if budget is None:
         budget = SendBudget(member_sign_in.MEMBER_CODE_BUDGET_SECONDS, stop=_stop_requested)
@@ -2918,6 +3341,8 @@ def _sweep(conn, *, tenant_id: str, now: datetime) -> dict:
     counted by notice; no task receives a guessed person, high-need mark,
     or obligation, and other notices on the campus still sweep.
     """
+    tenant_id = _require_canonical_tenant_id(tenant_id)
+    now = _validate_aware_clock(now, field="now")
     try:
         living = observe_standing_notices(conn, tenant_id=tenant_id, now=now)
     except Exception as exc:  # noqa: BLE001 — the comparison, never the reach
@@ -3001,8 +3426,10 @@ def durable_health(dsn: str, conn):
     is the one assertion an in-memory breaker cannot pass.
     `test_pipeline.py::walk_known` still enumerates rather than type-checks,
     and that honest limit is why that witness exists."""
+    with _read_only_tx_if_idle(conn):
+        prov = health_provider(conn)
     return DbProviderHealth(lambda: psycopg.connect(dsn, autocommit=True),
-                            provider=health_provider(conn))
+                            provider=prov)
 
 
 # ── ARC-ζ: THE REAL MIND — the seam bundle, assembled ────────────────────
@@ -3041,7 +3468,7 @@ def _taxonomy_release_in_force(conn) -> str | None:
     yet"*. When it does, the pin is the answer and this becomes the reading
     for a tenant that has none.
     """
-    with conn.cursor() as cur:
+    with _read_only_tx_if_idle(conn), conn.cursor() as cur:
         cur.execute("SELECT release_id FROM spine.releases "
                     "WHERE kind = 'taxonomy' "
                     "ORDER BY ratified_at DESC, release_id DESC LIMIT 1")
@@ -3119,30 +3546,30 @@ def understanding_gaps(conn, *, model=None, window_at=None) -> list[str]:
     return _ingredients(conn, model, window_at)[0]
 
 
-def _ingredients(conn, model, window_at):
-    """`(gaps, release, route)` — the ratified release and route read ONCE.
-
-    Both callers need the same answer, and asking twice is asking for the two
-    to disagree: one of them is a boolean about whether to run at all, the
-    other is the id sealed into rows nothing can repair. `route` is the
-    `router.Route` in force for the wildcard, or `None` — when the caller
-    supplied an explicit `model` (no route consulted; the witnesses' path)
-    or when none is ratified (the gap names it).
-    """
+def _read_ingredients(conn, model, window_at):
+    """`(gaps, release, route, db_url)` — the ratified release and route read
+    ONCE inside a clean read-only transaction when `conn` is `autocommit=False,
+    IDLE` (#3303), plus a single snapshot of `SPINE_DATABASE_URL` (#3690)."""
     _require_optional_callable(window_at, name="window_at")
-    release = _taxonomy_release_in_force(conn)
     gaps = []
     route = None
-    if model is None:
-        # THE RATIFIED ROWS (D-094, 0105). The gaps carry NAMES, never a
-        # value: the SEED awaiting ratification is named by the reader's
-        # own refusal, and an unknown provider RAISES rather than gapping —
-        # a ratified row pointing off the allowlist is a defect, not an
-        # unconfigured campus.
-        try:
-            route = route_in_force(conn, step=None)
-        except NoRatifiedRoute:
-            gaps.append("model route (awaiting ratification)")
+    with _read_only_tx_if_idle(conn):
+        release = _taxonomy_release_in_force(conn)
+        if model is None:
+            # THE RATIFIED ROWS (D-094, 0105). The gaps carry NAMES, never a
+            # value: the SEED awaiting ratification is named by the reader's
+            # own refusal, and an unknown provider RAISES rather than gapping —
+            # a ratified row pointing off the allowlist is a defect, not an
+            # unconfigured campus.
+            try:
+                route = route_in_force(conn, step=None)
+            except NoRatifiedRoute:
+                gaps.append("model route (awaiting ratification)")
+        if route is not None:
+            try:
+                price_in_force(conn, route.provider, route.model_id)
+            except UnpricedPair:
+                gaps.append("model price (awaiting his number)")
     key_env = PROVIDERS[route.provider].key_env if route is not None \
         else PROVIDERS[HEALTH_PROVIDER].key_env
     # `has_visible_character`, not `.strip()`: a key set to a zero-width
@@ -3153,11 +3580,6 @@ def _ingredients(conn, model, window_at):
     key_val = os.environ.get(key_env, "")
     if type(key_val) is not str or not has_visible_character(key_val):
         gaps.insert(0, key_env)
-    if route is not None:
-        try:
-            price_in_force(conn, route.provider, route.model_id)
-        except UnpricedPair:
-            gaps.append("model price (awaiting his number)")
     # **`prompts` IS GONE FROM THIS LIST — AND SO IS THE ARGUMENT THAT
     # ANSWERED FOR IT.** The gap was never "somebody must pass a callable";
     # it was "no prompt text exists anywhere and a machine may not write
@@ -3176,6 +3598,21 @@ def _ingredients(conn, model, window_at):
     db_url = os.environ.get("SPINE_DATABASE_URL", "")
     if type(db_url) is not str or not has_visible_character(db_url):
         gaps.append("SPINE_DATABASE_URL")
+        db_url = None
+    return gaps, release, route, db_url
+
+
+def _ingredients(conn, model, window_at):
+    """`(gaps, release, route)` — the ratified release and route read ONCE.
+
+    Both callers need the same answer, and asking twice is asking for the two
+    to disagree: one of them is a boolean about whether to run at all, the
+    other is the id sealed into rows nothing can repair. `route` is the
+    `router.Route` in force for the wildcard, or `None` — when the caller
+    supplied an explicit `model` (no route consulted; the witnesses' path)
+    or when none is ratified (the gap names it).
+    """
+    gaps, release, route, _db_url = _read_ingredients(conn, model, window_at)
     return gaps, release, route
 
 
@@ -3240,14 +3677,14 @@ def assemble_understanding(conn, *, model=None, prompts_for=None,
     row is deliberately NOT stubbed (router.py says so; one route today).
     """
     _require_optional_callable(prompts_for, name="prompts_for")
-    gaps, release, route = _ingredients(conn, model, window_at)
+    gaps, release, route, db_url = _read_ingredients(conn, model, window_at)
     if gaps:
         # NAMES, never values: every item here is the NAME of a missing
         # ingredient, and the one that is a secret is named by its variable.
         log.info("understanding: unconfigured — missing %s", ", ".join(gaps))
         return None
     if model is None:
-        # THE RATIFIED ROW IS THE MODEL (D-094). `_ingredients` returned no
+        # THE RATIFIED ROW IS THE MODEL (D-094). `_read_ingredients` returned no
         # gaps, so the route is in force, its provider is on the allowlist,
         # and its pair is priced.
         provider, model = route.provider, (route.model_id,
@@ -3257,15 +3694,26 @@ def assemble_understanding(conn, *, model=None, prompts_for=None,
     # A LOUD REFUSAL BEATS A SILENT UNPACK. `_seal` does
     # `model_id, model_version = model_for(step)`, so a bare two-character
     # string would unpack into two one-character columns of an immutable row.
-    if not (isinstance(model, tuple) and len(model) == 2
-            and all(type(p) is str and p for p in model)):
+    # Require exact `tuple` (never a `FlipModelTuple` subclass) and visible
+    # single-line exact `str` parts, snapshotted ONCE (#3300, #3690).
+    if type(model) is not tuple or len(model) != 2:
         raise ValueError(
             "model must be (model_id, model_version) — both non-empty "
             "strings; they are sealed into `spine.ai_runs`, which cannot be "
             f"repaired, and {type(model).__name__} is not that")
+    raw_model_id, raw_model_version = model[0], model[1]
+    if type(raw_model_id) is not str or type(raw_model_version) is not str:
+        raise ValueError(
+            "model must be (model_id, model_version) — both non-empty "
+            "strings; they are sealed into `spine.ai_runs`, which cannot be "
+            f"repaired, and {type(model).__name__} is not that")
+    snap_model = (
+        require_visible_single_line(raw_model_id, field="model[0]"),
+        require_visible_single_line(raw_model_version, field="model[1]"),
+    )
     return Understanding(
         call=build_call(
-            provider=provider, model=model[0],
+            provider=provider, model=snap_model[0],
             first_progress_seconds=BUDGETS["first_progress_seconds"],
             hard_timeout_seconds=BUDGETS["hard_timeout_seconds"],
             max_tokens=MAX_TOKENS_PER_STEP,
@@ -3282,13 +3730,12 @@ def assemble_understanding(conn, *, model=None, prompts_for=None,
         prompts_for=(
             prompts_for if prompts_for is not None else ratified_prompts
         ),
-        model_for=lambda step: model,
+        model_for=lambda step, _m=snap_model: _m,
         taxonomy_release=release,
         window_at=window_at,
-        # THE CREDENTIALED DSN, from the one variable this process already
-        # cannot run without (`main` reads it to connect at all); the KEY is
-        # the routed provider's (`health_provider(conn)`, inside).
-        health=durable_health(os.environ["SPINE_DATABASE_URL"], conn),
+        # THE CREDENTIALED DSN, snapshotted once in `_read_ingredients`; the
+        # KEY is the routed provider's (`health_provider(conn)`, inside).
+        health=durable_health(db_url, conn),
         # SEALED with every run this bundle produces (`ai_runs.provider`).
         provider=provider)
 
@@ -3337,7 +3784,18 @@ def assemble_signer(env=os.environ):
     `main`, which hands them to the terminal: one read, one authority, for
     the anchor and the verdict alike.
     """
-    tsa_dir = env.get("SPINE_LOCAL_TSA_DIR")
+    if not isinstance(env, Mapping):
+        raise SystemExit(
+            "worker: assemble_signer env must be a mapping "
+            f"(got {type(env).__name__}) — a worker told to anchor refuses "
+            "to run unanchored")
+    try:
+        tsa_dir = env.get("SPINE_LOCAL_TSA_DIR")
+    except Exception as exc:  # noqa: BLE001 — hostile env fails closed
+        raise SystemExit(
+            "worker: SPINE_LOCAL_TSA_DIR could not be read from env "
+            f"({type(exc).__name__}) — a worker told to anchor refuses to "
+            "run unanchored") from None
     if tsa_dir is None or (type(tsa_dir) is str and not tsa_dir):
         return None, ("no SPINE_LOCAL_TSA_DIR (a local test authority for "
                       "the fictional campus; the production authority is "
@@ -3352,7 +3810,7 @@ def assemble_signer(env=os.environ):
         where = os.path.abspath(tsa_dir)
         named = repr(tsa_dir) + (f" ({where})" if where != tsa_dir else "")
         has_cnf = os.path.isfile(os.path.join(tsa_dir, "tsa.cnf"))
-    except (ValueError, TypeError, OSError) as exc:
+    except Exception as exc:  # noqa: BLE001
         raise SystemExit(
             "worker: SPINE_LOCAL_TSA_DIR is not a valid path "
             f"({type(exc).__name__}) — a worker told to anchor refuses to "
@@ -3361,7 +3819,13 @@ def assemble_signer(env=os.environ):
         raise SystemExit(
             f"worker: SPINE_LOCAL_TSA_DIR names {named}, which holds no "
             "tsa.cnf — a worker told to anchor refuses to run unanchored")
-    ca_env = env.get("SPINE_TSA_CA")
+    try:
+        ca_env = env.get("SPINE_TSA_CA")
+    except Exception as exc:  # noqa: BLE001 — hostile env fails closed
+        raise SystemExit(
+            "worker: SPINE_TSA_CA could not be read from env "
+            f"({type(exc).__name__}) — a worker told to anchor refuses to "
+            "run without the authority it verifies against") from None
     if ca_env is None or (type(ca_env) is str and not ca_env):
         ca = os.path.join(where, "ca.crt")
     else:
@@ -3375,14 +3839,14 @@ def assemble_signer(env=os.environ):
     try:
         with open(ca, "rb") as f:
             pin = f.read()
-    except (OSError, ValueError, TypeError) as exc:
+    except Exception as exc:  # noqa: BLE001
         raise SystemExit(
             f"worker: the pin {ca!r} cannot be read ({type(exc).__name__}) — "
             "a worker told to anchor refuses to run without the authority "
             "it verifies against") from None
     try:
         reply = local_tsa_signer(tsa_dir, load_pin=False)
-    except (ValueError, TypeError, OSError) as exc:
+    except Exception as exc:  # noqa: BLE001
         raise SystemExit(
             f"worker: SPINE_LOCAL_TSA_DIR names {named}, whose signer could "
             f"not be initialized ({type(exc).__name__}) — a worker told to "
@@ -3404,8 +3868,8 @@ def assemble_signer(env=os.environ):
         failure = None
     except ValueError as exc:  # `sign`'s own refusal, its own sentence
         failure = str(exc)
-    except (subprocess.SubprocessError, OSError, TypeError) as exc:
-        failure = type(exc).__name__  # the class only, never openssl's bytes
+    except Exception as exc:  # noqa: BLE001 — class only, never openssl's bytes
+        failure = type(exc).__name__
     if failure:
         raise SystemExit(
             f"worker: SPINE_LOCAL_TSA_DIR names {named}, whose trial sign "

@@ -246,14 +246,23 @@ class TestIssue3475FatalWorldAndTruthyClosed(unittest.TestCase):
                 mocks["_sweep"].assert_not_called()
 
     def test_truthy_non_bool_closed_proxy_does_not_abort_beat(self):
+        # #3689: genuine NonCallableMock/MagicMock connections with mock leaves
+        # stay alive; non-mock connections with non-False closed/broken fail closed.
+        mock_conn = mock.MagicMock()
+        mocks_ok = _patch_quiet_organs(self)
+        out_ok = worker.beat(mock_conn, tenant_id=T1, now=NOW)
+        self.assertEqual(out_ok["errors"], {})
+        mocks_ok["_seal"].assert_called_once()
+        mocks_ok["_mark_beat"].assert_called_once()
+
         for proxy in (1, "yes", mock.MagicMock()):
             with self.subTest(proxy=type(proxy).__name__):
                 conn = _FakeConn(closed=proxy, broken=proxy)
                 mocks = _patch_quiet_organs(self)
-                out = worker.beat(conn, tenant_id=T1, now=NOW)
-                self.assertEqual(out["errors"], {})
-                mocks["_seal"].assert_called_once()
-                mocks["_mark_beat"].assert_called_once()
+                with self.assertRaises(psycopg.OperationalError):
+                    worker.beat(conn, tenant_id=T1, now=NOW)
+                mocks["_seal"].assert_not_called()
+                mocks["_mark_beat"].assert_not_called()
 
     def test_live_conn_operational_error_stays_isolated_organ_error(self):
         conn = _FakeConn(closed=False, broken=False)
@@ -309,8 +318,9 @@ class TestIssue3475FatalWorldAndTruthyClosed(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 worker._handoff(conn3, tenant_id=T1, fake=None, claimant="w-1")
 
-        # _handoff with truthy non-bool closed preserves _Partial
-        conn4 = _FakeConn(closed=mock.MagicMock(), broken=False)
+        # #3689: genuine MagicMock conn with mock leaf preserves _Partial;
+        # non-mock _FakeConn with non-False closed fails closed and re-raises.
+        conn4_mock = mock.MagicMock(broken=False)
 
         def _handoff_live_err(_conn, *, tenant_id, fake, claimant, out):
             out["aged"] = 1
@@ -318,7 +328,12 @@ class TestIssue3475FatalWorldAndTruthyClosed(unittest.TestCase):
 
         with mock.patch.object(worker, "sweep", side_effect=_handoff_live_err):
             with self.assertRaises(worker._Partial):
-                worker._handoff(conn4, tenant_id=T1, fake=None, claimant="w-1")
+                worker._handoff(conn4_mock, tenant_id=T1, fake=None, claimant="w-1")
+
+        conn4_nonmock = _FakeConn(closed=mock.MagicMock(), broken=False)
+        with mock.patch.object(worker, "sweep", side_effect=_handoff_live_err):
+            with self.assertRaises(ValueError):
+                worker._handoff(conn4_nonmock, tenant_id=T1, fake=None, claimant="w-1")
 
     def test_expire_and_sweep_reraise_fatal_world_even_with_prior_committed_work(self):
         conn = _FakeConn(closed=False, broken=False)
