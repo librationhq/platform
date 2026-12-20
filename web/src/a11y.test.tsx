@@ -126,6 +126,11 @@ const CONSOLE_READS: Record<string, unknown> = {
   },
   // issue 652: open appeals on this campus (an empty list)
   '/api/console/appeals': { appeals: [] },
+  // issue 3743: retention schedules, legal holds, and report clocks (empty)
+  '/api/console/retention': {
+    active_policy: null, policy_history: [], pending_proposals: [],
+    legal_holds: [], clocks: [], can_manage_policy: true, can_manage_holds: true,
+  },
 }
 
 function mockConsoleReads(over: Record<string, unknown> = {}) {

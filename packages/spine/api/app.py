@@ -695,6 +695,8 @@ from packages.spine.api.ask_door import DoorPolicy  # noqa: E402
 app.add_middleware(DoorPolicy)
 from packages.spine.api.record_requests_api import router as record_requests_router  # noqa: E402,E501
 app.include_router(record_requests_router)
+from packages.spine.api.retention_api import router as retention_router  # noqa: E402
+app.include_router(retention_router)
 
 # This route IS the member web channel — the channel is the server's own
 # fact, never the client's claim.

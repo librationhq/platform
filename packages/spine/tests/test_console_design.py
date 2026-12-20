@@ -87,6 +87,11 @@ ACT_PANELS = frozenset({
     # renew, and stand-down each require a visible reason and the house's hold
     # ceremony on `HOLD_MS`
     "SeriousEvent.tsx",
+    # (2026-12-20, issue #3743 / Founder Ruling B3) institutional retention
+    # policy two-human proposals, legal holds, and clock pauses: every act
+    # requires a visible reason via `useDraft` and the house's hold ceremony
+    # on `HOLD_MS`
+    "Retention.tsx",
 })
 
 #: THE HOUSE'S OWN MARKER for a panel that collects an operator's typed

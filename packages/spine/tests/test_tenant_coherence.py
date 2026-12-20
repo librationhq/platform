@@ -282,8 +282,18 @@ class TenantCoherenceTest(unittest.TestCase):
         # Pinned exactly, like the access matrix's totals: a lawful
         # migration moves this number and says so in the same commit.
         self.assertEqual(
-            governed, 77,
-            f"the governed foreign-key count moved to {governed} (69 → 77 "
+            governed, 86,
+            f"the governed foreign-key count moved to {governed} (77 → 86 "
+            "on 2026-12-20, for issue #3743 (Founder Ruling B3) "
+            "0167_retention_policy_proposals: spine.retention_policy_proposals "
+            "adds seven tenancy-carrying composite edges — six into "
+            "spine.operators (proposed_by, proposed_operator_id, co_signed_by, "
+            "co_signed_operator_id, decided_by, decided_operator_id) and one "
+            "into spine.retention_policies (resulting_policy_id) — plus two "
+            "expand-only composite edges on spine.retention_policies "
+            "(co_signed_by into operators, proposal_id into "
+            "retention_policy_proposals); its tenant_id→tenants edge is the "
+            "registry's own and is not counted here. Before: 69 → 77 "
             "on 2026-12-15, for Phase 3 P0 two_human_dual_control (0157): "
             "spine.dual_control_requests adds eight tenancy-carrying edges, "
             "four composite (tenant_id, …) into spine.operators(tenant_id, "
@@ -485,9 +495,16 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 600,
+            len(triggers), 640,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(564 → 600 on 2026-12-15 for Phase 3 P0 two_human_dual_control "
+            "(600 → 640 on 2026-12-20 for issue #3743 (Founder Ruling B3) "
+            "0167_retention_policy_proposals: ten FKs ×4 = +40 — "
+            "retention_policy_proposals→tenants, six composite edges into "
+            "spine.operators, one composite edge into retention_policies, and "
+            "two composite edges added to retention_policies (co_signed_by→"
+            "operators, proposal_id→retention_policy_proposals), each RI "
+            "ENABLE ALWAYS like all. Before: "
+            "564 → 600 on 2026-12-15 for Phase 3 P0 two_human_dual_control "
             "(0157): nine FKs ×4 = +36 — dual_control_requests→tenants and "
             "its eight composite edges into spine.operators (four handles + "
             "four operator_ids for first, second, refused, revoked), each RI "

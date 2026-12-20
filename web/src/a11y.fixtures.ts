@@ -30,6 +30,10 @@ export const CONSOLE_READS: Record<string, unknown> = {
     reference_is: 'a reference for finding the request, never proof of identity',
   },
   '/api/console/appeals': { appeals: [] },
+  '/api/console/retention': {
+    active_policy: null, policy_history: [], pending_proposals: [],
+    legal_holds: [], clocks: [], can_manage_policy: true, can_manage_holds: true,
+  },
 }
 
 export function declaredRoutes(router: {

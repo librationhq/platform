@@ -1,0 +1,10 @@
+# Issue #3743 (Founder Ruling B3): two-human dual-control proposal workflow for
+# institutional retention schedules. 0167 adds spine.retention_policy_proposals
+# (FORCE-RLS table, 1 ENABLE ROW LEVEL SECURITY), its row-keeper and TRUNCATE
+# guards (2 ENABLE ALWAYS triggers), and expand-only immutable dual-control
+# linkage columns (co_signed_by, proposal_id) plus an ENABLE ALWAYS UPDATE guard
+# on spine.retention_policies (1 ENABLE ALWAYS trigger). Total: 3 always_triggers,
+# 1 enable_rls, 0 weakenings, 0 widenings.
+weakenings = []
+always_triggers = 3
+enable_rls = 1

@@ -155,6 +155,10 @@ const CONSOLE_READS = [
   answer('/api/console/record-requests', { requests: [], floods: [], second_seat: true,
     reference_is: 'Fixture request reference' }),
   answer('/api/console/appeals', { appeals: [] }),
+  answer('/api/console/retention', {
+    active_policy: null, policy_history: [], pending_proposals: [],
+    legal_holds: [], clocks: [], can_manage_policy: true, can_manage_holds: true,
+  }),
 ]
 
 async function mountConsoleRoute(location: string, ...overrides: ReturnType<typeof answer>[]) {

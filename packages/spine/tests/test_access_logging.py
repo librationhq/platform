@@ -256,6 +256,9 @@ class AccessLogging(unittest.TestCase):
             self._sign_in(handle=SHIELD_SEAT)
             return (lambda: c.get("/api/console/record-requests"), None,
                     {"record_request": [tie]})
+        if route == "GET /api/console/retention":
+            self._sign_in(handle=SHIELD_SEAT)
+            return lambda: c.get("/api/console/retention"), None, {}
         if route == "GET /api/console/appeals":
             rep = self._report()
             self.client.post(f"/r/{rep['receipt']}",
@@ -304,7 +307,8 @@ class AccessLogging(unittest.TestCase):
             _sid, lit, row_card, payload = rows[0]
             human = route.startswith(("GET /api/console/", "POST /api/console/"))
             seat_ref = (SHIELD_SEAT
-                        if route == "GET /api/console/record-requests"
+                        if route in ("GET /api/console/record-requests",
+                                     "GET /api/console/retention")
                         else SEAT)
             actor = ({"type": "human", "ref": seat_ref} if human
                      else {"type": "system_job", "ref": scope})
@@ -701,11 +705,12 @@ class AccessLogging(unittest.TestCase):
         when = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
         console_routes = sorted(
             r for r in access._SEAL if " /api/console/" in r)
-        self.assertEqual(len(console_routes), 10, console_routes)
+        self.assertEqual(len(console_routes), 11, console_routes)
         for route in console_routes:
             expected_seat = (
                 num_shield_seat
-                if route == "GET /api/console/record-requests"
+                if route in ("GET /api/console/record-requests",
+                             "GET /api/console/retention")
                 else num_op_seat
             )
             self._sign_in(self.lenient, handle=expected_seat)
