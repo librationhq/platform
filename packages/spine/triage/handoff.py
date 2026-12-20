@@ -24,6 +24,7 @@ import re
 import threading
 import time
 from types import MappingProxyType
+from unittest.mock import NonCallableMock as _NonCallableMock
 from uuid import UUID
 import weakref
 
@@ -225,15 +226,69 @@ def reason_body(body):
     return {"request_id": _uuid(body["request_id"]), "reason": _reason(body["reason"])}
 
 
+_TYPE_DIR = type.__dir__
+_CONN_MISSING = object()
+_CONN_UNREADABLE = object()
+
+
+def _is_unittest_mock(obj: object) -> bool:
+    return issubclass(type(obj), _NonCallableMock)
+
+
+def _get_closed(obj: object) -> object:
+    return obj.closed
+
+
+def _get_broken(obj: object) -> object:
+    return obj.broken
+
+
+def _get_info(obj: object) -> object:
+    return obj.info
+
+
+def _get_tx_status(obj: object) -> object:
+    return obj.transaction_status
+
+
+def _read_conn_attr_safe(obj: object, reader, attr_name: str) -> object:
+    """Read a connection/info attribute without raising; returns `_CONN_MISSING`
+    only when genuinely absent on a plain stub or `unittest.mock` spec, and
+    `_CONN_UNREADABLE` on any exception or declared/custom-hook `AttributeError`."""
+    try:
+        return reader(obj)
+    except AttributeError as exc:
+        type_names = _TYPE_DIR(type(obj))
+        if attr_name in type_names or (
+            not _is_unittest_mock(obj)
+            and (
+                "__getattr__" in type_names
+                or exc.__traceback__.tb_next.tb_next is not None
+            )
+        ):
+            return _CONN_UNREADABLE
+        return _CONN_MISSING
+    except Exception:
+        return _CONN_UNREADABLE
+
+
 def _conn_closed_or_broken(conn) -> bool:
-    return getattr(conn, "closed", None) is not False or getattr(conn, "broken", False) is not False
+    closed = _read_conn_attr_safe(conn, _get_closed, "closed")
+    if closed is _CONN_UNREADABLE or closed is not False:
+        return True
+    broken = _read_conn_attr_safe(conn, _get_broken, "broken")
+    return broken is _CONN_UNREADABLE or (
+        broken is not False and broken is not _CONN_MISSING
+    )
 
 
 def _conn_unusable(conn) -> bool:
     if _conn_closed_or_broken(conn):
         return True
-    info = getattr(conn, "info", None)
-    tx_status = getattr(info, "transaction_status", None) if info is not None else None
+    info = _read_conn_attr_safe(conn, _get_info, "info")
+    if info is _CONN_UNREADABLE or info is None or info is _CONN_MISSING:
+        return True
+    tx_status = _read_conn_attr_safe(info, _get_tx_status, "transaction_status")
     return tx_status is not psycopg.pq.TransactionStatus.IDLE
 
 
@@ -1700,6 +1755,18 @@ _CLOSE_ATTEMPTED: contextvars.ContextVar[set[int] | None] = contextvars.ContextV
 )
 
 
+def _close_conn_once(conn) -> None:
+    attempted = _CLOSE_ATTEMPTED.get()
+    if attempted is not None:
+        if id(conn) in attempted:
+            return
+        attempted.add(id(conn))
+    try:
+        conn.close()
+    except Exception:  # noqa: BLE001 — never mask the prior error
+        log.warning("emergency_handoff: failed to close non-idle/broken connection")
+
+
 def _unless_idle(conn):
     """PR-125 R6 (door 4678 A3), first in both uncertain-ACK branches:
     psycopg opens a TOP-LEVEL transaction only on an IDLE connection. One
@@ -1708,20 +1775,52 @@ def _unless_idle(conn):
     beat, into SAVEPOINTs inside the uncommitted one. So nothing is opened
     on it: it is closed (the server rolls the open transaction back) and the
     caller leaves by the world path, as for a closed connection."""
-    closed = getattr(conn, "closed", None)
-    broken = getattr(conn, "broken", False)
-    info = getattr(conn, "info", None)
-    tx_status = getattr(info, "transaction_status", None) if info is not None else None
-    if closed is False and (broken is not False or tx_status is not psycopg.pq.TransactionStatus.IDLE):
-        attempted = _CLOSE_ATTEMPTED.get()
-        if attempted is not None:
-            if id(conn) in attempted:
-                return
-            attempted.add(id(conn))
-        try:
-            conn.close()
-        except Exception:  # noqa: BLE001 — never mask the prior error
-            log.warning("emergency_handoff: failed to close non-idle/broken connection")
+    if conn is None:
+        return
+    conn_is_mock = _is_unittest_mock(conn)
+    closed = _read_conn_attr_safe(conn, _get_closed, "closed")
+    if closed is _CONN_UNREADABLE:
+        _close_conn_once(conn)
+        return
+    t_closed = type(closed)
+    if closed is True or (t_closed is int and closed != 0):
+        return
+    if not (
+        closed is False
+        or (t_closed is int and closed == 0)
+        or closed is _CONN_MISSING
+        or (conn_is_mock and _is_unittest_mock(closed))
+    ):
+        _close_conn_once(conn)
+        return
+    broken = _read_conn_attr_safe(conn, _get_broken, "broken")
+    if broken is _CONN_UNREADABLE:
+        _close_conn_once(conn)
+        return
+    if (
+        broken is not False
+        and broken is not _CONN_MISSING
+        and not (conn_is_mock and _is_unittest_mock(broken))
+    ):
+        _close_conn_once(conn)
+        return
+    info = _read_conn_attr_safe(conn, _get_info, "info")
+    if info is _CONN_UNREADABLE:
+        _close_conn_once(conn)
+        return
+    if info is _CONN_MISSING:
+        return
+    if info is None:
+        _close_conn_once(conn)
+        return
+    tx_status = _read_conn_attr_safe(info, _get_tx_status, "transaction_status")
+    if tx_status is _CONN_UNREADABLE:
+        _close_conn_once(conn)
+        return
+    if tx_status is not psycopg.pq.TransactionStatus.IDLE and not (
+        conn_is_mock and _is_unittest_mock(tx_status)
+    ):
+        _close_conn_once(conn)
 
 
 def _uncertain(conn, tenant_id, attempt_id, cause):
@@ -2222,6 +2321,9 @@ def _isolated(conn, t, key, out, step, *, label="episode_id", classify=True):
                 _isolated(conn, t, key, out, lambda: _drift(conn, t, key, out), classify=False)
             else:
                 out["failures"].append({label: key, "error": type(exc).__name__})
+        except BaseException:
+            _unless_idle(conn)
+            raise
     finally:
         if token is not None:
             _CLOSE_ATTEMPTED.reset(token)

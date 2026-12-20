@@ -83,10 +83,11 @@ def _is_unittest_mock(obj: object) -> bool:
     return issubclass(type(obj), _NonCallableMock)
 
 
-def _check_conn_flag(val: object, *, label: str) -> None:
+def _check_conn_flag(val: object, *, label: str, allow_mock: bool = False) -> None:
     """Fail closed when a connection or cursor health flag (`closed`, `broken`)
     is truthy (`True`, or non-zero `int` such as `closed=1`) or carries an
-    unexpected non-bool/non-int type."""
+    unexpected non-bool/non-int type. Only genuine `unittest.mock` connections
+    or cursors (`allow_mock=True`) may tolerate mock leaf flags."""
     t = type(val)
     if t is bool:
         if val:
@@ -96,7 +97,7 @@ def _check_conn_flag(val: object, *, label: str) -> None:
         if val != 0:
             raise RuntimeError(f"database connection is {label}")
         return
-    if _is_unittest_mock(val):
+    if allow_mock and _is_unittest_mock(val):
         return
     raise RuntimeError(
         f"database connection {label} flag has unexpected type {t.__name__!r}"
@@ -170,12 +171,14 @@ def _inspect_conn_status(conn: object):
     """
     if conn is None:
         raise RuntimeError("database connection is required")
+    conn_is_mock = _is_unittest_mock(conn)
     _check_conn_flag(
         _read_optional_attr(
             conn, _get_closed, "closed", False,
             label="connection closed flag",
         ),
         label="closed",
+        allow_mock=conn_is_mock,
     )
     _check_conn_flag(
         _read_optional_attr(
@@ -183,6 +186,7 @@ def _inspect_conn_status(conn: object):
             label="connection broken flag",
         ),
         label="broken",
+        allow_mock=conn_is_mock,
     )
     info = _read_optional_attr(
         conn, _get_info, "info", _UNSET,
@@ -193,7 +197,7 @@ def _inspect_conn_status(conn: object):
             conn, _get_autocommit, "autocommit", _UNSET,
             label="connection autocommit flag",
         )
-        if autocommit is not _UNSET and not _is_unittest_mock(autocommit):
+        if autocommit is not _UNSET and not (conn_is_mock and _is_unittest_mock(autocommit)):
             raise RuntimeError(
                 "database connection carries autocommit without info; "
                 "refusing to operate on an unreadable connection state"
@@ -220,7 +224,7 @@ def _inspect_conn_status(conn: object):
             f"database connection transaction_status is {tx_status.name!r} "
             "(expected IDLE or INTRANS)"
         )
-    if _is_unittest_mock(tx_status):
+    if conn_is_mock and _is_unittest_mock(tx_status):
         return None
     raise RuntimeError(
         "database connection transaction_status has unexpected type "
@@ -233,12 +237,14 @@ def _inspect_cursor_health(cur: object) -> None:
     is missing, closed, broken, or in an invalid transaction state."""
     if cur is None:
         raise RuntimeError("database cursor is required")
+    cur_is_mock = _is_unittest_mock(cur)
     _check_conn_flag(
         _read_optional_attr(
             cur, _get_closed, "closed", False,
             label="cursor closed flag",
         ),
         label="cursor closed",
+        allow_mock=cur_is_mock,
     )
     conn = _read_optional_attr(
         cur, _get_connection, "connection", _UNSET,
@@ -285,6 +291,7 @@ def _read_only_tx_if_idle(conn):
     nor `ValueError` leaks an uncommitted `INTRANS` transaction."""
     tx_status = _inspect_conn_status(conn)
     if _TX_IDLE is not None and tx_status is _TX_IDLE:
+        conn_is_mock = _is_unittest_mock(conn)
         try:
             autocommit = conn.autocommit
         except Exception as exc:
@@ -302,7 +309,7 @@ def _read_only_tx_if_idle(conn):
         if (
             autocommit is True
             or (t_ac is int and autocommit != 0)
-            or _is_unittest_mock(autocommit)
+            or (conn_is_mock and _is_unittest_mock(autocommit))
         ):
             yield
             return

@@ -333,10 +333,17 @@ def _create_schema(path, store_uuid, refused_contact_refs):
         conn.close()
 
 
+def _validate_path_text(raw: str, *, label: str) -> None:
+    if "\x00" in raw or any(0xD800 <= ord(ch) <= 0xDFFF for ch in raw):
+        raise ValueError(f"{label} path required")
+
+
 def _coerce_path(value, *, label: str) -> Path:
     if type(value) is _PATH_TYPE:
+        _validate_path_text(str(value), label=label)
         return value
     if type(value) is str:
+        _validate_path_text(value, label=label)
         return Path(value)
     if issubclass(type(value), os.PathLike):
         try:
@@ -344,6 +351,7 @@ def _coerce_path(value, *, label: str) -> Path:
         except Exception as exc:
             raise ValueError(f"{label} path required") from exc
         if type(raw) is str:
+            _validate_path_text(raw, label=label)
             return Path(raw)
     raise ValueError(f"{label} path required")
 
