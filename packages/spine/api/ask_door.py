@@ -59,7 +59,7 @@ from unittest.mock import Base as _MockBase
 from urllib.parse import parse_qs, urlsplit
 
 import psycopg
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from starlette.concurrency import run_in_threadpool
 
@@ -271,12 +271,34 @@ class DoorPolicy:
             # is answered here, with the six headers and no detail, and the
             # error goes on to the server's log as before.
             if not started[0]:
+                content_type = b"text/plain; charset=utf-8"
+                body = b"Internal Server Error"
+                try:
+                    from packages.spine.api import app as door
+
+                    req = Request(scope)
+                    if door._wants_member_error_page(req, "text/plain"):
+                        content_type = b"text/html; charset=utf-8"
+                        report_form = False
+                        if scope.get("app") is not None:
+                            try:
+                                report_form = door._report_form_available(req)
+                            except Exception:
+                                report_form = False
+                        body = receipt_door.browser_error_page(
+                            "Something went wrong here",
+                            unavailable=True,
+                            report_form=report_form,
+                        ).encode("utf-8")
+                except Exception:
+                    pass
+                if scope.get("method") == "HEAD":
+                    body = b""
                 await send({"type": "http.response.start", "status": 500,
-                            "headers": [(b"content-type",
-                                         b"text/plain; charset=utf-8")]
+                            "headers": [(b"content-type", content_type)]
                             + policy})
                 await send({"type": "http.response.body",
-                            "body": b"Internal Server Error"})
+                            "body": body})
             raise
 
 
@@ -381,21 +403,52 @@ def ask_form() -> HTMLResponse:
 
 async def _words(request: Request) -> str:
     """Her `words` field as her browser sent it, read the way the receipt
-    door's own form is read (`app.py`, the contest from her receipt page):
-    the form-encoded body parsed as a query string, decoded with replacement
-    so bytes that are not UTF-8 never raise; then her line breaks counted as
-    her textarea counts them (`_lines`, decision D). The one reader of both
-    routes, so the two never drift.
+    door's own form is read (`app.py`, `report_contest`): only
+    `application/x-www-form-urlencoded` (optional `charset=utf-8`), decoded
+    strictly as UTF-8 so invalid percent-encoded bytes fail loud with 400
+    instead of turning into `U+FFFD` and dropping §5.8 deflection (#3733),
+    duplicate `words` fields rejected with 422 instead of silently keeping
+    only the first, then her line breaks counted as her textarea counts them
+    (`_lines`, decision D). The one reader of both routes, so the two never
+    drift.
 
     Named `req`, as that reader names it and for its stated reason:
     `test_notice_templates.OnlyReader` finds a notice template's body reader
     by a substring of its source (a name ending in `t` followed by the body
     attribute), and this reads an HTTP request's body, never a template's:
     this module renders no notice template at all."""
+    from packages.spine.api import app as door
+
     req = request
-    fields = parse_qs((await req.body()).decode("utf-8", "replace"),
-                      keep_blank_values=True)
-    return _lines((fields.get("words") or [""])[0])
+    if not door._is_form_urlencoded_utf8(req.headers):
+        raise HTTPException(
+            status_code=415,
+            detail="Content-Type must be application/x-www-form-urlencoded.",
+            headers=dict(HEADERS),
+        )
+    raw_body = await req.body()
+    try:
+        decoded = raw_body.decode("utf-8", "strict")
+        fields = parse_qs(
+            decoded,
+            keep_blank_values=True,
+            encoding="utf-8",
+            errors="strict",
+        )
+    except UnicodeDecodeError:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid form encoding.",
+            headers=dict(HEADERS),
+        ) from None
+    words_values = fields.get("words")
+    if words_values is not None and len(words_values) > 1:
+        raise HTTPException(
+            status_code=422,
+            detail="Invalid form input.",
+            headers=dict(HEADERS),
+        )
+    return _lines(words_values[0] if words_values else "")
 
 
 #: Strict RFC-7230 / RFC-3986 `Host` allowlist (DNS hostname / IPv4 literal or

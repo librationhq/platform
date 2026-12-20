@@ -531,7 +531,7 @@ def _wants_member_error_page(request: Request, default_media: str) -> bool:
     if root and (path == root or path.startswith(f"{root}/")):
         path = path[len(root):]
     segment = next((piece.casefold() for piece in path.split("/") if piece), "")
-    if segment in (*_MACHINE_PREFIXES, "ask", "assets", "console", "docs", "redoc",
+    if segment in (*_MACHINE_PREFIXES, "assets", "console", "docs", "redoc",
                    "openapi.json", "healthz"):
         return False
     return _prefers_html(request, default_media)
@@ -580,6 +580,26 @@ async def browser_http_error(request: Request, exc: StarletteHTTPException):
             HTMLResponse(
                 receipt_door.browser_error_page(
                     headlines[exc.status_code],
+                    report_form=_report_form_available(request),
+                ),
+                status_code=exc.status_code,
+                headers={**_PAGE_HEADERS, **(exc.headers or {})},
+            ),
+        )
+    form_headlines = {
+        400: "That form could not be read",
+        415: "That form format is not supported",
+        422: "That form could not be accepted",
+    }
+    endpoint = request.scope.get("endpoint")
+    if (exc.status_code in form_headlines
+            and (endpoint is report_contest or endpoint is _ask_file or endpoint is _ask_report)
+            and _wants_member_error_page(request, "application/json")):
+        return _head_response(
+            request,
+            HTMLResponse(
+                receipt_door.browser_error_page(
+                    form_headlines[exc.status_code],
                     report_form=_report_form_available(request),
                 ),
                 status_code=exc.status_code,
@@ -646,7 +666,11 @@ from packages.spine.api.oncall_roster import pages_router as oncall_pages_router
 app.include_router(oncall_pages_router)
 # Issue #528: anyone can ask a named human (`/ask`, before the console's
 # catch-all), and the shield seats' read and acts on what was asked.
-from packages.spine.api.ask_door import router as ask_router  # noqa: E402
+from packages.spine.api.ask_door import (  # noqa: E402
+    ask_file as _ask_file,
+    ask_report as _ask_report,
+    router as ask_router,
+)
 app.include_router(ask_router)
 # Issue #2579: streaming request-body byte caps on every HTTP door BEFORE
 # body buffering (256 KiB general cap; 16 KiB on the 3 emergency-handoff
