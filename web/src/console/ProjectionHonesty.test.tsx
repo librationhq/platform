@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 import { CaseRoom } from './CaseRoom'
 import type { CardNotice, DeliveryRung } from './CaseRoom'
+import { DRAFT_MARK, withheldCauseKey, withheldCauseLabel } from './WithheldWhy'
 import evidence from './ProjectionHonesty.test.json'
 
 vi.mock('./Entry', async (importOriginal) => {
@@ -32,18 +33,22 @@ function expectedFateNotes(rows: DeliveryRung[]) {
   const folded: DeliveryRung[] = []
   for (const row of rows) {
     if (row.honesty !== 'did_not_go') continue
+    const cause = withheldCauseKey(row.state, row.why, saysSmsStop(row))
     const same = folded.find((r) => r.channel === row.channel
       && r.state === row.state
-      && saysSmsStop(r) === saysSmsStop(row))
+      && withheldCauseKey(r.state, r.why, saysSmsStop(r)) === cause)
     if (same) same.count += row.count
     else folded.push({ ...row })
   }
   return folded.map((row) => {
     const channel = row.channel === 'sms' ? 'SMS' : row.channel
     if (row.state === 'endpoint_suppressed') {
+      const reason = saysSmsStop(row)
+        ? 'they texted STOP — honored ahead of the roster'
+        : `${withheldCauseLabel(row.why, channel)} · ${DRAFT_MARK}`
       return {
         style: 'held',
-        text: `◦ ${row.count} ${channel} · ${saysSmsStop(row) ? 'they texted STOP — honored ahead of the roster' : 'endpoint_suppressed'}`,
+        text: `◦ ${row.count} ${channel} · ${reason}`,
       }
     }
     if (row.state === 'failed') {
@@ -327,7 +332,7 @@ it.each(['sms', 'email', 'in_app', 'push', 'voice'])(
   },
 )
 
-it('shows the SMS STOP sentence only for SMS opted_out and keeps other withheld reasons raw without claiming a read', async () => {
+it('shows the SMS STOP sentence only for SMS opted_out and gives other withheld causes distinct non-STOP labels without claiming a read', async () => {
   const empty = await observed([])
   const baseWithheld: DeliveryRung = {
     channel: 'sms',
