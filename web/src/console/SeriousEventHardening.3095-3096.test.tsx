@@ -205,7 +205,7 @@ describe('issue 3095 — SeriousEvent HoldToSign hardening', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input)
       if (init?.method === 'POST') {
-        return jsonResponse({ detail: 'refused for test' }, 403)
+        return jsonResponse({ detail: 'refused for test' }, 503)
       }
       if (url.endsWith('/serious-event')) return jsonResponse(INACTIVE_POSTURE)
       throw new Error(`unexpected ${url}`)
@@ -335,9 +335,9 @@ describe('issue 3095 — SeriousEvent HoldToSign hardening', () => {
       'Escape mid-flight dismissed .confirmstep instead of blocking while inFlight',
     ).toBeTruthy()
 
-    // Settle with 403 refusal -> .confirmstep closes and restores focus to renewHold
+    // Settle with transient 503 refusal -> .confirmstep closes and restores focus to renewHold
     await act(async () => {
-      pendingPost.resolve(jsonResponse({ detail: 'refused mid-flight' }, 403))
+      pendingPost.resolve(jsonResponse({ detail: 'refused mid-flight' }, 503))
       await Promise.resolve()
       await Promise.resolve()
     })
@@ -614,13 +614,13 @@ describe('issue 3096 — SeriousEvent & ThisSeat lifecycle, 403/404/409, timers,
           : jsonResponse(ACTIVE_CAMPUS_POSTURE)
       }
       if (init?.method === 'POST' && url.endsWith('/activate')) {
-        return jsonResponse({ detail: 'activate refused detail' }, 403)
+        return jsonResponse({ detail: 'activate refused detail' }, 503)
       }
       if (init?.method === 'POST' && url.endsWith('/renew')) {
-        return jsonResponse({ detail: 'renew refused detail' }, 403)
+        return jsonResponse({ detail: 'renew refused detail' }, 503)
       }
       if (init?.method === 'POST' && url.endsWith('/stand-down')) {
-        return jsonResponse({ detail: 'stand-down refused detail' }, 403)
+        return jsonResponse({ detail: 'stand-down refused detail' }, 503)
       }
       throw new Error(`unexpected ${url}`)
     })

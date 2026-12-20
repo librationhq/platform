@@ -5,6 +5,7 @@ import {
   authEpochOf, tagAuthError, useAct, useActed, useConsoleRead, useDraft,
   useInFlight, useRefusal,
 } from './session'
+import { visibleOrFallback } from './visibleText'
 
 // THE DISPATCHER LANE — the console surface where a named human sees and
 // ANSWERS the pages and the assignments (founder ruling, 2026-08-29 council:
@@ -328,8 +329,9 @@ async function post(url: string, body: unknown, fallback: string,
           : null
       throw new Error(detail || `${fallback} (${r.status})`)
     } catch (err) {
-      tagAuthError(err, r)
-      throw err
+      const next = new Error(visibleOrFallback((err as Error).message, `${fallback} (${r.status})`))
+      tagAuthError(next, r)
+      throw next
     }
   }
 }
@@ -1036,9 +1038,13 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
             + 'assignments answer only to a witnessed seat')
         }
         const parsed = await r.json().catch(() => null)
-        const detail = typeof parsed?.detail === 'string' ? parsed.detail : null
-        // ⚑ the read-fail fallback — the server's own `detail` first.
-        throw new Error(detail || `the read failed (${r.status})`)
+        try {
+          const detail = typeof parsed?.detail === 'string' ? parsed.detail : null
+          // ⚑ the read-fail fallback — the server's own `detail` first.
+          throw new Error(detail || `the read failed (${r.status})`)
+        } catch (err) {
+          throw new Error(visibleOrFallback((err as Error).message, `the read failed (${r.status})`))
+        }
       })
       // A 200 must carry the WHOLE contract — all three arrays, and each
       // follow-up in a state this screen declares. A body that parses but

@@ -6,6 +6,7 @@ import {
   authEpochOf, useAct, useActed, useConsoleRead, useDraft, useInFlight,
   useRefusal,
 } from './session'
+import { visibleOrFallback } from './visibleText'
 
 // THE LAST INCH — the OPEN restore-reach tasks a named human must work
 // (safety fork #2). An unreached HIGH-NEED person landing LOUDLY on the
@@ -190,24 +191,28 @@ function ResolveAct(
       res = r
       if (!r.ok) {
         const body = await r.json().catch(() => null)
-        const detail = typeof body?.detail === 'string'
-          ? body.detail
-          : body?.detail !== null
-            && typeof body?.detail === 'object'
-            && !Array.isArray(body.detail)
-            && typeof (body.detail as { message?: unknown }).message === 'string'
-            ? (body.detail as { message: string }).message
-            : null
-        // The server's own sentence, never narrowed (§7.3: mark + reason) —
-        // a 409 telling this operator that a colleague already walked it is
-        // the most useful thing this surface can say, and narrowing it to
-        // "refused" would throw that away.
-        // The FALLBACK only — reached when a response carries no string
-        // `detail`: none at all, or a validation 422's LIST (the typeof line
-        // above). A43 §2.4 ruled the family as ONE CLASS and this instance owed
-        // only its cite.
-        // A44 close:fallback · A44-RAT 2026-08-16
-        throw new Error(detail || `the close was refused (${r.status})`)
+        try {
+          const detail = typeof body?.detail === 'string'
+            ? body.detail
+            : body?.detail !== null
+              && typeof body?.detail === 'object'
+              && !Array.isArray(body.detail)
+              && typeof (body.detail as { message?: unknown }).message === 'string'
+              ? (body.detail as { message: string }).message
+              : null
+          // The server's own sentence, never narrowed (§7.3: mark + reason) —
+          // a 409 telling this operator that a colleague already walked it is
+          // the most useful thing this surface can say, and narrowing it to
+          // "refused" would throw that away.
+          // The FALLBACK only — reached when a response carries no string
+          // `detail`: none at all, or a validation 422's LIST (the typeof line
+          // above). A43 §2.4 ruled the family as ONE CLASS and this instance owed
+          // only its cite.
+          // A44 close:fallback · A44-RAT 2026-08-16
+          throw new Error(detail || `the close was refused (${r.status})`)
+        } catch (err) {
+          throw new Error(visibleOrFallback((err as Error).message, `the close was refused (${r.status})`))
+        }
       }
       onResolved()
     } catch (err) {
@@ -446,9 +451,13 @@ export function Escalations({ seat = null }: { seat?: Seat | null } = {}) {
             + 'an unreached person, so it answers only to a witnessed seat')
         }
         const body = await r.json().catch(() => null)
-        const detail = typeof body?.detail === 'string' ? body.detail : null
-        // A44 esc:readfail · A44-RAT 2026-08-16
-        throw new Error(detail || `the read failed (${r.status})`)
+        try {
+          const detail = typeof body?.detail === 'string' ? body.detail : null
+          // A44 esc:readfail · A44-RAT 2026-08-16
+          throw new Error(detail || `the read failed (${r.status})`)
+        } catch (err) {
+          throw new Error(visibleOrFallback((err as Error).message, `the read failed (${r.status})`))
+        }
       })
       // A 200 must carry the contract's array. A body that parses but is NOT
       // that shape — a falsy body, a proxy/cache page, any 200 that did not

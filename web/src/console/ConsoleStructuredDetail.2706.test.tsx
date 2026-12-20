@@ -234,6 +234,6 @@ describe('issue 2706 — structured detail.message across all console act surfac
     fireEvent.change(within(row).getByRole('textbox'), { target: { value: 'Checked coverage.' } })
     fireEvent.pointerDown(within(row).getByRole('button', { name: /Hold to record this answer/ }))
     await act(async () => { vi.advanceTimersByTime(APPEALS_HOLD_MS + 50) })
-    await waitFor(() => expect(row.querySelector('p.refused[role="status"]')?.textContent).toBe(SHIELD_MSG))
+    await waitFor(() => expect(screen.queryByRole('article')?.querySelector('p.refused[role="status"]')?.textContent).toBe(SHIELD_MSG))
   })
 })

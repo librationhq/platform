@@ -2736,13 +2736,15 @@ def open_appeals(conn, *, tenant_id: str, seat: str | None = None
             eff_h = h
             withheld = False
             shown_concerns = k
+        caller_shield = caller_active_shield if elevated else shield
         item = {"appeal_id": a, "card_id": c, "state": s, "held_by": eff_h,
                 "concerns": shown_concerns, "opened_at": t, "overlay": o,
-                "emergency": hit, "content_withheld": withheld}
+                "emergency": hit, "content_withheld": withheld,
+                "card_accessible": not (withheld or elevated or caller_shield)}
         if seat is not None:
             item["this_seat"] = _this_seat(
                 seat, eff_h, contested,
-                caller_active_shield if elevated else shield,
+                caller_shield,
                 elevated=elevated,
             )
         out.append(item)
