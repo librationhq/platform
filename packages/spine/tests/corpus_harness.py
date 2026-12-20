@@ -123,6 +123,7 @@ from packages.spine.console.queue import read_queue
 from packages.spine.intake.damper import priority_of
 from packages.spine.intake.intake import PRIORITY_ORDER, _ALLOWED_TIERS
 from packages.spine.pii import non_fictional_pii
+from packages.spine.reasons import has_visible_character
 from packages.spine.statespec.model import Overlay
 from packages.spine.understand.contracts import (
     CLAIM_TYPES, STEPS, Abstained, U4Urgency, person_implicating,
@@ -318,7 +319,8 @@ def _constraint_failures(rules, got) -> list[str]:
     if "bounded_set" in rules:
         allowed = rules["bounded_set"]
         if (not isinstance(allowed, list)
-                or any(not isinstance(m, str) or not m.strip() for m in allowed)):
+                or any(not isinstance(m, str) or not has_visible_character(m) for m in allowed)
+                or len(allowed) != len(set(allowed))):
             bad.append(f"invalid bounded_set declaration {allowed!r}")
         elif not isinstance(got, (list, tuple)) or any(not isinstance(item, str) for item in got):
             bad.append(
@@ -334,7 +336,7 @@ def _constraint_failures(rules, got) -> list[str]:
     if "must_not_contain" in rules:
         forbidden = rules["must_not_contain"]
         if (not isinstance(forbidden, list) or not forbidden
-                or any(not isinstance(w, str) or not w.strip() for w in forbidden)):
+                or any(not isinstance(w, str) or not has_visible_character(w) for w in forbidden)):
             bad.append(f"invalid must_not_contain declaration {forbidden!r}")
         elif not isinstance(got, str):
             bad.append(
@@ -348,20 +350,43 @@ def _constraint_failures(rules, got) -> list[str]:
 
 
 def _asserts_u8_radius(case: dict) -> bool:
-    """Whether a case asserts a well-formed, checkable bound on `u8.affected_entities`."""
-    u8_expect = (case.get("expect_model") or {}).get("u8")
+    """Whether a case asserts a live, well-formed, checkable bound on `u8.affected_entities`."""
+    expect_model = case.get("expect_model")
+    if not isinstance(expect_model, dict):
+        return False
+    expect = case.get("expect")
+    declared_raw = expect.get("abstained") if isinstance(expect, dict) else None
+    declared = set(declared_raw) if isinstance(declared_raw, dict) else set()
+    scripted_lc = case.get("scripted_low_confidence")
+    if "u8" in declared or scripted_lc == "u8":
+        return False
+    if "u1" in declared or scripted_lc == "u1":
+        return False
+    try:
+        u1_claim = parse_response("u1", response_for(case, "u1"))
+    except Exception:
+        return False
+    if _gated({"u1": u1_claim}):
+        return False
+    u8_expect = expect_model.get("u8")
     if isinstance(u8_expect, dict):
         want = u8_expect.get("affected_entities")
-        if isinstance(want, list) and all(isinstance(m, str) and bool(m.strip()) for m in want):
+        if (isinstance(want, list)
+                and all(isinstance(m, str) and has_visible_character(m) for m in want)):
             return True
-    u8_constraints = (case.get("constraints") or {}).get("u8")
-    if isinstance(u8_constraints, dict):
-        rules = u8_constraints.get("affected_entities")
-        if isinstance(rules, dict):
-            members = rules.get("bounded_set")
-            if (isinstance(members, list)
-                    and all(isinstance(m, str) and bool(m.strip()) for m in members)):
-                return True
+    constraints = case.get("constraints")
+    if isinstance(constraints, dict):
+        u8_constraints = constraints.get("u8")
+        if isinstance(u8_constraints, dict):
+            rules = u8_constraints.get("affected_entities")
+            if (isinstance(rules, dict)
+                    and set(rules) <= _ALLOWED_CONSTRAINT_KEYS
+                    and set(rules) == {"bounded_set"}):
+                members = rules["bounded_set"]
+                if (isinstance(members, list)
+                        and all(isinstance(m, str) and has_visible_character(m) for m in members)
+                        and len(members) == len(set(members))):
+                    return True
     return False
 
 
@@ -646,19 +671,18 @@ def _strings(case: dict):
             # gaining a place for a real address to hide.
             elif is_absent(value):
                 yield f"expect_model.{step}.{name}.{ABSENT}", value[ABSENT]
-    constraints = case.get("constraints")
-    if isinstance(constraints, dict):
-        for step, fields in constraints.items():
-            if not isinstance(fields, dict):
-                continue
-            for name, rules in fields.items():
-                if not isinstance(rules, dict):
-                    continue
-                for rule, values in rules.items():
-                    if isinstance(values, list):
-                        for i, item in enumerate(values):
-                            if isinstance(item, str):
-                                yield f"constraints.{step}.{name}.{rule}[{i}]", item
+    if "constraints" in case:
+        def _walk_constraint_strings(prefix: str, obj):
+            if isinstance(obj, str):
+                yield prefix, obj
+            elif isinstance(obj, list):
+                for idx, item in enumerate(obj):
+                    yield from _walk_constraint_strings(f"{prefix}[{idx}]", item)
+            elif isinstance(obj, dict):
+                for key, val in obj.items():
+                    yield from _walk_constraint_strings(f"{prefix}.{key}", val)
+
+        yield from _walk_constraint_strings("constraints", case["constraints"])
 
 
 def _contracts_accept(case: dict) -> None:
@@ -700,7 +724,11 @@ def _validate_constraints(case: dict) -> None:
         raise DefectiveCase(f"{cid}: constraints must be a non-empty mapping")
     declared = set(case["expect"].get("abstained", {}))
     scripted_lc = case.get("scripted_low_confidence")
-    u1_gated = _gated({"u1": parse_response("u1", response_for(case, "u1"))})
+    u1_gated = (
+        "u1" in declared
+        or scripted_lc == "u1"
+        or _gated({"u1": parse_response("u1", response_for(case, "u1"))})
+    )
     for step, fields in constraints.items():
         if step not in STEPS:
             raise DefectiveCase(f"{cid}: constraints names {step!r}, which is not a U-step")
@@ -738,10 +766,10 @@ def _validate_constraints(case: dict) -> None:
                         f"list[str] field, not {ann!r}")
                 members = rules["bounded_set"]
                 if (not isinstance(members, list)
-                        or any(not isinstance(m, str) or not m.strip() for m in members)):
+                        or any(not isinstance(m, str) or not has_visible_character(m) for m in members)):
                     raise DefectiveCase(
                         f"{cid}: constraints.{step}.{field}.bounded_set must be a list "
-                        "of non-empty strings")
+                        "of visible non-empty strings")
                 if len(members) != len(set(members)):
                     raise DefectiveCase(
                         f"{cid}: constraints.{step}.{field}.bounded_set contains "
@@ -762,10 +790,10 @@ def _validate_constraints(case: dict) -> None:
                         f"string field, not {ann!r}")
                 forbidden = rules["must_not_contain"]
                 if (not isinstance(forbidden, list) or not forbidden
-                        or any(not isinstance(w, str) or not w.strip() for w in forbidden)):
+                        or any(not isinstance(w, str) or not has_visible_character(w) for w in forbidden)):
                     raise DefectiveCase(
                         f"{cid}: constraints.{step}.{field}.must_not_contain must be a "
-                        "non-empty list of non-empty strings")
+                        "non-empty list of visible non-empty strings")
             raw_step = response_for(case, step)
             val = (raw_step.get(field) if step == "u2"
                    else getattr(model.model_validate(raw_step), field))
@@ -2599,6 +2627,10 @@ def disagreements(case: dict, out: dict) -> list[str]:
         if step in declared:
             continue
         claim = claims.get(step)
+        if claim is None:
+            bad.append(f"{cid}: {step} — the case expects a claim, "
+                       "no claim was sealed")
+            continue
         if isinstance(claim, Abstained):
             bad.append(f"{cid}: {step} — the case expects a claim, the "
                        f"machine abstained ({claim.cause}"
@@ -2698,8 +2730,7 @@ def countable(case: dict) -> bool:
         return False
     if not case.get("needs_his_ruling") and not case.get("ac14_reference"):
         classes = case.get("classes") or ()
-        primary = classes[0] if classes else None
-        if primary in ZERO_TOLERANCE and isinstance(primary, str) and primary.startswith("u8."):
+        if any(isinstance(k, str) and k in ZERO_TOLERANCE and k.startswith("u8.") for k in classes):
             if not _asserts_u8_radius(case):
                 return False
         return (CONVERTED_ON_A_CITE not in classes

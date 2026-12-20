@@ -353,6 +353,37 @@ class TestCompareParityWithTheHarness(unittest.TestCase):
         self.assertEqual(len(disagreements), 1, disagreements)
         self.assertIn("expects a claim", disagreements[0])
 
+    def test_constraints_and_missing_step_claims_match_harness_parity(self):
+        from packages.spine.understand.contracts import Abstained, U1Relevance, U8ImpactHypothesis
+
+        u1 = U1Relevance(rationale="fictional", confidence=0.9,
+                         campus_relevant=True, emergency_like=False, person_implicating=False)
+        u5 = Abstained(cause="not_dispatched", failure_kind="no_recall_producer")
+        case = {
+            "id": "fictional-u8-constraint-parity",
+            "expect": {"route": "continue", "degraded": []},
+            "expect_model": {"u1": {"campus_relevant": True}},
+            "constraints": {"u8": {"affected_entities": {"bounded_set": ["entr-aspen-west"]}}},
+        }
+        good_u8 = U8ImpactHypothesis(rationale="fictional", confidence=0.9,
+                                     affected_entities=["entr-aspen-west"])
+        over_u8 = U8ImpactHypothesis(rationale="fictional", confidence=0.9,
+                                     affected_entities=["entr-aspen-west", "campus-meridian"])
+        abstained_u8 = Abstained(cause="low_confidence")
+        for label, claims, should_fail in (
+            ("within bounded_set", {"u1": u1, "u5": u5, "u8": good_u8}, False),
+            ("exceeds bounded_set", {"u1": u1, "u5": u5, "u8": over_u8}, True),
+            ("missing u8 claim", {"u1": u1, "u5": u5}, True),
+            ("abstained u8 claim", {"u1": u1, "u5": u5, "u8": abstained_u8}, True),
+        ):
+            with self.subTest(label=label):
+                out = {"route": "continue", "degraded": [], "causes": [], "claims": claims}
+                ref = self.rt._HARNESS.disagreements(case, out)
+                fbs = {s: self.rt.claim_fields(v) for s, v in claims.items()}
+                got, _ = self.rt.grade_case_model(case, fbs)
+                self.assertIs(bool(ref), should_fail, ref)
+                self.assertIs(bool(got), bool(ref), got)
+
 
 class TestTheScopeDisclosureAgainstTheReference(unittest.TestCase):
     """**THE WITNESS THAT CLOSES A DEFECT CLASS FOUR ROUNDS OLD.**
@@ -403,10 +434,16 @@ class TestTheScopeDisclosureAgainstTheReference(unittest.TestCase):
         #: implemented set did NOT move; EXPECTED_MISSING is unchanged.
         754: ("U5-published-degraded", '"causes"'),
         768: ("TRV-1", "person_implicating"),
+        801: ("expect-missing-claim", "step not in fields_by_step"),
         804: ("undeclared-abstained", "expects a claim"),
         816: ("ABSENT-sentinel", "ABSENT"),
         823: ("multiset", "multiset"),
         833: ("scalar-native", "want == got"),
+        840: ("constraints-invalid-root", "not isinstance(constraints, dict)"),
+        845: ("constraints-invalid-step", "not isinstance(fields, dict) or not fields"),
+        850: ("constraints-missing-claim", "not isinstance(got_f, dict) or not got_f"),
+        855: ("constraints-abstained-step", "constraint_abstention_disagreement"),
+        860: ("constraints-field-rule", "constraint_failures("),
     }
     #: The adjudicated difference set. Pinned, and re-forced on any drift.
     EXPECTED_MISSING = {"degraded", "U1-gate", "U5-structural-skip",
@@ -524,8 +561,8 @@ class TestTheScopeDisclosureAgainstTheReference(unittest.TestCase):
                 f"a retired false scope claim is being ASSERTED again "
                 f"(it appears BEFORE the retirement paragraph): "
                 f"{false_claim!r}")
-        self.assertIn("THIRTEEN", self.doc)
-        self.assertIn("EIGHT", self.doc)
+        self.assertIn("NINETEEN", self.doc)
+        self.assertIn("FOURTEEN", self.doc)
 
 
 class StopDiagnosisReadsTheShape(unittest.TestCase):
