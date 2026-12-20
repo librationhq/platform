@@ -20,7 +20,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { Appeals, HOLD_MS as APPEALS_HOLD_MS, type OpenAppeal } from './Appeals'
 import { Dispatch, HOLD_MS as DISPATCH_HOLD_MS, type DispatchPage, type OpenDispatch } from './Dispatch'
-import { Drafts, SeatMemoryScope, useSeatMemory } from './session'
+import { Drafts, SeatMemoryScope, useDraft, useSeatMemory } from './session'
 
 const SEAT = { handle: 'dean-rivera', display_name: 'Dean Rivera' }
 const NOW = new Date('2026-12-20T18:00:00.000Z')
@@ -978,7 +978,7 @@ describe('Appeals.tsx (issues 3671, 563, 3731) — outcome-switch geometry stabi
     vi.useFakeTimers({ now: NOW })
 
     // Order A: lift while disabled at +50ms -> fast 503 at +100ms -> bare assistive click at +200ms (<450ms!) MUST open confirm step
-    fireEvent.pointerDown(holdBtn, { button: 0, pointerId: 11 })
+    fireEvent.pointerDown(holdBtn, { button: 0, pointerId: 11, isPrimary: true })
     await act(async () => { await vi.advanceTimersByTimeAsync(APPEALS_HOLD_MS) })
     expect(holdBtn.disabled).toBe(true)
     await act(async () => { await vi.advanceTimersByTimeAsync(50) })
@@ -999,7 +999,7 @@ describe('Appeals.tsx (issues 3671, 563, 3731) — outcome-switch geometry stabi
 
     // Order B: slow 600ms refusal re-enables button BEFORE lift -> lift at +700ms -> trailing compat click MUST be suppressed!
     pending = deferred<Response>()
-    fireEvent.pointerDown(holdBtn, { button: 0, pointerId: 22 })
+    fireEvent.pointerDown(holdBtn, { button: 0, pointerId: 22, isPrimary: true })
     await act(async () => { await vi.advanceTimersByTimeAsync(APPEALS_HOLD_MS) })
     expect(holdBtn.disabled).toBe(true)
     await act(async () => {
@@ -1141,5 +1141,245 @@ describe('Appeals.tsx (issues 3671, 563, 3731) — outcome-switch geometry stabi
       expect(repeatSpace.defaultPrevented).toBe(true)
       expect(btn.classList.contains('holding')).toBe(false)
     }
+  })
+
+  it('[R3 P1-1] clears completedPointerPendingRelease on window blur and document hidden visibilitychange so off-window release never swallows the next bare click', async () => {
+    const pendingPosts = [deferred<Response>(), deferred<Response>()]
+    let postIndex = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+      if (init?.method === 'POST') return pendingPosts[postIndex++].promise
+      return Promise.resolve(json({ appeals: [anchoredAppeal()] }))
+    })
+
+    render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    const row = await screen.findByRole('article')
+    fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'covered' } })
+    fireEvent.change(within(row).getByLabelText(/Why this answer/i), { target: { value: 'Off-window release test.' } })
+    const holdBtn = within(row).getByRole('button', { name: /Hold to record this answer/ }) as HTMLButtonElement
+
+    vi.useFakeTimers({ now: NOW })
+
+    // Case 1: window blur while finger released off-window (no pointerup delivered to this tab)
+    fireEvent.pointerDown(holdBtn, { button: 0, pointerId: 11, pointerType: 'mouse', isPrimary: true })
+    await act(async () => { await vi.advanceTimersByTimeAsync(APPEALS_HOLD_MS) })
+    act(() => { window.dispatchEvent(new Event('blur')) })
+    await act(async () => {
+      pendingPosts[0].resolve(json({ detail: 'Card busy.' }, 503))
+      await Promise.resolve()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    fireEvent.click(holdBtn)
+    const step1 = screen.getByRole('group', { name: /Confirm:/ })
+    fireEvent.click(within(step1).getByRole('button', { name: 'Cancel' }))
+
+    // Case 2: document becomes hidden (visibilitychange) while finger released on another tab
+    fireEvent.pointerDown(holdBtn, { button: 0, pointerId: 12, pointerType: 'touch', isPrimary: true })
+    await act(async () => { await vi.advanceTimersByTimeAsync(APPEALS_HOLD_MS) })
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+    try {
+      act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    } finally {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: false })
+    }
+    await act(async () => {
+      pendingPosts[1].resolve(json({ detail: 'Card busy again.' }, 503))
+      await Promise.resolve()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    fireEvent.click(holdBtn)
+    expect(screen.queryByRole('group', { name: /Confirm:/ })).not.toBeNull()
+  })
+
+  it('[R3 P1-2] rejects secondary pointers and isolates cross-pointerId events during holds and Order B watcher in both Dispatch and Appeals', async () => {
+    const dispatchPosts: Array<{ url: string; body: unknown }> = []
+    const appealPost = deferred<Response>()
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = String(input)
+      if (url.endsWith('/dispatch')) return Promise.resolve(json(manualLane()))
+      if (url.includes('/manual-fallback') && init?.method === 'POST') {
+        dispatchPosts.push({ url, body: JSON.parse(String(init.body)) })
+        return Promise.resolve(json({ ok: true }))
+      }
+      if (url.includes('/answer') && init?.method === 'POST') return appealPost.promise
+      return Promise.resolve(json({ appeals: [anchoredAppeal()] }))
+    })
+
+    const { container } = render(
+      <MemoryHost>
+        <Dispatch seat={SEAT} />
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    const outcomeSelect = await screen.findByLabelText('Outcome of manual path') as HTMLSelectElement
+    fireEvent.change(outcomeSelect, { target: { value: 'unreachable' } })
+    const dispatchBtn = [...container.querySelectorAll<HTMLButtonElement>('.signhold')]
+      .find((el) => el.textContent?.includes('Hold to record manual path'))!
+
+    const appealRow = await screen.findByRole('article')
+    fireEvent.change(within(appealRow).getByRole('combobox'), { target: { value: 'covered' } })
+    fireEvent.change(within(appealRow).getByLabelText(/Why this answer/i), { target: { value: 'Multi-pointer check.' } })
+    const appealBtn = within(appealRow).getByRole('button', { name: /Hold to record this answer/ }) as HTMLButtonElement
+
+    vi.useFakeTimers({ now: NOW })
+
+    // 1. Secondary touch pointer (isPrimary: false, pointerType: 'touch') MUST NOT start a hold on Dispatch or Appeals
+    fireEvent.pointerDown(dispatchBtn, { button: 0, pointerId: 2, pointerType: 'touch', isPrimary: false })
+    expect(dispatchBtn.classList.contains('holding')).toBe(false)
+    fireEvent.pointerDown(appealBtn, { button: 0, pointerId: 2, pointerType: 'touch', isPrimary: false })
+    expect(appealBtn.classList.contains('holding')).toBe(false)
+
+    // 2. Dispatch: primary pointerId 1 starts hold; secondary pointerId 2 pointerUp/Leave/Cancel MUST NOT abort it
+    fireEvent.pointerDown(dispatchBtn, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true })
+    expect(dispatchBtn.classList.contains('holding')).toBe(true)
+    await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+    fireEvent.pointerUp(dispatchBtn, { pointerId: 2, pointerType: 'touch', isPrimary: false })
+    fireEvent.pointerLeave(dispatchBtn, { pointerId: 2, pointerType: 'touch', isPrimary: false })
+    fireEvent.pointerCancel(dispatchBtn, { pointerId: 2, pointerType: 'touch', isPrimary: false })
+    expect(dispatchBtn.classList.contains('holding')).toBe(true)
+    await act(async () => { await vi.advanceTimersByTimeAsync(DISPATCH_HOLD_MS - 300) })
+    expect(dispatchPosts).toHaveLength(1)
+
+    // 3. Appeals: primary pointerId 1 starts hold; secondary pointerId 2 MUST NOT abort mid-hold
+    //    AND after commit (Order B), secondary pointerId 2 pointerLeave/Cancel MUST NOT destroy the watcher
+    fireEvent.pointerDown(appealBtn, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true })
+    expect(appealBtn.classList.contains('holding')).toBe(true)
+    await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+    fireEvent.pointerUp(appealBtn, { pointerId: 2, pointerType: 'touch', isPrimary: false })
+    fireEvent.pointerLeave(appealBtn, { pointerId: 2, pointerType: 'touch', isPrimary: false })
+    fireEvent.pointerCancel(appealBtn, { pointerId: 2, pointerType: 'touch', isPrimary: false })
+    expect(appealBtn.classList.contains('holding')).toBe(true)
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(APPEALS_HOLD_MS - 300) })
+    expect(appealBtn.disabled).toBe(true)
+    // Order B slow refusal at +600ms before finger 1 lifts
+    await act(async () => { await vi.advanceTimersByTimeAsync(600) })
+    await act(async () => {
+      appealPost.resolve(json({ detail: 'Slow refusal.' }, 503))
+      await Promise.resolve()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(appealBtn.disabled).toBe(false)
+    // Secondary finger 2 leaving or cancelling on appealBtn MUST NOT clear finger 1's Order B watcher
+    fireEvent.pointerLeave(appealBtn, { pointerId: 2, pointerType: 'touch', isPrimary: false })
+    fireEvent.pointerCancel(appealBtn, { pointerId: 2, pointerType: 'touch', isPrimary: false })
+    // Now finger 1 lifts -> trailing compat click MUST still be suppressed!
+    act(() => {
+      const up = new Event('pointerup', { bubbles: true })
+      Object.defineProperty(up, 'pointerId', { value: 1 })
+      appealBtn.dispatchEvent(up)
+    })
+    fireEvent.click(appealBtn)
+    expect(screen.queryByRole('group', { name: /Confirm:/ })).toBeNull()
+  })
+
+  it('[R3 P1-3] restores focus from document.body after rejected pointer hold when focus started on same-form reasonInput (Safari pattern)', async () => {
+    const pendingPost = deferred<Response>()
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+      if (init?.method === 'POST') return pendingPost.promise
+      return Promise.resolve(json({ appeals: [anchoredAppeal()] }))
+    })
+
+    render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    const row = await screen.findByRole('article')
+    fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'covered' } })
+    const reasonInput = within(row).getByLabelText(/Why this answer/i) as HTMLInputElement
+    fireEvent.change(reasonInput, { target: { value: 'Safari focus check.' } })
+    const holdBtn = within(row).getByRole('button', { name: /Hold to record this answer/ }) as HTMLButtonElement
+
+    vi.useFakeTimers({ now: NOW })
+    // macOS/iOS Safari: focus remains on reasonInput during pointerDown on holdBtn
+    reasonInput.focus()
+    expect(document.activeElement).toBe(reasonInput)
+
+    fireEvent.pointerDown(holdBtn, { button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true })
+    await act(async () => { await vi.advanceTimersByTimeAsync(APPEALS_HOLD_MS) })
+    // When POST starts, reasonInput disables -> Safari drops activeElement to document.body
+    expect(reasonInput.disabled).toBe(true)
+    reasonInput.disabled = false
+    reasonInput.blur()
+    reasonInput.disabled = true
+    expect(document.activeElement).toBe(document.body)
+
+    await act(async () => {
+      pendingPost.resolve(json({ detail: 'Card busy.' }, 503))
+      await Promise.resolve()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(row.querySelector('p.refused[role="status"]')?.textContent).toBe('Card busy.')
+    expect(document.activeElement).toBe(holdBtn)
+  })
+
+  it('[R3 P2-4] closes .confirmstep on sibling mount when !ready occurs while sending === true and sending later settles false', async () => {
+    const pendingPost = deferred<Response>()
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+      if (init?.method === 'POST') return pendingPost.promise
+      return Promise.resolve(json({ appeals: [anchoredAppeal()] }))
+    })
+
+    let clearSharedReason!: () => void
+    function DraftMutator() {
+      const [, setReason] = useDraft(`appeal:answer:reason:${APPEAL_1}`)
+      clearSharedReason = () => setReason('')
+      return null
+    }
+    function SharedHost() {
+      const memory = useSeatMemory('t-1|op-1|dean-rivera')
+      return (
+        <main className="console">
+          <Drafts.Provider value={memory}>
+            <DraftMutator />
+            <div data-testid="mount-a"><Appeals seat={SEAT} now={() => NOW.getTime()} /></div>
+            <div data-testid="mount-b"><Appeals seat={SEAT} now={() => NOW.getTime()} /></div>
+          </Drafts.Provider>
+        </main>
+      )
+    }
+
+    render(<SharedHost />)
+    const mountA = screen.getByTestId('mount-a')
+    const mountB = screen.getByTestId('mount-b')
+    const rowA = await within(mountA).findByRole('article')
+    const rowB = await within(mountB).findByRole('article')
+
+    fireEvent.change(within(rowA).getByRole('combobox'), { target: { value: 'covered' } })
+    fireEvent.change(within(rowA).getByLabelText(/Why this answer/i), { target: { value: 'Cross-mount check.' } })
+
+    // Open .confirmstep on Mount A
+    fireEvent.click(within(rowA).getByRole('button', { name: /Hold to record this answer/ }))
+    expect(within(rowA).queryByRole('group', { name: /Confirm:/ })).not.toBeNull()
+
+    // Start POST from Mount B via 900ms pointer hold (sets shared sending=true while Mount A's .confirmstep stays open)
+    vi.useFakeTimers({ now: NOW })
+    const holdBtnB = within(rowB).getByRole('button', { name: /Hold to record this answer/ }) as HTMLButtonElement
+    fireEvent.pointerDown(holdBtnB, { button: 0 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(APPEALS_HOLD_MS) })
+    expect(holdBtnB.disabled).toBe(true)
+    expect(within(rowA).queryByRole('group', { name: /Confirm:/ })).not.toBeNull()
+
+    // While sending === true, shared draft becomes invalid (ready flips false during sending)
+    act(() => { clearSharedReason() })
+    expect(within(rowA).queryByRole('group', { name: /Confirm:/ })).not.toBeNull()
+
+    // Now POST settles with 503 (sending flips false while ready is ALREADY false):
+    // Mount A's .confirmstep MUST close instead of remaining orphaned!
+    await act(async () => {
+      pendingPost.resolve(json({ detail: 'Card busy.' }, 503))
+      await Promise.resolve()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(within(rowA).queryByRole('group', { name: /Confirm:/ })).toBeNull()
   })
 })

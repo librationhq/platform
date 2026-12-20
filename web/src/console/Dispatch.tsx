@@ -239,6 +239,19 @@ const assignmentNamed = (id: string, act: string): Named => ({
  *  fill face, the `.fill small` accountability line naming the human, the
  *  weight-note beside it. One local component so a second dialect of the
  *  hold is impossible on this surface by construction. */
+function isSecondaryPointer(ev: {
+  isPrimary?: boolean
+  isTrusted?: boolean
+  pointerType?: string
+  pointerId?: number
+  nativeEvent?: { isTrusted?: boolean }
+}): boolean {
+  const trusted = ev.isTrusted === true || ev.nativeEvent?.isTrusted === true
+  const isSyntheticDefaultPointer =
+    !trusted && !ev.pointerType && (!ev.pointerId || ev.pointerId === 0)
+  return ev.isPrimary === false && !isSyntheticDefaultPointer
+}
+
 function HoldToSign(
   { ready, draftKey, settleSignal = 0, label, small, weightId, named, onCommit, children }:
   { ready: boolean; draftKey?: string; settleSignal?: number; label: string; small: string
@@ -252,6 +265,8 @@ function HoldToSign(
   const lastSettleSignal = useRef(settleSignal)
   const cancelDrainUntil = useRef(0)
   const settleUntil = useRef(0)
+  const pointerHold = useRef(false)
+  const activePointerId = useRef<number | null>(null)
   readyRef.current = ready
   onCommitRef.current = onCommit
 
@@ -265,8 +280,18 @@ function HoldToSign(
   const stop = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null
+    pointerHold.current = false
+    activePointerId.current = null
     setHolding(false)
   }, [])
+
+  const isOtherPointer = useCallback((ev: { pointerId?: number }) => (
+    timer.current !== null
+    && pointerHold.current
+    && activePointerId.current !== null
+    && typeof ev.pointerId === 'number'
+    && ev.pointerId !== activePointerId.current
+  ), [])
 
   const abortHold = useCallback(() => {
     const wasHolding = timer.current !== null
@@ -295,11 +320,13 @@ function HoldToSign(
     if (!readyRef.current) return
     onCommitRef.current()
   }
-  function start(source: 'pointer' | 'key') {
+  function start(source: 'pointer' | 'key', pointerId: number | null = null) {
     if (!readyRef.current || timer.current !== null) return
     const now = Date.now()
     if (now < cancelDrainUntil.current) return
     if (source === 'pointer' && now < settleUntil.current) return
+    pointerHold.current = source === 'pointer'
+    activePointerId.current = source === 'pointer' ? pointerId : null
     setHolding(true)
     timer.current = setTimeout(commit, HOLD_MS)
   }
@@ -318,12 +345,12 @@ function HoldToSign(
         // an act on the record must not land on a keypress that happens to
         // be where the focus was. Enter is swallowed.
         onPointerDown={(ev) => {
-          if (ev.button !== 0 || ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return
-          start('pointer')
+          if (ev.button !== 0 || ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey || isSecondaryPointer(ev)) return
+          start('pointer', typeof ev.pointerId === 'number' ? ev.pointerId : null)
         }}
-        onPointerUp={abortHold}
-        onPointerLeave={abortHold}
-        onPointerCancel={abortHold}
+        onPointerUp={(ev) => { if (!isOtherPointer(ev)) abortHold() }}
+        onPointerLeave={(ev) => { if (!isOtherPointer(ev)) abortHold() }}
+        onPointerCancel={(ev) => { if (!isOtherPointer(ev)) abortHold() }}
         onContextMenu={abortHold}
         onKeyDown={(ev) => {
           if (ev.key === 'Enter') {

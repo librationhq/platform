@@ -314,6 +314,19 @@ function valid(v: unknown): v is Listing {
 
 /** Shared hold + issue 961 accessible confirm-step ceremony. One `sending` flag
  *  from `useInFlight` disarms both the hold and confirm paths together. */
+function isSecondaryPointer(ev: {
+  isPrimary?: boolean
+  isTrusted?: boolean
+  pointerType?: string
+  pointerId?: number
+  nativeEvent?: { isTrusted?: boolean }
+}): boolean {
+  const trusted = ev.isTrusted === true || ev.nativeEvent?.isTrusted === true
+  const isSyntheticDefaultPointer =
+    !trusted && !ev.pointerType && (!ev.pointerId || ev.pointerId === 0)
+  return ev.isPrimary === false && !isSyntheticDefaultPointer
+}
+
 function HoldToSign({
   ready,
   sending,
@@ -414,11 +427,25 @@ function HoldToSign({
         completedClickUntil.current = 0
       }
     }
+    const onWindowBlur = () => {
+      clearCompletedPointerWatcher()
+      completedClickUntil.current = 0
+    }
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        clearCompletedPointerWatcher()
+        completedClickUntil.current = 0
+      }
+    }
     window.addEventListener('pointerup', onPointerEnd, true)
     window.addEventListener('pointercancel', onPointerEnd, true)
+    window.addEventListener('blur', onWindowBlur)
+    document.addEventListener('visibilitychange', onVisibilityChange)
     completedCleanupRef.current = () => {
       window.removeEventListener('pointerup', onPointerEnd, true)
       window.removeEventListener('pointercancel', onPointerEnd, true)
+      window.removeEventListener('blur', onWindowBlur)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
     }
   }, [clearCompletedPointerWatcher])
 
@@ -459,6 +486,16 @@ function HoldToSign({
     abortHold(canClearCompleted, true)
   }, [abortHold])
   const releasePointer = useCallback(() => abortHold(false, false), [abortHold])
+  const isOtherPointer = useCallback((ev: { pointerId?: number }) => {
+    if (typeof ev.pointerId !== 'number') return false
+    if (timer.current !== null && pointerHold.current) {
+      return activePointerId.current !== null && ev.pointerId !== activePointerId.current
+    }
+    if (completedPointerPendingRelease.current) {
+      return completedPointerId.current !== null && ev.pointerId !== completedPointerId.current
+    }
+    return false
+  }, [])
 
   const focusControlOrRefusal = useCallback(() => {
     const at = document.activeElement
@@ -478,9 +515,9 @@ function HoldToSign({
   useEffect(() => {
     if (!ready) {
       abortHold(false, true)
-      if (!sendingRef.current && !inFlightRef.current) setConfirming(false)
+      if (!sending && !inFlightRef.current) setConfirming(false)
     }
-  }, [ready, abortHold])
+  }, [ready, sending, abortHold])
   useEffect(() => {
     if (sending) stop()
   }, [sending, stop])
@@ -510,7 +547,8 @@ function HoldToSign({
     stop()
     if (!readyRef.current || sendingRef.current || inFlightRef.current) return
     const at = document.activeElement
-    const hadFocus = at === control.current || !at || at === document.body
+    const act = control.current?.closest('.escact')
+    const hadFocus = !at || at === document.body || at === control.current || Boolean(act && act.contains(at))
     if (wasPointer) {
       armCompletedPointerWatcher(pointerId)
     }
@@ -588,12 +626,12 @@ function HoldToSign({
         aria-labelledby={`${named.name} ${named.act}`}
         aria-describedby={describedBy}
         onPointerDown={(ev) => {
-          if (ev.button !== 0 || ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return
+          if (ev.button !== 0 || ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey || isSecondaryPointer(ev)) return
           start(true, typeof ev.pointerId === 'number' ? ev.pointerId : null)
         }}
-        onPointerUp={releasePointer}
-        onPointerLeave={cancelLeave}
-        onPointerCancel={cancelInterrupt}
+        onPointerUp={(ev) => { if (!isOtherPointer(ev)) releasePointer() }}
+        onPointerLeave={(ev) => { if (!isOtherPointer(ev)) cancelLeave() }}
+        onPointerCancel={(ev) => { if (!isOtherPointer(ev)) cancelInterrupt() }}
         onContextMenu={cancelInterrupt}
         onClick={(ev) => {
           if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return
