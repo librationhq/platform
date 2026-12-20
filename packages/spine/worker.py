@@ -1128,10 +1128,31 @@ def _pending_items(conn, *, tenant_id: str) -> list[str]:
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
-            "SELECT outbox_id FROM spine.outbox WHERE tenant_id = %s "
-            "AND state = 'pending' AND side_effect_type = 'notice.dispatch' "
-            "ORDER BY created_at, outbox_id", (tenant_id,))
+            "SELECT o.outbox_id FROM spine.outbox o "
+            "LEFT JOIN spine.notices n ON n.tenant_id = o.tenant_id "
+            f"  AND n.notice_id = {_ARM_OUTBOX_NOTICE_UUID} "
+            "WHERE o.tenant_id = %s "
+            "AND o.state = 'pending' AND o.side_effect_type = 'notice.dispatch' "
+            "ORDER BY COALESCE(n.harm_correction, false) DESC, "
+            "o.created_at, o.outbox_id", (tenant_id,))
         return [str(o) for (o,) in cur.fetchall()]
+
+
+def _has_due_queued(conn, *, tenant_id: str, send_clock: datetime) -> bool:
+    """True iff this tenant already carries at least one due `queued` row on a
+    live (`dispatching`/`notice_active`) notice at `send_clock` (#945)."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT EXISTS (SELECT 1 FROM spine.delivery_projections d "
+            "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
+            "  AND n.notice_id = d.notice_id "
+            "WHERE d.tenant_id = %s AND d.state = 'queued' "
+            "  AND (d.deferred_until IS NULL OR d.deferred_until <= %s) "
+            "  AND n.state IN ('dispatching', 'notice_active'))",
+            (tenant_id, send_clock))
+        row = cur.fetchone()
+        return row is not None and row[0] is True
 
 
 def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
@@ -1245,6 +1266,27 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
             oid for oid in _pending_items(conn, tenant_id=tenant_id)
             if oid.lower() not in suppressed_dup_ids
         ]
+    # #945: when the beat runs under a per-beat send budget and older due
+    # `queued` rows are already waiting (e.g. a prior beat's over-budget tail
+    # or a lifted hold), release those older rows FIRST — prioritized by
+    # harm_correction, high-need, and oldest due — so a continuous stream of
+    # newly approved notices can never starve an older notice's tail.
+    released_early = False
+    if budget is not None and _has_due_queued(conn, tenant_id=tenant_id,
+                                              send_clock=send_clock):
+        try:
+            released = release_deferred(conn, tenant_id=tenant_id,
+                                        adapter=adapter,
+                                        email_adapter=email_adapter,
+                                        send_clock=send_clock, budget=budget)
+        except NotFictional:
+            return _enclosure_stop()
+        for entry in released:
+            if "words_refused" in entry:
+                unsendable.setdefault(entry["notice_id"], entry["words_refused"])
+            elif "epoch_refused" in entry:
+                epoch_refused.add(entry["notice_id"])
+        released_early = True
     for outbox_id in pending_ids:
         # THE BUDGET (#502): an item not begun once the beat's budget is
         # spent stays `pending`, and the next beat's fence re-validates it.
@@ -1327,12 +1369,17 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     # In this worker it is also the only door to a CASCADING notice's
     # email leg: `run_send` mints it held behind SMS, and this drives it
     # once due.
-    try:
-        released = release_deferred(conn, tenant_id=tenant_id, adapter=adapter,
-                                    email_adapter=email_adapter,
-                                    send_clock=send_clock, budget=budget)
-    except NotFictional:
-        return _enclosure_stop()
+    if not released_early or (isinstance(reconciled, dict)
+                              and reconciled.get("resent")):
+        try:
+            more_released = release_deferred(conn, tenant_id=tenant_id,
+                                             adapter=adapter,
+                                             email_adapter=email_adapter,
+                                             send_clock=send_clock,
+                                             budget=budget)
+        except NotFictional:
+            return _enclosure_stop()
+        released = (released + more_released) if released_early else more_released
     # THE RIDE-BACK ASK'S SEND (2026-09-30; plan v3 §1.5c), after the
     # notices and in its own catch: at most `RATIFIED_PER_BEAT` approved
     # asks, each isolated, reported under `ride_back` only when non-zero.

@@ -774,6 +774,40 @@ def _signed_audience(cur, *, tenant_id, traces):
     return signed_people, members, withdrawn
 
 
+def _high_need_members(cur, *, tenant_id: str, traces) -> frozenset[str]:
+    """The `high_need` members of a notice, resolved from its sealed traces
+    through the guarded mirror (#945, Ruling 202: high-need people are driven
+    ahead of ordinary rows inside a notice's fan-out). Runs zero SQL when no
+    trace carries `high_need: true`."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    refs: list[str] = []
+    seen: set[str] = set()
+    for trace in (traces or ()):
+        if not isinstance(trace, dict) or trace.get("high_need") is not True:
+            continue
+        for raw in (trace.get("reason_refs") or ()):
+            if type(raw) is not str:
+                continue
+            try:
+                canon = _canonical_uuid(raw, label="reason_ref")
+            except ValueError:
+                continue
+            if canon not in seen:
+                seen.add(canon)
+                refs.append(canon)
+    if not refs:
+        return frozenset()
+    refs.sort()
+    cur.execute(
+        "SELECT DISTINCT member_ref FROM spine.memberships "
+        "WHERE tenant_id = %s AND membership_id = ANY(%s::uuid[]) "
+        "UNION "
+        "SELECT DISTINCT member_ref FROM spine.declared_dependencies "
+        "WHERE tenant_id = %s AND dep_id = ANY(%s::uuid[])",
+        (tenant_id, refs, tenant_id, refs))
+    return frozenset(m for (m,) in cur.fetchall())
+
+
 def _declared_wires(adapters) -> dict:
     """`{channel: wire}` for every seam on a pass — or the refusal, by
     name, of a seam that cannot say which wire it is.
@@ -817,6 +851,11 @@ NOT_ATTEMPTED_BOUND = timedelta(minutes=10)
 #: The fixed words such a row is failed with. No value is ever in them.
 NOT_ATTEMPTED_PAST_BOUND = ("not attempted: the provider could not be reached "
                             "for longer than the bound")
+#: The fixed words a due row passed over by the beat's send budget past
+#: `NOT_ATTEMPTED_BOUND` is failed with (#945). No value is ever in them.
+NOT_ATTEMPTED_BUDGET_PAST_BOUND = (
+    "not attempted: the send budget did not reach this row within the bound"
+)
 
 
 #: THE REFUSAL A ROW'S TURN EARNS when its notice has ended, or its own expiry
@@ -1843,6 +1882,20 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                         "ORDER BY recipient_ref, channel",
                         (tenant_id, notice_id, send_clock))
             queued = cur.fetchall()
+        # #945 (Ruling 202: "high-need and harmed people are never held"):
+        # drive `high_need` recipients first within a notice, then oldest-due
+        # (`COALESCE(deferred_until, created_at)`), with `(recipient_ref,
+        # channel)` as the deterministic tiebreak.
+        if len(queued) > 1:
+            high_need_members = _high_need_members(
+                cur, tenant_id=tenant_id, traces=traces)
+            queued.sort(key=lambda r: (
+                0 if r[1] in high_need_members else 1,
+                r[5] is None,
+                r[5] if r[5] is not None else send_clock,
+                r[1],
+                r[4],
+            ))
         # arc 5b: the WITHDRAWN set, re-derived from the sealed traces the
         # signed artifact names (read at the head, `_signed_head`).
         _, _, withdrawn = _signed_audience(cur, tenant_id=tenant_id,
@@ -1947,6 +2000,29 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
         # spent (or a stop is asked), the rest stay `queued`, counted, for
         # the next beat; nothing is failed for waiting its turn.
         if budget is not None and budget.spent():
+            stopped_fn = getattr(budget, "stopped", None)
+            is_stopped = callable(stopped_fn) and bool(stopped_fn())
+            if (not is_stopped and due_since is not None
+                    and due_since + NOT_ATTEMPTED_BOUND <= send_clock):
+                # #945: a due row passed over by the beat's time budget past
+                # `NOT_ATTEMPTED_BOUND` must not stay `queued` forever without
+                # a human. Never open a wire; enforce enclosure (#2299) and
+                # notice turn (#483 H4), then fail by the schema's edges so
+                # `last_inch` opens a restore-reach task on this beat. A
+                # stopping worker (`is_stopped`, F9) still moves no further row.
+                if fictional_only:
+                    _enclosure(conn, tenant_id=tenant_id, adapters=adapters)
+                _turn_is_open(conn, tenant_id=tenant_id, notice_id=notice_id)
+                _move(conn, tenant_id=tenant_id, card_id=card_id,
+                      delivery_id=delivery_id, expect="queued", to="sending",
+                      notice_id=notice_id, send_clock=send_clock,
+                      fictional_only=fictional_only, **said)
+                counts["failed"] += 1
+                _move(conn, tenant_id=tenant_id, card_id=card_id,
+                      delivery_id=delivery_id, expect="sending", to="failed",
+                      detail=NOT_ATTEMPTED_BUDGET_PAST_BOUND,
+                      notice_id=notice_id, send_clock=send_clock, **said)
+                continue
             counts["over_budget"] = counts.get("over_budget", 0) + 1
             continue
         # **ONE TRANSITION, BOTH OBLIGATIONS (#483 with #502).** The row's
@@ -2325,24 +2401,30 @@ def release_deferred(conn, *, tenant_id: str, adapter,
             # a notice that activates between the scan and the drive cannot
             # strand its own rows a second time.
             cur.execute(
-                # NULL genuinely means DUE NOW this time. `24482a8` claimed
-                # this cure and deleted a REDUNDANT clause while
-                # `deferred_until <= now()` — which NULL fails — sat one line
-                # below; the RED-first witness this cure lacked now exists
-                # and went red against that tree. Ordered by OLDEST DUE
-                # FIRST (not by uuid): the longest-waiting notice releases
-                # first, and the order is a fact a witness can arrange
-                # rather than a die roll.
+                # NULL genuinely means DUE NOW (since `created_at`). #945:
+                # order waiting notices by `harm_correction` first (Ruling
+                # 202), then notices with active declared-dependency
+                # (high-need) waiting rows, then OLDEST DUE FIRST
+                # (`min(COALESCE(deferred_until, created_at))`, never
+                # `min(deferred_until) NULLS FIRST` which sorted over-budget
+                # tails by random UUID), with `d.notice_id` as the
+                # deterministic tiebreak.
                 "SELECT d.notice_id, n.card_id, "
-                "       min(d.deferred_until) AS due_since "
+                "       min(COALESCE(d.deferred_until, d.created_at)) AS due_since "
                 "FROM spine.delivery_projections d "
                 "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
                 "  AND n.notice_id = d.notice_id "
+                "LEFT JOIN spine.declared_dependencies dd "
+                "  ON dd.tenant_id = d.tenant_id "
+                "  AND dd.member_ref = d.recipient_ref "
+                "  AND dd.revoked_at IS NULL "
                 "WHERE d.tenant_id = %s AND d.state = 'queued' "
                 "  AND (d.deferred_until IS NULL OR d.deferred_until <= %s) "
                 "  AND n.state IN ('dispatching','notice_active') "
-                "GROUP BY d.notice_id, n.card_id "
-                "ORDER BY due_since ASC NULLS FIRST, d.notice_id",
+                "GROUP BY d.notice_id, n.card_id, n.harm_correction "
+                "ORDER BY n.harm_correction DESC, "
+                "         bool_or(dd.dep_id IS NOT NULL) DESC, "
+                "         due_since ASC, d.notice_id",
                 (tenant_id, send_clock))
             due = [(n, c) for n, c, _ in cur.fetchall()]
     if canon_single_dc is not None:
@@ -3275,6 +3357,7 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
             ref = lookup(client_ref=str(delivery_id)) if lookup else None
         except Exception:  # noqa: BLE001 — a dead list is X-13's degraded source
             ref = None
+        reconciled_row = False
         try:
             if ref:
                 # #483: ~~an accept puts the row AT the bar, which an
@@ -3287,27 +3370,53 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
                 # lands wholly before that end or wholly after it and the
                 # record's order is the lock's order; only the carrier's
                 # report (`record_dlr`) puts an SMS row AT the bar.
-                _move(conn, tenant_id=tenant_id, card_id=str(card_id),
-                      delivery_id=delivery_id, expect="outcome_ambiguous",
-                      to=_ACCEPT_STATE[channel], provider_ref=ref,
-                      detail="reconciled: the provider's message list holds "
-                             "this send", wire=wires[channel], channel=channel,
-                      send_clock=now, notice_id=str(notice_id),
-                      fictional_only=fictional_only)
-                counts["reconciled"] += 1
-            elif since > retry_cutoff:
-                counts["waiting"] += 1
-            elif attempts > RESENDS_ON_AMBIGUITY:
-                counts["exhausted"] += 1
-            else:
-                # resent / raced / ended — decided INSIDE the resend's own
-                # transaction, never from this loop's earlier read (B1, A8).
-                counts[_resend_on_ambiguity(
-                    conn, tenant_id=tenant_id, card_id=str(card_id),
-                    notice_id=str(notice_id), delivery_id=delivery_id,
-                    channel=channel, read_attempts=attempts,
-                    read_since=since, send_clock=now,
-                    fictional_only=fictional_only)] += 1
+                target = _ACCEPT_STATE[channel]
+                try:
+                    _move(conn, tenant_id=tenant_id, card_id=str(card_id),
+                          delivery_id=delivery_id, expect="outcome_ambiguous",
+                          to=target, provider_ref=ref,
+                          detail="reconciled: the provider's message list holds "
+                                 "this send", wire=wires[channel],
+                          channel=channel, send_clock=now,
+                          notice_id=str(notice_id),
+                          fictional_only=fictional_only)
+                    counts["reconciled"] += 1
+                    reconciled_row = True
+                except RaiseException as exc:
+                    if not _is_mixed_deploy_reconcile_edge_refusal(
+                        exc, delivery_id=delivery_id, target=target,
+                    ):
+                        raise
+                    # #891: code and migration out of step (0130 vs 0144) —
+                    # `delivery_moves_are_lawful()` refuses
+                    # `outcome_ambiguous → <target>`, so reconcile cannot land
+                    # on this channel's accept rung without fabricating a
+                    # higher rung (ruling 161). Treat the refused reconcile
+                    # edge as unavailable reconcile evidence and fall through
+                    # down the lawful B-14 window / single-resend /
+                    # `outcome_unknown` road (lawful on both 0130 and 0144).
+                    _LOG.warning(
+                        "reconcile: schema refused %s edge "
+                        "outcome_ambiguous -> %s for delivery %s "
+                        "(mixed deploy 0130/0144); falling through to "
+                        "reconciliation window: %s",
+                        channel, target, delivery_id,
+                        exc.diag.message_primary,
+                    )
+            if not reconciled_row:
+                if since > retry_cutoff:
+                    counts["waiting"] += 1
+                elif attempts > RESENDS_ON_AMBIGUITY:
+                    counts["exhausted"] += 1
+                else:
+                    # resent / raced / ended — decided INSIDE the resend's own
+                    # transaction, never from this loop's earlier read (B1, A8).
+                    counts[_resend_on_ambiguity(
+                        conn, tenant_id=tenant_id, card_id=str(card_id),
+                        notice_id=str(notice_id), delivery_id=delivery_id,
+                        channel=channel, read_attempts=attempts,
+                        read_since=since, send_clock=now,
+                        fictional_only=fictional_only)] += 1
         except EpochStale:
             counts["raced"] += 1
         except (CheckViolation, RaiseException) as exc:
@@ -3357,6 +3466,41 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
 #: That was true of those two RAISEs as written, never of plpgsql:
 #: `RAISE … USING CONSTRAINT` sets it, as 0130's own seal guard did.)
 _RESEND_GUARDS = ("delivery_resend_is_live", "delivery_resend_is_once")
+
+_HONEST_STATE_NO_EDGE_PREFIX = "may not move outcome_ambiguous \u2192 "
+_HONEST_STATE_NO_EDGE_REASON = (
+    ": the honest-state machine has no such edge \u2014 "
+    "a record that walked it would be dressing one fact as another"
+)
+
+
+def _is_mixed_deploy_reconcile_edge_refusal(
+    exc: RaiseException, *, delivery_id, target: str,
+) -> bool:
+    """True iff `exc` is `delivery_moves_are_lawful()` refusing the reconcile
+    edge `outcome_ambiguous → <target>` under a mixed 0130/0144 deploy (#891):
+    exact `RaiseException` with no constraint name and the trigger's exact
+    primary message for this delivery row and accept rung (`dispatched` or
+    `gateway_accepted`). Never matches `receipt_ref` immutability, foreign
+    triggers, or named resend guards."""
+    if target not in _ACCEPT_STAMPED:
+        return False
+    diag = getattr(exc, "diag", None)
+    if diag is None or getattr(diag, "constraint_name", None) is not None:
+        return False
+    primary = getattr(diag, "message_primary", None)
+    if type(primary) is not str:
+        return False
+    try:
+        canon_delivery = require_canonical_uuid(delivery_id, field="delivery_id")
+    except ValueError:
+        return False
+    expected = (
+        f"delivery {canon_delivery} "
+        f"{_HONEST_STATE_NO_EDGE_PREFIX}{target}"
+        f"{_HONEST_STATE_NO_EDGE_REASON}"
+    )
+    return primary == expected
 
 
 def _resend_on_ambiguity(conn, *, tenant_id, card_id, notice_id, delivery_id,

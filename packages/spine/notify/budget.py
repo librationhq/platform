@@ -51,7 +51,14 @@ class SendBudget:
         per beat, which times each page try's wire calls on it and never asks `spent()`."""
         return self._clock
 
+    def stopped(self) -> bool:
+        """True when the worker's stop flag (`stop()`) fired (#945): distinct
+        from time exhaustion so a stopping worker moves no further row (F9)
+        while a live worker whose time budget was spent elsewhere may still
+        fail rows already past `NOT_ATTEMPTED_BOUND` without opening a wire."""
+        return self._stop is not None and bool(self._stop())
+
     def spent(self) -> bool:
-        if self._stop is not None and self._stop():
+        if self.stopped():
             return True
         return self._clock() - self._started >= self._seconds
