@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { hasVisibleCharacter } from './reason'
 import {
@@ -53,14 +53,21 @@ type Seat = { handle: string; display_name?: string }
  *  decoration, so reduced motion does not touch it. */
 export const HOLD_MS = 900
 
-/** Bounded compatibility-click suppression and cancelled-hold drain window
- *  (issues 3671 / 563). Tracked via timestamps (`Date.now()`), never
- *  `setTimeout`, so the only timer in this file stays the drawn `HOLD_MS`
- *  deliberation clock. */
+/** Bounded compatibility-click suppression, cancelled-hold drain, and
+ *  confirm-step pointer settle window (issues 3671 / 563). Tracked via
+ *  timestamps (`Date.now()`), never `setTimeout`, so the only timer in this
+ *  file stays the drawn `HOLD_MS` deliberation clock. */
 const COMPAT_CLICK_WINDOW_MS = 450
 /** Pointer-hold duration past which an early release is treated as an aborted
  *  hold (arming the cancel drain) rather than a deliberate slow tap (Issue 961). */
 const EARLY_RELEASE_MIN_MS = 450
+/** Radius within which a repeated tap at the opening point is treated as the
+ *  same contact spot across focus-scroll / touch fuzzing (Hazard 1). */
+const SAME_POINT_RADIUS_PX = 24
+/** Minimum deliberate pointer travel after a reflow to clear stale aim (Hazard 2). */
+const REAIM_MOVE_PX = 8
+
+type Point = { x: number; y: number }
 
 type PointerLike = {
   target?: EventTarget | null
@@ -69,6 +76,21 @@ type PointerLike = {
   pointerId?: number
   isPrimary?: boolean
   isTrusted?: boolean
+  clientX?: number
+  clientY?: number
+}
+
+function readEventPoint(ev: { clientX?: number; clientY?: number }): Point | null {
+  if (typeof ev.clientX === 'number' && typeof ev.clientY === 'number'
+      && (ev.clientX !== 0 || ev.clientY !== 0)) {
+    return { x: ev.clientX, y: ev.clientY }
+  }
+  return null
+}
+
+function isWithinRadius(a: Point | null, b: Point | null, radiusPx: number): boolean {
+  if (!a || !b) return false
+  return Math.hypot(a.x - b.x, a.y - b.y) <= radiusPx
 }
 
 function isSyntheticDefaultPointer(ev: PointerLike): boolean {
@@ -184,8 +206,9 @@ function HoldToSign(
     weight,
     records,
     named,
-    onAttempt,
     onActiveChange,
+    onDismiss,
+    siblingDismissSeq = 0,
     onCommit,
   }: {
     ready: boolean
@@ -197,8 +220,9 @@ function HoldToSign(
     weight: string
     records?: string
     named: Named
-    onAttempt?: () => void
     onActiveChange?: (active: boolean) => void
+    onDismiss?: () => void
+    siblingDismissSeq?: number
     onCommit: () => Promise<boolean | void> | void
   },
 ) {
@@ -218,14 +242,15 @@ function HoldToSign(
   sendingRef.current = busy
   const blockedRef = useRef(blocked)
   blockedRef.current = blocked
-  const onAttemptRef = useRef(onAttempt)
-  onAttemptRef.current = onAttempt
   const onActiveChangeRef = useRef(onActiveChange)
   onActiveChangeRef.current = onActiveChange
+  const onDismissRef = useRef(onDismiss)
+  onDismissRef.current = onDismiss
   const onCommitRef = useRef(onCommit)
   onCommitRef.current = onCommit
   const lastActiveRef = useRef(false)
   const lastDraft = useRef(draftKey)
+  const lastSiblingDismissSeq = useRef(siblingDismissSeq)
   const prevBusyRef = useRef(busy)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const holdSource = useRef<'pointer' | 'key' | null>(null)
@@ -238,7 +263,27 @@ function HoldToSign(
   const cancelDrainUntil = useRef(0)
   const control = useRef<HTMLButtonElement | null>(null)
   const stepRef = useRef<HTMLDivElement | null>(null)
+  const confirmBtnRef = useRef<HTMLButtonElement | null>(null)
+  const cancelBtnRef = useRef<HTMLButtonElement | null>(null)
   const returnFocus = useRef(false)
+  const lastHoldPointerPointRef = useRef<Point | null>(null)
+  const openTapPointRef = useRef<Point | null>(null)
+  const confirmReadyAtRef = useRef(0)
+  const lastAimPointRef = useRef<Point | null>(null)
+  const reflowStaleAimRef = useRef(false)
+  const reflowAimPointRef = useRef<Point | null>(null)
+  const confirmPointerDownInProgressRef = useRef(false)
+  const confirmPointerActRef = useRef<{ at: number; point: Point | null; blocked: boolean } | null>(null)
+
+  const resetConfirmGuards = useCallback(() => {
+    openTapPointRef.current = null
+    confirmReadyAtRef.current = 0
+    lastAimPointRef.current = null
+    reflowStaleAimRef.current = false
+    reflowAimPointRef.current = null
+    confirmPointerDownInProgressRef.current = false
+    confirmPointerActRef.current = null
+  }, [])
 
   const emitActive = useCallback((next: boolean) => {
     if (lastActiveRef.current === next) return
@@ -284,9 +329,11 @@ function HoldToSign(
    *  control; focus that left the step stays where she put it. */
   const close = useCallback((dismissed: boolean) => {
     confirmingRef.current = false
+    resetConfirmGuards()
     if (mountedRef.current) setConfirming(false)
     emitActive(holdingRef.current || inFlight.current)
     if (dismissed) {
+      onDismissRef.current?.()
       if (control.current && !control.current.disabled && readyRef.current && !sendingRef.current) {
         returnFocus.current = false
         focusControl(control.current)
@@ -296,7 +343,26 @@ function HoldToSign(
     } else {
       returnFocus.current = false
     }
-  }, [emitActive])
+  }, [emitActive, resetConfirmGuards])
+
+  const handleActivePointerHoldEnd = useCallback((ev: PointerLike, isCancel: boolean): boolean => {
+    if (timer.current === null || holdSource.current !== 'pointer') return false
+    if (!matchesTrackedPointer(activePointerId.current, ev, isCancel)) return false
+    const onButton = ev.target instanceof Node && control.current?.contains(ev.target) === true
+    const elapsed = Date.now() - holdStartedAt.current
+    if (onButton && !isCancel) {
+      const pt = readEventPoint(ev)
+      if (pt) lastHoldPointerPointRef.current = pt
+    }
+    clearTimer()
+    if (isCancel || !onButton || elapsed >= EARLY_RELEASE_MIN_MS) {
+      completedPointerPendingRelease.current = false
+      suppressSingleClickUntil.current = 0
+      cancelDrainUntil.current = Date.now() + COMPAT_CLICK_WINDOW_MS
+    }
+    emitActive(confirmingRef.current || inFlight.current)
+    return true
+  }, [clearTimer, emitActive])
 
   const handleCompletedPointerEnd = useCallback((ev: PointerLike, isCancel: boolean) => {
     if (!completedPointerPendingRelease.current) return
@@ -325,17 +391,26 @@ function HoldToSign(
     if (!matchesTrackedPointer(blockedPointerId.current, ev, isCancel)) return
     blockedPointerActive.current = false
     blockedPointerId.current = null
-    if (blockedRef.current || isCancel) {
-      // Pointer released while control was still blocked (or cancelled): no
-      // stray click can land on the control, so clear the blocked-pointer drain
-      // immediately and let an ensuing post-Cancel click succeed on first try.
+    if (isCancel) {
+      // Cancelled touch emits no compat click: clear the blocked-pointer drain.
       cancelDrainUntil.current = 0
     } else {
-      // Competing step closed mid-touch (reflow touch-through): keep the drain
-      // armed for <= 450ms against the trailing compat click.
+      // Keep the drain armed across real touch order
+      // pointerdown -> pointerup -> blur -> click so a trailing compat click
+      // cannot open this control after blur unblocks it; an explicit sibling
+      // Cancel/Escape clears this drain via `siblingDismissSeq`, and a fresh
+      // pointerdown on the enabled button clears it immediately in `start()`.
       cancelDrainUntil.current = Date.now() + COMPAT_CLICK_WINDOW_MS
     }
   }, [])
+
+  useLayoutEffect(() => {
+    if (lastSiblingDismissSeq.current === siblingDismissSeq) return
+    lastSiblingDismissSeq.current = siblingDismissSeq
+    if (!blockedPointerActive.current) {
+      cancelDrainUntil.current = 0
+    }
+  }, [siblingDismissSeq])
 
   useEffect(() => {
     mountedRef.current = true
@@ -353,27 +428,62 @@ function HoldToSign(
       completedPointerPendingRelease.current = false
       suppressSingleClickUntil.current = 0
       cancelDrainUntil.current = 0
+      lastHoldPointerPointRef.current = null
+      resetConfirmGuards()
       emitActive(false)
     }
-  }, [emitActive])
+  }, [emitActive, resetConfirmGuards])
 
   useEffect(() => {
     if (typeof window === 'undefined') return
     const onWinPointerUp = (ev: PointerEvent) => {
+      confirmPointerDownInProgressRef.current = false
+      if (!(ev.target instanceof Node && confirmBtnRef.current?.contains(ev.target))) {
+        confirmPointerActRef.current = null
+      }
+      if (handleActivePointerHoldEnd(ev, false)) return
       handleCompletedPointerEnd(ev, false)
       handleBlockedPointerEnd(ev, false)
     }
     const onWinPointerCancel = (ev: PointerEvent) => {
+      confirmPointerDownInProgressRef.current = false
+      confirmPointerActRef.current = null
+      if (handleActivePointerHoldEnd(ev, true)) return
       handleCompletedPointerEnd(ev, true)
       handleBlockedPointerEnd(ev, true)
     }
-    window.addEventListener('pointerup', onWinPointerUp)
-    window.addEventListener('pointercancel', onWinPointerCancel)
-    return () => {
-      window.removeEventListener('pointerup', onWinPointerUp)
-      window.removeEventListener('pointercancel', onWinPointerCancel)
+    const onWinMouseUp = () => {
+      confirmPointerDownInProgressRef.current = false
     }
-  }, [handleCompletedPointerEnd, handleBlockedPointerEnd])
+    const onWinBlur = () => {
+      confirmPointerDownInProgressRef.current = false
+      confirmPointerActRef.current = null
+      if (timer.current !== null) cancelHold(true)
+    }
+    const onVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        confirmPointerDownInProgressRef.current = false
+        confirmPointerActRef.current = null
+        if (timer.current !== null) cancelHold(true)
+      }
+    }
+    window.addEventListener('pointerup', onWinPointerUp, { capture: true })
+    window.addEventListener('pointercancel', onWinPointerCancel, { capture: true })
+    window.addEventListener('mouseup', onWinMouseUp)
+    window.addEventListener('blur', onWinBlur)
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange)
+    }
+    return () => {
+      window.removeEventListener('pointerup', onWinPointerUp, { capture: true })
+      window.removeEventListener('pointercancel', onWinPointerCancel, { capture: true })
+      window.removeEventListener('mouseup', onWinMouseUp)
+      window.removeEventListener('blur', onWinBlur)
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange)
+      }
+    }
+  }, [handleActivePointerHoldEnd, handleCompletedPointerEnd, handleBlockedPointerEnd, cancelHold])
 
   useEffect(() => {
     if (!ready) {
@@ -412,7 +522,77 @@ function HoldToSign(
     }
   }, [draftKey, cancelHold, close])
 
-  useEffect(() => { if (confirming) stepRef.current?.focus() }, [confirming])
+  useEffect(() => {
+    if (!confirming) return
+    stepRef.current?.focus()
+    if (typeof window === 'undefined') return
+    const onViewportShift = (isResize: boolean) => {
+      confirmReadyAtRef.current = Date.now() + COMPAT_CLICK_WINDOW_MS
+      const cancelFocused = cancelBtnRef.current !== null
+        && document.activeElement === cancelBtnRef.current
+      if (isResize || cancelFocused) {
+        reflowStaleAimRef.current = true
+        reflowAimPointRef.current = lastAimPointRef.current
+      }
+    }
+    const onScroll = () => onViewportShift(false)
+    const onResize = () => onViewportShift(true)
+    const onWinPointerMove = (ev: PointerEvent) => {
+      if (isSecondaryPointer(ev)) return
+      const pt = readEventPoint(ev)
+      if (!pt) return
+      lastAimPointRef.current = pt
+      if (openTapPointRef.current
+          && !isWithinRadius(pt, openTapPointRef.current, SAME_POINT_RADIUS_PX)) {
+        openTapPointRef.current = null
+      }
+      if (reflowStaleAimRef.current) {
+        if (reflowAimPointRef.current) {
+          if (!isWithinRadius(pt, reflowAimPointRef.current, REAIM_MOVE_PX)) {
+            reflowStaleAimRef.current = false
+            reflowAimPointRef.current = null
+          }
+        } else if (ev.pointerType !== 'touch') {
+          reflowStaleAimRef.current = false
+        }
+      }
+    }
+    window.addEventListener('scroll', onScroll, { capture: true, passive: true })
+    window.addEventListener('resize', onResize, { passive: true })
+    window.addEventListener('pointermove', onWinPointerMove, { passive: true })
+    const vv = window.visualViewport
+    vv?.addEventListener('scroll', onScroll, { passive: true })
+    vv?.addEventListener('resize', onResize, { passive: true })
+    let ro: ResizeObserver | null = null
+    if (typeof ResizeObserver === 'function' && stepRef.current) {
+      let prevW: number | null = null
+      let prevH: number | null = null
+      ro = new ResizeObserver((entries) => {
+        const entry = entries[entries.length - 1]
+        if (!entry) return
+        const { width, height } = entry.contentRect
+        if (prevW === null || prevH === null) {
+          prevW = width
+          prevH = height
+          return
+        }
+        if (Math.abs(width - prevW) > 1 || Math.abs(height - prevH) > 1) {
+          prevW = width
+          prevH = height
+          onViewportShift(true)
+        }
+      })
+      ro.observe(stepRef.current)
+    }
+    return () => {
+      window.removeEventListener('scroll', onScroll, { capture: true })
+      window.removeEventListener('resize', onResize)
+      window.removeEventListener('pointermove', onWinPointerMove)
+      vv?.removeEventListener('scroll', onScroll)
+      vv?.removeEventListener('resize', onResize)
+      ro?.disconnect()
+    }
+  }, [confirming])
   // Clear any deferred focus return when sending ends with the control still
   // disarmed (e.g. an accepted act emptied <select>), when the chosen input
   // changes, or when the operator has already moved focus elsewhere
@@ -495,7 +675,9 @@ function HoldToSign(
     blockedPointerId.current = null
     suppressSingleClickUntil.current = 0
     cancelDrainUntil.current = 0
-    onAttemptRef.current?.()
+    // Never collapse the refusal banner on pointerdown/start(), openStep(), or
+    // cancelled presses: shrinking the banner above the row shifts Answer and
+    // Pass upward directly under the operator's aim (Hazard 3 / issue 563).
     holdSource.current = source
     activePointerId.current = source === 'pointer' ? pointerId : null
     holdStartedAt.current = Date.now()
@@ -505,7 +687,7 @@ function HoldToSign(
     timer.current = setTimeout(commit, HOLD_MS)
   }
 
-  function openStep() {
+  function openStep(openPoint: Point | null = null) {
     if (!readyRef.current || confirmingRef.current || inFlight.current || sendingRef.current) return
     clearTimer()
     completedPointerPendingRelease.current = false
@@ -513,10 +695,36 @@ function HoldToSign(
     blockedPointerId.current = null
     suppressSingleClickUntil.current = 0
     cancelDrainUntil.current = 0
-    onAttemptRef.current?.()
+    resetConfirmGuards()
+    openTapPointRef.current = openPoint
+    confirmReadyAtRef.current = Date.now() + COMPAT_CLICK_WINDOW_MS
     confirmingRef.current = true
     setConfirming(true)
     emitActive(true)
+  }
+
+  function noteConfirmPointerDown(
+    ev: PointerLike & { preventDefault: () => void },
+    fromMouse: boolean,
+  ) {
+    if (fromMouse) {
+      if (typeof ev.button === 'number' && ev.button !== 0) return
+    } else if (isNonPrimaryPointer(ev)) {
+      return
+    }
+    const now = Date.now()
+    if (fromMouse && confirmPointerActRef.current
+        && now - confirmPointerActRef.current.at <= 50) {
+      if (confirmPointerActRef.current.blocked) ev.preventDefault()
+      return
+    }
+    const point = readEventPoint(ev)
+    const blocked = now < confirmReadyAtRef.current
+      || isWithinRadius(point, openTapPointRef.current, SAME_POINT_RADIUS_PX)
+      || reflowStaleAimRef.current
+    confirmPointerDownInProgressRef.current = true
+    confirmPointerActRef.current = { at: now, point, blocked }
+    if (blocked) ev.preventDefault()
   }
 
   async function confirm() {
@@ -553,23 +761,13 @@ function HoldToSign(
       aria-describedby={named.description ? `${named.description} ${weightId}` : weightId}
       onPointerDown={(ev) => {
         if (isNonPrimaryPointer(ev)) return
+        lastHoldPointerPointRef.current = readEventPoint(ev)
         start('pointer', typeof ev.pointerId === 'number' ? ev.pointerId : null)
       }}
       onPointerUp={(ev) => {
-        if (timer.current !== null) {
-          if (holdSource.current !== 'pointer') return
-          if (!matchesTrackedPointer(activePointerId.current, ev, false)) return
-          const elapsed = Date.now() - holdStartedAt.current
-          clearTimer()
-          if (elapsed >= EARLY_RELEASE_MIN_MS) {
-            completedPointerPendingRelease.current = false
-            suppressSingleClickUntil.current = 0
-            cancelDrainUntil.current = Date.now() + COMPAT_CLICK_WINDOW_MS
-          }
-          emitActive(confirmingRef.current || inFlight.current)
-          return
-        }
+        if (handleActivePointerHoldEnd(ev, false)) return
         handleCompletedPointerEnd(ev, false)
+        handleBlockedPointerEnd(ev, false)
       }}
       onPointerLeave={(ev) => {
         if (timer.current !== null) {
@@ -594,8 +792,10 @@ function HoldToSign(
         cancelHold(false)
       }}
       onContextMenu={() => { cancelHold(true) }}
-      onClick={() => {
+      onClick={(ev) => {
         const now = Date.now()
+        const openPoint = readEventPoint(ev) || lastHoldPointerPointRef.current
+        lastHoldPointerPointRef.current = null
         completedPointerPendingRelease.current = false
         activePointerId.current = null
         if (now < cancelDrainUntil.current) return
@@ -605,23 +805,25 @@ function HoldToSign(
         }
         suppressSingleClickUntil.current = 0
         cancelDrainUntil.current = 0
-        openStep()
+        openStep(openPoint)
       }}
       onKeyDown={(ev) => {
         if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return
         if (ev.key === 'Enter') {
           ev.preventDefault()
-          if (!ev.repeat) openStep()
+          lastHoldPointerPointRef.current = null
+          if (!ev.repeat) openStep(null)
         }
-        if (ev.key === ' ' && !ev.repeat) { ev.preventDefault(); start('key') }
+        if (ev.key === ' ') {
+          ev.preventDefault()
+          if (!ev.repeat) start('key')
+        }
       }}
       onKeyUp={(ev) => {
         if (ev.key !== ' ') return
         ev.preventDefault()
         if (timer.current !== null && holdSource.current === 'key') {
           cancelHold(true)
-        } else {
-          stop()
         }
       }}
       onBlur={() => { cancelHold(false, true) }}>
@@ -652,11 +854,54 @@ function HoldToSign(
       }}>
       <small>{small}</small>{' '}
       {records && <p className="wnote">{records}</p>}
-      <button type="button" id={confirmId} aria-labelledby={`${named.name} ${confirmId}`}
+      <button type="button" ref={confirmBtnRef} id={confirmId}
+        aria-labelledby={`${named.name} ${confirmId}`}
         aria-describedby={named.description} disabled={!ready || busy}
-        onClick={() => { void confirm() }}>
+        onPointerDown={(ev) => { noteConfirmPointerDown(ev, false) }}
+        onMouseDown={(ev) => { noteConfirmPointerDown(ev, true) }}
+        onFocus={() => {
+          const recentPtr = confirmPointerActRef.current !== null
+            && Date.now() - confirmPointerActRef.current.at <= COMPAT_CLICK_WINDOW_MS
+          if (!confirmPointerDownInProgressRef.current && !recentPtr) {
+            openTapPointRef.current = null
+            reflowStaleAimRef.current = false
+            reflowAimPointRef.current = null
+          }
+        }}
+        onKeyDown={(ev) => {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            confirmPointerActRef.current = null
+            confirmPointerDownInProgressRef.current = false
+          }
+        }}
+        onClick={(ev) => {
+          const now = Date.now()
+          const pendingPtr = confirmPointerActRef.current
+          confirmPointerActRef.current = null
+          confirmPointerDownInProgressRef.current = false
+          const clickPoint = readEventPoint(ev) || (pendingPtr ? pendingPtr.point : null)
+          const isPointerClick = pendingPtr !== null || clickPoint !== null
+          if (isPointerClick) {
+            const inSettle = now < confirmReadyAtRef.current
+            const atOpenPoint = isWithinRadius(
+              clickPoint, openTapPointRef.current, SAME_POINT_RADIUS_PX)
+            const staleReflow = reflowStaleAimRef.current
+            if (pendingPtr?.blocked || inSettle || atOpenPoint || staleReflow) {
+              if (!inSettle) {
+                if (atOpenPoint) openTapPointRef.current = null
+                if (staleReflow) {
+                  reflowStaleAimRef.current = false
+                  reflowAimPointRef.current = null
+                }
+                confirmReadyAtRef.current = now + COMPAT_CLICK_WINDOW_MS
+              }
+              return
+            }
+          }
+          void confirm()
+        }}>
         {CONFIRM(label)}</button>{' '}
-      <button type="button" onClick={() => { close(true) }}>{CANCEL}</button>
+      <button type="button" ref={cancelBtnRef} onClick={() => { close(true) }}>{CANCEL}</button>
     </div>}
   </div>
 }
@@ -697,10 +942,11 @@ function valid(v: unknown): v is Listing {
       && (r.folded === undefined || (Array.isArray(r.folded) && r.folded.every(isRequest))))
 }
 
-function AnswerAct({ r, act, onEdit, seat, url, sending, once, blocked, onActiveChange }:
+function AnswerAct({ r, act, onEdit, seat, url, sending, once, blocked, onActiveChange, onDismiss, siblingDismissSeq }:
   { r: Request; act: Act; onEdit: () => void; seat: Seat
     url: string; sending: boolean; once: (send: () => Promise<void>) => Promise<void>
-    blocked: boolean; onActiveChange: (active: boolean) => void }) {
+    blocked: boolean; onActiveChange: (active: boolean) => void
+    onDismiss: () => void; siblingDismissSeq: number }) {
   const [choice, setChoice] = useDraft(`record-answer:${r.request_id}`)
   const answer = useAct(setChoice)
   const ids = requestIds(r.request_id)
@@ -720,7 +966,8 @@ function AnswerAct({ r, act, onEdit, seat, url, sending, once, blocked, onActive
       records={CLASSES.find(([v]) => v === choice)?.[1]}
       small={`answered by ${by(seat)} · sealed`}
       named={{ act: `answer-${r.request_id}`, name: ids.ref, description: ids.line }}
-      onAttempt={onEdit} onActiveChange={onActiveChange}
+      onActiveChange={onActiveChange} onDismiss={onDismiss}
+      siblingDismissSeq={siblingDismissSeq}
       onCommit={async () => {
         let ok = false
         await once(async () => {
@@ -733,10 +980,11 @@ function AnswerAct({ r, act, onEdit, seat, url, sending, once, blocked, onActive
   </>
 }
 
-function PassAct({ r, act, onEdit, seat, url, sending, once, blocked, onActiveChange }:
+function PassAct({ r, act, onEdit, seat, url, sending, once, blocked, onActiveChange, onDismiss, siblingDismissSeq }:
   { r: Request; act: Act; onEdit: () => void; seat: Seat
     url: string; sending: boolean; once: (send: () => Promise<void>) => Promise<void>
-    blocked: boolean; onActiveChange: (active: boolean) => void }) {
+    blocked: boolean; onActiveChange: (active: boolean) => void
+    onDismiss: () => void; siblingDismissSeq: number }) {
   const [reason, setReason] = useDraft(`record-pass:${r.request_id}`)
   const answer = useAct(setReason)
   // The console's one law for a reason: the control arms only through the
@@ -758,7 +1006,8 @@ function PassAct({ r, act, onEdit, seat, url, sending, once, blocked, onActiveCh
       label="Hold to pass to the backup" weight={WEIGHT.pass}
       small={`passed by ${by(seat)} · reason required · sealed`}
       named={{ act: `pass-${r.request_id}`, name: ids.ref, description: ids.line }}
-      onAttempt={onEdit} onActiveChange={onActiveChange}
+      onActiveChange={onActiveChange} onDismiss={onDismiss}
+      siblingDismissSeq={siblingDismissSeq}
       onCommit={async () => {
         let ok = false
         await once(async () => {
@@ -770,20 +1019,24 @@ function PassAct({ r, act, onEdit, seat, url, sending, once, blocked, onActiveCh
       }} /></div>
 }
 
-function FloodActs({ f, act, onEdit, seat }:
-  { f: Flood; act: Act; onEdit: () => void; seat: Seat }) {
+function FloodActs({ f, act, seat }:
+  { f: Flood; act: Act; seat: Seat }) {
   const answer = useAct()
   const url = `/api/console/record-requests/floods/${f.flood_id}/end`
   const [sending, once] = useInFlight(url)
   const [closeActive, setCloseActive] = useState(false)
   const [bulkActive, setBulkActive] = useState(false)
+  const [closeDismissSeq, setCloseDismissSeq] = useState(0)
+  const [bulkDismissSeq, setBulkDismissSeq] = useState(0)
   return <div className="card esccard">
     <p id={`flood-line-${f.flood_id}`}>Flood {f.reference}: {f.marked} requests marked, {f.unanswered} with no answer yet.</p>
     <HoldToSign ready={!sending && !bulkActive} sending={sending} blocked={bulkActive}
       draftKey={f.flood_id} label="Hold to close the flood" weight={WEIGHT.close}
       small={`closed by ${by(seat)}`}
       named={{ act: `flood-close-${f.flood_id}`, name: `flood-line-${f.flood_id}` }}
-      onAttempt={onEdit} onActiveChange={setCloseActive}
+      onActiveChange={setCloseActive}
+      onDismiss={() => setCloseDismissSeq((n) => n + 1)}
+      siblingDismissSeq={bulkDismissSeq}
       onCommit={async () => {
         let ok = false
         await once(async () => {
@@ -798,7 +1051,9 @@ function FloodActs({ f, act, onEdit, seat }:
       label="Hold to close the flood and answer every marked request with no answer yet: not a record request"
       small={`answered by ${by(seat)} · sealed`}
       named={{ act: `flood-bulk-${f.flood_id}`, name: `flood-line-${f.flood_id}` }}
-      onAttempt={onEdit} onActiveChange={setBulkActive}
+      onActiveChange={setBulkActive}
+      onDismiss={() => setBulkDismissSeq((n) => n + 1)}
+      siblingDismissSeq={closeDismissSeq}
       onCommit={async () => {
         let ok = false
         await once(async () => {
@@ -821,6 +1076,8 @@ function Item({ r, act, onEdit, canPass, seat }:
   const [passInFlight, passOnce] = useInFlight(passUrl)
   const [answerActive, setAnswerActive] = useState(false)
   const [passActive, setPassActive] = useState(false)
+  const [answerDismissSeq, setAnswerDismissSeq] = useState(0)
+  const [passDismissSeq, setPassDismissSeq] = useState(0)
   const answerEngaged = answerActive || answerInFlight
   const passEngaged = passActive || passInFlight
   return <article className="card esccard" aria-label={`Request ${r.reference}`}>
@@ -835,11 +1092,15 @@ function Item({ r, act, onEdit, canPass, seat }:
     {r.final_class === null && <>
       <AnswerAct r={r} act={act} onEdit={onEdit} seat={seat}
         url={answerUrl} sending={answerInFlight} once={answerOnce}
-        blocked={passEngaged} onActiveChange={setAnswerActive} />
+        blocked={passEngaged} onActiveChange={setAnswerActive}
+        onDismiss={() => setAnswerDismissSeq((n) => n + 1)}
+        siblingDismissSeq={passDismissSeq} />
       {canPass && (r.passed_by === null || r.passed_by === undefined) && (
         <PassAct r={r} act={act} onEdit={onEdit} seat={seat}
           url={passUrl} sending={passInFlight} once={passOnce}
-          blocked={answerEngaged} onActiveChange={setPassActive} />
+          blocked={answerEngaged} onActiveChange={setPassActive}
+          onDismiss={() => setPassDismissSeq((n) => n + 1)}
+          siblingDismissSeq={answerDismissSeq} />
       )}
     </>}
     {r.final_class !== null && <p>Answered: {r.final_class}{r.final_by && <> by <span className="mono">{r.final_by}</span></>}.</p>}
@@ -896,7 +1157,6 @@ export function RecordRequests({ seat }: { seat: Seat | null }) {
     if (saidRef.current !== null) setSaid(null)
   }, [setSaid])
   const act: Act = async (url, body, done, answer) => {
-    setSaid(null)
     let r: Response
     try {
       r = answer(await fetch(url, { method: 'POST',
@@ -934,7 +1194,7 @@ export function RecordRequests({ seat }: { seat: Seat | null }) {
       {read !== 'failed' && <>
         <p>Each reference is {read.reference_is}. A person who lost her link asks again, so two requests may be one person.</p>
         {read.second_seat === false && <p>No active backup seat can receive a pass.</p>}
-        {read.floods.map(f => <FloodActs key={f.flood_id} f={f} act={act} onEdit={clearSaid} seat={seat} />)}
+        {read.floods.map(f => <FloodActs key={f.flood_id} f={f} act={act} seat={seat} />)}
         {read.requests.length === 0 && <p>No record requests.</p>}
         {read.requests.map(r => <Item key={r.request_id} r={r} act={act} onEdit={clearSaid} canPass={canPass} seat={seat} />)}
       </>}

@@ -530,11 +530,16 @@ describe('issue 563 Defect 2B — refusal reachability, focus handoff & stale re
     expect(status.tabIndex).toBe(-1)
     expect(scrollSpy).toHaveBeenCalledWith({ block: 'nearest', behavior: 'smooth' })
 
-    // 2. Starting a new attempt (opening confirm step) clears stale refusal IMMEDIATELY!
+    // 2. Opening confirm step keeps prior refusal banner stable in place (no
+    //    67px layout jump above Answer/Pass — issue 563); editing <select>
+    //    clears stale refusal immediately.
     scrollSpy.mockClear()
     await freshTap(passBtn)
-    expect(status.textContent).toBe('')
+    expect(screen.getByRole('group', { name: /Confirm: pass to the backup/ })).toBeTruthy()
+    expect(status.textContent).toContain('Refused:')
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    fireEvent.change(within(article).getByLabelText('Reason to pass'), { target: { value: 'may_concern_me' } })
+    expect(status.textContent).toBe('')
 
     // 3. With prefers-reduced-motion: reduce, offscreen refusal uses behavior: 'auto'.
     reducedMotion.matches = true
@@ -547,9 +552,12 @@ describe('issue 563 Defect 2B — refusal reachability, focus handoff & stale re
     })
     expect(scrollSpy).toHaveBeenCalledWith({ block: 'nearest', behavior: 'auto' })
 
-    // 4. Starting a new hold (pointerDown) clears stale refusal IMMEDIATELY before HOLD_MS elapses!
+    // 4. Hazard 3 / issue 563 guard: starting pointerDown MUST NOT clear the
+    //    refusal banner mid-press (clearing on pointerDown shrinks layout above
+    //    the button and shifts Reason to pass / Pass under the tap); stale
+    //    refusal stays stable until a new response settles or an input is edited.
     fireEvent.pointerDown(passBtn, { button: 0, isPrimary: true })
-    expect(status.textContent).toBe('')
+    expect(status.textContent).toContain('Refused:')
     fireEvent.pointerCancel(passBtn)
 
     // 5. When banner is already onscreen, scrollIntoView is NOT called.
@@ -932,5 +940,373 @@ describe('R2 audit regression witnesses — P1-1 through P2-2', () => {
     const keyUpEvent = new KeyboardEvent('keyup', { key: ' ', bubbles: true, cancelable: true })
     fireEvent(answerBtn, keyUpEvent)
     expect(keyUpEvent.defaultPrevented).toBe(true)
+  })
+})
+
+describe('R3 real-Chromium 161 action-crossing witnesses — Hazard 1, Hazard 2 & P2 Space-keyup', () => {
+  it('Hazard 1 (touch double-tap & mouse double-click at single point x117 y301 with 168px focus-scroll): 0 POSTs on rapid/same-point tap; deliberate post-settle click & keyboard Enter commit 1 POST', async () => {
+    const posts: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (init?.method === 'POST') {
+        posts.push(String(input))
+        return jsonReply({ answer_class: 'proofing_needed' })
+      }
+      return jsonReply(makeListing())
+    })
+
+    render(<RecordRequests seat={SEAT} />)
+    const article = await screen.findByRole('article')
+    fireEvent.change(within(article).getByLabelText('Reason to pass'), { target: { value: 'may_concern_me' } })
+    fireEvent.change(within(article).getByLabelText('Answer'), { target: { value: 'proofing_needed' } })
+
+    vi.useFakeTimers()
+    const answerBtn = within(article).getByRole('button', { name: /Hold to record this answer/ })
+
+    // 1. Touch double-tap at (117, 301) across 168px focus-scroll, 200ms apart -> 0 POSTs!
+    fireEvent.pointerDown(answerBtn, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 117, clientY: 301 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(50) })
+    fireEvent.pointerUp(answerBtn, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 117, clientY: 301 })
+    fireEvent.click(answerBtn, { clientX: 117, clientY: 301 })
+    const group = screen.getByRole('group', { name: /Confirm: record this answer/ })
+    const confirmBtn = within(group).getByRole('button', { name: /Confirm: record this answer/ })
+    // Simulate Chromium focus-scroll shifting Confirm right under (117, 301)
+    fireEvent.scroll(window)
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(200) })
+    fireEvent.pointerDown(confirmBtn, { button: 0, pointerId: 2, pointerType: 'touch', isPrimary: true, clientX: 117, clientY: 301 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(50) })
+    fireEvent.pointerUp(confirmBtn, { button: 0, pointerId: 2, pointerType: 'touch', isPrimary: true, clientX: 117, clientY: 301 })
+    fireEvent.click(confirmBtn, { clientX: 117, clientY: 301 })
+    await settle()
+    expect(posts).toEqual([])
+    expect(screen.getByRole('group', { name: /Confirm: record this answer/ })).toBeTruthy()
+
+    // Even after 450ms settle, a slower tap at the exact same (117, 301) with zero pointer movement is ALSO blocked once!
+    await act(async () => { await vi.advanceTimersByTimeAsync(500) })
+    fireEvent.pointerDown(confirmBtn, { button: 0, pointerId: 3, pointerType: 'touch', isPrimary: true, clientX: 117, clientY: 301 })
+    fireEvent.pointerUp(confirmBtn, { button: 0, pointerId: 3, pointerType: 'touch', isPrimary: true, clientX: 117, clientY: 301 })
+    fireEvent.click(confirmBtn, { clientX: 117, clientY: 301 })
+    await settle()
+    expect(posts).toEqual([])
+
+    // Close and verify mouse double-click at (117, 301) also emits 0 POSTs!
+    fireEvent.click(within(group).getByRole('button', { name: 'Cancel' }))
+    fireEvent.pointerDown(answerBtn, { button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: 117, clientY: 301 })
+    fireEvent.mouseDown(answerBtn, { button: 0, clientX: 117, clientY: 301 })
+    fireEvent.pointerUp(answerBtn, { button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: 117, clientY: 301 })
+    fireEvent.click(answerBtn, { clientX: 117, clientY: 301 })
+    const group2 = screen.getByRole('group', { name: /Confirm: record this answer/ })
+    const confirmBtn2 = within(group2).getByRole('button', { name: /Confirm: record this answer/ })
+    await act(async () => { await vi.advanceTimersByTimeAsync(150) })
+    fireEvent.pointerDown(confirmBtn2, { button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: 117, clientY: 301 })
+    fireEvent.mouseDown(confirmBtn2, { button: 0, clientX: 117, clientY: 301 })
+    fireEvent.pointerUp(confirmBtn2, { button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: 117, clientY: 301 })
+    fireEvent.click(confirmBtn2, { clientX: 117, clientY: 301 })
+    await settle()
+    expect(posts).toEqual([])
+
+    // Deliberate post-settle pointer click at a distinct Confirm coordinate (210, 360) commits 1 POST!
+    await act(async () => { await vi.advanceTimersByTimeAsync(500) })
+    fireEvent.pointerDown(confirmBtn2, { button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: 210, clientY: 360 })
+    fireEvent.mouseDown(confirmBtn2, { button: 0, clientX: 210, clientY: 360 })
+    fireEvent.pointerUp(confirmBtn2, { button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: 210, clientY: 360 })
+    fireEvent.click(confirmBtn2, { clientX: 210, clientY: 360 })
+    await settle()
+    expect(posts).toEqual([`/api/console/record-requests/${REQ_1_ID}/answer`])
+
+    // Keyboard Enter on Confirm commits immediately even right after opening (<450ms)!
+    fireEvent.change(within(article).getByLabelText('Answer'), { target: { value: 'not_proved' } })
+    fireEvent.keyDown(answerBtn, { key: 'Enter' })
+    const confirmBtn3 = within(screen.getByRole('group', { name: /Confirm: record this answer/ }))
+      .getByRole('button', { name: /Confirm: record this answer/ })
+    act(() => { confirmBtn3.focus() })
+    fireEvent.click(confirmBtn3)
+    await settle()
+    expect(posts).toHaveLength(2)
+  })
+
+  it('Hazard 2 (Cancel becomes Confirm on 1024->1280 resize while Cancel holds focus): blocks mouse & touch at (355, 670) both <450ms and >2000ms after resize; allows deliberate mouse re-aim and keyboard Tab+Enter', async () => {
+    const posts: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (init?.method === 'POST') {
+        posts.push(String(input))
+        return jsonReply({ answer_class: 'not_proved' })
+      }
+      return jsonReply(makeListing())
+    })
+
+    render(<RecordRequests seat={SEAT} />)
+    const article = await screen.findByRole('article')
+    fireEvent.change(within(article).getByLabelText('Answer'), { target: { value: 'not_proved' } })
+
+    vi.useFakeTimers()
+    const answerBtn = within(article).getByRole('button', { name: /Hold to record this answer/ })
+
+    // 1. Mouse case: Cancel holds focus, mouse aimed at (355, 670), 1024 -> 1280 resize occurs,
+    //    then click lands on Confirm at (355, 670) BOTH at +200ms and at +2500ms -> 0 POSTs!
+    fireEvent.keyDown(answerBtn, { key: 'Enter' })
+    const group = screen.getByRole('group', { name: /Confirm: record this answer/ })
+    const confirmBtn = within(group).getByRole('button', { name: /Confirm: record this answer/ })
+    const cancelBtn = within(group).getByRole('button', { name: 'Cancel' })
+
+    act(() => { cancelBtn.focus() })
+    expect(document.activeElement).toBe(cancelBtn)
+    fireEvent.pointerMove(window, { pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: 355, clientY: 670 })
+    fireEvent(window, new Event('resize'))
+
+    // +200ms (<450ms): blocked, focus stays on Cancel!
+    await act(async () => { await vi.advanceTimersByTimeAsync(200) })
+    fireEvent.pointerDown(confirmBtn, { button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: 355, clientY: 670 })
+    fireEvent.mouseDown(confirmBtn, { button: 0, clientX: 355, clientY: 670 })
+    fireEvent.pointerUp(confirmBtn, { button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: 355, clientY: 670 })
+    fireEvent.click(confirmBtn, { clientX: 355, clientY: 670 })
+    await settle()
+    expect(posts).toEqual([])
+    expect(document.activeElement).toBe(cancelBtn)
+
+    // Re-trigger resize, wait >2000ms (>450ms!) with zero intervening pointermove -> STILL blocked!
+    fireEvent(window, new Event('resize'))
+    await act(async () => { await vi.advanceTimersByTimeAsync(2500) })
+    fireEvent.pointerDown(confirmBtn, { button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: 355, clientY: 670 })
+    fireEvent.mouseDown(confirmBtn, { button: 0, clientX: 355, clientY: 670 })
+    fireEvent.pointerUp(confirmBtn, { button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: 355, clientY: 670 })
+    fireEvent.click(confirmBtn, { clientX: 355, clientY: 670 })
+    await settle()
+    expect(posts).toEqual([])
+    expect(document.activeElement).toBe(cancelBtn)
+
+    // 2. Touch case (no prior pointermove!): Cancel has focus, resize happens, wait 2500ms,
+    //    touch tap hits Confirm at (355, 670) -> BLOCKED (0 POSTs)!
+    fireEvent.click(cancelBtn)
+    fireEvent.keyDown(answerBtn, { key: 'Enter' })
+    const groupTouch = screen.getByRole('group', { name: /Confirm: record this answer/ })
+    const confirmTouch = within(groupTouch).getByRole('button', { name: /Confirm: record this answer/ })
+    const cancelTouch = within(groupTouch).getByRole('button', { name: 'Cancel' })
+    act(() => { cancelTouch.focus() })
+    fireEvent(window, new Event('resize'))
+    await act(async () => { await vi.advanceTimersByTimeAsync(2500) })
+    fireEvent.pointerDown(confirmTouch, { button: 0, pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: 355, clientY: 670 })
+    fireEvent.pointerUp(confirmTouch, { button: 0, pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: 355, clientY: 670 })
+    fireEvent.click(confirmTouch, { clientX: 355, clientY: 670 })
+    await settle()
+    expect(posts).toEqual([])
+    expect(document.activeElement).toBe(cancelTouch)
+
+    // 3. Deliberate mouse re-aim (>8px pointermove) after resize + post-settle click -> commits 1 POST!
+    fireEvent(window, new Event('resize'))
+    await act(async () => { await vi.advanceTimersByTimeAsync(500) })
+    fireEvent.pointerMove(window, { pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: 430, clientY: 670 })
+    fireEvent.pointerDown(confirmTouch, { button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: 430, clientY: 670 })
+    fireEvent.mouseDown(confirmTouch, { button: 0, clientX: 430, clientY: 670 })
+    fireEvent.pointerUp(confirmTouch, { button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: 430, clientY: 670 })
+    fireEvent.click(confirmTouch, { clientX: 430, clientY: 670 })
+    await settle()
+    expect(posts).toEqual([`/api/console/record-requests/${REQ_1_ID}/answer`])
+
+    // 4. Deliberate keyboard Tab to Confirm + Enter immediately after resize -> commits 1 POST!
+    fireEvent.change(within(article).getByLabelText('Answer'), { target: { value: 'not_proved' } })
+    fireEvent.keyDown(answerBtn, { key: 'Enter' })
+    const groupKb = screen.getByRole('group', { name: /Confirm: record this answer/ })
+    const confirmKb = within(groupKb).getByRole('button', { name: /Confirm: record this answer/ })
+    const cancelKb = within(groupKb).getByRole('button', { name: 'Cancel' })
+    act(() => { cancelKb.focus() })
+    fireEvent(window, new Event('resize'))
+    act(() => { confirmKb.focus() })
+    fireEvent.click(confirmKb)
+    await settle()
+    expect(posts).toHaveLength(2)
+  })
+
+  it('P2 Space keyUp mid-pointer-hold does not cancel the active pointer hold or clear activePointerId', async () => {
+    const posts: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (init?.method === 'POST') {
+        posts.push(String(input))
+        return jsonReply({ answer_class: 'not_proved' })
+      }
+      return jsonReply(makeListing())
+    })
+
+    render(<RecordRequests seat={SEAT} />)
+    const article = await screen.findByRole('article')
+    fireEvent.change(within(article).getByLabelText('Answer'), { target: { value: 'not_proved' } })
+    const answerBtn = within(article).getByRole('button', { name: /Hold to record this answer/ })
+
+    vi.useFakeTimers()
+    fireEvent.pointerDown(answerBtn, { button: 0, pointerId: 11, pointerType: 'mouse', isPrimary: true })
+    await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+    // Stray Space keyUp while pointer hold is active must NOT abort the pointer hold!
+    fireEvent.keyUp(answerBtn, { key: ' ' })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS - 300) })
+    expect(posts).toEqual([`/api/console/record-requests/${REQ_1_ID}/answer`])
+  })
+
+  it('Hazard 3 (no layout jump after 409): pointerDown, short tap openStep, cancelled press, and in-flight hold keep refusal banner stable until new response settles or input is edited', async () => {
+    let pending = deferred<Response>()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      if (init?.method === 'POST') return pending.promise
+      return jsonReply(makeListing())
+    })
+
+    render(<RecordRequests seat={SEAT} />)
+    const article = await screen.findByRole('article')
+    fireEvent.change(within(article).getByLabelText('Answer'), { target: { value: 'not_proved' } })
+    const status = screen.getByRole('status')
+    const answerBtn = within(article).getByRole('button', { name: /Hold to record this answer/ })
+
+    vi.useFakeTimers()
+    // Produce a 409 refusal via 900ms hold.
+    fireEvent.pointerDown(answerBtn, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    fireEvent.pointerUp(window, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true })
+    await act(async () => {
+      pending.resolve(jsonReply({ detail: 'conflict' }, 409))
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    expect(status.textContent).toContain('Refused:')
+
+    // 1. Fresh short tap on Answer: pointerDown AND click/openStep MUST keep refusal banner
+    //    stable in place (preventing the 67px vertical jump that shifted Pass into aim).
+    fireEvent.pointerDown(answerBtn, { button: 0, pointerId: 2, pointerType: 'touch', isPrimary: true, clientX: 287, clientY: 561 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(50) })
+    expect(status.textContent).toContain('Refused:')
+    fireEvent.pointerUp(answerBtn, { button: 0, pointerId: 2, pointerType: 'touch', isPrimary: true, clientX: 287, clientY: 561 })
+    fireEvent.click(answerBtn, { clientX: 287, clientY: 561 })
+    expect(screen.getByRole('group', { name: /Confirm: record this answer/ })).toBeTruthy()
+    expect(status.textContent).toContain('Refused:')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(status.textContent).toContain('Refused:')
+
+    // 2. Cancelled press also keeps refusal banner stable in place.
+    fireEvent.pointerDown(answerBtn, { button: 0, pointerId: 3, pointerType: 'touch', isPrimary: true })
+    await act(async () => { await vi.advanceTimersByTimeAsync(200) })
+    fireEvent.pointerCancel(answerBtn, { pointerId: 3, pointerType: 'touch', isPrimary: true })
+    expect(status.textContent).toContain('Refused:')
+
+    // 3. Full 900ms hold keeps refusal banner in place while in flight, then replaces it atomically on 200 OK!
+    pending = deferred<Response>()
+    fireEvent.pointerDown(answerBtn, { button: 0, pointerId: 4, pointerType: 'touch', isPrimary: true })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    expect(status.textContent).toContain('Refused:')
+    await act(async () => {
+      pending.resolve(jsonReply({ answer_class: 'not_proved' }, 200))
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    expect(status.textContent).toContain('Answer recorded for aaaaaaaa.')
+  })
+
+  it('Side-Kick Finding 1: off-button window pointerup, window blur, and document hidden cancel active 900ms pointer and Space holds', async () => {
+    const posts: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (init?.method === 'POST') {
+        posts.push(String(input))
+        return jsonReply({ answered: 1 })
+      }
+      return jsonReply(makeListing([makeRequest()], [{
+        flood_id: FLOOD_ID,
+        reference: 'ffffffff',
+        opened_at: '2026-11-25T02:00:00+00:00',
+        marked: 2,
+        unanswered: 2,
+      }]))
+    })
+
+    render(<RecordRequests seat={SEAT} />)
+    const article = await screen.findByRole('article')
+    fireEvent.change(within(article).getByLabelText('Reason to pass'), { target: { value: 'may_concern_me' } })
+    const passBtn = within(article).getByRole('button', { name: /Hold to pass to the backup/ })
+    const floodBulk = screen.getByRole('button', { name: /Hold to close the flood and answer/ })
+
+    vi.useFakeTimers()
+    // 1. Off-button window pointerup (e.g. layout shift moved button away) cancels active 900ms pointer hold!
+    fireEvent.pointerDown(passBtn, { button: 0, pointerId: 21, pointerType: 'touch', isPrimary: true })
+    await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+    fireEvent.pointerUp(document.body, { button: 0, pointerId: 21, pointerType: 'touch', isPrimary: true })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    expect(posts).toEqual([])
+
+    // 2. Window blur cancels active Flood bulk pointer hold AND Space hold!
+    fireEvent.pointerDown(floodBulk, { button: 0, pointerId: 22, pointerType: 'mouse', isPrimary: true })
+    await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+    fireEvent(window, new Event('blur'))
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    expect(posts).toEqual([])
+
+    act(() => { passBtn.focus() })
+    fireEvent.keyDown(passBtn, { key: ' ' })
+    await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+    fireEvent(window, new Event('blur'))
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    expect(posts).toEqual([])
+
+    // 3. Document visibilitychange (tab hidden) cancels active Space hold!
+    fireEvent.keyDown(passBtn, { key: ' ' })
+    await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+    try {
+      fireEvent(document, new Event('visibilitychange'))
+    } finally {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: false })
+    }
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    expect(posts).toEqual([])
+  })
+
+  it('Side-Kick Finding 2: real touch order pointerdown -> pointerup -> blur -> click on disabled sibling drains compat click, while explicit Cancel still allows immediate sibling click', async () => {
+    const posts: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (init?.method === 'POST') posts.push(String(input))
+      return jsonReply(makeListing())
+    })
+
+    render(<RecordRequests seat={SEAT} />)
+    const article = await screen.findByRole('article')
+    fireEvent.change(within(article).getByLabelText('Answer'), { target: { value: 'not_proved' } })
+    fireEvent.change(within(article).getByLabelText('Reason to pass'), { target: { value: 'conflict_of_interest' } })
+
+    vi.useFakeTimers()
+    const answerBtn = within(article).getByRole('button', { name: /Hold to record this answer/ }) as HTMLButtonElement
+    const passBtn = within(article).getByRole('button', { name: /Hold to pass to the backup/ }) as HTMLButtonElement
+    const passActRow = passBtn.closest('.actrow') as HTMLElement
+
+    // 1. Real touch order: pointerdown -> pointerup (while STILL blocked!) -> blur (closes Answer, unblocks Pass) -> click(Pass).
+    fireEvent.click(answerBtn)
+    const answerStep = screen.getByRole('group', { name: /Confirm: record this answer/ })
+    expect(passBtn.disabled).toBe(true)
+
+    fireEvent.pointerDown(passActRow, { button: 0, pointerId: 31, pointerType: 'touch', isPrimary: true })
+    fireEvent.pointerUp(passActRow, { button: 0, pointerId: 31, pointerType: 'touch', isPrimary: true })
+    expect(passBtn.disabled).toBe(true)
+    fireEvent.blur(answerStep, { relatedTarget: null })
+    expect(passBtn.disabled).toBe(false)
+    fireEvent.click(passBtn)
+    expect(screen.queryByRole('group', { name: /Confirm: pass to the backup/ })).toBeNull()
+    expect(posts).toEqual([])
+
+    // 2. Explicit Cancel still clears blocked drain immediately so immediate bare click on Pass succeeds!
+    await freshTap(answerBtn)
+    expect(passBtn.disabled).toBe(true)
+    fireEvent.pointerDown(passActRow, { button: 0, pointerId: 32, pointerType: 'touch', isPrimary: true })
+    fireEvent.pointerUp(passActRow, { button: 0, pointerId: 32, pointerType: 'touch', isPrimary: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(passBtn.disabled).toBe(false)
+    fireEvent.click(passBtn)
+    expect(screen.getByRole('group', { name: /Confirm: pass to the backup/ })).toBeTruthy()
+  })
+
+  it('Side-Kick P2: repeated Space keydown calls preventDefault() to stop page scroll during 900ms hold', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonReply(makeListing()))
+    render(<RecordRequests seat={SEAT} />)
+    const article = await screen.findByRole('article')
+    fireEvent.change(within(article).getByLabelText('Answer'), { target: { value: 'not_proved' } })
+    const answerBtn = within(article).getByRole('button', { name: /Hold to record this answer/ })
+
+    vi.useFakeTimers()
+    act(() => { answerBtn.focus() })
+    fireEvent.keyDown(answerBtn, { key: ' ', repeat: false })
+    const repeatEv = new KeyboardEvent('keydown', { key: ' ', repeat: true, bubbles: true, cancelable: true })
+    fireEvent(answerBtn, repeatEv)
+    expect(repeatEv.defaultPrevented).toBe(true)
+    fireEvent.keyUp(answerBtn, { key: ' ' })
   })
 })
