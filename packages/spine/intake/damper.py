@@ -577,7 +577,7 @@ def _iter_exception_graph(exc: BaseException):
 
 
 def _find_exact_exception(
-    exc: BaseException, types: tuple[type[BaseException], ...]
+    exc: BaseException, types: tuple
 ) -> BaseException | None:
     """Return the first exception in `exc`'s causal/context/group graph whose
     true C type satisfies `issubclass(type(e), types)`, else `None` (#3718)."""
@@ -2421,7 +2421,7 @@ INTAKE_SOURCE = "spine.intake_overflow"
 def _readmit_origin_time(conn, tenant_id: str, locator: object, quarantined_at: datetime) -> datetime:
     """Use the finished queue row while retention still preserves its original clock."""
     try:
-        overflow_id = require_canonical_uuid(locator, field="overflow_id")
+        overflow_id = _require_canonical_uuid(locator, field="overflow_id")
     except ValueError:
         return quarantined_at
 

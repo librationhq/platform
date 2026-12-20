@@ -926,5 +926,45 @@ class Wave56AFIssue3719JsonBudgetTest(unittest.TestCase):
         ok = intake._materialize_provenance({"source": "member_web", "chain": "\U0001f525" * 80_000})
         self.assertLessEqual(len(json.dumps(ok, allow_nan=False)), intake._MAX_PAYLOAD_CHARS)
 
+
+class Wave56AFReadmitOriginTimeTest(unittest.TestCase):
+    """#3741 R1 B1: `_readmit_origin_time` uses `_require_canonical_uuid` cleanly."""
+
+    def test_readmit_origin_time_canonical_uuid_and_invalid_locator(self):
+        t_fallback = datetime(2026, 12, 20, 9, 0, tzinfo=timezone.utc)
+        t_origin = datetime(2026, 12, 20, 8, 30, tzinfo=timezone.utc)
+        oid = str(uuid.uuid4())
+        tid = str(uuid.uuid4())
+
+        class _Cur:
+            def __init__(self):
+                self.params = None
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def execute(self, sql, params):
+                self.params = params
+
+            def fetchone(self):
+                return (t_origin,)
+
+        class _Conn:
+            def __init__(self):
+                self.cur = _Cur()
+
+            def cursor(self):
+                return self.cur
+
+        conn = _Conn()
+        self.assertEqual(damper._readmit_origin_time(conn, tid, oid, t_fallback), t_origin)
+        self.assertEqual(conn.cur.params, (tid, oid))
+        self.assertEqual(damper._readmit_origin_time(conn, tid, "not-a-uuid", t_fallback), t_fallback)
+        self.assertEqual(damper._readmit_origin_time(conn, tid, _SubStr(oid), t_fallback), t_fallback)
+
+
 if __name__ == "__main__":
     unittest.main()
