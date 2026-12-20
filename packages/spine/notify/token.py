@@ -61,6 +61,7 @@ from packages.spine.reasons import normalize_db_uuid, require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 
 _UNSET = object()
+_TYPE_DIR = type.__dir__
 
 #: Structural bounds on signed policy trees so cyclic or pathologically deep /
 #: wide / huge-integer payloads fail closed with `ValueError` rather than
@@ -106,50 +107,25 @@ def _get_closed(obj: object) -> object:
     return obj.closed
 
 
-def _type_closed(cls: type) -> object:
-    return getattr(cls, "closed", _UNSET)
-
-
 def _get_broken(obj: object) -> object:
     return obj.broken
-
-
-def _type_broken(cls: type) -> object:
-    return getattr(cls, "broken", _UNSET)
 
 
 def _get_info(obj: object) -> object:
     return obj.info
 
 
-def _type_info(cls: type) -> object:
-    return getattr(cls, "info", _UNSET)
-
-
 def _get_autocommit(obj: object) -> object:
     return obj.autocommit
-
-
-def _type_autocommit(cls: type) -> object:
-    return getattr(cls, "autocommit", _UNSET)
 
 
 def _get_connection(obj: object) -> object:
     return obj.connection
 
 
-def _type_connection(cls: type) -> object:
-    return getattr(cls, "connection", _UNSET)
-
-
-def _type_getattr(cls: type) -> object:
-    return getattr(cls, "__getattr__", _UNSET)
-
-
 def _read_optional_attr(
     obj: object,
     reader,
-    on_type,
     attr_name: str,
     default: object,
     *,
@@ -157,24 +133,19 @@ def _read_optional_attr(
 ) -> object:
     """Read an attribute fail-closed so exploding getters (raising either a
     non-`AttributeError` exception OR `AttributeError` on a declared property,
-    descriptor, slot, or custom `__getattr__`) raise `RuntimeError` instead of
-    escaping or silently falling back to `default`."""
+    descriptor, slot, or custom attribute lookup hook) raise `RuntimeError`
+    instead of escaping or silently falling back to `default`."""
     try:
         return reader(obj)
     except AttributeError as exc:
-        cls = type(obj)
-        try:
-            declared = (
-                on_type(cls) is not _UNSET
-                or attr_name in dir(cls)
-                or (not _is_unittest_mock(obj) and _type_getattr(cls) is not _UNSET)
+        type_names = _TYPE_DIR(type(obj))
+        if attr_name in type_names or (
+            not _is_unittest_mock(obj)
+            and (
+                "__getattr__" in type_names
+                or exc.__traceback__.tb_next.tb_next is not None
             )
-        except Exception as type_exc:
-            raise RuntimeError(
-                f"database {label} could not be read; "
-                "refusing to operate on an unreadable connection state"
-            ) from type_exc
-        if declared:
+        ):
             raise RuntimeError(
                 f"database {label} could not be read; "
                 "refusing to operate on an unreadable connection state"
@@ -201,25 +172,25 @@ def _inspect_conn_status(conn: object):
         raise RuntimeError("database connection is required")
     _check_conn_flag(
         _read_optional_attr(
-            conn, _get_closed, _type_closed, "closed", False,
+            conn, _get_closed, "closed", False,
             label="connection closed flag",
         ),
         label="closed",
     )
     _check_conn_flag(
         _read_optional_attr(
-            conn, _get_broken, _type_broken, "broken", False,
+            conn, _get_broken, "broken", False,
             label="connection broken flag",
         ),
         label="broken",
     )
     info = _read_optional_attr(
-        conn, _get_info, _type_info, "info", _UNSET,
+        conn, _get_info, "info", _UNSET,
         label="connection info",
     )
     if info is _UNSET:
         autocommit = _read_optional_attr(
-            conn, _get_autocommit, _type_autocommit, "autocommit", _UNSET,
+            conn, _get_autocommit, "autocommit", _UNSET,
             label="connection autocommit flag",
         )
         if autocommit is not _UNSET and not _is_unittest_mock(autocommit):
@@ -264,13 +235,13 @@ def _inspect_cursor_health(cur: object) -> None:
         raise RuntimeError("database cursor is required")
     _check_conn_flag(
         _read_optional_attr(
-            cur, _get_closed, _type_closed, "closed", False,
+            cur, _get_closed, "closed", False,
             label="cursor closed flag",
         ),
         label="cursor closed",
     )
     conn = _read_optional_attr(
-        cur, _get_connection, _type_connection, "connection", _UNSET,
+        cur, _get_connection, "connection", _UNSET,
         label="cursor connection",
     )
     if conn is _UNSET:

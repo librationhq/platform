@@ -816,7 +816,8 @@ class Issue3666TokenHealthGuardsTest(unittest.TestCase):
                     with self.assertRaises(RuntimeError):
                         lifecycle_mod.rest_holds(cur, tenant_id=TENANT_A, card_id=CARD_ID)
 
-        # Custom __getattr__ raising AttributeError on non-mock conn/cur must fail closed
+        # Custom __getattr__ raising AttributeError on non-mock conn/cur must fail closed,
+        # including when spoofing __class__ -> NonCallableMock (kills isinstance mock mutant)
         class _CustomGetattrConn:
             def __getattr__(self, name):
                 raise AttributeError(f"dynamic attr {name} missing")
@@ -824,25 +825,70 @@ class Issue3666TokenHealthGuardsTest(unittest.TestCase):
             def cursor(self):
                 raise AssertionError("cursor must not open")
 
-        with self.assertRaises(RuntimeError):
-            token_mod.load_token(_CustomGetattrConn(), tenant_id=TENANT_A, token_id=TOKEN_ID)
-        with self.assertRaises(RuntimeError):
-            lifecycle_mod.complete_protect(_CustomGetattrConn(), tenant_id=TENANT_A, card_id=CARD_ID)
+        class _SpoofCustomGetattrConn:
+            @property
+            def __class__(self):
+                return NonCallableMock
 
-        # Unset __slots__ attribute raising AttributeError must fail closed
+            def __getattr__(self, name):
+                raise AttributeError(f"spoofed dynamic attr {name} missing")
+
+            def cursor(self):
+                raise AssertionError("cursor must not open")
+
+        for dynamic_conn in (_CustomGetattrConn(), _SpoofCustomGetattrConn()):
+            with self.assertRaises(RuntimeError):
+                token_mod.load_token(dynamic_conn, tenant_id=TENANT_A, token_id=TOKEN_ID)
+            with self.assertRaises(RuntimeError):
+                lifecycle_mod.complete_protect(dynamic_conn, tenant_id=TENANT_A, card_id=CARD_ID)
+
+        # Custom __getattribute__ raising AttributeError (no declared health attr, no __getattr__)
+        class _CustomGetattributeConn:
+            def __getattribute__(self, name):
+                raise AttributeError(f"custom getattribute refused {name}")
+
+            def cursor(self):
+                raise AssertionError("cursor must not open")
+
+        with self.assertRaises(RuntimeError):
+            token_mod.load_token(_CustomGetattributeConn(), tenant_id=TENANT_A, token_id=TOKEN_ID)
+
+        # Unset __slots__ attributes (on closed and on __getattr__) must fail closed
         class _UnsetSlotConn:
             __slots__ = ("closed",)
 
             def cursor(self):
                 raise AssertionError("cursor must not open")
 
-        with self.assertRaises(RuntimeError):
-            token_mod.load_token(_UnsetSlotConn(), tenant_id=TENANT_A, token_id=TOKEN_ID)
+        class _UnsetGetattrSlotConn:
+            __slots__ = ("__getattr__",)
 
-        # Metaclass hiding __dir__ still fails closed via on_type(cls); exploding __dir__ also fails closed
+            def cursor(self):
+                raise AssertionError("cursor must not open")
+
+        for slot_conn in (_UnsetSlotConn(), _UnsetGetattrSlotConn()):
+            with self.assertRaises(RuntimeError):
+                token_mod.load_token(slot_conn, tenant_id=TENANT_A, token_id=TOKEN_ID)
+
+        # Metaclasses hiding/faking/exploding __dir__ cannot bypass type.__dir__(type(obj))
         class _HideDirMeta(type):
             def __dir__(cls):
                 return []
+
+        class _FakeDirEqMeta(type):
+            def __dir__(cls):
+                class _NeverContains:
+                    def __contains__(self, item):
+                        return False
+
+                    def __iter__(self):
+                        return iter(())
+
+                return _NeverContains()
+
+        class _BoomDirMeta(type):
+            def __dir__(cls):
+                raise ValueError("dir boom")
 
         class _HiddenDirPropConn(metaclass=_HideDirMeta):
             @property
@@ -852,19 +898,47 @@ class Issue3666TokenHealthGuardsTest(unittest.TestCase):
             def cursor(self):
                 raise AssertionError("cursor must not open")
 
-        with self.assertRaises(RuntimeError):
-            token_mod.load_token(_HiddenDirPropConn(), tenant_id=TENANT_A, token_id=TOKEN_ID)
+        class _HiddenDirDescConn(metaclass=_HideDirMeta):
+            closed = _AlwaysAttrErrDesc()
 
-        class _BoomDirMeta(type):
-            def __dir__(cls):
-                raise ValueError("dir boom")
-
-        class _BoomDirConn(metaclass=_BoomDirMeta):
             def cursor(self):
                 raise AssertionError("cursor must not open")
 
-        with self.assertRaises(RuntimeError):
-            token_mod.load_token(_BoomDirConn(), tenant_id=TENANT_A, token_id=TOKEN_ID)
+        class _HiddenDirGetattrDescConn(metaclass=_HideDirMeta):
+            __getattr__ = _AlwaysAttrErrDesc()
+
+            def cursor(self):
+                raise AssertionError("cursor must not open")
+
+        class _HiddenDirSlotConn(metaclass=_HideDirMeta):
+            __slots__ = ("closed",)
+
+            def cursor(self):
+                raise AssertionError("cursor must not open")
+
+        class _FakeDirSlotConn(metaclass=_FakeDirEqMeta):
+            __slots__ = ("closed",)
+
+            def cursor(self):
+                raise AssertionError("cursor must not open")
+
+        class _BoomDirDescConn(metaclass=_BoomDirMeta):
+            closed = _AlwaysAttrErrDesc()
+
+            def cursor(self):
+                raise AssertionError("cursor must not open")
+
+        for meta_label, meta_conn in (
+            ("hide_dir_prop", _HiddenDirPropConn()),
+            ("hide_dir_closed_desc", _HiddenDirDescConn()),
+            ("hide_dir_getattr_desc", _HiddenDirGetattrDescConn()),
+            ("hide_dir_unset_slot", _HiddenDirSlotConn()),
+            ("fake_dir_unset_slot", _FakeDirSlotConn()),
+            ("boom_dir_closed_desc", _BoomDirDescConn()),
+        ):
+            with self.subTest(meta_case=meta_label):
+                with self.assertRaises(RuntimeError):
+                    token_mod.load_token(meta_conn, tenant_id=TENANT_A, token_id=TOKEN_ID)
 
 
 class Issue3667IsolatedCloseAndFakeValidationTest(unittest.TestCase):
