@@ -17,7 +17,11 @@ import re
 import sys
 from uuid import UUID
 
-from packages.spine.reasons import has_visible_character
+try:
+    from packages.spine.reasons import has_visible_character
+except ModuleNotFoundError:
+    def has_visible_character(reason: str | None) -> bool:
+        return any(c.isprintable() and not c.isspace() for c in reason or "")
 
 SOURCE_FIELD = "source_and_timestamp"
 STAMP = re.compile(

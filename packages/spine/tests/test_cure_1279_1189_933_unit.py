@@ -578,6 +578,146 @@ class BoundedSetU8EnforcementTest(unittest.TestCase):
                             row["disagreements"],
                         )
 
+    def test_run_tranche_main_handles_unconstrained_and_malformed_constraints_cases(self):
+        """R3 regression witness: run_tranche.main() must not crash with TypeError on set | ()."""
+        import json
+        import os
+
+        ordinary_case = {
+            "id": "fictional.ordinary.unconstrained.01",
+            "report": "Fictional lamp out at West Quad.",
+            "expect": {"route": "continue"},
+            "expect_model": {"u1": {"campus_relevant": True}, "u2": {"leaf": "utility.lighting"}},
+        }
+        malformed_case = {
+            "id": "fictional.malformed.constraints.01",
+            "report": "Fictional door opener slow at Aspen West.",
+            "expect": {"route": "continue"},
+            "expect_model": {"u1": {"campus_relevant": True}, "u2": {"leaf": "access.entrance"}},
+            "constraints": ["u8"],
+        }
+        for label, case, expect_passed in (
+            ("unconstrained", ordinary_case, True),
+            ("malformed_non_dict_constraints", malformed_case, False),
+        ):
+            with self.subTest(case=label), tempfile.TemporaryDirectory() as tmp:
+                case_file = pathlib.Path(tmp) / "cases.json"
+                out_file = pathlib.Path(tmp) / "out.json"
+                case_file.write_text(json.dumps({"cases": [case]}), encoding="utf-8")
+
+                all_claims = {
+                    "u1": U1Relevance(
+                        rationale="fictional",
+                        confidence=0.9,
+                        campus_relevant=True,
+                        emergency_like=False,
+                        person_implicating=False,
+                    ),
+                    "u2": U2Classification(
+                        rationale="fictional",
+                        confidence=0.9,
+                        leaf=case["expect_model"]["u2"]["leaf"],
+                    ),
+                }
+
+                def fake_understand_and_route(*args, claim_steps_for_grading=(), **kwargs):
+                    claims = (
+                        {s: c for s, c in all_claims.items() if s in claim_steps_for_grading}
+                        if claim_steps_for_grading
+                        else {}
+                    )
+                    return {"route": "continue", "claims": claims}
+
+                class _FakeCur:
+                    def __init__(self):
+                        self._last = ""
+
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *a):
+                        return False
+
+                    def execute(self, sql, params=None):
+                        self._last = sql
+
+                    def fetchone(self):
+                        if "spine.tenants" in self._last:
+                            return ("00000000-0000-4000-8000-000000000001",)
+                        if "RETURNING card_id" in self._last:
+                            return ("00000000-0000-4000-8000-000000000002",)
+                        return (None,)
+
+                class _FakeDb:
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *a):
+                        return False
+
+                    def cursor(self):
+                        return _FakeCur()
+
+                fake_und = types.SimpleNamespace(
+                    call=lambda *a, **k: {},
+                    prompts_for=lambda *a, **k: {},
+                    model_for=lambda step: ("fictional-model", "test"),
+                    taxonomy_release="issue-taxonomy/v0",
+                    window_at=lambda now: "business_hours",
+                    health=object(),
+                    provider="fictional",
+                )
+                env = {
+                    "TRANCHE_OUT": str(out_file),
+                    "TRANCHE_FILES": str(case_file),
+                    "SPINE_DATABASE_URL": "postgresql://fictional/db",
+                }
+                with (
+                    mock.patch.dict(os.environ, env, clear=False),
+                    mock.patch.object(run_tranche.psycopg, "connect", return_value=_FakeDb()),
+                    mock.patch.object(
+                        run_tranche,
+                        "route_in_force",
+                        return_value=types.SimpleNamespace(provider="fictional", model_id="m"),
+                    ),
+                    mock.patch.object(run_tranche, "wait_out_open_breaker", return_value=None),
+                    mock.patch.object(run_tranche.worker, "assemble_understanding", return_value=fake_und),
+                    mock.patch.object(run_tranche, "seat_the_case", return_value="report-1"),
+                    mock.patch.object(run_tranche, "graph_release_in_force", return_value="meridian-ridge-graph/v0"),
+                    mock.patch.object(run_tranche, "understand_and_route", side_effect=fake_understand_and_route),
+                    mock.patch.object(run_tranche.spend, "spend_this_month_usd", return_value=0.0),
+                    mock.patch.object(run_tranche, "capture_report", return_value={}),
+                ):
+                    rc = run_tranche.main()
+                self.assertEqual(rc, 0)
+                row = json.loads(out_file.read_text(encoding="utf-8"))["results"][0]
+                self.assertIs(row["passed"], expect_passed, row)
+
+    def test_honesty_standalone_import_without_repo_root_on_sys_path(self):
+        """R3 P2: evals/tranche/honesty.py stays importable standalone without repo root on sys.path."""
+        import subprocess
+        import sys
+
+        honesty_path = pathlib.Path(tranche_honesty.__file__).resolve()
+        code = (
+            "import importlib.util, sys; "
+            f"spec = importlib.util.spec_from_file_location('standalone_honesty', {str(honesty_path)!r}); "
+            "mod = importlib.util.module_from_spec(spec); "
+            "spec.loader.exec_module(mod); "
+            "assert mod.has_visible_character('\\u200b') is False; "
+            "assert mod.has_visible_character('visible') is True; "
+            "assert mod.constraint_failures({'bounded_set': ['\\u200b']}, [])"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            proc = subprocess.run(
+                [sys.executable, "-I", "-B", "-c", code],
+                cwd=tmp,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+
     def test_honesty_and_harness_constraint_failures_agree_on_malformed_rules(self):
         malformed = [
             ("empty bounded_set member", {"bounded_set": [""]}, []),
@@ -1108,6 +1248,72 @@ class MigrationGuardParserTest(unittest.TestCase):
         ))
         deep = "DO $$ BEGIN EXECUTE " + "(" * 500 + "'SELECT 1'" + ")" * 500 + "; END $$;"
         self.assertFalse(due._defines_guard(deep))
+
+    def test_begin_atomic_trailing_attributes_and_r3_format_do_hardening(self):
+        """R3 Finding 2 [P1] + P2: BEGIN ATOMIC trailing attributes, format int/bool/%I, DO rollback/view."""
+        guard_ddl = (
+            "CREATE OR REPLACE FUNCTION spine.eh_episode_guard() RETURNS trigger "
+            "LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;"
+        )
+        unqual_guard = (
+            "CREATE OR REPLACE FUNCTION eh_episode_guard() RETURNS trigger "
+            "LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;"
+        )
+        positives = {
+            "atomic_end_language_sql": (
+                "CREATE FUNCTION spine.fictional_a1() RETURNS int BEGIN ATOMIC SELECT 1; END LANGUAGE sql;\n"
+                + guard_ddl
+            ),
+            "atomic_end_immutable": (
+                "CREATE FUNCTION spine.fictional_a2() RETURNS int BEGIN ATOMIC SELECT 1; END IMMUTABLE;\n"
+                + guard_ddl
+            ),
+            "atomic_end_set_search_path": (
+                "CREATE FUNCTION spine.fictional_a3() RETURNS int BEGIN ATOMIC SELECT 1; "
+                "END SET search_path = pg_catalog, public;\n"
+                + guard_ddl
+            ),
+            "atomic_empty_end_language_sql": (
+                "CREATE FUNCTION spine.fictional_a4() RETURNS void BEGIN ATOMIC END LANGUAGE sql;\n"
+                + guard_ddl
+            ),
+            "format_star_width_and_int_arg": (
+                "DO $$ BEGIN EXECUTE format('%*sCREATE OR REPLACE FUNCTION spine.eh_episode_guard() "
+                "RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RETURN %s; END $f$;', 2, '', 1); END $$;"
+            ),
+            "format_bare_ident_percent_I_suffix": (
+                "DO $$ BEGIN EXECUTE format('CREATE OR REPLACE FUNCTION spine.%I_guard() "
+                "RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RETURN NEW; END $f$;', 'eh_episode'); END $$;"
+            ),
+            "concat_with_int_and_bool": (
+                "DO $$ BEGIN EXECUTE concat('CREATE OR REPLACE FUNCTION spine.eh_episode_guard() "
+                "RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN PERFORM ', 2, ', ', true, '; RETURN NEW; END $f$;'); END $$;"
+            ),
+        }
+        for label, sql in positives.items():
+            with self.subTest(positive=label):
+                self.assertTrue(due._defines_guard(sql), f"missed R3 SQL case: {label}")
+
+        negatives = {
+            "atomic_end_set_search_path_spine_does_not_leak": (
+                "CREATE FUNCTION spine.fictional_a5() RETURNS int BEGIN ATOMIC SELECT 1; "
+                "END SET search_path = spine;\n"
+                + unqual_guard
+            ),
+            "do_rollback_undoes_do_search_path": (
+                "DO $$ BEGIN SET search_path TO spine; ROLLBACK; "
+                + unqual_guard
+                + " END $$;"
+            ),
+            "do_non_executing_create_view_does_not_leak_set_config": (
+                "DO $$ BEGIN CREATE VIEW spine.fictional_v2 AS SELECT set_config('search_path', 'spine', false); "
+                + unqual_guard
+                + " END $$;"
+            ),
+        }
+        for label, sql in negatives.items():
+            with self.subTest(negative=label):
+                self.assertFalse(due._defines_guard(sql), f"false positive R3 SQL case: {label}")
 
     def test_t1_rejects_second_lowercase_guard_appended_inside_0146(self):
         source = due.MIGRATIONS

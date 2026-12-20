@@ -1060,8 +1060,13 @@ def main() -> int:
             expect_model = case.get("expect_model", {})
             exp = case.get("expect", {})
             constraints_raw = case.get("constraints")
-            constraint_steps = constraints_raw.keys() if isinstance(constraints_raw, dict) else ()
-            claim_steps = expect_model.keys() | (exp.get("abstained") or {}).keys() | constraint_steps
+            abstained_raw = exp.get("abstained") if isinstance(exp, dict) else None
+            constraint_steps = set(constraints_raw.keys()) if isinstance(constraints_raw, dict) else set()
+            claim_steps = (
+                (set(expect_model.keys()) if isinstance(expect_model, dict) else set())
+                | (set(abstained_raw.keys()) if isinstance(abstained_raw, dict) else set())
+                | constraint_steps
+            )
             now = datetime.now(timezone.utc)
             input_refs = [f"report:{card_id}"]
             t0 = time.monotonic()

@@ -1041,6 +1041,19 @@ _MAX_SCAN_DEPTH = 32
 _PG_FORMAT_SPEC = re.compile(
     r"%(?:%|(?:(?P<pos>[1-9]\d*)\$)?(?P<flags>-)?(?P<width>\*(?:(?P<wpos>[1-9]\d*)\$)?|\d+)?(?P<conv>[sIL]))"
 )
+_PG_BARE_IDENT = re.compile(r"^[a-z_][a-z0-9_]*$")
+_PG_RESERVED_IDENT = frozenset({
+    "all", "analyse", "analyze", "and", "any", "array", "as", "asc", "asymmetric",
+    "both", "case", "cast", "check", "collate", "column", "constraint", "create",
+    "current_catalog", "current_date", "current_role", "current_time", "current_timestamp",
+    "current_user", "default", "deferrable", "desc", "distinct", "do", "else", "end",
+    "except", "false", "fetch", "for", "foreign", "from", "grant", "group", "having",
+    "in", "initially", "intersect", "into", "lateral", "leading", "limit", "localtime",
+    "localtimestamp", "not", "null", "offset", "on", "only", "or", "order", "placing",
+    "primary", "references", "returning", "select", "session_user", "some", "symmetric",
+    "system_user", "table", "then", "to", "trailing", "true", "union", "unique", "user",
+    "using", "variadic", "when", "where", "window", "with",
+})
 
 
 def _pg_fold_ident(word: str) -> str:
@@ -1282,6 +1295,14 @@ def _sql_tokens(sql: str) -> list[tuple[str, str]]:
             i += 1
             saw_newline = False
             continue
+        if ch.isdigit():
+            j = i + 1
+            while j < n and sql[j].isdigit():
+                j += 1
+            raw.append(("NUM", sql[i:j]))
+            i = j
+            saw_newline = False
+            continue
         raw.append(("OTHER", ch))
         i += 1
         saw_newline = False
@@ -1426,9 +1447,23 @@ def _eval_pg_format(fmt: str, args: list[str | None]) -> str | None:
             i = m.end()
             continue
         width = m.group("width")
-        if width is not None and width.startswith("*"):
-            if m.group("wpos") is None:
-                next_arg += 1
+        pad_width = 0
+        if width is not None:
+            if width.startswith("*"):
+                wpos = m.group("wpos")
+                w_idx = int(wpos) if wpos is not None else next_arg
+                if wpos is None:
+                    next_arg += 1
+                if w_idx < 1 or w_idx > len(args):
+                    return None
+                w_raw = args[w_idx - 1]
+                if w_raw is not None:
+                    try:
+                        pad_width = int(w_raw)
+                    except ValueError:
+                        return None
+            else:
+                pad_width = int(width)
         pos_s = m.group("pos")
         if pos_s is not None:
             arg_idx = int(pos_s)
@@ -1440,13 +1475,25 @@ def _eval_pg_format(fmt: str, args: list[str | None]) -> str | None:
         val = args[arg_idx - 1]
         conv = m.group("conv")
         if conv == "s":
-            out.append("" if val is None else val)
+            piece = "" if val is None else val
         elif conv == "I":
             if val is None:
                 return None
-            out.append('"' + val.replace('"', '""') + '"')
+            if _PG_BARE_IDENT.match(val) and val not in _PG_RESERVED_IDENT:
+                piece = val
+            else:
+                piece = '"' + val.replace('"', '""') + '"'
         elif conv == "L":
-            out.append("NULL" if val is None else "'" + val.replace("'", "''") + "'")
+            piece = "NULL" if val is None else "'" + val.replace("'", "''") + "'"
+        else:
+            return None
+        if pad_width != 0:
+            left = (m.group("flags") == "-") or (pad_width < 0)
+            n_pad = abs(pad_width)
+            if len(piece) < n_pad:
+                spaces = " " * (n_pad - len(piece))
+                piece = (piece + spaces) if left else (spaces + piece)
+        out.append(piece)
         i = m.end()
     return "".join(out)
 
@@ -1454,12 +1501,22 @@ def _eval_pg_format(fmt: str, args: list[str | None]) -> str | None:
 def _parse_nullable_string_expr(
     tokens: list[tuple[str, str]], idx: int, *, _depth: int = 0
 ) -> tuple[str | None, bool, int]:
-    """Parse a constant string expression OR SQL `NULL` (with optional cast).
+    """Parse a constant string/scalar expression OR SQL `NULL` (with optional cast).
     Returns `(value_or_none, ok, next_idx)`."""
     if _depth > _MAX_EXPR_DEPTH or idx >= len(tokens):
         return None, False, idx
     if tokens[idx] == ("WORD", "null"):
         return None, True, _skip_type_casts(tokens, idx + 1)
+    if tokens[idx] == ("WORD", "true"):
+        return "t", True, _skip_type_casts(tokens, idx + 1)
+    if tokens[idx] == ("WORD", "false"):
+        return "f", True, _skip_type_casts(tokens, idx + 1)
+    if tokens[idx][0] == "NUM":
+        return tokens[idx][1], True, _skip_type_casts(tokens, idx + 1)
+    if (tokens[idx] in (("OTHER", "-"), ("OTHER", "+"))
+            and idx + 1 < len(tokens) and tokens[idx + 1][0] == "NUM"):
+        signed = ("-" + tokens[idx + 1][1]) if tokens[idx][1] == "-" else tokens[idx + 1][1]
+        return signed, True, _skip_type_casts(tokens, idx + 2)
     if tokens[idx] == ("PUNCT", "("):
         val, ok, nxt = _parse_nullable_string_expr(tokens, idx + 1, _depth=_depth + 1)
         if ok and nxt < len(tokens) and tokens[nxt] == ("PUNCT", ")"):
@@ -1634,6 +1691,23 @@ def _find_begin_atomic(stmt: list[tuple[str, str]]) -> int | None:
     return None
 
 
+def _stmt_body_start(stmt: list[tuple[str, str]], *, in_do: bool) -> int:
+    """Index of the first SQL statement token, skipping leading PL/pgSQL block prefixes inside `DO`."""
+    if not in_do:
+        return 0
+    i, m = 0, len(stmt)
+    while i < m:
+        if stmt[i][0] == "WORD" and stmt[i][1] in _PLPGSQL_STMT_PREFIXES:
+            i += 1
+            continue
+        if (i + 2 < m and stmt[i] == ("OP", "<<")
+                and stmt[i + 1][0] in ("WORD", "IDENT") and stmt[i + 2] == ("OP", ">>")):
+            i += 3
+            continue
+        break
+    return i
+
+
 def _scan_sql(sql: str, *, session_sp: bool = False, tx_sp: bool = False,
               in_do: bool = False, in_tx: bool = False,
               _depth: int = 0) -> tuple[bool, bool, bool]:
@@ -1649,13 +1723,13 @@ def _scan_sql(sql: str, *, session_sp: bool = False, tx_sp: bool = False,
 
     for stmt in _split_statements(_sql_tokens(sql)):
         m = len(stmt)
+        if atomic_depth > 0:
+            if _find_begin_atomic(stmt) is not None:
+                atomic_depth += 1
+            if stmt[0] == ("WORD", "end"):
+                atomic_depth -= 1
+            continue
         if not in_do:
-            if atomic_depth > 0:
-                if _find_begin_atomic(stmt) is not None:
-                    atomic_depth += 1
-                if stmt == [("WORD", "end")]:
-                    atomic_depth -= 1
-                continue
             if (stmt[0] == ("WORD", "begin")
                     or (m >= 2 and stmt[0] == ("WORD", "start")
                         and stmt[1] == ("WORD", "transaction"))):
@@ -1726,8 +1800,21 @@ def _scan_sql(sql: str, *, session_sp: bool = False, tx_sp: bool = False,
                 if in_tx:
                     pre_tx_session_sp = out_session_sp
                 continue
+        else:
+            start_i = _stmt_body_start(stmt, in_do=True)
+            if start_i < m and stmt[start_i] == ("WORD", "rollback"):
+                out_session_sp = pre_tx_session_sp
+                cur_sp = out_session_sp
+                out_tx_sp = out_session_sp
+                continue
+            if start_i < m and stmt[start_i] == ("WORD", "commit"):
+                cur_sp = out_session_sp
+                out_tx_sp = out_session_sp
+                pre_tx_session_sp = out_session_sp
+                continue
 
-        non_executing_def = (not in_do) and _is_non_executing_def(stmt)
+        body_start = _stmt_body_start(stmt, in_do=in_do)
+        non_executing_def = _is_non_executing_def(stmt[body_start:])
         atomic_pos = _find_begin_atomic(stmt) if non_executing_def else None
         scan_limit = atomic_pos if atomic_pos is not None else m
 
@@ -1896,7 +1983,7 @@ def _scan_sql(sql: str, *, session_sp: bool = False, tx_sp: bool = False,
                         return True, out_session_sp, out_tx_sp
             i += 1
 
-        if atomic_pos is not None and stmt[atomic_pos + 2 :] != [("WORD", "end")]:
+        if atomic_pos is not None and not (atomic_pos + 2 < m and stmt[atomic_pos + 2] == ("WORD", "end")):
             atomic_depth += 1
     return False, out_session_sp, out_tx_sp
 
