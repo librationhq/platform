@@ -357,7 +357,9 @@ function HoldToSign(
   const openTapPointRef = useRef<Point | null>(null)
   const confirmReadyAtRef = useRef(0)
   const cancelLastRectRef = useRef<RectBox | null>(null)
+  const confirmLastRectRef = useRef<RectBox | null>(null)
   const cancelPrevRectsRef = useRef<RectBox[]>([])
+  const lastResizeBurstAtRef = useRef<number | null>(null)
   const reflowStaleAimRef = useRef(false)
   const reflowAimPointRef = useRef<Point | null>(null)
   const reflowAimFromPreResizeRef = useRef(false)
@@ -370,13 +372,19 @@ function HoldToSign(
     blocked: boolean
     pointerId: number | null
   } | null>(null)
+  const noteConfirmPointerDownRef = useRef<(
+    ev: PointerLike & { preventDefault: () => void },
+    fromMouse: boolean,
+  ) => void>(() => {})
 
   const resetConfirmGuards = useCallback(() => {
     confirmDraftKeyRef.current = undefined
     openTapPointRef.current = null
     confirmReadyAtRef.current = 0
     cancelLastRectRef.current = null
+    confirmLastRectRef.current = null
     cancelPrevRectsRef.current = []
+    lastResizeBurstAtRef.current = null
     reflowStaleAimRef.current = false
     reflowAimPointRef.current = null
     reflowAimFromPreResizeRef.current = false
@@ -737,7 +745,9 @@ function HoldToSign(
     if (!confirming) return
     stepRef.current?.focus()
     cancelLastRectRef.current = readRectBox(cancelBtnRef.current)
+    confirmLastRectRef.current = readRectBox(confirmBtnRef.current)
     cancelPrevRectsRef.current = []
+    lastResizeBurstAtRef.current = null
     if (typeof window === 'undefined') return
     const pushPrevCancelRect = (prev: RectBox | null, fresh: RectBox | null) => {
       if (!prev) return
@@ -747,15 +757,44 @@ function HoldToSign(
       }
     }
     const onViewportShift = (isResize: boolean) => {
-      confirmReadyAtRef.current = Date.now() + COMPAT_CLICK_WINDOW_MS
+      const now = Date.now()
       const freshCancel = readRectBox(cancelBtnRef.current)
+      const freshConfirm = readRectBox(confirmBtnRef.current)
+      const cancelUnchanged = freshCancel !== null && cancelLastRectRef.current !== null
+        && sameRect(cancelLastRectRef.current, freshCancel)
+      const confirmUnchanged = freshConfirm === null || confirmLastRectRef.current === null
+        || sameRect(confirmLastRectRef.current, freshConfirm)
       const cancelFocused = cancelBtnRef.current !== null
         && document.activeElement === cancelBtnRef.current
+      if (cancelUnchanged && confirmUnchanged) {
+        // No-op resize or nested scroll (neither Cancel nor Confirm moved):
+        // do not newly arm reflowStaleAimRef into an empty cancelPrevRectsRef.
+        if (freshConfirm) confirmLastRectRef.current = freshConfirm
+        return
+      }
+      confirmReadyAtRef.current = now + COMPAT_CLICK_WINDOW_MS
+      if (cancelUnchanged) {
+        // Confirm moved/grew while Cancel stayed put: enforce 450ms settle
+        // without newly arming stale-aim against an empty cancelPrevRectsRef.
+        if (freshConfirm) confirmLastRectRef.current = freshConfirm
+        return
+      }
       if (isResize || cancelFocused) {
         const wasStale = reflowStaleAimRef.current
         reflowStaleAimRef.current = true
-        pushPrevCancelRect(cancelLastRectRef.current, freshCancel)
+        const prevCancel = cancelLastRectRef.current
+        const cancelMoved = prevCancel !== null
+          && (!freshCancel || !sameRect(prevCancel, freshCancel))
+        if (cancelMoved) {
+          const inResizeBurst = isResize && lastResizeBurstAtRef.current !== null
+            && now - lastResizeBurstAtRef.current <= COMPAT_CLICK_WINDOW_MS
+          if (!inResizeBurst) {
+            pushPrevCancelRect(prevCancel, freshCancel)
+          }
+          lastResizeBurstAtRef.current = isResize ? now : null
+        }
         if (freshCancel) cancelLastRectRef.current = freshCancel
+        if (freshConfirm) confirmLastRectRef.current = freshConfirm
         // NEVER seed reflowAimPointRef from Cancel's center: if pointer origin
         // is unknown (null), keep it null so the first post-resize pointermove
         // anchors at the actual cursor coordinate (issue 563 Finding A).
@@ -766,14 +805,21 @@ function HoldToSign(
         } else if (lastPointerPointRef.current && !reflowAimPointRef.current) {
           reflowAimPointRef.current = lastPointerPointRef.current
         }
-      } else if (freshCancel) {
+      } else {
         // Keep Cancel's latest pre-resize rect fresh across ordinary scrolls
         // even when stepRef (not Cancel) holds focus (R3-ATTACK-3 / issue 563).
-        cancelLastRectRef.current = freshCancel
+        if (freshCancel) cancelLastRectRef.current = freshCancel
+        if (freshConfirm) confirmLastRectRef.current = freshConfirm
       }
     }
     const onScroll = () => onViewportShift(false)
     const onResize = () => onViewportShift(true)
+    const onWinTouchNearConfirm = (ev: PointerEvent) => {
+      if (ev.target instanceof Node && confirmBtnRef.current?.contains(ev.target)) return
+      if (isTouchNearConfirm(confirmBtnRef.current, ev)) {
+        noteConfirmPointerDownRef.current(ev, false)
+      }
+    }
     const onWinPointerMove = (ev: PointerEvent) => {
       if (isSecondaryPointer(ev)) return
       const pt = readEventPoint(ev)
@@ -796,13 +842,16 @@ function HoldToSign(
             reflowAimFromPreResizeRef.current = false
             lastBlockedPointRef.current = null
             cancelPrevRectsRef.current = []
+            lastResizeBurstAtRef.current = null
             cancelLastRectRef.current = readRectBox(cancelBtnRef.current)
+            confirmLastRectRef.current = readRectBox(confirmBtnRef.current)
           }
         } else {
           reflowAimPointRef.current = pt
         }
       }
     }
+    window.addEventListener('pointerdown', onWinTouchNearConfirm, { capture: true })
     window.addEventListener('scroll', onScroll, { capture: true, passive: true })
     window.addEventListener('resize', onResize, { passive: true })
     window.addEventListener('pointermove', onWinPointerMove, { passive: true })
@@ -831,6 +880,7 @@ function HoldToSign(
       ro.observe(stepRef.current)
     }
     return () => {
+      window.removeEventListener('pointerdown', onWinTouchNearConfirm, { capture: true })
       window.removeEventListener('scroll', onScroll, { capture: true })
       window.removeEventListener('resize', onResize)
       window.removeEventListener('pointermove', onWinPointerMove)
@@ -927,10 +977,16 @@ function HoldToSign(
       return false
     }
     const ownRect = readRectBox(control.current)
-    if (ownRect !== null && displaced.rect !== null
-        && !rectsOverlap(ownRect, displaced.rect, TOUCH_FUZZ_PX)) {
-      onClearSiblingRefusedRef.current?.()
-      return false
+    if (ownRect !== null) {
+      const overlapsRect = displaced.rect !== null
+        && rectsOverlap(ownRect, displaced.rect, TOUCH_FUZZ_PX)
+      const overlapsPoint = displaced.point !== null
+        && isPointInRect(displaced.point, ownRect, SAME_POINT_RADIUS_PX)
+      if ((displaced.rect !== null || displaced.point !== null)
+          && !overlapsRect && !overlapsPoint) {
+        onClearSiblingRefusedRef.current?.()
+        return false
+      }
     }
     return isPointInRect(pt, displaced.rect, TOUCH_FUZZ_PX)
       || isWithinRadius(pt, displaced.point, SAME_POINT_RADIUS_PX)
@@ -1028,6 +1084,7 @@ function HoldToSign(
     confirmPointerActRef.current = { at: now, endedAt: null, point, blocked, pointerId }
     if (blocked) ev.preventDefault()
   }
+  noteConfirmPointerDownRef.current = noteConfirmPointerDown
 
   async function confirm(clickPoint: Point | null = null) {
     if (!readyRef.current || inFlight.current || sendingRef.current) return
@@ -1035,7 +1092,9 @@ function HoldToSign(
       if (confirmingRef.current) close(false)
       return
     }
-    const commitRect = clickPoint ? readRectBox(control.current) : null
+    const commitRect = clickPoint
+      ? (readRectBox(confirmBtnRef.current) || readRectBox(control.current))
+      : null
     let accepted = false
     try {
       accepted = await send()
@@ -1164,12 +1223,6 @@ function HoldToSign(
     {confirming && <div role="group" aria-labelledby={`${named.name} ${confirmId}`}
       aria-describedby={named.description} tabIndex={-1}
       ref={stepRef} className="confirmstep"
-      onPointerDown={(ev) => {
-        if (ev.target instanceof Node && confirmBtnRef.current?.contains(ev.target)) return
-        if (isTouchNearConfirm(confirmBtnRef.current, ev)) {
-          noteConfirmPointerDown(ev, false)
-        }
-      }}
       onKeyDown={(ev) => {
         if (ev.key === 'Escape') { ev.preventDefault(); close(true) }
       }}
@@ -1210,7 +1263,9 @@ function HoldToSign(
             reflowAimFromPreResizeRef.current = false
             lastBlockedPointRef.current = null
             cancelPrevRectsRef.current = []
+            lastResizeBurstAtRef.current = null
             cancelLastRectRef.current = readRectBox(cancelBtnRef.current)
+            confirmLastRectRef.current = readRectBox(confirmBtnRef.current)
           }
         }}
         onKeyDown={(ev) => {
@@ -1250,7 +1305,9 @@ function HoldToSign(
               reflowAimFromPreResizeRef.current = false
               lastBlockedPointRef.current = null
               cancelPrevRectsRef.current = []
+              lastResizeBurstAtRef.current = null
               cancelLastRectRef.current = readRectBox(cancelBtnRef.current)
+              confirmLastRectRef.current = readRectBox(confirmBtnRef.current)
             }
           }
           void confirm(isPointerClick ? clickPoint : null)
@@ -1260,6 +1317,7 @@ function HoldToSign(
         onFocus={() => {
           if (!reflowStaleAimRef.current) {
             cancelLastRectRef.current = readRectBox(cancelBtnRef.current)
+            confirmLastRectRef.current = readRectBox(confirmBtnRef.current)
           }
         }}
         onClick={() => { close(true) }}>{CANCEL}</button>

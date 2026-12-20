@@ -2375,3 +2375,246 @@ describe('R6 Side-Kick R3 & UI scroll-before-resize witnesses — R3-ATTACK-1 th
     expect(posts).toEqual([`/api/console/record-requests/${REQ_1_ID}/answer`])
   })
 })
+
+describe('R7 brutal attacker witnesses — R6-P1-1 through R6-P2-1', () => {
+  it('R6-P1-1: no-op height-only resize and nested scroll with unchanged non-null Cancel/Confirm rects never deadlock touch taps on Confirm', async () => {
+    const posts: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (init?.method === 'POST') {
+        posts.push(String(input))
+        return jsonReply({ answer_class: 'not_proved' })
+      }
+      return jsonReply(makeListing())
+    })
+
+    render(<RecordRequests seat={SEAT} />)
+    const article = await screen.findByRole('article')
+    fireEvent.change(within(article).getByLabelText('Answer'), { target: { value: 'not_proved' } })
+    const answerBtn = within(article).getByRole('button', { name: /Hold to record this answer/ })
+
+    vi.useFakeTimers()
+    fireEvent.keyDown(answerBtn, { key: 'Enter' })
+    const group = screen.getByRole('group', { name: /Confirm: record this answer/ })
+    const confirmBtn = within(group).getByRole('button', { name: /Confirm: record this answer/ })
+    const cancelBtn = within(group).getByRole('button', { name: 'Cancel' })
+    vi.spyOn(confirmBtn, 'getBoundingClientRect').mockReturnValue({
+      x: 171, y: 645, left: 171, top: 645, right: 300, bottom: 693, width: 129, height: 48, toJSON: () => ({}),
+    })
+    vi.spyOn(cancelBtn, 'getBoundingClientRect').mockReturnValue({
+      x: 309, y: 645, left: 309, top: 645, right: 401, bottom: 693, width: 92, height: 48, toJSON: () => ({}),
+    })
+    act(() => { cancelBtn.focus() })
+    await act(async () => { await vi.advanceTimersByTimeAsync(500) })
+
+    // No-op height resize & unrelated nested scroll: Cancel and Confirm rects did NOT move!
+    fireEvent(window, new Event('resize'))
+    fireEvent.scroll(window)
+
+    // Deliberate touch tap on Confirm center (235, 670) MUST commit on FIRST try (never deadlocked)!
+    fireEvent.pointerDown(confirmBtn, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 235, clientY: 670 })
+    fireEvent.pointerUp(confirmBtn, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 235, clientY: 670 })
+    fireEvent.click(confirmBtn, { clientX: 235, clientY: 670 })
+    await settle()
+    expect(posts).toEqual([`/api/console/record-requests/${REQ_1_ID}/answer`])
+  })
+
+  it('R6-P1-2: FloodClose two-step Confirm 409 snapshots Confirm rect so FloodBulk displaced into Confirm old rect absorbs repeat tap/hold', async () => {
+    const posts: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      if (init?.method === 'POST') {
+        const body = init.body ? JSON.parse(String(init.body)) as Record<string, unknown> : {}
+        const isBulk = body.answer_all_not_a_record_request === true
+        posts.push(isBulk ? 'bulk' : 'close')
+        if (!isBulk) return jsonReply({ detail: 'conflict' }, 409)
+        return jsonReply({ answered: 2 })
+      }
+      return jsonReply(makeListing([makeRequest()], [{
+        flood_id: FLOOD_ID,
+        reference: 'ffffffff',
+        opened_at: '2026-11-25T02:00:00+00:00',
+        marked: 2,
+        unanswered: 2,
+      }]))
+    })
+
+    render(<RecordRequests seat={SEAT} />)
+    await screen.findByRole('article')
+    const floodClose = screen.getByRole('button', { name: /Hold to close the flood\s*closed by/ })
+    const floodBulk = screen.getByRole('button', { name: /Hold to close the flood and answer/ })
+
+    // Hold button sits at y 200..240; Bulk sits at y 340..380 while Confirm step is open.
+    vi.spyOn(floodClose, 'getBoundingClientRect').mockReturnValue({
+      x: 100, y: 200, left: 100, top: 200, right: 260, bottom: 240, width: 160, height: 40, toJSON: () => ({}),
+    })
+    let bulkBox = { left: 100, top: 340, right: 260, bottom: 380, width: 160, height: 40 }
+    vi.spyOn(floodBulk, 'getBoundingClientRect').mockImplementation(() => ({
+      x: bulkBox.left, y: bulkBox.top, ...bulkBox, toJSON: () => ({}),
+    }))
+
+    vi.useFakeTimers()
+    // Open FloodClose two-step confirm (Confirm button sits at y 270..310).
+    fireEvent.click(floodClose)
+    const confirmClose = within(screen.getByRole('group', { name: /Confirm: close the flood/ }))
+      .getByRole('button', { name: /Confirm: close the flood/ })
+    vi.spyOn(confirmClose, 'getBoundingClientRect').mockReturnValue({
+      x: 100, y: 270, left: 100, top: 270, right: 260, bottom: 310, width: 160, height: 40, toJSON: () => ({}),
+    })
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(500) })
+    fireEvent.pointerDown(confirmClose, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 180, clientY: 290 })
+    fireEvent.pointerUp(confirmClose, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 180, clientY: 290 })
+    fireEvent.click(confirmClose, { clientX: 180, clientY: 290 })
+    await settle()
+    expect(posts).toEqual(['close'])
+
+    // Confirm step collapsed on 409 -> FloodBulk jumped UP into Confirm's old y 270..310!
+    bulkBox = { left: 100, top: 270, right: 260, bottom: 310, width: 160, height: 40 }
+    fireEvent.pointerDown(floodBulk, { button: 0, pointerId: 2, pointerType: 'touch', isPrimary: true, clientX: 180, clientY: 290 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS + 50) })
+    fireEvent.pointerUp(floodBulk, { button: 0, pointerId: 2, pointerType: 'touch', isPrimary: true, clientX: 180, clientY: 290 })
+    fireEvent.click(floodBulk, { clientX: 180, clientY: 290 })
+    await settle()
+    expect(posts).toEqual(['close'])
+    expect(screen.queryByRole('group', { name: /Confirm: close the flood and answer/ })).toBeNull()
+  })
+
+  it('R6-P1-3: touch 4px below or 4px left of Confirm outside .confirmstep during <450ms settle blocks retargeted compat mousedown+click', async () => {
+    const posts: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (init?.method === 'POST') {
+        posts.push(String(input))
+        return jsonReply({ answer_class: 'not_proved' })
+      }
+      return jsonReply(makeListing())
+    })
+
+    render(<RecordRequests seat={SEAT} />)
+    const article = await screen.findByRole('article')
+    fireEvent.change(within(article).getByLabelText('Answer'), { target: { value: 'not_proved' } })
+    const answerBtn = within(article).getByRole('button', { name: /Hold to record this answer/ })
+    const actRow = answerBtn.closest('.actrow') as HTMLElement
+
+    vi.useFakeTimers()
+    // 1. 4px below Confirm (y=697, outside .confirmstep on <article>) at t=400ms -> retargeted at t=500ms -> BLOCKED!
+    fireEvent.pointerDown(answerBtn, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 117, clientY: 301 })
+    fireEvent.pointerUp(answerBtn, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 117, clientY: 301 })
+    fireEvent.click(answerBtn, { clientX: 117, clientY: 301 })
+    const confirm1 = within(screen.getByRole('group', { name: /Confirm: record this answer/ }))
+      .getByRole('button', { name: /Confirm: record this answer/ })
+    vi.spyOn(confirm1, 'getBoundingClientRect').mockReturnValue({
+      x: 171, y: 645, left: 171, top: 645, right: 425, bottom: 693, width: 254, height: 48, toJSON: () => ({}),
+    })
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(400) })
+    fireEvent.pointerDown(article, { button: 0, pointerId: 2, pointerType: 'touch', isPrimary: true, clientX: 210, clientY: 697 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(100) })
+    fireEvent.pointerUp(article, { button: 0, pointerId: 2, pointerType: 'touch', isPrimary: true, clientX: 210, clientY: 697 })
+    fireEvent.mouseDown(confirm1, { button: 0, clientX: 210, clientY: 697 })
+    act(() => { confirm1.focus() })
+    fireEvent.click(confirm1, { clientX: 210, clientY: 697 })
+    await settle()
+    expect(posts).toEqual([])
+
+    // 2. 4px left of Confirm (x=167, outside .confirmstep on .actrow) at t=400ms after reopen -> BLOCKED!
+    fireEvent.click(within(screen.getByRole('group')).getByRole('button', { name: 'Cancel' }))
+    fireEvent.pointerDown(answerBtn, { button: 0, pointerId: 3, pointerType: 'touch', isPrimary: true, clientX: 117, clientY: 301 })
+    fireEvent.pointerUp(answerBtn, { button: 0, pointerId: 3, pointerType: 'touch', isPrimary: true, clientX: 117, clientY: 301 })
+    fireEvent.click(answerBtn, { clientX: 117, clientY: 301 })
+    const confirm2 = within(screen.getByRole('group', { name: /Confirm: record this answer/ }))
+      .getByRole('button', { name: /Confirm: record this answer/ })
+    vi.spyOn(confirm2, 'getBoundingClientRect').mockReturnValue({
+      x: 171, y: 645, left: 171, top: 645, right: 425, bottom: 693, width: 254, height: 48, toJSON: () => ({}),
+    })
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(400) })
+    fireEvent.pointerDown(actRow, { button: 0, pointerId: 4, pointerType: 'touch', isPrimary: true, clientX: 167, clientY: 670 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(100) })
+    fireEvent.pointerUp(actRow, { button: 0, pointerId: 4, pointerType: 'touch', isPrimary: true, clientX: 167, clientY: 670 })
+    fireEvent.mouseDown(confirm2, { button: 0, clientX: 167, clientY: 670 })
+    act(() => { confirm2.focus() })
+    fireEvent.click(confirm2, { clientX: 167, clientY: 670 })
+    await settle()
+    expect(posts).toEqual([])
+  })
+
+  it('R6-P2-1: smooth 4-frame drag-resize leaves Confirm pixels outside original Cancel rect tappable, while deferred-commit multi-event resize still protects original Cancel rect', async () => {
+    const posts: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (init?.method === 'POST') {
+        posts.push(String(input))
+        return jsonReply({ answer_class: 'not_proved' })
+      }
+      return jsonReply(makeListing())
+    })
+
+    render(<RecordRequests seat={SEAT} />)
+    const article = await screen.findByRole('article')
+    fireEvent.change(within(article).getByLabelText('Answer'), { target: { value: 'not_proved' } })
+    const answerBtn = within(article).getByRole('button', { name: /Hold to record this answer/ })
+
+    vi.useFakeTimers()
+    // 1. Smooth 4-frame drag-resize: Cancel [310..390] -> [390..470] -> [470..550] -> [550..630],
+    //    Confirm finishes at [340..540]. Original [310..390] stays blocked, while (460, 670) commits!
+    fireEvent.keyDown(answerBtn, { key: 'Enter' })
+    const group1 = screen.getByRole('group', { name: /Confirm: record this answer/ })
+    const confirm1 = within(group1).getByRole('button', { name: /Confirm: record this answer/ })
+    const cancel1 = within(group1).getByRole('button', { name: 'Cancel' })
+    let cancel1Box = { left: 310, top: 645, right: 390, bottom: 693, width: 80, height: 48 }
+    let confirm1Box = { left: 171, top: 645, right: 300, bottom: 693, width: 129, height: 48 }
+    vi.spyOn(cancel1, 'getBoundingClientRect').mockImplementation(() => ({
+      x: cancel1Box.left, y: cancel1Box.top, ...cancel1Box, toJSON: () => ({}),
+    }))
+    vi.spyOn(confirm1, 'getBoundingClientRect').mockImplementation(() => ({
+      x: confirm1Box.left, y: confirm1Box.top, ...confirm1Box, toJSON: () => ({}),
+    }))
+    act(() => { cancel1.focus() })
+
+    for (const [cLeft, fLeft, fRight] of [[390, 230, 380], [470, 290, 460], [550, 340, 540]] as const) {
+      await act(async () => { await vi.advanceTimersByTimeAsync(16) })
+      cancel1Box = { left: cLeft, top: 645, right: cLeft + 80, bottom: 693, width: 80, height: 48 }
+      confirm1Box = { left: fLeft, top: 645, right: fRight, bottom: 693, width: fRight - fLeft, height: 48 }
+      fireEvent(window, new Event('resize'))
+    }
+    await act(async () => { await vi.advanceTimersByTimeAsync(600) })
+
+    // Original pre-drag Cancel position (355, 670) MUST stay blocked!
+    fireEvent.pointerDown(confirm1, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 355, clientY: 670 })
+    fireEvent.pointerUp(confirm1, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 355, clientY: 670 })
+    fireEvent.click(confirm1, { clientX: 355, clientY: 670 })
+    await settle()
+    expect(posts).toEqual([])
+
+    // Final Confirm pixel (460, 670) outside original [310..390] (formerly transient frame [390..470]) MUST commit!
+    fireEvent.pointerDown(confirm1, { button: 0, pointerId: 2, pointerType: 'touch', isPrimary: true, clientX: 460, clientY: 670 })
+    fireEvent.pointerUp(confirm1, { button: 0, pointerId: 2, pointerType: 'touch', isPrimary: true, clientX: 460, clientY: 670 })
+    fireEvent.click(confirm1, { clientX: 460, clientY: 670 })
+    await settle()
+    expect(posts).toEqual([`/api/console/record-requests/${REQ_1_ID}/answer`])
+
+    // 2. Deferred-commit multi-event resize: Event 1 sees unchanged [310..390], Event 2 sees shifted [435..527] ->
+    //    original [310..390] MUST STILL be pushed and block (355, 670)!
+    fireEvent.change(within(article).getByLabelText('Answer'), { target: { value: 'proofing_needed' } })
+    fireEvent.keyDown(answerBtn, { key: 'Enter' })
+    const group2 = screen.getByRole('group', { name: /Confirm: record this answer/ })
+    const confirm2 = within(group2).getByRole('button', { name: /Confirm: record this answer/ })
+    const cancel2 = within(group2).getByRole('button', { name: 'Cancel' })
+    let cancel2Box = { left: 310, top: 645, right: 390, bottom: 693, width: 80, height: 48 }
+    vi.spyOn(cancel2, 'getBoundingClientRect').mockImplementation(() => ({
+      x: cancel2Box.left, y: cancel2Box.top, ...cancel2Box, toJSON: () => ({}),
+    }))
+    act(() => { cancel2.focus() })
+
+    // Event 1 before layout commits (unchanged [310..390])
+    fireEvent(window, new Event('resize'))
+    // Event 2 after layout commits (shifted [435..527])
+    cancel2Box = { left: 435, top: 645, right: 527, bottom: 693, width: 92, height: 48 }
+    fireEvent(window, new Event('resize'))
+    await act(async () => { await vi.advanceTimersByTimeAsync(600) })
+
+    fireEvent.pointerDown(confirm2, { button: 0, pointerId: 3, pointerType: 'touch', isPrimary: true, clientX: 355, clientY: 670 })
+    fireEvent.pointerUp(confirm2, { button: 0, pointerId: 3, pointerType: 'touch', isPrimary: true, clientX: 355, clientY: 670 })
+    fireEvent.click(confirm2, { clientX: 355, clientY: 670 })
+    await settle()
+    expect(posts).toHaveLength(1)
+  })
+})
