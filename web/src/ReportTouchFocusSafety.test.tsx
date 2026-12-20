@@ -3343,3 +3343,165 @@ describe('R4 Attacker regressions (2 P0, 3 P1, 1 P2): all 6 findings', () => {
     expect(h2.querySelector('span')).toBeNull()
   })
 })
+
+describe('R5 Attacker regressions (2 P1, 1 P2): R4-BYPASS 1..4', () => {
+  it('[R5 P1-1a / R4-BYPASS 1] shifted detail:1 touch click on already-focused Send report (no mousedown) is cancelled', async () => {
+    const posts: unknown[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/intake/safety-posture') return response({ elevate_safety_line: true })
+      if (url === '/api/reports' && init?.method === 'POST') {
+        posts.push(JSON.parse(String(init.body)))
+        return response(receiptPayload(A))
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    await at('/')
+    fireEvent.change(screen.getByLabelText(reportLabel), { target: { value: 'Fictional east door latch.' } })
+    const helpLink = within(screen.getByRole('region', { name: 'If someone may be in danger' })).getByRole('link', {
+      name: 'Is this an emergency?',
+    })
+    const sendBtn = screen.getByRole('button', { name: 'Send report' })
+
+    // Tab focus onto Send report BEFORE touch on /emergency-help.
+    sendBtn.focus()
+    expect(document.activeElement).toBe(sendBtn)
+
+    dispatchPointerEvent(helpLink, 'pointerdown', { pointerId: 101, pointerType: 'touch', clientX: 100, clientY: 160 })
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 140 })
+    window.dispatchEvent(new Event('scroll'))
+    dispatchPointerEvent(helpLink, 'pointerup', { pointerId: 101, pointerType: 'touch', clientX: 100, clientY: 160 })
+
+    // Shifted compat click lands on focused Send report with no preceding mousedown -> MUST be cancelled!
+    let strayClick!: MouseEvent
+    await act(async () => {
+      strayClick = dispatchClick(sendBtn, { detail: 1, clientX: 100, clientY: 160, pointerType: '' })
+    })
+    expect(strayClick.defaultPrevented).toBe(true)
+    expect(posts).toEqual([])
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 })
+  })
+
+  it('[R5 P1-1b / R4-BYPASS 2] touchstart on /emergency-help -> scroll -> mousedown + click on already-focused Send report while activeTouch is open is cancelled', async () => {
+    const posts: unknown[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/intake/safety-posture') return response({ elevate_safety_line: true })
+      if (url === '/api/reports' && init?.method === 'POST') {
+        posts.push(JSON.parse(String(init.body)))
+        return response(receiptPayload(A))
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    await at('/')
+    fireEvent.change(screen.getByLabelText(reportLabel), { target: { value: 'Fictional east door latch.' } })
+    const helpLink = within(screen.getByRole('region', { name: 'If someone may be in danger' })).getByRole('link', {
+      name: 'Is this an emergency?',
+    })
+    const sendBtn = screen.getByRole('button', { name: 'Send report' })
+
+    // Tab focus onto Send report -> touchstart on /emergency-help -> scroll -> mousedown + click (activeTouch still open!).
+    sendBtn.focus()
+    expect(document.activeElement).toBe(sendBtn)
+    const ts = new Event('touchstart', { bubbles: true, cancelable: true })
+    Object.defineProperty(ts, 'changedTouches', { value: [{ identifier: 31, target: helpLink, clientX: 100, clientY: 160 }] })
+    helpLink.dispatchEvent(ts)
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 140 })
+    window.dispatchEvent(new Event('scroll'))
+
+    let strayClick!: MouseEvent
+    await act(async () => {
+      sendBtn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientX: 100, clientY: 160 }))
+      sendBtn.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, clientX: 100, clientY: 160 }))
+      strayClick = dispatchClick(sendBtn, { detail: 1, clientX: 100, clientY: 160, pointerType: '' })
+    })
+    expect(strayClick.defaultPrevented).toBe(true)
+    expect(posts).toEqual([])
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 })
+  })
+
+  it('[R5 P1-2 / R4-BYPASS 3] touchend.preventDefault() on disarmed Case 3 touch over <p> still cancels compat click emitted on Send report without mousedown', async () => {
+    const held: ReturnType<typeof deferred>[] = []
+    const posts: unknown[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      if (url === '/api/reports' && init?.method === 'POST') {
+        posts.push(JSON.parse(String(init.body)))
+        const reply = deferred()
+        held.push(reply)
+        return reply.promise
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    await at('/')
+    const field = screen.getByLabelText<HTMLTextAreaElement>(reportLabel)
+    fireEvent.change(field, { target: { value: 'Fictional service door.' } })
+    const sendBtn = screen.getByRole('button', { name: 'Send report' })
+
+    // Hold Send report -> keyboard submit -> 503 -> append B.
+    dispatchPointerEvent(sendBtn, 'pointerdown', { pointerId: 102, pointerType: 'touch', clientX: 90, clientY: 280 })
+    sendBtn.dispatchEvent(new Event('touchstart', { bubbles: true, cancelable: true }))
+    sendBtn.focus()
+    await act(async () => {
+      dispatchClick(sendBtn, { detail: 0, clientX: 0, clientY: 0, pointerType: '' })
+    })
+    await act(async () => {
+      held[0].resolve(new Response('{}', { status: 503, headers: { 'Content-Type': 'application/json' } }))
+    })
+    field.focus()
+    fireEvent.change(field, { target: { value: 'Fictional service door.B' } })
+
+    // Stale touch lifts over <p> -> touchend.preventDefault() sets touchEndPrevented=true.
+    const paragraph = document.querySelector<HTMLParagraphElement>('main p')!
+    dispatchPointerEvent(paragraph, 'pointerup', { pointerId: 102, pointerType: 'touch', clientX: 90, clientY: 280 })
+    const te = new Event('touchend', { bubbles: true, cancelable: true })
+    paragraph.dispatchEvent(te)
+    expect(te.defaultPrevented).toBe(true)
+
+    // WebView still emits compat click (detail:1, no mousedown) on Send report at (90, 280) -> MUST be cancelled!
+    let dupClick!: MouseEvent
+    await act(async () => {
+      dupClick = dispatchClick(sendBtn, { detail: 1, clientX: 90, clientY: 280, pointerType: '' })
+    })
+    expect(dupClick.defaultPrevented).toBe(true)
+    expect(posts).toHaveLength(1)
+  })
+
+  it('[R5 P2-1 / R4-BYPASS 4] shifted detail:1 touch with 15px wobble between pointerup on /emergency-help and click on Send report (no mousedown) is cancelled', async () => {
+    const posts: unknown[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/intake/safety-posture') return response({ elevate_safety_line: true })
+      if (url === '/api/reports' && init?.method === 'POST') {
+        posts.push(JSON.parse(String(init.body)))
+        return response(receiptPayload(A))
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    await at('/')
+    fireEvent.change(screen.getByLabelText(reportLabel), { target: { value: 'Fictional east door latch.' } })
+    const helpLink = within(screen.getByRole('region', { name: 'If someone may be in danger' })).getByRole('link', {
+      name: 'Is this an emergency?',
+    })
+    const sendBtn = screen.getByRole('button', { name: 'Send report' })
+
+    dispatchPointerEvent(helpLink, 'pointerdown', { pointerId: 103, pointerType: 'touch', clientX: 100, clientY: 160 })
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 140 })
+    window.dispatchEvent(new Event('scroll'))
+    dispatchPointerEvent(helpLink, 'pointerup', { pointerId: 103, pointerType: 'touch', clientX: 100, clientY: 160 })
+
+    // 15px mobile touch slop wobble between pointerup (100,160) and click (115,160) with no mousedown -> MUST be cancelled!
+    let wobbledClick!: MouseEvent
+    await act(async () => {
+      wobbledClick = dispatchClick(sendBtn, { detail: 1, clientX: 115, clientY: 160, pointerType: '' })
+    })
+    expect(wobbledClick.defaultPrevented).toBe(true)
+    expect(posts).toEqual([])
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 })
+  })
+})
