@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
+import type { RefObject } from 'react'
 import { hasVisibleCharacter } from './reason'
 import {
   authEpochOf, useAct, useActed, useConsoleRead, useDraft, useInFlight,
@@ -52,6 +53,51 @@ type Seat = { handle: string; display_name?: string }
  *  decoration, so reduced motion does not touch it. */
 export const HOLD_MS = 900
 
+/** Bounded compatibility-click suppression and cancelled-hold drain window
+ *  (issues 3671 / 563). Tracked via timestamps (`Date.now()`), never
+ *  `setTimeout`, so the only timer in this file stays the drawn `HOLD_MS`
+ *  deliberation clock. */
+const COMPAT_CLICK_WINDOW_MS = 450
+/** Pointer-hold duration past which an early release is treated as an aborted
+ *  hold (arming the cancel drain) rather than a short deliberate tap. */
+const EARLY_RELEASE_MIN_MS = 250
+
+function isNonPrimaryPointer(
+  ev: { button?: number; pointerType?: string; isPrimary?: boolean },
+): boolean {
+  if (typeof ev.button === 'number' && ev.button !== 0) return true
+  if (ev.pointerType && ev.isPrimary === false) return true
+  return false
+}
+
+function focusControl(el: HTMLElement | null, preventScroll = false) {
+  if (!el) return
+  if (preventScroll) {
+    try {
+      el.focus({ preventScroll: true })
+      return
+    } catch {
+      // fall back to plain focus where FocusOptions are unsupported
+    }
+  }
+  el.focus()
+}
+
+function revealStatusBanner(el: HTMLElement | null) {
+  if (!el || typeof el.scrollIntoView !== 'function') return
+  const rect = typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect() : null
+  const viewHeight = typeof window !== 'undefined'
+    ? (window.innerHeight || document.documentElement?.clientHeight || 0)
+    : 0
+  const hasBox = rect !== null
+    && (rect.height > 0 || rect.width > 0 || rect.top !== 0 || rect.bottom !== 0)
+  if (hasBox && viewHeight > 0 && rect.top >= 0 && rect.bottom <= viewHeight) return
+  const reduced = typeof window !== 'undefined'
+    && typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  el.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' })
+}
+
 /** THE SENTENCES THIS PANEL'S CEREMONY SHOWS A SEAT, declared here with
  *  the panel's other labels (routine, the builder's). The confirm step's
  *  shape is the sketch the founder was shown on issue 961; its words are a
@@ -80,6 +126,7 @@ const WEIGHT = {
  *  tripwire line or the flood line. */
 type Named = { act: string; name: string; description?: string }
 const requestIds = (id: string) => ({ ref: `request-ref-${id}`, line: `request-line-${id}` })
+const StatusBannerRef = createContext<RefObject<HTMLParagraphElement | null> | null>(null)
 
 /** THE CEREMONY, SHARED BY THIS PANEL'S FOUR ACTS: the `Holds.tsx` shape,
  *  one local component so a second dialect is impossible on this surface,
@@ -97,90 +144,299 @@ const requestIds = (id: string) => ({ ref: `request-ref-${id}`, line: `request-l
  *  again. The step names what it will record (`records`, the panel's own
  *  label for the chosen class), above Confirm. */
 function HoldToSign(
-  { ready, label, small, weight, records, named, onCommit }:
-  { ready: boolean; label: string; small: string; weight: string
-    records?: string; named: Named; onCommit: () => Promise<boolean | void> | void },
+  {
+    ready,
+    sending = false,
+    blocked = false,
+    draftKey,
+    label,
+    small,
+    weight,
+    records,
+    named,
+    onAttempt,
+    onActiveChange,
+    onCommit,
+  }: {
+    ready: boolean
+    sending?: boolean
+    blocked?: boolean
+    draftKey?: string
+    label: string
+    small: string
+    weight: string
+    records?: string
+    named: Named
+    onAttempt?: () => void
+    onActiveChange?: (active: boolean) => void
+    onCommit: () => Promise<boolean | void> | void
+  },
 ) {
   const weightId = useId()
+  const statusBannerRef = useContext(StatusBannerRef)
   const [holding, setHolding] = useState(false)
   const [confirming, setConfirming] = useState(false)
-  const [sending, setSending] = useState(false)
+  const [localSending, setLocalSending] = useState(false)
+  const busy = sending || localSending
+  const mountedRef = useRef(true)
+  const holdingRef = useRef(false)
   const confirmingRef = useRef(false)
   const inFlight = useRef(false)
+  const readyRef = useRef(ready)
+  readyRef.current = ready
+  const sendingRef = useRef(busy)
+  sendingRef.current = busy
+  const blockedRef = useRef(blocked)
+  blockedRef.current = blocked
+  const onAttemptRef = useRef(onAttempt)
+  onAttemptRef.current = onAttempt
+  const onActiveChangeRef = useRef(onActiveChange)
+  onActiveChangeRef.current = onActiveChange
+  const onCommitRef = useRef(onCommit)
+  onCommitRef.current = onCommit
+  const lastActiveRef = useRef(false)
+  const lastDraft = useRef(draftKey)
+  const prevBusyRef = useRef(busy)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const held = useRef(false)
+  const holdSource = useRef<'pointer' | 'key' | null>(null)
+  const holdStartedAt = useRef(0)
+  const completedPointerPendingRelease = useRef(false)
+  const suppressSingleClickUntil = useRef(0)
+  const cancelDrainUntil = useRef(0)
   const control = useRef<HTMLButtonElement | null>(null)
   const stepRef = useRef<HTMLDivElement | null>(null)
   const returnFocus = useRef(false)
-  const stop = useCallback(() => {
+
+  const emitActive = useCallback((next: boolean) => {
+    if (lastActiveRef.current === next) return
+    lastActiveRef.current = next
+    onActiveChangeRef.current?.(next)
+  }, [])
+
+  const clearTimer = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null
-    setHolding(false)
+    holdSource.current = null
+    holdStartedAt.current = 0
+    holdingRef.current = false
+    if (mountedRef.current) setHolding(false)
   }, [])
-  useEffect(() => stop, [stop])
-  useEffect(() => { if (confirming) stepRef.current?.focus() }, [confirming])
-  // Clear any deferred focus return when sending ends with the control still
-  // disarmed (e.g. an accepted act emptied <select>), when the chosen input
-  // changes, or when the operator has already moved focus elsewhere
-  // (WCAG 3.2.2 On Input / Issue 961 focus contract, R3-B1, R3-B2).
-  useEffect(() => {
-    if (!sending && !ready) returnFocus.current = false
-  }, [sending, ready])
-  useEffect(() => {
-    returnFocus.current = false
-  }, [records])
-  useEffect(() => {
-    if (!returnFocus.current || confirming || !ready) return
-    returnFocus.current = false
-    const at = document.activeElement
-    if (at && at !== document.body && at !== control.current) return
-    control.current?.focus()
-  }, [ready, confirming])
-  /** The one in-flight state: the act is sent once, by either route. */
-  async function send(): Promise<boolean> {
-    if (inFlight.current) return false
-    inFlight.current = true
-    setSending(true)
-    try {
-      return (await onCommit()) === true
-    } finally {
-      inFlight.current = false
-      setSending(false)
+
+  const stop = useCallback(() => {
+    clearTimer()
+    emitActive(confirmingRef.current || inFlight.current)
+  }, [clearTimer, emitActive])
+
+  const cancelHold = useCallback((forceDrain = false, keepPendingOnInFlight = false) => {
+    const wasHolding = timer.current !== null
+    clearTimer()
+    if (wasHolding || forceDrain) {
+      completedPointerPendingRelease.current = false
+      suppressSingleClickUntil.current = 0
+      cancelDrainUntil.current = Date.now() + COMPAT_CLICK_WINDOW_MS
+    } else if (completedPointerPendingRelease.current) {
+      if (!(keepPendingOnInFlight && (inFlight.current || sendingRef.current))) {
+        completedPointerPendingRelease.current = false
+        suppressSingleClickUntil.current = 0
+      }
     }
-  }
-  const commit = () => {
-    stop()
-    held.current = true   // the click that ends this hold opens no step
-    void send()
-  }
-  function start() {
-    if (!ready || inFlight.current || timer.current !== null) return
-    setHolding(true)
-    timer.current = setTimeout(commit, HOLD_MS)
-  }
-  function openStep() {
-    if (!ready || confirming || inFlight.current) return
-    confirmingRef.current = true
-    setConfirming(true)
-  }
+    emitActive(confirmingRef.current || inFlight.current)
+  }, [clearTimer, emitActive])
+
   /** `dismissed`: Cancel or Escape, which return focus to the hold
    *  control; focus that left the step stays where she put it. */
-  function close(dismissed: boolean) {
+  const close = useCallback((dismissed: boolean) => {
     confirmingRef.current = false
-    setConfirming(false)
+    if (mountedRef.current) setConfirming(false)
+    emitActive(holdingRef.current || inFlight.current)
     if (dismissed) {
-      if (control.current && !control.current.disabled) {
+      if (control.current && !control.current.disabled && readyRef.current && !sendingRef.current) {
         returnFocus.current = false
-        control.current.focus()
+        focusControl(control.current)
       } else {
         returnFocus.current = true
       }
     } else {
       returnFocus.current = false
     }
+  }, [emitActive])
+
+  const handleCompletedPointerEnd = useCallback((target: EventTarget | null, isCancel: boolean) => {
+    if (!completedPointerPendingRelease.current) return
+    completedPointerPendingRelease.current = false
+    const disabledNow = !readyRef.current || inFlight.current || sendingRef.current
+      || control.current?.disabled === true
+    if (disabledNow || isCancel) {
+      // Order A: pointer released while disabled (no browser compat click follows)
+      // or cancelled — clear suppression immediately so the next tap works on first try.
+      suppressSingleClickUntil.current = 0
+      return
+    }
+    // Order B: refusal/response re-enabled the control before release. Suppress
+    // ONLY this completing contact's immediate follow-up compat click (<= 450ms).
+    if (target instanceof Node && control.current?.contains(target)) {
+      suppressSingleClickUntil.current = Date.now() + COMPAT_CLICK_WINDOW_MS
+    } else {
+      suppressSingleClickUntil.current = 0
+    }
+  }, [])
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      if (timer.current !== null) clearTimeout(timer.current)
+      timer.current = null
+      holdSource.current = null
+      holdStartedAt.current = 0
+      holdingRef.current = false
+      confirmingRef.current = false
+      completedPointerPendingRelease.current = false
+      suppressSingleClickUntil.current = 0
+      cancelDrainUntil.current = 0
+      emitActive(false)
+    }
+  }, [emitActive])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const onWinPointerUp = (ev: Event) => handleCompletedPointerEnd(ev.target, false)
+    const onWinPointerCancel = (ev: Event) => handleCompletedPointerEnd(ev.target, true)
+    window.addEventListener('pointerup', onWinPointerUp)
+    window.addEventListener('pointercancel', onWinPointerCancel)
+    return () => {
+      window.removeEventListener('pointerup', onWinPointerUp)
+      window.removeEventListener('pointercancel', onWinPointerCancel)
+    }
+  }, [handleCompletedPointerEnd])
+
+  useEffect(() => {
+    if (!ready) {
+      cancelHold(false, true)
+      if (!inFlight.current && !sendingRef.current && confirmingRef.current) {
+        close(false)
+      }
+    }
+  }, [ready, cancelHold, close])
+
+  useEffect(() => {
+    if (busy) stop()
+    if (prevBusyRef.current && !busy) {
+      // Never carry a latched pre-refusal click suppression across re-enable.
+      suppressSingleClickUntil.current = 0
+    }
+    prevBusyRef.current = busy
+  }, [busy, stop])
+
+  useEffect(() => {
+    if (lastDraft.current !== draftKey) {
+      lastDraft.current = draftKey
+      cancelHold(false, true)
+      if (!inFlight.current && !sendingRef.current && confirmingRef.current) {
+        close(false)
+      }
+      returnFocus.current = false
+    }
+  }, [draftKey, cancelHold, close])
+
+  useEffect(() => { if (confirming) stepRef.current?.focus() }, [confirming])
+  // Clear any deferred focus return when sending ends with the control still
+  // disarmed (e.g. an accepted act emptied <select>), when the chosen input
+  // changes, or when the operator has already moved focus elsewhere
+  // (WCAG 3.2.2 On Input / Issue 961 focus contract, R3-B1, R3-B2).
+  useEffect(() => {
+    if (!busy && !ready) returnFocus.current = false
+  }, [busy, ready])
+  useEffect(() => {
+    returnFocus.current = false
+  }, [records])
+  useEffect(() => {
+    if (!returnFocus.current || confirming || busy || !ready) return
+    returnFocus.current = false
+    const at = document.activeElement
+    if (at && at !== document.body && at !== control.current
+        && at !== statusBannerRef?.current) return
+    focusControl(control.current, true)
+  }, [ready, confirming, busy, statusBannerRef])
+
+  /** The one in-flight state: the act is sent once, by either route. */
+  async function send(): Promise<boolean> {
+    if (inFlight.current || sendingRef.current) return false
+    inFlight.current = true
+    if (mountedRef.current) setLocalSending(true)
+    emitActive(true)
+    try {
+      return (await onCommitRef.current()) === true
+    } finally {
+      inFlight.current = false
+      if (mountedRef.current) setLocalSending(false)
+      emitActive(holdingRef.current || confirmingRef.current)
+    }
   }
+
+  const commit = () => {
+    const source = holdSource.current
+    clearTimer()
+    if (!readyRef.current || inFlight.current || sendingRef.current) {
+      emitActive(confirmingRef.current || inFlight.current)
+      return
+    }
+    const at = document.activeElement
+    const shouldRestore = !at || at === document.body || at === control.current
+    if (source === 'pointer') {
+      completedPointerPendingRelease.current = true
+      suppressSingleClickUntil.current = Date.now() + COMPAT_CLICK_WINDOW_MS
+    }
+    void send().then((accepted) => {
+      if (accepted) {
+        returnFocus.current = false
+        return
+      }
+      if (!mountedRef.current || !shouldRestore) return
+      const nowAt = document.activeElement
+      if (!nowAt || nowAt === document.body || nowAt === control.current
+          || nowAt === statusBannerRef?.current) {
+        if (control.current && !control.current.disabled && readyRef.current && !sendingRef.current) {
+          returnFocus.current = false
+          focusControl(control.current, true)
+        } else {
+          returnFocus.current = true
+        }
+      }
+    })
+  }
+
+  function start(source: 'pointer' | 'key') {
+    if (!readyRef.current || confirmingRef.current || inFlight.current
+        || sendingRef.current || timer.current !== null) {
+      return
+    }
+    completedPointerPendingRelease.current = false
+    suppressSingleClickUntil.current = 0
+    cancelDrainUntil.current = 0
+    onAttemptRef.current?.()
+    holdSource.current = source
+    holdStartedAt.current = Date.now()
+    holdingRef.current = true
+    setHolding(true)
+    emitActive(true)
+    timer.current = setTimeout(commit, HOLD_MS)
+  }
+
+  function openStep() {
+    if (!readyRef.current || confirmingRef.current || inFlight.current || sendingRef.current) return
+    clearTimer()
+    completedPointerPendingRelease.current = false
+    suppressSingleClickUntil.current = 0
+    cancelDrainUntil.current = 0
+    onAttemptRef.current?.()
+    confirmingRef.current = true
+    setConfirming(true)
+    emitActive(true)
+  }
+
   async function confirm() {
-    if (!ready || inFlight.current) return
+    if (!readyRef.current || inFlight.current || sendingRef.current) return
     let accepted = false
     try {
       accepted = await send()
@@ -196,27 +452,69 @@ function HoldToSign(
       }
     }
   }
+
   const confirmId = `${named.act}-confirm`
-  return <div className="actrow">
+  return <div className="actrow"
+    onPointerDownCapture={(ev) => {
+      if (isNonPrimaryPointer(ev)) return
+      if (blockedRef.current && ev.target instanceof Node && control.current?.contains(ev.target)) {
+        cancelDrainUntil.current = Date.now() + COMPAT_CLICK_WINDOW_MS
+      }
+    }}>
     <button type="button" ref={control} id={named.act}
       className={`fill signhold${holding ? ' holding' : ''}`}
-      disabled={!ready} aria-labelledby={`${named.name} ${named.act}`}
+      disabled={!ready || busy} aria-labelledby={`${named.name} ${named.act}`}
       aria-describedby={named.description ? `${named.description} ${weightId}` : weightId}
-      onPointerDown={start} onPointerUp={stop} onPointerLeave={stop}
-      onPointerCancel={stop}
+      onPointerDown={(ev) => {
+        if (isNonPrimaryPointer(ev)) return
+        start('pointer')
+      }}
+      onPointerUp={(ev) => {
+        if (timer.current !== null) {
+          const elapsed = Date.now() - holdStartedAt.current
+          clearTimer()
+          if (elapsed >= EARLY_RELEASE_MIN_MS) {
+            completedPointerPendingRelease.current = false
+            suppressSingleClickUntil.current = 0
+            cancelDrainUntil.current = Date.now() + COMPAT_CLICK_WINDOW_MS
+          }
+          emitActive(confirmingRef.current || inFlight.current)
+          return
+        }
+        handleCompletedPointerEnd(ev.target, false)
+      }}
+      onPointerLeave={() => { cancelHold(false, true) }}
+      onPointerCancel={() => { cancelHold(false) }}
+      onContextMenu={() => { cancelHold(true) }}
       onClick={() => {
-        if (held.current) { held.current = false; return }
+        const now = Date.now()
+        completedPointerPendingRelease.current = false
+        if (now < cancelDrainUntil.current) return
+        if (now < suppressSingleClickUntil.current) {
+          suppressSingleClickUntil.current = 0
+          return
+        }
+        suppressSingleClickUntil.current = 0
+        cancelDrainUntil.current = 0
         openStep()
       }}
       onKeyDown={(ev) => {
+        if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return
         if (ev.key === 'Enter') {
           ev.preventDefault()
           if (!ev.repeat) openStep()
         }
-        if (ev.key === ' ' && !ev.repeat) { ev.preventDefault(); start() }
+        if (ev.key === ' ' && !ev.repeat) { ev.preventDefault(); start('key') }
       }}
-      onKeyUp={(ev) => { if (ev.key === ' ') stop() }}
-      onBlur={stop}>
+      onKeyUp={(ev) => {
+        if (ev.key !== ' ') return
+        if (timer.current !== null && holdSource.current === 'key') {
+          cancelHold(true)
+        } else {
+          stop()
+        }
+      }}
+      onBlur={() => { cancelHold(false, true) }}>
       {label}
       <small>{small}</small>
       <span className="holdring" data-safety-motion aria-hidden="true" />
@@ -245,7 +543,7 @@ function HoldToSign(
       <small>{small}</small>{' '}
       {records && <p className="wnote">{records}</p>}
       <button type="button" id={confirmId} aria-labelledby={`${named.name} ${confirmId}`}
-        aria-describedby={named.description} disabled={sending}
+        aria-describedby={named.description} disabled={!ready || busy}
         onClick={() => { void confirm() }}>
         {CONFIRM(label)}</button>{' '}
       <button type="button" onClick={() => { close(true) }}>{CANCEL}</button>
@@ -289,12 +587,12 @@ function valid(v: unknown): v is Listing {
       && (r.folded === undefined || (Array.isArray(r.folded) && r.folded.every(isRequest))))
 }
 
-function AnswerAct({ r, act, onEdit, seat }:
-  { r: Request; act: Act; onEdit: () => void; seat: Seat }) {
+function AnswerAct({ r, act, onEdit, seat, url, sending, once, blocked, onActiveChange }:
+  { r: Request; act: Act; onEdit: () => void; seat: Seat
+    url: string; sending: boolean; once: (send: () => Promise<void>) => Promise<void>
+    blocked: boolean; onActiveChange: (active: boolean) => void }) {
   const [choice, setChoice] = useDraft(`record-answer:${r.request_id}`)
   const answer = useAct(setChoice)
-  const url = `/api/console/record-requests/${r.request_id}/answer`
-  const [sending, once] = useInFlight(url)
   const ids = requestIds(r.request_id)
   // the label's own word is its own element, so the choice box is never in
   // its own name (the box sits inside the label)
@@ -307,10 +605,12 @@ function AnswerAct({ r, act, onEdit, seat }:
         <option value="">Choose an answer</option>
         {CLASSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select></label>{' '}
-    <HoldToSign ready={!!choice && !sending} label="Hold to record this answer" weight={WEIGHT.answer}
+    <HoldToSign ready={!!choice && !sending && !blocked} sending={sending} blocked={blocked}
+      draftKey={choice} label="Hold to record this answer" weight={WEIGHT.answer}
       records={CLASSES.find(([v]) => v === choice)?.[1]}
       small={`answered by ${by(seat)} · sealed`}
       named={{ act: `answer-${r.request_id}`, name: ids.ref, description: ids.line }}
+      onAttempt={onEdit} onActiveChange={onActiveChange}
       onCommit={async () => {
         let ok = false
         await once(async () => {
@@ -323,17 +623,17 @@ function AnswerAct({ r, act, onEdit, seat }:
   </>
 }
 
-function PassAct({ r, act, onEdit, seat }:
-  { r: Request; act: Act; onEdit: () => void; seat: Seat }) {
+function PassAct({ r, act, onEdit, seat, url, sending, once, blocked, onActiveChange }:
+  { r: Request; act: Act; onEdit: () => void; seat: Seat
+    url: string; sending: boolean; once: (send: () => Promise<void>) => Promise<void>
+    blocked: boolean; onActiveChange: (active: boolean) => void }) {
   const [reason, setReason] = useDraft(`record-pass:${r.request_id}`)
   const answer = useAct(setReason)
-  const url = `/api/console/record-requests/${r.request_id}/pass`
-  const [sending, once] = useInFlight(url)
   // The console's one law for a reason: the control arms only through the
   // shared predicate (`reason.ts`), as the server refuses a reason of only
   // invisible characters. Here the reason is a closed choice, so the
   // predicate is true exactly when one is chosen.
-  const ready = hasVisibleCharacter(reason) && !sending
+  const ready = hasVisibleCharacter(reason) && !sending && !blocked
   const ids = requestIds(r.request_id)
   return <div>
     <label><span id={`pass-label-${r.request_id}`}>Reason to pass</span>{' '}
@@ -344,9 +644,11 @@ function PassAct({ r, act, onEdit, seat }:
         <option value="">Choose a reason</option>
         {REASONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select></label>{' '}
-    <HoldToSign ready={ready} label="Hold to pass to the backup" weight={WEIGHT.pass}
+    <HoldToSign ready={ready} sending={sending} blocked={blocked} draftKey={reason}
+      label="Hold to pass to the backup" weight={WEIGHT.pass}
       small={`passed by ${by(seat)} · reason required · sealed`}
       named={{ act: `pass-${r.request_id}`, name: ids.ref, description: ids.line }}
+      onAttempt={onEdit} onActiveChange={onActiveChange}
       onCommit={async () => {
         let ok = false
         await once(async () => {
@@ -358,15 +660,20 @@ function PassAct({ r, act, onEdit, seat }:
       }} /></div>
 }
 
-function FloodActs({ f, act, seat }: { f: Flood; act: Act; seat: Seat }) {
+function FloodActs({ f, act, onEdit, seat }:
+  { f: Flood; act: Act; onEdit: () => void; seat: Seat }) {
   const answer = useAct()
   const url = `/api/console/record-requests/floods/${f.flood_id}/end`
   const [sending, once] = useInFlight(url)
+  const [closeActive, setCloseActive] = useState(false)
+  const [bulkActive, setBulkActive] = useState(false)
   return <div className="card esccard">
     <p id={`flood-line-${f.flood_id}`}>Flood {f.reference}: {f.marked} requests marked, {f.unanswered} with no answer yet.</p>
-    <HoldToSign ready={!sending} label="Hold to close the flood" weight={WEIGHT.close}
+    <HoldToSign ready={!sending && !bulkActive} sending={sending} blocked={bulkActive}
+      draftKey={f.flood_id} label="Hold to close the flood" weight={WEIGHT.close}
       small={`closed by ${by(seat)}`}
       named={{ act: `flood-close-${f.flood_id}`, name: `flood-line-${f.flood_id}` }}
+      onAttempt={onEdit} onActiveChange={setCloseActive}
       onCommit={async () => {
         let ok = false
         await once(async () => {
@@ -376,10 +683,12 @@ function FloodActs({ f, act, seat }: { f: Flood; act: Act; seat: Seat }) {
         })
         return ok
       }} />{' '}
-    <HoldToSign ready={!sending} weight={WEIGHT.bulk}
+    <HoldToSign ready={!sending && !closeActive} sending={sending} blocked={closeActive}
+      draftKey={f.flood_id} weight={WEIGHT.bulk}
       label="Hold to close the flood and answer every marked request with no answer yet: not a record request"
       small={`answered by ${by(seat)} · sealed`}
       named={{ act: `flood-bulk-${f.flood_id}`, name: `flood-line-${f.flood_id}` }}
+      onAttempt={onEdit} onActiveChange={setBulkActive}
       onCommit={async () => {
         let ok = false
         await once(async () => {
@@ -396,6 +705,14 @@ function Item({ r, act, onEdit, canPass, seat }:
   { r: Request; act: Act; onEdit: () => void; canPass: boolean; seat: Seat }) {
   const members = Array.isArray(r.folded) ? r.folded : []
   const ids = requestIds(r.request_id)
+  const answerUrl = `/api/console/record-requests/${r.request_id}/answer`
+  const passUrl = `/api/console/record-requests/${r.request_id}/pass`
+  const [answerInFlight, answerOnce] = useInFlight(answerUrl)
+  const [passInFlight, passOnce] = useInFlight(passUrl)
+  const [answerActive, setAnswerActive] = useState(false)
+  const [passActive, setPassActive] = useState(false)
+  const answerEngaged = answerActive || answerInFlight
+  const passEngaged = passActive || passInFlight
   return <article className="card esccard" aria-label={`Request ${r.reference}`}>
     <p id={ids.line}>Reference <span className="mono" id={ids.ref}>{r.reference}</span>
       {r.state !== undefined && <> · {STATES[r.state] || r.state}</>}
@@ -406,8 +723,14 @@ function Item({ r, act, onEdit, canPass, seat }:
       ? <p className="mono askwords">{r.words}</p>
       : <p>Her words were removed{r.words_removed ? '' : ' (none were held)'}.</p>)}
     {r.final_class === null && <>
-      <AnswerAct r={r} act={act} onEdit={onEdit} seat={seat} />
-      {canPass && (r.passed_by === null || r.passed_by === undefined) && <PassAct r={r} act={act} onEdit={onEdit} seat={seat} />}
+      <AnswerAct r={r} act={act} onEdit={onEdit} seat={seat}
+        url={answerUrl} sending={answerInFlight} once={answerOnce}
+        blocked={passEngaged} onActiveChange={setAnswerActive} />
+      {canPass && (r.passed_by === null || r.passed_by === undefined) && (
+        <PassAct r={r} act={act} onEdit={onEdit} seat={seat}
+          url={passUrl} sending={passInFlight} once={passOnce}
+          blocked={answerEngaged} onActiveChange={setPassActive} />
+      )}
     </>}
     {r.final_class !== null && <p>Answered: {r.final_class}{r.final_by && <> by <span className="mono">{r.final_by}</span></>}.</p>}
     {members.length > 0 && <>
@@ -421,9 +744,14 @@ export function RecordRequests({ seat }: { seat: Seat | null }) {
   const [read, setRead] = useState<Listing | 'hidden' | 'failed' | null>(null)
   const [said, setSaid] = useRefusal('record-requests:said')
   const [acted, markActed] = useActed('record-requests')
+  const [refusalSeq, setRefusalSeq] = useState(0)
+  const saidRef = useRef(said)
+  saidRef.current = said
   // After an act succeeds, the re-read may remove the control that had
   // focus: focus then goes to the status line, which says what happened,
-  // never to the page. After a refusal nothing moves (the hold keeps focus).
+  // never to the page. After a refusal, focus stays on the hold (falling back
+  // to the status line if the hold cannot take focus), and an offscreen
+  // refusal banner is brought into reach.
   const status = useRef<HTMLParagraphElement | null>(null)
   const landAfterSuccess = useRef(false)
   const consoleRead = useConsoleRead()
@@ -445,10 +773,18 @@ export function RecordRequests({ seat }: { seat: Seat | null }) {
     if (!landAfterSuccess.current) return
     landAfterSuccess.current = false
     const at = document.activeElement
-    if (!at || at === document.body) status.current?.focus()
+    if (!at || at === document.body) focusControl(status.current)
   }, [read])
+  useEffect(() => {
+    if (refusalSeq === 0 || !saidRef.current) return
+    const at = document.activeElement
+    if (!at || at === document.body) focusControl(status.current, true)
+    revealStatusBanner(status.current)
+  }, [refusalSeq])
 
-  const clearSaid = useCallback(() => setSaid(null), [setSaid])
+  const clearSaid = useCallback(() => {
+    if (saidRef.current !== null) setSaid(null)
+  }, [setSaid])
   const act: Act = async (url, body, done, answer) => {
     setSaid(null)
     let r: Response
@@ -457,10 +793,12 @@ export function RecordRequests({ seat }: { seat: Seat | null }) {
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }))
     } catch {
       setSaid('The act could not be sent.')
+      setRefusalSeq((n) => n + 1)
       return false
     }
     if (!r.ok) {
       setSaid(REFUSED[r.status] || `The act was refused (${r.status}).`, authEpochOf(r))
+      setRefusalSeq((n) => n + 1)
       return false
     }
     if (url.endsWith('/end')) {
@@ -478,16 +816,18 @@ export function RecordRequests({ seat }: { seat: Seat | null }) {
 
   if (!seat || read === null || read === 'hidden') return null
   const canPass = read !== 'failed' && read.second_seat !== false
-  return <section className="holds" aria-label="Record requests">
-    <p><b>Record requests</b></p>
-    <p role="status" aria-live="polite" tabIndex={-1} ref={status}>{said || ''}</p>
-    {read === 'failed' && <p className="escrefused">Record requests could not be read.</p>}
-    {read !== 'failed' && <>
-      <p>Each reference is {read.reference_is}. A person who lost her link asks again, so two requests may be one person.</p>
-      {read.second_seat === false && <p>No active backup seat can receive a pass.</p>}
-      {read.floods.map(f => <FloodActs key={f.flood_id} f={f} act={act} seat={seat} />)}
-      {read.requests.length === 0 && <p>No record requests.</p>}
-      {read.requests.map(r => <Item key={r.request_id} r={r} act={act} onEdit={clearSaid} canPass={canPass} seat={seat} />)}
-    </>}
-  </section>
+  return <StatusBannerRef.Provider value={status}>
+    <section className="holds" aria-label="Record requests">
+      <p><b>Record requests</b></p>
+      <p role="status" aria-live="polite" tabIndex={-1} ref={status}>{said || ''}</p>
+      {read === 'failed' && <p className="escrefused">Record requests could not be read.</p>}
+      {read !== 'failed' && <>
+        <p>Each reference is {read.reference_is}. A person who lost her link asks again, so two requests may be one person.</p>
+        {read.second_seat === false && <p>No active backup seat can receive a pass.</p>}
+        {read.floods.map(f => <FloodActs key={f.flood_id} f={f} act={act} onEdit={clearSaid} seat={seat} />)}
+        {read.requests.length === 0 && <p>No record requests.</p>}
+        {read.requests.map(r => <Item key={r.request_id} r={r} act={act} onEdit={clearSaid} canPass={canPass} seat={seat} />)}
+      </>}
+    </section>
+  </StatusBannerRef.Provider>
 }

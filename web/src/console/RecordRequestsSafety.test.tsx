@@ -1,0 +1,705 @@
+// Wave L — Issues 3671 & 563: RecordRequests console action-safety witnesses.
+// Covers:
+//   1. First fresh tap after a refused Pass/Answer hold (Order A: release before
+//      409/422/network refusal; Order B: release after fast 409 arrives).
+//   2. 450ms cancel drain after aborted/cancelled holds (pointerleave,
+//      pointercancel, blur, contextmenu, early release, Space early release)
+//      while fresh deliberate activation always works on the first tap.
+//   3. Mutual exclusion of competing acts on the same request row (Answer <->
+//      Pass, plus Flood close <-> bulk answer) including Cancel-to-Pass reflow
+//      touch safety, without blocking sibling rows.
+//   4. Refusal reachability & focus handoff (never stranded on document.body,
+//      offscreen status banner scrolled into view respecting reduced motion and
+//      jsdom undefined scrollIntoView, stale refusals cleared immediately on
+//      new attempt or edit).
+//   5. Issues 3095 / 3731 HoldToSign parity (non-primary pointer, contextmenu,
+//      modifier keys, draftKey change cancellation, mid-flight sibling disarm,
+//      unmount cleanup).
+// Fictional data only.
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { HOLD_MS, RecordRequests } from './RecordRequests'
+
+const SEAT = { handle: 'shield-officer' }
+const REQ_1_ID = 'aaaaaaaa-0000-4000-8000-000000000001'
+const REQ_2_ID = 'bbbbbbbb-0000-4000-8000-000000000002'
+const FLOOD_ID = 'ffffffff-0000-4000-8000-000000000001'
+
+const makeRequest = (over: Record<string, unknown> = {}) => ({
+  request_id: REQ_1_ID,
+  reference: 'aaaaaaaa',
+  created_at: '2026-11-25T09:00:00+00:00',
+  age_minutes: 30,
+  state: 'waiting',
+  routed_to: 'shield_officer',
+  escalated: false,
+  passed_by: null,
+  pass_reason: null,
+  interim_class: null,
+  interim_by: null,
+  final_class: null,
+  final_by: null,
+  words: 'Fictional record request from Loop Hall.',
+  words_removed: false,
+  tripwire: false,
+  flood: null,
+  folded_count: 0,
+  folded: [],
+  ...over,
+})
+
+const makeListing = (requests = [makeRequest()], floods: unknown[] = []) => ({
+  requests,
+  floods,
+  second_seat: true,
+  reference_is: 'a reference for finding the request, never proof of identity',
+})
+
+const jsonReply = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
+}
+
+const settle = () => act(async () => { await vi.advanceTimersByTimeAsync(0) })
+
+const freshTap = async (btn: HTMLElement, pressMs = 40) => {
+  fireEvent.pointerDown(btn, { button: 0, isPrimary: true })
+  await act(async () => { await vi.advanceTimersByTimeAsync(pressMs) })
+  fireEvent.pointerUp(btn, { button: 0, isPrimary: true })
+  fireEvent.click(btn)
+}
+
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
+
+describe('issue 563 Defect 1 — first fresh tap after refused hold (Order A & Order B)', () => {
+  it('Order A (release before slow 1.8s 409): first fresh tap on Pass opens confirmation immediately', async () => {
+    const pending = deferred<Response>()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      if (init?.method === 'POST') return pending.promise
+      return jsonReply(makeListing())
+    })
+
+    render(<RecordRequests seat={SEAT} />)
+    const article = await screen.findByRole('article')
+    fireEvent.change(within(article).getByLabelText('Reason to pass'), {
+      target: { value: 'conflict_of_interest' },
+    })
+
+    vi.useFakeTimers()
+    const passBtn = within(article).getByRole('button', { name: /Hold to pass to the backup/ }) as HTMLButtonElement
+
+    // Hold 900ms until POST leaves and button disables.
+    fireEvent.pointerDown(passBtn, { button: 0, isPrimary: true })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    expect(passBtn.disabled).toBe(true)
+
+    // Operator lifts finger while POST is in flight (disabled control emits no click).
+    await act(async () => { await vi.advanceTimersByTimeAsync(50) })
+    fireEvent.pointerUp(passBtn, { button: 0, isPrimary: true })
+
+    // Server returns 409 1.8s later; button re-enables.
+    await act(async () => { await vi.advanceTimersByTimeAsync(1800) })
+    await act(async () => {
+      pending.resolve(jsonReply({ detail: 'only the officer may pass' }, 409))
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    expect(passBtn.disabled).toBe(false)
+    expect(screen.getByRole('status').textContent).toContain('Refused:')
+
+    // Very first fresh deliberate tap must open confirmation step (never swallowed).
+    await freshTap(passBtn)
+    expect(screen.getByRole('group', { name: /Confirm: pass to the backup/ })).toBeTruthy()
+  })
+
+  it('Order A (release before fast 50ms 409, bare AT click & Answer 422): first activation opens confirmation', async () => {
+    let pending = deferred<Response>()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      if (init?.method === 'POST') return pending.promise
+      return jsonReply(makeListing())
+    })
+
+    render(<RecordRequests seat={SEAT} />)
+    const article = await screen.findByRole('article')
+    fireEvent.change(within(article).getByLabelText('Answer'), {
+      target: { value: 'not_proved' },
+    })
+
+    vi.useFakeTimers()
+    const answerBtn = within(article).getByRole('button', { name: /Hold to record this answer/ }) as HTMLButtonElement
+
+    // Hold 900ms -> release at +20ms while disabled -> 422 arrives at +50ms.
+    fireEvent.pointerDown(answerBtn, { button: 0, isPrimary: true })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    expect(answerBtn.disabled).toBe(true)
+    await act(async () => { await vi.advanceTimersByTimeAsync(20) })
+    fireEvent.pointerUp(window, { button: 0, isPrimary: true })
+    await act(async () => { await vi.advanceTimersByTimeAsync(30) })
+    await act(async () => {
+      pending.resolve(jsonReply({ detail: 'invalid' }, 422))
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    expect(answerBtn.disabled).toBe(false)
+    expect(screen.getByRole('status').textContent).toContain('422')
+
+    // Even a bare AT/switch click 20ms later (well inside 450ms) works on the first activation!
+    await act(async () => { await vi.advanceTimersByTimeAsync(20) })
+    fireEvent.click(answerBtn)
+    expect(screen.getByRole('group', { name: /Confirm: record this answer/ })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    // Also verify network failure refusal clears any latch on re-enable.
+    pending = deferred<Response>()
+    fireEvent.pointerDown(answerBtn, { button: 0, isPrimary: true })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    await act(async () => {
+      pending.reject(new TypeError('offline'))
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    expect(answerBtn.disabled).toBe(false)
+    expect(screen.getByRole('status').textContent).toContain('could not be sent')
+    await freshTap(answerBtn)
+    expect(screen.getByRole('group', { name: /Confirm: record this answer/ })).toBeTruthy()
+  })
+
+  it('Order B (release AFTER fast 409 arrives): completing compat click is suppressed, then first fresh tap opens confirmation', async () => {
+    const pending = deferred<Response>()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      if (init?.method === 'POST') return pending.promise
+      return jsonReply(makeListing())
+    })
+
+    render(<RecordRequests seat={SEAT} />)
+    const article = await screen.findByRole('article')
+    fireEvent.change(within(article).getByLabelText('Reason to pass'), {
+      target: { value: 'may_concern_me' },
+    })
+
+    vi.useFakeTimers()
+    const passBtn = within(article).getByRole('button', { name: /Hold to pass to the backup/ }) as HTMLButtonElement
+
+    // Hold 900ms -> POST leaves.
+    fireEvent.pointerDown(passBtn, { button: 0, isPrimary: true })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    expect(passBtn.disabled).toBe(true)
+
+    // Fast 409 returns BEFORE operator releases finger -> button re-enables while finger is still down.
+    await act(async () => { await vi.advanceTimersByTimeAsync(50) })
+    await act(async () => {
+      pending.resolve(jsonReply({ detail: 'conflict' }, 409))
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    expect(passBtn.disabled).toBe(false)
+
+    // Operator now lifts the completing finger: pointerUp + follow-up compat click MUST be suppressed.
+    await act(async () => { await vi.advanceTimersByTimeAsync(50) })
+    fireEvent.pointerUp(passBtn, { button: 0, isPrimary: true })
+    fireEvent.click(passBtn)
+    expect(screen.queryByRole('group', { name: /Confirm:/ })).toBeNull()
+
+    // Immediately afterward (20ms later), a fresh deliberate tap MUST open confirmation on the FIRST tap!
+    await act(async () => { await vi.advanceTimersByTimeAsync(20) })
+    await freshTap(passBtn)
+    expect(screen.getByRole('group', { name: /Confirm: pass to the backup/ })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    // Also verify Order B when pointer drags off (pointerLeave) after fast 409 with no compat click:
+    // the next bare click MUST still open confirmation immediately on the first try.
+    const pending2 = deferred<Response>()
+    vi.mocked(globalThis.fetch).mockImplementation(async (_input, init) => {
+      if (init?.method === 'POST') return pending2.promise
+      return jsonReply(makeListing())
+    })
+    fireEvent.pointerDown(passBtn, { button: 0, isPrimary: true })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    await act(async () => {
+      pending2.resolve(jsonReply({ detail: 'conflict' }, 409))
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    fireEvent.pointerLeave(passBtn)
+    fireEvent.click(passBtn)
+    expect(screen.getByRole('group', { name: /Confirm: pass to the backup/ })).toBeTruthy()
+  })
+})
+
+describe('issue 563 Defect 1 — 450ms cancel drain after aborted/cancelled holds', () => {
+  const cancelVectors: Array<{
+    name: string
+    start: (btn: HTMLElement) => void
+    holdMs: number
+    cancel: (btn: HTMLElement) => void
+  }> = [
+    {
+      name: 'pointerLeave during active hold',
+      start: (b) => fireEvent.pointerDown(b, { button: 0, isPrimary: true }),
+      holdMs: 120,
+      cancel: (b) => fireEvent.pointerLeave(b),
+    },
+    {
+      name: 'pointerCancel during active hold',
+      start: (b) => fireEvent.pointerDown(b, { button: 0, isPrimary: true }),
+      holdMs: 120,
+      cancel: (b) => fireEvent.pointerCancel(b),
+    },
+    {
+      name: 'blur during active hold',
+      start: (b) => { b.focus(); fireEvent.pointerDown(b, { button: 0, isPrimary: true }) },
+      holdMs: 120,
+      cancel: (b) => fireEvent.blur(b),
+    },
+    {
+      name: 'contextMenu during active hold',
+      start: (b) => fireEvent.pointerDown(b, { button: 0, isPrimary: true }),
+      holdMs: 120,
+      cancel: (b) => fireEvent.contextMenu(b),
+    },
+    {
+      name: 'early pointerUp release after visible hold intent',
+      start: (b) => fireEvent.pointerDown(b, { button: 0, isPrimary: true }),
+      holdMs: 450,
+      cancel: (b) => fireEvent.pointerUp(b, { button: 0, isPrimary: true }),
+    },
+    {
+      name: 'early Space keyUp release',
+      start: (b) => { b.focus(); fireEvent.keyDown(b, { key: ' ' }) },
+      holdMs: 450,
+      cancel: (b) => fireEvent.keyUp(b, { key: ' ' }),
+    },
+  ]
+
+  for (const vec of cancelVectors) {
+    it(`${vec.name}: drains stray compat clicks for 450ms, while fresh tap/Enter works immediately`, async () => {
+      const posts: string[] = []
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+        if (init?.method === 'POST') posts.push(String(input))
+        return jsonReply(makeListing())
+      })
+
+      render(<RecordRequests seat={SEAT} />)
+      const article = await screen.findByRole('article')
+      fireEvent.change(within(article).getByLabelText('Reason to pass'), {
+        target: { value: 'cannot_answer_in_time' },
+      })
+
+      vi.useFakeTimers()
+      const passBtn = within(article).getByRole('button', { name: /Hold to pass to the backup/ })
+
+      // Start hold, advance partway, then cancel.
+      vec.start(passBtn)
+      await act(async () => { await vi.advanceTimersByTimeAsync(vec.holdMs) })
+      vec.cancel(passBtn)
+
+      // Stray compat click right away and at +449ms MUST be suppressed.
+      fireEvent.click(passBtn)
+      expect(screen.queryByRole('group', { name: /Confirm:/ })).toBeNull()
+      await act(async () => { await vi.advanceTimersByTimeAsync(449) })
+      fireEvent.click(passBtn)
+      expect(screen.queryByRole('group', { name: /Confirm:/ })).toBeNull()
+
+      // At +450ms drain expires: even a bare AT click now opens confirmation.
+      await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+      fireEvent.click(passBtn)
+      expect(screen.getByRole('group', { name: /Confirm: pass to the backup/ })).toBeTruthy()
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+      // Repeat cancel, then verify fresh deliberate tap works IMMEDIATELY inside the 450ms window!
+      vec.start(passBtn)
+      await act(async () => { await vi.advanceTimersByTimeAsync(vec.holdMs) })
+      vec.cancel(passBtn)
+      await act(async () => { await vi.advanceTimersByTimeAsync(30) })
+      await freshTap(passBtn)
+      expect(screen.getByRole('group', { name: /Confirm: pass to the backup/ })).toBeTruthy()
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+      // Repeat cancel, then verify keyboard Enter works IMMEDIATELY inside the 450ms window!
+      vec.start(passBtn)
+      await act(async () => { await vi.advanceTimersByTimeAsync(vec.holdMs) })
+      vec.cancel(passBtn)
+      await act(async () => { await vi.advanceTimersByTimeAsync(30) })
+      fireEvent.keyDown(passBtn, { key: 'Enter' })
+      expect(screen.getByRole('group', { name: /Confirm: pass to the backup/ })).toBeTruthy()
+
+      // Ensure cancelled holds never fired a POST.
+      await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS * 2) })
+      expect(posts).toEqual([])
+    })
+  }
+})
+
+describe('issue 563 Defect 2A — mutual exclusion of competing acts on the same row', () => {
+  it('disarms Pass while Answer confirmation is open (preventing reflow Cancel-to-Pass contact), and re-arms on Cancel/Escape', async () => {
+    const posts: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (init?.method === 'POST') posts.push(String(input))
+      return jsonReply(makeListing())
+    })
+
+    render(<RecordRequests seat={SEAT} />)
+    const article = await screen.findByRole('article')
+    fireEvent.change(within(article).getByLabelText('Answer'), { target: { value: 'not_proved' } })
+    fireEvent.change(within(article).getByLabelText('Reason to pass'), { target: { value: 'conflict_of_interest' } })
+
+    vi.useFakeTimers()
+    const answerBtn = within(article).getByRole('button', { name: /Hold to record this answer/ }) as HTMLButtonElement
+    const passBtn = within(article).getByRole('button', { name: /Hold to pass to the backup/ }) as HTMLButtonElement
+    expect(answerBtn.disabled).toBe(false)
+    expect(passBtn.disabled).toBe(false)
+
+    // Open Answer confirmation step -> Pass MUST immediately disarm/disable!
+    fireEvent.click(answerBtn)
+    const answerStep = screen.getByRole('group', { name: /Confirm: record this answer/ })
+    expect(passBtn.disabled).toBe(true)
+
+    // Simulated reflow touch onto Pass while Answer confirmation holds focus:
+    // pointerdown lands on disabled Pass, blurs Answer step, then stray click arrives on Pass.
+    fireEvent.pointerDown(passBtn, { button: 0, isPrimary: true })
+    fireEvent.blur(answerStep, { relatedTarget: null })
+    fireEvent.pointerUp(passBtn, { button: 0, isPrimary: true })
+    fireEvent.click(passBtn)
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS + 50) })
+    expect(posts).toEqual([])
+    expect(screen.queryByRole('group', { name: /Confirm: pass to the backup/ })).toBeNull()
+
+    // Re-open Answer confirmation, dismiss via Cancel -> Pass re-arms immediately for BOTH routes.
+    await freshTap(answerBtn)
+    expect(passBtn.disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(passBtn.disabled).toBe(false)
+
+    // Symmetric: open Pass confirmation -> Answer MUST immediately disarm/disable!
+    fireEvent.click(passBtn)
+    expect(screen.getByRole('group', { name: /Confirm: pass to the backup/ })).toBeTruthy()
+    expect(answerBtn.disabled).toBe(true)
+
+    // Dismiss Pass via Escape -> Answer re-arms immediately.
+    fireEvent.keyDown(screen.getByRole('group', { name: /Confirm: pass to the backup/ }), { key: 'Escape' })
+    expect(answerBtn.disabled).toBe(false)
+
+    // Both Pass (two-step) and Answer (900ms hold) still commit when uncontested.
+    fireEvent.keyDown(passBtn, { key: 'Enter' })
+    fireEvent.click(within(screen.getByRole('group')).getByRole('button', { name: /Confirm: pass/ }))
+    await settle()
+    expect(posts).toEqual([`/api/console/record-requests/${REQ_1_ID}/pass`])
+  })
+
+  it('disarms sibling act during active hold and in-flight POST on request rows and flood cards, without blocking other rows', async () => {
+    const pendingAnswer = deferred<Response>()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (init?.method === 'POST' && String(input).endsWith('/answer')) return pendingAnswer.promise
+      return jsonReply(
+        makeListing(
+          [
+            makeRequest({ request_id: REQ_1_ID, reference: 'aaaaaaaa' }),
+            makeRequest({ request_id: REQ_2_ID, reference: 'bbbbbbbb' }),
+          ],
+          [{
+            flood_id: FLOOD_ID,
+            reference: 'ffffffff',
+            opened_at: '2026-11-25T02:00:00+00:00',
+            marked: 2,
+            unanswered: 2,
+          }],
+        ),
+      )
+    })
+
+    render(<RecordRequests seat={SEAT} />)
+    const row1 = await screen.findByRole('article', { name: 'Request aaaaaaaa' })
+    const row2 = screen.getByRole('article', { name: 'Request bbbbbbbb' })
+
+    fireEvent.change(within(row1).getByLabelText('Answer'), { target: { value: 'not_proved' } })
+    fireEvent.change(within(row1).getByLabelText('Reason to pass'), { target: { value: 'may_concern_me' } })
+    fireEvent.change(within(row2).getByLabelText('Reason to pass'), { target: { value: 'may_concern_me' } })
+
+    vi.useFakeTimers()
+    const row1Answer = within(row1).getByRole('button', { name: /Hold to record this answer/ }) as HTMLButtonElement
+    const row1Pass = within(row1).getByRole('button', { name: /Hold to pass to the backup/ }) as HTMLButtonElement
+    const row2Pass = within(row2).getByRole('button', { name: /Hold to pass to the backup/ }) as HTMLButtonElement
+
+    // Active hold on row1 Answer disarms row1 Pass, but NOT row2 Pass!
+    fireEvent.pointerDown(row1Answer, { button: 0, isPrimary: true })
+    await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+    expect(row1Pass.disabled).toBe(true)
+    expect(row2Pass.disabled).toBe(false)
+
+    // Complete row1 Answer hold -> while POST is in flight, row1 Pass stays disabled!
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS - 300) })
+    expect(row1Answer.disabled).toBe(true)
+    expect(row1Pass.disabled).toBe(true)
+    expect(row2Pass.disabled).toBe(false)
+
+    // Refusal settles -> both row1 Answer and row1 Pass re-enable!
+    await act(async () => {
+      pendingAnswer.resolve(jsonReply({ detail: 'conflict' }, 409))
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    expect(row1Answer.disabled).toBe(false)
+    expect(row1Pass.disabled).toBe(false)
+
+    // Flood card: opening Close confirmation disarms Bulk answer, and vice versa.
+    const floodClose = screen.getByRole('button', {
+      name: /Hold to close the flood(?! and)/,
+    }) as HTMLButtonElement
+    const floodBulk = screen.getByRole('button', {
+      name: /Hold to close the flood and answer/,
+    }) as HTMLButtonElement
+    fireEvent.click(floodClose)
+    expect(floodBulk.disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(floodBulk.disabled).toBe(false)
+    fireEvent.click(floodBulk)
+    expect(floodClose.disabled).toBe(true)
+  })
+})
+
+describe('issue 563 Defect 2B — refusal reachability, focus handoff & stale refusal clearing', () => {
+  it('restores focus (never stranded on document.body), reveals offscreen refusal banner respecting reduced motion, and clears stale refusal on new attempt', async () => {
+    let pending = deferred<Response>()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      if (init?.method === 'POST') return pending.promise
+      return jsonReply(makeListing())
+    })
+
+    const reducedMotion = { matches: false }
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: query.includes('prefers-reduced-motion') ? reducedMotion.matches : false,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    })
+
+    render(<RecordRequests seat={SEAT} />)
+    const article = await screen.findByRole('article')
+    fireEvent.change(within(article).getByLabelText('Reason to pass'), {
+      target: { value: 'conflict_of_interest' },
+    })
+
+    const status = screen.getByRole('status')
+    const scrollSpy = vi.fn()
+    status.scrollIntoView = scrollSpy
+    vi.spyOn(status, 'getBoundingClientRect').mockReturnValue({
+      x: 0,
+      y: -240,
+      top: -240,
+      bottom: -216,
+      left: 0,
+      right: 400,
+      width: 400,
+      height: 24,
+      toJSON: () => ({}),
+    })
+
+    vi.useFakeTimers()
+    const passBtn = within(article).getByRole('button', { name: /Hold to pass to the backup/ }) as HTMLButtonElement
+    act(() => { passBtn.focus() })
+
+    // 1. 900ms hold completes -> button disables -> real browser drops focus to document.body.
+    // Simulate browser blur-on-disable (jsdom ignores .blur() once disabled=true).
+    fireEvent.pointerDown(passBtn, { button: 0, isPrimary: true })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    expect(passBtn.disabled).toBe(true)
+    act(() => { status.focus(); status.blur() })
+    expect(document.activeElement).toBe(document.body)
+
+    // 409 arrives -> focus MUST NOT stay stranded on document.body, AND offscreen banner scrolled smoothly!
+    await act(async () => {
+      pending.resolve(jsonReply({ detail: 'conflict' }, 409))
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    expect(document.activeElement).not.toBe(document.body)
+    expect(document.activeElement).toBe(passBtn)
+    expect(status.textContent).toContain('Refused:')
+    expect(status.tabIndex).toBe(-1)
+    expect(scrollSpy).toHaveBeenCalledWith({ block: 'nearest', behavior: 'smooth' })
+
+    // 2. Starting a new attempt (opening confirm step) clears stale refusal IMMEDIATELY!
+    scrollSpy.mockClear()
+    await freshTap(passBtn)
+    expect(status.textContent).toBe('')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    // 3. With prefers-reduced-motion: reduce, offscreen refusal uses behavior: 'auto'.
+    reducedMotion.matches = true
+    pending = deferred<Response>()
+    fireEvent.pointerDown(passBtn, { button: 0, isPrimary: true })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    await act(async () => {
+      pending.resolve(jsonReply({ detail: 'conflict' }, 409))
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    expect(scrollSpy).toHaveBeenCalledWith({ block: 'nearest', behavior: 'auto' })
+
+    // 4. Starting a new hold (pointerDown) clears stale refusal IMMEDIATELY before HOLD_MS elapses!
+    fireEvent.pointerDown(passBtn, { button: 0, isPrimary: true })
+    expect(status.textContent).toBe('')
+    fireEvent.pointerCancel(passBtn)
+
+    // 5. When banner is already onscreen, scrollIntoView is NOT called.
+    scrollSpy.mockClear()
+    vi.spyOn(status, 'getBoundingClientRect').mockReturnValue({
+      x: 0,
+      y: 48,
+      top: 48,
+      bottom: 72,
+      left: 0,
+      right: 400,
+      width: 400,
+      height: 24,
+      toJSON: () => ({}),
+    })
+    pending = deferred<Response>()
+    fireEvent.keyDown(passBtn, { key: 'Enter' })
+    fireEvent.click(within(screen.getByRole('group')).getByRole('button', { name: /Confirm:/ }))
+    await act(async () => {
+      pending.resolve(jsonReply({ detail: 'conflict' }, 409))
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    expect(scrollSpy).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(passBtn)
+  })
+
+  it('handles missing scrollIntoView safely in jsdom without throwing', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      if (init?.method === 'POST') return jsonReply({ detail: 'conflict' }, 409)
+      return jsonReply(makeListing())
+    })
+    render(<RecordRequests seat={SEAT} />)
+    const article = await screen.findByRole('article')
+    const status = screen.getByRole('status')
+    Object.defineProperty(status, 'scrollIntoView', { configurable: true, value: undefined })
+    fireEvent.change(within(article).getByLabelText('Answer'), { target: { value: 'not_proved' } })
+    vi.useFakeTimers()
+    const btn = within(article).getByRole('button', { name: /Hold to record this answer/ })
+    fireEvent.pointerDown(btn, { button: 0, isPrimary: true })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    await settle()
+    expect(status.textContent).toContain('Refused:')
+    expect(document.activeElement).not.toBe(document.body)
+  })
+})
+
+describe('issues 3095 / 3731 parity — RecordRequests HoldToSign hardening', () => {
+  it('ignores non-primary pointer buttons, secondary touches, and modifier-key chords', async () => {
+    const posts: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (init?.method === 'POST') posts.push(String(input))
+      return jsonReply(makeListing())
+    })
+
+    render(<RecordRequests seat={SEAT} />)
+    const article = await screen.findByRole('article')
+    fireEvent.change(within(article).getByLabelText('Answer'), { target: { value: 'not_proved' } })
+    const btn = within(article).getByRole('button', { name: /Hold to record this answer/ })
+
+    vi.useFakeTimers()
+    fireEvent.pointerDown(btn, { button: 2, pointerType: 'mouse', isPrimary: true })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS + 50) })
+    fireEvent.pointerDown(btn, { button: 0, pointerType: 'touch', isPrimary: false })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS + 50) })
+
+    for (const mod of [{ ctrlKey: true }, { altKey: true }, { metaKey: true }, { shiftKey: true }]) {
+      fireEvent.keyDown(btn, { key: ' ', ...mod })
+      await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS + 50) })
+      fireEvent.keyUp(btn, { key: ' ' })
+      fireEvent.keyDown(btn, { key: 'Enter', ...mod })
+      expect(screen.queryByRole('group', { name: /Confirm:/ })).toBeNull()
+    }
+    expect(posts).toEqual([])
+  })
+
+  it('cancels active hold and closes open confirm step when choice changes (draftKey change), and cleans up on unmount', async () => {
+    const posts: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (init?.method === 'POST') posts.push(String(input))
+      return jsonReply(makeListing())
+    })
+
+    const view = render(<RecordRequests seat={SEAT} />)
+    const article = await screen.findByRole('article')
+    const select = within(article).getByLabelText('Answer') as HTMLSelectElement
+    fireEvent.change(select, { target: { value: 'not_proved' } })
+    const btn = within(article).getByRole('button', { name: /Hold to record this answer/ })
+
+    vi.useFakeTimers()
+    // 1. Open confirm step, then change to another valid choice -> step MUST close without stealing focus!
+    fireEvent.click(btn)
+    expect(screen.getByRole('group', { name: /Confirm: record this answer/ })).toBeTruthy()
+    act(() => { select.focus() })
+    fireEvent.change(select, { target: { value: 'proofing_needed' } })
+    expect(screen.queryByRole('group', { name: /Confirm:/ })).toBeNull()
+    expect(document.activeElement).toBe(select)
+
+    // 2. Start hold, change choice mid-hold -> hold MUST cancel and commit nothing!
+    fireEvent.pointerDown(btn, { button: 0, isPrimary: true })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS / 2) })
+    fireEvent.change(select, { target: { value: 'answered_after_proof' } })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS + 50) })
+    expect(posts).toEqual([])
+
+    // 3. Unmount mid-hold -> timer cleared, zero POSTs after unmount!
+    fireEvent.pointerDown(btn, { button: 0, isPrimary: true })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS / 2) })
+    view.unmount()
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS + 50) })
+    expect(posts).toEqual([])
+  })
+
+  it('keeps sibling act disarmed while Confirm POST is in flight even after mid-flight Cancel, and restores focus on 409', async () => {
+    const pending = deferred<Response>()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      if (init?.method === 'POST') return pending.promise
+      return jsonReply(makeListing())
+    })
+
+    render(<RecordRequests seat={SEAT} />)
+    const article = await screen.findByRole('article')
+    fireEvent.change(within(article).getByLabelText('Answer'), { target: { value: 'not_proved' } })
+    fireEvent.change(within(article).getByLabelText('Reason to pass'), { target: { value: 'may_concern_me' } })
+    const answerBtn = within(article).getByRole('button', { name: /Hold to record this answer/ }) as HTMLButtonElement
+    const passBtn = within(article).getByRole('button', { name: /Hold to pass to the backup/ }) as HTMLButtonElement
+
+    vi.useFakeTimers()
+    fireEvent.click(answerBtn)
+    const group = screen.getByRole('group', { name: /Confirm: record this answer/ })
+    const confirmBtn = within(group).getByRole('button', { name: /Confirm:/ }) as HTMLButtonElement
+    const cancelBtn = within(group).getByRole('button', { name: 'Cancel' }) as HTMLButtonElement
+
+    fireEvent.click(confirmBtn)
+    expect(confirmBtn.disabled).toBe(true)
+    expect(answerBtn.disabled).toBe(true)
+    expect(passBtn.disabled).toBe(true)
+
+    // Mid-flight Cancel closes the step (per R1-P1-2A) while in-flight POST keeps both acts disarmed.
+    fireEvent.click(cancelBtn)
+    expect(screen.queryByRole('group', { name: /Confirm:/ })).toBeNull()
+    expect(answerBtn.disabled).toBe(true)
+    expect(passBtn.disabled).toBe(true)
+
+    // Refusal settles -> both re-enable and focus returns to Answer hold control.
+    await act(async () => {
+      pending.resolve(jsonReply({ detail: 'conflict' }, 409))
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    expect(answerBtn.disabled).toBe(false)
+    expect(passBtn.disabled).toBe(false)
+    expect(document.activeElement).toBe(answerBtn)
+  })
+})
