@@ -560,6 +560,8 @@ class Issue3159OperationalSeatEligibilityTest(unittest.TestCase):
                 return (TENANT,)
             if compact.startswith("SELECT acked_at, stale_sealed_at FROM spine.pages"):
                 return (None, "2026-12-15T00:00:00+00:00")
+            if compact.startswith("SELECT o.operator_id FROM spine.operators o") or compact == "LOCK TABLE spine.operator_roles IN SHARE MODE":
+                return None
             if compact.startswith("SELECT r.revision, r.endpoint FROM spine.pages p"):
                 # Departed or shield backup -> no eligible backup row returned.
                 return None
@@ -698,6 +700,8 @@ class Issue3159OperationalSeatEligibilityTest(unittest.TestCase):
             compact = " ".join(sql.split())
             if compact.startswith("SELECT acked_at, stale_sealed_at FROM spine.pages"):
                 return (None, None)
+            if compact.startswith("SELECT o.operator_id FROM spine.operators o") or compact == "LOCK TABLE spine.operator_roles IN SHARE MODE":
+                return None
             if compact.startswith("INSERT INTO spine.page_delivery_attempts"):
                 seen_insert.append(compact)
                 return None  # refused by seat eligibility gate

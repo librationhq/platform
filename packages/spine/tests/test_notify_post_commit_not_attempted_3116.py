@@ -140,6 +140,9 @@ class _PageDeliveryFakeCursor:
         if "global_send_freeze" in sql:
             self._rows = [(False, False)]
             return
+        if ("SELECT o.operator_id FROM spine.operators o" in sql
+                or sql == "LOCK TABLE spine.operator_roles IN SHARE MODE"):
+            return
         if "INSERT INTO spine.page_delivery_attempts" in sql:
             aid = params["attempt_id"]
             self._db.attempts[aid] = {

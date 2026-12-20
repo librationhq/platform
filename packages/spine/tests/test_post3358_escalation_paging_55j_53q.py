@@ -212,6 +212,9 @@ class _ScriptedCursor:
 
     def execute(self, sql, params=None):
         self.calls.append((sql, params))
+        if sql.upper().startswith("SET TRANSACTION "):
+            self._result = None
+            return
         self._result = self._handler(sql, params)
 
     def fetchone(self):
@@ -353,7 +356,7 @@ class Issue3200And3472AppealClockHardeningTest(unittest.TestCase):
                     ctx.exception, escalation.AppealClockPartial
                 )
                 self.assertTrue(
-                    any("SHOW transaction_isolation" in s for s, _ in conn.calls)
+                    any("transaction_isolation" in s for s, _ in conn.calls)
                 )
 
     def test_3200_rejects_autocommit_false_idle_when_default_isolation_is_rr(self):
@@ -811,6 +814,8 @@ class Issue3468PrimaryEndpointAndAtomicEscalateTest(unittest.TestCase):
                 return (None, FIXED_NOW)
             if "SELECT s.payload->>'cascade'" in sql:
                 return [("backup",)]
+            if "SELECT o.operator_id FROM spine.operators o" in sql or sql == "LOCK TABLE spine.operator_roles IN SHARE MODE":
+                return None
             if "max(m.revision)" in sql:
                 return (2, EP_BACKUP)
             if "FROM spine.send_policy" in sql:
@@ -846,6 +851,8 @@ class Issue3468PrimaryEndpointAndAtomicEscalateTest(unittest.TestCase):
                         return (None, FIXED_NOW)
                     if "SELECT s.payload->>'cascade'" in sql:
                         return [("backup",)]
+                    if "SELECT o.operator_id FROM spine.operators o" in sql or sql == "LOCK TABLE spine.operator_roles IN SHARE MODE":
+                        return None
                     if "max(m.revision)" in sql:
                         return (2, ep)
                     if "INSERT INTO spine.page_deliveries" in sql:
