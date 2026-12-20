@@ -192,7 +192,7 @@ def _is_mock_obj(obj: object) -> bool:
 
 def _classify_attr_error(obj: object, attr: str, exc: AttributeError) -> object:
     """Distinguish a genuinely absent attribute (`_MISSING`) from a failing
-    descriptor, unset `__slots__`, custom `__getattribute__`, or custom
+    descriptor, unset `__slots__`, custom attribute lookup, or custom
     `__getattr__` (`_ATTR_ERR`) without bypassing the route census."""
     cls = type(obj)
     try:

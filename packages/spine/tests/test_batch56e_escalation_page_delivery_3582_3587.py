@@ -1632,6 +1632,83 @@ class Round2AttackerAndMutantKillRegressionTest(unittest.TestCase):
         out_card = escalation.sweep_appeal_clocks(conn_card, tenant_id=TENANT_A)
         self.assertEqual(out_card, {"escalated": 1})
 
+    def test_p2_delta_surviving_mutant_kills(self):
+        # esc_M32/M33 & pd_M28/M29: _ScriptedConn with MagicMock closed/broken
+        for mod_name, mod in (("escalation", escalation), ("page_delivery", page_delivery)):
+            for label, kwargs in (
+                ("closed_mock", {"closed": mock.MagicMock(), "broken": False}),
+                ("broken_mock", {"closed": False, "broken": mock.MagicMock()}),
+                ("closed_int_sub0", {"closed": _IntSub(0), "broken": False}),
+                ("broken_int_sub0", {"closed": False, "broken": _IntSub(0)}),
+            ):
+                with self.subTest(module=mod_name, scripted=label):
+                    conn = _ScriptedConn(
+                        lambda *a: None,
+                        autocommit=True,
+                        tx_status=TransactionStatus.IDLE,
+                        **kwargs,
+                    )
+                    with self.assertRaises(RuntimeError):
+                        with mod._read_snapshot(conn):
+                            pass
+
+            # esc_M19 & pd_M24: _MockClassSpoof conn + _MockClassSpoof info + _MockClassSpoof tx_status
+            spoof_info = type("_SpoofInfo", (_MockClassSpoof,), {
+                "transaction_status": _MockClassSpoof(),
+            })()
+            spoof_conn = type("_SpoofConnFull", (_MockClassSpoof,), {
+                "closed": False,
+                "broken": False,
+                "autocommit": False,
+                "info": spoof_info,
+            })()
+            with self.subTest(module=mod_name, case="spoof_conn_info_tx"):
+                with self.assertRaises(RuntimeError):
+                    with mod._read_snapshot(spoof_conn):
+                        pass
+
+            # esc_M24: INTRANS with invalid autocommit="yes" even when SHOW transaction_isolation returns repeatable read
+            with self.subTest(module=mod_name, case="intrans_bad_autocommit"):
+                conn_bad_ac = _ScriptedConn(
+                    lambda sql, _p: ("repeatable read",) if sql == "SHOW transaction_isolation" else None,
+                    autocommit="yes",
+                    tx_status=TransactionStatus.INTRANS,
+                )
+                with self.assertRaises(RuntimeError):
+                    with mod._read_snapshot(conn_bad_ac):
+                        pass
+
+            # esc_M28: MagicMock conn with real IDLE TransactionStatus but mock autocommit
+            with self.subTest(module=mod_name, case="mock_conn_idle_mock_autocommit"):
+                m_idle = mock.MagicMock()
+                m_idle.info = SimpleNamespace(transaction_status=TransactionStatus.IDLE)
+                with self.assertRaises(RuntimeError):
+                    with mod._read_snapshot(m_idle):
+                        pass
+
+        # esc_M14/M15: conn.closed / conn.broken = MagicMock() on INTRANS _ScriptedCursor in open_task()
+        for label, conn_ns in (
+            ("conn_closed_mock", SimpleNamespace(closed=mock.MagicMock(), broken=False, autocommit=False, info=SimpleNamespace(transaction_status=TransactionStatus.INTRANS))),
+            ("conn_broken_mock", SimpleNamespace(closed=False, broken=mock.MagicMock(), autocommit=False, info=SimpleNamespace(transaction_status=TransactionStatus.INTRANS))),
+            ("conn_closed_int_sub0", SimpleNamespace(closed=_IntSub(0), broken=False, autocommit=False, info=SimpleNamespace(transaction_status=TransactionStatus.INTRANS))),
+            ("conn_broken_int_sub0", SimpleNamespace(closed=False, broken=_IntSub(0), autocommit=False, info=SimpleNamespace(transaction_status=TransactionStatus.INTRANS))),
+        ):
+            with self.subTest(open_task_case=label):
+                cur = _ScriptedCursor(lambda *a: None, conn=conn_ns)
+                with self.assertRaises(RuntimeError):
+                    escalation.open_task(cur, tenant_id=TENANT_A, card_id=CARD_ID, kind="notice_draft")
+
+        # pd_M11: _JudgmentSub rejected by deliver_due() and _validate_judgment()
+        with self.assertRaises(TypeError):
+            page_delivery.deliver_due(
+                _NoTouchConn(),
+                tenant_id=TENANT_A,
+                wire=SimpleNamespace(wire="fake"),
+                judgment=_JudgmentSub(),
+            )
+        with self.assertRaises(TypeError):
+            page_delivery._validate_judgment(_JudgmentSub())
+
 
 if __name__ == "__main__":
     unittest.main()
