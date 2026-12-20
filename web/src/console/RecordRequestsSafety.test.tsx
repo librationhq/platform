@@ -703,3 +703,234 @@ describe('issues 3095 / 3731 parity — RecordRequests HoldToSign hardening', ()
     expect(document.activeElement).toBe(answerBtn)
   })
 })
+
+describe('R2 audit regression witnesses — P1-1 through P2-2', () => {
+  it('P1-1: Order B pointerUp between DOM disabled=false commit and passive useEffect flush still suppresses trailing compat click', async () => {
+    const pending = deferred<Response>()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      if (init?.method === 'POST') return pending.promise
+      return jsonReply(makeListing())
+    })
+
+    render(<RecordRequests seat={SEAT} />)
+    const article = await screen.findByRole('article')
+    fireEvent.change(within(article).getByLabelText('Reason to pass'), {
+      target: { value: 'conflict_of_interest' },
+    })
+
+    vi.useFakeTimers()
+    const passBtn = within(article).getByRole('button', { name: /Hold to pass to the backup/ }) as HTMLButtonElement
+
+    fireEvent.pointerDown(passBtn, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    expect(passBtn.disabled).toBe(true)
+
+    // Under real React 19 production scheduling (outside act()'s eager flush),
+    // React commits `disabled=false` to DOM in a microtask/render before passive
+    // `useEffect([busy, stop])` flushes on a subsequent MessageChannel task.
+    // Intercept the exact DOM attribute commit via MutationObserver and dispatch
+    // the Order B `pointerup` BEFORE passive effects run.
+    let releasedAtDomCommit = false
+    const domCommitted = deferred<void>()
+    const observer = new MutationObserver(() => {
+      if (!releasedAtDomCommit && !passBtn.disabled) {
+        releasedAtDomCommit = true
+        fireEvent.pointerUp(passBtn, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true })
+        domCommitted.resolve()
+      }
+    })
+    observer.observe(passBtn, { attributes: true, attributeFilter: ['disabled'] })
+
+    const prevActEnv = (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT
+    ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = false
+    try {
+      pending.resolve(jsonReply({ detail: 'conflict' }, 409))
+      await domCommitted.promise
+    } finally {
+      ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = prevActEnv
+      observer.disconnect()
+    }
+    expect(releasedAtDomCommit).toBe(true)
+    // Now flush React's scheduled passive useEffect([busy, stop]) AFTER pointerUp already ran!
+    await settle()
+
+    // Trailing compat click after passive effects flushed MUST still be suppressed.
+    fireEvent.click(passBtn)
+    expect(screen.queryByRole('group', { name: /Confirm:/ })).toBeNull()
+
+    // Next fresh tap still opens confirmation on first try.
+    await freshTap(passBtn)
+    expect(screen.getByRole('group', { name: /Confirm: pass to the backup/ })).toBeTruthy()
+  })
+
+  it('P1-2: foreign pointerId, secondary touch, and right-click pointerup never clobber another row/pointer hold or Order B release; stray pointerup never cancels Space hold', async () => {
+    const pending = deferred<Response>()
+    const posts: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (init?.method === 'POST') {
+        posts.push(String(input))
+        if (String(input).includes(REQ_1_ID)) return pending.promise
+        return jsonReply({ ok: true })
+      }
+      return jsonReply(makeListing([
+        makeRequest({ request_id: REQ_1_ID, reference: 'aaaaaaaa' }),
+        makeRequest({ request_id: REQ_2_ID, reference: 'bbbbbbbb' }),
+      ]))
+    })
+
+    render(<RecordRequests seat={SEAT} />)
+    const row1 = await screen.findByRole('article', { name: 'Request aaaaaaaa' })
+    const row2 = screen.getByRole('article', { name: 'Request bbbbbbbb' })
+    fireEvent.change(within(row1).getByLabelText('Reason to pass'), { target: { value: 'may_concern_me' } })
+    fireEvent.change(within(row2).getByLabelText('Reason to pass'), { target: { value: 'may_concern_me' } })
+
+    vi.useFakeTimers()
+    const row1Pass = within(row1).getByRole('button', { name: /Hold to pass to the backup/ }) as HTMLButtonElement
+    const row2Pass = within(row2).getByRole('button', { name: /Hold to pass to the backup/ }) as HTMLButtonElement
+
+    // 1. Start pointer hold on row1 with pointerId=1; mismatched pointerId=2 & right-click pointerUp
+    //    must NOT cancel the active hold!
+    fireEvent.pointerDown(row1Pass, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true })
+    await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+    fireEvent.pointerUp(row1Pass, { button: 0, pointerId: 2, pointerType: 'touch', isPrimary: false })
+    fireEvent.pointerLeave(row1Pass, { button: -1, pointerId: 2, pointerType: 'touch', isPrimary: false })
+    fireEvent.pointerCancel(row1Pass, { button: -1, pointerId: 2, pointerType: 'touch', isPrimary: false })
+    fireEvent.pointerUp(row1Pass, { button: 2, pointerId: 1, pointerType: 'mouse', isPrimary: true })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS - 300) })
+    expect(posts).toEqual([`/api/console/record-requests/${REQ_1_ID}/pass`])
+    expect(row1Pass.disabled).toBe(true)
+
+    // 2. While row1 POST is in flight (finger pointerId=1 still held), row2 fires pointerUp (pointerId=2)
+    //    and right-click pointerUp: neither may clear row1's pending Order B release!
+    fireEvent.pointerUp(row2Pass, { button: 0, pointerId: 2, pointerType: 'touch', isPrimary: true })
+    fireEvent.pointerUp(window, { button: 2, pointerId: 1, pointerType: 'mouse', isPrimary: true })
+
+    // Fast 409 re-enables row1Pass; now finger pointerId=1 lifts -> compat click MUST be suppressed!
+    await act(async () => {
+      pending.resolve(jsonReply({ detail: 'conflict' }, 409))
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    fireEvent.pointerUp(row1Pass, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true })
+    fireEvent.click(row1Pass)
+    expect(screen.queryByRole('group', { name: /Confirm:/ })).toBeNull()
+
+    // 3. Space-key hold on row2Pass must NOT be cancelled by a stray pointerUp on row2Pass!
+    act(() => { row2Pass.focus() })
+    fireEvent.keyDown(row2Pass, { key: ' ' })
+    await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+    fireEvent.pointerUp(row2Pass, { button: 0, pointerId: 9, pointerType: 'mouse', isPrimary: true })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS - 300) })
+    expect(posts).toEqual([
+      `/api/console/record-requests/${REQ_1_ID}/pass`,
+      `/api/console/record-requests/${REQ_2_ID}/pass`,
+    ])
+  })
+
+  it('P1-3: retargeted pointerdown on parent .actrow blocks reflow click, and releasing while still blocked clears drain for post-Cancel click', async () => {
+    const posts: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (init?.method === 'POST') posts.push(String(input))
+      return jsonReply(makeListing())
+    })
+
+    render(<RecordRequests seat={SEAT} />)
+    const article = await screen.findByRole('article')
+    fireEvent.change(within(article).getByLabelText('Answer'), { target: { value: 'not_proved' } })
+    fireEvent.change(within(article).getByLabelText('Reason to pass'), { target: { value: 'conflict_of_interest' } })
+
+    vi.useFakeTimers()
+    const answerBtn = within(article).getByRole('button', { name: /Hold to record this answer/ }) as HTMLButtonElement
+    const passBtn = within(article).getByRole('button', { name: /Hold to pass to the backup/ }) as HTMLButtonElement
+    const passActRow = passBtn.closest('.actrow') as HTMLElement
+
+    // 1. Real-browser retargeting: while Answer confirm step is open, pointerdown over disabled Pass
+    //    lands with ev.target === parent .actrow, blurs Answer step (unblocking Pass), then click arrives.
+    fireEvent.click(answerBtn)
+    const answerStep = screen.getByRole('group', { name: /Confirm: record this answer/ })
+    expect(passBtn.disabled).toBe(true)
+
+    fireEvent.pointerDown(passActRow, { button: 0, pointerId: 3, pointerType: 'touch', isPrimary: true })
+    fireEvent.blur(answerStep, { relatedTarget: null })
+    expect(passBtn.disabled).toBe(false)
+    fireEvent.pointerUp(passBtn, { button: 0, pointerId: 3, pointerType: 'touch', isPrimary: true })
+    fireEvent.click(passBtn)
+    expect(screen.queryByRole('group', { name: /Confirm: pass to the backup/ })).toBeNull()
+    expect(posts).toEqual([])
+
+    // 2. If pointerdown lands on blocked Pass .actrow and RELEASES while Pass is STILL blocked,
+    //    drain MUST clear immediately so clicking Cancel and then bare-clicking Pass works on first try!
+    await freshTap(answerBtn)
+    expect(passBtn.disabled).toBe(true)
+    fireEvent.pointerDown(passActRow, { button: 0, pointerId: 4, pointerType: 'touch', isPrimary: true })
+    fireEvent.pointerUp(passActRow, { button: 0, pointerId: 4, pointerType: 'touch', isPrimary: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(passBtn.disabled).toBe(false)
+    fireEvent.click(passBtn)
+    expect(screen.getByRole('group', { name: /Confirm: pass to the backup/ })).toBeTruthy()
+  })
+
+  it('P1-4: non-primary pointer with empty pointerType never starts a hold, while primary unknown-device pointer still works', async () => {
+    const posts: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (init?.method === 'POST') posts.push(String(input))
+      return jsonReply(makeListing())
+    })
+
+    render(<RecordRequests seat={SEAT} />)
+    const article = await screen.findByRole('article')
+    fireEvent.change(within(article).getByLabelText('Answer'), { target: { value: 'not_proved' } })
+    const answerBtn = within(article).getByRole('button', { name: /Hold to record this answer/ })
+
+    vi.useFakeTimers()
+    // Unknown-device secondary pointers (empty pointerType, non-zero pointerId, isPrimary: false)
+    fireEvent.pointerDown(answerBtn, { button: 0, pointerId: 2, pointerType: '', isPrimary: false })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS + 50) })
+    fireEvent.pointerDown(answerBtn, { button: 0, pointerId: 1, pointerType: '', isPrimary: false })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS + 50) })
+    expect(posts).toEqual([])
+
+    // Unknown-device primary pointer (empty pointerType, isPrimary: true) STILL commits on HOLD_MS.
+    fireEvent.pointerDown(answerBtn, { button: 0, pointerId: 1, pointerType: '', isPrimary: true })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    expect(posts).toEqual([`/api/console/record-requests/${REQ_1_ID}/answer`])
+  })
+
+  it('P2-1: slow deliberate tap (350ms, motor-impaired operator) opens confirm step on first tap while 450ms aborted hold triggers cancel drain', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonReply(makeListing()))
+    render(<RecordRequests seat={SEAT} />)
+    const article = await screen.findByRole('article')
+    fireEvent.change(within(article).getByLabelText('Reason to pass'), { target: { value: 'may_concern_me' } })
+
+    vi.useFakeTimers()
+    const passBtn = within(article).getByRole('button', { name: /Hold to pass to the backup/ })
+
+    // 350ms slow deliberate tap MUST open confirmation on the FIRST tap!
+    await freshTap(passBtn, 350)
+    expect(screen.getByRole('group', { name: /Confirm: pass to the backup/ })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    // 450ms aborted hold MUST drain trailing compat click!
+    fireEvent.pointerDown(passBtn, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true })
+    await act(async () => { await vi.advanceTimersByTimeAsync(450) })
+    fireEvent.pointerUp(passBtn, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true })
+    fireEvent.click(passBtn)
+    expect(screen.queryByRole('group', { name: /Confirm:/ })).toBeNull()
+  })
+
+  it('P2-2: Space keyUp calls preventDefault() to block Firefox click synthesis', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonReply(makeListing()))
+    render(<RecordRequests seat={SEAT} />)
+    const article = await screen.findByRole('article')
+    fireEvent.change(within(article).getByLabelText('Answer'), { target: { value: 'not_proved' } })
+
+    vi.useFakeTimers()
+    const answerBtn = within(article).getByRole('button', { name: /Hold to record this answer/ })
+    act(() => { answerBtn.focus() })
+    fireEvent.keyDown(answerBtn, { key: ' ' })
+    await act(async () => { await vi.advanceTimersByTimeAsync(100) })
+
+    const keyUpEvent = new KeyboardEvent('keyup', { key: ' ', bubbles: true, cancelable: true })
+    fireEvent(answerBtn, keyUpEvent)
+    expect(keyUpEvent.defaultPrevented).toBe(true)
+  })
+})

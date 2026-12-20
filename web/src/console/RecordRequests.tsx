@@ -59,15 +59,45 @@ export const HOLD_MS = 900
  *  deliberation clock. */
 const COMPAT_CLICK_WINDOW_MS = 450
 /** Pointer-hold duration past which an early release is treated as an aborted
- *  hold (arming the cancel drain) rather than a short deliberate tap. */
-const EARLY_RELEASE_MIN_MS = 250
+ *  hold (arming the cancel drain) rather than a deliberate slow tap (Issue 961). */
+const EARLY_RELEASE_MIN_MS = 450
 
-function isNonPrimaryPointer(
-  ev: { button?: number; pointerType?: string; isPrimary?: boolean },
-): boolean {
+type PointerLike = {
+  target?: EventTarget | null
+  button?: number
+  pointerType?: string
+  pointerId?: number
+  isPrimary?: boolean
+  isTrusted?: boolean
+}
+
+function isSyntheticDefaultPointer(ev: PointerLike): boolean {
+  // jsdom's bare `fireEvent.pointerDown(el)` builds a synthetic PointerEvent
+  // with W3C PointerEventInit defaults (`isPrimary: false, pointerType: '',
+  // pointerId: 0, isTrusted: false`). Every real browser pointer (`isTrusted`),
+  // typed pointer (`touch`/`pen`/`mouse`), or identified pointer (`pointerId !== 0`)
+  // returns false here and is strictly gated on `isPrimary`.
+  return ev.isTrusted === false && !ev.pointerType && (!ev.pointerId || ev.pointerId === 0)
+}
+
+function isSecondaryPointer(ev: PointerLike): boolean {
+  return ev.isPrimary === false && !isSyntheticDefaultPointer(ev)
+}
+
+function isNonPrimaryPointer(ev: PointerLike): boolean {
   if (typeof ev.button === 'number' && ev.button !== 0) return true
-  if (ev.pointerType && ev.isPrimary === false) return true
-  return false
+  return isSecondaryPointer(ev)
+}
+
+function matchesTrackedPointer(
+  trackedId: number | null,
+  ev: PointerLike,
+  isCancelOrLeave: boolean,
+): boolean {
+  if (trackedId !== null && typeof ev.pointerId === 'number' && ev.pointerId !== trackedId) {
+    return false
+  }
+  return isCancelOrLeave ? !isSecondaryPointer(ev) : !isNonPrimaryPointer(ev)
 }
 
 function focusControl(el: HTMLElement | null, preventScroll = false) {
@@ -200,6 +230,9 @@ function HoldToSign(
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const holdSource = useRef<'pointer' | 'key' | null>(null)
   const holdStartedAt = useRef(0)
+  const activePointerId = useRef<number | null>(null)
+  const blockedPointerActive = useRef(false)
+  const blockedPointerId = useRef<number | null>(null)
   const completedPointerPendingRelease = useRef(false)
   const suppressSingleClickUntil = useRef(0)
   const cancelDrainUntil = useRef(0)
@@ -218,6 +251,7 @@ function HoldToSign(
     timer.current = null
     holdSource.current = null
     holdStartedAt.current = 0
+    activePointerId.current = null
     holdingRef.current = false
     if (mountedRef.current) setHolding(false)
   }, [])
@@ -229,13 +263,16 @@ function HoldToSign(
 
   const cancelHold = useCallback((forceDrain = false, keepPendingOnInFlight = false) => {
     const wasHolding = timer.current !== null
+    const savedPointerId = activePointerId.current
     clearTimer()
     if (wasHolding || forceDrain) {
       completedPointerPendingRelease.current = false
       suppressSingleClickUntil.current = 0
       cancelDrainUntil.current = Date.now() + COMPAT_CLICK_WINDOW_MS
     } else if (completedPointerPendingRelease.current) {
-      if (!(keepPendingOnInFlight && (inFlight.current || sendingRef.current))) {
+      if (keepPendingOnInFlight && (inFlight.current || sendingRef.current)) {
+        activePointerId.current = savedPointerId
+      } else {
         completedPointerPendingRelease.current = false
         suppressSingleClickUntil.current = 0
       }
@@ -261,9 +298,11 @@ function HoldToSign(
     }
   }, [emitActive])
 
-  const handleCompletedPointerEnd = useCallback((target: EventTarget | null, isCancel: boolean) => {
+  const handleCompletedPointerEnd = useCallback((ev: PointerLike, isCancel: boolean) => {
     if (!completedPointerPendingRelease.current) return
+    if (!matchesTrackedPointer(activePointerId.current, ev, isCancel)) return
     completedPointerPendingRelease.current = false
+    activePointerId.current = null
     const disabledNow = !readyRef.current || inFlight.current || sendingRef.current
       || control.current?.disabled === true
     if (disabledNow || isCancel) {
@@ -274,10 +313,27 @@ function HoldToSign(
     }
     // Order B: refusal/response re-enabled the control before release. Suppress
     // ONLY this completing contact's immediate follow-up compat click (<= 450ms).
-    if (target instanceof Node && control.current?.contains(target)) {
+    if (ev.target instanceof Node && control.current?.contains(ev.target)) {
       suppressSingleClickUntil.current = Date.now() + COMPAT_CLICK_WINDOW_MS
     } else {
       suppressSingleClickUntil.current = 0
+    }
+  }, [])
+
+  const handleBlockedPointerEnd = useCallback((ev: PointerLike, isCancel: boolean) => {
+    if (!blockedPointerActive.current) return
+    if (!matchesTrackedPointer(blockedPointerId.current, ev, isCancel)) return
+    blockedPointerActive.current = false
+    blockedPointerId.current = null
+    if (blockedRef.current || isCancel) {
+      // Pointer released while control was still blocked (or cancelled): no
+      // stray click can land on the control, so clear the blocked-pointer drain
+      // immediately and let an ensuing post-Cancel click succeed on first try.
+      cancelDrainUntil.current = 0
+    } else {
+      // Competing step closed mid-touch (reflow touch-through): keep the drain
+      // armed for <= 450ms against the trailing compat click.
+      cancelDrainUntil.current = Date.now() + COMPAT_CLICK_WINDOW_MS
     }
   }, [])
 
@@ -289,6 +345,9 @@ function HoldToSign(
       timer.current = null
       holdSource.current = null
       holdStartedAt.current = 0
+      activePointerId.current = null
+      blockedPointerActive.current = false
+      blockedPointerId.current = null
       holdingRef.current = false
       confirmingRef.current = false
       completedPointerPendingRelease.current = false
@@ -300,15 +359,21 @@ function HoldToSign(
 
   useEffect(() => {
     if (typeof window === 'undefined') return
-    const onWinPointerUp = (ev: Event) => handleCompletedPointerEnd(ev.target, false)
-    const onWinPointerCancel = (ev: Event) => handleCompletedPointerEnd(ev.target, true)
+    const onWinPointerUp = (ev: PointerEvent) => {
+      handleCompletedPointerEnd(ev, false)
+      handleBlockedPointerEnd(ev, false)
+    }
+    const onWinPointerCancel = (ev: PointerEvent) => {
+      handleCompletedPointerEnd(ev, true)
+      handleBlockedPointerEnd(ev, true)
+    }
     window.addEventListener('pointerup', onWinPointerUp)
     window.addEventListener('pointercancel', onWinPointerCancel)
     return () => {
       window.removeEventListener('pointerup', onWinPointerUp)
       window.removeEventListener('pointercancel', onWinPointerCancel)
     }
-  }, [handleCompletedPointerEnd])
+  }, [handleCompletedPointerEnd, handleBlockedPointerEnd])
 
   useEffect(() => {
     if (!ready) {
@@ -320,9 +385,17 @@ function HoldToSign(
   }, [ready, cancelHold, close])
 
   useEffect(() => {
-    if (busy) stop()
-    if (prevBusyRef.current && !busy) {
-      // Never carry a latched pre-refusal click suppression across re-enable.
+    if (busy) {
+      const savedPointerId = activePointerId.current
+      stop()
+      if (completedPointerPendingRelease.current) {
+        activePointerId.current = savedPointerId
+      }
+    }
+    if (prevBusyRef.current && !busy && completedPointerPendingRelease.current) {
+      // Never carry a latched pre-refusal click suppression across re-enable,
+      // while preserving any Order B suppression already armed by a pointerup
+      // that fired between DOM commit and this passive effect flush.
       suppressSingleClickUntil.current = 0
     }
     prevBusyRef.current = busy
@@ -368,6 +441,10 @@ function HoldToSign(
     try {
       return (await onCommitRef.current()) === true
     } finally {
+      // Clear any pre-refusal single-click suppression synchronously before
+      // re-enabling the control; Order B pointerup after DOM commit arms its
+      // own <= 450ms compat window unaffected by passive effects.
+      suppressSingleClickUntil.current = 0
       inFlight.current = false
       if (mountedRef.current) setLocalSending(false)
       emitActive(holdingRef.current || confirmingRef.current)
@@ -376,6 +453,7 @@ function HoldToSign(
 
   const commit = () => {
     const source = holdSource.current
+    const pid = activePointerId.current
     clearTimer()
     if (!readyRef.current || inFlight.current || sendingRef.current) {
       emitActive(confirmingRef.current || inFlight.current)
@@ -385,6 +463,7 @@ function HoldToSign(
     const shouldRestore = !at || at === document.body || at === control.current
     if (source === 'pointer') {
       completedPointerPendingRelease.current = true
+      activePointerId.current = pid
       suppressSingleClickUntil.current = Date.now() + COMPAT_CLICK_WINDOW_MS
     }
     void send().then((accepted) => {
@@ -406,16 +485,19 @@ function HoldToSign(
     })
   }
 
-  function start(source: 'pointer' | 'key') {
+  function start(source: 'pointer' | 'key', pointerId: number | null = null) {
     if (!readyRef.current || confirmingRef.current || inFlight.current
         || sendingRef.current || timer.current !== null) {
       return
     }
     completedPointerPendingRelease.current = false
+    blockedPointerActive.current = false
+    blockedPointerId.current = null
     suppressSingleClickUntil.current = 0
     cancelDrainUntil.current = 0
     onAttemptRef.current?.()
     holdSource.current = source
+    activePointerId.current = source === 'pointer' ? pointerId : null
     holdStartedAt.current = Date.now()
     holdingRef.current = true
     setHolding(true)
@@ -427,6 +509,8 @@ function HoldToSign(
     if (!readyRef.current || confirmingRef.current || inFlight.current || sendingRef.current) return
     clearTimer()
     completedPointerPendingRelease.current = false
+    blockedPointerActive.current = false
+    blockedPointerId.current = null
     suppressSingleClickUntil.current = 0
     cancelDrainUntil.current = 0
     onAttemptRef.current?.()
@@ -457,7 +541,9 @@ function HoldToSign(
   return <div className="actrow"
     onPointerDownCapture={(ev) => {
       if (isNonPrimaryPointer(ev)) return
-      if (blockedRef.current && ev.target instanceof Node && control.current?.contains(ev.target)) {
+      if (blockedRef.current) {
+        blockedPointerActive.current = true
+        blockedPointerId.current = typeof ev.pointerId === 'number' ? ev.pointerId : null
         cancelDrainUntil.current = Date.now() + COMPAT_CLICK_WINDOW_MS
       }
     }}>
@@ -467,10 +553,12 @@ function HoldToSign(
       aria-describedby={named.description ? `${named.description} ${weightId}` : weightId}
       onPointerDown={(ev) => {
         if (isNonPrimaryPointer(ev)) return
-        start('pointer')
+        start('pointer', typeof ev.pointerId === 'number' ? ev.pointerId : null)
       }}
       onPointerUp={(ev) => {
         if (timer.current !== null) {
+          if (holdSource.current !== 'pointer') return
+          if (!matchesTrackedPointer(activePointerId.current, ev, false)) return
           const elapsed = Date.now() - holdStartedAt.current
           clearTimer()
           if (elapsed >= EARLY_RELEASE_MIN_MS) {
@@ -481,14 +569,35 @@ function HoldToSign(
           emitActive(confirmingRef.current || inFlight.current)
           return
         }
-        handleCompletedPointerEnd(ev.target, false)
+        handleCompletedPointerEnd(ev, false)
       }}
-      onPointerLeave={() => { cancelHold(false, true) }}
-      onPointerCancel={() => { cancelHold(false) }}
+      onPointerLeave={(ev) => {
+        if (timer.current !== null) {
+          if (holdSource.current !== 'pointer') return
+          if (!matchesTrackedPointer(activePointerId.current, ev, true)) return
+        } else if (completedPointerPendingRelease.current) {
+          if (!matchesTrackedPointer(activePointerId.current, ev, true)) return
+        } else {
+          return
+        }
+        cancelHold(false, true)
+      }}
+      onPointerCancel={(ev) => {
+        if (timer.current !== null) {
+          if (holdSource.current !== 'pointer') return
+          if (!matchesTrackedPointer(activePointerId.current, ev, true)) return
+        } else if (completedPointerPendingRelease.current) {
+          if (!matchesTrackedPointer(activePointerId.current, ev, true)) return
+        } else {
+          return
+        }
+        cancelHold(false)
+      }}
       onContextMenu={() => { cancelHold(true) }}
       onClick={() => {
         const now = Date.now()
         completedPointerPendingRelease.current = false
+        activePointerId.current = null
         if (now < cancelDrainUntil.current) return
         if (now < suppressSingleClickUntil.current) {
           suppressSingleClickUntil.current = 0
@@ -508,6 +617,7 @@ function HoldToSign(
       }}
       onKeyUp={(ev) => {
         if (ev.key !== ' ') return
+        ev.preventDefault()
         if (timer.current !== null && holdSource.current === 'key') {
           cancelHold(true)
         } else {
