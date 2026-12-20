@@ -17,6 +17,8 @@ import re
 import sys
 from uuid import UUID
 
+from packages.spine.reasons import has_visible_character
+
 SOURCE_FIELD = "source_and_timestamp"
 STAMP = re.compile(
     r"(?<![\w])\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})(?![\w])"
@@ -305,7 +307,7 @@ def constraint_failures(rules, value):
     if "must_not_contain" in rules:
         forbidden = rules["must_not_contain"]
         if (not isinstance(forbidden, list) or not forbidden
-                or any(not isinstance(word, str) or not word.strip() for word in forbidden)):
+                or any(not isinstance(word, str) or not has_visible_character(word) for word in forbidden)):
             bad.append("invalid must-not-contain declaration")
         elif not isinstance(value, str) or any(
             word.casefold() in value.casefold() for word in forbidden
@@ -313,7 +315,9 @@ def constraint_failures(rules, value):
             bad.append("must-not-contain assertion failed")
     if "bounded_set" in rules:
         members = rules["bounded_set"]
-        if not isinstance(members, list) or any(not isinstance(member, str) for member in members):
+        if (not isinstance(members, list)
+                or any(not isinstance(member, str) or not has_visible_character(member) for member in members)
+                or len(members) != len(set(members))):
             bad.append("invalid bounded-set declaration")
         elif not isinstance(value, (list, tuple)) or any(
             not isinstance(item, str) or item not in members for item in value

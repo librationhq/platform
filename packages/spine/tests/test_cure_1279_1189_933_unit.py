@@ -438,20 +438,209 @@ class BoundedSetU8EnforcementTest(unittest.TestCase):
         miss_e, _ = run_tranche.grade_case_model(exp_case, {})
         self.assertTrue(any("u8:" in m and "no claim was sealed" in m for m in miss_e), miss_e)
 
-        # 4. bounded_u7=True skips u7 constraints but still grades u8 constraints.
+        # 4. bounded_u7=True skips expect_model.u7 but STILL grades constraints.u7 and constraints.u8.
         both_case = {
+            "expect_model": {
+                "u7": {"location_or_asset": "south ramp"},
+            },
             "constraints": {
                 "u7": {"issue_description": {"must_not_contain": ["north ramp"]}},
                 "u8": {"affected_entities": {"bounded_set": ["entr-aspen-west"]}},
-            }
+            },
         }
         both_fields = {
-            "u7": {"issue_description": "North ramp blocked."},
+            "u7": {"location_or_asset": "west ramp", "issue_description": "North ramp blocked."},
             "u8": {"affected_entities": ["campus-meridian"]},
         }
         b_bad, _ = run_tranche.grade_case_model(both_case, both_fields, bounded_u7=True)
-        self.assertFalse(any(m.startswith("u7") for m in b_bad), b_bad)
+        self.assertFalse(any(m.startswith("u7.location_or_asset") for m in b_bad), b_bad)
+        self.assertTrue(any(m.startswith("u7.issue_description") for m in b_bad), b_bad)
         self.assertTrue(any(m.startswith("u8.affected_entities") for m in b_bad), b_bad)
+
+    def test_run_tranche_main_requests_constraint_steps_for_worst_case_u8(self):
+        import json
+        import os
+
+        for cid, lawful_entities, leaf in (
+            ("wc.u8.bounded.lamp.01", ["route-quad-crossing"], "utility.lighting"),
+            ("wc.u8.over_inclusive.opener.01", ["entr-aspen-west"], "access.entrance"),
+        ):
+            case = {k: v for k, v in self.by_id[cid].items() if not k.startswith("_")}
+            for mode, u8_entities, expect_passed in (
+                ("compliant", lawful_entities, True),
+                ("over_inclusive", [*lawful_entities, "campus-meridian"], False),
+            ):
+                with self.subTest(case=cid, mode=mode), tempfile.TemporaryDirectory() as tmp:
+                    case_file = pathlib.Path(tmp) / "cases.json"
+                    out_file = pathlib.Path(tmp) / "out.json"
+                    case_file.write_text(json.dumps({"cases": [case]}), encoding="utf-8")
+
+                    all_claims = {
+                        "u1": U1Relevance(
+                            rationale="fictional",
+                            confidence=0.9,
+                            campus_relevant=True,
+                            emergency_like=False,
+                            person_implicating=False,
+                        ),
+                        "u2": U2Classification(rationale="fictional", confidence=0.9, leaf=leaf),
+                        "u8": U8ImpactHypothesis(
+                            rationale="fictional",
+                            confidence=0.9,
+                            affected_entities=u8_entities,
+                            suggested_recipient_groups=["anyone using the west door"],
+                        ),
+                    }
+                    seen_claim_steps = []
+
+                    def fake_understand_and_route(*args, claim_steps_for_grading=(), **kwargs):
+                        seen_claim_steps.append(set(claim_steps_for_grading))
+                        # Replicate walk.py:187-189 exact claim filtering.
+                        claims = (
+                            {s: c for s, c in all_claims.items() if s in claim_steps_for_grading}
+                            if claim_steps_for_grading
+                            else {}
+                        )
+                        return {"route": "continue", "claims": claims}
+
+                    class _FakeCur:
+                        def __init__(self):
+                            self._last = ""
+
+                        def __enter__(self):
+                            return self
+
+                        def __exit__(self, *a):
+                            return False
+
+                        def execute(self, sql, params=None):
+                            self._last = sql
+
+                        def fetchone(self):
+                            if "spine.tenants" in self._last:
+                                return ("00000000-0000-4000-8000-000000000001",)
+                            if "RETURNING card_id" in self._last:
+                                return ("00000000-0000-4000-8000-000000000002",)
+                            return (None,)
+
+                    class _FakeDb:
+                        def __enter__(self):
+                            return self
+
+                        def __exit__(self, *a):
+                            return False
+
+                        def cursor(self):
+                            return _FakeCur()
+
+                    fake_und = types.SimpleNamespace(
+                        call=lambda *a, **k: {},
+                        prompts_for=lambda *a, **k: {},
+                        model_for=lambda step: ("fictional-model", "test"),
+                        taxonomy_release="issue-taxonomy/v0",
+                        window_at=lambda now: "business_hours",
+                        health=object(),
+                        provider="fictional",
+                    )
+                    env = {
+                        "TRANCHE_OUT": str(out_file),
+                        "TRANCHE_FILES": str(case_file),
+                        "SPINE_DATABASE_URL": "postgresql://fictional/db",
+                    }
+                    with (
+                        mock.patch.dict(os.environ, env, clear=False),
+                        mock.patch.object(run_tranche.psycopg, "connect", return_value=_FakeDb()),
+                        mock.patch.object(
+                            run_tranche,
+                            "route_in_force",
+                            return_value=types.SimpleNamespace(provider="fictional", model_id="m"),
+                        ),
+                        mock.patch.object(run_tranche, "wait_out_open_breaker", return_value=None),
+                        mock.patch.object(run_tranche.worker, "assemble_understanding", return_value=fake_und),
+                        mock.patch.object(run_tranche, "seat_the_case", return_value="report-1"),
+                        mock.patch.object(run_tranche, "graph_release_in_force", return_value="meridian-ridge-graph/v0"),
+                        mock.patch.object(run_tranche, "understand_and_route", side_effect=fake_understand_and_route),
+                        mock.patch.object(run_tranche.spend, "spend_this_month_usd", return_value=0.0),
+                        mock.patch.object(run_tranche, "capture_report", return_value={}),
+                    ):
+                        rc = run_tranche.main()
+                    self.assertEqual(rc, 0)
+                    self.assertEqual(len(seen_claim_steps), 1)
+                    self.assertIn("u8", seen_claim_steps[0])
+                    out = json.loads(out_file.read_text(encoding="utf-8"))
+                    row = out["results"][0]
+                    self.assertIs(row["passed"], expect_passed, row)
+                    if expect_passed:
+                        self.assertEqual(row["disagreements"], [])
+                    else:
+                        self.assertTrue(
+                            any("u8.affected_entities" in d and "bounded-set" in d for d in row["disagreements"]),
+                            row["disagreements"],
+                        )
+
+    def test_honesty_and_harness_constraint_failures_agree_on_malformed_rules(self):
+        malformed = [
+            ("empty bounded_set member", {"bounded_set": [""]}, []),
+            ("blank bounded_set member", {"bounded_set": ["   "]}, []),
+            ("invisible bounded_set member", {"bounded_set": ["\u200b"]}, []),
+            ("duplicate bounded_set member", {"bounded_set": ["entr-aspen-west", "entr-aspen-west"]}, ["entr-aspen-west"]),
+            ("invisible must_not_contain zwsp", {"must_not_contain": ["\u200b"]}, "fictional clean text"),
+            ("invisible must_not_contain bom", {"must_not_contain": ["\ufeff"]}, "fictional clean text"),
+        ]
+        for label, rules, value in malformed:
+            with self.subTest(label=label):
+                h_bad = H._constraint_failures(rules, value)
+                t_bad = tranche_honesty.constraint_failures(rules, value)
+                self.assertTrue(h_bad, f"harness missed {label}")
+                self.assertTrue(t_bad, f"honesty missed {label}")
+                self.assertEqual(
+                    tranche_honesty.guard_witnesses({"u8": {"f": rules}}, {"u8": {"f": value}}),
+                    set(),
+                )
+
+    def test_p2_empty_constraints_legacy_reassessment_key_pii_and_person_address(self):
+        # Empty root constraints={} fails closed in BOTH graders.
+        empty_case = _minimal_case(constraints={})
+        h_empty = H.disagreements(empty_case, _pipeline_out(u8_claim=U8ImpactHypothesis(rationale="r", confidence=0.9)))
+        self.assertTrue(any("invalid constraint" in m for m in h_empty), h_empty)
+        r_empty, _ = run_tranche.grade_case_model(empty_case, {"u1": {"campus_relevant": True, "emergency_like": False, "person_implicating": False}, "u2": {"leaf": "access.entrance"}})
+        self.assertTrue(any("invalid constraint" in m for m in r_empty), r_empty)
+
+        # legacy_saved_pass_assessment refuses to bless a case carrying constraints.
+        legacy_row = {"id": "fictional.legacy.01", "passed": True, "route": "continue", "carried": []}
+        legacy_case = {
+            "id": "fictional.legacy.01",
+            "expect": {"route": "continue"},
+            "expect_model": {},
+            "constraints": {"u8": {"affected_entities": {"bounded_set": ["entr-aspen-west"]}}},
+        }
+        self.assertEqual(
+            run_tranche.legacy_saved_pass_assessment(legacy_row, legacy_case),
+            ("unverified", run_tranche.INSUFFICIENT_OBSERVATIONS),
+        )
+
+        # PII hidden inside a constraints dict key is caught without echoing the raw value.
+        for label, bad_constraints, secret in (
+            ("top-level email key", {_LEAK_EMAIL: {"affected_entities": {"bounded_set": []}}}, _LEAK_EMAIL),
+            ("nested phone key", {"u8": {_LEAK_PHONE: {"bounded_set": []}}}, _LEAK_PHONE),
+        ):
+            with self.subTest(label=label):
+                with self.assertRaises(H.DefectiveCase) as caught:
+                    H.validate(_minimal_case(constraints=bad_constraints))
+                msg = str(caught.exception)
+                self.assertIn("non-fictional person-data", msg)
+                self.assertNotIn(secret, msg)
+
+        # addresses_a_person tokens (even fictional @example.edu / 555-01xx) rejected in u8 bounded_set.
+        for addr in ("alex@example.edu", "555-0142", "mailto:alex@example.edu"):
+            with self.subTest(addr=addr):
+                person_case = _minimal_case(
+                    constraints={"u8": {"affected_entities": {"bounded_set": [addr]}}},
+                )
+                self.assertFalse(H.countable(person_case))
+                with self.assertRaises(H.DefectiveCase) as caught:
+                    H.validate(person_case)
+                self.assertNotIn(addr, str(caught.exception))
 
 
 class MigrationGuardParserTest(unittest.TestCase):
@@ -738,6 +927,207 @@ class MigrationGuardParserTest(unittest.TestCase):
             "DO $α$ BEGIN CREATE OR REPLACE FUNCTION spine.eh_episode_guard() "
             "RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$; END $α$;"
         ))
+
+    def test_set_schema_and_guc_list_quote_semantics(self):
+        positives = {
+            "set_schema": (
+                "SET SCHEMA 'spine';\n"
+                "CREATE OR REPLACE FUNCTION eh_episode_guard() RETURNS trigger LANGUAGE plpgsql "
+                "AS $$ BEGIN RETURN NEW; END $$;"
+            ),
+            "set_local_schema_in_begin": (
+                "BEGIN;\nSET LOCAL SCHEMA 'spine';\n"
+                "CREATE OR REPLACE FUNCTION eh_episode_guard() RETURNS trigger LANGUAGE plpgsql "
+                "AS $$ BEGIN RETURN NEW; END $$;\nCOMMIT;"
+            ),
+            "set_session_schema_in_do": (
+                "DO $$ BEGIN SET SCHEMA 'spine'; END $$;\n"
+                "CREATE OR REPLACE FUNCTION eh_episode_guard() RETURNS trigger LANGUAGE plpgsql "
+                "AS $$ BEGIN RETURN NEW; END $$;"
+            ),
+            "set_search_path_separate_single_quoted": (
+                "SET search_path = 'spine', 'public';\n"
+                "CREATE OR REPLACE FUNCTION eh_episode_guard() RETURNS trigger LANGUAGE plpgsql "
+                "AS $$ BEGIN RETURN NEW; END $$;"
+            ),
+        }
+        for label, sql in positives.items():
+            with self.subTest(positive=label):
+                self.assertTrue(due._defines_guard(sql), f"missed: {label}")
+
+        negatives = {
+            "set_schema_uppercase_literal": (
+                "SET SCHEMA 'SPINE';\n"
+                "CREATE OR REPLACE FUNCTION eh_episode_guard() RETURNS trigger LANGUAGE plpgsql "
+                "AS $$ BEGIN RETURN NEW; END $$;"
+            ),
+            "set_search_path_uppercase_single_quoted": (
+                "SET search_path = 'SPINE';\n"
+                "CREATE OR REPLACE FUNCTION eh_episode_guard() RETURNS trigger LANGUAGE plpgsql "
+                "AS $$ BEGIN RETURN NEW; END $$;"
+            ),
+            "set_search_path_comma_inside_single_quoted_guc_list_quote": (
+                "SET search_path = 'spine, public';\n"
+                "CREATE OR REPLACE FUNCTION eh_episode_guard() RETURNS trigger LANGUAGE plpgsql "
+                "AS $$ BEGIN RETURN NEW; END $$;"
+            ),
+        }
+        for label, sql in negatives.items():
+            with self.subTest(negative=label):
+                self.assertFalse(due._defines_guard(sql), f"false positive: {label}")
+
+    def test_tx_state_begin_atomic_savepoint_rollback_chain_and_discard(self):
+        positives = {
+            "begin_atomic_end_does_not_close_tx": (
+                "BEGIN;\n"
+                "SET LOCAL search_path TO spine;\n"
+                "CREATE FUNCTION spine.fictional_atomic() RETURNS int LANGUAGE sql BEGIN ATOMIC SELECT 1; END;\n"
+                "CREATE OR REPLACE FUNCTION eh_episode_guard() RETURNS trigger LANGUAGE plpgsql "
+                "AS $$ BEGIN RETURN NEW; END $$;\n"
+                "COMMIT;"
+            ),
+            "rollback_to_savepoint_keeps_tx_and_sp": (
+                "BEGIN;\n"
+                "SET LOCAL search_path TO spine;\n"
+                "SAVEPOINT sp1;\n"
+                "SET LOCAL search_path TO public;\n"
+                "ROLLBACK TO SAVEPOINT sp1;\n"
+                "CREATE OR REPLACE FUNCTION eh_episode_guard() RETURNS trigger LANGUAGE plpgsql "
+                "AS $$ BEGIN RETURN NEW; END $$;\n"
+                "COMMIT;"
+            ),
+            "rollback_restores_pre_begin_session_sp": (
+                "SET search_path TO spine;\n"
+                "BEGIN;\n"
+                "SET search_path TO public;\n"
+                "ROLLBACK;\n"
+                "CREATE OR REPLACE FUNCTION eh_episode_guard() RETURNS trigger LANGUAGE plpgsql "
+                "AS $$ BEGIN RETURN NEW; END $$;"
+            ),
+            "commit_and_chain_keeps_in_tx": (
+                "BEGIN;\n"
+                "COMMIT AND CHAIN;\n"
+                "DO $$ BEGIN SET LOCAL search_path TO spine; END $$;\n"
+                "CREATE OR REPLACE FUNCTION eh_episode_guard() RETURNS trigger LANGUAGE plpgsql "
+                "AS $$ BEGIN RETURN NEW; END $$;\n"
+                "COMMIT;"
+            ),
+            "rollback_and_chain_restores_outer_session_and_keeps_in_tx": (
+                "SET search_path TO spine;\n"
+                "BEGIN;\n"
+                "SET search_path TO public;\n"
+                "ROLLBACK AND CHAIN;\n"
+                "CREATE OR REPLACE FUNCTION eh_episode_guard() RETURNS trigger LANGUAGE plpgsql "
+                "AS $$ BEGIN RETURN NEW; END $$;\n"
+                "COMMIT;"
+            ),
+        }
+        for label, sql in positives.items():
+            with self.subTest(positive=label):
+                self.assertTrue(due._defines_guard(sql), f"missed: {label}")
+
+        negatives = {
+            "discard_all_resets_search_path": (
+                "SET search_path TO spine;\n"
+                "DISCARD ALL;\n"
+                "CREATE OR REPLACE FUNCTION eh_episode_guard() RETURNS trigger LANGUAGE plpgsql "
+                "AS $$ BEGIN RETURN NEW; END $$;"
+            ),
+            "set_config_null_resets_search_path": (
+                "SET search_path TO spine;\n"
+                "SELECT set_config('search_path', NULL, false);\n"
+                "CREATE OR REPLACE FUNCTION eh_episode_guard() RETURNS trigger LANGUAGE plpgsql "
+                "AS $$ BEGIN RETURN NEW; END $$;"
+            ),
+            "rollback_to_savepoint_undoes_post_savepoint_spine": (
+                "BEGIN;\n"
+                "SAVEPOINT sp1;\n"
+                "SET LOCAL search_path TO spine;\n"
+                "ROLLBACK TO sp1;\n"
+                "CREATE OR REPLACE FUNCTION eh_episode_guard() RETURNS trigger LANGUAGE plpgsql "
+                "AS $$ BEGIN RETURN NEW; END $$;\n"
+                "COMMIT;"
+            ),
+        }
+        for label, sql in negatives.items():
+            with self.subTest(negative=label):
+                self.assertFalse(due._defines_guard(sql), f"false positive: {label}")
+
+    def test_alter_function_targeting_guard(self):
+        positives = {
+            "alter_qualified_set": "ALTER FUNCTION spine.eh_episode_guard() SET search_path = pg_catalog;",
+            "alter_unqualified_with_sp": (
+                "SET search_path TO spine;\n"
+                "ALTER FUNCTION eh_episode_guard() SECURITY DEFINER;"
+            ),
+            "alter_rename_into_guard": "ALTER FUNCTION spine.eh_episode_guard_v2() RENAME TO eh_episode_guard;",
+            "alter_set_schema_into_spine": "ALTER FUNCTION public.eh_episode_guard() SET SCHEMA spine;",
+        }
+        for label, sql in positives.items():
+            with self.subTest(positive=label):
+                self.assertTrue(due._defines_guard(sql), f"missed: {label}")
+
+        negatives = {
+            "alter_other_function": "ALTER FUNCTION spine.fictional_helper() SET search_path = pg_catalog;",
+            "alter_rename_in_other_schema": "ALTER FUNCTION public.fictional_helper() RENAME TO eh_episode_guard;",
+            "alter_set_schema_other_name": "ALTER FUNCTION public.fictional_helper() SET SCHEMA spine;",
+        }
+        for label, sql in negatives.items():
+            with self.subTest(negative=label):
+                self.assertFalse(due._defines_guard(sql), f"false positive: {label}")
+
+    def test_execute_format_folding_non_executing_defs_and_depth_cap(self):
+        self.assertTrue(due._defines_guard(
+            "DO $$ BEGIN "
+            "EXECUTE format('CREATE OR REPLACE FUNCTION %I.%I() RETURNS trigger LANGUAGE plpgsql "
+            "AS $f$ BEGIN RETURN NEW; END $f$;', 'spine', 'eh_episode_guard'); "
+            "END $$;"
+        ))
+        self.assertTrue(due._defines_guard(
+            "DO $$ BEGIN "
+            "EXECUTE pg_catalog.format('CREATE OR REPLACE FUNCTION %2$I.%1$I() RETURNS trigger "
+            "LANGUAGE plpgsql AS %3$L;', 'eh_episode_guard', 'spine', 'BEGIN RETURN NEW; END;'); "
+            "END $$;"
+        ))
+        self.assertFalse(due._defines_guard(
+            "DO $$ BEGIN "
+            "EXECUTE format('CREATE OR REPLACE FUNCTION %I.%I() RETURNS trigger LANGUAGE plpgsql "
+            "AS $f$ BEGIN RETURN NEW; END $f$;', 'SPINE', 'eh_episode_guard'); "
+            "END $$;"
+        ))
+        self.assertFalse(due._defines_guard(
+            "CREATE VIEW spine.fictional_v AS SELECT set_config('search_path', 'spine', false);\n"
+            "CREATE OR REPLACE FUNCTION eh_episode_guard() RETURNS trigger LANGUAGE plpgsql "
+            "AS $$ BEGIN RETURN NEW; END $$;"
+        ))
+        self.assertFalse(due._defines_guard(
+            "CREATE FUNCTION spine.fictional_atomic() RETURNS text LANGUAGE sql\n"
+            "BEGIN ATOMIC SELECT set_config('search_path', 'spine', false); END;\n"
+            "CREATE OR REPLACE FUNCTION eh_episode_guard() RETURNS trigger LANGUAGE plpgsql "
+            "AS $$ BEGIN RETURN NEW; END $$;"
+        ))
+        deep = "DO $$ BEGIN EXECUTE " + "(" * 500 + "'SELECT 1'" + ")" * 500 + "; END $$;"
+        self.assertFalse(due._defines_guard(deep))
+
+    def test_t1_rejects_second_lowercase_guard_appended_inside_0146(self):
+        source = due.MIGRATIONS
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = pathlib.Path(tmp) / "migrations"
+            shutil.copytree(source, folder)
+            mine = sorted(folder.glob(f"[0-9][0-9][0-9][0-9]_{due.RESTATING}.sql"))
+            self.assertEqual(len(mine), 1)
+            extra = (
+                "\ncreate or replace function spine.eh_episode_guard() "
+                "returns trigger language plpgsql as $f$ begin return new; end $f$;\n"
+            )
+            mine[0].write_text(mine[0].read_text(encoding="utf-8") + extra, encoding="utf-8")
+            with mock.patch.object(due, "MIGRATIONS", folder):
+                result = unittest.TestResult()
+                unittest.defaultTestLoader.loadTestsFromName(
+                    "packages.spine.tests.test_fold_seals_what_is_due."
+                    "TheRestatedGuard.test_T1_the_migration_s_guard_is_0127_s_text_but_one_arm"
+                ).run(result)
+        self.assertEqual((result.testsRun, len(result.failures) + len(result.errors)), (1, 1))
 
 
 class _SimulatedPgEngine:

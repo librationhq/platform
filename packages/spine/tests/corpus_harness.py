@@ -122,7 +122,7 @@ from typing import get_args, get_origin
 from packages.spine.console.queue import read_queue
 from packages.spine.intake.damper import priority_of
 from packages.spine.intake.intake import PRIORITY_ORDER, _ALLOWED_TIERS
-from packages.spine.pii import non_fictional_pii
+from packages.spine.pii import addresses_a_person, non_fictional_pii
 from packages.spine.reasons import has_visible_character
 from packages.spine.statespec.model import Overlay
 from packages.spine.understand.contracts import (
@@ -372,7 +372,8 @@ def _asserts_u8_radius(case: dict) -> bool:
     if isinstance(u8_expect, dict):
         want = u8_expect.get("affected_entities")
         if (isinstance(want, list)
-                and all(isinstance(m, str) and has_visible_character(m) for m in want)):
+                and all(isinstance(m, str) and has_visible_character(m)
+                        and not addresses_a_person(m) for m in want)):
             return True
     constraints = case.get("constraints")
     if isinstance(constraints, dict):
@@ -384,7 +385,8 @@ def _asserts_u8_radius(case: dict) -> bool:
                     and set(rules) == {"bounded_set"}):
                 members = rules["bounded_set"]
                 if (isinstance(members, list)
-                        and all(isinstance(m, str) and has_visible_character(m) for m in members)
+                        and all(isinstance(m, str) and has_visible_character(m)
+                                and not addresses_a_person(m) for m in members)
                         and len(members) == len(set(members))):
                     return True
     return False
@@ -680,7 +682,12 @@ def _strings(case: dict):
                     yield from _walk_constraint_strings(f"{prefix}[{idx}]", item)
             elif isinstance(obj, dict):
                 for key, val in obj.items():
-                    yield from _walk_constraint_strings(f"{prefix}.{key}", val)
+                    if isinstance(key, str):
+                        yield f"{prefix}.<key>", key
+                        child = f"{prefix}.<key>" if non_fictional_pii(key) else f"{prefix}.{key}"
+                    else:
+                        child = f"{prefix}[{type(key).__name__}]"
+                    yield from _walk_constraint_strings(child, val)
 
         yield from _walk_constraint_strings("constraints", case["constraints"])
 
@@ -774,6 +781,11 @@ def _validate_constraints(case: dict) -> None:
                     raise DefectiveCase(
                         f"{cid}: constraints.{step}.{field}.bounded_set contains "
                         "duplicate members")
+                if step == "u8" and field == "affected_entities":
+                    if any(addresses_a_person(m) for m in members):
+                        raise DefectiveCase(
+                            f"{cid}: constraints.u8.affected_entities.bounded_set must not "
+                            "contain a person address or telephone number")
                 if step == "u8" and field == "suggested_recipient_groups":
                     try:
                         CLAIM_TYPES["u8"](
@@ -2665,7 +2677,7 @@ def disagreements(case: dict, out: dict) -> list[str]:
                            f"the sealed claim says {got!r}")
     if "constraints" in case:
         constraints = case["constraints"]
-        if not isinstance(constraints, dict):
+        if not isinstance(constraints, dict) or not constraints:
             bad.append(f"{cid}: constraints — invalid constraint declaration {constraints!r}")
         else:
             for step, fields in constraints.items():

@@ -344,12 +344,10 @@ def grade_case_model(case, fields_by_step, *, bounded_u7=False):
                 carried.append(f"{step}.{fname}: {note}")
     if "constraints" in case:
         constraints = case["constraints"]
-        if not isinstance(constraints, dict):
+        if not isinstance(constraints, dict) or not constraints:
             disagreements.append(f"constraints: invalid constraint declaration {constraints!r}")
         else:
             for step, fields in constraints.items():
-                if bounded_u7 and step == "u7":
-                    continue
                 if step in declared:
                     continue
                 if not isinstance(fields, dict) or not fields:
@@ -813,6 +811,7 @@ def legacy_saved_pass_assessment(row, case):
     # degraded metadata is a corpus convention outside that fresh grader.
     if (expected.get("abstained", {}) != {} or expected.get("degraded", []) != []
             or expected.keys() - {"route", "abstained", "degraded"}
+            or "constraints" in case
             or any(fields for step, fields in model.items() if step != "u6")
             or any(value is not None for field, value in u6.items()
                    if field not in ("drafted_question", "missing"))):
@@ -1060,7 +1059,9 @@ def main() -> int:
             graph_release = graph_release_in_force(conn)
             expect_model = case.get("expect_model", {})
             exp = case.get("expect", {})
-            claim_steps = expect_model.keys() | (exp.get("abstained") or {}).keys()
+            constraints_raw = case.get("constraints")
+            constraint_steps = constraints_raw.keys() if isinstance(constraints_raw, dict) else ()
+            claim_steps = expect_model.keys() | (exp.get("abstained") or {}).keys() | constraint_steps
             now = datetime.now(timezone.utc)
             input_refs = [f"report:{card_id}"]
             t0 = time.monotonic()
