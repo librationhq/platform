@@ -531,8 +531,7 @@ def _wants_member_error_page(request: Request, default_media: str) -> bool:
     if root and (path == root or path.startswith(f"{root}/")):
         path = path[len(root):]
     segment = next((piece.casefold() for piece in path.split("/") if piece), "")
-    if segment in (*_MACHINE_PREFIXES, "assets", "console", "docs", "redoc",
-                   "openapi.json", "healthz"):
+    if segment in (*_MACHINE_PREFIXES, "console"):
         return False
     return _prefers_html(request, default_media)
 
@@ -3327,12 +3326,18 @@ def healthz() -> LivenessOut:
 CONSOLE_DIST = pathlib.Path(__file__).resolve().parents[3] / "web" / "dist"
 
 #: **THE PREFIXES THE SPA FALLBACK MUST NEVER ANSWER FOR.** Measured, not
-#: assumed: with a catch-all registered and no guard, `GET /api/nope` returns
-#: **200 with the HTML shell** — so a client checking `res.ok` reads a
-#: misspelled or retired endpoint as SUCCESS and then parses `<!doctype html>`
-#: as JSON. These two prefixes are the machine-to-machine surface (the typed
-#: API; Twilio's and SNS's webhooks), and for them a miss must stay the flat
-#: JSON 404 it is today.
+#: assumed: with a catch-all registered and no guard, `GET /api/nope` or
+#: `GET /healthz/` returns **200 with the HTML shell** — so a client or health
+#: checker reading `res.ok` reads a misspelled or retired endpoint as SUCCESS
+#: and then parses `<!doctype html>` as JSON. These prefixes are the
+#: machine-to-machine and framework surfaces (the typed API; Twilio's and SNS's
+#: webhooks; static assets; FastAPI's docs/redoc/openapi.json; and `/healthz`
+#: liveness), aligned with `_wants_member_error_page` (#3749) so a miss on any
+#: of them stays a flat JSON 404. Exact earlier routes (`/healthz`, `/docs`,
+#: `/redoc`, `/openapi.json`, `/assets/...`) match before `console_spa` by
+#: registration order, while `/console` stays a client-routed SPA path here
+#: (and is excluded only from member 911 error pages in
+#: `_wants_member_error_page`).
 #:
 #: **`/n/` IS DELIBERATELY NOT IN THIS LIST, and that is not an oversight.**
 #: `GET /n/{token}` is a real registered route, so it is never shadowed (see
@@ -3340,10 +3345,16 @@ CONSOLE_DIST = pathlib.Path(__file__).resolve().parents[3] / "web" / "dist"
 #: `/n/a/b` — and those are read by a frightened person on a phone, not by a
 #: machine. Handing them the SPA shell means they land on the router's
 #: `Stranded` page, which carries the standing 911 line (§5.1a leg (i)) and a
-#: way back. Handing them a bare JSON 404 would be correct and useless. The
-#: split is by WHO READS THE ANSWER, and it is the reason this is a tuple of
-#: two and not of three.
-_MACHINE_PREFIXES = ("api", "webhooks")
+#: way back. Handing them a bare JSON 404 would be correct and useless.
+_MACHINE_PREFIXES = (
+    "api",
+    "webhooks",
+    "assets",
+    "docs",
+    "redoc",
+    "openapi.json",
+    "healthz",
+)
 
 
 def _prior_partial_methods(
