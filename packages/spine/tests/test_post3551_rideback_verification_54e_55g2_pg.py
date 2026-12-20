@@ -748,20 +748,22 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
                     (T1, card_race, ride_back._hash(words_r), json.dumps({"ride_back": {"leaf": "access.entrance"}})),
                 )
                 appr_r = cur.fetchone()[0]
-                cur.execute(
-                    "INSERT INTO spine.ride_back_asks (tenant_id, card_id, report_id, "
-                    "approval_id, leaf, channel, state, wire, window_ends_at) VALUES "
-                    "(%s, %s, %s, %s, 'access.entrance', 'sms', 'sent', 'fictional_sms', "
-                    "clock_timestamp() + interval '250 milliseconds') RETURNING page_token::text",
-                    (T1, card_race, report_race, appr_r),
-                )
-                tok_r = cur.fetchone()[0]
             blk_r = _app_conn(T1, autocommit=False)
             ans_r = _app_conn(T1, autocommit=True)
             th_r = None
             try:
                 ans_pid = int(ans_r.execute("SELECT pg_backend_pid()").fetchone()[0])
                 ans_out: dict = {}
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "INSERT INTO spine.ride_back_asks (tenant_id, card_id, report_id, "
+                        "approval_id, leaf, channel, state, wire, window_ends_at) VALUES "
+                        "(%s, %s, %s, %s, 'access.entrance', 'sms', 'sent', 'fictional_sms', "
+                        "clock_timestamp() + interval '1500 milliseconds') "
+                        "RETURNING page_token::text, window_ends_at",
+                        (T1, card_race, report_race, appr_r),
+                    )
+                    tok_r, win_r = cur.fetchone()
                 with blk_r.cursor() as cur:
                     cur.execute(
                         "SELECT 1 FROM spine.cards WHERE tenant_id = %s AND card_id = %s FOR UPDATE",
@@ -779,7 +781,14 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
                 th_r = threading.Thread(target=run_ans_r)
                 th_r.start()
                 self.assertTrue(self._wait_for_lock(ans_pid))
-                time.sleep(0.35)
+                deadline = time.monotonic() + 5.0
+                while time.monotonic() < deadline:
+                    if conn.execute("SELECT clock_timestamp() > %s", (win_r,)).fetchone()[0]:
+                        break
+                    time.sleep(0.05)
+                self.assertTrue(
+                    conn.execute("SELECT clock_timestamp() > %s", (win_r,)).fetchone()[0]
+                )
                 blk_r.commit()
                 th_r.join(10)
                 self.assertNotIn("err", ans_out, f"answer failed: {ans_out}")

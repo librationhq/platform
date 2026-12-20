@@ -249,20 +249,22 @@ def _type_connection(cls: type):
     return getattr(cls, "connection", _MISSING)
 
 
-def _type_getattr(cls: type):
-    return getattr(cls, "__getattr__", _MISSING)
-
-
 def _read_attr_literal(obj: object, reader, on_type):
     """Read a literal attribute once via ``reader(obj)`` without swallowing
-    ``AttributeError`` raised by a ``@property``/descriptor or ``__getattr__``
-    hook, returning ``_MISSING`` only when the attribute genuinely does not
-    exist on ``obj``."""
+    ``AttributeError`` raised by a descriptor, ``@property``, ``__getattr__``,
+    ``__getattribute__``, or unset slot, returning ``_MISSING`` only when the
+    attribute genuinely does not exist on ``obj``."""
     try:
         return reader(obj)
-    except AttributeError:
-        cls = type(obj)
-        if on_type(cls) is not _MISSING or _type_getattr(cls) is not _MISSING:
+    except AttributeError as exc:
+        tb = exc.__traceback__
+        if (
+            tb is not None
+            and tb.tb_next is not None
+            and tb.tb_next.tb_next is not None
+        ):
+            raise
+        if on_type(type(obj)) is not _MISSING:
             raise
         return _MISSING
 

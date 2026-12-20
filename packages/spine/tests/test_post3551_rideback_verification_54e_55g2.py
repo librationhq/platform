@@ -2386,6 +2386,305 @@ class SideKickRound1CureOfflineTest(unittest.TestCase):
                 self.assertEqual(conn.state["writes"], [])
                 m_commit.assert_not_called()
 
+    def test_sk_delta_custom_descriptor_and_dunder_attribute_errors_fail_closed(self):
+        class _RaisingDescriptor:
+            def __get__(self, _obj, _owner=None):
+                raise AttributeError("SECRET_DESC")
+
+        class _NoSqlCursor:
+            def execute(self, sql, _params=()):
+                raise AssertionError(f"SQL must not run: {sql}")
+
+        # 1. Non-property descriptor whose __get__(None, cls) ALSO raises AttributeError
+        for attr_name in ("closed", "broken", "info"):
+            with self.subTest(kind="descriptor", attr=attr_name):
+                class _DescConn:
+                    closed = False
+                    broken = False
+                    autocommit = False
+                    info = SimpleNamespace(transaction_status=TransactionStatus.INTRANS)
+
+                setattr(_DescConn, attr_name, _RaisingDescriptor())
+                bad_conn = _DescConn()
+
+                with self.assertRaises(RuntimeError) as ctx_rs:
+                    with ride_back._read_snapshot(bad_conn):
+                        pass
+                self.assertNotIn("SECRET_DESC", str(ctx_rs.exception))
+
+                with self.assertRaises(RuntimeError) as ctx_tcb:
+                    ride_back.terminal_close_belt(bad_conn, TENANT_A, None)
+                self.assertNotIn("SECRET_DESC", str(ctx_tcb.exception))
+
+                self.assertTrue(ride_back._conn_dead(bad_conn))
+
+        with self.subTest(kind="descriptor", attr="transaction_status"):
+            class _DescInfo:
+                transaction_status = _RaisingDescriptor()
+
+            bad_info_conn = SimpleNamespace(
+                closed=False,
+                broken=False,
+                autocommit=False,
+                info=_DescInfo(),
+            )
+            with self.assertRaises(RuntimeError) as ctx_rs:
+                with ride_back._read_snapshot(bad_info_conn):
+                    pass
+            self.assertIn("could not be read", str(ctx_rs.exception))
+            self.assertNotIn("SECRET_DESC", str(ctx_rs.exception))
+
+            with self.assertRaises(RuntimeError) as ctx_tcb:
+                ride_back.terminal_close_belt(bad_info_conn, TENANT_A, None)
+            self.assertNotIn("SECRET_DESC", str(ctx_tcb.exception))
+
+            self.assertTrue(ride_back._conn_dead(bad_info_conn))
+
+        for tx_st in (TransactionStatus.IDLE, TransactionStatus.INTRANS):
+            with self.subTest(kind="descriptor", attr="autocommit", tx=tx_st.name):
+                class _DescAcConn:
+                    closed = False
+                    broken = False
+                    info = SimpleNamespace(transaction_status=tx_st)
+                    autocommit = _RaisingDescriptor()
+
+                with self.assertRaises(RuntimeError) as ctx_ac:
+                    with ride_back._read_snapshot(_DescAcConn()):
+                        pass
+                self.assertIn("could not be read", str(ctx_ac.exception))
+                self.assertNotIn("SECRET_DESC", str(ctx_ac.exception))
+
+        with self.subTest(kind="descriptor", attr="connection"):
+            class _DescCur(_NoSqlCursor):
+                connection = _RaisingDescriptor()
+
+            with self.assertRaises(RuntimeError) as ctx_cur:
+                ride_back._waiting_alarm_state(_DescCur(), TENANT_A, CARD_A)
+            self.assertIn("could not be read", str(ctx_cur.exception))
+            self.assertNotIn("SECRET_DESC", str(ctx_cur.exception))
+
+        # 2. Custom __getattr__ and __getattribute__ raising AttributeError
+        for hook in ("__getattr__", "__getattribute__"):
+            for attr_name in ("closed", "broken", "info"):
+                with self.subTest(kind=hook, attr=attr_name):
+                    def _make_conn(_hook=hook, _target=attr_name):
+                        base_vals = {
+                            "closed": False,
+                            "broken": False,
+                            "autocommit": False,
+                            "info": SimpleNamespace(transaction_status=TransactionStatus.INTRANS),
+                        }
+                        if _hook == "__getattr__":
+                            class _HookConn:
+                                def __getattr__(self, name):
+                                    if name == _target:
+                                        raise AttributeError("SECRET_HOOK")
+                                    return base_vals[name]
+
+                            return _HookConn()
+
+                        class _GaConn:
+                            def __getattribute__(self, name):
+                                if name == _target:
+                                    raise AttributeError("SECRET_HOOK")
+                                return base_vals[name]
+
+                        return _GaConn()
+
+                    bad_conn = _make_conn()
+                    with self.assertRaises(RuntimeError) as ctx_rs:
+                        with ride_back._read_snapshot(bad_conn):
+                            pass
+                    self.assertNotIn("SECRET_HOOK", str(ctx_rs.exception))
+
+                    with self.assertRaises(RuntimeError) as ctx_tcb:
+                        ride_back.terminal_close_belt(bad_conn, TENANT_A, None)
+                    self.assertNotIn("SECRET_HOOK", str(ctx_tcb.exception))
+
+                    self.assertTrue(ride_back._conn_dead(bad_conn))
+
+            with self.subTest(kind=hook, attr="transaction_status"):
+                if hook == "__getattr__":
+                    class _HookInfo:
+                        def __getattr__(self, name):
+                            if name == "transaction_status":
+                                raise AttributeError("SECRET_HOOK")
+                            raise AttributeError(name)
+                else:
+                    class _HookInfo:
+                        def __getattribute__(self, name):
+                            if name == "transaction_status":
+                                raise AttributeError("SECRET_HOOK")
+                            return object.__getattribute__(self, name)
+
+                bad_info_conn = SimpleNamespace(
+                    closed=False,
+                    broken=False,
+                    autocommit=False,
+                    info=_HookInfo(),
+                )
+                with self.assertRaises(RuntimeError) as ctx_rs:
+                    with ride_back._read_snapshot(bad_info_conn):
+                        pass
+                self.assertIn("could not be read", str(ctx_rs.exception))
+                self.assertNotIn("SECRET_HOOK", str(ctx_rs.exception))
+
+                with self.assertRaises(RuntimeError) as ctx_tcb:
+                    ride_back.terminal_close_belt(bad_info_conn, TENANT_A, None)
+                self.assertNotIn("SECRET_HOOK", str(ctx_tcb.exception))
+
+                self.assertTrue(ride_back._conn_dead(bad_info_conn))
+
+            for tx_st in (TransactionStatus.IDLE, TransactionStatus.INTRANS):
+                with self.subTest(kind=hook, attr="autocommit", tx=tx_st.name):
+                    if hook == "__getattr__":
+                        class _HookAcConn:
+                            closed = False
+                            broken = False
+                            info = SimpleNamespace(transaction_status=tx_st)
+
+                            def __getattr__(self, name):
+                                if name == "autocommit":
+                                    raise AttributeError("SECRET_HOOK")
+                                raise AttributeError(name)
+                    else:
+                        class _HookAcConn:
+                            closed = False
+                            broken = False
+                            info = SimpleNamespace(transaction_status=tx_st)
+
+                            def __getattribute__(self, name):
+                                if name == "autocommit":
+                                    raise AttributeError("SECRET_HOOK")
+                                return object.__getattribute__(self, name)
+
+                    with self.assertRaises(RuntimeError) as ctx_ac:
+                        with ride_back._read_snapshot(_HookAcConn()):
+                            pass
+                    self.assertIn("could not be read", str(ctx_ac.exception))
+                    self.assertNotIn("SECRET_HOOK", str(ctx_ac.exception))
+
+            with self.subTest(kind=hook, attr="connection"):
+                if hook == "__getattr__":
+                    class _HookCur(_NoSqlCursor):
+                        def __getattr__(self, name):
+                            if name == "connection":
+                                raise AttributeError("SECRET_HOOK")
+                            raise AttributeError(name)
+                else:
+                    class _HookCur(_NoSqlCursor):
+                        def __getattribute__(self, name):
+                            if name == "connection":
+                                raise AttributeError("SECRET_HOOK")
+                            return object.__getattribute__(self, name)
+
+                with self.assertRaises(RuntimeError) as ctx_cur:
+                    ride_back._waiting_alarm_state(_HookCur(), TENANT_A, CARD_A)
+                self.assertIn("could not be read", str(ctx_cur.exception))
+                self.assertNotIn("SECRET_HOOK", str(ctx_cur.exception))
+
+    def test_sk_delta_unset_slots_member_descriptor_fails_closed(self):
+        class _NoSqlCursor:
+            def execute(self, sql, _params=()):
+                raise AssertionError(f"SQL must not run: {sql}")
+
+        # Unset __slots__ raise C-level AttributeError (tb.tb_next.tb_next is None),
+        # exercising every _type_* fallback directly.
+        with self.subTest(slot="closed"):
+            class _UnsetClosedConn:
+                __slots__ = ("closed", "broken", "autocommit", "info")
+
+                def __init__(self):
+                    self.broken = False
+                    self.autocommit = False
+                    self.info = SimpleNamespace(transaction_status=TransactionStatus.INTRANS)
+
+            bad = _UnsetClosedConn()
+            with self.assertRaises(RuntimeError) as ctx_rs:
+                with ride_back._read_snapshot(bad):
+                    pass
+            self.assertIn("closed or broken", str(ctx_rs.exception))
+            with self.assertRaises(RuntimeError):
+                ride_back.terminal_close_belt(bad, TENANT_A, None)
+            self.assertTrue(ride_back._conn_dead(bad))
+
+        with self.subTest(slot="broken"):
+            class _UnsetBrokenConn:
+                __slots__ = ("closed", "broken", "autocommit", "info")
+
+                def __init__(self):
+                    self.closed = False
+                    self.autocommit = False
+                    self.info = SimpleNamespace(transaction_status=TransactionStatus.INTRANS)
+
+            bad = _UnsetBrokenConn()
+            with self.assertRaises(RuntimeError) as ctx_rs:
+                with ride_back._read_snapshot(bad):
+                    pass
+            self.assertIn("closed or broken", str(ctx_rs.exception))
+            with self.assertRaises(RuntimeError):
+                ride_back.terminal_close_belt(bad, TENANT_A, None)
+            self.assertTrue(ride_back._conn_dead(bad))
+
+        with self.subTest(slot="info"):
+            class _UnsetInfoConn:
+                __slots__ = ("closed", "broken", "autocommit", "info")
+
+                def __init__(self):
+                    self.closed = False
+                    self.broken = False
+                    self.autocommit = False
+
+            bad = _UnsetInfoConn()
+            with self.assertRaises(RuntimeError) as ctx_rs:
+                with ride_back._read_snapshot(bad):
+                    pass
+            self.assertIn("could not be read", str(ctx_rs.exception))
+            with self.assertRaises(RuntimeError):
+                ride_back.terminal_close_belt(bad, TENANT_A, None)
+            self.assertTrue(ride_back._conn_dead(bad))
+
+        with self.subTest(slot="transaction_status"):
+            class _UnsetTxInfo:
+                __slots__ = ("transaction_status",)
+
+            bad = SimpleNamespace(
+                closed=False,
+                broken=False,
+                autocommit=False,
+                info=_UnsetTxInfo(),
+            )
+            with self.assertRaises(RuntimeError) as ctx_rs:
+                with ride_back._read_snapshot(bad):
+                    pass
+            self.assertIn("could not be read", str(ctx_rs.exception))
+            with self.assertRaises(RuntimeError):
+                ride_back.terminal_close_belt(bad, TENANT_A, None)
+            self.assertTrue(ride_back._conn_dead(bad))
+
+        for tx_st in (TransactionStatus.IDLE, TransactionStatus.INTRANS):
+            with self.subTest(slot="autocommit", tx=tx_st.name):
+                class _UnsetAcConn:
+                    __slots__ = ("closed", "broken", "autocommit", "info")
+
+                    def __init__(self, _st=tx_st):
+                        self.closed = False
+                        self.broken = False
+                        self.info = SimpleNamespace(transaction_status=_st)
+
+                with self.assertRaises(RuntimeError) as ctx_ac:
+                    with ride_back._read_snapshot(_UnsetAcConn()):
+                        pass
+                self.assertIn("could not be read", str(ctx_ac.exception))
+
+        with self.subTest(slot="connection"):
+            class _UnsetConnCur(_NoSqlCursor):
+                __slots__ = ("connection",)
+
+            with self.assertRaises(RuntimeError) as ctx_cur:
+                ride_back._waiting_alarm_state(_UnsetConnCur(), TENANT_A, CARD_A)
+            self.assertIn("could not be read", str(ctx_cur.exception))
+
 
 # ═══════════════════════════════════════════════════════════════════════════
 # 12. Standing AST `"human"` count invariant (`test_human_act_actor.py`)
