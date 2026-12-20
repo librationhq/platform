@@ -551,6 +551,17 @@ def _head_response(request: Request, response: Response) -> Response:
     return head
 
 
+def _merge_page_headers(extra: dict[str, str] | None) -> dict[str, str]:
+    merged = dict(_PAGE_HEADERS)
+    if not extra:
+        return merged
+    reserved = {k.lower() for k in _PAGE_HEADERS}
+    for key, value in extra.items():
+        if key.lower() not in reserved:
+            merged[key] = value
+    return merged
+
+
 @app.exception_handler(StarletteHTTPException)
 async def browser_http_error(request: Request, exc: StarletteHTTPException):
     if exc.status_code == HTTPStatus.BAD_REQUEST:
@@ -583,7 +594,7 @@ async def browser_http_error(request: Request, exc: StarletteHTTPException):
                     report_form=_report_form_available(request),
                 ),
                 status_code=exc.status_code,
-                headers={**_PAGE_HEADERS, **(exc.headers or {})},
+                headers=_merge_page_headers(exc.headers),
             ),
         )
     form_headlines = {
@@ -603,7 +614,7 @@ async def browser_http_error(request: Request, exc: StarletteHTTPException):
                     report_form=_report_form_available(request),
                 ),
                 status_code=exc.status_code,
-                headers={**_PAGE_HEADERS, **(exc.headers or {})},
+                headers=_merge_page_headers(exc.headers),
             ),
         )
     return _head_response(request, await http_exception_handler(request, exc))

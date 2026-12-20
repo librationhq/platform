@@ -242,14 +242,24 @@ class DoorPolicy:
         self.app = app
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or not _under_door(scope["path"]):
+        if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        path = scope["path"]
-        if path.endswith("/") and len(path) > len("/ask"):
-            bare = path.rstrip("/") or "/ask"
-            scope = {**scope, "path": bare,
-                     "raw_path": bare.encode("ascii", "replace")}
+        path = scope.get("path", "")
+        root = (scope.get("root_path") or "").rstrip("/")
+        if root and (path == root or path.startswith(f"{root}/")):
+            rel = path[len(root):]
+            prefix = root
+        else:
+            rel = path
+            prefix = ""
+        if not _under_door(rel):
+            await self.app(scope, receive, send)
+            return
+        if rel.endswith("/") and len(rel) > len("/ask"):
+            bare_path = prefix + (rel.rstrip("/") or "/ask")
+            scope = {**scope, "path": bare_path,
+                     "raw_path": bare_path.encode("ascii", "replace")}
         policy = [(k.lower().encode("latin-1"), v.encode("latin-1"))
                   for k, v in HEADERS.items()]
         names = {k for k, _v in policy}
@@ -622,9 +632,12 @@ def _request_base_url(request: Request) -> str:
 
 @router.post("/ask", response_class=HTMLResponse, include_in_schema=False)
 async def ask_file(request: Request) -> HTMLResponse:
+    gate = await run_in_threadpool(_require_fictional, _tenant())
+    if gate is not None:
+        return gate
     words = await _words(request)
     base = _request_base_url(request)
-    return await run_in_threadpool(_file, words, base)
+    return await run_in_threadpool(_file, words, base, fictional_checked=True)
 
 
 def _lines(words: str) -> str:
@@ -827,11 +840,12 @@ def _valid(words: str) -> bool:
             and len(words) <= record_requests.WORDS_MAX)
 
 
-def _file(words: str, base: str) -> HTMLResponse:
+def _file(words: str, base: str, *, fictional_checked: bool = False) -> HTMLResponse:
     tenant_id = _tenant()
-    gate = _require_fictional(tenant_id)
-    if gate is not None:
-        return gate
+    if not fictional_checked:
+        gate = _require_fictional(tenant_id)
+        if gate is not None:
+            return gate
     valid = _valid(words)
     # Run the CPU/NFKD tripwire AFTER proving synthetic=true and OUTSIDE any DB
     # connection so non-fictional campuses fail fast (404) and pool slots are
@@ -1123,16 +1137,21 @@ def ask_read(token: str) -> HTMLResponse:
 @router.post("/ask/report", response_class=HTMLResponse,
              include_in_schema=False)
 async def ask_report(request: Request) -> HTMLResponse:
-    return await run_in_threadpool(_report, await _words(request))
+    gate = await run_in_threadpool(_require_fictional, _tenant())
+    if gate is not None:
+        return gate
+    words = await _words(request)
+    return await run_in_threadpool(_report, words, fictional_checked=True)
 
 
-def _report(words: str) -> HTMLResponse:
+def _report(words: str, *, fictional_checked: bool = False) -> HTMLResponse:
     """Her press: her words, filed through the report door's own path."""
     from packages.spine.api import app as door   # the report door's module
     tenant_id = _tenant()
-    gate = _require_fictional(tenant_id)
-    if gate is not None:
-        return gate
+    if not fictional_checked:
+        gate = _require_fictional(tenant_id)
+        if gate is not None:
+            return gate
     out: dict | None = None
     engaged = False
     try:

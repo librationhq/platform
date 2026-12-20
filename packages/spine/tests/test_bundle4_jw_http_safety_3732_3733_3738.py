@@ -28,6 +28,10 @@ from pathlib import Path
 from unittest import mock
 
 from fastapi.testclient import TestClient
+import psycopg
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.routing import Mount
 
 from packages.spine import record_requests
 from packages.spine.api import app as api
@@ -121,6 +125,8 @@ class Bundle4HttpSafetyTests(unittest.TestCase):
                         headers["Content-Type"] = ct
                     with self.subTest(path=path, ct=label, accept=accept):
                         with (
+                            _clean_env(),
+                            mock.patch.object(ask_door, "_require_fictional", return_value=None),
                             mock.patch.object(ask_door, "_file") as file_mock,
                             mock.patch.object(ask_door, "_report") as report_mock,
                         ):
@@ -148,6 +154,8 @@ class Bundle4HttpSafetyTests(unittest.TestCase):
                 for accept, is_html in ((HTML_ACCEPT, True), (JSON_ACCEPT, False)):
                     with self.subTest(path=path, body=label, accept=accept):
                         with (
+                            _clean_env(),
+                            mock.patch.object(ask_door, "_require_fictional", return_value=None),
                             mock.patch.object(ask_door, "_file") as file_mock,
                             mock.patch.object(ask_door, "_report") as report_mock,
                         ):
@@ -174,6 +182,8 @@ class Bundle4HttpSafetyTests(unittest.TestCase):
                 for accept, is_html in ((HTML_ACCEPT, True), (JSON_ACCEPT, False)):
                     with self.subTest(path=path, body=label, accept=accept):
                         with (
+                            _clean_env(),
+                            mock.patch.object(ask_door, "_require_fictional", return_value=None),
                             mock.patch.object(ask_door, "_file") as file_mock,
                             mock.patch.object(ask_door, "_report") as report_mock,
                         ):
@@ -374,6 +384,253 @@ class Bundle4HttpSafetyTests(unittest.TestCase):
             (wrong_method.status_code, wrong_method.json()),
             (405, {"detail": "Method Not Allowed"}),
         )
+
+    # ── R2 cures: Ruling 201 gate-first, mounted DoorPolicy, header merge ───
+
+    def test_ruling_201_gate_runs_before_words_on_ask_and_ask_report(self) -> None:
+        malformed = (
+            ("wrong_ct", {"Content-Type": "text/plain"}, b"words=gas+leak"),
+            ("invalid_utf8", {"Content-Type": FORM_CT}, b"words=violaci%F3n"),
+            ("dup_hpp", {"Content-Type": FORM_CT}, b"words=calm&words=gas+leak"),
+        )
+        not_here_body = ask_door.not_here().body
+        outage_body = ask_door._unavailable_seated().body
+
+        for path in ("/ask", "/ask/report"):
+            for label, base_headers, raw_body in malformed:
+                for accept in (HTML_ACCEPT, JSON_ACCEPT):
+                    headers = {**base_headers, "Accept": accept}
+                    with self.subTest(gate="non_fictional", path=path, case=label, accept=accept):
+                        with (
+                            _clean_env(),
+                            mock.patch.object(ask_door, "_conn", _fake_conn),
+                            mock.patch.object(
+                                record_requests, "fictional", return_value=False
+                            ) as fic_mock,
+                            mock.patch.object(
+                                ask_door, "_words", new_callable=mock.AsyncMock
+                            ) as words_mock,
+                            mock.patch.object(ask_door, "_file") as file_mock,
+                            mock.patch.object(ask_door, "_report") as report_mock,
+                        ):
+                            resp = self.client.post(path, content=raw_body, headers=headers)
+                        self.assertEqual(resp.status_code, 404, resp.text)
+                        self.assertEqual(resp.content, not_here_body)
+                        self.assertNotIn(ask_door.ASK_DRAFTS["N-5"], resp.text)
+                        self._assert_ask_headers(resp.headers)
+                        fic_mock.assert_called_once()
+                        words_mock.assert_not_awaited()
+                        file_mock.assert_not_called()
+                        report_mock.assert_not_called()
+
+                    with self.subTest(gate="db_outage", path=path, case=label, accept=accept):
+                        with (
+                            _clean_env(),
+                            mock.patch.object(
+                                ask_door,
+                                "_conn",
+                                side_effect=psycopg.OperationalError("down"),
+                            ),
+                            mock.patch.object(
+                                ask_door, "_words", new_callable=mock.AsyncMock
+                            ) as words_mock,
+                            mock.patch.object(ask_door, "_file") as file_mock,
+                            mock.patch.object(ask_door, "_report") as report_mock,
+                        ):
+                            resp = self.client.post(path, content=raw_body, headers=headers)
+                        self.assertEqual(resp.status_code, 503, resp.text)
+                        self.assertEqual(resp.content, outage_body)
+                        self.assertNotIn("DRAFT", resp.text)
+                        self._assert_ask_headers(resp.headers)
+                        words_mock.assert_not_awaited()
+                        file_mock.assert_not_called()
+                        report_mock.assert_not_called()
+
+        # Direct callers of `_file` / `_report` remain guarded by `_require_fictional`.
+        with (
+            _clean_env(),
+            mock.patch.object(ask_door, "_conn", _fake_conn),
+            mock.patch.object(record_requests, "fictional", return_value=False) as fic_mock,
+        ):
+            r_file = ask_door._file("hello", "https://campus.example.edu")
+            r_report = ask_door._report("hello")
+        self.assertEqual((r_file.status_code, r_file.body), (404, not_here_body))
+        self.assertEqual((r_report.status_code, r_report.body), (404, not_here_body))
+        self.assertEqual(fic_mock.call_count, 2)
+
+    def test_door_policy_mounted_root_path_and_trailing_slash(self) -> None:
+        # Unmounted trailing-slash baseline: no 307, no Location, all 6 headers.
+        with (
+            _clean_env(),
+            mock.patch.object(ask_door, "_conn", _fake_conn),
+            mock.patch.object(record_requests, "fictional", return_value=True),
+            mock.patch.object(record_requests, "hash_of", return_value=None),
+        ):
+            plain = self.client.get(
+                f"/ask/{FICTIONAL_TOKEN}/",
+                headers={"Accept": HTML_ACCEPT},
+                follow_redirects=False,
+            )
+        self.assertEqual(plain.status_code, 404, plain.text)
+        self.assertNotIn("location", plain.headers)
+        self._assert_ask_headers(plain.headers)
+
+        mounted = Starlette(routes=[Mount("/campus", app=api.app)])
+        is_file = Path.is_file
+
+        def no_spa_index(path: Path) -> bool:
+            return path != api.CONSOLE_DIST / "index.html" and is_file(path)
+
+        with (
+            TestClient(mounted, raise_server_exceptions=False) as mount_client,
+            TestClient(api.app, root_path="/campus", raise_server_exceptions=False) as root_client,
+        ):
+            for mode, client in (("starlette_mount", mount_client), ("root_path", root_client)):
+                with self.subTest(mode=mode, case="token_trailing_slash"):
+                    with (
+                        _clean_env(),
+                        mock.patch.object(ask_door, "_conn", _fake_conn),
+                        mock.patch.object(record_requests, "fictional", return_value=True),
+                        mock.patch.object(record_requests, "hash_of", return_value=None),
+                    ):
+                        resp = client.get(
+                            f"/campus/ask/{FICTIONAL_TOKEN}/",
+                            headers={"Accept": HTML_ACCEPT},
+                            follow_redirects=False,
+                        )
+                    self.assertEqual(resp.status_code, 404, resp.text)
+                    self.assertNotIn("location", resp.headers)
+                    self.assertIn(ask_door.ASK_DRAFTS["N-12"], resp.text)
+                    self._assert_ask_headers(resp.headers)
+
+                with self.subTest(mode=mode, case="ask_trailing_slash"):
+                    with (
+                        _clean_env(),
+                        mock.patch.object(ask_door, "_conn", _fake_conn),
+                        mock.patch.object(record_requests, "fictional", return_value=True),
+                    ):
+                        resp = client.get(
+                            "/campus/ask/",
+                            headers={"Accept": HTML_ACCEPT},
+                            follow_redirects=False,
+                        )
+                    self.assertEqual(resp.status_code, 200, resp.text)
+                    self.assertNotIn("location", resp.headers)
+                    self._assert_ask_headers(resp.headers)
+
+                with self.subTest(mode=mode, case="html_404"):
+                    with mock.patch.object(Path, "is_file", no_spa_index):
+                        resp = client.get("/campus/ask/a/b", headers={"Accept": HTML_ACCEPT})
+                    self._assert_html_911(resp, 404, ask=True)
+                    self.assertIn("<h1>That page does not exist</h1>", resp.text)
+
+                with self.subTest(mode=mode, case="html_405"):
+                    resp = client.put("/campus/ask", headers={"Accept": HTML_ACCEPT})
+                    self._assert_html_911(resp, 405, ask=True)
+                    self.assertIn("<h1>This page does not support that action</h1>", resp.text)
+                    self.assertTrue(resp.headers.get("allow"))
+
+                with self.subTest(mode=mode, case="html_500"):
+                    with mock.patch.object(
+                        ask_door, "_tenant", side_effect=RuntimeError("fictional secret boom")
+                    ):
+                        resp = client.get(
+                            f"/campus/ask/{FICTIONAL_TOKEN}",
+                            headers={"Accept": HTML_ACCEPT},
+                        )
+                    self._assert_html_911(resp, 500, ask=True)
+                    self.assertIn("<h1>Something went wrong here</h1>", resp.text)
+                    self.assertIn(receipt_door.UNAVAILABLE, resp.text)
+                    self.assertNotIn("fictional secret boom", resp.text)
+
+    def test_merge_page_headers_is_case_insensitive_and_preserves_allow(self) -> None:
+        merged = api._merge_page_headers(
+            {
+                "cache-control": "public, max-age=3600",
+                "referrer-policy": "unsafe-url",
+                "x-content-type-options": "sniff",
+                "Allow": "GET, HEAD",
+            }
+        )
+        self.assertEqual(merged, {**api._PAGE_HEADERS, "Allow": "GET, HEAD"})
+        self.assertEqual(
+            [k for k in merged if k.lower() == "cache-control"],
+            ["Cache-Control"],
+        )
+        self.assertEqual(
+            [k for k in merged if k.lower() == "referrer-policy"],
+            ["Referrer-Policy"],
+        )
+        self.assertEqual(
+            [k for k in merged if k.lower() == "x-content-type-options"],
+            ["X-Content-Type-Options"],
+        )
+
+        # Verify through `browser_http_error` directly (with lowercase overrides).
+        import asyncio
+        from starlette.exceptions import HTTPException as StarletteHTTPException
+
+        scope = {
+            "type": "http",
+            "method": "PUT",
+            "path": "/r/fictional-status-link",
+            "root_path": "",
+            "headers": [(b"accept", HTML_ACCEPT.encode("latin-1"))],
+            "app": api.app,
+            "endpoint": api.report_contest,
+        }
+        exc = StarletteHTTPException(
+            status_code=405,
+            headers={
+                "cache-control": "public",
+                "referrer-policy": "unsafe-url",
+                "x-content-type-options": "sniff",
+                "Allow": "GET, HEAD",
+            },
+        )
+        resp = asyncio.run(api.browser_http_error(Request(scope), exc))
+        self.assertEqual(resp.status_code, 405)
+        self.assertEqual(resp.headers.get("allow"), "GET, HEAD")
+        for key, expected in api._PAGE_HEADERS.items():
+            self.assertEqual(resp.headers.getlist(key), [expected])
+
+        # And under DoorPolicy on `/ask*`, lowercase CSP/X-Frame-Options cannot win.
+        async def _conflict_app(_scope, _receive, send):
+            await send(
+                {
+                    "type": "http.response.start",
+                    "status": 405,
+                    "headers": [
+                        (b"content-type", b"text/html; charset=utf-8"),
+                        (b"x-frame-options", b"ALLOWALL"),
+                        (b"content-security-policy", b"default-src *"),
+                        (b"cache-control", b"public"),
+                        (b"allow", b"GET, HEAD"),
+                    ],
+                }
+            )
+            await send({"type": "http.response.body", "body": b"ok"})
+
+        captured: list[dict] = []
+
+        async def _send(message):
+            captured.append(message)
+
+        async def _receive():
+            return {"type": "http.request", "body": b"", "more_body": False}
+
+        asyncio.run(
+            ask_door.DoorPolicy(_conflict_app)(
+                {"type": "http", "method": "GET", "path": "/ask", "root_path": ""},
+                _receive,
+                _send,
+            )
+        )
+        raw_hdrs = [(k.decode("latin-1"), v.decode("latin-1")) for k, v in captured[0]["headers"]]
+        for key, expected in ask_door.HEADERS.items():
+            vals = [v for k, v in raw_hdrs if k.lower() == key.lower()]
+            self.assertEqual(vals, [expected], f"{key}: {raw_hdrs}")
+        self.assertEqual([v for k, v in raw_hdrs if k.lower() == "allow"], ["GET, HEAD"])
 
 
 if __name__ == "__main__":
