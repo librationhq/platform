@@ -12,6 +12,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
 import axe from 'axe-core'
+import { useLayoutEffect, useRef } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
 
@@ -1201,6 +1202,8 @@ describe('R2 hardening (P1-1..P1-8 & P2-9..P2-11)', () => {
       post2.resolve(json({ detail: 'task 2 conflict' }, 409))
       await Promise.resolve()
       await Promise.resolve()
+      await Promise.resolve()
+      await Promise.resolve()
     })
     await waitFor(() => expect(gets).toBe(2))
     expect(await screen.findByText('task 2 conflict')).toBeTruthy()
@@ -1229,6 +1232,8 @@ describe('R2 hardening (P1-1..P1-8 & P2-9..P2-11)', () => {
 
     await act(async () => {
       post3.resolve(json({ detail: 'safari refusal' }, 422))
+      await Promise.resolve()
+      await Promise.resolve()
       await Promise.resolve()
       await Promise.resolve()
     })
@@ -1285,6 +1290,431 @@ describe('R2 hardening (P1-1..P1-8 & P2-9..P2-11)', () => {
     await waitFor(() => expect(gets).toBe(2))
     await waitFor(() => expect(screen.queryByRole('article')).toBeNull())
     expect(container.textContent).toContain('Seat demoted to shield role; cannot resolve stale tasks.')
+  })
+})
+
+describe('R3 hardening (R2-PROBE-1..R2-PROBE-8)', () => {
+  const SEAT_B: Seat = { handle: 'ops-lead', display_name: 'Ops Lead' }
+
+  it('R2-PROBE-1 (P1-1): unmounted in-flight POST 200 and 403 still call markActed() so same-seat Mount 2 refreshes under SeatMemoryScope', async () => {
+    // Part 1: 200 OK while Mount 1 is unmounted refreshes Mount 2
+    const post1 = deferred<Response>()
+    let gets = 0
+    let task1Open = true
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      if (init?.method === 'POST') return post1.promise
+      if (String(input) === '/api/console/stale') {
+        gets += 1
+        return Promise.resolve(json({ tasks: task1Open ? [MIXED_TASKS[0]] : [] }))
+      }
+      throw new Error(`unexpected ${String(input)}`)
+    })
+
+    function RemountableStale({ mountId }: { mountId: number }) {
+      return (
+        <MemoryHost>
+          <main className="console">
+            <StaleTasks key={mountId} seat={SEAT} />
+          </main>
+        </MemoryHost>
+      )
+    }
+
+    const view = render(<RemountableStale mountId={1} />)
+    expandDetails(view.container)
+    const input1 = await screen.findByRole('textbox', { name: new RegExp(TASK_1) })
+    fireEvent.change(input1, { target: { value: 'Resolving across unmount.' } })
+    fireEvent.keyDown(screen.getByRole('button', { name: new RegExp(TASK_1) }), { key: 'Enter' })
+    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/i })).getByRole('button', { name: /Confirm:/i }))
+
+    // Unmount Mount 1 and mount Mount 2 while POST is still in flight
+    view.rerender(<RemountableStale mountId={2} />)
+    expandDetails(view.container)
+    expect(await screen.findByText(TASK_1)).toBeTruthy()
+    expect(gets).toBe(2)
+
+    // Now Mount 1's POST settles 200 OK -> markActed() must trigger GET 3 on Mount 2
+    task1Open = false
+    await act(async () => {
+      post1.resolve(json({ resolved: true, task_id: TASK_1 }))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    await waitFor(() => expect(gets).toBe(3))
+    expect(await screen.findByText(/No open stale tasks/i)).toBeTruthy()
+    view.unmount()
+
+    // Part 2: 403 while Mount 1 is unmounted also triggers markActed() on Mount 2
+    const post2 = deferred<Response>()
+    let gets2 = 0
+    let demoted = false
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      if (init?.method === 'POST') return post2.promise
+      if (String(input) === '/api/console/stale') {
+        gets2 += 1
+        if (demoted) {
+          return Promise.resolve(json({ detail: 'Shield seat cannot read stale tasks.' }, 403))
+        }
+        return Promise.resolve(json({ tasks: [MIXED_TASKS[0]] }))
+      }
+      throw new Error(`unexpected ${String(input)}`)
+    })
+
+    const view2 = render(<RemountableStale mountId={10} />)
+    expandDetails(view2.container)
+    const input2 = await screen.findByRole('textbox', { name: new RegExp(TASK_1) })
+    fireEvent.change(input2, { target: { value: 'Checking 403 across unmount.' } })
+    fireEvent.keyDown(screen.getByRole('button', { name: new RegExp(TASK_1) }), { key: 'Enter' })
+    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/i })).getByRole('button', { name: /Confirm:/i }))
+
+    view2.rerender(<RemountableStale mountId={11} />)
+    expandDetails(view2.container)
+    expect(await screen.findByText(TASK_1)).toBeTruthy()
+    expect(gets2).toBe(2)
+
+    demoted = true
+    await act(async () => {
+      post2.resolve(json({ detail: 'Demoted to shield.' }, 403))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    await waitFor(() => expect(gets2).toBe(3))
+    expect(await screen.findByText(/Shield seat cannot read stale tasks\./)).toBeTruthy()
+    expect(screen.queryByRole('article')).toBeNull()
+  })
+
+  it('R2-PROBE-2 (P1-2): never renders false .esccalm before follow-up GET /api/console/stale settles (DON\'T 2)', async () => {
+    const get2 = deferred<Response>()
+    let gets = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      if (init?.method === 'POST') {
+        return Promise.resolve(json({ resolved: true, task_id: TASK_1 }))
+      }
+      if (String(input) === '/api/console/stale') {
+        gets += 1
+        if (gets === 1) return Promise.resolve(json({ tasks: [MIXED_TASKS[0]] }))
+        return get2.promise
+      }
+      throw new Error(`unexpected ${String(input)}`)
+    })
+
+    const { container } = render(
+      <MemoryHost>
+        <main className="console">
+          <StaleTasks seat={SEAT} />
+        </main>
+      </MemoryHost>,
+    )
+    expandDetails(container)
+    const input = await screen.findByRole('textbox', { name: new RegExp(TASK_1) })
+    fireEvent.change(input, { target: { value: 'Resolving sole visible task.' } })
+    fireEvent.keyDown(screen.getByRole('button', { name: new RegExp(TASK_1) }), { key: 'Enter' })
+    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/i })).getByRole('button', { name: /Confirm:/i }))
+
+    // Wait for POST 200 and follow-up GET 2 to start, while GET 2 is STILL pending
+    await waitFor(() => expect(gets).toBe(2))
+    expect(screen.queryByRole('article')).toBeNull()
+    expect(container.querySelector('.esccalm')).toBeNull()
+    expect(screen.queryByText(/No open stale tasks/i)).toBeNull()
+
+    // Authoritative GET 2 returns empty -> NOW .esccalm may render
+    await act(async () => {
+      get2.resolve(json({ tasks: [] }))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(await screen.findByText(/No open stale tasks/i)).toBeTruthy()
+    expect(container.querySelector('.esccalm')).not.toBeNull()
+  })
+
+  it('R2-PROBE-3, R2-PROBE-4 & R2-PROBE-7 (P1-3): Space Order-A release, Space blur-on-disable Order-B, and pre-pointerup >450ms compat click', async () => {
+    const post1 = deferred<Response>()
+    let postCall = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      if (init?.method === 'POST') {
+        postCall += 1
+        if (postCall === 1) return post1.promise
+        return Promise.resolve(json({ detail: 'conflict for R3 hold probes' }, 409))
+      }
+      if (String(input) === '/api/console/stale') return Promise.resolve(json({ tasks: [MIXED_TASKS[0]] }))
+      throw new Error(`unexpected ${String(input)}`)
+    })
+
+    const { container } = render(
+      <MemoryHost>
+        <main className="console">
+          <StaleTasks seat={SEAT} />
+        </main>
+      </MemoryHost>,
+    )
+    expandDetails(container)
+    const input = await screen.findByRole('textbox', { name: new RegExp(TASK_1) })
+    const holdBtn = screen.getByRole('button', { name: new RegExp(TASK_1) }) as HTMLButtonElement
+    fireEvent.change(input, { target: { value: 'Probing Space Order-A/B and pre-pointerup click.' } })
+
+    vi.useFakeTimers({ now: 1_700_000_600_000 })
+
+    // 1. R2-PROBE-3 (Space Order-A): Space hold commits -> Space released WHILE POST is in flight (disabled) -> fast 409 -> bare click opens .confirmstep
+    holdBtn.focus()
+    fireEvent.keyDown(holdBtn, { key: ' ' })
+    await act(async () => {
+      vi.advanceTimersByTime(HOLD_MS)
+      await Promise.resolve()
+    })
+    expect(holdBtn.disabled).toBe(true)
+    fireEvent.keyUp(holdBtn, { key: ' ' })
+
+    await act(async () => {
+      vi.advanceTimersByTime(50)
+      post1.resolve(json({ detail: 'fast 409 after Space Order-A' }, 409))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(holdBtn.disabled).toBe(false)
+    fireEvent.click(holdBtn)
+    expect(screen.getByRole('group', { name: /Confirm:/i })).toBeTruthy()
+    fireEvent.keyDown(screen.getByRole('group', { name: /Confirm:/i }), { key: 'Escape' })
+    expect(screen.queryByRole('group', { name: /Confirm:/i })).toBeNull()
+
+    // 2. R2-PROBE-4 (Space blur-on-disable -> Order-B): hold commits -> browser blurs disabled button -> 409 restores focus -> Space held >450ms -> Space keyup drains trailing click
+    const post2 = deferred<Response>()
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      if (init?.method === 'POST') return post2.promise
+      if (String(input) === '/api/console/stale') return Promise.resolve(json({ tasks: [MIXED_TASKS[0]] }))
+      throw new Error(`unexpected ${String(input)}`)
+    })
+    holdBtn.focus()
+    fireEvent.keyDown(holdBtn, { key: ' ' })
+    await act(async () => {
+      vi.advanceTimersByTime(HOLD_MS)
+      await Promise.resolve()
+    })
+    expect(holdBtn.disabled).toBe(true)
+    // Simulate real browser firing element blur when focused button becomes disabled
+    fireEvent.blur(holdBtn)
+
+    await act(async () => {
+      post2.resolve(json({ detail: '409 after disable blur' }, 409))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(holdBtn.disabled).toBe(false)
+    act(() => { vi.advanceTimersByTime(1000) })
+    fireEvent.keyUp(holdBtn, { key: ' ' })
+    fireEvent.click(holdBtn)
+    expect(screen.queryByRole('group', { name: /Confirm:/i })).toBeNull()
+
+    // 3. R2-PROBE-7: pointer hold commits -> 409 settles -> >450ms elapses WITHOUT pointerup -> compat click arrives before pointerup -> must be drained
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      if (init?.method === 'POST') return Promise.resolve(json({ detail: '409 for probe 7' }, 409))
+      if (String(input) === '/api/console/stale') return Promise.resolve(json({ tasks: [MIXED_TASKS[0]] }))
+      throw new Error(`unexpected ${String(input)}`)
+    })
+    dispatchPointer(holdBtn, 'pointerdown', { button: 0, pointerId: 12, isPrimary: true, pointerType: 'touch' })
+    await act(async () => {
+      vi.advanceTimersByTime(HOLD_MS)
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    act(() => { vi.advanceTimersByTime(1000) })
+    fireEvent.click(holdBtn)
+    expect(screen.queryByRole('group', { name: /Confirm:/i })).toBeNull()
+  })
+
+  it('R2-PROBE-5 (P1-4): resolving TASK_1 does not steal keyboard focus out of TASK_2 input mid-typing', async () => {
+    const post1 = deferred<Response>()
+    let gets = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      if (init?.method === 'POST') return post1.promise
+      if (String(input) === '/api/console/stale') {
+        gets += 1
+        return Promise.resolve(json({ tasks: gets === 1 ? [MIXED_TASKS[0], MIXED_TASKS[2]] : [MIXED_TASKS[2]] }))
+      }
+      throw new Error(`unexpected ${String(input)}`)
+    })
+
+    const { container } = render(
+      <MemoryHost>
+        <main className="console">
+          <StaleTasks seat={SEAT} />
+        </main>
+      </MemoryHost>,
+    )
+    expandDetails(container)
+
+    const input1 = await screen.findByRole('textbox', { name: new RegExp(TASK_1) })
+    const input2 = screen.getByRole('textbox', { name: new RegExp(TASK_2) })
+    fireEvent.change(input1, { target: { value: 'Resolving task 1 while moving to task 2.' } })
+    fireEvent.keyDown(screen.getByRole('button', { name: new RegExp(TASK_1) }), { key: 'Enter' })
+    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/i })).getByRole('button', { name: /Confirm:/i }))
+
+    // Operator moves to TASK_2's input and starts typing before TASK_1 settles
+    input2.focus()
+    fireEvent.change(input2, { target: { value: 'Typing in task 2' } })
+    expect(document.activeElement).toBe(input2)
+
+    await act(async () => {
+      post1.resolve(json({ resolved: true, task_id: TASK_1 }))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    await waitFor(() => expect(gets).toBe(2))
+    expect(screen.queryByText(new RegExp(`Stale clock ${TASK_1} resolved\\.`))).toBeTruthy()
+    expect(document.activeElement).toBe(input2)
+  })
+
+  it('R2-PROBE-6 (P1-5): POST 403 unmounts operational forms while GET re-read is in flight, avoids duplicate role="status" on GET 200, and clears panelRefusal on row edit', async () => {
+    const get2 = deferred<Response>()
+    let gets = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      if (init?.method === 'POST') {
+        return Promise.resolve(json({ detail: 'Demoted mid-session for this resolve.' }, 403))
+      }
+      if (String(input) === '/api/console/stale') {
+        gets += 1
+        if (gets === 1) return Promise.resolve(json({ tasks: [MIXED_TASKS[0]] }))
+        if (gets === 2) return get2.promise
+        return Promise.resolve(json({ tasks: [] }))
+      }
+      throw new Error(`unexpected ${String(input)}`)
+    })
+
+    const { container } = render(
+      <MemoryHost>
+        <main className="console">
+          <StaleTasks seat={SEAT} />
+        </main>
+      </MemoryHost>,
+    )
+    expandDetails(container)
+
+    const input1 = await screen.findByRole('textbox', { name: new RegExp(TASK_1) })
+    fireEvent.change(input1, { target: { value: 'Testing POST 403 lifecycle.' } })
+    fireEvent.keyDown(screen.getByRole('button', { name: new RegExp(TASK_1) }), { key: 'Enter' })
+    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/i })).getByRole('button', { name: /Confirm:/i }))
+
+    // While GET 2 is STILL in flight: operational rows/forms MUST be unmounted, panel refusal shown once
+    await waitFor(() => expect(gets).toBe(2))
+    expect(screen.queryByRole('article')).toBeNull()
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.getAllByText('Demoted mid-session for this resolve.')).toHaveLength(1)
+
+    // GET 2 returns 200 STILL containing TASK_1 -> row renders refusal, top panelRefusal suppressed (NO duplicate role="status")
+    await act(async () => {
+      get2.resolve(json({ tasks: [MIXED_TASKS[0]] }))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    const remountedInput = await screen.findByRole('textbox', { name: new RegExp(TASK_1) })
+    expect(screen.getAllByText('Demoted mid-session for this resolve.')).toHaveLength(1)
+
+    // Editing the row clears BOTH row refusal and panelRefusal -> subsequent GET 3 returning empty must NOT resurrect panelRefusal
+    fireEvent.change(remountedInput, { target: { value: 'Edited after 403.' } })
+    expect(screen.queryByText('Demoted mid-session for this resolve.')).toBeNull()
+
+    fireEvent.click(within(container).getByRole('button', { name: 'Refresh' }))
+    await waitFor(() => expect(gets).toBe(3))
+    expect(await screen.findByText(/No open stale tasks/i)).toBeTruthy()
+    expect(screen.queryByText('Demoted mid-session for this resolve.')).toBeNull()
+  })
+
+  it('R2-PROBE-8 (P2-6): zero 1-frame cross-seat render leak of statusNotice or panelRefusal before useEffect runs', async () => {
+    // 1. StaleTasks: capture DOM text synchronously in useLayoutEffect on seat switch (before useEffect runs)
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      if (init?.method === 'POST') return Promise.resolve(json({ resolved: true, task_id: TASK_1 }))
+      if (String(input) === '/api/console/stale') return Promise.resolve(json({ tasks: [MIXED_TASKS[0]] }))
+      if (String(input) === '/api/console/health') return Promise.resolve(json(HEALTH_OK))
+      throw new Error(`unexpected ${String(input)}`)
+    })
+
+    const staleLayoutSnapshots: Array<{ seat: string; text: string }> = []
+    function StaleLayoutProbe({ seat }: { seat: Seat }) {
+      const rootRef = useRef<HTMLElement | null>(null)
+      useLayoutEffect(() => {
+        staleLayoutSnapshots.push({ seat: seat.handle, text: rootRef.current?.textContent || '' })
+      }, [seat])
+      return (
+        <MemoryHost seatHandle={seat.handle}>
+          <main className="console" ref={rootRef}>
+            <StaleTasks seat={seat} />
+          </main>
+        </MemoryHost>
+      )
+    }
+
+    const staleView = render(<StaleLayoutProbe seat={SEAT} />)
+    expandDetails(staleView.container)
+    const input = await screen.findByRole('textbox', { name: new RegExp(TASK_1) })
+    fireEvent.change(input, { target: { value: 'Seat A resolving before seat switch.' } })
+    fireEvent.keyDown(screen.getByRole('button', { name: new RegExp(TASK_1) }), { key: 'Enter' })
+    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/i })).getByRole('button', { name: /Confirm:/i }))
+    await waitFor(() => expect(staleView.container.textContent).toContain(`Stale clock ${TASK_1} resolved.`))
+
+    staleLayoutSnapshots.length = 0
+    staleView.rerender(<StaleLayoutProbe seat={SEAT_B} />)
+    expect(staleLayoutSnapshots.length).toBeGreaterThanOrEqual(1)
+    expect(staleLayoutSnapshots[0].seat).toBe(SEAT_B.handle)
+    expect(staleLayoutSnapshots[0].text).not.toContain(TASK_1)
+    expect(staleLayoutSnapshots[0].text).not.toContain('resolved.')
+    await screen.findByText(TASK_1)
+    staleView.unmount()
+
+    // 1b. StaleTasks panelRefusal 1-frame cross-seat leak check
+    let staleGetForRefusal = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      if (init?.method === 'POST') return Promise.resolve(json({ detail: 'Seat A panel refusal secret.' }, 403))
+      if (String(input) === '/api/console/stale') {
+        staleGetForRefusal += 1
+        if (staleGetForRefusal === 1) return Promise.resolve(json({ tasks: [MIXED_TASKS[0]] }))
+        if (staleGetForRefusal === 2) return Promise.resolve(json({ tasks: [] }))
+        return Promise.resolve(json({ tasks: [MIXED_TASKS[2]] }))
+      }
+      if (String(input) === '/api/console/health') return Promise.resolve(json(HEALTH_OK))
+      throw new Error(`unexpected ${String(input)}`)
+    })
+    staleLayoutSnapshots.length = 0
+    const refusalView = render(<StaleLayoutProbe seat={SEAT} />)
+    expandDetails(refusalView.container)
+    const refusalInput = await screen.findByRole('textbox', { name: new RegExp(TASK_1) })
+    fireEvent.change(refusalInput, { target: { value: 'Seat A triggering panel refusal.' } })
+    fireEvent.keyDown(screen.getByRole('button', { name: new RegExp(TASK_1) }), { key: 'Enter' })
+    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/i })).getByRole('button', { name: /Confirm:/i }))
+    await waitFor(() => expect(refusalView.container.textContent).toContain('Seat A panel refusal secret.'))
+
+    staleLayoutSnapshots.length = 0
+    refusalView.rerender(<StaleLayoutProbe seat={SEAT_B} />)
+    expect(staleLayoutSnapshots.length).toBeGreaterThanOrEqual(1)
+    expect(staleLayoutSnapshots[0].seat).toBe(SEAT_B.handle)
+    expect(staleLayoutSnapshots[0].text).not.toContain('Seat A panel refusal secret.')
+    await screen.findByText(TASK_2)
+    refusalView.unmount()
+
+    // 2. ConsoleHealth: same 1-frame layout check for statusNotice ("Console health refreshed.")
+    const healthLayoutSnapshots: Array<{ seat: string; text: string }> = []
+    function HealthLayoutProbe({ seat }: { seat: Seat }) {
+      const rootRef = useRef<HTMLElement | null>(null)
+      useLayoutEffect(() => {
+        healthLayoutSnapshots.push({ seat: seat.handle, text: rootRef.current?.textContent || '' })
+      }, [seat])
+      return (
+        <main className="console" ref={rootRef}>
+          <ConsoleHealth seat={seat} />
+        </main>
+      )
+    }
+
+    const healthView = render(<HealthLayoutProbe seat={SEAT} />)
+    expandDetails(healthView.container)
+    await screen.findByText('reachable')
+    fireEvent.click(within(healthView.container).getByRole('button', { name: 'Refresh' }))
+    await waitFor(() => expect(healthView.container.textContent).toContain('Console health refreshed.'))
+
+    healthLayoutSnapshots.length = 0
+    healthView.rerender(<HealthLayoutProbe seat={SEAT_B} />)
+    expect(healthLayoutSnapshots.length).toBeGreaterThanOrEqual(1)
+    expect(healthLayoutSnapshots[0].seat).toBe(SEAT_B.handle)
+    expect(healthLayoutSnapshots[0].text).not.toContain('Console health refreshed.')
+    await screen.findByText('reachable')
   })
 })
 

@@ -38,6 +38,9 @@ type StaleState =
   | { kind: 'ready'; seat: string | null; data: StaleListing }
   | { kind: 'failed'; seat: string | null; message: string }
 
+type StatusNotice = { seat: string | null; text: string }
+type PanelRefusal = { seat: string | null; taskId: string; message: string }
+
 type MutationToken = { seat: string | null; gen: number }
 
 /** THE HOLD'S DURATION (§7.5): equal to `--dur-hold-sign` and every sibling's
@@ -241,6 +244,17 @@ function HoldToSign({
     }
   }, [])
 
+  const maybeDetachWindowListeners = useCallback(() => {
+    if (
+      activePointerIdRef.current === null
+      && committedPointerIdRef.current === null
+      && !keyHoldActiveRef.current
+      && !keyHoldCommittedRef.current
+    ) {
+      detachWindowListeners()
+    }
+  }, [detachWindowListeners])
+
   const stop = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null
@@ -252,17 +266,15 @@ function HoldToSign({
     const wasPointerHold = holdSource.current === 'pointer' && timer.current !== null
     stop()
     activePointerIdRef.current = null
-    if (committedPointerIdRef.current === null) {
-      detachWindowListeners()
-    }
+    maybeDetachWindowListeners()
     if (wasPointerHold) {
       suppressClickUntil.current = Date.now() + SUPPRESS_CLICK_MS
     }
-  }, [stop, detachWindowListeners])
+  }, [stop, maybeDetachWindowListeners])
 
   const handleCommittedRelease = useCallback((releasedOnControl: boolean) => {
     committedPointerIdRef.current = null
-    detachWindowListeners()
+    maybeDetachWindowListeners()
     const isBusyOrDisabled = inFlight.current
       || sendingRef.current
       || Boolean(control.current?.disabled)
@@ -275,7 +287,23 @@ function HoldToSign({
       // arm suppression at release time so trailing compat click is drained.
       suppressClickUntil.current = Date.now() + SUPPRESS_CLICK_MS
     }
-  }, [detachWindowListeners])
+  }, [maybeDetachWindowListeners])
+
+  const handleKeySpaceRelease = useCallback((releasedOnControl: boolean) => {
+    const wasCommitted = keyHoldCommittedRef.current
+    keyHoldActiveRef.current = false
+    keyHoldCommittedRef.current = false
+    stop()
+    maybeDetachWindowListeners()
+    if (wasCommitted) {
+      const isBusyOrDisabled = inFlight.current
+        || sendingRef.current
+        || Boolean(control.current?.disabled)
+      suppressClickUntil.current = isBusyOrDisabled || !releasedOnControl
+        ? 0
+        : Date.now() + SUPPRESS_CLICK_MS
+    }
+  }, [stop, maybeDetachWindowListeners])
 
   const attachWindowListeners = useCallback(() => {
     detachWindowListeners()
@@ -284,7 +312,7 @@ function HoldToSign({
       if (activePointerIdRef.current !== null) {
         if (pid !== activePointerIdRef.current) return
         activePointerIdRef.current = null
-        if (committedPointerIdRef.current === null) detachWindowListeners()
+        maybeDetachWindowListeners()
         stop()
         return
       }
@@ -307,36 +335,47 @@ function HoldToSign({
       if (committedPointerIdRef.current !== null) {
         if (pid !== committedPointerIdRef.current) return
         committedPointerIdRef.current = null
-        detachWindowListeners()
+        maybeDetachWindowListeners()
         suppressClickUntil.current = 0
       }
     }
-    const onOffWindow = () => {
+    const onWinKeyUp = (ev: KeyboardEvent) => {
+      if (ev.key !== ' ') return
+      if (!keyHoldActiveRef.current && !keyHoldCommittedRef.current) return
+      const targetNode = ev.target instanceof Node ? ev.target : null
+      const onControl = targetNode !== null
+        && control.current !== null
+        && control.current.contains(targetNode)
+      if (onControl) ev.preventDefault()
+      handleKeySpaceRelease(onControl)
+    }
+    const onOffWindow = (ev?: Event) => {
+      if (ev && ev.type === 'blur' && ev.target !== ev.currentTarget) return
       keyHoldActiveRef.current = false
       keyHoldCommittedRef.current = false
       if (activePointerIdRef.current !== null) {
         cancelHold()
       }
-      if (committedPointerIdRef.current !== null) {
-        committedPointerIdRef.current = null
-        detachWindowListeners()
-        suppressClickUntil.current = 0
-      }
+      committedPointerIdRef.current = null
+      suppressClickUntil.current = 0
+      detachWindowListeners()
     }
     const onVisibilityChange = () => {
       if (document.hidden) onOffWindow()
     }
     window.addEventListener('pointerup', onWinPointerUp, true)
     window.addEventListener('pointercancel', onWinPointerCancel, true)
+    window.addEventListener('keyup', onWinKeyUp, true)
     window.addEventListener('blur', onOffWindow)
     document.addEventListener('visibilitychange', onVisibilityChange)
     windowCleanupRef.current = () => {
       window.removeEventListener('pointerup', onWinPointerUp, true)
       window.removeEventListener('pointercancel', onWinPointerCancel, true)
+      window.removeEventListener('keyup', onWinKeyUp, true)
       window.removeEventListener('blur', onOffWindow)
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
-  }, [detachWindowListeners, stop, cancelHold, handleCommittedRelease])
+  }, [detachWindowListeners, maybeDetachWindowListeners, stop, cancelHold, handleCommittedRelease, handleKeySpaceRelease])
 
   useEffect(() => () => {
     detachWindowListeners()
@@ -443,7 +482,7 @@ function HoldToSign({
     activePointerIdRef.current = null
     stop()
     if (!readyRef.current || inFlight.current || sendingRef.current) {
-      if (committedPointerIdRef.current === null) detachWindowListeners()
+      maybeDetachWindowListeners()
       return
     }
     if (source === 'pointer') {
@@ -493,6 +532,8 @@ function HoldToSign({
           if (isSecondaryPointer(ev)) return
           if (timer.current !== null || activePointerIdRef.current !== null) return
           committedPointerIdRef.current = null
+          keyHoldActiveRef.current = false
+          keyHoldCommittedRef.current = false
           suppressClickUntil.current = 0
           detachWindowListeners()
           if (!readyRef.current || inFlight.current || sendingRef.current) return
@@ -505,7 +546,7 @@ function HoldToSign({
           if (activePointerIdRef.current !== null) {
             if (pid !== activePointerIdRef.current) return
             activePointerIdRef.current = null
-            if (committedPointerIdRef.current === null) detachWindowListeners()
+            maybeDetachWindowListeners()
             stop()
             return
           }
@@ -524,7 +565,7 @@ function HoldToSign({
           if (committedPointerIdRef.current !== null) {
             if (pid !== committedPointerIdRef.current) return
             committedPointerIdRef.current = null
-            detachWindowListeners()
+            maybeDetachWindowListeners()
             suppressClickUntil.current = 0
           }
         }}
@@ -538,7 +579,7 @@ function HoldToSign({
           if (committedPointerIdRef.current !== null) {
             if (pid !== committedPointerIdRef.current) return
             committedPointerIdRef.current = null
-            detachWindowListeners()
+            maybeDetachWindowListeners()
             suppressClickUntil.current = 0
           }
         }}
@@ -549,7 +590,7 @@ function HoldToSign({
           }
           if (committedPointerIdRef.current !== null) {
             committedPointerIdRef.current = null
-            detachWindowListeners()
+            maybeDetachWindowListeners()
             suppressClickUntil.current = 0
             return
           }
@@ -559,7 +600,9 @@ function HoldToSign({
           if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return
           if (committedPointerIdRef.current !== null) {
             committedPointerIdRef.current = null
-            detachWindowListeners()
+            maybeDetachWindowListeners()
+            suppressClickUntil.current = 0
+            return
           }
           if (suppressClickUntil.current > 0) {
             const suppressed = Date.now() <= suppressClickUntil.current
@@ -577,8 +620,14 @@ function HoldToSign({
           if (ev.key === ' ' && noMod) {
             ev.preventDefault()
             if (!ev.repeat) {
+              if (!readyRef.current || inFlight.current || sendingRef.current || timer.current !== null) {
+                return
+              }
+              committedPointerIdRef.current = null
+              suppressClickUntil.current = 0
               keyHoldActiveRef.current = true
               keyHoldCommittedRef.current = false
+              attachWindowListeners()
               start('key')
             }
           }
@@ -586,18 +635,21 @@ function HoldToSign({
         onKeyUp={(ev) => {
           if (ev.key === ' ') {
             ev.preventDefault()
-            const wasCommitted = keyHoldCommittedRef.current
-            keyHoldActiveRef.current = false
-            keyHoldCommittedRef.current = false
-            stop()
-            if (wasCommitted) {
-              suppressClickUntil.current = Date.now() + SUPPRESS_CLICK_MS
+            if (keyHoldActiveRef.current || keyHoldCommittedRef.current) {
+              handleKeySpaceRelease(true)
+            } else {
+              stop()
             }
           }
         }}
         onBlur={() => {
-          keyHoldActiveRef.current = false
-          keyHoldCommittedRef.current = false
+          const isBusyOrDisabled = inFlight.current
+            || sendingRef.current
+            || Boolean(control.current?.disabled)
+          if (!isBusyOrDisabled) {
+            keyHoldActiveRef.current = false
+            keyHoldCommittedRef.current = false
+          }
           cancelHold()
         }}
       >
@@ -659,6 +711,8 @@ function ResolveStaleAct({
   seat,
   nameIds,
   metaId,
+  fallbackRefusal,
+  onEdit,
   onMutationStart,
   onMutationEnd,
   onResolved,
@@ -668,10 +722,12 @@ function ResolveStaleAct({
   seat: Seat
   nameIds: string
   metaId: string
+  fallbackRefusal: string | null
+  onEdit: (taskId: string) => void
   onMutationStart: () => MutationToken
   onMutationEnd: (token: MutationToken) => void
   onResolved: (token: MutationToken, taskId: string, message: string) => void
-  onForbidden: (token: MutationToken, message: string) => void
+  onForbidden: (token: MutationToken, taskId: string, message: string) => void
 }) {
   const url = `/api/console/stale/${encodeURIComponent(taskId)}/resolve`
   const [reason, setReason] = useDraft(`stale:resolve:${taskId}`)
@@ -680,9 +736,11 @@ function ResolveStaleAct({
   const [refused, setRefused] = useRefusal(url)
   const ready = hasVisibleCharacter(reason)
   const ids = staleRowIds(taskId)
+  const shownRefusal = refused || fallbackRefusal
 
   async function submit(): Promise<boolean> {
     setRefused(null)
+    onEdit(taskId)
     const token = onMutationStart()
     let status = 0
     try {
@@ -700,7 +758,7 @@ function ResolveStaleAct({
       const msg = visibleOrFallback(raw, 'the stale task resolution was refused')
       setRefused(msg, authEpochOf(err))
       if (status === 403) {
-        onForbidden(token, msg)
+        onForbidden(token, taskId, msg)
       }
       return false
     } finally {
@@ -728,7 +786,7 @@ function ResolveStaleAct({
         disabled={sending}
         aria-labelledby={`${nameIds} ${ids.label}`}
         aria-describedby={metaId}
-        onChange={(ev) => { setRefused(null); setReason(ev.target.value) }}
+        onChange={(ev) => { setRefused(null); onEdit(taskId); setReason(ev.target.value) }}
       />
       <HoldToSign
         ready={ready}
@@ -740,9 +798,9 @@ function ResolveStaleAct({
         named={{ act: ids.act, name: nameIds, description: metaId }}
         onCommit={commitOnce}
       />
-      {refused && (
+      {shownRefusal && (
         <p className="refused" role="status">
-          {refused}
+          {shownRefusal}
         </p>
       )}
     </div>
@@ -791,6 +849,8 @@ function ResolvableStaleRow({
   row,
   taskId,
   seat,
+  fallbackRefusal,
+  onEdit,
   onMutationStart,
   onMutationEnd,
   onResolved,
@@ -799,10 +859,12 @@ function ResolvableStaleRow({
   row: StaleTaskRow
   taskId: string
   seat: Seat | null
+  fallbackRefusal: string | null
+  onEdit: (taskId: string) => void
   onMutationStart: () => MutationToken
   onMutationEnd: (token: MutationToken) => void
   onResolved: (token: MutationToken, taskId: string, message: string) => void
-  onForbidden: (token: MutationToken, message: string) => void
+  onForbidden: (token: MutationToken, taskId: string, message: string) => void
 }) {
   const ids = staleRowIds(taskId)
   const nameIds = `${ids.who} ${ids.id}`
@@ -832,6 +894,8 @@ function ResolvableStaleRow({
           seat={seat}
           nameIds={nameIds}
           metaId={ids.meta}
+          fallbackRefusal={fallbackRefusal}
+          onEdit={onEdit}
           onMutationStart={onMutationStart}
           onMutationEnd={onMutationEnd}
           onResolved={onResolved}
@@ -851,9 +915,10 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
   const [open, setOpen] = useState(false)
   const [state, setState] = useState<StaleState>({ kind: 'idle', seat: seatKey })
   const [loading, setLoading] = useState(false)
+  const [reReadPending, setReReadPending] = useState(false)
   const [refreshSeq, setRefreshSeq] = useState(0)
-  const [statusNotice, setStatusNotice] = useState('')
-  const [panelRefusal, setPanelRefusal] = useState<string | null>(null)
+  const [statusNotice, setStatusNotice] = useState<StatusNotice | null>(null)
+  const [panelRefusal, setPanelRefusal] = useState<PanelRefusal | null>(null)
   const [activeMutations, setActiveMutations] = useState(0)
   const reqSeq = useRef(0)
   const unmounted = useRef(false)
@@ -863,8 +928,8 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
   const sessionGenRef = useRef(0)
   const activeMutationsRef = useRef(0)
   const pendingReReadRef = useRef(false)
+  const pendingForbiddenClearRef = useRef(false)
   const focusTargetRef = useRef<'none' | 'status' | 'refresh' | 'refusal'>('none')
-  const sectionRef = useRef<HTMLElement | null>(null)
   const statusRef = useRef<HTMLParagraphElement | null>(null)
   const failedRef = useRef<HTMLParagraphElement | null>(null)
   const panelRefusalRef = useRef<HTMLParagraphElement | null>(null)
@@ -885,10 +950,12 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
       reqSeq.current += 1
       activeMutationsRef.current = 0
       pendingReReadRef.current = false
+      pendingForbiddenClearRef.current = false
       focusTargetRef.current = 'none'
       setActiveMutations(0)
-      setStatusNotice('')
+      setStatusNotice(null)
       setPanelRefusal(null)
+      setReReadPending(false)
       setState({ kind: 'idle', seat: seatKey })
       setLoading(false)
     }
@@ -934,13 +1001,15 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
             seat: forSeat,
             message: 'the stale tasks read answered with an incomplete record',
           })
+          setReReadPending(false)
           setLoading(false)
           return
         }
         if (focusTargetRef.current === 'refresh') {
-          setStatusNotice('Stale tasks refreshed.')
+          setStatusNotice({ seat: forSeat, text: 'Stale tasks refreshed.' })
         }
         setState({ kind: 'ready', seat: forSeat, data: body })
+        setReReadPending(false)
         setLoading(false)
       })
       .catch((err: unknown) => {
@@ -958,6 +1027,7 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
           seat: forSeat,
           message: visibleOrFallback(raw, 'the stale tasks read failed'),
         })
+        setReReadPending(false)
         setLoading(false)
       })
     return () => {
@@ -975,8 +1045,8 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
     if (matchedState.kind !== 'ready' && matchedState.kind !== 'failed') return
     focusTargetRef.current = 'none'
     const at = document.activeElement
-    const insideOrLost = !at || at === document.body || Boolean(sectionRef.current?.contains(at))
-    if (!insideOrLost) return
+    const canMoveFocus = !at || at === document.body || at === refreshBtnRef.current
+    if (!canMoveFocus) return
     if (target === 'refusal') {
       if (panelRefusalRef.current) panelRefusalRef.current.focus()
       else if (failedRef.current) failedRef.current.focus()
@@ -999,31 +1069,43 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
   }, [])
 
   const handleMutationEnd = useCallback((token: MutationToken) => {
-    if (
-      unmounted.current
-      || token.seat !== activeSeatRef.current
-      || token.gen !== sessionGenRef.current
-    ) {
+    if (token.seat !== activeSeatRef.current || token.gen !== sessionGenRef.current) {
+      return
+    }
+    if (unmounted.current) {
+      if (pendingReReadRef.current) {
+        pendingReReadRef.current = false
+        pendingForbiddenClearRef.current = false
+        markActed()
+      }
       return
     }
     activeMutationsRef.current = Math.max(0, activeMutationsRef.current - 1)
     setActiveMutations(activeMutationsRef.current)
-    if (activeMutationsRef.current === 0 && pendingReReadRef.current) {
-      pendingReReadRef.current = false
-      markActed()
+    if (activeMutationsRef.current === 0) {
+      if (pendingForbiddenClearRef.current) {
+        pendingForbiddenClearRef.current = false
+        setState({ kind: 'idle', seat: token.seat })
+      }
+      if (pendingReReadRef.current) {
+        pendingReReadRef.current = false
+        markActed()
+      }
     }
   }, [markActed])
 
   const handleResolved = useCallback((token: MutationToken, taskId: string, message: string) => {
-    if (
-      unmounted.current
-      || token.seat !== activeSeatRef.current
-      || token.gen !== sessionGenRef.current
-    ) {
+    if (token.seat !== activeSeatRef.current || token.gen !== sessionGenRef.current) {
       return
     }
+    if (unmounted.current) {
+      markActed()
+      return
+    }
+    pendingForbiddenClearRef.current = false
     setPanelRefusal(null)
-    setStatusNotice(message)
+    setStatusNotice({ seat: token.seat, text: message })
+    setReReadPending(true)
     setState((prev) => {
       if (prev.kind !== 'ready' || prev.seat !== token.seat) return prev
       return {
@@ -1034,44 +1116,62 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
     })
     focusTargetRef.current = 'status'
     pendingReReadRef.current = true
-  }, [])
+  }, [markActed])
 
-  const handleForbidden = useCallback((token: MutationToken, message: string) => {
-    if (
-      unmounted.current
-      || token.seat !== activeSeatRef.current
-      || token.gen !== sessionGenRef.current
-    ) {
+  const handleForbidden = useCallback((token: MutationToken, taskId: string, message: string) => {
+    if (token.seat !== activeSeatRef.current || token.gen !== sessionGenRef.current) {
       return
     }
-    setPanelRefusal(message)
+    if (unmounted.current) {
+      markActed()
+      return
+    }
+    setPanelRefusal({ seat: token.seat, taskId, message })
+    setReReadPending(true)
     focusTargetRef.current = 'refusal'
     pendingReReadRef.current = true
+    pendingForbiddenClearRef.current = true
+  }, [markActed])
+
+  const handleRowEdit = useCallback((taskId: string) => {
+    setPanelRefusal((prev) => (prev && prev.taskId === taskId ? null : prev))
   }, [])
 
   const handleRefresh = useCallback(() => {
     if (activeMutationsRef.current > 0) return
-    setStatusNotice('')
+    setStatusNotice(null)
     setPanelRefusal(null)
     focusTargetRef.current = 'refresh'
     setRefreshSeq((n) => n + 1)
   }, [])
 
   const tasks = matchedState.kind === 'ready' ? matchedState.data.tasks : null
-  const showPanelRefusal = panelRefusal !== null
-    && (matchedState.kind !== 'failed' || !matchedState.message.includes(panelRefusal))
+  const shownStatusNotice = statusNotice !== null && statusNotice.seat === seatKey
+    ? statusNotice.text
+    : ''
+  const matchedPanelRefusal = panelRefusal !== null && panelRefusal.seat === seatKey
+    ? panelRefusal
+    : null
+  const showPanelRefusal = matchedPanelRefusal !== null
+    && !(tasks !== null && tasks.some((r) => r.task_id === matchedPanelRefusal.taskId))
+    && (matchedState.kind !== 'failed' || !matchedState.message.includes(matchedPanelRefusal.message))
 
   return (
-    <section className="holds" aria-label="Campus-wide stale tasks" ref={sectionRef}>
+    <section className="holds" aria-label="Campus-wide stale tasks">
       <details
         className="card esccard"
         open={open}
         onToggle={(ev) => {
           const nextOpen = ev.currentTarget.open
           if (!nextOpen) {
-            setStatusNotice('')
+            setStatusNotice(null)
             setPanelRefusal(null)
             focusTargetRef.current = 'none'
+            if (reReadPending || pendingReReadRef.current) {
+              setReReadPending(false)
+              pendingForbiddenClearRef.current = false
+              setState({ kind: 'idle', seat: seatKey })
+            }
           }
           setOpen(nextOpen)
         }}
@@ -1092,11 +1192,11 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
               </button>
             </div>
             <p role="status" aria-live="polite" tabIndex={-1} ref={statusRef}>
-              {statusNotice}
+              {shownStatusNotice}
             </p>
             {showPanelRefusal && (
               <p className="escrefused" role="status" tabIndex={-1} ref={panelRefusalRef}>
-                {panelRefusal}
+                {matchedPanelRefusal.message}
               </p>
             )}
             {matchedState.kind === 'failed' && (
@@ -1105,7 +1205,7 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
                 {` — ${matchedState.message}`}
               </p>
             )}
-            {tasks !== null && tasks.length === 0 && (
+            {!loading && !reReadPending && tasks !== null && tasks.length === 0 && (
               <p className="esccalm">No open stale tasks across the campus.</p>
             )}
             {tasks !== null && tasks.length > 0 && (
@@ -1120,6 +1220,12 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
                       row={row}
                       taskId={row.task_id}
                       seat={seat}
+                      fallbackRefusal={
+                        matchedPanelRefusal !== null && matchedPanelRefusal.taskId === row.task_id
+                          ? matchedPanelRefusal.message
+                          : null
+                      }
+                      onEdit={handleRowEdit}
                       onMutationStart={handleMutationStart}
                       onMutationEnd={handleMutationEnd}
                       onResolved={handleResolved}

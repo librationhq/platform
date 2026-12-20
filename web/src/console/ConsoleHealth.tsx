@@ -29,6 +29,8 @@ type HealthState =
   | { kind: 'ready'; seat: string | null; data: ConsoleHealthSnapshot }
   | { kind: 'failed'; seat: string | null; message: string }
 
+type StatusNotice = { seat: string | null; text: string }
+
 const REQUIRED_KEYS = [
   'db_reachable',
   'last_beat_at',
@@ -113,7 +115,7 @@ export function ConsoleHealth({ seat = null }: { seat?: Seat | null } = {}) {
   const [state, setState] = useState<HealthState>({ kind: 'idle', seat: seatKey })
   const [loading, setLoading] = useState(false)
   const [refreshSeq, setRefreshSeq] = useState(0)
-  const [statusNotice, setStatusNotice] = useState('')
+  const [statusNotice, setStatusNotice] = useState<StatusNotice | null>(null)
   const reqSeq = useRef(0)
   const unmounted = useRef(false)
   const prevSeatRef = useRef<string | null>(seatKey)
@@ -137,7 +139,7 @@ export function ConsoleHealth({ seat = null }: { seat?: Seat | null } = {}) {
       prevSeatRef.current = seatKey
       reqSeq.current += 1
       refreshedByUser.current = false
-      setStatusNotice('')
+      setStatusNotice(null)
       setState({ kind: 'idle', seat: seatKey })
       setLoading(false)
     }
@@ -163,7 +165,7 @@ export function ConsoleHealth({ seat = null }: { seat?: Seat | null } = {}) {
         const body: unknown = await r.json().catch(() => null)
         if (unmounted.current || seq !== reqSeq.current || activeSeatRef.current !== forSeat) return
         if (!isConsoleHealth(body)) {
-          setStatusNotice('')
+          setStatusNotice(null)
           setState({
             kind: 'failed',
             seat: forSeat,
@@ -173,7 +175,7 @@ export function ConsoleHealth({ seat = null }: { seat?: Seat | null } = {}) {
           return
         }
         if (refreshedByUser.current) {
-          setStatusNotice('Console health refreshed.')
+          setStatusNotice({ seat: forSeat, text: 'Console health refreshed.' })
         }
         setState({ kind: 'ready', seat: forSeat, data: body })
         setLoading(false)
@@ -181,7 +183,7 @@ export function ConsoleHealth({ seat = null }: { seat?: Seat | null } = {}) {
       .catch((err: unknown) => {
         if (unmounted.current || seq !== reqSeq.current || activeSeatRef.current !== forSeat) return
         const raw = err instanceof Error ? err.message : ''
-        setStatusNotice('')
+        setStatusNotice(null)
         setState({
           kind: 'failed',
           seat: forSeat,
@@ -215,12 +217,15 @@ export function ConsoleHealth({ seat = null }: { seat?: Seat | null } = {}) {
   }, [matchedState, loading])
 
   const handleRefresh = useCallback(() => {
-    setStatusNotice('')
+    setStatusNotice(null)
     refreshedByUser.current = true
     setRefreshSeq((n) => n + 1)
   }, [])
 
   const data = matchedState.kind === 'ready' ? matchedState.data : null
+  const shownStatusNotice = statusNotice !== null && statusNotice.seat === seatKey
+    ? statusNotice.text
+    : ''
   const spendNotRead = data !== null
     && data.spend_this_month_usd === null
     && data.spend_ceiling_reached === null
@@ -240,7 +245,7 @@ export function ConsoleHealth({ seat = null }: { seat?: Seat | null } = {}) {
           const nextOpen = ev.currentTarget.open
           if (!nextOpen) {
             refreshedByUser.current = false
-            setStatusNotice('')
+            setStatusNotice(null)
           }
           setOpen(nextOpen)
         }}
@@ -261,7 +266,7 @@ export function ConsoleHealth({ seat = null }: { seat?: Seat | null } = {}) {
               </button>
             </div>
             <p role="status" aria-live="polite" tabIndex={-1} ref={statusRef}>
-              {statusNotice}
+              {shownStatusNotice}
             </p>
             {matchedState.kind === 'failed' && (
               <p className="escrefused" role="status" tabIndex={-1} ref={failedRef}>
