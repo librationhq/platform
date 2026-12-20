@@ -257,6 +257,10 @@ def _inspect_cursor_health(cur: object) -> None:
             "database cursor connection is None; refusing to operate on an "
             "unreadable connection state"
         )
+    if not cur_is_mock and _is_unittest_mock(conn):
+        raise RuntimeError(
+            f"database cursor connection has unexpected type {type(conn).__name__!r}"
+        )
     _inspect_conn_status(conn)
 
 

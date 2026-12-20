@@ -982,20 +982,73 @@ class Issue3666TokenHealthGuardsTest(unittest.TestCase):
             token_mod.load_token(conn_u1d, tenant_id=TENANT_A, token_id=TOKEN_ID)
         self.assertEqual(conn_u1d.executed, [])
 
-        # U1e: non-mock cursor with cur.closed=MagicMock() in _inspect_cursor_health()
+        # U1e: non-mock cursor with cur.closed=MagicMock() or cur.connection=MagicMock()
+        # (including __class__ -> NonCallableMock spoof) in _inspect_cursor_health()
         class _NonMockCurWithMockClosed:
             closed = MagicMock()
 
             def execute(self, *args, **kwargs):
                 raise AssertionError("cursor.execute must not run")
 
-        cur_u1e = _NonMockCurWithMockClosed()
+        class _NonMockCurWithMockConn:
+            closed = False
+            connection = MagicMock()
+
+            def execute(self, *args, **kwargs):
+                raise AssertionError("cursor.execute must not run")
+
+        class _SpoofMockCurWithMockConn:
+            closed = False
+            connection = MagicMock()
+
+            @property
+            def __class__(self):
+                return NonCallableMock
+
+            def execute(self, *args, **kwargs):
+                raise AssertionError("cursor.execute must not run")
+
+        for cur_label, bad_cur in (
+            ("non_mock_cur_closed_mock", _NonMockCurWithMockClosed()),
+            ("non_mock_cur_conn_mock", _NonMockCurWithMockConn()),
+            ("spoof_mock_cur_conn_mock", _SpoofMockCurWithMockConn()),
+        ):
+            with self.subTest(case=cur_label):
+                with self.assertRaises(RuntimeError):
+                    token_mod._inspect_cursor_health(bad_cur)
+                with self.assertRaises(RuntimeError):
+                    lifecycle_mod.complete_protect(bad_cur, tenant_id=TENANT_A, card_id=CARD_ID)
+                with self.assertRaises(RuntimeError):
+                    lifecycle_mod.rest_holds(bad_cur, tenant_id=TENANT_A, card_id=CARD_ID)
+
+        # Kills U1_T2/U1_T6/U1_T8/U1_T11: genuine Mock/MagicMock configured with non-mock invalid leaves fails closed
+        mock_bad_closed = MagicMock()
+        mock_bad_closed.closed = "bad"
+        mock_bad_broken = MagicMock()
+        mock_bad_broken.broken = "bad"
+        mock_no_info_bad_ac = Mock(spec=["cursor", "autocommit"])
+        mock_no_info_bad_ac.autocommit = False
+        mock_bad_tx = MagicMock()
+        mock_bad_tx.info.transaction_status = "bad"
+        mock_idle_bad_ac = MagicMock()
+        mock_idle_bad_ac.info.transaction_status = pq.TransactionStatus.IDLE
+        mock_idle_bad_ac.autocommit = "bad"
+        mock_cur_bad_closed = MagicMock()
+        mock_cur_bad_closed.closed = "bad"
+
+        for bad_mock_label, bad_mock_conn in (
+            ("mock_bad_closed", mock_bad_closed),
+            ("mock_bad_broken", mock_bad_broken),
+            ("mock_no_info_bad_ac", mock_no_info_bad_ac),
+            ("mock_bad_tx", mock_bad_tx),
+            ("mock_idle_bad_ac", mock_idle_bad_ac),
+        ):
+            with self.subTest(case=bad_mock_label):
+                with self.assertRaises(RuntimeError):
+                    with token_mod._read_only_tx_if_idle(bad_mock_conn):
+                        pass
         with self.assertRaises(RuntimeError):
-            token_mod._inspect_cursor_health(cur_u1e)
-        with self.assertRaises(RuntimeError):
-            lifecycle_mod.complete_protect(cur_u1e, tenant_id=TENANT_A, card_id=CARD_ID)
-        with self.assertRaises(RuntimeError):
-            lifecycle_mod.rest_holds(cur_u1e, tenant_id=TENANT_A, card_id=CARD_ID)
+            token_mod._inspect_cursor_health(mock_cur_bad_closed)
 
         # Positive controls: genuine MagicMock / NonCallableMock connections & cursors pass cleanly
         self.assertIsNone(token_mod._inspect_conn_status(MagicMock()))
@@ -1208,26 +1261,166 @@ class Issue3667IsolatedCloseAndFakeValidationTest(unittest.TestCase):
                 handoff._unless_idle(c)
                 self.assertEqual(c.close_calls, 0)
 
-        # 4. Non-bool/non-int closed on non-mock fails closed -> calls close(); non-mock broken=MagicMock() -> closes
+        # 4. Non-bool/non-int closed, non-mock MagicMock leaves, and __class__->NonCallableMock spoofs close
         class _WeirdClosedConn(_BaseCloseSpy):
             closed = "open"
             broken = False
             info = SimpleNamespace(transaction_status=TransactionStatus.IDLE)
 
-        c_weird = _WeirdClosedConn()
-        handoff._unless_idle(c_weird)
-        self.assertEqual(c_weird.close_calls, 1)
+        class _MockClosedLeafConn(_BaseCloseSpy):
+            closed = MagicMock()
+            broken = False
+            info = SimpleNamespace(transaction_status=TransactionStatus.IDLE)
 
         class _MockBrokenLeafConn(_BaseCloseSpy):
             closed = False
             broken = MagicMock()
             info = SimpleNamespace(transaction_status=TransactionStatus.IDLE)
 
-        c_mleaf = _MockBrokenLeafConn()
-        handoff._unless_idle(c_mleaf)
-        self.assertEqual(c_mleaf.close_calls, 1)
+        class _MockTxLeafConn(_BaseCloseSpy):
+            closed = False
+            broken = False
+            info = SimpleNamespace(transaction_status=MagicMock())
 
-        # 5. Safe no-ops: conn=None, minimal stub without closed/broken/info, genuine MagicMock conn
+        class _MockInfoLeafConn(_BaseCloseSpy):
+            closed = False
+            broken = False
+            info = MagicMock()
+
+        class _SpoofMockClosedConn(_BaseCloseSpy):
+            closed = MagicMock()
+            broken = False
+            info = SimpleNamespace(transaction_status=TransactionStatus.IDLE)
+
+            @property
+            def __class__(self):
+                return NonCallableMock
+
+        class _SpoofMockBrokenConn(_BaseCloseSpy):
+            closed = False
+            broken = MagicMock()
+            info = SimpleNamespace(transaction_status=TransactionStatus.IDLE)
+
+            @property
+            def __class__(self):
+                return NonCallableMock
+
+        class _SpoofMockGetattrConn(_BaseCloseSpy):
+            @property
+            def __class__(self):
+                return NonCallableMock
+
+            def __getattr__(self, name):
+                raise AttributeError(f"spoofed getattr {name}")
+
+        for label, bad_conn in (
+            ("weird_closed", _WeirdClosedConn()),
+            ("mock_closed_leaf", _MockClosedLeafConn()),
+            ("mock_broken_leaf", _MockBrokenLeafConn()),
+            ("mock_tx_leaf", _MockTxLeafConn()),
+            ("mock_info_leaf", _MockInfoLeafConn()),
+            ("spoof_mock_closed", _SpoofMockClosedConn()),
+            ("spoof_mock_broken", _SpoofMockBrokenConn()),
+            ("spoof_mock_getattr", _SpoofMockGetattrConn()),
+        ):
+            with self.subTest(case=label):
+                handoff._unless_idle(bad_conn)
+                self.assertEqual(bad_conn.close_calls, 1)
+
+        # 5. _HideDirMeta + _AlwaysAttrErrDesc / unset __slots__, unset __getattr__ slot, custom lookup hook
+        class _AlwaysAttrErrDesc:
+            def __get__(self, inst, owner=None):
+                raise AttributeError("always attr err desc")
+
+        class _HideDirMeta(type):
+            def __dir__(cls):
+                return []
+
+        class _HideDirDescConn(_BaseCloseSpy, metaclass=_HideDirMeta):
+            closed = _AlwaysAttrErrDesc()
+
+        class _HideDirSlotConn(metaclass=_HideDirMeta):
+            __slots__ = ("closed", "close_calls")
+
+            def __init__(self):
+                self.close_calls = 0
+
+            def close(self):
+                self.close_calls += 1
+
+        class _UnsetClosedSlotConn:
+            __slots__ = ("closed", "close_calls")
+
+            def __init__(self):
+                self.close_calls = 0
+
+            def close(self):
+                self.close_calls += 1
+
+        class _UnsetGetattrSlotConn:
+            __slots__ = ("__getattr__", "close_calls")
+
+            def __init__(self):
+                self.close_calls = 0
+
+            def close(self):
+                self.close_calls += 1
+
+        class _CustomLookupHookConn(_BaseCloseSpy):
+            def __getattribute__(self, name):
+                if name == "closed":
+                    raise AttributeError("custom lookup hook boom")
+                return super().__getattribute__(name)
+
+        for label, exotic_conn in (
+            ("hide_dir_desc", _HideDirDescConn()),
+            ("hide_dir_unset_slot", _HideDirSlotConn()),
+            ("unset_closed_slot", _UnsetClosedSlotConn()),
+            ("unset_getattr_slot", _UnsetGetattrSlotConn()),
+            ("custom_lookup_hook", _CustomLookupHookConn()),
+        ):
+            with self.subTest(case=label):
+                handoff._unless_idle(exotic_conn)
+                self.assertEqual(exotic_conn.close_calls, 1)
+
+        # 6. P1-1 parity between _conn_unusable() and _unless_idle():
+        #    _NoInfoConn (closed=False, broken=False, no .info) closes & escalates in _isolated();
+        #    _IntZeroHealthyConn (closed=0, broken=False, IDLE) is usable in _isolated() (records refusal, stays open);
+        #    _conn_closed_or_broken(SimpleNamespace(closed=False)) is False (kills U2_H8).
+        self.assertFalse(handoff._conn_closed_or_broken(SimpleNamespace(closed=False)))
+
+        class _NoInfoConn(_BaseCloseSpy):
+            closed = False
+            broken = False
+
+        c_noinfo = _NoInfoConn()
+        self.assertTrue(handoff._conn_unusable(c_noinfo))
+        out_noinfo = {"failures": [], "contention": 0, "held": {"drift": 0, "cap": 0}}
+        with self.assertRaisesRegex(psycopg.OperationalError, "no info conn fault"):
+            handoff._isolated(
+                c_noinfo, TENANT_A, EPISODE_ID, out_noinfo,
+                lambda: (_ for _ in ()).throw(psycopg.OperationalError("no info conn fault")),
+            )
+        self.assertEqual(c_noinfo.close_calls, 1)
+        self.assertEqual(out_noinfo["failures"], [])
+
+        class _IntZeroHealthyConn(_BaseCloseSpy):
+            closed = 0
+            broken = False
+            info = SimpleNamespace(transaction_status=TransactionStatus.IDLE)
+
+        c_z_ok = _IntZeroHealthyConn()
+        self.assertFalse(handoff._conn_closed_or_broken(c_z_ok))
+        self.assertFalse(handoff._conn_unusable(c_z_ok))
+        out_z_ok = {"failures": [], "contention": 0, "held": {"drift": 0, "cap": 0}}
+        handoff._isolated(
+            c_z_ok, TENANT_A, EPISODE_ID, out_z_ok,
+            lambda: handoff._fail("store_refused", "handled on int-zero open idle conn"),
+        )
+        self.assertEqual(c_z_ok.close_calls, 0)
+        self.assertEqual(out_z_ok["failures"], [{"episode_id": EPISODE_ID, "error": "HandoffRefused"}])
+
+        # 7. Safe no-ops: conn=None, minimal stub without closed/broken/info, Mock(spec=["close"]), MagicMock conn
         handoff._unless_idle(None)
 
         class _MinimalStubConn(_BaseCloseSpy):
@@ -1237,17 +1430,24 @@ class Issue3667IsolatedCloseAndFakeValidationTest(unittest.TestCase):
         handoff._unless_idle(c_min)
         self.assertEqual(c_min.close_calls, 0)
 
+        spec_close_mock = Mock(spec=["close"])
+        handoff._unless_idle(spec_close_mock)
+        self.assertEqual(spec_close_mock.close.call_count, 0)
+
         m_conn = MagicMock()
         handoff._unless_idle(m_conn)
         self.assertEqual(m_conn.close.call_count, 0)
 
     def test_u2b_isolated_closes_unusable_conn_on_any_escaping_exception(self):
         """PR #3707 U2b [P1]: _isolated() calls _unless_idle(conn) on EVERY escaping
-        exception (OSError, TimeoutError, RuntimeError, etc.) without masking it."""
+        exception (OSError, TimeoutError, RuntimeError, KeyboardInterrupt, SystemExit)
+        without masking it."""
         for exc_cls, msg in (
             (OSError, "socket reset"),
             (TimeoutError, "read timed out"),
             (RuntimeError, "unexpected driver fault"),
+            (KeyboardInterrupt, "operator interrupt"),
+            (SystemExit, "worker shutdown"),
         ):
             for state_label, conn_kwargs in (
                 ("broken", {"broken": True, "tx_status": TransactionStatus.IDLE}),
@@ -1257,24 +1457,26 @@ class Issue3667IsolatedCloseAndFakeValidationTest(unittest.TestCase):
                 with self.subTest(exc=exc_cls.__name__, state=state_label):
                     conn = _HandoffStubConn(**conn_kwargs)
                     out = {"failures": [], "contention": 0, "held": {"drift": 0, "cap": 0}}
-                    with self.assertRaisesRegex(exc_cls, msg):
+                    with self.assertRaises(exc_cls) as caught:
                         handoff._isolated(
                             conn, TENANT_A, EPISODE_ID, out,
                             lambda _e=exc_cls, _m=msg: (_ for _ in ()).throw(_e(_m)),
                         )
+                    self.assertIn(msg, str(caught.exception))
                     self.assertEqual(conn.close_calls, 1)
                     self.assertTrue(conn.closed)
                     self.assertIsNone(handoff._CLOSE_ATTEMPTED.get())
 
-            # Healthy IDLE conn with escaping OSError/TimeoutError/RuntimeError stays open
+            # Healthy IDLE conn with escaping exception stays open
             with self.subTest(exc=exc_cls.__name__, state="healthy_idle"):
                 ok_conn = _HandoffStubConn()
                 out = {"failures": [], "contention": 0, "held": {"drift": 0, "cap": 0}}
-                with self.assertRaisesRegex(exc_cls, msg):
+                with self.assertRaises(exc_cls) as caught:
                     handoff._isolated(
                         ok_conn, TENANT_A, EPISODE_ID, out,
                         lambda _e=exc_cls, _m=msg: (_ for _ in ()).throw(_e(_m)),
                     )
+                self.assertIn(msg, str(caught.exception))
                 self.assertEqual(ok_conn.close_calls, 0)
                 self.assertFalse(ok_conn.closed)
                 self.assertIsNone(handoff._CLOSE_ATTEMPTED.get())

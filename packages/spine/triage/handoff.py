@@ -274,20 +274,16 @@ def _read_conn_attr_safe(obj: object, reader, attr_name: str) -> object:
 
 def _conn_closed_or_broken(conn) -> bool:
     closed = _read_conn_attr_safe(conn, _get_closed, "closed")
-    if closed is _CONN_UNREADABLE or closed is not False:
+    if not (closed is False or (type(closed) is int and closed == 0)):
         return True
     broken = _read_conn_attr_safe(conn, _get_broken, "broken")
-    return broken is _CONN_UNREADABLE or (
-        broken is not False and broken is not _CONN_MISSING
-    )
+    return broken is not False and broken is not _CONN_MISSING
 
 
 def _conn_unusable(conn) -> bool:
     if _conn_closed_or_broken(conn):
         return True
     info = _read_conn_attr_safe(conn, _get_info, "info")
-    if info is _CONN_UNREADABLE or info is None or info is _CONN_MISSING:
-        return True
     tx_status = _read_conn_attr_safe(info, _get_tx_status, "transaction_status")
     return tx_status is not psycopg.pq.TransactionStatus.IDLE
 
@@ -1775,13 +1771,8 @@ def _unless_idle(conn):
     beat, into SAVEPOINTs inside the uncommitted one. So nothing is opened
     on it: it is closed (the server rolls the open transaction back) and the
     caller leaves by the world path, as for a closed connection."""
-    if conn is None:
-        return
     conn_is_mock = _is_unittest_mock(conn)
     closed = _read_conn_attr_safe(conn, _get_closed, "closed")
-    if closed is _CONN_UNREADABLE:
-        _close_conn_once(conn)
-        return
     t_closed = type(closed)
     if closed is True or (t_closed is int and closed != 0):
         return
@@ -1794,9 +1785,6 @@ def _unless_idle(conn):
         _close_conn_once(conn)
         return
     broken = _read_conn_attr_safe(conn, _get_broken, "broken")
-    if broken is _CONN_UNREADABLE:
-        _close_conn_once(conn)
-        return
     if (
         broken is not False
         and broken is not _CONN_MISSING
@@ -1805,18 +1793,11 @@ def _unless_idle(conn):
         _close_conn_once(conn)
         return
     info = _read_conn_attr_safe(conn, _get_info, "info")
-    if info is _CONN_UNREADABLE:
-        _close_conn_once(conn)
-        return
     if info is _CONN_MISSING:
-        return
-    if info is None:
-        _close_conn_once(conn)
+        if closed is not _CONN_MISSING:
+            _close_conn_once(conn)
         return
     tx_status = _read_conn_attr_safe(info, _get_tx_status, "transaction_status")
-    if tx_status is _CONN_UNREADABLE:
-        _close_conn_once(conn)
-        return
     if tx_status is not psycopg.pq.TransactionStatus.IDLE and not (
         conn_is_mock and _is_unittest_mock(tx_status)
     ):
