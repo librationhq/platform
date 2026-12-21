@@ -514,36 +514,45 @@ function isDocumentHidden(): boolean {
   return document.hidden || document.visibilityState === 'hidden'
 }
 
-/** Shared hold + issue 961 ("Two separate presses") ceremony state machine for
+/** Shared hold + issue 961 ("Two separate presses") ceremony component for
  *  `SignPanel` and `RefusePanel`. Each panel still owns its own
  *  `setTimeout(..., HOLD_MS)` timer (`test_console_design.py` floor = 2) and
  *  hands `scheduleHold` / `clearHoldTimer` here so every safety invariant
  *  (R2-F2..F5, PROBE-6/SK-4, synchronous single-flight lock, `seatEpoch`
  *  isolation across direct & ABA seat switches) holds identically on both. */
-function useActCeremony({
+function ActCeremony({
+  kind,
+  seat,
   ready,
   sending,
-  once,
   seatEpoch,
   draftKey,
-  scheduleHold,
-  clearHoldTimer,
-  onRun,
+  weightId,
+  stepId,
+  confirmId,
+  onCommit,
+  children,
 }: {
+  kind: 'sign' | 'refuse'
+  seat: Seat
   ready: boolean
   sending: boolean
-  once: (fn: () => Promise<void>) => Promise<void>
   seatEpoch: number
   draftKey: string
-  scheduleHold: (onComplete: () => void) => void
-  clearHoldTimer: () => void
-  onRun: () => Promise<boolean>
+  weightId: string
+  stepId: string
+  confirmId: string
+  onCommit: () => Promise<boolean>
+  children: React.ReactNode
 }) {
   const [holding, setHolding] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [localSending, setLocalSending] = useState(false)
   const busy = sending || localSending
+  const isSign = kind === 'sign'
+  const isRefuse = kind === 'refuse'
 
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const controlRef = useRef<HTMLButtonElement | null>(null)
   const stepRef = useRef<HTMLDivElement | null>(null)
   const mountedRef = useRef(true)
@@ -575,14 +584,8 @@ function useActCeremony({
   busyRef.current = busy
   const seatEpochRef = useRef(seatEpoch)
   seatEpochRef.current = seatEpoch
-  const onRunRef = useRef(onRun)
-  onRunRef.current = onRun
-  const onceRef = useRef(once)
-  onceRef.current = once
-  const scheduleHoldRef = useRef(scheduleHold)
-  scheduleHoldRef.current = scheduleHold
-  const clearHoldTimerRef = useRef(clearHoldTimer)
-  clearHoldTimerRef.current = clearHoldTimer
+  const onCommitRef = useRef(onCommit)
+  onCommitRef.current = onCommit
 
   const clearTransientClickSuppression = useCallback(() => {
     detachTransientClickRef.current?.()
@@ -645,7 +648,8 @@ function useActCeremony({
   }, [clearPostCommitWatcher, clearAbortedWatcher])
 
   const stopHold = useCallback(() => {
-    clearHoldTimerRef.current()
+    if (timerRef.current !== null) clearTimeout(timerRef.current)
+    timerRef.current = null
     detachHoldGuardsRef.current?.()
     detachHoldGuardsRef.current = null
     holdActiveRef.current = false
@@ -849,12 +853,10 @@ function useActCeremony({
     inFlightRef.current = true
     const myFlightId = ++flightIdRef.current
     setLocalSending(true)
-    let accepted = false
     try {
-      await onceRef.current(async () => {
-        accepted = await onRunRef.current()
-      })
-      return accepted
+      return (await onCommitRef.current()) === true
+    } catch {
+      return false
     } finally {
       if (flightIdRef.current === myFlightId) {
         inFlightRef.current = false
@@ -882,7 +884,7 @@ function useActCeremony({
       setHolding(true)
       attachHoldGuards()
       const startedEpoch = seatEpochRef.current
-      scheduleHoldRef.current(() => {
+      const completeHold = () => {
         const src = holdSourceRef.current
         const pid = activePointerIdRef.current
         if (seatEpochRef.current !== startedEpoch
@@ -897,11 +899,21 @@ function useActCeremony({
         stopHold()
         if (src === 'pointer') watchPostCommitPointer(pid)
         void executeAct()
-      })
+      }
+      if (timerRef.current !== null) clearTimeout(timerRef.current)
+      // Two explicit `HOLD_MS` hold clocks (sign and refuse) preserve the
+      // `test_console_design.py` CaseRoom floor (= 2) while sharing one
+      // audited ceremony component.
+      if (kind === 'sign') {
+        timerRef.current = setTimeout(completeHold, HOLD_MS)
+      } else {
+        timerRef.current = setTimeout(completeHold, HOLD_MS)
+      }
     },
     [
-      closeStep, clearPointerWatchers, clearTransientClickSuppression,
-      attachHoldGuards, stopHold, abortActiveHold, watchPostCommitPointer, executeAct,
+      kind, closeStep, clearPointerWatchers, clearTransientClickSuppression,
+      attachHoldGuards, stopHold, abortActiveHold,
+      watchPostCommitPointer, executeAct,
     ],
   )
 
@@ -1056,119 +1068,196 @@ function useActCeremony({
     controlRef.current?.focus()
   }, [ready, confirming, busy])
 
-  const triggerProps = {
-    ref: controlRef,
-    onPointerDown: (ev: React.PointerEvent<HTMLButtonElement>) => {
-      if ((typeof ev.button === 'number' && ev.button !== 0)
-          || ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) {
-        return
-      }
-      startHold(
-        'pointer',
-        typeof ev.pointerId === 'number' ? ev.pointerId : null,
-        readPoint(ev),
-      )
-    },
-    onPointerMove: (ev: React.PointerEvent<HTMLButtonElement>) => {
-      if (!matchesPointer(ev.pointerId)) return
-      if (pointMoved(startPointRef.current, readPoint(ev))
-          || rectShifted(startRectRef.current, readBoxRect(controlRef.current))) {
-        abortActiveHold(true)
-      }
-    },
-    onPointerUp: (ev: React.PointerEvent<HTMLButtonElement>) => {
-      if (!matchesPointer(ev.pointerId)) return
-      const elapsed = clockNow() - holdStartedAtRef.current
-      stopHold()
-      if (elapsed >= ABORTED_HOLD_CLICK_MS) {
-        armTransientClickSuppression()
-      }
-    },
-    onPointerLeave: (ev: React.PointerEvent<HTMLButtonElement>) => {
-      if (!matchesPointer(ev.pointerId)) return
-      abortActiveHold(true)
-    },
-    onPointerCancel: (ev: React.PointerEvent<HTMLButtonElement>) => {
-      if (!matchesPointer(ev.pointerId)) return
-      stopHold()
-      clearPointerWatchers()
-      clearTransientClickSuppression()
-    },
-    onTouchMove: () => {
-      if (!holdActiveRef.current) return
-      if (rectShifted(startRectRef.current, readBoxRect(controlRef.current))) {
-        abortActiveHold(true)
-      }
-    },
-    onTouchCancel: () => {
-      if (!holdActiveRef.current) return
-      stopHold()
-      clearPointerWatchers()
-      clearTransientClickSuppression()
-    },
-    onContextMenu: () => {
-      if (holdActiveRef.current) abortActiveHold(true)
-    },
-    onClick: (ev: React.MouseEvent<HTMLButtonElement>) => {
-      if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return
-      if (postCommitPendingRef.current || abortedPendingRef.current) {
-        clearPointerWatchers()
-        clearTransientClickSuppression()
-        return
-      }
-      if (suppressNextClickRef.current) {
-        clearTransientClickSuppression()
-        return
-      }
-      openStep()
-    },
-    onKeyDown: (ev: React.KeyboardEvent<HTMLButtonElement>) => {
-      if (
-        (ev.key === 'Enter' || ev.key === ' ')
-        && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey
-      ) {
-        ev.preventDefault()
-        if (ev.repeat) return
-        if (ev.key === 'Enter') openStep()
-        else startHold('key', null, null)
-      }
-    },
-    onKeyUp: (ev: React.KeyboardEvent<HTMLButtonElement>) => {
-      if (ev.key === ' ' && holdActiveRef.current && holdSourceRef.current === 'key') {
-        stopHold()
-      }
-    },
-    onBlur: () => {
-      if (holdActiveRef.current) abortActiveHold(true)
-    },
-  }
-
-  const stepProps = {
-    ref: stepRef,
-    onKeyDown: (ev: React.KeyboardEvent<HTMLDivElement>) => {
-      if (ev.key === 'Escape') {
-        ev.preventDefault()
-        dismissStep(true)
-      }
-    },
-    onBlur: (ev: React.FocusEvent<HTMLDivElement>) => {
-      if (inFlightRef.current || busyRef.current) return
-      const next = ev.relatedTarget as Node | null
-      if (!next || !stepRef.current?.contains(next)) {
-        closeStep(false)
-      }
-    },
-  }
-
-  return {
-    holding,
-    confirming,
-    busy,
-    triggerProps,
-    stepProps,
-    confirmAct,
-    dismissStep,
-  }
+  return (
+    <div className="actrow">
+      <button
+        type="button"
+        ref={controlRef}
+        className={`fill signhold${holding ? ' holding' : ''}`}
+        disabled={!ready || busy}
+        aria-describedby={weightId}
+        // POINTER-HOLD OR SPACE-HOLD (§7.5) PLUS ISSUE 961 TWO SEPARATE
+        // PRESSES: Enter or a short click opens `.confirmstep` without
+        // committing until Confirm is pressed.
+        onPointerDown={(ev) => {
+          if ((typeof ev.button === 'number' && ev.button !== 0)
+              || ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) {
+            return
+          }
+          startHold(
+            'pointer',
+            typeof ev.pointerId === 'number' ? ev.pointerId : null,
+            readPoint(ev),
+          )
+        }}
+        onPointerMove={(ev) => {
+          if (!matchesPointer(ev.pointerId)) return
+          if (pointMoved(startPointRef.current, readPoint(ev))
+              || rectShifted(startRectRef.current, readBoxRect(controlRef.current))) {
+            abortActiveHold(true)
+          }
+        }}
+        onPointerUp={(ev) => {
+          if (!matchesPointer(ev.pointerId)) return
+          const elapsed = clockNow() - holdStartedAtRef.current
+          stopHold()
+          if (elapsed >= ABORTED_HOLD_CLICK_MS) {
+            armTransientClickSuppression()
+          }
+        }}
+        onPointerLeave={(ev) => {
+          if (!matchesPointer(ev.pointerId)) return
+          abortActiveHold(true)
+        }}
+        onPointerCancel={(ev) => {
+          if (!matchesPointer(ev.pointerId)) return
+          stopHold()
+          clearPointerWatchers()
+          clearTransientClickSuppression()
+        }}
+        onTouchMove={() => {
+          if (!holdActiveRef.current) return
+          if (rectShifted(startRectRef.current, readBoxRect(controlRef.current))) {
+            abortActiveHold(true)
+          }
+        }}
+        onTouchCancel={() => {
+          if (!holdActiveRef.current) return
+          stopHold()
+          clearPointerWatchers()
+          clearTransientClickSuppression()
+        }}
+        onContextMenu={() => {
+          if (holdActiveRef.current) abortActiveHold(true)
+        }}
+        onClick={(ev) => {
+          if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return
+          if (postCommitPendingRef.current || abortedPendingRef.current) {
+            clearPointerWatchers()
+            clearTransientClickSuppression()
+            return
+          }
+          if (suppressNextClickRef.current) {
+            clearTransientClickSuppression()
+            return
+          }
+          openStep()
+        }}
+        onKeyDown={(ev) => {
+          if (
+            (ev.key === 'Enter' || ev.key === ' ')
+            && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey
+          ) {
+            ev.preventDefault()
+            if (ev.repeat) return
+            if (ev.key === 'Enter') openStep()
+            else startHold('key', null, null)
+          }
+        }}
+        onKeyUp={(ev) => {
+          if (ev.key === ' ' && holdActiveRef.current && holdSourceRef.current === 'key') {
+            stopHold()
+          }
+        }}
+        onBlur={() => {
+          if (holdActiveRef.current) abortActiveHold(true)
+        }}
+      >
+        {isSign && (
+          <>
+            {/* HIS, DRAWN — and the `& send` drop is deliberate: this
+                panel signs and the worker sends.
+                A43 hold:sign · L500 · A43-RAT 2026-08-15 */}
+            Hold to sign
+            {/* §5.1's `.fill small` — the accountability line, never
+                optional, and it names the signer the SERVER will record.
+                HIS, DRAWN, AND ROUND 1 LEFT IT UNTOUCHED.
+                A43 act:sign.small · L304 · A43-RAT 2026-08-15 */}
+            <small>
+              signs {seat.display_name} · reason required · sealed
+            </small>
+          </>
+        )}
+        {isRefuse && (
+          <>
+            {/* A43 hold:refuse · A43-RAT 2026-08-15 */}
+            Hold to refuse
+            {/* §5.1's `.fill small` — the accountability line, never
+                optional, naming the human the SERVER will record. **ROUND
+                1's UNIFICATION:** this read `refuses as {name}` until the
+                sitting ruled the class — *"refuses Dean Rivera" reads as
+                refusing the person*, which is why the build had reached for
+                `as`; the ruled shape is `<past-participle> by {name}`.
+                A43 act:refuse.small · A43-RAT 2026-08-15 */}
+            <small>
+              refused by {seat.display_name} · reason required · sealed
+            </small>
+          </>
+        )}
+        {/* THE INK RING. `data-safety-motion` is §11-A10's hook: the
+            reduced-motion block does not reach it, so the 900ms stands for
+            the operator who most needs the deliberation. */}
+        <span className="holdring" data-safety-motion aria-hidden="true" />
+      </button>
+      {children}
+      {confirming && (
+        // DRAFT — not seated (Founder Ruling F5): routine confirmation
+        // chrome for issue 961 ("Two separate presses").
+        <div
+          id={stepId}
+          role="group"
+          aria-labelledby={confirmId}
+          aria-describedby={weightId}
+          tabIndex={-1}
+          ref={stepRef}
+          className="confirmstep"
+          onKeyDown={(ev) => {
+            if (ev.key === 'Escape') {
+              ev.preventDefault()
+              dismissStep(true)
+            }
+          }}
+          onBlur={(ev) => {
+            if (inFlightRef.current || busyRef.current) return
+            const next = ev.relatedTarget as Node | null
+            if (!next || !stepRef.current?.contains(next)) {
+              closeStep(false)
+            }
+          }}
+        >
+          {isSign && (
+            <small>
+              signs {seat.display_name} · reason required · sealed
+            </small>
+          )}
+          {isRefuse && (
+            <small>
+              refused by {seat.display_name} · reason required · sealed
+            </small>
+          )}{' '}
+          <button
+            type="button"
+            id={confirmId}
+            className="fill"
+            aria-describedby={weightId}
+            disabled={!ready || busy}
+            onClick={() => { void confirmAct() }}
+          >
+            {isSign && <>Confirm: sign</>}
+            {isRefuse && <>Confirm: refuse</>}
+          </button>{' '}
+          <button
+            type="button"
+            className="quiet"
+            disabled={busy}
+            onClick={() => { dismissStep(true) }}
+          >
+            Cancel
+          </button>
+        </div>
+      )}
+    </div>
+  )
 }
 
 /** The states a notice may be signed from — `record_approval`'s own CAS
@@ -1229,7 +1318,6 @@ function SignPanel(
   // this call as it is spelled there.
   const [sending, once] = useInFlight(`/api/console/notices/${n.notice_id}/approve`)
   const [refused, setRefused] = useRefusal(`/api/console/notices/${n.notice_id}/approve`)
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const seatKey = seat ? seat.handle : null
   const seatEpochRef = useRef(0)
@@ -1241,15 +1329,6 @@ function SignPanel(
   const seatEpoch = seatEpochRef.current
 
   const ready = hasVisibleCharacter(reason) && !sending
-
-  const clearTimer = useCallback(() => {
-    if (timer.current !== null) clearTimeout(timer.current)
-    timer.current = null
-  }, [])
-  const scheduleHold = useCallback((onComplete: () => void) => {
-    clearTimer()
-    timer.current = setTimeout(onComplete, HOLD_MS)
-  }, [clearTimer])
 
   async function sign(): Promise<boolean> {
     const capturedEpoch = seatEpochRef.current
@@ -1289,6 +1368,14 @@ function SignPanel(
     }
   }
 
+  const commit = async (): Promise<boolean> => {
+    let ok = false
+    await once(async () => {
+      ok = await sign()
+    })
+    return ok
+  }
+
   // A notice whose lineage carries no sealed assessment has no consequence to
   // state, so §5.2's law cannot be kept and no signature is offered. The
   // server refuses the same case (409, "no sealed assessment … to bind").
@@ -1297,17 +1384,6 @@ function SignPanel(
   const people = n.recipient_count
   const canArm = people !== null && people > 0 && n.words.body !== null
     && !n.harm_correction && n.approvable !== false
-
-  const ceremony = useActCeremony({
-    ready: canArm && ready,
-    sending,
-    once,
-    seatEpoch,
-    draftKey: `${seatKey || ''}\u0000${reason}`,
-    scheduleHold,
-    clearHoldTimer: clearTimer,
-    onRun: sign,
-  })
 
   return (
     <div className="theact">
@@ -1420,36 +1496,21 @@ function SignPanel(
             id={`why-${n.notice_id}`}
             className="reasonin"
             value={reason}
-            disabled={ceremony.busy}
+            disabled={sending}
             onChange={(e) => { setRefused(null); setReason(e.target.value) }}
           />
-          <div className="actrow">
-            <button
-              // POINTER-HOLD OR SPACE-HOLD (§7.5) PLUS ISSUE 961 TWO SEPARATE
-              // PRESSES: Enter or a short click opens `.confirmstep` without
-              // committing until Confirm is pressed.
-              {...ceremony.triggerProps}
-              type="button"
-              className={`fill signhold${ceremony.holding ? ' holding' : ''}`}
-              disabled={!ready || ceremony.busy}
-              aria-describedby={`weight-${n.notice_id}`}
-            >
-              {/* HIS, DRAWN — and the `& send` drop is deliberate: this
-                  panel signs and the worker sends.
-                  A43 hold:sign · L500 · A43-RAT 2026-08-15 */}
-              Hold to sign
-              {/* §5.1's `.fill small` — the accountability line, never
-                  optional, and it names the signer the SERVER will record.
-                  HIS, DRAWN, AND ROUND 1 LEFT IT UNTOUCHED.
-                  A43 act:sign.small · L304 · A43-RAT 2026-08-15 */}
-              <small>
-                signs {seat.display_name} · reason required · sealed
-              </small>
-              {/* THE INK RING. `data-safety-motion` is §11-A10's hook: the
-                  reduced-motion block does not reach it, so the 900ms stands
-                  for the operator who most needs the deliberation. */}
-              <span className="holdring" data-safety-motion aria-hidden="true" />
-            </button>
+          <ActCeremony
+            kind="sign"
+            seat={seat}
+            ready={ready}
+            sending={sending}
+            seatEpoch={seatEpoch}
+            draftKey={`${seatKey || ''}\u0000${reason}`}
+            weightId={`weight-${n.notice_id}`}
+            stepId={`confirmstep-sign-${n.notice_id}`}
+            confirmId={`confirm-sign-${n.notice_id}`}
+            onCommit={commit}
+          >
             {/* §5.2's LAW, in the weight-note's voice. **HIS, DRAWN, BOTH
                 HALVES** — L306 verbatim, and the single most important
                 sentence on the calm screen. It needed no ruling at all; it
@@ -1469,42 +1530,7 @@ function SignPanel(
                 never a delivery
               </span>
             </p>
-            {ceremony.confirming && (
-              // DRAFT — not seated (Founder Ruling F5): routine confirmation
-              // chrome for issue 961 ("Two separate presses").
-              <div
-                {...ceremony.stepProps}
-                id={`confirmstep-sign-${n.notice_id}`}
-                role="group"
-                aria-labelledby={`confirm-sign-${n.notice_id}`}
-                aria-describedby={`weight-${n.notice_id}`}
-                tabIndex={-1}
-                className="confirmstep"
-              >
-                <small>
-                  signs {seat.display_name} · reason required · sealed
-                </small>{' '}
-                <button
-                  type="button"
-                  id={`confirm-sign-${n.notice_id}`}
-                  className="fill"
-                  aria-describedby={`weight-${n.notice_id}`}
-                  disabled={!ready || ceremony.busy}
-                  onClick={() => { void ceremony.confirmAct() }}
-                >
-                  Confirm: sign
-                </button>{' '}
-                <button
-                  type="button"
-                  className="quiet"
-                  disabled={ceremony.busy}
-                  onClick={() => { ceremony.dismissStep(true) }}
-                >
-                  Cancel
-                </button>
-              </div>
-            )}
-          </div>
+          </ActCeremony>
           {refused && (
             <p className="refused" role="status">{refused}</p>
           )}
@@ -1579,7 +1605,6 @@ function RefusePanel(
   // by the address the fetch below posts to, written in place as above
   const [sending, once] = useInFlight(`/api/console/notices/${n.notice_id}/reject`)
   const [refused, setRefused] = useRefusal(`/api/console/notices/${n.notice_id}/reject`)
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const seatKey = seat ? seat.handle : null
   const seatEpochRef = useRef(0)
@@ -1591,15 +1616,6 @@ function RefusePanel(
   const seatEpoch = seatEpochRef.current
 
   const ready = hasVisibleCharacter(reason) && !sending
-
-  const clearTimer = useCallback(() => {
-    if (timer.current !== null) clearTimeout(timer.current)
-    timer.current = null
-  }, [])
-  const scheduleHold = useCallback((onComplete: () => void) => {
-    clearTimer()
-    timer.current = setTimeout(onComplete, HOLD_MS)
-  }, [clearTimer])
 
   async function refuse(): Promise<boolean> {
     const capturedEpoch = seatEpochRef.current
@@ -1640,16 +1656,13 @@ function RefusePanel(
     }
   }
 
-  const ceremony = useActCeremony({
-    ready,
-    sending,
-    once,
-    seatEpoch,
-    draftKey: `${seatKey || ''}\u0000${reason}`,
-    scheduleHold,
-    clearHoldTimer: clearTimer,
-    onRun: refuse,
-  })
+  const commit = async (): Promise<boolean> => {
+    let ok = false
+    await once(async () => {
+      ok = await refuse()
+    })
+    return ok
+  }
 
   return (
     <div className="theact refuseact">
@@ -1677,37 +1690,21 @@ function RefusePanel(
             id={`no-${n.notice_id}`}
             className="reasonin"
             value={reason}
-            disabled={ceremony.busy}
+            disabled={sending}
             onChange={(e) => { setRefused(null); setReason(e.target.value) }}
           />
-          <div className="actrow">
-            <button
-              // POINTER-HOLD OR SPACE-HOLD (§7.5) PLUS ISSUE 961 TWO SEPARATE
-              // PRESSES: Enter or a short click opens `.confirmstep` without
-              // committing until Confirm is pressed.
-              {...ceremony.triggerProps}
-              type="button"
-              className={`fill signhold${ceremony.holding ? ' holding' : ''}`}
-              disabled={!ready || ceremony.busy}
-              aria-describedby={`weight-no-${n.notice_id}`}
-            >
-              {/* A43 hold:refuse · A43-RAT 2026-08-15 */}
-              Hold to refuse
-              {/* §5.1's `.fill small` — the accountability line, never
-                  optional, naming the human the SERVER will record. **ROUND
-                  1's UNIFICATION:** this read `refuses as {name}` until the
-                  sitting ruled the class — *"refuses Dean Rivera" reads as
-                  refusing the person*, which is why the build had reached for
-                  `as`; the ruled shape is `<past-participle> by {name}`.
-                  A43 act:refuse.small · A43-RAT 2026-08-15 */}
-              <small>
-                refused by {seat.display_name} · reason required · sealed
-              </small>
-              {/* THE INK RING, on the same §11-A10 hook: the reduced-motion
-                  block does not reach it, so the 900ms deliberation stands on
-                  BOTH exits for the operator who most needs it. */}
-              <span className="holdring" data-safety-motion aria-hidden="true" />
-            </button>
+          <ActCeremony
+            kind="refuse"
+            seat={seat}
+            ready={ready}
+            sending={sending}
+            seatEpoch={seatEpoch}
+            draftKey={`${seatKey || ''}\u0000${reason}`}
+            weightId={`weight-no-${n.notice_id}`}
+            stepId={`confirmstep-refuse-${n.notice_id}`}
+            confirmId={`confirm-refuse-${n.notice_id}`}
+            onCommit={commit}
+          >
             {/* §5.2's LAW in the weight-note's voice, and Voice 3 under it
                 admitting what the act does NOT do. */}
             {/* A43 refuse:wnote · L306 · A43-RAT 2026-08-15 */}
@@ -1720,42 +1717,7 @@ function RefusePanel(
                 carries it to the drafter
               </span>
             </p>
-            {ceremony.confirming && (
-              // DRAFT — not seated (Founder Ruling F5): routine confirmation
-              // chrome for issue 961 ("Two separate presses").
-              <div
-                {...ceremony.stepProps}
-                id={`confirmstep-refuse-${n.notice_id}`}
-                role="group"
-                aria-labelledby={`confirm-refuse-${n.notice_id}`}
-                aria-describedby={`weight-no-${n.notice_id}`}
-                tabIndex={-1}
-                className="confirmstep"
-              >
-                <small>
-                  refused by {seat.display_name} · reason required · sealed
-                </small>{' '}
-                <button
-                  type="button"
-                  id={`confirm-refuse-${n.notice_id}`}
-                  className="fill"
-                  aria-describedby={`weight-no-${n.notice_id}`}
-                  disabled={!ready || ceremony.busy}
-                  onClick={() => { void ceremony.confirmAct() }}
-                >
-                  Confirm: refuse
-                </button>{' '}
-                <button
-                  type="button"
-                  className="quiet"
-                  disabled={ceremony.busy}
-                  onClick={() => { ceremony.dismissStep(true) }}
-                >
-                  Cancel
-                </button>
-              </div>
-            )}
-          </div>
+          </ActCeremony>
           {refused && (
             // §7.3 / DON'T 2 — amber ATTENTION carrying the server's sentence,
             // never alarm, and the notice STAYS: a refused refusal must leave

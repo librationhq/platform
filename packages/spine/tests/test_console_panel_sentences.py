@@ -3616,18 +3616,18 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
         # stale-lift & review strings, **135** including Wave AF's 8
         # Escalations.tsx strings (7 DRAFT operator chrome strings in
         # `ESCALATIONS_DRAFT_DOCKET` plus the `#961` confirm-step repeat of
-        # ratified `act:close.small`), and **141** including #961's six inline
-        # confirm-step strings on `CaseRoom.tsx` (`SignPanel` + `RefusePanel`:
-        # two ratified accountability smalls + `Confirm: sign` + `Confirm: refuse`
-        # + two `Cancel` buttons; Quarantine 20 · CaseRoom 47 · Escalations 26 ·
-        # ConsoleShell 48).
+        # ratified `act:close.small`), and **140** including #961's five inline
+        # confirm-step strings on `CaseRoom.tsx` (`SignPanel` + `RefusePanel`
+        # via shared `ActCeremony`: two ratified accountability smalls +
+        # `Confirm: sign` + `Confirm: refuse` + shared `Cancel` button;
+        # Quarantine 20 · CaseRoom 46 · Escalations 26 · ConsoleShell 48).
         self.assertEqual(
-            141, found, f"the JSX-text scan found {found} human-readable "
-            "strings across the ruled surfaces — it reads 141, so the regex "
+            140, found, f"the JSX-text scan found {found} human-readable "
+            "strings across the ruled surfaces — it reads 140, so the regex "
             "has gone deaf or a panel has lost its words")
         self.assertEqual(
-            141, present_found, f"rendered presence count read {present_found} "
-            "(expected 141) — a rendered sentence cannot be replaced by a "
+            140, present_found, f"rendered presence count read {present_found} "
+            "(expected 140) — a rendered sentence cannot be replaced by a "
             "dead binding or unreturned JSX")
         # AND THE DOCKET IS A LIST OF THINGS THAT ARE REALLY THERE. An
         # entry that stops matching is a sentence that moved — the exemption
