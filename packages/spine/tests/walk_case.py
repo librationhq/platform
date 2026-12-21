@@ -391,6 +391,8 @@ function screenCallsInner(text) {
       case 'reactNamespace': return 'RN'
       case 'reactWrapper': return 'RW:' + v.name
       case 'undef': return 'U'
+      case 'falsy': return 'Z'
+      case 'opaque': return 'O'
       case 'str': return 'S:' + v.text
       case 'tpl': return 'T:' + v.template
       case 'param': return v.hasQuery ? 'PQ' : 'P'
@@ -458,6 +460,8 @@ function screenCallsInner(text) {
       case 'reactNamespace': return 'reactNs'
       case 'reactWrapper': return 'reactWrap:' + v.name
       case 'undef': return 'undef'
+      case 'falsy': return 'falsy'
+      case 'opaque': return 'opaque'
       case 'str': return 'str:' + v.pos + ':' + v.text
       case 'tpl': return 'tpl:' + v.pos + ':' + v.template
       case 'fn': {
@@ -713,8 +717,9 @@ function screenCallsInner(text) {
   function canPropBeAbsentOnValSet(rhsVals, key) {
     if (!rhsVals || rhsVals.size === 0) return false
     for (const v of rhsVals.values()) {
-      if (v.kind === 'undef') return true
+      if (v.kind === 'undef' || v.kind === 'falsy') return true
       if (v.kind === 'obj') {
+        if (v.suppressDefaults) continue
         if (v.passedProps) {
           if (!v.passedProps.has(key)) return true
         } else {
@@ -724,6 +729,52 @@ function screenCallsInner(text) {
       }
     }
     return false
+  }
+
+  function hasObjVal(vs) {
+    if (!vs || vs.size === 0) return false
+    for (const v of vs.values()) {
+      if (v.kind === 'obj' || v.kind === 'propsObj') return true
+    }
+    return false
+  }
+
+  function emptyBranchMarker(expr) {
+    const u = unwrap(expr)
+    if (u && (u.kind === ts.SyntaxKind.FalseKeyword || u.kind === ts.SyntaxKind.NullKeyword)) {
+      return valOf({ kind: 'falsy' })
+    }
+    return valOf({ kind: 'opaque' })
+  }
+
+  function evalSpreadValSet(rawExpr, scope, ctx) {
+    const expr = unwrap(rawExpr)
+    if (!expr || ctx.depth > MAX_DEPTH) return EMPTY
+    if (ts.isBinaryExpression(expr)) {
+      const op = expr.operatorToken.kind
+      if (op === ts.SyntaxKind.AmpersandAmpersandToken) {
+        evalExpr(expr.left, scope, ctx)
+        return union(evalSpreadValSet(expr.right, scope, ctx), valOf({ kind: 'falsy' }))
+      }
+      if (op === ts.SyntaxKind.BarBarToken || op === ts.SyntaxKind.QuestionQuestionToken) {
+        const lv = evalSpreadValSet(expr.left, scope, ctx)
+        const rv = evalSpreadValSet(expr.right, scope, ctx)
+        let out = union(lv, rv)
+        if (lv.size === 0) out = union(out, emptyBranchMarker(expr.left))
+        if (rv.size === 0) out = union(out, emptyBranchMarker(expr.right))
+        return out
+      }
+    }
+    if (ts.isConditionalExpression(expr)) {
+      evalExpr(expr.condition, scope, ctx)
+      const tv = evalSpreadValSet(expr.whenTrue, scope, ctx)
+      const fv = evalSpreadValSet(expr.whenFalse, scope, ctx)
+      let out = union(tv, fv)
+      if (tv.size === 0) out = union(out, emptyBranchMarker(expr.whenTrue))
+      if (fv.size === 0) out = union(out, emptyBranchMarker(expr.whenFalse))
+      return out
+    }
+    return evalExpr(expr, scope, ctx)
   }
 
   const propDefaultKeysCache = new WeakMap()
@@ -813,6 +864,8 @@ function screenCallsInner(text) {
   const hrefFetchSummary = new Map()    // skey -> Set<method>
   const hrefLinkSummary = new Map()     // skey -> boolean
   const incomingHelperProps = new Map() // fnNode -> Map<propName, ValSet>
+  const exportedFns = new Set()
+  const calledJsxTargets = new Set()
   let summaryChanged = false
 
   function addMethodsToMap(map, key, methods) {
@@ -1210,7 +1263,7 @@ function screenCallsInner(text) {
         activeProps.set(attrName, { valSet, isStringLit, isDirectUrlExpr })
         for (const sp of activeSpreads) sp.overridden.add(attrName)
       } else if (ts.isJsxSpreadAttribute(prop)) {
-        const sv = evalExpr(prop.expression, scope, ctx)
+        const sv = evalSpreadValSet(prop.expression, scope, ctx)
         // If spread evaluates strictly to concrete object(s) defining key `k`,
         // override any earlier explicit attribute `k` (React left-to-right semantics).
         const objs = [...sv.values()].filter(v => v.kind === 'obj')
@@ -1310,11 +1363,15 @@ function screenCallsInner(text) {
           hasUnknownSpread = true
           continue
         }
-        const objs = [...sp.valSet.values()].filter(v => v.kind === 'obj')
-        if (objs.length !== sp.valSet.size) {
+        const items = [...sp.valSet.values()]
+        const objs = items.filter(v => v.kind === 'obj')
+        const hasFalsy = items.some(v => v.kind === 'falsy')
+        const allConcrete = items.every(v => v.kind === 'obj' || v.kind === 'falsy')
+        if (!allConcrete || objs.some(v => v.hasUnknownSpread)) {
           hasUnknownSpread = true
           continue
         }
+        if (hasFalsy || objs.length === 0) continue
         const candidateKeys = new Set()
         if (objs[0].passedProps) {
           for (const k of objs[0].passedProps) candidateKeys.add(k)
@@ -1350,6 +1407,7 @@ function screenCallsInner(text) {
       const targetDefScope = tv.defScope
 
       if (ctx.mode === 'discover') {
+        calledJsxTargets.add(targetFn)
         if (callHelperMap && callHelperMap.size > 0) {
           for (const [attrName, vs] of callHelperMap) {
             for (const v of vs.values()) {
@@ -1595,7 +1653,12 @@ function screenCallsInner(text) {
       }
       if (ts.isConditionalExpression(node)) {
         evalExpr(node.condition, scope, ctx)
-        return union(evalExpr(node.whenTrue, scope, ctx), evalExpr(node.whenFalse, scope, ctx))
+        const tv = evalExpr(node.whenTrue, scope, ctx)
+        const fv = evalExpr(node.whenFalse, scope, ctx)
+        let out = union(tv, fv)
+        if (tv.size === 0 && hasObjVal(fv)) out = union(out, emptyBranchMarker(node.whenTrue))
+        else if (fv.size === 0 && hasObjVal(tv)) out = union(out, emptyBranchMarker(node.whenFalse))
+        return out
       }
       if (ts.isBinaryExpression(node)) {
         const op = node.operatorToken.kind
@@ -1631,10 +1694,16 @@ function screenCallsInner(text) {
         }
         if (op === ts.SyntaxKind.AmpersandAmpersandToken) {
           evalExpr(node.left, scope, ctx)
-          return evalExpr(node.right, scope, ctx)
+          const rv = evalExpr(node.right, scope, ctx)
+          return hasObjVal(rv) ? union(rv, valOf({ kind: 'falsy' })) : rv
         }
         if (op === ts.SyntaxKind.BarBarToken || op === ts.SyntaxKind.QuestionQuestionToken) {
-          return union(evalExpr(node.left, scope, ctx), evalExpr(node.right, scope, ctx))
+          const lv = evalExpr(node.left, scope, ctx)
+          const rv = evalExpr(node.right, scope, ctx)
+          let out = union(lv, rv)
+          if (lv.size === 0 && hasObjVal(rv)) out = union(out, emptyBranchMarker(node.left))
+          else if (rv.size === 0 && hasObjVal(lv)) out = union(out, emptyBranchMarker(node.right))
+          return out
         }
         if (op === ts.SyntaxKind.PlusToken) {
           const lhs = evalExpr(node.left, scope, ctx)
@@ -1740,6 +1809,7 @@ function screenCallsInner(text) {
       if (ts.isObjectLiteralExpression(node)) {
         const props = new Map()
         const spreadPropsObjs = []
+        let objHasUnknownSpread = false
         for (const p of node.properties) {
           if (ts.isPropertyAssignment(p)) {
             const k = propNameText(p.name, scope, ctx)
@@ -1763,9 +1833,14 @@ function screenCallsInner(text) {
           } else if (ts.isGetAccessorDeclaration(p) || ts.isSetAccessorDeclaration(p)) {
             deferNestedFn(p, scope, ctx)
           } else if (ts.isSpreadAssignment(p)) {
-            const sv = evalExpr(p.expression, scope, ctx)
-            const objs = [...sv.values()].filter(v => v.kind === 'obj')
+            const sv = evalSpreadValSet(p.expression, scope, ctx)
+            const items = [...sv.values()]
+            const objs = items.filter(v => v.kind === 'obj')
             const allObjs = objs.length > 0 && objs.length === sv.size
+            if (sv.size === 0 || items.some(v => v.kind === 'opaque' || v.kind === 'propsObj'
+                || (v.kind === 'obj' && v.hasUnknownSpread))) {
+              objHasUnknownSpread = true
+            }
             const commonKeys = new Set()
             if (allObjs) {
               for (const k of objs[0].props.keys()) commonKeys.add(k)
@@ -1780,7 +1855,7 @@ function screenCallsInner(text) {
               }
             }
             const hadBefore = new Set(props.keys())
-            for (const item of sv.values()) {
+            for (const item of items) {
               if (item.kind === 'obj') {
                 for (const [k, pv] of item.props) {
                   props.set(k, union(props.get(k), pv))
@@ -1792,16 +1867,18 @@ function screenCallsInner(text) {
                 spreadPropsObjs.push({ id: item.id, excluded: new Set(item.excluded) })
               }
             }
-            if (allObjs) {
+            if (objs.length > 0) {
               for (const [k, pv] of props) {
-                if (!hadBefore.has(k) && !commonKeys.has(k)) {
+                if (!hadBefore.has(k) && (!allObjs || !commonKeys.has(k))) {
                   pv.set('undef', { kind: 'undef' })
                 }
               }
             }
           }
         }
-        return valOf({ kind: 'obj', node, props, spreadPropsObjs })
+        const objVal = { kind: 'obj', node, props, spreadPropsObjs }
+        if (objHasUnknownSpread) objVal.hasUnknownSpread = true
+        return valOf(objVal)
       }
       if (ts.isArrayLiteralExpression(node)) {
         for (const el of node.elements) {
@@ -1884,6 +1961,20 @@ function screenCallsInner(text) {
     return valOf({ kind: 'obj', node: classNode, props: staticProps, spreadPropsObjs: [] })
   }
 
+  function filterHelperVals(vs) {
+    const out = makeValSet()
+    if (!vs || vs.size === 0) return out
+    for (const v of vs.values()) {
+      if (v.kind === 'fetch' || v.kind === 'read') {
+        out.set(valKey(v), v)
+      } else if (v.kind === 'fn') {
+        const ms = ensurePosSummary(v.node, v.defScope)
+        if (ms && ms.size > 0) out.set(valKey(v), v)
+      }
+    }
+    return out
+  }
+
   function walkDeferredClosure(fnNode, defScope, ctx) {
     if (!fnNode || !fnNode.body) return
     if (ctx.mode !== 'summary') {
@@ -1895,16 +1986,38 @@ function screenCallsInner(text) {
       fnScope.declare(fnNode.name.text, valOf({ kind: 'fn', node: fnNode, defScope }))
     }
     const inc = ctx.mode !== 'summary' ? incomingHelperProps.get(fnNode) : null
+    const useUncalledExportDefaults = (
+      ctx.mode !== 'summary'
+      && (ctx.mode === 'emit' || ctx.round > 0)
+      && exportedFns.has(fnNode)
+      && !calledJsxTargets.has(fnNode)
+    )
+    let propsMap = inc && inc.size > 0 ? new Map(inc) : null
+    if (useUncalledExportDefaults) {
+      const defKeys = collectPropDefaultKeys(fnNode)
+      for (const dk of defKeys) {
+        if (dk === 'url' || dk === 'href') continue
+        const hv = filterHelperVals(evalPropDefault(fnNode, defScope, dk, ctx))
+        if (hv.size > 0) {
+          if (!propsMap) propsMap = new Map()
+          propsMap.set(dk, union(propsMap.get(dk), hv))
+        }
+      }
+    }
     for (let i = 0; i < (fnNode.parameters ? fnNode.parameters.length : 0); i++) {
       const param = fnNode.parameters[i]
-      if (i === 0 && inc && inc.size > 0) {
+      if (i === 0 && propsMap && propsMap.size > 0) {
         const incObj = valOf({
           kind: 'obj',
           node: param,
-          props: new Map(inc),
+          props: propsMap,
           spreadPropsObjs: [],
+          suppressDefaults: true,
         })
         bindPattern(param.name, incObj, fnScope, ctx, 'declare')
+      } else if (useUncalledExportDefaults && ts.isIdentifier(param.name) && param.initializer) {
+        const hv = filterHelperVals(evalExpr(param.initializer, defScope, ctx))
+        bindPattern(param.name, hv, fnScope, ctx, 'declare')
       } else {
         bindPattern(param.name, EMPTY, fnScope, ctx, 'declare')
       }
@@ -1970,10 +2083,18 @@ function screenCallsInner(text) {
     }
   }
 
+  function hasExportModifier(node) {
+    return !!(node && node.modifiers && node.modifiers.some(
+      m => m.kind === ts.SyntaxKind.ExportKeyword))
+  }
+
   function hoistStatements(stmts, scope, isRoot) {
     for (const stmt of stmts) {
-      if (ts.isFunctionDeclaration(stmt) && stmt.name) {
-        scope.declare(stmt.name.text, valOf({ kind: 'fn', node: stmt, defScope: scope }))
+      if (ts.isFunctionDeclaration(stmt)) {
+        if (stmt.name) {
+          scope.declare(stmt.name.text, valOf({ kind: 'fn', node: stmt, defScope: scope }))
+        }
+        if (isRoot && hasExportModifier(stmt)) exportedFns.add(stmt)
       } else if (ts.isVariableStatement(stmt)) {
         const isVar = !(stmt.declarationList.flags & (ts.NodeFlags.Const | ts.NodeFlags.Let))
         if (!isRoot && isVar) continue
@@ -2060,10 +2181,33 @@ function screenCallsInner(text) {
             } else if (isConst && (ts.isStringLiteral(init) || ts.isNoSubstitutionTemplateLiteral(init))) {
               scope.declare(d.name.text, valOf({ kind: 'str', text: init.text, pos: init.getStart(sf) }))
             }
+            if (hasExportModifier(stmt)) {
+              const bound = scope.lookup(d.name.text)
+              if (bound) {
+                for (const bv of bound.values()) {
+                  if (bv.kind === 'fn') exportedFns.add(bv.node)
+                }
+              }
+            }
           }
         } else if (ts.isClassDeclaration(stmt) && stmt.name) {
           const cv = walkClassMembers(stmt, scope, dummyCtx)
           scope.declare(stmt.name.text, cv)
+        }
+      }
+      for (const stmt of stmts) {
+        if (ts.isExportDeclaration(stmt) && !stmt.moduleSpecifier
+            && stmt.exportClause && ts.isNamedExports(stmt.exportClause)) {
+          for (const spec of stmt.exportClause.elements) {
+            if (spec.isTypeOnly) continue
+            const orig = (spec.propertyName || spec.name).text
+            const bound = scope.lookup(orig)
+            if (bound) {
+              for (const bv of bound.values()) {
+                if (bv.kind === 'fn') exportedFns.add(bv.node)
+              }
+            }
+          }
         }
       }
     }
@@ -2128,7 +2272,14 @@ function screenCallsInner(text) {
         return 'continue'
       }
       if (ts.isExportAssignment(stmt)) {
-        if (stmt.expression) evalExpr(stmt.expression, scope, ctx)
+        if (stmt.expression) {
+          const ev = evalExpr(stmt.expression, scope, ctx)
+          if (!stmt.isExportEquals) {
+            for (const v of ev.values()) {
+              if (v.kind === 'fn') exportedFns.add(v.node)
+            }
+          }
+        }
         return 'normal'
       }
       if (ts.isBlock(stmt)) {
@@ -2405,6 +2556,7 @@ function screenCallsInner(text) {
     const rootScope = makeRootScope()
     const discoverCtx = {
       mode: 'discover',
+      round,
       targetId: -1,
       trackProp: 'url',
       foundMethods: new Set(),
@@ -2415,7 +2567,21 @@ function screenCallsInner(text) {
       visitedFns: new Set(),
     }
     walkBlockStatements(sf.statements, rootScope, discoverCtx, true)
-    if (!summaryChanged) break
+    if (!summaryChanged) {
+      if (round === 0) {
+        let needsExportDefaultPass = false
+        for (const fn of exportedFns) {
+          if (calledJsxTargets.has(fn)) continue
+          if (collectPropDefaultKeys(fn).length > 0
+              || (fn.parameters && fn.parameters.some(p => p.initializer))) {
+            needsExportDefaultPass = true
+            break
+          }
+        }
+        if (needsExportDefaultPass) continue
+      }
+      break
+    }
   }
 
   roundAnalyzedPos = new Set()

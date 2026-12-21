@@ -1698,6 +1698,146 @@ class ScreenCallsUrlPropBindingTests(unittest.TestCase):
             ],
         )
 
+    def test_r5_p1_conditional_and_ternary_opaque_spreads_preserve_prior_keys(self):
+        source = """
+        async function post(url: string) {
+          return fetch(url, { method: 'POST' })
+        }
+        function ConfirmAct({ url }: { url: string }) {
+          return <button onClick={() => post(url)}>Go</button>
+        }
+        function Wrapper(props: { url: string; cond?: boolean }) {
+          const next = { ...props, ...(props.cond && { url: '/api/wrap-override-and' }) }
+          return <ConfirmAct {...next} />
+        }
+        export function Screen({
+          cond, isRead, isWrite, unknownProps,
+        }: {
+          cond: boolean; isRead: boolean; isWrite: boolean; unknownProps: Record<string, unknown>
+        }) {
+          const objAnd = {
+            url: '/api/default-and',
+            ...(cond && { url: '/api/override-and' }),
+          }
+          const objOpaqueTern = {
+            url: '/api/default-opaque-tern',
+            ...(cond ? { url: '/api/override-opaque-tern' } : unknownProps),
+          }
+          const extraAnd = cond && { url: '/api/var-override-and' }
+          const objVarAnd = {
+            url: '/api/var-default-and',
+            ...extraAnd,
+          }
+          const maybeInit = isWrite && { method: 'POST' }
+          fetch('/api/method-and', {
+            method: 'POST',
+            ...(isRead && { method: 'GET' }),
+          })
+          fetch('/api/method-only-and', {
+            ...(isWrite && { method: 'POST' }),
+          })
+          fetch('/api/var-method-and', { ...maybeInit })
+          return (
+            <div>
+              <ConfirmAct {...objAnd} />
+              <ConfirmAct {...objOpaqueTern} />
+              <ConfirmAct {...objVarAnd} />
+              <ConfirmAct
+                url="/api/jsx-default-and"
+                {...(cond && { url: '/api/jsx-override-and' })}
+              />
+              <ConfirmAct
+                url="/api/jsx-default-opaque"
+                {...(cond ? { url: '/api/jsx-override-opaque' } : unknownProps)}
+              />
+              <Wrapper url="/api/wrap-prop-and" cond={cond} />
+            </div>
+          )
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/wrap-override-and"),
+                ("POST", "/api/default-and"),
+                ("POST", "/api/override-and"),
+                ("POST", "/api/default-opaque-tern"),
+                ("POST", "/api/override-opaque-tern"),
+                ("POST", "/api/var-override-and"),
+                ("POST", "/api/var-default-and"),
+                ("POST", "/api/method-and"),
+                ("GET", "/api/method-and"),
+                ("POST", "/api/method-only-and"),
+                ("GET", "/api/method-only-and"),
+                ("POST", "/api/var-method-and"),
+                ("GET", "/api/var-method-and"),
+                ("POST", "/api/jsx-default-and"),
+                ("POST", "/api/jsx-override-and"),
+                ("POST", "/api/jsx-default-opaque"),
+                ("POST", "/api/jsx-override-opaque"),
+                ("POST", "/api/wrap-prop-and"),
+            ],
+        )
+
+    def test_r5_p2_uncalled_exported_component_default_helper_and_overridden_guard(self):
+        source = """
+        async function post(url: string) {
+          return fetch(url, { method: 'POST' })
+        }
+        function copyOnly(url: string) {
+          return navigator.clipboard.writeText(url)
+        }
+        function InnerChild({ send }: { send: typeof fetch }) {
+          return <button onClick={() => send('/api/exported-child-send', { method: 'DELETE' })}>Del</button>
+        }
+        export function ExportedPanel({ send = fetch }: { send?: typeof fetch }) {
+          return <button onClick={() => send('/api/exported-default-send', { method: 'POST' })}>Go</button>
+        }
+        export const ExportedArrow = ({ act = post }: { act?: (u: string) => void }) => (
+          <button onClick={() => act('/api/exported-arrow-act')}>Go</button>
+        )
+        export function ExportedPropsObj(props: { send?: typeof fetch }) {
+          const { send = fetch } = props
+          return <button onClick={() => send('/api/exported-props-obj-send', { method: 'PUT' })}>Put</button>
+        }
+        export function ExportedForwarding({ send = fetch }: { send?: typeof fetch }) {
+          return <InnerChild send={send} />
+        }
+        export function ExportedDeadDefaultUrl({
+          url = '/api/exported-dead-url-ignored',
+          send = fetch,
+        }: { url?: string; send?: typeof fetch }) {
+          return <code>{url}{String(Boolean(send))}</code>
+        }
+        export function ExportedOverriddenHelper({ act = post }: { act?: (u: string) => void }) {
+          return <button onClick={() => act('/api/exported-overridden-ignored')}>No</button>
+        }
+        function CalledWithOverriddenDefaultUrl({
+          act,
+          url = '/api/called-overridden-url-ignored',
+        }: { act: (u: string) => void; url?: string }) {
+          return <button onClick={() => act(url)}>Go</button>
+        }
+        export function Host() {
+          return (
+            <div>
+              <ExportedOverriddenHelper act={copyOnly} />
+              <CalledWithOverriddenDefaultUrl act={post} url="/api/called-explicit-url-real" />
+            </div>
+          )
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("DELETE", "/api/exported-child-send"),
+                ("POST", "/api/exported-default-send"),
+                ("POST", "/api/exported-arrow-act"),
+                ("PUT", "/api/exported-props-obj-send"),
+                ("POST", "/api/called-explicit-url-real"),
+            ],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
