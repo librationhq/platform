@@ -464,7 +464,7 @@ def _require_canonical_uuid_safe(value: object, *, field: str) -> str:
     UUID without ever calling ``repr()`` on untrusted input."""
     if type(value) is uuid.UUID:
         try:
-            raw_int = object.__getattribute__(value, "int")
+            raw_int = value.int
         except AttributeError:
             raise ValueError(
                 f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
