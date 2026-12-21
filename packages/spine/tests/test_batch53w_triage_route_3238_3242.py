@@ -33,8 +33,9 @@ Covers:
   * #3241 (P0) ``route/apply.py``:
       - ``_intake_distress_engaged()`` enforces ``type(lock_mode) is str``
         and maps through fixed literal table ``_CARD_LOCK_SQL`` (preserving
-        ``FOR UPDATE``, ``FOR NO KEY UPDATE``, ``FOR SHARE``,
-        ``FOR KEY SHARE``), defeating ``str``-subclass SQL injection.
+        ``FOR UPDATE``, ``FOR NO KEY UPDATE``, ``FOR SHARE``; ``FOR KEY SHARE``
+        was removed by #3531 because it does not block ``FOR NO KEY UPDATE``),
+        defeating ``str``-subclass SQL injection.
   * #3240 (P1) ``route/apply.py``:
       - ``route_card()`` requires exact ``str`` for ``urgency``,
         ``issue_class``, ``calendar_window``, and optional
@@ -864,7 +865,7 @@ class Issue3241IntakeDistressLockModeTest(unittest.TestCase):
         self.assertEqual(executed, [])
 
     def test_allowed_exact_str_lock_modes_use_canonical_literal(self):
-        for mode in ("FOR UPDATE", "FOR NO KEY UPDATE", "FOR SHARE", "FOR KEY SHARE"):
+        for mode in ("FOR UPDATE", "FOR NO KEY UPDATE", "FOR SHARE"):
             with self.subTest(lock_mode=mode):
                 seen_sql = []
 
@@ -884,6 +885,20 @@ class Issue3241IntakeDistressLockModeTest(unittest.TestCase):
                     seen_sql[0],
                     "SELECT overlay FROM spine.cards WHERE tenant_id = %s AND card_id = %s " + mode,
                 )
+
+        # #3531: FOR KEY SHARE is now refused because it does not block FOR NO KEY UPDATE
+        executed = []
+
+        class _NoSqlCursor:
+            def execute(self, sql, params=None):
+                executed.append(sql)
+
+        with self.assertRaises(ValueError):
+            apply_mod._intake_distress_engaged(
+                _NoSqlCursor(), TENANT_ID, CARD_ID, lock=True,
+                lock_mode="FOR KEY SHARE", check_door=False,
+            )
+        self.assertEqual(executed, [])
 
 
 class Issue3240RouteCardAndCommitActionExactStrTest(unittest.TestCase):
