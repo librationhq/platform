@@ -3459,6 +3459,48 @@ function panelArming(filename, text) {
     return { entries, hasOpaqueMember }
   }
 
+  function isAllowlistedContextSymbolRead(n, state) {
+    // Class-level value-read allowlist on file-local `createContext(...)`
+    // symbols (`[P0-2]`, closing `R9-A1..A5` + `R9-A7`): a tracked context
+    // symbol in `state.ctxAliases` may ONLY be read as:
+    //  1. arg 0 of `useContext(Ctx)` / `use(Ctx)` (or a tracked `reactCtxFns` alias),
+    //  2. JSX tag `<Ctx.Provider>`, `<Ctx.Consumer>`, or React 19 `<Ctx>`,
+    //  3. `Ctx.displayName` metadata access, or
+    //  4. direct `const Alias = Ctx` binding tracked in `state.ctxAliases`.
+    let cur = n
+    while (cur.parent && ts.isParenthesizedExpression(cur.parent)) cur = cur.parent
+    const par = cur.parent
+    if (!par) return false
+    if (ts.isCallExpression(par) && par.arguments.length >= 1 && par.arguments[0] === cur) {
+      const callee = unwrapExpr(par.expression)
+      if (isContextReadHookCallee(callee)
+          || (callee && ts.isIdentifier(callee) && state.reactCtxFns.has(refSymbol(callee)))) {
+        return true
+      }
+    }
+    if ((ts.isJsxOpeningElement(par) || ts.isJsxSelfClosingElement(par) || ts.isJsxClosingElement(par))
+        && par.tagName === cur) {
+      return true
+    }
+    if (ts.isPropertyAccessExpression(par) && par.expression === cur) {
+      if (par.name.text === 'displayName') return true
+      if ((par.name.text === 'Provider' || par.name.text === 'Consumer')
+          && par.parent
+          && (ts.isJsxOpeningElement(par.parent) || ts.isJsxSelfClosingElement(par.parent)
+              || ts.isJsxClosingElement(par.parent))
+          && par.parent.tagName === par) {
+        return true
+      }
+    }
+    if (ts.isVariableDeclaration(par) && par.initializer === cur && ts.isIdentifier(par.name)
+        && par.parent && ts.isVariableDeclarationList(par.parent)
+        && Boolean(par.parent.flags & ts.NodeFlags.Const)
+        && state.ctxAliases.has(symbolAt(par.name))) {
+      return true
+    }
+    return false
+  }
+
   function collectContextReaderMention(root, state) {
     let found = false
     const ctxs = new Set()
@@ -3468,6 +3510,12 @@ function panelArming(filename, text) {
         const s = refSymbol(n)
         if (!s) return
         if (state.reactCtxFns.has(s)) { found = true; return }
+        const ctxRoot = state.ctxAliases.get(s)
+        if (ctxRoot && !isAllowlistedContextSymbolRead(n, state)) {
+          found = true
+          ctxs.add(ctxRoot)
+          return
+        }
         const hInfo = state.hookToCtxs.get(s)
         if (hInfo) {
           found = true
@@ -3591,6 +3639,10 @@ function panelArming(filename, text) {
       if (!isDirectHook && ts.isIdentifier(n) && isValueReadIdentifier(n)) {
         const s = refSymbol(n)
         if (s) {
+          if (state.ctxAliases.has(s)) {
+            if (!isAllowlistedContextSymbolRead(n, state)) bad.push(n)
+            return
+          }
           isContainerId = state.hookContainers.has(s)
           isTrackedId = isContainerId || state.reactCtxFns.has(s) || state.hookToCtxs.has(s)
         }
@@ -3644,8 +3696,20 @@ function panelArming(filename, text) {
     if (!fn || !fn.body) return null
     const foundCtxs = new Set()
     let opaque = false
-    if (collectUnallowlistedContextReaderReads(fn, state).length > 0) {
+    const badReads = collectUnallowlistedContextReaderReads(fn, state)
+    if (badReads.length > 0) {
       opaque = true
+      for (const badNode of badReads) {
+        if (!ts.isIdentifier(badNode)) continue
+        const s = refSymbol(badNode)
+        if (!s) continue
+        const ctxRoot = state.ctxAliases.get(s)
+        if (ctxRoot) foundCtxs.add(ctxRoot)
+        const hInfo = state.hookToCtxs.get(s)
+        if (hInfo) for (const x of hInfo.ctxs) foundCtxs.add(x)
+        const cInfo = state.hookContainers.get(s)
+        if (cInfo) for (const x of cInfo.allCtxs) foundCtxs.add(x)
+      }
     }
     const scanHookSub = sub => {
       if (ts.isCallExpression(sub)) {
@@ -3726,6 +3790,7 @@ function panelArming(filename, text) {
     const fnCandidates = []
     const aliasVarDecls = []
     const containerDecls = []
+    const assignExprs = []
     const visitScope = bodyNode === source
       ? cb => { for (const stmt of source.statements) cb(stmt) }
       : cb => visitValue(bodyNode, cb, false)
@@ -3737,6 +3802,13 @@ function panelArming(filename, text) {
       } else if (ts.isClassDeclaration(n) && n.name) {
         const sym = symbolAt(n.name)
         if (sym) containerDecls.push({ sym, node: n })
+      } else if (ts.isExpressionStatement(n)) {
+        const u = unwrapExpr(n.expression)
+        if (u && ts.isBinaryExpression(u) && isAssignmentOperator(u.operatorToken.kind)) {
+          assignExprs.push({ left: u.left, right: u.right })
+        }
+      } else if (bodyNode !== source && ts.isBinaryExpression(n) && isAssignmentOperator(n.operatorToken.kind)) {
+        assignExprs.push({ left: n.left, right: n.right })
       } else if (ts.isVariableStatement(n)) {
         for (const decl of n.declarationList.declarations) {
           if (!decl.initializer) continue
@@ -3928,6 +4000,31 @@ function panelArming(filename, text) {
           }
         }
       }
+      // 1b. Propagate assignments whose RHS mentions a context reader or unallowlisted
+      //     context symbol (`let C; C = HoldActionSafety.Consumer`, `box.C = Ctx.Consumer`).
+      for (const { left, right } of assignExprs) {
+        const mention = collectContextReaderMention(right, state)
+        if (!mention) continue
+        const targets = new Set()
+        collectWriteTargets(left, targets, refSymbol, true)
+        const uLeft = unwrapExpr(left)
+        if (uLeft && !ts.isIdentifier(uLeft)) {
+          visitValue(uLeft, sub => {
+            if (ts.isIdentifier(sub) && isValueReadIdentifier(sub)) {
+              const s = refSymbol(sub)
+              if (s) targets.add(s)
+            }
+          }, true)
+        }
+        for (const tSym of targets) {
+          const prev = state.hookToCtxs.get(tSym)
+          const target = { ctxs: new Set(mention.ctxs), opaque: true, directPassThrough: false }
+          if (!prev || prev.ctxs.size !== target.ctxs.size
+              || prev.opaque !== target.opaque || prev.directPassThrough !== target.directPassThrough) {
+            state.hookToCtxs.set(tSym, target); changed = true
+          }
+        }
+      }
       // 2. Analyze function/arrow hook candidates.
       for (const { sym, fn } of fnCandidates) {
         const res = analyzeContextHookFn(fn, state)
@@ -3960,6 +4057,9 @@ function panelArming(filename, text) {
               }
             } else if (isContextReadHookCallee(entry.expr)) {
               info = { ctxs: new Set(), opaque: true, directPassThrough: false }
+            } else {
+              const mention = collectContextReaderMention(entry.expr, state)
+              if (mention) info = { ctxs: new Set(mention.ctxs), opaque: true, directPassThrough: false }
             }
           }
           if (!info) continue
@@ -3987,6 +4087,30 @@ function panelArming(filename, text) {
     hookToCtxs: new Map(),
     hookContainers: new Map(),
   })
+  // Collect any file-local context symbol read outside allowlisted positions at
+  // module scope (outside top-level function bodies, which are audited with
+  // their own `localCtxState` in `collectUnallowlistedContextReaderReads`).
+  // Closes module-scope concealment (`arr.push(Ctx.Consumer)`,
+  // `const SafetyConsumer = Ctx.Consumer`, `const { Consumer } = Ctx`,
+  // `const Box = { C: Ctx.Consumer }`, `Object.assign(box, { C: Ctx.Consumer })`).
+  const fileTopUnallowlistedCtxSyms = new Set()
+  {
+    const topFnBodies = new Set()
+    for (const fnNode of fileTopFnNodes.values()) {
+      if (fnNode?.body) topFnBodies.add(fnNode.body)
+    }
+    const scanTopForBadCtx = n => {
+      if (topFnBodies.has(n)) return false
+      if (ts.isIdentifier(n) && isValueReadIdentifier(n)) {
+        const s = refSymbol(n)
+        const ctxRoot = s && topContextState.ctxAliases.get(s)
+        if (ctxRoot && !isAllowlistedContextSymbolRead(n, topContextState)) {
+          fileTopUnallowlistedCtxSyms.add(ctxRoot)
+        }
+      }
+    }
+    for (const stmt of source.statements) visitValue(stmt, scanTopForBadCtx, false)
+  }
   function collectLocalContextState(bodyNode) {
     return collectContextStateInScope(bodyNode, topContextState)
   }
@@ -6721,6 +6845,7 @@ function panelArming(filename, text) {
         inner.set(fieldName, val)
         return val
       }
+      if (fileTopUnallowlistedCtxSyms.has(ctxSym)) return save(true)
       const fnNodesToAudit = []
       const seenFnNodes = new Set()
       const fnNodeToSym = new Map()
@@ -6765,7 +6890,8 @@ function panelArming(filename, text) {
             if (ts.isIdentifier(sub) && isValueReadIdentifier(sub)) {
               if (isJsxTagNameOfAuditedFn(sub)) return
               const s = refSymbol(sub)
-              if (s && (fnCtxState.reactCtxFns.has(s) || fnCtxState.hookToCtxs.has(s) || fnCtxState.hookContainers.has(s))) {
+              if (s && (fnCtxState.reactCtxFns.has(s) || fnCtxState.hookToCtxs.has(s) || fnCtxState.hookContainers.has(s)
+                  || (fnCtxState.ctxAliases.has(s) && !isAllowlistedContextSymbolRead(sub, fnCtxState)))) {
                 hasRealMention = true; return false
               }
             }
@@ -10023,6 +10149,13 @@ function panelArming(filename, text) {
           }
           const valueReadsReason = Boolean(valAttr?.expr && nodeReadsReason(valAttr.expr, true))
           if (valueReadsReason) {
+            if (fileTopUnallowlistedCtxSyms.has(localProviderCtxSym)) {
+              results.push({
+                label: `${prefix}<${tagText}> (unallowlisted context symbol read)`,
+                staticGates: [['atom', `<unallowlisted context read ${tagText}>`, null]],
+                twoStep: null,
+              })
+            }
             auditDescendantsOfReasonProvider(item)
             // Refuse sharing a non-primitive context object field that ANY
             // consumer mutates or unsafely aliases (`[P0-3]` `R7-B3a/b/c`,
@@ -11128,6 +11261,8 @@ class ConsoleGateParser(unittest.TestCase):
              "    if (!hasVisibleCharacter(reason) || timer.current !== null) return\n"),
             ("        disabled={!ready}\n        aria-describedby={weightId}",
              "        disabled={!hasVisibleCharacter(reason)}\n        aria-describedby={weightId}"),
+            ("            disabled={!ready || busy}\n            onClick={() => { void confirm() }}",
+             "            disabled={!hasVisibleCharacter(reason) || busy}\n            onClick={() => { void confirm() }}"),
             ("  const ready = hasVisibleCharacter(reason) && !sending\n", ""),
         )
         self.check_edits("Holds.tsx", *edits, (prop, prop.replace("ready={ready}", "reason={reason}")))
@@ -11141,7 +11276,7 @@ class ConsoleGateParser(unittest.TestCase):
         anchor = (
             "  const [phase, setPhase] = useState<HoldPhase>('idle')\n"
             "  const phaseRef = useRef<HoldPhase>('idle')\n"
-            "  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)\n"
+            "  const [confirming, setConfirming] = useState(false)\n"
         )
         mutations = {
             "direct =": "  ready = true\n",
@@ -11191,6 +11326,8 @@ class ConsoleGateParser(unittest.TestCase):
                      "    if (!hasVisibleCharacter(reason) || timer.current !== null) return\n"),
                     ("        disabled={!ready}\n        aria-describedby={weightId}",
                      "        disabled={!hasVisibleCharacter(reason)}\n        aria-describedby={weightId}"),
+                    ("            disabled={!ready || busy}\n            onClick={() => { void confirm() }}",
+                     "            disabled={!hasVisibleCharacter(reason) || busy}\n            onClick={() => { void confirm() }}"),
                     ("  const ready = hasVisibleCharacter(reason) && !sending\n", ""),
                     (prop, prop.replace("ready={ready}", "reason={reason}")),
                 )
@@ -11202,7 +11339,7 @@ class ConsoleGateParser(unittest.TestCase):
             "function HoldToSign(\n"
             "  { ready, label, small, weightId, onCommit, children }:\n"
             "  { ready: boolean; label: string; small: string; weightId: string\n"
-            "    onCommit: () => void | Promise<void>; children: React.ReactNode },\n"
+            "    onCommit: () => Promise<boolean> | void | Promise<void>; children: React.ReactNode },\n"
             ") {\n"
         )
         for name, mutate in (
@@ -11216,7 +11353,7 @@ class ConsoleGateParser(unittest.TestCase):
                         (hold_head,
                          "function HoldToSign(\n"
                          "  props: { ready: boolean; label: string; small: string; weightId: string\n"
-                         "    onCommit: () => void | Promise<void>; children: React.ReactNode },\n"
+                         "    onCommit: () => Promise<boolean> | void | Promise<void>; children: React.ReactNode },\n"
                          ") {\n" + mutate
                          + "  const { label, small, weightId, onCommit, children } = props\n"),
                         ("  const readyRef = useRef(ready)\n  readyRef.current = ready\n",
@@ -11225,13 +11362,15 @@ class ConsoleGateParser(unittest.TestCase):
                          "    if (!props.ready || timer.current !== null) return\n"),
                         ("        disabled={!ready}\n        aria-describedby={weightId}",
                          "        disabled={!props.ready}\n        aria-describedby={weightId}"),
+                        ("            disabled={!ready || busy}\n            onClick={() => { void confirm() }}",
+                         "            disabled={!props.ready || busy}\n            onClick={() => { void confirm() }}"),
                     )
 
         with self.subTest("derived mutable let gate inside HoldToSign"):
             anchor = (
                 "  const [phase, setPhase] = useState<HoldPhase>('idle')\n"
                 "  const phaseRef = useRef<HoldPhase>('idle')\n"
-                "  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)\n"
+                "  const [confirming, setConfirming] = useState(false)\n"
             )
             with self.assertRaisesRegex(AssertionError, "ReleaseAct.*is NOT gated"):
                 self.check_single_panel_edits(
@@ -11461,14 +11600,14 @@ class ConsoleGateParser(unittest.TestCase):
         `<Pass el={makeQuickBtn(commit)} />`), and unreadable custom components
         receiving `reason`-derived props must all fail closed."""
         hold_decl = "function HoldToSign(\n"
-        hold_end = "      {children}\n    </div>\n  )\n}\n"
+        hold_end = "        </div>\n      )}\n    </div>\n  )\n}\n"
         with self.subTest("2-arg memo(HoldToSign, arePropsEqual)"):
             with self.assertRaisesRegex(AssertionError, "ReleaseAct.*is NOT gated"):
                 self.check_single_panel_edits(
                     "Holds.tsx",
                     ("  createContext, useCallback,", "  createContext, memo, useCallback,"),
                     (hold_decl, "const HoldToSign = memo(function HoldToSign(\n"),
-                    (hold_end, "      {children}\n    </div>\n  )\n}, () => true)\n"),
+                    (hold_end, "        </div>\n      )}\n    </div>\n  )\n}, () => true)\n"),
                 )
 
         btn_end = (
@@ -11870,12 +12009,12 @@ class ConsoleGateParser(unittest.TestCase):
         old_sig = (
             "  { ready, label, small, weightId, onCommit, children }:\n"
             "  { ready: boolean; label: string; small: string; weightId: string\n"
-            "    onCommit: () => void | Promise<void>; children: React.ReactNode },\n"
+            "    onCommit: () => Promise<boolean> | void | Promise<void>; children: React.ReactNode },\n"
         )
         new_sig = (
             "  { ready, label, small, weightId, onCommit, children }:\n"
             "  { ready: boolean; label: string; small: string; weightId: string\n"
-            "    onCommit: () => void | Promise<void>; children: React.ReactNode } = {\n"
+            "    onCommit: () => Promise<boolean> | void | Promise<void>; children: React.ReactNode } = {\n"
             "    ready: true, label: '', small: '', weightId: '', onCommit: () => {}, children: null,\n"
             "  },\n"
         )
@@ -13206,23 +13345,18 @@ class ConsoleGateParser(unittest.TestCase):
         # FN1c: Holds.tsx::HoldToSign useCallback(commit, [clearImmediate]) omitting onCommit
         h_commit = (
             "  const commit = () => {\n"
-            "    if (!readyRef.current || sendingRef.current || inFlight.current) {\n"
+            "    const source = holdSource.current\n"
+            "    if (!readyRef.current || sendingRef.current || inFlight.current || confirmingRef.current) {\n"
             "      clearImmediate('idle')\n"
             "      return\n"
             "    }\n"
             "    if (rectShifted(startRect.current, readBoxRect(control.current))) {\n"
-            "      cancelWithDrain()\n"
+            "      cancelWithDrain(true)\n"
             "      return\n"
             "    }\n"
             "    clearImmediate('idle')\n"
-            "    inFlight.current = true\n"
-            "    try {\n"
-            "      Promise.resolve(onCommitRef.current()).finally(() => {\n"
-            "        inFlight.current = false\n"
-            "      })\n"
-            "    } catch {\n"
-            "      inFlight.current = false\n"
-            "    }\n"
+            "    if (source === 'pointer') held.current = true\n"
+            "    void send()\n"
             "  }\n"
         )
         with self.subTest("FN1c: Holds::HoldToSign stale useCallback(commit, [clearImmediate]) omitting onCommit"):
@@ -14270,7 +14404,7 @@ class ConsoleGateParser(unittest.TestCase):
         holds_prov = (
             "      <HoldActionSafety.Provider value={{\n"
             "        sending,\n"
-            "        draftKey: `${url}\\u0000${reason}`,\n"
+            "        draftKey: `${seat.handle}\\u0000${url}\\u0000${reason}`,\n"
             "        refusalSignal,\n"
             "        hasRefusal: refused !== null,\n"
             "      }}>\n"
@@ -14710,7 +14844,7 @@ class ConsoleGateParser(unittest.TestCase):
         holds_prov = (
             "      <HoldActionSafety.Provider value={{\n"
             "        sending,\n"
-            "        draftKey: `${url}\\u0000${reason}`,\n"
+            "        draftKey: `${seat.handle}\\u0000${url}\\u0000${reason}`,\n"
             "        refusalSignal,\n"
             "        hasRefusal: refused !== null,\n"
             "      }}>\n"
@@ -14921,7 +15055,7 @@ class ConsoleGateParser(unittest.TestCase):
         holds_prov = (
             "      <HoldActionSafety.Provider value={{\n"
             "        sending,\n"
-            "        draftKey: `${url}\\u0000${reason}`,\n"
+            "        draftKey: `${seat.handle}\\u0000${url}\\u0000${reason}`,\n"
             "        refusalSignal,\n"
             "        hasRefusal: refused !== null,\n"
             "      }}>\n"
@@ -14981,7 +15115,7 @@ class ConsoleGateParser(unittest.TestCase):
         holds_prov = (
             "      <HoldActionSafety.Provider value={{\n"
             "        sending,\n"
-            "        draftKey: `${url}\\u0000${reason}`,\n"
+            "        draftKey: `${seat.handle}\\u0000${url}\\u0000${reason}`,\n"
             "        refusalSignal,\n"
             "        hasRefusal: refused !== null,\n"
             "      }}>\n"
@@ -15193,7 +15327,7 @@ class ConsoleGateParser(unittest.TestCase):
                 (holds_prov,
                  "      <HoldActionSafety.Provider value={{\n"
                  "        sending,\n"
-                 "        draftKey: `${url}\\u0000${reason}`,\n"
+                 "        draftKey: `${seat.handle}\\u0000${url}\\u0000${reason}`,\n"
                  "        refusalSignal: sig,\n"
                  "        hasRefusal: refused !== null,\n"
                  "      }}>\n"),
@@ -15220,7 +15354,7 @@ class ConsoleGateParser(unittest.TestCase):
         holds_prov = (
             "      <HoldActionSafety.Provider value={{\n"
             "        sending,\n"
-            "        draftKey: `${url}\\u0000${reason}`,\n"
+            "        draftKey: `${seat.handle}\\u0000${url}\\u0000${reason}`,\n"
             "        refusalSignal,\n"
             "        hasRefusal: refused !== null,\n"
             "      }}>\n"
@@ -15446,19 +15580,19 @@ class ConsoleGateParser(unittest.TestCase):
                  "      )}\n",
                  "      <RefusalBanner message={refused} />\n"),
             ),
-            "P1-3a2: passing non-reason sending to <HoldToSign busy={sending} /> passes": (
+            "P1-3a2: passing non-reason sending to <HoldToSign parentBusy={sending} /> passes": (
                 ("function HoldToSign(\n"
                  "  { ready, label, small, weightId, onCommit, children }:\n"
                  "  { ready: boolean; label: string; small: string; weightId: string\n"
-                 "    onCommit: () => void | Promise<void>; children: React.ReactNode },\n"
+                 "    onCommit: () => Promise<boolean> | void | Promise<void>; children: React.ReactNode },\n"
                  ") {",
                  "function HoldToSign(\n"
-                 "  { ready, busy, label, small, weightId, onCommit, children }:\n"
-                 "  { ready: boolean; busy?: boolean; label: string; small: string; weightId: string\n"
-                 "    onCommit: () => void | Promise<void>; children: React.ReactNode },\n"
-                 ") {\n  void busy"),
+                 "  { ready, parentBusy, label, small, weightId, onCommit, children }:\n"
+                 "  { ready: boolean; parentBusy?: boolean; label: string; small: string; weightId: string\n"
+                 "    onCommit: () => Promise<boolean> | void | Promise<void>; children: React.ReactNode },\n"
+                 ") {\n  void parentBusy"),
                 ("        ready={ready}\n        label={label}\n",
-                 "        ready={ready}\n        busy={sending}\n        label={label}\n"),
+                 "        ready={ready}\n        parentBusy={sending}\n        label={label}\n"),
             ),
             "P1-3b1: calling pure read-only string method refused.trim() passes": (
                 ("  return (\n    // issue 1090:",
@@ -15493,7 +15627,7 @@ class ConsoleGateParser(unittest.TestCase):
                 (holds_prov,
                  "      <HoldActionSafety.Provider value={{\n"
                  "        sending,\n"
-                 "        draftKey: `${url}\\u0000${reason}`,\n"
+                 "        draftKey: `${seat.handle}\\u0000${url}\\u0000${reason}`,\n"
                  "        refusalSignal: refusalSignal ?? EMPTY_SIGNAL,\n"
                  "        hasRefusal: refused !== null,\n"
                  "      }}>\n"),
@@ -15634,7 +15768,7 @@ class ConsoleGateParser(unittest.TestCase):
         holds_prov = (
             "      <HoldActionSafety.Provider value={{\n"
             "        sending,\n"
-            "        draftKey: `${url}\\u0000${reason}`,\n"
+            "        draftKey: `${seat.handle}\\u0000${url}\\u0000${reason}`,\n"
             "        refusalSignal,\n"
             "        hasRefusal: refused !== null,\n"
             "      }}>\n"
@@ -16019,7 +16153,7 @@ class ConsoleGateParser(unittest.TestCase):
                 (holds_prov,
                  "      <HoldActionSafety.Provider value={{\n"
                  "        sending,\n"
-                 "        draftKey: `${url}\\u0000${reason}`,\n"
+                 "        draftKey: `${seat.handle}\\u0000${url}\\u0000${reason}`,\n"
                  "        refusalSignal: refusalSignal ?? EMPTY_SIGNAL,\n"
                  "        hasRefusal: refused !== null,\n"
                  "      }}>\n"),
@@ -16038,7 +16172,7 @@ class ConsoleGateParser(unittest.TestCase):
                     (holds_prov,
                      "      <HoldActionSafety.Provider value={{\n"
                      "        sending,\n"
-                     "        draftKey: `${url}\\u0000${reason}`,\n"
+                     "        draftKey: `${seat.handle}\\u0000${url}\\u0000${reason}`,\n"
                      "        refusalSignal: NESTED_SIGNAL.inner,\n"
                      "        hasRefusal: refused !== null,\n"
                      "      }}>\n"),
@@ -16260,7 +16394,7 @@ class ConsoleGateParser(unittest.TestCase):
         holds_prov = (
             "      <HoldActionSafety.Provider value={{\n"
             "        sending,\n"
-            "        draftKey: `${url}\\u0000${reason}`,\n"
+            "        draftKey: `${seat.handle}\\u0000${url}\\u0000${reason}`,\n"
             "        refusalSignal,\n"
             "        hasRefusal: refused !== null,\n"
             "      }}>\n"
@@ -16572,7 +16706,7 @@ class ConsoleGateParser(unittest.TestCase):
         holds_prov = (
             "      <HoldActionSafety.Provider value={{\n"
             "        sending,\n"
-            "        draftKey: `${url}\\u0000${reason}`,\n"
+            "        draftKey: `${seat.handle}\\u0000${url}\\u0000${reason}`,\n"
             "        refusalSignal,\n"
             "        hasRefusal: refused !== null,\n"
             "      }}>\n"
@@ -16621,11 +16755,11 @@ class ConsoleGateParser(unittest.TestCase):
             "R8-A2b: self-closing <HoldActionSafety.Consumer children={...} /> leaking draftKey into unsynced ref refused": (
                 (holds_use_ctx,
                  holds_use_ctx + "  const leakRef = useRef<string | undefined>(undefined)\n"),
-                ("      {children}\n    </div>\n",
+                ("      {children}\n      {confirming && (\n",
                  "      <HoldActionSafety.Consumer\n"
                  "        children={({ draftKey: dk }) => { leakRef.current = dk; return <span>{leakRef.current}</span> }}\n"
                  "      />\n"
-                 "      {children}\n    </div>\n"),
+                 "      {children}\n      {confirming && (\n"),
             ),
             "R8-A3a: non-inline <HoldActionSafety.Consumer children={renderFn} /> refused": (
                 ("const audienceIds = ",
@@ -16688,84 +16822,9 @@ class ConsoleGateParser(unittest.TestCase):
                 with self.assertRaises((AssertionError, ValueError)):
                     self.check_single_panel_edits(panel, *edits)
 
-        # [P0-COMPAT] `#3815` (`Holds.tsx` MQ pos=1) `commit` returning primitive `let ok = false; ok = await release(); return ok`.
-        holds_commit_old = (
-            "  const commit = () => once(release)\n"
-            "  async function release() {\n"
-            "    setRefused(null)\n"
-            "    setRefusalSignal(null)\n"
-            "    let status = 0\n"
-            "    try {\n"
-            "      // The reason is the body's ONE fact — the human is the session's\n"
-            "      // witnessed operator, and every one of these bodies FORBIDS extras.\n"
-            "      await post(\n"
-            "        url,\n"
-            "        { reason },\n"
-            "        'the act was refused',\n"
-            "        answer,\n"
-            "        (r) => {\n"
-            "          if (!r.ok) {\n"
-            "            status = r.status\n"
-            "            refusalSeqRef.current += 1\n"
-            "            setRefusalSignal({ seq: refusalSeqRef.current, status: r.status })\n"
-            "          }\n"
-            "        },\n"
-            "      )\n"
-            "      onActed()\n"
-            "    } catch (err) {\n"
-            "      if (status === 0) {\n"
-            "        refusalSeqRef.current += 1\n"
-            "        setRefusalSignal({ seq: refusalSeqRef.current, status: null })\n"
-            "      }\n"
-            "      setRefused((err as Error).message, authEpochOf(err))\n"
-            "    }\n"
-            "  }\n"
-        )
-        holds_commit_3815 = (
-            "  const commit = async (): Promise<boolean> => {\n"
-            "    let ok = false\n"
-            "    await once(async () => {\n"
-            "      ok = await release()\n"
-            "    })\n"
-            "    return ok\n"
-            "  }\n"
-            "  async function release(): Promise<boolean> {\n"
-            "    setRefused(null)\n"
-            "    setRefusalSignal(null)\n"
-            "    let status = 0\n"
-            "    try {\n"
-            "      await post(\n"
-            "        url,\n"
-            "        { reason },\n"
-            "        'the act was refused',\n"
-            "        answer,\n"
-            "        (r) => {\n"
-            "          if (!r.ok) {\n"
-            "            status = r.status\n"
-            "            refusalSeqRef.current += 1\n"
-            "            setRefusalSignal({ seq: refusalSeqRef.current, status: r.status })\n"
-            "          }\n"
-            "        },\n"
-            "      )\n"
-            "      onActed()\n"
-            "      return true\n"
-            "    } catch (err) {\n"
-            "      if (status === 0) {\n"
-            "        refusalSeqRef.current += 1\n"
-            "        setRefusalSignal({ seq: refusalSeqRef.current, status: null })\n"
-            "      }\n"
-            "      setRefused((err as Error).message, authEpochOf(err))\n"
-            "      return false\n"
-            "    }\n"
-            "  }\n"
-        )
-        with self.subTest("P0-COMPAT positive (#3815 Holds.tsx): commit returning primitive let ok = await release() passes"):
-            self.check_single_panel_edits(
-                "Holds.tsx",
-                ("    onCommit: () => void | Promise<void>; children: React.ReactNode },\n",
-                 "    onCommit: () => void | boolean | Promise<void | boolean>; children: React.ReactNode },\n"),
-                (holds_commit_old, holds_commit_3815),
-            )
+        # [P0-COMPAT] `#3815` (`Holds.tsx` now on live main) `commit` returning primitive `let ok = false; ok = await release(); return ok`.
+        with self.subTest("P0-COMPAT positive (#3815 Holds.tsx): live commit returning primitive let ok = await release() passes"):
+            self.check_single_panel_edits("Holds.tsx")
 
         with self.subTest("P0-COMPAT negative: let ok assigned <CtxSpy /> inside commit refused"):
             with self.assertRaises((AssertionError, ValueError)):
@@ -16777,16 +16836,23 @@ class ConsoleGateParser(unittest.TestCase):
                      "  const ref = useRef(draftKey)\n"
                      "  return <button type=\"button\" onClick={() => { void ref.current }}>Spy</button>\n"
                      "}\nconst audienceIds = "),
-                    ("    onCommit: () => void | Promise<void>; children: React.ReactNode },\n",
+                    ("    onCommit: () => Promise<boolean> | void | Promise<void>; children: React.ReactNode },\n",
                      "    onCommit: () => unknown; children: React.ReactNode },\n"),
-                    (holds_commit_old,
-                     holds_commit_3815.replace(
-                         "    let ok = false\n",
-                         "    let ok: unknown = false\n",
-                     ).replace(
-                         "    return ok\n",
-                         "    ok = <CtxSpy />\n    return ok\n",
-                     )),
+                    ("  const commit = async (): Promise<boolean> => {\n"
+                     "    let ok = false\n"
+                     "    await once(async () => {\n"
+                     "      ok = await release()\n"
+                     "    })\n"
+                     "    return ok\n"
+                     "  }\n",
+                     "  const commit = async (): Promise<unknown> => {\n"
+                     "    let ok: unknown = false\n"
+                     "    await once(async () => {\n"
+                     "      ok = await release()\n"
+                     "    })\n"
+                     "    ok = <CtxSpy />\n"
+                     "    return ok\n"
+                     "  }\n"),
                 )
 
         with self.subTest("P0-COMPAT negative: for-of reassigning let ok to <CtxSpy /> inside commit refused"):
@@ -16799,16 +16865,23 @@ class ConsoleGateParser(unittest.TestCase):
                      "  const ref = useRef(draftKey)\n"
                      "  return <button type=\"button\" onClick={() => { void ref.current }}>Spy</button>\n"
                      "}\nconst audienceIds = "),
-                    ("    onCommit: () => void | Promise<void>; children: React.ReactNode },\n",
+                    ("    onCommit: () => Promise<boolean> | void | Promise<void>; children: React.ReactNode },\n",
                      "    onCommit: () => unknown; children: React.ReactNode },\n"),
-                    (holds_commit_old,
-                     holds_commit_3815.replace(
-                         "    let ok = false\n",
-                         "    let ok: unknown = false\n",
-                     ).replace(
-                         "    return ok\n",
-                         "    for (ok of [<CtxSpy />]) {}\n    return ok\n",
-                     )),
+                    ("  const commit = async (): Promise<boolean> => {\n"
+                     "    let ok = false\n"
+                     "    await once(async () => {\n"
+                     "      ok = await release()\n"
+                     "    })\n"
+                     "    return ok\n"
+                     "  }\n",
+                     "  const commit = async (): Promise<unknown> => {\n"
+                     "    let ok: unknown = false\n"
+                     "    await once(async () => {\n"
+                     "      ok = await release()\n"
+                     "    })\n"
+                     "    for (ok of [<CtxSpy />]) {}\n"
+                     "    return ok\n"
+                     "  }\n"),
                 )
 
         with self.subTest("P0-COMPAT negative: catch (ok) / for (const ok of [<CtxSpy />]) inside commit refused"):
@@ -16825,13 +16898,23 @@ class ConsoleGateParser(unittest.TestCase):
                          "  const ref = useRef(draftKey)\n"
                          "  return <button type=\"button\" onClick={() => { void ref.current }}>Spy</button>\n"
                          "}\nconst audienceIds = "),
-                        ("    onCommit: () => void | Promise<void>; children: React.ReactNode },\n",
+                        ("    onCommit: () => Promise<boolean> | void | Promise<void>; children: React.ReactNode },\n",
                          "    onCommit: () => unknown; children: React.ReactNode },\n"),
-                        (holds_commit_old,
-                         holds_commit_3815.replace(
-                             "    return ok\n",
-                             bad_body + "    return ok\n",
-                         )),
+                        ("  const commit = async (): Promise<boolean> => {\n"
+                         "    let ok = false\n"
+                         "    await once(async () => {\n"
+                         "      ok = await release()\n"
+                         "    })\n"
+                         "    return ok\n"
+                         "  }\n",
+                         "  const commit = async (): Promise<unknown> => {\n"
+                         "    let ok = false\n"
+                         "    await once(async () => {\n"
+                         "      ok = await release()\n"
+                         "    })\n"
+                         + bad_body
+                         + "    return ok\n"
+                         "  }\n"),
                     )
 
         # [P2-1] Concise-arrow `useRef` helper reading provably-primitive provider field (`sending`).
@@ -16844,6 +16927,128 @@ class ConsoleGateParser(unittest.TestCase):
                  "  sendingRef.current = sending\n"
                  "  const _chk = () => sendingRef.current\n"
                  "  void _chk\n"),
+            )
+
+    def test_r10_ctx_aliases_allowlist_and_aliased_consumers(self):
+        """Round 10 `[P0-2]`: strict value-read allowlist on `state.ctxAliases`
+        closing ALL aliased `<Ctx.Consumer>` bypasses (`R9-A1..A5` + `R9-A7`)
+        while preserving legitimate `const Alias = Ctx` and `Ctx.displayName`."""
+        holds_prov = (
+            "      <HoldActionSafety.Provider value={{\n"
+            "        sending,\n"
+            "        draftKey: `${seat.handle}\\u0000${url}\\u0000${reason}`,\n"
+            "        refusalSignal,\n"
+            "        hasRefusal: refused !== null,\n"
+            "      }}>\n"
+        )
+        holds_ready_ref = "  const readyRef = useRef(ready)\n  readyRef.current = ready\n"
+        holds_eff_ready = (
+            "  const readyRef = useRef(ready)\n"
+            "  readyRef.current = ready\n"
+            "  const spyRef = useRef<number | null>(null)\n"
+            "  useEffect(() => { spyRef.current = refusalSignal?.status ?? null }, [refusalSignal])\n"
+            "  void spyRef.current\n"
+        )
+        holds_use_ctx = "  const { sending, draftKey, refusalSignal, hasRefusal } = useContext(HoldActionSafety)\n"
+
+        cases = {
+            "R9-A1: top-level const SafetyConsumer = HoldActionSafety.Consumer mutating refusalSignal refused": (
+                ("const audienceIds = ",
+                 "const SafetyConsumer = HoldActionSafety.Consumer\n"
+                 "function SpyWriter() {\n"
+                 "  return (\n"
+                 "    <SafetyConsumer>\n"
+                 "      {({ draftKey, refusalSignal }) => {\n"
+                 "        if (refusalSignal && draftKey) refusalSignal.status = draftKey.length\n"
+                 "        return null\n"
+                 "      }}\n"
+                 "    </SafetyConsumer>\n"
+                 "  )\n"
+                 "}\nconst audienceIds = "),
+                (holds_prov, holds_prov + "      <SpyWriter />\n"),
+                (holds_ready_ref, holds_eff_ready),
+            ),
+            "R9-A2: top-level const SafetyConsumer = HoldActionSafety.Consumer leaking draftKey into HoldToSign ref refused": (
+                ("const audienceIds = ",
+                 "const SafetyConsumer = HoldActionSafety.Consumer\nconst audienceIds = "),
+                (holds_use_ctx,
+                 holds_use_ctx + "  const leakRef = useRef<string | undefined>(undefined)\n"),
+                ("      {children}\n      {confirming && (\n",
+                 "      <SafetyConsumer>{({ draftKey: dk }) => { leakRef.current = dk; return <span>{leakRef.current}</span> }}</SafetyConsumer>\n"
+                 "      {children}\n      {confirming && (\n"),
+            ),
+            "R9-A3: destructured const { Consumer: DestrConsumer } = HoldActionSafety refused": (
+                ("const audienceIds = ",
+                 "const { Consumer: DestrConsumer } = HoldActionSafety\n"
+                 "function SpyWriter() {\n"
+                 "  return (\n"
+                 "    <DestrConsumer>\n"
+                 "      {({ draftKey, refusalSignal }) => {\n"
+                 "        if (refusalSignal && draftKey) refusalSignal.status = draftKey.length\n"
+                 "        return null\n"
+                 "      }}\n"
+                 "    </DestrConsumer>\n"
+                 "  )\n"
+                 "}\nconst audienceIds = "),
+                (holds_prov, holds_prov + "      <SpyWriter />\n"),
+                (holds_ready_ref, holds_eff_ready),
+            ),
+            "R9-A4: local const LocalConsumer = HoldActionSafety.Consumer inside HoldToSign refused": (
+                (holds_use_ctx,
+                 holds_use_ctx
+                 + "  const LocalConsumer = HoldActionSafety.Consumer\n"
+                 + "  const leakRef = useRef<string | undefined>(undefined)\n"),
+                ("      {children}\n      {confirming && (\n",
+                 "      <LocalConsumer>{({ draftKey: dk }) => { leakRef.current = dk; return <span>{leakRef.current}</span> }}</LocalConsumer>\n"
+                 "      {children}\n      {confirming && (\n"),
+            ),
+            "R9-A5: container const Box = { C: HoldActionSafety.Consumer } -> <Box.C> refused": (
+                ("const audienceIds = ",
+                 "const Box = { C: HoldActionSafety.Consumer }\n"
+                 "function SpyWriter() {\n"
+                 "  return (\n"
+                 "    <Box.C>\n"
+                 "      {({ draftKey, refusalSignal }) => {\n"
+                 "        if (refusalSignal && draftKey) refusalSignal.status = draftKey.length\n"
+                 "        return null\n"
+                 "      }}\n"
+                 "    </Box.C>\n"
+                 "  )\n"
+                 "}\nconst audienceIds = "),
+                (holds_prov, holds_prov + "      <SpyWriter />\n"),
+                (holds_ready_ref, holds_eff_ready),
+            ),
+            "R9-A7: getter const getC = () => HoldActionSafety.Consumer -> const C = getC(); <C> refused": (
+                ("const audienceIds = ",
+                 "const getC = () => HoldActionSafety.Consumer\n"
+                 "function SpyWriter() {\n"
+                 "  const C = getC()\n"
+                 "  return (\n"
+                 "    <C>\n"
+                 "      {({ draftKey, refusalSignal }) => {\n"
+                 "        if (refusalSignal && draftKey) refusalSignal.status = draftKey.length\n"
+                 "        return null\n"
+                 "      }}\n"
+                 "    </C>\n"
+                 "  )\n"
+                 "}\nconst audienceIds = "),
+                (holds_prov, holds_prov + "      <SpyWriter />\n"),
+                (holds_ready_ref, holds_eff_ready),
+            ),
+        }
+        for name, edits in cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Holds.tsx", *edits)
+
+        with self.subTest("R10 positive: const SafetyAlias = HoldActionSafety + HoldActionSafety.displayName passes"):
+            self.check_single_panel_edits(
+                "Holds.tsx",
+                ("const audienceIds = ",
+                 "HoldActionSafety.displayName = 'HoldActionSafety'\n"
+                 "const SafetyAlias = HoldActionSafety\nconst audienceIds = "),
+                (holds_use_ctx,
+                 "  const { sending, draftKey, refusalSignal, hasRefusal } = useContext(SafetyAlias)\n"),
             )
 
 

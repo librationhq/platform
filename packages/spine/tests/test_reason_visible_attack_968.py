@@ -160,11 +160,11 @@ class OpenLimitsOfTheArmingRead(unittest.TestCase):
         source = _edited("Holds.tsx", (
             "  const [phase, setPhase] = useState<HoldPhase>('idle')\n"
             "  const phaseRef = useRef<HoldPhase>('idle')\n"
-            "  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)\n",
+            "  const [confirming, setConfirming] = useState(false)\n",
             "  ready ||= label !== ''\n"
             "  const [phase, setPhase] = useState<HoldPhase>('idle')\n"
             "  const phaseRef = useRef<HoldPhase>('idle')\n"
-            "  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)\n"))
+            "  const [confirming, setConfirming] = useState(false)\n"))
         with self.assertRaises((AssertionError, ValueError)):
             _check("Holds.tsx", source)
 
