@@ -382,7 +382,6 @@ function screenCallsInner(text) {
 
   let nextSymId = 1
   let nextScopeId = 1
-  let scopeEpoch = 1
   const sigIntern = new Map()
   let nextSigId = 1
 
@@ -396,6 +395,33 @@ function screenCallsInner(text) {
     return id
   }
 
+  function addSlotDep(depSlot, dependentSlot) {
+    if (!depSlot || !dependentSlot || depSlot === dependentSlot) return
+    if (!depSlot.deps) depSlot.deps = new Set()
+    depSlot.deps.add(dependentSlot)
+  }
+
+  function invalidateSlot(slot) {
+    if (!slot || (!slot.cache && !slot.deps)) return
+    const stack = [slot]
+    while (stack.length > 0) {
+      const cur = stack.pop()
+      if (!cur.cache && !cur.deps) continue
+      cur.cache = null
+      if (cur.deps) {
+        const deps = cur.deps
+        cur.deps = null
+        for (const d of deps) stack.push(d)
+      }
+    }
+  }
+
+  function invalidateScope(s) {
+    if (!s) return
+    invalidateSlot(s._self)
+    invalidateSlot(s._chain)
+  }
+
   function isAncestorOrSame(start, target) {
     for (let s = start; s; s = s.parent) {
       if (s === target) return true
@@ -403,7 +429,7 @@ function screenCallsInner(text) {
     return false
   }
 
-  function valSig(v, seenScopes, depth, foreignHits) {
+  function valSig(v, seenScopes, depth, foreignHits, callerSlot) {
     if (!v) return ''
     switch (v.kind) {
       case 'fetch': return 'F'
@@ -420,7 +446,7 @@ function screenCallsInner(text) {
       case 'propsObj': return 'PO:' + [...v.excluded].sort().join(',')
       case 'fn': {
         if (depth >= 5) return 'fn:' + idOf(v.node)
-        const es = envSig(v.defScope, seenScopes, depth + 1, foreignHits)
+        const es = envSig(v.defScope, seenScopes, depth + 1, foreignHits, callerSlot)
         return es ? ('fn:' + idOf(v.node) + '(' + es + ')') : ('fn:' + idOf(v.node))
       }
       case 'obj': {
@@ -428,7 +454,7 @@ function screenCallsInner(text) {
         const keys = [...v.props.keys()].sort()
         const parts = []
         for (const k of keys) {
-          const ps = valSetSig(v.props.get(k), seenScopes, depth + 1, foreignHits)
+          const ps = valSetSig(v.props.get(k), seenScopes, depth + 1, foreignHits, callerSlot)
           if (ps) parts.push(k + ':' + ps)
         }
         const opt = v.optionalKeys && v.optionalKeys.size ? '?' + [...v.optionalKeys].sort().join(',') : ''
@@ -439,11 +465,11 @@ function screenCallsInner(text) {
     }
   }
 
-  function valSetSig(vs, seenScopes, depth, foreignHits) {
+  function valSetSig(vs, seenScopes, depth, foreignHits, callerSlot) {
     if (!vs || vs.size === 0) return ''
     const parts = []
     for (const v of vs.values()) {
-      const s = valSig(v, seenScopes, depth, foreignHits)
+      const s = valSig(v, seenScopes, depth, foreignHits, callerSlot)
       if (s) parts.push(s)
     }
     if (parts.length === 0) return ''
@@ -451,7 +477,7 @@ function screenCallsInner(text) {
     return [...new Set(parts)].join('|')
   }
 
-  function envSig(scope, seenScopes = new Set(), depth = 0, foreignHits = null) {
+  function envSig(scope, seenScopes = new Set(), depth = 0, foreignHits = null, callerSlot = null) {
     if (!scope || depth >= 5) return ''
     if (seenScopes.has(scope)) {
       if (foreignHits) foreignHits.add(scope)
@@ -466,16 +492,22 @@ function screenCallsInner(text) {
       }
       walked.push(s)
     }
+    if (stoppedAt && foreignHits) foreignHits.add(stoppedAt)
     if (walked.length === 0) return ''
+    const slot = walked.length === 1 ? scope._self : scope._chain
+    if (callerSlot && callerSlot !== slot) addSlotDep(slot, callerSlot)
     if (walked.length === 1 && !walked[0].parent
         && (!walked[0].mutableNames || walked[0].mutableNames.size === 0)) {
       return ''
     }
     const cacheKey = depth + ':' + (stoppedAt ? stoppedAt._id : 0)
-    if (scope._sigEpoch === scopeEpoch && scope._sigCache && scope._sigCache.has(cacheKey)) {
-      return scope._sigCache.get(cacheKey)
+    if (slot.cache && slot.cache.has(cacheKey)) {
+      return slot.cache.get(cacheKey)
     }
-    for (const s of walked) seenScopes.add(s)
+    for (const s of walked) {
+      seenScopes.add(s)
+      if (s !== scope) addSlotDep(s._self, slot)
+    }
     const myHits = new Set()
     try {
       const seenNames = new Set()
@@ -488,8 +520,11 @@ function screenCallsInner(text) {
           if (seenNames.has(name)) continue
           seenNames.add(name)
           const vs = s.bindings.get(name)
-          const sig = valSetSig(vs, seenScopes, depth, myHits)
-          if (sig === '' && (!s.parent || s.parent.lookup(name) === null)) continue
+          const sig = valSetSig(vs, seenScopes, depth, myHits, slot)
+          if (sig === '' && (!s.parent || s.parent.lookup(name) === null)) {
+            if (s.parent && s.parent === stoppedAt) addSlotDep(stoppedAt._self, slot)
+            continue
+          }
           entries.push(name + '=' + sig)
         }
       }
@@ -503,13 +538,8 @@ function screenCallsInner(text) {
         }
       }
       if (!hasForeignHit) {
-        if (scope._sigEpoch !== scopeEpoch) {
-          scope._sigEpoch = scopeEpoch
-          scope._sigCache = new Map()
-        } else if (!scope._sigCache) {
-          scope._sigCache = new Map()
-        }
-        scope._sigCache.set(cacheKey, res)
+        if (!slot.cache) slot.cache = new Map()
+        slot.cache.set(cacheKey, res)
       }
       return res
     } finally {
@@ -529,10 +559,8 @@ function screenCallsInner(text) {
       case 'opaque': return 'opaque'
       case 'str': return 'str:' + v.pos + ':' + v.text
       case 'tpl': return 'tpl:' + v.pos + ':' + v.template
-      case 'fn': {
-        const es = v.defScope ? envSig(v.defScope) : ''
-        return es ? ('fn:' + idOf(v.node) + ':' + es) : ('fn:' + idOf(v.node))
-      }
+      case 'fn':
+        return 'fn:' + idOf(v.node) + ':' + (v.defScope ? v.defScope._id : 0)
       case 'obj': {
         const excl = v.restExcl && v.restExcl.size ? ':' + [...v.restExcl].sort().join(',') : ''
         return 'obj:' + idOf(v.node) + excl
@@ -572,21 +600,58 @@ function screenCallsInner(text) {
     return out
   }
 
+  const undoStack = []
+
+  function recordUndo(scope, name) {
+    if (undoStack.length === 0) return
+    const frame = undoStack[undoStack.length - 1]
+    let scopeMap = frame.get(scope)
+    if (!scopeMap) {
+      scopeMap = new Map()
+      frame.set(scope, scopeMap)
+    }
+    if (!scopeMap.has(name)) {
+      const prev = scope.bindings.get(name)
+      const addedMutable = !!(!scope.parent && scope.mutableNames && !scope.mutableNames.has(name))
+      scopeMap.set(name, { prev: prev ? new Map(prev) : null, addedMutable })
+    }
+  }
+
+  function pushUndoFrame() {
+    undoStack.push(new Map())
+  }
+
+  function popUndoFrame() {
+    const frame = undoStack.pop()
+    if (!frame || frame.size === 0) return
+    for (const [s, scopeMap] of frame) {
+      for (const [name, entry] of scopeMap) {
+        if (entry.prev) s.bindings.set(name, entry.prev)
+        else s.bindings.delete(name)
+        if (entry.addedMutable && s.mutableNames) {
+          s.mutableNames.delete(name)
+          if (s._origBindings) s._origBindings.delete(name)
+        }
+      }
+      invalidateScope(s)
+    }
+  }
+
   class Scope {
     constructor(parent = null, isFunc = false) {
       this._id = nextScopeId++
       this.parent = parent
       this.isFunc = isFunc
       this.bindings = new Map()
-      this._sigEpoch = 0
-      this._sigCache = null
+      this._self = { cache: null, deps: null }
+      this._chain = { cache: null, deps: null }
       this.mutableNames = parent === null ? new Set() : null
       this._origBindings = parent === null ? new Map() : null
     }
     declare(name, vs) {
       this.bindings.set(name, vs ? new Map(vs) : new Map())
       if (this.parent || (this.mutableNames && this.mutableNames.has(name))) {
-        scopeEpoch++
+        invalidateScope(this)
       }
     }
     lookup(name) {
@@ -598,13 +663,14 @@ function screenCallsInner(text) {
     assign(name, vs) {
       for (let s = this; s; s = s.parent) {
         if (s.bindings.has(name)) {
+          recordUndo(s, name)
           if (!s.parent && s.mutableNames && !s.mutableNames.has(name)) {
             s.mutableNames.add(name)
             const prev = s.bindings.get(name)
             if (prev) s._origBindings.set(name, new Map(prev))
           }
           s.bindings.set(name, vs ? new Map(vs) : new Map())
-          scopeEpoch++
+          invalidateScope(s)
           return
         }
       }
@@ -629,24 +695,30 @@ function screenCallsInner(text) {
   }
 
   function restoreMutables(snaps) {
-    scopeEpoch++
     for (const [s, copy] of snaps) {
       if (s.parent) {
         s.bindings.clear()
         for (const [k, v] of copy) s.bindings.set(k, new Map(v))
+        invalidateScope(s)
       } else if (s.mutableNames && s.mutableNames.size > 0) {
         for (const k of s.mutableNames) {
           const v = copy.get(k) || (s._origBindings && s._origBindings.get(k))
           if (v) s.bindings.set(k, new Map(v))
           else s.bindings.delete(k)
         }
+        invalidateScope(s)
       }
+    }
+  }
+
+  function restoreIfChanged(savedSnaps, scope) {
+    if (savedSnaps && scope && snapsDiffer(savedSnaps, captureMutables(scope))) {
+      restoreMutables(savedSnaps)
     }
   }
 
   function mergeBranchMutables(branchSnaps) {
     if (!branchSnaps.length) return
-    scopeEpoch++
     const first = branchSnaps[0]
     for (let idx = 0; idx < first.length; idx++) {
       const s = first[idx][0]
@@ -663,6 +735,7 @@ function screenCallsInner(text) {
             }
           }
         }
+        invalidateScope(s)
       } else if (s.mutableNames && s.mutableNames.size > 0) {
         for (const k of s.mutableNames) s.bindings.delete(k)
         for (const snap of branchSnaps) {
@@ -678,6 +751,7 @@ function screenCallsInner(text) {
             }
           }
         }
+        invalidateScope(s)
       }
     }
   }
@@ -777,10 +851,15 @@ function screenCallsInner(text) {
         if (pv) {
           for (const [k, item] of pv) out.set(k, item)
         }
+        let matchedSpread = false
         for (const sp of v.spreadPropsObjs) {
           if (propName === trackProp && !sp.excluded.has(propName)) {
             out.set('param:' + sp.id, { kind: 'param', id: sp.id })
+            matchedSpread = true
           }
+        }
+        if (!matchedSpread && !v.suppressDefaults && v.passedProps && !v.passedProps.has(propName)) {
+          out.set('undef', { kind: 'undef' })
         }
       }
     }
@@ -1046,42 +1125,48 @@ function screenCallsInner(text) {
       targets: [],
       unwindStack: [],
       inThrowExpr: false,
-      loopPass: 0,
+      activePass2Loops: new Set(),
       depth: (ctx ? ctx.depth : 0) + 1,
       deferred: null,
       returnVals: null,
     }
-    const fnScope = new Scope(defScope, true)
-    if (fnNode.name && ts.isIdentifier(fnNode.name) && ts.isFunctionExpression(fnNode)) {
-      fnScope.declare(fnNode.name.text, valOf({ kind: 'fn', node: fnNode, defScope }))
-    }
-    const baseObj = callPropsObj || valOf({
-      kind: 'obj',
-      node: p0,
-      props: new Map(),
-      spreadPropsObjs: [],
-      passedProps: new Set(),
-    })
-    if (matchedEntry.stmtIndex === -1) {
-      bindPattern(p0.name, baseObj, fnScope, evalCtx, 'declare')
-    } else if (fnNode.body && ts.isBlock(fnNode.body)) {
-      fnScope.declare(p0.name.text, baseObj)
-      for (const stmt of fnNode.body.statements) {
-        if (ts.isFunctionDeclaration(stmt) && stmt.name) {
-          fnScope.declare(stmt.name.text, valOf({ kind: 'fn', node: stmt, defScope: fnScope }))
-        }
+    pushUndoFrame()
+    try {
+      const fnScope = new Scope(defScope, true)
+      fnScope._evalDefaultFor = fnNode
+      if (fnNode.name && ts.isIdentifier(fnNode.name) && ts.isFunctionExpression(fnNode)) {
+        fnScope.declare(fnNode.name.text, valOf({ kind: 'fn', node: fnNode, defScope }))
       }
-      for (let i = 0; i <= matchedEntry.stmtIndex && i < fnNode.body.statements.length; i++) {
-        const stmt = fnNode.body.statements[i]
-        if (ts.isVariableStatement(stmt)) {
-          for (const d of stmt.declarationList.declarations) {
-            const rhs = d.initializer ? evalExpr(d.initializer, fnScope, evalCtx) : EMPTY
-            bindPattern(d.name, rhs, fnScope, evalCtx, 'declare')
+      const baseObj = callPropsObj || valOf({
+        kind: 'obj',
+        node: p0,
+        props: new Map(),
+        spreadPropsObjs: [],
+        passedProps: new Set(),
+      })
+      if (matchedEntry.stmtIndex === -1) {
+        bindPattern(p0.name, baseObj, fnScope, evalCtx, 'declare')
+      } else if (fnNode.body && ts.isBlock(fnNode.body)) {
+        fnScope.declare(p0.name.text, baseObj)
+        for (const stmt of fnNode.body.statements) {
+          if (ts.isFunctionDeclaration(stmt) && stmt.name) {
+            fnScope.declare(stmt.name.text, valOf({ kind: 'fn', node: stmt, defScope: fnScope }))
+          }
+        }
+        for (let i = 0; i <= matchedEntry.stmtIndex && i < fnNode.body.statements.length; i++) {
+          const stmt = fnNode.body.statements[i]
+          if (ts.isVariableStatement(stmt)) {
+            for (const d of stmt.declarationList.declarations) {
+              const rhs = d.initializer ? evalExpr(d.initializer, fnScope, evalCtx) : EMPTY
+              bindPattern(d.name, rhs, fnScope, evalCtx, 'declare')
+            }
           }
         }
       }
+      return fnScope.lookup(localName) || EMPTY
+    } finally {
+      popUndoFrame()
     }
-    return fnScope.lookup(localName) || EMPTY
   }
 
   // Summary tables keyed by AST FunctionLike node identity + lexical context
@@ -1109,6 +1194,53 @@ function screenCallsInner(text) {
     }
   }
 
+  function stableValKey(v) {
+    if (v && v.kind === 'fn') {
+      const es = v.defScope ? envSig(v.defScope) : ''
+      return es ? ('fn:' + idOf(v.node) + ':' + es) : ('fn:' + idOf(v.node))
+    }
+    return valKey(v)
+  }
+
+  function cloneHelperObj(v, depth = 0) {
+    if (!v || v.kind !== 'obj' || depth > 5) return v
+    const nextProps = new Map()
+    for (const [pk, pvs] of v.props) {
+      const sub = new Map()
+      for (const iv of pvs.values()) {
+        const cloned = iv.kind === 'obj' ? cloneHelperObj(iv, depth + 1) : iv
+        sub.set(stableValKey(cloned), cloned)
+      }
+      nextProps.set(pk, sub)
+    }
+    return Object.assign({}, v, { props: nextProps })
+  }
+
+  function mergeValIntoMap(vs, val, depth = 0) {
+    const k = stableValKey(val)
+    if (!vs.has(k)) {
+      vs.set(k, val.kind === 'obj' ? cloneHelperObj(val, depth) : val)
+      summaryChanged = true
+      return
+    }
+    if (val.kind === 'obj' && depth < 5) {
+      const existing = vs.get(k)
+      if (existing && existing.kind === 'obj') {
+        for (const [pk, pvs] of val.props) {
+          let cur = existing.props.get(pk)
+          if (!cur) {
+            cur = new Map()
+            existing.props.set(pk, cur)
+            summaryChanged = true
+          }
+          for (const iv of pvs.values()) {
+            mergeValIntoMap(cur, iv, depth + 1)
+          }
+        }
+      }
+    }
+  }
+
   function addIncomingHelperProp(fnNode, propName, val) {
     let pm = incomingHelperProps.get(fnNode)
     if (!pm) {
@@ -1120,11 +1252,7 @@ function screenCallsInner(text) {
       vs = new Map()
       pm.set(propName, vs)
     }
-    const k = valKey(val)
-    if (!vs.has(k)) {
-      vs.set(k, val)
-      summaryChanged = true
-    }
+    mergeValIntoMap(vs, val, 0)
   }
 
   const inProgressPos = new Set()
@@ -1146,6 +1274,7 @@ function screenCallsInner(text) {
       else if (v.kind === 'str') parts.add('S:' + v.text)
       else if (v.kind === 'undef') parts.add('U')
       else if (v.kind === 'falsy') parts.add('Z')
+      else if (v.kind === 'opaque') parts.add('Q')
       else if (v.kind === 'fn') {
         const es = v.defScope ? envSig(v.defScope) : ''
         parts.add(es ? ('fn:' + idOf(v.node) + '@' + es) : ('fn:' + idOf(v.node)))
@@ -1205,6 +1334,7 @@ function screenCallsInner(text) {
     if (!p0 || p0.dotDotDotToken || !ts.isIdentifier(p0.name)) {
       return posSummary.get(pkey) || new Set()
     }
+    pushUndoFrame()
     inProgressPos.add(pkey)
     try {
       const symId = nextSymId++
@@ -1221,7 +1351,7 @@ function screenCallsInner(text) {
         targets: [],
         unwindStack: [],
         inThrowExpr: false,
-        loopPass: 0,
+        activePass2Loops: new Set(),
         depth: 0,
       }
       fnScope.declare(p0.name.text, valOf({ kind: 'param', id: symId }))
@@ -1233,7 +1363,7 @@ function screenCallsInner(text) {
         for (const v of av.values()) {
           if (v.kind === 'fetch' || v.kind === 'read' || v.kind === 'fn'
               || v.kind === 'str' || v.kind === 'obj'
-              || v.kind === 'undef' || v.kind === 'falsy') {
+              || v.kind === 'undef' || v.kind === 'falsy' || v.kind === 'opaque') {
             bound = union(bound, valOf(v))
           }
         }
@@ -1246,6 +1376,7 @@ function screenCallsInner(text) {
       walkFunctionBody(fnNode, fnScope, ctx)
       addMethodsToMap(posSummary, pkey, ctx.foundMethods)
     } finally {
+      popUndoFrame()
       inProgressPos.delete(pkey)
     }
     return posSummary.get(pkey) || new Set()
@@ -1270,9 +1401,9 @@ function screenCallsInner(text) {
     const targetInfo = findPropTargetInfo(fnNode, propName)
     const targetDotPath = targetInfo ? targetInfo.path.join('.') : propName
     const ovParts = []
-    if (passedProps && defKeys.length > 0) {
-      for (const dk of defKeys) {
-        if (dk !== propName && dk !== targetDotPath && passedProps.has(dk)) ovParts.push('!' + dk)
+    if (passedProps && passedProps.size > 0) {
+      for (const pk of [...passedProps].sort()) {
+        if (pk !== propName && pk !== targetDotPath) ovParts.push('!' + pk)
       }
     }
     const skey = idOf(fnNode) + '|' + defEnvSig + '|' + hsig + (ovParts.length ? '|' + ovParts.join(',') : '')
@@ -1282,6 +1413,7 @@ function screenCallsInner(text) {
     const p0 = fnNode.parameters && fnNode.parameters[0]
     if (!p0 || p0.dotDotDotToken) return skey
     if (!ts.isIdentifier(p0.name) && !ts.isObjectBindingPattern(p0.name)) return skey
+    pushUndoFrame()
     inProgressProp.add(rkey)
     try {
       const symId = nextSymId++
@@ -1298,14 +1430,14 @@ function screenCallsInner(text) {
         targets: [],
         unwindStack: [],
         inThrowExpr: false,
-        loopPass: 0,
+        activePass2Loops: new Set(),
         depth: 0,
       }
       const summaryPassed = passedProps ? new Set(passedProps) : new Set()
       summaryPassed.add(propName)
       const propsMap = callHelperMap ? new Map(callHelperMap) : new Map()
       // Recursively attach nested `passedProps` down every multi-level prefix of
-      // `defKeys` present in `summaryPassed` (e.g. `a.b.act`), and inject nested
+      // `defKeys` and `summaryPassed` (e.g. `a.b.act`), and inject nested
       // `param(symId)` when `url`/`href` is destructured nested (e.g. `a.b.url`).
       const attachNestedLevel = (existingVs, prefixParts) => {
         const prefix = prefixParts.join('.') + '.'
@@ -1321,6 +1453,13 @@ function screenCallsInner(text) {
           for (const ev of existingVs.values()) {
             if (ev.kind === 'obj') {
               const mergedPassed = new Set(ev.passedProps || [])
+              if (!ev.passedProps) {
+                for (const [ek, epv] of ev.props) {
+                  if (!epv.has('undef') && !(ev.optionalKeys && ev.optionalKeys.has(ek))) {
+                    mergedPassed.add(ek)
+                  }
+                }
+              }
               for (const sp of subPassed) mergedPassed.add(sp)
               const clone = Object.assign({}, ev, {
                 props: new Map(ev.props),
@@ -1363,7 +1502,8 @@ function screenCallsInner(text) {
         }
         return out
       }
-      for (const dk of defKeys) {
+      const nestedKeys = new Set([...defKeys, ...summaryPassed])
+      for (const dk of nestedKeys) {
         if (!dk.includes('.')) continue
         const parts = dk.split('.')
         const top = parts[0]
@@ -1392,6 +1532,13 @@ function screenCallsInner(text) {
                   : injectNestedParam(subProps.get(k), pathParts, idx + 1)
                 subProps.set(k, subVal)
                 const mergedPassed = new Set(ev.passedProps || [])
+                if (!ev.passedProps) {
+                  for (const [ek, epv] of ev.props) {
+                    if (!epv.has('undef') && !(ev.optionalKeys && ev.optionalKeys.has(ek))) {
+                      mergedPassed.add(ek)
+                    }
+                  }
+                }
                 for (const sp of subPassed) mergedPassed.add(sp)
                 const clone = Object.assign({}, ev, {
                   props: subProps,
@@ -1445,6 +1592,7 @@ function screenCallsInner(text) {
         }
       }
     } finally {
+      popUndoFrame()
       inProgressProp.delete(rkey)
     }
     return skey
@@ -1746,7 +1894,6 @@ function screenCallsInner(text) {
         const items = [...valSet.values()]
         const objs = items.filter(v => v.kind === 'obj')
         if (objs.length === 0 || objs.length !== items.length) return
-        if (objs.some(o => o.hasUnknownSpread)) return
         const common = new Set()
         if (objs[0].passedProps) {
           for (const k of objs[0].passedProps) common.add(k)
@@ -1896,10 +2043,10 @@ function screenCallsInner(text) {
         }
       }
 
-      const skey = ensurePropSummary(targetFn, targetDefScope, 'url', callHelperMap, passedProps)
-      ensurePropSummary(targetFn, targetDefScope, 'href', callHelperMap, passedProps)
+      const urlSkey = ensurePropSummary(targetFn, targetDefScope, 'url', callHelperMap, passedProps)
+      const hrefSkey = ensurePropSummary(targetFn, targetDefScope, 'href', callHelperMap, passedProps)
 
-      const urlMs = urlPropSummary.get(skey)
+      const urlMs = urlPropSummary.get(urlSkey)
       if (urlMs && urlMs.size > 0) {
         const urlInfo = findPropTargetInfo(targetFn, 'url')
         const urlPath = urlInfo ? urlInfo.path : ['url']
@@ -1912,8 +2059,8 @@ function screenCallsInner(text) {
         }
       }
 
-      const hrefFetchMs = hrefFetchSummary.get(skey)
-      const isHrefLink = !!hrefLinkSummary.get(skey)
+      const hrefFetchMs = hrefFetchSummary.get(hrefSkey)
+      const isHrefLink = !!hrefLinkSummary.get(hrefSkey)
       if ((hrefFetchMs && hrefFetchMs.size > 0) || isHrefLink) {
         const hrefInfo = findPropTargetInfo(targetFn, 'href')
         const hrefPath = hrefInfo ? hrefInfo.path : ['href']
@@ -2172,9 +2319,10 @@ function screenCallsInner(text) {
         if (op === ts.SyntaxKind.BarBarToken || op === ts.SyntaxKind.QuestionQuestionToken) {
           const lv = evalExpr(node.left, scope, ctx)
           const rv = evalExpr(node.right, scope, ctx)
-          // Concrete JS objects are always truthy and non-nullish, so `props ?? {}`
-          // and `props || {}` evaluate strictly to `props` without mixing `{}` in.
-          if (lv.size > 0 && [...lv.values()].every(v => v.kind === 'obj')) {
+          // Concrete JS objects and functions are always truthy and non-nullish, so
+          // `props ?? {}` and `act ?? post` evaluate strictly to `lv` without mixing `rv`.
+          if (lv.size > 0 && [...lv.values()].every(
+              v => v.kind === 'obj' || v.kind === 'fn' || v.kind === 'fetch' || v.kind === 'read')) {
             return lv
           }
           let out = union(withoutUndef(lv), rv)
@@ -2578,62 +2726,99 @@ function screenCallsInner(text) {
     curMap.set(leaf, union(curMap.get(leaf), valSet))
   }
 
+  function rebindEvalDefaultVal(v, fnNode, realFnScope, depth = 0) {
+    if (!v || depth > 5) return v
+    if (v.kind === 'fn' && v.defScope && v.defScope._evalDefaultFor === fnNode) {
+      return { kind: 'fn', node: v.node, defScope: realFnScope }
+    }
+    if (v.kind === 'obj') {
+      let changed = false
+      const nextProps = new Map()
+      for (const [pk, pvs] of v.props) {
+        const sub = makeValSet()
+        for (const item of pvs.values()) {
+          const rb = rebindEvalDefaultVal(item, fnNode, realFnScope, depth + 1)
+          if (rb !== item) changed = true
+          sub.set(valKey(rb), rb)
+        }
+        nextProps.set(pk, sub)
+      }
+      return changed ? Object.assign({}, v, { props: nextProps }) : v
+    }
+    return v
+  }
+
+  function rebindEvalDefaultSet(vs, fnNode, realFnScope) {
+    if (!vs || vs.size === 0) return vs
+    const out = makeValSet()
+    for (const v of vs.values()) {
+      const rb = rebindEvalDefaultVal(v, fnNode, realFnScope, 0)
+      out.set(valKey(rb), rb)
+    }
+    return out
+  }
+
   function walkDeferredClosure(fnNode, defScope, ctx) {
     if (!fnNode || !fnNode.body) return
     if (ctx.mode !== 'summary') {
       if (ctx.visitedFns.has(fnNode)) return
       ctx.visitedFns.add(fnNode)
     }
-    const fnScope = new Scope(defScope, true)
-    if (fnNode.name && ts.isIdentifier(fnNode.name) && ts.isFunctionExpression(fnNode)) {
-      fnScope.declare(fnNode.name.text, valOf({ kind: 'fn', node: fnNode, defScope }))
-    }
-    const inc = ctx.mode !== 'summary' ? incomingHelperProps.get(fnNode) : null
-    const useUncalledExportDefaults = (
-      ctx.mode !== 'summary'
-      && (ctx.mode === 'emit' || ctx.round > 0)
-      && exportedFns.has(fnNode)
-      && !calledJsxTargets.has(fnNode)
-    )
-    let propsMap = null
-    const synthContainers = new Map()
-    const param0 = fnNode.parameters && fnNode.parameters[0]
-    if (inc && inc.size > 0) {
-      propsMap = new Map()
-      for (const [dk, vs] of inc) {
-        insertPropPath(propsMap, dk, vs, param0, synthContainers)
+    pushUndoFrame()
+    try {
+      const fnScope = new Scope(defScope, true)
+      if (fnNode.name && ts.isIdentifier(fnNode.name) && ts.isFunctionExpression(fnNode)) {
+        fnScope.declare(fnNode.name.text, valOf({ kind: 'fn', node: fnNode, defScope }))
       }
-    }
-    if (useUncalledExportDefaults) {
-      const defKeys = collectPropDefaultKeys(fnNode)
-      for (const dk of defKeys) {
-        if (dk === 'url' || dk === 'href' || dk.endsWith('.url') || dk.endsWith('.href')) continue
-        const hv = filterHelperVals(evalPropDefault(fnNode, defScope, dk, ctx))
-        if (hv.size > 0) {
-          if (!propsMap) propsMap = new Map()
-          insertPropPath(propsMap, dk, hv, param0, synthContainers)
+      const inc = ctx.mode !== 'summary' ? incomingHelperProps.get(fnNode) : null
+      const useUncalledExportDefaults = (
+        ctx.mode !== 'summary'
+        && (ctx.mode === 'emit' || ctx.round > 0)
+        && exportedFns.has(fnNode)
+        && !calledJsxTargets.has(fnNode)
+      )
+      let propsMap = null
+      const synthContainers = new Map()
+      const param0 = fnNode.parameters && fnNode.parameters[0]
+      if (inc && inc.size > 0) {
+        propsMap = new Map()
+        for (const [dk, vs] of inc) {
+          insertPropPath(propsMap, dk, rebindEvalDefaultSet(vs, fnNode, fnScope), param0, synthContainers)
         }
       }
-    }
-    for (let i = 0; i < (fnNode.parameters ? fnNode.parameters.length : 0); i++) {
-      const param = fnNode.parameters[i]
-      if (i === 0 && propsMap && propsMap.size > 0) {
-        const incObj = valOf({
-          kind: 'obj',
-          node: param,
-          props: propsMap,
-          spreadPropsObjs: [],
-          suppressDefaults: true,
-        })
-        bindPattern(param.name, incObj, fnScope, ctx, 'declare')
-      } else if (useUncalledExportDefaults && ts.isIdentifier(param.name) && param.initializer) {
-        const hv = filterHelperVals(evalExpr(param.initializer, defScope, ctx))
-        bindPattern(param.name, hv, fnScope, ctx, 'declare')
-      } else {
-        bindPattern(param.name, EMPTY, fnScope, ctx, 'declare')
+      if (useUncalledExportDefaults) {
+        const defKeys = collectPropDefaultKeys(fnNode)
+        for (const dk of defKeys) {
+          if (dk === 'url' || dk === 'href' || dk.endsWith('.url') || dk.endsWith('.href')) continue
+          const hv = filterHelperVals(evalPropDefault(fnNode, defScope, dk, ctx))
+          if (hv.size > 0) {
+            if (!propsMap) propsMap = new Map()
+            insertPropPath(propsMap, dk, rebindEvalDefaultSet(hv, fnNode, fnScope), param0, synthContainers)
+          }
+        }
       }
+      for (let i = 0; i < (fnNode.parameters ? fnNode.parameters.length : 0); i++) {
+        const param = fnNode.parameters[i]
+        if (i === 0 && propsMap && propsMap.size > 0) {
+          const incObj = valOf({
+            kind: 'obj',
+            node: param,
+            props: propsMap,
+            spreadPropsObjs: [],
+            suppressDefaults: true,
+          })
+          bindPattern(param.name, incObj, fnScope, ctx, 'declare')
+        } else if (useUncalledExportDefaults && ts.isIdentifier(param.name) && param.initializer) {
+          const hv = filterHelperVals(evalExpr(param.initializer, defScope, ctx))
+          bindPattern(param.name, hv, fnScope, ctx, 'declare')
+        } else {
+          bindPattern(param.name, EMPTY, fnScope, ctx, 'declare')
+        }
+      }
+      walkFunctionBody(fnNode, fnScope, ctx)
+    } finally {
+      popUndoFrame()
     }
-    walkFunctionBody(fnNode, fnScope, ctx)
   }
 
   function evalZeroArgReturn(fnNode, defScope, ctx) {
@@ -2652,13 +2837,13 @@ function screenCallsInner(text) {
     const prevTargets = ctx.targets
     const prevUnwind = ctx.unwindStack
     const prevInThrow = ctx.inThrowExpr
-    const prevLoopPass = ctx.loopPass
+    const prevActivePass2 = ctx.activePass2Loops
     const collected = makeValSet()
     ctx.returnVals = collected
     ctx.targets = []
     ctx.unwindStack = []
     ctx.inThrowExpr = false
-    ctx.loopPass = 0
+    ctx.activePass2Loops = new Set()
     try {
       const varNames = []
       collectVarDeclNames(fnNode.body, varNames)
@@ -2672,7 +2857,7 @@ function screenCallsInner(text) {
       ctx.targets = prevTargets
       ctx.unwindStack = prevUnwind
       ctx.inThrowExpr = prevInThrow
-      ctx.loopPass = prevLoopPass
+      ctx.activePass2Loops = prevActivePass2
     }
   }
 
@@ -2684,13 +2869,13 @@ function screenCallsInner(text) {
     const prevTargets = ctx.targets
     const prevUnwind = ctx.unwindStack
     const prevInThrow = ctx.inThrowExpr
-    const prevLoopPass = ctx.loopPass
+    const prevActivePass2 = ctx.activePass2Loops
     ctx.deferred = []
     ctx.returnVals = null
     ctx.targets = []
     ctx.unwindStack = []
     ctx.inThrowExpr = false
-    ctx.loopPass = 0
+    ctx.activePass2Loops = new Set()
     try {
       if (ts.isBlock(fnNode.body)) {
         const varNames = []
@@ -2713,7 +2898,7 @@ function screenCallsInner(text) {
       ctx.targets = prevTargets
       ctx.unwindStack = prevUnwind
       ctx.inThrowExpr = prevInThrow
-      ctx.loopPass = prevLoopPass
+      ctx.activePass2Loops = prevActivePass2
       ctx.depth--
     }
   }
@@ -2790,7 +2975,7 @@ function screenCallsInner(text) {
         targets: [],
         unwindStack: [],
         inThrowExpr: false,
-        loopPass: 0,
+        activePass2Loops: new Set(),
         depth: 0,
         deferred: null,
         returnVals: null,
@@ -2814,7 +2999,7 @@ function screenCallsInner(text) {
             }
             return null
           }
-          if (step > 0 && ts.isPropertyAccessExpression(cur)) {
+          if ((step > 0 || allowBareId) && ts.isPropertyAccessExpression(cur)) {
             const pv = evalExpr(cur, scope, dummyCtx)
             for (const bv of pv.values()) {
               if (bv.kind === 'fn') return bv.node
@@ -2955,35 +3140,55 @@ function screenCallsInner(text) {
     ctx.targets.push(target)
     let bodyFlow = 'normal'
     let afterSnap = null
+    const postContSnaps = []
+    const hasFooter = !!(incExpr || (isDoWhile && condExpr))
     try {
       bodyFlow = runInBranch(bodyStmt, bodyScope, ctx)
-      if (incExpr) evalExpr(incExpr, bodyScope, ctx)
-      if (isDoWhile && condExpr) evalExpr(condExpr, bodyScope, ctx)
-      afterSnap = captureMutables(bodyScope)
-      const needsPass2 = ctx.loopPass < 1 && (
-        target.continueSnaps.length > 0
-        || (bodyFlow === 'normal' && snapsDiffer(baseSnap, afterSnap))
+      if (bodyFlow === 'normal') {
+        if (incExpr) evalExpr(incExpr, bodyScope, ctx)
+        if (isDoWhile && condExpr) evalExpr(condExpr, bodyScope, ctx)
+        afterSnap = captureMutables(bodyScope)
+      }
+      const p1ContSnaps = target.continueSnaps.slice()
+      let p1PostContSnap = null
+      if (p1ContSnaps.length > 0) {
+        if (hasFooter) {
+          mergeBranchMutables(p1ContSnaps)
+          if (incExpr) evalExpr(incExpr, bodyScope, ctx)
+          if (isDoWhile && condExpr) evalExpr(condExpr, bodyScope, ctx)
+          p1PostContSnap = captureMutables(bodyScope)
+          postContSnaps.push(p1PostContSnap)
+        } else {
+          for (const s of p1ContSnaps) postContSnaps.push(s)
+        }
+      }
+      const activePass2 = ctx.activePass2Loops
+      const canPass2 = !activePass2 || (!activePass2.has(bodyStmt) && activePass2.size < 3)
+      const needsPass2 = canPass2 && (
+        p1ContSnaps.length > 0
+        || (bodyFlow === 'normal' && afterSnap && snapsDiffer(baseSnap, afterSnap))
       )
       if (needsPass2) {
-        const nextEntry = [baseSnap, ...target.continueSnaps]
-        if (target.continueSnaps.length > 0 && incExpr) {
-          mergeBranchMutables(target.continueSnaps)
-          evalExpr(incExpr, bodyScope, ctx)
-          nextEntry.push(captureMutables(bodyScope))
+        const nextEntry = [baseSnap]
+        if (p1PostContSnap) {
+          nextEntry.push(p1PostContSnap)
+        } else {
+          for (const s of p1ContSnaps) nextEntry.push(s)
         }
-        if (bodyFlow === 'normal') nextEntry.push(afterSnap)
+        if (bodyFlow === 'normal' && afterSnap) nextEntry.push(afterSnap)
         mergeBranchMutables(nextEntry)
         const pass1Visited = ctx.visitedFns
         if (preLoopVisited) ctx.visitedFns = new Set(preLoopVisited)
-        ctx.loopPass++
+        if (activePass2) activePass2.add(bodyStmt)
+        const contBeforeP2 = target.continueSnaps.length
         try {
           if (!isDoWhile && condExpr) evalExpr(condExpr, bodyScope, ctx)
           const pass2Flow = runInBranch(bodyStmt, bodyScope, ctx)
-          if (incExpr) evalExpr(incExpr, bodyScope, ctx)
-          if (isDoWhile && condExpr) evalExpr(condExpr, bodyScope, ctx)
           if (pass2Flow === 'normal') {
+            if (incExpr) evalExpr(incExpr, bodyScope, ctx)
+            if (isDoWhile && condExpr) evalExpr(condExpr, bodyScope, ctx)
             const p2Snap = captureMutables(bodyScope)
-            if (bodyFlow === 'normal') {
+            if (bodyFlow === 'normal' && afterSnap) {
               mergeBranchMutables([afterSnap, p2Snap])
               afterSnap = captureMutables(bodyScope)
             } else {
@@ -2991,12 +3196,23 @@ function screenCallsInner(text) {
               afterSnap = p2Snap
             }
           }
+          const p2ContSnaps = target.continueSnaps.slice(contBeforeP2)
+          if (p2ContSnaps.length > 0) {
+            if (hasFooter) {
+              mergeBranchMutables(p2ContSnaps)
+              if (incExpr) evalExpr(incExpr, bodyScope, ctx)
+              if (isDoWhile && condExpr) evalExpr(condExpr, bodyScope, ctx)
+              postContSnaps.push(captureMutables(bodyScope))
+            } else {
+              for (const s of p2ContSnaps) postContSnaps.push(s)
+            }
+          }
         } finally {
           if (pass1Visited) {
             for (const f of ctx.visitedFns) pass1Visited.add(f)
             ctx.visitedFns = pass1Visited
           }
-          ctx.loopPass--
+          if (activePass2) activePass2.delete(bodyStmt)
         }
       }
     } finally {
@@ -3005,7 +3221,7 @@ function screenCallsInner(text) {
     const exitSnaps = []
     if (!isDoWhile) exitSnaps.push(baseSnap)
     if (bodyFlow === 'normal' && afterSnap) exitSnaps.push(afterSnap)
-    for (const s of target.continueSnaps) exitSnaps.push(s)
+    for (const s of postContSnaps) exitSnaps.push(s)
     for (const s of target.breakSnaps) exitSnaps.push(s)
     if (isDoWhile && exitSnaps.length === 0) return 'terminate'
     if (exitSnaps.length > 0) mergeBranchMutables(exitSnaps)
@@ -3168,6 +3384,11 @@ function screenCallsInner(text) {
               while (tgt.parent && !tgt.isFunc) tgt = tgt.parent
             }
             for (const d of stmt.initializer.declarations) {
+              if (isVar && tgt.mutableNames) {
+                const names = []
+                collectBindingNames(d.name, names)
+                for (const n of names) tgt.mutableNames.add(n)
+              }
               const rhs = d.initializer ? evalExpr(d.initializer, loopScope, ctx) : EMPTY
               bindPattern(d.name, rhs, tgt, ctx, 'declare')
             }
@@ -3479,7 +3700,7 @@ function screenCallsInner(text) {
       targets: [],
       unwindStack: [],
       inThrowExpr: false,
-      loopPass: 0,
+      activePass2Loops: new Set(),
       depth: 0,
       deferred: null,
       visitedFns: new Set(),
@@ -3514,7 +3735,7 @@ function screenCallsInner(text) {
     targets: [],
     unwindStack: [],
     inThrowExpr: false,
-    loopPass: 0,
+    activePass2Loops: new Set(),
     depth: 0,
     deferred: null,
     visitedFns: new Set(),
