@@ -2414,12 +2414,14 @@ export function Appeals({
   const keptPolicySlotsRef = useRef<Set<string>>(new Set())
   const displacedGuardsRef = useRef<Map<string, DisplacedFieldGuard>>(new Map())
   const [acted, markActed] = useActed('appeals')
+  const actedRef = useRef(acted)
+  actedRef.current = acted
   const sectionRef = useRef<HTMLElement | null>(null)
   const status = useRef<HTMLParagraphElement | null>(null)
   const failedRef = useRef<HTMLParagraphElement | null>(null)
   const calmRef = useRef<HTMLParagraphElement | null>(null)
   const listHeadingRef = useRef<HTMLDivElement | null>(null)
-  const landAfterSuccess = useRef(false)
+  const landAfterActedRef = useRef<number | null>(null)
   const lastActedAppealIdRef = useRef<string | null>(null)
   const reqSeq = useRef(0)
   const unmounted = useRef(false)
@@ -2505,11 +2507,15 @@ export function Appeals({
   }, [read])
 
   const seatHandle = seat ? seat.handle : null
+  const seatHandleRef = useRef<string | null>(seatHandle)
+  seatHandleRef.current = seatHandle
   const prevSeat = useRef<string | null>(seatHandle)
   useEffect(() => {
     if (prevSeat.current !== seatHandle) {
       prevSeat.current = seatHandle
       reqSeq.current += 1
+      landAfterActedRef.current = null
+      lastActedAppealIdRef.current = null
       keptPolicySlotsRef.current.clear()
       displacedGuardsRef.current.clear()
       setListing(null)
@@ -2557,8 +2563,9 @@ export function Appeals({
   }, [seatHandle, settled, listing, notices])
 
   useEffect(() => {
-    if (!landAfterSuccess.current || !settled) return
-    landAfterSuccess.current = false
+    const targetActed = landAfterActedRef.current
+    if (targetActed === null || !settled || !listing || listing.acted < targetActed) return
+    landAfterActedRef.current = null
     const targetAppealId = lastActedAppealIdRef.current
     lastActedAppealIdRef.current = null
     const at = document.activeElement
@@ -2587,11 +2594,21 @@ export function Appeals({
     }
   }, [settled, listing])
 
-  const handleRefresh = useCallback(() => {
-    lastActedAppealIdRef.current = null
-    landAfterSuccess.current = true
+  const requestReloadWithFocus = useCallback((appealId: string | null) => {
+    if (seatHandleRef.current === seatHandle) {
+      const pendingActed = landAfterActedRef.current !== null ? landAfterActedRef.current : 0
+      const nextActed = (
+        store ? store.acted('appeals') : Math.max(actedRef.current, pendingActed)
+      ) + 1
+      lastActedAppealIdRef.current = appealId
+      landAfterActedRef.current = nextActed
+    }
     markActed()
-  }, [markActed])
+  }, [seatHandle, store, markActed])
+
+  const handleRefresh = useCallback(() => {
+    requestReloadWithFocus(null)
+  }, [requestReloadWithFocus])
 
   const clearNoticeFor = useCallback((appealId: string) => {
     presentedRef.current.delete(appealId)
@@ -2612,10 +2629,8 @@ export function Appeals({
       next[appealId] = { kind: 'acted', message }
       return next
     })
-    lastActedAppealIdRef.current = appealId
-    landAfterSuccess.current = true
-    markActed()
-  }, [updateNotices, markActed])
+    requestReloadWithFocus(appealId)
+  }, [updateNotices, requestReloadWithFocus])
 
   const handleStale = useCallback(
     (appealId: string, kind: ActKind, message: string, authAtEpoch?: number) => {
@@ -2627,11 +2642,9 @@ export function Appeals({
         },
         authAtEpoch,
       )
-      lastActedAppealIdRef.current = appealId
-      landAfterSuccess.current = true
-      markActed()
+      requestReloadWithFocus(appealId)
     },
-    [updateNotices, markActed],
+    [updateNotices, requestReloadWithFocus],
   )
 
   if (!seat || !seatHandle || listing === null || listing.seat !== seatHandle) return null

@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffe
 import type { RefObject } from 'react'
 import { hasVisibleCharacter } from './reason'
 import {
-  authEpochOf, useAct, useActed, useConsoleRead, useDraft, useInFlight,
+  authEpochOf, Drafts, useAct, useActed, useConsoleRead, useDraft, useInFlight,
   useRefusal,
 } from './session'
 
@@ -1740,9 +1740,12 @@ function Item({ r, act, onEdit, canPass, seat, lastRefused, onRefused, onClearRe
 }
 
 export function RecordRequests({ seat }: { seat: Seat | null }) {
-  const [read, setRead] = useState<Listing | 'hidden' | 'failed' | null>(null)
+  const [read, setRead] = useState<{ seat: string; acted: number; data: Listing | 'hidden' | 'failed' } | null>(null)
+  const store = useContext(Drafts)
   const [said, setSaid] = useRefusal('record-requests:said')
   const [acted, markActed] = useActed('record-requests')
+  const actedRef = useRef(acted)
+  actedRef.current = acted
   const [refusalSeq, setRefusalSeq] = useState(0)
   const [lastRefused, setLastRefused] = useState<DisplacedRefusal | null>(null)
   const saidRef = useRef(said)
@@ -1753,34 +1756,61 @@ export function RecordRequests({ seat }: { seat: Seat | null }) {
   // to the status line if the hold cannot take focus), and an offscreen
   // refusal banner is brought into reach.
   const status = useRef<HTMLParagraphElement | null>(null)
-  const landAfterSuccess = useRef(false)
+  const landAfterActedRef = useRef<number | null>(null)
   const consoleRead = useConsoleRead()
+  const seatHandle = seat ? seat.handle : null
+  const seatHandleRef = useRef<string | null>(seatHandle)
+  seatHandleRef.current = seatHandle
+  const prevSeat = useRef<string | null>(seatHandle)
   useEffect(() => {
-    if (!seat) return
+    if (prevSeat.current !== seatHandle) {
+      prevSeat.current = seatHandle
+      landAfterActedRef.current = null
+      setRead(null)
+    }
+    if (!seatHandle) return
     let live = true
+    const forSeat = seatHandle
+    const forActed = acted
     consoleRead('/api/console/record-requests')
       .then(async r => {
-        if (r.status === 401 || r.status === 403) { if (live) setRead('hidden'); return }
+        if (r.status === 401 || r.status === 403) {
+          if (live) setRead({ seat: forSeat, acted: forActed, data: 'hidden' })
+          return
+        }
         if (!r.ok) throw new Error(String(r.status))
         const body: unknown = await r.json()
         if (!valid(body)) throw new Error('incomplete')
-        if (live) setRead(body)
+        if (live) setRead({ seat: forSeat, acted: forActed, data: body })
       })
-      .catch(() => { if (live) setRead('failed') })
+      .catch(() => { if (live) setRead({ seat: forSeat, acted: forActed, data: 'failed' }) })
     return () => { live = false }
-  }, [seat, acted, consoleRead])
+  }, [seatHandle, acted, consoleRead])
+  const settled = read !== null && read.seat === seatHandle && read.acted === acted
   useEffect(() => {
-    if (!landAfterSuccess.current) return
-    landAfterSuccess.current = false
+    const targetActed = landAfterActedRef.current
+    if (targetActed === null || !settled || !read || read.acted < targetActed) return
+    landAfterActedRef.current = null
     const at = document.activeElement
     if (!at || at === document.body) focusControl(status.current)
-  }, [read])
+  }, [settled, read])
   useEffect(() => {
     if (refusalSeq === 0 || !saidRef.current) return
     const at = document.activeElement
     if (!at || at === document.body) focusControl(status.current, true)
     revealStatusBanner(status.current)
   }, [refusalSeq])
+
+  const requestReloadWithFocus = useCallback(() => {
+    if (seatHandleRef.current === seatHandle) {
+      const pendingActed = landAfterActedRef.current !== null ? landAfterActedRef.current : 0
+      const nextActed = (
+        store ? store.acted('record-requests') : Math.max(actedRef.current, pendingActed)
+      ) + 1
+      landAfterActedRef.current = nextActed
+    }
+    markActed()
+  }, [seatHandle, store, markActed])
 
   const clearLastRefused = useCallback(() => {
     setLastRefused(null)
@@ -1813,24 +1843,24 @@ export function RecordRequests({ seat }: { seat: Seat | null }) {
       setSaid(done)
     }
     setLastRefused(null)
-    landAfterSuccess.current = true
-    markActed()
+    requestReloadWithFocus()
     return true
   }
 
-  if (!seat || read === null || read === 'hidden') return null
-  const canPass = read !== 'failed' && read.second_seat !== false
+  if (!seat || !seatHandle || read === null || read.seat !== seatHandle || read.data === 'hidden') return null
+  const data = read.data
+  const canPass = data !== 'failed' && data.second_seat !== false
   return <StatusBannerRef.Provider value={status}>
     <section className="holds" aria-label="Record requests">
       <p><b>Record requests</b></p>
-      {read === 'failed' && <p className="escrefused">Record requests could not be read.</p>}
-      {read !== 'failed' && <>
-        <p>Each reference is {read.reference_is}. A person who lost her link asks again, so two requests may be one person.</p>
-        {read.second_seat === false && <p>No active backup seat can receive a pass.</p>}
-        {read.floods.map(f => <FloodActs key={f.flood_id} f={f} act={act} seat={seat}
+      {data === 'failed' && <p className="escrefused">Record requests could not be read.</p>}
+      {data !== 'failed' && <>
+        <p>Each reference is {data.reference_is}. A person who lost her link asks again, so two requests may be one person.</p>
+        {data.second_seat === false && <p>No active backup seat can receive a pass.</p>}
+        {data.floods.map(f => <FloodActs key={f.flood_id} f={f} act={act} seat={seat}
           lastRefused={lastRefused} onRefused={setLastRefused} onClearRefused={clearLastRefused} />)}
-        {read.requests.length === 0 && <p>No record requests.</p>}
-        {read.requests.map(r => <Item key={r.request_id} r={r} act={act} onEdit={clearSaid} canPass={canPass} seat={seat}
+        {data.requests.length === 0 && <p>No record requests.</p>}
+        {data.requests.map(r => <Item key={r.request_id} r={r} act={act} onEdit={clearSaid} canPass={canPass} seat={seat}
           lastRefused={lastRefused} onRefused={setLastRefused} onClearRefused={clearLastRefused} />)}
       </>}
       <p role="status" aria-live="polite" tabIndex={-1} ref={status}>{said || ''}</p>
