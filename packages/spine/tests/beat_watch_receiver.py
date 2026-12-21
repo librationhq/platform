@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import signal
 import socket
 import sqlite3
 import time
@@ -67,6 +68,14 @@ def serve(args):
     conn = None
     sock = None
     bound = False
+    stop = False
+
+    def _stop(*_args):
+        nonlocal stop
+        stop = True
+
+    prev_int = signal.signal(signal.SIGINT, _stop)
+    prev_term = signal.signal(signal.SIGTERM, _stop)
     try:
         conn = sqlite3.connect(args.state, isolation_level=None)
         conn.execute('PRAGMA synchronous=FULL')
@@ -77,13 +86,13 @@ def serve(args):
         bound = True
         sock.listen(4)
         deadline = time.monotonic() + args.budget
-        while time.monotonic() < deadline:
+        while not stop and time.monotonic() < deadline:
             if args.finish_file is not None and args.finish_file.exists():
                 break
             sock.settimeout(min(0.2, max(0.001, deadline - time.monotonic())))
             try:
                 client, _ = sock.accept()
-            except TimeoutError:
+            except (TimeoutError, InterruptedError):
                 continue
             _serve_client(client, conn, args, min(deadline, time.monotonic() + 1))
         # Drain any connections already queued in the listening socket before exit.
@@ -91,16 +100,22 @@ def serve(args):
         while True:
             try:
                 client, _ = sock.accept()
+            except InterruptedError:
+                continue
             except BlockingIOError:
                 break
             _serve_client(client, conn, args, time.monotonic() + 1)
     finally:
-        if sock:
-            sock.close()
-        if bound:
-            path.unlink(missing_ok=True)
-        if conn:
-            conn.close()
+        try:
+            if sock:
+                sock.close()
+            if bound:
+                path.unlink(missing_ok=True)
+            if conn:
+                conn.close()
+        finally:
+            signal.signal(signal.SIGINT, prev_int)
+            signal.signal(signal.SIGTERM, prev_term)
 
 
 def main():

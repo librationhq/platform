@@ -836,9 +836,13 @@ class Quarantine(unittest.TestCase):
         self._sign_in()
         r = self._readmit(qid, reason="I think this is recoverable")
         self.assertEqual(r.status_code, 409, r.text)
-        self.assertIn("carrier_pigeon", r.json()["detail"],
+        # Post-#3716: refusal names the offending field (`unknown source_channel`)
+        # without echoing untrusted payload values (blocking PII / HostileRepr echo).
+        self.assertIn("unknown source_channel", r.json()["detail"],
                       "the refusal does not say what is wrong with the "
                       "payload, so the operator cannot act on it")
+        self.assertNotIn("carrier_pigeon", r.json()["detail"],
+                         "the refusal must not echo untrusted source_channel values")
         self.assertIsNone(
             self._q("SELECT reconciled_at FROM spine.staging_quarantine "
                     "WHERE quarantine_id = %s", qid)[0][0],

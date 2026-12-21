@@ -290,34 +290,41 @@ def _verify_state_dir_unchanged(state_dir, dir_st):
         raise Refusal('required_state_unavailable', 3)
 
 
-def _check_journal_sidecars(state_dir, dir_fd, *, forbid_existing=False):
+def _check_journal_sidecars(state_dir, dir_fd, *, forbid_existing=False, dir_st=None):
     normalized = _normalize_state_dir(state_dir)
+    attempts = 1 if forbid_existing else 5
     for suffix in _SQLITE_SIDECARS:
         name = 'journal.sqlite' + suffix
         full = normalized / name
-        try:
-            dir_side = os.lstat(name, dir_fd=dir_fd)
-        except FileNotFoundError:
-            dir_side = None
-        except OSError:
-            raise Refusal('required_state_unavailable', 3) from None
-        try:
-            path_side = os.lstat(full)
-        except FileNotFoundError:
-            path_side = None
-        except OSError:
-            raise Refusal('required_state_unavailable', 3) from None
-        if forbid_existing:
-            if dir_side is not None or path_side is not None:
+        for attempt in range(attempts):
+            if dir_st is not None:
+                _verify_state_dir_unchanged(normalized, dir_st)
+            try:
+                dir_side = os.lstat(name, dir_fd=dir_fd)
+            except FileNotFoundError:
+                dir_side = None
+            except OSError:
+                raise Refusal('required_state_unavailable', 3) from None
+            try:
+                path_side = os.lstat(full)
+            except FileNotFoundError:
+                path_side = None
+            except OSError:
+                raise Refusal('required_state_unavailable', 3) from None
+            if forbid_existing:
+                if dir_side is not None or path_side is not None:
+                    raise Refusal('required_state_unavailable', 3)
+                break
+            for side in (dir_side, path_side):
+                if side is not None and (stat.S_ISLNK(side.st_mode) or not stat.S_ISREG(side.st_mode)):
+                    raise Refusal('required_state_unavailable', 3)
+            if ((dir_side is None) == (path_side is None)
+                    and (dir_side is None
+                         or (dir_side.st_dev, dir_side.st_ino) == (path_side.st_dev, path_side.st_ino))):
+                break
+            if attempt + 1 >= attempts:
                 raise Refusal('required_state_unavailable', 3)
-            continue
-        if (dir_side is None) != (path_side is None):
-            raise Refusal('required_state_unavailable', 3)
-        if dir_side is not None:
-            if (stat.S_ISLNK(dir_side.st_mode) or not stat.S_ISREG(dir_side.st_mode)
-                    or stat.S_ISLNK(path_side.st_mode) or not stat.S_ISREG(path_side.st_mode)
-                    or (dir_side.st_dev, dir_side.st_ino) != (path_side.st_dev, path_side.st_ino)):
-                raise Refusal('required_state_unavailable', 3)
+            time.sleep(0.005)
 
 
 def _fsync_file(path, *, dir_fd=None, mode=None):
@@ -468,7 +475,7 @@ class Journal:
             finally:
                 os.close(check_fd)
             _verify_state_dir_unchanged(state_dir, dir_st)
-            _check_journal_sidecars(state_dir, dir_fd)
+            _check_journal_sidecars(state_dir, dir_fd, dir_st=dir_st)
             path = state_dir / 'journal.sqlite'
 
             def _verify_bound_target():
@@ -483,7 +490,7 @@ class Journal:
                         or stat.S_ISLNK(after_path_st.st_mode) or not stat.S_ISREG(after_path_st.st_mode)
                         or (after_path_st.st_dev, after_path_st.st_ino) != (st.st_dev, st.st_ino)):
                     raise Refusal('required_state_unavailable', 3)
-                _check_journal_sidecars(state_dir, dir_fd)
+                _check_journal_sidecars(state_dir, dir_fd, dir_st=dir_st)
 
             try:
                 self.conn = sqlite3.connect(path.as_uri() + ('?mode=ro' if readonly else '?mode=rw'),

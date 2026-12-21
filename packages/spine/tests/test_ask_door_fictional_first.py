@@ -161,7 +161,8 @@ def _register():
     return texts
 
 
-# ── main's answers (updated for ride_back._html overflow-wrap:anywhere):
+# ── main's answers (updated for ride_back._html overflow-wrap:anywhere; #3733
+#    strict UTF-8/Content-Type on POST /ask and POST /ask/report):
 #    each a digest of status, headers and body (`_digest`) ────────────────
 #: `GET /ask` on a campus that is not fictional: the safety line, "Not
 #: found", the page mark, 404.
@@ -173,9 +174,13 @@ EMPTY = "her empty question refused (422)"
 LONG = "her long question refused (422)"
 PRESS = "the report press refused (422)"
 DOWN = "the seated unavailable page (503)"
+UNSUPPORTED_MEDIA = "non-form content type refused (415, #3733)"
+BAD_ENCODING = "invalid UTF-8 form body refused (400, #3733)"
 MAIN = {FORM: "33ffa57025beac2e", REFUSED: "c9356f4ef74d98cc",
         EMPTY: "c20664874d1ce076", LONG: "72738d5d1e25e902",
-        PRESS: "567ef4c81b7b7cab", DOWN: "b86ece7fc9ec6c6d"}
+        PRESS: "567ef4c81b7b7cab", DOWN: "b86ece7fc9ec6c6d",
+        UNSUPPORTED_MEDIA: "58a30ec45233c74e",
+        BAD_ENCODING: "9f3c3468e5bdfce6"}
 #: The one change (decision 2): the row answers what `GET /ask` answers in
 #: the same state; main answered the refused page there, unread.
 SAME_AS_GET_ASK = "= GET /ask"
@@ -194,17 +199,17 @@ FICTIONAL = {
     "GET /ask | trailing slashes | empty": FORM,
     "GET /ask | trailing slashes | malformed": FORM,
     "GET /ask | trailing slashes | oversized": FORM,
-    "POST /ask | as registered | no body": EMPTY,
+    "POST /ask | as registered | no body": UNSUPPORTED_MEDIA,
     "POST /ask | as registered | empty": EMPTY,
-    "POST /ask | as registered | malformed": EMPTY,
+    "POST /ask | as registered | malformed": BAD_ENCODING,
     "POST /ask | as registered | oversized": LONG,
-    "POST /ask | a trailing slash | no body": EMPTY,
+    "POST /ask | a trailing slash | no body": UNSUPPORTED_MEDIA,
     "POST /ask | a trailing slash | empty": EMPTY,
-    "POST /ask | a trailing slash | malformed": EMPTY,
+    "POST /ask | a trailing slash | malformed": BAD_ENCODING,
     "POST /ask | a trailing slash | oversized": LONG,
-    "POST /ask | trailing slashes | no body": EMPTY,
+    "POST /ask | trailing slashes | no body": UNSUPPORTED_MEDIA,
     "POST /ask | trailing slashes | empty": EMPTY,
-    "POST /ask | trailing slashes | malformed": EMPTY,
+    "POST /ask | trailing slashes | malformed": BAD_ENCODING,
     "POST /ask | trailing slashes | oversized": LONG,
     "GET /ask/{token} | 43 ASCII, unknown | no body": REFUSED,
     "GET /ask/{token} | 43 ASCII, unknown | empty": REFUSED,
@@ -242,17 +247,17 @@ FICTIONAL = {
     "GET /ask/{token} | a trailing slash | empty": REFUSED,
     "GET /ask/{token} | a trailing slash | malformed": REFUSED,
     "GET /ask/{token} | a trailing slash | oversized": REFUSED,
-    "POST /ask/report | as registered | no body": PRESS,
+    "POST /ask/report | as registered | no body": UNSUPPORTED_MEDIA,
     "POST /ask/report | as registered | empty": PRESS,
-    "POST /ask/report | as registered | malformed": PRESS,
+    "POST /ask/report | as registered | malformed": BAD_ENCODING,
     "POST /ask/report | as registered | oversized": PRESS,
-    "POST /ask/report | a trailing slash | no body": PRESS,
+    "POST /ask/report | a trailing slash | no body": UNSUPPORTED_MEDIA,
     "POST /ask/report | a trailing slash | empty": PRESS,
-    "POST /ask/report | a trailing slash | malformed": PRESS,
+    "POST /ask/report | a trailing slash | malformed": BAD_ENCODING,
     "POST /ask/report | a trailing slash | oversized": PRESS,
-    "POST /ask/report | trailing slashes | no body": PRESS,
+    "POST /ask/report | trailing slashes | no body": UNSUPPORTED_MEDIA,
     "POST /ask/report | trailing slashes | empty": PRESS,
-    "POST /ask/report | trailing slashes | malformed": PRESS,
+    "POST /ask/report | trailing slashes | malformed": BAD_ENCODING,
     "POST /ask/report | trailing slashes | oversized": PRESS,
 }
 

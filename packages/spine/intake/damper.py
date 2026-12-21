@@ -67,11 +67,13 @@
 # the age observable, which is the half that can be honest without his
 # number. Both are recorded in the ledger, not silently deferred.
 from contextlib import contextmanager
+import contextvars
 import hashlib
 import json
 import logging
 import re
 import unicodedata
+from unittest.mock import Base as _MockBase
 import uuid
 from datetime import datetime
 
@@ -80,10 +82,17 @@ import psycopg
 try:
     from psycopg.pq import TransactionStatus as _PgTransactionStatus
     _TX_IDLE = _PgTransactionStatus.IDLE
+    _TX_ACTIVE = _PgTransactionStatus.ACTIVE
     _TX_INTRANS = _PgTransactionStatus.INTRANS
+    _TX_INERROR = _PgTransactionStatus.INERROR
+    _TX_UNKNOWN = _PgTransactionStatus.UNKNOWN
 except Exception:  # pragma: no cover - defensive fallback
+    _PgTransactionStatus = None
     _TX_IDLE = None
+    _TX_ACTIVE = None
     _TX_INTRANS = None
+    _TX_INERROR = None
+    _TX_UNKNOWN = None
 
 from packages.spine.intake.intake import (
     PRIORITY_ORDER,
@@ -91,6 +100,7 @@ from packages.spine.intake.intake import (
     _materialize_provenance,
     _normalize_aware_utc,
     _normalize_occurred_at,
+    _require_canonical_uuid,
     _require_storable_text,
     engages,
     intake_report,
@@ -98,48 +108,284 @@ from packages.spine.intake.intake import (
 from packages.spine.intake.tripwire import _EXTRA_INVISIBLE as _TRIPWIRE_EXTRA_INVISIBLE
 from packages.spine.reasons import (
     has_visible_character,
-    require_canonical_uuid,
     require_visible_single_line,
 )
 from packages.spine.tenancy import assert_session_tenant
 
+_UNSET = object()
+_LOCKED_TX_CONN: contextvars.ContextVar[int | None] = contextvars.ContextVar(
+    "_intake_damper_locked_tx_conn", default=None
+)
+
+
+class _DeadConnectionError(RuntimeError):
+    """Raised by `_read_snapshot` when the database connection is closed,
+    broken, `INERROR`, or `UNKNOWN` so `worker.run_forever()` can treat it as
+    a reconnectable `WORLD` failure (#3717, #3718)."""
+
 
 @contextmanager
-def _read_snapshot(conn):
-    """Run read-only damper/worker queries without leaking `INTRANS` on
-    `autocommit=False, IDLE` connections (#3262, #3263).
+def _locked_tx_scope(conn):
+    """Mark `conn` as inside an advisory-locked `submit_report` / `drain_tick`
+    transaction so internal `window_counts` / `drain_overflow` calls validate
+    connection health without rejecting the caller's `READ COMMITTED` tx."""
+    token = _LOCKED_TX_CONN.set(id(conn))
+    try:
+        yield
+    finally:
+        _LOCKED_TX_CONN.reset(token)
 
-    - `autocommit=False` + `IDLE`: opens a `REPEATABLE READ READ ONLY`
-      transaction via `conn.transaction()`, returning `conn` cleanly to
-      `IDLE` on both normal return and exceptions.
-    - `INTRANS` (caller-owned transaction) or `autocommit=True` or offline
-      test doubles without `conn.info.transaction_status`: runs directly.
-    - Any other live psycopg status (`INERROR`, `ACTIVE`, `UNKNOWN`): fails
-      closed with `RuntimeError`.
+
+def _is_mock(value: object) -> bool:
+    """True only for `unittest.mock.Base` doubles (immune to `@property __class__`)."""
+    return issubclass(type(value), _MockBase)
+
+
+def _read_closed(conn):
+    try:
+        return conn.closed
+    except AttributeError as exc:
+        if exc.obj is conn and exc.name == "closed":
+            return _UNSET
+        raise RuntimeError(
+            "intake read refused: unreadable connection closed attribute"
+        ) from None
+
+
+def _read_broken(conn):
+    try:
+        return conn.broken
+    except AttributeError as exc:
+        if exc.obj is conn and exc.name == "broken":
+            return _UNSET
+        raise RuntimeError(
+            "intake read refused: unreadable connection broken attribute"
+        ) from None
+
+
+def _read_autocommit(conn):
+    try:
+        return conn.autocommit
+    except AttributeError as exc:
+        if exc.obj is conn and exc.name == "autocommit":
+            return _UNSET
+        raise RuntimeError(
+            "intake read refused: unreadable connection autocommit attribute"
+        ) from None
+
+
+def _read_info(conn):
+    try:
+        return conn.info
+    except AttributeError as exc:
+        if exc.obj is conn and exc.name == "info":
+            return _UNSET
+        raise RuntimeError(
+            "intake read refused: unreadable connection info attribute"
+        ) from None
+
+
+def _read_tx_status(info):
+    try:
+        return info.transaction_status
+    except AttributeError as exc:
+        if exc.obj is info and exc.name == "transaction_status":
+            return _UNSET
+        raise RuntimeError(
+            "intake read refused: unreadable connection transaction_status attribute"
+        ) from None
+
+
+def _read_cursor_method(conn):
+    try:
+        return conn.cursor
+    except AttributeError as exc:
+        if exc.obj is conn and exc.name == "cursor":
+            return _UNSET
+        raise RuntimeError(
+            "intake read refused: unreadable connection cursor attribute"
+        ) from None
+
+
+def _read_transaction_method(conn):
+    try:
+        return conn.transaction
+    except AttributeError as exc:
+        if exc.obj is conn and exc.name == "transaction":
+            return _UNSET
+        raise RuntimeError(
+            "intake read refused: unreadable connection transaction attribute"
+        ) from None
+
+
+def _safe_tx_status_label(status: object) -> str:
+    """Identity-only diagnostic label (never calls `repr()` or `str()`)."""
+    if _PgTransactionStatus is not None:
+        if status is _TX_IDLE:
+            return "IDLE"
+        if status is _TX_ACTIVE:
+            return "ACTIVE"
+        if status is _TX_INTRANS:
+            return "INTRANS"
+        if status is _TX_INERROR:
+            return "INERROR"
+        if status is _TX_UNKNOWN:
+            return "UNKNOWN"
+    if status is _UNSET:
+        return "<missing>"
+    if status is None:
+        return "None"
+    return f"<{type(status).__name__}>"
+
+
+def _check_read_conn_health(conn) -> tuple[str, object, bool]:
+    """Single-read fail-closed connection-health preflight (#3717).
+
+    Returns `(state, autocommit, is_conn_mock)` where `state` is one of:
+      - `"idle"`: open healthy connection at exact `TransactionStatus.IDLE`
+      - `"intrans"`: open healthy connection at exact `TransactionStatus.INTRANS`
+      - `"minimal_stub"`: lightweight offline stub lacking both `.info` and `.autocommit`
+      - `"mock"`: unconfigured `unittest.mock.Base` connection double
     """
-    info = getattr(conn, "info", None)
-    tx_status = getattr(info, "transaction_status", None)
-    if tx_status is None or _TX_IDLE is None:
+    if conn is None:
+        raise RuntimeError("intake read refused: database connection is required")
+    is_conn_mock = _is_mock(conn)
+
+    closed = _read_closed(conn)
+    if closed is not _UNSET and not (is_conn_mock and _is_mock(closed)):
+        if closed is not False:
+            raise _DeadConnectionError("intake read refused: connection is closed")
+
+    broken = _read_broken(conn)
+    if broken is not _UNSET and not (is_conn_mock and _is_mock(broken)):
+        if broken is not False:
+            raise _DeadConnectionError("intake read refused: connection is broken")
+
+    autocommit = _read_autocommit(conn)
+    if autocommit is not _UNSET and not (is_conn_mock and _is_mock(autocommit)):
+        if type(autocommit) is not bool:
+            raise RuntimeError(
+                "intake read refused: connection autocommit must be bool"
+            )
+
+    cursor_fn = _read_cursor_method(conn)
+    if not callable(cursor_fn):
+        raise RuntimeError(
+            "intake read refused: connection must provide a callable cursor()"
+        )
+
+    info = _read_info(conn)
+    if info is _UNSET:
+        if autocommit is _UNSET:
+            return "minimal_stub", _UNSET, is_conn_mock
+        raise RuntimeError("intake read refused: connection info is unavailable")
+    if info is None:
+        raise RuntimeError("intake read refused: connection info is None")
+
+    tx_status = _read_tx_status(info)
+    if is_conn_mock and _is_mock(tx_status):
+        return "mock", autocommit, is_conn_mock
+    if _PgTransactionStatus is None:
+        return "minimal_stub", autocommit, is_conn_mock
+    if type(autocommit) is not bool:
+        raise RuntimeError(
+            "intake read refused: connection autocommit must be bool when info is present"
+        )
+    if type(tx_status) is _PgTransactionStatus:
+        if tx_status is _TX_IDLE:
+            tx_fn = _read_transaction_method(conn)
+            if not callable(tx_fn):
+                raise RuntimeError(
+                    "intake read refused: IDLE connection must provide callable transaction()"
+                )
+            return "idle", autocommit, is_conn_mock
+        if tx_status is _TX_INTRANS:
+            return "intrans", autocommit, is_conn_mock
+        if tx_status is _TX_INERROR or tx_status is _TX_UNKNOWN:
+            raise _DeadConnectionError(
+                "intake read refused: connection transaction_status is "
+                f"{_safe_tx_status_label(tx_status)} (expected IDLE or INTRANS)"
+            )
+    raise RuntimeError(
+        "intake read refused: connection transaction_status is "
+        f"{_safe_tx_status_label(tx_status)} (expected IDLE or INTRANS)"
+    )
+
+
+def _verify_intrans_isolation(
+    conn, *, is_conn_mock: bool, allow_read_committed: bool = False
+) -> str:
+    """Verify server-side `SHOW transaction_isolation` on an `INTRANS`
+    connection, rejecting `MagicMock` cursors on non-mock connections, forged
+    rows, non-exact-`str` values, `READ UNCOMMITTED`, and (by default)
+    `READ COMMITTED` (#3717)."""
+    with conn.cursor() as cur:
+        if not is_conn_mock and _is_mock(cur):
+            raise RuntimeError(
+                "intake read refused: unexpected mock cursor on non-mock connection"
+            )
+        cur.execute("SHOW transaction_isolation")
+        row = cur.fetchone()
+    if (type(row) is not tuple and type(row) is not list) or len(row) < 1:
+        raise RuntimeError(
+            "intake read refused: unreadable SHOW transaction_isolation row"
+        )
+    iso = row[0]
+    if type(iso) is not str:
+        raise RuntimeError(
+            "intake read refused: SHOW transaction_isolation returned non-str value"
+        )
+    if iso == "repeatable read" or iso == "serializable":
+        return iso
+    if allow_read_committed and iso == "read committed":
+        return iso
+    raise RuntimeError(
+        "intake read refused: INTRANS transaction isolation is insufficient "
+        "for snapshot read (expected REPEATABLE READ or SERIALIZABLE)"
+    )
+
+
+@contextmanager
+def _read_snapshot(conn, *, require_snapshot_isolation: bool = True):
+    """Run read-only damper/worker queries inside ONE consistent MVCC snapshot
+    without leaking `INTRANS` (#3262, #3263, #3717).
+
+    - Fails closed on `conn is None`, non-`False` `closed`/`broken` (including
+      truthy/falsy traps and `@property AttributeError`), non-`bool`
+      `autocommit`, partial connections, non-enum / forged `TransactionStatus`,
+      `INERROR`/`ACTIVE`/`UNKNOWN`, and (when `require_snapshot_isolation=True`)
+      `INTRANS` under `READ COMMITTED` / `READ UNCOMMITTED` / forged row /
+      `MagicMock` cursor on a non-mock connection.
+    - Live `IDLE` (BOTH `autocommit=False` AND `autocommit=True`): opens a
+      `REPEATABLE READ, READ ONLY` transaction via `conn.transaction()`,
+      returning `conn` cleanly to `IDLE` on both normal return and exceptions.
+    - Live `INTRANS` under `REPEATABLE READ` / `SERIALIZABLE` (or caller-owned
+      single-statement entry checks when `require_snapshot_isolation=False`):
+      runs directly inside the caller's transaction.
+    - Minimal offline stubs (lacking both `.info` and `.autocommit`) and
+      unconfigured `unittest.mock` doubles: runs directly.
+    """
+    state, _autocommit, is_conn_mock = _check_read_conn_health(conn)
+    if state == "minimal_stub" or state == "mock":
         yield
         return
-    if tx_status is _TX_IDLE:
-        if getattr(conn, "autocommit", False):
-            yield
-            return
+    if state == "idle":
         with conn.transaction():
             with conn.cursor() as cur:
+                if not is_conn_mock and _is_mock(cur):
+                    raise RuntimeError(
+                        "intake read refused: unexpected mock cursor on non-mock connection"
+                    )
                 cur.execute(
-                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"
+                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
                 )
             yield
         return
-    if tx_status is _TX_INTRANS:
-        yield
-        return
-    raise RuntimeError(
-        f"intake read refused: connection transaction_status is "
-        f"{type(tx_status).__name__} (expected IDLE or INTRANS)"
-    )
+    if require_snapshot_isolation:
+        _verify_intrans_isolation(
+            conn, is_conn_mock=is_conn_mock, allow_read_committed=False
+        )
+    yield
 
 # Registry seeds — founder-ratifiable values, named here so his number
 # replaces a constant rather than a design.
@@ -275,6 +521,154 @@ WORLD = (psycopg.OperationalError, psycopg.InternalError,
 # does not claim which.
 MISSING_RIGHT = (psycopg.errors.InsufficientPrivilege,)
 NOT_THE_ROW = WORLD + MISSING_RIGHT
+
+_MAX_EXC_WALK_DEPTH = 32
+_MAX_EXC_WALK_NODES = 256
+_TENANCY_FAULT_PREFIXES = (
+    "this session's `app.tenant_id` is not a readable tenant id (",
+    "this session has no tenant context (`app.tenant_id` unset).",
+    "the session carries no tenant context (`app.tenant_id` unset)",
+)
+
+
+def _iter_exception_graph(exc: BaseException):
+    """Walk `exc` across `__cause__`, `__context__`, and
+    `BaseExceptionGroup.exceptions` using exact C-level type checks
+    (`issubclass(type(e), ...)`) and `BaseException` descriptors (immune to
+    `@property def __class__` and `@property def __cause__` spoofs), with an
+    `id`-based cycle guard and bounded depth/node budget (#3718)."""
+    seen: set[int] = set()
+    stack: list[tuple[BaseException, int]] = [(exc, 0)]
+    visited = 0
+    while stack and visited < _MAX_EXC_WALK_NODES:
+        cur, depth = stack.pop()
+        t_cur = type(cur)
+        if not issubclass(t_cur, BaseException):
+            continue
+        cid = id(cur)
+        if cid in seen:
+            continue
+        seen.add(cid)
+        visited += 1
+        yield cur
+        if depth >= _MAX_EXC_WALK_DEPTH:
+            continue
+        if issubclass(t_cur, BaseExceptionGroup):
+            try:
+                sub_excs = BaseExceptionGroup.exceptions.__get__(cur, t_cur)
+            except Exception:
+                sub_excs = ()
+            if type(sub_excs) is tuple:
+                for sub in reversed(sub_excs):
+                    if issubclass(type(sub), BaseException):
+                        stack.append((sub, depth + 1))
+        try:
+            ctx = BaseException.__context__.__get__(cur, t_cur)
+        except Exception:
+            ctx = None
+        if ctx is not None and issubclass(type(ctx), BaseException):
+            stack.append((ctx, depth + 1))
+        try:
+            cause = BaseException.__cause__.__get__(cur, t_cur)
+        except Exception:
+            cause = None
+        if cause is not None and issubclass(type(cause), BaseException):
+            stack.append((cause, depth + 1))
+
+
+def _find_exact_exception(
+    exc: BaseException, types: tuple
+) -> BaseException | None:
+    """Return the first exception in `exc`'s causal/context/group graph whose
+    true C type satisfies `issubclass(type(e), types)`, else `None` (#3718)."""
+    for node in _iter_exception_graph(exc):
+        if issubclass(type(node), types):
+            return node
+    return None
+
+
+def _is_genuine_tenancy_fault(exc: BaseException) -> bool:
+    """True when `exc` (or any node in its graph) is an exact `ValueError`
+    raised by `packages.spine.tenancy.assert_session_tenant` / `session_tenant`
+    for an unset, unreadable, or mismatched session `app.tenant_id` (#3718)."""
+    for node in _iter_exception_graph(exc):
+        if type(node) is not ValueError:
+            continue
+        try:
+            args = BaseException.args.__get__(node, ValueError)
+        except Exception:
+            continue
+        if type(args) is not tuple or not args:
+            continue
+        msg = args[0]
+        if type(msg) is not str:
+            continue
+        if msg.startswith(_TENANCY_FAULT_PREFIXES):
+            return True
+        if (
+            msg.startswith("the session's tenant is ")
+            and "where row-level security binds" in msg
+        ):
+            return True
+    return False
+
+
+def _conn_is_dead(conn) -> bool:
+    """True iff `conn` is a non-mock connection reporting exact `closed is True`,
+    `broken is True`, or `transaction_status` in `(`INERROR`, `UNKNOWN`)`
+    (#3718). Never raises."""
+    if conn is None or _is_mock(conn):
+        return False
+    try:
+        if _read_closed(conn) is True:
+            return True
+    except Exception:
+        return True
+    try:
+        if _read_broken(conn) is True:
+            return True
+    except Exception:
+        return True
+    if _PgTransactionStatus is not None:
+        try:
+            info = _read_info(conn)
+            if info is not _UNSET and info is not None:
+                st = _read_tx_status(info)
+                if st is _TX_INERROR or st is _TX_UNKNOWN:
+                    return True
+        except Exception:
+            return True
+    return False
+
+
+def _is_not_the_row(exc: BaseException, *, conn=None) -> bool:
+    """True when `exc` represents a `WORLD` outage, `MISSING_RIGHT` (Ruling 160),
+    dead/broken connection, or genuine session tenancy fault — never a poisoned
+    queue row (#3718)."""
+    if _find_exact_exception(exc, NOT_THE_ROW) is not None:
+        return True
+    if _find_exact_exception(exc, (_DeadConnectionError,)) is not None:
+        return True
+    if _is_genuine_tenancy_fault(exc):
+        return True
+    return _conn_is_dead(conn)
+
+
+def _find_reconnectable_world_error(
+    exc: BaseException, *, conn=None
+) -> BaseException | None:
+    """Return the reconnectable `WORLD` / dead-connection error for
+    `worker.run_forever()`, or `None` if the failure must end the worker loudly
+    (#3718)."""
+    world_node = _find_exact_exception(exc, WORLD)
+    if world_node is not None:
+        return world_node
+    dead_node = _find_exact_exception(exc, (_DeadConnectionError,))
+    if dead_node is not None:
+        return dead_node
+    if _conn_is_dead(conn):
+        return exc
+    return None
 
 _log = logging.getLogger(__name__)
 
@@ -816,9 +1210,9 @@ def _validate_and_normalize(*, source_channel: str, verification_tier: str,
                             content_text, provenance,
                             occurred_at=None) -> tuple[dict, datetime | None]:
     if type(source_channel) is not str or source_channel not in ALLOWED_CHANNELS:
-        raise ValueError(f"unknown source_channel {source_channel!r}")
+        raise ValueError("unknown source_channel")
     if type(verification_tier) is not str or verification_tier not in _ALLOWED_TIERS:
-        raise ValueError(f"unknown verification_tier {verification_tier!r}")
+        raise ValueError("unknown verification_tier")
     # Refused BY DESIGN rather than by accident: without this, a null
     # body reached an AttributeError deep inside the priority
     # computation, after the lock and after the drain. Exact `str` only
@@ -979,6 +1373,52 @@ _APPEAL_COUNT_SQL = (
     "AND created_at > now() - make_interval(secs => %s)")
 
 
+_ADVISORY_LOCK_HELD_SQL = (
+    "SELECT EXISTS ("
+    "SELECT 1 FROM pg_locks "
+    "WHERE pid = pg_backend_pid() "
+    "AND locktype = 'advisory' "
+    "AND objsubid = 1 "
+    "AND granted "
+    "AND ((classid::bigint << 32) | (objid::bigint & x'ffffffff'::bigint)) "
+    "    = hashtext(%s)::bigint)"
+)
+
+_WINDOW_COUNTS_SINGLE_SQL = (
+    "SELECT (" + _ADMISSION_COUNT_SQL + "), (" + _BACKLOG_COUNT_SQL + ")"
+)
+
+_WINDOW_COUNTS_WEB_SINGLE_SQL = (
+    "SELECT (" + _ADMISSION_COUNT_SQL + ") + (" + _APPEAL_COUNT_SQL + "), "
+    "(" + _BACKLOG_COUNT_SQL + ")"
+)
+
+
+def _run_window_counts_queries(
+    conn, *, tenant_id: str, source_channel: str, secs: int, cap: int,
+    is_conn_mock: bool,
+) -> tuple[int, int]:
+    with conn.cursor() as cur:
+        if not is_conn_mock and _is_mock(cur):
+            raise RuntimeError(
+                "intake read refused: unexpected mock cursor on non-mock connection"
+            )
+        assert_session_tenant(cur, tenant_id)
+        _require_storable_text(source_channel, field="source_channel")
+        cur.execute(_ADMISSION_COUNT_SQL, (tenant_id, source_channel, secs))
+        landed = cur.fetchone()[0]
+        if source_channel == "member_web":
+            cur.execute(_APPEAL_COUNT_SQL, (tenant_id, secs))
+            landed += cur.fetchone()[0]
+        # NO age filter (door F1): an old backlog is still load. With
+        # a window filter here, an unbounded queue stopped registering
+        # after 60s and the door reopened at full rate while the queue
+        # grew forever.
+        cur.execute(_BACKLOG_COUNT_SQL, (tenant_id, cap))
+        queued = cur.fetchone()[0]
+    return landed, queued
+
+
 def window_counts(conn, *, tenant_id: str,
                    source_channel: str) -> tuple[int, int]:
     """(landed_in_window, queued_backlog_bounded_at_cap).
@@ -996,24 +1436,91 @@ def window_counts(conn, *, tenant_id: str,
     (every row is visibly in the table; nothing is lost) but it is not
     the same quantity, and the two must not be spoken of as one.
     """
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
     secs = ADMISSION["window_seconds"]
     cap = ADMISSION["unverified_per_window"]
-    with _read_snapshot(conn):
-        with conn.cursor() as cur:
-            assert_session_tenant(cur, tenant_id)
-            _require_storable_text(source_channel, field="source_channel")
-            cur.execute(_ADMISSION_COUNT_SQL, (tenant_id, source_channel, secs))
-            landed = cur.fetchone()[0]
-            if source_channel == "member_web":
-                cur.execute(_APPEAL_COUNT_SQL, (tenant_id, secs))
-                landed += cur.fetchone()[0]
-            # NO age filter (door F1): an old backlog is still load. With
-            # a window filter here, an unbounded queue stopped registering
-            # after 60s and the door reopened at full rate while the queue
-            # grew forever.
-            cur.execute(_BACKLOG_COUNT_SQL, (tenant_id, cap))
-            queued = cur.fetchone()[0]
+    state, _autocommit, is_conn_mock = _check_read_conn_health(conn)
+    if state == "minimal_stub" or state == "mock":
+        return _run_window_counts_queries(
+            conn,
+            tenant_id=tenant_id,
+            source_channel=source_channel,
+            secs=secs,
+            cap=cap,
+            is_conn_mock=is_conn_mock,
+        )
+    if state == "idle":
+        with conn.transaction():
+            with conn.cursor() as cur:
+                if not is_conn_mock and _is_mock(cur):
+                    raise RuntimeError(
+                        "intake read refused: unexpected mock cursor on non-mock connection"
+                    )
+                cur.execute(
+                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
+                )
+            return _run_window_counts_queries(
+                conn,
+                tenant_id=tenant_id,
+                source_channel=source_channel,
+                secs=secs,
+                cap=cap,
+                is_conn_mock=is_conn_mock,
+            )
+    # Live INTRANS: allow advisory-locked internal damper/worker callers,
+    # REPEATABLE READ / SERIALIZABLE callers, or advisory-locked READ COMMITTED
+    # callers (e.g. `appeal.submit_appeal()`) using ONE atomic SELECT snapshot;
+    # refuse unlocked READ COMMITTED / READ UNCOMMITTED / forged isolation rows.
+    if _LOCKED_TX_CONN.get() == id(conn):
+        return _run_window_counts_queries(
+            conn,
+            tenant_id=tenant_id,
+            source_channel=source_channel,
+            secs=secs,
+            cap=cap,
+            is_conn_mock=is_conn_mock,
+        )
+    iso = _verify_intrans_isolation(
+        conn, is_conn_mock=is_conn_mock, allow_read_committed=True
+    )
+    if iso != "read committed":
+        return _run_window_counts_queries(
+            conn,
+            tenant_id=tenant_id,
+            source_channel=source_channel,
+            secs=secs,
+            cap=cap,
+            is_conn_mock=is_conn_mock,
+        )
+    with conn.cursor() as cur:
+        if not is_conn_mock and _is_mock(cur):
+            raise RuntimeError(
+                "intake read refused: unexpected mock cursor on non-mock connection"
+            )
+        assert_session_tenant(cur, tenant_id)
+        _require_storable_text(source_channel, field="source_channel")
+        cur.execute(_ADVISORY_LOCK_HELD_SQL, (f"{tenant_id}:{source_channel}",))
+        lock_row = cur.fetchone()
+        if (
+            (type(lock_row) is not tuple and type(lock_row) is not list)
+            or len(lock_row) < 1
+            or lock_row[0] is not True
+        ):
+            raise RuntimeError(
+                "intake read refused: INTRANS transaction isolation is insufficient "
+                "for snapshot read (expected REPEATABLE READ or SERIALIZABLE)"
+            )
+        if source_channel == "member_web":
+            cur.execute(
+                _WINDOW_COUNTS_WEB_SINGLE_SQL,
+                (tenant_id, source_channel, secs, tenant_id, secs, tenant_id, cap),
+            )
+        else:
+            cur.execute(
+                _WINDOW_COUNTS_SINGLE_SQL,
+                (tenant_id, source_channel, secs, tenant_id, cap),
+            )
+        landed, queued = cur.fetchone()
     return landed, queued
 
 
@@ -1156,7 +1663,7 @@ def record_content_key(conn, *, tenant_id: str, source_channel: str,
     honest and named in `sweep_expired_keys`: the write path can only
     ever enforce the clock for the key it touches.
     """
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
     secs = BURST["window_seconds"]
     with conn.transaction():
         with conn.cursor() as cur:
@@ -1186,27 +1693,33 @@ def headroom(conn, *, tenant_id: str, source_channel: str) -> int:
     rule would have moved the arrival path and left the worker damping
     to the old law. The law's arithmetic lives here and both callers ask.
     """
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
     landed, _queued = window_counts(conn, tenant_id=tenant_id,
                                     source_channel=source_channel)
     return ADMISSION["unverified_per_window"] - landed
 
 
-def _canonical_tenant_id(tenant_id: str) -> str:
-    """Normalise exact `str`/`uuid.UUID` tenant ids to canonical lowercase so
-    external callers (`appeal.py`) reject `str`/`UUID` subclasses while
-    preserving their existing UUID canonicalization; intake entry points
-    enforce `require_canonical_uuid` directly (#3263)."""
-    if type(tenant_id) is uuid.UUID:
-        return str(tenant_id)
-    if type(tenant_id) is not str:
-        raise ValueError(
-            f"tenant_id must be an exact str or uuid.UUID, got {tenant_id!r}"
-        )
+def _canonical_tenant_id(tenant_id: object) -> str:
+    """Validate and canonicalize exact initialized `uuid.UUID` or exact ASCII
+    UUID `str` (including `urn:uuid:` for external `appeal.py` callers) to
+    lowercase hyphenated RFC-4122 text, failing closed with a fixed field-only
+    `ValueError` on uninitialized/forged UUIDs, subclasses, NUL/control/
+    surrogate/non-UUID strings, `HostileRepr`, and huge ints (#3263, #3716)."""
+    t = type(tenant_id)
+    if t is uuid.UUID:
+        return _require_canonical_uuid(tenant_id, field="tenant_id")
+    if t is not str:
+        raise ValueError("tenant_id must be a valid UUID")
+    if (
+        not tenant_id
+        or not tenant_id.isascii()
+        or any(ord(c) <= 0x20 or ord(c) == 0x7F for c in tenant_id)
+    ):
+        raise ValueError("tenant_id must be a valid UUID")
     try:
         return str(uuid.UUID(tenant_id))
     except ValueError:
-        return tenant_id
+        raise ValueError("tenant_id must be a valid UUID") from None
 
 
 def _iso_timestamp(value, *, field: str) -> str:
@@ -1227,11 +1740,11 @@ def _build_throttle_payload(*, cause: str, channel: str, priority_lane: str,
     `content_text`, or `content_key`.
     """
     if type(cause) is not str or cause not in THROTTLE_CAUSES:
-        raise ValueError(f"unknown throttle cause {cause!r}")
+        raise ValueError("unknown throttle cause")
     if type(channel) is not str or channel not in ALLOWED_CHANNELS:
-        raise ValueError(f"unknown source_channel {channel!r}")
+        raise ValueError("unknown source_channel")
     if type(priority_lane) is not str or priority_lane not in PRIORITY_ORDER:
-        raise ValueError(f"unknown priority_lane {priority_lane!r}")
+        raise ValueError("unknown priority_lane")
     if type(deferred) is not bool:
         raise ValueError("deferred must be a bool")
     if (type(deferral_seconds) is not int
@@ -1254,7 +1767,7 @@ def _build_throttle_payload(*, cause: str, channel: str, priority_lane: str,
         raise ValueError(
             f"window_seconds must be an int in 1..{_MAX_DEFERRAL_SECONDS}"
         )
-    canonical_oid = require_canonical_uuid(overflow_id, field="overflow_id")
+    canonical_oid = _require_canonical_uuid(overflow_id, field="overflow_id")
     return {
         "scope": THROTTLE_EVENT_SCOPE,
         "window": window_seconds,
@@ -1281,7 +1794,7 @@ def read_throttle_log(conn, *, tenant_id: str, limit: int = 100) -> list[dict]:
     and zero reporter PII. Fails closed if the session's `app.tenant_id` does
     not match `tenant_id`.
     """
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
     with _read_snapshot(conn):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
@@ -1363,8 +1876,8 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
     new row's payload, whose `overflow_id` the database picks (the finished
     first row already holds the id). Nothing else reserves an id.
     """
-    # Canonicalize tenant_id BEFORE touching the connection (#3263).
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    # Canonicalize tenant_id BEFORE touching the connection (#3263, #3716).
+    tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
     cap = ADMISSION["unverified_per_window"]
     with conn.transaction():
         # Prove session tenancy FIRST inside the transaction (#3263) before
@@ -1387,7 +1900,7 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
             reporter_ref, field="reporter_ref", allow_none=True
         )
         if report_id is not None:
-            report_id = require_canonical_uuid(report_id, field="report_id")
+            report_id = _require_canonical_uuid(report_id, field="report_id")
 
         # Precompute tripwire/LEP classification and content_key() BEFORE
         # acquiring the campus-wide per-channel advisory lock (#3264).
@@ -1422,44 +1935,56 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
         # whenever the flood leaves headroom. The queue therefore flows
         # as soon as the surge eases, and the backlog itself keeps the
         # door damped until it does.
-        landed, _queued = window_counts(conn, tenant_id=tenant_id,
-                                         source_channel=source_channel)
-        # Gated on LANDED only (door R2-1) — the backlog must not block
-        # the drain that empties it.
-        headroom = cap - landed
-        if headroom > 0:
-            # A poisoned queue row must never take down the ARRIVING
-            # member's report (door R2-2): fold.py quarantines poison and
-            # keeps going; so does this.
-            # …nor a right the ROLE lacks (#510 round two, F4; ruling 160's
-            # reading: "a missing permission is never filed as poison").
-            # The drain raises it (`NOT_THE_ROW`) only after the row's own
-            # savepoint has rolled back, so her transaction is whole and
-            # the waiting row keeps its words: her submission goes on to
-            # the disposition the rule below gives when the drain lands
-            # nothing (as when another drainer holds every row). Not
-            # swallowed: the standing worker's tick raises the same
-            # refusal and ends loudly (`worker.run_forever`), and this one
-            # line names its class and the channel, never a person's data.
-            # A WORLD failure is not caught here: it is the connection's.
-            try:
-                _drain_locked(conn, tenant_id=tenant_id,
-                              source_channel=source_channel,
-                              limit=min(_DRAIN_BATCH, headroom))
-            # The line says only what the class tells (#510 round three,
-            # measured): SQLSTATE 42501 is a grant the role lacks AND a
-            # row-security policy refusing a write, so it names the code
-            # and never calls it a missing right.
-            except MISSING_RIGHT as exc:
-                _log.warning(
-                    "intake: the opportunistic drain on %s was refused by "
-                    "an access rule (%s, SQLSTATE %s insufficient_privilege"
-                    "); this arrival goes on and the queue waits for the "
-                    "standing worker",
-                    source_channel, type(exc).__name__, exc.sqlstate)
+        with _locked_tx_scope(conn):
+            landed, _queued = window_counts(conn, tenant_id=tenant_id,
+                                            source_channel=source_channel)
+            # Gated on LANDED only (door R2-1) — the backlog must not block
+            # the drain that empties it.
+            headroom = cap - landed
+            if headroom > 0:
+                # A poisoned queue row must never take down the ARRIVING
+                # member's report (door R2-2): fold.py quarantines poison and
+                # keeps going; so does this.
+                # …nor a right the ROLE lacks (#510 round two, F4; ruling 160's
+                # reading: "a missing permission is never filed as poison").
+                # The drain raises it (`NOT_THE_ROW`) only after the row's own
+                # savepoint has rolled back, so her transaction is whole and
+                # the waiting row keeps its words: her submission goes on to
+                # the disposition the rule below gives when the drain lands
+                # nothing (as when another drainer holds every row). Not
+                # swallowed: the standing worker's tick raises the same
+                # refusal and ends loudly (`worker.run_forever`), and this one
+                # line names its class and the channel, never a person's data.
+                # A WORLD failure is not caught here: it is the connection's.
+                try:
+                    _drain_locked(conn, tenant_id=tenant_id,
+                                  source_channel=source_channel,
+                                  limit=min(_DRAIN_BATCH, headroom))
+                # The line says only what the class tells (#510 round three,
+                # measured): SQLSTATE 42501 is a grant the role lacks AND a
+                # row-security policy refusing a write, so it names the code
+                # and never calls it a missing right. Exact-type recursive
+                # classification (#3718) catches wrapped `InsufficientPrivilege`
+                # (e.g. via `assert_session_tenant()`) while rejecting spoofs
+                # and any concurrent `WORLD` / dead-connection error.
+                except Exception as exc:
+                    mr = _find_exact_exception(exc, MISSING_RIGHT)
+                    if (
+                        mr is None
+                        or _find_exact_exception(exc, WORLD) is not None
+                        or _find_exact_exception(exc, (_DeadConnectionError,)) is not None
+                        or _conn_is_dead(conn)
+                    ):
+                        raise
+                    _log.warning(
+                        "intake: the opportunistic drain on %s was refused by "
+                        "an access rule (%s, SQLSTATE %s insufficient_privilege"
+                        "); this arrival goes on and the queue waits for the "
+                        "standing worker",
+                        source_channel, type(mr).__name__, getattr(mr, "sqlstate", None))
 
-        landed, queued = window_counts(conn, tenant_id=tenant_id,
-                                        source_channel=source_channel)
+            landed, queued = window_counts(conn, tenant_id=tenant_id,
+                                           source_channel=source_channel)
 
         # §5.0 step 4's FIRST clause: a burst of near-duplicates is
         # COLLAPSED. It cannot mean DISCARDED — the same step says
@@ -1640,8 +2165,8 @@ def drain_overflow(conn, *, tenant_id: str, source_channel: str,
     is not active (`ACTIVE`), and old done rows are removed by a
     maintenance role, never the runtime (ruling 172, #516).
     """
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with _read_snapshot(conn):
+    tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_snapshot(conn, require_snapshot_isolation=False):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
     _require_storable_text(source_channel, field="source_channel")
@@ -1746,7 +2271,7 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
             # A third class joins WORLD here (ruling 160's reading): a
             # privilege the role lacks is about the role, never the row,
             # so it is raised as what it is and nothing is dead-lettered.
-            if "id" not in claimed or isinstance(exc, NOT_THE_ROW):
+            if "id" not in claimed or _is_not_the_row(exc, conn=conn):
                 raise
             # FRESH transaction: the row's own has already rolled back,
             # so the dead-letter write cannot ride it.
@@ -1791,7 +2316,7 @@ def sweep_expired_keys(conn, *, tenant_id: str) -> int:
     members' words, still stored. The carve-out had silently disabled
     the clock, and nobody had named the coupling.
     """
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
@@ -1837,8 +2362,8 @@ def sweep_unchanneled(conn, *, tenant_id: str, limit: int = 20) -> int:
     cannot land does not belong in the rate path at all — it belongs in
     the dead-letter, which is where this puts it.
     """
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with _read_snapshot(conn):
+    tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_snapshot(conn, require_snapshot_isolation=False):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
     if type(limit) is not int or limit < 0:
@@ -1896,7 +2421,7 @@ INTAKE_SOURCE = "spine.intake_overflow"
 def _readmit_origin_time(conn, tenant_id: str, locator: object, quarantined_at: datetime) -> datetime:
     """Use the finished queue row while retention still preserves its original clock."""
     try:
-        overflow_id = require_canonical_uuid(locator, field="overflow_id")
+        overflow_id = _require_canonical_uuid(locator, field="overflow_id")
     except ValueError:
         return quarantined_at
 
@@ -2033,7 +2558,7 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
     `readmitted_at`, plus whichever of `card_id`/`report_id`/`overflow_id`
     the disposition earned.
     """
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
     if not conn.autocommit:
         raise ValueError(
             "readmit_quarantined requires an AUTOCOMMIT connection: inside a "
@@ -2044,7 +2569,7 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
-            quarantine_id = require_canonical_uuid(
+            quarantine_id = _require_canonical_uuid(
                 quarantine_id, field="quarantine_id"
             )
             require_visible_single_line(
@@ -2095,9 +2620,12 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
                     raise LookupError(
                         f"no quarantined row {quarantine_id!r} is readable in "
                         "this tenant")
+                reconciled_by_label = (
+                    repr(got[1]) if type(got[1]) is str else "<unknown>"
+                )
                 raise ValueError(
                     f"quarantined row {quarantine_id!r} was already "
-                    f"re-admitted at {got[0].isoformat()} by {got[1]!r} — a "
+                    f"re-admitted at {got[0].isoformat()} by {reconciled_by_label} — a "
                     "second re-admission would mint a DUPLICATE report from "
                     "one person's one report, which is the harm this queue "
                     "exists to end, doubled")
@@ -2107,14 +2635,13 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
         if row_.get("source") != INTAKE_SOURCE:
             # Refused INSIDE the transaction, so the CAS above rolls back and
             # the row stays open. A fold-shaped row is not a report; naming
-            # the shape is what stops the next reader believing this act
-            # could handle one.
+            # the shape without echoing untrusted `staging_row['source']`
+            # prevents PII / HostileRepr reflection (#3716).
             raise ValueError(
                 f"quarantined row {quarantine_id!r} is not a queued report "
-                f"(its staging_row names source {row_.get('source')!r}, not "
-                f"{INTAKE_SOURCE!r}) — it is an unfoldable staged EVENT, and "
-                "pushing it through intake would fabricate a report out of "
-                "something that never was one")
+                f"(its staging_row source is not {INTAKE_SOURCE!r}) — it is an "
+                "unfoldable staged EVENT, and pushing it through intake would "
+                "fabricate a report out of something that never was one")
         payload = row_.get("payload")
         if not isinstance(payload, dict):
             raise ValueError(
@@ -2137,7 +2664,7 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
         reserved = payload.get("queued_report_id")
         if reserved is not None:
             try:
-                reserved = require_canonical_uuid(
+                reserved = _require_canonical_uuid(
                     reserved, field="queued_report_id"
                 )
             except ValueError:
@@ -2238,7 +2765,7 @@ def overflow_age_seconds(conn, *, tenant_id: str):
     its ruled triggers); making the age observable is the half that can
     be honest without his number.
     """
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
     with _read_snapshot(conn):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)

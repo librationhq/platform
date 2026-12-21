@@ -690,6 +690,8 @@ class StoreZeroDbContractBoundaryTest(unittest.TestCase):
             def handler(sql, _params):
                 if "SELECT spine.current_tenant()" in sql:
                     return (TENANT_ID,)
+                if "FROM spine.cards" in sql and "FOR SHARE" in sql:
+                    return (1,)
                 if "SELECT count(*)" in sql:
                     return (generation,)
                 if "INSERT INTO spine.work_orders" in sql:
@@ -764,6 +766,8 @@ class StoreZeroDbContractBoundaryTest(unittest.TestCase):
         def pushed_cas_loss(sql, _params):
             if "SELECT spine.current_tenant()" in sql:
                 return (TENANT_ID,)
+            if "FROM spine.cards" in sql and "FOR SHARE" in sql:
+                return (1,)
             if "SELECT count(*)" in sql:
                 return (0,)
             if "INSERT INTO spine.work_orders" in sql:
@@ -786,6 +790,8 @@ class StoreZeroDbContractBoundaryTest(unittest.TestCase):
         def unique_violation_handler(sql, _params):
             if "SELECT spine.current_tenant()" in sql:
                 return (TENANT_ID,)
+            if "FROM spine.cards" in sql and "FOR SHARE" in sql:
+                return (1,)
             if "SELECT count(*)" in sql:
                 return (3,)
             if "INSERT INTO spine.work_orders" in sql:
