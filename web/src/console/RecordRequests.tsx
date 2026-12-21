@@ -73,13 +73,19 @@ const TOUCH_FUZZ_PX = 12
 /** Hard upper bound for a displaced-sibling refusal guard so an operator is
  *  never permanently locked out of acting on the sibling control. */
 const DISPLACED_SIBLING_TTL_MS = 5000
-/** Cap on retained pre-shift Cancel rects so alternating scroll/resize cycles
- *  never accumulate unboundedly and deadlock Confirm (R4-ATTACK-2). */
+/** Upper bound for retained pre-shift Cancel rects so stepped resizes can
+ *  never permanently deadlock Confirm taps (R5-ATTACK-1). */
+const CANCEL_RECT_TTL_MS = 3000
+/** Cap on retained pre-shift Cancel rects inside the TTL window (R4-ATTACK-2). */
 const MAX_PREV_CANCEL_RECTS = 8
+/** Minimum pixels of a held control that must remain inside the layout and
+ *  visual viewports for an active hold to stay valid (R5-ATTACK-3). */
+const VIEWPORT_MIN_VISIBLE_PX = 4
 
 type Point = { x: number; y: number }
 type RectBox = { left: number; top: number; right: number; bottom: number }
-type DisplacedRefusal = { rect: RectBox | null; point: Point | null; at: number }
+type CancelRectEntry = { rect: RectBox; at: number }
+type DisplacedRefusal = { actId: string; rect: RectBox | null; point: Point | null; at: number }
 
 type PointerLike = {
   target?: EventTarget | null
@@ -142,10 +148,25 @@ function isPointerWithinControl(el: HTMLElement | null, ev: PointerLike): boolea
 
 function isRectInViewport(rect: RectBox): boolean {
   if (typeof window === 'undefined') return true
-  const vw = window.innerWidth || document.documentElement?.clientWidth || 0
-  const vh = window.innerHeight || document.documentElement?.clientHeight || 0
-  if (vw <= 0 || vh <= 0) return true
-  return rect.bottom > 0 && rect.top < vh && rect.right > 0 && rect.left < vw
+  const layoutW = window.innerWidth || document.documentElement?.clientWidth || 0
+  const layoutH = window.innerHeight || document.documentElement?.clientHeight || 0
+  const vv = window.visualViewport
+  const vvLeft = vv && typeof vv.offsetLeft === 'number' ? vv.offsetLeft : 0
+  const vvTop = vv && typeof vv.offsetTop === 'number' ? vv.offsetTop : 0
+  const vvW = vv && typeof vv.width === 'number' && vv.width > 0 ? vv.width : 0
+  const vvH = vv && typeof vv.height === 'number' && vv.height > 0 ? vv.height : 0
+  const minX = vvW > 0 ? Math.max(0, vvLeft) : 0
+  const minY = vvH > 0 ? Math.max(0, vvTop) : 0
+  const maxX = layoutW > 0 && vvW > 0
+    ? Math.min(layoutW, vvLeft + vvW)
+    : (vvW > 0 ? vvLeft + vvW : layoutW)
+  const maxY = layoutH > 0 && vvH > 0
+    ? Math.min(layoutH, vvTop + vvH)
+    : (vvH > 0 ? vvTop + vvH : layoutH)
+  if (maxX <= minX || maxY <= minY) return true
+  const visW = Math.min(rect.right, maxX) - Math.max(rect.left, minX)
+  const visH = Math.min(rect.bottom, maxY) - Math.max(rect.top, minY)
+  return visW >= VIEWPORT_MIN_VISIBLE_PX && visH >= VIEWPORT_MIN_VISIBLE_PX
 }
 
 function isInteractiveSiblingTarget(
@@ -339,6 +360,8 @@ function HoldToSign(
   blockedRef.current = blocked
   const draftKeyRef = useRef(draftKey)
   draftKeyRef.current = draftKey
+  const actIdRef = useRef(named.act)
+  actIdRef.current = named.act
   const siblingRefusedRef = useRef(siblingRefused)
   siblingRefusedRef.current = siblingRefused
   const onActiveChangeRef = useRef(onActiveChange)
@@ -384,9 +407,12 @@ function HoldToSign(
   const confirmReadyAtRef = useRef(0)
   const cancelLastRectRef = useRef<RectBox | null>(null)
   const confirmLastRectRef = useRef<RectBox | null>(null)
-  const cancelPrevRectsRef = useRef<RectBox[]>([])
-  const lastResizeBurstAtRef = useRef<number | null>(null)
-  const lastScrollBurstAtRef = useRef<number | null>(null)
+  const cancelPrevRectsRef = useRef<CancelRectEntry[]>([])
+  const lastShiftBurstAtRef = useRef<number | null>(null)
+  const burstHadResizeRef = useRef(false)
+  const burstHadScrollRef = useRef(false)
+  const reflowArmedAtRef = useRef(0)
+  const reflowHadCancelRectsRef = useRef(false)
   const reflowStaleAimRef = useRef(false)
   const reflowAimPointRef = useRef<Point | null>(null)
   const reflowAimFromPreResizeRef = useRef(false)
@@ -404,22 +430,50 @@ function HoldToSign(
     fromMouse: boolean,
   ) => void>(() => {})
 
+  const clearReflowStaleAim = useCallback((refreshRects = true) => {
+    reflowStaleAimRef.current = false
+    reflowAimPointRef.current = null
+    reflowAimFromPreResizeRef.current = false
+    lastBlockedPointRef.current = null
+    cancelPrevRectsRef.current = []
+    lastShiftBurstAtRef.current = null
+    burstHadResizeRef.current = false
+    burstHadScrollRef.current = false
+    reflowArmedAtRef.current = 0
+    reflowHadCancelRectsRef.current = false
+    if (refreshRects) {
+      cancelLastRectRef.current = readRectBox(cancelBtnRef.current)
+      confirmLastRectRef.current = readRectBox(confirmBtnRef.current)
+    }
+  }, [])
+
+  const pruneExpiredCancelRects = useCallback((now: number, refreshRects = true) => {
+    if (cancelPrevRectsRef.current.length > 0) {
+      cancelPrevRectsRef.current = cancelPrevRectsRef.current.filter(
+        (entry) => now - entry.at <= CANCEL_RECT_TTL_MS,
+      )
+    }
+    if (!reflowStaleAimRef.current) return
+    if (reflowHadCancelRectsRef.current) {
+      if (cancelPrevRectsRef.current.length === 0) {
+        clearReflowStaleAim(refreshRects)
+      }
+    } else if (reflowArmedAtRef.current > 0
+        && now - reflowArmedAtRef.current > CANCEL_RECT_TTL_MS) {
+      clearReflowStaleAim(refreshRects)
+    }
+  }, [clearReflowStaleAim])
+
   const resetConfirmGuards = useCallback(() => {
     confirmDraftKeyRef.current = undefined
     openTapPointRef.current = null
     confirmReadyAtRef.current = 0
     cancelLastRectRef.current = null
     confirmLastRectRef.current = null
-    cancelPrevRectsRef.current = []
-    lastResizeBurstAtRef.current = null
-    lastScrollBurstAtRef.current = null
-    reflowStaleAimRef.current = false
-    reflowAimPointRef.current = null
-    reflowAimFromPreResizeRef.current = false
-    lastBlockedPointRef.current = null
+    clearReflowStaleAim(false)
     confirmPointerDownInProgressRef.current = false
     confirmPointerActRef.current = null
-  }, [])
+  }, [clearReflowStaleAim])
 
   const emitActive = useCallback((next: boolean) => {
     if (lastActiveRef.current === next) return
@@ -579,15 +633,17 @@ function HoldToSign(
     }
   }, [emitActive, resetConfirmGuards])
 
-  const hasActivePointerHoldLostContact = useCallback((): boolean => {
-    if (holdSource.current !== 'pointer') return false
+  const hasActiveHoldLostContact = useCallback((): boolean => {
+    if (holdSource.current === null) return false
     const rect = readRectBox(control.current)
     if (rect === null) return false
     if (!isRectInViewport(rect)) return true
-    const pt = holdCurrentPointRef.current
-    if (pt !== null) {
-      const pad = holdPointerTypeRef.current === 'touch' ? TOUCH_FUZZ_PX : 0
-      if (!isPointInRect(pt, rect, pad)) return true
+    if (holdSource.current === 'pointer') {
+      const pt = holdCurrentPointRef.current
+      if (pt !== null) {
+        const pad = holdPointerTypeRef.current === 'touch' ? TOUCH_FUZZ_PX : 0
+        if (!isPointInRect(pt, rect, pad)) return true
+      }
     }
     return false
   }, [])
@@ -639,6 +695,19 @@ function HoldToSign(
         lastPointerPointRef.current = null
       } else if (pt) {
         lastPointerPointRef.current = pt
+      }
+      if (confirmingRef.current && reflowStaleAimRef.current && pt
+          && ev.target instanceof Node && stepRef.current?.contains(ev.target)
+          && !confirmBtnRef.current?.contains(ev.target)
+          && !isPointInRect(pt, readRectBox(confirmBtnRef.current), TOUCH_FUZZ_PX)) {
+        const now = Date.now()
+        pruneExpiredCancelRects(now, true)
+        if (reflowStaleAimRef.current
+            && !cancelPrevRectsRef.current.some((e) => isPointInRect(pt, e.rect, TOUCH_FUZZ_PX))
+            && !isWithinRadius(pt, reflowAimPointRef.current, SAME_POINT_RADIUS_PX)
+            && !isWithinRadius(pt, lastBlockedPointRef.current, SAME_POINT_RADIUS_PX)) {
+          clearReflowStaleAim(true)
+        }
       }
       const displaced = siblingRefusedRef.current
       if (displaced && !absorbedDisplacedActiveRef.current && pt
@@ -708,9 +777,14 @@ function HoldToSign(
     const onWinContextMenu = () => {
       confirmPointerDownInProgressRef.current = false
       confirmPointerActRef.current = null
+      if (absorbedDisplacedActiveRef.current) {
+        absorbedDisplacedActiveRef.current = false
+        absorbedDisplacedPointerIdRef.current = null
+        if (siblingRefusedRef.current) onClearSiblingRefusedRef.current?.()
+      }
     }
     const onWinScrollOrResize = () => {
-      if (timer.current !== null && hasActivePointerHoldLostContact()) {
+      if (timer.current !== null && hasActiveHoldLostContact()) {
         cancelHold(true)
       }
     }
@@ -776,7 +850,7 @@ function HoldToSign(
         document.removeEventListener('visibilitychange', onVisibilityChange)
       }
     }
-  }, [handleActivePointerHoldEnd, handleCompletedPointerEnd, handleBlockedPointerEnd, hasActivePointerHoldLostContact, cancelHold])
+  }, [handleActivePointerHoldEnd, handleCompletedPointerEnd, handleBlockedPointerEnd, hasActiveHoldLostContact, cancelHold, pruneExpiredCancelRects, clearReflowStaleAim])
 
   useEffect(() => {
     if (!ready) {
@@ -821,20 +895,30 @@ function HoldToSign(
     cancelLastRectRef.current = readRectBox(cancelBtnRef.current)
     confirmLastRectRef.current = readRectBox(confirmBtnRef.current)
     cancelPrevRectsRef.current = []
-    lastResizeBurstAtRef.current = null
-    lastScrollBurstAtRef.current = null
+    lastShiftBurstAtRef.current = null
+    burstHadResizeRef.current = false
+    burstHadScrollRef.current = false
+    reflowArmedAtRef.current = 0
+    reflowHadCancelRectsRef.current = false
     if (typeof window === 'undefined') return
-    const pushPrevCancelRect = (prev: RectBox | null, fresh: RectBox | null) => {
+    const pushPrevCancelRect = (prev: RectBox | null, fresh: RectBox | null, now: number) => {
       if (!prev) return
       if (fresh && sameRect(prev, fresh)) return
-      if (cancelPrevRectsRef.current.some((r) => sameRect(r, prev))) return
+      const existing = cancelPrevRectsRef.current.find((e) => sameRect(e.rect, prev))
+      if (existing) {
+        existing.at = now
+        reflowHadCancelRectsRef.current = true
+        return
+      }
       if (cancelPrevRectsRef.current.length >= MAX_PREV_CANCEL_RECTS) {
         cancelPrevRectsRef.current.shift()
       }
-      cancelPrevRectsRef.current.push(prev)
+      cancelPrevRectsRef.current.push({ rect: prev, at: now })
+      reflowHadCancelRectsRef.current = true
     }
     const onViewportShift = (isResize: boolean) => {
       const now = Date.now()
+      pruneExpiredCancelRects(now, false)
       const freshCancel = readRectBox(cancelBtnRef.current)
       const freshConfirm = readRectBox(confirmBtnRef.current)
       const cancelUnchanged = freshCancel !== null && cancelLastRectRef.current !== null
@@ -859,24 +943,32 @@ function HoldToSign(
       if (isResize || cancelFocused) {
         const wasStale = reflowStaleAimRef.current
         reflowStaleAimRef.current = true
+        reflowArmedAtRef.current = now
         const prevCancel = cancelLastRectRef.current
         const cancelMoved = prevCancel !== null
           && (!freshCancel || !sameRect(prevCancel, freshCancel))
         if (cancelMoved) {
-          const inResizeBurst = isResize && lastResizeBurstAtRef.current !== null
-            && now - lastResizeBurstAtRef.current <= COMPAT_CLICK_WINDOW_MS
-          const inScrollBurst = !isResize && lastScrollBurstAtRef.current !== null
-            && now - lastScrollBurstAtRef.current <= COMPAT_CLICK_WINDOW_MS
-          if (!inResizeBurst && !inScrollBurst) {
-            pushPrevCancelRect(prevCancel, freshCancel)
+          const isNewBurst = lastShiftBurstAtRef.current === null
+            || now - lastShiftBurstAtRef.current > COMPAT_CLICK_WINDOW_MS
+          if (isNewBurst) {
+            burstHadResizeRef.current = false
+            burstHadScrollRef.current = false
           }
           if (isResize) {
-            lastResizeBurstAtRef.current = now
-            lastScrollBurstAtRef.current = null
+            if (!burstHadResizeRef.current) {
+              pushPrevCancelRect(prevCancel, freshCancel, now)
+            }
+            // Reflow-induced scroll during an active resize burst does not
+            // push intermediate drag frames or evict the original pre-resize rect.
+            burstHadResizeRef.current = true
+            burstHadScrollRef.current = true
           } else {
-            lastScrollBurstAtRef.current = now
-            lastResizeBurstAtRef.current = null
+            if (!burstHadScrollRef.current) {
+              pushPrevCancelRect(prevCancel, freshCancel, now)
+            }
+            burstHadScrollRef.current = true
           }
+          lastShiftBurstAtRef.current = now
         }
         if (freshCancel) cancelLastRectRef.current = freshCancel
         if (freshConfirm) confirmLastRectRef.current = freshConfirm
@@ -918,20 +1010,14 @@ function HoldToSign(
         openTapPointRef.current = null
       }
       if (reflowStaleAimRef.current && ev.pointerType !== 'touch') {
+        pruneExpiredCancelRects(Date.now(), true)
+        if (!reflowStaleAimRef.current) return
         if (reflowAimPointRef.current) {
           const movedEnough = !isWithinRadius(pt, reflowAimPointRef.current, REAIM_MOVE_PX)
           const outsideOldCancel = !cancelPrevRectsRef.current.some(
-            (r) => isPointInRect(pt, r, TOUCH_FUZZ_PX))
+            (e) => isPointInRect(pt, e.rect, TOUCH_FUZZ_PX))
           if (movedEnough && outsideOldCancel) {
-            reflowStaleAimRef.current = false
-            reflowAimPointRef.current = null
-            reflowAimFromPreResizeRef.current = false
-            lastBlockedPointRef.current = null
-            cancelPrevRectsRef.current = []
-            lastResizeBurstAtRef.current = null
-            lastScrollBurstAtRef.current = null
-            cancelLastRectRef.current = readRectBox(cancelBtnRef.current)
-            confirmLastRectRef.current = readRectBox(confirmBtnRef.current)
+            clearReflowStaleAim(true)
           }
         } else {
           reflowAimPointRef.current = pt
@@ -975,7 +1061,7 @@ function HoldToSign(
       vv?.removeEventListener('resize', onResize)
       ro?.disconnect()
     }
-  }, [confirming])
+  }, [confirming, pruneExpiredCancelRects, clearReflowStaleAim])
   // Clear any deferred focus return when sending ends with the control still
   // disarmed (e.g. an accepted act emptied <select>), when the chosen input
   // changes, or when the operator has already moved focus elsewhere
@@ -1015,7 +1101,7 @@ function HoldToSign(
   }
 
   const commit = () => {
-    if (hasActivePointerHoldLostContact()) {
+    if (hasActiveHoldLostContact()) {
       cancelHold(true)
       return
     }
@@ -1046,7 +1132,12 @@ function HoldToSign(
         return
       }
       if (commitRect || commitPoint) {
-        onRefusedAtRef.current?.({ rect: commitRect, point: commitPoint, at: Date.now() })
+        onRefusedAtRef.current?.({
+          actId: actIdRef.current,
+          rect: commitRect,
+          point: commitPoint,
+          at: Date.now(),
+        })
       }
       if (!mountedRef.current || !shouldRestore) return
       const nowAt = document.activeElement
@@ -1064,7 +1155,7 @@ function HoldToSign(
 
   function isInDisplacedSiblingZone(pt: Point | null): boolean {
     const displaced = siblingRefusedRef.current
-    if (!displaced || !pt) return false
+    if (!displaced || !pt || displaced.actId === actIdRef.current) return false
     if (Date.now() - displaced.at > DISPLACED_SIBLING_TTL_MS) {
       onClearSiblingRefusedRef.current?.()
       return false
@@ -1087,10 +1178,12 @@ function HoldToSign(
 
   function isInPrevCancelRects(pt: Point | null): boolean {
     if (!pt || cancelPrevRectsRef.current.length === 0) return false
-    return cancelPrevRectsRef.current.some((r) => isPointInRect(pt, r, TOUCH_FUZZ_PX))
+    return cancelPrevRectsRef.current.some((e) => isPointInRect(pt, e.rect, TOUCH_FUZZ_PX))
   }
 
-  function isReflowBlockedAt(point: Point | null): boolean {
+  function isReflowBlockedAt(point: Point | null, now = Date.now()): boolean {
+    if (!reflowStaleAimRef.current) return false
+    pruneExpiredCancelRects(now, true)
     if (!reflowStaleAimRef.current) return false
     if (cancelPrevRectsRef.current.length > 0) {
       if (!point) return true
@@ -1177,7 +1270,7 @@ function HoldToSign(
     const point = readEventPoint(ev)
     const blocked = now < confirmReadyAtRef.current
       || isWithinRadius(point, openTapPointRef.current, SAME_POINT_RADIUS_PX)
-      || isReflowBlockedAt(point)
+      || isReflowBlockedAt(point, now)
     const pointerId = !fromMouse && typeof ev.pointerId === 'number' ? ev.pointerId : null
     confirmPointerDownInProgressRef.current = true
     confirmPointerActRef.current = { at: now, endedAt: null, point, blocked, pointerId }
@@ -1203,7 +1296,12 @@ function HoldToSign(
         else returnFocus.current = false
       } else {
         if (commitRect || refusedPoint) {
-          onRefusedAtRef.current?.({ rect: commitRect, point: refusedPoint, at: Date.now() })
+          onRefusedAtRef.current?.({
+            actId: actIdRef.current,
+            rect: commitRect,
+            point: refusedPoint,
+            at: Date.now(),
+          })
         }
         if (confirmingRef.current) {
           const at = document.activeElement
@@ -1356,15 +1454,7 @@ function HoldToSign(
               && !confirmPointerDownInProgressRef.current && !activePtr) {
             confirmPointerActRef.current = null
             openTapPointRef.current = null
-            reflowStaleAimRef.current = false
-            reflowAimPointRef.current = null
-            reflowAimFromPreResizeRef.current = false
-            lastBlockedPointRef.current = null
-            cancelPrevRectsRef.current = []
-            lastResizeBurstAtRef.current = null
-            lastScrollBurstAtRef.current = null
-            cancelLastRectRef.current = readRectBox(cancelBtnRef.current)
-            confirmLastRectRef.current = readRectBox(confirmBtnRef.current)
+            clearReflowStaleAim(true)
           }
         }}
         onKeyDown={(ev) => {
@@ -1385,7 +1475,7 @@ function HoldToSign(
             const inSettle = now < confirmReadyAtRef.current
             const atOpenPoint = isWithinRadius(
               clickPoint, openTapPointRef.current, SAME_POINT_RADIUS_PX)
-            const reflowBlocked = isReflowBlockedAt(clickPoint)
+            const reflowBlocked = isReflowBlockedAt(clickPoint, now)
             if (pendingPtr?.blocked || inSettle || atOpenPoint || reflowBlocked) {
               if (reflowBlocked) {
                 if (clickPoint) {
@@ -1399,15 +1489,7 @@ function HoldToSign(
               return
             }
             if (reflowStaleAimRef.current) {
-              reflowStaleAimRef.current = false
-              reflowAimPointRef.current = null
-              reflowAimFromPreResizeRef.current = false
-              lastBlockedPointRef.current = null
-              cancelPrevRectsRef.current = []
-              lastResizeBurstAtRef.current = null
-              lastScrollBurstAtRef.current = null
-              cancelLastRectRef.current = readRectBox(cancelBtnRef.current)
-              confirmLastRectRef.current = readRectBox(confirmBtnRef.current)
+              clearReflowStaleAim(true)
             }
           }
           void confirm(isPointerClick ? clickPoint : null)
@@ -1548,8 +1630,11 @@ function PassAct({ r, act, onEdit, seat, url, sending, once, blocked, onActiveCh
       }} /></div>
 }
 
-function FloodActs({ f, act, seat }:
-  { f: Flood; act: Act; seat: Seat }) {
+function FloodActs({ f, act, seat, lastRefused, onRefused, onClearRefused }:
+  { f: Flood; act: Act; seat: Seat
+    lastRefused: DisplacedRefusal | null
+    onRefused: (info: DisplacedRefusal | null) => void
+    onClearRefused: () => void }) {
   const answer = useAct()
   const url = `/api/console/record-requests/floods/${f.flood_id}/end`
   const [sending, once] = useInFlight(url)
@@ -1557,8 +1642,6 @@ function FloodActs({ f, act, seat }:
   const [bulkActive, setBulkActive] = useState(false)
   const [closeDismissSeq, setCloseDismissSeq] = useState(0)
   const [bulkDismissSeq, setBulkDismissSeq] = useState(0)
-  const [closeRefused, setCloseRefused] = useState<DisplacedRefusal | null>(null)
-  const [bulkRefused, setBulkRefused] = useState<DisplacedRefusal | null>(null)
   return <div className="card esccard">
     <p id={`flood-line-${f.flood_id}`}>Flood {f.reference}: {f.marked} requests marked, {f.unanswered} with no answer yet.</p>
     <HoldToSign ready={!sending && !bulkActive} sending={sending} blocked={bulkActive}
@@ -1568,8 +1651,8 @@ function FloodActs({ f, act, seat }:
       onActiveChange={setCloseActive}
       onDismiss={() => setCloseDismissSeq((n) => n + 1)}
       siblingDismissSeq={bulkDismissSeq}
-      onRefusedAt={setCloseRefused} siblingRefused={bulkRefused}
-      onClearSiblingRefused={() => setBulkRefused(null)}
+      onRefusedAt={onRefused} siblingRefused={lastRefused}
+      onClearSiblingRefused={onClearRefused}
       onCommit={async () => {
         let ok = false
         await once(async () => {
@@ -1587,8 +1670,8 @@ function FloodActs({ f, act, seat }:
       onActiveChange={setBulkActive}
       onDismiss={() => setBulkDismissSeq((n) => n + 1)}
       siblingDismissSeq={closeDismissSeq}
-      onRefusedAt={setBulkRefused} siblingRefused={closeRefused}
-      onClearSiblingRefused={() => setCloseRefused(null)}
+      onRefusedAt={onRefused} siblingRefused={lastRefused}
+      onClearSiblingRefused={onClearRefused}
       onCommit={async () => {
         let ok = false
         await once(async () => {
@@ -1601,8 +1684,11 @@ function FloodActs({ f, act, seat }:
   </div>
 }
 
-function Item({ r, act, onEdit, canPass, seat }:
-  { r: Request; act: Act; onEdit: () => void; canPass: boolean; seat: Seat }) {
+function Item({ r, act, onEdit, canPass, seat, lastRefused, onRefused, onClearRefused }:
+  { r: Request; act: Act; onEdit: () => void; canPass: boolean; seat: Seat
+    lastRefused: DisplacedRefusal | null
+    onRefused: (info: DisplacedRefusal | null) => void
+    onClearRefused: () => void }) {
   const members = Array.isArray(r.folded) ? r.folded : []
   const ids = requestIds(r.request_id)
   const answerUrl = `/api/console/record-requests/${r.request_id}/answer`
@@ -1613,8 +1699,6 @@ function Item({ r, act, onEdit, canPass, seat }:
   const [passActive, setPassActive] = useState(false)
   const [answerDismissSeq, setAnswerDismissSeq] = useState(0)
   const [passDismissSeq, setPassDismissSeq] = useState(0)
-  const [answerRefused, setAnswerRefused] = useState<DisplacedRefusal | null>(null)
-  const [passRefused, setPassRefused] = useState<DisplacedRefusal | null>(null)
   const answerEngaged = answerActive || answerInFlight
   const passEngaged = passActive || passInFlight
   return <article className="card esccard" aria-label={`Request ${r.reference}`}>
@@ -1627,27 +1711,28 @@ function Item({ r, act, onEdit, canPass, seat }:
       ? <p className="mono askwords">{r.words}</p>
       : <p>Her words were removed{r.words_removed ? '' : ' (none were held)'}.</p>)}
     {r.final_class === null && <>
-      <AnswerAct r={r} act={act} onEdit={() => { setPassRefused(null); onEdit() }} seat={seat}
+      <AnswerAct r={r} act={act} onEdit={() => { onClearRefused(); onEdit() }} seat={seat}
         url={answerUrl} sending={answerInFlight} once={answerOnce}
         blocked={passEngaged} onActiveChange={setAnswerActive}
         onDismiss={() => setAnswerDismissSeq((n) => n + 1)}
         siblingDismissSeq={passDismissSeq}
-        onRefusedAt={setAnswerRefused} siblingRefused={passRefused}
-        onClearSiblingRefused={() => setPassRefused(null)} />
+        onRefusedAt={onRefused} siblingRefused={lastRefused}
+        onClearSiblingRefused={onClearRefused} />
       {canPass && (r.passed_by === null || r.passed_by === undefined) && (
-        <PassAct r={r} act={act} onEdit={() => { setAnswerRefused(null); onEdit() }} seat={seat}
+        <PassAct r={r} act={act} onEdit={() => { onClearRefused(); onEdit() }} seat={seat}
           url={passUrl} sending={passInFlight} once={passOnce}
           blocked={answerEngaged} onActiveChange={setPassActive}
           onDismiss={() => setPassDismissSeq((n) => n + 1)}
           siblingDismissSeq={answerDismissSeq}
-          onRefusedAt={setPassRefused} siblingRefused={answerRefused}
-          onClearSiblingRefused={() => setAnswerRefused(null)} />
+          onRefusedAt={onRefused} siblingRefused={lastRefused}
+          onClearSiblingRefused={onClearRefused} />
       )}
     </>}
     {r.final_class !== null && <p>Answered: {r.final_class}{r.final_by && <> by <span className="mono">{r.final_by}</span></>}.</p>}
     {members.length > 0 && <>
       <p>Asked {typeof r.folded_count === 'number' ? r.folded_count : members.length} more times with the same words. Each is its own request, with its own reference and its own answer:</p>
-      {members.map(m => <Item key={m.request_id} r={m} act={act} onEdit={onEdit} canPass={canPass} seat={seat} />)}
+      {members.map(m => <Item key={m.request_id} r={m} act={act} onEdit={onEdit} canPass={canPass} seat={seat}
+        lastRefused={lastRefused} onRefused={onRefused} onClearRefused={onClearRefused} />)}
     </>}
   </article>
 }
@@ -1657,6 +1742,7 @@ export function RecordRequests({ seat }: { seat: Seat | null }) {
   const [said, setSaid] = useRefusal('record-requests:said')
   const [acted, markActed] = useActed('record-requests')
   const [refusalSeq, setRefusalSeq] = useState(0)
+  const [lastRefused, setLastRefused] = useState<DisplacedRefusal | null>(null)
   const saidRef = useRef(said)
   saidRef.current = said
   // After an act succeeds, the re-read may remove the control that had
@@ -1694,7 +1780,11 @@ export function RecordRequests({ seat }: { seat: Seat | null }) {
     revealStatusBanner(status.current)
   }, [refusalSeq])
 
+  const clearLastRefused = useCallback(() => {
+    setLastRefused(null)
+  }, [])
   const clearSaid = useCallback(() => {
+    setLastRefused(null)
     if (saidRef.current !== null) setSaid(null)
   }, [setSaid])
   const act: Act = async (url, body, done, answer) => {
@@ -1720,6 +1810,7 @@ export function RecordRequests({ seat }: { seat: Seat | null }) {
     } else {
       setSaid(done)
     }
+    setLastRefused(null)
     landAfterSuccess.current = true
     markActed()
     return true
@@ -1734,9 +1825,11 @@ export function RecordRequests({ seat }: { seat: Seat | null }) {
       {read !== 'failed' && <>
         <p>Each reference is {read.reference_is}. A person who lost her link asks again, so two requests may be one person.</p>
         {read.second_seat === false && <p>No active backup seat can receive a pass.</p>}
-        {read.floods.map(f => <FloodActs key={f.flood_id} f={f} act={act} seat={seat} />)}
+        {read.floods.map(f => <FloodActs key={f.flood_id} f={f} act={act} seat={seat}
+          lastRefused={lastRefused} onRefused={setLastRefused} onClearRefused={clearLastRefused} />)}
         {read.requests.length === 0 && <p>No record requests.</p>}
-        {read.requests.map(r => <Item key={r.request_id} r={r} act={act} onEdit={clearSaid} canPass={canPass} seat={seat} />)}
+        {read.requests.map(r => <Item key={r.request_id} r={r} act={act} onEdit={clearSaid} canPass={canPass} seat={seat}
+          lastRefused={lastRefused} onRefused={setLastRefused} onClearRefused={clearLastRefused} />)}
       </>}
       <p role="status" aria-live="polite" tabIndex={-1} ref={status}>{said || ''}</p>
     </section>

@@ -2947,3 +2947,256 @@ describe('R8 Side-Kick R4 & UI issue 563 witnesses — R4-ATTACK-1 through R4-AT
     expect(posts[posts.length - 1]).toBe(`/api/console/record-requests/${REQ_1_ID}/pass`)
   })
 })
+
+describe('R10 Side-Kick R5 & UI Space+PageDown witnesses — R5-ATTACK-1 through R5-P2-1', () => {
+  it('R5-ATTACK-1: 6-frame interleaved resize+scroll never evicts original pre-resize Cancel rect (1A), and 3000ms TTL prevents 60s+ Confirm deadlock after stepped resizes (1B)', async () => {
+    const posts: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (init?.method === 'POST') {
+        posts.push(String(input))
+        return jsonReply({ answer_class: 'not_proved' })
+      }
+      return jsonReply(makeListing())
+    })
+
+    render(<RecordRequests seat={SEAT} />)
+    const article = await screen.findByRole('article')
+    fireEvent.change(within(article).getByLabelText('Answer'), { target: { value: 'not_proved' } })
+    const answerBtn = within(article).getByRole('button', { name: /Hold to record this answer/ })
+
+    vi.useFakeTimers()
+    // 1A. 6 frames (96ms) of interleaved resize + scroll MUST NOT evict original pre-resize Cancel [309..401, 645..693]!
+    fireEvent.keyDown(answerBtn, { key: 'Enter' })
+    const group1 = screen.getByRole('group', { name: /Confirm: record this answer/ })
+    const confirm1 = within(group1).getByRole('button', { name: /Confirm: record this answer/ })
+    const cancel1 = within(group1).getByRole('button', { name: 'Cancel' })
+    let box1 = { left: 309, top: 645, right: 401, bottom: 693, width: 92, height: 48 }
+    vi.spyOn(cancel1, 'getBoundingClientRect').mockImplementation(() => ({
+      x: box1.left, y: box1.top, ...box1, toJSON: () => ({}),
+    }))
+    act(() => { cancel1.focus() })
+
+    for (let f = 1; f <= 6; f++) {
+      await act(async () => { await vi.advanceTimersByTimeAsync(16) })
+      box1 = { left: 309 + f * 40, top: 645 - f * 8, right: 401 + f * 40, bottom: 693 - f * 8, width: 92, height: 48 }
+      fireEvent(window, new Event('resize'))
+      box1 = { left: 309 + f * 40, top: 645 - f * 12, right: 401 + f * 40, bottom: 693 - f * 12, width: 92, height: 48 }
+      fireEvent.scroll(window)
+    }
+    await act(async () => { await vi.advanceTimersByTimeAsync(600) })
+
+    // Original pre-resize Cancel position (355, 670) MUST STILL BE BLOCKED!
+    fireEvent.pointerDown(confirm1, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 355, clientY: 670 })
+    fireEvent.pointerUp(confirm1, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 355, clientY: 670 })
+    fireEvent.click(confirm1, { clientX: 355, clientY: 670 })
+    await settle()
+    expect(posts).toEqual([])
+
+    // 1B. Stepped resizes >450ms apart covering Confirm's rect [171..350] MUST NOT permanently deadlock Confirm 60s later!
+    for (const left of [180, 240, 300]) {
+      await act(async () => { await vi.advanceTimersByTimeAsync(500) })
+      box1 = { left, top: 645, right: left + 92, bottom: 693, width: 92, height: 48 }
+      fireEvent(window, new Event('resize'))
+    }
+    // Advance 60s (past 3000ms TTL) -> touch tap on Confirm at (235, 670) MUST commit on FIRST try!
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000) })
+    fireEvent.pointerDown(confirm1, { button: 0, pointerId: 2, pointerType: 'touch', isPrimary: true, clientX: 235, clientY: 670 })
+    fireEvent.pointerUp(confirm1, { button: 0, pointerId: 2, pointerType: 'touch', isPrimary: true, clientX: 235, clientY: 670 })
+    fireEvent.click(confirm1, { clientX: 235, clientY: 670 })
+    await settle()
+    expect(posts).toEqual([`/api/console/record-requests/${REQ_1_ID}/answer`])
+  })
+
+  it('R5-ATTACK-2: lifted lastRefused blocks cross-card refusal scroll crossings (Flood1->Flood2 Bulk, Req1->Req2 Answer, Flood1->Req1 Answer)', async () => {
+    const FLOOD_2_ID = 'eeeeeeee-0000-4000-8000-000000000002'
+    const posts: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (init?.method === 'POST') {
+        const url = String(input)
+        const body = init.body ? JSON.parse(String(init.body)) as Record<string, unknown> : {}
+        const isBulk = body.answer_all_not_a_record_request === true
+        posts.push(`${url}:${isBulk ? 'bulk' : String(body.answer_class || body.reason || 'close')}`)
+        if (url.includes(FLOOD_ID) && !isBulk) return jsonReply({ detail: 'conflict' }, 409)
+        if (url.includes(REQ_1_ID) && url.endsWith('/pass')) return jsonReply({ detail: 'conflict' }, 409)
+        return jsonReply({ ok: true, answered: 2 })
+      }
+      return jsonReply(makeListing([
+        makeRequest({ request_id: REQ_1_ID, reference: 'aaaaaaaa' }),
+        makeRequest({ request_id: REQ_2_ID, reference: 'bbbbbbbb' }),
+      ], [
+        { flood_id: FLOOD_ID, reference: 'ffffffff', opened_at: '2026-11-25T02:00:00+00:00', marked: 2, unanswered: 2 },
+        { flood_id: FLOOD_2_ID, reference: 'eeeeeeee', opened_at: '2026-11-25T02:05:00+00:00', marked: 3, unanswered: 3 },
+      ]))
+    })
+
+    render(<RecordRequests seat={SEAT} />)
+    const row1 = await screen.findByRole('article', { name: 'Request aaaaaaaa' })
+    const row2 = screen.getByRole('article', { name: 'Request bbbbbbbb' })
+    fireEvent.change(within(row1).getByLabelText('Answer'), { target: { value: 'proofing_needed' } })
+    fireEvent.change(within(row1).getByLabelText('Reason to pass'), { target: { value: 'conflict_of_interest' } })
+    fireEvent.change(within(row2).getByLabelText('Answer'), { target: { value: 'not_proved' } })
+
+    const flood1Close = screen.getByRole('button', { name: /Flood ffffffff.*Hold to close the flood\s*closed by/ })
+    const flood2Bulk = screen.getByRole('button', { name: /Flood eeeeeeee.*Hold to close the flood and answer/ })
+    const req1Answer = within(row1).getByRole('button', { name: /Hold to record this answer/ })
+    const req1Pass = within(row1).getByRole('button', { name: /Hold to pass to the backup/ })
+    const req2Answer = within(row2).getByRole('button', { name: /Hold to record this answer/ })
+
+    vi.spyOn(flood1Close, 'getBoundingClientRect').mockReturnValue({
+      x: 40, y: 200, left: 40, top: 200, right: 200, bottom: 260, width: 160, height: 60, toJSON: () => ({}),
+    })
+    vi.spyOn(flood2Bulk, 'getBoundingClientRect').mockReturnValue({
+      x: 40, y: 200, left: 40, top: 200, right: 200, bottom: 260, width: 160, height: 60, toJSON: () => ({}),
+    })
+    vi.spyOn(req1Pass, 'getBoundingClientRect').mockReturnValue({
+      x: 40, y: 380, left: 40, top: 380, right: 200, bottom: 440, width: 160, height: 60, toJSON: () => ({}),
+    })
+    vi.spyOn(req2Answer, 'getBoundingClientRect').mockReturnValue({
+      x: 40, y: 380, left: 40, top: 380, right: 200, bottom: 440, width: 160, height: 60, toJSON: () => ({}),
+    })
+    vi.spyOn(req1Answer, 'getBoundingClientRect').mockReturnValue({
+      x: 40, y: 200, left: 40, top: 200, right: 200, bottom: 260, width: 160, height: 60, toJSON: () => ({}),
+    })
+
+    vi.useFakeTimers()
+    // 2A. Flood1 Close 409 at (117, 230) -> Flood2 Bulk scrolled into (117, 230) MUST BE ABSORBED!
+    fireEvent.pointerDown(flood1Close, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 117, clientY: 230 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    fireEvent.pointerUp(flood1Close, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 117, clientY: 230 })
+    await settle()
+    const countAfter2A = posts.length
+    fireEvent.pointerDown(flood2Bulk, { button: 0, pointerId: 2, pointerType: 'touch', isPrimary: true, clientX: 117, clientY: 230 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS + 50) })
+    fireEvent.pointerUp(flood2Bulk, { button: 0, pointerId: 2, pointerType: 'touch', isPrimary: true, clientX: 117, clientY: 230 })
+    fireEvent.click(flood2Bulk, { clientX: 117, clientY: 230 })
+    expect(posts).toHaveLength(countAfter2A)
+
+    // 2B. Req1 Pass 409 at (117, 410) -> Req2 Answer scrolled into (117, 410) MUST BE ABSORBED!
+    fireEvent.pointerDown(req1Pass, { button: 0, pointerId: 3, pointerType: 'touch', isPrimary: true, clientX: 117, clientY: 410 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    fireEvent.pointerUp(req1Pass, { button: 0, pointerId: 3, pointerType: 'touch', isPrimary: true, clientX: 117, clientY: 410 })
+    await settle()
+    const countAfter2B = posts.length
+    fireEvent.pointerDown(req2Answer, { button: 0, pointerId: 4, pointerType: 'touch', isPrimary: true, clientX: 117, clientY: 410 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS + 50) })
+    fireEvent.pointerUp(req2Answer, { button: 0, pointerId: 4, pointerType: 'touch', isPrimary: true, clientX: 117, clientY: 410 })
+    fireEvent.click(req2Answer, { clientX: 117, clientY: 410 })
+    expect(posts).toHaveLength(countAfter2B)
+
+    // 2C. Flood1 Close 409 at (117, 230) -> Req1 Answer scrolled into (117, 230) MUST BE ABSORBED!
+    fireEvent.pointerDown(flood1Close, { button: 0, pointerId: 5, pointerType: 'touch', isPrimary: true, clientX: 117, clientY: 230 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    fireEvent.pointerUp(flood1Close, { button: 0, pointerId: 5, pointerType: 'touch', isPrimary: true, clientX: 117, clientY: 230 })
+    await settle()
+    const countAfter2C = posts.length
+    fireEvent.pointerDown(req1Answer, { button: 0, pointerId: 6, pointerType: 'touch', isPrimary: true, clientX: 117, clientY: 230 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS + 50) })
+    fireEvent.pointerUp(req1Answer, { button: 0, pointerId: 6, pointerType: 'touch', isPrimary: true, clientX: 117, clientY: 230 })
+    fireEvent.click(req1Answer, { clientX: 117, clientY: 230 })
+    expect(posts).toHaveLength(countAfter2C)
+  })
+
+  it('R5-ATTACK-3 & UI issue 563: Space hold + PageDown/wheel or visualViewport zoom offscreen aborts cleanly on Answer and FloodBulk', async () => {
+    const posts: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (init?.method === 'POST') {
+        posts.push(String(input))
+        return jsonReply({ ok: true, answered: 2 })
+      }
+      return jsonReply(makeListing([makeRequest()], [{
+        flood_id: FLOOD_ID, reference: 'ffffffff', opened_at: '2026-11-25T02:00:00+00:00', marked: 2, unanswered: 2,
+      }]))
+    })
+
+    render(<RecordRequests seat={SEAT} />)
+    const article = await screen.findByRole('article')
+    fireEvent.change(within(article).getByLabelText('Answer'), { target: { value: 'proofing_needed' } })
+    const answerBtn = within(article).getByRole('button', { name: /Hold to record this answer/ })
+    const floodBulk = screen.getByRole('button', { name: /Hold to close the flood and answer/ })
+
+    let answerBox = { left: 40, top: 380, right: 200, bottom: 440, width: 160, height: 60 }
+    vi.spyOn(answerBtn, 'getBoundingClientRect').mockImplementation(() => ({
+      x: answerBox.left, y: answerBox.top, ...answerBox, toJSON: () => ({}),
+    }))
+    let bulkBox = { left: 40, top: 200, right: 200, bottom: 260, width: 160, height: 60 }
+    vi.spyOn(floodBulk, 'getBoundingClientRect').mockImplementation(() => ({
+      x: bulkBox.left, y: bulkBox.top, ...bulkBox, toJSON: () => ({}),
+    }))
+
+    vi.useFakeTimers()
+    // 3A. Space hold on Answer + PageDown scroll moves Answer offscreen y -271..-210 at 142ms -> 0 POSTs!
+    act(() => { answerBtn.focus() })
+    fireEvent.keyDown(answerBtn, { key: ' ' })
+    await act(async () => { await vi.advanceTimersByTimeAsync(142) })
+    answerBox = { left: 40, top: -271, right: 200, bottom: -210, width: 160, height: 61 }
+    fireEvent.scroll(window)
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    expect(posts).toEqual([])
+
+    // 3B. Space hold on FloodBulk + offscreen shift right before 900ms commit -> 0 POSTs!
+    act(() => { floodBulk.focus() })
+    fireEvent.keyDown(floodBulk, { key: ' ' })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS - 10) })
+    bulkBox = { left: 40, top: -271, right: 200, bottom: -210, width: 160, height: 61 }
+    await act(async () => { await vi.advanceTimersByTimeAsync(20) })
+    expect(posts).toEqual([])
+
+    // 3C. Space hold on Answer with <4px visible inside zoomed visualViewport.height -> aborts, 0 POSTs!
+    const prevVV = window.visualViewport
+    Object.defineProperty(window, 'visualViewport', {
+      configurable: true,
+      value: { width: 320, height: 350, addEventListener: vi.fn(), removeEventListener: vi.fn() },
+    })
+    try {
+      answerBox = { left: 40, top: 200, right: 200, bottom: 260, width: 160, height: 60 }
+      act(() => { answerBtn.focus() })
+      fireEvent.keyDown(answerBtn, { key: ' ' })
+      await act(async () => { await vi.advanceTimersByTimeAsync(200) })
+      // Only 2px (<4px) remains inside zoomed visualViewport height 350!
+      answerBox = { left: 40, top: 348, right: 200, bottom: 408, width: 160, height: 60 }
+      fireEvent.scroll(window)
+      await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+      expect(posts).toEqual([])
+    } finally {
+      Object.defineProperty(window, 'visualViewport', { configurable: true, value: prevVV })
+    }
+  })
+
+  it('R5-P2-1: window contextmenu clears absorbedDisplacedActiveRef so a later pointerup never arms a stale cancelDrainUntil', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      if (init?.method === 'POST') return jsonReply({ detail: 'conflict' }, 409)
+      return jsonReply(makeListing())
+    })
+
+    render(<RecordRequests seat={SEAT} />)
+    const article = await screen.findByRole('article')
+    fireEvent.change(within(article).getByLabelText('Answer'), { target: { value: 'proofing_needed' } })
+    fireEvent.change(within(article).getByLabelText('Reason to pass'), { target: { value: 'conflict_of_interest' } })
+    const answerBtn = within(article).getByRole('button', { name: /Hold to record this answer/ })
+    const passBtn = within(article).getByRole('button', { name: /Hold to pass to the backup/ })
+
+    vi.spyOn(answerBtn, 'getBoundingClientRect').mockReturnValue({
+      x: 40, y: 380, left: 40, top: 380, right: 200, bottom: 440, width: 160, height: 60, toJSON: () => ({}),
+    })
+    let passBox = { left: 40, top: 380, right: 200, bottom: 440, width: 160, height: 60 }
+    vi.spyOn(passBtn, 'getBoundingClientRect').mockImplementation(() => ({
+      x: passBox.left, y: passBox.top, ...passBox, toJSON: () => ({}),
+    }))
+
+    vi.useFakeTimers()
+    fireEvent.pointerDown(answerBtn, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 117, clientY: 410 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    fireEvent.pointerUp(answerBtn, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 117, clientY: 410 })
+    await settle()
+
+    // Absorbed displaced pointerdown on Pass -> contextmenu interrupts -> advance 500ms ->
+    // later pointerUp with pointerId=1 must NOT arm cancelDrainUntil and swallow bare AT click!
+    fireEvent.pointerDown(passBtn, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 117, clientY: 410 })
+    fireEvent.contextMenu(document.body)
+    await act(async () => { await vi.advanceTimersByTimeAsync(500) })
+    passBox = { left: 40, top: 600, right: 200, bottom: 660, width: 160, height: 60 }
+    fireEvent.pointerUp(document.body, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true })
+    fireEvent.click(passBtn)
+    expect(screen.getByRole('group', { name: /Confirm: pass to the backup/ })).toBeTruthy()
+  })
+})
