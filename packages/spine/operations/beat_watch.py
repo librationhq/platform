@@ -429,22 +429,76 @@ def _defer_sigint():
     def _capture(signum, frame):
         deferred.append((signum, frame))
 
-    for sig in to_capture:
-        signal.signal(sig, _capture)
-    to_unblock = set()
-    if to_block and hasattr(signal, 'pthread_sigmask'):
-        prev_mask = signal.pthread_sigmask(signal.SIG_BLOCK, to_block)
-        to_unblock = to_block - prev_mask
+    has_sigmask = bool(to_block and hasattr(signal, 'pthread_sigmask'))
+    before_mask = signal.pthread_sigmask(signal.SIG_BLOCK, set()) if has_sigmask else set()
+    to_unblock = (to_block - before_mask) if has_sigmask else set()
+    installed = []
+
+    def _cleanup():
+        drain_set = to_unblock & set(installed)
+        try:
+            if drain_set:
+                signal.pthread_sigmask(signal.SIG_UNBLOCK, drain_set)
+                if len(installed) > 1:
+                    signal.pthread_sigmask(signal.SIG_BLOCK, drain_set)
+        finally:
+            try:
+                sigs = list(reversed(installed))
+                if len(sigs) == 1:
+                    signal.signal(sigs[0], previous[sigs[0]])
+                elif len(sigs) == 2:
+                    try:
+                        signal.signal(sigs[0], previous[sigs[0]])
+                    finally:
+                        signal.signal(sigs[1], previous[sigs[1]])
+            finally:
+                if to_unblock:
+                    try:
+                        signal.pthread_sigmask(signal.SIG_UNBLOCK, to_unblock)
+                    except BaseException:
+                        signal.pthread_sigmask(signal.SIG_UNBLOCK, to_unblock)
+                        raise
+
+    def _replay_deferred(items):
+        if not items:
+            return
+        (signum, frame), *rest = items
+        try:
+            previous[signum](signum, frame)
+        finally:
+            _replay_deferred(rest)
+
+    def _flush_deferred():
+        if not deferred:
+            return
+        seen = set()
+        unique_deferred = []
+        for signum, frame in deferred:
+            if signum not in seen:
+                seen.add(signum)
+                unique_deferred.append((signum, frame))
+        deferred.clear()
+        _replay_deferred(unique_deferred)
+
+    try:
+        if has_sigmask:
+            signal.pthread_sigmask(signal.SIG_BLOCK, to_block)
+        for sig in to_capture:
+            installed.append(sig)
+            signal.signal(sig, _capture)
+    except BaseException:
+        try:
+            _cleanup()
+        finally:
+            _flush_deferred()
+        raise
     try:
         yield
     finally:
-        for sig in to_capture:
-            signal.signal(sig, previous[sig])
-        if to_unblock:
-            signal.pthread_sigmask(signal.SIG_UNBLOCK, to_unblock)
-        if deferred:
-            signum, frame = deferred[-1]
-            previous[signum](signum, frame)
+        try:
+            _cleanup()
+        finally:
+            _flush_deferred()
 
 
 class Journal:
