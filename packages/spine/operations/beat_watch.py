@@ -431,16 +431,29 @@ def _defer_sigint():
     for sig in to_capture:
         signal.signal(sig, _capture)
     to_unblock = set()
-    if to_block and hasattr(signal, 'pthread_sigmask'):
-        prev_mask = signal.pthread_sigmask(signal.SIG_BLOCK, to_block)
-        to_unblock = to_block - prev_mask
     try:
+        if to_block and hasattr(signal, 'pthread_sigmask'):
+            prev_mask = signal.pthread_sigmask(signal.SIG_BLOCK, to_block)
+            to_unblock = to_block - prev_mask
         yield
     finally:
-        for sig in to_capture:
-            signal.signal(sig, previous[sig])
-        if to_unblock:
-            signal.pthread_sigmask(signal.SIG_UNBLOCK, to_unblock)
+        pending_exc = None
+        try:
+            for sig in to_capture:
+                try:
+                    signal.signal(sig, previous[sig])
+                except BaseException as exc:
+                    if pending_exc is None:
+                        pending_exc = exc
+        finally:
+            if to_unblock:
+                try:
+                    signal.pthread_sigmask(signal.SIG_UNBLOCK, to_unblock)
+                except BaseException as exc:
+                    if pending_exc is None:
+                        pending_exc = exc
+        if pending_exc is not None:
+            raise pending_exc
         if deferred:
             signum, frame = deferred[-1]
             previous[signum](signum, frame)
