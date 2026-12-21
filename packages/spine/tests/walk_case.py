@@ -24,6 +24,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 
@@ -345,7 +346,7 @@ def _scan(text):
 _SCREEN_CALLS_JS = r"""
 'use strict'
 const readline = require('node:readline')
-const ts = require(process.argv[1])
+const ts = require(process.argv[2])
 
 const MAX_DEPTH = 120
 const MAX_FIXED_POINT_ROUNDS = 24
@@ -4439,21 +4440,47 @@ class _TsWorker:
     def __init__(self):
         self._lock = threading.Lock()
         self._proc = None
+        self._script_path = None
+
+    def _cleanup_script_locked(self):
+        path = self._script_path
+        self._script_path = None
+        if path:
+            try:
+                os.unlink(path)
+            except FileNotFoundError:
+                pass
+            except OSError:
+                pass
 
     def _start(self):
         node = shutil.which("node")
         if node is None:
             raise RuntimeError("Node is required to parse screen calls")
         ts_path = _resolve_typescript_module()
-        self._proc = subprocess.Popen(
-            [node, "-e", _SCREEN_CALLS_JS, ts_path],
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            suffix=".cjs",
+            prefix="walk-case-0s-",
+            delete=False,
             encoding="utf-8",
-            bufsize=1,
-        )
+        ) as tf:
+            tf.write(_SCREEN_CALLS_JS)
+            script_path = tf.name
+        self._script_path = script_path
+        try:
+            self._proc = subprocess.Popen(
+                [node, script_path, ts_path],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                encoding="utf-8",
+                bufsize=1,
+            )
+        except BaseException:
+            self._cleanup_script_locked()
+            raise
 
     def close(self):
         with self._lock:
@@ -4462,24 +4489,27 @@ class _TsWorker:
     def _close_locked(self):
         proc = self._proc
         self._proc = None
-        if proc is None:
-            return
-        for stream in (proc.stdin, proc.stdout, proc.stderr):
-            if stream is not None:
-                try:
-                    stream.close()
-                except OSError:
-                    pass
         try:
-            if proc.poll() is None:
-                proc.wait(timeout=2.0)
-        except subprocess.TimeoutExpired:
-            proc.terminate()
+            if proc is None:
+                return
+            for stream in (proc.stdin, proc.stdout, proc.stderr):
+                if stream is not None:
+                    try:
+                        stream.close()
+                    except OSError:
+                        pass
             try:
-                proc.wait(timeout=2.0)
+                if proc.poll() is None:
+                    proc.wait(timeout=2.0)
             except subprocess.TimeoutExpired:
-                proc.kill()
-                proc.wait(timeout=2.0)
+                proc.terminate()
+                try:
+                    proc.wait(timeout=2.0)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait(timeout=2.0)
+        finally:
+            self._cleanup_script_locked()
 
     def _read_line(self, proc, timeout):
         deadline = time.monotonic() + timeout

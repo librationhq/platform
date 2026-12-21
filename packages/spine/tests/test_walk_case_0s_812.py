@@ -4550,6 +4550,44 @@ class ScreenCallsUrlPropBindingTests(unittest.TestCase):
             ],
         )
 
+    def test_ts_worker_argv_stays_under_linux_max_arg_strlen_and_cleans_tempfile(self):
+        """Linux MAX_ARG_STRLEN is 128 KiB per single argv element; passing
+        `_SCREEN_CALLS_JS` (~150 KiB) via `node -e` fails with E2BIG on Linux
+        CI even when macOS passes. Keep every Popen argv item well below 64 KiB
+        and remove the temporary script on close()."""
+        import os
+        import subprocess
+        from unittest import mock
+
+        seen_argvs: list[list[str]] = []
+        real_popen = subprocess.Popen
+
+        def spy_popen(args, *pargs, **kwargs):
+            seen_argvs.append([str(a) for a in args])
+            return real_popen(args, *pargs, **kwargs)
+
+        worker = case._TsWorker()
+        try:
+            with mock.patch.object(case.subprocess, "Popen", side_effect=spy_popen):
+                out = worker.analyze(
+                    "export function S() { fetch('/api/linux-e2big-check'); return <div /> }"
+                )
+            self.assertEqual(out, [("GET", "/api/linux-e2big-check")])
+            self.assertEqual(len(seen_argvs), 1)
+            argv = seen_argvs[0]
+            max_bytes = max(len(a.encode("utf-8")) for a in argv)
+            self.assertLessEqual(
+                max_bytes,
+                65_536,
+                f"Popen argv element is {max_bytes} bytes (> 64 KiB; exceeds Linux MAX_ARG_STRLEN 128 KiB)",
+            )
+            script_path = getattr(worker, "_script_path", None)
+            self.assertIsNotNone(script_path)
+            self.assertTrue(os.path.exists(script_path))
+        finally:
+            worker.close()
+        self.assertFalse(os.path.exists(script_path))
+
 
 if __name__ == "__main__":
     unittest.main()
