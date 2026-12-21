@@ -574,6 +574,7 @@ function ActCeremony({
 
   const confirmingRef = useRef(false)
   const staleConfirmRef = useRef(false)
+  const stepPointerDownRef = useRef(false)
   const returnFocusRef = useRef(false)
   const inFlightRef = useRef(false)
   const flightIdRef = useRef(0)
@@ -606,7 +607,9 @@ function ActCeremony({
     const onVisibility = () => {
       if (isDocumentHidden()) expire()
     }
+    const onWindowBlur = () => { expire() }
     window.addEventListener('pagehide', expire)
+    window.addEventListener('blur', onWindowBlur)
     document.addEventListener('visibilitychange', onVisibility)
     if (typeof requestAnimationFrame === 'function') {
       rafId = requestAnimationFrame(() => {
@@ -619,6 +622,7 @@ function ActCeremony({
     detachTransientClickRef.current = () => {
       active = false
       window.removeEventListener('pagehide', expire)
+      window.removeEventListener('blur', onWindowBlur)
       document.removeEventListener('visibilitychange', onVisibility)
       if (rafId !== null && typeof cancelAnimationFrame === 'function') {
         cancelAnimationFrame(rafId)
@@ -664,6 +668,7 @@ function ActCeremony({
   const closeStep = useCallback((dismissed: boolean) => {
     confirmingRef.current = false
     staleConfirmRef.current = false
+    stepPointerDownRef.current = false
     clearTransientClickSuppression()
     setConfirming(false)
     if (dismissed) {
@@ -715,14 +720,17 @@ function ActCeremony({
     const onVisibility = () => {
       if (isDocumentHidden()) onHide()
     }
+    const onWindowBlur = () => { onHide() }
     window.addEventListener('pointerup', onPointerUp, true)
     window.addEventListener('pointercancel', onPointerCancel, true)
     window.addEventListener('pagehide', onHide)
+    window.addEventListener('blur', onWindowBlur)
     document.addEventListener('visibilitychange', onVisibility)
     detachPostCommitRef.current = () => {
       window.removeEventListener('pointerup', onPointerUp, true)
       window.removeEventListener('pointercancel', onPointerCancel, true)
       window.removeEventListener('pagehide', onHide)
+      window.removeEventListener('blur', onWindowBlur)
       document.removeEventListener('visibilitychange', onVisibility)
     }
   }, [
@@ -767,14 +775,17 @@ function ActCeremony({
     const onVisibility = () => {
       if (isDocumentHidden()) onHide()
     }
+    const onWindowBlur = () => { onHide() }
     window.addEventListener('pointerup', onPointerUp, true)
     window.addEventListener('pointercancel', onPointerCancel, true)
     window.addEventListener('pagehide', onHide)
+    window.addEventListener('blur', onWindowBlur)
     document.addEventListener('visibilitychange', onVisibility)
     detachAbortedRef.current = () => {
       window.removeEventListener('pointerup', onPointerUp, true)
       window.removeEventListener('pointercancel', onPointerCancel, true)
       window.removeEventListener('pagehide', onHide)
+      window.removeEventListener('blur', onWindowBlur)
       document.removeEventListener('visibilitychange', onVisibility)
     }
   }, [
@@ -819,6 +830,35 @@ function ActCeremony({
     const onVisibility = () => {
       if (isDocumentHidden()) onPageHide()
     }
+    const matchesActivePointer = (ev: PointerEvent): boolean => {
+      if (!holdActiveRef.current || holdSourceRef.current !== 'pointer') return false
+      if (activePointerIdRef.current === null) return true
+      return typeof ev.pointerId !== 'number' || ev.pointerId === activePointerIdRef.current
+    }
+    const onWindowPointerUp = (ev: PointerEvent) => {
+      if (!matchesActivePointer(ev)) return
+      const elapsed = clockNow() - holdStartedAtRef.current
+      const btn = controlRef.current
+      const onControl = btn !== null && ev.target instanceof Node && btn.contains(ev.target)
+      stopHold()
+      if (onControl && elapsed >= ABORTED_HOLD_CLICK_MS) {
+        armTransientClickSuppression()
+      }
+    }
+    const onWindowPointerCancel = (ev: PointerEvent) => {
+      if (!matchesActivePointer(ev)) return
+      stopHold()
+      clearPointerWatchers()
+      clearTransientClickSuppression()
+    }
+    const onWindowBlur = () => {
+      stopHold()
+      clearPointerWatchers()
+      clearTransientClickSuppression()
+    }
+    window.addEventListener('pointerup', onWindowPointerUp, true)
+    window.addEventListener('pointercancel', onWindowPointerCancel, true)
+    window.addEventListener('blur', onWindowBlur)
     window.addEventListener('scroll', abort, { capture: true, passive: true })
     window.addEventListener('resize', abort, { passive: true })
     window.addEventListener('popstate', onPopState)
@@ -835,6 +875,9 @@ function ActCeremony({
       ro.observe(controlRef.current)
     }
     detachHoldGuardsRef.current = () => {
+      window.removeEventListener('pointerup', onWindowPointerUp, true)
+      window.removeEventListener('pointercancel', onWindowPointerCancel, true)
+      window.removeEventListener('blur', onWindowBlur)
       window.removeEventListener('scroll', abort, { capture: true })
       window.removeEventListener('resize', abort)
       window.removeEventListener('popstate', onPopState)
@@ -846,7 +889,10 @@ function ActCeremony({
       }
       ro?.disconnect()
     }
-  }, [abortActiveHold, stopHold, clearPointerWatchers, clearTransientClickSuppression, closeStep])
+  }, [
+    abortActiveHold, stopHold, clearPointerWatchers, clearTransientClickSuppression,
+    armTransientClickSuppression, closeStep,
+  ])
 
   const executeAct = useCallback(async (): Promise<boolean> => {
     if (inFlightRef.current || busyRef.current || !readyRef.current) return false
@@ -927,6 +973,7 @@ function ActCeremony({
     if (confirmingRef.current) return
     confirmingRef.current = true
     staleConfirmRef.current = false
+    stepPointerDownRef.current = false
     setConfirming(true)
   }, [abortActiveHold])
 
@@ -963,6 +1010,7 @@ function ActCeremony({
     mountedRef.current = true
     return () => {
       mountedRef.current = false
+      stepPointerDownRef.current = false
       stopHold()
       clearPointerWatchers()
       clearTransientClickSuppression()
@@ -987,12 +1035,38 @@ function ActCeremony({
     const onVisibility = () => {
       if (isDocumentHidden()) onPageHide()
     }
+    const onPointerEnd = (ev: Event) => {
+      const wasDown = stepPointerDownRef.current
+      stepPointerDownRef.current = false
+      if (
+        wasDown
+        && confirmingRef.current
+        && !inFlightRef.current
+        && !busyRef.current
+        && ev.target instanceof Node
+        && stepRef.current
+        && !stepRef.current.contains(ev.target)
+      ) {
+        closeStep(false)
+      }
+    }
+    const onWindowBlur = () => {
+      stepPointerDownRef.current = false
+    }
     window.addEventListener('popstate', onPopState)
     window.addEventListener('pagehide', onPageHide)
+    window.addEventListener('pointerup', onPointerEnd, true)
+    window.addEventListener('pointercancel', onPointerEnd, true)
+    window.addEventListener('mouseup', onPointerEnd, true)
+    window.addEventListener('blur', onWindowBlur)
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
       window.removeEventListener('popstate', onPopState)
       window.removeEventListener('pagehide', onPageHide)
+      window.removeEventListener('pointerup', onPointerEnd, true)
+      window.removeEventListener('pointercancel', onPointerEnd, true)
+      window.removeEventListener('mouseup', onPointerEnd, true)
+      window.removeEventListener('blur', onWindowBlur)
       document.removeEventListener('visibilitychange', onVisibility)
     }
   }, [confirming, clearPointerWatchers, clearTransientClickSuppression, closeStep])
@@ -1019,6 +1093,7 @@ function ActCeremony({
     setLocalSending(false)
     confirmingRef.current = false
     staleConfirmRef.current = false
+    stepPointerDownRef.current = false
     returnFocusRef.current = false
     setConfirming(false)
   }, [
@@ -1121,6 +1196,15 @@ function ActCeremony({
             abortActiveHold(true)
           }
         }}
+        onTouchEnd={() => {
+          if (!holdActiveRef.current) return
+          const wasPointer = holdSourceRef.current === 'pointer'
+          const elapsed = clockNow() - holdStartedAtRef.current
+          stopHold()
+          if (wasPointer && elapsed >= ABORTED_HOLD_CLICK_MS) {
+            armTransientClickSuppression()
+          }
+        }}
         onTouchCancel={() => {
           if (!holdActiveRef.current) return
           stopHold()
@@ -1211,6 +1295,8 @@ function ActCeremony({
           tabIndex={-1}
           ref={stepRef}
           className="confirmstep"
+          onPointerDown={() => { stepPointerDownRef.current = true }}
+          onMouseDown={() => { stepPointerDownRef.current = true }}
           onKeyDown={(ev) => {
             if (ev.key === 'Escape') {
               ev.preventDefault()
@@ -1220,6 +1306,7 @@ function ActCeremony({
           onBlur={(ev) => {
             if (inFlightRef.current || busyRef.current) return
             const next = ev.relatedTarget as Node | null
+            if (!next && stepPointerDownRef.current) return
             if (!next || !stepRef.current?.contains(next)) {
               closeStep(false)
             }
@@ -1241,7 +1328,10 @@ function ActCeremony({
             className="fill"
             aria-describedby={weightId}
             disabled={!ready || busy}
-            onClick={() => { void confirmAct() }}
+            onClick={() => {
+              stepPointerDownRef.current = false
+              void confirmAct()
+            }}
           >
             {isSign && <>Confirm: sign</>}
             {isRefuse && <>Confirm: refuse</>}
@@ -1250,7 +1340,10 @@ function ActCeremony({
             type="button"
             className="quiet"
             disabled={busy}
-            onClick={() => { dismissStep(true) }}
+            onClick={() => {
+              stepPointerDownRef.current = false
+              dismissStep(true)
+            }}
           >
             Cancel
           </button>
@@ -1332,6 +1425,7 @@ function SignPanel(
 
   async function sign(): Promise<boolean> {
     const capturedEpoch = seatEpochRef.current
+    const capturedSeatKey = prevSeatKeyRef.current
     setRefused(null)
     let res: Response | null = null
     try {
@@ -1343,23 +1437,27 @@ function SignPanel(
         // the name comes from the session or the request is refused.
         body: JSON.stringify({ reason }),
       })
+      if (raw.ok) {
+        if (prevSeatKeyRef.current !== null && prevSeatKeyRef.current !== capturedSeatKey) {
+          return false
+        }
+        answer(raw)
+        onSigned()
+        return true
+      }
       if (seatEpochRef.current !== capturedEpoch) return false
       const r = answer(raw)
       res = r
-      if (!r.ok) {
-        const body = await r.json().catch(() => null)
-        if (seatEpochRef.current !== capturedEpoch) return false
-        const detail = typeof body?.detail === 'string' ? body.detail : null
-        // The server's own sentence, never narrowed (§7.3: mark + reason).
-        // The FALLBACK only — reached when a response carries no string
-        // `detail`: none at all, or a validation 422's LIST (the typeof line
-        // above). A43 §2.4 ruled the family as ONE CLASS; this instance owed
-        // only its cite, and the A44 seating pays it.
-        // A44 sign:fallback · A44-RAT 2026-08-16
-        throw new Error(detail || `the approval was refused (${r.status})`)
-      }
-      onSigned()
-      return true
+      const body = await r.json().catch(() => null)
+      if (seatEpochRef.current !== capturedEpoch) return false
+      const detail = typeof body?.detail === 'string' ? body.detail : null
+      // The server's own sentence, never narrowed (§7.3: mark + reason).
+      // The FALLBACK only — reached when a response carries no string
+      // `detail`: none at all, or a validation 422's LIST (the typeof line
+      // above). A43 §2.4 ruled the family as ONE CLASS; this instance owed
+      // only its cite, and the A44 seating pays it.
+      // A44 sign:fallback · A44-RAT 2026-08-16
+      throw new Error(detail || `the approval was refused (${r.status})`)
     } catch (e) {
       if (seatEpochRef.current === capturedEpoch) {
         setRefused((e as Error).message, authEpochOf(res))
@@ -1619,6 +1717,7 @@ function RefusePanel(
 
   async function refuse(): Promise<boolean> {
     const capturedEpoch = seatEpochRef.current
+    const capturedSeatKey = prevSeatKeyRef.current
     setRefused(null)
     let res: Response | null = null
     try {
@@ -1630,24 +1729,28 @@ function RefusePanel(
         // the session or the request is refused.
         body: JSON.stringify({ reason }),
       })
+      if (raw.ok) {
+        if (prevSeatKeyRef.current !== null && prevSeatKeyRef.current !== capturedSeatKey) {
+          return false
+        }
+        answer(raw)
+        onRefused()
+        return true
+      }
       if (seatEpochRef.current !== capturedEpoch) return false
       const r = answer(raw)
       res = r
-      if (!r.ok) {
-        const body = await r.json().catch(() => null)
-        if (seatEpochRef.current !== capturedEpoch) return false
-        const detail = typeof body?.detail === 'string' ? body.detail : null
-        // The server's own sentence, never narrowed (§7.3: mark + reason) — a
-        // 409 telling this operator that the notice was signed while they
-        // typed is the most useful thing this surface can say.
-        // The FALLBACK only — reached when a response carries no string
-        // `detail`: none at all (a proxy page, a 502), or a validation 422's
-        // LIST (the typeof line above). Ruled as one class with its five
-        // siblings.  A43 refuse:fallback · A43-RAT 2026-08-15
-        throw new Error(detail || `the refusal was refused (${r.status})`)
-      }
-      onRefused()
-      return true
+      const body = await r.json().catch(() => null)
+      if (seatEpochRef.current !== capturedEpoch) return false
+      const detail = typeof body?.detail === 'string' ? body.detail : null
+      // The server's own sentence, never narrowed (§7.3: mark + reason) — a
+      // 409 telling this operator that the notice was signed while they
+      // typed is the most useful thing this surface can say.
+      // The FALLBACK only — reached when a response carries no string
+      // `detail`: none at all (a proxy page, a 502), or a validation 422's
+      // LIST (the typeof line above). Ruled as one class with its five
+      // siblings.  A43 refuse:fallback · A43-RAT 2026-08-15
+      throw new Error(detail || `the refusal was refused (${r.status})`)
     } catch (e) {
       if (seatEpochRef.current === capturedEpoch) {
         setRefused((e as Error).message, authEpochOf(res))
