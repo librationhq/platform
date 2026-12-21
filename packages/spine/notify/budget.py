@@ -44,6 +44,7 @@ class SendBudget:
     def __init__(self, seconds: float, *, clock=time.monotonic, stop=None):
         self._seconds, self._clock, self._stop = float(seconds), clock, stop
         self._started = clock()
+        self._stopped = False
 
     @property
     def clock(self):
@@ -51,7 +52,20 @@ class SendBudget:
         per beat, which times each page try's wire calls on it and never asks `spent()`."""
         return self._clock
 
+    def stopped(self) -> bool:
+        """True when the worker's stop flag (`stop()`) fired (#945): distinct
+        from time exhaustion so a stopping worker moves no further row (F9)
+        while a live worker whose time budget was spent elsewhere may still
+        fail rows already past `NOT_ATTEMPTED_BOUND` without opening a wire.
+        Latches once fired so `stop()` is never double-invoked."""
+        if self._stopped:
+            return True
+        if self._stop is not None and bool(self._stop()):
+            self._stopped = True
+            return True
+        return False
+
     def spent(self) -> bool:
-        if self._stop is not None and self._stop():
+        if self.stopped():
             return True
         return self._clock() - self._started >= self._seconds
