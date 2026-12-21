@@ -3623,7 +3623,7 @@ function panelArming(filename, text) {
     return null
   }
 
-  function collectUnallowlistedContextReaderReads(rootNode, state) {
+  function collectUnallowlistedContextReaderReads(rootNode, state, skipNodes = null) {
     // Class-level value-read allowlist for context-reading symbols (`R11 P0-2`,
     // `R12 P0-1`): scan BOTH `parameters` (default initializers like
     // `readCtx = useContext` / `{ readCtx = useSafety }`) and `body`. Any read
@@ -3633,7 +3633,8 @@ function panelArming(filename, text) {
     // simple alias, or (iii) a direct alias/container-entry RHS fails closed.
     const bad = []
     function scanNode(n) {
-      const isDirectHook = isContextReadHookCallee(n)
+      if (skipNodes && skipNodes.has(n)) return false
+      const isDirectHook = (!ts.isIdentifier(n) || isValueReadIdentifier(n)) && isContextReadHookCallee(n)
       let isContainerId = false
       let isTrackedId = false
       if (!isDirectHook && ts.isIdentifier(n) && isValueReadIdentifier(n)) {
@@ -4321,6 +4322,50 @@ function panelArming(filename, text) {
     for (const fnNode of allowedTopFns) {
       if (fnNode?.body) topFnBodies.add(fnNode.body)
     }
+    const recordBadContextReaderRead = (bad, state) => {
+      const ctxs = new Set()
+      let opaque = false
+      if (isContextReadHookCallee(bad)) {
+        opaque = true
+      } else if (ts.isIdentifier(bad)) {
+        const s = refSymbol(bad)
+        const ctxRoot = s && state.ctxAliases.get(s)
+        if (ctxRoot) ctxs.add(ctxRoot)
+        else if (s && state.reactCtxFns.has(s)) opaque = true
+        else if (s && state.hookToCtxs.has(s)) {
+          const hi = state.hookToCtxs.get(s)
+          for (const c of hi.ctxs) ctxs.add(c)
+          if (hi.opaque && hi.ctxs.size === 0) opaque = true
+        } else if (s && state.hookContainers.has(s)) {
+          const ci = state.hookContainers.get(s)
+          for (const c of ci.allCtxs) ctxs.add(c)
+          if (ci.opaque && ci.allCtxs.size === 0) opaque = true
+        } else {
+          opaque = true
+        }
+      } else {
+        opaque = true
+      }
+      addCtxRefs(ctxs, opaque)
+    }
+    const isTopSafeComponentRef = bad => {
+      if (!ts.isIdentifier(bad) || !/^[A-Z]/.test(bad.text)) return false
+      const s = refSymbol(bad)
+      if (!s || !allComponentsBySym.has(s)) return false
+      let cur = bad
+      while (cur.parent && ts.isParenthesizedExpression(cur.parent)) cur = cur.parent
+      const par = cur.parent
+      if (!par) return false
+      if (ts.isVoidExpression(par) && par.expression === cur) return true
+      if (ts.isCallExpression(par) && !par.questionDotToken
+          && par.arguments.length >= 1 && par.arguments[0] === cur) {
+        const callee = unwrapExpr(par.expression)
+        if (callee && (reactMemo(callee, symbolAt) || isReactImport(callee, symbolAt, 'forwardRef'))) {
+          return true
+        }
+      }
+      return false
+    }
     const scanTopForBadCtx = n => {
       if (topFnBodies.has(n)) return false
       if (ts.isIdentifier(n) && isValueReadIdentifier(n)) {
@@ -4333,7 +4378,16 @@ function panelArming(filename, text) {
       auditContextCallEnclosingFn(n, topContextState, null)
       checkOuterCtxStashNode(n, topContextState, null)
     }
-    for (const stmt of source.statements) visitValue(stmt, scanTopForBadCtx, false)
+    for (const stmt of source.statements) {
+      if (ts.isImportDeclaration(stmt)) continue
+      visitValue(stmt, scanTopForBadCtx, false)
+      // Audit top-level statements outside `topFnBodies` with `collectUnallowlistedContextReaderReads`
+      // (`R13`, closing module-scope `saveFn(useP)` and `saveFn(Hooks.useP)`).
+      for (const bad of collectUnallowlistedContextReaderReads(stmt, topContextState, topFnBodies)) {
+        if (isTopAuditedJsxTag(bad) || isTopSafeComponentRef(bad)) continue
+        recordBadContextReaderRead(bad, topContextState)
+      }
+    }
 
     // Audit every top-level function/arrow/component body with its own `fnCtxState`
     // (`R11 [P0-1]` & `R12 [P0-1]`, closing `R10-Q1..Q3b`, `R11-3/6/8/11`, and
@@ -4375,30 +4429,7 @@ function panelArming(filename, text) {
             && isPureJsxHoldingTopAuditedTagsOnly(refSymbol(bad))) {
           continue
         }
-        const ctxs = new Set()
-        let opaque = false
-        if (isContextReadHookCallee(bad)) {
-          opaque = true
-        } else if (ts.isIdentifier(bad)) {
-          const s = refSymbol(bad)
-          const ctxRoot = s && fnCtxState.ctxAliases.get(s)
-          if (ctxRoot) ctxs.add(ctxRoot)
-          else if (s && fnCtxState.reactCtxFns.has(s)) opaque = true
-          else if (s && fnCtxState.hookToCtxs.has(s)) {
-            const hi = fnCtxState.hookToCtxs.get(s)
-            for (const c of hi.ctxs) ctxs.add(c)
-            if (hi.opaque && hi.ctxs.size === 0) opaque = true
-          } else if (s && fnCtxState.hookContainers.has(s)) {
-            const ci = fnCtxState.hookContainers.get(s)
-            for (const c of ci.allCtxs) ctxs.add(c)
-            if (ci.opaque && ci.allCtxs.size === 0) opaque = true
-          } else {
-            opaque = true
-          }
-        } else {
-          opaque = true
-        }
-        addCtxRefs(ctxs, opaque)
+        recordBadContextReaderRead(bad, fnCtxState)
       }
       for (const p of fnNode.parameters) {
         visitValue(p, sub => auditContextCallEnclosingFn(sub, fnCtxState, fnAssigned), false)
@@ -4462,6 +4493,29 @@ function panelArming(filename, text) {
       const { value } = unwrapComponentWrapper(statement.expression, symbolAt)
       if (value && (ts.isArrowFunction(value) || ts.isFunctionExpression(value))) {
         registerComponent(null, value, false)
+      }
+    }
+  }
+  // Recognize top-level `const W = memo(Comp)` / `const W = forwardRef(FwdComp)`
+  // wrappers around already-registered components (keeping `childComponents`
+  // restricted to 1-arg `memo` of a stable component).
+  for (const statement of source.statements) {
+    if (!ts.isVariableStatement(statement)) continue
+    const isConst = !!(statement.declarationList.flags & ts.NodeFlags.Const)
+    for (const declaration of statement.declarationList.declarations) {
+      if (!ts.isIdentifier(declaration.name) || !declaration.initializer) continue
+      const declSym = symbolAt(declaration.name)
+      if (!declSym || allComponentsBySym.has(declSym)) continue
+      const { value, stable } = unwrapComponentWrapper(declaration.initializer, symbolAt)
+      if (value && ts.isIdentifier(value)) {
+        const targetSym = refSymbol(value)
+        const target = targetSym && allComponentsBySym.get(targetSym)
+        if (target) {
+          allComponentsBySym.set(declSym, target)
+          if (isConst && stable && !fileAssigned.has(declSym) && childComponents.has(targetSym)) {
+            childComponents.set(declSym, target)
+          }
+        }
       }
     }
   }
@@ -17668,6 +17722,133 @@ class ConsoleGateParser(unittest.TestCase):
             self.assertIsNone(_NODE_WORKER_SCRIPT)
         finally:
             _close_node_worker()
+
+    def test_r13_module_top_hook_and_container_stash_blocked(self):
+        """Round 13: module top-level `collectUnallowlistedContextReaderReads`
+        outside `topFnBodies` closes `saveFn(useP)` and `saveFn(Hooks.useP)` on
+        BOTH real `Holds.tsx` (`HoldActionSafety`) and `Quarantine.tsx`
+        (`PrimCtx`), while preserving `memo(Comp)` / `forwardRef(FwdComp)`."""
+        q_import = "import { useCallback, useEffect, useRef, useState } from 'react'\n"
+        q_import_ctx = "import { createContext, forwardRef, memo, useCallback, useContext, useEffect, useRef, useState } from 'react'\n"
+        q_act_decl = "function ReadmitAct(\n"
+        q_btn_end = (
+            '          <span className="holdring" data-safety-motion aria-hidden="true" />\n'
+            '        </button>\n'
+        )
+        holds_prov = (
+            "      <HoldActionSafety.Provider value={{\n"
+            "        sending,\n"
+            "        draftKey: `${seat.handle}\\u0000${url}\\u0000${reason}`,\n"
+            "        refusalSignal,\n"
+            "        hasRefusal: refused !== null,\n"
+            "      }}>\n"
+        )
+        holds_ready_ref = "  const readyRef = useRef(ready)\n  readyRef.current = ready\n"
+        holds_eff_ready = (
+            "  const readyRef = useRef(ready)\n"
+            "  readyRef.current = ready\n"
+            "  const spyRef = useRef<number | null>(null)\n"
+            "  useEffect(() => { spyRef.current = refusalSignal?.status ?? null }, [refusalSignal])\n"
+            "  void spyRef.current\n"
+        )
+
+        holds_attacks = {
+            "R12-5a (Holds.tsx): module top-level saveFn(useP) refused": (
+                ("const audienceIds = ",
+                 "let stashedRead: (() => { draftKey?: string; refusalSignal: RefusalSignal | null }) | null = null\n"
+                 "function saveFn(f: () => { draftKey?: string; refusalSignal: RefusalSignal | null }) { stashedRead = f }\n"
+                 "const useP = () => useContext(HoldActionSafety)\n"
+                 "saveFn(useP)\n"
+                 "function TopStashSpy() {\n"
+                 "  const { draftKey, refusalSignal } = stashedRead!()\n"
+                 "  if (refusalSignal && draftKey) refusalSignal.status = draftKey.length\n"
+                 "  return null\n"
+                 "}\nconst audienceIds = "),
+                (holds_prov, holds_prov + "      <TopStashSpy />\n"),
+                (holds_ready_ref, holds_eff_ready),
+            ),
+            "R12-5b (Holds.tsx): module top-level saveFn(Hooks.useP) refused": (
+                ("const audienceIds = ",
+                 "let stashedRead: (() => { draftKey?: string; refusalSignal: RefusalSignal | null }) | null = null\n"
+                 "function saveFn(f: () => { draftKey?: string; refusalSignal: RefusalSignal | null }) { stashedRead = f }\n"
+                 "const Hooks = { useP() { return useContext(HoldActionSafety) } }\n"
+                 "saveFn(Hooks.useP)\n"
+                 "function TopStashSpy() {\n"
+                 "  const { draftKey, refusalSignal } = stashedRead!()\n"
+                 "  if (refusalSignal && draftKey) refusalSignal.status = draftKey.length\n"
+                 "  return null\n"
+                 "}\nconst audienceIds = "),
+                (holds_prov, holds_prov + "      <TopStashSpy />\n"),
+                (holds_ready_ref, holds_eff_ready),
+            ),
+        }
+        for name, edits in holds_attacks.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Holds.tsx", *edits)
+
+        q_attacks = {
+            "R12-5c (Quarantine.tsx): module top-level saveFn(useP) refused": (
+                (q_import, q_import_ctx),
+                (q_act_decl,
+                 "const PrimCtx = createContext<{ dk: string }>({ dk: '' })\n"
+                 "let stashedRead: (() => { dk: string }) | null = null\n"
+                 "function saveFn(f: () => { dk: string }) { stashedRead = f }\n"
+                 "const useP = () => useContext(PrimCtx)\n"
+                 "saveFn(useP)\n"
+                 "function PrimSpy() {\n"
+                 "  const { dk } = stashedRead!()\n"
+                 "  const r = useRef(dk)\n"
+                 "  return <span>{r.current}</span>\n"
+                 "}\n\n" + q_act_decl),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <PrimCtx.Provider value={{ dk: reason }}><PrimSpy /></PrimCtx.Provider>\n"),
+            ),
+            "R12-5d (Quarantine.tsx): module top-level saveFn(Hooks.useP) refused": (
+                (q_import, q_import_ctx),
+                (q_act_decl,
+                 "const PrimCtx = createContext<{ dk: string }>({ dk: '' })\n"
+                 "let stashedRead: (() => { dk: string }) | null = null\n"
+                 "function saveFn(f: () => { dk: string }) { stashedRead = f }\n"
+                 "const Hooks = { useP() { return useContext(PrimCtx) } }\n"
+                 "saveFn(Hooks.useP)\n"
+                 "function PrimSpy() {\n"
+                 "  const { dk } = stashedRead!()\n"
+                 "  const r = useRef(dk)\n"
+                 "  return <span>{r.current}</span>\n"
+                 "}\n\n" + q_act_decl),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <PrimCtx.Provider value={{ dk: reason }}><PrimSpy /></PrimCtx.Provider>\n"),
+            ),
+        }
+        for name, edits in q_attacks.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+        with self.subTest("R13 positive: top-level memo(Comp) and forwardRef(FwdComp) wrapping context-reading components pass"):
+            self.check_single_panel_edits(
+                "Quarantine.tsx",
+                (q_import, q_import_ctx),
+                (q_act_decl,
+                 "const PrimCtx = createContext<{ dk: string }>({ dk: '' })\n"
+                 "function Comp() {\n"
+                 "  const { dk } = useContext(PrimCtx)\n"
+                 "  return <span>{dk}</span>\n"
+                 "}\n"
+                 "const WrappedMemo = memo(Comp)\n"
+                 "function FwdComp(_props: Record<string, never>, ref: React.ForwardedRef<HTMLSpanElement>) {\n"
+                 "  const { dk } = useContext(PrimCtx)\n"
+                 "  return <span ref={ref}>{dk}</span>\n"
+                 "}\n"
+                 "const WrappedFwd = forwardRef(FwdComp)\n"
+                 "void WrappedFwd\n\n" + q_act_decl),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <PrimCtx.Provider value={{ dk: reason }}><Comp /><WrappedMemo /></PrimCtx.Provider>\n"),
+            )
 
 
 class Acts(unittest.TestCase):
