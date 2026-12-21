@@ -1323,7 +1323,7 @@ class Issue844AllTerminalPathsAndWorkerTest(unittest.TestCase):
     @classmethod
     def _ca_pem(cls) -> bytes:
         if not hasattr(cls, "_cached_ca_pem"):
-            from packages.spine.tests.test_p0_2849_terminal_discharge_harm_correction import (
+            from packages.spine.tests.local_tsa import (
                 _generate_local_tsa,
             )
             tsa_dir = tempfile.mkdtemp(prefix="libration-844-")
@@ -1436,6 +1436,11 @@ class Issue844SecurityTenancySchemaAndMarkTest(unittest.TestCase):
         self.assertIn("got.unreadable_audience_holds", src)
         self.assertIn("unreadableHolds.length === 0", src)
         self.assertIn("UnreadableAudienceHoldRow", src)
+
+    def test_require_canonical_uuid_safe_rejects_uninitialized_uuid(self):
+        forged = object.__new__(uuid.UUID)
+        with self.assertRaises(ValueError):
+            restore_reach._require_canonical_uuid_safe(forged, field="notice_id")
 
     def test_issue_844_expected_failure_mark_is_lifted(self):
         target = REPO_ROOT / "packages/spine/tests/test_dispatch_expiry_reach_attack_r2.py"

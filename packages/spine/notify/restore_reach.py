@@ -462,7 +462,18 @@ UNREADABLE_AUDIENCE_REASONS = (
 def _require_canonical_uuid_safe(value: object, *, field: str) -> str:
     """Validate an exact ``str`` or ``uuid.UUID`` as a canonical PostgreSQL
     UUID without ever calling ``repr()`` on untrusted input."""
-    if type(value) is not str and type(value) is not uuid.UUID:
+    if type(value) is uuid.UUID:
+        try:
+            raw_int = object.__getattribute__(value, "int")
+        except AttributeError:
+            raise ValueError(
+                f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
+            ) from None
+        if type(raw_int) is not int or raw_int < 0 or raw_int >= (1 << 128):
+            raise ValueError(
+                f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
+            )
+    elif type(value) is not str:
         raise ValueError(
             f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
         )
