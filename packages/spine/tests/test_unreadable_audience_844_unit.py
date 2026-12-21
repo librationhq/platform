@@ -1438,7 +1438,8 @@ class Issue844SecurityTenancySchemaAndMarkTest(unittest.TestCase):
         self.assertIn("UnreadableAudienceHoldRow", src)
 
     def test_require_canonical_uuid_safe_rejects_uninitialized_uuid(self):
-        forged = object.__new__(uuid.UUID)
+        import uuid as _uuid
+        forged = object.__new__(_uuid.UUID)
         with self.assertRaises(ValueError):
             restore_reach._require_canonical_uuid_safe(forged, field="notice_id")
 
