@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { SafetyLine } from './SafetyLine'
 import {
   disarmConsequentialPresses,
@@ -262,6 +262,76 @@ function keepFocusedInViewport(main: HTMLElement | null) {
   }
 }
 
+// Measure the exact vertical span occupied by the temporary elevated intake
+// guidance so withdrawing it after user engagement keeps <form>, #content,
+// Send, and lower links at their exact pixel coordinates (0px drift).
+function measurePostureLayoutHold(
+  main: HTMLElement | null,
+  guidanceEl: HTMLElement | null,
+  formEl: HTMLElement | null,
+): {
+  holdPx: number
+  beforeAnchorTop: number
+  beforeAnchorDocTop: number
+  beforeScrollX: number
+  beforeScrollY: number
+} | null {
+  if (typeof window === 'undefined' || !main || !guidanceEl || !formEl) return null
+  const guidanceRect = guidanceEl.getBoundingClientRect()
+  const formRect = formEl.getBoundingClientRect()
+  const beforeScrollX = window.scrollX
+  const beforeScrollY = window.scrollY
+  const beforeAnchorTop = formRect.top
+  const beforeAnchorDocTop = beforeAnchorTop + beforeScrollY
+  if (guidanceRect.height <= 0) return null
+
+  let mTop = 0
+  let mBot = 0
+  let prevMarginBot = 0
+  let nextMarginTop = 0
+  try {
+    const gStyle = window.getComputedStyle(guidanceEl)
+    mTop = parseFloat(gStyle.marginTop) || 0
+    mBot = parseFloat(gStyle.marginBottom) || 0
+    let prev: Element | null = guidanceEl.previousElementSibling
+    while (prev) {
+      const prevStyle = window.getComputedStyle(prev)
+      const prevRect = prev.getBoundingClientRect()
+      if (
+        prevStyle.position !== 'fixed' &&
+        prevStyle.position !== 'absolute' &&
+        prevRect.height > 0
+      ) {
+        prevMarginBot = parseFloat(prevStyle.marginBottom) || 0
+        break
+      }
+      prev = prev.previousElementSibling
+    }
+    const formMarginTop = parseFloat(window.getComputedStyle(formEl).marginTop) || 0
+    const firstFormChild = formEl.firstElementChild
+    const childMarginTop = firstFormChild
+      ? parseFloat(window.getComputedStyle(firstFormChild).marginTop) || 0
+      : 0
+    nextMarginTop = Math.max(formMarginTop, childMarginTop)
+  } catch {
+    // Fall back to border-box height if computed styles are unavailable.
+  }
+
+  const withGuidanceSpan =
+    Math.max(prevMarginBot, mTop) + guidanceRect.height + Math.max(mBot, nextMarginTop)
+  const holdPx = Math.max(
+    0,
+    Math.round((withGuidanceSpan - prevMarginBot - nextMarginTop) * 100) / 100,
+  )
+  return {
+    holdPx,
+    beforeAnchorTop,
+    beforeAnchorDocTop,
+    beforeScrollX,
+    beforeScrollY,
+  }
+}
+
 export function ReportPage() {
   const [text, setText] = useState('')
   const [submittedText, setSubmittedText] = useState<string | null>(null)
@@ -288,6 +358,8 @@ export function ReportPage() {
   // focus from a newer current-appeal warning when the tree switches.
   const [offeredWarnings] = useState(() => new Set<number>())
   const mainRef = useRef<HTMLElement>(null)
+  const formRef = useRef<HTMLFormElement>(null)
+  const guidanceRef = useRef<HTMLElement>(null)
   const statusRef = useRef<HTMLDivElement>(null)
   const priorReceiptRef = useRef<HTMLDivElement>(null)
   const retryButtonRef = useRef<HTMLButtonElement>(null)
@@ -373,10 +445,74 @@ export function ReportPage() {
   // explicit false can reduce it to the permanent root safety strip.
   const [elevateSafetyLine, setElevateSafetyLine] = useState(true)
   const [guidanceFocused, setGuidanceFocused] = useState(false)
+  const [postureLayoutHoldPx, setPostureLayoutHoldPx] = useState(0)
+  const elevateSafetyLineRef = useRef(true)
+  const guidanceFocusedRef = useRef(false)
+  const completedGuidanceRef = useRef(false)
+  const textRef = useRef(text)
+  textRef.current = text
+  const layoutEngagedRef = useRef(false)
+  const mountScrollYRef = useRef(0)
+  const pendingLayoutAnchorRef = useRef<{
+    beforeAnchorTop: number
+    beforeAnchorDocTop: number
+    beforeScrollX: number
+    beforeScrollY: number
+    calibrated: boolean
+  } | null>(null)
   const pendingPostureLower = useRef(false)
+
+  const hasEngagedWithExposedLayout = () => {
+    if (layoutEngagedRef.current) return true
+    if (textRef.current.length > 0) return true
+    if (pendingPostureLower.current) return true
+    const main = mainRef.current
+    const doc = main?.ownerDocument ?? (typeof document !== 'undefined' ? document : null)
+    if (doc) {
+      const active = doc.activeElement
+      if (active instanceof Element && main !== null && main.contains(active)) return true
+      if (hasActiveTextSelection(doc)) return true
+    }
+    if (
+      typeof window !== 'undefined' &&
+      (window.scrollY > 0 || Math.abs(window.scrollY - mountScrollYRef.current) > 1)
+    ) {
+      return true
+    }
+    return false
+  }
+
+  const capturePostureHoldBeforeLower = () => {
+    if (completedGuidanceRef.current || !hasEngagedWithExposedLayout()) return
+    const measured = measurePostureLayoutHold(
+      mainRef.current,
+      guidanceRef.current,
+      formRef.current,
+    )
+    if (!measured || measured.holdPx <= 0) return
+    pendingLayoutAnchorRef.current = {
+      beforeAnchorTop: measured.beforeAnchorTop,
+      beforeAnchorDocTop: measured.beforeAnchorDocTop,
+      beforeScrollX: measured.beforeScrollX,
+      beforeScrollY: measured.beforeScrollY,
+      calibrated: false,
+    }
+    setPostureLayoutHoldPx(measured.holdPx)
+  }
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      mountScrollYRef.current = window.scrollY
+    }
+  }, [])
+
   useEffect(() => subscribePointerPressHeld((held) => {
     if (!held && pendingPostureLower.current && !responseLatch.current) {
+      if (!guidanceFocusedRef.current) {
+        capturePostureHoldBeforeLower()
+      }
       pendingPostureLower.current = false
+      elevateSafetyLineRef.current = false
       setElevateSafetyLine(false)
     }
   }), [])
@@ -394,12 +530,24 @@ export function ReportPage() {
         })
         if (!response.ok) return
         const posture: unknown = await response.json()
-        if (active && typeof posture === 'object' && posture !== null
-            && !Array.isArray(posture) && 'elevate_safety_line' in posture
-            && posture.elevate_safety_line === false && !responseLatch.current) {
+        if (!active || typeof posture !== 'object' || posture === null
+            || Array.isArray(posture) || !('elevate_safety_line' in posture)) {
+          return
+        }
+        if (posture.elevate_safety_line === true) {
+          pendingPostureLower.current = false
+          pendingLayoutAnchorRef.current = null
+          elevateSafetyLineRef.current = true
+          setPostureLayoutHoldPx(0)
+          setElevateSafetyLine(true)
+        } else if (posture.elevate_safety_line === false && !responseLatch.current) {
           if (isPointerPressHeld()) {
             pendingPostureLower.current = true
           } else {
+            if (!guidanceFocusedRef.current) {
+              capturePostureHoldBeforeLower()
+            }
+            elevateSafetyLineRef.current = false
             setElevateSafetyLine(false)
           }
         }
@@ -447,6 +595,8 @@ export function ReportPage() {
       if (received.safety_line_elevated === true) {
         responseLatch.current = true
         pendingPostureLower.current = false
+        pendingLayoutAnchorRef.current = null
+        setPostureLayoutHoldPx(0)
         setResponseElevated(true)
       }
       if (received.receipt !== result?.receipt) {
@@ -456,6 +606,8 @@ export function ReportPage() {
       }
       disarmConsequentialPresses()
       failedDraftRef.current = null
+      pendingLayoutAnchorRef.current = null
+      setPostureLayoutHoldPx(0)
       setFailedText(null)
       setSubmittedText(draftText)
       setResult(received)
@@ -680,6 +832,98 @@ export function ReportPage() {
     keepFocusedInViewport(mainRef.current)
   }, [visibleAppealGuidance.length, appealGuidance, notices, shownReceipt])
 
+  const showGuidance = elevateSafetyLine || responseElevated || guidanceFocused
+  const completedGuidance = state === 'done' && result !== null
+  completedGuidanceRef.current = completedGuidance
+
+  useEffect(() => {
+    if (!showGuidance || completedGuidance) return
+    const main = mainRef.current
+    if (!main) return
+    const doc = main.ownerDocument
+    const markEngaged = () => {
+      layoutEngagedRef.current = true
+    }
+    const onFocusIn = (event: FocusEvent) => {
+      if (event.target instanceof Node && main.contains(event.target)) {
+        markEngaged()
+      }
+    }
+    const onPointerStart = (event: Event) => {
+      if (event.target instanceof Node && main.contains(event.target)) {
+        markEngaged()
+      }
+    }
+    const onScroll = () => {
+      if (
+        typeof window !== 'undefined' &&
+        (window.scrollY > 0 || Math.abs(window.scrollY - mountScrollYRef.current) > 1)
+      ) {
+        markEngaged()
+      }
+    }
+    const onSelectionChange = () => {
+      if (hasActiveTextSelection(doc)) {
+        markEngaged()
+      }
+    }
+    doc.addEventListener('focusin', onFocusIn, true)
+    main.addEventListener('pointerdown', onPointerStart, true)
+    main.addEventListener('touchstart', onPointerStart, true)
+    main.addEventListener('mousedown', onPointerStart, true)
+    window.addEventListener('scroll', onScroll, true)
+    doc.addEventListener('selectionchange', onSelectionChange)
+    return () => {
+      doc.removeEventListener('focusin', onFocusIn, true)
+      main.removeEventListener('pointerdown', onPointerStart, true)
+      main.removeEventListener('touchstart', onPointerStart, true)
+      main.removeEventListener('mousedown', onPointerStart, true)
+      window.removeEventListener('scroll', onScroll, true)
+      doc.removeEventListener('selectionchange', onSelectionChange)
+    }
+  }, [showGuidance, completedGuidance])
+
+  useLayoutEffect(() => {
+    const anchor = pendingLayoutAnchorRef.current
+    if (!anchor || showGuidance || completedGuidance) return
+    const formEl = formRef.current
+    if (!formEl || typeof window === 'undefined') {
+      pendingLayoutAnchorRef.current = null
+      return
+    }
+    const nowRect = formEl.getBoundingClientRect()
+    const nowDocTop = nowRect.top + window.scrollY
+    const docDrift = nowDocTop - anchor.beforeAnchorDocTop
+    if (!anchor.calibrated && Math.abs(docDrift) > 0.25 && postureLayoutHoldPx > 0) {
+      const nextHold = Math.max(0, Math.round((postureLayoutHoldPx - docDrift) * 100) / 100)
+      anchor.calibrated = true
+      if (Math.abs(nextHold - postureLayoutHoldPx) > 0.25) {
+        setPostureLayoutHoldPx(nextHold)
+        return
+      }
+    }
+    if (
+      typeof window.scrollTo === 'function' &&
+      (Math.abs(window.scrollY - anchor.beforeScrollY) > 0.5 ||
+        Math.abs(window.scrollX - anchor.beforeScrollX) > 0.5)
+    ) {
+      try {
+        window.scrollTo({
+          left: anchor.beforeScrollX,
+          top: anchor.beforeScrollY,
+          behavior: 'instant',
+        })
+      } catch {
+        window.scrollTo(anchor.beforeScrollX, anchor.beforeScrollY)
+      }
+    }
+    const finalTop = formEl.getBoundingClientRect().top
+    if (Math.abs(finalTop - anchor.beforeAnchorTop) > 1) {
+      keepFocusedInViewport(mainRef.current)
+    }
+    pendingLayoutAnchorRef.current = null
+  }, [showGuidance, completedGuidance, postureLayoutHoldPx])
+
   // An emergency appeal still needs its own guidance when a newer receipt
   // is on screen. Only a render for the admitted original can confirm it.
   const currentAppealMatch = state === 'done' && !result?.emergency_redirect
@@ -782,16 +1026,23 @@ export function ReportPage() {
     </>
   }
 
-  const showGuidance = elevateSafetyLine || responseElevated || guidanceFocused
-  const completedGuidance = state === 'done' && result !== null
   const guidance = (
     <section
+      ref={guidanceRef}
       className="intake-emergency-guidance"
       aria-labelledby="intake-emergency-heading"
-      onFocus={() => setGuidanceFocused(true)}
+      onFocus={() => {
+        layoutEngagedRef.current = true
+        guidanceFocusedRef.current = true
+        setGuidanceFocused(true)
+      }}
       onBlur={(event) => {
         // A safe reply must not remove the link someone is using.
         if (!event.currentTarget.contains(event.relatedTarget)) {
+          if (!elevateSafetyLineRef.current && !responseLatch.current) {
+            capturePostureHoldBeforeLower()
+          }
+          guidanceFocusedRef.current = false
           setGuidanceFocused(false)
         }
       }}
@@ -810,7 +1061,15 @@ export function ReportPage() {
       {earlierAppeals}
       {deferredUrgentAnnouncement}
       {showGuidance && !completedGuidance && guidance}
+      {!showGuidance && !completedGuidance && postureLayoutHoldPx > 0 && (
+        <div
+          aria-hidden="true"
+          data-posture-layout-hold=""
+          style={{ height: `${postureLayoutHoldPx}px`, pointerEvents: 'none' }}
+        />
+      )}
       <form
+        ref={formRef}
         onSubmit={submit}
         className={draftEdited ? 'report-form report-form--edited' : 'report-form'}
         data-draft-state={draftEdited ? 'edited' : undefined}
