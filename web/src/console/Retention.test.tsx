@@ -1497,7 +1497,9 @@ describe('Retention panel (issue 3743)', () => {
       ],
     ]
 
-    // Pointer holds: every one of the 5 events cancels cleanly & removes all listeners
+    // Pointer holds: visibilitychange/pagehide immediately clear all listeners;
+    // popstate/scroll/resize clear active-hold listeners immediately and arm the
+    // R2-F4 pointer-release watcher until the held pointer lifts (0 listeners after release).
     let pid = 80
     for (const [name, trigger, restore] of cancelScenarios) {
       pid += 1
@@ -1509,7 +1511,16 @@ describe('Retention panel (issue 3743)', () => {
       act(() => { trigger() })
       restore()
       expect(holdBtn.className, `should cancel holding on ${name}`).not.toContain('holding')
-      assertZeroListeners()
+      if (name === 'visibilitychange (hidden)' || name === 'pagehide') {
+        assertZeroListeners()
+      } else {
+        expect(standingListeners('scroll'), `leaked scroll listener after ${name}`).toBe(0)
+        expect(standingListeners('resize'), `leaked resize listener after ${name}`).toBe(0)
+        expect(standingListeners('pointermove'), `leaked pointermove listener after ${name}`).toBe(0)
+        expect(standingListeners('blur'), `leaked blur listener after ${name}`).toBe(0)
+        fireEvent.pointerUp(holdBtn, { pointerId: pid, isPrimary: true })
+        assertZeroListeners()
+      }
       await act(async () => {
         vi.advanceTimersByTime(HOLD_MS)
         await Promise.resolve()
@@ -1549,5 +1560,221 @@ describe('Retention panel (issue 3743)', () => {
       await Promise.resolve()
     })
     expect(postCount).toBe(0)
+  })
+
+  it('[R2-F2] persists 200 OK confirmation and 409 stale refusal across issue 941 route unmount/remount inside SeatMemoryScope, survives 500 re-read, and clears after healthy unmount or seat switch', async () => {
+    let resolvePost!: (r: Response) => void
+    let holdOpen = true
+    let failReads = false
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST' && url.includes(`/legal-holds/${HOLD_1}/lift`)) {
+        return new Promise<Response>((res) => { resolvePost = res })
+      }
+      if (url === '/api/console/retention') {
+        if (failReads) return Promise.resolve(jsonResponse({ detail: 'retention read down' }, 500))
+        return Promise.resolve(jsonResponse(sampleListing({
+          legal_holds: holdOpen ? sampleListing().legal_holds : [],
+        })))
+      }
+      throw new Error(`unexpected ${url}`)
+    })
+
+    function ScopedHost({ mounted, seat = SEAT_SHIELD }: { mounted: boolean; seat?: typeof SEAT_SHIELD }) {
+      const store = useSeatMemory(seat.handle)
+      return (
+        <Drafts.Provider value={store}>
+          <main className="console">
+            {mounted ? <Retention seat={seat} /> : <p>away</p>}
+          </main>
+        </Drafts.Provider>
+      )
+    }
+
+    // Part A: 409 settling while unmounted hydrates on remount after hold disappears, then clears after healthy unmount
+    const viewA = render(<SeatMemoryScope><ScopedHost mounted /></SeatMemoryScope>)
+    const liftReason = await screen.findByLabelText(/Why this legal hold is lifted/i)
+    fireEvent.change(liftReason, { target: { value: 'Hold superseded by court order.' } })
+    fireEvent.keyDown(screen.getByRole('button', { name: /Hold to lift legal hold/i }), { key: 'Enter' })
+    fireEvent.click(screen.getByRole('button', { name: /Confirm: lift legal hold/i }))
+
+    viewA.rerender(<SeatMemoryScope><ScopedHost mounted={false} /></SeatMemoryScope>)
+    holdOpen = false
+    await act(async () => {
+      resolvePost(jsonResponse({ detail: 'already lifted' }, 409))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    viewA.rerender(<SeatMemoryScope><ScopedHost mounted /></SeatMemoryScope>)
+    expect(await screen.findByText(/^Active retention schedule$/)).toBeTruthy()
+    expect(screen.getByText(/conflicts with the current state/i)).toBeTruthy()
+
+    // Unmount AFTER healthy settled read clears presented banner
+    viewA.rerender(<SeatMemoryScope><ScopedHost mounted={false} /></SeatMemoryScope>)
+    viewA.rerender(<SeatMemoryScope><ScopedHost mounted /></SeatMemoryScope>)
+    await screen.findByText(/^Active retention schedule$/)
+    expect(screen.queryByText(/conflicts with the current state/i)).toBeNull()
+    viewA.unmount()
+
+    // Part B: 200 OK settling while unmounted survives failed 500 follow-up GET and clears on seat switch
+    holdOpen = true
+    failReads = false
+    const viewB = render(<SeatMemoryScope><ScopedHost mounted /></SeatMemoryScope>)
+    const liftReason2 = await screen.findByLabelText(/Why this legal hold is lifted/i)
+    fireEvent.change(liftReason2, { target: { value: 'Lifting hold before 500 read.' } })
+    fireEvent.keyDown(screen.getByRole('button', { name: /Hold to lift legal hold/i }), { key: 'Enter' })
+    fireEvent.click(screen.getByRole('button', { name: /Confirm: lift legal hold/i }))
+
+    viewB.rerender(<SeatMemoryScope><ScopedHost mounted={false} /></SeatMemoryScope>)
+    failReads = true
+    await act(async () => {
+      resolvePost(jsonResponse({ hold_id: HOLD_1 }, 200))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    viewB.rerender(<SeatMemoryScope><ScopedHost mounted /></SeatMemoryScope>)
+    expect(await screen.findByText(/could not be read from the server/i)).toBeTruthy()
+    expect(screen.getByText(new RegExp(`Lifted legal hold ${HOLD_1}`, 'i'))).toBeTruthy()
+
+    // Unmount during 500 read keeps banner alive across remount
+    viewB.rerender(<SeatMemoryScope><ScopedHost mounted={false} /></SeatMemoryScope>)
+    viewB.rerender(<SeatMemoryScope><ScopedHost mounted /></SeatMemoryScope>)
+    expect(await screen.findByText(new RegExp(`Lifted legal hold ${HOLD_1}`, 'i'))).toBeTruthy()
+
+    // Seat switch clears banner immediately
+    failReads = false
+    viewB.rerender(<SeatMemoryScope><ScopedHost mounted seat={SEAT_DEAN} /></SeatMemoryScope>)
+    expect(viewB.container.textContent).not.toContain(`Lifted legal hold ${HOLD_1}`)
+  })
+
+  it('[R2-F3] visibilitychange (hidden) and pagehide during in-flight pointer-committed POST leak 0 listeners and allow immediate bare assistive click', async () => {
+    const writes: Array<(r: Response) => void> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST') {
+        return new Promise<Response>((res) => { writes.push(res) })
+      }
+      if (url === '/api/console/retention') return Promise.resolve(jsonResponse(sampleListing()))
+      throw new Error(`unexpected ${url}`)
+    })
+
+    const activeWin = new Set<string>()
+    const origAdd = window.addEventListener.bind(window)
+    const origRem = window.removeEventListener.bind(window)
+    const ids = new WeakMap<object, number>()
+    let seq = 1
+    const tag = (type: string, fn: unknown, opts: unknown) => {
+      const cap = typeof opts === 'boolean' ? opts : Boolean((opts as AddEventListenerOptions)?.capture)
+      let id = 0
+      if (fn && (typeof fn === 'object' || typeof fn === 'function')) {
+        id = ids.get(fn as object) || 0
+        if (!id) { id = seq++; ids.set(fn as object, id) }
+      }
+      return `${type}:${id}:${cap}`
+    }
+    vi.spyOn(window, 'addEventListener').mockImplementation((t, fn, opts) => {
+      if (t === 'pointerup' || t === 'pointercancel') activeWin.add(tag(t, fn, opts))
+      return origAdd(t, fn, opts)
+    })
+    vi.spyOn(window, 'removeEventListener').mockImplementation((t, fn, opts) => {
+      if (t === 'pointerup' || t === 'pointercancel') activeWin.delete(tag(t, fn, opts))
+      return origRem(t, fn, opts)
+    })
+
+    renderRetention(SEAT_SHIELD)
+    const liftReason = await screen.findByLabelText(/Why this legal hold is lifted/i)
+    fireEvent.change(liftReason, { target: { value: 'Testing R2-F3 tab hide.' } })
+    const holdBtn = screen.getByRole('button', { name: /Hold to lift legal hold/i }) as HTMLButtonElement
+
+    vi.useFakeTimers()
+    for (const [idx, mode] of (['visibilitychange', 'pagehide'] as const).entries()) {
+      fireEvent.pointerDown(holdBtn, { button: 0, pointerType: 'mouse', pointerId: 30 + idx, isPrimary: true })
+      await act(async () => {
+        vi.advanceTimersByTime(HOLD_MS)
+        await Promise.resolve()
+      })
+      expect(activeWin.size).toBe(2)
+
+      if (mode === 'visibilitychange') {
+        Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+        Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' })
+        act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+        Object.defineProperty(document, 'hidden', { configurable: true, value: false })
+        Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })
+      } else {
+        act(() => { window.dispatchEvent(new Event('pagehide')) })
+      }
+      expect(activeWin.size).toBe(0)
+
+      await act(async () => {
+        vi.advanceTimersByTime(600)
+        writes[idx](jsonResponse({ detail: 'refused' }, 422))
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(holdBtn.disabled).toBe(false)
+      expect(activeWin.size).toBe(0)
+
+      // Bare issue 961 assistive click opens .confirmstep immediately
+      fireEvent.click(holdBtn, { detail: 0, clientX: 0, clientY: 0 })
+      expect(screen.getByRole('button', { name: /Confirm: lift legal hold/i })).toBeTruthy()
+      fireEvent.click(screen.getByRole('button', { name: /Cancel/i }))
+      expect(screen.queryByRole('button', { name: /Confirm: lift legal hold/i })).toBeNull()
+    }
+  })
+
+  it('[R2-F4] mid-hold abort (scroll, resize, visualViewport, popstate, contextmenu, blur) suppresses trailing click when pointer releases >450ms later, while fresh tap opens confirmstep', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      if (String(input) === '/api/console/retention') return Promise.resolve(jsonResponse(sampleListing()))
+      throw new Error(`unexpected ${String(input)}`)
+    })
+
+    const vvTarget = new EventTarget()
+    const origVv = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+    Object.defineProperty(window, 'visualViewport', { configurable: true, value: vvTarget })
+
+    try {
+      renderRetention(SEAT_SHIELD)
+      const liftReason = await screen.findByLabelText(/Why this legal hold is lifted/i)
+      fireEvent.change(liftReason, { target: { value: 'Testing R2-F4 mid-hold abort release.' } })
+      const holdBtn = screen.getByRole('button', { name: /Hold to lift legal hold/i })
+
+      vi.useFakeTimers()
+      const aborts: Array<[string, () => void]> = [
+        ['scroll', () => { window.dispatchEvent(new Event('scroll')) }],
+        ['resize', () => { window.dispatchEvent(new Event('resize')) }],
+        ['visualViewport.resize', () => { vvTarget.dispatchEvent(new Event('resize')) }],
+        ['visualViewport.scroll', () => { vvTarget.dispatchEvent(new Event('scroll')) }],
+        ['popstate', () => { window.dispatchEvent(new PopStateEvent('popstate')) }],
+        ['contextmenu', () => { fireEvent.contextMenu(holdBtn) }],
+        ['blur', () => { fireEvent.blur(holdBtn) }],
+      ]
+
+      for (const [idx, [label, trigger]] of aborts.entries()) {
+        const pid = 90 + idx
+        fireEvent.pointerDown(holdBtn, { button: 0, pointerType: 'mouse', pointerId: pid, isPrimary: true, clientX: 20, clientY: 20 })
+        act(() => { vi.advanceTimersByTime(200) })
+        act(() => { trigger() })
+        expect(holdBtn.className, `${label} must cancel hold`).not.toContain('holding')
+
+        act(() => { vi.advanceTimersByTime(650) })
+        fireEvent.pointerUp(holdBtn, { button: 0, pointerType: 'mouse', pointerId: pid, isPrimary: true, clientX: 20, clientY: 20 })
+        fireEvent.click(holdBtn, { clientX: 20, clientY: 20, detail: 1 })
+        expect(screen.queryByRole('button', { name: /Confirm: lift legal hold/i }), `${label} trailing click`).toBeNull()
+
+        fireEvent.pointerDown(holdBtn, { button: 0, pointerType: 'mouse', pointerId: pid + 100, isPrimary: true, clientX: 20, clientY: 20 })
+        act(() => { vi.advanceTimersByTime(40) })
+        fireEvent.pointerUp(holdBtn, { button: 0, pointerType: 'mouse', pointerId: pid + 100, isPrimary: true, clientX: 20, clientY: 20 })
+        fireEvent.click(holdBtn, { clientX: 20, clientY: 20, detail: 1 })
+        expect(screen.getByRole('button', { name: /Confirm: lift legal hold/i }), `${label} fresh tap`).toBeTruthy()
+        fireEvent.click(screen.getByRole('button', { name: /Cancel/i }))
+      }
+    } finally {
+      if (origVv) Object.defineProperty(window, 'visualViewport', origVv)
+      else delete (window as unknown as Record<string, unknown>).visualViewport
+    }
   })
 })

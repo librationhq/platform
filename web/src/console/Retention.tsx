@@ -435,6 +435,7 @@ function HoldToSign({
   const held = useRef(false)
   const heldExpiresAtRef = useRef(0)
   const awaitingPointerReleaseRef = useRef(false)
+  const commitWatcherArmedAtRef = useRef(0)
   const commitReleaseCleanupRef = useRef<(() => void) | null>(null)
 
   const confirmReadyAtRef = useRef(0)
@@ -465,6 +466,7 @@ function HoldToSign({
 
   const clearCommitReleaseWatcher = useCallback(() => {
     awaitingPointerReleaseRef.current = false
+    commitWatcherArmedAtRef.current = 0
     const cleanup = commitReleaseCleanupRef.current
     commitReleaseCleanupRef.current = null
     if (cleanup) cleanup()
@@ -479,6 +481,72 @@ function HoldToSign({
     setHolding(false)
   }, [clearActiveHoldListeners])
 
+  const armCommitReleaseWatcher = useCallback((committedPointerId: number | null, fromAbort = false) => {
+    clearCommitReleaseWatcher()
+    awaitingPointerReleaseRef.current = true
+    commitWatcherArmedAtRef.current = Date.now()
+    held.current = true
+    heldExpiresAtRef.current = 0
+
+    const onCommitPointerUp = (ev: PointerEvent) => {
+      if (isSecondaryPointer(ev, committedPointerId, true)) return
+      clearCommitReleaseWatcher()
+      suppressClickUntilRef.current = 0
+      const btn = control.current
+      const willFireTrailingClick = Boolean(
+        btn
+        && !btn.disabled
+        && !inFlight.current
+        && !sendingRef.current
+        && isNodeContained(btn, ev.target),
+      )
+      if (willFireTrailingClick) {
+        held.current = true
+        heldExpiresAtRef.current = Date.now() + CONFIRM_DWELL_MS
+      } else {
+        held.current = false
+        heldExpiresAtRef.current = 0
+      }
+    }
+
+    const onCommitPointerCancel = (ev: PointerEvent) => {
+      if (isSecondaryPointer(ev, committedPointerId)) return
+      clearCommitReleaseWatcher()
+      suppressClickUntilRef.current = 0
+      held.current = false
+      heldExpiresAtRef.current = 0
+    }
+
+    const onCommitAbort = () => {
+      clearCommitReleaseWatcher()
+      suppressClickUntilRef.current = 0
+      held.current = false
+      heldExpiresAtRef.current = 0
+    }
+
+    const onCommitVisibility = () => {
+      if (document.hidden || document.visibilityState === 'hidden') {
+        onCommitAbort()
+      }
+    }
+
+    window.addEventListener('pointerup', onCommitPointerUp, { capture: true })
+    window.addEventListener('pointercancel', onCommitPointerCancel, { capture: true })
+    if (!fromAbort) window.addEventListener('blur', onCommitAbort)
+    document.addEventListener('visibilitychange', onCommitVisibility)
+    window.addEventListener('pagehide', onCommitAbort)
+    if (!fromAbort) window.addEventListener('popstate', onCommitAbort)
+
+    commitReleaseCleanupRef.current = () => {
+      window.removeEventListener('pointerup', onCommitPointerUp, { capture: true })
+      window.removeEventListener('pointercancel', onCommitPointerCancel, { capture: true })
+      if (!fromAbort) window.removeEventListener('blur', onCommitAbort)
+      document.removeEventListener('visibilitychange', onCommitVisibility)
+      window.removeEventListener('pagehide', onCommitAbort)
+      if (!fromAbort) window.removeEventListener('popstate', onCommitAbort)
+    }
+  }, [clearCommitReleaseWatcher])
+
   const cancelHold = useCallback(() => {
     clearCommitReleaseWatcher()
     held.current = false
@@ -486,22 +554,44 @@ function HoldToSign({
     stop()
   }, [clearCommitReleaseWatcher, stop])
 
+  const abortHold = useCallback((watchRelease = false) => {
+    const wasPointerHolding = timer.current !== null && holdSource.current === 'pointer'
+    const pid = activePointerId.current
+    clearCommitReleaseWatcher()
+    held.current = false
+    heldExpiresAtRef.current = 0
+    stop()
+    if (wasPointerHolding && watchRelease) {
+      armCommitReleaseWatcher(pid, true)
+      suppressClickUntilRef.current = Date.now() + CONFIRM_DWELL_MS
+    }
+  }, [clearCommitReleaseWatcher, stop, armCommitReleaseWatcher])
+
   const armActiveHoldListeners = useCallback((source: 'pointer' | 'key') => {
     clearActiveHoldListeners()
-    const onHoldCancel = () => {
+    const onHideCancel = () => {
+      suppressClickUntilRef.current = 0
       cancelHold()
     }
     const onVisibility = () => {
       if (document.hidden || document.visibilityState === 'hidden') {
-        cancelHold()
+        onHideCancel()
       }
     }
-    window.addEventListener('blur', onHoldCancel)
+    const onAbortWithRelease = () => {
+      abortHold(true)
+    }
+    window.addEventListener('blur', onHideCancel)
     document.addEventListener('visibilitychange', onVisibility)
-    window.addEventListener('pagehide', onHoldCancel)
-    window.addEventListener('popstate', onHoldCancel)
-    window.addEventListener('scroll', onHoldCancel, { capture: true })
-    window.addEventListener('resize', onHoldCancel)
+    window.addEventListener('pagehide', onHideCancel)
+    window.addEventListener('popstate', onAbortWithRelease)
+    window.addEventListener('scroll', onAbortWithRelease, { capture: true })
+    window.addEventListener('resize', onAbortWithRelease)
+    const vv = window.visualViewport
+    if (vv) {
+      vv.addEventListener('resize', onAbortWithRelease)
+      vv.addEventListener('scroll', onAbortWithRelease)
+    }
 
     let onWinPointerUp: ((ev: PointerEvent) => void) | null = null
     let onWinPointerCancel: ((ev: PointerEvent) => void) | null = null
@@ -536,12 +626,16 @@ function HoldToSign({
     }
 
     activeHoldCleanupRef.current = () => {
-      window.removeEventListener('blur', onHoldCancel)
+      window.removeEventListener('blur', onHideCancel)
       document.removeEventListener('visibilitychange', onVisibility)
-      window.removeEventListener('pagehide', onHoldCancel)
-      window.removeEventListener('popstate', onHoldCancel)
-      window.removeEventListener('scroll', onHoldCancel, { capture: true })
-      window.removeEventListener('resize', onHoldCancel)
+      window.removeEventListener('pagehide', onHideCancel)
+      window.removeEventListener('popstate', onAbortWithRelease)
+      window.removeEventListener('scroll', onAbortWithRelease, { capture: true })
+      window.removeEventListener('resize', onAbortWithRelease)
+      if (vv) {
+        vv.removeEventListener('resize', onAbortWithRelease)
+        vv.removeEventListener('scroll', onAbortWithRelease)
+      }
       if (onWinPointerUp) {
         window.removeEventListener('pointerup', onWinPointerUp, { capture: true })
       }
@@ -552,69 +646,7 @@ function HoldToSign({
         window.removeEventListener('pointermove', onWinPointerMove, { capture: true })
       }
     }
-  }, [clearActiveHoldListeners, cancelHold, stop])
-
-  const armCommitReleaseWatcher = useCallback((committedPointerId: number | null) => {
-    clearCommitReleaseWatcher()
-    awaitingPointerReleaseRef.current = true
-    held.current = true
-    heldExpiresAtRef.current = 0
-
-    const onCommitPointerUp = (ev: PointerEvent) => {
-      if (isSecondaryPointer(ev, committedPointerId, true)) return
-      clearCommitReleaseWatcher()
-      const btn = control.current
-      const willFireTrailingClick = Boolean(
-        btn
-        && !btn.disabled
-        && !inFlight.current
-        && !sendingRef.current
-        && isNodeContained(btn, ev.target),
-      )
-      if (willFireTrailingClick) {
-        held.current = true
-        heldExpiresAtRef.current = Date.now() + CONFIRM_DWELL_MS
-      } else {
-        held.current = false
-        heldExpiresAtRef.current = 0
-      }
-    }
-
-    const onCommitPointerCancel = (ev: PointerEvent) => {
-      if (isSecondaryPointer(ev, committedPointerId)) return
-      clearCommitReleaseWatcher()
-      held.current = false
-      heldExpiresAtRef.current = 0
-    }
-
-    const onCommitAbort = () => {
-      clearCommitReleaseWatcher()
-      held.current = false
-      heldExpiresAtRef.current = 0
-    }
-
-    const onCommitVisibility = () => {
-      if (document.hidden || document.visibilityState === 'hidden') {
-        onCommitAbort()
-      }
-    }
-
-    window.addEventListener('pointerup', onCommitPointerUp, { capture: true })
-    window.addEventListener('pointercancel', onCommitPointerCancel, { capture: true })
-    window.addEventListener('blur', onCommitAbort)
-    document.addEventListener('visibilitychange', onCommitVisibility)
-    window.addEventListener('pagehide', onCommitAbort)
-    window.addEventListener('popstate', onCommitAbort)
-
-    commitReleaseCleanupRef.current = () => {
-      window.removeEventListener('pointerup', onCommitPointerUp, { capture: true })
-      window.removeEventListener('pointercancel', onCommitPointerCancel, { capture: true })
-      window.removeEventListener('blur', onCommitAbort)
-      document.removeEventListener('visibilitychange', onCommitVisibility)
-      window.removeEventListener('pagehide', onCommitAbort)
-      window.removeEventListener('popstate', onCommitAbort)
-    }
-  }, [clearCommitReleaseWatcher])
+  }, [clearActiveHoldListeners, cancelHold, abortHold, stop])
 
   const close = useCallback((dismissed: boolean) => {
     confirmingRef.current = false
@@ -820,7 +852,14 @@ function HoldToSign({
     const armed = armedDraftKeyRef.current
     stop()
     if (confirmingRef.current) close(false)
-    if (armed !== draftKeyRef.current || !readyRef.current || inFlight.current || sendingRef.current) {
+    if (
+      armed !== draftKeyRef.current
+      || !readyRef.current
+      || inFlight.current
+      || sendingRef.current
+      || document.hidden
+      || document.visibilityState === 'hidden'
+    ) {
       return
     }
     if (source === 'pointer') {
@@ -833,9 +872,11 @@ function HoldToSign({
     if (!readyRef.current || inFlight.current || sendingRef.current || timer.current !== null) {
       return
     }
+    if (document.hidden || document.visibilityState === 'hidden') return
     clearCommitReleaseWatcher()
     held.current = false
     heldExpiresAtRef.current = 0
+    suppressClickUntilRef.current = 0
     holdSource.current = source
     activePointerId.current = pointerId
     activePointerType.current = pointerType
@@ -947,16 +988,23 @@ function HoldToSign({
         }}
         onContextMenu={() => {
           confirmPointerActRef.current = null
-          // P1-R2-2: suppress trailing click after long-press context menu for 450ms TTL
-          suppressClickUntilRef.current = Date.now() + CONFIRM_DWELL_MS
-          cancelHold()
+          // P1-R2-2 & R2-F4: suppress trailing click after long-press context menu
+          // and keep pointer-release watcher armed when aborting an active pointer hold.
+          if (timer.current !== null && holdSource.current === 'pointer') {
+            abortHold(true)
+          } else {
+            suppressClickUntilRef.current = Date.now() + CONFIRM_DWELL_MS
+            cancelHold()
+          }
         }}
         onClick={(ev) => {
           if (awaitingPointerReleaseRef.current) {
+            const elapsed = Date.now() - commitWatcherArmedAtRef.current
             clearCommitReleaseWatcher()
             held.current = false
             heldExpiresAtRef.current = 0
-            return
+            suppressClickUntilRef.current = 0
+            if (elapsed <= CONFIRM_DWELL_MS) return
           }
           if (held.current) {
             const fresh = heldExpiresAtRef.current === 0 || Date.now() <= heldExpiresAtRef.current
@@ -995,7 +1043,13 @@ function HoldToSign({
         onKeyUp={(ev) => {
           if (ev.key === ' ' && holdSource.current === 'key') stop()
         }}
-        onBlur={stop}
+        onBlur={() => {
+          if (timer.current !== null) {
+            abortHold(true)
+          } else {
+            stop()
+          }
+        }}
       >
         {label}
         <small>{small}</small>
@@ -1827,6 +1881,7 @@ export function Retention({ seat }: { seat: Seat | null }) {
   const refreshBtnRef = useRef<HTMLButtonElement | null>(null)
   const landAfterSuccess = useRef(false)
   const landOnRefreshRef = useRef(false)
+  const presentedSaidRef = useRef<string | null>(null)
   const unmountedRef = useRef(false)
   const consoleRead = useConsoleRead()
 
@@ -1852,6 +1907,31 @@ export function Retention({ seat }: { seat: Seat | null }) {
       unmountedRef.current = true
     }
   }, [])
+
+  useEffect(() => {
+    if (!drafts || !seatHandle || !said) {
+      presentedSaidRef.current = null
+      return
+    }
+    const healthySettled = !reReadPending
+      && currentRead !== null
+      && currentRead !== 'failed'
+      && currentRead !== 'hidden'
+    if (healthySettled) {
+      presentedSaidRef.current = said
+    }
+  }, [drafts, seatHandle, said, reReadPending, currentRead])
+
+  useEffect(() => {
+    if (!drafts || !seatHandle) return
+    return () => {
+      const presented = presentedSaidRef.current
+      presentedSaidRef.current = null
+      if (presented !== null && drafts.refusal('retention:said') === presented) {
+        drafts.setRefusal('retention:said', null)
+      }
+    }
+  }, [drafts, seatHandle])
 
   useEffect(() => {
     if (!seatHandle) return
@@ -1893,9 +1973,13 @@ export function Retention({ seat }: { seat: Seat | null }) {
     }
   }, [currentRead, reReadPending, said])
 
-  const clearSaid = useCallback(() => setSaid(null), [setSaid])
+  const clearSaid = useCallback(() => {
+    presentedSaidRef.current = null
+    setSaid(null)
+  }, [setSaid])
 
   const act: ActFn = async (url, body, done, answer) => {
+    presentedSaidRef.current = null
     setSaid(null)
     let r: Response
     try {
