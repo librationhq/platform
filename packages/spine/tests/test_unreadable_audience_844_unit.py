@@ -1439,9 +1439,10 @@ class Issue844SecurityTenancySchemaAndMarkTest(unittest.TestCase):
 
     def test_require_canonical_uuid_safe_rejects_uninitialized_uuid(self):
         import uuid as _uuid
+        from packages.spine.notify import restore_reach as _rr
         forged = object.__new__(_uuid.UUID)
         with self.assertRaises(ValueError):
-            restore_reach._require_canonical_uuid_safe(forged, field="notice_id")
+            _rr._require_canonical_uuid_safe(forged, field="notice_id")
 
     def test_issue_844_expected_failure_mark_is_lifted(self):
         target = REPO_ROOT / "packages/spine/tests/test_dispatch_expiry_reach_attack_r2.py"
