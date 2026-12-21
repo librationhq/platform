@@ -303,7 +303,11 @@ describe('Control 1 — Withdraw approved notice', () => {
       method: 'POST',
       body: { reason: 'Facilities confirmed false alarm before dispatch' },
     })
-    await waitFor(() => expect(reasonInput.value).toBe(''))
+    await waitFor(() => {
+      const freshCard = screen.getByRole('region', { name: 'Withdraw approved notice' })
+      const freshInput = within(freshCard).getByLabelText(/Why this approved notice is withdrawn/i) as HTMLInputElement
+      expect(freshInput.value).toBe('')
+    })
     expect(screen.getByText(/Notice withdrawn/i)).toBeTruthy()
   })
 
@@ -330,28 +334,32 @@ describe('Control 1 — Withdraw approved notice', () => {
     fireEvent.change(reasonInput, { target: { value: 'Wrong campus wing listed' } })
     await holdPointer(holdBtn, HOLD_MS)
     await waitFor(() => {
-      expect(within(withdrawCard).getByRole('status').textContent).toContain('notice is already dispatching')
+      const freshCard = screen.getByRole('region', { name: 'Withdraw approved notice' })
+      expect(within(freshCard).getByRole('status').textContent).toContain('notice is already dispatching')
     })
+    const withdrawCardAfter409 = screen.getByRole('region', { name: 'Withdraw approved notice' })
+    const reasonInputAfter409 = within(withdrawCardAfter409).getByLabelText(/Why this approved notice is withdrawn/i) as HTMLInputElement
+    const holdBtnAfter409 = within(withdrawCardAfter409).getByRole('button', { name: /Hold to withdraw notice/i }) as HTMLButtonElement
     // Draft preserved on 409!
-    expect(reasonInput.value).toBe('Wrong campus wing listed')
+    expect(reasonInputAfter409.value).toBe('Wrong campus wing listed')
 
     // Typing clears stale refusal immediately
-    fireEvent.change(reasonInput, { target: { value: 'Wrong campus wing listed — updated' } })
-    expect(within(withdrawCard).queryByRole('status')).toBeNull()
+    fireEvent.change(reasonInputAfter409, { target: { value: 'Wrong campus wing listed — updated' } })
+    expect(within(withdrawCardAfter409).queryByRole('status')).toBeNull()
 
     // Blank/invisible 422 detail falls back to honest visible refusal (DON'T 6)
-    await holdPointer(holdBtn, HOLD_MS)
+    await holdPointer(holdBtnAfter409, HOLD_MS)
     await waitFor(() => {
-      expect(within(withdrawCard).getByRole('status').textContent).toContain('(422)')
+      expect(within(withdrawCardAfter409).getByRole('status').textContent).toContain('(422)')
     })
-    expect(reasonInput.value).toBe('Wrong campus wing listed — updated')
+    expect(reasonInputAfter409.value).toBe('Wrong campus wing listed — updated')
 
     // Structured 403 detail.message surfaced verbatim
-    await holdPointer(holdBtn, HOLD_MS)
+    await holdPointer(holdBtnAfter409, HOLD_MS)
     await waitFor(() => {
-      expect(within(withdrawCard).getByRole('status').textContent).toContain('shield seat may not withdraw notices')
+      expect(within(withdrawCardAfter409).getByRole('status').textContent).toContain('shield seat may not withdraw notices')
     })
-    expect(reasonInput.value).toBe('Wrong campus wing listed — updated')
+    expect(reasonInputAfter409.value).toBe('Wrong campus wing listed — updated')
   })
 })
 
@@ -398,12 +406,20 @@ describe('Control 2 — Draft instruction line', () => {
       method: 'POST',
       body: { line: 'Avoid the east walkway until facilities clears the line.' },
     })
-    await waitFor(() => expect(lineInput.value).toBe(''))
+    await waitFor(() => {
+      const freshInstCard = screen.getByRole('region', { name: 'Draft instruction line' })
+      const freshDraftRow = freshInstCard.querySelector(`[data-notice-id="${DRAFT_NOTICE_ID}"]`) as HTMLElement
+      expect(freshDraftRow).toBeTruthy()
+      const freshLineInput = within(freshDraftRow).getByLabelText(/Operator instruction line/i) as HTMLInputElement
+      expect(freshLineInput.value).toBe('')
+    })
 
     // Clear with explicit confirmation step (click -> Confirm)
-    const clearBtn = within(draftRow).getByRole('button', { name: /Hold to clear instruction/i })
+    const freshInstCard = screen.getByRole('region', { name: 'Draft instruction line' })
+    const freshDraftRow = freshInstCard.querySelector(`[data-notice-id="${DRAFT_NOTICE_ID}"]`) as HTMLElement
+    const clearBtn = within(freshDraftRow).getByRole('button', { name: /Hold to clear instruction/i })
     fireEvent.click(clearBtn)
-    const confirmClear = within(draftRow).getByRole('button', { name: /Confirm: clear instruction/i })
+    const confirmClear = within(freshDraftRow).getByRole('button', { name: /Confirm: clear instruction/i })
     fireEvent.click(confirmClear)
 
     await waitFor(() => expect(wire.posts).toHaveLength(2))
@@ -443,9 +459,14 @@ describe('Control 2 — Draft instruction line', () => {
 
     await holdPointer(saveBtn, HOLD_MS)
     await waitFor(() => {
-      expect(within(draftRow).getByRole('status').textContent).toContain('cannot change notice content after approval')
+      const freshInstCard = screen.getByRole('region', { name: 'Draft instruction line' })
+      const freshDraftRow = freshInstCard.querySelector(`[data-notice-id="${DRAFT_NOTICE_ID}"]`) as HTMLElement
+      expect(within(freshDraftRow).getByRole('status').textContent).toContain('cannot change notice content after approval')
     })
-    expect(lineInput.value).toBe('Call campus desk 555-0199 for escort')
+    const freshInstCard = screen.getByRole('region', { name: 'Draft instruction line' })
+    const freshDraftRow = freshInstCard.querySelector(`[data-notice-id="${DRAFT_NOTICE_ID}"]`) as HTMLElement
+    const freshLineInput = within(freshDraftRow).getByLabelText(/Operator instruction line/i) as HTMLInputElement
+    expect(freshLineInput.value).toBe('Call campus desk 555-0199 for escort')
   })
 })
 
@@ -476,7 +497,7 @@ describe('Control 3 & 4 — Record correction & Open confession notice handoff',
     )
 
     const corrCard = await screen.findByRole('region', { name: 'Record correction' })
-    const confCard = screen.getByRole('region', { name: 'Open confession notice' })
+    expect(screen.getByRole('region', { name: 'Open confession notice' })).toBeTruthy()
 
     const eventSelect = within(corrCard).getByLabelText(/Select sealed event/i)
     const eventInput = within(corrCard).getByLabelText(/Corrected event ID/i) as HTMLInputElement
@@ -523,20 +544,24 @@ describe('Control 3 & 4 — Record correction & Open confession notice handoff',
     // Returned event_id displayed AND prefilled into Confession below!
     await waitFor(() => {
       expect(screen.getByText(new RegExp(NEW_CORRECTION_ID))).toBeTruthy()
+      const settledConf = screen.getByRole('region', { name: 'Open confession notice' })
+      const input = within(settledConf).getByLabelText(/Correction event ID/i) as HTMLInputElement
+      expect(input.value).toBe(NEW_CORRECTION_ID)
     })
-    const confEventInput = within(confCard).getByLabelText(/Correction event ID/i) as HTMLInputElement
-    expect(confEventInput.value).toBe(NEW_CORRECTION_ID)
-    expect(reasonInput.value).toBe('')
+    const settledCorrCard = screen.getByRole('region', { name: 'Record correction' })
+    const settledReasonInput = within(settledCorrCard).getByLabelText(/Why the record is being corrected/i) as HTMLInputElement
+    expect(settledReasonInput.value).toBe('')
 
     // Control 4: Open confession notice — naive timestamp refused client-side, tz-aware accepted
-    const expiryInput = within(confCard).getByLabelText(/Confession expiry/i) as HTMLInputElement
-    const confHold = within(confCard).getByRole('button', { name: /Hold to authorize confession/i }) as HTMLButtonElement
+    const settledConfCard = screen.getByRole('region', { name: 'Open confession notice' })
+    const expiryInput = within(settledConfCard).getByLabelText(/Confession expiry/i) as HTMLInputElement
+    const confHold = within(settledConfCard).getByRole('button', { name: /Hold to authorize confession/i }) as HTMLButtonElement
     expect(confHold.disabled).toBe(true)
 
     // Naive timestamp (no Z or offset) must stay disarmed and explain why
     fireEvent.change(expiryInput, { target: { value: '2026-12-22T18:00:00' } })
     expect(confHold.disabled).toBe(true)
-    expect(confCard.textContent).toMatch(/timezone offset/i)
+    expect(settledConfCard.textContent).toMatch(/timezone offset/i)
 
     // TZ-aware timestamp arms HoldToSign
     fireEvent.change(expiryInput, { target: { value: '2026-12-22T18:00:00+00:00' } })
@@ -558,8 +583,11 @@ describe('Control 3 & 4 — Record correction & Open confession notice handoff',
       'expiry',
     ])
     await waitFor(() => {
-      expect(confEventInput.value).toBe('')
-      expect(expiryInput.value).toBe('')
+      const freshConfCard = screen.getByRole('region', { name: 'Open confession notice' })
+      const freshConfEvent = within(freshConfCard).getByLabelText(/Correction event ID/i) as HTMLInputElement
+      const freshExpiry = within(freshConfCard).getByLabelText(/Confession expiry/i) as HTMLInputElement
+      expect(freshConfEvent.value).toBe('')
+      expect(freshExpiry.value).toBe('')
     })
     expect(screen.getByText(new RegExp(CONFESSION_NOTICE_ID))).toBeTruthy()
   })
@@ -597,7 +625,7 @@ describe('Control 3 & 4 — Record correction & Open confession notice handoff',
     })
 
     // Confession 422 & 409 preserve drafts
-    const confCard = screen.getByRole('region', { name: 'Open confession notice' })
+    const confCard = await screen.findByRole('region', { name: 'Open confession notice' })
     const confSelect = within(confCard).getByLabelText(/Select folded correction/i)
     const confEventInput = within(confCard).getByLabelText(/Correction event ID/i) as HTMLInputElement
     const expiryInput = within(confCard).getByLabelText(/Confession expiry/i) as HTMLInputElement
@@ -617,10 +645,14 @@ describe('Control 3 & 4 — Record correction & Open confession notice handoff',
     fireEvent.change(expiryInput, { target: { value: '2026-12-23T00:00:00Z' } })
     await holdPointer(confHold, HOLD_MS)
     await waitFor(() => {
-      expect(within(confCard).getByRole('status').textContent).toContain('already been confessed')
+      const freshConfCard = screen.getByRole('region', { name: 'Open confession notice' })
+      expect(within(freshConfCard).getByRole('status').textContent).toContain('already been confessed')
     })
-    expect(confEventInput.value).toBe(EVENT_CORRECTION_ID)
-    expect(expiryInput.value).toBe('2026-12-23T00:00:00Z')
+    const freshConfCard = screen.getByRole('region', { name: 'Open confession notice' })
+    const freshConfEventInput = within(freshConfCard).getByLabelText(/Correction event ID/i) as HTMLInputElement
+    const freshExpiryInput = within(freshConfCard).getByLabelText(/Confession expiry/i) as HTMLInputElement
+    expect(freshConfEventInput.value).toBe(EVENT_CORRECTION_ID)
+    expect(freshExpiryInput.value).toBe('2026-12-23T00:00:00Z')
   })
 })
 
@@ -661,7 +693,11 @@ describe('Control 5 — Reopen terminal card', () => {
       method: 'POST',
       body: { reason: 'New harm report linked to earlier notice' },
     })
-    await waitFor(() => expect(reasonInput.value).toBe(''))
+    await waitFor(() => {
+      const freshReopenCard = screen.getByRole('region', { name: 'Reopen terminal card' })
+      const freshInput = within(freshReopenCard).getByLabelText(/Why this closed card must be reopened/i) as HTMLInputElement
+      expect(freshInput.value).toBe('')
+    })
     expect(screen.getByText(/Card reopened for correction/i)).toBeTruthy()
   })
 
@@ -696,9 +732,12 @@ describe('Control 5 — Reopen terminal card', () => {
     fireEvent.change(reasonInput, { target: { value: 'Checking reopen refusal' } })
     await holdPointer(holdBtn, HOLD_MS)
     await waitFor(() => {
-      expect(within(reopenCard).getByRole('status').textContent).toContain("card is 'active'")
+      const freshReopenCard = screen.getByRole('region', { name: 'Reopen terminal card' })
+      expect(within(freshReopenCard).getByRole('status').textContent).toContain("card is 'active'")
     })
-    expect(reasonInput.value).toBe('Checking reopen refusal')
+    const freshReopenCard = screen.getByRole('region', { name: 'Reopen terminal card' })
+    const freshReasonInput = within(freshReopenCard).getByLabelText(/Why this closed card must be reopened/i) as HTMLInputElement
+    expect(freshReasonInput.value).toBe('Checking reopen refusal')
   })
 })
 
@@ -758,7 +797,8 @@ describe('Degradation, seat memory, unmount safety, and collapsed disclosure', (
     fireEvent.change(input1, { target: { value: 'Hold draft across remount' } })
     await holdPointer(within(withdrawCard1).getByRole('button', { name: /Hold to withdraw notice/i }), HOLD_MS)
     await waitFor(() => {
-      expect(within(withdrawCard1).getByRole('status').textContent).toContain('conflict while withdrawing')
+      const freshCard = screen.getByRole('region', { name: 'Withdraw approved notice' })
+      expect(within(freshCard).getByRole('status').textContent).toContain('conflict while withdrawing')
     })
 
     // Unmount and remount inside SeatMemoryScope — unsent draft must come back
@@ -784,7 +824,11 @@ describe('Degradation, seat memory, unmount safety, and collapsed disclosure', (
     // Now succeed 200 — draft MUST be cleared in seat memory
     status = 200
     await holdPointer(within(withdrawCard2).getByRole('button', { name: /Hold to withdraw notice/i }), HOLD_MS)
-    await waitFor(() => expect(input2.value).toBe(''))
+    await waitFor(() => {
+      const freshCard = screen.getByRole('region', { name: 'Withdraw approved notice' })
+      const freshInput = within(freshCard).getByLabelText(/Why this approved notice is withdrawn/i) as HTMLInputElement
+      expect(freshInput.value).toBe('')
+    })
 
     rerender(
       <SeatMemoryScope>
@@ -1043,7 +1087,8 @@ describe('Degradation, seat memory, unmount safety, and collapsed disclosure', (
 
     await waitFor(() => {
       expect(noticeGets).toBeGreaterThan(getsBefore)
-      expect(within(withdrawCard).getByText(/No approved notices on this card to withdraw\./)).toBeTruthy()
+      const freshWithdrawCard = within(actionsSection).getByRole('region', { name: 'Withdraw approved notice' })
+      expect(within(freshWithdrawCard).getByText(/No approved notices on this card to withdraw\./)).toBeTruthy()
     })
     window.history.replaceState({}, '', '/')
   })
@@ -1083,7 +1128,8 @@ describe('Degradation, seat memory, unmount safety, and collapsed disclosure', (
     fireEvent.click(within(withdrawCard).getByRole('button', { name: 'Refresh' }))
 
     await waitFor(() => {
-      expect(withdrawCard.textContent).toContain(APPROVED_NOTICE_ID)
+      const freshWithdrawCard = screen.getByRole('region', { name: 'Withdraw approved notice' })
+      expect(freshWithdrawCard.textContent).toContain(APPROVED_NOTICE_ID)
     })
   })
 
@@ -1120,7 +1166,8 @@ describe('Degradation, seat memory, unmount safety, and collapsed disclosure', (
     fireEvent.click(within(confCard).getByRole('button', { name: 'Refresh' }))
 
     await waitFor(() => {
-      expect(within(confCard).getByLabelText(/Select folded correction/i)).toBeTruthy()
+      const freshConfCard = screen.getByRole('region', { name: 'Open confession notice' })
+      expect(within(freshConfCard).getByLabelText(/Select folded correction/i)).toBeTruthy()
     })
   })
 
@@ -1249,25 +1296,30 @@ describe('Degradation, seat memory, unmount safety, and collapsed disclosure', (
     // Sibling CaseRoom act bumps caseroom:${CARD_ID} -> CardNoticeActions refreshes automatically
     fireEvent.click(screen.getByRole('button', { name: 'Simulate CaseRoom approve' }))
     await waitFor(() => {
-      expect(withdrawCard.textContent).toContain(APPROVED_NOTICE_ID)
+      const freshWithdrawCard = screen.getByRole('region', { name: 'Withdraw approved notice' })
+      expect(freshWithdrawCard.textContent).toContain(APPROVED_NOTICE_ID)
     })
 
     // Sibling Holds act and header Refresh both trigger fresh reads without losing layout
     fireEvent.click(screen.getByRole('button', { name: 'Simulate Holds act' }))
-    fireEvent.click(headerRefresh)
+    const freshHeaderRefresh = await screen.findByRole('button', { name: 'Refresh' })
+    fireEvent.click(freshHeaderRefresh)
     await waitFor(() => {
-      expect(withdrawCard.textContent).toContain(APPROVED_NOTICE_ID)
+      const freshWithdrawCard = screen.getByRole('region', { name: 'Withdraw approved notice' })
+      expect(freshWithdrawCard.textContent).toContain(APPROVED_NOTICE_ID)
     })
 
     // 409 refusal triggers refresh; notice unmounts, refusal stays visible!
-    fireEvent.change(within(withdrawCard).getByLabelText(/Why this approved notice is withdrawn/i), {
+    const liveWithdrawCard = screen.getByRole('region', { name: 'Withdraw approved notice' })
+    fireEvent.change(within(liveWithdrawCard).getByLabelText(/Why this approved notice is withdrawn/i), {
       target: { value: 'Stale withdrawal attempt' },
     })
-    await holdPointer(within(withdrawCard).getByRole('button', { name: /Hold to withdraw notice/i }), HOLD_MS)
+    await holdPointer(within(liveWithdrawCard).getByRole('button', { name: /Hold to withdraw notice/i }), HOLD_MS)
 
     await waitFor(() => {
-      expect(withdrawCard.textContent).toContain('No approved notices on this card to withdraw.')
-      expect(withdrawCard.textContent).toContain('notice was already withdrawn by another seat')
+      const settledWithdrawCard = screen.getByRole('region', { name: 'Withdraw approved notice' })
+      expect(settledWithdrawCard.textContent).toContain('No approved notices on this card to withdraw.')
+      expect(settledWithdrawCard.textContent).toContain('notice was already withdrawn by another seat')
     })
   })
 
@@ -1419,10 +1471,10 @@ describe('Degradation, seat memory, unmount safety, and collapsed disclosure', (
   })
 
   it('[P1] handles touch compat click after 900ms hold + pointerleave, cancel drain, and never latches across disabled state', async () => {
-    let postResult = 409
+    let postResult = 422
     mockWire({
-      onPost: () => (postResult === 409
-        ? json({ detail: 'still busy' }, 409)
+      onPost: () => (postResult === 422
+        ? json({ detail: 'still busy' }, 422)
         : json({ notice_id: APPROVED_NOTICE_ID, state: 'withdrawn' }, 200)),
     })
 
@@ -1438,7 +1490,7 @@ describe('Degradation, seat memory, unmount safety, and collapsed disclosure', (
     fireEvent.change(reasonInput, { target: { value: 'Touch hold test' } })
 
     vi.useFakeTimers()
-    // 1. Completed 900ms touch hold -> fast 409 -> pointerUp -> pointerLeave -> delayed compat click (200ms)
+    // 1. Completed 900ms touch hold -> fast 422 -> pointerUp -> pointerLeave -> delayed compat click (200ms)
     fireEvent.pointerDown(holdBtn, { button: 0 })
     await act(async () => { vi.advanceTimersByTime(HOLD_MS) })
     await act(async () => { await Promise.resolve() })

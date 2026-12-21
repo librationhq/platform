@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
 
 import type { CardNotice } from './CaseRoom'
 import type { LedgerEntry } from './Ledger'
 import { hasVisibleCharacter } from './reason'
 import {
-  authEpochOf, tagAuthError, useAct, useActed, useConsoleRead, useDraft,
-  useInFlight, useRefusal,
+  authEpochOf, Drafts, tagAuthError, useAct, useActed, useConsoleRead, useDraft,
+  useInFlight, useRefusal, useSeatMemory,
 } from './session'
 import { visibleOrFallback } from './visibleText'
 
@@ -58,6 +58,8 @@ type CardActionSnapshot = {
   cardId: string
   seatHandle: string
   acted: number
+  caseRoomActed: number
+  holdsActed: number
   notices: ReadOutcome<CardNotice[]>
   ledger: ReadOutcome<LedgerEntry[]>
   cardBase: string | null
@@ -161,13 +163,19 @@ async function readErrorSentence(r: Response, fallback: string): Promise<string>
   }
 }
 
-async function postAction(
-  url: string,
-  payload: Record<string, unknown>,
-  fallback: string,
-  answer: (r: Response) => Response,
-  onStatus?: (status: number) => void,
-): Promise<Record<string, unknown> | null> {
+async function postAction({
+  url,
+  payload,
+  fallback,
+  answer,
+  onStatus,
+}: {
+  url: string
+  payload: Record<string, unknown>
+  fallback: string
+  answer: (r: Response) => Response
+  onStatus?: (status: number) => void
+}): Promise<Record<string, unknown> | null> {
   let raw: Response
   try {
     raw = await fetch(url, {
@@ -225,8 +233,12 @@ function HoldToSign({
   sendingRef.current = busy
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const holdSource = useRef<'pointer' | 'key' | null>(null)
+  const activePointerId = useRef<number | null>(null)
+  const committedPointerId = useRef<number | null>(null)
   const suppressClickUntil = useRef<number>(0)
   const pointerHeldCommitted = useRef(false)
+  const detachHoldGuards = useRef<(() => void) | null>(null)
+  const detachPostCommitPointer = useRef<(() => void) | null>(null)
   const stepInteracting = useRef(false)
   const stepInteractSeq = useRef(0)
   const readyRef = useRef(ready)
@@ -238,14 +250,51 @@ function HoldToSign({
   const stepRef = useRef<HTMLDivElement | null>(null)
   const returnFocus = useRef(false)
 
+  const clearPostCommitPointer = useCallback(() => {
+    if (detachPostCommitPointer.current !== null) {
+      detachPostCommitPointer.current()
+      detachPostCommitPointer.current = null
+    }
+    pointerHeldCommitted.current = false
+    committedPointerId.current = null
+  }, [])
+
   const clearClickSuppression = useCallback(() => {
     suppressClickUntil.current = 0
-    pointerHeldCommitted.current = false
-  }, [])
+    clearPostCommitPointer()
+  }, [clearPostCommitPointer])
 
   const armClickSuppression = useCallback(() => {
     suppressClickUntil.current = Date.now() + COMPAT_CLICK_MS
   }, [])
+
+  const finishPostCommitPointer = useCallback((pointerId?: number) => {
+    if (!pointerHeldCommitted.current) return
+    if (
+      committedPointerId.current !== null
+      && typeof pointerId === 'number'
+      && pointerId !== committedPointerId.current
+    ) {
+      return
+    }
+    clearPostCommitPointer()
+    armClickSuppression()
+  }, [clearPostCommitPointer, armClickSuppression])
+
+  const watchPostCommitPointer = useCallback((pointerId: number | null) => {
+    clearPostCommitPointer()
+    pointerHeldCommitted.current = true
+    committedPointerId.current = pointerId
+    const onWindowRelease = (ev: PointerEvent) => {
+      finishPostCommitPointer(typeof ev.pointerId === 'number' ? ev.pointerId : undefined)
+    }
+    window.addEventListener('pointerup', onWindowRelease, { capture: true })
+    window.addEventListener('pointercancel', onWindowRelease, { capture: true })
+    detachPostCommitPointer.current = () => {
+      window.removeEventListener('pointerup', onWindowRelease, { capture: true })
+      window.removeEventListener('pointercancel', onWindowRelease, { capture: true })
+    }
+  }, [clearPostCommitPointer, finishPostCommitPointer])
 
   const clearStepInteracting = useCallback(() => {
     stepInteractSeq.current += 1
@@ -260,22 +309,93 @@ function HoldToSign({
     })
   }, [])
 
+  const detachGuards = useCallback(() => {
+    if (detachHoldGuards.current !== null) {
+      detachHoldGuards.current()
+      detachHoldGuards.current = null
+    }
+  }, [])
+
   const stop = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null
+    detachGuards()
     holdSource.current = null
+    activePointerId.current = null
     setHolding(false)
-  }, [])
+  }, [detachGuards])
+
+  const close = useCallback((dismissed: boolean) => {
+    clearStepInteracting()
+    confirmingRef.current = false
+    setConfirming(false)
+    if (dismissed) {
+      if (control.current && !control.current.disabled) {
+        returnFocus.current = false
+        control.current.focus()
+      } else {
+        returnFocus.current = true
+      }
+    } else {
+      returnFocus.current = false
+    }
+  }, [clearStepInteracting])
 
   const abortHold = useCallback(() => {
     const wasPointerHolding = timer.current !== null && holdSource.current === 'pointer'
     const hadPointerCommit = pointerHeldCommitted.current
-    pointerHeldCommitted.current = false
+    clearPostCommitPointer()
     stop()
     if (wasPointerHolding || hadPointerCommit) {
       armClickSuppression()
     }
-  }, [stop, armClickSuppression])
+  }, [clearPostCommitPointer, stop, armClickSuppression])
+
+  const attachGuards = useCallback(() => {
+    detachGuards()
+    const onScrollOrResize = () => {
+      abortHold()
+    }
+    const onPopState = () => {
+      abortHold()
+      if (confirmingRef.current && !inFlight.current && !sendingRef.current) {
+        close(false)
+      }
+    }
+    const onHide = () => {
+      stop()
+      clearClickSuppression()
+      if (confirmingRef.current && !inFlight.current && !sendingRef.current) {
+        close(false)
+      }
+    }
+    const onVisibility = () => {
+      if (document.hidden || document.visibilityState === 'hidden') {
+        onHide()
+      }
+    }
+    window.addEventListener('scroll', onScrollOrResize, { capture: true, passive: true })
+    window.addEventListener('resize', onScrollOrResize, { passive: true })
+    window.addEventListener('popstate', onPopState)
+    window.addEventListener('pagehide', onHide)
+    document.addEventListener('visibilitychange', onVisibility)
+    const vv = window.visualViewport
+    if (vv) {
+      vv.addEventListener('resize', onScrollOrResize, { passive: true })
+      vv.addEventListener('scroll', onScrollOrResize, { passive: true })
+    }
+    detachHoldGuards.current = () => {
+      window.removeEventListener('scroll', onScrollOrResize, { capture: true })
+      window.removeEventListener('resize', onScrollOrResize)
+      window.removeEventListener('popstate', onPopState)
+      window.removeEventListener('pagehide', onHide)
+      document.removeEventListener('visibilitychange', onVisibility)
+      if (vv) {
+        vv.removeEventListener('resize', onScrollOrResize)
+        vv.removeEventListener('scroll', onScrollOrResize)
+      }
+    }
+  }, [detachGuards, abortHold, stop, clearClickSuppression, close])
 
   useEffect(() => () => {
     stop()
@@ -283,31 +403,52 @@ function HoldToSign({
     clearStepInteracting()
   }, [stop, clearClickSuppression, clearStepInteracting])
   useEffect(() => {
+    if (!confirming) return
+    const dismissOnLeave = () => {
+      if (confirmingRef.current && !inFlight.current && !sendingRef.current) {
+        close(false)
+      }
+    }
+    const onVisibility = () => {
+      if (document.hidden || document.visibilityState === 'hidden') {
+        dismissOnLeave()
+      }
+    }
+    window.addEventListener('popstate', dismissOnLeave)
+    window.addEventListener('pagehide', dismissOnLeave)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.removeEventListener('popstate', dismissOnLeave)
+      window.removeEventListener('pagehide', dismissOnLeave)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [confirming, close])
+  useEffect(() => {
     if (!ready) {
-      pointerHeldCommitted.current = false
       stop()
       if (!inFlight.current && !sendingRef.current) {
+        clearClickSuppression()
         clearStepInteracting()
         confirmingRef.current = false
         setConfirming(false)
       }
     }
-  }, [ready, stop, clearStepInteracting])
+  }, [ready, stop, clearClickSuppression, clearStepInteracting])
   useEffect(() => {
     if (busy) stop()
   }, [busy, stop])
   useEffect(() => {
     if (lastDraft.current !== draftKey) {
       lastDraft.current = draftKey
-      pointerHeldCommitted.current = false
       stop()
       if (!inFlight.current && !sendingRef.current) {
+        clearClickSuppression()
         clearStepInteracting()
         confirmingRef.current = false
         setConfirming(false)
       }
     }
-  }, [draftKey, stop, clearStepInteracting])
+  }, [draftKey, stop, clearClickSuppression, clearStepInteracting])
   useEffect(() => {
     if (confirming) stepRef.current?.focus()
   }, [confirming])
@@ -336,22 +477,34 @@ function HoldToSign({
 
   const commit = () => {
     const source = holdSource.current
+    const pointerId = activePointerId.current
     stop()
-    if (!readyRef.current || inFlight.current || sendingRef.current) return
+    if (
+      !readyRef.current
+      || inFlight.current
+      || sendingRef.current
+      || document.hidden
+      || document.visibilityState === 'hidden'
+    ) {
+      return
+    }
     if (source === 'pointer') {
-      pointerHeldCommitted.current = true
+      watchPostCommitPointer(pointerId)
       armClickSuppression()
     }
     void send()
   }
 
-  function start(source: 'pointer' | 'key') {
+  function start(source: 'pointer' | 'key', pointerId: number | null) {
     if (!readyRef.current || inFlight.current || sendingRef.current || timer.current !== null) {
       return
     }
+    if (document.hidden || document.visibilityState === 'hidden') return
     clearClickSuppression()
     holdSource.current = source
+    activePointerId.current = pointerId
     setHolding(true)
+    attachGuards()
     timer.current = setTimeout(commit, HOLD_MS)
   }
 
@@ -360,22 +513,6 @@ function HoldToSign({
     if (!ready || confirming || inFlight.current || busy) return
     confirmingRef.current = true
     setConfirming(true)
-  }
-
-  function close(dismissed: boolean) {
-    clearStepInteracting()
-    confirmingRef.current = false
-    setConfirming(false)
-    if (dismissed) {
-      if (control.current && !control.current.disabled) {
-        returnFocus.current = false
-        control.current.focus()
-      } else {
-        returnFocus.current = true
-      }
-    } else {
-      returnFocus.current = false
-    }
   }
 
   async function confirm() {
@@ -412,20 +549,66 @@ function HoldToSign({
         aria-describedby={weightId}
         onPointerDown={(ev) => {
           if (ev.button !== 0) return
-          start('pointer')
+          start('pointer', typeof ev.pointerId === 'number' ? ev.pointerId : null)
         }}
-        onPointerUp={() => {
-          stop()
-          if (pointerHeldCommitted.current) {
-            pointerHeldCommitted.current = false
-            armClickSuppression()
+        onPointerUp={(ev) => {
+          const pid = typeof ev.pointerId === 'number' ? ev.pointerId : undefined
+          if (
+            holdSource.current === 'pointer'
+            && activePointerId.current !== null
+            && pid !== undefined
+            && pid !== activePointerId.current
+          ) {
+            return
           }
+          stop()
+          finishPostCommitPointer(pid)
         }}
-        onPointerLeave={abortHold}
-        onPointerCancel={abortHold}
+        onPointerLeave={(ev) => {
+          if (holdSource.current === 'key') return
+          const pid = typeof ev.pointerId === 'number' ? ev.pointerId : undefined
+          if (
+            holdSource.current === 'pointer'
+            && activePointerId.current !== null
+            && pid !== undefined
+            && pid !== activePointerId.current
+          ) {
+            return
+          }
+          if (
+            pointerHeldCommitted.current
+            && committedPointerId.current !== null
+            && pid !== undefined
+            && pid !== committedPointerId.current
+          ) {
+            return
+          }
+          abortHold()
+        }}
+        onPointerCancel={(ev) => {
+          const pid = typeof ev.pointerId === 'number' ? ev.pointerId : undefined
+          if (
+            holdSource.current === 'pointer'
+            && activePointerId.current !== null
+            && pid !== undefined
+            && pid !== activePointerId.current
+          ) {
+            return
+          }
+          if (
+            pointerHeldCommitted.current
+            && committedPointerId.current !== null
+            && pid !== undefined
+            && pid !== committedPointerId.current
+          ) {
+            return
+          }
+          abortHold()
+        }}
+        onTouchCancel={abortHold}
         onContextMenu={abortHold}
         onClick={() => {
-          if (Date.now() < suppressClickUntil.current) {
+          if (pointerHeldCommitted.current || Date.now() < suppressClickUntil.current) {
             clearClickSuppression()
             return
           }
@@ -447,11 +630,17 @@ function HoldToSign({
             && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey
           ) {
             ev.preventDefault()
-            start('key')
+            start('key', null)
           }
         }}
         onKeyUp={(ev) => { if (ev.key === ' ') stop() }}
-        onBlur={abortHold}
+        onBlur={() => {
+          if (timer.current !== null) {
+            abortHold()
+          } else if (!inFlight.current && !sendingRef.current) {
+            finishPostCommitPointer()
+          }
+        }}
       >
         {label}
         <small>{small}</small>
@@ -551,13 +740,13 @@ function WithdrawNoticeAct({
       onClearStatus()
       let status = 0
       try {
-        await postAction(
+        await postAction({
           url,
-          { reason },
-          'the withdrawal was refused',
+          payload: { reason },
+          fallback: 'the withdrawal was refused',
           answer,
-          (s) => { status = s },
-        )
+          onStatus: (s) => { status = s },
+        })
         accepted = true
         onActed(`Notice withdrawn (${notice.notice_id}) by ${signerName(seat)}.`)
       } catch (err) {
@@ -648,13 +837,13 @@ function NoticeInstructionAct({
       onClearStatus()
       let status = 0
       try {
-        const res = await postAction(
+        const res = await postAction({
           url,
-          { line },
-          'the instruction update was refused',
+          payload: { line },
+          fallback: 'the instruction update was refused',
           answer,
-          (s) => { status = s },
-        )
+          onStatus: (s) => { status = s },
+        })
         accepted = true
         const typedBy = res && typeof res.typed_by === 'string' ? res.typed_by : signerName(seat)
         onActed(`Instruction line saved for ${notice.notice_id} by ${typedBy}.`)
@@ -676,13 +865,13 @@ function NoticeInstructionAct({
       onClearStatus()
       let status = 0
       try {
-        const res = await postAction(
+        const res = await postAction({
           url,
-          { line: null },
-          'clearing the instruction was refused',
+          payload: { line: null },
+          fallback: 'clearing the instruction was refused',
           answer,
-          (s) => { status = s },
-        )
+          onStatus: (s) => { status = s },
+        })
         accepted = true
         const typedBy = res && typeof res.typed_by === 'string' ? res.typed_by : signerName(seat)
         onActed(`Instruction line cleared for ${notice.notice_id} by ${typedBy}.`)
@@ -825,18 +1014,18 @@ function RecordCorrectionAct({
       onClearStatus()
       let status = 0
       try {
-        const res = await postAction(
+        const res = await postAction({
           url,
-          {
+          payload: {
             reason,
             corrects_event_id: trimmedEventId,
             corrects_notice_id: trimmedNoticeId.length > 0 ? trimmedNoticeId : null,
             harmed_recipients: parsedHarmed.refs,
           },
-          'the correction was refused',
+          fallback: 'the correction was refused',
           answer,
-          (s) => { status = s },
-        )
+          onStatus: (s) => { status = s },
+        })
         accepted = true
         const issuedBy = res && typeof res.issued_by === 'string' ? res.issued_by : signerName(seat)
         const harmFlag = res && res.harm_correction === true
@@ -1088,16 +1277,16 @@ function OpenConfessionAct({
       onClearStatus()
       let status = 0
       try {
-        const res = await postAction(
+        const res = await postAction({
           url,
-          {
+          payload: {
             correction_event_id: trimmedEventId,
             expiry: trimmedExpiry,
           },
-          'authorizing the confession was refused',
+          fallback: 'authorizing the confession was refused',
           answer,
-          (s) => { status = s },
-        )
+          onStatus: (s) => { status = s },
+        })
         accepted = true
         const noticeId = res && typeof res.notice_id === 'string' ? res.notice_id : 'approved'
         const approvedBy = res && typeof res.approved_by === 'string' ? res.approved_by : signerName(seat)
@@ -1250,13 +1439,13 @@ function ReopenCardAct({
       onClearStatus()
       let status = 0
       try {
-        const res = await postAction(
+        const res = await postAction({
           url,
-          { reason },
-          'reopening the card was refused',
+          payload: { reason },
+          fallback: 'reopening the card was refused',
           answer,
-          (s) => { status = s },
-        )
+          onStatus: (s) => { status = s },
+        })
         accepted = true
         const prior = res && typeof res.prior_terminal === 'string'
           ? res.prior_terminal
@@ -1326,8 +1515,17 @@ export function CardNoticeActions({
 }) {
   const [open, setOpen] = useState(!collapsed)
   const [snapshot, setSnapshot] = useState<CardActionSnapshot | null>(null)
-  const [statusNotice, setStatusNotice] = useState<string | null>(null)
-  const [staleRefusal, setStaleRefusal] = useState<{ key: string; message: string } | null>(null)
+  const [statusNotice, setStatusNotice] = useState<{
+    cardId: string
+    seatHandle: string
+    message: string
+  } | null>(null)
+  const [staleRefusal, setStaleRefusal] = useState<{
+    cardId: string
+    seatHandle: string
+    key: string
+    message: string
+  } | null>(null)
   const [handoffEventId, setHandoffEventId] = useState<string | null>(null)
   const [acted, markActed] = useActed(`card-actions:${cardId}`)
   const [caseRoomActed, markCaseRoomActed] = useActed(`caseroom:${cardId}`)
@@ -1336,6 +1534,8 @@ export function CardNoticeActions({
   const reqSeq = useRef(0)
   const unmounted = useRef(false)
   const seatHandle = seat ? seat.handle : null
+  const outerDrafts = useContext(Drafts)
+  const fallbackDrafts = useSeatMemory(outerDrafts ? null : seatHandle)
   const activeContextRef = useRef({ cardId, seatHandle })
   activeContextRef.current = { cardId, seatHandle }
 
@@ -1414,7 +1614,16 @@ export function CardNoticeActions({
     void Promise.all([readNotices(), readLedger(), readCardBase()]).then(
       ([notices, ledger, cardBase]) => {
         if (unmounted.current || seq !== reqSeq.current) return
-        setSnapshot({ cardId, seatHandle, acted, notices, ledger, cardBase })
+        setSnapshot({
+          cardId,
+          seatHandle,
+          acted,
+          caseRoomActed,
+          holdsActed,
+          notices,
+          ledger,
+          cardBase,
+        })
       },
     )
 
@@ -1431,10 +1640,11 @@ export function CardNoticeActions({
   const handleActed = useCallback((message: string) => {
     if (
       !unmounted.current
+      && seatHandle !== null
       && activeContextRef.current.cardId === cardId
       && activeContextRef.current.seatHandle === seatHandle
     ) {
-      setStatusNotice(message)
+      setStatusNotice({ cardId, seatHandle, message })
       setStaleRefusal(null)
     }
     markActed()
@@ -1445,10 +1655,11 @@ export function CardNoticeActions({
   const handleStale = useCallback((key: string, message: string) => {
     if (
       !unmounted.current
+      && seatHandle !== null
       && activeContextRef.current.cardId === cardId
       && activeContextRef.current.seatHandle === seatHandle
     ) {
-      setStaleRefusal({ key, message })
+      setStaleRefusal({ cardId, seatHandle, key, message })
     }
     markActed()
     markCaseRoomActed()
@@ -1499,13 +1710,40 @@ export function CardNoticeActions({
       )
     }
 
-    const current = snapshot !== null
-      && snapshot.cardId === cardId
-      && snapshot.seatHandle === seatHandle
-      ? snapshot
+    const activeStatusNotice = statusNotice !== null
+      && statusNotice.cardId === cardId
+      && statusNotice.seatHandle === seatHandle
+      ? statusNotice.message
+      : null
+    const activeStaleRefusal = staleRefusal !== null
+      && staleRefusal.cardId === cardId
+      && staleRefusal.seatHandle === seatHandle
+      ? staleRefusal
       : null
 
-    if (current === null) return null
+    const statusBanners = (
+      <>
+        {activeStatusNotice && (
+          <p className="esccalm" role="status" aria-live="polite">{activeStatusNotice}</p>
+        )}
+        {activeStaleRefusal && (
+          <p className="escrefused" role="status">{activeStaleRefusal.message}</p>
+        )}
+      </>
+    )
+
+    const settled = snapshot !== null
+      && snapshot.cardId === cardId
+      && snapshot.seatHandle === seatHandle
+      && snapshot.acted === acted
+      && snapshot.caseRoomActed === caseRoomActed
+      && snapshot.holdsActed === holdsActed
+    const current = settled ? snapshot : null
+
+    if (current === null) {
+      if (!activeStatusNotice && !activeStaleRefusal) return null
+      return statusBanners
+    }
 
     if (current.notices.kind === 'forbidden' || current.ledger.kind === 'forbidden') {
       const msg = current.notices.kind === 'forbidden'
@@ -1513,11 +1751,21 @@ export function CardNoticeActions({
         : current.ledger.kind === 'forbidden'
           ? current.ledger.message
           : 'This seat is not authorized to read card actions.'
-      return <p className="escrefused" role="status">{msg}</p>
+      return (
+        <>
+          {statusBanners}
+          <p className="escrefused" role="status">{msg}</p>
+        </>
+      )
     }
 
     if (current.notices.kind === 'not_found' && current.ledger.kind === 'not_found') {
-      return <p className="escrefused" role="status">{current.ledger.message}</p>
+      return (
+        <>
+          {statusBanners}
+          <p className="escrefused" role="status">{current.ledger.message}</p>
+        </>
+      )
     }
 
     if (current.notices.kind !== 'ok' && current.ledger.kind !== 'ok') {
@@ -1528,6 +1776,7 @@ export function CardNoticeActions({
           : 'Card actions are unavailable from this seat.'
       return (
         <>
+          {statusBanners}
           <p className="escrefused" role="status">{msg}</p>
           <div className="actrow">
             <button type="button" className="quiet" onClick={handleRefresh}>
@@ -1548,20 +1797,20 @@ export function CardNoticeActions({
     const correctionEntries = entries.filter((e) => e.literal === 'correction.issued')
     const showReopenForm = current.cardBase === null || REOPENABLE_STATES.has(current.cardBase)
 
-    const unmountedWithdrawStale = staleRefusal !== null
-      && staleRefusal.key.startsWith('withdraw:')
-      && !approvedNotices.some((n) => `withdraw:${n.notice_id}` === staleRefusal.key)
-      ? staleRefusal.message
+    const unmountedWithdrawStale = activeStaleRefusal !== null
+      && activeStaleRefusal.key.startsWith('withdraw:')
+      && !approvedNotices.some((n) => `withdraw:${n.notice_id}` === activeStaleRefusal.key)
+      ? activeStaleRefusal.message
       : null
-    const unmountedInstStale = staleRefusal !== null
-      && staleRefusal.key.startsWith('inst:')
-      && !editableNotices.some((n) => `inst:${n.notice_id}` === staleRefusal.key)
-      ? staleRefusal.message
+    const unmountedInstStale = activeStaleRefusal !== null
+      && activeStaleRefusal.key.startsWith('inst:')
+      && !editableNotices.some((n) => `inst:${n.notice_id}` === activeStaleRefusal.key)
+      ? activeStaleRefusal.message
       : null
-    const unmountedReopenStale = staleRefusal !== null
-      && staleRefusal.key === `reopen:${cardId}`
+    const unmountedReopenStale = activeStaleRefusal !== null
+      && activeStaleRefusal.key === `reopen:${cardId}`
       && !showReopenForm
-      ? staleRefusal.message
+      ? activeStaleRefusal.message
       : null
 
     return (
@@ -1572,8 +1821,8 @@ export function CardNoticeActions({
             Refresh
           </button>
         </div>
-        {statusNotice && (
-          <p className="esccalm" role="status" aria-live="polite">{statusNotice}</p>
+        {activeStatusNotice && (
+          <p className="esccalm" role="status" aria-live="polite">{activeStatusNotice}</p>
         )}
 
         <section className="card esccard" aria-label="Withdraw approved notice">
@@ -1694,24 +1943,24 @@ export function CardNoticeActions({
     )
   }
 
-  if (collapsed) {
-    return (
-      <section className="holds" aria-label="Card and notice actions">
-        <details
-          className="card esccard"
-          open={open}
-          onToggle={(ev) => { setOpen(ev.currentTarget.open) }}
-        >
-          <summary>Card and notice actions</summary>
-          {open && renderBody()}
-        </details>
-      </section>
-    )
-  }
-
-  return (
+  const content = collapsed ? (
+    <section className="holds" aria-label="Card and notice actions">
+      <details
+        className="card esccard"
+        open={open}
+        onToggle={(ev) => { setOpen(ev.currentTarget.open) }}
+      >
+        <summary>Card and notice actions</summary>
+        {open && renderBody()}
+      </details>
+    </section>
+  ) : (
     <section className="holds" aria-label="Card and notice actions">
       {renderBody()}
     </section>
+  )
+
+  return outerDrafts ? content : (
+    <Drafts.Provider value={fallbackDrafts}>{content}</Drafts.Provider>
   )
 }
