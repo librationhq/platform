@@ -7,6 +7,7 @@ import {
   authEpochOf, tagAuthError, useAct, useActed, useConsoleRead, useDraft,
   useInFlight, useRefusal,
 } from './session'
+import { hasGenuinelyVisibleGlyph } from './visibleText'
 
 // THE HOLDS — what keeps THIS card open, and the four acts that let a named
 // human release each one (THE LAST MILE · arc 1; founder ruling in council,
@@ -261,16 +262,74 @@ function formatUtcStamp(iso: string): string {
   return `${yyyy}-${mm}-${dd} ${hh}:${min} UTC`
 }
 
+const RFC3339_RE = /^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(?:\.\d{1,9})?(?:([Zz])|([+-])(\d{2}):(\d{2}))$/
+
 function isRecord(v: unknown): v is Record<string, unknown> {
   return v !== null && typeof v === 'object' && !Array.isArray(v)
 }
 
 function isNonEmptyString(v: unknown): v is string {
-  return typeof v === 'string' && v.trim().length > 0
+  return typeof v === 'string' && hasGenuinelyVisibleGlyph(v)
+}
+
+function isNonNegativeSafeInt(v: unknown): v is number {
+  return typeof v === 'number' && Number.isSafeInteger(v) && v >= 0
+}
+
+function isOptionalNullableNonNegativeSafeInt(v: unknown): boolean {
+  return v === undefined || v === null || isNonNegativeSafeInt(v)
+}
+
+function isIsoTimestamp(v: unknown): v is string {
+  if (typeof v !== 'string') return false
+  const m = RFC3339_RE.exec(v)
+  if (!m) return false
+  const year = Number(m[1])
+  const month = Number(m[2])
+  const day = Number(m[3])
+  const hour = Number(m[4])
+  const minute = Number(m[5])
+  const second = Number(m[6])
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false
+  if (hour > 23 || minute > 59 || second > 59) return false
+  if (m[8] !== undefined) {
+    const offHour = Number(m[9])
+    const offMin = Number(m[10])
+    if (offHour > 23 || offMin > 59) return false
+  }
+  const check = new Date(Date.UTC(year, month - 1, day))
+  if (
+    check.getUTCFullYear() !== year
+    || check.getUTCMonth() !== month - 1
+    || check.getUTCDate() !== day
+  ) {
+    return false
+  }
+  return !Number.isNaN(Date.parse(v))
 }
 
 function isNullableIsoTimestamp(v: unknown): v is string | null {
-  return v === null || (isNonEmptyString(v) && !Number.isNaN(Date.parse(v)))
+  return v === null || isIsoTimestamp(v)
+}
+
+function isAudienceHold(v: unknown): v is AudienceHold {
+  if (!isRecord(v)) return false
+  return isNonNegativeSafeInt(v.audience_idx)
+    && isNonEmptyString(v.status)
+}
+
+function isNoticeHold(v: unknown): v is NoticeHold {
+  if (!isRecord(v)) return false
+  return isNonEmptyString(v.notice_id)
+    && isNonNegativeSafeInt(v.audience_idx)
+    && isNonEmptyString(v.state)
+}
+
+function isTaskHold(v: unknown): v is TaskHold {
+  if (!isRecord(v)) return false
+  return isNonEmptyString(v.task_id)
+    && isNonEmptyString(v.kind)
+    && isIsoTimestamp(v.opened_at)
 }
 
 function isCorrectionHold(v: unknown): v is CorrectionHold {
@@ -278,7 +337,7 @@ function isCorrectionHold(v: unknown): v is CorrectionHold {
   return (v.correction_event_id === null || isNonEmptyString(v.correction_event_id))
     && (v.notice_id === null || isNonEmptyString(v.notice_id))
     && isNonEmptyString(v.reason)
-    && typeof v.people === 'number' && Number.isInteger(v.people) && v.people >= 0
+    && isNonNegativeSafeInt(v.people)
 }
 
 function isRestHold(v: unknown): v is RestHold {
@@ -298,14 +357,29 @@ function isRideBackHold(v: unknown): v is RideBackHold {
     && isNullableIsoTimestamp(v.window_ends_at)
 }
 
+function isAggregateCapHoldRow(v: unknown): v is AggregateCapHoldRow {
+  if (!isRecord(v)) return false
+  return isNonEmptyString(v.notice_id)
+    && isNonNegativeSafeInt(v.audience_idx)
+    && isNonEmptyString(v.state)
+    && (v.held_at === undefined || isNullableIsoTimestamp(v.held_at))
+    && isOptionalNullableNonNegativeSafeInt(v.cap)
+    && isOptionalNullableNonNegativeSafeInt(v.combined_count)
+    && isOptionalNullableNonNegativeSafeInt(v.window_seconds)
+}
+
 function isValidCardHolds(got: unknown): got is CardHolds {
   if (!isRecord(got)) return false
-  return typeof got.overlay === 'string'
+  return isNonEmptyString(got.card_id)
+    && isNonEmptyString(got.overlay)
     && Array.isArray(got.live_overlays)
-    && got.live_overlays.every((x) => typeof x === 'string')
+    && got.live_overlays.every(isNonEmptyString)
     && Array.isArray(got.unserved)
+    && got.unserved.every(isAudienceHold)
     && Array.isArray(got.in_flight)
+    && got.in_flight.every(isNoticeHold)
     && Array.isArray(got.open_tasks)
+    && got.open_tasks.every(isTaskHold)
     && Array.isArray(got.correction_holds)
     && got.correction_holds.every(isCorrectionHold)
     && Array.isArray(got.rest_holds)
@@ -314,7 +388,8 @@ function isValidCardHolds(got: unknown): got is CardHolds {
       || (Array.isArray(got.ride_back) && got.ride_back.every(isRideBackHold)))
     && (got.alarm_waiting === undefined || typeof got.alarm_waiting === 'boolean')
     && (got.aggregate_cap_holds === undefined
-      || Array.isArray(got.aggregate_cap_holds))
+      || (Array.isArray(got.aggregate_cap_holds)
+        && got.aggregate_cap_holds.every(isAggregateCapHoldRow)))
 }
 
 // DRAFT — not seated (Founder Ruling F5): routine confirmation labels for
@@ -786,7 +861,7 @@ function HoldToSign(
         className={`fill signhold${phase === 'holding' ? ' holding' : ''}${phase === 'draining' ? ' draining' : ''}`}
         data-hold-state={phase}
         data-refusal-status={phase === 'refused' && refusalSignal?.status ? String(refusalSignal.status) : undefined}
-        disabled={!ready || busy}
+        disabled={!ready}
         aria-describedby={weightId}
         aria-labelledby={named ? `${named.name} ${named.act}` : undefined}
         // POINTER-HOLD OR SPACE-HOLD (§7.5) PLUS ISSUE 961 TWO SEPARATE
@@ -811,7 +886,7 @@ function HoldToSign(
           if (holdSource.current === 'pointer' && activePointerId.current !== null && ev.pointerId !== activePointerId.current) {
             return
           }
-          cancelHold()
+          cancelWithDrain(true)
         }}
         onPointerCancel={(ev) => {
           if (!matchesPointer(ev.pointerId)) return
@@ -840,11 +915,10 @@ function HoldToSign(
           }
           if (
             ev.key === ' '
-            && !ev.repeat
             && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey
           ) {
             ev.preventDefault()
-            start('key', null)
+            if (!ev.repeat) start('key', null)
           }
         }}
         onKeyUp={(ev) => {
@@ -1045,7 +1119,7 @@ function ReleaseAct(
       />
       <HoldActionSafety.Provider value={{
         sending,
-        draftKey: `${url}\u0000${reason}`,
+        draftKey: `${seat.handle}\u0000${url}\u0000${reason}`,
         refusalSignal,
         hasRefusal: refused !== null,
       }}>
@@ -1761,7 +1835,7 @@ export function Holds(
     && data.open_tasks.length === 0
     && data.rest_holds.length === 0
     && data.correction_holds.length === 0
-    && rideBackHolds.length === 0
+    && (!data.ride_back || data.ride_back.length === 0)
     && data.alarm_waiting !== true
     && capHolds.length === 0
 
@@ -1912,8 +1986,8 @@ export function Holds(
             {`${rideBackHolds.length} ride-back hold`
               + `${rideBackHolds.length === 1 ? '' : 's'}`}
           </div>
-          {rideBackHolds.map((rb) => (
-            <RideBackHoldRow key={rb.ask_id} rb={rb} />
+          {rideBackHolds.map((rb, idx) => (
+            <RideBackHoldRow key={`${rb.ask_id}:${idx}`} rb={rb} />
           ))}
         </div>
       )}

@@ -426,6 +426,30 @@ describe('Part 1 — all 4 previously silent hold classes render explicit, hones
     ['alarm_waiting string "true"', { alarm_waiting: 'true' }],
     ['alarm_waiting numeric 1', { alarm_waiting: 1 }],
     ['alarm_waiting null', { alarm_waiting: null }],
+    // P0-3: top-level card_id and element-level validators for incumbent hold lists
+    ['missing card_id', { card_id: undefined }],
+    ['blank card_id', { card_id: '' }],
+    ['card_id zero-width space only', { card_id: '\u200b' }],
+    ['unserved null element', { unserved: [null] }],
+    ['unserved negative audience_idx', { unserved: [{ audience_idx: -1, status: 'unserved' }] }],
+    ['in_flight null element', { in_flight: [null] }],
+    ['in_flight missing state', { in_flight: [{ notice_id: NOTICE_1, audience_idx: 0 }] }],
+    ['open_tasks null element', { open_tasks: [null] }],
+    ['open_tasks rollover opened_at', { open_tasks: [{ task_id: TASK_1, kind: 'waiting_card', opened_at: '2026-02-31T00:00:00Z' }] }],
+    ['aggregate_cap_holds null element', { aggregate_cap_holds: [null] }],
+    ['aggregate_cap_holds invalid held_at', { aggregate_cap_holds: [{ notice_id: NOTICE_1, audience_idx: 0, state: 'approved', held_at: 'bad 1', cap: 150, combined_count: 160, window_seconds: 86400 }] }],
+    ['aggregate_cap_holds non-integer cap', { aggregate_cap_holds: [{ notice_id: NOTICE_1, audience_idx: 0, state: 'approved', held_at: null, cap: 1.5, combined_count: 160, window_seconds: 86400 }] }],
+    // P1-2: invisible glyph strings and unsafe integer people counts
+    ['correction_hold zero-width space reason', { correction_holds: [{ correction_event_id: null, notice_id: null, reason: '\u200b', people: 1 }] }],
+    ['correction_hold braille blank reason', { correction_holds: [{ correction_event_id: null, notice_id: null, reason: '\u2800', people: 1 }] }],
+    ['correction_hold unsafe integer people 1e25', { correction_holds: [{ correction_event_id: null, notice_id: null, reason: 'last_inch_open', people: 1e25 }] }],
+    ['rest_hold zero-width space state', { rest_holds: [{ notice_id: NOTICE_1, state: '\u200b', reason: 'recall_in_flight' }] }],
+    // P1-3: strict RFC-3339 timestamps with explicit timezone and calendar check
+    ['ride_back numeric string timestamp "1"', { ride_back: [{ ask_id: ASK_1, state: 'sent', answer: null, why: null, unsent_until: null, window_ends_at: '1' }] }],
+    ['ride_back loose Date.parse timestamp "bad 1"', { ride_back: [{ ask_id: ASK_1, state: 'sent', answer: null, why: null, unsent_until: 'bad 1', window_ends_at: null }] }],
+    ['ride_back rollover calendar date 2026-02-31T00:00:00Z', { ride_back: [{ ask_id: ASK_1, state: 'sent', answer: null, why: null, unsent_until: null, window_ends_at: '2026-02-31T00:00:00Z' }] }],
+    ['ride_back timezone-naive ISO timestamp', { ride_back: [{ ask_id: ASK_1, state: 'sent', answer: null, why: null, unsent_until: '2026-12-22T08:15:00', window_ends_at: null }] }],
+    ['ride_back out-of-range timezone offset', { ride_back: [{ ask_id: ASK_1, state: 'sent', answer: null, why: null, unsent_until: '2026-12-22T08:15:00+25:00', window_ends_at: null }] }],
   ])('fails closed to amber admission on malformed payload: %s', async (_label, badPatch) => {
     const { container } = await mountRead(clearHolds(badPatch))
     const refused = container.querySelector('.escrefused[role="status"]')
@@ -865,5 +889,118 @@ describe('Part 2 — issue 961 "Two separate presses" on ALL 5 hold-to-sign cere
     expect(screen.getByRole('group', { name: /audience 0.*Confirm: discharge the obligation/ })).toBeTruthy()
     expect(repeatedIds(container)).toEqual([])
     await expectWcag22AaClean(container)
+  })
+
+  it('P1-1: prevents default on repeated Space keydown while holding', async () => {
+    const { container, posts } = await mountActs()
+    const inputId = `hold-task-${TASK_1}`
+    typeInReason(container, inputId, 'Escalation owner acknowledged')
+    const btn = holdButtonById(container, inputId)
+
+    vi.useFakeTimers()
+    try {
+      const first = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true, repeat: false })
+      act(() => { btn.dispatchEvent(first) })
+      expect(first.defaultPrevented).toBe(true)
+      expect(btn.getAttribute('data-hold-state')).toBe('holding')
+
+      const repeatEv = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true, repeat: true })
+      act(() => { btn.dispatchEvent(repeatEv) })
+      expect(repeatEv.defaultPrevented).toBe(true)
+      expect(btn.getAttribute('data-hold-state')).toBe('holding')
+      expect(posts).toHaveLength(0)
+
+      fireEvent.keyUp(btn, { key: ' ' })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('P1-4: pointerDown -> pointerLeave -> pointerUp -> click suppresses trailing click and never opens confirmstep', async () => {
+    const { container, posts } = await mountActs()
+    const inputId = `hold-notice-${NOTICE_1}`
+    typeInReason(container, inputId, 'Resolved via campus alert board')
+    const btn = holdButtonById(container, inputId)
+
+    fireEvent.pointerDown(btn, { button: 0, pointerId: 11 })
+    expect(btn.getAttribute('data-hold-state')).toBe('holding')
+
+    fireEvent.pointerLeave(btn, { pointerId: 11 })
+    expect(btn.getAttribute('data-hold-state')).toBe('draining')
+
+    fireEvent.pointerUp(btn, { pointerId: 11 })
+    fireEvent.click(btn)
+
+    expect(btn.closest('.actrow')!.querySelector('.confirmstep')).toBeNull()
+    expect(posts).toHaveLength(0)
+  })
+
+  it('P1-5: direct seatA -> seatB switch closes open confirmstep and cancels active hold timer even when reason text stays identical', async () => {
+    const SEAT_B: Seat = { handle: 'provost-chen', display_name: 'Provost Chen' }
+    const posts: RecordedPost[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST') {
+        const parsed = init.body ? JSON.parse(String(init.body)) : null
+        posts.push({ url, body: parsed })
+        return jsonResponse({})
+      }
+      return jsonResponse(allFiveActsHolds())
+    })
+    const { container, rerender } = render(
+      <SeatMemoryScope>
+        <main className="console"><Holds cardId={CARD} seat={SEAT} /></main>
+      </SeatMemoryScope>,
+    )
+    await waitFor(() => expect(container.querySelector('.card.esccard')).toBeTruthy())
+
+    const inputId = `hold-aud-${CARD}-0`
+    typeInReason(container, inputId, 'Building confirmed empty')
+    const btn = holdButtonById(container, inputId)
+
+    // Case A: open confirmstep under seatA, then switch directly to seatB
+    fireEvent.keyDown(btn, { key: 'Enter' })
+    expect(btn.closest('.actrow')!.querySelector('.confirmstep')).toBeTruthy()
+
+    rerender(
+      <SeatMemoryScope>
+        <main className="console"><Holds cardId={CARD} seat={SEAT_B} /></main>
+      </SeatMemoryScope>,
+    )
+    expect(btn.closest('.actrow')!.querySelector('.confirmstep')).toBeNull()
+
+    // Case B: start hold timer under seatB, then switch directly back to seatA before HOLD_MS
+    vi.useFakeTimers()
+    try {
+      fireEvent.pointerDown(btn, { button: 0, pointerId: 12 })
+      expect(btn.getAttribute('data-hold-state')).toBe('holding')
+
+      rerender(
+        <SeatMemoryScope>
+          <main className="console"><Holds cardId={CARD} seat={SEAT} /></main>
+        </SeatMemoryScope>,
+      )
+      await act(async () => {
+        vi.advanceTimersByTime(HOLD_MS + 100)
+        await flushMicrotasks()
+      })
+      expect(posts).toHaveLength(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('P2-1: duplicate ask_id entries in ride_back render without React duplicate-key errors', async () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const duplicateRideBack: RideBackHold[] = [
+      { ask_id: ASK_1, state: 'sent', answer: null, why: null, unsent_until: null, window_ends_at: null },
+      { ask_id: ASK_1, state: 'answered', answer: 'no', why: 'still_open', unsent_until: null, window_ends_at: null },
+    ]
+    const { container } = await mountRead(clearHolds({ ride_back: duplicateRideBack }))
+    expect(container.querySelectorAll('.card.esccard .esc')).toHaveLength(2)
+    const keyErrors = errSpy.mock.calls.filter((args) =>
+      args.some((a) => typeof a === 'string' && a.includes('same key')),
+    )
+    expect(keyErrors).toEqual([])
   })
 })
