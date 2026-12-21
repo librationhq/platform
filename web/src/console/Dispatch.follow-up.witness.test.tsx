@@ -12,8 +12,12 @@
  *         or adds to that text, and no attribute says a seat was told,
  *         paged or acknowledged: kills an aria-label on the kicker.
  *    (G3) the escalations list, handed rows carrying the holder fields the
- *         server half serves, renders exactly as without them: the deleted
- *         split witness's escalations half, still true on the head.
+ *         server half serves, surfaces holder ownership honestly without
+ *         refusing the read, without conflating `notice_owner_ref` with
+ *         `held_by`, and without fabricating an unheld claim when legacy
+ *         fixtures omit the holding fields (updated from PR 1136's pre-UI
+ *         parity check when Wave AF surfaced holder / `ack_due` on
+ *         `Escalations.tsx`).
  *  Fictional handles and ids only. The clock is fixed.
  */
 import { cleanup, render, waitFor } from '@testing-library/react'
@@ -119,7 +123,7 @@ describe('(G2) what a screen reader is told of each row is its text', () => {
   })
 })
 
-describe('(G3) the escalations list is as on main under the holder fields',
+describe('(G3) the escalations list surfaces the served holder fields honestly',
   () => {
     const row: Escalation = {
       task_id: SERVED.held.task_id, member_ref: 'esc-plain',
@@ -146,19 +150,43 @@ describe('(G3) the escalations list is as on main under the holder fields',
       const view = render(<main className="console">{surface}</main>)
       await waitFor(() =>
         expect(view.container.querySelector('.esccard')).toBeTruthy())
+      const holderText = view.container.querySelector('.escholder')?.textContent ?? null
       const html = view.container.innerHTML
       view.unmount()
-      return html
+      return { html, holderText }
     }
-    for (const [name, holder] of Object.entries(holders)) {
-      it(`${name}: the same markup as without the fields`, async () => {
-        const asOnMain = await settled(
-          <Escalations seat={HOLDER} />, { escalations: [row] })
-        const served = await settled(
-          <Escalations seat={HOLDER} />,
-          { escalations: [{ ...row, ...holder }] })
-        expect(served).toBe(asOnMain)
-        expect(served).not.toContain('escrefused')
-      })
-    }
+    it('omits holder badge when legacy rows omit holding fields', async () => {
+      const legacy = await settled(
+        <Escalations seat={HOLDER} />, { escalations: [row] })
+      expect(legacy.html).not.toContain('escrefused')
+      expect(legacy.holderText).toBeNull()
+    })
+    it('held by a seat: names this seat, basis, held age, and overdue ack without claiming told', async () => {
+      const { html, holderText } = await settled(
+        <Escalations seat={HOLDER} />,
+        { escalations: [{ ...row, ...holders['held by a seat'] }] })
+      expect(html).not.toContain('escrefused')
+      expect(holderText).toContain(`follow-up held by you · ${HOLDER.handle}`)
+      expect(holderText).toContain('basis on_call_contact')
+      expect(holderText).toContain('held 20m')
+      expect(holderText).toContain('ack overdue by 15m')
+      expect(holderText).not.toMatch(/\b(told|paged|notified|acknowledged|alerted)\b/i)
+    })
+    it('no holding: states nobody holds this follow-up now and never falls back to notice_owner_ref', async () => {
+      const { html, holderText } = await settled(
+        <Escalations seat={HOLDER} />,
+        { escalations: [{ ...row, ...holders['no holding'] }] })
+      expect(html).not.toContain('escrefused')
+      expect(holderText).toBe('nobody holds this follow-up now')
+      expect(holderText).not.toContain('ops-lead')
+    })
+    it('its holder left: states nobody holds this follow-up now alongside ack_due, never notice_owner_ref', async () => {
+      const { html, holderText } = await settled(
+        <Escalations seat={HOLDER} />,
+        { escalations: [{ ...row, ...holders['its holder left'] }] })
+      expect(html).not.toContain('escrefused')
+      expect(holderText).toContain('nobody holds this follow-up now')
+      expect(holderText).toContain('ack overdue by 15m')
+      expect(holderText).not.toContain('ops-lead')
+    })
   })
