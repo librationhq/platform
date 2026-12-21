@@ -465,6 +465,7 @@ class NoticeApproval493And636Test(unittest.TestCase):
         with (
             mock.patch.dict(os.environ, {"SPINE_TENANT_ID": _T1}),
             mock.patch.object(console_api, "_conn", side_effect=_fake_conn),
+            mock.patch.object(console_api, "_shield_conn", side_effect=_fake_conn),
             mock.patch("packages.spine.notify.compose.render_body", side_effect=render),
             mock.patch("packages.spine.console.notice_read.render_body", side_effect=render),
             mock.patch.dict(
