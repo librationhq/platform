@@ -2368,6 +2368,134 @@ function panelArming(filename, text) {
       if (!defaultHasNetwork) fileLocalContexts.add(sym)
     }
   }
+  // Track transitive aliases of file-local contexts (`const SafetyAlias = Ctx`)
+  // and top-level custom hooks wrapping `useContext(...)` (`function useSafety()
+  // { return useContext(Ctx) }`, `const useDraftKey = () => useContext(Ctx).draftKey`)
+  // so consumer reason-tainting and `compReadsCtx` cannot be evaded (`[R9 P1-1]`).
+  const contextAliasToRoot = new Map()
+  for (const sym of fileLocalContexts) contextAliasToRoot.set(sym, sym)
+  let ctxAliasChanged = true
+  while (ctxAliasChanged) {
+    ctxAliasChanged = false
+    for (const stmt of source.statements) {
+      if (!ts.isVariableStatement(stmt)) continue
+      for (const decl of stmt.declarationList.declarations) {
+        if (!ts.isIdentifier(decl.name) || !decl.initializer) continue
+        const sym = symbolAt(decl.name)
+        const init = unwrapExpr(decl.initializer)
+        if (!sym || !init || !ts.isIdentifier(init)) continue
+        const root = contextAliasToRoot.get(refSymbol(init))
+        if (root && !contextAliasToRoot.has(sym)) {
+          contextAliasToRoot.set(sym, root)
+          ctxAliasChanged = true
+        }
+      }
+    }
+  }
+  const topContextHookCandidates = []
+  for (const stmt of source.statements) {
+    if (ts.isFunctionDeclaration(stmt) && stmt.name && stmt.body) {
+      const sym = symbolAt(stmt.name)
+      if (sym) topContextHookCandidates.push({ sym, fn: stmt })
+    } else if (ts.isVariableStatement(stmt)) {
+      for (const decl of stmt.declarationList.declarations) {
+        if (!ts.isIdentifier(decl.name) || !decl.initializer) continue
+        const sym = symbolAt(decl.name)
+        const init = unwrapExpr(decl.initializer)
+        if (sym && init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) && init.body) {
+          topContextHookCandidates.push({ sym, fn: init })
+        }
+      }
+    }
+  }
+  function collectLocalContextAliases(bodyNode) {
+    const map = new Map(contextAliasToRoot)
+    let changed = true
+    while (changed) {
+      changed = false
+      visitValue(bodyNode, d => {
+        if (ts.isVariableDeclaration(d) && ts.isIdentifier(d.name) && d.initializer) {
+          const s = symbolAt(d.name)
+          const u = unwrapExpr(d.initializer)
+          if (s && u && ts.isIdentifier(u)) {
+            const r = map.get(refSymbol(u))
+            if (r && !map.has(s)) { map.set(s, r); changed = true }
+          }
+        }
+      }, false)
+    }
+    return map
+  }
+  const contextHookToCtxs = new Map()
+  let ctxHookChanged = true
+  while (ctxHookChanged) {
+    ctxHookChanged = false
+    for (const { sym, fn } of topContextHookCandidates) {
+      const localMap = collectLocalContextAliases(fn.body)
+      const foundCtxs = new Set()
+      let opaque = false
+      visitValue(fn.body, sub => {
+        if (!ts.isCallExpression(sub) || sub.questionDotToken) return
+        const c = unwrapExpr(sub.expression)
+        if (!c) return
+        if (isReactImport(c, symbolAt, 'useContext') && sub.arguments.length >= 1) {
+          const a0 = unwrapExpr(sub.arguments[0])
+          const r = a0 && ts.isIdentifier(a0) ? localMap.get(refSymbol(a0)) : null
+          if (r) foundCtxs.add(r)
+          else opaque = true
+        } else if (ts.isIdentifier(c)) {
+          const info = contextHookToCtxs.get(refSymbol(c))
+          if (info) {
+            for (const x of info.ctxs) foundCtxs.add(x)
+            if (info.opaque) opaque = true
+          }
+        }
+      }, false)
+      if (foundCtxs.size === 0 && !opaque) continue
+      // Direct pass-through only if body is solely `return useContext(Ctx)` or `=> useContext(Ctx)`.
+      let singleRet = null
+      if (!ts.isBlock(fn.body)) {
+        singleRet = unwrapExpr(fn.body)
+      } else if (fn.body.statements.length === 1 && ts.isReturnStatement(fn.body.statements[0])
+          && fn.body.statements[0].expression) {
+        singleRet = unwrapExpr(fn.body.statements[0].expression)
+      }
+      let directPassThrough = false
+      if (!opaque && singleRet && ts.isCallExpression(singleRet) && !singleRet.questionDotToken) {
+        const sc = unwrapExpr(singleRet.expression)
+        if (sc && isReactImport(sc, symbolAt, 'useContext') && singleRet.arguments.length >= 1) {
+          const a0 = unwrapExpr(singleRet.arguments[0])
+          if (a0 && ts.isIdentifier(a0) && localMap.has(refSymbol(a0))) directPassThrough = true
+        } else if (sc && ts.isIdentifier(sc) && contextHookToCtxs.get(refSymbol(sc))?.directPassThrough) {
+          directPassThrough = true
+        }
+      }
+      const prev = contextHookToCtxs.get(sym)
+      const prevSize = prev ? prev.ctxs.size : -1
+      const prevOpaque = prev ? prev.opaque : false
+      const prevDirect = prev ? prev.directPassThrough : false
+      if (!prev || foundCtxs.size !== prevSize || opaque !== prevOpaque || directPassThrough !== prevDirect) {
+        contextHookToCtxs.set(sym, { ctxs: foundCtxs, opaque, directPassThrough })
+        ctxHookChanged = true
+      }
+    }
+  }
+  function readContextsForCall(callNode, localAliasMap) {
+    if (!callNode || !ts.isCallExpression(callNode) || callNode.questionDotToken) return null
+    const c = unwrapExpr(callNode.expression)
+    if (!c) return null
+    if (isReactImport(c, symbolAt, 'useContext') && callNode.arguments.length >= 1) {
+      const a0 = unwrapExpr(callNode.arguments[0])
+      const r = a0 && ts.isIdentifier(a0) ? localAliasMap.get(refSymbol(a0)) : null
+      if (r) return { ctxs: [r], opaque: false, directPassThrough: true }
+      return { ctxs: [], opaque: true, directPassThrough: false }
+    }
+    if (ts.isIdentifier(c)) {
+      const info = contextHookToCtxs.get(refSymbol(c))
+      if (info) return { ctxs: [...info.ctxs], opaque: info.opaque, directPassThrough: info.directPassThrough }
+    }
+    return null
+  }
   const predicate = node => ts.isIdentifier(node)
     && namedImport(node, symbolAt, './reason', 'hasVisibleCharacter')
 
@@ -2969,7 +3097,9 @@ function panelArming(filename, text) {
           || !isReactImport(unwrapExpr(init.expression), symbolAt, 'useRef')) return
       const initArg = init.arguments[0] ? unwrapExpr(init.arguments[0]) : null
       if (!ts.isIdentifier(decl.name)) {
-        allRefDecls.push({ sym: null, name: decl.name.getText().slice(0, 40), initArg, destructured: true })
+        const boundSyms = new Set()
+        collectBindingSymbols(decl.name, boundSyms, symbolAt)
+        allRefDecls.push({ sym: null, boundSyms, name: decl.name.getText().slice(0, 40), initArg, destructured: true })
         return
       }
       const sym = symbolAt(decl.name)
@@ -3565,17 +3695,31 @@ function panelArming(filename, text) {
         if (restHasReason) reasonTainted.add(restPropsSymbol)
       }
     }
-    // Taint bindings read from file-local `useContext(Ctx)` whose enclosing
-    // `<Ctx.Provider value={...}>` carries a reason-derived field (`[P1-1]`).
+    // Taint bindings read from file-local `useContext(Ctx)` (directly, via
+    // context aliases `SafetyAlias`, or via custom hooks `useSafety()` /
+    // `useDraftKey()`) whose enclosing `<Ctx.Provider value={...}>` carries a
+    // reason-derived field (`[P1-1]` / `[R9 P1-1]`).
     if (ctx.reasonContextFields && ctx.reasonContextFields.size > 0) {
+      const localCtxAliases = collectLocalContextAliases(node.body)
       visitValue(node.body, n => {
-        if (!ts.isCallExpression(n) || n.questionDotToken || n.arguments.length < 1) return
-        if (!isReactImport(unwrapExpr(n.expression), symbolAt, 'useContext')) return
-        const arg0 = unwrapExpr(n.arguments[0])
-        if (!arg0 || !ts.isIdentifier(arg0)) return
-        const ctxSym = refSymbol(arg0)
-        if (!ctxSym || !ctx.reasonContextFields.has(ctxSym)) return
-        const taintedFields = ctx.reasonContextFields.get(ctxSym)
+        const read = readContextsForCall(n, localCtxAliases)
+        if (!read) return
+        let taintedFields = null
+        if (read.opaque) {
+          taintedFields = '*'
+        } else {
+          for (const ctxSym of read.ctxs) {
+            if (!ctx.reasonContextFields.has(ctxSym)) continue
+            const tf = ctx.reasonContextFields.get(ctxSym)
+            if (!read.directPassThrough || tf === '*') {
+              taintedFields = '*'
+              break
+            }
+            if (!taintedFields) taintedFields = new Set()
+            for (const f of tf) taintedFields.add(f)
+          }
+        }
+        if (!taintedFields) return
         let cur = n
         while (cur.parent && ts.isParenthesizedExpression(cur.parent)) cur = cur.parent
         const p = cur.parent
@@ -4250,15 +4394,14 @@ function panelArming(filename, text) {
           }
         }
       }
+      // Require an explicit block body (`() => { ref.current = sym }`): a
+      // concise expression body `() => (ref.current = sym)` returns `sym` as a
+      // React cleanup destructor that fires on re-render/unmount (`[R9 P0-1]`).
+      if (!ts.isBlock(cb.body) || cb.body.statements.length === 0) return null
       const exprs = []
-      if (ts.isBlock(cb.body)) {
-        if (cb.body.statements.length === 0) return null
-        for (const s of cb.body.statements) {
-          if (!ts.isExpressionStatement(s)) return null
-          exprs.push(unwrapExpr(s.expression))
-        }
-      } else {
-        exprs.push(unwrapExpr(cb.body))
+      for (const s of cb.body.statements) {
+        if (!ts.isExpressionStatement(s)) return null
+        exprs.push(unwrapExpr(s.expression))
       }
       const syncPairs = []
       for (const expr of exprs) {
@@ -4299,7 +4442,30 @@ function panelArming(filename, text) {
       const { sym: refSym, name: refName, initArg, destructured, isStableConst } = refDecl
       if (destructured || !refSym) {
         const initHolds = Boolean(initArg && (nodeCanCommit(initArg, true) || nodeReadsReason(initArg, true)))
-        if (initHolds) {
+        let mutatedWithCommitOrReason = false
+        if (refDecl.boundSyms && refDecl.boundSyms.size > 0) {
+          const matchesBound = s => Boolean(s && (refDecl.boundSyms.has(s)
+            || [...refDecl.boundSyms].some(b => containerAliasToRoots.get(s)?.has(b))))
+          visitValue(node.body, cur => {
+            if (mutatedWithCommitOrReason) return false
+            if (ts.isBinaryExpression(cur) && isAssignmentOperator(cur.operatorToken.kind)) {
+              const lhs = unwrapExpr(cur.left)
+              if (!lhs || !matchesBound(receiverRootSymbol(lhs, refSymbol))) return
+              if (isTimerScheduleCall(cur.right, refSymbol)) return
+              if (nodeCanCommit(cur.right, true) || nodeReadsReason(cur.right, true)) {
+                mutatedWithCommitOrReason = true; return false
+              }
+            } else if (ts.isCallExpression(cur)) {
+              const mutated = mutatorTargets(cur, arg =>
+                !isTimerScheduleCall(arg, refSymbol)
+                && (nodeCanCommit(arg, true) || nodeReadsReason(arg, true)))
+              if (mutated.some(matchesBound)) {
+                mutatedWithCommitOrReason = true; return false
+              }
+            }
+          }, false)
+        }
+        if (initHolds || mutatedWithCommitOrReason) {
           results.push({
             label: `${prefix}unsynced committing/reason ref '${refName}'`,
             staticGates: [['atom', '<unsynced commit ref>', null]],
@@ -5194,14 +5360,12 @@ function panelArming(filename, text) {
             if (!comp || seen.has(comp)) return false
             seen.add(comp)
             let reads = false
+            const compLocalCtxAliases = collectLocalContextAliases(comp.node.body)
             visitValue(comp.node.body, sub => {
               if (reads) return false
-              if (ts.isCallExpression(sub) && !sub.questionDotToken && sub.arguments.length >= 1
-                  && isReactImport(unwrapExpr(sub.expression), symbolAt, 'useContext')) {
-                const a0 = unwrapExpr(sub.arguments[0])
-                if (a0 && ts.isIdentifier(a0) && childReasonContextFields.has(refSymbol(a0))) {
-                  reads = true; return false
-                }
+              const ctxRead = readContextsForCall(sub, compLocalCtxAliases)
+              if (ctxRead && (ctxRead.opaque || ctxRead.ctxs.some(c => childReasonContextFields.has(c)))) {
+                reads = true; return false
               }
               if (ts.isJsxOpeningElement(sub) || ts.isJsxSelfClosingElement(sub)) {
                 const s = ts.isIdentifier(sub.tagName) ? symbolAt(sub.tagName) : undefined
@@ -8612,6 +8776,114 @@ class ConsoleGateParser(unittest.TestCase):
                     "Appeals.tsx",
                     (appeals_sync, "  useEffect(() => { onCommitRef.current = onCommit }, [onCommit])\n"),
                 )
+
+    def test_r10_layout_effect_cleanup_destructured_ref_and_context_hook_or_alias_are_refused(self):
+        """R10 local brutal-attacker cures (`[R9 P0-1]`, `[R9 P0-2]`, `[R9 P1-1]`):
+        - `L1`: concise expression-body `useLayoutEffect(() => (ref.current = fn), [fn])`
+          returns `fn` as a React cleanup destructor and must be refused;
+        - `R1a–c`: destructured `useRef` mutable containers (`const { current: box } = useRef({ fn: null })`,
+          `const { current: list } = useRef([])`) mutated with `readmit` must fail closed;
+        - `X10` / `X12`: custom context hooks (`function useSafety() { return useContext(Ctx) }`,
+          `function useDraftKey() { return useContext(Ctx).draftKey }`) and context
+          aliases (`const SafetyAlias = Ctx; useContext(SafetyAlias)`) must still
+          propagate reason taint to consumers."""
+        q_import = "import { useCallback, useEffect, useRef, useState } from 'react'\n"
+        q_act_decl = "function ReadmitAct(\n"
+        q_start = (
+            "  function start() {\n"
+            "    if (!ready || timer.current !== null) return\n"
+            "    setHolding(true)\n"
+            "    timer.current = setTimeout(commit, HOLD_MS)\n"
+            "  }\n"
+        )
+        q_btn_end = '          <span className="holdring" data-safety-motion aria-hidden="true" />\n        </button>\n'
+
+        # [R9 P0-1] L1: concise expression-body useLayoutEffect returns fn as React cleanup destructor.
+        appeals_import = "import { useCallback, useContext, useEffect, useId, useRef, useState } from 'react'\n"
+        appeals_sync = "  onCommitRef.current = onCommit\n"
+        with self.subTest("L1: concise expression-body useLayoutEffect(() => (onCommitRef.current = onCommit), [onCommit]) refused"):
+            with self.assertRaises((AssertionError, ValueError)):
+                self.check_single_panel_edits(
+                    "Appeals.tsx",
+                    (appeals_import, "import { useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'\n"),
+                    (appeals_sync, "  useLayoutEffect(() => (onCommitRef.current = onCommit), [onCommit])\n"),
+                )
+
+        # [R9 P0-2] R1a–c: destructured useRef mutable container sticky stale closures.
+        r1_cases = {
+            "R1a: destructured useRef({ fn: null }) sticky box.fn = readmit": (
+                (q_start,
+                 "  const { current: box } = useRef<{ fn: (() => Promise<void>) | null }>({ fn: null })\n"
+                 "  if (!box.fn) box.fn = readmit\n" + q_start),
+                ("    await once(readmit)\n", "    await once(box.fn ?? readmit)\n"),
+            ),
+            "R1b: destructured useRef([]) sticky list[0] = readmit": (
+                (q_start,
+                 "  const { current: list } = useRef<(() => Promise<void>)[]>([])\n"
+                 "  if (list.length === 0) list[0] = readmit\n" + q_start),
+                ("    await once(readmit)\n", "    await once(list[0] ?? readmit)\n"),
+            ),
+            "R1c: destructured useRef([]) sticky list.push(readmit) inside commit()": (
+                (q_start, "  const { current: list } = useRef<(() => Promise<void>)[]>([])\n" + q_start),
+                ("    await once(readmit)\n",
+                 "    if (list.length === 0) list.push(readmit)\n"
+                 "    await once(list[0])\n"),
+            ),
+        }
+        for name, edits in r1_cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+        # [R9 P1-1] X10 & X12: custom context hook & context alias reason tainting.
+        # In each case, a consumer reads reason-tainted `draftKey` through a
+        # custom hook or context alias and passes it to an ungated prop callback
+        # (or stores it in an unsynced non-equality ref `useRef(draftKey)`).
+        ctx_cases = {
+            "X10a: custom hook useSafety() returning useContext(DraftCtx) must taint consumer": (
+                (q_import, "import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'\n"),
+                (q_act_decl,
+                 "const DraftCtx = createContext<{ draftKey: string }>({ draftKey: '' })\n"
+                 "function useSafety() { return useContext(DraftCtx) }\n"
+                 "function HookLeak({ send }: { send: (r: string) => void }) {\n"
+                 "  const { draftKey } = useSafety()\n"
+                 "  return <button type=\"button\" onClick={() => send(draftKey)}>Go</button>\n"
+                 "}\n\n" + q_act_decl),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <DraftCtx.Provider value={{ draftKey: reason }}><HookLeak send={(r) => { void r }} /></DraftCtx.Provider>\n"),
+            ),
+            "X10b: projecting custom hook useDraftKey() returning useContext(DraftCtx).draftKey must taint consumer": (
+                (q_import, "import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'\n"),
+                (q_act_decl,
+                 "const DraftCtx = createContext<{ draftKey: string }>({ draftKey: '' })\n"
+                 "const useDraftKey = () => useContext(DraftCtx).draftKey\n"
+                 "function HookLeak({ send }: { send: (r: string) => void }) {\n"
+                 "  const d = useDraftKey()\n"
+                 "  return <button type=\"button\" onClick={() => send(d)}>Go</button>\n"
+                 "}\n\n" + q_act_decl),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <DraftCtx.Provider value={{ draftKey: reason }}><HookLeak send={(r) => { void r }} /></DraftCtx.Provider>\n"),
+            ),
+            "X12: context alias const SafetyAlias = DraftCtx; useContext(SafetyAlias) must taint consumer": (
+                (q_import, "import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'\n"),
+                (q_act_decl,
+                 "const DraftCtx = createContext<{ draftKey: string }>({ draftKey: '' })\n"
+                 "const SafetyAlias = DraftCtx\n"
+                 "function AliasLeak({ send }: { send: (r: string) => void }) {\n"
+                 "  const { draftKey } = useContext(SafetyAlias)\n"
+                 "  return <button type=\"button\" onClick={() => send(draftKey)}>Go</button>\n"
+                 "}\n\n" + q_act_decl),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <DraftCtx.Provider value={{ draftKey: reason }}><AliasLeak send={(r) => { void r }} /></DraftCtx.Provider>\n"),
+            ),
+        }
+        for name, edits in ctx_cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
 
 
 class Acts(unittest.TestCase):
