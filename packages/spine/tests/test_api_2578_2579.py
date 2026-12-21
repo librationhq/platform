@@ -154,15 +154,29 @@ def _clean_env(**overrides: str):
 
 @contextmanager
 def _with_operator(target_app: FastAPI):
-    prev = target_app.dependency_overrides.get(session.require_operator)
+    prev_op = target_app.dependency_overrides.get(session.require_operator)
+    prev_handoff = target_app.dependency_overrides.get(
+        console_api._require_non_shield_handoff_operator
+    )
     target_app.dependency_overrides[session.require_operator] = lambda: FICTIONAL_OPERATOR
+    target_app.dependency_overrides[
+        console_api._require_non_shield_handoff_operator
+    ] = lambda: FICTIONAL_OPERATOR
     try:
         yield
     finally:
-        if prev is None:
+        if prev_op is None:
             target_app.dependency_overrides.pop(session.require_operator, None)
         else:
-            target_app.dependency_overrides[session.require_operator] = prev
+            target_app.dependency_overrides[session.require_operator] = prev_op
+        if prev_handoff is None:
+            target_app.dependency_overrides.pop(
+                console_api._require_non_shield_handoff_operator, None
+            )
+        else:
+            target_app.dependency_overrides[
+                console_api._require_non_shield_handoff_operator
+            ] = prev_handoff
 
 
 class _FakeCursor:
