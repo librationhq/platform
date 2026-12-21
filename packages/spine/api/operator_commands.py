@@ -21,7 +21,7 @@ from __future__ import annotations
 from typing import Callable
 
 import psycopg
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header
 from fastapi.responses import JSONResponse
 
 from packages.spine.api.session import WitnessedOperator, _conn, require_operator
@@ -43,12 +43,23 @@ REFUSAL_CONCURRENT = (
     "before checking its outcome or retrying."
 )
 REFUSAL_UNAVAILABLE = "This command outcome is unavailable."
+REFUSAL_TENANCY_CONTEXT = "The session tenant context could not be verified."
 REFUSAL_UNKNOWN = (
     "The command outcome could not be confirmed. Check the command id before "
     "retrying."
 )
 
 router = APIRouter(prefix="/api/console/commands", tags=["console-commands"])
+
+
+def _is_transient_db_cause(exc: BaseException) -> bool:
+    """True when `assert_session_tenant()` wrapped a transient psycopg outage
+    rather than a malformed `app.tenant_id` UUID (`InvalidTextRepresentation`)."""
+    cause = exc.__cause__
+    return (
+        isinstance(cause, psycopg.Error)
+        and not isinstance(cause, psycopg.errors.InvalidTextRepresentation)
+    )
 
 
 def _canonical_json(obj):
@@ -117,7 +128,9 @@ def execute_with_command_id(
                 format_refusal=format_refusal,
             )
     except TenancyContextError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from None
+        if _is_transient_db_cause(exc):
+            return _reply(503, {"detail": REFUSAL_UNKNOWN})
+        return _reply(409, {"detail": REFUSAL_TENANCY_CONTEXT})
     except operator_commands.BindingConflict:
         return _reply(409, {"detail": REFUSAL_BINDING_CONFLICT})
     except operator_commands.ConcurrentCommand:
@@ -166,7 +179,9 @@ def known_outcome(
     except operator_commands.Unavailable:
         return _reply(404, {"detail": REFUSAL_UNAVAILABLE})
     except TenancyContextError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from None
+        if _is_transient_db_cause(exc):
+            return _reply(503, {"detail": REFUSAL_UNKNOWN})
+        return _reply(409, {"detail": REFUSAL_TENANCY_CONTEXT})
     except psycopg.Error:
         return _reply(503, {"detail": REFUSAL_UNKNOWN})
     return _reply(200, {

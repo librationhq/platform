@@ -22,11 +22,14 @@ from hashlib import sha256
 import json
 import re
 from typing import Callable, Literal
-import unicodedata
 from uuid import RFC_4122, UUID
 
 import psycopg
 
+from packages.spine.console.ledger import (
+    _check_implicated_claims,
+    _collect_caller_claims,
+)
 from packages.spine.tenancy import TenancyContextError, assert_session_tenant
 
 
@@ -121,47 +124,6 @@ def request_fingerprint(operation: str, target: dict, body: dict) -> bytes:
     return sha256(canonical).digest()
 
 
-def _is_ignorable_edge(ch: str) -> bool:
-    return ch.isspace() or unicodedata.category(ch) in ("Cf", "Zs", "Cc")
-
-
-def _strip_format_and_edges(value: str) -> str:
-    """NFKC-normalize, strip Unicode format chars (Cf), and trim edge
-    whitespace/control/Zs."""
-    normalized = unicodedata.normalize("NFKC", value)
-    no_cf = "".join(ch for ch in normalized if unicodedata.category(ch) != "Cf")
-    start = 0
-    end = len(no_cf)
-    while start < end and _is_ignorable_edge(no_cf[start]):
-        start += 1
-    while end > start and _is_ignorable_edge(no_cf[end - 1]):
-        end -= 1
-    return no_cf[start:end]
-
-
-def _normalize_ref_handle(value: str) -> str:
-    return _strip_format_and_edges(value).casefold()
-
-
-def _parse_ref_uuid(value: str) -> UUID | None:
-    cleaned = _strip_format_and_edges(value).casefold()
-    while True:
-        prev = cleaned
-        if cleaned.startswith("{") and cleaned.endswith("}"):
-            cleaned = _strip_format_and_edges(cleaned[1:-1]).casefold()
-        for prefix in ("urn:uuid:", "uuid:"):
-            if cleaned.startswith(prefix):
-                cleaned = _strip_format_and_edges(cleaned[len(prefix):]).casefold()
-        if cleaned == prev:
-            break
-    if not cleaned:
-        return None
-    try:
-        return UUID(cleaned)
-    except (ValueError, AttributeError, TypeError):
-        return None
-
-
 def _canonical_operator_id(operator_id: str | UUID) -> str:
     try:
         return str(UUID(str(operator_id)))
@@ -174,20 +136,6 @@ def _try_canonical_tenant_id(tenant_id: str | UUID) -> str:
         return str(UUID(str(tenant_id).strip()))
     except (ValueError, AttributeError, TypeError):
         return str(tenant_id)
-
-
-def _ref_implicates_operator(
-    ref: str, *, normalized_handle: str, operator_uuid: UUID | None,
-) -> bool:
-    if not isinstance(ref, str):
-        return False
-    if normalized_handle and _normalize_ref_handle(ref) == normalized_handle:
-        return True
-    if operator_uuid is not None:
-        parsed = _parse_ref_uuid(ref)
-        if parsed is not None and parsed == operator_uuid:
-            return True
-    return False
 
 
 def _prepare(
@@ -282,15 +230,18 @@ def _visible_card(
         raise Unavailable
     implicated_refs, elevated = row
     if elevated and implicated_refs:
-        normalized_handle = _normalize_ref_handle(handle)
-        operator_uuid = _parse_ref_uuid(str(operator_id))
-        for ref in implicated_refs:
-            if ref is not None and _ref_implicates_operator(
-                ref,
-                normalized_handle=normalized_handle,
-                operator_uuid=operator_uuid,
-            ):
-                raise Unavailable
+        caller_parts, has_unparseable = _collect_caller_claims(
+            handle, operator_id, (),
+        )
+        try:
+            _check_implicated_claims(
+                caller_parts=caller_parts,
+                has_unparseable_caller=has_unparseable,
+                implicated_refs=implicated_refs,
+                operators_iter=lambda: [(operator_id, handle)],
+            )
+        except LookupError:
+            raise Unavailable from None
 
 
 def _recorded(
