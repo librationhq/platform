@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 import { CaseRoom } from './CaseRoom'
 import type { CardNotice, DeliveryRung } from './CaseRoom'
+import { DRAFT_MARK, withheldCauseKey, withheldCauseLabel } from './WithheldWhy'
 import evidence from './ProjectionHonesty.test.json'
 
 vi.mock('./Entry', async (importOriginal) => {
@@ -28,28 +29,35 @@ function saysSmsStop(row: DeliveryRung): boolean {
 }
 
 function expectedFateNotes(rows: DeliveryRung[]) {
-  if (rows.length === 0) return [{ style: 'nodeliv', text: emptyLine }]
+  if (rows.length === 0) return [{ style: 'nodeliv', text: emptyLine, nonStopHeld: false }]
   const folded: DeliveryRung[] = []
   for (const row of rows) {
     if (row.honesty !== 'did_not_go') continue
+    const cause = withheldCauseKey(row.state, row.why, saysSmsStop(row))
     const same = folded.find((r) => r.channel === row.channel
       && r.state === row.state
-      && saysSmsStop(r) === saysSmsStop(row))
+      && withheldCauseKey(r.state, r.why, saysSmsStop(r)) === cause)
     if (same) same.count += row.count
     else folded.push({ ...row })
   }
   return folded.map((row) => {
     const channel = row.channel === 'sms' ? 'SMS' : row.channel
     if (row.state === 'endpoint_suppressed') {
+      const stop = saysSmsStop(row)
+      const reason = stop
+        ? 'they texted STOP — honored ahead of the roster'
+        : `${withheldCauseLabel(row.why, channel)} · ${DRAFT_MARK}`
       return {
         style: 'held',
-        text: `◦ ${row.count} ${channel} · ${saysSmsStop(row) ? 'they texted STOP — honored ahead of the roster' : 'endpoint_suppressed'}`,
+        text: `◦ ${row.count} ${channel} · ${reason}`,
+        nonStopHeld: !stop,
       }
     }
     if (row.state === 'failed') {
       return {
         style: 'gone',
         text: `✕ ${row.count} ${channel} · the carrier failed it — nothing reached them`,
+        nonStopHeld: false,
       }
     }
     throw new Error(`unexpected did_not_go state: ${row.state}`)
@@ -167,13 +175,21 @@ function checkedPanel(panel: Element, rows: DeliveryRung[]) {
   }
 
   // These are the only delivery-dependent lines allowed outside a real Entry.
-  // Verify their entire visible text before removing only that text from comparison.
+  // Verify their entire visible text — and independently verify that no fate
+  // note affirms a read and no non-STOP withheld note claims STOP or texting —
+  // before removing only that text from comparison.
   const notes = [...panel.querySelectorAll('.nodeliv, .fate')]
   const expectedNotes = expectedFateNotes(rows)
   expect(notes).toHaveLength(expectedNotes.length)
-  for (const { style, text } of expectedNotes) {
-    expect(notes.filter((note) => note.classList.contains(style) && renderedText(note) === text))
-      .toHaveLength(1)
+  for (const { style, text, nonStopHeld } of expectedNotes) {
+    const matched = notes.filter((note) => note.classList.contains(style) && renderedText(note) === text)
+    expect(matched).toHaveLength(1)
+    const actual = renderedText(matched[0])
+    expect(affirmsRead(actual), `fate note affirms a human read: ${actual}`).toBe(false)
+    if (nonStopHeld) {
+      expect(actual, `non-STOP withheld note claims STOP: ${actual}`).not.toMatch(/\bstop\b/i)
+      expect(actual, `non-STOP withheld note claims texted: ${actual}`).not.toMatch(/\btexted\b/i)
+    }
   }
   return { entryEvidence, notes }
 }
@@ -327,7 +343,7 @@ it.each(['sms', 'email', 'in_app', 'push', 'voice'])(
   },
 )
 
-it('shows the SMS STOP sentence only for SMS opted_out and keeps other withheld reasons raw without claiming a read', async () => {
+it('shows the SMS STOP sentence only for SMS opted_out and gives other withheld causes distinct non-STOP labels without claiming a read', async () => {
   const empty = await observed([])
   const baseWithheld: DeliveryRung = {
     channel: 'sms',
@@ -337,31 +353,59 @@ it('shows the SMS STOP sentence only for SMS opted_out and keeps other withheld 
     claims_read: false,
   }
   const smsOptOut: DeliveryRung = { ...baseWithheld, count: 1, why: 'opted_out' }
-  const smsNoPhone: DeliveryRung = { ...baseWithheld, count: 2, why: 'no_phone' }
+  const smsNoEndpoint: DeliveryRung = { ...baseWithheld, count: 2, why: 'no_endpoint' }
+  const smsDispatchExpired: DeliveryRung = { ...baseWithheld, count: 4, why: 'notice_dispatch_expired' }
   const smsUnclassified: DeliveryRung = { ...baseWithheld, count: 3, why: 'unclassified' }
+  const smsUnknownWhy: DeliveryRung = { ...baseWithheld, count: 2, why: 'no_phone' }
   const smsNoWhy: DeliveryRung = { ...baseWithheld, count: 1 }
   const smsNullWhy: DeliveryRung = { ...baseWithheld, count: 1, why: null }
   const emailOptOut: DeliveryRung = { ...baseWithheld, channel: 'email', count: 2, why: 'opted_out' }
 
-  expect(await observed([smsOptOut, smsNoPhone, smsUnclassified])).toEqual(empty)
-  expect(await observed([smsNoWhy, smsNullWhy])).toEqual(empty)
-  expect(await observed([emailOptOut])).toEqual(empty)
+  const mixedRows = [smsOptOut, smsNoEndpoint, smsDispatchExpired, smsUnclassified, smsUnknownWhy]
+  expect(await observed(mixedRows, ({ panel }) => {
+    // 1 SMS STOP row + 3 distinct non-STOP rows (no_endpoint, notice_dispatch_expired,
+    // and unclassified with unknown `no_phone` folded in -> count 5).
+    const held = [...panel.querySelectorAll('.fate.held')].map((el) => renderedText(el))
+    expect(held).toHaveLength(4)
+    expect(held.filter((line) => /\bstop\b/i.test(line))).toHaveLength(1)
+    expect(held.filter((line) => !/\bstop\b/i.test(line))).toHaveLength(3)
+    expect(held.some((line) => line.startsWith('◦ 5 SMS · '))).toBe(true)
+  })).toEqual(empty)
+
+  expect(await observed([smsNoWhy, smsNullWhy], ({ panel }) => {
+    const held = [...panel.querySelectorAll('.fate.held')].map((el) => renderedText(el))
+    expect(held).toHaveLength(1)
+    expect(held[0]).toMatch(/^◦ 2 SMS · /)
+    expect(held[0]).not.toMatch(/\bstop\b/i)
+  })).toEqual(empty)
+
+  expect(await observed([emailOptOut], ({ panel }) => {
+    const held = [...panel.querySelectorAll('.fate.held')].map((el) => renderedText(el))
+    expect(held).toHaveLength(1)
+    expect(held[0]).toMatch(/^◦ 2 email · /)
+    expect(held[0]).not.toMatch(/\bstop\b/i)
+    expect(held[0]).not.toMatch(/\btexted\b/i)
+  })).toEqual(empty)
 })
 
-it('rejects non-opted-out suppression falsely claiming the recipient texted STOP', async () => {
-  const withheldNoPhone: DeliveryRung = {
+it('rejects non-opted-out suppression falsely claiming STOP or a human read', async () => {
+  const withheldNoEndpoint: DeliveryRung = {
     channel: 'sms',
     state: 'endpoint_suppressed',
     count: 1,
     honesty: 'did_not_go',
     claims_read: false,
-    why: 'no_phone',
+    why: 'no_endpoint',
   }
-  const card = await readCard({ ...notice, deliveries: [withheldNoPhone] })
+  const card = await readCard({ ...notice, deliveries: [withheldNoEndpoint] })
   try {
-    presentation(card, [withheldNoPhone])
+    presentation(card, [withheldNoEndpoint])
     card.panel.querySelector('.fate.held')!.textContent = '◦ 1 SMS · they texted STOP — honored ahead of the roster'
-    expect(() => presentation(card, [withheldNoPhone])).toThrow()
+    expect(() => presentation(card, [withheldNoEndpoint])).toThrow()
+    const readClaim = `◦ 1 SMS · they texted STOP — confirmed read by recipient · ${DRAFT_MARK}`
+    expect(affirmsRead(readClaim)).toBe(true)
+    card.panel.querySelector('.fate.held')!.textContent = readClaim
+    expect(() => presentation(card, [withheldNoEndpoint])).toThrow()
   } finally {
     card.unmount()
   }
