@@ -61,7 +61,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
 from packages.spine import access
-from packages.spine.api import session
+from packages.spine.api import console_api, session
 from packages.spine.api.console_api import _FLAT_MISS_PAGE
 from packages.spine.api.session import (
     WitnessedOperator, _conn, require_operator, storable_text)
@@ -255,12 +255,27 @@ def _require_campus_operator(
     return op_tenant, clean_operator
 
 
-@router.put("/roster")
+def _require_non_shield_roster_operator(
+    operator: WitnessedOperator = Depends(require_operator),
+) -> WitnessedOperator:
+    """Ruling 140 pre-validation shield-seat exclusion for operational
+    on-call roster and manual-fallback page routes: validates campus seat
+    integrity first (zero DB calls on forged/cross-campus seats), then
+    refuses `shield_officer` and `shield_backup` on the auth-layer connection
+    so `_conn()` stays unopened on 422-refused payloads."""
+    tenant_id, clean_operator = _require_campus_operator(operator)
+    with console_api._shield_conn() as conn:
+        console_api._forbid_shield_seat(conn, tenant_id, clean_operator)
+    return clean_operator
+
+
+@router.put("/roster", dependencies=[Depends(_require_non_shield_roster_operator)])
 def put_roster(body: RosterIn,
                operator: WitnessedOperator = Depends(require_operator)):
     tenant_id, clean_operator = _require_campus_operator(operator)
     with _conn() as conn, conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        console_api._forbid_shield_seat_on_cursor(cur, tenant_id, clean_operator)
         cur.execute("SELECT synthetic FROM spine.tenants "
                     "WHERE tenant_id = %s", (tenant_id,))
         row = cur.fetchone()
@@ -301,11 +316,12 @@ def put_roster(body: RosterIn,
         return _current(cur, tenant_id)
 
 
-@router.get("/roster")
+@router.get("/roster", dependencies=[Depends(_require_non_shield_roster_operator)])
 def get_roster(operator: WitnessedOperator = Depends(require_operator)):
-    tenant_id, _ = _require_campus_operator(operator)
+    tenant_id, clean_operator = _require_campus_operator(operator)
     with _conn() as conn, conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        console_api._forbid_shield_seat_on_cursor(cur, tenant_id, clean_operator)
         return _current(cur, tenant_id)
 
 
@@ -343,11 +359,12 @@ class ManualFallbackIn(BaseModel):
         return self
 
 
-@pages_router.get("/manual-required")
+@pages_router.get("/manual-required", dependencies=[Depends(_require_non_shield_roster_operator)])
 def manual_required(operator: WitnessedOperator = Depends(require_operator)):
-    tenant_id, _ = _require_campus_operator(operator)
+    tenant_id, clean_operator = _require_campus_operator(operator)
     with _conn() as conn, conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        console_api._forbid_shield_seat_on_cursor(cur, tenant_id, clean_operator)
         # DRAFT fixed clock: a missed worker beat cannot hide an already
         # owed human path; the stored backup deadline is its due time.
         cur.execute(
@@ -376,7 +393,7 @@ def manual_required(operator: WitnessedOperator = Depends(require_operator)):
     return {"pages": pages, "prompt": MANUAL_PATH_PROMPT}
 
 
-@pages_router.post("/{page_id}/manual-fallback")
+@pages_router.post("/{page_id}/manual-fallback", dependencies=[Depends(_require_non_shield_roster_operator)])
 def record_manual_fallback(
         page_id: uuid.UUID, body: ManualFallbackIn,
         operator: WitnessedOperator = Depends(require_operator)):
@@ -384,6 +401,7 @@ def record_manual_fallback(
     with _conn() as conn:
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            console_api._forbid_shield_seat_on_cursor(cur, tenant_id, clean_operator)
             cur.execute("SELECT 1 FROM spine.pages WHERE tenant_id = %s "
                         "AND page_id = %s", (tenant_id, str(page_id)))
             if cur.fetchone() is None:

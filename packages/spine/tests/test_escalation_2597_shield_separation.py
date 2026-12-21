@@ -471,7 +471,8 @@ class EscalationShieldSeparationOfflineTest(unittest.TestCase):
                 app_mod.app.dependency_overrides[require_operator] = lambda _op=op: _op
                 try:
                     with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
-                            mock.patch.object(console_api, "_conn", fake_conn):
+                            mock.patch.object(console_api, "_conn", fake_conn), \
+                            mock.patch.object(console_api, "_shield_conn", fake_conn):
                         client = TestClient(app_mod.app)
                         resp = client.post(
                             f"/api/console/stale/{TASK_ID}/resolve",
@@ -496,6 +497,7 @@ class EscalationShieldSeparationOfflineTest(unittest.TestCase):
                 try:
                     with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
                             mock.patch.object(console_api, "_conn", fake_conn), \
+                            mock.patch.object(console_api, "_shield_conn", fake_conn), \
                             mock.patch.object(console_api, "_forbid_shield_seat", lambda *a, **kw: None):
                         client = TestClient(app_mod.app)
                         resp = client.post(
@@ -521,10 +523,15 @@ class EscalationShieldSeparationOfflineTest(unittest.TestCase):
                     opened.append(True)
                     yield _make_fake_conn()
 
+                @contextmanager
+                def fake_shield_conn():
+                    yield _make_fake_conn()
+
                 app_mod.app.dependency_overrides[require_operator] = lambda _op=op: _op
                 try:
                     with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
-                            mock.patch.object(console_api, "_conn", fail_if_opened):
+                            mock.patch.object(console_api, "_conn", fail_if_opened), \
+                            mock.patch.object(console_api, "_shield_conn", fake_shield_conn):
                         client = TestClient(app_mod.app)
                         resp = client.post(
                             f"/api/console/stale/{TASK_ID}/resolve",
@@ -547,7 +554,8 @@ class EscalationShieldSeparationOfflineTest(unittest.TestCase):
         app_mod.app.dependency_overrides[require_operator] = lambda _op=op: _op
         try:
             with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
-                    mock.patch.object(console_api, "_conn", fake_conn):
+                    mock.patch.object(console_api, "_conn", fake_conn), \
+                    mock.patch.object(console_api, "_shield_conn", fake_conn):
                 client = TestClient(app_mod.app)
                 resp = client.post(
                     f"/api/console/stale/{TASK_ID}/resolve",
