@@ -3332,6 +3332,17 @@ SHELL_DOCKET: set[str] = {
     "{typeof alarm.observer_looked_at === 'string' && since(alarm.observer_looked_at) && (",
 }
 
+#: Issue #961 ("Two separate presses", Founder Ruling F5): routine
+#: operator-only confirmation chrome (`DRAFT, not locked`) on `CaseRoom.tsx`'s
+#: `SignPanel` and `RefusePanel` inline `.confirmstep` groups, matching
+#: `Holds.tsx`, `Appeals.tsx`, `SeriousEvent.tsx`, and `RecordRequests.tsx`.
+#: Every A43/A44 ratified sentence on `CaseRoom.tsx` remains untouched in TABLE.
+CASEROOM_DOCKET: set[str] = {
+    "Confirm: sign",
+    "Confirm: refuse",
+    "Cancel",
+}
+
 
 class TheRatifiedSentencesAreReallyThere(unittest.TestCase):
     """TOOTH 1 · PRESENCE. A ratified sentence silently reworded goes red."""
@@ -3555,6 +3566,8 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
                 found += 1
                 if where == SHELL and said in SHELL_DOCKET:
                     continue
+                if where == CASEROOM and said in CASEROOM_DOCKET:
+                    continue
                 # `self.fail` and not `assertIn`: the haystack is a hundred
                 # ratified strings, and a refusal that prints all of them is
                 # one the next reader scrolls past instead of reading.
@@ -3580,16 +3593,19 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
         # that `ConsoleShell.tsx`'s 31 are scanned rather than exempt, and
         # **116** since 0143's alarm rows added six shell strings (a DRAFT
         # key twice, its admission, a second DRAFT key and two expression opens;
-        # each docketed above), and **127** including #1180's 11 freeze-switch
-        # stale-lift & review strings (Quarantine 20 · CaseRoom 41 ·
-        # Escalations 18 · ConsoleShell 48).
+        # each docketed above), **127** including #1180's 11 freeze-switch
+        # stale-lift & review strings, and **133** including #961's six inline
+        # confirm-step strings on `CaseRoom.tsx` (`SignPanel` + `RefusePanel`:
+        # two ratified accountability smalls + `Confirm: sign` + `Confirm: refuse`
+        # + two `Cancel` buttons; Quarantine 20 · CaseRoom 47 · Escalations 18 ·
+        # ConsoleShell 48).
         self.assertEqual(
-            127, found, f"the JSX-text scan found {found} human-readable "
-            "strings across the ruled surfaces — it reads 127, so the regex "
+            133, found, f"the JSX-text scan found {found} human-readable "
+            "strings across the ruled surfaces — it reads 133, so the regex "
             "has gone deaf or a panel has lost its words")
         self.assertEqual(
-            127, present_found, f"rendered presence count read {present_found} "
-            "(expected 127) — a rendered sentence cannot be replaced by a "
+            133, present_found, f"rendered presence count read {present_found} "
+            "(expected 133) — a rendered sentence cannot be replaced by a "
             "dead binding or unreturned JSX")
         # AND THE DOCKET IS A LIST OF THINGS THAT ARE REALLY THERE. An
         # entry that stops matching is a sentence that moved — the exemption
@@ -3601,6 +3617,12 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             [], sorted(SHELL_DOCKET - shell_said),
             "the shell docket names strings the shell no longer renders: "
             f"{sorted(SHELL_DOCKET - shell_said)}. A standing exemption for "
+            "a sentence that is gone is a hole waiting for the next one")
+        caseroom_said = set(_rendered_presence_strings(CASEROOM, source(CASEROOM)))
+        self.assertEqual(
+            [], sorted(CASEROOM_DOCKET - caseroom_said),
+            "the case-room docket names strings CaseRoom.tsx no longer renders: "
+            f"{sorted(CASEROOM_DOCKET - caseroom_said)}. A standing exemption for "
             "a sentence that is gone is a hole waiting for the next one")
 
     def test_EVERY_console_surface_is_RULED_or_DOCKETED_never_merely_NEW(self):
@@ -4308,7 +4330,9 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
         surf_allowed = allowed.get(surf, frozenset())
         unratified = [
             s for s in scanned
-            if not (surf == SHELL and s in SHELL_DOCKET) and s not in surf_allowed
+            if not (surf == SHELL and s in SHELL_DOCKET)
+            and not (surf == CASEROOM and s in CASEROOM_DOCKET)
+            and s not in surf_allowed
         ]
         for needle in needles:
             self.assertTrue(

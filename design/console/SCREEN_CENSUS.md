@@ -27,7 +27,7 @@ docket for top-level sources.
 | `RecordRequests.tsx` | 2026-11-26 | Record request queue for the campus shield officer and named backup. Its acts include individual answers, officer-only passes to an active backup with a reason, and flood closure with or without a bulk answer for eligible marked requests. |
 | `SeriousEvent.tsx` | 2026-12-14 | Bounded serious-event mode posture readout and approver activate/renew/stand-down controls inside the send-posture rail card. |
 | `Storm.tsx` | 2026-08-28 | Queue screen locked on 2026-08-11. The screen lock preceded sentence sittings. |
-| `WithheldWhy.tsx` | 2026-12-20 | Operator-only withheld-reason labels for non-STOP `endpoint_suppressed` delivery rungs on the Case Room ladder (#515), carrying the F5 `DRAFT, not locked` mark under Founder Ruling B6/F5 standing delegation. |
+| `WithheldWhy.tsx` | 2026-12-20 | Operator-only withheld-reason labels for non-STOP `endpoint_suppressed` delivery rungs (#515) and wire-refused delivery-rung labels (#873, including composed #483 ended notices) on the Case Room ladder, carrying the F5 `DRAFT, not locked` mark under Founder Ruling B6/F5 standing delegation. |
 | `lexicon.ts` | 2026-08-13 | Maps console vocabulary to ruled sentences. |
 | `reason.ts` | 2026-08-19 | Checks whether an operator's reason has a visible character. |
 | `session.ts` | 2026-11-25 | Holds the console's session, request and draft helpers. |
