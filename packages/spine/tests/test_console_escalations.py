@@ -161,6 +161,7 @@ class Escalations(unittest.TestCase):
                     "member_ref, target_ref, target_kind, relation, "
                     "placed_at) VALUES (%s,%s,%s,'space','depends on it',%s)",
                     (tenant, ref, space, NOW - timedelta(days=5)))
+            seed_approver_cur(cur, tenant, approver)
         drafted = assess_and_draft(conn, tenant_id=tenant, card_id=card,
                                    entities=[space], owner_ref=owner, now=NOW)
         record_approval(conn, tenant_id=tenant,

@@ -1575,8 +1575,19 @@ class WhoHoldsItRungByRung(_Campus):
                     self.assertEqual(r.status_code, 200, r.text)
                 owner = (SEAT_OF["notice_owner"] if "notice_owner" in row
                          else DUTY)
-                notice = self.dispatching(
-                    node, card, [(ref, "sms", phone, "queued")], owner=owner)
+                # #636 requires an active approver during `record_approval`
+                # inside `dispatching`; restore APPROVER inactive before
+                # `end_and_sweep` so the ladder's eligible-seat fixture is unchanged.
+                self._q("UPDATE spine.operators SET active = true "
+                        "WHERE tenant_id = %s AND handle = %s",
+                        (T, APPROVER))
+                try:
+                    notice = self.dispatching(
+                        node, card, [(ref, "sms", phone, "queued")], owner=owner)
+                finally:
+                    self._q("UPDATE spine.operators SET active = false "
+                            "WHERE tenant_id = %s AND handle = %s",
+                            (T, APPROVER))
                 self.end_and_sweep(app)
                 want = (SEAT_OF[row[0]], row[0]) if row else (None, "none")
                 e = self.owed(notice, DISPATCHER)[ref]
