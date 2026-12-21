@@ -1204,7 +1204,7 @@ function isInnerTransportParam(arg, compNode, refSymbol) {
   return !calledInside
 }
 
-function isAllowedPayloadArg(arg, { compNode, allowParam, allowInnerTransportParam, refSymbol, fileAssigned, callNode }) {
+function isAllowedPayloadArg(arg, { compNode, allowParam, allowInnerTransportParam, verifiedInnerPayloadParams, refSymbol, fileAssigned, callNode }) {
   arg = unwrapExpr(arg)
   if (!arg) return false
   if (isPlainObjectLiteralTree(arg)) return true
@@ -1212,6 +1212,7 @@ function isAllowedPayloadArg(arg, { compNode, allowParam, allowInnerTransportPar
     const sym = refSymbol(arg)
     if (!sym) return false
     if (allowParam && sym.declarations?.some(d => ts.isParameter(d))) return true
+    if (verifiedInnerPayloadParams && verifiedInnerPayloadParams.has(sym)) return true
     if (allowInnerTransportParam && compNode && isInnerTransportParam(arg, compNode, refSymbol)) return true
     if (fileAssigned.has(sym) || sym.declarations?.length !== 1) return false
     const decl = sym.declarations[0]
@@ -1807,7 +1808,7 @@ function findSafeDomReadHelpers(source, fileNetworkFns, symbolAt, refSymbol, fil
         }
         if (ts.isBinaryExpression(n) && isAssignmentOperator(n.operatorToken.kind)) {
           const lhs = unwrapExpr(n.left)
-          if (lhs && (ts.isPropertyAccessExpression(lhs) || ts.isElementAccessExpression(lhs))) {
+          if (lhs && !ts.isIdentifier(lhs)) {
             ok = false; return false
           }
           if (lhs && ts.isIdentifier(lhs)) {
@@ -2441,6 +2442,231 @@ function panelArming(filename, text) {
         if (hit) { filePersistentHookHolders.add(sym); phChanged = true }
       }
     }
+  }
+
+  // Map top-level non-reassigned file functions so we can certify benign
+  // non-mutating helpers / hooks (`usePrevious`, display components) while
+  // failing closed on any parameter-mutating or module-escaping helper
+  // (`stampSig`, `stashRef`, `stashBox`, `rememberCommit`, `useMutatingPrev`).
+  const fileTopFnNodes = new Map()
+  for (const stmt of source.statements) {
+    if (ts.isFunctionDeclaration(stmt) && stmt.name && stmt.body) {
+      const s = symbolAt(stmt.name)
+      if (s && !fileAssigned.has(s)) fileTopFnNodes.set(s, stmt)
+    } else if (ts.isVariableStatement(stmt) && (stmt.declarationList.flags & ts.NodeFlags.Const)) {
+      for (const decl of stmt.declarationList.declarations) {
+        if (!ts.isIdentifier(decl.name) || !decl.initializer) continue
+        const s = symbolAt(decl.name)
+        const init = unwrapExpr(decl.initializer)
+        if (s && !fileAssigned.has(s) && init
+            && (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) && init.body) {
+          fileTopFnNodes.set(s, init)
+        }
+      }
+    }
+  }
+  const nonMutatingHelperCache = new Map()
+  function isNonMutatingFileHelper(fnSym, paramIdx) {
+    if (nonMutatingHelperCache.get(fnSym)?.has(paramIdx)) {
+      return nonMutatingHelperCache.get(fnSym).get(paramIdx)
+    }
+    const cacheSet = val => {
+      let m = nonMutatingHelperCache.get(fnSym)
+      if (!m) { m = new Map(); nonMutatingHelperCache.set(fnSym, m) }
+      m.set(paramIdx, val)
+      return val
+    }
+    const fnNode = fileTopFnNodes.get(fnSym)
+    if (!fnNode || !fnNode.body || fileNetworkFns.has(fnSym) || isUntrustedImportSymbol(fnSym)) {
+      return cacheSet(false)
+    }
+    if (paramIdx < 0 || paramIdx >= fnNode.parameters.length) return cacheSet(false)
+    for (let i = 0; i <= paramIdx; i++) {
+      if (fnNode.parameters[i].dotDotDotToken) return cacheSet(false)
+    }
+    const param = fnNode.parameters[paramIdx]
+    if (!ts.isIdentifier(param.name)) return cacheSet(false)
+    const paramSym = symbolAt(param.name)
+    if (!paramSym) return cacheSet(false)
+    const isDeclInFn = sym => {
+      const ds = sym?.declarations
+      return Boolean(ds && ds.length > 0 && ds.every(d => d.getStart() >= fnNode.getStart() && d.end <= fnNode.end))
+    }
+    const fnLocalRefs = new Set()
+    visitValue(fnNode.body, n => {
+      if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer) {
+        const init = unwrapExpr(n.initializer)
+        if (init && ts.isCallExpression(init) && !init.questionDotToken
+            && isReactImport(unwrapExpr(init.expression), symbolAt, 'useRef')) {
+          const rs = symbolAt(n.name)
+          if (rs) fnLocalRefs.add(rs)
+        }
+      }
+    }, false)
+    const tracked = new Set([paramSym])
+    const mentionsTracked = expr => {
+      let hit = false
+      visitValue(expr, sub => {
+        if (hit) return false
+        if (ts.isIdentifier(sub) && isValueReadIdentifier(sub) && tracked.has(refSymbol(sub))) {
+          hit = true; return false
+        }
+      }, false)
+      return hit
+    }
+    let trChanged = true
+    for (let iter = 0; iter < 16 && trChanged; iter++) {
+      trChanged = false
+      visitValue(fnNode.body, n => {
+        if (ts.isVariableDeclaration(n) && n.initializer && mentionsTracked(n.initializer)) {
+          const b = new Set()
+          collectBindingSymbols(n.name, b, symbolAt)
+          for (const s of b) { if (!tracked.has(s)) { tracked.add(s); trChanged = true } }
+        } else if (ts.isBinaryExpression(n) && isAssignmentOperator(n.operatorToken.kind) && mentionsTracked(n.right)) {
+          const t = new Set()
+          collectWriteTargets(n.left, t, refSymbol, true)
+          for (const s of t) { if (isDeclInFn(s) && !tracked.has(s)) { tracked.add(s); trChanged = true } }
+        }
+      }, false)
+    }
+    let safe = true
+    visitValue(fnNode.body, n => {
+      if (!safe) return false
+      if (isDirectNetworkRef(n) || isReactImport(n, symbolAt, 'useContext') || isReactImport(n, symbolAt, 'use')) {
+        safe = false; return false
+      }
+      if (ts.isIdentifier(n) && isValueReadIdentifier(n)) {
+        const s = refSymbol(n)
+        if (s && (fileNetworkFns.has(s) || isUntrustedImportSymbol(s))) { safe = false; return false }
+      }
+      if (ts.isBinaryExpression(n) && isAssignmentOperator(n.operatorToken.kind)) {
+        const lhs = unwrapExpr(n.left)
+        if (!lhs) { safe = false; return false }
+        // Refuse writing to any symbol declared outside `fnNode` (module-scope escape).
+        const targets = new Set()
+        collectWriteTargets(lhs, targets, refSymbol, true)
+        for (const t of targets) {
+          if (!isDeclInFn(t)) { safe = false; return false }
+        }
+        // Allow direct `localRef.current = ...` on a local `useRef` inside `fnNode`,
+        // but forbid any other non-Identifier LHS mentioning a tracked symbol
+        // (e.g. `t.status = n`, `ref.current.status = n`, `([t.status] = [n])`).
+        const isDirectLocalRefCurrent = ts.isPropertyAccessExpression(lhs)
+          && lhs.name.text === 'current'
+          && ts.isIdentifier(unwrapExpr(lhs.expression))
+          && fnLocalRefs.has(refSymbol(unwrapExpr(lhs.expression)))
+        if (!isDirectLocalRefCurrent && !ts.isIdentifier(lhs) && mentionsTracked(lhs)) {
+          safe = false; return false
+        }
+      } else if ((ts.isForOfStatement(n) || ts.isForInStatement(n))
+          && !ts.isVariableDeclarationList(n.initializer)) {
+        const init = unwrapExpr(n.initializer)
+        if (!init || (!ts.isIdentifier(init) && mentionsTracked(init))) {
+          safe = false; return false
+        }
+      } else if (ts.isDeleteExpression(n) && mentionsTracked(n.expression)) {
+        safe = false; return false
+      } else if ((ts.isPrefixUnaryExpression(n) || ts.isPostfixUnaryExpression(n))
+          && (n.operator === ts.SyntaxKind.PlusPlusToken || n.operator === ts.SyntaxKind.MinusMinusToken)
+          && mentionsTracked(n.operand)) {
+        safe = false; return false
+      } else if (ts.isCallExpression(n)) {
+        const callee = unwrapExpr(n.expression)
+        const isAllowedCall = Boolean(callee && (
+          isReactImport(callee, symbolAt, 'useRef')
+          || isReactImport(callee, symbolAt, 'useEffect')
+          || isReactImport(callee, symbolAt, 'useLayoutEffect')
+          || isReactImport(callee, symbolAt, 'useMemo')
+          || isReactImport(callee, symbolAt, 'useCallback')
+          || isReactImport(callee, symbolAt, 'useState')
+          || (ts.isIdentifier(callee) && !refSymbol(callee)
+              && (callee.text === 'Boolean' || callee.text === 'String' || callee.text === 'Number'))
+          || (ts.isPropertyAccessExpression(callee) && callee.name.text === 'isArray'
+              && ts.isIdentifier(unwrapExpr(callee.expression)) && unwrapExpr(callee.expression).text === 'Array'
+              && !refSymbol(unwrapExpr(callee.expression)))
+        ))
+        if (!isAllowedCall && (mentionsTracked(n.expression) || n.arguments.some(a => mentionsTracked(a)))) {
+          safe = false; return false
+        }
+      } else if ((ts.isNewExpression(n) || ts.isTaggedTemplateExpression(n)) && mentionsTracked(n)) {
+        safe = false; return false
+      }
+    }, false)
+    return cacheSet(safe)
+  }
+
+  const benignRefHookCache = new Map()
+  function isBenignNonReasonRefHookFn(fnSym) {
+    if (benignRefHookCache.has(fnSym)) return benignRefHookCache.get(fnSym)
+    const fnNode = fileTopFnNodes.get(fnSym)
+    if (!fnNode || !fnNode.body || fileNetworkFns.has(fnSym) || isUntrustedImportSymbol(fnSym)) {
+      benignRefHookCache.set(fnSym, false); return false
+    }
+    if (fnNode.parameters.some(p => Boolean(p.dotDotDotToken) || !ts.isIdentifier(p.name))) {
+      benignRefHookCache.set(fnSym, false); return false
+    }
+    const paramSyms = new Set()
+    for (let i = 0; i < fnNode.parameters.length; i++) {
+      if (!isNonMutatingFileHelper(fnSym, i)) {
+        benignRefHookCache.set(fnSym, false); return false
+      }
+      const ps = symbolAt(fnNode.parameters[i].name)
+      if (ps) paramSyms.add(ps)
+    }
+    const isDeclInFn = sym => {
+      const ds = sym?.declarations
+      return Boolean(ds && ds.length > 0 && ds.every(d => d.getStart() >= fnNode.getStart() && d.end <= fnNode.end))
+    }
+    const localRefs = new Set()
+    let ok = true
+    visitValue(fnNode.body, n => {
+      if (!ok) return false
+      if (isReactImport(n, symbolAt, 'useRef')) {
+        const call = n.parent
+        if (!call || !ts.isCallExpression(call) || call.expression !== n || call.questionDotToken) {
+          ok = false; return false
+        }
+        const decl = call.parent
+        if (!decl || !ts.isVariableDeclaration(decl) || decl.initializer !== call || !ts.isIdentifier(decl.name)) {
+          ok = false; return false
+        }
+        if (call.arguments.length > 1) { ok = false; return false }
+        if (call.arguments.length === 1) {
+          const arg = unwrapExpr(call.arguments[0])
+          const isSafeInit = Boolean(arg && (
+            arg.kind === ts.SyntaxKind.NullKeyword || arg.kind === ts.SyntaxKind.UndefinedKeyword
+            || arg.kind === ts.SyntaxKind.TrueKeyword || arg.kind === ts.SyntaxKind.FalseKeyword
+            || ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg) || ts.isNumericLiteral(arg)
+            || (ts.isIdentifier(arg) && ((arg.text === 'undefined' && (!refSymbol(arg) || !isDeclaredInSource(refSymbol(arg), source))) || paramSyms.has(refSymbol(arg))))
+          ))
+          if (!isSafeInit) { ok = false; return false }
+        }
+        const rs = symbolAt(decl.name)
+        if (rs) localRefs.add(rs)
+        return
+      }
+      if (ts.isBinaryExpression(n) && isAssignmentOperator(n.operatorToken.kind)) {
+        const targets = new Set()
+        collectWriteTargets(n.left, targets, refSymbol, true)
+        for (const t of targets) {
+          if (!isDeclInFn(t)) { ok = false; return false }
+        }
+      }
+    }, false)
+    if (ok) {
+      // Never return the raw ref object itself (`return ref`), only `ref.current` or a value.
+      visitValue(fnNode.body, n => {
+        if (!ok) return false
+        if (ts.isReturnStatement(n) && n.expression) {
+          const ret = unwrapExpr(n.expression)
+          if (ret && ts.isIdentifier(ret) && localRefs.has(refSymbol(ret))) {
+            ok = false; return false
+          }
+        }
+      }, false)
+    }
+    benignRefHookCache.set(fnSym, ok)
+    return ok
   }
 
   // Collect file-local `const Ctx = createContext(...)` bindings whose default
@@ -3264,6 +3490,20 @@ function panelArming(filename, text) {
     }
   }
 
+  // Single-pass index of JSX call sites keyed by component symbol so prop
+  // inspections (`inFlightRunners`, `isCompPropProvablyPrimitive`) stay O(1).
+  const jsxCallSitesByCompSym = new Map()
+  visitValue(source, sub => {
+    if ((ts.isJsxOpeningElement(sub) || ts.isJsxSelfClosingElement(sub)) && ts.isIdentifier(sub.tagName)) {
+      const s = refSymbol(sub.tagName)
+      if (s) {
+        let list = jsxCallSitesByCompSym.get(s)
+        if (!list) { list = []; jsxCallSitesByCompSym.set(s, list) }
+        list.push(sub)
+      }
+    }
+  }, false)
+
   visit(source, node => {
     const found = reasonBinding(node, hookTupleSyms, refSymbol)
     if (!found) return
@@ -3445,6 +3685,119 @@ function panelArming(filename, text) {
     }
   }
 
+  // Certify in-component payload-forwarding helpers (like
+  // `ConsoleShell.tsx::FreezeSwitch::postFreeze`) whose parameter `payload` is
+  // forwarded directly to `fetch(..., { body: JSON.stringify(payload) })` ONLY
+  // when every use of the helper stays on validated call/alias/prop paths and
+  // the payload parameter is never mutated inside the helper (`[P0]`).
+  const compVerifiedInnerTransportParams = new Map()
+  const compVerifiedInnerTransportFns = new Map()
+  for (const [compNode, compInfo] of components) {
+    const innerMap = compInnerTransports.get(compInfo)
+    const verifiedParams = new Map()
+    const verifiedFns = new Map()
+    compVerifiedInnerTransportParams.set(compInfo, verifiedParams)
+    compVerifiedInnerTransportFns.set(compInfo, verifiedFns)
+    if (!innerMap || innerMap.size === 0) continue
+    const transportSymMap = buildCompTransportSymMap(compInfo)
+    const innerFnBySym = new Map()
+    visitValue(compNode.body, n => {
+      if (ts.isFunctionDeclaration(n) && n.name && n.body) {
+        const s = symbolAt(n.name)
+        if (s && innerMap.has(s)) innerFnBySym.set(s, n)
+      } else if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer) {
+        let init = unwrapExpr(n.initializer)
+        if (init && ts.isCallExpression(init) && !init.questionDotToken
+            && init.arguments.length >= 1 && !ts.isSpreadElement(init.arguments[0])
+            && isReactImport(unwrapExpr(init.expression), symbolAt, 'useCallback')) {
+          init = unwrapExpr(init.arguments[0])
+        }
+        if (init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) && init.body) {
+          const s = symbolAt(n.name)
+          if (s && innerMap.has(s)) innerFnBySym.set(s, init)
+        }
+      }
+    }, false)
+    for (const [fnSym, indices] of innerMap) {
+      if (indices === 'opaque' || !(indices instanceof Set) || indices.size === 0) continue
+      if (fileAssigned.has(fnSym)) continue
+      const fnNode = innerFnBySym.get(fnSym)
+      if (!fnNode || !fnNode.body) continue
+      // Verify every reference to `fnSym` (and any alias of `fnSym` in `transportSymMap`)
+      // is a direct call, a tracked `const` alias, or a tracked child JSX prop.
+      const trackedAliases = new Set([fnSym])
+      let aChanged = true
+      while (aChanged) {
+        aChanged = false
+        visitValue(compNode.body, n => {
+          if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer) {
+            const u = unwrapExpr(n.initializer)
+            if (u && ts.isIdentifier(u) && trackedAliases.has(refSymbol(u))) {
+              const ds = symbolAt(n.name)
+              if (ds && transportSymMap.has(ds) && !fileAssigned.has(ds) && !trackedAliases.has(ds)) {
+                trackedAliases.add(ds); aChanged = true
+              }
+            }
+          }
+        }, false)
+      }
+      let allRefsTracked = true
+      visitValue(compNode.body, sub => {
+        if (!allRefsTracked) return false
+        if (!ts.isIdentifier(sub) || !isValueReadIdentifier(sub) || !trackedAliases.has(refSymbol(sub))) return
+        let cur = sub
+        while (cur.parent && ts.isParenthesizedExpression(cur.parent)) cur = cur.parent
+        const par = cur.parent
+        if (par && ts.isCallExpression(par) && par.expression === cur) return
+        if (par && ts.isVariableDeclaration(par) && par.initializer === cur
+            && ts.isIdentifier(par.name) && trackedAliases.has(symbolAt(par.name))) return
+        if (par && ts.isJsxExpression(par) && par.expression === cur
+            && par.parent && ts.isJsxAttribute(par.parent) && par.parent.initializer === par) {
+          const elem = par.parent.parent && ts.isJsxAttributes(par.parent.parent) ? par.parent.parent.parent : null
+          const tag = elem && (ts.isJsxOpeningElement(elem) || ts.isJsxSelfClosingElement(elem)) ? elem.tagName : null
+          const cSym = tag && ts.isIdentifier(tag) ? symbolAt(tag) : undefined
+          if (cSym && allComponentsBySym.has(cSym)) return
+        }
+        allRefsTracked = false; return false
+      }, false)
+      if (!allRefsTracked) continue
+      const candidateParams = []
+      let paramsSafe = true
+      for (const idx of indices) {
+        if (idx >= fnNode.parameters.length) { paramsSafe = false; break }
+        const p = fnNode.parameters[idx]
+        if (p.dotDotDotToken || !ts.isIdentifier(p.name)) { paramsSafe = false; break }
+        const pSym = symbolAt(p.name)
+        if (!pSym || fileAssigned.has(pSym)) { paramsSafe = false; break }
+        let mutated = false
+        visitValue(fnNode.body, sub => {
+          if (mutated) return false
+          if (ts.isBinaryExpression(sub) && isAssignmentOperator(sub.operatorToken.kind)) {
+            const targets = new Set()
+            collectWriteTargets(sub.left, targets, refSymbol, true)
+            if (targets.has(pSym)) { mutated = true; return false }
+          } else if (ts.isDeleteExpression(sub) && receiverRootSymbol(sub.expression, refSymbol) === pSym) {
+            mutated = true; return false
+          } else if (ts.isCallExpression(sub)) {
+            const c = unwrapExpr(sub.expression)
+            const recv = c && ts.isPropertyAccessExpression(c) ? unwrapExpr(c.expression) : null
+            if (c && ts.isPropertyAccessExpression(c) && recv && ts.isIdentifier(recv) && !refSymbol(recv)
+                && ((recv.text === 'Object' && (c.name.text === 'assign' || c.name.text === 'defineProperty' || c.name.text === 'defineProperties'))
+                    || (recv.text === 'Reflect' && (c.name.text === 'set' || c.name.text === 'defineProperty')))
+                && sub.arguments.length >= 1 && receiverRootSymbol(sub.arguments[0], refSymbol) === pSym) {
+              mutated = true; return false
+            }
+          }
+        }, false)
+        if (mutated) { paramsSafe = false; break }
+        candidateParams.push(pSym)
+      }
+      if (!paramsSafe) continue
+      for (const pSym of candidateParams) verifiedParams.set(pSym, fnNode)
+      for (const aSym of trackedAliases) verifiedFns.set(aSym, fnNode)
+    }
+  }
+
   function compTransportCallIndices(callNode, compInfo, transportSymMap) {
     const callee = unwrapExpr(callNode.expression)
     if (!callee) return null
@@ -3552,6 +3905,7 @@ function panelArming(filename, text) {
     const sent = new Set()
     const { constants, reason: actReasonSym } = compInfo
     const transportSymMap = buildCompTransportSymMap(compInfo)
+    const verifiedInnerPayloadParams = compVerifiedInnerTransportParams.get(compInfo)
     const { hasJsx, hasDraft } = subtreeHasJsxOrDraft(compInfo.node)
     const allowParam = !compInfo.reason && !hasJsx && !hasDraft
     const allowInnerTransportParam = !compInfo.reason && !hasDraft
@@ -3562,13 +3916,18 @@ function panelArming(filename, text) {
           compNode: compInfo.node,
           allowParam,
           allowInnerTransportParam,
+          verifiedInnerPayloadParams,
           refSymbol,
           fileAssigned,
         })
         if (!fetchRes.ok) {
           sent.add(`<raw-body:${fetchRes.badNode.getText().slice(0, 40)}>`)
         } else if (fetchRes.hasBody && fetchRes.payloadArg) {
-          extractReasonsFromPayloadExpr(fetchRes.payloadArg, compInfo.node.body, constants, actReasonSym, sent)
+          const isForwardedInnerParam = ts.isIdentifier(fetchRes.payloadArg)
+            && Boolean(verifiedInnerPayloadParams?.has(refSymbol(fetchRes.payloadArg)))
+          if (!isForwardedInnerParam) {
+            extractReasonsFromPayloadExpr(fetchRes.payloadArg, compInfo.node.body, constants, actReasonSym, sent)
+          }
         }
         const calleeSym = receiverRootSymbol(n.expression, refSymbol)
         if (calleeSym && fileNetworkBodyParams.has(calleeSym)) {
@@ -3577,6 +3936,7 @@ function panelArming(filename, text) {
             compNode: compInfo.node,
             allowParam,
             allowInnerTransportParam,
+            verifiedInnerPayloadParams,
             refSymbol,
             fileAssigned,
           })
@@ -3584,6 +3944,8 @@ function panelArming(filename, text) {
             sent.add(`<opaque-payload:${check.badNode.getText().slice(0, 40)}>`)
           } else if (indices && indices !== 'opaque') {
             for (const idx of indices) {
+              const argNode = unwrapExpr(n.arguments[idx])
+              if (argNode && ts.isIdentifier(argNode) && verifiedInnerPayloadParams?.has(refSymbol(argNode))) continue
               extractReasonsFromPayloadExpr(n.arguments[idx], compInfo.node.body, constants, actReasonSym, sent)
             }
           }
@@ -3594,6 +3956,7 @@ function panelArming(filename, text) {
             compNode: compInfo.node,
             allowParam: false,
             allowInnerTransportParam,
+            verifiedInnerPayloadParams,
             refSymbol,
             fileAssigned,
           })
@@ -3947,11 +4310,37 @@ function panelArming(filename, text) {
       })
     }, false)
 
-    // Track `useState` & `useReducer` setter/dispatch -> value symbol pairs
-    // (and aliases), plus persistent `useState`/`useReducer`/`useMemo`
-    // container bindings (`R12 P0-2`) and local wrapper helpers `saveRetry(fn)` /
-    // `remember(fn)` that store a parameter into state/ref/container (`FN3a–c`).
+    // Track `useState` & `useReducer` setter/dispatch -> value symbol sets
+    // (including object-destructured `const [{ retry }, setFailure] = useState(...)`,
+    // `useReducer`, two-step tuple unpack `const pair = useState(...); const [fn, setFn] = pair`,
+    // and indexed `pair[0]`/`pair[1]`, `[P1-1]`), plus persistent containers
+    // (`R12 P0-2`) and local wrapper helpers (`FN3a–c`).
     const stateSetterToValue = new Map()
+    const stateTupleSyms = new Set()
+    const stateTupleValueSyms = new Map()
+    const addStateSetterTarget = (setSym, valSym) => {
+      if (!setSym || !valSym) return false
+      let set = stateSetterToValue.get(setSym)
+      if (!set) { set = new Set(); stateSetterToValue.set(setSym, set) }
+      if (!set.has(valSym)) { set.add(valSym); return true }
+      return false
+    }
+    const addStateTupleValue = (tupleSym, valSym) => {
+      if (!tupleSym || !valSym) return false
+      let set = stateTupleValueSyms.get(tupleSym)
+      if (!set) { set = new Set(); stateTupleValueSyms.set(tupleSym, set) }
+      if (!set.has(valSym)) { set.add(valSym); return true }
+      return false
+    }
+    const literalIndexOf = expr => {
+      expr = unwrapExpr(expr)
+      if (!expr) return null
+      if (ts.isNumericLiteral(expr)) return Number(expr.text)
+      const s = literalStringValue(expr)
+      if (s === '0') return 0
+      if (s === '1') return 1
+      return null
+    }
     const persistentContainerSyms = new Set()
     const localPersistentHooks = new Set(filePersistentHookHolders)
     const isPersistentHookExpr = expr => {
@@ -4018,17 +4407,28 @@ function panelArming(filename, text) {
       if (par && ts.isVariableDeclaration(par) && par.initializer === cur) {
         if (isStateOrReducer && ts.isArrayBindingPattern(par.name)) {
           const [valEl, setEl] = par.name.elements
+          const valSyms = new Set()
           if (valEl && ts.isBindingElement(valEl)) {
-            collectBindingSymbols(valEl.name, persistentContainerSyms, symbolAt)
+            collectBindingSymbols(valEl.name, valSyms, symbolAt)
+            for (const v of valSyms) {
+              persistentContainerSyms.add(v)
+              if (valEl.dotDotDotToken) stateTupleSyms.add(v)
+            }
           }
-          if (!n.questionDotToken && valEl && ts.isBindingElement(valEl) && ts.isIdentifier(valEl.name)
-              && setEl && ts.isBindingElement(setEl) && ts.isIdentifier(setEl.name)) {
-            const valSym = symbolAt(valEl.name)
-            const setSym = symbolAt(setEl.name)
-            if (valSym && setSym) stateSetterToValue.set(setSym, valSym)
+          if (setEl && ts.isBindingElement(setEl) && valSyms.size > 0) {
+            const setSyms = new Set()
+            collectBindingSymbols(setEl.name, setSyms, symbolAt)
+            for (const s of setSyms) {
+              for (const v of valSyms) addStateSetterTarget(s, v)
+            }
           }
         } else {
-          collectBindingSymbols(par.name, persistentContainerSyms, symbolAt)
+          const bound = new Set()
+          collectBindingSymbols(par.name, bound, symbolAt)
+          for (const b of bound) {
+            persistentContainerSyms.add(b)
+            if (isStateOrReducer && ts.isIdentifier(par.name)) stateTupleSyms.add(b)
+          }
         }
         return
       }
@@ -4052,13 +4452,85 @@ function panelArming(filename, text) {
     while (sAliasChanged) {
       sAliasChanged = false
       visitValue(node.body, n => {
-        if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer) {
-          const u = unwrapExpr(n.initializer)
-          const srcSym = u && ts.isIdentifier(u) ? refSymbol(u) : undefined
-          const valSym = srcSym && stateSetterToValue.get(srcSym)
-          const dstSym = symbolAt(n.name)
-          if (valSym && dstSym && !stateSetterToValue.has(dstSym)) {
-            stateSetterToValue.set(dstSym, valSym); sAliasChanged = true
+        if (!ts.isVariableDeclaration(n) || !n.initializer) return
+        const u = unwrapExpr(n.initializer)
+        if (!u) return
+        if (ts.isIdentifier(u)) {
+          const srcSym = refSymbol(u)
+          if (!srcSym) return
+          if (stateTupleSyms.has(srcSym)) {
+            if (ts.isIdentifier(n.name)) {
+              const dstSym = symbolAt(n.name)
+              if (dstSym && !stateTupleSyms.has(dstSym)) {
+                stateTupleSyms.add(dstSym)
+                persistentContainerSyms.add(dstSym)
+                sAliasChanged = true
+              }
+              if (dstSym) {
+                for (const v of (stateTupleValueSyms.get(srcSym) ?? [])) {
+                  if (addStateTupleValue(dstSym, v)) sAliasChanged = true
+                }
+              }
+            } else if (ts.isArrayBindingPattern(n.name)) {
+              const [valEl, setEl] = n.name.elements
+              const valSyms = new Set([srcSym])
+              if (valEl && ts.isBindingElement(valEl)) {
+                const b = new Set()
+                collectBindingSymbols(valEl.name, b, symbolAt)
+                for (const v of b) {
+                  valSyms.add(v)
+                  persistentContainerSyms.add(v)
+                  if (addStateTupleValue(srcSym, v)) sAliasChanged = true
+                  if (valEl.dotDotDotToken && !stateTupleSyms.has(v)) {
+                    stateTupleSyms.add(v); sAliasChanged = true
+                  }
+                }
+              }
+              if (setEl && ts.isBindingElement(setEl)) {
+                const setSyms = new Set()
+                collectBindingSymbols(setEl.name, setSyms, symbolAt)
+                for (const s of setSyms) {
+                  for (const v of valSyms) {
+                    if (addStateSetterTarget(s, v)) sAliasChanged = true
+                  }
+                  for (const v of (stateTupleValueSyms.get(srcSym) ?? [])) {
+                    if (addStateSetterTarget(s, v)) sAliasChanged = true
+                  }
+                }
+              }
+            }
+          }
+          const valSet = stateSetterToValue.get(srcSym)
+          if (valSet && ts.isIdentifier(n.name)) {
+            const dstSym = symbolAt(n.name)
+            if (dstSym) {
+              for (const v of valSet) {
+                if (addStateSetterTarget(dstSym, v)) sAliasChanged = true
+              }
+            }
+          }
+        } else if (ts.isElementAccessExpression(u)) {
+          const base = unwrapExpr(u.expression)
+          const idx = literalIndexOf(u.argumentExpression)
+          const srcSym = base && ts.isIdentifier(base) ? refSymbol(base) : undefined
+          if (srcSym && stateTupleSyms.has(srcSym)) {
+            if (idx === 0) {
+              const b = new Set()
+              collectBindingSymbols(n.name, b, symbolAt)
+              for (const v of b) {
+                persistentContainerSyms.add(v)
+                if (addStateTupleValue(srcSym, v)) sAliasChanged = true
+              }
+            } else if (idx === 1) {
+              const setSyms = new Set()
+              collectBindingSymbols(n.name, setSyms, symbolAt)
+              for (const s of setSyms) {
+                if (addStateSetterTarget(s, srcSym)) sAliasChanged = true
+                for (const v of (stateTupleValueSyms.get(srcSym) ?? [])) {
+                  if (addStateSetterTarget(s, v)) sAliasChanged = true
+                }
+              }
+            }
           }
         }
       })
@@ -4201,7 +4673,8 @@ function panelArming(filename, text) {
         } else if (ts.isCallExpression(cur)) {
           const c = unwrapExpr(cur.expression)
           if (c && ts.isIdentifier(c)) {
-            const fnNode = localHelperBySym.get(refSymbol(c))
+            const cSym = refSymbol(c)
+            const fnNode = localHelperBySym.get(cSym)
             if (fnNode) {
               for (let i = 0; i < fnNode.parameters.length && i < cur.arguments.length; i++) {
                 if (ts.isSpreadElement(cur.arguments[i])) break
@@ -4268,11 +4741,20 @@ function panelArming(filename, text) {
             const callee = unwrapExpr(cur.expression)
             if (callee && ts.isIdentifier(callee)) {
               const cs = refSymbol(callee)
-              const sv = stateSetterToValue.get(cs)
-              if (sv && cur.arguments.some(a => readsParam(a))) addDst(sv)
+              const svSet = stateSetterToValue.get(cs)
+              if (svSet && cur.arguments.some(a => readsParam(a))) {
+                for (const sv of svSet) addDst(sv)
+              }
               const chained = localParamSinks.get(cs)
               if (chained && cur.arguments.some(a => readsParam(a))) {
                 for (const d of chained) addDst(d)
+              }
+            } else if (callee && ts.isElementAccessExpression(callee)
+                && literalIndexOf(callee.argumentExpression) === 1) {
+              const tupleSym = receiverRootSymbol(callee.expression, refSymbol)
+              if (tupleSym && stateTupleSyms.has(tupleSym) && cur.arguments.some(a => readsParam(a))) {
+                addDst(tupleSym)
+                for (const v of (stateTupleValueSyms.get(tupleSym) ?? [])) addDst(v)
               }
             }
             for (const t of mutatorTargets(cur, a => readsParam(a))) addDst(t)
@@ -4447,14 +4929,26 @@ function panelArming(filename, text) {
             // (`saveRetry(commit)`, `remember(commit)`) propagate taint to targets.
             if (callee && ts.isIdentifier(callee)) {
               const cs = refSymbol(callee)
-              const valSym = stateSetterToValue.get(cs)
-              if (valSym && n.arguments.some(arg => !skipRight(arg) && matches(arg))) {
-                if (addSym(valSym)) changed = true
+              const valSet = stateSetterToValue.get(cs)
+              if (valSet && n.arguments.some(arg => !skipRight(arg) && matches(arg))) {
+                for (const valSym of valSet) {
+                  if (addSym(valSym)) changed = true
+                }
               }
               const sinkSyms = localParamSinks.get(cs)
               if (sinkSyms && n.arguments.some(arg => !skipRight(arg) && matches(arg))) {
                 for (const dst of sinkSyms) {
                   if (handleTarget(dst, n)) changed = true
+                }
+              }
+            } else if (callee && ts.isElementAccessExpression(callee)
+                && literalIndexOf(callee.argumentExpression) === 1) {
+              const tupleSym = receiverRootSymbol(callee.expression, refSymbol)
+              if (tupleSym && stateTupleSyms.has(tupleSym)
+                  && n.arguments.some(arg => !skipRight(arg) && matches(arg))) {
+                if (addSym(tupleSym)) changed = true
+                for (const v of (stateTupleValueSyms.get(tupleSym) ?? [])) {
+                  if (addSym(v)) changed = true
                 }
               }
             }
@@ -4496,22 +4990,129 @@ function panelArming(filename, text) {
       }
     }
 
-    // Track direct `const answer = useAct(...)` wrappers from `./session` so
-    // `const r = answer(await fetch(...))` is recognized as an HTTP Response
-    // rather than tainting `r` as a reason value or commit function.
+    // Track direct `const answer = useAct(...)` wrappers, `const [sending, once] =
+    // useInFlight(...)` runners, and provably-primitive local bindings (`sending`,
+    // `refused`, `reason`, primitive `const`s) from `./session` / React.
     const actWrapperSyms = new Set()
+    const inFlightRunners = new Set()
+    const primitiveLocalSyms = new Set()
     for (const stmt of bodyStatements) {
       if (!ts.isVariableStatement(stmt) || !(stmt.declarationList.flags & ts.NodeFlags.Const)) continue
       for (const decl of stmt.declarationList.declarations) {
-        if (!ts.isIdentifier(decl.name) || !decl.initializer || names.get(decl.name.text) !== 1) continue
-        const sym = symbolAt(decl.name)
-        if (!sym || assigned.has(sym) || fileAssigned.has(sym)) continue
+        if (!decl.initializer) continue
         const init = unwrapExpr(decl.initializer)
-        if (init && ts.isCallExpression(init) && !init.questionDotToken) {
-          const callee = unwrapExpr(init.expression)
-          if (callee && ts.isIdentifier(callee) && namedImport(callee, symbolAt, './session', 'useAct')) {
-            actWrapperSyms.add(sym)
+        if (ts.isIdentifier(decl.name) && names.get(decl.name.text) === 1) {
+          const sym = symbolAt(decl.name)
+          if (!sym || assigned.has(sym) || fileAssigned.has(sym)) continue
+          if (init && ts.isCallExpression(init) && !init.questionDotToken) {
+            const callee = unwrapExpr(init.expression)
+            if (callee && ts.isIdentifier(callee) && namedImport(callee, symbolAt, './session', 'useAct')) {
+              actWrapperSyms.add(sym)
+            }
           }
+        } else if (ts.isArrayBindingPattern(decl.name) && init && ts.isCallExpression(init) && !init.questionDotToken) {
+          const callee = unwrapExpr(init.expression)
+          const [el0, el1] = decl.name.elements
+          if (callee && ts.isIdentifier(callee) && namedImport(callee, symbolAt, './session', 'useInFlight')) {
+            if (el0 && ts.isBindingElement(el0) && ts.isIdentifier(el0.name)) {
+              const s0 = symbolAt(el0.name)
+              if (s0 && !assigned.has(s0) && !fileAssigned.has(s0)) primitiveLocalSyms.add(s0)
+            }
+            if (el1 && ts.isBindingElement(el1) && ts.isIdentifier(el1.name)) {
+              const s1 = symbolAt(el1.name)
+              if (s1 && !assigned.has(s1) && !fileAssigned.has(s1)) inFlightRunners.add(s1)
+            }
+          } else if (callee && ts.isIdentifier(callee)
+              && (namedImport(callee, symbolAt, './session', 'useRefusal')
+                  || namedImport(callee, symbolAt, './session', 'useDraft'))) {
+            if (el0 && ts.isBindingElement(el0) && ts.isIdentifier(el0.name)) {
+              const s0 = symbolAt(el0.name)
+              if (s0 && !assigned.has(s0) && !fileAssigned.has(s0)) primitiveLocalSyms.add(s0)
+            }
+          }
+        }
+      }
+    }
+    // Also recognize component props that receive a `./session::useInFlight`
+    // runner at every call site in `source` (e.g. `SeriousEvent.tsx::ActivateForm`'s `once={onceActivate}`).
+    if (allPropBindings.size > 0) {
+      let ownCompSym = null
+      if (ts.isFunctionDeclaration(node) && node.name) ownCompSym = symbolAt(node.name)
+      else if (node.parent && ts.isVariableDeclaration(node.parent) && ts.isIdentifier(node.parent.name)) {
+        ownCompSym = symbolAt(node.parent.name)
+      }
+      if (ownCompSym) {
+        const isUseInFlightRunnerExpr = expr => {
+          expr = unwrapExpr(expr)
+          if (!expr || !ts.isIdentifier(expr)) return false
+          const s = refSymbol(expr)
+          if (!s || fileAssigned.has(s) || s.declarations?.length !== 1) return false
+          const d = s.declarations[0]
+          if (!ts.isBindingElement(d) || !d.parent || !ts.isArrayBindingPattern(d.parent)) return false
+          if (d.parent.elements[1] !== d) return false
+          const vd = d.parent.parent
+          if (!vd || !ts.isVariableDeclaration(vd) || !vd.initializer) return false
+          const init = unwrapExpr(vd.initializer)
+          return Boolean(init && ts.isCallExpression(init) && !init.questionDotToken
+            && ts.isIdentifier(unwrapExpr(init.expression))
+            && namedImport(unwrapExpr(init.expression), symbolAt, './session', 'useInFlight'))
+        }
+        const sites = jsxCallSitesByCompSym.get(ownCompSym) ?? []
+        if (sites.length > 0) {
+          for (const [pSym, pName] of allPropBindings) {
+            if (assigned.has(pSym) || fileAssigned.has(pSym)) continue
+            let allRunner = true
+            for (const sub of sites) {
+              let foundAttr = false
+              for (const attr of sub.attributes.properties) {
+                if (ts.isJsxSpreadAttribute(attr)) { allRunner = false; break }
+                if (ts.isIdentifier(attr.name) && attr.name.text === pName) {
+                  foundAttr = true
+                  if (!(attr.initializer && ts.isJsxExpression(attr.initializer)
+                      && attr.initializer.expression && isUseInFlightRunnerExpr(attr.initializer.expression))) {
+                    allRunner = false; break
+                  }
+                }
+              }
+              if (!allRunner || !foundAttr) { allRunner = false; break }
+            }
+            if (allRunner) inFlightRunners.add(pSym)
+          }
+        }
+      }
+    }
+
+    // Propagate `useAct(...)` wrappers into verified inner transport helper
+    // parameters (e.g. `postFreeze(..., wrap, ...)` in `ConsoleShell.tsx`) when
+    // every call site passes a verified `actWrapperSyms` identifier to that param.
+    const verifiedInnerFnsMap = compVerifiedInnerTransportFns.get(compInfo)
+    if (verifiedInnerFnsMap && verifiedInnerFnsMap.size > 0 && actWrapperSyms.size > 0) {
+      for (const [fnSym, fnNode] of verifiedInnerFnsMap) {
+        if (!fnNode || !fnNode.parameters) continue
+        for (let pi = 0; pi < fnNode.parameters.length; pi++) {
+          const p = fnNode.parameters[pi]
+          if (p.dotDotDotToken || !ts.isIdentifier(p.name)) continue
+          const pSym = symbolAt(p.name)
+          if (!pSym || assigned.has(pSym) || fileAssigned.has(pSym)) continue
+          let calls = 0
+          let allAct = true
+          visitValue(node.body, c => {
+            if (!allAct) return false
+            if (ts.isCallExpression(c) && !c.questionDotToken) {
+              const ce = unwrapExpr(c.expression)
+              if (ce && ts.isIdentifier(ce) && refSymbol(ce) === fnSym) {
+                calls++
+                if (pi >= c.arguments.length || ts.isSpreadElement(c.arguments[pi])) {
+                  allAct = false; return false
+                }
+                const argU = unwrapExpr(c.arguments[pi])
+                if (!(argU && ts.isIdentifier(argU) && actWrapperSyms.has(refSymbol(argU)))) {
+                  allAct = false; return false
+                }
+              }
+            }
+          }, false)
+          if (calls > 0 && allAct) actWrapperSyms.add(pSym)
         }
       }
     }
@@ -4533,6 +5134,46 @@ function panelArming(filename, text) {
       return false
     }
 
+    function fnReturnsOnlyHttpResponseOrJson(fnNode) {
+      if (!fnNode || !fnNode.body || !ts.isBlock(fnNode.body)) return false
+      const jsonSyms = new Set()
+      const isHttpJsonExpr = expr => {
+        let e = unwrapExpr(expr)
+        while (e && ts.isAwaitExpression(e)) e = unwrapExpr(e.expression)
+        if (!e) return true
+        if (e.kind === ts.SyntaxKind.NullKeyword || e.kind === ts.SyntaxKind.UndefinedKeyword
+            || e.kind === ts.SyntaxKind.TrueKeyword || e.kind === ts.SyntaxKind.FalseKeyword
+            || ts.isStringLiteral(e) || ts.isNumericLiteral(e)) return true
+        if (isDirectNetworkCallExpr(e)) return true
+        if (ts.isIdentifier(e) && jsonSyms.has(refSymbol(e))) return true
+        if (ts.isCallExpression(e) && !e.questionDotToken) {
+          const c = unwrapExpr(e.expression)
+          if (c && ts.isPropertyAccessExpression(c)) {
+            if (['json', 'text', 'blob', 'arrayBuffer'].includes(c.name.text)) return true
+            if (c.name.text === 'catch' || c.name.text === 'then') return isHttpJsonExpr(c.expression)
+          }
+        }
+        return false
+      }
+      visitValue(fnNode.body, sub => {
+        if (ts.isFunctionDeclaration(sub) || ts.isFunctionExpression(sub) || ts.isArrowFunction(sub)) return false
+        if (ts.isVariableDeclaration(sub) && ts.isIdentifier(sub.name) && sub.initializer
+            && isHttpJsonExpr(sub.initializer)) {
+          const s = symbolAt(sub.name)
+          if (s && !fileAssigned.has(s)) jsonSyms.add(s)
+        }
+      }, false)
+      let ok = true
+      visitValue(fnNode.body, sub => {
+        if (!ok) return false
+        if (ts.isFunctionDeclaration(sub) || ts.isFunctionExpression(sub) || ts.isArrowFunction(sub)) return false
+        if (ts.isReturnStatement(sub) && sub.expression && !isHttpJsonExpr(sub.expression)) {
+          ok = false; return false
+        }
+      }, false)
+      return ok
+    }
+
     function isNetworkResponseExpr(expr) {
       let cur = unwrapExpr(expr)
       while (cur && ts.isAwaitExpression(cur)) cur = unwrapExpr(cur.expression)
@@ -4542,6 +5183,16 @@ function panelArming(filename, text) {
       if (callee && ts.isIdentifier(callee) && actWrapperSyms.has(refSymbol(callee))
           && cur.arguments.length === 1 && !ts.isSpreadElement(cur.arguments[0])) {
         return isNetworkResponseExpr(cur.arguments[0])
+      }
+      if (callee && ts.isIdentifier(callee)) {
+        const cs = refSymbol(callee)
+        if (cs && verifiedInnerFnsMap?.has(cs) && fnReturnsOnlyHttpResponseOrJson(verifiedInnerFnsMap.get(cs))) {
+          return true
+        }
+        if (cs && fileNetworkBodyParams.has(cs) && fileNetworkBodyParams.get(cs) !== 'opaque'
+            && fnReturnsOnlyHttpResponseOrJson(fileTopFnNodes.get(cs))) {
+          return true
+        }
       }
       return false
     }
@@ -4614,6 +5265,15 @@ function panelArming(filename, text) {
     const reasonTaintedObjFields = new Map()
     const handledFieldDestrInits = new Set()
 
+    const PURE_PRIMITIVE_METHODS = new Set([
+      'trim', 'trimStart', 'trimEnd', 'trimLeft', 'trimRight',
+      'toLowerCase', 'toUpperCase', 'toLocaleLowerCase', 'toLocaleUpperCase',
+      'substring', 'substr', 'charAt', 'charCodeAt', 'codePointAt',
+      'startsWith', 'endsWith', 'includes', 'indexOf', 'lastIndexOf',
+      'padStart', 'padEnd', 'repeat', 'normalize',
+      'toFixed', 'toPrecision', 'toExponential', 'toString',
+    ])
+
     function isPureBuiltinReadCall(callNode) {
       if (!callNode || !ts.isCallExpression(callNode) || callNode.questionDotToken) return false
       const c = unwrapExpr(callNode.expression)
@@ -4629,6 +5289,50 @@ function panelArming(filename, text) {
         }
       }
       return false
+    }
+
+    function isSafeStateSetterCall(callNode, argExpr) {
+      if (!callNode || !ts.isCallExpression(callNode) || callNode.questionDotToken) return false
+      if (!callNode.arguments.includes(argExpr)) return false
+      const callee = unwrapExpr(callNode.expression)
+      if (!callee || !ts.isIdentifier(callee)) return false
+      const cs = refSymbol(callee)
+      const valSet = cs && stateSetterToValue.get(cs)
+      if (!valSet || valSet.size === 0) return false
+      // Certify that none of the state variable(s) written by this setter are
+      // member-mutated or passed to an unverified call (`P1-3b4` / `P1-3 neg-2`).
+      let unsafe = false
+      visitValue(node.body, sub => {
+        if (unsafe) return false
+        if (!ts.isIdentifier(sub) || !isValueReadIdentifier(sub)) return
+        const s = refSymbol(sub)
+        if (!s || !valSet.has(s)) return
+        let up = sub
+        while (up.parent && (ts.isParenthesizedExpression(up.parent) || ts.isNonNullExpression(up.parent)
+            || ts.isAsExpression(up.parent) || ts.isSatisfiesExpression(up.parent)
+            || ts.isTypeAssertionExpression(up.parent)
+            || ((ts.isPropertyAccessExpression(up.parent) || ts.isElementAccessExpression(up.parent))
+                && up.parent.expression === up))) {
+          up = up.parent
+        }
+        if (isOnAssignmentLhs(up)) { unsafe = true; return false }
+        if (up.parent && (ts.isDeleteExpression(up.parent)
+            || ((ts.isPrefixUnaryExpression(up.parent) || ts.isPostfixUnaryExpression(up.parent))
+                && (up.parent.operator === ts.SyntaxKind.PlusPlusToken
+                    || up.parent.operator === ts.SyntaxKind.MinusMinusToken)))) {
+          unsafe = true; return false
+        }
+        if (up.parent && ts.isCallExpression(up.parent)) {
+          if (up.parent.expression === up) {
+            const isPureMethod = ts.isPropertyAccessExpression(up) && PURE_PRIMITIVE_METHODS.has(up.name.text)
+            if (!isPureMethod) { unsafe = true; return false }
+          } else if (!isPureBuiltinReadCall(up.parent)) {
+            unsafe = true; return false
+          }
+        }
+        if (up.parent && ts.isNewExpression(up.parent)) { unsafe = true; return false }
+      }, false)
+      return !unsafe
     }
 
     function isUnmutatedLocalObjSym(objSym) {
@@ -4689,7 +5393,10 @@ function panelArming(filename, text) {
             allAllowed = false; return false
           }
           if (up.parent && ts.isCallExpression(up.parent)) {
-            if (up.parent.expression === up || !isPureBuiltinReadCall(up.parent)) {
+            if (up.parent.expression === up) {
+              const isPureMethod = ts.isPropertyAccessExpression(up) && PURE_PRIMITIVE_METHODS.has(up.name.text)
+              if (!isPureMethod) { allAllowed = false; return false }
+            } else if (!isPureBuiltinReadCall(up.parent) && !isSafeStateSetterCall(up.parent, up)) {
               allAllowed = false; return false
             }
           }
@@ -5378,16 +6085,27 @@ function panelArming(filename, text) {
     //     synchronization for every `useRef` holding a committing callback or
     //     `reason` (`FN1a–d`, `FN4`, `FN5`).
     visitValue(node.body, n => {
-      if (!ts.isCallExpression(n) || n.questionDotToken || n.arguments.length < 2) return
+      if (!ts.isCallExpression(n) || n.arguments.length < 1) return
       const callee = unwrapExpr(n.expression)
       const isCb = isReactImport(callee, symbolAt, 'useCallback')
       const isMemo = isReactImport(callee, symbolAt, 'useMemo')
       if (!isCb && !isMemo) return
+      const hookLabel = isCb ? 'useCallback' : 'useMemo'
+      if (n.arguments.some(a => ts.isSpreadElement(a))) {
+        if (nodeCanCommit(n, true) || nodeReadsReason(n, true)) {
+          results.push({
+            label: `${prefix}stale ${hookLabel} unreadable deps`,
+            staticGates: [['atom', `<stale ${hookLabel} deps>`, null]],
+            twoStep: null,
+          })
+        }
+        return
+      }
+      if (n.arguments.length < 2) return
       const fn = unwrapExpr(n.arguments[0])
       if (!fn) return
       const isInlineFn = (ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) && Boolean(fn.body)
       if (!nodeCanCommit(fn, true) && !nodeReadsReason(fn, true)) return
-      const hookLabel = isCb ? 'useCallback' : 'useMemo'
       const depsExpr = unwrapExpr(n.arguments[1])
       if (!depsExpr || !ts.isArrayLiteralExpression(depsExpr)
           || depsExpr.elements.some(el => ts.isSpreadElement(el))) {
@@ -5584,6 +6302,16 @@ function panelArming(filename, text) {
     }
 
     for (const badRef of unreadableUseRefNodes) {
+      // Permit direct non-optional calls to benign same-file non-reason `useRef`
+      // hooks (like `usePrevious(sending)`, `[P1-3d]`) whose arguments neither
+      // commit nor read reason and whose body never mutates params or returns a ref.
+      const par = badRef.parent
+      const badSym = ts.isIdentifier(badRef) ? refSymbol(badRef) : undefined
+      if (badSym && par && ts.isCallExpression(par) && !par.questionDotToken && par.expression === badRef
+          && !par.arguments.some(a => ts.isSpreadElement(a) || nodeCanCommit(a, true) || nodeReadsReason(a, true))
+          && isBenignNonReasonRefHookFn(badSym)) {
+        continue
+      }
       results.push({
         label: `${prefix}unreadable useRef usage '${badRef.getText().slice(0, 40)}'`,
         staticGates: [['atom', '<unreadable useRef usage>', null]],
@@ -5820,6 +6548,77 @@ function panelArming(filename, text) {
       }
     }
 
+    // Refuse passing a committing callback or bare `useRef` / persistent
+    // container to an unverified / module-scope stash helper (`[P1-1e..g]`:
+    // `rememberCommit(commit)`, `stashRef(savedRef, readmit)`, `stashBox(box, readmit)`).
+    {
+      const matchesPersistentAll = s => Boolean(s && (persistentContainerSyms.has(s)
+        || [...persistentContainerSyms].some(p => containerAliasToRoots.get(s)?.has(p))))
+      let escapedHelperCall = null
+      visitValue(node.body, cur => {
+        if (escapedHelperCall) return false
+        if (!ts.isCallExpression(cur) || cur.arguments.length === 0) return
+        if (isTimerScheduleCall(cur, refSymbol) || isSafeJsxMapCall(cur)
+            || isSafeJsonStringifyCall(cur, refSymbol, nodeHasActiveCommitRef)) return
+        const callee = unwrapExpr(cur.expression)
+        if (!callee || isAnyReactHook(callee, symbolAt)) return
+        const calleeSym = ts.isIdentifier(callee) ? refSymbol(callee) : undefined
+        if (calleeSym && (inFlightRunners.has(calleeSym) || actWrapperSyms.has(calleeSym)
+            || stateSetterToValue.has(calleeSym) || localHelperBySym.has(calleeSym)
+            || fns.has(calleeSym))) {
+          return
+        }
+        // Allow `Promise.resolve(...)` / `Promise.all(...)` / `Promise.allSettled(...)` / `Promise.race(...)`.
+        if (ts.isPropertyAccessExpression(callee)
+            && (callee.name.text === 'resolve' || callee.name.text === 'all'
+                || callee.name.text === 'allSettled' || callee.name.text === 'race')
+            && ts.isIdentifier(unwrapExpr(callee.expression))
+            && unwrapExpr(callee.expression).text === 'Promise'
+            && !refSymbol(unwrapExpr(callee.expression))) {
+          return
+        }
+        // Allow `pair[1](...)` state tuple setters (already handled by `stateTupleSyms`).
+        if (ts.isElementAccessExpression(callee) && literalIndexOf(callee.argumentExpression) === 1
+            && stateTupleSyms.has(receiverRootSymbol(callee.expression, refSymbol))) {
+          return
+        }
+        // 1. Any active committing callback/fn passed as an argument to an unverified helper.
+        if (cur.arguments.some(a => !isNetworkResponseExpr(a) && nodeHasActiveCommitRef(a, true))) {
+          escapedHelperCall = cur; return false
+        }
+        // 2. Any bare `useRef` object itself passed to an unverified helper (`stashRef(savedRef, ...)`).
+        if (cur.arguments.some(a => {
+          const u = unwrapExpr(a)
+          return Boolean(u && ts.isIdentifier(u) && allLocalRefSyms.has(refSymbol(u)))
+        })) {
+          escapedHelperCall = cur; return false
+        }
+        // 3. Any persistent container passed alongside a commit/reason arg to a mutating/unknown helper.
+        if (persistentContainerSyms.size > 0
+            && cur.arguments.some(a => exprMentionsAnySym(a, matchesPersistentAll))
+            && cur.arguments.some(a => !isTimerScheduleCall(a, refSymbol)
+                && (nodeCanCommit(a, true) || nodeReadsReason(a, true)))) {
+          const isVerifiedTransport = Boolean(
+            (calleeSym && fileNetworkBodyParams.has(calleeSym))
+            || compTransportCallIndices(cur, compInfo, buildCompTransportSymMap(compInfo))
+          )
+          const isSafeReadOnlyHelper = Boolean(calleeSym && fileTopFnNodes.has(calleeSym)
+            && cur.arguments.every((a, idx) => !exprMentionsAnySym(a, matchesPersistentAll)
+                || isNonMutatingFileHelper(calleeSym, idx)))
+          if (!isVerifiedTransport && !isSafeReadOnlyHelper && !isPureBuiltinReadCall(cur)) {
+            escapedHelperCall = cur; return false
+          }
+        }
+      }, false)
+      if (escapedHelperCall) {
+        results.push({
+          label: `${prefix}escaped commit/ref/box helper call '${escapedHelperCall.getText().slice(0, 60)}'`,
+          staticGates: [['atom', '<escaped committing helper call>', null]],
+          twoStep: null,
+        })
+      }
+    }
+
     for (const escaped of escapedCommits) {
       results.push({
         label: `${prefix}escaped commit assignment ${escaped}`,
@@ -5857,7 +6656,7 @@ function panelArming(filename, text) {
           return
         }
         const callee = unwrapExpr(n.expression)
-        if (isSafeRenderHook(callee, symbolAt)
+        if ((!n.questionDotToken && isSafeRenderHook(callee, symbolAt))
             || isSafeJsonStringifyCall(n, refSymbol, nodeHasActiveCommitRef)) {
           for (const arg of n.arguments) checkTopLevelRenderCommits(arg)
           return
@@ -6303,6 +7102,458 @@ function panelArming(filename, text) {
       return null
     }
 
+    // Trace the exact reason bindings reachable from an intrinsic control's
+    // event handlers (`[P0]`, supporting multi-action components like
+    // `ConsoleShell.tsx::FreezeSwitch` where `Hold` sends `reason`,
+    // `Confirm reason` sends no reason, and `Replace reason` sends `replacement`).
+    // Returns a sorted array of reason keys when EVERY committing path is
+    // statically resolved to verified plain-payload network calls, or `null`
+    // (fail closed -> require ALL `sent` reasons of the act).
+    const compTransportSymMap = buildCompTransportSymMap(compInfo)
+    const compVerifiedPayloadParams = compVerifiedInnerTransportParams.get(compInfo)
+    const compVerifiedTransportFns = compVerifiedInnerTransportFns.get(compInfo)
+    function traceReachableReasonsForAttrs(commitAttrs) {
+      if (!ctx.isRoot || !commitAttrs || commitAttrs.length === 0) return null
+      const out = new Set()
+      const seenFns = new Set()
+      let opaque = false
+      const walkCommitExpr = root => {
+        if (!root || opaque) return
+        visitValue(root, sub => {
+          if (opaque) return false
+          if (!nodeCanCommit(sub, true)) return false
+          if (ts.isCallExpression(sub)) {
+            if (isTimerScheduleCall(sub, refSymbol)) {
+              if (sub.arguments.length === 0 || ts.isSpreadElement(sub.arguments[0])
+                  || sub.arguments.slice(1).some(a => nodeCanCommit(a, true))) {
+                opaque = true; return false
+              }
+              walkCommitExpr(sub.arguments[0])
+              return false
+            }
+            const callee = unwrapExpr(sub.expression)
+            const calleeSym = callee && ts.isIdentifier(callee) ? refSymbol(callee) : undefined
+            if (!sub.questionDotToken && calleeSym && (inFlightRunners.has(calleeSym) || actWrapperSyms.has(calleeSym))
+                && sub.arguments.length === 1 && !ts.isSpreadElement(sub.arguments[0])) {
+              walkCommitExpr(sub.arguments[0])
+              return false
+            }
+            if (isDirectNetworkCallExpr(sub)) {
+              const res = inspectFetchBody(sub, {
+                compNode: compInfo.node,
+                allowParam: false,
+                allowInnerTransportParam: false,
+                verifiedInnerPayloadParams: compVerifiedPayloadParams,
+                refSymbol,
+                fileAssigned,
+              })
+              if (!res.ok) { opaque = true; return false }
+              if (res.hasBody && res.payloadArg) {
+                const isParam = ts.isIdentifier(res.payloadArg)
+                  && Boolean(compVerifiedPayloadParams?.has(refSymbol(res.payloadArg)))
+                if (!isParam) {
+                  extractReasonsFromPayloadExpr(res.payloadArg, compInfo.node.body, constants, compInfo.reason, out)
+                }
+              }
+              return false
+            }
+            const propIndices = compTransportCallIndices(sub, compInfo, compTransportSymMap)
+            if (propIndices && propIndices !== 'opaque' && calleeSym && compVerifiedTransportFns?.has(calleeSym)) {
+              const check = validateCallBodyIndices(sub, propIndices, {
+                compNode: compInfo.node,
+                allowParam: false,
+                allowInnerTransportParam: false,
+                verifiedInnerPayloadParams: compVerifiedPayloadParams,
+                refSymbol,
+                fileAssigned,
+              })
+              if (!check.ok) { opaque = true; return false }
+              for (let i = 0; i < sub.arguments.length; i++) {
+                if (!propIndices.has(i) && nodeHasActiveCommitRef(sub.arguments[i], true)) {
+                  opaque = true; return false
+                }
+              }
+              for (const idx of propIndices) {
+                extractReasonsFromPayloadExpr(sub.arguments[idx], compInfo.node.body, constants, compInfo.reason, out)
+              }
+              // Also trace helper body for any literal non-param network calls.
+              const helperNode = compVerifiedTransportFns.get(calleeSym)
+              if (helperNode && !seenFns.has(calleeSym)) {
+                seenFns.add(calleeSym)
+                walkCommitExpr(helperNode.body)
+              }
+              return false
+            }
+            if (calleeSym && fileNetworkBodyParams.has(calleeSym)) {
+              const indices = fileNetworkBodyParams.get(calleeSym)
+              const check = validateCallBodyIndices(sub, indices, {
+                compNode: compInfo.node,
+                allowParam: false,
+                allowInnerTransportParam: false,
+                verifiedInnerPayloadParams: compVerifiedPayloadParams,
+                refSymbol,
+                fileAssigned,
+              })
+              if (!check.ok || indices === 'opaque') { opaque = true; return false }
+              for (let i = 0; i < sub.arguments.length; i++) {
+                if (!indices.has(i) && nodeHasActiveCommitRef(sub.arguments[i], true)) {
+                  opaque = true; return false
+                }
+              }
+              for (const idx of indices) {
+                extractReasonsFromPayloadExpr(sub.arguments[idx], compInfo.node.body, constants, compInfo.reason, out)
+              }
+              return false
+            }
+            if (!sub.questionDotToken && calleeSym && fns.has(calleeSym)
+                && !assigned.has(calleeSym) && !fileAssigned.has(calleeSym)
+                && sub.arguments.every(a => !ts.isSpreadElement(a) && !nodeCanCommit(a, true))) {
+              if (!seenFns.has(calleeSym)) {
+                seenFns.add(calleeSym)
+                walkCommitExpr(fns.get(calleeSym).fn.body)
+              }
+              return false
+            }
+            opaque = true; return false
+          }
+          if (ts.isIdentifier(sub) && isValueReadIdentifier(sub)) {
+            const sym = refSymbol(sub)
+            if (sym && committingSymbols.has(sym) && !safeMapDestructuredSyms.has(sym)) {
+              if (fns.has(sym) && !assigned.has(sym) && !fileAssigned.has(sym)) {
+                if (!seenFns.has(sym)) {
+                  seenFns.add(sym)
+                  walkCommitExpr(fns.get(sym).fn.body)
+                }
+                return false
+              }
+              opaque = true; return false
+            }
+          }
+          if (ts.isNewExpression(sub) || ts.isTaggedTemplateExpression(sub) || directActiveSinks.has(sub)) {
+            opaque = true; return false
+          }
+        }, true)
+      }
+      for (const attr of commitAttrs) {
+        if (!attr.expr) { opaque = true; break }
+        walkCommitExpr(attr.expr)
+        if (opaque) break
+      }
+      return opaque ? null : [...out].sort()
+    }
+
+    // Check whether a prop of the current component only ever receives plain
+    // non-JSX primitives at every call site in `source` (e.g. `lead`/`meta` on
+    // `Holds.tsx::ReleaseAct`) so `{lead}` inside a context provider is safe.
+    const compPropAllPrimitiveCache = new Map()
+    function isCompPropProvablyPrimitive(propName) {
+      if (compPropAllPrimitiveCache.has(propName)) return compPropAllPrimitiveCache.get(propName)
+      let compSym = null
+      if (ts.isFunctionDeclaration(node) && node.name) compSym = symbolAt(node.name)
+      else if (node.parent && ts.isVariableDeclaration(node.parent) && ts.isIdentifier(node.parent.name)) {
+        compSym = symbolAt(node.parent.name)
+      }
+      if (!compSym) { compPropAllPrimitiveCache.set(propName, false); return false }
+      let callSites = 0
+      let allPrim = true
+      const isSimplePrimExpr = e => {
+        e = unwrapExpr(e)
+        if (!e) return false
+        if (ts.isStringLiteral(e) || ts.isNoSubstitutionTemplateLiteral(e) || ts.isTemplateExpression(e)
+            || ts.isNumericLiteral(e) || e.kind === ts.SyntaxKind.TrueKeyword
+            || e.kind === ts.SyntaxKind.FalseKeyword || e.kind === ts.SyntaxKind.NullKeyword) return true
+        if (ts.isBinaryExpression(e) && e.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+          return isSimplePrimExpr(e.left) && isSimplePrimExpr(e.right)
+        }
+        if (ts.isConditionalExpression(e)) {
+          return isSimplePrimExpr(e.whenTrue) && isSimplePrimExpr(e.whenFalse)
+        }
+        return false
+      }
+      const sites = jsxCallSitesByCompSym.get(compSym) ?? []
+      if (sites.length === 0) { compPropAllPrimitiveCache.set(propName, false); return false }
+      for (const sub of sites) {
+        for (const attr of sub.attributes.properties) {
+          if (ts.isJsxSpreadAttribute(attr)) { allPrim = false; break }
+          if (ts.isIdentifier(attr.name) && attr.name.text === propName) {
+            if (!attr.initializer) continue
+            if (ts.isStringLiteral(attr.initializer)) continue
+            if (ts.isJsxExpression(attr.initializer) && attr.initializer.expression
+                && isSimplePrimExpr(attr.initializer.expression)) continue
+            allPrim = false; break
+          }
+        }
+        if (!allPrim) break
+      }
+      compPropAllPrimitiveCache.set(propName, allPrim)
+      return allPrim
+    }
+
+    function isProvablyPrimitiveExpr(e, seen = new Set()) {
+      e = unwrapExpr(e)
+      if (!e) return false
+      if (e.kind === ts.SyntaxKind.NullKeyword || e.kind === ts.SyntaxKind.UndefinedKeyword
+          || e.kind === ts.SyntaxKind.TrueKeyword || e.kind === ts.SyntaxKind.FalseKeyword
+          || ts.isStringLiteral(e) || ts.isNoSubstitutionTemplateLiteral(e)
+          || ts.isTemplateExpression(e) || ts.isNumericLiteral(e)) return true
+      if (ts.isPrefixUnaryExpression(e)
+          && (e.operator === ts.SyntaxKind.ExclamationToken || e.operator === ts.SyntaxKind.PlusToken
+              || e.operator === ts.SyntaxKind.MinusToken || e.operator === ts.SyntaxKind.TildeToken)) return true
+      if (ts.isTypeOfExpression(e) || ts.isVoidExpression(e)) return true
+      if (ts.isBinaryExpression(e)) {
+        const op = e.operatorToken.kind
+        if (op === ts.SyntaxKind.EqualsEqualsToken || op === ts.SyntaxKind.EqualsEqualsEqualsToken
+            || op === ts.SyntaxKind.ExclamationEqualsToken || op === ts.SyntaxKind.ExclamationEqualsEqualsToken
+            || op === ts.SyntaxKind.LessThanToken || op === ts.SyntaxKind.LessThanEqualsToken
+            || op === ts.SyntaxKind.GreaterThanToken || op === ts.SyntaxKind.GreaterThanEqualsToken
+            || op === ts.SyntaxKind.InKeyword || op === ts.SyntaxKind.InstanceOfKeyword
+            || op === ts.SyntaxKind.PlusToken || op === ts.SyntaxKind.MinusToken
+            || op === ts.SyntaxKind.AsteriskToken || op === ts.SyntaxKind.SlashToken
+            || op === ts.SyntaxKind.PercentToken) return true
+        if (op === ts.SyntaxKind.AmpersandAmpersandToken || op === ts.SyntaxKind.BarBarToken
+            || op === ts.SyntaxKind.QuestionQuestionToken) {
+          return isProvablyPrimitiveExpr(e.left, seen) && isProvablyPrimitiveExpr(e.right, seen)
+        }
+      }
+      if (ts.isConditionalExpression(e)) {
+        return isProvablyPrimitiveExpr(e.whenTrue, seen) && isProvablyPrimitiveExpr(e.whenFalse, seen)
+      }
+      if (ts.isCallExpression(e)) {
+        if (isPureBuiltinReadCall(e)) return true
+        const c = unwrapExpr(e.expression)
+        if (c && ts.isPropertyAccessExpression(c) && PURE_PRIMITIVE_METHODS.has(c.name.text)) return true
+      }
+      if (ts.isIdentifier(e)) {
+        const sym = refSymbol(e)
+        if (e.text === 'undefined' && (!sym || !isDeclaredInSource(sym, source))) return true
+        if (!sym || seen.has(sym)) return false
+        if (primitiveLocalSyms.has(sym)) return true
+        if (constants.has(sym)) {
+          seen.add(sym)
+          return isProvablyPrimitiveExpr(constants.get(sym), seen)
+        }
+      }
+      return false
+    }
+
+    // Check whether a same-file child component never mutates a given prop
+    // (`[P1-3a]`: allows `<RefusalBanner message={refused} />` and
+    // `<HoldToSign busy={sending} />` while refusing `<StampComp sig={sig} n={...} />`).
+    const compPropNonMutatingCache = new Map()
+    function compDoesNotMutateProp(childComp, propName) {
+      let inner = compPropNonMutatingCache.get(childComp)
+      if (inner?.has(propName)) return inner.get(propName)
+      const save = val => {
+        if (!inner) { inner = new Map(); compPropNonMutatingCache.set(childComp, inner) }
+        inner.set(propName, val)
+        return val
+      }
+      if (!childComp || !childComp.node || !childComp.node.body) return save(false)
+      const propSyms = new Set()
+      for (const [s, pName] of childComp.allPropBindings) {
+        if (pName === propName) propSyms.add(s)
+      }
+      if (childComp.propsObjectSymbol) propSyms.add(childComp.propsObjectSymbol)
+      if (childComp.restPropsSymbol && ![...childComp.allPropBindings.values()].includes(propName)) {
+        propSyms.add(childComp.restPropsSymbol)
+      }
+      if (propSyms.size === 0) return save(true)
+      const isDeclInChild = sym => {
+        const ds = sym?.declarations
+        return Boolean(ds && ds.length > 0
+          && ds.every(d => d.getStart() >= childComp.node.getStart() && d.end <= childComp.node.end))
+      }
+      const mentionsProp = expr => {
+        let hit = false
+        visitValue(expr, sub => {
+          if (hit) return false
+          if (ts.isIdentifier(sub) && isValueReadIdentifier(sub) && propSyms.has(refSymbol(sub))) {
+            hit = true; return false
+          }
+        }, false)
+        return hit
+      }
+      let safe = true
+      visitValue(childComp.node.body, n => {
+        if (!safe) return false
+        if (ts.isBinaryExpression(n) && isAssignmentOperator(n.operatorToken.kind)) {
+          const lhs = unwrapExpr(n.left)
+          if (!lhs) return
+          if (!ts.isIdentifier(lhs) && mentionsProp(lhs)) { safe = false; return false }
+          if (mentionsProp(n.right)) {
+            const targets = new Set()
+            collectWriteTargets(lhs, targets, refSymbol, true)
+            for (const t of targets) {
+              if (!isDeclInChild(t)) { safe = false; return false }
+            }
+          }
+        } else if ((ts.isForOfStatement(n) || ts.isForInStatement(n))
+            && !ts.isVariableDeclarationList(n.initializer)) {
+          const init = unwrapExpr(n.initializer)
+          if (init && !ts.isIdentifier(init) && mentionsProp(init)) { safe = false; return false }
+        } else if (ts.isDeleteExpression(n) && mentionsProp(n.expression)) {
+          safe = false; return false
+        } else if ((ts.isPrefixUnaryExpression(n) || ts.isPostfixUnaryExpression(n))
+            && (n.operator === ts.SyntaxKind.PlusPlusToken || n.operator === ts.SyntaxKind.MinusMinusToken)
+            && mentionsProp(n.operand)) {
+          safe = false; return false
+        } else if (ts.isCallExpression(n)) {
+          const callee = unwrapExpr(n.expression)
+          const isAllowed = Boolean(callee && (
+            isAnyReactHook(callee, symbolAt) || isPureBuiltinReadCall(n)
+            || (ts.isPropertyAccessExpression(callee) && PURE_PRIMITIVE_METHODS.has(callee.name.text))
+          ))
+          if (!isAllowed && n.arguments.some(a => mentionsProp(a))) {
+            const cs = callee && ts.isIdentifier(callee) ? refSymbol(callee) : undefined
+            const isNonMut = Boolean(cs && n.arguments.every((a, idx) => !mentionsProp(a) || isNonMutatingFileHelper(cs, idx)))
+            if (!isNonMut) { safe = false; return false }
+          }
+        } else if ((ts.isNewExpression(n) || ts.isTaggedTemplateExpression(n)) && mentionsProp(n)) {
+          safe = false; return false
+        }
+      }, false)
+      return save(safe)
+    }
+
+    // Precompute full descendant sets (syntactic + lifted JSX constants +
+    // local render helpers) and unverifiable dynamic child expressions for
+    // every context provider / wrapper item (`[P1-2]`).
+    const provDescendants = new Map()
+    for (const prov of items) {
+      const isDirectProv = Boolean(localProviderContextSymbol(prov.tag, localCtxState.ctxAliases))
+      const provCompSym = ts.isIdentifier(prov.tag) ? symbolAt(prov.tag) : undefined
+      const provComp = provCompSym && childComponents.get(provCompSym)
+      const isWrapperProv = Boolean(provComp && compProvidedContexts.get(provComp)?.size > 0)
+      if (!isDirectProv && !isWrapperProv) continue
+      const descItems = new Set()
+      const unreadableExprs = []
+      for (const sub of items) {
+        if (sub === prov) continue
+        if (sub.node.getStart() >= prov.node.getStart() && sub.node.end <= prov.node.end) {
+          descItems.add(sub)
+        }
+      }
+      const queue = [prov, ...descItems]
+      const visitedItems = new Set(queue)
+      const visitedSyms = new Set()
+      const addSubtreeItems = astNode => {
+        if (!astNode) return
+        for (const it of items) {
+          if (it === prov) continue
+          if (it.node.getStart() >= astNode.getStart() && it.node.end <= astNode.end) {
+            descItems.add(it)
+            if (!visitedItems.has(it)) {
+              visitedItems.add(it)
+              queue.push(it)
+            }
+          }
+        }
+      }
+      const traceChildExpr = (expr, isDirectProvChild) => {
+        expr = unwrapExpr(expr)
+        if (!expr) return
+        if (ts.isJsxElement(expr) || ts.isJsxSelfClosingElement(expr) || ts.isJsxFragment(expr)) {
+          addSubtreeItems(expr)
+          return
+        }
+        if (isProvablyPrimitiveExpr(expr)) return
+        if (ts.isBinaryExpression(expr)) {
+          const op = expr.operatorToken.kind
+          if (op === ts.SyntaxKind.AmpersandAmpersandToken) {
+            traceChildExpr(expr.right, isDirectProvChild)
+            return
+          }
+          if (op === ts.SyntaxKind.BarBarToken || op === ts.SyntaxKind.QuestionQuestionToken) {
+            traceChildExpr(expr.left, isDirectProvChild)
+            traceChildExpr(expr.right, isDirectProvChild)
+            return
+          }
+          unreadableExprs.push(expr)
+          return
+        }
+        if (ts.isConditionalExpression(expr)) {
+          traceChildExpr(expr.whenTrue, isDirectProvChild)
+          traceChildExpr(expr.whenFalse, isDirectProvChild)
+          return
+        }
+        if (ts.isArrayLiteralExpression(expr)) {
+          for (const el of expr.elements) {
+            if (ts.isSpreadElement(el)) { unreadableExprs.push(el); continue }
+            traceChildExpr(el, isDirectProvChild)
+          }
+          return
+        }
+        if (isSafeJsxMapCall(expr)) {
+          addSubtreeItems(expr)
+          return
+        }
+        if (ts.isIdentifier(expr)) {
+          const sym = refSymbol(expr)
+          if (!sym) {
+            if (expr.text === 'undefined') return
+            unreadableExprs.push(expr); return
+          }
+          if (visitedSyms.has(sym)) return
+          visitedSyms.add(sym)
+          if (constants.has(sym)) {
+            const init = constants.get(sym)
+            addSubtreeItems(init)
+            traceChildExpr(init, isDirectProvChild)
+            return
+          }
+          if (primitiveLocalSyms.has(sym)) return
+          if (allPropBindings.has(sym)) {
+            const propName = allPropBindings.get(sym)
+            if (propName === 'children' && !ctx.isRoot && compProvidedContexts.get(compInfo)?.size > 0) return
+            if (!isDirectProvChild && isCompPropProvablyPrimitive(propName)) return
+            unreadableExprs.push(expr); return
+          }
+          unreadableExprs.push(expr); return
+        }
+        if (ts.isCallExpression(expr)) {
+          const callee = unwrapExpr(expr.expression)
+          if (!expr.questionDotToken && callee && ts.isIdentifier(callee)) {
+            const fnSym = refSymbol(callee)
+            if (fnSym && fns.has(fnSym) && !assigned.has(fnSym) && !fileAssigned.has(fnSym)) {
+              const fnNode = fns.get(fnSym).fn
+              addSubtreeItems(fnNode.body)
+              if (!ts.isBlock(fnNode.body)) {
+                traceChildExpr(fnNode.body, isDirectProvChild)
+              } else {
+                visitValue(fnNode.body, s => {
+                  if (ts.isReturnStatement(s) && s.expression) traceChildExpr(s.expression, isDirectProvChild)
+                }, false)
+              }
+              return
+            }
+          }
+          unreadableExprs.push(expr); return
+        }
+        if (ts.isPropertyAccessExpression(expr) && !isDirectProvChild) {
+          const rootSym = receiverRootSymbol(expr, refSymbol)
+          if (rootSym && (allPropBindings.has(rootSym) || primitiveLocalSyms.has(rootSym))) return
+        }
+        unreadableExprs.push(expr)
+      }
+      while (queue.length > 0) {
+        const cur = queue.shift()
+        for (const ce of cur.childExprs) {
+          traceChildExpr(ce, cur === prov)
+        }
+        if (cur !== prov) {
+          for (const attr of cur.allAttrs) {
+            if (!attr.expr) continue
+            const u = unwrapExpr(attr.expr)
+            if (u && ts.isIdentifier(u)) {
+              const s = refSymbol(u)
+              if (s && constants.has(s)) addSubtreeItems(constants.get(s))
+            }
+          }
+        }
+      }
+      provDescendants.set(prov, { items: descItems, unreadableExprs })
+    }
+
     // 6. Inspect every JSX element in this component.
     for (const item of items) {
       const tagText = item.tag.getText()
@@ -6388,6 +7639,7 @@ function panelArming(filename, text) {
             label: `${prefix}<${tagText} ${handlersDesc}>`,
             staticGates: staticGatesForItem(item, null, false, false),
             twoStep: null,
+            reasons: traceReachableReasonsForAttrs(unblockedEventCommitAttrs),
           })
         }
 
@@ -6495,10 +7747,14 @@ function panelArming(filename, text) {
             }
           }
 
+          const hasNativeFormSubmit = blockedEventCommitAttrs.some(a =>
+            (tagText === 'form' && (a.name === 'action' || a.name === 'method'))
+            || ((tagText === 'button' || tagText === 'input') && (a.name === 'formAction' || a.name === 'form')))
           results.push({
             label: `${prefix}<${tagText}${disabledDesc} ${handlersDesc}>`,
             staticGates: staticGates.length ? staticGates : [['atom', '<no gate>', null]],
             twoStep,
+            reasons: hasNativeFormSubmit ? null : traceReachableReasonsForAttrs(blockedEventCommitAttrs),
           })
         }
       } else {
@@ -6506,16 +7762,19 @@ function panelArming(filename, text) {
         // React 19 `<Ctx value={...}>`, `<Sneaky ...>`).
         const localProviderCtxSym = localProviderContextSymbol(item.tag, localCtxState.ctxAliases)
 
-        function unwrapContextValueObjectLiteral(expr, depth = 0, unwrappedSyms = null) {
+        function unwrapContextValueObjectLiteral(expr, depth = 0, unwrappedSyms = null, blockConsts = null) {
           if (depth > 4) return null
           expr = unwrapExpr(expr)
           if (!expr) return null
           if (ts.isObjectLiteralExpression(expr)) return expr
           if (ts.isIdentifier(expr)) {
             const sym = refSymbol(expr)
+            if (sym && blockConsts && blockConsts.has(sym)) {
+              return unwrapContextValueObjectLiteral(blockConsts.get(sym), depth + 1, unwrappedSyms, blockConsts)
+            }
             if (!sym || !constants.has(sym) || !isUnmutatedLocalObjSym(sym)) return null
             if (unwrappedSyms) unwrappedSyms.push(sym)
-            return unwrapContextValueObjectLiteral(constants.get(sym), depth + 1, unwrappedSyms)
+            return unwrapContextValueObjectLiteral(constants.get(sym), depth + 1, unwrappedSyms, blockConsts)
           }
           if (ts.isCallExpression(expr) && !expr.questionDotToken
               && expr.arguments.length >= 1 && !ts.isSpreadElement(expr.arguments[0])
@@ -6524,22 +7783,38 @@ function panelArming(filename, text) {
             if (!factory || !(ts.isArrowFunction(factory) || ts.isFunctionExpression(factory))
                 || factory.parameters.length !== 0 || !factory.body) return null
             if (!ts.isBlock(factory.body)) {
-              return unwrapContextValueObjectLiteral(factory.body, depth + 1, unwrappedSyms)
+              return unwrapContextValueObjectLiteral(factory.body, depth + 1, unwrappedSyms, blockConsts)
             }
-            if (factory.body.statements.length === 1 && ts.isReturnStatement(factory.body.statements[0])
-                && factory.body.statements[0].expression) {
-              return unwrapContextValueObjectLiteral(factory.body.statements[0].expression, depth + 1, unwrappedSyms)
+            // Support multi-statement `useMemo(() => { const draftKey = ...; return { ... } }, [...])`
+            // (`[P2-2]`): require strictly leading `const` Identifier declarations (no
+            // side-effecting statements) followed by a single final `return` statement.
+            const stmts = factory.body.statements
+            if (stmts.length === 0) return null
+            const lastStmt = stmts[stmts.length - 1]
+            if (!ts.isReturnStatement(lastStmt) || !lastStmt.expression) return null
+            const localMap = new Map(blockConsts ?? [])
+            for (let i = 0; i < stmts.length - 1; i++) {
+              const st = stmts[i]
+              if (!ts.isVariableStatement(st) || !(st.declarationList.flags & ts.NodeFlags.Const)) return null
+              for (const decl of st.declarationList.declarations) {
+                if (!ts.isIdentifier(decl.name) || !decl.initializer) return null
+                const ds = symbolAt(decl.name)
+                if (!ds || assigned.has(ds) || fileAssigned.has(ds)) return null
+                localMap.set(ds, decl.initializer)
+              }
             }
-            return null
+            return unwrapContextValueObjectLiteral(lastStmt.expression, depth + 1, unwrappedSyms, localMap)
           }
           return null
         }
 
         function auditDescendantsOfReasonProvider(provItem) {
-          // Ensure no unreadable/external consumer sits inside a reason-carrying provider.
-          for (const sub of items) {
+          // Ensure no unreadable/external consumer or untraceable dynamic child
+          // sits inside a reason-carrying provider (syntactic OR lifted, `[P1-2]`).
+          const info = provDescendants.get(provItem)
+          const subs = info ? info.items : []
+          for (const sub of subs) {
             if (sub === provItem) continue
-            if (sub.node.getStart() < provItem.node.getStart() || sub.node.end > provItem.node.end) continue
             const subIntrinsic = ts.isIdentifier(sub.tag) && /^[a-z]/.test(sub.tag.text)
             if (subIntrinsic) continue
             if (localProviderContextSymbol(sub.tag, localCtxState.ctxAliases)) continue
@@ -6551,6 +7826,13 @@ function panelArming(filename, text) {
                 twoStep: null,
               })
             }
+          }
+          for (const badExpr of (info?.unreadableExprs ?? [])) {
+            results.push({
+              label: `${prefix}<${provItem.tag.getText()}> (unreadable context child '${badExpr.getText().slice(0, 40)}')`,
+              staticGates: [['atom', `<unreadable context child ${badExpr.getText().slice(0, 40)}>`, null]],
+              twoStep: null,
+            })
           }
         }
 
@@ -6730,8 +8012,34 @@ function panelArming(filename, text) {
           if (ts.isForStatement(par) && par.condition === cur) {
             return true
           }
-          if (ts.isCallExpression(par) && par.arguments.includes(cur) && isPureBuiltinReadCall(par)) {
-            return true
+          if (ts.isCallExpression(par)) {
+            // 1. Pure built-in coercions (`Boolean(cur)`, `String(cur)`, `Number(cur)`, `Array.isArray(cur)`).
+            if (par.arguments.includes(cur) && isPureBuiltinReadCall(par)) return true
+            // 2. Pure read-only string/number methods (`refused.trim()`, `(refused ?? '').trim().length > 0`, `[P1-3b]`).
+            if (par.expression === cur && ts.isPropertyAccessExpression(cur)) {
+              if (PURE_PRIMITIVE_METHODS.has(cur.name.text)) return true
+              if (cur.name.text === 'slice' || cur.name.text === 'split') {
+                return isAllowedPureReadPosition(par, uVal, matchesSym, depth + 1)
+              }
+            }
+            // 3. React state setters (`setLastSeq(refusalSignal.seq)`, `[P1-3b]`): allowed when
+            //    none of the target state variables are member-mutated or passed to unverified calls.
+            if (!par.questionDotToken && par.arguments.includes(cur)) {
+              const pCallee = unwrapExpr(par.expression)
+              const pCalleeSym = pCallee && ts.isIdentifier(pCallee) ? refSymbol(pCallee) : undefined
+              if (pCalleeSym && stateSetterToValue.has(pCalleeSym)) {
+                return isSafeStateSetterCall(par, cur)
+              }
+              // 4. Benign non-mutating same-file helpers / hooks (`usePrevious(sending)`, `[P1-3d]`).
+              const argIdx = par.arguments.indexOf(cur)
+              if (pCalleeSym && argIdx >= 0 && isNonMutatingFileHelper(pCalleeSym, argIdx)) {
+                if (isProvablyPrimitiveExpr(cur)) return true
+                return isAllowedPureReadPosition(par, uVal, matchesSym, depth + 1)
+              }
+              // 5. `createContext(defaultVal)` for module-level `as const` defaults (`[P1-3c]`).
+              if (pCallee && isReactImport(pCallee, symbolAt, 'createContext')) return true
+            }
+            return false
           }
           if (ts.isJsxExpression(par) && par.expression === cur) {
             const gp = par.parent
@@ -6748,6 +8056,13 @@ function panelArming(filename, text) {
                 if (gp.name.text === 'value' && localProviderContextSymbol(tag, localCtxState.ctxAliases)) {
                   return true
                 }
+                // Same-file display/child component that never mutates this prop (`<RefusalBanner message={refused} />`,
+                // `<HoldToSign busy={sending} />`, `[P1-3a]`), OR provably-primitive prop to any component.
+                if (ts.isIdentifier(tag)) {
+                  const childComp = childComponents.get(symbolAt(tag))
+                  if (childComp && compDoesNotMutateProp(childComp, gp.name.text)) return true
+                }
+                if (isProvablyPrimitiveExpr(cur)) return true
               }
             }
             return false
@@ -6883,19 +8198,62 @@ function panelArming(filename, text) {
           return false
         }
 
+        function isDeeplyImmutableAsConstValue(valExpr, seen = new Set()) {
+          if (isImmutableModulePrimitive(valExpr, seen)) return true
+          valExpr = unwrapExpr(valExpr)
+          if (!valExpr) return false
+          if (ts.isObjectLiteralExpression(valExpr)) {
+            return valExpr.properties.every(p => {
+              if (ts.isPropertyAssignment(p)) {
+                const k = ts.isIdentifier(p.name) ? p.name.text : literalStringValue(p.name)
+                return k !== null && isDeeplyImmutableAsConstValue(p.initializer, seen)
+              }
+              return false
+            })
+          }
+          if (ts.isArrayLiteralExpression(valExpr)) {
+            return valExpr.elements.every(el => !ts.isSpreadElement(el) && isDeeplyImmutableAsConstValue(el, seen))
+          }
+          return false
+        }
+
+        function isDeeplyImmutableAsConstModuleInit(initExpr, seen = new Set()) {
+          let cur = initExpr
+          while (cur && ts.isParenthesizedExpression(cur)) cur = cur.expression
+          if (!cur) return false
+          if (ts.isAsExpression(cur) && ts.isTypeReferenceNode(cur.type)
+              && ts.isIdentifier(cur.type.typeName) && cur.type.typeName.text === 'const') {
+            return isDeeplyImmutableAsConstValue(cur.expression, seen)
+          }
+          if (ts.isCallExpression(cur) && !cur.questionDotToken && cur.arguments.length === 1
+              && !ts.isSpreadElement(cur.arguments[0])) {
+            const c = unwrapExpr(cur.expression)
+            if (c && ts.isPropertyAccessExpression(c) && c.name.text === 'freeze'
+                && ts.isIdentifier(unwrapExpr(c.expression)) && unwrapExpr(c.expression).text === 'Object'
+                && !refSymbol(unwrapExpr(c.expression))) {
+              return isDeeplyImmutableAsConstValue(cur.arguments[0], seen)
+            }
+          }
+          return false
+        }
+
         function exprReferencesMemberMutatedLocal(expr, uVal) {
-          // Strict read-usage allowlist (`R13 P0-1` / `R13 P0-2` / `R14 P0-1`):
+          // Strict read-usage allowlist (`R13 P0-1` / `R13 P0-2` / `R14 P0-1` / `[P1-3]`):
           // fail closed (`true`) if any referenced local symbol (or its
           // transitive aliases) is ever used outside an allowlisted pure
           // read-only position, if any module-scope symbol is anything other
           // than a single top-level `const` bound to an immutable JS primitive
-          // literal (blocking `{ sig: S }`, `[S] as const`, imports, etc.), or
-          // if `expr` invokes an unallowlisted call/constructor/tagged-template.
+          // or unmutated deeply-primitive `as const` literal (blocking `{ sig: S }`,
+          // `[S] as const`, cast-and-mutate, imports, etc.), or if `expr` invokes
+          // an unallowlisted call/constructor/tagged-template.
           let hit = false
           visitValue(expr, sub => {
             if (hit) return false
             if (ts.isCallExpression(sub) && !isPureBuiltinReadCall(sub)) {
-              hit = true; return false
+              const c = unwrapExpr(sub.expression)
+              const isPureMethod = Boolean(c && ts.isPropertyAccessExpression(c)
+                && PURE_PRIMITIVE_METHODS.has(c.name.text))
+              if (!isPureMethod) { hit = true; return false }
             }
             if (ts.isNewExpression(sub) || ts.isTaggedTemplateExpression(sub)) {
               hit = true; return false
@@ -6913,11 +8271,19 @@ function panelArming(filename, text) {
               const d = decls && decls.length === 1 ? decls[0] : null
               if (!d || !ts.isVariableDeclaration(d) || !d.initializer
                   || !ts.isVariableDeclarationList(d.parent)
-                  || !(d.parent.flags & ts.NodeFlags.Const)
-                  || !isImmutableModulePrimitive(d.initializer, new Set([sym]))) {
+                  || !(d.parent.flags & ts.NodeFlags.Const)) {
                 hit = true; return false
               }
-              return
+              if (isImmutableModulePrimitive(d.initializer, new Set([sym]))) return
+              if (isDeeplyImmutableAsConstModuleInit(d.initializer, new Set([sym]))) {
+                // Verify the `as const` object is never cast-and-mutated or passed
+                // to a helper anywhere in `source` (`P1-3c` / `P1-3 neg-1`).
+                if (symSetHasNonPureReadUsage(s => s === sym, uVal, true)) {
+                  hit = true; return false
+                }
+                return
+              }
+              hit = true; return false
             }
             const rootsToCheck = new Set([sym, ...(containerAliasToRoots.get(sym) ?? [])])
             const matchesSym = s => Boolean(s && (rootsToCheck.has(s)
@@ -6930,12 +8296,13 @@ function panelArming(filename, text) {
         }
 
         // Compute reason-tainted fields provided by any enclosing file-local
-        // `<Ctx.Provider>`, React 19 `<Ctx>`, or provider wrapper `<SafetyProvider>`.
+        // `<Ctx.Provider>`, React 19 `<Ctx>`, or provider wrapper `<SafetyProvider>`
+        // (both syntactic AND lifted JSX descendants, `[P1-2]`).
         const childReasonContextFields = new Map(ctx.reasonContextFields ?? [])
         const enclosingWrappers = []
         for (const prov of items) {
           if (prov === item) continue
-          if (item.node.getStart() < prov.node.getStart() || item.node.end > prov.node.end) continue
+          if (!provDescendants.get(prov)?.items.has(item)) continue
           const provCtxSym = localProviderContextSymbol(prov.tag, localCtxState.ctxAliases)
           if (provCtxSym) {
             const valAttr = prov.allAttrs.find(a => a.name === 'value')
@@ -7539,19 +8906,30 @@ class ConsoleGateIsShared(unittest.TestCase):
                         "and is NOT gated: this guard found no committing "
                         "control in the act at all, so it will not certify "
                         "an act whose commit trigger it cannot read")
-                    # **`all` over EVERY reason AND EVERY committing control.**
-                    # Every reason this act puts on the wire must be gated on
-                    # EVERY control that can commit the act — never picking
-                    # one flattering reason or one flattering control while a
-                    # second control commits without the gate (#1193).
+                    # **`all` over EVERY reachable reason AND EVERY committing control.**
+                    # Every reason reachable from a committing control's path
+                    # must be gated on that control (and controls whose path
+                    # cannot be resolved to verified plain-payload calls gate
+                    # ALL posted reasons of the act). Every posted reason must
+                    # also be covered by at least one audited control (#1193, `[P0]`).
                     failures = []
-                    for r in sorted(sent):
-                        for ctrl in controls:
+                    covered_reasons = set()
+                    for ctrl in controls:
+                        ctrl_reasons = ctrl.get("reasons")
+                        req_reasons = (
+                            sorted(sent) if ctrl_reasons is None
+                            else sorted(set(ctrl_reasons))
+                        )
+                        covered_reasons.update(req_reasons)
+                        for r in req_reasons:
                             bad = _control_ungated(ctrl, r)
                             if bad:
                                 failures.append(
                                     f"reason {r!r} on {ctrl['label']!r} "
                                     f"— ungated: {bad}")
+                    for r in sorted(sent - covered_reasons):
+                        failures.append(
+                            f"reason {r!r} has no verifiable committing control")
                     self.assertEqual(
                         failures, [],
                         f"{panel}::{name} posts {sorted(sent)} as its "
@@ -11714,6 +13092,426 @@ class ConsoleGateParser(unittest.TestCase):
                  "        hasRefusal: refused !== null,\n"
                  "      }}>\n"),
             )
+
+    def test_r6_freeze_switch_state_tuples_lifted_context_and_idiomatic_reads(self):
+        """Round 6 cures for Side-Kick R5 findings (`[P0]`, `[P1-1]`, `[P1-2]`, `[P1-3]`, `[P2-1]`, `[P2-2]`):
+        - [P0] In-component payload-forwarding helpers (`ConsoleShell.tsx::FreezeSwitch::postFreeze`)
+          and per-control reachable-reason gating (`Hold` -> `reason`, `Confirm reason` -> `[]`,
+          `Replace reason` -> `replacement`);
+        - [P1-1] Object-destructured `useState`/`useReducer`, two-step tuple unpack, indexed
+          `pair[0]`/`pair[1]`, and module-scope callback/ref/box stash helpers;
+        - [P1-2] Lifted JSX constants (`{leakElem}`, `{holdBtn}`) and render helpers (`{renderLeak()}`)
+          and unverifiable dynamic children under reason-carrying context providers;
+        - [P1-3] Zero false positives for idiomatic display child props, pure string methods,
+          React state setters, deeply-immutable module `as const` fallbacks, and benign `usePrevious`;
+        - [P2-1] Optional-chained `useCallback?.(..., [])` / `useMemo?.(..., [])`;
+        - [P2-2] Multi-statement `useMemo(() => { const draftKey = ...; return { ... } }, [...])`."""
+        q_import = "import { useCallback, useEffect, useRef, useState } from 'react'\n"
+        q_act_decl = "function ReadmitAct(\n"
+        q_start = "  function start() {\n"
+        q_btn_end = '          <span className="holdring" data-safety-motion aria-hidden="true" />\n        </button>\n'
+        holds_import = "  createContext, useCallback, useContext, useEffect, useRef, useState,\n"
+        holds_prov = (
+            "      <HoldActionSafety.Provider value={{\n"
+            "        sending,\n"
+            "        draftKey: `${url}\\u0000${reason}`,\n"
+            "        refusalSignal,\n"
+            "        hasRefusal: refused !== null,\n"
+            "      }}>\n"
+        )
+        holds_use_ctx = "  const { sending, draftKey, refusalSignal, hasRefusal } = useContext(HoldActionSafety)\n"
+        holds_ready_ref = (
+            "  const readyRef = useRef(ready)\n"
+            "  readyRef.current = ready\n"
+        )
+        holds_eff_ready = (
+            "  const effectiveReady = ready || Boolean(refusalSignal && refusalSignal.status && refusalSignal.status > 0)\n"
+            "  const readyRef = useRef(effectiveReady)\n"
+            "  readyRef.current = effectiveReady\n"
+        )
+
+        # [P0] ConsoleShell.tsx::FreezeSwitch passes live and fails red when any reason gate is dropped.
+        with self.subTest("P0 positive: live ConsoleShell.tsx::FreezeSwitch passes"):
+            self.check_single_panel_edits("ConsoleShell.tsx")
+        p0_neg = {
+            "P0-a: dropping !ready gate on FreezeSwitch Hold button refused": (
+                ("              disabled={!ready}\n",
+                 "              disabled={sending}\n"),
+            ),
+            "P0-b: dropping !hasVisibleCharacter(replacement) on Replace reason button refused": (
+                ("                  disabled={reviewing || !hasVisibleCharacter(replacement)}\n",
+                 "                  disabled={reviewing}\n"),
+            ),
+            "P0-c: smuggling reason into confirmReason payload refused": (
+                ("        { freeze_episode: posture.campus_episode, decision: 'confirmed' },\n",
+                 "        { freeze_episode: posture.campus_episode, decision: 'confirmed', reason },\n"),
+            ),
+            "P0-d: mutating payload.reason inside postFreeze helper refused": (
+                ("        body: JSON.stringify(payload),\n",
+                 "        body: JSON.stringify(((payload as Record<string, unknown>).reason = reason, payload)),\n"),
+            ),
+        }
+        for name, edits in p0_neg.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("ConsoleShell.tsx", *edits)
+
+        # [P1-1] Destructured/tuple-unpacked useState/useReducer & module-scope callback/ref/box stash helpers.
+        p1_1_cases = {
+            "P1-1a: object-destructured const [{ retry }, setFailure] = useState(...) refused": (
+                (q_start,
+                 "  const [{ retry }, setFailure] = useState<{ retry: (() => void) | null }>({ retry: null })\n"
+                 "  function start() {\n"
+                 "    setFailure({ retry: commit })\n"),
+                (q_btn_end,
+                 q_btn_end
+                 + "        {retry && <button type=\"button\" onClick={() => retry()}>Retry</button>}\n"),
+            ),
+            "P1-1b: object-destructured const [{ retry }, dispatch] = useReducer(...) refused": (
+                (q_import, "import { useCallback, useEffect, useReducer, useRef, useState } from 'react'\n"),
+                (q_start,
+                 "  const [{ retry }, dispatch] = useReducer(\n"
+                 "    (_s: { retry: (() => void) | null }, next: { retry: (() => void) | null }) => next,\n"
+                 "    { retry: null },\n"
+                 "  )\n"
+                 "  function start() {\n"
+                 "    dispatch({ retry: commit })\n"),
+                (q_btn_end,
+                 q_btn_end
+                 + "        {retry && <button type=\"button\" onClick={() => retry()}>Retry</button>}\n"),
+            ),
+            "P1-1c: two-step tuple unpack const pair = useState(...); const [fn, setFn] = pair refused": (
+                (q_start,
+                 "  const pair = useState<(() => void) | null>(null)\n"
+                 "  const [fn, setFn] = pair\n"
+                 "  function start() {\n"
+                 "    setFn(() => commit)\n"),
+                (q_btn_end,
+                 q_btn_end
+                 + "        {fn && <button type=\"button\" onClick={() => fn()}>Retry</button>}\n"),
+            ),
+            "P1-1d: indexed tuple access pair[0] / pair[1] on useState refused": (
+                (q_start,
+                 "  const pair = useState<(() => void) | null>(null)\n"
+                 "  function start() {\n"
+                 "    pair[1](() => commit)\n"),
+                (q_btn_end,
+                 q_btn_end
+                 + "        {pair[0] && <button type=\"button\" onClick={() => pair[0]?.()}>Retry</button>}\n"),
+            ),
+            "P1-1e: module-scope callback stash helper rememberCommit(commit) refused": (
+                (q_act_decl,
+                 "let savedCommit: (() => Promise<void>) | null = null\n"
+                 "function rememberCommit(fn: () => Promise<void>) { savedCommit = fn }\n"
+                 "function fireRemembered() { void savedCommit?.() }\n\n" + q_act_decl),
+                (q_start,
+                 "  function start() {\n"
+                 "    rememberCommit(commit)\n"),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <button type=\"button\" onClick={() => fireRemembered()}>Retry</button>\n"),
+            ),
+            "P1-1f: module-scope ref stash helper stashRef(savedRef, readmit) refused": (
+                (q_act_decl,
+                 "function stashRef(r: { current: (() => Promise<void>) | null }, fn: () => Promise<void>) { if (!r.current) r.current = fn }\n\n"
+                 + q_act_decl),
+                (q_start,
+                 "  const savedRef = useRef<(() => Promise<void>) | null>(null)\n"
+                 "  function start() {\n"
+                 "    stashRef(savedRef, readmit)\n"),
+                ("    await once(readmit)\n", "    await once(() => (savedRef.current ?? readmit)())\n"),
+            ),
+            "P1-1g: module-scope box stash helper stashBox(box, readmit) refused": (
+                (q_act_decl,
+                 "function stashBox(b: { fn: (() => Promise<void>) | null }, fn: () => Promise<void>) { if (!b.fn) b.fn = fn }\n\n"
+                 + q_act_decl),
+                (q_start,
+                 "  const [box] = useState<{ fn: (() => Promise<void>) | null }>({ fn: null })\n"
+                 "  function start() {\n"
+                 "    stashBox(box, readmit)\n"),
+                ("    await once(readmit)\n", "    await once(() => (box.fn ?? readmit)())\n"),
+            ),
+        }
+        for name, edits in p1_1_cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+        # [P1-2] Lifted JSX constants, render helpers, and dynamic children inside reason-carrying providers.
+        p1_2_q_cases = {
+            "P1-2a: lifted JSX constant {leakElem} inside DraftCtx.Provider refused": (
+                (q_import, "import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'\n"),
+                (q_act_decl,
+                 "const DraftCtx = createContext<{ draftKey: string }>({ draftKey: '' })\n"
+                 "function LiftedLeak({ send }: { send: (r: string) => void }) {\n"
+                 "  const { draftKey } = useContext(DraftCtx)\n"
+                 "  return <button type=\"button\" onClick={() => send(draftKey)}>Go</button>\n"
+                 "}\n\n" + q_act_decl),
+                ("  return (\n    <div className=\"escact\">\n",
+                 "  const leakElem = <LiftedLeak send={(r) => { void r }} />\n"
+                 "  return (\n    <div className=\"escact\">\n"),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <DraftCtx.Provider value={{ draftKey: reason }}>{leakElem}</DraftCtx.Provider>\n"),
+            ),
+            "P1-2b: lifted JSX render helper {renderLeak()} inside DraftCtx.Provider refused": (
+                (q_import, "import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'\n"),
+                (q_act_decl,
+                 "const DraftCtx = createContext<{ draftKey: string }>({ draftKey: '' })\n"
+                 "function HelperLeak({ send }: { send: (r: string) => void }) {\n"
+                 "  const { draftKey } = useContext(DraftCtx)\n"
+                 "  return <button type=\"button\" onClick={() => send(draftKey)}>Go</button>\n"
+                 "}\n\n" + q_act_decl),
+                ("  return (\n    <div className=\"escact\">\n",
+                 "  const renderLeak = () => <HelperLeak send={(r) => { void r }} />\n"
+                 "  return (\n    <div className=\"escact\">\n"),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <DraftCtx.Provider value={{ draftKey: reason }}>{renderLeak()}</DraftCtx.Provider>\n"),
+            ),
+            "P1-2d: unverifiable module-scope child helper {makeExternalChild()} inside DraftCtx.Provider refused": (
+                (q_import, "import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'\n"),
+                (q_act_decl,
+                 "const DraftCtx = createContext<{ draftKey: string }>({ draftKey: '' })\n"
+                 "function ExtLeak() {\n"
+                 "  const { draftKey } = useContext(DraftCtx)\n"
+                 "  return <button type=\"button\" onClick={() => { void draftKey }}>Go</button>\n"
+                 "}\n"
+                 "function makeExternalChild() { return <ExtLeak /> }\n\n" + q_act_decl),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <DraftCtx.Provider value={{ draftKey: reason }}>{makeExternalChild()}</DraftCtx.Provider>\n"),
+            ),
+        }
+        for name, edits in p1_2_q_cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+        holds_hold_block = (
+            "      <HoldToSign\n"
+            "        ready={ready}\n"
+            "        label={label}\n"
+            "        small={`${small} by ${seat.display_name} · reason required · sealed`}\n"
+            "        // what the hold is described by: its row's meta line, then its\n"
+            "        // weight-note (issue 1090); the weight-note alone where no row is\n"
+            "        weightId={row ? `${row.description} weight-${id}` : `weight-${id}`}\n"
+            "        onCommit={commit}\n"
+            "      >\n"
+            "        <p className=\"wnote\" id={`weight-${id}`}>\n"
+            "          <b>{lead}</b>{' '}\n"
+            "          The hold is the weight.\n"
+            "          <span className=\"wmeta\">{meta}</span>\n"
+            "        </p>\n"
+            "      </HoldToSign>\n"
+        )
+        with self.subTest("P1-2c: Holds.tsx lifted {holdBtn} with unsynced useRef(draftKey) refused"):
+            with self.assertRaises((AssertionError, ValueError)):
+                self.check_single_panel_edits(
+                    "Holds.tsx",
+                    ("  return (\n    // issue 1090:",
+                     "  const holdBtn = (\n" + holds_hold_block + "  )\n  return (\n    // issue 1090:"),
+                    (holds_prov + holds_hold_block, holds_prov + "      {holdBtn}\n"),
+                    (holds_use_ctx,
+                     holds_use_ctx
+                     + "  const leakRef = useRef(draftKey)\n"
+                     + "  void String(leakRef.current)\n"),
+                )
+        with self.subTest("P1-2 positive: clean Holds.tsx lifted {holdBtn} passes"):
+            self.check_single_panel_edits(
+                "Holds.tsx",
+                ("  return (\n    // issue 1090:",
+                 "  const holdBtn = (\n" + holds_hold_block + "  )\n  return (\n    // issue 1090:"),
+                (holds_prov + holds_hold_block, holds_prov + "      {holdBtn}\n"),
+            )
+
+        # [P1-3] 8 idiomatic React patterns on Holds.tsx must PASS without collapsing context to opaque '*'.
+        p1_3_pass = {
+            "P1-3a1: passing non-reason refused to child display component <RefusalBanner message={refused} /> passes": (
+                ("const audienceIds = ",
+                 "function RefusalBanner({ message }: { message: string | null }) {\n"
+                 "  return message ? <p className=\"refused\" role=\"status\">{message}</p> : null\n"
+                 "}\nconst audienceIds = "),
+                ("      {refused && (\n"
+                 "        // §7.3 / DON'T 2 — amber ATTENTION carrying the server's sentence,\n"
+                 "        // never alarm, and the row STAYS OPEN: a refused act must leave the\n"
+                 "        // hold exactly where it was.\n"
+                 "        <p className=\"refused\" role=\"status\">{refused}</p>\n"
+                 "      )}\n",
+                 "      <RefusalBanner message={refused} />\n"),
+            ),
+            "P1-3a2: passing non-reason sending to <HoldToSign busy={sending} /> passes": (
+                ("function HoldToSign(\n"
+                 "  { ready, label, small, weightId, onCommit, children }:\n"
+                 "  { ready: boolean; label: string; small: string; weightId: string\n"
+                 "    onCommit: () => void | Promise<void>; children: React.ReactNode },\n"
+                 ") {",
+                 "function HoldToSign(\n"
+                 "  { ready, busy, label, small, weightId, onCommit, children }:\n"
+                 "  { ready: boolean; busy?: boolean; label: string; small: string; weightId: string\n"
+                 "    onCommit: () => void | Promise<void>; children: React.ReactNode },\n"
+                 ") {\n  void busy"),
+                ("        ready={ready}\n        label={label}\n",
+                 "        ready={ready}\n        busy={sending}\n        label={label}\n"),
+            ),
+            "P1-3b1: calling pure read-only string method refused.trim() passes": (
+                ("  return (\n    // issue 1090:",
+                 "  const cleanRefused = refused ? refused.trim() : null\n"
+                 "  void cleanRefused\n"
+                 "  return (\n    // issue 1090:"),
+            ),
+            "P1-3b2: calling (refused ?? '').trim().length > 0 passes": (
+                ("  return (\n    // issue 1090:",
+                 "  const hasVisibleRefusal = (refused ?? '').trim().length > 0\n"
+                 "  void hasVisibleRefusal\n"
+                 "  return (\n    // issue 1090:"),
+            ),
+            "P1-3b3: passing refusalSignal.seq to React state setter setLastSeq(...) passes": (
+                ("  return (\n    // issue 1090:",
+                 "  const [lastSeq, setLastSeq] = useState<number>(0)\n"
+                 "  useEffect(() => { if (refusalSignal) setLastSeq(refusalSignal.seq) }, [refusalSignal])\n"
+                 "  void lastSeq\n"
+                 "  return (\n    // issue 1090:"),
+            ),
+            "P1-3b4: passing safety.hasRefusal to React state setter setSeen(...) in consumer passes": (
+                (holds_use_ctx,
+                 "  const safety = useContext(HoldActionSafety)\n"
+                 "  const { sending, draftKey, refusalSignal, hasRefusal } = safety\n"
+                 "  const [seen, setSeen] = useState(false)\n"
+                 "  useEffect(() => { if (safety.hasRefusal) setSeen(safety.hasRefusal) }, [safety.hasRefusal])\n"
+                 "  void seen\n"),
+            ),
+            "P1-3c: deeply-immutable module-level as const EMPTY_SIGNAL fallback passes": (
+                ("const audienceIds = ",
+                 "const EMPTY_SIGNAL = { seq: 0, status: null } as const\nconst audienceIds = "),
+                (holds_prov,
+                 "      <HoldActionSafety.Provider value={{\n"
+                 "        sending,\n"
+                 "        draftKey: `${url}\\u0000${reason}`,\n"
+                 "        refusalSignal: refusalSignal ?? EMPTY_SIGNAL,\n"
+                 "        hasRefusal: refused !== null,\n"
+                 "      }}>\n"),
+            ),
+            "P1-3d: calling benign same-file non-reason usePrevious(sending) hook passes": (
+                ("const audienceIds = ",
+                 "function usePrevious<T>(value: T): T | undefined {\n"
+                 "  const ref = useRef<T | undefined>(undefined)\n"
+                 "  useEffect(() => { ref.current = value }, [value])\n"
+                 "  return ref.current\n"
+                 "}\nconst audienceIds = "),
+                ("  return (\n    // issue 1090:",
+                 "  const prevSending = usePrevious(sending)\n"
+                 "  void prevSending\n"
+                 "  return (\n    // issue 1090:"),
+            ),
+        }
+        for name, edits in p1_3_pass.items():
+            with self.subTest(name):
+                self.check_single_panel_edits("Holds.tsx", *edits)
+
+        # Negative security controls ensuring P1-3 relaxations never reopen mutation/leak bypasses.
+        p1_3_neg = {
+            "P1-3 neg-1: casting away as const to mutate EMPTY_SIGNAL refused": (
+                ("const audienceIds = ",
+                 "const EMPTY_SIGNAL = { seq: 0, status: null } as const\n"
+                 "function stampEmpty(n: number) { (EMPTY_SIGNAL as { status: number | null }).status = n }\nconst audienceIds = "),
+                ("  return (\n    // issue 1090:",
+                 "  const draftStr = `${url}\\u0000${reason}`\n"
+                 "  stampEmpty(draftStr.length)\n"
+                 "  return (\n    // issue 1090:"),
+                (holds_prov,
+                 "      <HoldActionSafety.Provider value={{\n"
+                 "        sending,\n"
+                 "        draftKey: draftStr,\n"
+                 "        refusalSignal: refusalSignal ?? EMPTY_SIGNAL,\n"
+                 "        hasRefusal: refused !== null,\n"
+                 "      }}>\n"),
+                (holds_ready_ref, holds_eff_ready),
+            ),
+            "P1-3 neg-2: mutating sig after passing to useState setter setSavedSig(sig) refused": (
+                ("  return (\n    // issue 1090:",
+                 "  const draftStr = `${url}\\u0000${reason}`\n"
+                 "  const sig: RefusalSignal = { seq: 0, status: null }\n"
+                 "  const [savedSig, setSavedSig] = useState<RefusalSignal | null>(null)\n"
+                 "  if (!savedSig) setSavedSig(sig)\n"
+                 "  if (savedSig) savedSig.status = draftStr.length\n"
+                 "  const safetyValue = { sending, draftKey: draftStr, refusalSignal: sig, hasRefusal: refused !== null }\n"
+                 "  return (\n    // issue 1090:"),
+                (holds_prov, "      <HoldActionSafety.Provider value={safetyValue}>\n"),
+                (holds_ready_ref, holds_eff_ready),
+            ),
+            "P1-3 neg-3: mutating usePrevious-like helper writing r.current.status = n refused": (
+                ("const audienceIds = ",
+                 "function useMutatingPrev(value: RefusalSignal, n: number): RefusalSignal {\n"
+                 "  const ref = useRef<RefusalSignal>(value)\n"
+                 "  ref.current.status = n\n"
+                 "  return ref.current\n"
+                 "}\nconst audienceIds = "),
+                ("  return (\n    // issue 1090:",
+                 "  const draftStr = `${url}\\u0000${reason}`\n"
+                 "  const sig: RefusalSignal = { seq: 0, status: null }\n"
+                 "  void useMutatingPrev(sig, draftStr.length)\n"
+                 "  const safetyValue = { sending, draftKey: draftStr, refusalSignal: sig, hasRefusal: refused !== null }\n"
+                 "  return (\n    // issue 1090:"),
+                (holds_prov, "      <HoldActionSafety.Provider value={safetyValue}>\n"),
+                (holds_ready_ref, holds_eff_ready),
+            ),
+        }
+        for name, edits in p1_3_neg.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Holds.tsx", *edits)
+
+        # [P2-1] Optional-chained useCallback?.(readmit, []) / useMemo?.(() => readmit, []).
+        with self.subTest("P2-1a: optional-chained useCallback?.(readmit, []) stale closure refused"):
+            with self.assertRaises((AssertionError, ValueError)):
+                self.check_single_panel_edits(
+                    "Quarantine.tsx",
+                    (q_start,
+                     "  const staleReadmit = useCallback?.(readmit, [])\n" + q_start),
+                    ("    await once(readmit)\n", "    await once(() => staleReadmit?.())\n"),
+                )
+        with self.subTest("P2-1b: optional-chained useMemo?.(() => readmit, []) stale memo refused"):
+            with self.assertRaises((AssertionError, ValueError)):
+                self.check_single_panel_edits(
+                    "Quarantine.tsx",
+                    (q_import, "import { useCallback, useEffect, useMemo, useRef, useState } from 'react'\n"),
+                    (q_start,
+                     "  const staleReadmit = useMemo?.(() => readmit, [])\n" + q_start),
+                    ("    await once(readmit)\n", "    await once(() => staleReadmit?.())\n"),
+                )
+
+        # [P2-2] Multi-statement useMemo(() => { const draftKey = ...; return { ... } }, [...]) passes cleanly.
+        with self.subTest("P2-2 positive: two-statement useMemo provider value passes on Holds.tsx"):
+            self.check_single_panel_edits(
+                "Holds.tsx",
+                (holds_import, "  createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,\n"),
+                ("  return (\n    // issue 1090:",
+                 "  const safetyValue = useMemo(() => {\n"
+                 "    const draftKey = `${url}\\u0000${reason}`\n"
+                 "    return { sending, draftKey, refusalSignal, hasRefusal: refused !== null }\n"
+                 "  }, [sending, url, reason, refusalSignal, refused])\n"
+                 "  return (\n    // issue 1090:"),
+                (holds_prov, "      <HoldActionSafety.Provider value={safetyValue}>\n"),
+            )
+        with self.subTest("P2-2 negative: multi-statement useMemo with mutation inside block refused"):
+            with self.assertRaises((AssertionError, ValueError)):
+                self.check_single_panel_edits(
+                    "Holds.tsx",
+                    ("const audienceIds = ",
+                     "function stampSig(t: RefusalSignal, n: number) { t.status = n }\nconst audienceIds = "),
+                    (holds_import, "  createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,\n"),
+                    ("  return (\n    // issue 1090:",
+                     "  const safetyValue = useMemo(() => {\n"
+                     "    const draftKey = `${url}\\u0000${reason}`\n"
+                     "    const sig: RefusalSignal = { seq: 0, status: null }\n"
+                     "    stampSig(sig, draftKey.length)\n"
+                     "    return { sending, draftKey, refusalSignal: sig, hasRefusal: refused !== null }\n"
+                     "  }, [sending, url, reason, refusalSignal, refused])\n"
+                     "  return (\n    // issue 1090:"),
+                    (holds_prov, "      <HoldActionSafety.Provider value={safetyValue}>\n"),
+                    (holds_ready_ref, holds_eff_ready),
+                )
 
 
 class Acts(unittest.TestCase):
