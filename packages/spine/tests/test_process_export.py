@@ -50,6 +50,7 @@ class ProcessExport(unittest.TestCase):
                     "PYTHONDONTWRITEBYTECODE": "1", "PYTHONUNBUFFERED": "1"}
         self.docker_env = {**self.env, "DOCKER_HOST": "unix:///var/run/docker.sock"}
         self.commands = []
+        self.db_id = None
         self.addCleanup(self._record_commands)
         # Register removal before start_db can acquire its container/volume.
         self.addCleanup(self._stop_db)
@@ -58,9 +59,10 @@ class ProcessExport(unittest.TestCase):
             # fixture's.
             db_util.remove_container()
             db_util.start_db()
+            self.db_id = db_util._started_id
         bound = self._db_command(
             "docker", "inspect", "--format", "{{json .HostConfig.PortBindings}}",
-            db_util.CONTAINER)
+            self.db_id)
         self.assertEqual(bound.returncode, 0, bound.stderr.decode())
         self.assertEqual(json.loads(bound.stdout)["5432/tcp"],
                          [{"HostIp": "127.0.0.1", "HostPort": str(db_util.PORT)}])
@@ -73,13 +75,9 @@ class ProcessExport(unittest.TestCase):
             json.dumps(self.commands, indent=2), encoding="utf-8")
 
     def _db_command(self, *args, stdin=None, timeout=120):
-        # The shared fixture publishes on every host interface. Narrow ONLY
-        # that exact Docker argument; never substitute a product operation.
-        args = list(args)
-        if args[:2] == ["docker", "run"]:
+        if args[:2] == ("docker", "create"):
             index = args.index("-p") + 1
-            self.assertEqual(args[index], f"{db_util.PORT}:5432")
-            args[index] = f"127.0.0.1:{db_util.PORT}:5432"
+            self.assertEqual(args[index], f"127.0.0.1:{db_util.PORT}:5432")
         result = subprocess.run(args, input=stdin, capture_output=True,
                                 timeout=timeout, env=self.docker_env)
         self.commands.append({"argv": args, "exit": result.returncode,
@@ -90,9 +88,10 @@ class ProcessExport(unittest.TestCase):
     def _stop_db(self):
         with mock.patch.object(db_util, "_run", self._db_command):
             db_util.remove_container()
-        gone = self._db_command("docker", "inspect", db_util.CONTAINER)
-        self.assertNotEqual(gone.returncode, 0, "owned database still exists")
-        self.assertIn("no such", gone.stderr.decode().lower())
+        if self.db_id is not None:
+            gone = self._db_command("docker", "inspect", self.db_id)
+            self.assertNotEqual(gone.returncode, 0, "owned database still exists")
+            self.assertIn("no such", gone.stderr.decode().lower())
 
     def _spawn(self, name, argv, *, env=None, pass_fds=()):
         child = None

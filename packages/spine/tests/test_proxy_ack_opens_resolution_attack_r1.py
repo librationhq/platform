@@ -557,14 +557,15 @@ class ProxyAckAttackR1(unittest.TestCase):
         self.assertEqual(pressed.status_code, 200, pressed.text)
         self.assertEqual(self._tuple(card)[:2], ("active", "acknowledged"))
 
-    @unittest.expectedFailure
     def test_OPEN_the_SWEEP_never_escalates_an_assignment_ALREADY_acknowledged_on_behalf(
             self):
-        """EXPECTED_FAILURE: #850, the escalation sweep's ack arm reads `assigned` rows in one statement and opens each task later without re-reading the row under the card's lock, so an acknowledgment that commits in between is escalated as unanswered (on main too, for both kinds of ack; not touched by this change).
-        EXPECTED_FAILURE_PATH: packages/spine/escalation.py
+        """Was OPEN as #850 (cured: the escalation sweep's ack arm locks the
+        card FOR NO KEY UPDATE and re-reads the assignment row in a fresh
+        post-lock snapshot before opening a task, so an acknowledgment that
+        commits in between is never escalated as unanswered).
 
         The press is parked after its seal, holding the card; the sweep
-        reads Alice's row as still `assigned`, and its task INSERT is seen
+        reads Alice's row as still `assigned`, and its card lock is seen
         blocked by the press. The press commits; the sweep must not then
         open an `assignment_ack` task, set `stale_pending` or seal
         `assign.stale_escalated` for an assignment that is acknowledged."""

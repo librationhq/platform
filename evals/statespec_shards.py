@@ -39,28 +39,11 @@ the peak depends on when the sampler catches the migration, so read it as
 150-180 MiB, not a constant). Six workers migrating at once is therefore
 about 1 GiB of postgres before the suite's own processes.
 
-ONE SHARDED RUN AT A TIME, BY FILE LOCK. `start_db()` opens with an
-unconditional `docker rm -f`, so two concurrent sharded runs on one machine
-would eat each other's databases mid-test and report the wreckage as test
-failures. The runner holds an exclusive `flock` on SPINE_SHARD_LOCK for the
-run's duration; a second sharded run REFUSES LOUDLY, naming the holder's
-pid, rather than blocking — a gate that silently waits looks exactly like a
-gate that is slow. **HONEST RESIDUAL:** a hand-run single worker
-(`SPINE_TEST_WORKER=3 python3 -m unittest ...`, the door-lens pattern) stays
-OUTSIDE this lock by convention, and nothing stops two hand-runs from
-choosing the same N and destroying each other. The lock guards this runner
-against ITSELF; it is not a machine-wide mutex on the container names.
-
-**AND THE RESIDUAL THAT WALKED IN WHILE THIS WAS BEING WRITTEN — MEASURED,
-NOT IMAGINED.** A lock binds only the runs that GO THROUGH IT. On
-2026-08-11 a second worktree sitting at the pre-lock commit ran ITS copy of
-this runner concurrently: its `start_db()` removed this run's
-`spine-intake-test-pg-1` mid-test, shard 1 died on a docker name conflict,
-and the gate read RED with three errors that were not test failures. That
-is this paragraph's own failure mode, arriving unbidden, the same day the
-reviewing lens predicted it. No file lock can bind a copy of the file
-that predates the lock; until every worktree carries this version, the
-guard is a human knowing not to run two gates at once on one machine.
+ONE SHARDED RUN AT A TIME, BY FILE LOCK. The runner holds an exclusive
+`flock` on SPINE_SHARD_LOCK for the run's duration. A second sharded run
+refuses immediately and names the holder's PID. Each real run gives its
+children a fresh Docker label for cleanup. Hand-run workers can still
+choose an occupied slot, in which case the fixture refuses startup.
 
 WHAT A SIGNAL CAN AND CANNOT SAVE. Each shard child starts in its own
 session (its own process group), and the runner kills those groups and
@@ -68,11 +51,9 @@ sweeps the containers on SIGTERM/SIGINT — so a Ctrl-C, or a cap that TERMs,
 cannot leave six unittest processes and six postgres containers behind.
 **MEASURED, and the hole is real:** `run_evals.py` enforces its 1800s cap
 with `subprocess.run(timeout=...)`, whose timeout path calls
-`process.kill()` — SIGKILL, which no handler may catch. At tip a SIGKILLed
-runner left its shard child alive (measured live: the child outlived its
-parent). That path still orphans children after this change; what limits the
-damage is that container names are STABLE, so the next run's `start_db()`
-(`docker rm -f CONTAINER`) and this runner's own sweep reclaim them by name.
+`process.kill()` — SIGKILL, which no handler may catch. A SIGKILLed runner
+can leave its shard child alive. A later invocation in the same checkout
+can reclaim the exact IDs recorded by workers that have exited.
 Curing the SIGKILL path means teaching `run_evals` to TERM before it KILLs,
 and that file is a check path under 3_Engineering.md, sections 2 and 3.
 
@@ -102,7 +83,9 @@ import signal
 import statistics
 import subprocess
 import sys
+import threading
 import time
+import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import ExitStack
 
@@ -125,6 +108,7 @@ LOCK = pathlib.Path(os.environ.get("SPINE_SHARD_LOCK",
 #: spawn scratch-root runs FROM INSIDE A SHARD, so this predicate is what
 #: stops a witness wrecking the run that is witnessing it.
 REAL_SUITE = ROOT == REPO
+_RUN_ID = uuid.uuid4().hex
 
 #: A hard ceiling on workers. Each one is a postgres container, not a
 #: thread; past this the machine starts swapping and the "faster" gate gets
@@ -169,6 +153,8 @@ WEIGHTS = REPO / "road" / "suite_weights.tsv"
 
 _RAN = re.compile(r"^Ran (\d+) tests? in ", re.M)
 
+_PROC_LOCK = threading.Lock()
+_STOPPING = False
 #: Live children, by pid. Each is a session leader, so pid == process-group
 #: id and one `killpg` takes its whole tree (unittest, psql, docker CLI).
 _CHILD_PIDS: set[int] = set()
@@ -445,10 +431,8 @@ def take_the_lock() -> None:
         holder = fh.read().strip() or "unknown"
         raise SystemExit(
             f"statespec-shards: ✗ REFUSING TO RUN — another sharded run "
-            f"holds {LOCK} (pid {holder}). Both runs share the container "
-            "names and `start_db()` opens with `docker rm -f`, so the second "
-            "would destroy the first's databases mid-test and report it as "
-            "test failures. Wait for it to finish, or run a single worker by "
+            f"holds {LOCK} (pid {holder}). Both runs would need the same worker "
+            "names and ports. Wait for it to finish, or run a single worker by "
             "hand with SPINE_TEST_WORKER=N — hand-runs stay outside this "
             "lock by convention.")
     fh.seek(0)
@@ -472,6 +456,9 @@ def run_shard(worker: int, modules: list[str], receipt_dir: pathlib.Path | objec
             "no module, and `python -m unittest` with no module named runs "
             "every test of the tree. The deal must give every shard a module.")
     env = dict(os.environ, SPINE_TEST_WORKER=str(worker))
+    env.pop("SPINE_TEST_RUN_ID", None)
+    if REAL_SUITE:
+        env["SPINE_TEST_RUN_ID"] = _RUN_ID
     started = time.monotonic()
     names = [f"{PKG}.{m}" for m in modules]
     command = [sys.executable, "-m", "unittest", *names]
@@ -493,15 +480,25 @@ def run_shard(worker: int, modules: list[str], receipt_dir: pathlib.Path | objec
                 receipt_leaf, worker, names, dir_fd=pinned.dir_fd,
             )
             command = unittest_receipt.command(receipt, names)
-        proc = subprocess.Popen(
-            command, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            text=True, start_new_session=True)
-        _STARTED.add(worker)
-        _CHILD_PIDS.add(proc.pid)          # session leader ⇒ pgid == pid
+        with _PROC_LOCK:
+            if _STOPPING:
+                raise RuntimeError(f"statespec-shards: shard {worker} aborted before launch (stopping)")
+            _STARTED.add(worker)
+            proc = subprocess.Popen(
+                command, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                text=True, start_new_session=True)
+            _CHILD_PIDS.add(proc.pid)          # session leader ⇒ pgid == pid
+            abort_now = _STOPPING
+        if abort_now:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                pass
         try:
             out, err = proc.communicate()
         finally:
-            _CHILD_PIDS.discard(proc.pid)
+            with _PROC_LOCK:
+                _CHILD_PIDS.discard(proc.pid)
         seconds = time.monotonic() - started
         if pinned is None:
             count = sum(int(m) for m in _RAN.findall(out + err))
@@ -523,39 +520,43 @@ def run_shard(worker: int, modules: list[str], receipt_dir: pathlib.Path | objec
         return worker, modules, done, seconds, count
 
 
+def _kill_children(*, lock: bool = True) -> None:
+    if lock:
+        with _PROC_LOCK:
+            pids = sorted(_CHILD_PIDS)
+    else:
+        while True:
+            try:
+                pids = sorted(_CHILD_PIDS)
+                break
+            except RuntimeError:
+                continue
+    for pid in pids:
+        try:
+            os.killpg(pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+
+
 def sweep() -> None:
-    """Remove the containers THIS run's workers own.
-
-    **THE SUITE HAS 64 `start_db()` CALL SITES AND 29 `stop_db()` ONES** —
-    35 classes never stop the container they started. Under ONE container
-    name that leaked exactly one, and the next run's `docker rm -f` ate it.
-    Under N workers it leaks N, every run, and they sit there holding memory
-    and a port until something removes them (measured: four survivors after
-    a GREEN run). Sweeping the workers THIS runner owns is safe — the flock
-    above means no other sharded run can be holding these names. Worker 0,
-    the hand-run legacy container, is never named here and never touched.
-
-    **ONLY AFTER THE REAL SUITE.** A scratch-root run builds no container,
-    so it has nothing to clean — and the witness in `test_gate_shards.py`
-    spawns exactly such a run FROM INSIDE A SHARD. Unguarded, that nested
-    run would delete `spine-intake-test-pg-1` while shard 1 was still using
-    it: a green suite made red by its own witness. That witness now stands
-    permanently, against a decoy `docker` on PATH.
-
-    **`-v` ADDED 2026-08-19** by the founder's written amendment (v1.21).
-    `docker rm -f` DETACHES a container's anonymous volume and leaves it, so
-    the same argument the docstring above makes about containers was true one
-    layer down and unswept: each shard's PostgreSQL data directory outlived
-    its container, ~4 per green run. `-v` removes only the anonymous volumes
-    of the containers being removed, and this call names only the workers THIS
-    run started — never worker 0 — so `-v` inherits both guards unchanged and
-    reaches nothing the sweep was not already removing. `db_util._RM` has
-    carried `-v` since it was written; this is the sibling that did not.
-    """
-    if REAL_SUITE and _STARTED:
-        subprocess.run(["docker", "rm", "-f", "-v",
-                        *(f"spine-intake-test-pg-{w}" for w in sorted(_STARTED))],
-                       capture_output=True)
+    """Remove this run's containers and anonymous volumes by full ID."""
+    with _PROC_LOCK:
+        has_started = bool(_STARTED)
+    if not REAL_SUITE or not has_started:
+        return
+    try:
+        listed = subprocess.run(["docker", "ps", "-a", "-q", "--no-trunc", "--filter",
+                                 f"label=libration.spine-test-run={_RUN_ID}"],
+                                capture_output=True, text=True, timeout=60, check=True)
+        containers = listed.stdout.split()
+        if any(not re.fullmatch(r"[0-9a-f]{64}", cid) for cid in containers):
+            raise RuntimeError("Docker returned an invalid container ID")
+        if containers:
+            subprocess.run(["docker", "rm", "-f", "-v", *containers],
+                           capture_output=True, timeout=120, check=True)
+    except (OSError, subprocess.SubprocessError, RuntimeError) as error:
+        print(f"statespec-shards: owned fixture cleanup failed: {error}",
+              file=sys.stderr, flush=True)
 
 
 def _die(signum, _frame) -> None:
@@ -566,12 +567,9 @@ def _die(signum, _frame) -> None:
     only thing standing between a cancelled run and six orphaned unittest
     processes still holding ports and containers.
     """
-    for pid in sorted(_CHILD_PIDS):
-        try:
-            os.killpg(pid, signal.SIGKILL)
-        except (ProcessLookupError, PermissionError):
-            pass
-    sweep()
+    global _STOPPING
+    _STOPPING = True
+    _kill_children(lock=False)
     raise SystemExit(f"statespec-shards: ✗ signal {signum} — killed "
                      f"{len(_STARTED)} shard group(s) and swept their "
                      "containers")
@@ -591,6 +589,10 @@ def main(argv=None) -> int:
     if parser.parse_args(() if argv is None else argv).help:
         parser.print_help()
         return 0
+
+    global _STOPPING
+    with _PROC_LOCK:
+        _STOPPING = False
 
     started_at = int(time.time())
     for sig in (signal.SIGTERM, signal.SIGINT):
@@ -719,22 +721,30 @@ def main(argv=None) -> int:
         # re-raising a worker's crash, a bug in the summary below — would skip
         # the sweep and leak N containers, the exact resource it exists to
         # reclaim. A `finally` is the one path that covers the normal return,
-        # the raise, and the signal's SystemExit alike (the last makes it an
-        # idempotent second `docker rm -f`, which is harmless).
+        # the raise, and the signal's SystemExit alike. The executor drains the
+        # worker processes first; Docker's label identifies their created IDs.
         try:
             with ThreadPoolExecutor(max_workers=len(chosen)) as pool:
                 futures = [pool.submit(run_shard, worker, shard, pinned_receipts)
                            for worker, shard in chosen]
-                for future in as_completed(futures):
-                    worker, mods, proc, seconds, ran = future.result()
-                    ok = proc.returncode == 0
-                    print(f"• shard {worker}/{n}: {len(mods):>2} modules  "
-                          f"{ran:>4} tests  {seconds:7.1f}s  "
-                          f"{'✓' if ok else f'✗ FAIL (exit {proc.returncode})'}")
-                    if not ok:
-                        tail = (proc.stdout + proc.stderr).strip().splitlines()[-25:]
-                        print("    " + "\n    ".join(tail))
-                    results.append((worker, ran, seconds, ok))
+                try:
+                    for future in as_completed(futures):
+                        worker, mods, proc, seconds, ran = future.result()
+                        ok = proc.returncode == 0
+                        print(f"• shard {worker}/{n}: {len(mods):>2} modules  "
+                              f"{ran:>4} tests  {seconds:7.1f}s  "
+                              f"{'✓' if ok else f'✗ FAIL (exit {proc.returncode})'}")
+                        if not ok:
+                            tail = (proc.stdout + proc.stderr).strip().splitlines()[-25:]
+                            print("    " + "\n    ".join(tail))
+                        results.append((worker, ran, seconds, ok))
+                except BaseException:
+                    with _PROC_LOCK:
+                        _STOPPING = True
+                    for future in futures:
+                        future.cancel()
+                    _kill_children(lock=True)
+                    raise
 
             results.sort()
             total_tests = sum(r[1] for r in results)
@@ -751,6 +761,7 @@ def main(argv=None) -> int:
                   f"(slowest {max(times):.1f}s, idlest {min(times):.1f}s)")
             return 0 if ok else 1
         finally:
+            _kill_children(lock=True)
             sweep()
 
 
