@@ -867,3 +867,628 @@ describe('issue 961 and issue 3812 Wave AI hardening invariants on Dispatch Hold
     expect(document.activeElement).toBe(stepB)
   })
 })
+
+function setVisibilityStateOnly(state: 'hidden' | 'visible') {
+  Object.defineProperty(document, 'hidden', { configurable: true, value: false })
+  Object.defineProperty(document, 'visibilityState', { configurable: true, value: state })
+}
+
+function makeRect(top: number, left = 20, width = 200, height = 40): DOMRect {
+  return {
+    x: left,
+    y: top,
+    left,
+    top,
+    right: left + width,
+    bottom: top + height,
+    width,
+    height,
+    toJSON: () => ({}),
+  } as DOMRect
+}
+
+describe('Round 2 regressions (P1-1 through P2-6)', () => {
+  it('P1-1: isIsoInstant rejects impossible timezone offsets in attempts and follow_ups while accepting valid offsets', async () => {
+    const badOffsets = [
+      '2026-12-20 18:00:00+24:00',
+      '2026-12-20 18:00:00+25:00',
+      '2026-12-20 18:00:00+9999',
+      '2026-12-20 18:00:00-25:00',
+      '2026-12-20T18:00:00+24:00',
+      '2026-12-20T18:00:00+25:00',
+      '2026-12-20T18:00:00+9999',
+      '2026-12-20T18:00:00-25:00',
+      '2026-12-20T18:00:00+01:60',
+      '2026-12-20T18:00:00-24:00',
+    ]
+    for (const badTs of badOffsets) {
+      for (const payload of [
+        {
+          label: `attempt.created_at=${badTs}`,
+          body: {
+            pages: [makePage({
+              attempts: [{
+                slot: 'primary',
+                try_no: 1,
+                state: 'submitting',
+                seat_ref: 'oncall-night',
+                created_at: badTs,
+                observed_at: null,
+              }],
+            })],
+            assignments: [],
+            follow_ups: [],
+          },
+        },
+        {
+          label: `attempt.observed_at=${badTs}`,
+          body: {
+            pages: [makePage({
+              attempts: [{
+                slot: 'primary',
+                try_no: 1,
+                state: 'accepted',
+                seat_ref: 'oncall-night',
+                created_at: ago(5),
+                observed_at: badTs,
+              }],
+            })],
+            assignments: [],
+            follow_ups: [],
+          },
+        },
+        {
+          label: `follow_up.ack_due=${badTs}`,
+          body: {
+            pages: [],
+            assignments: [],
+            follow_ups: [makeFollowUp({ ack_due: badTs })],
+          },
+        },
+      ]) {
+        mockLane(payload.body)
+        const { container } = render(
+          <MemoryHost seat={SEAT_A}><Dispatch seat={SEAT_A} /></MemoryHost>,
+        )
+        const refused = await waitFor(() => {
+          const el = container.querySelector('.escrefused')
+          expect(el, payload.label).toBeTruthy()
+          return el as HTMLElement
+        })
+        expect(refused.textContent, payload.label).toContain('the read answered with no record')
+        cleanup()
+        vi.restoreAllMocks()
+      }
+    }
+
+    // Positive control: valid RFC 3339 offsets (+05:30, -04:00, +00:00, Z) pass cleanly.
+    mockLane({
+      pages: [makePage({
+        attempts: [{
+          slot: 'primary',
+          try_no: 1,
+          state: 'accepted',
+          seat_ref: 'oncall-night',
+          created_at: '2026-12-20T23:25:00+05:30',
+          observed_at: '2026-12-20T14:00:00-04:00',
+        }],
+      })],
+      assignments: [],
+      follow_ups: [makeFollowUp({
+        held_since: '2026-12-20T17:45:00+00:00',
+        ack_due: '2026-12-20T18:15:00Z',
+      })],
+    })
+    const { container } = render(
+      <MemoryHost seat={SEAT_A}><Dispatch seat={SEAT_A} /></MemoryHost>,
+    )
+    await waitFor(() => expect(container.querySelector('[data-page-attempts]')).toBeTruthy())
+    expect(container.querySelector('.escrefused')).toBeNull()
+  })
+
+  it('P1-2: isValidAttempt rejects visually blank, control-char, whitespace, or >64-char seat_ref per migration 0134', async () => {
+    const badSeatRefs = [
+      '\u2800',
+      '\u3164',
+      '\u034f',
+      '\ufe00',
+      '\u0301',
+      'a\r\nb',
+      'oncall\x00night',
+      'seat name',
+      'a'.repeat(65),
+    ]
+    for (const seatRef of badSeatRefs) {
+      mockLane({
+        pages: [makePage({
+          attempts: [{
+            slot: 'primary',
+            try_no: 1,
+            state: 'accepted',
+            seat_ref: seatRef,
+            created_at: ago(5),
+            observed_at: ago(4),
+          }],
+        })],
+        assignments: [],
+        follow_ups: [],
+      })
+      const { container } = render(
+        <MemoryHost seat={SEAT_A}><Dispatch seat={SEAT_A} /></MemoryHost>,
+      )
+      const refused = await waitFor(() => {
+        const el = container.querySelector('.escrefused')
+        expect(el, JSON.stringify(seatRef)).toBeTruthy()
+        return el as HTMLElement
+      })
+      expect(refused.textContent, JSON.stringify(seatRef)).toContain('the read answered with no record')
+      cleanup()
+      vi.restoreAllMocks()
+    }
+
+    // Positive control: exact 64-char visible ASCII seat_ref passes cleanly.
+    const valid64 = 'a'.repeat(64)
+    mockLane({
+      pages: [makePage({
+        attempts: [{
+          slot: 'primary',
+          try_no: 1,
+          state: 'accepted',
+          seat_ref: valid64,
+          created_at: ago(5),
+          observed_at: ago(4),
+        }],
+      })],
+      assignments: [],
+      follow_ups: [],
+    })
+    const { container } = render(
+      <MemoryHost seat={SEAT_A}><Dispatch seat={SEAT_A} /></MemoryHost>,
+    )
+    const block = await waitFor(() => {
+      const el = container.querySelector('[data-page-attempts]')
+      expect(el).toBeTruthy()
+      return el as HTMLElement
+    })
+    expect(block.textContent).toContain(valid64)
+  })
+
+  it('P1-3: repeated Enter and Space keydown call preventDefault without clearing pointer watchers, suppressClickUntil, or displacedGuards', async () => {
+    let pending = deferred<Response>()
+    mockLane(
+      { pages: [makePage({ page_id: PAGE_1, manual_required_at: ago(5) })], assignments: [], follow_ups: [] },
+      () => pending.promise,
+    )
+    const { container } = render(
+      <MemoryHost seat={SEAT_A}><Dispatch seat={SEAT_A} /></MemoryHost>,
+    )
+    const ackBtn = await waitFor(() => {
+      const el = container.querySelector<HTMLButtonElement>(`#ack-page-${PAGE_1}`)
+      expect(el).toBeTruthy()
+      return el!
+    })
+    const manualSelect = container.querySelector<HTMLSelectElement>(`#manual-outcome-${PAGE_1}`)!
+    const manualHold = container.querySelector<HTMLButtonElement>(`#manual-hold-${PAGE_1}`)!
+
+    vi.useFakeTimers({ now: NOW })
+
+    // 1. Post-commit pointer watcher + suppressClickUntil preserved across ev.repeat === true
+    fireEvent.pointerDown(ackBtn, { button: 0, pointerId: 31, isPrimary: true, clientX: 40, clientY: 40 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    await act(async () => {
+      pending.resolve(json({ detail: 'Fast 503.' }, 503))
+      for (let k = 0; k < 6; k += 1) await Promise.resolve()
+    })
+    expect(ackBtn.disabled).toBe(false)
+
+    const enterRep1 = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true })
+    const spaceRep1 = new KeyboardEvent('keydown', { key: ' ', repeat: true, bubbles: true, cancelable: true })
+    act(() => {
+      ackBtn.dispatchEvent(enterRep1)
+      ackBtn.dispatchEvent(spaceRep1)
+    })
+    expect(enterRep1.defaultPrevented).toBe(true)
+    expect(spaceRep1.defaultPrevented).toBe(true)
+    expect(container.querySelector('.confirmstep')).toBeNull()
+
+    // Lift pointer 31 -> arms suppressClickUntil; repeated Enter/Space MUST NOT zero suppressClickUntil either!
+    fireEvent.pointerUp(ackBtn, { button: 0, pointerId: 31, isPrimary: true, clientX: 40, clientY: 40 })
+    const enterRep2 = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true })
+    const spaceRep2 = new KeyboardEvent('keydown', { key: ' ', repeat: true, bubbles: true, cancelable: true })
+    act(() => {
+      ackBtn.dispatchEvent(enterRep2)
+      ackBtn.dispatchEvent(spaceRep2)
+    })
+    expect(enterRep2.defaultPrevented).toBe(true)
+    expect(spaceRep2.defaultPrevented).toBe(true)
+    // Trailing compat click MUST STILL be swallowed!
+    fireEvent.click(ackBtn, { clientX: 40, clientY: 40 })
+    expect(container.querySelector('.confirmstep')).toBeNull()
+
+    // 2. Aborted pointer release watcher preserved across ev.repeat === true
+    fireEvent.change(manualSelect, { target: { value: 'reached' } })
+    const reachedIn = container.querySelector<HTMLInputElement>(`#manual-reached-${PAGE_1}`)!
+    fireEvent.change(reachedIn, { target: { value: 'oncall-1' } })
+    await act(async () => { await vi.advanceTimersByTimeAsync(500) })
+
+    fireEvent.pointerDown(manualHold, { button: 0, pointerId: 32, isPrimary: true, clientX: 50, clientY: 180 })
+    expect(manualHold.classList.contains('holding')).toBe(true)
+    await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+    fireEvent.change(reachedIn, { target: { value: 'oncall-2' } })
+    expect(manualHold.classList.contains('holding')).toBe(false)
+
+    act(() => {
+      manualHold.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true }))
+      manualHold.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', repeat: true, bubbles: true, cancelable: true }))
+    })
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
+    fireEvent.pointerUp(manualHold, { button: 0, pointerId: 32, isPrimary: true, clientX: 50, clientY: 180 })
+    fireEvent.click(manualHold, { clientX: 50, clientY: 180 })
+    expect(container.querySelector('.confirmstep')).toBeNull()
+
+    // 3. Displaced field guard preserved across ev.repeat === true
+    let holdTop = 160
+    vi.spyOn(reachedIn, 'getBoundingClientRect').mockImplementation(() => makeRect(100))
+    vi.spyOn(manualHold, 'getBoundingClientRect').mockImplementation(() => makeRect(holdTop))
+
+    pending = deferred<Response>()
+    fireEvent.keyDown(manualHold, { key: 'Enter' })
+    const confirmBtn = container.querySelector<HTMLButtonElement>('.confirmstep button.fill')!
+    confirmBtn.focus()
+    fireEvent.click(confirmBtn)
+    await act(async () => {
+      pending.resolve(json({ detail: 'Manual refusal 503.' }, 503))
+      for (let k = 0; k < 6; k += 1) await Promise.resolve()
+    })
+    // Simulate Hold button collapsing upward over the displaced Reached input rect
+    holdTop = 100
+    act(() => {
+      manualHold.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true }))
+      manualHold.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', repeat: true, bubbles: true, cancelable: true }))
+    })
+    // Click over the displaced rect MUST STILL be blocked!
+    fireEvent.click(manualHold, { clientX: 50, clientY: 120 })
+    expect(container.querySelector('.confirmstep')).toBeNull()
+  })
+
+  it('P1-4: stale SEAT_A in-flight POST settlement after SEAT_A -> SEAT_B switch never mutates SEAT_B state across all 6 act handlers', async () => {
+    // Part A: AssignAct (minutes + onActed) & ManualFallbackAct (keptReachedSlots + onActed + refusal) with MemoryHost
+    const assignFlight = deferred<Response>()
+    const manualFlight = deferred<Response>()
+    const reassignFlight = deferred<Response>()
+    const { getCount } = mockLane(
+      {
+        pages: [makePage({ page_id: PAGE_1, manual_required_at: ago(5) })],
+        assignments: [makeAssignment({ assignment_id: ASSIGNMENT_OTHER, assignee_ref: 'facilities-day' })],
+        follow_ups: [],
+      },
+      (url) => {
+        if (url.endsWith('/assign')) return assignFlight.promise
+        if (url.endsWith('/manual-fallback')) return manualFlight.promise
+        if (url.endsWith('/reassign')) return reassignFlight.promise
+        return json({}, 200)
+      },
+    )
+    const { container, rerender } = render(
+      <MemoryHost seat={SEAT_A}><Dispatch seat={SEAT_A} /></MemoryHost>,
+    )
+    const assignCard = await waitFor(() => {
+      const el = container.querySelector<HTMLInputElement>('#assign-card')
+      expect(el).toBeTruthy()
+      return el!
+    })
+    const initialGets = getCount()
+
+    // Start SEAT_A flights on AssignAct, ManualFallbackAct, and ReassignAct
+    fireEvent.change(assignCard, { target: { value: CARD_1 } })
+    fireEvent.change(container.querySelector<HTMLInputElement>('#assign-seat')!, { target: { value: 'oncall-night' } })
+    fireEvent.change(container.querySelector<HTMLInputElement>('#assign-mins')!, { target: { value: '15' } })
+    const assignHold = container.querySelector<HTMLInputElement>('#assign-card')!
+      .closest('.escact')!.querySelector<HTMLButtonElement>('button.signhold')!
+    fireEvent.keyDown(assignHold, { key: 'Enter' })
+    const assignConfirm = container.querySelector<HTMLButtonElement>('.confirmstep button.fill')!
+    assignConfirm.focus()
+    fireEvent.click(assignConfirm)
+
+    const manualSelect = container.querySelector<HTMLSelectElement>(`#manual-outcome-${PAGE_1}`)!
+    fireEvent.change(manualSelect, { target: { value: 'reached' } })
+    fireEvent.change(container.querySelector<HTMLInputElement>(`#manual-reached-${PAGE_1}`)!, { target: { value: 'oncall-a' } })
+    const manualHold = container.querySelector<HTMLButtonElement>(`#manual-hold-${PAGE_1}`)!
+    fireEvent.keyDown(manualHold, { key: 'Enter' })
+    const manualConfirm = manualHold.closest('.actrow')!.querySelector<HTMLButtonElement>('.confirmstep button.fill')!
+    manualConfirm.focus()
+    fireEvent.click(manualConfirm)
+
+    fireEvent.change(container.querySelector<HTMLInputElement>(`#reseat-${ASSIGNMENT_OTHER}`)!, { target: { value: 'backup-seat' } })
+    fireEvent.change(container.querySelector<HTMLInputElement>(`#rewhy-${ASSIGNMENT_OTHER}`)!, { target: { value: 'Seat A handoff.' } })
+    const reassignHold = container.querySelector<HTMLButtonElement>(`#reassign-hold-${ASSIGNMENT_OTHER}`)!
+    fireEvent.keyDown(reassignHold, { key: 'Enter' })
+    const reassignConfirm = reassignHold.closest('.actrow')!.querySelector<HTMLButtonElement>('.confirmstep button.fill')!
+    reassignConfirm.focus()
+    fireEvent.click(reassignConfirm)
+
+    // Switch directly SEAT_A -> SEAT_B while all 3 flights are pending
+    rerender(<MemoryHost seat={SEAT_B}><Dispatch seat={SEAT_B} /></MemoryHost>)
+
+    // SEAT_B edits AssignAct minutes to '45' and populates ManualFallbackAct keptReachedSlots (Reached -> Unreachable)
+    const assignMinsB = container.querySelector<HTMLInputElement>('#assign-mins')!
+    fireEvent.change(assignMinsB, { target: { value: '45' } })
+    expect(assignMinsB.value).toBe('45')
+
+    const manualSelectB = container.querySelector<HTMLSelectElement>(`#manual-outcome-${PAGE_1}`)!
+    fireEvent.change(manualSelectB, { target: { value: 'reached' } })
+    expect(container.querySelector(`#manual-reached-${PAGE_1}`)).toBeTruthy()
+    fireEvent.change(manualSelectB, { target: { value: 'unreachable' } })
+    expect(container.querySelector(`#manual-reached-${PAGE_1}`)).toBeTruthy()
+
+    // Resolve all 3 stale SEAT_A flights (200 OK)
+    await act(async () => {
+      assignFlight.resolve(json({}, 200))
+      manualFlight.resolve(json({}, 200))
+      reassignFlight.resolve(json({}, 200))
+      for (let k = 0; k < 8; k += 1) await Promise.resolve()
+    })
+
+    // SEAT_B's minutes MUST remain '45', kept Reached input MUST remain mounted, and NO stale re-read happened!
+    expect(assignMinsB.value).toBe('45')
+    expect(container.querySelector(`#manual-reached-${PAGE_1}`)).toBeTruthy()
+    expect(getCount()).toBe(initialGets)
+
+    cleanup()
+    vi.restoreAllMocks()
+
+    // Part B: Standalone <Dispatch> (without Drafts.Provider) — stale SEAT_A 503 MUST NOT paint setRefused onto SEAT_B
+    const ackPageFlight = deferred<Response>()
+    const ackAssignFlight = deferred<Response>()
+    const onBehalfFlight = deferred<Response>()
+    const manualRefuseFlight = deferred<Response>()
+    mockLane(
+      {
+        pages: [makePage({ page_id: PAGE_2, manual_required_at: ago(5) })],
+        assignments: [
+          makeAssignment({ assignment_id: ASSIGNMENT_MINE, assignee_ref: SEAT_A.handle }),
+          makeAssignment({ assignment_id: ASSIGNMENT_OTHER, assignee_ref: 'facilities-day' }),
+        ],
+        follow_ups: [],
+      },
+      (url) => {
+        if (url.endsWith(`/pages/${PAGE_2}/acknowledge`)) return ackPageFlight.promise
+        if (url.endsWith(`/pages/${PAGE_2}/manual-fallback`)) return manualRefuseFlight.promise
+        if (url.endsWith(`/assignments/${ASSIGNMENT_MINE}/acknowledge`)) return ackAssignFlight.promise
+        if (url.endsWith(`/assignments/${ASSIGNMENT_OTHER}/acknowledge-on-behalf`)) return onBehalfFlight.promise
+        return json({}, 200)
+      },
+    )
+    const standalone = render(<Dispatch seat={SEAT_A} />)
+    const ackPageBtn = await waitFor(() => {
+      const el = standalone.container.querySelector<HTMLButtonElement>(`#ack-page-${PAGE_2}`)
+      expect(el).toBeTruthy()
+      return el!
+    })
+    // Trigger AckPageAct, ManualFallbackAct, AckAssignmentAct, OnBehalfAct as SEAT_A
+    fireEvent.keyDown(ackPageBtn, { key: 'Enter' })
+    const c1 = ackPageBtn.closest('.actrow')!.querySelector<HTMLButtonElement>('.confirmstep button.fill')!
+    c1.focus()
+    fireEvent.click(c1)
+
+    fireEvent.change(standalone.container.querySelector<HTMLSelectElement>(`#manual-outcome-${PAGE_2}`)!, { target: { value: 'unreachable' } })
+    const manBtn = standalone.container.querySelector<HTMLButtonElement>(`#manual-hold-${PAGE_2}`)!
+    fireEvent.keyDown(manBtn, { key: 'Enter' })
+    const c2 = manBtn.closest('.actrow')!.querySelector<HTMLButtonElement>('.confirmstep button.fill')!
+    c2.focus()
+    fireEvent.click(c2)
+
+    const ackAssignBtn = standalone.container.querySelector<HTMLButtonElement>(`#ack-assignment-${ASSIGNMENT_MINE}`)!
+    fireEvent.keyDown(ackAssignBtn, { key: 'Enter' })
+    const c3 = ackAssignBtn.closest('.actrow')!.querySelector<HTMLButtonElement>('.confirmstep button.fill')!
+    c3.focus()
+    fireEvent.click(c3)
+
+    fireEvent.change(standalone.container.querySelector<HTMLInputElement>(`#behalf-${ASSIGNMENT_OTHER}`)!, { target: { value: 'Seat A closing.' } })
+    const behalfBtn = standalone.container.querySelector<HTMLButtonElement>(`#behalf-hold-${ASSIGNMENT_OTHER}`)!
+    fireEvent.keyDown(behalfBtn, { key: 'Enter' })
+    const c4 = behalfBtn.closest('.actrow')!.querySelector<HTMLButtonElement>('.confirmstep button.fill')!
+    c4.focus()
+    fireEvent.click(c4)
+
+    // Switch directly SEAT_A -> SEAT_B without Drafts.Provider
+    standalone.rerender(<Dispatch seat={SEAT_B} />)
+    await act(async () => {
+      ackPageFlight.resolve(json({ detail: 'Stale ack page 503.' }, 503))
+      manualRefuseFlight.resolve(json({ detail: 'Stale manual 503.' }, 503))
+      ackAssignFlight.resolve(json({ detail: 'Stale ack assign 503.' }, 503))
+      onBehalfFlight.resolve(json({ detail: 'Stale on-behalf 503.' }, 503))
+      for (let k = 0; k < 8; k += 1) await Promise.resolve()
+    })
+    expect(standalone.container.querySelectorAll('p.refused')).toHaveLength(0)
+  })
+
+  it('P1-5: still-down pointer release after rejected settle/drain press, seatEpoch switch, or Enter-cancelled hold never opens .confirmstep', async () => {
+    mockLane({
+      pages: [makePage({ page_id: PAGE_1, manual_required_at: ago(5) })],
+      assignments: [],
+      follow_ups: [],
+    })
+    const { container, rerender } = render(
+      <MemoryHost seat={SEAT_A}><Dispatch seat={SEAT_A} /></MemoryHost>,
+    )
+    const ackBtn = await waitFor(() => {
+      const el = container.querySelector<HTMLButtonElement>(`#ack-page-${PAGE_1}`)
+      expect(el).toBeTruthy()
+      return el!
+    })
+    const manualSelect = container.querySelector<HTMLSelectElement>(`#manual-outcome-${PAGE_1}`)!
+    const manualHold = container.querySelector<HTMLButtonElement>(`#manual-hold-${PAGE_1}`)!
+
+    vi.useFakeTimers({ now: NOW })
+
+    // Path (a1): pointerDown rejected during settleUntil (Reached -> Unreachable), finger stays down 600ms, then lifts + trailing click
+    fireEvent.change(manualSelect, { target: { value: 'reached' } })
+    fireEvent.change(manualSelect, { target: { value: 'unreachable' } })
+    await act(async () => { await vi.advanceTimersByTimeAsync(50) })
+    fireEvent.pointerDown(manualHold, { button: 0, pointerId: 41, isPrimary: true, clientX: 50, clientY: 50 })
+    expect(manualHold.classList.contains('holding')).toBe(false)
+    await act(async () => { await vi.advanceTimersByTimeAsync(600) })
+    fireEvent.pointerUp(manualHold, { button: 0, pointerId: 41, isPrimary: true, clientX: 50, clientY: 50 })
+    fireEvent.click(manualHold, { clientX: 50, clientY: 50 })
+    expect(container.querySelector('.confirmstep'), 'a1 settleUntil still-down release').toBeNull()
+
+    // Positive control after (a1): fresh deliberate short click opens .confirmstep cleanly
+    fireEvent.pointerDown(manualHold, { button: 0, pointerId: 42, isPrimary: true, clientX: 50, clientY: 50 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(40) })
+    fireEvent.pointerUp(manualHold, { button: 0, pointerId: 42, isPrimary: true, clientX: 50, clientY: 50 })
+    fireEvent.click(manualHold, { clientX: 50, clientY: 50 })
+    expect(container.querySelector('.confirmstep'), 'a1 fresh click').toBeTruthy()
+    fireEvent.keyDown(container.querySelector('.confirmstep')!, { key: 'Escape' })
+
+    // Path (a2): pointerDown rejected during cancelDrainUntil (after Space release), finger stays down 600ms, then lifts + trailing click
+    fireEvent.keyDown(ackBtn, { key: ' ' })
+    await act(async () => { await vi.advanceTimersByTimeAsync(200) })
+    fireEvent.keyUp(ackBtn, { key: ' ' })
+    await act(async () => { await vi.advanceTimersByTimeAsync(50) })
+    fireEvent.pointerDown(ackBtn, { button: 0, pointerId: 43, isPrimary: true, clientX: 40, clientY: 40 })
+    expect(ackBtn.classList.contains('holding')).toBe(false)
+    await act(async () => { await vi.advanceTimersByTimeAsync(600) })
+    fireEvent.pointerUp(ackBtn, { button: 0, pointerId: 43, isPrimary: true, clientX: 40, clientY: 40 })
+    fireEvent.click(ackBtn, { clientX: 40, clientY: 40 })
+    expect(container.querySelector('.confirmstep'), 'a2 cancelDrainUntil still-down release').toBeNull()
+
+    // Path (c): active pointer hold -> Enter opens .confirmstep (and blurs .signhold) -> Escape closes -> still-down finger lifts + trailing click
+    act(() => { ackBtn.focus() })
+    fireEvent.pointerDown(ackBtn, { button: 0, pointerId: 44, isPrimary: true, clientX: 40, clientY: 40 })
+    expect(ackBtn.classList.contains('holding')).toBe(true)
+    await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+    fireEvent.keyDown(ackBtn, { key: 'Enter' })
+    const stepC = container.querySelector<HTMLElement>('.confirmstep')
+    expect(stepC, 'c Enter opens .confirmstep').toBeTruthy()
+    expect(document.activeElement).toBe(stepC)
+    fireEvent.keyDown(stepC!, { key: 'Escape' })
+    expect(container.querySelector('.confirmstep')).toBeNull()
+    await act(async () => { await vi.advanceTimersByTimeAsync(600) })
+    fireEvent.pointerUp(ackBtn, { button: 0, pointerId: 44, isPrimary: true, clientX: 40, clientY: 40 })
+    fireEvent.click(ackBtn, { clientX: 40, clientY: 40 })
+    expect(container.querySelector('.confirmstep'), 'c Enter-cancelled pointer release').toBeNull()
+
+    // Path (b): active pointer hold on SEAT_A -> direct SEAT_A -> SEAT_B switch mid-hold -> still-down finger lifts 600ms later + trailing click
+    fireEvent.pointerDown(ackBtn, { button: 0, pointerId: 45, isPrimary: true, clientX: 40, clientY: 40 })
+    expect(ackBtn.classList.contains('holding')).toBe(true)
+    await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+    rerender(<MemoryHost seat={SEAT_B}><Dispatch seat={SEAT_B} /></MemoryHost>)
+    expect(ackBtn.isConnected).toBe(true)
+    expect(ackBtn.classList.contains('holding')).toBe(false)
+    await act(async () => { await vi.advanceTimersByTimeAsync(600) })
+    fireEvent.pointerUp(ackBtn, { button: 0, pointerId: 45, isPrimary: true, clientX: 40, clientY: 40 })
+    fireEvent.click(ackBtn, { clientX: 40, clientY: 40 })
+    expect(container.querySelector('.confirmstep'), 'b seatEpoch mid-hold release').toBeNull()
+
+    // Positive control after (b): fresh deliberate short click as SEAT_B opens .confirmstep cleanly
+    fireEvent.pointerDown(ackBtn, { button: 0, pointerId: 46, isPrimary: true, clientX: 40, clientY: 40 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(40) })
+    fireEvent.pointerUp(ackBtn, { button: 0, pointerId: 46, isPrimary: true, clientX: 40, clientY: 40 })
+    fireEvent.click(ackBtn, { clientX: 40, clientY: 40 })
+    expect(container.querySelector('.confirmstep'), 'b fresh click').toBeTruthy()
+  })
+
+  it('P2-6: visibilitychange reacts to document.visibilityState === hidden even when document.hidden is false across all 5 handlers', async () => {
+    let pending = deferred<Response>()
+    const { posts } = mockLane(
+      { pages: [makePage({ page_id: PAGE_1, manual_required_at: ago(5) })], assignments: [], follow_ups: [] },
+      () => pending.promise,
+    )
+    const { container } = render(
+      <MemoryHost seat={SEAT_A}><Dispatch seat={SEAT_A} /></MemoryHost>,
+    )
+    const ackBtn = await waitFor(() => {
+      const el = container.querySelector<HTMLButtonElement>(`#ack-page-${PAGE_1}`)
+      expect(el).toBeTruthy()
+      return el!
+    })
+    const manualSelect = container.querySelector<HTMLSelectElement>(`#manual-outcome-${PAGE_1}`)!
+    const manualHold = container.querySelector<HTMLButtonElement>(`#manual-hold-${PAGE_1}`)!
+
+    vi.useFakeTimers({ now: NOW })
+
+    // 1. Active hold cancels on visibilityState === 'hidden' (with document.hidden === false)
+    fireEvent.pointerDown(ackBtn, { button: 0, pointerId: 51, isPrimary: true })
+    expect(ackBtn.classList.contains('holding')).toBe(true)
+    act(() => {
+      setVisibilityStateOnly('hidden')
+      document.dispatchEvent(new Event('visibilitychange'))
+      setVisibilityStateOnly('visible')
+    })
+    expect(ackBtn.classList.contains('holding')).toBe(false)
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS + 100) })
+    expect(posts).toHaveLength(0)
+
+    // 2. Idle .confirmstep closes on visibilityState === 'hidden'
+    fireEvent.keyDown(ackBtn, { key: 'Enter' })
+    expect(container.querySelector('.confirmstep')).toBeTruthy()
+    act(() => {
+      setVisibilityStateOnly('hidden')
+      document.dispatchEvent(new Event('visibilitychange'))
+      setVisibilityStateOnly('visible')
+    })
+    expect(container.querySelector('.confirmstep')).toBeNull()
+
+    // 3. Post-commit pointer watcher tears down on visibilityState === 'hidden'
+    pending = deferred<Response>()
+    fireEvent.pointerDown(ackBtn, { button: 0, pointerId: 52, isPrimary: true })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    await act(async () => {
+      pending.resolve(json({ detail: 'Fast 503.' }, 503))
+      for (let k = 0; k < 6; k += 1) await Promise.resolve()
+    })
+    act(() => {
+      setVisibilityStateOnly('hidden')
+      document.dispatchEvent(new Event('visibilitychange'))
+      setVisibilityStateOnly('visible')
+    })
+    fireEvent.click(ackBtn)
+    expect(container.querySelector('.confirmstep'), 'post-commit watcher cleared').toBeTruthy()
+    fireEvent.keyDown(container.querySelector('.confirmstep')!, { key: 'Escape' })
+
+    // 4. Aborted pointer release watcher tears down on visibilityState === 'hidden'
+    fireEvent.change(manualSelect, { target: { value: 'reached' } })
+    const reachedIn = container.querySelector<HTMLInputElement>(`#manual-reached-${PAGE_1}`)!
+    fireEvent.change(reachedIn, { target: { value: 'oncall-1' } })
+    await act(async () => { await vi.advanceTimersByTimeAsync(500) })
+    fireEvent.pointerDown(manualHold, { button: 0, pointerId: 53, isPrimary: true })
+    await act(async () => { await vi.advanceTimersByTimeAsync(200) })
+    fireEvent.change(reachedIn, { target: { value: 'oncall-2' } })
+    await act(async () => { await vi.advanceTimersByTimeAsync(500) })
+    act(() => {
+      setVisibilityStateOnly('hidden')
+      document.dispatchEvent(new Event('visibilitychange'))
+      setVisibilityStateOnly('visible')
+    })
+    fireEvent.click(manualHold)
+    expect(container.querySelector('.confirmstep'), 'aborted watcher cleared').toBeTruthy()
+    fireEvent.keyDown(container.querySelector('.confirmstep')!, { key: 'Escape' })
+
+    // 5. Displaced field guard tears down on visibilityState === 'hidden'
+    let holdTop = 160
+    vi.spyOn(reachedIn, 'getBoundingClientRect').mockImplementation(() => makeRect(100))
+    vi.spyOn(manualHold, 'getBoundingClientRect').mockImplementation(() => makeRect(holdTop))
+    pending = deferred<Response>()
+    fireEvent.keyDown(manualHold, { key: 'Enter' })
+    const confirmBtn = container.querySelector<HTMLButtonElement>('.confirmstep button.fill')!
+    confirmBtn.focus()
+    fireEvent.click(confirmBtn)
+    await act(async () => {
+      pending.resolve(json({ detail: 'Refused 503.' }, 503))
+      for (let k = 0; k < 6; k += 1) await Promise.resolve()
+    })
+    holdTop = 100
+    // Blocked while guard is active
+    fireEvent.click(manualHold, { clientX: 50, clientY: 120 })
+    expect(container.querySelector('.confirmstep')).toBeNull()
+    // Cleared on visibilityState === 'hidden'
+    act(() => {
+      setVisibilityStateOnly('hidden')
+      document.dispatchEvent(new Event('visibilitychange'))
+      setVisibilityStateOnly('visible')
+    })
+    fireEvent.click(manualHold, { clientX: 50, clientY: 120 })
+    expect(container.querySelector('.confirmstep'), 'displaced guard cleared').toBeTruthy()
+  })
+})

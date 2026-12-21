@@ -171,7 +171,14 @@ const isText = (v: unknown): v is string => typeof v === 'string'
 const isTextOrNull = (v: unknown) => v === null || typeof v === 'string'
 
 const ISO_INSTANT_RE =
-  /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})$/
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|([+-])(\d{2}):(\d{2}))$/
+
+// Migration 0134 CHECK: `seat_ref ~ '^[!-~]{1,64}$'` (ASCII printable non-space).
+const SEAT_REF_RE = /^[!-~]{1,64}$/
+
+function isDocumentHidden(): boolean {
+  return document.hidden || document.visibilityState === 'hidden'
+}
 
 function isIsoInstant(v: unknown): v is string {
   if (typeof v !== 'string') return false
@@ -185,6 +192,11 @@ function isIsoInstant(v: unknown): v is string {
   const second = Number(m[6])
   if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) {
     return false
+  }
+  if (m[7] !== undefined) {
+    const offHour = Number(m[8])
+    const offMinute = Number(m[9])
+    if (offHour > 23 || offMinute > 59) return false
   }
   const check = new Date(Date.UTC(year, month - 1, day))
   if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) {
@@ -207,7 +219,7 @@ function isValidAttempt(v: unknown): v is DispatchAttempt {
       && o.state !== 'refused' && o.state !== 'unknown') {
     return false
   }
-  if (typeof o.seat_ref !== 'string' || !hasVisibleCharacter(o.seat_ref)) return false
+  if (typeof o.seat_ref !== 'string' || !SEAT_REF_RE.test(o.seat_ref)) return false
   if (!isIsoInstant(o.created_at)) return false
   // Migration 0134 CHECK: `(state = 'submitting') = (observed_at IS NULL)`.
   if (o.state === 'submitting') return o.observed_at === null
@@ -724,6 +736,7 @@ function HoldToSign(
   const staleConfirmRef = useRef(false)
   const returnFocusRef = useRef(false)
   const lastSeatEpochRef = useRef(seatEpoch)
+  const pendingSeatSwitchPointerRef = useRef<{ pointerId: number | null } | null>(null)
   const lastDraft = useRef(draftKey)
   const lastSettleSignal = useRef(settleSignal)
   const lastEffectSettle = useRef(settleSignal)
@@ -752,6 +765,14 @@ function HoldToSign(
 
   if (lastSeatEpochRef.current !== seatEpoch) {
     lastSeatEpochRef.current = seatEpoch
+    const stillDownPointer =
+      (timer.current !== null && pointerHold.current)
+        ? { pointerId: activePointerId.current }
+        : completedPointerPendingRelease.current
+          ? { pointerId: completedPointerId.current }
+          : abortedPointerPendingRelease.current
+            ? { pointerId: abortedPointerId.current }
+            : null
     flightIdRef.current += 1
     inFlightRef.current = false
     if (timer.current !== null) clearTimeout(timer.current)
@@ -772,8 +793,9 @@ function HoldToSign(
     completedPointerPendingRelease.current = false
     completedPointerId.current = null
     leftWhileCompletedRef.current = false
-    abortedPointerPendingRelease.current = false
-    abortedPointerId.current = null
+    abortedPointerPendingRelease.current = stillDownPointer !== null
+    abortedPointerId.current = stillDownPointer ? stillDownPointer.pointerId : null
+    pendingSeatSwitchPointerRef.current = stillDownPointer
     suppressClickUntil.current = 0
     cancelDrainUntil.current = 0
     cancelClickUntil.current = 0
@@ -883,7 +905,7 @@ function HoldToSign(
       suppressClickUntil.current = 0
     }
     const onVisibilityChange = () => {
-      if (document.hidden) teardown()
+      if (isDocumentHidden()) teardown()
     }
     window.addEventListener('pointerup', onPointerEnd, true)
     window.addEventListener('pointercancel', onPointerEnd, true)
@@ -935,7 +957,7 @@ function HoldToSign(
       suppressClickUntil.current = 0
     }
     const onVisibilityChange = () => {
-      if (document.hidden) teardown()
+      if (isDocumentHidden()) teardown()
     }
     window.addEventListener('pointerup', onPointerEnd, true)
     window.addEventListener('pointercancel', onPointerEnd, true)
@@ -950,6 +972,15 @@ function HoldToSign(
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
   }, [clearAbortPointerWatcher])
+
+  useEffect(() => {
+    const pending = pendingSeatSwitchPointerRef.current
+    if (!pending) return
+    pendingSeatSwitchPointerRef.current = null
+    if (abortedPointerPendingRelease.current && abortedPointerId.current === pending.pointerId) {
+      watchAbortedPointerRelease(pending.pointerId)
+    }
+  }, [seatEpoch, watchAbortedPointerRelease])
 
   const stop = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current)
@@ -1032,6 +1063,7 @@ function HoldToSign(
     const canClearCompleted = !sendingRef.current
       && !inFlightRef.current
       && !completedPointerPendingRelease.current
+      && !abortedPointerPendingRelease.current
     abortHold(canClearCompleted, true, true)
   }, [abortHold])
   const releasePointer = useCallback(() => abortHold(false, false, false), [abortHold])
@@ -1246,7 +1278,7 @@ function HoldToSign(
       if (guard && guard.refused) displacedGuards.delete(guardKey)
     }
     const onDisplacedVisibility = () => {
-      if (!document.hidden) return
+      if (!isDocumentHidden()) return
       lastWheel = null
       const guard = displacedGuards.get(guardKey)
       if (guard && guard.refused) displacedGuards.delete(guardKey)
@@ -1536,7 +1568,7 @@ function HoldToSign(
       closeStep(false)
     }
     const onVisibilityChange = () => {
-      if (document.hidden) onLeavePage()
+      if (isDocumentHidden()) onLeavePage()
     }
     window.addEventListener('scroll', onScroll, { capture: true, passive: true })
     window.addEventListener('resize', onResize, { passive: true })
@@ -1775,8 +1807,15 @@ function HoldToSign(
   ) {
     if (!readyRef.current || sendingRef.current || inFlightRef.current || timer.current !== null) return
     const now = Date.now()
-    if (now < cancelDrainUntil.current) return
-    if (source === 'pointer' && now < settleUntil.current) return
+    if (now < cancelDrainUntil.current || (source === 'pointer' && now < settleUntil.current)) {
+      if (source === 'pointer') {
+        clearPostCommitPointerWatcher()
+        suppressClickUntil.current = 0
+        lastHoldTapPointRef.current = null
+        watchAbortedPointerRelease(pointerId)
+      }
+      return
+    }
     clearPostCommitPointerWatcher()
     clearAbortPointerWatcher()
     suppressClickUntil.current = 0
@@ -1801,7 +1840,7 @@ function HoldToSign(
     const onHoldWindowBlur = () => abortHold(false, true, false)
     const onHoldHide = () => abortHold(false, true, false)
     const onHoldVisibilityChange = () => {
-      if (document.hidden) onHoldHide()
+      if (isDocumentHidden()) onHoldHide()
     }
     const onHoldPopState = () => abortHold(false, true, true)
     const onHoldViewportShift = () => {
@@ -1890,10 +1929,15 @@ function HoldToSign(
 
   function openStep(openPoint: ScreenPoint | null = null) {
     if (!readyRef.current || confirmingRef.current || sendingRef.current || inFlightRef.current) return
+    const hadActivePointerHold = timer.current !== null && pointerHold.current
+    const heldPointerId = activePointerId.current
     if (timer.current !== null) stop()
     clearPostCommitPointerWatcher()
     clearAbortPointerWatcher()
     suppressClickUntil.current = 0
+    if (hadActivePointerHold) {
+      watchAbortedPointerRelease(heldPointerId)
+    }
     resetConfirmGuards()
     confirmReadyAtRef.current = Date.now() + CANCEL_DRAIN_MS
     openTapPointRef.current = openPoint
@@ -1968,12 +2012,22 @@ function HoldToSign(
             ev.preventDefault()
             return
           }
+          if (!readyRef.current || sendingRef.current || inFlightRef.current || timer.current !== null) return
+          const pt = hasPointCoords(ev) ? { x: ev.clientX, y: ev.clientY } : null
+          const pid = typeof ev.pointerId === 'number' ? ev.pointerId : null
+          const now = Date.now()
+          if (now < cancelDrainUntil.current || now < settleUntil.current) {
+            clearPostCommitPointerWatcher()
+            suppressClickUntil.current = 0
+            lastHoldTapPointRef.current = null
+            watchAbortedPointerRelease(pid)
+            return
+          }
           clearPostCommitPointerWatcher()
           clearAbortPointerWatcher()
           suppressClickUntil.current = 0
-          const pt = hasPointCoords(ev) ? { x: ev.clientX, y: ev.clientY } : null
           if (pt) lastHoldTapPointRef.current = pt
-          start('pointer', typeof ev.pointerId === 'number' ? ev.pointerId : null, pt, ev.pointerType || '')
+          start('pointer', pid, pt, ev.pointerType || '')
         }}
         onPointerUp={(ev) => {
           if (ignorePointerEvent(ev)) return
@@ -2037,21 +2091,19 @@ function HoldToSign(
           if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return
           if (ev.key === 'Enter') {
             ev.preventDefault()
-            if (displacedGuards && guardKey) displacedGuards.delete(guardKey)
-            clearPostCommitPointerWatcher()
-            clearAbortPointerWatcher()
-            suppressClickUntil.current = 0
-            lastHoldTapPointRef.current = null
-            if (!ev.repeat) openStep(null)
+            if (!ev.repeat) {
+              if (displacedGuards && guardKey) displacedGuards.delete(guardKey)
+              lastHoldTapPointRef.current = null
+              openStep(null)
+            }
             return
           }
           if (ev.key === ' ') {
             ev.preventDefault()
-            if (displacedGuards && guardKey) displacedGuards.delete(guardKey)
-            clearPostCommitPointerWatcher()
-            clearAbortPointerWatcher()
-            suppressClickUntil.current = 0
-            if (!ev.repeat) start('key')
+            if (!ev.repeat) {
+              if (displacedGuards && guardKey) displacedGuards.delete(guardKey)
+              start('key')
+            }
           }
         }}
         onKeyUp={(ev) => {
@@ -2296,16 +2348,21 @@ function AckPageAct(
   // in flight is the seat's, not this mount's (issue 941, slice 0)
   const [sending, once] = useInFlight(url)
   const [refused, setRefused] = useRefusal(url)
+  const seatEpochRef = useRef(seatEpoch)
+  seatEpochRef.current = seatEpoch
   const commit = () => once(acknowledge)
   async function acknowledge() {
+    const startedEpoch = seatEpochRef.current
     setRefused(null)
     try {
       // THE BODY IS EMPTY AND THE SERVER FORBIDS MORE (`AckIn`,
       // extra=forbid) — the actor comes from the session or the request
       // is refused.
       await post(url, {}, 'the acknowledgment was refused', answer)
+      if (seatEpochRef.current !== startedEpoch) return
       onActed()
     } catch (err) {
+      if (seatEpochRef.current !== startedEpoch) return
       const msg = visibleOrFallback(err instanceof Error ? err.message : '', 'the acknowledgment was refused')
       setRefused(msg, authEpochOf(err))
     }
@@ -2389,20 +2446,25 @@ function ManualFallbackAct(
     (outcome !== 'reached' || /^[!-~]{1,64}$/.test(reachedRef))
   // issue 1090: each box and the hold are named by this page's row
   const row = pageNamed(p.page_id, `manual-hold-${p.page_id}`)
+  const seatEpochRef = useRef(seatEpoch)
+  seatEpochRef.current = seatEpoch
 
   const commit = () => once(record)
   async function record() {
+    const startedEpoch = seatEpochRef.current
     setRefused(null)
     try {
       const body = outcome === 'reached'
         ? { outcome, reached_ref: reachedRef }
         : { outcome }
       await post(url, body, 'the manual-path record was refused', answer)
+      if (seatEpochRef.current !== startedEpoch) return
       keptReachedSlots.delete(p.page_id)
       displacedGuards.delete(p.page_id)
       if (reachedSlotDraft !== '') setReachedSlotDraft('')
       onActed()
     } catch (err) {
+      if (seatEpochRef.current !== startedEpoch) return
       const guard = displacedGuards.get(p.page_id)
       if (guard) {
         guard.refused = true
@@ -2533,16 +2595,21 @@ function OnBehalfAct(
   const ready = hasVisibleCharacter(reason) && !sending
   // issue 1090: the box and the hold are named by this assignment's row
   const row = assignmentNamed(a.assignment_id, `behalf-hold-${a.assignment_id}`)
+  const seatEpochRef = useRef(seatEpoch)
+  seatEpochRef.current = seatEpoch
   const commit = () => once(close)
   async function close() {
+    const startedEpoch = seatEpochRef.current
     setRefused(null)
     try {
       // The reason is the body's ONE fact — both names come from the
       // record (`OnBehalfIn`, extra=forbid: `by` is the session's
       // witnessed operator, `for` is the assignee on the row).
       await post(url, { reason }, 'the close was refused', answer)
+      if (seatEpochRef.current !== startedEpoch) return
       onActed()
     } catch (err) {
+      if (seatEpochRef.current !== startedEpoch) return
       const msg = visibleOrFallback(err instanceof Error ? err.message : '', 'the close was refused')
       setRefused(msg, authEpochOf(err))
     }
@@ -2623,8 +2690,11 @@ function ReassignAct(
     && Number.isInteger(mins) && mins > 0 && !sending
   // issue 1090: the three boxes and the hold are named by this assignment's row
   const row = assignmentNamed(a.assignment_id, `reassign-hold-${a.assignment_id}`)
+  const seatEpochRef = useRef(seatEpoch)
+  seatEpochRef.current = seatEpoch
   const commit = () => once(reassign)
   async function reassign() {
+    const startedEpoch = seatEpochRef.current
     setRefused(null)
     try {
       // Three facts and nothing else — the human is the session's
@@ -2633,8 +2703,10 @@ function ReassignAct(
                  { assignee_ref: assignee.trim(), ack_minutes: mins,
                    reason },
                  'the reassignment was refused', answer)
+      if (seatEpochRef.current !== startedEpoch) return
       onActed()
     } catch (err) {
+      if (seatEpochRef.current !== startedEpoch) return
       const msg = visibleOrFallback(err instanceof Error ? err.message : '', 'the reassignment was refused')
       setRefused(msg, authEpochOf(err))
     }
@@ -2726,13 +2798,18 @@ function AckAssignmentAct(
   // in flight is the seat's, not this mount's (issue 941, slice 0)
   const [sending, once] = useInFlight(url)
   const [refused, setRefused] = useRefusal(url)
+  const seatEpochRef = useRef(seatEpoch)
+  seatEpochRef.current = seatEpoch
   const commit = () => once(acknowledge)
   async function acknowledge() {
+    const startedEpoch = seatEpochRef.current
     setRefused(null)
     try {
       await post(url, {}, 'the acknowledgment was refused', answer)
+      if (seatEpochRef.current !== startedEpoch) return
       onActed()
     } catch (err) {
+      if (seatEpochRef.current !== startedEpoch) return
       const msg = visibleOrFallback(err instanceof Error ? err.message : '', 'the acknowledgment was refused')
       setRefused(msg, authEpochOf(err))
     }
@@ -2798,8 +2875,11 @@ function AssignAct(
   const ready = hasVisibleCharacter(card) && cardShaped
     && hasVisibleCharacter(assignee)
     && Number.isInteger(mins) && mins > 0 && !sending
+  const seatEpochRef = useRef(seatEpoch)
+  seatEpochRef.current = seatEpoch
   const commit = () => once(assign)
   async function assign() {
+    const startedEpoch = seatEpochRef.current
     setRefused(null)
     try {
       // The body carries the act's two facts and NOTHING else — the
@@ -2808,9 +2888,11 @@ function AssignAct(
       await post(url,
                  { assignee_ref: assignee.trim(), ack_minutes: mins },
                  'the assignment was refused', answer)
+      if (seatEpochRef.current !== startedEpoch) return
       setMinutes('30')  // back to the ratified default, not to empty
       onActed()
     } catch (err) {
+      if (seatEpochRef.current !== startedEpoch) return
       const msg = visibleOrFallback(err instanceof Error ? err.message : '', 'the assignment was refused')
       setRefused(msg, authEpochOf(err))
     }
