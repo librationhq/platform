@@ -30,6 +30,7 @@ docket for top-level sources.
 | `WithheldWhy.tsx` | 2026-12-20 | Operator-only withheld-reason labels for non-STOP `endpoint_suppressed` delivery rungs on the Case Room ladder (#515), carrying the F5 `DRAFT, not locked` mark under Founder Ruling B6/F5 standing delegation. |
 | `cardNoticeBanner.ts` | 2026-12-21 | Multi-entry per-act card banner store and strict fail-closed wire validators for CardNoticeActions (#3747). |
 | `lexicon.ts` | 2026-08-13 | Maps console vocabulary to ruled sentences. |
+| `quarantineReadmit.ts` | 2026-12-21 | Pure wire validators, geometry checks, multi-touch pointer identity guards, and seat-settlement classification helpers for Quarantine re-admission (#961). |
 | `reason.ts` | 2026-08-19 | Checks whether an operator's reason has a visible character. |
 | `session.ts` | 2026-11-25 | Holds the console's session, request and draft helpers. |
 | `visibleText.ts` | 2026-12-16 | Shared visible-glyph predicate and refusal fallback helper (DON'T 6) rejecting whitespace, controls, combining marks, and Unicode blank fillers. |
