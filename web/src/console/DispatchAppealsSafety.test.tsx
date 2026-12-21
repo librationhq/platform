@@ -2438,13 +2438,17 @@ describe('Appeals.tsx (issues 3671, 563, 3731) — outcome-switch geometry stabi
     const confirmBtn = within(step).getByRole('button', { name: /Confirm:/ }) as HTMLButtonElement
     const cancelBtn = within(step).getByRole('button', { name: 'Cancel' }) as HTMLButtonElement
 
-    // Pre-resize Cancel rect: x 309..401, y 650..694
-    vi.spyOn(cancelBtn, 'getBoundingClientRect').mockReturnValue({
+    // Pre-resize Cancel rect: x 309..401, y 650..694 -> resize moves Cancel out of that rect
+    let cancelRect: DOMRect = {
       x: 309, y: 650, left: 309, top: 650, right: 401, bottom: 694, width: 92, height: 44, toJSON: () => ({}),
-    } as DOMRect)
+    } as DOMRect
+    vi.spyOn(cancelBtn, 'getBoundingClientRect').mockImplementation(() => cancelRect)
     cancelBtn.focus()
 
     // Resize triggers reflow while pointer origin is unknown
+    cancelRect = {
+      x: 160, y: 720, left: 160, top: 720, right: 252, bottom: 764, width: 92, height: 44, toJSON: () => ({}),
+    } as DOMRect
     act(() => { window.dispatchEvent(new Event('resize')) })
     await act(async () => { await vi.advanceTimersByTimeAsync(500) })
 
@@ -3093,6 +3097,537 @@ describe('Appeals.tsx (issues 3671, 563, 3731) — outcome-switch geometry stabi
     } finally {
       if (origScrollY) Object.defineProperty(window, 'scrollY', origScrollY)
       else delete (window as unknown as Record<string, unknown>).scrollY
+    }
+  })
+
+  it('[R9 D1] prevents permanent 60s+ touch/mouse Hold deadlock after 409/503 + 45px scroll in BOTH Appeals and Dispatch (TTL, wheel +80, blur, outside tap, and un-displaced static Hold)', async () => {
+    const appealPosts: string[] = []
+    const dispatchPosts: string[] = []
+    let appealAttempt = 0
+    let dispatchAttempt = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.endsWith('/api/console/appeals')) return json({ appeals: [anchoredAppeal()] })
+      if (url.endsWith('/api/console/dispatch')) return json(manualLane())
+      if (url.includes('/answer') && init?.method === 'POST') {
+        appealAttempt += 1
+        appealPosts.push(url)
+        if (appealAttempt === 1) return json({ detail: 'Busy 503.' }, 503)
+        if (appealAttempt === 2) return json({ detail: 'Stale 409.' }, 409)
+        return json({ appeal_id: APPEAL_1, outcome: 'covered', answered_by: SEAT.handle })
+      }
+      if (url.includes('/manual-fallback') && init?.method === 'POST') {
+        dispatchAttempt += 1
+        dispatchPosts.push(url)
+        if (dispatchAttempt === 1) return json({ detail: 'Busy 503.' }, 503)
+        return json({ ok: true })
+      }
+      throw new Error(`unexpected ${url}`)
+    })
+
+    const origScrollY = Object.getOwnPropertyDescriptor(window, 'scrollY')
+    let curScrollY = 100
+    Object.defineProperty(window, 'scrollY', { configurable: true, get: () => curScrollY })
+
+    try {
+      const { container } = render(
+        <MemoryHost>
+          <Appeals seat={SEAT} now={() => NOW.getTime()} />
+          <Dispatch seat={SEAT} />
+        </MemoryHost>,
+      )
+      const row = await screen.findByRole('article')
+      const manualSelect = await screen.findByLabelText('Outcome of manual path') as HTMLSelectElement
+      vi.useFakeTimers({ now: NOW })
+
+      // 1. Appeals: 503 refusal + 45px scroll -> Hold overlaps reason +/- 12px; MUST NOT stay deadlocked 60s later!
+      const appealReason = within(row).getByLabelText(/Why this answer/i) as HTMLInputElement
+      fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'covered' } })
+      fireEvent.change(appealReason, { target: { value: 'Deadlock test.' } })
+      const appealHold = within(row).getByRole('button', { name: /Hold to record this answer/ }) as HTMLButtonElement
+      vi.spyOn(appealReason, 'getBoundingClientRect').mockReturnValue({
+        x: 120, y: 600, left: 120, top: 600, right: 350, bottom: 644, width: 230, height: 44, toJSON: () => ({}),
+      } as DOMRect)
+      let appealHoldRect: DOMRect = {
+        x: 120, y: 654, left: 120, top: 654, right: 320, bottom: 710, width: 200, height: 56, toJSON: () => ({}),
+      } as DOMRect
+      vi.spyOn(appealHold, 'getBoundingClientRect').mockImplementation(() => appealHoldRect)
+
+      fireEvent.pointerDown(appealHold, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 200, clientY: 680 })
+      await act(async () => { await vi.advanceTimersByTimeAsync(APPEALS_HOLD_MS) })
+      fireEvent.pointerUp(appealHold, { pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 200, clientY: 680 })
+      curScrollY = 145
+      appealHoldRect = {
+        x: 120, y: 609, left: 120, top: 609, right: 320, bottom: 665, width: 200, height: 56, toJSON: () => ({}),
+      } as DOMRect
+      await act(async () => {
+        for (let i = 0; i < 6; i++) await Promise.resolve()
+      })
+      expect(appealPosts).toHaveLength(1)
+
+      // At +60s (past TTL): touch retry MUST NOT be permanently deadlocked!
+      // Attempt 2 returns 409 so we can immediately test wheel +80 clearing inside TTL!
+      await act(async () => { await vi.advanceTimersByTimeAsync(60000) })
+      fireEvent.pointerDown(appealHold, { button: 0, pointerId: 2, pointerType: 'touch', isPrimary: true, clientX: 200, clientY: 630 })
+      expect(appealHold.classList.contains('holding')).toBe(true)
+      await act(async () => { await vi.advanceTimersByTimeAsync(APPEALS_HOLD_MS) })
+      fireEvent.pointerUp(appealHold, { pointerId: 2, pointerType: 'touch', isPrimary: true, clientX: 200, clientY: 630 })
+      curScrollY = 195
+      await act(async () => {
+        for (let i = 0; i < 8; i++) await Promise.resolve()
+      })
+      expect(appealPosts).toHaveLength(2)
+
+      // 1b. Appeals 409 + genuine user wheel +80 at (914, 375) -> retry at +600ms (inside TTL!) MUST succeed on very first try!
+      const refreshedRow = screen.getByRole('article')
+      const refreshedAppealHold = within(refreshedRow).getByRole('button', { name: /Hold to record this answer/ }) as HTMLButtonElement
+      vi.spyOn(refreshedAppealHold, 'getBoundingClientRect').mockReturnValue({
+        x: 120, y: 609, left: 120, top: 609, right: 320, bottom: 665, width: 200, height: 56, toJSON: () => ({}),
+      } as DOMRect)
+      act(() => {
+        window.dispatchEvent(new WheelEvent('wheel', { deltaY: 80, clientX: 914, clientY: 375 }))
+      })
+      await act(async () => { await vi.advanceTimersByTimeAsync(600) })
+      fireEvent.pointerDown(refreshedAppealHold, { button: 0, pointerId: 21, pointerType: 'touch', isPrimary: true, clientX: 215, clientY: 629 })
+      expect(refreshedAppealHold.classList.contains('holding')).toBe(true)
+      await act(async () => { await vi.advanceTimersByTimeAsync(APPEALS_HOLD_MS) })
+      await act(async () => {
+        for (let i = 0; i < 6; i++) await Promise.resolve()
+      })
+      expect(appealPosts).toHaveLength(3)
+
+      // 2. Dispatch: 503 refusal + 45px scroll -> outside tap OR 60s TTL unblocks touch retry!
+      fireEvent.change(manualSelect, { target: { value: 'unreachable' } })
+      const manualHold = [...container.querySelectorAll<HTMLButtonElement>('.signhold')]
+        .find((el) => el.textContent?.includes('Hold to record manual path'))!
+      vi.spyOn(manualSelect, 'getBoundingClientRect').mockReturnValue({
+        x: 120, y: 500, left: 120, top: 500, right: 350, bottom: 544, width: 230, height: 44, toJSON: () => ({}),
+      } as DOMRect)
+      let manualHoldRect: DOMRect = {
+        x: 120, y: 554, left: 120, top: 554, right: 320, bottom: 604, width: 200, height: 50, toJSON: () => ({}),
+      } as DOMRect
+      vi.spyOn(manualHold, 'getBoundingClientRect').mockImplementation(() => manualHoldRect)
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(500) })
+      fireEvent.pointerDown(manualHold, { button: 0, pointerId: 3, pointerType: 'touch', isPrimary: true, clientX: 200, clientY: 575 })
+      await act(async () => { await vi.advanceTimersByTimeAsync(DISPATCH_HOLD_MS) })
+      fireEvent.pointerUp(manualHold, { pointerId: 3, pointerType: 'touch', isPrimary: true, clientX: 200, clientY: 575 })
+      curScrollY = 190
+      manualHoldRect = {
+        x: 120, y: 509, left: 120, top: 509, right: 320, bottom: 559, width: 200, height: 50, toJSON: () => ({}),
+      } as DOMRect
+      await act(async () => {
+        for (let i = 0; i < 6; i++) await Promise.resolve()
+      })
+      expect(dispatchPosts).toHaveLength(1)
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(60000) })
+      fireEvent.pointerDown(manualHold, { button: 0, pointerId: 4, pointerType: 'touch', isPrimary: true, clientX: 200, clientY: 530 })
+      expect(manualHold.classList.contains('holding')).toBe(true)
+      await act(async () => { await vi.advanceTimersByTimeAsync(DISPATCH_HOLD_MS) })
+      expect(dispatchPosts).toHaveLength(2)
+    } finally {
+      if (origScrollY) Object.defineProperty(window, 'scrollY', origScrollY)
+      else delete (window as unknown as Record<string, unknown>).scrollY
+    }
+  })
+
+  it('[R9 D2] does not permanently deadlock touch Confirm on no-op resize / visualViewport.resize where Cancel and Confirm do not move', async () => {
+    const posts: Array<{ url: string; body: unknown }> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST') {
+        posts.push({ url, body: JSON.parse(String(init.body)) })
+        return json({ appeal_id: APPEAL_1, outcome: 'covered', answered_by: SEAT.handle })
+      }
+      return json({ appeals: [anchoredAppeal()] })
+    })
+
+    render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    const row = await screen.findByRole('article')
+    vi.useFakeTimers({ now: NOW })
+    fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'covered' } })
+    fireEvent.change(within(row).getByLabelText(/Why this answer/i), { target: { value: 'No-op resize.' } })
+    const holdBtn = within(row).getByRole('button', { name: /Hold to record this answer/ })
+
+    fireEvent.click(holdBtn, { clientX: 215, clientY: 739 })
+    const step = screen.getByRole('group', { name: /Confirm:/ })
+    const confirmBtn = within(step).getByRole('button', { name: /Confirm:/ }) as HTMLButtonElement
+    const cancelBtn = within(step).getByRole('button', { name: 'Cancel' }) as HTMLButtonElement
+
+    // Both Cancel and Confirm stay at identical non-zero rects across no-op resize
+    vi.spyOn(cancelBtn, 'getBoundingClientRect').mockReturnValue({
+      x: 340, y: 734, left: 340, top: 734, right: 430, bottom: 778, width: 90, height: 44, toJSON: () => ({}),
+    } as DOMRect)
+    vi.spyOn(confirmBtn, 'getBoundingClientRect').mockReturnValue({
+      x: 160, y: 734, left: 160, top: 734, right: 320, bottom: 778, width: 160, height: 44, toJSON: () => ({}),
+    } as DOMRect)
+    cancelBtn.focus()
+
+    act(() => { window.dispatchEvent(new Event('resize')) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(600) })
+
+    // Touch Confirm away from openTapPoint (280, 755) MUST succeed instead of deadlocking!
+    fireEvent.pointerDown(confirmBtn, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 280, clientY: 755 })
+    fireEvent.pointerUp(confirmBtn, { pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 280, clientY: 755 })
+    fireEvent.click(confirmBtn, { clientX: 280, clientY: 755 })
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(posts).toHaveLength(1)
+  })
+
+  it('[R9 D3] tracks scrolled Cancel rect across resize #1 -> scroll(150px) -> resize #2 so Confirm shifting into scrolled Cancel stays blocked', async () => {
+    const posts: Array<{ url: string; body: unknown }> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST') {
+        posts.push({ url, body: JSON.parse(String(init.body)) })
+        return json({ appeal_id: APPEAL_1, outcome: 'covered', answered_by: SEAT.handle })
+      }
+      return json({ appeals: [anchoredAppeal()] })
+    })
+
+    render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    const row = await screen.findByRole('article')
+    vi.useFakeTimers({ now: NOW })
+    fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'covered' } })
+    fireEvent.change(within(row).getByLabelText(/Why this answer/i), { target: { value: 'Resize scroll resize.' } })
+    const holdBtn = within(row).getByRole('button', { name: /Hold to record this answer/ })
+
+    fireEvent.keyDown(holdBtn, { key: 'Enter' })
+    const step = screen.getByRole('group', { name: /Confirm:/ })
+    const confirmBtn = within(step).getByRole('button', { name: /Confirm:/ }) as HTMLButtonElement
+    const cancelBtn = within(step).getByRole('button', { name: 'Cancel' }) as HTMLButtonElement
+
+    let cancelRect: DOMRect = {
+      x: 309, y: 650, left: 309, top: 650, right: 401, bottom: 694, width: 92, height: 44, toJSON: () => ({}),
+    } as DOMRect
+    vi.spyOn(cancelBtn, 'getBoundingClientRect').mockImplementation(() => cancelRect)
+    cancelBtn.focus()
+    step.focus()
+
+    // Resize #1 moves Cancel to y 600..644 (arms reflowStaleAimRef = true!)
+    cancelRect = {
+      x: 309, y: 600, left: 309, top: 600, right: 401, bottom: 644, width: 92, height: 44, toJSON: () => ({}),
+    } as DOMRect
+    act(() => { window.dispatchEvent(new Event('resize')) })
+
+    // Scroll 150px moves Cancel to y 450..494 while reflowStaleAimRef is STILL true!
+    cancelRect = {
+      x: 309, y: 450, left: 309, top: 450, right: 401, bottom: 494, width: 92, height: 44, toJSON: () => ({}),
+    } as DOMRect
+    act(() => { window.dispatchEvent(new Event('scroll')) })
+
+    // Resize #2 moves Cancel to y 520..564, placing Confirm into y 450..494!
+    cancelRect = {
+      x: 160, y: 520, left: 160, top: 520, right: 252, bottom: 564, width: 92, height: 44, toJSON: () => ({}),
+    } as DOMRect
+    act(() => { window.dispatchEvent(new Event('resize')) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(600) })
+
+    // Touch tap inside scrolled Cancel rect (350, 470) MUST be blocked!
+    fireEvent.pointerDown(confirmBtn, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 350, clientY: 470 })
+    fireEvent.pointerUp(confirmBtn, { pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 350, clientY: 470 })
+    fireEvent.click(confirmBtn, { clientX: 350, clientY: 470 })
+    expect(posts).toHaveLength(0)
+  })
+
+  it('[R9 D4] keeps blocked Confirm touch guarded across mid-tap 20px layout shift so compat focus cannot wipe guards and leak click inside settle', async () => {
+    const posts: Array<{ url: string; body: unknown }> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST') {
+        posts.push({ url, body: JSON.parse(String(init.body)) })
+        return json({ appeal_id: APPEAL_1, outcome: 'covered', answered_by: SEAT.handle })
+      }
+      return json({ appeals: [anchoredAppeal()] })
+    })
+
+    render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    const row = await screen.findByRole('article')
+    vi.useFakeTimers({ now: NOW })
+    fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'covered' } })
+    fireEvent.change(within(row).getByLabelText(/Why this answer/i), { target: { value: 'Mid-tap shift.' } })
+    const holdBtn = within(row).getByRole('button', { name: /Hold to record this answer/ })
+
+    fireEvent.click(holdBtn, { clientX: 215, clientY: 739 })
+    const step = screen.getByRole('group', { name: /Confirm:/ })
+    const confirmBtn = within(step).getByRole('button', { name: /Confirm:/ }) as HTMLButtonElement
+
+    let confirmRect: DOMRect = {
+      x: 160, y: 734, left: 160, top: 734, right: 360, bottom: 778, width: 200, height: 44, toJSON: () => ({}),
+    } as DOMRect
+    vi.spyOn(confirmBtn, 'getBoundingClientRect').mockImplementation(() => confirmRect)
+
+    // Blocked touch press at t=100ms (inside 450ms settle!) -> mid-tap 20px layout shift before pointerup
+    await act(async () => { await vi.advanceTimersByTimeAsync(100) })
+    fireEvent.pointerDown(confirmBtn, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 215, clientY: 740 })
+    confirmRect = {
+      x: 160, y: 760, left: 160, top: 760, right: 360, bottom: 804, width: 200, height: 44, toJSON: () => ({}),
+    } as DOMRect
+    await act(async () => { await vi.advanceTimersByTimeAsync(30) })
+    act(() => {
+      const up = new MouseEvent('pointerup', { bubbles: true, button: 0, clientX: 215, clientY: 740 })
+      Object.defineProperty(up, 'pointerId', { value: 1 })
+      Object.defineProperty(up, 'pointerType', { value: 'touch' })
+      Object.defineProperty(up, 'isPrimary', { value: true })
+      confirmBtn.dispatchEvent(up)
+    })
+    // Browser compat focus fires on Confirm -> MUST NOT wipe confirmReadyAtRef or openTapPointRef!
+    confirmBtn.focus()
+    await act(async () => { await vi.advanceTimersByTimeAsync(10) })
+    fireEvent.click(confirmBtn, { clientX: 215, clientY: 740 })
+    expect(posts).toHaveLength(0)
+
+    // Also verify +12px near-Confirm touch-fuzz 4px BELOW Confirm (ev.target === step, y=808 vs bottom=804):
+    // capture-phase window pointerdown MUST intercept and block compat focus + click!
+    const nearPd = new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, clientX: 215, clientY: 808 })
+    Object.defineProperty(nearPd, 'pointerId', { value: 2 })
+    Object.defineProperty(nearPd, 'pointerType', { value: 'touch' })
+    Object.defineProperty(nearPd, 'isPrimary', { value: true })
+    act(() => { step.dispatchEvent(nearPd) })
+    expect(nearPd.defaultPrevented).toBe(true)
+    act(() => {
+      const nearUp = new MouseEvent('pointerup', { bubbles: true, button: 0, clientX: 215, clientY: 808 })
+      Object.defineProperty(nearUp, 'pointerId', { value: 2 })
+      Object.defineProperty(nearUp, 'pointerType', { value: 'touch' })
+      Object.defineProperty(nearUp, 'isPrimary', { value: true })
+      step.dispatchEvent(nearUp)
+    })
+    confirmBtn.focus()
+    fireEvent.click(confirmBtn, { clientX: 215, clientY: 808 })
+    expect(posts).toHaveLength(0)
+  })
+
+  it('[R9 D5] isolates displacedGuards keys between AnswerAct and TakeOverAct across ownership transitions on the same appeal_id', async () => {
+    let phase: 'takeover' | 'answer' = 'takeover'
+    const posts: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.endsWith('/api/console/appeals')) {
+        if (phase === 'takeover') {
+          return json({
+            appeals: [anchoredAppeal({
+              held_by: 'other-seat',
+              this_seat: { may_answer: false, may_take_over: true, code: 'not_yours', message: null },
+            })],
+          })
+        }
+        return json({ appeals: [anchoredAppeal()] })
+      }
+      if (init?.method === 'POST') {
+        posts.push(url)
+        if (url.endsWith('/take-over')) {
+          phase = 'answer'
+          return json({ detail: 'Ownership changed.' }, 409)
+        }
+        return json({ appeal_id: APPEAL_1, outcome: 'covered', answered_by: SEAT.handle })
+      }
+      throw new Error(`unexpected ${url}`)
+    })
+
+    const origScrollY = Object.getOwnPropertyDescriptor(window, 'scrollY')
+    let curScrollY = 100
+    Object.defineProperty(window, 'scrollY', { configurable: true, get: () => curScrollY })
+
+    try {
+      function SeedAnswerDraft() {
+        const [, setOutcome] = useDraft(`appeal:answer:outcome:${APPEAL_1}`)
+        const [, setReason] = useDraft(`appeal:answer:reason:${APPEAL_1}`)
+        useLayoutEffect(() => {
+          setOutcome('covered')
+          setReason('Pre-existing draft.')
+        }, [setOutcome, setReason])
+        return null
+      }
+      render(
+        <MemoryHost>
+          <SeedAnswerDraft />
+          <Appeals seat={SEAT} now={() => NOW.getTime()} />
+        </MemoryHost>,
+      )
+      const row1 = await screen.findByRole('article')
+      vi.useFakeTimers({ now: NOW })
+      const takeReason = within(row1).getByLabelText(/Why you are taking this appeal over/i) as HTMLInputElement
+      fireEvent.change(takeReason, { target: { value: 'Taking over.' } })
+      vi.spyOn(takeReason, 'getBoundingClientRect').mockReturnValue({
+        x: 120, y: 600, left: 120, top: 600, right: 350, bottom: 644, width: 230, height: 44, toJSON: () => ({}),
+      } as DOMRect)
+      const takeHold = within(row1).getByRole('button', { name: /Hold to take over/ }) as HTMLButtonElement
+      vi.spyOn(takeHold, 'getBoundingClientRect').mockReturnValue({
+        x: 120, y: 654, left: 120, top: 654, right: 320, bottom: 710, width: 200, height: 56, toJSON: () => ({}),
+      } as DOMRect)
+
+      // TakeOverAct 409 triggers refresh -> appeal transitions to AnswerAct on same appeal_id!
+      fireEvent.pointerDown(takeHold, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 200, clientY: 680 })
+      await act(async () => { await vi.advanceTimersByTimeAsync(APPEALS_HOLD_MS) })
+      curScrollY = 150
+      await act(async () => {
+        for (let i = 0; i < 8; i++) await Promise.resolve()
+      })
+      expect(posts).toHaveLength(1)
+
+      // AnswerAct already has a ready draft and MUST NOT inherit TakeOverAct's displaced guard (distinct guardKey prefix!)
+      const row2 = screen.getByRole('article')
+      const answerHold = within(row2).getByRole('button', { name: /Hold to record this answer/ }) as HTMLButtonElement
+      expect(answerHold.disabled).toBe(false)
+      vi.spyOn(answerHold, 'getBoundingClientRect').mockReturnValue({
+        x: 120, y: 604, left: 120, top: 604, right: 320, bottom: 660, width: 200, height: 56, toJSON: () => ({}),
+      } as DOMRect)
+      fireEvent.pointerDown(answerHold, { button: 0, pointerId: 2, pointerType: 'touch', isPrimary: true, clientX: 200, clientY: 630 })
+      expect(answerHold.classList.contains('holding')).toBe(true)
+      await act(async () => { await vi.advanceTimersByTimeAsync(APPEALS_HOLD_MS) })
+      expect(posts).toHaveLength(2)
+    } finally {
+      if (origScrollY) Object.defineProperty(window, 'scrollY', origScrollY)
+      else delete (window as unknown as Record<string, unknown>).scrollY
+    }
+  })
+
+  it('[R9 UI-ParkedMouse] blocks stationary mouse click 607ms after keyboard Enter opens .confirmstep under parked mouse (215, 739), while >4px mouse move or keyboard Enter succeeds', async () => {
+    const posts: Array<{ url: string; body: unknown }> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST') {
+        posts.push({ url, body: JSON.parse(String(init.body)) })
+        return json({ appeal_id: APPEAL_1, outcome: 'handling_stands', answered_by: SEAT.handle })
+      }
+      return json({ appeals: [anchoredAppeal()] })
+    })
+
+    render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    const row = await screen.findByRole('article')
+    vi.useFakeTimers({ now: NOW })
+    fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'record_expired' } })
+    fireEvent.change(within(row).getByLabelText(/Why this answer/i), { target: { value: 'Parked mouse check.' } })
+    fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'handling_stands' } })
+    await act(async () => { await vi.advanceTimersByTimeAsync(600) })
+
+    const holdBtn = within(row).getByRole('button', { name: /Hold to record this answer/ }) as HTMLButtonElement
+
+    // Operator parks mouse at (215, 739) over Hold, then opens .confirmstep with keyboard Enter!
+    act(() => {
+      const mv = new MouseEvent('pointermove', { bubbles: true, clientX: 215, clientY: 739 })
+      Object.defineProperty(mv, 'pointerType', { value: 'mouse' })
+      Object.defineProperty(mv, 'isPrimary', { value: true })
+      holdBtn.dispatchEvent(mv)
+    })
+    holdBtn.focus()
+    fireEvent.keyDown(holdBtn, { key: 'Enter' })
+    const step = screen.getByRole('group', { name: /Confirm:/ })
+    const confirmBtn = within(step).getByRole('button', { name: /Confirm:/ }) as HTMLButtonElement
+
+    // 607ms later with ZERO mouse movement: clicking stationary mouse at (215, 739) MUST be blocked!
+    await act(async () => { await vi.advanceTimersByTimeAsync(607) })
+    const pd = new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, clientX: 215, clientY: 739 })
+    Object.defineProperty(pd, 'pointerId', { value: 1 })
+    Object.defineProperty(pd, 'pointerType', { value: 'mouse' })
+    Object.defineProperty(pd, 'isPrimary', { value: true })
+    act(() => { confirmBtn.dispatchEvent(pd) })
+    expect(pd.defaultPrevented).toBe(true)
+    fireEvent.click(confirmBtn, { clientX: 215, clientY: 739 })
+    expect(posts).toHaveLength(0)
+
+    // Moving mouse >4px ((215, 739) -> (222, 739)) + waiting settle -> deliberate mouse click submits!
+    await act(async () => { await vi.advanceTimersByTimeAsync(500) })
+    act(() => {
+      const mv2 = new MouseEvent('pointermove', { bubbles: true, clientX: 222, clientY: 739 })
+      Object.defineProperty(mv2, 'pointerType', { value: 'mouse' })
+      Object.defineProperty(mv2, 'isPrimary', { value: true })
+      window.dispatchEvent(mv2)
+    })
+    fireEvent.pointerDown(confirmBtn, { button: 0, pointerId: 2, pointerType: 'mouse', isPrimary: true, clientX: 222, clientY: 739 })
+    fireEvent.pointerUp(confirmBtn, { pointerId: 2, pointerType: 'mouse', isPrimary: true, clientX: 222, clientY: 739 })
+    fireEvent.click(confirmBtn, { clientX: 222, clientY: 739 })
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(posts).toHaveLength(1)
+  })
+
+  it('[R9 Scroll-Abort] aborts an active 900ms pointer hold in BOTH Dispatch and Appeals if PageDown/scroll moves the button out from under the stationary pointer', async () => {
+    const posts: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST') {
+        posts.push(url)
+        return json({ ok: true })
+      }
+      if (url.endsWith('/dispatch')) return json(manualLane())
+      return json({ appeals: [anchoredAppeal()] })
+    })
+
+    const { container } = render(
+      <MemoryHost>
+        <Dispatch seat={SEAT} />
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    const manualSelect = await screen.findByLabelText('Outcome of manual path') as HTMLSelectElement
+    fireEvent.change(manualSelect, { target: { value: 'unreachable' } })
+    const dispatchBtn = [...container.querySelectorAll<HTMLButtonElement>('.signhold')]
+      .find((el) => el.textContent?.includes('Hold to record manual path'))!
+
+    const appealRow = await screen.findByRole('article')
+    fireEvent.change(within(appealRow).getByRole('combobox'), { target: { value: 'covered' } })
+    fireEvent.change(within(appealRow).getByLabelText(/Why this answer/i), { target: { value: 'Scroll abort.' } })
+    const appealBtn = within(appealRow).getByRole('button', { name: /Hold to record this answer/ }) as HTMLButtonElement
+
+    vi.useFakeTimers({ now: NOW })
+
+    for (const btn of [dispatchBtn, appealBtn]) {
+      let rect: DOMRect = {
+        x: 120, y: 680, left: 120, top: 680, right: 320, bottom: 740, width: 200, height: 60, toJSON: () => ({}),
+      } as DOMRect
+      const spy = vi.spyOn(btn, 'getBoundingClientRect').mockImplementation(() => rect)
+
+      fireEvent.pointerDown(btn, { button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: 200, clientY: 700 })
+      expect(btn.classList.contains('holding')).toBe(true)
+      await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+
+      // PageDown / wheel scroll moves button out from under stationary pointer (200, 700) to y=200..260!
+      rect = {
+        x: 120, y: 200, left: 120, top: 200, right: 320, bottom: 260, width: 200, height: 60, toJSON: () => ({}),
+      } as DOMRect
+      act(() => { window.dispatchEvent(new Event('scroll')) })
+      expect(btn.classList.contains('holding')).toBe(false)
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
+      expect(posts).toHaveLength(0)
+
+      // Also test coalesced Shift+Tab offscreen scroll (y = -61..0) WITHOUT scroll event before 900ms:
+      // commit() itself MUST re-check contact + viewport visibility and refuse to POST!
+      rect = {
+        x: 120, y: 680, left: 120, top: 680, right: 320, bottom: 740, width: 200, height: 60, toJSON: () => ({}),
+      } as DOMRect
+      fireEvent.pointerDown(btn, { button: 0, pointerId: 2, pointerType: 'touch', isPrimary: true, clientX: 200, clientY: 700 })
+      expect(btn.classList.contains('holding')).toBe(true)
+      await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+      rect = {
+        x: 120, y: -61, left: 120, top: -61, right: 320, bottom: 0, width: 200, height: 61, toJSON: () => ({}),
+      } as DOMRect
+      await act(async () => { await vi.advanceTimersByTimeAsync(700) })
+      expect(posts).toHaveLength(0)
+      spy.mockRestore()
     }
   })
 })

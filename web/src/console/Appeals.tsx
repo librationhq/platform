@@ -316,14 +316,18 @@ function valid(v: unknown): v is Listing {
  *  from `useInFlight` disarms both the hold and confirm paths together. */
 const SAME_POINT_RADIUS_PX = 24
 const REFLOW_MOVE_PX = 8
+const PARKED_MOUSE_MOVE_PX = 4
 const TOUCH_FUZZ_PX = 12
+const DISPLACED_GUARD_TTL_MS = 3000
 
 type ScreenPoint = { x: number; y: number }
 type ViewportRect = { left: number; top: number; right: number; bottom: number }
 type DisplacedFieldGuard = {
   rects: ViewportRect[]
+  priorHoldRect: ViewportRect | null
   scrollY: number
   refused: boolean
+  refusedAt: number | null
   outsideAnchor: ScreenPoint | null
 }
 type ConfirmPointerAct = {
@@ -369,6 +373,25 @@ function rectsOverlap(a: ViewportRect, b: ViewportRect, pad = 0): boolean {
     && a.right + pad >= b.left
     && a.top - pad <= b.bottom
     && a.bottom + pad >= b.top
+}
+
+function isRectInViewport(r: ViewportRect): boolean {
+  const vw = window.innerWidth || 1
+  const vh = window.innerHeight || 1
+  return r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw
+}
+
+function isHoldContactIntact(
+  btn: HTMLElement | null,
+  pt: ScreenPoint | null,
+  pointerType: string,
+): boolean {
+  const r = readRect(btn)
+  if (!r) return true
+  if (!isRectInViewport(r)) return false
+  if (!pt) return true
+  const pad = pointerType === 'touch' ? TOUCH_FUZZ_PX : 0
+  return isPointInRect(pt, r, pad)
 }
 
 function snapshotPriorFieldRects(btn: HTMLElement | null): ViewportRect[] {
@@ -468,6 +491,8 @@ function HoldToSign({
   const leftWhileCompletedRef = useRef(false)
   const completedCleanupRef = useRef<(() => void) | null>(null)
   const activePointerId = useRef<number | null>(null)
+  const activeHoldPointRef = useRef<ScreenPoint | null>(null)
+  const activeHoldPointerTypeRef = useRef('')
   const cancelDrainUntil = useRef(0)
   const cancelClickUntil = useRef(0)
   const settleUntil = useRef(0)
@@ -489,10 +514,17 @@ function HoldToSign({
   const lastSettleSignal = useRef(settleSignal)
   const lastEffectSettle = useRef(settleSignal)
   const lastHoldTapPointRef = useRef<ScreenPoint | null>(null)
+  const lastParkedMousePointRef = useRef<ScreenPoint | null>(null)
+  const lastTouchAtRef = useRef(0)
+  const parkedMouseAtOpenRef = useRef<ScreenPoint | null>(null)
+  const parkedMouseMovedRef = useRef(true)
   const openTapPointRef = useRef<ScreenPoint | null>(null)
   const lastMousePointRef = useRef<ScreenPoint | null>(null)
   const reflowAnchorPointRef = useRef<ScreenPoint | null>(null)
   const cancelLastRectRef = useRef<ViewportRect | null>(null)
+  const confirmLastRectRef = useRef<ViewportRect | null>(null)
+  const lastResizeBurstAtRef = useRef<number | null>(null)
+  const lastReflowSourceRef = useRef<'resize' | 'scroll' | null>(null)
   const cancelPrevRectsRef = useRef<ViewportRect[]>([])
   const reflowStaleAimRef = useRef(false)
   const confirmReadyAtRef = useRef(0)
@@ -586,6 +618,8 @@ function HoldToSign({
     activeHoldCleanupRef.current = null
     pointerHold.current = false
     activePointerId.current = null
+    activeHoldPointRef.current = null
+    activeHoldPointerTypeRef.current = ''
     holdStartedAt.current = 0
     setHolding(false)
   }, [])
@@ -728,10 +762,53 @@ function HoldToSign({
   }, [sending, ready, clearConfirmPointerState])
 
   useEffect(() => {
+    const onGlobalPointerMove = (ev: PointerEvent) => {
+      if (isSecondaryPointer(ev)) return
+      if (ev.pointerType === 'touch') {
+        lastTouchAtRef.current = Date.now()
+        return
+      }
+      if (hasPointCoords(ev)) {
+        lastParkedMousePointRef.current = { x: ev.clientX, y: ev.clientY }
+      }
+    }
+    const onGlobalPointerDown = (ev: PointerEvent) => {
+      if (isSecondaryPointer(ev)) return
+      if (ev.pointerType === 'touch') {
+        lastTouchAtRef.current = Date.now()
+        return
+      }
+      if (hasPointCoords(ev)) {
+        lastParkedMousePointRef.current = { x: ev.clientX, y: ev.clientY }
+      }
+    }
+    const onGlobalMouseMove = (ev: MouseEvent) => {
+      if (Date.now() - lastTouchAtRef.current <= CANCEL_DRAIN_MS) return
+      if (hasPointCoords(ev)) {
+        lastParkedMousePointRef.current = { x: ev.clientX, y: ev.clientY }
+      }
+    }
+    window.addEventListener('pointermove', onGlobalPointerMove, { passive: true })
+    window.addEventListener('pointerdown', onGlobalPointerDown, { capture: true, passive: true })
+    window.addEventListener('mousemove', onGlobalMouseMove, { passive: true })
+    return () => {
+      window.removeEventListener('pointermove', onGlobalPointerMove)
+      window.removeEventListener('pointerdown', onGlobalPointerDown, { capture: true })
+      window.removeEventListener('mousemove', onGlobalMouseMove)
+    }
+  }, [])
+
+  useEffect(() => {
     if (!displacedGuards || !guardKey) return
+    const isExpired = (guard: DisplacedFieldGuard) =>
+      guard.refusedAt !== null && Date.now() - guard.refusedAt > DISPLACED_GUARD_TTL_MS
     const onDisplacedMove = (ev: PointerEvent) => {
       const guard = displacedGuards.get(guardKey)
       if (!guard || !guard.refused || guard.rects.length === 0) return
+      if (isExpired(guard)) {
+        displacedGuards.delete(guardKey)
+        return
+      }
       if (isSecondaryPointer(ev) || ev.pointerType === 'touch' || !hasPointCoords(ev)) return
       const pt: ScreenPoint = { x: ev.clientX, y: ev.clientY }
       const insideAny = guard.rects.some((r) => isPointInRect(pt, r, TOUCH_FUZZ_PX))
@@ -745,21 +822,60 @@ function HoldToSign({
         displacedGuards.delete(guardKey)
       }
     }
+    const onDisplacedPointerDown = (ev: PointerEvent) => {
+      if (ev.button !== 0 || isSecondaryPointer(ev)) return
+      const guard = displacedGuards.get(guardKey)
+      if (!guard || !guard.refused || guard.rects.length === 0) return
+      if (isExpired(guard)) {
+        displacedGuards.delete(guardKey)
+        return
+      }
+      if (!hasPointCoords(ev)) return
+      const pt: ScreenPoint = { x: ev.clientX, y: ev.clientY }
+      if (!guard.rects.some((r) => isPointInRect(pt, r, TOUCH_FUZZ_PX))) {
+        displacedGuards.delete(guardKey)
+      }
+    }
     const onDisplacedViewportChange = () => {
       const guard = displacedGuards.get(guardKey)
       if (!guard || !guard.refused || guard.rects.length === 0) return
+      if (isExpired(guard)) {
+        displacedGuards.delete(guardKey)
+        return
+      }
       const holdRect = readRect(control.current)
       if (holdRect && !guard.rects.some((r) => rectsOverlap(holdRect, r, TOUCH_FUZZ_PX))) {
         displacedGuards.delete(guardKey)
       }
     }
+    const onDisplacedWheel = () => {
+      const guard = displacedGuards.get(guardKey)
+      if (guard && guard.refused) displacedGuards.delete(guardKey)
+    }
+    const onDisplacedBlur = () => {
+      const guard = displacedGuards.get(guardKey)
+      if (guard && guard.refused) displacedGuards.delete(guardKey)
+    }
+    const onDisplacedVisibility = () => {
+      if (!document.hidden) return
+      const guard = displacedGuards.get(guardKey)
+      if (guard && guard.refused) displacedGuards.delete(guardKey)
+    }
     window.addEventListener('pointermove', onDisplacedMove, { passive: true })
+    window.addEventListener('pointerdown', onDisplacedPointerDown, { capture: true, passive: true })
     window.addEventListener('scroll', onDisplacedViewportChange, { capture: true, passive: true })
     window.addEventListener('resize', onDisplacedViewportChange, { passive: true })
+    window.addEventListener('wheel', onDisplacedWheel, { capture: true, passive: true })
+    window.addEventListener('blur', onDisplacedBlur)
+    document.addEventListener('visibilitychange', onDisplacedVisibility)
     return () => {
       window.removeEventListener('pointermove', onDisplacedMove)
+      window.removeEventListener('pointerdown', onDisplacedPointerDown, { capture: true })
       window.removeEventListener('scroll', onDisplacedViewportChange, { capture: true })
       window.removeEventListener('resize', onDisplacedViewportChange)
+      window.removeEventListener('wheel', onDisplacedWheel, { capture: true })
+      window.removeEventListener('blur', onDisplacedBlur)
+      document.removeEventListener('visibilitychange', onDisplacedVisibility)
     }
   }, [displacedGuards, guardKey])
 
@@ -767,29 +883,63 @@ function HoldToSign({
     if (!confirming) return
     stepRef.current?.focus()
     cancelLastRectRef.current = readRect(cancelBtnRef.current)
+    confirmLastRectRef.current = readRect(confirmBtnRef.current)
+    lastResizeBurstAtRef.current = null
+    lastReflowSourceRef.current = null
     const armSettle = () => {
       confirmReadyAtRef.current = Math.max(confirmReadyAtRef.current, Date.now() + CANCEL_DRAIN_MS)
     }
-    const armReflow = () => {
+    const armReflow = (source: 'resize' | 'scroll' = 'resize') => {
       armSettle()
-      reflowStaleAimRef.current = true
-      reflowAnchorPointRef.current = lastMousePointRef.current
       const freshCancel = readRect(cancelBtnRef.current)
-      const prev = cancelLastRectRef.current
-      if (prev && (!freshCancel || !sameRect(prev, freshCancel))) {
-        if (!cancelPrevRectsRef.current.some((r) => sameRect(r, prev))) {
-          cancelPrevRectsRef.current.push(prev)
+      const freshConfirm = readRect(confirmBtnRef.current)
+      const prevCancel = cancelLastRectRef.current
+      if (freshCancel !== null) {
+        if (prevCancel === null || sameRect(prevCancel, freshCancel)) {
+          cancelLastRectRef.current = freshCancel
+          if (freshConfirm) confirmLastRectRef.current = freshConfirm
+          return
         }
       }
+      reflowStaleAimRef.current = true
+      reflowAnchorPointRef.current = lastMousePointRef.current
+      const now = Date.now()
+      if (prevCancel && (!freshCancel || !sameRect(prevCancel, freshCancel))) {
+        const inBurst = lastReflowSourceRef.current === source
+          && lastResizeBurstAtRef.current !== null
+          && now - lastResizeBurstAtRef.current <= CANCEL_DRAIN_MS
+        if (!inBurst && !cancelPrevRectsRef.current.some((r) => sameRect(r, prevCancel))) {
+          cancelPrevRectsRef.current.push(prevCancel)
+        }
+        lastResizeBurstAtRef.current = now
+        lastReflowSourceRef.current = source
+      }
       if (freshCancel) cancelLastRectRef.current = freshCancel
+      if (freshConfirm) confirmLastRectRef.current = freshConfirm
     }
+    const onResize = () => armReflow('resize')
     const onScroll = () => {
       armSettle()
       if (cancelBtnRef.current && document.activeElement === cancelBtnRef.current) {
-        armReflow()
-      } else if (!reflowStaleAimRef.current) {
+        armReflow('scroll')
+      } else {
+        lastResizeBurstAtRef.current = null
+        lastReflowSourceRef.current = null
         const freshCancel = readRect(cancelBtnRef.current)
         if (freshCancel) cancelLastRectRef.current = freshCancel
+        const freshConfirm = readRect(confirmBtnRef.current)
+        if (freshConfirm) confirmLastRectRef.current = freshConfirm
+      }
+    }
+    const noteNonTouchMove = (pt: ScreenPoint) => {
+      lastMousePointRef.current = pt
+      if (
+        !parkedMouseMovedRef.current
+        && parkedMouseAtOpenRef.current
+        && !isNearPoint(pt, parkedMouseAtOpenRef.current, PARKED_MOUSE_MOVE_PX)
+      ) {
+        parkedMouseMovedRef.current = true
+        parkedMouseAtOpenRef.current = null
       }
     }
     const onPointerMove = (ev: PointerEvent) => {
@@ -797,7 +947,7 @@ function HoldToSign({
       const pt: ScreenPoint = { x: ev.clientX, y: ev.clientY }
       const isNonTouch = ev.pointerType !== 'touch'
       if (isNonTouch) {
-        lastMousePointRef.current = pt
+        noteNonTouchMove(pt)
       }
       const inFormerCancel = cancelPrevRectsRef.current.some((r) => isPointInRect(pt, r, TOUCH_FUZZ_PX))
       if (
@@ -817,6 +967,37 @@ function HoldToSign({
           reflowStaleAimRef.current = false
           reflowAnchorPointRef.current = null
           cancelPrevRectsRef.current = []
+          lastResizeBurstAtRef.current = null
+          lastReflowSourceRef.current = null
+        }
+      }
+    }
+    const onMouseMove = (ev: MouseEvent) => {
+      if (Date.now() - lastTouchAtRef.current <= CANCEL_DRAIN_MS || !hasPointCoords(ev)) return
+      noteNonTouchMove({ x: ev.clientX, y: ev.clientY })
+    }
+    const onWindowPointerDown = (ev: PointerEvent) => {
+      if (ev.button !== 0 || ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey || isSecondaryPointer(ev)) return
+      if (ev.pointerType !== 'touch' || !hasPointCoords(ev)) return
+      const btn = confirmBtnRef.current
+      if (!btn || btn.disabled) return
+      if (ev.target instanceof Node) {
+        if (btn.contains(ev.target)) return
+        if (cancelBtnRef.current && cancelBtnRef.current.contains(ev.target)) return
+      }
+      const r = readRect(btn)
+      if (!r) return
+      const pt: ScreenPoint = { x: ev.clientX, y: ev.clientY }
+      if (!isPointInRect(pt, r, TOUCH_FUZZ_PX)) return
+      const blocked = shouldBlockConfirmPointer(ev, 'touch')
+      if (blocked) {
+        ev.preventDefault()
+        consumeBlockedConfirmPointer()
+        confirmPointerActRef.current = {
+          pointerId: typeof ev.pointerId === 'number' ? ev.pointerId : null,
+          pointerType: 'touch',
+          blocked: true,
+          endedAt: null,
         }
       }
     }
@@ -824,6 +1005,10 @@ function HoldToSign({
       const act = confirmPointerActRef.current
       if (!act || act.endedAt !== null) return
       if (!matchesConfirmPointer(ev)) return
+      if (act.blocked) {
+        act.endedAt = Date.now()
+        return
+      }
       const pad = ev.pointerType === 'touch' ? TOUCH_FUZZ_PX : 0
       if (!isInsideElement(confirmBtnRef.current, ev, pad)) {
         clearConfirmPointerState()
@@ -841,6 +1026,10 @@ function HoldToSign({
       if (ev.button !== 0) return
       const act = confirmPointerActRef.current
       if (!act || act.pointerId !== null || act.endedAt !== null) return
+      if (act.blocked) {
+        act.endedAt = Date.now()
+        return
+      }
       if (!isInsideElement(confirmBtnRef.current, ev)) {
         clearConfirmPointerState()
       } else {
@@ -854,8 +1043,10 @@ function HoldToSign({
       if (document.hidden) clearConfirmPointerState()
     }
     window.addEventListener('scroll', onScroll, { capture: true, passive: true })
-    window.addEventListener('resize', armReflow, { passive: true })
+    window.addEventListener('resize', onResize, { passive: true })
     window.addEventListener('pointermove', onPointerMove, { passive: true })
+    window.addEventListener('mousemove', onMouseMove, { passive: true })
+    window.addEventListener('pointerdown', onWindowPointerDown, true)
     window.addEventListener('pointerup', onWindowPointerUp, true)
     window.addEventListener('pointercancel', onWindowPointerCancel, true)
     window.addEventListener('mouseup', onWindowMouseUp, true)
@@ -863,7 +1054,7 @@ function HoldToSign({
     document.addEventListener('visibilitychange', onVisibilityChange)
     const vv = window.visualViewport
     vv?.addEventListener('scroll', onScroll, { passive: true })
-    vv?.addEventListener('resize', armReflow, { passive: true })
+    vv?.addEventListener('resize', onResize, { passive: true })
     let lastSize: { w: number; h: number } | null = null
     const stepEl = stepRef.current
     const ro = typeof ResizeObserver !== 'undefined' && stepEl
@@ -878,22 +1069,24 @@ function HoldToSign({
           }
           if (lastSize.w !== w || lastSize.h !== h) {
             lastSize = { w, h }
-            armReflow()
+            armReflow('resize')
           }
         })
       : null
     if (ro && stepEl) ro.observe(stepEl)
     return () => {
       window.removeEventListener('scroll', onScroll, { capture: true })
-      window.removeEventListener('resize', armReflow)
+      window.removeEventListener('resize', onResize)
       window.removeEventListener('pointermove', onPointerMove)
+      window.removeEventListener('mousemove', onMouseMove)
+      window.removeEventListener('pointerdown', onWindowPointerDown, true)
       window.removeEventListener('pointerup', onWindowPointerUp, true)
       window.removeEventListener('pointercancel', onWindowPointerCancel, true)
       window.removeEventListener('mouseup', onWindowMouseUp, true)
       window.removeEventListener('blur', onWindowBlur)
       document.removeEventListener('visibilitychange', onVisibilityChange)
       vv?.removeEventListener('scroll', onScroll)
-      vv?.removeEventListener('resize', armReflow)
+      vv?.removeEventListener('resize', onResize)
       ro?.disconnect()
     }
   }, [confirming, clearConfirmPointerState, matchesConfirmPointer])
@@ -909,8 +1102,10 @@ function HoldToSign({
     if (rects.length > 0) {
       displacedGuards.set(guardKey, {
         rects,
+        priorHoldRect: readRect(control.current),
         scrollY: typeof window.scrollY === 'number' ? window.scrollY : 0,
         refused: false,
+        refusedAt: null,
         outsideAnchor: null,
       })
     }
@@ -920,6 +1115,10 @@ function HoldToSign({
     if (!displacedGuards || !guardKey) return false
     const guard = displacedGuards.get(guardKey)
     if (!guard || !guard.refused || guard.rects.length === 0) return false
+    if (guard.refusedAt !== null && Date.now() - guard.refusedAt > DISPLACED_GUARD_TTL_MS) {
+      displacedGuards.delete(guardKey)
+      return false
+    }
     if (!hasPointCoords(ev)) return false
     const pt: ScreenPoint = {
       x: typeof ev.clientX === 'number' ? ev.clientX : 0,
@@ -928,10 +1127,13 @@ function HoldToSign({
     const holdRect = readRect(control.current)
     const curScrollY = typeof window.scrollY === 'number' ? window.scrollY : 0
     const scrolled = Math.abs(curScrollY - guard.scrollY) > 0.5
+    const holdMoved = holdRect !== null
+      && guard.priorHoldRect !== null
+      && Math.abs(holdRect.top - guard.priorHoldRect.top) > 0.5
     const overlaps = holdRect !== null
       && guard.rects.some((r) => rectsOverlap(holdRect, r, TOUCH_FUZZ_PX))
     if (holdRect !== null) {
-      if (!overlaps) {
+      if (!overlaps || (guard.priorHoldRect !== null && !scrolled && !holdMoved)) {
         displacedGuards.delete(guardKey)
         return false
       }
@@ -946,11 +1148,14 @@ function HoldToSign({
   const commit = async () => {
     const wasPointer = pointerHold.current
     const pointerId = activePointerId.current
+    const holdPoint = activeHoldPointRef.current
+    const holdPointerType = activeHoldPointerTypeRef.current
     lastHoldTapPointRef.current = null
     stop()
     if (
       draftKeyRef.current !== startedDraftKeyRef.current
       || settleSignalRef.current !== startedSettleSignalRef.current
+      || !isHoldContactIntact(control.current, wasPointer ? holdPoint : null, holdPointerType)
     ) {
       const now = Date.now()
       cancelDrainUntil.current = now + CANCEL_DRAIN_MS
@@ -983,7 +1188,12 @@ function HoldToSign({
     }
   }
 
-  function start(fromPointer: boolean, pointerId: number | null = null) {
+  function start(
+    fromPointer: boolean,
+    pointerId: number | null = null,
+    contactPoint: ScreenPoint | null = null,
+    pointerType = '',
+  ) {
     if (!readyRef.current || sendingRef.current || inFlightRef.current || timer.current !== null) return
     const now = Date.now()
     if (now < cancelDrainUntil.current) return
@@ -992,6 +1202,8 @@ function HoldToSign({
     completedClickUntil.current = 0
     pointerHold.current = fromPointer
     activePointerId.current = fromPointer ? pointerId : null
+    activeHoldPointRef.current = fromPointer ? contactPoint : null
+    activeHoldPointerTypeRef.current = fromPointer ? pointerType : ''
     holdStartedAt.current = fromPointer ? now : 0
     startedDraftKeyRef.current = draftKeyRef.current
     startedSettleSignalRef.current = settleSignalRef.current
@@ -1001,8 +1213,16 @@ function HoldToSign({
     const onHoldVisibilityChange = () => {
       if (document.hidden) abortHold(false, true)
     }
+    const onHoldViewportShift = () => {
+      if (timer.current === null) return
+      if (!isHoldContactIntact(control.current, pointerHold.current ? activeHoldPointRef.current : null, activeHoldPointerTypeRef.current)) {
+        abortHold(false, true)
+      }
+    }
     window.addEventListener('blur', onHoldWindowBlur)
     document.addEventListener('visibilitychange', onHoldVisibilityChange)
+    window.addEventListener('scroll', onHoldViewportShift, { capture: true, passive: true })
+    window.addEventListener('resize', onHoldViewportShift, { passive: true })
     if (fromPointer) {
       const onHoldPointerUp = (ev: PointerEvent) => {
         if (timer.current === null || !pointerHold.current) return
@@ -1020,9 +1240,10 @@ function HoldToSign({
       const onHoldPointerMove = (ev: PointerEvent) => {
         if (timer.current === null || !pointerHold.current) return
         if (isSecondaryPointer(ev) || ignorePointerEvent(ev) || !hasPointCoords(ev)) return
-        const r = readRect(control.current)
-        if (!r) return
-        if (!isPointInRect({ x: ev.clientX, y: ev.clientY }, r, TOUCH_FUZZ_PX)) {
+        const pt: ScreenPoint = { x: ev.clientX, y: ev.clientY }
+        activeHoldPointRef.current = pt
+        const pType = ev.pointerType || activeHoldPointerTypeRef.current
+        if (!isHoldContactIntact(control.current, pt, pType)) {
           abortHold(false, true)
         }
       }
@@ -1032,6 +1253,8 @@ function HoldToSign({
       activeHoldCleanupRef.current = () => {
         window.removeEventListener('blur', onHoldWindowBlur)
         document.removeEventListener('visibilitychange', onHoldVisibilityChange)
+        window.removeEventListener('scroll', onHoldViewportShift, { capture: true })
+        window.removeEventListener('resize', onHoldViewportShift)
         window.removeEventListener('pointerup', onHoldPointerUp, true)
         window.removeEventListener('pointercancel', onHoldPointerCancel, true)
         window.removeEventListener('pointermove', onHoldPointerMove, { capture: true })
@@ -1040,6 +1263,8 @@ function HoldToSign({
       activeHoldCleanupRef.current = () => {
         window.removeEventListener('blur', onHoldWindowBlur)
         document.removeEventListener('visibilitychange', onHoldVisibilityChange)
+        window.removeEventListener('scroll', onHoldViewportShift, { capture: true })
+        window.removeEventListener('resize', onHoldViewportShift)
       }
     }
   }
@@ -1049,10 +1274,20 @@ function HoldToSign({
     if (timer.current !== null) stop()
     confirmReadyAtRef.current = Date.now() + CANCEL_DRAIN_MS
     openTapPointRef.current = openPoint
+    if (openPoint === null && lastParkedMousePointRef.current !== null) {
+      parkedMouseAtOpenRef.current = lastParkedMousePointRef.current
+      parkedMouseMovedRef.current = false
+    } else {
+      parkedMouseAtOpenRef.current = null
+      parkedMouseMovedRef.current = true
+    }
     lastMousePointRef.current = null
     reflowStaleAimRef.current = false
     reflowAnchorPointRef.current = null
     cancelLastRectRef.current = null
+    confirmLastRectRef.current = null
+    lastResizeBurstAtRef.current = null
+    lastReflowSourceRef.current = null
     cancelPrevRectsRef.current = []
     clearConfirmPointerState()
     staleConfirmRef.current = false
@@ -1065,10 +1300,15 @@ function HoldToSign({
     if (sendingRef.current || inFlightRef.current) return
     staleConfirmRef.current = false
     openTapPointRef.current = null
+    parkedMouseAtOpenRef.current = null
+    parkedMouseMovedRef.current = true
     lastMousePointRef.current = null
     reflowStaleAimRef.current = false
     reflowAnchorPointRef.current = null
     cancelLastRectRef.current = null
+    confirmLastRectRef.current = null
+    lastResizeBurstAtRef.current = null
+    lastReflowSourceRef.current = null
     cancelPrevRectsRef.current = []
     clearConfirmPointerState()
     if (dismissed) {
@@ -1087,18 +1327,29 @@ function HoldToSign({
       x: typeof ev.clientX === 'number' ? ev.clientX : 0,
       y: typeof ev.clientY === 'number' ? ev.clientY : 0,
     }
+    const pType = pointerTypeOverride || ev.pointerType || ''
     if (openTapPointRef.current && hasCoords && isNearPoint(pt, openTapPointRef.current, SAME_POINT_RADIUS_PX)) {
+      return true
+    }
+    if (
+      !parkedMouseMovedRef.current
+      && parkedMouseAtOpenRef.current
+      && hasCoords
+      && pType !== 'touch'
+      && isNearPoint(pt, parkedMouseAtOpenRef.current, SAME_POINT_RADIUS_PX)
+    ) {
       return true
     }
     if (hasCoords && cancelPrevRectsRef.current.some((r) => isPointInRect(pt, r, TOUCH_FUZZ_PX))) {
       return true
     }
     if (reflowStaleAimRef.current) {
-      const pType = pointerTypeOverride || ev.pointerType || ''
       if (pType === 'touch' && hasCoords && cancelPrevRectsRef.current.length > 0) {
         reflowStaleAimRef.current = false
         reflowAnchorPointRef.current = null
         cancelPrevRectsRef.current = []
+        lastResizeBurstAtRef.current = null
+        lastReflowSourceRef.current = null
         return false
       }
       return true
@@ -1157,10 +1408,11 @@ function HoldToSign({
             ev.preventDefault()
             return
           }
-          if (hasPointCoords(ev)) {
-            lastHoldTapPointRef.current = { x: ev.clientX, y: ev.clientY }
+          const pt = hasPointCoords(ev) ? { x: ev.clientX, y: ev.clientY } : null
+          if (pt) {
+            lastHoldTapPointRef.current = pt
           }
-          start(true, typeof ev.pointerId === 'number' ? ev.pointerId : null)
+          start(true, typeof ev.pointerId === 'number' ? ev.pointerId : null, pt, ev.pointerType || '')
         }}
         onPointerUp={(ev) => {
           if (ignorePointerEvent(ev)) return
@@ -1316,9 +1568,13 @@ function HoldToSign({
               if (isConfirmPointerActLive(confirmPointerActRef.current, now)) return
               clearConfirmPointerState()
               openTapPointRef.current = null
+              parkedMouseAtOpenRef.current = null
+              parkedMouseMovedRef.current = true
               reflowStaleAimRef.current = false
               reflowAnchorPointRef.current = null
               cancelPrevRectsRef.current = []
+              lastResizeBurstAtRef.current = null
+              lastReflowSourceRef.current = null
               confirmReadyAtRef.current = 0
             }}
             onClick={(ev) => {
@@ -1346,10 +1602,14 @@ function HoldToSign({
             onFocus={() => {
               const r = readRect(cancelBtnRef.current)
               if (r) cancelLastRectRef.current = r
+              const cr = readRect(confirmBtnRef.current)
+              if (cr) confirmLastRectRef.current = cr
             }}
             onPointerEnter={() => {
               const r = readRect(cancelBtnRef.current)
               if (r) cancelLastRectRef.current = r
+              const cr = readRect(confirmBtnRef.current)
+              if (cr) confirmLastRectRef.current = cr
             }}
             onClick={() => { if (!sendingRef.current && !inFlightRef.current) close(true) }}
           >
@@ -1424,6 +1684,7 @@ function AnswerAct({
     prevSendingRef.current = sending
   }, [needsPolicy, outcome, sending, a.appeal_id, keptPolicySlots, policySlotDraft, setPolicySlotDraft])
   const showPolicySlot = needsPolicy || (anchored && keepPolicySlot)
+  const answerGuardKey = `answer:${a.appeal_id}`
   const ready = hasVisibleCharacter(reason)
     && Boolean(outcome)
     && (!needsPolicy || hasVisibleCharacter(policy))
@@ -1447,13 +1708,16 @@ function AnswerAct({
         (s) => { status = s },
       )
       keptPolicySlots.delete(a.appeal_id)
-      displacedGuards.delete(a.appeal_id)
+      displacedGuards.delete(answerGuardKey)
       if (policySlotDraft !== '') setPolicySlotDraft('')
       onClearSibling()
       onActed(a.appeal_id, `Answer recorded for appeal ${a.appeal_id}.`)
     } catch (err) {
-      const guard = displacedGuards.get(a.appeal_id)
-      if (guard) guard.refused = true
+      const guard = displacedGuards.get(answerGuardKey)
+      if (guard) {
+        guard.refused = true
+        guard.refusedAt = Date.now()
+      }
       const msg = visibleOrFallback(err instanceof Error ? err.message : '', 'the appeal answer was refused')
       const authEpoch = authEpochOf(err)
       setRefused(msg, authEpoch)
@@ -1486,7 +1750,7 @@ function AnswerAct({
         onChange={(ev) => {
           const next = ev.target.value
           const prev = outcome
-          displacedGuards.delete(a.appeal_id)
+          displacedGuards.delete(answerGuardKey)
           setRefused(null)
           onEdit()
           const willKeepPolicy = keepPolicySlot || prev === 'record_expired' || next === 'record_expired'
@@ -1525,7 +1789,7 @@ function AnswerAct({
             aria-describedby={ids.meta}
             onChange={(ev) => {
               if (!needsPolicy) return
-              displacedGuards.delete(a.appeal_id)
+              displacedGuards.delete(answerGuardKey)
               setRefused(null)
               onEdit()
               setPolicy(ev.target.value)
@@ -1546,7 +1810,7 @@ function AnswerAct({
             disabled={sending}
             aria-labelledby={`${ids.who} ${cardsLabelId}`}
             aria-describedby={ids.meta}
-            onChange={(ev) => { displacedGuards.delete(a.appeal_id); setRefused(null); onEdit(); setCards(ev.target.value) }}
+            onChange={(ev) => { displacedGuards.delete(answerGuardKey); setRefused(null); onEdit(); setCards(ev.target.value) }}
           />
         </>
       )}
@@ -1561,7 +1825,7 @@ function AnswerAct({
         disabled={sending}
         aria-labelledby={`${ids.who} ${reasonLabelId}`}
         aria-describedby={ids.meta}
-        onChange={(ev) => { displacedGuards.delete(a.appeal_id); setRefused(null); onEdit(); setReason(ev.target.value) }}
+        onChange={(ev) => { displacedGuards.delete(answerGuardKey); setRefused(null); onEdit(); setReason(ev.target.value) }}
       />
 
       <HoldToSign
@@ -1570,7 +1834,7 @@ function AnswerAct({
         draftKey={`${outcome}\u0000${policy}\u0000${cards}\u0000${reason}`}
         settleSignal={effectiveSettleSignal}
         displacedGuards={displacedGuards}
-        guardKey={a.appeal_id}
+        guardKey={answerGuardKey}
         label="Hold to record this answer"
         small={`answered by ${by(seat)} · reason required · sealed`}
         weight={WEIGHT.answer}
@@ -1622,6 +1886,7 @@ function TakeOverAct({
   const [refused, setRefused] = useRefusal(url)
   const shownRefused = refused !== null ? refused : fallbackRefusal
   const ids = appealIds(a.appeal_id)
+  const takeOverGuardKey = `take-over:${a.appeal_id}`
   const ready = hasVisibleCharacter(reason)
 
   async function submit() {
@@ -1636,12 +1901,15 @@ function TakeOverAct({
         answer,
         (s) => { status = s },
       )
-      displacedGuards.delete(a.appeal_id)
+      displacedGuards.delete(takeOverGuardKey)
       onClearSibling()
       onActed(a.appeal_id, `Took over appeal ${a.appeal_id}.`)
     } catch (err) {
-      const guard = displacedGuards.get(a.appeal_id)
-      if (guard) guard.refused = true
+      const guard = displacedGuards.get(takeOverGuardKey)
+      if (guard) {
+        guard.refused = true
+        guard.refusedAt = Date.now()
+      }
       const msg = visibleOrFallback(err instanceof Error ? err.message : '', 'taking this appeal over was refused')
       const authEpoch = authEpochOf(err)
       setRefused(msg, authEpoch)
@@ -1664,7 +1932,7 @@ function TakeOverAct({
         disabled={sending}
         aria-labelledby={`${ids.who} ${reasonLabelId}`}
         aria-describedby={ids.meta}
-        onChange={(ev) => { displacedGuards.delete(a.appeal_id); setRefused(null); onEdit(); setReason(ev.target.value) }}
+        onChange={(ev) => { displacedGuards.delete(takeOverGuardKey); setRefused(null); onEdit(); setReason(ev.target.value) }}
       />
 
       <HoldToSign
@@ -1672,7 +1940,7 @@ function TakeOverAct({
         sending={sending}
         draftKey={reason}
         displacedGuards={displacedGuards}
-        guardKey={a.appeal_id}
+        guardKey={takeOverGuardKey}
         label="Hold to take over this appeal"
         small={`taken over by ${by(seat)} · reason required · sealed`}
         weight={WEIGHT.takeOver}
@@ -2057,7 +2325,8 @@ export function Appeals({
 
   const handleActed = useCallback((appealId: string, message: string) => {
     keptPolicySlotsRef.current.delete(appealId)
-    displacedGuardsRef.current.delete(appealId)
+    displacedGuardsRef.current.delete(`answer:${appealId}`)
+    displacedGuardsRef.current.delete(`take-over:${appealId}`)
     updateNotices((prev) => {
       const next = cloneNotices(prev)
       next[appealId] = { kind: 'acted', message }
