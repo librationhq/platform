@@ -2366,7 +2366,7 @@ function panelArming(filename, text) {
     for (const stmt of source.statements) {
       if (ts.isFunctionDeclaration(stmt) && stmt.name && stmt.body) {
         const s = symbolAt(stmt.name)
-        if (s) topDecls.push({ sym: s, node: stmt.body })
+        if (s) topDecls.push({ sym: s, node: stmt })
       } else if (ts.isClassDeclaration(stmt) && stmt.name) {
         const s = symbolAt(stmt.name)
         if (s) topDecls.push({ sym: s, node: stmt })
@@ -2393,6 +2393,52 @@ function panelArming(filename, text) {
           }
         }, false)
         if (mentionsUseRef) { fileUseRefHolders.add(sym); urChanged = true }
+      }
+    }
+  }
+
+  // Track every top-level symbol whose subtree mentions `useState`, `useReducer`,
+  // or `useMemo` (transitively, e.g. `function useStickyBox() { const [b] =
+  // useState({ fn: null }); return b }`) so any persistent container returned
+  // from a helper hook is audited for in-place mutation (`R12 P0-2`).
+  const filePersistentHookHolders = new Set()
+  {
+    const topDecls = []
+    for (const stmt of source.statements) {
+      if (ts.isFunctionDeclaration(stmt) && stmt.name && stmt.body) {
+        const s = symbolAt(stmt.name)
+        if (s) topDecls.push({ sym: s, node: stmt })
+      } else if (ts.isClassDeclaration(stmt) && stmt.name) {
+        const s = symbolAt(stmt.name)
+        if (s) topDecls.push({ sym: s, node: stmt })
+      } else if (ts.isVariableStatement(stmt)) {
+        for (const decl of stmt.declarationList.declarations) {
+          if (!decl.initializer) continue
+          const bound = new Set()
+          collectBindingSymbols(decl.name, bound, symbolAt)
+          for (const s of bound) topDecls.push({ sym: s, node: decl.initializer })
+        }
+      }
+    }
+    const isPersistentReactHook = sub =>
+      isReactImport(sub, symbolAt, 'useState')
+      || isReactImport(sub, symbolAt, 'useReducer')
+      || isReactImport(sub, symbolAt, 'useMemo')
+    let phChanged = true
+    for (let iter = 0; iter < 32 && phChanged; iter++) {
+      phChanged = false
+      for (const { sym, node: dNode } of topDecls) {
+        if (filePersistentHookHolders.has(sym)) continue
+        let hit = false
+        visitValue(dNode, sub => {
+          if (hit) return false
+          if (isPersistentReactHook(sub)) { hit = true; return false }
+          if (ts.isIdentifier(sub) && isValueReadIdentifier(sub)
+              && filePersistentHookHolders.has(refSymbol(sub))) {
+            hit = true; return false
+          }
+        }, false)
+        if (hit) { filePersistentHookHolders.add(sym); phChanged = true }
       }
     }
   }
@@ -2714,16 +2760,16 @@ function panelArming(filename, text) {
     return null
   }
 
-  function collectUnallowlistedContextReaderReads(bodyNode, state) {
-    // Class-level value-read allowlist for context-reading symbols (`R11 P0-2`):
-    // any read of `useContext`, `use`, `reactCtxFns`, `hookToCtxs`, or
-    // `hookContainers` that is NOT (i) a direct `CallExpression` callee,
-    // (ii) a direct member access on a tracked hook container immediately called
-    // or bound to a simple alias, or (iii) a direct alias/container-entry RHS
-    // fails closed (closing `[DraftCtx].map(useContext)[0]`, `[null].map(useSafety)[0]`,
-    // `useSafety.bind(null)`, `run(useSafety)`, ternary/comma, etc.).
+  function collectUnallowlistedContextReaderReads(rootNode, state) {
+    // Class-level value-read allowlist for context-reading symbols (`R11 P0-2`,
+    // `R12 P0-1`): scan BOTH `parameters` (default initializers like
+    // `readCtx = useContext` / `{ readCtx = useSafety }`) and `body`. Any read
+    // of `useContext`, `use`, `reactCtxFns`, `hookToCtxs`, or `hookContainers`
+    // that is NOT (i) a direct `CallExpression` callee, (ii) a direct member
+    // access on a tracked hook container immediately called or bound to a
+    // simple alias, or (iii) a direct alias/container-entry RHS fails closed.
     const bad = []
-    visitValue(bodyNode, n => {
+    function scanNode(n) {
       const isDirectHook = isContextReadHookCallee(n)
       let isContainerId = false
       let isTrackedId = false
@@ -2769,7 +2815,13 @@ function panelArming(filename, text) {
         }
       }
       bad.push(n)
-    }, false)
+    }
+    if (ts.isFunctionLike(rootNode)) {
+      for (const p of rootNode.parameters) visitValue(p, scanNode, false)
+      if (rootNode.body) visitValue(rootNode.body, scanNode, false)
+    } else {
+      visitValue(rootNode, scanNode, false)
+    }
     return bad
   }
 
@@ -2777,10 +2829,10 @@ function panelArming(filename, text) {
     if (!fn || !fn.body) return null
     const foundCtxs = new Set()
     let opaque = false
-    if (collectUnallowlistedContextReaderReads(fn.body, state).length > 0) {
+    if (collectUnallowlistedContextReaderReads(fn, state).length > 0) {
       opaque = true
     }
-    visitValue(fn.body, sub => {
+    const scanHookSub = sub => {
       if (ts.isCallExpression(sub)) {
         const res = readContextsForCall(sub, state)
         if (res) {
@@ -2794,7 +2846,9 @@ function panelArming(filename, text) {
           opaque = true
         }
       }
-    }, false)
+    }
+    for (const p of fn.parameters) visitValue(p, scanHookSub, false)
+    visitValue(fn.body, scanHookSub, false)
     if (foundCtxs.size === 0 && !opaque) return null
 
     function isDirectPassThroughExpr(expr) {
@@ -3770,7 +3824,7 @@ function panelArming(filename, text) {
       return Boolean(decl && ts.isVariableDeclaration(decl) && decl.initializer === anc
         && ts.isIdentifier(decl.name) && topLevelDeclSet.has(decl))
     }
-    visitValue(node.body, n => {
+    const scanUseRefNode = n => {
       if (isReactImport(n, symbolAt, 'useRef')) {
         if (!isDirectTopLevelUseRefCallee(n)) unreadableUseRefNodes.push(n)
         return
@@ -3785,7 +3839,9 @@ function panelArming(filename, text) {
           if (!isJsxTag) unreadableUseRefNodes.push(n)
         }
       }
-    }, false)
+    }
+    for (const p of node.parameters) visitValue(p, scanUseRefNode, false)
+    visitValue(node.body, scanUseRefNode, false)
 
     // Audit EVERY `useRef(...)` call across `node.body` — direct `const`/`let`
     // bindings, destructured bindings (`const { current: box } = useRef(...)`),
@@ -3892,22 +3948,106 @@ function panelArming(filename, text) {
     }, false)
 
     // Track `useState` & `useReducer` setter/dispatch -> value symbol pairs
-    // (and aliases), plus local wrapper helpers `saveRetry(fn)` / `remember(fn)`
-    // that store a parameter into state/ref/container (`FN3a–c`).
+    // (and aliases), plus persistent `useState`/`useReducer`/`useMemo`
+    // container bindings (`R12 P0-2`) and local wrapper helpers `saveRetry(fn)` /
+    // `remember(fn)` that store a parameter into state/ref/container (`FN3a–c`).
     const stateSetterToValue = new Map()
+    const persistentContainerSyms = new Set()
+    const localPersistentHooks = new Set(filePersistentHookHolders)
+    const isPersistentHookExpr = expr => {
+      let hit = false
+      visitValue(expr, sub => {
+        if (hit) return false
+        if (isReactImport(sub, symbolAt, 'useState')
+            || isReactImport(sub, symbolAt, 'useReducer')
+            || isReactImport(sub, symbolAt, 'useMemo')) {
+          hit = true; return false
+        }
+        if (ts.isIdentifier(sub) && isValueReadIdentifier(sub)
+            && localPersistentHooks.has(refSymbol(sub))) {
+          hit = true; return false
+        }
+      }, true)
+      return hit
+    }
+    // Seed local aliases & parameter defaults of `useState`/`useReducer`/`useMemo`
+    // (`mkState = useState`, `const mk = useState`, etc.).
+    let pHookChanged = true
+    for (let iter = 0; iter < 16 && pHookChanged; iter++) {
+      pHookChanged = false
+      const checkParamOrDecl = d => {
+        if ((ts.isParameter(d) || ts.isBindingElement(d) || ts.isVariableDeclaration(d))
+            && d.initializer && isPersistentHookExpr(d.initializer)) {
+          // Only treat non-call initializers (e.g. `mk = useState`, `mk = useState.bind(null)`)
+          // or helper definitions as hook aliases; call results go to `persistentContainerSyms`.
+          const u = unwrapExpr(d.initializer)
+          const isHookRef = Boolean(u && (
+            !ts.isCallExpression(u)
+            || (ts.isPropertyAccessExpression(unwrapExpr(u.expression))
+                && unwrapExpr(u.expression).name.text === 'bind')
+          ))
+          const bound = new Set()
+          collectBindingSymbols(d.name, bound, symbolAt)
+          for (const b of bound) {
+            if (isHookRef) {
+              if (!localPersistentHooks.has(b)) { localPersistentHooks.add(b); pHookChanged = true }
+            } else if (!persistentContainerSyms.has(b)) {
+              persistentContainerSyms.add(b)
+            }
+          }
+        }
+      }
+      for (const p of node.parameters) visitValue(p, checkParamOrDecl, false)
+      visitValue(node.body, checkParamOrDecl, false)
+    }
     visitValue(node.body, n => {
-      if (!ts.isVariableDeclaration(n) || !ts.isArrayBindingPattern(n.name) || !n.initializer) return
-      const [valEl, setEl] = n.name.elements
-      if (!valEl || !ts.isBindingElement(valEl) || !ts.isIdentifier(valEl.name)) return
-      if (!setEl || !ts.isBindingElement(setEl) || !ts.isIdentifier(setEl.name)) return
-      const init = unwrapExpr(n.initializer)
-      if (!init || !ts.isCallExpression(init) || init.questionDotToken) return
-      const callee = unwrapExpr(init.expression)
-      if (!isReactImport(callee, symbolAt, 'useState') && !isReactImport(callee, symbolAt, 'useReducer')) return
-      const valSym = symbolAt(valEl.name)
-      const setSym = symbolAt(setEl.name)
-      if (valSym && setSym) stateSetterToValue.set(setSym, valSym)
-    })
+      if (!ts.isCallExpression(n)) return
+      const callee = unwrapExpr(n.expression)
+      const isStateOrReducer = isReactImport(callee, symbolAt, 'useState')
+        || isReactImport(callee, symbolAt, 'useReducer')
+      const isMemoCall = isReactImport(callee, symbolAt, 'useMemo')
+      const isAnyPersistent = isStateOrReducer || isMemoCall || isPersistentHookExpr(n.expression)
+      if (!isAnyPersistent) return
+      let cur = n
+      while (cur.parent && (ts.isParenthesizedExpression(cur.parent)
+          || ts.isAsExpression(cur.parent) || ts.isNonNullExpression(cur.parent)
+          || ts.isSatisfiesExpression(cur.parent) || ts.isTypeAssertionExpression(cur.parent))) {
+        cur = cur.parent
+      }
+      const par = cur.parent
+      if (par && ts.isVariableDeclaration(par) && par.initializer === cur) {
+        if (isStateOrReducer && ts.isArrayBindingPattern(par.name)) {
+          const [valEl, setEl] = par.name.elements
+          if (valEl && ts.isBindingElement(valEl)) {
+            collectBindingSymbols(valEl.name, persistentContainerSyms, symbolAt)
+          }
+          if (!n.questionDotToken && valEl && ts.isBindingElement(valEl) && ts.isIdentifier(valEl.name)
+              && setEl && ts.isBindingElement(setEl) && ts.isIdentifier(setEl.name)) {
+            const valSym = symbolAt(valEl.name)
+            const setSym = symbolAt(setEl.name)
+            if (valSym && setSym) stateSetterToValue.set(setSym, valSym)
+          }
+        } else {
+          collectBindingSymbols(par.name, persistentContainerSyms, symbolAt)
+        }
+        return
+      }
+      // Non-direct-var `useState`/`useReducer`/`useMemo` / helper hook call:
+      let anc = cur
+      while (anc.parent && !ts.isBlock(anc.parent) && !ts.isFunctionLike(anc.parent)
+          && !ts.isSourceFile(anc.parent)) {
+        const up = anc.parent
+        if (ts.isVariableDeclaration(up) && up.initializer === anc) {
+          collectBindingSymbols(up.name, persistentContainerSyms, symbolAt)
+          break
+        }
+        if (ts.isBinaryExpression(up) && isAssignmentOperator(up.operatorToken.kind) && up.right === anc) {
+          collectWriteTargets(up.left, persistentContainerSyms, refSymbol, true)
+          break
+        }
+        anc = up
+      }
+    }, false)
     let sAliasChanged = true
     while (sAliasChanged) {
       sAliasChanged = false
@@ -4506,14 +4646,44 @@ function panelArming(filename, text) {
         if ((ts.isPropertyAccessExpression(par) && par.expression === cur)
             || (ts.isElementAccessExpression(par) && par.expression === cur
                 && literalStringValue(par.argumentExpression) !== null)) {
-          if (isOnAssignmentLhs(par)) { allAllowed = false; return false }
+          // Walk chained member/element accesses & type assertions (`R12 P0-3`,
+          // closing `safetyValue.refusalSignal!.status = ...`, `delete`, `++`/`--`,
+          // mutator calls, and `Object.assign(safetyValue.sub, ...)`).
           let up = par
-          while (up.parent && ts.isParenthesizedExpression(up.parent)) up = up.parent
+          while (up.parent) {
+            const upPar = up.parent
+            if (ts.isParenthesizedExpression(upPar) || ts.isNonNullExpression(upPar)
+                || ts.isAsExpression(upPar) || ts.isSatisfiesExpression(upPar)
+                || ts.isTypeAssertionExpression(upPar)) {
+              up = upPar
+              continue
+            }
+            if ((ts.isPropertyAccessExpression(upPar) || ts.isElementAccessExpression(upPar))
+                && upPar.expression === up) {
+              up = upPar
+              continue
+            }
+            break
+          }
+          if (isOnAssignmentLhs(up)) { allAllowed = false; return false }
           if (up.parent && (ts.isDeleteExpression(up.parent)
               || ((ts.isPrefixUnaryExpression(up.parent) || ts.isPostfixUnaryExpression(up.parent))
                   && (up.parent.operator === ts.SyntaxKind.PlusPlusToken
                       || up.parent.operator === ts.SyntaxKind.MinusMinusToken)))) {
             allAllowed = false; return false
+          }
+          if (up.parent && ts.isCallExpression(up.parent)) {
+            if (up.parent.expression === up) {
+              allAllowed = false; return false
+            }
+            if (up.parent.arguments[0] === up) {
+              const c = unwrapExpr(up.parent.expression)
+              if (c && ts.isPropertyAccessExpression(c) && c.name.text === 'assign'
+                  && ts.isIdentifier(unwrapExpr(c.expression)) && unwrapExpr(c.expression).text === 'Object'
+                  && !refSymbol(unwrapExpr(c.expression))) {
+                allAllowed = false; return false
+              }
+            }
           }
           return
         }
@@ -5404,7 +5574,7 @@ function panelArming(filename, text) {
       })
     }
     if (ctx.reasonContextFields && ctx.reasonContextFields.size > 0) {
-      for (const badCtx of collectUnallowlistedContextReaderReads(node.body, localCtxState)) {
+      for (const badCtx of collectUnallowlistedContextReaderReads(node, localCtxState)) {
         results.push({
           label: `${prefix}unreadable context reader usage '${badCtx.getText().slice(0, 40)}'`,
           staticGates: [['atom', '<unreadable context reader usage>', null]],
@@ -5556,6 +5726,50 @@ function panelArming(filename, text) {
         results.push({
           label: `${prefix}unsynced committing/reason ref '${refName}'`,
           staticGates: [['atom', '<unsynced commit ref>', null]],
+          twoStep: null,
+        })
+      }
+    }
+
+    // Refuse in-place mutation of persistent `useState`/`useReducer`/`useMemo`
+    // containers (`R12 P0-2`, closing `const [box] = useState({ fn: null });
+    // if (!box.fn) box.fn = readmit` and transitive aliases/mutators).
+    if (persistentContainerSyms.size > 0) {
+      const matchesPersistent = s => Boolean(s && (persistentContainerSyms.has(s)
+        || [...persistentContainerSyms].some(p => containerAliasToRoots.get(s)?.has(p))))
+      let mutatedPersistentNode = null
+      visitValue(node.body, cur => {
+        if (mutatedPersistentNode) return false
+        if (ts.isBinaryExpression(cur) && isAssignmentOperator(cur.operatorToken.kind)) {
+          const lhs = unwrapExpr(cur.left)
+          if (!lhs || !(ts.isPropertyAccessExpression(lhs) || ts.isElementAccessExpression(lhs))) return
+          if (!exprMentionsAnySym(lhs, matchesPersistent)) return
+          if (isTimerScheduleCall(cur.right, refSymbol)) return
+          if (nodeCanCommit(cur.right, true) || nodeReadsReason(cur.right, true)) {
+            mutatedPersistentNode = cur; return false
+          }
+        } else if (ts.isCallExpression(cur)) {
+          const mutated = mutatorTargets(cur, arg =>
+            !isTimerScheduleCall(arg, refSymbol)
+            && (nodeCanCommit(arg, true) || nodeReadsReason(arg, true)))
+          if (mutated.some(matchesPersistent)) {
+            mutatedPersistentNode = cur; return false
+          }
+          const c = unwrapExpr(cur.expression)
+          if (c && ts.isPropertyAccessExpression(c) && c.name.text === 'assign'
+              && ts.isIdentifier(unwrapExpr(c.expression)) && unwrapExpr(c.expression).text === 'Object'
+              && !refSymbol(unwrapExpr(c.expression))
+              && cur.arguments.length >= 2 && exprMentionsAnySym(cur.arguments[0], matchesPersistent)
+              && cur.arguments.slice(1).some(a => !isTimerScheduleCall(a, refSymbol)
+                  && (nodeCanCommit(a, true) || nodeReadsReason(a, true)))) {
+            mutatedPersistentNode = cur; return false
+          }
+        }
+      }, false)
+      if (mutatedPersistentNode) {
+        results.push({
+          label: `${prefix}mutated persistent state/memo container '${mutatedPersistentNode.getText().slice(0, 40)}'`,
+          staticGates: [['atom', '<mutated persistent state/memo container>', null]],
           twoStep: null,
         })
       }
@@ -6343,10 +6557,10 @@ function panelArming(filename, text) {
             seen.add(comp)
             let reads = false
             const compCtxState = collectLocalContextState(comp.node.body)
-            if (collectUnallowlistedContextReaderReads(comp.node.body, compCtxState).length > 0) {
+            if (collectUnallowlistedContextReaderReads(comp.node, compCtxState).length > 0) {
               return true
             }
-            visitValue(comp.node.body, sub => {
+            const scanCompSub = sub => {
               if (reads) return false
               const ctxRead = readContextsForCall(sub, compCtxState)
               if (ctxRead && (ctxRead.opaque || ctxRead.ctxs.some(c => targetCtxMap.has(c)))) {
@@ -6363,10 +6577,60 @@ function panelArming(filename, text) {
                 const next = s && childComponents.get(s)
                 if (next && walkComp(next)) { reads = true; return false }
               }
-            }, false)
+            }
+            for (const p of comp.node.parameters) visitValue(p, scanCompSub, false)
+            if (!reads) visitValue(comp.node.body, scanCompSub, false)
             return reads
           }
           return walkComp(startComp)
+        }
+
+        function exprReferencesMemberMutatedLocal(expr) {
+          // Check whether any local variable referenced by `expr` is mutated via
+          // property/element assignment, `delete`, `++`/`--`, mutator method, or
+          // `Object.assign` anywhere in `node.body` (`R12 P0-3`).
+          let hit = false
+          visitValue(expr, id => {
+            if (hit) return false
+            if (!ts.isIdentifier(id) || !isValueReadIdentifier(id)) return
+            const sym = refSymbol(id)
+            if (!sym || !isDeclaredInside(sym, node)) return
+            const rootsToCheck = new Set([sym, ...(containerAliasToRoots.get(sym) ?? [])])
+            const matchesSym = s => Boolean(s && (rootsToCheck.has(s)
+              || [...rootsToCheck].some(r => containerAliasToRoots.get(s)?.has(r))))
+            let mutated = false
+            visitValue(node.body, sub => {
+              if (mutated) return false
+              if (ts.isBinaryExpression(sub) && isAssignmentOperator(sub.operatorToken.kind)) {
+                const lhs = unwrapExpr(sub.left)
+                if (lhs && (ts.isPropertyAccessExpression(lhs) || ts.isElementAccessExpression(lhs))
+                    && exprMentionsAnySym(lhs, matchesSym)) {
+                  mutated = true; return false
+                }
+              } else if (ts.isDeleteExpression(sub) && exprMentionsAnySym(sub.expression, matchesSym)) {
+                mutated = true; return false
+              } else if ((ts.isPrefixUnaryExpression(sub) || ts.isPostfixUnaryExpression(sub))
+                  && (sub.operator === ts.SyntaxKind.PlusPlusToken || sub.operator === ts.SyntaxKind.MinusMinusToken)
+                  && (ts.isPropertyAccessExpression(unwrapExpr(sub.operand))
+                      || ts.isElementAccessExpression(unwrapExpr(sub.operand)))
+                  && exprMentionsAnySym(sub.operand, matchesSym)) {
+                mutated = true; return false
+              } else if (ts.isCallExpression(sub)) {
+                if (mutatorTargets(sub, () => true).some(matchesSym)) {
+                  mutated = true; return false
+                }
+                const c = unwrapExpr(sub.expression)
+                if (c && ts.isPropertyAccessExpression(c) && c.name.text === 'assign'
+                    && ts.isIdentifier(unwrapExpr(c.expression)) && unwrapExpr(c.expression).text === 'Object'
+                    && !refSymbol(unwrapExpr(c.expression))
+                    && sub.arguments.length >= 1 && exprMentionsAnySym(sub.arguments[0], matchesSym)) {
+                  mutated = true; return false
+                }
+              }
+            }, false)
+            if (mutated) { hit = true; return false }
+          }, true)
+          return hit
         }
 
         // Compute reason-tainted fields provided by any enclosing file-local
@@ -6388,8 +6652,10 @@ function panelArming(filename, text) {
                 if (ts.isPropertyAssignment(p)) {
                   const k = ts.isIdentifier(p.name) ? p.name.text : literalStringValue(p.name)
                   if (k === null) { opaque = true; break }
+                  if (exprReferencesMemberMutatedLocal(p.initializer)) { opaque = true; break }
                   if (nodeReadsReason(p.initializer, true)) fields.add(k)
                 } else if (ts.isShorthandPropertyAssignment(p)) {
+                  if (exprReferencesMemberMutatedLocal(p.name)) { opaque = true; break }
                   if (nodeReadsReason(p.name, true)) fields.add(p.name.text)
                 } else {
                   opaque = true; break
@@ -10715,6 +10981,183 @@ class ConsoleGateParser(unittest.TestCase):
             ),
         }
         for name, edits in p0_5_cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Holds.tsx", *edits)
+
+    def test_r13_param_defaults_persistent_containers_and_chained_context_mutations(self):
+        """R13 class-level completions closing R12 P0-1..P0-3:
+        - [R12 P0-1] Scan `fn.parameters` in addition to `fn.body` in `unreadableUseRefNodes`,
+          `collectUnallowlistedContextReaderReads`, and `compReadsAnyCtx` so parameter-default
+          initializers (`mkRef = useRef`, `readCtx = useContext`, `{ readCtx = useSafety }`,
+          hook param default `rd = useContext`) fail closed immediately;
+        - [R12 P0-2] Track persistent `useState`/`useReducer`/`useMemo` containers (including
+          1-element `const [box] = useState(...)` and transitive aliases) and refuse any
+          property/element write or mutator storing a committing or reason-reading value;
+        - [R12 P0-3] Walk chained property/element accesses in `isUnmutatedLocalObjSym`
+          (`safetyValue.refusalSignal!.status = ...`) and fail closed when any field value
+          in a context provider object literal references a locally member-mutated variable."""
+        q_import = "import { useCallback, useEffect, useRef, useState } from 'react'\n"
+        q_act_decl = "function ReadmitAct(\n"
+        q_act_params = "  { q, seat, onStart, onReadmitted }:\n"
+        q_start = (
+            "  function start() {\n"
+            "    if (!ready || timer.current !== null) return\n"
+            "    setHolding(true)\n"
+            "    timer.current = setTimeout(commit, HOLD_MS)\n"
+            "  }\n"
+        )
+        q_btn_end = '          <span className="holdring" data-safety-motion aria-hidden="true" />\n        </button>\n'
+
+        # [R12 P0-1] Parameter-default initializers carrying useRef / useContext / useSafety.
+        p1_cases = {
+            "R12_P1a: component parameter default mkRef = useRef holding sticky { fn: null } refused": (
+                ("function ReadmitAct(\n"
+                 "  { q, seat, onStart, onReadmitted }:\n"
+                 "  { q: Quarantined; seat: Seat | null\n"
+                 "    onStart?: () => void\n"
+                 "    onReadmitted: (disposition: string) => void },\n"
+                 ") {",
+                 "function ReadmitAct(\n"
+                 "  { q, seat, onStart, onReadmitted, mkRef = useRef }:\n"
+                 "  { q: Quarantined; seat: Seat | null\n"
+                 "    onStart?: () => void\n"
+                 "    onReadmitted: (disposition: string) => void; mkRef?: typeof useRef },\n"
+                 ") {"),
+                (q_start,
+                 "  const box = mkRef<{ fn: (() => Promise<void>) | null }>({ fn: null }).current\n"
+                 "  if (!box.fn) box.fn = readmit\n" + q_start),
+                ("    await once(readmit)\n", "    await once(box.fn ?? readmit)\n"),
+            ),
+            "R12_P1b: child component param default readCtx = useContext refused": (
+                (q_import, "import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'\n"),
+                (q_act_decl,
+                 "const DraftCtx = createContext<{ draftKey: string }>({ draftKey: '' })\n"
+                 "function ParamCtxSpy({ send, readCtx = useContext }: { send: (r: string) => void; readCtx?: typeof useContext }) {\n"
+                 "  const { draftKey } = readCtx(DraftCtx)\n"
+                 "  return <button type=\"button\" onClick={() => send(draftKey)}>Go</button>\n"
+                 "}\n\n" + q_act_decl),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <DraftCtx.Provider value={{ draftKey: reason }}><ParamCtxSpy send={(r) => { void r }} /></DraftCtx.Provider>\n"),
+            ),
+            "R12_P1c: child component destructured prop default { readCtx = useSafety } refused": (
+                (q_import, "import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'\n"),
+                (q_act_decl,
+                 "const DraftCtx = createContext<{ draftKey: string }>({ draftKey: '' })\n"
+                 "function useSafety() { return useContext(DraftCtx) }\n"
+                 "function ParamHookSpy({ send, readCtx = useSafety }: { send: (r: string) => void; readCtx?: () => { draftKey: string } }) {\n"
+                 "  const { draftKey } = readCtx()\n"
+                 "  return <button type=\"button\" onClick={() => send(draftKey)}>Go</button>\n"
+                 "}\n\n" + q_act_decl),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <DraftCtx.Provider value={{ draftKey: reason }}><ParamHookSpy send={(r) => { void r }} /></DraftCtx.Provider>\n"),
+            ),
+            "R12_P1d: top-level hook with parameter default rd = useContext refused": (
+                (q_import, "import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'\n"),
+                (q_act_decl,
+                 "const DraftCtx = createContext<{ draftKey: string }>({ draftKey: '' })\n"
+                 "function useSneaky(rd = useContext) { return rd(DraftCtx) }\n"
+                 "function HookParamSpy({ send }: { send: (r: string) => void }) {\n"
+                 "  const { draftKey } = useSneaky()\n"
+                 "  return <button type=\"button\" onClick={() => send(draftKey)}>Go</button>\n"
+                 "}\n\n" + q_act_decl),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <DraftCtx.Provider value={{ draftKey: reason }}><HookParamSpy send={(r) => { void r }} /></DraftCtx.Provider>\n"),
+            ),
+        }
+        for name, edits in p1_cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+        # [R12 P0-2] Persistent mutable useState / useReducer / useMemo containers.
+        p2_cases = {
+            "R12_P2a: 1-element const [box] = useState({ fn: null }) mutated with readmit refused": (
+                (q_start,
+                 "  const [box] = useState<{ fn: (() => Promise<void>) | null }>({ fn: null })\n"
+                 "  if (!box.fn) box.fn = readmit\n" + q_start),
+                ("    await once(readmit)\n", "    await once(box.fn ?? readmit)\n"),
+            ),
+            "R12_P2b: 1-element const [box] = useReducer(..., { fn: null }) mutated with readmit refused": (
+                (q_import, "import { useCallback, useEffect, useReducer, useRef, useState } from 'react'\n"),
+                (q_start,
+                 "  const [box] = useReducer((s: { fn: (() => Promise<void>) | null }) => s, { fn: null })\n"
+                 "  if (!box.fn) box.fn = readmit\n" + q_start),
+                ("    await once(readmit)\n", "    await once(box.fn ?? readmit)\n"),
+            ),
+            "R12_P2c: const box = useMemo(() => ({ fn: null }), []) mutated with readmit refused": (
+                (q_import, "import { useCallback, useEffect, useMemo, useRef, useState } from 'react'\n"),
+                (q_start,
+                 "  const box = useMemo<{ fn: (() => Promise<void>) | null }>(() => ({ fn: null }), [])\n"
+                 "  if (!box.fn) box.fn = readmit\n" + q_start),
+                ("    await once(readmit)\n", "    await once(box.fn ?? readmit)\n"),
+            ),
+            "R12_P2d: aliased useState container a.fn = readmit refused": (
+                (q_start,
+                 "  const [box] = useState<{ fn: (() => Promise<void>) | null }>({ fn: null })\n"
+                 "  const a = box\n"
+                 "  if (!a.fn) a.fn = readmit\n" + q_start),
+                ("    await once(readmit)\n", "    await once(box.fn ?? readmit)\n"),
+            ),
+            "R12_P2e: module-scope useStickyBox() helper wrapping useState refused": (
+                (q_act_decl,
+                 "function useStickyBox() {\n"
+                 "  const [box] = useState<{ fn: (() => Promise<void>) | null }>({ fn: null })\n"
+                 "  return box\n"
+                 "}\n\n" + q_act_decl),
+                (q_start,
+                 "  const box = useStickyBox()\n"
+                 "  if (!box.fn) box.fn = readmit\n" + q_start),
+                ("    await once(readmit)\n", "    await once(box.fn ?? readmit)\n"),
+            ),
+        }
+        for name, edits in p2_cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+        # [R12 P0-3] Chained property mutation on local safetyValue + locally mutated sub-object in context field.
+        holds_prov = (
+            "      <HoldActionSafety.Provider value={{\n"
+            "        sending,\n"
+            "        draftKey: `${url}\\u0000${reason}`,\n"
+            "        refusalSignal,\n"
+            "        hasRefusal: refused !== null,\n"
+            "      }}>\n"
+        )
+        p3_cases = {
+            "R12_P3a: chained property write safetyValue.refusalSignal!.status = draftStr.length refused": (
+                ("  return (\n    // issue 1090:",
+                 "  const draftStr = `${url}\\u0000${reason}`\n"
+                 "  const safetyValue = { sending, draftKey: draftStr, refusalSignal: refusalSignal ?? { seq: 0, status: null }, hasRefusal: refused !== null }\n"
+                 "  safetyValue.refusalSignal!.status = draftStr.length\n"
+                 "  return (\n    // issue 1090:"),
+                (holds_prov, "      <HoldActionSafety.Provider value={safetyValue}>\n"),
+            ),
+            "R12_P3b: locally mutated sub-object sig.status = draftStr.length passed into context provider refused": (
+                ("  return (\n    // issue 1090:",
+                 "  const draftStr = `${url}\\u0000${reason}`\n"
+                 "  const sig: RefusalSignal = { seq: 0, status: null }\n"
+                 "  sig.status = draftStr.length\n"
+                 "  const safetyValue = { sending, draftKey: draftStr, refusalSignal: sig, hasRefusal: refused !== null }\n"
+                 "  return (\n    // issue 1090:"),
+                (holds_prov, "      <HoldActionSafety.Provider value={safetyValue}>\n"),
+            ),
+            "R12_P3c: 2-level nested mutated sub-object passed into context provider refused": (
+                ("  return (\n    // issue 1090:",
+                 "  const draftStr = `${url}\\u0000${reason}`\n"
+                 "  const inner = { n: 0 }\n"
+                 "  inner.n = draftStr.length\n"
+                 "  const sig = { seq: 0, status: null, inner } as RefusalSignal\n"
+                 "  const safetyValue = { sending, draftKey: draftStr, refusalSignal: sig, hasRefusal: refused !== null }\n"
+                 "  return (\n    // issue 1090:"),
+                (holds_prov, "      <HoldActionSafety.Provider value={safetyValue}>\n"),
+            ),
+        }
+        for name, edits in p3_cases.items():
             with self.subTest(name):
                 with self.assertRaises((AssertionError, ValueError)):
                     self.check_single_panel_edits("Holds.tsx", *edits)
