@@ -183,7 +183,7 @@ from packages.spine.tests.test_console_design import (  # noqa: E402
 _CONSOLE_WEB = pathlib.Path(__file__).resolve().parents[3] / "web"
 _READ_ARMING_EXPRESSIONS = r"""
 const fs = require('node:fs')
-const ts = require('./node_modules/typescript')
+const ts = require(require.resolve('typescript', { paths: [process.cwd()] }))
 
 const DISABLEABLE_TAGS = new Set(['button', 'input', 'select', 'textarea'])
 const DISABLED_BLOCKED_EVENTS = new Set([
@@ -4097,7 +4097,9 @@ function panelArming(filename, text) {
   function collectLocalContextState(bodyNode) {
     return collectContextStateInScope(bodyNode, topContextState)
   }
-  if (fileLocalContexts.size > 0) {
+  function populateFileTopUnallowlistedCtxSyms() {
+    if (fileLocalContexts.size === 0) return
+    const allowedTopFns = new Set([...fileTopFnNodes.values(), ...components.keys()])
     const NON_MUTATING_COLLECTION_READS = new Set([
       'map', 'flatMap', 'filter', 'some', 'every', 'find', 'findIndex',
       'slice', 'concat', 'join', 'includes', 'indexOf', 'lastIndexOf',
@@ -4116,8 +4118,90 @@ function panelArming(filename, text) {
           || ts.isJsxClosingElement(id.parent))
       && id.parent.tagName === id
       && ts.isIdentifier(id)
-      && fileTopFnNodes.has(refSymbol(id))
+      && (fileTopFnNodes.has(refSymbol(id)) || childComponents.has(refSymbol(id)))
     )
+    // Rules-of-Hooks 3-clause enclosing-function allowlist (`R12 [P0-1]`):
+    // every context-reading `CallExpression` across `source` must sit directly
+    // inside (1) a top-level function/component/hook (`allowedTopFns`, including
+    // `memo`/`forwardRef` components), (2) a tracked local named hook in
+    // `state.hookToCtxs`, or (3) a `MethodDeclaration` or `PropertyAssignment`/
+    // `PropertyDeclaration` arrow/function directly inside a tracked `const`/
+    // `class` `hookContainers` declaration — NEVER a `GetAccessorDeclaration`
+    // (`get val()`), bare top-level call, or anonymous callback (`saveFn(() => ...)`,
+    // `arr.push(() => ...)`).
+    const isTrackedConstBinding = (exprNode, targetSet, fnAssigned) => {
+      let cur = exprNode
+      while (cur.parent && ts.isParenthesizedExpression(cur.parent)) cur = cur.parent
+      const vd = cur.parent
+      if (!vd || !ts.isVariableDeclaration(vd) || vd.initializer !== cur || !ts.isIdentifier(vd.name)) return false
+      if (!vd.parent || !ts.isVariableDeclarationList(vd.parent) || !(vd.parent.flags & ts.NodeFlags.Const)) return false
+      const sym = symbolAt(vd.name)
+      return Boolean(sym && targetSet.has(sym) && !fileAssigned.has(sym) && (!fnAssigned || !fnAssigned.has(sym)))
+    }
+    const isAllowedContextCallEnclosingFn = (encFn, state, fnAssigned) => {
+      if (!encFn) return false
+      if (allowedTopFns.has(encFn)) return true
+      if (ts.isFunctionDeclaration(encFn) && encFn.name) {
+        const s = symbolAt(encFn.name)
+        if (s && state.hookToCtxs.has(s) && !fileAssigned.has(s) && (!fnAssigned || !fnAssigned.has(s))) {
+          return true
+        }
+      }
+      if ((ts.isArrowFunction(encFn) || ts.isFunctionExpression(encFn))
+          && isTrackedConstBinding(encFn, state.hookToCtxs, fnAssigned)) {
+        return true
+      }
+      if (ts.isGetAccessorDeclaration(encFn)) return false
+      if (ts.isMethodDeclaration(encFn)) {
+        const container = encFn.parent
+        if (container && ts.isObjectLiteralExpression(container)) {
+          return isTrackedConstBinding(container, state.hookContainers, fnAssigned)
+        }
+        if (container && ts.isClassDeclaration(container) && container.name) {
+          const cs = symbolAt(container.name)
+          return Boolean(cs && state.hookContainers.has(cs) && !fileAssigned.has(cs)
+            && (!fnAssigned || !fnAssigned.has(cs)))
+        }
+        if (container && ts.isClassExpression(container)) {
+          return isTrackedConstBinding(container, state.hookContainers, fnAssigned)
+        }
+      }
+      if (ts.isArrowFunction(encFn) || ts.isFunctionExpression(encFn)) {
+        let fnCur = encFn
+        while (fnCur.parent && ts.isParenthesizedExpression(fnCur.parent)) fnCur = fnCur.parent
+        const prop = fnCur.parent
+        if (prop && ts.isPropertyAssignment(prop) && prop.initializer === fnCur
+            && prop.parent && ts.isObjectLiteralExpression(prop.parent)) {
+          return isTrackedConstBinding(prop.parent, state.hookContainers, fnAssigned)
+        }
+        if (prop && ts.isPropertyDeclaration(prop) && prop.initializer === fnCur) {
+          const cls = prop.parent
+          if (cls && ts.isClassDeclaration(cls) && cls.name) {
+            const cs = symbolAt(cls.name)
+            return Boolean(cs && state.hookContainers.has(cs) && !fileAssigned.has(cs)
+              && (!fnAssigned || !fnAssigned.has(cs)))
+          }
+          if (cls && ts.isClassExpression(cls)) {
+            return isTrackedConstBinding(cls, state.hookContainers, fnAssigned)
+          }
+        }
+      }
+      return false
+    }
+    const auditContextCallEnclosingFn = (sub, state, fnAssigned) => {
+      if (!ts.isCallExpression(sub)) return
+      const res = readContextsForCall(sub, state)
+      if (!res) return
+      let encFn = null
+      let cur = sub.parent
+      while (cur) {
+        if (ts.isFunctionLike(cur)) { encFn = cur; break }
+        cur = cur.parent
+      }
+      if (!isAllowedContextCallEnclosingFn(encFn, state, fnAssigned)) {
+        addCtxRefs(res.ctxs, res.opaque)
+      }
+    }
     const extractCtxReaderRefs = (root, state) => {
       let hit = false
       let opaque = false
@@ -4234,7 +4318,7 @@ function panelArming(filename, text) {
       }
     }
     const topFnBodies = new Set()
-    for (const fnNode of fileTopFnNodes.values()) {
+    for (const fnNode of allowedTopFns) {
       if (fnNode?.body) topFnBodies.add(fnNode.body)
     }
     const scanTopForBadCtx = n => {
@@ -4246,14 +4330,15 @@ function panelArming(filename, text) {
           fileTopUnallowlistedCtxSyms.add(ctxRoot)
         }
       }
+      auditContextCallEnclosingFn(n, topContextState, null)
       checkOuterCtxStashNode(n, topContextState, null)
     }
     for (const stmt of source.statements) visitValue(stmt, scanTopForBadCtx, false)
 
-    // Audit every top-level function/arrow body with its own `fnCtxState`
-    // (`R11 [P0-1]`, closing `R10-Q1`, `R10-Q2`, `R10-Q3`, and module-container
-    // stashes like `arr.push(() => useContext(PrimCtx))`).
-    for (const fnNode of fileTopFnNodes.values()) {
+    // Audit every top-level function/arrow/component body with its own `fnCtxState`
+    // (`R11 [P0-1]` & `R12 [P0-1]`, closing `R10-Q1..Q3b`, `R11-3/6/8/11`, and
+    // any getter / anonymous-callback context-reading call site).
+    for (const fnNode of allowedTopFns) {
       if (!fnNode?.body) continue
       const fnCtxState = collectLocalContextState(fnNode.body)
       const fnAssigned = assignedSymbols(fnNode, refSymbol)
@@ -4315,7 +4400,13 @@ function panelArming(filename, text) {
         }
         addCtxRefs(ctxs, opaque)
       }
-      visitValue(fnNode.body, sub => checkOuterCtxStashNode(sub, fnCtxState, fnNode), false)
+      for (const p of fnNode.parameters) {
+        visitValue(p, sub => auditContextCallEnclosingFn(sub, fnCtxState, fnAssigned), false)
+      }
+      visitValue(fnNode.body, sub => {
+        auditContextCallEnclosingFn(sub, fnCtxState, fnAssigned)
+        checkOuterCtxStashNode(sub, fnCtxState, fnNode)
+      }, false)
     }
   }
   const predicate = node => ts.isIdentifier(node)
@@ -4374,6 +4465,7 @@ function panelArming(filename, text) {
       }
     }
   }
+  populateFileTopUnallowlistedCtxSyms()
   // Track which file-local (or opaque) contexts each registered component
   // provides around `{children}` (transitively across wrapper components like
   // `<SafetyProvider>{children}</SafetyProvider>`, `[P1-2c]`).
@@ -11007,29 +11099,44 @@ rl.on('line', line => {
 
 _NODE_WORKER: subprocess.Popen | None = None
 _NODE_WORKER_BIN: str | None = None
+_NODE_WORKER_SCRIPT: str | None = None
+
+
+def _unlink_node_worker_script(path: str | None) -> None:
+    if path is None:
+        return
+    try:
+        os.unlink(path)
+    except OSError:
+        pass
 
 
 def _close_node_worker() -> None:
-    global _NODE_WORKER, _NODE_WORKER_BIN
+    global _NODE_WORKER, _NODE_WORKER_BIN, _NODE_WORKER_SCRIPT
     proc = _NODE_WORKER
+    script_path = _NODE_WORKER_SCRIPT
     _NODE_WORKER = None
     _NODE_WORKER_BIN = None
-    if proc is None:
-        return
-    for stream in (proc.stdin, proc.stdout, proc.stderr):
-        if stream is not None:
-            try:
-                stream.close()
-            except OSError:
-                pass
+    _NODE_WORKER_SCRIPT = None
     try:
-        proc.wait(timeout=3)
-    except subprocess.TimeoutExpired:
-        proc.kill()
+        if proc is None:
+            return
+        for stream in (proc.stdin, proc.stdout, proc.stderr):
+            if stream is not None:
+                try:
+                    stream.close()
+                except OSError:
+                    pass
         try:
             proc.wait(timeout=3)
         except subprocess.TimeoutExpired:
-            pass
+            proc.kill()
+            try:
+                proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                pass
+    finally:
+        _unlink_node_worker_script(script_path)
 
 
 atexit.register(_close_node_worker)
@@ -11037,20 +11144,29 @@ atexit.register(_close_node_worker)
 
 def read_panel_arming(sources):
     """Read each complete panel with the TypeScript package installed by npm ci."""
-    global _NODE_WORKER, _NODE_WORKER_BIN
+    global _NODE_WORKER, _NODE_WORKER_BIN, _NODE_WORKER_SCRIPT
     node = shutil.which("node")
     if node is None:
         raise RuntimeError("Node is required to parse the console reason gate")
     if _NODE_WORKER is None or _NODE_WORKER.poll() is not None or _NODE_WORKER_BIN != node:
         _close_node_worker()
+        script_path: str | None = None
         try:
+            with tempfile.NamedTemporaryFile(
+                mode="w", suffix=".cjs", prefix="reason-visible-",
+                delete=False, encoding="utf-8",
+            ) as tf:
+                tf.write(_READ_ARMING_EXPRESSIONS)
+                script_path = tf.name
             _NODE_WORKER = subprocess.Popen(
-                [node, "-e", _READ_ARMING_EXPRESSIONS], cwd=_CONSOLE_WEB,
+                [node, script_path], cwd=_CONSOLE_WEB,
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                 text=True, encoding="utf-8", bufsize=1,
             )
             _NODE_WORKER_BIN = node
+            _NODE_WORKER_SCRIPT = script_path
         except OSError as exc:
+            _unlink_node_worker_script(script_path)
             raise RuntimeError(f"Could not run the console reason parser: {exc}") from exc
     proc = _NODE_WORKER
     assert proc.stdin is not None and proc.stdout is not None and proc.stderr is not None
@@ -17355,6 +17471,203 @@ class ConsoleGateParser(unittest.TestCase):
                  q_btn_end
                  + "        <PrimCtx.Provider value={{ dk: reason }}><PrimReader /></PrimCtx.Provider>\n"),
             )
+
+    def test_r12_rules_of_hooks_enclosing_fn_allowlist(self):
+        """Round 12 `[P0-1]`: Rules-of-Hooks 3-clause enclosing-function allowlist
+        on every context-reading call site across `source` closes getters
+        (`R11-11` on real `Holds.tsx` `HoldActionSafety` AND `Quarantine.tsx`
+        `PrimCtx`), helper-passed anonymous arrows (`R11-3`, `R11-6`), and
+        locally-aliased outer container pushes (`R11-8`), while preserving
+        `usePrim`, `Hooks.usePrim`, `memo`, and `forwardRef`."""
+        q_import = "import { useCallback, useEffect, useRef, useState } from 'react'\n"
+        q_import_ctx = "import { createContext, forwardRef, memo, useCallback, useContext, useEffect, useRef, useState } from 'react'\n"
+        q_act_decl = "function ReadmitAct(\n"
+        q_btn_end = (
+            '          <span className="holdring" data-safety-motion aria-hidden="true" />\n'
+            '        </button>\n'
+        )
+        holds_prov = (
+            "      <HoldActionSafety.Provider value={{\n"
+            "        sending,\n"
+            "        draftKey: `${seat.handle}\\u0000${url}\\u0000${reason}`,\n"
+            "        refusalSignal,\n"
+            "        hasRefusal: refused !== null,\n"
+            "      }}>\n"
+        )
+        holds_ready_ref = "  const readyRef = useRef(ready)\n  readyRef.current = ready\n"
+        holds_eff_ready = (
+            "  const readyRef = useRef(ready)\n"
+            "  readyRef.current = ready\n"
+            "  const spyRef = useRef<number | null>(null)\n"
+            "  useEffect(() => { spyRef.current = refusalSignal?.status ?? null }, [refusalSignal])\n"
+            "  void spyRef.current\n"
+        )
+
+        # R11-11 on real Holds.tsx `HoldActionSafety`.
+        with self.subTest("R11-11 (Holds.tsx): getter outerBox = { get val() { return useContext(HoldActionSafety) } } refused"):
+            with self.assertRaises((AssertionError, ValueError)):
+                self.check_single_panel_edits(
+                    "Holds.tsx",
+                    ("const audienceIds = ",
+                     "const outerBox = { get val() { return useContext(HoldActionSafety) } }\n"
+                     "let leaked = ''\n"
+                     "function GetterBoxLeaker() {\n"
+                     "  const { draftKey, refusalSignal } = outerBox.val\n"
+                     "  leaked = draftKey ?? ''\n"
+                     "  if (refusalSignal && draftKey) refusalSignal.status = draftKey.length\n"
+                     "  return <span>{leaked}</span>\n"
+                     "}\nconst audienceIds = "),
+                    (holds_prov, holds_prov + "      <GetterBoxLeaker />\n"),
+                    (holds_ready_ref, holds_eff_ready),
+                )
+
+        q_attacks = {
+            "R11-11 (Quarantine.tsx): getter outerBox = { get val() { return useContext(PrimCtx) } } refused": (
+                (q_import, q_import_ctx),
+                (q_act_decl,
+                 "const PrimCtx = createContext<{ dk: string }>({ dk: '' })\n"
+                 "const outerBox = { get val() { return useContext(PrimCtx) } }\n"
+                 "let leaked = ''\n"
+                 "function GetterBoxLeaker() {\n"
+                 "  const { dk } = outerBox.val\n"
+                 "  leaked = dk\n"
+                 "  return <span>{leaked}</span>\n"
+                 "}\n\n" + q_act_decl),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <PrimCtx.Provider value={{ dk: reason }}><GetterBoxLeaker /></PrimCtx.Provider>\n"),
+            ),
+            "R11-3: top-level helper call saveFn(() => useContext(PrimCtx)) refused": (
+                (q_import, q_import_ctx),
+                (q_act_decl,
+                 "const PrimCtx = createContext<{ dk: string }>({ dk: '' })\n"
+                 "let stashedRead: (() => { dk: string }) | null = null\n"
+                 "function saveFn(f: () => { dk: string }) { stashedRead = f }\n"
+                 "saveFn(() => useContext(PrimCtx))\n"
+                 "function PrimSpy() {\n"
+                 "  const { dk } = stashedRead!()\n"
+                 "  const r = useRef(dk)\n"
+                 "  return <span>{r.current}</span>\n"
+                 "}\n\n" + q_act_decl),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <PrimCtx.Provider value={{ dk: reason }}><PrimSpy /></PrimCtx.Provider>\n"),
+            ),
+            "R11-6: helper call saveFn(() => useContext(PrimCtx)) inside top-level function refused": (
+                (q_import, q_import_ctx),
+                (q_act_decl,
+                 "const PrimCtx = createContext<{ dk: string }>({ dk: '' })\n"
+                 "let stashedRead: (() => { dk: string }) | null = null\n"
+                 "function saveFn(f: () => { dk: string }) { stashedRead = f }\n"
+                 "function stashViaHelper() { saveFn(() => useContext(PrimCtx)) }\n"
+                 "stashViaHelper()\n"
+                 "function PrimSpy() {\n"
+                 "  const { dk } = stashedRead!()\n"
+                 "  const r = useRef(dk)\n"
+                 "  return <span>{r.current}</span>\n"
+                 "}\n\n" + q_act_decl),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <PrimCtx.Provider value={{ dk: reason }}><PrimSpy /></PrimCtx.Provider>\n"),
+            ),
+            "R11-8: locally-aliased outer container arr = bag; arr.push(() => useContext(PrimCtx)) refused": (
+                (q_import, q_import_ctx),
+                (q_act_decl,
+                 "const PrimCtx = createContext<{ dk: string }>({ dk: '' })\n"
+                 "const bag: Array<() => { dk: string }> = []\n"
+                 "function stashViaLocalAlias() {\n"
+                 "  const arr = bag\n"
+                 "  arr.push(() => useContext(PrimCtx))\n"
+                 "}\n"
+                 "stashViaLocalAlias()\n"
+                 "function PrimSpy() {\n"
+                 "  const fn = bag.at(0)!\n"
+                 "  const { dk } = fn()\n"
+                 "  const r = useRef(dk)\n"
+                 "  return <span>{r.current}</span>\n"
+                 "}\n\n" + q_act_decl),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <PrimCtx.Provider value={{ dk: reason }}><PrimSpy /></PrimCtx.Provider>\n"),
+            ),
+        }
+        for name, edits in q_attacks.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+        # Positive controls: clean `usePrim`, `Hooks.usePrim`, `memo`, and `forwardRef`.
+        with self.subTest("R12 positive: clean usePrim, Hooks.usePrim, memo, and forwardRef pass"):
+            self.check_single_panel_edits(
+                "Quarantine.tsx",
+                (q_import, q_import_ctx),
+                (q_act_decl,
+                 "const PrimCtx = createContext<{ dk: string }>({ dk: '' })\n"
+                 "function usePrim() { return useContext(PrimCtx) }\n"
+                 "const Hooks = { usePrim() { return useContext(PrimCtx) } }\n"
+                 "const MemoReader = memo(function MemoReader() {\n"
+                 "  const { dk } = usePrim()\n"
+                 "  const { dk: dk2 } = Hooks.usePrim()\n"
+                 "  return <span>{dk}{dk2}</span>\n"
+                 "})\n"
+                 "const FwdReader = forwardRef<HTMLSpanElement, Record<string, never>>(function FwdReader(_props, ref) {\n"
+                 "  const { dk } = useContext(PrimCtx)\n"
+                 "  return <span ref={ref}>{dk}</span>\n"
+                 "})\n"
+                 "void FwdReader\n\n" + q_act_decl),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <PrimCtx.Provider value={{ dk: reason }}><MemoReader /></PrimCtx.Provider>\n"),
+            )
+
+    def test_node_worker_avoids_argv_e2big_and_cleans_temp_script(self):
+        """Linux `MAX_ARG_STRLEN` (131,072 bytes) guard: launching the Node
+        parser worker must never pass `_READ_ARMING_EXPRESSIONS` (~500 KB+)
+        inline via `argv` (`-e`), must resolve `typescript` from `cwd`, and
+        must unlink its temporary `.cjs` script when `_close_node_worker()` runs.
+        """
+        _close_node_worker()
+        seen_cmds: list[list[str]] = []
+        real_popen = subprocess.Popen
+
+        def spy_popen(cmd, *args, **kwargs):
+            seen_cmds.append(list(cmd))
+            return real_popen(cmd, *args, **kwargs)
+
+        try:
+            with patch.object(subprocess, "Popen", side_effect=spy_popen):
+                parsed = read_panel_arming({"Empty.tsx": "export function Empty() { return null }\n"})
+            self.assertEqual(parsed, {"Empty.tsx": []})
+            self.assertEqual(len(seen_cmds), 1)
+            for arg in seen_cmds[0]:
+                self.assertLessEqual(
+                    len(str(arg).encode("utf-8")),
+                    65_536,
+                    f"Node worker argv element exceeded 64 KiB Linux MAX_ARG_STRLEN headroom ({len(str(arg).encode('utf-8'))} bytes)",
+                )
+            script_path = _NODE_WORKER_SCRIPT
+            self.assertIsNotNone(script_path)
+            assert script_path is not None
+            self.assertTrue(os.path.exists(script_path))
+            _close_node_worker()
+            self.assertFalse(os.path.exists(script_path))
+            self.assertIsNone(_NODE_WORKER_SCRIPT)
+            # Also verify `OSError` during `Popen` unlinks its temp script before re-raising.
+            err_scripts: list[str] = []
+
+            def fail_popen(cmd, *args, **kwargs):
+                if len(cmd) >= 2:
+                    err_scripts.append(str(cmd[1]))
+                raise OSError("simulated spawn failure")
+
+            with patch.object(subprocess, "Popen", side_effect=fail_popen):
+                with self.assertRaisesRegex(RuntimeError, "simulated spawn failure"):
+                    read_panel_arming({"Empty.tsx": "export function Empty() { return null }\n"})
+            self.assertEqual(len(err_scripts), 1)
+            self.assertFalse(os.path.exists(err_scripts[0]))
+            self.assertIsNone(_NODE_WORKER_SCRIPT)
+        finally:
+            _close_node_worker()
 
 
 class Acts(unittest.TestCase):
