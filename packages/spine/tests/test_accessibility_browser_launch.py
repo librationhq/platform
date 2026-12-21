@@ -653,7 +653,7 @@ class BrowserLaunchDiagnostics(unittest.TestCase):
         except subprocess.TimeoutExpired:
             timed_out = True
         if timed_out:
-            with self.subTest(case="unclassified", category="runner_timeout", assertion="unclassified"):
+            with self.subTest(case="unclassified", category="runner_timeout"):
                 self.fail("a11y.profile.test.mjs failed: unclassified (runner_timeout, assertion=unclassified)")
             return
         if result.returncode == 0:
@@ -661,7 +661,10 @@ class BrowserLaunchDiagnostics(unittest.TestCase):
         raw_stdout = result.stdout
         stdout = raw_stdout.decode("utf-8", errors="replace") if isinstance(raw_stdout, (bytes, bytearray)) else raw_stdout
         for case_id, category, assertion_id in _classify_profile_tap_failure(stdout, result.returncode):
-            with self.subTest(case=case_id, category=category, assertion=assertion_id):
+            subtest_kwargs = {"case": case_id, "category": category}
+            if assertion_id != "unclassified":
+                subtest_kwargs["assertion"] = assertion_id
+            with self.subTest(**subtest_kwargs):
                 self.fail(f"a11y.profile.test.mjs failed: {case_id} ({category}, assertion={assertion_id})")
 
     def test_required_chromium_classifies_startup_failure_without_raw_stderr(self):
@@ -1025,9 +1028,10 @@ class ProfileFailureDiagnosticClassification(unittest.TestCase):
         self.assertFalse(result.wasSuccessful())
         output = stream.getvalue()
         self.assertIn(
-            "(case='in_process_cdp_command_deadline', category='assertion_failure', assertion='unclassified')",
+            "(case='in_process_cdp_command_deadline', category='assertion_failure')",
             output,
         )
+        self.assertNotIn("assertion='unclassified'", output)
         self.assertIn("assertion=unclassified", output)
         for secret in secret_tokens:
             self.assertNotIn(secret, output)
@@ -1228,9 +1232,10 @@ class ProfileFailureDiagnosticClassification(unittest.TestCase):
         self.assertFalse(timeout_result.wasSuccessful())
         timeout_output = timeout_stream.getvalue()
         self.assertIn(
-            "(case='unclassified', category='runner_timeout', assertion='unclassified')",
+            "(case='unclassified', category='runner_timeout')",
             timeout_output,
         )
+        self.assertNotIn("assertion='unclassified'", timeout_output)
         self.assertIn("assertion=unclassified", timeout_output)
         for secret in secret_tokens:
             self.assertNotIn(secret, timeout_output)
