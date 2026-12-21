@@ -212,6 +212,17 @@ _PROFILE_PATH_PATTERN = (
 )
 _PROFILE_FRAME_PARENS = re.compile(rf"(?:^|\s)\({_PROFILE_PATH_PATTERN}\)\s*$")
 _PROFILE_FRAME_BARE = re.compile(rf"(?:^|\s){_PROFILE_PATH_PATTERN}\s*$")
+_CHROMIUM_PATH_PATTERN = (
+    r"(?:file:///(?:[^\s()]*?/)?|/(?:[^\s()]*?/)?|\./)?"
+    r"web/src/a11y\.chromium\.mjs:([1-9][0-9]*)(?::[1-9][0-9]*)?"
+)
+_CHROMIUM_FRAME_PARENS = re.compile(rf"(?:^|\s)\({_CHROMIUM_PATH_PATTERN}\)\s*$")
+_CHROMIUM_FRAME_BARE = re.compile(rf"(?:^|\s){_CHROMIUM_PATH_PATTERN}\s*$")
+_CHROMIUM_REMOVE_PROFILE_LINE = 561
+_CHROMIUM_REMOVE_PROFILE_FRAME = re.compile(
+    rf"(?:^|\s)removeProfile\s+\({_CHROMIUM_PATH_PATTERN}\)\s*$"
+)
+_UNKNOWN_REMOVAL_ERROR_NEEDLE = "Chromium profile removal failed (unknown error)."
 _PROMISE_ALL_INDEX = re.compile(r"^\s*(?:at\s+)?async Promise\.all \(index ([0-9]+)\)\s*$")
 _MAX_REPORTED_PROFILE_FAILURES = 16
 
@@ -249,7 +260,22 @@ def _extract_profile_frame_line(frame):
     return int(match.group(1))
 
 
-def _classify_profile_assertion(case_id, category, stack_lines, location=None):
+def _extract_chromium_frame_line(frame):
+    if not isinstance(frame, str):
+        return None
+    match = _CHROMIUM_FRAME_PARENS.search(frame) or _CHROMIUM_FRAME_BARE.search(frame)
+    if not match:
+        return None
+    return int(match.group(1))
+
+
+def _classify_profile_assertion(
+    case_id,
+    category,
+    stack_lines,
+    location=None,
+    outer_error_is_unknown_removal=False,
+):
     """Map a known profile failure's stack/location frame to a closed safe ASCII assertion ID."""
     if case_id not in _PROFILE_TARGET_ASSERTION_CASES or category not in ("assertion_failure", "runtime_error"):
         return "unclassified"
@@ -262,9 +288,29 @@ def _classify_profile_assertion(case_id, category, stack_lines, location=None):
                     mapped = _PROFILE_PROMISE_ALL_ASSERTION_IDS.get((case_id, line_no, prev_promise_all))
                     if mapped is not None:
                         return mapped
-                return _PROFILE_ASSERTION_IDS.get((case_id, line_no), "unclassified")
+                mapped = _PROFILE_ASSERTION_IDS.get((case_id, line_no), "unclassified")
+                if (
+                    case_id == "cleanup_waits_for_inherited_pipe_drain"
+                    and category == "assertion_failure"
+                    and mapped == "cleanup_drain_no_error"
+                    and outer_error_is_unknown_removal
+                    and any(
+                        isinstance(f, str)
+                        and (m := _CHROMIUM_REMOVE_PROFILE_FRAME.search(f)) is not None
+                        and int(m.group(1)) == _CHROMIUM_REMOVE_PROFILE_LINE
+                        for f in stack_lines
+                    )
+                ):
+                    return "cleanup_drain_trace_drained"
+                return mapped
             promise_match = _PROMISE_ALL_INDEX.match(frame) if isinstance(frame, str) else None
             prev_promise_all = int(promise_match.group(1)) if promise_match else None
+        if (
+            case_id == "in_process_cdp_command_deadline"
+            and category == "runtime_error"
+            and any(_extract_chromium_frame_line(f) is not None for f in stack_lines)
+        ):
+            return "cdp_deadline_budgeted_run"
         return "unclassified"
     if location:
         line_no = _extract_profile_frame_line(location)
@@ -370,6 +416,9 @@ def _parse_profile_tap(stdout):
             stack_lines = ()
             current_stack = None
             stop_metadata = False
+            in_operand_fields = False
+            outer_error_is_unknown_removal = False
+            in_outer_error_block = False
             in_block_scalar = False
             closed = False
             while j < total:
@@ -378,11 +427,18 @@ def _parse_profile_tap(stdout):
                     if yline.strip() == "" or yline.startswith(block_indent):
                         if current_stack is not None and yline.startswith(block_indent):
                             current_stack.append(yline[len(block_indent):])
+                        if (
+                            in_outer_error_block
+                            and yline.startswith(block_indent)
+                            and _UNKNOWN_REMOVAL_ERROR_NEEDLE in yline[len(block_indent):]
+                        ):
+                            outer_error_is_unknown_removal = True
                         j += 1
                         continue
                     if current_stack is not None:
                         stack_lines = tuple(current_stack)
                         current_stack = None
+                    in_outer_error_block = False
                     in_block_scalar = False
                 if yline == prefix + "...":
                     closed = True
@@ -395,19 +451,39 @@ def _parse_profile_tap(stdout):
                     if not sep:
                         return None
                     val = rest.strip()
-                    if _TAP_BLOCK_SCALAR.match(val):
-                        in_block_scalar = True
-                        if key == "stack":
-                            current_stack = []
-                    elif key == "stack":
-                        scalar_stack = _unquote_tap_text(val)
-                        stack_lines = (scalar_stack,) if scalar_stack else ()
-                    if key in ("expected", "actual", "stack"):
+                    if key in ("expected", "actual"):
                         stop_metadata = True
-                    elif not stop_metadata and key in ("type", "failureType", "code", "name") and key not in fields:
-                        fields[key] = _unquote_tap_scalar(val)
-                    elif not stop_metadata and key == "location" and key not in fields:
-                        fields["location"] = _unquote_tap_text(val)
+                        in_operand_fields = True
+                        if _TAP_BLOCK_SCALAR.match(val):
+                            in_block_scalar = True
+                    elif key == "operator":
+                        stop_metadata = True
+                        in_operand_fields = False
+                        stack_lines = ()
+                        if _TAP_BLOCK_SCALAR.match(val):
+                            in_block_scalar = True
+                    elif key == "stack":
+                        stop_metadata = True
+                        if _TAP_BLOCK_SCALAR.match(val):
+                            in_block_scalar = True
+                            if not in_operand_fields:
+                                current_stack = []
+                        elif not in_operand_fields:
+                            scalar_stack = _unquote_tap_text(val)
+                            stack_lines = (scalar_stack,) if scalar_stack else ()
+                    else:
+                        if _TAP_BLOCK_SCALAR.match(val):
+                            in_block_scalar = True
+                            if not stop_metadata and key == "error":
+                                in_outer_error_block = True
+                        elif not stop_metadata and key == "error":
+                            err_text = _unquote_tap_text(val)
+                            if err_text and _UNKNOWN_REMOVAL_ERROR_NEEDLE in err_text:
+                                outer_error_is_unknown_removal = True
+                        elif not stop_metadata and key in ("type", "failureType", "code", "name") and key not in fields:
+                            fields[key] = _unquote_tap_scalar(val)
+                        elif not stop_metadata and key == "location" and key not in fields:
+                            fields["location"] = _unquote_tap_text(val)
                 j += 1
             if not closed:
                 return None
@@ -423,6 +499,7 @@ def _parse_profile_tap(stdout):
                 fields.get("name"),
                 stack_lines,
                 fields.get("location"),
+                outer_error_is_unknown_removal,
             ))
             i = j + 1
             continue
@@ -496,13 +573,19 @@ def _classify_profile_tap_failure(stdout, returncode):
 
     diagnostics = []
     seen = set()
-    for path, _node_type, _is_ok, failure_type, code, name, stack_lines, location in primaries:
+    for path, _node_type, _is_ok, failure_type, code, name, stack_lines, location, outer_error_is_unknown_removal in primaries:
         case_id = _PROFILE_SUBTEST_IDS.get(path)
         if case_id is None:
             triple = ("unclassified", "unclassified", "unclassified")
         else:
             category = _classify_tap_category(failure_type, code, name)
-            assertion_id = _classify_profile_assertion(case_id, category, stack_lines, location)
+            assertion_id = _classify_profile_assertion(
+                case_id,
+                category,
+                stack_lines,
+                location,
+                outer_error_is_unknown_removal=outer_error_is_unknown_removal,
+            )
             triple = (case_id, category, assertion_id)
         if triple not in seen:
             seen.add(triple)
@@ -848,6 +931,19 @@ class ProfileFailureDiagnosticClassification(unittest.TestCase):
                 if mapped_case == case_id:
                     self.assertIn(promise_line, test_range)
                     self.assertIn("await Promise.all([", lines[promise_line - 1])
+
+        chromium_lines = (fixtures.WEB / "src" / "a11y.chromium.mjs").read_text(encoding="utf-8").splitlines()
+        rp_starts = [idx for idx, text in enumerate(chromium_lines, 1) if "async function removeProfile(" in text]
+        self.assertEqual(len(rp_starts), 1)
+        rp_start = rp_starts[0]
+        rp_end = next(
+            end for end in range(rp_start + 1, len(chromium_lines) + 1) if chromium_lines[end - 1] == "}"
+        )
+        self.assertIn(_CHROMIUM_REMOVE_PROFILE_LINE, range(rp_start, rp_end + 1))
+        self.assertIn(
+            "Chromium profile removal failed (${code}).",
+            chromium_lines[_CHROMIUM_REMOVE_PROFILE_LINE - 1],
+        )
 
     def test_maps_every_target_case_assertion_from_file_url_relative_and_multiframe_stacks(self):
         case_to_path = {case_id: path for path, case_id in _PROFILE_SUBTEST_IDS.items()}
