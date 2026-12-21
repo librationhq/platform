@@ -3630,4 +3630,98 @@ describe('Appeals.tsx (issues 3671, 563, 3731) — outcome-switch geometry stabi
       spy.mockRestore()
     }
   })
+
+  it('[R10 P1-1] never preventDefaults touch pointerdown on adjacent interactive controls (<select>/<input>/<a>) within 12px of Confirm during settle', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.endsWith('/api/console/appeals')) return json({ appeals: [anchoredAppeal()] })
+      return json({ appeal_id: APPEAL_1, outcome: 'covered', answered_by: SEAT.handle })
+    })
+
+    render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    const row = await screen.findByRole('article')
+    vi.useFakeTimers({ now: NOW })
+    const outcomeSelect = within(row).getByRole('combobox') as HTMLSelectElement
+    fireEvent.change(outcomeSelect, { target: { value: 'covered' } })
+    fireEvent.change(within(row).getByLabelText(/Why this answer/i), { target: { value: 'Adjacent control check.' } })
+    const holdBtn = within(row).getByRole('button', { name: /Hold to record this answer/ })
+
+    fireEvent.click(holdBtn, { clientX: 215, clientY: 739 })
+    const step = screen.getByRole('group', { name: /Confirm:/ })
+    const confirmBtn = within(step).getByRole('button', { name: /Confirm:/ }) as HTMLButtonElement
+    vi.spyOn(confirmBtn, 'getBoundingClientRect').mockReturnValue({
+      x: 160, y: 734, left: 160, top: 734, right: 360, bottom: 778, width: 200, height: 44, toJSON: () => ({}),
+    } as DOMRect)
+
+    // During 450ms settle: touch on <select> 6px below Confirm (y=784) MUST NOT be preventDefaulted!
+    const pdSelect = new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, clientX: 215, clientY: 784 })
+    Object.defineProperty(pdSelect, 'pointerId', { value: 1 })
+    Object.defineProperty(pdSelect, 'pointerType', { value: 'touch' })
+    Object.defineProperty(pdSelect, 'isPrimary', { value: true })
+    act(() => { outcomeSelect.dispatchEvent(pdSelect) })
+    expect(pdSelect.defaultPrevented).toBe(false)
+  })
+
+  it('[R10 P1-2] off-button touch grazing whitespace 6px left of Confirm outside Rect A after resize does NOT wipe reflowStaleAimRef / cancelPrevRectsRef', async () => {
+    const posts: Array<{ url: string; body: unknown }> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST') {
+        posts.push({ url, body: JSON.parse(String(init.body)) })
+        return json({ appeal_id: APPEAL_1, outcome: 'covered', answered_by: SEAT.handle })
+      }
+      return json({ appeals: [anchoredAppeal()] })
+    })
+
+    render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    const row = await screen.findByRole('article')
+    vi.useFakeTimers({ now: NOW })
+    fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'covered' } })
+    fireEvent.change(within(row).getByLabelText(/Why this answer/i), { target: { value: 'Whitespace graze check.' } })
+    const holdBtn = within(row).getByRole('button', { name: /Hold to record this answer/ })
+
+    fireEvent.keyDown(holdBtn, { key: 'Enter' })
+    const step = screen.getByRole('group', { name: /Confirm:/ })
+    const confirmBtn = within(step).getByRole('button', { name: /Confirm:/ }) as HTMLButtonElement
+    const cancelBtn = within(step).getByRole('button', { name: 'Cancel' }) as HTMLButtonElement
+
+    // Pre-resize Cancel Rect A: x 309..401, y 650..694
+    let cancelRect: DOMRect = {
+      x: 309, y: 650, left: 309, top: 650, right: 401, bottom: 694, width: 92, height: 44, toJSON: () => ({}),
+    } as DOMRect
+    vi.spyOn(cancelBtn, 'getBoundingClientRect').mockImplementation(() => cancelRect)
+    vi.spyOn(confirmBtn, 'getBoundingClientRect').mockReturnValue({
+      x: 200, y: 650, left: 200, top: 650, right: 410, bottom: 694, width: 210, height: 44, toJSON: () => ({}),
+    } as DOMRect)
+    cancelBtn.focus()
+
+    // Resize moves Cancel out of Rect A (x 309..401, y 650..694)
+    cancelRect = {
+      x: 160, y: 720, left: 160, top: 720, right: 252, bottom: 764, width: 92, height: 44, toJSON: () => ({}),
+    } as DOMRect
+    act(() => { window.dispatchEvent(new Event('resize')) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(600) })
+
+    // Touch grazes empty .confirmstep whitespace 6px left of Confirm (x=194, y=670, outside Rect A):
+    // MUST NOT wipe reflowStaleAimRef or cancelPrevRectsRef!
+    const graze = new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, clientX: 194, clientY: 670 })
+    Object.defineProperty(graze, 'pointerId', { value: 1 })
+    Object.defineProperty(graze, 'pointerType', { value: 'touch' })
+    Object.defineProperty(graze, 'isPrimary', { value: true })
+    act(() => { step.dispatchEvent(graze) })
+
+    // Subsequent touch on Confirm inside pre-resize Cancel Rect A (350, 670) MUST STILL be blocked!
+    fireEvent.pointerDown(confirmBtn, { button: 0, pointerId: 2, pointerType: 'touch', isPrimary: true, clientX: 350, clientY: 670 })
+    fireEvent.pointerUp(confirmBtn, { pointerId: 2, pointerType: 'touch', isPrimary: true, clientX: 350, clientY: 670 })
+    fireEvent.click(confirmBtn, { clientX: 350, clientY: 670 })
+    expect(posts).toHaveLength(0)
+  })
 })

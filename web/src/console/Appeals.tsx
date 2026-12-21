@@ -522,7 +522,6 @@ function HoldToSign({
   const lastMousePointRef = useRef<ScreenPoint | null>(null)
   const reflowAnchorPointRef = useRef<ScreenPoint | null>(null)
   const cancelLastRectRef = useRef<ViewportRect | null>(null)
-  const confirmLastRectRef = useRef<ViewportRect | null>(null)
   const lastResizeBurstAtRef = useRef<number | null>(null)
   const lastReflowSourceRef = useRef<'resize' | 'scroll' | null>(null)
   const cancelPrevRectsRef = useRef<ViewportRect[]>([])
@@ -883,7 +882,6 @@ function HoldToSign({
     if (!confirming) return
     stepRef.current?.focus()
     cancelLastRectRef.current = readRect(cancelBtnRef.current)
-    confirmLastRectRef.current = readRect(confirmBtnRef.current)
     lastResizeBurstAtRef.current = null
     lastReflowSourceRef.current = null
     const armSettle = () => {
@@ -892,12 +890,10 @@ function HoldToSign({
     const armReflow = (source: 'resize' | 'scroll' = 'resize') => {
       armSettle()
       const freshCancel = readRect(cancelBtnRef.current)
-      const freshConfirm = readRect(confirmBtnRef.current)
       const prevCancel = cancelLastRectRef.current
       if (freshCancel !== null) {
         if (prevCancel === null || sameRect(prevCancel, freshCancel)) {
           cancelLastRectRef.current = freshCancel
-          if (freshConfirm) confirmLastRectRef.current = freshConfirm
           return
         }
       }
@@ -915,7 +911,6 @@ function HoldToSign({
         lastReflowSourceRef.current = source
       }
       if (freshCancel) cancelLastRectRef.current = freshCancel
-      if (freshConfirm) confirmLastRectRef.current = freshConfirm
     }
     const onResize = () => armReflow('resize')
     const onScroll = () => {
@@ -927,8 +922,6 @@ function HoldToSign({
         lastReflowSourceRef.current = null
         const freshCancel = readRect(cancelBtnRef.current)
         if (freshCancel) cancelLastRectRef.current = freshCancel
-        const freshConfirm = readRect(confirmBtnRef.current)
-        if (freshConfirm) confirmLastRectRef.current = freshConfirm
       }
     }
     const noteNonTouchMove = (pt: ScreenPoint) => {
@@ -981,15 +974,17 @@ function HoldToSign({
       if (ev.pointerType !== 'touch' || !hasPointCoords(ev)) return
       const btn = confirmBtnRef.current
       if (!btn || btn.disabled) return
-      if (ev.target instanceof Node) {
-        if (btn.contains(ev.target)) return
-        if (cancelBtnRef.current && cancelBtnRef.current.contains(ev.target)) return
+      const targetEl = ev.target instanceof Element
+        ? ev.target
+        : (ev.target instanceof Node ? ev.target.parentElement : null)
+      if (targetEl && targetEl.closest('button, a, input, select, textarea, [role="button"]') !== null) {
+        return
       }
       const r = readRect(btn)
       if (!r) return
       const pt: ScreenPoint = { x: ev.clientX, y: ev.clientY }
       if (!isPointInRect(pt, r, TOUCH_FUZZ_PX)) return
-      const blocked = shouldBlockConfirmPointer(ev, 'touch')
+      const blocked = shouldBlockConfirmPointer(ev, 'touch', false)
       if (blocked) {
         ev.preventDefault()
         consumeBlockedConfirmPointer()
@@ -1285,7 +1280,6 @@ function HoldToSign({
     reflowStaleAimRef.current = false
     reflowAnchorPointRef.current = null
     cancelLastRectRef.current = null
-    confirmLastRectRef.current = null
     lastResizeBurstAtRef.current = null
     lastReflowSourceRef.current = null
     cancelPrevRectsRef.current = []
@@ -1306,7 +1300,6 @@ function HoldToSign({
     reflowStaleAimRef.current = false
     reflowAnchorPointRef.current = null
     cancelLastRectRef.current = null
-    confirmLastRectRef.current = null
     lastResizeBurstAtRef.current = null
     lastReflowSourceRef.current = null
     cancelPrevRectsRef.current = []
@@ -1320,6 +1313,7 @@ function HoldToSign({
   function shouldBlockConfirmPointer(
     ev: { clientX?: number; clientY?: number; pointerType?: string },
     pointerTypeOverride?: string,
+    mutate = true,
   ): boolean {
     if (Date.now() < confirmReadyAtRef.current) return true
     const hasCoords = hasPointCoords(ev)
@@ -1345,11 +1339,13 @@ function HoldToSign({
     }
     if (reflowStaleAimRef.current) {
       if (pType === 'touch' && hasCoords && cancelPrevRectsRef.current.length > 0) {
-        reflowStaleAimRef.current = false
-        reflowAnchorPointRef.current = null
-        cancelPrevRectsRef.current = []
-        lastResizeBurstAtRef.current = null
-        lastReflowSourceRef.current = null
+        if (mutate) {
+          reflowStaleAimRef.current = false
+          reflowAnchorPointRef.current = null
+          cancelPrevRectsRef.current = []
+          lastResizeBurstAtRef.current = null
+          lastReflowSourceRef.current = null
+        }
         return false
       }
       return true
@@ -1602,14 +1598,10 @@ function HoldToSign({
             onFocus={() => {
               const r = readRect(cancelBtnRef.current)
               if (r) cancelLastRectRef.current = r
-              const cr = readRect(confirmBtnRef.current)
-              if (cr) confirmLastRectRef.current = cr
             }}
             onPointerEnter={() => {
               const r = readRect(cancelBtnRef.current)
               if (r) cancelLastRectRef.current = r
-              const cr = readRect(confirmBtnRef.current)
-              if (cr) confirmLastRectRef.current = cr
             }}
             onClick={() => { if (!sendingRef.current && !inFlightRef.current) close(true) }}
           >
