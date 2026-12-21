@@ -382,6 +382,12 @@ function screenCallsInner(text) {
 
   let nextSymId = 1
   let nextScopeId = 1
+  let nextObjId = 1
+  function objIdOf(v) {
+    if (!v._objId) v._objId = nextObjId++
+    return v._objId
+  }
+  let mutEpoch = 0
   const sigIntern = new Map()
   let nextSigId = 1
 
@@ -650,8 +656,10 @@ function screenCallsInner(text) {
     const frame = undoStack.pop()
     if (!frame || frame.size === 0) return
     const parentFrame = undoStack.length > 0 ? undoStack[undoStack.length - 1] : null
+    let anyChanged = false
     for (const [s, scopeMap] of frame) {
       if (enclosingScope && !isAncestorOrSame(enclosingScope, s)) continue
+      anyChanged = true
       if (merge) {
         for (const [name, entry] of scopeMap) {
           const cur = s.bindings.get(name)
@@ -680,6 +688,7 @@ function screenCallsInner(text) {
         invalidateScope(s)
       }
     }
+    if (anyChanged) mutEpoch++
   }
 
   class Scope {
@@ -694,7 +703,9 @@ function screenCallsInner(text) {
       this._origBindings = parent === null ? new Map() : null
     }
     declare(name, vs) {
+      const existed = this.bindings.has(name)
       this.bindings.set(name, vs ? new Map(vs) : new Map())
+      if (existed) mutEpoch++
       if (this.parent || (this.mutableNames && this.mutableNames.has(name))) {
         invalidateScope(this)
       }
@@ -715,6 +726,7 @@ function screenCallsInner(text) {
             if (prev) s._origBindings.set(name, new Map(prev))
           }
           s.bindings.set(name, vs ? new Map(vs) : new Map())
+          mutEpoch++
           invalidateScope(s)
           return
         }
@@ -724,6 +736,7 @@ function screenCallsInner(text) {
 
   function captureMutables(scope) {
     const snaps = []
+    snaps._epoch = mutEpoch
     for (let s = scope; s; s = s.parent) {
       const copy = new Map()
       if (s.parent) {
@@ -740,6 +753,7 @@ function screenCallsInner(text) {
   }
 
   function restoreMutables(snaps) {
+    if (snaps._epoch === mutEpoch) return
     for (const [s, copy] of snaps) {
       if (s.parent) {
         s.bindings.clear()
@@ -754,6 +768,7 @@ function screenCallsInner(text) {
         invalidateScope(s)
       }
     }
+    mutEpoch++
   }
 
   function restoreIfChanged(savedSnaps, scope) {
@@ -764,6 +779,7 @@ function screenCallsInner(text) {
 
   function mergeBranchMutables(branchSnaps) {
     if (!branchSnaps.length) return
+    if (branchSnaps.every(sn => sn._epoch === mutEpoch)) return
     const first = branchSnaps[0]
     for (let idx = 0; idx < first.length; idx++) {
       const s = first[idx][0]
@@ -799,6 +815,7 @@ function screenCallsInner(text) {
         invalidateScope(s)
       }
     }
+    mutEpoch++
   }
 
   function unwrap(node) {
@@ -1220,9 +1237,25 @@ function screenCallsInner(text) {
   const hrefFetchSummary = new Map()    // skey -> Set<method>
   const hrefLinkSummary = new Map()     // skey -> boolean
   const incomingHelperProps = new Map() // fnNode -> Map<propName, ValSet>
+  const alwaysCarriedIncomingProps = new Map() // fnNode -> Set<propName>
   const exportedFns = new Set()
   const calledJsxTargets = new Set()
   let summaryChanged = false
+  let roundTruncScopeSlots = new Map() // targetMap -> Map<baseKey, Map<scopeId, slot>>
+
+  function recordCarriedIncomingProps(fnNode, carriedSet) {
+    if (!alwaysCarriedIncomingProps.has(fnNode)) {
+      alwaysCarriedIncomingProps.set(fnNode, new Set(carriedSet))
+      return
+    }
+    const cur = alwaysCarriedIncomingProps.get(fnNode)
+    for (const k of [...cur]) {
+      if (!carriedSet.has(k)) {
+        cur.delete(k)
+        summaryChanged = true
+      }
+    }
+  }
 
   function addMethodsToMap(map, key, methods) {
     if (!methods || methods.size === 0) return
@@ -1239,10 +1272,33 @@ function screenCallsInner(text) {
     }
   }
 
-  function stableValKey(v) {
+  function stableValKey(v, targetMap = null) {
     if (v && v.kind === 'fn') {
-      const es = v.defScope ? envSig(v.defScope) : ''
-      return es ? ('fn:' + idOf(v.node) + ':' + es) : ('fn:' + idOf(v.node))
+      const trunc = { truncated: false }
+      const es = v.defScope ? envSig(v.defScope, new Set(), 0, null, null, trunc) : ''
+      const base = es ? ('fn:' + idOf(v.node) + ':' + es) : ('fn:' + idOf(v.node))
+      if (trunc.truncated && v.defScope) {
+        if (targetMap) {
+          let byBase = roundTruncScopeSlots.get(targetMap)
+          if (!byBase) {
+            byBase = new Map()
+            roundTruncScopeSlots.set(targetMap, byBase)
+          }
+          let byScope = byBase.get(base)
+          if (!byScope) {
+            byScope = new Map()
+            byBase.set(base, byScope)
+          }
+          let slot = byScope.get(v.defScope._id)
+          if (slot === undefined) {
+            slot = byScope.size < 16 ? byScope.size : 15
+            byScope.set(v.defScope._id, slot)
+          }
+          return base + ':t' + slot
+        }
+        return base + ':s' + v.defScope._id
+      }
+      return base
     }
     return valKey(v)
   }
@@ -1259,7 +1315,7 @@ function screenCallsInner(text) {
         if (vs) {
           overlay.bindings.set(
             name,
-            depth < 5 ? snapshotValSetForIncoming(vs, depth + 1, clonedScopes) : new Map(vs),
+            depth < 12 ? snapshotValSetForIncoming(vs, depth + 1, clonedScopes) : new Map(vs),
           )
         }
       }
@@ -1272,14 +1328,14 @@ function screenCallsInner(text) {
     for (const [k, vs] of scope.bindings) {
       clone.bindings.set(
         k,
-        depth < 5 ? snapshotValSetForIncoming(vs, depth + 1, clonedScopes) : new Map(vs),
+        depth < 12 ? snapshotValSetForIncoming(vs, depth + 1, clonedScopes) : new Map(vs),
       )
     }
     return clone
   }
 
   function snapshotValForIncoming(v, depth = 0, clonedScopes = new Map()) {
-    if (!v || depth > 5) return v
+    if (!v || depth > 12) return v
     if (v.kind === 'fn' && v.defScope) {
       const snap = snapshotScopeChain(v.defScope, depth, clonedScopes)
       return snap === v.defScope ? v : { kind: 'fn', node: v.node, defScope: snap }
@@ -1310,10 +1366,14 @@ function screenCallsInner(text) {
   }
 
   function mergeValIntoMap(vs, val, depth = 0) {
-    const k = stableValKey(val)
+    const k = stableValKey(val, vs)
     if (!vs.has(k)) {
       vs.set(k, snapshotValForIncoming(val, depth, new Map()))
       summaryChanged = true
+      return
+    }
+    if (val.kind === 'fn' && k.includes(':t')) {
+      vs.set(k, snapshotValForIncoming(val, depth, new Map()))
       return
     }
     if (val.kind === 'obj' && depth < 5) {
@@ -1352,8 +1412,73 @@ function screenCallsInner(text) {
   const inProgressProp = new Set()
   const inProgressTruncPos = new Set()
   const inProgressTruncProp = new Set()
+  const truncPosActiveCount = new Map()
+  const truncPropActiveCount = new Map()
+  const truncPosMemo = new Map()
+  const truncPropMemo = new Map()
+  let truncMemoEpoch = -1
+  let truncCycleHit = false
   let roundAnalyzedPos = new Set()
   let roundAnalyzedProp = new Set()
+
+  function syncTruncMemoEpoch() {
+    if (truncMemoEpoch !== mutEpoch) {
+      truncPosMemo.clear()
+      truncPropMemo.clear()
+      truncMemoEpoch = mutEpoch
+    }
+  }
+
+  function truncValIdSig(vs) {
+    if (!vs || vs.size === 0) return ''
+    const parts = []
+    for (const v of vs.values()) {
+      if (v.kind === 'fetch') parts.push('F')
+      else if (v.kind === 'read') parts.push('R')
+      else if (v.kind === 'str') parts.push('S:' + v.text)
+      else if (v.kind === 'undef') parts.push('U')
+      else if (v.kind === 'falsy') parts.push('Z')
+      else if (v.kind === 'opaque') parts.push('Q')
+      else if (v.kind === 'fn') {
+        parts.push('fn:' + idOf(v.node) + '@' + (v.defScope ? v.defScope._id : 0))
+      } else if (v.kind === 'obj') {
+        parts.push('obj:' + objIdOf(v))
+      } else if (v.kind === 'propsObj') {
+        parts.push('po:' + v.id)
+      }
+    }
+    parts.sort()
+    return parts.join(',')
+  }
+
+  function truncExtraArgsIdKey(fnNode, extraArgs) {
+    if (!extraArgs || !fnNode.parameters || fnNode.parameters.length <= 1) return ''
+    const parts = []
+    for (let i = 1; i < fnNode.parameters.length; i++) {
+      const p = fnNode.parameters[i]
+      const passed = extraArgs.passedIndices.has(i)
+      const av = i < extraArgs.argVals.length ? extraArgs.argVals[i] : EMPTY
+      const sig = truncValIdSig(av)
+      if (p.initializer) {
+        if (passed) parts.push('!' + i + (sig ? '=' + sig : ''))
+        else if (sig) parts.push(i + '+=' + sig)
+      } else if (sig) {
+        parts.push(i + '=' + sig)
+      }
+    }
+    return parts.join(';')
+  }
+
+  function truncHelperIdKey(helperMap) {
+    if (!helperMap || helperMap.size === 0) return ''
+    const keys = [...helperMap.keys()].sort()
+    const parts = []
+    for (const k of keys) {
+      const sig = truncValIdSig(helperMap.get(k))
+      if (sig) parts.push(k + '=' + sig)
+    }
+    return parts.join(';')
+  }
 
   function posKey(fnNode, defScope, extraSig = '', truncFlag = null) {
     const es = defScope ? envSig(defScope, new Set(), 0, null, null, truncFlag) : ''
@@ -1432,20 +1557,34 @@ function screenCallsInner(text) {
     const esig = extraArgsSig(fnNode, extraArgs, trunc)
     const pkey = posKey(fnNode, defScope, esig, trunc)
     const isTrunc = trunc.truncated
-    const tkey = isTrunc ? (idOf(fnNode) + ':' + (defScope ? defScope._id : 0)) : ''
+    let tkey = ''
+    let prevCycleHit = false
+    let prevActCnt = 0
     if (!isTrunc) {
       if (inProgressPos.has(pkey) || roundAnalyzedPos.has(pkey)) {
         return posSummary.get(pkey) || new Set()
       }
       roundAnalyzedPos.add(pkey)
     } else {
-      if (inProgressTruncPos.has(tkey) || inProgressTruncPos.size >= 24) {
+      syncTruncMemoEpoch()
+      const te = extraArgs ? truncExtraArgsIdKey(fnNode, extraArgs) : ''
+      tkey = idOf(fnNode) + ':' + (defScope ? defScope._id : 0) + (te ? '|' + te : '')
+      if (truncPosMemo.has(tkey)) return truncPosMemo.get(tkey)
+      prevActCnt = truncPosActiveCount.get(fnNode) || 0
+      if (inProgressTruncPos.has(tkey) || prevActCnt >= 3 || inProgressTruncPos.size >= 32) {
+        truncCycleHit = true
         return new Set()
       }
+      prevCycleHit = truncCycleHit
+      truncCycleHit = false
     }
+    const startEpoch = mutEpoch
     pushUndoFrame()
     if (!isTrunc) inProgressPos.add(pkey)
-    else inProgressTruncPos.add(tkey)
+    else {
+      inProgressTruncPos.add(tkey)
+      truncPosActiveCount.set(fnNode, prevActCnt + 1)
+    }
     let localFound = null
     try {
       const symId = nextSymId++
@@ -1489,8 +1628,19 @@ function screenCallsInner(text) {
       if (!isTrunc) addMethodsToMap(posSummary, pkey, ctx.foundMethods)
     } finally {
       popUndoFrame(defScope, false)
-      if (!isTrunc) inProgressPos.delete(pkey)
-      else inProgressTruncPos.delete(tkey)
+      if (!isTrunc) {
+        inProgressPos.delete(pkey)
+      } else {
+        inProgressTruncPos.delete(tkey)
+        if (prevActCnt === 0) truncPosActiveCount.delete(fnNode)
+        else truncPosActiveCount.set(fnNode, prevActCnt)
+        const hadCycle = truncCycleHit
+        truncCycleHit = prevCycleHit || hadCycle
+        if (!hadCycle && localFound && mutEpoch === startEpoch) {
+          syncTruncMemoEpoch()
+          truncPosMemo.set(tkey, localFound)
+        }
+      }
     }
     return isTrunc ? (localFound || new Set()) : (posSummary.get(pkey) || new Set())
   }
@@ -1537,9 +1687,9 @@ function screenCallsInner(text) {
       + (esig ? '|' + esig : '')
     const rkey = skey + ':' + propName
     const isTrunc = trunc.truncated
-    const tkey = isTrunc
-      ? (idOf(fnNode) + ':' + (defScope ? defScope._id : 0) + ':' + propName)
-      : ''
+    let tkey = ''
+    let prevCycleHit = false
+    let prevActCnt = 0
     const cachedResult = () => ({
       methods: (propName === 'url' ? urlPropSummary.get(skey) : hrefFetchSummary.get(skey)) || new Set(),
       foundHrefLink: propName === 'href' ? !!hrefLinkSummary.get(skey) : false,
@@ -1548,11 +1698,29 @@ function screenCallsInner(text) {
       if (inProgressProp.has(rkey) || roundAnalyzedProp.has(rkey)) return cachedResult()
       roundAnalyzedProp.add(rkey)
     } else {
-      if (inProgressTruncProp.has(tkey) || inProgressTruncProp.size >= 24) return emptyRes
+      syncTruncMemoEpoch()
+      const th = truncHelperIdKey(callHelperMap)
+      const te = extraArgs ? truncExtraArgsIdKey(fnNode, extraArgs) : ''
+      tkey = idOf(fnNode) + ':' + (defScope ? defScope._id : 0) + ':' + propName
+        + '|' + th
+        + (ovParts.length ? '|' + ovParts.join(',') : '')
+        + (te ? '|' + te : '')
+      if (truncPropMemo.has(tkey)) return truncPropMemo.get(tkey)
+      prevActCnt = truncPropActiveCount.get(fnNode) || 0
+      if (inProgressTruncProp.has(tkey) || prevActCnt >= 3 || inProgressTruncProp.size >= 32) {
+        truncCycleHit = true
+        return emptyRes
+      }
+      prevCycleHit = truncCycleHit
+      truncCycleHit = false
     }
+    const startEpoch = mutEpoch
     pushUndoFrame()
     if (!isTrunc) inProgressProp.add(rkey)
-    else inProgressTruncProp.add(tkey)
+    else {
+      inProgressTruncProp.add(tkey)
+      truncPropActiveCount.set(fnNode, prevActCnt + 1)
+    }
     let localRes = emptyRes
     try {
       const symId = nextSymId++
@@ -1751,8 +1919,19 @@ function screenCallsInner(text) {
       }
     } finally {
       popUndoFrame(defScope, false)
-      if (!isTrunc) inProgressProp.delete(rkey)
-      else inProgressTruncProp.delete(tkey)
+      if (!isTrunc) {
+        inProgressProp.delete(rkey)
+      } else {
+        inProgressTruncProp.delete(tkey)
+        if (prevActCnt === 0) truncPropActiveCount.delete(fnNode)
+        else truncPropActiveCount.set(fnNode, prevActCnt)
+        const hadCycle = truncCycleHit
+        truncCycleHit = prevCycleHit || hadCycle
+        if (!hadCycle && mutEpoch === startEpoch) {
+          syncTruncMemoEpoch()
+          truncPropMemo.set(tkey, localRes)
+        }
+      }
     }
     return isTrunc ? localRes : cachedResult()
   }
@@ -1929,7 +2108,7 @@ function screenCallsInner(text) {
       for (const [k, pv] of v.props) {
         if (k === 'url' || k === 'href') continue
         for (const item of pv.values()) {
-          if (k === 'method' && isHttpMethodStr(item)) return true
+          if (isHttpMethodStr(item)) return true
           if (item.kind === 'obj' && isMethodOrInitVal(item, depth + 1)) return true
         }
       }
@@ -2035,11 +2214,16 @@ function screenCallsInner(text) {
     const runOne = (singleValSet, callHelperMap, passedProps, hasUnknownSpread) => {
       if (ctx.mode === 'discover') {
         calledJsxTargets.add(targetFn)
+        const carriedHere = new Set()
         if (callHelperMap && callHelperMap.size > 0) {
           for (const [attrName, vs] of callHelperMap) {
             const filtered = filterHelperVals(vs, true)
             for (const hv of filtered.values()) {
               addIncomingHelperProp(targetFn, attrName, hv)
+            }
+            if (passedProps.has(attrName) && !vs.has('undef')
+                && filtered.size > 0 && !filtered.has('undef')) {
+              carriedHere.add(attrName)
             }
           }
         }
@@ -2054,7 +2238,11 @@ function screenCallsInner(text) {
           for (const hv of filtered.values()) {
             addIncomingHelperProp(targetFn, dk, hv)
           }
+          if (!hasUnknownSpread && filtered.size > 0 && !filtered.has('undef')) {
+            carriedHere.add(dk)
+          }
         }
+        recordCarriedIncomingProps(targetFn, carriedHere)
       }
 
       const urlRes = ensurePropSummary(
@@ -2324,11 +2512,16 @@ function screenCallsInner(text) {
 
       if (ctx.mode === 'discover') {
         calledJsxTargets.add(targetFn)
+        const carriedHere = new Set()
         if (callHelperMap && callHelperMap.size > 0) {
           for (const [attrName, vs] of callHelperMap) {
             const filtered = filterHelperVals(vs, true)
             for (const hv of filtered.values()) {
               addIncomingHelperProp(targetFn, attrName, hv)
+            }
+            if (passedProps.has(attrName) && !vs.has('undef')
+                && filtered.size > 0 && !filtered.has('undef')) {
+              carriedHere.add(attrName)
             }
           }
         }
@@ -2341,7 +2534,11 @@ function screenCallsInner(text) {
           for (const hv of filtered.values()) {
             addIncomingHelperProp(targetFn, dk, hv)
           }
+          if (!hasUnknownSpread && filtered.size > 0 && !filtered.has('undef')) {
+            carriedHere.add(dk)
+          }
         }
+        recordCarriedIncomingProps(targetFn, carriedHere)
       }
 
       const urlRes = ensurePropSummary(targetFn, targetDefScope, 'url', callHelperMap, passedProps)
@@ -2626,7 +2823,7 @@ function screenCallsInner(text) {
           if (lv.size > 0 && [...lv.values()].every(v =>
               v.kind === 'obj' || v.kind === 'fn' || v.kind === 'fetch' || v.kind === 'read'
               || (v.kind === 'str' && (isNullishCoalesce || v.text.length > 0))
-              || (v.kind === 'tpl' && (isNullishCoalesce || v.template.length > 0)))) {
+              || (v.kind === 'tpl' && (isNullishCoalesce || v.template.replace(/\{\}/g, '').length > 0)))) {
             return lv
           }
           let out = union(withoutUndef(lv), rv)
@@ -2752,6 +2949,8 @@ function screenCallsInner(text) {
         const props = new Map()
         const spreadPropsObjs = []
         const optionalKeys = new Set()
+        const passedPropsSet = new Set()
+        let hasPassedProps = false
         let objHasUnknownSpread = false
         for (const p of node.properties) {
           if (ts.isPropertyAssignment(p)) {
@@ -2760,6 +2959,8 @@ function screenCallsInner(text) {
             if (k !== null) {
               props.set(k, pv)
               optionalKeys.delete(k)
+              if (pv.has('undef')) passedPropsSet.delete(k)
+              else passedPropsSet.add(k)
               for (const sp of spreadPropsObjs) sp.excluded.add(k)
             }
           } else if (ts.isShorthandPropertyAssignment(p)) {
@@ -2767,6 +2968,8 @@ function screenCallsInner(text) {
             const pv = evalExpr(p.name, scope, ctx)
             props.set(k, pv)
             optionalKeys.delete(k)
+            if (pv.has('undef')) passedPropsSet.delete(k)
+            else passedPropsSet.add(k)
             for (const sp of spreadPropsObjs) sp.excluded.add(k)
           } else if (ts.isMethodDeclaration(p)) {
             const k = propNameText(p.name, scope, ctx)
@@ -2774,6 +2977,7 @@ function screenCallsInner(text) {
             if (k !== null) {
               props.set(k, valOf({ kind: 'fn', node: p, defScope: scope }))
               optionalKeys.delete(k)
+              passedPropsSet.add(k)
               for (const sp of spreadPropsObjs) sp.excluded.add(k)
             }
           } else if (ts.isGetAccessorDeclaration(p) || ts.isSetAccessorDeclaration(p)) {
@@ -2782,11 +2986,37 @@ function screenCallsInner(text) {
             const sv = evalSpreadValSet(p.expression, scope, ctx)
             const items = [...sv.values()]
             const objs = items.filter(v => v.kind === 'obj')
-            const allObjs = objs.length > 0 && objs.length === sv.size
-              && objs.every(o => !o.hasUnknownSpread)
+            const allConcreteObjs = objs.length > 0 && objs.length === sv.size
+            const allObjs = allConcreteObjs && objs.every(o => !o.hasUnknownSpread)
             if (sv.size === 0 || items.some(v => v.kind === 'opaque' || v.kind === 'propsObj'
                 || (v.kind === 'obj' && v.hasUnknownSpread))) {
               objHasUnknownSpread = true
+            }
+            const commonPassed = new Set()
+            if (allConcreteObjs) {
+              if (objs[0].passedProps) {
+                for (const k of objs[0].passedProps) commonPassed.add(k)
+              } else {
+                for (const [k, pv] of objs[0].props) {
+                  if (!pv.has('undef') && !(objs[0].optionalKeys && objs[0].optionalKeys.has(k))) {
+                    commonPassed.add(k)
+                  }
+                }
+              }
+              for (let i = 1; i < objs.length; i++) {
+                const oi = objs[i]
+                for (const k of [...commonPassed]) {
+                  const ok = oi.passedProps
+                    ? oi.passedProps.has(k)
+                    : (oi.props.has(k) && !oi.props.get(k).has('undef')
+                       && !(oi.optionalKeys && oi.optionalKeys.has(k)))
+                  if (!ok) commonPassed.delete(k)
+                }
+              }
+              if (objs.some(o => o.passedProps)) {
+                hasPassedProps = true
+              }
+              for (const k of commonPassed) passedPropsSet.add(k)
             }
             const commonKeys = new Set()
             if (allObjs) {
@@ -2801,6 +3031,7 @@ function screenCallsInner(text) {
                   }
                 }
               }
+              for (const k of commonPassed) commonKeys.add(k)
               for (const k of commonKeys) {
                 props.delete(k)
                 optionalKeys.delete(k)
@@ -2835,6 +3066,7 @@ function screenCallsInner(text) {
         const objVal = { kind: 'obj', node, props, spreadPropsObjs }
         if (optionalKeys.size > 0) objVal.optionalKeys = optionalKeys
         if (objHasUnknownSpread) objVal.hasUnknownSpread = true
+        if (hasPassedProps) objVal.passedProps = passedPropsSet
         return valOf(objVal)
       }
       if (ts.isArrayLiteralExpression(node)) {
@@ -3160,10 +3392,15 @@ function screenCallsInner(text) {
       let propsMap = null
       const synthContainers = new Map()
       const param0 = fnNode.parameters && fnNode.parameters[0]
+      const alwaysCarried = alwaysCarriedIncomingProps.get(fnNode)
       if (inc && inc.size > 0) {
         propsMap = new Map()
         for (const [dk, vs] of inc) {
-          insertPropPath(propsMap, dk, rebindEvalDefaultSet(vs, fnNode, fnScope), param0, synthContainers)
+          let boundVs = rebindEvalDefaultSet(vs, fnNode, fnScope)
+          if (!alwaysCarried || !alwaysCarried.has(dk)) {
+            boundVs = union(boundVs, valOf({ kind: 'undef' }))
+          }
+          insertPropPath(propsMap, dk, boundVs, param0, synthContainers)
         }
       }
       if (useUncalledExportDefaults) {
@@ -4090,6 +4327,10 @@ function screenCallsInner(text) {
     summaryChanged = false
     roundAnalyzedPos = new Set()
     roundAnalyzedProp = new Set()
+    roundTruncScopeSlots = new Map()
+    truncPosMemo.clear()
+    truncPropMemo.clear()
+    truncMemoEpoch = mutEpoch
     const rootScope = makeRootScope()
     const discoverCtx = {
       mode: 'discover',
@@ -4126,6 +4367,10 @@ function screenCallsInner(text) {
 
   roundAnalyzedPos = new Set()
   roundAnalyzedProp = new Set()
+  roundTruncScopeSlots = new Map()
+  truncPosMemo.clear()
+  truncPropMemo.clear()
+  truncMemoEpoch = mutEpoch
   const emitScope = makeRootScope()
   const emitCtx = {
     mode: 'emit',

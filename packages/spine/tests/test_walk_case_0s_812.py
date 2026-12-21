@@ -4216,6 +4216,252 @@ class ScreenCallsUrlPropBindingTests(unittest.TestCase):
             ],
         )
 
+    def test_r13_p1_1_always_carried_incoming_props_omitted_fallback_and_no_fp(self):
+        source = """
+        function post(u: string) {
+          return fetch(u, { method: 'POST' })
+        }
+        function copyOnly(u: string) {
+          return navigator.clipboard.writeText(u)
+        }
+        function CardAct({ act }: { act?: (u: string) => void }) {
+          const run = act ?? post
+          return <button onClick={() => run('/api/r13-m3-mixed')}>Go</button>
+        }
+        function CardActOnlyCopy({ act }: { act?: (u: string) => void }) {
+          const run = act ?? post
+          return <button onClick={() => run('/api/r13-m3-only-copy-ignored')}>Go</button>
+        }
+        function CardMethod({ method }: { method?: string }) {
+          return <button onClick={() => fetch('/api/r13-m2-mixed', { method: method ?? 'POST' })}>M2</button>
+        }
+        function CardRawMethod({ method }: { method?: string }) {
+          return <button onClick={() => fetch('/api/r13-m4-mixed', { method })}>M4</button>
+        }
+        function CardDefaultMethod({ method = 'POST' }: { method?: string }) {
+          return <button onClick={() => fetch('/api/r13-def-method', { method })}>Def</button>
+        }
+        export function Screen() {
+          return (
+            <div>
+              <CardAct act={copyOnly} />
+              <CardAct />
+              <CardActOnlyCopy act={copyOnly} />
+              <CardMethod method="DELETE" />
+              <CardMethod />
+              <CardRawMethod method="DELETE" />
+              <CardRawMethod />
+              <CardDefaultMethod method="DELETE" />
+              <CardDefaultMethod />
+            </div>
+          )
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/r13-m3-mixed"),
+                ("DELETE", "/api/r13-m2-mixed"),
+                ("POST", "/api/r13-m2-mixed"),
+                ("DELETE", "/api/r13-m4-mixed"),
+                ("GET", "/api/r13-m4-mixed"),
+                ("DELETE", "/api/r13-def-method"),
+                ("POST", "/api/r13-def-method"),
+            ],
+        )
+
+    def test_r13_p1_2_or_does_not_short_circuit_pure_placeholder_template(self):
+        source = """
+        export function Screen({
+          maybeId,
+          customMethod,
+          id,
+        }: { maybeId: string; customMethod: string; id: string }) {
+          const url = `${maybeId}` || '/api/r13-tpl-or-fallback'
+          const method = `${customMethod}` || 'PUT'
+          const nonEmpty = `/api/r13-nonempty/${id}` || '/api/r13-dead-fallback-ignored'
+          return (
+            <div>
+              <button onClick={() => fetch(url, { method })}>A</button>
+              <button onClick={() => fetch(nonEmpty)}>B</button>
+            </div>
+          )
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("PUT", "/api/r13-tpl-or-fallback"),
+                ("GET", "/api/r13-nonempty/{}"),
+            ],
+        )
+
+    def test_r13_p1_3_object_literal_spread_propagates_rest_passed_props(self):
+        source = """
+        function post(u: string) {
+          return fetch(u, { method: 'POST' })
+        }
+        function noop() {}
+        function postAction({ url, act = post }: { url: string; act?: (u: string) => void }) {
+          return act(url)
+        }
+        function forward(props: { url: string; act?: () => void }) {
+          const { url, ...rest } = props
+          return postAction({ url, ...rest })
+        }
+        function Inner({ url, act = post }: { url: string; act?: (u: string) => void }) {
+          return <button onClick={() => act(url)}>In</button>
+        }
+        function ForwardJsx(props: { url: string; act?: () => void }) {
+          const { url, ...rest } = props
+          const merged = { url, ...rest }
+          return <Inner {...merged} />
+        }
+        export function Screen() {
+          forward({ url: '/api/r13-o4-fp-ignored', act: noop })
+          forward({ url: '/api/r13-o4-real' })
+          return (
+            <div>
+              <ForwardJsx url="/api/r13-o4b-fp-ignored" act={noop} />
+              <ForwardJsx url="/api/r13-o4b-real" />
+            </div>
+          )
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/r13-o4-real"),
+                ("POST", "/api/r13-o4b-real"),
+            ],
+        )
+
+    def test_r13_p1_4_trunc_memo_distinct_tkey_depth18_binary_dag_and_stable_val_key(self):
+        source = """
+        function post(u: string) {
+          return fetch(u, { method: 'POST' })
+        }
+        function copyOnly(u: string) {
+          return navigator.clipboard.writeText(u)
+        }
+        type DeepBox = { a: { b: { c: { d: { act: (u: string) => void } } } } }
+        function recObjRun(url: string, box: DeepBox, step: number, nextBox: DeepBox): unknown {
+          if (step > 0) return box.a.b.c.d.act(url)
+          box.a.b.c.d.act(url)
+          return recObjRun(url, nextBox, step + 1, nextBox)
+        }
+        function DeepCard({ act }: { act: (u: string) => void }) {
+          return <button onClick={() => act('/api/r13-t5-depth6-real')}>Go</button>
+        }
+        export function Screen() {
+          const boxCopy: DeepBox = { a: { b: { c: { d: { act: copyOnly } } } } }
+          const boxPost: DeepBox = { a: { b: { c: { d: { act: post } } } } }
+          const boxCopy2: DeepBox = { a: { b: { c: { d: { act: copyOnly } } } } }
+          recObjRun('/api/r13-t3-real', boxCopy, 0, boxPost)
+          recObjRun('/api/r13-t3-copy-ignored', boxCopy, 0, boxCopy2)
+
+          let mutMethod = 'POST'
+          let g0: any, g1: any, g2: any, g3: any, g4: any, g5: any
+          { const fn = (u: string) => fetch(u, { method: mutMethod }); g0 = (u: string) => fn(u) }
+          { const fn = g0; g1 = (u: string) => fn(u) }
+          { const fn = g1; g2 = (u: string) => fn(u) }
+          { const fn = g2; g3 = (u: string) => fn(u) }
+          { const fn = g3; g4 = (u: string) => fn(u) }
+          { const fn = g4; g5 = (u: string) => fn(u) }
+          g5('/api/r13-mut-post')
+          mutMethod = 'DELETE'
+          g5('/api/r13-mut-del')
+
+          let base: any = copyOnly
+          for (let i = 0; i < 2; i++) {
+            let f0: any, f1: any, f2: any, f3: any, f4: any, f5: any, f6: any
+            { const a = base; f0 = (u: string) => a(u) }
+            { const a = f0; f1 = (u: string) => a(u) }
+            { const a = f1; f2 = (u: string) => a(u) }
+            { const a = f2; f3 = (u: string) => a(u) }
+            { const a = f3; f4 = (u: string) => a(u) }
+            { const a = f4; f5 = (u: string) => a(u) }
+            { const a = f5; f6 = (u: string) => a(u) }
+            f0 = null; f1 = null; f2 = null; f3 = null; f4 = null; f5 = null
+            base = null
+            void (<DeepCard act={f6} />)
+            base = post
+          }
+
+          return null
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/r13-t5-depth6-real"),
+                ("POST", "/api/r13-t3-real"),
+                ("POST", "/api/r13-mut-post"),
+                ("DELETE", "/api/r13-mut-del"),
+            ],
+        )
+
+        # Depth-18 binary calling DAG must stay well under 150ms (was ~9.7s without truncMemo)
+        dag_lines = [
+            "async function post(u: string) { return fetch(u, { method: 'POST' }) }",
+            "export function BinDag18() {",
+        ]
+        for lvl in range(18):
+            dag_lines.append(f"  let f_{lvl}_0: any, f_{lvl}_1: any")
+            if lvl == 0:
+                dag_lines.append("  { const v = post; f_0_0 = (u: string) => v(u) }")
+                dag_lines.append("  { const v = post; f_0_1 = (u: string) => v(u) }")
+            else:
+                dag_lines.append(
+                    f"  {{ const a = f_{lvl - 1}_0; const b = f_{lvl - 1}_1; "
+                    f"f_{lvl}_0 = (u: string) => {{ a(u); b(u) }} }}"
+                )
+                dag_lines.append(
+                    f"  {{ const a = f_{lvl - 1}_0; const b = f_{lvl - 1}_1; "
+                    f"f_{lvl}_1 = (u: string) => {{ a(u); b(u) }} }}"
+                )
+        dag_lines.append(
+            "  return <button onClick={() => f_17_0('/api/r13-bin-dag-18')}>Go</button>"
+        )
+        dag_lines.append("}")
+        dag_src = "\n".join(dag_lines)
+        case.screen_calls("fetch('/api/prime')")
+        t0 = time.monotonic()
+        dag_calls = case.screen_calls(dag_src)
+        elapsed = time.monotonic() - t0
+        self.assertEqual(dag_calls, [("POST", "/api/r13-bin-dag-18")])
+        self.assertLess(
+            elapsed, 0.15,
+            f"depth-18 binary calling DAG took {elapsed:.3f}s (expected < 0.15s)",
+        )
+
+    def test_r13_p2_1_nested_http_method_arbitrary_prop_name(self):
+        source = """
+        async function postAction({
+          target: { url, verb },
+        }: { target: { url: string; verb?: string } }) {
+          return fetch(url, { method: verb })
+        }
+        async function postHardcoded({
+          target: { url, label },
+        }: { target: { url: string; label?: string } }) {
+          void label
+          return fetch(url, { method: 'POST' })
+        }
+        export function Screen() {
+          postAction({ target: { url: '/api/nested-verb-delete', verb: 'DELETE' } })
+          postHardcoded({ target: { url: '/api/nested-label-post', label: 'DELETE' } })
+          return null
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("DELETE", "/api/nested-verb-delete"),
+                ("POST", "/api/nested-label-post"),
+            ],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
