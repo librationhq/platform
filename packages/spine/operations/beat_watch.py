@@ -71,6 +71,10 @@ import os
 from pathlib import Path
 import re
 import signal
+try:
+    import _signal as _c_signal
+except ImportError:  # pragma: no cover
+    _c_signal = None
 import sqlite3
 import stat
 import sys
@@ -432,31 +436,67 @@ def _defer_sigint():
     has_sigmask = bool(to_block and hasattr(signal, 'pthread_sigmask'))
     before_mask = signal.pthread_sigmask(signal.SIG_BLOCK, set()) if has_sigmask else set()
     to_unblock = (to_block - before_mask) if has_sigmask else set()
+    c_to_unblock = {int(s) for s in to_unblock}
+    c_pthread_sigmask = getattr(_c_signal, 'pthread_sigmask', None) if has_sigmask else None
     installed = []
+    unblocked = False
 
     def _cleanup():
-        drain_set = to_unblock & set(installed)
+        nonlocal unblocked
+        if _c_signal is not None:
+            active = [sig for sig in to_capture if _c_signal.getsignal(int(sig)) is _capture]
+        else:
+            active = list(installed)
+        drain_set = to_unblock & set(active)
+        c_drain_set = {int(s) for s in drain_set}
         try:
             if drain_set:
                 signal.pthread_sigmask(signal.SIG_UNBLOCK, drain_set)
-                if len(installed) > 1:
+                try:
                     signal.pthread_sigmask(signal.SIG_BLOCK, drain_set)
+                except BaseException:
+                    if c_pthread_sigmask is not None:
+                        c_pthread_sigmask(_c_signal.SIG_BLOCK, c_drain_set)
+                    raise
         finally:
+            sigs = list(reversed(active))
             try:
-                sigs = list(reversed(installed))
                 if len(sigs) == 1:
-                    signal.signal(sigs[0], previous[sigs[0]])
-                elif len(sigs) == 2:
+                    s0 = sigs[0]
                     try:
-                        signal.signal(sigs[0], previous[sigs[0]])
+                        signal.signal(s0, previous[s0])
+                    except BaseException:
+                        if _c_signal is not None and _c_signal.getsignal(int(s0)) is _capture:
+                            _c_signal.signal(int(s0), previous[s0])
+                        raise
+                elif len(sigs) == 2:
+                    s0, s1 = sigs[0], sigs[1]
+                    try:
+                        try:
+                            signal.signal(s0, previous[s0])
+                        except BaseException:
+                            if _c_signal is not None and _c_signal.getsignal(int(s0)) is _capture:
+                                _c_signal.signal(int(s0), previous[s0])
+                            raise
                     finally:
-                        signal.signal(sigs[1], previous[sigs[1]])
+                        try:
+                            signal.signal(s1, previous[s1])
+                        except BaseException:
+                            if _c_signal is not None and _c_signal.getsignal(int(s1)) is _capture:
+                                _c_signal.signal(int(s1), previous[s1])
+                            raise
             finally:
                 if to_unblock:
                     try:
                         signal.pthread_sigmask(signal.SIG_UNBLOCK, to_unblock)
+                        unblocked = True
                     except BaseException:
-                        signal.pthread_sigmask(signal.SIG_UNBLOCK, to_unblock)
+                        if c_pthread_sigmask is not None:
+                            c_pthread_sigmask(_c_signal.SIG_UNBLOCK, c_to_unblock)
+                            unblocked = True
+                        else:
+                            signal.pthread_sigmask(signal.SIG_UNBLOCK, to_unblock)
+                            unblocked = True
                         raise
 
     def _replay_deferred(items):
@@ -484,12 +524,19 @@ def _defer_sigint():
         if has_sigmask:
             signal.pthread_sigmask(signal.SIG_BLOCK, to_block)
         for sig in to_capture:
-            installed.append(sig)
             signal.signal(sig, _capture)
+            installed.append(sig)
     except BaseException:
         try:
             _cleanup()
         finally:
+            if _c_signal is not None:
+                for _s in reversed(to_capture):
+                    if _c_signal.getsignal(int(_s)) is _capture:
+                        _c_signal.signal(int(_s), previous[_s])
+                if c_pthread_sigmask is not None and c_to_unblock and not unblocked:
+                    c_pthread_sigmask(_c_signal.SIG_UNBLOCK, c_to_unblock)
+                    unblocked = True
             _flush_deferred()
         raise
     try:
@@ -498,6 +545,13 @@ def _defer_sigint():
         try:
             _cleanup()
         finally:
+            if _c_signal is not None:
+                for _s in reversed(to_capture):
+                    if _c_signal.getsignal(int(_s)) is _capture:
+                        _c_signal.signal(int(_s), previous[_s])
+                if c_pthread_sigmask is not None and c_to_unblock and not unblocked:
+                    c_pthread_sigmask(_c_signal.SIG_UNBLOCK, c_to_unblock)
+                    unblocked = True
             _flush_deferred()
 
 
