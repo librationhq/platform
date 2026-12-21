@@ -2637,6 +2637,536 @@ class ScreenCallsUrlPropBindingTests(unittest.TestCase):
             ],
         )
 
+    def test_r4_0_record_or_emit_dedup_includes_clean_path(self):
+        source = """
+        function ChainedDefault({
+          base,
+          url = base + '/y',
+        }: { base: string; url?: string }) {
+          return <button onClick={() => fetch(url, { method: 'POST' })}>Go</button>
+        }
+        export function Screen({ ok }: { ok: boolean }) {
+          const base = ok ? '/api/branch-a' : '/api/branch-b'
+          fetch(`${base}/approve`, { method: 'POST' })
+          const suffix = ok ? '/accept' : '/reject'
+          fetch('/api/decision' + suffix, { method: 'PUT' })
+          return (
+            <div>
+              <ChainedDefault base="/api/chain-one" />
+              <ChainedDefault base="/api/chain-two" />
+            </div>
+          )
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/chain-one/y"),
+                ("POST", "/api/chain-two/y"),
+                ("POST", "/api/branch-a/approve"),
+                ("POST", "/api/branch-b/approve"),
+                ("PUT", "/api/decision/accept"),
+                ("PUT", "/api/decision/reject"),
+            ],
+        )
+
+    def test_r4_1a_arg_val_sig_distinguishes_functions_by_identity_and_env(self):
+        source = """
+        function readOnlyGet(url: string) {
+          return fetch(url)
+        }
+        function apiCall(url: string, method = 'GET') {
+          return fetch(url, { method })
+        }
+        function request(url: string, init?: RequestInit) {
+          return fetch(url, init)
+        }
+        function runWith(url: string, cb: (u: string) => void) {
+          return cb(url)
+        }
+        function copyOnly(url: string, _unused?: unknown) {
+          return navigator.clipboard.writeText(url)
+        }
+        function post(url: string) {
+          return fetch(url, { method: 'POST' })
+        }
+        function dispatchMethod(url: string, fn: (u: string, m: string) => void) {
+          return fn(url, 'POST')
+        }
+        function dispatchInit(url: string, fn: (u: string, i: RequestInit) => void) {
+          return fn(url, { method: 'DELETE' })
+        }
+        function applyRunner(url: string, fn: (u: string, cb: (x: string) => void) => void) {
+          return fn(url, post)
+        }
+        export function Screen() {
+          // Warm posSummary with readOnlyGet / copyOnly FIRST to catch collisions.
+          dispatchMethod('/api/readonly-get', readOnlyGet)
+          dispatchMethod('/api/apicall-post', apiCall)
+          dispatchInit('/api/readonly-init-get', readOnlyGet)
+          dispatchInit('/api/request-delete', request)
+          applyRunner('/api/copy-runner-ignored', copyOnly)
+          applyRunner('/api/real-runner-post', runWith)
+          return null
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("GET", "/api/readonly-get"),
+                ("POST", "/api/apicall-post"),
+                ("GET", "/api/readonly-init-get"),
+                ("DELETE", "/api/request-delete"),
+                ("POST", "/api/real-runner-post"),
+            ],
+        )
+
+    def test_r4_1b_arg_val_sig_records_present_obj_keys_even_with_empty_sig(self):
+        source = """
+        function post(url: string) {
+          return fetch(url, { method: 'POST' })
+        }
+        function copyOnly(url: string) {
+          return navigator.clipboard.writeText(url)
+        }
+        function runOpts(url: string, opts: { act?: (u: string) => void }) {
+          const { act = post } = opts
+          return act(url)
+        }
+        declare const opaqueNoop: (u: string) => void
+        export function Screen() {
+          // Warm cache with `{ act: opaqueNoop }` and `{ act: copyOnly }` before `{}`
+          // and vice-versa so present keys never collide with empty `{}`.
+          runOpts('/api/opaque-override-ignored', { act: opaqueNoop })
+          runOpts('/api/empty-obj-default-post', {})
+          runOpts('/api/copy-override-ignored', { act: copyOnly })
+          return null
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [("POST", "/api/empty-obj-default-post")],
+        )
+
+    def test_r4_1c_jsx_forwards_multi_arg_fn_runner_props(self):
+        source = """
+        function post(url: string) {
+          return fetch(url, { method: 'POST' })
+        }
+        function put(url: string) {
+          return fetch(url, { method: 'PUT' })
+        }
+        function runWith(url: string, fn: (u: string) => void) {
+          return fn(url)
+        }
+        function copyOnly(url: string, _fn: (u: string) => void) {
+          return navigator.clipboard.writeText(url)
+        }
+        function ActionBtn({
+          runner,
+          url,
+        }: { runner: (u: string, fn: (x: string) => void) => void; url: string }) {
+          return <button onClick={() => runner(url, post)}>Go</button>
+        }
+        function NestedRunnerBtn({
+          cfg,
+          url,
+        }: { cfg: { runner: (u: string, fn: (x: string) => void) => void }; url: string }) {
+          return <button onClick={() => cfg.runner(url, put)}>Put</button>
+        }
+        export function Screen() {
+          return (
+            <div>
+              <ActionBtn runner={copyOnly} url="/api/jsx-copy-ignored" />
+              <ActionBtn runner={runWith} url="/api/jsx-runner-real" />
+              <NestedRunnerBtn cfg={{ runner: copyOnly }} url="/api/jsx-nested-copy-ignored" />
+              <NestedRunnerBtn cfg={{ runner: runWith }} url="/api/jsx-nested-runner-real" />
+            </div>
+          )
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/jsx-runner-real"),
+                ("PUT", "/api/jsx-nested-runner-real"),
+            ],
+        )
+
+    def test_r4_1d_extra_args_preserve_undefined_for_default_get_fallback(self):
+        source = """
+        function sendMethod(url: string, method?: string) {
+          return fetch(url, { method })
+        }
+        function sendInit(url: string, init?: RequestInit) {
+          return fetch(url, init)
+        }
+        function sendDefaultMethod(url: string, method = 'PUT') {
+          return fetch(url, { method })
+        }
+        export function Screen({ cond }: { cond: boolean }) {
+          sendMethod('/api/cond-method', cond ? 'POST' : undefined)
+          sendInit('/api/cond-init', cond ? { method: 'DELETE' } : undefined)
+          sendDefaultMethod('/api/cond-default', cond ? 'PATCH' : undefined)
+          return null
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/cond-method"),
+                ("GET", "/api/cond-method"),
+                ("DELETE", "/api/cond-init"),
+                ("GET", "/api/cond-init"),
+                ("PATCH", "/api/cond-default"),
+                ("PUT", "/api/cond-default"),
+            ],
+        )
+
+    def test_r4_2_try_finally_without_outer_catch_enqueues_call_throw(self):
+        source = """
+        async function AuditTryFinally() {
+          let auditUrl = '/api/audit-failed'
+          try {
+            await fetch('/api/main-work', { method: 'POST' })
+            auditUrl = '/api/audit-succeeded'
+          } finally {
+            await fetch(auditUrl, { method: 'PUT' })
+          }
+          await fetch(auditUrl, { method: 'PATCH' })
+        }
+        export function Screen() {
+          return <button onClick={() => AuditTryFinally()}>Run</button>
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("PUT", "/api/audit-failed"),
+                ("POST", "/api/main-work"),
+                ("PUT", "/api/audit-succeeded"),
+                ("PATCH", "/api/audit-succeeded"),
+            ],
+        )
+
+    def test_r4_3a_run_loop_pass2_on_normal_back_edge_without_continue(self):
+        source = """
+        async function Paginate(hasMore: boolean) {
+          let nextUrl: string | null = '/api/pages/first'
+          while (nextUrl) {
+            await fetch(nextUrl)
+            nextUrl = hasMore ? '/api/pages/next' : null
+          }
+        }
+        async function ForInitUpdate() {
+          for (let u: string | null = '/api/for-first'; u; u = '/api/for-second') {
+            await fetch(u, { method: 'POST' })
+          }
+        }
+        export function Screen() {
+          return (
+            <div>
+              <button onClick={() => Paginate(true)}>Page</button>
+              <button onClick={() => ForInitUpdate()}>For</button>
+            </div>
+          )
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("GET", "/api/pages/first"),
+                ("GET", "/api/pages/next"),
+                ("POST", "/api/for-first"),
+                ("POST", "/api/for-second"),
+            ],
+        )
+
+    def test_r4_3b_run_loop_pass2_isolates_visited_fns_for_loop_closures(self):
+        source = """
+        function LoopClosureBackEdge({ hasMore }: { hasMore: boolean }) {
+          let nextUrl: string | null = '/api/loop-cb-first'
+          const jobs: Array<() => void> = []
+          while (nextUrl) {
+            const u = nextUrl
+            jobs.push(() => fetch(u, { method: 'POST' }))
+            nextUrl = hasMore ? '/api/loop-cb-second' : null
+          }
+          return null
+        }
+        function LoopClosureContinue({ items }: { items: string[] }) {
+          let url = ''
+          for (const item of items) {
+            if (item === 'set') {
+              url = '/api/loop-cb-continue-real'
+              continue
+            }
+            const run = () => fetch(url, { method: 'DELETE' })
+            run()
+          }
+          return null
+        }
+        export function Screen() {
+          return (
+            <div>
+              <LoopClosureBackEdge hasMore={true} />
+              <LoopClosureContinue items={[]} />
+            </div>
+          )
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/loop-cb-first"),
+                ("POST", "/api/loop-cb-second"),
+                ("DELETE", "/api/loop-cb-continue-real"),
+            ],
+        )
+
+    def test_r4_4_closure_early_return_does_not_corrupt_outer_bindings(self):
+        source = """
+        function HandlerOuterLet({ dryRun }: { dryRun: boolean }) {
+          let url = '/api/outer-let-real'
+          const onClick = () => {
+            if (dryRun) {
+              url = '/api/outer-let-dry-ignored'
+              return
+            }
+            fetch(url, { method: 'POST' })
+          }
+          return <button onClick={onClick}>Go</button>
+        }
+        function HandlerOuterParam({ url, dryRun }: { url: string; dryRun: boolean }) {
+          const onClick = () => {
+            if (dryRun) {
+              url = '/api/outer-param-dry-ignored'
+              return
+            }
+            fetch(url, { method: 'PUT' })
+          }
+          return <button onClick={onClick}>Put</button>
+        }
+        export function Screen({ dryRun }: { dryRun: boolean }) {
+          return (
+            <div>
+              <HandlerOuterLet dryRun={dryRun} />
+              <HandlerOuterParam url="/api/outer-param-real" dryRun={dryRun} />
+            </div>
+          )
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/outer-let-real"),
+                ("PUT", "/api/outer-param-real"),
+            ],
+        )
+
+    def test_r4_5_nested_destructuring_default_helpers_exported_and_called(self):
+        source = """
+        async function post(url: string) {
+          return fetch(url, { method: 'POST' })
+        }
+        async function put(url: string) {
+          return fetch(url, { method: 'PUT' })
+        }
+        function copyOnly(url: string) {
+          return navigator.clipboard.writeText(url)
+        }
+        export function ExportedNestedParam({
+          cfg: { act = post } = {},
+        }: { cfg?: { act?: (u: string) => void } }) {
+          return <button onClick={() => act('/api/exp-nested-param')}>Go</button>
+        }
+        export function ExportedNestedBody(
+          props?: { a?: { b?: { act?: (u: string) => void } } },
+        ) {
+          const { a: { b: { act = put } = {} } = {} } = props ?? {}
+          return <button onClick={() => act('/api/exp-nested-body')}>Put</button>
+        }
+        function CalledNestedDefault({
+          cfg: { act = post } = {},
+        }: { cfg?: { act?: (u: string) => void } }) {
+          return <button onClick={() => act('/api/called-nested-default')}>Go</button>
+        }
+        function CalledNestedOverridden({
+          cfg: { act = post } = {},
+        }: { cfg?: { act?: (u: string) => void } }) {
+          return <button onClick={() => act('/api/called-nested-overridden-ignored')}>No</button>
+        }
+        export function Screen() {
+          return (
+            <div>
+              <CalledNestedDefault />
+              <CalledNestedOverridden cfg={{ act: copyOnly }} />
+            </div>
+          )
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/exp-nested-param"),
+                ("PUT", "/api/exp-nested-body"),
+                ("POST", "/api/called-nested-default"),
+            ],
+        )
+
+    def test_r4_6_two_step_memo_and_forward_ref_identifier_exports(self):
+        source = """
+        import React, { memo, forwardRef } from 'react'
+        function PanelInner({ send = fetch }: { send?: typeof fetch }) {
+          return <button onClick={() => send('/api/two-step-memo-fn', { method: 'POST' })}>Go</button>
+        }
+        export const Panel = memo(PanelInner)
+        const FwdInner = forwardRef(
+          ({ send = fetch }: { send?: typeof fetch }, _ref: unknown) => (
+            <button onClick={() => send('/api/two-step-memo-fwd', { method: 'PUT' })}>Put</button>
+          ),
+        )
+        export const TwoStep = memo(FwdInner)
+        function ReactPanelInner({ send = fetch }: { send?: typeof fetch }) {
+          return <button onClick={() => send('/api/two-step-react-memo', { method: 'DELETE' })}>Del</button>
+        }
+        const ReactPanel = React.memo(ReactPanelInner)
+        export { ReactPanel }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/two-step-memo-fn"),
+                ("PUT", "/api/two-step-memo-fwd"),
+                ("DELETE", "/api/two-step-react-memo"),
+            ],
+        )
+
+    def test_r4_7a_module_level_let_mutation_invalidates_pos_summary_cache(self):
+        source = """
+        function copyOnly(url: string) {
+          return navigator.clipboard.writeText(url)
+        }
+        function post(url: string) {
+          return fetch(url, { method: 'POST' })
+        }
+        let modAct: (u: string) => void = copyOnly
+        function callMod(url: string) {
+          return modAct(url)
+        }
+        export function Screen() {
+          callMod('/api/mod-before-copy-ignored')
+          modAct = post
+          callMod('/api/mod-after-post-real')
+          return null
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [("POST", "/api/mod-after-post-real")],
+        )
+
+    def test_r4_8e_eval_prop_default_hoists_body_function_declarations(self):
+        source = """
+        function post(url: string) {
+          return fetch(url, { method: 'POST' })
+        }
+        export function BodyHoistedBefore(
+          props?: { send?: typeof fetch; act?: (u: string) => void },
+        ) {
+          function defaultAct(u: string) {
+            return fetch(u, { method: 'POST' })
+          }
+          const { send = fetch, act = defaultAct } = props ?? {}
+          return (
+            <div>
+              <button onClick={() => send('/api/sibling-send-before', { method: 'PUT' })}>S</button>
+              <button onClick={() => act('/api/hoisted-body-before')}>Go</button>
+            </div>
+          )
+        }
+        export function BodyHoistedAfter(
+          props?: { send?: typeof fetch; act?: (u: string) => void },
+        ) {
+          const { send = fetch, act = defaultAct } = props ?? {}
+          return (
+            <div>
+              <button onClick={() => send('/api/sibling-send-after', { method: 'PATCH' })}>S</button>
+              <button onClick={() => act('/api/hoisted-body-after')}>Put</button>
+            </div>
+          )
+          function defaultAct(u: string) {
+            return fetch(u, { method: 'PUT' })
+          }
+        }
+        function CalledBodyHoisted(
+          props: { other: (u: string) => void; act?: (u: string) => void },
+        ) {
+          const { other, act = defaultAct } = props ?? {}
+          return (
+            <div>
+              <button onClick={() => other('/api/called-other-real')}>O</button>
+              <button onClick={() => act('/api/called-hoisted-body')}>Del</button>
+            </div>
+          )
+          function defaultAct(u: string) {
+            return fetch(u, { method: 'DELETE' })
+          }
+        }
+        export function Screen() {
+          return <CalledBodyHoisted other={post} />
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("PUT", "/api/sibling-send-before"),
+                ("POST", "/api/hoisted-body-before"),
+                ("PATCH", "/api/sibling-send-after"),
+                ("PUT", "/api/hoisted-body-after"),
+                ("POST", "/api/called-other-real"),
+                ("DELETE", "/api/called-hoisted-body"),
+            ],
+        )
+
+    def test_r4_7d_sibling_scope_closure_dag_5x10_and_5x16_is_fast(self):
+        def build_sibling_dag(levels, width):
+            lines = [
+                "async function post(u: string) { return fetch(u, { method: 'POST' }) }",
+                "export function SiblingDag() {",
+            ]
+            for lvl in range(levels):
+                decls = ", ".join(f"f_{lvl}_{k}: any" for k in range(width))
+                lines.append(f"  let {decls}")
+                for k in range(width):
+                    if lvl == 0:
+                        lines.append(
+                            f"  {{ const v = 'v{k}'; f_0_{k} = () => v }}"
+                        )
+                    else:
+                        prev_refs = "; ".join(
+                            f"const r_{j} = f_{lvl - 1}_{j}" for j in range(width)
+                        )
+                        lines.append(
+                            f"  {{ {prev_refs}; f_{lvl}_{k} = () => r_0 }}"
+                        )
+            lines.append("  return <button onClick={() => post('/api/sibling-dag-real')}>Go</button>")
+            lines.append("}")
+            return "\n".join(lines)
+
+        # Prime worker so we measure pure analysis latency.
+        case.screen_calls("fetch('/api/prime')")
+        for width in (10, 16):
+            src = build_sibling_dag(5, width)
+            t0 = time.monotonic()
+            calls = case.screen_calls(src)
+            elapsed = time.monotonic() - t0
+            self.assertEqual(calls, [("POST", "/api/sibling-dag-real")])
+            self.assertLess(
+                elapsed, 0.5,
+                f"5x{width} sibling-scope closure DAG took {elapsed:.3f}s (expected < 0.5s)",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
