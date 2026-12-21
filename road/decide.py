@@ -3,9 +3,9 @@
 tabled without GitHub. The workflows call these six verbs and decide nothing themselves; each verb takes only its
 own options (#435).
 
-    decide.py plan --event E [--mode QUEUE|NO-QUEUE] [--for road] --base COMMIT --head COMMIT [--bound-head COMMIT] [--repo DIR] [--tree DIR]
+    decide.py plan --event E [--mode QUEUE|NO-QUEUE] [--for road] --base COMMIT --head COMMIT [--bound-head COMMIT] [--trust-at COMMIT] [--repo DIR] [--tree DIR]
         runs road/tier.py (beside this file) on the change in DIR and says which jobs this run needs.
-        Trust is read at COMMIT, the base as given (main's tip), never at the point the change was cut from.
+        Trust is read at --trust-at when given (main's tip), else at --base, never at the point the change was cut from.
         --tree: a checkout whose tests are read, so that a prose or tool file a test names gets the suite.
         --for road: road.yml's plan, for a pull request or a merge group alike (#435).
         --bound-head: on a merge group under --for road, the bound pull request's head H for rule 1 (#1114).
@@ -19,12 +19,14 @@ own options (#435).
         a merge group (#435): the pull request its queue branch names, `[refs/heads/]gh-readonly-queue/main/pr-N-<40
         hex>`, N with no leading zero; written to $GITHUB_OUTPUT as `number`. Any other text: refused, exit 1.
     decide.py group --ref R --pull FILE --base B --head C
-        a merge group (#435), run where its programs were checked out: it passes only when R names pull request N;
+        a merge group (#435), run where main's programs were checked out: it passes only when R names pull request N;
         FILE (GitHub's record of N) is open into main, `draft` is false, with a 40-hex head H and a readable author;
-        B is HEAD (the commit the programs were read at) and main's tip as this job fetched it (refs/remotes/origin/main);
-        the candidate C has exactly one parent, B; H, fetched by id, merges onto B via `merged_tree` to C's tree; and
-        rule 1 (`what_lands(repo, B, H)`, #1114) holds on the bound pull request head H. Then `head` and `author` go to
-        $GITHUB_OUTPUT. Otherwise exit 1 with one routine line.
+        HEAD (the commit the programs were read at) is main's tip as this job fetched it (refs/remotes/origin/main);
+        B is main's tip or descends linearly from main's tip within MAX_SPECULATIVE_DEPTH single-parent speculative
+        commits whose diff from main's tip touches neither `road/` nor `.github/`; the candidate C has exactly one
+        parent, B; H, fetched by id, merges onto B via `merged_tree` to C's tree; and rule 1 (`what_lands(repo, B, H)`,
+        #1114) holds on the bound pull request head H. Then `head` and `author` go to $GITHUB_OUTPUT. Otherwise exit 1
+        with one routine line.
     decide.py verdict --jobs a,b,c
         a result job (`road`, `checks`): reads the named jobs' results from $NEEDS (JSON)
 
@@ -148,6 +150,7 @@ PR_WORDS = {"lands": LANDS, "outside": OUTSIDE, "conflict": CONFLICT, "two_bases
 QUEUE_REF = re.compile(r"(?:refs/heads/)?gh-readonly-queue/main/pr-([1-9][0-9]*)-([0-9a-f]{40})")
 LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\[bot\])?")
 HEX40 = re.compile(r"[0-9a-f]{40}")
+MAX_SPECULATIVE_DEPTH = 5
 LEFT = "This pull request has left the merge queue: "
 NONE_COUNTS = ("No status on its head can count while this holds, so it cannot pass a group: do not enqueue it again until "
                "that changes.")
@@ -158,7 +161,7 @@ _BINDING = ("This refusal is the road's binding, not a fault found in the change
             "with this run.")
 SAY = {
     "names": "The merge group names pull request #{n}.",
-    "read_at": "Main's programs were read at {b}, the group's base.",
+    "read_at": "Main's programs were read at {b}, main's tip.",
     "branch": "Refused: the merge group's branch name does not name one pull request into main. The queue's branch "
               "names are GitHub's: report it on #435 with this run.",
     "other": "Refused: the merge group names pull request #{n} but GitHub's record is of #{m}. Report it on #435 with "
@@ -174,12 +177,17 @@ SAY = {
             "with this run.",
     "author": "Refused: pull request #{n}'s author is not a GitHub login the road can read. Report it on #435 with this "
               "run.",
-    "programs": "Refused: the road's programs were read at {p}, not at the merge group's base {b}. The workflow is not "
+    "programs": "Refused: the road's programs were read at {p}, not at main's tip {b}. The workflow is not "
                 "what the road expects: report it on #435 with this run; do not enqueue again.",
-    "base": "Refused: the merge group's base {b} is not main's tip {m} as this job fetched it. If main moved after the "
-            "group was built, GitHub is expected to build the group again on the new tip; if the entry does not reappear "
-            "in the queue, enqueue it again. If main did not move, a group is built only on main's tip, one pull request "
-            "at a time: " + _SETTINGS[0].lower() + _SETTINGS[1:],
+    "base": "Refused: the merge group's base {b} does not descend linearly from main's tip {m} within "
+            f"{MAX_SPECULATIVE_DEPTH} speculative commits. If main moved after the group was built, GitHub is "
+            "expected to build the group again on the new tip; if the entry does not reappear in the queue, "
+            "enqueue it again. If main did not move, " + _SETTINGS[0].lower() + _SETTINGS[1:],
+    "predecessor_wall": "Refused: the merge group's base {b} has an unmerged speculative predecessor ahead of "
+                        "main's tip {m} that touches `road/` or `.github/`. Speculative queue entries behind an "
+                        "unmerged `road/` or `.github/` change must wait for `main` to advance; once main moves, "
+                        "GitHub is expected to rebuild this entry on the new tip (or enqueue it again if it does not "
+                        "reappear).",
     "nomain": "Refused: this job's fetch of main gave no main, so the merge group's base {b} was not compared with main's "
               "tip: nothing about the change was judged. Report it on #435 with this run.",
     "parents": "Refused: the candidate has {p} parents; a group holds one pull request, squashed onto its base. "
@@ -379,15 +387,18 @@ def unseen(repo, base, head):
     return out
 
 
-def tier_flags(repo, base, head, tree=None):
+def tier_flags(repo, base, head, tree=None, trust_at=None):
     """Run road/tier.py on the change from the merge base of base and head to head: two commits' trees are
-    compared, nothing is checked out. Trust is read at `base` itself (the caller names main's tip), not at the
-    merge base: a change cut from an old commit must not carry that old commit's trust. tree: a checkout whose
-    test files tier.py reads. -> (flags, tier's answer). Any failure gives the full weight, and says why."""
+    compared, nothing is checked out. Trust is read at `trust_at` when given (main's tip), else at `base` itself,
+    not at the merge base: a change cut from an old commit must not carry that old commit's trust. tree: a checkout
+    whose test files tier.py reads. -> (flags, tier's answer). Any failure gives the full weight, and says why."""
     try:
         base, head, start = _span(repo, base, head)
+        trust_rev = (subprocess.run(["git", "-C", repo, "rev-parse", "--verify", "--quiet", "--end-of-options",
+                                     trust_at + "^{commit}"], capture_output=True, text=True, check=True).stdout.strip()
+                     if trust_at else base)
         done = subprocess.run([sys.executable, os.path.join(HERE, "tier.py"), "--base", start, "--head", head,
-                               "--trust-at", base, *(["--tree", os.path.abspath(tree)] if tree else [])],
+                               "--trust-at", trust_rev, *(["--tree", os.path.abspath(tree)] if tree else [])],
                               cwd=repo, capture_output=True, text=True)
         if done.returncode != 0:
             raise RuntimeError(done.stderr.strip()[-300:] or f"tier.py exit {done.returncode}")
@@ -512,6 +523,25 @@ def cmd_number(a):
     return 0
 
 
+def _touches_wall_9(path):
+    """Whether `path` touches `road/` or `.github/` (raw, slash-normalized, or case/Unicode-folded). Raises on
+    non-portable or unwritable names so callers fail closed."""
+    tier.require_writable(path)
+    slash = path.replace("\\", "/")
+    norm = tier._norm(slash)
+    if norm is None:
+        return True
+    folded = tier.fold(norm).replace("\\", "/")
+    folded_norm = tier._norm(folded)
+    if folded_norm is None:
+        return True
+    folded_again = tier.fold(folded_norm)
+    for candidate in (path, slash, norm, folded, folded_norm, folded_again):
+        if candidate in ("road", ".github") or candidate.startswith(("road/", ".github/")):
+            return True
+    return False
+
+
 def bind(ref, pull, base, cand):
     """#435: -> (the routine line's key, its values) of the first condition the merge group fails ("said": rule 1's own
     text), or (None, the bound pull request's head, author, number and landing line). Run in the checkout of the
@@ -541,13 +571,31 @@ def bind(ref, pull, base, cand):
     if not HEX40.fullmatch(base) or not HEX40.fullmatch(cand):
         raise ValueError("--base and --head are commit ids, forty hex digits")
     here = _ask("rev-parse", "--verify", "HEAD^{commit}").stdout.strip()
-    if here != base:
-        return "programs", {"p": shown(here), "b": base}
     tip = _ask("rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}").stdout.strip()
     if not tip:
         return "nomain", {"b": base}
-    if tip != base:
-        return "base", {"b": base, "m": tip}
+    if here != tip:
+        return "programs", {"p": shown(here), "b": tip}
+    if base != tip:
+        cur = base
+        for _ in range(MAX_SPECULATIVE_DEPTH):
+            ps = _parents(cur)
+            if ps is None or len(ps) != 1:
+                return "base", {"b": base, "m": tip}
+            cur = ps[0]
+            if cur == tip:
+                break
+        else:
+            return "base", {"b": base, "m": tip}
+        try:
+            pred_changes = tier.read_changes_git(tip, base, ".")
+            wall_hit = any(_touches_wall_9(path) for _status, path in pred_changes)
+        except subprocess.CalledProcessError as e:
+            return "uncomputed", {"n": n, "why": f"`{e.cmd[3] if len(e.cmd) > 3 else 'git'}` exited `{e.returncode}`"}
+        except Exception as e:
+            return "uncomputed", {"n": n, "why": f"`{type(e).__name__}`"}
+        if wall_hit:
+            return "predecessor_wall", {"b": base, "m": tip}
     parents = _parents(cand)
     if parents is None:
         raise RuntimeError("the candidate commit is not in this checkout")
@@ -569,7 +617,7 @@ def bind(ref, pull, base, cand):
     holds, said = what_lands(".", base, head, GROUP_WORDS, merged=merged, n=n, h=head, c=cand)  # #1114 rule 1 on bound PR head H
     if not holds:
         return "said", {"text": said}
-    return None, {"head": head, "author": login, "n": n, "landing": said}
+    return None, {"head": head, "author": login, "n": n, "tip": tip, "landing": said}
 
 
 def cmd_group(a):
@@ -583,7 +631,7 @@ def cmd_group(a):
         _say(values["text"] if key == "said" else SAY[key].format(**values))
         return 1
     _out(head=values["head"], author=values["author"])
-    _say("\n".join((SAY["names"].format(n=values["n"]), SAY["read_at"].format(b=a.base),
+    _say("\n".join((SAY["names"].format(n=values["n"]), SAY["read_at"].format(b=values["tip"]),
                     SAY["bound"].format(n=values["n"], h=values["head"], b=a.base), values["landing"])))
     return 0
 
@@ -606,7 +654,7 @@ def _say(text, key="GITHUB_STEP_SUMMARY"):
 
 def cmd_plan(a):
     plan(a.event, a.mode, FULL, a.for_)  # an event or a mode with no plan is refused before anything runs
-    flags, answer = tier_flags(a.repo or ".", a.base, a.head, a.tree or None)
+    flags, answer = tier_flags(a.repo or ".", a.base, a.head, a.tree or None, a.trust_at or None)
     need = plan(a.event, a.mode, flags, a.for_)
     out = {**{f: flags[f] for f in FLAGS}, **{"run_" + j: need[j] for j in JOBS}}
     if os.environ.get("GITHUB_OUTPUT"):
@@ -713,7 +761,7 @@ def cmd_verdict(a):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     verbs = ap.add_subparsers(dest="verb", required=True)
-    for verb, names in (("plan", ("event", "mode", "base", "head", "repo", "tree")),  # each verb its own options (#435)
+    for verb, names in (("plan", ("event", "mode", "base", "head", "repo", "tree", "trust-at")),  # each verb its own options (#435)
                         ("attack", ("attack", "after", "statuses", "head", "author", "event")),
                         ("approval", ("approval", "statuses", "head", "author", "event")),
                         ("verdict", ("jobs",)), ("number", ("ref",)), ("group", ("ref", "pull", "base", "head"))):

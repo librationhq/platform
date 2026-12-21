@@ -27,7 +27,7 @@ ROAD_STEPS = "  road:\n"
 CHECKOUT_PR = ("      - name: Main's programs\n        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0\n"
                "        with:\n          sparse-checkout: road\n          persist-credentials: false\n")
 CHECKOUT_MQ = ("      - name: Main's programs\n        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0\n"
-               "        with:\n          ref: ${{ github.event.merge_group.base_sha }}\n"
+               "        with:\n          ref: refs/heads/main\n"
                "          sparse-checkout: road\n          persist-credentials: false\n")
 
 
@@ -81,7 +81,7 @@ class TheHarnessRunsAStepWhereGitHubRunsIt(T.RoadRun):
         W11/W12's step index; the harness's own run passes it.)"""
         head = self.a_served_head()
         text = T.workflow("road.yml")
-        old = ("    steps:\n      # A pull request: the ref is empty, which under this trigger is main at its tip."
+        old = ("    steps:\n      # Always check out protected main at its tip, never an unmerged speculative merge_group.base_sha."
                if T.road_has_merge_group(text) else "    steps:\n      # No ref: under this trigger that is main, at its tip.")
         self.assertEqual(text.count(old), 1)
         new = ('    steps:\n      - name: Note where main is\n        run: git log -1 --format=%H > "$RUNNER_TEMP/at.txt"\n'

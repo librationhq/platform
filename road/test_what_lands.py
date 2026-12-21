@@ -427,7 +427,7 @@ def before_text():
     text = T.workflow("road.yml")
     if not T.road_has_merge_group(text):
         return text
-    text = text.replace(' --for road --base HEAD --head "$CHANGE_SHA" --bound-head "$BOUND_HEAD"',
+    text = text.replace(' --for road --base "$BASE_SHA" --head "$CHANGE_SHA" --bound-head "$BOUND_HEAD" --trust-at HEAD',
                         ' --base HEAD --head "$CHANGE_SHA"')
     return text.replace(' --author "$AUTHOR" --event "$EVENT"\n', ' --author "$AUTHOR"\n')
 # Line C's pull-request cases (13), each a change cut where the fixture cuts it (before main changed a file it does not

@@ -3698,7 +3698,7 @@ def merge_group_road_yml():
          "      head: ${{ steps.group.outputs.head || github.event.pull_request.head.sha }}\n"
          "      author: ${{ steps.group.outputs.author || github.event.pull_request.user.login }}\n"),
         ("        with:\n          fetch-depth: 0\n",
-         "        with:\n          ref: ${{ github.event.merge_group.base_sha }}\n          fetch-depth: 0\n"),
+         "        with:\n          ref: refs/heads/main\n          fetch-depth: 0\n"),
         ("      - name: The pull request's commits, as objects (nothing of them is checked out)\n"
          "        env:\n"
          "          HEAD_SHA: ${{ github.event.pull_request.head.sha }}\n"
@@ -3706,7 +3706,13 @@ def merge_group_road_yml():
          "      - name: The change's commits and main's tip, as objects (nothing of them is checked out)\n"
          "        env:\n"
          "          CHANGE_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}\n"
-         '        run: git fetch --no-tags --filter=blob:none origin +refs/heads/main:refs/remotes/origin/main "$CHANGE_SHA"\n'),
+         "          BASE_SHA: ${{ github.event.merge_group.base_sha }}\n"
+         "        run: |\n"
+         '          if [ -n "$BASE_SHA" ]; then\n'
+         '            git fetch --no-tags --filter=blob:none origin +refs/heads/main:refs/remotes/origin/main "$CHANGE_SHA" "$BASE_SHA"\n'
+         "          else\n"
+         '            git fetch --no-tags --filter=blob:none origin +refs/heads/main:refs/remotes/origin/main "$CHANGE_SHA"\n'
+         "          fi\n"),
         ("      - name: What this change needs\n"
          "        id: plan\n"
          "        env:\n"
@@ -3739,11 +3745,12 @@ def merge_group_road_yml():
          "        id: plan\n"
          "        env:\n"
          "          EVENT: ${{ github.event_name }}\n"
+         "          BASE_SHA: ${{ github.event.merge_group.base_sha || 'HEAD' }}\n"
          "          CHANGE_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}\n"
          "          BOUND_HEAD: ${{ steps.group.outputs.head }}\n"
-         '        run: python3 road/decide.py plan --event "$EVENT" --for road --base HEAD --head "$CHANGE_SHA" --bound-head "$BOUND_HEAD"\n'),
+         '        run: python3 road/decide.py plan --event "$EVENT" --for road --base "$BASE_SHA" --head "$CHANGE_SHA" --bound-head "$BOUND_HEAD" --trust-at HEAD\n'),
         ("        with:\n          sparse-checkout: road\n          persist-credentials: false\n",
-         "        with:\n          ref: ${{ github.event.merge_group.base_sha }}\n          sparse-checkout: road\n          persist-credentials: false\n"),
+         "        with:\n          ref: refs/heads/main\n          sparse-checkout: road\n          persist-credentials: false\n"),
         ("          HEAD_SHA: ${{ github.event.pull_request.head.sha }}\n",
          "          HEAD_SHA: ${{ needs.tier.outputs.head }}\n"),
         ("          AUTHOR: ${{ github.event.pull_request.user.login }}\n",
@@ -3760,7 +3767,7 @@ def merge_group_road_yml():
 
 ROAD_IS_MQ = road_has_merge_group()
 ROAD_TABLE = ROAD_TABLE_MQ if ROAD_IS_MQ else ROAD_TABLE_PR
-WITH_VALUES = {"ref": "${{ github.event.merge_group.base_sha }}", "fetch-depth": "0", "filter": "blob:none",
+WITH_VALUES = {"ref": "refs/heads/main", "fetch-depth": "0", "filter": "blob:none",
                "sparse-checkout": "road", "persist-credentials": "false", "python-version": "3.12"}  # the `with:` values the harness holds as written
 HELD = {"needs": {"tier": None, "attack": "tier", "approval": "tier", "road": ["tier", "attack", "approval"]},
         "if": {"tier": None, "road": "always()"},  # the attack's and the approval's `if:` are evaluated
@@ -3793,21 +3800,26 @@ def levels(tree):
 def expression(expr):
     """#1114 (rule 2) & #435: one expression in exactly the grammar road.yml uses: a dotted lookup into
     `github.event_name`, `github.event.*`, `github.repository`, `github.token`, `steps.<id>.outputs.<k>` or
-    `needs.tier.outputs.<k>`, alone, as `<lookup> == '<literal>'`, or as lookups joined by `||`. Anything else
-    (`||` beside `==`, `&&`, `!=`, a function, a literal alone) is refused. -> (the lookups, literal or None)"""
+    `needs.tier.outputs.<k>`, alone, as `<lookup> == '<literal>'`, as lookups joined by `||`, or as
+    `<lookup> || '<literal>'`. Anything else (`||` beside `==`, `&&`, `!=`, a function, a literal alone) is
+    refused. -> (the lookups, literal or None, fallback or None)"""
     found = re.fullmatch(rf"\s*({LOOKUP})\s*(?:==\s*'([^']*)'\s*)?", expr)
     either = re.fullmatch(rf"\s*((?:{LOOKUP})(?:\s*\|\|\s*(?:{LOOKUP}))+)\s*", expr)
-    if not found and not either:
+    fallback = re.fullmatch(rf"\s*({LOOKUP})\s*\|\|\s*'([^']*)'\s*", expr)
+    if not found and not either and not fallback:
         raise AssertionError(f"an expression outside the harness's grammar: {expr!r}")
+    if fallback:
+        return (fallback.group(1),), None, fallback.group(2)
     if either:
-        return tuple(x.strip() for x in either.group(1).split("||")), None
-    return (found.group(1),), found.group(2)
+        return tuple(x.strip() for x in either.group(1).split("||")), None, None
+    return (found.group(1),), found.group(2), None
 
 
 def evaluate(expr, ctx):
     """An expression's value: a lookup that finds nothing is empty, as GitHub's null; `a || b` is the first operand
-    that is not empty, or the last; `==` compares strings without regard to letter case, as GitHub does."""
-    lookups, literal = expression(expr)
+    that is not empty, or the last (including a literal fallback `'...'`); `==` compares strings without regard to
+    letter case, as GitHub does."""
+    lookups, literal, fallback = expression(expr)
     for lookup in lookups:
         value = ctx
         for key in lookup.split("."):
@@ -3815,6 +3827,8 @@ def evaluate(expr, ctx):
         value = "" if value is None else value
         if value != "":
             break
+    if value == "" and fallback is not None:
+        value = fallback
     return value if literal is None else str(value).lower() == literal.lower()
 
 
@@ -4095,9 +4109,9 @@ class Workflows(Tmp):
         self.assertEqual(len(checkout), 1)
         if has_mq:
             self.assertEqual([line.strip() for line in checkout[0][2:] if line.strip()],
-                             ["with:", "ref: ${{ github.event.merge_group.base_sha }}", "sparse-checkout: road", "persist-credentials: false"])
+                             ["with:", "ref: refs/heads/main", "sparse-checkout: road", "persist-credentials: false"])
             self.assertEqual([line.strip() for line in approve if re.search(r"\b(ref|repository|token|fetch-depth|filter):", line)],
-                             ["ref: ${{ github.event.merge_group.base_sha }}"])
+                             ["ref: refs/heads/main"])
         else:
             self.assertEqual([line.strip() for line in checkout[0][2:] if line.strip()],
                              ["with:", "sparse-checkout: road", "persist-credentials: false"])
@@ -4220,7 +4234,10 @@ class Workflows(Tmp):
         # trust at main's tip: under pull_request_target the checkout IS main's tip, and the base is that checkout
         if has_mq:
             self.assertEqual(run_of(road["What this change needs"]),
-                             'python3 road/decide.py plan --event "$EVENT" --for road --base HEAD --head "$CHANGE_SHA" --bound-head "$BOUND_HEAD"')
+                             'python3 road/decide.py plan --event "$EVENT" --for road --base "$BASE_SHA" --head "$CHANGE_SHA" --bound-head "$BOUND_HEAD" --trust-at HEAD')
+            self.assertIn("          BASE_SHA: ${{ github.event.merge_group.base_sha || 'HEAD' }}", road["What this change needs"])
+            self.assertIn("          BASE_SHA: ${{ github.event.merge_group.base_sha }}",
+                          road["The change's commits and main's tip, as objects (nothing of them is checked out)"])
             self.assertIn('git fetch --no-tags --filter=blob:none origin +refs/heads/main:refs/remotes/origin/main "$CHANGE_SHA"',
                           run_of(road["The change's commits and main's tip, as objects (nothing of them is checked out)"]))
         else:
@@ -4528,16 +4545,22 @@ class RoadRun(Tmp):
             here = os.path.join(tempfile.mkdtemp(dir=self.dir), "clone")
             if keeps and not ref and not own:  # pull_request_target: whole history, without contents; may fetch by id later
                 git(self.dir, "clone", "-q", "--no-checkout", "--filter=blob:none", "file://" + origin, here)
-            elif keeps:  # merge_group with commit-SHA ref: models actions/checkout@v4 where origin/main is NOT pre-populated
+                target = tip
+            elif keeps:  # explicit ref (e.g. refs/heads/main or SHA): models actions/checkout@v4 without pre-populating origin/main
                 git(self.dir, "init", "-q", here); git(here, "remote", "add", "origin", "file://" + origin)
+                git(here, "config", "--unset-all", "remote.origin.fetch")
                 git(here, "fetch", "-q", "--no-tags", "--filter=blob:none", "origin", ref or own)
+                target = "FETCH_HEAD"
             elif not ref and not own:  # main's tip alone, and nothing more can be fetched
                 git(self.dir, "clone", "-q", "--no-checkout", "--depth", "1", "--single-branch", "--branch", "main",
                     "file://" + origin, here)
-            else:  # that id alone, at depth 1, as actions/checkout fetches a commit it is given
+                target = tip
+            else:  # that ref/id alone, at depth 1, as actions/checkout fetches a ref it is given
                 git(self.dir, "init", "-q", here); git(here, "remote", "add", "origin", "file://" + origin)
+                git(here, "config", "--unset-all", "remote.origin.fetch")
                 git(here, "fetch", "-q", "--no-tags", "--depth", "1", "origin", ref or own)
-            git(here, "checkout", "-q", "--detach", ref or own or tip)
+                target = "FETCH_HEAD"
+            git(here, "checkout", "-q", "--detach", target)
             if not keeps:
                 git(here, "remote", "set-url", "origin", "file://" + os.path.join(self.dir, "no-origin-here.git"))
             for rel, text in self.overlay.items():
@@ -4634,8 +4657,8 @@ SCALARS = (  # (style, text, the value the reader gives, or REFUSED; YAML's own 
 )
 PLAN_RUN_PR = '        run: python3 road/decide.py plan --event pull_request_target --base HEAD --head "$HEAD_SHA"\n'
 PLAN_CMD_PR = 'python3 road/decide.py plan --event pull_request_target --base HEAD --head "$HEAD_SHA"'
-PLAN_RUN_MQ = '        run: python3 road/decide.py plan --event "$EVENT" --for road --base HEAD --head "$CHANGE_SHA" --bound-head "$BOUND_HEAD"\n'
-PLAN_CMD_MQ = 'python3 road/decide.py plan --event "$EVENT" --for road --base HEAD --head "$CHANGE_SHA" --bound-head "$BOUND_HEAD"'
+PLAN_RUN_MQ = '        run: python3 road/decide.py plan --event "$EVENT" --for road --base "$BASE_SHA" --head "$CHANGE_SHA" --bound-head "$BOUND_HEAD" --trust-at HEAD\n'
+PLAN_CMD_MQ = 'python3 road/decide.py plan --event "$EVENT" --for road --base "$BASE_SHA" --head "$CHANGE_SHA" --bound-head "$BOUND_HEAD" --trust-at HEAD'
 PLAN_RUN = PLAN_RUN_MQ if ROAD_IS_MQ else PLAN_RUN_PR
 PLAN_CMD = PLAN_CMD_MQ if ROAD_IS_MQ else PLAN_CMD_PR
 VERDICT_RUN = "        run: python3 road/decide.py verdict --jobs attack,approval\n"
@@ -4922,7 +4945,7 @@ class TheHarness(RoadRun):
         r = self.road("pull_request_target", self.pr(head))
         self.assertEqual([(j, r.jobs[j][0]) for j in r.jobs], [("tier", "success"), ("attack", "success"), ("approval", "success"),
                                                                 ("road", "success")])
-        self.assertEqual(r.refs, dict.fromkeys(("tier", "attack", "approval", "road"), ""))
+        self.assertEqual(r.refs, dict.fromkeys(("tier", "attack", "approval", "road"), "refs/heads/main" if has_mq else ""))
         self.assertEqual(r.calls, [["api", f"repos/o/r/commits/{head}/statuses?per_page=100"]] * 2)
 
     def test_W48_a_step_sees_the_stated_environment_and_nothing_else(self):
@@ -5049,7 +5072,7 @@ class TheHarness(RoadRun):
 
     def probe_a_job_with_no_checkout(self):
         text = workflow("road.yml")
-        ref_line = "          ref: ${{ github.event.merge_group.base_sha }}\n" if road_has_merge_group(text) else ""
+        ref_line = "          ref: refs/heads/main\n" if road_has_merge_group(text) else ""
         checkout = ("      - name: Main's programs\n        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0\n"
                     f"        with:\n{ref_line}          sparse-checkout: road\n          persist-credentials: false\n")
         at = text.index("    steps:\n", text.index("\n  road:\n")) + len("    steps:\n")
@@ -5159,7 +5182,7 @@ QUEUE = ("The queue's settings are not what the road expects: report it on #435 
 BOUND = "This refusal is the road's binding, not a fault found in the change: do not enqueue again; report it on #435 with this run."
 SAID = {  # the routine lines of #435, written here and never read from road/decide.py
     "names": "The merge group names pull request #{n}.",
-    "read_at": "Main's programs were read at {b}, the group's base.",
+    "read_at": "Main's programs were read at {b}, main's tip.",
     "branch": "Refused: the merge group's branch name does not name one pull request into main. The queue's branch names "
               "are GitHub's: report it on #435 with this run.",
     "other": "Refused: the merge group names pull request #{n} but GitHub's record is of #{m}. Report it on #435 with "
@@ -5170,10 +5193,15 @@ SAID = {  # the routine lines of #435, written here and never read from road/dec
              "when it is ready, mark it ready for review and enqueue it again once its checks pass.",
     "draft_unread": "Refused: GitHub's record of pull request #{n} does not say whether it is a draft: the group was not "
                     "judged. Report it on #435 with this run.",
-    "base": "Refused: the merge group's base {b} is not main's tip {m} as this job fetched it. If main moved after the "
-            "group was built, GitHub is expected to build the group again on the new tip; if the entry does not reappear in "
-            "the queue, enqueue it again. If main did not move, a group is built only on main's tip, one pull request at a "
-            "time: " + QUEUE[0].lower() + QUEUE[1:],
+    "base": "Refused: the merge group's base {b} does not descend linearly from main's tip {m} within 5 speculative "
+            "commits. If main moved after the group was built, GitHub is expected to build the group again on the "
+            "new tip; if the entry does not reappear in the queue, enqueue it again. If main did not move, "
+            + QUEUE[0].lower() + QUEUE[1:],
+    "predecessor_wall": "Refused: the merge group's base {b} has an unmerged speculative predecessor ahead of "
+                        "main's tip {m} that touches `road/` or `.github/`. Speculative queue entries behind an "
+                        "unmerged `road/` or `.github/` change must wait for `main` to advance; once main moves, "
+                        "GitHub is expected to rebuild this entry on the new tip (or enqueue it again if it does not "
+                        "reappear).",
     "nomain": "Refused: this job's fetch of main gave no main, so the merge group's base {b} was not compared with main's "
               "tip: nothing about the change was judged. Report it on #435 with this run.",
     "parents": "Refused: the candidate has {p} parents; a group holds one pull request, squashed onto its base. " + QUEUE,
@@ -5200,7 +5228,7 @@ SAID = {  # the routine lines of #435, written here and never read from road/dec
     "author": "Refused: pull request #{n}'s author is not a GitHub login the road can read. Report it on #435 with this run.",
     "unread": "GitHub's record of pull request #{n} could not be read: nothing about the change was judged, and "
               "enqueuing it again is fine.",
-    "programs": "Refused: the road's programs were read at {p}, not at the merge group's base {b}. The workflow is not "
+    "programs": "Refused: the road's programs were read at {p}, not at main's tip {b}. The workflow is not "
                 "what the road expects: report it on #435 with this run; do not enqueue again.",
     "parent": "Refused: the candidate's parent {p} is not the merge group's base {b}; a group holds one pull request, "
               "squashed onto its base. " + QUEUE,
@@ -5257,7 +5285,7 @@ class MergeGroup(RoadRun):
         self.assertIn(SAID["names"].format(n=self.N), summary.splitlines())
         self.assertIn(SAID["read_at"].format(b=self.base), summary.splitlines())
         self.assertIn(SAID["bound"].format(n=self.N, h=head, b=self.base), summary.splitlines())
-        self.assertEqual(r.refs, dict.fromkeys(("tier", "attack", "approval", "road"), self.base))  # never the candidate
+        self.assertEqual(r.refs, dict.fromkeys(("tier", "attack", "approval", "road"), "refs/heads/main"))  # never the candidate
         self.assertEqual([r.jobs[j][0] for j in ("attack", "approval", "road")], ["success", "success", "success"])
         self.assertEqual(r.calls, [["api", f"repos/o/r/pulls/{self.N}"]] + [self.statuses_call(head)] * 2)
         # the control: a success on the candidate commit is nothing; the bound head's own record is what counts
@@ -5272,7 +5300,7 @@ class MergeGroup(RoadRun):
         head = self.pull()
         self.serve(head, statuses={head: [status("success", "attacked", "reviewer-bot", head)]})
         r = self.road("pull_request_target", {"pull_request": {"number": self.N, "head": {"sha": head}, "user": {"login": "the-maker"}}})
-        self.assertEqual(r.refs, dict.fromkeys(("tier", "attack", "approval", "road"), ""))  # main's tip, as today
+        self.assertEqual(r.refs, dict.fromkeys(("tier", "attack", "approval", "road"), "refs/heads/main"))  # protected main's tip
         self.assertEqual((r.jobs["tier"][0], r.jobs["tier"][1]["head"], r.jobs["tier"][1]["author"]), ("success", head, "the-maker"))
         self.assertEqual((r.jobs["attack"][0], r.jobs["approval"][0], r.jobs["road"][0]), ("success", "failure", "failure"))
         self.assertIn("add a line that names the approval to the pull request's description", r.jobs["approval"][2])
@@ -5286,7 +5314,7 @@ class MergeGroup(RoadRun):
         r = self.road("merge_group", self.group(self.base, cand))
         self.assertNotIn("PLANTED", r.calls)
         self.assertEqual([(j, r.jobs[j][0]) for j in r.jobs], [("tier", "success"), ("attack", "success"), ("road", "success")])
-        self.assertEqual(r.refs, dict.fromkeys(("tier", "attack", "road"), self.base))
+        self.assertEqual(r.refs, dict.fromkeys(("tier", "attack", "road"), "refs/heads/main"))
         # and `group` itself refuses when the programs were not read at the group's base
         here = os.path.join(self.dir, "elsewhere")
         git(self.dir, "clone", "-q", self.work, here); git(here, "checkout", "-q", "--detach", self.start)
@@ -5356,12 +5384,18 @@ class MergeGroup(RoadRun):
         self.refused(self.road("merge_group", self.group(self.base, two)), "parents", p=2)
         other = self.squash(self.start, head)                                            # one parent, not the base
         self.refused(self.road("merge_group", self.group(self.base, other)), "parent", p=self.start, b=self.base)
-        git(self.work, "checkout", "-q", "--detach", self.base)                          # an entry ahead, not landed
-        ahead = self.squash(self.base, commit(self.work, "another change (#6)", **{"docs/b.md": "b\n"}))
+        # an unrelated branch (does not descend from main's tip) is refused by "base"
+        git(self.work, "checkout", "-q", "--detach", self.start)
+        unrelated = commit(self.work, "unrelated branch (#6)", **{"docs/b.md": "b\n"})
         git(self.work, "checkout", "-q", "main")
-        self.group(self.base, ahead, n=6)
-        behind = self.squash(ahead, head)
-        self.refused(self.road("merge_group", self.group(ahead, behind)), "base", b=ahead, m=self.base)
+        self.group(self.start, unrelated, n=6)
+        behind_unrelated = self.squash(unrelated, head)
+        self.refused(self.road("merge_group", self.group(unrelated, behind_unrelated)), "base", b=unrelated, m=self.base)
+        # a speculative predecessor touching road/ is refused by "predecessor_wall"
+        wall_pred = self.plumbed(self.base, {"road/notes.md": "wall\n"}, "wall predecessor (#8)")
+        self.group(self.base, wall_pred, n=8)
+        behind_wall = self.squash(wall_pred, head)
+        self.refused(self.road("merge_group", self.group(wall_pred, behind_wall)), "predecessor_wall", b=wall_pred, m=self.base)
 
     def test_a_candidate_gits_own_merge_cannot_build_is_refused_as_the_roads_binding(self):
         git(self.work, "checkout", "-q", "main")
