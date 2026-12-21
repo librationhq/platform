@@ -349,9 +349,18 @@ const ts = require(process.argv[1])
 
 const MAX_DEPTH = 120
 const MAX_FIXED_POINT_ROUNDS = 24
-const REACT_WRAPPERS = new Set(['memo', 'forwardRef'])
+const REACT_WRAPPER_NAMES = new Set(['memo', 'forwardRef', 'useCallback', 'useMemo'])
 
 function screenCalls(text) {
+  try {
+    return screenCallsInner(text)
+  } catch (err) {
+    if (err instanceof RangeError) return []
+    throw err
+  }
+}
+
+function screenCallsInner(text) {
   const sf = ts.createSourceFile(
     'screen.tsx',
     typeof text === 'string' ? text : '',
@@ -378,6 +387,8 @@ function screenCalls(text) {
       case 'fetch': return 'fetch'
       case 'read': return 'read'
       case 'hook': return 'hook'
+      case 'reactNamespace': return 'reactNs'
+      case 'reactWrapper': return 'reactWrap:' + v.name
       case 'str': return 'str:' + v.pos + ':' + v.text
       case 'tpl': return 'tpl:' + v.pos + ':' + v.template
       case 'fn': return 'fn:' + idOf(v.node)
@@ -532,21 +543,6 @@ function screenCalls(text) {
     return false
   }
 
-  function isReactWrapperCall(callNode, scope) {
-    const callee = unwrap(callNode.expression)
-    if (!callee) return false
-    if (ts.isIdentifier(callee) && REACT_WRAPPERS.has(callee.text)) {
-      return scope.lookup(callee.text) === null
-    }
-    if (ts.isPropertyAccessExpression(callee)
-        && ts.isIdentifier(callee.expression)
-        && callee.expression.text === 'React'
-        && REACT_WRAPPERS.has(callee.name.text)) {
-      return scope.lookup('React') === null
-    }
-    return false
-  }
-
   function collectBindingNames(node, out) {
     if (!node) return
     if (ts.isIdentifier(node)) {
@@ -571,7 +567,10 @@ function screenCalls(text) {
     const out = makeValSet()
     if (!vs) return out
     for (const v of vs.values()) {
-      if (v.kind === 'propsObj') {
+      if (v.kind === 'reactNamespace' && REACT_WRAPPER_NAMES.has(propName)) {
+        const w = { kind: 'reactWrapper', name: propName }
+        out.set(valKey(w), w)
+      } else if (v.kind === 'propsObj') {
         if (propName === trackProp && !v.excluded.has(propName)) {
           out.set('param:' + v.id, { kind: 'param', id: v.id })
         }
@@ -700,14 +699,36 @@ function screenCalls(text) {
     return posSummary.get(fnNode) || new Set()
   }
 
-  function ensurePropSummary(fnNode, defScope, propName) {
-    if (!fnNode || !fnNode.body) return
-    const rkey = idOf(fnNode) + ':' + propName
-    if (inProgressProp.has(rkey) || roundAnalyzedProp.has(rkey)) return
+  function helperSig(helperMap) {
+    if (!helperMap || helperMap.size === 0) return ''
+    const keys = [...helperMap.keys()].sort()
+    const parts = []
+    for (const k of keys) {
+      const vs = helperMap.get(k)
+      const ms = new Set()
+      for (const v of vs.values()) {
+        if (v.kind === 'fetch') ms.add('FETCH')
+        else if (v.kind === 'read') ms.add('GET')
+        else if (v.kind === 'fn') {
+          const ps = posSummary.get(v.node)
+          if (ps) for (const m of ps) ms.add(m)
+        }
+      }
+      if (ms.size > 0) parts.push(k + '=' + [...ms].sort().join(','))
+    }
+    return parts.join(';')
+  }
+
+  function ensurePropSummary(fnNode, defScope, propName, callHelperMap) {
+    if (!fnNode || !fnNode.body) return ''
+    const hsig = helperSig(callHelperMap)
+    const skey = idOf(fnNode) + '|' + hsig
+    const rkey = skey + ':' + propName
+    if (inProgressProp.has(rkey) || roundAnalyzedProp.has(rkey)) return skey
     roundAnalyzedProp.add(rkey)
     const p0 = fnNode.parameters && fnNode.parameters[0]
-    if (!p0 || p0.dotDotDotToken) return
-    if (!ts.isIdentifier(p0.name) && !ts.isObjectBindingPattern(p0.name)) return
+    if (!p0 || p0.dotDotDotToken) return skey
+    if (!ts.isIdentifier(p0.name) && !ts.isObjectBindingPattern(p0.name)) return skey
     inProgressProp.add(rkey)
     try {
       const symId = nextSymId++
@@ -724,11 +745,10 @@ function screenCalls(text) {
         includeDefaults: false,
         depth: 0,
       }
-      const inc = incomingHelperProps.get(fnNode)
       const propsObjVal = valOf({
         kind: 'obj',
         node: p0,
-        props: inc ? new Map(inc) : new Map(),
+        props: callHelperMap ? new Map(callHelperMap) : new Map(),
         spreadPropsObjs: [{ id: symId, excluded: new Set() }],
       })
       bindPattern(p0.name, propsObjVal, fnScope, ctx, 'declare')
@@ -737,17 +757,18 @@ function screenCalls(text) {
       }
       walkFunctionBody(fnNode, fnScope, ctx)
       if (propName === 'url') {
-        addMethodsToMap(urlPropSummary, fnNode, ctx.foundMethods)
+        addMethodsToMap(urlPropSummary, skey, ctx.foundMethods)
       } else if (propName === 'href') {
-        addMethodsToMap(hrefFetchSummary, fnNode, ctx.foundMethods)
-        if (ctx.foundHrefLink && !hrefLinkSummary.get(fnNode)) {
-          hrefLinkSummary.set(fnNode, true)
+        addMethodsToMap(hrefFetchSummary, skey, ctx.foundMethods)
+        if (ctx.foundHrefLink && !hrefLinkSummary.get(skey)) {
+          hrefLinkSummary.set(skey, true)
           summaryChanged = true
         }
       }
     } finally {
       inProgressProp.delete(rkey)
     }
+    return skey
   }
 
   function recordOrEmit(argVals, methods, ctx) {
@@ -780,22 +801,22 @@ function screenCalls(text) {
   function extractFetchMethods(initVals) {
     if (!initVals || initVals.size === 0) return ['GET']
     const methods = new Set()
-    let sawMethodProp = false
     for (const v of initVals.values()) {
       if (v.kind === 'obj') {
         const mv = v.props.get('method')
-        if (mv && mv.size > 0) {
-          for (const s of extractStrings(mv)) {
-            const up = s.toUpperCase()
-            if (/^[A-Z]+$/.test(up)) {
-              methods.add(up)
-              sawMethodProp = true
-            }
-          }
+        const valid = mv
+          ? extractStrings(mv).map(s => s.toUpperCase()).filter(s => /^[A-Z]+$/.test(s))
+          : []
+        if (valid.length > 0) {
+          for (const m of valid) methods.add(m)
+        } else {
+          methods.add('GET')
         }
+      } else {
+        methods.add('GET')
       }
     }
-    return sawMethodProp ? [...methods] : ['GET']
+    return methods.size > 0 ? [...methods] : ['GET']
   }
 
   function bindPattern(pattern, rhsVals, scope, ctx, mode) {
@@ -983,36 +1004,69 @@ function screenCalls(text) {
     }
     if (ts.isJsxNamespacedName(tag)) return
 
+    function collectCallHelperProps() {
+      const hmap = new Map()
+      const addHelpers = (propName, valSet) => {
+        if (!valSet || valSet.size === 0) return
+        for (const v of valSet.values()) {
+          let isHelper = false
+          if (v.kind === 'fetch' || v.kind === 'read') {
+            isHelper = true
+          } else if (v.kind === 'fn') {
+            const ms = ensurePosSummary(v.node, v.defScope)
+            if (ms && ms.size > 0) isHelper = true
+          }
+          if (isHelper) {
+            let cur = hmap.get(propName)
+            if (!cur) {
+              cur = new Map()
+              hmap.set(propName, cur)
+            }
+            cur.set(valKey(v), v)
+          }
+        }
+      }
+      for (const [attrName, entry] of activeProps) {
+        addHelpers(attrName, entry.valSet)
+      }
+      for (const sp of activeSpreads) {
+        for (const v of sp.valSet.values()) {
+          if (v.kind === 'obj') {
+            for (const [k, pv] of v.props) {
+              if (!sp.overridden.has(k)) addHelpers(k, pv)
+            }
+          }
+        }
+      }
+      return hmap
+    }
+
     const tagVals = evalExpr(tag, scope, ctx)
+    const callHelperMap = tagVals.size > 0 ? collectCallHelperProps() : null
     for (const tv of tagVals.values()) {
       if (tv.kind !== 'fn') continue
       const targetFn = tv.node
       const targetDefScope = tv.defScope
 
-      if (ctx.mode === 'discover') {
-        for (const [attrName, entry] of activeProps) {
-          for (const v of entry.valSet.values()) {
-            if (v.kind === 'fetch' || v.kind === 'read') {
-              addIncomingHelperProp(targetFn, attrName, v)
-            } else if (v.kind === 'fn') {
-              const ms = ensurePosSummary(v.node, v.defScope)
-              if (ms && ms.size > 0) addIncomingHelperProp(targetFn, attrName, v)
-            }
+      if (ctx.mode === 'discover' && callHelperMap && callHelperMap.size > 0) {
+        for (const [attrName, vs] of callHelperMap) {
+          for (const v of vs.values()) {
+            addIncomingHelperProp(targetFn, attrName, v)
           }
         }
       }
 
-      ensurePropSummary(targetFn, targetDefScope, 'url')
-      ensurePropSummary(targetFn, targetDefScope, 'href')
+      const skey = ensurePropSummary(targetFn, targetDefScope, 'url', callHelperMap)
+      ensurePropSummary(targetFn, targetDefScope, 'href', callHelperMap)
 
-      const urlMs = urlPropSummary.get(targetFn)
+      const urlMs = urlPropSummary.get(skey)
       if (urlMs && urlMs.size > 0) {
         const eff = effectiveProp('url')
         recordOrEmit(eff.valSet, [...urlMs], ctx)
       }
 
-      const hrefFetchMs = hrefFetchSummary.get(targetFn)
-      const isHrefLink = !!hrefLinkSummary.get(targetFn)
+      const hrefFetchMs = hrefFetchSummary.get(skey)
+      const isHrefLink = !!hrefLinkSummary.get(skey)
       if ((hrefFetchMs && hrefFetchMs.size > 0) || isHrefLink) {
         const eff = effectiveProp('href')
         if (hrefFetchMs && hrefFetchMs.size > 0) {
@@ -1155,12 +1209,40 @@ function screenCalls(text) {
       }
       if (ts.isCallExpression(node)) {
         const calleeVals = evalExpr(node.expression, scope, ctx)
+        let reactWrap = null
+        for (const cv of calleeVals.values()) {
+          if (cv.kind === 'reactWrapper') {
+            reactWrap = cv.name
+            break
+          }
+        }
+        if (reactWrap === 'useMemo' && node.arguments.length >= 1
+            && !ts.isSpreadElement(node.arguments[0])) {
+          for (let i = 1; i < node.arguments.length; i++) {
+            const a = node.arguments[i]
+            if (ts.isSpreadElement(a)) evalExpr(a.expression, scope, ctx)
+            else evalExpr(a, scope, ctx)
+          }
+          const factoryExpr = unwrap(node.arguments[0])
+          if (factoryExpr && (ts.isArrowFunction(factoryExpr) || ts.isFunctionExpression(factoryExpr))) {
+            return evalZeroArgReturn(factoryExpr, scope, ctx)
+          }
+          const fVals = evalExpr(node.arguments[0], scope, ctx)
+          let out = makeValSet()
+          for (const fv of fVals.values()) {
+            if (fv.kind === 'fn') {
+              out = union(out, evalZeroArgReturn(fv.node, fv.defScope, ctx))
+            }
+          }
+          return out
+        }
         const argVals = node.arguments.map(a =>
           ts.isSpreadElement(a) ? (evalExpr(a.expression, scope, ctx), EMPTY) : evalExpr(a, scope, ctx))
         for (const cv of calleeVals.values()) {
           if (cv.kind === 'hook') return valOf({ kind: 'read' })
         }
-        if (isReactWrapperCall(node, scope) && argVals.length >= 1) {
+        if ((reactWrap === 'memo' || reactWrap === 'forwardRef' || reactWrap === 'useCallback')
+            && argVals.length >= 1) {
           return argVals[0]
         }
         if (node.arguments.length >= 1 && !ts.isSpreadElement(node.arguments[0])) {
@@ -1217,6 +1299,18 @@ function screenCalls(text) {
             deferNestedFn(p, scope, ctx)
           } else if (ts.isSpreadAssignment(p)) {
             const sv = evalExpr(p.expression, scope, ctx)
+            const objs = [...sv.values()].filter(v => v.kind === 'obj')
+            if (objs.length > 0 && objs.length === sv.size) {
+              const commonKeys = new Set(objs[0].props.keys())
+              for (let i = 1; i < objs.length; i++) {
+                for (const k of [...commonKeys]) {
+                  if (!objs[i].props.has(k)) commonKeys.delete(k)
+                }
+              }
+              for (const k of commonKeys) {
+                for (const sp of spreadPropsObjs) sp.excluded.add(k)
+              }
+            }
             for (const item of sv.values()) {
               if (item.kind === 'obj') {
                 for (const [k, pv] of item.props) props.set(k, new Map(pv))
@@ -1336,11 +1430,41 @@ function screenCalls(text) {
     walkFunctionBody(fnNode, fnScope, ctx)
   }
 
+  function evalZeroArgReturn(fnNode, defScope, ctx) {
+    if (!fnNode || !fnNode.body || ctx.depth > MAX_DEPTH) return EMPTY
+    const fScope = new Scope(defScope, true)
+    if (fnNode.name && ts.isIdentifier(fnNode.name) && ts.isFunctionExpression(fnNode)) {
+      fScope.declare(fnNode.name.text, valOf({ kind: 'fn', node: fnNode, defScope }))
+    }
+    for (const p of fnNode.parameters || []) {
+      bindPattern(p.name, EMPTY, fScope, ctx, 'declare')
+    }
+    if (!ts.isBlock(fnNode.body)) {
+      return evalExpr(fnNode.body, fScope, ctx)
+    }
+    const prevRet = ctx.returnVals
+    const collected = makeValSet()
+    ctx.returnVals = collected
+    try {
+      const varNames = []
+      collectVarDeclNames(fnNode.body, varNames)
+      for (const vn of varNames) {
+        if (!fScope.bindings.has(vn)) fScope.declare(vn, EMPTY)
+      }
+      walkBlockStatements(fnNode.body.statements, fScope, ctx, false)
+      return collected
+    } finally {
+      ctx.returnVals = prevRet
+    }
+  }
+
   function walkFunctionBody(fnNode, fnScope, ctx) {
     if (!fnNode.body || ctx.depth > MAX_DEPTH) return
     ctx.depth++
     const prevDeferred = ctx.deferred
+    const prevRet = ctx.returnVals
     ctx.deferred = []
+    ctx.returnVals = null
     try {
       if (ts.isBlock(fnNode.body)) {
         const varNames = []
@@ -1359,6 +1483,7 @@ function screenCalls(text) {
       }
     } finally {
       ctx.deferred = prevDeferred
+      ctx.returnVals = prevRet
       ctx.depth--
     }
   }
@@ -1380,15 +1505,34 @@ function screenCalls(text) {
       } else if (isRoot && ts.isImportDeclaration(stmt) && stmt.importClause) {
         const clause = stmt.importClause
         if (clause.isTypeOnly) continue
-        if (clause.namedBindings && ts.isNamedImports(clause.namedBindings)) {
-          for (const spec of clause.namedBindings.elements) {
-            if (spec.isTypeOnly) continue
-            const orig = (spec.propertyName || spec.name).text
-            const local = spec.name.text
-            if (orig === 'useConsoleRead') {
-              scope.declare(local, valOf({ kind: 'hook' }))
-            } else if (local === 'fetch') {
-              scope.declare(local, EMPTY)
+        const modSpec = ts.isStringLiteral(stmt.moduleSpecifier)
+          ? stmt.moduleSpecifier.text
+          : ''
+        const isReactMod = modSpec === 'react'
+        if (clause.name) {
+          scope.declare(
+            clause.name.text,
+            isReactMod ? valOf({ kind: 'reactNamespace' }) : EMPTY,
+          )
+        }
+        if (clause.namedBindings) {
+          if (ts.isNamespaceImport(clause.namedBindings)) {
+            scope.declare(
+              clause.namedBindings.name.text,
+              isReactMod ? valOf({ kind: 'reactNamespace' }) : EMPTY,
+            )
+          } else if (ts.isNamedImports(clause.namedBindings)) {
+            for (const spec of clause.namedBindings.elements) {
+              if (spec.isTypeOnly) continue
+              const orig = (spec.propertyName || spec.name).text
+              const local = spec.name.text
+              if (orig === 'useConsoleRead') {
+                scope.declare(local, valOf({ kind: 'hook' }))
+              } else if (isReactMod && REACT_WRAPPER_NAMES.has(orig)) {
+                scope.declare(local, valOf({ kind: 'reactWrapper', name: orig }))
+              } else {
+                scope.declare(local, EMPTY)
+              }
             }
           }
         }
@@ -1404,6 +1548,7 @@ function screenCalls(text) {
         includeDefaults: false,
         depth: 0,
         deferred: null,
+        returnVals: null,
       }
       for (const stmt of stmts) {
         if (ts.isVariableStatement(stmt)) {
@@ -1412,11 +1557,17 @@ function screenCalls(text) {
             const init = unwrap(d.initializer)
             if (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) {
               scope.declare(d.name.text, valOf({ kind: 'fn', node: init, defScope: scope }))
-            } else if (ts.isCallExpression(init) && isReactWrapperCall(init, scope)
-                       && init.arguments.length >= 1) {
-              const inner = unwrap(init.arguments[0])
-              if (inner && (ts.isArrowFunction(inner) || ts.isFunctionExpression(inner))) {
-                scope.declare(d.name.text, valOf({ kind: 'fn', node: inner, defScope: scope }))
+            } else if (ts.isCallExpression(init) && init.arguments.length >= 1) {
+              const cv = evalExpr(init.expression, scope, dummyCtx)
+              let wrapName = null
+              for (const item of cv.values()) {
+                if (item.kind === 'reactWrapper') { wrapName = item.name; break }
+              }
+              if (wrapName === 'memo' || wrapName === 'forwardRef' || wrapName === 'useCallback') {
+                const inner = unwrap(init.arguments[0])
+                if (inner && (ts.isArrowFunction(inner) || ts.isFunctionExpression(inner))) {
+                  scope.declare(d.name.text, valOf({ kind: 'fn', node: inner, defScope: scope }))
+                }
               }
             } else if (ts.isObjectLiteralExpression(init)) {
               const ov = evalExpr(init, scope, dummyCtx)
@@ -1432,22 +1583,22 @@ function screenCalls(text) {
   }
 
   function walkStatement(stmt, scope, ctx) {
-    if (!stmt || ctx.depth > MAX_DEPTH) return
+    if (!stmt || ctx.depth > MAX_DEPTH) return false
     if (ts.isTypeAliasDeclaration(stmt) || ts.isInterfaceDeclaration(stmt)
         || ts.isImportDeclaration(stmt) || ts.isExportDeclaration(stmt)
         || ts.isEmptyStatement(stmt) || ts.isDebuggerStatement(stmt)) {
-      return
+      return false
     }
     ctx.depth++
     try {
       if (ts.isFunctionDeclaration(stmt)) {
         deferNestedFn(stmt, scope, ctx)
-        return
+        return false
       }
       if (ts.isClassDeclaration(stmt)) {
         const cv = walkClassMembers(stmt, scope, ctx)
         if (stmt.name) scope.declare(stmt.name.text, cv)
-        return
+        return false
       }
       if (ts.isVariableStatement(stmt)) {
         const isVar = !(stmt.declarationList.flags & (ts.NodeFlags.Const | ts.NodeFlags.Let))
@@ -1461,36 +1612,55 @@ function screenCalls(text) {
             bindPattern(d.name, rhs, scope, ctx, 'declare')
           }
         }
-        return
+        return false
       }
       if (ts.isExpressionStatement(stmt)) {
         evalExpr(stmt.expression, scope, ctx)
-        return
+        return false
       }
-      if (ts.isReturnStatement(stmt) || ts.isThrowStatement(stmt)
-          || ts.isExportAssignment(stmt)) {
+      if (ts.isReturnStatement(stmt)) {
+        if (stmt.expression) {
+          const rv = evalExpr(stmt.expression, scope, ctx)
+          if (ctx.returnVals) {
+            for (const [k, v] of rv) ctx.returnVals.set(k, v)
+          }
+        }
+        return true
+      }
+      if (ts.isThrowStatement(stmt)) {
         if (stmt.expression) evalExpr(stmt.expression, scope, ctx)
-        return
+        return true
+      }
+      if (ts.isExportAssignment(stmt)) {
+        if (stmt.expression) evalExpr(stmt.expression, scope, ctx)
+        return false
       }
       if (ts.isBlock(stmt)) {
         const childScope = new Scope(scope, false)
-        walkBlockStatements(stmt.statements, childScope, ctx, false)
-        return
+        return walkBlockStatements(stmt.statements, childScope, ctx, false)
       }
       if (ts.isIfStatement(stmt)) {
         evalExpr(stmt.expression, scope, ctx)
         const baseSnap = captureMutables(scope)
-        runInBranch(stmt.thenStatement, scope, ctx)
+        const thenTerm = runInBranch(stmt.thenStatement, scope, ctx)
         const thenSnap = captureMutables(scope)
         restoreMutables(baseSnap)
         if (stmt.elseStatement) {
-          runInBranch(stmt.elseStatement, scope, ctx)
+          const elseTerm = runInBranch(stmt.elseStatement, scope, ctx)
           const elseSnap = captureMutables(scope)
-          mergeBranchMutables([thenSnap, elseSnap])
+          const live = []
+          if (!thenTerm) live.push(thenSnap)
+          if (!elseTerm) live.push(elseSnap)
+          if (live.length === 0) return true
+          mergeBranchMutables(live)
+          return false
+        }
+        if (thenTerm) {
+          restoreMutables(baseSnap)
         } else {
           mergeBranchMutables([baseSnap, thenSnap])
         }
-        return
+        return false
       }
       if (ts.isForStatement(stmt)) {
         const loopScope = new Scope(scope, false)
@@ -1512,11 +1682,12 @@ function screenCalls(text) {
         }
         if (stmt.condition) evalExpr(stmt.condition, loopScope, ctx)
         const baseSnap = captureMutables(scope)
-        runInBranch(stmt.statement, loopScope, ctx)
+        const bodyTerm = runInBranch(stmt.statement, loopScope, ctx)
         if (stmt.incrementor) evalExpr(stmt.incrementor, loopScope, ctx)
         const afterSnap = captureMutables(scope)
-        mergeBranchMutables([baseSnap, afterSnap])
-        return
+        if (bodyTerm) restoreMutables(baseSnap)
+        else mergeBranchMutables([baseSnap, afterSnap])
+        return false
       }
       if (ts.isForOfStatement(stmt) || ts.isForInStatement(stmt)) {
         evalExpr(stmt.expression, scope, ctx)
@@ -1535,26 +1706,29 @@ function screenCalls(text) {
           assignTarget(stmt.initializer, EMPTY, loopScope, ctx)
         }
         const baseSnap = captureMutables(scope)
-        runInBranch(stmt.statement, loopScope, ctx)
+        const bodyTerm = runInBranch(stmt.statement, loopScope, ctx)
         const afterSnap = captureMutables(scope)
-        mergeBranchMutables([baseSnap, afterSnap])
-        return
+        if (bodyTerm) restoreMutables(baseSnap)
+        else mergeBranchMutables([baseSnap, afterSnap])
+        return false
       }
       if (ts.isWhileStatement(stmt)) {
         evalExpr(stmt.expression, scope, ctx)
         const baseSnap = captureMutables(scope)
-        runInBranch(stmt.statement, new Scope(scope, false), ctx)
+        const bodyTerm = runInBranch(stmt.statement, new Scope(scope, false), ctx)
         const afterSnap = captureMutables(scope)
-        mergeBranchMutables([baseSnap, afterSnap])
-        return
+        if (bodyTerm) restoreMutables(baseSnap)
+        else mergeBranchMutables([baseSnap, afterSnap])
+        return false
       }
       if (ts.isDoStatement(stmt)) {
         const baseSnap = captureMutables(scope)
-        runInBranch(stmt.statement, new Scope(scope, false), ctx)
+        const bodyTerm = runInBranch(stmt.statement, new Scope(scope, false), ctx)
         evalExpr(stmt.expression, scope, ctx)
         const afterSnap = captureMutables(scope)
+        if (bodyTerm) return true
         mergeBranchMutables([baseSnap, afterSnap])
-        return
+        return false
       }
       if (ts.isSwitchStatement(stmt)) {
         evalExpr(stmt.expression, scope, ctx)
@@ -1567,40 +1741,47 @@ function screenCalls(text) {
           else hasDefault = true
           restoreMutables(baseSnap)
           const clauseScope = new Scope(switchScope, false)
-          walkBlockStatements(clause.statements, clauseScope, ctx, false)
-          branchSnaps.push(captureMutables(scope))
+          const clauseTerm = walkBlockStatements(clause.statements, clauseScope, ctx, false)
+          if (!clauseTerm) branchSnaps.push(captureMutables(scope))
         }
         if (!hasDefault) branchSnaps.push(baseSnap)
+        if (branchSnaps.length === 0) return true
         mergeBranchMutables(branchSnaps)
-        return
+        return false
       }
       if (ts.isTryStatement(stmt)) {
         const baseSnap = captureMutables(scope)
-        walkStatement(stmt.tryBlock, scope, ctx)
+        const tryTerm = runInBranch(stmt.tryBlock, scope, ctx)
         const trySnap = captureMutables(scope)
+        let catchTerm = false
         if (stmt.catchClause) {
           restoreMutables(baseSnap)
           const catchScope = new Scope(scope, false)
           if (stmt.catchClause.variableDeclaration) {
             bindPattern(stmt.catchClause.variableDeclaration.name, EMPTY, catchScope, ctx, 'declare')
           }
-          walkBlockStatements(stmt.catchClause.block.statements, catchScope, ctx, false)
+          catchTerm = walkBlockStatements(stmt.catchClause.block.statements, catchScope, ctx, false)
           const catchSnap = captureMutables(scope)
-          mergeBranchMutables([trySnap, catchSnap])
-        } else {
+          const live = []
+          if (!tryTerm) live.push(trySnap)
+          if (!catchTerm) live.push(catchSnap)
+          if (live.length > 0) mergeBranchMutables(live)
+        } else if (!tryTerm) {
           mergeBranchMutables([baseSnap, trySnap])
+        } else {
+          restoreMutables(baseSnap)
         }
-        if (stmt.finallyBlock) walkStatement(stmt.finallyBlock, scope, ctx)
-        return
+        const finTerm = stmt.finallyBlock ? runInBranch(stmt.finallyBlock, scope, ctx) : false
+        return finTerm || (tryTerm && (!stmt.catchClause || catchTerm))
       }
       if (ts.isLabeledStatement(stmt)) {
-        walkStatement(stmt.statement, scope, ctx)
-        return
+        return walkStatement(stmt.statement, scope, ctx)
       }
       if (ts.isWithStatement(stmt)) {
         evalExpr(stmt.expression, scope, ctx)
-        walkStatement(stmt.statement, new Scope(scope, false), ctx)
+        return walkStatement(stmt.statement, new Scope(scope, false), ctx)
       }
+      return false
     } finally {
       ctx.depth--
     }
@@ -1618,7 +1799,7 @@ function screenCalls(text) {
     const ownDeferred = []
     ctx.deferred = ownDeferred
     try {
-      walkStatement(stmt, scope, ctx)
+      return walkStatement(stmt, scope, ctx)
     } finally {
       flushDeferred(ctx, ownDeferred, prevDeferred)
     }
@@ -1629,19 +1810,28 @@ function screenCalls(text) {
     const prevDeferred = ctx.deferred
     const ownDeferred = []
     ctx.deferred = ownDeferred
+    let terminated = false
     try {
       for (const stmt of stmts) {
-        walkStatement(stmt, scope, ctx)
+        if (walkStatement(stmt, scope, ctx)) {
+          terminated = true
+          break
+        }
       }
     } finally {
       flushDeferred(ctx, ownDeferred, prevDeferred)
     }
+    return terminated
   }
 
   function makeRootScope() {
     const root = new Scope(null, true)
     root.declare('fetch', valOf({ kind: 'fetch' }))
     root.declare('useConsoleRead', valOf({ kind: 'hook' }))
+    root.declare('React', valOf({ kind: 'reactNamespace' }))
+    for (const name of REACT_WRAPPER_NAMES) {
+      root.declare(name, valOf({ kind: 'reactWrapper', name }))
+    }
     return root
   }
 
@@ -1777,21 +1967,26 @@ class _TsWorker:
     def analyze(self, text, *, timeout=15.0):
         payload = json.dumps({"text": text}) + "\n"
         with self._lock:
-            if self._proc is None or self._proc.poll() is not None:
-                self._close_locked()
-                self._start()
-            proc = self._proc
-            try:
-                proc.stdin.write(payload)
-                proc.stdin.flush()
-            except OSError:
-                self._close_locked()
-                self._start()
+            reused = self._proc is not None and self._proc.poll() is None
+            line = None
+            for attempt in range(2):
+                if self._proc is None or self._proc.poll() is not None:
+                    self._close_locked()
+                    self._start()
+                    reused = False
                 proc = self._proc
-                proc.stdin.write(payload)
-                proc.stdin.flush()
-            line = self._read_line(proc, timeout)
-            if not line:
+                try:
+                    proc.stdin.write(payload)
+                    proc.stdin.flush()
+                    line = self._read_line(proc, timeout)
+                except OSError:
+                    line = ""
+                if line:
+                    break
+                if line == "" and reused and attempt == 0:
+                    self._close_locked()
+                    reused = False
+                    continue
                 err = ""
                 if proc.stderr is not None and proc.poll() is not None:
                     try:
@@ -1799,8 +1994,9 @@ class _TsWorker:
                     except OSError:
                         err = ""
                 self._close_locked()
+                reason = "timed out" if line is None else "exited unexpectedly"
                 raise RuntimeError(
-                    f"TypeScript screen_calls worker failed or timed out: {err.strip()}"
+                    f"TypeScript screen_calls worker {reason}: {err.strip()}"
                 )
         try:
             answer = json.loads(line)

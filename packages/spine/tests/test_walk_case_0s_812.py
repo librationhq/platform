@@ -1,7 +1,9 @@
 """Zero-database witnesses for the completion walk's #812 step 0s guard
 (`walk_case.screen_calls` per-component `url`-prop binding).
 """
+import os
 import pathlib
+import signal
 import unittest
 from unittest import mock
 
@@ -1032,6 +1034,249 @@ class ScreenCallsUrlPropBindingTests(unittest.TestCase):
                 ("POST", "/api/both-b-real"),
                 ("POST", "/api/obj-spread-fixed-real"),
             ],
+        )
+
+    def test_p1_1_use_callback_and_use_memo_propagation(self):
+        source = """
+        import React, { useCallback, useMemo } from 'react'
+        function Child({ act, url }: { act: (u: string) => void; url: string }) {
+          return <button onClick={() => act(url)}>Go</button>
+        }
+        function CallbackDirect({ url }: { url: string }) {
+          const send = useCallback((u: string) => fetch(u, { method: 'POST' }), [])
+          return <button onClick={() => send(url)}>Send</button>
+        }
+        function ReactCallbackProp() {
+          const act = React.useCallback((u: string) => fetch(u, { method: 'PUT' }), [])
+          return <Child act={act} url="/api/react-cb-prop-real" />
+        }
+        function MemoUrlLiteral() {
+          const endpoint = useMemo(() => '/api/memo-url-real', [])
+          fetch(endpoint, { method: 'POST' })
+          return null
+        }
+        function MemoPropAlias({ url }: { url: string }) {
+          const target = React.useMemo(() => url, [url])
+          return <button onClick={() => fetch(target, { method: 'POST' })}>Go</button>
+        }
+        function MemoHelperFactory({ url }: { url: string }) {
+          const send = useMemo(() => (u: string) => fetch(u, { method: 'DELETE' }), [])
+          return <button onClick={() => send(url)}>Del</button>
+        }
+        function MemoBlockShadow({ url }: { url: string }) {
+          const target = useMemo(() => {
+            const url = '/api/memo-shadow-inner-real'
+            return url
+          }, [])
+          return <button onClick={() => fetch(target, { method: 'POST' })}>Go</button>
+        }
+        export function Screen() {
+          const directSend = useCallback((u: string) => fetch(u, { method: 'PATCH' }), [])
+          directSend('/api/cb-direct-real')
+          return (
+            <div>
+              <CallbackDirect url="/api/cb-prop-real" />
+              <ReactCallbackProp />
+              <MemoUrlLiteral />
+              <MemoPropAlias url="/api/memo-alias-real" />
+              <MemoHelperFactory url="/api/memo-factory-real" />
+              <MemoBlockShadow url="/api/memo-shadow-prop-ignored" />
+            </div>
+          )
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("PUT", "/api/react-cb-prop-real"),
+                ("POST", "/api/memo-url-real"),
+                ("POST", "/api/memo-shadow-inner-real"),
+                ("PATCH", "/api/cb-direct-real"),
+                ("POST", "/api/cb-prop-real"),
+                ("POST", "/api/memo-alias-real"),
+                ("DELETE", "/api/memo-factory-real"),
+            ],
+        )
+
+    def test_p1_2_terminating_if_else_branches_do_not_taint_fallthrough(self):
+        source = """
+        function EarlyReturnDisplay(cond: boolean) {
+          let url = '/api/fallthrough-real'
+          if (cond) {
+            url = '/api/display-only-ignored'
+            return <code>{url}</code>
+          }
+          fetch(url, { method: 'POST' })
+          return null
+        }
+        function GuardedReturn({ url, dryRun }: { url: string; dryRun: boolean }) {
+          if (!dryRun) {
+            url = '/api/guarded-real'
+          } else {
+            return <code>{url}</code>
+          }
+          fetch(url, { method: 'POST' })
+          return null
+        }
+        function ThrowBranch({ url, fail }: { url: string; fail: boolean }) {
+          if (fail) {
+            throw new Error(url)
+          } else {
+            url = '/api/after-throw-real'
+          }
+          fetch(url, { method: 'POST' })
+          return null
+        }
+        export function Screen() {
+          return (
+            <div>
+              <GuardedReturn url="/api/guarded-prop-ignored" dryRun={false} />
+              <ThrowBranch url="/api/throw-prop-ignored" fail={false} />
+            </div>
+          )
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/fallthrough-real"),
+                ("POST", "/api/guarded-real"),
+                ("POST", "/api/after-throw-real"),
+            ],
+        )
+
+    def test_p1_3_object_spread_overridden_by_second_object_spread(self):
+        source = """
+        async function post(url: string) {
+          return fetch(url, { method: 'POST' })
+        }
+        function ConfirmAct({ url }: { url: string }) {
+          return <button onClick={() => post(url)}>Go</button>
+        }
+        function DoubleSpreadOverride(props: { url: string }) {
+          const fixed = { url: '/api/second-spread-fixed-real' }
+          const combined = { ...props, ...fixed }
+          return <ConfirmAct {...combined} />
+        }
+        export function Screen() {
+          return <DoubleSpreadOverride url="/api/first-spread-prop-ignored" />
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [("POST", "/api/second-spread-fixed-real")],
+        )
+
+    def test_p1_4_context_sensitive_and_spread_forwarded_helper_props(self):
+        source = """
+        async function post(url: string) {
+          return fetch(url, { method: 'POST' })
+        }
+        async function put(url: string) {
+          return fetch(url, { method: 'PUT' })
+        }
+        function copyOnly(url: string) {
+          return navigator.clipboard.writeText(url)
+        }
+        function ActionRow({ act, url }: { act: (u: string) => void; url: string }) {
+          return <button onClick={() => act(url)}>Run</button>
+        }
+        function Leaf({ act, url }: { act: (u: string) => void; url: string }) {
+          return <button onClick={() => act(url)}>Leaf</button>
+        }
+        function Middle(props: { act: (u: string) => void; url: string }) {
+          return <Leaf {...props} />
+        }
+        export function Screen() {
+          const sharedPost = { act: post }
+          const sharedCopy = { act: copyOnly }
+          return (
+            <div>
+              <ActionRow act={post} url="/api/ctx-post-real" />
+              <ActionRow act={copyOnly} url="/api/ctx-copy-ignored" />
+              <ActionRow act={put} url="/api/ctx-put-real" />
+              <Middle act={post} url="/api/spread-fwd-post-real" />
+              <Middle act={copyOnly} url="/api/spread-fwd-copy-ignored" />
+              <Leaf {...sharedPost} url="/api/obj-spread-post-real" />
+              <Leaf {...sharedCopy} url="/api/obj-spread-copy-ignored" />
+            </div>
+          )
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/ctx-post-real"),
+                ("PUT", "/api/ctx-put-real"),
+                ("POST", "/api/spread-fwd-post-real"),
+                ("POST", "/api/obj-spread-post-real"),
+            ],
+        )
+
+    def test_p1_5_import_shadowing_default_namespace_aliased_and_fake_react(self):
+        source_default_fetch = """
+        import fetch from './fake-fetch'
+        import useConsoleRead from './fake-session'
+        import * as window from './fake-window'
+        export function Screen() {
+          fetch('/api/default-import-fetch-ignored', { method: 'POST' })
+          window.fetch('/api/ns-import-window-ignored', { method: 'POST' })
+          const read = useConsoleRead()
+          read('/api/default-import-hook-ignored')
+          return null
+        }
+        """
+        self.assertEqual(case.screen_calls(source_default_fetch), [])
+
+        source_aliased_and_fake_react = """
+        import { otherHook as useConsoleRead } from './other'
+        import { notMemo as memo, notCallback as useCallback, notMemoVal as useMemo } from './fake-react'
+        import React from './fake-react-default'
+        const FakeMemo = memo(({ url }: { url: string }) => {
+          return <button onClick={() => fetch(url, { method: 'POST' })}>No</button>
+        })
+        export function Screen() {
+          const read = useConsoleRead()
+          read('/api/aliased-fake-hook-ignored')
+          const send = useCallback((u: string) => fetch(u, { method: 'POST' }), [])
+          send('/api/fake-use-callback-ignored')
+          const endpoint = useMemo(() => '/api/fake-use-memo-ignored', [])
+          fetch(endpoint, { method: 'POST' })
+          const send2 = React.useCallback((u: string) => fetch(u, { method: 'POST' }), [])
+          send2('/api/fake-react-ns-ignored')
+          return <FakeMemo url="/api/fake-memo-ignored" />
+        }
+        """
+        self.assertEqual(case.screen_calls(source_aliased_and_fake_react), [])
+
+    def test_p1_6_worker_transparent_retry_after_immediate_sigkill(self):
+        # Prime the persistent worker, SIGKILL it with 0ms delay (no sleep),
+        # and verify the very next call recovers transparently on a fresh worker.
+        self.assertEqual(
+            case.screen_calls("fetch('/api/before-kill', { method: 'POST' })"),
+            [("POST", "/api/before-kill")],
+        )
+        proc = case._TS_WORKER._proc
+        self.assertIsNotNone(proc)
+        os.kill(proc.pid, signal.SIGKILL)
+        self.assertEqual(
+            case.screen_calls("fetch('/api/after-kill', { method: 'POST' })"),
+            [("POST", "/api/after-kill")],
+        )
+
+    def test_p2_1_deep_nesting_range_error_and_conditional_fetch_init(self):
+        deep = "(" * 1500 + "'/api/deep'" + ")" * 1500
+        self.assertEqual(case.screen_calls(deep), [])
+        # Worker must remain healthy after RangeError recovery.
+        cond_init = """
+        export function Screen(write: boolean) {
+          fetch('/api/cond-init', write ? { method: 'POST' } : {})
+          return null
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(cond_init),
+            [("POST", "/api/cond-init"), ("GET", "/api/cond-init")],
         )
 
 
