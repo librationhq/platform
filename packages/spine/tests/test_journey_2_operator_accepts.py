@@ -199,14 +199,16 @@ GHOST = "loop-nobody"
 #: dispatcher holds the pager, so the seat that answers was paged (#547).
 ONCALL = DISPATCHER
 REPORTER = "wren@example.edu"   # the living loop's `_report` files as her
-#: The ten console acts with an API route and no screen (AC-7; the
-#: capability map's list), by the route's last path segment.
-NO_SCREEN = ("ratify", "route", "not-campus", "attest-verification",
-             "corrections", "confessions", "reopen", "close", "withdraw",
-             "instruction")
-#: The dispatcher lane's routes, which DO have a screen (`Dispatch.tsx`):
+#: Console acts with an API route and no screen yet (AC-7; the capability
+#: map's remaining unscreened list), by the route's last path segment.
+#: Five acts (corrections, confessions, reopen, withdraw, instruction) now
+#: have a screen in `CardNoticeActions.tsx` (#3747) and moved to WITH_SCREEN.
+NO_SCREEN = ("ratify", "route", "not-campus", "attest-verification", "close")
+#: Console routes that DO have a screen (`Dispatch.tsx`, `CardNoticeActions.tsx`):
 #: the same scan must find them, or its "absent" verdicts measure nothing.
-WITH_SCREEN = ("assign", "acknowledge", "reassign", "dispatch")
+WITH_SCREEN = ("assign", "acknowledge", "reassign", "dispatch",
+               "corrections", "confessions", "reopen", "withdraw",
+               "instruction")
 
 
 def _answers(**u):
