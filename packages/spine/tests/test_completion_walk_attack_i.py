@@ -76,7 +76,9 @@ class EveryStepAnotherBreakFirstRun(Breaks, unittest.TestCase):
     #: ordinary step, on her page showing the answer given)
     #: (#464: ~~"1.3"~~: no longer marked; its break here fails it as an
     #: ordinary step, on the view's role check)
-    MARKED = {"R4", "R3", "1.5b"}
+    #: (#486: ~~"R4"~~: no longer marked; its break here fails it as an
+    #: ordinary step, on the first delivery's report count)
+    MARKED = {"R3", "1.5b"}
     SPREAD = {
         # 4b's break: the first answer by a seat she contests was answered
         # and never written, so the step stops before any seat takes her

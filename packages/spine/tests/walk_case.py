@@ -95,6 +95,11 @@ READ_ROLE, READ_PASSWORD = "spine_walk_reader", "walk-read-login"
 #: The standing safety line, the register's line 12 (the carrying SMS's
 #: first sentence, "after the safety line").
 SAFETY_LINE = "If this is an emergency, call 911 or campus safety now."
+#: The walk's own copies of the inbound SMS reply phrases (#812 step R4):
+#: held here so step R4 compares each delivery's reply against what was
+#: actually filed without comparing the product against its own constant.
+SMS_RECEIVED = "Your report was received."
+SMS_NOT_YET_PROCESSED = "not yet processed"
 #: The register's §3 table, lines 51 and 53, slots unfilled.
 SEATED_ROUTED = "Your report about {place} has been given to {owner role}."
 SEATED_CLOSED_VERIFIED = "Your report about {place} is closed. The fix held."
@@ -261,6 +266,70 @@ def check_refused_page(html_text, *, secrets=()):
     for secret in secrets:
         if secret and (secret in html_text or secret in unescaped):
             violations.append(f"refused page carries secret: {secret!r}")
+    return violations
+
+
+def check_sms_delivery_reply(response_body, *, filed_delta, expected=None):
+    """Compare an inbound SMS delivery's reply with what was actually filed
+    (#812 step R4, #486).
+
+    Returns a list of violation descriptions (empty when the reply honestly
+    matches the database state left by the delivery):
+      * When `filed_delta == 1` (the delivery filed a new report row in
+        `spine.reports`): `disposition` must be `'admitted'`, `reply` must
+        carry `SMS_RECEIVED`, and `reply` must not claim `'queued'` or
+        `'not yet processed'`.
+      * When `filed_delta == 0` and `expected` is provided (an idempotent
+        provider retry): the response body must match the recorded `expected`
+        outcome verbatim and must never falsely claim `'queued'` /
+        `'not yet processed'` against an admitted first delivery.
+    """
+    violations = []
+    if not isinstance(response_body, dict):
+        return [f"reply body is not a JSON object: {response_body!r}"]
+    disp = response_body.get("disposition")
+    reply = response_body.get("reply")
+    if not isinstance(reply, str) or not reply:
+        violations.append(f"missing or empty reply text: {response_body!r}")
+        reply = ""
+    lowered = reply.lower()
+    if filed_delta == 1:
+        if disp != "admitted":
+            violations.append(
+                f"delivery was filed as a report, yet answered "
+                f"disposition={disp!r}: {reply!r}"
+            )
+        if SMS_RECEIVED not in reply:
+            violations.append(
+                f"delivery was filed as a report, yet reply lacks "
+                f"{SMS_RECEIVED!r}: {reply!r}"
+            )
+        if SMS_NOT_YET_PROCESSED in lowered or "queued" in lowered:
+            violations.append(
+                f"delivery was filed as a report, yet reply claims queued / "
+                f"not yet processed: {reply!r}"
+            )
+    elif filed_delta == 0:
+        if expected is not None and response_body != expected:
+            violations.append(
+                f"retry did not repeat the recorded outcome: "
+                f"got {response_body!r}, expected {expected!r}"
+            )
+        if (
+            expected is not None
+            and expected.get("disposition") == "admitted"
+            and (disp != "admitted"
+                 or SMS_NOT_YET_PROCESSED in lowered
+                 or "queued" in lowered)
+        ):
+            violations.append(
+                f"retry of a filed delivery answered untrue state: "
+                f"{response_body!r}"
+            )
+    else:
+        violations.append(
+            f"unexpected filed report delta {filed_delta!r} for {response_body!r}"
+        )
     return violations
 
 # ── names the walk holds for what it tests (never the product's constants) ──
@@ -613,11 +682,13 @@ class Carrier:
                 if r.get("wire") in ("sms", "reply")
                 and r["endpoint"] == endpoint]
 
-    def text_in(self, client, *, from_number, body):
+    def text_in(self, client, *, from_number, body, carrier_message_id=None):
         """The inbound leg: her phone texts the campus; the carrier posts it
         to the product's webhook and hands the reply to her phone."""
-        r = client.post("/webhooks/sms/inbound",
-                        json={"from_number": from_number, "body": body})
+        payload = {"from_number": from_number, "body": body}
+        if carrier_message_id is not None:
+            payload["carrier_message_id"] = carrier_message_id
+        r = client.post("/webhooks/sms/inbound", json=payload)
         if r.status_code == 200 and r.json().get("reply"):
             self.store.add({"wire": "reply", "endpoint": from_number,
                             "body": r.json()["reply"], "client_ref": "reply"})

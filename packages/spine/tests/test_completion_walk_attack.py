@@ -63,11 +63,10 @@ class TheCureAttackedRoundThree(unittest.TestCase):
         self.assertRed("4c", "the seat answered handling_stands and her page "
                        "tells her the way her report was handled was wrong")
 
-    @unittest.expectedFailure
     def test_R4_a_filed_delivery_answered_not_yet_processed(self):
-        """EXPECTED_FAILURE: #812, outside #486's mark, step R4 compares each delivery's reply with what was filed.
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_completion_walk.py
-        EXPECTED_FAILURE_PATH: packages/spine/tests/walk_case.py
+        """#812 (cured with #486): step R4 compares each delivery's reply with
+        what was filed; no longer marked as an expected failure now that step
+        R4 walks and checks the delivery's reply against what was filed.
         """
         self.assertIn("R4", _APPLIED3, "the break did not reach the webhook")
         self.assertRed("R4", "the second delivery was filed and its reply "

@@ -13,8 +13,8 @@ the mark. The result never says so: a marked step that passes prints FAILED,
 "passed without its issue's change: find out why", because a pass the walk
 did not expect may have another cause (a login that can become the owner
 passes #464's step, and passed #510's before it landed). A step that fails with no owning issue is
-not marked. Two marks cannot
-flip on their issue's landing alone (R4 #486, R5 #619; 4c #635 now walks):
+not marked. One mark cannot
+flip on its issue's landing alone (R5 #619; R4 #486 and 4c #635 now walk):
 each says so in its mark and its row, and names what the change that lands
 its issue must update in the step.
 
@@ -484,12 +484,12 @@ STEPS = {
         "E) is understood and drafted, card B holds a draft, and an open "
         "clock waits at the desk, each read in the approver's own session"),
     "test_81_a_carrier_message_delivered_twice_makes_one_report": (
-        "R4", "refusal: the stand-in carrier delivers the same text from the "
-        "same phone twice to today's webhook; the first delivery makes "
-        "exactly one report, and the two make one (the walk's own count). "
-        "This step "
-        "cannot flip on #486's landing alone: the change that lands #486 "
-        "must put the carrier's message id into these two deliveries"),
+        "R4", "refusal: the stand-in carrier delivers the same text with one "
+        "carrier message id twice to the webhook, then a distinct carrier "
+        "message id with the same text; the first makes one report, the retry "
+        "leaves one report and repeats the recorded outcome, the distinct "
+        "message is admitted separately, and each delivery's reply matches "
+        "what was filed (#486, #812)"),
     "test_82_an_operator_act_sent_twice_is_applied_once": (
         "R5a", "refusal: the approver resolves one open clock twice; the "
         "first is taken, the repeat is refused and the clock is gone from "
@@ -2230,35 +2230,63 @@ class CompletionWalk(unittest.TestCase):
         self.assertTrue(drafts, "card B holds no draft")
         self.case["b_draft"] = drafts[0]
 
-    @unittest.expectedFailure
     def test_81_a_carrier_message_delivered_twice_makes_one_report(self):
-        """EXPECTED_FAILURE: #486 one carrier message delivered twice makes one report; this step cannot flip on #486's landing alone: the change that lands #486 must put the carrier's message id into this step's two deliveries and remove this mark.
-        (Pins today's webhook: a delivery carries no carrier id, so the same
-        message is the same phone and the same words, delivered twice. #486
-        keys identity on the carrier's message id, which today's webhook
-        does not take, and admits a distinct message with the same words
-        separately, so a correct cure leaves this step as it is until its
-        change edits it. Before the promise, the first delivery must have
-        made a report: a texted report silently lost is not #486's gap.)
-        EXPECTED_FAILURE_PATH: packages/spine/api/app.py
+        """#486 and #812 step R4: one carrier message delivered twice makes one
+        report and repeats the recorded outcome; a distinct carrier message
+        carrying the same text is admitted separately; and each delivery's
+        reply is compared with what was actually filed. ~~EXPECTED_FAILURE~~
+        kept since #486 and #812 step R4 landed, so no longer marked.
         """
         text = "The Aspen west door opener is jammed half open."
+        msg_id = "SM-walk-r4-001"
+        distinct_id = "SM-walk-r4-002"
         count = ("SELECT count(*) FROM spine.reports WHERE tenant_id = %s "
                  "AND content_text = %s")
         first = self.carrier.text_in(self.wire, from_number=case.TEXTER,
-                                     body=text)
+                                     body=text, carrier_message_id=msg_id)
         self.assertEqual(first.status_code, 200, first.text)
         # the reports the first delivery made (the walk's own count)
         [(made_first,)] = self.read(count, T1, text)
         self.assertEqual(made_first, 1, "the first delivery of a texted "
                          f"report did not make exactly one report: it made "
                          f"{made_first} ({first.text})")
+        self.assertEqual(
+            case.check_sms_delivery_reply(first.json(), filed_delta=made_first),
+            [],
+            f"the first delivery's reply did not match what was filed: "
+            f"{first.text}",
+        )
         again = self.carrier.text_in(self.wire, from_number=case.TEXTER,
-                                     body=text)
+                                     body=text, carrier_message_id=msg_id)
         self.assertEqual(again.status_code, 200, again.text)
         [(made,)] = self.read(count, T1, text)
-        self.promise("#486", made == 1, f"one message delivered twice made "
-                     f"{made} reports")
+        self.assertEqual(made, 1, f"one message delivered twice made "
+                         f"{made} reports")
+        self.assertEqual(
+            case.check_sms_delivery_reply(
+                again.json(), filed_delta=made - made_first,
+                expected=first.json()),
+            [],
+            f"the duplicate retry's reply did not match the recorded outcome: "
+            f"{again.text}",
+        )
+        distinct = self.carrier.text_in(self.wire, from_number=case.TEXTER,
+                                        body=text,
+                                        carrier_message_id=distinct_id)
+        self.assertEqual(distinct.status_code, 200, distinct.text)
+        [(made_distinct,)] = self.read(count, T1, text)
+        self.assertEqual(
+            made_distinct, 2,
+            f"a distinct carrier message with the same text was not admitted "
+            f"separately: {made_distinct} ({distinct.text})",
+        )
+        self.assertEqual(
+            case.check_sms_delivery_reply(
+                distinct.json(), filed_delta=made_distinct - made),
+            [],
+            f"the distinct delivery's reply did not match what was filed: "
+            f"{distinct.text}",
+        )
 
     def test_82_an_operator_act_sent_twice_is_applied_once(self):
         task, = self.need("r5_task")
