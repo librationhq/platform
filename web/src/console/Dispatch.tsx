@@ -201,6 +201,11 @@ function ackState(deadline: string): string {
  *  time, not decoration. */
 export const HOLD_MS = 900
 
+/** Bounded cancel-drain and post-outcome-switch pointer settling window
+ *  (matching `--dur-hold-drain: 450ms` in `console-tokens.css`; tracked with
+ *  `Date.now()` so zero extra `setTimeout` timers exist on this surface). */
+const CANCEL_DRAIN_MS = 450
+
 /** WHICH ROW AN ACT LANDS ON, in the accessibility tree (issue 1090). A
  *  screen-reader user moving by control hears its name and its description,
  *  never the row above it, so with two rows every box and hold read alike.
@@ -234,32 +239,622 @@ const assignmentNamed = (id: string, act: string): Named => ({
  *  fill face, the `.fill small` accountability line naming the human, the
  *  weight-note beside it. One local component so a second dialect of the
  *  hold is impossible on this surface by construction. */
+const TOUCH_FUZZ_PX = 12
+const REFLOW_MOVE_PX = 8
+const DISPLACED_GUARD_TTL_MS = 3000
+const WHEEL_SCROLL_WINDOW_MS = 150
+
+type ScreenPoint = { x: number; y: number }
+type ViewportRect = { left: number; top: number; right: number; bottom: number }
+type VisualViewportSnap = { offsetLeft: number; offsetTop: number; scale: number }
+type DisplacedFieldGuard = {
+  rects: ViewportRect[]
+  priorHoldRect: ViewportRect | null
+  scrollY: number
+  refused: boolean
+  refusedAt: number | null
+  outsideAnchor: ScreenPoint | null
+}
+
+function hasPointCoords(ev: { clientX?: number; clientY?: number }): boolean {
+  const x = typeof ev.clientX === 'number' ? ev.clientX : 0
+  const y = typeof ev.clientY === 'number' ? ev.clientY : 0
+  return x !== 0 || y !== 0
+}
+
+function isNearPoint(a: ScreenPoint, b: ScreenPoint, radius: number): boolean {
+  return Math.hypot(a.x - b.x, a.y - b.y) <= radius
+}
+
+function readRect(el: HTMLElement | null): ViewportRect | null {
+  if (!el) return null
+  const r = el.getBoundingClientRect()
+  if (r.width <= 0 && r.height <= 0) return null
+  return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
+}
+
+function isPointInRect(pt: ScreenPoint, r: ViewportRect, pad = 0): boolean {
+  return pt.x >= r.left - pad
+    && pt.x <= r.right + pad
+    && pt.y >= r.top - pad
+    && pt.y <= r.bottom + pad
+}
+
+function rectsOverlap(a: ViewportRect, b: ViewportRect, pad = 0): boolean {
+  return a.left - pad <= b.right
+    && a.right + pad >= b.left
+    && a.top - pad <= b.bottom
+    && a.bottom + pad >= b.top
+}
+
+function validVisualViewport(): VisualViewport | null {
+  const vv = window.visualViewport
+  if (!vv) return null
+  if (
+    !Number.isFinite(vv.width) || !(vv.width > 0)
+    || !Number.isFinite(vv.height) || !(vv.height > 0)
+    || !Number.isFinite(vv.offsetLeft)
+    || !Number.isFinite(vv.offsetTop)
+  ) {
+    return null
+  }
+  return vv
+}
+
+function getVisibleViewport(): ViewportRect {
+  const layoutW = window.innerWidth || 1
+  const layoutH = window.innerHeight || 1
+  const vv = validVisualViewport()
+  if (!vv) {
+    return { left: 0, top: 0, right: layoutW, bottom: layoutH }
+  }
+  return {
+    left: Math.max(0, vv.offsetLeft),
+    top: Math.max(0, vv.offsetTop),
+    right: Math.min(layoutW, vv.offsetLeft + vv.width),
+    bottom: Math.min(layoutH, vv.offsetTop + vv.height),
+  }
+}
+
+function isRectReadableInViewport(r: ViewportRect, vp: ViewportRect, minRatio: number): boolean {
+  const vpW = vp.right - vp.left
+  const vpH = vp.bottom - vp.top
+  if (vpW <= 0 || vpH <= 0) return false
+  const rectW = r.right - r.left
+  const rectH = r.bottom - r.top
+  if (rectW <= 0 || rectH <= 0) return false
+  const overlapX = Math.max(0, Math.min(r.right, vp.right) - Math.max(r.left, vp.left))
+  const overlapY = Math.max(0, Math.min(r.bottom, vp.bottom) - Math.max(r.top, vp.top))
+  const minW = Math.min(rectW * minRatio, vpW * 0.5)
+  const minH = Math.min(rectH * minRatio, vpH * 0.5)
+  return overlapX >= minW && overlapY >= minH
+}
+
+function readVisibleLabelRect(btn: HTMLElement | null): ViewportRect | null {
+  if (!btn || typeof document.createTreeWalker !== 'function' || typeof document.createRange !== 'function') {
+    return null
+  }
+  const range = document.createRange()
+  if (typeof range.getBoundingClientRect !== 'function') return null
+  const walker = document.createTreeWalker(btn, NodeFilter.SHOW_TEXT)
+  let left = Infinity
+  let top = Infinity
+  let right = -Infinity
+  let bottom = -Infinity
+  let found = false
+  let node = walker.nextNode()
+  while (node) {
+    const text = node.nodeValue
+    if (text && /\S/.test(text)) {
+      const parent = node.parentElement
+      const hidden = parent !== null && (
+        parent.closest('[aria-hidden="true"]') !== null
+        || parent.closest('.holdring') !== null
+      )
+      if (!hidden) {
+        range.selectNodeContents(node)
+        const tr = range.getBoundingClientRect()
+        if (
+          Number.isFinite(tr.left) && Number.isFinite(tr.top)
+          && Number.isFinite(tr.right) && Number.isFinite(tr.bottom)
+          && tr.width > 0 && tr.height > 0
+        ) {
+          left = Math.min(left, tr.left)
+          top = Math.min(top, tr.top)
+          right = Math.max(right, tr.right)
+          bottom = Math.max(bottom, tr.bottom)
+          found = true
+        }
+      }
+    }
+    node = walker.nextNode()
+  }
+  return found ? { left, top, right, bottom } : null
+}
+
+function isButtonReadableInViewport(btn: HTMLElement | null, r: ViewportRect): boolean {
+  const vp = getVisibleViewport()
+  const labelRect = readVisibleLabelRect(btn)
+  if (labelRect) {
+    return isRectReadableInViewport(labelRect, vp, 0.85)
+  }
+  return isRectReadableInViewport(r, vp, 0.75)
+}
+
+function readVisualViewportSnap(): VisualViewportSnap | null {
+  const vv = validVisualViewport()
+  if (!vv) return null
+  return {
+    offsetLeft: vv.offsetLeft,
+    offsetTop: vv.offsetTop,
+    scale: Number.isFinite(vv.scale) && vv.scale > 0 ? vv.scale : 1,
+  }
+}
+
+function isHoldContactIntact(
+  btn: HTMLElement | null,
+  pt: ScreenPoint | null,
+  pointerType: string,
+  vvAtContact: VisualViewportSnap | null = null,
+): boolean {
+  const r = readRect(btn)
+  if (!r) return true
+  if (!isButtonReadableInViewport(btn, r)) return false
+  if (!pt) return true
+  let checkPt = pt
+  const vv = validVisualViewport()
+  if (vvAtContact && vv) {
+    const curScale = Number.isFinite(vv.scale) && vv.scale > 0 ? vv.scale : 1
+    const oldScale = Number.isFinite(vvAtContact.scale) && vvAtContact.scale > 0 ? vvAtContact.scale : 1
+    checkPt = {
+      x: vv.offsetLeft + ((pt.x - vvAtContact.offsetLeft) * oldScale) / curScale,
+      y: vv.offsetTop + ((pt.y - vvAtContact.offsetTop) * oldScale) / curScale,
+    }
+  }
+  const pad = pointerType === 'touch' ? TOUCH_FUZZ_PX : 0
+  return isPointInRect(checkPt, r, pad)
+}
+
+function snapshotPriorFieldRects(btn: HTMLElement | null): ViewportRect[] {
+  const act = btn?.closest('.escact')
+  if (!act) return []
+  const rects: ViewportRect[] = []
+  for (const el of act.querySelectorAll<HTMLElement>('input.reasonin, textarea.reasonin, select.reasonin, select')) {
+    const r = readRect(el)
+    if (r) rects.push(r)
+  }
+  return rects
+}
+
+function isInsideElement(el: HTMLElement | null, ev: Event, pad = 0): boolean {
+  if (!el || !(ev.target instanceof Node) || !el.contains(ev.target)) return false
+  if ('clientX' in ev && 'clientY' in ev) {
+    const ptEv = ev as PointerEvent | MouseEvent
+    if (hasPointCoords(ptEv)) {
+      const r = readRect(el)
+      if (r) {
+        return isPointInRect({ x: ptEv.clientX, y: ptEv.clientY }, r, pad)
+      }
+    }
+  }
+  return true
+}
+
+function focusWithoutDisplacing(el: HTMLElement | null) {
+  if (!el) return
+  const r = readRect(el)
+  if (!r) {
+    el.focus({ preventScroll: true })
+    return
+  }
+  const vp = getVisibleViewport()
+  const fullyVisible = r.top >= vp.top - 1
+    && r.bottom <= vp.bottom + 1
+    && r.left >= vp.left - 1
+    && r.right <= vp.right + 1
+  if (fullyVisible) {
+    el.focus({ preventScroll: true })
+  } else {
+    el.focus()
+  }
+}
+
+function isSecondaryPointer(ev: {
+  isPrimary?: boolean
+  isTrusted?: boolean
+  pointerType?: string
+  pointerId?: number
+  nativeEvent?: { isTrusted?: boolean }
+}): boolean {
+  const trusted = ev.isTrusted === true || ev.nativeEvent?.isTrusted === true
+  const isSyntheticDefaultPointer =
+    !trusted && !ev.pointerType && (!ev.pointerId || ev.pointerId === 0)
+  return ev.isPrimary === false && !isSyntheticDefaultPointer
+}
+
 function HoldToSign(
-  { ready, label, small, weightId, named, onCommit, children }:
-  { ready: boolean; label: string; small: string; weightId: string
-    named?: Named; onCommit: () => void; children: React.ReactNode },
+  { ready, draftKey, settleSignal = 0, displacedGuards, guardKey, label, small, weightId, named, onCommit, children }:
+  { ready: boolean; draftKey?: string; settleSignal?: number
+    displacedGuards?: Map<string, DisplacedFieldGuard>; guardKey?: string
+    label: string; small: string; weightId: string; named?: Named
+    onCommit: () => void; children: React.ReactNode },
 ) {
   const [holding, setHolding] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const activeHoldCleanupRef = useRef<(() => void) | null>(null)
+  const control = useRef<HTMLButtonElement | null>(null)
+  const readyRef = useRef(ready)
+  const onCommitRef = useRef(onCommit)
+  const draftKeyRef = useRef(draftKey)
+  const settleSignalRef = useRef(settleSignal)
+  const startedDraftKeyRef = useRef<string | undefined>(draftKey)
+  const startedSettleSignalRef = useRef(settleSignal)
+  const lastDraft = useRef(draftKey)
+  const lastSettleSignal = useRef(settleSignal)
+  const lastEffectSettle = useRef(settleSignal)
+  const cancelDrainUntil = useRef(0)
+  const settleUntil = useRef(0)
+  const pointerHold = useRef(false)
+  const activePointerId = useRef<number | null>(null)
+  const activeHoldPointRef = useRef<ScreenPoint | null>(null)
+  const activeHoldPointerTypeRef = useRef('')
+  const activeHoldVvRef = useRef<VisualViewportSnap | null>(null)
+  readyRef.current = ready
+  onCommitRef.current = onCommit
+  draftKeyRef.current = draftKey
+  settleSignalRef.current = settleSignal
+
+  if (lastSettleSignal.current !== settleSignal) {
+    lastSettleSignal.current = settleSignal
+    if (settleSignal > 0) {
+      settleUntil.current = Date.now() + CANCEL_DRAIN_MS
+    }
+  }
+
   const stop = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null
+    activeHoldCleanupRef.current?.()
+    activeHoldCleanupRef.current = null
+    pointerHold.current = false
+    activePointerId.current = null
+    activeHoldPointRef.current = null
+    activeHoldPointerTypeRef.current = ''
+    activeHoldVvRef.current = null
     setHolding(false)
   }, [])
-  useEffect(() => stop, [stop])
-  const commit = () => {
+
+  const ignorePointerEvent = useCallback((ev: { pointerId?: number }) => {
+    if (timer.current === null) return false
+    if (!pointerHold.current) return true
+    return typeof ev.pointerId === 'number'
+      && activePointerId.current !== null
+      && ev.pointerId !== activePointerId.current
+  }, [])
+
+  const abortHold = useCallback(() => {
+    const wasHolding = timer.current !== null
     stop()
-    onCommit()
+    if (wasHolding) {
+      cancelDrainUntil.current = Date.now() + CANCEL_DRAIN_MS
+    }
+  }, [stop])
+
+  useEffect(() => stop, [stop])
+  useEffect(() => {
+    if (!displacedGuards || !guardKey) return
+    let lastWheel: {
+      at: number
+      deltaX: number
+      deltaY: number
+      scrollX: number
+      scrollY: number
+      holdRect: ViewportRect | null
+    } | null = null
+    const isExpired = (guard: DisplacedFieldGuard) =>
+      guard.refusedAt !== null && Date.now() - guard.refusedAt > DISPLACED_GUARD_TTL_MS
+    const onDisplacedMove = (ev: PointerEvent) => {
+      const guard = displacedGuards.get(guardKey)
+      if (!guard || !guard.refused || guard.rects.length === 0) return
+      if (isExpired(guard)) {
+        displacedGuards.delete(guardKey)
+        return
+      }
+      if (isSecondaryPointer(ev) || ev.pointerType === 'touch' || !hasPointCoords(ev)) return
+      const pt: ScreenPoint = { x: ev.clientX, y: ev.clientY }
+      const insideAny = guard.rects.some((r) => isPointInRect(pt, r, TOUCH_FUZZ_PX))
+      if (insideAny) {
+        guard.outsideAnchor = null
+        return
+      }
+      if (!guard.outsideAnchor) {
+        guard.outsideAnchor = pt
+      } else if (!isNearPoint(pt, guard.outsideAnchor, REFLOW_MOVE_PX)) {
+        displacedGuards.delete(guardKey)
+      }
+    }
+    const onDisplacedPointerDown = (ev: PointerEvent) => {
+      if (ev.button !== 0 || isSecondaryPointer(ev)) return
+      const guard = displacedGuards.get(guardKey)
+      if (!guard || !guard.refused || guard.rects.length === 0) return
+      if (isExpired(guard)) {
+        displacedGuards.delete(guardKey)
+        return
+      }
+      if (!hasPointCoords(ev)) return
+      const pt: ScreenPoint = { x: ev.clientX, y: ev.clientY }
+      if (!guard.rects.some((r) => isPointInRect(pt, r, TOUCH_FUZZ_PX))) {
+        displacedGuards.delete(guardKey)
+      }
+    }
+    const onDisplacedScroll = () => {
+      const guard = displacedGuards.get(guardKey)
+      if (!guard || !guard.refused || guard.rects.length === 0) return
+      if (isExpired(guard)) {
+        displacedGuards.delete(guardKey)
+        return
+      }
+      const holdRect = readRect(control.current)
+      if (lastWheel !== null && Date.now() - lastWheel.at <= WHEEL_SCROLL_WINDOW_MS) {
+        const curX = typeof window.scrollX === 'number' ? window.scrollX : 0
+        const curY = typeof window.scrollY === 'number' ? window.scrollY : 0
+        const dyWin = curY - lastWheel.scrollY
+        const dyBtn = holdRect !== null && lastWheel.holdRect !== null
+          ? lastWheel.holdRect.top - holdRect.top
+          : 0
+        const verticalMatch = lastWheel.deltaY !== 0 && (
+          (Math.abs(dyWin) > 0.5 && dyWin * lastWheel.deltaY > 0)
+          || (Math.abs(dyBtn) > 0.5 && dyBtn * lastWheel.deltaY > 0)
+        )
+        const dxWin = curX - lastWheel.scrollX
+        const dxBtn = holdRect !== null && lastWheel.holdRect !== null
+          ? lastWheel.holdRect.left - holdRect.left
+          : 0
+        const horizontalMatch = lastWheel.deltaX !== 0 && (
+          (Math.abs(dxWin) > 0.5 && dxWin * lastWheel.deltaX > 0)
+          || (Math.abs(dxBtn) > 0.5 && dxBtn * lastWheel.deltaX > 0)
+        )
+        if (verticalMatch || horizontalMatch) {
+          lastWheel = null
+          displacedGuards.delete(guardKey)
+          return
+        }
+      }
+      if (holdRect && !guard.rects.some((r) => rectsOverlap(holdRect, r, TOUCH_FUZZ_PX))) {
+        displacedGuards.delete(guardKey)
+      }
+    }
+    const onDisplacedResize = () => {
+      const guard = displacedGuards.get(guardKey)
+      if (!guard || !guard.refused || guard.rects.length === 0) return
+      if (isExpired(guard)) {
+        displacedGuards.delete(guardKey)
+        return
+      }
+      const holdRect = readRect(control.current)
+      if (holdRect && !guard.rects.some((r) => rectsOverlap(holdRect, r, TOUCH_FUZZ_PX))) {
+        displacedGuards.delete(guardKey)
+      }
+    }
+    const onDisplacedWheel = (ev: WheelEvent) => {
+      if (ev.ctrlKey || (ev.deltaX === 0 && ev.deltaY === 0)) return
+      const guard = displacedGuards.get(guardKey)
+      if (!guard || !guard.refused) return
+      lastWheel = {
+        at: Date.now(),
+        deltaX: ev.deltaX,
+        deltaY: ev.deltaY,
+        scrollX: typeof window.scrollX === 'number' ? window.scrollX : 0,
+        scrollY: typeof window.scrollY === 'number' ? window.scrollY : 0,
+        holdRect: readRect(control.current),
+      }
+    }
+    const onDisplacedBlur = () => {
+      lastWheel = null
+      const guard = displacedGuards.get(guardKey)
+      if (guard && guard.refused) displacedGuards.delete(guardKey)
+    }
+    const onDisplacedVisibility = () => {
+      if (!document.hidden) return
+      lastWheel = null
+      const guard = displacedGuards.get(guardKey)
+      if (guard && guard.refused) displacedGuards.delete(guardKey)
+    }
+    window.addEventListener('pointermove', onDisplacedMove, { passive: true })
+    window.addEventListener('pointerdown', onDisplacedPointerDown, { capture: true, passive: true })
+    window.addEventListener('scroll', onDisplacedScroll, { capture: true, passive: true })
+    window.addEventListener('resize', onDisplacedResize, { passive: true })
+    window.addEventListener('wheel', onDisplacedWheel, { capture: true, passive: true })
+    window.addEventListener('blur', onDisplacedBlur)
+    document.addEventListener('visibilitychange', onDisplacedVisibility)
+    return () => {
+      lastWheel = null
+      window.removeEventListener('pointermove', onDisplacedMove)
+      window.removeEventListener('pointerdown', onDisplacedPointerDown, { capture: true })
+      window.removeEventListener('scroll', onDisplacedScroll, { capture: true })
+      window.removeEventListener('resize', onDisplacedResize)
+      window.removeEventListener('wheel', onDisplacedWheel, { capture: true })
+      window.removeEventListener('blur', onDisplacedBlur)
+      document.removeEventListener('visibilitychange', onDisplacedVisibility)
+    }
+  }, [displacedGuards, guardKey])
+  useEffect(() => {
+    if (!ready) abortHold()
+  }, [ready, abortHold])
+  useEffect(() => {
+    if (lastDraft.current !== draftKey) {
+      lastDraft.current = draftKey
+      abortHold()
+    }
+  }, [draftKey, abortHold])
+  useEffect(() => {
+    if (lastEffectSettle.current !== settleSignal) {
+      lastEffectSettle.current = settleSignal
+      if (settleSignal > 0) abortHold()
+    }
+  }, [settleSignal, abortHold])
+
+  function isBlockedByDisplacedField(ev: { clientX?: number; clientY?: number }): boolean {
+    if (!displacedGuards || !guardKey) return false
+    const guard = displacedGuards.get(guardKey)
+    if (!guard || !guard.refused || guard.rects.length === 0) return false
+    if (guard.refusedAt !== null && Date.now() - guard.refusedAt > DISPLACED_GUARD_TTL_MS) {
+      displacedGuards.delete(guardKey)
+      return false
+    }
+    if (!hasPointCoords(ev)) return false
+    const pt: ScreenPoint = {
+      x: typeof ev.clientX === 'number' ? ev.clientX : 0,
+      y: typeof ev.clientY === 'number' ? ev.clientY : 0,
+    }
+    const holdRect = readRect(control.current)
+    const curScrollY = typeof window.scrollY === 'number' ? window.scrollY : 0
+    const scrolled = Math.abs(curScrollY - guard.scrollY) > 0.5
+    const holdMoved = holdRect !== null
+      && guard.priorHoldRect !== null
+      && Math.abs(holdRect.top - guard.priorHoldRect.top) > 0.5
+    const overlaps = holdRect !== null
+      && guard.rects.some((r) => rectsOverlap(holdRect, r, TOUCH_FUZZ_PX))
+    if (holdRect !== null) {
+      if (!overlaps || (guard.priorHoldRect !== null && !scrolled && !holdMoved)) {
+        displacedGuards.delete(guardKey)
+        return false
+      }
+    } else if (!scrolled) {
+      return false
+    }
+    if (guard.rects.some((r) => isPointInRect(pt, r, TOUCH_FUZZ_PX))) return true
+    displacedGuards.delete(guardKey)
+    return false
   }
-  function start() {
-    if (!ready || timer.current !== null) return
+
+  const commit = () => {
+    const wasPointer = pointerHold.current
+    const holdPoint = activeHoldPointRef.current
+    const holdPointerType = activeHoldPointerTypeRef.current
+    const holdVv = activeHoldVvRef.current
+    stop()
+    if (
+      draftKeyRef.current !== startedDraftKeyRef.current
+      || settleSignalRef.current !== startedSettleSignalRef.current
+      || !isHoldContactIntact(control.current, wasPointer ? holdPoint : null, holdPointerType, wasPointer ? holdVv : null)
+    ) {
+      cancelDrainUntil.current = Date.now() + CANCEL_DRAIN_MS
+      return
+    }
+    if (!readyRef.current) return
+    if (displacedGuards && guardKey) {
+      const rects = snapshotPriorFieldRects(control.current)
+      if (rects.length > 0) {
+        displacedGuards.set(guardKey, {
+          rects,
+          priorHoldRect: readRect(control.current),
+          scrollY: typeof window.scrollY === 'number' ? window.scrollY : 0,
+          refused: false,
+          refusedAt: null,
+          outsideAnchor: null,
+        })
+      }
+    }
+    onCommitRef.current()
+  }
+  function start(
+    source: 'pointer' | 'key',
+    pointerId: number | null = null,
+    contactPoint: ScreenPoint | null = null,
+    pointerType = '',
+  ) {
+    if (!readyRef.current || timer.current !== null) return
+    const now = Date.now()
+    if (now < cancelDrainUntil.current) return
+    if (source === 'pointer' && now < settleUntil.current) return
+    pointerHold.current = source === 'pointer'
+    activePointerId.current = source === 'pointer' ? pointerId : null
+    activeHoldPointRef.current = source === 'pointer' ? contactPoint : null
+    activeHoldPointerTypeRef.current = source === 'pointer' ? pointerType : ''
+    activeHoldVvRef.current = source === 'pointer' ? readVisualViewportSnap() : null
+    startedDraftKeyRef.current = draftKeyRef.current
+    startedSettleSignalRef.current = settleSignalRef.current
     setHolding(true)
     timer.current = setTimeout(commit, HOLD_MS)
+    const onHoldWindowBlur = () => abortHold()
+    const onHoldVisibilityChange = () => {
+      if (document.hidden) abortHold()
+    }
+    const onHoldViewportShift = () => {
+      if (timer.current === null) return
+      if (!isHoldContactIntact(
+        control.current,
+        pointerHold.current ? activeHoldPointRef.current : null,
+        activeHoldPointerTypeRef.current,
+        pointerHold.current ? activeHoldVvRef.current : null,
+      )) {
+        abortHold()
+      }
+    }
+    window.addEventListener('blur', onHoldWindowBlur)
+    document.addEventListener('visibilitychange', onHoldVisibilityChange)
+    window.addEventListener('scroll', onHoldViewportShift, { capture: true, passive: true })
+    window.addEventListener('resize', onHoldViewportShift, { passive: true })
+    const holdVv = validVisualViewport()
+    holdVv?.addEventListener?.('scroll', onHoldViewportShift, { passive: true })
+    holdVv?.addEventListener?.('resize', onHoldViewportShift, { passive: true })
+    if (source === 'pointer') {
+      const onHoldPointerUp = (ev: PointerEvent) => {
+        if (timer.current === null || !pointerHold.current) return
+        if (isSecondaryPointer(ev) || ignorePointerEvent(ev)) return
+        const pad = ev.pointerType === 'touch' ? TOUCH_FUZZ_PX : 0
+        if (!isInsideElement(control.current, ev, pad)) {
+          abortHold()
+        }
+      }
+      const onHoldPointerCancel = (ev: PointerEvent) => {
+        if (timer.current === null || !pointerHold.current) return
+        if (isSecondaryPointer(ev) || ignorePointerEvent(ev)) return
+        abortHold()
+      }
+      const onHoldPointerMove = (ev: PointerEvent) => {
+        if (timer.current === null || !pointerHold.current) return
+        if (isSecondaryPointer(ev) || ignorePointerEvent(ev) || !hasPointCoords(ev)) return
+        const pt: ScreenPoint = { x: ev.clientX, y: ev.clientY }
+        const vvSnap = readVisualViewportSnap()
+        activeHoldPointRef.current = pt
+        activeHoldVvRef.current = vvSnap
+        const pType = ev.pointerType || activeHoldPointerTypeRef.current
+        if (!isHoldContactIntact(control.current, pt, pType, vvSnap)) {
+          abortHold()
+        }
+      }
+      window.addEventListener('pointerup', onHoldPointerUp, true)
+      window.addEventListener('pointercancel', onHoldPointerCancel, true)
+      window.addEventListener('pointermove', onHoldPointerMove, { capture: true, passive: true })
+      activeHoldCleanupRef.current = () => {
+        window.removeEventListener('blur', onHoldWindowBlur)
+        document.removeEventListener('visibilitychange', onHoldVisibilityChange)
+        window.removeEventListener('scroll', onHoldViewportShift, { capture: true })
+        window.removeEventListener('resize', onHoldViewportShift)
+        holdVv?.removeEventListener?.('scroll', onHoldViewportShift)
+        holdVv?.removeEventListener?.('resize', onHoldViewportShift)
+        window.removeEventListener('pointerup', onHoldPointerUp, true)
+        window.removeEventListener('pointercancel', onHoldPointerCancel, true)
+        window.removeEventListener('pointermove', onHoldPointerMove, { capture: true })
+      }
+    } else {
+      activeHoldCleanupRef.current = () => {
+        window.removeEventListener('blur', onHoldWindowBlur)
+        document.removeEventListener('visibilitychange', onHoldVisibilityChange)
+        window.removeEventListener('scroll', onHoldViewportShift, { capture: true })
+        window.removeEventListener('resize', onHoldViewportShift)
+        holdVv?.removeEventListener?.('scroll', onHoldViewportShift)
+        holdVv?.removeEventListener?.('resize', onHoldViewportShift)
+      }
+    }
   }
   return (
     <div className="actrow">
       <button
         type="button"
+        ref={control}
         // a row's hold names its row first (issue 1090); the assign form,
         // which is no row, passes no `named` and stays as it was
         id={named && named.act}
@@ -270,16 +865,40 @@ function HoldToSign(
         // POINTER-HOLD OR SPACE-HOLD, NEVER ENTER (§7.5's keyboard law):
         // an act on the record must not land on a keypress that happens to
         // be where the focus was. Enter is swallowed.
-        onPointerDown={start}
-        onPointerUp={stop}
-        onPointerLeave={stop}
-        onPointerCancel={stop}
-        onKeyDown={(ev) => {
-          if (ev.key === 'Enter') ev.preventDefault()
-          if (ev.key === ' ' && !ev.repeat) { ev.preventDefault(); start() }
+        onPointerDown={(ev) => {
+          if (ev.button !== 0 || ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey || isSecondaryPointer(ev)) return
+          if (isBlockedByDisplacedField(ev)) {
+            ev.preventDefault()
+            return
+          }
+          const pt = hasPointCoords(ev) ? { x: ev.clientX, y: ev.clientY } : null
+          start('pointer', typeof ev.pointerId === 'number' ? ev.pointerId : null, pt, ev.pointerType || '')
         }}
-        onKeyUp={(ev) => { if (ev.key === ' ') stop() }}
-        onBlur={stop}
+        onPointerUp={(ev) => { if (!ignorePointerEvent(ev)) abortHold() }}
+        onPointerLeave={(ev) => { if (!ignorePointerEvent(ev)) abortHold() }}
+        onPointerCancel={(ev) => { if (!ignorePointerEvent(ev)) abortHold() }}
+        onContextMenu={abortHold}
+        onKeyDown={(ev) => {
+          if (ev.key === 'Enter') {
+            if (!ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey) ev.preventDefault()
+            return
+          }
+          if (
+            ev.key === ' '
+            && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey
+          ) {
+            ev.preventDefault()
+            if (displacedGuards && guardKey) displacedGuards.delete(guardKey)
+            if (!ev.repeat) start('key')
+          }
+        }}
+        onKeyUp={(ev) => {
+          if (ev.key === ' ') {
+            ev.preventDefault()
+            abortHold()
+          }
+        }}
+        onBlur={abortHold}
       >
         {label}
         {/* the accountability line, never optional — Round 1's unification:
@@ -300,6 +919,26 @@ function HoldToSign(
   )
 }
 
+/** §7.3 / DON'T 2 — amber ATTENTION refusal with programmatic focus reachability
+ *  when focus was left on `document.body` or inside this act (never stealing
+ *  focus from another form or sign-in). */
+function RefusalNote({ message }: { message: string | null }) {
+  const ref = useRef<HTMLParagraphElement | null>(null)
+  const prev = useRef<string | null>(null)
+  useEffect(() => {
+    const changed = message !== null && message !== prev.current
+    prev.current = message
+    if (!changed || !ref.current) return
+    const at = document.activeElement
+    const act = ref.current.closest('.escact')
+    if (!at || at === document.body || (act !== null && act.contains(at))) {
+      focusWithoutDisplacing(ref.current)
+    }
+  }, [message])
+  if (!message) return null
+  return <p className="refused" role="status" tabIndex={-1} ref={ref}>{message}</p>
+}
+
 /** One act's POST, the siblings' wire shape: the server's own `detail`
  *  surfaced whole (§7.3 — never narrowed), a machine fallback only when a
  *  response carries no sentence at all (⚑ build-authored fallbacks). */
@@ -308,11 +947,17 @@ async function post(url: string, body: unknown, fallback: string,
   // The act's answer passes through its `useAct` (ruling 213, issue 534): a
   // 401 asks the session seam, and an accepted act empties the drafts it
   // carried. The act still throws its own refusal below.
-  const r = answer(await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  }))
+  let r: Response
+  try {
+    r = answer(await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }))
+  } catch (err) {
+    const raw = err instanceof Error ? err.message : ''
+    throw new Error(visibleOrFallback(raw, fallback))
+  }
   if (!r.ok) {
     const parsed = await r.json().catch(() => null)
     try {
@@ -374,7 +1019,8 @@ function AckPageAct(
       await post(url, {}, 'the acknowledgment was refused', answer)
       onActed()
     } catch (err) {
-      setRefused((err as Error).message, authEpochOf(err))
+      const msg = visibleOrFallback(err instanceof Error ? err.message : '', 'the acknowledgment was refused')
+      setRefused(msg, authEpochOf(err))
     }
   }
   if (!seat) return <Unsigned act="acknowledge this page" />
@@ -396,12 +1042,7 @@ function AckPageAct(
           </span>
         </p>
       </HoldToSign>
-      {refused && (
-        // §7.3 / DON'T 2 — amber ATTENTION carrying the server's sentence,
-        // never alarm, and the row STAYS OPEN: a refused act must leave the
-        // page exactly where it was.
-        <p className="refused" role="status">{refused}</p>
-      )}
+      <RefusalNote message={refused} />
     </div>
   )
 }
@@ -413,19 +1054,48 @@ type ManualOutcome = '' | 'attempted' | 'reached' | 'unreachable'
  *  or claims that a wire receipt reached a person. The server derives actor
  *  from the session and refuses a second record or an answered page. */
 function ManualFallbackAct(
-  { p, seat, onActed }:
-  { p: DispatchPage; seat: Seat | null; onActed: () => void },
+  { p, seat, keptReachedSlots, displacedGuards, onActed }:
+  { p: DispatchPage; seat: Seat | null; keptReachedSlots: Set<string>; displacedGuards: Map<string, DisplacedFieldGuard>; onActed: () => void },
 ) {
-  // the outcome is kept with the reference: without it the reference's box
-  // is not on screen, and choosing again empties it
+  // the outcome is kept with the reference; once Reached is selected, the
+  // reference slot stays mounted (disabled & cleared) across subsequent
+  // outcome switches — including intermediate empty selections and refreshes —
+  // so the Hold button never collapses upward onto the reference input's
+  // coordinates (issue 3671), resetting only after an accepted submit clears
+  // the form.
   const [chosen, setOutcome] = useDraft(`manual-outcome:${p.page_id}`)
   const outcome = chosen as ManualOutcome
   const [reachedRef, setReachedRef] = useDraft(`manual:${p.page_id}`)
-  const answer = useAct(setOutcome, setReachedRef)
+  const [reachedSlotDraft, setReachedSlotDraft] = useDraft(`manual-slot:${p.page_id}`)
+  const answer = useAct(setOutcome, setReachedRef, setReachedSlotDraft)
   const url = `/api/console/pages/${p.page_id}/manual-fallback`
   // in flight is the seat's, not this mount's (issue 941, slice 0)
   const [sending, once] = useInFlight(url)
   const [refused, setRefused] = useRefusal(url)
+  const keepReachedSlot = reachedSlotDraft === '1' || keptReachedSlots.has(p.page_id)
+  const [settleSignal, setSettleSignal] = useState(0)
+  const prevOutcomeRef = useRef<ManualOutcome>(outcome)
+  const prevSendingRef = useRef(sending)
+  const crossMountSettleRef = useRef(0)
+  if (prevOutcomeRef.current !== outcome) {
+    const prev = prevOutcomeRef.current
+    prevOutcomeRef.current = outcome
+    if ((prev !== '' && outcome !== '') || (keepReachedSlot && outcome !== '' && outcome !== 'reached')) {
+      crossMountSettleRef.current += 1
+    }
+  }
+  const effectiveSettleSignal = settleSignal + crossMountSettleRef.current
+  useEffect(() => {
+    if (outcome === 'reached') {
+      keptReachedSlots.add(p.page_id)
+      if (reachedSlotDraft !== '1') setReachedSlotDraft('1')
+    } else if (outcome === '' && (sending || prevSendingRef.current)) {
+      keptReachedSlots.delete(p.page_id)
+      if (reachedSlotDraft !== '') setReachedSlotDraft('')
+    }
+    prevSendingRef.current = sending
+  }, [outcome, sending, p.page_id, keptReachedSlots, reachedSlotDraft, setReachedSlotDraft])
+  const showReachedSlot = outcome === 'reached' || keepReachedSlot
   const ready = outcome !== '' && !sending &&
     (outcome !== 'reached' || /^[!-~]{1,64}$/.test(reachedRef))
   // issue 1090: each box and the hold are named by this page's row
@@ -439,9 +1109,18 @@ function ManualFallbackAct(
         ? { outcome, reached_ref: reachedRef }
         : { outcome }
       await post(url, body, 'the manual-path record was refused', answer)
+      keptReachedSlots.delete(p.page_id)
+      displacedGuards.delete(p.page_id)
+      if (reachedSlotDraft !== '') setReachedSlotDraft('')
       onActed()
     } catch (err) {
-      setRefused((err as Error).message, authEpochOf(err))
+      const guard = displacedGuards.get(p.page_id)
+      if (guard) {
+        guard.refused = true
+        guard.refusedAt = Date.now()
+      }
+      const msg = visibleOrFallback(err instanceof Error ? err.message : '', 'the manual-path record was refused')
+      setRefused(msg, authEpochOf(err))
     }
   }
 
@@ -471,8 +1150,23 @@ function ManualFallbackAct(
             value={outcome}
             disabled={sending}
             onChange={(ev) => {
+              const next = ev.target.value as ManualOutcome
+              const prev = outcome
+              displacedGuards.delete(p.page_id)
               setRefused(null)
-              setOutcome(ev.target.value as ManualOutcome)
+              const willKeepReached = keepReachedSlot || prev === 'reached' || next === 'reached'
+              if (willKeepReached) {
+                keptReachedSlots.add(p.page_id)
+                if (reachedSlotDraft !== '1') setReachedSlotDraft('1')
+              }
+              if (
+                (prev !== '' && next !== prev)
+                || (willKeepReached && next !== '' && next !== 'reached' && next !== prev)
+              ) {
+                setSettleSignal((n) => n + 1)
+              }
+              prevOutcomeRef.current = next
+              setOutcome(next)
               setReachedRef('')
             }}
           >
@@ -481,7 +1175,7 @@ function ManualFallbackAct(
             <option value="reached">Reached</option>
             <option value="unreachable">Unreachable</option>
           </select>
-          {outcome === 'reached' && (
+          {showReachedSlot && (
             <>
               <label className="reasonlabel" htmlFor={`manual-reached-${p.page_id}`}
                      id={`manual-reached-label-${p.page_id}`}>
@@ -495,22 +1189,30 @@ function ManualFallbackAct(
                 type="text"
                 maxLength={64}
                 autoComplete="off"
-                value={reachedRef}
-                disabled={sending}
-                onChange={(ev) => { setRefused(null); setReachedRef(ev.target.value) }}
+                value={outcome === 'reached' ? reachedRef : ''}
+                disabled={sending || outcome !== 'reached'}
+                onChange={(ev) => {
+                  if (outcome !== 'reached') return
+                  displacedGuards.delete(p.page_id)
+                  setRefused(null)
+                  setReachedRef(ev.target.value)
+                }}
               />
             </>
           )}
           <HoldToSign
-            key={`${outcome}:${reachedRef}`}
             ready={ready}
+            draftKey={`${outcome}\u0000${reachedRef}`}
+            settleSignal={effectiveSettleSignal}
+            displacedGuards={displacedGuards}
+            guardKey={p.page_id}
             label="Hold to record manual path"
             small={`Record as ${seat.display_name}`}
             weightId={`manual-weight-${p.page_id}`}
             named={row}
             onCommit={commit}
           >
-            {refused && <p className="refused" role="status">{refused}</p>}
+            <RefusalNote message={refused} />
           </HoldToSign>
         </>
       )}
@@ -550,7 +1252,8 @@ function OnBehalfAct(
       await post(url, { reason }, 'the close was refused', answer)
       onActed()
     } catch (err) {
-      setRefused((err as Error).message, authEpochOf(err))
+      const msg = visibleOrFallback(err instanceof Error ? err.message : '', 'the close was refused')
+      setRefused(msg, authEpochOf(err))
     }
   }
   return (
@@ -578,6 +1281,7 @@ function OnBehalfAct(
       />
       <HoldToSign
         ready={ready}
+        draftKey={reason}
         label="Hold to close on their behalf"
         small={`closed on behalf by ${seat.display_name} · reason `
           + 'required · sealed'}
@@ -594,9 +1298,7 @@ function OnBehalfAct(
           </span>
         </p>
       </HoldToSign>
-      {refused && (
-        <p className="refused" role="status">{refused}</p>
-      )}
+      <RefusalNote message={refused} />
     </div>
   )
 }
@@ -640,7 +1342,8 @@ function ReassignAct(
                  'the reassignment was refused', answer)
       onActed()
     } catch (err) {
-      setRefused((err as Error).message, authEpochOf(err))
+      const msg = visibleOrFallback(err instanceof Error ? err.message : '', 'the reassignment was refused')
+      setRefused(msg, authEpochOf(err))
     }
   }
   return (
@@ -689,6 +1392,7 @@ function ReassignAct(
       />
       <HoldToSign
         ready={ready}
+        draftKey={`${assignee}\u0000${minutes}\u0000${reason}`}
         label="Hold to reassign"
         small={`reassigned by ${seat.display_name} · reason required `
           + '· sealed'}
@@ -705,9 +1409,7 @@ function ReassignAct(
           </span>
         </p>
       </HoldToSign>
-      {refused && (
-        <p className="refused" role="status">{refused}</p>
-      )}
+      <RefusalNote message={refused} />
     </div>
   )
 }
@@ -736,7 +1438,8 @@ function AckAssignmentAct(
       await post(url, {}, 'the acknowledgment was refused', answer)
       onActed()
     } catch (err) {
-      setRefused((err as Error).message, authEpochOf(err))
+      const msg = visibleOrFallback(err instanceof Error ? err.message : '', 'the acknowledgment was refused')
+      setRefused(msg, authEpochOf(err))
     }
   }
   if (!seat) return <Unsigned act="acknowledge this assignment" />
@@ -762,9 +1465,7 @@ function AckAssignmentAct(
           </span>
         </p>
       </HoldToSign>
-      {refused && (
-        <p className="refused" role="status">{refused}</p>
-      )}
+      <RefusalNote message={refused} />
     </div>
   )
 }
@@ -813,7 +1514,8 @@ function AssignAct(
       setMinutes('30')  // back to the ratified default, not to empty
       onActed()
     } catch (err) {
-      setRefused((err as Error).message, authEpochOf(err))
+      const msg = visibleOrFallback(err instanceof Error ? err.message : '', 'the assignment was refused')
+      setRefused(msg, authEpochOf(err))
     }
   }
   return (
@@ -857,6 +1559,7 @@ function AssignAct(
           />
           <HoldToSign
             ready={ready}
+            draftKey={`${card}\u0000${assignee}\u0000${minutes}`}
             label="Hold to assign the case"
             small={`assigned by ${seat.display_name} · sealed`}
             weightId="weight-assign"
@@ -870,9 +1573,7 @@ function AssignAct(
               </span>
             </p>
           </HoldToSign>
-          {refused && (
-            <p className="refused" role="status">{refused}</p>
-          )}
+          <RefusalNote message={refused} />
         </div>
       ) : (
         <Unsigned act="assign a case" />
@@ -887,8 +1588,8 @@ function AssignAct(
  *  nothing broke, an answer is owed). Loud is gated on the record's mark,
  *  never on a client clock. */
 function PageRow(
-  { p, seat, onActed }:
-  { p: DispatchPage; seat: Seat | null; onActed: () => void },
+  { p, seat, keptReachedSlots, displacedGuards, onActed }:
+  { p: DispatchPage; seat: Seat | null; keptReachedSlots: Set<string>; displacedGuards: Map<string, DisplacedFieldGuard>; onActed: () => void },
 ) {
   const stale = p.stale_sealed_at !== null
   return (
@@ -916,7 +1617,7 @@ function PageRow(
       </div>
       <AckPageAct p={p} seat={seat} onActed={onActed} />
       {typeof p.manual_required_at === 'string' &&
-        <ManualFallbackAct p={p} seat={seat} onActed={onActed} />}
+        <ManualFallbackAct p={p} seat={seat} keptReachedSlots={keptReachedSlots} displacedGuards={displacedGuards} onActed={onActed} />}
     </div>
   )
 }
@@ -1012,6 +1713,15 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
   const read = useConsoleRead()
   const [data, setData] = useState<OpenDispatch | null>(null)
   const [refused, setRefused] = useState<string | null>(null)
+  const keptReachedSlotsRef = useRef<Set<string>>(new Set())
+  const displacedGuardsRef = useRef<Map<string, DisplacedFieldGuard>>(new Map())
+  const seatHandle = seat ? seat.handle : null
+  const prevSeatRef = useRef<string | null>(seatHandle)
+  if (prevSeatRef.current !== seatHandle) {
+    prevSeatRef.current = seatHandle
+    keptReachedSlotsRef.current.clear()
+    displacedGuardsRef.current.clear()
+  }
   // A RE-READ AFTER EVERY ACT, not a local state patch (the siblings'
   // precedent): what the surface then shows is the RECORD's answer to what
   // still waits, read back from the wire.
@@ -1067,7 +1777,12 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
           setRefused('the read answered with no record')
         }
       })
-      .catch((err: Error) => { if (live) setRefused(err.message) })
+      .catch((err: unknown) => {
+        if (live) {
+          const raw = err instanceof Error ? err.message : ''
+          setRefused(visibleOrFallback(raw, 'the read failed'))
+        }
+      })
     return () => { live = false }
   }, [acted, read])
 
@@ -1083,7 +1798,7 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
         // §7.3 / DON'T 2 — an amber admission with the bold LEAD, NEVER the
         // calm: an unreadable lane reported as answered would be the false
         // calm the covenant refuses. ⚑ the lead.
-        <p className="escrefused" role="status">
+        <p className="escrefused" role="status" tabIndex={-1}>
           <b>the dispatch lane could not be read</b>
           {` — ${refused}`}
         </p>
@@ -1108,7 +1823,7 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
               + ' unanswered · a named answer is owed'}
           </div>
           {data.pages.map((p) => (
-            <PageRow key={p.page_id} p={p} seat={seat} onActed={onActed} />
+            <PageRow key={p.page_id} p={p} seat={seat} keptReachedSlots={keptReachedSlotsRef.current} displacedGuards={displacedGuardsRef.current} onActed={onActed} />
           ))}
         </div>
       )}

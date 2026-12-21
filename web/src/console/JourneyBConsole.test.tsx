@@ -73,6 +73,7 @@ import axe from 'axe-core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { CardNotice, CardNotices, DeliveryRung } from './CaseRoom'
+import { DRAFT_MARK, WITHHELD_WHY_LABELS } from './WithheldWhy'
 import { ConsoleShell } from './ConsoleShell'
 import { HOLD_MS } from './Dispatch'
 import type { DispatchFollowUp, DispatchPage, OpenDispatch } from './Dispatch'
@@ -780,8 +781,11 @@ describe('JB-1 & JB-2 · CaseRoom via <ConsoleShell />: dispatch_expired notice 
     // JB-1: did-not-go fates — dispatch_expired withholding must NEVER claim STOP opt-out
     const heldFate = caseroom.querySelector('.fate.held')!
     expect(heldFate.textContent).toContain('◦')
-    expect(heldFate.textContent).toContain('4 SMS · endpoint_suppressed')
+    expect(heldFate.textContent).toContain(
+      `4 SMS · ${WITHHELD_WHY_LABELS.notice_dispatch_expired} · ${DRAFT_MARK}`,
+    )
     expect(heldFate.textContent).not.toContain('they texted STOP')
+    expect(heldFate.textContent).not.toContain('STOP')
 
     const failedFate = caseroom.querySelector('.fate.gone')!
     expect(failedFate.textContent).toContain('✕')

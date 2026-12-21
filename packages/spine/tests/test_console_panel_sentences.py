@@ -239,6 +239,13 @@ UNRULED_SURFACES: dict[str, str] = {
         "controls under #2397. No sentence sitting has happened since it "
         "existed; its labels are routine operator labels inside approved "
         "behaviour, and no founder wording authority is claimed",
+    "WithheldWhy.tsx":
+        "issue #515, prepared 2026-12-20: operator-only withheld-reason "
+        "labels for non-STOP endpoint_suppressed delivery rungs on the Case "
+        "Room ladder, under Founder Ruling B6/F5 standing delegation. No "
+        "sentence sitting has happened since it existed; it carries the F5 "
+        "DRAFT, not locked mark and routine operator labels inside approved "
+        "behaviour, and no founder wording authority is claimed",
 }
 
 
