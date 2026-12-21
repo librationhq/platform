@@ -241,7 +241,6 @@ const assignmentNamed = (id: string, act: string): Named => ({
  *  hold is impossible on this surface by construction. */
 const TOUCH_FUZZ_PX = 12
 const REFLOW_MOVE_PX = 8
-const MIN_VISIBLE_PX = 4
 const DISPLACED_GUARD_TTL_MS = 3000
 
 type ScreenPoint = { x: number; y: number }
@@ -286,13 +285,50 @@ function rectsOverlap(a: ViewportRect, b: ViewportRect, pad = 0): boolean {
     && a.bottom + pad >= b.top
 }
 
-function isRectInViewport(r: ViewportRect): boolean {
-  const vw = window.innerWidth || 1
-  const vh = window.innerHeight || 1
-  return r.bottom >= MIN_VISIBLE_PX
-    && r.top <= vh - MIN_VISIBLE_PX
-    && r.right >= MIN_VISIBLE_PX
-    && r.left <= vw - MIN_VISIBLE_PX
+function getVisibleViewport(): ViewportRect {
+  const layoutW = window.innerWidth || 1
+  const layoutH = window.innerHeight || 1
+  const vv = window.visualViewport
+  if (!vv || vv.width <= 0 || vv.height <= 0) {
+    return { left: 0, top: 0, right: layoutW, bottom: layoutH }
+  }
+  return {
+    left: Math.max(0, vv.offsetLeft),
+    top: Math.max(0, vv.offsetTop),
+    right: Math.min(layoutW, vv.offsetLeft + vv.width),
+    bottom: Math.min(layoutH, vv.offsetTop + vv.height),
+  }
+}
+
+function isRectReadableInViewport(r: ViewportRect, vp: ViewportRect): boolean {
+  const vpW = vp.right - vp.left
+  const vpH = vp.bottom - vp.top
+  if (vpW <= 0 || vpH <= 0) return false
+  const rectW = r.right - r.left
+  const rectH = r.bottom - r.top
+  if (rectW <= 0 || rectH <= 0) return false
+  const overlapX = Math.max(0, Math.min(r.right, vp.right) - Math.max(r.left, vp.left))
+  const overlapY = Math.max(0, Math.min(r.bottom, vp.bottom) - Math.max(r.top, vp.top))
+  const minW = rectW <= vpW ? rectW - 1 : vpW * 0.5
+  const minH = rectH <= vpH ? rectH - 1 : vpH * 0.5
+  return overlapX >= minW && overlapY >= minH
+}
+
+function isButtonReadableInViewport(btn: HTMLElement | null, r: ViewportRect): boolean {
+  const vp = getVisibleViewport()
+  if (!isRectReadableInViewport(r, vp)) return false
+  if (btn && typeof document.createRange === 'function') {
+    const range = document.createRange()
+    if (typeof range.getBoundingClientRect === 'function') {
+      range.selectNodeContents(btn)
+      const tr = range.getBoundingClientRect()
+      if (tr.width > 0 && tr.height > 0) {
+        const textRect: ViewportRect = { left: tr.left, top: tr.top, right: tr.right, bottom: tr.bottom }
+        if (!isRectReadableInViewport(textRect, vp)) return false
+      }
+    }
+  }
+  return true
 }
 
 function isHoldContactIntact(
@@ -302,7 +338,7 @@ function isHoldContactIntact(
 ): boolean {
   const r = readRect(btn)
   if (!r) return true
-  if (!isRectInViewport(r)) return false
+  if (!isButtonReadableInViewport(btn, r)) return false
   if (!pt) return true
   const pad = pointerType === 'touch' ? TOUCH_FUZZ_PX : 0
   return isPointInRect(pt, r, pad)
@@ -428,6 +464,7 @@ function HoldToSign(
   useEffect(() => stop, [stop])
   useEffect(() => {
     if (!displacedGuards || !guardKey) return
+    let lastWheel: { at: number; scrollX: number; scrollY: number; holdRect: ViewportRect | null } | null = null
     const isExpired = (guard: DisplacedFieldGuard) =>
       guard.refusedAt !== null && Date.now() - guard.refusedAt > DISPLACED_GUARD_TTL_MS
     const onDisplacedMove = (ev: PointerEvent) => {
@@ -472,20 +509,43 @@ function HoldToSign(
         return
       }
       const holdRect = readRect(control.current)
+      if (lastWheel !== null && Date.now() - lastWheel.at <= CANCEL_DRAIN_MS) {
+        const curX = typeof window.scrollX === 'number' ? window.scrollX : 0
+        const curY = typeof window.scrollY === 'number' ? window.scrollY : 0
+        const winScrolled = Math.abs(curX - lastWheel.scrollX) > 0.5
+          || Math.abs(curY - lastWheel.scrollY) > 0.5
+        const btnMoved = holdRect !== null
+          && lastWheel.holdRect !== null
+          && (Math.abs(holdRect.top - lastWheel.holdRect.top) > 0.5
+            || Math.abs(holdRect.left - lastWheel.holdRect.left) > 0.5)
+        if (winScrolled || btnMoved) {
+          lastWheel = null
+          displacedGuards.delete(guardKey)
+          return
+        }
+      }
       if (holdRect && !guard.rects.some((r) => rectsOverlap(holdRect, r, TOUCH_FUZZ_PX))) {
         displacedGuards.delete(guardKey)
       }
     }
     const onDisplacedWheel = () => {
       const guard = displacedGuards.get(guardKey)
-      if (guard && guard.refused) displacedGuards.delete(guardKey)
+      if (!guard || !guard.refused) return
+      lastWheel = {
+        at: Date.now(),
+        scrollX: typeof window.scrollX === 'number' ? window.scrollX : 0,
+        scrollY: typeof window.scrollY === 'number' ? window.scrollY : 0,
+        holdRect: readRect(control.current),
+      }
     }
     const onDisplacedBlur = () => {
+      lastWheel = null
       const guard = displacedGuards.get(guardKey)
       if (guard && guard.refused) displacedGuards.delete(guardKey)
     }
     const onDisplacedVisibility = () => {
       if (!document.hidden) return
+      lastWheel = null
       const guard = displacedGuards.get(guardKey)
       if (guard && guard.refused) displacedGuards.delete(guardKey)
     }
@@ -497,6 +557,7 @@ function HoldToSign(
     window.addEventListener('blur', onDisplacedBlur)
     document.addEventListener('visibilitychange', onDisplacedVisibility)
     return () => {
+      lastWheel = null
       window.removeEventListener('pointermove', onDisplacedMove)
       window.removeEventListener('pointerdown', onDisplacedPointerDown, { capture: true })
       window.removeEventListener('scroll', onDisplacedViewportChange, { capture: true })
@@ -617,6 +678,9 @@ function HoldToSign(
     document.addEventListener('visibilitychange', onHoldVisibilityChange)
     window.addEventListener('scroll', onHoldViewportShift, { capture: true, passive: true })
     window.addEventListener('resize', onHoldViewportShift, { passive: true })
+    const holdVv = window.visualViewport
+    holdVv?.addEventListener('scroll', onHoldViewportShift, { passive: true })
+    holdVv?.addEventListener('resize', onHoldViewportShift, { passive: true })
     if (source === 'pointer') {
       const onHoldPointerUp = (ev: PointerEvent) => {
         if (timer.current === null || !pointerHold.current) return
@@ -649,6 +713,8 @@ function HoldToSign(
         document.removeEventListener('visibilitychange', onHoldVisibilityChange)
         window.removeEventListener('scroll', onHoldViewportShift, { capture: true })
         window.removeEventListener('resize', onHoldViewportShift)
+        holdVv?.removeEventListener('scroll', onHoldViewportShift)
+        holdVv?.removeEventListener('resize', onHoldViewportShift)
         window.removeEventListener('pointerup', onHoldPointerUp, true)
         window.removeEventListener('pointercancel', onHoldPointerCancel, true)
         window.removeEventListener('pointermove', onHoldPointerMove, { capture: true })
@@ -659,6 +725,8 @@ function HoldToSign(
         document.removeEventListener('visibilitychange', onHoldVisibilityChange)
         window.removeEventListener('scroll', onHoldViewportShift, { capture: true })
         window.removeEventListener('resize', onHoldViewportShift)
+        holdVv?.removeEventListener('scroll', onHoldViewportShift)
+        holdVv?.removeEventListener('resize', onHoldViewportShift)
       }
     }
   }
