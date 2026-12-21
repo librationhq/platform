@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { admitted, at, deferred, response, staticDocument } from './FrontDoor.fixture'
 import {
   captureStartupFallbackSnapshot,
+  disarmConsequentialPresses,
   hasArmedPointerPress,
   isPointerPressHeld,
   resetInputSafetyForTests,
@@ -7131,5 +7132,404 @@ describe('R13 local attacker R12-P0-1 regression: pointercancel and touchcancel 
       dispatchClick(sendBtn, { detail: 1, clientX: 90, clientY: 280, pointerType: '' })
     })
     expect(postCount).toBe(1)
+  })
+})
+
+describe('R14 Side-Kick R6 regressions: 5 blocking + 2 P2 findings', () => {
+  it('[R14 Side-Kick P0-1] onTouchEnd scans settledTouches newest-first so detached-button Tap 1 (touchId=0) never hijacks or prevents immediate Tap 2 on tel:911', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      return new Response(null, { status: 404 })
+    })
+
+    await at('/')
+    const standing911 = within(document.querySelector<HTMLElement>('header .safety-line')!).getByRole('link', { name: '911' })
+    const p = screen.getByRole('main').querySelector<HTMLParagraphElement>('p')!
+
+    // Tap 1 on a button that unmounts before lift -> pointerup settles with touchId=0, touchEndSeen=false (detached touchend never bubbled to window).
+    const transientBtn = document.createElement('button')
+    transientBtn.type = 'button'
+    transientBtn.textContent = 'Transient'
+    document.body.appendChild(transientBtn)
+    dispatchPointerEvent(transientBtn, 'pointerdown', { pointerId: 0, pointerType: 'touch', clientX: 90, clientY: 280 })
+    const ts1 = new Event('touchstart', { bubbles: true, cancelable: true })
+    Object.defineProperty(ts1, 'changedTouches', { value: [{ identifier: 0, target: transientBtn }] })
+    Object.defineProperty(ts1, 'touches', { value: [{ identifier: 0, target: transientBtn }] })
+    transientBtn.dispatchEvent(ts1)
+    transientBtn.remove()
+    dispatchPointerEvent(p, 'pointerup', { pointerId: 0, pointerType: 'touch', clientX: 60, clientY: 160 })
+
+    // Immediate Tap 2 on standing tel:911 reusing pid=0 / touch.identifier=0: pointerup settles Tap 2, then touchend MUST match Tap 2 (NOT detached Tap 1)!
+    dispatchPointerEvent(standing911, 'pointerdown', { pointerId: 0, pointerType: 'touch', clientX: 80, clientY: 20 })
+    const ts2 = new Event('touchstart', { bubbles: true, cancelable: true })
+    Object.defineProperty(ts2, 'changedTouches', { value: [{ identifier: 0, target: standing911 }] })
+    Object.defineProperty(ts2, 'touches', { value: [{ identifier: 0, target: standing911 }] })
+    standing911.dispatchEvent(ts2)
+    dispatchPointerEvent(standing911, 'pointerup', { pointerId: 0, pointerType: 'touch', clientX: 80, clientY: 20 })
+    const te2 = new Event('touchend', { bubbles: true, cancelable: true })
+    Object.defineProperty(te2, 'changedTouches', { value: [{ identifier: 0, target: standing911 }] })
+    Object.defineProperty(te2, 'touches', { value: [] })
+    standing911.dispatchEvent(te2)
+    expect(te2.defaultPrevented).toBe(false)
+
+    let dialed = false
+    standing911.addEventListener(
+      'click',
+      (e) => {
+        dialed = !e.defaultPrevented
+        e.preventDefault()
+      },
+      { once: true },
+    )
+    dispatchClick(standing911, { detail: 1, clientX: 80, clientY: 20, pointerType: 'touch', pointerId: 0 })
+    expect(dialed).toBe(true)
+  })
+
+  it('[R14 Side-Kick P0-2] fallback-loaded page mobile scroll (pointerdown -> touchstart -> pointercancel -> touchend) never spawns phantom orphanTouchUp killing VO+Space or mouse clicks on tel:911', async () => {
+    const restore = staticDocument()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      return new Response(null, { status: 404 })
+    })
+
+    try {
+      const rootEl = document.getElementById('root')!
+      resetInputSafetyForTests()
+      captureStartupFallbackSnapshot()
+
+      router.update({ history: createMemoryHistory({ initialEntries: ['/'] }) })
+      await router.load()
+      const view = render(
+        <>
+          <StandingHelpEnhancement router={router} />
+          <RouterProvider router={router} />
+        </>,
+        { container: rootEl },
+      )
+      await waitFor(() => expect(rootEl.querySelector('textarea')).not.toBeNull())
+
+      const standing911 = within(document.getElementById('standing-safety')!).getByRole('link', { name: '911' })
+      const p = screen.getByRole('main').querySelector<HTMLParagraphElement>('p')!
+      standing911.focus()
+
+      // Standard Chromium mobile scroll: pointerdown -> touchstart -> pointercancel -> touchend (even at 0px scroll!).
+      dispatchPointerEvent(p, 'pointerdown', { pointerId: 10, pointerType: 'touch', clientX: 60, clientY: 160 })
+      const ts = new Event('touchstart', { bubbles: true, cancelable: true })
+      Object.defineProperty(ts, 'changedTouches', { value: [{ identifier: 0, target: p }] })
+      Object.defineProperty(ts, 'touches', { value: [{ identifier: 0, target: p }] })
+      p.dispatchEvent(ts)
+      dispatchPointerEvent(p, 'pointercancel', { pointerId: 10, pointerType: 'touch', clientX: 60, clientY: 160 })
+      const te = new Event('touchend', { bubbles: true, cancelable: true })
+      Object.defineProperty(te, 'changedTouches', { value: [{ identifier: 0, target: p }] })
+      Object.defineProperty(te, 'touches', { value: [] })
+      p.dispatchEvent(te)
+      expect(te.defaultPrevented).toBe(false)
+
+      // VO+Space on focused standing 911 MUST dial immediately (no phantom orphanTouchUp!).
+      let dialedVO = false
+      standing911.addEventListener(
+        'click',
+        (e) => {
+          dialedVO = !e.defaultPrevented
+          e.preventDefault()
+        },
+        { once: true },
+      )
+      dispatchClick(standing911, { detail: 0, clientX: 80, clientY: 20, pointerType: '' })
+      expect(dialedVO).toBe(true)
+      expect(document.activeElement).toBe(standing911)
+
+      // Subsequent legacy mouse md/mu/cl on standing 911 (after another mobile scroll) MUST also dial immediately!
+      dispatchPointerEvent(p, 'pointerdown', { pointerId: 11, pointerType: 'touch', clientX: 60, clientY: 160 })
+      const ts2 = new Event('touchstart', { bubbles: true, cancelable: true })
+      Object.defineProperty(ts2, 'changedTouches', { value: [{ identifier: 0, target: p }] })
+      Object.defineProperty(ts2, 'touches', { value: [{ identifier: 0, target: p }] })
+      p.dispatchEvent(ts2)
+      dispatchPointerEvent(p, 'pointercancel', { pointerId: 11, pointerType: 'touch', clientX: 60, clientY: 160 })
+      const te2 = new Event('touchend', { bubbles: true, cancelable: true })
+      Object.defineProperty(te2, 'changedTouches', { value: [{ identifier: 0, target: p }] })
+      Object.defineProperty(te2, 'touches', { value: [] })
+      p.dispatchEvent(te2)
+      const md = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientX: 80, clientY: 20 })
+      standing911.dispatchEvent(md)
+      expect(md.defaultPrevented).toBe(false)
+      const mu = new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, clientX: 80, clientY: 20 })
+      standing911.dispatchEvent(mu)
+      expect(mu.defaultPrevented).toBe(false)
+      let dialedMouse = false
+      standing911.addEventListener(
+        'click',
+        (e) => {
+          dialedMouse = !e.defaultPrevented
+          e.preventDefault()
+        },
+        { once: true },
+      )
+      dispatchClick(standing911, { detail: 1, clientX: 80, clientY: 20, pointerType: '' })
+      expect(dialedMouse).toBe(true)
+      view.unmount()
+    } finally {
+      restore()
+    }
+  })
+
+  it('[R14 Side-Kick P0-3] .deflection non-emergency controls (seal-retry button and /r/<receipt> link) are NOT exempted from DisplacedDisabledGuard or disarmed activeMouse', async () => {
+    const held: ReturnType<typeof deferred>[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      if (url.endsWith('/deflection-rendered')) return new Response(null, { status: 503 })
+      if (url === '/api/reports' && init?.method === 'POST') {
+        const reply = deferred()
+        held.push(reply)
+        return reply.promise
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    await at('/')
+    const field = screen.getByLabelText<HTMLTextAreaElement>(reportLabel)
+    fireEvent.change(field, { target: { value: 'Fictional smoke.' } })
+    const sendBtn = screen.getByRole('button', { name: 'Send report' })
+    sendBtn.focus()
+    await act(async () => {
+      dispatchClick(sendBtn, { detail: 0, clientX: 0, clientY: 0, pointerType: '' })
+    })
+
+    // Hold disabled Send report at (90, 280), resolve urgent deflection (primary .deflection mounts, seal POST fails).
+    vi.spyOn(sendBtn, 'getBoundingClientRect').mockReturnValue({
+      top: 260,
+      left: 20,
+      width: 140,
+      height: 44,
+      right: 160,
+      bottom: 304,
+      x: 20,
+      y: 260,
+      toJSON: () => ({}),
+    })
+    dispatchPointerEvent(sendBtn, 'pointerdown', { pointerId: 21, pointerType: 'touch', clientX: 90, clientY: 280 })
+    await act(async () => {
+      held[0].resolve(
+        response({
+          ...receiptPayload(A),
+          emergency_redirect: true,
+          render_token: 'fictional-render-token',
+        }),
+      )
+    })
+    const deflection = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>('.deflection')
+      expect(el).not.toBeNull()
+      return el!
+    })
+    const sealRetry = await waitFor(() => within(deflection).getByRole('button'))
+    const receiptLink = deflection.querySelector<HTMLAnchorElement>('a[href^="/r/"]')!
+    expect(receiptLink).not.toBeNull()
+
+    dispatchPointerEvent(sendBtn, 'pointerup', { pointerId: 21, pointerType: 'touch', clientX: 90, clientY: 280 })
+
+    // 0px repeat tap on seal-retry inside .deflection MUST BE BLOCKED by DisplacedDisabledGuard!
+    dispatchPointerEvent(sealRetry, 'pointerdown', { pointerId: 22, pointerType: 'touch', clientX: 90, clientY: 280 })
+    dispatchPointerEvent(sealRetry, 'pointerup', { pointerId: 22, pointerType: 'touch', clientX: 90, clientY: 280 })
+    const blockedSealRetry = dispatchClick(sealRetry, { detail: 1, clientX: 90, clientY: 280, pointerType: '' })
+    expect(blockedSealRetry.defaultPrevented).toBe(true)
+
+    // Meanwhile, emergency tel:911 INSIDE .deflection STILL works immediately!
+    const deflection911 = within(deflection).getAllByRole('link', { name: '911' })[0]
+    dispatchPointerEvent(deflection911, 'pointerdown', { pointerId: 23, pointerType: 'touch', clientX: 90, clientY: 280 })
+    dispatchPointerEvent(deflection911, 'pointerup', { pointerId: 23, pointerType: 'touch', clientX: 90, clientY: 280 })
+    let dialedDeflection911 = false
+    deflection911.addEventListener(
+      'click',
+      (e) => {
+        dialedDeflection911 = !e.defaultPrevented
+        e.preventDefault()
+      },
+      { once: true },
+    )
+    dispatchClick(deflection911, { detail: 1, clientX: 90, clientY: 280, pointerType: '' })
+    expect(dialedDeflection911).toBe(true)
+
+    // And disarmed activeMouse + focusin onto /r/<receipt> inside .deflection MUST NOT exempt it as VO emergency!
+    resetInputSafetyForTests()
+    dispatchPointerEvent(receiptLink, 'pointerdown', { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 90, clientY: 280 })
+    disarmConsequentialPresses()
+    deflection911.focus()
+    receiptLink.focus()
+    const blockedReceipt = dispatchClick(receiptLink, { detail: 1, clientX: 90, clientY: 280, pointerType: '' })
+    expect(blockedReceipt.defaultPrevented).toBe(true)
+  })
+
+  it('[R14 Side-Kick P0-4] pre-load touch whose touchend was prevented (touchEndPrevented=true) never kills subsequent VO+Space on focused tel:911', async () => {
+    const restore = staticDocument()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      return new Response(null, { status: 404 })
+    })
+
+    try {
+      const rootEl = document.getElementById('root')!
+      resetInputSafetyForTests()
+      captureStartupFallbackSnapshot()
+
+      router.update({ history: createMemoryHistory({ initialEntries: ['/'] }) })
+      await router.load()
+      const view = render(
+        <>
+          <StandingHelpEnhancement router={router} />
+          <RouterProvider router={router} />
+        </>,
+        { container: rootEl },
+      )
+      await waitFor(() => expect(rootEl.querySelector('textarea')).not.toBeNull())
+
+      const standing911 = within(document.getElementById('standing-safety')!).getByRole('link', { name: '911' })
+      const p = screen.getByRole('main').querySelector<HTMLParagraphElement>('p')!
+      standing911.focus()
+
+      // Pre-load touch lifts over <p> after fallback replacement -> touchend.preventDefault() runs (orphanTouchUp.touchEndPrevented=true).
+      const te = new Event('touchend', { bubbles: true, cancelable: true })
+      Object.defineProperty(te, 'changedTouches', { value: [{ identifier: 0, target: p }] })
+      Object.defineProperty(te, 'touches', { value: [] })
+      p.dispatchEvent(te)
+      expect(te.defaultPrevented).toBe(true)
+
+      // Immediate VO+Space on focused standing 911 MUST dial (never killed by already-prevented orphanTouchUp)!
+      let dialed = false
+      standing911.addEventListener(
+        'click',
+        (e) => {
+          dialed = !e.defaultPrevented
+          e.preventDefault()
+        },
+        { once: true },
+      )
+      dispatchClick(standing911, { detail: 0, clientX: 80, clientY: 20, pointerType: '' })
+      expect(dialed).toBe(true)
+      expect(document.activeElement).toBe(standing911)
+      view.unmount()
+    } finally {
+      restore()
+    }
+  })
+
+  it('[R14 Side-Kick P1-5] scrolled touch starting and ending on non-action <p> prevents touchend so immediate VO+Space on focused standing tel:911 succeeds', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      return new Response(null, { status: 404 })
+    })
+
+    await at('/')
+    const standing911 = within(document.querySelector<HTMLElement>('header .safety-line')!).getByRole('link', { name: '911' })
+    const p = screen.getByRole('main').querySelector<HTMLParagraphElement>('p')!
+    Object.defineProperty(window, 'scrollY', { configurable: true, writable: true, value: 0 })
+    standing911.focus()
+
+    // Touch starts on non-action <p>, page scrolls 60px, touch lifts on <p> -> touchend MUST be prevented so touchEndPrevented=true!
+    dispatchPointerEvent(p, 'pointerdown', { pointerId: 31, pointerType: 'touch', clientX: 60, clientY: 160 })
+    const ts = new Event('touchstart', { bubbles: true, cancelable: true })
+    Object.defineProperty(ts, 'changedTouches', { value: [{ identifier: 31, target: p }] })
+    Object.defineProperty(ts, 'touches', { value: [{ identifier: 31, target: p }] })
+    p.dispatchEvent(ts)
+    Object.defineProperty(window, 'scrollY', { configurable: true, writable: true, value: 60 })
+    window.dispatchEvent(new Event('scroll'))
+    dispatchPointerEvent(p, 'pointerup', { pointerId: 31, pointerType: 'touch', clientX: 60, clientY: 160 })
+    const te = new Event('touchend', { bubbles: true, cancelable: true })
+    Object.defineProperty(te, 'changedTouches', { value: [{ identifier: 31, target: p }] })
+    Object.defineProperty(te, 'touches', { value: [] })
+    p.dispatchEvent(te)
+    expect(te.defaultPrevented).toBe(true)
+
+    // Immediate VO+Space on focused standing 911 MUST dial!
+    let dialed = false
+    standing911.addEventListener(
+      'click',
+      (e) => {
+        dialed = !e.defaultPrevented
+        e.preventDefault()
+      },
+      { once: true },
+    )
+    dispatchClick(standing911, { detail: 0, clientX: 80, clientY: 20, pointerType: '' })
+    expect(dialed).toBe(true)
+    expect(document.activeElement).toBe(standing911)
+    Object.defineProperty(window, 'scrollY', { configurable: true, writable: true, value: 0 })
+  })
+
+  it('[R14 Side-Kick P2-6] disarmed activeMouse on Send report never blocks a valid pen tap compat mousedown/mouseup on standing tel:911', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      return new Response(null, { status: 404 })
+    })
+
+    await at('/')
+    const field = screen.getByLabelText<HTMLTextAreaElement>(reportLabel)
+    fireEvent.change(field, { target: { value: 'Fictional smoke.' } })
+    const sendBtn = screen.getByRole('button', { name: 'Send report' })
+    const standing911 = within(document.querySelector<HTMLElement>('header .safety-line')!).getByRole('link', { name: '911' })
+
+    // Mouse holds Send report and draft edit disarms activeMouse.
+    dispatchPointerEvent(sendBtn, 'pointerdown', { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 90, clientY: 280 })
+    fireEvent.change(field, { target: { value: 'Fictional smoke B.' } })
+
+    // Stylus/pen taps standing tel:911 -> synchronous compat mousedown & mouseup MUST NOT be prevented or poison activeMouse!
+    dispatchPointerEvent(standing911, 'pointerdown', { pointerId: 41, pointerType: 'pen', clientX: 80, clientY: 20 })
+    const md = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientX: 80, clientY: 20 })
+    standing911.dispatchEvent(md)
+    expect(md.defaultPrevented).toBe(false)
+    dispatchPointerEvent(standing911, 'pointerup', { pointerId: 41, pointerType: 'pen', clientX: 80, clientY: 20 })
+    const mu = new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, clientX: 80, clientY: 20 })
+    standing911.dispatchEvent(mu)
+    expect(mu.defaultPrevented).toBe(false)
+
+    let dialed = false
+    standing911.addEventListener(
+      'click',
+      (e) => {
+        dialed = !e.defaultPrevented
+        e.preventDefault()
+      },
+      { once: true },
+    )
+    dispatchClick(standing911, { detail: 1, clientX: 80, clientY: 20, pointerType: 'pen', pointerId: 41 })
+    expect(dialed).toBe(true)
+  })
+
+  it('[R14 Side-Kick P2-7] detached-button Tap 2 (touchEndSeen=false) reusing pointerId===0 never overrides an earlier valid settled Tap 1 on standing tel:911', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      return new Response(null, { status: 404 })
+    })
+
+    await at('/')
+    const standing911 = within(document.querySelector<HTMLElement>('header .safety-line')!).getByRole('link', { name: '911' })
+    const p = screen.getByRole('main').querySelector<HTMLParagraphElement>('p')!
+
+    // Tap 1: valid settled tap on standing tel:911 (pid=0).
+    dispatchPointerEvent(standing911, 'pointerdown', { pointerId: 0, pointerType: 'touch', clientX: 80, clientY: 20 })
+    dispatchPointerEvent(standing911, 'pointerup', { pointerId: 0, pointerType: 'touch', clientX: 80, clientY: 20 })
+
+    // Tap 2: unrelated touch reusing pid=0 presses a transient button that detaches before lift (pointerup hits <p>, touchend never bubbles -> touchEndSeen=false).
+    const transientBtn = document.createElement('button')
+    transientBtn.type = 'button'
+    transientBtn.textContent = 'Transient'
+    document.body.appendChild(transientBtn)
+    dispatchPointerEvent(transientBtn, 'pointerdown', { pointerId: 0, pointerType: 'touch', clientX: 120, clientY: 300 })
+    transientBtn.remove()
+    dispatchPointerEvent(p, 'pointerup', { pointerId: 0, pointerType: 'touch', clientX: 60, clientY: 160 })
+
+    // Tap 1's trailing click(pointerId=0) on standing 911 MUST STILL DIAL!
+    let dialed = false
+    standing911.addEventListener(
+      'click',
+      (e) => {
+        dialed = !e.defaultPrevented
+        e.preventDefault()
+      },
+      { once: true },
+    )
+    dispatchClick(standing911, { detail: 1, clientX: 80, clientY: 20, pointerType: 'touch', pointerId: 0 })
+    expect(dialed).toBe(true)
   })
 })

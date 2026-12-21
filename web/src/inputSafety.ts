@@ -117,6 +117,7 @@ let mouseReleaseTimer: ReturnType<typeof setTimeout> | null = null
 
 let activeTouches: PressRecord[] = []
 let settledTouches: SettledTouch[] = []
+const cancelledPostMountTouchIds = new Set<number>()
 
 let orphanMouseUp: OrphanUp | null = null
 let orphanMouseTimer: ReturnType<typeof setTimeout> | null = null
@@ -239,7 +240,7 @@ function isTrueEmergencyLinkAction(action: ActionDescriptor | null): boolean {
   ) {
     return true
   }
-  return action.element.closest('#standing-safety, .safety-line, .deflection') !== null
+  return action.element.closest('#standing-safety, .safety-line') !== null
 }
 
 function clearDisplacedDisabledGuard() {
@@ -349,7 +350,7 @@ function applyDisplacedDisabledGuardToFreshPress(
   const targetEl = elementOfTarget(target)
   if (
     isTrueEmergencyLinkAction(targetAction) ||
-    (targetEl !== null && targetEl.closest('#standing-safety, .safety-line, .deflection') !== null)
+    (targetEl !== null && targetEl.closest('#standing-safety, .safety-line') !== null)
   ) {
     clearDisplacedDisabledGuard()
     return
@@ -952,7 +953,7 @@ function isPressInvalidForTarget(press: PressRecord, target: EventTarget | null)
   if (press.disarmed || press.suppressCompatFocus) return true
   const targetAction = describeAction(target)
   const down = press.downAction
-  if (!down) return targetAction !== null
+  if (!down) return targetAction !== null || isRecordShiftedNow(press)
   if (down.disabled) return true
   if (!targetAction) {
     return !down.element.isConnected || press.shifted
@@ -1194,6 +1195,7 @@ function onTouchStart(event: TouchEvent) {
   if (!sawStartupFallback && !servedFallbackMain()) clearPreLoadFlags()
   if (event.changedTouches && event.changedTouches.length > 0) {
     for (const touch of Array.from(event.changedTouches)) {
+      cancelledPostMountTouchIds.delete(touch.identifier)
       // Never evict settledTouches by touch.identifier: Android Chrome/WebView
       // reuses touch.identifier === 0 across consecutive single-finger taps while
       // the prior tap's trailing compatibility click is still in flight.
@@ -1329,16 +1331,33 @@ function hasValidSettledTouchMatchForTarget(target: EventTarget | null): boolean
   })
 }
 
+function hasValidPenMatchForTarget(target: EventTarget | null): boolean {
+  const targetAction = describeAction(target)
+  const matchesValidPen = (rec: PressRecord) =>
+    rec.kind === 'pen' &&
+    !isPressInvalidForTarget(rec, target) &&
+    (targetsOverlap(rec.downTarget, target) ||
+      targetsOverlap(rec.upTarget, target) ||
+      (targetAction !== null &&
+        (rec.downAction?.key === targetAction.key || rec.upAction?.key === targetAction.key)) ||
+      (targetAction === null && rec.downAction === null && rec.upAction === null))
+  return (
+    activeTouches.some(matchesValidPen) ||
+    settledTouches.some((entry) => matchesValidPen(entry.record))
+  )
+}
+
 function onMouseDown(event: MouseEvent) {
   if (event.button !== 0) return
   clearKeyboardNavForSettled()
-  // If a fresh valid settled touch explicitly matches this target on a distinct control
-  // from any held activeMouse (e.g. finger tap on standing tel:911 while a disarmed
-  // activeMouse rests on Send report), let its compat mousedown proceed untouched.
+  // If a fresh valid settled touch or active/settled pen press explicitly matches this
+  // target on a distinct control from any held activeMouse (e.g. finger or stylus tap on
+  // standing tel:911 while a disarmed activeMouse rests on Send report), let its compat
+  // mousedown proceed untouched.
   if (
     activeMouse !== null &&
     !targetsOverlap(activeMouse.downTarget, event.target) &&
-    hasValidSettledTouchMatchForTarget(event.target)
+    (hasValidSettledTouchMatchForTarget(event.target) || hasValidPenMatchForTarget(event.target))
   ) {
     return
   }
@@ -1673,6 +1692,8 @@ function onTouchEnd(event: TouchEvent) {
   const preventedRecords: PressRecord[] = []
   if (event.changedTouches && event.changedTouches.length > 0) {
     let matched = false
+    let consumedCancelled = false
+    let anyUnmatchedPreLoad = false
     for (const touch of Array.from(event.changedTouches)) {
       const target = touch.target ?? event.target
       const tx = typeof touch.clientX === 'number' ? touch.clientX : 0
@@ -1692,9 +1713,36 @@ function onTouchEnd(event: TouchEvent) {
         matched = true
         continue
       }
-      const settledMatch = settledTouches.find(
-        (entry) => entry.record.kind === 'touch' && entry.record.touchId === touch.identifier,
-      )
+      // Scan newest-first, preferring target/action overlap and !touchEndSeen so an
+      // earlier detached-button Tap 1 (missed touchend, reused touch.identifier=0)
+      // never hijacks or cancels an immediate Tap 2 on standing or heading tel:911.
+      const touchTargetAction = describeAction(target)
+      let settledMatch: SettledTouch | undefined
+      for (let i = settledTouches.length - 1; i >= 0; i--) {
+        const rec = settledTouches[i].record
+        if (
+          rec.kind === 'touch' &&
+          rec.touchId === touch.identifier &&
+          !rec.touchEndSeen &&
+          (targetsOverlap(rec.downTarget, target) ||
+            targetsOverlap(rec.upTarget, target) ||
+            (touchTargetAction !== null &&
+              (rec.downAction?.key === touchTargetAction.key ||
+                rec.upAction?.key === touchTargetAction.key)))
+        ) {
+          settledMatch = settledTouches[i]
+          break
+        }
+      }
+      if (!settledMatch) {
+        for (let i = settledTouches.length - 1; i >= 0; i--) {
+          const rec = settledTouches[i].record
+          if (rec.kind === 'touch' && rec.touchId === touch.identifier && !rec.touchEndSeen) {
+            settledMatch = settledTouches[i]
+            break
+          }
+        }
+      }
       if (settledMatch) {
         settledMatch.record.touchId = null
         settledMatch.record.touchEndSeen = true
@@ -1741,7 +1789,13 @@ function onTouchEnd(event: TouchEvent) {
           preventedRecords.push(entry.record)
         }
         matched = true
+        continue
       }
+      if (cancelledPostMountTouchIds.delete(touch.identifier)) {
+        consumedCancelled = true
+        continue
+      }
+      anyUnmatchedPreLoad = true
     }
     if (event.touches && event.touches.length === 0) {
       for (let i = activeTouches.length - 1; i >= 0; i--) {
@@ -1758,7 +1812,7 @@ function onTouchEnd(event: TouchEvent) {
         }
       }
     }
-    if (matched) {
+    if (matched || (consumedCancelled && !anyUnmatchedPreLoad)) {
       notifyHoldState()
       if (shouldPrevent) {
         preventInvalidTouchEnd(event)
@@ -1878,13 +1932,13 @@ function onTouchEnd(event: TouchEvent) {
 function onMouseUp(event: MouseEvent) {
   if (event.button !== 0) return
   clearKeyboardNavForSettled()
-  // If a fresh valid settled touch explicitly matches this target on a distinct control
-  // from any held activeMouse, let its compat mouseup proceed untouched without turning
-  // activeMouse into a poisoned settledMouse.
+  // If a fresh valid settled touch or active/settled pen press explicitly matches this
+  // target on a distinct control from any held activeMouse, let its compat mouseup proceed
+  // untouched without turning activeMouse into a poisoned settledMouse.
   if (
     activeMouse !== null &&
     !targetsOverlap(activeMouse.downTarget, event.target) &&
-    hasValidSettledTouchMatchForTarget(event.target)
+    (hasValidSettledTouchMatchForTarget(event.target) || hasValidPenMatchForTarget(event.target))
   ) {
     return
   }
@@ -2004,6 +2058,9 @@ function onPointerCancel(event: PointerEvent) {
     const beforeActive = activeTouches.length
     activeTouches = activeTouches.filter((p) => {
       if (p.pointerId === pid) {
+        if (p.kind === 'touch' && p.touchId !== null) {
+          cancelledPostMountTouchIds.add(p.touchId)
+        }
         clearRecordCompatMouse(p)
         return false
       }
@@ -2016,7 +2073,11 @@ function onPointerCancel(event: PointerEvent) {
     if (removed === 0 && pid !== null && pressKind === 'touch') {
       const unlinkedIdx = findUnlinkedIndex(activeTouches, 'pointerId', event.target)
       if (unlinkedIdx !== -1) {
-        clearRecordCompatMouse(activeTouches[unlinkedIdx])
+        const unlinked = activeTouches[unlinkedIdx]
+        if (unlinked.kind === 'touch' && unlinked.touchId !== null) {
+          cancelledPostMountTouchIds.add(unlinked.touchId)
+        }
+        clearRecordCompatMouse(unlinked)
         activeTouches.splice(unlinkedIdx, 1)
       }
     }
@@ -2054,6 +2115,7 @@ function onTouchCancel(event: TouchEvent) {
   if (event.changedTouches && event.changedTouches.length > 0) {
     const changed = Array.from(event.changedTouches)
     const ids = new Set(changed.map((t) => t.identifier))
+    for (const id of ids) cancelledPostMountTouchIds.delete(id)
     let matchedCount = 0
     activeTouches = activeTouches.filter((p) => {
       if (p.kind === 'touch' && p.touchId !== null && ids.has(p.touchId)) {
@@ -2078,6 +2140,7 @@ function onTouchCancel(event: TouchEvent) {
       }
     }
   } else {
+    cancelledPostMountTouchIds.clear()
     activeTouches = activeTouches.filter((p) => {
       if (p.kind === 'touch') {
         clearRecordCompatMouse(p)
@@ -2104,6 +2167,7 @@ function onPressCancel() {
   activeMouse = null
   for (const rec of activeTouches) clearRecordCompatMouse(rec)
   activeTouches = []
+  cancelledPostMountTouchIds.clear()
   clearSettledMouse()
   clearSettledTouches()
   clearOrphanMouse()
@@ -2551,6 +2615,19 @@ function consumeSettledTouch(
         ) {
           continue
         }
+        const detachedUnrelatedMissedTouchEnd =
+          hasValidMatch &&
+          rec.kind === 'touch' &&
+          !rec.touchEndSeen &&
+          rec.downAction !== null &&
+          !rec.downAction.element.isConnected &&
+          !targetsOverlap(rec.compatMouseTarget, clickAction.element) &&
+          rec.upAction?.key !== clickAction.key &&
+          rec.altUpAction?.key !== clickAction.key &&
+          !targetsOverlap(rec.upTarget, eventTarget)
+        if (detachedUnrelatedMissedTouchEnd) {
+          continue
+        }
         if (!isSuspiciousTouchForFallbackMatch(rec, clickAction, rawPointerType)) continue
         const genuinelyShiftedOrMismatched =
           isRecordShiftedNow(rec) ||
@@ -2994,7 +3071,8 @@ function onClickCapture(event: MouseEvent) {
   const orphanTargetedWithoutNewFocus =
     orphanTouchUp !== null &&
     (targetsOverlap(orphanTouchUp.compatMouseTarget, clickAction.element) ||
-      (focusGeneration === orphanTouchUp.upFocusGen &&
+      (!orphanTouchUp.touchEndPrevented &&
+        focusGeneration === orphanTouchUp.upFocusGen &&
         (orphanTouchUp.upAction?.key === clickAction.key ||
           targetsOverlap(orphanTouchUp.upTarget, event.target) ||
           isOrphanShiftedLive(orphanTouchUp, clickAction, event, inStandingHeader))))
@@ -3179,6 +3257,7 @@ export function resetInputSafetyForTests() {
   activeMouse = null
   for (const rec of activeTouches) clearRecordCompatMouse(rec)
   activeTouches = []
+  cancelledPostMountTouchIds.clear()
   restoringFallbackFocus = false
   clearSettledMouse()
   clearSettledTouches()
