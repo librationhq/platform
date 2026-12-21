@@ -242,9 +242,11 @@ const assignmentNamed = (id: string, act: string): Named => ({
 const TOUCH_FUZZ_PX = 12
 const REFLOW_MOVE_PX = 8
 const DISPLACED_GUARD_TTL_MS = 3000
+const WHEEL_SCROLL_WINDOW_MS = 150
 
 type ScreenPoint = { x: number; y: number }
 type ViewportRect = { left: number; top: number; right: number; bottom: number }
+type VisualViewportSnap = { offsetLeft: number; offsetTop: number; scale: number }
 type DisplacedFieldGuard = {
   rects: ViewportRect[]
   priorHoldRect: ViewportRect | null
@@ -331,17 +333,38 @@ function isButtonReadableInViewport(btn: HTMLElement | null, r: ViewportRect): b
   return true
 }
 
+function readVisualViewportSnap(): VisualViewportSnap | null {
+  const vv = window.visualViewport
+  if (!vv || vv.width <= 0 || vv.height <= 0) return null
+  return {
+    offsetLeft: vv.offsetLeft,
+    offsetTop: vv.offsetTop,
+    scale: vv.scale > 0 ? vv.scale : 1,
+  }
+}
+
 function isHoldContactIntact(
   btn: HTMLElement | null,
   pt: ScreenPoint | null,
   pointerType: string,
+  vvAtContact: VisualViewportSnap | null = null,
 ): boolean {
   const r = readRect(btn)
   if (!r) return true
   if (!isButtonReadableInViewport(btn, r)) return false
   if (!pt) return true
+  let checkPt = pt
+  const vv = window.visualViewport
+  if (vvAtContact && vv && vv.width > 0 && vv.height > 0) {
+    const curScale = vv.scale > 0 ? vv.scale : 1
+    const oldScale = vvAtContact.scale > 0 ? vvAtContact.scale : 1
+    checkPt = {
+      x: vv.offsetLeft + ((pt.x - vvAtContact.offsetLeft) * oldScale) / curScale,
+      y: vv.offsetTop + ((pt.y - vvAtContact.offsetTop) * oldScale) / curScale,
+    }
+  }
   const pad = pointerType === 'touch' ? TOUCH_FUZZ_PX : 0
-  return isPointInRect(pt, r, pad)
+  return isPointInRect(checkPt, r, pad)
 }
 
 function snapshotPriorFieldRects(btn: HTMLElement | null): ViewportRect[] {
@@ -421,6 +444,7 @@ function HoldToSign(
   const activePointerId = useRef<number | null>(null)
   const activeHoldPointRef = useRef<ScreenPoint | null>(null)
   const activeHoldPointerTypeRef = useRef('')
+  const activeHoldVvRef = useRef<VisualViewportSnap | null>(null)
   readyRef.current = ready
   onCommitRef.current = onCommit
   draftKeyRef.current = draftKey
@@ -442,6 +466,7 @@ function HoldToSign(
     activePointerId.current = null
     activeHoldPointRef.current = null
     activeHoldPointerTypeRef.current = ''
+    activeHoldVvRef.current = null
     setHolding(false)
   }, [])
 
@@ -464,7 +489,14 @@ function HoldToSign(
   useEffect(() => stop, [stop])
   useEffect(() => {
     if (!displacedGuards || !guardKey) return
-    let lastWheel: { at: number; scrollX: number; scrollY: number; holdRect: ViewportRect | null } | null = null
+    let lastWheel: {
+      at: number
+      deltaX: number
+      deltaY: number
+      scrollX: number
+      scrollY: number
+      holdRect: ViewportRect | null
+    } | null = null
     const isExpired = (guard: DisplacedFieldGuard) =>
       guard.refusedAt !== null && Date.now() - guard.refusedAt > DISPLACED_GUARD_TTL_MS
     const onDisplacedMove = (ev: PointerEvent) => {
@@ -501,7 +533,7 @@ function HoldToSign(
         displacedGuards.delete(guardKey)
       }
     }
-    const onDisplacedViewportChange = () => {
+    const onDisplacedScroll = () => {
       const guard = displacedGuards.get(guardKey)
       if (!guard || !guard.refused || guard.rects.length === 0) return
       if (isExpired(guard)) {
@@ -509,16 +541,20 @@ function HoldToSign(
         return
       }
       const holdRect = readRect(control.current)
-      if (lastWheel !== null && Date.now() - lastWheel.at <= CANCEL_DRAIN_MS) {
+      if (lastWheel !== null && Date.now() - lastWheel.at <= WHEEL_SCROLL_WINDOW_MS) {
         const curX = typeof window.scrollX === 'number' ? window.scrollX : 0
         const curY = typeof window.scrollY === 'number' ? window.scrollY : 0
-        const winScrolled = Math.abs(curX - lastWheel.scrollX) > 0.5
-          || Math.abs(curY - lastWheel.scrollY) > 0.5
-        const btnMoved = holdRect !== null
-          && lastWheel.holdRect !== null
-          && (Math.abs(holdRect.top - lastWheel.holdRect.top) > 0.5
-            || Math.abs(holdRect.left - lastWheel.holdRect.left) > 0.5)
-        if (winScrolled || btnMoved) {
+        const verticalMatch = lastWheel.deltaY !== 0 && (
+          (curY - lastWheel.scrollY) * lastWheel.deltaY > 0.5
+          || (holdRect !== null && lastWheel.holdRect !== null
+            && (lastWheel.holdRect.top - holdRect.top) * lastWheel.deltaY > 0.5)
+        )
+        const horizontalMatch = lastWheel.deltaX !== 0 && (
+          (curX - lastWheel.scrollX) * lastWheel.deltaX > 0.5
+          || (holdRect !== null && lastWheel.holdRect !== null
+            && (lastWheel.holdRect.left - holdRect.left) * lastWheel.deltaX > 0.5)
+        )
+        if (verticalMatch || horizontalMatch) {
           lastWheel = null
           displacedGuards.delete(guardKey)
           return
@@ -528,11 +564,26 @@ function HoldToSign(
         displacedGuards.delete(guardKey)
       }
     }
-    const onDisplacedWheel = () => {
+    const onDisplacedResize = () => {
+      const guard = displacedGuards.get(guardKey)
+      if (!guard || !guard.refused || guard.rects.length === 0) return
+      if (isExpired(guard)) {
+        displacedGuards.delete(guardKey)
+        return
+      }
+      const holdRect = readRect(control.current)
+      if (holdRect && !guard.rects.some((r) => rectsOverlap(holdRect, r, TOUCH_FUZZ_PX))) {
+        displacedGuards.delete(guardKey)
+      }
+    }
+    const onDisplacedWheel = (ev: WheelEvent) => {
+      if (ev.deltaX === 0 && ev.deltaY === 0) return
       const guard = displacedGuards.get(guardKey)
       if (!guard || !guard.refused) return
       lastWheel = {
         at: Date.now(),
+        deltaX: ev.deltaX,
+        deltaY: ev.deltaY,
         scrollX: typeof window.scrollX === 'number' ? window.scrollX : 0,
         scrollY: typeof window.scrollY === 'number' ? window.scrollY : 0,
         holdRect: readRect(control.current),
@@ -551,8 +602,8 @@ function HoldToSign(
     }
     window.addEventListener('pointermove', onDisplacedMove, { passive: true })
     window.addEventListener('pointerdown', onDisplacedPointerDown, { capture: true, passive: true })
-    window.addEventListener('scroll', onDisplacedViewportChange, { capture: true, passive: true })
-    window.addEventListener('resize', onDisplacedViewportChange, { passive: true })
+    window.addEventListener('scroll', onDisplacedScroll, { capture: true, passive: true })
+    window.addEventListener('resize', onDisplacedResize, { passive: true })
     window.addEventListener('wheel', onDisplacedWheel, { capture: true, passive: true })
     window.addEventListener('blur', onDisplacedBlur)
     document.addEventListener('visibilitychange', onDisplacedVisibility)
@@ -560,8 +611,8 @@ function HoldToSign(
       lastWheel = null
       window.removeEventListener('pointermove', onDisplacedMove)
       window.removeEventListener('pointerdown', onDisplacedPointerDown, { capture: true })
-      window.removeEventListener('scroll', onDisplacedViewportChange, { capture: true })
-      window.removeEventListener('resize', onDisplacedViewportChange)
+      window.removeEventListener('scroll', onDisplacedScroll, { capture: true })
+      window.removeEventListener('resize', onDisplacedResize)
       window.removeEventListener('wheel', onDisplacedWheel, { capture: true })
       window.removeEventListener('blur', onDisplacedBlur)
       document.removeEventListener('visibilitychange', onDisplacedVisibility)
@@ -621,11 +672,12 @@ function HoldToSign(
     const wasPointer = pointerHold.current
     const holdPoint = activeHoldPointRef.current
     const holdPointerType = activeHoldPointerTypeRef.current
+    const holdVv = activeHoldVvRef.current
     stop()
     if (
       draftKeyRef.current !== startedDraftKeyRef.current
       || settleSignalRef.current !== startedSettleSignalRef.current
-      || !isHoldContactIntact(control.current, wasPointer ? holdPoint : null, holdPointerType)
+      || !isHoldContactIntact(control.current, wasPointer ? holdPoint : null, holdPointerType, wasPointer ? holdVv : null)
     ) {
       cancelDrainUntil.current = Date.now() + CANCEL_DRAIN_MS
       return
@@ -660,6 +712,7 @@ function HoldToSign(
     activePointerId.current = source === 'pointer' ? pointerId : null
     activeHoldPointRef.current = source === 'pointer' ? contactPoint : null
     activeHoldPointerTypeRef.current = source === 'pointer' ? pointerType : ''
+    activeHoldVvRef.current = source === 'pointer' ? readVisualViewportSnap() : null
     startedDraftKeyRef.current = draftKeyRef.current
     startedSettleSignalRef.current = settleSignalRef.current
     setHolding(true)
@@ -670,7 +723,12 @@ function HoldToSign(
     }
     const onHoldViewportShift = () => {
       if (timer.current === null) return
-      if (!isHoldContactIntact(control.current, pointerHold.current ? activeHoldPointRef.current : null, activeHoldPointerTypeRef.current)) {
+      if (!isHoldContactIntact(
+        control.current,
+        pointerHold.current ? activeHoldPointRef.current : null,
+        activeHoldPointerTypeRef.current,
+        pointerHold.current ? activeHoldVvRef.current : null,
+      )) {
         abortHold()
       }
     }
@@ -699,9 +757,11 @@ function HoldToSign(
         if (timer.current === null || !pointerHold.current) return
         if (isSecondaryPointer(ev) || ignorePointerEvent(ev) || !hasPointCoords(ev)) return
         const pt: ScreenPoint = { x: ev.clientX, y: ev.clientY }
+        const vvSnap = readVisualViewportSnap()
         activeHoldPointRef.current = pt
+        activeHoldVvRef.current = vvSnap
         const pType = ev.pointerType || activeHoldPointerTypeRef.current
-        if (!isHoldContactIntact(control.current, pt, pType)) {
+        if (!isHoldContactIntact(control.current, pt, pType, vvSnap)) {
           abortHold()
         }
       }
