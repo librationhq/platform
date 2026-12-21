@@ -646,6 +646,7 @@ def commit_action(conn, tenant_id, card_id, action_name, payload,
                 # unseen. Gated on `before.notices` carrying `dispatch_expired`
                 # so ordinary cards pay zero extra SQL and zero import coupling.
                 if (refused is None
+                        and after.base is not before.base
                         and (after.base in TERMINALS
                              or after.base is Base.RESOLVED_PENDING_PROOF)
                         and any(n.state is Notice.DISPATCH_EXPIRED

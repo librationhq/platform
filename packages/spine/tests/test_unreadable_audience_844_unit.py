@@ -459,19 +459,28 @@ class _FakeCursor:
             if snap is None or snap["tenant_id"] != t:
                 self._rows = []
                 return
+            strict_bool = "jsonb_typeof(t->'high_need') = 'boolean'" in norm
             by_ref: dict[str, tuple[bool, bool]] = {}
             for trace in snap["inclusion_traces"]:
                 has_key = "high_need" in trace
                 val = trace.get("high_need")
-                if has_key and val is not None:
-                    if isinstance(val, bool):
-                        bval = val
-                    elif isinstance(val, str) and val.lower() in ("true", "false"):
-                        bval = val.lower() == "true"
-                    else:
-                        raise RuntimeError(f"simulated PG 22P02 invalid input syntax for type boolean: {val!r}")
+                if strict_bool:
+                    is_bool = type(val) is bool
+                    bval = val if is_bool else False
+                    keyed = is_bool
                 else:
-                    bval = False
+                    if has_key and val is not None:
+                        if type(val) is bool:
+                            bval = val
+                        elif type(val) is int and val in (0, 1):
+                            bval = bool(val)
+                        elif isinstance(val, str) and val.lower() in ("true", "false", "0", "1"):
+                            bval = val.lower() in ("true", "1")
+                        else:
+                            raise RuntimeError(f"simulated PG 22P02 invalid input syntax for type boolean: {val!r}")
+                    else:
+                        bval = False
+                    keyed = has_key
                 for r in trace.get("reason_refs") or ():
                     rid = _check_pg_uuid(r, label="high_need_ref")
                     mref = None
@@ -481,7 +490,7 @@ class _FakeCursor:
                         mref = w.declared_deps[rid][1]
                     if mref is not None:
                         prev_high, prev_keyed = by_ref.get(mref, (False, True))
-                        by_ref[mref] = (prev_high or bval, prev_keyed and has_key)
+                        by_ref[mref] = (prev_high or bval, prev_keyed and keyed)
             self._rows = [(m, h, k) for m, (h, k) in sorted(by_ref.items())]
             return
 
@@ -536,7 +545,9 @@ class _FakeCursor:
             n = _check_pg_uuid(params["n"], label="n")
             reached_states = set(params["reached"])
             proven_ids = w.proven_delivery_ids.get(n, set())
+            selects_supps = "AS suppressions" in norm
             by_ref: dict[str, bool] = {}
+            supps_by_ref: dict[str, set[str]] = {}
             for d in w.deliveries:
                 if d["tenant_id"] != t or d["notice_id"] != n:
                     continue
@@ -544,8 +555,19 @@ class _FakeCursor:
                     d["state"] in reached_states
                     and d["delivery_id"] in proven_ids
                 )
-                by_ref[d["recipient_ref"]] = by_ref.get(d["recipient_ref"], False) or is_proven
-            self._rows = sorted(by_ref.items())
+                ref = d["recipient_ref"]
+                by_ref[ref] = by_ref.get(ref, False) or is_proven
+                if d["state"] == "endpoint_suppressed":
+                    supps_by_ref.setdefault(ref, set()).add(
+                        "" if d["detail"] is None else d["detail"]
+                    )
+            if selects_supps:
+                self._rows = [
+                    (ref, proven, sorted(supps_by_ref[ref]) if ref in supps_by_ref else None)
+                    for ref, proven in sorted(by_ref.items())
+                ]
+            else:
+                self._rows = sorted(by_ref.items())
             return
 
         # ── derive_unreached queries ──
@@ -562,8 +584,13 @@ class _FakeCursor:
                     continue
                 by_key.setdefault((d["notice_id"], d["recipient_ref"]), []).append(d)
             rows = []
-            for (nid, ref), _ds in sorted(by_key.items()):
-                rows.append((nid, ref, False, False, False, False, False, None, None, True, False, False))
+            for (nid, ref), ds in sorted(by_key.items()):
+                supps = sorted({
+                    "" if d["detail"] is None else d["detail"]
+                    for d in ds
+                    if d["state"] == "endpoint_suppressed"
+                }) or None
+                rows.append((nid, ref, False, False, False, False, False, supps, None, True, False, False))
             self._rows = rows
             return
 
@@ -574,7 +601,9 @@ class _FakeCursor:
                 only_n = _check_pg_uuid(only_n, label="n")
             reached_states = set(params["reached"])
             require_card = "a.card_id = n.card_id" in norm
-            selects_card = "n.card_id" in norm.split("FROM")[0]
+            select_head = norm.split("FROM spine.notices n")[0]
+            selects_card = "n.card_id" in select_head
+            selects_deliv_refs = select_head.count("ARRAY(SELECT DISTINCT d.recipient_ref") >= 2
             rows = []
             for n in sorted(w.notices, key=lambda r: r["notice_id"]):
                 if n["tenant_id"] != t or n["state"] != "dispatch_expired":
@@ -593,7 +622,15 @@ class _FakeCursor:
                     and d["state"] in reached_states
                     and d["delivery_id"] in proven_ids
                 })
-                if selects_card:
+                all_deliv_refs = sorted({
+                    d["recipient_ref"]
+                    for d in w.deliveries
+                    if d["tenant_id"] == t
+                    and d["notice_id"] == n["notice_id"]
+                })
+                if selects_deliv_refs:
+                    rows.append((n["notice_id"], n["card_id"], snap_ref, proven_refs, all_deliv_refs))
+                elif selects_card:
                     rows.append((n["notice_id"], n["card_id"], snap_ref, proven_refs))
                 else:
                     rows.append((n["notice_id"], snap_ref, proven_refs))
@@ -1469,6 +1506,313 @@ class Issue844SecurityTenancySchemaAndMarkTest(unittest.TestCase):
         doc = ast.get_docstring(method) or ""
         self.assertNotIn("EXPECTED_FAILURE:", doc)
         self.assertNotIn("EXPECTED_FAILURE_PATH:", doc)
+
+
+class Issue844Round3ParityAndGuardTest(unittest.TestCase):
+    """Round 3 red-first zero-DB unit tests for #844 parity & guard precision."""
+
+    def test_unknown_suppression_reason_in_unreadable_audience_reasons(self):
+        self.assertIn("unknown_suppression_reason", rr.UNREADABLE_AUDIENCE_REASONS)
+
+    def test_evaluate_holds_flags_unknown_and_null_suppression_on_unreached_signed(self):
+        for label, detail in (("unknown_word", "unknown_word"), ("coalesced_null", None)):
+            with self.subTest(detail=label):
+                w = _readable_world()
+                w.deliveries = [{
+                    "tenant_id": T1,
+                    "delivery_id": DELIV_1,
+                    "notice_id": NOTICE_GOOD,
+                    "recipient_ref": MEMBER_A,
+                    "channel": "sms",
+                    "state": "endpoint_suppressed",
+                    "detail": detail,
+                }]
+                conn = _FakeConn(w, autocommit=False, initial_status=TransactionStatus.IDLE)
+                with conn.cursor() as cur:
+                    holds = rr.evaluate_dispatch_expired_unreadable_holds(
+                        cur,
+                        tenant_id=T1,
+                        card_id=CARD_1,
+                        expired_notices=[(NOTICE_GOOD, 0, {"snapshot_id": SNAP_GOOD})],
+                    )
+                self.assertEqual(
+                    holds,
+                    [{
+                        "notice_id": NOTICE_GOOD,
+                        "audience_idx": 0,
+                        "state": "dispatch_expired",
+                        "reason": "unknown_suppression_reason",
+                    }],
+                )
+
+    def test_unknown_suppression_precedence_and_reached_or_withdrawn_exemption(self):
+        # 1. Both unknown suppression on unreached_signed AND invalid high_need ->
+        #    unknown_suppression_reason wins (matching derive_unreached).
+        w_both = _readable_world()
+        w_both.snapshots[SNAP_GOOD]["inclusion_traces"] = [
+            {"reason_refs": [REF_A], "high_need": "corrupt-bool"},
+        ]
+        w_both.deliveries = [{
+            "tenant_id": T1,
+            "delivery_id": DELIV_1,
+            "notice_id": NOTICE_GOOD,
+            "recipient_ref": MEMBER_A,
+            "channel": "sms",
+            "state": "endpoint_suppressed",
+            "detail": "unknown_word",
+        }]
+        conn_both = _FakeConn(w_both, autocommit=False, initial_status=TransactionStatus.IDLE)
+        with conn_both.cursor() as cur:
+            holds_both = rr.evaluate_dispatch_expired_unreadable_holds(
+                cur,
+                tenant_id=T1,
+                card_id=CARD_1,
+                expired_notices=[(NOTICE_GOOD, 0, {"snapshot_id": SNAP_GOOD})],
+            )
+        self.assertEqual(
+            holds_both,
+            [{
+                "notice_id": NOTICE_GOOD,
+                "audience_idx": 0,
+                "state": "dispatch_expired",
+                "reason": "unknown_suppression_reason",
+            }],
+        )
+
+        # 2. Only reached_at_end recipient has unknown suppression -> NO hold.
+        w_reached = _readable_world(proven_reached=True)
+        w_reached.deliveries.append({
+            "tenant_id": T1,
+            "delivery_id": DELIV_2,
+            "notice_id": NOTICE_GOOD,
+            "recipient_ref": MEMBER_A,
+            "channel": "email",
+            "state": "endpoint_suppressed",
+            "detail": "unknown_word",
+        })
+        conn_reached = _FakeConn(w_reached, autocommit=False, initial_status=TransactionStatus.IDLE)
+        with conn_reached.cursor() as cur:
+            self.assertEqual(
+                rr.evaluate_dispatch_expired_unreadable_holds(
+                    cur,
+                    tenant_id=T1,
+                    card_id=CARD_1,
+                    expired_notices=[(NOTICE_GOOD, 0, {"snapshot_id": SNAP_GOOD})],
+                ),
+                [],
+            )
+
+        # 3. Only withdrawn (revoked dep) recipient has unknown suppression -> NO hold.
+        w_withdrawn = _readable_world(revoked_dep=True)
+        w_withdrawn.deliveries = [{
+            "tenant_id": T1,
+            "delivery_id": DELIV_1,
+            "notice_id": NOTICE_GOOD,
+            "recipient_ref": MEMBER_B,
+            "channel": "sms",
+            "state": "endpoint_suppressed",
+            "detail": "unknown_word",
+        }]
+        conn_withdrawn = _FakeConn(w_withdrawn, autocommit=False, initial_status=TransactionStatus.IDLE)
+        with conn_withdrawn.cursor() as cur:
+            self.assertEqual(
+                rr.evaluate_dispatch_expired_unreadable_holds(
+                    cur,
+                    tenant_id=T1,
+                    card_id=CARD_1,
+                    expired_notices=[(NOTICE_GOOD, 0, {"snapshot_id": SNAP_GOOD})],
+                ),
+                [],
+            )
+
+    def test_derive_unreached_rejects_non_boolean_high_need_before_high_need_sql(self):
+        for label, bad_hn in (
+            ("none", None),
+            ("str_true", "true"),
+            ("str_false", "false"),
+            ("int_0", 0),
+            ("int_1", 1),
+            ("corrupt_bool", "corrupt-bool"),
+        ):
+            with self.subTest(high_need=label):
+                w = _unreadable_844_world(snapshot_value=SNAP_BAD)
+                w.snapshots[SNAP_BAD] = {
+                    "tenant_id": T1,
+                    "card_id": CARD_1,
+                    "recipient_count": 1,
+                    "inclusion_traces": [{"reason_refs": [REF_A], "high_need": bad_hn}],
+                }
+                w.memberships[REF_A] = (T1, MEMBER_A)
+                w.notices.append({
+                    "tenant_id": T1,
+                    "notice_id": NOTICE_GOOD,
+                    "card_id": CARD_2,
+                    "audience_idx": 0,
+                    "state": "dispatch_expired",
+                    "approval_id": APPROVAL_GOOD,
+                })
+                w.approvals[APPROVAL_GOOD] = {
+                    "tenant_id": T1,
+                    "card_id": CARD_2,
+                    "approver_ref": "dean-rivera",
+                    "artifact": {"snapshot_id": SNAP_GOOD},
+                }
+                w.snapshots[SNAP_GOOD] = {
+                    "tenant_id": T1,
+                    "card_id": CARD_2,
+                    "recipient_count": 1,
+                    "inclusion_traces": [{"reason_refs": [REF_B], "high_need": False}],
+                }
+                w.memberships[REF_B] = (T1, MEMBER_B)
+
+                # Single-notice call: raises UnclassifiablePerson BEFORE _high_need SQL.
+                conn_single = _FakeConn(w, autocommit=False, initial_status=TransactionStatus.IDLE)
+                with self.assertRaises(rr.UnclassifiablePerson):
+                    rr.derive_unreached(conn_single, tenant_id=T1, notice_id=NOTICE_BAD)
+                high_need_sql_single = [
+                    q for q, p in w.queries
+                    if "jsonb_array_elements(s.inclusion_traces)" in q
+                    and isinstance(p, dict) and p.get("n") == NOTICE_BAD
+                ]
+                self.assertEqual(high_need_sql_single, [])
+
+                # Campus sweep: records code=high_need_unreadable, refuses candidates
+                # without touching _high_need SQL for NOTICE_BAD, returns clean sibling.
+                w.queries.clear()
+                conn_sweep = _FakeConn(w, autocommit=False, initial_status=TransactionStatus.IDLE)
+                errors: list[dict] = []
+                with self.assertLogs("packages.spine.notify.restore_reach", "ERROR"):
+                    out = rr.derive_unreached(conn_sweep, tenant_id=T1, errors=errors)
+                self.assertEqual(errors, [{"notice_id": NOTICE_BAD, "code": "high_need_unreadable"}])
+                by_notice = {row["notice_id"]: row for row in out}
+                self.assertIn(NOTICE_BAD, by_notice)
+                self.assertIsNone(by_notice[NOTICE_BAD]["reason"])
+                self.assertIsNone(by_notice[NOTICE_BAD]["high_need"])
+                self.assertIsNotNone(by_notice[NOTICE_BAD]["refused"])
+                self.assertEqual(
+                    by_notice[NOTICE_GOOD],
+                    {
+                        "notice_id": NOTICE_GOOD,
+                        "member_ref": MEMBER_B,
+                        "reason": "dispatch_expired",
+                        "high_need": False,
+                        "refused": None,
+                    },
+                )
+                high_need_sql_bad = [
+                    q for q, p in w.queries
+                    if "jsonb_array_elements(s.inclusion_traces)" in q
+                    and isinstance(p, dict) and p.get("n") == NOTICE_BAD
+                ]
+                self.assertEqual(high_need_sql_bad, [])
+
+    def test_derive_unreached_emits_signed_audience_unreadable_for_per_trace_and_ghosts(self):
+        # (a) Per-trace unresolvable ref (len(signed) == recipient_count == 1,
+        #     but second trace resolves to nobody).
+        w_trace = _unreadable_844_world(snapshot_value=SNAP_BAD)
+        w_trace.snapshots[SNAP_BAD] = {
+            "tenant_id": T1,
+            "card_id": CARD_1,
+            "recipient_count": 1,
+            "inclusion_traces": [
+                {"reason_refs": [REF_A], "high_need": False},
+                {"reason_refs": [REF_MISSING], "high_need": False},
+            ],
+        }
+        w_trace.memberships[REF_A] = (T1, MEMBER_A)
+
+        # (b) 0-recipient ghost delivery row.
+        w_zero_ghost = _unreadable_844_world(snapshot_value=SNAP_BAD)
+        w_zero_ghost.snapshots[SNAP_BAD] = {
+            "tenant_id": T1,
+            "card_id": CARD_1,
+            "recipient_count": 0,
+            "inclusion_traces": [],
+        }
+
+        # (c) Unsigned-recipient ghost delivery row alongside valid signed person.
+        w_unsigned_ghost = _unreadable_844_world(snapshot_value=SNAP_BAD)
+        w_unsigned_ghost.snapshots[SNAP_BAD] = {
+            "tenant_id": T1,
+            "card_id": CARD_1,
+            "recipient_count": 1,
+            "inclusion_traces": [{"reason_refs": [REF_A], "high_need": False}],
+        }
+        w_unsigned_ghost.memberships[REF_A] = (T1, MEMBER_A)
+        w_unsigned_ghost.deliveries.append({
+            "tenant_id": T1,
+            "delivery_id": DELIV_2,
+            "notice_id": NOTICE_BAD,
+            "recipient_ref": MEMBER_GHOST,
+            "channel": "sms",
+            "state": "sending",
+            "detail": None,
+        })
+
+        for label, world in (
+            ("per_trace_unresolvable", w_trace),
+            ("zero_recipient_ghost", w_zero_ghost),
+            ("unsigned_recipient_ghost", w_unsigned_ghost),
+        ):
+            with self.subTest(case=label):
+                conn = _FakeConn(world, autocommit=True)
+                errors: list[dict] = []
+                with self.assertLogs("packages.spine.notify.restore_reach", "ERROR"):
+                    out = rr.derive_unreached(conn, tenant_id=T1, errors=errors)
+                self.assertEqual(
+                    errors,
+                    [{"notice_id": NOTICE_BAD, "code": "signed_audience_unreadable"}],
+                )
+                self.assertEqual(out, [])
+
+    def test_overlay_engage_on_resolved_pending_proof_with_unreadable_dispatch_expired_allowed(self):
+        w = _unreadable_844_world(
+            base=Base.RESOLVED_PENDING_PROOF,
+            resolve=Resolve.VERIFIED_RESOLVED,
+            protect=Protect.PROTECT_COMPLETE,
+        )
+        conn = _FakeConn(w, autocommit=False, initial_status=TransactionStatus.IDLE)
+        after = apply_mod.commit_action(
+            conn,
+            T1,
+            CARD_1,
+            "overlay_engage",
+            {"_actor": {"type": "system_job", "ref": "tripwire"}},
+            expect_base="resolved_pending_proof",
+        )
+        self.assertEqual(after.base, Base.RESOLVED_PENDING_PROOF)
+        self.assertEqual(after.overlay, Overlay.ENGAGED)
+        self.assertEqual(len(w.writes), 2)
+        self.assertFalse(any("dispatch_expired" in q for q, _ in w.queries))
+
+    def test_direct_high_need_uses_jsonb_typeof_boolean_guard_without_22p02(self):
+        for label, bad_hn in (
+            ("none", None),
+            ("str_true", "true"),
+            ("str_false", "false"),
+            ("int_0", 0),
+            ("int_1", 1),
+            ("corrupt_bool", "corrupt-bool"),
+        ):
+            with self.subTest(high_need=label):
+                w = _unreadable_844_world(snapshot_value=SNAP_BAD)
+                w.notices[0]["state"] = "notice_active"
+                w.snapshots[SNAP_BAD] = {
+                    "tenant_id": T1,
+                    "card_id": CARD_1,
+                    "recipient_count": 1,
+                    "inclusion_traces": [{"reason_refs": [REF_A], "high_need": bad_hn}],
+                }
+                w.memberships[REF_A] = (T1, MEMBER_A)
+                conn = _FakeConn(w, autocommit=False, initial_status=TransactionStatus.INTRANS)
+                with conn.cursor() as cur:
+                    with self.assertRaises(rr.UnclassifiablePerson):
+                        rr._high_need(cur, T1, NOTICE_BAD, {MEMBER_A})
+                self.assertEqual(conn.info.transaction_status, TransactionStatus.INTRANS)
+                self.assertTrue(
+                    any("jsonb_typeof(t->'high_need') = 'boolean'" in q for q, _ in w.queries),
+                    "Expected _high_need SQL to guard casts with jsonb_typeof = 'boolean'",
+                )
 
 
 if __name__ == "__main__":

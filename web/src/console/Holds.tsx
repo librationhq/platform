@@ -1994,8 +1994,11 @@ export function Holds(
             {`${unreadableHolds.length} unreadable audience hold`
               + `${unreadableHolds.length === 1 ? '' : 's'}`}
           </div>
-          {unreadableHolds.map((u) => (
-            <UnreadableAudienceHoldRow key={u.notice_id} u={u} />
+          {unreadableHolds.map((u, idx) => (
+            <UnreadableAudienceHoldRow
+              key={`${u.notice_id}:${u.audience_idx}:${u.reason}:${idx}`}
+              u={u}
+            />
           ))}
         </div>
       )}

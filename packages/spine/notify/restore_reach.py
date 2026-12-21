@@ -452,10 +452,12 @@ _REACH_PROVEN = ("(d.state = ANY(%(reached)s) AND (cn.state <> 'dispatch_expired
 
 
 #: Bounded machine reason codes for a clock-ended dispatch (`dispatch_expired`)
-#: whose signed audience or need trace the record cannot read (#844).
+#: whose signed audience, need trace, or suppression detail the record cannot
+#: read (#844).
 UNREADABLE_AUDIENCE_REASONS = (
     "signed_audience_unreadable",
     "high_need_unreadable",
+    "unknown_suppression_reason",
 )
 
 
@@ -716,7 +718,9 @@ def evaluate_dispatch_expired_unreadable_holds(
             + _proven_at_end_sql("spine.event_staging")
             + " OR "
             + _proven_at_end_sql("spine.events")
-            + ")) AS proven_at_end "
+            + ")) AS proven_at_end, "
+            "  array_agg(DISTINCT coalesce(d.detail, '')) FILTER "
+            "    (WHERE d.state = 'endpoint_suppressed') AS suppressions "
             "FROM spine.delivery_projections d "
             "WHERE d.tenant_id = %(t)s::uuid AND d.notice_id = %(n)s::uuid "
             "GROUP BY d.recipient_ref",
@@ -728,7 +732,7 @@ def evaluate_dispatch_expired_unreadable_holds(
             },
         )
         deliv_rows = cur.fetchall()
-        if any(ref not in signed_people for ref, _proven in deliv_rows):
+        if any(ref not in signed_people for ref, _proven, _supps in deliv_rows):
             holds.append({
                 "notice_id": nid,
                 "audience_idx": aud_idx,
@@ -737,16 +741,38 @@ def evaluate_dispatch_expired_unreadable_holds(
             })
             continue
 
-        reached_at_end = {ref for ref, proven in deliv_rows if proven}
+        reached_at_end = {ref for ref, proven, _supps in deliv_rows if proven}
+        suppressions_by_ref = {
+            ref: supps for ref, _proven, supps in deliv_rows if supps
+        }
         withdrawn_people = signed_people - live_people
         unreached_signed = signed_people - withdrawn_people - reached_at_end
-        if unreached_signed and not all_high_need_valid:
-            holds.append({
-                "notice_id": nid,
-                "audience_idx": aud_idx,
-                "state": "dispatch_expired",
-                "reason": "high_need_unreadable",
-            })
+        if unreached_signed:
+            has_unknown_supp = False
+            for ref in sorted(unreached_signed):
+                supps = suppressions_by_ref.get(ref)
+                if not supps:
+                    continue
+                try:
+                    _obligation_survives(supps, ref)
+                except UnknownSuppressionReason:
+                    holds.append({
+                        "notice_id": nid,
+                        "audience_idx": aud_idx,
+                        "state": "dispatch_expired",
+                        "reason": "unknown_suppression_reason",
+                    })
+                    has_unknown_supp = True
+                    break
+            if has_unknown_supp:
+                continue
+            if not all_high_need_valid:
+                holds.append({
+                    "notice_id": nid,
+                    "audience_idx": aud_idx,
+                    "state": "dispatch_expired",
+                    "reason": "high_need_unreadable",
+                })
     return holds
 
 
@@ -1162,7 +1188,6 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
         rows = cur.fetchall()
         # A dispatch may expire before any row reaches a wire, including
         # before rows are minted. Read the signed people, not merely rows.
-        from packages.spine.notify.send import _signed_audience
         # ONE INSTANT FOR A CLOCK-ENDED NOTICE (#921, #909 round six's
         # finding 2). The rows above and this read are two statements on an
         # autocommit connection, so they can see two moments: a carrier's
@@ -1182,7 +1207,11 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
             "      AND cn.notice_id = d.notice_id "
             "    WHERE d.tenant_id = n.tenant_id "
             "      AND d.notice_id = n.notice_id "
-            f"     AND {_REACH_PROVEN}) "
+            f"     AND {_REACH_PROVEN}), "
+            "  ARRAY(SELECT DISTINCT d.recipient_ref "
+            "    FROM spine.delivery_projections d "
+            "    WHERE d.tenant_id = n.tenant_id "
+            "      AND d.notice_id = n.notice_id) "
             "FROM spine.notices n LEFT JOIN spine.approvals a "
             "ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
             "AND a.card_id = n.card_id "
@@ -1191,11 +1220,12 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
             "ORDER BY n.notice_id",
             {"t": tenant_id, "n": notice_id, "reached": list(_REACHED)})
         ended = cur.fetchall()
-        ended_notices = {str(nid) for nid, _, _, _ in ended}
+        ended_notices = {str(nid) for nid, _, _, _, _ in ended}
         terminal_people = []
         terminal_withdrawn = set()
         terminal_unreadable = set()
-        for nid, n_card_id, snapshot_ref, proven in ended:
+        terminal_high_need_unreadable: set[str] = set()
+        for nid, n_card_id, snapshot_ref, proven, deliv_refs in ended:
             try:
                 if not snapshot_ref or type(snapshot_ref) is not str:
                     raise ValueError("expired dispatch has no signed snapshot id")
@@ -1216,13 +1246,54 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
                 if snap is None:
                     raise ValueError("expired dispatch's signed snapshot is absent")
                 recipient_count, traces = snap
-                _parse_snapshot_traces(recipient_count, traces)
-                signed, _, withdrawn = _signed_audience(
-                    cur, tenant_id=tenant_id, traces=traces)
-                if len(signed) < recipient_count:
-                    raise ValueError(
-                        "expired dispatch's signed audience is incomplete "
-                        "in the guarded mirror")
+                per_trace_refs, all_refs, all_high_need_valid = (
+                    _parse_snapshot_traces(recipient_count, traces))
+                if not all_refs:
+                    if deliv_refs:
+                        raise ValueError(
+                            "expired dispatch has 0 signed recipients but "
+                            "carries delivery rows")
+                    signed: set[str] = set()
+                    withdrawn: set[str] = set()
+                else:
+                    cur.execute(
+                        "SELECT ref_id::text, member_ref, revoked FROM ("
+                        "  SELECT membership_id AS ref_id, member_ref, "
+                        "    FALSE AS revoked "
+                        "  FROM spine.memberships "
+                        "  WHERE tenant_id = %s AND membership_id = ANY(%s::uuid[]) "
+                        "  UNION ALL "
+                        "  SELECT dep_id AS ref_id, member_ref, "
+                        "    (revoked_at IS NOT NULL) AS revoked "
+                        "  FROM spine.declared_dependencies "
+                        "  WHERE tenant_id = %s AND dep_id = ANY(%s::uuid[])"
+                        ") m",
+                        (tenant_id, all_refs, tenant_id, all_refs))
+                    ref_to_members: dict[str, set[str]] = {}
+                    signed = set()
+                    live_people: set[str] = set()
+                    for ref_id, member_ref, revoked in cur.fetchall():
+                        canon_ref = require_canonical_uuid(
+                            ref_id, field="reason_ref")
+                        ref_to_members.setdefault(canon_ref, set()).add(
+                            member_ref)
+                        signed.add(member_ref)
+                        if not revoked:
+                            live_people.add(member_ref)
+                    withdrawn = signed - live_people
+                    if len(signed) < recipient_count or any(
+                        not any(ref_to_members.get(r) for r in trace_refs)
+                        for trace_refs in per_trace_refs
+                    ):
+                        raise ValueError(
+                            "expired dispatch's signed audience is incomplete "
+                            "in the guarded mirror")
+                    if any(ref not in signed for ref in (deliv_refs or ())):
+                        raise ValueError(
+                            "expired dispatch carries delivery row for "
+                            "unsigned recipient")
+                if not all_high_need_valid:
+                    terminal_high_need_unreadable.add(str(nid))
             except Exception as exc:
                 if notice_id is not None or conn.closed:
                     raise
@@ -1350,6 +1421,26 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
                 "no task was opened")
         for nid, refs in sorted(owed.items()):
             if nid in refused:
+                continue
+            if nid in terminal_high_need_unreadable:
+                if notice_id is not None:
+                    raise UnclassifiablePerson(
+                        f"notice {nid}'s sealed traces carry a missing or "
+                        "non-boolean `high_need` flag — refusing to record "
+                        "the most-at-risk class as ordinary",
+                        notice_id=nid,
+                        member_refs=sorted(refs),
+                    )
+                _LOG.error("restore-reach need unreadable on notice %s "
+                           "(%d candidate person(s), "
+                           "code=high_need_unreadable); continuing",
+                           nid, len(refs))
+                if errors is not None:
+                    errors.append({"notice_id": nid,
+                                   "code": "high_need_unreadable"})
+                refused[nid] = (
+                    f"notice {nid}'s signed need could not be classified "
+                    "(non-boolean or missing high_need); no task was opened")
                 continue
             try:
                 high[nid] = _high_need(cur, tenant_id, nid, refs)
@@ -1508,8 +1599,10 @@ def _high_need(cur, tenant_id: str, notice_id: str,
     which went RED against exactly that.)"""
     cur.execute(
         "SELECT m.member_ref, "
-        "  bool_or(coalesce((t->>'high_need')::boolean, false)), "
-        "  bool_and(t ? 'high_need') "
+        "  bool_or(CASE WHEN jsonb_typeof(t->'high_need') = 'boolean' "
+        "               THEN (t->>'high_need')::boolean "
+        "               ELSE false END), "
+        "  bool_and(coalesce(jsonb_typeof(t->'high_need') = 'boolean', false)) "
         "FROM spine.notices n "
         "JOIN spine.approvals a ON a.approval_id = n.approval_id "
         "JOIN spine.impact_snapshots s "
