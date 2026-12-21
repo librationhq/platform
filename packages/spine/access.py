@@ -56,6 +56,7 @@ MD-4's reasoning for its own `access.member_view` (the member-record access
 convention), whose `scope` convention this keeps.
 """
 import contextvars
+import hashlib
 import json
 import logging
 import math
@@ -316,6 +317,20 @@ ROUTES = MappingProxyType({**{k: PERSON_DATA for k in _SEAL},
           **{k: OWN_RATIFIED_SEAL for k in _OWN},
           **{k: NO_PERSON_DATA for k in _NONE},
           **{k: NO_PERSON_DATA for k in _CONSOLE_STATIC}})
+
+#: Public-door routes whose unwitnessed `access.member_view` seals are
+#: restrained per `(tenant_id, route, canonical_subjects)` in a rolling
+#: PostgreSQL window (#1433) so a fetch loop on one public link cannot turn
+#: a public door into an unbounded chain-append primitive, while ordinary
+#: member lifecycle reads stay audited and console/operator reads remain
+#: completely untouched.
+_PUBLIC_DOOR_SEAL_ROUTES = frozenset({
+    "GET /r/{receipt}",
+    "POST /r/{receipt}",
+    "GET /ask/{token}",
+})
+PUBLIC_DOOR_SEAL_CAP = 10
+PUBLIC_DOOR_SEAL_WINDOW_SECONDS = 3600
 
 _log = logging.getLogger(__name__)
 #: Internal per-call-frame handoff so `seal()` can enforce
@@ -640,18 +655,14 @@ def stage(cur, *, tenant_id: str, literal: str, card_id: str | None,
         (tenant_id, card_id, literal, body))
 
 
-def seal(cur, route: str, *, tenant_id: str, seat, served=None,
-         subjects: dict | None = None, card_id: str | None = None,
-         extra: dict | None = None) -> None:
-    """Stage `route`'s one access row. `seat` is the `WitnessedOperator`
-    from `require_operator`, or None where no person is proven (D7).
-    `subjects` adds ids the response does not itself carry."""
-    tenant_id = _canonical_tenant_id(tenant_id)
-    _assert_bound_tenant(cur, tenant_id)
-    if type(route) is not str or ROUTES.get(route) != PERSON_DATA:
-        raise Refused("that route is not classified as a person-data read")
-    literal, scope, purpose = _SEAL[route]
-    found = subjects_of(served)
+def _normalize_subjects(
+    subjects: dict | None,
+    *,
+    base: dict[str, list[str]] | None = None,
+) -> dict[str, list[str]]:
+    found: dict[str, list[str]] = (
+        {k: list(v) for k, v in base.items()} if base else {}
+    )
     if subjects is not None:
         if type(subjects) is not dict:
             raise Refused("subjects are ids filed by a known kind")
@@ -675,6 +686,64 @@ def seal(cur, route: str, *, tenant_id: str, seat, served=None,
                     raise Refused("a subject is not id-shaped")
                 clean_ids.append(item)
             found[kind] = sorted(set(found.get(kind, ())) | set(clean_ids))
+    return {k: v for k, v in sorted(found.items())}
+
+
+def _public_door_seal_allowed(
+    cur,
+    *,
+    tenant_id: str,
+    route: str,
+    subjects_json: str,
+) -> bool:
+    """Enforce the per-link rolling-window restraint for public-door reads
+    (#1433) inside the caller's open transaction.
+
+    Serializes concurrent workers per `(tenant_id, route, subjects_json)` with
+    a transaction-scoped `pg_advisory_xact_lock` on an opaque SHA-256 key, then
+    checks `spine.event_staging` (folded and unfolded rows alike — `0131`
+    guarantees staged rows are never deleted) within
+    `PUBLIC_DOOR_SEAL_WINDOW_SECONDS` on post-lock `clock_timestamp()`.
+    """
+    cap = PUBLIC_DOOR_SEAL_CAP
+    window_seconds = PUBLIC_DOOR_SEAL_WINDOW_SECONDS
+    if type(cap) is not int or cap < 1:
+        raise Refused("public door seal cap must be a positive integer")
+    if type(window_seconds) is not int or window_seconds < 1:
+        raise Refused("public door seal window must be a positive integer")
+    digest = hashlib.sha256(
+        f"{tenant_id}\x00{route}\x00{subjects_json}".encode("utf-8")
+    ).hexdigest()
+    cur.execute(
+        "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+        (f"access.seal_page:{digest}",),
+    )
+    cur.execute(
+        "SELECT 1 FROM spine.event_staging "
+        "WHERE tenant_id = %s "
+        "AND literal = 'access.member_view' "
+        "AND card_id IS NULL "
+        "AND created_at > clock_timestamp() - make_interval(secs => %s) "
+        "AND payload->>'route' = %s "
+        "AND payload->'subjects' = %s::jsonb "
+        "LIMIT %s",
+        (tenant_id, window_seconds, route, subjects_json, cap),
+    )
+    return len(cur.fetchall()) < cap
+
+
+def seal(cur, route: str, *, tenant_id: str, seat, served=None,
+         subjects: dict | None = None, card_id: str | None = None,
+         extra: dict | None = None) -> None:
+    """Stage `route`'s one access row. `seat` is the `WitnessedOperator`
+    from `require_operator`, or None where no person is proven (D7).
+    `subjects` adds ids the response does not itself carry."""
+    tenant_id = _canonical_tenant_id(tenant_id)
+    _assert_bound_tenant(cur, tenant_id)
+    if type(route) is not str or ROUTES.get(route) != PERSON_DATA:
+        raise Refused("that route is not classified as a person-data read")
+    literal, scope, purpose = _SEAL[route]
+    found = _normalize_subjects(subjects, base=subjects_of(served))
     extra_clean: dict[str, object] = {}
     if extra is not None:
         if type(extra) is not dict:
@@ -716,7 +785,8 @@ def seal(cur, route: str, *, tenant_id: str, seat, served=None,
 def seal_page(route: str, *, tenant_id: str, subjects: dict) -> None:
     """A member page's seal, on its own connection, FAIL-OPEN (D4): the page
     renders whatever happens here, and a failure is logged by exception
-    class and route template only."""
+    class and route template only. Public-door routes are restrained per
+    `(tenant_id, route, canonical_subjects)` in PostgreSQL (#1433)."""
     try:
         try:
             tenant_id = _canonical_tenant_id(tenant_id)
@@ -724,11 +794,38 @@ def seal_page(route: str, *, tenant_id: str, subjects: dict) -> None:
             raise ValueError("the access record requires its bound tenant") from None
         with psycopg.connect(os.environ["SPINE_DATABASE_URL"],
                              autocommit=True) as conn:
-            with conn.cursor() as cur:
-                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
-                            (tenant_id,))
-                seal(cur, route, tenant_id=tenant_id, seat=None,
-                     subjects=subjects)
+            with conn.transaction():
+                with conn.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                                (tenant_id,))
+                    if (type(route) is str
+                            and route in _PUBLIC_DOOR_SEAL_ROUTES):
+                        _assert_bound_tenant(cur, tenant_id)
+                        norm_subjects = _normalize_subjects(subjects)
+                        subjects_json = json.dumps(
+                            norm_subjects,
+                            sort_keys=True,
+                            separators=(",", ":"),
+                            ensure_ascii=False,
+                            allow_nan=False,
+                        )
+                        if (_has_pii_in_materialized(norm_subjects)
+                                or non_fictional_pii(subjects_json)):
+                            raise Refused(
+                                "the seal carries non-fictional person-data"
+                            )
+                        if not _public_door_seal_allowed(
+                            cur,
+                            tenant_id=tenant_id,
+                            route=route,
+                            subjects_json=subjects_json,
+                        ):
+                            return
+                        seal(cur, route, tenant_id=tenant_id, seat=None,
+                             subjects=norm_subjects)
+                    else:
+                        seal(cur, route, tenant_id=tenant_id, seat=None,
+                             subjects=subjects)
     except Exception as exc:  # noqa: BLE001 — the page is never withheld
         safe_route = (
             route if type(route) is str and route in ROUTES
