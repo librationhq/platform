@@ -34,7 +34,12 @@ class AccessRecords(unittest.TestCase):
     def setUp(self):
         self.conn = MagicMock()
         self.cursor = self.conn.cursor.return_value.__enter__.return_value
-        self.cursor.fetchone.return_value = (TENANT,)
+        self.cursor.fetchone.side_effect = lambda: (
+            (False,)
+            if (self.cursor.execute.call_args
+                and "FROM spine.operator_roles" in self.cursor.execute.call_args.args[0])
+            else (TENANT,)
+        )
         self.store = self.enterContext(patch.object(console_api, "_conn"))
         self.store.return_value.__enter__.return_value = self.conn
         self.export = self.enterContext(patch.object(console_api, "export_card", return_value=BUNDLE))
@@ -44,6 +49,7 @@ class AccessRecords(unittest.TestCase):
             (OPERATOR, HANDLE, "Fictional Operator", "Fictional Campus")
             if cur.execute.call_args.args[0].startswith("SELECT o.operator_id")
             else None if "operator_session_ends" in cur.execute.call_args.args[0]
+            else (False,) if "FROM spine.operator_roles" in cur.execute.call_args.args[0]
             else (TENANT,))
         scoped = self.enterContext(patch.object(session, "_conn"))
         scoped.return_value.__enter__.return_value = directory
@@ -237,6 +243,7 @@ class AccessRecords(unittest.TestCase):
         self.conn.autocommit = True
         self.conn.info.transaction_status = TransactionStatus.IDLE
         self.cursor.fetchone.side_effect = [
+            (TENANT,), (TENANT,), (False,),
             (TENANT,), (PAGE,), (PAGE, "fictional-member", "unreached_timeout", False, now),
             (CARD,), (TENANT,)]
         active = False

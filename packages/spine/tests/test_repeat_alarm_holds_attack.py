@@ -1,10 +1,12 @@
 """The attack on #669 (pull request #683, head `f61f510f`), round one.
 
-Finding 1 (`#690`) remains an OPEN documented expected failure; Finding 2
-(`#678`) was reconciled under Founder Ruling F1 (7 Dec 2026) with landed
-DD-009 (`#1063`, `_born_emergency`) and `0127` single-card uniqueness on
-`spine.emergency_handoffs`, and now stands as an active end-to-end repeat-alarm
-re-escalation witness. Entries are public: `POST /api/reports` with her receipt
+Finding 1 (`#690`) is now cured under Founder Ruling B4 (`open_appeal` takes
+`FOR NO KEY UPDATE` on `spine.cards` only where `overlay = 'none'`, so a
+holder of an already-held card never stalls her repeat alarm or the campus's
+web door); Finding 2 (`#678`) was reconciled under Founder Ruling F1 (7 Dec
+2026) with landed DD-009 (`#1063`, `_born_emergency`) and `0127` single-card
+uniqueness on `spine.emergency_handoffs`. Both now stand as active end-to-end
+witnesses. Entries are public: `POST /api/reports` with her receipt
 and without one, `POST /api/reports/{id}/deflection-rendered`, the console's
 roster, attempt, and confirmation routes as the signed-in fictional seat, and
 the product's own worker beat. States are held by rows, by a lock held open, or
@@ -102,35 +104,22 @@ class RepeatAlarmHoldsAttack(unittest.TestCase):
         return report, alarm, first["appeal_id"]
 
     # ── finding 1: her alarm on a held card waits behind its row lock ────
-    @unittest.expectedFailure
+    # (issue #690, Founder Ruling B4: ~~@unittest.expectedFailure~~ and the
+    # mark's two lines below removed: `open_appeal` locks `spine.cards`
+    # `FOR NO KEY UPDATE` only where `overlay = 'none'`, so an already-held
+    # card's `FOR UPDATE` holder never stalls her repeat alarm or the web door)
     def test_OPEN_her_alarm_on_a_held_card_and_the_campus_door_never_wait_on_its_row_lock(self):
-        """OPEN (attack on #683, round one). Her card is already held by her
-        first alarm. The handoff sweep works exactly such cards: each pass
+        """Cured under Founder Ruling B4 (`#690`). Her card is already held by
+        her first alarm. The handoff sweep works exactly such cards: each pass
         takes the card's row FOR UPDATE (`triage/handoff.py::_rows`) and
         the dispatch pass holds it across the provider call ("the locks
         stayed held throughout", `fake.accept`). Here a second session holds
         that lock open by construction. She sends her alarm again (the
         burst live); then another member files an emergency report at the
-        web door. On main her repeat folds without touching the card row,
-        and neither door waits. With the change, every anchored alarm reads
-        `_CAN_ENGAGE` FOR NO KEY UPDATE (`appeal.py`, `open_appeal`), with
-        no lock timeout, while it holds the campus's `appeal` lock and, from
-        `submit_appeal`, the campus's `member_web` lock: her 911 reply waits
-        for the holder, and so does every web report and every appeal on
-        the campus. On a held card that read decides nothing: no product
-        write returns an overlay to `none`, so `_CAN_ENGAGE` stays false.
-        (Main already waits the same way for an alarm that opens its own
-        appeal on a held card: its insert's foreign-key check takes a key
-        share on her card row, which the sweep's FOR UPDATE blocks. Measured
-        with the product's own beat paused inside `fake.accept`, on main and
-        on the change alike. This change brings the fold into that wait.)
-        OPEN, not blocking: with the in-process fake every holder of a card
-        row is short; the wait grows with a provider call that is slow (a
-        provider not wired, or the fake on a stalled disk, which its own
-        module says no budget preempts) or any transaction on her card that
-        stays open.
-        EXPECTED_FAILURE: #690, an anchored alarm takes her card's row lock only where `_CAN_ENGAGE` can still change (overlay `none`), or bounds that wait, so a holder of a held card's row never stalls her 911 reply or the campus's web door
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
+        web door. Because `open_appeal` scopes its `FOR NO KEY UPDATE` read to
+        `overlay = 'none'` (the only state where `_CAN_ENGAGE` can still
+        change), her repeat folds without locking her already-held card row,
+        and neither her 911 reply nor another member's emergency report waits.
         """
         report, alarm, first = self._held()
         other, other_tag = self._report()
