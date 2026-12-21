@@ -93,4 +93,23 @@ export const SELECTED_CONSOLE_READS: Record<string, unknown> = {
       unchecked: ['merkle', 'timestamp', 'coverage'],
     },
   },
+  '/api/console/escalations': {
+    escalations: [{
+      task_id: '20000000-0000-4000-8000-000000000057',
+      member_ref: 'fictional-member-a1',
+      notice_id: NOTICE,
+      reason: 'dispatch_expired',
+      high_need: true,
+      opened_at: AT,
+      notice_owner_ref: 'Fictional facilities desk',
+      notice_urgency: 'urgent',
+      notice_harm_correction: false,
+      notice_state: 'dispatch_expired',
+      holding_id: '20000000-0000-4000-8000-000000000058',
+      held_by: 'dean-rivera',
+      holder_basis: 'on_call_contact',
+      held_since: AT,
+      ack_due: AT,
+    }],
+  },
 }
