@@ -2009,37 +2009,15 @@ function onPointerCancel(event: PointerEvent) {
       }
       return true
     })
-    let removed = beforeActive - activeTouches.length
-    // Only cancel the newest unsettled record for this pointerId when no active press
-    // was cancelled (preserves already-settled Tap 1 on pointerId reuse).
-    if (removed === 0) {
-      for (let i = settledTouches.length - 1; i >= 0; i--) {
-        if (settledTouches[i].record.pointerId === pid && !settledTouches[i].record.pointerUpSeen) {
-          clearTimeout(settledTouches[i].timer)
-          clearRecordCompatMouse(settledTouches[i].record)
-          settledTouches.splice(i, 1)
-          removed += 1
-          break
-        }
-      }
-    }
+    const removed = beforeActive - activeTouches.length
+    // Never erase settledTouches on pointercancel: a record only enters settledTouches
+    // after pointerup or touchend already fired, so any pointercancel belongs to an
+    // active (un-lifted) press or a reused-pointerId Tap 2 (W3C Pointer Events §5.2.6).
     if (removed === 0 && pid !== null && pressKind === 'touch') {
       const unlinkedIdx = findUnlinkedIndex(activeTouches, 'pointerId', event.target)
       if (unlinkedIdx !== -1) {
         clearRecordCompatMouse(activeTouches[unlinkedIdx])
         activeTouches.splice(unlinkedIdx, 1)
-      } else {
-        const settledUnlinked = findUnlinkedIndex(
-          settledTouches.map((e) => e.record),
-          'pointerId',
-          event.target,
-          (p) => !p.pointerUpSeen,
-        )
-        if (settledUnlinked !== -1) {
-          clearTimeout(settledTouches[settledUnlinked].timer)
-          clearRecordCompatMouse(settledTouches[settledUnlinked].record)
-          settledTouches.splice(settledUnlinked, 1)
-        }
       }
     }
     releaseStaleFocusGuardIfDone()
@@ -2085,23 +2063,9 @@ function onTouchCancel(event: TouchEvent) {
       }
       return true
     })
-    if (matchedCount === 0) {
-      for (let i = settledTouches.length - 1; i >= 0; i--) {
-        const rec = settledTouches[i].record
-        if (
-          rec.kind === 'touch' &&
-          rec.touchId !== null &&
-          ids.has(rec.touchId) &&
-          !rec.touchEndSeen
-        ) {
-          matchedCount += 1
-          clearTimeout(settledTouches[i].timer)
-          clearRecordCompatMouse(rec)
-          settledTouches.splice(i, 1)
-          break
-        }
-      }
-    }
+    // Never erase already-lifted settledTouches (pointerUpSeen || touchEndSeen) on
+    // touchcancel: a detached-button Tap 1 can settle via pointerup without touchend,
+    // and a reused-identifier Tap 2 cancel must never delete Tap 1's settled guard.
     let unmatched = changed.length - matchedCount
     if (unmatched > 0) {
       const noTouchesRemain = Boolean(event.touches && event.touches.length === 0)
@@ -2109,15 +2073,6 @@ function onTouchCancel(event: TouchEvent) {
         if (activeTouches[i].kind === 'touch' && activeTouches[i].touchId === null) {
           clearRecordCompatMouse(activeTouches[i])
           activeTouches.splice(i, 1)
-          unmatched -= 1
-        }
-      }
-      for (let i = settledTouches.length - 1; i >= 0 && (unmatched > 0 || noTouchesRemain); i--) {
-        const rec = settledTouches[i].record
-        if (rec.kind === 'touch' && rec.touchId === null && !rec.touchEndSeen) {
-          clearTimeout(settledTouches[i].timer)
-          clearRecordCompatMouse(rec)
-          settledTouches.splice(i, 1)
           unmatched -= 1
         }
       }
@@ -2131,13 +2086,13 @@ function onTouchCancel(event: TouchEvent) {
       return true
     })
     for (let i = settledTouches.length - 1; i >= 0; i--) {
-      if (settledTouches[i].record.kind === 'touch') {
+      const rec = settledTouches[i].record
+      if (rec.kind === 'touch' && !rec.pointerUpSeen && !rec.touchEndSeen) {
         clearTimeout(settledTouches[i].timer)
-        clearRecordCompatMouse(settledTouches[i].record)
+        clearRecordCompatMouse(rec)
         settledTouches.splice(i, 1)
       }
     }
-    clearOrphanTouch()
   }
   releaseStaleFocusGuardIfDone()
   notifyHoldState()

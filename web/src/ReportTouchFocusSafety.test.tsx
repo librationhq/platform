@@ -6977,3 +6977,159 @@ describe('R12 Side-Kick R5 + UI #563 regressions: 8 findings', () => {
     Object.defineProperty(window, 'scrollY', { configurable: true, writable: true, value: 0 })
   })
 })
+
+describe('R13 local attacker R12-P0-1 regression: pointercancel and touchcancel never erase lifted settledTouches', () => {
+  it('[R13 P0-1A] detached-button Tap 1 (pointerup only, no touchend) survives Tap 2 pointercancel + touchcancel on reused pid=0/tid=0 and still blocks substituted Send report', async () => {
+    let postCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      if (url === '/api/reports' && init?.method === 'POST') {
+        postCount += 1
+        return response(receiptPayload(A))
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    await at('/')
+    const field = screen.getByLabelText<HTMLTextAreaElement>(reportLabel)
+    fireEvent.change(field, { target: { value: 'Fictional door.' } })
+    const sendBtn = screen.getByRole('button', { name: 'Send report' })
+    const p = screen.getByRole('main').querySelector<HTMLParagraphElement>('p')!
+
+    // Tap 1 starts on a transient button (pid=0, tid=0) that unmounts after draft edit disarms it.
+    const transientBtn = document.createElement('button')
+    transientBtn.type = 'button'
+    transientBtn.textContent = 'Transient'
+    document.body.appendChild(transientBtn)
+    dispatchPointerEvent(transientBtn, 'pointerdown', { pointerId: 0, pointerType: 'touch', clientX: 90, clientY: 280 })
+    const ts1 = new Event('touchstart', { bubbles: true, cancelable: true })
+    Object.defineProperty(ts1, 'changedTouches', { value: [{ identifier: 0, target: transientBtn }] })
+    Object.defineProperty(ts1, 'touches', { value: [{ identifier: 0, target: transientBtn }] })
+    transientBtn.dispatchEvent(ts1)
+
+    fireEvent.change(field, { target: { value: 'Fictional door B.' } })
+    transientBtn.remove()
+
+    // Tap 1 lifts: pointerup(pid=0) hits connected Send report (pointerUpSeen=true, touchEndSeen=false because touchend on detached node never bubbles to window).
+    dispatchPointerEvent(sendBtn, 'pointerup', { pointerId: 0, pointerType: 'touch', clientX: 90, clientY: 280 })
+
+    // Tap 2 starts reusing pid=0/tid=0 and cancels via pointercancel -> touchcancel.
+    dispatchPointerEvent(p, 'pointerdown', { pointerId: 0, pointerType: 'touch', clientX: 60, clientY: 160 })
+    const ts2 = new Event('touchstart', { bubbles: true, cancelable: true })
+    Object.defineProperty(ts2, 'changedTouches', { value: [{ identifier: 0, target: p }] })
+    Object.defineProperty(ts2, 'touches', { value: [{ identifier: 0, target: p }] })
+    p.dispatchEvent(ts2)
+    dispatchPointerEvent(p, 'pointercancel', { pointerId: 0, pointerType: 'touch', clientX: 60, clientY: 160 })
+    const tc2 = new Event('touchcancel', { bubbles: true, cancelable: true })
+    Object.defineProperty(tc2, 'changedTouches', { value: [{ identifier: 0, target: p }] })
+    Object.defineProperty(tc2, 'touches', { value: [] })
+    p.dispatchEvent(tc2)
+
+    // Tap 1's trailing compat click on substituted Send report MUST STILL BE BLOCKED!
+    const accidental = dispatchClick(sendBtn, { detail: 1, clientX: 90, clientY: 280, pointerType: '' })
+    expect(accidental.defaultPrevented).toBe(true)
+    expect(postCount).toBe(0)
+  })
+
+  it('[R13 P0-1B] symmetric Tap 1 (touchend only, no pointerup) survives Tap 2 touchcancel + pointercancel on reused pid=0/tid=0 and still blocks substituted Send report', async () => {
+    let postCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      if (url === '/api/reports' && init?.method === 'POST') {
+        postCount += 1
+        return response(receiptPayload(A))
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    await at('/')
+    const field = screen.getByLabelText<HTMLTextAreaElement>(reportLabel)
+    fireEvent.change(field, { target: { value: 'Fictional door.' } })
+    const sendBtn = screen.getByRole('button', { name: 'Send report' })
+    const p = screen.getByRole('main').querySelector<HTMLParagraphElement>('p')!
+
+    // Tap 1 starts on Send report (pid=0, tid=0), gets disarmed by draft edit, and settles via touchend ONLY (touchEndSeen=true, pointerUpSeen=false).
+    dispatchPointerEvent(sendBtn, 'pointerdown', { pointerId: 0, pointerType: 'touch', clientX: 90, clientY: 280 })
+    const ts1 = new Event('touchstart', { bubbles: true, cancelable: true })
+    Object.defineProperty(ts1, 'changedTouches', { value: [{ identifier: 0, target: sendBtn }] })
+    Object.defineProperty(ts1, 'touches', { value: [{ identifier: 0, target: sendBtn }] })
+    sendBtn.dispatchEvent(ts1)
+    fireEvent.change(field, { target: { value: 'Fictional door B.' } })
+    const te1 = new Event('touchend', { bubbles: true, cancelable: true })
+    Object.defineProperty(te1, 'changedTouches', { value: [{ identifier: 0, target: sendBtn }] })
+    Object.defineProperty(te1, 'touches', { value: [] })
+    sendBtn.dispatchEvent(te1)
+
+    // Tap 2 starts reusing pid=0/tid=0 and cancels via touchcancel -> pointercancel.
+    dispatchPointerEvent(p, 'pointerdown', { pointerId: 0, pointerType: 'touch', clientX: 60, clientY: 160 })
+    const ts2 = new Event('touchstart', { bubbles: true, cancelable: true })
+    Object.defineProperty(ts2, 'changedTouches', { value: [{ identifier: 0, target: p }] })
+    Object.defineProperty(ts2, 'touches', { value: [{ identifier: 0, target: p }] })
+    p.dispatchEvent(ts2)
+    const tc2 = new Event('touchcancel', { bubbles: true, cancelable: true })
+    Object.defineProperty(tc2, 'changedTouches', { value: [{ identifier: 0, target: p }] })
+    Object.defineProperty(tc2, 'touches', { value: [] })
+    p.dispatchEvent(tc2)
+    dispatchPointerEvent(p, 'pointercancel', { pointerId: 0, pointerType: 'touch', clientX: 60, clientY: 160 })
+
+    // Tap 1's trailing compat click on Send report MUST STILL BE BLOCKED!
+    const accidental = dispatchClick(sendBtn, { detail: 1, clientX: 90, clientY: 280, pointerType: 'touch', pointerId: 0 })
+    expect(accidental.defaultPrevented).toBe(true)
+    expect(postCount).toBe(0)
+  })
+
+  it('[R13 P0-1C] empty-changedTouches touchcancel never erases lifted settledTouches records, while genuine pre-lift active cancel still clears cleanly', async () => {
+    let postCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      if (url === '/api/reports' && init?.method === 'POST') {
+        postCount += 1
+        return response(receiptPayload(A))
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    await at('/')
+    const field = screen.getByLabelText<HTMLTextAreaElement>(reportLabel)
+    fireEvent.change(field, { target: { value: 'Fictional door.' } })
+    const sendBtn = screen.getByRole('button', { name: 'Send report' })
+    const p = screen.getByRole('main').querySelector<HTMLParagraphElement>('p')!
+
+    // Tap 1 disarmed on Send report and already lifted (settled).
+    dispatchPointerEvent(sendBtn, 'pointerdown', { pointerId: 91, pointerType: 'touch', clientX: 90, clientY: 280 })
+    fireEvent.change(field, { target: { value: 'Fictional door B.' } })
+    dispatchPointerEvent(sendBtn, 'pointerup', { pointerId: 91, pointerType: 'touch', clientX: 90, clientY: 280 })
+
+    // Empty-changedTouches touchcancel arrives while Tap 1 is settled -> MUST NOT erase Tap 1!
+    p.dispatchEvent(new Event('touchcancel', { bubbles: true, cancelable: true }))
+    const accidental = dispatchClick(sendBtn, { detail: 1, clientX: 90, clientY: 280, pointerType: '' })
+    expect(accidental.defaultPrevented).toBe(true)
+    expect(postCount).toBe(0)
+
+    // Genuine pre-lift cancel (active touch, neither pointerup nor touchend seen) clears hold cleanly and allows subsequent fresh submit!
+    resetInputSafetyForTests()
+    dispatchPointerEvent(p, 'pointerdown', { pointerId: 92, pointerType: 'touch', clientX: 60, clientY: 160 })
+    const tsActive = new Event('touchstart', { bubbles: true, cancelable: true })
+    Object.defineProperty(tsActive, 'changedTouches', { value: [{ identifier: 92, target: p }] })
+    Object.defineProperty(tsActive, 'touches', { value: [{ identifier: 92, target: p }] })
+    p.dispatchEvent(tsActive)
+    expect(isPointerPressHeld()).toBe(true)
+    dispatchPointerEvent(p, 'pointercancel', { pointerId: 92, pointerType: 'touch', clientX: 60, clientY: 160 })
+    const tcActive = new Event('touchcancel', { bubbles: true, cancelable: true })
+    Object.defineProperty(tcActive, 'changedTouches', { value: [{ identifier: 92, target: p }] })
+    Object.defineProperty(tcActive, 'touches', { value: [] })
+    p.dispatchEvent(tcActive)
+    expect(isPointerPressHeld()).toBe(false)
+    expect(hasArmedPointerPress()).toBe(false)
+
+    dispatchPointerEvent(sendBtn, 'pointerdown', { pointerId: 93, pointerType: 'touch', clientX: 90, clientY: 280 })
+    dispatchPointerEvent(sendBtn, 'pointerup', { pointerId: 93, pointerType: 'touch', clientX: 90, clientY: 280 })
+    await act(async () => {
+      dispatchClick(sendBtn, { detail: 1, clientX: 90, clientY: 280, pointerType: '' })
+    })
+    expect(postCount).toBe(1)
+  })
+})
