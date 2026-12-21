@@ -30,6 +30,16 @@ export const CONSOLE_READS: Record<string, unknown> = {
     reference_is: 'a reference for finding the request, never proof of identity',
   },
   '/api/console/appeals': { appeals: [] },
+  '/api/console/health': {
+    db_reachable: true,
+    last_beat_at: null,
+    last_beat_age_seconds: null,
+    provider_breaker_open: false,
+    spend_ceiling_reached: false,
+    spend_this_month_usd: 0,
+    mind: 'configured',
+  },
+  '/api/console/stale': { tasks: [] },
 }
 
 export function declaredRoutes(router: {

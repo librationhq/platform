@@ -1718,3 +1718,291 @@ describe('R3 hardening (R2-PROBE-1..R2-PROBE-8)', () => {
   })
 })
 
+describe('StaleTasks — proactive F1–F4 hardening (settled-read gating, failed re-read survival, >450ms release, viewport/nav hold cancel)', () => {
+  it('F1: withholds stale pre-act controls when sibling mount bumps useActed while follow-up GET is still in flight', async () => {
+    const post1 = deferred<Response>()
+    const mount2FollowUp = deferred<Response>()
+    let gets = 0
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST' && url.includes(TASK_1)) return post1.promise
+      if (url === '/api/console/stale') {
+        gets += 1
+        if (gets <= 2) return Promise.resolve(json({ tasks: [MIXED_TASKS[0]] }))
+        return mount2FollowUp.promise
+      }
+      throw new Error(`unexpected ${url}`)
+    })
+
+    function DualStale({ showFirst }: { showFirst: boolean }) {
+      const drafts = useSeatMemory(SEAT.handle)
+      return (
+        <Drafts.Provider value={drafts}>
+          <main className="console">
+            {showFirst && (
+              <div data-testid="mount-1">
+                <StaleTasks seat={SEAT} />
+              </div>
+            )}
+            <div data-testid="mount-2">
+              <StaleTasks seat={SEAT} />
+            </div>
+          </main>
+        </Drafts.Provider>
+      )
+    }
+
+    const view = render(
+      <SeatMemoryScope>
+        <DualStale showFirst />
+      </SeatMemoryScope>,
+    )
+    const m1 = screen.getByTestId('mount-1')
+    const m2 = screen.getByTestId('mount-2')
+    expandDetails(m1)
+    expandDetails(m2)
+
+    const input1 = await within(m1).findByRole('textbox', { name: new RegExp(TASK_1) })
+    await within(m2).findByRole('textbox', { name: new RegExp(TASK_1) })
+
+    // Start resolve on Mount 1, then unmount Mount 1 while POST is in flight
+    fireEvent.change(input1, { target: { value: 'Resolving from sibling mount.' } })
+    fireEvent.keyDown(within(m1).getByRole('button', { name: new RegExp(TASK_1) }), { key: 'Enter' })
+    fireEvent.click(within(m1).getByRole('button', { name: /Confirm:/i }))
+
+    view.rerender(
+      <SeatMemoryScope>
+        <DualStale showFirst={false} />
+      </SeatMemoryScope>,
+    )
+
+    // Mount 1's POST settles 200 OK -> bumps useActed('stale-tasks') -> Mount 2's follow-up GET is still pending!
+    await act(async () => {
+      post1.resolve(json({ resolved: true, task_id: TASK_1 }))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    await waitFor(() => expect(gets).toBe(3))
+    // Mount 2 MUST NOT render stale pre-act TASK_1 controls while its follow-up GET is in flight!
+    expect(within(m2).queryByRole('button', { name: new RegExp(TASK_1) })).toBeNull()
+    expect(within(m2).queryByText(/No open stale tasks across the campus\./i)).toBeNull()
+
+    await act(async () => {
+      mount2FollowUp.resolve(json({ tasks: [] }))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    await within(m2).findByText(/No open stale tasks across the campus\./i)
+  })
+
+  it('F2: preserves confirmed 200 OK status and 409 stale refusal across failed follow-up GET /api/console/stale', async () => {
+    // Part A: 200 OK resolve -> follow-up GET 500 preserves confirmation notice
+    let getsA = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      if (init?.method === 'POST') return Promise.resolve(json({ resolved: true, task_id: TASK_1 }))
+      if (String(input) === '/api/console/stale') {
+        getsA += 1
+        if (getsA === 1) return Promise.resolve(json({ tasks: [MIXED_TASKS[0]] }))
+        return Promise.resolve(json({ detail: 'stale read failed after 200' }, 500))
+      }
+      throw new Error(`unexpected ${String(input)}`)
+    })
+
+    const viewA = render(
+      <MemoryHost>
+        <main className="console">
+          <StaleTasks seat={SEAT} />
+        </main>
+      </MemoryHost>,
+    )
+    expandDetails(viewA.container)
+    const inputA = await screen.findByRole('textbox', { name: new RegExp(TASK_1) })
+    fireEvent.change(inputA, { target: { value: 'Resolving before GET failure.' } })
+    fireEvent.keyDown(screen.getByRole('button', { name: new RegExp(TASK_1) }), { key: 'Enter' })
+    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/i })).getByRole('button', { name: /Confirm:/i }))
+
+    await screen.findByText(/stale read failed after 200/i)
+    expect(screen.getByText(`Stale clock ${TASK_1} resolved.`)).toBeTruthy()
+    viewA.unmount()
+
+    // Part B: 409 stale refusal -> follow-up GET 500 preserves 409 refusal banner!
+    vi.restoreAllMocks()
+    let getsB = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      if (init?.method === 'POST') {
+        return Promise.resolve(json({ detail: 'Task already resolved by ops-backup.' }, 409))
+      }
+      if (String(input) === '/api/console/stale') {
+        getsB += 1
+        if (getsB === 1) return Promise.resolve(json({ tasks: [MIXED_TASKS[0]] }))
+        return Promise.resolve(json({ detail: 'stale read failed after 409' }, 500))
+      }
+      throw new Error(`unexpected ${String(input)}`)
+    })
+
+    const viewB = render(
+      <MemoryHost>
+        <main className="console">
+          <StaleTasks seat={SEAT} />
+        </main>
+      </MemoryHost>,
+    )
+    expandDetails(viewB.container)
+    const inputB = await screen.findByRole('textbox', { name: new RegExp(TASK_1) })
+    fireEvent.change(inputB, { target: { value: 'Triggering 409 with failed follow-up.' } })
+    fireEvent.keyDown(screen.getByRole('button', { name: new RegExp(TASK_1) }), { key: 'Enter' })
+    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/i })).getByRole('button', { name: /Confirm:/i }))
+
+    await screen.findByText(/stale read failed after 409/i)
+    expect(screen.getByText('Task already resolved by ops-backup.')).toBeTruthy()
+  })
+
+  it('F3: >450ms slow-refusal pointer/Space release never opens .confirmstep while immediate fresh assistive click afterward opens it', async () => {
+    const writes: Array<ReturnType<typeof deferred<Response>>> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      if (init?.method === 'POST') {
+        const d = deferred<Response>()
+        writes.push(d)
+        return d.promise
+      }
+      if (String(input) === '/api/console/stale') return Promise.resolve(json({ tasks: [MIXED_TASKS[0]] }))
+      throw new Error(`unexpected ${String(input)}`)
+    })
+
+    const { container } = render(
+      <MemoryHost>
+        <main className="console">
+          <StaleTasks seat={SEAT} />
+        </main>
+      </MemoryHost>,
+    )
+    expandDetails(container)
+    const input = await screen.findByRole('textbox', { name: new RegExp(TASK_1) })
+    const holdBtn = screen.getByRole('button', { name: new RegExp(TASK_1) })
+    fireEvent.change(input, { target: { value: 'Slow refusal F3 test.' } })
+
+    vi.useFakeTimers({ now: 1_700_000_700_000 })
+
+    // Subcase A: pointer hold -> >450ms 422 -> pointerup + trailing click does NOT open .confirmstep,
+    // and immediate fresh assistive click right afterward DOES open .confirmstep!
+    dispatchPointer(holdBtn, 'pointerdown', { button: 0, pointerId: 21, isPrimary: true, pointerType: 'touch' })
+    await act(async () => {
+      vi.advanceTimersByTime(HOLD_MS)
+      await Promise.resolve()
+    })
+    expect(writes).toHaveLength(1)
+    act(() => { vi.advanceTimersByTime(600) })
+    await act(async () => {
+      writes[0].resolve(json({ detail: 'slow 422 refusal' }, 422))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    dispatchPointer(holdBtn, 'pointerup', { pointerId: 21 })
+    fireEvent.click(holdBtn)
+    expect(screen.queryByRole('group', { name: /Confirm:/i })).toBeNull()
+
+    act(() => { vi.advanceTimersByTime(10) })
+    fireEvent.click(holdBtn)
+    expect(screen.getByRole('group', { name: /Confirm:/i })).toBeTruthy()
+    fireEvent.keyDown(screen.getByRole('group', { name: /Confirm:/i }), { key: 'Escape' })
+    expect(screen.queryByRole('group', { name: /Confirm:/i })).toBeNull()
+
+    // Subcase B: Space hold -> >450ms 422 -> pre-keyup compat click does NOT open .confirmstep,
+    // and immediate fresh assistive click right afterward DOES open .confirmstep!
+    holdBtn.focus()
+    fireEvent.keyDown(holdBtn, { key: ' ' })
+    await act(async () => {
+      vi.advanceTimersByTime(HOLD_MS)
+      await Promise.resolve()
+    })
+    expect(writes).toHaveLength(2)
+    act(() => { vi.advanceTimersByTime(600) })
+    await act(async () => {
+      writes[1].resolve(json({ detail: 'slow 422 space refusal' }, 422))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    fireEvent.click(holdBtn)
+    expect(screen.queryByRole('group', { name: /Confirm:/i })).toBeNull()
+
+    fireEvent.click(holdBtn)
+    expect(screen.getByRole('group', { name: /Confirm:/i })).toBeTruthy()
+  })
+
+  it('F4: cancels armed 900ms hold on visibilitychange, pagehide, popstate, capture scroll, and resize with deterministic cleanup', async () => {
+    let posts = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      if (init?.method === 'POST') {
+        posts += 1
+        return Promise.resolve(json({ resolved: true, task_id: TASK_1 }))
+      }
+      if (String(input) === '/api/console/stale') return Promise.resolve(json({ tasks: [MIXED_TASKS[0]] }))
+      throw new Error(`unexpected ${String(input)}`)
+    })
+
+    const removeWindowSpy = vi.spyOn(window, 'removeEventListener')
+    const removeDocSpy = vi.spyOn(document, 'removeEventListener')
+    const { container } = render(
+      <MemoryHost>
+        <main className="console">
+          <StaleTasks seat={SEAT} />
+        </main>
+      </MemoryHost>,
+    )
+    expandDetails(container)
+    const input = await screen.findByRole('textbox', { name: new RegExp(TASK_1) })
+    const holdBtn = screen.getByRole('button', { name: new RegExp(TASK_1) })
+    fireEvent.change(input, { target: { value: 'Testing F4 hold cancellations.' } })
+
+    vi.useFakeTimers({ now: 1_700_000_800_000 })
+
+    const triggerCases: Array<{ name: string; fire: () => void }> = [
+      {
+        name: 'visibilitychange',
+        fire: () => {
+          const origHidden = Object.getOwnPropertyDescriptor(document, 'hidden')
+          const origVis = Object.getOwnPropertyDescriptor(document, 'visibilityState')
+          try {
+            Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
+            Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+            document.dispatchEvent(new Event('visibilitychange'))
+          } finally {
+            if (origHidden) Object.defineProperty(document, 'hidden', origHidden)
+            else Object.defineProperty(document, 'hidden', { configurable: true, get: () => false })
+            if (origVis) Object.defineProperty(document, 'visibilityState', origVis)
+            else Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+          }
+        },
+      },
+      { name: 'pagehide', fire: () => { window.dispatchEvent(new Event('pagehide')) } },
+      { name: 'popstate', fire: () => { window.dispatchEvent(new Event('popstate')) } },
+      { name: 'scroll', fire: () => { container.dispatchEvent(new Event('scroll', { bubbles: false })) } },
+      { name: 'resize', fire: () => { window.dispatchEvent(new Event('resize')) } },
+    ]
+
+    for (const [idx, tc] of triggerCases.entries()) {
+      removeWindowSpy.mockClear()
+      removeDocSpy.mockClear()
+      dispatchPointer(holdBtn, 'pointerdown', { button: 0, pointerId: idx + 40, isPrimary: true })
+      expect(holdBtn.className).toContain('holding')
+      act(() => { vi.advanceTimersByTime(400) })
+      act(() => { tc.fire() })
+      expect(holdBtn.className).not.toContain('holding')
+
+      expect(removeDocSpy.mock.calls.some(([type]) => type === 'visibilitychange')).toBe(true)
+      expect(removeWindowSpy.mock.calls.some(([type]) => type === 'pagehide')).toBe(true)
+      expect(removeWindowSpy.mock.calls.some(([type]) => type === 'popstate')).toBe(true)
+      expect(removeWindowSpy.mock.calls.some(([type, , capture]) => type === 'scroll' && capture === true)).toBe(true)
+      expect(removeWindowSpy.mock.calls.some(([type]) => type === 'resize')).toBe(true)
+
+      await act(async () => {
+        vi.advanceTimersByTime(HOLD_MS)
+        await Promise.resolve()
+      })
+      expect(posts).toBe(0)
+    }
+  })
+})
+
