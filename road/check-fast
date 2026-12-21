@@ -12,6 +12,7 @@ The optional --base-tests checkout holds the eligible test sources at the merge 
 --history keeps commit and path names only. This check never fetches historical test blobs.
 One line per check with its seconds; exit 0 when none failed, else 1.
 
+  twin canary     optional SHA-256 watch for a held-out canary GUID in changed names, bytes, and commit messages
   tier            what the change needs, by road/tier.py: printed, never failing
   scan            the change's paths and contents for key shapes (road/scan.py), for wall paths the code-owner
                   file cannot see, for two names in the tree after it that a file system folding letter case
@@ -33,7 +34,7 @@ change starts from) already breaks the rule, as the old files do, the line is a 
 rule a change that breaks it fails. A copy of main's that cannot be read binds.
 Standard library only. The required fast job uses the shipping Python and Node versions.
 The tests need the tree's own toolchain on PATH."""
-import argparse, concurrent.futures, json, os, shlex, subprocess, sys, tempfile, time
+import argparse, concurrent.futures, hashlib, json, os, re, shlex, stat, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -191,8 +192,12 @@ def run_road_tests(tree, workers=None):
     return [(name, *results[name]) for name in modules]
 
 
+def _clean_env(env=None):
+    return {k: v for k, v in (os.environ if env is None else env).items() if k != TWIN_CANARY_SETTING}
+
+
 def _git(tree, *args):
-    return subprocess.run(["git", "-C", tree, *args], capture_output=True)
+    return subprocess.run(["git", "-C", tree, *args], capture_output=True, env=_clean_env())
 
 
 def change(tree, base, history=None):
@@ -233,7 +238,7 @@ def on_main(repo, start, name, *, local_only=False):
     it cannot be read (in the workflow's history checkout a file the change altered has no content there)."""
     if not start:
         return None
-    env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
+    env = dict(_clean_env(), GIT_TERMINAL_PROMPT="0")
     if local_only:
         env["GIT_NO_LAZY_FETCH"] = "1"
     done = subprocess.run(["git", "-C", repo, "show", f"{start}:{name}"], capture_output=True, env=env)
@@ -279,7 +284,7 @@ def tree_after(repo, start, changes):
     """The paths of the tree after the change: the tree it starts from (names only, from git's tree objects; no
     file is read and nothing is fetched), less what it deletes, plus what it adds."""
     listed = subprocess.run(["git", "-C", repo, "ls-tree", "-r", "-z", "--name-only", "--end-of-options", start],
-                            capture_output=True, env=dict(os.environ, GIT_NO_LAZY_FETCH="1"))
+                            capture_output=True, env=dict(_clean_env(), GIT_NO_LAZY_FETCH="1"))
     if listed.returncode != 0:
         raise RuntimeError("the tree the change starts from cannot be listed")
     paths = {os.fsdecode(p) for p in listed.stdout.split(b"\0") if p}
@@ -300,7 +305,7 @@ def link_targets(repo, start, history):
         _old_mode, new_mode, _old, new, _status = tok[i].decode("ascii", "replace").lstrip(":").split()
         if new_mode == "120000":
             size = subprocess.run(["git", "-C", repo, "cat-file", "-s", new], capture_output=True,
-                                  env=dict(os.environ, GIT_NO_LAZY_FETCH="1"))
+                                  env=dict(_clean_env(), GIT_NO_LAZY_FETCH="1"))
             out[os.fsdecode(tok[i + 1])] = int(size.stdout) if size.returncode == 0 else None
     return out
 
@@ -358,6 +363,118 @@ def name_conflicts(pairs, changes, is_private=None):
         findings.append(("a name that is both a file and a folder: " if both else
                          "two names in the tree that are one where a file system folds letter case or Unicode form: ") + said)
     return findings
+
+
+TWIN_CANARY_SETTING = "TWIN_CANARY_SHA256"
+GUID_BYTES = re.compile(rb"(?=([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}))", re.IGNORECASE)
+_UNSET = object()
+
+
+def _read_tree_entry_no_follow(root_fd, parts):
+    """Read a regular file or symlink target under root_fd via component-wise O_NOFOLLOW traversal."""
+    dir_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    cur_fd = root_fd
+    try:
+        for part in parts[:-1]:
+            next_fd = os.open(part, dir_flags, dir_fd=cur_fd)
+            if cur_fd != root_fd:
+                os.close(cur_fd)
+            cur_fd = next_fd
+            if not stat.S_ISDIR(os.fstat(cur_fd).st_mode):
+                raise OSError("not a directory")
+        leaf = parts[-1]
+        mode = os.lstat(leaf, dir_fd=cur_fd).st_mode
+        if stat.S_ISLNK(mode):
+            return os.fsencode(os.readlink(leaf, dir_fd=cur_fd))
+        if stat.S_ISREG(mode):
+            file_flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+            fd = os.open(leaf, file_flags, dir_fd=cur_fd)
+            try:
+                if not stat.S_ISREG(os.fstat(fd).st_mode):
+                    raise OSError("not a regular file")
+            except BaseException:
+                os.close(fd)
+                raise
+            with os.fdopen(fd, "rb") as fh:
+                return fh.read()
+        raise OSError("unsupported file type")
+    finally:
+        if cur_fd != root_fd:
+            os.close(cur_fd)
+
+
+def check_twin_canary(tree, found, fingerprint=_UNSET):
+    """Watch for the SHA-256 of the lowercase, hyphenated canary GUID.
+
+    The fingerprint holder supplies the digest. The check never prints the
+    digest, matching GUID, filename or operating-system diagnostic. It reads
+    commit messages and net changed files (including binary bytes and Git's
+    symlink text) without ever traversing symlinks or opening WALL-FOUNDER paths.
+    """
+    if fingerprint is _UNSET:
+        fingerprint = os.environ.get(TWIN_CANARY_SETTING)
+    if not fingerprint:
+        return "note", "no fingerprint configured"
+    if not isinstance(fingerprint, str) or not re.fullmatch(r"[0-9a-f]{64}", fingerprint):
+        return "FAIL", "configured fingerprint must be 64 lowercase hexadecimal characters"
+    if isinstance(found, Exception) or not (isinstance(found, (tuple, list)) and len(found) == 3):
+        return "FAIL", "changed file evidence unavailable"
+
+    def matched(data):
+        return any(hashlib.sha256(match.group(1).lower()).hexdigest() == fingerprint
+                   for match in GUID_BYTES.finditer(data))
+
+    _, changes, messages = found
+    if not isinstance(changes, (list, tuple)) or not isinstance(messages, (list, tuple)):
+        return "FAIL", "changed file evidence unavailable"
+    for message in messages:
+        if not isinstance(message, str):
+            return "FAIL", "changed file evidence unavailable"
+        if matched(message.encode("utf-8", "surrogateescape")):
+            return "FAIL", "configured canary found in a commit message"
+
+    mapping = tier.load_map()
+    try:
+        root_fd = os.open(os.path.abspath(tree), os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+    except (OSError, ValueError):
+        return "FAIL", "changed file evidence unavailable"
+    walled = 0
+    try:
+        if not stat.S_ISDIR(os.fstat(root_fd).st_mode):
+            return "FAIL", "changed file evidence unavailable"
+        for item in changes:
+            if not isinstance(item, (tuple, list)) or len(item) != 2:
+                return "FAIL", "changed file evidence unavailable"
+            status, name = item
+            if not isinstance(status, str) or not isinstance(name, str):
+                return "FAIL", "changed file evidence unavailable"
+            if status.startswith("D"):
+                continue
+            if not name or "\x00" in name or "\\" in name or name.startswith("/") or os.path.isabs(name):
+                return "FAIL", "changed file evidence unavailable"
+            parts = name.split("/")
+            if any(part in ("", ".", "..") for part in parts):
+                return "FAIL", "changed file evidence unavailable"
+            try:
+                is_founder = tier.classify(name, mapping)[0] == "WALL-FOUNDER"
+            except Exception:
+                return "FAIL", "changed file evidence unavailable"
+            if is_founder:
+                walled += 1
+                continue
+            if matched(os.fsencode(name)):
+                return "FAIL", "configured canary found in a changed file name"
+            try:
+                data = _read_tree_entry_no_follow(root_fd, parts)
+            except (OSError, RuntimeError, ValueError):
+                return "FAIL", "changed file evidence unavailable"
+            if matched(data):
+                return "FAIL", "configured canary found in a changed file"
+    finally:
+        os.close(root_fd)
+    if walled:
+        return "note", "no match in inspected changes; evidence unavailable for founder paths"
+    return "ok", "no match in inspected changed names, bytes, and commit messages"
 
 
 def check_scan(tree, found, history=None, names=None):
@@ -443,7 +560,7 @@ def check_tier(found):
         fh.writelines(f"{status}\t{path}\n" for status, path in found[1])
         fh.flush()
         done = subprocess.run([sys.executable, os.path.join(HERE, "tier.py"), "--changes", fh.name],
-                              capture_output=True, text=True)
+                              capture_output=True, text=True, env=_clean_env())
     try:
         return "note", json.loads(done.stdout)["line"]
     except Exception:
@@ -453,7 +570,7 @@ def check_tier(found):
 def command(tree, words):
     """Run one command in the tree. -> (verdict, its last lines when it failed)"""
     try:
-        done = subprocess.run(words, cwd=tree, capture_output=True, text=True, errors="replace")
+        done = subprocess.run(words, cwd=tree, capture_output=True, text=True, errors="replace", env=_clean_env())
     except OSError as e:
         return "FAIL", repr(e)
     shown = shlex.join(["python3" if w == sys.executable else w for w in words])[:150]
@@ -466,8 +583,14 @@ def command(tree, words):
 def tests(tree, modules, workers):
     """The no-database modules over `workers` processes. -> (verdict, words)"""
     groups = [g for g in suite.deal(modules, suite.read_weights(), workers) if g]
-    with concurrent.futures.ThreadPoolExecutor(len(groups) or 1) as pool:
-        done = list(pool.map(lambda kg: suite.run_group(tree, kg[1], worker=kg[0], echo=None), enumerate(groups, 1)))
+    had_canary = TWIN_CANARY_SETTING in os.environ
+    saved_canary = os.environ.pop(TWIN_CANARY_SETTING, None)
+    try:
+        with concurrent.futures.ThreadPoolExecutor(len(groups) or 1) as pool:
+            done = list(pool.map(lambda kg: suite.run_group(tree, kg[1], worker=kg[0], echo=None), enumerate(groups, 1)))
+    finally:
+        if had_canary:
+            os.environ[TWIN_CANARY_SETTING] = saved_canary
     said = f"{len(modules)} modules that reach no database, {sum(d[1] for d in done)} tests, {len(groups)} processes"
     red = [d for d in done if d[0] != 0 or d[1] == 0]  # a process that ran nothing has not passed
     if red or not done:
@@ -476,12 +599,39 @@ def tests(tree, modules, workers):
     return "ok", said
 
 
-def main(argv=None):
+def _reexec_argv(args, tree):
+    """Build the clean-env stage-2 argv for os.execve after check_twin_canary."""
+    flags = []
+    if sys.flags.dont_write_bytecode:
+        flags.append("-B")
+    if sys.flags.isolated:
+        flags.append("-I")
+    else:
+        if sys.flags.ignore_environment:
+            flags.append("-E")
+        if sys.flags.no_user_site:
+            flags.append("-s")
+    if sys.flags.no_site:
+        flags.append("-S")
+    for opt in sys.warnoptions:
+        flags.extend(["-W", opt])
+    cmd = [sys.executable, *flags, os.path.abspath(__file__), f"--tree={tree}", f"--base={args.base}", "--canary-done"]
+    if args.history is not None:
+        cmd.append(f"--history={args.history}")
+    if args.base_tests is not None:
+        cmd.append(f"--base-tests={args.base_tests}")
+    if args.force_road_tests:
+        cmd.append("--force-road-tests")
+    return cmd
+
+
+def main(argv=None, *, _allow_execve=False):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--tree", default=os.path.dirname(HERE)); ap.add_argument("--base", default="origin/main")
     ap.add_argument("--history")
     ap.add_argument("--base-tests")
     ap.add_argument("--force-road-tests", action="store_true")
+    ap.add_argument("--canary-done", action="store_true", help=argparse.SUPPRESS)
     a = ap.parse_args(argv)
     tree, began, failed = os.path.abspath(a.tree), time.monotonic(), 0
 
@@ -498,48 +648,67 @@ def main(argv=None):
             verdict, words = "FAIL", f"{type(e).__name__}: {e}"
         emit(name, verdict, words, time.monotonic() - started)
 
+    had_canary = TWIN_CANARY_SETTING in os.environ
+    canary_fingerprint = os.environ.pop(TWIN_CANARY_SETTING, None)
     try:
-        found = change(tree, a.base, a.history)
-        names = inspect_names(tree, found, a.history)
-    except Exception as e:  # an unknown inventory cannot certify the proposed test sources
-        problem = str(e)
-    else:
-        problem = "; ".join(name_conflicts(names, found[1])[:20]) if names else None
-    if problem is not None:
-        line("scan", lambda: ("FAIL", problem))
-        print(f"check-fast: FAIL in {time.monotonic() - began:.0f} s ({failed} failed)")
-        return 1
-    start = found[0]
-    rows = suite.oracle_rows(tree)
-    lean = suite.no_database(tree)
-    pii = [m for label, cmd in rows["checks"] if label == PII_ROW for m in suite.row_modules(cmd) if m in lean]
-    pins = [shlex.split(cmd) for label, cmd in rows["gates"] if label == PINS_ROW]
-    run_road = needs_road_tests(found[1], force=a.force_road_tests, tree=tree)
-    cpus = os.cpu_count() or 2
-    road_budget = road_workers(cpus) if run_road else 0
-    with concurrent.futures.ThreadPoolExecutor(1) as pool:  # the tests run while the short checks do
-        tests_began = time.monotonic()
-        running = pool.submit(tests, tree, [m for m in lean if m not in pii], cpus)
-        line("tier", lambda: check_tier(found))
-        line("scan", lambda: check_scan(tree, found, a.history, names))
-        line("expected failures", lambda: check_expected_failures(tree, found, a.history, a.base_tests))
-        if run_road:
-            for name, verdict, words, elapsed in run_road_tests(tree, road_budget):
-                emit(name, verdict, words, elapsed)
+        try:
+            found = change(tree, a.base, a.history)
+            names = inspect_names(tree, found, a.history)
+        except Exception as e:  # an unknown inventory cannot certify the proposed test sources
+            problem = str(e)
         else:
-            emit("road tests", "note", ROAD_TESTS_SKIPPED, 0.0)
-        line("card", lambda: command(tree, [sys.executable, "-c", CARD]))
-        line("pins", lambda: command(tree, pins[0]) if pins else ("FAIL", f"the oracle has no row {PINS_ROW}"))
-        line("pii-lint", lambda: command(tree, [sys.executable, "-m", "unittest", *(f"{suite.PKG}.{m}" for m in pii)])
-             if pii else ("FAIL", f"the oracle's row {PII_ROW} has no module without a database"))
-        line("entry files", lambda: check_entry(tree, start, a.history))
-        line("size caps", lambda: check_caps(tree, start, a.history))
-        line("code owners", lambda: check_owners(tree))
-        line("dependency locks", lambda: dependencies.check_locks(tree))
-        line("tests", running.result, tests_began)
-    print(f"check-fast: {'FAIL' if failed else 'PASS'} in {time.monotonic() - began:.0f} s ({failed} failed)")
-    return 1 if failed else 0
+            problem = "; ".join(name_conflicts(names, found[1])[:20]) if names else None
+        if problem is not None:
+            line("scan", lambda: ("FAIL", problem))
+            print(f"check-fast: FAIL in {time.monotonic() - began:.0f} s ({failed} failed)")
+            return 1
+        # A finding stops before another check can print a changed file name.
+        # --canary-done only skips re-running after a stage-1 os.execve stripped the env var.
+        if not (a.canary_done and not had_canary):
+            line("twin canary", lambda: check_twin_canary(tree, found, canary_fingerprint))
+            if failed:
+                print(f"check-fast: FAIL in {time.monotonic() - began:.0f} s ({failed} failed)")
+                return 1
+            if _allow_execve and had_canary:
+                # Replace the OS kernel envp block (/proc/<pid>/environ, KERN_PROCARGS2) before
+                # spawning any untrusted candidate subprocess so children cannot read it via ppid.
+                sys.stdout.flush()
+                sys.stderr.flush()
+                os.execve(sys.executable, _reexec_argv(a, tree), _clean_env())
+        start = found[0]
+        rows = suite.oracle_rows(tree)
+        lean = suite.no_database(tree)
+        pii = [m for label, cmd in rows["checks"] if label == PII_ROW for m in suite.row_modules(cmd) if m in lean]
+        pins = [shlex.split(cmd) for label, cmd in rows["gates"] if label == PINS_ROW]
+        run_road = needs_road_tests(found[1], force=a.force_road_tests, tree=tree)
+        cpus = os.cpu_count() or 2
+        road_budget = road_workers(cpus) if run_road else 0
+        with concurrent.futures.ThreadPoolExecutor(1) as pool:  # the tests run while the short checks do
+            tests_began = time.monotonic()
+            running = pool.submit(tests, tree, [m for m in lean if m not in pii], cpus)
+            line("tier", lambda: check_tier(found))
+            line("scan", lambda: check_scan(tree, found, a.history, names))
+            line("expected failures", lambda: check_expected_failures(tree, found, a.history, a.base_tests))
+            if run_road:
+                for name, verdict, words, elapsed in run_road_tests(tree, road_budget):
+                    emit(name, verdict, words, elapsed)
+            else:
+                emit("road tests", "note", ROAD_TESTS_SKIPPED, 0.0)
+            line("card", lambda: command(tree, [sys.executable, "-c", CARD]))
+            line("pins", lambda: command(tree, pins[0]) if pins else ("FAIL", f"the oracle has no row {PINS_ROW}"))
+            line("pii-lint", lambda: command(tree, [sys.executable, "-m", "unittest", *(f"{suite.PKG}.{m}" for m in pii)])
+                 if pii else ("FAIL", f"the oracle's row {PII_ROW} has no module without a database"))
+            line("entry files", lambda: check_entry(tree, start, a.history))
+            line("size caps", lambda: check_caps(tree, start, a.history))
+            line("code owners", lambda: check_owners(tree))
+            line("dependency locks", lambda: dependencies.check_locks(tree))
+            line("tests", running.result, tests_began)
+        print(f"check-fast: {'FAIL' if failed else 'PASS'} in {time.monotonic() - began:.0f} s ({failed} failed)")
+        return 1 if failed else 0
+    finally:
+        if had_canary:
+            os.environ[TWIN_CANARY_SETTING] = canary_fingerprint
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(_allow_execve=True))
