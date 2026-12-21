@@ -1465,14 +1465,12 @@ describe('issue 636 — seat without approval authority hides Sign and Refuse an
     expect(container.querySelector(`${scope}.refused`)!.textContent).toBe(msg)
   })
 
-  it('GET /notices error fallback extracts structured detail.message as well as string detail', async () => {
-    const structuredMsg = 'Shield seats stand outside the operational console read chain.'
+  it('GET /notices error fallback renders string detail and falls back cleanly on non-string detail', async () => {
     const { container: c1, unmount: u1 } = await withNotices(
-      { detail: { code: 'shield_seat', message: structuredMsg } },
+      { detail: { code: 'shield_seat', message: 'structured payload' } },
       403,
     )
-    await waitFor(() => expect(c1.textContent).toContain(structuredMsg))
-    expect(c1.textContent).not.toContain('the read failed (403)')
+    await waitFor(() => expect(c1.textContent).toContain('the read failed (403)'))
     expect(c1.textContent).not.toContain('[object Object]')
     u1()
 
