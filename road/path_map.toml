@@ -61,6 +61,9 @@ rules = [
   { glob = "**/GEMINI.md", class = "WALL-RULE" },
   { glob = "**/.gemini/**", class = "WALL-RULE" },
   { glob = "**/.cursorrules", class = "WALL-RULE" },
+  { glob = "**/.cursor/**", class = "WALL-RULE" },
+  { glob = "**/.devin/**", class = "WALL-RULE" },
+  { glob = "**/.windsurf/**", class = "WALL-RULE" },
   { glob = "**/.vscode/mcp.json", class = "WALL-RULE" },
   # Keeper-owned files ruled founder-protected in #480 (#672) and #476 (#676): WALL-RULE asks for
   # suite, attack and the founder (and @librationhq/keepers in CODEOWNERS).
@@ -101,9 +104,6 @@ rules = [
   { glob = "**/AGENTS.md", class = "WALL-LAW" },
   { glob = "**/CLAUDE.*.md", class = "WALL-LAW" },
   { glob = "**/AGENTS.*.md", class = "WALL-LAW" },
-  { glob = ".cursor/**", class = "WALL-LAW" },
-  { glob = ".devin/**", class = "WALL-LAW" },
-  { glob = ".windsurf/**", class = "WALL-LAW" },
   { glob = "session/harness", class = "WALL-LAW" },
   { glob = "session/harness/**", class = "WALL-LAW" },
 

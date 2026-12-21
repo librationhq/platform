@@ -207,6 +207,8 @@ _NONE = MappingProxyType({
         f"SendPosture, as the read ({_C}:2412)",
     "POST /api/console/send-posture/freeze/lift":
         f"SendPosture, as the read ({_C}:2412)",
+    "POST /api/console/send-posture/freeze/reason":
+        f"SendPosture, as the read ({_C}:2937)",
     "GET /api/console/send-posture/serious-event":
         f"SeriousEventPosture: campus/zone serious-event episodes; staff seats and operational reasons only ({_C})",
     "POST /api/console/send-posture/serious-event/activate":
