@@ -1095,4 +1095,459 @@ describe('Retention panel (issue 3743)', () => {
     })
     expect(postCount).toBe(1)
   })
+
+  it('F1 & F2: gates stale controls during in-flight re-read and preserves 200 OK confirmation & 409 refusal on failed/403 follow-up GET', async () => {
+    let getCount = 0
+    let getMode: 'ok' | 'deferred' | 'fail-500' | 'fail-network' | 'fail-403' = 'ok'
+    let postStatus = 200
+    let resolveDeferredGet!: (r: Response) => void
+    let resolveUnmountedPost!: (r: Response) => void
+    let deferPost = false
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+      if ((init?.method ?? 'GET') === 'POST') {
+        if (deferPost) {
+          return new Promise<Response>((res) => { resolveUnmountedPost = res })
+        }
+        return Promise.resolve(jsonResponse(postStatus === 200 ? { hold_id: HOLD_1 } : { detail: 'conflict' }, postStatus))
+      }
+      getCount += 1
+      if (getMode === 'deferred') {
+        return new Promise<Response>((res) => { resolveDeferredGet = res })
+      }
+      if (getMode === 'fail-500') {
+        return Promise.resolve(jsonResponse({ detail: 'db down' }, 500))
+      }
+      if (getMode === 'fail-network') {
+        return Promise.reject(new TypeError('network offline'))
+      }
+      if (getMode === 'fail-403') {
+        return Promise.resolve(jsonResponse({ detail: 'forbidden' }, 403))
+      }
+      return Promise.resolve(jsonResponse(sampleListing()))
+    })
+
+    const { rerender, container, unmount } = render(
+      <SeatMemoryScope>
+        <Scoped seat={SEAT_SHIELD} show />
+      </SeatMemoryScope>,
+    )
+    await screen.findByRole('region', { name: 'Retention and legal holds' })
+
+    // F1: 200 OK with follow-up GET in flight -> confirmation visible, ZERO stale pre-act controls rendered alongside it
+    getMode = 'deferred'
+    fireEvent.change(screen.getByLabelText(/Why this legal hold is lifted/i), {
+      target: { value: 'Hold concluded under order' },
+    })
+    confirmViaKeyboard(
+      screen.getByRole('button', { name: /Hold to lift legal hold/i }),
+      /Confirm: lift legal hold/i,
+    )
+    await waitFor(() => expect(getCount).toBe(2))
+    expect(screen.getByText(new RegExp(`Lifted legal hold ${HOLD_1}`))).toBeTruthy()
+    expect(screen.getByText(/Refreshing institutional retention schedules/i)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Hold to lift legal hold/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Hold to propose schedule/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Hold to co-sign/i })).toBeNull()
+
+    // F2a: follow-up GET settles with 500 -> 200 OK confirmation STILL survives alongside read-failure notice
+    await act(async () => {
+      resolveDeferredGet(jsonResponse({ detail: 'server error' }, 500))
+      await Promise.resolve()
+    })
+    await screen.findByText(/could not be read from the server/i)
+    expect(screen.getByText(new RegExp(`Lifted legal hold ${HOLD_1}`))).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Hold to lift legal hold/i })).toBeNull()
+
+    // Recover via manual Refresh
+    getMode = 'ok'
+    fireEvent.click(screen.getByRole('button', { name: /Refresh/i }))
+    await screen.findByRole('button', { name: /Hold to lift legal hold/i })
+
+    // F2b: 200 OK followed by 403 follow-up GET -> early-return hidden path MUST NOT erase confirmed 200 OK notice!
+    getMode = 'fail-403'
+    fireEvent.change(screen.getByLabelText(/Why this legal hold is lifted/i), {
+      target: { value: 'Lifted before role change' },
+    })
+    confirmViaKeyboard(
+      screen.getByRole('button', { name: /Hold to lift legal hold/i }),
+      /Confirm: lift legal hold/i,
+    )
+    await screen.findByText(/could not be read from the server/i)
+    expect(screen.getByText(new RegExp(`Lifted legal hold ${HOLD_1}`))).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Hold to lift legal hold/i })).toBeNull()
+
+    // Recover via manual Refresh
+    getMode = 'ok'
+    fireEvent.click(screen.getByRole('button', { name: /Refresh/i }))
+    await screen.findByRole('button', { name: /Hold to lift legal hold/i })
+
+    // F2c: 409 conflict followed by network-rejected follow-up GET -> 409 refusal banner survives
+    postStatus = 409
+    getMode = 'fail-network'
+    fireEvent.change(screen.getByLabelText(/Why this legal hold is lifted/i), {
+      target: { value: 'Conflict then offline' },
+    })
+    confirmViaKeyboard(
+      screen.getByRole('button', { name: /Hold to lift legal hold/i }),
+      /Confirm: lift legal hold/i,
+    )
+    await screen.findByText(/could not be read from the server/i)
+    expect(screen.getByText(/conflicts with the current state/i)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Hold to lift legal hold/i })).toBeNull()
+
+    // Recover via manual Refresh
+    getMode = 'ok'
+    fireEvent.click(screen.getByRole('button', { name: /Refresh/i }))
+    await screen.findByRole('button', { name: /Hold to lift legal hold/i })
+
+    // F2d: 409 conflict followed by 403 follow-up GET -> 409 refusal banner MUST NOT be erased!
+    postStatus = 409
+    getMode = 'fail-403'
+    fireEvent.change(screen.getByLabelText(/Why this legal hold is lifted/i), {
+      target: { value: 'Conflict then 403' },
+    })
+    confirmViaKeyboard(
+      screen.getByRole('button', { name: /Hold to lift legal hold/i }),
+      /Confirm: lift legal hold/i,
+    )
+    await screen.findByText(/could not be read from the server/i)
+    expect(screen.getByText(/conflicts with the current state/i)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Hold to lift legal hold/i })).toBeNull()
+
+    // Seat switch from SEAT_SHIELD (with active said) to SEAT_DEAN -> ZERO 1-frame cross-seat leak!
+    getMode = 'deferred'
+    rerender(
+      <SeatMemoryScope>
+        <Scoped seat={SEAT_DEAN} show />
+      </SeatMemoryScope>,
+    )
+    expect(container.querySelector('section.holds')).toBeNull()
+    expect(screen.queryByText(/conflicts with the current state/i)).toBeNull()
+    await act(async () => {
+      resolveDeferredGet(jsonResponse(sampleListing()))
+      await Promise.resolve()
+    })
+    await screen.findByRole('region', { name: 'Retention and legal holds' })
+
+    // F2e: Remount after unmounted 200 OK while fresh GET is in flight -> confirmation visible immediately, zero stale controls
+    postStatus = 200
+    deferPost = true
+    fireEvent.change(screen.getByLabelText(/Why this legal hold is lifted/i), {
+      target: { value: 'Unmounted confirm survival' },
+    })
+    confirmViaKeyboard(
+      screen.getByRole('button', { name: /Hold to lift legal hold/i }),
+      /Confirm: lift legal hold/i,
+    )
+    rerender(
+      <SeatMemoryScope>
+        <Scoped seat={SEAT_DEAN} show={false} />
+      </SeatMemoryScope>,
+    )
+    await act(async () => {
+      resolveUnmountedPost(jsonResponse({ hold_id: HOLD_1 }, 200))
+      await Promise.resolve()
+    })
+    deferPost = false
+    getMode = 'deferred'
+    rerender(
+      <SeatMemoryScope>
+        <Scoped seat={SEAT_DEAN} show />
+      </SeatMemoryScope>,
+    )
+    expect(screen.getByText(new RegExp(`Lifted legal hold ${HOLD_1}`))).toBeTruthy()
+    expect(screen.getByText(/Refreshing institutional retention schedules/i)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Hold to lift legal hold/i })).toBeNull()
+
+    await act(async () => {
+      resolveDeferredGet(jsonResponse(sampleListing({ legal_holds: [] })))
+      await Promise.resolve()
+    })
+    await screen.findByText(/No active legal holds visible to this seat/i)
+    expect(screen.getByText(new RegExp(`Lifted legal hold ${HOLD_1}`))).toBeTruthy()
+    unmount()
+  })
+
+  it('F3: pointer-release after >450ms POST refusal (422/500) never opens .confirmstep while subsequent fresh assistive click opens .confirmstep', async () => {
+    let resolvePost!: (r: Response) => void
+    let postCount = 0
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+      if ((init?.method ?? 'GET') === 'POST') {
+        postCount += 1
+        return new Promise<Response>((res) => { resolvePost = res })
+      }
+      return Promise.resolve(jsonResponse(sampleListing()))
+    })
+
+    const winAdd = vi.spyOn(window, 'addEventListener')
+    const winRemove = vi.spyOn(window, 'removeEventListener')
+    const docAdd = vi.spyOn(document, 'addEventListener')
+    const docRemove = vi.spyOn(document, 'removeEventListener')
+
+    const standingListeners = (type: string) => {
+      let total = 0
+      for (const [add, rem] of [[winAdd, winRemove], [docAdd, docRemove]] as const) {
+        const removed = rem.mock.calls.filter(([t]) => t === type).map(([, fn]) => fn)
+        total += add.mock.calls.filter(([t]) => t === type).filter(([, fn]) => {
+          const idx = removed.indexOf(fn)
+          if (idx !== -1) removed.splice(idx, 1)
+          return idx === -1
+        }).length
+      }
+      return total
+    }
+
+    const { unmount } = renderRetention(SEAT_SHIELD)
+    await screen.findByRole('region', { name: 'Retention and legal holds' })
+    fireEvent.change(screen.getByLabelText(/Why this legal hold is lifted/i), {
+      target: { value: 'Slow refusal release guard check' },
+    })
+    const holdBtn = screen.getByRole('button', { name: /Hold to lift legal hold/i })
+
+    vi.useFakeTimers()
+
+    // Case 1: >450ms (700ms) 422 refusal — button drops ready=false (sending=true) and fires element blur,
+    // then re-arms after 700ms; releasing completed 900ms hold MUST NOT open .confirmstep!
+    fireEvent.pointerDown(holdBtn, { button: 0, pointerType: 'mouse', pointerId: 71, isPrimary: true })
+    await act(async () => {
+      vi.advanceTimersByTime(HOLD_MS)
+      await Promise.resolve()
+    })
+    expect(postCount).toBe(1)
+    // Simulate browser blurring focused button when disabled={true}
+    fireEvent.blur(holdBtn)
+    // Secondary pointer up while committed primary pointer is still held must NOT clear primary tracking
+    fireEvent(window, Object.assign(new MouseEvent('pointerup', { bubbles: true, button: 0 }), {
+      pointerId: 72, isPrimary: false,
+    }))
+    // Advance >450ms (700ms) while POST is in flight, then settle with 422
+    await act(async () => {
+      vi.advanceTimersByTime(700)
+      resolvePost(jsonResponse({ detail: 'invalid reason' }, 422))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect((holdBtn as HTMLButtonElement).disabled).toBe(false)
+    // Release the completed 900ms hold on the re-armed button -> trailing click MUST NOT open .confirmstep!
+    fireEvent.pointerUp(holdBtn, { button: 0, pointerType: 'mouse', pointerId: 71, isPrimary: true })
+    fireEvent.click(holdBtn, { detail: 1, clientX: 120, clientY: 120 })
+    expect(screen.queryByRole('button', { name: /Confirm: lift legal hold/i })).toBeNull()
+    expect(standingListeners('pointerup')).toBe(0)
+    expect(standingListeners('pointercancel')).toBe(0)
+
+    // Subsequent fresh assistive click (zero-origin bare click) MUST immediately open .confirmstep!
+    fireEvent.click(holdBtn, { detail: 0, clientX: 0, clientY: 0 })
+    expect(screen.getByRole('button', { name: /Confirm: lift legal hold/i })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Cancel/i }))
+
+    // Case 2: >450ms (900ms) 500 refusal — pointer released OFF button (window pointerup) ->
+    // watcher cleans up AND immediate fresh assistive click opens .confirmstep!
+    fireEvent.pointerDown(holdBtn, { button: 0, pointerType: 'mouse', pointerId: 73, isPrimary: true })
+    await act(async () => {
+      vi.advanceTimersByTime(HOLD_MS)
+      await Promise.resolve()
+    })
+    expect(postCount).toBe(2)
+    await act(async () => {
+      vi.advanceTimersByTime(900)
+      resolvePost(jsonResponse({ detail: 'internal error' }, 500))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    fireEvent(document.body, Object.assign(new MouseEvent('pointerup', { bubbles: true, button: 0 }), {
+      pointerId: 73, isPrimary: true,
+    }))
+    expect(standingListeners('pointerup')).toBe(0)
+    expect(standingListeners('pointercancel')).toBe(0)
+    fireEvent.click(holdBtn, { detail: 0, clientX: 0, clientY: 0 })
+    expect(screen.getByRole('button', { name: /Confirm: lift legal hold/i })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Cancel/i }))
+
+    // Case 3: pointercancel while awaiting release after 600ms 500 refusal -> cleans up & fresh click works
+    fireEvent.pointerDown(holdBtn, { button: 0, pointerType: 'touch', pointerId: 74, isPrimary: true })
+    await act(async () => {
+      vi.advanceTimersByTime(HOLD_MS)
+      await Promise.resolve()
+    })
+    expect(postCount).toBe(3)
+    await act(async () => {
+      vi.advanceTimersByTime(600)
+      resolvePost(jsonResponse({ detail: 'boom' }, 500))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    fireEvent(window, Object.assign(new Event('pointercancel', { bubbles: true }), {
+      pointerId: 74, isPrimary: true,
+    }))
+    expect(standingListeners('pointerup')).toBe(0)
+    expect(standingListeners('pointercancel')).toBe(0)
+    fireEvent.click(holdBtn, { detail: 0, clientX: 0, clientY: 0 })
+    expect(screen.getByRole('button', { name: /Confirm: lift legal hold/i })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Cancel/i }))
+
+    // Case 4: pointer released ON button while still disabled during in-flight POST ->
+    // once 600ms 422 settles, fresh assistive click immediately opens .confirmstep!
+    fireEvent.pointerDown(holdBtn, { button: 0, pointerType: 'mouse', pointerId: 75, isPrimary: true })
+    await act(async () => {
+      vi.advanceTimersByTime(HOLD_MS)
+      await Promise.resolve()
+    })
+    expect(postCount).toBe(4)
+    expect((holdBtn as HTMLButtonElement).disabled).toBe(true)
+    fireEvent(holdBtn, Object.assign(new MouseEvent('pointerup', { bubbles: true, button: 0 }), {
+      pointerId: 75, isPrimary: true,
+    }))
+    expect(standingListeners('pointerup')).toBe(0)
+    await act(async () => {
+      vi.advanceTimersByTime(600)
+      resolvePost(jsonResponse({ detail: 'invalid' }, 422))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    fireEvent.click(holdBtn, { detail: 0, clientX: 0, clientY: 0 })
+    expect(screen.getByRole('button', { name: /Confirm: lift legal hold/i })).toBeTruthy()
+    unmount()
+    expect(standingListeners('pointerup')).toBe(0)
+    expect(standingListeners('pointercancel')).toBe(0)
+  })
+
+  it('F4: cancels armed 900ms hold on visibilitychange, pagehide, popstate, capture scroll, and resize with deterministic cleanup', async () => {
+    let postCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      if ((init?.method ?? 'GET') === 'POST') {
+        postCount += 1
+        return jsonResponse({ hold_id: HOLD_1 })
+      }
+      return jsonResponse(sampleListing())
+    })
+
+    const winAdd = vi.spyOn(window, 'addEventListener')
+    const winRemove = vi.spyOn(window, 'removeEventListener')
+    const docAdd = vi.spyOn(document, 'addEventListener')
+    const docRemove = vi.spyOn(document, 'removeEventListener')
+
+    const standingListeners = (type: string) => {
+      let total = 0
+      for (const [add, rem] of [[winAdd, winRemove], [docAdd, docRemove]] as const) {
+        const removed = rem.mock.calls.filter(([t]) => t === type).map(([, fn]) => fn)
+        total += add.mock.calls.filter(([t]) => t === type).filter(([, fn]) => {
+          const idx = removed.indexOf(fn)
+          if (idx !== -1) removed.splice(idx, 1)
+          return idx === -1
+        }).length
+      }
+      return total
+    }
+
+    const trackedTypes = ['visibilitychange', 'pagehide', 'popstate', 'scroll', 'resize', 'blur', 'pointerup', 'pointercancel', 'pointermove']
+    const assertZeroListeners = () => {
+      for (const t of trackedTypes) {
+        expect(standingListeners(t), `leaked ${t} listener`).toBe(0)
+      }
+    }
+
+    const { container, unmount } = renderRetention(SEAT_SHIELD)
+    await screen.findByRole('region', { name: 'Retention and legal holds' })
+    fireEvent.change(screen.getByLabelText(/Why this legal hold is lifted/i), {
+      target: { value: 'Viewport and navigation hold abort check' },
+    })
+    const holdBtn = screen.getByRole('button', { name: /Hold to lift legal hold/i })
+
+    // Idle state must carry zero global listeners
+    assertZeroListeners()
+
+    vi.useFakeTimers()
+
+    const scrollHost = container.querySelector('section.holds') as HTMLElement
+
+    const cancelScenarios: Array<[string, () => void, () => void]> = [
+      [
+        'visibilitychange (visibilityState=hidden even if document.hidden=false)',
+        () => {
+          Object.defineProperty(document, 'hidden', { configurable: true, value: false })
+          Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' })
+          document.dispatchEvent(new Event('visibilitychange'))
+        },
+        () => {
+          Object.defineProperty(document, 'hidden', { configurable: true, value: false })
+          Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })
+        },
+      ],
+      [
+        'pagehide',
+        () => { window.dispatchEvent(new Event('pagehide')) },
+        () => {},
+      ],
+      [
+        'popstate',
+        () => { window.dispatchEvent(new PopStateEvent('popstate')) },
+        () => {},
+      ],
+      [
+        'capture scroll on descendant container',
+        () => { scrollHost.dispatchEvent(new Event('scroll', { bubbles: false })) },
+        () => {},
+      ],
+      [
+        'resize',
+        () => { window.dispatchEvent(new Event('resize')) },
+        () => {},
+      ],
+    ]
+
+    // Pointer holds: every one of the 5 events cancels cleanly & removes all listeners
+    let pid = 80
+    for (const [name, trigger, restore] of cancelScenarios) {
+      pid += 1
+      fireEvent.pointerDown(holdBtn, { button: 0, pointerType: 'mouse', pointerId: pid, isPrimary: true })
+      expect(holdBtn.className, `should be holding before ${name}`).toContain('holding')
+      await act(async () => {
+        vi.advanceTimersByTime(400)
+      })
+      act(() => { trigger() })
+      restore()
+      expect(holdBtn.className, `should cancel holding on ${name}`).not.toContain('holding')
+      assertZeroListeners()
+      await act(async () => {
+        vi.advanceTimersByTime(HOLD_MS)
+        await Promise.resolve()
+      })
+      expect(postCount, `must not commit after ${name}`).toBe(0)
+    }
+
+    // Spacebar holds: also cancelled by pagehide, popstate, capture scroll, resize, visibilitychange
+    for (const [name, trigger, restore] of cancelScenarios) {
+      fireEvent.keyDown(holdBtn, { key: ' ' })
+      expect(holdBtn.className, `Space should be holding before ${name}`).toContain('holding')
+      await act(async () => {
+        vi.advanceTimersByTime(400)
+      })
+      act(() => { trigger() })
+      restore()
+      expect(holdBtn.className, `Space should cancel holding on ${name}`).not.toContain('holding')
+      assertZeroListeners()
+      await act(async () => {
+        vi.advanceTimersByTime(HOLD_MS)
+        await Promise.resolve()
+      })
+      expect(postCount, `Space hold must not commit after ${name}`).toBe(0)
+    }
+
+    // Negative control: visibilitychange while visible does NOT cancel an active hold, and unmount cleans up
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false })
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })
+    fireEvent.pointerDown(holdBtn, { button: 0, pointerType: 'mouse', pointerId: 99, isPrimary: true })
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(holdBtn.className).toContain('holding')
+    // Unmount mid-hold cleans up timer and all listeners deterministically
+    unmount()
+    assertZeroListeners()
+    await act(async () => {
+      vi.advanceTimersByTime(HOLD_MS)
+      await Promise.resolve()
+    })
+    expect(postCount).toBe(0)
+  })
 })
