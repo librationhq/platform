@@ -198,6 +198,9 @@ class _StrictCursor:
         if norm.startswith("SELECT (EXISTS (SELECT 1 FROM spine.cards"):
             self._one = (False,)
             return
+        if norm.startswith("SELECT 1 FROM spine.assignment_states"):
+            self._one = None
+            return
         if norm.startswith("UPDATE spine.cards SET") or norm.startswith("INSERT INTO spine.event_staging") or norm.startswith("INSERT INTO spine.audiences"):
             self.writes.append((norm, params))
             return

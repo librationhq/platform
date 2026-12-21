@@ -268,6 +268,9 @@ class _RecordingCursor:
         if norm.startswith("SELECT EXISTS (SELECT 1 FROM spine.escalation_tasks"):
             self._one = (self.card_state.stale_pending,)
             return
+        if norm.startswith("SELECT 1 FROM spine.assignment_states"):
+            self._one = None
+            return
         if (
             norm.startswith("UPDATE spine.cards SET")
             or norm.startswith("INSERT INTO spine.event_staging")

@@ -1354,6 +1354,40 @@ def _card_is_elevated(conn, tenant_id, card_id) -> bool:
     return bool(row and row[0])
 
 
+def _advance_resolution_if_acknowledged(
+    conn, cursor_fn, tenant_id: str, card_id: str
+) -> None:
+    """Advance the resolve track when a card already holds a live
+    acknowledgement (#931).
+
+    Runs inside the caller's already-open `_write_transaction`, immediately
+    after `commit_action()` opens the resolve track at
+    `('active', 'owner_assigned')` (holding `spine.cards` locked — `FOR UPDATE`
+    in `route_card`, `FOR NO KEY UPDATE` in `override` — preserving canonical
+    lock order `spine.cards -> spine.assignment_states` with zero lock upgrade
+    and zero deadlock risk). When a live `assignee_acknowledged` row already
+    exists for `(tenant_id, card_id)`, delegates to
+    `assign.store._open_resolution(conn, tenant_id, card_id, "active",
+    "owner_assigned")` in the same transaction so `resolve_ack` (and any
+    pre-existing `status_synced` / finished `closed` work-order walk) lands
+    atomically with the routing commit and mints zero extra seals.
+    """
+    with cursor_fn() as cur:
+        cur.execute(
+            "SELECT 1 FROM spine.assignment_states "
+            "WHERE tenant_id = %s AND card_id = %s "
+            "  AND state = 'assignee_acknowledged' "
+            "LIMIT 1",
+            (tenant_id, card_id),
+        )
+        has_ack = cur.fetchone() is not None
+    if has_ack:
+        # Lazy import avoids circular import (`assign/store.py` imports
+        # `commit_action` from this module).
+        from packages.spine.assign.store import _open_resolution
+        _open_resolution(conn, tenant_id, card_id, "active", "owner_assigned")
+
+
 def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
                entities: list[str], urgency: str, calendar_window: str,
                now, issue_class_run: str | None = None,
@@ -1388,6 +1422,16 @@ def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
     whose proof is the `claim.ratified` seal already on the card's chain.
     It is never back-filled with a guess, the discipline `ai_runs.provider`
     already has.
+
+    **PRE-ACKNOWLEDGED RESOLVE-TRACK ADVANCEMENT (#931).** The assign store
+    lawfully assigns and acknowledges on any non-terminal base; when a card
+    already holds a live `assignee_acknowledged` row before `routing_success`
+    opens the resolve track at `('active', 'owner_assigned')`, this act calls
+    `_advance_resolution_if_acknowledged()` inside the same `_write_transaction`
+    (under the already-held `spine.cards` `FOR UPDATE` lock, before
+    `on_distress()`) so `resolve_ack` — and any pre-existing `status_synced` or
+    finished `closed` work-order walk via `assign.store._open_resolution` —
+    commits atomically with `route.resolved` and stages zero extra seals.
 
     **`on_distress`** (when provided) runs strictly after `route_card()`'s
     `with conn.transaction():` block exits cleanly — never if the routing
@@ -1534,6 +1578,8 @@ def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
                 payload["intake_distress"] = True
             commit_action(conn, tenant_id, card_id, "routing_success", payload,
                     expect_base="triaged")
+            _advance_resolution_if_acknowledged(
+                conn, cursor_fn, tenant_id, card_id)
         else:
             payload = {
                 "reason": outcome.reason,
@@ -1581,6 +1627,16 @@ def override(conn, *, tenant_id: str, card_id: str, owner_ref: str,
     the KEY'S PRESENCE, never on the literal alone; reading "the newest
     route seal" would find this payload and refuse a card whose leaf is
     two rows back.
+
+    **PRE-ACKNOWLEDGED RESOLVE-TRACK ADVANCEMENT (#931).** When a card waiting
+    in `routing_exception` was already assigned and acknowledged before this
+    override opens its resolve track at `('active', 'owner_assigned')`, this
+    act preserves the existing `assignee_acknowledged` row and calls
+    `_advance_resolution_if_acknowledged()` inside the same `_write_transaction`
+    (under the already-held `spine.cards` `FOR NO KEY UPDATE` lock) so
+    `resolve_ack` — and any pre-existing `status_synced` or finished `closed`
+    work-order walk via `assign.store._open_resolution` — commits atomically
+    with `route.resolved` and stages zero extra seals.
     """
     tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
     with _write_transaction(conn, action="override") as cursor_fn:
@@ -1622,3 +1678,5 @@ def override(conn, *, tenant_id: str, card_id: str, owner_ref: str,
         }
         commit_action(conn, tenant_id, card_id, "manual_route", payload,
                 expect_base="routing_exception")
+        _advance_resolution_if_acknowledged(
+            conn, cursor_fn, tenant_id, card_id)
