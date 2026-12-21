@@ -372,7 +372,7 @@ class RouteOverrideOnAcknowledgedWork(unittest.TestCase):
         outcome = self._route_via_graph(card, issue_class_run=str(uuid.uuid4()))
         self.assertIsInstance(outcome, Assignment)
         self.assertEqual(outcome.owner_ref, SEAT_NODE)
-        self.assertEqual(self._tuple(card), ("active", "acknowledged", "none"))
+        self.assertEqual(self._tuple(card), ("active", "acknowledged", "impact_assessing"))
 
         after = self._record(card)
         self.assertEqual(after["rows"], before["rows"])
@@ -433,7 +433,7 @@ class RouteOverrideOnAcknowledgedWork(unittest.TestCase):
                     self.assertIsInstance(outcome, Assignment)
 
                 self.assertEqual(
-                    self._tuple(card), ("active", "acknowledged", "none"))
+                    self._tuple(card), ("active", "acknowledged", "impact_assessing"))
                 after = self._record(card)
                 self.assertEqual(after["rows"], before["rows"])
                 self.assertEqual(after["rows"][0][0], aid)
