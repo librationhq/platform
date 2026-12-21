@@ -28,6 +28,7 @@ from packages.spine.store.anchor import (  # noqa: E402
     checkpoint_card, local_tsa_signer)
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests._approver_seed import seed_approver  # noqa: E402
 from packages.spine.tests.test_proof_export import (  # noqa: E402
     _generate_local_tsa)
 
@@ -410,6 +411,8 @@ class AccessLogging(unittest.TestCase):
                 "display_name, password_hash) VALUES (%s,%s,'Dean Rivera',"
                 "crypt(%s,gen_salt('bf'))) ON CONFLICT DO NOTHING",
                 TX, SEAT, PW, tenant=TX)
+        self._set_session_tenant(TX)
+        seed_approver(self.conn, TX, SEAT)
         self._anchor(card, tenant=TX)
         os.environ["SPINE_TENANT_ID"] = TX
         self.addCleanup(os.environ.__setitem__, "SPINE_TENANT_ID", T1)
@@ -657,6 +660,8 @@ class AccessLogging(unittest.TestCase):
             "INSERT INTO spine.operator_roles (tenant_id, handle, role, zone, "
             "granted_by) VALUES (%s,%s,'shield_officer',NULL,'hand:test') "
             "ON CONFLICT DO NOTHING", tp1, num_shield_seat, tenant=tp1)
+        self._set_session_tenant(tp1)
+        seed_approver(self.conn, tp1, num_op_seat)
         self._q(
             "INSERT INTO spine.releases (release_id, kind, ratified_by, "
             "ratified_at, note) VALUES (%s,'graph','founder (fixture)',"

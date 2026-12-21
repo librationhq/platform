@@ -93,6 +93,12 @@ class NoticeRead2369ApprovablePgTest(unittest.TestCase):
                 "crypt(%s,gen_salt('bf'))) ON CONFLICT DO NOTHING",
                 (T1, APPROVER, PASSWORD),
             )
+            cur.execute(
+                "INSERT INTO spine.operator_roles (tenant_id, handle, role, "
+                "zone, granted_by) VALUES (%s,%s,'approver',NULL,'test-fixture') "
+                "ON CONFLICT DO NOTHING",
+                (T1, APPROVER),
+            )
             cur.execute(f"DROP ROLE IF EXISTS {APP_LOGIN}")
             cur.execute(f"CREATE ROLE {APP_LOGIN} LOGIN PASSWORD "
                         f"'{APP_PASSWORD}' NOSUPERUSER NOBYPASSRLS")
@@ -301,16 +307,21 @@ class NoticeRead2369ApprovablePgTest(unittest.TestCase):
                 self.assertEqual(wire_before.status_code, 200, wire_before.text)
                 self.assertIs(wire_before.json()["notices"][0]["approvable"], True)
                 self.assertIsNone(wire_before.json()["notices"][0]["unapprovable_reason"])
+                digest = wire_before.json()["notices"][0]["rendering_hash"]
+                self.assertIsInstance(digest, str)
+                self.assertEqual(len(digest), 64)
 
                 ok = self.client.post(
                     f"/api/console/notices/{notice_id}/approve",
-                    json={"reason": "Cadwell Commons outage confirmed"},
+                    json={"reason": "Cadwell Commons outage confirmed",
+                          "rendering_hash": digest},
                 )
                 self.assertEqual(ok.status_code, 200, ok.text)
 
                 after = read_notices(app_conn, tenant_id=T1, card_id=card_id).notices[0]
                 self.assertFalse(after.approvable)
                 self.assertEqual(after.unapprovable_reason, "not_draft")
+                self.assertIsNone(after.rendering_hash)
 
     def test_unwordable_draft_is_unapprovable_and_409(self):
         card_id, notice_id = self._draft_card()

@@ -38,6 +38,7 @@ SECRET = "loopback-fake-placeholder-not-a-key"
 SENDER = "+12025550100"
 
 _numbers = itertools.count(101)
+_notice_cards: dict[str, str] = {}
 
 
 def letters() -> str:
@@ -126,6 +127,7 @@ def drafted(conn, ontology, people, *, urgency="urgent"):
                            urgency=urgency)
     if out["recipient_count"] != len(people):
         raise AssertionError(f"the draft did not name every resident: {out}")
+    _notice_cards[out["notice_id"]] = card
     return out["notice_id"], phones
 
 
@@ -138,7 +140,29 @@ def sign_in(client):
 
 def approve(client, notice):
     sign_in(client)
-    r = client.post(f"/api/console/notices/{notice}/approve", json={"reason": "the outage affects this hall"})
+    card = _notice_cards.get(str(notice))
+    if card is None:
+        import os
+        import psycopg
+        with psycopg.connect(os.environ.get("SPINE_DATABASE_URL", db_util.DSN),
+                             autocommit=True) as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+                cur.execute("SELECT card_id::text FROM spine.notices "
+                            "WHERE tenant_id = %s AND notice_id = %s",
+                            (T1, str(notice)))
+                row = cur.fetchone()
+                if row is not None:
+                    card = row[0]
+    body = {"reason": "the outage affects this hall"}
+    if card is not None:
+        rd = client.get(f"/api/console/cards/{card}/notices")
+        if rd.status_code == 200:
+            for n in rd.json()["notices"]:
+                if n["notice_id"] == str(notice) and n.get("rendering_hash"):
+                    body["rendering_hash"] = n["rendering_hash"]
+                    break
+    r = client.post(f"/api/console/notices/{notice}/approve", json=body)
     if r.status_code != 200:
         raise AssertionError(r.text)
 

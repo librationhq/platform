@@ -199,6 +199,7 @@ class ConfessionApprovalPayload(unittest.TestCase):
                                  harm_correction=harm, state="draft",
                                  approval_id=None, base="triaged", protect="unknown")
         with (patch.object(compose, "assert_session_tenant"),
+              patch.object(compose, "_read_approver_roles", return_value=(True, set())),
               patch.object(compose, "_refuse_under_freeze"),
               patch.object(compose, "rendering_artifact", return_value={}),
               patch.object(compose, "artifact_hash", return_value="artifact-hash"),
