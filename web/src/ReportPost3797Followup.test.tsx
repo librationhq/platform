@@ -79,6 +79,7 @@ type LayoutMetrics = {
   askMarginTop: number
   bottomPadding: number
   initialScrollY?: number
+  mainWidthAtViewport?: (w: number) => number
 }
 
 // Simulates real browser vertical block layout (including CSS margin collapsing
@@ -258,9 +259,12 @@ function installLayoutSimulation(metrics: LayoutMetrics) {
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     clampScrollToDocument()
     const l = computeLayout()
-    const contentWidth = Math.min(viewportWidth - 40, 600)
+    const mainWidth = metrics.mainWidthAtViewport
+      ? metrics.mainWidthAtViewport(viewportWidth)
+      : Math.min(viewportWidth, 640)
+    const contentWidth = Math.max(200, mainWidth - 40)
     if (this.tagName === 'MAIN') {
-      return makeRect(metrics.headerHeight - scrollY, 0, Math.min(viewportWidth, 640), l.docHeight - metrics.headerHeight)
+      return makeRect(metrics.headerHeight - scrollY, 0, mainWidth, l.docHeight - metrics.headerHeight)
     }
     if (this.tagName === 'H1' && this.closest('main')) {
       return makeRect(l.h1Top - scrollY, 20, contentWidth, metrics.h1Height)
@@ -1205,7 +1209,7 @@ describe('Round 2 attacker + UI #3671 regressions ([P0], [P1-1], [P1-2], Case 4A
     expect(document.querySelector('[data-posture-layout-hold]')).toBeNull()
   })
 
-  it('[P1-2b] Viewport width/orientation resize and root font-size change clear stale postureLayoutHold, while pure height shrink keeps it', async () => {
+  it('[P1-2b] Continuous geometry preservation: height shrink keeps exact hold; orientation/font flip rescales smoothly with no cliff drop or stale 400px void', async () => {
     const posture = deferred()
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       if (String(input) === '/api/intake/safety-posture') return posture.promise
@@ -1240,26 +1244,57 @@ describe('Round 2 attacker + UI #3671 regressions ([P0], [P1-1], [P1-2], Case 4A
     await act(async () => {
       posture.resolve(response({ elevate_safety_line: false }))
     })
-    expect(document.querySelector('[data-posture-layout-hold]')).not.toBeNull()
+    const initialHold = parseFloat(
+      document.querySelector<HTMLElement>('[data-posture-layout-hold]')?.style.height ?? '0',
+    )
+    expect(initialHold).toBeGreaterThan(350)
 
-    // Pure virtual-keyboard height shrink (width & font-size unchanged) MUST NOT drop hold while typing!
+    // Pure virtual-keyboard height shrink (width & font-size unchanged) keeps exact holdPx!
     await act(async () => {
       layout.setViewport(320, 320)
     })
-    expect(document.querySelector('[data-posture-layout-hold]')).not.toBeNull()
+    const afterKbHold = parseFloat(
+      document.querySelector<HTMLElement>('[data-posture-layout-hold]')?.style.height ?? '0',
+    )
+    expect(afterKbHold).toBeCloseTo(initialHold, 2)
 
-    // Width / orientation flip (320 -> 1280) MUST clear stale hold!
+    // Orientation + font flip (320x568 20px -> 1280x750 16px) rescales smoothly down (<= 200px, NEVER cliff-drops to 0 and NEVER stays at ~400px void)!
     await act(async () => {
+      document.documentElement.style.fontSize = '16px'
       layout.setViewport(1280, 750)
+      await Promise.resolve()
     })
-    expect(document.querySelector('[data-posture-layout-hold]')).toBeNull()
+    const afterFlipEl = document.querySelector<HTMLElement>('[data-posture-layout-hold]')
+    expect(afterFlipEl).not.toBeNull()
+    const afterFlipHold = parseFloat(afterFlipEl?.style.height ?? '0')
+    expect(afterFlipHold).toBeGreaterThan(80)
+    expect(afterFlipHold).toBeLessThanOrEqual(200)
 
-    // Also verify root font-size change alone (20px -> 16px without resize event) clears stale hold!
+    // Font-size shrink alone (20px -> 16px at constant desktop width) rescales smoothly down proportionally!
     cleanup()
     const posture2 = deferred()
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       if (String(input) === '/api/intake/safety-posture') return posture2.promise
       return new Response(null, { status: 404 })
+    })
+    installLayoutSimulation({
+      viewportWidth: 1280,
+      viewportHeight: 750,
+      headerHeight: 88,
+      h1Height: 40,
+      h1MarginBottom: 21.44,
+      guidanceHeight: 190,
+      guidanceMarginTop: 24,
+      guidanceMarginBottom: 24,
+      labelHeight: 24,
+      labelMarginTop: 16,
+      textareaHeight: 146,
+      sendHeight: 46,
+      sendMarginTop: 16,
+      askHeight: 24,
+      askMarginTop: 16,
+      bottomPadding: 64,
+      initialScrollY: 0,
     })
     document.documentElement.style.fontSize = '20px'
     await at('/')
@@ -1269,13 +1304,161 @@ describe('Round 2 attacker + UI #3671 regressions ([P0], [P1-1], [P1-2], Case 4A
     await act(async () => {
       posture2.resolve(response({ elevate_safety_line: false }))
     })
-    expect(document.querySelector('[data-posture-layout-hold]')).not.toBeNull()
+    const holdAt20 = parseFloat(
+      document.querySelector<HTMLElement>('[data-posture-layout-hold]')?.style.height ?? '0',
+    )
+    expect(holdAt20).toBeGreaterThan(180)
 
     await act(async () => {
       document.documentElement.style.fontSize = '16px'
       await Promise.resolve()
     })
-    await waitFor(() => expect(document.querySelector('[data-posture-layout-hold]')).toBeNull())
+    await waitFor(() => {
+      const el = document.querySelector<HTMLElement>('[data-posture-layout-hold]')
+      expect(el).not.toBeNull()
+      const h = parseFloat(el?.style.height ?? '0')
+      expect(h).toBeGreaterThan(100)
+      expect(h).toBeLessThan(holdAt20 - 20)
+    })
+  })
+
+  it.each([
+    ['stepped 928 -> 929 -> 930 with Lamp selected', [929, 930], true],
+    ['direct 928 -> 930 caret-only', [930], false],
+  ] as const)(
+    'Round 3 (#3671): incidental desktop width resize (%s) keeps active form at 0.00px drift so Send never rises into #content',
+    async (_label, steps, selectLamp) => {
+      const posture = deferred()
+      let submits = 0
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+        const url = String(input)
+        if (url === '/api/intake/safety-posture') return posture.promise
+        if (url === '/api/reports' && init?.method === 'POST') {
+          submits += 1
+          return response(admitted({ card_id: REPORT_ID_A, report_id: REPORT_ID_A, receipt: RECEIPT_A }))
+        }
+        return new Response(null, { status: 404 })
+      })
+
+      const layout = installLayoutSimulation({
+        viewportWidth: 928,
+        viewportHeight: 720,
+        headerHeight: 88,
+        h1Height: 40,
+        h1MarginBottom: 21.44,
+        guidanceHeight: 144,
+        guidanceMarginTop: 24,
+        guidanceMarginBottom: 24,
+        labelHeight: 24,
+        labelMarginTop: 16,
+        textareaHeight: 146,
+        sendHeight: 46,
+        sendMarginTop: 16,
+        askHeight: 24,
+        askMarginTop: 16,
+        bottomPadding: 64,
+        initialScrollY: 0,
+      })
+
+      document.documentElement.style.fontSize = '16px'
+      await at('/')
+      const field = screen.getByLabelText<HTMLTextAreaElement>(reportLabel)
+      const sendBtn = screen.getByRole('button', { name: 'Send report' })
+      field.focus()
+      fireEvent.change(field, { target: { value: 'Hall\nWest\nLamp' } })
+      if (selectLamp) {
+        const start = field.value.indexOf('Lamp')
+        field.setSelectionRange(start, start + 4, 'backward')
+      } else {
+        field.setSelectionRange(field.value.length, field.value.length)
+      }
+
+      const beforeFieldTop = field.getBoundingClientRect().top
+      const beforeSendTop = sendBtn.getBoundingClientRect().top
+      const clickY = beforeFieldTop + 24
+
+      await act(async () => {
+        posture.resolve(response({ elevate_safety_line: false }))
+      })
+      expect(screen.queryByRole('region', { name: guidanceRegionName })).toBeNull()
+      const holdBefore = parseFloat(
+        document.querySelector<HTMLElement>('[data-posture-layout-hold]')?.style.height ?? '0',
+      )
+      expect(holdBefore).toBeGreaterThan(100)
+
+      for (const nextW of steps) {
+        await act(async () => {
+          layout.setViewport(nextW, 720)
+        })
+      }
+
+      expect(document.querySelector('[data-posture-layout-hold]')).not.toBeNull()
+      expect(field.getBoundingClientRect().top).toBeCloseTo(beforeFieldTop, 2)
+      expect(sendBtn.getBoundingClientRect().top).toBeCloseTo(beforeSendTop, 2)
+      expect(layout.hitTestAtY(clickY)).toBe('content')
+      expect(submits).toBe(0)
+    },
+  )
+
+  it('Round 3 (#3671): 639 -> 640 CSS media-query reflow adjusts spacer continuously without dropping to 0 or pulling Send into #content', async () => {
+    const posture = deferred()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/api/intake/safety-posture') return posture.promise
+      return new Response(null, { status: 404 })
+    })
+
+    const layout = installLayoutSimulation({
+      viewportWidth: 639,
+      viewportHeight: 720,
+      headerHeight: 88,
+      h1Height: 40,
+      h1MarginBottom: 21.44,
+      guidanceHeight: 152,
+      guidanceMarginTop: 24,
+      guidanceMarginBottom: 24,
+      labelHeight: 24,
+      labelMarginTop: 16,
+      textareaHeight: 146,
+      sendHeight: 46,
+      sendMarginTop: 16,
+      askHeight: 24,
+      askMarginTop: 16,
+      bottomPadding: 64,
+      initialScrollY: 0,
+      // Simulate a stylesheet @media (min-width: 640px) changing main container width
+      mainWidthAtViewport: (w) => (w >= 640 ? 620 : 580),
+    })
+
+    document.documentElement.style.fontSize = '16px'
+    await at('/')
+    const field = screen.getByLabelText<HTMLTextAreaElement>(reportLabel)
+    const sendBtn = screen.getByRole('button', { name: 'Send report' })
+    field.focus()
+    fireEvent.change(field, { target: { value: 'Hall\nWest\nLamp' } })
+
+    const beforeFieldTop = field.getBoundingClientRect().top
+    const clickY = beforeFieldTop + 24
+
+    await act(async () => {
+      posture.resolve(response({ elevate_safety_line: false }))
+    })
+    const hold639 = parseFloat(
+      document.querySelector<HTMLElement>('[data-posture-layout-hold]')?.style.height ?? '0',
+    )
+    expect(hold639).toBeGreaterThan(100)
+
+    await act(async () => {
+      layout.setViewport(640, 720)
+    })
+
+    const holdEl640 = document.querySelector<HTMLElement>('[data-posture-layout-hold]')
+    expect(holdEl640).not.toBeNull()
+    const hold640 = parseFloat(holdEl640?.style.height ?? '0')
+    // Smoothly scaled (~580/620), NEVER cliff-dropped to 0!
+    expect(hold640).toBeGreaterThan(hold639 * 0.85)
+    expect(hold640).toBeLessThanOrEqual(hold639)
+    expect(layout.hitTestAtY(clickY)).toBe('content')
+    expect(sendBtn.getBoundingClientRect().top).toBeGreaterThan(clickY + 80)
   })
 
   it('[P1-2c] Transient scroll down and return to scrollY=0 with no focus/text/selection/hover does not latch a spacer', async () => {

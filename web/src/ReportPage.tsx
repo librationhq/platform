@@ -268,12 +268,32 @@ function keepFocusedInViewport(main: HTMLElement | null) {
 // fast initial posture replies still settle with zero reserved height.
 const POSTURE_EXPOSURE_MS = 150
 
-function readRootFontSize(): string | null {
+function readRootFontPx(): number | null {
   if (typeof window === 'undefined' || typeof document === 'undefined') return null
+  const inlinePx = parseFloat(document.documentElement.style.fontSize)
   try {
-    return window.getComputedStyle(document.documentElement).fontSize || document.documentElement.style.fontSize || null
+    const computedPx = parseFloat(window.getComputedStyle(document.documentElement).fontSize)
+    if (Number.isFinite(computedPx) && computedPx > 0) return computedPx
   } catch {
-    return document.documentElement.style.fontSize || null
+    // Fall back to inline style when computed style is unavailable.
+  }
+  return Number.isFinite(inlinePx) && inlinePx > 0 ? inlinePx : null
+}
+
+function readContentWidth(el: HTMLElement | null): number {
+  if (!el) return 0
+  const rect = el.getBoundingClientRect()
+  if (rect.width <= 0) return 0
+  try {
+    const style = window.getComputedStyle(el)
+    const padL = parseFloat(style.paddingLeft) || 0
+    const padR = parseFloat(style.paddingRight) || 0
+    const borderL = parseFloat(style.borderLeftWidth) || 0
+    const borderR = parseFloat(style.borderRightWidth) || 0
+    const inner = rect.width - padL - padR - borderL - borderR
+    return inner > 0 ? inner : rect.width
+  } catch {
+    return rect.width
   }
 }
 
@@ -379,10 +399,10 @@ function measurePostureLayoutHold(
 
 type PostureLayoutHold = {
   px: number
+  initialPx: number
   location: 'form' | 'status'
-  width: number
-  rootFontSize: string | null
-  mainWidth: number
+  initialContentWidth: number
+  initialFontPx: number | null
 }
 
 export function ReportPage() {
@@ -501,6 +521,8 @@ export function ReportPage() {
   const [elevateSafetyLine, setElevateSafetyLine] = useState(true)
   const [guidanceFocused, setGuidanceFocused] = useState(false)
   const [postureLayoutHold, setPostureLayoutHold] = useState<PostureLayoutHold | null>(null)
+  const postureLayoutHoldRef = useRef<PostureLayoutHold | null>(null)
+  postureLayoutHoldRef.current = postureLayoutHold
   const elevateSafetyLineRef = useRef(true)
   const guidanceFocusedRef = useRef(false)
   const completedGuidanceRef = useRef(false)
@@ -521,6 +543,7 @@ export function ReportPage() {
 
   const clearPostureLayoutHold = () => {
     pendingLayoutAnchorRef.current = null
+    postureLayoutHoldRef.current = null
     setPostureLayoutHold(null)
   }
 
@@ -556,13 +579,6 @@ export function ReportPage() {
       }
       if (hasActiveTextSelection(doc)) return true
     }
-    if (main) {
-      try {
-        if (main.matches(':hover')) return true
-      } catch {
-        // Ignore selector errors in minimal DOM engines.
-      }
-    }
     if (typeof window !== 'undefined' && window.scrollY > 0) {
       return true
     }
@@ -588,10 +604,10 @@ export function ReportPage() {
     }
     setPostureLayoutHold({
       px: measured.holdPx,
+      initialPx: measured.holdPx,
       location,
-      width: typeof window !== 'undefined' ? window.innerWidth : 0,
-      rootFontSize: readRootFontSize(),
-      mainWidth: mainRef.current?.getBoundingClientRect().width ?? 0,
+      initialContentWidth: readContentWidth(mainRef.current),
+      initialFontPx: readRootFontPx(),
     })
   }
 
@@ -1008,31 +1024,43 @@ export function ReportPage() {
     }
   }, [showGuidance, completedGuidance])
 
+  const hasPostureLayoutHold = postureLayoutHold !== null
   useEffect(() => {
-    if (!postureLayoutHold || typeof window === 'undefined') return
-    const checkGeometry = () => {
-      const currentWidth = window.innerWidth
-      const currentFontSize = readRootFontSize()
-      const currentMainWidth = mainRef.current?.getBoundingClientRect().width ?? 0
-      const widthChanged = Math.abs(currentWidth - postureLayoutHold.width) > 1
-      const fontChanged =
-        postureLayoutHold.rootFontSize !== null &&
-        currentFontSize !== null &&
-        currentFontSize !== postureLayoutHold.rootFontSize
-      const mainWidthChanged =
-        postureLayoutHold.mainWidth > 0 &&
-        currentMainWidth > 0 &&
-        Math.abs(currentMainWidth - postureLayoutHold.mainWidth) > 1
-      if (widthChanged || fontChanged || mainWidthChanged) {
-        clearPostureLayoutHold()
+    if (!hasPostureLayoutHold || typeof window === 'undefined') return
+    const rescaleGeometry = () => {
+      const hold = postureLayoutHoldRef.current
+      if (!hold) return
+      const currentContentWidth = readContentWidth(mainRef.current)
+      const currentFontPx = readRootFontPx()
+      let scale = 1
+      if (hold.initialContentWidth > 0 && currentContentWidth > 0) {
+        scale *= hold.initialContentWidth / currentContentWidth
+      }
+      if (
+        hold.initialFontPx !== null &&
+        hold.initialFontPx > 0 &&
+        currentFontPx !== null &&
+        currentFontPx > 0
+      ) {
+        const fontRatio = currentFontPx / hold.initialFontPx
+        scale *= fontRatio * fontRatio
+      }
+      const nextPx = Math.min(
+        hold.initialPx,
+        Math.max(0, Math.round(hold.initialPx * scale * 64) / 64),
+      )
+      if (Math.abs(nextPx - hold.px) > 0.25) {
+        setPostureLayoutHold((prev) =>
+          prev && prev.location === hold.location ? { ...prev, px: nextPx } : prev,
+        )
       }
     }
-    window.addEventListener('resize', checkGeometry)
-    window.addEventListener('orientationchange', checkGeometry)
-    window.visualViewport?.addEventListener('resize', checkGeometry)
+    window.addEventListener('resize', rescaleGeometry)
+    window.addEventListener('orientationchange', rescaleGeometry)
+    window.visualViewport?.addEventListener('resize', rescaleGeometry)
     let mutationObserver: MutationObserver | null = null
     if (typeof MutationObserver !== 'undefined' && document.documentElement) {
-      mutationObserver = new MutationObserver(checkGeometry)
+      mutationObserver = new MutationObserver(rescaleGeometry)
       mutationObserver.observe(document.documentElement, {
         attributes: true,
         attributeFilter: ['style', 'class'],
@@ -1040,17 +1068,17 @@ export function ReportPage() {
     }
     let resizeObserver: ResizeObserver | null = null
     if (typeof ResizeObserver !== 'undefined' && mainRef.current) {
-      resizeObserver = new ResizeObserver(checkGeometry)
+      resizeObserver = new ResizeObserver(rescaleGeometry)
       resizeObserver.observe(mainRef.current)
     }
     return () => {
-      window.removeEventListener('resize', checkGeometry)
-      window.removeEventListener('orientationchange', checkGeometry)
-      window.visualViewport?.removeEventListener('resize', checkGeometry)
+      window.removeEventListener('resize', rescaleGeometry)
+      window.removeEventListener('orientationchange', rescaleGeometry)
+      window.visualViewport?.removeEventListener('resize', rescaleGeometry)
       mutationObserver?.disconnect()
       resizeObserver?.disconnect()
     }
-  }, [postureLayoutHold])
+  }, [hasPostureLayoutHold])
 
   useLayoutEffect(() => {
     const anchor = pendingLayoutAnchorRef.current
@@ -1083,7 +1111,9 @@ export function ReportPage() {
       anchor.calibrated = true
       if (Math.abs(nextHold - postureLayoutHold.px) > 0.25) {
         setPostureLayoutHold((prev) =>
-          prev && prev.location === anchor.location ? { ...prev, px: nextHold } : prev,
+          prev && prev.location === anchor.location
+            ? { ...prev, px: nextHold, initialPx: nextHold }
+            : prev,
         )
         return
       }
