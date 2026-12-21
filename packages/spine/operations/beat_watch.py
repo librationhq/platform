@@ -75,6 +75,8 @@ try:
     import _signal as _c_signal
 except ImportError:  # pragma: no cover
     _c_signal = None
+_STDLIB_SIGNAL = signal.signal
+_STDLIB_PTHREAD_SIGMASK = getattr(signal, 'pthread_sigmask', None)
 import sqlite3
 import stat
 import sys
@@ -428,116 +430,232 @@ def _defer_sigint():
     if not to_capture and not (to_block and hasattr(signal, 'pthread_sigmask')):
         yield
         return
-    deferred = []
 
-    def _capture(signum, frame):
-        deferred.append((signum, frame))
+    # Pre-unpack the at-most-2 captured signals in reverse restore order
+    # (SIGTERM before SIGINT) so setup, cleanup, outer C safety nets, and
+    # deferred replay stay strictly straight-line (zero JUMP_BACKWARD loops).
+    rev_capture = tuple(reversed(to_capture))
+    n_cap = len(rev_capture)
+    cap0 = rev_capture[0] if n_cap >= 1 else None
+    cap1 = rev_capture[1] if n_cap >= 2 else None
+    c_cap0 = int(cap0) if cap0 is not None else 0
+    c_cap1 = int(cap1) if cap1 is not None else 0
+    prev0 = previous[cap0] if cap0 is not None else None
+    prev1 = previous[cap1] if cap1 is not None else None
+
+    # C-builtin capture handler: dict.setdefault has no Python RESUME 0
+    # checkpoint (cannot be preempted by SIGUSR1 after dequeue) and keeps
+    # first arrival order while deduplicating repeated signals in C.
+    deferred = {}
+    _capture = deferred.setdefault
 
     has_sigmask = bool(to_block and hasattr(signal, 'pthread_sigmask'))
-    before_mask = signal.pthread_sigmask(signal.SIG_BLOCK, set()) if has_sigmask else set()
-    to_unblock = (to_block - before_mask) if has_sigmask else set()
-    c_to_unblock = {int(s) for s in to_unblock}
     c_pthread_sigmask = getattr(_c_signal, 'pthread_sigmask', None) if has_sigmask else None
+    c_sig_block = getattr(_c_signal, 'SIG_BLOCK', None) if c_pthread_sigmask is not None else None
+    c_sig_unblock = getattr(_c_signal, 'SIG_UNBLOCK', None) if c_pthread_sigmask is not None else None
+    c_getsignal = getattr(_c_signal, 'getsignal', None) if _c_signal is not None else None
+    c_signal_fn = getattr(_c_signal, 'signal', None) if _c_signal is not None else None
+    c_pthread_kill = getattr(_c_signal, 'pthread_kill', None) if _c_signal is not None else None
+    main_tid = threading.get_ident()
+
+    use_c_sigmask = bool(
+        c_pthread_sigmask is not None and signal.pthread_sigmask is _STDLIB_PTHREAD_SIGMASK
+    )
+    use_c_signal = bool(
+        c_signal_fn is not None and c_getsignal is not None and signal.signal is _STDLIB_SIGNAL
+    )
+    c_to_block = {int(s) for s in to_block}
+    to_unblock = set()
+    c_to_unblock = set()
+    sig_blocked = False
+    # Pre-block snapshot: used ONLY as the setup-abort fallback if SIG_BLOCK
+    # itself raises inside PyErr_CheckSignals() after blocking in the kernel.
+    # Whenever SIG_BLOCK returns normally, to_unblock/c_to_unblock are
+    # overwritten from SIG_BLOCK's atomic kernel return value (closes F3a).
+    if has_sigmask:
+        if use_c_sigmask:
+            _fallback_c_before = c_pthread_sigmask(c_sig_block, set())
+            c_to_unblock = c_to_block - _fallback_c_before
+            to_unblock = set()
+            if signal.SIGINT in to_block and int(signal.SIGINT) in c_to_unblock:
+                to_unblock.add(signal.SIGINT)
+            if signal.SIGTERM in to_block and int(signal.SIGTERM) in c_to_unblock:
+                to_unblock.add(signal.SIGTERM)
+        else:
+            _fallback_before = signal.pthread_sigmask(signal.SIG_BLOCK, set())
+            to_unblock = to_block - _fallback_before
+            c_to_unblock = set()
+            if signal.SIGINT in to_unblock:
+                c_to_unblock.add(int(signal.SIGINT))
+            if signal.SIGTERM in to_unblock:
+                c_to_unblock.add(int(signal.SIGTERM))
+
     installed = []
     unblocked = False
 
     def _cleanup():
         nonlocal unblocked
-        if _c_signal is not None:
-            active = [sig for sig in to_capture if _c_signal.getsignal(int(sig)) is _capture]
+        if c_getsignal is not None:
+            a0 = (cap0 is not None and c_getsignal(c_cap0) is _capture)
+            a1 = (cap1 is not None and c_getsignal(c_cap1) is _capture)
         else:
-            active = list(installed)
-        drain_set = to_unblock & set(active)
-        c_drain_set = {int(s) for s in drain_set}
+            a0 = (cap0 is not None and cap0 in installed)
+            a1 = (cap1 is not None and cap1 in installed)
+
+        drain_set = set()
+        c_drain_set = set()
+        if a0 and cap0 in to_unblock:
+            drain_set.add(cap0)
+            c_drain_set.add(c_cap0)
+        if a1 and cap1 in to_unblock:
+            drain_set.add(cap1)
+            c_drain_set.add(c_cap1)
+
         try:
-            if drain_set:
-                signal.pthread_sigmask(signal.SIG_UNBLOCK, drain_set)
-                try:
-                    signal.pthread_sigmask(signal.SIG_BLOCK, drain_set)
-                except BaseException:
-                    if c_pthread_sigmask is not None:
-                        c_pthread_sigmask(_c_signal.SIG_BLOCK, c_drain_set)
-                    raise
-        finally:
-            sigs = list(reversed(active))
-            try:
-                if len(sigs) == 1:
-                    s0 = sigs[0]
+            if c_drain_set:
+                if use_c_sigmask:
                     try:
-                        signal.signal(s0, previous[s0])
-                    except BaseException:
-                        if _c_signal is not None and _c_signal.getsignal(int(s0)) is _capture:
-                            _c_signal.signal(int(s0), previous[s0])
-                        raise
-                elif len(sigs) == 2:
-                    s0, s1 = sigs[0], sigs[1]
+                        c_pthread_sigmask(c_sig_unblock, c_drain_set)
+                    finally:
+                        c_pthread_sigmask(c_sig_block, c_drain_set)
+                else:
+                    try:
+                        signal.pthread_sigmask(signal.SIG_UNBLOCK, drain_set)
+                    finally:
+                        try:
+                            signal.pthread_sigmask(signal.SIG_BLOCK, drain_set)
+                        except BaseException:
+                            if c_pthread_sigmask is not None:
+                                c_pthread_sigmask(c_sig_block, c_drain_set)
+                            raise
+        finally:
+            try:
+                if a0 and a1:
                     try:
                         try:
-                            signal.signal(s0, previous[s0])
+                            signal.signal(cap0, prev0)
                         except BaseException:
-                            if _c_signal is not None and _c_signal.getsignal(int(s0)) is _capture:
-                                _c_signal.signal(int(s0), previous[s0])
+                            if c_signal_fn is not None and c_getsignal(c_cap0) is _capture:
+                                c_signal_fn(c_cap0, prev0)
                             raise
                     finally:
                         try:
-                            signal.signal(s1, previous[s1])
+                            signal.signal(cap1, prev1)
                         except BaseException:
-                            if _c_signal is not None and _c_signal.getsignal(int(s1)) is _capture:
-                                _c_signal.signal(int(s1), previous[s1])
+                            if c_signal_fn is not None and c_getsignal(c_cap1) is _capture:
+                                c_signal_fn(c_cap1, prev1)
                             raise
-            finally:
-                if to_unblock:
+                elif a0:
                     try:
-                        signal.pthread_sigmask(signal.SIG_UNBLOCK, to_unblock)
-                        unblocked = True
+                        signal.signal(cap0, prev0)
                     except BaseException:
-                        if c_pthread_sigmask is not None:
-                            c_pthread_sigmask(_c_signal.SIG_UNBLOCK, c_to_unblock)
+                        if c_signal_fn is not None and c_getsignal(c_cap0) is _capture:
+                            c_signal_fn(c_cap0, prev0)
+                        raise
+                elif a1:
+                    try:
+                        signal.signal(cap1, prev1)
+                    except BaseException:
+                        if c_signal_fn is not None and c_getsignal(c_cap1) is _capture:
+                            c_signal_fn(c_cap1, prev1)
+                        raise
+            finally:
+                if c_to_unblock and not unblocked:
+                    if use_c_sigmask:
+                        try:
+                            c_pthread_sigmask(c_sig_unblock, c_to_unblock)
                             unblocked = True
-                        else:
+                        except BaseException:
+                            if not (c_to_unblock <= c_pthread_sigmask(c_sig_block, set())):
+                                unblocked = True
+                            raise
+                    else:
+                        try:
                             signal.pthread_sigmask(signal.SIG_UNBLOCK, to_unblock)
                             unblocked = True
-                        raise
-
-    def _replay_deferred(items):
-        if not items:
-            return
-        (signum, frame), *rest = items
-        try:
-            previous[signum](signum, frame)
-        finally:
-            _replay_deferred(rest)
-
-    def _flush_deferred():
-        if not deferred:
-            return
-        seen = set()
-        unique_deferred = []
-        for signum, frame in deferred:
-            if signum not in seen:
-                seen.add(signum)
-                unique_deferred.append((signum, frame))
-        deferred.clear()
-        _replay_deferred(unique_deferred)
+                        except BaseException:
+                            if c_pthread_sigmask is not None:
+                                if not (c_to_unblock <= c_pthread_sigmask(c_sig_block, set())):
+                                    unblocked = True
+                                else:
+                                    c_pthread_sigmask(c_sig_unblock, c_to_unblock)
+                                    unblocked = True
+                            else:
+                                signal.pthread_sigmask(signal.SIG_UNBLOCK, to_unblock)
+                                unblocked = True
+                            raise
 
     try:
         if has_sigmask:
-            signal.pthread_sigmask(signal.SIG_BLOCK, to_block)
-        for sig in to_capture:
-            signal.signal(sig, _capture)
-            installed.append(sig)
+            if use_c_sigmask:
+                prev_c_mask = c_pthread_sigmask(c_sig_block, c_to_block)
+                sig_blocked = True
+                c_to_unblock = c_to_block - prev_c_mask
+                to_unblock = set()
+                if signal.SIGINT in to_block and int(signal.SIGINT) in c_to_unblock:
+                    to_unblock.add(signal.SIGINT)
+                if signal.SIGTERM in to_block and int(signal.SIGTERM) in c_to_unblock:
+                    to_unblock.add(signal.SIGTERM)
+            else:
+                prev_mask = signal.pthread_sigmask(signal.SIG_BLOCK, to_block)
+                sig_blocked = True
+                to_unblock = to_block - prev_mask
+                c_to_unblock = set()
+                if signal.SIGINT in to_unblock:
+                    c_to_unblock.add(int(signal.SIGINT))
+                if signal.SIGTERM in to_unblock:
+                    c_to_unblock.add(int(signal.SIGTERM))
+        if n_cap == 1:
+            signal.signal(cap0, _capture)
+            installed.append(cap0)
+        elif n_cap == 2:
+            signal.signal(cap1, _capture)
+            installed.append(cap1)
+            signal.signal(cap0, _capture)
+            installed.append(cap0)
     except BaseException:
+        if has_sigmask and not sig_blocked and c_pthread_sigmask is not None:
+            if not (c_to_block <= c_pthread_sigmask(c_sig_block, set())):
+                c_to_unblock = set()
+                to_unblock = set()
         try:
             _cleanup()
         finally:
-            if _c_signal is not None:
-                for _s in reversed(to_capture):
-                    if _c_signal.getsignal(int(_s)) is _capture:
-                        _c_signal.signal(int(_s), previous[_s])
-                if c_pthread_sigmask is not None and c_to_unblock and not unblocked:
-                    c_pthread_sigmask(_c_signal.SIG_UNBLOCK, c_to_unblock)
-                    unblocked = True
-            _flush_deferred()
+            try:
+                if c_signal_fn is not None:
+                    try:
+                        if cap0 is not None and c_getsignal(c_cap0) is _capture:
+                            c_signal_fn(c_cap0, prev0)
+                    finally:
+                        if cap1 is not None and c_getsignal(c_cap1) is _capture:
+                            c_signal_fn(c_cap1, prev1)
+            finally:
+                try:
+                    if c_pthread_sigmask is not None and c_to_unblock and not unblocked:
+                        try:
+                            c_pthread_sigmask(c_sig_unblock, c_to_unblock)
+                            unblocked = True
+                        except BaseException:
+                            if not (c_to_unblock <= c_pthread_sigmask(c_sig_block, set())):
+                                unblocked = True
+                            raise
+                finally:
+                    if deferred:
+                        _k0 = next(iter(deferred))
+                        _f0 = deferred.pop(_k0)
+                        try:
+                            if c_pthread_kill is not None and use_c_sigmask and use_c_signal:
+                                c_pthread_kill(main_tid, int(_k0))
+                            else:
+                                previous[_k0](_k0, _f0)
+                        finally:
+                            if deferred:
+                                _k1 = next(iter(deferred))
+                                _f1 = deferred.pop(_k1)
+                                if c_pthread_kill is not None and use_c_sigmask and use_c_signal:
+                                    c_pthread_kill(main_tid, int(_k1))
+                                else:
+                                    previous[_k1](_k1, _f1)
         raise
     try:
         yield
@@ -545,14 +663,41 @@ def _defer_sigint():
         try:
             _cleanup()
         finally:
-            if _c_signal is not None:
-                for _s in reversed(to_capture):
-                    if _c_signal.getsignal(int(_s)) is _capture:
-                        _c_signal.signal(int(_s), previous[_s])
-                if c_pthread_sigmask is not None and c_to_unblock and not unblocked:
-                    c_pthread_sigmask(_c_signal.SIG_UNBLOCK, c_to_unblock)
-                    unblocked = True
-            _flush_deferred()
+            try:
+                if c_signal_fn is not None:
+                    try:
+                        if cap0 is not None and c_getsignal(c_cap0) is _capture:
+                            c_signal_fn(c_cap0, prev0)
+                    finally:
+                        if cap1 is not None and c_getsignal(c_cap1) is _capture:
+                            c_signal_fn(c_cap1, prev1)
+            finally:
+                try:
+                    if c_pthread_sigmask is not None and c_to_unblock and not unblocked:
+                        try:
+                            c_pthread_sigmask(c_sig_unblock, c_to_unblock)
+                            unblocked = True
+                        except BaseException:
+                            if not (c_to_unblock <= c_pthread_sigmask(c_sig_block, set())):
+                                unblocked = True
+                            raise
+                finally:
+                    if deferred:
+                        _k0 = next(iter(deferred))
+                        _f0 = deferred.pop(_k0)
+                        try:
+                            if c_pthread_kill is not None and use_c_sigmask and use_c_signal:
+                                c_pthread_kill(main_tid, int(_k0))
+                            else:
+                                previous[_k0](_k0, _f0)
+                        finally:
+                            if deferred:
+                                _k1 = next(iter(deferred))
+                                _f1 = deferred.pop(_k1)
+                                if c_pthread_kill is not None and use_c_sigmask and use_c_signal:
+                                    c_pthread_kill(main_tid, int(_k1))
+                                else:
+                                    previous[_k1](_k1, _f1)
 
 
 class Journal:
