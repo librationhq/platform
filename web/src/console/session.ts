@@ -864,21 +864,32 @@ const NOBODY = () => () => {}
 /** `[acted, markActed]` for a panel scope (`holds:<cardId>`, `send-posture`,
  *  etc.). Inside `<SeatMemoryScope>` the epoch lives in seat memory so a
  *  remounted panel re-reads when an unmounted mount's in-flight act settles
- *  200 OK; standalone renders fall back to component state. Uses
- *  `useSyncExternalStore` so seat/store switches read the new store's epoch
- *  synchronously on render 1 without firing a stale extra GET. */
+ *  200 OK; standalone renders fall back to component state. Adjusts state
+ *  synchronously during render on `store`/`scope` changes (matching `useDraft`)
+ *  so seat/store switches read the new store's epoch on render 1 without
+ *  firing a stale extra GET, while keeping standard `useState` updates so
+ *  `useEffect` re-reads flush cleanly under fake timers. */
 export function useActed(scope: string): [number, () => void] {
   const store = useContext(Drafts)
-  const [own, setOwn] = useState(0)
-  const shared = useSyncExternalStore(
-    store ? store.subscribe : NOBODY,
-    () => (store ? store.acted(scope) : 0),
-  )
+  const [epoch, setEpoch] = useState(() => (store ? store.acted(scope) : 0))
+  const [boundStore, setBoundStore] = useState(store)
+  const [boundScope, setBoundScope] = useState(scope)
+  if (boundStore !== store || boundScope !== scope) {
+    setBoundStore(store)
+    setBoundScope(scope)
+    setEpoch(store ? store.acted(scope) : 0)
+  }
+  useEffect(() => {
+    if (!store) return
+    const follow = () => setEpoch(store.acted(scope))
+    follow()
+    return store.subscribe(follow)
+  }, [store, scope])
   const bump = useCallback(() => {
     if (store) store.markActed(scope)
-    else setOwn((n) => n + 1)
+    else setEpoch((n) => n + 1)
   }, [store, scope])
-  return [store ? shared : own, bump]
+  return [epoch, bump]
 }
 
 /** `[refused, setRefused]` for the act posted to `route`. Inside
