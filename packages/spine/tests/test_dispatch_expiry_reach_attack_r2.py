@@ -724,24 +724,16 @@ class DispatchExpiryAttackR2(unittest.TestCase):
 
 
     # ── (2) a signed audience the record cannot read ─────────────────────
-    @unittest.expectedFailure
     def test_an_unreadable_signed_audience_is_not_closed_over_with_nobody_tasked_and_nobody_told(
             self):
-        """When the clock ends a dispatch whose signed audience the record
-        cannot read, design A serves the slot at the end, the last-inch
-        sweep opens no task (it counts `signed_audience_unreadable` in the
-        beat's own return and in one log line only), no signed-in console
-        read names the notice, and a named human can close the card. Every
-        signed person is then carried by nobody and no operator is told.
-        Built by rows, because no product writer seals an unreadable
-        pointer: the condition is a record this repository did not write,
-        which is why this is OPEN and not blocking.
-        EXPECTED_FAILURE: #844, a clock-ended dispatch whose signed audience cannot be read is named to a signed-in operator (a person-grain or notice-grain row on the console) or holds its card, so nobody is closed over unseen
-        EXPECTED_FAILURE_PATH: packages/spine/notify/lifecycle.py
-        EXPECTED_FAILURE_PATH: packages/spine/notify/restore_reach.py
-        EXPECTED_FAILURE_PATH: packages/spine/console/holds.py
-        EXPECTED_FAILURE_PATH: packages/spine/console/escalation_read.py
-        """
+        """CURED (#844): when the clock ends a dispatch whose signed audience
+        the record cannot read, design A still serves the slot and the
+        last-inch sweep still counts `unreadable_notices` without inventing
+        person-grain tasks, while `/api/console/cards/{card}/holds` names the
+        notice under `unreadable_audience_holds` and `route/apply.py` refuses
+        terminal closure (`/not-campus` returns 409) under the card lock so no
+        signed person is closed over unseen. Built by rows, because no product
+        writer seals an unreadable pointer."""
         node, tag = self._hall()
         signed = f"{tag}-signed"
         self._member(node, signed, sms="+12015550164")

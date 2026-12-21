@@ -113,6 +113,9 @@ from packages.spine.notify.correction import (
     correction_holds,
 )
 from packages.spine.notify.lifecycle import REST_HOLDS, rest_holds
+from packages.spine.notify.restore_reach import (
+    evaluate_dispatch_expired_unreadable_holds,
+)
 from packages.spine.reasons import require_canonical_uuid
 from packages.spine.ride_back import holds_rows
 from packages.spine.route.apply import waiting_alarm_holds
@@ -127,6 +130,11 @@ from packages.spine.triage.release import (
 #: hand-copied list is how a widened axis quietly stops being read.
 _LIVE_OVERLAYS = sorted(o.value for o in OVERLAY_LIVE)
 _IN_FLIGHT = sorted(n.value for n in NOTICE_IN_FLIGHT)
+#: Notice states read atomically by `_IN_FLIGHT_SQL` / `_HOLDS_INTRANS_CTE`:
+#: in-flight states PLUS `dispatch_expired` (#844) so a clock-ended dispatch
+#: whose signed audience cannot be read is surfaced alongside live holds with
+#: zero extra SQL on ordinary cards.
+_NOTICE_HOLD_STATES = sorted((*_IN_FLIGHT, "dispatch_expired"))
 
 
 class AudienceHold(BaseModel):
@@ -270,6 +278,26 @@ class AggregateCapHoldRow(BaseModel):
     window_seconds: int | None = None
 
 
+class UnreadableAudienceHold(BaseModel):
+    """One clock-ended dispatch (`dispatch_expired`) whose signed audience or
+    need trace the record cannot read (#844).
+
+    Design A serves the audience slot at the end, and the last-inch sweep
+    cannot open person-grain `restore_reach_tasks` when the signed audience
+    cannot be read. Naming the notice here — and refusing terminal transitions
+    under the card lock in `route/apply.py` — ensures no signed person is
+    closed over unseen. Ids, slot index, and bounded machine words only —
+    never a recipient identity or raw artifact payload.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    notice_id: str
+    audience_idx: int
+    state: str
+    reason: str
+
+
 class CardHolds(BaseModel):
     """One card's four clauses, as facts — plus harm-correction and HR-2 reach
     holds (a fifth list, populated via `correction_holds` for
@@ -364,6 +392,12 @@ class CardHolds(BaseModel):
     #: rolling-window aggregate-cap hold (`aggregate_cap_hold.held = true` on
     #: `spine.outbox`, not cleared by a lawful two-human approval).
     aggregate_cap_holds: list[AggregateCapHoldRow] = Field(default_factory=list)
+    #: #844: clock-ended dispatches (`dispatch_expired`) whose signed audience
+    #: or need trace cannot be read. Named here and enforced under card lock in
+    #: `route/apply.py` so nobody is closed over unseen.
+    unreadable_audience_holds: list[UnreadableAudienceHold] = Field(
+        default_factory=list
+    )
 
 
 # Single atomic query for in-flight notices and any active Gate-6 aggregate-cap
@@ -612,6 +646,7 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
                 raise LookupError("card_not_found") from None
             in_flight: list[NoticeHold] = []
             cap_holds: list[AggregateCapHoldRow] = []
+            expired_notices: list[tuple[object, object, object]] = []
             if single_tx_snapshot:
                 cur.execute(
                     "SELECT overlay, base FROM spine.cards "
@@ -627,11 +662,14 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
                             for i, s in cur.fetchall()]
                 cur.execute(
                     _IN_FLIGHT_SQL,
-                    {"t": tenant_id, "c": wanted, "states": _IN_FLIGHT},
+                    {"t": tenant_id, "c": wanted, "states": _NOTICE_HOLD_STATES},
                 )
                 for (nid, aud_idx, nstate, approver_ref, artifact,
                      verified_harm_correction, raw_hold, outbox_state,
                      queued_count) in cur.fetchall():
+                    if nstate == "dispatch_expired":
+                        expired_notices.append((nid, aud_idx, artifact))
+                        continue
                     _project_in_flight_row(
                         nid=nid,
                         aud_idx=aud_idx,
@@ -670,7 +708,7 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
             else:
                 cur.execute(
                     _HOLDS_INTRANS_CTE,
-                    {"t": tenant_id, "c": wanted, "states": _IN_FLIGHT},
+                    {"t": tenant_id, "c": wanted, "states": _NOTICE_HOLD_STATES},
                 )
                 snap = cur.fetchone()
                 if snap is None:
@@ -683,6 +721,13 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
                     for row in (unserved_json or ())
                 ]
                 for row in (in_flight_json or ()):
+                    if row["state"] == "dispatch_expired":
+                        expired_notices.append((
+                            row["notice_id"],
+                            row["audience_idx"],
+                            row.get("artifact"),
+                        ))
+                        continue
                     _project_in_flight_row(
                         nid=row["notice_id"],
                         aud_idx=row["audience_idx"],
@@ -705,6 +750,19 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
                     for row in (open_tasks_json or ())
                 ]
                 attempt_count = int(raw_attempt_count)
+            unreadable_holds = (
+                [
+                    UnreadableAudienceHold(**h)
+                    for h in evaluate_dispatch_expired_unreadable_holds(
+                        cur,
+                        tenant_id=tenant_id,
+                        card_id=wanted,
+                        expired_notices=expired_notices,
+                    )
+                ]
+                if expired_notices
+                else []
+            )
             waits = [RestHold(**w) for w in rest_holds(
                 cur, tenant_id=tenant_id, card_id=wanted)]
             asks = [RideBackHold(**a) for a in holds_rows(cur, tenant_id,
@@ -732,4 +790,5 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
                      unrendered_web=web is not None,
                      attempt_count=attempt_count,
                      alarm_waiting=alarm_waiting,
-                     aggregate_cap_holds=cap_holds)
+                     aggregate_cap_holds=cap_holds,
+                     unreadable_audience_holds=unreadable_holds)

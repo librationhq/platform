@@ -178,6 +178,15 @@ export type AggregateCapHoldRow = {
   combined_count: number | null
   window_seconds: number | null
 }
+/** Issue 844: a clock-ended dispatch (`dispatch_expired`) whose signed
+ *  audience or need trace the record cannot read. Ids, slot index, and bounded
+ *  machine words only — never a recipient identity or raw artifact payload. */
+export type UnreadableAudienceHold = {
+  notice_id: string
+  audience_idx: number
+  state: string
+  reason: string
+}
 export type CardHolds = {
   card_id: string
   overlay: string
@@ -227,6 +236,10 @@ export type CardHolds = {
   // aggregate send cap (`holds.py`'s default is `[]`). Optional so fixtures
   // predating it still type.
   aggregate_cap_holds?: AggregateCapHoldRow[]
+  // issue 844: clock-ended dispatches (`dispatch_expired`) whose signed
+  // audience or need trace cannot be read (`holds.py`'s default is `[]`).
+  // Optional so fixtures predating it still type.
+  unreadable_audience_holds?: UnreadableAudienceHold[]
 }
 
 /** WHO IS AT THE SEAT — the server's own answer, passed down from the
@@ -368,6 +381,14 @@ function isAggregateCapHoldRow(v: unknown): v is AggregateCapHoldRow {
     && isOptionalNullableNonNegativeSafeInt(v.window_seconds)
 }
 
+function isUnreadableAudienceHold(v: unknown): v is UnreadableAudienceHold {
+  if (!isRecord(v)) return false
+  return isNonEmptyString(v.notice_id)
+    && isNonNegativeSafeInt(v.audience_idx)
+    && isNonEmptyString(v.state)
+    && isNonEmptyString(v.reason)
+}
+
 function isValidCardHolds(got: unknown): got is CardHolds {
   if (!isRecord(got)) return false
   return isNonEmptyString(got.card_id)
@@ -390,6 +411,9 @@ function isValidCardHolds(got: unknown): got is CardHolds {
     && (got.aggregate_cap_holds === undefined
       || (Array.isArray(got.aggregate_cap_holds)
         && got.aggregate_cap_holds.every(isAggregateCapHoldRow)))
+    && (got.unreadable_audience_holds === undefined
+      || (Array.isArray(got.unreadable_audience_holds)
+        && got.unreadable_audience_holds.every(isUnreadableAudienceHold)))
 }
 
 // DRAFT — not seated (Founder Ruling F5): routine confirmation labels for
@@ -1765,6 +1789,28 @@ function AlarmWaitingRow() {
   )
 }
 
+/** Clock-ended dispatch whose signed audience cannot be read (issue 844,
+ *  `holds.py::UnreadableAudienceHold`). Notice id, slot index, and bounded
+ *  machine words only — never a recipient identity or raw artifact payload.
+ *  DRAFT — not seated (Founder Ruling F5): operator-only chrome copy. */
+function UnreadableAudienceHoldRow({ u }: { u: UnreadableAudienceHold }) {
+  return (
+    <div className="esc high">
+      {/* DRAFT — not seated (Founder Ruling F5) */}
+      <div className="esckick">unreadable audience · blocks closure</div>
+      <div className="escwho">{u.reason}</div>
+      <div className="escmeta">
+        {'notice '}
+        <span className="mono">{u.notice_id}</span>
+        {' · audience '}
+        <span className="mono">{u.audience_idx}</span>
+        {' · state '}
+        <span className="mono">{u.state}</span>
+      </div>
+    </div>
+  )
+}
+
 export function Holds(
   { cardId, seat = null }: { cardId: string; seat?: Seat | null },
 ) {
@@ -1827,6 +1873,9 @@ export function Holds(
   const capHolds = data && Array.isArray(data.aggregate_cap_holds)
     ? data.aggregate_cap_holds
     : []
+  const unreadableHolds = data && Array.isArray(data.unreadable_audience_holds)
+    ? data.unreadable_audience_holds
+    : []
   const rideBackHolds = data && Array.isArray(data.ride_back)
     ? data.ride_back
     : []
@@ -1838,6 +1887,7 @@ export function Holds(
     && (!data.ride_back || data.ride_back.length === 0)
     && data.alarm_waiting !== true
     && capHolds.length === 0
+    && unreadableHolds.length === 0
 
   return (
     // ⚑ the section's name to a screen-reader user.
@@ -1933,6 +1983,19 @@ export function Holds(
           </div>
           {capHolds.map((h) => (
             <AggregateCapHoldItem key={h.notice_id} h={h} />
+          ))}
+        </div>
+      )}
+
+      {data && unreadableHolds.length > 0 && (
+        <div className="card esccard">
+          {/* DRAFT — not seated (Founder Ruling F5): count with basis */}
+          <div className="escwhat">
+            {`${unreadableHolds.length} unreadable audience hold`
+              + `${unreadableHolds.length === 1 ? '' : 's'}`}
+          </div>
+          {unreadableHolds.map((u) => (
+            <UnreadableAudienceHoldRow key={u.notice_id} u={u} />
           ))}
         </div>
       )}

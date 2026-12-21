@@ -206,7 +206,8 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Callable
+import uuid
+from collections.abc import Callable, Sequence
 
 import psycopg
 from psycopg import Cursor
@@ -215,7 +216,7 @@ from psycopg.pq import TransactionStatus
 from packages.spine.notify import owed
 from packages.spine.notify.cascade import OVERRIDES_QUIET
 from packages.spine.notify.send import RESENDS_ON_AMBIGUITY
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import has_visible_character, require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 
 _LOG = logging.getLogger(__name__)
@@ -448,6 +449,332 @@ _PROVEN_AT_END = ("EXISTS (SELECT 1 FROM {home} x "
 _REACH_PROVEN = ("(d.state = ANY(%(reached)s) AND (cn.state <> 'dispatch_expired' "
                  "OR " + _PROVEN_AT_END.format(home="spine.event_staging")
                  + " OR " + _PROVEN_AT_END.format(home="spine.events") + "))")
+
+
+#: Bounded machine reason codes for a clock-ended dispatch (`dispatch_expired`)
+#: whose signed audience or need trace the record cannot read (#844).
+UNREADABLE_AUDIENCE_REASONS = (
+    "signed_audience_unreadable",
+    "high_need_unreadable",
+)
+
+
+def _require_canonical_uuid_safe(value: object, *, field: str) -> str:
+    """Validate an exact ``str`` or ``uuid.UUID`` as a canonical PostgreSQL
+    UUID without ever calling ``repr()`` on untrusted input."""
+    if type(value) is not str and type(value) is not uuid.UUID:
+        raise ValueError(
+            f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
+        )
+    try:
+        return require_canonical_uuid(value, field=field)
+    except ValueError:
+        raise ValueError(
+            f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
+        ) from None
+
+
+def _parse_snapshot_traces(
+    recipient_count: object, traces: object,
+) -> tuple[list[tuple[str, ...]], list[str], bool]:
+    """Strictly validate ``spine.impact_snapshots.(recipient_count,
+    inclusion_traces)`` in Python before any SQL ``::uuid`` cast.
+
+    Returns ``(per_trace_refs, all_sorted_refs, all_high_need_valid)``.
+    Raises ``ValueError`` when the signed audience structure itself is
+    unreadable (``signed_audience_unreadable``). ``all_high_need_valid`` is
+    True iff every trace carries an exact JSON boolean ``high_need`` flag.
+    """
+    if type(recipient_count) is not int or recipient_count < 0:
+        raise ValueError("signed snapshot has invalid recipient_count")
+    if type(traces) is not list:
+        raise ValueError("signed snapshot inclusion_traces is not a list")
+    if not traces:
+        if recipient_count > 0:
+            raise ValueError(
+                "signed snapshot carries zero traces for a non-zero "
+                "recipient_count"
+            )
+        return [], [], True
+    per_trace: list[tuple[str, ...]] = []
+    all_refs: set[str] = set()
+    all_high_need_valid = True
+    for trace in traces:
+        if type(trace) is not dict:
+            raise ValueError("signed snapshot trace entry is not an object")
+        raw_refs = trace.get("reason_refs")
+        if type(raw_refs) is not list:
+            raise ValueError("signed snapshot trace reason_refs is not a list")
+        trace_refs: list[str] = []
+        for raw_ref in raw_refs:
+            if type(raw_ref) is not str:
+                raise ValueError("signed snapshot reason_ref is not a string")
+            canon_ref = require_canonical_uuid(raw_ref, field="reason_ref")
+            trace_refs.append(canon_ref)
+            all_refs.add(canon_ref)
+        if not trace_refs:
+            raise ValueError("signed snapshot trace carries no reason_refs")
+        per_trace.append(tuple(trace_refs))
+        if "high_need" not in trace or type(trace["high_need"]) is not bool:
+            all_high_need_valid = False
+    if not all_refs:
+        raise ValueError(
+            "sealed traces carry no reason_refs — refusing to guess "
+            "who the approver signed for"
+        )
+    return per_trace, sorted(all_refs), all_high_need_valid
+
+
+def _proven_at_end_sql(home: str) -> str:
+    return (
+        f"EXISTS (SELECT 1 FROM {home} x "
+        "WHERE x.tenant_id = d.tenant_id "
+        "AND x.card_id = %(c)s::uuid "
+        "AND x.literal = 'notice.expired' "
+        "AND x.payload->>'notice_id' = d.notice_id::text "
+        "AND x.payload->>'to_state' = 'dispatch_expired' "
+        "AND x.payload->'reached_at_end' @> "
+        "jsonb_build_array(d.delivery_id::text))"
+    )
+
+
+def evaluate_dispatch_expired_unreadable_holds(
+    cur,
+    *,
+    tenant_id: str,
+    card_id: str,
+    expired_notices: Sequence[tuple[object, object, object]],
+) -> list[dict]:
+    """Evaluate a card's ``dispatch_expired`` notices and return one PII-free
+    hold dict per notice whose signed audience or need trace cannot be read
+    (#844).
+
+    Each item in ``expired_notices`` is ``(notice_id, audience_idx, artifact)``
+    where ``artifact`` came from ``LEFT JOIN spine.approvals a ON a.tenant_id =
+    n.tenant_id AND a.approval_id = n.approval_id AND a.card_id = n.card_id``
+    (so NULL/missing/cross-card approvals arrive as ``artifact=None``).
+
+    **TRANSACTION-SAFE BY DESIGN**: every UUID and JSONB type is validated
+    strictly in Python BEFORE any SQL ``::uuid`` cast, so corrupt records never
+    trigger PostgreSQL ``22P02`` and never abort an active ``REPEATABLE READ``
+    or card-lock transaction.
+
+    ONE SOURCE OF TRUTH: shared by ``console/holds.py::read_holds`` (naming the
+    notice to a signed-in operator) and ``route/apply.py::commit_action`` (via
+    ``unreadable_dispatch_expired_holds``, holding every terminal transition
+    under the card lock), in exact parity with ``derive_unreached``.
+    """
+    tenant_id = _require_canonical_uuid_safe(tenant_id, field="tenant_id")
+    assert_session_tenant(cur, tenant_id)
+    card_id = _require_canonical_uuid_safe(card_id, field="card_id")
+    if not expired_notices:
+        return []
+
+    holds: list[dict] = []
+    for raw_nid, aud_idx, artifact in expired_notices:
+        nid = _require_canonical_uuid_safe(raw_nid, field="notice_id")
+        if type(aud_idx) is not int or aud_idx < 0:
+            raise ValueError("audience_idx must be a non-negative exact int")
+        if type(artifact) is not dict:
+            holds.append({
+                "notice_id": nid,
+                "audience_idx": aud_idx,
+                "state": "dispatch_expired",
+                "reason": "signed_audience_unreadable",
+            })
+            continue
+        raw_snap = artifact.get("snapshot_id")
+        if type(raw_snap) is not str:
+            holds.append({
+                "notice_id": nid,
+                "audience_idx": aud_idx,
+                "state": "dispatch_expired",
+                "reason": "signed_audience_unreadable",
+            })
+            continue
+        try:
+            snap_id = require_canonical_uuid(raw_snap, field="snapshot_id")
+        except ValueError:
+            holds.append({
+                "notice_id": nid,
+                "audience_idx": aud_idx,
+                "state": "dispatch_expired",
+                "reason": "signed_audience_unreadable",
+            })
+            continue
+
+        cur.execute(
+            "SELECT card_id::text, recipient_count, inclusion_traces "
+            "FROM spine.impact_snapshots "
+            "WHERE tenant_id = %s AND snapshot_id = %s::uuid",
+            (tenant_id, snap_id),
+        )
+        snap = cur.fetchone()
+        if snap is None:
+            holds.append({
+                "notice_id": nid,
+                "audience_idx": aud_idx,
+                "state": "dispatch_expired",
+                "reason": "signed_audience_unreadable",
+            })
+            continue
+        snap_card_id, recipient_count, traces = snap
+        try:
+            canon_snap_card = require_canonical_uuid(
+                snap_card_id, field="card_id"
+            )
+        except ValueError:
+            canon_snap_card = None
+        if canon_snap_card != card_id:
+            holds.append({
+                "notice_id": nid,
+                "audience_idx": aud_idx,
+                "state": "dispatch_expired",
+                "reason": "signed_audience_unreadable",
+            })
+            continue
+
+        try:
+            per_trace_refs, all_refs, all_high_need_valid = (
+                _parse_snapshot_traces(recipient_count, traces)
+            )
+        except ValueError:
+            holds.append({
+                "notice_id": nid,
+                "audience_idx": aud_idx,
+                "state": "dispatch_expired",
+                "reason": "signed_audience_unreadable",
+            })
+            continue
+
+        if not all_refs:
+            # Legitimate 0-recipient snapshot: still reject ghost delivery rows.
+            cur.execute(
+                "SELECT EXISTS (SELECT 1 FROM spine.delivery_projections "
+                "WHERE tenant_id = %s AND notice_id = %s::uuid)",
+                (tenant_id, nid),
+            )
+            has_ghost = cur.fetchone()
+            if has_ghost and has_ghost[0]:
+                holds.append({
+                    "notice_id": nid,
+                    "audience_idx": aud_idx,
+                    "state": "dispatch_expired",
+                    "reason": "signed_audience_unreadable",
+                })
+            continue
+
+        cur.execute(
+            "SELECT ref_id::text, member_ref, revoked FROM ("
+            "  SELECT membership_id AS ref_id, member_ref, FALSE AS revoked "
+            "  FROM spine.memberships "
+            "  WHERE tenant_id = %s AND membership_id = ANY(%s::uuid[]) "
+            "  UNION ALL "
+            "  SELECT dep_id AS ref_id, member_ref, "
+            "    (revoked_at IS NOT NULL) AS revoked "
+            "  FROM spine.declared_dependencies "
+            "  WHERE tenant_id = %s AND dep_id = ANY(%s::uuid[])"
+            ") m",
+            (tenant_id, all_refs, tenant_id, all_refs),
+        )
+        ref_to_members: dict[str, set[str]] = {}
+        signed_people: set[str] = set()
+        live_people: set[str] = set()
+        for ref_id, member_ref, revoked in cur.fetchall():
+            canon_ref = require_canonical_uuid(ref_id, field="reason_ref")
+            ref_to_members.setdefault(canon_ref, set()).add(member_ref)
+            signed_people.add(member_ref)
+            if not revoked:
+                live_people.add(member_ref)
+
+        if len(signed_people) < recipient_count or any(
+            not any(ref_to_members.get(r) for r in trace_refs)
+            for trace_refs in per_trace_refs
+        ):
+            holds.append({
+                "notice_id": nid,
+                "audience_idx": aud_idx,
+                "state": "dispatch_expired",
+                "reason": "signed_audience_unreadable",
+            })
+            continue
+
+        cur.execute(
+            "SELECT d.recipient_ref, "
+            "  bool_or(d.state = ANY(%(reached)s) AND ("
+            + _proven_at_end_sql("spine.event_staging")
+            + " OR "
+            + _proven_at_end_sql("spine.events")
+            + ")) AS proven_at_end "
+            "FROM spine.delivery_projections d "
+            "WHERE d.tenant_id = %(t)s::uuid AND d.notice_id = %(n)s::uuid "
+            "GROUP BY d.recipient_ref",
+            {
+                "t": tenant_id,
+                "c": card_id,
+                "n": nid,
+                "reached": list(_REACHED),
+            },
+        )
+        deliv_rows = cur.fetchall()
+        if any(ref not in signed_people for ref, _proven in deliv_rows):
+            holds.append({
+                "notice_id": nid,
+                "audience_idx": aud_idx,
+                "state": "dispatch_expired",
+                "reason": "signed_audience_unreadable",
+            })
+            continue
+
+        reached_at_end = {ref for ref, proven in deliv_rows if proven}
+        withdrawn_people = signed_people - live_people
+        unreached_signed = signed_people - withdrawn_people - reached_at_end
+        if unreached_signed and not all_high_need_valid:
+            holds.append({
+                "notice_id": nid,
+                "audience_idx": aud_idx,
+                "state": "dispatch_expired",
+                "reason": "high_need_unreadable",
+            })
+    return holds
+
+
+def unreadable_dispatch_expired_holds(
+    cur,
+    *,
+    tenant_id: str,
+    card_id: str,
+) -> list[dict]:
+    """Read all ``dispatch_expired`` notices on ``(tenant_id, card_id)`` and
+    return one PII-free hold dict per notice whose signed audience or need
+    trace cannot be read (#844).
+
+    Safe to call under the card's ``FOR NO KEY UPDATE`` lock inside
+    ``route/apply.py::commit_action``: returns ``[]`` immediately when the card
+    has no ``dispatch_expired`` notices, and never issues an unvalidated
+    ``::uuid`` cast in SQL.
+    """
+    tenant_id = _require_canonical_uuid_safe(tenant_id, field="tenant_id")
+    assert_session_tenant(cur, tenant_id)
+    card_id = _require_canonical_uuid_safe(card_id, field="card_id")
+    cur.execute(
+        "SELECT n.notice_id::text, n.audience_idx, a.artifact "
+        "FROM spine.notices n "
+        "LEFT JOIN spine.approvals a "
+        "  ON a.tenant_id = n.tenant_id "
+        " AND a.approval_id = n.approval_id "
+        " AND a.card_id = n.card_id "
+        "WHERE n.tenant_id = %s AND n.card_id = %s "
+        "  AND n.state = 'dispatch_expired' "
+        "ORDER BY n.created_at, n.notice_id",
+        (tenant_id, card_id),
+    )
+    rows = cur.fetchall()
+    if not rows:
+        return []
+    return evaluate_dispatch_expired_unreadable_holds(
+        cur, tenant_id=tenant_id, card_id=card_id, expired_notices=rows
+    )
 
 
 def reached_only_after_end(conn, *, tenant_id: str, notice_id: str) -> set[str]:
@@ -837,7 +1164,7 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
         # of such a notice to this one decision. No transaction is opened
         # and no lock is taken.
         cur.execute(
-            "SELECT n.notice_id, a.artifact->>'snapshot_id', "
+            "SELECT n.notice_id, n.card_id, a.artifact->>'snapshot_id', "
             "  ARRAY(SELECT DISTINCT d.recipient_ref "
             "    FROM spine.delivery_projections d "
             "    JOIN spine.notices cn ON cn.tenant_id = d.tenant_id "
@@ -847,31 +1174,44 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
             f"     AND {_REACH_PROVEN}) "
             "FROM spine.notices n LEFT JOIN spine.approvals a "
             "ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
+            "AND a.card_id = n.card_id "
             "WHERE n.tenant_id = %(t)s AND n.state = 'dispatch_expired' "
             "AND (%(n)s::uuid IS NULL OR n.notice_id = %(n)s::uuid) "
             "ORDER BY n.notice_id",
             {"t": tenant_id, "n": notice_id, "reached": list(_REACHED)})
         ended = cur.fetchall()
-        ended_notices = {str(nid) for nid, _, _ in ended}
+        ended_notices = {str(nid) for nid, _, _, _ in ended}
         terminal_people = []
         terminal_withdrawn = set()
         terminal_unreadable = set()
-        for nid, snapshot_ref, proven in ended:
+        for nid, n_card_id, snapshot_ref, proven in ended:
             try:
-                if not snapshot_ref:
+                if not snapshot_ref or type(snapshot_ref) is not str:
                     raise ValueError("expired dispatch has no signed snapshot id")
-                # The artifact's UUID cast and snapshot lookup belong to
-                # THIS notice, not the campus-wide census. A malformed
-                # sealed pointer must not starve unrelated people's tasks.
+                # Validate canonical UUID before touching SQL so corrupt
+                # pointers never abort a non-autocommit caller with PG 22P02
+                # and never starve unrelated people's tasks (#844).
+                canon_snap_ref = require_canonical_uuid(
+                    snapshot_ref, field="snapshot_id")
+                canon_card_id = require_canonical_uuid(
+                    n_card_id, field="card_id")
                 cur.execute(
-                    "SELECT inclusion_traces FROM spine.impact_snapshots "
-                    "WHERE tenant_id = %s AND snapshot_id = %s::uuid",
-                    (tenant_id, snapshot_ref))
+                    "SELECT recipient_count, inclusion_traces "
+                    "FROM spine.impact_snapshots "
+                    "WHERE tenant_id = %s AND card_id = %s "
+                    "AND snapshot_id = %s::uuid",
+                    (tenant_id, canon_card_id, canon_snap_ref))
                 snap = cur.fetchone()
                 if snap is None:
                     raise ValueError("expired dispatch's signed snapshot is absent")
+                recipient_count, traces = snap
+                _parse_snapshot_traces(recipient_count, traces)
                 signed, _, withdrawn = _signed_audience(
-                    cur, tenant_id=tenant_id, traces=snap[0])
+                    cur, tenant_id=tenant_id, traces=traces)
+                if len(signed) < recipient_count:
+                    raise ValueError(
+                        "expired dispatch's signed audience is incomplete "
+                        "in the guarded mirror")
             except Exception as exc:
                 if notice_id is not None or conn.closed:
                     raise

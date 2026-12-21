@@ -640,6 +640,34 @@ def commit_action(conn, tenant_id, card_id, action_name, payload,
                     after = _guard_and_effect(action_name, before, belt)
                 except ActionRefused as exc:
                     refused = exc
+                # #844: a clock-ended dispatch whose signed audience or need
+                # trace the record cannot read holds every terminal transition
+                # under the card lock, so no signed person is closed over
+                # unseen. Gated on `before.notices` carrying `dispatch_expired`
+                # so ordinary cards pay zero extra SQL and zero import coupling.
+                if (refused is None
+                        and (after.base in TERMINALS
+                             or after.base is Base.RESOLVED_PENDING_PROOF)
+                        and any(n.state is Notice.DISPATCH_EXPIRED
+                                for n in before.notices)):
+                    from packages.spine.notify.restore_reach import (
+                        unreadable_dispatch_expired_holds,
+                    )
+                    unreadable = unreadable_dispatch_expired_holds(
+                        cur, tenant_id=tenant_id, card_id=card_id)
+                    if unreadable:
+                        reasons = ", ".join(
+                            sorted({h["reason"] for h in unreadable}))
+                        count = len(unreadable)
+                        noun = "dispatch" if count == 1 else "dispatches"
+                        refused = ActionRefused(
+                            f"this card carries {count} clock-ended {noun} "
+                            f"whose signed audience cannot be read "
+                            f"({reasons}) — it cannot close until those "
+                            "notices are accounted for",
+                            before,
+                            ("unreadable_audience",),
+                        )
                 # #690 slice one: a waiting alarm counts as a hold
                 if (refused is None
                         and _a_live_hold_would_refuse(action_name, before)):
