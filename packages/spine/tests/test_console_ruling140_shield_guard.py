@@ -49,6 +49,7 @@ from packages.spine import roles  # noqa: E402
 from packages.spine.api import app as app_mod  # noqa: E402
 from packages.spine.api import console_api  # noqa: E402
 from packages.spine.api import oncall_roster  # noqa: E402
+from packages.spine.api import operator_commands as api_operator_commands  # noqa: E402
 from packages.spine.api import record_requests_api  # noqa: E402
 from packages.spine.api.app import app  # noqa: E402
 from packages.spine.api.session import (  # noqa: E402
@@ -149,7 +150,9 @@ def _shield_guard_dependencies() -> frozenset[object]:
         console_api._require_non_shield_operator,
         console_api._require_non_shield_health_operator,
         console_api._require_non_shield_handoff_operator,
+        console_api._require_non_shield_triage_command_operator,
         console_api._require_serious_event_approver,
+        api_operator_commands._require_non_shield_command_lookup_operator,
         app_mod._require_non_shield_console_operator,
         oncall_roster._require_non_shield_roster_operator,
     })
@@ -540,6 +543,18 @@ class Ruling140ConsoleShieldExclusionTotalityTest(unittest.TestCase):
                 "dean-rivera",
             )
             self.assertEqual(
+                console_api._require_non_shield_triage_command_operator(
+                    operator=op, command_id=None
+                ).handle,
+                "dean-rivera",
+            )
+            self.assertEqual(
+                api_operator_commands._require_non_shield_command_lookup_operator(
+                    operator=op
+                ).handle,
+                "dean-rivera",
+            )
+            self.assertEqual(
                 app_mod._require_non_shield_console_operator(operator=op).handle,
                 "dean-rivera",
             )
@@ -555,8 +570,24 @@ class Ruling140ConsoleShieldExclusionTotalityTest(unittest.TestCase):
         from fastapi import HTTPException
 
         sample_uuid = uuid.UUID(SAMPLE_UUID)
+        sample_cmd_v7 = "01950000-0000-7000-8000-000000000140"
         direct_calls = [
             ("console_escalations", lambda op: console_api.console_escalations(operator=op)),
+            (
+                "known_outcome",
+                lambda op: api_operator_commands.known_outcome(
+                    sample_cmd_v7, operator=op
+                ),
+            ),
+            (
+                "console_dispose_not_campus_with_command_id",
+                lambda op: console_api.console_dispose_not_campus(
+                    sample_uuid,
+                    console_api.DispositionIn(reason="Fictional check"),
+                    operator=op,
+                    command_id=[sample_cmd_v7],
+                ),
+            ),
             (
                 "console_card_export",
                 lambda op: console_api.console_card_export(sample_uuid, operator=op),
@@ -634,6 +665,7 @@ class Ruling140ConsoleShieldExclusionTotalityTest(unittest.TestCase):
                     with (
                         mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}),
                         mock.patch.object(console_api, "_conn", fake_conn),
+                        mock.patch.object(api_operator_commands, "_conn", fake_conn),
                         mock.patch.object(oncall_roster, "_conn", fake_conn),
                         mock.patch.object(app_mod, "_conn", fake_conn),
                     ):

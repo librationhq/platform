@@ -93,6 +93,7 @@ PINNED_MIGRATIONS: dict[str, tuple[str, str]] = {
     "0127_governed_emergency_handoff.sql": ("1820b88539a73468c0b3fdeed7ac69ce747dcb5d0b3426e3954d79db896a5828", "JB"),
     "0146_a_callback_ahead_of_the_clock_is_handed_to_a_human.sql": ("83a5c92a8543853ee5072089f89900dc42c335f73386a76d15e7a3971ece0a51", "B"),
     "0157_two_human_dual_control.sql": ("5885794243283b53bd1a5a42a9306b3956286972b1d83feb40935c8af74a3b69", "J"),
+    "0165_operator_commands_have_finite_outcomes.sql": ("a924423676825c53fe2c2001bca8cfe31f3bea4413635587033aa258da2249f3", "J"),
 }
 
 
@@ -226,7 +227,7 @@ BASELINE_PERSON_TABLES: frozenset[str] = frozenset(
     "endpoint_suppressions member_contacts member_sign_ins memberships "
     "reports restore_reach_tasks retention_clocks notices approvals "
     "appeals assignments escalation_tasks legal_holds record_requests "
-    "dual_control_requests".split()
+    "dual_control_requests operator_commands".split()
 )
 
 _JSON_TYPES: frozenset[str] = frozenset(
@@ -240,7 +241,7 @@ _J_ROW_BASE: frozenset[str] = frozenset(
     "emergency_handoff_revocations emergency_handoff_settings "
     "emergency_handoffs event_staging events graph_edges graph_nodes "
     "graph_releases impact_deltas impact_snapshots intake_overflow legal_holds "
-    "nodes notices ontology_types outbox pipeline_claims provider_health "
+    "nodes notices ontology_types operator_commands outbox pipeline_claims provider_health "
     "releases reports routing_records send_policy staging_quarantine".split()
 )
 _J_ROW_TYPES: frozenset[str] = _J_ROW_BASE | frozenset(f"_{t}" for t in _J_ROW_BASE)
