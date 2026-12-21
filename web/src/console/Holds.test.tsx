@@ -1120,15 +1120,15 @@ describe('issue 844 — unreadable_audience_holds renders, silences calm, fails 
       ...holds(CLEAR),
       unreadable_audience_holds: [{
         notice_id: NOTICE,
-        audience_idx: 0,
+        audience_idx: -1,
         state: 'dispatch_expired',
-        reason: 'invented_unknown_reason',
+        reason: '',
       }],
     } as unknown as CardHolds)
     const { container } = render(
       <main className="console"><Holds cardId={CARD} seat={SEAT} /></main>,
     )
-    await waitFor(() => expect(container.querySelector('.who')).toBeTruthy())
+    await waitFor(() => expect(container.querySelector('.escrefused')).toBeTruthy())
     expect(container.querySelector('.esccalm')).toBeNull()
   })
 })
