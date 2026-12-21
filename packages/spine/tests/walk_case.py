@@ -621,13 +621,13 @@ function screenCallsInner(text) {
     undoStack.push(new Map())
   }
 
-  function popUndoFrame(mergeDefScope = null) {
+  function popUndoFrame(enclosingScope = null, merge = false) {
     const frame = undoStack.pop()
     if (!frame || frame.size === 0) return
     const parentFrame = undoStack.length > 0 ? undoStack[undoStack.length - 1] : null
     for (const [s, scopeMap] of frame) {
-      if (mergeDefScope) {
-        if (!isAncestorOrSame(mergeDefScope, s)) continue
+      if (enclosingScope && !isAncestorOrSame(enclosingScope, s)) continue
+      if (merge) {
         for (const [name, entry] of scopeMap) {
           const cur = s.bindings.get(name)
           const merged = union(entry.prev, cur)
@@ -1185,7 +1185,7 @@ function screenCallsInner(text) {
       }
       return fnScope.lookup(localName) || EMPTY
     } finally {
-      popUndoFrame()
+      popUndoFrame(defScope, false)
     }
   }
 
@@ -2857,7 +2857,7 @@ function screenCallsInner(text) {
       }
       walkFunctionBody(fnNode, fnScope, ctx)
     } finally {
-      popUndoFrame(ctx.mode === 'summary' ? null : defScope)
+      popUndoFrame(ctx.mode === 'summary' ? null : defScope, ctx.mode !== 'summary')
     }
   }
 

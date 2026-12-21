@@ -3825,6 +3825,67 @@ class ScreenCallsUrlPropBindingTests(unittest.TestCase):
             ],
         )
 
+    def test_r11_p1_eval_prop_default_preserves_own_use_memo_local_lets(self):
+        source = """
+        import { useMemo } from 'react'
+        let outerPreserved = '/api/r11-outer-preserved'
+        export function ParamUseMemoSendReassign({
+          act = useMemo(() => {
+            let send: (u: string) => void = () => {}
+            send = (u: string) => fetch(u, { method: 'POST' })
+            outerPreserved = ''
+            return (u: string) => send(u)
+          }, []),
+        }: { act?: (u: string) => void }) {
+          return <button onClick={() => act('/api/r11-usememo-send-reassign')}>Go</button>
+        }
+        export function ParamUseMemoMethodReassign({
+          act = useMemo(() => {
+            let m = 'GET'
+            m = 'POST'
+            return (u: string) => fetch(u, { method: m })
+          }, []),
+        }: { act?: (u: string) => void }) {
+          return <button onClick={() => act('/api/r11-usememo-method-reassign')}>Go</button>
+        }
+        export function BodyUseMemoTryFinallyFor(
+          props?: { send?: typeof fetch; act?: (u: string) => void },
+        ) {
+          const defaultAct = useMemo(() => {
+            let m = 'GET'
+            try {
+              for (const _ of ['a']) {
+                m = 'PUT'
+              }
+            } finally {
+              m = 'DELETE'
+            }
+            return (u: string) => fetch(u, { method: m })
+          }, [])
+          const { send = fetch, act = defaultAct } = props ?? {}
+          return (
+            <div>
+              <button onClick={() => send('/api/r11-sibling', { method: 'PATCH' })}>S</button>
+              <button onClick={() => act('/api/r11-usememo-try-finally-for')}>Del</button>
+            </div>
+          )
+        }
+        export function CheckOuter() {
+          fetch(outerPreserved, { method: 'PUT' })
+          return null
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("PUT", "/api/r11-outer-preserved"),
+                ("POST", "/api/r11-usememo-send-reassign"),
+                ("POST", "/api/r11-usememo-method-reassign"),
+                ("PATCH", "/api/r11-sibling"),
+                ("DELETE", "/api/r11-usememo-try-finally-for"),
+            ],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
