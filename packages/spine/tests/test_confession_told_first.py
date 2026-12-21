@@ -35,8 +35,10 @@ The ways this can go wrong, listed ahead of the build:
   F13 such a person is tasked under a word that is not true of them: a
       withdrawal with no resend seal called `outcome_unknown`, or anyone
       called `unreached_timeout` with no clock that ran out;
-  F14 the cure moves anything else: an ordinary notice, a live confession, a
-      second task or seal, a person a human has already walked;
+  F14 the cure moves anything else: a live notice (ordinary or confession), a
+      second task or seal, a person a human has already walked (updated by
+      #872: an ended ordinary notice's lost row now closes under
+      `outcome_unknown` too, matching confessions);
   F15 a walk or a reach on ANOTHER notice counts as told first on this one.
   (Added 2026-11-09, round 6, from doors 7332 and 7333, ahead of W18-W21:)
   F16 a confession still `dispatching` inside its own clock reads as ended:
@@ -1576,13 +1578,25 @@ class ConfessionToldFirst(unittest.TestCase):
                           "holding": {"last_inch_open": 1}})
 
     # ── W15 · the controls: equal at the unit's base and at its head ────
-    def test_w15_an_ORDINARY_notices_lost_row_at_its_end_opens_nothing(self):
-        """F14: the confinement. The same road, on guidance, not a confession."""
+    def test_w15_an_ORDINARY_notices_lost_row_at_its_end_opens_outcome_unknown(
+            self):
+        """Updated by #872 (formerly pinned HR-2's confinement to confessions
+        as `test_w15_an_ORDINARY_notices_lost_row_at_its_end_opens_nothing`):
+        while the ordinary notice is live, the lost row opens nothing (the
+        reconcile still owns it); once the notice ends, nothing will resend it
+        and the person gets a last-inch task under ruling 131's
+        `outcome_unknown`."""
         (p,) = self._people("ordinary-lost")
         phone = _phone(1)
         self._member(p, sms=phone)
         _card, notice = self._signed_notice()
         self._fly_ordinary(notice, Wire(lose={phone}))
+        live_mine = [u for u in derive_unreached(
+            self.conn, tenant_id=T, notice_id=notice)
+            if u["member_ref"] == p]
+        self.assertEqual(
+            live_mine, [],
+            "a live ordinary notice's unresent ambiguous row opened early")
         resolve_notice(self.conn, tenant_id=T, notice_id=notice,
                        actor_ref=NAMED, reason="the outage is over")
         reconcile_ambiguous(self.conn, tenant_id=T, adapter=Wire(lose={phone}),
@@ -1595,7 +1609,10 @@ class ConfessionToldFirst(unittest.TestCase):
         mine = [u for u in open_restore_reach_tasks(
             self.conn, tenant_id=T, notice_id=notice)
             if u["member_ref"] == p]
-        self.assertEqual(mine, [], "an ordinary notice's person was tasked")
+        self.assertEqual(
+            [(u["reason"], u["high_need"], u["opened"]) for u in mine],
+            [("outcome_unknown", False, True)],
+            "an ended ordinary notice's lost row did not open outcome_unknown")
 
     def test_w15_a_LIVE_confessions_ambiguous_row_opens_nothing(self):
         """F14: inside its window, on a confession not ended, the reconcile

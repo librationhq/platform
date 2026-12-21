@@ -656,6 +656,7 @@ app.openapi = _openapi
 # every console route from here on costs this shared file nothing. Imported
 # late (after `app`) purely for readability; `console_api` does not import
 # this module, so there is no cycle either way.
+from packages.spine.api import console_api as _console_api  # noqa: E402
 from packages.spine.api.console_api import router as console_router  # noqa: E402
 
 app.include_router(console_router)
@@ -1579,7 +1580,26 @@ def _verified_console_operator(
     return op_tenant, seat
 
 
-@app.get("/api/console/queue", response_model=QueuePage)
+def _require_non_shield_console_operator(
+    operator: session.WitnessedOperator = Depends(session.require_operator),
+) -> session.WitnessedOperator:
+    """Ruling 140 pre-validation shield-seat exclusion for app-level
+    operational console reads (`/api/console/queue`,
+    `/api/console/cards/{card_id}/evidence`): validates campus seat integrity
+    via `_verified_console_operator` before opening any database connection,
+    then refuses `shield_officer` and `shield_backup` with HTTP 403
+    `shield_seat`."""
+    tenant_id, seat = _verified_console_operator(operator)
+    with _console_api._shield_conn() as conn:
+        _console_api._forbid_shield_seat(conn, tenant_id, seat)
+    return seat
+
+
+@app.get(
+    "/api/console/queue",
+    response_model=QueuePage,
+    dependencies=[Depends(_require_non_shield_console_operator)],
+)
 def console_queue(
     operator: session.WitnessedOperator = Depends(session.require_operator),
 ) -> QueuePage:
@@ -1610,6 +1630,10 @@ def console_queue(
     """
     tenant_id, seat = _verified_console_operator(operator)
     with _conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (tenant_id,))
+            _console_api._forbid_shield_seat_on_cursor(cur, tenant_id, seat)
         served = read_queue(conn, tenant_id=tenant_id)
         # E10.2: sealed after `read_queue`'s own transaction has ended (its
         # reduced role cannot write staging), before the page leaves, with the
@@ -1622,8 +1646,11 @@ def console_queue(
         return served
 
 
-@app.get("/api/console/cards/{card_id}/evidence",
-         response_model=list[EvidenceRow])
+@app.get(
+    "/api/console/cards/{card_id}/evidence",
+    response_model=list[EvidenceRow],
+    dependencies=[Depends(_require_non_shield_console_operator)],
+)
 def console_card_evidence(
     card_id: uuid.UUID,
     operator: session.WitnessedOperator = Depends(session.require_operator),
@@ -1657,6 +1684,10 @@ def console_card_evidence(
     tenant_id, seat = _verified_console_operator(operator)
     card_id_str = require_canonical_uuid(card_id, field="card_id")
     with _conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (tenant_id,))
+            _console_api._forbid_shield_seat_on_cursor(cur, tenant_id, seat)
         served = read_evidence(conn, tenant_id=tenant_id,
                                card_id=card_id_str)
         with conn.cursor() as cur:

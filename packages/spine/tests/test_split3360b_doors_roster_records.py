@@ -180,8 +180,13 @@ class _TxTrackingConn:
                     return (conn.session_tenant,)
                 if conn.fetchone_map is not None:
                     mapped = conn.fetchone_map(sql, params)
-                    if mapped is not None or normalized != "SHOW transaction_isolation":
+                    if mapped is not None or (
+                        normalized != "SHOW transaction_isolation"
+                        and "FROM spine.operator_roles" not in normalized
+                    ):
                         return mapped
+                if "FROM spine.operator_roles" in normalized:
+                    return (False,)
                 if normalized == "SHOW transaction_isolation":
                     return (conn.isolation,)
                 return None

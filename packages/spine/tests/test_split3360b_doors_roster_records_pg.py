@@ -365,7 +365,7 @@ class Split3360BLivePgWitness(unittest.TestCase):
             t1,
             "s3360b-3310-c1",
             synthetic=True,
-            role_map=(("shield-c1", "shield_officer"),),
+            role_map=(("shield-c1", "shield_officer"), ("ops-c1", "approver")),
         )
         ops2 = self._seed_campus(
             t2,
@@ -377,6 +377,13 @@ class Split3360BLivePgWitness(unittest.TestCase):
             operator_id=ops1["shield-c1"],
             handle="shield-c1",
             display_name="Shield C1",
+            tenant_id=t1,
+            campus="s3360b-3310-c1",
+        )
+        ops_t1 = session.WitnessedOperator(
+            operator_id=ops1["ops-c1"],
+            handle="ops-c1",
+            display_name="Ops C1",
             tenant_id=t1,
             campus="s3360b-3310-c1",
         )
@@ -452,10 +459,18 @@ class Split3360BLivePgWitness(unittest.TestCase):
             mock.patch.object(oncall_roster, "_conn", side_effect=_t1_conn),
             mock.patch.object(record_requests_api, "_conn", side_effect=_t1_conn),
         ):
-            saved = oncall_roster.put_roster(roster_body, operator=op_t1)
+            # Ruling 140: shield seat is excluded from operational roster routes
+            # while remaining admitted on record_requests_api.
+            with self.assertRaises(HTTPException) as shield_ctx:
+                oncall_roster.put_roster(roster_body, operator=op_t1)
+            self.assertEqual(shield_ctx.exception.status_code, 403)
+            with self.assertRaises(HTTPException) as shield_get_ctx:
+                oncall_roster.get_roster(operator=op_t1)
+            self.assertEqual(shield_get_ctx.exception.status_code, 403)
+            saved = oncall_roster.put_roster(roster_body, operator=ops_t1)
             self.assertEqual(saved["revision"], 1)
             self.assertEqual(saved["primary"]["seat_ref"], "duty-desk")
-            fetched = oncall_roster.get_roster(operator=op_t1)
+            fetched = oncall_roster.get_roster(operator=ops_t1)
             self.assertEqual(fetched, saved)
             listed = record_requests_api.read_requests(operator=op_t1)
             self.assertEqual(listed["requests"], [])
