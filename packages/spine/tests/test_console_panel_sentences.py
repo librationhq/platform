@@ -3343,6 +3343,23 @@ CASEROOM_DOCKET: set[str] = {
     "Cancel",
 }
 
+#: DRAFT, not locked (Founder Ruling F5 standing delegation for operator-only
+#: console chrome; Founder Ruling #961 two-separate-presses accessible confirm
+#: route + Journey B / DD-001 / #1041 / #560 follow-up holder & ack_due readout
+#: on `Escalations.tsx`). Every existing ratified A43/A44 sentence on
+#: `Escalations.tsx` remains untouched in `TABLE`; these 7 routine operator
+#: chrome strings are bounded here by exact equality and positive-presence
+#: checked below so nothing unlisted can land on `Escalations.tsx`.
+ESCALATIONS_DRAFT_DOCKET: set[str] = {
+    "Confirm: close the last inch",
+    "Cancel",
+    "{mine ? 'follow-up held by you · ' : 'follow-up held by '}",
+    "{' · basis '}",
+    "{' · held '}",
+    "nobody holds this follow-up now",
+    "{ack.overdue ? ' · ack overdue by ' : ' · ack due in '}",
+}
+
 
 class TheRatifiedSentencesAreReallyThere(unittest.TestCase):
     """TOOTH 1 · PRESENCE. A ratified sentence silently reworded goes red."""
@@ -3568,6 +3585,8 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
                     continue
                 if where == CASEROOM and said in CASEROOM_DOCKET:
                     continue
+                if where == ESCALATIONS and said in ESCALATIONS_DRAFT_DOCKET:
+                    continue
                 # `self.fail` and not `assertIn`: the haystack is a hundred
                 # ratified strings, and a refusal that prints all of them is
                 # one the next reader scrolls past instead of reading.
@@ -3594,18 +3613,21 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
         # **116** since 0143's alarm rows added six shell strings (a DRAFT
         # key twice, its admission, a second DRAFT key and two expression opens;
         # each docketed above), **127** including #1180's 11 freeze-switch
-        # stale-lift & review strings, and **133** including #961's six inline
+        # stale-lift & review strings, **135** including Wave AF's 8
+        # Escalations.tsx strings (7 DRAFT operator chrome strings in
+        # `ESCALATIONS_DRAFT_DOCKET` plus the `#961` confirm-step repeat of
+        # ratified `act:close.small`), and **141** including #961's six inline
         # confirm-step strings on `CaseRoom.tsx` (`SignPanel` + `RefusePanel`:
         # two ratified accountability smalls + `Confirm: sign` + `Confirm: refuse`
-        # + two `Cancel` buttons; Quarantine 20 · CaseRoom 47 · Escalations 18 ·
+        # + two `Cancel` buttons; Quarantine 20 · CaseRoom 47 · Escalations 26 ·
         # ConsoleShell 48).
         self.assertEqual(
-            133, found, f"the JSX-text scan found {found} human-readable "
-            "strings across the ruled surfaces — it reads 133, so the regex "
+            141, found, f"the JSX-text scan found {found} human-readable "
+            "strings across the ruled surfaces — it reads 141, so the regex "
             "has gone deaf or a panel has lost its words")
         self.assertEqual(
-            133, present_found, f"rendered presence count read {present_found} "
-            "(expected 133) — a rendered sentence cannot be replaced by a "
+            141, present_found, f"rendered presence count read {present_found} "
+            "(expected 141) — a rendered sentence cannot be replaced by a "
             "dead binding or unreturned JSX")
         # AND THE DOCKET IS A LIST OF THINGS THAT ARE REALLY THERE. An
         # entry that stops matching is a sentence that moved — the exemption
@@ -3624,6 +3646,13 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             "the case-room docket names strings CaseRoom.tsx no longer renders: "
             f"{sorted(CASEROOM_DOCKET - caseroom_said)}. A standing exemption for "
             "a sentence that is gone is a hole waiting for the next one")
+        esc_said = set(_rendered_presence_strings(ESCALATIONS, source(ESCALATIONS)))
+        self.assertEqual(
+            [], sorted(ESCALATIONS_DRAFT_DOCKET - esc_said),
+            "the escalations draft docket names strings Escalations.tsx no "
+            f"longer renders: {sorted(ESCALATIONS_DRAFT_DOCKET - esc_said)}. "
+            "A standing exemption for a sentence that is gone is a hole "
+            "waiting for the next one")
 
     def test_EVERY_console_surface_is_RULED_or_DOCKETED_never_merely_NEW(self):
         """**THE CENSUS TOOTH — what the four-constant tuple could not be.**
@@ -4332,6 +4361,7 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             s for s in scanned
             if not (surf == SHELL and s in SHELL_DOCKET)
             and not (surf == CASEROOM and s in CASEROOM_DOCKET)
+            and not (surf == ESCALATIONS and s in ESCALATIONS_DRAFT_DOCKET)
             and s not in surf_allowed
         ]
         for needle in needles:

@@ -6,7 +6,7 @@ import {
   authEpochOf, useAct, useActed, useConsoleRead, useDraft, useInFlight,
   useRefusal,
 } from './session'
-import { visibleOrFallback } from './visibleText'
+import { hasGenuinelyVisibleGlyph, visibleOrFallback } from './visibleText'
 
 // THE LAST INCH — the OPEN restore-reach tasks a named human must work
 // (safety fork #2). An unreached HIGH-NEED person landing LOUDLY on the
@@ -76,8 +76,57 @@ export type Escalation = {
   notice_urgency: string | null
   notice_harm_correction: boolean | null
   notice_state: string | null
+  holding_id?: string | null
+  held_by?: string | null
+  holder_basis?: string | null
+  held_since?: string | null
+  ack_due?: string | null
 }
 export type OpenEscalations = { escalations: Escalation[] }
+
+const HOLDING_KEYS = [
+  'holding_id', 'held_by', 'holder_basis', 'held_since', 'ack_due',
+] as const
+
+function nullableString(v: unknown): v is string | null {
+  return v === null || typeof v === 'string'
+}
+
+function visibleString(v: unknown): v is string {
+  return typeof v === 'string' && hasGenuinelyVisibleGlyph(v)
+}
+
+/** Validate each row from `GET /api/console/escalations` before rendering,
+ *  enforcing all-or-none across the five holding keys (`0` present = legacy
+ *  fixture; `1..4` present = drifted/partial contract -> refuse) and the
+ *  exact three `escalation_read.py` / 0152 shapes (unwritten, unheld, held)
+ *  with genuine visible glyphs on non-null ids, handles, and bases. */
+function validEscalation(raw: unknown): raw is Escalation {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return false
+  const o = raw as Record<string, unknown>
+  let present = 0
+  for (const key of HOLDING_KEYS) {
+    if (Object.prototype.hasOwnProperty.call(o, key) && o[key] !== undefined) {
+      present += 1
+    }
+  }
+  if (present === 0) return true
+  if (present !== HOLDING_KEYS.length) return false
+
+  const holdingId = o.holding_id
+  const heldBy = o.held_by
+  const basis = o.holder_basis
+  const heldSince = o.held_since
+  const ackDue = o.ack_due
+
+  if (holdingId === null) {
+    return heldBy === null && basis === null && heldSince === null && ackDue === null
+  }
+  if (!visibleString(holdingId)) return false
+  if (!nullableString(heldSince) || !nullableString(ackDue)) return false
+  if (heldBy === null) return basis === null
+  return visibleString(heldBy) && visibleString(basis)
+}
 
 /** THE ELAPSED AGE — how long this person has waited on the last inch, which
  *  is `opened_at`'s OWN meaning (`escalation_read.py`: "the age a human reads
@@ -108,6 +157,25 @@ function age(iso: string): string {
   const hours = Math.floor(mins / 60)
   if (hours < 24) return `${hours}h`
   return `${Math.floor(hours / 24)}d`
+}
+
+/** Coarse remaining or overdue span for `ack_due` relative to now, or `null`
+ *  when the timestamp is unparseable. Pure clock math only — never escalates
+ *  row register or claims a seat was told or acknowledged. */
+function ackDueInfo(iso: string): { overdue: boolean; span: string } | null {
+  const due = new Date(iso).getTime()
+  if (Number.isNaN(due)) return null
+  const delta = due - Date.now()
+  const overdue = delta < 0
+  const absMins = Math.floor(Math.abs(delta) / 60000)
+  let span: string
+  if (absMins === 0) span = '<1m'
+  else if (absMins < 60) span = `${absMins}m`
+  else {
+    const hours = Math.floor(absMins / 60)
+    span = hours < 24 ? `${hours}h` : `${Math.floor(hours / 24)}d`
+  }
+  return { overdue, span }
 }
 
 /** WHO IS AT THE SEAT — the server's own answer (`session/whoami`), passed
@@ -157,23 +225,185 @@ function ResolveAct(
   // in flight is the seat's, not this mount's (issue 941, slice 0)
   const [sending, once] = useInFlight(route)
   const [holding, setHolding] = useState(false)
+  const [confirming, setConfirming] = useState(false)
   const [refused, setRefused] = useRefusal(route)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const confirmingRef = useRef(false)
+  const inFlightRef = useRef(false)
+  const flightIdRef = useRef(0)
+  const stepGenRef = useRef(0)
+  const held = useRef(false)
+  const heldReleaseCleanup = useRef<(() => void) | null>(null)
+  const pointerHold = useRef(false)
+  const readyRef = useRef(false)
+  const sendingRef = useRef(sending)
+  const control = useRef<HTMLButtonElement | null>(null)
+  const stepRef = useRef<HTMLDivElement | null>(null)
+  const returnFocus = useRef(false)
+  const seatHandle = seat ? seat.handle : null
+  const lastSeat = useRef<string | null>(seatHandle)
+  const lastReason = useRef(reason)
 
   const ready = hasVisibleCharacter(reason) && !sending
+  readyRef.current = ready
+  sendingRef.current = sending
+
   const stop = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null
+    pointerHold.current = false
     setHolding(false)
   }, [])
-  useEffect(() => stop, [stop])
+  const clearHeldWatcher = useCallback(() => {
+    if (heldReleaseCleanup.current) {
+      heldReleaseCleanup.current()
+      heldReleaseCleanup.current = null
+    }
+  }, [])
+  const clearHeld = useCallback(() => {
+    clearHeldWatcher()
+    held.current = false
+  }, [clearHeldWatcher])
+  const armHeldWatcher = useCallback(() => {
+    clearHeldWatcher()
+    held.current = true
+    let rafId: number | null = null
+    const detach = () => {
+      window.removeEventListener('pointerup', onRelease, true)
+      window.removeEventListener('pointercancel', onRelease, true)
+    }
+    const onRelease = (ev: PointerEvent) => {
+      detach()
+      const btn = control.current
+      const noClickExpected =
+        ev.type === 'pointercancel'
+        || inFlightRef.current
+        || sendingRef.current
+        || !btn
+        || btn.disabled
+        || !btn.contains(ev.target as Node | null)
+      if (noClickExpected) {
+        held.current = false
+        heldReleaseCleanup.current = null
+        return
+      }
+      if (typeof requestAnimationFrame === 'function') {
+        rafId = requestAnimationFrame(() => {
+          rafId = null
+          held.current = false
+          heldReleaseCleanup.current = null
+        })
+      } else {
+        queueMicrotask(() => {
+          held.current = false
+          heldReleaseCleanup.current = null
+        })
+      }
+    }
+    window.addEventListener('pointerup', onRelease, true)
+    window.addEventListener('pointercancel', onRelease, true)
+    heldReleaseCleanup.current = () => {
+      detach()
+      if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafId)
+        rafId = null
+      }
+    }
+  }, [clearHeldWatcher])
+  const cancelHold = useCallback(() => {
+    clearHeld()
+    stop()
+  }, [clearHeld, stop])
+  const closeStep = useCallback((dismissed: boolean) => {
+    stepGenRef.current += 1
+    confirmingRef.current = false
+    setConfirming(false)
+    if (dismissed) {
+      if (control.current && !control.current.disabled) {
+        returnFocus.current = false
+        control.current.focus()
+      } else {
+        returnFocus.current = true
+      }
+    } else {
+      returnFocus.current = false
+    }
+  }, [])
+
+  useEffect(() => () => {
+    stop()
+    clearHeld()
+  }, [stop, clearHeld])
+  useEffect(() => {
+    if (lastReason.current !== reason) {
+      lastReason.current = reason
+      stop()
+      if (!inFlightRef.current && !sendingRef.current && confirmingRef.current) {
+        closeStep(false)
+      }
+    }
+  }, [reason, stop, closeStep])
+  useEffect(() => {
+    if (lastSeat.current !== seatHandle) {
+      lastSeat.current = seatHandle
+      stepGenRef.current += 1
+      flightIdRef.current += 1
+      inFlightRef.current = false
+      stop()
+      clearHeld()
+      if (confirmingRef.current) closeStep(false)
+      else returnFocus.current = false
+    }
+  }, [seatHandle, stop, clearHeld, closeStep])
+  useEffect(() => {
+    if (!ready) {
+      stop()
+      if (!inFlightRef.current && !sendingRef.current && confirmingRef.current) {
+        closeStep(false)
+      }
+    }
+  }, [ready, stop, closeStep])
+  useEffect(() => {
+    if (sending) stop()
+  }, [sending, stop])
+  useEffect(() => {
+    if (!sending && !ready) returnFocus.current = false
+  }, [sending, ready])
+  useEffect(() => {
+    if (confirming) stepRef.current?.focus()
+  }, [confirming])
+  useEffect(() => {
+    if (!returnFocus.current || confirming || !ready) return
+    returnFocus.current = false
+    const at = document.activeElement
+    if (at && at !== document.body && at !== control.current) return
+    control.current?.focus()
+  }, [ready, confirming])
 
   async function commit() {
+    const wasPointer = pointerHold.current
     stop()
-    await once(close)
+    if (
+      !readyRef.current
+      || inFlightRef.current
+      || sendingRef.current
+      || confirmingRef.current
+    ) {
+      return
+    }
+    if (wasPointer) armHeldWatcher()
+    const flightId = ++flightIdRef.current
+    inFlightRef.current = true
+    try {
+      await once(async () => { await close() })
+    } finally {
+      if (flightIdRef.current === flightId) {
+        inFlightRef.current = false
+      }
+    }
   }
 
-  async function close() {
+  async function close(): Promise<boolean> {
     setRefused(null)
     let res: Response | null = null
     try {
@@ -215,15 +445,70 @@ function ResolveAct(
         }
       }
       onResolved()
+      return true
     } catch (err) {
       setRefused((err as Error).message, authEpochOf(res))
+      return false
     }
   }
 
-  function start() {
-    if (!ready || timer.current !== null) return
+  function start(fromPointer: boolean) {
+    if (
+      !readyRef.current
+      || inFlightRef.current
+      || sendingRef.current
+      || timer.current !== null
+    ) {
+      return
+    }
+    if (confirmingRef.current) closeStep(false)
+    clearHeld()
+    pointerHold.current = fromPointer
     setHolding(true)
     timer.current = setTimeout(commit, HOLD_MS)
+  }
+
+  function openStep() {
+    stop()
+    if (
+      !readyRef.current
+      || inFlightRef.current
+      || sendingRef.current
+      || confirmingRef.current
+    ) {
+      return
+    }
+    stepGenRef.current += 1
+    confirmingRef.current = true
+    setConfirming(true)
+  }
+
+  async function confirm() {
+    if (!readyRef.current || inFlightRef.current || sendingRef.current) return
+    const token = stepGenRef.current
+    const flightId = ++flightIdRef.current
+    inFlightRef.current = true
+    let accepted = false
+    try {
+      await once(async () => {
+        accepted = await close()
+      })
+    } finally {
+      if (flightIdRef.current === flightId) {
+        inFlightRef.current = false
+      }
+      if (stepGenRef.current === token) {
+        if (accepted) {
+          if (confirmingRef.current) closeStep(false)
+          else returnFocus.current = false
+        } else if (confirmingRef.current) {
+          const at = document.activeElement
+          const stillHere = !at || at === document.body
+            || stepRef.current?.contains(at) === true
+          closeStep(stillHere)
+        }
+      }
+    }
   }
 
   // DON'T 11 / §5.9 — no name, no act. The shell's sign-in is the room's one
@@ -271,24 +556,44 @@ function ResolveAct(
       <div className="actrow">
         <button
           type="button"
+          ref={control}
           id={`close-${e.task_id}`}
           className={`fill signhold${holding ? ' holding' : ''}`}
           disabled={!ready}
           aria-labelledby={`esc-who-${e.task_id} close-${e.task_id}`}
           aria-describedby={`esc-meta-${e.task_id} weight-${e.task_id}`}
-          // POINTER-HOLD OR SPACE-HOLD, NEVER ENTER (§7.5's keyboard law):
-          // a claim about having reached a person must not land on a keypress
-          // that happens to be where the focus was. Enter is swallowed.
-          onPointerDown={start}
+          // POINTER-HOLD OR SPACE-HOLD (§7.5) PLUS TWO-SEPARATE-PRESSES (ruling 961):
+          // a single Enter or short click opens an inline confirm step focused
+          // on the group (never on Confirm) and commits nothing; Confirm or a
+          // full 900ms hold commits through the single shared in-flight guard.
+          onPointerDown={(ev) => {
+            if (ev.button !== 0) return
+            start(true)
+          }}
           onPointerUp={stop}
-          onPointerLeave={stop}
-          onPointerCancel={stop}
+          onPointerLeave={cancelHold}
+          onPointerCancel={cancelHold}
+          onClick={() => {
+            if (held.current) { clearHeld(); return }
+            openStep()
+          }}
           onKeyDown={(ev) => {
-            if (ev.key === 'Enter') ev.preventDefault()
-            if (ev.key === ' ' && !ev.repeat) { ev.preventDefault(); start() }
+            if (ev.key === 'Enter') {
+              ev.preventDefault()
+              if (!ev.repeat && !ev.altKey && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey) {
+                openStep()
+              }
+            }
+            if (ev.key === ' ' && !ev.altKey && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey) {
+              ev.preventDefault()
+              if (!ev.repeat) start(false)
+            }
           }}
           onKeyUp={(ev) => { if (ev.key === ' ') stop() }}
-          onBlur={stop}
+          onBlur={() => {
+            if (inFlightRef.current || sendingRef.current) stop()
+            else cancelHold()
+          }}
         >
           {/* A43 hold:close · A43-RAT 2026-08-15 */}
           Hold to close the last inch
@@ -329,12 +634,123 @@ function ResolveAct(
             your claim to have reached them — never a delivery the wire proved
           </span>
         </p>
+        {confirming && (
+          <div
+            role="group"
+            aria-labelledby={`esc-who-${e.task_id} close-${e.task_id}-confirm`}
+            aria-describedby={`esc-meta-${e.task_id}`}
+            tabIndex={-1}
+            ref={stepRef}
+            className="confirmstep"
+            onKeyDown={(ev) => {
+              if (ev.key === 'Escape') {
+                ev.preventDefault()
+                if (!inFlightRef.current && !sendingRef.current) closeStep(true)
+              }
+            }}
+            onBlur={(ev) => {
+              const next = ev.relatedTarget as Node | null
+              if (!next) {
+                if (inFlightRef.current || sendingRef.current) return
+                closeStep(false)
+                return
+              }
+              if (
+                !stepRef.current?.contains(next)
+                && !inFlightRef.current
+                && !sendingRef.current
+              ) {
+                closeStep(false)
+              }
+            }}
+          >
+            {/* DRAFT, not locked (Founder Ruling 961 / F5) — two-separate-presses
+                accessible confirm step sharing the accountability line and
+                single-flight guard with the hold control above. */}
+            <small>
+              closed by {seat.display_name} · reason required · sealed
+            </small>{' '}
+            <button
+              type="button"
+              id={`close-${e.task_id}-confirm`}
+              className="fill"
+              aria-labelledby={`esc-who-${e.task_id} close-${e.task_id}-confirm`}
+              aria-describedby={`esc-meta-${e.task_id}`}
+              disabled={!ready}
+              onClick={() => { void confirm() }}
+            >
+              Confirm: close the last inch
+            </button>{' '}
+            <button
+              type="button"
+              className="quiet"
+              disabled={sending}
+              onClick={() => {
+                if (!inFlightRef.current && !sendingRef.current) closeStep(true)
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        )}
       </div>
       {refused && (
         // §7.3 / DON'T 2 — amber ATTENTION carrying the server's sentence,
         // never alarm, and the row STAYS OPEN: a refused close must leave the
         // person exactly where they were.
         <p className="refused" role="status">{refused}</p>
+      )}
+    </div>
+  )
+}
+
+/** WHO OWES THE FOLLOW-UP (Journey B / DD-001 / issue 1041 / issue 560) — surfaced
+ *  directly on the row from `GET /api/console/escalations` (`holding_id`,
+ *  `held_by`, `holder_basis`, `held_since`, `ack_due`). Never falls back to
+ *  `notice_owner_ref` (the notice owner is not the follow-up holder), never
+ *  invents an unheld claim when legacy fixtures omit `held_by`, and never
+ *  claims a named seat was told, paged, or acknowledged. */
+function HolderLine({ e, seat }: { e: Escalation; seat: Seat | null }) {
+  if (e.held_by === undefined) return null
+  const holder = visibleString(e.held_by) ? e.held_by : null
+  const mine = holder !== null && seat !== null && holder === seat.handle
+  const basis = holder !== null && visibleString(e.holder_basis)
+    ? e.holder_basis
+    : null
+  const heldAge = holder !== null && typeof e.held_since === 'string'
+    ? age(e.held_since)
+    : ''
+  const ack = typeof e.ack_due === 'string' ? ackDueInfo(e.ack_due) : null
+  // DRAFT, not locked (Founder Ruling F5 / DD-001 / issue 1041 / issue 560) —
+  // routine operator ownership readout surfacing who currently holds this
+  // follow-up.
+  return (
+    <div className="escmeta escholder">
+      {holder ? (
+        <>
+          {mine ? 'follow-up held by you · ' : 'follow-up held by '}
+          <span className="mono">{holder}</span>
+          {basis && (
+            <>
+              {' · basis '}
+              <span className="mono">{basis}</span>
+            </>
+          )}
+          {heldAge && (
+            <>
+              {' · held '}
+              <span className="mono">{heldAge}</span>
+            </>
+          )}
+        </>
+      ) : (
+        <>nobody holds this follow-up now</>
+      )}
+      {ack && (
+        <>
+          {ack.overdue ? ' · ack overdue by ' : ' · ack due in '}
+          <span className="mono">{ack.span}</span>
+        </>
       )}
     </div>
   )
@@ -405,6 +821,7 @@ function EscRow(
         {' · waiting '}
         <span className="mono">{age(e.opened_at)}</span>
       </div>
+      <HolderLine e={e} seat={seat} />
       {/* THE ACT SITS BELOW THE EVIDENCE — the case-room's own order: the
           human closes what they are looking at, and the who/why/context are
           directly above the button that ends it. */}
@@ -468,7 +885,11 @@ export function Escalations({ seat = null }: { seat?: Seat | null } = {}) {
       // one surface whose whole job is to not hide an unreached person.
       .then((d) => {
         if (!live) return
-        if (d && Array.isArray((d as OpenEscalations).escalations)) {
+        if (
+          d
+          && Array.isArray((d as OpenEscalations).escalations)
+          && (d as OpenEscalations).escalations.every(validEscalation)
+        ) {
           setData(d as OpenEscalations)
         } else {
           // A44 esc:norecord · A44-RAT 2026-08-16
