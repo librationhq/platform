@@ -145,20 +145,25 @@ function handleKey(params) {
   active.dispatchEvent(ev)
   if (ev.defaultPrevented) return
   if (params.key === 'Tab') {
+    const leaveFocus = () => {
+      if (doc.activeElement && doc.activeElement !== doc.body && typeof doc.activeElement.blur === 'function') {
+        doc.activeElement.blur()
+      }
+    }
     const list = getTabbables(win)
     if (list.length === 0) {
-      doc.body.focus()
+      leaveFocus()
       return
     }
     const idx = list.indexOf(doc.activeElement)
     if (!shiftKey) {
       if (idx === -1) list[0].focus()
       else if (idx + 1 < list.length) list[idx + 1].focus()
-      else doc.body.focus()
+      else leaveFocus()
     } else {
       if (idx === -1) list[list.length - 1].focus()
       else if (idx - 1 >= 0) list[idx - 1].focus()
-      else doc.body.focus()
+      else leaveFocus()
     }
   } else if (params.key === 'Enter') {
     if (active && active.tagName === 'BUTTON' && !active.disabled) {
@@ -499,39 +504,98 @@ class KeyboardReach590BrowserTest(unittest.TestCase):
                 probe_data["negativeControls"],
                 {
                     "keyboardTrapCaught": True,
+                    "singleControlTrapCaught": True,
+                    "lastElementForwardTrapCaught": True,
+                    "firstElementReverseTrapCaught": True,
                     "focusLossCaught": True,
                     "missing961Caught": True,
                     "codes": {
                         "keyboardTrap": "keyboard-trap",
+                        "singleControlTrap": "keyboard-trap",
+                        "lastElementForwardTrap": "keyboard-trap",
+                        "firstElementReverseTrap": "keyboard-trap",
                         "focusLoss": "focus-dropped-to-body",
                         "missing961": "missing-961-confirmstep",
                     },
                 },
             )
 
-            # 2. Feeding a synthetic keyboard-trap page to --server MUST exit non-zero RED.
-            trap_html = (
+            # 2. Feeding synthetic keyboard-trap pages (middle, 1-control, last-forward, first-reverse)
+            # to --server MUST exit non-zero RED with code == "keyboard-trap".
+            synthetic_traps = {
+                "synthetic middle trap": (
+                    '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+                    "<title>Synthetic keyboard trap</title></head><body><main>"
+                    '<button id="first" type="button">First</button>'
+                    '<button id="trap" type="button">Trap</button>'
+                    '<button id="last" type="button">Last</button>'
+                    "<script>document.getElementById('trap').addEventListener('keydown', function(e){"
+                    "if(e.key==='Tab'){e.preventDefault();e.currentTarget.focus();}});</script>"
+                    "</main></body></html>"
+                ),
+                "synthetic single-control trap": (
+                    '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+                    "<title>Synthetic single-control trap</title></head><body><main>"
+                    '<button id="only-trap" type="button">Only trapped control</button>'
+                    "<script>document.getElementById('only-trap').addEventListener('keydown', function(e){"
+                    "if(e.key==='Tab'){e.preventDefault();e.currentTarget.focus();}});</script>"
+                    "</main></body></html>"
+                ),
+                "synthetic last-element forward trap": (
+                    '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+                    "<title>Synthetic last-element forward trap</title></head><body><main>"
+                    '<button id="first-ok" type="button">First</button>'
+                    '<button id="last-trap" type="button">Last trapped forward</button>'
+                    "<script>document.getElementById('last-trap').addEventListener('keydown', function(e){"
+                    "if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();e.currentTarget.focus();}});</script>"
+                    "</main></body></html>"
+                ),
+                "synthetic first-element reverse trap": (
+                    '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+                    "<title>Synthetic first-element reverse trap</title></head><body><main>"
+                    '<button id="first-trap" type="button">First trapped reverse</button>'
+                    '<button id="second-ok" type="button">Second</button>'
+                    "<script>document.getElementById('first-trap').addEventListener('keydown', function(e){"
+                    "if(e.key==='Tab'&&e.shiftKey){e.preventDefault();e.currentTarget.focus();}});</script>"
+                    "</main></body></html>"
+                ),
+            }
+            for trap_name, trap_html in synthetic_traps.items():
+                with self.subTest(trap=trap_name):
+                    trap_run = _run_driver(
+                        ["--server"],
+                        env=env,
+                        payload=json.dumps({trap_name: trap_html}),
+                        timeout=60,
+                    )
+                    self.assertNotEqual(trap_run.returncode, 0, f"{trap_name} MUST fail RED")
+                    trap_report = json.loads(trap_run.stdout)
+                    self.assertTrue(trap_report["failures"], f"{trap_name}: expected keyboard-trap failure entries")
+                    self.assertTrue(
+                        all(item["code"] == "keyboard-trap" for item in trap_report["failures"]),
+                        trap_report["failures"],
+                    )
+
+            # 2b. Feeding a button that suppresses outline (keeping only a resting box-shadow)
+            # MUST fail RED with code == "missing-focus-indicator" (P2-1).
+            no_outline_html = (
                 '<!doctype html><html lang="en"><head><meta charset="utf-8">'
-                "<title>Synthetic keyboard trap</title></head><body><main>"
-                '<button id="first" type="button">First</button>'
-                '<button id="trap" type="button">Trap</button>'
-                '<button id="last" type="button">Last</button>'
-                "<script>document.getElementById('trap').addEventListener('keydown', function(e){"
-                "if(e.key==='Tab'){e.preventDefault();e.currentTarget.focus();}});</script>"
+                "<title>Synthetic suppressed focus ring</title></head><body><main>"
+                '<button id="no-ring" type="button" style="outline: none; box-shadow: 0 2px 6px rgba(0,0,0,0.4)">No ring</button>'
                 "</main></body></html>"
             )
-            trap_run = _run_driver(
+            no_ring_run = _run_driver(
                 ["--server"],
                 env=env,
-                payload=json.dumps({"synthetic trap page": trap_html}),
+                payload=json.dumps({"synthetic suppressed focus ring": no_outline_html}),
                 timeout=60,
             )
-            self.assertNotEqual(trap_run.returncode, 0, "synthetic keyboard trap MUST fail RED")
-            trap_report = json.loads(trap_run.stdout)
-            self.assertTrue(trap_report["failures"], "expected keyboard-trap failure entries")
+            self.assertNotEqual(no_ring_run.returncode, 0, "suppressed outline with only resting box-shadow MUST fail RED")
+            no_ring_report = json.loads(no_ring_run.stdout)
+            self.assertTrue(no_ring_report["failures"], "expected missing-focus-indicator failure entries")
             self.assertTrue(
-                all(item["code"] == "keyboard-trap" for item in trap_report["failures"]),
-                trap_report["failures"],
+                all(item["code"] == "missing-focus-indicator" for item in no_ring_report["failures"]),
+                no_ring_report["failures"],
             )
 
             # 3. Feeding the real FastAPI-generated member door HTML through --server passes cleanly.
@@ -567,16 +631,16 @@ class KeyboardReach590BrowserTest(unittest.TestCase):
             env={**os.environ, **COLD_RUNNER_BROWSER_DEADLINES},
             timeout=AUDIT_DEADLINE_SECONDS,
         )
-        result = json.loads(run.stdout) if run.stdout.strip() else {}
-        if "unavailable" in result and run.returncode == 0:
-            if os.environ.get("CI") or os.environ.get("LIBRATION_REQUIRE_BROWSER") == "1":
-                self.fail(f"Chromium unavailable in required mode: {result['unavailable']}")
-            self.skipTest(result["unavailable"])
         self.assertEqual(
             run.returncode,
             0,
             f"keyboard_reach_590.chromium.mjs --spa exited {run.returncode}: {run.stderr.strip() or run.stdout.strip()}",
         )
+        result = json.loads(run.stdout)
+        if "unavailable" in result:
+            if os.environ.get("CI") or os.environ.get("LIBRATION_REQUIRE_BROWSER") == "1":
+                self.fail(f"Chromium unavailable in required mode: {result['unavailable']}")
+            self.skipTest(result["unavailable"])
 
         # Journey 1: Member Report -> Receipt -> Contest -> Urgent Deflection -> 1-Tab 911.
         j1 = result["journey1"]
@@ -609,6 +673,9 @@ class KeyboardReach590BrowserTest(unittest.TestCase):
         # Real-Chromium Negative Controls.
         neg = result["negativeControls"]
         self.assertTrue(neg["keyboardTrapCaught"])
+        self.assertTrue(neg["singleControlTrapCaught"])
+        self.assertTrue(neg["lastElementForwardTrapCaught"])
+        self.assertTrue(neg["firstElementReverseTrapCaught"])
         self.assertTrue(neg["focusLossCaught"])
         self.assertTrue(neg["missing961Caught"])
 
@@ -620,16 +687,16 @@ class KeyboardReach590BrowserTest(unittest.TestCase):
             payload=json.dumps(member_doors),
             timeout=AUDIT_DEADLINE_SECONDS,
         )
-        result = json.loads(run.stdout) if run.stdout.strip() else {}
-        if "unavailable" in result and run.returncode == 0:
-            if os.environ.get("CI") or os.environ.get("LIBRATION_REQUIRE_BROWSER") == "1":
-                self.fail(f"Chromium unavailable in required mode: {result['unavailable']}")
-            self.skipTest(result["unavailable"])
         self.assertEqual(
             run.returncode,
             0,
             f"keyboard_reach_590.chromium.mjs --server exited {run.returncode}: {run.stderr.strip() or run.stdout.strip()}",
         )
+        result = json.loads(run.stdout)
+        if "unavailable" in result:
+            if os.environ.get("CI") or os.environ.get("LIBRATION_REQUIRE_BROWSER") == "1":
+                self.fail(f"Chromium unavailable in required mode: {result['unavailable']}")
+            self.skipTest(result["unavailable"])
         self.assertEqual(result["failures"], [], result["failures"])
         self.assertEqual(result["pages"], list(member_doors.keys()))
         expected_hashes = {

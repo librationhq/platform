@@ -70,6 +70,74 @@ export const NEGATIVE_CONTROL_HTML = {
     </script>
   </body>
 </html>`,
+  singleControlTrap: `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Negative control: single-control keyboard trap</title>
+  </head>
+  <body>
+    <main>
+      <h1>Negative control single-control trap</h1>
+      <button id="only-trapped-button" type="button">Only trapped control</button>
+    </main>
+    <script>
+      document.getElementById('only-trapped-button').addEventListener('keydown', function (ev) {
+        if (ev.key === 'Tab') {
+          ev.preventDefault()
+          ev.currentTarget.focus()
+        }
+      })
+    </script>
+  </body>
+</html>`,
+  lastElementForwardTrap: `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Negative control: last-element forward trap</title>
+  </head>
+  <body>
+    <main>
+      <h1>Negative control last-element forward trap</h1>
+      <button id="first-untouched" type="button">First control</button>
+      <button id="last-trapped-forward" type="button">Last trapped forward</button>
+    </main>
+    <script>
+      document.getElementById('last-trapped-forward').addEventListener('keydown', function (ev) {
+        if (ev.key === 'Tab' && !ev.shiftKey) {
+          ev.preventDefault()
+          ev.currentTarget.focus()
+        }
+      })
+    </script>
+  </body>
+</html>`,
+  firstElementReverseTrap: `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Negative control: first-element reverse trap</title>
+  </head>
+  <body>
+    <main>
+      <h1>Negative control first-element reverse trap</h1>
+      <button id="first-trapped-reverse" type="button">First trapped reverse</button>
+      <button id="second-untouched" type="button">Second control</button>
+    </main>
+    <script>
+      document.getElementById('first-trapped-reverse').addEventListener('keydown', function (ev) {
+        if (ev.key === 'Tab' && ev.shiftKey) {
+          ev.preventDefault()
+          ev.currentTarget.focus()
+        }
+      })
+    </script>
+  </body>
+</html>`,
   focusLossToBody: `<!doctype html>
 <html lang="en">
   <head>
@@ -746,9 +814,7 @@ const INSPECT_ACTIVE_EXPRESSION = `(() => {
     if (!el || el.nodeType !== 1) return false
     const style = getComputedStyle(el)
     const outlineWidth = parseFloat(style.outlineWidth || '0')
-    if (style.outlineStyle && style.outlineStyle !== 'none' && outlineWidth > 0) return true
-    if (style.boxShadow && style.boxShadow !== 'none') return true
-    return false
+    return Boolean(style.outlineStyle && style.outlineStyle !== 'none' && outlineWidth > 0)
   }
   function selectorHint(el) {
     if (!el || el === document.body || el === document.documentElement) return 'document.body'
@@ -806,10 +872,28 @@ async function inspectActive(session) {
 async function tabUntil(
   session,
   matcher,
-  { shift = false, maxTabs = 40, label = 'target control', requireIndicator = true } = {},
+  { shift = false, maxTabs = 40, label = 'target control', requireIndicator = true, allowCurrent = false } = {},
 ) {
   const trace = []
   let prev = await inspectActive(session)
+  if (allowCurrent && !prev.isBody && matcher(prev)) {
+    trace.push(prev.selectorHint)
+    if (!prev.visibleAtFocus) {
+      throw new KeyboardReachFailure(
+        'obscured-focus',
+        `Focused control ${prev.selectorHint} is obscured while seeking ${label}.`,
+        { step: 0, selectorHint: prev.selectorHint, trace },
+      )
+    }
+    if (requireIndicator && !prev.hasFocusIndicator) {
+      throw new KeyboardReachFailure(
+        'missing-focus-indicator',
+        `Focused control ${prev.selectorHint} lacks a visible focus indicator (${label}).`,
+        { step: 0, selectorHint: prev.selectorHint, trace },
+      )
+    }
+    return { steps: 0, element: prev, trace }
+  }
   for (let step = 1; step <= maxTabs; step += 1) {
     await pressTab(session, { shift })
     await settleFrame(session)
@@ -895,6 +979,7 @@ async function verify961Route(session, {
   expectedPostUrl,
   waitUntilSettled,
   commandTimeoutMs,
+  openTimeoutMs = commandTimeoutMs,
 }) {
   const beforeHold = await inspectActive(session)
   if (!holdMatcher(beforeHold) || !beforeHold.visibleAtFocus || !beforeHold.hasFocusIndicator) {
@@ -910,7 +995,7 @@ async function verify961Route(session, {
   await pressEnter(session)
   const openedAt = performance.now()
   let confirmStepOpen = false
-  while (performance.now() - openedAt < Math.min(2000, commandTimeoutMs)) {
+  while (performance.now() - openedAt < openTimeoutMs) {
     await settleFrame(session)
     const state = await inspectActive(session)
     const exists = await evalValue(session, `Boolean(document.querySelector(${JSON.stringify(confirmStepSelector)}))`)
@@ -940,7 +1025,7 @@ async function verify961Route(session, {
   await pollCondition(
     session,
     `!document.querySelector(${JSON.stringify(confirmStepSelector)})`,
-    { timeoutMs: Math.min(2000, commandTimeoutMs), timeoutMessage: `${panelName}: Escape did not dismiss .confirmstep.` },
+    { timeoutMs: commandTimeoutMs, timeoutMessage: `${panelName}: Escape did not dismiss .confirmstep.` },
   )
   await settleFrame(session)
   const afterEscape = await inspectActive(session)
@@ -971,7 +1056,7 @@ async function verify961Route(session, {
   await pollCondition(
     session,
     `Boolean(document.querySelector(${JSON.stringify(confirmStepSelector)})) && document.activeElement?.classList?.contains('confirmstep')`,
-    { timeoutMs: Math.min(2000, commandTimeoutMs), timeoutMessage: `${panelName}: re-opening .confirmstep failed.` },
+    { timeoutMs: commandTimeoutMs, timeoutMessage: `${panelName}: re-opening .confirmstep failed.` },
   )
   const confirmDuringCancel = await tabUntil(
     session,
@@ -1001,7 +1086,7 @@ async function verify961Route(session, {
   await pollCondition(
     session,
     `!document.querySelector(${JSON.stringify(confirmStepSelector)})`,
-    { timeoutMs: Math.min(2000, commandTimeoutMs), timeoutMessage: `${panelName}: Cancel button did not dismiss .confirmstep.` },
+    { timeoutMs: commandTimeoutMs, timeoutMessage: `${panelName}: Cancel button did not dismiss .confirmstep.` },
   )
   await settleFrame(session)
   const afterCancel = await inspectActive(session)
@@ -1025,7 +1110,7 @@ async function verify961Route(session, {
   await pollCondition(
     session,
     `Boolean(document.querySelector(${JSON.stringify(confirmStepSelector)})) && document.activeElement?.classList?.contains('confirmstep')`,
-    { timeoutMs: Math.min(2000, commandTimeoutMs), timeoutMessage: `${panelName}: second re-open of .confirmstep failed.` },
+    { timeoutMs: commandTimeoutMs, timeoutMessage: `${panelName}: second re-open of .confirmstep failed.` },
   )
   await tabUntil(
     session,
@@ -1209,13 +1294,15 @@ async function runJourney2Console(directory, session, html, commandTimeoutMs) {
     'window.__keyboardReach590?.ready === true && document.querySelector("#op-handle") !== null',
     { timeoutMs: commandTimeoutMs, timeoutMessage: 'Journey 2 signed-out console sign-in form did not mount.' },
   )
+  await settleFrame(session)
 
   const ids = await evalValue(session, 'window.__keyboardReach590.ids')
 
-  // Keyboard-only Sign-In.
+  // Keyboard-only Sign-In (allowCurrent supports both pre-#3809 Tab reach and post-#3809 autofocus).
   await tabUntil(session, (el) => el.id === 'op-handle', {
     maxTabs: 15,
     label: 'operator handle input #op-handle',
+    allowCurrent: true,
   })
   await typeKeys(session, ids.operatorHandle)
   await tabUntil(session, (el) => el.id === 'op-password', {
@@ -1230,10 +1317,12 @@ async function runJourney2Console(directory, session, html, commandTimeoutMs) {
   )
   await pressEnter(session)
 
-  // Wait for all three #961 acting panels to mount under the signed-in seat.
+  // Wait for all signed-in panels (including Dispatch and FreezeSwitch) to settle before Tab traversal.
   await pollCondition(
     session,
     'document.querySelector(".signin form") === null'
+    + ' && document.querySelector("#assign-card") !== null'
+    + ' && document.querySelector(".freezebox button") !== null'
     + ' && document.querySelector("section[aria-label=\\"Open appeals\\"] select") !== null'
     + ' && document.querySelector("section[aria-label=\\"Record requests\\"] select") !== null'
     + ' && Array.from(document.querySelectorAll(".sebox button")).some((b) => (b.textContent || "").includes("Activate serious-event mode"))',
@@ -1323,10 +1412,11 @@ async function runJourney2Console(directory, session, html, commandTimeoutMs) {
     'document.querySelector(".sebox .seform textarea") !== null',
     { timeoutMs: commandTimeoutMs, timeoutMessage: 'SeriousEvent activate form did not open.' },
   )
+  await settleFrame(session)
   await tabUntil(
     session,
     (el) => el.inSeriousEvent && el.tag === 'textarea',
-    { maxTabs: 25, label: 'SeriousEvent reason textarea' },
+    { maxTabs: 25, label: 'SeriousEvent reason textarea', allowCurrent: true },
   )
   await typeKeys(session, FICTIONAL_SERIOUS_EVENT_REASON)
   await tabUntil(
@@ -1443,10 +1533,25 @@ async function traverseServerPageKeyboard(session, name, width) {
     )
   }
 
-  // Reverse pass: real CDP Shift+Tab from the last focused element must reach every tabbable element in reverse.
+  // Reverse pass and boundary escape checks: prove focus can leave the final control forward
+  // and leave the first control in reverse without trapping.
   if (expectedCount === 1) {
-    await pressTab(session, { shift: false })
-    await settleFrame(session)
+    // Full Chrome (--headless=new) may wrap once across a sole control before exiting to browser chrome;
+    // allow up to 2 presses to leave the single control, while any real keyboard trap never leaves.
+    let afterLeave = null
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      await pressTab(session, { shift: false })
+      await settleFrame(session)
+      afterLeave = await inspectActive(session)
+      if (afterLeave.isBody || afterLeave.tabbableIndex !== 0) break
+    }
+    if (!afterLeave.isBody && afterLeave.tabbableIndex === 0) {
+      throw new KeyboardReachFailure(
+        'keyboard-trap',
+        `${name} at ${width}px: forward Tab trapped on single control ${afterLeave.selectorHint}.`,
+        { surface: name, width, direction: 'forward', selectorHint: afterLeave.selectorHint },
+      )
+    }
     await pressTab(session, { shift: true })
     await settleFrame(session)
     let curr = await inspectActive(session)
@@ -1462,6 +1567,20 @@ async function traverseServerPageKeyboard(session, name, width) {
         { surface: name, width, direction: 'reverse', reached: curr.selectorHint, expected: expectedHints },
       )
     }
+    let afterReverseLeave = null
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      await pressTab(session, { shift: true })
+      await settleFrame(session)
+      afterReverseLeave = await inspectActive(session)
+      if (afterReverseLeave.isBody || afterReverseLeave.tabbableIndex !== 0) break
+    }
+    if (!afterReverseLeave.isBody && afterReverseLeave.tabbableIndex === 0) {
+      throw new KeyboardReachFailure(
+        'keyboard-trap',
+        `${name} at ${width}px: Shift+Tab trapped on single control ${afterReverseLeave.selectorHint}.`,
+        { surface: name, width, direction: 'reverse', selectorHint: afterReverseLeave.selectorHint },
+      )
+    }
     return {
       surface: name,
       width,
@@ -1470,9 +1589,23 @@ async function traverseServerPageKeyboard(session, name, width) {
       reverseReached: [curr.selectorHint],
     }
   }
-  const reverseIndices = [forwardIndices[forwardIndices.length - 1]]
-  const reverseHints = [forwardHints[forwardHints.length - 1]]
-  prevIndex = reverseIndices[0]
+
+  // Boundary forward escape check: pressing Tab from the last control must leave it.
+  const lastForwardIdx = forwardIndices[forwardIndices.length - 1]
+  await pressTab(session, { shift: false })
+  await settleFrame(session)
+  const afterLastForward = await inspectActive(session)
+  if (!afterLastForward.isBody && afterLastForward.tabbableIndex === lastForwardIdx) {
+    throw new KeyboardReachFailure(
+      'keyboard-trap',
+      `${name} at ${width}px: forward Tab trapped on last control ${afterLastForward.selectorHint}.`,
+      { surface: name, width, direction: 'forward', selectorHint: afterLastForward.selectorHint },
+    )
+  }
+
+  const reverseIndices = []
+  const reverseHints = []
+  prevIndex = -1
   for (let step = 1; step <= maxSteps && reverseIndices.length < expectedCount; step += 1) {
     await pressTab(session, { shift: true })
     await settleFrame(session)
@@ -1522,6 +1655,19 @@ async function traverseServerPageKeyboard(session, name, width) {
     )
   }
 
+  // Boundary reverse escape check: pressing Shift+Tab from the first control must leave it.
+  const lastReverseIdx = reverseIndices[reverseIndices.length - 1]
+  await pressTab(session, { shift: true })
+  await settleFrame(session)
+  const afterFirstReverse = await inspectActive(session)
+  if (!afterFirstReverse.isBody && afterFirstReverse.tabbableIndex === lastReverseIdx) {
+    throw new KeyboardReachFailure(
+      'keyboard-trap',
+      `${name} at ${width}px: Shift+Tab trapped on first control ${afterFirstReverse.selectorHint}.`,
+      { surface: name, width, direction: 'reverse', selectorHint: afterFirstReverse.selectorHint },
+    )
+  }
+
   return {
     surface: name,
     width,
@@ -1534,17 +1680,27 @@ async function traverseServerPageKeyboard(session, name, width) {
 // ── Negative-Control Probes (prove the driver catches real defects RED) ──────
 
 async function runNegativeControlProbes(directory, session, commandTimeoutMs) {
-  // 1. Keyboard trap HTML must fail with 'keyboard-trap'.
-  let keyboardTrapCode = null
-  try {
-    await loadDocument(session, join(directory, 'neg-trap.html'), NEGATIVE_CONTROL_HTML.keyboardTrap, 1280, commandTimeoutMs)
-    await traverseServerPageKeyboard(session, 'negative-control-keyboard-trap', 1280)
-  } catch (error) {
-    if (error instanceof KeyboardReachFailure) keyboardTrapCode = error.code
-    else throw error
-  }
-  if (keyboardTrapCode !== 'keyboard-trap') {
-    throw new Error(`Negative control failed: expected keyboard-trap, observed ${JSON.stringify(keyboardTrapCode)}.`)
+  // 1. Keyboard trap HTML (middle, 1-control, last-element forward, first-element reverse) must all fail with 'keyboard-trap'.
+  const trapProbes = [
+    ['keyboardTrap', 'neg-trap.html', 'negative-control-keyboard-trap'],
+    ['singleControlTrap', 'neg-single-trap.html', 'negative-control-single-trap'],
+    ['lastElementForwardTrap', 'neg-last-forward-trap.html', 'negative-control-last-forward-trap'],
+    ['firstElementReverseTrap', 'neg-first-reverse-trap.html', 'negative-control-first-reverse-trap'],
+  ]
+  const trapCodes = {}
+  for (const [key, filename, label] of trapProbes) {
+    let code = null
+    try {
+      await loadDocument(session, join(directory, filename), NEGATIVE_CONTROL_HTML[key], 1280, commandTimeoutMs)
+      await traverseServerPageKeyboard(session, label, 1280)
+    } catch (error) {
+      if (error instanceof KeyboardReachFailure) code = error.code
+      else throw error
+    }
+    if (code !== 'keyboard-trap') {
+      throw new Error(`Negative control ${key} failed: expected keyboard-trap, observed ${JSON.stringify(code)}.`)
+    }
+    trapCodes[key] = code
   }
 
   // 2. Focus loss to document.body HTML must fail with 'focus-dropped-to-body'.
@@ -1559,7 +1715,7 @@ async function runNegativeControlProbes(directory, session, commandTimeoutMs) {
     await pollCondition(
       session,
       '(document.getElementById("status-area")?.textContent || "").includes("Submitted")',
-      { timeoutMs: Math.min(2000, commandTimeoutMs), timeoutMessage: 'Negative control focus-loss button did not submit.' },
+      { timeoutMs: commandTimeoutMs, timeoutMessage: 'Negative control focus-loss button did not submit.' },
     )
     await settleFrame(session)
     const after = await inspectActive(session)
@@ -1587,7 +1743,8 @@ async function runNegativeControlProbes(directory, session, commandTimeoutMs) {
       holdMatcher: (el) => el.id === 'hold-only-action',
       confirmStepSelector: '.confirmstep',
       expectedPostUrl: '/api/console/fictional-missing-961',
-      commandTimeoutMs: Math.min(600, commandTimeoutMs),
+      commandTimeoutMs,
+      openTimeoutMs: Math.min(1000, commandTimeoutMs),
       waitUntilSettled: async () => {},
     })
   } catch (error) {
@@ -1600,10 +1757,16 @@ async function runNegativeControlProbes(directory, session, commandTimeoutMs) {
 
   return {
     keyboardTrapCaught: true,
+    singleControlTrapCaught: true,
+    lastElementForwardTrapCaught: true,
+    firstElementReverseTrapCaught: true,
     focusLossCaught: true,
     missing961Caught: true,
     codes: {
-      keyboardTrap: keyboardTrapCode,
+      keyboardTrap: trapCodes.keyboardTrap,
+      singleControlTrap: trapCodes.singleControlTrap,
+      lastElementForwardTrap: trapCodes.lastElementForwardTrap,
+      firstElementReverseTrap: trapCodes.firstElementReverseTrap,
       focusLoss: focusLossCode,
       missing961: missing961Code,
     },
@@ -1624,13 +1787,13 @@ export async function auditSpaKeyboardReach(env = process.env) {
     }
     throw new Error(browser.error)
   }
+  const [template, { code, css }] = await Promise.all([
+    readFile(new URL('../index.html', import.meta.url), 'utf8'),
+    bundleKeyboardFixture(),
+  ])
+  const memberHtml = renderKeyboardReachHtml(template, code, css, '/')
+  const consoleHtml = renderKeyboardReachHtml(template, code, css, '/console')
   return await withChromium(browser.command, async (directory, session) => {
-    const [template, { code, css }] = await Promise.all([
-      readFile(new URL('../index.html', import.meta.url), 'utf8'),
-      bundleKeyboardFixture(),
-    ])
-    const memberHtml = renderKeyboardReachHtml(template, code, css, '/')
-    const consoleHtml = renderKeyboardReachHtml(template, code, css, '/console')
     const journey1 = await runJourney1Member(directory, session, memberHtml, commandDeadline.limitMs)
     const journey2 = await runJourney2Console(directory, session, consoleHtml, commandDeadline.limitMs)
     const negativeControls = await runNegativeControlProbes(directory, session, commandDeadline.limitMs)

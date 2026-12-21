@@ -68,7 +68,6 @@ type SeriousEventPostureFixture = {
 }
 
 const FICTIONAL_OPENED_AT = '2026-12-20T12:00:00.000Z'
-const FICTIONAL_EXPIRES_AT = '2027-12-20T13:00:00.000Z'
 
 function parseJsonBody(raw: BodyInit | null | undefined): unknown {
   if (typeof raw !== 'string' || !raw.trim()) return null
@@ -339,7 +338,7 @@ export function createKeyboardReachHarness(
             scope_zone: scopeZone,
             activated_at: FICTIONAL_OPENED_AT,
             ttl_minutes: ttlMinutes,
-            expires_at: FICTIONAL_EXPIRES_AT,
+            expires_at: new Date(Date.now() + 3600_000).toISOString(),
             supersedes_mode_id: null,
           },
         ],
