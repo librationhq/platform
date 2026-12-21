@@ -434,8 +434,13 @@ class Batch53wTriageRoutePgTest(unittest.TestCase):
                 apply_mod._intake_distress_engaged(
                     cur, T1, card_id, lock=True, lock_mode=_EvilLockMode(), check_door=False
                 )
-            # All 4 allowed exact str lock modes succeed against PG18
-            for mode in ("FOR UPDATE", "FOR NO KEY UPDATE", "FOR SHARE", "FOR KEY SHARE"):
+            # #3531: FOR KEY SHARE is refused (does not block FOR NO KEY UPDATE)
+            with self.assertRaises(ValueError):
+                apply_mod._intake_distress_engaged(
+                    cur, T1, card_id, lock=True, lock_mode="FOR KEY SHARE", check_door=False
+                )
+            # All 3 allowed exact str lock modes succeed against PG18
+            for mode in ("FOR UPDATE", "FOR NO KEY UPDATE", "FOR SHARE"):
                 with self.subTest(lock_mode=mode):
                     self.assertFalse(
                         apply_mod._intake_distress_engaged(
