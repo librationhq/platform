@@ -104,12 +104,21 @@ from packages.spine.notify.aggregate_cap import (
     _TIMESTAMPTZ_RE,
     is_two_human_approval,
 )
-from packages.spine.notify.compose import NEWEST_SNAPSHOT, OFF_SPAN
+from packages.spine.notify.compose import (
+    NEWEST_SNAPSHOT,
+    OFF_SPAN,
+    artifact_hash,
+    rendering_artifact,
+)
 from packages.spine.notify.send import (NO_SIGNED_WORDS, Unsendable,
                                         check_sendable, signed_words)
 from packages.spine.notify.templates import render_body
 from packages.spine.notify.withheld import Why, withheld_why
-from packages.spine.reasons import has_visible_character, require_canonical_uuid
+from packages.spine.reasons import (
+    has_visible_character,
+    normalize_db_uuid,
+    require_canonical_uuid,
+)
 from packages.spine.statespec.model import (
     Aud, Base, NOTICE_IN_FLIGHT, Protect,
 )
@@ -564,6 +573,12 @@ class CardNotice(BaseModel):
     #: Issue #2645: active Gate-6 rolling-window aggregate-cap hold read from
     #: `spine.outbox` (`None` when not held or cleared by two-human approval).
     aggregate_cap_hold: AggregateCapHold | None = None
+    #: Issue #493 (DD-033): hex SHA-256 digest of the canonical rendering
+    #: artifact (`compose.artifact_hash(compose.rendering_artifact(...))`)
+    #: served on an approvable draft notice so `POST /notices/{id}/approve`
+    #: proves the approver is signing the exact words and audience they were
+    #: shown. `None` when the notice is not approvable.
+    rendering_hash: str | None = None
 
 
 class CardNotices(BaseModel):
@@ -760,10 +775,14 @@ def read_notices(conn, *, tenant_id: str, card_id: str) -> CardNotices:
         # shows a human before they sign IS the number the approval binds, and
         # a copy is how those two start to disagree (P1-1).
         counts: dict[bool, int | None] = {}
+        snapshots: dict[bool, str | None] = {}
         for lineage in {bool(r["harm_correction"]) for r in rows}:
             cur.execute(NEWEST_SNAPSHOT, (tenant_id, wanted, lineage))
             snap = cur.fetchone()
             counts[lineage] = None if snap is None else snap[1]
+            snapshots[lineage] = (
+                None if snap is None else normalize_db_uuid(snap[0])
+            )
 
     # #873: A NOTICE THE WIRE REFUSES IS NOT IN FLIGHT. Its queued rows are
     # asked of the wire's own check (`send.check_sendable`, the same function
@@ -819,27 +838,85 @@ def read_notices(conn, *, tenant_id: str, card_id: str) -> CardNotices:
                 correction_event_id=str(r["correction_event_id"]),
                 corrected_literal=r["corrected_literal"],
                 corrected_at=r["corrected_at"])
-        recipient_count = counts[bool(r["harm_correction"])]
+        lineage = bool(r["harm_correction"])
+        recipient_count = counts[lineage]
+        has_prior_approval = (
+            r.get("approval_id") is not None or approval is not None
+        )
         # OUTSIDE the cursor block above, deliberately: the unsigned
-        # branch calls `render_body`, which opens its own cursor on this
-        # connection. One extra pair of statements per UNSIGNED notice on
-        # the card — signed notices cost nothing, because their bytes came
-        # back with the row.
-        # ponytail: N+1 on drafts, and a card carries a handful. Batch it
-        # the day a card's notice list is long enough to measure.
-        words = _words(conn, tenant_id=tenant_id, row=r)
-        approvable, unapprovable_reason = console_approvability(
+        # branch calls `render_body` (or `rendering_artifact` for an
+        # approvable draft, DD-033 / #493), which opens its own cursor on this
+        # connection. Signed and non-approvable notices cost nothing extra.
+        pre_approvable, _ = console_approvability(
             state=r["state"],
-            harm_correction=bool(r["harm_correction"]),
+            harm_correction=lineage,
             card_base=r["card_base"],
             card_protect=r["card_protect"],
             audience_status=r["audience_status"],
             recipient_count=recipient_count,
-            words_body=words.body,
-            has_prior_approval=(
-                r.get("approval_id") is not None or approval is not None
-            ),
+            words_body="x",
+            has_prior_approval=has_prior_approval,
         )
+        rendering_hash: str | None = None
+        snap_id = snapshots[lineage]
+        if pre_approvable and snap_id is not None:
+            try:
+                art = rendering_artifact(
+                    conn,
+                    tenant_id=tenant_id,
+                    snapshot_id=snap_id,
+                    notice_id=nid,
+                    _render_fn=render_body,
+                )
+            except ValueError as e:
+                words = NoticeWords(
+                    source="notice_columns",
+                    body=None,
+                    refusal=str(e),
+                    instruction=r["instruction"],
+                )
+                approvable, unapprovable_reason = console_approvability(
+                    state=r["state"],
+                    harm_correction=lineage,
+                    card_base=r["card_base"],
+                    card_protect=r["card_protect"],
+                    audience_status=r["audience_status"],
+                    recipient_count=recipient_count,
+                    words_body=None,
+                    has_prior_approval=has_prior_approval,
+                )
+            else:
+                recipient_count = art["recipient_count"]
+                words = NoticeWords(
+                    source="notice_columns",
+                    body=art["rendered_body"],
+                    refusal=None,
+                    instruction=art["instruction"],
+                )
+                approvable, unapprovable_reason = console_approvability(
+                    state=r["state"],
+                    harm_correction=lineage,
+                    card_base=r["card_base"],
+                    card_protect=r["card_protect"],
+                    audience_status=r["audience_status"],
+                    recipient_count=recipient_count,
+                    words_body=words.body,
+                    has_prior_approval=has_prior_approval,
+                )
+                if approvable:
+                    rendering_hash = artifact_hash(art).hex()
+        else:
+            words = _words(conn, tenant_id=tenant_id, row=r)
+            approvable, unapprovable_reason = console_approvability(
+                state=r["state"],
+                harm_correction=lineage,
+                card_base=r["card_base"],
+                card_protect=r["card_protect"],
+                audience_status=r["audience_status"],
+                recipient_count=recipient_count,
+                words_body=words.body,
+                has_prior_approval=has_prior_approval,
+            )
         aggregate_cap_hold = parse_aggregate_cap_hold(
             r.get("aggregate_cap_hold_raw"),
             approver_ref=r["approver_ref"],
@@ -858,7 +935,8 @@ def read_notices(conn, *, tenant_id: str, card_id: str) -> CardNotices:
             words=words,
             approvable=approvable,
             unapprovable_reason=unapprovable_reason,
-            aggregate_cap_hold=aggregate_cap_hold))
+            aggregate_cap_hold=aggregate_cap_hold,
+            rendering_hash=rendering_hash))
 
     # THE CANONICAL FORM, not the caller's spelling — the same reason
     # `ledger.py` echoes the normalised id: the surface builds links from it.

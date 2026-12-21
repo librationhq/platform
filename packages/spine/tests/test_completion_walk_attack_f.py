@@ -17,8 +17,9 @@ from unittest import mock
 from packages.spine.api import console_api
 from packages.spine.console import queue as console_queue
 from packages.spine.tests.walk_attack_case import (
-    walk_under, _APPLIED, WRONG_READER, _old_route_left_in_a_comment,
-    _approval_recorded_as_the_approver)
+    walk_under, during, _APPLIED, WRONG_READER, _old_route_left_in_a_comment,
+    _approval_recorded_as_the_approver, _allow_approver_precheck,
+    _require_any_notice_approver)
 
 
 class TheCureAttackedRoundTwo(unittest.TestCase):
@@ -38,6 +39,9 @@ class TheCureAttackedRoundTwo(unittest.TestCase):
             mock.patch.object(console_queue, "READER_ROLE", WRONG_READER),
             mock.patch.object(pathlib.Path, "read_text",
                               _old_route_left_in_a_comment),
+            mock.patch.object(console_api, "_require_any_notice_approver",
+                              during("1.5b", _allow_approver_precheck,
+                                     _require_any_notice_approver)),
             mock.patch.object(console_api, "record_approval",
                               _approval_recorded_as_the_approver),
         ], attrs={"child_env": {"WALK_BREAK": "0z-another",

@@ -174,6 +174,20 @@ class RejectRoute(unittest.TestCase):
                                 json=body)
 
     def _approve(self, notice, **body):
+        if "rendering_hash" not in body:
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT card_id::text, state FROM spine.notices "
+                            "WHERE tenant_id = %s AND notice_id = %s",
+                            (T1, notice))
+                row = cur.fetchone()
+            if row is not None and row[1] in ("draft", "pending_approval"):
+                rd = self.client.get(f"/api/console/cards/{row[0]}/notices")
+                if rd.status_code == 200:
+                    for n in rd.json()["notices"]:
+                        if (n["notice_id"] == str(notice)
+                                and n.get("rendering_hash")):
+                            body["rendering_hash"] = n["rendering_hash"]
+                            break
         return self.client.post(f"/api/console/notices/{notice}/approve",
                                 json=body)
 

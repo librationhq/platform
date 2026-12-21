@@ -41,6 +41,8 @@ class StoreHoldAPI(unittest.TestCase):
     def _exercise(self, *, serial):
         notice, card, _ = self._drafted('race1' if serial else 'race0', routed=True)
         self.assertEqual(self._sign_in().status_code, 200)
+        digest = self.client.get(
+            f'/api/console/cards/{card}/notices').json()['notices'][0]['rendering_hash']
         before = self._snapshot(card)
         real_approval = console_api.record_approval
         observations = []
@@ -78,7 +80,8 @@ class StoreHoldAPI(unittest.TestCase):
 
         with patch.object(console_api, 'record_approval', enclosing_act):
             response = self.client.post(f'/api/console/notices/{notice}/approve',
-                                        json={'reason': 'fictional private reason'})
+                                        json={'reason': 'fictional private reason',
+                                              'rendering_hash': digest})
         after = self._snapshot(card)
         print('STORE_API', json.dumps({'serial': serial, 'status': response.status_code,
               'body': response.text, 'database_errors': observations,

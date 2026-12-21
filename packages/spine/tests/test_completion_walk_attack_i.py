@@ -29,7 +29,7 @@ from packages.spine.tests.walk_attack_case import (
     _filed_with_other_words, _approval_recorded_as_the_dispatcher,
     _approval_not_written, _answer_not_written, _in_flight_read_as_done,
     _follow_ups_under_another_member, _dispatch, _old_text_sent_again,
-    _a_floor_dropped)
+    _a_floor_dropped, _allow_approver_precheck, _require_any_notice_approver)
 
 
 class EveryStepAnotherBreakFirstRun(Breaks, unittest.TestCase):
@@ -76,7 +76,11 @@ class EveryStepAnotherBreakFirstRun(Breaks, unittest.TestCase):
     #: ordinary step, on her page showing the answer given)
     #: (#464: ~~"1.3"~~: no longer marked; its break here fails it as an
     #: ordinary step, on the view's role check)
-    MARKED = {"R4", "R3", "1.5b"}
+    #: (#493: ~~"R3"~~: no longer marked; its break here fails it as an
+    #: ordinary step, on who the approval names)
+    #: (#636: ~~"1.5b"~~: no longer marked; its break here fails it as an
+    #: ordinary step, on the answer claiming approval while nothing was written)
+    MARKED = {"R4"}
     SPREAD = {
         # 4b's break: the first answer by a seat she contests was answered
         # and never written, so the step stops before any seat takes her
@@ -116,6 +120,9 @@ class EveryStepAnotherBreakFirstRun(Breaks, unittest.TestCase):
                 "7", _export_without_her_contest, _export_card)),
             mock.patch.object(api, "submit_report", during(
                 "R4", _filed_with_other_words, _submit)),
+            mock.patch.object(console_api, "_require_any_notice_approver",
+                              during("1.5b", _allow_approver_precheck,
+                                     _require_any_notice_approver)),
             mock.patch.object(console_api, "record_approval", during(
                 "R3", _approval_recorded_as_the_dispatcher, during(
                     "1.5b", _approval_not_written, _approve))),

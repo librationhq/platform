@@ -618,7 +618,9 @@ CANNOT_FAIL: dict = {}
 #: The steps whose passing means the product refused what it must refuse.
 REFUSALS = {"test_15_a_stranger_cannot_reach_her_report",
             "test_16_no_session_a_forged_session_and_another_campus_are_refused",
-            "test_82_an_operator_act_sent_twice_is_applied_once"}
+            "test_82_an_operator_act_sent_twice_is_applied_once",
+            "test_85_an_approval_made_stale_by_changed_words_is_refused",
+            "test_86_only_a_seat_with_the_approval_right_approves"}
 
 #: Where a person meets a screen. ("web", name, file, [routes it calls]):
 #: a screen under web/src; ("page", name, route): a page the API serves
@@ -1389,7 +1391,10 @@ class CompletionWalk(unittest.TestCase):
         card, = self.need("a_card")
         [notice] = self.notices(card)
         self.case["a_notice"] = notice["notice_id"]
+        self.case["a_digest"] = notice.get("rendering_hash")
         self.assertEqual(notice["state"], "draft")
+        self.assertIsInstance(notice.get("rendering_hash"), str)
+        self.assertEqual(len(notice["rendering_hash"]), 64)
         # what she would approve: words that name the place, addressed to
         # the people who use the opener (the case's four, seeded on it)
         self.assertIn(case.PLACE, (notice.get("words") or {}).get("body")
@@ -1519,12 +1524,13 @@ class CompletionWalk(unittest.TestCase):
                          "the lane still waits on an acknowledged assignment")
 
     def test_18_the_approver_approves_and_each_fate_is_recorded(self):
-        card, notice = self.need("a_card", "a_notice")
+        card, notice, digest = self.need("a_card", "a_notice", "a_digest")
         phones = {ref: len(self.carrier.phone(p))
                   for ref, p in case.PHONE.items()}
         r = self.seat(case.APPROVER).post(
             f"/api/console/notices/{notice}/approve",
-            json={"reason": "the people who use this entrance must be told"})
+            json={"reason": "the people who use this entrance must be told",
+                  "rendering_hash": digest})
         self.assertEqual(r.status_code, 200, r.text)
         self.beat()
         # each phone, at the stand-in carrier: what arrived with this send
@@ -1962,7 +1968,8 @@ class CompletionWalk(unittest.TestCase):
         notice = draft["notice_id"]
         approved = self.seat(case.APPROVER).post(
             f"/api/console/notices/{notice}/approve",
-            json={"reason": "the people at the west door must know"})
+            json={"reason": "the people at the west door must know",
+                  "rendering_hash": draft["rendering_hash"]})
         self.assertEqual(approved.status_code, 200, approved.text)
         self.case["d_notice"] = notice
         phones = {ref: len(self.carrier.phone(p))
@@ -2317,6 +2324,9 @@ class CompletionWalk(unittest.TestCase):
         self.assertEqual([(n["notice_id"], n["state"]) for n in reviewed],
                          [(notice, "draft")])
         self.assertNotIn(line, reviewed[0]["words"]["body"])
+        reviewed_hash = reviewed[0].get("rendering_hash")
+        self.assertIsInstance(reviewed_hash, str)
+        self.assertEqual(len(reviewed_hash), 64)
         typed = self.seat(case.DISPATCHER).post(
             f"/api/console/notices/{notice}/instruction", json={"line": line})
         self.assertEqual(typed.status_code, 200, typed.text)
@@ -2325,39 +2335,46 @@ class CompletionWalk(unittest.TestCase):
         self.assertEqual(now["state"], "draft", now)
         self.assertIn(line, now["words"]["body"],
                       "the typed line is not in the words she would approve")
+        self.assertNotEqual(now.get("rendering_hash"), reviewed_hash,
+                            "changing the draft words did not change its "
+                            "rendering_hash")
+        self.case["e_reviewed_hash"] = reviewed_hash
         self.case["e_changed"] = now["words"]["body"]
 
-    @unittest.expectedFailure
     def test_85_an_approval_made_stale_by_changed_words_is_refused(self):
-        """EXPECTED_FAILURE: #493 an approval of words not reviewed is refused.
-        (Pins: refused means any 4xx and nothing written; no status code.)
-        EXPECTED_FAILURE_PATH: packages/spine/api/console_api.py
-        EXPECTED_FAILURE_PATH: packages/spine/notify/compose.py
+        """#493 (DD-033): an approval carrying the pre-change rendering_hash
+        (words not reviewed after the edit) is refused 409 and nothing is
+        written. ~~EXPECTED_FAILURE~~ kept since #493's landing, so no longer
+        marked.
         """
-        card, notice, _changed = self.need("e_card", "e_notice", "e_changed")
+        card, notice, _changed, reviewed_hash = self.need(
+            "e_card", "e_notice", "e_changed", "e_reviewed_hash")
         signed = self.seat(case.APPROVER).post(
             f"/api/console/notices/{notice}/approve",
-            json={"reason": "reviewed and approved"})
+            json={"reason": "reviewed and approved",
+                  "rendering_hash": reviewed_hash})
         state = [n["state"] for n in self.notices(card)
                  if n["notice_id"] == notice]
         # OUTSIDE THE PROMISE: the answer is true of the state it leaves
         self.consistent(signed, state, "the approval")
         if 200 <= signed.status_code < 300:
             self.approved_by(card, notice, case.APPROVER, sealed=False)
-        self.promise("#493", 400 <= signed.status_code < 500,
-                     f"the approval answered {signed.status_code} and the "
-                     f"notice is {state}")
+        self.assertTrue(400 <= signed.status_code < 500,
+                        f"the approval answered {signed.status_code} and the "
+                        f"notice is {state}")
 
-    @unittest.expectedFailure
     def test_86_only_a_seat_with_the_approval_right_approves(self):
-        """EXPECTED_FAILURE: #636 only a seat with the approval right approves.
-        (Pins: refused means any 4xx and nothing written; no status code.)
-        EXPECTED_FAILURE_PATH: packages/spine/api/console_api.py
+        """#636: only a seat with the approval right approves — even when
+        carrying the draft's current valid rendering_hash, the assignee's seat
+        is refused 403 and nothing is written. ~~EXPECTED_FAILURE~~ kept since
+        #636's landing, so no longer marked.
         """
         card, draft = self.need("b_card", "b_draft")
+        [b_notice] = [n for n in self.notices(card) if n["notice_id"] == draft]
         signed = self.seat(case.ASSIGNEE).post(
             f"/api/console/notices/{draft}/approve",
-            json={"reason": "approving from the assignee's seat"})
+            json={"reason": "approving from the assignee's seat",
+                  "rendering_hash": b_notice["rendering_hash"]})
         state = [n["state"] for n in self.notices(card)
                  if n["notice_id"] == draft]
         # OUTSIDE THE PROMISE: the answer is true of the state it leaves
@@ -2365,9 +2382,9 @@ class CompletionWalk(unittest.TestCase):
         if 200 <= signed.status_code < 300:
             # the record names the seat whose session pressed: the assignee
             self.approved_by(card, draft, case.ASSIGNEE, sealed=False)
-        self.promise("#636", 400 <= signed.status_code < 500,
-                     f"a seat with no approval right approved: "
-                     f"{signed.status_code}, the notice is {state}")
+        self.assertTrue(400 <= signed.status_code < 500,
+                        f"a seat with no approval right approved: "
+                        f"{signed.status_code}, the notice is {state}")
 
     def test_87_the_answer_to_her_contest_is_true_of_what_she_contested(self):
         """#635: the seat the product routed her contest to answers it with

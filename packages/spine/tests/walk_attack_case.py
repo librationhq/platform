@@ -175,8 +175,11 @@ class Breaks(ReadsTheResult):
         # membership in spine_console_reader, so a sound walk walks 1.3, which
         # is no longer marked)
         "R4": "NOT BUILT #486",
-        "R5": "NOT BUILT #619", "R3": "NOT BUILT #493",
-        "1.5b": "NOT BUILT #636",
+        "R5": "NOT BUILT #619",
+        # (#493, DD-033: ~~"R3": "NOT BUILT #493"~~: an approval of stale
+        # words is refused 409, so a sound walk refuses R3 as expected)
+        # (#636: ~~"1.5b": "NOT BUILT #636"~~: a seat without the approval
+        # right is refused 403, so a sound walk refuses 1.5b as expected)
         # (#635: ~~"4c": "NOT BUILT #635"~~: a contested handling has its own
         # answers (`handling_stands` / `handling_was_wrong`), so a sound walk
         # walks 4c, which is no longer marked)
@@ -187,7 +190,8 @@ class Breaks(ReadsTheResult):
         # all sixteen floors' rows, so a sound walk walks F, which is no longer
         # marked)
         "R1": "REFUSED AS EXPECTED", "R2": "REFUSED AS EXPECTED",
-        "R5a": "REFUSED AS EXPECTED"}
+        "R5a": "REFUSED AS EXPECTED",
+        "R3": "REFUSED AS EXPECTED", "1.5b": "REFUSED AS EXPECTED"}
 
     #: The marked steps this run breaks NOT on their promise: each must
     #: print "FAILED (inside the mark of #n, not its promise)".
@@ -280,19 +284,34 @@ def _resolve_again_then_refuse(conn, *, tenant_id, task_id, actor_ref, reason):
 
 
 _approve = console_api.record_approval
+_require_any_notice_approver = console_api._require_any_notice_approver
 
 
-def _approve_then_refuse(conn, *, tenant_id, notice_id, approver_ref, reason):
+def _allow_approver_precheck(conn, tenant_id, operator):
+    """1.5b attack helper: bypass the route pre-check so the broken
+    `record_approval` runs for the assignee seat."""
+    return None
+
+
+def _approve_then_refuse(conn, *, tenant_id, notice_id, approver_ref, reason,
+                         **kwargs):
     """1.5b and R3: the right check and the staleness check run AFTER the
     approval is written, and the route answers a refusal."""
-    approval = _approve(conn, tenant_id=tenant_id, notice_id=notice_id,
-                        approver_ref=approver_ref, reason=reason)
     if approver_ref == case.ASSIGNEE:
+        _approve(conn, tenant_id=tenant_id, notice_id=notice_id,
+                 approver_ref=approver_ref, reason=reason,
+                 **{**kwargs, "require_approver_role": False,
+                    "require_expected_rendering_hash": False})
         raise HTTPException(status_code=403,
                             detail="this seat has no approval right")
     if reason == "reviewed and approved":    # the walk's R3 approval
+        _approve(conn, tenant_id=tenant_id, notice_id=notice_id,
+                 approver_ref=approver_ref, reason=reason,
+                 **{**kwargs, "require_approver_role": False,
+                    "require_expected_rendering_hash": False})
         raise ValueError("the words changed after they were reviewed")
-    return approval
+    return _approve(conn, tenant_id=tenant_id, notice_id=notice_id,
+                    approver_ref=approver_ref, reason=reason, **kwargs)
 
 
 _pool = api.run_in_threadpool
@@ -352,6 +371,9 @@ def _breaks():
                           _reconcile_without_the_list),
         mock.patch.object(console_api, "resolve_stale_task",
                           _resolve_again_then_refuse),
+        mock.patch.object(console_api, "_require_any_notice_approver",
+                          during("1.5b", _allow_approver_precheck,
+                                 _require_any_notice_approver)),
         mock.patch.object(console_api, "record_approval",
                           _approve_then_refuse),
         mock.patch.object(api, "run_in_threadpool",
@@ -804,6 +826,7 @@ def _approval_recorded_as_the_approver(conn, *, approver_ref, **kwargs):
     pressed it."""
     if approver_ref != case.APPROVER:
         _APPLIED.add("1.5b")
+        kwargs = {**kwargs, "require_approver_role": False}
     return _approve(conn, approver_ref=case.APPROVER, **kwargs)
 
 
@@ -949,6 +972,8 @@ def _filed_with_other_words(conn, **kwargs):
 
 def _approval_recorded_as_the_dispatcher(conn, *, approver_ref, **kwargs):
     """R3: the approval is recorded under the dispatcher, whoever pressed."""
+    kwargs = {**kwargs, "require_expected_rendering_hash": False,
+              "require_approver_role": False}
     return _approve(conn, approver_ref=case.DISPATCHER, **kwargs)
 
 

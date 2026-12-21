@@ -64,7 +64,9 @@ FULL-LIST RENDER, a surface this repo does not yet have.
 """
 from __future__ import annotations
 
+import hmac
 import json
+import re
 from collections import Counter
 from collections.abc import Mapping
 from datetime import datetime, timedelta, timezone
@@ -134,6 +136,7 @@ def _require_aware_utc_expiry(expiry: object) -> datetime:
         raise ValueError(
             "a confession's expiry exceeds UTC datetime bounds") from None
 
+from packages.spine import roles
 from packages.spine.notify.freeze import _refuse_under_freeze
 from packages.spine.notify.locking import lock_notice_parent
 # **THE ONLY READER OF THE TEMPLATE STORE**, reused rather than re-queried:
@@ -213,8 +216,161 @@ LINK_RULE = ("{base}/n/{page_token} — the per-recipient capability link, "
              "{base}/stop-email/{token}")
 
 
+#: Issue #493 (DD-033): plain routine refusal sentence when a notice's draft
+#: words or audience changed after review, or when an approval omits the
+#: reviewed digest.
+STALE_REVIEW_MESSAGE = (
+    "This notice changed or was not reviewed at its current version. "
+    "Refresh and read the current draft before approving. Nothing was written."
+)
+
+#: Issue #636: plain routine refusal sentence when a seat without active
+#: non-shield `approver` authority for this notice's campus/zone attempts to
+#: approve it.
+APPROVER_AUTHORITY_MESSAGE = (
+    "This seat does not hold notice approval authority for this notice. "
+    "Nothing was written."
+)
+
+_CANONICAL_SHA256_HEX = re.compile(r"^[0-9a-f]{64}$")
+
+
+class StaleReviewError(ValueError):
+    """Raised when an approval omits a valid reviewed digest or its digest
+    does not match the notice's canonical rendering artifact recomputed under
+    lock (#493, DD-033)."""
+
+
+class ApproverAuthorityError(PermissionError):
+    """Raised when a seat does not hold active non-shield `approver` authority
+    for a notice's campus or zone (#636)."""
+
+
+def _parse_expected_rendering_hash(expected: str | bytes | None) -> bytes:
+    """Validate and decode a caller-supplied reviewed artifact digest into its
+    exact 32-byte SHA-256 form, or raise `StaleReviewError` (#493, DD-033)."""
+    if type(expected) is bytes:
+        if len(expected) == 32:
+            return expected
+        raise StaleReviewError(STALE_REVIEW_MESSAGE)
+    if type(expected) is str and _CANONICAL_SHA256_HEX.fullmatch(expected):
+        return bytes.fromhex(expected)
+    raise StaleReviewError(STALE_REVIEW_MESSAGE)
+
+
+def _read_approver_roles(
+    cur,
+    *,
+    tenant_id: str,
+    approver_ref: str,
+    lock: bool,
+) -> tuple[bool, set[str]]:
+    """Verify `approver_ref` is an active, non-shield seat in `spine.operators`
+    holding at least one `approver` grant in `spine.operator_roles` (#636,
+    Ruling 140).
+
+    When `lock=True`, enforces canonical lock order (`spine.operators FOR SHARE`
+    -> `LOCK TABLE spine.operator_roles IN SHARE MODE`) strictly BEFORE
+    `lock_notice_parent` (`cards -> notices`). Returns `(campus_wide,
+    zoned_grants)`.
+    """
+    if not roles.is_canonical_operator_handle(approver_ref):
+        raise ApproverAuthorityError(APPROVER_AUTHORITY_MESSAGE)
+    op_sql = (
+        "SELECT o.active FROM spine.operators o "
+        "WHERE o.tenant_id = %s AND o.handle = %s"
+        + (" FOR SHARE" if lock else "")
+    )
+    cur.execute(op_sql, (tenant_id, approver_ref))
+    op_row = cur.fetchone()
+    if op_row is None or not op_row[0]:
+        raise ApproverAuthorityError(APPROVER_AUTHORITY_MESSAGE)
+    if lock:
+        cur.execute("LOCK TABLE spine.operator_roles IN SHARE MODE")
+    if roles.is_shield_seat(cur, tenant_id, approver_ref):
+        raise roles.ShieldSeatRefused()
+    cur.execute(
+        "SELECT r.zone FROM spine.operator_roles r "
+        "WHERE r.tenant_id = %s AND r.handle = %s AND r.role = 'approver'",
+        (tenant_id, approver_ref),
+    )
+    role_rows = cur.fetchall()
+    if not role_rows:
+        raise ApproverAuthorityError(APPROVER_AUTHORITY_MESSAGE)
+    campus_wide = any(z is None for (z,) in role_rows)
+    zoned_grants = {z for (z,) in role_rows if z is not None}
+    return campus_wide, zoned_grants
+
+
+def _require_approver_role_locked(
+    cur,
+    *,
+    tenant_id: str,
+    approver_ref: str,
+) -> tuple[bool, set[str]]:
+    """Locked wrapper around `_read_approver_roles(..., lock=True)`."""
+    return _read_approver_roles(
+        cur, tenant_id=tenant_id, approver_ref=approver_ref, lock=True,
+    )
+
+
+def _approver_zones_cover_snapshot(
+    cur,
+    *,
+    tenant_id: str,
+    snapshot_id: str,
+    zones: set[str],
+) -> bool:
+    """True iff `snapshot_id` records at least one seed entity and EVERY seed
+    entity resolves (at depth 0..8 over quarantined `graph.edges`: reverse
+    `contains`, forward `part_of`, forward `located_in`, cycle-safe) to at
+    least one zone in `zones` (#636)."""
+    if not zones:
+        return False
+    cur.execute(
+        "WITH RECURSIVE seed_rows AS ("
+        "  SELECT s.graph_release_ref AS release_id, seed_node "
+        "  FROM spine.impact_snapshots s "
+        "  CROSS JOIN LATERAL unnest(COALESCE(s.seeds, ARRAY[]::text[])) AS seed_node "
+        "  WHERE s.tenant_id = %(t)s AND s.snapshot_id = %(sid)s"
+        "), "
+        "anc AS ("
+        "  SELECT sr.seed_node AS origin_seed, sr.release_id, "
+        "         sr.seed_node AS node_id, 0 AS depth, "
+        "         ARRAY[sr.seed_node] AS path "
+        "  FROM seed_rows sr "
+        "  UNION ALL "
+        "  SELECT anc.origin_seed, anc.release_id, "
+        "         CASE WHEN e.edge_type = 'contains' THEN e.src_node ELSE e.dst_node END, "
+        "         anc.depth + 1, "
+        "         anc.path || CASE WHEN e.edge_type = 'contains' THEN e.src_node ELSE e.dst_node END "
+        "  FROM anc "
+        "  JOIN graph.edges e "
+        "    ON e.tenant_id = %(t)s "
+        "   AND e.release_id = anc.release_id "
+        "   AND ("
+        "         (e.edge_type = 'contains' AND e.dst_node = anc.node_id) "
+        "      OR (e.edge_type IN ('part_of', 'located_in') AND e.src_node = anc.node_id)"
+        "   ) "
+        "  WHERE anc.depth < 8 "
+        "    AND NOT ("
+        "      (CASE WHEN e.edge_type = 'contains' THEN e.src_node ELSE e.dst_node END) = ANY(anc.path)"
+        "    )"
+        ") "
+        "SELECT "
+        "  (SELECT count(DISTINCT seed_node) FROM seed_rows) AS total_seeds, "
+        "  (SELECT count(DISTINCT origin_seed) FROM anc WHERE node_id = ANY(%(zones)s::text[])) AS covered_seeds",
+        {"t": tenant_id, "sid": snapshot_id, "zones": sorted(zones)},
+    )
+    row = cur.fetchone()
+    if row is None:
+        return False
+    total_seeds, covered_seeds = row
+    return bool(total_seeds and total_seeds > 0 and covered_seeds == total_seeds)
+
+
 def rendering_artifact(conn, *, tenant_id: str, snapshot_id: str,
-                       notice_id: str) -> dict:
+                       notice_id: str, _render_fn=None) -> dict:
     """The restrained view §5.6 lets exist outside a live approval — and,
     since D-086 clause (2), THE CONTENT: the selection, the operator's
     typed line, and the rendered body, so `artifact_hash` covers the exact
@@ -286,8 +442,9 @@ def rendering_artifact(conn, *, tenant_id: str, snapshot_id: str,
         if nrow is None:
             raise ValueError(f"no notice {notice_id!r} in this tenant")
         template_release, template_id, template_slots, instruction = nrow
-        rendered = render_body(conn, tenant_id=canonical_tenant_id,
-                               notice_id=canonical_notice_id)
+        render = render_body if _render_fn is None else _render_fn
+        rendered = render(conn, tenant_id=canonical_tenant_id,
+                          notice_id=canonical_notice_id)
 
         return {
             "snapshot_id": canonical_snapshot_id,
@@ -665,7 +822,10 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
                     approver_ref: str, reason: str,
                     authorized_by: Mapping[str, str] | None = None,
                     expiry: datetime | None = None,
-                    require_recipients: bool = False) -> str:
+                    require_recipients: bool = False,
+                    expected_rendering_hash: str | bytes | None = None,
+                    require_expected_rendering_hash: bool = False,
+                    require_approver_role: bool = False) -> str:
     """A named human's approval, and the notice's only lawful way to fly.
 
     §5.6's schema lock: the approval row carries *"the approver's
@@ -783,6 +943,15 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
                 auth_handle = raw_handle
                 exp_utc = _require_aware_utc_expiry(expiry)
             canon_nid = require_canonical_uuid(notice_id, field="notice_id")
+            pre_campus_wide = True
+            pre_zones: set[str] = set()
+            if require_approver_role:
+                pre_campus_wide, pre_zones = _read_approver_roles(
+                    cur,
+                    tenant_id=canon_tid,
+                    approver_ref=approver_ref,
+                    lock=False,
+                )
             cur.execute("SELECT card_id, audience_idx, state, harm_correction, approval_id "
                         "FROM spine.notices "
                         "WHERE tenant_id = %s AND notice_id = %s",
@@ -811,6 +980,14 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
                     f"and there is no set of this notice's kind")
             sid = normalize_db_uuid(snap[0])
             rcount = snap[1] if len(snap) > 1 else None
+            if require_approver_role and not pre_campus_wide:
+                if not _approver_zones_cover_snapshot(
+                    cur,
+                    tenant_id=canon_tid,
+                    snapshot_id=sid,
+                    zones=pre_zones,
+                ):
+                    raise ApproverAuthorityError(APPROVER_AUTHORITY_MESSAGE)
             if st not in ("draft", "pending_approval"):
                 raise ValueError(
                     f"notice {notice_id!r} is {st!r}: an approval MOVES a "
@@ -867,6 +1044,16 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
     #
     # One transaction makes the refusal and the row atomic.
     with conn.transaction(), conn.cursor() as cur:
+        # #636 + Ruling 140: when enforced (every console approval), verify
+        # active non-shield `approver` authority in canonical lock order
+        # (`operators FOR SHARE` -> `operator_roles SHARE`) BEFORE locking the
+        # card and notice (`cards FOR UPDATE` -> `notices FOR UPDATE`).
+        campus_wide = True
+        zoned_grants: set[str] = set()
+        if require_approver_role:
+            campus_wide, zoned_grants = _require_approver_role_locked(
+                cur, tenant_id=tenant_id, approver_ref=approver_ref,
+            )
         # **A COMPLETED TRACK ADVANCES NO DRAFT (U11f, door 4450 A2)** — the
         # statespec's `_prog`: once protect completes in ACTIVE, a resting
         # draft may be disposed of, never advanced toward dispatch (I6).
@@ -961,12 +1148,63 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
                 f"authorized_by and expiry seal a confession's authorizer "
                 f"and are refused on an ordinary approval — no approval is "
                 f"recorded")
+        # #493 (DD-033) + #636: re-derive the newest lineage snapshot and
+        # recompute the canonical rendering artifact UNDER the card+notice
+        # locks so concurrent instruction edits or reassessments cannot slip
+        # between review and seal, and enforce zoned approver coverage against
+        # the locked snapshot before any write.
+        check_digest = (
+            require_expected_rendering_hash
+            or expected_rendering_hash is not None
+        )
+        if check_digest or (require_approver_role and not campus_wide):
+            cur.execute(NEWEST_SNAPSHOT, (tenant_id, card_id, harm_correction))
+            locked_snap = cur.fetchone()
+            if locked_snap is None:
+                raise ValueError(
+                    f"card {card_id!r} has no sealed assessment in the "
+                    f"{'harm_correction' if harm_correction else 'ordinary'} "
+                    f"lineage: §5.6 binds the approval to the recipient SET, "
+                    f"and there is no set of this notice's kind")
+            snapshot_id = normalize_db_uuid(locked_snap[0])
+            locked_rcount = locked_snap[1] if len(locked_snap) > 1 else None
+            if require_recipients and (locked_rcount is None or locked_rcount <= 0):
+                raise ValueError(
+                    f"card {card_id!r}'s newest assessment in the "
+                    f"{'harm_correction' if harm_correction else 'ordinary'} "
+                    f"lineage has {locked_rcount or 0} recipients: §5.2 has "
+                    f"a console signature bind an audience of people, never a "
+                    f"zero-recipient assessment — reject or withdraw notice "
+                    f"{notice_id!r} instead")
+        if require_approver_role and not campus_wide:
+            if not _approver_zones_cover_snapshot(
+                cur,
+                tenant_id=tenant_id,
+                snapshot_id=snapshot_id,
+                zones=zoned_grants,
+            ):
+                raise ApproverAuthorityError(APPROVER_AUTHORITY_MESSAGE)
+        if check_digest:
+            expected_bytes = _parse_expected_rendering_hash(
+                expected_rendering_hash,
+            )
+            artifact = rendering_artifact(
+                conn,
+                tenant_id=tenant_id,
+                snapshot_id=snapshot_id,
+                notice_id=canonical_notice_id,
+            )
+            digest = artifact_hash(artifact)
+            if not hmac.compare_digest(digest, expected_bytes):
+                raise StaleReviewError(STALE_REVIEW_MESSAGE)
+        else:
+            digest = artifact_hash(artifact)
         cur.execute(
             "INSERT INTO spine.approvals (tenant_id, card_id, approver_ref, "
             "reason, rendering_hash, artifact, snapshot_digest) "
             "VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING approval_id",
             (tenant_id, card_id, approver_ref, reason,
-             artifact_hash(artifact), json.dumps(artifact),
+             digest, json.dumps(artifact),
              snapshot_commitment(conn, tenant_id=tenant_id,
                                  snapshot_id=snapshot_id)))
         approval_id = normalize_db_uuid(cur.fetchone()[0])

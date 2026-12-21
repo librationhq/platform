@@ -245,9 +245,21 @@ class _Witness:
             r = self.client.post(f"/api/console/notices/{notice}/instruction",
                                  json={"line": line})
             self.assertEqual(r.status_code, 200, r.text)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT card_id::text FROM spine.notices "
+                        "WHERE tenant_id = %s AND notice_id = %s",
+                        (T1, notice))
+            (card,) = cur.fetchone()
+        digest = next(
+            n["rendering_hash"]
+            for n in self.client.get(
+                f"/api/console/cards/{card}/notices").json()["notices"]
+            if n["notice_id"] == str(notice)
+        )
         r = self.client.post(f"/api/console/notices/{notice}/approve",
                              json={"reason": "every Loop Hall resident must "
-                                             "know the stair is dark"})
+                                             "know the stair is dark",
+                                   "rendering_hash": digest})
         self.assertEqual(r.status_code, 200, r.text)
 
     def _send(self, notice):

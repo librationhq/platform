@@ -521,7 +521,8 @@ class _Road(_Campus):
             self.assertEqual(r.status_code, 200, r.text)
         r = self.client(APPROVER).post(
             f"/api/console/notices/{notice}/approve",
-            json={"reason": "the people who use this entrance must be told"})
+            json={"reason": "the people who use this entrance must be told",
+                  "rendering_hash": n["rendering_hash"]})
         self.assertEqual(r.status_code, 200, r.text)
 
         def in_the_carriers_hands():
@@ -799,9 +800,16 @@ class TheWithheldCorrectionIsHeldByItsAuthorizer(_Campus):
         d = assess_and_draft(self.conn, tenant_id=T, card_id=card,
                              entities=[node], owner_ref=DUTY, now=NOW)
         notice = str(d["notice_id"])
+        digest = next(
+            n["rendering_hash"]
+            for n in self.client(APPROVER).get(
+                f"/api/console/cards/{card}/notices").json()["notices"]
+            if n["notice_id"] == notice
+        )
         r = self.client(APPROVER).post(
             f"/api/console/notices/{notice}/approve",
-            json={"reason": "the outage affects the hall"})
+            json={"reason": "the outage affects the hall",
+                  "rendering_hash": digest})
         self.assertEqual(r.status_code, 200, r.text)
         fold_staging(self.conn, tenant_id=T)
         (approved,) = self._q(
@@ -1181,9 +1189,16 @@ class NamingRunsWhenNobodyIsUnreached(_Campus):
         notice = str(assess_and_draft(
             self.conn, tenant_id=T, card_id=card, entities=[node],
             owner_ref=DUTY, now=NOW, urgency="elevated")["notice_id"])
+        digest = next(
+            n["rendering_hash"]
+            for n in self.client(APPROVER).get(
+                f"/api/console/cards/{card}/notices").json()["notices"]
+            if n["notice_id"] == notice
+        )
         r = self.client(APPROVER).post(
             f"/api/console/notices/{notice}/approve",
-            json={"reason": "the outage affects the hall"})
+            json={"reason": "the outage affects the hall",
+                  "rendering_hash": digest})
         self.assertEqual(r.status_code, 200, r.text)
         out = worker.beat(app, tenant_id=T, adapter=_Wire(),
                           email_adapter=_Wire(), now=NOW,

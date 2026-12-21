@@ -1065,6 +1065,10 @@ class Issue3170CrossCardApprovalJoinTest(unittest.TestCase):
                     self._rows = []
                 elif q.startswith("SELECT snapshot_id, recipient_count FROM spine.impact_snapshots"):
                     self._rows = [(snap_id, 5)]
+                elif q.startswith("SELECT recipient_count, inclusion_traces, criteria_version FROM spine.impact_snapshots"):
+                    self._rows = [(5, [], "criteria/v1")]
+                elif q.startswith("SELECT template_release, template_id, template_slots, instruction FROM spine.notices"):
+                    self._rows = [("notice-templates/v2", "ordinary.urgent", {"place": "Cadwell Commons"}, None)]
                 elif q.startswith("SELECT card_id, audience_idx, state, harm_correction, approval_id FROM spine.notices"):
                     self._rows = [(CARD_PLAIN, 0, self._state, False, self._approval_id)]
                 elif q.startswith("SELECT base, protect FROM spine.cards"):

@@ -535,10 +535,11 @@ describe('§7.3 — a refusal is quiet, and it carries its reason', () => {
 // a 900ms hold, that an early release commits NOTHING, and that a notice
 // already in flight is never offered a second ceremony.
 const SEAT: Seat = { handle: 'dean-rivera', display_name: 'Dean Rivera' }
+const DRAFT_DIGEST = 'a'.repeat(64)
 
 function draft(over: Partial<CardNotice> = {}): CardNotice {
   return { ...approved(), state: 'draft', approval: null, deliveries: [],
-           words: UNSIGNED, ...over }
+           words: UNSIGNED, rendering_hash: DRAFT_DIGEST, ...over }
 }
 
 /** The wire, dispatching on URL so the POST is a real, separately-asserted
@@ -672,7 +673,7 @@ describe('§7.5 — the hold IS the ceremony', () => {
     expect(calls.filter((c) => c.url.includes('/approve'))).toHaveLength(0)
   })
 
-  it('a full hold POSTS a reason and NOTHING that names an approver',
+  it('a full hold POSTS a reason and reviewed digest, and NOTHING that names an approver',
      async () => {
     const { container, calls } = await withAct(draft())
     fireEvent.change(container.querySelector('.reasonin')!,
@@ -685,7 +686,10 @@ describe('§7.5 — the hold IS the ceremony', () => {
     }, { timeout: HOLD_MS * 3 })
     expect(post.init!.method).toBe('POST')
     const body = JSON.parse(String(post.init!.body))
-    expect(body).toEqual({ reason: 'the outage affects Cadwell Commons' })
+    expect(body).toEqual({
+      reason: 'the outage affects Cadwell Commons',
+      rendering_hash: DRAFT_DIGEST,
+    })
     // THE LOAD-BEARING NEGATIVE: no approver rides the body. The name is the
     // session's, and the server FORBIDS a body that carries one.
     expect(Object.keys(body)).not.toContain('approver_ref')
@@ -744,6 +748,70 @@ describe('§7.5 — the hold IS the ceremony', () => {
     expect(container.querySelector('.theact .refused')!.textContent)
       .toContain('an approval MOVES a draft')
     expect(container.querySelector('.breakage')).toBeNull()
+  })
+
+  it('on a 409 stale-review refusal (DD-033), shows the sentence and re-reads the updated draft in place',
+     async () => {
+    const FRESH_DIGEST = 'b'.repeat(64)
+    const freshBody = 'Updated campus notice about Cadwell Commons. Use the east stairs until cleared.'
+    let reads = 0
+    const calls: Array<{ url: string; init?: RequestInit }> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(((url: string,
+                                                       init?: RequestInit) => {
+      calls.push({ url: String(url), init })
+      if (String(url).includes('/approve')) {
+        const sent = JSON.parse(String(init?.body))
+        if (sent.rendering_hash !== FRESH_DIGEST) {
+          return Promise.resolve(new Response(
+            JSON.stringify({
+              detail: 'This notice changed or was not reviewed at its current version. Refresh and read the current draft before approving. Nothing was written.',
+            }),
+            { status: 409, headers: { 'Content-Type': 'application/json' } }))
+        }
+        return Promise.resolve(new Response(
+          JSON.stringify({ approval_id: 'ap-2', state: 'approved', approved_by: SEAT.handle }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }
+      reads += 1
+      const current = reads === 1
+        ? draft({ rendering_hash: DRAFT_DIGEST })
+        : draft({
+            rendering_hash: FRESH_DIGEST,
+            words: { ...UNSIGNED, body: freshBody },
+          })
+      return Promise.resolve(new Response(
+        JSON.stringify(notices([current])),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    }) as typeof fetch)
+
+    const { container } = render(
+      <main className="console"><CaseRoom cardId={CARD} seat={SEAT} /></main>,
+    )
+    await waitFor(() =>
+      expect(container.querySelector('.signhold')).toBeTruthy())
+    fireEvent.change(container.querySelector('.reasonin')!,
+                     { target: { value: 'reviewed after edit' } })
+    fireEvent.pointerDown(container.querySelector('.signhold')!)
+    await waitFor(() =>
+      expect(container.querySelector('.theact .refused')).toBeTruthy(),
+                  { timeout: HOLD_MS * 3 })
+    expect(container.querySelector('.theact .refused')!.textContent)
+      .toContain('changed or was not reviewed')
+    // Re-read landed in place, showing the updated draft words while keeping
+    // the refusal sentence visible.
+    await waitFor(() =>
+      expect(container.querySelector('.draftwell')!.textContent)
+        .toContain(freshBody))
+    expect(container.querySelector('.theact .refused')!.textContent)
+      .toContain('changed or was not reviewed')
+    // A second hold now posts the freshly read digest.
+    fireEvent.pointerDown(container.querySelector('.signhold')!)
+    await waitFor(() =>
+      expect(calls.filter((c) => c.url.includes('/approve'))).toHaveLength(2),
+                  { timeout: HOLD_MS * 3 })
+    const secondBody = JSON.parse(
+      String(calls.filter((c) => c.url.includes('/approve'))[1].init!.body))
+    expect(secondBody.rendering_hash).toBe(FRESH_DIGEST)
   })
 })
 
