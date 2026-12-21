@@ -432,6 +432,57 @@ describe('Part 1 — issue 873: wire-refused delivery rungs on CaseRoom', () => 
     expect(gone).toBeTruthy()
     expect(gone!.textContent).toContain('✕ 6 SMS · wire refused')
   })
+
+  it('fails closed on non-string runtime d.refused (123, {}, true, [\'seal\'], 0): never leaks into .entry.presumed and never falsifies SMS STOP', async () => {
+    const malformedValues: unknown[] = [123, {}, true, ['seal'], 0]
+    for (const raw of malformedValues) {
+      // P1-1a: honesty=presumed + non-string refused must never claim presumed
+      const viewA = await mountRead([
+        makeDispatchedNotice([
+          {
+            channel: 'sms',
+            state: 'queued',
+            count: 4,
+            honesty: 'presumed',
+            claims_read: false,
+            why: null,
+            refused: raw as string,
+          },
+        ]),
+      ])
+      expect(viewA.container.querySelector('.entry.presumed'), `presumed leaked for ${JSON.stringify(raw)}`).toBeNull()
+      const goneA = viewA.container.querySelector('.fate.gone')
+      expect(goneA, `missing .fate.gone for ${JSON.stringify(raw)}`).toBeTruthy()
+      expect(goneA!.textContent).toContain('✕ 4 SMS · wire refused')
+      expect(goneA!.textContent).toContain('not classified')
+      viewA.unmount()
+      vi.restoreAllMocks()
+
+      // P1-1b: sms endpoint_suppressed + opted_out + non-string refused must never claim SMS STOP
+      const viewB = await mountRead([
+        makeDispatchedNotice([
+          {
+            channel: 'sms',
+            state: 'endpoint_suppressed',
+            count: 2,
+            honesty: 'did_not_go',
+            claims_read: false,
+            why: 'opted_out',
+            refused: raw as string,
+          },
+        ]),
+      ])
+      expect(viewB.container.querySelector('.fate.held'), `STOP leaked for ${JSON.stringify(raw)}`).toBeNull()
+      const goneB = viewB.container.querySelector('.fate.gone')
+      expect(goneB, `missing .fate.gone STOP guard for ${JSON.stringify(raw)}`).toBeTruthy()
+      expect(goneB!.textContent).toContain('wire refused')
+      expect(goneB!.textContent).toContain('not classified')
+      expect(goneB!.textContent).not.toMatch(/\bstop\b/i)
+      expect(goneB!.textContent).not.toMatch(/\btexted\b/i)
+      viewB.unmount()
+      vi.restoreAllMocks()
+    }
+  })
 })
 
 // ── PART 2: Issue 961 — Accessible Two-Separate-Presses on SignPanel & RefusePanel
@@ -671,15 +722,7 @@ describe('Part 2 — issue 961: accessible .confirmstep route on BOTH SignPanel 
         ['blur', () => { fireEvent.blur(trigger) }],
         ['scroll', () => { act(() => { window.dispatchEvent(new Event('scroll')) }) }],
         ['resize', () => { act(() => { window.dispatchEvent(new Event('resize')) }) }],
-        ['touchCancel', () => { fireEvent.touchCancel(trigger) }],
         ['contextMenu', () => { fireEvent.contextMenu(trigger) }],
-        ['visibilitychange hidden', () => {
-          Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
-          Object.defineProperty(document, 'hidden', { value: true, configurable: true })
-          act(() => { document.dispatchEvent(new Event('visibilitychange')) })
-          Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
-          Object.defineProperty(document, 'hidden', { value: false, configurable: true })
-        }],
       ]
 
       for (const [label, triggerAbort] of aborts) {
@@ -878,6 +921,217 @@ describe('Part 2 — issue 961: accessible .confirmstep route on BOTH SignPanel 
       expect(gets.length).toBe(getsBefore)
       expect(seatB.input.value).toBe(freshReason)
       expect(seatB.panel.querySelector('.confirmstep')).toBeTruthy()
+    },
+  )
+
+  it.each(PANELS)(
+    '$name: P0 click-during-hold cancels active 900ms hold timer synchronously so Escape/Cancel never fires an unintended POST',
+    async ({ panelSelector, reason }) => {
+      const { container, posts } = await mountActs()
+      const { panel, input, trigger } = panelParts(container, panelSelector)
+      fireEvent.change(input, { target: { value: reason } })
+      vi.useFakeTimers()
+
+      // 1. Pointer hold (without focusing button) -> concurrent click opens .confirmstep & cancels hold -> Escape
+      fireEvent.pointerDown(trigger, { button: 0, pointerId: 61 })
+      expect(trigger.className).toContain('holding')
+      act(() => { vi.advanceTimersByTime(100) })
+      fireEvent.click(trigger)
+      const step1 = panel.querySelector<HTMLElement>('.confirmstep')
+      expect(step1).toBeTruthy()
+      expect(trigger.className).not.toContain('holding')
+      fireEvent.keyDown(step1!, { key: 'Escape' })
+      expect(panel.querySelector('.confirmstep')).toBeNull()
+      await act(async () => { vi.advanceTimersByTime(HOLD_MS + 200); await flushMicrotasks() })
+      expect(posts).toEqual([])
+      // Lifting the earlier pointer + trailing click is still suppressed
+      fireEvent.pointerUp(trigger, { button: 0, pointerId: 61 })
+      fireEvent.click(trigger)
+      expect(panel.querySelector('.confirmstep')).toBeNull()
+
+      // 2. Pointer hold -> concurrent click -> Cancel button -> advance past 900ms -> 0 POSTs
+      fireEvent.pointerDown(trigger, { button: 0, pointerId: 62 })
+      act(() => { vi.advanceTimersByTime(100) })
+      fireEvent.click(trigger)
+      const step2 = panel.querySelector<HTMLElement>('.confirmstep')!
+      expect(step2).toBeTruthy()
+      fireEvent.click(within(step2).getByRole('button', { name: 'Cancel' }))
+      expect(panel.querySelector('.confirmstep')).toBeNull()
+      await act(async () => { vi.advanceTimersByTime(HOLD_MS + 200); await flushMicrotasks() })
+      expect(posts).toEqual([])
+      fireEvent.pointerUp(trigger, { button: 0, pointerId: 62 })
+      fireEvent.click(trigger)
+      expect(panel.querySelector('.confirmstep')).toBeNull()
+
+      // 3. Space keyboard hold -> concurrent click -> Escape -> advance past 900ms -> 0 POSTs
+      fireEvent.keyDown(trigger, { key: ' ' })
+      expect(trigger.className).toContain('holding')
+      act(() => { vi.advanceTimersByTime(100) })
+      fireEvent.click(trigger)
+      const step3 = panel.querySelector<HTMLElement>('.confirmstep')!
+      expect(step3).toBeTruthy()
+      expect(trigger.className).not.toContain('holding')
+      fireEvent.keyDown(step3, { key: 'Escape' })
+      await act(async () => { vi.advanceTimersByTime(HOLD_MS + 200); await flushMicrotasks() })
+      expect(posts).toEqual([])
+    },
+  )
+
+  it.each(PANELS)(
+    '$name: P1 visibilitychange (visibilityState=hidden even with document.hidden=false) tears down aborted watcher, active hold, and confirmstep cleanly so bare click works on return',
+    async ({ panelSelector, reason }) => {
+      const { container, posts } = await mountActs()
+      const { panel, input, trigger } = panelParts(container, panelSelector)
+      fireEvent.change(input, { target: { value: reason } })
+      vi.useFakeTimers()
+
+      const hideAndReturn = () => {
+        Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+        Object.defineProperty(document, 'hidden', { value: false, configurable: true })
+        act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+        Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+        Object.defineProperty(document, 'hidden', { value: false, configurable: true })
+        act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+      }
+
+      // 2a: pointerDown -> pointerLeave -> visibilitychange hidden -> visible -> immediate bare click opens .confirmstep
+      fireEvent.pointerDown(trigger, { button: 0, pointerId: 71 })
+      fireEvent.pointerLeave(trigger, { pointerId: 71 })
+      hideAndReturn()
+      fireEvent.click(trigger)
+      expect(panel.querySelector('.confirmstep'), '2a bare click after pointerLeave+hide').toBeTruthy()
+      fireEvent.keyDown(panel.querySelector('.confirmstep')!, { key: 'Escape' })
+
+      // 2b: pointerDown -> visibilitychange hidden -> visible -> immediate bare click opens .confirmstep & 0 POSTs
+      fireEvent.pointerDown(trigger, { button: 0, pointerId: 72 })
+      hideAndReturn()
+      await act(async () => { vi.advanceTimersByTime(HOLD_MS + 100); await flushMicrotasks() })
+      expect(posts).toEqual([])
+      fireEvent.click(trigger)
+      expect(panel.querySelector('.confirmstep'), '2b bare click after hold+hide').toBeTruthy()
+      fireEvent.keyDown(panel.querySelector('.confirmstep')!, { key: 'Escape' })
+
+      // 2c: pointerDown -> Enter (opens .confirmstep) -> visibilitychange hidden -> visible -> closed & bare click re-opens
+      fireEvent.pointerDown(trigger, { button: 0, pointerId: 73 })
+      fireEvent.keyDown(trigger, { key: 'Enter' })
+      expect(panel.querySelector('.confirmstep')).toBeTruthy()
+      hideAndReturn()
+      expect(panel.querySelector('.confirmstep')).toBeNull()
+      fireEvent.click(trigger)
+      expect(panel.querySelector('.confirmstep'), '2c bare click after pointerDown+Enter+hide').toBeTruthy()
+    },
+  )
+
+  it.each(PANELS)(
+    '$name: P1 seatEpoch switch preserves active pointer watcher (post-commit 503 and post-pointerLeave) so releasing SEAT_A pointer never pops .confirmstep for SEAT_B',
+    async ({ panelSelector, reason }) => {
+      const { container, posts, rerender, tree } = await mountActs(
+        [makeDraftNotice()],
+        () => jsonResponse({ detail: 'upstream busy' }, 503),
+        SEAT_A,
+        true,
+      )
+      const { input, trigger } = panelParts(container, panelSelector)
+      fireEvent.change(input, { target: { value: reason } })
+      vi.useFakeTimers()
+
+      // 3a: SEAT_A 900ms hold commits -> 503 -> pointer stays down -> switch to SEAT_B -> arm SEAT_B -> pointerUp + click
+      fireEvent.pointerDown(trigger, { button: 0, pointerId: 81 })
+      await act(async () => {
+        vi.advanceTimersByTime(HOLD_MS)
+        await flushMicrotasks()
+      })
+      expect(posts).toHaveLength(1)
+
+      rerender(tree(SEAT_B))
+      const seatB = panelParts(container, panelSelector)
+      fireEvent.change(seatB.input, { target: { value: 'Provost Chen independent reason' } })
+      expect(seatB.trigger.disabled).toBe(false)
+
+      act(() => { vi.advanceTimersByTime(1000) })
+      fireEvent.pointerUp(seatB.trigger, { button: 0, pointerId: 81 })
+      fireEvent.click(seatB.trigger)
+      expect(seatB.panel.querySelector('.confirmstep'), '3a SEAT_B confirmstep popped from SEAT_A post-commit release').toBeNull()
+
+      // 3b: SEAT_B pointerDown -> pointerLeave -> pointer stays down -> switch to SEAT_A -> arm SEAT_A -> pointerUp + click
+      fireEvent.pointerDown(seatB.trigger, { button: 0, pointerId: 82 })
+      fireEvent.pointerLeave(seatB.trigger, { pointerId: 82 })
+
+      rerender(tree(SEAT_A))
+      const seatA2 = panelParts(container, panelSelector)
+      fireEvent.change(seatA2.input, { target: { value: 'Dean Rivera second reason' } })
+      expect(seatA2.trigger.disabled).toBe(false)
+
+      act(() => { vi.advanceTimersByTime(1000) })
+      fireEvent.pointerUp(seatA2.trigger, { button: 0, pointerId: 82 })
+      fireEvent.click(seatA2.trigger)
+      expect(seatA2.panel.querySelector('.confirmstep'), '3b SEAT_A confirmstep popped from SEAT_B pointerLeave release').toBeNull()
+    },
+  )
+
+  it.each(PANELS)(
+    '$name: P1 pointerCancel/touchCancel leave no dangling watcher and transient click suppression is bounded (rAF, visibilitychange, pagehide, Escape) without swallowing next bare click',
+    async ({ panelSelector, reason }) => {
+      const { container, posts } = await mountActs()
+      const { panel, input, trigger } = panelParts(container, panelSelector)
+      fireEvent.change(input, { target: { value: reason } })
+      vi.useFakeTimers()
+
+      // 5a: mid-hold pointerCancel & touchCancel tear down immediately -> next bare click opens .confirmstep
+      fireEvent.pointerDown(trigger, { button: 0, pointerId: 91 })
+      fireEvent.pointerCancel(trigger, { pointerId: 91 })
+      fireEvent.click(trigger)
+      expect(panel.querySelector('.confirmstep'), 'bare click swallowed after pointerCancel').toBeTruthy()
+      fireEvent.keyDown(panel.querySelector('.confirmstep')!, { key: 'Escape' })
+
+      fireEvent.pointerDown(trigger, { button: 0, pointerId: 92 })
+      fireEvent.touchCancel(trigger)
+      fireEvent.click(trigger)
+      expect(panel.querySelector('.confirmstep'), 'bare click swallowed after touchCancel').toBeTruthy()
+      fireEvent.keyDown(panel.querySelector('.confirmstep')!, { key: 'Escape' })
+
+      // 5b-1: >=250ms early pointerUp with no synthetic click -> next animation frame clears suppression -> bare click opens
+      fireEvent.pointerDown(trigger, { button: 0, pointerId: 93 })
+      act(() => { vi.advanceTimersByTime(300) })
+      fireEvent.pointerUp(trigger, { button: 0, pointerId: 93 })
+      act(() => { vi.advanceTimersByTime(50) })
+      fireEvent.click(trigger)
+      expect(panel.querySelector('.confirmstep'), 'bare click swallowed after rAF expiry').toBeTruthy()
+      fireEvent.keyDown(panel.querySelector('.confirmstep')!, { key: 'Escape' })
+
+      // 5b-2: >=250ms early pointerUp with no synthetic click -> visibilitychange hidden -> visible -> bare click opens
+      fireEvent.pointerDown(trigger, { button: 0, pointerId: 94 })
+      act(() => { vi.advanceTimersByTime(300) })
+      fireEvent.pointerUp(trigger, { button: 0, pointerId: 94 })
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+      Object.defineProperty(document, 'hidden', { value: false, configurable: true })
+      act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+      Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+      act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+      fireEvent.click(trigger)
+      expect(panel.querySelector('.confirmstep'), 'bare click swallowed after early pointerUp+hide').toBeTruthy()
+      fireEvent.keyDown(panel.querySelector('.confirmstep')!, { key: 'Escape' })
+
+      // 5b-3: >=250ms early pointerUp with no synthetic click -> pagehide -> bare click opens
+      fireEvent.pointerDown(trigger, { button: 0, pointerId: 95 })
+      act(() => { vi.advanceTimersByTime(300) })
+      fireEvent.pointerUp(trigger, { button: 0, pointerId: 95 })
+      act(() => { window.dispatchEvent(new Event('pagehide')) })
+      fireEvent.click(trigger)
+      expect(panel.querySelector('.confirmstep'), 'bare click swallowed after early pointerUp+pagehide').toBeTruthy()
+      fireEvent.keyDown(panel.querySelector('.confirmstep')!, { key: 'Escape' })
+
+      // 5c (P2-13): pointerDown -> Enter (opens step) -> pointerUp (no click) -> Escape -> immediate bare click opens
+      fireEvent.pointerDown(trigger, { button: 0, pointerId: 96 })
+      fireEvent.keyDown(trigger, { key: 'Enter' })
+      const step5c = panel.querySelector<HTMLElement>('.confirmstep')!
+      expect(step5c).toBeTruthy()
+      fireEvent.pointerUp(trigger, { button: 0, pointerId: 96 })
+      fireEvent.keyDown(step5c, { key: 'Escape' })
+      expect(panel.querySelector('.confirmstep')).toBeNull()
+      fireEvent.click(trigger)
+      expect(panel.querySelector('.confirmstep'), 'bare click swallowed after pointerDown+Enter+pointerUp+Escape').toBeTruthy()
+      expect(posts).toEqual([])
     },
   )
 

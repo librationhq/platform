@@ -64,18 +64,20 @@ export const WIRE_REFUSED_LABELS: Record<WireRefusedKey, string> = {
   unclassified: 'wire refused — refusal reason not classified on the record',
 }
 
-/** True iff the wire reported a refusal kind on this delivery rung. Any
- *  non-empty string (including whitespace/control-only or unknown values) is
- *  treated as refused so a malformed server string never silently drops the
- *  refusal. */
-export function hasWireRefusal(refused?: string | null): boolean {
-  return typeof refused === 'string' && refused.length > 0
+/** True iff the wire reported a refusal kind on this delivery rung. Fails
+ *  closed on any non-empty string (including whitespace/control-only or
+ *  unknown values) AND any malformed non-string runtime value (e.g. number,
+ *  object, array, boolean `true`) so a corrupted payload can never drop a
+ *  refusal, leak into `.entry.presumed`, or falsify SMS STOP. */
+export function hasWireRefusal(refused?: unknown): boolean {
+  return refused !== null && refused !== undefined && refused !== '' && refused !== false
 }
 
 /** Normalize any wire `refused` kind onto the closed `WireRefusedKey` set
  *  (using `Object.hasOwn` so prototype keys such as `toString`, `__proto__`,
- *  and `constructor` fall back safely to `unclassified`). */
-export function normalizeWireRefusal(refused?: string | null): WireRefusedKey {
+ *  and `constructor` and non-string runtime values fall back safely to
+ *  `unclassified`). */
+export function normalizeWireRefusal(refused?: unknown): WireRefusedKey {
   if (typeof refused === 'string' && Object.hasOwn(WIRE_REFUSED_LABELS, refused)) {
     return refused as WireRefusedKey
   }
@@ -84,12 +86,12 @@ export function normalizeWireRefusal(refused?: string | null): WireRefusedKey {
 
 /** Grouping and React-key discriminator for wire-refused fate rows: empty
  *  string when not wire-refused; normalized `WireRefusedKey` otherwise. */
-export function wireRefusalKey(refused?: string | null): string {
+export function wireRefusalKey(refused?: unknown): string {
   return hasWireRefusal(refused) ? normalizeWireRefusal(refused) : ''
 }
 
 /** Plain operator label for a wire-refused kind (`DRAFT, not locked`). */
-export function wireRefusalLabel(refused?: string | null): string {
+export function wireRefusalLabel(refused?: unknown): string {
   return WIRE_REFUSED_LABELS[normalizeWireRefusal(refused)]
 }
 
