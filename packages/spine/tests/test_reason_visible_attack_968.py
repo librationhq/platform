@@ -158,10 +158,12 @@ class OpenLimitsOfTheArmingRead(unittest.TestCase):
         reason' test fails on this panel.
         """
         source = _edited("Holds.tsx", (
-            "  const [holding, setHolding] = useState(false)\n"
+            "  const [phase, setPhase] = useState<HoldPhase>('idle')\n"
+            "  const phaseRef = useRef<HoldPhase>('idle')\n"
             "  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)\n",
             "  ready ||= label !== ''\n"
-            "  const [holding, setHolding] = useState(false)\n"
+            "  const [phase, setPhase] = useState<HoldPhase>('idle')\n"
+            "  const phaseRef = useRef<HoldPhase>('idle')\n"
             "  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)\n"))
         with self.assertRaises((AssertionError, ValueError)):
             _check("Holds.tsx", source)

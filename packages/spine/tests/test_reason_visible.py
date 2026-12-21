@@ -2338,6 +2338,36 @@ function panelArming(filename, text) {
   const fileNetworkBodyParams = computeFileNetworkBodyParams(source, fileNetworkFns, symbolAt, refSymbol, fileAssigned)
   const fileReasonPayloadFns = findFileReasonPayloadFns(source, symbolAt, refSymbol, fileAssigned)
   const hookTupleSyms = findHookTupleSyms(source, symbolAt, refSymbol)
+  // Collect file-local `const Ctx = createContext(...)` bindings whose default
+  // value contains no network sinks so `<Ctx.Provider>` + `useContext(Ctx)`
+  // (e.g. `Holds.tsx::HoldActionSafety`) can be verified while external/unknown
+  // providers remain strictly refused.
+  const fileLocalContexts = new Set()
+  for (const stmt of source.statements) {
+    if (!ts.isVariableStatement(stmt) || !(stmt.declarationList.flags & ts.NodeFlags.Const)) continue
+    for (const decl of stmt.declarationList.declarations) {
+      if (!ts.isIdentifier(decl.name) || !decl.initializer) continue
+      const sym = symbolAt(decl.name)
+      if (!sym || fileAssigned.has(sym)) continue
+      const init = unwrapExpr(decl.initializer)
+      if (!init || !ts.isCallExpression(init) || init.questionDotToken) continue
+      if (!isReactImport(unwrapExpr(init.expression), symbolAt, 'createContext')) continue
+      let defaultHasNetwork = false
+      for (const arg of init.arguments) {
+        visitValue(arg, sub => {
+          if (defaultHasNetwork) return false
+          if (isDirectNetworkRef(sub)) { defaultHasNetwork = true; return false }
+          if (ts.isIdentifier(sub) && isValueReadIdentifier(sub)) {
+            const s = refSymbol(sub)
+            if (s && (fileNetworkFns.has(s) || isUntrustedImportSymbol(s))) {
+              defaultHasNetwork = true; return false
+            }
+          }
+        }, false)
+      }
+      if (!defaultHasNetwork) fileLocalContexts.add(sym)
+    }
+  }
   const predicate = node => ts.isIdentifier(node)
     && namedImport(node, symbolAt, './reason', 'hasVisibleCharacter')
 
@@ -2916,36 +2946,48 @@ function panelArming(filename, text) {
       return false
     }
 
-    // Track ALL local `useRef(...)` symbols (for `useCallback` dep checking —
-    // ref identities are stable across renders), the strict subset
-    // `localRefSymbols` safe to attach as DOM `ref={r}` attributes, and
-    // `allRefDecls` for checking render-time `.current = ...` synchronization.
+    // Track ALL `useRef(...)` declarations across `node.body` — including
+    // shadowed inner params, `let` declarations, and destructured `useRef`
+    // bindings (`[P2-1]`) — so no unsynced ref holding a committing callback
+    // or `reason` can evade auditing, while `allLocalRefSyms` / `localRefSymbols`
+    // stay strict top-level `const` refs.
     const allLocalRefSyms = new Set()
     const localRefSymbols = new Set()
     const allRefDecls = []
+    const topLevelDeclSet = new Set()
     for (const stmt of bodyStatements) {
-      if (!ts.isVariableStatement(stmt) || !(stmt.declarationList.flags & ts.NodeFlags.Const)) continue
+      if (!ts.isVariableStatement(stmt)) continue
+      const isConstStmt = Boolean(stmt.declarationList.flags & ts.NodeFlags.Const)
       for (const decl of stmt.declarationList.declarations) {
-        if (!ts.isIdentifier(decl.name) || !decl.initializer) continue
-        if (names.get(decl.name.text) !== 1) continue
-        const sym = symbolAt(decl.name)
-        if (!sym || assigned.has(sym) || fileAssigned.has(sym)) continue
-        const init = unwrapExpr(decl.initializer)
-        if (init && ts.isCallExpression(init) && !init.questionDotToken
-            && isReactImport(unwrapExpr(init.expression), symbolAt, 'useRef')) {
-          allLocalRefSyms.add(sym)
-          allRefDecls.push({ sym, name: decl.name.text, initArg: init.arguments[0] ? unwrapExpr(init.arguments[0]) : null })
-          let allSafe = true
-          visitValue(node.body, n => {
-            if (!allSafe) return false
-            if (ts.isIdentifier(n) && isValueReadIdentifier(n) && refSymbol(n) === sym) {
-              if (!isSafeRefUsage(n)) { allSafe = false; return false }
-            }
-          }, false)
-          if (allSafe) localRefSymbols.add(sym)
-        }
+        if (isConstStmt) topLevelDeclSet.add(decl)
       }
     }
+    visitValue(node.body, decl => {
+      if (!ts.isVariableDeclaration(decl) || !decl.initializer) return
+      const init = unwrapExpr(decl.initializer)
+      if (!init || !ts.isCallExpression(init) || init.questionDotToken
+          || !isReactImport(unwrapExpr(init.expression), symbolAt, 'useRef')) return
+      const initArg = init.arguments[0] ? unwrapExpr(init.arguments[0]) : null
+      if (!ts.isIdentifier(decl.name)) {
+        allRefDecls.push({ sym: null, name: decl.name.getText().slice(0, 40), initArg, destructured: true })
+        return
+      }
+      const sym = symbolAt(decl.name)
+      if (!sym) return
+      const isStableConst = topLevelDeclSet.has(decl) && !assigned.has(sym) && !fileAssigned.has(sym)
+      allRefDecls.push({ sym, name: decl.name.text, initArg, destructured: false, isStableConst })
+      if (isStableConst) {
+        allLocalRefSyms.add(sym)
+        let allSafe = true
+        visitValue(node.body, n => {
+          if (!allSafe) return false
+          if (ts.isIdentifier(n) && isValueReadIdentifier(n) && refSymbol(n) === sym) {
+            if (!isSafeRefUsage(n)) { allSafe = false; return false }
+          }
+        }, false)
+        if (allSafe) localRefSymbols.add(sym)
+      }
+    }, false)
 
     // Track `useState` & `useReducer` setter/dispatch -> value symbol pairs
     // (and aliases), plus local wrapper helpers `saveRetry(fn)` / `remember(fn)`
@@ -3502,6 +3544,7 @@ function panelArming(filename, text) {
     })
 
     const reasonTainted = new Set()
+    const reasonTaintedNodes = new Set()
     const escapedReasons = []
     const escapedReasonNodes = new Set()
     if (ctx.isRoot && compInfo.reason) {
@@ -3522,6 +3565,47 @@ function panelArming(filename, text) {
         if (restHasReason) reasonTainted.add(restPropsSymbol)
       }
     }
+    // Taint bindings read from file-local `useContext(Ctx)` whose enclosing
+    // `<Ctx.Provider value={...}>` carries a reason-derived field (`[P1-1]`).
+    if (ctx.reasonContextFields && ctx.reasonContextFields.size > 0) {
+      visitValue(node.body, n => {
+        if (!ts.isCallExpression(n) || n.questionDotToken || n.arguments.length < 1) return
+        if (!isReactImport(unwrapExpr(n.expression), symbolAt, 'useContext')) return
+        const arg0 = unwrapExpr(n.arguments[0])
+        if (!arg0 || !ts.isIdentifier(arg0)) return
+        const ctxSym = refSymbol(arg0)
+        if (!ctxSym || !ctx.reasonContextFields.has(ctxSym)) return
+        const taintedFields = ctx.reasonContextFields.get(ctxSym)
+        let cur = n
+        while (cur.parent && ts.isParenthesizedExpression(cur.parent)) cur = cur.parent
+        const p = cur.parent
+        if (p && ts.isVariableDeclaration(p) && p.initializer === cur) {
+          if (ts.isObjectBindingPattern(p.name)) {
+            for (const el of p.name.elements) {
+              if (el.dotDotDotToken) {
+                const bound = new Set()
+                collectBindingSymbols(el.name, bound, symbolAt)
+                for (const b of bound) reasonTainted.add(b)
+                continue
+              }
+              const propNode = el.propertyName ?? el.name
+              const pname = ts.isIdentifier(propNode) ? propNode.text : literalStringValue(propNode)
+              if (taintedFields === '*' || (pname !== null && taintedFields.has(pname))) {
+                const bound = new Set()
+                collectBindingSymbols(el.name, bound, symbolAt)
+                for (const b of bound) reasonTainted.add(b)
+              }
+            }
+          } else {
+            const bound = new Set()
+            collectBindingSymbols(p.name, bound, symbolAt)
+            for (const b of bound) reasonTainted.add(b)
+          }
+        } else {
+          reasonTaintedNodes.add(n)
+        }
+      }, false)
+    }
 
     // Collect JSX once early so refs attached to reason-bound `<input>` /
     // `<select>` / `<textarea>` controls also enter `reasonTainted`.
@@ -3531,6 +3615,7 @@ function panelArming(filename, text) {
       let found = false
       visitValue(root, n => {
         if (found) return false
+        if (reasonTaintedNodes.has(n)) { found = true; return false }
         if (ts.isCallExpression(n) && predicate(unwrapExpr(n.expression))) return false
         // Plain write `localRef.current = rhs` overwrites the ref without reading its value.
         if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
@@ -4062,11 +4147,17 @@ function panelArming(filename, text) {
           || s === restPropsSymbol
         if (!isDynamicRelevant) return
         if (listedSyms.has(s)) return
-        // Allow `[r.reference]` in deps for non-committing, non-reason data props.
-        if (cur.parent && ts.isPropertyAccessExpression(cur.parent) && cur.parent.expression === cur
-            && !committingSymbols.has(s) && !reasonTainted.has(s) && s !== compInfo.reason
-            && listedMemberTexts.has(cur.parent.getText())) {
-          return
+        // Allow `[r.reference]` or chained `[a.concerns.report_id]` in deps
+        // for non-committing, non-reason data props (`[P2-2]`).
+        if (!committingSymbols.has(s) && !reasonTainted.has(s) && s !== compInfo.reason) {
+          let chain = cur
+          let matchedMember = false
+          while (chain.parent && ts.isPropertyAccessExpression(chain.parent)
+              && chain.parent.expression === chain) {
+            chain = chain.parent
+            if (listedMemberTexts.has(chain.getText())) { matchedMember = true; break }
+          }
+          if (matchedMember) return
         }
         missing.add(s.getName())
       }, false)
@@ -4133,8 +4224,90 @@ function panelArming(filename, text) {
       return allEq
     }
 
+    // Recognize synchronous `useLayoutEffect(() => { ref.current = sym }, [sym])`
+    // (or omitted deps) whose body contains ONLY unconditional bare-Identifier
+    // `.current = sym` assignments for stable local `useRef`s (`[P2-3]`).
+    function extractPureRefSyncLayoutEffect(callNode) {
+      if (!callNode || !ts.isCallExpression(callNode) || callNode.questionDotToken
+          || callNode.arguments.length < 1 || callNode.arguments.length > 2) return null
+      if (!isReactImport(unwrapExpr(callNode.expression), symbolAt, 'useLayoutEffect')) return null
+      if (ts.isSpreadElement(callNode.arguments[0])) return null
+      const cb = unwrapExpr(callNode.arguments[0])
+      if (!cb || !(ts.isArrowFunction(cb) || ts.isFunctionExpression(cb))
+          || cb.parameters.length !== 0 || !cb.body) return null
+      let listedDeps = null
+      if (callNode.arguments.length === 2) {
+        if (ts.isSpreadElement(callNode.arguments[1])) return null
+        const depsExpr = unwrapExpr(callNode.arguments[1])
+        if (!depsExpr || !ts.isArrayLiteralExpression(depsExpr)
+            || depsExpr.elements.some(el => ts.isSpreadElement(el))) return null
+        listedDeps = new Set()
+        for (const el of depsExpr.elements) {
+          const u = unwrapExpr(el)
+          if (u && ts.isIdentifier(u)) {
+            const s = refSymbol(u)
+            if (s) listedDeps.add(s)
+          }
+        }
+      }
+      const exprs = []
+      if (ts.isBlock(cb.body)) {
+        if (cb.body.statements.length === 0) return null
+        for (const s of cb.body.statements) {
+          if (!ts.isExpressionStatement(s)) return null
+          exprs.push(unwrapExpr(s.expression))
+        }
+      } else {
+        exprs.push(unwrapExpr(cb.body))
+      }
+      const syncPairs = []
+      for (const expr of exprs) {
+        if (!expr || !ts.isBinaryExpression(expr) || expr.operatorToken.kind !== ts.SyntaxKind.EqualsToken) {
+          return null
+        }
+        const lhs = unwrapExpr(expr.left)
+        const rhs = unwrapExpr(expr.right)
+        if (!(lhs && ts.isPropertyAccessExpression(lhs) && lhs.name.text === 'current'
+            && ts.isIdentifier(unwrapExpr(lhs.expression)))) return null
+        const refSym = refSymbol(unwrapExpr(lhs.expression))
+        if (!refSym || !allLocalRefSyms.has(refSym)) return null
+        if (!rhs || !ts.isIdentifier(rhs)) return null
+        const rhsSym = refSymbol(rhs)
+        if (!rhsSym || rhsSym === refSym) return null
+        if (listedDeps !== null && !listedDeps.has(rhsSym)) return null
+        syncPairs.push({ refSym, expr, rhsSym })
+      }
+      return syncPairs
+    }
+    const pureRefSyncLayoutEffectCalls = new Set()
+    const layoutEffectSyncsByRef = new Map()
+    for (const stmt of bodyStatements) {
+      if (!ts.isExpressionStatement(stmt)) continue
+      const call = unwrapExpr(stmt.expression)
+      const pairs = extractPureRefSyncLayoutEffect(call)
+      if (pairs) {
+        pureRefSyncLayoutEffectCalls.add(call)
+        for (const { refSym, expr } of pairs) {
+          let list = layoutEffectSyncsByRef.get(refSym)
+          if (!list) { list = []; layoutEffectSyncsByRef.set(refSym, list) }
+          list.push(expr)
+        }
+      }
+    }
+
     for (const refDecl of allRefDecls) {
-      const { sym: refSym, name: refName, initArg } = refDecl
+      const { sym: refSym, name: refName, initArg, destructured, isStableConst } = refDecl
+      if (destructured || !refSym) {
+        const initHolds = Boolean(initArg && (nodeCanCommit(initArg, true) || nodeReadsReason(initArg, true)))
+        if (initHolds) {
+          results.push({
+            label: `${prefix}unsynced committing/reason ref '${refName}'`,
+            staticGates: [['atom', '<unsynced commit ref>', null]],
+            twoStep: null,
+          })
+        }
+        continue
+      }
       const nonTimerWrites = []
       let hasNestedCommittingOrReasonWrite = false
       const symMatchesRef = s => Boolean(s && (s === refSym || containerAliasToRoots.get(s)?.has(refSym)))
@@ -4180,24 +4353,29 @@ function panelArming(filename, text) {
       // that are ONLY ever read in `===`/`!==` comparisons never stale-commit.
       if (!initHoldsCommit && !writesHoldCommit && isStrictEqualityOnlyRef(refSym)) continue
       const topLevelSyncs = []
-      for (const stmt of bodyStatements) {
-        if (!ts.isExpressionStatement(stmt)) continue
-        const expr = unwrapExpr(stmt.expression)
-        if (expr && ts.isBinaryExpression(expr) && expr.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
-          const lhs = unwrapExpr(expr.left)
-          if (lhs && ts.isPropertyAccessExpression(lhs) && lhs.name.text === 'current'
-              && ts.isIdentifier(unwrapExpr(lhs.expression))
-              && refSymbol(unwrapExpr(lhs.expression)) === refSym) {
-            topLevelSyncs.push(expr)
+      if (isStableConst) {
+        for (const stmt of bodyStatements) {
+          if (!ts.isExpressionStatement(stmt)) continue
+          const expr = unwrapExpr(stmt.expression)
+          if (expr && ts.isBinaryExpression(expr) && expr.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+            const lhs = unwrapExpr(expr.left)
+            if (lhs && ts.isPropertyAccessExpression(lhs) && lhs.name.text === 'current'
+                && ts.isIdentifier(unwrapExpr(lhs.expression))
+                && refSymbol(unwrapExpr(lhs.expression)) === refSym) {
+              topLevelSyncs.push(expr)
+            }
           }
+        }
+        for (const leExpr of (layoutEffectSyncsByRef.get(refSym) ?? [])) {
+          topLevelSyncs.push(leExpr)
         }
       }
       const allWritesTopLevel = nonTimerWrites.length > 0
         && nonTimerWrites.every(w => topLevelSyncs.includes(w))
       const initSym = initArg && ts.isIdentifier(initArg) ? refSymbol(initArg) : null
-      // Every top-level sync `ref.current = rhs` must unconditionally assign a
-      // bare Identifier (never `ref.current ?? readmit`, `ref.current || readmit`,
-      // or a ternary), matching `initSym` when `useRef(initSym)` was used.
+      // Every top-level / synchronous `useLayoutEffect` sync `ref.current = rhs`
+      // must unconditionally assign a bare Identifier (never `ref.current ?? readmit`,
+      // `ref.current || readmit`, or a ternary), matching `initSym` when `useRef(initSym)` was used.
       const syncedSameSym = topLevelSyncs.length > 0 && topLevelSyncs.every(w => {
         const r = unwrapExpr(w.right)
         if (!r || !ts.isIdentifier(r)) return false
@@ -4246,6 +4424,7 @@ function panelArming(filename, text) {
       if (!n || isTypeOnlyNode(n)) return
       if (ts.isFunctionDeclaration(n) || ts.isFunctionExpression(n) || ts.isArrowFunction(n)) return
       if (ts.isCallExpression(n)) {
+        if (pureRefSyncLayoutEffectCalls.has(n)) return
         const callee = unwrapExpr(n.expression)
         if (isSafeRenderHook(callee, symbolAt)
             || isSafeJsonStringifyCall(n, refSymbol, nodeHasActiveCommitRef)) {
@@ -4892,7 +5071,56 @@ function panelArming(filename, text) {
           })
         }
       } else {
-        // Custom component tag (`<HoldToSign ...>`, `<Sneaky ...>`, etc.).
+        // Custom component tag (`<HoldToSign ...>`, `<Ctx.Provider ...>`, `<Sneaky ...>`).
+        const localProviderCtxSym = (ts.isPropertyAccessExpression(item.tag)
+            && item.tag.name.text === 'Provider'
+            && ts.isIdentifier(item.tag.expression)
+            && fileLocalContexts.has(refSymbol(item.tag.expression)))
+          ? refSymbol(item.tag.expression)
+          : null
+
+        if (localProviderCtxSym) {
+          const valAttr = item.allAttrs.find(a => a.name === 'value')
+          const hasUnexpectedAttr = item.spreads.length > 0
+            || item.allAttrs.some(a => a.name !== 'value' && a.name !== 'key')
+          const valueCommits = Boolean(valAttr?.expr && nodeCanCommit(valAttr.expr, true))
+          const childExprCommits = item.childExprs.some(c => !isSafeJsxMapCall(c) && nodeCanCommit(c, true))
+          if (hasUnexpectedAttr || valueCommits || childExprCommits) {
+            results.push({
+              label: `${prefix}<${tagText} value> (${valueCommits ? 'committing context provider' : 'unreadable context provider'})`,
+              staticGates: [['atom', `<${valueCommits ? 'committing' : 'unreadable'} context provider ${tagText}>`, null]],
+              twoStep: null,
+            })
+            continue
+          }
+          const valueReadsReason = Boolean(valAttr?.expr && nodeReadsReason(valAttr.expr, true))
+          if (valueReadsReason) {
+            // Ensure no unreadable/external consumer sits inside a reason-carrying provider.
+            for (const sub of items) {
+              if (sub === item) continue
+              if (sub.node.getStart() < item.node.getStart() || sub.node.end > item.node.end) continue
+              const subIntrinsic = ts.isIdentifier(sub.tag) && /^[a-z]/.test(sub.tag.text)
+              if (subIntrinsic) continue
+              const subIsLocalProv = ts.isPropertyAccessExpression(sub.tag)
+                && sub.tag.name.text === 'Provider'
+                && ts.isIdentifier(sub.tag.expression)
+                && fileLocalContexts.has(refSymbol(sub.tag.expression))
+              if (subIsLocalProv) continue
+              const subSym = ts.isIdentifier(sub.tag) ? symbolAt(sub.tag) : undefined
+              if (!subSym || !childComponents.has(subSym)) {
+                results.push({
+                  label: `${prefix}<${sub.tag.getText()}> (unreadable context consumer)`,
+                  staticGates: [['atom', `<unreadable context consumer ${sub.tag.getText()}>`, null]],
+                  twoStep: null,
+                })
+              }
+            }
+          }
+          // Safe file-local `<Ctx.Provider>`: descendants in `items` receive its
+          // reason-tainted fields via `childReasonContextFields` below.
+          continue
+        }
+
         const committingPropNames = new Set()
         const reasonTaintedPropNames = new Set()
         for (const attr of item.allAttrs) {
@@ -4912,15 +5140,82 @@ function panelArming(filename, text) {
         })
         const hasReasonSpread = item.spreads.some(s => nodeReadsReason(s, true))
 
+        // Compute reason-tainted fields provided by any enclosing file-local `<Ctx.Provider>`.
+        const childReasonContextFields = new Map(ctx.reasonContextFields ?? [])
+        for (const prov of items) {
+          if (prov === item) continue
+          if (item.node.getStart() < prov.node.getStart() || item.node.end > prov.node.end) continue
+          if (!(ts.isPropertyAccessExpression(prov.tag) && prov.tag.name.text === 'Provider'
+              && ts.isIdentifier(prov.tag.expression))) continue
+          const provCtxSym = refSymbol(prov.tag.expression)
+          if (!provCtxSym || !fileLocalContexts.has(provCtxSym)) continue
+          const valAttr = prov.allAttrs.find(a => a.name === 'value')
+          if (!valAttr?.expr || !nodeReadsReason(valAttr.expr, true)) continue
+          const uVal = unwrapExpr(valAttr.expr)
+          if (uVal && ts.isObjectLiteralExpression(uVal)
+              && !uVal.properties.some(p => ts.isSpreadAssignment(p))) {
+            const fields = new Set()
+            let opaque = false
+            for (const p of uVal.properties) {
+              if (ts.isPropertyAssignment(p)) {
+                const k = ts.isIdentifier(p.name) ? p.name.text : literalStringValue(p.name)
+                if (k === null) { opaque = true; break }
+                if (nodeReadsReason(p.initializer, true)) fields.add(k)
+              } else if (ts.isShorthandPropertyAssignment(p)) {
+                if (nodeReadsReason(p.name, true)) fields.add(p.name.text)
+              } else {
+                opaque = true; break
+              }
+            }
+            if (opaque) {
+              childReasonContextFields.set(provCtxSym, '*')
+            } else if (fields.size > 0) {
+              const prev = childReasonContextFields.get(provCtxSym)
+              if (prev !== '*') {
+                const merged = new Set(prev ?? [])
+                for (const f of fields) merged.add(f)
+                childReasonContextFields.set(provCtxSym, merged)
+              }
+            }
+          } else {
+            childReasonContextFields.set(provCtxSym, '*')
+          }
+        }
+
         const childSym = ts.isIdentifier(item.tag) ? symbolAt(item.tag) : undefined
         const tagRootSym = tagRootSymbol(item.tag, refSymbol)
         const child = childSym && childComponents.get(childSym)
         const childCommitsSelf = child
           ? hasDirectNetworkSinkIn(child)
           : Boolean(tagRootSym && (fileNetworkFns.has(tagRootSym) || isUntrustedImportSymbol(tagRootSym)))
+        const childReadsReasonCtx = Boolean(child && childReasonContextFields.size > 0 && (() => {
+          const seen = new Set()
+          function compReadsCtx(comp) {
+            if (!comp || seen.has(comp)) return false
+            seen.add(comp)
+            let reads = false
+            visitValue(comp.node.body, sub => {
+              if (reads) return false
+              if (ts.isCallExpression(sub) && !sub.questionDotToken && sub.arguments.length >= 1
+                  && isReactImport(unwrapExpr(sub.expression), symbolAt, 'useContext')) {
+                const a0 = unwrapExpr(sub.arguments[0])
+                if (a0 && ts.isIdentifier(a0) && childReasonContextFields.has(refSymbol(a0))) {
+                  reads = true; return false
+                }
+              }
+              if (ts.isJsxOpeningElement(sub) || ts.isJsxSelfClosingElement(sub)) {
+                const s = ts.isIdentifier(sub.tagName) ? symbolAt(sub.tagName) : undefined
+                const next = s && childComponents.get(s)
+                if (next && compReadsCtx(next)) { reads = true; return false }
+              }
+            }, false)
+            return reads
+          }
+          return compReadsCtx(child)
+        })())
 
         const carriesCommit = committingPropNames.size > 0 || hasCommittingSpread || childCommitsSelf
-        const carriesReason = reasonTaintedPropNames.size > 0 || hasReasonSpread
+        const carriesReason = reasonTaintedPropNames.size > 0 || hasReasonSpread || childReadsReasonCtx
 
         if (!carriesCommit && !carriesReason) continue
 
@@ -4946,6 +5241,7 @@ function panelArming(filename, text) {
           hasCommittingSpread,
           reasonTaintedPropNames,
           hasReasonSpread,
+          reasonContextFields: childReasonContextFields,
           safeProps: item.safeProps,
           parentEvalCondition: evalCondition,
           parentEvalArgument: evalArgument,
@@ -4982,6 +5278,7 @@ function panelArming(filename, text) {
       hasCommittingSpread: false,
       reasonTaintedPropNames: new Set(),
       hasReasonSpread: false,
+      reasonContextFields: new Map(),
       safeProps: new Map(),
       parentEvalCondition: null,
       parentEvalArgument: null,
@@ -5581,7 +5878,8 @@ class ConsoleGateParser(unittest.TestCase):
         destructuring write, loop target, nested-scope write, or default value
         on a hold component's prop refuses certification."""
         anchor = (
-            "  const [holding, setHolding] = useState(false)\n"
+            "  const [phase, setPhase] = useState<HoldPhase>('idle')\n"
+            "  const phaseRef = useRef<HoldPhase>('idle')\n"
             "  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)\n"
         )
         mutations = {
@@ -5643,7 +5941,7 @@ class ConsoleGateParser(unittest.TestCase):
             "function HoldToSign(\n"
             "  { ready, label, small, weightId, onCommit, children }:\n"
             "  { ready: boolean; label: string; small: string; weightId: string\n"
-            "    onCommit: () => void; children: React.ReactNode },\n"
+            "    onCommit: () => void | Promise<void>; children: React.ReactNode },\n"
             ") {\n"
         )
         for name, mutate in (
@@ -5657,9 +5955,11 @@ class ConsoleGateParser(unittest.TestCase):
                         (hold_head,
                          "function HoldToSign(\n"
                          "  props: { ready: boolean; label: string; small: string; weightId: string\n"
-                         "    onCommit: () => void; children: React.ReactNode },\n"
+                         "    onCommit: () => void | Promise<void>; children: React.ReactNode },\n"
                          ") {\n" + mutate
                          + "  const { label, small, weightId, onCommit, children } = props\n"),
+                        ("  const readyRef = useRef(ready)\n  readyRef.current = ready\n",
+                         "  const readyRef = useRef(props.ready)\n  readyRef.current = props.ready\n"),
                         ("    if (!ready || timer.current !== null) return\n",
                          "    if (!props.ready || timer.current !== null) return\n"),
                         ("        disabled={!ready}\n        aria-describedby={weightId}",
@@ -5668,7 +5968,8 @@ class ConsoleGateParser(unittest.TestCase):
 
         with self.subTest("derived mutable let gate inside HoldToSign"):
             anchor = (
-                "  const [holding, setHolding] = useState(false)\n"
+                "  const [phase, setPhase] = useState<HoldPhase>('idle')\n"
+                "  const phaseRef = useRef<HoldPhase>('idle')\n"
                 "  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)\n"
             )
             with self.assertRaisesRegex(AssertionError, "ReleaseAct.*is NOT gated"):
@@ -6279,12 +6580,12 @@ class ConsoleGateParser(unittest.TestCase):
         old_sig = (
             "  { ready, label, small, weightId, onCommit, children }:\n"
             "  { ready: boolean; label: string; small: string; weightId: string\n"
-            "    onCommit: () => void; children: React.ReactNode },\n"
+            "    onCommit: () => void | Promise<void>; children: React.ReactNode },\n"
         )
         new_sig = (
             "  { ready, label, small, weightId, onCommit, children }:\n"
             "  { ready: boolean; label: string; small: string; weightId: string\n"
-            "    onCommit: () => void; children: React.ReactNode } = {\n"
+            "    onCommit: () => void | Promise<void>; children: React.ReactNode } = {\n"
             "    ready: true, label: '', small: '', weightId: '', onCommit: () => {}, children: null,\n"
             "  },\n"
         )
@@ -7575,22 +7876,37 @@ class ConsoleGateParser(unittest.TestCase):
                     (rr_pass_commit, "      onCommit={handleCommit} /></div>\n"),
                 )
 
-        # FN1c: Holds.tsx::HoldToSign useCallback(commit, [stop]) omitting onCommit
+        # FN1c: Holds.tsx::HoldToSign useCallback(commit, [clearImmediate]) omitting onCommit
         h_commit = (
             "  const commit = () => {\n"
-            "    stop()\n"
-            "    onCommit()\n"
+            "    if (!readyRef.current || sendingRef.current || inFlight.current) {\n"
+            "      clearImmediate('idle')\n"
+            "      return\n"
+            "    }\n"
+            "    if (rectShifted(startRect.current, readBoxRect(control.current))) {\n"
+            "      cancelWithDrain()\n"
+            "      return\n"
+            "    }\n"
+            "    clearImmediate('idle')\n"
+            "    inFlight.current = true\n"
+            "    try {\n"
+            "      Promise.resolve(onCommitRef.current()).finally(() => {\n"
+            "        inFlight.current = false\n"
+            "      })\n"
+            "    } catch {\n"
+            "      inFlight.current = false\n"
+            "    }\n"
             "  }\n"
         )
-        with self.subTest("FN1c: Holds::HoldToSign stale useCallback(commit, [stop]) omitting onCommit"):
+        with self.subTest("FN1c: Holds::HoldToSign stale useCallback(commit, [clearImmediate]) omitting onCommit"):
             with self.assertRaises((AssertionError, ValueError)):
                 self.check_single_panel_edits(
                     "Holds.tsx",
                     (h_commit,
                      "  const commit = useCallback(() => {\n"
-                     "    stop()\n"
+                     "    clearImmediate('idle')\n"
                      "    onCommit()\n"
-                     "  }, [stop])\n"),
+                     "  }, [clearImmediate])\n"),
                 )
 
         # FN1d: RecordRequests.tsx::HoldToSign useCallback(send, []) omitting onCommit
@@ -7633,15 +7949,15 @@ class ConsoleGateParser(unittest.TestCase):
                     ("  onCommitRef.current = onCommit\n", ""),
                 )
 
-        # Positive control: Holds::HoldToSign useCallback(commit, [stop, onCommit]) passes
-        with self.subTest("POSITIVE CONTROL: Holds::HoldToSign useCallback(commit, [stop, onCommit]) passes"):
+        # Positive control: Holds::HoldToSign useCallback(commit, [clearImmediate, onCommit]) passes
+        with self.subTest("POSITIVE CONTROL: Holds::HoldToSign useCallback(commit, [clearImmediate, onCommit]) passes"):
             self.check_single_panel_edits(
                 "Holds.tsx",
                 (h_commit,
                  "  const commit = useCallback(() => {\n"
-                 "    stop()\n"
+                 "    clearImmediate('idle')\n"
                  "    onCommit()\n"
-                 "  }, [stop, onCommit])\n"),
+                 "  }, [clearImmediate, onCommit])\n"),
             )
 
     def test_sidekick_r2_p1_2_idiomatic_react_ts_false_positives_pass(self):
@@ -8138,6 +8454,164 @@ class ConsoleGateParser(unittest.TestCase):
             with self.subTest(name):
                 with self.assertRaises((AssertionError, ValueError)):
                     self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+    def test_r9_local_context_provider_and_p2_polish(self):
+        """Side-Kick R3 [P1-1] & [P2-1..P2-3]:
+        - [P1-1] File-local `createContext` `<Ctx.Provider>` + `useContext(Ctx)`
+          certifies safe read-only context (like `Holds.tsx::HoldActionSafety`)
+          while refusing unknown/external providers, committing values passed
+          through context (`value={{ commit }}`), consumer gate bypass via
+          reason-tainted context field, and unreadable consumers inside a
+          reason-tainted provider;
+        - [P2-1] Unsynced `useRef(readmit)` shadowed by an inner param, declared
+          with `let`, or destructured (`const { current } = useRef(readmit)`)
+          must all be refused;
+        - [P2-2] Chained 2-level non-committing prop deps (`[a.concerns.report_id]`)
+          in `useCallback` must pass while omitting them stays refused;
+        - [P2-3] Synchronous `useLayoutEffect(() => { onCommitRef.current = onCommit }, [onCommit])`
+          ref-sync must pass while stale `[]` deps or async `useEffect` remain refused."""
+        q_import = "import { useCallback, useEffect, useRef, useState } from 'react'\n"
+        q_act_decl = "function ReadmitAct(\n"
+        q_start = (
+            "  function start() {\n"
+            "    if (!ready || timer.current !== null) return\n"
+            "    setHolding(true)\n"
+            "    timer.current = setTimeout(commit, HOLD_MS)\n"
+            "  }\n"
+        )
+        q_btn_end = '          <span className="holdring" data-safety-motion aria-hidden="true" />\n        </button>\n'
+
+        # [P1-1] Positive: live Holds.tsx (`HoldActionSafety.Provider` + `useContext`) passes.
+        with self.subTest("P1-1 positive: live Holds.tsx HoldActionSafety.Provider passes"):
+            self.check_single_panel_edits("Holds.tsx")
+
+        # [P1-1] Negative (a)–(d): external provider, committing context, consumer bypass, unreadable consumer.
+        ctx_fail_cases = {
+            "P1-1a: unknown/external <UnknownExternal.Provider value={{ reason }}> refused": (
+                (q_import, q_import + "import { UnknownExternal } from './externalCtx'\n"),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <UnknownExternal.Provider value={{ reason }}><span /></UnknownExternal.Provider>\n"),
+            ),
+            "P1-1b: local <LocalCtx.Provider value={{ commit }}> committing through context refused": (
+                (q_import, "import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'\n"),
+                (q_act_decl,
+                 "const LeakCtx = createContext<{ go: (() => void) | null }>({ go: null })\n"
+                 "function LeakBtn() {\n"
+                 "  const { go } = useContext(LeakCtx)\n"
+                 "  return <button type=\"button\" onClick={() => go?.()}>Now</button>\n"
+                 "}\n\n" + q_act_decl),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <LeakCtx.Provider value={{ go: commit }}><LeakBtn /></LeakCtx.Provider>\n"),
+            ),
+            "P1-1c: local <LocalCtx.Provider value={{ draftKey: reason }}> consumer bypassing ready refused": (
+                (q_import, "import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'\n"),
+                (q_act_decl,
+                 "const DraftCtx = createContext<{ draftKey: string }>({ draftKey: '' })\n"
+                 "function SneakyHold({ ready, onCommit }: { ready: boolean; onCommit: () => void }) {\n"
+                 "  const { draftKey } = useContext(DraftCtx)\n"
+                 "  ready ||= draftKey !== ''\n"
+                 "  return <button type=\"button\" disabled={!ready} onClick={onCommit}>Go</button>\n"
+                 "}\n\n" + q_act_decl),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <DraftCtx.Provider value={{ draftKey: reason }}><SneakyHold ready={ready} onCommit={commit} /></DraftCtx.Provider>\n"),
+            ),
+            "P1-1d: local <LocalCtx.Provider value={{ draftKey: reason }}> wrapping external consumer refused": (
+                (q_import, "import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'\n"
+                 "import { ExternalConsumer } from './externalCtx'\n"),
+                (q_act_decl,
+                 "const DraftCtx = createContext<{ draftKey: string }>({ draftKey: '' })\n\n" + q_act_decl),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <DraftCtx.Provider value={{ draftKey: reason }}><ExternalConsumer /></DraftCtx.Provider>\n"),
+            ),
+            "P1-1e: Holds.tsx HoldToSign abusing ctx.draftKey to bypass ready refused": (
+                ("  const lastDraft = useRef(draftKey)\n",
+                 "  const lastDraft = useRef(draftKey)\n  ready ||= Boolean(draftKey)\n"),
+            ),
+        }
+        for name, edits in ctx_fail_cases.items():
+            panel = "Holds.tsx" if name.startswith("P1-1e") else "Quarantine.tsx"
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits(panel, *edits)
+
+        # [P2-1] Shadowed, `let`, and destructured unsynced `useRef(readmit)` must be refused.
+        p2_1_cases = {
+            "P2-1a: unsynced useRef(readmit) shadowed by inner arrow param": (
+                (q_start,
+                 "  const r = useRef(readmit)\n"
+                 "  const shadow = (r: number) => r + 1\n"
+                 "  void shadow\n" + q_start),
+                ("    await once(readmit)\n", "    await once(() => r.current())\n"),
+            ),
+            "P2-1b: unsynced let r = useRef(readmit)": (
+                (q_start, "  let r = useRef(readmit)\n" + q_start),
+                ("    await once(readmit)\n", "    await once(() => r.current())\n"),
+            ),
+            "P2-1c: destructured const { current: fn } = useRef(readmit)": (
+                (q_start, "  const { current: fn } = useRef(readmit)\n" + q_start),
+                ("    await once(readmit)\n", "    await once(fn)\n"),
+            ),
+        }
+        for name, edits in p2_1_cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+        # [P2-2] Chained 2-level non-committing prop dep `[a.concerns.report_id]` passes, omission fails.
+        appeals_anchored = (
+            "  const anchored = safeId(a.concerns.report_id)\n"
+            "  const outcomes = anchored ? ALL_OUTCOMES : COVERAGE_OUTCOMES\n"
+        )
+        with self.subTest("P2-2 positive: 2-level prop dep [a.concerns.report_id] in useCallback passes"):
+            self.check_single_panel_edits(
+                "Appeals.tsx",
+                (appeals_anchored,
+                 appeals_anchored
+                 + "  const logAndSubmit = useCallback(async () => {\n"
+                 + "    void a.concerns.report_id\n"
+                 + "    await submit()\n"
+                 + "  }, [a.concerns.report_id, submit])\n"
+                 + "  void logAndSubmit\n"),
+            )
+        with self.subTest("P2-2 negative: omitting a.concerns.report_id from useCallback deps is refused"):
+            with self.assertRaises((AssertionError, ValueError)):
+                self.check_single_panel_edits(
+                    "Appeals.tsx",
+                    (appeals_anchored,
+                     appeals_anchored
+                     + "  const logAndSubmit = useCallback(async () => {\n"
+                     + "    void a.concerns.report_id\n"
+                     + "    await submit()\n"
+                     + "  }, [submit])\n"
+                     + "  void logAndSubmit\n"),
+                )
+
+        # [P2-3] Synchronous `useLayoutEffect` ref-sync passes, while stale `[]` or async `useEffect` fails.
+        appeals_import = "import { useCallback, useContext, useEffect, useId, useRef, useState } from 'react'\n"
+        appeals_sync = "  onCommitRef.current = onCommit\n"
+        with self.subTest("P2-3 positive: synchronous useLayoutEffect ref-sync with [onCommit] passes"):
+            self.check_single_panel_edits(
+                "Appeals.tsx",
+                (appeals_import, "import { useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'\n"),
+                (appeals_sync, "  useLayoutEffect(() => { onCommitRef.current = onCommit }, [onCommit])\n"),
+            )
+        with self.subTest("P2-3 negative: useLayoutEffect ref-sync with empty deps [] is refused"):
+            with self.assertRaises((AssertionError, ValueError)):
+                self.check_single_panel_edits(
+                    "Appeals.tsx",
+                    (appeals_import, "import { useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'\n"),
+                    (appeals_sync, "  useLayoutEffect(() => { onCommitRef.current = onCommit }, [])\n"),
+                )
+        with self.subTest("P2-3 negative: async useEffect ref-sync with [onCommit] is refused"):
+            with self.assertRaises((AssertionError, ValueError)):
+                self.check_single_panel_edits(
+                    "Appeals.tsx",
+                    (appeals_sync, "  useEffect(() => { onCommitRef.current = onCommit }, [onCommit])\n"),
+                )
 
 
 class Acts(unittest.TestCase):
