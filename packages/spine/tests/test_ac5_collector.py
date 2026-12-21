@@ -42,10 +42,10 @@ class FictionalCard(dict):
             self[key] = value
 
 
-def _fake_conn(*, default_row=None, rows=None):
+def _fake_conn(*, default_row=None, rows=None, tenant=None):
     """Fake psycopg connection honoring app.tenant_id binding and access seal writes."""
     pending = iter(rows) if rows is not None else None
-    state = {"tenant": None, "next_row": None, "sealed": []}
+    state = {"tenant": tenant, "next_row": None, "sealed": []}
 
     class _Cur:
         def __enter__(self):
@@ -60,6 +60,8 @@ def _fake_conn(*, default_row=None, rows=None):
                 state["next_row"] = (state["tenant"],)
             elif "spine.current_tenant()" in sql or "current_setting('app.tenant_id'" in sql:
                 state["next_row"] = (state["tenant"],)
+            elif "FROM spine.operator_roles" in sql:
+                state["next_row"] = (False,)
             elif "INSERT INTO spine.event_staging" in sql:
                 state["sealed"].append(params)
                 state["next_row"] = None
@@ -84,7 +86,11 @@ class CollectorRoutes(unittest.TestCase):
         self.submitted = []
         self.enterContext(patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT}))
         conn = _fake_conn(default_row=("quiet", True))
+        shield_conn = _fake_conn(tenant=TENANT)
         self.enterContext(patch.object(api, "_conn", side_effect=lambda: nullcontext(conn)))
+        self.enterContext(patch.object(
+            api._console_api, "_shield_conn", side_effect=lambda: nullcontext(shield_conn),
+        ))
         self.enterContext(patch.object(api, "submit_report", side_effect=self.submit))
         self.enterContext(patch.object(api, "_safety_line_elevated", return_value=False))
         self.enterContext(patch.object(api.receipt_door, "token", return_value="fictional-receipt"))
