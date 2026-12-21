@@ -7,6 +7,7 @@ import {
   authEpochOf, useAct, useActed, useConsoleRead, useDraft, useInFlight,
   useRefusal,
 } from './session'
+import { WithheldWhyLabel, withheldCauseKey } from './WithheldWhy'
 
 // THE CASE-ROOM — SCREEN 3, the notice/case READ half (DESIGN.md §5.6).
 //
@@ -256,14 +257,17 @@ function saysStop(d: DeliveryRung): boolean {
     && chan(d.channel) === chan('sms')
 }
 
-/** The fates, one row per (channel, state, STOP or not), counts summed, in
- *  the order each first appears: until his words for the other reasons are
- *  seated, a channel's other withheld rungs read as one row (issue 515). */
+/** The fates, one row per (channel, state, cause), counts summed, in the
+ *  order each first appears: genuine SMS STOP stays in its own bucket and
+ *  every other withheld cause (issue 515) renders as its own row so distinct
+ *  reasons are never folded together. */
 function foldFates(fates: DeliveryRung[]): DeliveryRung[] {
   const rows: DeliveryRung[] = []
   for (const d of fates) {
+    const cause = withheldCauseKey(d.state, d.why, saysStop(d))
     const same = rows.find((r) => chan(r.channel) === chan(d.channel)
-      && r.state === d.state && saysStop(r) === saysStop(d))
+      && r.state === d.state
+      && withheldCauseKey(r.state, r.why, saysStop(r)) === cause)
     if (same) same.count += d.count
     else rows.push({ ...d })
   }
@@ -347,6 +351,8 @@ function Delivery({ n }: { n: CardNotice }) {
       ))}
       {fates.map((d) => {
         const held = d.state === 'endpoint_suppressed'
+        const stop = saysStop(d)
+        const cause = withheldCauseKey(d.state, d.why, stop)
         // HIS SENTENCE FOR THE FATE, VIA THE LEXICON — L355 for the
         // suppression he drew, `A35-RAT 2026-08-14` for the failure he
         // ratified. Both words `_DID_NOT_GO` admits now speak in his voice.
@@ -359,19 +365,21 @@ function Delivery({ n }: { n: CardNotice }) {
         // tail is gone and the fallback is the raw wire term, which is what
         // `null` MEANS everywhere else on this console. Composing prose here
         // again would be growing the second home back.
-        const said = held && !saysStop(d)
+        const said = held && !stop
           ? null
           : sentence(`delivery:${d.state}`)
         return (
           <div className={`fate ${held ? 'held' : 'gone'}`}
-               key={`${d.channel}-${d.state}-${saysStop(d)}`}>
+               key={`${chan(d.channel)}-${d.state}-${cause}`}>
             {/* DON'T 5 — never a bare mark: the reason travels with it. The
                 MARK stays gated on the raw wire word: the register is the
                 state's, and a sentence must never be able to move it.
                 A44 delivery:fate · A44-RAT 2026-08-16 */}
             <b>{held ? '◦' : '✕'}</b>{' '}
             {`${d.count} ${chan(d.channel)} · `}
-            {said ?? d.state}
+            {held && !stop
+              ? <WithheldWhyLabel why={d.why} channel={chan(d.channel)} />
+              : (said ?? d.state)}
           </div>
         )
       })}

@@ -35,6 +35,9 @@
 **/GEMINI.md                    @librationhq/keepers
 **/.gemini/                     @librationhq/keepers
 **/.cursorrules                 @librationhq/keepers
+**/.cursor/                     @librationhq/keepers
+**/.devin/                      @librationhq/keepers
+**/.windsurf/                   @librationhq/keepers
 **/.vscode/mcp.json             @librationhq/keepers
 /PLATFORM_UPDATE_FORMAT.md      @librationhq/keepers
 /exchange/FLOOR-ENUMERATIONS.md @librationhq/keepers
@@ -51,8 +54,5 @@
 **/AGENTS.md                    @librationhq/keepers
 **/CLAUDE.*.md                  @librationhq/keepers
 **/AGENTS.*.md                  @librationhq/keepers
-/.cursor/                       @librationhq/keepers
-/.devin/                        @librationhq/keepers
-/.windsurf/                     @librationhq/keepers
 /session/harness                @librationhq/keepers
 /session/harness/               @librationhq/keepers

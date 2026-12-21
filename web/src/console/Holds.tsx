@@ -7,6 +7,7 @@ import {
   authEpochOf, tagAuthError, useAct, useActed, useConsoleRead, useDraft,
   useInFlight, useRefusal,
 } from './session'
+import { hasGenuinelyVisibleGlyph } from './visibleText'
 
 // THE HOLDS — what keeps THIS card open, and the four acts that let a named
 // human release each one (THE LAST MILE · arc 1; founder ruling in council,
@@ -139,15 +140,23 @@ export type NoticeHold = {
   state: string
 }
 export type TaskHold = { task_id: string; kind: string; opened_at: string }
+/** Harm-correction / HR-2 return hold (`holds.py::CorrectionHold`). Ids,
+ *  raw machine reason word, and harmed-people count only — never a person's
+ *  identity. */
+export type CorrectionHold = {
+  correction_event_id: string | null
+  notice_id: string | null
+  reason: string
+  people: number
+}
 /** Ruling 118 (door 4613 A1): a notice holding a card whose protection
- *  reached nobody from resting — `holds.py`'s `RestHold`. Not rendered yet
- *  (its sentences are his to seat); read only so the calm cannot speak over
- *  it. */
+ *  reached nobody from resting — `holds.py`'s `RestHold`. Ids and raw
+ *  machine words only; never a person's identity. */
 export type RestHold = { notice_id: string; state: string; reason: string }
 /** The ride-back ask (2026-09-30; the founder's rulings 134–137) — the
- *  card's newest ask in raw row codes, `holds.py`'s `RideBackHold`. Not
- *  rendered (no sentence for it is seated); read only so the calm cannot
- *  speak over an ask that holds the card. */
+ *  card's newest ask in raw row codes, `holds.py`'s `RideBackHold`. Ids,
+ *  raw machine words, and timestamps only; never a phone number, token, or
+ *  reporter words. */
 export type RideBackHold = {
   ask_id: string
   state: string
@@ -177,9 +186,9 @@ export type CardHolds = {
   in_flight: NoticeHold[]
   open_tasks: TaskHold[]
   // The read's fifth and sixth lists (U11i; ruling 118), always served
-  // (`holds.py`'s defaults are `[]`). Not rendered here; each silences the
-  // calm when it holds.
-  correction_holds: unknown[]
+  // (`holds.py`'s defaults are `[]`). Each silences the calm and renders its
+  // own explicit operator card when non-empty.
+  correction_holds: CorrectionHold[]
   rest_holds: RestHold[]
   // The seventh (2026-09-30), always served (`holds.py`'s default is
   // `[]`); optional here only so a read from before it still types.
@@ -187,7 +196,8 @@ export type CardHolds = {
   // issue 690 (2026-11-24): a member's alarm for this card's report waits in the
   // web door's queue, and the seat's acts a live hold would refuse are
   // refused for it. Always served (`holds.py`'s default is false); optional
-  // so a read from before it still types. Not rendered: it silences the calm.
+  // so a read from before it still types. Renders an explicit amber status
+  // card and silences the calm when true.
   alarm_waiting?: boolean
   // EM-1 (2026-10-01, ruling 126), always served (`holds.py`'s default is
   // false): every report on the card arrived by text, so its overlay moves
@@ -239,6 +249,155 @@ function age(iso: string): string {
   return `${Math.floor(hours / 24)}d`
 }
 
+/** Deterministic UTC timestamp formatter (`YYYY-MM-DD HH:MM UTC`), avoiding
+ *  local-timezone drift and never printing `Invalid Date`. */
+function formatUtcStamp(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const yyyy = d.getUTCFullYear()
+  const mm = String(d.getUTCMonth() + 1).padStart(2, '0')
+  const dd = String(d.getUTCDate()).padStart(2, '0')
+  const hh = String(d.getUTCHours()).padStart(2, '0')
+  const min = String(d.getUTCMinutes()).padStart(2, '0')
+  return `${yyyy}-${mm}-${dd} ${hh}:${min} UTC`
+}
+
+const RFC3339_RE = /^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(?:\.\d{1,9})?(?:([Zz])|([+-])(\d{2}):(\d{2}))$/
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return v !== null && typeof v === 'object' && !Array.isArray(v)
+}
+
+function isNonEmptyString(v: unknown): v is string {
+  return typeof v === 'string' && hasGenuinelyVisibleGlyph(v)
+}
+
+function isNonNegativeSafeInt(v: unknown): v is number {
+  return typeof v === 'number' && Number.isSafeInteger(v) && v >= 0
+}
+
+function isOptionalNullableNonNegativeSafeInt(v: unknown): boolean {
+  return v === undefined || v === null || isNonNegativeSafeInt(v)
+}
+
+function isIsoTimestamp(v: unknown): v is string {
+  if (typeof v !== 'string') return false
+  const m = RFC3339_RE.exec(v)
+  if (!m) return false
+  const year = Number(m[1])
+  const month = Number(m[2])
+  const day = Number(m[3])
+  const hour = Number(m[4])
+  const minute = Number(m[5])
+  const second = Number(m[6])
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false
+  if (hour > 23 || minute > 59 || second > 59) return false
+  if (m[8] !== undefined) {
+    const offHour = Number(m[9])
+    const offMin = Number(m[10])
+    if (offHour > 23 || offMin > 59) return false
+  }
+  const check = new Date(Date.UTC(year, month - 1, day))
+  if (
+    check.getUTCFullYear() !== year
+    || check.getUTCMonth() !== month - 1
+    || check.getUTCDate() !== day
+  ) {
+    return false
+  }
+  return !Number.isNaN(Date.parse(v))
+}
+
+function isNullableIsoTimestamp(v: unknown): v is string | null {
+  return v === null || isIsoTimestamp(v)
+}
+
+function isAudienceHold(v: unknown): v is AudienceHold {
+  if (!isRecord(v)) return false
+  return isNonNegativeSafeInt(v.audience_idx)
+    && isNonEmptyString(v.status)
+}
+
+function isNoticeHold(v: unknown): v is NoticeHold {
+  if (!isRecord(v)) return false
+  return isNonEmptyString(v.notice_id)
+    && isNonNegativeSafeInt(v.audience_idx)
+    && isNonEmptyString(v.state)
+}
+
+function isTaskHold(v: unknown): v is TaskHold {
+  if (!isRecord(v)) return false
+  return isNonEmptyString(v.task_id)
+    && isNonEmptyString(v.kind)
+    && isIsoTimestamp(v.opened_at)
+}
+
+function isCorrectionHold(v: unknown): v is CorrectionHold {
+  if (!isRecord(v)) return false
+  return (v.correction_event_id === null || isNonEmptyString(v.correction_event_id))
+    && (v.notice_id === null || isNonEmptyString(v.notice_id))
+    && isNonEmptyString(v.reason)
+    && isNonNegativeSafeInt(v.people)
+}
+
+function isRestHold(v: unknown): v is RestHold {
+  if (!isRecord(v)) return false
+  return isNonEmptyString(v.notice_id)
+    && isNonEmptyString(v.state)
+    && isNonEmptyString(v.reason)
+}
+
+function isRideBackHold(v: unknown): v is RideBackHold {
+  if (!isRecord(v)) return false
+  return isNonEmptyString(v.ask_id)
+    && isNonEmptyString(v.state)
+    && (v.answer === null || isNonEmptyString(v.answer))
+    && (v.why === null || isNonEmptyString(v.why))
+    && isNullableIsoTimestamp(v.unsent_until)
+    && isNullableIsoTimestamp(v.window_ends_at)
+}
+
+function isAggregateCapHoldRow(v: unknown): v is AggregateCapHoldRow {
+  if (!isRecord(v)) return false
+  return isNonEmptyString(v.notice_id)
+    && isNonNegativeSafeInt(v.audience_idx)
+    && isNonEmptyString(v.state)
+    && (v.held_at === undefined || isNullableIsoTimestamp(v.held_at))
+    && isOptionalNullableNonNegativeSafeInt(v.cap)
+    && isOptionalNullableNonNegativeSafeInt(v.combined_count)
+    && isOptionalNullableNonNegativeSafeInt(v.window_seconds)
+}
+
+function isValidCardHolds(got: unknown): got is CardHolds {
+  if (!isRecord(got)) return false
+  return isNonEmptyString(got.card_id)
+    && isNonEmptyString(got.overlay)
+    && Array.isArray(got.live_overlays)
+    && got.live_overlays.every(isNonEmptyString)
+    && Array.isArray(got.unserved)
+    && got.unserved.every(isAudienceHold)
+    && Array.isArray(got.in_flight)
+    && got.in_flight.every(isNoticeHold)
+    && Array.isArray(got.open_tasks)
+    && got.open_tasks.every(isTaskHold)
+    && Array.isArray(got.correction_holds)
+    && got.correction_holds.every(isCorrectionHold)
+    && Array.isArray(got.rest_holds)
+    && got.rest_holds.every(isRestHold)
+    && (got.ride_back === undefined
+      || (Array.isArray(got.ride_back) && got.ride_back.every(isRideBackHold)))
+    && (got.alarm_waiting === undefined || typeof got.alarm_waiting === 'boolean')
+    && (got.aggregate_cap_holds === undefined
+      || (Array.isArray(got.aggregate_cap_holds)
+        && got.aggregate_cap_holds.every(isAggregateCapHoldRow)))
+}
+
+// DRAFT — not seated (Founder Ruling F5): routine confirmation labels for
+// issue 961 ("Two separate presses"), matching RecordRequests.tsx,
+// Appeals.tsx, and SeriousEvent.tsx.
+const CONFIRM = (label: string) => `Confirm: ${label.replace(/^Hold to /, '')}`
+const CANCEL = 'Cancel'
+
 /** THE ONE OVERLAY STATE A HUMAN MAY MOVE — §5.8's order is engaged, then
  *  contact attempted, then handoff confirmed, and `confirm_handoff`'s CAS
  *  admits only the middle one. Spelled once, here, so no panel below can
@@ -257,6 +416,35 @@ const RESOLVABLE_NOTICE = 'notice_active'
  *  `data-safety-motion` and this timer is plain JS; it is deliberation time,
  *  not decoration. */
 export const HOLD_MS = 900
+/** Genuine cancellation drain duration, matching `--dur-hold-drain` in
+ *  `console-tokens.css` (DESIGN.md §7.5). Driven via `requestAnimationFrame`
+ *  so `setTimeout` stays reserved exclusively for `HOLD_MS`. */
+export const DRAIN_MS = 450
+/** Maximum target rect shift (px) tolerated for a stationary touch before the
+ *  hold cancels safely. */
+export const SHIFT_TOLERANCE_PX = 4
+
+type HoldPhase = 'idle' | 'holding' | 'draining' | 'refused'
+type RefusalSignal = { seq: number; status: number | null }
+type BoxRect = { left: number; top: number; right: number; bottom: number }
+
+function clockNow(): number {
+  return typeof performance !== 'undefined' ? performance.now() : Date.now()
+}
+
+function readBoxRect(el: HTMLElement | null): BoxRect | null {
+  if (!el || typeof el.getBoundingClientRect !== 'function') return null
+  const r = el.getBoundingClientRect()
+  return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
+}
+
+function rectShifted(a: BoxRect | null, b: BoxRect | null): boolean {
+  if (!a || !b) return false
+  return (
+    Math.hypot(b.left - a.left, b.top - a.top) > SHIFT_TOLERANCE_PX
+    || Math.hypot(b.right - a.right, b.bottom - a.bottom) > SHIFT_TOLERANCE_PX
+  )
+}
 
 /** WHICH HOLD AN ACT RELEASES, in the accessibility tree (issue 1090). A
  *  screen-reader user moving by control hears its name and its description,
@@ -269,10 +457,23 @@ export const HOLD_MS = 900
  *  row's two acts, whose words his ruling 267 seated, pass none and stay as
  *  they were. */
 type Row = { name: string; description: string }
-/** The hold's own id and its row's name, handed from its act to the ceremony
- *  below without a new prop, so the ceremony's props (and the reason
- *  census's anchors on them) stay as they were; null for the overlay row. */
-const HoldNamed = createContext<{ act: string; name: string } | null>(null)
+/** The hold's own id and its row's name & description, handed from its act to
+ *  the ceremony below without a new prop, so the ceremony's props (and the
+ *  reason census's anchors on them) stay as they were; null for the overlay row. */
+const HoldNamed = createContext<{ act: string; name: string; description: string } | null>(null)
+/** Action-safety state handed from `ReleaseAct` to `HoldToSign` without
+ *  adding props, keeping the reason census's anchors on `HoldToSign` intact. */
+const HoldActionSafety = createContext<{
+  sending: boolean
+  draftKey?: string
+  refusalSignal: RefusalSignal | null
+  hasRefusal: boolean
+}>({
+  sending: false,
+  draftKey: undefined,
+  refusalSignal: null,
+  hasRefusal: false,
+})
 const audienceIds = (cardId: string, idx: number) => ({
   who: `holds-audience-who-${cardId}-${idx}`, meta: `holds-audience-meta-${cardId}-${idx}`,
 })
@@ -283,57 +484,447 @@ const taskIds = (id: string) => ({
   who: `holds-task-who-${id}`, id: `holds-task-id-${id}`, meta: `holds-task-meta-${id}`,
 })
 
-/** THE CEREMONY, SHARED BY THIS LANE'S FOUR ACTS — §7.5 exactly, the
- *  `SignPanel` / `ResolveAct` / `Dispatch.tsx` precedent: pointer-hold or
- *  Space-hold and NEVER Enter, an early release committing nothing, the
- *  900ms ink ring on the fill face, the `.fill small` accountability line
- *  naming the human, the weight-note beside it. One local component so a
- *  second dialect of the hold is impossible on this surface. */
+/** THE CEREMONY, SHARED BY THIS LANE'S ACTS — §7.5 hold-to-sign (pointer-hold
+ *  or Space-hold, 900ms ink ring with `data-safety-motion`, early release
+ *  draining over 450ms and committing nothing) PLUS the founder-ruled issue 961
+ *  ("Two separate presses") accessible confirm step: Enter (non-repeat,
+ *  unmodified) or a short click opens an inline `.confirmstep` group with
+ *  Confirm and Cancel controls. Focus moves onto the group container (never
+ *  onto Confirm) so a single Enter or repeated Enter commits nothing; Escape
+ *  or Cancel dismisses and restores focus to the trigger; blur leaving the step
+ *  dismisses without moving focus; editing the draft, `!ready`, `popstate`,
+ *  `pagehide`, or hidden tab cancels cleanly. One `useInFlight` + local guard
+ *  disarms both hold and confirm paths together. */
 function HoldToSign(
   { ready, label, small, weightId, onCommit, children }:
   { ready: boolean; label: string; small: string; weightId: string
-    onCommit: () => void; children: React.ReactNode },
+    onCommit: () => Promise<boolean> | void | Promise<void>; children: React.ReactNode },
 ) {
   const named = useContext(HoldNamed)
-  const [holding, setHolding] = useState(false)
+  const { sending, draftKey, refusalSignal, hasRefusal } = useContext(HoldActionSafety)
+  const [phase, setPhase] = useState<HoldPhase>('idle')
+  const phaseRef = useRef<HoldPhase>('idle')
+  const [confirming, setConfirming] = useState(false)
+  const [localSending, setLocalSending] = useState(false)
+  const busy = sending || localSending
+  const confirmingRef = useRef(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const stop = useCallback(() => {
+  const drainRaf = useRef<number | null>(null)
+  const drainStart = useRef<number | null>(null)
+  const control = useRef<HTMLButtonElement | null>(null)
+  const stepRef = useRef<HTMLDivElement | null>(null)
+  const returnFocus = useRef(false)
+  const startRect = useRef<BoxRect | null>(null)
+  const activePointerId = useRef<number | null>(null)
+  const holdSource = useRef<'pointer' | 'key' | null>(null)
+  const held = useRef(false)
+  const suppressClick = useRef(false)
+  const detachGuards = useRef<(() => void) | null>(null)
+  const readyRef = useRef(ready)
+  readyRef.current = ready
+  const sendingRef = useRef(busy)
+  sendingRef.current = busy
+  const onCommitRef = useRef(onCommit)
+  onCommitRef.current = onCommit
+  const inFlight = useRef(false)
+  const lastDraft = useRef(draftKey)
+  const lastRefusalSeq = useRef<number | null>(null)
+  const prevHasRefusal = useRef(hasRefusal)
+
+  const setHoldPhase = useCallback((next: HoldPhase) => {
+    phaseRef.current = next
+    setPhase(next)
+  }, [])
+
+  const stopHoldTimer = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null
-    setHolding(false)
+    if (detachGuards.current !== null) {
+      detachGuards.current()
+      detachGuards.current = null
+    }
+    startRect.current = null
+    activePointerId.current = null
+    holdSource.current = null
   }, [])
-  useEffect(() => stop, [stop])
-  const commit = () => {
-    stop()
-    onCommit()
+
+  const stopDrain = useCallback(() => {
+    if (drainRaf.current !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(drainRaf.current)
+    }
+    drainRaf.current = null
+    drainStart.current = null
+  }, [])
+
+  const clearImmediate = useCallback((next: HoldPhase = 'idle') => {
+    stopHoldTimer()
+    stopDrain()
+    setHoldPhase(next)
+  }, [stopHoldTimer, stopDrain, setHoldPhase])
+
+  const close = useCallback((dismissed: boolean) => {
+    confirmingRef.current = false
+    setConfirming(false)
+    if (dismissed) {
+      if (control.current && !control.current.disabled) {
+        returnFocus.current = false
+        control.current.focus()
+      } else {
+        returnFocus.current = true
+      }
+    } else {
+      returnFocus.current = false
+    }
+  }, [])
+
+  const cancelWithDrain = useCallback((suppressNextClick = false) => {
+    held.current = false
+    if (phaseRef.current !== 'holding') return
+    if (suppressNextClick) suppressClick.current = true
+    stopHoldTimer()
+    stopDrain()
+    if (typeof requestAnimationFrame !== 'function') {
+      suppressClick.current = false
+      setHoldPhase('idle')
+      return
+    }
+    drainStart.current = clockNow()
+    setHoldPhase('draining')
+    const step = () => {
+      if (drainStart.current === null || clockNow() - drainStart.current >= DRAIN_MS) {
+        drainRaf.current = null
+        drainStart.current = null
+        suppressClick.current = false
+        setHoldPhase('idle')
+        return
+      }
+      drainRaf.current = requestAnimationFrame(step)
+    }
+    drainRaf.current = requestAnimationFrame(step)
+  }, [stopHoldTimer, stopDrain, setHoldPhase])
+
+  const cancelHold = useCallback(() => {
+    cancelWithDrain(false)
+  }, [cancelWithDrain])
+
+  const attachGuards = useCallback(() => {
+    if (detachGuards.current !== null) {
+      detachGuards.current()
+      detachGuards.current = null
+    }
+    const checkShift = () => {
+      if (phaseRef.current !== 'holding') return
+      if (rectShifted(startRect.current, readBoxRect(control.current))) {
+        cancelWithDrain(true)
+      }
+    }
+    const onScrollOrResize = () => { cancelWithDrain(true) }
+    const onPopState = () => {
+      if (phaseRef.current === 'holding') cancelWithDrain(true)
+      if (confirmingRef.current && !inFlight.current && !sendingRef.current) {
+        close(false)
+      }
+    }
+    const onPageHide = () => {
+      held.current = false
+      suppressClick.current = false
+      clearImmediate('idle')
+      if (confirmingRef.current && !inFlight.current && !sendingRef.current) {
+        close(false)
+      }
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') onPageHide()
+    }
+    window.addEventListener('scroll', onScrollOrResize, { capture: true, passive: true })
+    window.addEventListener('resize', onScrollOrResize, { passive: true })
+    window.addEventListener('popstate', onPopState)
+    window.addEventListener('pagehide', onPageHide)
+    document.addEventListener('visibilitychange', onVisibility)
+    const vv = window.visualViewport
+    if (vv) {
+      vv.addEventListener('resize', onScrollOrResize, { passive: true })
+      vv.addEventListener('scroll', onScrollOrResize, { passive: true })
+    }
+    let ro: ResizeObserver | null = null
+    if (typeof ResizeObserver === 'function' && control.current) {
+      ro = new ResizeObserver(checkShift)
+      ro.observe(control.current)
+    }
+    let po: PerformanceObserver | null = null
+    if (typeof PerformanceObserver === 'function') {
+      try {
+        po = new PerformanceObserver(checkShift)
+        po.observe({ type: 'layout-shift', buffered: false })
+      } catch {
+        po = null
+      }
+    }
+    detachGuards.current = () => {
+      window.removeEventListener('scroll', onScrollOrResize, { capture: true })
+      window.removeEventListener('resize', onScrollOrResize)
+      window.removeEventListener('popstate', onPopState)
+      window.removeEventListener('pagehide', onPageHide)
+      document.removeEventListener('visibilitychange', onVisibility)
+      if (vv) {
+        vv.removeEventListener('resize', onScrollOrResize)
+        vv.removeEventListener('scroll', onScrollOrResize)
+      }
+      ro?.disconnect()
+      po?.disconnect()
+    }
+  }, [cancelWithDrain, clearImmediate, close])
+
+  useEffect(() => () => {
+    held.current = false
+    suppressClick.current = false
+    clearImmediate('idle')
+  }, [clearImmediate])
+  useEffect(() => {
+    if (phase !== 'holding' && phase !== 'draining' && !confirming) return
+    const onPopState = () => {
+      if (phaseRef.current === 'holding') cancelWithDrain(true)
+      if (confirmingRef.current && !inFlight.current && !sendingRef.current) {
+        close(false)
+      }
+    }
+    const onPageHide = () => {
+      held.current = false
+      suppressClick.current = false
+      clearImmediate('idle')
+      if (confirmingRef.current && !inFlight.current && !sendingRef.current) {
+        close(false)
+      }
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') onPageHide()
+    }
+    window.addEventListener('popstate', onPopState)
+    window.addEventListener('pagehide', onPageHide)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.removeEventListener('popstate', onPopState)
+      window.removeEventListener('pagehide', onPageHide)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [phase, confirming, cancelWithDrain, clearImmediate, close])
+  useEffect(() => {
+    if (busy) {
+      if (phaseRef.current === 'holding' || phaseRef.current === 'draining') {
+        clearImmediate('idle')
+      }
+      return
+    }
+    if (!ready) {
+      returnFocus.current = false
+      if (phaseRef.current === 'holding') cancelWithDrain(false)
+      if (!inFlight.current && !sendingRef.current) {
+        confirmingRef.current = false
+        setConfirming(false)
+      }
+    }
+  }, [ready, busy, clearImmediate, cancelWithDrain])
+  useEffect(() => {
+    if (lastDraft.current !== draftKey) {
+      lastDraft.current = draftKey
+      returnFocus.current = false
+      if (phaseRef.current === 'holding') cancelWithDrain(false)
+      if (!inFlight.current && !sendingRef.current) {
+        confirmingRef.current = false
+        setConfirming(false)
+      }
+    }
+  }, [draftKey, cancelWithDrain])
+  useEffect(() => {
+    if (refusalSignal === null) {
+      if (phaseRef.current === 'refused') setHoldPhase('idle')
+      return
+    }
+    if (lastRefusalSeq.current !== refusalSignal.seq) {
+      lastRefusalSeq.current = refusalSignal.seq
+      suppressClick.current = false
+      clearImmediate('refused')
+      if (confirmingRef.current) {
+        const at = document.activeElement
+        const stillHere = !at || at === document.body
+          || stepRef.current?.contains(at) === true
+        close(stillHere)
+      }
+    }
+  }, [refusalSignal, clearImmediate, setHoldPhase, close])
+  useEffect(() => {
+    if (hasRefusal && !prevHasRefusal.current) {
+      if (phaseRef.current === 'holding' || phaseRef.current === 'draining') {
+        clearImmediate('refused')
+      }
+      if (confirmingRef.current) {
+        const at = document.activeElement
+        const stillHere = !at || at === document.body
+          || stepRef.current?.contains(at) === true
+        close(stillHere)
+      }
+    } else if (!hasRefusal && prevHasRefusal.current && refusalSignal === null) {
+      if (phaseRef.current === 'refused') setHoldPhase('idle')
+    }
+    prevHasRefusal.current = hasRefusal
+  }, [hasRefusal, refusalSignal, clearImmediate, setHoldPhase, close])
+  useEffect(() => { if (confirming) stepRef.current?.focus() }, [confirming])
+  useEffect(() => {
+    if (!returnFocus.current || confirming || busy || !ready) return
+    returnFocus.current = false
+    const at = document.activeElement
+    if (at && at !== document.body && at !== control.current) return
+    control.current?.focus()
+  }, [ready, confirming, busy])
+
+  async function send(): Promise<boolean> {
+    if (inFlight.current || sendingRef.current) return false
+    inFlight.current = true
+    setLocalSending(true)
+    try {
+      return (await onCommitRef.current()) === true
+    } catch {
+      return false
+    } finally {
+      inFlight.current = false
+      setLocalSending(false)
+    }
   }
-  function start() {
+
+  const commit = () => {
+    const source = holdSource.current
+    if (!readyRef.current || sendingRef.current || inFlight.current || confirmingRef.current) {
+      clearImmediate('idle')
+      return
+    }
+    if (rectShifted(startRect.current, readBoxRect(control.current))) {
+      cancelWithDrain(true)
+      return
+    }
+    clearImmediate('idle')
+    if (source === 'pointer') held.current = true
+    void send()
+  }
+  function start(source: 'pointer' | 'key', pointerId: number | null) {
     if (!ready || timer.current !== null) return
-    setHolding(true)
+    if (!readyRef.current || sendingRef.current || inFlight.current) return
+    if (confirmingRef.current) {
+      confirmingRef.current = false
+      setConfirming(false)
+    }
+    stopDrain()
+    held.current = false
+    suppressClick.current = false
+    startRect.current = readBoxRect(control.current)
+    activePointerId.current = pointerId
+    holdSource.current = source
+    setHoldPhase('holding')
+    attachGuards()
     timer.current = setTimeout(commit, HOLD_MS)
   }
+  function matchesPointer(pointerId: number | undefined): boolean {
+    if (holdSource.current !== 'pointer') return false
+    if (activePointerId.current === null) return true
+    return pointerId === activePointerId.current
+  }
+  function openStep() {
+    if (!ready || confirming || inFlight.current || busy) return
+    if (phaseRef.current === 'holding') cancelWithDrain(false)
+    confirmingRef.current = true
+    setConfirming(true)
+  }
+  async function confirm() {
+    if (!readyRef.current || inFlight.current || sendingRef.current) return
+    let accepted = false
+    try {
+      accepted = await send()
+    } finally {
+      if (accepted) {
+        if (confirmingRef.current) close(false)
+        else returnFocus.current = false
+      } else if (confirmingRef.current) {
+        const at = document.activeElement
+        const stillHere = !at || at === document.body
+          || stepRef.current?.contains(at) === true
+        close(stillHere)
+      }
+    }
+  }
+
+  const confirmId = named ? `${named.act}-confirm` : undefined
   return (
     <div className="actrow">
       <button
         type="button"
+        ref={control}
         id={named ? named.act : undefined}
-        className={`fill signhold${holding ? ' holding' : ''}`}
+        className={`fill signhold${phase === 'holding' ? ' holding' : ''}${phase === 'draining' ? ' draining' : ''}`}
+        data-hold-state={phase}
+        data-refusal-status={phase === 'refused' && refusalSignal?.status ? String(refusalSignal.status) : undefined}
         disabled={!ready}
         aria-describedby={weightId}
         aria-labelledby={named ? `${named.name} ${named.act}` : undefined}
-        // POINTER-HOLD OR SPACE-HOLD, NEVER ENTER (§7.5's keyboard law): an
-        // act on the record must not land on a keypress that happens to be
-        // where the focus was. Enter is swallowed.
-        onPointerDown={start}
-        onPointerUp={stop}
-        onPointerLeave={stop}
-        onPointerCancel={stop}
-        onKeyDown={(ev) => {
-          if (ev.key === 'Enter') ev.preventDefault()
-          if (ev.key === ' ' && !ev.repeat) { ev.preventDefault(); start() }
+        // POINTER-HOLD OR SPACE-HOLD (§7.5) PLUS ISSUE 961 TWO SEPARATE
+        // PRESSES: Enter or a short click opens the inline confirm step and
+        // never commits on its own.
+        onPointerDown={(ev) => {
+          if (ev.button !== 0) return
+          start('pointer', typeof ev.pointerId === 'number' ? ev.pointerId : null)
         }}
-        onKeyUp={(ev) => { if (ev.key === ' ') stop() }}
-        onBlur={stop}
+        onPointerMove={(ev) => {
+          if (!matchesPointer(ev.pointerId)) return
+          if (rectShifted(startRect.current, readBoxRect(control.current))) {
+            cancelWithDrain(true)
+          }
+        }}
+        onPointerUp={(ev) => {
+          if (!matchesPointer(ev.pointerId)) return
+          if (phaseRef.current === 'holding') cancelWithDrain(false)
+        }}
+        onPointerLeave={(ev) => {
+          if (holdSource.current === 'key') return
+          if (holdSource.current === 'pointer' && activePointerId.current !== null && ev.pointerId !== activePointerId.current) {
+            return
+          }
+          cancelWithDrain(true)
+        }}
+        onPointerCancel={(ev) => {
+          if (!matchesPointer(ev.pointerId)) return
+          cancelWithDrain(true)
+        }}
+        onTouchMove={() => {
+          if (phaseRef.current !== 'holding') return
+          if (rectShifted(startRect.current, readBoxRect(control.current))) {
+            cancelWithDrain(true)
+          }
+        }}
+        onTouchCancel={() => cancelWithDrain(true)}
+        onContextMenu={() => cancelWithDrain(true)}
+        onClick={() => {
+          if (held.current) { held.current = false; return }
+          if (suppressClick.current) { suppressClick.current = false; return }
+          openStep()
+        }}
+        onKeyDown={(ev) => {
+          if (
+            ev.key === 'Enter'
+            && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey
+          ) {
+            ev.preventDefault()
+            if (!ev.repeat) openStep()
+          }
+          if (
+            ev.key === ' '
+            && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey
+          ) {
+            ev.preventDefault()
+            if (!ev.repeat) start('key', null)
+          }
+        }}
+        onKeyUp={(ev) => {
+          if (ev.key === ' ' && phaseRef.current === 'holding') cancelWithDrain(false)
+        }}
+        onBlur={cancelHold}
       >
         {label}
         {/* the accountability line, never optional — it names the human
@@ -347,6 +938,55 @@ function HoldToSign(
       {/* §5.2's law — the consequence beside the button, and what the record
           will and will not say. ⚑ build-authored, per act. */}
       {children}
+      {confirming && (
+        <div
+          role="group"
+          aria-label={named ? undefined : CONFIRM(label)}
+          aria-labelledby={named && confirmId ? `${named.name} ${confirmId}` : undefined}
+          aria-describedby={named ? named.description : weightId}
+          tabIndex={-1}
+          ref={stepRef}
+          className="confirmstep"
+          onKeyDown={(ev) => {
+            if (ev.key === 'Escape') {
+              ev.preventDefault()
+              if (!inFlight.current && !sendingRef.current) close(true)
+            }
+          }}
+          onBlur={(ev) => {
+            const next = ev.relatedTarget as Node | null
+            if (!next) {
+              if (inFlight.current || sendingRef.current) return
+              close(false)
+              return
+            }
+            if (!stepRef.current?.contains(next) && !inFlight.current && !sendingRef.current) {
+              close(false)
+            }
+          }}
+        >
+          <small>{small}</small>{' '}
+          <button
+            type="button"
+            className="fill"
+            id={confirmId}
+            aria-labelledby={named && confirmId ? `${named.name} ${confirmId}` : undefined}
+            aria-describedby={named ? named.description : weightId}
+            disabled={!ready || busy}
+            onClick={() => { void confirm() }}
+          >
+            {CONFIRM(label)}
+          </button>{' '}
+          <button
+            type="button"
+            className="quiet"
+            disabled={busy}
+            onClick={() => { if (!inFlight.current && !sendingRef.current) close(true) }}
+          >
+            {CANCEL}
+          </button>
+        </div>
+      )}
     </div>
   )
 }
@@ -355,7 +995,8 @@ function HoldToSign(
  *  surfaced whole (§7.3 — never narrowed), a machine fallback only when a
  *  response carries no sentence at all (⚑ build-authored fallbacks). */
 async function post(url: string, body: unknown, fallback: string,
-                    answer: (r: Response) => Response) {
+                    answer: (r: Response) => Response,
+                    onResponse?: (r: Response) => void) {
   // The act's answer passes through its `useAct` (ruling 213, issue 534): a
   // 401 asks the session seam, and an accepted act empties the drafts it
   // carried. The act still throws its own refusal below.
@@ -364,6 +1005,7 @@ async function post(url: string, body: unknown, fallback: string,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   }))
+  onResponse?.(r)
   if (!r.ok) {
     const parsed = await r.json().catch(() => null)
     try {
@@ -413,23 +1055,51 @@ function ReleaseAct(
   // in flight is the seat's, not this mount's (issue 941, slice 0)
   const [sending, once] = useInFlight(url)
   const [refused, setRefused] = useRefusal(refusalKey)
+  const refusalSeqRef = useRef(0)
+  const [refusalSignal, setRefusalSignal] = useState<RefusalSignal | null>(null)
   const ready = hasVisibleCharacter(reason) && !sending
-  const commit = () => once(release)
-  async function release() {
+  const commit = async (): Promise<boolean> => {
+    let ok = false
+    await once(async () => {
+      ok = await release()
+    })
+    return ok
+  }
+  async function release(): Promise<boolean> {
     setRefused(null)
+    setRefusalSignal(null)
+    let status = 0
     try {
       // The reason is the body's ONE fact — the human is the session's
       // witnessed operator, and every one of these bodies FORBIDS extras.
-      await post(url, { reason }, 'the act was refused', answer)
+      await post(
+        url,
+        { reason },
+        'the act was refused',
+        answer,
+        (r) => {
+          if (!r.ok) {
+            status = r.status
+            refusalSeqRef.current += 1
+            setRefusalSignal({ seq: refusalSeqRef.current, status: r.status })
+          }
+        },
+      )
       onActed()
+      return true
     } catch (err) {
+      if (status === 0) {
+        refusalSeqRef.current += 1
+        setRefusalSignal({ seq: refusalSeqRef.current, status: null })
+      }
       setRefused((err as Error).message, authEpochOf(err))
+      return false
     }
   }
   return (
     // issue 1090: the ceremony names its hold by this row (none for the
     // overlay's acts)
-    <HoldNamed.Provider value={row ? { act: `hold-act-${id}`, name: row.name } : null}>
+    <HoldNamed.Provider value={row ? { act: `hold-act-${id}`, name: row.name, description: row.description } : null}>
     <div className="escact">
       {/* ⚑ the reason well's question, the A43 ask-class shape. */}
       <label className="reasonlabel" htmlFor={`hold-${id}`}
@@ -441,8 +1111,18 @@ function ReleaseAct(
         aria-describedby={row && row.description}
         value={reason}
         disabled={sending}
-        onChange={(ev) => { setRefused(null); setReason(ev.target.value) }}
+        onChange={(ev) => {
+          setRefused(null)
+          setRefusalSignal(null)
+          setReason(ev.target.value)
+        }}
       />
+      <HoldActionSafety.Provider value={{
+        sending,
+        draftKey: `${seat.handle}\u0000${url}\u0000${reason}`,
+        refusalSignal,
+        hasRefusal: refused !== null,
+      }}>
       <HoldToSign
         ready={ready}
         label={label}
@@ -458,6 +1138,7 @@ function ReleaseAct(
           <span className="wmeta">{meta}</span>
         </p>
       </HoldToSign>
+      </HoldActionSafety.Provider>
       {refused && (
         // §7.3 / DON'T 2 — amber ATTENTION carrying the server's sentence,
         // never alarm, and the row STAYS OPEN: a refused act must leave the
@@ -971,6 +1652,119 @@ function TaskRow(
   )
 }
 
+/** Harm-correction / HR-2 return hold (`holds.py::CorrectionHold`).
+ *  Ids, raw machine reason word, and harmed-people count only — never a
+ *  person's identity.
+ *  DRAFT — not seated (Founder Ruling F5): operator-only chrome copy. */
+function CorrectionHoldRow({ c }: { c: CorrectionHold }) {
+  return (
+    <div className="esc">
+      {/* DRAFT — not seated (Founder Ruling F5) */}
+      <div className="esckick">correction · blocks closure</div>
+      <div className="escwho">{c.reason}</div>
+      <div className="escmeta">
+        <span className="mono">{`${c.people} harmed`}</span>
+        {c.notice_id && (
+          <>
+            {' · notice '}
+            <span className="mono">{c.notice_id}</span>
+          </>
+        )}
+        {c.correction_event_id && (
+          <>
+            {' · correction '}
+            <span className="mono">{c.correction_event_id}</span>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Zero-audience rest-gate hold (ruling 118, `holds.py::RestHold`).
+ *  Notice id and raw machine words only — never a person's identity.
+ *  DRAFT — not seated (Founder Ruling F5): operator-only chrome copy. */
+function RestHoldRow({ r }: { r: RestHold }) {
+  return (
+    <div className="esc">
+      {/* DRAFT — not seated (Founder Ruling F5) */}
+      <div className="esckick">rest gate · rail item live</div>
+      <div className="escwho">{r.reason}</div>
+      <div className="escmeta">
+        {'notice '}
+        <span className="mono">{r.notice_id}</span>
+        {' · state '}
+        <span className="mono">{r.state}</span>
+        {' · reason '}
+        <span className="mono">{r.reason}</span>
+      </div>
+    </div>
+  )
+}
+
+/** Reporter ride-back verification hold (rulings 134–137, `holds.py::RideBackHold`).
+ *  Ids, raw machine words, and formatted UTC timestamps only — never a phone
+ *  number, member token, or reporter words.
+ *  DRAFT — not seated (Founder Ruling F5): operator-only chrome copy. */
+function RideBackHoldRow({ rb }: { rb: RideBackHold }) {
+  const unsentUntil = rb.unsent_until ? formatUtcStamp(rb.unsent_until) : ''
+  const windowEndsAt = rb.window_ends_at ? formatUtcStamp(rb.window_ends_at) : ''
+  return (
+    <div className="esc">
+      {/* DRAFT — not seated (Founder Ruling F5) */}
+      <div className="esckick">ride-back ask · blocks attestation</div>
+      <div className="escwho">{rb.state}</div>
+      <div className="escmeta">
+        {'ask '}
+        <span className="mono">{rb.ask_id}</span>
+        {' · state '}
+        <span className="mono">{rb.state}</span>
+        {rb.answer && (
+          <>
+            {' · answer '}
+            <span className="mono">{rb.answer}</span>
+          </>
+        )}
+        {rb.why && (
+          <>
+            {' · why '}
+            <span className="mono">{rb.why}</span>
+          </>
+        )}
+        {unsentUntil && (
+          <>
+            {' · unsent until '}
+            <span className="mono">{unsentUntil}</span>
+          </>
+        )}
+        {windowEndsAt && (
+          <>
+            {' · window ends '}
+            <span className="mono">{windowEndsAt}</span>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Member's alarm waiting in the intake queue (issue 690, `holds.py::alarm_waiting`).
+ *  Amber attention (`.esc.high`), never alarm; zero alarm text or member identity.
+ *  DRAFT — not seated (Founder Ruling F5): operator-only chrome copy. */
+function AlarmWaitingRow() {
+  return (
+    <div className="esc high">
+      {/* DRAFT — not seated (Founder Ruling F5) */}
+      <div className="esckick">intake queue · alarm waiting</div>
+      <div className="escwho">alarm_waiting</div>
+      <div className="escmeta">
+        A member&apos;s alarm for this card is waiting in the intake queue
+        and blocks closure until it is processed.
+      </div>
+    </div>
+  )
+}
+
 export function Holds(
   { cardId, seat = null }: { cardId: string; seat?: Seat | null },
 ) {
@@ -1009,17 +1803,8 @@ export function Holds(
       // in the contract; admit it rather than crash or blank.
       .then((got) => {
         if (!live) return
-        const h = got as CardHolds
-        if (h && typeof h.overlay === 'string'
-            && Array.isArray(h.live_overlays)
-            && Array.isArray(h.unserved) && Array.isArray(h.in_flight)
-            && Array.isArray(h.open_tasks)
-            && Array.isArray(h.correction_holds)
-            && Array.isArray(h.rest_holds)
-            && (h.ride_back === undefined || Array.isArray(h.ride_back))
-            && (h.aggregate_cap_holds === undefined
-                || Array.isArray(h.aggregate_cap_holds))) {
-          setData(h)
+        if (isValidCardHolds(got)) {
+          setData(got)
         } else {
           // ⚑
           setRefused('the read answered with no record')
@@ -1037,28 +1822,21 @@ export function Holds(
   // carries that set so this file keeps no copy of `OVERLAY_LIVE`.
   const overlayHolds = data !== null
     && data.live_overlays.includes(data.overlay)
-  // AND NOTHING HOLDS ITS REST OR ITS RETURN (door 4613 A1): a card the
-  // terminal organ holds at `rest` (ruling 118), or a reopened card whose
-  // return is held, reads four clauses clear. This surface renders neither
-  // list yet — their sentences are his to seat — so it stays SILENT there,
-  // never calm.
+  // Every standing hold class silences the calm and renders its own explicit
+  // operator card below so no operator is left staring at a blank holds panel.
   const capHolds = data && Array.isArray(data.aggregate_cap_holds)
     ? data.aggregate_cap_holds
+    : []
+  const rideBackHolds = data && Array.isArray(data.ride_back)
+    ? data.ride_back
     : []
   const clear = data !== null && !overlayHolds
     && data.unserved.length === 0 && data.in_flight.length === 0
     && data.open_tasks.length === 0
     && data.rest_holds.length === 0
     && data.correction_holds.length === 0
-    // AND NO RIDE-BACK ASK (2026-09-30): an ask holds the card's
-    // attestation, and its words are unseated — silent, never calm.
-    && !data.ride_back?.length
-    // AND NO MEMBER'S ALARM WAITING FOR IT (issue 690): the close is refused for
-    // her alarm in the door's queue, and its words are unseated — silent,
-    // never calm.
+    && (!data.ride_back || data.ride_back.length === 0)
     && data.alarm_waiting !== true
-    // AND NO ACTIVE AGGREGATE-CAP HOLD (issue 2645): never speak calm over a
-    // notice held by Gate 6's rolling-window send cap.
     && capHolds.length === 0
 
   return (
@@ -1096,6 +1874,14 @@ export function Holds(
                       minutes={data.unrendered_minutes}
                       attemptCount={data.attempt_count}
                       seat={seat} onActed={onActed} />
+        </div>
+      )}
+
+      {data && data.alarm_waiting === true && (
+        <div className="card esccard">
+          {/* DRAFT — not seated (Founder Ruling F5) */}
+          <div className="escwhat">member alarm waiting · blocks closure</div>
+          <AlarmWaitingRow />
         </div>
       )}
 
@@ -1160,6 +1946,48 @@ export function Holds(
           </div>
           {data.open_tasks.map((t) => (
             <TaskRow key={t.task_id} t={t} seat={seat} onActed={onActed} />
+          ))}
+        </div>
+      )}
+
+      {data && data.correction_holds.length > 0 && (
+        <div className="card esccard">
+          {/* DRAFT — not seated (Founder Ruling F5): count with basis */}
+          <div className="escwhat">
+            {`${data.correction_holds.length} correction hold`
+              + `${data.correction_holds.length === 1 ? '' : 's'}`}
+          </div>
+          {data.correction_holds.map((c, idx) => (
+            <CorrectionHoldRow
+              key={`${c.reason}:${c.correction_event_id || 'none'}:${c.notice_id || 'none'}:${idx}`}
+              c={c}
+            />
+          ))}
+        </div>
+      )}
+
+      {data && data.rest_holds.length > 0 && (
+        <div className="card esccard">
+          {/* DRAFT — not seated (Founder Ruling F5): count with basis */}
+          <div className="escwhat">
+            {`${data.rest_holds.length} rest hold`
+              + `${data.rest_holds.length === 1 ? '' : 's'}`}
+          </div>
+          {data.rest_holds.map((r, idx) => (
+            <RestHoldRow key={`${r.notice_id}:${r.reason}:${idx}`} r={r} />
+          ))}
+        </div>
+      )}
+
+      {data && rideBackHolds.length > 0 && (
+        <div className="card esccard">
+          {/* DRAFT — not seated (Founder Ruling F5): count with basis */}
+          <div className="escwhat">
+            {`${rideBackHolds.length} ride-back hold`
+              + `${rideBackHolds.length === 1 ? '' : 's'}`}
+          </div>
+          {rideBackHolds.map((rb, idx) => (
+            <RideBackHoldRow key={`${rb.ask_id}:${idx}`} rb={rb} />
           ))}
         </div>
       )}

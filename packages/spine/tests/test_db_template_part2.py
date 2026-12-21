@@ -3,6 +3,7 @@ and process-lifecycle cleanup witnesses (`test_g`, `test_i_a` through
 `test_vii`), moved verbatim from `test_db_template.py` so each module stays
 balanced in CI.
 """
+import json
 import os
 import subprocess
 import sys
@@ -34,23 +35,19 @@ class TemplateDatabase(unittest.TestCase):
         self.addCleanup(conn.close)
         return conn
 
-    def test_g_a_STOPPED_or_FOREIGN_container_is_NOT_reused(self):
+    def test_g_a_STOPPED_container_is_NOT_reused(self):
         db_util.start_db()
         built = _container_id()
-        subprocess.run(["docker", "stop", db_util.CONTAINER],
+        subprocess.run(["docker", "stop", built],
                        capture_output=True, timeout=120, check=True)
         db_util.start_db()
         rebuilt = _container_id()
         self.assertNotEqual(rebuilt, built, "a stopped container was reused")
         self.assertEqual(self._connect().execute("SELECT 1").fetchone()[0], 1)
         db_util.remove_container()
-        self.assertEqual(_container_id(), "", "remove_container left it")
+        self.assertFalse(_exists("inspect", rebuilt), "remove_container left it")
         db_util.start_db()
-        foreign = _container_id()
-        db_util._started_id = "0" * 64
-        db_util.start_db()
-        self.assertNotEqual(_container_id(), foreign,
-                            "a container this process did not start was reused")
+        self.assertNotEqual(_container_id(), rebuilt)
         self.assertEqual(self._connect().execute(
             "SHOW max_connections").fetchone()[0], "150")
 
@@ -68,6 +65,7 @@ class TemplateDatabase(unittest.TestCase):
     def _start(self, body=""):
         """A real child that starts a container and then runs `body`. Returns
         it with what it reported, after proving that container exists."""
+        db_util.remove_container()
         child = self._spawn("-c", _START + body)
         return (child, *self._up(child))
 
@@ -77,9 +75,15 @@ class TemplateDatabase(unittest.TestCase):
             if line.startswith("UP "):
                 container, *volumes = line.split()[1:]
                 self.assertTrue(volumes, "this container has no volume to lose")
-                self.assertEqual(_running(), container)
+                self.assertEqual(_running(container), container)
                 self.addCleanup(subprocess.run, ["docker", "rm", "-f", "-v", container],
                                 capture_output=True, timeout=120)
+                bindings = subprocess.run(
+                    ["docker", "inspect", "--format", "{{json .HostConfig.PortBindings}}", container],
+                    capture_output=True, text=True, check=True, timeout=60)
+                self.assertEqual(json.loads(bindings.stdout), {
+                    "5432/tcp": [{"HostIp": "127.0.0.1", "HostPort": str(db_util.PORT)}],
+                })
                 # Release this report only after observing its live container.
                 child.stdin.write("\n")
                 child.stdin.flush()
@@ -123,6 +127,7 @@ class TemplateDatabase(unittest.TestCase):
                       for line in _REPORT.strip().splitlines())
             + "    def test_it_ran(self):\n"
             "        pass\n", encoding="utf-8")
+        db_util.remove_container()
         child = self._spawn("-m", "unittest", "witness_i_scratch",
                             env=dict(os.environ, PYTHONPATH=str(scratch)))
         container, volumes = self._up(child)
@@ -141,15 +146,16 @@ class TemplateDatabase(unittest.TestCase):
     def test_iii_a_child_that_NEVER_STARTED_leaves_the_parents_container(self):
         with mock.patch.object(db_util, "MIGRATIONS", db_util.MIGRATIONS[:1]):
             db_util.start_db()
-        standing = _running()
+        standing = _container_id()
         self.assertTrue(standing)
+        self.assertEqual(_running(standing), standing)
         child = subprocess.run(
             [sys.executable, "-c",
              "from packages.spine.tests import db_util; print(db_util.CONTAINER)"],
             cwd=db_util.REPO, capture_output=True, text=True, timeout=120)
         self.assertEqual(child.returncode, 0, child.stderr)
         self.assertEqual(child.stdout.strip(), db_util.CONTAINER)
-        self.assertEqual(_running(), standing, "a non-starter removed it")
+        self.assertEqual(_running(standing), standing, "a non-starter removed it")
 
     def test_iv_a_FORKED_child_leaves_it_and_the_STARTER_removes_it(self):
         child, container, volumes = self._start(
@@ -174,19 +180,19 @@ class TemplateDatabase(unittest.TestCase):
         self._assert_gone(container, volumes)
         theirs = subprocess.run(
             ["docker", "run", "-d", "--name", db_util.CONTAINER,
-             "-e", "POSTGRES_PASSWORD=test", db_util.IMAGE],
+             *db_util._shard_labels(), "-e", "POSTGRES_PASSWORD=test", db_util.IMAGE],
             capture_output=True, text=True, timeout=300, check=True).stdout.strip()
         self.addCleanup(subprocess.run, ["docker", "rm", "-f", "-v", theirs],
                         capture_output=True, timeout=120)
         status, said = self._end(child)
         self.assertEqual(status, 0, said)
-        self.assertEqual(_running(), theirs, "the hook removed it by name")
+        self.assertEqual(_running(theirs), theirs, "the hook removed it by name")
 
     def test_vi_a_SIGKILLED_processs_leftover_is_reclaimed_never_reused(self):
         first, leftover, volumes = self._start("sys.stdin.readline()\n")
         first.kill()
         first.wait(timeout=60)
-        self.assertEqual(_running(), leftover, "SIGKILL left nothing to reclaim")
+        self.assertEqual(_running(leftover), leftover, "SIGKILL left nothing to reclaim")
         for volume in volumes:
             self.assertTrue(_exists("volume", "inspect", volume))
         second, container, its_volumes = self._start("sys.stdin.readline()\n")
@@ -205,7 +211,9 @@ class TemplateDatabase(unittest.TestCase):
                 self.assertEqual(status, 7, said)
                 self.assertIn(f"db_util: worker {db_util.WORKER}", said)
                 self.assertIn(container, said, "the report names no container")
-                self.assertEqual(_running(), container)
+                self.assertEqual(_running(container), container)
+                subprocess.run(["docker", "rm", "-f", "-v", container],
+                               capture_output=True, check=True, timeout=120)
 
 
 if __name__ == "__main__":

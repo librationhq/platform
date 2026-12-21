@@ -1247,6 +1247,9 @@ class _RecordingFreezeConn:
             def execute(self, sql, params=None):
                 conn.executed.append((" ".join(str(sql).split()), params))
 
+            def fetchone(self):
+                return None
+
         yield _Cur()
 
 

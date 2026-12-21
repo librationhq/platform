@@ -111,22 +111,13 @@ class OneAnswerNamesOneFreeze(unittest.TestCase):
         self.assertEqual(len(rows), 1, f"no episode has the id {episode_id!r}")
         return rows[0]
 
-    @unittest.expectedFailure
-    def test_OPEN_one_answer_never_keys_her_words_to_one_freeze_and_shows_another(self):
-        """OPEN (nobody is worse off than on main, where her lift words are
-        keyed by the direction alone and stand armed beside any later freeze
-        with no race at all). The campus stands frozen by her (freeze one).
-        A colleague lifts freeze one and throws freeze two, both committing
-        after the read's `_CAMPUS_EPISODE` statement and before its
-        `_EPISODE` statement. The one answer then shows freeze two's human
-        and reason and names freeze one as `campus_episode`. The shell keys
-        her lift words by that id, so words she typed for freeze one on an
-        earlier mount stand armed beside freeze two's human and reason, and
-        one 3-second hold lifts freeze two on freeze one's words, in her
-        name. Fault: `packages/spine/console/posture.py`, `read_send_posture`,
-        where the new statement and `_EPISODE` run in two snapshots.
-        EXPECTED_FAILURE: #1188, read_send_posture takes the campus episode and the freeze it shows from one snapshot (one REPEATABLE READ, READ ONLY transaction, or one statement), so one answer never keys her words to one freeze while it shows another.
-        EXPECTED_FAILURE_PATH: packages/spine/console/posture.py
+    def test_one_answer_never_keys_her_words_to_one_freeze_and_shows_another(self):
+        """CURED (#1188, via #1180 R2): `read_send_posture` now runs all reads
+        in one `REPEATABLE READ, READ ONLY` transaction so `_FENCE`,
+        `_CAMPUS_EPISODE`, and `_EPISODE` always see one consistent snapshot.
+        Even when a colleague lifts freeze one and throws freeze two between
+        any two statements of the read, the answer never pairs freeze one's
+        `campus_episode` with freeze two's `thrown_by`/`reason`.
         """
         probe = _Between(self.conn, after=0, act=lambda: None)
         read_send_posture(probe, tenant_id=self._frozen_campus())

@@ -500,17 +500,43 @@ class _PostureHoldsCursor:
             self._one = (self._conn.session_tenant,)
             self._rows = [self._one]
             return
-        if norm.startswith("WITH fence AS") and "LEFT JOIN LATERAL" in norm:
-            self._conn.cte_calls += 1
-            self._one = (
-                False,
-                True,
-                BASE_AT,
-                EPISODE_1,
-                "ops-lead",
-                "fictional campus freeze",
-                BASE_AT,
-            )
+        if (
+            norm.startswith("WITH fence AS")
+            and "global_send_freeze" in norm
+            and "tenant_send_freeze" in norm
+        ):
+            info = getattr(self._conn, "info", None)
+            if getattr(info, "transaction_status", None) == TransactionStatus.INTRANS:
+                self._conn.cte_calls += 1
+                self._one = (
+                    False,
+                    True,
+                    BASE_AT,
+                    EPISODE_1,
+                    "ops-lead",
+                    "fictional campus freeze",
+                    False,
+                    None,
+                    "tenant",
+                    "ops-lead",
+                    "fictional campus freeze",
+                    BASE_AT,
+                )
+            else:
+                self._one = (
+                    False,
+                    False,
+                    BASE_AT,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                )
             self._rows = [self._one]
             return
         if norm.startswith("WITH auth_scopes AS") and "UNION ALL" in norm:
@@ -1179,6 +1205,7 @@ class Issue3441SnapshotTenancyAndAtomicCteTests(unittest.TestCase):
         self.assertFalse(sp.sends_open)
         self.assertTrue(sp.frozen_for_campus)
         self.assertEqual(sp.campus_episode, EPISODE_1)
+        self.assertEqual(sp.campus_reason, "fictional campus freeze")
         self.assertEqual(sp.thrown_by, "ops-lead")
         self.assertEqual(sp.scope, "tenant")
         self.assertEqual(c_send.cte_calls, 1)
