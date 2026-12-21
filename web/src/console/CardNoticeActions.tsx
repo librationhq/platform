@@ -57,12 +57,52 @@ type ReadOutcome<T> =
 type CardActionSnapshot = {
   cardId: string
   seatHandle: string
+  openEpoch: number
   acted: number
   caseRoomActed: number
   holdsActed: number
   notices: ReadOutcome<CardNotice[]>
   ledger: ReadOutcome<LedgerEntry[]>
   cardBase: string | null
+}
+
+type CardBanner =
+  | { kind: 'acted'; message: string }
+  | { kind: 'stale'; key: string; message: string }
+
+function bannerKey(cardId: string): string {
+  return `cna:banner:${cardId}`
+}
+
+function parseBanner(raw: string | null): CardBanner | null {
+  if (!raw) return null
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (!isObject(parsed)) return null
+    if (
+      parsed.kind === 'acted'
+      && typeof parsed.message === 'string'
+      && parsed.message.length > 0
+    ) {
+      return { kind: 'acted', message: parsed.message }
+    }
+    if (
+      parsed.kind === 'stale'
+      && typeof parsed.key === 'string'
+      && parsed.key.length > 0
+      && typeof parsed.message === 'string'
+      && parsed.message.length > 0
+    ) {
+      return { kind: 'stale', key: parsed.key, message: parsed.message }
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
+function serializeBanner(banner: CardBanner | null): string | null {
+  return banner ? JSON.stringify(banner) : null
 }
 
 type HoldNamed = { act: string; name: string }
@@ -288,13 +328,25 @@ function HoldToSign({
     const onWindowRelease = (ev: PointerEvent) => {
       finishPostCommitPointer(typeof ev.pointerId === 'number' ? ev.pointerId : undefined)
     }
+    const onHide = () => {
+      clearClickSuppression()
+    }
+    const onVisibility = () => {
+      if (document.hidden || document.visibilityState === 'hidden') {
+        onHide()
+      }
+    }
     window.addEventListener('pointerup', onWindowRelease, { capture: true })
     window.addEventListener('pointercancel', onWindowRelease, { capture: true })
+    window.addEventListener('pagehide', onHide)
+    document.addEventListener('visibilitychange', onVisibility)
     detachPostCommitPointer.current = () => {
       window.removeEventListener('pointerup', onWindowRelease, { capture: true })
       window.removeEventListener('pointercancel', onWindowRelease, { capture: true })
+      window.removeEventListener('pagehide', onHide)
+      document.removeEventListener('visibilitychange', onVisibility)
     }
-  }, [clearPostCommitPointer, finishPostCommitPointer])
+  }, [clearPostCommitPointer, finishPostCommitPointer, clearClickSuppression])
 
   const clearStepInteracting = useCallback(() => {
     stepInteractSeq.current += 1
@@ -341,23 +393,28 @@ function HoldToSign({
     }
   }, [clearStepInteracting])
 
-  const abortHold = useCallback(() => {
+  const abortHold = useCallback((watchRelease = false) => {
     const wasPointerHolding = timer.current !== null && holdSource.current === 'pointer'
+    const pointerId = activePointerId.current
     const hadPointerCommit = pointerHeldCommitted.current
+    const committedId = committedPointerId.current
     clearPostCommitPointer()
     stop()
     if (wasPointerHolding || hadPointerCommit) {
+      if (watchRelease) {
+        watchPostCommitPointer(wasPointerHolding ? pointerId : committedId)
+      }
       armClickSuppression()
     }
-  }, [clearPostCommitPointer, stop, armClickSuppression])
+  }, [clearPostCommitPointer, stop, watchPostCommitPointer, armClickSuppression])
 
   const attachGuards = useCallback(() => {
     detachGuards()
     const onScrollOrResize = () => {
-      abortHold()
+      abortHold(true)
     }
     const onPopState = () => {
-      abortHold()
+      abortHold(true)
       if (confirmingRef.current && !inFlight.current && !sendingRef.current) {
         close(false)
       }
@@ -583,7 +640,7 @@ function HoldToSign({
           ) {
             return
           }
-          abortHold()
+          abortHold(false)
         }}
         onPointerCancel={(ev) => {
           const pid = typeof ev.pointerId === 'number' ? ev.pointerId : undefined
@@ -603,10 +660,10 @@ function HoldToSign({
           ) {
             return
           }
-          abortHold()
+          abortHold(false)
         }}
-        onTouchCancel={abortHold}
-        onContextMenu={abortHold}
+        onTouchCancel={() => { abortHold(false) }}
+        onContextMenu={() => { abortHold(true) }}
         onClick={() => {
           if (pointerHeldCommitted.current || Date.now() < suppressClickUntil.current) {
             clearClickSuppression()
@@ -636,7 +693,7 @@ function HoldToSign({
         onKeyUp={(ev) => { if (ev.key === ' ') stop() }}
         onBlur={() => {
           if (timer.current !== null) {
-            abortHold()
+            abortHold(true)
           } else if (!inFlight.current && !sendingRef.current) {
             finishPostCommitPointer()
           }
@@ -719,7 +776,7 @@ function WithdrawNoticeAct({
   notice: CardNotice
   seat: Seat
   onActed: (message: string) => void
-  onStale: (key: string, message: string) => void
+  onStale: (key: string, message: string, authAtEpoch?: number) => void
   onClearStatus: () => void
 }) {
   const url = `/api/console/notices/${encodeURIComponent(notice.notice_id)}/withdraw`
@@ -751,9 +808,10 @@ function WithdrawNoticeAct({
         onActed(`Notice withdrawn (${notice.notice_id}) by ${signerName(seat)}.`)
       } catch (err) {
         const msg = visibleOrFallback((err as Error)?.message, 'the withdrawal was refused')
-        setRefused(msg, authEpochOf(err))
+        const authEpoch = authEpochOf(err)
+        setRefused(msg, authEpoch)
         if (status === 404 || status === 409) {
-          onStale(`withdraw:${notice.notice_id}`, msg)
+          onStale(`withdraw:${notice.notice_id}`, msg, authEpoch)
         }
       }
     })
@@ -815,7 +873,7 @@ function NoticeInstructionAct({
   notice: CardNotice
   seat: Seat
   onActed: (message: string) => void
-  onStale: (key: string, message: string) => void
+  onStale: (key: string, message: string, authAtEpoch?: number) => void
   onClearStatus: () => void
 }) {
   const url = `/api/console/notices/${encodeURIComponent(notice.notice_id)}/instruction`
@@ -849,9 +907,10 @@ function NoticeInstructionAct({
         onActed(`Instruction line saved for ${notice.notice_id} by ${typedBy}.`)
       } catch (err) {
         const msg = visibleOrFallback((err as Error)?.message, 'the instruction update was refused')
-        setRefused(msg, authEpochOf(err))
+        const authEpoch = authEpochOf(err)
+        setRefused(msg, authEpoch)
         if (status === 404 || status === 409) {
-          onStale(`inst:${notice.notice_id}`, msg)
+          onStale(`inst:${notice.notice_id}`, msg, authEpoch)
         }
       }
     })
@@ -877,9 +936,10 @@ function NoticeInstructionAct({
         onActed(`Instruction line cleared for ${notice.notice_id} by ${typedBy}.`)
       } catch (err) {
         const msg = visibleOrFallback((err as Error)?.message, 'clearing the instruction was refused')
-        setRefused(msg, authEpochOf(err))
+        const authEpoch = authEpochOf(err)
+        setRefused(msg, authEpoch)
         if (status === 404 || status === 409) {
-          onStale(`inst:${notice.notice_id}`, msg)
+          onStale(`inst:${notice.notice_id}`, msg, authEpoch)
         }
       }
     })
@@ -964,7 +1024,7 @@ function RecordCorrectionAct({
   seat: Seat
   onRefresh: () => void
   onActed: (message: string) => void
-  onStale: (key: string, message: string) => void
+  onStale: (key: string, message: string, authAtEpoch?: number) => void
   onCorrectionEventId: (eventId: string) => void
   onClearStatus: () => void
 }) {
@@ -1045,9 +1105,10 @@ function RecordCorrectionAct({
         }
       } catch (err) {
         const msg = visibleOrFallback((err as Error)?.message, 'the correction was refused')
-        setRefused(msg, authEpochOf(err))
+        const authEpoch = authEpochOf(err)
+        setRefused(msg, authEpoch)
         if (status === 404 || status === 409) {
-          onStale(`corr:${cardId}`, msg)
+          onStale(`corr:${cardId}`, msg, authEpoch)
         }
       }
     })
@@ -1235,7 +1296,7 @@ function OpenConfessionAct({
   onRefresh: () => void
   onHandoffConsumed: () => void
   onActed: (message: string) => void
-  onStale: (key: string, message: string) => void
+  onStale: (key: string, message: string, authAtEpoch?: number) => void
   onClearStatus: () => void
 }) {
   const url = `/api/console/cards/${encodeURIComponent(cardId)}/confessions`
@@ -1301,9 +1362,10 @@ function OpenConfessionAct({
           (err as Error)?.message,
           'authorizing the confession was refused',
         )
-        setRefused(msg, authEpochOf(err))
+        const authEpoch = authEpochOf(err)
+        setRefused(msg, authEpoch)
         if (status === 404 || status === 409) {
-          onStale(`conf:${cardId}`, msg)
+          onStale(`conf:${cardId}`, msg, authEpoch)
         }
       }
     })
@@ -1420,7 +1482,7 @@ function ReopenCardAct({
   cardBase: string | null
   seat: Seat
   onActed: (message: string) => void
-  onStale: (key: string, message: string) => void
+  onStale: (key: string, message: string, authAtEpoch?: number) => void
   onClearStatus: () => void
 }) {
   const url = `/api/console/cards/${encodeURIComponent(cardId)}/reopen`
@@ -1456,9 +1518,10 @@ function ReopenCardAct({
         onActed(`Card reopened for correction from ${prior} by ${reopenedBy}.`)
       } catch (err) {
         const msg = visibleOrFallback((err as Error)?.message, 'reopening the card was refused')
-        setRefused(msg, authEpochOf(err))
+        const authEpoch = authEpochOf(err)
+        setRefused(msg, authEpoch)
         if (status === 404 || status === 409) {
-          onStale(`reopen:${cardId}`, msg)
+          onStale(`reopen:${cardId}`, msg, authEpoch)
         }
       }
     })
@@ -1514,18 +1577,10 @@ export function CardNoticeActions({
   collapsed?: boolean
 }) {
   const [open, setOpen] = useState(!collapsed)
+  const openRef = useRef(open)
+  openRef.current = open
+  const [openEpoch, setOpenEpoch] = useState(0)
   const [snapshot, setSnapshot] = useState<CardActionSnapshot | null>(null)
-  const [statusNotice, setStatusNotice] = useState<{
-    cardId: string
-    seatHandle: string
-    message: string
-  } | null>(null)
-  const [staleRefusal, setStaleRefusal] = useState<{
-    cardId: string
-    seatHandle: string
-    key: string
-    message: string
-  } | null>(null)
   const [handoffEventId, setHandoffEventId] = useState<string | null>(null)
   const [acted, markActed] = useActed(`card-actions:${cardId}`)
   const [caseRoomActed, markCaseRoomActed] = useActed(`caseroom:${cardId}`)
@@ -1536,6 +1591,17 @@ export function CardNoticeActions({
   const seatHandle = seat ? seat.handle : null
   const outerDrafts = useContext(Drafts)
   const fallbackDrafts = useSeatMemory(outerDrafts ? null : seatHandle)
+  const store = outerDrafts || fallbackDrafts
+  const [bannerState, setBannerState] = useState<{
+    cardId: string
+    seatHandle: string
+    raw: string | null
+  }>(() => ({
+    cardId,
+    seatHandle: seatHandle || '',
+    raw: store && seatHandle ? store.refusal(bannerKey(cardId)) : null,
+  }))
+  const presentedRef = useRef<{ key: string; raw: string } | null>(null)
   const activeContextRef = useRef({ cardId, seatHandle })
   activeContextRef.current = { cardId, seatHandle }
 
@@ -1547,10 +1613,32 @@ export function CardNoticeActions({
     }
   }, [])
 
+  // Hydrate unseen status/stale banners that settled while unmounted across
+  // issue 941 route transitions, and on unmount (or card/seat change) clear
+  // only banners that were actually presented on a healthy settled read.
+  useEffect(() => {
+    const key = bannerKey(cardId)
+    if (!store || !seatHandle) {
+      setBannerState({ cardId, seatHandle: seatHandle || '', raw: null })
+      return
+    }
+    const follow = () => {
+      setBannerState({ cardId, seatHandle, raw: store.refusal(key) })
+    }
+    follow()
+    const unsub = store.subscribe(follow)
+    return () => {
+      unsub()
+      const presented = presentedRef.current
+      presentedRef.current = null
+      if (presented !== null && presented.key === key && store.refusal(key) === presented.raw) {
+        store.setRefusal(key, null)
+      }
+    }
+  }, [store, cardId, seatHandle])
+
   useEffect(() => {
     setSnapshot(null)
-    setStatusNotice(null)
-    setStaleRefusal(null)
     setHandoffEventId(null)
   }, [cardId, seatHandle])
 
@@ -1617,6 +1705,7 @@ export function CardNoticeActions({
         setSnapshot({
           cardId,
           seatHandle,
+          openEpoch,
           acted,
           caseRoomActed,
           holdsActed,
@@ -1630,41 +1719,52 @@ export function CardNoticeActions({
     return () => {
       if (reqSeq.current === seq) reqSeq.current += 1
     }
-  }, [open, cardId, seatHandle, acted, caseRoomActed, holdsActed, read])
+  }, [open, openEpoch, cardId, seatHandle, acted, caseRoomActed, holdsActed, read])
 
   const clearStatus = useCallback(() => {
-    setStatusNotice(null)
-    setStaleRefusal(null)
-  }, [])
+    presentedRef.current = null
+    if (store) {
+      store.setRefusal(bannerKey(cardId), null)
+    } else if (!unmounted.current) {
+      setBannerState({ cardId, seatHandle: seatHandle || '', raw: null })
+    }
+  }, [store, cardId, seatHandle])
 
   const handleActed = useCallback((message: string) => {
-    if (
+    const raw = serializeBanner({ kind: 'acted', message })
+    if (store) {
+      presentedRef.current = null
+      store.setRefusal(bannerKey(cardId), raw)
+    } else if (
       !unmounted.current
       && seatHandle !== null
       && activeContextRef.current.cardId === cardId
       && activeContextRef.current.seatHandle === seatHandle
     ) {
-      setStatusNotice({ cardId, seatHandle, message })
-      setStaleRefusal(null)
+      setBannerState({ cardId, seatHandle, raw })
     }
     markActed()
     markCaseRoomActed()
     markHoldsActed()
-  }, [cardId, seatHandle, markActed, markCaseRoomActed, markHoldsActed])
+  }, [store, cardId, seatHandle, markActed, markCaseRoomActed, markHoldsActed])
 
-  const handleStale = useCallback((key: string, message: string) => {
-    if (
+  const handleStale = useCallback((key: string, message: string, authAtEpoch?: number) => {
+    const raw = serializeBanner({ kind: 'stale', key, message })
+    if (store) {
+      presentedRef.current = null
+      store.setRefusal(bannerKey(cardId), raw, authAtEpoch)
+    } else if (
       !unmounted.current
       && seatHandle !== null
       && activeContextRef.current.cardId === cardId
       && activeContextRef.current.seatHandle === seatHandle
     ) {
-      setStaleRefusal({ cardId, seatHandle, key, message })
+      setBannerState({ cardId, seatHandle, raw })
     }
     markActed()
     markCaseRoomActed()
     markHoldsActed()
-  }, [cardId, seatHandle, markActed, markCaseRoomActed, markHoldsActed])
+  }, [store, cardId, seatHandle, markActed, markCaseRoomActed, markHoldsActed])
 
   const handleConfessionActed = useCallback((message: string) => {
     if (
@@ -1694,10 +1794,43 @@ export function CardNoticeActions({
   }, [])
 
   const handleRefresh = useCallback(() => {
-    setStatusNotice(null)
-    setStaleRefusal(null)
+    clearStatus()
     markActed()
-  }, [markActed])
+  }, [clearStatus, markActed])
+
+  const activeBannerRaw = seatHandle !== null
+    && bannerState.cardId === cardId
+    && bannerState.seatHandle === seatHandle
+    ? bannerState.raw
+    : null
+  const activeBanner = parseBanner(activeBannerRaw)
+  const activeStatusNotice = activeBanner && activeBanner.kind === 'acted'
+    ? activeBanner.message
+    : null
+  const activeStaleRefusal = activeBanner && activeBanner.kind === 'stale'
+    ? activeBanner
+    : null
+
+  const settled = seatHandle !== null
+    && snapshot !== null
+    && snapshot.cardId === cardId
+    && snapshot.seatHandle === seatHandle
+    && snapshot.openEpoch === openEpoch
+    && snapshot.acted === acted
+    && snapshot.caseRoomActed === caseRoomActed
+    && snapshot.holdsActed === holdsActed
+  const current = settled ? snapshot : null
+
+  useEffect(() => {
+    if (!seatHandle || !open || current === null || activeBannerRaw === null) return
+    const healthySettled =
+      current.notices.kind !== 'forbidden'
+      && current.ledger.kind !== 'forbidden'
+      && !(current.notices.kind === 'not_found' && current.ledger.kind === 'not_found')
+      && (current.notices.kind === 'ok' || current.ledger.kind === 'ok')
+    if (!healthySettled) return
+    presentedRef.current = { key: bannerKey(cardId), raw: activeBannerRaw }
+  }, [seatHandle, cardId, open, current, activeBannerRaw])
 
   const renderBody = () => {
     if (!seat || !seatHandle) {
@@ -1710,17 +1843,6 @@ export function CardNoticeActions({
       )
     }
 
-    const activeStatusNotice = statusNotice !== null
-      && statusNotice.cardId === cardId
-      && statusNotice.seatHandle === seatHandle
-      ? statusNotice.message
-      : null
-    const activeStaleRefusal = staleRefusal !== null
-      && staleRefusal.cardId === cardId
-      && staleRefusal.seatHandle === seatHandle
-      ? staleRefusal
-      : null
-
     const statusBanners = (
       <>
         {activeStatusNotice && (
@@ -1731,14 +1853,6 @@ export function CardNoticeActions({
         )}
       </>
     )
-
-    const settled = snapshot !== null
-      && snapshot.cardId === cardId
-      && snapshot.seatHandle === seatHandle
-      && snapshot.acted === acted
-      && snapshot.caseRoomActed === caseRoomActed
-      && snapshot.holdsActed === holdsActed
-    const current = settled ? snapshot : null
 
     if (current === null) {
       if (!activeStatusNotice && !activeStaleRefusal) return null
@@ -1948,7 +2062,16 @@ export function CardNoticeActions({
       <details
         className="card esccard"
         open={open}
-        onToggle={(ev) => { setOpen(ev.currentTarget.open) }}
+        onToggle={(ev) => {
+          const nextOpen = ev.currentTarget.open
+          if (nextOpen === openRef.current) return
+          openRef.current = nextOpen
+          setSnapshot(null)
+          setOpen(nextOpen)
+          if (nextOpen) {
+            setOpenEpoch((n) => n + 1)
+          }
+        }}
       >
         <summary>Card and notice actions</summary>
         {open && renderBody()}
