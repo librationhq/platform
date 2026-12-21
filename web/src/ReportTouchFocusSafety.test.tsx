@@ -7828,3 +7828,131 @@ describe('R15 local attacker R14 + UI #563 R6 regressions: 5 findings', () => {
     expect(postCount).toBe(2)
   })
 })
+
+describe('R16 local attacker R15-P1-1 and R15-P1-2 regressions', () => {
+  it('[R16 P1-1] caret keys inside textarea and defaultPrevented keydowns never poison deliberateKeyboardFocusElement for same-tick programmatic focus', async () => {
+    const restore = staticDocument()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      return new Response(null, { status: 404 })
+    })
+
+    try {
+      const rootEl = document.getElementById('root')!
+      document.documentElement.style.fontSize = '16px'
+      resetInputSafetyForTests()
+      captureStartupFallbackSnapshot()
+      document.documentElement.style.fontSize = '20px'
+
+      router.update({ history: createMemoryHistory({ initialEntries: ['/'] }) })
+      await router.load()
+      const view = render(
+        <>
+          <StandingHelpEnhancement router={router} />
+          <RouterProvider router={router} />
+        </>,
+        { container: rootEl },
+      )
+      await waitFor(() => expect(rootEl.querySelector('textarea')).not.toBeNull())
+
+      const field = screen.getByLabelText<HTMLTextAreaElement>(reportLabel)
+      const header = document.getElementById('standing-safety')!
+      const standing911 = within(header).getByRole('link', { name: '911' })
+      const campus = within(header).getByRole('link', { name: '555-0199 (demo)' })
+
+      // (1A) ArrowLeft inside <textarea> followed by same-tick programmatic focus on standing911 MUST NOT mark standing911 as deliberate keyboard focus -> suppressed compat click MUST still blur it!
+      field.focus()
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }))
+      standing911.focus()
+      dispatchPointerEvent(campus, 'pointerup', { pointerId: 2, pointerType: 'touch', clientX: 197, clientY: 60 })
+      const click1A = dispatchClick(standing911, { detail: 1, clientX: 197, clientY: 60, pointerType: 'touch', pointerId: 2 })
+      expect(click1A.defaultPrevented).toBe(true)
+      expect(document.activeElement).not.toBe(standing911)
+
+      // (1B) defaultPrevented Tab keydown followed by same-tick programmatic focus MUST NOT mark deliberateKeyboardFocusElement -> suppressed compat click MUST still blur it!
+      document.documentElement.style.fontSize = '16px'
+      resetInputSafetyForTests()
+      document.documentElement.style.fontSize = '20px'
+      field.focus()
+      const preventTab = (e: KeyboardEvent) => {
+        if (e.key === 'Tab') e.preventDefault()
+      }
+      field.addEventListener('keydown', preventTab, { once: true })
+      const tabEv = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+      // Pre-prevent before window capture sees it, simulating a prevented Tab keydown.
+      tabEv.preventDefault()
+      field.dispatchEvent(tabEv)
+      standing911.focus()
+      dispatchPointerEvent(campus, 'pointerup', { pointerId: 3, pointerType: 'touch', clientX: 197, clientY: 60 })
+      const click1B = dispatchClick(standing911, { detail: 1, clientX: 197, clientY: 60, pointerType: 'touch', pointerId: 3 })
+      expect(click1B.defaultPrevented).toBe(true)
+      expect(document.activeElement).not.toBe(standing911)
+
+      document.documentElement.style.fontSize = ''
+      view.unmount()
+    } finally {
+      document.documentElement.style.fontSize = ''
+      restore()
+    }
+  })
+
+  it('[R16 P1-2] internal focus restoration in restoreStaleFocusIfLost and cancelClick preserves deliberateKeyboardFocusElement and never spuriously bumps focusGeneration', async () => {
+    const restore = staticDocument()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      return new Response(null, { status: 404 })
+    })
+
+    try {
+      const rootEl = document.getElementById('root')!
+      document.documentElement.style.fontSize = '16px'
+      resetInputSafetyForTests()
+      captureStartupFallbackSnapshot()
+      document.documentElement.style.fontSize = '20px'
+
+      router.update({ history: createMemoryHistory({ initialEntries: ['/'] }) })
+      await router.load()
+      const view = render(
+        <>
+          <StandingHelpEnhancement router={router} />
+          <RouterProvider router={router} />
+        </>,
+        { container: rootEl },
+      )
+      await waitFor(() => expect(rootEl.querySelector('textarea')).not.toBeNull())
+
+      const field = screen.getByLabelText<HTMLTextAreaElement>(reportLabel)
+      const header = document.getElementById('standing-safety')!
+      const standing911 = within(header).getByRole('link', { name: '911' })
+      const campus = within(header).getByRole('link', { name: '555-0199 (demo)' })
+
+      // Hold field touch, deliberately Tab to standing911 (sets deliberateKeyboardFocusElement = standing911).
+      field.focus()
+      dispatchPointerEvent(field, 'pointerdown', { pointerId: 51, pointerType: 'touch', clientX: 120, clientY: 300 })
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }))
+      standing911.focus()
+      expect(document.activeElement).toBe(standing911)
+
+      // Lift field touch -> compat mousedown on field triggers browser blur, then restoreStaleFocusIfLost restores standing911.
+      dispatchPointerEvent(field, 'pointerup', { pointerId: 51, pointerType: 'touch', clientX: 120, clientY: 300 })
+      field.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientX: 120, clientY: 300 }))
+      standing911.blur()
+      await act(async () => {
+        await Promise.resolve()
+      })
+      expect(document.activeElement).toBe(standing911)
+
+      // Now a pre-load orphan release on Campus emits compat click on standing911 -> cancelClick MUST STILL keep deliberate Tab focus on standing911 (NOT wiped by restoreStaleFocusIfLost)!
+      dispatchPointerEvent(campus, 'pointerup', { pointerId: 2, pointerType: 'touch', clientX: 197, clientY: 60 })
+      const compatClick = dispatchClick(standing911, { detail: 1, clientX: 197, clientY: 60, pointerType: 'touch', pointerId: 2 })
+      expect(compatClick.defaultPrevented).toBe(true)
+      expect(document.activeElement).toBe(standing911)
+
+      document.documentElement.style.fontSize = ''
+      view.unmount()
+    } finally {
+      document.documentElement.style.fontSize = ''
+      restore()
+    }
+  })
+})

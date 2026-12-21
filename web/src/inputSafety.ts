@@ -545,7 +545,12 @@ function restoreStaleFocusIfLost(expected: HTMLElement | null) {
     return
   }
   if (active !== expected) {
-    expected.focus()
+    restoringFallbackFocus = true
+    try {
+      expected.focus()
+    } finally {
+      restoringFallbackFocus = false
+    }
   }
 }
 
@@ -988,7 +993,12 @@ function cancelClick(
       (protectedUrgentHeading !== null && protectedUrgentHeading.isConnected))
   ) {
     if (!isActiveDeliberateOtherControl(restoreFocus, event.target) && document.activeElement !== restoreFocus) {
-      restoreFocus.focus()
+      restoringFallbackFocus = true
+      try {
+        restoreFocus.focus()
+      } finally {
+        restoringFallbackFocus = false
+      }
     }
     return
   }
@@ -2268,16 +2278,24 @@ function onKeyDown(event: KeyboardEvent) {
     clearDisplacedDisabledGuard()
     clearUrgentFocusProtection(true)
     markKeyboardNavForSettled()
-    if (
-      event.key === 'Tab' ||
-      event.key === 'ArrowUp' ||
-      event.key === 'ArrowDown' ||
-      event.key === 'ArrowLeft' ||
-      event.key === 'ArrowRight' ||
-      event.key === 'Home' ||
-      event.key === 'End'
-    ) {
-      markPendingKeyboardFocusNav()
+    if (!event.defaultPrevented) {
+      if (event.key === 'Tab') {
+        markPendingKeyboardFocusNav()
+      } else if (
+        event.key === 'ArrowUp' ||
+        event.key === 'ArrowDown' ||
+        event.key === 'ArrowLeft' ||
+        event.key === 'ArrowRight' ||
+        event.key === 'Home' ||
+        event.key === 'End'
+      ) {
+        const inEditable =
+          event.target instanceof Element &&
+          event.target.closest('textarea, input, select, [contenteditable]') !== null
+        if (!inEditable) {
+          markPendingKeyboardFocusNav()
+        }
+      }
     }
     if (
       activeMouse !== null ||
@@ -2398,7 +2416,8 @@ function onFocusOut(event: FocusEvent) {
     deliberateKeyboardFocusElement !== null &&
     target === deliberateKeyboardFocusElement &&
     event.relatedTarget !== deliberateKeyboardFocusElement &&
-    !inInvalidCompatMouseSequence
+    !inInvalidCompatMouseSequence &&
+    !restoringFallbackFocus
   ) {
     deliberateKeyboardFocusElement = null
   }
