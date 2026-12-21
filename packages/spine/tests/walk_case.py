@@ -705,7 +705,7 @@ function screenCallsInner(text) {
     declare(name, vs) {
       const existed = this.bindings.has(name)
       this.bindings.set(name, vs ? new Map(vs) : new Map())
-      if (existed) mutEpoch++
+      if (existed || (this.mutableNames && this.mutableNames.has(name))) mutEpoch++
       if (this.parent || (this.mutableNames && this.mutableNames.has(name))) {
         invalidateScope(this)
       }
@@ -901,7 +901,9 @@ function screenCallsInner(text) {
     const out = makeValSet()
     if (!vs) return out
     for (const v of vs.values()) {
-      if (v.kind === 'reactNamespace' && REACT_WRAPPER_NAMES.has(propName)) {
+      if (v.kind === 'undef') {
+        out.set('undef', { kind: 'undef' })
+      } else if (v.kind === 'reactNamespace' && REACT_WRAPPER_NAMES.has(propName)) {
         const w = { kind: 'reactWrapper', name: propName }
         out.set(valKey(w), w)
       } else if (v.kind === 'propsObj') {
@@ -920,8 +922,16 @@ function screenCallsInner(text) {
             matchedSpread = true
           }
         }
-        if (!matchedSpread && !v.suppressDefaults && v.passedProps && !v.passedProps.has(propName)) {
-          out.set('undef', { kind: 'undef' })
+        if (!matchedSpread) {
+          if (v.optionalKeys && v.optionalKeys.has(propName)) {
+            out.set('undef', { kind: 'undef' })
+          } else if (v.passedProps) {
+            if (!v.suppressDefaults && !v.passedProps.has(propName)) {
+              out.set('undef', { kind: 'undef' })
+            }
+          } else if (!pv && !v.hasUnknownSpread) {
+            out.set('undef', { kind: 'undef' })
+          }
         }
       }
     }

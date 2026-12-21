@@ -4462,6 +4462,94 @@ class ScreenCallsUrlPropBindingTests(unittest.TestCase):
             ],
         )
 
+    def test_r14_p1_1_top_level_branch_var_decl_bumps_mut_epoch(self):
+        source = """
+        declare const cond: boolean
+        if (cond) {
+          var leakThen = '/api/r14-then-only-ignored'
+        } else {
+          fetch(leakThen, { method: 'POST' })
+        }
+        if (cond) {
+          var leakThrow = '/api/r14-throw-only-ignored'
+          throw new Error('boom')
+        }
+        fetch(leakThrow, { method: 'PUT' })
+
+        let g0: any, g1: any, g2: any, g3: any, g4: any, g5: any
+        { const fn = (u: string) => fetch(u, { method: dynRootM }); g0 = (u: string) => fn(u) }
+        { const fn = g0; g1 = (u: string) => fn(u) }
+        { const fn = g1; g2 = (u: string) => fn(u) }
+        { const fn = g2; g3 = (u: string) => fn(u) }
+        { const fn = g3; g4 = (u: string) => fn(u) }
+        { const fn = g4; g5 = (u: string) => fn(u) }
+        g5('/api/r14-before-var')
+        if (cond) {
+          var dynRootM = 'DELETE'
+          g5('/api/r14-inside-var-if')
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("GET", "/api/r14-before-var"),
+                ("DELETE", "/api/r14-inside-var-if"),
+            ],
+        )
+
+    def test_r14_p2_1_nested_obj_prop_missing_key_preserves_undef_fallback(self):
+        source = """
+        function copyOnly(u: string) {
+          return navigator.clipboard.writeText(u)
+        }
+        function CardMixed({ cfg }: { cfg: { method?: string } }) {
+          return (
+            <button onClick={() => fetch('/api/r14-nested-mixed', { method: cfg.method ?? 'POST' })}>
+              Mixed
+            </button>
+          )
+        }
+        function CardActMixed({ cfg }: { cfg: { method?: string; act?: (u: string) => void } }) {
+          return (
+            <button onClick={() => fetch('/api/r14-nested-act-mixed', { method: cfg.method ?? 'PUT' })}>
+              ActMixed
+            </button>
+          )
+        }
+        function CardSingle({ cfg }: { cfg: { method?: string } }) {
+          return (
+            <button onClick={() => fetch('/api/r14-nested-single', { method: cfg.method ?? 'POST' })}>
+              Single
+            </button>
+          )
+        }
+        export function Screen({ cond }: { cond: boolean }) {
+          const localCfg = cond ? { method: 'PATCH' } : {}
+          fetch('/api/r14-local-cfg', { method: localCfg.method ?? 'POST' })
+          return (
+            <div>
+              <CardMixed cfg={{ method: 'DELETE' }} />
+              <CardMixed cfg={{}} />
+              <CardActMixed cfg={{ method: 'DELETE' }} />
+              <CardActMixed cfg={{ act: copyOnly }} />
+              <CardSingle cfg={{ method: 'DELETE' }} />
+            </div>
+          )
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("DELETE", "/api/r14-nested-mixed"),
+                ("POST", "/api/r14-nested-mixed"),
+                ("DELETE", "/api/r14-nested-act-mixed"),
+                ("PUT", "/api/r14-nested-act-mixed"),
+                ("DELETE", "/api/r14-nested-single"),
+                ("PATCH", "/api/r14-local-cfg"),
+                ("POST", "/api/r14-local-cfg"),
+            ],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
