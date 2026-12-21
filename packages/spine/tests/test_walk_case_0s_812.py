@@ -3886,6 +3886,336 @@ class ScreenCallsUrlPropBindingTests(unittest.TestCase):
             ],
         )
 
+    def test_r12_p0_options_object_helpers_post_action_and_opts_prop(self):
+        source = """
+        async function postAction({
+          url,
+          payload,
+          fallback,
+          answer,
+          onStatus,
+        }: {
+          url: string
+          payload?: Record<string, unknown>
+          fallback: string
+          answer: (s: string) => void
+          onStatus?: (n: number) => void
+        }) {
+          const raw = await fetch(url, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: payload ? JSON.stringify(payload) : undefined,
+          })
+          void fallback
+          void answer
+          if (onStatus) onStatus(raw.status)
+        }
+        async function sendReq(opts: { url: string; method?: string; init?: RequestInit }) {
+          return fetch(opts.url, opts.init ?? { method: opts.method ?? 'POST' })
+        }
+        async function sendHref(opts: { href: string }) {
+          return fetch(opts.href, { method: 'PATCH' })
+        }
+        async function wrapPost(opts: { url: string; fallback: string; answer: (s: string) => void }) {
+          return postAction(opts)
+        }
+        function formatMeta({ url }: { url: string }) {
+          return `URL: ${url}`
+        }
+        function logEntry(opts: { url: string }) {
+          console.log(opts.url)
+        }
+        function DisplayOnly({ url }: { url: string }) {
+          return <code>{url}</code>
+        }
+        export function Screen({ id, reason }: { id: string; reason: string }) {
+          const setMsg = (s: string) => { void s }
+          postAction({
+            url: `/api/console/notices/${id}/withdraw`,
+            payload: { reason },
+            fallback: 'Failed',
+            answer: setMsg,
+          })
+          wrapPost({
+            url: `/api/console/notices/${id}/extend`,
+            fallback: 'Failed',
+            answer: setMsg,
+          })
+          sendReq({ url: '/api/opts/delete', method: 'DELETE' })
+          sendReq({ url: '/api/opts/put-init', init: { method: 'PUT' } })
+          sendReq({ url: '/api/opts/default-post' })
+          sendHref({ href: '/api/opts/href-patch' })
+          formatMeta({ url: '/api/not-fetched' })
+          logEntry({ url: '/api/display-only' })
+          return <DisplayOnly url="/api/fake/leak" />
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/console/notices/{}/withdraw"),
+                ("POST", "/api/console/notices/{}/extend"),
+                ("DELETE", "/api/opts/delete"),
+                ("PUT", "/api/opts/put-init"),
+                ("POST", "/api/opts/default-post"),
+                ("PATCH", "/api/opts/href-patch"),
+            ],
+        )
+
+    def test_r12_p1_deep_closure_chain_and_recursive_tree_no_truncation_collision(self):
+        source = """
+        function post(u: string) {
+          return fetch(u, { method: 'POST' })
+        }
+        function copyOnly(u: string) {
+          return navigator.clipboard.writeText(u)
+        }
+        function dispatch(url: string, runner: (u: string) => void) {
+          return runner(url)
+        }
+        function buildAndCall(url: string, baseAct: (u: string) => void) {
+          let f0: any, f1: any, f2: any, f3: any, f4: any, f5: any, f6: any
+          { const a = baseAct; f0 = (u: string) => a(u) }
+          { const a = f0; f1 = (u: string) => a(u) }
+          { const a = f1; f2 = (u: string) => a(u) }
+          { const a = f2; f3 = (u: string) => a(u) }
+          { const a = f3; f4 = (u: string) => a(u) }
+          { const a = f4; f5 = (u: string) => a(u) }
+          { const a = f5; f6 = (u: string) => a(u) }
+          baseAct = null as any
+          f0 = null; f1 = null; f2 = null; f3 = null; f4 = null; f5 = null
+          return dispatch(url, f6)
+        }
+        function recRun(url: string, cb: (u: string) => void, n: number): unknown {
+          if (n <= 0) return cb(url)
+          return recRun(url, (u: string) => cb(u), n - 1)
+        }
+        function deepObjRun(
+          url: string,
+          box: { a: { b: { c: { d: { act: (u: string) => void } } } } },
+        ) {
+          return box.a.b.c.d.act(url)
+        }
+        function deepObjCall(url: string, act: (u: string) => void) {
+          const box = { a: { b: { c: { d: { act } } } } }
+          return deepObjRun(url, box)
+        }
+        function TreeNode({
+          url,
+          act,
+          depth,
+        }: { url: string; act: (u: string) => void; depth: number }) {
+          if (depth <= 0) return <button onClick={() => act(url)}>Go</button>
+          return <TreeNode url={url} act={(u: string) => act(u)} depth={depth - 1} />
+        }
+        export function Screen() {
+          buildAndCall('/api/r12-deep7-post-real', post)
+          buildAndCall('/api/r12-deep7-copy-ignored', copyOnly)
+          recRun('/api/r12-rec-post-real', post, 10)
+          recRun('/api/r12-rec-copy-ignored', copyOnly, 10)
+          recRunHoisted('/api/r12-rechoist-post-real', post, 10)
+          recRunHoisted('/api/r12-rechoist-copy-ignored', copyOnly, 10)
+          deepObjCall('/api/r12-deepobj-post-real', post)
+          deepObjCall('/api/r12-deepobj-copy-ignored', copyOnly)
+          return (
+            <div>
+              <TreeNode url="/api/r12-tree-post-real" act={post} depth={10} />
+              <TreeNode url="/api/r12-tree-copy-ignored" act={copyOnly} depth={10} />
+            </div>
+          )
+        }
+        function recRunHoisted(url: string, cb: (u: string) => void, n: number): unknown {
+          if (n <= 0) return cb(url)
+          return recRunHoisted(url, (u: string) => cb(u), n - 1)
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/r12-deep7-post-real"),
+                ("POST", "/api/r12-rec-post-real"),
+                ("POST", "/api/r12-rechoist-post-real"),
+                ("POST", "/api/r12-deepobj-post-real"),
+                ("POST", "/api/r12-tree-post-real"),
+            ],
+        )
+
+    def test_r12_p1_jsx_method_and_init_props_propagated_with_default_fallback(self):
+        source = """
+        function ActionButton({
+          url,
+          method = 'POST',
+        }: { url: string; method?: string }) {
+          return <button onClick={() => fetch(url, { method })}>Act</button>
+        }
+        function InitButton({
+          url,
+          init,
+        }: { url: string; init?: RequestInit }) {
+          return <button onClick={() => fetch(url, init)}>Init</button>
+        }
+        function ConfirmButton({
+          url,
+          label,
+        }: { url: string; label: string }) {
+          return <button onClick={() => fetch(url, { method: 'POST' })}>{label}</button>
+        }
+        export function Screen({ cond }: { cond: boolean }) {
+          return (
+            <div>
+              <ActionButton url="/api/items/delete" method="DELETE" />
+              <ActionButton url="/api/items/default-post" />
+              <ActionButton url="/api/items/cond-method" method={cond ? 'PATCH' : undefined} />
+              <InitButton url="/api/items/put-init" init={{ method: 'PUT' }} />
+              <InitButton url="/api/items/cond-init" init={cond ? { method: 'DELETE' } : undefined} />
+              <ConfirmButton url="/api/items/label-test" label="DELETE" />
+            </div>
+          )
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("DELETE", "/api/items/delete"),
+                ("POST", "/api/items/default-post"),
+                ("PATCH", "/api/items/cond-method"),
+                ("POST", "/api/items/cond-method"),
+                ("PUT", "/api/items/put-init"),
+                ("DELETE", "/api/items/cond-init"),
+                ("GET", "/api/items/cond-init"),
+                ("POST", "/api/items/label-test"),
+            ],
+        )
+
+    def test_r12_p1_summary_effect_arm_fire_and_early_return_outer_let_writes(self):
+        source = """
+        import { useEffect } from 'react'
+        function EffectPost({ url }: { url: string }) {
+          let u = ''
+          useEffect(() => {
+            u = url
+          }, [url])
+          return <button onClick={() => fetch(u, { method: 'POST' })}>Go</button>
+        }
+        function ArmFire({ url }: { url: string }) {
+          let activeUrl = ''
+          const arm = () => { activeUrl = url }
+          const fire = () => fetch(activeUrl, { method: 'PUT' })
+          return (
+            <div>
+              <button onClick={arm}>Arm</button>
+              <button onClick={fire}>Fire</button>
+            </div>
+          )
+        }
+        export function Screen({ isAdmin }: { isAdmin: boolean }) {
+          let effUrl = ''
+          useEffect(() => {
+            if (isAdmin) {
+              effUrl = '/api/effect-admin'
+              return
+            }
+            effUrl = '/api/effect-user'
+          }, [isAdmin])
+          let clickUrl = ''
+          const pick = () => {
+            if (isAdmin) {
+              clickUrl = '/api/click-temp-overwritten-ignored'
+              clickUrl = '/api/click-admin'
+              return
+            }
+            clickUrl = '/api/click-user'
+          }
+          let syncUrl = '/api/sync-init'
+          const overwriteSync = () => {
+            syncUrl = '/api/sync-overwritten-ignored'
+            syncUrl = '/api/sync-final'
+          }
+          let finUrl = ''
+          const tryReturnFinally = () => {
+            try {
+              finUrl = '/api/try-overwritten-ignored'
+              return
+            } finally {
+              finUrl = '/api/finally-final'
+            }
+          }
+          return (
+            <div>
+              <EffectPost url="/api/r12-eff-prop" />
+              <ArmFire url="/api/r12-arm-prop" />
+              <button onClick={() => fetch(effUrl, { method: 'POST' })}>Eff</button>
+              <button onClick={pick}>Pick</button>
+              <button onClick={() => fetch(clickUrl, { method: 'PUT' })}>Click</button>
+              <button onClick={overwriteSync}>Sync</button>
+              <button onClick={() => fetch(syncUrl, { method: 'PATCH' })}>SendSync</button>
+              <button onClick={tryReturnFinally}>Fin</button>
+              <button onClick={() => fetch(finUrl, { method: 'DELETE' })}>SendFin</button>
+            </div>
+          )
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/effect-admin"),
+                ("POST", "/api/effect-user"),
+                ("PUT", "/api/click-admin"),
+                ("PUT", "/api/click-user"),
+                ("PATCH", "/api/sync-init"),
+                ("PATCH", "/api/sync-final"),
+                ("DELETE", "/api/finally-final"),
+                ("POST", "/api/r12-eff-prop"),
+                ("PUT", "/api/r12-arm-prop"),
+            ],
+        )
+
+    def test_r12_p1_incoming_helper_props_snapshots_mutable_def_scope(self):
+        source = """
+        function post(u: string) {
+          return fetch(u, { method: 'POST' })
+        }
+        function copyOnly(u: string) {
+          return navigator.clipboard.writeText(u)
+        }
+        function CardIf({ act }: { act: (u: string) => void }) {
+          return <button onClick={() => act('/api/r12-card-if')}>If</button>
+        }
+        function CardSwitch({ act }: { act: (u: string) => void }) {
+          return <button onClick={() => act('/api/r12-card-switch')}>Sw</button>
+        }
+        export function ScreenIf({ cond }: { cond: boolean }) {
+          let run: (u: string) => void = copyOnly
+          if (cond) {
+            run = post
+            return <CardIf act={(u: string) => run(u)} />
+          }
+          run = copyOnly
+          return null
+        }
+        export function ScreenSwitch({ mode }: { mode: string }) {
+          let method = 'GET'
+          switch (mode) {
+            case 'a':
+              method = 'POST'
+              return <CardSwitch act={(u: string) => fetch(u, { method })} />
+            case 'b':
+              method = 'DELETE'
+              return <CardSwitch act={(u: string) => fetch(u, { method })} />
+            default:
+              return null
+          }
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/r12-card-if"),
+                ("POST", "/api/r12-card-switch"),
+                ("DELETE", "/api/r12-card-switch"),
+            ],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
