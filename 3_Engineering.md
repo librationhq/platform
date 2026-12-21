@@ -88,7 +88,7 @@ on GitHub only on his own phone or computer. Nobody gives an agent the working a
 personal sign-in exists, its private files and services must be closed to agents by the sandbox and connector
 restrictions. Wall 7 requires hold-close material to be absent or closed to the session. The shared account is
 a machine administrator. The account itself supplies no work-folder boundary. Walls 10 and 11 depend on
-each harness's restrictions and the duties above. OWED until these conditions are checked for both harnesses
+each harness's restrictions and the duties above. OWED until these conditions are checked for each harness in use
 and each kind of tool. Check at setup and again after a sign-in or installation, without opening private
 material or printing credentials.
 
@@ -158,7 +158,7 @@ reviewer's whole charge is `REVIEW.md`, read from main: what blocks, what is rec
 it hands back, its rounds, the sweeper. This section holds what binds everyone else.
 
 - **Where.** Every PRODUCT change and every change to a check, before it merges; and main itself, afterwards,
-  by a sweeper, of another lineage where there is one. Not records, not form. OWED: the sweeper's schedule.
+  by an independent sweeper. Not records, not form. OWED: the sweeper's schedule.
 - **A finding is a failing test** in the change; three kinds that no run can show are written instead (the
   charge names them). The maker's cure is to make it pass.
 - **A defect that does not block stays in the tree** as a test marked an expected failure. The mark names what it
@@ -267,7 +267,7 @@ Nothing is deployed and all data is fictional. That is why the road is this open
 phase may be built now; acceptance in the field is a separate gate. Before Libration is first
 authorized to hold a real campus's reports or a real member's data, shadow use included, the founder signs
 this list (OWED: the deploy workflow checks it):
-- attack blocks every PRODUCT change before merge, by two reviewers of different lineages;
+- attack blocks every PRODUCT change before merge, by two independent reviewers in separate sessions;
 - every OWED line of this file has its mechanism, or the founder's dated waiver;
 - each of these has its mechanism, or his dated waiver: two humans for the gravest powers (section 7) and for a
   change to this law; a named outside human witness of the first production deployment, who is not the founder
@@ -294,7 +294,7 @@ this list (OWED: the deploy workflow checks it):
   people, a change the reader cannot certify, and anything in doubt are his. OWED: the path-map row that makes
   `PRODUCT_RULINGS.md` his alone (his answer 20 of 1 December 2026).
 - This file has one home, this repository. Nothing is embedded in it, sealed to it or copied from it.
-- Once a month, and after any change to a wall path, an agent of another lineage attacks the walls'
+- Once a month, and after any change to a wall path, an independent agent in a separate session attacks the walls'
   mechanisms and nothing else. Its findings are issues marked `wall`; the orchestrator puts the open ones at the
   head of its lines on the weekly page. OWED: nothing starts it but the orchestrator; until a schedule does, it
   is a duty and not a mechanism.

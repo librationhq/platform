@@ -174,8 +174,14 @@ class _TxTrackingCursor:
             self._one = (self._conn.session_tenant,)
             self._rows = [self._one]
             return self
-        if compact.startswith("WITH fence AS") and "LEFT JOIN LATERAL" in compact:
-            self._one = (False, False, BASE_CLOCK, None, None, None, None)
+        if (
+            compact.startswith("WITH fence AS")
+            and "global_send_freeze" in compact
+            and "tenant_send_freeze" in compact
+        ):
+            self._one = (
+                False, False, BASE_CLOCK, None, None, None, None, None, None, None, None, None,
+            )
             self._rows = [self._one]
             return self
         if compact.startswith("WITH auth_scopes AS") and "UNION ALL" in compact:
