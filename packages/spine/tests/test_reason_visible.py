@@ -1691,7 +1691,8 @@ function findSafeDomReadHelpers(source, fileNetworkFns, symbolAt, refSymbol, fil
   const SAFE_DOCUMENT_READ_METHODS = new Set(['createRange', 'createTreeWalker'])
   const DOM_QUERY_RETURNS = new Set([
     'closest', 'querySelector', 'querySelectorAll',
-    'createRange', 'createTreeWalker', 'nextNode',
+    'createRange', 'createTreeWalker', 'nextNode', 'previousNode',
+    'firstChild', 'lastChild', 'parentNode', 'previousSibling', 'nextSibling',
   ])
   const SAFE_GLOBAL_MATH = new Set(['Math', 'Number', 'Date', 'Array', 'String', 'Boolean', 'isFinite', 'isNaN'])
   const candidates = []
@@ -1732,6 +1733,7 @@ function findSafeDomReadHelpers(source, fileNetworkFns, symbolAt, refSymbol, fil
       }, false)
       const DOM_RETURN_PROPS = new Set([
         ...FORBIDDEN_DOM_TRAVERSAL_PROPS, 'target', 'currentTarget', 'relatedTarget', 'activeElement',
+        'currentNode', 'root', 'startContainer', 'endContainer', 'commonAncestorContainer',
       ])
       function exprMayReturnDom(e) {
         e = unwrapExpr(e)
@@ -1787,6 +1789,11 @@ function findSafeDomReadHelpers(source, fileNetworkFns, symbolAt, refSymbol, fil
               collectBindingSymbols(d.name, bound, symbolAt)
               for (const b of bound) { if (!domVars.has(b)) { domVars.add(b); domChanged = true } }
             }
+          } else if (ts.isBinaryExpression(n) && isAssignmentOperator(n.operatorToken.kind)
+              && exprMayReturnDom(n.right)) {
+            const targets = new Set()
+            collectWriteTargets(n.left, targets, refSymbol, true)
+            for (const t of targets) { if (!domVars.has(t)) { domVars.add(t); domChanged = true } }
           }
         }, false)
       }
@@ -1794,7 +1801,8 @@ function findSafeDomReadHelpers(source, fileNetworkFns, symbolAt, refSymbol, fil
       visitValue(fn.body, n => {
         if (!ok) return false
         if (ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n) || ts.isJsxFragment(n)
-            || ts.isArrowFunction(n) || ts.isFunctionExpression(n) || ts.isFunctionDeclaration(n)) {
+            || ts.isArrowFunction(n) || ts.isFunctionExpression(n) || ts.isFunctionDeclaration(n)
+            || ts.isMethodDeclaration(n) || ts.isGetAccessorDeclaration(n) || ts.isSetAccessorDeclaration(n)) {
           ok = false; return false
         }
         if (ts.isBinaryExpression(n) && isAssignmentOperator(n.operatorToken.kind)) {
@@ -1839,7 +1847,9 @@ function findSafeDomReadHelpers(source, fileNetworkFns, symbolAt, refSymbol, fil
             }
             if (SAFE_DOM_METHODS.has(m)) return
             if (SAFE_DOCUMENT_READ_METHODS.has(m) && base && ts.isIdentifier(base) && base.text === 'document'
-                && !isDeclaredInSource(refSymbol(base), source)) return
+                && !isDeclaredInSource(refSymbol(base), source)
+                && !n.arguments.some(a => ts.isSpreadElement(a))
+                && (m === 'createRange' ? n.arguments.length === 0 : n.arguments.length <= 2)) return
             if (m === 'test' && base && ts.isRegularExpressionLiteral(base) && n.arguments.length === 1) return
             if (m === 'matchMedia' && base && ts.isIdentifier(base) && base.text === 'window'
                 && !isDeclaredInSource(refSymbol(base), source)) return
@@ -2346,6 +2356,47 @@ function panelArming(filename, text) {
   const fileNetworkBodyParams = computeFileNetworkBodyParams(source, fileNetworkFns, symbolAt, refSymbol, fileAssigned)
   const fileReasonPayloadFns = findFileReasonPayloadFns(source, symbolAt, refSymbol, fileAssigned)
   const hookTupleSyms = findHookTupleSyms(source, symbolAt, refSymbol)
+  // Track every top-level symbol whose subtree mentions `useRef`/`React.useRef`
+  // (directly or transitively, including helpers like `useStickyRef`, aliased
+  // `const mk = useRef`, `{ mk: useRef }`, `useRef.bind(null)`) so audited
+  // components refuse ANY non-direct `useRef` usage (`R11 P0-3`).
+  const fileUseRefHolders = new Set()
+  {
+    const topDecls = []
+    for (const stmt of source.statements) {
+      if (ts.isFunctionDeclaration(stmt) && stmt.name && stmt.body) {
+        const s = symbolAt(stmt.name)
+        if (s) topDecls.push({ sym: s, node: stmt.body })
+      } else if (ts.isClassDeclaration(stmt) && stmt.name) {
+        const s = symbolAt(stmt.name)
+        if (s) topDecls.push({ sym: s, node: stmt })
+      } else if (ts.isVariableStatement(stmt)) {
+        for (const decl of stmt.declarationList.declarations) {
+          if (!decl.initializer) continue
+          const bound = new Set()
+          collectBindingSymbols(decl.name, bound, symbolAt)
+          for (const s of bound) topDecls.push({ sym: s, node: decl.initializer })
+        }
+      }
+    }
+    let urChanged = true
+    for (let iter = 0; iter < 32 && urChanged; iter++) {
+      urChanged = false
+      for (const { sym, node: dNode } of topDecls) {
+        if (fileUseRefHolders.has(sym)) continue
+        let mentionsUseRef = false
+        visitValue(dNode, sub => {
+          if (mentionsUseRef) return false
+          if (isReactImport(sub, symbolAt, 'useRef')) { mentionsUseRef = true; return false }
+          if (ts.isIdentifier(sub) && isValueReadIdentifier(sub) && fileUseRefHolders.has(refSymbol(sub))) {
+            mentionsUseRef = true; return false
+          }
+        }, false)
+        if (mentionsUseRef) { fileUseRefHolders.add(sym); urChanged = true }
+      }
+    }
+  }
+
   // Collect file-local `const Ctx = createContext(...)` bindings whose default
   // value contains no network sinks so `<Ctx.Provider>` + `useContext(Ctx)`
   // (e.g. `Holds.tsx::HoldActionSafety`) can be verified while external/unknown
@@ -2547,6 +2598,31 @@ function panelArming(filename, text) {
     return { entries, hasOpaqueMember }
   }
 
+  function collectContextReaderMention(root, state) {
+    let found = false
+    const ctxs = new Set()
+    visitValue(root, n => {
+      if (isContextReadHookCallee(n)) { found = true; return }
+      if (ts.isIdentifier(n) && isValueReadIdentifier(n)) {
+        const s = refSymbol(n)
+        if (!s) return
+        if (state.reactCtxFns.has(s)) { found = true; return }
+        const hInfo = state.hookToCtxs.get(s)
+        if (hInfo) {
+          found = true
+          for (const x of hInfo.ctxs) ctxs.add(x)
+          return
+        }
+        const cInfo = state.hookContainers.get(s)
+        if (cInfo) {
+          found = true
+          for (const x of cInfo.allCtxs) ctxs.add(x)
+        }
+      }
+    }, false)
+    return found ? { ctxs } : null
+  }
+
   function readContextsForCall(callNode, state) {
     if (!callNode || !ts.isCallExpression(callNode)) return null
     const c = unwrapExpr(callNode.expression)
@@ -2627,13 +2703,83 @@ function panelArming(filename, text) {
         }
       }
     }
+    // Class-level allowlist fallback (`R11 P0-2`): ANY call expression whose
+    // callee subtree references a context-reading hook/container (`(0, useContext)(Ctx)`,
+    // `(true ? useSafety : useSafety)()`, `useSafety.bind(null)()`, etc.) fails
+    // closed as an opaque context read.
+    const fallback = collectContextReaderMention(callNode.expression, state)
+    if (fallback) {
+      return { ctxs: [...fallback.ctxs], opaque: true, directPassThrough: false }
+    }
     return null
+  }
+
+  function collectUnallowlistedContextReaderReads(bodyNode, state) {
+    // Class-level value-read allowlist for context-reading symbols (`R11 P0-2`):
+    // any read of `useContext`, `use`, `reactCtxFns`, `hookToCtxs`, or
+    // `hookContainers` that is NOT (i) a direct `CallExpression` callee,
+    // (ii) a direct member access on a tracked hook container immediately called
+    // or bound to a simple alias, or (iii) a direct alias/container-entry RHS
+    // fails closed (closing `[DraftCtx].map(useContext)[0]`, `[null].map(useSafety)[0]`,
+    // `useSafety.bind(null)`, `run(useSafety)`, ternary/comma, etc.).
+    const bad = []
+    visitValue(bodyNode, n => {
+      const isDirectHook = isContextReadHookCallee(n)
+      let isContainerId = false
+      let isTrackedId = false
+      if (!isDirectHook && ts.isIdentifier(n) && isValueReadIdentifier(n)) {
+        const s = refSymbol(n)
+        if (s) {
+          isContainerId = state.hookContainers.has(s)
+          isTrackedId = isContainerId || state.reactCtxFns.has(s) || state.hookToCtxs.has(s)
+        }
+      }
+      if (!isDirectHook && !isTrackedId) return
+      let cur = n
+      while (cur.parent && ts.isParenthesizedExpression(cur.parent)) cur = cur.parent
+      const par = cur.parent
+      if (!par) { bad.push(n); return }
+      if (ts.isCallExpression(par) && par.expression === cur) return
+      if (isContainerId && (ts.isPropertyAccessExpression(par) || ts.isElementAccessExpression(par))
+          && par.expression === cur) {
+        let up = par
+        while (up.parent && ts.isParenthesizedExpression(up.parent)) up = up.parent
+        const upPar = up.parent
+        if (upPar && ts.isCallExpression(upPar) && upPar.expression === up) return
+        if (upPar && ts.isVariableDeclaration(upPar) && upPar.initializer === up && ts.isIdentifier(upPar.name)) return
+      }
+      if (ts.isVariableDeclaration(par) && par.initializer === cur
+          && (ts.isIdentifier(par.name) || ts.isObjectBindingPattern(par.name))) {
+        return
+      }
+      if ((ts.isPropertyAssignment(par) && par.initializer === cur)
+          || (ts.isShorthandPropertyAssignment(par) && par.name === cur)) {
+        const obj = par.parent
+        if (obj && ts.isObjectLiteralExpression(obj)) {
+          let up = obj
+          while (up.parent && ts.isParenthesizedExpression(up.parent)) up = up.parent
+          if (up.parent && ts.isVariableDeclaration(up.parent) && up.parent.initializer === up
+              && ts.isIdentifier(up.parent.name)) {
+            return
+          }
+          if (up.parent && (ts.isPropertyAccessExpression(up.parent) || ts.isElementAccessExpression(up.parent))
+              && up.parent.expression === up) {
+            return
+          }
+        }
+      }
+      bad.push(n)
+    }, false)
+    return bad
   }
 
   function analyzeContextHookFn(fn, state) {
     if (!fn || !fn.body) return null
     const foundCtxs = new Set()
     let opaque = false
+    if (collectUnallowlistedContextReaderReads(fn.body, state).length > 0) {
+      opaque = true
+    }
     visitValue(fn.body, sub => {
       if (ts.isCallExpression(sub)) {
         const res = readContextsForCall(sub, state)
@@ -2737,7 +2883,7 @@ function panelArming(filename, text) {
             } else {
               aliasVarDecls.push({ decl, sym, init })
             }
-          } else if (ts.isObjectBindingPattern(decl.name)) {
+          } else if (ts.isObjectBindingPattern(decl.name) || ts.isArrayBindingPattern(decl.name)) {
             aliasVarDecls.push({ decl, sym: null, init })
           }
         }
@@ -2754,27 +2900,49 @@ function panelArming(filename, text) {
           } else {
             aliasVarDecls.push({ decl: n, sym, init })
           }
-        } else if (ts.isObjectBindingPattern(n.name)) {
+        } else if (ts.isObjectBindingPattern(n.name) || ts.isArrayBindingPattern(n.name)) {
           aliasVarDecls.push({ decl: n, sym: null, init })
         }
       }
     })
 
+    function isDirectContextValueInit(expr) {
+      expr = unwrapExpr(expr)
+      if (!expr) return false
+      if (ts.isBinaryExpression(expr)
+          && (expr.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken
+              || expr.operatorToken.kind === ts.SyntaxKind.BarBarToken)) {
+        return isDirectContextValueInit(expr.left)
+      }
+      if (ts.isCallExpression(expr) && !expr.questionDotToken) {
+        const res = readContextsForCall(expr, state)
+        return Boolean(res && !res.opaque && res.directPassThrough)
+      }
+      return false
+    }
+
     let changed = true
     for (let iter = 0; iter < 32 && changed; iter++) {
       changed = false
-      // 1. Propagate aliases (context aliases, React hook aliases, hook aliases, container aliases, destructuring).
+      // 1. Propagate aliases (context aliases, React hook aliases, hook aliases,
+      //    container aliases, destructuring, and class-level opaque fallback).
       for (const { decl, sym, init } of aliasVarDecls) {
+        let handled = false
         if (sym) {
           if (ts.isIdentifier(init)) {
             const srcSym = refSymbol(init)
             const root = state.ctxAliases.get(srcSym)
-            if (root && !state.ctxAliases.has(sym)) { state.ctxAliases.set(sym, root); changed = true }
-            if (state.reactCtxFns.has(srcSym) && !state.reactCtxFns.has(sym)) {
-              state.reactCtxFns.add(sym); changed = true
+            if (root) {
+              handled = true
+              if (!state.ctxAliases.has(sym)) { state.ctxAliases.set(sym, root); changed = true }
+            }
+            if (state.reactCtxFns.has(srcSym)) {
+              handled = true
+              if (!state.reactCtxFns.has(sym)) { state.reactCtxFns.add(sym); changed = true }
             }
             const hInfo = state.hookToCtxs.get(srcSym)
             if (hInfo) {
+              handled = true
               const prev = state.hookToCtxs.get(sym)
               if (!prev || prev.ctxs.size !== hInfo.ctxs.size
                   || prev.opaque !== hInfo.opaque || prev.directPassThrough !== hInfo.directPassThrough) {
@@ -2784,6 +2952,7 @@ function panelArming(filename, text) {
             }
             const cInfo = state.hookContainers.get(srcSym)
             if (cInfo) {
+              handled = true
               const prev = state.hookContainers.get(sym)
               if (!prev || prev.props.size !== cInfo.props.size
                   || prev.allCtxs.size !== cInfo.allCtxs.size || prev.opaque !== cInfo.opaque) {
@@ -2791,38 +2960,43 @@ function panelArming(filename, text) {
                 changed = true
               }
             }
-          } else if (isContextReadHookCallee(init) && !state.reactCtxFns.has(sym)) {
-            state.reactCtxFns.add(sym); changed = true
+          } else if (isContextReadHookCallee(init)) {
+            handled = true
+            if (!state.reactCtxFns.has(sym)) { state.reactCtxFns.add(sym); changed = true }
           } else if (ts.isPropertyAccessExpression(init) || ts.isElementAccessExpression(init)) {
             const base = unwrapExpr(init.expression)
             const propName = ts.isPropertyAccessExpression(init) ? init.name.text : literalStringValue(init.argumentExpression)
             if (base && ts.isObjectLiteralExpression(base)) {
-        const { entries, hasOpaqueMember } = extractContextContainerEntries(base)
-        const allCtxs = new Set()
-        let opaque = false
-        let matched = null
-        for (const entry of entries) {
-          let info = null
-          if (entry.fn) info = analyzeContextHookFn(entry.fn, state)
-          else if (entry.expr && (ts.isArrowFunction(entry.expr) || ts.isFunctionExpression(entry.expr)) && entry.expr.body) {
-            info = analyzeContextHookFn(entry.expr, state)
-          } else if (entry.expr && ts.isIdentifier(entry.expr)) {
-            info = state.hookToCtxs.get(refSymbol(entry.expr)) ?? null
-          }
-          if (!info) continue
-          for (const x of info.ctxs) allCtxs.add(x)
-          if (info.opaque) opaque = true
-          if (entry.key !== null && entry.key === propName) matched = info
-          if (entry.key === null) opaque = true
-        }
-        if (allCtxs.size > 0 || opaque) {
-          if (matched && !opaque && !hasOpaqueMember && propName !== null) {
-            return { ctxs: [...matched.ctxs], opaque: matched.opaque, directPassThrough: matched.directPassThrough && notOptional }
-          }
-          return { ctxs: [...allCtxs], opaque: true, directPassThrough: false }
-        }
-      }
-      if (base && ts.isIdentifier(base)) {
+              const { entries, hasOpaqueMember } = extractContextContainerEntries(base)
+              const allCtxs = new Set()
+              let opaque = false
+              let matched = null
+              for (const entry of entries) {
+                let info = null
+                if (entry.fn) info = analyzeContextHookFn(entry.fn, state)
+                else if (entry.expr && (ts.isArrowFunction(entry.expr) || ts.isFunctionExpression(entry.expr)) && entry.expr.body) {
+                  info = analyzeContextHookFn(entry.expr, state)
+                } else if (entry.expr && ts.isIdentifier(entry.expr)) {
+                  info = state.hookToCtxs.get(refSymbol(entry.expr)) ?? null
+                }
+                if (!info) continue
+                for (const x of info.ctxs) allCtxs.add(x)
+                if (info.opaque) opaque = true
+                if (entry.key !== null && entry.key === propName) matched = info
+                if (entry.key === null) opaque = true
+              }
+              if (allCtxs.size > 0 || opaque) {
+                handled = true
+                const target = (matched && !opaque && !hasOpaqueMember && propName !== null)
+                  ? { ctxs: new Set(matched.ctxs), opaque: matched.opaque, directPassThrough: matched.directPassThrough }
+                  : { ctxs: allCtxs, opaque: true, directPassThrough: false }
+                const prev = state.hookToCtxs.get(sym)
+                if (!prev || prev.ctxs.size !== target.ctxs.size
+                    || prev.opaque !== target.opaque || prev.directPassThrough !== target.directPassThrough) {
+                  state.hookToCtxs.set(sym, target); changed = true
+                }
+              }
+            } else if (base && ts.isIdentifier(base)) {
               const cInfo = state.hookContainers.get(refSymbol(base))
               if (cInfo) {
                 const entry = propName !== null ? cInfo.props.get(propName) : null
@@ -2830,6 +3004,7 @@ function panelArming(filename, text) {
                   ? { ctxs: new Set(cInfo.allCtxs), opaque: true, directPassThrough: false }
                   : null)
                 if (target) {
+                  handled = true
                   const prev = state.hookToCtxs.get(sym)
                   if (!prev || prev.ctxs.size !== target.ctxs.size
                       || prev.opaque !== target.opaque || prev.directPassThrough !== target.directPassThrough) {
@@ -2842,6 +3017,7 @@ function panelArming(filename, text) {
         } else if (ts.isObjectBindingPattern(decl.name) && ts.isIdentifier(init)) {
           const cInfo = state.hookContainers.get(refSymbol(init))
           if (cInfo) {
+            handled = true
             for (const el of decl.name.elements) {
               if (!ts.isIdentifier(el.name)) continue
               const bSym = symbolAt(el.name)
@@ -2858,6 +3034,26 @@ function panelArming(filename, text) {
                     || prev.opaque !== target.opaque || prev.directPassThrough !== target.directPassThrough) {
                   state.hookToCtxs.set(bSym, target); changed = true
                 }
+              }
+            }
+          }
+        }
+        // Class-level opaque propagation (`R11 P0-2b`): any non-direct binding
+        // whose initializer mentions a context-reading symbol (`const b =
+        // useSafety.bind(null)`, `const [arrSafety] = [useSafety]`, ternaries,
+        // commas, etc.) — other than a clean direct context value read — taints
+        // all bound symbols as opaque context hooks.
+        if (!handled && !isDirectContextValueInit(init)) {
+          const mention = collectContextReaderMention(init, state)
+          if (mention) {
+            const bound = new Set()
+            collectBindingSymbols(decl.name, bound, symbolAt)
+            for (const bSym of bound) {
+              const prev = state.hookToCtxs.get(bSym)
+              const target = { ctxs: new Set(mention.ctxs), opaque: true, directPassThrough: false }
+              if (!prev || prev.ctxs.size !== target.ctxs.size
+                  || prev.opaque !== target.opaque || prev.directPassThrough !== target.directPassThrough) {
+                state.hookToCtxs.set(bSym, target); changed = true
               }
             }
           }
@@ -3552,11 +3748,48 @@ function panelArming(filename, text) {
         if (isConstStmt) topLevelDeclSet.add(decl)
       }
     }
+    // Class-level `useRef` allowlist (`R11 P0-3a`): every value-read of
+    // `useRef` / `React.useRef` inside an audited component MUST be the direct
+    // non-optional callee of a top-level `const ref = useRef(...)` statement in
+    // `bodyStatements`, and no module-scope helper wrapping `useRef`
+    // (`fileUseRefHolders`, e.g. `useStickyRef`, `{ mk: useRef }`, `useRef.bind`)
+    // may be referenced as a value inside an audited component.
+    const unreadableUseRefNodes = []
+    function isDirectTopLevelUseRefCallee(refNode) {
+      let cur = refNode
+      while (cur.parent && ts.isParenthesizedExpression(cur.parent)) cur = cur.parent
+      const call = cur.parent
+      if (!call || !ts.isCallExpression(call) || call.expression !== cur || call.questionDotToken) return false
+      let anc = call
+      while (anc.parent && (ts.isParenthesizedExpression(anc.parent)
+          || ts.isAsExpression(anc.parent) || ts.isNonNullExpression(anc.parent)
+          || ts.isSatisfiesExpression(anc.parent) || ts.isTypeAssertionExpression(anc.parent))) {
+        anc = anc.parent
+      }
+      const decl = anc.parent
+      return Boolean(decl && ts.isVariableDeclaration(decl) && decl.initializer === anc
+        && ts.isIdentifier(decl.name) && topLevelDeclSet.has(decl))
+    }
+    visitValue(node.body, n => {
+      if (isReactImport(n, symbolAt, 'useRef')) {
+        if (!isDirectTopLevelUseRefCallee(n)) unreadableUseRefNodes.push(n)
+        return
+      }
+      if (ts.isIdentifier(n) && isValueReadIdentifier(n)) {
+        const s = refSymbol(n)
+        if (s && fileUseRefHolders.has(s)) {
+          const par = n.parent
+          const isJsxTag = Boolean(par
+            && (ts.isJsxOpeningElement(par) || ts.isJsxSelfClosingElement(par) || ts.isJsxClosingElement(par))
+            && par.tagName === n)
+          if (!isJsxTag) unreadableUseRefNodes.push(n)
+        }
+      }
+    }, false)
+
     // Audit EVERY `useRef(...)` call across `node.body` — direct `const`/`let`
     // bindings, destructured bindings (`const { current: box } = useRef(...)`),
-    // aliased `const mkRef = useRef`, AND non-direct-var calls (`const box =
-    // useRef({ fn: null }).current`, `const pinned = useRef(readmit).current`,
-    // `{ fn: useRef(readmit) }`, `[P1-3]`).
+    // aliased `const mkRef = useRef`, AND non-direct-var calls (`[P1-3]`).
     const useRefAliases = new Set()
     let refAliasChanged = true
     while (refAliasChanged) {
@@ -4243,38 +4476,56 @@ function panelArming(filename, text) {
     const handledFieldDestrInits = new Set()
 
     function isUnmutatedLocalObjSym(objSym) {
+      // Strict read-usage allowlist (`R11 P0-4`): return `true` ONLY when every
+      // value-read of `objSym` in `node.body` is (i) JSX `value={objSym}` on a
+      // file-local context provider, (ii) a plain read-only property/literal-key
+      // access `objSym.k` / `objSym['k']` (never assigned, deleted, or `++`/`--`),
+      // or (iii) top-level `const { ... } = objSym` destructuring.
       if (!objSym || assigned.has(objSym) || fileAssigned.has(objSym)) return false
-      const directAliases = new Set([objSym])
-      let dChanged = true
-      while (dChanged) {
-        dChanged = false
-        visitValue(node.body, d => {
-          if (ts.isVariableDeclaration(d) && ts.isIdentifier(d.name) && d.initializer) {
-            const u = unwrapExpr(d.initializer)
-            if (u && ts.isIdentifier(u) && directAliases.has(refSymbol(u))) {
-              const ds = symbolAt(d.name)
-              if (ds && !directAliases.has(ds)) { directAliases.add(ds); dChanged = true }
-            }
-          }
-        }, false)
-      }
-      const matchesObj = s => Boolean(s && (directAliases.has(s) || containerAliasToRoots.get(s)?.has(objSym)))
-      let mutated = false
+      let allAllowed = true
       visitValue(node.body, sub => {
-        if (mutated) return false
-        if (ts.isBinaryExpression(sub) && isAssignmentOperator(sub.operatorToken.kind)) {
-          if (matchesObj(receiverRootSymbol(sub.left, refSymbol))) { mutated = true; return false }
-        } else if (ts.isCallExpression(sub)) {
-          for (const arg of sub.arguments) {
-            const uArg = unwrapExpr(ts.isSpreadElement(arg) ? arg.expression : arg)
-            if (uArg && ts.isIdentifier(uArg) && directAliases.has(refSymbol(uArg))) {
-              mutated = true; return false
-            }
-          }
-          if (mutatorTargets(sub, () => true).some(matchesObj)) { mutated = true; return false }
+        if (!allAllowed) return false
+        if (!ts.isIdentifier(sub) || !isValueReadIdentifier(sub) || refSymbol(sub) !== objSym) return
+        let cur = sub
+        while (cur.parent && (ts.isParenthesizedExpression(cur.parent)
+            || ts.isAsExpression(cur.parent) || ts.isNonNullExpression(cur.parent)
+            || ts.isSatisfiesExpression(cur.parent) || ts.isTypeAssertionExpression(cur.parent))) {
+          cur = cur.parent
         }
+        const par = cur.parent
+        if (!par) { allAllowed = false; return false }
+        if (ts.isJsxExpression(par) && par.expression === cur
+            && par.parent && ts.isJsxAttribute(par.parent) && par.parent.name.text === 'value'
+            && par.parent.parent && ts.isJsxAttributes(par.parent.parent)
+            && par.parent.parent.parent
+            && (ts.isJsxOpeningElement(par.parent.parent.parent)
+                || ts.isJsxSelfClosingElement(par.parent.parent.parent))
+            && localProviderContextSymbol(par.parent.parent.parent.tagName, localCtxState.ctxAliases)) {
+          return
+        }
+        if ((ts.isPropertyAccessExpression(par) && par.expression === cur)
+            || (ts.isElementAccessExpression(par) && par.expression === cur
+                && literalStringValue(par.argumentExpression) !== null)) {
+          if (isOnAssignmentLhs(par)) { allAllowed = false; return false }
+          let up = par
+          while (up.parent && ts.isParenthesizedExpression(up.parent)) up = up.parent
+          if (up.parent && (ts.isDeleteExpression(up.parent)
+              || ((ts.isPrefixUnaryExpression(up.parent) || ts.isPostfixUnaryExpression(up.parent))
+                  && (up.parent.operator === ts.SyntaxKind.PlusPlusToken
+                      || up.parent.operator === ts.SyntaxKind.MinusMinusToken)))) {
+            allAllowed = false; return false
+          }
+          return
+        }
+        if (ts.isVariableDeclaration(par) && par.initializer === cur
+            && ts.isObjectBindingPattern(par.name)
+            && topLevelDeclSet.has(par)) {
+          return
+        }
+        allAllowed = false
+        return false
       }, false)
-      return !mutated
+      return allAllowed
     }
 
     function isSafeContextFallback(expr, seen = new Set()) {
@@ -5122,9 +5373,50 @@ function panelArming(filename, text) {
       }
       return syncPairs
     }
+    function stmtMayExit(stmt) {
+      let exits = false
+      function scan(n) {
+        if (!n || exits || isTypeOnlyNode(n)) return
+        if (ts.isFunctionDeclaration(n) || ts.isFunctionExpression(n) || ts.isArrowFunction(n)
+            || ts.isClassDeclaration(n) || ts.isClassExpression(n)) return
+        if (ts.isReturnStatement(n) || ts.isThrowStatement(n)) { exits = true; return }
+        ts.forEachChild(n, scan)
+      }
+      scan(stmt)
+      return exits
+    }
+    function exprMentionsAnySym(root, pred) {
+      let hit = false
+      visitValue(root, sub => {
+        if (hit) return false
+        if (ts.isIdentifier(sub) && isValueReadIdentifier(sub) && pred(refSymbol(sub))) {
+          hit = true; return false
+        }
+      }, false)
+      return hit
+    }
+
+    for (const badRef of unreadableUseRefNodes) {
+      results.push({
+        label: `${prefix}unreadable useRef usage '${badRef.getText().slice(0, 40)}'`,
+        staticGates: [['atom', '<unreadable useRef usage>', null]],
+        twoStep: null,
+      })
+    }
+    if (ctx.reasonContextFields && ctx.reasonContextFields.size > 0) {
+      for (const badCtx of collectUnallowlistedContextReaderReads(node.body, localCtxState)) {
+        results.push({
+          label: `${prefix}unreadable context reader usage '${badCtx.getText().slice(0, 40)}'`,
+          staticGates: [['atom', '<unreadable context reader usage>', null]],
+          twoStep: null,
+        })
+      }
+    }
+
     const pureRefSyncLayoutEffectCalls = new Set()
     const layoutEffectSyncsByRef = new Map()
     for (const stmt of bodyStatements) {
+      if (stmtMayExit(stmt)) break
       if (!ts.isExpressionStatement(stmt)) continue
       const call = unwrapExpr(stmt.expression)
       const pairs = extractPureRefSyncLayoutEffect(call)
@@ -5159,7 +5451,7 @@ function panelArming(filename, text) {
             if (mutatedWithCommitOrReason) return false
             if (ts.isBinaryExpression(cur) && isAssignmentOperator(cur.operatorToken.kind)) {
               const lhs = unwrapExpr(cur.left)
-              if (!lhs || !matchesBound(receiverRootSymbol(lhs, refSymbol))) return
+              if (!lhs || !exprMentionsAnySym(lhs, matchesBound)) return
               if (isTimerScheduleCall(cur.right, refSymbol)) return
               if (nodeCanCommit(cur.right, true) || nodeReadsReason(cur.right, true)) {
                 mutatedWithCommitOrReason = true; return false
@@ -5190,13 +5482,11 @@ function panelArming(filename, text) {
         if (ts.isBinaryExpression(cur) && isAssignmentOperator(cur.operatorToken.kind)) {
           const lhs = unwrapExpr(cur.left)
           if (!lhs) return
-          const lhsRoot = receiverRootSymbol(lhs, refSymbol)
-          if (!symMatchesRef(lhsRoot)) return
-          if (isTimerScheduleCall(cur.right, refSymbol)) return
-          const isDirectCurrent = lhsRoot === refSym
-            && ts.isPropertyAccessExpression(lhs) && lhs.name.text === 'current'
+          const isDirectCurrent = ts.isPropertyAccessExpression(lhs) && lhs.name.text === 'current'
             && ts.isIdentifier(unwrapExpr(lhs.expression))
             && refSymbol(unwrapExpr(lhs.expression)) === refSym
+          if (!isDirectCurrent && !exprMentionsAnySym(lhs, symMatchesRef)) return
+          if (isTimerScheduleCall(cur.right, refSymbol)) return
           if (isDirectCurrent) {
             nonTimerWrites.push(cur)
           } else if (nodeCanCommit(cur.right, true) || nodeReadsReason(cur.right, true)) {
@@ -5230,6 +5520,7 @@ function panelArming(filename, text) {
       const topLevelSyncs = []
       if (isStableConst) {
         for (const stmt of bodyStatements) {
+          if (stmtMayExit(stmt)) break
           if (!ts.isExpressionStatement(stmt)) continue
           const expr = unwrapExpr(stmt.expression)
           if (expr && ts.isBinaryExpression(expr) && expr.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
@@ -6052,6 +6343,9 @@ function panelArming(filename, text) {
             seen.add(comp)
             let reads = false
             const compCtxState = collectLocalContextState(comp.node.body)
+            if (collectUnallowlistedContextReaderReads(comp.node.body, compCtxState).length > 0) {
+              return true
+            }
             visitValue(comp.node.body, sub => {
               if (reads) return false
               const ctxRead = readContextsForCall(sub, compCtxState)
@@ -6147,6 +6441,32 @@ function panelArming(filename, text) {
           }
         }
 
+        // Class-level context-reader prop propagation (`R11 P0-2b`): passing
+        // any context-reading hook/container as a prop/spread/child inside a
+        // reason-carrying provider (`<Spy readCtx={useSafety} />`) taints that
+        // prop and forces opaque `*` context taint into the child.
+        let passesContextReaderProp = false
+        if (childReasonContextFields.size > 0) {
+          for (const attr of item.allAttrs) {
+            if (attr.expr && collectContextReaderMention(attr.expr, localCtxState)) {
+              reasonTaintedPropNames.add(attr.name)
+              passesContextReaderProp = true
+            }
+          }
+          if (item.childExprs.some(c => Boolean(collectContextReaderMention(c, localCtxState)))) {
+            reasonTaintedPropNames.add('children')
+            passesContextReaderProp = true
+          }
+          if (item.spreads.some(s => Boolean(collectContextReaderMention(s, localCtxState)))) {
+            passesContextReaderProp = true
+          }
+          if (passesContextReaderProp) {
+            for (const k of [...childReasonContextFields.keys()]) {
+              childReasonContextFields.set(k, '*')
+            }
+          }
+        }
+
         const childSym = ts.isIdentifier(item.tag) ? symbolAt(item.tag) : undefined
         const tagRootSym = tagRootSymbol(item.tag, refSymbol)
         const child = childSym && childComponents.get(childSym)
@@ -6154,10 +6474,11 @@ function panelArming(filename, text) {
           ? hasDirectNetworkSinkIn(child)
           : Boolean(tagRootSym && (fileNetworkFns.has(tagRootSym) || isUntrustedImportSymbol(tagRootSym)))
         const childReadsReasonCtx = Boolean(
-          child && childReasonContextFields.size > 0 && compReadsAnyCtx(child, childReasonContextFields))
+          child && childReasonContextFields.size > 0
+          && (passesContextReaderProp || compReadsAnyCtx(child, childReasonContextFields)))
 
         const carriesCommit = committingPropNames.size > 0 || hasCommittingSpread || childCommitsSelf
-        const carriesReason = reasonTaintedPropNames.size > 0 || hasReasonSpread || childReadsReasonCtx
+        const carriesReason = reasonTaintedPropNames.size > 0 || hasReasonSpread || childReadsReasonCtx || passesContextReaderProp
 
         if (child && carriesReason && compProvidedContexts.get(child)?.size > 0) {
           auditDescendantsOfReasonProvider(item)
@@ -10055,6 +10376,348 @@ class ConsoleGateParser(unittest.TestCase):
                      q_btn_end
                      + "        <OuterCtx.Provider value={{ draftKey: reason }}><ReProvider><DeepLeak send={(r) => { void r }} /></ReProvider></OuterCtx.Provider>\n"),
                 )
+
+    def test_r12_class_level_allowlists_for_context_useref_obj_and_dom_helpers(self):
+        """R12 class-level allowlists closing R11 P0-1..P0-5:
+        - [R11 P0-1] inline object-literal property extract `const fn = ({ useSafety }).useSafety`
+          must not throw `ReferenceError: notOptional is not defined` or corrupt hook tracking;
+        - [R11 P0-2] context-read symbol allowlist catches sequence/comma `(0, useContext)(Ctx)`,
+          ternary `(true ? useSafety : useSafety)()`, `.bind(null)`, array destructuring
+          `const [arrSafety] = [useSafety]`, `[useSafety][0]()`, `const { useContext: uc } = React`,
+          and passing a context hook as a JSX prop `<Spy readCtx={useSafety} />`;
+        - [R11 P0-3] file-wide `useRef` allowlist catches module-scope `useStickyRef`, IIFEs
+          `(() => useRef(...).current)()`, `.bind`, ternaries, commas, `{ mk: useRef }`;
+          LHS write scan catches `({ r: boxRef }).r.current.fn = readmit` and
+          `(true ? fnRef : fnRef).current = readmit`; unconditional `topLevelSyncs` refuses
+          any sync after an early `if (...) return` / `throw`;
+        - [R11 P0-4] `isUnmutatedLocalObjSym` strict read allowlist catches wrapped mutations
+          `({ s: safetyValue }).s.hasRefusal = ...` and `[safetyValue][0].hasRefusal = ...`;
+        - [R11 P0-5] `findSafeDomReadHelpers` tracks `TreeWalker`/`Range` DOM return props
+          (`currentNode`, `root`, `startContainer`, `endContainer`, `commonAncestorContainer`)
+          and methods (`createRange`, `createTreeWalker`, `nextNode`, `previousNode`, etc.),
+          forbids method/accessor definitions, and caps `createTreeWalker` at <= 2 args."""
+        q_import = "import { useCallback, useEffect, useRef, useState } from 'react'\n"
+        q_act_decl = "function ReadmitAct(\n"
+        q_start = (
+            "  function start() {\n"
+            "    if (!ready || timer.current !== null) return\n"
+            "    setHolding(true)\n"
+            "    timer.current = setTimeout(commit, HOLD_MS)\n"
+            "  }\n"
+        )
+        q_btn_end = '          <span className="holdring" data-safety-motion aria-hidden="true" />\n        </button>\n'
+
+        # [R11 P0-1] Inline object-literal property extraction: must refuse cleanly (NOT ReferenceError).
+        p0_1_cases = {
+            "C1a: const fn = ({ useSafety }).useSafety refuses cleanly without ReferenceError": (
+                (q_import, "import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'\n"),
+                (q_act_decl,
+                 "const DraftCtx = createContext<{ draftKey: string }>({ draftKey: '' })\n"
+                 "function InlineExtractLeak({ send }: { send: (r: string) => void }) {\n"
+                 "  const fn = ({ useSafety: () => useContext(DraftCtx) }).useSafety\n"
+                 "  const { draftKey } = fn()\n"
+                 "  return <button type=\"button\" onClick={() => send(draftKey)}>Go</button>\n"
+                 "}\n\n" + q_act_decl),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <DraftCtx.Provider value={{ draftKey: reason }}><InlineExtractLeak send={(r) => { void r }} /></DraftCtx.Provider>\n"),
+            ),
+            "C1b: const fn = ({ useSafety })['useSafety'] does not corrupt subsequent hooks": (
+                (q_import, "import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'\n"),
+                (q_act_decl,
+                 "const DraftCtx = createContext<{ draftKey: string }>({ draftKey: '' })\n"
+                 "function useSafety() { return useContext(DraftCtx) }\n"
+                 "function InlineBracketLeak({ send }: { send: (r: string) => void }) {\n"
+                 "  const _noop = ({ other: () => useContext(DraftCtx) })['other']\n"
+                 "  const fn = useSafety\n"
+                 "  void _noop\n"
+                 "  const { draftKey } = fn()\n"
+                 "  return <button type=\"button\" onClick={() => send(draftKey)}>Go</button>\n"
+                 "}\n\n" + q_act_decl),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <DraftCtx.Provider value={{ draftKey: reason }}><InlineBracketLeak send={(r) => { void r }} /></DraftCtx.Provider>\n"),
+            ),
+        }
+        for name, edits in p0_1_cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)) as ctx:
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+                self.assertNotIn("notOptional", str(ctx.exception))
+
+        # [R11 P0-2] Context-read symbol allowlist.
+        p0_2_cases = {
+            "C2a2: sequence comma call (0, useContext)(DraftCtx) refused": (
+                (q_import, "import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'\n"),
+                (q_act_decl,
+                 "const DraftCtx = createContext<{ draftKey: string }>({ draftKey: '' })\n"
+                 "function CommaCtxLeak({ send }: { send: (r: string) => void }) {\n"
+                 "  const { draftKey } = (0, useContext)(DraftCtx)\n"
+                 "  return <button type=\"button\" onClick={() => send(draftKey)}>Go</button>\n"
+                 "}\n\n" + q_act_decl),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <DraftCtx.Provider value={{ draftKey: reason }}><CommaCtxLeak send={(r) => { void r }} /></DraftCtx.Provider>\n"),
+            ),
+            "C2b: ternary call (true ? useSafety : useSafety)() refused": (
+                (q_import, "import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'\n"),
+                (q_act_decl,
+                 "const DraftCtx = createContext<{ draftKey: string }>({ draftKey: '' })\n"
+                 "function useSafety() { return useContext(DraftCtx) }\n"
+                 "function TernaryCtxLeak({ send }: { send: (r: string) => void }) {\n"
+                 "  const { draftKey } = (true ? useSafety : useSafety)()\n"
+                 "  return <button type=\"button\" onClick={() => send(draftKey)}>Go</button>\n"
+                 "}\n\n" + q_act_decl),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <DraftCtx.Provider value={{ draftKey: reason }}><TernaryCtxLeak send={(r) => { void r }} /></DraftCtx.Provider>\n"),
+            ),
+            "C2c: useSafety.bind(null) refused": (
+                (q_import, "import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'\n"),
+                (q_act_decl,
+                 "const DraftCtx = createContext<{ draftKey: string }>({ draftKey: '' })\n"
+                 "function useSafety() { return useContext(DraftCtx) }\n"
+                 "function BindCtxLeak({ send }: { send: (r: string) => void }) {\n"
+                 "  const b = useSafety.bind(null)\n"
+                 "  const { draftKey } = b()\n"
+                 "  return <button type=\"button\" onClick={() => send(draftKey)}>Go</button>\n"
+                 "}\n\n" + q_act_decl),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <DraftCtx.Provider value={{ draftKey: reason }}><BindCtxLeak send={(r) => { void r }} /></DraftCtx.Provider>\n"),
+            ),
+            "C2d: array destructuring const [arrSafety] = [useSafety] refused": (
+                (q_import, "import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'\n"),
+                (q_act_decl,
+                 "const DraftCtx = createContext<{ draftKey: string }>({ draftKey: '' })\n"
+                 "function useSafety() { return useContext(DraftCtx) }\n"
+                 "function ArrCtxLeak({ send }: { send: (r: string) => void }) {\n"
+                 "  const [arrSafety] = [useSafety]\n"
+                 "  const { draftKey } = arrSafety()\n"
+                 "  return <button type=\"button\" onClick={() => send(draftKey)}>Go</button>\n"
+                 "}\n\n" + q_act_decl),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <DraftCtx.Provider value={{ draftKey: reason }}><ArrCtxLeak send={(r) => { void r }} /></DraftCtx.Provider>\n"),
+            ),
+            "C2e: context hook passed as JSX prop <Spy readCtx={useSafety} /> refused": (
+                (q_import, "import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'\n"),
+                (q_act_decl,
+                 "const DraftCtx = createContext<{ draftKey: string }>({ draftKey: '' })\n"
+                 "function useSafety() { return useContext(DraftCtx) }\n"
+                 "function Spy({ readCtx, send }: { readCtx: () => { draftKey: string }; send: (r: string) => void }) {\n"
+                 "  const { draftKey } = readCtx()\n"
+                 "  return <button type=\"button\" onClick={() => send(draftKey)}>Go</button>\n"
+                 "}\n\n" + q_act_decl),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <DraftCtx.Provider value={{ draftKey: reason }}><Spy readCtx={useSafety} send={(r) => { void r }} /></DraftCtx.Provider>\n"),
+            ),
+            "C2f: destructured React namespace const { useContext: uc } = React refused": (
+                (q_import, "import * as React from 'react'\nimport { createContext, useCallback, useEffect, useRef, useState } from 'react'\n"),
+                (q_act_decl,
+                 "const DraftCtx = createContext<{ draftKey: string }>({ draftKey: '' })\n"
+                 "function NsDestrLeak({ send }: { send: (r: string) => void }) {\n"
+                 "  const { useContext: uc } = React\n"
+                 "  const { draftKey } = uc(DraftCtx)\n"
+                 "  return <button type=\"button\" onClick={() => send(draftKey)}>Go</button>\n"
+                 "}\n\n" + q_act_decl),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <DraftCtx.Provider value={{ draftKey: reason }}><NsDestrLeak send={(r) => { void r }} /></DraftCtx.Provider>\n"),
+            ),
+            "C2g: inline [useSafety][0]() refused": (
+                (q_import, "import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'\n"),
+                (q_act_decl,
+                 "const DraftCtx = createContext<{ draftKey: string }>({ draftKey: '' })\n"
+                 "function useSafety() { return useContext(DraftCtx) }\n"
+                 "function InlineArrCtxLeak({ send }: { send: (r: string) => void }) {\n"
+                 "  const { draftKey } = [useSafety][0]()\n"
+                 "  return <button type=\"button\" onClick={() => send(draftKey)}>Go</button>\n"
+                 "}\n\n" + q_act_decl),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <DraftCtx.Provider value={{ draftKey: reason }}><InlineArrCtxLeak send={(r) => { void r }} /></DraftCtx.Provider>\n"),
+            ),
+            "C2h: higher-order [DraftCtx].map(useContext)[0] refused": (
+                (q_import, "import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'\n"),
+                (q_act_decl,
+                 "const DraftCtx = createContext<{ draftKey: string }>({ draftKey: '' })\n"
+                 "function MapCtxLeak({ send }: { send: (r: string) => void }) {\n"
+                 "  const { draftKey } = [DraftCtx].map(useContext)[0]\n"
+                 "  return <button type=\"button\" onClick={() => send(draftKey)}>Go</button>\n"
+                 "}\n\n" + q_act_decl),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <DraftCtx.Provider value={{ draftKey: reason }}><MapCtxLeak send={(r) => { void r }} /></DraftCtx.Provider>\n"),
+            ),
+            "C2i: higher-order [null].map(useSafety)[0] refused": (
+                (q_import, "import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'\n"),
+                (q_act_decl,
+                 "const DraftCtx = createContext<{ draftKey: string }>({ draftKey: '' })\n"
+                 "function useSafety() { return useContext(DraftCtx) }\n"
+                 "function MapHookLeak({ send }: { send: (r: string) => void }) {\n"
+                 "  const { draftKey } = [null].map(useSafety)[0]\n"
+                 "  return <button type=\"button\" onClick={() => send(draftKey)}>Go</button>\n"
+                 "}\n\n" + q_act_decl),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <DraftCtx.Provider value={{ draftKey: reason }}><MapHookLeak send={(r) => { void r }} /></DraftCtx.Provider>\n"),
+            ),
+        }
+        for name, edits in p0_2_cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+        # [R11 P0-3] useRef allowlist, LHS write scan, unconditional topLevelSyncs.
+        p0_3_cases = {
+            "C3a2: module-scope useStickyRef helper holding sticky { fn: null } refused": (
+                (q_act_decl,
+                 "function useStickyRef<T>(v: T) {\n"
+                 "  const r = useRef(v)\n"
+                 "  return r\n"
+                 "}\n\n" + q_act_decl),
+                (q_start,
+                 "  const box = useStickyRef<{ fn: (() => Promise<void>) | null }>({ fn: null }).current\n"
+                 "  if (!box.fn) box.fn = readmit\n" + q_start),
+                ("    await once(readmit)\n", "    await once(box.fn ?? readmit)\n"),
+            ),
+            "C3b: IIFE (() => useRef({ fn: null }).current)() refused": (
+                (q_start,
+                 "  const box = (() => useRef<{ fn: (() => Promise<void>) | null }>({ fn: null }).current)()\n"
+                 "  if (!box.fn) box.fn = readmit\n" + q_start),
+                ("    await once(readmit)\n", "    await once(box.fn ?? readmit)\n"),
+            ),
+            "C3c: useRef.bind(null) holding sticky { fn: null } refused": (
+                (q_start,
+                 "  const mk = useRef.bind(null)\n"
+                 "  const box = mk<{ fn: (() => Promise<void>) | null }>({ fn: null }).current\n"
+                 "  if (!box.fn) box.fn = readmit\n" + q_start),
+                ("    await once(readmit)\n", "    await once(box.fn ?? readmit)\n"),
+            ),
+            "C3d: ternary (true ? useRef : useRef)({ fn: null }) refused": (
+                (q_start,
+                 "  const r = (true ? useRef : useRef)<{ fn: (() => Promise<void>) | null }>({ fn: null })\n"
+                 "  if (!r.current.fn) r.current.fn = readmit\n" + q_start),
+                ("    await once(readmit)\n", "    await once(r.current.fn ?? readmit)\n"),
+            ),
+            "C3e: comma (0, useRef)({ fn: null }) refused": (
+                (q_start,
+                 "  const r = (0, useRef)<{ fn: (() => Promise<void>) | null }>({ fn: null })\n"
+                 "  if (!r.current.fn) r.current.fn = readmit\n" + q_start),
+                ("    await once(readmit)\n", "    await once(r.current.fn ?? readmit)\n"),
+            ),
+            "C3f: object literal { mk: useRef } holding sticky { fn: null } refused": (
+                (q_start,
+                 "  const bag = { mk: useRef }\n"
+                 "  const box = bag.mk<{ fn: (() => Promise<void>) | null }>({ fn: null }).current\n"
+                 "  if (!box.fn) box.fn = readmit\n" + q_start),
+                ("    await once(readmit)\n", "    await once(box.fn ?? readmit)\n"),
+            ),
+            "C3g: wrapped LHS ({ r: boxRef }).r.current.fn = readmit refused": (
+                (q_start,
+                 "  const boxRef = useRef<{ fn: (() => Promise<void>) | null }>({ fn: null })\n"
+                 "  if (!boxRef.current.fn) ({ r: boxRef }).r.current.fn = readmit\n" + q_start),
+                ("    await once(readmit)\n", "    await once(boxRef.current.fn ?? readmit)\n"),
+            ),
+            "C3h: ternary LHS (true ? fnRef : fnRef).current = readmit refused": (
+                (q_start,
+                 "  const fnRef = useRef<(() => Promise<void>) | null>(null)\n"
+                 "  if (!fnRef.current) (true ? fnRef : fnRef).current = readmit\n" + q_start),
+                ("    await once(readmit)\n", "    await once(fnRef.current ?? readmit)\n"),
+            ),
+            "C3i: early return before render-body fnRef.current = readmit sync refused": (
+                (q_start,
+                 "  const fnRef = useRef(readmit)\n"
+                 "  if (!ready) {\n"
+                 "    return <button type=\"button\" disabled={!ready} onClick={() => { void fnRef.current() }}>Wait</button>\n"
+                 "  }\n"
+                 "  fnRef.current = readmit\n" + q_start),
+                ("    await once(readmit)\n", "    await once(() => fnRef.current())\n"),
+            ),
+        }
+        for name, edits in p0_3_cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+        # [R11 P0-4] isUnmutatedLocalObjSym strict read allowlist.
+        holds_prov = (
+            "      <HoldActionSafety.Provider value={{\n"
+            "        sending,\n"
+            "        draftKey: `${url}\\u0000${reason}`,\n"
+            "        refusalSignal,\n"
+            "        hasRefusal: refused !== null,\n"
+            "      }}>\n"
+        )
+        p0_4_cases = {
+            "C4a2: object-wrapped ({ s: safetyValue }).s.hasRefusal = Boolean(reason) refused": (
+                ("  return (\n    // issue 1090:",
+                 "  const safetyValue = { sending, draftKey: `${url}\\u0000${reason}`, refusalSignal, hasRefusal: refused !== null }\n"
+                 "  ;({ s: safetyValue }).s.hasRefusal = Boolean(reason)\n"
+                 "  return (\n    // issue 1090:"),
+                (holds_prov, "      <HoldActionSafety.Provider value={safetyValue}>\n"),
+            ),
+            "C4b2: array-wrapped [safetyValue][0].hasRefusal = Boolean(reason) refused": (
+                ("  return (\n    // issue 1090:",
+                 "  const safetyValue = { sending, draftKey: `${url}\\u0000${reason}`, refusalSignal, hasRefusal: refused !== null }\n"
+                 "  ;[safetyValue][0].hasRefusal = Boolean(reason)\n"
+                 "  return (\n    // issue 1090:"),
+                (holds_prov, "      <HoldActionSafety.Provider value={safetyValue}>\n"),
+            ),
+        }
+        for name, edits in p0_4_cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Holds.tsx", *edits)
+
+        # [R11 P0-5] findSafeDomReadHelpers TreeWalker/Range DOM escape + NodeFilter callback.
+        holds_top = "function HoldToSign(\n"
+        holds_ctrl_use = "  const control = useRef<HTMLButtonElement | null>(null)\n"
+        p0_5_cases = {
+            "C5a2: stealBtn returning walker.currentNode from safe DOM helper refused": (
+                (holds_top,
+                 "function stealBtn(btn: HTMLButtonElement | null): HTMLButtonElement | null {\n"
+                 "  if (!btn) return null\n"
+                 "  const w = document.createTreeWalker(btn, NodeFilter.SHOW_TEXT)\n"
+                 "  return w.currentNode as HTMLButtonElement\n"
+                 "}\n\n" + holds_top),
+                (holds_ctrl_use,
+                 holds_ctrl_use
+                 + "  useEffect(() => { const b = stealBtn(control.current); b?.click() }, [])\n"),
+            ),
+            "C5b2: stealRangeBtn returning range.startContainer from safe DOM helper refused": (
+                (holds_top,
+                 "function stealRangeBtn(btn: HTMLButtonElement | null): HTMLButtonElement | null {\n"
+                 "  if (!btn) return null\n"
+                 "  const r = document.createRange()\n"
+                 "  r.selectNodeContents(btn)\n"
+                 "  return r.startContainer as HTMLButtonElement\n"
+                 "}\n\n" + holds_top),
+                (holds_ctrl_use,
+                 holds_ctrl_use
+                 + "  useEffect(() => { const b = stealRangeBtn(control.current); b?.click() }, [])\n"),
+            ),
+            "C5c2: createTreeWalker 3rd-arg NodeFilter method callback refused": (
+                (holds_top,
+                 "function filterUnlock(btn: HTMLButtonElement | null): number {\n"
+                 "  if (!btn) return 0\n"
+                 "  const w = document.createTreeWalker(btn, NodeFilter.SHOW_ELEMENT, {\n"
+                 "    acceptNode() { return NodeFilter.FILTER_ACCEPT },\n"
+                 "  })\n"
+                 "  w.nextNode()\n"
+                 "  return 1\n"
+                 "}\n\n" + holds_top),
+                (holds_ctrl_use,
+                 holds_ctrl_use
+                 + "  useEffect(() => { void filterUnlock(control.current) }, [])\n"),
+            ),
+        }
+        for name, edits in p0_5_cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Holds.tsx", *edits)
 
 
 class Acts(unittest.TestCase):
