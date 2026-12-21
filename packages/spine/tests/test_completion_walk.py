@@ -1473,9 +1473,10 @@ class CompletionWalk(unittest.TestCase):
 
     def test_16_no_session_a_forged_session_and_another_campus_are_refused(
             self):
-        card, notice = self.need("a_card", "a_notice")
+        card, notice, digest = self.need("a_card", "a_notice", "a_digest")
         act = f"/api/console/notices/{notice}/approve"
-        body = {"reason": "the people who use this entrance must be told"}
+        body = {"reason": "the people who use this entrance must be told",
+                "rendering_hash": digest}
         nobody = self.TestClient(self.app)
         self.addCleanup(nobody.close)
         self.assertEqual(nobody.post(act, json=body).status_code, 401)

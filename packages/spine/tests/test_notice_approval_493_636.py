@@ -292,12 +292,16 @@ class _FakeCursor:
             snap = self._snapshot_by_id(sid)
             seeds = list(snap.get("seeds") or []) if snap else []
             rel = snap["graph_release_ref"] if snap else _RELEASE
-            unique_seeds = set(seeds)
+            non_null_seeds = {seed for seed in seeds if seed is not None}
+            null_count = sum(1 for seed in seeds if seed is None)
             covered = {
-                seed for seed in unique_seeds
+                seed for seed in non_null_seeds
                 if _walk_ancestors(s["graph_edges"], rel, seed) & zones
             }
-            self._rows = [(len(unique_seeds), len(covered))]
+            if "FILTER (WHERE seed_node IS NULL)" in q:
+                self._rows = [(len(non_null_seeds), len(covered), null_count)]
+            else:
+                self._rows = [(len(non_null_seeds), len(covered))]
         elif q.startswith("SELECT 1 FROM spine.notices"):
             nid = params[1]
             if s["notice_exists"] and nid == s["notice_id"]:
@@ -861,6 +865,83 @@ class NoticeApproval493And636Test(unittest.TestCase):
         )
         self.assertEqual(r_already.status_code, 409, r_already.text)
         self.assertIn("approved", r_already.json()["detail"])
+
+    def test_p1_zoned_direct_approval_recomputes_artifact_when_locked_snapshot_advances(self):
+        """[P1]: Direct callers passing require_approver_role=True without a
+        digest check (check_digest=False) must still recompute artifact and
+        rendering_hash whenever NEWEST_SNAPSHOT advances between preflight and
+        lock_notice_parent, so artifact['snapshot_id'] and rendering_hash match
+        the locked snapshot_digest."""
+        import json
+
+        state = _default_state()
+
+        def _advance_snapshot(st):
+            st["snapshots"].append({
+                "snapshot_id": _SNAP_2,
+                "harm_correction": False,
+                "recipient_count": 9,
+                "inclusion_traces": [],
+                "criteria_version": "criteria/v1",
+                "graph_release_ref": _RELEASE,
+                "seeds": ["asset-opener-aspen-w"],
+            })
+
+        state["on_lock_notice_parent"] = _advance_snapshot
+        conn = _FakeConn(state)
+        with mock.patch("packages.spine.notify.compose.render_body",
+                        side_effect=lambda _c, **kw: _render_from_state(state)):
+            aid = compose.record_approval(
+                conn,
+                tenant_id=_T1,
+                notice_id=_NOTICE,
+                approver_ref="ops-lead",
+                reason="direct zoned approval across concurrent reassessment",
+                require_approver_role=True,
+                require_expected_rendering_hash=False,
+            )
+        self.assertEqual(aid, _APPR_NEW)
+        self.assertEqual(len(state["inserted_approvals"]), 1)
+        sealed = state["inserted_approvals"][0]
+        sealed_artifact = json.loads(sealed["artifact"])
+        self.assertEqual(sealed_artifact["snapshot_id"], _SNAP_2)
+        self.assertEqual(sealed_artifact["recipient_count"], 9)
+        self.assertEqual(sealed["rendering_hash"], compose.artifact_hash(sealed_artifact))
+
+    def test_p2_null_seed_element_fails_closed_for_zoned_approver(self):
+        """[P2-2]: A NULL element inside spine.impact_snapshots.seeds alongside
+        a covered seed must fail closed (403) for a zone-scoped approver, while
+        a campus-wide approver still succeeds."""
+        state = _default_state(
+            snapshots=[
+                {
+                    "snapshot_id": _SNAP_1,
+                    "harm_correction": False,
+                    "recipient_count": 4,
+                    "inclusion_traces": [],
+                    "criteria_version": "criteria/v1",
+                    "graph_release_ref": _RELEASE,
+                    "seeds": ["asset-opener-aspen-w", None],
+                }
+            ],
+        )
+        digest = self._call_read(state).rendering_hash
+        r_zoned = self._post_approve(
+            state,
+            handle="ops-lead",
+            payload={"reason": "attempting with null seed element",
+                     "rendering_hash": digest},
+        )
+        self.assertEqual(r_zoned.status_code, 403, r_zoned.text)
+        self.assertEqual(state["inserted_approvals"], [])
+        # Control: campus-wide approver still approves.
+        r_wide = self._post_approve(
+            state,
+            handle="dean-rivera",
+            payload={"reason": "campus-wide approval",
+                     "rendering_hash": digest},
+        )
+        self.assertEqual(r_wide.status_code, 200, r_wide.text)
 
 
 if __name__ == "__main__":

@@ -339,6 +339,7 @@ def _approver_zones_cover_snapshot(
         "         sr.seed_node AS node_id, 0 AS depth, "
         "         ARRAY[sr.seed_node] AS path "
         "  FROM seed_rows sr "
+        "  WHERE sr.seed_node IS NOT NULL "
         "  UNION ALL "
         "  SELECT anc.origin_seed, anc.release_id, "
         "         CASE WHEN e.edge_type = 'contains' THEN e.src_node ELSE e.dst_node END, "
@@ -358,15 +359,21 @@ def _approver_zones_cover_snapshot(
         "    )"
         ") "
         "SELECT "
-        "  (SELECT count(DISTINCT seed_node) FROM seed_rows) AS total_seeds, "
-        "  (SELECT count(DISTINCT origin_seed) FROM anc WHERE node_id = ANY(%(zones)s::text[])) AS covered_seeds",
+        "  (SELECT count(DISTINCT seed_node) FROM seed_rows WHERE seed_node IS NOT NULL) AS total_seeds, "
+        "  (SELECT count(DISTINCT origin_seed) FROM anc WHERE node_id = ANY(%(zones)s::text[])) AS covered_seeds, "
+        "  (SELECT count(*) FILTER (WHERE seed_node IS NULL) FROM seed_rows) AS null_seeds",
         {"t": tenant_id, "sid": snapshot_id, "zones": sorted(zones)},
     )
     row = cur.fetchone()
     if row is None:
         return False
-    total_seeds, covered_seeds = row
-    return bool(total_seeds and total_seeds > 0 and covered_seeds == total_seeds)
+    total_seeds, covered_seeds, null_seeds = row
+    return bool(
+        null_seeds == 0
+        and total_seeds
+        and total_seeds > 0
+        and covered_seeds == total_seeds
+    )
 
 
 def rendering_artifact(conn, *, tenant_id: str, snapshot_id: str,
@@ -1157,6 +1164,7 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
             require_expected_rendering_hash
             or expected_rendering_hash is not None
         )
+        preflight_snapshot_id = snapshot_id
         if check_digest or (require_approver_role and not campus_wide):
             cur.execute(NEWEST_SNAPSHOT, (tenant_id, card_id, harm_correction))
             locked_snap = cur.fetchone()
@@ -1198,6 +1206,13 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
             if not hmac.compare_digest(digest, expected_bytes):
                 raise StaleReviewError(STALE_REVIEW_MESSAGE)
         else:
+            if snapshot_id != preflight_snapshot_id:
+                artifact = rendering_artifact(
+                    conn,
+                    tenant_id=tenant_id,
+                    snapshot_id=snapshot_id,
+                    notice_id=canonical_notice_id,
+                )
             digest = artifact_hash(artifact)
         cur.execute(
             "INSERT INTO spine.approvals (tenant_id, card_id, approver_ref, "

@@ -8,7 +8,7 @@
 // reaches the SCREEN as three signals, that a gateway_accepted rung never
 // wears the confirmed style, that the named human is always shown, and that a
 // refusal is quiet rather than alarming.
-import { fireEvent, render, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import axe from 'axe-core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -812,6 +812,88 @@ describe('§7.5 — the hold IS the ceremony', () => {
     const secondBody = JSON.parse(
       String(calls.filter((c) => c.url.includes('/approve'))[1].init!.body))
     expect(secondBody.rendering_hash).toBe(FRESH_DIGEST)
+  })
+
+  it('ignores an out-of-order older 409 refresh response so a fresher rendering_hash is never overwritten',
+     async () => {
+    const DIGEST_V2 = 'b'.repeat(64)
+    const DIGEST_V3 = 'c'.repeat(64)
+    const bodyV2 = 'Stale intermediate notice about Cadwell Commons.'
+    const bodyV3 = 'Latest current notice about Cadwell Commons.'
+    let reads = 0
+    let resolveSlowRead: ((r: Response) => void) | null = null
+    const calls: Array<{ url: string; init?: RequestInit }> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(((url: string,
+                                                       init?: RequestInit) => {
+      calls.push({ url: String(url), init })
+      if (String(url).includes('/approve')) {
+        const sent = JSON.parse(String(init?.body))
+        if (sent.rendering_hash !== DIGEST_V3) {
+          return Promise.resolve(new Response(
+            JSON.stringify({ detail: 'changed since review' }),
+            { status: 409, headers: { 'Content-Type': 'application/json' } }))
+        }
+        return Promise.resolve(new Response(
+          JSON.stringify({ approval_id: 'ap-3', state: 'approved', approved_by: SEAT.handle }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }
+      reads += 1
+      if (reads === 1) {
+        return Promise.resolve(new Response(
+          JSON.stringify(notices([draft({ rendering_hash: DRAFT_DIGEST })])),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }
+      if (reads === 2) {
+        // First 409 refresh stays in flight until AFTER the second 409 refresh resolves!
+        return new Promise<Response>((resolve) => { resolveSlowRead = resolve })
+      }
+      return Promise.resolve(new Response(
+        JSON.stringify(notices([draft({
+          rendering_hash: DIGEST_V3,
+          words: { ...UNSIGNED, body: bodyV3 },
+        })])),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    }) as typeof fetch)
+
+    const { container } = render(
+      <main className="console"><CaseRoom cardId={CARD} seat={SEAT} /></main>,
+    )
+    await waitFor(() =>
+      expect(container.querySelector('.signhold')).toBeTruthy())
+    fireEvent.change(container.querySelector('.reasonin')!,
+                     { target: { value: 'checking refresh ordering' } })
+
+    // 1st hold -> 409 -> starts slow refresh #1 (reads === 2)
+    fireEvent.pointerDown(container.querySelector('.signhold')!)
+    await waitFor(() => expect(reads).toBe(2), { timeout: HOLD_MS * 3 })
+
+    // 2nd hold while refresh #1 is still in flight -> 409 -> fast refresh #2 (reads === 3, DIGEST_V3)
+    fireEvent.pointerDown(container.querySelector('.signhold')!)
+    await waitFor(() =>
+      expect(container.querySelector('.draftwell')!.textContent)
+        .toContain(bodyV3), { timeout: HOLD_MS * 3 })
+
+    // Now the older slow refresh #1 resolves late with stale bodyV2 / DIGEST_V2.
+    await act(async () => {
+      resolveSlowRead!(new Response(
+        JSON.stringify(notices([draft({
+          rendering_hash: DIGEST_V2,
+          words: { ...UNSIGNED, body: bodyV2 },
+        })])),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    // Fresher bodyV3 and DIGEST_V3 MUST still stand!
+    expect(container.querySelector('.draftwell')!.textContent).toContain(bodyV3)
+    fireEvent.pointerDown(container.querySelector('.signhold')!)
+    await waitFor(() =>
+      expect(calls.filter((c) => c.url.includes('/approve'))).toHaveLength(3),
+                  { timeout: HOLD_MS * 3 })
+    const thirdBody = JSON.parse(
+      String(calls.filter((c) => c.url.includes('/approve'))[2].init!.body))
+    expect(thirdBody.rendering_hash).toBe(DIGEST_V3)
   })
 })
 

@@ -528,10 +528,9 @@ function SignPanel(
       // There is no approver field here and the server FORBIDS one
       // (`ApproveIn`, extra=forbid) — the name comes from the session or the
       // request is refused.
-      const payload: { reason: string; rendering_hash?: string } = { reason }
-      if (typeof n.rendering_hash === 'string' && n.rendering_hash.length > 0) {
-        payload.rendering_hash = n.rendering_hash
-      }
+      const payload = typeof n.rendering_hash === 'string' && n.rendering_hash.length > 0
+        ? { reason, rendering_hash: n.rendering_hash }
+        : { reason }
       const r = answer(await fetch(`/api/console/notices/${n.notice_id}/approve`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -540,11 +539,11 @@ function SignPanel(
       res = r
       if (!r.ok) {
         const body = await r.json().catch(() => null)
-        const detail = typeof body?.detail === 'string' ? body.detail : null
         // DD-033 (issue 493): on a 409 conflict (such as changed draft words or
         // audience since review), re-read the notice in place while keeping
         // the server's own refusal sentence visible.
         if (r.status === 409) onRefresh?.()
+        const detail = typeof body?.detail === 'string' ? body.detail : null
         // The server's own sentence, never narrowed (§7.3: mark + reason).
         // The FALLBACK only — reached when a response carries no string
         // `detail`: none at all, or a validation 422's LIST (the typeof line
@@ -983,24 +982,34 @@ export function CaseRoom(
   // you" from its own memory would be showing a claim rather than the seal.
   const [signed, reload] = useActed(`caseroom:${cardId}`)
   const liveCardRef = useRef<string | null>(cardId)
+  const refreshGenRef = useRef(0)
   useEffect(() => {
     liveCardRef.current = cardId
-    return () => { liveCardRef.current = null }
+    return () => {
+      liveCardRef.current = null
+      refreshGenRef.current += 1
+    }
   }, [cardId])
   // DD-033 (issue 493): re-read the card's notices in place after a 409 sign
   // refusal without clearing `data` to null (which would unmount SignPanel).
+  // Monotonic `refreshGenRef` drops out-of-order older responses on the same
+  // card so a stale `rendering_hash` never overwrites a fresher read.
   const refreshInPlace = useCallback(() => {
     const expected = cardId
+    const gen = ++refreshGenRef.current
     read(`/api/console/cards/${cardId}/notices`)
       .then(async (r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (liveCardRef.current === expected && d) setData(d as CardNotices)
+        if (liveCardRef.current === expected && refreshGenRef.current === gen && d) {
+          setData(d as CardNotices)
+        }
       })
       .catch(() => {})
   }, [cardId, read])
 
   useEffect(() => {
     let live = true
+    const gen = ++refreshGenRef.current
     setData(null)
     setRefused(null)
     read(`/api/console/cards/${cardId}/notices`)
@@ -1017,12 +1026,14 @@ export function CaseRoom(
       // A 200 that parses to a FALSY body answered nothing — the same case
       // the rail and the ledger meet, admitted rather than left sitting blank.
       .then((d) => {
-        if (!live) return
+        if (!live || refreshGenRef.current !== gen) return
         if (d) setData(d as CardNotices)
         // A44 case:norecord · A44-RAT 2026-08-16
         else setRefused('the read answered with no record')
       })
-      .catch((e: Error) => { if (live) setRefused(e.message) })
+      .catch((e: Error) => {
+        if (live && refreshGenRef.current === gen) setRefused(e.message)
+      })
     return () => { live = false }
   }, [cardId, signed, read])
 

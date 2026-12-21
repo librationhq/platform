@@ -301,6 +301,7 @@ def _approve_then_refuse(conn, *, tenant_id, notice_id, approver_ref, reason,
         _approve(conn, tenant_id=tenant_id, notice_id=notice_id,
                  approver_ref=approver_ref, reason=reason,
                  **{**kwargs, "require_approver_role": False,
+                    "expected_rendering_hash": None,
                     "require_expected_rendering_hash": False})
         raise HTTPException(status_code=403,
                             detail="this seat has no approval right")
@@ -308,6 +309,7 @@ def _approve_then_refuse(conn, *, tenant_id, notice_id, approver_ref, reason,
         _approve(conn, tenant_id=tenant_id, notice_id=notice_id,
                  approver_ref=approver_ref, reason=reason,
                  **{**kwargs, "require_approver_role": False,
+                    "expected_rendering_hash": None,
                     "require_expected_rendering_hash": False})
         raise ValueError("the words changed after they were reviewed")
     return _approve(conn, tenant_id=tenant_id, notice_id=notice_id,
@@ -972,7 +974,8 @@ def _filed_with_other_words(conn, **kwargs):
 
 def _approval_recorded_as_the_dispatcher(conn, *, approver_ref, **kwargs):
     """R3: the approval is recorded under the dispatcher, whoever pressed."""
-    kwargs = {**kwargs, "require_expected_rendering_hash": False,
+    kwargs = {**kwargs, "expected_rendering_hash": None,
+              "require_expected_rendering_hash": False,
               "require_approver_role": False}
     return _approve(conn, approver_ref=case.DISPATCHER, **kwargs)
 
