@@ -724,24 +724,16 @@ class DispatchExpiryAttackR2(unittest.TestCase):
 
 
     # ── (2) a signed audience the record cannot read ─────────────────────
-    @unittest.expectedFailure
     def test_an_unreadable_signed_audience_is_not_closed_over_with_nobody_tasked_and_nobody_told(
             self):
-        """When the clock ends a dispatch whose signed audience the record
-        cannot read, design A serves the slot at the end, the last-inch
-        sweep opens no task (it counts `signed_audience_unreadable` in the
-        beat's own return and in one log line only), no signed-in console
-        read names the notice, and a named human can close the card. Every
-        signed person is then carried by nobody and no operator is told.
-        Built by rows, because no product writer seals an unreadable
-        pointer: the condition is a record this repository did not write,
-        which is why this is OPEN and not blocking.
-        EXPECTED_FAILURE: #844, a clock-ended dispatch whose signed audience cannot be read is named to a signed-in operator (a person-grain or notice-grain row on the console) or holds its card, so nobody is closed over unseen
-        EXPECTED_FAILURE_PATH: packages/spine/notify/lifecycle.py
-        EXPECTED_FAILURE_PATH: packages/spine/notify/restore_reach.py
-        EXPECTED_FAILURE_PATH: packages/spine/console/holds.py
-        EXPECTED_FAILURE_PATH: packages/spine/console/escalation_read.py
-        """
+        """CURED (#844): when the clock ends a dispatch whose signed audience
+        the record cannot read, design A still serves the slot and the
+        last-inch sweep still counts `unreadable_notices` without inventing
+        person-grain tasks, while `/api/console/cards/{card}/holds` names the
+        notice under `unreadable_audience_holds` and `route/apply.py` refuses
+        terminal closure (`/not-campus` returns 409) under the card lock so no
+        signed person is closed over unseen. Built by rows, because no product
+        writer seals an unreadable pointer."""
         node, tag = self._hall()
         signed = f"{tag}-signed"
         self._member(node, signed, sms="+12015550164")
@@ -790,6 +782,467 @@ class DispatchExpiryAttackR2(unittest.TestCase):
             "console read names the notice, and a named human closed the "
             f"card over them (escalations: {told}, holds: {named}, "
             f"not-campus: {r.status_code})")
+
+    # ── Round 3 parity & guard witnesses (Wave AN #844) ──────────────────
+    def _clone_expired_notice_with_traces(
+            self, *, card, node, traces, recipient_count=None,
+            delivery_rows=(), notice_state="dispatching", expire_now=True):
+        """Draft a real notice on `card`/`node`, withdraw it, then seed a
+        cloned `impact_snapshots` row with caller-chosen `inclusion_traces` /
+        `recipient_count`, an approval pointing to it, a notice, and optional
+        `delivery_projections` rows."""
+        draft = self._draft(node, card)
+        withdraw_notice(self.conn, tenant_id=T, notice_id=draft,
+                        actor_ref=NAMED, reason="superseded by witness row")
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT snapshot_id FROM spine.impact_snapshots "
+                "WHERE tenant_id = %s AND card_id = %s "
+                "ORDER BY created_at DESC LIMIT 1", (T, card))
+            base_snap = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.impact_snapshots "
+                "(tenant_id, card_id, criteria_version, graph_release_ref, "
+                "memberships_digest, threshold_versions, recipient_count, "
+                "inclusion_traces) "
+                "SELECT tenant_id, card_id, criteria_version, "
+                "graph_release_ref, memberships_digest, threshold_versions, "
+                "COALESCE(%s, recipient_count), %s::jsonb "
+                "FROM spine.impact_snapshots "
+                "WHERE tenant_id = %s AND snapshot_id = %s "
+                "RETURNING snapshot_id::text",
+                (recipient_count, json.dumps(traces), T, base_snap))
+            snap_id = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.approvals (tenant_id, card_id, "
+                "approver_ref, reason, rendering_hash, artifact) VALUES "
+                "(%s,%s,%s,'r3 witness',%s,%s::jsonb) RETURNING approval_id",
+                (T, card, NAMED, b"\x00", json.dumps({"snapshot_id": snap_id})))
+            approval = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.notices (tenant_id, card_id, audience_idx, "
+                "state, owner_ref, approval_id, expiry) VALUES "
+                "(%s,%s,0,%s,%s,%s,clock_timestamp()) RETURNING notice_id::text",
+                (T, card, notice_state, OWNER, approval))
+            notice = cur.fetchone()[0]
+            for recipient_ref, channel, endpoint, state, detail in delivery_rows:
+                cur.execute(
+                    "INSERT INTO spine.delivery_projections (tenant_id, "
+                    "notice_id, recipient_ref, channel, endpoint, state, "
+                    "detail) VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                    (T, notice, recipient_ref, channel, endpoint, state, detail))
+        if expire_now and notice_state == "dispatching":
+            w = self._app("ex1r2-r3-expire")
+            worker._expire(w, tenant_id=T)
+            self.assertEqual(self._state(notice), "dispatch_expired")
+        return notice
+
+    def _membership_id_for(self, member_ref):
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT membership_id::text FROM spine.memberships "
+                "WHERE tenant_id = %s AND member_ref = %s LIMIT 1",
+                (T, member_ref))
+            return cur.fetchone()[0]
+
+    def test_r3_attack_1_unknown_and_null_suppression_block_derive_holds_and_closure(
+            self):
+        """ATTACK-1: unknown_word AND NULL detail on endpoint_suppressed for an
+        unreached signed recipient on dispatch_expired -> derive_unreached
+        refuses with unknown_suppression_reason (0 tasks opened), read_holds
+        surfaces reason=unknown_suppression_reason, and /not-campus (409) &
+        worker._terminal refuse closure under card lock."""
+        import shutil
+        import tempfile
+        from packages.spine.tests.local_tsa import _generate_local_tsa
+        tsa_dir = tempfile.mkdtemp(prefix="libration-844-r3-")
+        self.addCleanup(shutil.rmtree, tsa_dir, True)
+        _generate_local_tsa(tsa_dir)
+        ca_pem = pathlib.Path(tsa_dir, "ca.crt").read_bytes()
+
+        for label, detail_val in (("unknown_word", "unknown_word"), ("null_detail", None)):
+            with self.subTest(detail=label):
+                node, tag = self._hall()
+                person = f"{tag}-suppressed"
+                self._member(node, person, sms="+12015550174")
+                m_id = self._membership_id_for(person)
+                card = self._card()
+                notice = self._clone_expired_notice_with_traces(
+                    card=card,
+                    node=node,
+                    traces=[{"reason_refs": [m_id], "high_need": False}],
+                    recipient_count=1,
+                    delivery_rows=[(person, "sms", "+12015550174",
+                                    "endpoint_suppressed", detail_val)],
+                )
+
+                w = self._app(f"ex1r2-a1-{label}")
+                errors = []
+                unreached = restore_reach.derive_unreached(
+                    w, tenant_id=T, errors=errors)
+                self.assertIn(
+                    {"notice_id": notice, "code": "unknown_suppression_reason"},
+                    errors,
+                )
+                mine = [u for u in unreached if u["notice_id"] == notice]
+                self.assertEqual(len(mine), 1)
+                self.assertIsNotNone(mine[0]["refused"])
+                self.assertIsNone(mine[0]["reason"])
+                self.assertIsNone(mine[0]["high_need"])
+
+                restore_reach.open_restore_reach_tasks(w, tenant_id=T)
+                self.assertEqual(self._tasks(notice), {})
+
+                holds = self._get(f"/api/console/cards/{card}/holds")
+                self.assertEqual(
+                    holds["unreadable_audience_holds"],
+                    [{
+                        "notice_id": notice,
+                        "audience_idx": 0,
+                        "state": "dispatch_expired",
+                        "reason": "unknown_suppression_reason",
+                    }],
+                )
+
+                self._sign_in()
+                r = self.client.post(
+                    f"/api/console/cards/{card}/not-campus",
+                    json={"reason": "not campus property"},
+                )
+                self.assertEqual(r.status_code, 409, r.text)
+                self.assertEqual(self._base(card), "triaged")
+
+                # Also verify worker._terminal refuses closure on an active card
+                # ready for resolve_pending_proof carrying the same hold.
+                card_t = self._card(("active", "verified_resolved", "protect_complete"))
+                with self.conn.cursor() as cur:
+                    cur.execute(
+                        "INSERT INTO spine.audiences (tenant_id, card_id, "
+                        "audience_idx, status) VALUES (%s,%s,0,'served')",
+                        (T, card_t))
+                    cur.execute(
+                        "INSERT INTO spine.impact_snapshots "
+                        "(tenant_id, card_id, criteria_version, graph_release_ref, "
+                        "memberships_digest, threshold_versions, recipient_count, "
+                        "inclusion_traces) "
+                        "SELECT tenant_id, %s, criteria_version, graph_release_ref, "
+                        "memberships_digest, threshold_versions, recipient_count, "
+                        "inclusion_traces FROM spine.impact_snapshots "
+                        "WHERE tenant_id = %s AND card_id = %s "
+                        "ORDER BY created_at DESC LIMIT 1 "
+                        "RETURNING snapshot_id::text",
+                        (card_t, T, card))
+                    snap_t = cur.fetchone()[0]
+                    cur.execute(
+                        "INSERT INTO spine.approvals (tenant_id, card_id, "
+                        "approver_ref, reason, rendering_hash, artifact) VALUES "
+                        "(%s,%s,%s,'r3 term witness',%s,%s::jsonb) "
+                        "RETURNING approval_id",
+                        (T, card_t, NAMED, b"\x00",
+                         json.dumps({"snapshot_id": snap_t})))
+                    app_t = cur.fetchone()[0]
+                    cur.execute(
+                        "INSERT INTO spine.notices (tenant_id, card_id, audience_idx, "
+                        "state, owner_ref, approval_id, expiry) VALUES "
+                        "(%s,%s,0,'dispatch_expired',%s,%s,clock_timestamp()) "
+                        "RETURNING notice_id::text",
+                        (T, card_t, OWNER, app_t))
+                    notice_t = cur.fetchone()[0]
+                    cur.execute(
+                        "INSERT INTO spine.delivery_projections (tenant_id, "
+                        "notice_id, recipient_ref, channel, endpoint, state, "
+                        "detail) VALUES (%s,%s,%s,'sms','+12015550174',"
+                        "'endpoint_suppressed',%s)",
+                        (T, notice_t, person, detail_val))
+                term_out = worker._terminal(
+                    w, tenant_id=T, sign=lambda v: v, trusted_ca_pem=ca_pem)
+                held_t = [h for h in term_out["held"] if h["card_id"] == card_t]
+                self.assertEqual(len(held_t), 1, term_out)
+                self.assertEqual(held_t[0]["layer"], "unreadable_audience")
+                self.assertIn("unknown_suppression_reason", held_t[0]["detail"])
+                self.assertEqual(self._base(card_t), "active")
+
+    def test_r3_attack_2a_non_boolean_high_need_refuses_in_parity(self):
+        """ATTACK-2a: high_need in (None, 'true', 'false', 0, 1) on
+        dispatch_expired refuses with code=high_need_unreadable (refused
+        non-None, high_need=None, 0 tasks opened — ZERO silent downgrade to
+        high_need=False) in parity with read_holds and apply.py."""
+        for label, bad_hn in (
+            ("null", None),
+            ("str_true", "true"),
+            ("str_false", "false"),
+            ("int_0", 0),
+            ("int_1", 1),
+        ):
+            with self.subTest(high_need=label):
+                node, tag = self._hall()
+                person = f"{tag}-badhn"
+                self._member(node, person, sms="+12015550175")
+                m_id = self._membership_id_for(person)
+                card = self._card()
+                notice = self._clone_expired_notice_with_traces(
+                    card=card,
+                    node=node,
+                    traces=[{"reason_refs": [m_id], "high_need": bad_hn}],
+                    recipient_count=1,
+                    delivery_rows=[(person, "sms", "+12015550175", "sending", None)],
+                )
+
+                w = self._app(f"ex1r2-a2a-{label}")
+                errors = []
+                unreached = restore_reach.derive_unreached(
+                    w, tenant_id=T, errors=errors)
+                self.assertIn(
+                    {"notice_id": notice, "code": "high_need_unreadable"},
+                    errors,
+                )
+                mine = [u for u in unreached if u["notice_id"] == notice]
+                self.assertEqual(len(mine), 1)
+                self.assertIsNotNone(mine[0]["refused"])
+                self.assertIsNone(mine[0]["high_need"])
+                self.assertIsNone(mine[0]["reason"])
+
+                restore_reach.open_restore_reach_tasks(w, tenant_id=T)
+                self.assertEqual(self._tasks(notice), {})
+
+                holds = self._get(f"/api/console/cards/{card}/holds")
+                self.assertEqual(
+                    holds["unreadable_audience_holds"],
+                    [{
+                        "notice_id": notice,
+                        "audience_idx": 0,
+                        "state": "dispatch_expired",
+                        "reason": "high_need_unreadable",
+                    }],
+                )
+                self._sign_in()
+                r = self.client.post(
+                    f"/api/console/cards/{card}/not-campus",
+                    json={"reason": "not campus property"},
+                )
+                self.assertEqual(r.status_code, 409, r.text)
+
+    def test_r3_attack_2b_corrupt_bool_non_autocommit_and_direct_high_need_never_abort_tx(
+            self):
+        """ATTACK-2b: high_need='corrupt-bool' on NOTICE_1 + clean sibling
+        NOTICE_2 under conn.autocommit=False does NOT raise PG 22P02 or leave
+        tx INERROR (25P02), records high_need_unreadable for NOTICE_1, and
+        returns clean NOTICE_2. Direct _high_need on non-expired notice with
+        'corrupt-bool' / null under autocommit=False raises UnclassifiablePerson
+        leaving tx INTRANS (never INERROR)."""
+        from psycopg.pq import TransactionStatus
+
+        node1, tag1 = self._hall()
+        p1 = f"{tag1}-corrupt"
+        self._member(node1, p1, sms="+12015550176")
+        m1 = self._membership_id_for(p1)
+        card1 = self._card()
+        notice1 = self._clone_expired_notice_with_traces(
+            card=card1,
+            node=node1,
+            traces=[{"reason_refs": [m1], "high_need": "corrupt-bool"}],
+            recipient_count=1,
+            delivery_rows=[(p1, "sms", "+12015550176", "sending", None)],
+        )
+
+        node2, tag2 = self._hall()
+        p2 = f"{tag2}-clean"
+        self._member(node2, p2, sms="+12015550177")
+        m2 = self._membership_id_for(p2)
+        card2 = self._card()
+        notice2 = self._clone_expired_notice_with_traces(
+            card=card2,
+            node=node2,
+            traces=[{"reason_refs": [m2], "high_need": False}],
+            recipient_count=1,
+            delivery_rows=[(p2, "sms", "+12015550177", "sending", None)],
+        )
+
+        dsn = db_util.DSN.replace("postgres:test@", f"{APP_LOGIN}:{APP_PASSWORD}@")
+        conn = psycopg.connect(dsn, autocommit=False, application_name="ex1r2-a2b")
+        self.addCleanup(conn.close)
+        with conn.cursor() as cur:
+            cur.execute("SET ROLE spine_app")
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T,))
+        conn.commit()
+
+        errors = []
+        unreached = restore_reach.derive_unreached(conn, tenant_id=T, errors=errors)
+        self.assertEqual(conn.info.transaction_status, TransactionStatus.INTRANS)
+        self.assertIn({"notice_id": notice1, "code": "high_need_unreadable"}, errors)
+        clean_rows = [u for u in unreached if u["notice_id"] == notice2]
+        self.assertEqual(
+            clean_rows,
+            [{
+                "notice_id": notice2,
+                "member_ref": p2,
+                "reason": "dispatch_expired",
+                "high_need": False,
+                "refused": None,
+            }],
+        )
+        with conn.cursor() as cur:
+            cur.execute("SELECT 1")
+            self.assertEqual(cur.fetchone(), (1,))
+        conn.commit()
+
+        # Direct _high_need on non-expired (notice_active) notices with
+        # corrupt-bool and null under autocommit=False.
+        for label, bad_hn in (("corrupt_bool", "corrupt-bool"), ("null", None)):
+            with self.subTest(direct_high_need=label):
+                node_a, tag_a = self._hall()
+                pa = f"{tag_a}-active"
+                self._member(node_a, pa, sms="+12015550178")
+                ma = self._membership_id_for(pa)
+                card_a = self._card()
+                active_n = self._clone_expired_notice_with_traces(
+                    card=card_a,
+                    node=node_a,
+                    traces=[{"reason_refs": [ma], "high_need": bad_hn}],
+                    recipient_count=1,
+                    notice_state="notice_active",
+                    expire_now=False,
+                )
+                with conn.cursor() as cur:
+                    with self.assertRaises(restore_reach.UnclassifiablePerson):
+                        restore_reach._high_need(cur, T, active_n, {pa})
+                    self.assertEqual(
+                        conn.info.transaction_status, TransactionStatus.INTRANS)
+                    cur.execute("SELECT 1")
+                    self.assertEqual(cur.fetchone(), (1,))
+                conn.commit()
+
+    def test_r3_p2_1_overlay_engage_allowed_on_resolved_pending_proof_with_unreadable_dispatch_expired(
+            self):
+        """P2-1: a card already in resolved_pending_proof carrying an unreadable
+        dispatch_expired notice allows commit_action('overlay_engage', ...)
+        rather than refusing with ('unreadable_audience',)."""
+        from packages.spine.route.apply import ActionRefused, commit_action
+        from packages.spine.statespec.model import Base, Overlay
+
+        card = self._card(("resolved_pending_proof", "verified_resolved", "protect_complete"))
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.audiences (tenant_id, card_id, "
+                "audience_idx, status) VALUES (%s,%s,0,'served')", (T, card))
+            cur.execute(
+                "INSERT INTO spine.approvals (tenant_id, card_id, "
+                "approver_ref, reason, rendering_hash, artifact) VALUES "
+                "(%s,%s,%s,'p2-1 witness',%s,%s::jsonb) RETURNING approval_id",
+                (T, card, NAMED, b"\x00",
+                 json.dumps({"snapshot_id": "r3-p2-1-unreadable"})))
+            approval = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.notices (tenant_id, card_id, audience_idx, "
+                "state, owner_ref, approval_id, expiry) VALUES "
+                "(%s,%s,0,'dispatch_expired',%s,%s,clock_timestamp())",
+                (T, card, OWNER, approval))
+
+        w = self._app("ex1r2-p2-1")
+        after = commit_action(
+            w, T, card, "overlay_engage",
+            {"_actor": {"type": "system_job", "ref": "tripwire"}},
+            expect_base="resolved_pending_proof",
+        )
+        self.assertEqual(after.base, Base.RESOLVED_PENDING_PROOF)
+        self.assertEqual(after.overlay, Overlay.ENGAGED)
+
+        # Terminal transition seal_proof on a resolved_pending_proof card
+        # (with overlay none) MUST still refuse with ('unreadable_audience',).
+        card2 = self._card(("resolved_pending_proof", "verified_resolved", "protect_complete"))
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.audiences (tenant_id, card_id, "
+                "audience_idx, status) VALUES (%s,%s,0,'served')", (T, card2))
+            cur.execute(
+                "INSERT INTO spine.approvals (tenant_id, card_id, "
+                "approver_ref, reason, rendering_hash, artifact) VALUES "
+                "(%s,%s,%s,'p2-1 seal witness',%s,%s::jsonb) RETURNING approval_id",
+                (T, card2, NAMED, b"\x00",
+                 json.dumps({"snapshot_id": "r3-p2-1-unreadable"})))
+            approval2 = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.notices (tenant_id, card_id, audience_idx, "
+                "state, owner_ref, approval_id, expiry) VALUES "
+                "(%s,%s,0,'dispatch_expired',%s,%s,clock_timestamp())",
+                (T, card2, OWNER, approval2))
+        with self.assertRaises(ActionRefused) as caught:
+            commit_action(
+                w, T, card2, "seal_proof",
+                {"_actor": {"type": "system_job", "ref": "worker.terminal"}},
+                expect_base="resolved_pending_proof",
+            )
+        self.assertEqual(caught.exception.holds, ("unreadable_audience",))
+
+    def test_r3_p2_3_zero_recipient_ghost_and_per_trace_unresolvable_record_signed_audience_unreadable(
+            self):
+        """P2-3: 0-recipient dispatch_expired notice with ghost delivery row AND
+        per-trace unresolvable ref notice BOTH record signed_audience_unreadable
+        in derive_unreached(..., errors=errors) in parity with read_holds."""
+        # Case A: 0-recipient dispatch_expired notice with ghost delivery row.
+        node_z, tag_z = self._hall()
+        ghost = f"{tag_z}-ghost"
+        self._member(node_z, f"{tag_z}-seed", sms="+12015550179")
+        card_z = self._card()
+        notice_z = self._clone_expired_notice_with_traces(
+            card=card_z,
+            node=node_z,
+            traces=[],
+            recipient_count=0,
+            delivery_rows=[(ghost, "sms", "+12015550179", "sending", None)],
+        )
+
+        # Case B: per-trace unresolvable ref (recipient_count=1, 2 traces:
+        # trace 1 resolves to real member so len(signed)==1==recipient_count,
+        # trace 2 carries an absent UUID).
+        node_t, tag_t = self._hall()
+        real_p = f"{tag_t}-real"
+        self._member(node_t, real_p, sms="+12015550180")
+        m_real = self._membership_id_for(real_p)
+        missing_ref = "00000000-0000-4000-8000-ffffffff0844"
+        card_t = self._card()
+        notice_t = self._clone_expired_notice_with_traces(
+            card=card_t,
+            node=node_t,
+            traces=[
+                {"reason_refs": [m_real], "high_need": False},
+                {"reason_refs": [missing_ref], "high_need": False},
+            ],
+            recipient_count=1,
+            delivery_rows=[(real_p, "sms", "+12015550180", "sending", None)],
+        )
+
+        w = self._app("ex1r2-p2-3")
+        errors = []
+        restore_reach.derive_unreached(w, tenant_id=T, errors=errors)
+        self.assertIn(
+            {"notice_id": notice_z, "code": "signed_audience_unreadable"},
+            errors,
+        )
+        self.assertIn(
+            {"notice_id": notice_t, "code": "signed_audience_unreadable"},
+            errors,
+        )
+        holds_z = self._get(f"/api/console/cards/{card_z}/holds")
+        self.assertEqual(
+            holds_z["unreadable_audience_holds"],
+            [{
+                "notice_id": notice_z,
+                "audience_idx": 0,
+                "state": "dispatch_expired",
+                "reason": "signed_audience_unreadable",
+            }],
+        )
+        holds_t = self._get(f"/api/console/cards/{card_t}/holds")
+        self.assertEqual(
+            holds_t["unreadable_audience_holds"],
+            [{
+                "notice_id": notice_t,
+                "audience_idx": 0,
+                "state": "dispatch_expired",
+                "reason": "signed_audience_unreadable",
+            }],
+        )
 
 
 if __name__ == "__main__":
