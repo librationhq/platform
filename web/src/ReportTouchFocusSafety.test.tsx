@@ -5938,3 +5938,478 @@ describe('R9 Attacker regressions (5 P0, 1 P1): all 6 R8 audit findings', () => 
     expect(document.activeElement).toBe(urgentHeading)
   })
 })
+
+describe('R10 UI #563 + Side-Kick R4 regressions: all 6 final findings', () => {
+  it('[R10 UI-563] DisplacedDisabledGuard uses tight press-point radius so deliberate 183px move to Facilities and 82px move to Retry succeed on FIRST tap while 0px repeat stays blocked', async () => {
+    const held: ReturnType<typeof deferred>[] = []
+    let postCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      if (url === '/api/reports' && init?.method === 'POST') {
+        postCount += 1
+        const reply = deferred()
+        held.push(reply)
+        return reply.promise
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    await at('/')
+    const field = screen.getByLabelText<HTMLTextAreaElement>(reportLabel)
+    fireEvent.change(field, { target: { value: 'Fictional service door.' } })
+    const sendBtn = screen.getByRole<HTMLButtonElement>('button', { name: 'Send report' })
+    sendBtn.focus()
+    await act(async () => {
+      dispatchClick(sendBtn, { detail: 0, clientX: 0, clientY: 0, pointerType: '' })
+    })
+    expect(postCount).toBe(1)
+
+    // Wide disabled textarea (top: 300, left: 16, width: 288, height: 110 -> covers both (277, 345) and (101, 398)!).
+    vi.spyOn(field, 'getBoundingClientRect').mockReturnValue({
+      top: 300,
+      left: 16,
+      width: 288,
+      height: 110,
+      right: 304,
+      bottom: 410,
+      x: 16,
+      y: 300,
+      toJSON: () => ({}),
+    })
+    // Wide disabled Send button (top: 475, left: 16, width: 140, height: 48 -> covers both (29, 498) and (110, 511)!).
+    vi.spyOn(sendBtn, 'getBoundingClientRect').mockReturnValue({
+      top: 475,
+      left: 16,
+      width: 140,
+      height: 48,
+      right: 156,
+      bottom: 523,
+      x: 16,
+      y: 475,
+      toJSON: () => ({}),
+    })
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      // Case A: Hold disabled textarea at (277, 345) -> 503 arrives -> lift -> deliberately move 183px to Facilities (102, 398) at +379ms -> MUST SUCCEED ON 1ST TAP!
+      dispatchPointerEvent(field, 'pointerdown', { pointerId: 701, pointerType: 'touch', clientX: 277, clientY: 345 })
+      const ts1 = new Event('touchstart', { bubbles: true, cancelable: true })
+      Object.defineProperty(ts1, 'changedTouches', { value: [{ identifier: 1, target: field, clientX: 277, clientY: 345 }] })
+      field.dispatchEvent(ts1)
+
+      await act(async () => {
+        held[0].resolve(new Response(null, { status: 503, statusText: 'Service Unavailable' }))
+      })
+      const facilities = within(document.getElementById('report-status')!).getByRole('link', { name: '555-0100 (demo)' })
+
+      dispatchPointerEvent(field, 'pointerup', { pointerId: 701, pointerType: 'touch', clientX: 277, clientY: 345 })
+      const te1 = new Event('touchend', { bubbles: true, cancelable: true })
+      Object.defineProperty(te1, 'changedTouches', { value: [{ identifier: 1, target: field, clientX: 277, clientY: 345 }] })
+      Object.defineProperty(te1, 'touches', { value: [] })
+      field.dispatchEvent(te1)
+      expect(te1.defaultPrevented).toBe(true)
+
+      vi.advanceTimersByTime(379)
+      let dialedFacilitiesFirstTap = false
+      facilities.addEventListener(
+        'click',
+        (e) => {
+          dialedFacilitiesFirstTap = !e.defaultPrevented
+          e.preventDefault()
+        },
+        { once: true },
+      )
+      dispatchPointerEvent(facilities, 'pointerdown', { pointerId: 702, pointerType: 'touch', clientX: 102, clientY: 398 })
+      dispatchPointerEvent(facilities, 'pointerup', { pointerId: 702, pointerType: 'touch', clientX: 102, clientY: 398 })
+      dispatchClick(facilities, { detail: 1, clientX: 102, clientY: 398, pointerType: '' })
+      expect(dialedFacilitiesFirstTap).toBe(true)
+
+      // Case B: Retry -> hold disabled Send at (29, 498) -> 503 arrives -> lift -> deliberately move 82px to Retry button (110, 511) at +389ms -> MUST SUCCEED ON 1ST TAP!
+      const retryBtn = within(document.getElementById('report-status')!).getByRole('button', { name: 'Send report again' })
+      await act(async () => {
+        dispatchClick(retryBtn, { detail: 0, clientX: 0, clientY: 0, pointerType: '' })
+      })
+      expect(postCount).toBe(2)
+
+      dispatchPointerEvent(sendBtn, 'pointerdown', { pointerId: 703, pointerType: 'touch', clientX: 29, clientY: 498 })
+      const ts2 = new Event('touchstart', { bubbles: true, cancelable: true })
+      Object.defineProperty(ts2, 'changedTouches', { value: [{ identifier: 2, target: sendBtn, clientX: 29, clientY: 498 }] })
+      sendBtn.dispatchEvent(ts2)
+
+      await act(async () => {
+        held[1].resolve(new Response(null, { status: 503, statusText: 'Service Unavailable' }))
+      })
+      const retryBtn2 = within(document.getElementById('report-status')!).getByRole('button', { name: 'Send report again' })
+
+      dispatchPointerEvent(sendBtn, 'pointerup', { pointerId: 703, pointerType: 'touch', clientX: 29, clientY: 498 })
+      const te2 = new Event('touchend', { bubbles: true, cancelable: true })
+      Object.defineProperty(te2, 'changedTouches', { value: [{ identifier: 2, target: sendBtn, clientX: 29, clientY: 498 }] })
+      Object.defineProperty(te2, 'touches', { value: [] })
+      sendBtn.dispatchEvent(te2)
+      expect(te2.defaultPrevented).toBe(true)
+
+      vi.advanceTimersByTime(389)
+      dispatchPointerEvent(retryBtn2, 'pointerdown', { pointerId: 704, pointerType: 'touch', clientX: 110, clientY: 511 })
+      dispatchPointerEvent(retryBtn2, 'pointerup', { pointerId: 704, pointerType: 'touch', clientX: 110, clientY: 511 })
+      await act(async () => {
+        dispatchClick(retryBtn2, { detail: 1, clientX: 110, clientY: 511, pointerType: '' })
+      })
+      expect(postCount).toBe(3)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('[R10 Side-Kick P0-1] VoiceOver VO+Space on tel:911 succeeds after fallback 911 focus restoration (1A-i), pre-focused standing 911 (1A-ii), and post-typing orphanMouseUp on <p> (1B)', async () => {
+    const restore = staticDocument()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      return new Response(null, { status: 404 })
+    })
+
+    try {
+      // (1A-i) Fallback #root 911 had focus -> notifyMountedAppSurface restores focus to standing 911 -> VO+Space MUST dial 911!
+      const rootEl = document.getElementById('root')!
+      const fallback911 = rootEl.querySelector<HTMLAnchorElement>('main a[href="tel:911"]')!
+      fallback911.focus()
+      resetInputSafetyForTests()
+      captureStartupFallbackSnapshot()
+
+      router.update({ history: createMemoryHistory({ initialEntries: ['/'] }) })
+      await router.load()
+      const view = render(
+        <>
+          <StandingHelpEnhancement router={router} />
+          <RouterProvider router={router} />
+        </>,
+        { container: rootEl },
+      )
+      await waitFor(() => expect(rootEl.querySelector('textarea')).not.toBeNull())
+
+      const standing911 = within(document.getElementById('standing-safety')!).getByRole('link', { name: '911' })
+      const restored911 = document.activeElement as HTMLAnchorElement
+      expect(restored911?.tagName).toBe('A')
+      expect(restored911.getAttribute('href')).toBe('tel:911')
+      let dialed1Ai = false
+      restored911.addEventListener(
+        'click',
+        (e) => {
+          dialed1Ai = !e.defaultPrevented
+          e.preventDefault()
+        },
+        { once: true },
+      )
+      dispatchClick(restored911, { detail: 0, clientX: 80, clientY: 20, pointerType: '' })
+      expect(dialed1Ai).toBe(true)
+
+      // (1A-ii) Standing 911 pre-focused BEFORE module load (no post-mount focusin!) -> VO+Space MUST dial 911!
+      standing911.focus()
+      resetInputSafetyForTests()
+      captureStartupFallbackSnapshot()
+      // Simulate fallback replaced while standing911 remained pre-focused.
+      Object.defineProperty(window, 'scrollY', { configurable: true, writable: true, value: 40 })
+      window.dispatchEvent(new Event('scroll'))
+      let dialed1Aii = false
+      standing911.addEventListener(
+        'click',
+        (e) => {
+          dialed1Aii = !e.defaultPrevented
+          e.preventDefault()
+        },
+        { once: true },
+      )
+      dispatchClick(standing911, { detail: 0, clientX: 80, clientY: 20, pointerType: '' })
+      expect(dialed1Aii).toBe(true)
+
+      // (1B) Post-typing orphanMouseUp on <p> -> VO+Space on focused standing 911 MUST dial 911!
+      Object.defineProperty(window, 'scrollY', { configurable: true, writable: true, value: 0 })
+      resetInputSafetyForTests()
+      const field = screen.getByLabelText<HTMLTextAreaElement>(reportLabel)
+      const p = screen.getByRole('main').querySelector<HTMLParagraphElement>('p')!
+      field.focus()
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'x', bubbles: true, cancelable: true }))
+      dispatchPointerEvent(p, 'pointerup', { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 60, clientY: 160 })
+      standing911.focus()
+      let dialed1B = false
+      standing911.addEventListener(
+        'click',
+        (e) => {
+          dialed1B = !e.defaultPrevented
+          e.preventDefault()
+        },
+        { once: true },
+      )
+      dispatchClick(standing911, { detail: 0, clientX: 80, clientY: 20, pointerType: '' })
+      expect(dialed1B).toBe(true)
+
+      view.unmount()
+    } finally {
+      Object.defineProperty(window, 'scrollY', { configurable: true, writable: true, value: 0 })
+      restore()
+    }
+  })
+
+  it('[R10 Side-Kick P0-2] persistent pointerId reuse protects settledTouches across onPointerCancel (2A), onPointerUp newest-match (2B), and unrelated disarmed textarea (2C)', async () => {
+    let postCount = 0
+    const held: ReturnType<typeof deferred>[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      if (url === '/api/reports' && init?.method === 'POST') {
+        postCount += 1
+        const reply = deferred()
+        held.push(reply)
+        return reply.promise
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    await at('/')
+    const field = screen.getByLabelText<HTMLTextAreaElement>(reportLabel)
+    const standing911 = within(document.querySelector<HTMLElement>('header .safety-line')!).getByRole('link', { name: '911' })
+    const p = screen.getByRole('main').querySelector<HTMLParagraphElement>('p')!
+
+    // (2A-911) Tap 1 valid tel:911 (pid=0) settles -> Tap 2 active graze on <p> (pid=0) cancels -> Tap 1 tel:911 click MUST still dial!
+    dispatchPointerEvent(standing911, 'pointerdown', { pointerId: 0, pointerType: 'touch', clientX: 80, clientY: 20 })
+    dispatchPointerEvent(standing911, 'pointerup', { pointerId: 0, pointerType: 'touch', clientX: 80, clientY: 20 })
+    dispatchPointerEvent(p, 'pointerdown', { pointerId: 0, pointerType: 'touch', clientX: 60, clientY: 160 })
+    dispatchPointerEvent(p, 'pointercancel', { pointerId: 0, pointerType: 'touch', clientX: 60, clientY: 160 })
+    let dialed2A = false
+    standing911.addEventListener(
+      'click',
+      (e) => {
+        dialed2A = !e.defaultPrevented
+        e.preventDefault()
+      },
+      { once: true },
+    )
+    dispatchClick(standing911, { detail: 1, clientX: 80, clientY: 20, pointerType: 'touch', pointerId: 0 })
+    expect(dialed2A).toBe(true)
+
+    // (2A-bypass) Case 3 disarmed Send (pid=0) settles -> Tap 2 active graze on <p> (pid=0) cancels -> Send compat click MUST STILL BE CANCELLED!
+    fireEvent.change(field, { target: { value: 'Fictional service door.' } })
+    const sendBtn = screen.getByRole('button', { name: 'Send report' })
+    dispatchPointerEvent(sendBtn, 'pointerdown', { pointerId: 0, pointerType: 'touch', clientX: 90, clientY: 280 })
+    sendBtn.focus()
+    await act(async () => {
+      dispatchClick(sendBtn, { detail: 0, clientX: 0, clientY: 0, pointerType: '' })
+    })
+    expect(postCount).toBe(1)
+    await act(async () => {
+      held[0].resolve(new Response(null, { status: 503, statusText: 'Service Unavailable' }))
+    })
+    fireEvent.change(field, { target: { value: 'Fictional service door.B' } })
+    dispatchPointerEvent(sendBtn, 'pointerup', { pointerId: 0, pointerType: 'touch', clientX: 90, clientY: 280 })
+    dispatchPointerEvent(p, 'pointerdown', { pointerId: 0, pointerType: 'touch', clientX: 60, clientY: 160 })
+    dispatchPointerEvent(p, 'pointercancel', { pointerId: 0, pointerType: 'touch', clientX: 60, clientY: 160 })
+    const bypassClick = dispatchClick(sendBtn, { detail: 1, clientX: 90, clientY: 280, pointerType: 'touch', pointerId: 0 })
+    expect(bypassClick.defaultPrevented).toBe(true)
+    expect(postCount).toBe(1)
+
+    // (2B) Tap 1 valid tel:911 (pid=0) settles -> Tap 2 touchstart+touchend on <p> settles -> trailing pointerup(pid=0, <p>) MUST NOT mutate Tap 1 tel:911!
+    resetInputSafetyForTests()
+    dispatchPointerEvent(standing911, 'pointerdown', { pointerId: 0, pointerType: 'touch', clientX: 80, clientY: 20 })
+    dispatchPointerEvent(standing911, 'pointerup', { pointerId: 0, pointerType: 'touch', clientX: 80, clientY: 20 })
+    const ts2 = new Event('touchstart', { bubbles: true, cancelable: true })
+    Object.defineProperty(ts2, 'changedTouches', { value: [{ identifier: 1, target: p }] })
+    p.dispatchEvent(ts2)
+    const te2 = new Event('touchend', { bubbles: true, cancelable: true })
+    Object.defineProperty(te2, 'changedTouches', { value: [{ identifier: 1, target: p }] })
+    p.dispatchEvent(te2)
+    dispatchPointerEvent(p, 'pointerup', { pointerId: 0, pointerType: 'touch', clientX: 60, clientY: 160 })
+    let dialed2B = false
+    standing911.addEventListener(
+      'click',
+      (e) => {
+        dialed2B = !e.defaultPrevented
+        e.preventDefault()
+      },
+      { once: true },
+    )
+    dispatchClick(standing911, { detail: 1, clientX: 80, clientY: 20, pointerType: 'touch', pointerId: 0 })
+    expect(dialed2B).toBe(true)
+
+    // (2C) Tap 1 valid tel:911 (pid=1) settles -> Tap 2 unrelated disarmed <textarea> (pid=1) settles -> Tap 1 tel:911 click MUST STILL DIAL!
+    resetInputSafetyForTests()
+    dispatchPointerEvent(standing911, 'pointerdown', { pointerId: 1, pointerType: 'pen', clientX: 80, clientY: 20 })
+    dispatchPointerEvent(standing911, 'pointerup', { pointerId: 1, pointerType: 'pen', clientX: 80, clientY: 20 })
+    dispatchPointerEvent(field, 'pointerdown', { pointerId: 1, pointerType: 'pen', clientX: 120, clientY: 300 })
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }))
+    standing911.focus()
+    dispatchPointerEvent(field, 'pointerup', { pointerId: 1, pointerType: 'pen', clientX: 120, clientY: 300 })
+    let dialed2C = false
+    standing911.addEventListener(
+      'click',
+      (e) => {
+        dialed2C = !e.defaultPrevented
+        e.preventDefault()
+      },
+      { once: true },
+    )
+    dispatchClick(standing911, { detail: 1, clientX: 80, clientY: 20, pointerType: 'pen', pointerId: 1 })
+    expect(dialed2C).toBe(true)
+  })
+
+  it('[R10 Side-Kick P0-4] resting invalid pen on Send or textarea never prevents mousedown or poisons VO+Space when a finger taps standing tel:911', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      return new Response(null, { status: 404 })
+    })
+
+    await at('/')
+    const field = screen.getByLabelText<HTMLTextAreaElement>(reportLabel)
+    fireEvent.change(field, { target: { value: 'Fictional smoke.' } })
+    const sendBtn = screen.getByRole('button', { name: 'Send report' })
+    const standing911 = within(document.querySelector<HTMLElement>('header .safety-line')!).getByRole('link', { name: '911' })
+
+    // Pen rests on Send report, then draft edit disarms it.
+    dispatchPointerEvent(sendBtn, 'pointerdown', { pointerId: 10, pointerType: 'pen', clientX: 90, clientY: 280 })
+    fireEvent.change(field, { target: { value: 'Fictional smoke B.' } })
+
+    // Finger taps standing tel:911 -> compat mousedown MUST NOT be prevented or poison tel:911!
+    dispatchPointerEvent(standing911, 'pointerdown', { pointerId: 11, pointerType: 'touch', clientX: 80, clientY: 20 })
+    dispatchPointerEvent(standing911, 'pointerup', { pointerId: 11, pointerType: 'touch', clientX: 80, clientY: 20 })
+    const md = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientX: 80, clientY: 20 })
+    standing911.dispatchEvent(md)
+    expect(md.defaultPrevented).toBe(false)
+    let dialedTouch = false
+    standing911.addEventListener(
+      'click',
+      (e) => {
+        dialedTouch = !e.defaultPrevented
+        e.preventDefault()
+      },
+      { once: true },
+    )
+    dispatchClick(standing911, { detail: 1, clientX: 80, clientY: 20, pointerType: '' })
+    expect(dialedTouch).toBe(true)
+
+    // Subsequent VoiceOver VO+Space on focused standing 911 while pen still rests MUST dial (not poisoned)!
+    standing911.focus()
+    let dialedVO = false
+    standing911.addEventListener(
+      'click',
+      (e) => {
+        dialedVO = !e.defaultPrevented
+        e.preventDefault()
+      },
+      { once: true },
+    )
+    dispatchClick(standing911, { detail: 0, clientX: 80, clientY: 20, pointerType: '' })
+    expect(dialedVO).toBe(true)
+  })
+
+  it('[R10 Side-Kick P0-3] narrows VO emergency exemption away from non-emergency Facilities (3A) and blocks shifted/orphan/activeMouse pointer clicks onto already-focused tel:911 (3B-i/ii/iii)', async () => {
+    const held: ReturnType<typeof deferred>[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      if (url === '/api/reports' && init?.method === 'POST') {
+        const reply = deferred()
+        held.push(reply)
+        return reply.promise
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    await at('/')
+    const field = screen.getByLabelText<HTMLTextAreaElement>(reportLabel)
+    fireEvent.change(field, { target: { value: 'Fictional door.' } })
+    const sendBtn = screen.getByRole('button', { name: 'Send report' })
+    sendBtn.focus()
+    await act(async () => {
+      dispatchClick(sendBtn, { detail: 0, clientX: 0, clientY: 0, pointerType: '' })
+    })
+
+    // (3A) Focused non-emergency Facilities tel:555-0100 MUST NOT bypass DisplacedDisabledGuard!
+    vi.spyOn(field, 'getBoundingClientRect').mockReturnValue({
+      top: 340,
+      left: 20,
+      width: 280,
+      height: 104,
+      right: 300,
+      bottom: 444,
+      x: 20,
+      y: 340,
+      toJSON: () => ({}),
+    })
+    dispatchPointerEvent(field, 'pointerdown', { pointerId: 801, pointerType: 'touch', clientX: 160, clientY: 392 })
+    await act(async () => {
+      held[0].resolve(new Response(null, { status: 503, statusText: 'Service Unavailable' }))
+    })
+    const facilities = within(document.getElementById('report-status')!).getByRole('link', { name: '555-0100 (demo)' })
+    dispatchPointerEvent(field, 'pointerup', { pointerId: 801, pointerType: 'touch', clientX: 160, clientY: 392 })
+    facilities.focus()
+    dispatchPointerEvent(facilities, 'pointerdown', { pointerId: 802, pointerType: 'touch', clientX: 160, clientY: 392 })
+    dispatchPointerEvent(facilities, 'pointerup', { pointerId: 802, pointerType: 'touch', clientX: 160, clientY: 392 })
+    const click3A = dispatchClick(facilities, { detail: 1, clientX: 160, clientY: 392, pointerType: '' })
+    expect(click3A.defaultPrevented).toBe(true)
+
+    // (3B-i) Shifted touch click (no mousedown) onto ALREADY-focused standing 911 MUST be cancelled!
+    resetInputSafetyForTests()
+    const header = document.querySelector<HTMLElement>('header .safety-line')!
+    const standing911 = within(header).getByRole('link', { name: '911' })
+    const campus = within(header).getByRole('link', { name: '555-0199 (demo)' })
+    standing911.focus()
+    dispatchPointerEvent(campus, 'pointerdown', { pointerId: 803, pointerType: 'touch', clientX: 160, clientY: 20 })
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 330 })
+    window.dispatchEvent(new Event('resize'))
+    dispatchPointerEvent(standing911, 'pointerup', { pointerId: 803, pointerType: 'touch', clientX: 80, clientY: 20 })
+    const click3Bi = dispatchClick(standing911, { detail: 1, clientX: 80, clientY: 20, pointerType: '' })
+    expect(click3Bi.defaultPrevented).toBe(true)
+
+    // (3B-iii) Shifted activeMouse click onto ALREADY-focused standing 911 (no new focus move) MUST be cancelled!
+    resetInputSafetyForTests()
+    const p = screen.getByRole('main').querySelector<HTMLParagraphElement>('p')!
+    standing911.focus()
+    dispatchPointerEvent(p, 'pointerdown', { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 60, clientY: 160 })
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 350 })
+    window.dispatchEvent(new Event('resize'))
+    const click3Biii = dispatchClick(standing911, { detail: 1, clientX: 80, clientY: 20, pointerType: '' })
+    expect(click3Biii.defaultPrevented).toBe(true)
+
+    // (3B-ii) Pre-load orphan click (no mousedown) onto ALREADY-focused standing 911 after scroll MUST be cancelled!
+    resetInputSafetyForTests()
+    Object.defineProperty(window, 'scrollY', { configurable: true, writable: true, value: 0 })
+    standing911.focus()
+    Object.defineProperty(window, 'scrollY', { configurable: true, writable: true, value: 80 })
+    window.dispatchEvent(new Event('scroll'))
+    dispatchPointerEvent(standing911, 'pointerup', { pointerId: 2, pointerType: 'touch', clientX: 80, clientY: 20 })
+    const click3Bii = dispatchClick(standing911, { detail: 1, clientX: 80, clientY: 20, pointerType: '' })
+    expect(click3Bii.defaultPrevented).toBe(true)
+    Object.defineProperty(window, 'scrollY', { configurable: true, writable: true, value: 0 })
+  })
+
+  it('[R10 Side-Kick P2-5] onMouseDown prevents default when activeMouse already exists with suppressCompatFocus=true', async () => {
+    const held: ReturnType<typeof deferred>[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      if (url === '/api/reports' && init?.method === 'POST') {
+        const reply = deferred()
+        held.push(reply)
+        return reply.promise
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    await at('/')
+    const field = screen.getByLabelText<HTMLTextAreaElement>(reportLabel)
+    fireEvent.change(field, { target: { value: 'Fictional door.' } })
+    const sendBtn = screen.getByRole('button', { name: 'Send report' })
+
+    // Mouse pointerdown on Send report -> keyboard submit -> 503 disarms activeMouse (suppressCompatFocus=true) -> follow-up mousedown MUST be prevented!
+    dispatchPointerEvent(sendBtn, 'pointerdown', { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 90, clientY: 280 })
+    sendBtn.focus()
+    await act(async () => {
+      dispatchClick(sendBtn, { detail: 0, clientX: 0, clientY: 0, pointerType: '' })
+    })
+    await act(async () => {
+      held[0].resolve(new Response(null, { status: 503, statusText: 'Service Unavailable' }))
+    })
+    const md = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientX: 90, clientY: 280 })
+    sendBtn.dispatchEvent(md)
+    expect(md.defaultPrevented).toBe(true)
+  })
+})
