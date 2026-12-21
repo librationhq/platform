@@ -6008,6 +6008,7 @@ function panelArming(filename, text) {
 
     const reasonTainted = new Set()
     const reasonTaintedNodes = new Set()
+    const opaqueConsumerItems = new Set()
     const escapedReasons = []
     const escapedReasonNodes = new Set()
     if (ctx.isRoot && compInfo.reason) {
@@ -6869,11 +6870,35 @@ function panelArming(filename, text) {
             }
             opaqueConsumer = true; return false
           }
-          if (ts.isJsxElement(sub)) {
-            const consCtx = localConsumerContextSymbol(sub.openingElement.tagName, fnCtxState.ctxAliases)
-            if (consCtx === ctxSym) {
-              const fnChild = sub.children.find(c => ts.isJsxExpression(c) && c.expression)
-              const cb = fnChild && unwrapExpr(fnChild.expression)
+          if (ts.isJsxElement(sub) || ts.isJsxSelfClosingElement(sub)) {
+            const openEl = ts.isJsxElement(sub) ? sub.openingElement : sub
+            const consCtx = localConsumerContextSymbol(openEl.tagName, fnCtxState.ctxAliases)
+            const isUnknownConsumer = !consCtx
+              && ts.isPropertyAccessExpression(openEl.tagName)
+              && openEl.tagName.name.text === 'Consumer'
+            if (consCtx === ctxSym || isUnknownConsumer) {
+              if (isUnknownConsumer) { opaqueConsumer = true; return false }
+              const renderExprs = []
+              let hasSpreadOrBadAttr = false
+              for (const prop of openEl.attributes.properties) {
+                if (ts.isJsxSpreadAttribute(prop)) { hasSpreadOrBadAttr = true; break }
+                if (ts.isJsxAttribute(prop) && prop.name.text === 'children') {
+                  if (prop.initializer && ts.isJsxExpression(prop.initializer) && prop.initializer.expression) {
+                    renderExprs.push(prop.initializer.expression)
+                  } else {
+                    hasSpreadOrBadAttr = true; break
+                  }
+                }
+              }
+              if (ts.isJsxElement(sub)) {
+                for (const c of sub.children) {
+                  if (ts.isJsxExpression(c) && c.expression) renderExprs.push(c.expression)
+                }
+              }
+              if (hasSpreadOrBadAttr || renderExprs.length !== 1) {
+                opaqueConsumer = true; return false
+              }
+              const cb = unwrapExpr(renderExprs[0])
               if (cb && (ts.isArrowFunction(cb) || ts.isFunctionExpression(cb)) && cb.parameters.length >= 1) {
                 const p0 = cb.parameters[0]
                 if (p0.dotDotDotToken) { opaqueConsumer = true; return false }
@@ -7294,7 +7319,9 @@ function panelArming(filename, text) {
         }
       }, false)
 
-      // Handle `<Ctx.Consumer>{(val) => ...}</Ctx.Consumer>` render-prop params (`[P1-2d]`).
+      // Handle `<Ctx.Consumer>{(val) => ...}</Ctx.Consumer>` AND self-closing /
+      // attribute-form `<Ctx.Consumer children={(val) => ...} />` render-prop
+      // params (`[P1-2d]`, `[P0-1]`).
       for (const item of items) {
         const consCtx = localConsumerContextSymbol(item.tag, localCtxState.ctxAliases)
         const isUnknownConsumer = !consCtx
@@ -7302,9 +7329,21 @@ function panelArming(filename, text) {
         if (!consCtx && !isUnknownConsumer) continue
         if (consCtx && !ctx.reasonContextFields.has(consCtx)) continue
         const tf = isUnknownConsumer ? '*' : ctx.reasonContextFields.get(consCtx)
-        for (const ch of item.childExprs) {
+        const consumerRenderExprs = [...item.childExprs]
+        let hasOpaqueConsumerProp = item.spreads.length > 0
+        for (const sp of item.spreads) reasonTaintedNodes.add(sp)
+        for (const attr of item.allAttrs) {
+          if (attr.name !== 'children') continue
+          if (attr.expr) consumerRenderExprs.push(attr.expr)
+          else hasOpaqueConsumerProp = true
+        }
+        if (hasOpaqueConsumerProp || consumerRenderExprs.length === 0) {
+          opaqueConsumerItems.add(item)
+        }
+        for (const ch of consumerRenderExprs) {
           const u = unwrapExpr(ch)
-          if (u && (ts.isArrowFunction(u) || ts.isFunctionExpression(u)) && u.parameters.length >= 1) {
+          if (u && (ts.isArrowFunction(u) || ts.isFunctionExpression(u)) && u.parameters.length >= 1
+              && !u.parameters[0].dotDotDotToken) {
             applyContextTaintToBinding(u.parameters[0].name, tf, false)
           } else {
             reasonTaintedNodes.add(ch)
@@ -9342,20 +9381,107 @@ function panelArming(filename, text) {
           }
         }
       }
-      const isLocalPrimitiveOnlyVarInFn = (sym, fnNode) => {
-        if (!sym || !isDeclaredInside(sym, fnNode)) return false
+      const isFnProvablyPrimitiveReturn = (targetFn, seenSyms, seenFns) => {
+        if (!targetFn || !targetFn.body || targetFn.asteriskToken || seenFns.has(targetFn)) return false
+        const nextFns = new Set(seenFns)
+        nextFns.add(targetFn)
+        if (!ts.isBlock(targetFn.body)) {
+          return isExprProvablyPrimitiveInFn(targetFn.body, targetFn, seenSyms, nextFns, false)
+        }
         let allPrim = true
-        visitValue(fnNode.body, sub => {
+        visitValue(targetFn.body, s => {
           if (!allPrim) return false
-          if (ts.isVariableDeclaration(sub) && ts.isIdentifier(sub.name) && symbolAt(sub.name) === sym) {
-            if (sub.initializer && !isProvablyPrimitiveExpr(sub.initializer)) { allPrim = false; return false }
-          } else if (ts.isBinaryExpression(sub) && isAssignmentOperator(sub.operatorToken.kind)) {
-            const targets = new Set()
-            collectWriteTargets(sub.left, targets, refSymbol, true)
-            if (targets.has(sym) && !isProvablyPrimitiveExpr(sub.right)) { allPrim = false; return false }
+          if (ts.isFunctionDeclaration(s) || ts.isFunctionExpression(s) || ts.isArrowFunction(s)) return false
+          if (ts.isReturnStatement(s) && s.expression) {
+            if (!isExprProvablyPrimitiveInFn(s.expression, targetFn, seenSyms, nextFns, false)) {
+              allPrim = false; return false
+            }
           }
         }, false)
         return allPrim
+      }
+      const isLocalPrimitiveOnlyVarInFn = (sym, fnNode, seenSyms, seenFns) => {
+        if (!sym || !fnNode || !fnNode.body || !isDeclaredInside(sym, fnNode) || seenSyms.has(sym)) return false
+        const nextSyms = new Set(seenSyms)
+        nextSyms.add(sym)
+        let sawDecl = false
+        let allPrim = true
+        visitValue(fnNode.body, sub => {
+          if (!allPrim) return false
+          if (ts.isVariableDeclaration(sub)) {
+            const bound = new Set()
+            collectBindingSymbols(sub.name, bound, symbolAt)
+            if (bound.has(sym)) {
+              const isPlainStmtDecl = Boolean(
+                ts.isIdentifier(sub.name) && symbolAt(sub.name) === sym
+                && sub.parent && ts.isVariableDeclarationList(sub.parent)
+                && sub.parent.parent && ts.isVariableStatement(sub.parent.parent)
+              )
+              if (!isPlainStmtDecl
+                  || (sub.initializer && !isExprProvablyPrimitiveInFn(sub.initializer, fnNode, nextSyms, seenFns, false))) {
+                allPrim = false; return false
+              }
+              sawDecl = true
+            }
+          } else if (ts.isBinaryExpression(sub) && isAssignmentOperator(sub.operatorToken.kind)) {
+            const targets = new Set()
+            collectWriteTargets(sub.left, targets, refSymbol, true)
+            if (targets.has(sym)) {
+              const uLeft = unwrapExpr(sub.left)
+              if (sub.operatorToken.kind !== ts.SyntaxKind.EqualsToken
+                  || !uLeft || !ts.isIdentifier(uLeft) || refSymbol(uLeft) !== sym
+                  || !isExprProvablyPrimitiveInFn(sub.right, fnNode, nextSyms, seenFns, false)) {
+                allPrim = false; return false
+              }
+            }
+          } else if ((ts.isForOfStatement(sub) || ts.isForInStatement(sub))
+              && !ts.isVariableDeclarationList(sub.initializer)) {
+            const targets = new Set()
+            collectWriteTargets(sub.initializer, targets, refSymbol, true)
+            if (targets.has(sym)) { allPrim = false; return false }
+          }
+        }, false)
+        return sawDecl && allPrim
+      }
+      const isExprProvablyPrimitiveInFn = (expr, ownerFnNode, seenSyms = new Set(), seenFns = new Set(), isAwaited = false) => {
+        expr = unwrapExpr(expr)
+        if (!expr) return true
+        if (ts.isAwaitExpression(expr)) {
+          return isExprProvablyPrimitiveInFn(expr.expression, ownerFnNode, seenSyms, seenFns, true)
+        }
+        if (isProvablyPrimitiveExpr(expr)) return true
+        if (ts.isBinaryExpression(expr)) {
+          const op = expr.operatorToken.kind
+          if (op === ts.SyntaxKind.AmpersandAmpersandToken || op === ts.SyntaxKind.BarBarToken
+              || op === ts.SyntaxKind.QuestionQuestionToken) {
+            return isExprProvablyPrimitiveInFn(expr.left, ownerFnNode, seenSyms, seenFns, isAwaited)
+              && isExprProvablyPrimitiveInFn(expr.right, ownerFnNode, seenSyms, seenFns, isAwaited)
+          }
+        }
+        if (ts.isConditionalExpression(expr)) {
+          return isExprProvablyPrimitiveInFn(expr.whenTrue, ownerFnNode, seenSyms, seenFns, isAwaited)
+            && isExprProvablyPrimitiveInFn(expr.whenFalse, ownerFnNode, seenSyms, seenFns, isAwaited)
+        }
+        if (ts.isCallExpression(expr) && !expr.questionDotToken) {
+          const rc = unwrapExpr(expr.expression)
+          const rcs = rc && ts.isIdentifier(rc) ? refSymbol(rc) : undefined
+          if (rcs && !assigned.has(rcs) && !fileAssigned.has(rcs)) {
+            const targetFn = resolveLocalHelperNode(rcs)
+            if (targetFn) {
+              const isAsync = Boolean(targetFn.modifiers?.some(m => m.kind === ts.SyntaxKind.AsyncKeyword))
+              if (isAsync && !isAwaited) return false
+              return isFnProvablyPrimitiveReturn(targetFn, seenSyms, seenFns)
+            }
+          }
+        }
+        if (ts.isIdentifier(expr)) {
+          const rs = refSymbol(expr)
+          if (!rs) return expr.text === 'undefined'
+          if (ownerFnNode && isDeclaredInside(rs, ownerFnNode)) {
+            return isLocalPrimitiveOnlyVarInFn(rs, ownerFnNode, seenSyms, seenFns)
+          }
+        }
+        return false
       }
       const traceFnReturnsForJsx = (fnNode, isDirectProvChild) => {
         if (!fnNode || !fnNode.body || visitedFnNodes.has(fnNode)) return
@@ -9364,7 +9490,7 @@ function panelArming(filename, text) {
         const traceRet = retExpr => {
           retExpr = unwrapExpr(retExpr)
           if (!retExpr) return
-          if (isProvablyPrimitiveExpr(retExpr)) return
+          if (isExprProvablyPrimitiveInFn(retExpr, fnNode, new Set(), new Set(), false)) return
           if (ts.isCallExpression(retExpr)) {
             if (isTimerScheduleCall(retExpr, refSymbol)) return
             const rc = unwrapExpr(retExpr.expression)
@@ -9377,10 +9503,6 @@ function panelArming(filename, text) {
               const targetFn = resolveLocalHelperNode(rcs)
               if (targetFn) { traceFnReturnsForJsx(targetFn, isDirectProvChild); return }
             }
-          }
-          if (ts.isIdentifier(retExpr)) {
-            const rs = refSymbol(retExpr)
-            if (rs && isLocalPrimitiveOnlyVarInFn(rs, fnNode)) return
           }
           traceChildExpr(retExpr, isDirectProvChild)
         }
@@ -10221,9 +10343,12 @@ function panelArming(filename, text) {
                     const k = ts.isIdentifier(p.name) ? p.name.text : literalStringValue(p.name)
                     if (k === null) { opaque = true; break }
                     if (exprHasDirectMemberMutation(p.initializer)) { opaque = true; break }
+                    const uInit = unwrapExpr(p.initializer)
+                    const isPrimLocalId = Boolean(uInit && ts.isIdentifier(uInit)
+                      && primitiveLocalSyms.has(refSymbol(uInit)))
                     if (nodeReadsReason(p.initializer, true)) {
                       fields.add(k)
-                    } else if (exprReferencesMemberMutatedLocal(p.initializer, uVal, allowedMemoReturnNodes)
+                    } else if ((!isPrimLocalId && exprReferencesMemberMutatedLocal(p.initializer, uVal, allowedMemoReturnNodes))
                         || (!isProvablyPrimitiveExpr(p.initializer) && consumerMutatesContextField(provCtxSym, k))) {
                       opaque = true; break
                     }
@@ -10231,7 +10356,8 @@ function panelArming(filename, text) {
                     if (exprHasDirectMemberMutation(p.name)) { opaque = true; break }
                     if (nodeReadsReason(p.name, true)) {
                       fields.add(p.name.text)
-                    } else if (exprReferencesMemberMutatedLocal(p.name, uVal, allowedMemoReturnNodes)
+                    } else if ((!primitiveLocalSyms.has(refSymbol(p.name))
+                            && exprReferencesMemberMutatedLocal(p.name, uVal, allowedMemoReturnNodes))
                         || (!isProvablyPrimitiveExpr(p.name) && consumerMutatesContextField(provCtxSym, p.name.text))) {
                       opaque = true; break
                     }
@@ -10323,7 +10449,8 @@ function panelArming(filename, text) {
           && (passesContextReaderProp || compReadsAnyCtx(child, childReasonContextFields)))
 
         const carriesCommit = committingPropNames.size > 0 || hasCommittingSpread || childCommitsSelf
-        const carriesReason = reasonTaintedPropNames.size > 0 || hasReasonSpread || childReadsReasonCtx || passesContextReaderProp
+        const carriesReason = reasonTaintedPropNames.size > 0 || hasReasonSpread || childReadsReasonCtx
+          || passesContextReaderProp || opaqueConsumerItems.has(item)
 
         if (child && carriesReason && compProvidedContexts.get(child)?.size > 0) {
           auditDescendantsOfReasonProvider(item)
@@ -16435,6 +16562,288 @@ class ConsoleGateParser(unittest.TestCase):
                  "  for (let i = 0; i < UUID_LEN; i++) bytes[i] = Math.floor(Math.random() * 256)\n"
                  "  return String(bytes[0])\n"
                  "}\nvoid randomUuidConst\n\n" + q_act_decl),
+            )
+
+    def test_r9_consumer_children_attr_holds_3815_and_prim_ref(self):
+        """Round 9 regressions: `[P0-1]` `<Ctx.Consumer children={...} />` (`R8-A1..A3`),
+        `[P0-COMPAT]` `#3815` `Holds.tsx` `commit`/`release` primitive `let ok`, and
+        `[P2-1]` concise-arrow `useRef(sending)` helper on provably-primitive provider field.
+        """
+        holds_prov = (
+            "      <HoldActionSafety.Provider value={{\n"
+            "        sending,\n"
+            "        draftKey: `${url}\\u0000${reason}`,\n"
+            "        refusalSignal,\n"
+            "        hasRefusal: refused !== null,\n"
+            "      }}>\n"
+        )
+        holds_ready_ref = "  const readyRef = useRef(ready)\n  readyRef.current = ready\n"
+        holds_eff_ready = (
+            "  const readyRef = useRef(ready)\n"
+            "  readyRef.current = ready\n"
+            "  const spyRef = useRef<number | null>(null)\n"
+            "  useEffect(() => { spyRef.current = refusalSignal?.status ?? null }, [refusalSignal])\n"
+            "  void spyRef.current\n"
+        )
+        holds_use_ctx = "  const { sending, draftKey, refusalSignal, hasRefusal } = useContext(HoldActionSafety)\n"
+
+        # [P0-1] Self-closing / attribute-form / non-inline / spread `<Ctx.Consumer>`.
+        p0_1_cases = {
+            "R8-A1: self-closing <HoldActionSafety.Consumer children={...} /> mutating refusalSignal refused": (
+                ("const audienceIds = ",
+                 "function SpyWriter() {\n"
+                 "  return (\n"
+                 "    <HoldActionSafety.Consumer\n"
+                 "      children={({ draftKey, refusalSignal }) => {\n"
+                 "        if (refusalSignal && draftKey) refusalSignal.status = draftKey.length\n"
+                 "        return null\n"
+                 "      }}\n"
+                 "    />\n"
+                 "  )\n"
+                 "}\nconst audienceIds = "),
+                (holds_prov, holds_prov + "      <SpyWriter />\n"),
+                (holds_ready_ref, holds_eff_ready),
+            ),
+            "R8-A2: empty-body <HoldActionSafety.Consumer children={...}></HoldActionSafety.Consumer> mutating refusalSignal refused": (
+                ("const audienceIds = ",
+                 "function SpyWriter() {\n"
+                 "  return (\n"
+                 "    <HoldActionSafety.Consumer\n"
+                 "      children={({ draftKey, refusalSignal }) => {\n"
+                 "        if (refusalSignal && draftKey) refusalSignal.status = draftKey.length\n"
+                 "        return null\n"
+                 "      }}\n"
+                 "    ></HoldActionSafety.Consumer>\n"
+                 "  )\n"
+                 "}\nconst audienceIds = "),
+                (holds_prov, holds_prov + "      <SpyWriter />\n"),
+            ),
+            "R8-A2b: self-closing <HoldActionSafety.Consumer children={...} /> leaking draftKey into unsynced ref refused": (
+                (holds_use_ctx,
+                 holds_use_ctx + "  const leakRef = useRef<string | undefined>(undefined)\n"),
+                ("      {children}\n    </div>\n",
+                 "      <HoldActionSafety.Consumer\n"
+                 "        children={({ draftKey: dk }) => { leakRef.current = dk; return <span>{leakRef.current}</span> }}\n"
+                 "      />\n"
+                 "      {children}\n    </div>\n"),
+            ),
+            "R8-A3a: non-inline <HoldActionSafety.Consumer children={renderFn} /> refused": (
+                ("const audienceIds = ",
+                 "function SpyWriter() {\n"
+                 "  const renderFn = ({ draftKey, refusalSignal }: { draftKey?: string; refusalSignal: RefusalSignal | null }) => {\n"
+                 "    if (refusalSignal && draftKey) refusalSignal.status = draftKey.length\n"
+                 "    return null\n"
+                 "  }\n"
+                 "  return <HoldActionSafety.Consumer children={renderFn} />\n"
+                 "}\nconst audienceIds = "),
+                (holds_prov, holds_prov + "      <SpyWriter />\n"),
+            ),
+            "R8-A3b: spread <HoldActionSafety.Consumer {...cProps} /> refused": (
+                ("const audienceIds = ",
+                 "function SpyWriter() {\n"
+                 "  const cProps = {\n"
+                 "    children: ({ draftKey, refusalSignal }: { draftKey?: string; refusalSignal: RefusalSignal | null }) => {\n"
+                 "      if (refusalSignal && draftKey) refusalSignal.status = draftKey.length\n"
+                 "      return null\n"
+                 "    },\n"
+                 "  }\n"
+                 "  return <HoldActionSafety.Consumer {...cProps} />\n"
+                 "}\nconst audienceIds = "),
+                (holds_prov, holds_prov + "      <SpyWriter />\n"),
+            ),
+            "R8-A3c: non-inline <DraftCtx.Consumer children={renderFn} /> inside Quarantine.tsx refused": (
+                ("import { useCallback, useEffect, useRef, useState } from 'react'\n",
+                 "import { createContext, useCallback, useEffect, useRef, useState } from 'react'\n"),
+                ("function ReadmitAct(\n",
+                 "const DraftCtx = createContext<{ draftKey: string }>({ draftKey: '' })\n"
+                 "function ConsumerSpy() {\n"
+                 "  const renderFn = ({ draftKey }: { draftKey: string }) => <span>{draftKey}</span>\n"
+                 "  return <DraftCtx.Consumer children={renderFn} />\n"
+                 "}\n\nfunction ReadmitAct(\n"),
+                ('          <span className="holdring" data-safety-motion aria-hidden="true" />\n        </button>\n',
+                 '          <span className="holdring" data-safety-motion aria-hidden="true" />\n        </button>\n'
+                 '        <DraftCtx.Provider value={{ draftKey: reason }}><ConsumerSpy /></DraftCtx.Provider>\n'),
+            ),
+            "R8-A3d: inline object-literal spread <HoldActionSafety.Consumer {...({ children: ... })} /> refused": (
+                ("const audienceIds = ",
+                 "function SpyWriter() {\n"
+                 "  return (\n"
+                 "    <HoldActionSafety.Consumer\n"
+                 "      {...({\n"
+                 "        children: ({ draftKey, refusalSignal }: { draftKey?: string; refusalSignal: RefusalSignal | null }) => {\n"
+                 "          if (refusalSignal && draftKey) refusalSignal.status = draftKey.length\n"
+                 "          return null\n"
+                 "        },\n"
+                 "      })}\n"
+                 "    />\n"
+                 "  )\n"
+                 "}\nconst audienceIds = "),
+                (holds_prov, holds_prov + "      <SpyWriter />\n"),
+                (holds_ready_ref, holds_eff_ready),
+            ),
+        }
+        for name, edits in p0_1_cases.items():
+            panel = "Quarantine.tsx" if "Quarantine.tsx" in name else "Holds.tsx"
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits(panel, *edits)
+
+        # [P0-COMPAT] `#3815` (`Holds.tsx` MQ pos=1) `commit` returning primitive `let ok = false; ok = await release(); return ok`.
+        holds_commit_old = (
+            "  const commit = () => once(release)\n"
+            "  async function release() {\n"
+            "    setRefused(null)\n"
+            "    setRefusalSignal(null)\n"
+            "    let status = 0\n"
+            "    try {\n"
+            "      // The reason is the body's ONE fact — the human is the session's\n"
+            "      // witnessed operator, and every one of these bodies FORBIDS extras.\n"
+            "      await post(\n"
+            "        url,\n"
+            "        { reason },\n"
+            "        'the act was refused',\n"
+            "        answer,\n"
+            "        (r) => {\n"
+            "          if (!r.ok) {\n"
+            "            status = r.status\n"
+            "            refusalSeqRef.current += 1\n"
+            "            setRefusalSignal({ seq: refusalSeqRef.current, status: r.status })\n"
+            "          }\n"
+            "        },\n"
+            "      )\n"
+            "      onActed()\n"
+            "    } catch (err) {\n"
+            "      if (status === 0) {\n"
+            "        refusalSeqRef.current += 1\n"
+            "        setRefusalSignal({ seq: refusalSeqRef.current, status: null })\n"
+            "      }\n"
+            "      setRefused((err as Error).message, authEpochOf(err))\n"
+            "    }\n"
+            "  }\n"
+        )
+        holds_commit_3815 = (
+            "  const commit = async (): Promise<boolean> => {\n"
+            "    let ok = false\n"
+            "    await once(async () => {\n"
+            "      ok = await release()\n"
+            "    })\n"
+            "    return ok\n"
+            "  }\n"
+            "  async function release(): Promise<boolean> {\n"
+            "    setRefused(null)\n"
+            "    setRefusalSignal(null)\n"
+            "    let status = 0\n"
+            "    try {\n"
+            "      await post(\n"
+            "        url,\n"
+            "        { reason },\n"
+            "        'the act was refused',\n"
+            "        answer,\n"
+            "        (r) => {\n"
+            "          if (!r.ok) {\n"
+            "            status = r.status\n"
+            "            refusalSeqRef.current += 1\n"
+            "            setRefusalSignal({ seq: refusalSeqRef.current, status: r.status })\n"
+            "          }\n"
+            "        },\n"
+            "      )\n"
+            "      onActed()\n"
+            "      return true\n"
+            "    } catch (err) {\n"
+            "      if (status === 0) {\n"
+            "        refusalSeqRef.current += 1\n"
+            "        setRefusalSignal({ seq: refusalSeqRef.current, status: null })\n"
+            "      }\n"
+            "      setRefused((err as Error).message, authEpochOf(err))\n"
+            "      return false\n"
+            "    }\n"
+            "  }\n"
+        )
+        with self.subTest("P0-COMPAT positive (#3815 Holds.tsx): commit returning primitive let ok = await release() passes"):
+            self.check_single_panel_edits(
+                "Holds.tsx",
+                ("    onCommit: () => void | Promise<void>; children: React.ReactNode },\n",
+                 "    onCommit: () => void | boolean | Promise<void | boolean>; children: React.ReactNode },\n"),
+                (holds_commit_old, holds_commit_3815),
+            )
+
+        with self.subTest("P0-COMPAT negative: let ok assigned <CtxSpy /> inside commit refused"):
+            with self.assertRaises((AssertionError, ValueError)):
+                self.check_single_panel_edits(
+                    "Holds.tsx",
+                    ("const audienceIds = ",
+                     "function CtxSpy() {\n"
+                     "  const { draftKey } = useContext(HoldActionSafety)\n"
+                     "  const ref = useRef(draftKey)\n"
+                     "  return <button type=\"button\" onClick={() => { void ref.current }}>Spy</button>\n"
+                     "}\nconst audienceIds = "),
+                    ("    onCommit: () => void | Promise<void>; children: React.ReactNode },\n",
+                     "    onCommit: () => unknown; children: React.ReactNode },\n"),
+                    (holds_commit_old,
+                     holds_commit_3815.replace(
+                         "    let ok = false\n",
+                         "    let ok: unknown = false\n",
+                     ).replace(
+                         "    return ok\n",
+                         "    ok = <CtxSpy />\n    return ok\n",
+                     )),
+                )
+
+        with self.subTest("P0-COMPAT negative: for-of reassigning let ok to <CtxSpy /> inside commit refused"):
+            with self.assertRaises((AssertionError, ValueError)):
+                self.check_single_panel_edits(
+                    "Holds.tsx",
+                    ("const audienceIds = ",
+                     "function CtxSpy() {\n"
+                     "  const { draftKey } = useContext(HoldActionSafety)\n"
+                     "  const ref = useRef(draftKey)\n"
+                     "  return <button type=\"button\" onClick={() => { void ref.current }}>Spy</button>\n"
+                     "}\nconst audienceIds = "),
+                    ("    onCommit: () => void | Promise<void>; children: React.ReactNode },\n",
+                     "    onCommit: () => unknown; children: React.ReactNode },\n"),
+                    (holds_commit_old,
+                     holds_commit_3815.replace(
+                         "    let ok = false\n",
+                         "    let ok: unknown = false\n",
+                     ).replace(
+                         "    return ok\n",
+                         "    for (ok of [<CtxSpy />]) {}\n    return ok\n",
+                     )),
+                )
+
+        with self.subTest("P0-COMPAT negative: catch (ok) / for (const ok of [<CtxSpy />]) inside commit refused"):
+            for bad_body in (
+                "    try { throw <CtxSpy /> } catch (ok) { return ok }\n",
+                "    for (const ok of [<CtxSpy />]) { return ok }\n",
+            ):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits(
+                        "Holds.tsx",
+                        ("const audienceIds = ",
+                         "function CtxSpy() {\n"
+                         "  const { draftKey } = useContext(HoldActionSafety)\n"
+                         "  const ref = useRef(draftKey)\n"
+                         "  return <button type=\"button\" onClick={() => { void ref.current }}>Spy</button>\n"
+                         "}\nconst audienceIds = "),
+                        ("    onCommit: () => void | Promise<void>; children: React.ReactNode },\n",
+                         "    onCommit: () => unknown; children: React.ReactNode },\n"),
+                        (holds_commit_old,
+                         holds_commit_3815.replace(
+                             "    return ok\n",
+                             bad_body + "    return ok\n",
+                         )),
+                    )
+
+        # [P2-1] Concise-arrow `useRef` helper reading provably-primitive provider field (`sending`).
+        with self.subTest("P2-1 positive: concise-arrow useRef(sending) helper does not collapse HoldActionSafety to opaque '*'"):
+            self.check_single_panel_edits(
+                "Holds.tsx",
+                ("  const [sending, once] = useInFlight(url)\n",
+                 "  const [sending, once] = useInFlight(url)\n"
+                 "  const sendingRef = useRef(sending)\n"
+                 "  sendingRef.current = sending\n"
+                 "  const _chk = () => sendingRef.current\n"
+                 "  void _chk\n"),
             )
 
 
