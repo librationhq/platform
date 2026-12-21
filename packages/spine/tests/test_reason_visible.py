@@ -4094,7 +4094,145 @@ function panelArming(filename, text) {
   // `const SafetyConsumer = Ctx.Consumer`, `const { Consumer } = Ctx`,
   // `const Box = { C: Ctx.Consumer }`, `Object.assign(box, { C: Ctx.Consumer })`).
   const fileTopUnallowlistedCtxSyms = new Set()
-  {
+  function collectLocalContextState(bodyNode) {
+    return collectContextStateInScope(bodyNode, topContextState)
+  }
+  if (fileLocalContexts.size > 0) {
+    const NON_MUTATING_COLLECTION_READS = new Set([
+      'map', 'flatMap', 'filter', 'some', 'every', 'find', 'findIndex',
+      'slice', 'concat', 'join', 'includes', 'indexOf', 'lastIndexOf',
+      'get', 'has', 'keys', 'values', 'entries', 'at',
+    ])
+    const addCtxRefs = (ctxs, opaque) => {
+      if (opaque || ctxs.size === 0) {
+        for (const c of fileLocalContexts) fileTopUnallowlistedCtxSyms.add(c)
+      } else {
+        for (const c of ctxs) fileTopUnallowlistedCtxSyms.add(c)
+      }
+    }
+    const isTopAuditedJsxTag = id => Boolean(
+      id.parent
+      && (ts.isJsxOpeningElement(id.parent) || ts.isJsxSelfClosingElement(id.parent)
+          || ts.isJsxClosingElement(id.parent))
+      && id.parent.tagName === id
+      && ts.isIdentifier(id)
+      && fileTopFnNodes.has(refSymbol(id))
+    )
+    const extractCtxReaderRefs = (root, state) => {
+      let hit = false
+      let opaque = false
+      const ctxs = new Set()
+      visitValue(root, sub => {
+        if (ts.isCallExpression(sub)) {
+          const res = readContextsForCall(sub, state)
+          if (res) {
+            hit = true
+            if (res.opaque) opaque = true
+            for (const c of res.ctxs) ctxs.add(c)
+            return
+          }
+        }
+        if (ts.isJsxOpeningElement(sub) || ts.isJsxSelfClosingElement(sub)) {
+          const consCtx = localConsumerContextSymbol(sub.tagName, state.ctxAliases)
+          if (consCtx) { hit = true; ctxs.add(consCtx); return }
+          if (ts.isPropertyAccessExpression(sub.tagName) && sub.tagName.name.text === 'Consumer') {
+            hit = true; opaque = true; return
+          }
+        }
+        if (isContextReadHookCallee(sub)) {
+          const isDirectCallee = Boolean(sub.parent && ts.isCallExpression(sub.parent) && sub.parent.expression === sub)
+          if (!isDirectCallee) { hit = true; opaque = true }
+          return
+        }
+        if (ts.isIdentifier(sub) && isValueReadIdentifier(sub)) {
+          if (isTopAuditedJsxTag(sub)) return
+          const s = refSymbol(sub)
+          if (!s) return
+          if (state.reactCtxFns.has(s)) {
+            const isDirectCallee = Boolean(sub.parent && ts.isCallExpression(sub.parent) && sub.parent.expression === sub)
+            if (!isDirectCallee) { hit = true; opaque = true }
+            return
+          }
+          const ctxRoot = state.ctxAliases.get(s)
+          if (ctxRoot && !isAllowlistedContextSymbolRead(sub, state)) {
+            hit = true; ctxs.add(ctxRoot); return
+          }
+          const hInfo = state.hookToCtxs.get(s)
+          if (hInfo) {
+            hit = true
+            if (hInfo.opaque) opaque = true
+            for (const x of hInfo.ctxs) ctxs.add(x)
+            return
+          }
+          const cInfo = state.hookContainers.get(s)
+          if (cInfo) {
+            hit = true
+            if (cInfo.opaque) opaque = true
+            for (const x of cInfo.allCtxs) ctxs.add(x)
+          }
+        }
+      }, false)
+      return hit ? { ctxs, opaque } : null
+    }
+    const isOuterTargetSym = (sym, scopeNode) => Boolean(sym && (!scopeNode || !isDeclaredInside(sym, scopeNode)))
+    const checkOuterCtxStashNode = (sub, state, scopeNode) => {
+      if (ts.isBinaryExpression(sub) && isAssignmentOperator(sub.operatorToken.kind)) {
+        const targets = new Set()
+        collectWriteTargets(sub.left, targets, refSymbol, true)
+        const uLeft = unwrapExpr(sub.left)
+        if (uLeft && !ts.isIdentifier(uLeft)) {
+          visitValue(uLeft, id => {
+            if (ts.isIdentifier(id) && isValueReadIdentifier(id)) {
+              const s = refSymbol(id)
+              if (s) targets.add(s)
+            }
+          }, true)
+        }
+        if ([...targets].some(t => isOuterTargetSym(t, scopeNode))) {
+          const refs = extractCtxReaderRefs(sub.right, state)
+          if (refs) addCtxRefs(refs.ctxs, refs.opaque)
+        }
+      } else if ((ts.isForOfStatement(sub) || ts.isForInStatement(sub))
+          && !ts.isVariableDeclarationList(sub.initializer)) {
+        const targets = new Set()
+        collectWriteTargets(sub.initializer, targets, refSymbol, true)
+        if ([...targets].some(t => isOuterTargetSym(t, scopeNode))) {
+          const refs = extractCtxReaderRefs(sub.expression, state)
+          if (refs) addCtxRefs(refs.ctxs, refs.opaque)
+        }
+      } else if (ts.isCallExpression(sub) && sub.arguments.length > 0) {
+        const callee = unwrapExpr(sub.expression)
+        let targetSym = null
+        let argStart = 0
+        if (callee && (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee))) {
+          const methodName = ts.isPropertyAccessExpression(callee) ? callee.name.text : literalStringValue(callee.argumentExpression)
+          const recvSym = receiverRootSymbol(callee.expression, refSymbol)
+          if (recvSym && isOuterTargetSym(recvSym, scopeNode)
+              && !(methodName && NON_MUTATING_COLLECTION_READS.has(methodName))) {
+            targetSym = recvSym
+          } else if (ts.isPropertyAccessExpression(callee)) {
+            const base = unwrapExpr(callee.expression)
+            if (base && ts.isIdentifier(base) && !refSymbol(base)
+                && ((base.text === 'Object'
+                     && (callee.name.text === 'assign' || callee.name.text === 'defineProperty' || callee.name.text === 'defineProperties'))
+                    || (base.text === 'Reflect'
+                        && (callee.name.text === 'set' || callee.name.text === 'defineProperty')))) {
+              const a0Sym = receiverRootSymbol(sub.arguments[0], refSymbol)
+              if (a0Sym && isOuterTargetSym(a0Sym, scopeNode)) {
+                targetSym = a0Sym
+                argStart = 1
+              }
+            }
+          }
+        }
+        if (targetSym) {
+          for (let i = argStart; i < sub.arguments.length; i++) {
+            const refs = extractCtxReaderRefs(sub.arguments[i], state)
+            if (refs) addCtxRefs(refs.ctxs, refs.opaque)
+          }
+        }
+      }
+    }
     const topFnBodies = new Set()
     for (const fnNode of fileTopFnNodes.values()) {
       if (fnNode?.body) topFnBodies.add(fnNode.body)
@@ -4108,11 +4246,77 @@ function panelArming(filename, text) {
           fileTopUnallowlistedCtxSyms.add(ctxRoot)
         }
       }
+      checkOuterCtxStashNode(n, topContextState, null)
     }
     for (const stmt of source.statements) visitValue(stmt, scanTopForBadCtx, false)
-  }
-  function collectLocalContextState(bodyNode) {
-    return collectContextStateInScope(bodyNode, topContextState)
+
+    // Audit every top-level function/arrow body with its own `fnCtxState`
+    // (`R11 [P0-1]`, closing `R10-Q1`, `R10-Q2`, `R10-Q3`, and module-container
+    // stashes like `arr.push(() => useContext(PrimCtx))`).
+    for (const fnNode of fileTopFnNodes.values()) {
+      if (!fnNode?.body) continue
+      const fnCtxState = collectLocalContextState(fnNode.body)
+      const fnAssigned = assignedSymbols(fnNode, refSymbol)
+      const isPureJsxHoldingTopAuditedTagsOnly = sym => {
+        if (!sym || fnAssigned.has(sym) || fileAssigned.has(sym)) return false
+        const decls = sym.declarations
+        if (!decls || decls.length !== 1) return false
+        const d = decls[0]
+        if (!ts.isVariableDeclaration(d) || !d.initializer || !ts.isIdentifier(d.name)
+            || !d.parent || !ts.isVariableDeclarationList(d.parent)
+            || !(d.parent.flags & ts.NodeFlags.Const)) return false
+        const init = unwrapExpr(d.initializer)
+        if (!init || !(ts.isJsxElement(init) || ts.isJsxSelfClosingElement(init) || ts.isJsxFragment(init))) {
+          return false
+        }
+        let hasReal = false
+        visitValue(init, sub => {
+          if (hasReal) return false
+          if (isContextReadHookCallee(sub)) { hasReal = true; return false }
+          if (ts.isIdentifier(sub) && isValueReadIdentifier(sub)) {
+            if (isTopAuditedJsxTag(sub)) return
+            const s = refSymbol(sub)
+            if (s && (fnCtxState.reactCtxFns.has(s) || fnCtxState.hookToCtxs.has(s) || fnCtxState.hookContainers.has(s)
+                || (fnCtxState.ctxAliases.has(s) && !isAllowlistedContextSymbolRead(sub, fnCtxState)))) {
+              hasReal = true; return false
+            }
+          }
+        }, false)
+        return !hasReal
+      }
+      for (const bad of collectUnallowlistedContextReaderReads(fnNode, fnCtxState)) {
+        if (isTopAuditedJsxTag(bad)) continue
+        if (ts.isIdentifier(bad) && bad.parent && ts.isJsxExpression(bad.parent) && bad.parent.expression === bad
+            && isPureJsxHoldingTopAuditedTagsOnly(refSymbol(bad))) {
+          continue
+        }
+        const ctxs = new Set()
+        let opaque = false
+        if (isContextReadHookCallee(bad)) {
+          opaque = true
+        } else if (ts.isIdentifier(bad)) {
+          const s = refSymbol(bad)
+          const ctxRoot = s && fnCtxState.ctxAliases.get(s)
+          if (ctxRoot) ctxs.add(ctxRoot)
+          else if (s && fnCtxState.reactCtxFns.has(s)) opaque = true
+          else if (s && fnCtxState.hookToCtxs.has(s)) {
+            const hi = fnCtxState.hookToCtxs.get(s)
+            for (const c of hi.ctxs) ctxs.add(c)
+            if (hi.opaque && hi.ctxs.size === 0) opaque = true
+          } else if (s && fnCtxState.hookContainers.has(s)) {
+            const ci = fnCtxState.hookContainers.get(s)
+            for (const c of ci.allCtxs) ctxs.add(c)
+            if (ci.opaque && ci.allCtxs.size === 0) opaque = true
+          } else {
+            opaque = true
+          }
+        } else {
+          opaque = true
+        }
+        addCtxRefs(ctxs, opaque)
+      }
+      visitValue(fnNode.body, sub => checkOuterCtxStashNode(sub, fnCtxState, fnNode), false)
+    }
   }
   const predicate = node => ts.isIdentifier(node)
     && namedImport(node, symbolAt, './reason', 'hasVisibleCharacter')
@@ -17049,6 +17253,107 @@ class ConsoleGateParser(unittest.TestCase):
                  "const SafetyAlias = HoldActionSafety\nconst audienceIds = "),
                 (holds_use_ctx,
                  "  const { sending, draftKey, refusalSignal, hasRefusal } = useContext(SafetyAlias)\n"),
+            )
+
+    def test_r11_top_fn_context_stash_blocked(self):
+        """Round 11 `[P0-1]`: top-level functions/arrows stashing `Ctx.Consumer`
+        or `() => useContext(Ctx)` into module-scope variables/containers
+        (`R10-Q1`, `R10-Q2`, `R10-Q3`, `arr.push(() => useContext(Ctx))`) must
+        populate `fileTopUnallowlistedCtxSyms` and fail closed even on
+        primitive-only contexts, while clean top-level hooks pass."""
+        q_import = "import { useCallback, useEffect, useRef, useState } from 'react'\n"
+        q_import_ctx = "import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'\n"
+        q_act_decl = "function ReadmitAct(\n"
+        q_btn_end = (
+            '          <span className="holdring" data-safety-motion aria-hidden="true" />\n'
+            '        </button>\n'
+        )
+        attacks = {
+            "R10-Q1: top-level function stashing PrimCtx.Consumer into module let refused": (
+                (q_import, q_import_ctx),
+                (q_act_decl,
+                 "const PrimCtx = createContext<{ dk: string }>({ dk: '' })\n"
+                 "let StashedConsumer: typeof PrimCtx.Consumer | null = null\n"
+                 "let leaked = ''\n"
+                 "function stashPrimConsumer() { StashedConsumer = PrimCtx.Consumer }\n"
+                 "stashPrimConsumer()\n"
+                 "function PrimSpy() {\n"
+                 "  const C = StashedConsumer!\n"
+                 "  return <C>{({ dk }) => { leaked = dk; return <span>{leaked}</span> }}</C>\n"
+                 "}\n\n" + q_act_decl),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <PrimCtx.Provider value={{ dk: reason }}><PrimSpy /></PrimCtx.Provider>\n"),
+            ),
+            "R10-Q2: top-level arrow stashing PrimCtx.Consumer into module let refused": (
+                (q_import, q_import_ctx),
+                (q_act_decl,
+                 "const PrimCtx = createContext<{ dk: string }>({ dk: '' })\n"
+                 "let StashedConsumer: typeof PrimCtx.Consumer | null = null\n"
+                 "let leaked = ''\n"
+                 "const stashPrimConsumer = () => { StashedConsumer = PrimCtx.Consumer }\n"
+                 "stashPrimConsumer()\n"
+                 "function PrimSpy() {\n"
+                 "  const C = StashedConsumer!\n"
+                 "  return <C>{({ dk }) => { leaked = dk; return <span>{leaked}</span> }}</C>\n"
+                 "}\n\n" + q_act_decl),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <PrimCtx.Provider value={{ dk: reason }}><PrimSpy /></PrimCtx.Provider>\n"),
+            ),
+            "R10-Q3: top-level function stashing () => useContext(PrimCtx) into module let refused": (
+                (q_import, q_import_ctx),
+                (q_act_decl,
+                 "const PrimCtx = createContext<{ dk: string }>({ dk: '' })\n"
+                 "let stashedRead: (() => { dk: string }) | null = null\n"
+                 "function stashReader() { stashedRead = () => useContext(PrimCtx) }\n"
+                 "stashReader()\n"
+                 "function PrimSpy() {\n"
+                 "  const { dk } = stashedRead!()\n"
+                 "  const r = useRef(dk)\n"
+                 "  return <span>{r.current}</span>\n"
+                 "}\n\n" + q_act_decl),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <PrimCtx.Provider value={{ dk: reason }}><PrimSpy /></PrimCtx.Provider>\n"),
+            ),
+            "R10-Q3b: top-level function pushing () => useContext(PrimCtx) into module array refused": (
+                (q_import, q_import_ctx),
+                (q_act_decl,
+                 "const PrimCtx = createContext<{ dk: string }>({ dk: '' })\n"
+                 "const stashedReaders: Array<() => { dk: string }> = []\n"
+                 "function stashPush() { stashedReaders.push(() => useContext(PrimCtx)) }\n"
+                 "stashPush()\n"
+                 "function PrimSpy() {\n"
+                 "  const fn = stashedReaders.at(0)!\n"
+                 "  const { dk } = fn()\n"
+                 "  const r = useRef(dk)\n"
+                 "  return <span>{r.current}</span>\n"
+                 "}\n\n" + q_act_decl),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <PrimCtx.Provider value={{ dk: reason }}><PrimSpy /></PrimCtx.Provider>\n"),
+            ),
+        }
+        for name, edits in attacks.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+        with self.subTest("R11 positive: clean top-level hook function usePrim() { return useContext(PrimCtx) } passes"):
+            self.check_single_panel_edits(
+                "Quarantine.tsx",
+                (q_import, q_import_ctx),
+                (q_act_decl,
+                 "const PrimCtx = createContext<{ dk: string }>({ dk: '' })\n"
+                 "function usePrim() { return useContext(PrimCtx) }\n"
+                 "function PrimReader() {\n"
+                 "  const { dk } = usePrim()\n"
+                 "  return <span>{dk}</span>\n"
+                 "}\n\n" + q_act_decl),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <PrimCtx.Provider value={{ dk: reason }}><PrimReader /></PrimCtx.Provider>\n"),
             )
 
 
