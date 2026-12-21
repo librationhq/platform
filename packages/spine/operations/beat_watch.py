@@ -96,7 +96,8 @@ _SQLITE_SIDECARS = ('-journal', '-wal', '-shm')
 #: database the observer cannot reach. No other reason is added.
 STOPPED_REASONS = frozenset({'no_completed_beat_recorded',
                              'unchanged_completion_with_clock_uncertainty',
-                             'no_first_completion_observed'})
+                             'no_first_completion_observed',
+                             'no_completion_observed_after_rebaseline'})
 
 
 class Refusal(Exception):
@@ -290,34 +291,41 @@ def _verify_state_dir_unchanged(state_dir, dir_st):
         raise Refusal('required_state_unavailable', 3)
 
 
-def _check_journal_sidecars(state_dir, dir_fd, *, forbid_existing=False):
+def _check_journal_sidecars(state_dir, dir_fd, *, forbid_existing=False, dir_st=None):
     normalized = _normalize_state_dir(state_dir)
+    attempts = 1 if forbid_existing else 5
     for suffix in _SQLITE_SIDECARS:
         name = 'journal.sqlite' + suffix
         full = normalized / name
-        try:
-            dir_side = os.lstat(name, dir_fd=dir_fd)
-        except FileNotFoundError:
-            dir_side = None
-        except OSError:
-            raise Refusal('required_state_unavailable', 3) from None
-        try:
-            path_side = os.lstat(full)
-        except FileNotFoundError:
-            path_side = None
-        except OSError:
-            raise Refusal('required_state_unavailable', 3) from None
-        if forbid_existing:
-            if dir_side is not None or path_side is not None:
+        for attempt in range(attempts):
+            if dir_st is not None:
+                _verify_state_dir_unchanged(normalized, dir_st)
+            try:
+                dir_side = os.lstat(name, dir_fd=dir_fd)
+            except FileNotFoundError:
+                dir_side = None
+            except OSError:
+                raise Refusal('required_state_unavailable', 3) from None
+            try:
+                path_side = os.lstat(full)
+            except FileNotFoundError:
+                path_side = None
+            except OSError:
+                raise Refusal('required_state_unavailable', 3) from None
+            if forbid_existing:
+                if dir_side is not None or path_side is not None:
+                    raise Refusal('required_state_unavailable', 3)
+                break
+            for side in (dir_side, path_side):
+                if side is not None and (stat.S_ISLNK(side.st_mode) or not stat.S_ISREG(side.st_mode)):
+                    raise Refusal('required_state_unavailable', 3)
+            if ((dir_side is None) == (path_side is None)
+                    and (dir_side is None
+                         or (dir_side.st_dev, dir_side.st_ino) == (path_side.st_dev, path_side.st_ino))):
+                break
+            if attempt + 1 >= attempts:
                 raise Refusal('required_state_unavailable', 3)
-            continue
-        if (dir_side is None) != (path_side is None):
-            raise Refusal('required_state_unavailable', 3)
-        if dir_side is not None:
-            if (stat.S_ISLNK(dir_side.st_mode) or not stat.S_ISREG(dir_side.st_mode)
-                    or stat.S_ISLNK(path_side.st_mode) or not stat.S_ISREG(path_side.st_mode)
-                    or (dir_side.st_dev, dir_side.st_ino) != (path_side.st_dev, path_side.st_ino)):
-                raise Refusal('required_state_unavailable', 3)
+            time.sleep(0.005)
 
 
 def _fsync_file(path, *, dir_fd=None, mode=None):
@@ -468,7 +476,7 @@ class Journal:
             finally:
                 os.close(check_fd)
             _verify_state_dir_unchanged(state_dir, dir_st)
-            _check_journal_sidecars(state_dir, dir_fd)
+            _check_journal_sidecars(state_dir, dir_fd, dir_st=dir_st)
             path = state_dir / 'journal.sqlite'
 
             def _verify_bound_target():
@@ -483,7 +491,7 @@ class Journal:
                         or stat.S_ISLNK(after_path_st.st_mode) or not stat.S_ISREG(after_path_st.st_mode)
                         or (after_path_st.st_dev, after_path_st.st_ino) != (st.st_dev, st.st_ino)):
                     raise Refusal('required_state_unavailable', 3)
-                _check_journal_sidecars(state_dir, dir_fd)
+                _check_journal_sidecars(state_dir, dir_fd, dir_st=dir_st)
 
             try:
                 self.conn = sqlite3.connect(path.as_uri() + ('?mode=ro' if readonly else '?mode=rw'),
@@ -768,6 +776,9 @@ def evaluate(config, sample, timing, episode=None):
     state = dict(timing)
     state['previous'] = sample
     state.setdefault('null_observed_seconds', 0.0)
+    state.setdefault('rebaseline_null_since', None)
+    state.setdefault('rebaseline_null_observed_seconds', 0.0)
+    state.setdefault('rebaseline_null_anchored', False)
     decision = dict(condition=sample['outcome'], progress=False, recover=False,
                     reason=None, clock_consistent=False, unchanged_seconds=0.0,
                     source_age_seconds=None, startup_timing='not_applicable')
@@ -784,12 +795,14 @@ def evaluate(config, sample, timing, episode=None):
     future = mark is not None and mark > now
     regressed = previous is not None and prev_mark is not None and (mark is None or mark < prev_mark)
     consistent = False
+    clock_bracket_ok = False
     if previous:
         delta = now - timestamp(previous['db_time'])
         low = sample['mono_start'] - previous['mono_end'] - p.clock_tolerance_seconds
         high = sample['mono_end'] - previous['mono_start'] + p.clock_tolerance_seconds
         previous_future = previous['mark'] is not None and timestamp(previous['mark']) > timestamp(previous['db_time'])
-        consistent = low <= delta <= high and not future and not regressed and not previous_future
+        clock_bracket_ok = low <= delta <= high and not previous_future
+        consistent = clock_bracket_ok and not future and not regressed
     same = previous is not None and sample['mark'] == previous['mark']
     origin = timing.get('unchanged_since') if same and not regressed else None
     if origin is None:
@@ -811,8 +824,37 @@ def evaluate(config, sample, timing, episode=None):
     else:
         decision['condition'] = 'reacquiring' if not previous else 'no_progress_observed'
     active = config.enabled and config.mode == 'fictional_local' and now >= timestamp(config.expected_since)
-    if mark is None and state['ever_recorded'] and not regressed:
-        decision['condition'] = 'completion_mark_absent_after_rebaseline'
+    if mark is not None:
+        state['rebaseline_null_since'] = None
+        state['rebaseline_null_observed_seconds'] = 0.0
+        state['rebaseline_null_anchored'] = False
+    elif state['ever_recorded']:
+        if regressed:
+            state['rebaseline_null_since'] = sample['db_time']
+            state['rebaseline_null_observed_seconds'] = 0.0
+            state['rebaseline_null_anchored'] = bool(clock_bracket_ok)
+        else:
+            if state['rebaseline_null_since'] is None or (
+                previous is None and not state['rebaseline_null_anchored']
+            ):
+                state['rebaseline_null_since'] = sample['db_time']
+                state['rebaseline_null_anchored'] = False
+            decision['condition'] = 'completion_mark_absent_after_rebaseline'
+            if same:
+                if consistent:
+                    state['rebaseline_null_anchored'] = True
+                elif (not state['rebaseline_null_anchored']
+                      and previous['db_time'] == state['rebaseline_null_since']):
+                    state['rebaseline_null_since'] = sample['db_time']
+            if (active and same and
+                    timestamp(previous['db_time']) >= timestamp(config.expected_since)):
+                state['rebaseline_null_observed_seconds'] += max(0.0, sample['mono_start'] - previous['mono_end'])
+            anchor = max(timestamp(state['rebaseline_null_since']), timestamp(config.expected_since))
+            anchored = consistent and state['rebaseline_null_anchored'] and now >= anchor
+            grace_elapsed = ((anchored and now - anchor >= p.startup_grace_seconds)
+                             or state['rebaseline_null_observed_seconds'] >= p.startup_grace_seconds)
+            if active and grace_elapsed and (previous is not None):
+                decision['reason'] = 'no_completion_observed_after_rebaseline'
     if mark is None and not regressed and not state['ever_recorded']:
         # Count only intervals whose earlier read was already at/after the
         # expectation. A straddling interval has unproven post-start coverage;
@@ -879,6 +921,26 @@ def _stop_subject(view, episode):
         first = next((utc(o['sample']['mark']) for o in view['observations']
                       if o['sequence'] > opened and o['decision']['reason'] in STOPPED_REASONS), None)
     mark = utc(view['observations'][-1]['sample']['mark'])
+    if mark is None:
+        last_nonnull_seq = max(
+            (o['sequence'] for o in view['observations']
+             if o['sample']['outcome'] == 'read' and o['sample']['mark'] is not None),
+            default=0,
+        )
+        first_at_mark = next(
+            (o for o in view['observations']
+             if o['sequence'] > max(opened, last_nonnull_seq)
+             and o['decision']['reason'] in STOPPED_REASONS
+             and o['sample']['mark'] is None),
+            view['observations'][-1],
+        )
+        stop_started_at = (first_at_mark['sample'].get('db_time')
+                           or first_at_mark['sample'].get('wall_started_at')
+                           or episode['opened_at'])
+        if last_nonnull_seq <= opened and mark == first:
+            opened_at = episode['opened_at'] if episode['reason'] in STOPPED_REASONS else stop_started_at
+            return episode['episode_id'], opened_at
+        return str(uuid5(UUID(episode['episode_id']), f'None:{last_nonnull_seq}')), stop_started_at
     first_at_mark = next(
         (o for o in view['observations']
          if o['sequence'] > opened
@@ -1084,11 +1146,21 @@ def run(config, *, samples=None, budget=None, dsn=None):
             journal.append(events)
             null_seconds = 0.0
             ever_recorded = False
+            rebaseline_null_since = None
+            rebaseline_null_observed_seconds = 0.0
+            rebaseline_null_anchored = False
             if prior['observations'] and prior['observations'][-1]['source_epoch'] == config.source_epoch:
-                null_seconds = prior['observations'][-1]['timing'].get('null_observed_seconds', 0.0)
-                ever_recorded = prior['observations'][-1]['timing'].get('ever_recorded', False)
+                last_timing = prior['observations'][-1]['timing']
+                null_seconds = last_timing.get('null_observed_seconds', 0.0)
+                ever_recorded = last_timing.get('ever_recorded', False)
+                rebaseline_null_since = last_timing.get('rebaseline_null_since')
+                rebaseline_null_observed_seconds = last_timing.get('rebaseline_null_observed_seconds', 0.0)
+                rebaseline_null_anchored = last_timing.get('rebaseline_null_anchored', False)
             timing = dict(previous=None, unchanged_since=None, null_observed_seconds=null_seconds,
-                          ever_recorded=ever_recorded)
+                          ever_recorded=ever_recorded,
+                          rebaseline_null_since=rebaseline_null_since,
+                          rebaseline_null_observed_seconds=rebaseline_null_observed_seconds,
+                          rebaseline_null_anchored=rebaseline_null_anchored)
             port = (FictionalLocalPort(config.socket_path, config.receiver_id, config.policy.io_timeout_seconds)
                     if config.mode == 'fictional_local' else None)
             wire = FictionalSmsSeam(port) if port is not None else None

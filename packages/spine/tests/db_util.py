@@ -8,28 +8,27 @@
 # `_CLUSTER` lists, when the template is built.
 # Witnesses: `test_db_template.py`.
 import atexit
+import fcntl
 import hashlib
 import math
 import os
+import stat
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
 IMAGE = "pgvector/pgvector:pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782"
 
 #: **THE ONE-TEST-PROCESS LAW, KEPT BY GIVING EACH PROCESS ITS OWN DATABASE.**
-#: The law's intent is DB isolation per process — never a global lock on the
-#: number of processes. A worker index names a container and a port, so N
-#: worker processes are still exactly ONE process per database; nothing is
-#: shared and nothing races. `evals/statespec_shards.py` sets this per worker
-#: (the founder's ruled lever 2, 2026-08-11).
+#: A worker index names a container and a port, so each worker has its own
+#: database. `evals/statespec_shards.py` sets the index per worker (the
+#: founder's ruled lever 2, 2026-08-11).
 #:
-#: **Worker 0 — the default, i.e. an UNSET env var — is the legacy identity
-#: byte for byte**, so `python3 -m unittest discover -s packages/spine/tests`
-#: run by hand is unchanged: same container name, same 5501. The shard runner
-#: numbers its workers from 1 precisely so it can never collide with a
-#: hand-run legacy suite on the same machine.
+#: Worker 0 is the default and retains the legacy name and port 5501 for
+#: hand runs. Shard runners number their workers from 1. Invocations that
+#: choose an occupied worker identity fail to acquire it.
 WORKER = int(os.environ.get("SPINE_TEST_WORKER", "0"))
 CONTAINER = "spine-intake-test-pg" + (f"-{WORKER}" if WORKER else "")
 PORT = 5501 + WORKER
@@ -164,6 +163,8 @@ SELECT md5(coalesce(string_agg(x, E'\\n' ORDER BY x), '')) FROM (
 _last_caller: str | None = None
 _started_id: str | None = None
 _started_pid: int | None = None
+_lease: tuple[int, int, Path] | None = None
+_atexit_registered: bool = False
 #: The template: (digest, the cluster's fingerprint when it was frozen,
 #: `postgres`'s own description). None until this container's `_freeze` ends.
 _frozen: tuple[str, str, str | None] | None = None
@@ -190,25 +191,167 @@ def _clone(conn, template: str, comment: str | None) -> None:
             sql.Literal(comment)))
 
 
-def _remove_started() -> None:
-    if _started_pid != os.getpid():
-        return
+def _state_dir() -> Path:
+    checkout = REPO.stat()
+    scope = hashlib.sha256(f"{REPO}\0{checkout.st_dev}\0{checkout.st_ino}".encode()).hexdigest()
+    return Path(tempfile.gettempdir()) / f"libration-spine-db-{os.getuid()}-{scope}"
+
+
+def _release_lease() -> None:
+    global _started_id, _started_pid, _frozen, _lease
+    lease = _lease
+    _lease = None
+    _started_id = _started_pid = _frozen = None
+    if lease is not None:
+        os.close(lease[1])
+
+
+def _acquire_lease() -> Path:
+    """Keep a Docker CID receipt per checkout and worker, across SIGKILL."""
+    global _lease, _atexit_registered
+    pid = os.getpid()
+    if _lease is not None and _lease[0] == pid:
+        return _lease[2]
+    if _lease is not None:  # Inherited from a fork, with ownership still in the parent.
+        _release_lease()
+    directory = _state_dir()
+    directory.mkdir(mode=0o700, exist_ok=True)
+    info = directory.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) % 0o100:
+        raise RuntimeError("test database receipt directory is not private")
+    lock = directory / f"worker-{WORKER}.lock"
+    fd = os.open(lock, os.O_CREAT | os.O_RDONLY | os.O_NOFOLLOW, 0o600)
     try:
-        r = _run(*_RM, _started_id)
-        failed = r.stderr.decode(errors="replace") if r.returncode else None
-    except Exception as e:
-        failed = repr(e)
-    if failed is not None:
-        who = f"db_util: worker {WORKER}: container {_started_id}"
-        print(f"{who} not removed at exit: {failed}", file=sys.stderr, flush=True)
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError as error:
+        os.close(fd)
+        raise RuntimeError(f"another process in this checkout owns test worker {WORKER}") from error
+    except BaseException:
+        os.close(fd)
+        raise
+    receipt = lock.with_suffix(".cid")
+    _lease = (pid, fd, receipt)
+    if not _atexit_registered:
+        atexit.register(_remove_started)
+        _atexit_registered = True
+    return receipt
 
 
-def _wait_for_postgres() -> None:
+def _recorded_id(receipt: Path) -> str | None:
+    """Return the recorded 64-hex container ID, or None if missing/empty; raise RuntimeError if corrupt."""
+    try:
+        value = receipt.read_text(encoding="ascii").strip()
+    except FileNotFoundError:
+        return None
+    except UnicodeDecodeError as error:
+        raise RuntimeError("test database receipt does not contain a complete Docker ID") from error
+    if not value:  # A create can fail or be interrupted before Docker writes its ID.
+        return None
+    if len(value) != 64 or not all(ch in "0123456789abcdef" for ch in value):
+        raise RuntimeError("test database receipt does not contain a complete Docker ID")
+    return value
+
+
+def _checkout_label(receipt: Path) -> str:
+    scope = hashlib.sha256(os.fsencode(receipt.parent.resolve() / receipt.name)).hexdigest()
+    return f"libration.spine-test-owner={scope}"
+
+
+def _recover_owned_id(receipt: Path) -> str | None:
+    container_id = _recorded_id(receipt)
+    owner_label = _checkout_label(receipt)
+    if container_id is not None:
+        listed = _run("docker", "ps", "-a", "-q", "--no-trunc", "--filter", f"id={container_id}",
+                      "--filter", f"label={owner_label}")
+        found = listed.stdout.decode().split()
+        if listed.returncode or found not in ([], [container_id]):
+            raise RuntimeError("Docker did not verify the test database receipt")
+        if found:
+            return container_id
+    # Under the exclusive per-checkout-worker flock, reclaim ONLY a container carrying
+    # this exact lease's owner label and worker name (covers SIGKILL, killed `docker create`
+    # CLI, or empty/absent receipt without ever touching foreign containers).
+    listed = _run("docker", "ps", "-a", "-q", "--no-trunc",
+                  "--filter", f"label={owner_label}",
+                  "--filter", f"name=^/{CONTAINER}$")
+    found = listed.stdout.decode().split()
+    if listed.returncode or len(found) > 1:
+        raise RuntimeError("Docker did not verify the test database owner label")
+    if not found:
+        return None
+    recovered = found[0]
+    if len(recovered) != 64 or not all(ch in "0123456789abcdef" for ch in recovered):
+        raise RuntimeError("Docker returned an invalid container ID for the test database owner label")
+    return recovered
+
+
+def _remove_owned(receipt: Path) -> None:
+    global _started_id, _started_pid, _frozen
+    container_id = (
+        _started_id
+        if _started_pid == os.getpid()
+        else _recover_owned_id(receipt)
+    )
+    if container_id is not None:
+        result = _run(*_RM, container_id)
+        error = result.stderr.decode(errors="replace").strip()
+        if result.returncode and f"No such container: {container_id}" not in error:
+            raise RuntimeError(error or f"Docker removal failed with exit {result.returncode}")
+    try:
+        os.unlink(receipt)
+    except FileNotFoundError:
+        pass
+    _started_id = _started_pid = _frozen = None
+
+
+def _remove_started() -> None:
+    cid = _started_id if _started_pid == os.getpid() else None
+    try:
+        remove_container()
+    except Exception as error:
+        who = f"db_util: worker {WORKER}: container {cid or CONTAINER}"
+        print(f"{who} not removed: {error}", file=sys.stderr, flush=True)
+
+
+def _shard_labels() -> tuple[str, ...]:
+    run = os.environ.get("SPINE_TEST_RUN_ID")
+    return ("--label", f"libration.spine-test-run={run}") if run else ()
+
+
+def _create_container(*args: str) -> str:
+    global _started_id, _started_pid
+    receipt = _acquire_lease()
+    try:
+        # If this checkout's previous process died, reclaim its exact recorded or
+        # owner-labeled container. Docker arbitrates the worker name; a conflicting
+        # name without our owner label conveys no ownership.
+        _remove_owned(receipt)
+    except BaseException:
+        if _lease is not None and _lease[0] == os.getpid():
+            _release_lease()
+        raise
+    try:
+        # A cold test run can pull the image during create.
+        result = _run("docker", "create", "--cidfile", str(receipt), "--name", CONTAINER,
+                      "--label", _checkout_label(receipt), *_shard_labels(), *args, timeout=600)
+        if result.returncode:
+            raise RuntimeError("container create failed: " + result.stderr.decode(errors="replace"))
+        _started_id = _recorded_id(receipt)
+        if _started_id is None:
+            raise RuntimeError("Docker create returned without a test database receipt")
+        _started_pid = os.getpid()
+        return _started_id
+    except BaseException:
+        _remove_started()
+        raise
+
+
+def _wait_for_postgres(container: str = CONTAINER) -> None:
     # The image's temporary initialization server accepts Unix sockets only.
     # The final server's TCP listener is ready for the first migration.
     deadline = time.monotonic() + 60
     while time.monotonic() < deadline:
-        if _run("docker", "exec", CONTAINER, "pg_isready", "-h", "127.0.0.1",
+        if _run("docker", "exec", container, "pg_isready", "-h", "127.0.0.1",
                 "-U", "postgres").returncode == 0:
             return
         time.sleep(0.25)
@@ -217,27 +360,27 @@ def _wait_for_postgres() -> None:
 
 def _fresh_container(captured=None) -> None:
     """The pre-template protocol: a new container, readiness."""
-    global _started_id, _started_pid, _frozen
-    _frozen = None
     captured = captured if captured is not None else _capture()
-    _run(*_RM, CONTAINER)
-    # timeout 600: a cold CI runner's first image pull rides this call.
-    r = _run("docker", "run", "-d", "--name", CONTAINER,
-             "-e", "POSTGRES_PASSWORD=test", "-p", f"{PORT}:5432", IMAGE,
-             *SERVER_ARGS,
-             timeout=600)
-    if r.returncode != 0:
-        raise RuntimeError(f"container start failed: {r.stderr.decode()}")
-    if _started_pid is None:
-        atexit.register(_remove_started)
-    _started_id, _started_pid = r.stdout.decode().strip(), os.getpid()
-    _wait_for_postgres()
+    container_id = _create_container(
+        "-e", "POSTGRES_PASSWORD=test", "-p", f"127.0.0.1:{PORT}:5432", IMAGE, *SERVER_ARGS)
+    try:
+        r = _run("docker", "start", container_id)
+        if r.returncode:
+            raise RuntimeError("container start failed: " + r.stderr.decode(errors="replace"))
+        _initialize_container(container_id, captured)
+    except BaseException:
+        _remove_started()
+        raise
+
+
+def _initialize_container(container_id: str, captured) -> None:
+    _wait_for_postgres(container_id)
     prior45 = None
     for mig in captured.migrations:
         if mig.version == '0046' and captured.bridge is not None:
             bridge = captured.bridge
             print(f'db_util: bootstrap captured {bridge.identity} sql_sha={bridge.sha}', flush=True)
-            r = _run("docker", "exec", "-i", CONTAINER, "psql", "-U", "postgres",
+            r = _run("docker", "exec", "-i", container_id, "psql", "-U", "postgres",
                      "-v", "ON_ERROR_STOP=1", "-qtA", stdin=bridge.source)
             if r.returncode != 0:
                 raise RuntimeError('bootstrap failed or commit unknown: ' + r.stderr.decode())
@@ -246,16 +389,16 @@ def _fresh_container(captured=None) -> None:
             print(bridge.checked_notice(r.stderr), flush=True)
             print(r.stdout.decode().strip(), flush=True)
         if mig.version == '0047':
-            r = _run("docker", "exec", "-i", CONTAINER, "psql", "-U", "postgres",
+            r = _run("docker", "exec", "-i", container_id, "psql", "-U", "postgres",
                      "-v", "ON_ERROR_STOP=1", "-q", stdin=bootstrap.PRE47)
             if r.returncode != 0:
                 raise RuntimeError('pre0047 pending scope unproved: ' + r.stderr.decode())
-        r = _run("docker", "exec", "-i", CONTAINER, "psql", "-U", "postgres",
+        r = _run("docker", "exec", "-i", container_id, "psql", "-U", "postgres",
                  "-v", "ON_ERROR_STOP=1", "-q", stdin=mig.source)
         if r.returncode != 0:
             raise RuntimeError(f"{mig.name} failed: {r.stderr.decode()}")
         if mig.version == '0046' and prior45 is not None:
-            r = _run("docker", "exec", "-i", CONTAINER, "psql", "-U", "postgres",
+            r = _run("docker", "exec", "-i", container_id, "psql", "-U", "postgres",
                      "-v", "ON_ERROR_STOP=1", "-q", stdin=bootstrap.ledger_guard(prior45))
             if r.returncode != 0:
                 raise RuntimeError('original45 changed across0046: ' + r.stderr.decode())
@@ -263,7 +406,11 @@ def _fresh_container(captured=None) -> None:
 
 def _build(digest: str, captured) -> None:
     _fresh_container(captured)
-    _freeze(digest)
+    try:
+        _freeze(digest)
+    except BaseException:
+        _remove_started()
+        raise
 
 
 def _freeze(digest: str) -> None:
@@ -299,6 +446,14 @@ def _end_connections_on_postgres(conn) -> None:
         "WHERE pid <> pg_backend_pid() AND datname = 'postgres'")
 
 
+def _running_owned() -> bool:
+    pid = os.getpid()
+    if _started_id is None or _started_pid != pid or _lease is None or _lease[0] != pid:
+        return False
+    seen = _run("docker", "inspect", "--format", "{{.Name}} {{.State.Running}}", _started_id)
+    return seen.returncode == 0 and seen.stdout.decode().split() == [f"/{CONTAINER}", "true"]
+
+
 def _reuse(digest: str) -> str | None:
     """Clone if the name's running container is the one this process started,
     its template is for these migrations, and the cluster is unchanged (the
@@ -306,11 +461,9 @@ def _reuse(digest: str) -> str | None:
     altered, and not its contents). Returns None on success, else the reason
     the container must be rebuilt."""
     import psycopg
-    if _started_pid != os.getpid():
+    if _started_pid != os.getpid() or _lease is None or _lease[0] != os.getpid():
         return "this process has started no container"
-    seen = _run("docker", "inspect", "--format", "{{.Id}} {{.State.Running}}",
-                CONTAINER)
-    if seen.stdout.decode().split() != [_started_id, "true"]:
+    if not _running_owned():
         return "the name's container is not the running one this process started"
     if _frozen is None or _frozen[0] != digest:
         return "no template for these migration files"
@@ -349,6 +502,8 @@ def start_db() -> None:
 def stop_db() -> None:
     """The container and its template stay for this process's next
     `start_db()`."""
+    if not _running_owned():
+        return
     import psycopg
     try:
         with _admin() as conn:
@@ -358,7 +513,13 @@ def stop_db() -> None:
 
 
 def remove_container() -> None:
-    _run(*_RM, CONTAINER)
+    if _lease is None or _lease[0] != os.getpid():
+        return
+    receipt = _lease[2]
+    try:
+        _remove_owned(receipt)
+    finally:
+        _release_lease()
 
 
 _CLOCK_SCHEMA = "test_clock"

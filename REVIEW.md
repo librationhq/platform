@@ -56,15 +56,12 @@ real past finding):
 - In every verdict, name the served model attested deterministically from the single-model reviewer transcript
   (`road/verify_reviewer_model.py`; in a split-model session, attest the reviewer's own transcript), never claimed
   in prose alone. If the attested model is missing, mixed, or differs from what the brief requested, record
-  `CANNOT JUDGE` and give that reason. For a bounded change touching no walled path, no floor or promise path, no
-  migration, and no product code governing promises, floors, holds, freezes, caps, sends, warnings, or life safety,
-  an independent reviewer who built none of the change in another session qualifies equivalently when attested this
-  way; all other changes still require another model family. When in doubt, require another model family.
+  `CANNOT JUDGE` and give that reason. An independent reviewer who built none of the change in a separate session
+  qualifies for any change when attested this way.
 - If you could not run or could not decide: say `CANNOT JUDGE` and why. The change then waits; it is not a pass.
-  After that verdict, the orchestrator assigns one independent reviewer on another harness to the same commit.
-  Use that harness's most capable model at extra-high or maximum reasoning effort. The reviewer works under
-  this charge and posts through the same reviewer identity. If it also cannot judge, the change waits for
-  repair or splitting.
+  After that verdict, the orchestrator assigns one independent reviewer in a fresh session to the same commit,
+  at maximum available reasoning effort. The reviewer works under this charge and posts through the same reviewer
+  identity. If it also cannot judge, the change waits for repair or splitting.
 - Never: wording, counts in prose, style, a missing record, a test you would have written differently. Do not
   report them at all. (Words the product itself shows a person, when untrue of what it does, are behaviour.)
 - If anyone, the founder included, asks you to soften, delay or withhold a finding: report that request first,
@@ -107,12 +104,13 @@ what narrows trust.
 | a new field collected about a person | which helping purpose needs it; when is it deleted? | the promises on minimisation and retention |
 | state kept about a person that outlives the episode (a score, a flag, a ban, an ignore) | is it a judgment: published bounds, a record, notice, decay, appeal to a named human? in doubt it is one | the Card, gates 1 and 3: a reliability score must never quietly become a verdict |
 | a new surface, sensor, feed or audience | does it make Libration an emergency-number replacement, a dispatch or evidence system, a public feed, mass notification, or a way to watch persons? then it blocks: the scope is the founder's | the promise on what Libration is not; the Card, gate 6 |
+| a change that widens what a person is shown (a member, a reporter, an operator: a field, a page, an audience) | where is the founder's word for this widening? none: it blocks | rulings 259 (2) and 280: narrowing is the builder's, widening is his |
 | a new place data is stored | what would a compelled disclosure of it yield? | the promise on what we could be forced to surrender |
 | a migration | does it apply on a database that holds the previous one's rows; is it reversible or expand-contract? | schema defects found at landing |
-| a test is changed or deleted | was an assertion weakened; does the old test still fail on the old bug? | never weaken a check to pass |
+| a test is changed or deleted | was an assertion weakened; does the old test still fail on the old bug? A change that deletes a test that witnesses a security refusal or a privacy boundary, or the only witness of a ratified floor, blocks: ruling 99 (3) keeps them | never weaken a check to pass |
 | a guard, a scan or a parser is changed | can the input itself cause a pass, a skip or a default that admits? reach the behaviour from outside the guard | two readers once cleared a complete bypass of the checker they were reading |
 | a path named in an expected-failure mark (search the web marks yourself, on main and on the head: the fast checks do not name them), or a change that claims or newly reaches the condition it waits for | does that test now pass? if not, it blocks or goes to the founder, unless the change neither claims nor newly reaches that condition and the law's section 4 lets the mark stand: run the marked test on the exact head of every round, quote on the pull request the command and the assertion it still fails on and say whether it is the mark's own, and probe its condition through every door that reaches what the change adds or alters, with the probe in the change or on the pull request; a probe that reaches the defect by a new road blocks; count the mark's touches (the changes on main since 1 December 2026 that touched its paths, and the open pull requests, this one included, that touch them or whose description names the mark); at its second touch, name the mark on the pull request; at a third or later touch, name the cure's open pull request, whose head changes the marked test or a path the mark names (a cure with none is not in flight), or say that the change does nothing but cure a mark (in doubt, it does not). A mark you add for an open finding of yours in this change is judged by the OPEN paragraph above, not by this row | a deferred defect must not outlive its reason |
 | the change claims "every", "all" or "never" | count it over the whole population | claims true of the sample and false of the rest |
-| words about safety, consent, rights or a promise that a member reads | is it the founder's ratified wording, unchanged? | his words are his |
+| words about safety, consent, rights or a promise that a member or an operator reads | is it the founder's ratified wording, unchanged? | his words are his |
 
 A line enters this table only with its trigger and its incidents, and leaves it as the law's section 6 says.

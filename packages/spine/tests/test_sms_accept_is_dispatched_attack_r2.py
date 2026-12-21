@@ -25,10 +25,11 @@ rule could now leave waiting.
     sends anything tasks nobody, including a person with no email on file whose
     only sendable leg was withdrawn unsent by the end (#868's M5: "a notice
     that sent nothing tasks nobody").
-  * O4, OPEN, #891's condition: with the new writer on 0130's schema, an
-    ambiguous text whose provider's list holds the send is stranded; before
-    the cure a person with no email on file was still tasked by the
-    suppression road, and now she is not.
+  * O4 passes (cured by #891): with the new writer on 0130's schema, a schema
+    refusal of `outcome_ambiguous → dispatched` during reconcile falls through
+    down the lawful B-14 window / single-resend / `outcome_unknown` road
+    (without fabricating `gateway_accepted`), so a person with no email on file
+    is still followed up.
 
 Every act is a public entry: a signed seat approves and resolves through the
 console's routes, `worker.beat` sends through the fake wires, sweeps and
@@ -212,13 +213,13 @@ class NewWriterOldSchemaTwoSeams(unittest.TestCase):
         with cls.conn.cursor() as cur:
             cur.execute(guard)
 
-    @unittest.expectedFailure
     def test_O4_a_STRANDED_text_beside_NO_EMAIL_is_still_followed_up(self):
-        """EXPECTED_FAILURE: #891 (owner: SMS-1, #512): with the new writer on 0130's schema the reconcile's `outcome_ambiguous → dispatched` on SMS is refused every beat and the row is never resent; the round-one cure reads that ambiguous row as live for as long as her notice is in effect, so a person with no email on file, whom the suppression road still followed up on round one's head, is now never tasked either
-        EXPECTED_FAILURE_PATH: packages/spine/notify/send.py
-        EXPECTED_FAILURE_PATH: db/migrations/0144_a_providers_accept_is_dispatched.sql
+        """CURED (#891): when `delivery_moves_are_lawful()` refuses the mixed-deploy
+        reconcile edge (`outcome_ambiguous → dispatched` on 0130), `reconcile_ambiguous`
+        falls through down the lawful B-14 window / single-resend / `outcome_unknown`
+        road rather than stranding the row untasked.
 
-        OPEN, #891's condition (code and migration out of step). On a
+        Was OPEN, #891's condition (code and migration out of step). On a
         two-seam beat Ola, who has no email on file, is texted; the transport
         dies after the bytes left and the provider's list holds the send.
         Beats run past the reconciliation window and the SMS window.

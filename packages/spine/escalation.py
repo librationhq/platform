@@ -115,6 +115,7 @@ from packages.spine.roles import (
     is_canonical_operator_handle,
     require_active_non_shield_operator,
 )
+from packages.spine.statespec.model import TERMINALS
 from packages.spine.tenancy import assert_session_tenant
 
 _MAX_PG_TZ_OFFSET = timedelta(hours=15, minutes=59)
@@ -659,6 +660,7 @@ def _normalize_opened_at(opened_at: object) -> datetime | None:
 #: survives the drift; the number does not.
 _CARD_WAITING_BASES = ("received", "understanding", "triage_review",
                        "routing_exception", "triaged")
+_TERMINAL_CARD_BASES = frozenset(b.value for b in TERMINALS)
 
 #: THE HANDOFF WAIT'S CADENCE, ratified (ruling 189 of 2026-09-30,
 #: `exchange/RULINGS_2026-09-30.md:428`; Registry row 15): a claimed
@@ -848,12 +850,33 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
                 (tenant_id,))
             unacked = cur.fetchall()
     for card_id, assignment_id, assignee, deadline in unacked:
+        cid = str(card_id)
+        aid = str(assignment_id)
+
+        def _verify_ack(cur, _cid=cid, _aid=aid):
+            live = _lock_and_verify_overdue_assignment(
+                cur,
+                tenant_id=tenant_id,
+                card_id=_cid,
+                assignment_id=_aid,
+                kind="assignment_ack",
+            )
+            if live is None:
+                return None
+            live_assignee, live_deadline = live
+            return {
+                "assignment_id": _aid,
+                "assignee": live_assignee,
+                "ack_deadline": live_deadline.isoformat(),
+            }
+
         opened_acks += _open(
-            conn, tenant_id=tenant_id, card_id=str(card_id),
+            conn, tenant_id=tenant_id, card_id=cid,
             kind="assignment_ack", literal="assign.stale_escalated",
-            payload={"assignment_id": str(assignment_id),
+            payload={"assignment_id": aid,
                      "assignee": assignee,
-                     "ack_deadline": deadline.isoformat()})
+                     "ack_deadline": deadline.isoformat()},
+            before_open=_verify_ack)
     # ── the ROUTED-UNASSIGNED clock: a card at (active, owner_assigned)
     # that no dispatcher assigns — Journey 2's G2, FOUNDER RULING 74 of
     # 2026-09-24 (`exchange/RULINGS_2026-09-24.md`; design
@@ -1038,14 +1061,78 @@ def open_task(cur, *, tenant_id: str, card_id: str, kind: str,
     return str(row[0])
 
 
-def _open(conn, *, tenant_id, card_id, kind, literal, payload) -> int:
+def _lock_and_verify_overdue_assignment(
+    cur, *, tenant_id: str, card_id: str, assignment_id: str, kind: str,
+) -> tuple[str, datetime] | None:
+    """Lock the card row in canonical lock order (`cards -> assignment_states`)
+    and re-read the named assignment row in a fresh post-lock snapshot (#850).
+
+    Takes `FOR NO KEY UPDATE` on `spine.cards` first so any in-flight direct
+    ack (`FOR UPDATE`), on-behalf ack (`FOR UPDATE`), reassignment
+    (`FOR SHARE`), or terminal close (`FOR UPDATE`) commits before we inspect
+    `spine.assignment_states`. Holding `FOR NO KEY UPDATE` also matches
+    `open_task`'s `UPDATE spine.cards SET stale_pending = true`, eliminating
+    any mid-transaction lock upgrade.
+
+    The `spine.assignment_states` re-read runs as a separate statement after
+    the card lock so under PostgreSQL `READ COMMITTED` it acquires a fresh
+    post-lock MVCC snapshot (avoiding EvalPlanQual reading a pre-wait joined
+    snapshot), taking `FOR SHARE` in the same `cards -> assignment_states`
+    order as `assign/store.py`. Finally, a plain MVCC check on
+    `spine.escalation_tasks` skips immediately when an open task of `kind` is
+    already visible, preventing an AB-BA partial-unique-index wait against a
+    concurrent `resolve_stale_task`.
+    """
+    cur.execute(
+        "SELECT base FROM spine.cards "
+        "WHERE tenant_id = %s AND card_id = %s "
+        "FOR NO KEY UPDATE",
+        (tenant_id, card_id),
+    )
+    card_row = cur.fetchone()
+    if card_row is None or card_row[0] in _TERMINAL_CARD_BASES:
+        return None
+    cur.execute(
+        "SELECT assignee_ref, ack_deadline FROM spine.assignment_states "
+        "WHERE tenant_id = %s AND card_id = %s "
+        "  AND assignment_id = %s "
+        "  AND state = 'assigned' "
+        "  AND ack_deadline < clock_timestamp() "
+        "FOR SHARE",
+        (tenant_id, card_id, assignment_id),
+    )
+    row = cur.fetchone()
+    if row is None:
+        return None
+    cur.execute(
+        "SELECT 1 FROM spine.escalation_tasks "
+        "WHERE tenant_id = %s AND card_id = %s "
+        "  AND kind = %s AND resolved_at IS NULL",
+        (tenant_id, card_id, kind),
+    )
+    if cur.fetchone() is not None:
+        return None
+    return row[0], row[1]
+
+
+def _open(conn, *, tenant_id, card_id, kind, literal, payload,
+          before_open=None) -> int:
     """Q-18's three writes, one transaction: the task, the seal, the
     axis. Returns 1 if a task was OPENED, 0 if one was already open (the
     seal and the axis then stay untouched — an open task means the campus
     was already told, and telling it again every beat would bury the
-    telling that mattered). The task and the axis are `open_task`'s."""
+    telling that mattered). The task and the axis are `open_task`'s.
+
+    When `before_open` is supplied, it runs inside the same transaction
+    before `open_task` (e.g. locking the card and re-reading an assignment
+    row under that lock, #850) and returns either the payload dict to seal
+    or `None` to skip opening the task."""
     with conn.transaction():
         with conn.cursor() as cur:
+            if before_open is not None:
+                payload = before_open(cur)
+                if payload is None:
+                    return 0
             task_id = open_task(cur, tenant_id=tenant_id, card_id=card_id,
                                 kind=kind)
             if task_id is None:

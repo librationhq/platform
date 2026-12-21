@@ -205,13 +205,26 @@ async function audit() {
       && router.state.matches.some((match) => match.routeId !== '__root__'
         && router.routesById[match.routeId].fullPath === path && match.status === 'success')
       && document.querySelector('#root main'), path)
-    if (path === '/') await until(() => document.querySelector('#report-status'), path)
+    if (path === '/') {
+      await until(
+        () => document.querySelector('#report-status') && !document.querySelector('#intake-emergency-heading'),
+        path,
+      )
+    }
     if (path === '/emergency-help') await until(() => document.querySelector('[data-emergency-help]'), path)
     if (path === '/console') {
       await until(() => {
         const text = document.querySelector('.console')?.textContent ?? ''
-        return ['No one is unreached', 'The machine has destroyed nothing', 'Nothing waits on this lane']
-          .every((words) => text.includes(words))
+        return [
+          'No one is unreached',
+          'The machine has destroyed nothing',
+          'no cards waiting',
+          'Nothing waits on this lane',
+          'No record requests.',
+          'No open appeals.',
+          'Serious-event mode',
+          'no heartbeat recorded',
+        ].every((words) => text.includes(words))
       }, 'signed-in calm console')
     }
     surfaces.push(await scan(path))
@@ -221,7 +234,10 @@ async function audit() {
     await router.navigate({ href: '/emergency-help' })
     await until(() => document.querySelector('[data-emergency-help]'), '/emergency-help')
     await router.navigate({ href: '/' })
-    await until(() => document.querySelector('#content'), '/')
+    await until(() => document.querySelector('#content')
+      && (elevated
+        ? Boolean(document.querySelector('#intake-emergency-heading'))
+        : !document.querySelector('#intake-emergency-heading')), '/')
   }
   const statusContains = (words: string) => document.querySelector('#report-status')?.textContent?.includes(words)
 
@@ -266,9 +282,15 @@ async function audit() {
   await sendReport('#contest-why')
   await until(() => reportReplies.length === 0 && !document.querySelector('#contest-why'), 'contest sending')
   const contestStatus = document.querySelector<HTMLElement>('#report-status')!
+  const isStatusActive = document.activeElement === contestStatus
+  const statusVisible = visibleAtFocus(contestStatus)
   const pendingContest = {
     statusChanged: contestStatus.textContent !== statusBeforeContest,
-    focusRetained: document.activeElement === contestStatus && visibleAtFocus(contestStatus),
+    focusRetained: isStatusActive && statusVisible,
+    activeTag: document.activeElement?.tagName ?? null,
+    activeId: document.activeElement?.id || null,
+    isStatusActive,
+    statusVisible,
   }
   surfaces.push(await scan('contest sending'))
 
@@ -338,23 +360,51 @@ async function audit() {
     await router.navigate({ href: `/console?card=${CARD}` })
     await until(() => {
       const main = document.querySelector('.console')
-      return main?.textContent?.includes(CARD_REPORT)
-        && main.querySelector('.caseroom .draftwell')?.textContent?.includes(CARD_NOTICE)
-        && main.querySelector('.lentry') && main.textContent.includes('Late completion is not available.')
+      const text = main?.textContent ?? ''
+      return text.includes(CARD_REPORT)
+        && main?.querySelector('.caseroom .draftwell')?.textContent?.includes(CARD_NOTICE)
+        && Boolean(main?.querySelector('section[aria-label="What holds this card open"]'))
+        && Boolean(main?.querySelector('.lentry'))
+        && text.includes('Late completion is not available.')
+        && text.includes('no heartbeat recorded')
     }, 'populated console and selected card')
     surfaces.push(await scan('populated console and selected card'))
+    // Unmount card-scoped panels before clearing selectedCard fixtures so no
+    // card read can race against selectedCard=false during route teardown.
+    await router.navigate({ href: '/emergency-help' })
+    await until(() => document.querySelector('[data-emergency-help]'), '/emergency-help')
   } finally {
     selectedCard = false
     clearCard()
   }
 
-  let retiredFocus: { activeTag: string | null; visibleCampusLink: boolean } | null = null
+  let retiredFocus: {
+    activeTag: string | null
+    visibleCampusLink: boolean
+    isCampusActive: boolean
+    campusVisible: boolean
+  } | null = null
   for (const state of ['out', 'degraded'] as const) {
     await freshReport()
     consoleState = state
     await router.navigate({ href: '/console' })
-    const witness = state === 'out' ? '.console .signin form' : '.console .refused, .console .escrefused'
-    await until(() => document.querySelector(witness), `/console ${state}`)
+    if (state === 'out') {
+      await until(() => document.querySelector('.console .signin form'), '/console out')
+    } else {
+      await until(() => {
+        const text = document.querySelector('.console')?.textContent ?? ''
+        return [
+          'the last inch could not be read from this seat',
+          'what the machine destroyed could not be read from this seat',
+          'the queue could not be read',
+          'the dispatch lane could not be read',
+          'Record requests could not be read.',
+          'Open appeals could not be read from this seat.',
+          'Beat alarm',
+          'Serious-event mode',
+        ].every((words) => text.includes(words))
+      }, '/console degraded')
+    }
     surfaces.push(await scan(`/console ${state}`))
     if (state === 'out') {
       const handle = document.querySelector<HTMLInputElement>('#op-handle')!
@@ -373,8 +423,14 @@ async function audit() {
       const start = () => document.querySelector<HTMLAnchorElement>('.signin a[href="/api/console/session/oidc/start"]')
       await until(() => start() && !document.querySelector('.signin form'), 'retired sign-in campus handoff')
       const campus = start()!
-      retiredFocus = { activeTag: document.activeElement?.tagName ?? null,
-        visibleCampusLink: document.activeElement === campus && visibleAtFocus(campus) }
+      const isCampusActive = document.activeElement === campus
+      const campusVisible = visibleAtFocus(campus)
+      retiredFocus = {
+        activeTag: document.activeElement?.tagName ?? null,
+        visibleCampusLink: isCampusActive && campusVisible,
+        isCampusActive,
+        campusVisible,
+      }
       surfaces.push(await scan('retired sign-in campus handoff'))
     }
   }

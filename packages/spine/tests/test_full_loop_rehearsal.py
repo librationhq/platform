@@ -1151,7 +1151,8 @@ class FullLoopRehearsal(unittest.TestCase):
                          "console throws is not the one that governs sends")
         lifted = self.client.post(
             "/api/console/send-posture/freeze/lift",
-            json={"reason": "the main is capped and the crews are clear"})
+            json={"reason": "the main is capped and the crews are clear",
+                  "freeze_episode": thrown.json()["campus_episode"]})
         self.assertEqual(lifted.status_code, 200, lifted.text)
         self.assertTrue(lifted.json()["sends_open"])
         thawed = FakeWire()
