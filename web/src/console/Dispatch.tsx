@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createContext, useContext } from 'react'
 
 import { hasVisibleCharacter } from './reason'
 import {
@@ -90,6 +91,8 @@ import { visibleOrFallback } from './visibleText'
 // "Nobody holds it now" is true of every state the read serves `held_by:
 // null` for: no seat could be named, the seat named has left or is a shield
 // seat, or no holding is written yet (the next beat names one).
+
+const DispatchSeatEpoch = createContext<number>(0)
 
 /** Closed delivery-attempt domains mirroring `spine.page_delivery_attempts`
  *  (migration 0134) and `packages/spine/console/dispatch_read.py`. */
@@ -1929,14 +1932,20 @@ function HoldToSign(
 
   function openStep(openPoint: ScreenPoint | null = null) {
     if (!readyRef.current || confirmingRef.current || sendingRef.current || inFlightRef.current) return
-    const hadActivePointerHold = timer.current !== null && pointerHold.current
-    const heldPointerId = activePointerId.current
+    const stillDownPointer =
+      (timer.current !== null && pointerHold.current)
+        ? { pointerId: activePointerId.current }
+        : completedPointerPendingRelease.current
+          ? { pointerId: completedPointerId.current }
+          : abortedPointerPendingRelease.current
+            ? { pointerId: abortedPointerId.current }
+            : null
     if (timer.current !== null) stop()
     clearPostCommitPointerWatcher()
     clearAbortPointerWatcher()
     suppressClickUntil.current = 0
-    if (hadActivePointerHold) {
-      watchAbortedPointerRelease(heldPointerId)
+    if (stillDownPointer !== null) {
+      watchAbortedPointerRelease(stillDownPointer.pointerId)
     }
     resetConfirmGuards()
     confirmReadyAtRef.current = Date.now() + CANCEL_DRAIN_MS
@@ -2672,9 +2681,10 @@ function OnBehalfAct(
  *  acknowledged assignment refuses at the store (someone is working)
  *  and the sentence surfaces whole. */
 function ReassignAct(
-  { a, seat, seatEpoch, onActed }:
-  { a: DispatchAssignment; seat: Seat; seatEpoch: number; onActed: () => void },
+  { a, seat, onActed }:
+  { a: DispatchAssignment; seat: Seat; onActed: () => void },
 ) {
+  const seatEpoch = useContext(DispatchSeatEpoch)
   const [reason, setReason] = useDraft(`reassign:${a.assignment_id}`)
   const [assignee, setAssignee] = useDraft(`reassign-to:${a.assignment_id}`)
   const answer = useAct(setReason, setAssignee)
@@ -3053,7 +3063,7 @@ function AssignmentRow(
           seat is signed in it renders NOTHING (not a second unsigned
           atom): the ack's atom above already speaks the gate's one
           truth, and DON'T 11 forbids the tease, not the silence. */}
-      {seat && <ReassignAct a={a} seat={seat} seatEpoch={seatEpoch} onActed={onActed} />}
+      {seat && <ReassignAct a={a} seat={seat} onActed={onActed} />}
     </div>
   )
 }
@@ -3194,74 +3204,76 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
   if (!data && !refused) return null
 
   return (
-    // ⚑ the section's name to a screen-reader user.
-    <section className="dispatch"
-             aria-label="Dispatch — pages, assignments and follow-ups">
-      {refused && (
-        // §7.3 / DON'T 2 — an amber admission with the bold LEAD, NEVER the
-        // calm: an unreadable lane reported as answered would be the false
-        // calm the covenant refuses. ⚑ the lead.
-        <p className="escrefused" role="status" tabIndex={-1}>
-          <b>the dispatch lane could not be read</b>
-          {` — ${refused}`}
-        </p>
-      )}
+    <DispatchSeatEpoch.Provider value={seatEpoch}>
+      {/* ⚑ the section's name to a screen-reader user. */}
+      <section className="dispatch"
+               aria-label="Dispatch — pages, assignments and follow-ups">
+        {refused && (
+          // §7.3 / DON'T 2 — an amber admission with the bold LEAD, NEVER the
+          // calm: an unreadable lane reported as answered would be the false
+          // calm the covenant refuses. ⚑ the lead.
+          <p className="escrefused" role="status" tabIndex={-1}>
+            <b>the dispatch lane could not be read</b>
+            {` — ${refused}`}
+          </p>
+        )}
 
-      {data && data.pages.length === 0 && data.assignments.length === 0 &&
-        data.follow_ups.length === 0 && (
-        // §7.1 — THE BEST STATE, only ever on a read that ANSWERED with
-        // all three lists empty: every page answered, every assignment
-        // acknowledged, no follow-up open. ⚑
-        <p className="esccalm">
-          Nothing waits on this lane — every page answered, every
-          assignment acknowledged.
-        </p>
-      )}
+        {data && data.pages.length === 0 && data.assignments.length === 0 &&
+          data.follow_ups.length === 0 && (
+          // §7.1 — THE BEST STATE, only ever on a read that ANSWERED with
+          // all three lists empty: every page answered, every assignment
+          // acknowledged, no follow-up open. ⚑
+          <p className="esccalm">
+            Nothing waits on this lane — every page answered, every
+            assignment acknowledged.
+          </p>
+        )}
 
-      {data && data.pages.length > 0 && (
-        <div className="card esccard">
-          {/* the count carries its basis (DON'T 5). ⚑ */}
-          <div className="escwhat">
-            {`${data.pages.length} page${data.pages.length === 1 ? '' : 's'}`
-              + ' unanswered · a named answer is owed'}
+        {data && data.pages.length > 0 && (
+          <div className="card esccard">
+            {/* the count carries its basis (DON'T 5). ⚑ */}
+            <div className="escwhat">
+              {`${data.pages.length} page${data.pages.length === 1 ? '' : 's'}`
+                + ' unanswered · a named answer is owed'}
+            </div>
+            {data.pages.map((p) => (
+              <PageRow key={p.page_id} p={p} seat={seat} seatEpoch={seatEpoch} keptReachedSlots={keptReachedSlotsRef.current} displacedGuards={displacedGuardsRef.current} onActed={onActed} />
+            ))}
           </div>
-          {data.pages.map((p) => (
-            <PageRow key={p.page_id} p={p} seat={seat} seatEpoch={seatEpoch} keptReachedSlots={keptReachedSlotsRef.current} displacedGuards={displacedGuardsRef.current} onActed={onActed} />
-          ))}
-        </div>
-      )}
+        )}
 
-      {data && data.assignments.length > 0 && (
-        <div className="card esccard">
-          {/* ⚑ */}
-          <div className="escwhat">
-            {`${data.assignments.length} assigned · awaiting acknowledgment`}
+        {data && data.assignments.length > 0 && (
+          <div className="card esccard">
+            {/* ⚑ */}
+            <div className="escwhat">
+              {`${data.assignments.length} assigned · awaiting acknowledgment`}
+            </div>
+            {data.assignments.map((a) => (
+              <AssignmentRow key={a.assignment_id} a={a} seat={seat}
+                             seatEpoch={seatEpoch} onActed={onActed} />
+            ))}
           </div>
-          {data.assignments.map((a) => (
-            <AssignmentRow key={a.assignment_id} a={a} seat={seat}
-                           seatEpoch={seatEpoch} onActed={onActed} />
-          ))}
-        </div>
-      )}
+        )}
 
-      {data && data.follow_ups.length > 0 && (
-        <div className="card esccard">
-          {/* ⚑ */}
-          <div className="escwhat">
-            {`${data.follow_ups.length} follow-up`
-              + `${data.follow_ups.length === 1 ? '' : 's'} open`}
+        {data && data.follow_ups.length > 0 && (
+          <div className="card esccard">
+            {/* ⚑ */}
+            <div className="escwhat">
+              {`${data.follow_ups.length} follow-up`
+                + `${data.follow_ups.length === 1 ? '' : 's'} open`}
+            </div>
+            {data.follow_ups.map((f) => {
+              const state = followUpState(f)
+              // the gate admitted only declared states; never guess one
+              return state === null ? null : (
+                <FollowUpRow key={f.task_id} f={f} state={state} seat={seat} />
+              )
+            })}
           </div>
-          {data.follow_ups.map((f) => {
-            const state = followUpState(f)
-            // the gate admitted only declared states; never guess one
-            return state === null ? null : (
-              <FollowUpRow key={f.task_id} f={f} state={state} seat={seat} />
-            )
-          })}
-        </div>
-      )}
+        )}
 
-      {data && <AssignAct seat={seat} seatEpoch={seatEpoch} onActed={onActed} />}
-    </section>
+        {data && <AssignAct seat={seat} seatEpoch={seatEpoch} onActed={onActed} />}
+      </section>
+    </DispatchSeatEpoch.Provider>
   )
 }

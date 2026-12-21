@@ -1389,6 +1389,69 @@ describe('Round 2 regressions (P1-1 through P2-6)', () => {
     expect(container.querySelector('.confirmstep'), 'b fresh click').toBeTruthy()
   })
 
+  it('P2-openStep: Enter -> Escape while a rejected or post-commit pointer is still down keeps release suppression across pointer lift', async () => {
+    const fastRefusal = deferred<Response>()
+    mockLane(
+      { pages: [makePage({ page_id: PAGE_1, manual_required_at: ago(5) })], assignments: [], follow_ups: [] },
+      () => fastRefusal.promise,
+    )
+    const { container } = render(
+      <MemoryHost seat={SEAT_A}><Dispatch seat={SEAT_A} /></MemoryHost>,
+    )
+    const ackBtn = await waitFor(() => {
+      const el = container.querySelector<HTMLButtonElement>(`#ack-page-${PAGE_1}`)
+      expect(el).toBeTruthy()
+      return el!
+    })
+    const manualSelect = container.querySelector<HTMLSelectElement>(`#manual-outcome-${PAGE_1}`)!
+    const manualHold = container.querySelector<HTMLButtonElement>(`#manual-hold-${PAGE_1}`)!
+
+    vi.useFakeTimers({ now: NOW })
+
+    // 1. Aborted/rejected pointer still down -> Enter -> Escape -> lift + trailing click -> 0 .confirmstep
+    fireEvent.change(manualSelect, { target: { value: 'reached' } })
+    fireEvent.change(manualSelect, { target: { value: 'unreachable' } })
+    await act(async () => { await vi.advanceTimersByTimeAsync(50) })
+    fireEvent.pointerDown(manualHold, { button: 0, pointerId: 61, isPrimary: true, clientX: 50, clientY: 50 })
+    expect(manualHold.classList.contains('holding')).toBe(false)
+    act(() => { manualHold.focus() })
+    fireEvent.keyDown(manualHold, { key: 'Enter' })
+    const step1 = container.querySelector<HTMLElement>('.confirmstep')
+    expect(step1).toBeTruthy()
+    fireEvent.keyDown(step1!, { key: 'Escape' })
+    expect(container.querySelector('.confirmstep')).toBeNull()
+    await act(async () => { await vi.advanceTimersByTimeAsync(600) })
+    fireEvent.pointerUp(manualHold, { button: 0, pointerId: 61, isPrimary: true, clientX: 50, clientY: 50 })
+    fireEvent.click(manualHold, { clientX: 50, clientY: 50 })
+    expect(container.querySelector('.confirmstep'), 'aborted pointer carried across Enter -> Escape').toBeNull()
+
+    // 2. Post-commit pointer still down after fast 503 -> Enter -> Escape -> lift + trailing click -> 0 .confirmstep
+    fireEvent.pointerDown(ackBtn, { button: 0, pointerId: 62, isPrimary: true, clientX: 40, clientY: 40 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    await act(async () => {
+      fastRefusal.resolve(json({ detail: 'Fast 503.' }, 503))
+      for (let k = 0; k < 6; k += 1) await Promise.resolve()
+    })
+    expect(ackBtn.disabled).toBe(false)
+    act(() => { ackBtn.focus() })
+    fireEvent.keyDown(ackBtn, { key: 'Enter' })
+    const step2 = container.querySelector<HTMLElement>('.confirmstep')
+    expect(step2).toBeTruthy()
+    fireEvent.keyDown(step2!, { key: 'Escape' })
+    expect(container.querySelector('.confirmstep')).toBeNull()
+    await act(async () => { await vi.advanceTimersByTimeAsync(600) })
+    fireEvent.pointerUp(ackBtn, { button: 0, pointerId: 62, isPrimary: true, clientX: 40, clientY: 40 })
+    fireEvent.click(ackBtn, { clientX: 40, clientY: 40 })
+    expect(container.querySelector('.confirmstep'), 'post-commit pointer carried across Enter -> Escape').toBeNull()
+
+    // Positive control: fresh deliberate short click opens .confirmstep cleanly
+    fireEvent.pointerDown(ackBtn, { button: 0, pointerId: 63, isPrimary: true, clientX: 40, clientY: 40 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(40) })
+    fireEvent.pointerUp(ackBtn, { button: 0, pointerId: 63, isPrimary: true, clientX: 40, clientY: 40 })
+    fireEvent.click(ackBtn, { clientX: 40, clientY: 40 })
+    expect(container.querySelector('.confirmstep'), 'fresh click after carryover').toBeTruthy()
+  })
+
   it('P2-6: visibilitychange reacts to document.visibilityState === hidden even when document.hidden is false across all 5 handlers', async () => {
     let pending = deferred<Response>()
     const { posts } = mockLane(
