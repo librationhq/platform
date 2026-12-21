@@ -15,6 +15,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CaseRoom, HOLD_MS } from './CaseRoom'
 import { SessionEnds } from './session'
 import type { CardNotices, CardNotice, Seat } from './CaseRoom'
+import { DRAFT_MARK, WITHHELD_WHY_LABELS } from './WithheldWhy'
 
 const CARD = '11111111-2222-4333-8444-555555555555'
 const N1 = 'aaaaaaaa-0000-4000-8000-000000000001'
@@ -233,14 +234,14 @@ describe('§7.3 — the fates that did not go carry their reason', () => {
     // carry a paraphrase written inline, which is the second home the one
     // map exists to close. The CHANNEL is his word too (L300/L393/L467).
     // Issue 515: his sentence is said only of the person who texted STOP;
-    // the person with no phone on file reads the raw state word.
+    // the person with no phone on file carries its own non-STOP withheld label.
     const stops = helds.filter((h) => h.textContent!.includes('STOP'))
     expect(stops.length).toBe(1)
     const held = stops[0]
     expect(held.textContent).toBe(
       '◦ 1 SMS · they texted STOP — honored ahead of the roster')
     expect(helds.map((h) => h.textContent)).toContain(
-      '◦ 1 SMS · endpoint_suppressed')
+      `◦ 1 SMS · ${WITHHELD_WHY_LABELS.no_endpoint} · ${DRAFT_MARK}`)
     expect(held.textContent).toContain('SMS')
     expect(held.textContent).not.toContain('sms')
     const gone = container.querySelector('.fate.gone')!
@@ -256,32 +257,37 @@ describe('§7.3 — the fates that did not go carry their reason', () => {
     expect(container.querySelector('.breakage')).toBeNull()
   })
 
-  it('says STOP only of an SMS opt-out; the other reasons fold to one row',
+  it('says STOP only of an SMS opt-out; each other withheld cause gets its own row',
      async () => {
-    // Issue 515: the read serves one rung per reason. Until his words for
-    // the other reasons are seated, a channel's non-STOP rungs read as one
-    // row with the raw state word, and an email opt-out never says "texted".
+    // Issue 515: the read serves one rung per reason, and CaseRoom keeps
+    // distinct withheld causes on separate rows with truthful F5 DRAFT labels
+    // while still summing identical (channel, state, why) rows. An email
+    // opt-out never says "texted" or "STOP".
     const fate = (channel: string, why: string, count: number) => ({
       channel, state: 'endpoint_suppressed', count, why,
       honesty: 'did_not_go' as const, claims_read: false })
     const n = approved()
     n.deliveries = [
       fate('sms', 'opted_out', 1), fate('sms', 'no_endpoint', 1),
-      fate('sms', 'notice_expired', 2), fate('email', 'opted_out', 1),
-      fate('email', 'sibling_delivered', 1),
+      fate('sms', 'notice_expired', 2), fate('sms', 'notice_dispatch_expired', 3),
+      fate('email', 'opted_out', 1), fate('email', 'sibling_delivered', 1),
+      fate('sms', 'no_endpoint', 2),
     ]
     const { container } = await withNotices(notices([n]))
     await waitFor(() =>
       expect(container.querySelector('.fate.held')).toBeTruthy())
     const helds = [...container.querySelectorAll('.fate.held')]
       .map((h) => h.textContent!)
-    expect(new Set(helds)).toEqual(new Set([
+    expect(helds).toEqual([
       '◦ 1 SMS · they texted STOP — honored ahead of the roster',
-      '◦ 3 SMS · endpoint_suppressed',
-      '◦ 2 email · endpoint_suppressed',
-    ]))
-    expect(helds.length).toBe(3)
-    for (const row of helds.filter((h) => h.includes('email'))) {
+      `◦ 3 SMS · ${WITHHELD_WHY_LABELS.no_endpoint} · ${DRAFT_MARK}`,
+      `◦ 2 SMS · ${WITHHELD_WHY_LABELS.notice_expired} · ${DRAFT_MARK}`,
+      `◦ 3 SMS · ${WITHHELD_WHY_LABELS.notice_dispatch_expired} · ${DRAFT_MARK}`,
+      `◦ 1 email · ${WITHHELD_WHY_LABELS.opted_out} · ${DRAFT_MARK}`,
+      `◦ 1 email · ${WITHHELD_WHY_LABELS.sibling_delivered} · ${DRAFT_MARK}`,
+    ])
+    expect(helds.length).toBe(6)
+    for (const row of helds.slice(1)) {
       expect(row).not.toContain('texted')
       expect(row).not.toContain('STOP')
     }
@@ -299,7 +305,9 @@ describe('§7.3 — the fates that did not go carry their reason', () => {
       expect(el).toBeTruthy()
       return el!
     })
-    expect(held.textContent).toBe('◦ 2 SMS · endpoint_suppressed')
+    expect(held.textContent).toBe(
+      `◦ 2 SMS · ${WITHHELD_WHY_LABELS.unclassified} · ${DRAFT_MARK}`)
+    expect(held.textContent).not.toContain('STOP')
   })
 
   it('renders a fate with NO sentence as the wire\'s own word, never prose',

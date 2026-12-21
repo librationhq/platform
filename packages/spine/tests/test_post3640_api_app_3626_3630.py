@@ -1526,7 +1526,23 @@ class Issue3630ValidationRefusedAndSafetyLineTest(unittest.TestCase):
             ),
             ("primary_nul", b'{"primary_ref":"nr-oncall","primary_endpoint":"+12015550161\\u0000"}'),
         )
-        with mock.patch.object(oncall_roster, "_conn", side_effect=_forbid_db):
+        shield_conn = mock.MagicMock()
+        shield_cur = shield_conn.cursor.return_value.__enter__.return_value
+        shield_cur.fetchone.side_effect = lambda: (
+            (False,)
+            if (shield_cur.execute.call_args
+                and "FROM spine.operator_roles" in shield_cur.execute.call_args.args[0])
+            else (TENANT_A,)
+        )
+
+        @contextlib.contextmanager
+        def _fake_shield_conn():
+            yield shield_conn
+
+        with (
+            mock.patch.object(oncall_roster, "_conn", side_effect=_forbid_db),
+            mock.patch.object(api._console_api, "_shield_conn", _fake_shield_conn),
+        ):
             for label, raw_body in probes:
                 with self.subTest(case=label):
                     resp = self.client.put(
