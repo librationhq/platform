@@ -949,7 +949,27 @@ const CONSOLE_POPULATED_READS: Record<string, unknown> = {
       waiting_deferred: 0,
     },
   },
-  '/api/console/escalations': { escalations: [] },
+  '/api/console/escalations': {
+    escalations: [
+      {
+        task_id: 'aaaaaaaa-0000-4000-8000-00000000c221',
+        member_ref: 'member-wcag22-a1',
+        notice_id: 'ffffffff-0000-4000-8000-00000000c220',
+        reason: 'dispatch_expired',
+        high_need: true,
+        opened_at: '2026-10-31T11:45:00Z',
+        notice_owner_ref: 'duty-safety-lead',
+        notice_urgency: 'urgent',
+        notice_harm_correction: false,
+        notice_state: 'dispatch_expired',
+        holding_id: 'bbbbbbbb-0000-4000-8000-00000000c221',
+        held_by: 'dean-rivera',
+        holder_basis: 'on_call_contact',
+        held_since: '2026-10-31T11:50:00Z',
+        ack_due: '2026-10-31T11:55:00Z',
+      },
+    ],
+  },
   '/api/console/quarantine': { quarantined: [] },
   '/api/console/dispatch': {
     pages: [],
