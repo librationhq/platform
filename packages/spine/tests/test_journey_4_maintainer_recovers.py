@@ -399,10 +399,11 @@ class MaintainerRecovers(unittest.TestCase):
             f"/api/console/notices/{notice}/approve",
             json={"reason": "every Loop Hall resident must be told"}
         ).status_code, 200)
-        self.assertEqual(self.client.post(
+        thrown = self.client.post(
             "/api/console/send-posture/freeze",
             json={"reason": "the carrier is failing — stop every send "
-                            "until it is back"}).status_code, 200)
+                            "until it is back"})
+        self.assertEqual(thrown.status_code, 200)
         wire = loop.FakeWire()
         frozen = self._beat(wire=wire)
         sent += wire.sent
@@ -414,7 +415,9 @@ class MaintainerRecovers(unittest.TestCase):
         self.assertEqual(item_state, "pending")
         self.assertEqual(self.client.post(
             "/api/console/send-posture/freeze/lift",
-            json={"reason": "the carrier answers again"}).status_code, 200)
+            json={"reason": "the carrier answers again",
+                  "freeze_episode": thrown.json()["campus_episode"]}
+        ).status_code, 200)
         # A second worker claims the item and stalls before its wire …
         # ponytail: the stall is driven through the two halves `run_send`
         # calls; stall a real worker process between them once AC-10's
