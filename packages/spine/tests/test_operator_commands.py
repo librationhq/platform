@@ -701,12 +701,17 @@ class OperatorCommandDatabase(unittest.TestCase):
                 )
                 self.assertEqual(stop.status_code, 200, stop.text)
                 self.assertTrue(stop.json()["frozen_for_campus"])
+                episode = stop.json()["campus_episode"]
+                self.assertIsNotNone(episode)
                 posture = self.client.get("/api/console/send-posture", headers=headers)
                 self.assertEqual(posture.status_code, 200)
                 self.assertTrue(posture.json()["frozen_for_campus"])
                 lift = self.client.post(
                     "/api/console/send-posture/freeze/lift",
-                    json={"reason": f"Lifting test freeze ({label})."},
+                    json={
+                        "reason": f"Lifting test freeze ({label}).",
+                        "freeze_episode": episode,
+                    },
                     headers=headers,
                 )
                 self.assertEqual(lift.status_code, 200, lift.text)
