@@ -2063,12 +2063,61 @@ function checkForbiddenComponentConstructs(component, filename, symbolAt, refSym
     ].includes(p.operatorToken.kind)) return true
     return false
   }
+  function isSafeReadOnlyDomSym(sym) {
+    if (!sym || fileAssigned.has(sym)) return false
+    let onlySafeReads = true
+    visitValue(component.body, n => {
+      if (!onlySafeReads) return false
+      if (ts.isIdentifier(n) && isValueReadIdentifier(n) && refSymbol(n) === sym) {
+        let p = n.parent
+        if (p && ts.isBinaryExpression(p)
+            && (p.operatorToken.kind === ts.SyntaxKind.BarBarToken
+                || p.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken)
+            && p.left === n && unwrapExpr(p.right)?.kind === ts.SyntaxKind.NullKeyword) {
+          p = p.parent
+        }
+        if (p && ts.isCallExpression(p) && p.arguments.includes(n.parent === p ? n : n.parent)) {
+          const callee = unwrapExpr(p.expression)
+          if (callee && ts.isIdentifier(callee) && safeDomReadHelpers.has(refSymbol(callee))) return
+        }
+        if (p && ts.isPropertyAccessExpression(p) && p.expression === n && p.name.text === 'focus'
+            && p.parent && isSafeFocusCall(p.parent)) return
+        if (p && ts.isPropertyAccessExpression(p) && p.expression === n && p.name.text === 'contains'
+            && p.parent && ts.isCallExpression(p.parent) && p.parent.expression === p
+            && p.parent.arguments.length === 1) return
+        if (p && ts.isPropertyAccessExpression(p) && p.expression === n && p.name.text === 'closest'
+            && p.parent && ts.isCallExpression(p.parent) && p.parent.expression === p
+            && p.parent.arguments.length === 1 && literalStringValue(p.parent.arguments[0]) !== null
+            && isReadOnlyBoolTest(p.parent)) return
+        if (isReadOnlyBoolTest(n)) return
+        onlySafeReads = false
+        return false
+      }
+    }, false)
+    return onlySafeReads
+  }
   function isSafeReadOnlyQueryChain(propAccessNode) {
-    // Allow `control.current?.closest('.escact')` and
-    // `control.current?.closest('.escact')?.querySelector('p.refused...')`
-    // ONLY when the queried element is stored in a const and ONLY read via
-    // `.contains(...)`, `.focus(...)`, boolean tests, or verified
-    // `safeDomReadHelpers` (zero mutations).
+    // Allow `control.current?.closest('.escact')`,
+    // `control.current?.closest('.escact')?.querySelector('p.refused...')`,
+    // `targetEl.closest('...') !== null`, and `ev.target.parentElement` inside
+    // a const whose every read is strictly read-only (`.contains(...)`,
+    // `.focus(...)`, `.closest('<lit>') !== null`, boolean tests, or verified
+    // `safeDomReadHelpers` — zero mutations).
+    if (propAccessNode.name.text === 'parentElement') {
+      let cur = propAccessNode
+      while (cur.parent && (ts.isParenthesizedExpression(cur.parent)
+          || (ts.isConditionalExpression(cur.parent)
+              && (cur.parent.whenTrue === cur || cur.parent.whenFalse === cur)))) {
+        cur = cur.parent
+      }
+      if (cur.parent && ts.isVariableDeclaration(cur.parent) && ts.isIdentifier(cur.parent.name)
+          && cur.parent.initializer === cur
+          && cur.parent.parent && ts.isVariableDeclarationList(cur.parent.parent)
+          && (cur.parent.parent.flags & ts.NodeFlags.Const)) {
+        return isSafeReadOnlyDomSym(symbolAt(cur.parent.name))
+      }
+      return false
+    }
     const call = propAccessNode.parent
     if (!(call && ts.isCallExpression(call) && call.expression === propAccessNode
         && call.arguments.length === 1 && literalStringValue(call.arguments[0]) !== null)) {
@@ -2084,36 +2133,10 @@ function checkForbiddenComponentConstructs(component, filename, symbolAt, refSym
         && literalStringValue(cur.parent.parent.arguments[0]) !== null) {
       cur = cur.parent.parent
     }
+    if (isReadOnlyBoolTest(cur)) return true
     if (cur.parent && ts.isVariableDeclaration(cur.parent) && ts.isIdentifier(cur.parent.name)
         && cur.parent.initializer === cur) {
-      const sym = symbolAt(cur.parent.name)
-      if (!sym || fileAssigned.has(sym)) return false
-      let onlySafeReads = true
-      visitValue(component.body, n => {
-        if (!onlySafeReads) return false
-        if (ts.isIdentifier(n) && isValueReadIdentifier(n) && refSymbol(n) === sym) {
-          let p = n.parent
-          if (p && ts.isBinaryExpression(p)
-              && (p.operatorToken.kind === ts.SyntaxKind.BarBarToken
-                  || p.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken)
-              && p.left === n && unwrapExpr(p.right)?.kind === ts.SyntaxKind.NullKeyword) {
-            p = p.parent
-          }
-          if (p && ts.isCallExpression(p) && p.arguments.includes(n.parent === p ? n : n.parent)) {
-            const callee = unwrapExpr(p.expression)
-            if (callee && ts.isIdentifier(callee) && safeDomReadHelpers.has(refSymbol(callee))) return
-          }
-          if (p && ts.isPropertyAccessExpression(p) && p.expression === n && p.name.text === 'focus'
-              && p.parent && isSafeFocusCall(p.parent)) return
-          if (p && ts.isPropertyAccessExpression(p) && p.expression === n && p.name.text === 'contains'
-              && p.parent && ts.isCallExpression(p.parent) && p.parent.expression === p
-              && p.parent.arguments.length === 1) return
-          if (isReadOnlyBoolTest(n)) return
-          onlySafeReads = false
-          return false
-        }
-      }, false)
-      return onlySafeReads
+      return isSafeReadOnlyDomSym(symbolAt(cur.parent.name))
     }
     return false
   }
@@ -2122,7 +2145,8 @@ function checkForbiddenComponentConstructs(component, filename, symbolAt, refSym
         && (FORBIDDEN_DOCUMENT_QUERY_METHODS.has(node.name.text)
             || (FORBIDDEN_DOM_TRAVERSAL_PROPS.has(node.name.text)
                 && !isReactPropsChildrenRead(node, node.name.text)))) {
-      if ((node.name.text === 'closest' || node.name.text === 'querySelector')
+      if ((node.name.text === 'closest' || node.name.text === 'querySelector'
+           || node.name.text === 'parentElement')
           && isSafeReadOnlyQueryChain(node)) {
         return
       }
@@ -2977,6 +3001,140 @@ function panelArming(filename, text) {
         }
       }
     }, false)
+    // Track transitive aliases of local mutable containers and `useRef`s
+    // (`const list = arrRef.current`, `const box = boxRef.current`,
+    // `const { current: list } = arrRef`) so member/element writes and
+    // mutators (`list[idx] = ...`, `box.fn = ...`, `list.push(...)`) propagate
+    // taint back to every backing root and trip the ref-sync audit (`R7 P0-1`).
+    const containerAliasToRoots = new Map()
+    const CONTAINER_LOOKUP_METHODS = new Set(['get', 'at', 'values', 'entries'])
+    function collectAliasedContainerSyms(expr, out) {
+      expr = unwrapExpr(expr)
+      if (!expr || isTypeOnlyNode(expr)) return
+      if (ts.isFunctionDeclaration(expr) || ts.isFunctionExpression(expr) || ts.isArrowFunction(expr)) return
+      if (ts.isIdentifier(expr)) {
+        const s = refSymbol(expr)
+        if (s && isDeclaredInside(s, node)) out.add(s)
+        return
+      }
+      if (ts.isPropertyAccessExpression(expr) || ts.isElementAccessExpression(expr)) {
+        collectAliasedContainerSyms(expr.expression, out)
+        return
+      }
+      if (ts.isObjectLiteralExpression(expr)) {
+        for (const prop of expr.properties) {
+          if (ts.isSpreadAssignment(prop)) collectAliasedContainerSyms(prop.expression, out)
+          else if (ts.isPropertyAssignment(prop)) collectAliasedContainerSyms(prop.initializer, out)
+          else if (ts.isShorthandPropertyAssignment(prop)) collectAliasedContainerSyms(prop.name, out)
+        }
+        return
+      }
+      if (ts.isArrayLiteralExpression(expr)) {
+        for (const el of expr.elements) {
+          collectAliasedContainerSyms(ts.isSpreadElement(el) ? el.expression : el, out)
+        }
+        return
+      }
+      if (ts.isConditionalExpression(expr)) {
+        collectAliasedContainerSyms(expr.whenTrue, out)
+        collectAliasedContainerSyms(expr.whenFalse, out)
+        return
+      }
+      if (ts.isBinaryExpression(expr) && [
+        ts.SyntaxKind.AmpersandAmpersandToken,
+        ts.SyntaxKind.BarBarToken,
+        ts.SyntaxKind.QuestionQuestionToken,
+      ].includes(expr.operatorToken.kind)) {
+        collectAliasedContainerSyms(expr.left, out)
+        collectAliasedContainerSyms(expr.right, out)
+        return
+      }
+      if (ts.isCallExpression(expr)) {
+        const c = unwrapExpr(expr.expression)
+        if (c && ts.isPropertyAccessExpression(c) && CONTAINER_LOOKUP_METHODS.has(c.name.text)) {
+          collectAliasedContainerSyms(c.expression, out)
+        }
+      }
+    }
+    const localHelperBySym = new Map(localHelperFns.map(h => [h.sym, h.fnNode]))
+    function linkContainerAlias(aliasSym, rootSyms) {
+      if (!aliasSym || allLocalRefSyms.has(aliasSym)) return false
+      let changed = false
+      let set = containerAliasToRoots.get(aliasSym)
+      for (const r of rootSyms) {
+        if (!r || r === aliasSym) continue
+        if (!set) { set = new Set(); containerAliasToRoots.set(aliasSym, set) }
+        if (!set.has(r)) { set.add(r); changed = true }
+        const trans = containerAliasToRoots.get(r)
+        if (trans) {
+          for (const tr of trans) {
+            if (tr !== aliasSym && !set.has(tr)) { set.add(tr); changed = true }
+          }
+        }
+      }
+      return changed
+    }
+    let aliasChanged = true
+    while (aliasChanged) {
+      aliasChanged = false
+      visitValue(node.body, cur => {
+        if (ts.isVariableDeclaration(cur) && cur.initializer) {
+          const roots = new Set()
+          collectAliasedContainerSyms(cur.initializer, roots)
+          if (roots.size > 0) {
+            const bound = new Set()
+            collectBindingSymbols(cur.name, bound, symbolAt)
+            for (const b of bound) { if (linkContainerAlias(b, roots)) aliasChanged = true }
+          }
+        } else if (ts.isBinaryExpression(cur) && isAssignmentOperator(cur.operatorToken.kind)) {
+          const roots = new Set()
+          collectAliasedContainerSyms(cur.right, roots)
+          if (roots.size > 0) {
+            const targets = new Set()
+            collectWriteTargets(cur.left, targets, refSymbol, true)
+            for (const t of targets) { if (linkContainerAlias(t, roots)) aliasChanged = true }
+          }
+        } else if ((ts.isForOfStatement(cur) || ts.isForInStatement(cur)) && cur.expression) {
+          const roots = new Set()
+          collectAliasedContainerSyms(cur.expression, roots)
+          if (roots.size > 0) {
+            const bound = new Set()
+            if (ts.isVariableDeclarationList(cur.initializer)) {
+              for (const d of cur.initializer.declarations) collectBindingSymbols(d.name, bound, symbolAt)
+            } else {
+              collectWriteTargets(cur.initializer, bound, refSymbol, true)
+            }
+            for (const b of bound) { if (linkContainerAlias(b, roots)) aliasChanged = true }
+          }
+        } else if (ts.isParameter(cur) && cur.initializer) {
+          const roots = new Set()
+          collectAliasedContainerSyms(cur.initializer, roots)
+          if (roots.size > 0) {
+            const bound = new Set()
+            collectBindingSymbols(cur.name, bound, symbolAt)
+            for (const b of bound) { if (linkContainerAlias(b, roots)) aliasChanged = true }
+          }
+        } else if (ts.isCallExpression(cur)) {
+          const c = unwrapExpr(cur.expression)
+          if (c && ts.isIdentifier(c)) {
+            const fnNode = localHelperBySym.get(refSymbol(c))
+            if (fnNode) {
+              for (let i = 0; i < fnNode.parameters.length && i < cur.arguments.length; i++) {
+                if (ts.isSpreadElement(cur.arguments[i])) break
+                const roots = new Set()
+                collectAliasedContainerSyms(cur.arguments[i], roots)
+                if (roots.size > 0) {
+                  const bound = new Set()
+                  collectBindingSymbols(fnNode.parameters[i].name, bound, symbolAt)
+                  for (const b of bound) { if (linkContainerAlias(b, roots)) aliasChanged = true }
+                }
+              }
+            }
+          }
+        }
+      }, false)
+    }
+
     let sinkChanged = true
     while (sinkChanged) {
       sinkChanged = false
@@ -3008,9 +3166,13 @@ function panelArming(filename, text) {
         }
         let dstSet = localParamSinks.get(fnSym)
         const addDst = dst => {
-          if (!dst || isDeclaredInside(dst, fnNode)) return
-          if (!dstSet) { dstSet = new Set(); localParamSinks.set(fnSym, dstSet) }
-          if (!dstSet.has(dst)) { dstSet.add(dst); sinkChanged = true }
+          if (!dst) return
+          const allTargets = [dst, ...(containerAliasToRoots.get(dst) ?? [])]
+          for (const t of allTargets) {
+            if (!t || isDeclaredInside(t, fnNode)) continue
+            if (!dstSet) { dstSet = new Set(); localParamSinks.set(fnSym, dstSet) }
+            if (!dstSet.has(t)) { dstSet.add(t); sinkChanged = true }
+          }
         }
         visitValue(fnNode.body, cur => {
           if (ts.isBinaryExpression(cur) && isAssignmentOperator(cur.operatorToken.kind)
@@ -3182,8 +3344,19 @@ function panelArming(filename, text) {
               && !skipRight(n.right) && matches(n.right)) {
             const targets = new Set()
             collectWriteTargets(n.left, targets, refSymbol, true)
+            const uLeft = unwrapExpr(n.left)
+            const isMemberWrite = Boolean(uLeft
+              && (ts.isPropertyAccessExpression(uLeft) || ts.isElementAccessExpression(uLeft)))
             for (const sym of targets) {
               if (handleTarget(sym, n)) changed = true
+              if (isMemberWrite) {
+                const roots = containerAliasToRoots.get(sym)
+                if (roots) {
+                  for (const r of roots) {
+                    if (handleTarget(r, n)) changed = true
+                  }
+                }
+              }
             }
           } else if (ts.isCallExpression(n)) {
             const callee = unwrapExpr(n.expression)
@@ -3228,6 +3401,12 @@ function panelArming(filename, text) {
             // Container mutator call: `fns.push(commit)`, `map.set('k', commit)`.
             for (const sym of mutatorTargets(n, arg => !skipRight(arg) && matches(arg))) {
               if (handleTarget(sym, n)) changed = true
+              const roots = containerAliasToRoots.get(sym)
+              if (roots) {
+                for (const r of roots) {
+                  if (handleTarget(r, n)) changed = true
+                }
+              }
             }
           }
         })
@@ -3958,17 +4137,28 @@ function panelArming(filename, text) {
       const { sym: refSym, name: refName, initArg } = refDecl
       const nonTimerWrites = []
       let hasNestedCommittingOrReasonWrite = false
+      const symMatchesRef = s => Boolean(s && (s === refSym || containerAliasToRoots.get(s)?.has(refSym)))
       visitValue(node.body, cur => {
         if (ts.isBinaryExpression(cur) && isAssignmentOperator(cur.operatorToken.kind)) {
           const lhs = unwrapExpr(cur.left)
-          if (!lhs || receiverRootSymbol(lhs, refSymbol) !== refSym) return
+          if (!lhs) return
+          const lhsRoot = receiverRootSymbol(lhs, refSymbol)
+          if (!symMatchesRef(lhsRoot)) return
           if (isTimerScheduleCall(cur.right, refSymbol)) return
-          const isDirectCurrent = ts.isPropertyAccessExpression(lhs) && lhs.name.text === 'current'
+          const isDirectCurrent = lhsRoot === refSym
+            && ts.isPropertyAccessExpression(lhs) && lhs.name.text === 'current'
             && ts.isIdentifier(unwrapExpr(lhs.expression))
             && refSymbol(unwrapExpr(lhs.expression)) === refSym
           if (isDirectCurrent) {
             nonTimerWrites.push(cur)
           } else if (nodeCanCommit(cur.right, true) || nodeReadsReason(cur.right, true)) {
+            hasNestedCommittingOrReasonWrite = true
+          }
+        } else if (ts.isCallExpression(cur)) {
+          const mutated = mutatorTargets(cur, arg =>
+            !isTimerScheduleCall(arg, refSymbol)
+            && (nodeCanCommit(arg, true) || nodeReadsReason(arg, true)))
+          if (mutated.some(symMatchesRef)) {
             hasNestedCommittingOrReasonWrite = true
           }
         }
@@ -7880,6 +8070,74 @@ class ConsoleGateParser(unittest.TestCase):
                      + "          <button type={'SUBMIT' as 'submit'}>Sneaky</button>\n"
                      + "        </form>\n"),
                 )
+
+    def test_r8_aliased_mutable_useref_container_taint_and_sync_are_refused(self):
+        """R8 [R7 P0-1]: Aliased mutable `useRef` containers (`const list = arrRef.current`,
+        `const box = boxRef.current`, `const { current: list } = arrRef`) and
+        container mutators (`arrRef.current.push(readmit)`, `list.push(readmit)`)
+        must propagate taint back to the backing ref/container root and fail the
+        ref-sync audit while benign geometry array refs (`Retention.tsx`) stay green."""
+        start_fn = (
+            "  function start() {\n"
+            "    if (!ready || timer.current !== null) return\n"
+            "    setHolding(true)\n"
+            "    timer.current = setTimeout(commit, HOLD_MS)\n"
+            "  }\n"
+        )
+        btn_end = '          <span className="holdring" data-safety-motion aria-hidden="true" />\n        </button>\n'
+        cases = {
+            "R7_1b: aliased useRef([]) element write -> ungated Retry button": (
+                (start_fn,
+                 "  const arrRef = useRef<(() => void)[]>([])\n"
+                 "  const list = arrRef.current\n"
+                 "  const idx = 0\n"
+                 "  list[idx] = () => { void commit() }\n" + start_fn),
+                (btn_end,
+                 btn_end
+                 + "        <button type=\"button\" onClick={() => { const fn = arrRef.current[0]; fn?.() }}>Retry</button>\n"),
+            ),
+            "R7_2b: aliased useRef([]) sticky stale readmit": (
+                (start_fn,
+                 "  const arrRef = useRef<(() => Promise<void>)[]>([])\n"
+                 "  const list = arrRef.current\n"
+                 "  if (list.length === 0) list[0] = readmit\n" + start_fn),
+                ("    await once(readmit)\n", "    await once(arrRef.current[0] ?? readmit)\n"),
+            ),
+            "R7_3b: aliased useRef({ fn: null }) property write -> ungated Retry button": (
+                (start_fn,
+                 "  const boxRef = useRef<{ fn: (() => void) | null }>({ fn: null })\n"
+                 "  const box = boxRef.current\n"
+                 "  box.fn = () => { void commit() }\n" + start_fn),
+                (btn_end,
+                 btn_end
+                 + "        <button type=\"button\" onClick={() => { boxRef.current.fn?.() }}>Retry</button>\n"),
+            ),
+            "R7_3c: aliased useRef({ fn: null }) sticky stale readmit": (
+                (start_fn,
+                 "  const boxRef = useRef<{ fn: (() => Promise<void>) | null }>({ fn: null })\n"
+                 "  const box = boxRef.current\n"
+                 "  if (!box.fn) box.fn = readmit\n" + start_fn),
+                ("    await once(readmit)\n", "    await once(boxRef.current.fn ?? readmit)\n"),
+            ),
+            "R7_4a: direct arrRef.current.push(readmit) inside commit() sticky stale readmit": (
+                (start_fn, "  const arrRef = useRef<(() => Promise<void>)[]>([])\n" + start_fn),
+                ("    await once(readmit)\n",
+                 "    if (arrRef.current.length === 0) arrRef.current.push(readmit)\n"
+                 "    await once(arrRef.current[0])\n"),
+            ),
+            "R7_4b: destructured { current: list } = arrRef; list.push(readmit) inside commit()": (
+                (start_fn,
+                 "  const arrRef = useRef<(() => Promise<void>)[]>([])\n"
+                 "  const { current: list } = arrRef\n" + start_fn),
+                ("    await once(readmit)\n",
+                 "    if (list.length === 0) list.push(readmit)\n"
+                 "    await once(arrRef.current[0])\n"),
+            ),
+        }
+        for name, edits in cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
 
 
 class Acts(unittest.TestCase):
