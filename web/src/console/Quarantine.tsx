@@ -307,8 +307,13 @@ function ReadmitAct(
   const startHadCoords = useRef(false)
   const readyRef = useRef(false)
   const sendingRef = useRef(sending)
+  const reasonRef = useRef(reason)
+  const heldReasonRef = useRef<string | null>(null)
+  const actRef = useRef<HTMLDivElement | null>(null)
   const control = useRef<HTMLButtonElement | null>(null)
   const stepRef = useRef<HTMLDivElement | null>(null)
+  const stepPointerDownRef = useRef(false)
+  const stepPointerResetCleanup = useRef<(() => void) | null>(null)
   const returnFocus = useRef(false)
   const seatHandle = seat ? seat.handle : null
   const lastSeat = useRef<string | null>(seatHandle)
@@ -317,7 +322,13 @@ function ReadmitAct(
   const ready = hasVisibleCharacter(reason) && !sending
   readyRef.current = ready
   sendingRef.current = sending
+  reasonRef.current = reason
   const row = rowIds(q.quarantine_id)
+  const matchesActivePointer = useCallback((pointerId: number | undefined): boolean => {
+    if (!pointerHold.current) return false
+    if (activePointerId.current === null || typeof pointerId !== 'number') return true
+    return pointerId === activePointerId.current
+  }, [])
   const stop = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null
@@ -327,10 +338,35 @@ function ReadmitAct(
     }
     pointerHold.current = false
     activePointerId.current = null
+    heldReasonRef.current = null
     startRect.current = null
     startHadCoords.current = false
     setHolding(false)
   }, [])
+  const clearStepPointerDown = useCallback(() => {
+    stepPointerDownRef.current = false
+    if (stepPointerResetCleanup.current !== null) {
+      stepPointerResetCleanup.current()
+      stepPointerResetCleanup.current = null
+    }
+  }, [])
+  const markStepPointerDown = useCallback(() => {
+    stepPointerDownRef.current = true
+    if (stepPointerResetCleanup.current !== null) return
+    const reset = () => {
+      clearStepPointerDown()
+    }
+    window.addEventListener('pointerup', reset, true)
+    window.addEventListener('mouseup', reset, true)
+    window.addEventListener('pointercancel', reset, true)
+    window.addEventListener('blur', reset)
+    stepPointerResetCleanup.current = () => {
+      window.removeEventListener('pointerup', reset, true)
+      window.removeEventListener('mouseup', reset, true)
+      window.removeEventListener('pointercancel', reset, true)
+      window.removeEventListener('blur', reset)
+    }
+  }, [clearStepPointerDown])
   const clearHeldWatcher = useCallback(() => {
     if (heldReleaseCleanup.current) {
       heldReleaseCleanup.current()
@@ -354,6 +390,7 @@ function ReadmitAct(
       window.removeEventListener('pointercancel', onRelease, true)
       document.removeEventListener('visibilitychange', onVisibilityHide)
       window.removeEventListener('pagehide', onHide)
+      window.removeEventListener('blur', onHide)
       heldReleaseCleanup.current = null
     }
     const onHide = () => {
@@ -392,6 +429,7 @@ function ReadmitAct(
     window.addEventListener('pointercancel', onRelease, true)
     document.addEventListener('visibilitychange', onVisibilityHide)
     window.addEventListener('pagehide', onHide)
+    window.addEventListener('blur', onHide)
     heldReleaseCleanup.current = detach
   }, [clearHeldWatcher])
   const cancelPointerHold = useCallback(() => {
@@ -409,6 +447,15 @@ function ReadmitAct(
       detachHoldGuards.current()
       detachHoldGuards.current = null
     }
+    const vv = window.visualViewport
+    const onPointerUp = (ev: PointerEvent) => {
+      if (!matchesActivePointer(ev.pointerId)) return
+      stop()
+    }
+    const onPointerCancel = (ev: PointerEvent) => {
+      if (!matchesActivePointer(ev.pointerId)) return
+      cancelHold()
+    }
     const onGestureCancel = () => {
       cancelPointerHold()
     }
@@ -420,21 +467,32 @@ function ReadmitAct(
         cancelHold()
       }
     }
+    window.addEventListener('pointerup', onPointerUp, true)
+    window.addEventListener('pointercancel', onPointerCancel, true)
+    window.addEventListener('blur', onHideCancel)
     document.addEventListener('visibilitychange', onVisibilityCancel)
     window.addEventListener('pagehide', onHideCancel)
     window.addEventListener('popstate', onGestureCancel)
     window.addEventListener('scroll', onGestureCancel, { capture: true, passive: true })
     window.addEventListener('resize', onGestureCancel, { passive: true })
+    vv?.addEventListener('scroll', onGestureCancel, { passive: true })
+    vv?.addEventListener('resize', onGestureCancel, { passive: true })
     detachHoldGuards.current = () => {
+      window.removeEventListener('pointerup', onPointerUp, true)
+      window.removeEventListener('pointercancel', onPointerCancel, true)
+      window.removeEventListener('blur', onHideCancel)
       document.removeEventListener('visibilitychange', onVisibilityCancel)
       window.removeEventListener('pagehide', onHideCancel)
       window.removeEventListener('popstate', onGestureCancel)
       window.removeEventListener('scroll', onGestureCancel, { capture: true })
       window.removeEventListener('resize', onGestureCancel)
+      vv?.removeEventListener('scroll', onGestureCancel)
+      vv?.removeEventListener('resize', onGestureCancel)
     }
-  }, [cancelPointerHold, cancelHold])
+  }, [matchesActivePointer, stop, cancelPointerHold, cancelHold])
   const closeStep = useCallback((dismissed: boolean) => {
     stepGenRef.current += 1
+    clearStepPointerDown()
     confirmingRef.current = false
     setConfirming(false)
     if (dismissed) {
@@ -447,21 +505,22 @@ function ReadmitAct(
     } else {
       returnFocus.current = false
     }
-  }, [])
+  }, [clearStepPointerDown])
 
   useEffect(() => () => {
     stop()
     clearHeld()
-  }, [stop, clearHeld])
+    clearStepPointerDown()
+  }, [stop, clearHeld, clearStepPointerDown])
   useEffect(() => {
     if (lastReason.current !== reason) {
       lastReason.current = reason
-      stop()
+      cancelPointerHold()
       if (!inFlightRef.current && !sendingRef.current && confirmingRef.current) {
         closeStep(false)
       }
     }
-  }, [reason, stop, closeStep])
+  }, [reason, cancelPointerHold, closeStep])
   useEffect(() => {
     if (lastSeat.current !== seatHandle) {
       lastSeat.current = seatHandle
@@ -514,9 +573,10 @@ function ReadmitAct(
   async function commit() {
     const wasPointer = pointerHold.current
     const ptrId = activePointerId.current
+    const heldReason = heldReasonRef.current
     const shifted = rectShifted(startRect.current, readBoxRect(control.current))
     stop()
-    if (shifted) {
+    if (shifted || (heldReason !== null && reasonRef.current !== heldReason)) {
       if (wasPointer) armHeldWatcher(ptrId)
       return
     }
@@ -528,14 +588,39 @@ function ReadmitAct(
     ) {
       return
     }
+    const hadFocus = !!(
+      document.activeElement && actRef.current?.contains(document.activeElement)
+    )
     if (wasPointer) armHeldWatcher(ptrId)
     const flightId = ++flightIdRef.current
     inFlightRef.current = true
+    let accepted = false
     try {
-      await once(async () => { await readmit(flightId) })
+      await once(async () => {
+        accepted = await readmit(flightId)
+      })
     } finally {
       if (flightIdRef.current === flightId) {
         inFlightRef.current = false
+        if (!accepted) {
+          const at = document.activeElement
+          const canFocus = !at || at === document.body || at === control.current
+          if (hadFocus || !at || at === document.body) {
+            if (
+              canFocus
+              && !sendingRef.current
+              && readyRef.current
+              && !confirmingRef.current
+              && control.current
+              && !control.current.disabled
+            ) {
+              returnFocus.current = false
+              control.current.focus()
+            } else if (canFocus) {
+              returnFocus.current = true
+            }
+          }
+        }
       }
     }
   }
@@ -622,17 +707,12 @@ function ReadmitAct(
     clearHeld()
     pointerHold.current = fromPointer
     activePointerId.current = fromPointer ? pointerId : null
+    heldReasonRef.current = reasonRef.current
     startRect.current = readBoxRect(control.current)
     startHadCoords.current = fromPointer && hadCoords
     setHolding(true)
     attachHoldGuards()
     timer.current = setTimeout(commit, HOLD_MS)
-  }
-
-  function matchesActivePointer(pointerId: number | undefined): boolean {
-    if (!pointerHold.current) return false
-    if (activePointerId.current === null || typeof pointerId !== 'number') return true
-    return pointerId === activePointerId.current
   }
 
   function openStep() {
@@ -691,7 +771,7 @@ function ReadmitAct(
   }
 
   return (
-    <div className="escact">
+    <div className="escact" ref={actRef}>
       {/* A43 ask:readmit · A43-RAT 2026-08-15 */}
       <label className="reasonlabel" htmlFor={`put-${q.quarantine_id}`}
              id={`put-label-${q.quarantine_id}`}>
@@ -704,7 +784,13 @@ function ReadmitAct(
         aria-describedby={row.meta}
         value={reason}
         disabled={sending}
-        onChange={(ev) => { setRefused(null); setReason(ev.target.value) }}
+        onChange={(ev) => {
+          const nextVal = ev.target.value
+          reasonRef.current = nextVal
+          if (timer.current !== null) cancelPointerHold()
+          setRefused(null)
+          setReason(nextVal)
+        }}
       />
       <div className="actrow">
         <button
@@ -720,7 +806,7 @@ function ReadmitAct(
           // on the group (never on Confirm) and commits nothing; Confirm or a
           // full 900ms hold commits through the single shared in-flight guard.
           onPointerDown={(ev) => {
-            if (isNonPrimaryPointer(ev)) return
+            if (isNonPrimaryPointer(ev) || ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return
             start(
               true,
               isSyntheticDefaultPointer(ev)
@@ -827,6 +913,8 @@ function ReadmitAct(
             tabIndex={-1}
             ref={stepRef}
             className="confirmstep"
+            onPointerDown={markStepPointerDown}
+            onMouseDown={markStepPointerDown}
             onKeyDown={(ev) => {
               if (ev.key === 'Escape') {
                 ev.preventDefault()
@@ -836,7 +924,7 @@ function ReadmitAct(
             onBlur={(ev) => {
               const next = ev.relatedTarget as Node | null
               if (!next) {
-                if (inFlightRef.current || sendingRef.current) return
+                if (stepPointerDownRef.current || inFlightRef.current || sendingRef.current) return
                 closeStep(false)
                 return
               }
