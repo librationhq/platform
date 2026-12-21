@@ -419,8 +419,8 @@ function isRectReadableInViewport(r: ViewportRect, vp: ViewportRect, minRatio: n
   if (rectW <= 0 || rectH <= 0) return false
   const overlapX = Math.max(0, Math.min(r.right, vp.right) - Math.max(r.left, vp.left))
   const overlapY = Math.max(0, Math.min(r.bottom, vp.bottom) - Math.max(r.top, vp.top))
-  const minW = Math.min(rectW, vpW) * minRatio
-  const minH = Math.min(rectH, vpH) * minRatio
+  const minW = Math.min(rectW * minRatio, vpW * 0.5)
+  const minH = Math.min(rectH * minRatio, vpH * 0.5)
   return overlapX >= minW && overlapY >= minH
 }
 
@@ -1121,7 +1121,7 @@ function HoldToSign({
           if (!curPinned) {
             cancelDisplacedNonTouchRef.current = { rects: [prevCancel], anchor }
           } else {
-            if (!curPinned.rects.some((r) => sameRect(r, prevCancel))) {
+            if (!sameSourceBurst && !curPinned.rects.some((r) => sameRect(r, prevCancel))) {
               if (curPinned.rects.length >= CANCEL_RECT_CAP) curPinned.rects.splice(1, 1)
               curPinned.rects.push(prevCancel)
             }
@@ -1298,8 +1298,8 @@ function HoldToSign({
     window.addEventListener('blur', onWindowBlur)
     document.addEventListener('visibilitychange', onVisibilityChange)
     const vv = window.visualViewport
-    vv?.addEventListener('scroll', onScroll, { passive: true })
-    vv?.addEventListener('resize', onResize, { passive: true })
+    vv?.addEventListener?.('scroll', onScroll, { passive: true })
+    vv?.addEventListener?.('resize', onResize, { passive: true })
     let lastSize: { w: number; h: number } | null = null
     const stepEl = stepRef.current
     const ro = typeof ResizeObserver !== 'undefined' && stepEl
@@ -1330,8 +1330,8 @@ function HoldToSign({
       window.removeEventListener('mouseup', onWindowMouseUp, true)
       window.removeEventListener('blur', onWindowBlur)
       document.removeEventListener('visibilitychange', onVisibilityChange)
-      vv?.removeEventListener('scroll', onScroll)
-      vv?.removeEventListener('resize', onResize)
+      vv?.removeEventListener?.('scroll', onScroll)
+      vv?.removeEventListener?.('resize', onResize)
       ro?.disconnect()
     }
   }, [confirming, clearConfirmPointerState, matchesConfirmPointer, pruneCancelPrevRects])
@@ -1475,9 +1475,9 @@ function HoldToSign({
     document.addEventListener('visibilitychange', onHoldVisibilityChange)
     window.addEventListener('scroll', onHoldViewportShift, { capture: true, passive: true })
     window.addEventListener('resize', onHoldViewportShift, { passive: true })
-    const holdVv = window.visualViewport
-    holdVv?.addEventListener('scroll', onHoldViewportShift, { passive: true })
-    holdVv?.addEventListener('resize', onHoldViewportShift, { passive: true })
+    const holdVv = validVisualViewport()
+    holdVv?.addEventListener?.('scroll', onHoldViewportShift, { passive: true })
+    holdVv?.addEventListener?.('resize', onHoldViewportShift, { passive: true })
     if (fromPointer) {
       const onHoldPointerUp = (ev: PointerEvent) => {
         if (timer.current === null || !pointerHold.current) return
@@ -1512,8 +1512,8 @@ function HoldToSign({
         document.removeEventListener('visibilitychange', onHoldVisibilityChange)
         window.removeEventListener('scroll', onHoldViewportShift, { capture: true })
         window.removeEventListener('resize', onHoldViewportShift)
-        holdVv?.removeEventListener('scroll', onHoldViewportShift)
-        holdVv?.removeEventListener('resize', onHoldViewportShift)
+        holdVv?.removeEventListener?.('scroll', onHoldViewportShift)
+        holdVv?.removeEventListener?.('resize', onHoldViewportShift)
         window.removeEventListener('pointerup', onHoldPointerUp, true)
         window.removeEventListener('pointercancel', onHoldPointerCancel, true)
         window.removeEventListener('pointermove', onHoldPointerMove, { capture: true })
@@ -1524,8 +1524,8 @@ function HoldToSign({
         document.removeEventListener('visibilitychange', onHoldVisibilityChange)
         window.removeEventListener('scroll', onHoldViewportShift, { capture: true })
         window.removeEventListener('resize', onHoldViewportShift)
-        holdVv?.removeEventListener('scroll', onHoldViewportShift)
-        holdVv?.removeEventListener('resize', onHoldViewportShift)
+        holdVv?.removeEventListener?.('scroll', onHoldViewportShift)
+        holdVv?.removeEventListener?.('resize', onHoldViewportShift)
       }
     }
   }

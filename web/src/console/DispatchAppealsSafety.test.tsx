@@ -4815,10 +4815,10 @@ describe('Appeals.tsx (issues 3671, 563, 3731) — outcome-switch geometry stabi
         await act(async () => { for (let i = 0; i < 6; i++) await Promise.resolve() })
         expect(posts.length).toBe(before + 3)
 
-        // 3. Conversely, at overlapX = 180 (only 60% of 300px viewport), BOTH rectW=300 AND rectW=301 MUST abort (no 50% cliff at 301px)!
+        // 3. Conversely, at overlapX = 120 (only 40% of 300px viewport), BOTH rectW=300 AND rectW=301 MUST abort continuously (no cliff)!
         await act(async () => { await vi.advanceTimersByTimeAsync(500) })
         spy.mockReturnValue({
-          x: 120, y: 100, left: 120, top: 100, right: 421, bottom: 161, width: 301, height: 61, toJSON: () => ({}),
+          x: 180, y: 100, left: 180, top: 100, right: 481, bottom: 161, width: 301, height: 61, toJSON: () => ({}),
         } as DOMRect)
         fireEvent.keyDown(btn, { key: ' ' })
         await act(async () => { await vi.advanceTimersByTimeAsync(APPEALS_HOLD_MS + 50) })
@@ -5198,5 +5198,154 @@ describe('Appeals.tsx (issues 3671, 563, 3731) — outcome-switch geometry stabi
       if (origInnerHeight) Object.defineProperty(window, 'innerHeight', origInnerHeight)
       else delete (window as unknown as Record<string, unknown>).innerHeight
     }
+  })
+
+  it('[R16 P1-1] supports 3x mobile left-edge zoom (108px of 130px vp) and 400% oversized buttons (420px of 800px vp) while still aborting 32px partial label slips in BOTH Appeals and Dispatch', async () => {
+    const posts: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST') {
+        posts.push(url)
+        return json({ detail: 'Retry 503.' }, 503)
+      }
+      if (url.endsWith('/dispatch')) return json(manualLane())
+      return json({ appeals: [anchoredAppeal()] })
+    })
+
+    const origVV = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+    let vvW = 130
+    let vvH = 300
+    Object.defineProperty(window, 'visualViewport', {
+      configurable: true,
+      value: {
+        get width() { return vvW },
+        get height() { return vvH },
+        offsetLeft: 0,
+        offsetTop: 0,
+        scale: 3,
+      },
+    })
+
+    try {
+      const { container } = render(
+        <MemoryHost>
+          <Dispatch seat={SEAT} />
+          <Appeals seat={SEAT} now={() => NOW.getTime()} />
+        </MemoryHost>,
+      )
+      const manualSelect = await screen.findByLabelText('Outcome of manual path') as HTMLSelectElement
+      fireEvent.change(manualSelect, { target: { value: 'unreachable' } })
+      const dispatchBtn = [...container.querySelectorAll<HTMLButtonElement>('.signhold')]
+        .find((el) => el.textContent?.includes('Hold to record manual path'))!
+
+      const appealRow = await screen.findByRole('article')
+      fireEvent.change(within(appealRow).getByRole('combobox'), { target: { value: 'covered' } })
+      fireEvent.change(within(appealRow).getByLabelText(/Why this answer/i), { target: { value: '3x zoom check.' } })
+      const appealBtn = within(appealRow).getByRole('button', { name: /Hold to record this answer/ }) as HTMLButtonElement
+
+      vi.useFakeTimers({ now: NOW })
+
+      for (const btn of [appealBtn, dispatchBtn]) {
+        const before = posts.length
+        // 1. 3x mobile zoom: vpW=130, button left=22 (22px left padding/margin), width=240 -> overlapX=108px (>= 65px = 50% of vpW) -> MUST commit!
+        //    (Also verifies [P2-1] stubbed visualViewport without addEventListener/removeEventListener never throws!)
+        vvW = 130
+        vvH = 300
+        const spy = vi.spyOn(btn, 'getBoundingClientRect').mockReturnValue({
+          x: 22, y: 80, left: 22, top: 80, right: 262, bottom: 141, width: 240, height: 61, toJSON: () => ({}),
+        } as DOMRect)
+        btn.focus()
+        fireEvent.keyDown(btn, { key: ' ' })
+        await act(async () => { await vi.advanceTimersByTimeAsync(APPEALS_HOLD_MS + 50) })
+        await act(async () => { for (let i = 0; i < 6; i++) await Promise.resolve() })
+        expect(posts.length).toBe(before + 1)
+
+        // 2. Partial "swer"-only slip (overlapX = 32px < 65px) -> MUST abort!
+        await act(async () => { await vi.advanceTimersByTimeAsync(500) })
+        spy.mockReturnValue({
+          x: -208, y: 80, left: -208, top: 80, right: 32, bottom: 141, width: 240, height: 61, toJSON: () => ({}),
+        } as DOMRect)
+        fireEvent.keyDown(btn, { key: ' ' })
+        await act(async () => { await vi.advanceTimersByTimeAsync(APPEALS_HOLD_MS + 50) })
+        expect(posts.length).toBe(before + 1)
+
+        // 3. 400% oversized button (vpH=800, rectH=900, overlapY=420px >= 400px) -> MUST commit!
+        await act(async () => { await vi.advanceTimersByTimeAsync(500) })
+        vvW = 800
+        vvH = 800
+        spy.mockReturnValue({
+          x: 20, y: 380, left: 20, top: 380, right: 320, bottom: 1280, width: 300, height: 900, toJSON: () => ({}),
+        } as DOMRect)
+        fireEvent.keyDown(btn, { key: ' ' })
+        await act(async () => { await vi.advanceTimersByTimeAsync(APPEALS_HOLD_MS + 50) })
+        await act(async () => { for (let i = 0; i < 6; i++) await Promise.resolve() })
+        expect(posts.length).toBe(before + 2)
+        spy.mockRestore()
+      }
+    } finally {
+      if (origVV) Object.defineProperty(window, 'visualViewport', origVV)
+      else delete (window as unknown as Record<string, unknown>).visualViewport
+    }
+  })
+
+  it('[R16 P1-2] does not pin intermediate smooth drag-resize Rect B into cancelDisplacedNonTouchRef while Cancel has focus so clicking Confirm at Rect B succeeds', async () => {
+    const posts: Array<{ url: string; body: unknown }> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST') {
+        posts.push({ url, body: JSON.parse(String(init.body)) })
+        return json({ appeal_id: APPEAL_1, outcome: 'covered', answered_by: SEAT.handle })
+      }
+      return json({ appeals: [anchoredAppeal()] })
+    })
+
+    render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    const row = await screen.findByRole('article')
+    vi.useFakeTimers({ now: NOW })
+    fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'covered' } })
+    fireEvent.change(within(row).getByLabelText(/Why this answer/i), { target: { value: 'Smooth drag Cancel focus.' } })
+    const holdBtn = within(row).getByRole('button', { name: /Hold to record this answer/ })
+
+    fireEvent.keyDown(holdBtn, { key: 'Enter' })
+    const step = screen.getByRole('group', { name: /Confirm:/ })
+    const confirmBtn = within(step).getByRole('button', { name: /Confirm:/ }) as HTMLButtonElement
+    const cancelBtn = within(step).getByRole('button', { name: 'Cancel' }) as HTMLButtonElement
+
+    // Smooth drag-resize while Cancel has focus: Rect A (650..694) -> Rect B (580..624, t=0) -> Rect C (510..554, t=40ms)
+    let cancelRect: DOMRect = {
+      x: 309, y: 650, left: 309, top: 650, right: 401, bottom: 694, width: 92, height: 44, toJSON: () => ({}),
+    } as DOMRect
+    vi.spyOn(cancelBtn, 'getBoundingClientRect').mockImplementation(() => cancelRect)
+    cancelBtn.focus()
+    act(() => {
+      const mv = new MouseEvent('pointermove', { bubbles: true, clientX: 350, clientY: 670 })
+      Object.defineProperty(mv, 'pointerType', { value: 'mouse' })
+      Object.defineProperty(mv, 'isPrimary', { value: true })
+      window.dispatchEvent(mv)
+    })
+
+    cancelRect = { x: 309, y: 580, left: 309, top: 580, right: 401, bottom: 624, width: 92, height: 44, toJSON: () => ({}) } as DOMRect
+    act(() => { window.dispatchEvent(new Event('resize')) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(40) })
+    cancelRect = { x: 309, y: 510, left: 309, top: 510, right: 401, bottom: 554, width: 92, height: 44, toJSON: () => ({}) } as DOMRect
+    act(() => { window.dispatchEvent(new Event('resize')) })
+
+    // 5s later: moving mouse deliberately to intermediate Rect B (350, 600) and clicking Confirm MUST NOT be deadlocked!
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
+    act(() => {
+      const mvB = new MouseEvent('pointermove', { bubbles: true, clientX: 350, clientY: 600 })
+      Object.defineProperty(mvB, 'pointerType', { value: 'mouse' })
+      Object.defineProperty(mvB, 'isPrimary', { value: true })
+      window.dispatchEvent(mvB)
+    })
+    fireEvent.pointerDown(confirmBtn, { button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: 350, clientY: 600 })
+    fireEvent.pointerUp(confirmBtn, { pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: 350, clientY: 600 })
+    fireEvent.click(confirmBtn, { clientX: 350, clientY: 600 })
+    await act(async () => { for (let i = 0; i < 6; i++) await Promise.resolve() })
+    expect(posts).toHaveLength(1)
   })
 })
