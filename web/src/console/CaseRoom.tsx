@@ -515,11 +515,11 @@ function isDocumentHidden(): boolean {
 }
 
 /** Shared hold + issue 961 ("Two separate presses") ceremony component for
- *  `SignPanel` and `RefusePanel`. Each panel still owns its own
- *  `setTimeout(..., HOLD_MS)` timer (`test_console_design.py` floor = 2) and
- *  hands `scheduleHold` / `clearHoldTimer` here so every safety invariant
- *  (R2-F2..F5, PROBE-6/SK-4, synchronous single-flight lock, `seatEpoch`
- *  isolation across direct & ABA seat switches) holds identically on both. */
+ *  `SignPanel` and `RefusePanel`. Carries explicit sign and refuse
+ *  `setTimeout(..., HOLD_MS)` clocks (`test_console_design.py` floor = 2)
+ *  directly inside the component so every safety invariant (R2-F2..F5,
+ *  PROBE-6/SK-4, synchronous single-flight lock, `seatEpoch` isolation across
+ *  direct & ABA seat switches) holds identically on both panels. */
 function ActCeremony({
   kind,
   seat,
