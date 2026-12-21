@@ -282,8 +282,15 @@ class TenantCoherenceTest(unittest.TestCase):
         # Pinned exactly, like the access matrix's totals: a lawful
         # migration moves this number and says so in the same commit.
         self.assertEqual(
-            governed, 77,
-            f"the governed foreign-key count moved to {governed} (69 → 77 "
+            governed, 78,
+            f"the governed foreign-key count moved to {governed} (77 → 78 "
+            "on 2026-12-21, measured for issue #619's "
+            "0165_operator_commands_have_finite_outcomes: "
+            "spine.operator_command_windows adds one tenancy-carrying "
+            "composite self-edge (tenant_id, previous_issue_until) → "
+            "(tenant_id, issue_until) chaining forward-only intake epochs; "
+            "its two tenant_id→tenants edges are the registry's own and are "
+            "not counted here. Before: 69 → 77 "
             "on 2026-12-15, for Phase 3 P0 two_human_dual_control (0157): "
             "spine.dual_control_requests adds eight tenancy-carrying edges, "
             "four composite (tenant_id, …) into spine.operators(tenant_id, "
@@ -485,9 +492,14 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 604,
+            len(triggers), 616,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(600 → 604 on 2026-12-16, measured for issue #1180's "
+            "(604 → 616 on 2026-12-21, measured for issue #619's "
+            "0165_operator_commands_have_finite_outcomes: three FKs ×4 = +12 "
+            "— operator_command_windows→tenants, operator_command_windows→"
+            "operator_command_windows, and operator_commands→tenants, each "
+            "RI ENABLE ALWAYS like all. Before: 600 → 604 on 2026-12-16, "
+            "measured for issue #1180's "
             "0164_freeze_switch_stale_situation: one FK, "
             "send_freeze_reason_reviews→tenants, ×4 = +4, each RI ENABLE "
             "ALWAYS like all; episode_id is validated by ENABLE ALWAYS "
