@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import os
+import re
+import sqlite3
 import unittest
 import uuid
 from collections import Counter, deque
@@ -15,6 +17,7 @@ from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
 
+from packages.spine import roles
 from packages.spine.console.queue import QueuePage
 from packages.spine.intake.damper import priority_of
 from packages.spine.understand.client import ProviderHTTPError
@@ -60,7 +63,7 @@ def _fake_conn(*, default_row=None, rows=None, tenant=None):
                 state["next_row"] = (state["tenant"],)
             elif "spine.current_tenant()" in sql or "current_setting('app.tenant_id'" in sql:
                 state["next_row"] = (state["tenant"],)
-            elif "FROM spine.operator_roles" in sql:
+            elif "SELECT EXISTS" in sql and "FROM spine.operator_roles" in sql:
                 state["next_row"] = (False,)
             elif "INSERT INTO spine.event_staging" in sql:
                 state["sealed"].append(params)
@@ -76,6 +79,84 @@ def _fake_conn(*, default_row=None, rows=None, tenant=None):
     conn = MagicMock()
     conn.cursor.side_effect = lambda *a, **kw: _Cur()
     return conn
+
+
+def _relational_seat_conn(*, tenants, operators, operator_roles, tenant=TENANT):
+    """In-memory SQLite-backed connection executing real SQL against spine.{tenants,operators,operator_roles}."""
+    db = sqlite3.connect(":memory:", check_same_thread=False)
+    db.execute("CREATE TABLE tenants (tenant_id TEXT PRIMARY KEY, synthetic INTEGER NOT NULL)")
+    db.execute(
+        "CREATE TABLE operators ("
+        "tenant_id TEXT NOT NULL, operator_id TEXT NOT NULL, "
+        "handle TEXT NOT NULL, active INTEGER NOT NULL)"
+    )
+    db.execute(
+        "CREATE TABLE operator_roles ("
+        "tenant_id TEXT NOT NULL, handle TEXT NOT NULL, role TEXT NOT NULL)"
+    )
+    db.executemany(
+        "INSERT INTO tenants (tenant_id, synthetic) VALUES (?, ?)",
+        [(tid, int(bool(synth))) for tid, synth in tenants],
+    )
+    db.executemany(
+        "INSERT INTO operators (tenant_id, operator_id, handle, active) VALUES (?, ?, ?, ?)",
+        [(tid, oid, handle, int(bool(active))) for tid, oid, handle, active in operators],
+    )
+    db.executemany(
+        "INSERT INTO operator_roles (tenant_id, handle, role) VALUES (?, ?, ?)",
+        operator_roles,
+    )
+    db.commit()
+    state = {"tenant": tenant, "rows": [], "executed": []}
+
+    class _Cur:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def execute(self, sql, params=()):
+            state["executed"].append(sql)
+            if "set_config('app.tenant_id'" in sql:
+                state["tenant"] = params[0] if params else None
+                state["rows"] = [(state["tenant"],)]
+                return
+            if "spine.current_tenant()" in sql or "current_setting('app.tenant_id'" in sql:
+                state["rows"] = [(state["tenant"],)]
+                return
+            if "INSERT INTO spine.event_staging" in sql:
+                state["rows"] = []
+                return
+            translated = sql.replace("spine.", "").replace("::text", "")
+            if isinstance(params, dict):
+                translated = re.sub(r"%\(([^)]+)\)s", r":\1", translated)
+                rows = db.execute(translated, params).fetchall()
+            else:
+                translated = translated.replace("%s", "?")
+                rows = db.execute(translated, params or ()).fetchall()
+            if rows and (
+                "SELECT synthetic" in sql or sql.lstrip().upper().startswith("SELECT EXISTS")
+            ):
+                rows = [(bool(rows[0][0]),)]
+            state["rows"] = rows
+
+        def fetchone(self):
+            return state["rows"][0] if state["rows"] else None
+
+        def fetchall(self):
+            return list(state["rows"])
+
+    class _Conn:
+        executed = state["executed"]
+
+        def cursor(self, *a, **kw):
+            return _Cur()
+
+        def close(self):
+            db.close()
+
+    return _Conn()
 
 
 class CollectorRoutes(unittest.TestCase):
@@ -743,6 +824,139 @@ class CollectorRoutes(unittest.TestCase):
             )
         self.assertIs(got, sentinel_run)
         mock_collect.assert_called_once()
+
+    def test_collect_database_run_excludes_shield_seats_when_shield_uuid_sorts_first(self):
+        """Ruling 140: shield_officer/shield_backup with lower random UUIDs must never be
+        picked for operational console routes, while same-handle shield grants on another
+        tenant must not exclude this tenant's operational seat."""
+        other_tenant = "00000000-0000-4000-8000-000000000002"
+        shield_officer_id = "00000000-0000-4000-8000-000000000001"
+        shield_backup_id = "00000000-0000-4000-8000-000000000002"
+        inactive_ops_id = "00000000-0000-4000-8000-000000000003"
+        ops_id = "00000000-0000-4000-8000-000000000099"
+        conn = _relational_seat_conn(
+            tenants=[(TENANT, True), (other_tenant, True)],
+            operators=[
+                (TENANT, shield_officer_id, "shield-officer", True),
+                (TENANT, shield_backup_id, "shield-backup", True),
+                (TENANT, inactive_ops_id, "retired-ops", False),
+                (TENANT, ops_id, "dean-rivera", True),
+            ],
+            operator_roles=[
+                (TENANT, "shield-officer", "shield_officer"),
+                (TENANT, "shield-backup", "shield_backup"),
+                (TENANT, "dean-rivera", "approver"),
+                # Rival tenant shield grant on the same handle must not leak across tenants.
+                (other_tenant, "dean-rivera", "shield_officer"),
+            ],
+        )
+        self.addCleanup(conn.close)
+        seats_by_id = {
+            (shield_officer_id, TENANT): console_session.WitnessedOperator(
+                operator_id=shield_officer_id, handle="shield-officer",
+                display_name="Shield Officer (fictional)", tenant_id=TENANT,
+                campus="Fictional Campus",
+            ),
+            (shield_backup_id, TENANT): console_session.WitnessedOperator(
+                operator_id=shield_backup_id, handle="shield-backup",
+                display_name="Shield Backup (fictional)", tenant_id=TENANT,
+                campus="Fictional Campus",
+            ),
+            (ops_id, TENANT): console_session.WitnessedOperator(
+                operator_id=ops_id, handle="dean-rivera",
+                display_name="Dean Rivera (fictional)", tenant_id=TENANT,
+                campus="Fictional Campus",
+            ),
+        }
+        empty_queue = QueuePage(
+            rows=[], total=0,
+            backlog={"waiting": 0, "waiting_tripwire": 0,
+                     "waiting_deferred": 0, "oldest_enqueued_at": None},
+        )
+        seen_clients = []
+        sentinel_run = qualifier.Run("fictional-non-shield-seat", ())
+
+        def capture_collect(client, _run_id, _drive, **_kwargs):
+            seen_clients.append(client.cookies.get(console_session.SESSION_COOKIE))
+            return sentinel_run
+
+        with (
+            patch.object(api, "_conn", side_effect=lambda: nullcontext(conn)),
+            patch.object(api._console_api, "_shield_conn", side_effect=lambda: nullcontext(conn)),
+            patch.object(api, "read_queue", return_value=empty_queue),
+            patch.object(
+                console_session, "_resolve_operator",
+                side_effect=lambda op, tid: seats_by_id.get((op, tid)),
+            ),
+            patch.object(ac5_collector, "collect_run", side_effect=capture_collect) as mock_collect,
+        ):
+            got = ac5_collector.collect_database_run(
+                "fictional-non-shield-seat", taxonomy_release="issue-taxonomy/v0",
+                pace_seconds=0.0, roster=qualifier.fixtures()[:1],
+            )
+        self.assertIs(got, sentinel_run)
+        mock_collect.assert_called_once()
+        self.assertEqual(len(seen_clients), 1)
+        verified = console_session._verify_token(seen_clients[0])
+        self.assertIsNotNone(verified)
+        self.assertEqual((verified["op"], verified["tid"]), (ops_id, TENANT))
+        seat_queries = [sql for sql in conn.executed if "FROM spine.operators" in sql]
+        self.assertEqual(len(seat_queries), 1)
+        self.assertIn(roles.SHIELD_SEATS_CORRELATED, seat_queries[0])
+
+    def test_collect_database_run_refuses_shield_only_tenant_before_intake(self):
+        """A fictional tenant with only active shield seats (and no active operational seat)
+        must raise ValueError upfront before reading the queue or submitting any report."""
+        shield_officer_id = "00000000-0000-4000-8000-000000000001"
+        shield_backup_id = "00000000-0000-4000-8000-000000000002"
+        inactive_ops_id = "00000000-0000-4000-8000-000000000099"
+        conn = _relational_seat_conn(
+            tenants=[(TENANT, True)],
+            operators=[
+                (TENANT, shield_officer_id, "shield-officer", True),
+                (TENANT, shield_backup_id, "shield-backup", True),
+                (TENANT, inactive_ops_id, "dean-rivera", False),
+            ],
+            operator_roles=[
+                (TENANT, "shield-officer", "shield_officer"),
+                (TENANT, "shield-backup", "shield_backup"),
+                (TENANT, "dean-rivera", "approver"),
+            ],
+        )
+        self.addCleanup(conn.close)
+        seats_by_id = {
+            (shield_officer_id, TENANT): console_session.WitnessedOperator(
+                operator_id=shield_officer_id, handle="shield-officer",
+                display_name="Shield Officer (fictional)", tenant_id=TENANT,
+                campus="Fictional Campus",
+            ),
+            (shield_backup_id, TENANT): console_session.WitnessedOperator(
+                operator_id=shield_backup_id, handle="shield-backup",
+                display_name="Shield Backup (fictional)", tenant_id=TENANT,
+                campus="Fictional Campus",
+            ),
+        }
+        with (
+            patch.object(api, "_conn", side_effect=lambda: nullcontext(conn)),
+            patch.object(api._console_api, "_shield_conn", side_effect=lambda: nullcontext(conn)),
+            patch.object(
+                console_session, "_resolve_operator",
+                side_effect=lambda op, tid: seats_by_id.get((op, tid)),
+            ),
+            patch.object(api, "read_queue", side_effect=AssertionError("queue must not be read")) as mock_queue,
+            patch.object(ac5_collector, "collect_run", side_effect=AssertionError("collect_run must not run")) as mock_collect,
+        ):
+            with self.assertRaisesRegex(
+                ValueError,
+                "active non-shield operator seat on the fictional test tenant",
+            ):
+                ac5_collector.collect_database_run(
+                    "fictional-shield-only", taxonomy_release="issue-taxonomy/v0",
+                    pace_seconds=0.0, roster=qualifier.fixtures()[:1],
+                )
+        self.assertEqual(self.submitted, [])
+        mock_queue.assert_not_called()
+        mock_collect.assert_not_called()
 
     def test_source_chronology_cli_exits_nonzero_when_missing_reads_exist(self):
         import io
