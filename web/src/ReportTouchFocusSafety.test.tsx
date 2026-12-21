@@ -7955,4 +7955,64 @@ describe('R16 local attacker R15-P1-1 and R15-P1-2 regressions', () => {
       restore()
     }
   })
+
+  it('[R17 P1-1] transient focusin(<textarea>) during inInvalidCompatMouseSequence never wipes deliberateKeyboardFocusElement before restoreStaleFocusIfLost restores standing 911', async () => {
+    const restore = staticDocument()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      return new Response(null, { status: 404 })
+    })
+
+    try {
+      const rootEl = document.getElementById('root')!
+      document.documentElement.style.fontSize = '16px'
+      resetInputSafetyForTests()
+      captureStartupFallbackSnapshot()
+      document.documentElement.style.fontSize = '20px'
+
+      router.update({ history: createMemoryHistory({ initialEntries: ['/'] }) })
+      await router.load()
+      const view = render(
+        <>
+          <StandingHelpEnhancement router={router} />
+          <RouterProvider router={router} />
+        </>,
+        { container: rootEl },
+      )
+      await waitFor(() => expect(rootEl.querySelector('textarea')).not.toBeNull())
+
+      const field = screen.getByLabelText<HTMLTextAreaElement>(reportLabel)
+      const header = document.getElementById('standing-safety')!
+      const standing911 = within(header).getByRole('link', { name: '911' })
+      const campus = within(header).getByRole('link', { name: '555-0199 (demo)' })
+
+      // Hold field touch, deliberately Tab to standing911 (sets deliberateKeyboardFocusElement = standing911).
+      field.focus()
+      dispatchPointerEvent(field, 'pointerdown', { pointerId: 61, pointerType: 'touch', clientX: 120, clientY: 300 })
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }))
+      standing911.focus()
+      expect(document.activeElement).toBe(standing911)
+
+      // Lift field touch -> stale compat mousedown(<textarea>) sets inInvalidCompatMouseSequence=true AND browser momentarily focuses <textarea> (firing focusin(<textarea>)!) before restoreStaleFocusIfLost restores standing911.
+      dispatchPointerEvent(field, 'pointerup', { pointerId: 61, pointerType: 'touch', clientX: 120, clientY: 300 })
+      field.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientX: 120, clientY: 300 }))
+      field.focus()
+      await act(async () => {
+        await Promise.resolve()
+      })
+      expect(document.activeElement).toBe(standing911)
+
+      // Pre-load orphan release on Campus emits compat click on standing911 -> cancelClick MUST STILL preserve deliberate Tab focus on standing911!
+      dispatchPointerEvent(campus, 'pointerup', { pointerId: 2, pointerType: 'touch', clientX: 197, clientY: 60 })
+      const compatClick = dispatchClick(standing911, { detail: 1, clientX: 197, clientY: 60, pointerType: 'touch', pointerId: 2 })
+      expect(compatClick.defaultPrevented).toBe(true)
+      expect(document.activeElement).toBe(standing911)
+
+      document.documentElement.style.fontSize = ''
+      view.unmount()
+    } finally {
+      document.documentElement.style.fontSize = ''
+      restore()
+    }
+  })
 })

@@ -2388,9 +2388,9 @@ function onFocusIn(event: FocusEvent) {
     setPreLoadFlags()
     pendingFallbackFocus = { el: target, href: target.getAttribute('href') }
   } else if (target && target !== document.body) {
-    if (!restoringFallbackFocus) {
+    if (!restoringFallbackFocus && !inInvalidCompatMouseSequence) {
       focusGeneration += 1
-      if (target instanceof HTMLElement && pendingKeyboardFocusNav && !inInvalidCompatMouseSequence) {
+      if (target instanceof HTMLElement && pendingKeyboardFocusNav) {
         deliberateKeyboardFocusElement = target
         clearPendingKeyboardFocusNav()
       } else {
