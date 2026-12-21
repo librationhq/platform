@@ -3641,6 +3641,190 @@ class ScreenCallsUrlPropBindingTests(unittest.TestCase):
             [("POST", "/api/p24a-load-real")],
         )
 
+    def test_r10_p0_hoist_mode_no_crash_static_block_and_use_memo(self):
+        source = """
+        import { useMemo } from 'react'
+        class Boot {
+          static {
+            const init = () => fetch('/api/r10-static-init', { method: 'POST' })
+            init()
+          }
+        }
+        void Boot
+        const cfg = {
+          act: useMemo(() => {
+            const m = 'PUT'
+            return (u: string) => fetch(u, { method: m })
+          }, []),
+        }
+        export function ParamUseMemo({
+          act = useMemo(() => {
+            const m = 'PATCH'
+            return (u: string) => fetch(u, { method: m })
+          }, []),
+        }: { act?: (u: string) => void }) {
+          return <button onClick={() => act('/api/r10-param-usememo')}>Patch</button>
+        }
+        export function BodyUseMemo(
+          props?: { send?: typeof fetch; act?: (u: string) => void },
+        ) {
+          const defaultAct = useMemo(() => {
+            const m = 'DELETE'
+            return (u: string) => fetch(u, { method: m })
+          }, [])
+          const { send = fetch, act = defaultAct } = props ?? {}
+          return (
+            <div>
+              <button onClick={() => send('/api/r10-body-sibling', { method: 'POST' })}>S</button>
+              <button onClick={() => act('/api/r10-body-usememo')}>Del</button>
+            </div>
+          )
+        }
+        export function Screen() {
+          cfg.act('/api/r10-top-usememo')
+          return null
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/r10-static-init"),
+                ("PATCH", "/api/r10-param-usememo"),
+                ("POST", "/api/r10-body-sibling"),
+                ("DELETE", "/api/r10-body-usememo"),
+                ("PUT", "/api/r10-top-usememo"),
+            ],
+        )
+
+    def test_r10_p1_1_deferred_closure_preserves_own_locals_and_merges_outer_writes(self):
+        source = """
+        import { useEffect } from 'react'
+        function post(u: string) {
+          return fetch(u, { method: 'POST' })
+        }
+        let modM = 'POST'
+        function modRun(u: string) {
+          return fetch(u, { method: modM })
+        }
+        function CardIfMethod({ act }: { act: (u: string) => void }) {
+          return <button onClick={() => act('/api/r10-local-if')}>If</button>
+        }
+        function CardLocalReassign({ act }: { act: (u: string) => void }) {
+          return <button onClick={() => act('/api/r10-local-reassign')}>Re</button>
+        }
+        function CardBlockReassign({ act }: { act: (u: string) => void }) {
+          return <button onClick={() => act('/api/r10-block-reassign')}>Blk</button>
+        }
+        function CardMod({ act }: { act: (u: string) => void }) {
+          return <button onClick={() => act('/api/r10-mod-card')}>Mod</button>
+        }
+        export function ScreenLocalIf({ d }: { d: boolean }) {
+          let method = 'GET'
+          if (d) method = 'DELETE'
+          const act = (u: string) => fetch(u, { method })
+          return <CardIfMethod act={act} />
+        }
+        export function ScreenLocalReassign() {
+          let act: (u: string) => void = () => {}
+          act = post
+          const wrapper = (u: string) => act(u)
+          return <CardLocalReassign act={wrapper} />
+        }
+        export function ScreenBlockReassign() {
+          let wrapper: (u: string) => void = () => {}
+          {
+            let m = 'GET'
+            m = 'PUT'
+            wrapper = (u: string) => fetch(u, { method: m })
+          }
+          return <CardBlockReassign act={wrapper} />
+        }
+        export function ScreenUseEffect() {
+          let url = ''
+          useEffect(() => {
+            url = '/api/r10-from-effect'
+          }, [])
+          return <button onClick={() => fetch(url, { method: 'POST' })}>Eff</button>
+        }
+        export function ScreenSiblingHandlers() {
+          let u = '/api/r10-initial'
+          const reset = () => { u = '' }
+          const pick = () => { u = '/api/r10-picked' }
+          const send = () => fetch(u, { method: 'PATCH' })
+          return (
+            <div>
+              <button onClick={reset}>R</button>
+              <button onClick={pick}>P</button>
+              <button onClick={send}>S</button>
+            </div>
+          )
+        }
+        export function ScreenModMutate() {
+          modM = 'DELETE'
+          return <CardMod act={modRun} />
+        }
+        """
+        calls = case.screen_calls(source)
+        self.assertIn(("GET", "/api/r10-local-if"), calls)
+        self.assertIn(("DELETE", "/api/r10-local-if"), calls)
+        self.assertIn(("POST", "/api/r10-local-reassign"), calls)
+        self.assertIn(("PUT", "/api/r10-block-reassign"), calls)
+        self.assertNotIn(("GET", "/api/r10-block-reassign"), calls)
+        self.assertIn(("POST", "/api/r10-from-effect"), calls)
+        self.assertIn(("PATCH", "/api/r10-initial"), calls)
+        self.assertIn(("PATCH", "/api/r10-picked"), calls)
+        self.assertIn(("DELETE", "/api/r10-mod-card"), calls)
+
+    def test_r10_p1_2_rebind_eval_default_child_scope_use_memo_sees_below(self):
+        source = """
+        import { useMemo } from 'react'
+        function put(u: string) {
+          return fetch(u, { method: 'PUT' })
+        }
+        export function ExportedUseMemoBelow(
+          props?: { send?: typeof fetch; act?: (u: string) => void },
+        ) {
+          const defaultAct = useMemo(() => (u: string) => run(u), [])
+          const { send = fetch, act = defaultAct } = props ?? {}
+          const run = (u: string) => fetch(u, { method: 'POST' })
+          return (
+            <div>
+              <button onClick={() => send('/api/r10-um-exp-sib', { method: 'PATCH' })}>S</button>
+              <button onClick={() => act('/api/r10-exported-usememo-default-below')}>Go</button>
+            </div>
+          )
+        }
+        function CalledUseMemoBelow(
+          props: { other: (u: string) => void; act?: (u: string) => void },
+        ) {
+          const defaultAct = useMemo(() => {
+            const m = 'DELETE'
+            const inner = (u: string) => runNested(u, m)
+            return (u: string) => inner(u)
+          }, [])
+          const { other, act = defaultAct } = props ?? {}
+          const runNested = (u: string, method: string) => fetch(u, { method })
+          return (
+            <div>
+              <button onClick={() => other('/api/r10-um-called-other')}>O</button>
+              <button onClick={() => act('/api/r10-called-usememo-default-below')}>Del</button>
+            </div>
+          )
+        }
+        export function Screen() {
+          return <CalledUseMemoBelow other={put} />
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("PATCH", "/api/r10-um-exp-sib"),
+                ("POST", "/api/r10-exported-usememo-default-below"),
+                ("PUT", "/api/r10-um-called-other"),
+                ("DELETE", "/api/r10-called-usememo-default-below"),
+            ],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

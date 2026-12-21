@@ -621,19 +621,39 @@ function screenCallsInner(text) {
     undoStack.push(new Map())
   }
 
-  function popUndoFrame() {
+  function popUndoFrame(mergeDefScope = null) {
     const frame = undoStack.pop()
     if (!frame || frame.size === 0) return
+    const parentFrame = undoStack.length > 0 ? undoStack[undoStack.length - 1] : null
     for (const [s, scopeMap] of frame) {
-      for (const [name, entry] of scopeMap) {
-        if (entry.prev) s.bindings.set(name, entry.prev)
-        else s.bindings.delete(name)
-        if (entry.addedMutable && s.mutableNames) {
-          s.mutableNames.delete(name)
-          if (s._origBindings) s._origBindings.delete(name)
+      if (mergeDefScope) {
+        if (!isAncestorOrSame(mergeDefScope, s)) continue
+        for (const [name, entry] of scopeMap) {
+          const cur = s.bindings.get(name)
+          const merged = union(entry.prev, cur)
+          if (merged.size > 0 || entry.prev) s.bindings.set(name, merged)
+          else s.bindings.delete(name)
+          if (parentFrame) {
+            let pMap = parentFrame.get(s)
+            if (!pMap) {
+              pMap = new Map()
+              parentFrame.set(s, pMap)
+            }
+            if (!pMap.has(name)) pMap.set(name, entry)
+          }
         }
+        invalidateScope(s)
+      } else {
+        for (const [name, entry] of scopeMap) {
+          if (entry.prev) s.bindings.set(name, entry.prev)
+          else s.bindings.delete(name)
+          if (entry.addedMutable && s.mutableNames) {
+            s.mutableNames.delete(name)
+            if (s._origBindings) s._origBindings.delete(name)
+          }
+        }
+        invalidateScope(s)
       }
-      invalidateScope(s)
     }
   }
 
@@ -2726,10 +2746,30 @@ function screenCallsInner(text) {
     curMap.set(leaf, union(curMap.get(leaf), valSet))
   }
 
-  function rebindEvalDefaultVal(v, fnNode, realFnScope, depth = 0) {
+  function cloneScopeChainOnto(leafScope, targetAncestor, fnNode, realFnScope, depth, clonedMap) {
+    if (leafScope === targetAncestor) return realFnScope
+    if (clonedMap.has(leafScope)) return clonedMap.get(leafScope)
+    const parentClone = cloneScopeChainOnto(
+      leafScope.parent, targetAncestor, fnNode, realFnScope, depth, clonedMap)
+    const clone = new Scope(parentClone, leafScope.isFunc)
+    clonedMap.set(leafScope, clone)
+    for (const [k, vs] of leafScope.bindings) {
+      clone.bindings.set(k, rebindEvalDefaultSet(vs, fnNode, realFnScope, depth + 1, clonedMap))
+    }
+    return clone
+  }
+
+  function rebindEvalDefaultVal(v, fnNode, realFnScope, depth = 0, clonedScopes = new Map()) {
     if (!v || depth > 5) return v
-    if (v.kind === 'fn' && v.defScope && v.defScope._evalDefaultFor === fnNode) {
-      return { kind: 'fn', node: v.node, defScope: realFnScope }
+    if (v.kind === 'fn' && v.defScope) {
+      let anc = v.defScope
+      while (anc && anc._evalDefaultFor !== fnNode) anc = anc.parent
+      if (anc) {
+        const nextScope = anc === v.defScope
+          ? realFnScope
+          : cloneScopeChainOnto(v.defScope, anc, fnNode, realFnScope, depth, clonedScopes)
+        return { kind: 'fn', node: v.node, defScope: nextScope }
+      }
     }
     if (v.kind === 'obj') {
       let changed = false
@@ -2737,7 +2777,7 @@ function screenCallsInner(text) {
       for (const [pk, pvs] of v.props) {
         const sub = makeValSet()
         for (const item of pvs.values()) {
-          const rb = rebindEvalDefaultVal(item, fnNode, realFnScope, depth + 1)
+          const rb = rebindEvalDefaultVal(item, fnNode, realFnScope, depth + 1, clonedScopes)
           if (rb !== item) changed = true
           sub.set(valKey(rb), rb)
         }
@@ -2748,19 +2788,19 @@ function screenCallsInner(text) {
     return v
   }
 
-  function rebindEvalDefaultSet(vs, fnNode, realFnScope) {
-    if (!vs || vs.size === 0) return vs
+  function rebindEvalDefaultSet(vs, fnNode, realFnScope, depth = 0, clonedScopes = new Map()) {
+    if (!vs || vs.size === 0 || depth > 5) return vs ? new Map(vs) : EMPTY
     const out = makeValSet()
     for (const v of vs.values()) {
-      const rb = rebindEvalDefaultVal(v, fnNode, realFnScope, 0)
+      const rb = rebindEvalDefaultVal(v, fnNode, realFnScope, depth, clonedScopes)
       out.set(valKey(rb), rb)
     }
     return out
   }
 
   function walkDeferredClosure(fnNode, defScope, ctx) {
-    if (!fnNode || !fnNode.body) return
-    if (ctx.mode !== 'summary') {
+    if (!fnNode || !fnNode.body || ctx.mode === 'hoist') return
+    if (ctx.mode !== 'summary' && ctx.visitedFns) {
       if (ctx.visitedFns.has(fnNode)) return
       ctx.visitedFns.add(fnNode)
     }
@@ -2817,7 +2857,7 @@ function screenCallsInner(text) {
       }
       walkFunctionBody(fnNode, fnScope, ctx)
     } finally {
-      popUndoFrame()
+      popUndoFrame(ctx.mode === 'summary' ? null : defScope)
     }
   }
 
