@@ -454,8 +454,10 @@ function markPendingKeyboardFocusNav() {
   }, 0)
 }
 
-function clearKeyboardNavForSettled() {
-  clearPendingKeyboardFocusNav()
+function clearKeyboardNavForSettled(clearPendingFocus = true) {
+  if (clearPendingFocus) {
+    clearPendingKeyboardFocusNav()
+  }
   sawKeyboardNavForSettled = false
   if (keyboardNavSettledTimer !== null) {
     clearTimeout(keyboardNavSettledTimer)
@@ -464,12 +466,34 @@ function clearKeyboardNavForSettled() {
 }
 
 function markKeyboardNavForSettled() {
-  clearKeyboardNavForSettled()
+  clearKeyboardNavForSettled(false)
   sawKeyboardNavForSettled = true
   keyboardNavSettledTimer = setTimeout(() => {
     sawKeyboardNavForSettled = false
     keyboardNavSettledTimer = null
   }, 0)
+}
+
+function isStartupKeyboardFocused(el: HTMLElement): boolean {
+  if (!el.isConnected || el === document.body) return false
+  if (typeof CSS !== 'undefined' && typeof CSS.supports === 'function') {
+    try {
+      if (CSS.supports('selector(:focus-visible)')) {
+        return el.matches(':focus-visible')
+      }
+    } catch {
+      // Fall through when selector(:focus-visible) detection is unavailable.
+    }
+  }
+  return el.closest(INTERACTIVE_SELECTOR) !== null
+}
+
+function captureStartupKeyboardFocus() {
+  if (typeof document === 'undefined') return
+  const active = document.activeElement
+  if (active instanceof HTMLElement && isStartupKeyboardFocused(active)) {
+    deliberateKeyboardFocusElement = active
+  }
 }
 
 function supersedeActivePressesOnFocusMove(target: HTMLElement) {
@@ -493,8 +517,8 @@ function supersedeActivePressesOnFocusMove(target: HTMLElement) {
   }
   supersede(activeMouse)
   for (const rec of activeTouches) supersede(rec)
-  if (sawKeyboardNavForSettled && !inInvalidCompatMouseSequence) {
-    clearKeyboardNavForSettled()
+  if (sawKeyboardNavForSettled && !pendingKeyboardFocusNav && !inInvalidCompatMouseSequence) {
+    clearKeyboardNavForSettled(false)
     if (settledMouse?.supersededByKeyboardFocus) {
       settledMouse.restoreFocusOnCompatBlur = target
     }
@@ -1029,7 +1053,7 @@ function isPressInvalidForTarget(press: PressRecord, target: EventTarget | null)
   if (!down) return targetAction !== null || isRecordShiftedNow(press)
   if (down.disabled) return true
   if (!targetAction) {
-    return !down.element.isConnected || press.shifted
+    return true
   }
   if (down.key !== targetAction.key) return true
   if (press.upAction && press.upAction.key !== targetAction.key) return true
@@ -1050,6 +1074,20 @@ function isPressInvalidForTarget(press: PressRecord, target: EventTarget | null)
     if (scrollMoved || viewportMoved || press.shifted) return true
     if (!targetAction.key.startsWith('tel:')) return true
     return false
+  }
+  const rectMoved =
+    down.rect.width > 0 &&
+    targetAction.rect.width > 0 &&
+    (Math.abs(targetAction.rect.top - down.rect.top) > 4 ||
+      Math.abs(targetAction.rect.left - down.rect.left) > 4)
+  if (press.shifted || scrollMoved || viewportMoved || rectMoved) {
+    const checkX =
+      press.upClientX !== 0 || press.upClientY !== 0 ? press.upClientX : press.downClientX
+    const checkY =
+      press.upClientX !== 0 || press.upClientY !== 0 ? press.upClientY : press.downClientY
+    if (pointOutsideRect(checkX, checkY, targetAction.rect)) {
+      return true
+    }
   }
   return false
 }
@@ -1170,7 +1208,7 @@ function isOrphanInvalidForTarget(
 
 function shouldCancelPressClick(press: PressRecord, event: MouseEvent): boolean {
   const clickAction = describeAction(event.target)
-  if (!clickAction) return press.suppressCompatFocus
+  if (!clickAction) return press.suppressCompatFocus || press.downAction !== null
   if (press.disarmed) return true
   const down = press.downAction
   if (!down) return true
@@ -1557,6 +1595,17 @@ function onMouseDown(event: MouseEvent) {
             restoreStaleFocusIfLost(compat.restoreFocus)
           })
         }
+      } else if (
+        deliberateKeyboardFocusElement !== null &&
+        deliberateKeyboardFocusElement.isConnected &&
+        document.activeElement === deliberateKeyboardFocusElement
+      ) {
+        const preserve = deliberateKeyboardFocusElement
+        inInvalidCompatMouseSequence = true
+        armStaleFocusGuard(preserve, 0)
+        queueMicrotask(() => {
+          restoreStaleFocusIfLost(preserve)
+        })
       }
     }
     return
@@ -2114,6 +2163,12 @@ function onMouseUp(event: MouseEvent) {
         !isActiveDeliberateOtherControl(compat.restoreFocus, event.target)
       ) {
         restoreStaleFocusIfLost(compat.restoreFocus)
+      } else if (
+        deliberateKeyboardFocusElement !== null &&
+        deliberateKeyboardFocusElement.isConnected &&
+        releasingStaleFocusTarget === deliberateKeyboardFocusElement
+      ) {
+        restoreStaleFocusIfLost(deliberateKeyboardFocusElement)
       }
     }
     return
@@ -3310,6 +3365,7 @@ function onClickCapture(event: MouseEvent) {
 export function captureStartupFallbackSnapshot() {
   if (typeof window === 'undefined' || typeof document === 'undefined') return
   captureStartupStandingHeaderSnapshot()
+  captureStartupKeyboardFocus()
   const fallback = servedFallbackMain()
   if (!fallback) return
   sawStartupFallback = true
@@ -3369,6 +3425,7 @@ export function notifyMountedAppSurface() {
   }
   const captured = pendingFallbackFocus
   if (!captured || captured.el.isConnected) return
+  const wasDeliberate = deliberateKeyboardFocusElement === captured.el
   pendingFallbackFocus = null
 
   if (document.activeElement && document.activeElement !== document.body) {
@@ -3384,6 +3441,7 @@ export function notifyMountedAppSurface() {
       restoringFallbackFocus = true
       try {
         anywhere.focus()
+        if (wasDeliberate) deliberateKeyboardFocusElement = anywhere
       } finally {
         restoringFallbackFocus = false
       }
@@ -3397,6 +3455,7 @@ export function notifyMountedAppSurface() {
     restoringFallbackFocus = true
     try {
       heading.focus()
+      if (wasDeliberate) deliberateKeyboardFocusElement = heading
     } finally {
       restoringFallbackFocus = false
     }
@@ -3408,6 +3467,7 @@ export function notifyMountedAppSurface() {
     restoringFallbackFocus = true
     try {
       main.focus()
+      if (wasDeliberate) deliberateKeyboardFocusElement = main
     } finally {
       restoringFallbackFocus = false
     }
