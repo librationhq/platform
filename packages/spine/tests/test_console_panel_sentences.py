@@ -3325,6 +3325,17 @@ SHELL_DOCKET: set[str] = {
     "{typeof alarm.observer_looked_at === 'string' && since(alarm.observer_looked_at) && (",
 }
 
+#: DRAFT, not locked (Founder Ruling F5 standing delegation for operator-only
+#: console chrome; Founder Ruling #961 two-separate-presses accessible confirm
+#: route on `Quarantine.tsx`). Every existing ratified A43 sentence on
+#: `Quarantine.tsx` remains untouched in `TABLE`; these 2 routine operator
+#: chrome strings are bounded here by exact equality and positive-presence
+#: checked below so nothing unlisted can land on `Quarantine.tsx`.
+QUARANTINE_DRAFT_DOCKET: set[str] = {
+    "Confirm: put it back",
+    "Cancel",
+}
+
 
 class TheRatifiedSentencesAreReallyThere(unittest.TestCase):
     """TOOTH 1 · PRESENCE. A ratified sentence silently reworded goes red."""
@@ -3548,6 +3559,8 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
                 found += 1
                 if where == SHELL and said in SHELL_DOCKET:
                     continue
+                if where == QUARANTINE and said in QUARANTINE_DRAFT_DOCKET:
+                    continue
                 # `self.fail` and not `assertIn`: the haystack is a hundred
                 # ratified strings, and a refusal that prints all of them is
                 # one the next reader scrolls past instead of reading.
@@ -3573,16 +3586,19 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
         # that `ConsoleShell.tsx`'s 31 are scanned rather than exempt, and
         # **116** since 0143's alarm rows added six shell strings (a DRAFT
         # key twice, its admission, a second DRAFT key and two expression opens;
-        # each docketed above), and **127** including #1180's 11 freeze-switch
-        # stale-lift & review strings (Quarantine 20 · CaseRoom 41 ·
+        # each docketed above), **127** including #1180's 11 freeze-switch
+        # stale-lift & review strings, and **130** including Wave AI's 3
+        # Quarantine.tsx strings (2 DRAFT operator chrome strings in
+        # `QUARANTINE_DRAFT_DOCKET` plus the `#961` confirm-step repeat of
+        # ratified `act:readmit.small`: Quarantine 23 · CaseRoom 41 ·
         # Escalations 18 · ConsoleShell 48).
         self.assertEqual(
-            127, found, f"the JSX-text scan found {found} human-readable "
-            "strings across the ruled surfaces — it reads 127, so the regex "
+            130, found, f"the JSX-text scan found {found} human-readable "
+            "strings across the ruled surfaces — it reads 130, so the regex "
             "has gone deaf or a panel has lost its words")
         self.assertEqual(
-            127, present_found, f"rendered presence count read {present_found} "
-            "(expected 127) — a rendered sentence cannot be replaced by a "
+            130, present_found, f"rendered presence count read {present_found} "
+            "(expected 130) — a rendered sentence cannot be replaced by a "
             "dead binding or unreturned JSX")
         # AND THE DOCKET IS A LIST OF THINGS THAT ARE REALLY THERE. An
         # entry that stops matching is a sentence that moved — the exemption
@@ -3595,6 +3611,13 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             "the shell docket names strings the shell no longer renders: "
             f"{sorted(SHELL_DOCKET - shell_said)}. A standing exemption for "
             "a sentence that is gone is a hole waiting for the next one")
+        quarantine_said = set(_rendered_presence_strings(QUARANTINE, source(QUARANTINE)))
+        self.assertEqual(
+            [], sorted(QUARANTINE_DRAFT_DOCKET - quarantine_said),
+            "the quarantine draft docket names strings Quarantine.tsx no "
+            f"longer renders: {sorted(QUARANTINE_DRAFT_DOCKET - quarantine_said)}. "
+            "A standing exemption for a sentence that is gone is a hole "
+            "waiting for the next one")
 
     def test_EVERY_console_surface_is_RULED_or_DOCKETED_never_merely_NEW(self):
         """**THE CENSUS TOOTH — what the four-constant tuple could not be.**
@@ -4301,7 +4324,9 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
         surf_allowed = allowed.get(surf, frozenset())
         unratified = [
             s for s in scanned
-            if not (surf == SHELL and s in SHELL_DOCKET) and s not in surf_allowed
+            if not (surf == SHELL and s in SHELL_DOCKET)
+            and not (surf == QUARANTINE and s in QUARANTINE_DRAFT_DOCKET)
+            and s not in surf_allowed
         ]
         for needle in needles:
             self.assertTrue(
@@ -4536,8 +4561,10 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
         readmit_frag = TABLE["act:readmit.small"][1][0]
         quarantine_src = source(QUARANTINE)
         self.assertIn(readmit_frag, quarantine_src)
+        # Delete every rendered occurrence of `act:readmit.small` (`.signhold`
+        # and `.confirmstep`) so the fragment lives only in the EOF comment.
         smuggled_quarantine = (
-            quarantine_src.replace(readmit_frag, "re-admitted quietly", 1)
+            quarantine_src.replace(readmit_frag, "re-admitted quietly")
             + f"\n// {readmit_frag}\n/** trailing doc */"
         )
         with tempfile.TemporaryDirectory() as folder:
@@ -5024,7 +5051,7 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             ):
                 with self.subTest(p0_1_tooth1=label):
                     (copy / QUARANTINE).write_text(
-                        q_src.replace(readmit_frag, "re-admitted quietly", 1) + smuggle
+                        q_src.replace(readmit_frag, "re-admitted quietly") + smuggle
                     )
                     res = unittest.TestResult()
                     with mock.patch(f"{__name__}.CONSOLE", copy):

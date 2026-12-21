@@ -5,7 +5,7 @@ import {
   authEpochOf, useAct, useActed, useConsoleRead, useDraft, useInFlight,
   useRefusal, useSeatFlag,
 } from './session'
-import { visibleOrFallback } from './visibleText'
+import { hasGenuinelyVisibleGlyph, visibleOrFallback } from './visibleText'
 
 // WHAT THE MACHINE DESTROYED — the OPEN `spine.staging_quarantine` rows for
 // this campus, and the named human who can put one back. Read from
@@ -109,6 +109,50 @@ export type Quarantined = {
 }
 export type OpenQuarantine = { quarantined: Quarantined[] }
 
+function optionalNullableVisibleString(v: unknown): v is string | null | undefined {
+  return v === undefined || v === null || (typeof v === 'string' && hasGenuinelyVisibleGlyph(v))
+}
+
+/** Validate each row from `GET /api/console/quarantine` before rendering so a
+ *  malformed, blank, path-traversal, or duplicate-id contract fails closed to
+ *  the surface's own admission rather than crashing or rendering a broken act. */
+function validQuarantined(raw: unknown): raw is Quarantined {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return false
+  const o = raw as Record<string, unknown>
+  if (
+    typeof o.quarantine_id !== 'string'
+    || !hasGenuinelyVisibleGlyph(o.quarantine_id)
+    || o.quarantine_id.trim() === '.'
+    || o.quarantine_id.trim() === '..'
+    || o.quarantine_id.includes('/')
+    || o.quarantine_id.includes('\\')
+  ) {
+    return false
+  }
+  if (typeof o.reason !== 'string' || !hasGenuinelyVisibleGlyph(o.reason)) return false
+  if (typeof o.quarantined_at !== 'string' || Number.isNaN(Date.parse(o.quarantined_at))) {
+    return false
+  }
+  if (typeof o.readmittable !== 'boolean') return false
+  if (!optionalNullableVisibleString(o.source)) return false
+  if (!optionalNullableVisibleString(o.claimed_channel)) return false
+  if (!optionalNullableVisibleString(o.claimed_tier)) return false
+  if (!optionalNullableVisibleString(o.claimed_lane)) return false
+  return true
+}
+
+function validOpenQuarantine(raw: unknown): raw is OpenQuarantine {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return false
+  const list = (raw as { quarantined?: unknown }).quarantined
+  if (!Array.isArray(list)) return false
+  const seen = new Set<string>()
+  for (const item of list) {
+    if (!validQuarantined(item) || seen.has(item.quarantine_id)) return false
+    seen.add(item.quarantine_id)
+  }
+  return true
+}
+
 /** WHO IS AT THE SEAT — the server's own answer (`session/whoami`), passed
  *  down rather than re-fetched. Structurally identical to `Escalations.tsx`'s
  *  `Seat` and deliberately NOT imported from it: reaching into a sibling
@@ -178,24 +222,236 @@ function ReadmitAct(
   // in flight is the seat's, not this mount's (issue 941, slice 0)
   const [sending, once] = useInFlight(route)
   const [holding, setHolding] = useState(false)
+  const [confirming, setConfirming] = useState(false)
   const [refused, setRefused] = useRefusal(route)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const detachHoldGuards = useRef<(() => void) | null>(null)
+  const confirmingRef = useRef(false)
+  const inFlightRef = useRef(false)
+  const flightIdRef = useRef(0)
+  const stepGenRef = useRef(0)
+  const held = useRef(false)
+  const heldReleaseCleanup = useRef<(() => void) | null>(null)
+  const pointerHold = useRef(false)
+  const readyRef = useRef(false)
+  const sendingRef = useRef(sending)
+  const control = useRef<HTMLButtonElement | null>(null)
+  const stepRef = useRef<HTMLDivElement | null>(null)
+  const returnFocus = useRef(false)
+  const seatHandle = seat ? seat.handle : null
+  const lastSeat = useRef<string | null>(seatHandle)
+  const lastReason = useRef(reason)
 
   const ready = hasVisibleCharacter(reason) && !sending
+  readyRef.current = ready
+  sendingRef.current = sending
   const row = rowIds(q.quarantine_id)
   const stop = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null
+    if (detachHoldGuards.current !== null) {
+      detachHoldGuards.current()
+      detachHoldGuards.current = null
+    }
+    pointerHold.current = false
     setHolding(false)
   }, [])
-  useEffect(() => stop, [stop])
+  const clearHeldWatcher = useCallback(() => {
+    if (heldReleaseCleanup.current) {
+      heldReleaseCleanup.current()
+      heldReleaseCleanup.current = null
+    }
+  }, [])
+  const clearHeld = useCallback(() => {
+    clearHeldWatcher()
+    held.current = false
+  }, [clearHeldWatcher])
+  const armHeldWatcher = useCallback(() => {
+    clearHeldWatcher()
+    held.current = true
+    let rafId: number | null = null
+    let detached = false
+    const detach = () => {
+      if (detached) return
+      detached = true
+      window.removeEventListener('pointerup', onRelease, true)
+      window.removeEventListener('pointercancel', onRelease, true)
+    }
+    const onRelease = (ev: PointerEvent) => {
+      detach()
+      const btn = control.current
+      const noClickExpected =
+        ev.type === 'pointercancel'
+        || inFlightRef.current
+        || sendingRef.current
+        || !btn
+        || btn.disabled
+        || !btn.contains(ev.target as Node | null)
+      if (noClickExpected) {
+        held.current = false
+        heldReleaseCleanup.current = null
+        return
+      }
+      if (typeof requestAnimationFrame === 'function') {
+        rafId = requestAnimationFrame(() => {
+          rafId = null
+          held.current = false
+          heldReleaseCleanup.current = null
+        })
+      } else {
+        queueMicrotask(() => {
+          held.current = false
+          heldReleaseCleanup.current = null
+        })
+      }
+    }
+    window.addEventListener('pointerup', onRelease, true)
+    window.addEventListener('pointercancel', onRelease, true)
+    heldReleaseCleanup.current = () => {
+      detach()
+      if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafId)
+        rafId = null
+      }
+    }
+  }, [clearHeldWatcher])
+  const cancelHold = useCallback(() => {
+    clearHeld()
+    stop()
+  }, [clearHeld, stop])
+  const attachHoldGuards = useCallback(() => {
+    if (detachHoldGuards.current !== null) {
+      detachHoldGuards.current()
+      detachHoldGuards.current = null
+    }
+    const onGestureCancel = () => {
+      const wasPointer = pointerHold.current
+      stop()
+      if (wasPointer) armHeldWatcher()
+    }
+    const onHideCancel = () => {
+      cancelHold()
+    }
+    const onVisibilityCancel = () => {
+      if (document.hidden || document.visibilityState === 'hidden') {
+        cancelHold()
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibilityCancel)
+    window.addEventListener('pagehide', onHideCancel)
+    window.addEventListener('popstate', onGestureCancel)
+    window.addEventListener('scroll', onGestureCancel, { capture: true, passive: true })
+    window.addEventListener('resize', onGestureCancel, { passive: true })
+    detachHoldGuards.current = () => {
+      document.removeEventListener('visibilitychange', onVisibilityCancel)
+      window.removeEventListener('pagehide', onHideCancel)
+      window.removeEventListener('popstate', onGestureCancel)
+      window.removeEventListener('scroll', onGestureCancel, { capture: true })
+      window.removeEventListener('resize', onGestureCancel)
+    }
+  }, [stop, cancelHold, armHeldWatcher])
+  const closeStep = useCallback((dismissed: boolean) => {
+    stepGenRef.current += 1
+    confirmingRef.current = false
+    setConfirming(false)
+    if (dismissed) {
+      if (control.current && !control.current.disabled) {
+        returnFocus.current = false
+        control.current.focus()
+      } else {
+        returnFocus.current = true
+      }
+    } else {
+      returnFocus.current = false
+    }
+  }, [])
+
+  useEffect(() => () => {
+    stop()
+    clearHeld()
+  }, [stop, clearHeld])
+  useEffect(() => {
+    if (lastReason.current !== reason) {
+      lastReason.current = reason
+      stop()
+      if (!inFlightRef.current && !sendingRef.current && confirmingRef.current) {
+        closeStep(false)
+      }
+    }
+  }, [reason, stop, closeStep])
+  useEffect(() => {
+    if (lastSeat.current !== seatHandle) {
+      lastSeat.current = seatHandle
+      stepGenRef.current += 1
+      flightIdRef.current += 1
+      inFlightRef.current = false
+      stop()
+      clearHeld()
+      if (confirmingRef.current) closeStep(false)
+      else returnFocus.current = false
+    }
+  }, [seatHandle, stop, clearHeld, closeStep])
+  useEffect(() => {
+    if (!ready) {
+      stop()
+      if (!inFlightRef.current && !sendingRef.current && confirmingRef.current) {
+        closeStep(false)
+      }
+    }
+  }, [ready, stop, closeStep])
+  useEffect(() => {
+    if (sending) stop()
+  }, [sending, stop])
+  useEffect(() => {
+    if (!sending && !ready) returnFocus.current = false
+  }, [sending, ready])
+  useEffect(() => {
+    if (confirming) stepRef.current?.focus()
+  }, [confirming])
+  useEffect(() => {
+    if (!returnFocus.current || confirming || !ready) return
+    returnFocus.current = false
+    const at = document.activeElement
+    if (at && at !== document.body && at !== control.current) return
+    control.current?.focus()
+  }, [ready, confirming])
+  useEffect(() => {
+    if (!confirming) return
+    const onLeave = () => {
+      if (!inFlightRef.current && !sendingRef.current) closeStep(false)
+    }
+    window.addEventListener('popstate', onLeave)
+    window.addEventListener('pagehide', onLeave)
+    return () => {
+      window.removeEventListener('popstate', onLeave)
+      window.removeEventListener('pagehide', onLeave)
+    }
+  }, [confirming, closeStep])
 
   async function commit() {
+    const wasPointer = pointerHold.current
     stop()
-    await once(readmit)
+    if (
+      !readyRef.current
+      || inFlightRef.current
+      || sendingRef.current
+      || confirmingRef.current
+    ) {
+      return
+    }
+    if (wasPointer) armHeldWatcher()
+    const flightId = ++flightIdRef.current
+    inFlightRef.current = true
+    try {
+      await once(async () => { await readmit(flightId) })
+    } finally {
+      if (flightIdRef.current === flightId) {
+        inFlightRef.current = false
+      }
+    }
   }
 
-  async function readmit() {
+  async function readmit(flightId: number): Promise<boolean> {
     setRefused(null)
     onStart?.()
     let res: Response | null = null
@@ -241,17 +497,77 @@ function ReadmitAct(
       // desk" and "went back into the queue" are two different facts. The
       // row drops off this surface either way, so the answer travels UP to
       // the section, which is the only thing that survives the re-read.
-      onReadmitted(typeof body?.disposition === 'string'
-        ? body.disposition : '')
+      if (flightIdRef.current === flightId) {
+        onReadmitted(typeof body?.disposition === 'string'
+          ? body.disposition : '')
+      }
+      return true
     } catch (err) {
-      setRefused((err as Error).message, authEpochOf(res))
+      if (flightIdRef.current === flightId) {
+        setRefused((err as Error).message, authEpochOf(res))
+      }
+      return false
     }
   }
 
-  function start() {
-    if (!ready || timer.current !== null) return
+  function start(fromPointer: boolean) {
+    if (
+      !readyRef.current
+      || inFlightRef.current
+      || sendingRef.current
+      || timer.current !== null
+    ) {
+      return
+    }
+    if (confirmingRef.current) closeStep(false)
+    clearHeld()
+    pointerHold.current = fromPointer
     setHolding(true)
+    attachHoldGuards()
     timer.current = setTimeout(commit, HOLD_MS)
+  }
+
+  function openStep() {
+    stop()
+    if (
+      !readyRef.current
+      || inFlightRef.current
+      || sendingRef.current
+      || confirmingRef.current
+    ) {
+      return
+    }
+    stepGenRef.current += 1
+    confirmingRef.current = true
+    setConfirming(true)
+  }
+
+  async function confirm() {
+    if (!readyRef.current || inFlightRef.current || sendingRef.current) return
+    const token = stepGenRef.current
+    const flightId = ++flightIdRef.current
+    inFlightRef.current = true
+    let accepted = false
+    try {
+      await once(async () => {
+        accepted = await readmit(flightId)
+      })
+    } finally {
+      if (flightIdRef.current === flightId) {
+        inFlightRef.current = false
+      }
+      if (stepGenRef.current === token) {
+        if (accepted) {
+          if (confirmingRef.current) closeStep(false)
+          else returnFocus.current = false
+        } else if (confirmingRef.current) {
+          const at = document.activeElement
+          const stillHere = !at || at === document.body
+            || stepRef.current?.contains(at) === true
+          closeStep(stillHere)
+        }
+      }
+    }
   }
 
   // DON'T 11 / §5.9 — no name, no act. Not a disabled button teasing a
@@ -284,21 +600,47 @@ function ReadmitAct(
       <div className="actrow">
         <button
           type="button"
+          ref={control}
           id={`readmit-${q.quarantine_id}`}
           className={`fill signhold${holding ? ' holding' : ''}`}
           disabled={!ready}
           aria-labelledby={`${row.who} readmit-${q.quarantine_id}`}
           aria-describedby={`${row.meta} weight-q-${q.quarantine_id}`}
-          // POINTER-HOLD OR SPACE-HOLD, NEVER ENTER (§7.5's keyboard law):
-          // overruling the machine about a member's safety report must not
-          // land on a keypress that happens to be where the focus was.
-          onPointerDown={start}
-          onPointerUp={stop}
-          onPointerLeave={stop}
-          onPointerCancel={stop}
+          // POINTER-HOLD OR SPACE-HOLD (§7.5) PLUS TWO-SEPARATE-PRESSES (ruling 961):
+          // a single Enter or short click opens an inline confirm step focused
+          // on the group (never on Confirm) and commits nothing; Confirm or a
+          // full 900ms hold commits through the single shared in-flight guard.
+          onPointerDown={(ev) => {
+            if (ev.button !== 0) return
+            start(true)
+          }}
+          onPointerUp={() => {
+            if (pointerHold.current) stop()
+          }}
+          onPointerLeave={() => {
+            if (pointerHold.current) {
+              stop()
+              armHeldWatcher()
+            }
+          }}
+          onPointerCancel={() => {
+            if (pointerHold.current) cancelHold()
+          }}
+          onClick={() => {
+            if (held.current) { clearHeld(); return }
+            openStep()
+          }}
           onKeyDown={(ev) => {
-            if (ev.key === 'Enter') ev.preventDefault()
-            if (ev.key === ' ' && !ev.repeat) { ev.preventDefault(); start() }
+            if (ev.key === 'Enter') {
+              ev.preventDefault()
+              if (!ev.repeat && !ev.altKey && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey) {
+                openStep()
+              }
+            }
+            if (ev.key === ' ' && !ev.altKey && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey) {
+              ev.preventDefault()
+              if (!ev.repeat) start(false)
+            }
           }}
           onKeyUp={(ev) => { if (ev.key === ' ') stop() }}
           onBlur={stop}
@@ -328,6 +670,65 @@ function ReadmitAct(
             the cap and the lexicon decide again — it does not jump the queue
           </span>
         </p>
+        {confirming && (
+          <div
+            role="group"
+            aria-labelledby={`${row.who} readmit-${q.quarantine_id}-confirm`}
+            aria-describedby={row.meta}
+            tabIndex={-1}
+            ref={stepRef}
+            className="confirmstep"
+            onKeyDown={(ev) => {
+              if (ev.key === 'Escape') {
+                ev.preventDefault()
+                if (!inFlightRef.current && !sendingRef.current) closeStep(true)
+              }
+            }}
+            onBlur={(ev) => {
+              const next = ev.relatedTarget as Node | null
+              if (!next) {
+                if (inFlightRef.current || sendingRef.current) return
+                closeStep(false)
+                return
+              }
+              if (
+                !stepRef.current?.contains(next)
+                && !inFlightRef.current
+                && !sendingRef.current
+              ) {
+                closeStep(false)
+              }
+            }}
+          >
+            {/* DRAFT, not locked (Founder Ruling 961 / F5) — two-separate-presses
+                accessible confirm step sharing the accountability line and
+                single-flight guard with the hold control above. */}
+            <small>
+              re-admitted by {seat.display_name} · reason required · sealed
+            </small>{' '}
+            <button
+              type="button"
+              id={`readmit-${q.quarantine_id}-confirm`}
+              className="fill"
+              aria-labelledby={`${row.who} readmit-${q.quarantine_id}-confirm`}
+              aria-describedby={row.meta}
+              disabled={!ready}
+              onClick={() => { void confirm() }}
+            >
+              Confirm: put it back
+            </button>{' '}
+            <button
+              type="button"
+              className="quiet"
+              disabled={sending}
+              onClick={() => {
+                if (!inFlightRef.current && !sendingRef.current) closeStep(true)
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        )}
       </div>
       {refused && (
         // §7.3 / DON'T 2 — amber ATTENTION carrying the server's sentence,
@@ -412,8 +813,12 @@ function QRow(
 
 export function Quarantine({ seat = null }: { seat?: Seat | null } = {}) {
   const read = useConsoleRead()
-  const [data, setData] = useState<OpenQuarantine | null>(null)
-  const [refused, setRefused] = useState<string | null>(null)
+  const [rawData, setData] = useState<OpenQuarantine | null>(null)
+  const [rawRefused, setRefused] = useState<string | null>(null)
+  // Tracks which `done` epoch the current read answer belongs to so stale rows
+  // from an earlier epoch never render beneath a post-act overflowed notice
+  // while the follow-up re-read is in flight (issue 3812 F1/F2).
+  const [settled, setSettled] = useState<number | null>(null)
   // A RE-READ AFTER THE ACT, not a local state patch (the `Escalations.tsx`
   // precedent): the list the surface then shows is the RECORD's answer to
   // "what is still destroyed and unreconciled", read back from the wire.
@@ -422,6 +827,14 @@ export function Quarantine({ seat = null }: { seat?: Seat | null } = {}) {
   // row it belongs to is gone by then. Only `overflowed` is shown: it is the
   // fact the operator would otherwise have to assume away.
   const [queued, setQueued] = useSeatFlag('quarantine:overflowed')
+  const seatHandle = seat ? seat.handle : null
+  const lastSeat = useRef<string | null>(seatHandle)
+  useEffect(() => {
+    if (lastSeat.current !== seatHandle) {
+      lastSeat.current = seatHandle
+      setQueued(false)
+    }
+  }, [seatHandle, setQueued])
   const onStart = useCallback(() => setQueued(false), [setQueued])
   const onReadmitted = useCallback((disposition: string) => {
     setQueued(disposition === 'overflowed')
@@ -435,6 +848,7 @@ export function Quarantine({ seat = null }: { seat?: Seat | null } = {}) {
     // be read (the `Escalations.tsx` precedent).
     setData(null)
     setRefused(null)
+    setSettled(null)
     read('/api/console/quarantine')
       .then(async (r) => {
         if (r.ok) return r.json()
@@ -467,20 +881,32 @@ export function Quarantine({ seat = null }: { seat?: Seat | null } = {}) {
       // destroyed report being invisible.
       .then((d) => {
         if (!live) return
-        if (d && Array.isArray((d as OpenQuarantine).quarantined)) {
-          setData(d as OpenQuarantine)
+        if (validOpenQuarantine(d)) {
+          setData(d)
+          setSettled(done)
         } else {
           // A43 quarantine:norecord · A43-RAT 2026-08-15
           setRefused('the read answered with no record')
+          setSettled(done)
         }
       })
-      .catch((err: Error) => { if (live) setRefused(err.message) })
+      .catch((err: Error) => {
+        if (live) {
+          setRefused(err.message)
+          setSettled(done)
+        }
+      })
     return () => { live = false }
   }, [done, read])
 
+  const data = settled === done ? rawData : null
+  const refused = settled === done ? rawRefused : null
+
   // LOADING IS NOTHING (§7.2, DON'T 10) — the shell is painted and this
-  // materializes when the read lands. No spinner, no skeleton.
-  if (!data && !refused) return null
+  // materializes when the read lands. No spinner, no skeleton. An already-
+  // accepted `overflowed` disposition survives the in-flight follow-up read
+  // without ever showing stale rows beneath it.
+  if (!data && !refused && !queued) return null
 
   return (
     // THE SURFACE'S NAME to a screen-reader user, and a sighted reader
