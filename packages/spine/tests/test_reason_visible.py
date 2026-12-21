@@ -245,7 +245,10 @@ const FORBIDDEN_REFLECT_METHODS = new Set([
 const STRICT_GLOBAL_ALIAS_PROPS = new Set([
   'defaultView', 'ownerDocument', 'contentWindow', 'contentDocument', 'opener',
 ])
-const WINDOW_ONLY_ALIAS_PROPS = new Set(['frames', 'parent', 'top'])
+const WINDOW_ONLY_ALIAS_PROPS = new Set([
+  'frames', 'parent', 'top', 'window', 'self', 'globalThis',
+  'document', 'navigator', 'Object', 'Reflect',
+])
 const ARRAY_ITER_METHODS = new Set(['map', 'flatMap', 'forEach', 'filter', 'find', 'findIndex', 'some', 'every'])
 const ARRAY_REDUCE_METHODS = new Set(['reduce', 'reduceRight'])
 const COERCING_BINARY_OPS = new Set([
@@ -1092,22 +1095,60 @@ function isPlainObjectLiteralTree(expr) {
   return false
 }
 
-function hasDynamicBracketWriteOnSym(sym, scopeNode, refSymbol) {
-  if (!sym || !scopeNode) return false
-  let found = false
-  visitValue(scopeNode, n => {
-    if (found) return false
-    if (ts.isBinaryExpression(n) && isAssignmentOperator(n.operatorToken.kind)) {
-      const lhs = unwrapExpr(n.left)
-      if (lhs && ts.isElementAccessExpression(lhs)
-          && literalStringValue(lhs.argumentExpression) === null
-          && receiverRootSymbol(lhs.expression, refSymbol) === sym) {
-        found = true
-        return false
+function isUnaliasedLocalPayloadSym(sym, decl, scopeNode, refSymbol, currentCallNode) {
+  // For a local `const payload = { ... }` identifier passed to `JSON.stringify`
+  // or a network/transport call, verify EVERY reference to `payload` inside its
+  // enclosing scope is strictly either:
+  //   (a) a direct argument to `JSON.stringify(payload)`,
+  //   (b) a direct argument to the network/transport call `currentCallNode` (or
+  //       an identical literal-checked transport call), or
+  //   (c) the direct root of a literal property write (`payload.prop = val` or
+  //       `payload['prop'] = val`, never dynamic `payload[k] = val` or nested
+  //       `payload.nested.prop = val`),
+  // so `payload` can NEVER escape into an alias (`const alias = payload`),
+  // wrapper (`{ payload }`, `[payload]`), or helper (`stamp(payload)`).
+  let scanRoot = scopeNode
+  if (!scanRoot) {
+    let p = decl.parent
+    while (p && !ts.isFunctionLike(p) && !ts.isSourceFile(p)) p = p.parent
+    scanRoot = p ?? decl.getSourceFile()
+  }
+  let ok = true
+  visitValue(scanRoot, n => {
+    if (!ok) return false
+    if (ts.isIdentifier(n) && isValueReadIdentifier(n) && refSymbol(n) === sym) {
+      let cur = n
+      while (cur.parent && ts.isParenthesizedExpression(cur.parent)) cur = cur.parent
+      const p = cur.parent
+      if (!p) { ok = false; return false }
+      // (a) Direct argument to `JSON.stringify(payload)`.
+      if (ts.isCallExpression(p) && p.arguments.length === 1 && p.arguments[0] === cur
+          && isSafeJsonStringifyCall(p, refSymbol, null)) {
+        return
       }
+      // (b) Direct argument to the verified network/transport call itself.
+      if (currentCallNode && p === currentCallNode && ts.isCallExpression(p)
+          && p.arguments.includes(cur)) {
+        return
+      }
+      // (c) Direct root of a literal property write `payload.prop = val` / `payload['prop'] = val`.
+      const isLiteralPropAccess = (ts.isPropertyAccessExpression(p) && p.expression === cur)
+        || (ts.isElementAccessExpression(p) && p.expression === cur
+            && literalStringValue(p.argumentExpression) !== null)
+      if (isLiteralPropAccess) {
+        let lhsNode = p
+        while (lhsNode.parent && ts.isParenthesizedExpression(lhsNode.parent)) lhsNode = lhsNode.parent
+        if (lhsNode.parent && ts.isBinaryExpression(lhsNode.parent)
+            && isAssignmentOperator(lhsNode.parent.operatorToken.kind)
+            && lhsNode.parent.left === lhsNode) {
+          return
+        }
+      }
+      ok = false
+      return false
     }
   }, false)
-  return found
+  return ok
 }
 
 function isPlainUrlStringExpr(expr, refSymbol, fileAssigned) {
@@ -1163,7 +1204,7 @@ function isInnerTransportParam(arg, compNode, refSymbol) {
   return !calledInside
 }
 
-function isAllowedPayloadArg(arg, { compNode, allowParam, allowInnerTransportParam, refSymbol, fileAssigned }) {
+function isAllowedPayloadArg(arg, { compNode, allowParam, allowInnerTransportParam, refSymbol, fileAssigned, callNode }) {
   arg = unwrapExpr(arg)
   if (!arg) return false
   if (isPlainObjectLiteralTree(arg)) return true
@@ -1178,7 +1219,7 @@ function isAllowedPayloadArg(arg, { compNode, allowParam, allowInnerTransportPar
     if (!ts.isVariableDeclarationList(decl.parent) || !(decl.parent.flags & ts.NodeFlags.Const)) return false
     if (compNode && (decl.getStart() < compNode.getStart() || decl.end > compNode.end)) return false
     if (!isPlainObjectLiteralTree(decl.initializer)) return false
-    if (compNode && hasDynamicBracketWriteOnSym(sym, compNode, refSymbol)) return false
+    if (!isUnaliasedLocalPayloadSym(sym, decl, compNode, refSymbol, callNode ?? null)) return false
     return true
   }
   return false
@@ -1198,7 +1239,7 @@ function inspectFetchBody(callNode, opts) {
   if (isSendBeacon) return { ok: false, hasBody: true, badNode: callNode }
   if (isAxiosWrite) {
     const bodyArg = callee.name.text === 'request' ? callNode.arguments[0] : callNode.arguments[1]
-    if (!bodyArg || !isAllowedPayloadArg(bodyArg, opts)) {
+    if (!bodyArg || !isAllowedPayloadArg(bodyArg, { ...opts, callNode })) {
       return { ok: false, hasBody: true, badNode: bodyArg ?? callNode }
     }
     return { ok: true, hasBody: true, payloadArg: unwrapExpr(bodyArg) }
@@ -1232,7 +1273,7 @@ function inspectFetchBody(callNode, opts) {
     return { ok: false, hasBody: true, badNode: bodyExpr ?? bodyProp }
   }
   const arg = unwrapExpr(bodyExpr.arguments[0])
-  if (!isAllowedPayloadArg(arg, opts)) {
+  if (!isAllowedPayloadArg(arg, { ...opts, callNode })) {
     return { ok: false, hasBody: true, badNode: bodyExpr }
   }
   return { ok: true, hasBody: true, payloadArg: arg }
@@ -1265,7 +1306,7 @@ function validateCallBodyIndices(callNode, indices, payloadOpts) {
   }
   for (const idx of indices) {
     if (idx >= callNode.arguments.length) return { ok: false, badNode: callNode }
-    if (!isAllowedPayloadArg(callNode.arguments[idx], payloadOpts)) {
+    if (!isAllowedPayloadArg(callNode.arguments[idx], { ...payloadOpts, callNode })) {
       return { ok: false, badNode: callNode.arguments[idx] }
     }
   }
@@ -1288,7 +1329,7 @@ function collectFunctionBodyParamIndices(fnNode, existingBodyParams, symbolAt, r
   }
   const found = new Set()
   let opaque = false
-  const checkArgNode = (argExpr) => {
+  const checkArgNode = (argExpr, callNode) => {
     const u = unwrapExpr(argExpr)
     if (!u) { opaque = true; return }
     if (ts.isIdentifier(u)) {
@@ -1296,7 +1337,7 @@ function collectFunctionBodyParamIndices(fnNode, existingBodyParams, symbolAt, r
       if (s && paramIndexBySym.has(s)) { found.add(paramIndexBySym.get(s)); return }
       if (s && restParamSyms.has(s)) { opaque = true; return }
     }
-    if (!isAllowedPayloadArg(u, { compNode: fnNode, allowParam: false, refSymbol, fileAssigned })) {
+    if (!isAllowedPayloadArg(u, { compNode: fnNode, allowParam: false, refSymbol, fileAssigned, callNode })) {
       opaque = true
     }
   }
@@ -1305,7 +1346,7 @@ function collectFunctionBodyParamIndices(fnNode, existingBodyParams, symbolAt, r
     if (!ts.isCallExpression(call)) return
     const res = inspectFetchBody(call, { compNode: fnNode, allowParam: true, refSymbol, fileAssigned })
     if (!res.ok) { opaque = true; return false }
-    if (res.hasBody && res.payloadArg) checkArgNode(res.payloadArg)
+    if (res.hasBody && res.payloadArg) checkArgNode(res.payloadArg, call)
     const calleeSym = receiverRootSymbol(call.expression, refSymbol)
     if (calleeSym && existingBodyParams.has(calleeSym)) {
       const calleeIdx = existingBodyParams.get(calleeSym)
@@ -1315,7 +1356,7 @@ function collectFunctionBodyParamIndices(fnNode, existingBodyParams, symbolAt, r
           if (ts.isSpreadElement(call.arguments[i])) { opaque = true; return false }
         }
         if (ci >= call.arguments.length) { opaque = true; return false }
-        checkArgNode(call.arguments[ci])
+        checkArgNode(call.arguments[ci], call)
       }
     }
   }, false)
@@ -1547,11 +1588,12 @@ function findFreshNullDictFactoryFns(source, symbolAt, refSymbol, fileAssigned) 
   return factories
 }
 
-function isFreshLocalContainerVar(expr, freshFactories, refSymbol, fileAssigned) {
+function isFreshLocalContainerVar(expr, freshFactories, symbolAt, refSymbol, fileAssigned, scanRoot) {
   // Allow dynamic bracket writes `x[k] = v` on freshly constructed local
-  // containers (`{}`, `[]`, `Object.create(null)`, or `freshDictFactories`
-  // calls) that are never reassigned — these can never alias a DOM element or
-  // function parameter.
+  // containers (`{}`, `[]`, `Object.create(null)`, `freshDictFactories`
+  // calls, or pure array-literal `useRef([])` refs never attached to a JSX
+  // `ref={}` attribute) that are never reassigned — these can never alias a
+  // DOM element or function parameter.
   expr = unwrapExpr(expr)
   if (!expr || !ts.isIdentifier(expr)) return false
   const sym = refSymbol(expr)
@@ -1566,6 +1608,46 @@ function isFreshLocalContainerVar(expr, freshFactories, refSymbol, fileAssigned)
   if (ts.isCallExpression(init) && !init.questionDotToken) {
     const callee = unwrapExpr(init.expression)
     if (callee && ts.isIdentifier(callee) && freshFactories.has(refSymbol(callee))) return true
+  }
+  // Allow `const list = arrRef.current` when `arrRef` is `const arrRef = useRef([...])`,
+  // never attached to JSX `ref={arrRef}`, and every `arrRef.current = rhs` assigns an array literal.
+  if (ts.isPropertyAccessExpression(init) && init.name.text === 'current'
+      && ts.isIdentifier(unwrapExpr(init.expression)) && scanRoot) {
+    const refSym = refSymbol(unwrapExpr(init.expression))
+    if (refSym && !fileAssigned.has(refSym) && refSym.declarations?.length === 1) {
+      const refDecl = refSym.declarations[0]
+      if (ts.isVariableDeclaration(refDecl) && refDecl.initializer
+          && ts.isVariableDeclarationList(refDecl.parent)
+          && (refDecl.parent.flags & ts.NodeFlags.Const)) {
+        const refInit = unwrapExpr(refDecl.initializer)
+        if (refInit && ts.isCallExpression(refInit) && !refInit.questionDotToken
+            && isReactImport(unwrapExpr(refInit.expression), symbolAt, 'useRef')
+            && refInit.arguments.length >= 1
+            && ts.isArrayLiteralExpression(unwrapExpr(refInit.arguments[0]))) {
+          let onlyArrayRef = true
+          visitValue(scanRoot, n => {
+            if (!onlyArrayRef) return false
+            if (ts.isIdentifier(n) && isValueReadIdentifier(n) && refSymbol(n) === refSym) {
+              const p = n.parent
+              if (p && ts.isJsxExpression(p) && p.parent && ts.isJsxAttribute(p.parent)
+                  && p.parent.name.text === 'ref') {
+                onlyArrayRef = false; return false
+              }
+              if (p && ts.isPropertyAccessExpression(p) && p.expression === n && p.name.text === 'current'
+                  && p.parent && ts.isBinaryExpression(p.parent)
+                  && isAssignmentOperator(p.parent.operatorToken.kind)
+                  && p.parent.left === p) {
+                if (p.parent.operatorToken.kind !== ts.SyntaxKind.EqualsToken
+                    || !ts.isArrayLiteralExpression(unwrapExpr(p.parent.right))) {
+                  onlyArrayRef = false; return false
+                }
+              }
+            }
+          }, false)
+          if (onlyArrayRef) return true
+        }
+      }
+    }
   }
   return false
 }
@@ -1832,7 +1914,11 @@ function checkForbiddenDynamicConstructs(root, filename, symbolAt, refSymbol, fi
       if (FORBIDDEN_DYNAMIC_NAMES.has(node.text)) {
         throw new Error(`${filename}: unreadable dynamic reference ${node.text}`)
       }
-      if ((STRICT_GLOBAL_ALIAS_PROPS.has(node.text) || WINDOW_ONLY_ALIAS_PROPS.has(node.text))
+      if ((STRICT_GLOBAL_ALIAS_PROPS.has(node.text)
+           || (WINDOW_ONLY_ALIAS_PROPS.has(node.text)
+               && !NETWORK_GLOBAL_OWNERS.has(node.text)
+               && node.text !== 'document' && node.text !== 'navigator'
+               && node.text !== 'Object' && node.text !== 'Reflect'))
           && !isDeclaredInSource(refSymbol(node), root)) {
         throw new Error(`${filename}: unreadable dynamic global reference ${node.text}`)
       }
@@ -1930,7 +2016,7 @@ function checkForbiddenDynamicConstructs(root, filename, symbolAt, refSymbol, fi
       const lhs = unwrapExpr(node.left)
       if (lhs && ts.isElementAccessExpression(lhs)
           && literalStringValue(lhs.argumentExpression) === null) {
-        if (!isFreshLocalContainerVar(lhs.expression, freshDictFactories, refSymbol, fileAssigned)) {
+        if (!isFreshLocalContainerVar(lhs.expression, freshDictFactories, symbolAt, refSymbol, fileAssigned, root)) {
           throw new Error(`${filename}: unreadable dynamic bracket write ${node.getText()}`)
         }
       }
@@ -2062,7 +2148,7 @@ function checkForbiddenComponentConstructs(component, filename, symbolAt, refSym
     if (ts.isBinaryExpression(node) && isAssignmentOperator(node.operatorToken.kind)) {
       const lhs = unwrapExpr(node.left)
       if (lhs && ts.isElementAccessExpression(lhs) && literalStringValue(lhs.argumentExpression) === null) {
-        if (!isFreshLocalContainerVar(lhs.expression, freshDictFactories, refSymbol, fileAssigned)) {
+        if (!isFreshLocalContainerVar(lhs.expression, freshDictFactories, symbolAt, refSymbol, fileAssigned, component)) {
           throw new Error(`${filename}: unreadable dynamic bracket write ${node.getText()} in acting component`)
         }
       }
@@ -2644,7 +2730,7 @@ function panelArming(filename, text) {
             }
           }, false)
           if (usedAsPayloadTransport) {
-            if (!isAllowedPayloadArg(n.arguments[1], { compNode: compInfo.node, allowParam: false, refSymbol, fileAssigned })) {
+            if (!isAllowedPayloadArg(n.arguments[1], { compNode: compInfo.node, allowParam: false, refSymbol, fileAssigned, callNode: n })) {
               sent.add(`<opaque-payload:${n.arguments[1].getText().slice(0, 40)}>`)
             } else {
               extractReasonsFromPayloadExpr(n.arguments[1], compInfo.node.body, constants, actReasonSym, sent)
@@ -3755,7 +3841,8 @@ function panelArming(filename, text) {
       const isMemo = isReactImport(callee, symbolAt, 'useMemo')
       if (!isCb && !isMemo) return
       const fn = unwrapExpr(n.arguments[0])
-      if (!fn || !(ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) || !fn.body) return
+      if (!fn) return
+      const isInlineFn = (ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) && Boolean(fn.body)
       if (!nodeCanCommit(fn, true) && !nodeReadsReason(fn, true)) return
       const hookLabel = isCb ? 'useCallback' : 'useMemo'
       const depsExpr = unwrapExpr(n.arguments[1])
@@ -3781,11 +3868,12 @@ function panelArming(filename, text) {
         }
       }
       const missing = new Set()
-      visitValue(fn.body, cur => {
+      const scanRoot = isInlineFn ? fn.body : fn
+      visitValue(scanRoot, cur => {
         if (!ts.isIdentifier(cur) || !isValueReadIdentifier(cur)) return
         const s = refSymbol(cur)
         if (!s || predicate(cur)) return
-        if (!isDeclaredInside(s, node) || isDeclaredInside(s, fn)) return
+        if (!isDeclaredInside(s, node) || (isInlineFn && isDeclaredInside(s, fn))) return
         if (allLocalRefSyms.has(s) || stateSetterToValue.has(s)) return
         const isDynamicRelevant = s === compInfo.reason
           || reasonTainted.has(s)
@@ -3869,16 +3957,30 @@ function panelArming(filename, text) {
     for (const refDecl of allRefDecls) {
       const { sym: refSym, name: refName, initArg } = refDecl
       const nonTimerWrites = []
+      let hasNestedCommittingOrReasonWrite = false
       visitValue(node.body, cur => {
         if (ts.isBinaryExpression(cur) && isAssignmentOperator(cur.operatorToken.kind)) {
           const lhs = unwrapExpr(cur.left)
-          if (lhs && ts.isPropertyAccessExpression(lhs) && lhs.name.text === 'current'
-              && ts.isIdentifier(unwrapExpr(lhs.expression))
-              && refSymbol(unwrapExpr(lhs.expression)) === refSym) {
-            if (!isTimerScheduleCall(cur.right, refSymbol)) nonTimerWrites.push(cur)
+          if (!lhs || receiverRootSymbol(lhs, refSymbol) !== refSym) return
+          if (isTimerScheduleCall(cur.right, refSymbol)) return
+          const isDirectCurrent = ts.isPropertyAccessExpression(lhs) && lhs.name.text === 'current'
+            && ts.isIdentifier(unwrapExpr(lhs.expression))
+            && refSymbol(unwrapExpr(lhs.expression)) === refSym
+          if (isDirectCurrent) {
+            nonTimerWrites.push(cur)
+          } else if (nodeCanCommit(cur.right, true) || nodeReadsReason(cur.right, true)) {
+            hasNestedCommittingOrReasonWrite = true
           }
         }
       }, false)
+      if (hasNestedCommittingOrReasonWrite) {
+        results.push({
+          label: `${prefix}unsynced committing/reason ref '${refName}'`,
+          staticGates: [['atom', '<unsynced commit ref>', null]],
+          twoStep: null,
+        })
+        continue
+      }
       const initHoldsCommit = Boolean(initArg && nodeCanCommit(initArg, true))
       const writesHoldCommit = nonTimerWrites.some(w => nodeCanCommit(w.right, true))
       const initHoldsReason = Boolean(initArg && nodeReadsReason(initArg, true))
@@ -3903,10 +4005,16 @@ function panelArming(filename, text) {
       const allWritesTopLevel = nonTimerWrites.length > 0
         && nonTimerWrites.every(w => topLevelSyncs.includes(w))
       const initSym = initArg && ts.isIdentifier(initArg) ? refSymbol(initArg) : null
-      const syncedSameSym = topLevelSyncs.length > 0 && (!initSym || topLevelSyncs.every(w => {
+      // Every top-level sync `ref.current = rhs` must unconditionally assign a
+      // bare Identifier (never `ref.current ?? readmit`, `ref.current || readmit`,
+      // or a ternary), matching `initSym` when `useRef(initSym)` was used.
+      const syncedSameSym = topLevelSyncs.length > 0 && topLevelSyncs.every(w => {
         const r = unwrapExpr(w.right)
-        return Boolean(r && ts.isIdentifier(r) && refSymbol(r) === initSym)
-      }))
+        if (!r || !ts.isIdentifier(r)) return false
+        const rs = refSymbol(r)
+        if (!rs || rs === refSym) return false
+        return !initSym || rs === initSym
+      })
       if (!allWritesTopLevel || !syncedSameSym) {
         results.push({
           label: `${prefix}unsynced committing/reason ref '${refName}'`,
@@ -4048,6 +4156,29 @@ function panelArming(filename, text) {
       } else if (ts.isForOfStatement(n) && nodeCanCommit(n.expression, true)) {
         results.push({
           label: `${prefix}render/effect for-of coercion ${n.getText().slice(0, 80)}`,
+          staticGates: [['atom', '<uncontrolled commit call>', null]],
+          twoStep: null,
+        })
+        return
+      } else if (ts.isVariableDeclaration(n) && ts.isArrayBindingPattern(n.name)
+          && n.initializer && nodeCanCommit(n.initializer, true)) {
+        results.push({
+          label: `${prefix}render/effect array destructure ${n.getText().slice(0, 80)}`,
+          staticGates: [['atom', '<uncontrolled commit call>', null]],
+          twoStep: null,
+        })
+        return
+      } else if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.EqualsToken
+          && ts.isArrayLiteralExpression(unwrapExpr(n.left)) && nodeCanCommit(n.right, true)) {
+        results.push({
+          label: `${prefix}render/effect array destructure ${n.getText().slice(0, 80)}`,
+          staticGates: [['atom', '<uncontrolled commit call>', null]],
+          twoStep: null,
+        })
+        return
+      } else if (ts.isGetAccessorDeclaration(n) && nodeCanCommit(n, false)) {
+        results.push({
+          label: `${prefix}render/effect getter ${n.getText().slice(0, 80)}`,
           staticGates: [['atom', '<uncontrolled commit call>', null]],
           twoStep: null,
         })
@@ -4221,6 +4352,17 @@ function panelArming(filename, text) {
           flagInfo.valid = false
           return
         } else if (ts.isForOfStatement(n) && nodeCanOpen(n.expression, true)) {
+          flagInfo.valid = false
+          return
+        } else if (ts.isVariableDeclaration(n) && ts.isArrayBindingPattern(n.name)
+            && n.initializer && nodeCanOpen(n.initializer, true)) {
+          flagInfo.valid = false
+          return
+        } else if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.EqualsToken
+            && ts.isArrayLiteralExpression(unwrapExpr(n.left)) && nodeCanOpen(n.right, true)) {
+          flagInfo.valid = false
+          return
+        } else if (ts.isGetAccessorDeclaration(n) && nodeCanOpen(n, false)) {
           flagInfo.valid = false
           return
         }
@@ -4489,16 +4631,21 @@ function panelArming(filename, text) {
               let fn = unwrapExpr(attrExpr)
               if (fn && ts.isIdentifier(fn)) {
                 const target = fns.get(refSymbol(fn))
-                if (target) fn = target
+                if (target) fn = target.fn
               }
               if (!fn || !(ts.isArrowFunction(fn) || ts.isFunctionExpression(fn) || ts.isFunctionDeclaration(fn))
                   || !fn.body || !ts.isBlock(fn.body)) return false
+              const evParam = fn.parameters[0]
+              const evSym = evParam && ts.isIdentifier(evParam.name) ? symbolAt(evParam.name) : null
+              if (!evSym) return false
               for (const stmt of fn.body.statements) {
                 if (ts.isExpressionStatement(stmt)) {
                   const call = unwrapExpr(stmt.expression)
                   if (call && ts.isCallExpression(call) && !call.questionDotToken) {
                     const ce = unwrapExpr(call.expression)
-                    if (ce && ts.isPropertyAccessExpression(ce) && ce.name.text === 'preventDefault') {
+                    if (ce && ts.isPropertyAccessExpression(ce) && ce.name.text === 'preventDefault'
+                        && ts.isIdentifier(unwrapExpr(ce.expression))
+                        && refSymbol(unwrapExpr(ce.expression)) === evSym) {
                       return true
                     }
                   }
@@ -4527,9 +4674,10 @@ function panelArming(filename, text) {
                       ? typeAttr.initializer.text
                       : (typeAttr.expr ? literalStringValue(typeAttr.expr) : null))
                   : (subTag === 'button' ? 'submit' : 'text')
+                const typeLower = typeLit !== null ? typeLit.toLowerCase() : null
                 const isSubmitter = subTag === 'button'
-                  ? (typeLit === null || typeLit === 'submit')
-                  : (typeLit === null || typeLit === 'submit' || typeLit === 'image')
+                  ? (typeLower !== 'button' && typeLower !== 'reset')
+                  : (typeLower === null || typeLower === 'submit' || typeLower === 'image')
                 if (!isSubmitter) continue
                 if (sub.spreads.length > 0 || hasUnsafeRefAttr(sub)
                     || sub.allAttrs.some(a => a.name === 'formAction')) {
@@ -7532,6 +7680,206 @@ class ConsoleGateParser(unittest.TestCase):
             with self.subTest(name):
                 with self.assertRaises((AssertionError, ValueError)):
                     self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+    def test_r7_global_unbox_aliased_payload_ref_sync_destructure_and_form_submit(self):
+        """R7 local brutal-attacker cures:
+        - [P0-1] global unboxing (`window.self`, `window.globalThis`, `window.window`,
+          `window['self']`, destructuring `{ self } = window`) must fail closed
+          while local `const self = el` still passes;
+        - [P0-2] aliased local payload mutation (`const alias = payload; alias.reason = ...`,
+          `const box = { payload }`, `stamp(payload)`, `const arr = [payload]`,
+          and in `AnswerAct`) must fail closed;
+        - [P0-3] null-init coalesce ref sync (`ref.current = ref.current ?? readmit`,
+          `ref.current || readmit`), nested ref property write (`box.current.fn = readmit`),
+          and identifier-arg `useCallback(runReadmit, [])` must fail closed;
+        - [P0-4] render-time array destructuring (`const [_first] = _it`, `[_first] = _it`)
+          and getter access reaching commit must fail closed;
+        - [P1] `<form onSubmit={handleSubmit}>` named handler passes (`D4_POS`) while
+          HTML5 case-insensitive `<button type={'SUBMIT' as 'submit'}>` ungated
+          submitter fails closed (`D1`)."""
+        act_decl = "function ReadmitAct(\n"
+        start_fn = (
+            "  function start() {\n"
+            "    if (!ready || timer.current !== null) return\n"
+            "    setHolding(true)\n"
+            "    timer.current = setTimeout(commit, HOLD_MS)\n"
+            "  }\n"
+        )
+        btn_end = '          <span className="holdring" data-safety-motion aria-hidden="true" />\n        </button>\n'
+        readmit_head = "  async function readmit() {\n"
+
+        # [P0-1] A1–A5: global unboxing via window.self / window.globalThis / window.window / bracket / destructure.
+        for name, snippet in (
+            ("A1: window.self", "  const g: any = window.self\n  void g\n"),
+            ("A2: window.globalThis", "  const g: any = window.globalThis\n  void g\n"),
+            ("A3: window.window", "  const g: any = window.window\n  void g\n"),
+            ("A4: window['self']", "  const g: any = window['self']\n  void g\n"),
+            ("A5: destructured { self } = window", "  const { self: g } = window\n  void g\n"),
+        ):
+            with self.subTest(name):
+                with self.assertRaisesRegex(ValueError, "unreadable dynamic"):
+                    self.check_single_panel_edits("Quarantine.tsx", (start_fn, start_fn + snippet))
+
+        # [P0-2] B1–B4 & F3 (B5): aliased local payload mutation evading extractReasonsFromPayloadExpr.
+        b_cases = {
+            "B1: const alias = payload; alias.reason = text": (
+                (act_decl,
+                 "function QuickB1({ q }: { q: Item }) {\n"
+                 "  const [text] = useDraft(`b1:${q.quarantine_id}`)\n"
+                 "  const fire = () => {\n"
+                 "    const payload: Record<string, unknown> = {}\n"
+                 "    const alias = payload\n"
+                 "    alias.reason = text\n"
+                 "    void fetch(`/api/console/quarantine/${q.quarantine_id}/readmit`, {\n"
+                 "      method: 'POST', body: JSON.stringify(payload),\n"
+                 "    })\n"
+                 "  }\n"
+                 "  return <button type=\"button\" onClick={fire}>Go</button>\n"
+                 "}\nvoid QuickB1\n\n" + act_decl),
+            ),
+            "B2: const box = { payload }; box.payload.reason = text": (
+                (act_decl,
+                 "function QuickB2({ q }: { q: Item }) {\n"
+                 "  const [text] = useDraft(`b2:${q.quarantine_id}`)\n"
+                 "  const fire = () => {\n"
+                 "    const payload: Record<string, unknown> = {}\n"
+                 "    const box = { payload }\n"
+                 "    box.payload.reason = text\n"
+                 "    void fetch(`/api/console/quarantine/${q.quarantine_id}/readmit`, {\n"
+                 "      method: 'POST', body: JSON.stringify(payload),\n"
+                 "    })\n"
+                 "  }\n"
+                 "  return <button type=\"button\" onClick={fire}>Go</button>\n"
+                 "}\nvoid QuickB2\n\n" + act_decl),
+            ),
+            "B3: local helper stamp(payload) mutating payload.reason": (
+                (act_decl,
+                 "function QuickB3({ q }: { q: Quarantined }) {\n"
+                 "  const [text] = useDraft(`b3:${q.quarantine_id}`)\n"
+                 "  const fire = () => {\n"
+                 "    const payload: Record<string, unknown> = {}\n"
+                 "    const stamp = (o: Record<string, unknown>) => { o.reason = text }\n"
+                 "    stamp(payload)\n"
+                 "    void fetch(`/api/console/quarantine/${q.quarantine_id}/readmit`, {\n"
+                 "      method: 'POST', body: JSON.stringify(payload),\n"
+                 "    })\n"
+                 "  }\n"
+                 "  return <button type=\"button\" onClick={fire}>Go</button>\n"
+                 "}\nvoid QuickB3\n\n" + act_decl),
+            ),
+            "B4: const arr = [payload]; arr[0].reason = text": (
+                (act_decl,
+                 "function QuickB4({ q }: { q: Item }) {\n"
+                 "  const [text] = useDraft(`b4:${q.quarantine_id}`)\n"
+                 "  const fire = () => {\n"
+                 "    const payload: Record<string, unknown> = {}\n"
+                 "    const arr = [payload]\n"
+                 "    arr[0].reason = text\n"
+                 "    void fetch(`/api/console/quarantine/${q.quarantine_id}/readmit`, {\n"
+                 "      method: 'POST', body: JSON.stringify(payload),\n"
+                 "    })\n"
+                 "  }\n"
+                 "  return <button type=\"button\" onClick={fire}>Go</button>\n"
+                 "}\nvoid QuickB4\n\n" + act_decl),
+            ),
+        }
+        for name, edits in b_cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+        with self.subTest("F3/B5: aliased local payload mutation in RecordRequests::AnswerAct"):
+            with self.assertRaises((AssertionError, ValueError)):
+                self.check_single_panel_edits(
+                    "RecordRequests.tsx",
+                    ("          ok = await act(\n"
+                     "            url,\n"
+                     "            { answer_class: choice }, `Answer recorded for ${r.reference}.`, answer)\n",
+                     "          const payload: Record<string, unknown> = { answer_class: choice }\n"
+                     "          const alias = payload\n"
+                     "          alias.reason = choice\n"
+                     "          const res = answer(await fetch(url, { method: 'POST', "
+                     "headers: { 'Content-Type': 'application/json' }, "
+                     "body: JSON.stringify(payload) }))\n"
+                     "          ok = res.ok\n"),
+                )
+
+        # [P0-3] C1–C4: stale-closure & ref-sync bypasses on FN1/FN4/FN5.
+        c_cases = {
+            "C1: null-init lazy coalesce ref.current = ref.current ?? readmit": (
+                (start_fn,
+                 "  const readmitRef = useRef<(() => Promise<void>) | null>(null)\n"
+                 "  readmitRef.current = readmitRef.current ?? readmit\n" + start_fn),
+                ("    await once(readmit)\n", "    await once(() => readmitRef.current!())\n"),
+            ),
+            "C2: null-init lazy logical-or ref.current = ref.current || readmit": (
+                (start_fn,
+                 "  const readmitRef = useRef<(() => Promise<void>) | null>(null)\n"
+                 "  readmitRef.current = readmitRef.current || readmit\n" + start_fn),
+                ("    await once(readmit)\n", "    await once(() => readmitRef.current!())\n"),
+            ),
+            "C3: nested ref property write box.current.fn = readmit": (
+                (start_fn,
+                 "  const box = useRef<{ fn: (() => Promise<void>) | null }>({ fn: null })\n"
+                 "  if (!box.current.fn) box.current.fn = readmit\n" + start_fn),
+                ("    await once(readmit)\n", "    await once(() => box.current.fn!())\n"),
+            ),
+            "C4: non-inline identifier useCallback(runReadmit, [])": (
+                (readmit_head,
+                 "  async function runReadmit() { await readmit() }\n"
+                 "  const staleReadmit = useCallback(runReadmit, [])\n" + readmit_head),
+                ("    await once(readmit)\n", "    await once(staleReadmit)\n"),
+            ),
+        }
+        for name, edits in c_cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+        # [P0-4] R5_P19: render-time array destructuring & getter invoking commit.
+        for name, snippet in (
+            ("R5_P19: const [_first] = iterable committing on render",
+             "  const _it = { [Symbol.iterator]: () => ({ next: () => { void readmit(); return { done: true, value: 0 } } }) }\n"
+             "  const [_first] = _it\n  void _first\n"),
+            ("R5_P19b: assignment array destructuring [_first] = iterable",
+             "  const _it = { [Symbol.iterator]: () => ({ next: () => { void readmit(); return { done: true, value: 0 } } }) }\n"
+             "  let _first: number | undefined\n  ;[_first] = _it\n  void _first\n"),
+            ("R5_P19c: render-time getter executing commit",
+             "  const _g = { get run() { void readmit(); return 1 } }\n  const _v = _g.run\n  void _v\n"),
+        ):
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", (start_fn, start_fn + snippet))
+
+        # [P1] D4_POS (positive control) & D1 (case-insensitive HTML5 button type).
+        with self.subTest("D4_POS: gated <form onSubmit={handleSubmit}> named handler passes"):
+            self.check_single_panel_edits(
+                "Quarantine.tsx",
+                (start_fn,
+                 start_fn
+                 + "  function handleSubmit(e: { preventDefault: () => void }) {\n"
+                 + "    e.preventDefault()\n"
+                 + "    if (!ready) return\n"
+                 + "    void commit()\n"
+                 + "  }\n"),
+                (btn_end,
+                 btn_end
+                 + "        <form onSubmit={handleSubmit}>\n"
+                 + "          <button type=\"submit\" disabled={!ready}>Confirm</button>\n"
+                 + "        </form>\n"),
+            )
+
+        with self.subTest("D1: <form onSubmit> with ungated uppercase type={'SUBMIT' as 'submit'} is refused"):
+            with self.assertRaises((AssertionError, ValueError)):
+                self.check_single_panel_edits(
+                    "Quarantine.tsx",
+                    (btn_end,
+                     btn_end
+                     + "        <form onSubmit={(e) => { e.preventDefault(); if (!ready) return; void commit() }}>\n"
+                     + "          <button type=\"submit\" disabled={!ready}>Confirm</button>\n"
+                     + "          <button type={'SUBMIT' as 'submit'}>Sneaky</button>\n"
+                     + "        </form>\n"),
+                )
 
 
 class Acts(unittest.TestCase):
