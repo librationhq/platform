@@ -2879,4 +2879,71 @@ describe('R8 Side-Kick R4 & UI issue 563 witnesses — R4-ATTACK-1 through R4-AT
     await settle()
     expect(posts).toEqual([`/api/console/record-requests/${REQ_1_ID}/answer`])
   })
+
+  it('R8-P1-1: 8-frame smooth scroll (16px/frame) moving Pass [520..560] into Answer pre-refusal [390..430] preserves siblingRefused across Frame 1..8, while non-overlapping scroll-away clears cleanly', async () => {
+    const posts: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (init?.method === 'POST') {
+        const url = String(input)
+        posts.push(url)
+        if (url.endsWith('/answer')) return jsonReply({ detail: 'conflict' }, 409)
+        return jsonReply({ ok: true })
+      }
+      return jsonReply(makeListing())
+    })
+
+    render(<RecordRequests seat={SEAT} />)
+    const article = await screen.findByRole('article')
+    fireEvent.change(within(article).getByLabelText('Answer'), { target: { value: 'proofing_needed' } })
+    fireEvent.change(within(article).getByLabelText('Reason to pass'), { target: { value: 'conflict_of_interest' } })
+    const answerBtn = within(article).getByRole('button', { name: /Hold to record this answer/ })
+    const passBtn = within(article).getByRole('button', { name: /Hold to pass to the backup/ })
+
+    vi.spyOn(answerBtn, 'getBoundingClientRect').mockReturnValue({
+      x: 40, y: 390, left: 40, top: 390, right: 200, bottom: 430, width: 160, height: 40, toJSON: () => ({}),
+    })
+    let passTop = 520
+    vi.spyOn(passBtn, 'getBoundingClientRect').mockImplementation(() => ({
+      x: 40, y: passTop, left: 40, top: passTop, right: 200, bottom: passTop + 40, width: 160, height: 40, toJSON: () => ({}),
+    }))
+
+    vi.useFakeTimers()
+    // 1. Hold Answer at (117, 410) -> 409 refusal.
+    fireEvent.pointerDown(answerBtn, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 117, clientY: 410 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    fireEvent.pointerUp(answerBtn, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 117, clientY: 410 })
+    await settle()
+    expect(posts).toEqual([`/api/console/record-requests/${REQ_1_ID}/answer`])
+
+    // 2. Simulate 8-frame behavior:'smooth' scroll (16px/frame): Frame 1 moves Pass [504..544] (not overlapping
+    //    Answer [390..430] yet!), Frame 8 lands Pass at [392..432] directly under (117, 410)!
+    for (let frame = 1; frame <= 8; frame++) {
+      await act(async () => { await vi.advanceTimersByTimeAsync(16) })
+      passTop = 520 - frame * 16
+      fireEvent.scroll(window)
+    }
+    expect(passTop).toBe(392)
+
+    // Involuntary hold at (117, 410) after Frame 8 arrives MUST BE BLOCKED (0 /pass POSTs)!
+    fireEvent.pointerDown(passBtn, { button: 0, pointerId: 2, pointerType: 'touch', isPrimary: true, clientX: 117, clientY: 410 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS + 50) })
+    fireEvent.pointerUp(passBtn, { button: 0, pointerId: 2, pointerType: 'touch', isPrimary: true, clientX: 117, clientY: 410 })
+    fireEvent.click(passBtn, { clientX: 117, clientY: 410 })
+    expect(posts).toEqual([`/api/console/record-requests/${REQ_1_ID}/answer`])
+    expect(screen.queryByRole('group', { name: /Confirm: pass to the backup/ })).toBeNull()
+
+    // 3. Non-overlapping scroll-away (Pass sits at [200..240]) still clears siblingRefused dynamically on pointerdown -> commits!
+    passTop = 520
+    fireEvent.pointerDown(answerBtn, { button: 0, pointerId: 3, pointerType: 'touch', isPrimary: true, clientX: 117, clientY: 410 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    fireEvent.pointerUp(answerBtn, { button: 0, pointerId: 3, pointerType: 'touch', isPrimary: true, clientX: 117, clientY: 410 })
+    await settle()
+    passTop = 200
+    fireEvent.scroll(window)
+    fireEvent.pointerDown(passBtn, { button: 0, pointerId: 4, pointerType: 'touch', isPrimary: true, clientX: 117, clientY: 220 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    fireEvent.pointerUp(passBtn, { button: 0, pointerId: 4, pointerType: 'touch', isPrimary: true, clientX: 117, clientY: 220 })
+    await settle()
+    expect(posts[posts.length - 1]).toBe(`/api/console/record-requests/${REQ_1_ID}/pass`)
+  })
 })

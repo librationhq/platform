@@ -713,17 +713,6 @@ function HoldToSign(
       if (timer.current !== null && hasActivePointerHoldLostContact()) {
         cancelHold(true)
       }
-      const displaced = siblingRefusedRef.current
-      if (!displaced) return
-      const ownRect = readRectBox(control.current)
-      if (ownRect === null) return
-      const overlapsRect = displaced.rect !== null
-        && rectsOverlap(ownRect, displaced.rect, TOUCH_FUZZ_PX)
-      const overlapsPoint = displaced.point !== null
-        && isPointInRect(displaced.point, ownRect, SAME_POINT_RADIUS_PX)
-      if (!overlapsRect && !overlapsPoint) {
-        onClearSiblingRefusedRef.current?.()
-      }
     }
     const clearWindowInterruption = () => {
       confirmPointerDownInProgressRef.current = false
