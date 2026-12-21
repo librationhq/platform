@@ -428,19 +428,35 @@ def _defer_sigint():
     def _capture(signum, frame):
         deferred.append((signum, frame))
 
-    for sig in to_capture:
-        signal.signal(sig, _capture)
+    def _restore_handlers(sigs):
+        if not sigs:
+            return
+        sig, *rest = sigs
+        try:
+            signal.signal(sig, previous[sig])
+        finally:
+            _restore_handlers(rest)
+
+    installed = []
     to_unblock = set()
-    if to_block and hasattr(signal, 'pthread_sigmask'):
-        prev_mask = signal.pthread_sigmask(signal.SIG_BLOCK, to_block)
-        to_unblock = to_block - prev_mask
+    try:
+        for sig in to_capture:
+            signal.signal(sig, _capture)
+            installed.append(sig)
+        if to_block and hasattr(signal, 'pthread_sigmask'):
+            prev_mask = signal.pthread_sigmask(signal.SIG_BLOCK, to_block)
+            to_unblock = to_block - prev_mask
+    except BaseException:
+        _restore_handlers(list(reversed(installed)))
+        raise
     try:
         yield
     finally:
-        for sig in to_capture:
-            signal.signal(sig, previous[sig])
-        if to_unblock:
-            signal.pthread_sigmask(signal.SIG_UNBLOCK, to_unblock)
+        try:
+            if to_unblock:
+                signal.pthread_sigmask(signal.SIG_UNBLOCK, to_unblock)
+        finally:
+            _restore_handlers(list(reversed(installed)))
         if deferred:
             signum, frame = deferred[-1]
             previous[signum](signum, frame)

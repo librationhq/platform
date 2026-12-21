@@ -55,6 +55,7 @@ import pathlib
 import signal
 import subprocess
 import sys
+import threading
 import time
 import unittest
 from unittest import mock
@@ -337,6 +338,13 @@ class StoppedBeatAlarmEndToEnd(StoppedBeatAlarmEndToEndFixture, unittest.TestCas
 
 
 
+def _send_sigint_to_current_thread():
+    if hasattr(signal, "pthread_kill"):
+        signal.pthread_kill(threading.get_ident(), signal.SIGINT)
+    else:
+        os.kill(os.getpid(), signal.SIGINT)
+
+
 class BeatWatchJournalInterrupt(unittest.TestCase):
     """SIGINT arriving during Journal.append() must finish the atomic SQLite
     commit, deliver KeyboardInterrupt without calling end_mark(), and leave the
@@ -388,11 +396,16 @@ class BeatWatchJournalInterrupt(unittest.TestCase):
                     def execute(self, sql, *args):
                         result = real_conn.execute(sql, *args)
                         if sql.startswith(trigger_sql):
-                            os.kill(os.getpid(), signal.SIGINT)
+                            _send_sigint_to_current_thread()
                         return result
 
                 journal.conn = InterruptingConn()
                 before_handler = signal.getsignal(signal.SIGINT)
+                before_mask = (
+                    signal.pthread_sigmask(signal.SIG_BLOCK, set())
+                    if hasattr(signal, "pthread_sigmask")
+                    else None
+                )
                 try:
                     with self.assertRaises(KeyboardInterrupt):
                         journal.append([("run_start", {"run_id": f"run-{trigger_sql}", "config": cfg.snapshot()})])
@@ -400,6 +413,8 @@ class BeatWatchJournalInterrupt(unittest.TestCase):
                     real_conn.close()
 
                 self.assertIs(signal.getsignal(signal.SIGINT), before_handler)
+                if before_mask is not None:
+                    self.assertEqual(signal.pthread_sigmask(signal.SIG_BLOCK, set()), before_mask)
                 self.assertFalse((pathlib.Path(td) / "journal.sqlite-journal").exists())
 
                 ro = bw.Journal(cfg, readonly=True)
@@ -465,7 +480,7 @@ class BeatWatchJournalInterrupt(unittest.TestCase):
                         res = real_conn.execute(sql, *args)
                         if not fired and sql == "COMMIT":
                             fired = True
-                            os.kill(os.getpid(), signal.SIGINT)
+                            _send_sigint_to_current_thread()
                         return res
 
                 self_j.conn = OneShotCommitInterrupt()
@@ -474,11 +489,19 @@ class BeatWatchJournalInterrupt(unittest.TestCase):
                 finally:
                     self_j.conn = real_conn
 
+            before_mask = (
+                signal.pthread_sigmask(signal.SIG_BLOCK, set())
+                if hasattr(signal, "pthread_sigmask")
+                else None
+            )
             with (mock.patch.object(bw.Journal, "append", interrupting_append),
                   mock.patch.object(bw, "end_mark") as mock_end_mark):
                 with self.assertRaises(KeyboardInterrupt):
                     bw.run(cfg, samples=1, dsn=UNAVAILABLE_LOCAL_DSN)
                 mock_end_mark.assert_not_called()
+
+            if before_mask is not None:
+                self.assertEqual(signal.pthread_sigmask(signal.SIG_BLOCK, set()), before_mask)
 
             self.assertFalse((pathlib.Path(td) / "journal.sqlite-journal").exists())
             import io
