@@ -146,6 +146,12 @@ class _PgCarrierStore:
         self.fail_receipt_write: BaseException | None = None
         self.fail_lock_wait: BaseException | None = None
         self.fail_policy_read: BaseException | None = None
+        self.fail_provider_health: BaseException | None = None
+        self.provider_health_open: bool = False
+        self.active_conns: int = 0
+        self.max_concurrent_conns: int = 0
+        self.total_conns_opened: int = 0
+        self._conn_mu = threading.Lock()
 
     def advisory_lock(self, key: str) -> threading.Lock:
         with self._lock_table_mu:
@@ -172,7 +178,16 @@ class _PgCarrierStore:
             self.reports = state["reports"]
 
     def open_conn(self) -> "_PgCarrierConn":
+        with self._conn_mu:
+            self.active_conns += 1
+            self.total_conns_opened += 1
+            if self.active_conns > self.max_concurrent_conns:
+                self.max_concurrent_conns = self.active_conns
         return _PgCarrierConn(self)
+
+    def _on_conn_close(self) -> None:
+        with self._conn_mu:
+            self.active_conns = max(0, self.active_conns - 1)
 
 
 class _PgCarrierConn:
@@ -199,7 +214,9 @@ class _PgCarrierConn:
 
     def close(self):
         self._release_locks()
-        self.closed = True
+        if not self.closed:
+            self.closed = True
+            self.store._on_conn_close()
 
     def _release_locks(self):
         while self._held_locks:
@@ -355,7 +372,18 @@ class _PgCarrierCursor:
                 )]
             return
 
-        if norm.startswith("INSERT INTO intake_meta.carrier_message_receipts"):
+        if "FROM spine.provider_health" in norm:
+            if store.fail_provider_health is not None:
+                raise store.fail_provider_health
+            self._rows = [(store.provider_health_open,)]
+            return
+
+        if "FROM spine.ai_model_routing" in norm:
+            if store.fail_provider_health is not None:
+                raise store.fail_provider_health
+            return
+
+        if "INSERT INTO intake_meta.carrier_message_receipts" in norm:
             if store.fail_receipt_write is not None:
                 raise store.fail_receipt_write
             (
@@ -978,20 +1006,36 @@ class CarrierMessageIdempotencyWebhookTest(unittest.TestCase):
         }
         results: dict[str, object] = {}
 
-        def _worker(tag: str):
-            results[tag] = self._post_with_store(store, payload, submit_fn=submit_fn)
+        @contextmanager
+        def _open_conn():
+            conn = store.open_conn()
+            try:
+                yield conn
+            finally:
+                conn.close()
 
-        t1 = threading.Thread(target=_worker, args=("first",))
-        t2 = threading.Thread(target=_worker, args=("second",))
-        t1.start()
-        self.assertTrue(entered.wait(timeout=5.0), "first delivery never reached submit_report")
-        t2.start()
-        # Give thread 2 a moment to contend on the advisory lock while t1 holds it.
-        t2.join(timeout=0.15)
-        self.assertTrue(t2.is_alive(), "concurrent duplicate must wait on the delivery lock")
-        release.set()
-        t1.join(timeout=5.0)
-        t2.join(timeout=5.0)
+        def _worker(tag: str):
+            results[tag] = self.client.post("/webhooks/sms/inbound", json=payload)
+
+        with (
+            _clean_webhook_env(SPINE_TENANT_ID=TENANT_A),
+            mock.patch.object(api, "_conn", side_effect=_open_conn),
+            mock.patch.object(api, "submit_report", side_effect=submit_fn),
+            mock.patch.object(api, "_safety_line_elevated", return_value=False),
+            mock.patch("packages.spine.reply_thread.thread", return_value=[]),
+            mock.patch("packages.spine.reply_thread.provenance", return_value={}),
+        ):
+            t1 = threading.Thread(target=_worker, args=("first",))
+            t2 = threading.Thread(target=_worker, args=("second",))
+            t1.start()
+            self.assertTrue(entered.wait(timeout=5.0), "first delivery never reached submit_report")
+            t2.start()
+            # Give thread 2 a moment to contend on the advisory lock while t1 holds it.
+            t2.join(timeout=0.15)
+            self.assertTrue(t2.is_alive(), "concurrent duplicate must wait on the delivery lock")
+            release.set()
+            t1.join(timeout=5.0)
+            t2.join(timeout=5.0)
         self.assertFalse(t1.is_alive())
         self.assertFalse(t2.is_alive())
 
@@ -1025,19 +1069,35 @@ class CarrierMessageIdempotencyWebhookTest(unittest.TestCase):
         }
         results: dict[str, object] = {}
 
-        def _worker(tag: str):
-            results[tag] = self._post_with_store(store, payload, submit_fn=submit_fn)
+        @contextmanager
+        def _open_conn():
+            conn = store.open_conn()
+            try:
+                yield conn
+            finally:
+                conn.close()
 
-        t1 = threading.Thread(target=_worker, args=("first",))
-        t2 = threading.Thread(target=_worker, args=("second",))
-        t1.start()
-        self.assertTrue(entered.wait(timeout=5.0))
-        t2.start()
-        t2.join(timeout=0.15)
-        self.assertTrue(t2.is_alive())
-        release.set()
-        t1.join(timeout=5.0)
-        t2.join(timeout=5.0)
+        def _worker(tag: str):
+            results[tag] = self.client.post("/webhooks/sms/inbound", json=payload)
+
+        with (
+            _clean_webhook_env(SPINE_TENANT_ID=TENANT_A),
+            mock.patch.object(api, "_conn", side_effect=_open_conn),
+            mock.patch.object(api, "submit_report", side_effect=submit_fn),
+            mock.patch.object(api, "_safety_line_elevated", return_value=False),
+            mock.patch("packages.spine.reply_thread.thread", return_value=[]),
+            mock.patch("packages.spine.reply_thread.provenance", return_value={}),
+        ):
+            t1 = threading.Thread(target=_worker, args=("first",))
+            t2 = threading.Thread(target=_worker, args=("second",))
+            t1.start()
+            self.assertTrue(entered.wait(timeout=5.0))
+            t2.start()
+            t2.join(timeout=0.15)
+            self.assertTrue(t2.is_alive())
+            release.set()
+            t1.join(timeout=5.0)
+            t2.join(timeout=5.0)
 
         self.assertEqual(results["first"].status_code, 500)
         self.assertEqual(results["second"].status_code, 200, results["second"].text)
@@ -1217,6 +1277,240 @@ class CarrierMessageIdempotencyWebhookTest(unittest.TestCase):
             self.assertEqual(r_signed_bad.status_code, 400, r_signed_bad.text)
             opened.assert_not_called()
 
+    def test_p1_3_zero_nested_db_connections_for_safety_line_elevated_in_sms_intake(self):
+        """P1-3 (#3287): `_sms_intake_on_conn` must borrow its already-open
+        connection for `_safety_line_elevated()` so `max_concurrent_conns == 1`
+        on both id-bearing and id-less SMS paths, and a breaker-read error
+        rolls back only its savepoint while failing toward open (`True`)."""
+        for label, payload in (
+            (
+                "id_bearing",
+                {
+                    "from_number": PHONE_1,
+                    "body": "West door card reader blinked red.",
+                    "carrier_message_id": "SM-p13-id",
+                },
+            ),
+            (
+                "id_less",
+                {
+                    "from_number": PHONE_1,
+                    "body": "East door latch sticks slightly.",
+                },
+            ),
+        ):
+            with self.subTest(path=label):
+                store = _PgCarrierStore()
+                submit_fn, calls = _fake_submit_report_factory(store)
+
+                @contextmanager
+                def _open_conn():
+                    conn = store.open_conn()
+                    try:
+                        yield conn
+                    finally:
+                        conn.close()
+
+                with (
+                    _clean_webhook_env(SPINE_TENANT_ID=TENANT_A),
+                    mock.patch.object(api, "_conn", side_effect=_open_conn),
+                    mock.patch.object(api, "submit_report", side_effect=submit_fn),
+                    mock.patch("packages.spine.reply_thread.thread", return_value=[]),
+                    mock.patch("packages.spine.reply_thread.provenance", return_value={}),
+                ):
+                    r = self.client.post("/webhooks/sms/inbound", json=payload)
+                self.assertEqual(r.status_code, 200, r.text)
+                self.assertEqual(len(calls), 1)
+                self.assertEqual(
+                    store.max_concurrent_conns,
+                    1,
+                    f"{label}: _safety_line_elevated() opened a nested DB connection "
+                    f"(max_concurrent_conns={store.max_concurrent_conns})",
+                )
+                self.assertEqual(store.total_conns_opened, 1)
+                self.assertNotIn("do not wait for this channel", r.json()["reply"])
+
+        # Open breaker on borrowed conn elevates the 911 line with 1 connection.
+        store_open = _PgCarrierStore()
+        store_open.provider_health_open = True
+        submit_open, calls_open = _fake_submit_report_factory(store_open)
+
+        @contextmanager
+        def _open_breaker_conn():
+            conn = store_open.open_conn()
+            try:
+                yield conn
+            finally:
+                conn.close()
+
+        with (
+            _clean_webhook_env(SPINE_TENANT_ID=TENANT_A),
+            mock.patch.object(api, "_conn", side_effect=_open_breaker_conn),
+            mock.patch.object(api, "submit_report", side_effect=submit_open),
+            mock.patch("packages.spine.reply_thread.thread", return_value=[]),
+            mock.patch("packages.spine.reply_thread.provenance", return_value={}),
+        ):
+            r_open = self.client.post(
+                "/webhooks/sms/inbound",
+                json={
+                    "from_number": PHONE_2,
+                    "body": "East gate latch is loose.",
+                    "carrier_message_id": "SM-p13-open",
+                },
+            )
+        self.assertEqual(r_open.status_code, 200, r_open.text)
+        self.assertEqual(store_open.max_concurrent_conns, 1)
+        self.assertEqual(store_open.total_conns_opened, 1)
+        self.assertEqual(len(calls_open), 1)
+        self.assertIn(api.SMS_EMERGENCY_REDIRECT, r_open.json()["reply"])
+        self.assertFalse(r_open.json()["emergency_redirect"])
+
+        # Breaker-read failure on borrowed conn rolls back ONLY its savepoint,
+        # fails toward open (elevated 911 lead), and still commits report + receipt!
+        store_err = _PgCarrierStore()
+        store_err.fail_provider_health = psycopg.errors.OperationalError(
+            "provider_health unreadable"
+        )
+        submit_err, calls_err = _fake_submit_report_factory(store_err)
+
+        @contextmanager
+        def _open_err_conn():
+            conn = store_err.open_conn()
+            try:
+                yield conn
+            finally:
+                conn.close()
+
+        with (
+            _clean_webhook_env(SPINE_TENANT_ID=TENANT_A),
+            mock.patch.object(api, "_conn", side_effect=_open_err_conn),
+            mock.patch.object(api, "submit_report", side_effect=submit_err),
+            mock.patch("packages.spine.reply_thread.thread", return_value=[]),
+            mock.patch("packages.spine.reply_thread.provenance", return_value={}),
+        ):
+            r_err = self.client.post(
+                "/webhooks/sms/inbound",
+                json={
+                    "from_number": PHONE_2,
+                    "body": "Side walkway lamp out.",
+                    "carrier_message_id": "SM-p13-err",
+                },
+            )
+        self.assertEqual(r_err.status_code, 200, r_err.text)
+        self.assertEqual(store_err.max_concurrent_conns, 1)
+        self.assertEqual(len(calls_err), 1)
+        self.assertEqual(len(store_err.reports), 1, "breaker failure must not roll back report")
+        self.assertIn((TENANT_A, "member_sms", "SM-p13-err"), store_err.receipts)
+        self.assertIn(api.SMS_EMERGENCY_REDIRECT, r_err.json()["reply"])
+
+    def test_p2_hardening_intrans_rowcount_reply_validation_and_inerror_dead_conn(self):
+        """P2-1..P2-4: INTRANS requirement on lookup, bool(cur.rowcount) return
+        on record, visible/storable reply validation, and INERROR/UNKNOWN dead
+        connection classification."""
+        from packages.spine.intake import carrier_idempotency as cid_mod
+
+        # P2-1: live-shaped IDLE/INERROR/UNKNOWN connection refused by lookup_recorded_outcome
+        class _FakeInfo:
+            def __init__(self, status):
+                self.transaction_status = status
+
+        for bad_status in (
+            psycopg.pq.TransactionStatus.IDLE,
+            psycopg.pq.TransactionStatus.INERROR,
+            psycopg.pq.TransactionStatus.UNKNOWN,
+        ):
+            with self.subTest(p2_1_status=bad_status.name):
+                store = _PgCarrierStore()
+                conn = store.open_conn()
+                conn.info = _FakeInfo(bad_status)
+                conn.session_tenant = TENANT_A
+                with self.assertRaises(RuntimeError):
+                    cid_mod.lookup_recorded_outcome(
+                        conn,
+                        tenant_id=TENANT_A,
+                        channel="member_sms",
+                        carrier_message_id="SM-p21",
+                    )
+                conn.close()
+
+        # P2-2: record_delivery_outcome returns False when rowcount == 0 (unexpired conflict)
+        with self.subTest("p2_2_rowcount_false"):
+            store2 = _PgCarrierStore()
+            with store2.open_conn() as conn:
+                conn.session_tenant = TENANT_A
+                with conn.transaction():
+                    ok1 = cid_mod.record_delivery_outcome(
+                        conn,
+                        tenant_id=TENANT_A,
+                        channel="member_sms",
+                        carrier_message_id="SM-p22",
+                        outcome=cid_mod.RecordedOutcome(
+                            status_code=200,
+                            disposition="admitted",
+                            reply="Your report was received.\nSecond bilingual line.",
+                            emergency_redirect=False,
+                        ),
+                    )
+                    self.assertTrue(ok1)
+                    ok2 = cid_mod.record_delivery_outcome(
+                        conn,
+                        tenant_id=TENANT_A,
+                        channel="member_sms",
+                        carrier_message_id="SM-p22",
+                        outcome=cid_mod.RecordedOutcome(
+                            status_code=200,
+                            disposition="admitted",
+                            reply="Your report was received.",
+                            emergency_redirect=False,
+                        ),
+                    )
+                    self.assertFalse(ok2, "0-row ON CONFLICT skip must return False")
+
+        # P2-3: ZWSP-only, NUL, and lone surrogate reply_text rejected before SQL
+        store3 = _PgCarrierStore()
+        with store3.open_conn() as conn:
+            conn.session_tenant = TENANT_A
+            for bad_reply in ("\u200b", "\ufeff", "ok\x00nul", "ok\ud800sur"):
+                with self.subTest(bad_reply=repr(bad_reply)):
+                    with self.assertRaises(ValueError):
+                        cid_mod.record_delivery_outcome(
+                            conn,
+                            tenant_id=TENANT_A,
+                            channel="member_sms",
+                            carrier_message_id="SM-p23",
+                            outcome=cid_mod.RecordedOutcome(
+                                status_code=200,
+                                disposition="admitted",
+                                reply=bad_reply,
+                                emergency_redirect=False,
+                            ),
+                        )
+
+        # P2-4: INERROR / UNKNOWN transaction_status treated as dead connection (never swallowed)
+        for dead_status in (
+            psycopg.pq.TransactionStatus.INERROR,
+            psycopg.pq.TransactionStatus.UNKNOWN,
+        ):
+            with self.subTest(p2_4_status=dead_status.name):
+                store4 = _PgCarrierStore()
+                store4.fail_receipt_write = psycopg.errors.InternalError("poisoned tx")
+                with store4.open_conn() as conn:
+                    conn.session_tenant = TENANT_A
+                    conn.info = _FakeInfo(dead_status)
+                    with self.assertRaises(psycopg.errors.InternalError):
+                        cid_mod.record_delivery_outcome(
+                            conn,
+                            tenant_id=TENANT_A,
+                            channel="member_sms",
+                            carrier_message_id="SM-p24",
+                            outcome=cid_mod.RecordedOutcome(
+                                status_code=200,
+                                disposition="admitted",
+                                reply="Your report was received.",
+                                emergency_redirect=False,
+                            ),
+                        )
+
 
 class StepR4HonestyAndMarksTest(unittest.TestCase):
     """#812 step R4 delivery-reply honesty + lifted expectedFailure marks."""
@@ -1370,7 +1664,7 @@ class Migration0169OfflineContractTest(unittest.TestCase):
             ),
         )
 
-        # Guard function pinned search_path + two ENABLE ALWAYS triggers
+        # Guard function pinned search_path + REVOKE FROM PUBLIC (P1-2) + two ENABLE ALWAYS triggers
         self.assertRegex(
             sql,
             re.compile(
@@ -1380,6 +1674,17 @@ class Migration0169OfflineContractTest(unittest.TestCase):
                 re.I | re.S,
             ),
         )
+        self.assertIn(
+            "REVOKE ALL ON FUNCTION spine.guard_carrier_message_receipts() FROM PUBLIC;",
+            sql,
+        )
+        # P1-1 (#3617): live pg_catalog.clock_timestamp(), zero frozen now() in 0169 & module
+        self.assertIn("pg_catalog.clock_timestamp()", sql)
+        self.assertNotRegex(sql, re.compile(r"\bnow\s*\(", re.I))
+        mod_src = (REPO / "packages/spine/intake/carrier_idempotency.py").read_text(encoding="utf-8")
+        self.assertIn("pg_catalog.clock_timestamp()", mod_src)
+        self.assertIn("WITH clk AS (SELECT pg_catalog.clock_timestamp() AS ts)", mod_src)
+        self.assertNotIn("pg_catalog.now()", mod_src)
         self.assertEqual(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", sql, re.I)), 2)
         self.assertEqual(len(re.findall(r"ENABLE\s+ROW\s+LEVEL\s+SECURITY", sql, re.I)), 1)
         self.assertIn("INSERT INTO spine.schema_migrations", sql)

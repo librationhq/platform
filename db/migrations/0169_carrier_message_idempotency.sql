@@ -17,17 +17,18 @@
 --       SET search_path = pg_catalog, pg_temp):
 --         - TRUNCATE is refused unconditionally.
 --         - Non-superuser DELETE is refused while a receipt is active
---           (OLD.expires_at > now()); expired receipts (OLD.expires_at <= now())
---           may be swept by spine_app, and superuser cleanup is permitted
---           (matching db/field_purposes.toml retention_basis =
---           ephemeral_operational).
+--           (OLD.expires_at > clock_timestamp()); expired receipts
+--           (OLD.expires_at <= clock_timestamp()) may be swept by spine_app,
+--           and superuser cleanup is permitted (matching db/field_purposes.toml
+--           retention_basis = ephemeral_operational).
 --         - INSERT / UPDATE enforce visible trimmed carrier_message_id,
 --           bounded non-blank reply_text, finite in-range clocks, and
 --           expires_at strictly after received_at up to the 10-year
 --           retention_policies ceiling (315360000 seconds).
 --         - UPDATE freezes (tenant_id, channel, carrier_message_id), refuses
---           non-superuser mutation while active (OLD.expires_at > now()), and
---           permits lawful replacement once expired (OLD.expires_at <= now()).
+--           non-superuser mutation while active (OLD.expires_at >
+--           clock_timestamp()), and permits lawful replacement once expired
+--           (OLD.expires_at <= clock_timestamp()).
 
 BEGIN;
 
@@ -40,7 +41,7 @@ CREATE TABLE intake_meta.carrier_message_receipts (
     disposition        text NOT NULL,
     reply_text         text NOT NULL,
     emergency_redirect boolean NOT NULL DEFAULT false,
-    received_at        timestamptz NOT NULL DEFAULT now(),
+    received_at        timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
     expires_at         timestamptz NOT NULL,
     policy_ref         text,
     PRIMARY KEY (tenant_id, channel, carrier_message_id),
@@ -90,6 +91,7 @@ SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE
     is_super boolean;
+    now_ts   timestamptz := pg_catalog.clock_timestamp();
 BEGIN
     IF TG_OP = 'TRUNCATE' THEN
         RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
@@ -104,7 +106,7 @@ BEGIN
     );
 
     IF TG_OP = 'DELETE' THEN
-        IF NOT is_super AND OLD.expires_at > pg_catalog.now() THEN
+        IF NOT is_super AND OLD.expires_at > now_ts THEN
             RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
                 MESSAGE = TG_NAME || ': active intake_meta.carrier_message_receipts rows cannot be deleted before expiry (issue #486)';
         END IF;
@@ -141,13 +143,13 @@ BEGIN
         RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
             MESSAGE = TG_NAME || ': expires_at exceeds maximum retention window bound';
     END IF;
-    IF NEW.received_at > pg_catalog.now() + pg_catalog.make_interval(mins => 5) THEN
+    IF NEW.received_at > now_ts + pg_catalog.make_interval(mins => 5) THEN
         RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
             MESSAGE = TG_NAME || ': received_at may not be far in the future';
     END IF;
 
     IF TG_OP = 'INSERT' THEN
-        IF NOT is_super AND NEW.expires_at <= pg_catalog.now() THEN
+        IF NOT is_super AND NEW.expires_at <= now_ts THEN
             RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
                 MESSAGE = TG_NAME || ': non-superuser roles may not insert pre-expired carrier_message_receipts rows';
         END IF;
@@ -160,7 +162,7 @@ BEGIN
         RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
             MESSAGE = TG_NAME || ': carrier_message_receipts identity columns are immutable';
     END IF;
-    IF OLD.expires_at > pg_catalog.now() THEN
+    IF OLD.expires_at > now_ts THEN
         IF NOT is_super THEN
             RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
                 MESSAGE = TG_NAME || ': an active carrier_message_receipts row is immutable before expiry';
@@ -171,12 +173,14 @@ BEGIN
         RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
             MESSAGE = TG_NAME || ': replacing an expired carrier_message_receipts row requires received_at >= prior expires_at';
     END IF;
-    IF NOT is_super AND NEW.expires_at <= pg_catalog.now() THEN
+    IF NOT is_super AND NEW.expires_at <= now_ts THEN
         RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
-            MESSAGE = TG_NAME || ': replacing an expired carrier_message_receipts row requires expires_at > now()';
+            MESSAGE = TG_NAME || ': replacing an expired carrier_message_receipts row requires expires_at > clock_timestamp()';
     END IF;
     RETURN NEW;
 END $$;
+
+REVOKE ALL ON FUNCTION spine.guard_carrier_message_receipts() FROM PUBLIC;
 
 CREATE TRIGGER carrier_message_receipts_guard
     BEFORE INSERT OR UPDATE OR DELETE ON intake_meta.carrier_message_receipts

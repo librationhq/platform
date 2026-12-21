@@ -13,6 +13,7 @@
 # then the API accepts a SELF-ASSERTED reporter_ref and records the tier
 # it can actually witness — `unverified` — because §5.0's "a tier is
 # provenance, never a verdict" requires that provenance to be TRUE.
+import contextvars
 import html
 import json
 import logging
@@ -20,7 +21,7 @@ import os
 import pathlib
 import re
 import uuid
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import datetime, timezone
 from http import HTTPStatus
 from pathlib import Path
@@ -87,6 +88,9 @@ _TX_ACTIVE = psycopg.pq.TransactionStatus.ACTIVE
 _TX_INTRANS = psycopg.pq.TransactionStatus.INTRANS
 _TX_INERROR = psycopg.pq.TransactionStatus.INERROR
 _TX_UNKNOWN = psycopg.pq.TransactionStatus.UNKNOWN
+_BORROWED_HEALTH_CONN: contextvars.ContextVar[object | None] = (
+    contextvars.ContextVar("_api_borrowed_health_conn", default=None)
+)
 
 app = FastAPI(title="Libration spine", version="0.1.0")
 
@@ -774,7 +778,13 @@ def _safety_line_elevated() -> bool:
         # the ROUTED provider, the same key `worker.durable_health` writes
         # under. Both the route read and the breaker read share ONE connection
         # (issue #3287: zero nested `psycopg.connect` while holding conn #1).
-        with _conn() as conn:
+        # When an enclosing handler (e.g. `_sms_intake_on_conn`) borrows its
+        # already-open connection via `_BORROWED_HEALTH_CONN`, reuse that
+        # connection inside its own savepoint so no secondary connection opens
+        # while holding transaction or advisory locks.
+        borrowed = _BORROWED_HEALTH_CONN.get()
+        cm = nullcontext(borrowed) if borrowed is not None else _conn()
+        with cm as conn:
             @contextmanager
             def _borrow_conn():
                 yield conn
@@ -2139,7 +2149,11 @@ def _sms_intake_on_conn(
         return SmsInboundOut(reply=SMS_HELP_REPLY, disposition=disposition,
                              emergency_redirect=engages(body.body,
                                                         SMS_CHANNEL))
-    elevated = _safety_line_elevated()
+    token = _BORROWED_HEALTH_CONN.set(conn)
+    try:
+        elevated = _safety_line_elevated()
+    finally:
+        _BORROWED_HEALTH_CONN.reset(token)
     received = ("Your report was received."
                 if disposition == "admitted" else
                 "Your report was received and is queued — not yet "

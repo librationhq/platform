@@ -24,8 +24,8 @@ Laws enforced here:
     `retention_seconds` and `policy_ref` govern `expires_at`. When no
     schedule has been established yet, a bounded provisional default window
     (`DEFAULT_RETENTION_SECONDS = 86_400`, 24 hours) applies with
-    `policy_ref = None`. Once `expires_at <= now()`, the receipt no longer
-    suppresses a fresh delivery and may be overwritten or swept by
+    `policy_ref = None`. Once `expires_at <= clock_timestamp()`, the receipt no
+    longer suppresses a fresh delivery and may be overwritten or swept by
     `sweep_expired_carrier_receipts`.
   * **DD-050 (savepoint resilience):** replay record lookup and write each
     run inside their own savepoint (`with conn.transaction():`). Any failure
@@ -38,10 +38,24 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import logging
+import re
 
 import psycopg
 
+try:
+    from psycopg.pq import TransactionStatus as _PgTransactionStatus
+    _PG_TX_INTRANS = _PgTransactionStatus.INTRANS
+    _PG_TX_DEAD = frozenset((
+        _PgTransactionStatus.INERROR,
+        _PgTransactionStatus.UNKNOWN,
+    ))
+except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
+    _PgTransactionStatus = None
+    _PG_TX_INTRANS = None
+    _PG_TX_DEAD = frozenset()
+
 from packages.spine.reasons import (
+    has_visible_character,
     require_canonical_uuid,
     require_visible_single_line,
 )
@@ -55,6 +69,7 @@ ALLOWED_DISPOSITIONS = frozenset({"admitted", "queued", "consent", "help"})
 
 MAX_CARRIER_MESSAGE_ID_LEN = 256
 MAX_REPLY_TEXT_LEN = 4096
+_UNSTORABLE_REPLY_RE = re.compile(r"[\x00\ud800-\udfff]")
 
 #: Whole-second bounds aligned with `spine.retention_policies` (0156).
 MIN_RETENTION_SECONDS = 60
@@ -121,9 +136,10 @@ def _validate_outcome(outcome: RecordedOutcome) -> RecordedOutcome:
         type(outcome.reply) is not str
         or len(outcome.reply) < 1
         or len(outcome.reply) > MAX_REPLY_TEXT_LEN
-        or not outcome.reply.strip()
+        or _UNSTORABLE_REPLY_RE.search(outcome.reply) is not None
+        or not has_visible_character(outcome.reply)
     ):
-        raise ValueError("recorded reply must be bounded non-blank text")
+        raise ValueError("recorded reply must be bounded visible storable text")
     if type(outcome.emergency_redirect) is not bool:
         raise ValueError("emergency_redirect must be bool")
     return outcome
@@ -133,9 +149,35 @@ def _lock_key(tenant_id: str, channel: str, carrier_message_id: str) -> str:
     return f"carrier_idempotency:{tenant_id}:{channel}:{carrier_message_id}"
 
 
+def _require_open_transaction(conn, *, action: str) -> None:
+    """Require a live connection inside an active transaction (`INTRANS`) so
+    `pg_advisory_xact_lock` stays held until the caller commits side effects
+    and the replay receipt together. Minimal offline stubs lacking `conn.info`
+    are tolerated, matching `consent_commands._assert_cursor_ready`."""
+    if conn is None:
+        raise RuntimeError(f"{action} refused: database connection is None")
+    if getattr(conn, "closed", False) is True:
+        raise RuntimeError(f"{action} refused: database connection is closed")
+    if getattr(conn, "broken", False) is True:
+        raise RuntimeError(f"{action} refused: database connection is broken")
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None) if info is not None else None
+    if _PgTransactionStatus is not None and isinstance(tx_status, _PgTransactionStatus):
+        if tx_status is not _PG_TX_INTRANS:
+            raise RuntimeError(
+                f"{action} refused: connection transaction_status is "
+                f"{tx_status!r} (expected INTRANS)"
+            )
+
+
 def _is_dead_connection(conn, exc: BaseException) -> bool:
     if getattr(conn, "closed", False) is True or getattr(conn, "broken", False) is True:
         return True
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None) if info is not None else None
+    if _PgTransactionStatus is not None and isinstance(tx_status, _PgTransactionStatus):
+        if tx_status in _PG_TX_DEAD:
+            return True
     return isinstance(exc, (psycopg.InterfaceError, OSError, MemoryError))
 
 
@@ -210,6 +252,7 @@ def lookup_recorded_outcome(
     tid = require_canonical_uuid(tenant_id, field="tenant_id")
     ch = _validate_channel(channel)
     cid = validate_carrier_message_id(carrier_message_id)
+    _require_open_transaction(conn, action="lookup_recorded_outcome")
 
     # Acquire transaction-scoped per-delivery advisory lock first. A wait
     # failure (DeadlockDetected / LockNotAvailable / QueryCanceled) is NOT
@@ -232,7 +275,7 @@ def lookup_recorded_outcome(
                     "FROM intake_meta.carrier_message_receipts "
                     "WHERE tenant_id = %s AND channel = %s "
                     "AND carrier_message_id = %s "
-                    "AND expires_at > pg_catalog.now()",
+                    "AND expires_at > pg_catalog.clock_timestamp()",
                     (tid, ch, cid),
                 )
                 row = cur.fetchone()
@@ -287,16 +330,17 @@ def record_delivery_outcome(
             with conn.cursor() as cur:
                 assert_session_tenant(cur, tid)
                 cur.execute(
+                    "WITH clk AS (SELECT pg_catalog.clock_timestamp() AS ts) "
                     "INSERT INTO intake_meta.carrier_message_receipts ("
                     "tenant_id, channel, carrier_message_id, status_code, "
                     "disposition, reply_text, emergency_redirect, "
                     "received_at, expires_at, policy_ref"
-                    ") VALUES ("
+                    ") SELECT "
                     "%s, %s, %s, %s, %s, %s, %s, "
-                    "pg_catalog.now(), "
-                    "pg_catalog.now() + pg_catalog.make_interval(secs => %s), "
-                    "%s"
-                    ") "
+                    "clk.ts, "
+                    "clk.ts + pg_catalog.make_interval(secs => %s), "
+                    "%s "
+                    "FROM clk "
                     "ON CONFLICT (tenant_id, channel, carrier_message_id) "
                     "DO UPDATE SET "
                     "status_code = EXCLUDED.status_code, "
@@ -307,7 +351,7 @@ def record_delivery_outcome(
                     "expires_at = EXCLUDED.expires_at, "
                     "policy_ref = EXCLUDED.policy_ref "
                     "WHERE intake_meta.carrier_message_receipts.tenant_id = %s "
-                    "AND intake_meta.carrier_message_receipts.expires_at <= pg_catalog.now()",
+                    "AND intake_meta.carrier_message_receipts.expires_at <= EXCLUDED.received_at",
                     (
                         tid,
                         ch,
@@ -321,7 +365,8 @@ def record_delivery_outcome(
                         tid,
                     ),
                 )
-        return True
+                recorded = bool(cur.rowcount)
+        return recorded
     except psycopg.Error as exc:
         if _is_dead_connection(conn, exc) or _is_concurrent_wait_error(exc):
             raise
@@ -342,7 +387,7 @@ def sweep_expired_carrier_receipts(conn, *, tenant_id: str) -> int:
             assert_session_tenant(cur, tid)
             cur.execute(
                 "DELETE FROM intake_meta.carrier_message_receipts "
-                "WHERE tenant_id = %s AND expires_at <= pg_catalog.now()",
+                "WHERE tenant_id = %s AND expires_at <= pg_catalog.clock_timestamp()",
                 (tid,),
             )
             return cur.rowcount
