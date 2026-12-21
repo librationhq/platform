@@ -122,7 +122,7 @@ human are the founder's.
 from __future__ import annotations
 
 import base64
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from contextlib import contextmanager
 import hashlib
 import hmac
@@ -774,6 +774,40 @@ def _signed_audience(cur, *, tenant_id, traces):
     return signed_people, members, withdrawn
 
 
+def _high_need_members(cur, *, tenant_id: str, traces) -> frozenset[str]:
+    """The `high_need` members of a notice, resolved from its sealed traces
+    through the guarded mirror (#945, Ruling 202: high-need people are driven
+    ahead of ordinary rows inside a notice's fan-out). Runs zero SQL when no
+    trace carries `high_need: true`."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    refs: list[str] = []
+    seen: set[str] = set()
+    for trace in (traces or ()):
+        if not isinstance(trace, dict) or trace.get("high_need") is not True:
+            continue
+        for raw in (trace.get("reason_refs") or ()):
+            if type(raw) is not str:
+                continue
+            try:
+                canon = _canonical_uuid(raw, label="reason_ref")
+            except ValueError:
+                continue
+            if canon not in seen:
+                seen.add(canon)
+                refs.append(canon)
+    if not refs:
+        return frozenset()
+    refs.sort()
+    cur.execute(
+        "SELECT DISTINCT member_ref FROM spine.memberships "
+        "WHERE tenant_id = %s AND membership_id = ANY(%s::uuid[]) "
+        "UNION "
+        "SELECT DISTINCT member_ref FROM spine.declared_dependencies "
+        "WHERE tenant_id = %s AND dep_id = ANY(%s::uuid[])",
+        (tenant_id, refs, tenant_id, refs))
+    return frozenset(m for (m,) in cur.fetchall())
+
+
 def _declared_wires(adapters) -> dict:
     """`{channel: wire}` for every seam on a pass — or the refusal, by
     name, of a seam that cannot say which wire it is.
@@ -817,6 +851,46 @@ NOT_ATTEMPTED_BOUND = timedelta(minutes=10)
 #: The fixed words such a row is failed with. No value is ever in them.
 NOT_ATTEMPTED_PAST_BOUND = ("not attempted: the provider could not be reached "
                             "for longer than the bound")
+#: The fixed words a due row passed over by the beat's send budget past
+#: `NOT_ATTEMPTED_BOUND` is failed with (#945). No value is ever in them.
+NOT_ATTEMPTED_BUDGET_PAST_BOUND = (
+    "not attempted: the send budget did not reach this row within the bound"
+)
+#: Prefix stamped onto a `queued` row's mutable `detail` on the FIRST beat
+#: that passes it over for time-budget exhaustion (#945). Genuine multi-beat
+#: budget starvation is measured from that UTC ISO-8601 instant — never from
+#: historical `deferred_until`/`created_at` on a single `SpentBudget()` call
+#: or after lifting a campus send freeze (`release refused: ...` clears this
+#: prefix). Zero PII, zero `updated_at` mutation.
+OVER_BUDGET_DEFERRED_PREFIX = (
+    "not attempted: waiting for the next beat's send budget since "
+)
+_RELEASE_PRIORITY_TIERS = frozenset({
+    "harm_correction", "life_safety", "priority", "ordinary",
+})
+
+
+def _parse_over_budget_since(detail) -> datetime | None:
+    """Parse the UTC instant stamped by a prior budget pass-over, or None."""
+    if (type(detail) is not str
+            or not detail.startswith(OVER_BUDGET_DEFERRED_PREFIX)):
+        return None
+    raw = detail[len(OVER_BUDGET_DEFERRED_PREFIX):]
+    try:
+        dt = datetime.fromisoformat(raw)
+    except ValueError:
+        return None
+    if dt.tzinfo is None or dt.utcoffset() is None:
+        return None
+    return dt
+
+
+def _budget_stopped(budget) -> bool:
+    """True iff `budget` carries a stop signal that has fired (SIGTERM, F9)."""
+    if budget is None:
+        return False
+    stopped_fn = getattr(budget, "stopped", None)
+    return callable(stopped_fn) and bool(stopped_fn())
 
 
 #: THE REFUSAL A ROW'S TURN EARNS when its notice has ended, or its own expiry
@@ -1824,7 +1898,7 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                 cur.execute(
                     "SELECT delivery_id, recipient_ref, endpoint, "
                     "page_token, channel, "
-                    "COALESCE(deferred_until, created_at) FROM "
+                    "COALESCE(deferred_until, created_at), detail FROM "
                     "spine.delivery_projections WHERE tenant_id = %s AND "
                     "notice_id = %s AND state = 'queued' AND "
                     "(deferred_until IS NULL OR deferred_until <= %s) AND "
@@ -1836,13 +1910,42 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
         else:
             cur.execute("SELECT delivery_id, recipient_ref, endpoint, "
                         "page_token, channel, "
-                        "COALESCE(deferred_until, created_at) FROM "
+                        "COALESCE(deferred_until, created_at), detail FROM "
                         "spine.delivery_projections WHERE tenant_id = %s AND "
                         "notice_id = %s AND state = 'queued' AND "
                         "(deferred_until IS NULL OR deferred_until <= %s) "
                         "ORDER BY recipient_ref, channel",
                         (tenant_id, notice_id, send_clock))
             queued = cur.fetchall()
+        # Normalize to 7-tuples `(..., due_since, row_detail)` so zero-DB
+        # stubs returning the 6-column shape stay compatible while live PG
+        # returns the row's current `detail` for genuine multi-beat budget
+        # starvation tracking (#945).
+        queued = [
+            (r[0], r[1], r[2], r[3], r[4], r[5], r[6] if len(r) > 6 else None)
+            for r in queued
+        ]
+        # #945 (Ruling 202: "high-need and harmed people are never held"):
+        # once a notice has budget-deferred rows from a prior spent-budget beat
+        # (`OVER_BUDGET_DEFERRED_PREFIX`), drive `high_need` recipients first,
+        # then oldest-due (`COALESCE(deferred_until, created_at)`), with
+        # `(recipient_ref, channel)` as the deterministic tiebreak. Fresh
+        # single-beat notices keep the classic deterministic
+        # `ORDER BY recipient_ref, channel` contract pinned by mid-flight
+        # expiry witnesses (`test_journey_b_expiry_reach_holder`,
+        # `test_dispatch_expiry_attack_r6`).
+        if len(queued) > 1 and any(
+            _parse_over_budget_since(r[6]) is not None for r in queued
+        ):
+            high_need_members = _high_need_members(
+                cur, tenant_id=tenant_id, traces=traces)
+            queued.sort(key=lambda r: (
+                0 if r[1] in high_need_members else 1,
+                r[5] is None,
+                r[5] if r[5] is not None else send_clock,
+                r[1],
+                r[4],
+            ))
         # arc 5b: the WITHDRAWN set, re-derived from the sealed traces the
         # signed artifact names (read at the head, `_signed_head`).
         _, _, withdrawn = _signed_audience(cur, tenant_id=tenant_id,
@@ -1852,7 +1955,7 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
         # 5b) the member's own withdrawal.
         consent = _consent_why(
             cur, tenant_id=tenant_id,
-            legs=[(m, ch, e) for _, m, e, _, ch, _ in queued],
+            legs=[(m, ch, e) for _, m, e, _, ch, _, _ in queued],
             urgency=urgency, safety_adjacent=safety_adjacent,
             harm_correction=harm_correction, withdrawn=set(withdrawn),
             at_drive=True)
@@ -1885,8 +1988,14 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
     # it are not tried again (each try may wait out a connect deadline); each
     # still meets the bound below.
     unreachable = None
+    over_budget_stamp_ids: list[str] = []
     for (delivery_id, recipient_ref, endpoint, page_token, channel,
-         due_since) in queued:
+         due_since, row_detail) in queued:
+        # #945 (F9): a stopping worker moves no further row — not even a
+        # consent-withhold update.
+        if _budget_stopped(budget):
+            counts["over_budget"] = counts.get("over_budget", 0) + 1
+            continue
         seam = adapters.get(channel)
         if seam is None:
             counts["unroutable"] += 1
@@ -1947,6 +2056,36 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
         # spent (or a stop is asked), the rest stay `queued`, counted, for
         # the next beat; nothing is failed for waiting its turn.
         if budget is not None and budget.spent():
+            if not _budget_stopped(budget):
+                starved_since = _parse_over_budget_since(row_detail)
+                if (starved_since is not None
+                        and starved_since + NOT_ATTEMPTED_BOUND <= send_clock):
+                    # #945: genuine multi-beat budget starvation past
+                    # `NOT_ATTEMPTED_BOUND` — never open a wire; enforce
+                    # enclosure (#2299) and notice turn (#483 H4), then fail
+                    # atomically in ONE transaction (`queued -> sending ->
+                    # failed`) so `sending` is never externally visible to
+                    # concurrent `mark_ambiguous`, and `last_inch` opens a
+                    # restore-reach task on this beat.
+                    if fictional_only:
+                        _enclosure(conn, tenant_id=tenant_id, adapters=adapters)
+                    _turn_is_open(conn, tenant_id=tenant_id, notice_id=notice_id)
+                    with conn.transaction():
+                        _move(conn, tenant_id=tenant_id, card_id=card_id,
+                              delivery_id=delivery_id, expect="queued",
+                              to="sending", notice_id=notice_id,
+                              send_clock=send_clock,
+                              fictional_only=fictional_only, **said)
+                        _move(conn, tenant_id=tenant_id, card_id=card_id,
+                              delivery_id=delivery_id, expect="sending",
+                              to="failed",
+                              detail=NOT_ATTEMPTED_BUDGET_PAST_BOUND,
+                              notice_id=notice_id, send_clock=send_clock,
+                              **said)
+                    counts["failed"] += 1
+                    continue
+                if starved_since is None:
+                    over_budget_stamp_ids.append(str(delivery_id))
             counts["over_budget"] = counts.get("over_budget", 0) + 1
             continue
         # **ONE TRANSITION, BOTH OBLIGATIONS (#483 with #502).** The row's
@@ -2080,6 +2219,28 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                   to=_ACCEPT_STATE[channel], provider_ref=ref,
                   notice_id=notice_id, send_clock=send_clock,
                   **said)
+    if over_budget_stamp_ids and not _budget_stopped(budget):
+        stamp_detail = (
+            f"{OVER_BUDGET_DEFERRED_PREFIX}"
+            f"{send_clock.astimezone(timezone.utc).isoformat()}"
+        )
+        with conn.transaction(), conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            if fictional_only:
+                parent = lock_notice_parent(
+                    cur, tenant_id=tenant_id, notice_id=notice_id)
+                if parent.card_id != str(card_id):
+                    raise ValueError(
+                        "delivery and locked notice disagree on card")
+                _require_fictional(cur, tenant_id=tenant_id, lock=True)
+            cur.execute(
+                "UPDATE spine.delivery_projections SET detail = %s "
+                "WHERE tenant_id = %s AND notice_id = %s "
+                "AND state = 'queued' AND delivery_id = ANY(%s::uuid[]) "
+                "AND (detail IS NULL OR detail NOT LIKE %s)",
+                (stamp_detail, tenant_id, notice_id,
+                 over_budget_stamp_ids,
+                 f"{OVER_BUDGET_DEFERRED_PREFIX}%"))
     return counts
 
 
@@ -2236,7 +2397,10 @@ def release_deferred(conn, *, tenant_id: str, adapter,
                      budget=None,
                      dual_control_request_id: str | None = None,
                      dual_control_request_ids: Mapping[str, str] | None = None,
-                     dual_control_now: datetime | None = None) -> list[dict]:
+                     dual_control_now: datetime | None = None,
+                     priority_tier: str | None = None,
+                     only_notice_ids: Collection[str] | None = None,
+                     exclude_notice_ids: Collection[str] | None = None) -> list[dict]:
     """Drive every delivery whose HOLD HAS ELAPSED — the other half of the
     quiet-hours law, and the reason the first half is not a trap.
 
@@ -2312,39 +2476,195 @@ def release_deferred(conn, *, tenant_id: str, adapter,
             canon_dc_ids[canon_nid] = canon_val
     elif dual_control_request_id is not None:
         canon_single_dc = _dual_control.validate_request_id(dual_control_request_id)
+    if priority_tier is not None and (
+        type(priority_tier) is not str
+        or priority_tier not in _RELEASE_PRIORITY_TIERS
+    ):
+        raise ValueError(
+            f"unknown priority_tier {priority_tier!r}; expected one of "
+            f"{sorted(_RELEASE_PRIORITY_TIERS)} or None"
+        )
+    only_nids = (
+        frozenset(
+            require_canonical_uuid(nid, field="only_notice_ids").lower()
+            for nid in only_notice_ids
+        )
+        if only_notice_ids is not None
+        else None
+    )
+    exclude_nids = (
+        frozenset(
+            require_canonical_uuid(nid, field="exclude_notice_ids").lower()
+            for nid in exclude_notice_ids
+        )
+        if exclude_notice_ids is not None
+        else frozenset()
+    )
     adapters = {"sms": adapter, "email": email_adapter}
     fictional_only = _any_fictional_only(adapters)
     # N2c (door 4457 A2): the seams first, before the scan — an epoch
     # refusal below writes and seals, and a bare seam must not reach it.
     _declared_wires(adapters)
     _enclosure(conn, tenant_id=tenant_id, adapters=adapters)
+    if _budget_stopped(budget):
+        return []
+    if only_nids is not None and not (only_nids - exclude_nids):
+        return []
     with _read_only_tx_if_idle(conn):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             # Due rows only, and their notices' identities — one statement, so
             # a notice that activates between the scan and the drive cannot
-            # strand its own rows a second time.
-            cur.execute(
-                # NULL genuinely means DUE NOW this time. `24482a8` claimed
-                # this cure and deleted a REDUNDANT clause while
-                # `deferred_until <= now()` — which NULL fails — sat one line
-                # below; the RED-first witness this cure lacked now exists
-                # and went red against that tree. Ordered by OLDEST DUE
-                # FIRST (not by uuid): the longest-waiting notice releases
-                # first, and the order is a fact a witness can arrange
-                # rather than a die roll.
-                "SELECT d.notice_id, n.card_id, "
-                "       min(d.deferred_until) AS due_since "
-                "FROM spine.delivery_projections d "
-                "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
-                "  AND n.notice_id = d.notice_id "
-                "WHERE d.tenant_id = %s AND d.state = 'queued' "
-                "  AND (d.deferred_until IS NULL OR d.deferred_until <= %s) "
-                "  AND n.state IN ('dispatching','notice_active') "
-                "GROUP BY d.notice_id, n.card_id "
-                "ORDER BY due_since ASC NULLS FIRST, d.notice_id",
-                (tenant_id, send_clock))
+            # strand its own rows a second time. #945: unified priority tiers
+            # across all modes (Tier 1 harm_correction -> Tier 2 life-safety
+            # `safety_adjacent` / `critical` / `urgent` -> Tier 3 `elevated` /
+            # `routine`), then active declared-dependency (high-need) rows,
+            # then oldest coalesced `due_since`, then `d.notice_id`.
+            if priority_tier == "harm_correction":
+                cur.execute(
+                    "SELECT d.notice_id, n.card_id, "
+                    "       min(COALESCE(d.deferred_until, d.created_at)) AS due_since "
+                    "FROM spine.delivery_projections d "
+                    "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
+                    "  AND n.notice_id = d.notice_id "
+                    "LEFT JOIN spine.declared_dependencies dd "
+                    "  ON dd.tenant_id = d.tenant_id "
+                    "  AND dd.member_ref = d.recipient_ref "
+                    "  AND dd.revoked_at IS NULL "
+                    "WHERE d.tenant_id = %s AND d.state = 'queued' "
+                    "  AND (d.deferred_until IS NULL OR d.deferred_until <= %s) "
+                    "  AND n.state IN ('dispatching','notice_active') "
+                    "  AND n.harm_correction IS TRUE "
+                    "GROUP BY d.notice_id, n.card_id, n.harm_correction, "
+                    "         n.safety_adjacent, n.urgency "
+                    "ORDER BY COALESCE(n.harm_correction, false) DESC, "
+                    "         (COALESCE(n.safety_adjacent, false) "
+                    "          OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) DESC, "
+                    "         COALESCE(n.safety_adjacent, false) DESC, "
+                    "         CASE n.urgency WHEN 'critical' THEN 0 "
+                    "           WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
+                    "           WHEN 'routine' THEN 3 ELSE 4 END ASC, "
+                    "         bool_or(dd.dep_id IS NOT NULL) DESC, "
+                    "         due_since ASC, d.notice_id",
+                    (tenant_id, send_clock))
+            elif priority_tier == "life_safety":
+                cur.execute(
+                    "SELECT d.notice_id, n.card_id, "
+                    "       min(COALESCE(d.deferred_until, d.created_at)) AS due_since "
+                    "FROM spine.delivery_projections d "
+                    "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
+                    "  AND n.notice_id = d.notice_id "
+                    "LEFT JOIN spine.declared_dependencies dd "
+                    "  ON dd.tenant_id = d.tenant_id "
+                    "  AND dd.member_ref = d.recipient_ref "
+                    "  AND dd.revoked_at IS NULL "
+                    "WHERE d.tenant_id = %s AND d.state = 'queued' "
+                    "  AND (d.deferred_until IS NULL OR d.deferred_until <= %s) "
+                    "  AND n.state IN ('dispatching','notice_active') "
+                    "  AND NOT COALESCE(n.harm_correction, false) "
+                    "  AND (n.safety_adjacent IS TRUE OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) "
+                    "GROUP BY d.notice_id, n.card_id, n.harm_correction, "
+                    "         n.safety_adjacent, n.urgency "
+                    "ORDER BY COALESCE(n.harm_correction, false) DESC, "
+                    "         (COALESCE(n.safety_adjacent, false) "
+                    "          OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) DESC, "
+                    "         COALESCE(n.safety_adjacent, false) DESC, "
+                    "         CASE n.urgency WHEN 'critical' THEN 0 "
+                    "           WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
+                    "           WHEN 'routine' THEN 3 ELSE 4 END ASC, "
+                    "         bool_or(dd.dep_id IS NOT NULL) DESC, "
+                    "         due_since ASC, d.notice_id",
+                    (tenant_id, send_clock))
+            elif priority_tier == "priority":
+                cur.execute(
+                    "SELECT d.notice_id, n.card_id, "
+                    "       min(COALESCE(d.deferred_until, d.created_at)) AS due_since "
+                    "FROM spine.delivery_projections d "
+                    "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
+                    "  AND n.notice_id = d.notice_id "
+                    "LEFT JOIN spine.declared_dependencies dd "
+                    "  ON dd.tenant_id = d.tenant_id "
+                    "  AND dd.member_ref = d.recipient_ref "
+                    "  AND dd.revoked_at IS NULL "
+                    "WHERE d.tenant_id = %s AND d.state = 'queued' "
+                    "  AND (d.deferred_until IS NULL OR d.deferred_until <= %s) "
+                    "  AND n.state IN ('dispatching','notice_active') "
+                    "  AND (n.harm_correction IS TRUE OR n.safety_adjacent IS TRUE "
+                    "       OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) "
+                    "GROUP BY d.notice_id, n.card_id, n.harm_correction, "
+                    "         n.safety_adjacent, n.urgency "
+                    "ORDER BY COALESCE(n.harm_correction, false) DESC, "
+                    "         (COALESCE(n.safety_adjacent, false) "
+                    "          OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) DESC, "
+                    "         COALESCE(n.safety_adjacent, false) DESC, "
+                    "         CASE n.urgency WHEN 'critical' THEN 0 "
+                    "           WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
+                    "           WHEN 'routine' THEN 3 ELSE 4 END ASC, "
+                    "         bool_or(dd.dep_id IS NOT NULL) DESC, "
+                    "         due_since ASC, d.notice_id",
+                    (tenant_id, send_clock))
+            elif priority_tier == "ordinary":
+                cur.execute(
+                    "SELECT d.notice_id, n.card_id, "
+                    "       min(COALESCE(d.deferred_until, d.created_at)) AS due_since "
+                    "FROM spine.delivery_projections d "
+                    "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
+                    "  AND n.notice_id = d.notice_id "
+                    "LEFT JOIN spine.declared_dependencies dd "
+                    "  ON dd.tenant_id = d.tenant_id "
+                    "  AND dd.member_ref = d.recipient_ref "
+                    "  AND dd.revoked_at IS NULL "
+                    "WHERE d.tenant_id = %s AND d.state = 'queued' "
+                    "  AND (d.deferred_until IS NULL OR d.deferred_until <= %s) "
+                    "  AND n.state IN ('dispatching','notice_active') "
+                    "  AND NOT COALESCE(n.harm_correction, false) "
+                    "  AND NOT COALESCE(n.safety_adjacent, false) "
+                    "  AND COALESCE(n.urgency, '') NOT IN ('critical', 'urgent') "
+                    "GROUP BY d.notice_id, n.card_id, n.harm_correction, "
+                    "         n.safety_adjacent, n.urgency "
+                    "ORDER BY COALESCE(n.harm_correction, false) DESC, "
+                    "         (COALESCE(n.safety_adjacent, false) "
+                    "          OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) DESC, "
+                    "         COALESCE(n.safety_adjacent, false) DESC, "
+                    "         CASE n.urgency WHEN 'critical' THEN 0 "
+                    "           WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
+                    "           WHEN 'routine' THEN 3 ELSE 4 END ASC, "
+                    "         bool_or(dd.dep_id IS NOT NULL) DESC, "
+                    "         due_since ASC, d.notice_id",
+                    (tenant_id, send_clock))
+            else:
+                cur.execute(
+                    "SELECT d.notice_id, n.card_id, "
+                    "       min(COALESCE(d.deferred_until, d.created_at)) AS due_since "
+                    "FROM spine.delivery_projections d "
+                    "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
+                    "  AND n.notice_id = d.notice_id "
+                    "LEFT JOIN spine.declared_dependencies dd "
+                    "  ON dd.tenant_id = d.tenant_id "
+                    "  AND dd.member_ref = d.recipient_ref "
+                    "  AND dd.revoked_at IS NULL "
+                    "WHERE d.tenant_id = %s AND d.state = 'queued' "
+                    "  AND (d.deferred_until IS NULL OR d.deferred_until <= %s) "
+                    "  AND n.state IN ('dispatching','notice_active') "
+                    "GROUP BY d.notice_id, n.card_id, n.harm_correction, "
+                    "         n.safety_adjacent, n.urgency "
+                    "ORDER BY COALESCE(n.harm_correction, false) DESC, "
+                    "         (COALESCE(n.safety_adjacent, false) "
+                    "          OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) DESC, "
+                    "         COALESCE(n.safety_adjacent, false) DESC, "
+                    "         CASE n.urgency WHEN 'critical' THEN 0 "
+                    "           WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
+                    "           WHEN 'routine' THEN 3 ELSE 4 END ASC, "
+                    "         bool_or(dd.dep_id IS NOT NULL) DESC, "
+                    "         due_since ASC, d.notice_id",
+                    (tenant_id, send_clock))
             due = [(n, c) for n, c, _ in cur.fetchall()]
+    if only_nids is not None or exclude_nids:
+        due = [
+            (n, c) for n, c in due
+            if (only_nids is None or str(n).lower() in only_nids)
+            and str(n).lower() not in exclude_nids
+        ]
     if canon_single_dc is not None:
         # Side-Kick R1/R2 [P1-2] + #3252: A singular dual_control_request_id
         # is bound to ONE notice; resolve its target_ref under tenant_id and
@@ -2372,6 +2692,10 @@ def release_deferred(conn, *, tenant_id: str, adapter,
         canon_dc_ids[target_nid] = canon_single_dc
     released = []
     for notice_id, card_id in due:
+        # #945 (F9): once SIGTERM fires, do not enter subsequent notices
+        # (neither verify_hold_epoch nor any refusal write or seal).
+        if _budget_stopped(budget):
+            break
         # #2299: re-check enclosure between notices so a cutover after an
         # earlier notice aborts before epoch/words refusal writes or wire opens.
         _enclosure(conn, tenant_id=tenant_id, adapters=adapters)
@@ -3179,7 +3503,8 @@ RESENDS_ON_AMBIGUITY = 1
 
 
 def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
-                        now: datetime | None = None) -> dict:
+                        now: datetime | None = None,
+                        resent_notice_ids: set[str] | None = None) -> dict:
     """§5.6/B-14: every `outcome_ambiguous` row leaves ambiguity one of two
     ways, and only two — the edges 0130 admits.
 
@@ -3275,6 +3600,7 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
             ref = lookup(client_ref=str(delivery_id)) if lookup else None
         except Exception:  # noqa: BLE001 — a dead list is X-13's degraded source
             ref = None
+        reconciled_row = False
         try:
             if ref:
                 # #483: ~~an accept puts the row AT the bar, which an
@@ -3287,27 +3613,57 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
                 # lands wholly before that end or wholly after it and the
                 # record's order is the lock's order; only the carrier's
                 # report (`record_dlr`) puts an SMS row AT the bar.
-                _move(conn, tenant_id=tenant_id, card_id=str(card_id),
-                      delivery_id=delivery_id, expect="outcome_ambiguous",
-                      to=_ACCEPT_STATE[channel], provider_ref=ref,
-                      detail="reconciled: the provider's message list holds "
-                             "this send", wire=wires[channel], channel=channel,
-                      send_clock=now, notice_id=str(notice_id),
-                      fictional_only=fictional_only)
-                counts["reconciled"] += 1
-            elif since > retry_cutoff:
-                counts["waiting"] += 1
-            elif attempts > RESENDS_ON_AMBIGUITY:
-                counts["exhausted"] += 1
-            else:
-                # resent / raced / ended — decided INSIDE the resend's own
-                # transaction, never from this loop's earlier read (B1, A8).
-                counts[_resend_on_ambiguity(
-                    conn, tenant_id=tenant_id, card_id=str(card_id),
-                    notice_id=str(notice_id), delivery_id=delivery_id,
-                    channel=channel, read_attempts=attempts,
-                    read_since=since, send_clock=now,
-                    fictional_only=fictional_only)] += 1
+                target = _ACCEPT_STATE[channel]
+                try:
+                    _move(conn, tenant_id=tenant_id, card_id=str(card_id),
+                          delivery_id=delivery_id, expect="outcome_ambiguous",
+                          to=target, provider_ref=ref,
+                          detail="reconciled: the provider's message list holds "
+                                 "this send", wire=wires[channel],
+                          channel=channel, send_clock=now,
+                          notice_id=str(notice_id),
+                          fictional_only=fictional_only)
+                    counts["reconciled"] += 1
+                    reconciled_row = True
+                except RaiseException as exc:
+                    if not _is_mixed_deploy_reconcile_edge_refusal(
+                        exc, delivery_id=delivery_id, channel=channel,
+                        target=target,
+                    ):
+                        raise
+                    # #891: code and migration out of step (0130 vs 0144) —
+                    # `delivery_moves_are_lawful()` refuses
+                    # `outcome_ambiguous → <target>` on SMS, so reconcile
+                    # cannot land on SMS's accept rung without fabricating a
+                    # higher rung (ruling 161). Treat the refused reconcile
+                    # edge as unavailable reconcile evidence and fall through
+                    # down the lawful B-14 window / single-resend /
+                    # `outcome_unknown` road (lawful on both 0130 and 0144).
+                    _LOG.warning(
+                        "reconcile: schema refused %s edge "
+                        "outcome_ambiguous -> %s for delivery %s "
+                        "(mixed deploy 0130/0144); falling through to "
+                        "reconciliation window: %s",
+                        channel, target, delivery_id,
+                        exc.diag.message_primary,
+                    )
+            if not reconciled_row:
+                if since > retry_cutoff:
+                    counts["waiting"] += 1
+                elif attempts > RESENDS_ON_AMBIGUITY:
+                    counts["exhausted"] += 1
+                else:
+                    # resent / raced / ended — decided INSIDE the resend's own
+                    # transaction, never from this loop's earlier read (B1, A8).
+                    outcome = _resend_on_ambiguity(
+                        conn, tenant_id=tenant_id, card_id=str(card_id),
+                        notice_id=str(notice_id), delivery_id=delivery_id,
+                        channel=channel, read_attempts=attempts,
+                        read_since=since, send_clock=now,
+                        fictional_only=fictional_only)
+                    counts[outcome] += 1
+                    if outcome == "resent" and resent_notice_ids is not None:
+                        resent_notice_ids.add(str(notice_id).lower())
         except EpochStale:
             counts["raced"] += 1
         except (CheckViolation, RaiseException) as exc:
@@ -3357,6 +3713,43 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
 #: That was true of those two RAISEs as written, never of plpgsql:
 #: `RAISE … USING CONSTRAINT` sets it, as 0130's own seal guard did.)
 _RESEND_GUARDS = ("delivery_resend_is_live", "delivery_resend_is_once")
+
+_HONEST_STATE_NO_EDGE_PREFIX = "may not move outcome_ambiguous \u2192 "
+_HONEST_STATE_NO_EDGE_REASON = (
+    ": the honest-state machine has no such edge \u2014 "
+    "a record that walked it would be dressing one fact as another"
+)
+
+
+def _is_mixed_deploy_reconcile_edge_refusal(
+    exc: RaiseException, *, delivery_id, channel: str, target: str,
+) -> bool:
+    """True iff `exc` is `delivery_moves_are_lawful()` refusing the SMS
+    reconcile edge `outcome_ambiguous → <target>` under a mixed 0130/0144
+    deploy (#891): channel MUST be `'sms'` (only SMS changed between 0130 and
+    0144), target MUST be in `_ACCEPT_STAMPED` (`dispatched` or
+    `gateway_accepted`), `constraint_name` MUST be None, and `message_primary`
+    MUST match the trigger's exact sentence for this canonical `delivery_id`.
+    Never matches email, `receipt_ref` immutability, foreign triggers, or
+    named resend guards."""
+    if channel != "sms" or target not in _ACCEPT_STAMPED:
+        return False
+    diag = getattr(exc, "diag", None)
+    if diag is None or getattr(diag, "constraint_name", None) is not None:
+        return False
+    primary = getattr(diag, "message_primary", None)
+    if type(primary) is not str:
+        return False
+    try:
+        canon_delivery = require_canonical_uuid(delivery_id, field="delivery_id")
+    except ValueError:
+        return False
+    expected = (
+        f"delivery {canon_delivery} "
+        f"{_HONEST_STATE_NO_EDGE_PREFIX}{target}"
+        f"{_HONEST_STATE_NO_EDGE_REASON}"
+    )
+    return primary == expected
 
 
 def _resend_on_ambiguity(conn, *, tenant_id, card_id, notice_id, delivery_id,
