@@ -498,6 +498,9 @@ describe('issue 3671 / issue 3812 — hold cancellation, pointer-watcher, keyboa
     expect(holdBtn.disabled).toBe(false)
     fireEvent.click(holdBtn)
     expect(container.querySelector('.confirmstep')).toBeTruthy()
+    expect(activePtr).toEqual({ pointerup: 0, pointercancel: 1 })
+    fireEvent.keyDown(container.querySelector('.confirmstep')!, { key: 'Escape' })
+    expect(container.querySelector('.confirmstep')).toBeNull()
     expect(activePtr).toEqual({ pointerup: 0, pointercancel: 0 })
   })
 
@@ -1322,9 +1325,10 @@ describe('round-2 hardening — P1-2..P1-7, P2-1, P2-2, R2-F2, R2-F3', () => {
     // User releases off-window (no pointerup delivered), then presses Enter -> Escape
     fireEvent.keyDown(holdBtn, { key: 'Enter' })
     expect(container.querySelector('.confirmstep')).toBeTruthy()
-    expect(activePtr).toEqual({ pointerup: 0, pointercancel: 0 })
+    expect(activePtr).toEqual({ pointerup: 0, pointercancel: 1 })
     fireEvent.keyDown(container.querySelector('.confirmstep')!, { key: 'Escape' })
     expect(container.querySelector('.confirmstep')).toBeNull()
+    expect(activePtr).toEqual({ pointerup: 0, pointercancel: 0 })
     // Next bare click must NOT be swallowed by orphaned held flag
     fireEvent.click(holdBtn)
     expect(container.querySelector('.confirmstep')).toBeTruthy()
@@ -1531,5 +1535,159 @@ describe('round-2 hardening — P1-2..P1-7, P2-1, P2-2, R2-F2, R2-F3', () => {
       expect(view.container.querySelector('.esccard')).toBeNull()
       expect(view.container.querySelector('.esccalm')).toBeNull()
     }
+  })
+
+  it('R3-confirmstep: right-click blur, drag-abort focus recovery, drag-outside dismissal, touch pointerUp->blur->click Confirm, pointercancel, window blur, and outside pointerdown/focusin/Escape all behave cleanly with zero leaked listeners', async () => {
+    const posts: Array<{ url: string; body: unknown }> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST') {
+        posts.push({ url, body: JSON.parse(String(init.body)) })
+        return json({ detail: 'kept standing for confirmstep probe' }, 409)
+      }
+      return json({ quarantined: [row()] } satisfies OpenQuarantine)
+    })
+
+    const activeWin = new Map<string, number>()
+    const activeDoc = new Map<string, number>()
+    const origWinAdd = window.addEventListener.bind(window)
+    const origWinRem = window.removeEventListener.bind(window)
+    const origDocAdd = document.addEventListener.bind(document)
+    const origDocRem = document.removeEventListener.bind(document)
+    vi.spyOn(window, 'addEventListener').mockImplementation((type, listener, options) => {
+      activeWin.set(type, (activeWin.get(type) ?? 0) + 1)
+      return origWinAdd(type, listener, options)
+    })
+    vi.spyOn(window, 'removeEventListener').mockImplementation((type, listener, options) => {
+      activeWin.set(type, (activeWin.get(type) ?? 0) - 1)
+      return origWinRem(type, listener, options)
+    })
+    vi.spyOn(document, 'addEventListener').mockImplementation((type, listener, options) => {
+      activeDoc.set(type, (activeDoc.get(type) ?? 0) + 1)
+      return origDocAdd(type, listener, options)
+    })
+    vi.spyOn(document, 'removeEventListener').mockImplementation((type, listener, options) => {
+      activeDoc.set(type, (activeDoc.get(type) ?? 0) - 1)
+      return origDocRem(type, listener, options)
+    })
+
+    const assertZeroStepListeners = (label: string) => {
+      for (const evt of ['pointerup', 'mouseup', 'pointercancel', 'blur', 'pointerdown', 'keydown', 'popstate', 'pagehide']) {
+        expect(activeWin.get(evt) ?? 0, `${label}: window.${evt}`).toBe(0)
+      }
+      expect(activeDoc.get('focusin') ?? 0, `${label}: document.focusin`).toBe(0)
+    }
+
+    const { container } = render(
+      <div>
+        <button type="button" id="outside-peer">Outside peer</button>
+        <main className="console"><Quarantine seat={SEAT_A} /></main>
+      </div>,
+    )
+    await waitFor(() => expect(container.querySelector(`#put-${QID_1}`)).toBeTruthy())
+
+    const outsidePeer = container.querySelector('#outside-peer') as HTMLButtonElement
+    const holdBtn = container.querySelector(`#readmit-${QID_1}`) as HTMLButtonElement
+    fireEvent.change(container.querySelector(`#put-${QID_1}`)!, {
+      target: { value: 'Checking R3 confirmstep hardening.' },
+    })
+
+    // 1. Right-click inside .confirmstep followed by blur dismisses .confirmstep
+    fireEvent.keyDown(holdBtn, { key: 'Enter' })
+    const step1 = container.querySelector('.confirmstep') as HTMLElement
+    const confirm1 = within(step1).getByRole('button', { name: /Confirm: put it back/ })
+    fireEvent.pointerDown(confirm1, { button: 2, isPrimary: true, pointerId: 1, pointerType: 'mouse' })
+    fireEvent.mouseDown(confirm1, { button: 2 })
+    fireEvent.blur(step1, { relatedTarget: null })
+    expect(container.querySelector('.confirmstep')).toBeNull()
+    assertZeroStepListeners('right-click blur')
+
+    // 2. Drag-abort onto <small> inside .confirmstep recovers focus onto .confirmstep so Escape still works
+    fireEvent.keyDown(holdBtn, { key: 'Enter' })
+    const step2 = container.querySelector('.confirmstep') as HTMLElement
+    const confirm2 = within(step2).getByRole('button', { name: /Confirm: put it back/ })
+    const small2 = step2.querySelector('small') as HTMLElement
+    fireEvent.pointerDown(confirm2, { button: 0, isPrimary: true, pointerId: 2, pointerType: 'mouse' })
+    fireEvent.mouseDown(confirm2, { button: 0 })
+    step2.blur()
+    expect(document.activeElement).toBe(document.body)
+    expect(container.querySelector('.confirmstep')).toBe(step2)
+    fireEvent.pointerUp(small2, { button: 0, isPrimary: true, pointerId: 2, pointerType: 'mouse' })
+    fireEvent.mouseUp(small2, { button: 0 })
+    await act(async () => { await Promise.resolve() })
+    expect(container.querySelector('.confirmstep')).toBe(step2)
+    expect(document.activeElement).toBe(step2)
+    fireEvent.keyDown(step2, { key: 'Escape' })
+    expect(container.querySelector('.confirmstep')).toBeNull()
+    expect(document.activeElement).toBe(holdBtn)
+    assertZeroStepListeners('drag-abort inside step')
+
+    // 3. Drag-outside .confirmstep dismisses .confirmstep on microtask release
+    fireEvent.keyDown(holdBtn, { key: 'Enter' })
+    const step3 = container.querySelector('.confirmstep') as HTMLElement
+    const confirm3 = within(step3).getByRole('button', { name: /Confirm: put it back/ })
+    fireEvent.pointerDown(confirm3, { button: 0, isPrimary: true, pointerId: 3, pointerType: 'mouse' })
+    fireEvent.mouseDown(confirm3, { button: 0 })
+    step3.blur()
+    fireEvent.pointerUp(document.body, { button: 0, isPrimary: true, pointerId: 3, pointerType: 'mouse' })
+    fireEvent.mouseUp(document.body, { button: 0 })
+    await act(async () => { await Promise.resolve() })
+    expect(container.querySelector('.confirmstep')).toBeNull()
+    assertZeroStepListeners('drag-outside step')
+
+    // 4. Touch sequence pointerDown -> pointerUp -> blur(null) -> click on Confirm still commits
+    fireEvent.keyDown(holdBtn, { key: 'Enter' })
+    const step4 = container.querySelector('.confirmstep') as HTMLElement
+    const confirm4 = within(step4).getByRole('button', { name: /Confirm: put it back/ })
+    fireEvent.pointerDown(confirm4, { button: 0, isPrimary: true, pointerId: 4, pointerType: 'touch' })
+    fireEvent.pointerUp(confirm4, { button: 0, isPrimary: true, pointerId: 4, pointerType: 'touch' })
+    fireEvent.blur(step4, { relatedTarget: null })
+    expect(confirm4.isConnected, 'Confirm must stay mounted after touch pointerUp -> blur(null)').toBe(true)
+    fireEvent.click(confirm4)
+    await waitFor(() => expect(posts).toHaveLength(1))
+    await waitFor(() => expect(container.querySelector('.confirmstep')).toBeNull())
+    expect(posts[0]).toEqual({
+      url: `/api/console/quarantine/${QID_1}/readmit`,
+      body: { reason: 'Checking R3 confirmstep hardening.' },
+    })
+    assertZeroStepListeners('touch confirm commit')
+
+    // 5. pointercancel closes .confirmstep cleanly
+    fireEvent.keyDown(holdBtn, { key: 'Enter' })
+    const step5 = container.querySelector('.confirmstep') as HTMLElement
+    const confirm5 = within(step5).getByRole('button', { name: /Confirm: put it back/ })
+    fireEvent.pointerDown(confirm5, { button: 0, isPrimary: true, pointerId: 5, pointerType: 'touch' })
+    fireEvent.pointerCancel(window, { isPrimary: true, pointerId: 5, pointerType: 'touch' })
+    expect(container.querySelector('.confirmstep')).toBeNull()
+    assertZeroStepListeners('pointercancel')
+
+    // 6. window blur closes .confirmstep cleanly
+    fireEvent.keyDown(holdBtn, { key: 'Enter' })
+    expect(container.querySelector('.confirmstep')).toBeTruthy()
+    act(() => { window.dispatchEvent(new Event('blur')) })
+    expect(container.querySelector('.confirmstep')).toBeNull()
+    assertZeroStepListeners('window blur')
+
+    // 7. Outside capture pointerdown, document focusin, and window Escape dismiss .confirmstep cleanly
+    fireEvent.keyDown(holdBtn, { key: 'Enter' })
+    fireEvent.pointerDown(outsidePeer, { button: 0, isPrimary: true, pointerId: 6 })
+    expect(container.querySelector('.confirmstep')).toBeNull()
+    assertZeroStepListeners('outside pointerdown')
+
+    fireEvent.keyDown(holdBtn, { key: 'Enter' })
+    act(() => { outsidePeer.focus() })
+    expect(container.querySelector('.confirmstep')).toBeNull()
+    expect(document.activeElement).toBe(outsidePeer)
+    assertZeroStepListeners('outside focusin')
+
+    fireEvent.keyDown(holdBtn, { key: 'Enter' })
+    const stepEsc = container.querySelector('.confirmstep') as HTMLElement
+    fireEvent.pointerDown(stepEsc, { button: 0, isPrimary: true, pointerId: 7 })
+    stepEsc.blur()
+    expect(document.activeElement).toBe(document.body)
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(container.querySelector('.confirmstep')).toBeNull()
+    expect(document.activeElement).toBe(holdBtn)
+    assertZeroStepListeners('window Escape')
   })
 })
