@@ -1616,4 +1616,69 @@ describe('Round 2 attacker + UI #3671 regressions ([P0], [P1-1], [P1-2], Case 4A
       expect(layout.hitTestAtY(helpLine2Y)).toBe('other')
     },
   )
+
+  it.each([
+    ['1280x750', 1280, 750, 88, 40, 144],
+    ['390x844', 390, 844, 120, 56, 212],
+    ['320x640', 320, 640, 120, 56, 248],
+  ] as const)(
+    'Round 3 [P1] (%s): 2px scroll bounce (0 -> 2 -> 0) AFTER >=150ms guidance exposure does not wipe earned exposure or pull /ask into #content',
+    async (_label, width, height, headerHeight, h1Height, guidanceHeight) => {
+      const posture = deferred()
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        if (String(input) === '/api/intake/safety-posture') return posture.promise
+        return new Response(null, { status: 404 })
+      })
+
+      const layout = installLayoutSimulation({
+        viewportWidth: width,
+        viewportHeight: height,
+        headerHeight,
+        h1Height,
+        h1MarginBottom: 21.44,
+        guidanceHeight,
+        guidanceMarginTop: 24,
+        guidanceMarginBottom: 24,
+        labelHeight: 24,
+        labelMarginTop: 16,
+        textareaHeight: 146,
+        sendHeight: 46,
+        sendMarginTop: 16,
+        askHeight: 24,
+        askMarginTop: 16,
+        bottomPadding: 64,
+        initialScrollY: 0,
+      })
+
+      await at('/')
+      expect(document.activeElement).toBe(document.body)
+      const field = screen.getByLabelText<HTMLTextAreaElement>(reportLabel)
+      const askLink = screen.getByRole('link', { name: 'Ask a person at the campus' })
+      const beforeFieldTop = field.getBoundingClientRect().top
+      const beforeAskTop = askLink.getBoundingClientRect().top
+      const targetY = beforeFieldTop + 20
+
+      // Guidance stays visibly exposed past POSTURE_EXPOSURE_MS (150ms).
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 220))
+      })
+
+      // 2px wheel bounce (0 -> 2 -> 0) must NOT wipe the already-earned exposure!
+      layout.setScrollY(2)
+      layout.setScrollY(0)
+      expect(layout.getScrollY()).toBe(0)
+
+      // Slow posture resolves 51ms after returning to scrollY === 0.
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 51))
+        posture.resolve(response({ elevate_safety_line: false }))
+      })
+
+      expect(screen.queryByRole('region', { name: guidanceRegionName })).toBeNull()
+      expect(document.querySelector('[data-posture-layout-hold]')).not.toBeNull()
+      expect(field.getBoundingClientRect().top).toBeCloseTo(beforeFieldTop, 1)
+      expect(askLink.getBoundingClientRect().top).toBeCloseTo(beforeAskTop, 1)
+      expect(layout.hitTestAtY(targetY)).toBe('content')
+    },
+  )
 })

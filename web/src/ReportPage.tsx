@@ -995,10 +995,11 @@ export function ReportPage() {
       if (window.scrollY > 0) {
         sawScrolledAway = true
       } else if (sawScrolledAway) {
-        // A transient scroll that returned to scrollY === 0 resets passive exposure
-        // so returning to the top with no focus/draft/hover does not latch a spacer.
+        // A transient scroll that returned to scrollY === 0 before passive
+        // exposure elapsed resets the timer, without wiping an already-earned
+        // exposure on a brief wheel bounce back to the top.
         sawScrolledAway = false
-        scheduleExposure()
+        if (!guidanceExposedRef.current) scheduleExposure()
       }
     }
     main.addEventListener('pointermove', onPointerOverMain, true)
