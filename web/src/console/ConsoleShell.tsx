@@ -1,5 +1,5 @@
 import {
-  Fragment, useCallback, useEffect, useRef, useState, type ReactNode,
+  Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode,
 } from 'react'
 
 import './console-tokens.css'
@@ -292,7 +292,7 @@ function SignIn(
   // the alert carries the label the masthead already shows for this state.
   const endedRef = useRef<HTMLParagraphElement | null>(null)
   const said = seatLabel({ at: 'out' })
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (ended) endedRef.current?.focus()
   }, [ended])
   const [handle, setHandle] = useState('')
@@ -309,13 +309,13 @@ function SignIn(
   const telling = closed || state === 'told'
   const cardRef = useRef<HTMLElement | null>(null)
   const refusalRef = useRef<HTMLParagraphElement | null>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!closed) return
     // Where SHE put her focus while the answer came is hers to keep: only a
     // focus still in this card, or lost with the withdrawn form (the page
     // then answers `body`), moves.
     const at = document.activeElement
-    if (at && at !== document.body && !cardRef.current?.contains(at)) return
+    if (at && at !== document.body && at.isConnected && !cardRef.current?.contains(at)) return
     refusalRef.current?.focus()
   }, [closed])
   // Back to the tab: a closed card reopens (above). Listening only while it is
@@ -338,16 +338,18 @@ function SignIn(
       document.removeEventListener('visibilitychange', back)
     }
   }, [closed])
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (state !== 'idle' || !reopenedHere.current) return
     reopenedHere.current = false
     handleRef.current?.focus()
   }, [state])
   const campusLink = useRef<HTMLAnchorElement>(null)
   const continueFocus = useRef(false)
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (state !== 'retired' || !continueFocus.current) return
+    continueFocus.current = false
     const active = document.activeElement
-    if (state === 'retired' && continueFocus.current && (!active || active === document.body || !active.isConnected)) {
+    if (!active || active === document.body || !active.isConnected) {
       campusLink.current?.focus()
     }
   }, [state])
@@ -356,6 +358,7 @@ function SignIn(
     e.preventDefault()
     const form = e.currentTarget
     const startedWithFocus = form.contains(document.activeElement)
+    continueFocus.current = false
     setState('sending')
     try {
       const r = await fetch('/api/console/session/login', {
@@ -372,7 +375,8 @@ function SignIn(
         const body = (await r.json().catch(() => ({}))) as { detail?: unknown }
         const active = document.activeElement
         // Disabled controls can lose focus while the request is pending.
-        continueFocus.current = startedWithFocus && (form.contains(active) || active === document.body)
+        continueFocus.current = startedWithFocus
+          && (!active || form.contains(active) || active === document.body || !active.isConnected)
         setRetired(
           typeof body.detail === 'string'
             ? body.detail
