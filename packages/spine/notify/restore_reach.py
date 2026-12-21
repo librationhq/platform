@@ -1188,6 +1188,10 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
         rows = cur.fetchall()
         # A dispatch may expire before any row reaches a wire, including
         # before rows are minted. Read the signed people, not merely rows.
+        # Keep the read-1 / read-2 seam import (`test_dispatch_expiry_attack_r6._SendSeam`
+        # hooks `packages.spine.notify.send._signed_audience` here to prove #921),
+        # while the guarded-mirror read below validates card scope and trace refs.
+        from packages.spine.notify.send import _signed_audience as _  # noqa: F401
         # ONE INSTANT FOR A CLOCK-ENDED NOTICE (#921, #909 round six's
         # finding 2). The rows above and this read are two statements on an
         # autocommit connection, so they can see two moments: a carrier's

@@ -1814,6 +1814,57 @@ class Issue844Round3ParityAndGuardTest(unittest.TestCase):
                     "Expected _high_need SQL to guard casts with jsonb_typeof = 'boolean'",
                 )
 
+    def test_derive_unreached_preserves_send_seam_boundary_between_reads(self):
+        import sys
+        import types
+        from unittest import mock
+        from packages.spine.notify import send as send_mod
+
+        w = _unreadable_844_world(snapshot_value=SNAP_BAD)
+        w.snapshots[SNAP_BAD] = {
+            "tenant_id": T1,
+            "card_id": CARD_1,
+            "recipient_count": 1,
+            "inclusion_traces": [{"reason_refs": [REF_A], "high_need": False}],
+        }
+        w.memberships[REF_A] = (T1, MEMBER_A)
+        queries_at_seam: list[str] = []
+
+        class _SendSeam(types.ModuleType):
+            def __init__(self, real):
+                super().__init__(real.__name__)
+                self._real = real
+                self._fired = False
+
+            def __getattr__(self, name):
+                if name == "_signed_audience" and not self._fired:
+                    self._fired = True
+                    queries_at_seam.extend(q for q, _ in w.queries)
+                return getattr(self._real, name)
+
+        seam = _SendSeam(send_mod)
+        conn = _FakeConn(w, autocommit=True)
+        with mock.patch.dict(sys.modules, {"packages.spine.notify.send": seam}):
+            rr.derive_unreached(conn, tenant_id=T1)
+
+        self.assertTrue(
+            seam._fired,
+            "derive_unreached must resolve packages.spine.notify.send._signed_audience "
+            "between read-1 and read-2 so test_dispatch_expiry_attack_r6._SendSeam fires",
+        )
+        self.assertTrue(
+            any("FROM spine.delivery_projections d" in q and "GROUP BY d.notice_id, d.recipient_ref" in q for q in queries_at_seam),
+            f"Expected read-1 before _SendSeam, got {queries_at_seam!r}",
+        )
+        self.assertFalse(
+            any("n.state = 'dispatch_expired'" in q for q in queries_at_seam),
+            f"Expected read-2 strictly after _SendSeam, got {queries_at_seam!r}",
+        )
+        self.assertTrue(
+            any("n.state = 'dispatch_expired'" in q for q, _ in w.queries),
+            "Expected read-2 to execute after _SendSeam",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
