@@ -515,18 +515,17 @@ function HoldToSign({
     const inBurst = lastResizeBurstAtRef.current > 0
       && now - lastResizeBurstAtRef.current <= CONFIRM_DWELL_MS
     const list = cancelPrevRectsRef.current
-    if (inBurst) {
-      // Deduplicate continuous drag-resize bursts: never push transient mid-drag frames
-      if (list.length > 0) {
-        list[list.length - 1].at = now
-        cancelShiftReadyAtRef.current = now + CONFIRM_DWELL_MS
+    if (!confirmStationaryAndSeparate) {
+      if (inBurst && list.length > 0) {
+        // Deduplicate continuous drag-resize bursts while preserving the latest vacated box
+        list[list.length - 1] = { box: prev, at: now }
+      } else {
+        list.push({ box: prev, at: now })
+        if (list.length > 16) list.shift()
       }
-    } else if (!confirmStationaryAndSeparate) {
-      list.push({ box: prev, at: now })
-      if (list.length > 16) list.shift()
       cancelShiftReadyAtRef.current = now + CONFIRM_DWELL_MS
+      lastResizeBurstAtRef.current = now
     }
-    lastResizeBurstAtRef.current = now
     cancelLastRectRef.current = box
     if (confirmBox) confirmLastRectRef.current = confirmBox
   }, [])
