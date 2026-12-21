@@ -530,6 +530,7 @@ function HoldToSign({
   const reflowAnchorPointRef = useRef<ScreenPoint | null>(null)
   const cancelLastRectRef = useRef<ViewportRect | null>(null)
   const lastReflowBurstAtRef = useRef<number | null>(null)
+  const lastReflowSourceRef = useRef<'resize' | 'scroll' | null>(null)
   const cancelPrevRectsRef = useRef<TimedRect[]>([])
   const reflowStaleAimRef = useRef(false)
   const confirmReadyAtRef = useRef(0)
@@ -892,6 +893,7 @@ function HoldToSign({
       reflowStaleAimRef.current = false
       reflowAnchorPointRef.current = null
       lastReflowBurstAtRef.current = null
+      lastReflowSourceRef.current = null
     }
   }, [])
 
@@ -900,10 +902,11 @@ function HoldToSign({
     stepRef.current?.focus()
     cancelLastRectRef.current = readRect(cancelBtnRef.current)
     lastReflowBurstAtRef.current = null
+    lastReflowSourceRef.current = null
     const armSettle = () => {
       confirmReadyAtRef.current = Math.max(confirmReadyAtRef.current, Date.now() + CANCEL_DRAIN_MS)
     }
-    const armReflow = () => {
+    const armReflow = (source: 'resize' | 'scroll' = 'resize') => {
       armSettle()
       const now = Date.now()
       pruneCancelPrevRects(now)
@@ -919,28 +922,33 @@ function HoldToSign({
       reflowAnchorPointRef.current = lastMousePointRef.current
       if (prevCancel && (!freshCancel || !sameRect(prevCancel, freshCancel))) {
         const list = cancelPrevRectsRef.current
-        const inBurst = lastReflowBurstAtRef.current !== null
+        const inBurst = lastReflowSourceRef.current === source
+          && lastReflowBurstAtRef.current !== null
           && now - lastReflowBurstAtRef.current <= CANCEL_DRAIN_MS
         if (inBurst && list.length > 0) {
-          list[list.length - 1] = { rect: prevCancel, at: now }
+          list[list.length - 1].at = now
         } else {
           const existingIdx = list.findIndex((e) => sameRect(e.rect, prevCancel))
           if (existingIdx >= 0) {
-            list[existingIdx] = { rect: prevCancel, at: now }
+            list[existingIdx].at = now
           } else {
             if (list.length >= CANCEL_RECT_CAP) list.shift()
             list.push({ rect: prevCancel, at: now })
           }
         }
+        lastReflowSourceRef.current = source
         lastReflowBurstAtRef.current = now
       }
       if (freshCancel) cancelLastRectRef.current = freshCancel
     }
+    const onResize = () => armReflow('resize')
     const onScroll = () => {
       armSettle()
       if (cancelBtnRef.current && document.activeElement === cancelBtnRef.current) {
-        armReflow()
+        armReflow('scroll')
       } else {
+        lastReflowSourceRef.current = null
+        lastReflowBurstAtRef.current = null
         const freshCancel = readRect(cancelBtnRef.current)
         if (freshCancel) cancelLastRectRef.current = freshCancel
       }
@@ -983,6 +991,7 @@ function HoldToSign({
           reflowAnchorPointRef.current = null
           cancelPrevRectsRef.current = []
           lastReflowBurstAtRef.current = null
+          lastReflowSourceRef.current = null
         }
       }
     }
@@ -1005,15 +1014,19 @@ function HoldToSign({
       if (!r) return
       const pt: ScreenPoint = { x: ev.clientX, y: ev.clientY }
       if (!isPointInRect(pt, r, TOUCH_FUZZ_PX)) {
-        pruneCancelPrevRects(Date.now())
+        const now = Date.now()
+        pruneCancelPrevRects(now)
         if (
-          (cancelPrevRectsRef.current.length > 0 || reflowStaleAimRef.current)
-          && !cancelPrevRectsRef.current.some((e) => isPointInRect(pt, e.rect, TOUCH_FUZZ_PX))
+          now >= confirmReadyAtRef.current
+          && !isPointInRect(pt, r, SAME_POINT_RADIUS_PX)
+          && (cancelPrevRectsRef.current.length > 0 || reflowStaleAimRef.current)
+          && !cancelPrevRectsRef.current.some((e) => isPointInRect(pt, e.rect, SAME_POINT_RADIUS_PX))
         ) {
           cancelPrevRectsRef.current = []
           reflowStaleAimRef.current = false
           reflowAnchorPointRef.current = null
           lastReflowBurstAtRef.current = null
+          lastReflowSourceRef.current = null
         }
         return
       }
@@ -1072,7 +1085,7 @@ function HoldToSign({
       if (document.hidden) clearConfirmPointerState()
     }
     window.addEventListener('scroll', onScroll, { capture: true, passive: true })
-    window.addEventListener('resize', armReflow, { passive: true })
+    window.addEventListener('resize', onResize, { passive: true })
     window.addEventListener('pointermove', onPointerMove, { passive: true })
     window.addEventListener('mousemove', onMouseMove, { passive: true })
     window.addEventListener('pointerdown', onWindowPointerDown, true)
@@ -1083,7 +1096,7 @@ function HoldToSign({
     document.addEventListener('visibilitychange', onVisibilityChange)
     const vv = window.visualViewport
     vv?.addEventListener('scroll', onScroll, { passive: true })
-    vv?.addEventListener('resize', armReflow, { passive: true })
+    vv?.addEventListener('resize', onResize, { passive: true })
     let lastSize: { w: number; h: number } | null = null
     const stepEl = stepRef.current
     const ro = typeof ResizeObserver !== 'undefined' && stepEl
@@ -1098,14 +1111,14 @@ function HoldToSign({
           }
           if (lastSize.w !== w || lastSize.h !== h) {
             lastSize = { w, h }
-            armReflow()
+            armReflow('resize')
           }
         })
       : null
     if (ro && stepEl) ro.observe(stepEl)
     return () => {
       window.removeEventListener('scroll', onScroll, { capture: true })
-      window.removeEventListener('resize', armReflow)
+      window.removeEventListener('resize', onResize)
       window.removeEventListener('pointermove', onPointerMove)
       window.removeEventListener('mousemove', onMouseMove)
       window.removeEventListener('pointerdown', onWindowPointerDown, true)
@@ -1115,7 +1128,7 @@ function HoldToSign({
       window.removeEventListener('blur', onWindowBlur)
       document.removeEventListener('visibilitychange', onVisibilityChange)
       vv?.removeEventListener('scroll', onScroll)
-      vv?.removeEventListener('resize', armReflow)
+      vv?.removeEventListener('resize', onResize)
       ro?.disconnect()
     }
   }, [confirming, clearConfirmPointerState, matchesConfirmPointer, pruneCancelPrevRects])
@@ -1315,6 +1328,7 @@ function HoldToSign({
     reflowAnchorPointRef.current = null
     cancelLastRectRef.current = null
     lastReflowBurstAtRef.current = null
+    lastReflowSourceRef.current = null
     cancelPrevRectsRef.current = []
     clearConfirmPointerState()
     staleConfirmRef.current = false
@@ -1334,6 +1348,7 @@ function HoldToSign({
     reflowAnchorPointRef.current = null
     cancelLastRectRef.current = null
     lastReflowBurstAtRef.current = null
+    lastReflowSourceRef.current = null
     cancelPrevRectsRef.current = []
     clearConfirmPointerState()
     if (dismissed) {
@@ -1378,6 +1393,7 @@ function HoldToSign({
           reflowAnchorPointRef.current = null
           cancelPrevRectsRef.current = []
           lastReflowBurstAtRef.current = null
+          lastReflowSourceRef.current = null
         }
         return false
       }
@@ -1601,6 +1617,7 @@ function HoldToSign({
               reflowAnchorPointRef.current = null
               cancelPrevRectsRef.current = []
               lastReflowBurstAtRef.current = null
+              lastReflowSourceRef.current = null
               confirmReadyAtRef.current = 0
             }}
             onClick={(ev) => {

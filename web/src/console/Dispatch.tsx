@@ -241,6 +241,7 @@ const assignmentNamed = (id: string, act: string): Named => ({
  *  hold is impossible on this surface by construction. */
 const TOUCH_FUZZ_PX = 12
 const REFLOW_MOVE_PX = 8
+const MIN_VISIBLE_PX = 4
 const DISPLACED_GUARD_TTL_MS = 3000
 
 type ScreenPoint = { x: number; y: number }
@@ -288,7 +289,10 @@ function rectsOverlap(a: ViewportRect, b: ViewportRect, pad = 0): boolean {
 function isRectInViewport(r: ViewportRect): boolean {
   const vw = window.innerWidth || 1
   const vh = window.innerHeight || 1
-  return r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw
+  return r.bottom >= MIN_VISIBLE_PX
+    && r.top <= vh - MIN_VISIBLE_PX
+    && r.right >= MIN_VISIBLE_PX
+    && r.left <= vw - MIN_VISIBLE_PX
 }
 
 function isHoldContactIntact(
