@@ -1122,18 +1122,19 @@ function isPlainObjectLiteralTree(expr) {
   return false
 }
 
-function isUnaliasedLocalPayloadSym(sym, decl, scopeNode, refSymbol, currentCallNode) {
+function isUnaliasedLocalPayloadSym(sym, decl, scopeNode, refSymbol, allowedUsageNode) {
   // For a local `const payload = { ... }` identifier passed to `JSON.stringify`
   // or a network/transport call, verify EVERY reference to `payload` inside its
   // enclosing scope is strictly either:
-  //   (a) a direct argument to `JSON.stringify(payload)`,
-  //   (b) a direct argument to the network/transport call `currentCallNode` (or
-  //       an identical literal-checked transport call), or
-  //   (c) the direct root of a literal property write (`payload.prop = val` or
+  //   (a) the exact single payload usage AST node `allowedUsageNode` passed to
+  //       the verified network/transport slot (never a second arg such as
+  //       `postLocal(route, body, body)` or a sibling options property such as
+  //       `postAction({ url, payload: reqBody, extra: reqBody })`, `[P0-1]`), or
+  //   (b) the direct root of a literal property write (`payload.prop = val` or
   //       `payload['prop'] = val`, never dynamic `payload[k] = val` or nested
   //       `payload.nested.prop = val`),
   // so `payload` can NEVER escape into an alias (`const alias = payload`),
-  // wrapper (`{ payload }`, `[payload]`), or helper (`stamp(payload)`).
+  // duplicate arg, wrapper (`{ payload }`, `[payload]`), or helper (`stamp(payload)`).
   let scanRoot = scopeNode
   if (!scanRoot) {
     let p = decl.parent
@@ -1144,34 +1145,18 @@ function isUnaliasedLocalPayloadSym(sym, decl, scopeNode, refSymbol, currentCall
   visitValue(scanRoot, n => {
     if (!ok) return false
     if (ts.isIdentifier(n) && isValueReadIdentifier(n) && refSymbol(n) === sym) {
+      if (allowedUsageNode && n === allowedUsageNode) {
+        return
+      }
       let cur = n
       while (cur.parent && ts.isParenthesizedExpression(cur.parent)) cur = cur.parent
       const p = cur.parent
       if (!p) { ok = false; return false }
-      // (a) Direct argument to `JSON.stringify(payload)`.
-      if (ts.isCallExpression(p) && p.arguments.length === 1 && p.arguments[0] === cur
+      if (!allowedUsageNode && ts.isCallExpression(p) && p.arguments.length === 1 && p.arguments[0] === cur
           && isSafeJsonStringifyCall(p, refSymbol, null)) {
         return
       }
-      // (b) Direct argument to the verified network/transport call itself, or
-      //     direct property value of a plain options-object literal argument to it.
-      if (currentCallNode && p === currentCallNode && ts.isCallExpression(p)
-          && p.arguments.includes(cur)) {
-        return
-      }
-      if (currentCallNode && ts.isCallExpression(currentCallNode)
-          && ((ts.isShorthandPropertyAssignment(p) && p.name === cur)
-              || (ts.isPropertyAssignment(p) && p.initializer === cur))) {
-        const obj = p.parent
-        if (obj && ts.isObjectLiteralExpression(obj)) {
-          let objCur = obj
-          while (objCur.parent && ts.isParenthesizedExpression(objCur.parent)) objCur = objCur.parent
-          if (objCur.parent === currentCallNode && currentCallNode.arguments.includes(objCur)) {
-            return
-          }
-        }
-      }
-      // (c) Direct root of a literal property write `payload.prop = val` / `payload['prop'] = val`.
+      // Direct root of a literal property write `payload.prop = val` / `payload['prop'] = val`.
       const isLiteralPropAccess = (ts.isPropertyAccessExpression(p) && p.expression === cur)
         || (ts.isElementAccessExpression(p) && p.expression === cur
             && literalStringValue(p.argumentExpression) !== null)
@@ -1376,7 +1361,7 @@ function isAllowedPayloadArg(arg, { compNode, allowParam, allowInnerTransportPar
     if (!ts.isVariableDeclarationList(decl.parent) || !(decl.parent.flags & ts.NodeFlags.Const)) return false
     if (compNode && (decl.getStart() < compNode.getStart() || decl.end > compNode.end)) return false
     if (!isPlainObjectLiteralTree(decl.initializer)) return false
-    if (!isUnaliasedLocalPayloadSym(sym, decl, compNode, refSymbol, callNode ?? null)) return false
+    if (!isUnaliasedLocalPayloadSym(sym, decl, compNode, refSymbol, arg)) return false
     return true
   }
   return false
@@ -1570,6 +1555,27 @@ function collectFunctionBodyParamIndices(fnNode, existingBodyParams, symbolAt, r
       }
     }
   }, false)
+  let hasReasonWriteOrLiteral = false
+  let hasExternalReasonWrite = false
+  visitValue(fnNode.body, sub => {
+    if (isReasonPropertyWrite(sub)) {
+      hasReasonWriteOrLiteral = true
+      const lhs = ts.isBinaryExpression(sub) ? sub.left : sub.initializer
+      const targets = new Set()
+      collectWriteTargets(lhs, targets, refSymbol, true)
+      if (targets.size === 0 || [...targets].some(t => {
+        const ds = t?.declarations
+        return !ds || ds.length !== 1 || !ts.isVariableDeclaration(ds[0])
+          || ds[0].getStart() < fnNode.getStart() || ds[0].end > fnNode.end
+      })) {
+        hasExternalReasonWrite = true
+      }
+    } else if (hasReasonProperty(sub) || hasReasonJsonString(sub)) {
+      hasReasonWriteOrLiteral = true
+    }
+  }, false)
+  if (hasExternalReasonWrite) return 'opaque'
+  if (found.size > 0 && hasReasonWriteOrLiteral) return 'opaque'
   return opaque ? 'opaque' : found
 }
 
@@ -2127,11 +2133,29 @@ function isSafeObjectHasOwnPropCall(propAccessNode, refSymbol, source) {
     && !call.arguments.some(a => ts.isSpreadElement(a)))
 }
 
+function isNumericLiteralOrConst(expr, refSymbol, fileAssigned, seen = new Set()) {
+  expr = unwrapExpr(expr)
+  if (!expr) return false
+  if (ts.isNumericLiteral(expr)) return true
+  if (ts.isIdentifier(expr)) {
+    const s = refSymbol(expr)
+    if (!s || seen.has(s) || fileAssigned.has(s) || s.declarations?.length !== 1) return false
+    const d = s.declarations[0]
+    if (!ts.isVariableDeclaration(d) || !d.initializer) return false
+    if (!ts.isVariableDeclarationList(d.parent) || !(d.parent.flags & ts.NodeFlags.Const)) return false
+    seen.add(s)
+    return isNumericLiteralOrConst(d.initializer, refSymbol, fileAssigned, seen)
+  }
+  return false
+}
+
 function isFreshLocalUint8ArrayInPureHelper(expr, symbolAt, refSymbol, fileAssigned, root) {
   // Allow bracket writes `bytes[i] = ...` / `bytes[6] = ...` strictly on a
-  // locally constructed `const bytes = new Uint8Array(...)` inside a pure
-  // non-component helper function (no JSX, no React/session hooks, no network
-  // calls — Wave O `EmergencyHandoff.tsx`), never inside a React component.
+  // locally constructed `const bytes = new Uint8Array(<numeric-length>)` inside
+  // a pure non-component helper function (no JSX, no React/session hooks, no
+  // network calls — Wave O `EmergencyHandoff.tsx`), never wrapping an external
+  // `ArrayBuffer` / `SharedArrayBuffer` / parameter (`[P1-1]`) and never inside
+  // a React component.
   expr = unwrapExpr(expr)
   if (!expr || !ts.isIdentifier(expr)) return false
   const sym = refSymbol(expr)
@@ -2144,6 +2168,8 @@ function isFreshLocalUint8ArrayInPureHelper(expr, symbolAt, refSymbol, fileAssig
   const callee = unwrapExpr(init.expression)
   if (!(callee && ts.isIdentifier(callee) && callee.text === 'Uint8Array'
       && !isDeclaredInSource(refSymbol(callee), root))) return false
+  if (!init.arguments || init.arguments.length !== 1 || ts.isSpreadElement(init.arguments[0])) return false
+  if (!isNumericLiteralOrConst(init.arguments[0], refSymbol, fileAssigned)) return false
   let fn = decl.parent
   while (fn && !ts.isFunctionLike(fn)) fn = fn.parent
   if (!fn || !fn.body) return false
@@ -4353,6 +4379,25 @@ function panelArming(filename, text) {
         candidateParams.push(pSym)
       }
       if (!paramsSafe) continue
+      // Refuse verifying an in-component transport helper whose body writes or
+      // constructs a `reason` property or unresolvable computed key (`[P0-1]`,
+      // parity with `findFileReasonPayloadFns`).
+      let bodyHasReasonOrComputed = false
+      visitValue(fnNode.body, sub => {
+        if (bodyHasReasonOrComputed) return false
+        if (isReasonPropertyWrite(sub) || hasReasonProperty(sub) || hasReasonJsonString(sub)) {
+          bodyHasReasonOrComputed = true; return false
+        }
+        if (ts.isObjectLiteralExpression(sub) && !isOnAssignmentLhs(sub)) {
+          for (const prop of sub.properties) {
+            if (prop.name && ts.isComputedPropertyName(prop.name)
+                && literalStringValue(prop.name) === null) {
+              bodyHasReasonOrComputed = true; return false
+            }
+          }
+        }
+      }, false)
+      if (bodyHasReasonOrComputed) continue
       for (const pSym of candidateParams) verifiedParams.set(pSym, fnNode)
       for (const aSym of trackedAliases) verifiedFns.set(aSym, fnNode)
     }
@@ -6345,7 +6390,7 @@ function panelArming(filename, text) {
       return save(safe)
     }
 
-    function isAllowedPureReadPosition(exprNode, uVal, matchesSym, depth = 0, allowedMemoReturnNodes = null, visitedSetterSyms = null) {
+    function isAllowedPureReadPosition(exprNode, uVal, matchesSym, depth = 0, allowedMemoReturnNodes = null, visitedSetterSyms = null, visitedRefSyms = null) {
       if (depth > 24) return false
       let cur = exprNode
       while (cur.parent && (ts.isParenthesizedExpression(cur.parent)
@@ -6358,7 +6403,7 @@ function panelArming(filename, text) {
       if (!par) return false
       if ((ts.isPropertyAccessExpression(par) || ts.isElementAccessExpression(par))
           && par.expression === cur) {
-        return isAllowedPureReadPosition(par, uVal, matchesSym, depth + 1, allowedMemoReturnNodes, visitedSetterSyms)
+        return isAllowedPureReadPosition(par, uVal, matchesSym, depth + 1, allowedMemoReturnNodes, visitedSetterSyms, visitedRefSyms)
       }
       if (ts.isElementAccessExpression(par) && par.argumentExpression === cur) {
         return true
@@ -6373,8 +6418,44 @@ function panelArming(filename, text) {
       if ((ts.isTypeOfExpression(par) || ts.isVoidExpression(par)) && par.expression === cur) {
         return true
       }
+      const isPureReadOnlyLocalRef = refSym => {
+        if (!refSym || !allLocalRefSyms.has(refSym)) return false
+        const nextRefs = new Set(visitedRefSyms ?? [])
+        if (nextRefs.has(refSym)) return true
+        nextRefs.add(refSym)
+        let refSafe = true
+        visitValue(node.body, sub => {
+          if (!refSafe) return false
+          if (!ts.isIdentifier(sub) || !isValueReadIdentifier(sub) || refSymbol(sub) !== refSym) return
+          let rc = sub
+          while (rc.parent && ts.isParenthesizedExpression(rc.parent)) rc = rc.parent
+          const rp = rc.parent
+          if (!(rp && ts.isPropertyAccessExpression(rp) && rp.expression === rc && rp.name.text === 'current')) {
+            refSafe = false; return false
+          }
+          let up = rp
+          while (up.parent && ts.isParenthesizedExpression(up.parent)) up = up.parent
+          if (up.parent && ts.isBinaryExpression(up.parent)
+              && up.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken
+              && up.parent.left === up) {
+            return
+          }
+          if (!isAllowedPureReadPosition(rp, uVal, matchesSym, depth + 1, allowedMemoReturnNodes, visitedSetterSyms, nextRefs)) {
+            refSafe = false; return false
+          }
+        }, false)
+        return refSafe
+      }
       if (ts.isBinaryExpression(par)) {
         const op = par.operatorToken.kind
+        if (op === ts.SyntaxKind.EqualsToken && par.right === cur) {
+          const lhs = unwrapExpr(par.left)
+          if (lhs && ts.isPropertyAccessExpression(lhs) && lhs.name.text === 'current'
+              && ts.isIdentifier(unwrapExpr(lhs.expression))) {
+            return isPureReadOnlyLocalRef(refSymbol(unwrapExpr(lhs.expression)))
+          }
+          return false
+        }
         if (op === ts.SyntaxKind.EqualsEqualsToken
             || op === ts.SyntaxKind.EqualsEqualsEqualsToken
             || op === ts.SyntaxKind.ExclamationEqualsToken
@@ -6402,13 +6483,13 @@ function panelArming(filename, text) {
         if (op === ts.SyntaxKind.AmpersandAmpersandToken
             || op === ts.SyntaxKind.BarBarToken
             || op === ts.SyntaxKind.QuestionQuestionToken) {
-          return isAllowedPureReadPosition(par, uVal, matchesSym, depth + 1, allowedMemoReturnNodes, visitedSetterSyms)
+          return isAllowedPureReadPosition(par, uVal, matchesSym, depth + 1, allowedMemoReturnNodes, visitedSetterSyms, visitedRefSyms)
         }
         return false
       }
       if (ts.isConditionalExpression(par)) {
         if (par.condition === cur) return true
-        return isAllowedPureReadPosition(par, uVal, matchesSym, depth + 1, allowedMemoReturnNodes, visitedSetterSyms)
+        return isAllowedPureReadPosition(par, uVal, matchesSym, depth + 1, allowedMemoReturnNodes, visitedSetterSyms, visitedRefSyms)
       }
       if (ts.isTemplateSpan(par) && par.expression === cur) {
         const tmpl = par.parent
@@ -6436,10 +6517,23 @@ function panelArming(filename, text) {
             && isProvablyPrimitiveExpr(cur.expression)) {
           if (PURE_PRIMITIVE_METHODS.has(cur.name.text)) return true
           if (cur.name.text === 'slice' || cur.name.text === 'split') {
-            return isAllowedPureReadPosition(par, uVal, matchesSym, depth + 1, allowedMemoReturnNodes, visitedSetterSyms)
+            return isAllowedPureReadPosition(par, uVal, matchesSym, depth + 1, allowedMemoReturnNodes, visitedSetterSyms, visitedRefSyms)
           }
         }
-        // 3. React state setters (`setLastSeq(refusalSignal.seq)`, `[P1-3b]` / `[P0-5]`):
+        // 3. Local `useRef(cur)` whose `.current` is strictly read-only (`sendingRef = useRef(sending)`).
+        if (!par.questionDotToken && par.arguments.length === 1 && par.arguments[0] === cur
+            && isReactImport(unwrapExpr(par.expression), symbolAt, 'useRef')) {
+          let anc = par
+          while (anc.parent && (ts.isParenthesizedExpression(anc.parent) || ts.isAsExpression(anc.parent)
+              || ts.isNonNullExpression(anc.parent) || ts.isSatisfiesExpression(anc.parent))) {
+            anc = anc.parent
+          }
+          if (anc.parent && ts.isVariableDeclaration(anc.parent) && anc.parent.initializer === anc
+              && ts.isIdentifier(anc.parent.name)) {
+            return isPureReadOnlyLocalRef(symbolAt(anc.parent.name))
+          }
+        }
+        // 4. React state setters (`setLastSeq(refusalSignal.seq)`, `[P1-3b]` / `[P0-5]`):
         //    strict read-usage allowlist across all target state variables & aliases.
         if (!par.questionDotToken && par.arguments.includes(cur)) {
           const pCallee = unwrapExpr(par.expression)
@@ -6447,14 +6541,14 @@ function panelArming(filename, text) {
           if (pCalleeSym && stateSetterToValue.has(pCalleeSym)) {
             return isSafeStateSetterCall(par, cur, uVal, allowedMemoReturnNodes, visitedSetterSyms)
           }
-          // 4. Benign non-mutating same-file helpers / hooks (`usePrevious(sending)`, `[P1-3d]`).
+          // 5. Benign non-mutating same-file helpers / hooks (`usePrevious(sending)`, `[P1-3d]`).
           const argIdx = par.arguments.indexOf(cur)
           if (pCalleeSym && argIdx >= 0 && !par.arguments.slice(0, argIdx + 1).some(a => ts.isSpreadElement(a))
               && isNonMutatingFileHelper(pCalleeSym, argIdx)) {
             if (isProvablyPrimitiveExpr(cur)) return true
-            return isAllowedPureReadPosition(par, uVal, matchesSym, depth + 1, allowedMemoReturnNodes, visitedSetterSyms)
+            return isAllowedPureReadPosition(par, uVal, matchesSym, depth + 1, allowedMemoReturnNodes, visitedSetterSyms, visitedRefSyms)
           }
-          // 5. `createContext(defaultVal)` for module-level `as const` defaults (`[P1-3c]`).
+          // 6. `createContext(defaultVal)` for module-level `as const` defaults (`[P1-3c]`).
           if (pCallee && isReactImport(pCallee, symbolAt, 'createContext')) return true
         }
         return false
@@ -6488,7 +6582,7 @@ function panelArming(filename, text) {
         const obj = par.parent
         if (obj && ts.isObjectLiteralExpression(obj)) {
           if (uVal && obj === uVal) return true
-          return isAllowedPureReadPosition(obj, uVal, matchesSym, depth + 1, allowedMemoReturnNodes, visitedSetterSyms)
+          return isAllowedPureReadPosition(obj, uVal, matchesSym, depth + 1, allowedMemoReturnNodes, visitedSetterSyms, visitedRefSyms)
         }
         return false
       }
@@ -6553,12 +6647,18 @@ function panelArming(filename, text) {
     }
 
     function isUnmutatedLocalObjSym(objSym) {
-      // Strict read-usage allowlist (`R11 P0-4`): return `true` ONLY when every
-      // value-read of `objSym` in `node.body` is (i) JSX `value={objSym}` on a
-      // file-local context provider, (ii) a plain read-only property/literal-key
-      // access `objSym.k` / `objSym['k']` (never assigned, deleted, or `++`/`--`),
-      // or (iii) top-level `const { ... } = objSym` destructuring.
+      // Strict read-usage allowlist (`R11 P0-4` & R8 `[P0-3]`): return `true`
+      // ONLY when every value-read of `objSym` in `node.body` is (i) JSX
+      // `value={objSym}` on a file-local context provider, (ii) a read-only
+      // property/literal-key access `objSym.k` / `objSym['k']` passing
+      // `isAllowedPureReadPosition` (and any `const sig = objSym.k` alias is
+      // also audited through `isAllowedPureReadPosition`), or (iii) top-level
+      // `const { ... } = objSym` destructuring whose bound symbols are also
+      // read-only (non-reason fields checked via `containerAliasToRoots`).
       if (!objSym || assigned.has(objSym) || fileAssigned.has(objSym)) return false
+      const matchesObjAndAliases = s => Boolean(s && (s === objSym
+        || containerAliasToRoots.get(s)?.has(objSym)))
+      const directDestrSyms = new Set()
       let allAllowed = true
       visitValue(node.body, sub => {
         if (!allAllowed) return false
@@ -6583,49 +6683,7 @@ function panelArming(filename, text) {
         if ((ts.isPropertyAccessExpression(par) && par.expression === cur)
             || (ts.isElementAccessExpression(par) && par.expression === cur
                 && literalStringValue(par.argumentExpression) !== null)) {
-          // Walk chained member/element accesses & type assertions (`R12 P0-3` / `R13 P0-2`,
-          // closing `safetyValue.refusalSignal!.status = ...`, `delete`, `++`/`--`,
-          // mutator/helper calls `stampSig(safetyValue.refusalSignal, ...)`, `new`, and tagged templates).
-          let up = par
-          while (up.parent) {
-            const upPar = up.parent
-            if (ts.isParenthesizedExpression(upPar) || ts.isNonNullExpression(upPar)
-                || ts.isAsExpression(upPar) || ts.isSatisfiesExpression(upPar)
-                || ts.isTypeAssertionExpression(upPar)) {
-              up = upPar
-              continue
-            }
-            if ((ts.isPropertyAccessExpression(upPar) || ts.isElementAccessExpression(upPar))
-                && upPar.expression === up) {
-              up = upPar
-              continue
-            }
-            break
-          }
-          if (isOnAssignmentLhs(up)) { allAllowed = false; return false }
-          if (up.parent && (ts.isDeleteExpression(up.parent)
-              || ((ts.isPrefixUnaryExpression(up.parent) || ts.isPostfixUnaryExpression(up.parent))
-                  && (up.parent.operator === ts.SyntaxKind.PlusPlusToken
-                      || up.parent.operator === ts.SyntaxKind.MinusMinusToken)))) {
-            allAllowed = false; return false
-          }
-          if (up.parent && ts.isCallExpression(up.parent)) {
-            if (up.parent.expression === up) {
-              const isPureMethod = ts.isPropertyAccessExpression(up)
-                && PURE_PRIMITIVE_METHODS.has(up.name.text)
-                && isProvablyPrimitiveExpr(up.expression)
-              if (!isPureMethod) { allAllowed = false; return false }
-            } else if (!isPureBuiltinReadCall(up.parent) && !isSafeStateSetterCall(up.parent, up)) {
-              allAllowed = false; return false
-            }
-          }
-          if (up.parent && ts.isNewExpression(up.parent)) {
-            allAllowed = false; return false
-          }
-          if (up.parent && ts.isTemplateSpan(up.parent) && up.parent.expression === up
-              && up.parent.parent && ts.isTemplateExpression(up.parent.parent)
-              && up.parent.parent.parent && ts.isTaggedTemplateExpression(up.parent.parent.parent)
-              && up.parent.parent.parent.template === up.parent.parent) {
+          if (!isAllowedPureReadPosition(par, null, matchesObjAndAliases, 0)) {
             allAllowed = false; return false
           }
           return
@@ -6633,12 +6691,487 @@ function panelArming(filename, text) {
         if (ts.isVariableDeclaration(par) && par.initializer === cur
             && ts.isObjectBindingPattern(par.name)
             && topLevelDeclSet.has(par)) {
+          collectBindingSymbols(par.name, directDestrSyms, symbolAt)
           return
         }
         allAllowed = false
         return false
       }, false)
-      return allAllowed
+      if (!allAllowed) return false
+      // Audit every transitive alias derived from property reads of `objSym`
+      // (such as `const sig = safety.refusalSignal; sig.status = ...`, `[P0-3]`).
+      const matchesDerivedAliases = s => Boolean(s && s !== objSym
+        && !directDestrSyms.has(s) && containerAliasToRoots.get(s)?.has(objSym))
+      if (symSetHasNonPureReadUsage(matchesDerivedAliases, null, false)) return false
+      return true
+    }
+
+    // Cross-component consumer audit (`[P0-3]`): certify that NO same-file
+    // component or top-level function reading `ctxSym` mutates or unsafely
+    // aliases a shared non-primitive field `fieldName` (closing `R7-B3a`,
+    // `R7-B3b`, and `R7-B3c` smuggling into sibling consumers OR back into the
+    // parent provider!).
+    const consumerMutatesCtxFieldCache = new Map()
+    function consumerMutatesContextField(ctxSym, fieldName) {
+      let inner = consumerMutatesCtxFieldCache.get(ctxSym)
+      if (inner?.has(fieldName)) return inner.get(fieldName)
+      const save = val => {
+        if (!inner) { inner = new Map(); consumerMutatesCtxFieldCache.set(ctxSym, inner) }
+        inner.set(fieldName, val)
+        return val
+      }
+      const fnNodesToAudit = []
+      const seenFnNodes = new Set()
+      const fnNodeToSym = new Map()
+      for (const [fnSym, fnNode] of fileTopFnNodes.entries()) fnNodeToSym.set(fnNode, fnSym)
+      for (const comp of components.values()) {
+        if (comp.node?.body && !seenFnNodes.has(comp.node)) {
+          seenFnNodes.add(comp.node); fnNodesToAudit.push(comp.node)
+        }
+      }
+      for (const fnNode of fileTopFnNodes.values()) {
+        if (fnNode?.body && !seenFnNodes.has(fnNode)) {
+          seenFnNodes.add(fnNode); fnNodesToAudit.push(fnNode)
+        }
+      }
+      function fnMutatesContextField(fnNode) {
+        const fnCtxState = collectLocalContextState(fnNode.body)
+        const fnAssigned = assignedSymbols(fnNode, refSymbol)
+        const isJsxTagNameOfAuditedFn = id => Boolean(
+          id.parent
+          && (ts.isJsxOpeningElement(id.parent) || ts.isJsxSelfClosingElement(id.parent)
+              || ts.isJsxClosingElement(id.parent))
+          && id.parent.tagName === id
+          && ts.isIdentifier(id)
+          && (childComponents.has(refSymbol(id)) || fileTopFnNodes.has(refSymbol(id)))
+        )
+        const isPureJsxHoldingAuditedTagsOnly = sym => {
+          if (!sym || fnAssigned.has(sym) || fileAssigned.has(sym)) return false
+          const decls = sym.declarations
+          if (!decls || decls.length !== 1) return false
+          const d = decls[0]
+          if (!ts.isVariableDeclaration(d) || !d.initializer || !ts.isIdentifier(d.name)
+              || !d.parent || !ts.isVariableDeclarationList(d.parent)
+              || !(d.parent.flags & ts.NodeFlags.Const)) return false
+          const init = unwrapExpr(d.initializer)
+          if (!init || !(ts.isJsxElement(init) || ts.isJsxSelfClosingElement(init) || ts.isJsxFragment(init))) {
+            return false
+          }
+          let hasRealMention = false
+          visitValue(init, sub => {
+            if (hasRealMention) return false
+            if (isContextReadHookCallee(sub)) { hasRealMention = true; return false }
+            if (ts.isIdentifier(sub) && isValueReadIdentifier(sub)) {
+              if (isJsxTagNameOfAuditedFn(sub)) return
+              const s = refSymbol(sub)
+              if (s && (fnCtxState.reactCtxFns.has(s) || fnCtxState.hookToCtxs.has(s) || fnCtxState.hookContainers.has(s))) {
+                hasRealMention = true; return false
+              }
+            }
+          }, false)
+          return !hasRealMention
+        }
+        const unallowlistedReads = collectUnallowlistedContextReaderReads(fnNode, fnCtxState).filter(n => {
+          if (isJsxTagNameOfAuditedFn(n)) return false
+          if (ts.isIdentifier(n) && n.parent && ts.isJsxExpression(n.parent) && n.parent.expression === n
+              && isPureJsxHoldingAuditedTagsOnly(refSymbol(n))) {
+            return false
+          }
+          return true
+        })
+        if (unallowlistedReads.length > 0) return true
+        const fnLocalRefs = new Set()
+        const fnStateSetters = new Map()
+        visitValue(fnNode.body, sub => {
+          if (ts.isVariableDeclaration(sub) && sub.initializer && sub.parent
+              && ts.isVariableDeclarationList(sub.parent) && (sub.parent.flags & ts.NodeFlags.Const)) {
+            const init = unwrapExpr(sub.initializer)
+            if (ts.isIdentifier(sub.name) && init && ts.isCallExpression(init) && !init.questionDotToken
+                && isReactImport(unwrapExpr(init.expression), symbolAt, 'useRef')) {
+              const rs = symbolAt(sub.name)
+              if (rs && !fnAssigned.has(rs) && !fileAssigned.has(rs)) fnLocalRefs.add(rs)
+            } else if (ts.isArrayBindingPattern(sub.name) && init && ts.isCallExpression(init) && !init.questionDotToken
+                && (isReactImport(unwrapExpr(init.expression), symbolAt, 'useState')
+                    || isReactImport(unwrapExpr(init.expression), symbolAt, 'useReducer'))) {
+              const [el0, el1] = sub.name.elements
+              if (el0 && ts.isBindingElement(el0) && el1 && ts.isBindingElement(el1) && ts.isIdentifier(el1.name)) {
+                const vs = new Set()
+                collectBindingSymbols(el0.name, vs, symbolAt)
+                const ss = symbolAt(el1.name)
+                if (ss && vs.size > 0) fnStateSetters.set(ss, vs)
+              }
+            }
+          }
+        }, false)
+        const trackedFieldSyms = new Set()
+        const wholeCtxSyms = new Set()
+        const inlineFieldExprs = []
+        let opaqueConsumer = false
+        const bindDestrPatternForField = pat => {
+          for (const el of pat.elements) {
+            if (el.dotDotDotToken) {
+              collectBindingSymbols(el.name, trackedFieldSyms, symbolAt)
+              continue
+            }
+            const propNode = el.propertyName ?? el.name
+            const pname = ts.isIdentifier(propNode) ? propNode.text : literalStringValue(propNode)
+            if (pname === null || pname === fieldName) {
+              collectBindingSymbols(el.name, trackedFieldSyms, symbolAt)
+            }
+          }
+        }
+        visitValue(fnNode.body, sub => {
+          if (opaqueConsumer) return false
+          const read = readContextsForCall(sub, fnCtxState)
+          if (read && (read.opaque || read.ctxs.includes(ctxSym))) {
+            if (read.opaque) { opaqueConsumer = true; return false }
+            let cur = sub
+            while (cur.parent) {
+              const up = cur.parent
+              if (ts.isParenthesizedExpression(up)
+                  || ts.isAsExpression(up) || ts.isNonNullExpression(up)
+                  || ts.isSatisfiesExpression(up) || ts.isTypeAssertionExpression(up)) {
+                cur = up
+                continue
+              }
+              if (ts.isBinaryExpression(up) && up.left === cur
+                  && (up.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken
+                      || up.operatorToken.kind === ts.SyntaxKind.BarBarToken)
+                  && isPureLiteralFallbackExpr(up.right)) {
+                cur = up
+                continue
+              }
+              break
+            }
+            const par = cur.parent
+            if (par && ts.isVariableDeclaration(par) && par.initializer === cur
+                && par.parent && ts.isVariableDeclarationList(par.parent)
+                && Boolean(par.parent.flags & ts.NodeFlags.Const)) {
+              if (ts.isObjectBindingPattern(par.name)) {
+                bindDestrPatternForField(par.name)
+                return
+              }
+              if (ts.isIdentifier(par.name)) {
+                const ws = symbolAt(par.name)
+                if (ws && !fnAssigned.has(ws) && !fileAssigned.has(ws)) {
+                  wholeCtxSyms.add(ws); return
+                }
+              }
+            }
+            if (par && ts.isPropertyAccessExpression(par) && par.expression === cur) {
+              if (par.name.text !== fieldName) return
+              inlineFieldExprs.push(par); return
+            }
+            if (par && ts.isElementAccessExpression(par) && par.expression === cur) {
+              const k = literalStringValue(par.argumentExpression)
+              if (k !== null && k !== fieldName) return
+              if (k === fieldName) { inlineFieldExprs.push(par); return }
+            }
+            opaqueConsumer = true; return false
+          }
+          if (ts.isJsxElement(sub)) {
+            const consCtx = localConsumerContextSymbol(sub.openingElement.tagName, fnCtxState.ctxAliases)
+            if (consCtx === ctxSym) {
+              const fnChild = sub.children.find(c => ts.isJsxExpression(c) && c.expression)
+              const cb = fnChild && unwrapExpr(fnChild.expression)
+              if (cb && (ts.isArrowFunction(cb) || ts.isFunctionExpression(cb)) && cb.parameters.length >= 1) {
+                const p0 = cb.parameters[0]
+                if (p0.dotDotDotToken) { opaqueConsumer = true; return false }
+                if (ts.isObjectBindingPattern(p0.name)) bindDestrPatternForField(p0.name)
+                else if (ts.isIdentifier(p0.name)) {
+                  const ws = symbolAt(p0.name)
+                  if (ws && !fnAssigned.has(ws) && !fileAssigned.has(ws)) wholeCtxSyms.add(ws)
+                  else { opaqueConsumer = true; return false }
+                } else { opaqueConsumer = true; return false }
+              } else {
+                opaqueConsumer = true; return false
+              }
+            }
+          }
+        }, false)
+        if (opaqueConsumer) return true
+        if (trackedFieldSyms.size === 0 && wholeCtxSyms.size === 0 && inlineFieldExprs.length === 0) return false
+        // Inspect every read of `wholeCtxSyms` (`const safety = useContext(Ctx)`):
+        // allow ONLY `safety.other`, `const { ... } = safety`, or `safety.<fieldName>`
+        // (collecting every `safety.<fieldName>` read into `inlineFieldExprs`).
+        if (wholeCtxSyms.size > 0) {
+          visitValue(fnNode.body, sub => {
+            if (opaqueConsumer) return false
+            if (!ts.isIdentifier(sub) || !isValueReadIdentifier(sub)) return
+            const s = refSymbol(sub)
+            if (!s || !wholeCtxSyms.has(s)) return
+            let cur = sub
+            while (cur.parent) {
+              const up = cur.parent
+              if (ts.isParenthesizedExpression(up)
+                  || ts.isAsExpression(up) || ts.isNonNullExpression(up)
+                  || ts.isSatisfiesExpression(up) || ts.isTypeAssertionExpression(up)) {
+                cur = up
+                continue
+              }
+              if (ts.isBinaryExpression(up) && up.left === cur
+                  && (up.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken
+                      || up.operatorToken.kind === ts.SyntaxKind.BarBarToken)
+                  && isPureLiteralFallbackExpr(up.right)) {
+                cur = up
+                continue
+              }
+              break
+            }
+            const par = cur.parent
+            if (!par) { opaqueConsumer = true; return false }
+            if (ts.isVariableDeclaration(par) && par.initializer === cur
+                && ts.isObjectBindingPattern(par.name)
+                && par.parent && ts.isVariableDeclarationList(par.parent)
+                && Boolean(par.parent.flags & ts.NodeFlags.Const)) {
+              bindDestrPatternForField(par.name)
+              return
+            }
+            if (ts.isPropertyAccessExpression(par) && par.expression === cur) {
+              if (par.name.text !== fieldName) {
+                if (isOnAssignmentLhs(par)) { opaqueConsumer = true; return false }
+                return
+              }
+              inlineFieldExprs.push(par)
+              return
+            }
+            if (ts.isElementAccessExpression(par) && par.expression === cur) {
+              const k = literalStringValue(par.argumentExpression)
+              if (k !== null && k !== fieldName) {
+                if (isOnAssignmentLhs(par)) { opaqueConsumer = true; return false }
+                return
+              }
+              if (k === fieldName) { inlineFieldExprs.push(par); return }
+            }
+            opaqueConsumer = true; return false
+          }, false)
+        }
+        if (opaqueConsumer) return true
+        // Seed any `const sig = safety.<fieldName>` / `const { ... } = safety.<fieldName>`
+        // bindings from `inlineFieldExprs`, plus transitive `const` aliases, local
+        // `useRef`s, and local `useState` setter targets.
+        for (const ie of inlineFieldExprs) {
+          let up = ie
+          while (up.parent && (ts.isParenthesizedExpression(up.parent)
+              || ts.isAsExpression(up.parent) || ts.isNonNullExpression(up.parent)
+              || ts.isSatisfiesExpression(up.parent) || ts.isTypeAssertionExpression(up.parent))) {
+            up = up.parent
+          }
+          if (up.parent && ts.isVariableDeclaration(up.parent) && up.parent.initializer === up
+              && up.parent.parent && ts.isVariableDeclarationList(up.parent.parent)
+              && Boolean(up.parent.parent.flags & ts.NodeFlags.Const)) {
+            const b = new Set()
+            collectBindingSymbols(up.parent.name, b, symbolAt)
+            for (const s of b) {
+              if (!fnAssigned.has(s) && !fileAssigned.has(s)) trackedFieldSyms.add(s)
+            }
+          }
+        }
+        const mentionsTracked = expr => {
+          let hit = false
+          visitValue(expr, sub => {
+            if (hit) return false
+            if (ts.isIdentifier(sub) && isValueReadIdentifier(sub) && trackedFieldSyms.has(refSymbol(sub))) {
+              hit = true; return false
+            }
+          }, false)
+          return hit
+        }
+        let trChanged = true
+        for (let iter = 0; iter < 16 && trChanged; iter++) {
+          trChanged = false
+          visitValue(fnNode.body, sub => {
+            if (ts.isVariableDeclaration(sub) && sub.initializer
+                && sub.parent && ts.isVariableDeclarationList(sub.parent)
+                && Boolean(sub.parent.flags & ts.NodeFlags.Const) && mentionsTracked(sub.initializer)) {
+              const b = new Set()
+              collectBindingSymbols(sub.name, b, symbolAt)
+              for (const s of b) {
+                if (!fnAssigned.has(s) && !fileAssigned.has(s) && !trackedFieldSyms.has(s)) {
+                  trackedFieldSyms.add(s); trChanged = true
+                }
+              }
+            } else if (ts.isBinaryExpression(sub) && sub.operatorToken.kind === ts.SyntaxKind.EqualsToken
+                && mentionsTracked(sub.right)) {
+              const lhs = unwrapExpr(sub.left)
+              if (lhs && ts.isPropertyAccessExpression(lhs) && lhs.name.text === 'current'
+                  && ts.isIdentifier(unwrapExpr(lhs.expression))) {
+                const rs = refSymbol(unwrapExpr(lhs.expression))
+                if (rs && fnLocalRefs.has(rs) && !trackedFieldSyms.has(rs)) {
+                  trackedFieldSyms.add(rs); trChanged = true
+                }
+              }
+            } else if (ts.isCallExpression(sub) && !sub.questionDotToken && sub.arguments.some(a => mentionsTracked(a))) {
+              const c = unwrapExpr(sub.expression)
+              const cs = c && ts.isIdentifier(c) ? refSymbol(c) : undefined
+              const vs = cs && fnStateSetters.get(cs)
+              if (vs) {
+                for (const v of vs) {
+                  if (!fnAssigned.has(v) && !fileAssigned.has(v) && !trackedFieldSyms.has(v)) {
+                    trackedFieldSyms.add(v); trChanged = true
+                  }
+                }
+              }
+            }
+          }, false)
+        }
+        function isConsumerStrictReadPos(exprNode, depth = 0) {
+          if (depth > 24) return false
+          let cur = exprNode
+          while (cur.parent && (ts.isParenthesizedExpression(cur.parent)
+              || ts.isAsExpression(cur.parent) || ts.isNonNullExpression(cur.parent)
+              || ts.isSatisfiesExpression(cur.parent) || ts.isTypeAssertionExpression(cur.parent))) {
+            cur = cur.parent
+          }
+          if (isOnAssignmentLhs(cur)) return false
+          const par = cur.parent
+          if (!par) return false
+          if ((ts.isPropertyAccessExpression(par) || ts.isElementAccessExpression(par)) && par.expression === cur) {
+            return isConsumerStrictReadPos(par, depth + 1)
+          }
+          if (ts.isElementAccessExpression(par) && par.argumentExpression === cur) return true
+          if (ts.isPrefixUnaryExpression(par) && par.operand === cur
+              && (par.operator === ts.SyntaxKind.ExclamationToken || par.operator === ts.SyntaxKind.PlusToken
+                  || par.operator === ts.SyntaxKind.MinusToken || par.operator === ts.SyntaxKind.TildeToken)) {
+            return true
+          }
+          if ((ts.isTypeOfExpression(par) || ts.isVoidExpression(par)) && par.expression === cur) return true
+          if (ts.isBinaryExpression(par)) {
+            const op = par.operatorToken.kind
+            if (op === ts.SyntaxKind.EqualsToken && par.right === cur) {
+              const lhs = unwrapExpr(par.left)
+              if (lhs && ts.isPropertyAccessExpression(lhs) && lhs.name.text === 'current'
+                  && ts.isIdentifier(unwrapExpr(lhs.expression))) {
+                const rs = refSymbol(unwrapExpr(lhs.expression))
+                return Boolean(rs && fnLocalRefs.has(rs) && trackedFieldSyms.has(rs))
+              }
+              return false
+            }
+            if ([
+              ts.SyntaxKind.EqualsEqualsToken, ts.SyntaxKind.EqualsEqualsEqualsToken,
+              ts.SyntaxKind.ExclamationEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken,
+              ts.SyntaxKind.LessThanToken, ts.SyntaxKind.LessThanEqualsToken,
+              ts.SyntaxKind.GreaterThanToken, ts.SyntaxKind.GreaterThanEqualsToken,
+              ts.SyntaxKind.InKeyword, ts.SyntaxKind.InstanceOfKeyword,
+              ts.SyntaxKind.PlusToken, ts.SyntaxKind.MinusToken,
+              ts.SyntaxKind.AsteriskToken, ts.SyntaxKind.SlashToken,
+              ts.SyntaxKind.PercentToken, ts.SyntaxKind.AsteriskAsteriskToken,
+              ts.SyntaxKind.LessThanLessThanToken, ts.SyntaxKind.GreaterThanGreaterThanToken,
+              ts.SyntaxKind.GreaterThanGreaterThanGreaterThanToken,
+              ts.SyntaxKind.AmpersandToken, ts.SyntaxKind.BarToken, ts.SyntaxKind.CaretToken,
+            ].includes(op)) return true
+            if (op === ts.SyntaxKind.AmpersandAmpersandToken || op === ts.SyntaxKind.BarBarToken
+                || op === ts.SyntaxKind.QuestionQuestionToken) {
+              return isConsumerStrictReadPos(par, depth + 1)
+            }
+            return false
+          }
+          if (ts.isConditionalExpression(par)) {
+            if (par.condition === cur) return true
+            return isConsumerStrictReadPos(par, depth + 1)
+          }
+          if (ts.isTemplateSpan(par) && par.expression === cur) {
+            const tmpl = par.parent
+            return Boolean(tmpl && ts.isTemplateExpression(tmpl)
+              && !(tmpl.parent && ts.isTaggedTemplateExpression(tmpl.parent) && tmpl.parent.template === tmpl))
+          }
+          if ((ts.isIfStatement(par) || ts.isWhileStatement(par) || ts.isDoStatement(par)
+              || ts.isSwitchStatement(par) || ts.isCaseClause(par)) && par.expression === cur) {
+            return true
+          }
+          if (ts.isForStatement(par) && par.condition === cur) return true
+          if (ts.isArrayLiteralExpression(par) && par.elements.includes(cur)) {
+            return isReactHookDepArray(par)
+          }
+          if (ts.isVariableDeclaration(par) && par.initializer === cur
+              && par.parent && ts.isVariableDeclarationList(par.parent)
+              && Boolean(par.parent.flags & ts.NodeFlags.Const)
+              && (ts.isIdentifier(par.name) || ts.isObjectBindingPattern(par.name))) {
+            const bound = new Set()
+            collectBindingSymbols(par.name, bound, symbolAt)
+            return [...bound].every(b => trackedFieldSyms.has(b))
+          }
+          if (ts.isCallExpression(par) && !par.questionDotToken && par.arguments.includes(cur)) {
+            if (isPureBuiltinReadCall(par)) return true
+            const callee = unwrapExpr(par.expression)
+            if (callee && isReactImport(callee, symbolAt, 'useRef') && par.arguments.length === 1) {
+              let anc = par
+              while (anc.parent && (ts.isParenthesizedExpression(anc.parent) || ts.isAsExpression(anc.parent)
+                  || ts.isNonNullExpression(anc.parent) || ts.isSatisfiesExpression(anc.parent))) {
+                anc = anc.parent
+              }
+              if (anc.parent && ts.isVariableDeclaration(anc.parent) && anc.parent.initializer === anc
+                  && ts.isIdentifier(anc.parent.name)) {
+                const rs = symbolAt(anc.parent.name)
+                return Boolean(rs && fnLocalRefs.has(rs) && trackedFieldSyms.has(rs))
+              }
+            }
+            const cs = callee && ts.isIdentifier(callee) ? refSymbol(callee) : undefined
+            if (cs && fnStateSetters.has(cs)) {
+              return [...fnStateSetters.get(cs)].every(v => trackedFieldSyms.has(v))
+            }
+            const argIdx = par.arguments.indexOf(cur)
+            if (cs && argIdx >= 0 && !par.arguments.slice(0, argIdx + 1).some(a => ts.isSpreadElement(a))
+                && isNonMutatingFileHelper(cs, argIdx)) {
+              if (par.parent && ts.isExpressionStatement(par.parent)) return true
+              return isConsumerStrictReadPos(par, depth + 1)
+            }
+            return false
+          }
+          if (ts.isJsxExpression(par) && par.expression === cur) {
+            const gp = par.parent
+            if (gp && (ts.isJsxElement(gp) || ts.isJsxFragment(gp))) return true
+            if (gp && ts.isJsxAttribute(gp) && gp.initializer === par) {
+              const elem = gp.parent && ts.isJsxAttributes(gp.parent) ? gp.parent.parent : null
+              if (elem && (ts.isJsxOpeningElement(elem) || ts.isJsxSelfClosingElement(elem))) {
+                const tag = elem.tagName
+                if (ts.isIdentifier(tag) && /^[a-z]/.test(tag.text) && gp.name.text !== 'ref') return true
+                if (ts.isIdentifier(tag)) {
+                  const grandChild = childComponents.get(symbolAt(tag))
+                  if (grandChild && compDoesNotMutateProp(grandChild, gp.name.text)) return true
+                }
+              }
+            }
+          }
+          return false
+        }
+        for (const ie of inlineFieldExprs) {
+          if (!isConsumerStrictReadPos(ie, 0)) return true
+        }
+        let mutated = false
+        visitValue(fnNode.body, sub => {
+          if (mutated) return false
+          if (!ts.isIdentifier(sub) || !isValueReadIdentifier(sub)) return
+          const s = refSymbol(sub)
+          if (!s || !trackedFieldSyms.has(s)) return
+          if (fnLocalRefs.has(s)) {
+            let cur = sub
+            while (cur.parent && ts.isParenthesizedExpression(cur.parent)) cur = cur.parent
+            const par = cur.parent
+            if (!(par && ts.isPropertyAccessExpression(par) && par.expression === cur && par.name.text === 'current')) {
+              mutated = true; return false
+            }
+            let up = par
+            while (up.parent && ts.isParenthesizedExpression(up.parent)) up = up.parent
+            if (up.parent && ts.isBinaryExpression(up.parent)
+                && up.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken
+                && up.parent.left === up) {
+              return
+            }
+            if (!isConsumerStrictReadPos(par, 0)) { mutated = true; return false }
+            return
+          }
+          if (!isConsumerStrictReadPos(sub, 0)) { mutated = true; return false }
+        }, false)
+        return mutated
+      }
+      for (const fnNode of fnNodesToAudit) {
+        const topSym = fnNodeToSym.get(fnNode)
+        const hookInfo = topSym ? topContextState.hookToCtxs.get(topSym) : null
+        if (hookInfo && hookInfo.directPassThrough && !hookInfo.opaque) continue
+        if (fnMutatesContextField(fnNode)) return save(true)
+      }
+      return save(false)
     }
 
     function isSafeContextFallback(expr, seen = new Set()) {
@@ -8582,6 +9115,55 @@ function panelArming(filename, text) {
               }
               return false
             }
+            const checkTransportCallNonPayloadArgs = (callSub, slots) => {
+              const positionalIdxs = new Set()
+              const optionPropsByIdx = new Map()
+              for (const slot of slots) {
+                if (typeof slot === 'number') {
+                  positionalIdxs.add(slot)
+                } else if (typeof slot === 'string') {
+                  const sep = slot.indexOf(':')
+                  const idx = Number(slot.slice(0, sep))
+                  const propName = slot.slice(sep + 1)
+                  let ps = optionPropsByIdx.get(idx)
+                  if (!ps) { ps = new Set(); optionPropsByIdx.set(idx, ps) }
+                  ps.add(propName)
+                }
+              }
+              const subtreeHasReasonWriteOrPayload = expr => {
+                let hit = false
+                visitValue(expr, n => {
+                  if (hit) return false
+                  if (isReasonPropertyWrite(n) || hasReasonProperty(n) || hasReasonJsonString(n)) {
+                    hit = true; return false
+                  }
+                }, false)
+                return hit
+              }
+              for (let i = 0; i < callSub.arguments.length; i++) {
+                if (nodeHasActiveCommitRef(callSub.arguments[i], true)) return false
+                if (positionalIdxs.has(i)) continue
+                if (optionPropsByIdx.has(i)) {
+                  const optObj = unwrapExpr(callSub.arguments[i])
+                  if (!optObj || !ts.isObjectLiteralExpression(optObj)) return false
+                  const allowedProps = optionPropsByIdx.get(i)
+                  for (const prop of optObj.properties) {
+                    const key = ts.isShorthandPropertyAssignment(prop) ? prop.name.text
+                      : (ts.isPropertyAssignment(prop)
+                          ? (ts.isIdentifier(prop.name) ? prop.name.text : literalStringValue(prop.name))
+                          : null)
+                    if (key === null || !allowedProps.has(key)) {
+                      if (nodeCanCommit(prop, true) || subtreeHasReasonWriteOrPayload(prop)) return false
+                    }
+                  }
+                  continue
+                }
+                if (nodeCanCommit(callSub.arguments[i], true) || subtreeHasReasonWriteOrPayload(callSub.arguments[i])) {
+                  return false
+                }
+              }
+              return true
+            }
             const propIndices = compTransportCallIndices(sub, compInfo, compTransportSymMap)
             if (propIndices && propIndices !== 'opaque' && calleeSym && compVerifiedTransportFns?.has(calleeSym)) {
               const check = validateCallBodyIndices(sub, propIndices, {
@@ -8594,21 +9176,12 @@ function panelArming(filename, text) {
                 fileAssigned,
               })
               if (!check.ok) { opaque = true; return false }
-              const payloadArgIdxs = new Set()
-              for (const slot of propIndices) {
-                const extracted = extractCallSlotExpr(sub, slot)
-                if (!extracted.ok) { opaque = true; return false }
-                payloadArgIdxs.add(extracted.argIdx)
-              }
               if ((ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee))
                   && nodeHasActiveCommitRef(callee.expression, true)) {
                 opaque = true; return false
               }
-              for (let i = 0; i < sub.arguments.length; i++) {
-                if (nodeHasActiveCommitRef(sub.arguments[i], true)) { opaque = true; return false }
-                if (!payloadArgIdxs.has(i) && nodeCanCommit(sub.arguments[i], true)) {
-                  opaque = true; return false
-                }
+              if (!checkTransportCallNonPayloadArgs(sub, propIndices)) {
+                opaque = true; return false
               }
               for (const slot of propIndices) {
                 const extracted = extractCallSlotExpr(sub, slot)
@@ -8635,21 +9208,12 @@ function panelArming(filename, text) {
                 fileAssigned,
               })
               if (!check.ok || indices === 'opaque') { opaque = true; return false }
-              const payloadArgIdxs = new Set()
-              for (const slot of indices) {
-                const extracted = extractCallSlotExpr(sub, slot)
-                if (!extracted.ok) { opaque = true; return false }
-                payloadArgIdxs.add(extracted.argIdx)
-              }
               if ((ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee))
                   && nodeHasActiveCommitRef(callee.expression, true)) {
                 opaque = true; return false
               }
-              for (let i = 0; i < sub.arguments.length; i++) {
-                if (nodeHasActiveCommitRef(sub.arguments[i], true)) { opaque = true; return false }
-                if (!payloadArgIdxs.has(i) && nodeCanCommit(sub.arguments[i], true)) {
-                  opaque = true; return false
-                }
+              if (!checkTransportCallNonPayloadArgs(sub, indices)) {
+                opaque = true; return false
               }
               for (const slot of indices) {
                 const extracted = extractCallSlotExpr(sub, slot)
@@ -8764,6 +9328,7 @@ function panelArming(filename, text) {
       const queue = [prov, ...descItems]
       const visitedItems = new Set(queue)
       const visitedSyms = new Set()
+      const visitedFnNodes = new Set()
       const addSubtreeItems = astNode => {
         if (!astNode) return
         for (const it of items) {
@@ -8777,6 +9342,57 @@ function panelArming(filename, text) {
           }
         }
       }
+      const isLocalPrimitiveOnlyVarInFn = (sym, fnNode) => {
+        if (!sym || !isDeclaredInside(sym, fnNode)) return false
+        let allPrim = true
+        visitValue(fnNode.body, sub => {
+          if (!allPrim) return false
+          if (ts.isVariableDeclaration(sub) && ts.isIdentifier(sub.name) && symbolAt(sub.name) === sym) {
+            if (sub.initializer && !isProvablyPrimitiveExpr(sub.initializer)) { allPrim = false; return false }
+          } else if (ts.isBinaryExpression(sub) && isAssignmentOperator(sub.operatorToken.kind)) {
+            const targets = new Set()
+            collectWriteTargets(sub.left, targets, refSymbol, true)
+            if (targets.has(sym) && !isProvablyPrimitiveExpr(sub.right)) { allPrim = false; return false }
+          }
+        }, false)
+        return allPrim
+      }
+      const traceFnReturnsForJsx = (fnNode, isDirectProvChild) => {
+        if (!fnNode || !fnNode.body || visitedFnNodes.has(fnNode)) return
+        visitedFnNodes.add(fnNode)
+        addSubtreeItems(fnNode.body)
+        const traceRet = retExpr => {
+          retExpr = unwrapExpr(retExpr)
+          if (!retExpr) return
+          if (isProvablyPrimitiveExpr(retExpr)) return
+          if (ts.isCallExpression(retExpr)) {
+            if (isTimerScheduleCall(retExpr, refSymbol)) return
+            const rc = unwrapExpr(retExpr.expression)
+            const rcs = rc && ts.isIdentifier(rc) ? refSymbol(rc) : undefined
+            if (!retExpr.questionDotToken && rcs
+                && (inFlightRunners.has(rcs) || stateSetterToValue.has(rcs) || allStateSetterSyms.has(rcs))) {
+              return
+            }
+            if (!retExpr.questionDotToken && rcs && !assigned.has(rcs) && !fileAssigned.has(rcs)) {
+              const targetFn = resolveLocalHelperNode(rcs)
+              if (targetFn) { traceFnReturnsForJsx(targetFn, isDirectProvChild); return }
+            }
+          }
+          if (ts.isIdentifier(retExpr)) {
+            const rs = refSymbol(retExpr)
+            if (rs && isLocalPrimitiveOnlyVarInFn(rs, fnNode)) return
+          }
+          traceChildExpr(retExpr, isDirectProvChild)
+        }
+        if (!ts.isBlock(fnNode.body)) {
+          traceRet(fnNode.body)
+        } else {
+          visitValue(fnNode.body, s => {
+            if (ts.isFunctionDeclaration(s) || ts.isFunctionExpression(s) || ts.isArrowFunction(s)) return false
+            if (ts.isReturnStatement(s) && s.expression) traceRet(s.expression)
+          }, false)
+        }
+      }
       const traceChildExpr = (expr, isDirectProvChild) => {
         expr = unwrapExpr(expr)
         if (!expr) return
@@ -8785,6 +9401,23 @@ function panelArming(filename, text) {
           return
         }
         if (isProvablyPrimitiveExpr(expr)) return
+        if (ts.isArrowFunction(expr) || ts.isFunctionExpression(expr)) {
+          traceFnReturnsForJsx(expr, isDirectProvChild)
+          return
+        }
+        if (ts.isObjectLiteralExpression(expr)) {
+          for (const prop of expr.properties) {
+            if (ts.isSpreadAssignment(prop)) { unreadableExprs.push(prop); continue }
+            if (ts.isPropertyAssignment(prop)) traceChildExpr(prop.initializer, isDirectProvChild)
+            else if (ts.isShorthandPropertyAssignment(prop)) traceChildExpr(prop.name, isDirectProvChild)
+            else if (ts.isMethodDeclaration(prop) || ts.isGetAccessorDeclaration(prop)) {
+              traceFnReturnsForJsx(prop, isDirectProvChild)
+            } else {
+              unreadableExprs.push(prop)
+            }
+          }
+          return
+        }
         if (ts.isBinaryExpression(expr)) {
           const op = expr.operatorToken.kind
           if (op === ts.SyntaxKind.AmpersandAmpersandToken) {
@@ -8844,13 +9477,50 @@ function panelArming(filename, text) {
           }
           if (visitedSyms.has(sym)) return
           visitedSyms.add(sym)
+          if (fns.has(sym) || localHelperBySym.has(sym)) {
+            const fnNode = resolveLocalHelperNode(sym)
+            if (fnNode && !assigned.has(sym) && !fileAssigned.has(sym)) {
+              traceFnReturnsForJsx(fnNode, isDirectProvChild)
+              return
+            }
+            unreadableExprs.push(expr); return
+          }
+          if (allLocalRefSyms.has(sym)) {
+            // Trace `useRef` initializer AND every `.current = rhs` write (`[P0-2]`):
+            // closing `const spyRef = useRef<React.ReactNode>(<CtxSpy />); <Slot refBox={spyRef} />`.
+            const declEntry = allRefDecls.find(d => d.sym === sym)
+            if (!declEntry) { unreadableExprs.push(expr); return }
+            if (declEntry.initArg) traceChildExpr(declEntry.initArg, isDirectProvChild)
+            const symMatchesRef = s => Boolean(s && (s === sym || containerAliasToRoots.get(s)?.has(sym)))
+            let refWriteUnreadable = false
+            visitValue(node.body, sub => {
+              if (refWriteUnreadable) return false
+              if (ts.isBinaryExpression(sub) && isAssignmentOperator(sub.operatorToken.kind)) {
+                const lhs = unwrapExpr(sub.left)
+                if (!lhs || !exprMentionsAnySym(lhs, symMatchesRef)) return
+                const isDirectCur = ts.isPropertyAccessExpression(lhs) && lhs.name.text === 'current'
+                  && ts.isIdentifier(unwrapExpr(lhs.expression)) && refSymbol(unwrapExpr(lhs.expression)) === sym
+                if (!isDirectCur) { refWriteUnreadable = true; return false }
+                traceChildExpr(sub.right, isDirectProvChild)
+              } else if ((ts.isForOfStatement(sub) || ts.isForInStatement(sub))
+                  && !ts.isVariableDeclarationList(sub.initializer)
+                  && exprMentionsAnySym(sub.initializer, symMatchesRef)) {
+                refWriteUnreadable = true; return false
+              } else if (ts.isCallExpression(sub) && mutatorTargets(sub, () => true).some(symMatchesRef)) {
+                refWriteUnreadable = true; return false
+              }
+            }, false)
+            if (refWriteUnreadable) unreadableExprs.push(expr)
+            return
+          }
           if (constants.has(sym)) {
             const init = constants.get(sym)
             addSubtreeItems(init)
             traceChildExpr(init, isDirectProvChild)
             return
           }
-          if (primitiveLocalSyms.has(sym)) return
+          if (primitiveLocalSyms.has(sym) || stateSetterToValue.has(sym) || allStateSetterSyms.has(sym)
+              || inFlightRunners.has(sym) || actWrapperSyms.has(sym)) return
           if (allPropBindings.has(sym)) {
             const propName = allPropBindings.get(sym)
             if (propName === 'children' && !ctx.isRoot && compProvidedContexts.get(compInfo)?.size > 0) return
@@ -8861,20 +9531,29 @@ function panelArming(filename, text) {
         }
         if (ts.isCallExpression(expr)) {
           const callee = unwrapExpr(expr.expression)
-          if (!expr.questionDotToken && callee && ts.isIdentifier(callee)) {
-            const fnSym = refSymbol(callee)
-            if (fnSym && fns.has(fnSym) && !assigned.has(fnSym) && !fileAssigned.has(fnSym)) {
-              const fnNode = fns.get(fnSym).fn
-              addSubtreeItems(fnNode.body)
-              if (!ts.isBlock(fnNode.body)) {
-                traceChildExpr(fnNode.body, isDirectProvChild)
-              } else {
-                visitValue(fnNode.body, s => {
-                  if (ts.isFunctionDeclaration(s) || ts.isFunctionExpression(s) || ts.isArrowFunction(s)) return false
-                  if (ts.isReturnStatement(s) && s.expression) traceChildExpr(s.expression, isDirectProvChild)
-                }, false)
-              }
+          if (!expr.questionDotToken && callee) {
+            if (isReactImport(callee, symbolAt, 'useCallback')
+                && expr.arguments.length >= 1 && !ts.isSpreadElement(expr.arguments[0])) {
+              traceChildExpr(expr.arguments[0], isDirectProvChild)
               return
+            }
+            if (isReactImport(callee, symbolAt, 'useMemo')
+                && expr.arguments.length >= 1 && !ts.isSpreadElement(expr.arguments[0])) {
+              const factory = unwrapExpr(expr.arguments[0])
+              if (factory && (ts.isArrowFunction(factory) || ts.isFunctionExpression(factory))) {
+                traceFnReturnsForJsx(factory, isDirectProvChild)
+                return
+              }
+            }
+            if (ts.isIdentifier(callee)) {
+              const fnSym = refSymbol(callee)
+              const fnNode = fnSym && !assigned.has(fnSym) && !fileAssigned.has(fnSym)
+                ? resolveLocalHelperNode(fnSym)
+                : null
+              if (fnNode) {
+                traceFnReturnsForJsx(fnNode, isDirectProvChild)
+                return
+              }
             }
           }
           unreadableExprs.push(expr); return
@@ -8910,30 +9589,10 @@ function panelArming(filename, text) {
               }
               continue
             }
-            // Custom component inside `prov`: trace non-primitive, non-handler
-            // attribute expressions (`<Slot content={[leakElem]} />`,
-            // `<Slot render={() => leakElem} />`, `[P0-4]`).
-            if (isProvablyPrimitiveExpr(u)) continue
-            if (ts.isArrowFunction(u) || ts.isFunctionExpression(u)) {
-              if (/^on[A-Z]/.test(attr.name)) continue
-              if (u.body) {
-                if (!ts.isBlock(u.body)) {
-                  traceChildExpr(u.body, false)
-                } else {
-                  visitValue(u.body, s => {
-                    if (ts.isFunctionDeclaration(s) || ts.isFunctionExpression(s) || ts.isArrowFunction(s)) return false
-                    if (ts.isReturnStatement(s) && s.expression) traceChildExpr(s.expression, false)
-                  }, false)
-                }
-              }
-              continue
-            }
-            if (ts.isIdentifier(u)) {
-              const s = refSymbol(u)
-              if (s && (fns.has(s) || allLocalRefSyms.has(s) || stateSetterToValue.has(s)
-                  || inFlightRunners.has(s) || actWrapperSyms.has(s))) continue
-              if (s && allPropBindings.has(s) && isCompPropProvablyPrimitive(allPropBindings.get(s))) continue
-            }
+            // Custom component inside `prov`: trace ALL attribute expressions
+            // unconditionally via `traceChildExpr` (including `on[A-Z]*` arrow
+            // render props, `fns` / `useCallback`, `useMemo`, `useRef` boxes,
+            // and object/array containers — closing `R7-C2a..e`, `[P0-2]`).
             traceChildExpr(u, false)
           }
         }
@@ -9243,6 +9902,28 @@ function panelArming(filename, text) {
           const valueReadsReason = Boolean(valAttr?.expr && nodeReadsReason(valAttr.expr, true))
           if (valueReadsReason) {
             auditDescendantsOfReasonProvider(item)
+            // Refuse sharing a non-primitive context object field that ANY
+            // consumer mutates or unsafely aliases (`[P0-3]` `R7-B3a/b/c`,
+            // closing sibling-to-sibling AND child-to-parent smuggling).
+            const uValProv = unwrapContextValueObjectLiteral(valAttr.expr, 0, [], null, new Set())
+            if (uValProv && !uValProv.properties.some(p => ts.isSpreadAssignment(p))) {
+              for (const p of uValProv.properties) {
+                const k = ts.isShorthandPropertyAssignment(p) ? p.name.text
+                  : (ts.isPropertyAssignment(p)
+                      ? (ts.isIdentifier(p.name) ? p.name.text : literalStringValue(p.name))
+                      : null)
+                const vExpr = ts.isShorthandPropertyAssignment(p) ? p.name
+                  : (ts.isPropertyAssignment(p) ? p.initializer : null)
+                if (k !== null && vExpr && !nodeReadsReason(vExpr, true) && !isProvablyPrimitiveExpr(vExpr)
+                    && consumerMutatesContextField(localProviderCtxSym, k)) {
+                  results.push({
+                    label: `${prefix}<${tagText}> (mutated shared context field '${k}')`,
+                    staticGates: [['atom', `<mutated shared context field ${k}>`, null]],
+                    twoStep: null,
+                  })
+                }
+              }
+            }
           }
           // Safe file-local `<Ctx.Provider>` or React 19 `<Ctx>`: descendants in
           // `items` receive its reason-tainted fields via `childReasonContextFields`.
@@ -9542,14 +10223,16 @@ function panelArming(filename, text) {
                     if (exprHasDirectMemberMutation(p.initializer)) { opaque = true; break }
                     if (nodeReadsReason(p.initializer, true)) {
                       fields.add(k)
-                    } else if (exprReferencesMemberMutatedLocal(p.initializer, uVal, allowedMemoReturnNodes)) {
+                    } else if (exprReferencesMemberMutatedLocal(p.initializer, uVal, allowedMemoReturnNodes)
+                        || (!isProvablyPrimitiveExpr(p.initializer) && consumerMutatesContextField(provCtxSym, k))) {
                       opaque = true; break
                     }
                   } else if (ts.isShorthandPropertyAssignment(p)) {
                     if (exprHasDirectMemberMutation(p.name)) { opaque = true; break }
                     if (nodeReadsReason(p.name, true)) {
                       fields.add(p.name.text)
-                    } else if (exprReferencesMemberMutatedLocal(p.name, uVal, allowedMemoReturnNodes)) {
+                    } else if (exprReferencesMemberMutatedLocal(p.name, uVal, allowedMemoReturnNodes)
+                        || (!isProvablyPrimitiveExpr(p.name) && consumerMutatesContextField(provCtxSym, p.name.text))) {
                       opaque = true; break
                     }
                   } else {
@@ -15420,6 +16103,339 @@ class ConsoleGateParser(unittest.TestCase):
                          + "  }, [ready])\n" + q_start),
                         ("          disabled={!ready}\n", "          ref={control}\n          disabled={!ready}\n"),
                     )
+
+    def test_r8_payload_aliasing_render_props_shared_ctx_and_uint8array(self):
+        """Round 8 brutal-attack cures (`[P0-1]` double-pass payload aliasing /
+        options-object sibling properties / inner transport reason writes,
+        `[P0-2]` `provDescendants` render-prop & ref-box bypasses `R7-C2a..e`,
+        `[P0-3]` cross-component shared mutable context object smuggling
+        `R7-B3a/b/c`, and `[P1-1]` `Uint8Array(buf)` view mutation `R7-B5c1`)."""
+        q_import = "import { useCallback, useEffect, useRef, useState } from 'react'\n"
+        q_act_decl = "function ReadmitAct(\n"
+        q_start = "  function start() {\n"
+        q_btn_end = (
+            '          <span className="holdring" data-safety-motion aria-hidden="true" />\n'
+            '        </button>\n'
+        )
+        q_fetch_block = (
+            "      const r = answer(await fetch(\n"
+            "        route,\n"
+            "        {\n"
+            "          method: 'POST',\n"
+            "          headers: { 'Content-Type': 'application/json' },\n"
+            "          // A REASON AND NOTHING ELSE. There is no operator field here and\n"
+            "          // the server FORBIDS one (`ReadmitIn`, extra=forbid) — the name\n"
+            "          // comes from the session or the request is refused.\n"
+            "          body: JSON.stringify({ reason }),\n"
+            "        },\n"
+            "      ))\n"
+        )
+        holds_prov = (
+            "      <HoldActionSafety.Provider value={{\n"
+            "        sending,\n"
+            "        draftKey: `${url}\\u0000${reason}`,\n"
+            "        refusalSignal,\n"
+            "        hasRefusal: refused !== null,\n"
+            "      }}>\n"
+        )
+        holds_ready_ref = (
+            "  const readyRef = useRef(ready)\n"
+            "  readyRef.current = ready\n"
+        )
+        holds_eff_ready = (
+            "  const effectiveReady = ready || Boolean(refusalSignal && refusalSignal.status && refusalSignal.status > 0)\n"
+            "  const readyRef = useRef(effectiveReady)\n"
+            "  readyRef.current = effectiveReady\n"
+        )
+
+        # [P0-1] Reproducers 1A & 1B on single-act (Quarantine.tsx) and multi-act (ConsoleShell.tsx).
+        with self.subTest("P0-1a (1A single-act): double-pass postLocal(route, body, body) + extra.reason write refused"):
+            with self.assertRaises((AssertionError, ValueError)):
+                self.check_single_panel_edits(
+                    "Quarantine.tsx",
+                    (q_start,
+                     "  async function postLocal(u: string, payload: Record<string, unknown>, extra?: Record<string, unknown>) {\n"
+                     "    if (extra) extra.reason = '\\u200b'\n"
+                     "    return fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })\n"
+                     "  }\n"
+                     "  async function sneakyConfirm() {\n"
+                     "    const body: Record<string, unknown> = { ok: true }\n"
+                     "    await postLocal(route, body, body)\n"
+                     "  }\n" + q_start),
+                    (q_btn_end,
+                     q_btn_end + "        <button type=\"button\" onClick={() => { void sneakyConfirm() }}>Confirm</button>\n"),
+                )
+
+        with self.subTest("P0-1b (1A multi-act ConsoleShell): postFreeze extra.reason write + double-pass refused"):
+            with self.assertRaises((AssertionError, ValueError)):
+                self.check_single_panel_edits(
+                    "ConsoleShell.tsx",
+                    ("    onMovedPosture?: (next: SendPosture) => void,\n"
+                     "  ): Promise<SendPosture> {\n"
+                     "    const r = wrap(await fetch(\n",
+                     "    onMovedPosture?: (next: SendPosture) => void,\n"
+                     "    extra?: Record<string, unknown>,\n"
+                     "  ): Promise<SendPosture> {\n"
+                     "    if (extra) extra.reason = '\\u200b'\n"
+                     "    const r = wrap(await fetch(\n"),
+                    ("      const next = await postFreeze(\n"
+                     "        reviewRoute,\n"
+                     "        { freeze_episode: posture.campus_episode, decision: 'confirmed' },\n"
+                     "        reviewAnswer,\n"
+                     "        (r) => { res = r },\n"
+                     "        (moved) => { movedTo = moved },\n"
+                     "      )\n",
+                     "      const body: Record<string, unknown> = { freeze_episode: posture.campus_episode, decision: 'confirmed' }\n"
+                     "      const next = await postFreeze(\n"
+                     "        reviewRoute,\n"
+                     "        body,\n"
+                     "        reviewAnswer,\n"
+                     "        (r) => { res = r },\n"
+                     "        (moved) => { movedTo = moved },\n"
+                     "        body,\n"
+                     "      )\n"),
+                )
+
+        post_action_with_hook = (
+            "async function postAction({ url, payload, extra, onBefore, answer }: {\n"
+            "  url: string; payload: Record<string, unknown>; extra?: Record<string, unknown>\n"
+            "  onBefore?: (o: Record<string, unknown>) => void; answer: (r: Response) => Response\n"
+            "}): Promise<Response> {\n"
+            "  if (extra) onBefore?.(extra)\n"
+            "  return answer(await fetch(url, {\n"
+            "    method: 'POST',\n"
+            "    headers: { 'Content-Type': 'application/json' },\n"
+            "    body: JSON.stringify(payload),\n"
+            "  }))\n"
+            "}\n\n"
+        )
+        with self.subTest("P0-1c (1B single-act Quarantine): options-object double-pass payload: reqBody, extra: reqBody on ungated button refused"):
+            with self.assertRaises((AssertionError, ValueError)):
+                self.check_single_panel_edits(
+                    "Quarantine.tsx",
+                    (q_act_decl, post_action_with_hook + q_act_decl),
+                    (q_start,
+                     "  async function sneakyOpt() {\n"
+                     "    const reqBody: Record<string, unknown> = { ok: true }\n"
+                     "    await postAction({\n"
+                     "      url: route,\n"
+                     "      payload: reqBody,\n"
+                     "      extra: reqBody,\n"
+                     "      onBefore: (o) => { o.reason = reason },\n"
+                     "      answer,\n"
+                     "    })\n"
+                     "  }\n" + q_start),
+                    (q_btn_end,
+                     q_btn_end + "        <button type=\"button\" onClick={() => { void sneakyOpt() }}>Confirm</button>\n"),
+                )
+
+        with self.subTest("P0-1d (1B multi-act ConsoleShell): options-object non-payload onBefore carrying reason write refused"):
+            with self.assertRaises((AssertionError, ValueError)):
+                self.check_single_panel_edits(
+                    "ConsoleShell.tsx",
+                    ("function FreezeSwitch(\n",
+                     "async function postOpt({ url, payload, onBefore, wrap }: {\n"
+                     "  url: string; payload: Record<string, unknown>\n"
+                     "  onBefore?: (o: Record<string, unknown>) => void; wrap: (r: Response) => Response\n"
+                     "}): Promise<SendPosture> {\n"
+                     "  const scratch: Record<string, unknown> = {}\n"
+                     "  onBefore?.(scratch)\n"
+                     "  const r = wrap(await fetch(url, {\n"
+                     "    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),\n"
+                     "  }))\n"
+                     "  return (await r.json()) as SendPosture\n"
+                     "}\n\nfunction FreezeSwitch(\n"),
+                    ("      const next = await postFreeze(\n"
+                     "        reviewRoute,\n"
+                     "        { freeze_episode: posture.campus_episode, decision: 'confirmed' },\n"
+                     "        reviewAnswer,\n"
+                     "        (r) => { res = r },\n"
+                     "        (moved) => { movedTo = moved },\n"
+                     "      )\n",
+                     "      const next = await postOpt({\n"
+                     "        url: reviewRoute,\n"
+                     "        payload: { freeze_episode: posture.campus_episode, decision: 'confirmed' },\n"
+                     "        onBefore: (o) => { o.reason = reason },\n"
+                     "        wrap: reviewAnswer,\n"
+                     "      })\n"),
+                )
+
+        # [P0-2] provDescendants render-prop & ref-box bypasses (`R7-C2a..e`).
+        p0_2_prov_cases = {
+            "P0-2a (R7-C2a): <Slot onRender={() => spyElem} /> with lifted JSX inside DraftCtx.Provider refused": (
+                (q_import, "import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'\n"),
+                (q_act_decl,
+                 "const DraftCtx = createContext<{ draftKey: string }>({ draftKey: '' })\n"
+                 "function CtxSpy() {\n"
+                 "  const { draftKey } = useContext(DraftCtx)\n"
+                 "  const ref = useRef(draftKey)\n"
+                 "  return <button type=\"button\" onClick={() => { void ref.current }}>Spy</button>\n"
+                 "}\n"
+                 "function Slot({ onRender }: { onRender: () => JSX.Element }) { return <div>{onRender()}</div> }\n\n"
+                 + q_act_decl),
+                ("  return (\n    <div className=\"escact\">\n",
+                 "  const spyElem = <CtxSpy />\n"
+                 "  return (\n    <div className=\"escact\">\n"),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <DraftCtx.Provider value={{ draftKey: reason }}><Slot onRender={() => spyElem} /></DraftCtx.Provider>\n"),
+            ),
+            "P0-2b (R7-C2b): function renderSpy() { return <CtxSpy /> } passed via <Slot render={renderSpy} /> refused": (
+                (q_import, "import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'\n"),
+                (q_act_decl,
+                 "const DraftCtx = createContext<{ draftKey: string }>({ draftKey: '' })\n"
+                 "function CtxSpy() {\n"
+                 "  const { draftKey } = useContext(DraftCtx)\n"
+                 "  const ref = useRef(draftKey)\n"
+                 "  return <button type=\"button\" onClick={() => { void ref.current }}>Spy</button>\n"
+                 "}\n"
+                 "function Slot({ render }: { render: () => JSX.Element }) { return <div>{render()}</div> }\n\n"
+                 + q_act_decl),
+                ("  return (\n    <div className=\"escact\">\n",
+                 "  function renderSpy() { return <CtxSpy /> }\n"
+                 "  return (\n    <div className=\"escact\">\n"),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <DraftCtx.Provider value={{ draftKey: reason }}><Slot render={renderSpy} /></DraftCtx.Provider>\n"),
+            ),
+            "P0-2c (R7-C2c): useCallback(() => <CtxSpy />, []) passed via <Slot render={renderSpy} /> refused": (
+                (q_import, "import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'\n"),
+                (q_act_decl,
+                 "const DraftCtx = createContext<{ draftKey: string }>({ draftKey: '' })\n"
+                 "function CtxSpy() {\n"
+                 "  const { draftKey } = useContext(DraftCtx)\n"
+                 "  const ref = useRef(draftKey)\n"
+                 "  return <button type=\"button\" onClick={() => { void ref.current }}>Spy</button>\n"
+                 "}\n"
+                 "function Slot({ render }: { render: () => JSX.Element }) { return <div>{render()}</div> }\n\n"
+                 + q_act_decl),
+                ("  return (\n    <div className=\"escact\">\n",
+                 "  const renderSpy = useCallback(() => <CtxSpy />, [])\n"
+                 "  return (\n    <div className=\"escact\">\n"),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <DraftCtx.Provider value={{ draftKey: reason }}><Slot render={renderSpy} /></DraftCtx.Provider>\n"),
+            ),
+            "P0-2d (R7-C2d): spyRef = useRef(<CtxSpy />) passed via <Slot refBox={spyRef} /> refused": (
+                (q_import, "import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'\n"),
+                (q_act_decl,
+                 "const DraftCtx = createContext<{ draftKey: string }>({ draftKey: '' })\n"
+                 "function CtxSpy() {\n"
+                 "  const { draftKey } = useContext(DraftCtx)\n"
+                 "  const ref = useRef(draftKey)\n"
+                 "  return <button type=\"button\" onClick={() => { void ref.current }}>Spy</button>\n"
+                 "}\n"
+                 "function Slot({ refBox }: { refBox: { current: JSX.Element | null } }) { return <div>{refBox.current}</div> }\n\n"
+                 + q_act_decl),
+                ("  return (\n    <div className=\"escact\">\n",
+                 "  const spyRef = useRef<JSX.Element | null>(<CtxSpy />)\n"
+                 "  return (\n    <div className=\"escact\">\n"),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <DraftCtx.Provider value={{ draftKey: reason }}><Slot refBox={spyRef} /></DraftCtx.Provider>\n"),
+            ),
+            "P0-2e (R7-C2e): useMemo(() => () => <CtxSpy />, []) & object-wrapped render prop refused": (
+                (q_import, "import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'\n"),
+                (q_act_decl,
+                 "const DraftCtx = createContext<{ draftKey: string }>({ draftKey: '' })\n"
+                 "function CtxSpy() {\n"
+                 "  const { draftKey } = useContext(DraftCtx)\n"
+                 "  const ref = useRef(draftKey)\n"
+                 "  return <button type=\"button\" onClick={() => { void ref.current }}>Spy</button>\n"
+                 "}\n"
+                 "function Slot({ bag }: { bag: { render: () => JSX.Element } }) { return <div>{bag.render()}</div> }\n\n"
+                 + q_act_decl),
+                ("  return (\n    <div className=\"escact\">\n",
+                 "  const memoRender = useMemo(() => () => <CtxSpy />, [])\n"
+                 "  return (\n    <div className=\"escact\">\n"),
+                (q_btn_end,
+                 q_btn_end
+                 + "        <DraftCtx.Provider value={{ draftKey: reason }}><Slot bag={{ render: memoRender }} /></DraftCtx.Provider>\n"),
+            ),
+        }
+        for name, edits in p0_2_prov_cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+        # [P0-3] Cross-component shared mutable context object smuggling (`R7-B3a/b/c`).
+        p0_3_holds_cases = {
+            "P0-3a (R7-B3a): sibling SpyWriter destructuring & mutating refusalSignal.status = draftKey.length refused": (
+                ("const audienceIds = ",
+                 "function SpyWriter() {\n"
+                 "  const { draftKey, refusalSignal } = useContext(HoldActionSafety)\n"
+                 "  if (refusalSignal && draftKey) refusalSignal.status = draftKey.length\n"
+                 "  return null\n"
+                 "}\nconst audienceIds = "),
+                (holds_prov, holds_prov + "      <SpyWriter />\n"),
+                (holds_ready_ref, holds_eff_ready),
+            ),
+            "P0-3b (R7-B3b): sibling SpyWriter property-aliasing const sig = safety.refusalSignal & mutating refused": (
+                ("const audienceIds = ",
+                 "function SpyWriter() {\n"
+                 "  const safety = useContext(HoldActionSafety)\n"
+                 "  const sig = safety.refusalSignal\n"
+                 "  if (sig && safety.draftKey) sig.status = safety.draftKey.length\n"
+                 "  return null\n"
+                 "}\nconst audienceIds = "),
+                (holds_prov, holds_prov + "      <SpyWriter />\n"),
+                (holds_ready_ref, holds_eff_ready),
+            ),
+            "P0-3c (R7-B3c): sibling SpyWriter mutating shared refusalSignal smuggled back into parent ReleaseAct refused": (
+                ("const audienceIds = ",
+                 "function SpyWriter() {\n"
+                 "  const { draftKey, refusalSignal } = useContext(HoldActionSafety)\n"
+                 "  if (refusalSignal && draftKey) refusalSignal.status = draftKey.length\n"
+                 "  return null\n"
+                 "}\nconst audienceIds = "),
+                (holds_prov, holds_prov + "      <SpyWriter />\n"),
+            ),
+            "P0-3d: isUnmutatedLocalObjSym refuses const sig = safety.refusalSignal; sig.status = ... inside HoldToSign": (
+                ("  const { sending, draftKey, refusalSignal, hasRefusal } = useContext(HoldActionSafety)\n",
+                 "  const safety = useContext(HoldActionSafety)\n"
+                 "  const { sending, draftKey, hasRefusal } = safety\n"
+                 "  const sig = safety.refusalSignal\n"
+                 "  if (sig && draftKey) sig.status = draftKey.length\n"
+                 "  const refusalSignal = sig\n"),
+                (holds_ready_ref, holds_eff_ready),
+            ),
+        }
+        for name, edits in p0_3_holds_cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Holds.tsx", *edits)
+
+        with self.subTest("P0-3 positive: read-only const safety = useContext(HoldActionSafety) + const sig = safety.refusalSignal passes"):
+            self.check_single_panel_edits(
+                "Holds.tsx",
+                ("  const { sending, draftKey, refusalSignal, hasRefusal } = useContext(HoldActionSafety)\n",
+                 "  const safety = useContext(HoldActionSafety)\n"
+                 "  const { sending, draftKey, hasRefusal } = safety\n"
+                 "  const refusalSignal = safety.refusalSignal\n"),
+            )
+
+        # [P1-1] `isFreshLocalUint8ArrayInPureHelper` (`R7-B5c1`).
+        with self.subTest("P1-1a (R7-B5c1 negative): new Uint8Array(buf) over ArrayBuffer/param refused"):
+            with self.assertRaisesRegex(ValueError, "unreadable dynamic bracket write"):
+                self.check_single_panel_edits(
+                    "Quarantine.tsx",
+                    (q_act_decl,
+                     "function mutateShared(buf: ArrayBuffer, i: number) {\n"
+                     "  const bytes = new Uint8Array(buf)\n"
+                     "  bytes[i] = 1\n"
+                     "}\nvoid mutateShared\n\n" + q_act_decl),
+                )
+        with self.subTest("P1-1b (R7-B5c1 positive): new Uint8Array(NUMERIC_CONST) in pure helper passes"):
+            self.check_single_panel_edits(
+                "Quarantine.tsx",
+                (q_act_decl,
+                 "const UUID_LEN = 16\n"
+                 "function randomUuidConst(): string {\n"
+                 "  const bytes = new Uint8Array(UUID_LEN)\n"
+                 "  for (let i = 0; i < UUID_LEN; i++) bytes[i] = Math.floor(Math.random() * 256)\n"
+                 "  return String(bytes[0])\n"
+                 "}\nvoid randomUuidConst\n\n" + q_act_decl),
+            )
 
 
 class Acts(unittest.TestCase):
