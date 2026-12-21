@@ -179,14 +179,18 @@ class SpaBrowserAccessibilityTest(unittest.TestCase):
                     "registered render error",
                 ]
                 self.assertEqual([row["surface"] for row in report["surfaces"]], expected_surfaces)
-                self.assertEqual(report["readErrors"], [])
+                self.assertEqual(
+                    report["readErrors"],
+                    [],
+                    f"unexpected SPA readErrors: {report['readErrors']!r}",
+                )
                 self.assertTrue(
                     (report.get("retiredFocus") or {}).get("visibleCampusLink"),
-                    "retired sign-in moves focus to the visible campus link",
+                    f"retired sign-in moves focus to the visible campus link: {report.get('retiredFocus')!r}",
                 )
                 self.assertTrue(
                     (report.get("pendingContest") or {}).get("focusRetained"),
-                    "pending contest status has visible focus",
+                    f"pending contest status has visible focus: {report.get('pendingContest')!r}",
                 )
                 for row in report["surfaces"]:
                     surface = row["surface"]

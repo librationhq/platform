@@ -1338,6 +1338,8 @@ class ExportDualControlWiringTests(unittest.TestCase):
             if dir_cur.execute.call_args.args[0].startswith("SELECT o.operator_id")
             else None
             if "operator_session_ends" in dir_cur.execute.call_args.args[0]
+            else (False,)
+            if "FROM spine.operator_roles" in dir_cur.execute.call_args.args[0]
             else (T1,)
         )
 

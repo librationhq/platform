@@ -21,6 +21,7 @@ from typing import Callable, Iterable
 
 from fastapi.testclient import TestClient
 
+from packages.spine.roles import SHIELD_SEATS_CORRELATED
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.triage.ratify import _RATIFY_BASES
 from packages.spine.understand.client import CallResult, ProviderHTTPError
@@ -482,6 +483,17 @@ ORDER BY r.report_id, (s.literal = 'understand.abstained') DESC, s.created_at, s
 """
 
 
+# Select an active operational seat on the fictional tenant, excluding
+# Ruling 140 shield seats (`shield_officer`, `shield_backup`) which are
+# refused HTTP 403 `shield_seat` on operational console routes.
+_OPERATIONAL_SEAT = (
+    "SELECT o.operator_id::text FROM spine.operators o "
+    "WHERE o.tenant_id = %s AND o.active "
+    "AND o.handle NOT IN (" + SHIELD_SEATS_CORRELATED + ") "
+    "ORDER BY o.operator_id LIMIT 1"
+)
+
+
 def collect_database_run(
     run_id: str, *, taxonomy_release: str, pace_seconds: float,
     roster: Iterable[Fixture] | None = None,
@@ -502,14 +514,13 @@ def collect_database_run(
         cur.execute("SELECT synthetic FROM spine.tenants WHERE tenant_id = %s", (tenant_id,))
         if cur.fetchone() != (True,):
             raise ValueError("AC-5 collection requires a fictional test tenant")
-        cur.execute(
-            "SELECT operator_id::text FROM spine.operators "
-            "WHERE tenant_id = %s AND active ORDER BY operator_id LIMIT 1",
-            (tenant_id,),
-        )
+        cur.execute(_OPERATIONAL_SEAT, (tenant_id,))
         seat = cur.fetchone()
         if seat is None:
-            raise ValueError("AC-5 collection requires an existing active operator seat on the fictional test tenant")
+            raise ValueError(
+                "AC-5 collection requires an existing active non-shield operator seat "
+                "on the fictional test tenant"
+            )
         operator_id = seat[0]
 
     def drive(receipt, call, health):

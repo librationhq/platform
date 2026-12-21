@@ -65,6 +65,8 @@ class _ParityCursor:
         s = self._s
         if q == "SELECT spine.current_tenant()":
             self._rows = [(s["tenant_id"],)]
+        elif "FROM spine.operator_roles" in q:
+            self._rows = [(False,)]
         elif q.startswith("SELECT 1 FROM spine.notices"):
             self._rows = [(1,)]
         elif q.startswith("SELECT n.notice_id, n.state, n.owner_ref"):

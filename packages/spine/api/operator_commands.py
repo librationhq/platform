@@ -21,11 +21,12 @@ from __future__ import annotations
 from typing import Callable
 
 import psycopg
-from fastapi import APIRouter, Depends, Header
+from fastapi import APIRouter, Depends, Header, HTTPException
 from fastapi.responses import JSONResponse
 
+from packages.spine import roles
 from packages.spine.api.session import WitnessedOperator, _conn, require_operator
-from packages.spine.tenancy import TenancyContextError
+from packages.spine.tenancy import TenancyContextError, assert_session_tenant
 from packages.spine.triage import operator_commands
 
 
@@ -93,6 +94,54 @@ def _parse_header(values: list[str]):
     return operator_commands.parse_command_id(values[0])
 
 
+def _forbid_shield_seat(
+    conn, tenant_id: str, operator: WitnessedOperator,
+) -> None:
+    """Ruling 140 defense-in-depth shield-seat exclusion."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        if roles.is_shield_seat(cur, tenant_id, operator.handle):
+            raise HTTPException(
+                status_code=403,
+                detail={
+                    "code": "shield_seat",
+                    "message": roles.SHIELD_SEAT_MESSAGE,
+                },
+            )
+
+
+def _require_non_shield_command_lookup_operator(
+    operator: WitnessedOperator = Depends(require_operator),
+) -> WitnessedOperator:
+    """Pre-validation Ruling-140 shield-seat exclusion for
+    `GET /api/console/commands/{command_id}` preserving DD-052/DD-053
+    503/409 `no-store` contracts on DB outages and tenancy mismatches."""
+    from packages.spine.api import console_api  # noqa: PLC0415
+
+    try:
+        with console_api._shield_conn() as conn:
+            _forbid_shield_seat(conn, operator.tenant_id, operator)
+    except TenancyContextError as exc:
+        if _is_transient_db_cause(exc):
+            raise HTTPException(
+                status_code=503,
+                detail=REFUSAL_UNKNOWN,
+                headers={"Cache-Control": "no-store"},
+            ) from None
+        raise HTTPException(
+            status_code=409,
+            detail=REFUSAL_TENANCY_CONTEXT,
+            headers={"Cache-Control": "no-store"},
+        ) from None
+    except psycopg.Error:
+        raise HTTPException(
+            status_code=503,
+            detail=REFUSAL_UNKNOWN,
+            headers={"Cache-Control": "no-store"},
+        ) from None
+    return operator
+
+
 def execute_with_command_id(
     *,
     conn_factory: Callable,
@@ -114,6 +163,7 @@ def execute_with_command_id(
         return _reply(422, {"detail": REFUSAL_MALFORMED_ID})
     try:
         with conn_factory() as conn:
+            _forbid_shield_seat(conn, tenant_id, operator)
             submission = operator_commands.submit(
                 conn,
                 tenant_id=tenant_id,
@@ -153,7 +203,11 @@ def execute_with_command_id(
     return _reply(submission.status_code, submission.body)
 
 
-@router.get("/{command_id}", response_class=JSONResponse)
+@router.get(
+    "/{command_id}",
+    response_class=JSONResponse,
+    dependencies=[Depends(_require_non_shield_command_lookup_operator)],
+)
 def known_outcome(
     command_id: str,
     operator: WitnessedOperator = Depends(require_operator),
@@ -170,6 +224,7 @@ def known_outcome(
         return _reply(422, {"detail": REFUSAL_MALFORMED_ID})
     try:
         with _conn() as conn:
+            _forbid_shield_seat(conn, operator.tenant_id, operator)
             result = operator_commands.outcome(
                 conn,
                 tenant_id=operator.tenant_id,

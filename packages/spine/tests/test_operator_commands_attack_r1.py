@@ -109,6 +109,8 @@ class _ElevatedCardCursor:
             self._row = (1,)
         elif "FROM spine.operators" in s:
             self._row = (self._conn.handle,)
+        elif "FROM spine.operator_roles" in s:
+            self._row = (False,)
         elif "pg_try_advisory_xact_lock" in s:
             self._row = (True,)
         elif "FROM spine.operator_command_windows" in s:
@@ -245,6 +247,7 @@ class OperatorCommandsAttackR1(unittest.TestCase):
                         {"SPINE_TENANT_ID": TENANT_A, "SPINE_DATABASE_URL": "dbname=example"},
                     ),
                     patch.object(console_api, "_conn", _post_conn),
+                    patch.object(console_api, "_shield_conn", _post_conn),
                     patch.object(
                         console_api,
                         "dispose_not_campus",
@@ -304,6 +307,7 @@ class OperatorCommandsAttackR1(unittest.TestCase):
                         {"SPINE_TENANT_ID": TENANT_A, "SPINE_DATABASE_URL": "dbname=example"},
                     ),
                     patch.object(console_api, "_conn", _failing_conn),
+                    patch.object(console_api, "_shield_conn", _failing_conn),
                     patch.object(api_oc, "_conn", _failing_conn),
                 ):
                     with TestClient(api_app.app) as client:
@@ -352,6 +356,7 @@ class OperatorCommandsAttackR1(unittest.TestCase):
                 {"SPINE_TENANT_ID": TENANT_A, "SPINE_DATABASE_URL": "dbname=example"},
             ),
             patch.object(console_api, "_conn", _mismatch_conn),
+            patch.object(console_api, "_shield_conn", _mismatch_conn),
             patch.object(api_oc, "_conn", _mismatch_conn),
         ):
             with TestClient(api_app.app) as client:
@@ -422,6 +427,7 @@ class OperatorCommandsAttackR1(unittest.TestCase):
                         {"SPINE_TENANT_ID": TENANT_A, "SPINE_DATABASE_URL": "dbname=example"},
                     ),
                     patch.object(console_api, "_conn", _post_conn),
+                    patch.object(console_api, "_shield_conn", _post_conn),
                     patch.object(console_api, "dispose_not_campus", return_value=None),
                     patch.object(api_oc, "_conn", _get_conn),
                 ):

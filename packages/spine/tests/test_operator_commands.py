@@ -201,6 +201,228 @@ class OperatorCommandRouteCensus(unittest.TestCase):
                 with self.assertRaises(type(exc)):
                     worker._expire(_OpenConn(), tenant_id=str(uuid4()))
 
+    def test_shield_seats_refused_403_with_command_id_and_command_lookup(self):
+        """Ruling 140 + DD-051/052: shield_officer and shield_backup are
+        refused HTTP 403 `shield_seat` pre-validation on both triage POST with
+        `X-Command-Id` (valid or malformed) and `GET /api/console/commands/{id}`
+        (valid or malformed), with zero DB writes or stored commands."""
+        from packages.spine import roles as spine_roles
+
+        tenant_id = str(uuid4())
+        valid_cmd = command_identifier()
+        writes: list[str] = []
+
+        class _ShieldCur:
+            def __init__(self, is_shield: bool):
+                self._is_shield = is_shield
+                self._row = None
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc):
+                return False
+
+            def execute(self, sql, params=None):
+                compact = " ".join(str(sql).split())
+                if compact.upper().startswith(("INSERT ", "UPDATE ", "DELETE ")):
+                    writes.append(compact)
+                    raise AssertionError(f"shield seat caused write: {compact}")
+                if "SELECT spine.current_tenant()" in compact:
+                    self._row = (tenant_id,)
+                elif "FROM spine.operator_roles" in compact:
+                    self._row = (self._is_shield,)
+                else:
+                    raise AssertionError(f"unexpected operational query: {compact}")
+
+            def fetchone(self):
+                return self._row
+
+        class _ShieldConn:
+            def __init__(self, is_shield: bool):
+                self._is_shield = is_shield
+
+            def cursor(self):
+                return _ShieldCur(self._is_shield)
+
+        @contextmanager
+        def shield_conn():
+            yield _ShieldConn(True)
+
+        @contextmanager
+        def forbidden_op_conn():
+            raise AssertionError("handler _conn must not open for refused shield seat")
+            yield  # pragma: no cover
+
+        for handle in ("shield-officer", "shield-backup"):
+            op = WitnessedOperator(
+                operator_id=str(uuid4()),
+                handle=handle,
+                display_name=f"Fictional {handle}",
+                tenant_id=tenant_id,
+                campus="Example College",
+            )
+            with (
+                patch.dict(app.dependency_overrides, {require_operator: lambda _op=op: _op}),
+                patch.dict(os.environ, {"SPINE_TENANT_ID": tenant_id}),
+                patch.object(console_api, "_shield_conn", shield_conn),
+                patch.object(console_api, "_conn", forbidden_op_conn),
+                patch.object(api_operator_commands, "_conn", forbidden_op_conn),
+            ):
+                with TestClient(app) as client:
+                    for cmd_val in (valid_cmd, "not-a-valid-uuidv7"):
+                        with self.subTest(seat=handle, cmd=cmd_val):
+                            r_post = client.post(
+                                f"/api/console/cards/{uuid4()}/not-campus",
+                                json={"reason": "Fictional disposition."},
+                                headers={COMMAND_ID_HEADER: cmd_val},
+                            )
+                            r_get = client.get(f"/api/console/commands/{cmd_val}")
+                            for r in (r_post, r_get):
+                                self.assertEqual(r.status_code, 403, r.text)
+                                self.assertEqual(
+                                    r.json(),
+                                    {
+                                        "detail": {
+                                            "code": "shield_seat",
+                                            "message": spine_roles.SHIELD_SEAT_MESSAGE,
+                                        }
+                                    },
+                                )
+        self.assertEqual(writes, [])
+
+    def test_command_shield_and_handler_hops_preserve_503_409_and_dd051_parity(self):
+        """DD-051/052/053 + Ruling 140: transient DB outages and tenancy
+        mismatches on BOTH the pre-validation `_shield_conn` hop AND the
+        post-validation `_conn` hop return 503 REFUSAL_UNKNOWN / 409
+        REFUSAL_TENANCY_CONTEXT with `Cache-Control: no-store`, while POST
+        without `X-Command-Id` keeps its pre-existing exception behavior."""
+        from packages.spine.tenancy import TenancyContextError
+
+        tenant_id = str(uuid4())
+        foreign_tenant = str(uuid4())
+        op = WitnessedOperator(
+            operator_id=str(uuid4()),
+            handle="dean-rivera",
+            display_name="Fictional Dean Rivera",
+            tenant_id=tenant_id,
+            campus="Example College",
+        )
+        cmd_id = command_identifier()
+
+        class _HopCur:
+            def __init__(self, *, session_tenant=tenant_id, exc=None):
+                self._session_tenant = session_tenant
+                self._exc = exc
+                self._row = None
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc):
+                return False
+
+            def execute(self, sql, params=None):
+                s = " ".join(str(sql).split())
+                if "SELECT spine.current_tenant()" in s:
+                    if self._exc is not None:
+                        raise self._exc
+                    self._row = (self._session_tenant,)
+                elif "FROM spine.operator_roles" in s:
+                    self._row = (False,)
+                else:
+                    self._row = None
+
+            def fetchone(self):
+                return self._row
+
+        class _HopConn:
+            def __init__(self, *, session_tenant=tenant_id, exc=None):
+                self._session_tenant = session_tenant
+                self._exc = exc
+
+            def cursor(self):
+                return _HopCur(session_tenant=self._session_tenant, exc=self._exc)
+
+        @contextmanager
+        def ok_conn():
+            yield _HopConn()
+
+        for hop in ("shield_hop", "handler_hop"):
+            for mode, expected_status, expected_detail, fail_conn_kwargs in (
+                (
+                    "transient",
+                    503,
+                    api_operator_commands.REFUSAL_UNKNOWN,
+                    {"exc": psycopg.OperationalError("dropped")},
+                ),
+                (
+                    "mismatch",
+                    409,
+                    api_operator_commands.REFUSAL_TENANCY_CONTEXT,
+                    {"session_tenant": foreign_tenant},
+                ),
+            ):
+                with self.subTest(hop=hop, mode=mode):
+                    @contextmanager
+                    def bad_conn(_kw=fail_conn_kwargs):
+                        yield _HopConn(**_kw)
+
+                    shield_fn = bad_conn if hop == "shield_hop" else ok_conn
+                    op_fn = ok_conn if hop == "shield_hop" else bad_conn
+                    with (
+                        patch.dict(app.dependency_overrides, {require_operator: lambda: op}),
+                        patch.dict(os.environ, {"SPINE_TENANT_ID": tenant_id}),
+                        patch.object(console_api, "_shield_conn", shield_fn),
+                        patch.object(console_api, "_conn", op_fn),
+                        patch.object(api_operator_commands, "_conn", op_fn),
+                    ):
+                        with TestClient(app, raise_server_exceptions=False) as client:
+                            r_post = client.post(
+                                f"/api/console/cards/{uuid4()}/not-campus",
+                                json={"reason": "Fictional building."},
+                                headers={COMMAND_ID_HEADER: cmd_id},
+                            )
+                            r_get = client.get(f"/api/console/commands/{cmd_id}")
+                    for r in (r_post, r_get):
+                        self.assertEqual(r.status_code, expected_status, r.text)
+                        self.assertEqual(r.json(), {"detail": expected_detail})
+                        self.assertEqual(r.headers.get("Cache-Control"), "no-store")
+                        self.assertNotIn(foreign_tenant, r.text)
+
+        # DD-051 parity: without X-Command-Id, pre-validation shield failure
+        # re-raises TenancyContextError / psycopg.Error rather than translating.
+        @contextmanager
+        def _connect_down():
+            raise psycopg.OperationalError("down")
+            yield  # pragma: no cover
+
+        @contextmanager
+        def _tenant_mismatch():
+            yield _HopConn(session_tenant=foreign_tenant)
+
+        @contextmanager
+        def _query_down():
+            yield _HopConn(exc=psycopg.OperationalError("down"))
+
+        for label, exc_cls, shield_factory in (
+            ("mismatch", TenancyContextError, _tenant_mismatch),
+            ("query_down", TenancyContextError, _query_down),
+            ("connect_down", psycopg.OperationalError, _connect_down),
+        ):
+            with (
+                self.subTest(without_header=label),
+                patch.dict(app.dependency_overrides, {require_operator: lambda: op}),
+                patch.dict(os.environ, {"SPINE_TENANT_ID": tenant_id}),
+                patch.object(console_api, "_shield_conn", shield_factory),
+            ):
+                with TestClient(app, raise_server_exceptions=True) as client:
+                    with self.assertRaises(exc_cls):
+                        client.post(
+                            f"/api/console/cards/{uuid4()}/not-campus",
+                            json={"reason": "Fictional building."},
+                        )
+
 
 class OperatorCommandDatabase(unittest.TestCase):
     """Real writers, real seats, real FORCE-RLS, and `spine_app` role."""
