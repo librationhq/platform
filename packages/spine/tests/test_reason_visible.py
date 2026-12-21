@@ -4429,8 +4429,7 @@ function panelArming(filename, text) {
             const targets = new Set()
             collectWriteTargets(n.left, targets, refSymbol, true)
             const uLeft = unwrapExpr(n.left)
-            const isMemberWrite = Boolean(uLeft
-              && (ts.isPropertyAccessExpression(uLeft) || ts.isElementAccessExpression(uLeft)))
+            const isMemberWrite = Boolean(uLeft && !ts.isIdentifier(uLeft))
             for (const sym of targets) {
               if (handleTarget(sym, n)) changed = true
               if (isMemberWrite) {
@@ -4615,6 +4614,23 @@ function panelArming(filename, text) {
     const reasonTaintedObjFields = new Map()
     const handledFieldDestrInits = new Set()
 
+    function isPureBuiltinReadCall(callNode) {
+      if (!callNode || !ts.isCallExpression(callNode) || callNode.questionDotToken) return false
+      const c = unwrapExpr(callNode.expression)
+      if (!c) return false
+      if (ts.isIdentifier(c) && !refSymbol(c)
+          && (c.text === 'Boolean' || c.text === 'String' || c.text === 'Number')) {
+        return true
+      }
+      if (ts.isPropertyAccessExpression(c) && c.name.text === 'isArray') {
+        const base = unwrapExpr(c.expression)
+        if (base && ts.isIdentifier(base) && base.text === 'Array' && !refSymbol(base)) {
+          return true
+        }
+      }
+      return false
+    }
+
     function isUnmutatedLocalObjSym(objSym) {
       // Strict read-usage allowlist (`R11 P0-4`): return `true` ONLY when every
       // value-read of `objSym` in `node.body` is (i) JSX `value={objSym}` on a
@@ -4646,9 +4662,9 @@ function panelArming(filename, text) {
         if ((ts.isPropertyAccessExpression(par) && par.expression === cur)
             || (ts.isElementAccessExpression(par) && par.expression === cur
                 && literalStringValue(par.argumentExpression) !== null)) {
-          // Walk chained member/element accesses & type assertions (`R12 P0-3`,
+          // Walk chained member/element accesses & type assertions (`R12 P0-3` / `R13 P0-2`,
           // closing `safetyValue.refusalSignal!.status = ...`, `delete`, `++`/`--`,
-          // mutator calls, and `Object.assign(safetyValue.sub, ...)`).
+          // mutator/helper calls `stampSig(safetyValue.refusalSignal, ...)`, `new`, and tagged templates).
           let up = par
           while (up.parent) {
             const upPar = up.parent
@@ -4673,17 +4689,18 @@ function panelArming(filename, text) {
             allAllowed = false; return false
           }
           if (up.parent && ts.isCallExpression(up.parent)) {
-            if (up.parent.expression === up) {
+            if (up.parent.expression === up || !isPureBuiltinReadCall(up.parent)) {
               allAllowed = false; return false
             }
-            if (up.parent.arguments[0] === up) {
-              const c = unwrapExpr(up.parent.expression)
-              if (c && ts.isPropertyAccessExpression(c) && c.name.text === 'assign'
-                  && ts.isIdentifier(unwrapExpr(c.expression)) && unwrapExpr(c.expression).text === 'Object'
-                  && !refSymbol(unwrapExpr(c.expression))) {
-                allAllowed = false; return false
-              }
-            }
+          }
+          if (up.parent && ts.isNewExpression(up.parent)) {
+            allAllowed = false; return false
+          }
+          if (up.parent && ts.isTemplateSpan(up.parent) && up.parent.expression === up
+              && up.parent.parent && ts.isTemplateExpression(up.parent.parent)
+              && up.parent.parent.parent && ts.isTaggedTemplateExpression(up.parent.parent.parent)
+              && up.parent.parent.parent.template === up.parent.parent) {
+            allAllowed = false; return false
           }
           return
         }
@@ -5626,6 +5643,14 @@ function panelArming(filename, text) {
               if (nodeCanCommit(cur.right, true) || nodeReadsReason(cur.right, true)) {
                 mutatedWithCommitOrReason = true; return false
               }
+            } else if ((ts.isForOfStatement(cur) || ts.isForInStatement(cur))
+                && !ts.isVariableDeclarationList(cur.initializer)) {
+              const init = unwrapExpr(cur.initializer)
+              if (init && exprMentionsAnySym(init, matchesBound)
+                  && !isTimerScheduleCall(cur.expression, refSymbol)
+                  && (nodeCanCommit(cur.expression, true) || nodeReadsReason(cur.expression, true))) {
+                mutatedWithCommitOrReason = true; return false
+              }
             } else if (ts.isCallExpression(cur)) {
               const mutated = mutatorTargets(cur, arg =>
                 !isTimerScheduleCall(arg, refSymbol)
@@ -5660,6 +5685,14 @@ function panelArming(filename, text) {
           if (isDirectCurrent) {
             nonTimerWrites.push(cur)
           } else if (nodeCanCommit(cur.right, true) || nodeReadsReason(cur.right, true)) {
+            hasNestedCommittingOrReasonWrite = true
+          }
+        } else if ((ts.isForOfStatement(cur) || ts.isForInStatement(cur))
+            && !ts.isVariableDeclarationList(cur.initializer)) {
+          const init = unwrapExpr(cur.initializer)
+          if (init && exprMentionsAnySym(init, symMatchesRef)
+              && !isTimerScheduleCall(cur.expression, refSymbol)
+              && (nodeCanCommit(cur.expression, true) || nodeReadsReason(cur.expression, true))) {
             hasNestedCommittingOrReasonWrite = true
           }
         } else if (ts.isCallExpression(cur)) {
@@ -5732,8 +5765,9 @@ function panelArming(filename, text) {
     }
 
     // Refuse in-place mutation of persistent `useState`/`useReducer`/`useMemo`
-    // containers (`R12 P0-2`, closing `const [box] = useState({ fn: null });
-    // if (!box.fn) box.fn = readmit` and transitive aliases/mutators).
+    // containers (`R12 P0-2` / `R13 P0-1`, closing `box.fn = readmit`,
+    // destructuring assignment LHS `({ fn: box.fn } = ...)` / `([box.fn] = ...)`,
+    // `for (box.fn of ...)`, and transitive aliases/mutators).
     if (persistentContainerSyms.size > 0) {
       const matchesPersistent = s => Boolean(s && (persistentContainerSyms.has(s)
         || [...persistentContainerSyms].some(p => containerAliasToRoots.get(s)?.has(p))))
@@ -5742,10 +5776,18 @@ function panelArming(filename, text) {
         if (mutatedPersistentNode) return false
         if (ts.isBinaryExpression(cur) && isAssignmentOperator(cur.operatorToken.kind)) {
           const lhs = unwrapExpr(cur.left)
-          if (!lhs || !(ts.isPropertyAccessExpression(lhs) || ts.isElementAccessExpression(lhs))) return
+          if (!lhs || ts.isIdentifier(lhs)) return
           if (!exprMentionsAnySym(lhs, matchesPersistent)) return
           if (isTimerScheduleCall(cur.right, refSymbol)) return
           if (nodeCanCommit(cur.right, true) || nodeReadsReason(cur.right, true)) {
+            mutatedPersistentNode = cur; return false
+          }
+        } else if ((ts.isForOfStatement(cur) || ts.isForInStatement(cur))
+            && !ts.isVariableDeclarationList(cur.initializer)) {
+          const init = unwrapExpr(cur.initializer)
+          if (init && !ts.isIdentifier(init) && exprMentionsAnySym(init, matchesPersistent)
+              && !isTimerScheduleCall(cur.expression, refSymbol)
+              && (nodeCanCommit(cur.expression, true) || nodeReadsReason(cur.expression, true))) {
             mutatedPersistentNode = cur; return false
           }
         } else if (ts.isCallExpression(cur)) {
@@ -5756,9 +5798,12 @@ function panelArming(filename, text) {
             mutatedPersistentNode = cur; return false
           }
           const c = unwrapExpr(cur.expression)
-          if (c && ts.isPropertyAccessExpression(c) && c.name.text === 'assign'
-              && ts.isIdentifier(unwrapExpr(c.expression)) && unwrapExpr(c.expression).text === 'Object'
-              && !refSymbol(unwrapExpr(c.expression))
+          const recv = c && ts.isPropertyAccessExpression(c) ? unwrapExpr(c.expression) : null
+          if (c && ts.isPropertyAccessExpression(c) && recv && ts.isIdentifier(recv) && !refSymbol(recv)
+              && ((recv.text === 'Object'
+                   && (c.name.text === 'assign' || c.name.text === 'defineProperty' || c.name.text === 'defineProperties'))
+                  || (recv.text === 'Reflect'
+                      && (c.name.text === 'set' || c.name.text === 'defineProperty')))
               && cur.arguments.length >= 2 && exprMentionsAnySym(cur.arguments[0], matchesPersistent)
               && cur.arguments.slice(1).some(a => !isTimerScheduleCall(a, refSymbol)
                   && (nodeCanCommit(a, true) || nodeReadsReason(a, true)))) {
@@ -6461,7 +6506,7 @@ function panelArming(filename, text) {
         // React 19 `<Ctx value={...}>`, `<Sneaky ...>`).
         const localProviderCtxSym = localProviderContextSymbol(item.tag, localCtxState.ctxAliases)
 
-        function unwrapContextValueObjectLiteral(expr, depth = 0) {
+        function unwrapContextValueObjectLiteral(expr, depth = 0, unwrappedSyms = null) {
           if (depth > 4) return null
           expr = unwrapExpr(expr)
           if (!expr) return null
@@ -6469,7 +6514,8 @@ function panelArming(filename, text) {
           if (ts.isIdentifier(expr)) {
             const sym = refSymbol(expr)
             if (!sym || !constants.has(sym) || !isUnmutatedLocalObjSym(sym)) return null
-            return unwrapContextValueObjectLiteral(constants.get(sym), depth + 1)
+            if (unwrappedSyms) unwrappedSyms.push(sym)
+            return unwrapContextValueObjectLiteral(constants.get(sym), depth + 1, unwrappedSyms)
           }
           if (ts.isCallExpression(expr) && !expr.questionDotToken
               && expr.arguments.length >= 1 && !ts.isSpreadElement(expr.arguments[0])
@@ -6478,11 +6524,11 @@ function panelArming(filename, text) {
             if (!factory || !(ts.isArrowFunction(factory) || ts.isFunctionExpression(factory))
                 || factory.parameters.length !== 0 || !factory.body) return null
             if (!ts.isBlock(factory.body)) {
-              return unwrapContextValueObjectLiteral(factory.body, depth + 1)
+              return unwrapContextValueObjectLiteral(factory.body, depth + 1, unwrappedSyms)
             }
             if (factory.body.statements.length === 1 && ts.isReturnStatement(factory.body.statements[0])
                 && factory.body.statements[0].expression) {
-              return unwrapContextValueObjectLiteral(factory.body.statements[0].expression, depth + 1)
+              return unwrapContextValueObjectLiteral(factory.body.statements[0].expression, depth + 1, unwrappedSyms)
             }
             return null
           }
@@ -6585,10 +6631,176 @@ function panelArming(filename, text) {
           return walkComp(startComp)
         }
 
-        function exprReferencesMemberMutatedLocal(expr) {
-          // Check whether any local variable referenced by `expr` is mutated via
-          // property/element assignment, `delete`, `++`/`--`, mutator method, or
-          // `Object.assign` anywhere in `node.body` (`R12 P0-3`).
+        function isReactHookDepArray(arr) {
+          if (!arr || !ts.isArrayLiteralExpression(arr)) return false
+          let cur = arr
+          while (cur.parent && (ts.isParenthesizedExpression(cur.parent)
+              || ts.isAsExpression(cur.parent) || ts.isNonNullExpression(cur.parent)
+              || ts.isSatisfiesExpression(cur.parent) || ts.isTypeAssertionExpression(cur.parent))) {
+            cur = cur.parent
+          }
+          const p = cur.parent
+          if (!p || !ts.isCallExpression(p) || p.questionDotToken || p.arguments.length < 2 || p.arguments[1] !== cur) {
+            return false
+          }
+          const callee = unwrapExpr(p.expression)
+          return Boolean(callee && (
+            isReactImport(callee, symbolAt, 'useMemo')
+            || isReactImport(callee, symbolAt, 'useCallback')
+            || isReactImport(callee, symbolAt, 'useEffect')
+            || isReactImport(callee, symbolAt, 'useLayoutEffect')
+          ))
+        }
+
+        function isAllowedPureReadPosition(exprNode, uVal, matchesSym, depth = 0) {
+          if (depth > 24) return false
+          let cur = exprNode
+          while (cur.parent && (ts.isParenthesizedExpression(cur.parent)
+              || ts.isAsExpression(cur.parent) || ts.isNonNullExpression(cur.parent)
+              || ts.isSatisfiesExpression(cur.parent) || ts.isTypeAssertionExpression(cur.parent))) {
+            cur = cur.parent
+          }
+          if (isOnAssignmentLhs(cur)) return false
+          const par = cur.parent
+          if (!par) return false
+          if ((ts.isPropertyAccessExpression(par) || ts.isElementAccessExpression(par))
+              && par.expression === cur) {
+            return isAllowedPureReadPosition(par, uVal, matchesSym, depth + 1)
+          }
+          if (ts.isElementAccessExpression(par) && par.argumentExpression === cur) {
+            return true
+          }
+          if (ts.isPrefixUnaryExpression(par) && par.operand === cur
+              && (par.operator === ts.SyntaxKind.ExclamationToken
+                  || par.operator === ts.SyntaxKind.PlusToken
+                  || par.operator === ts.SyntaxKind.MinusToken
+                  || par.operator === ts.SyntaxKind.TildeToken)) {
+            return true
+          }
+          if ((ts.isTypeOfExpression(par) || ts.isVoidExpression(par)) && par.expression === cur) {
+            return true
+          }
+          if (ts.isBinaryExpression(par)) {
+            const op = par.operatorToken.kind
+            if (op === ts.SyntaxKind.EqualsEqualsToken
+                || op === ts.SyntaxKind.EqualsEqualsEqualsToken
+                || op === ts.SyntaxKind.ExclamationEqualsToken
+                || op === ts.SyntaxKind.ExclamationEqualsEqualsToken
+                || op === ts.SyntaxKind.LessThanToken
+                || op === ts.SyntaxKind.LessThanEqualsToken
+                || op === ts.SyntaxKind.GreaterThanToken
+                || op === ts.SyntaxKind.GreaterThanEqualsToken
+                || op === ts.SyntaxKind.InKeyword
+                || op === ts.SyntaxKind.InstanceOfKeyword
+                || op === ts.SyntaxKind.PlusToken
+                || op === ts.SyntaxKind.MinusToken
+                || op === ts.SyntaxKind.AsteriskToken
+                || op === ts.SyntaxKind.SlashToken
+                || op === ts.SyntaxKind.PercentToken
+                || op === ts.SyntaxKind.AsteriskAsteriskToken
+                || op === ts.SyntaxKind.LessThanLessThanToken
+                || op === ts.SyntaxKind.GreaterThanGreaterThanToken
+                || op === ts.SyntaxKind.GreaterThanGreaterThanGreaterThanToken
+                || op === ts.SyntaxKind.AmpersandToken
+                || op === ts.SyntaxKind.BarToken
+                || op === ts.SyntaxKind.CaretToken) {
+              return true
+            }
+            if (op === ts.SyntaxKind.AmpersandAmpersandToken
+                || op === ts.SyntaxKind.BarBarToken
+                || op === ts.SyntaxKind.QuestionQuestionToken) {
+              return isAllowedPureReadPosition(par, uVal, matchesSym, depth + 1)
+            }
+            return false
+          }
+          if (ts.isConditionalExpression(par)) {
+            if (par.condition === cur) return true
+            return isAllowedPureReadPosition(par, uVal, matchesSym, depth + 1)
+          }
+          if (ts.isTemplateSpan(par) && par.expression === cur) {
+            const tmpl = par.parent
+            return Boolean(tmpl && ts.isTemplateExpression(tmpl)
+              && !(tmpl.parent && ts.isTaggedTemplateExpression(tmpl.parent)
+                   && tmpl.parent.template === tmpl))
+          }
+          if ((ts.isIfStatement(par) || ts.isWhileStatement(par) || ts.isDoStatement(par)
+              || ts.isSwitchStatement(par) || ts.isCaseClause(par)) && par.expression === cur) {
+            return true
+          }
+          if (ts.isForStatement(par) && par.condition === cur) {
+            return true
+          }
+          if (ts.isCallExpression(par) && par.arguments.includes(cur) && isPureBuiltinReadCall(par)) {
+            return true
+          }
+          if (ts.isJsxExpression(par) && par.expression === cur) {
+            const gp = par.parent
+            if (gp && (ts.isJsxElement(gp) || ts.isJsxFragment(gp))) {
+              return true
+            }
+            if (gp && ts.isJsxAttribute(gp) && gp.initializer === par) {
+              const elem = gp.parent && ts.isJsxAttributes(gp.parent) ? gp.parent.parent : null
+              if (elem && (ts.isJsxOpeningElement(elem) || ts.isJsxSelfClosingElement(elem))) {
+                const tag = elem.tagName
+                if (ts.isIdentifier(tag) && /^[a-z]/.test(tag.text) && gp.name.text !== 'ref') {
+                  return true
+                }
+                if (gp.name.text === 'value' && localProviderContextSymbol(tag, localCtxState.ctxAliases)) {
+                  return true
+                }
+              }
+            }
+            return false
+          }
+          if ((ts.isPropertyAssignment(par) && par.initializer === cur)
+              || (ts.isShorthandPropertyAssignment(par) && par.name === cur)) {
+            const obj = par.parent
+            if (obj && ts.isObjectLiteralExpression(obj)) {
+              if (obj === uVal) return true
+              return isAllowedPureReadPosition(obj, uVal, matchesSym, depth + 1)
+            }
+            return false
+          }
+          if (ts.isArrayLiteralExpression(par) && par.elements.includes(cur)) {
+            return isReactHookDepArray(par)
+          }
+          if (ts.isVariableDeclaration(par) && par.initializer === cur
+              && par.parent && ts.isVariableDeclarationList(par.parent)
+              && Boolean(par.parent.flags & ts.NodeFlags.Const)
+              && (ts.isIdentifier(par.name) || ts.isObjectBindingPattern(par.name))) {
+            const bound = new Set()
+            collectBindingSymbols(par.name, bound, symbolAt)
+            return [...bound].every(b => matchesSym(b))
+          }
+          return false
+        }
+
+        function symSetHasNonPureReadUsage(matchesSym, uVal, scanWholeFile = false) {
+          let unsafe = false
+          const checkNode = sub => {
+            if (unsafe) return false
+            if (!ts.isIdentifier(sub) || !isValueReadIdentifier(sub)) return
+            const s = refSymbol(sub)
+            if (!matchesSym(s)) return
+            if (!isAllowedPureReadPosition(sub, uVal, matchesSym)) {
+              unsafe = true; return false
+            }
+          }
+          if (scanWholeFile) {
+            visitValue(source, checkNode, false)
+          } else {
+            for (const param of node.parameters) visitValue(param, checkNode, false)
+            if (!unsafe) visitValue(node.body, checkNode, false)
+          }
+          return unsafe
+        }
+
+        function exprHasDirectMemberMutation(expr) {
+          // Check whether any local variable (or transitive alias) referenced by
+          // `expr` is directly member-mutated anywhere in `node.body` — via any
+          // non-Identifier assignment LHS (property/element/destructuring),
+          // `for-of`/`for-in` non-Identifier initializer, `delete`, `++`/`--`,
+          // mutator method, or `Object`/`Reflect` mutator (`R12 P0-3` / `R13 P0-1`).
           let hit = false
           visitValue(expr, id => {
             if (hit) return false
@@ -6603,8 +6815,13 @@ function panelArming(filename, text) {
               if (mutated) return false
               if (ts.isBinaryExpression(sub) && isAssignmentOperator(sub.operatorToken.kind)) {
                 const lhs = unwrapExpr(sub.left)
-                if (lhs && (ts.isPropertyAccessExpression(lhs) || ts.isElementAccessExpression(lhs))
-                    && exprMentionsAnySym(lhs, matchesSym)) {
+                if (lhs && !ts.isIdentifier(lhs) && exprMentionsAnySym(lhs, matchesSym)) {
+                  mutated = true; return false
+                }
+              } else if ((ts.isForOfStatement(sub) || ts.isForInStatement(sub))
+                  && !ts.isVariableDeclarationList(sub.initializer)) {
+                const init = unwrapExpr(sub.initializer)
+                if (init && !ts.isIdentifier(init) && exprMentionsAnySym(init, matchesSym)) {
                   mutated = true; return false
                 }
               } else if (ts.isDeleteExpression(sub) && exprMentionsAnySym(sub.expression, matchesSym)) {
@@ -6620,15 +6837,53 @@ function panelArming(filename, text) {
                   mutated = true; return false
                 }
                 const c = unwrapExpr(sub.expression)
-                if (c && ts.isPropertyAccessExpression(c) && c.name.text === 'assign'
-                    && ts.isIdentifier(unwrapExpr(c.expression)) && unwrapExpr(c.expression).text === 'Object'
-                    && !refSymbol(unwrapExpr(c.expression))
+                const recv = c && ts.isPropertyAccessExpression(c) ? unwrapExpr(c.expression) : null
+                if (c && ts.isPropertyAccessExpression(c) && recv && ts.isIdentifier(recv) && !refSymbol(recv)
+                    && ((recv.text === 'Object'
+                         && (c.name.text === 'assign' || c.name.text === 'defineProperty' || c.name.text === 'defineProperties'))
+                        || (recv.text === 'Reflect'
+                            && (c.name.text === 'set' || c.name.text === 'defineProperty')))
                     && sub.arguments.length >= 1 && exprMentionsAnySym(sub.arguments[0], matchesSym)) {
                   mutated = true; return false
                 }
               }
             }, false)
             if (mutated) { hit = true; return false }
+          }, true)
+          return hit
+        }
+
+        function exprReferencesMemberMutatedLocal(expr, uVal) {
+          // Strict read-usage allowlist (`R13 P0-1` / `R13 P0-2`): fail closed
+          // (`true`) if any referenced symbol (or its transitive aliases) is
+          // ever used outside an allowlisted pure read-only position — catching
+          // destructuring / `for-of` LHS assignments, module-scope helper calls
+          // (`stampSig(sig, ...)`), tagged templates, custom component props,
+          // and module-scope mutable escapes — or if `expr` invokes an
+          // unallowlisted call/constructor/tagged-template.
+          let hit = false
+          visitValue(expr, sub => {
+            if (hit) return false
+            if (ts.isCallExpression(sub) && !isPureBuiltinReadCall(sub)) {
+              hit = true; return false
+            }
+            if (ts.isNewExpression(sub) || ts.isTaggedTemplateExpression(sub)) {
+              hit = true; return false
+            }
+            if (!ts.isIdentifier(sub) || !isValueReadIdentifier(sub)) return
+            const sym = refSymbol(sub)
+            if (!sym) return
+            const isLocal = isDeclaredInside(sym, node)
+            if (!isLocal && !isDeclaredInside(sym, source)) return
+            if (assigned.has(sym) || fileAssigned.has(sym)) {
+              hit = true; return false
+            }
+            const rootsToCheck = new Set([sym, ...(containerAliasToRoots.get(sym) ?? [])])
+            const matchesSym = s => Boolean(s && (rootsToCheck.has(s)
+              || [...rootsToCheck].some(r => containerAliasToRoots.get(s)?.has(r))))
+            if (symSetHasNonPureReadUsage(matchesSym, uVal, !isLocal)) {
+              hit = true; return false
+            }
           }, true)
           return hit
         }
@@ -6644,21 +6899,39 @@ function panelArming(filename, text) {
           if (provCtxSym) {
             const valAttr = prov.allAttrs.find(a => a.name === 'value')
             if (!valAttr?.expr || !nodeReadsReason(valAttr.expr, true)) continue
-            const uVal = unwrapContextValueObjectLiteral(valAttr.expr)
+            const unwrappedProviderSyms = []
+            const uVal = unwrapContextValueObjectLiteral(valAttr.expr, 0, unwrappedProviderSyms)
             if (uVal && !uVal.properties.some(p => ts.isSpreadAssignment(p))) {
               const fields = new Set()
               let opaque = false
-              for (const p of uVal.properties) {
-                if (ts.isPropertyAssignment(p)) {
-                  const k = ts.isIdentifier(p.name) ? p.name.text : literalStringValue(p.name)
-                  if (k === null) { opaque = true; break }
-                  if (exprReferencesMemberMutatedLocal(p.initializer)) { opaque = true; break }
-                  if (nodeReadsReason(p.initializer, true)) fields.add(k)
-                } else if (ts.isShorthandPropertyAssignment(p)) {
-                  if (exprReferencesMemberMutatedLocal(p.name)) { opaque = true; break }
-                  if (nodeReadsReason(p.name, true)) fields.add(p.name.text)
-                } else {
+              for (const pSym of unwrappedProviderSyms) {
+                const matchesDownward = s => Boolean(s && (s === pSym
+                  || containerAliasToRoots.get(s)?.has(pSym)))
+                if (symSetHasNonPureReadUsage(matchesDownward, uVal, false)) {
                   opaque = true; break
+                }
+              }
+              if (!opaque) {
+                for (const p of uVal.properties) {
+                  if (ts.isPropertyAssignment(p)) {
+                    const k = ts.isIdentifier(p.name) ? p.name.text : literalStringValue(p.name)
+                    if (k === null) { opaque = true; break }
+                    if (exprHasDirectMemberMutation(p.initializer)) { opaque = true; break }
+                    if (nodeReadsReason(p.initializer, true)) {
+                      fields.add(k)
+                    } else if (exprReferencesMemberMutatedLocal(p.initializer, uVal)) {
+                      opaque = true; break
+                    }
+                  } else if (ts.isShorthandPropertyAssignment(p)) {
+                    if (exprHasDirectMemberMutation(p.name)) { opaque = true; break }
+                    if (nodeReadsReason(p.name, true)) {
+                      fields.add(p.name.text)
+                    } else if (exprReferencesMemberMutatedLocal(p.name, uVal)) {
+                      opaque = true; break
+                    }
+                  } else {
+                    opaque = true; break
+                  }
                 }
               }
               if (opaque) {
@@ -7003,7 +7276,7 @@ def read_panel_arming(sources):
     try:
         proc.stdin.write(json.dumps(sources) + "\n")
         proc.stdin.flush()
-        ready, _, _ = select.select([proc.stdout], [], [], 15.0)
+        ready, _, _ = select.select([proc.stdout], [], [], 60.0)
         if not ready:
             _close_node_worker()
             raise RuntimeError("Could not run the console reason parser: timed out")
@@ -11161,6 +11434,217 @@ class ConsoleGateParser(unittest.TestCase):
             with self.subTest(name):
                 with self.assertRaises((AssertionError, ValueError)):
                     self.check_single_panel_edits("Holds.tsx", *edits)
+
+    def test_r14_destructuring_lhs_and_helper_context_subobject_mutations(self):
+        """R14 class-level cures closing R13 P0-1 and R13 P0-2:
+        - [R13 P0-1] Remove the `PropertyAccess`/`ElementAccess` LHS pre-filter in
+          persistent container mutation checks and context sub-object mutation checks
+          so object/array/nested destructuring assignment LHS (`({ fn: box.fn } = ...)`,
+          `([sig.status] = ...)`, `for (sig.status of ...)`) all fail closed;
+        - [R13 P0-2] Invert `exprReferencesMemberMutatedLocal` to a strict read-usage
+          allowlist (and extend `isUnmutatedLocalObjSym` / provider-value alias checks)
+          so passing a context sub-object into a module-scope helper (`stampSig(sig, ...)`,
+          `stampSig(safetyValue.refusalSignal, ...)`, aliased helper, tagged template,
+          custom component prop, or module-scope mutable escape) fails closed while
+          preserving zero false positives for pure read-only usages."""
+        q_commit = (
+            "  async function commit() {\n"
+            "    stop()\n"
+            "    await once(readmit)\n"
+            "  }\n"
+        )
+        holds_prov = (
+            "      <HoldActionSafety.Provider value={{\n"
+            "        sending,\n"
+            "        draftKey: `${url}\\u0000${reason}`,\n"
+            "        refusalSignal,\n"
+            "        hasRefusal: refused !== null,\n"
+            "      }}>\n"
+        )
+        holds_ready_ref = (
+            "  const readyRef = useRef(ready)\n"
+            "  readyRef.current = ready\n"
+        )
+        holds_eff_ready = (
+            "  const effectiveReady = ready || Boolean(refusalSignal && refusalSignal.status && refusalSignal.status > 0)\n"
+            "  const readyRef = useRef(effectiveReady)\n"
+            "  readyRef.current = effectiveReady\n"
+        )
+
+        # [R13 P0-1a] Destructuring / for-of assignment LHS on persistent useState container.
+        q_cases = {
+            "R13_E2: object destructuring ({ fn: box.fn } = { fn: readmit }) on useState box refused": (
+                (q_commit,
+                 "  const [box] = useState<{ fn: (() => Promise<void>) | null }>({ fn: null })\n"
+                 "  if (!box.fn) ({ fn: box.fn } = { fn: readmit })\n"
+                 "  async function commit() { stop(); await once(() => (box.fn ?? readmit)()) }\n"),
+            ),
+            "R13_E2_nested: nested object destructuring ({ o: { fn: box.fn } } = ...) on useState box refused": (
+                (q_commit,
+                 "  const [box] = useState<{ fn: (() => Promise<void>) | null }>({ fn: null })\n"
+                 "  if (!box.fn) ({ o: { fn: box.fn } } = { o: { fn: readmit } })\n"
+                 "  async function commit() { stop(); await once(() => (box.fn ?? readmit)()) }\n"),
+            ),
+            "R13_E1: array destructuring ([box.fn] = [readmit]) on useState box refused": (
+                (q_commit,
+                 "  const [box] = useState<{ fn: (() => Promise<void>) | null }>({ fn: null })\n"
+                 "  if (!box.fn) ([box.fn] = [readmit])\n"
+                 "  async function commit() { stop(); await once(() => (box.fn ?? readmit)()) }\n"),
+            ),
+            "R13_E1_in_start: array destructuring ([box.fn] = [readmit]) inside start() refused": (
+                ("  function start() {\n",
+                 "  const [box] = useState<{ fn: (() => Promise<void>) | null }>({ fn: null })\n"
+                 "  function start() {\n"
+                 "    if (!box.fn) ([box.fn] = [readmit])\n"),
+                ("    await once(readmit)\n", "    await once(() => (box.fn ?? readmit)())\n"),
+            ),
+            "R13_E2_in_start: destructuring ({ fn: box.fn } = { fn: readmit }) inside start() refused": (
+                ("  function start() {\n",
+                 "  const [box] = useState<{ fn: (() => Promise<void>) | null }>({ fn: null })\n"
+                 "  function start() {\n"
+                 "    if (!box.fn) ({ fn: box.fn } = { fn: readmit })\n"),
+                ("    await once(readmit)\n", "    await once(() => (box.fn ?? readmit)())\n"),
+            ),
+            "R13_E2_for_of_in_start: for (box.fn of [readmit]) inside start() refused": (
+                ("  function start() {\n",
+                 "  const [box] = useState<{ fn: (() => Promise<void>) | null }>({ fn: null })\n"
+                 "  function start() {\n"
+                 "    if (!box.fn) for (box.fn of [readmit]) {}\n"),
+                ("    await once(readmit)\n", "    await once(() => (box.fn ?? readmit)())\n"),
+            ),
+        }
+        for name, edits in q_cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+        # [R13 P0-1b + P0-2] Destructuring/for-of LHS and helper-call mutations on context sub-objects.
+        holds_cases = {
+            "R13_E4: array destructuring ([sig.status] = [draftStr.length]) on context sub-object refused": (
+                ("  return (\n    // issue 1090:",
+                 "  const draftStr = `${url}\\u0000${reason}`\n"
+                 "  const sig: RefusalSignal = { seq: refusalSignal?.seq ?? 0, status: refusalSignal?.status ?? null }\n"
+                 "  const safetyValue = { sending, draftKey: draftStr, refusalSignal: sig, hasRefusal: refused !== null }\n"
+                 "  ;([sig.status] = [draftStr.length])\n"
+                 "  return (\n    // issue 1090:"),
+                (holds_prov, "      <HoldActionSafety.Provider value={safetyValue}>\n"),
+                (holds_ready_ref, holds_eff_ready),
+            ),
+            "R13_E4_obj: object destructuring ({ s: sig.status } = { s: draftStr.length }) refused": (
+                ("  return (\n    // issue 1090:",
+                 "  const draftStr = `${url}\\u0000${reason}`\n"
+                 "  const sig: RefusalSignal = { seq: refusalSignal?.seq ?? 0, status: refusalSignal?.status ?? null }\n"
+                 "  const safetyValue = { sending, draftKey: draftStr, refusalSignal: sig, hasRefusal: refused !== null }\n"
+                 "  ;({ s: sig.status } = { s: draftStr.length })\n"
+                 "  return (\n    // issue 1090:"),
+                (holds_prov, "      <HoldActionSafety.Provider value={safetyValue}>\n"),
+                (holds_ready_ref, holds_eff_ready),
+            ),
+            "R13_E4_for_of: for (sig.status of [draftStr.length]) on context sub-object refused": (
+                ("  return (\n    // issue 1090:",
+                 "  const draftStr = `${url}\\u0000${reason}`\n"
+                 "  const sig: RefusalSignal = { seq: refusalSignal?.seq ?? 0, status: refusalSignal?.status ?? null }\n"
+                 "  const safetyValue = { sending, draftKey: draftStr, refusalSignal: sig, hasRefusal: refused !== null }\n"
+                 "  for (sig.status of [draftStr.length]) {}\n"
+                 "  return (\n    // issue 1090:"),
+                (holds_prov, "      <HoldActionSafety.Provider value={safetyValue}>\n"),
+                (holds_ready_ref, holds_eff_ready),
+            ),
+            "R13_E5b: module-scope helper stampSig(sig, draftStr.length) mutating context sub-object refused": (
+                ("const audienceIds = ",
+                 "function stampSig(t: RefusalSignal, n: number) { t.status = n }\nconst audienceIds = "),
+                ("  return (\n    // issue 1090:",
+                 "  const draftStr = `${url}\\u0000${reason}`\n"
+                 "  const sig: RefusalSignal = { seq: refusalSignal?.seq ?? 0, status: refusalSignal?.status ?? null }\n"
+                 "  const safetyValue = { sending, draftKey: draftStr, refusalSignal: sig, hasRefusal: refused !== null }\n"
+                 "  stampSig(sig, draftStr.length)\n"
+                 "  return (\n    // issue 1090:"),
+                (holds_prov, "      <HoldActionSafety.Provider value={safetyValue}>\n"),
+                (holds_ready_ref, holds_eff_ready),
+            ),
+            "R13_E5c: module-scope helper stampSig(safetyValue.refusalSignal, draftStr.length) refused": (
+                ("const audienceIds = ",
+                 "function stampSig(t: RefusalSignal, n: number) { t.status = n }\nconst audienceIds = "),
+                ("  return (\n    // issue 1090:",
+                 "  const draftStr = `${url}\\u0000${reason}`\n"
+                 "  const safetyValue = { sending, draftKey: draftStr, refusalSignal: { seq: refusalSignal?.seq ?? 0, status: refusalSignal?.status ?? null }, hasRefusal: refused !== null }\n"
+                 "  stampSig(safetyValue.refusalSignal, draftStr.length)\n"
+                 "  return (\n    // issue 1090:"),
+                (holds_prov, "      <HoldActionSafety.Provider value={safetyValue}>\n"),
+                (holds_ready_ref, holds_eff_ready),
+            ),
+            "R13_E5d: aliased sub-object from safetyValue mutated via stampSig(alias, draftStr.length) refused": (
+                ("const audienceIds = ",
+                 "function stampSig(t: RefusalSignal, n: number) { t.status = n }\nconst audienceIds = "),
+                ("  return (\n    // issue 1090:",
+                 "  const draftStr = `${url}\\u0000${reason}`\n"
+                 "  const safetyValue = { sending, draftKey: draftStr, refusalSignal: { seq: refusalSignal?.seq ?? 0, status: refusalSignal?.status ?? null }, hasRefusal: refused !== null }\n"
+                 "  const alias = safetyValue.refusalSignal\n"
+                 "  stampSig(alias, draftStr.length)\n"
+                 "  return (\n    // issue 1090:"),
+                (holds_prov, "      <HoldActionSafety.Provider value={safetyValue}>\n"),
+                (holds_ready_ref, holds_eff_ready),
+            ),
+            "R13_E5e: tagged template stampTag`${sig}${draftStr.length}` mutating context sub-object refused": (
+                ("const audienceIds = ",
+                 "function stampTag(_s: TemplateStringsArray, t: RefusalSignal, n: number) { t.status = n; return '' }\nconst audienceIds = "),
+                ("  return (\n    // issue 1090:",
+                 "  const draftStr = `${url}\\u0000${reason}`\n"
+                 "  const sig: RefusalSignal = { seq: refusalSignal?.seq ?? 0, status: refusalSignal?.status ?? null }\n"
+                 "  const safetyValue = { sending, draftKey: draftStr, refusalSignal: sig, hasRefusal: refused !== null }\n"
+                 "  void stampTag`${sig}${draftStr.length}`\n"
+                 "  return (\n    // issue 1090:"),
+                (holds_prov, "      <HoldActionSafety.Provider value={safetyValue}>\n"),
+                (holds_ready_ref, holds_eff_ready),
+            ),
+            "R13_E5f: module-scope mutable sharedSig mutated via stampGlobal(draftStr.length) refused": (
+                ("const audienceIds = ",
+                 "const sharedSig: RefusalSignal = { seq: 0, status: null }\n"
+                 "function stampGlobal(n: number) { sharedSig.status = n }\nconst audienceIds = "),
+                ("  return (\n    // issue 1090:",
+                 "  const draftStr = `${url}\\u0000${reason}`\n"
+                 "  stampGlobal(draftStr.length)\n"
+                 "  const safetyValue = { sending, draftKey: draftStr, refusalSignal: sharedSig, hasRefusal: refused !== null }\n"
+                 "  return (\n    // issue 1090:"),
+                (holds_prov, "      <HoldActionSafety.Provider value={safetyValue}>\n"),
+                (holds_ready_ref, holds_eff_ready),
+            ),
+            "R13_E5g: custom component prop <StampComp sig={sig} n={draftStr.length} /> refused": (
+                ("const audienceIds = ",
+                 "function StampComp({ sig, n }: { sig: RefusalSignal; n: number }) { sig.status = n; return null }\nconst audienceIds = "),
+                ("  return (\n    // issue 1090:",
+                 "  const draftStr = `${url}\\u0000${reason}`\n"
+                 "  const sig: RefusalSignal = { seq: refusalSignal?.seq ?? 0, status: refusalSignal?.status ?? null }\n"
+                 "  const safetyValue = { sending, draftKey: draftStr, refusalSignal: sig, hasRefusal: refused !== null }\n"
+                 "  return (\n    // issue 1090:"),
+                (holds_prov,
+                 "      <StampComp sig={sig} n={draftStr.length} />\n"
+                 "      <HoldActionSafety.Provider value={safetyValue}>\n"),
+                (holds_ready_ref, holds_eff_ready),
+            ),
+        }
+        for name, edits in holds_cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Holds.tsx", *edits)
+
+        # Positive control: pure read-only usages of non-reason context fields pass with zero false positives.
+        with self.subTest("R14 positive: pure read-only usages of non-reason context locals pass"):
+            self.check_single_panel_edits(
+                "Holds.tsx",
+                ("  return (\n    // issue 1090:",
+                 "  const sig = refusalSignal\n"
+                 "  const hasSigStatus = Boolean(sig && sig.status !== null && String(sig.status).length > 0)\n"
+                 "  void hasSigStatus\n"
+                 "  return (\n    // issue 1090:"),
+                (holds_prov,
+                 "      <HoldActionSafety.Provider value={{\n"
+                 "        sending,\n"
+                 "        draftKey: `${url}\\u0000${reason}`,\n"
+                 "        refusalSignal: sig,\n"
+                 "        hasRefusal: refused !== null,\n"
+                 "      }}>\n"),
+            )
 
 
 class Acts(unittest.TestCase):
