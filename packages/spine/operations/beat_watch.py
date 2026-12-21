@@ -795,12 +795,14 @@ def evaluate(config, sample, timing, episode=None):
     future = mark is not None and mark > now
     regressed = previous is not None and prev_mark is not None and (mark is None or mark < prev_mark)
     consistent = False
+    clock_bracket_ok = False
     if previous:
         delta = now - timestamp(previous['db_time'])
         low = sample['mono_start'] - previous['mono_end'] - p.clock_tolerance_seconds
         high = sample['mono_end'] - previous['mono_start'] + p.clock_tolerance_seconds
         previous_future = previous['mark'] is not None and timestamp(previous['mark']) > timestamp(previous['db_time'])
-        consistent = low <= delta <= high and not future and not regressed and not previous_future
+        clock_bracket_ok = low <= delta <= high and not previous_future
+        consistent = clock_bracket_ok and not future and not regressed
     same = previous is not None and sample['mark'] == previous['mark']
     origin = timing.get('unchanged_since') if same and not regressed else None
     if origin is None:
@@ -830,9 +832,11 @@ def evaluate(config, sample, timing, episode=None):
         if regressed:
             state['rebaseline_null_since'] = sample['db_time']
             state['rebaseline_null_observed_seconds'] = 0.0
-            state['rebaseline_null_anchored'] = False
+            state['rebaseline_null_anchored'] = bool(clock_bracket_ok)
         else:
-            if state['rebaseline_null_since'] is None:
+            if state['rebaseline_null_since'] is None or (
+                previous is None and not state['rebaseline_null_anchored']
+            ):
                 state['rebaseline_null_since'] = sample['db_time']
                 state['rebaseline_null_anchored'] = False
             decision['condition'] = 'completion_mark_absent_after_rebaseline'
@@ -846,7 +850,7 @@ def evaluate(config, sample, timing, episode=None):
                     timestamp(previous['db_time']) >= timestamp(config.expected_since)):
                 state['rebaseline_null_observed_seconds'] += max(0.0, sample['mono_start'] - previous['mono_end'])
             anchor = max(timestamp(state['rebaseline_null_since']), timestamp(config.expected_since))
-            anchored = consistent and now >= anchor
+            anchored = consistent and state['rebaseline_null_anchored'] and now >= anchor
             grace_elapsed = ((anchored and now - anchor >= p.startup_grace_seconds)
                              or state['rebaseline_null_observed_seconds'] >= p.startup_grace_seconds)
             if active and grace_elapsed and (previous is not None):
@@ -917,6 +921,26 @@ def _stop_subject(view, episode):
         first = next((utc(o['sample']['mark']) for o in view['observations']
                       if o['sequence'] > opened and o['decision']['reason'] in STOPPED_REASONS), None)
     mark = utc(view['observations'][-1]['sample']['mark'])
+    if mark is None:
+        last_nonnull_seq = max(
+            (o['sequence'] for o in view['observations']
+             if o['sample']['outcome'] == 'read' and o['sample']['mark'] is not None),
+            default=0,
+        )
+        first_at_mark = next(
+            (o for o in view['observations']
+             if o['sequence'] > max(opened, last_nonnull_seq)
+             and o['decision']['reason'] in STOPPED_REASONS
+             and o['sample']['mark'] is None),
+            view['observations'][-1],
+        )
+        stop_started_at = (first_at_mark['sample'].get('db_time')
+                           or first_at_mark['sample'].get('wall_started_at')
+                           or episode['opened_at'])
+        if last_nonnull_seq <= opened and mark == first:
+            opened_at = episode['opened_at'] if episode['reason'] in STOPPED_REASONS else stop_started_at
+            return episode['episode_id'], opened_at
+        return str(uuid5(UUID(episode['episode_id']), f'None:{last_nonnull_seq}')), stop_started_at
     first_at_mark = next(
         (o for o in view['observations']
          if o['sequence'] > opened

@@ -523,14 +523,18 @@ class BeatWatchReset1311Tests(unittest.TestCase):
 
             # Config change suspends Episode 1; worker beats once, then resets to NULL past grace.
             cfg2 = _config(td, stale_seconds=2.5, startup_grace_seconds=3.0, configured_generation="gen-2")
-            _run_samples(cfg2, [
+            art2 = _run_samples(cfg2, [
                 _sample(0.0, 110.0, 109.9),
                 _sample(1.0, 111.0, None),
                 _sample(2.0, 112.0, None),
                 _sample(4.5, 114.5, None),
                 _sample(5.0, 115.0, None),
             ], store)
-            expected_null_subject = str(uuid5(UUID(ep1_id), "None"))
+            last_nonnull_seq = max(
+                o["sequence"] for o in art2["observations"]
+                if o["sample"]["outcome"] == "read" and o["sample"]["mark"] is not None
+            )
+            expected_null_subject = str(uuid5(UUID(ep1_id), f"None:{last_nonnull_seq}"))
             self.assertEqual(set(store.pages_by_subject.keys()), {ep1_id, expected_null_subject})
             self.assertEqual(store.pages_by_subject[expected_null_subject]["opened_at"], _stamp(114.5))
 
@@ -571,6 +575,243 @@ class BeatWatchReset1311Tests(unittest.TestCase):
             self.assertEqual(len(art["episodes"]), 1)
             self.assertEqual(art["episodes"][0]["reason"], "no_completion_observed_after_rebaseline")
             self.assertEqual(len(store.pages_by_subject), 1)
+
+    def test_B1a_uncorroborated_backward_glitch_across_restart_or_outage_does_not_false_page(self):
+        """B1a: an uncorroborated backward DB clock glitch (db=10.0) followed by
+        an unreadable probe or observer restart must NOT be promoted to anchored
+        and must NOT cause a false immediate page during the 10.0s grace window."""
+        cfg = _config("/tmp/bw1311-b1a", stale_seconds=10.0, corroboration_seconds=2.0, startup_grace_seconds=10.0)
+
+        # Path 1: mid-run regressed backward glitch -> unreadable probe -> normal reads (1.2s elapsed < 10.0s).
+        _, t = bw.evaluate(cfg, _sample(0.0, 100.0, 99.0, probe_duration=0.0), {})
+        _, t = bw.evaluate(cfg, _sample(1.0, 10.0, None, probe_duration=0.0), t)
+        self.assertFalse(t["rebaseline_null_anchored"])
+        _, t = bw.evaluate(cfg, _sample(1.5, None, None, outcome="source_unreadable", probe_duration=0.0), t)
+        d1, t = bw.evaluate(cfg, _sample(2.0, 102.0, None, probe_duration=0.0), t)
+        self.assertIsNone(d1["reason"])
+        self.assertEqual(t["rebaseline_null_since"], _stamp(102.0))
+        d2, t = bw.evaluate(cfg, _sample(2.2, 102.2, None, probe_duration=0.0), t)
+        self.assertIsNone(d2["reason"])
+        self.assertEqual(d2["condition"], "completion_mark_absent_after_rebaseline")
+        self.assertTrue(t["rebaseline_null_anchored"])
+        # Still fires cleanly once the full 10.0s grace elapses from the healed 102.0 anchor.
+        d3, _ = bw.evaluate(cfg, _sample(12.0, 112.0, None, probe_duration=0.0), t)
+        self.assertEqual(d3["reason"], "no_completion_observed_after_rebaseline")
+
+        # Path 2: across-run first-NULL backward glitch -> restart (SQLite) -> normal reads -> 0 early pages.
+        with tempfile.TemporaryDirectory(prefix="bw1311-b1a-sql-", dir="/tmp") as td:
+            scfg = _config(td, stale_seconds=10.0, corroboration_seconds=2.0, startup_grace_seconds=10.0)
+            bw.initialize(scfg)
+            store = _FakePagingStore()
+            _run_samples(scfg, [_sample(0.0, 100.0, 99.0, probe_duration=0.0)], store)
+            # Run 2: single glitched NULL sample (db=10.0), then observer exits/restarts.
+            _run_samples(scfg, [_sample(0.0, 10.0, None, probe_duration=0.0)], store)
+            # Run 3: normal DB clock (102.0 -> 102.2), only 0.2s in Run 3 -> MUST NOT false-page!
+            art3 = _run_samples(scfg, [
+                _sample(0.0, 102.0, None, probe_duration=0.0),
+                _sample(0.2, 102.2, None, probe_duration=0.0),
+            ], store)
+            self.assertEqual(art3["episodes"], [])
+            self.assertEqual(len(store.pages_by_subject), 0)
+
+    def test_B1b_uncorroborated_forward_glitch_across_restart_or_outage_heals_and_pages_on_schedule(self):
+        """B1b: an uncorroborated forward DB clock glitch (db=5000.0) followed by
+        an unreadable probe or observer restart must heal to the normal DB clock
+        rather than locking anchored=True on 5000.0 and silencing paging for 81m."""
+        cfg = _config("/tmp/bw1311-b1b", stale_seconds=10.0, corroboration_seconds=2.0, startup_grace_seconds=10.0)
+
+        # Path 1: mid-run regressed forward glitch -> unreadable probe -> normal reads -> pages at 112.0.
+        _, t = bw.evaluate(cfg, _sample(0.0, 100.0, 99.0, probe_duration=0.0), {})
+        _, t = bw.evaluate(cfg, _sample(1.0, 5000.0, None, probe_duration=0.0), t)
+        self.assertFalse(t["rebaseline_null_anchored"])
+        _, t = bw.evaluate(cfg, _sample(1.5, None, None, outcome="source_unreadable", probe_duration=0.0), t)
+        _, t = bw.evaluate(cfg, _sample(2.0, 102.0, None, probe_duration=0.0), t)
+        self.assertEqual(t["rebaseline_null_since"], _stamp(102.0))
+        d_in, t = bw.evaluate(cfg, _sample(3.0, 103.0, None, probe_duration=0.0), t)
+        self.assertIsNone(d_in["reason"])
+        self.assertTrue(t["rebaseline_null_anchored"])
+        # Restart after healing: 10s later (db=112.0 -> 112.2) fires via healed anchor (NOT blocked by 5000.0!).
+        carried = {
+            "ever_recorded": True,
+            "rebaseline_null_since": t["rebaseline_null_since"],
+            "rebaseline_null_observed_seconds": t["rebaseline_null_observed_seconds"],
+            "rebaseline_null_anchored": t["rebaseline_null_anchored"],
+        }
+        _, t2 = bw.evaluate(cfg, _sample(0.0, 112.0, None, probe_duration=0.0), carried)
+        d_fire, _ = bw.evaluate(cfg, _sample(0.2, 112.2, None, probe_duration=0.0), t2)
+        self.assertEqual(d_fire["reason"], "no_completion_observed_after_rebaseline")
+
+        # Path 2: SQLite observer restart after forward glitch (db=5000.0) heals and pages on schedule.
+        with tempfile.TemporaryDirectory(prefix="bw1311-b1b-sql-", dir="/tmp") as td:
+            scfg = _config(td, stale_seconds=10.0, corroboration_seconds=2.0, startup_grace_seconds=10.0)
+            bw.initialize(scfg)
+            store = _FakePagingStore()
+            _run_samples(scfg, [
+                _sample(0.0, 100.0, 99.0, probe_duration=0.0),
+                _sample(1.0, 5000.0, None, probe_duration=0.0),
+            ], store)
+            # Restart -> heals anchor to 102.0 and corroborates at 103.0 (still in grace, 0 pages).
+            _run_samples(scfg, [
+                _sample(0.0, 102.0, None, probe_duration=0.0),
+                _sample(1.0, 103.0, None, probe_duration=0.0),
+            ], store)
+            self.assertEqual(len(store.pages_by_subject), 0)
+            # Another restart 9s later (db=112.0 -> 112.2): healed 102.0 anchor fires cleanly!
+            art4 = _run_samples(scfg, [
+                _sample(0.0, 112.0, None, probe_duration=0.0),
+                _sample(0.2, 112.2, None, probe_duration=0.0),
+            ], store)
+            self.assertEqual(len(store.pages_by_subject), 1)
+            self.assertEqual(art4["episodes"][0]["reason"], "no_completion_observed_after_rebaseline")
+
+    def test_B1_clean_mid_run_regression_preserves_anchor_across_immediate_restart(self):
+        """A clean mid-run non-NULL -> NULL regression whose clock bracket holds
+        sets rebaseline_null_anchored=True immediately so an immediate restart
+        preserves the first-NULL anchor instead of resetting grace."""
+        with tempfile.TemporaryDirectory(prefix="bw1311-b1-clean-", dir="/tmp") as td:
+            cfg = _config(td, stale_seconds=10.0, corroboration_seconds=2.0, startup_grace_seconds=10.0)
+            bw.initialize(cfg)
+            store = _FakePagingStore()
+
+            # Run 1: clean beat at db=100, clean mid-run reset to NULL at db=101, immediate exit.
+            art1 = _run_samples(cfg, [
+                _sample(0.0, 100.0, 99.0, probe_duration=0.0),
+                _sample(1.0, 101.0, None, probe_duration=0.0),
+            ], store)
+            last_t = art1["observations"][-1]["timing"]
+            self.assertEqual(last_t["rebaseline_null_since"], _stamp(101.0))
+            self.assertTrue(last_t["rebaseline_null_anchored"])
+            self.assertEqual(len(store.pages_by_subject), 0)
+
+            # Run 2 starts 10s later (db=111.0 -> 111.2): preserves 101.0 anchor -> pages on Sample 2!
+            art2 = _run_samples(cfg, [
+                _sample(0.0, 111.0, None, probe_duration=0.0),
+                _sample(0.2, 111.2, None, probe_duration=0.0),
+            ], store)
+            self.assertEqual(len(store.pages_by_subject), 1)
+            self.assertEqual(art2["episodes"][0]["reason"], "no_completion_observed_after_rebaseline")
+
+        # Previous sample with a future mark must NOT promote the regression sample to anchored.
+        _, ft = bw.evaluate(cfg, _sample(0.0, 100.0, 500.0, probe_duration=0.0), {})
+        _, ft = bw.evaluate(cfg, _sample(1.0, 101.0, None, probe_duration=0.0), ft)
+        self.assertFalse(ft["rebaseline_null_anchored"])
+
+    def test_B2a_suspended_never_beaten_episode_pages_subsequent_null_reset(self):
+        """B2a: a suspended no_first_completion_observed episode (opening_mark=None)
+        that later sees a beat and then resets to NULL past grace MUST write a
+        distinct Page 2 (never colliding on ep1_id) and stay idempotent across restarts."""
+        with tempfile.TemporaryDirectory(prefix="bw1311-b2a-", dir="/tmp") as td:
+            cfg1 = _config(td, stale_seconds=2.5, startup_grace_seconds=3.0, configured_generation="gen-1")
+            bw.initialize(cfg1)
+            store = _FakePagingStore()
+
+            # 1) Never-beaten campus opens Episode 1 (opening_mark=None) -> Page 1 under ep1_id.
+            art1 = _run_samples(cfg1, [
+                _sample(0.0, 10.0, None),
+                _sample(0.5, 10.5, None),
+            ], store)
+            self.assertEqual(len(art1["episodes"]), 1)
+            ep1_id = art1["episodes"][0]["episode_id"]
+            self.assertEqual(art1["episodes"][0]["reason"], "no_first_completion_observed")
+            self.assertIsNone(art1["episodes"][0]["opening_mark"])
+            self.assertEqual(list(store.pages_by_subject.keys()), [ep1_id])
+
+            # 2) Config changes (suspends Episode 1); worker beats, then resets to NULL past 3.0s grace.
+            cfg2 = _config(td, stale_seconds=2.5, startup_grace_seconds=3.0, configured_generation="gen-2")
+            art2 = _run_samples(cfg2, [
+                _sample(0.0, 20.0, 19.9),
+                _sample(1.0, 21.0, None),
+                _sample(2.0, 22.0, None),
+                _sample(4.5, 24.5, None),
+                _sample(5.0, 25.0, None),
+            ], store)
+            last_nonnull_seq = max(
+                o["sequence"] for o in art2["observations"]
+                if o["sample"]["outcome"] == "read" and o["sample"]["mark"] is not None
+            )
+            expected_page2_subject = str(uuid5(UUID(ep1_id), f"None:{last_nonnull_seq}"))
+            self.assertNotEqual(expected_page2_subject, ep1_id)
+            self.assertEqual(set(store.pages_by_subject.keys()), {ep1_id, expected_page2_subject})
+            self.assertEqual(store.pages_by_subject[expected_page2_subject]["opened_at"], _stamp(24.5))
+            self.assertEqual(store.pages_by_subject[expected_page2_subject]["reason"],
+                             "no_completion_observed_after_rebaseline")
+
+            # 3) Restart inside the same NULL stop must stay idempotent (still 2 pages, `exists`).
+            art3 = _run_samples(cfg2, [
+                _sample(0.0, 28.0, None),
+                _sample(0.5, 28.5, None),
+            ], store)
+            self.assertEqual(len(store.pages_by_subject), 2)
+            self.assertEqual(art3["alarms"][-1]["page"], "exists")
+
+    def test_B2b_multiple_null_resets_inside_suspended_episode_each_page_once_with_own_start(self):
+        """B2b: two distinct NULL resets separated by observed beats inside one
+        suspended open episode MUST produce two distinct pages, each sealed with
+        its own stop start time, and stay idempotent across restarts."""
+        with tempfile.TemporaryDirectory(prefix="bw1311-b2b-", dir="/tmp") as td:
+            cfg1 = _config(td, stale_seconds=2.5, startup_grace_seconds=3.0, configured_generation="gen-1")
+            bw.initialize(cfg1)
+            store = _FakePagingStore()
+
+            # 1) Stop 1 (non-NULL) -> Episode 1 + Page 1 under ep1_id.
+            art1 = _run_samples(cfg1, [
+                _sample(0.0, 100.0, 99.0),
+                _sample(3.0, 103.0, 99.0),
+            ], store)
+            ep1_id = art1["episodes"][0]["episode_id"]
+            self.assertEqual(list(store.pages_by_subject.keys()), [ep1_id])
+
+            # 2) Config changes (suspends Episode 1); Beat A -> NULL Stop #1 past grace -> Page 2.
+            cfg2 = _config(td, stale_seconds=2.5, startup_grace_seconds=3.0, configured_generation="gen-2")
+            art2 = _run_samples(cfg2, [
+                _sample(0.0, 110.0, 109.9),
+                _sample(1.0, 111.0, None),
+                _sample(4.5, 114.5, None),
+                _sample(5.0, 115.0, None),
+            ], store)
+            seq_beat_a = max(
+                o["sequence"] for o in art2["observations"]
+                if o["sample"]["outcome"] == "read" and o["sample"]["mark"] is not None
+            )
+            subj_null_1 = str(uuid5(UUID(ep1_id), f"None:{seq_beat_a}"))
+            self.assertEqual(set(store.pages_by_subject.keys()), {ep1_id, subj_null_1})
+            self.assertEqual(store.pages_by_subject[subj_null_1]["opened_at"], _stamp(114.5))
+
+            # Restart inside NULL Stop #1 -> idempotent (still 2 pages).
+            _run_samples(cfg2, [
+                _sample(0.0, 118.0, None),
+                _sample(0.5, 118.5, None),
+            ], store)
+            self.assertEqual(len(store.pages_by_subject), 2)
+
+            # 3) Beat B arrives -> NULL Stop #2 past grace -> Page 3 with Stop #2's own start (124.5)!
+            art4 = _run_samples(cfg2, [
+                _sample(0.0, 120.0, 119.9),
+                _sample(1.0, 121.0, None),
+                _sample(4.5, 124.5, None),
+                _sample(5.0, 125.0, None),
+            ], store)
+            seq_beat_b = max(
+                o["sequence"] for o in art4["observations"]
+                if o["sample"]["outcome"] == "read" and o["sample"]["mark"] is not None
+            )
+            self.assertGreater(seq_beat_b, seq_beat_a)
+            subj_null_2 = str(uuid5(UUID(ep1_id), f"None:{seq_beat_b}"))
+            self.assertNotEqual(subj_null_2, subj_null_1)
+            self.assertEqual(set(store.pages_by_subject.keys()), {ep1_id, subj_null_1, subj_null_2})
+            self.assertEqual(store.pages_by_subject[subj_null_2]["opened_at"], _stamp(124.5))
+            self.assertGreater(
+                datetime.fromisoformat(store.pages_by_subject[subj_null_2]["opened_at"]),
+                datetime.fromisoformat(_stamp(119.9)),
+            )
+
+            # Restart inside NULL Stop #2 -> idempotent (still 3 pages, `exists`).
+            art5 = _run_samples(cfg2, [
+                _sample(0.0, 128.0, None),
+                _sample(0.5, 128.5, None),
+            ], store)
+            self.assertEqual(len(store.pages_by_subject), 3)
+            self.assertEqual(art5["alarms"][-1]["page"], "exists")
 
 
 if __name__ == "__main__":
