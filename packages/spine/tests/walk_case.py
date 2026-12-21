@@ -1040,7 +1040,7 @@ function screenCallsInner(text) {
   }
 
   function argValSig(vs, depth = 0) {
-    if (!vs || vs.size === 0 || depth > 2) return ''
+    if (!vs || vs.size === 0 || depth > 4) return ''
     const parts = new Set()
     for (const v of vs.values()) {
       if (v.kind === 'fetch') parts.add('FETCH')
@@ -1055,7 +1055,7 @@ function screenCallsInner(text) {
           const ps = ensurePosSummary(v.node, v.defScope)
           for (const m of ps) parts.add(m)
         }
-      } else if (v.kind === 'obj' && depth < 2) {
+      } else if (v.kind === 'obj' && depth < 4) {
         const keys = [...v.props.keys()].sort()
         const oparts = []
         for (const k of keys) {
@@ -1237,22 +1237,52 @@ function screenCallsInner(text) {
         }
       }
       if (targetInfo && targetInfo.path.length > 1) {
-        let leafVal = valOf({ kind: 'param', id: symId })
-        for (let idx = targetInfo.path.length - 1; idx >= 1; idx--) {
-          const k = targetInfo.path[idx]
+        const injectNestedParam = (existingVs, pathParts, idx) => {
+          const k = pathParts[idx]
+          const isLeaf = idx === pathParts.length - 1
+          const prefix = pathParts.slice(0, idx).join('.') + '.'
+          const subPassed = new Set([k])
+          for (const p of summaryPassed) {
+            if (p.startsWith(prefix)) subPassed.add(p.slice(prefix.length))
+          }
+          if (existingVs && existingVs.size > 0) {
+            const next = makeValSet()
+            for (const ev of existingVs.values()) {
+              if (ev.kind === 'obj') {
+                const subProps = new Map(ev.props)
+                const subVal = isLeaf
+                  ? union(subProps.get(k), valOf({ kind: 'param', id: symId }))
+                  : injectNestedParam(subProps.get(k), pathParts, idx + 1)
+                subProps.set(k, subVal)
+                const mergedPassed = new Set(ev.passedProps || [])
+                for (const sp of subPassed) mergedPassed.add(sp)
+                const clone = Object.assign({}, ev, {
+                  props: subProps,
+                  passedProps: mergedPassed,
+                })
+                next.set(valKey(clone), clone)
+              } else {
+                next.set(valKey(ev), ev)
+              }
+            }
+            return next
+          }
           const subProps = new Map()
-          subProps.set(k, leafVal)
-          leafVal = valOf({
+          const subVal = isLeaf
+            ? valOf({ kind: 'param', id: symId })
+            : injectNestedParam(null, pathParts, idx + 1)
+          subProps.set(k, subVal)
+          return valOf({
             kind: 'obj',
             node: p0,
             props: subProps,
             spreadPropsObjs: [],
-            passedProps: new Set([k]),
+            passedProps: subPassed,
           })
         }
         const topKey = targetInfo.path[0]
         summaryPassed.add(topKey)
-        propsMap.set(topKey, union(propsMap.get(topKey), leafVal))
+        propsMap.set(topKey, injectNestedParam(propsMap.get(topKey), targetInfo.path, 1))
       }
       const propsObjVal = valOf({
         kind: 'obj',
@@ -2592,13 +2622,19 @@ function screenCallsInner(text) {
     }
   }
 
-  function recordFinallyExits(ctx, minTargetDepth) {
-    if (!ctx.finallyStack || ctx.finallyStack.length === 0) return
+  function recordFinallyExits(ctx, minTargetDepth, isThrow = false, jumpTarget = null, jumpKind = null) {
+    if (!ctx.finallyStack || ctx.finallyStack.length === 0) return false
     for (let i = ctx.finallyStack.length - 1; i >= 0; i--) {
       const fe = ctx.finallyStack[i]
       if (fe.targetDepth <= minTargetDepth) break
+      if (isThrow && fe.hasCatch) break
       fe.snaps.push(captureMutables(fe.scope))
+      if (jumpTarget && jumpKind) {
+        fe.jumps.push({ target: jumpTarget, kind: jumpKind })
+        return true
+      }
     }
+    return false
   }
 
   function runLoop(outerScope, bodyScope, bodyStmt, incExpr, condExpr, isDoWhile, ctx, pendingLabel) {
@@ -2703,7 +2739,7 @@ function screenCallsInner(text) {
       }
       if (ts.isThrowStatement(stmt)) {
         if (stmt.expression) evalExpr(stmt.expression, scope, ctx)
-        recordFinallyExits(ctx, -1)
+        recordFinallyExits(ctx, -1, true)
         return 'terminate'
       }
       if (ts.isBreakStatement(stmt)) {
@@ -2717,9 +2753,9 @@ function screenCallsInner(text) {
           }
         }
         if (matchedIdx >= 0) {
-          recordFinallyExits(ctx, matchedIdx)
           const t = ctx.targets[matchedIdx]
-          t.breakSnaps.push(captureMutables(t.scope))
+          const intercepted = recordFinallyExits(ctx, matchedIdx, false, t, 'break')
+          if (!intercepted) t.breakSnaps.push(captureMutables(t.scope))
         }
         return 'break'
       }
@@ -2734,9 +2770,9 @@ function screenCallsInner(text) {
           }
         }
         if (matchedIdx >= 0) {
-          recordFinallyExits(ctx, matchedIdx)
           const t = ctx.targets[matchedIdx]
-          t.continueSnaps.push(captureMutables(t.scope))
+          const intercepted = recordFinallyExits(ctx, matchedIdx, false, t, 'continue')
+          if (!intercepted) t.continueSnaps.push(captureMutables(t.scope))
         }
         return 'continue'
       }
@@ -2877,7 +2913,9 @@ function screenCallsInner(text) {
       if (ts.isTryStatement(stmt)) {
         const baseSnap = captureMutables(scope)
         const hasFinally = !!stmt.finallyBlock
-        const tryExit = hasFinally ? { scope, snaps: [], targetDepth: ctx.targets.length } : null
+        const tryExit = hasFinally
+          ? { scope, snaps: [], jumps: [], targetDepth: ctx.targets.length, hasCatch: !!stmt.catchClause }
+          : null
         if (tryExit) ctx.finallyStack.push(tryExit)
         let tryFlow = 'normal'
         try {
@@ -2889,7 +2927,7 @@ function screenCallsInner(text) {
         let catchFlow = 'normal'
         let catchSnap = null
         const catchExit = (hasFinally && stmt.catchClause)
-          ? { scope, snaps: [], targetDepth: ctx.targets.length }
+          ? { scope, snaps: [], jumps: [], targetDepth: ctx.targets.length, hasCatch: false }
           : null
         if (stmt.catchClause) {
           restoreMutables(baseSnap)
@@ -2906,17 +2944,50 @@ function screenCallsInner(text) {
           catchSnap = captureMutables(scope)
         }
         if (hasFinally) {
-          const finEntry = []
-          if (tryFlow === 'normal') finEntry.push(trySnap)
-          if (tryExit) for (const s of tryExit.snaps) finEntry.push(s)
-          if (stmt.catchClause) {
-            if (catchFlow === 'normal' && catchSnap) finEntry.push(catchSnap)
-            if (catchExit) for (const s of catchExit.snaps) finEntry.push(s)
+          const normalEntry = []
+          if (tryFlow === 'normal') normalEntry.push(trySnap)
+          if (stmt.catchClause && catchFlow === 'normal' && catchSnap) normalEntry.push(catchSnap)
+          const abruptEntry = []
+          if (tryExit) for (const s of tryExit.snaps) abruptEntry.push(s)
+          if (catchExit) for (const s of catchExit.snaps) abruptEntry.push(s)
+          const allJumps = []
+          if (tryExit) for (const j of tryExit.jumps) allJumps.push(j)
+          if (catchExit) for (const j of catchExit.jumps) allJumps.push(j)
+          let finFlow = 'normal'
+          if (abruptEntry.length > 0) {
+            mergeBranchMutables(abruptEntry)
+            const prevVisited = normalEntry.length > 0 && ctx.visitedFns ? ctx.visitedFns : null
+            if (prevVisited) ctx.visitedFns = new Set(prevVisited)
+            try {
+              finFlow = runInBranch(stmt.finallyBlock, scope, ctx)
+            } finally {
+              if (prevVisited) ctx.visitedFns = prevVisited
+            }
+            if (finFlow === 'normal' && allJumps.length > 0) {
+              for (const j of allJumps) {
+                const tIdx = ctx.targets.indexOf(j.target)
+                const forwarded = tIdx >= 0
+                  ? recordFinallyExits(ctx, tIdx, false, j.target, j.kind)
+                  : false
+                if (!forwarded) {
+                  const postSnap = captureMutables(j.target.scope)
+                  if (j.kind === 'break') j.target.breakSnaps.push(postSnap)
+                  else if (j.kind === 'continue') j.target.continueSnaps.push(postSnap)
+                }
+              }
+            }
           }
-          if (finEntry.length > 0) mergeBranchMutables(finEntry)
-          else restoreMutables(baseSnap)
-          const finFlow = runInBranch(stmt.finallyBlock, scope, ctx)
-          if (finFlow !== 'normal') return finFlow
+          if (normalEntry.length > 0) {
+            mergeBranchMutables(normalEntry)
+            finFlow = runInBranch(stmt.finallyBlock, scope, ctx)
+            if (finFlow !== 'normal') return finFlow
+          } else if (abruptEntry.length === 0) {
+            restoreMutables(baseSnap)
+            finFlow = runInBranch(stmt.finallyBlock, scope, ctx)
+            if (finFlow !== 'normal') return finFlow
+          } else if (finFlow !== 'normal') {
+            return finFlow
+          }
         } else if (stmt.catchClause) {
           const live = []
           if (tryFlow === 'normal') live.push(trySnap)

@@ -2257,6 +2257,188 @@ class ScreenCallsUrlPropBindingTests(unittest.TestCase):
             ],
         )
 
+    def test_r7_p1_1_nested_cfg_both_url_and_defaulted_helper(self):
+        source = """
+        async function post(url: string) {
+          return fetch(url, { method: 'POST' })
+        }
+        async function put(url: string) {
+          return fetch(url, { method: 'PUT' })
+        }
+        function copyOnly(url: string) {
+          return navigator.clipboard.writeText(url)
+        }
+        function NestedCfgBothUrlAndAct({
+          cfg: { url, act = post } = {},
+        }: { cfg?: { url?: string; act?: (u: string) => void } }) {
+          return <button onClick={() => url && act(url)}>Go</button>
+        }
+        export function Screen() {
+          return (
+            <div>
+              <NestedCfgBothUrlAndAct cfg={{ url: '/api/nested-both-default-post' }} />
+              <NestedCfgBothUrlAndAct cfg={{ url: '/api/nested-both-copy-ignored', act: copyOnly }} />
+              <NestedCfgBothUrlAndAct cfg={{ url: '/api/nested-both-put-only', act: put }} />
+            </div>
+          )
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/nested-both-default-post"),
+                ("PUT", "/api/nested-both-put-only"),
+            ],
+        )
+
+    def test_r7_p1_2_throw_inside_try_catch_finally_respects_catch_overwrite(self):
+        source = """
+        function TryThrowCaught() {
+          let url = ''
+          try {
+            url = '/api/pre-throw-ignored'
+            throw new Error('x')
+          } catch {
+            url = '/api/catch-overwrote-real'
+          } finally {
+            fetch(url, { method: 'POST' })
+          }
+          return null
+        }
+        function TryThrowPropCaught({ url }: { url: string }) {
+          try {
+            throw new Error('x')
+          } catch {
+            url = '/api/catch-prop-real'
+          } finally {
+            fetch(url, { method: 'PUT' })
+          }
+          return null
+        }
+        export function Screen() {
+          return (
+            <div>
+              <TryThrowCaught />
+              <TryThrowPropCaught url="/api/throw-prop-ignored" />
+            </div>
+          )
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/catch-overwrote-real"),
+                ("PUT", "/api/catch-prop-real"),
+            ],
+        )
+
+    def test_r7_p1_3_try_finally_does_not_leak_abrupt_exit_past_try(self):
+        source = """
+        function TryIfReturnFinally({ url, dryRun }: { url: string; dryRun: boolean }) {
+          try {
+            if (dryRun) {
+              url = '/api/dry-run-abrupt-ignored'
+              return <code>{url}</code>
+            }
+            url = '/api/normal-post-try-real'
+          } finally {
+            console.log(url)
+          }
+          fetch(url, { method: 'POST' })
+          return null
+        }
+        function TryIfReturnPropFinally({ url, dryRun }: { url: string; dryRun: boolean }) {
+          try {
+            if (dryRun) return <code>{url}</code>
+            url = '/api/normal-prop-post-try-real'
+          } finally {
+            console.log('cleanup')
+          }
+          fetch(url, { method: 'PUT' })
+          return null
+        }
+        function TryIfReturnClosureInFinally({ dryRun }: { dryRun: boolean }) {
+          let url = ''
+          try {
+            if (dryRun) {
+              url = '/api/fin-closure-abrupt-real'
+              return null
+            }
+            url = '/api/fin-closure-normal-real'
+          } finally {
+            const run = () => fetch(url, { method: 'DELETE' })
+            run()
+          }
+          fetch(url, { method: 'PATCH' })
+          return null
+        }
+        export function Screen() {
+          return (
+            <div>
+              <TryIfReturnFinally url="/api/try-ret-prop-ignored" dryRun={false} />
+              <TryIfReturnPropFinally url="/api/dry-run-prop-ignored" dryRun={false} />
+              <TryIfReturnClosureInFinally dryRun={false} />
+            </div>
+          )
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/normal-post-try-real"),
+                ("PUT", "/api/normal-prop-post-try-real"),
+                ("DELETE", "/api/fin-closure-abrupt-real"),
+                ("DELETE", "/api/fin-closure-normal-real"),
+                ("PATCH", "/api/fin-closure-normal-real"),
+            ],
+        )
+
+    def test_r7_p2_1_try_break_finally_mutation_propagates_past_loop(self):
+        source = """
+        function LoopTryBreakFinally({ items }: { items: string[] }) {
+          let url = ''
+          for (const item of items) {
+            try {
+              if (item === 'go') {
+                url = '/api/pre-fin-break-ignored'
+                break
+              }
+              return null
+            } finally {
+              url = '/api/fin-after-break-real'
+            }
+          }
+          fetch(url, { method: 'POST' })
+          return null
+        }
+        export function Screen() {
+          return <LoopTryBreakFinally items={[]} />
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [("POST", "/api/fin-after-break-real")],
+        )
+
+    def test_r7_p2_2_deep_nested_options_obj_arg_val_sig(self):
+        source = """
+        function deepReq(url: string, opts: { req: { init: RequestInit } }) {
+          return fetch(url, opts.req.init)
+        }
+        export function Screen() {
+          deepReq('/api/deep-opt-post', { req: { init: { method: 'POST' } } })
+          deepReq('/api/deep-opt-delete', { req: { init: { method: 'DELETE' } } })
+          return null
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/deep-opt-post"),
+                ("DELETE", "/api/deep-opt-delete"),
+            ],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
