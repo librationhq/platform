@@ -4498,7 +4498,8 @@ describe('R7 Attacker regressions (2 P0, 3 P1, 1 P2): all 6 R6 audit findings', 
     const stalePlain = dispatchClick(field, { detail: 1, clientX: 120, clientY: 300, pointerType: '' })
     expect(stalePlain.defaultPrevented).toBe(true)
 
-    // Now an unrelated shifted touchstart (no pointerId) starts and VoiceOver activates focused standing911 -> MUST dial 911!
+    // Now an unrelated shifted touchstart (no pointerId) starts while focus is elsewhere, then VoiceOver moves focus onto standing911 and activates -> MUST dial 911!
+    field.focus()
     const h1 = screen.getByRole('heading', { level: 1, name: 'Report a campus issue' })
     const ts2 = new Event('touchstart', { bubbles: true, cancelable: true })
     Object.defineProperty(ts2, 'changedTouches', { value: [{ identifier: 9, target: h1 }] })
@@ -6411,5 +6412,136 @@ describe('R10 UI #563 + Side-Kick R4 regressions: all 6 final findings', () => {
     const md = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientX: 90, clientY: 280 })
     sendBtn.dispatchEvent(md)
     expect(md.defaultPrevented).toBe(true)
+  })
+})
+
+describe('R11 local attacker parity cures: 4 P0 findings', () => {
+  it('[R11 P0-1] non-shifted activeMouse resting on paragraph while tel:911 is already focused never kills VoiceOver VO+Space on tel:911', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      return new Response(null, { status: 404 })
+    })
+
+    await at('/')
+    const standing911 = within(document.querySelector<HTMLElement>('header .safety-line')!).getByRole('link', { name: '911' })
+    const p = screen.getByRole('main').querySelector<HTMLParagraphElement>('p')!
+
+    // Standing 911 is already focused, mouse button rests on <p> with ZERO shift -> VO+Space on standing 911 MUST dial!
+    standing911.focus()
+    dispatchPointerEvent(p, 'pointerdown', { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 60, clientY: 160 })
+    let dialed = false
+    standing911.addEventListener(
+      'click',
+      (e) => {
+        dialed = !e.defaultPrevented
+        e.preventDefault()
+      },
+      { once: true },
+    )
+    dispatchClick(standing911, { detail: 0, clientX: 80, clientY: 20, pointerType: '' })
+    expect(dialed).toBe(true)
+  })
+
+  it('[R11 P0-2] shifted activeTouch on paragraph (same focusGeneration) cancels pointerType-empty click onto already-focused tel:911', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      return new Response(null, { status: 404 })
+    })
+
+    await at('/')
+    const standing911 = within(document.querySelector<HTMLElement>('header .safety-line')!).getByRole('link', { name: '911' })
+    const p = screen.getByRole('main').querySelector<HTMLParagraphElement>('p')!
+
+    // Standing 911 is already focused -> finger rests on <p> -> viewport resizes (shifted) -> substituted click on standing 911 with no new focus move MUST be cancelled!
+    standing911.focus()
+    dispatchPointerEvent(p, 'pointerdown', { pointerId: 21, pointerType: 'touch', clientX: 60, clientY: 160 })
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 340 })
+    window.dispatchEvent(new Event('resize'))
+    const shiftedClick = dispatchClick(standing911, { detail: 1, clientX: 80, clientY: 20, pointerType: '' })
+    expect(shiftedClick.defaultPrevented).toBe(true)
+  })
+
+  it('[R11 P0-3] stray pointerup with reused pen pointerId never mutates or disarms an already-pointerUpSeen settled tel:911 tap', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      return new Response(null, { status: 404 })
+    })
+
+    await at('/')
+    const standing911 = within(document.querySelector<HTMLElement>('header .safety-line')!).getByRole('link', { name: '911' })
+    const p = screen.getByRole('main').querySelector<HTMLParagraphElement>('p')!
+
+    // Tap 1 valid pen tap on standing 911 settles with pointerUpSeen=true.
+    dispatchPointerEvent(standing911, 'pointerdown', { pointerId: 1, pointerType: 'pen', clientX: 80, clientY: 20 })
+    dispatchPointerEvent(standing911, 'pointerup', { pointerId: 1, pointerType: 'pen', clientX: 80, clientY: 20 })
+
+    // Stray second pointerup on <p> with reused pid=1 (no pointerdown) MUST NOT mutate Tap 1's upTarget/upAction!
+    dispatchPointerEvent(p, 'pointerup', { pointerId: 1, pointerType: 'pen', clientX: 60, clientY: 160 })
+
+    let dialed = false
+    standing911.addEventListener(
+      'click',
+      (e) => {
+        dialed = !e.defaultPrevented
+        e.preventDefault()
+      },
+      { once: true },
+    )
+    dispatchClick(standing911, { detail: 1, clientX: 80, clientY: 20, pointerType: 'pen', pointerId: 1 })
+    expect(dialed).toBe(true)
+  })
+
+  it('[R11 P0-4] onMouseUp lets a valid settled finger tap on tel:911 pass untouched when an invalid pen rests or settled on tel:911', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      return new Response(null, { status: 404 })
+    })
+
+    await at('/')
+    const header = document.querySelector<HTMLElement>('header .safety-line')!
+    const standing911 = within(header).getByRole('link', { name: '911' })
+    const campus = within(header).getByRole('link', { name: '555-0199 (demo)' })
+
+    // Shifted pen starts on Campus, viewport resizes, lifts on standing911 -> invalid settled pen matching tel:911.
+    dispatchPointerEvent(campus, 'pointerdown', { pointerId: 30, pointerType: 'pen', clientX: 160, clientY: 20 })
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 330 })
+    window.dispatchEvent(new Event('resize'))
+    dispatchPointerEvent(standing911, 'pointerup', { pointerId: 30, pointerType: 'pen', clientX: 80, clientY: 20 })
+
+    // Fresh deliberate finger tap on standing911 -> compat mousedown AND mouseup MUST NOT be prevented or poison tel:911!
+    dispatchPointerEvent(standing911, 'pointerdown', { pointerId: 31, pointerType: 'touch', clientX: 80, clientY: 20 })
+    dispatchPointerEvent(standing911, 'pointerup', { pointerId: 31, pointerType: 'touch', clientX: 80, clientY: 20 })
+    const md = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientX: 80, clientY: 20 })
+    standing911.dispatchEvent(md)
+    expect(md.defaultPrevented).toBe(false)
+    const mu = new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, clientX: 80, clientY: 20 })
+    standing911.dispatchEvent(mu)
+    expect(mu.defaultPrevented).toBe(false)
+
+    let dialedTouch = false
+    standing911.addEventListener(
+      'click',
+      (e) => {
+        dialedTouch = !e.defaultPrevented
+        e.preventDefault()
+      },
+      { once: true },
+    )
+    dispatchClick(standing911, { detail: 1, clientX: 80, clientY: 20, pointerType: '' })
+    expect(dialedTouch).toBe(true)
+
+    // Subsequent VO+Space on focused standing911 MUST still dial (zero compatMouseTarget poisoning from mouseup!).
+    standing911.focus()
+    let dialedVO = false
+    standing911.addEventListener(
+      'click',
+      (e) => {
+        dialedVO = !e.defaultPrevented
+        e.preventDefault()
+      },
+      { once: true },
+    )
+    dispatchClick(standing911, { detail: 0, clientX: 80, clientY: 20, pointerType: '' })
+    expect(dialedVO).toBe(true)
   })
 })

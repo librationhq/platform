@@ -1586,14 +1586,6 @@ function onPointerUp(event: PointerEvent) {
           settledMatch.record.pointerId = pid
         }
       }
-      if (!settledMatch) {
-        for (let i = settledTouches.length - 1; i >= 0; i--) {
-          if (settledTouches[i].record.pointerId === pid) {
-            settledMatch = settledTouches[i]
-            break
-          }
-        }
-      }
       if (settledMatch) {
         settledMatch.record.pointerUpSeen = true
         recordPressUpTarget(settledMatch.record, event.target, event.clientX, event.clientY)
@@ -1601,12 +1593,17 @@ function onPointerUp(event: PointerEvent) {
         refreshSettledTouchEntry(settledMatch)
         return
       }
+      if (settledTouches.some((e) => e.record.pointerId === pid && e.record.pointerUpSeen)) {
+        return
+      }
     } else if (settledTouches.length > 0) {
       const last = settledTouches[settledTouches.length - 1]
-      last.record.pointerUpSeen = true
-      recordPressUpTarget(last.record, event.target, event.clientX, event.clientY)
-      if (last.record.displacedDisabledArmed) armDisplacedDisabledGuard(last.record)
-      refreshLastSettledTouch()
+      if (!last.record.pointerUpSeen) {
+        last.record.pointerUpSeen = true
+        recordPressUpTarget(last.record, event.target, event.clientX, event.clientY)
+        if (last.record.displacedDisabledArmed) armDisplacedDisabledGuard(last.record)
+        refreshLastSettledTouch()
+      }
       return
     }
     if (orphanTouchUp) {
@@ -1883,6 +1880,23 @@ function onMouseUp(event: MouseEvent) {
       restoreStaleFocusIfLost(settledMouse.restoreFocusOnCompatBlur)
     }
     return
+  }
+  // If a fresh valid settled touch explicitly matches this target (e.g. finger tap on tel:911
+  // while an invalid pen rests or settled on Send/tel:911), let its compat mouseup proceed untouched.
+  if (settledTouches.length > 0) {
+    const targetAction = describeAction(event.target)
+    const hasValidSettledTouchMatch = settledTouches.some((entry) => {
+      const rec = entry.record
+      return (
+        rec.kind === 'touch' &&
+        !isPressInvalidForTarget(rec, event.target) &&
+        ((targetAction !== null && rec.upAction?.key === targetAction.key) ||
+          (targetAction === null && rec.upAction === null && rec.downAction === null))
+      )
+    })
+    if (hasValidSettledTouchMatch) {
+      return
+    }
   }
   // W3C Pointer Events §10: primary pen emits a synchronous compat mouseup right after
   // pointerup(pen). Handle it against pen presses so it never spawns a phantom orphanMouseUp
@@ -2680,7 +2694,15 @@ function consumeActiveTouch(
   const matchesFallbackActive = (record: PressRecord): boolean => {
     const hasCompatMouse =
       clickAction !== null && targetsOverlap(record.compatMouseTarget, clickAction.element)
-    if (isVoiceOverEmergencyActivation(clickAction, rawPointerType, hasCompatMouse)) {
+    const shiftedWithoutNewFocus =
+      focusGeneration === record.downFocusGen && isRecordShiftedNow(record)
+    if (
+      isVoiceOverEmergencyActivation(
+        clickAction,
+        rawPointerType,
+        hasCompatMouse || shiftedWithoutNewFocus,
+      )
+    ) {
       return false
     }
     if (clickAction !== null && record.downAction?.key === clickAction.key) return true
@@ -2980,7 +3002,11 @@ function onClickCapture(event: MouseEvent) {
     }
   }
   if (activeMouse) {
-    if (isVoiceOverEmergencyActivation(clickAction, rawPointerType, focusGeneration === activeMouse.downFocusGen)) {
+    const mouseActiveTargetedClick =
+      targetsOverlap(activeMouse.downTarget, event.target) ||
+      activeMouse.downAction?.key === clickAction.key ||
+      (focusGeneration === activeMouse.downFocusGen && isRecordShiftedNow(activeMouse))
+    if (isVoiceOverEmergencyActivation(clickAction, rawPointerType, mouseActiveTargetedClick)) {
       return
     }
     const press = activeMouse
