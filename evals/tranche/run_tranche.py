@@ -19,10 +19,12 @@ block is the mechanism). **The sentence above stands as history; the 824 and
 any other paid run remain held on his word.** (This event was first spliced
 into the MIDDLE of that sentence, severing the half that says the spend is
 his call — a door refused it, and both sibling homes had done it right.)
-SCOPE, disclosed: this runner grades `expect_model` + `route` + the declared
-abstention's own legs (violated, cause, and kind). **`corpus_harness.
-disagreements` carries THIRTEEN disagreement classes; this runner implements
-EIGHT.** The five it does not, enumerated rather than counted:
+SCOPE, disclosed: this runner grades `expect_model` (including missing step
+claims) + `constraints` (shape, missing/abstained step, and field rules) +
+`route` + the declared abstention's own legs (violated, cause, and kind).
+**`corpus_harness.disagreements` carries NINETEEN disagreement classes; this
+runner implements FOURTEEN.** The five it does not, enumerated rather than
+counted:
 
   · `degraded` mismatch — VERDICT-CHANGING. ⟢ NO LONGER REACHABLE
     2026-08-30 (THE STRIKE): the parenthetical here read "reachable today
@@ -252,6 +254,16 @@ def abstention_disagreement(step, fields, got_f):
     return None
 
 
+def constraint_abstention_disagreement(step, got_f):
+    """A step carrying constraints answered by an ABSTENTION is a disagreement
+    by name, never a silent pass."""
+    if got_f.get("abstained") is True:
+        kind = got_f.get("failure_kind")
+        return (f"{step}: constraint declared, the machine ABSTAINED "
+                f"({got_f.get('cause')}" + (f"/{kind}" if kind else "") + ")")
+    return None
+
+
 def declared_abstention_disagreements(step, want, got_f):
     """The harness's declared loop, ALL THREE LEGS (`disagreements()`).
 
@@ -310,9 +322,12 @@ def grade_case_model(case, fields_by_step, *, bounded_u7=False):
     for step, fields in case.get("expect_model", {}).items():
         if bounded_u7 and step == "u7":
             continue
-        got_f = fields_by_step.get(step, {})
         if step in declared:
             continue  # graded above, by the harness's own loop
+        if step not in fields_by_step or not isinstance(fields_by_step.get(step), dict):
+            disagreements.append(f"{step}: the case expects a claim, no claim was sealed")
+            continue
+        got_f = fields_by_step[step]
         d = abstention_disagreement(step, fields, got_f)
         if d:
             disagreements.append(d)
@@ -327,11 +342,29 @@ def grade_case_model(case, fields_by_step, *, bounded_u7=False):
                 disagreements.append(f"{step}.{fname}: {note}")
             elif note:
                 carried.append(f"{step}.{fname}: {note}")
-    for step, fields in case.get("constraints", {}).items():
-        for field, rules in fields.items():
-            got = fields_by_step.get(step, {}).get(field)
-            disagreements.extend(f"{step}.{field}: {failure}"
-                                 for failure in constraint_failures(rules, got))
+    if "constraints" in case:
+        constraints = case["constraints"]
+        if not isinstance(constraints, dict) or not constraints:
+            disagreements.append(f"constraints: invalid constraint declaration {constraints!r}")
+        else:
+            for step, fields in constraints.items():
+                if step in declared:
+                    continue
+                if not isinstance(fields, dict) or not fields:
+                    disagreements.append(f"{step}: invalid constraint declaration {fields!r}")
+                    continue
+                got_f = fields_by_step.get(step)
+                if not isinstance(got_f, dict) or not got_f:
+                    disagreements.append(f"{step}: constraint declared, but no claim was sealed")
+                    continue
+                d = constraint_abstention_disagreement(step, got_f)
+                if d:
+                    disagreements.append(d)
+                    continue
+                for field, rules in fields.items():
+                    got = got_f.get(field)
+                    disagreements.extend(f"{step}.{field}: {failure}"
+                                         for failure in constraint_failures(rules, got))
     return disagreements, carried
 
 
@@ -533,15 +566,19 @@ def score_walk(case, walked, observed):
     if "route" in expect and walked.get("route") != expect["route"]:
         bad.append(f"route: {expect['route']!r} != {walked.get('route')!r}")
     expected = case.get("expect_model", {})
-    needed = expected.keys() | declared.keys() | case.get("constraints", {}).keys()
+    constraints_raw = case.get("constraints")
+    constraints_map = constraints_raw if isinstance(constraints_raw, dict) else {}
+    needed = expected.keys() | declared.keys() | constraints_map.keys()
     steps = []
     for step in sorted(needed):
         row = fields.get(step)
         step_expected = expected.get(step, {})
+        step_constraints = constraints_map.get(step)
+        constraint_fields = set(step_constraints.keys()) if isinstance(step_constraints, dict) else set()
         checked_fields = {
             field for field, want_val in step_expected.items()
             if want_val is not None
-        } | set(case.get("constraints", {}).get(step, {}).keys())
+        } | constraint_fields
         absent_fields = {
             field for field, want_val in step_expected.items()
             if _is_absent_sentinel(want_val)
@@ -774,6 +811,7 @@ def legacy_saved_pass_assessment(row, case):
     # degraded metadata is a corpus convention outside that fresh grader.
     if (expected.get("abstained", {}) != {} or expected.get("degraded", []) != []
             or expected.keys() - {"route", "abstained", "degraded"}
+            or "constraints" in case
             or any(fields for step, fields in model.items() if step != "u6")
             or any(value is not None for field, value in u6.items()
                    if field not in ("drafted_question", "missing"))):
@@ -1021,7 +1059,14 @@ def main() -> int:
             graph_release = graph_release_in_force(conn)
             expect_model = case.get("expect_model", {})
             exp = case.get("expect", {})
-            claim_steps = expect_model.keys() | (exp.get("abstained") or {}).keys()
+            constraints_raw = case.get("constraints")
+            abstained_raw = exp.get("abstained") if isinstance(exp, dict) else None
+            constraint_steps = set(constraints_raw.keys()) if isinstance(constraints_raw, dict) else set()
+            claim_steps = (
+                (set(expect_model.keys()) if isinstance(expect_model, dict) else set())
+                | (set(abstained_raw.keys()) if isinstance(abstained_raw, dict) else set())
+                | constraint_steps
+            )
             now = datetime.now(timezone.utc)
             input_refs = [f"report:{card_id}"]
             t0 = time.monotonic()
