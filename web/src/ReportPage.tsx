@@ -1135,7 +1135,7 @@ function Deflection({
     if (retry) disarmConsequentialPresses()
     const show = (state: 'confirmed' | 'failed') => {
       if (activeReport.current === reportId) {
-        if (state === 'failed') disarmConsequentialPresses()
+        disarmConsequentialPresses()
         setConfirmation({ reportId, state })
       }
     }

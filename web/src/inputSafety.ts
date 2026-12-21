@@ -1023,7 +1023,7 @@ function cancelClick(
 }
 
 function isPressInvalidForTarget(press: PressRecord, target: EventTarget | null): boolean {
-  if (press.disarmed || press.suppressCompatFocus) return true
+  if (press.disarmed || press.suppressCompatFocus || press.downDisabled) return true
   const targetAction = describeAction(target)
   const down = press.downAction
   if (!down) return targetAction !== null || isRecordShiftedNow(press)
@@ -2644,7 +2644,11 @@ function consumeValidPlainSettledTouch(
 ): PressRecord | null {
   if (settledTouches.length === 0) return null
   const isValidPlain = (rec: PressRecord) =>
-    !rec.disarmed && !rec.suppressCompatFocus && rec.downAction === null && rec.upAction === null
+    !rec.disarmed &&
+    !rec.suppressCompatFocus &&
+    !rec.downDisabled &&
+    rec.downAction === null &&
+    rec.upAction === null
 
   if (pointerId !== null) {
     const exactIdx = settledTouches.findIndex(
@@ -3028,6 +3032,15 @@ function onClickCapture(event: MouseEvent) {
   // Explicit mouse click only consumes mouse tracking; never clears a held touch.
   if (rawPointerType === 'mouse') {
     if (settledMouse) {
+      if (
+        !clickAction &&
+        settledMouse.downDisabled &&
+        !settledMouse.disarmed &&
+        settledMouse.downAction === null
+      ) {
+        cancelClick(event, null)
+        return
+      }
       const press = settledMouse
       clearSettledMouse()
       handlePress(press)
@@ -3073,6 +3086,17 @@ function onClickCapture(event: MouseEvent) {
         return
       }
       if (eventPointerId !== null) {
+        const hasUndisarmedDisabledTouch = settledTouches.some(
+          (entry) =>
+            (entry.record.pointerId === eventPointerId || entry.record.pointerId === null) &&
+            entry.record.downDisabled &&
+            !entry.record.disarmed &&
+            entry.record.downAction === null,
+        )
+        if (hasUndisarmedDisabledTouch) {
+          cancelClick(event, null)
+          return
+        }
         const settled = consumeSettledTouch(eventPointerId, null, event, rawPointerType)
         if (settled) {
           handlePress(settled)
@@ -3119,7 +3143,12 @@ function onClickCapture(event: MouseEvent) {
   // elements (h1, textarea, label, checkbox) matches fresh valid plain touches FIRST
   // before stale/orphan plain-click cancellation, and never drains unrelated interactive touches.
   if (!clickAction) {
-    if (settledMouse && !settledMouse.disarmed && !settledMouse.suppressCompatFocus) {
+    if (
+      settledMouse &&
+      !settledMouse.disarmed &&
+      !settledMouse.suppressCompatFocus &&
+      !settledMouse.downDisabled
+    ) {
       const press = settledMouse
       clearSettledMouse()
       handlePress(press)
@@ -3151,7 +3180,24 @@ function onClickCapture(event: MouseEvent) {
       handleOrphanClick(orphan, event, null, inStandingHeader)
       return
     }
+    const hasUndisarmedDisabledPlainTouch = settledTouches.some(
+      (entry) =>
+        (eventPointerId === null ||
+          entry.record.pointerId === eventPointerId ||
+          entry.record.pointerId === null) &&
+        entry.record.downDisabled &&
+        !entry.record.disarmed &&
+        entry.record.downAction === null,
+    )
+    if (hasUndisarmedDisabledPlainTouch) {
+      cancelClick(event, null)
+      return
+    }
     if (settledMouse) {
+      if (settledMouse.downDisabled && !settledMouse.disarmed && settledMouse.downAction === null) {
+        cancelClick(event, null)
+        return
+      }
       const press = settledMouse
       clearSettledMouse()
       handlePress(press)

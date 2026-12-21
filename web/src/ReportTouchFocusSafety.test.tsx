@@ -8015,4 +8015,185 @@ describe('R16 local attacker R15-P1-1 and R15-P1-2 regressions', () => {
       restore()
     }
   })
+
+  it.each([
+    ['touch', 71, 'touch'],
+    ['legacy-compat', 72, ''],
+    ['mouse', 73, 'mouse'],
+  ] as const)(
+    '[R8 P1-1] quick rounded-corner <form> tap on disabled Send (%s) before 503 prevents touchend, preserves settled record, and arms DisplacedDisabledGuard against repeat submit',
+    async (_label, pid, clickPointerType) => {
+      let resolveSubmit!: (res: Response) => void
+      let postCount = 0
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        if (String(input) === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+        if (String(input) === '/api/reports') {
+          postCount += 1
+          return new Promise<Response>((resolve) => {
+            resolveSubmit = resolve
+          })
+        }
+        return new Response(null, { status: 404 })
+      })
+
+      resetInputSafetyForTests()
+      router.update({ history: createMemoryHistory({ initialEntries: ['/'] }) })
+      await router.load()
+      const view = render(<RouterProvider router={router} />)
+      const field = await screen.findByLabelText<HTMLTextAreaElement>(reportLabel)
+      fireEvent.change(field, { target: { value: 'west hall elevator stuck' } })
+      const sendBtn = screen.getByRole<HTMLButtonElement>('button', { name: 'Send report' })
+      const form = sendBtn.closest('form')!
+
+      // Pin button bounding box so rounded-corner coordinate (135, 441) lands inside its rect.
+      vi.spyOn(sendBtn, 'getBoundingClientRect').mockReturnValue({
+        x: 20, y: 420, left: 20, top: 420, right: 140, bottom: 460, width: 120, height: 40,
+        toJSON: () => ({}),
+      } as DOMRect)
+
+      // Start initial submit -> Send report becomes disabled while in flight.
+      fireEvent.click(sendBtn)
+      await waitFor(() => expect(sendBtn.disabled).toBe(true))
+      expect(postCount).toBe(1)
+
+      const isMouse = clickPointerType === 'mouse'
+      const ptrType = isMouse ? 'mouse' : 'touch'
+      // Quick rounded-corner tap hitting <form> (NOT disabled <button>) completing BEFORE 503 arrives.
+      dispatchPointerEvent(form, 'pointerdown', { pointerId: pid, pointerType: ptrType, clientX: 135, clientY: 441 })
+      if (!isMouse) {
+        const te = new Event('touchend', { bubbles: true, cancelable: true })
+        form.dispatchEvent(te)
+        expect(te.defaultPrevented).toBe(true)
+      }
+      dispatchPointerEvent(form, 'pointerup', { pointerId: pid, pointerType: ptrType, clientX: 135, clientY: 441 })
+      // Even if a compat/non-cancelable click(<form>) still fires before 503, it must NOT evict the disabled record.
+      const formClick = dispatchClick(form, {
+        detail: 1,
+        clientX: 135,
+        clientY: 441,
+        pointerType: clickPointerType,
+        pointerId: clickPointerType === '' ? undefined : pid,
+      })
+      expect(formClick.defaultPrevented).toBe(true)
+
+      // 503 lands ~80ms later -> calls disarmConsequentialPresses() -> arms DisplacedDisabledGuard!
+      await act(async () => {
+        resolveSubmit(new Response('busy', { status: 503 }))
+        await Promise.resolve()
+      })
+      const retryBtn = await screen.findByRole<HTMLButtonElement>('button', { name: 'Send report again' })
+      vi.spyOn(retryBtn, 'getBoundingClientRect').mockReturnValue({
+        x: 20, y: 420, left: 20, top: 420, right: 140, bottom: 460, width: 120, height: 40,
+        toJSON: () => ({}),
+      } as DOMRect)
+
+      // Immediate repeat tap at same coordinates on Send report again MUST be blocked (no duplicate POST).
+      dispatchPointerEvent(retryBtn, 'pointerdown', { pointerId: pid + 10, pointerType: ptrType, clientX: 135, clientY: 441 })
+      dispatchPointerEvent(retryBtn, 'pointerup', { pointerId: pid + 10, pointerType: ptrType, clientX: 135, clientY: 441 })
+      const repeatClick = dispatchClick(retryBtn, {
+        detail: 1,
+        clientX: 135,
+        clientY: 441,
+        pointerType: clickPointerType,
+        pointerId: clickPointerType === '' ? undefined : pid + 10,
+      })
+      expect(repeatClick.defaultPrevented).toBe(true)
+      expect(postCount).toBe(1)
+
+      view.unmount()
+    },
+  )
+
+  it.each(['failed', 'confirmed'] as const)(
+    '[R8 P1-1C / P2-2] quick rounded-corner tap on disabled seal-retry before %s transition arms DisplacedDisabledGuard and blocks repeat/displaced tap',
+    async (outcome) => {
+      let resolveRetry!: (res: Response) => void
+      let sealCalls = 0
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const url = String(input)
+        if (url === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+        if (url === '/api/reports') {
+          return response({
+            card_id: '00000000-0000-4000-8000-000000009001',
+            report_id: '00000000-0000-4000-8000-000000009002',
+            disposition: 'admitted',
+            emergency_redirect: true,
+            receipt: 'tok-r8-seal-test',
+            render_token: 'rtok-r8-seal-test',
+          })
+        }
+        if (url.includes('/deflection-rendered')) {
+          sealCalls += 1
+          if (sealCalls === 1) return new Response('err', { status: 503 })
+          return new Promise<Response>((resolve) => {
+            resolveRetry = resolve
+          })
+        }
+        return new Response(null, { status: 404 })
+      })
+
+      resetInputSafetyForTests()
+      router.update({ history: createMemoryHistory({ initialEntries: ['/'] }) })
+      await router.load()
+      const view = render(<RouterProvider router={router} />)
+      const field = await screen.findByLabelText<HTMLTextAreaElement>(reportLabel)
+      fireEvent.change(field, { target: { value: 'active fire in west hall stairwell' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Send report' }))
+
+      const retryBtn = await screen.findByRole<HTMLButtonElement>('button', {
+        name: 'Try recording this guidance again',
+      })
+      const statusBox = retryBtn.closest('[role="status"]')!
+      vi.spyOn(retryBtn, 'getBoundingClientRect').mockReturnValue({
+        x: 20, y: 220, left: 20, top: 220, right: 245, bottom: 260, width: 225, height: 40,
+        toJSON: () => ({}),
+      } as DOMRect)
+
+      // Start retry -> seal-retry button becomes disabled while retrying.
+      fireEvent.click(retryBtn)
+      await waitFor(() => expect(retryBtn.disabled).toBe(true))
+      expect(sealCalls).toBe(2)
+
+      // Quick rounded-corner touch on <div role="status"> before retry resolves.
+      dispatchPointerEvent(statusBox, 'pointerdown', { pointerId: 81, pointerType: 'touch', clientX: 239, clientY: 241 })
+      const te = new Event('touchend', { bubbles: true, cancelable: true })
+      statusBox.dispatchEvent(te)
+      expect(te.defaultPrevented).toBe(true)
+      dispatchPointerEvent(statusBox, 'pointerup', { pointerId: 81, pointerType: 'touch', clientX: 239, clientY: 241 })
+      const statusClick = dispatchClick(statusBox, { detail: 1, clientX: 239, clientY: 241, pointerType: 'touch', pointerId: 81 })
+      expect(statusClick.defaultPrevented).toBe(true)
+
+      // Resolve retry as failed OR confirmed -> disarmConsequentialPresses() arms DisplacedDisabledGuard!
+      await act(async () => {
+        if (outcome === 'failed') {
+          resolveRetry(new Response('still busy', { status: 503 }))
+        } else {
+          resolveRetry(response({ sealed: true, already_sealed: false }))
+        }
+        await Promise.resolve()
+      })
+
+      if (outcome === 'failed') {
+        await waitFor(() => expect(retryBtn.disabled).toBe(false))
+        dispatchPointerEvent(retryBtn, 'pointerdown', { pointerId: 82, pointerType: 'touch', clientX: 239, clientY: 241 })
+        dispatchPointerEvent(retryBtn, 'pointerup', { pointerId: 82, pointerType: 'touch', clientX: 239, clientY: 241 })
+        const dupClick = dispatchClick(retryBtn, { detail: 1, clientX: 239, clientY: 241, pointerType: 'touch', pointerId: 82 })
+        expect(dupClick.defaultPrevented).toBe(true)
+        expect(sealCalls).toBe(2)
+      } else {
+        await screen.findByText('This guidance was recorded.')
+        const receiptLink = screen.getByRole('link', { name: statusLink })
+        vi.spyOn(receiptLink, 'getBoundingClientRect').mockReturnValue({
+          x: 20, y: 220, left: 20, top: 220, right: 245, bottom: 260, width: 225, height: 40,
+          toJSON: () => ({}),
+        } as DOMRect)
+        dispatchPointerEvent(receiptLink, 'pointerdown', { pointerId: 82, pointerType: 'touch', clientX: 239, clientY: 241 })
+        dispatchPointerEvent(receiptLink, 'pointerup', { pointerId: 82, pointerType: 'touch', clientX: 239, clientY: 241 })
+        const displacedClick = dispatchClick(receiptLink, { detail: 1, clientX: 239, clientY: 241, pointerType: 'touch', pointerId: 82 })
+        expect(displacedClick.defaultPrevented).toBe(true)
+      }
+
+      view.unmount()
+    },
+  )
 })
