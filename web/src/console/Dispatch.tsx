@@ -287,11 +287,25 @@ function rectsOverlap(a: ViewportRect, b: ViewportRect, pad = 0): boolean {
     && a.bottom + pad >= b.top
 }
 
+function validVisualViewport(): VisualViewport | null {
+  const vv = window.visualViewport
+  if (!vv) return null
+  if (
+    !Number.isFinite(vv.width) || !(vv.width > 0)
+    || !Number.isFinite(vv.height) || !(vv.height > 0)
+    || !Number.isFinite(vv.offsetLeft)
+    || !Number.isFinite(vv.offsetTop)
+  ) {
+    return null
+  }
+  return vv
+}
+
 function getVisibleViewport(): ViewportRect {
   const layoutW = window.innerWidth || 1
   const layoutH = window.innerHeight || 1
-  const vv = window.visualViewport
-  if (!vv || vv.width <= 0 || vv.height <= 0) {
+  const vv = validVisualViewport()
+  if (!vv) {
     return { left: 0, top: 0, right: layoutW, bottom: layoutH }
   }
   return {
@@ -302,7 +316,7 @@ function getVisibleViewport(): ViewportRect {
   }
 }
 
-function isRectReadableInViewport(r: ViewportRect, vp: ViewportRect): boolean {
+function isRectReadableInViewport(r: ViewportRect, vp: ViewportRect, minRatio: number): boolean {
   const vpW = vp.right - vp.left
   const vpH = vp.bottom - vp.top
   if (vpW <= 0 || vpH <= 0) return false
@@ -311,35 +325,69 @@ function isRectReadableInViewport(r: ViewportRect, vp: ViewportRect): boolean {
   if (rectW <= 0 || rectH <= 0) return false
   const overlapX = Math.max(0, Math.min(r.right, vp.right) - Math.max(r.left, vp.left))
   const overlapY = Math.max(0, Math.min(r.bottom, vp.bottom) - Math.max(r.top, vp.top))
-  const minW = rectW <= vpW ? rectW - 1 : vpW * 0.5
-  const minH = rectH <= vpH ? rectH - 1 : vpH * 0.5
+  const minW = Math.min(rectW, vpW) * minRatio
+  const minH = Math.min(rectH, vpH) * minRatio
   return overlapX >= minW && overlapY >= minH
+}
+
+function readVisibleLabelRect(btn: HTMLElement | null): ViewportRect | null {
+  if (!btn || typeof document.createTreeWalker !== 'function' || typeof document.createRange !== 'function') {
+    return null
+  }
+  const range = document.createRange()
+  if (typeof range.getBoundingClientRect !== 'function') return null
+  const walker = document.createTreeWalker(btn, NodeFilter.SHOW_TEXT)
+  let left = Infinity
+  let top = Infinity
+  let right = -Infinity
+  let bottom = -Infinity
+  let found = false
+  let node = walker.nextNode()
+  while (node) {
+    const text = node.nodeValue
+    if (text && /\S/.test(text)) {
+      const parent = node.parentElement
+      const hidden = parent !== null && (
+        parent.closest('[aria-hidden="true"]') !== null
+        || parent.closest('.holdring') !== null
+      )
+      if (!hidden) {
+        range.selectNodeContents(node)
+        const tr = range.getBoundingClientRect()
+        if (
+          Number.isFinite(tr.left) && Number.isFinite(tr.top)
+          && Number.isFinite(tr.right) && Number.isFinite(tr.bottom)
+          && tr.width > 0 && tr.height > 0
+        ) {
+          left = Math.min(left, tr.left)
+          top = Math.min(top, tr.top)
+          right = Math.max(right, tr.right)
+          bottom = Math.max(bottom, tr.bottom)
+          found = true
+        }
+      }
+    }
+    node = walker.nextNode()
+  }
+  return found ? { left, top, right, bottom } : null
 }
 
 function isButtonReadableInViewport(btn: HTMLElement | null, r: ViewportRect): boolean {
   const vp = getVisibleViewport()
-  if (!isRectReadableInViewport(r, vp)) return false
-  if (btn && typeof document.createRange === 'function') {
-    const range = document.createRange()
-    if (typeof range.getBoundingClientRect === 'function') {
-      range.selectNodeContents(btn)
-      const tr = range.getBoundingClientRect()
-      if (tr.width > 0 && tr.height > 0) {
-        const textRect: ViewportRect = { left: tr.left, top: tr.top, right: tr.right, bottom: tr.bottom }
-        if (!isRectReadableInViewport(textRect, vp)) return false
-      }
-    }
+  const labelRect = readVisibleLabelRect(btn)
+  if (labelRect) {
+    return isRectReadableInViewport(labelRect, vp, 0.85)
   }
-  return true
+  return isRectReadableInViewport(r, vp, 0.75)
 }
 
 function readVisualViewportSnap(): VisualViewportSnap | null {
-  const vv = window.visualViewport
-  if (!vv || vv.width <= 0 || vv.height <= 0) return null
+  const vv = validVisualViewport()
+  if (!vv) return null
   return {
     offsetLeft: vv.offsetLeft,
     offsetTop: vv.offsetTop,
-    scale: vv.scale > 0 ? vv.scale : 1,
+    scale: Number.isFinite(vv.scale) && vv.scale > 0 ? vv.scale : 1,
   }
 }
 
@@ -354,10 +402,10 @@ function isHoldContactIntact(
   if (!isButtonReadableInViewport(btn, r)) return false
   if (!pt) return true
   let checkPt = pt
-  const vv = window.visualViewport
-  if (vvAtContact && vv && vv.width > 0 && vv.height > 0) {
-    const curScale = vv.scale > 0 ? vv.scale : 1
-    const oldScale = vvAtContact.scale > 0 ? vvAtContact.scale : 1
+  const vv = validVisualViewport()
+  if (vvAtContact && vv) {
+    const curScale = Number.isFinite(vv.scale) && vv.scale > 0 ? vv.scale : 1
+    const oldScale = Number.isFinite(vvAtContact.scale) && vvAtContact.scale > 0 ? vvAtContact.scale : 1
     checkPt = {
       x: vv.offsetLeft + ((pt.x - vvAtContact.offsetLeft) * oldScale) / curScale,
       y: vv.offsetTop + ((pt.y - vvAtContact.offsetTop) * oldScale) / curScale,
@@ -394,11 +442,17 @@ function isInsideElement(el: HTMLElement | null, ev: Event, pad = 0): boolean {
 
 function focusWithoutDisplacing(el: HTMLElement | null) {
   if (!el) return
-  const scope = el.closest('.escact') || el
-  const r = scope.getBoundingClientRect()
-  const inView = (r.width <= 0 && r.height <= 0)
-    || (r.bottom > 0 && r.top < (window.innerHeight || 1))
-  if (inView) {
+  const r = readRect(el)
+  if (!r) {
+    el.focus({ preventScroll: true })
+    return
+  }
+  const vp = getVisibleViewport()
+  const fullyVisible = r.top >= vp.top - 1
+    && r.bottom <= vp.bottom + 1
+    && r.left >= vp.left - 1
+    && r.right <= vp.right + 1
+  if (fullyVisible) {
     el.focus({ preventScroll: true })
   } else {
     el.focus()
@@ -544,15 +598,21 @@ function HoldToSign(
       if (lastWheel !== null && Date.now() - lastWheel.at <= WHEEL_SCROLL_WINDOW_MS) {
         const curX = typeof window.scrollX === 'number' ? window.scrollX : 0
         const curY = typeof window.scrollY === 'number' ? window.scrollY : 0
+        const dyWin = curY - lastWheel.scrollY
+        const dyBtn = holdRect !== null && lastWheel.holdRect !== null
+          ? lastWheel.holdRect.top - holdRect.top
+          : 0
         const verticalMatch = lastWheel.deltaY !== 0 && (
-          (curY - lastWheel.scrollY) * lastWheel.deltaY > 0.5
-          || (holdRect !== null && lastWheel.holdRect !== null
-            && (lastWheel.holdRect.top - holdRect.top) * lastWheel.deltaY > 0.5)
+          (Math.abs(dyWin) > 0.5 && dyWin * lastWheel.deltaY > 0)
+          || (Math.abs(dyBtn) > 0.5 && dyBtn * lastWheel.deltaY > 0)
         )
+        const dxWin = curX - lastWheel.scrollX
+        const dxBtn = holdRect !== null && lastWheel.holdRect !== null
+          ? lastWheel.holdRect.left - holdRect.left
+          : 0
         const horizontalMatch = lastWheel.deltaX !== 0 && (
-          (curX - lastWheel.scrollX) * lastWheel.deltaX > 0.5
-          || (holdRect !== null && lastWheel.holdRect !== null
-            && (lastWheel.holdRect.left - holdRect.left) * lastWheel.deltaX > 0.5)
+          (Math.abs(dxWin) > 0.5 && dxWin * lastWheel.deltaX > 0)
+          || (Math.abs(dxBtn) > 0.5 && dxBtn * lastWheel.deltaX > 0)
         )
         if (verticalMatch || horizontalMatch) {
           lastWheel = null
@@ -577,7 +637,7 @@ function HoldToSign(
       }
     }
     const onDisplacedWheel = (ev: WheelEvent) => {
-      if (ev.deltaX === 0 && ev.deltaY === 0) return
+      if (ev.ctrlKey || (ev.deltaX === 0 && ev.deltaY === 0)) return
       const guard = displacedGuards.get(guardKey)
       if (!guard || !guard.refused) return
       lastWheel = {

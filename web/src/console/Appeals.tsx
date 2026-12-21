@@ -327,6 +327,7 @@ type ScreenPoint = { x: number; y: number }
 type ViewportRect = { left: number; top: number; right: number; bottom: number }
 type VisualViewportSnap = { offsetLeft: number; offsetTop: number; scale: number }
 type TimedRect = { rect: ViewportRect; at: number }
+type CancelDisplacedNonTouch = { rects: ViewportRect[]; anchor: ScreenPoint | null }
 type DisplacedFieldGuard = {
   rects: ViewportRect[]
   priorHoldRect: ViewportRect | null
@@ -380,11 +381,25 @@ function rectsOverlap(a: ViewportRect, b: ViewportRect, pad = 0): boolean {
     && a.bottom + pad >= b.top
 }
 
+function validVisualViewport(): VisualViewport | null {
+  const vv = window.visualViewport
+  if (!vv) return null
+  if (
+    !Number.isFinite(vv.width) || !(vv.width > 0)
+    || !Number.isFinite(vv.height) || !(vv.height > 0)
+    || !Number.isFinite(vv.offsetLeft)
+    || !Number.isFinite(vv.offsetTop)
+  ) {
+    return null
+  }
+  return vv
+}
+
 function getVisibleViewport(): ViewportRect {
   const layoutW = window.innerWidth || 1
   const layoutH = window.innerHeight || 1
-  const vv = window.visualViewport
-  if (!vv || vv.width <= 0 || vv.height <= 0) {
+  const vv = validVisualViewport()
+  if (!vv) {
     return { left: 0, top: 0, right: layoutW, bottom: layoutH }
   }
   return {
@@ -395,7 +410,7 @@ function getVisibleViewport(): ViewportRect {
   }
 }
 
-function isRectReadableInViewport(r: ViewportRect, vp: ViewportRect): boolean {
+function isRectReadableInViewport(r: ViewportRect, vp: ViewportRect, minRatio: number): boolean {
   const vpW = vp.right - vp.left
   const vpH = vp.bottom - vp.top
   if (vpW <= 0 || vpH <= 0) return false
@@ -404,35 +419,69 @@ function isRectReadableInViewport(r: ViewportRect, vp: ViewportRect): boolean {
   if (rectW <= 0 || rectH <= 0) return false
   const overlapX = Math.max(0, Math.min(r.right, vp.right) - Math.max(r.left, vp.left))
   const overlapY = Math.max(0, Math.min(r.bottom, vp.bottom) - Math.max(r.top, vp.top))
-  const minW = rectW <= vpW ? rectW - 1 : vpW * 0.5
-  const minH = rectH <= vpH ? rectH - 1 : vpH * 0.5
+  const minW = Math.min(rectW, vpW) * minRatio
+  const minH = Math.min(rectH, vpH) * minRatio
   return overlapX >= minW && overlapY >= minH
+}
+
+function readVisibleLabelRect(btn: HTMLElement | null): ViewportRect | null {
+  if (!btn || typeof document.createTreeWalker !== 'function' || typeof document.createRange !== 'function') {
+    return null
+  }
+  const range = document.createRange()
+  if (typeof range.getBoundingClientRect !== 'function') return null
+  const walker = document.createTreeWalker(btn, NodeFilter.SHOW_TEXT)
+  let left = Infinity
+  let top = Infinity
+  let right = -Infinity
+  let bottom = -Infinity
+  let found = false
+  let node = walker.nextNode()
+  while (node) {
+    const text = node.nodeValue
+    if (text && /\S/.test(text)) {
+      const parent = node.parentElement
+      const hidden = parent !== null && (
+        parent.closest('[aria-hidden="true"]') !== null
+        || parent.closest('.holdring') !== null
+      )
+      if (!hidden) {
+        range.selectNodeContents(node)
+        const tr = range.getBoundingClientRect()
+        if (
+          Number.isFinite(tr.left) && Number.isFinite(tr.top)
+          && Number.isFinite(tr.right) && Number.isFinite(tr.bottom)
+          && tr.width > 0 && tr.height > 0
+        ) {
+          left = Math.min(left, tr.left)
+          top = Math.min(top, tr.top)
+          right = Math.max(right, tr.right)
+          bottom = Math.max(bottom, tr.bottom)
+          found = true
+        }
+      }
+    }
+    node = walker.nextNode()
+  }
+  return found ? { left, top, right, bottom } : null
 }
 
 function isButtonReadableInViewport(btn: HTMLElement | null, r: ViewportRect): boolean {
   const vp = getVisibleViewport()
-  if (!isRectReadableInViewport(r, vp)) return false
-  if (btn && typeof document.createRange === 'function') {
-    const range = document.createRange()
-    if (typeof range.getBoundingClientRect === 'function') {
-      range.selectNodeContents(btn)
-      const tr = range.getBoundingClientRect()
-      if (tr.width > 0 && tr.height > 0) {
-        const textRect: ViewportRect = { left: tr.left, top: tr.top, right: tr.right, bottom: tr.bottom }
-        if (!isRectReadableInViewport(textRect, vp)) return false
-      }
-    }
+  const labelRect = readVisibleLabelRect(btn)
+  if (labelRect) {
+    return isRectReadableInViewport(labelRect, vp, 0.85)
   }
-  return true
+  return isRectReadableInViewport(r, vp, 0.75)
 }
 
 function readVisualViewportSnap(): VisualViewportSnap | null {
-  const vv = window.visualViewport
-  if (!vv || vv.width <= 0 || vv.height <= 0) return null
+  const vv = validVisualViewport()
+  if (!vv) return null
   return {
     offsetLeft: vv.offsetLeft,
     offsetTop: vv.offsetTop,
-    scale: vv.scale > 0 ? vv.scale : 1,
+    scale: Number.isFinite(vv.scale) && vv.scale > 0 ? vv.scale : 1,
   }
 }
 
@@ -447,10 +496,10 @@ function isHoldContactIntact(
   if (!isButtonReadableInViewport(btn, r)) return false
   if (!pt) return true
   let checkPt = pt
-  const vv = window.visualViewport
-  if (vvAtContact && vv && vv.width > 0 && vv.height > 0) {
-    const curScale = vv.scale > 0 ? vv.scale : 1
-    const oldScale = vvAtContact.scale > 0 ? vvAtContact.scale : 1
+  const vv = validVisualViewport()
+  if (vvAtContact && vv) {
+    const curScale = Number.isFinite(vv.scale) && vv.scale > 0 ? vv.scale : 1
+    const oldScale = Number.isFinite(vvAtContact.scale) && vvAtContact.scale > 0 ? vvAtContact.scale : 1
     checkPt = {
       x: vv.offsetLeft + ((pt.x - vvAtContact.offsetLeft) * oldScale) / curScale,
       y: vv.offsetTop + ((pt.y - vvAtContact.offsetTop) * oldScale) / curScale,
@@ -473,11 +522,17 @@ function snapshotPriorFieldRects(btn: HTMLElement | null): ViewportRect[] {
 
 function focusWithoutDisplacing(el: HTMLElement | null) {
   if (!el) return
-  const scope = el.closest('.escact') || el
-  const r = scope.getBoundingClientRect()
-  const inView = (r.width <= 0 && r.height <= 0)
-    || (r.bottom > 0 && r.top < (window.innerHeight || 1))
-  if (inView) {
+  const r = readRect(el)
+  if (!r) {
+    el.focus({ preventScroll: true })
+    return
+  }
+  const vp = getVisibleViewport()
+  const fullyVisible = r.top >= vp.top - 1
+    && r.bottom <= vp.bottom + 1
+    && r.left >= vp.left - 1
+    && r.right <= vp.right + 1
+  if (fullyVisible) {
     el.focus({ preventScroll: true })
   } else {
     el.focus()
@@ -592,6 +647,7 @@ function HoldToSign({
   const lastReflowBurstAtRef = useRef<number | null>(null)
   const lastReflowSourceRef = useRef<'resize' | 'scroll' | null>(null)
   const cancelPrevRectsRef = useRef<TimedRect[]>([])
+  const cancelDisplacedNonTouchRef = useRef<CancelDisplacedNonTouch | null>(null)
   const reflowStaleAimRef = useRef(false)
   const confirmReadyAtRef = useRef(0)
   const confirmPointerActRef = useRef<ConfirmPointerAct | null>(null)
@@ -922,15 +978,21 @@ function HoldToSign({
       if (lastWheel !== null && Date.now() - lastWheel.at <= WHEEL_SCROLL_WINDOW_MS) {
         const curX = typeof window.scrollX === 'number' ? window.scrollX : 0
         const curY = typeof window.scrollY === 'number' ? window.scrollY : 0
+        const dyWin = curY - lastWheel.scrollY
+        const dyBtn = holdRect !== null && lastWheel.holdRect !== null
+          ? lastWheel.holdRect.top - holdRect.top
+          : 0
         const verticalMatch = lastWheel.deltaY !== 0 && (
-          (curY - lastWheel.scrollY) * lastWheel.deltaY > 0.5
-          || (holdRect !== null && lastWheel.holdRect !== null
-            && (lastWheel.holdRect.top - holdRect.top) * lastWheel.deltaY > 0.5)
+          (Math.abs(dyWin) > 0.5 && dyWin * lastWheel.deltaY > 0)
+          || (Math.abs(dyBtn) > 0.5 && dyBtn * lastWheel.deltaY > 0)
         )
+        const dxWin = curX - lastWheel.scrollX
+        const dxBtn = holdRect !== null && lastWheel.holdRect !== null
+          ? lastWheel.holdRect.left - holdRect.left
+          : 0
         const horizontalMatch = lastWheel.deltaX !== 0 && (
-          (curX - lastWheel.scrollX) * lastWheel.deltaX > 0.5
-          || (holdRect !== null && lastWheel.holdRect !== null
-            && (lastWheel.holdRect.left - holdRect.left) * lastWheel.deltaX > 0.5)
+          (Math.abs(dxWin) > 0.5 && dxWin * lastWheel.deltaX > 0)
+          || (Math.abs(dxBtn) > 0.5 && dxBtn * lastWheel.deltaX > 0)
         )
         if (verticalMatch || horizontalMatch) {
           lastWheel = null
@@ -955,7 +1017,7 @@ function HoldToSign({
       }
     }
     const onDisplacedWheel = (ev: WheelEvent) => {
-      if (ev.deltaX === 0 && ev.deltaY === 0) return
+      if (ev.ctrlKey || (ev.deltaX === 0 && ev.deltaY === 0)) return
       const guard = displacedGuards.get(guardKey)
       if (!guard || !guard.refused) return
       lastWheel = {
@@ -1016,7 +1078,6 @@ function HoldToSign({
     lastReflowBurstAtRef.current = null
     lastReflowSourceRef.current = null
     let scrolledSinceResize = false
-    let burstPostScrollUsed = false
     const armSettle = () => {
       confirmReadyAtRef.current = Math.max(confirmReadyAtRef.current, Date.now() + CANCEL_DRAIN_MS)
     }
@@ -1036,37 +1097,35 @@ function HoldToSign({
       reflowAnchorPointRef.current = lastMousePointRef.current
       if (prevCancel && (!freshCancel || !sameRect(prevCancel, freshCancel))) {
         const list = cancelPrevRectsRef.current
-        const withinBurstWindow = lastReflowBurstAtRef.current !== null
+        const sameSourceBurst = lastReflowSourceRef.current === source
+          && lastReflowBurstAtRef.current !== null
           && now - lastReflowBurstAtRef.current <= CANCEL_DRAIN_MS
-        if (!withinBurstWindow) {
-          scrolledSinceResize = false
-          burstPostScrollUsed = false
-        }
-        if (withinBurstWindow && source === 'scroll' && lastReflowSourceRef.current === 'resize' && list.length > 0) {
-          scrolledSinceResize = true
-          list[0].at = now
-          list[list.length - 1].at = now
-          lastReflowBurstAtRef.current = now
-          if (freshCancel) cancelLastRectRef.current = freshCancel
-          return
-        }
-        const allowPostScrollPush = withinBurstWindow
-          && !burstPostScrollUsed
-          && (scrolledSinceResize || (lastReflowSourceRef.current !== null && lastReflowSourceRef.current !== source))
-        if (withinBurstWindow && !allowPostScrollPush && list.length > 0) {
+          && !scrolledSinceResize
+        if (sameSourceBurst && list.length > 0) {
           list[0].at = now
           list[list.length - 1].at = now
         } else {
-          if (allowPostScrollPush) {
-            scrolledSinceResize = false
-            burstPostScrollUsed = true
-          }
+          scrolledSinceResize = false
           const existingIdx = list.findIndex((e) => sameRect(e.rect, prevCancel))
           if (existingIdx >= 0) {
             list[existingIdx].at = now
           } else {
             if (list.length >= CANCEL_RECT_CAP) list.splice(1, 1)
             list.push({ rect: prevCancel, at: now })
+          }
+          if (list.length > 0) list[0].at = now
+        }
+        if (cancelBtnRef.current && document.activeElement === cancelBtnRef.current) {
+          const curPinned = cancelDisplacedNonTouchRef.current
+          const anchor = lastMousePointRef.current || lastParkedMousePointRef.current
+          if (!curPinned) {
+            cancelDisplacedNonTouchRef.current = { rects: [prevCancel], anchor }
+          } else {
+            if (!curPinned.rects.some((r) => sameRect(r, prevCancel))) {
+              if (curPinned.rects.length >= CANCEL_RECT_CAP) curPinned.rects.splice(1, 1)
+              curPinned.rects.push(prevCancel)
+            }
+            if (!curPinned.anchor && anchor) curPinned.anchor = anchor
           }
         }
         lastReflowSourceRef.current = source
@@ -1097,6 +1156,15 @@ function HoldToSign({
         parkedMouseMovedRef.current = true
         parkedMouseAtOpenRef.current = null
       }
+      const pinned = cancelDisplacedNonTouchRef.current
+      if (pinned) {
+        const insidePinned = pinned.rects.some((r) => isPointInRect(pt, r, TOUCH_FUZZ_PX))
+        if (!pinned.anchor) {
+          pinned.anchor = pt
+        } else if (!insidePinned && !isNearPoint(pt, pinned.anchor, TOUCH_FUZZ_PX)) {
+          cancelDisplacedNonTouchRef.current = null
+        }
+      }
     }
     const onPointerMove = (ev: PointerEvent) => {
       if (isSecondaryPointer(ev) || !hasPointCoords(ev)) return
@@ -1124,6 +1192,7 @@ function HoldToSign({
           reflowStaleAimRef.current = false
           reflowAnchorPointRef.current = null
           cancelPrevRectsRef.current = []
+          cancelDisplacedNonTouchRef.current = null
           lastReflowBurstAtRef.current = null
           lastReflowSourceRef.current = null
         }
@@ -1480,6 +1549,7 @@ function HoldToSign({
     lastReflowBurstAtRef.current = null
     lastReflowSourceRef.current = null
     cancelPrevRectsRef.current = []
+    cancelDisplacedNonTouchRef.current = null
     clearConfirmPointerState()
     staleConfirmRef.current = false
     stepDraftKeyRef.current = draftKeyRef.current
@@ -1500,6 +1570,7 @@ function HoldToSign({
     lastReflowBurstAtRef.current = null
     lastReflowSourceRef.current = null
     cancelPrevRectsRef.current = []
+    cancelDisplacedNonTouchRef.current = null
     clearConfirmPointerState()
     if (dismissed) {
       control.current?.focus()
@@ -1533,6 +1604,20 @@ function HoldToSign({
     ) {
       return true
     }
+    const pinnedCancel = cancelDisplacedNonTouchRef.current
+    if (
+      pinnedCancel
+      && pType !== 'touch'
+      && cancelBtnRef.current
+      && document.activeElement === cancelBtnRef.current
+      && hasCoords
+      && (
+        pinnedCancel.rects.some((r) => isPointInRect(pt, r, TOUCH_FUZZ_PX))
+        || (pinnedCancel.anchor !== null && isNearPoint(pt, pinnedCancel.anchor, TOUCH_FUZZ_PX))
+      )
+    ) {
+      return true
+    }
     if (hasCoords && cancelPrevRectsRef.current.some((e) => isPointInRect(pt, e.rect, TOUCH_FUZZ_PX))) {
       return true
     }
@@ -1542,6 +1627,7 @@ function HoldToSign({
           reflowStaleAimRef.current = false
           reflowAnchorPointRef.current = null
           cancelPrevRectsRef.current = []
+          cancelDisplacedNonTouchRef.current = null
           lastReflowBurstAtRef.current = null
           lastReflowSourceRef.current = null
         }
@@ -1766,6 +1852,7 @@ function HoldToSign({
               reflowStaleAimRef.current = false
               reflowAnchorPointRef.current = null
               cancelPrevRectsRef.current = []
+              cancelDisplacedNonTouchRef.current = null
               lastReflowBurstAtRef.current = null
               lastReflowSourceRef.current = null
               confirmReadyAtRef.current = 0
@@ -1795,6 +1882,10 @@ function HoldToSign({
             onFocus={() => {
               const r = readRect(cancelBtnRef.current)
               if (r) cancelLastRectRef.current = r
+            }}
+            onBlur={() => {
+              if (isConfirmPointerActLive(confirmPointerActRef.current, Date.now())) return
+              cancelDisplacedNonTouchRef.current = null
             }}
             onPointerEnter={() => {
               const r = readRect(cancelBtnRef.current)
