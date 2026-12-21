@@ -44,6 +44,7 @@ type PressRecord = {
   disarmed: boolean
   deferralReleased: boolean
   pointerUpSeen: boolean
+  mouseDownSeen: boolean
   touchEndSeen: boolean
   touchEndPrevented: boolean
   suppressCompatFocus: boolean
@@ -145,6 +146,9 @@ let inInvalidCompatMouseSequence = false
 let restoringFallbackFocus = false
 let sawKeyboardNavForSettled = false
 let keyboardNavSettledTimer: ReturnType<typeof setTimeout> | null = null
+let deliberateKeyboardFocusElement: HTMLElement | null = null
+let pendingKeyboardFocusNav = false
+let pendingKeyboardFocusTimer: ReturnType<typeof setTimeout> | null = null
 let displacedDisabledGuard: DisplacedDisabledGuard | null = null
 let focusGeneration = 0
 
@@ -433,7 +437,25 @@ function clearUrgentFocusProtection(preserveKeyboardSuperseded = false) {
   clearAllRestoreFocusTargets(undefined, preserveKeyboardSuperseded)
 }
 
+function clearPendingKeyboardFocusNav() {
+  pendingKeyboardFocusNav = false
+  if (pendingKeyboardFocusTimer !== null) {
+    clearTimeout(pendingKeyboardFocusTimer)
+    pendingKeyboardFocusTimer = null
+  }
+}
+
+function markPendingKeyboardFocusNav() {
+  clearPendingKeyboardFocusNav()
+  pendingKeyboardFocusNav = true
+  pendingKeyboardFocusTimer = setTimeout(() => {
+    pendingKeyboardFocusNav = false
+    pendingKeyboardFocusTimer = null
+  }, 0)
+}
+
 function clearKeyboardNavForSettled() {
+  clearPendingKeyboardFocusNav()
   sawKeyboardNavForSettled = false
   if (keyboardNavSettledTimer !== null) {
     clearTimeout(keyboardNavSettledTimer)
@@ -718,6 +740,39 @@ function isActiveDeliberateOtherControl(
   )
 }
 
+function findDisabledControlAtPoint(
+  downEl: Element | null,
+  clientX: number,
+  clientY: number,
+): HTMLElement | null {
+  const direct =
+    downEl instanceof HTMLElement
+      ? downEl.closest<HTMLElement>('textarea, input, select, button, [aria-disabled="true"]')
+      : null
+  if (direct && isDisabledControl(direct)) return direct
+  if (direct || !downEl || (clientX === 0 && clientY === 0)) return null
+  if (describeAction(downEl) !== null) return null
+  const scope = downEl.closest('form') ?? downEl.closest('#root, main')
+  if (!scope) return null
+  const candidates = scope.querySelectorAll<HTMLElement>(
+    'button:disabled, textarea:disabled, input:disabled, select:disabled, [aria-disabled="true"]',
+  )
+  for (const candidate of candidates) {
+    if (!isDisabledControl(candidate)) continue
+    const rect = snapshotRect(candidate)
+    if (!hasNonZeroRect(rect)) continue
+    if (
+      clientX >= rect.left - 2 &&
+      clientX <= rect.left + rect.width + 2 &&
+      clientY >= rect.top - 2 &&
+      clientY <= rect.top + rect.height + 2
+    ) {
+      return candidate
+    }
+  }
+  return null
+}
+
 function createPress(
   target: EventTarget | null,
   kind: PressKind,
@@ -727,11 +782,8 @@ function createPress(
   clientY = 0,
 ): PressRecord {
   const downEl = elementOfTarget(target)
-  const disabledControl =
-    downEl instanceof HTMLElement
-      ? downEl.closest<HTMLElement>('textarea, input, select, button, [aria-disabled="true"]')
-      : null
-  const downDisabled = disabledControl !== null && isDisabledControl(disabledControl)
+  const disabledControl = findDisabledControlAtPoint(downEl, clientX, clientY)
+  const downDisabled = disabledControl !== null
   return {
     kind,
     pointerId,
@@ -758,6 +810,7 @@ function createPress(
     disarmed: false,
     deferralReleased: false,
     pointerUpSeen: false,
+    mouseDownSeen: false,
     touchEndSeen: false,
     touchEndPrevented: false,
     suppressCompatFocus: false,
@@ -939,11 +992,21 @@ function cancelClick(
     }
     return
   }
-  // Never leave keyboard focus stranded on a suppressed substituted target
-  // so an immediate Enter keypress cannot activate it.
+  // Never leave accidental pointer-driven focus stranded on a suppressed substituted
+  // target so an immediate Enter keypress cannot activate it; preserve deliberate
+  // keyboard Tab focus chosen independently before the stale touch released.
   if (clickAction) {
     const active = document.activeElement
-    if (active instanceof HTMLElement && clickAction.element.contains(active)) {
+    const hasDeliberateKeyboardFocus =
+      deliberateKeyboardFocusElement !== null &&
+      active instanceof HTMLElement &&
+      active === deliberateKeyboardFocusElement &&
+      clickAction.element.contains(active)
+    if (
+      active instanceof HTMLElement &&
+      clickAction.element.contains(active) &&
+      !hasDeliberateKeyboardFocus
+    ) {
       active.blur()
     }
   }
@@ -1351,18 +1414,18 @@ function onMouseDown(event: MouseEvent) {
   if (event.button !== 0) return
   clearKeyboardNavForSettled()
   // If a fresh valid settled touch or active/settled pen press explicitly matches this
-  // target on a distinct control from any held activeMouse (e.g. finger or stylus tap on
-  // standing tel:911 while a disarmed activeMouse rests on Send report), let its compat
-  // mousedown proceed untouched.
+  // target while activeMouse already received its own mousedown or targets a distinct
+  // element, let the touch/pen compat mousedown proceed untouched.
   if (
     activeMouse !== null &&
-    !targetsOverlap(activeMouse.downTarget, event.target) &&
+    (activeMouse.mouseDownSeen || !targetsOverlap(activeMouse.downTarget, event.target)) &&
     (hasValidSettledTouchMatchForTarget(event.target) || hasValidPenMatchForTarget(event.target))
   ) {
     return
   }
   // A fresh mouse pointerdown already set activeMouse: never let stale touch compat hijack it.
   if (activeMouse !== null) {
+    activeMouse.mouseDownSeen = true
     if (activeMouse.suppressCompatFocus && event.cancelable) {
       event.preventDefault()
     }
@@ -1505,6 +1568,7 @@ function onMouseDown(event: MouseEvent) {
   clearSettledMouse()
   clearOrphanMouse()
   activeMouse = createPress(event.target, 'mouse', null, null, event.clientX, event.clientY)
+  activeMouse.mouseDownSeen = true
   applyDisplacedDisabledGuardToFreshPress(activeMouse, event.target, event.clientX, event.clientY)
   notifyHoldState()
 }
@@ -1690,10 +1754,10 @@ function onTouchEnd(event: TouchEvent) {
   clearKeyboardNavForSettled()
   let shouldPrevent = false
   const preventedRecords: PressRecord[] = []
+  const unmatchedPreLoadTouches: Touch[] = []
   if (event.changedTouches && event.changedTouches.length > 0) {
     let matched = false
     let consumedCancelled = false
-    let anyUnmatchedPreLoad = false
     for (const touch of Array.from(event.changedTouches)) {
       const target = touch.target ?? event.target
       const tx = typeof touch.clientX === 'number' ? touch.clientX : 0
@@ -1795,7 +1859,7 @@ function onTouchEnd(event: TouchEvent) {
         consumedCancelled = true
         continue
       }
-      anyUnmatchedPreLoad = true
+      unmatchedPreLoadTouches.push(touch)
     }
     if (event.touches && event.touches.length === 0) {
       for (let i = activeTouches.length - 1; i >= 0; i--) {
@@ -1812,7 +1876,8 @@ function onTouchEnd(event: TouchEvent) {
         }
       }
     }
-    if (matched || (consumedCancelled && !anyUnmatchedPreLoad)) {
+    const hasUnmatchedPreLoad = unmatchedPreLoadTouches.length > 0
+    if (matched || consumedCancelled) {
       notifyHoldState()
       if (shouldPrevent) {
         preventInvalidTouchEnd(event)
@@ -1820,7 +1885,7 @@ function onTouchEnd(event: TouchEvent) {
           for (const rec of preventedRecords) rec.touchEndPrevented = true
         }
       }
-      return
+      if (!hasUnmatchedPreLoad) return
     }
   } else {
     let lastActiveTouchIdx = -1
@@ -1871,9 +1936,15 @@ function onTouchEnd(event: TouchEvent) {
   // A genuine stationary tap on permanent standing-header tel:911 (outside #root)
   // keeps target.isConnected === true with zero scroll/viewport/font/rect shift,
   // whereas any press started on a replaced #root fallback node is disconnected.
+  const orphanSourceTouches: Touch[] =
+    unmatchedPreLoadTouches.length > 0
+      ? unmatchedPreLoadTouches
+      : event.changedTouches && event.changedTouches.length > 0
+        ? Array.from(event.changedTouches)
+        : []
   const touchEndTargets: EventTarget[] =
-    event.changedTouches && event.changedTouches.length > 0
-      ? Array.from(event.changedTouches).map((t) => t.target ?? event.target).filter((t): t is EventTarget => t !== null)
+    orphanSourceTouches.length > 0
+      ? orphanSourceTouches.map((t) => t.target ?? event.target).filter((t): t is EventTarget => t !== null)
       : event.target !== null
         ? [event.target]
         : []
@@ -1882,7 +1953,7 @@ function onTouchEnd(event: TouchEvent) {
   const allConnectedStandingLink =
     touchEndTargets.length > 0 &&
     touchEndTargets.every((t) => isConnectedPermanentStandingLinkNode(t)) &&
-    (event.target === null || isConnectedPermanentStandingLinkNode(event.target))
+    (unmatchedPreLoadTouches.length > 0 || event.target === null || isConnectedPermanentStandingLinkNode(event.target))
   const targetAction = anyDisconnected ? null : describeAction(primaryTouchTarget)
   const inStandingHeader =
     targetAction !== null && targetAction.element.closest('#standing-safety') !== null
@@ -1933,11 +2004,12 @@ function onMouseUp(event: MouseEvent) {
   if (event.button !== 0) return
   clearKeyboardNavForSettled()
   // If a fresh valid settled touch or active/settled pen press explicitly matches this
-  // target on a distinct control from any held activeMouse, let its compat mouseup proceed
-  // untouched without turning activeMouse into a poisoned settledMouse.
+  // target while activeMouse has a pointerId (so its own release arrives via pointerup)
+  // or targets a distinct control, let the touch/pen compat mouseup proceed untouched
+  // without turning activeMouse into a poisoned settledMouse.
   if (
     activeMouse !== null &&
-    !targetsOverlap(activeMouse.downTarget, event.target) &&
+    (activeMouse.pointerId !== null || !targetsOverlap(activeMouse.downTarget, event.target)) &&
     (hasValidSettledTouchMatchForTarget(event.target) || hasValidPenMatchForTarget(event.target))
   ) {
     return
@@ -2163,6 +2235,8 @@ function onTouchCancel(event: TouchEvent) {
 
 function onPressCancel() {
   clearDisplacedDisabledGuard()
+  clearPendingKeyboardFocusNav()
+  deliberateKeyboardFocusElement = null
   clearRecordCompatMouse(activeMouse)
   activeMouse = null
   for (const rec of activeTouches) clearRecordCompatMouse(rec)
@@ -2194,6 +2268,17 @@ function onKeyDown(event: KeyboardEvent) {
     clearDisplacedDisabledGuard()
     clearUrgentFocusProtection(true)
     markKeyboardNavForSettled()
+    if (
+      event.key === 'Tab' ||
+      event.key === 'ArrowUp' ||
+      event.key === 'ArrowDown' ||
+      event.key === 'ArrowLeft' ||
+      event.key === 'ArrowRight' ||
+      event.key === 'Home' ||
+      event.key === 'End'
+    ) {
+      markPendingKeyboardFocusNav()
+    }
     if (
       activeMouse !== null ||
       settledMouse !== null ||
@@ -2287,6 +2372,12 @@ function onFocusIn(event: FocusEvent) {
   } else if (target && target !== document.body) {
     if (!restoringFallbackFocus) {
       focusGeneration += 1
+      if (target instanceof HTMLElement && pendingKeyboardFocusNav && !inInvalidCompatMouseSequence) {
+        deliberateKeyboardFocusElement = target
+        clearPendingKeyboardFocusNav()
+      } else {
+        deliberateKeyboardFocusElement = null
+      }
     }
     pendingFallbackFocus = null
     if (target instanceof HTMLElement) {
@@ -2303,6 +2394,14 @@ function onFocusIn(event: FocusEvent) {
 
 function onFocusOut(event: FocusEvent) {
   const target = event.target
+  if (
+    deliberateKeyboardFocusElement !== null &&
+    target === deliberateKeyboardFocusElement &&
+    event.relatedTarget !== deliberateKeyboardFocusElement &&
+    !inInvalidCompatMouseSequence
+  ) {
+    deliberateKeyboardFocusElement = null
+  }
   if (
     releasingStaleFocusTarget &&
     target === releasingStaleFocusTarget &&
@@ -2617,6 +2716,7 @@ function consumeSettledTouch(
         }
         const detachedUnrelatedMissedTouchEnd =
           hasValidMatch &&
+          isTrueEmergencyLinkAction(clickAction) &&
           rec.kind === 'touch' &&
           !rec.touchEndSeen &&
           rec.downAction !== null &&
@@ -3253,6 +3353,7 @@ export function resetInputSafetyForTests() {
   focusGeneration = 0
   clearDisplacedDisabledGuard()
   clearKeyboardNavForSettled()
+  deliberateKeyboardFocusElement = null
   clearRecordCompatMouse(activeMouse)
   activeMouse = null
   for (const rec of activeTouches) clearRecordCompatMouse(rec)
