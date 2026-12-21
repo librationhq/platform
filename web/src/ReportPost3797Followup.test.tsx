@@ -88,15 +88,22 @@ function installLayoutSimulation(metrics: LayoutMetrics) {
   let scrollY = metrics.initialScrollY ?? 0
   let scrollX = 0
 
+  let viewportWidth = metrics.viewportWidth
+  let viewportHeight = metrics.viewportHeight
+
   Object.defineProperty(window, 'innerWidth', {
     configurable: true,
-    writable: true,
-    value: metrics.viewportWidth,
+    get: () => viewportWidth,
+    set: (v: number) => {
+      viewportWidth = v
+    },
   })
   Object.defineProperty(window, 'innerHeight', {
     configurable: true,
-    writable: true,
-    value: metrics.viewportHeight,
+    get: () => viewportHeight,
+    set: (v: number) => {
+      viewportHeight = v
+    },
   })
   Object.defineProperty(window, 'scrollY', {
     configurable: true,
@@ -116,7 +123,7 @@ function installLayoutSimulation(metrics: LayoutMetrics) {
   const scrollToMock = vi.fn((arg1?: number | ScrollToOptions, arg2?: number) => {
     const targetX = typeof arg1 === 'object' && arg1 !== null ? (arg1.left ?? scrollX) : (arg1 ?? scrollX)
     const targetY = typeof arg1 === 'object' && arg1 !== null ? (arg1.top ?? scrollY) : (arg2 ?? scrollY)
-    const maxY = Math.max(0, computeLayout().docHeight - metrics.viewportHeight)
+    const maxY = Math.max(0, computeLayout().docHeight - viewportHeight)
     scrollX = Math.max(0, targetX)
     scrollY = Math.max(0, Math.min(maxY, targetY))
   })
@@ -129,18 +136,18 @@ function installLayoutSimulation(metrics: LayoutMetrics) {
   function computeLayout() {
     const h1Top = metrics.headerHeight + 16
     const h1Bottom = h1Top + metrics.h1Height
-    const guidance = document.querySelector<HTMLElement>('main > .intake-emergency-guidance')
-    const spacer = document.querySelector<HTMLElement>('main > [data-posture-layout-hold]')
-    const spacerHeight = spacer ? parseFloat(spacer.style.height) || 0 : 0
+    const formGuidance = document.querySelector<HTMLElement>('main > .intake-emergency-guidance')
+    const formSpacer = document.querySelector<HTMLElement>('main > [data-posture-layout-hold]')
+    const formSpacerHeight = formSpacer ? parseFloat(formSpacer.style.height) || 0 : 0
 
-    let guidanceTop = h1Bottom + Math.max(metrics.h1MarginBottom, metrics.guidanceMarginTop)
+    const guidanceTop = h1Bottom + Math.max(metrics.h1MarginBottom, metrics.guidanceMarginTop)
     let formDocTop: number
-    if (guidance) {
+    if (formGuidance) {
       const guidanceBottom = guidanceTop + metrics.guidanceHeight
       formDocTop = guidanceBottom + Math.max(metrics.guidanceMarginBottom, metrics.labelMarginTop)
-    } else if (spacer && spacerHeight > 0) {
+    } else if (formSpacer && formSpacerHeight > 0) {
       // Non-zero-height spacer separates <h1> margin-bottom from <label> margin-top.
-      formDocTop = h1Bottom + metrics.h1MarginBottom + spacerHeight + metrics.labelMarginTop
+      formDocTop = h1Bottom + metrics.h1MarginBottom + formSpacerHeight + metrics.labelMarginTop
     } else {
       // Collapsed directly between <h1> margin-bottom and <label> margin-top.
       formDocTop = h1Bottom + Math.max(metrics.h1MarginBottom, metrics.labelMarginTop)
@@ -149,22 +156,56 @@ function installLayoutSimulation(metrics: LayoutMetrics) {
     const labelDocTop = formDocTop
     const textareaDocTop = labelDocTop + metrics.labelHeight + 4
     const sendDocTop = textareaDocTop + metrics.textareaHeight + metrics.sendMarginTop
-    const askDocTop = sendDocTop + metrics.sendHeight + metrics.askMarginTop
+    const formBottom = sendDocTop + metrics.sendHeight
+
+    const statusGuidance = document.querySelector<HTMLElement>('#report-status .intake-emergency-guidance')
+    const statusSpacer = document.querySelector<HTMLElement>('#report-status [data-posture-layout-hold]')
+    const statusSpacerHeight = statusSpacer ? parseFloat(statusSpacer.style.height) || 0 : 0
+    const statusBanner = document.querySelector<HTMLElement>('#report-status .banner')
+    const appealForm = document.querySelector<HTMLElement>('#contest-why')?.closest('form') ?? null
+
+    let statusGuidanceTop = formBottom + metrics.guidanceMarginTop
+    let cursorY = formBottom
+    if (statusGuidance) {
+      cursorY = statusGuidanceTop + metrics.guidanceHeight + Math.max(metrics.guidanceMarginBottom, 16)
+    } else if (statusSpacer && statusSpacerHeight > 0) {
+      cursorY = formBottom + statusSpacerHeight + 16
+    } else if (statusBanner) {
+      cursorY = formBottom + 16
+    }
+
+    const statusBannerTop = cursorY
+    if (statusBanner) {
+      cursorY += 80
+    }
+    const appealLabelTop = cursorY + 16
+    const appealTextareaTop = appealLabelTop + metrics.labelHeight + 4
+    const appealButtonTop = appealTextareaTop + 96 + 16
+    if (appealForm) {
+      cursorY = appealButtonTop + metrics.sendHeight + 24
+    }
+    const askDocTop = cursorY + metrics.askMarginTop
     const docHeight = askDocTop + metrics.askHeight + metrics.bottomPadding
     return {
       h1Top,
       guidanceTop,
+      statusGuidanceTop,
       formDocTop,
       labelDocTop,
       textareaDocTop,
       sendDocTop,
+      formBottom,
+      statusBannerTop,
+      appealLabelTop,
+      appealTextareaTop,
+      appealButtonTop,
       askDocTop,
       docHeight,
     }
   }
 
   function clampScrollToDocument() {
-    const maxY = Math.max(0, computeLayout().docHeight - metrics.viewportHeight)
+    const maxY = Math.max(0, computeLayout().docHeight - viewportHeight)
     if (scrollY > maxY) scrollY = maxY
   }
 
@@ -190,10 +231,21 @@ function installLayoutSimulation(metrics: LayoutMetrics) {
         },
       })
     }
-    if (el.tagName === 'LABEL' && el.getAttribute('for') === 'content') {
+    if (el.tagName === 'LABEL' && (el.getAttribute('for') === 'content' || el.getAttribute('for') === 'contest-why')) {
       return new Proxy(base, {
         get(target, prop) {
           if (prop === 'marginTop') return `${metrics.labelMarginTop}px`
+          const val = Reflect.get(target, prop)
+          return typeof val === 'function' ? val.bind(target) : val
+        },
+      })
+    }
+    if (el.classList.contains('banner')) {
+      return new Proxy(base, {
+        get(target, prop) {
+          if (prop === 'marginTop') return '16px'
+          if (prop === 'paddingTop') return '12px'
+          if (prop === 'borderTopWidth') return '1px'
           const val = Reflect.get(target, prop)
           return typeof val === 'function' ? val.bind(target) : val
         },
@@ -206,16 +258,23 @@ function installLayoutSimulation(metrics: LayoutMetrics) {
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     clampScrollToDocument()
     const l = computeLayout()
-    const contentWidth = Math.min(metrics.viewportWidth - 40, 600)
+    const contentWidth = Math.min(viewportWidth - 40, 600)
+    if (this.tagName === 'MAIN') {
+      return makeRect(metrics.headerHeight - scrollY, 0, Math.min(viewportWidth, 640), l.docHeight - metrics.headerHeight)
+    }
     if (this.tagName === 'H1' && this.closest('main')) {
       return makeRect(l.h1Top - scrollY, 20, contentWidth, metrics.h1Height)
     }
     if (this.classList.contains('intake-emergency-guidance')) {
-      return makeRect(l.guidanceTop - scrollY, 20, contentWidth, metrics.guidanceHeight)
+      const top = this.closest('#report-status') ? l.statusGuidanceTop : l.guidanceTop
+      return makeRect(top - scrollY, 20, contentWidth, metrics.guidanceHeight)
     }
     if (this.hasAttribute('data-posture-layout-hold')) {
       const h = parseFloat((this as HTMLElement).style.height) || 0
-      return makeRect(l.h1Top + metrics.h1Height + metrics.h1MarginBottom - scrollY, 20, contentWidth, h)
+      const top = this.closest('#report-status')
+        ? l.formBottom
+        : l.h1Top + metrics.h1Height + metrics.h1MarginBottom
+      return makeRect(top - scrollY, 20, contentWidth, h)
     }
     if (this.tagName === 'FORM' && this.classList.contains('report-form')) {
       return makeRect(
@@ -230,6 +289,18 @@ function installLayoutSimulation(metrics: LayoutMetrics) {
     }
     if (this.tagName === 'BUTTON' && this.getAttribute('data-action-key') === 'report-submit') {
       return makeRect(l.sendDocTop - scrollY, 20, 140, metrics.sendHeight)
+    }
+    if (this.classList.contains('banner') && this.closest('#report-status')) {
+      return makeRect(l.statusBannerTop - scrollY, 20, contentWidth, 80)
+    }
+    if (this.tagName === 'LABEL' && this.getAttribute('for') === 'contest-why') {
+      return makeRect(l.appealLabelTop - scrollY, 20, contentWidth, metrics.labelHeight)
+    }
+    if (this.tagName === 'TEXTAREA' && this.id === 'contest-why') {
+      return makeRect(l.appealTextareaTop - scrollY, 20, contentWidth, 96)
+    }
+    if (this.tagName === 'BUTTON' && this.getAttribute('data-action-key')?.startsWith('appeal-submit:')) {
+      return makeRect(l.appealButtonTop - scrollY, 20, 160, metrics.sendHeight)
     }
     if (this.tagName === 'A' && this.getAttribute('href') === '/ask') {
       return makeRect(l.askDocTop - scrollY, 20, 220, metrics.askHeight)
@@ -256,6 +327,11 @@ function installLayoutSimulation(metrics: LayoutMetrics) {
     setScrollY: (y: number) => {
       scrollY = y
       window.dispatchEvent(new Event('scroll'))
+    },
+    setViewport: (w: number, h: number) => {
+      viewportWidth = w
+      viewportHeight = h
+      window.dispatchEvent(new Event('resize'))
     },
     hitTestAtY,
     scrollToMock,
@@ -893,4 +969,468 @@ describe('Issue 2: keyboard-selected 911 survives blocked shifted-touch clicks i
       restore()
     }
   })
+})
+
+describe('Round 2 attacker + UI #3671 regressions ([P0], [P1-1], [P1-2], Case 4A/4B)', () => {
+  it.each([
+    ['Shift+Tab to 911 while touch held on Campus', 'shift-tab-during-touch'],
+    ['Tab to 911 first, then touch Campus', 'tab-before-touch'],
+  ] as const)(
+    '[P0] %s: font resize 16->20px shifting non-interactive .safety-line text under held finger prevents compat mousedown and keeps 911 focused so Enter activates 911',
+    async (_label, mode) => {
+      const restore = staticDocument()
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        if (String(input) === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+        return new Response(null, { status: 404 })
+      })
+
+      try {
+        const rootEl = document.getElementById('root')!
+        document.documentElement.style.fontSize = '16px'
+        resetInputSafetyForTests()
+        captureStartupFallbackSnapshot()
+
+        router.update({ history: createMemoryHistory({ initialEntries: ['/'] }) })
+        await router.load()
+        const view = render(
+          <>
+            <StandingHelpEnhancement router={router} />
+            <RouterProvider router={router} />
+          </>,
+          { container: rootEl },
+        )
+        await waitFor(() => {
+          expect(rootEl.querySelector('#content')).not.toBeNull()
+          expect(screen.queryByRole('region', { name: guidanceRegionName })).toBeNull()
+        })
+
+        const header = document.getElementById('standing-safety')!
+        const safetyLine = header.querySelector<HTMLElement>('.safety-line')!
+        const standing911 = within(header).getByRole('link', { name: '911' })
+        const campus = within(header).getByRole('link', { name: '555-0199 (demo)' })
+
+        if (mode === 'shift-tab-during-touch') {
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))
+          await Promise.resolve()
+          standing911.focus()
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))
+          await Promise.resolve()
+          campus.focus()
+          expect(document.activeElement).toBe(campus)
+        } else {
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))
+          await Promise.resolve()
+          standing911.focus()
+          expect(document.activeElement).toBe(standing911)
+        }
+
+        // Touch down on Campus.
+        dispatchPointerEvent(campus, 'pointerdown', { pointerId: 41, pointerType: 'touch', clientX: 250, clientY: 42 })
+        const ts = new Event('touchstart', { bubbles: true, cancelable: true })
+        Object.defineProperty(ts, 'changedTouches', { value: [{ identifier: 41, target: campus, clientX: 250, clientY: 42 }] })
+        Object.defineProperty(ts, 'touches', { value: [{ identifier: 41, target: campus, clientX: 250, clientY: 42 }] })
+        campus.dispatchEvent(ts)
+
+        // Font-size resize 16px -> 20px shifts plain non-interactive .safety-line text under (250, 42).
+        document.documentElement.style.fontSize = '20px'
+
+        if (mode === 'shift-tab-during-touch') {
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', shiftKey: true, bubbles: true, cancelable: true }))
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }))
+          await Promise.resolve()
+          standing911.focus()
+          expect(document.activeElement).toBe(standing911)
+        }
+
+        // Lift touch: implicit capture targets Campus, then Chromium emits compat mousedown/mouseup/click on .safety-line!
+        dispatchPointerEvent(campus, 'pointerup', { pointerId: 41, pointerType: 'touch', clientX: 250, clientY: 42 })
+        const te = new Event('touchend', { bubbles: true, cancelable: true })
+        Object.defineProperty(te, 'changedTouches', { value: [{ identifier: 41, target: campus, clientX: 250, clientY: 42 }] })
+        Object.defineProperty(te, 'touches', { value: [] })
+        campus.dispatchEvent(te)
+
+        const compatMd = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientX: 250, clientY: 42 })
+        safetyLine.dispatchEvent(compatMd)
+        // Simulate real Chromium default action of uncanceled mousedown on non-focusable .safety-line: blurs activeElement to body!
+        if (!compatMd.defaultPrevented && document.activeElement instanceof HTMLElement) {
+          document.activeElement.blur()
+        }
+        safetyLine.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, clientX: 250, clientY: 42 }))
+        dispatchClick(safetyLine, { detail: 1, clientX: 250, clientY: 42, pointerType: 'touch', pointerId: 41 })
+        await Promise.resolve()
+
+        // Compat mousedown on .safety-line MUST be prevented and 911 MUST keep deliberate keyboard focus!
+        expect(compatMd.defaultPrevented).toBe(true)
+        expect(document.activeElement).toBe(standing911)
+
+        // Separate Enter activates 911!
+        let enterActivated = false
+        standing911.addEventListener(
+          'click',
+          (e) => {
+            enterActivated = !e.defaultPrevented
+            e.preventDefault()
+          },
+          { once: true },
+        )
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+        dispatchClick(standing911, { detail: 0, clientX: 0, clientY: 0, screenX: 0, screenY: 0, pointerType: '' })
+        expect(enterActivated).toBe(true)
+
+        // Control: genuine tap directly on .safety-line plain text (downAction === null) is NOT prevented!
+        dispatchPointerEvent(safetyLine, 'pointerdown', { pointerId: 42, pointerType: 'touch', clientX: 40, clientY: 20 })
+        dispatchPointerEvent(safetyLine, 'pointerup', { pointerId: 42, pointerType: 'touch', clientX: 40, clientY: 20 })
+        const plainMd = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientX: 40, clientY: 20 })
+        safetyLine.dispatchEvent(plainMd)
+        expect(plainMd.defaultPrevented).toBe(false)
+
+        view.unmount()
+      } finally {
+        restore()
+      }
+    },
+  )
+
+  it('[P1-1] Post-submit slow safety-posture lowering (completedGuidance === true) holds #report-status placement so label[for=contest-why], #contest-why, Say this is wrong, and /ask move 0px', async () => {
+    const posture = deferred()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/intake/safety-posture') return posture.promise
+      if (url === '/api/reports' && init?.method === 'POST') {
+        return response(admitted({ card_id: REPORT_ID_A, report_id: REPORT_ID_A, receipt: RECEIPT_A }))
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    installLayoutSimulation({
+      viewportWidth: 1280,
+      viewportHeight: 1100,
+      headerHeight: 88,
+      h1Height: 40,
+      h1MarginBottom: 21.44,
+      guidanceHeight: 144,
+      guidanceMarginTop: 24,
+      guidanceMarginBottom: 24,
+      labelHeight: 24,
+      labelMarginTop: 16,
+      textareaHeight: 146,
+      sendHeight: 46,
+      sendMarginTop: 16,
+      askHeight: 24,
+      askMarginTop: 16,
+      bottomPadding: 64,
+      initialScrollY: 0,
+    })
+
+    await at('/')
+    const field = screen.getByLabelText<HTMLTextAreaElement>(reportLabel)
+    fireEvent.change(field, { target: { value: 'Fictional east doorway.' } })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Send report' }))
+    })
+    await waitFor(() => expect(screen.getByLabelText('What is wrong with how this was handled?')).toBeTruthy())
+
+    // Guidance is now inside #report-status above the Received banner & appeal form.
+    expect(document.querySelector('#report-status .intake-emergency-guidance')).not.toBeNull()
+    const appealLabel = document.querySelector<HTMLElement>('label[for="contest-why"]')!
+    const appealField = document.getElementById('contest-why') as HTMLTextAreaElement
+    const appealBtn = screen.getByRole('button', { name: 'Say this is wrong' })
+    const askLink = screen.getByRole('link', { name: 'Ask a person at the campus' })
+    fireEvent.change(appealField, { target: { value: 'Hall\nWest\nLamp' } })
+
+    const beforeLabelTop = appealLabel.getBoundingClientRect().top
+    const beforeAppealTop = appealField.getBoundingClientRect().top
+    const beforeAppealBtnTop = appealBtn.getBoundingClientRect().top
+    const beforeAskTop = askLink.getBoundingClientRect().top
+
+    // Slow initial posture resolves with elevate_safety_line: false AFTER submission completed.
+    await act(async () => {
+      posture.resolve(response({ elevate_safety_line: false }))
+    })
+
+    expect(screen.queryByRole('region', { name: guidanceRegionName })).toBeNull()
+    const statusHold = document.querySelector<HTMLElement>('#report-status [data-posture-layout-hold]')
+    expect(statusHold).not.toBeNull()
+    expect(statusHold?.getAttribute('aria-hidden')).toBe('true')
+    expect(appealLabel.getBoundingClientRect().top).toBeCloseTo(beforeLabelTop, 1)
+    expect(appealField.getBoundingClientRect().top).toBeCloseTo(beforeAppealTop, 1)
+    expect(appealBtn.getBoundingClientRect().top).toBeCloseTo(beforeAppealBtnTop, 1)
+    expect(askLink.getBoundingClientRect().top).toBeCloseTo(beforeAskTop, 1)
+  })
+
+  it('[P1-2a] Failed submission (503) clears postureLayoutHold so Send report again is not pushed off-screen by a stale void', async () => {
+    const posture = deferred()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/intake/safety-posture') return posture.promise
+      if (url === '/api/reports' && init?.method === 'POST') {
+        return new Response('{}', { status: 503, headers: { 'Content-Type': 'application/json' } })
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    installLayoutSimulation({
+      viewportWidth: 320,
+      viewportHeight: 568,
+      headerHeight: 140,
+      h1Height: 64,
+      h1MarginBottom: 22,
+      guidanceHeight: 248,
+      guidanceMarginTop: 24,
+      guidanceMarginBottom: 24,
+      labelHeight: 24,
+      labelMarginTop: 16,
+      textareaHeight: 146,
+      sendHeight: 46,
+      sendMarginTop: 16,
+      askHeight: 24,
+      askMarginTop: 16,
+      bottomPadding: 64,
+      initialScrollY: 0,
+    })
+
+    await at('/')
+    const field = screen.getByLabelText<HTMLTextAreaElement>(reportLabel)
+    field.focus()
+    fireEvent.change(field, { target: { value: 'Fictional library steps.' } })
+    await act(async () => {
+      posture.resolve(response({ elevate_safety_line: false }))
+    })
+    expect(document.querySelector('[data-posture-layout-hold]')).not.toBeNull()
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Send report' }))
+    })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send report again' })).toBeTruthy())
+    expect(document.querySelector('[data-posture-layout-hold]')).toBeNull()
+  })
+
+  it('[P1-2b] Viewport width/orientation resize and root font-size change clear stale postureLayoutHold, while pure height shrink keeps it', async () => {
+    const posture = deferred()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/api/intake/safety-posture') return posture.promise
+      return new Response(null, { status: 404 })
+    })
+
+    const layout = installLayoutSimulation({
+      viewportWidth: 320,
+      viewportHeight: 568,
+      headerHeight: 140,
+      h1Height: 64,
+      h1MarginBottom: 22,
+      guidanceHeight: 380,
+      guidanceMarginTop: 24,
+      guidanceMarginBottom: 24,
+      labelHeight: 24,
+      labelMarginTop: 16,
+      textareaHeight: 146,
+      sendHeight: 46,
+      sendMarginTop: 16,
+      askHeight: 24,
+      askMarginTop: 16,
+      bottomPadding: 64,
+      initialScrollY: 0,
+    })
+
+    document.documentElement.style.fontSize = '20px'
+    await at('/')
+    const field = screen.getByLabelText<HTMLTextAreaElement>(reportLabel)
+    field.focus()
+    fireEvent.change(field, { target: { value: 'Lamp' } })
+    await act(async () => {
+      posture.resolve(response({ elevate_safety_line: false }))
+    })
+    expect(document.querySelector('[data-posture-layout-hold]')).not.toBeNull()
+
+    // Pure virtual-keyboard height shrink (width & font-size unchanged) MUST NOT drop hold while typing!
+    await act(async () => {
+      layout.setViewport(320, 320)
+    })
+    expect(document.querySelector('[data-posture-layout-hold]')).not.toBeNull()
+
+    // Width / orientation flip (320 -> 1280) MUST clear stale hold!
+    await act(async () => {
+      layout.setViewport(1280, 750)
+    })
+    expect(document.querySelector('[data-posture-layout-hold]')).toBeNull()
+
+    // Also verify root font-size change alone (20px -> 16px without resize event) clears stale hold!
+    cleanup()
+    const posture2 = deferred()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/api/intake/safety-posture') return posture2.promise
+      return new Response(null, { status: 404 })
+    })
+    document.documentElement.style.fontSize = '20px'
+    await at('/')
+    const field2 = screen.getByLabelText<HTMLTextAreaElement>(reportLabel)
+    field2.focus()
+    fireEvent.change(field2, { target: { value: 'Lamp' } })
+    await act(async () => {
+      posture2.resolve(response({ elevate_safety_line: false }))
+    })
+    expect(document.querySelector('[data-posture-layout-hold]')).not.toBeNull()
+
+    await act(async () => {
+      document.documentElement.style.fontSize = '16px'
+      await Promise.resolve()
+    })
+    await waitFor(() => expect(document.querySelector('[data-posture-layout-hold]')).toBeNull())
+  })
+
+  it('[P1-2c] Transient scroll down and return to scrollY=0 with no focus/text/selection/hover does not latch a spacer', async () => {
+    const posture = deferred()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/api/intake/safety-posture') return posture.promise
+      return new Response(null, { status: 404 })
+    })
+
+    const layout = installLayoutSimulation({
+      viewportWidth: 320,
+      viewportHeight: 568,
+      headerHeight: 140,
+      h1Height: 64,
+      h1MarginBottom: 22,
+      guidanceHeight: 248,
+      guidanceMarginTop: 24,
+      guidanceMarginBottom: 24,
+      labelHeight: 24,
+      labelMarginTop: 16,
+      textareaHeight: 146,
+      sendHeight: 46,
+      sendMarginTop: 16,
+      askHeight: 24,
+      askMarginTop: 16,
+      bottomPadding: 64,
+      initialScrollY: 0,
+    })
+
+    await at('/')
+    layout.setScrollY(180)
+    layout.setScrollY(0)
+    expect(layout.getScrollY()).toBe(0)
+    expect(document.activeElement).toBe(document.body)
+
+    await act(async () => {
+      posture.resolve(response({ elevate_safety_line: false }))
+    })
+    expect(screen.queryByRole('region', { name: guidanceRegionName })).toBeNull()
+    expect(document.querySelector('[data-posture-layout-hold]')).toBeNull()
+  })
+
+  it.each([
+    ['320x800', 320, 800, 248],
+    ['390x844', 390, 844, 212],
+  ] as const)(
+    'Case 4A (%s, 10 lines + backwards Lamp + hover on temporary Help link): slow posture withdrawal holds Send stationary so clicking Help coordinate never hits Send',
+    async (_label, width, height, guidanceHeight) => {
+      const posture = deferred()
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        if (String(input) === '/api/intake/safety-posture') return posture.promise
+        return new Response(null, { status: 404 })
+      })
+
+      const layout = installLayoutSimulation({
+        viewportWidth: width,
+        viewportHeight: height,
+        headerHeight: 120,
+        h1Height: 56,
+        h1MarginBottom: 21.44,
+        guidanceHeight,
+        guidanceMarginTop: 24,
+        guidanceMarginBottom: 24,
+        labelHeight: 24,
+        labelMarginTop: 16,
+        textareaHeight: 146,
+        sendHeight: 46,
+        sendMarginTop: 16,
+        askHeight: 24,
+        askMarginTop: 16,
+        bottomPadding: 64,
+        initialScrollY: 0,
+      })
+
+      await at('/')
+      const field = screen.getByLabelText<HTMLTextAreaElement>(reportLabel)
+      const draft = 'Art\nRoom\nWest\nHall\nDoor\nDim\nSteps\nWall\nLamp\nEntry'
+      field.focus()
+      fireEvent.change(field, { target: { value: draft } })
+      const lampStart = draft.lastIndexOf('Lamp')
+      field.setSelectionRange(lampStart, lampStart + 4, 'backward')
+
+      const guidance = screen.getByRole('region', { name: guidanceRegionName })
+      const helpLink = within(guidance).getByRole('link', { name: 'Is this an emergency?' })
+      const helpLine2Y = guidance.getBoundingClientRect().bottom - 20
+      const beforeSendTop = screen.getByRole('button', { name: 'Send report' }).getBoundingClientRect().top
+
+      // Hover pointer over temporary Help link (NO pointerdown yet).
+      fireEvent.pointerMove(helpLink, { clientX: 90, clientY: helpLine2Y })
+
+      await act(async () => {
+        posture.resolve(response({ elevate_safety_line: false }))
+      })
+
+      expect(screen.queryByRole('region', { name: guidanceRegionName })).toBeNull()
+      expect(screen.getByRole('button', { name: 'Send report' }).getBoundingClientRect().top).toBeCloseTo(beforeSendTop, 1)
+      // Clicking at Help's old coordinate hits empty space ('other'), NEVER 'send' or 'content'!
+      expect(layout.hitTestAtY(helpLine2Y)).toBe('other')
+    },
+  )
+
+  it.each([
+    ['pointer hovered over temporary Help link before posture resolves', 'hover'],
+    ['no pointer move at all after temporary guidance has been exposed for >=150ms', 'exposed'],
+  ] as const)(
+    'Case 4B (unengaged person — zero Tab/focus/typing/scroll; %s): Send never jumps onto temporary Help link coordinate',
+    async (_label, trigger) => {
+      const posture = deferred()
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        if (String(input) === '/api/intake/safety-posture') return posture.promise
+        return new Response(null, { status: 404 })
+      })
+
+      const layout = installLayoutSimulation({
+        viewportWidth: 320,
+        viewportHeight: 800,
+        headerHeight: 120,
+        h1Height: 56,
+        h1MarginBottom: 21.44,
+        guidanceHeight: 248,
+        guidanceMarginTop: 24,
+        guidanceMarginBottom: 24,
+        labelHeight: 24,
+        labelMarginTop: 16,
+        textareaHeight: 146,
+        sendHeight: 46,
+        sendMarginTop: 16,
+        askHeight: 24,
+        askMarginTop: 16,
+        bottomPadding: 64,
+        initialScrollY: 0,
+      })
+
+      await at('/')
+      expect(document.activeElement).toBe(document.body)
+      const guidance = screen.getByRole('region', { name: guidanceRegionName })
+      const helpLink = within(guidance).getByRole('link', { name: 'Is this an emergency?' })
+      const helpLine2Y = guidance.getBoundingClientRect().bottom - 20
+      const beforeSendTop = screen.getByRole('button', { name: 'Send report' }).getBoundingClientRect().top
+
+      if (trigger === 'hover') {
+        fireEvent.pointerMove(helpLink, { clientX: 90, clientY: helpLine2Y })
+      } else {
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 200))
+        })
+      }
+
+      await act(async () => {
+        posture.resolve(response({ elevate_safety_line: false }))
+      })
+
+      expect(screen.queryByRole('region', { name: guidanceRegionName })).toBeNull()
+      expect(screen.getByRole('button', { name: 'Send report' }).getBoundingClientRect().top).toBeCloseTo(beforeSendTop, 1)
+      expect(layout.hitTestAtY(helpLine2Y)).toBe('other')
+    },
+  )
 })

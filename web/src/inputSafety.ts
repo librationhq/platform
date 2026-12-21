@@ -1053,7 +1053,7 @@ function isPressInvalidForTarget(press: PressRecord, target: EventTarget | null)
   if (!down) return targetAction !== null || isRecordShiftedNow(press)
   if (down.disabled) return true
   if (!targetAction) {
-    return !down.element.isConnected || press.shifted
+    return true
   }
   if (down.key !== targetAction.key) return true
   if (press.upAction && press.upAction.key !== targetAction.key) return true
@@ -1074,6 +1074,20 @@ function isPressInvalidForTarget(press: PressRecord, target: EventTarget | null)
     if (scrollMoved || viewportMoved || press.shifted) return true
     if (!targetAction.key.startsWith('tel:')) return true
     return false
+  }
+  const rectMoved =
+    down.rect.width > 0 &&
+    targetAction.rect.width > 0 &&
+    (Math.abs(targetAction.rect.top - down.rect.top) > 4 ||
+      Math.abs(targetAction.rect.left - down.rect.left) > 4)
+  if (press.shifted || scrollMoved || viewportMoved || rectMoved) {
+    const checkX =
+      press.upClientX !== 0 || press.upClientY !== 0 ? press.upClientX : press.downClientX
+    const checkY =
+      press.upClientX !== 0 || press.upClientY !== 0 ? press.upClientY : press.downClientY
+    if (pointOutsideRect(checkX, checkY, targetAction.rect)) {
+      return true
+    }
   }
   return false
 }
@@ -1194,7 +1208,7 @@ function isOrphanInvalidForTarget(
 
 function shouldCancelPressClick(press: PressRecord, event: MouseEvent): boolean {
   const clickAction = describeAction(event.target)
-  if (!clickAction) return press.suppressCompatFocus
+  if (!clickAction) return press.suppressCompatFocus || press.downAction !== null
   if (press.disarmed) return true
   const down = press.downAction
   if (!down) return true

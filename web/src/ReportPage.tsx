@@ -262,26 +262,88 @@ function keepFocusedInViewport(main: HTMLElement | null) {
   }
 }
 
+// Minimum exposure time (ms) after first painted frame before an unengaged
+// temporary safety-guidance withdrawal preserves layout so a reader reaching
+// for its links cannot have Send pulled under their finger, while ordinary
+// fast initial posture replies still settle with zero reserved height.
+const POSTURE_EXPOSURE_MS = 150
+
+function readRootFontSize(): string | null {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return null
+  try {
+    return window.getComputedStyle(document.documentElement).fontSize || document.documentElement.style.fontSize || null
+  } catch {
+    return document.documentElement.style.fontSize || null
+  }
+}
+
+function effectiveTopMargin(el: Element): number {
+  const style = window.getComputedStyle(el)
+  const own = parseFloat(style.marginTop) || 0
+  const padTop = parseFloat(style.paddingTop) || 0
+  const borderTop = parseFloat(style.borderTopWidth) || 0
+  if (padTop === 0 && borderTop === 0 && el.firstElementChild) {
+    const child = parseFloat(window.getComputedStyle(el.firstElementChild).marginTop) || 0
+    return Math.max(own, child)
+  }
+  return own
+}
+
+function precedingFlowBottomMargin(el: Element): number {
+  let cursor: Element | null = el
+  while (cursor) {
+    let prev: Element | null = cursor.previousElementSibling
+    while (prev) {
+      const prevStyle = window.getComputedStyle(prev)
+      const prevRect = prev.getBoundingClientRect()
+      if (
+        prevStyle.position !== 'fixed' &&
+        prevStyle.position !== 'absolute' &&
+        prevRect.height > 0
+      ) {
+        const own = parseFloat(prevStyle.marginBottom) || 0
+        const padBot = parseFloat(prevStyle.paddingBottom) || 0
+        const borderBot = parseFloat(prevStyle.borderBottomWidth) || 0
+        if (padBot === 0 && borderBot === 0 && prev.lastElementChild) {
+          const child = parseFloat(window.getComputedStyle(prev.lastElementChild).marginBottom) || 0
+          return Math.max(own, child)
+        }
+        return own
+      }
+      prev = prev.previousElementSibling
+    }
+    const parent: Element | null = cursor.parentElement
+    if (!parent || parent.tagName === 'MAIN' || parent.tagName === 'BODY') break
+    const parentStyle = window.getComputedStyle(parent)
+    if ((parseFloat(parentStyle.paddingTop) || 0) > 0 || (parseFloat(parentStyle.borderTopWidth) || 0) > 0) {
+      break
+    }
+    cursor = parent
+  }
+  return 0
+}
+
 // Measure the exact vertical span occupied by the temporary elevated intake
-// guidance so withdrawing it after user engagement keeps <form>, #content,
-// Send, and lower links at their exact pixel coordinates (0px drift).
+// guidance so withdrawing it after user engagement keeps controls below it
+// (<form>/#content/Send or post-submit #report-status/#contest-why/Ask) at
+// their exact pixel coordinates (0px drift).
 function measurePostureLayoutHold(
-  main: HTMLElement | null,
   guidanceEl: HTMLElement | null,
-  formEl: HTMLElement | null,
+  anchorEl: HTMLElement | null,
 ): {
   holdPx: number
+  anchorEl: HTMLElement
   beforeAnchorTop: number
   beforeAnchorDocTop: number
   beforeScrollX: number
   beforeScrollY: number
 } | null {
-  if (typeof window === 'undefined' || !main || !guidanceEl || !formEl) return null
+  if (typeof window === 'undefined' || !guidanceEl || !anchorEl) return null
   const guidanceRect = guidanceEl.getBoundingClientRect()
-  const formRect = formEl.getBoundingClientRect()
+  const anchorRect = anchorEl.getBoundingClientRect()
   const beforeScrollX = window.scrollX
   const beforeScrollY = window.scrollY
-  const beforeAnchorTop = formRect.top
+  const beforeAnchorTop = anchorRect.top
   const beforeAnchorDocTop = beforeAnchorTop + beforeScrollY
   if (guidanceRect.height <= 0) return null
 
@@ -293,26 +355,8 @@ function measurePostureLayoutHold(
     const gStyle = window.getComputedStyle(guidanceEl)
     mTop = parseFloat(gStyle.marginTop) || 0
     mBot = parseFloat(gStyle.marginBottom) || 0
-    let prev: Element | null = guidanceEl.previousElementSibling
-    while (prev) {
-      const prevStyle = window.getComputedStyle(prev)
-      const prevRect = prev.getBoundingClientRect()
-      if (
-        prevStyle.position !== 'fixed' &&
-        prevStyle.position !== 'absolute' &&
-        prevRect.height > 0
-      ) {
-        prevMarginBot = parseFloat(prevStyle.marginBottom) || 0
-        break
-      }
-      prev = prev.previousElementSibling
-    }
-    const formMarginTop = parseFloat(window.getComputedStyle(formEl).marginTop) || 0
-    const firstFormChild = formEl.firstElementChild
-    const childMarginTop = firstFormChild
-      ? parseFloat(window.getComputedStyle(firstFormChild).marginTop) || 0
-      : 0
-    nextMarginTop = Math.max(formMarginTop, childMarginTop)
+    prevMarginBot = precedingFlowBottomMargin(guidanceEl)
+    nextMarginTop = effectiveTopMargin(anchorEl)
   } catch {
     // Fall back to border-box height if computed styles are unavailable.
   }
@@ -325,11 +369,20 @@ function measurePostureLayoutHold(
   )
   return {
     holdPx,
+    anchorEl,
     beforeAnchorTop,
     beforeAnchorDocTop,
     beforeScrollX,
     beforeScrollY,
   }
+}
+
+type PostureLayoutHold = {
+  px: number
+  location: 'form' | 'status'
+  width: number
+  rootFontSize: string | null
+  mainWidth: number
 }
 
 export function ReportPage() {
@@ -362,6 +415,8 @@ export function ReportPage() {
   const guidanceRef = useRef<HTMLElement>(null)
   const statusRef = useRef<HTMLDivElement>(null)
   const priorReceiptRef = useRef<HTMLDivElement>(null)
+  const appealFormRef = useRef<HTMLFormElement>(null)
+  const askParagraphRef = useRef<HTMLParagraphElement>(null)
   const retryButtonRef = useRef<HTMLButtonElement>(null)
   const failureNoticeId = useId()
   // The telephone link she last moved to, kept so that a link the page
@@ -445,15 +500,17 @@ export function ReportPage() {
   // explicit false can reduce it to the permanent root safety strip.
   const [elevateSafetyLine, setElevateSafetyLine] = useState(true)
   const [guidanceFocused, setGuidanceFocused] = useState(false)
-  const [postureLayoutHoldPx, setPostureLayoutHoldPx] = useState(0)
+  const [postureLayoutHold, setPostureLayoutHold] = useState<PostureLayoutHold | null>(null)
   const elevateSafetyLineRef = useRef(true)
   const guidanceFocusedRef = useRef(false)
   const completedGuidanceRef = useRef(false)
   const textRef = useRef(text)
   textRef.current = text
-  const layoutEngagedRef = useRef(false)
-  const mountScrollYRef = useRef(0)
+  const pointerOverMainRef = useRef(false)
+  const guidanceExposedRef = useRef(false)
   const pendingLayoutAnchorRef = useRef<{
+    location: 'form' | 'status'
+    anchorEl: HTMLElement
     beforeAnchorTop: number
     beforeAnchorDocTop: number
     beforeScrollX: number
@@ -462,49 +519,81 @@ export function ReportPage() {
   } | null>(null)
   const pendingPostureLower = useRef(false)
 
-  const hasEngagedWithExposedLayout = () => {
-    if (layoutEngagedRef.current) return true
+  const clearPostureLayoutHold = () => {
+    pendingLayoutAnchorRef.current = null
+    setPostureLayoutHold(null)
+  }
+
+  const findPostureAnchorElement = (completed: boolean): HTMLElement | null => {
+    if (!completed) return formRef.current
+    const nextInStatus = guidanceRef.current?.nextElementSibling
+    if (nextInStatus instanceof HTMLElement && nextInStatus.getBoundingClientRect().height > 0) {
+      return nextInStatus
+    }
+    const candidates = [priorReceiptRef.current, appealFormRef.current, askParagraphRef.current]
+    for (const candidate of candidates) {
+      if (candidate && candidate.isConnected && candidate.getBoundingClientRect().height > 0) {
+        return candidate
+      }
+    }
+    return nextInStatus instanceof HTMLElement
+      ? nextInStatus
+      : (priorReceiptRef.current ?? appealFormRef.current ?? askParagraphRef.current)
+  }
+
+  const hasEngagedWithExposedLayout = (relatedFocusTarget: EventTarget | null = null) => {
+    if (completedGuidanceRef.current) return true
     if (textRef.current.length > 0) return true
     if (pendingPostureLower.current) return true
+    if (pointerOverMainRef.current) return true
     const main = mainRef.current
     const doc = main?.ownerDocument ?? (typeof document !== 'undefined' ? document : null)
     if (doc) {
       const active = doc.activeElement
       if (active instanceof Element && main !== null && main.contains(active)) return true
+      if (relatedFocusTarget instanceof Node && main !== null && main.contains(relatedFocusTarget)) {
+        return true
+      }
       if (hasActiveTextSelection(doc)) return true
     }
-    if (
-      typeof window !== 'undefined' &&
-      (window.scrollY > 0 || Math.abs(window.scrollY - mountScrollYRef.current) > 1)
-    ) {
+    if (main) {
+      try {
+        if (main.matches(':hover')) return true
+      } catch {
+        // Ignore selector errors in minimal DOM engines.
+      }
+    }
+    if (typeof window !== 'undefined' && window.scrollY > 0) {
       return true
     }
+    if (guidanceExposedRef.current) return true
     return false
   }
 
-  const capturePostureHoldBeforeLower = () => {
-    if (completedGuidanceRef.current || !hasEngagedWithExposedLayout()) return
-    const measured = measurePostureLayoutHold(
-      mainRef.current,
-      guidanceRef.current,
-      formRef.current,
-    )
+  const capturePostureHoldBeforeLower = (relatedFocusTarget: EventTarget | null = null) => {
+    if (!hasEngagedWithExposedLayout(relatedFocusTarget)) return
+    const completed = completedGuidanceRef.current
+    const anchorEl = findPostureAnchorElement(completed)
+    const measured = measurePostureLayoutHold(guidanceRef.current, anchorEl)
     if (!measured || measured.holdPx <= 0) return
+    const location: 'form' | 'status' = completed ? 'status' : 'form'
     pendingLayoutAnchorRef.current = {
+      location,
+      anchorEl: measured.anchorEl,
       beforeAnchorTop: measured.beforeAnchorTop,
       beforeAnchorDocTop: measured.beforeAnchorDocTop,
       beforeScrollX: measured.beforeScrollX,
       beforeScrollY: measured.beforeScrollY,
       calibrated: false,
     }
-    setPostureLayoutHoldPx(measured.holdPx)
+    setPostureLayoutHold({
+      px: measured.holdPx,
+      location,
+      width: typeof window !== 'undefined' ? window.innerWidth : 0,
+      rootFontSize: readRootFontSize(),
+      mainWidth: mainRef.current?.getBoundingClientRect().width ?? 0,
+    })
   }
-
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      mountScrollYRef.current = window.scrollY
-    }
-  }, [])
 
   useEffect(() => subscribePointerPressHeld((held) => {
     if (!held && pendingPostureLower.current && !responseLatch.current) {
@@ -536,9 +625,8 @@ export function ReportPage() {
         }
         if (posture.elevate_safety_line === true) {
           pendingPostureLower.current = false
-          pendingLayoutAnchorRef.current = null
+          clearPostureLayoutHold()
           elevateSafetyLineRef.current = true
-          setPostureLayoutHoldPx(0)
           setElevateSafetyLine(true)
         } else if (posture.elevate_safety_line === false && !responseLatch.current) {
           if (isPointerPressHeld()) {
@@ -595,8 +683,7 @@ export function ReportPage() {
       if (received.safety_line_elevated === true) {
         responseLatch.current = true
         pendingPostureLower.current = false
-        pendingLayoutAnchorRef.current = null
-        setPostureLayoutHoldPx(0)
+        clearPostureLayoutHold()
         setResponseElevated(true)
       }
       if (received.receipt !== result?.receipt) {
@@ -606,8 +693,7 @@ export function ReportPage() {
       }
       disarmConsequentialPresses()
       failedDraftRef.current = null
-      pendingLayoutAnchorRef.current = null
-      setPostureLayoutHoldPx(0)
+      clearPostureLayoutHold()
       setFailedText(null)
       setSubmittedText(draftText)
       setResult(received)
@@ -620,6 +706,7 @@ export function ReportPage() {
         // microtask requestSubmit() before React commits cannot duplicate POST.
         disarmConsequentialPresses()
         failedDraftRef.current = draftText
+        clearPostureLayoutHold()
         setFailedText(draftText)
         setState('failed')
         setCompletion((value) => value + 1)
@@ -661,6 +748,7 @@ export function ReportPage() {
       placeFocus(focusTarget, lastCall.current, e.currentTarget.querySelector('textarea'), lastWarningControl.current)
     }
     disarmConsequentialPresses()
+    clearPostureLayoutHold()
     setContest('sending')
     const attempt = { receipt: result.receipt, number: ++attemptNumber.current, why,
       reportId: result.report_id, renderToken: result.render_token }
@@ -837,68 +925,166 @@ export function ReportPage() {
   completedGuidanceRef.current = completedGuidance
 
   useEffect(() => {
-    if (!showGuidance || completedGuidance) return
+    if (!showGuidance) {
+      guidanceExposedRef.current = false
+      pointerOverMainRef.current = false
+      return
+    }
     const main = mainRef.current
     if (!main) return
-    const doc = main.ownerDocument
-    const markEngaged = () => {
-      layoutEngagedRef.current = true
-    }
-    const onFocusIn = (event: FocusEvent) => {
-      if (event.target instanceof Node && main.contains(event.target)) {
-        markEngaged()
+    let rafId: number | null = null
+    let exposureTimer: ReturnType<typeof setTimeout> | null = null
+    let sawScrolledAway = typeof window !== 'undefined' && window.scrollY > 0
+
+    const clearExposure = () => {
+      if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafId)
+        rafId = null
+      }
+      if (exposureTimer !== null) {
+        clearTimeout(exposureTimer)
+        exposureTimer = null
       }
     }
-    const onPointerStart = (event: Event) => {
-      if (event.target instanceof Node && main.contains(event.target)) {
-        markEngaged()
+
+    const scheduleExposure = () => {
+      clearExposure()
+      guidanceExposedRef.current = false
+      const armTimer = () => {
+        rafId = null
+        exposureTimer = setTimeout(() => {
+          exposureTimer = null
+          guidanceExposedRef.current = true
+        }, POSTURE_EXPOSURE_MS)
       }
+      if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+        rafId = window.requestAnimationFrame(armTimer)
+      } else {
+        armTimer()
+      }
+    }
+
+    scheduleExposure()
+
+    const onPointerOverMain = (event: Event) => {
+      if (event.target instanceof Node && main.contains(event.target)) {
+        pointerOverMainRef.current = true
+      }
+    }
+    const onPointerLeaveMain = () => {
+      pointerOverMainRef.current = false
     }
     const onScroll = () => {
-      if (
-        typeof window !== 'undefined' &&
-        (window.scrollY > 0 || Math.abs(window.scrollY - mountScrollYRef.current) > 1)
-      ) {
-        markEngaged()
+      if (typeof window === 'undefined') return
+      if (window.scrollY > 0) {
+        sawScrolledAway = true
+      } else if (sawScrolledAway) {
+        // A transient scroll that returned to scrollY === 0 resets passive exposure
+        // so returning to the top with no focus/draft/hover does not latch a spacer.
+        sawScrolledAway = false
+        scheduleExposure()
       }
     }
-    const onSelectionChange = () => {
-      if (hasActiveTextSelection(doc)) {
-        markEngaged()
-      }
-    }
-    doc.addEventListener('focusin', onFocusIn, true)
-    main.addEventListener('pointerdown', onPointerStart, true)
-    main.addEventListener('touchstart', onPointerStart, true)
-    main.addEventListener('mousedown', onPointerStart, true)
+    main.addEventListener('pointermove', onPointerOverMain, true)
+    main.addEventListener('mousemove', onPointerOverMain, true)
+    main.addEventListener('pointerdown', onPointerOverMain, true)
+    main.addEventListener('touchstart', onPointerOverMain, true)
+    main.addEventListener('mousedown', onPointerOverMain, true)
+    main.addEventListener('pointerleave', onPointerLeaveMain)
+    main.addEventListener('mouseleave', onPointerLeaveMain)
     window.addEventListener('scroll', onScroll, true)
-    doc.addEventListener('selectionchange', onSelectionChange)
     return () => {
-      doc.removeEventListener('focusin', onFocusIn, true)
-      main.removeEventListener('pointerdown', onPointerStart, true)
-      main.removeEventListener('touchstart', onPointerStart, true)
-      main.removeEventListener('mousedown', onPointerStart, true)
+      clearExposure()
+      guidanceExposedRef.current = false
+      pointerOverMainRef.current = false
+      main.removeEventListener('pointermove', onPointerOverMain, true)
+      main.removeEventListener('mousemove', onPointerOverMain, true)
+      main.removeEventListener('pointerdown', onPointerOverMain, true)
+      main.removeEventListener('touchstart', onPointerOverMain, true)
+      main.removeEventListener('mousedown', onPointerOverMain, true)
+      main.removeEventListener('pointerleave', onPointerLeaveMain)
+      main.removeEventListener('mouseleave', onPointerLeaveMain)
       window.removeEventListener('scroll', onScroll, true)
-      doc.removeEventListener('selectionchange', onSelectionChange)
     }
   }, [showGuidance, completedGuidance])
 
+  useEffect(() => {
+    if (!postureLayoutHold || typeof window === 'undefined') return
+    const checkGeometry = () => {
+      const currentWidth = window.innerWidth
+      const currentFontSize = readRootFontSize()
+      const currentMainWidth = mainRef.current?.getBoundingClientRect().width ?? 0
+      const widthChanged = Math.abs(currentWidth - postureLayoutHold.width) > 1
+      const fontChanged =
+        postureLayoutHold.rootFontSize !== null &&
+        currentFontSize !== null &&
+        currentFontSize !== postureLayoutHold.rootFontSize
+      const mainWidthChanged =
+        postureLayoutHold.mainWidth > 0 &&
+        currentMainWidth > 0 &&
+        Math.abs(currentMainWidth - postureLayoutHold.mainWidth) > 1
+      if (widthChanged || fontChanged || mainWidthChanged) {
+        clearPostureLayoutHold()
+      }
+    }
+    window.addEventListener('resize', checkGeometry)
+    window.addEventListener('orientationchange', checkGeometry)
+    window.visualViewport?.addEventListener('resize', checkGeometry)
+    let mutationObserver: MutationObserver | null = null
+    if (typeof MutationObserver !== 'undefined' && document.documentElement) {
+      mutationObserver = new MutationObserver(checkGeometry)
+      mutationObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['style', 'class'],
+      })
+    }
+    let resizeObserver: ResizeObserver | null = null
+    if (typeof ResizeObserver !== 'undefined' && mainRef.current) {
+      resizeObserver = new ResizeObserver(checkGeometry)
+      resizeObserver.observe(mainRef.current)
+    }
+    return () => {
+      window.removeEventListener('resize', checkGeometry)
+      window.removeEventListener('orientationchange', checkGeometry)
+      window.visualViewport?.removeEventListener('resize', checkGeometry)
+      mutationObserver?.disconnect()
+      resizeObserver?.disconnect()
+    }
+  }, [postureLayoutHold])
+
   useLayoutEffect(() => {
     const anchor = pendingLayoutAnchorRef.current
-    if (!anchor || showGuidance || completedGuidance) return
-    const formEl = formRef.current
-    if (!formEl || typeof window === 'undefined') {
+    if (!anchor || showGuidance) return
+    if (
+      (anchor.location === 'form' && completedGuidance) ||
+      (anchor.location === 'status' && !completedGuidance)
+    ) {
       pendingLayoutAnchorRef.current = null
       return
     }
-    const nowRect = formEl.getBoundingClientRect()
+    const anchorEl = anchor.anchorEl.isConnected
+      ? anchor.anchorEl
+      : findPostureAnchorElement(anchor.location === 'status')
+    if (!anchorEl || typeof window === 'undefined') {
+      pendingLayoutAnchorRef.current = null
+      return
+    }
+    const nowRect = anchorEl.getBoundingClientRect()
     const nowDocTop = nowRect.top + window.scrollY
     const docDrift = nowDocTop - anchor.beforeAnchorDocTop
-    if (!anchor.calibrated && Math.abs(docDrift) > 0.25 && postureLayoutHoldPx > 0) {
-      const nextHold = Math.max(0, Math.round((postureLayoutHoldPx - docDrift) * 100) / 100)
+    if (
+      !anchor.calibrated &&
+      Math.abs(docDrift) > 0.25 &&
+      postureLayoutHold !== null &&
+      postureLayoutHold.location === anchor.location &&
+      postureLayoutHold.px > 0
+    ) {
+      const nextHold = Math.max(0, Math.round((postureLayoutHold.px - docDrift) * 100) / 100)
       anchor.calibrated = true
-      if (Math.abs(nextHold - postureLayoutHoldPx) > 0.25) {
-        setPostureLayoutHoldPx(nextHold)
+      if (Math.abs(nextHold - postureLayoutHold.px) > 0.25) {
+        setPostureLayoutHold((prev) =>
+          prev && prev.location === anchor.location ? { ...prev, px: nextHold } : prev,
+        )
         return
       }
     }
@@ -917,12 +1103,12 @@ export function ReportPage() {
         window.scrollTo(anchor.beforeScrollX, anchor.beforeScrollY)
       }
     }
-    const finalTop = formEl.getBoundingClientRect().top
+    const finalTop = anchorEl.getBoundingClientRect().top
     if (Math.abs(finalTop - anchor.beforeAnchorTop) > 1) {
       keepFocusedInViewport(mainRef.current)
     }
     pendingLayoutAnchorRef.current = null
-  }, [showGuidance, completedGuidance, postureLayoutHoldPx])
+  }, [showGuidance, completedGuidance, postureLayoutHold])
 
   // An emergency appeal still needs its own guidance when a newer receipt
   // is on screen. Only a render for the admitted original can confirm it.
@@ -1032,7 +1218,6 @@ export function ReportPage() {
       className="intake-emergency-guidance"
       aria-labelledby="intake-emergency-heading"
       onFocus={() => {
-        layoutEngagedRef.current = true
         guidanceFocusedRef.current = true
         setGuidanceFocused(true)
       }}
@@ -1040,7 +1225,7 @@ export function ReportPage() {
         // A safe reply must not remove the link someone is using.
         if (!event.currentTarget.contains(event.relatedTarget)) {
           if (!elevateSafetyLineRef.current && !responseLatch.current) {
-            capturePostureHoldBeforeLower()
+            capturePostureHoldBeforeLower(event.relatedTarget)
           }
           guidanceFocusedRef.current = false
           setGuidanceFocused(false)
@@ -1061,11 +1246,11 @@ export function ReportPage() {
       {earlierAppeals}
       {deferredUrgentAnnouncement}
       {showGuidance && !completedGuidance && guidance}
-      {!showGuidance && !completedGuidance && postureLayoutHoldPx > 0 && (
+      {!showGuidance && !completedGuidance && postureLayoutHold?.location === 'form' && postureLayoutHold.px > 0 && (
         <div
           aria-hidden="true"
           data-posture-layout-hold=""
-          style={{ height: `${postureLayoutHoldPx}px`, pointerEvents: 'none' }}
+          style={{ height: `${postureLayoutHold.px}px`, pointerEvents: 'none' }}
         />
       )}
       <form
@@ -1085,6 +1270,9 @@ export function ReportPage() {
           value={text}
           onChange={(e) => {
             disarmConsequentialPresses()
+            if (postureLayoutHold?.location === 'status') {
+              clearPostureLayoutHold()
+            }
             setText(e.target.value)
             if (failedDraftRef.current !== null || failedText !== null) {
               failedDraftRef.current = null
@@ -1111,6 +1299,13 @@ export function ReportPage() {
         {/* Identity changes on every completion; the live status node stays. */}
         <div key={completion}>
           {showGuidance && completedGuidance && guidance}
+          {!showGuidance && completedGuidance && postureLayoutHold?.location === 'status' && postureLayoutHold.px > 0 && (
+            <div
+              aria-hidden="true"
+              data-posture-layout-hold=""
+              style={{ height: `${postureLayoutHold.px}px`, pointerEvents: 'none' }}
+            />
+          )}
           {state === 'sending' && (
             <div className="banner banner--pending">
               <strong>Not yet received.</strong> If this page closes before
@@ -1219,6 +1414,7 @@ export function ReportPage() {
       )}
       {showAppealForm && result?.receipt && (
         <form
+          ref={appealFormRef}
           onSubmit={(e) => { void contestIt(e, result.receipt ?? undefined) }}
           aria-describedby={showPriorReceipt ? undefined : 'report-status'}
         >
@@ -1249,7 +1445,7 @@ export function ReportPage() {
       {/* #528: any person may ask a named human what the campus holds or
           did about her. After the guidance, outside the banner. H-29 is
           the founder's DRAFT (ruling 69). */}
-      <p><a href="/ask">Ask a person at the campus</a>{' '}
+      <p ref={askParagraphRef}><a href="/ask">Ask a person at the campus</a>{' '}
         <small>DRAFT — not seated</small></p>
     </main>
   </>
