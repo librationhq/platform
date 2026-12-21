@@ -42,6 +42,9 @@ ALLOWED_GENEXP_CONSUMERS = frozenset({
 ALLOWED_IMPORTS = frozenset({
     "atexit", "hashlib", "json", "math", "os", "pathlib", "psycopg", "subprocess", "sys", "time",
 })
+LOCK_IO_IMPORTS = frozenset({
+    "fcntl", "stat", "tempfile",
+})
 ALLOWED_FROM_IMPORTS = frozenset({
     ("__future__", "annotations"),
     ("db", "bootstrap"),
@@ -68,6 +71,12 @@ ALLOWED_MODULE_ATTRS = {
     "bootstrap": frozenset({"ledger_guard", "capture", "PRE47", "Bridge"}),
     "sql": frozenset({"Literal", "SQL", "Identifier"}),
 }
+LOCK_IO_MODULE_ATTRS = {
+    "fcntl": frozenset({"LOCK_EX", "LOCK_NB", "flock"}),
+    "os": frozenset({"O_CREAT", "O_NOFOLLOW", "O_RDONLY", "close", "fsencode", "getuid", "open", "unlink"}),
+    "stat": frozenset({"S_IMODE", "S_ISDIR"}),
+    "tempfile": frozenset({"gettempdir"}),
+}
 ALLOWED_SUBMODULE_ATTRS = {
     ("psycopg", "errors"): frozenset({"ObjectInUse"}),
     ("psycopg", "pq"): frozenset({"TransactionStatus"}),
@@ -84,7 +93,7 @@ ALLOWED_BUILTIN_NAMES = frozenset({
     "all", "any", "bool", "bytes", "dict", "enumerate", "float", "frozenset",
     "int", "isinstance", "len", "list", "max", "min", "print", "range", "repr",
     "set", "sorted", "str", "sum", "tuple", "zip",
-    "Exception", "RuntimeError", "SystemExit", "ValueError",
+    "BaseException", "BlockingIOError", "Exception", "RuntimeError", "SystemExit", "UnicodeDecodeError", "ValueError",
     "OSError", "TimeoutError", "KeyError", "FileNotFoundError", "TypeError",
     "AssertionError", "LookupError", "StopIteration",
     "__name__", "__file__",
@@ -109,6 +118,9 @@ ALLOWED_VALUE_ATTRS = frozenset({
     "IDLE", "closed", "execute", "fetchall", "fetchone", "info", "transaction_status",
     "bridge", "checked_notice", "committed_receipt", "digest", "identity",
     "migrations", "sha", "source", "version",
+})
+LOCK_IO_VALUE_ATTRS = frozenset({
+    "hexdigest", "lstat", "mkdir", "read_text", "stat", "st_dev", "st_ino", "st_mode", "st_uid", "with_suffix",
 })
 
 # Closed positive universe of all attribute names that may appear anywhere in an
@@ -158,7 +170,7 @@ def _is_dunder(identifier):
     return len(identifier) >= 4 and identifier.startswith("__") and identifier.endswith("__")
 
 
-def _validate_annotation(node):
+def _validate_annotation(node, *, allowed_attr_names=ALLOWED_ATTR_NAMES):
     if node is None:
         return
     if isinstance(node, ast.Constant):
@@ -171,26 +183,26 @@ def _validate_annotation(node):
         return
     if isinstance(node, ast.Attribute):
         if (not isinstance(node.ctx, ast.Load) or _is_dunder(node.attr) or
-                node.attr not in ALLOWED_ATTR_NAMES):
+                node.attr not in allowed_attr_names):
             raise ValueError("disallowed attribute in top-level annotation")
-        _validate_annotation(node.value)
+        _validate_annotation(node.value, allowed_attr_names=allowed_attr_names)
         return
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
-        _validate_annotation(node.left)
-        _validate_annotation(node.right)
+        _validate_annotation(node.left, allowed_attr_names=allowed_attr_names)
+        _validate_annotation(node.right, allowed_attr_names=allowed_attr_names)
         return
     if isinstance(node, ast.Subscript) and isinstance(node.ctx, ast.Load):
-        _validate_annotation(node.value)
-        _validate_annotation(node.slice)
+        _validate_annotation(node.value, allowed_attr_names=allowed_attr_names)
+        _validate_annotation(node.slice, allowed_attr_names=allowed_attr_names)
         return
     if isinstance(node, (ast.Tuple, ast.List)) and isinstance(node.ctx, ast.Load):
         for elt in node.elts:
-            _validate_annotation(elt)
+            _validate_annotation(elt, allowed_attr_names=allowed_attr_names)
         return
     raise ValueError("disallowed top-level annotation expression")
 
 
-def _validate_top_level_expr(node, *, allow_calls=True):
+def _validate_top_level_expr(node, *, allow_calls=True, allowed_attr_names=ALLOWED_ATTR_NAMES):
     if isinstance(node, ast.Constant):
         return
     if isinstance(node, ast.Name):
@@ -203,60 +215,62 @@ def _validate_top_level_expr(node, *, allow_calls=True):
         if hasattr(node, "ctx") and not isinstance(node.ctx, ast.Load):
             raise ValueError("disallowed container context in top-level expression")
         for elt in node.elts:
-            _validate_top_level_expr(elt, allow_calls=allow_calls)
+            _validate_top_level_expr(elt, allow_calls=allow_calls, allowed_attr_names=allowed_attr_names)
         return
     if isinstance(node, ast.Dict):
         for k, v in zip(node.keys, node.values):
             if k is not None:
-                _validate_top_level_expr(k, allow_calls=allow_calls)
-            _validate_top_level_expr(v, allow_calls=allow_calls)
+                _validate_top_level_expr(k, allow_calls=allow_calls, allowed_attr_names=allowed_attr_names)
+            _validate_top_level_expr(v, allow_calls=allow_calls, allowed_attr_names=allowed_attr_names)
         return
     if isinstance(node, ast.UnaryOp):
-        _validate_top_level_expr(node.operand, allow_calls=allow_calls)
+        _validate_top_level_expr(node.operand, allow_calls=allow_calls, allowed_attr_names=allowed_attr_names)
         return
     if isinstance(node, ast.BinOp):
-        _validate_top_level_expr(node.left, allow_calls=allow_calls)
-        _validate_top_level_expr(node.right, allow_calls=allow_calls)
+        _validate_top_level_expr(node.left, allow_calls=allow_calls, allowed_attr_names=allowed_attr_names)
+        _validate_top_level_expr(node.right, allow_calls=allow_calls, allowed_attr_names=allowed_attr_names)
         return
     if isinstance(node, ast.BoolOp):
         for val in node.values:
-            _validate_top_level_expr(val, allow_calls=allow_calls)
+            _validate_top_level_expr(val, allow_calls=allow_calls, allowed_attr_names=allowed_attr_names)
         return
     if isinstance(node, ast.Compare):
-        _validate_top_level_expr(node.left, allow_calls=allow_calls)
+        _validate_top_level_expr(node.left, allow_calls=allow_calls, allowed_attr_names=allowed_attr_names)
         for comp in node.comparators:
-            _validate_top_level_expr(comp, allow_calls=allow_calls)
+            _validate_top_level_expr(comp, allow_calls=allow_calls, allowed_attr_names=allowed_attr_names)
         return
     if isinstance(node, ast.IfExp):
-        _validate_top_level_expr(node.test, allow_calls=allow_calls)
-        _validate_top_level_expr(node.body, allow_calls=allow_calls)
-        _validate_top_level_expr(node.orelse, allow_calls=allow_calls)
+        _validate_top_level_expr(node.test, allow_calls=allow_calls, allowed_attr_names=allowed_attr_names)
+        _validate_top_level_expr(node.body, allow_calls=allow_calls, allowed_attr_names=allowed_attr_names)
+        _validate_top_level_expr(node.orelse, allow_calls=allow_calls, allowed_attr_names=allowed_attr_names)
         return
     if isinstance(node, ast.JoinedStr):
         for val in node.values:
-            _validate_top_level_expr(val, allow_calls=allow_calls)
+            _validate_top_level_expr(val, allow_calls=allow_calls, allowed_attr_names=allowed_attr_names)
         return
     if isinstance(node, ast.FormattedValue):
-        _validate_top_level_expr(node.value, allow_calls=allow_calls)
+        _validate_top_level_expr(node.value, allow_calls=allow_calls, allowed_attr_names=allowed_attr_names)
         if node.format_spec is not None:
-            _validate_top_level_expr(node.format_spec, allow_calls=allow_calls)
+            _validate_top_level_expr(node.format_spec, allow_calls=allow_calls, allowed_attr_names=allowed_attr_names)
         return
     if isinstance(node, ast.Slice):
         for part in (node.lower, node.upper, node.step):
             if part is not None:
-                _validate_top_level_expr(part, allow_calls=allow_calls)
+                _validate_top_level_expr(part, allow_calls=allow_calls, allowed_attr_names=allowed_attr_names)
         return
     if isinstance(node, ast.Subscript):
         if not isinstance(node.ctx, ast.Load):
             raise ValueError("disallowed subscript write in top-level expression")
-        _validate_top_level_expr(node.value, allow_calls=allow_calls)
-        _validate_top_level_expr(node.slice, allow_calls=allow_calls)
+        _validate_top_level_expr(node.value, allow_calls=allow_calls, allowed_attr_names=allowed_attr_names)
+        _validate_top_level_expr(node.slice, allow_calls=allow_calls, allowed_attr_names=allowed_attr_names)
         return
     if isinstance(node, ast.Attribute):
         if (not isinstance(node.ctx, ast.Load) or _is_dunder(node.attr) or
-                node.attr not in ALLOWED_ATTR_NAMES or node.attr in {"_getframe", "f_code", "f_globals", "co_qualname", "path", "format"}):
+                node.attr not in allowed_attr_names or
+                node.attr in {"_getframe", "f_code", "f_globals", "co_qualname", "path", "format",
+                              "open", "close", "unlink", "flock"}):
             raise ValueError("disallowed attribute in top-level expression")
-        _validate_top_level_expr(node.value, allow_calls=allow_calls)
+        _validate_top_level_expr(node.value, allow_calls=allow_calls, allowed_attr_names=allowed_attr_names)
         return
     if isinstance(node, ast.Call):
         if not allow_calls:
@@ -281,11 +295,11 @@ def _validate_top_level_expr(node, *, allow_calls=True):
             elif func.attr in {"rsplit", "split"}:
                 allowed = True
             if allowed:
-                _validate_top_level_expr(func.value, allow_calls=True)
+                _validate_top_level_expr(func.value, allow_calls=True, allowed_attr_names=allowed_attr_names)
         if not allowed:
             raise ValueError("disallowed call in top-level expression")
         for arg in node.args:
-            _validate_top_level_expr(arg, allow_calls=True)
+            _validate_top_level_expr(arg, allow_calls=True, allowed_attr_names=allowed_attr_names)
         return
     raise ValueError("disallowed top-level expression node")
 
@@ -528,8 +542,54 @@ def _validate_scopes(tree, parent, *, allow_oracle_call, oracle_call_node):
     check(tree, set())
 
 
+def _allowed_direct_module_call(node, parent, arity):
+    if _enclosing_function(node, parent) is None or not isinstance(node.ctx, ast.Load):
+        return False
+    call = parent.get(node)
+    return (
+        isinstance(call, ast.Call) and call.func is node and not call.keywords and
+        len(call.args) == arity and not any(isinstance(arg, ast.Starred) for arg in call.args)
+    )
+
+
+def _collect_os_open_flags(expr):
+    if (isinstance(expr, ast.Attribute) and isinstance(expr.ctx, ast.Load) and
+            isinstance(expr.value, ast.Name) and isinstance(expr.value.ctx, ast.Load) and
+            expr.value.id == "os" and expr.attr in {"O_CREAT", "O_RDONLY", "O_NOFOLLOW"}):
+        return {expr.attr}
+    if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.BitOr):
+        left = _collect_os_open_flags(expr.left)
+        right = _collect_os_open_flags(expr.right)
+        if left is not None and right is not None:
+            return left | right
+    return None
+
+
+def _allowed_os_open_attr(node, parent):
+    if not _allowed_direct_module_call(node, parent, 3):
+        return False
+    call = parent.get(node)
+    flags = _collect_os_open_flags(call.args[1])
+    if flags is None or not {"O_CREAT", "O_RDONLY"}.issubset(flags):
+        return False
+    mode = call.args[2]
+    return isinstance(mode, ast.Constant) and type(mode.value) is int and mode.value == 0o600
+
+
 def reject_dynamic_bindings(tree, *, allow_sys_path_insert=False, allow_caller_frame=True,
-                            allow_oracle_call=False, allow_main_guard=False, name="IMAGE"):
+                            allow_oracle_call=False, allow_main_guard=False, allow_lock_io=False, name="IMAGE"):
+    allowed_imports = ALLOWED_IMPORTS | (LOCK_IO_IMPORTS if allow_lock_io else frozenset())
+    allowed_module_attrs = {k: v for k, v in ALLOWED_MODULE_ATTRS.items()}
+    if allow_lock_io:
+        for mod_name, extra in LOCK_IO_MODULE_ATTRS.items():
+            allowed_module_attrs[mod_name] = allowed_module_attrs.get(mod_name, frozenset()) | extra
+    allowed_value_attrs = ALLOWED_VALUE_ATTRS | (LOCK_IO_VALUE_ATTRS if allow_lock_io else frozenset())
+    allowed_attr_names = (
+        allowed_value_attrs
+        | frozenset().union(*allowed_module_attrs.values(), *ALLOWED_SUBMODULE_ATTRS.values())
+        | frozenset({"co_qualname", "f_code", "f_globals", "format"})
+    )
+
     # 0. Closed positive AST node allowlist across the entire module.
     parent = {}
     func_str_literals = {}
@@ -559,14 +619,14 @@ def reject_dynamic_bindings(tree, *, allow_sys_path_insert=False, allow_caller_f
                     oracle_call_assign_index = idx
                     oracle_call_node = stmt.value
                 for arg in stmt.value.args:
-                    _validate_top_level_expr(arg, allow_calls=True)
+                    _validate_top_level_expr(arg, allow_calls=True, allowed_attr_names=allowed_attr_names)
             else:
-                _validate_top_level_expr(stmt.value, allow_calls=True)
+                _validate_top_level_expr(stmt.value, allow_calls=True, allowed_attr_names=allowed_attr_names)
             continue
         if isinstance(stmt, ast.AnnAssign):
             if not isinstance(stmt.target, ast.Name):
                 raise ValueError("top-level annotated assignment must bind a simple name")
-            _validate_annotation(stmt.annotation)
+            _validate_annotation(stmt.annotation, allowed_attr_names=allowed_attr_names)
             if stmt.value is not None:
                 if (allow_oracle_call and stmt.target.id == name and
                         ast.dump(stmt.value) == ORACLE_CALL_DUMP):
@@ -574,25 +634,25 @@ def reject_dynamic_bindings(tree, *, allow_sys_path_insert=False, allow_caller_f
                         oracle_call_assign_index = idx
                         oracle_call_node = stmt.value
                     for arg in stmt.value.args:
-                        _validate_top_level_expr(arg, allow_calls=True)
+                        _validate_top_level_expr(arg, allow_calls=True, allowed_attr_names=allowed_attr_names)
                 else:
-                    _validate_top_level_expr(stmt.value, allow_calls=True)
+                    _validate_top_level_expr(stmt.value, allow_calls=True, allowed_attr_names=allowed_attr_names)
             continue
         if isinstance(stmt, ast.FunctionDef):
             if stmt.decorator_list or getattr(stmt, "type_params", ()):
                 raise ValueError("decorated or generic top-level functions are forbidden")
             for default in stmt.args.defaults:
-                _validate_top_level_expr(default, allow_calls=False)
+                _validate_top_level_expr(default, allow_calls=False, allowed_attr_names=allowed_attr_names)
             for default in stmt.args.kw_defaults:
                 if default is not None:
-                    _validate_top_level_expr(default, allow_calls=False)
+                    _validate_top_level_expr(default, allow_calls=False, allowed_attr_names=allowed_attr_names)
             for arg in (*stmt.args.posonlyargs, *stmt.args.args, *stmt.args.kwonlyargs):
-                _validate_annotation(arg.annotation)
+                _validate_annotation(arg.annotation, allowed_attr_names=allowed_attr_names)
             if stmt.args.vararg is not None:
-                _validate_annotation(stmt.args.vararg.annotation)
+                _validate_annotation(stmt.args.vararg.annotation, allowed_attr_names=allowed_attr_names)
             if stmt.args.kwarg is not None:
-                _validate_annotation(stmt.args.kwarg.annotation)
-            _validate_annotation(stmt.returns)
+                _validate_annotation(stmt.args.kwarg.annotation, allowed_attr_names=allowed_attr_names)
+            _validate_annotation(stmt.returns, allowed_attr_names=allowed_attr_names)
             continue
         if (allow_main_guard and idx == len(tree.body) - 1 and isinstance(stmt, ast.If) and not stmt.orelse and
                 ast.dump(stmt.test) == MAIN_GUARD_TEST_DUMP and len(stmt.body) == 1 and
@@ -636,7 +696,7 @@ def reject_dynamic_bindings(tree, *, allow_sys_path_insert=False, allow_caller_f
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
-                if alias.name not in ALLOWED_IMPORTS or alias.asname is not None:
+                if alias.name not in allowed_imports or alias.asname is not None:
                     raise ValueError(f"disallowed module import: {alias.name}")
                 imported_module_names.add(alias.name)
         elif isinstance(node, ast.ImportFrom):
@@ -691,11 +751,32 @@ def reject_dynamic_bindings(tree, *, allow_sys_path_insert=False, allow_caller_f
                     )
                     if not allowed_repr:
                         raise ValueError("repr() is only allowed as a direct single-arg call inside a function")
+                elif node.id == "print":
+                    call = parent.get(node)
+                    allowed_print = (
+                        _enclosing_function(node, parent) is not None and
+                        isinstance(call, ast.Call) and call.func is node and
+                        all(
+                            kw.arg is not None and (
+                                (kw.arg == "flush" and isinstance(kw.value, ast.Constant) and
+                                 type(kw.value.value) is bool) or
+                                (kw.arg == "file" and "sys" in imported_module_names and
+                                 isinstance(kw.value, ast.Attribute) and isinstance(kw.value.ctx, ast.Load) and
+                                 isinstance(kw.value.value, ast.Name) and isinstance(kw.value.value.ctx, ast.Load) and
+                                 kw.value.value.id == "sys" and kw.value.attr == "stderr")
+                            )
+                            for kw in call.keywords
+                        )
+                    )
+                    if not allowed_print:
+                        raise ValueError(
+                            "print() is only allowed as a direct call inside a function with optional flush=<bool> and file=sys.stderr"
+                        )
                 elif node.id in imported_module_names:
                     par = parent.get(node)
                     if not (
                         isinstance(par, ast.Attribute) and par.value is node and
-                        isinstance(par.ctx, ast.Load) and par.attr in ALLOWED_MODULE_ATTRS[node.id]
+                        isinstance(par.ctx, ast.Load) and par.attr in allowed_module_attrs[node.id]
                     ):
                         raise ValueError(f"disallowed access to imported module {node.id}")
         elif isinstance(node, ast.GeneratorExp):
@@ -728,11 +809,11 @@ def reject_dynamic_bindings(tree, *, allow_sys_path_insert=False, allow_caller_f
         elif isinstance(node, ast.Attribute):
             if not isinstance(node.ctx, ast.Load):
                 raise ValueError(f"attribute mutation is forbidden: .{node.attr}")
-            if _is_dunder(node.attr) or node.attr not in ALLOWED_ATTR_NAMES:
+            if _is_dunder(node.attr) or node.attr not in allowed_attr_names:
                 raise ValueError(f"disallowed attribute access: .{node.attr}")
             if isinstance(node.value, ast.Name) and node.value.id in imported_module_names:
                 mod_name = node.value.id
-                if node.attr not in ALLOWED_MODULE_ATTRS[mod_name]:
+                if node.attr not in allowed_module_attrs[mod_name]:
                     raise ValueError(f"disallowed module attribute: {mod_name}.{node.attr}")
                 if (mod_name, node.attr) == ("sys", "_getframe"):
                     if not (allow_caller_frame and _allowed_caller_frame_attr(node, parent)):
@@ -745,6 +826,15 @@ def reject_dynamic_bindings(tree, *, allow_sys_path_insert=False, allow_caller_f
                     )
                     if not allowed_sys_path:
                         raise ValueError("sys.path access or mutation is forbidden")
+                elif (mod_name, node.attr) == ("os", "open"):
+                    if not (allow_lock_io and _allowed_os_open_attr(node, parent)):
+                        raise ValueError("os.open() is only allowed as a direct read-only lockfile open (O_CREAT|O_RDONLY[|O_NOFOLLOW], 0o600)")
+                elif (mod_name, node.attr) in {("os", "unlink"), ("os", "close")}:
+                    if not (allow_lock_io and _allowed_direct_module_call(node, parent, 1)):
+                        raise ValueError(f"disallowed {mod_name}.{node.attr}() call")
+                elif (mod_name, node.attr) == ("fcntl", "flock"):
+                    if not (allow_lock_io and _allowed_direct_module_call(node, parent, 2)):
+                        raise ValueError("disallowed fcntl.flock() call")
                 elif (mod_name, node.attr) in ALLOWED_SUBMODULE_ATTRS:
                     sub_par = parent.get(node)
                     if not (
@@ -768,7 +858,7 @@ def reject_dynamic_bindings(tree, *, allow_sys_path_insert=False, allow_caller_f
                 call = parent.get(node)
                 if not (isinstance(call, ast.Call) and call.func is node and not call.keywords):
                     raise ValueError("disallowed .replace() access or keyword arguments")
-            elif node.attr not in ALLOWED_VALUE_ATTRS:
+            elif node.attr not in allowed_value_attrs:
                 raise ValueError(f"disallowed non-module attribute access: .{node.attr}")
 
     # 5. Full-file lexical scope resolution against closed positive ALLOWED_BUILTIN_NAMES.
@@ -781,7 +871,7 @@ def reject_dynamic_bindings(tree, *, allow_sys_path_insert=False, allow_caller_f
 
 
 def image_assignment(contents, name="IMAGE", *, allow_sys_path_insert=False, allow_caller_frame=True,
-                     allow_oracle_call=False, allow_main_guard=False):
+                     allow_oracle_call=False, allow_main_guard=False, allow_lock_io=False):
     """Read one direct binding, allowing ordinary names local to functions."""
     tree = ast.parse(contents)
     reject_dynamic_bindings(
@@ -790,6 +880,7 @@ def image_assignment(contents, name="IMAGE", *, allow_sys_path_insert=False, all
         allow_caller_frame=allow_caller_frame,
         allow_oracle_call=allow_oracle_call,
         allow_main_guard=allow_main_guard,
+        allow_lock_io=allow_lock_io,
         name=name,
     )
     bindings, globals_ = module_bindings(tree, name)
@@ -809,7 +900,7 @@ def database_ref(contents, variable="IMAGE"):
     node, _ = image_assignment(
         contents, variable,
         allow_sys_path_insert=False, allow_caller_frame=True,
-        allow_oracle_call=False, allow_main_guard=False,
+        allow_oracle_call=False, allow_main_guard=False, allow_lock_io=True,
     )
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return node.value

@@ -199,12 +199,8 @@ class StoppedBeatAlarmAttack(StoppedBeatAlarmFixture, unittest.TestCase):
                          f"{pages_then} of 1 waiting cards paged and {sent_then} pages sent")
         self.assertEqual(len(self.pages("escalation_task")), 1, done)
 
-    @unittest.expectedFailure
     def test_O1_a_worker_that_stays_stopped_after_its_mark_is_reset_is_paged(self):
-        """EXPECTED_FAILURE: #1311, a worker that never beats again after its beat mark was reset to NULL gets a stop reason once its grace ends, and the observer pages that stop.
-        EXPECTED_FAILURE_PATH: packages/spine/operations/beat_watch.py
-
-        The observer reads a beat. The beat mark is then reset to NULL (nothing in the
+        """The observer reads a beat. The beat mark is then reset to NULL (nothing in the
         product does this; a restore could) and the worker never beats again. As on
         main, `evaluate` gives no reason for a NULL mark once a beat has been read, so
         no grace ever ends and the stop pages nobody.
