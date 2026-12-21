@@ -2004,5 +2004,333 @@ describe('StaleTasks — proactive F1–F4 hardening (settled-read gating, faile
       expect(posts).toBe(0)
     }
   })
+
+  it('[R2-F2] persists 409 stale refusal and 200 OK confirmation across issue 941 route unmount/remount inside SeatMemoryScope, survives 500 re-read, and clears on healthy unmount or seat switch', async () => {
+    const SEAT_B: Seat = { handle: 'ops-lead', display_name: 'Ops Lead' }
+    const post1 = deferred<Response>()
+    let taskOpen = true
+    let failReads = false
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      if (init?.method === 'POST') return post1.promise
+      if (String(input) === '/api/console/stale') {
+        if (failReads) return Promise.resolve(json({ detail: 'stale store unavailable' }, 500))
+        return Promise.resolve(json({ tasks: taskOpen ? [MIXED_TASKS[0]] : [] }))
+      }
+      throw new Error(`unexpected ${String(input)}`)
+    })
+
+    function ScopedHost({ mounted, seat = SEAT }: { mounted: boolean; seat?: Seat }) {
+      const store = useSeatMemory(seat.handle)
+      return (
+        <Drafts.Provider value={store}>
+          <main className="console">
+            {mounted ? <StaleTasks seat={seat} /> : <p>away</p>}
+          </main>
+        </Drafts.Provider>
+      )
+    }
+
+    // Part A: 409 settling while unmounted hydrates on remount when TASK_1 is gone
+    const viewA = render(<SeatMemoryScope><ScopedHost mounted /></SeatMemoryScope>)
+    expandDetails(viewA.container)
+    const inputA = await screen.findByRole('textbox', { name: new RegExp(TASK_1) })
+    fireEvent.change(inputA, { target: { value: 'Resolving across unmount.' } })
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(TASK_1) }))
+    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/i })).getByRole('button', { name: /Confirm:/i }))
+
+    viewA.rerender(<SeatMemoryScope><ScopedHost mounted={false} /></SeatMemoryScope>)
+    taskOpen = false
+    await act(async () => {
+      post1.resolve(json({ detail: 'task already closed by ops-backup' }, 409))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    viewA.rerender(<SeatMemoryScope><ScopedHost mounted /></SeatMemoryScope>)
+    expandDetails(viewA.container)
+    expect(await screen.findByText(/No open stale tasks across the campus\./i)).toBeTruthy()
+    expect(screen.getByText(/task already closed by ops-backup/i)).toBeTruthy()
+
+    // Healthy settled unmount clears presented banner
+    viewA.rerender(<SeatMemoryScope><ScopedHost mounted={false} /></SeatMemoryScope>)
+    viewA.rerender(<SeatMemoryScope><ScopedHost mounted /></SeatMemoryScope>)
+    expandDetails(viewA.container)
+    await screen.findByText(/No open stale tasks across the campus\./i)
+    expect(screen.queryByText(/task already closed by ops-backup/i)).toBeNull()
+    viewA.unmount()
+
+    // Part B: 200 OK settling while unmounted survives failed 500 follow-up read and clears on seat switch
+    vi.restoreAllMocks()
+    const post2 = deferred<Response>()
+    taskOpen = true
+    failReads = false
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      if (init?.method === 'POST') return post2.promise
+      if (String(input) === '/api/console/stale') {
+        if (failReads) return Promise.resolve(json({ detail: 'stale store unavailable' }, 500))
+        return Promise.resolve(json({ tasks: [MIXED_TASKS[0]] }))
+      }
+      throw new Error(`unexpected ${String(input)}`)
+    })
+
+    const viewB = render(<SeatMemoryScope><ScopedHost mounted /></SeatMemoryScope>)
+    expandDetails(viewB.container)
+    const inputB = await screen.findByRole('textbox', { name: new RegExp(TASK_1) })
+    fireEvent.change(inputB, { target: { value: 'Resolving before 500 follow-up.' } })
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(TASK_1) }))
+    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/i })).getByRole('button', { name: /Confirm:/i }))
+
+    viewB.rerender(<SeatMemoryScope><ScopedHost mounted={false} /></SeatMemoryScope>)
+    failReads = true
+    await act(async () => {
+      post2.resolve(json({ resolved: true, task_id: TASK_1 }, 200))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    viewB.rerender(<SeatMemoryScope><ScopedHost mounted /></SeatMemoryScope>)
+    expandDetails(viewB.container)
+    expect(await screen.findByText(/stale store unavailable/i)).toBeTruthy()
+    expect(screen.getByText(`Stale clock ${TASK_1} resolved.`)).toBeTruthy()
+
+    // Unmount during 500 read preserves banner on remount
+    viewB.rerender(<SeatMemoryScope><ScopedHost mounted={false} /></SeatMemoryScope>)
+    viewB.rerender(<SeatMemoryScope><ScopedHost mounted /></SeatMemoryScope>)
+    expandDetails(viewB.container)
+    expect(await screen.findByText(`Stale clock ${TASK_1} resolved.`)).toBeTruthy()
+
+    // Seat switch clears banner immediately
+    failReads = false
+    viewB.rerender(<SeatMemoryScope><ScopedHost mounted seat={SEAT_B} /></SeatMemoryScope>)
+    expect(viewB.container.textContent).not.toContain(`Stale clock ${TASK_1} resolved.`)
+  })
+
+  it('[R2-F3] visibilitychange (hidden) and pagehide during in-flight pointer-committed POST leak 0 listeners and allow immediate bare assistive click', async () => {
+    const writes: Array<ReturnType<typeof deferred<Response>>> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      if (init?.method === 'POST') {
+        const d = deferred<Response>()
+        writes.push(d)
+        return d.promise
+      }
+      if (String(input) === '/api/console/stale') return Promise.resolve(json({ tasks: [MIXED_TASKS[0]] }))
+      throw new Error(`unexpected ${String(input)}`)
+    })
+
+    const activeWin = new Set<string>()
+    const origAdd = window.addEventListener.bind(window)
+    const origRem = window.removeEventListener.bind(window)
+    const ids = new WeakMap<object, number>()
+    let seq = 1
+    const tag = (type: string, fn: unknown, opts: unknown) => {
+      const cap = typeof opts === 'boolean' ? opts : Boolean((opts as AddEventListenerOptions)?.capture)
+      let id = 0
+      if (fn && (typeof fn === 'object' || typeof fn === 'function')) {
+        id = ids.get(fn as object) || 0
+        if (!id) { id = seq++; ids.set(fn as object, id) }
+      }
+      return `${type}:${id}:${cap}`
+    }
+    vi.spyOn(window, 'addEventListener').mockImplementation((t, fn, opts) => {
+      if (t === 'pointerup' || t === 'pointercancel') activeWin.add(tag(t, fn, opts))
+      return origAdd(t, fn, opts)
+    })
+    vi.spyOn(window, 'removeEventListener').mockImplementation((t, fn, opts) => {
+      if (t === 'pointerup' || t === 'pointercancel') activeWin.delete(tag(t, fn, opts))
+      return origRem(t, fn, opts)
+    })
+
+    const { container } = render(
+      <MemoryHost>
+        <main className="console">
+          <StaleTasks seat={SEAT} />
+        </main>
+      </MemoryHost>,
+    )
+    expandDetails(container)
+    const input = await screen.findByRole('textbox', { name: new RegExp(TASK_1) })
+    const holdBtn = screen.getByRole('button', { name: new RegExp(TASK_1) }) as HTMLButtonElement
+    fireEvent.change(input, { target: { value: 'Checking R2-F3 teardown.' } })
+
+    vi.useFakeTimers({ now: 1_700_000_900_000 })
+    for (const [idx, mode] of (['visibilitychange', 'pagehide'] as const).entries()) {
+      dispatchPointer(holdBtn, 'pointerdown', { button: 0, pointerId: 50 + idx, isPrimary: true })
+      await act(async () => {
+        vi.advanceTimersByTime(HOLD_MS)
+        await Promise.resolve()
+      })
+      expect(activeWin.size).toBe(2)
+
+      if (mode === 'visibilitychange') {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+        act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => false })
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+      } else {
+        act(() => { window.dispatchEvent(new Event('pagehide')) })
+      }
+      expect(activeWin.size).toBe(0)
+
+      await act(async () => {
+        vi.advanceTimersByTime(600)
+        writes[idx].resolve(json({ detail: 'refused by server' }, 422))
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(holdBtn.disabled).toBe(false)
+      expect(activeWin.size).toBe(0)
+
+      fireEvent.click(holdBtn)
+      const group = screen.getByRole('group', { name: /Confirm:/i })
+      expect(group).toBeTruthy()
+      fireEvent.keyDown(group, { key: 'Escape' })
+      expect(screen.queryByRole('group', { name: /Confirm:/i })).toBeNull()
+    }
+  })
+
+  it('[R2-F4] mid-hold abort (scroll, resize, visualViewport, popstate, contextmenu, blur) suppresses trailing click when pointer releases >450ms later, while fresh tap opens confirmstep', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      if (String(input) === '/api/console/stale') return Promise.resolve(json({ tasks: [MIXED_TASKS[0]] }))
+      throw new Error(`unexpected ${String(input)}`)
+    })
+
+    const vvTarget = new EventTarget()
+    const origVv = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+    Object.defineProperty(window, 'visualViewport', { configurable: true, value: vvTarget })
+
+    try {
+      const { container } = render(
+        <MemoryHost>
+          <main className="console">
+            <StaleTasks seat={SEAT} />
+          </main>
+        </MemoryHost>,
+      )
+      expandDetails(container)
+      const input = await screen.findByRole('textbox', { name: new RegExp(TASK_1) })
+      const holdBtn = screen.getByRole('button', { name: new RegExp(TASK_1) })
+      fireEvent.change(input, { target: { value: 'Checking R2-F4 mid-hold abort release.' } })
+
+      vi.useFakeTimers({ now: 1_700_001_000_000 })
+      const aborts: Array<[string, () => void]> = [
+        ['scroll', () => { window.dispatchEvent(new Event('scroll')) }],
+        ['resize', () => { window.dispatchEvent(new Event('resize')) }],
+        ['visualViewport.resize', () => { vvTarget.dispatchEvent(new Event('resize')) }],
+        ['visualViewport.scroll', () => { vvTarget.dispatchEvent(new Event('scroll')) }],
+        ['popstate', () => { window.dispatchEvent(new Event('popstate')) }],
+        ['contextmenu', () => { fireEvent.contextMenu(holdBtn) }],
+        ['blur', () => { fireEvent.blur(holdBtn) }],
+      ]
+
+      for (const [idx, [label, trigger]] of aborts.entries()) {
+        const pid = 80 + idx
+        dispatchPointer(holdBtn, 'pointerdown', { button: 0, pointerId: pid, isPrimary: true })
+        act(() => { vi.advanceTimersByTime(200) })
+        act(() => { trigger() })
+        expect(holdBtn.className, `${label} must cancel hold`).not.toContain('holding')
+
+        act(() => { vi.advanceTimersByTime(650) })
+        dispatchPointer(holdBtn, 'pointerup', { button: 0, pointerId: pid, isPrimary: true })
+        fireEvent.click(holdBtn)
+        expect(screen.queryByRole('group', { name: /Confirm:/i }), `${label} trailing click`).toBeNull()
+
+        dispatchPointer(holdBtn, 'pointerdown', { button: 0, pointerId: pid + 100, isPrimary: true })
+        act(() => { vi.advanceTimersByTime(40) })
+        dispatchPointer(holdBtn, 'pointerup', { button: 0, pointerId: pid + 100, isPrimary: true })
+        fireEvent.click(holdBtn)
+        const group = screen.getByRole('group', { name: /Confirm:/i })
+        expect(group, `${label} fresh tap`).toBeTruthy()
+        fireEvent.keyDown(group, { key: 'Escape' })
+      }
+    } finally {
+      if (origVv) Object.defineProperty(window, 'visualViewport', origVv)
+      else delete (window as unknown as Record<string, unknown>).visualViewport
+    }
+  })
+
+  it('[R2-F5] withholds stale pre-collapse controls/readouts on StaleTasks and ConsoleHealth when collapsed <details> re-expands while fresh GET is in flight', async () => {
+    let staleReads = 0
+    let healthReads = 0
+    const secondStale = deferred<Response>()
+    const secondHealth = deferred<Response>()
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = String(input)
+      if (url === '/api/console/stale') {
+        staleReads += 1
+        if (staleReads === 1) return Promise.resolve(json({ tasks: [MIXED_TASKS[0]] }))
+        return secondStale.promise
+      }
+      if (url === '/api/console/health') {
+        healthReads += 1
+        if (healthReads === 1) return Promise.resolve(json(HEALTH_OK))
+        return secondHealth.promise
+      }
+      throw new Error(`unexpected ${url}`)
+    })
+
+    // 1. StaleTasks collapse/re-expand
+    const staleView = render(
+      <MemoryHost>
+        <main className="console">
+          <StaleTasks seat={SEAT} />
+        </main>
+      </MemoryHost>,
+    )
+    const staleDetails = expandDetails(staleView.container)
+    await screen.findByRole('button', { name: new RegExp(TASK_1) })
+    expect(staleReads).toBe(1)
+
+    staleDetails.open = false
+    fireEvent(staleDetails, new Event('toggle'))
+    staleDetails.open = true
+    fireEvent(staleDetails, new Event('toggle'))
+    await waitFor(() => expect(staleReads).toBe(2))
+
+    expect(screen.queryByRole('button', { name: new RegExp(TASK_1) })).toBeNull()
+    expect(screen.queryByText(/No open stale tasks across the campus\./i)).toBeNull()
+
+    await act(async () => {
+      secondStale.resolve(json({ tasks: [] }))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(await screen.findByText(/No open stale tasks across the campus\./i)).toBeTruthy()
+    staleView.unmount()
+
+    // 2. ConsoleHealth collapse/re-expand
+    const healthView = render(
+      <main className="console">
+        <ConsoleHealth seat={SEAT} />
+      </main>,
+    )
+    const healthDetails = expandDetails(healthView.container)
+    await screen.findByText('reachable')
+    expect(healthReads).toBe(1)
+
+    healthDetails.open = false
+    fireEvent(healthDetails, new Event('toggle'))
+    healthDetails.open = true
+    fireEvent(healthDetails, new Event('toggle'))
+    await waitFor(() => expect(healthReads).toBe(2))
+
+    expect(screen.queryByText('reachable')).toBeNull()
+    await act(async () => {
+      secondHealth.resolve(json({
+        ...HEALTH_OK,
+        db_reachable: false,
+        last_beat_at: null,
+        last_beat_age_seconds: null,
+        provider_breaker_open: null,
+        spend_ceiling_reached: null,
+        spend_this_month_usd: null,
+      }))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(await screen.findByText('not reachable')).toBeTruthy()
+  })
 })
 

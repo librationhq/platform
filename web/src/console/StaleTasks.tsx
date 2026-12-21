@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 
 import { hasVisibleCharacter } from './reason'
 import {
-  authEpochOf, tagAuthError, useAct, useActed, useConsoleRead, useDraft,
+  authEpochOf, Drafts, tagAuthError, useAct, useActed, useConsoleRead, useDraft,
   useInFlight, useRefusal,
 } from './session'
 import { hasGenuinelyVisibleGlyph, visibleOrFallback } from './visibleText'
@@ -35,11 +35,70 @@ type StaleListing = { tasks: StaleTaskRow[] }
 
 type StaleState =
   | { kind: 'idle'; seat: string | null }
-  | { kind: 'ready'; seat: string | null; acted: number; localFiltered?: boolean; data: StaleListing }
-  | { kind: 'failed'; seat: string | null; message: string }
+  | { kind: 'ready'; seat: string | null; openEpoch: number; acted: number; localFiltered?: boolean; data: StaleListing }
+  | { kind: 'failed'; seat: string | null; openEpoch: number; message: string }
 
 type StatusNotice = { seat: string | null; text: string }
-type PanelRefusal = { seat: string | null; taskId: string; message: string }
+type StoredBanner =
+  | { kind: 'acted'; seat: string | null; text: string }
+  | { kind: 'refusal'; seat: string | null; taskId: string; message: string }
+
+const STALE_BANNER_KEY = 'stale:banner'
+
+type BannerStore = {
+  refusal: (key: string) => string | null | undefined
+  setRefusal: (key: string, value: string | null, epoch?: number) => void
+  subscribe: (fn: () => void) => () => void
+  clear?: () => void
+}
+
+function makeLocalBannerStore(): BannerStore & { clear: () => void } {
+  const map = new Map<string, string>()
+  const subs = new Set<() => void>()
+  const notify = () => { for (const fn of subs) fn() }
+  return {
+    refusal: (k) => map.get(k),
+    setRefusal: (k, v) => {
+      if (v === null) map.delete(k)
+      else map.set(k, v)
+      notify()
+    },
+    subscribe: (fn) => {
+      subs.add(fn)
+      return () => { subs.delete(fn) }
+    },
+    clear: () => {
+      map.clear()
+      notify()
+    },
+  }
+}
+
+function parseStoredBanner(raw: string | null | undefined): StoredBanner | null {
+  if (!raw) return null
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return null
+    const o = parsed as Record<string, unknown>
+    const seat = typeof o.seat === 'string' ? o.seat : o.seat === null ? null : undefined
+    if (seat === undefined) return null
+    if (o.kind === 'acted' && typeof o.text === 'string' && o.text.length > 0) {
+      return { kind: 'acted', seat, text: o.text }
+    }
+    if (
+      o.kind === 'refusal'
+      && typeof o.taskId === 'string'
+      && o.taskId.length > 0
+      && typeof o.message === 'string'
+      && o.message.length > 0
+    ) {
+      return { kind: 'refusal', seat, taskId: o.taskId, message: o.message }
+    }
+  } catch {
+    // Ignore malformed banner payload.
+  }
+  return null
+}
 
 type MutationToken = { seat: string | null; gen: number }
 
@@ -217,6 +276,7 @@ function HoldToSign({
   const holdSource = useRef<'pointer' | 'key' | null>(null)
   const activePointerIdRef = useRef<number | null>(null)
   const committedPointerIdRef = useRef<number | null>(null)
+  const abortedPointerIdRef = useRef<number | null>(null)
   const keyHoldActiveRef = useRef(false)
   const keyHoldCommittedRef = useRef(false)
   const suppressClickUntil = useRef<number>(0)
@@ -249,6 +309,7 @@ function HoldToSign({
     if (
       activePointerIdRef.current === null
       && committedPointerIdRef.current === null
+      && abortedPointerIdRef.current === null
       && !keyHoldActiveRef.current
       && !keyHoldCommittedRef.current
     ) {
@@ -264,44 +325,61 @@ function HoldToSign({
     setHolding(false)
   }, [detachHoldCancelListeners])
 
-  const cancelHold = useCallback(() => {
+  const cancelHold = useCallback((watchRelease = false) => {
     const wasPointerHold = holdSource.current === 'pointer' && timer.current !== null
+    const pid = activePointerIdRef.current
     stop()
     activePointerIdRef.current = null
     keyHoldActiveRef.current = false
-    maybeDetachWindowListeners()
     if (wasPointerHold) {
       suppressClickUntil.current = Date.now() + SUPPRESS_CLICK_MS
+      if (watchRelease) {
+        abortedPointerIdRef.current = pid !== null ? pid : 0
+      }
     }
+    maybeDetachWindowListeners()
   }, [stop, maybeDetachWindowListeners])
 
   const attachHoldCancelListeners = useCallback(() => {
     detachHoldCancelListeners()
-    const onHoldNavCancel = () => {
+    const onHoldHide = () => {
       activePointerIdRef.current = null
+      committedPointerIdRef.current = null
+      abortedPointerIdRef.current = null
       keyHoldActiveRef.current = false
+      keyHoldCommittedRef.current = false
+      suppressClickUntil.current = 0
       stop()
-      maybeDetachWindowListeners()
+      detachWindowListeners()
     }
     const onHoldVisibility = () => {
-      if (document.hidden || document.visibilityState === 'hidden') onHoldNavCancel()
+      if (document.hidden || document.visibilityState === 'hidden') onHoldHide()
     }
     const onHoldViewportCancel = () => {
-      cancelHold()
+      cancelHold(true)
     }
     document.addEventListener('visibilitychange', onHoldVisibility)
-    window.addEventListener('pagehide', onHoldNavCancel)
-    window.addEventListener('popstate', onHoldNavCancel)
+    window.addEventListener('pagehide', onHoldHide)
+    window.addEventListener('popstate', onHoldViewportCancel)
     window.addEventListener('scroll', onHoldViewportCancel, true)
     window.addEventListener('resize', onHoldViewportCancel)
+    const vv = window.visualViewport
+    if (vv) {
+      vv.addEventListener('resize', onHoldViewportCancel)
+      vv.addEventListener('scroll', onHoldViewportCancel)
+    }
     holdCancelCleanupRef.current = () => {
       document.removeEventListener('visibilitychange', onHoldVisibility)
-      window.removeEventListener('pagehide', onHoldNavCancel)
-      window.removeEventListener('popstate', onHoldNavCancel)
+      window.removeEventListener('pagehide', onHoldHide)
+      window.removeEventListener('popstate', onHoldViewportCancel)
       window.removeEventListener('scroll', onHoldViewportCancel, true)
       window.removeEventListener('resize', onHoldViewportCancel)
+      if (vv) {
+        vv.removeEventListener('resize', onHoldViewportCancel)
+        vv.removeEventListener('scroll', onHoldViewportCancel)
+      }
     }
-  }, [detachHoldCancelListeners, stop, maybeDetachWindowListeners, cancelHold])
+  }, [detachHoldCancelListeners, stop, detachWindowListeners, cancelHold])
 
   const handleCommittedRelease = useCallback((releasedOnControl: boolean) => {
     committedPointerIdRef.current = null
@@ -355,18 +433,35 @@ function HoldToSign({
           && control.current !== null
           && !control.current.contains(ev.target)
         handleCommittedRelease(!releasedOutside)
+        return
+      }
+      if (abortedPointerIdRef.current !== null) {
+        if (pid !== abortedPointerIdRef.current) return
+        abortedPointerIdRef.current = null
+        maybeDetachWindowListeners()
+        const releasedOutside = ev.target instanceof Node
+          && control.current !== null
+          && !control.current.contains(ev.target)
+        suppressClickUntil.current = releasedOutside ? 0 : Date.now() + SUPPRESS_CLICK_MS
       }
     }
     const onWinPointerCancel = (ev: PointerEvent) => {
       const pid = pointerIdOf(ev)
       if (activePointerIdRef.current !== null) {
         if (pid !== activePointerIdRef.current) return
-        cancelHold()
+        cancelHold(false)
         return
       }
       if (committedPointerIdRef.current !== null) {
         if (pid !== committedPointerIdRef.current) return
         committedPointerIdRef.current = null
+        maybeDetachWindowListeners()
+        suppressClickUntil.current = 0
+        return
+      }
+      if (abortedPointerIdRef.current !== null) {
+        if (pid !== abortedPointerIdRef.current) return
+        abortedPointerIdRef.current = null
         maybeDetachWindowListeners()
         suppressClickUntil.current = 0
       }
@@ -380,34 +475,44 @@ function HoldToSign({
       if (!releasedOutside) ev.preventDefault()
       handleKeySpaceRelease(!releasedOutside)
     }
-    const onOffWindow = (ev?: Event) => {
-      if (ev && ev.type === 'blur' && ev.target !== ev.currentTarget) return
+    const onHideWindow = () => {
+      activePointerIdRef.current = null
+      committedPointerIdRef.current = null
+      abortedPointerIdRef.current = null
       keyHoldActiveRef.current = false
       keyHoldCommittedRef.current = false
-      if (activePointerIdRef.current !== null) {
-        cancelHold()
-      }
-      committedPointerIdRef.current = null
       suppressClickUntil.current = 0
+      stop()
       detachWindowListeners()
     }
+    const onWinBlurOrPopState = (ev?: Event) => {
+      if (ev && ev.type === 'blur' && ev.target !== ev.currentTarget) return
+      if (activePointerIdRef.current !== null) {
+        cancelHold(true)
+        return
+      }
+      if (abortedPointerIdRef.current !== null && ev && ev.type === 'blur') {
+        return
+      }
+      onHideWindow()
+    }
     const onVisibilityChange = () => {
-      if (document.hidden || document.visibilityState === 'hidden') onOffWindow()
+      if (document.hidden || document.visibilityState === 'hidden') onHideWindow()
     }
     window.addEventListener('pointerup', onWinPointerUp, true)
     window.addEventListener('pointercancel', onWinPointerCancel, true)
     window.addEventListener('keyup', onWinKeyUp, true)
-    window.addEventListener('blur', onOffWindow)
-    window.addEventListener('pagehide', onOffWindow)
-    window.addEventListener('popstate', onOffWindow)
+    window.addEventListener('blur', onWinBlurOrPopState)
+    window.addEventListener('pagehide', onHideWindow)
+    window.addEventListener('popstate', onWinBlurOrPopState)
     document.addEventListener('visibilitychange', onVisibilityChange)
     windowCleanupRef.current = () => {
       window.removeEventListener('pointerup', onWinPointerUp, true)
       window.removeEventListener('pointercancel', onWinPointerCancel, true)
       window.removeEventListener('keyup', onWinKeyUp, true)
-      window.removeEventListener('blur', onOffWindow)
-      window.removeEventListener('pagehide', onOffWindow)
-      window.removeEventListener('popstate', onOffWindow)
+      window.removeEventListener('blur', onWinBlurOrPopState)
+      window.removeEventListener('pagehide', onHideWindow)
+      window.removeEventListener('popstate', onWinBlurOrPopState)
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
   }, [detachWindowListeners, maybeDetachWindowListeners, stop, cancelHold, handleCommittedRelease, handleKeySpaceRelease])
@@ -416,6 +521,7 @@ function HoldToSign({
     detachWindowListeners()
     activePointerIdRef.current = null
     committedPointerIdRef.current = null
+    abortedPointerIdRef.current = null
     keyHoldActiveRef.current = false
     keyHoldCommittedRef.current = false
     suppressClickUntil.current = 0
@@ -463,7 +569,7 @@ function HoldToSign({
     control.current?.focus()
   }, [ready, confirming, busy])
 
-  function close(dismissed: boolean) {
+  const close = useCallback((dismissed: boolean) => {
     confirmingRef.current = false
     setConfirming(false)
     if (dismissed) {
@@ -476,7 +582,29 @@ function HoldToSign({
     } else {
       returnFocus.current = false
     }
-  }
+  }, [])
+
+  useEffect(() => {
+    if (!confirming) return
+    const dismissOnLeave = () => {
+      if (confirmingRef.current && !inFlight.current && !sendingRef.current) {
+        close(false)
+      }
+    }
+    const onVisibility = () => {
+      if (document.hidden || document.visibilityState === 'hidden') {
+        dismissOnLeave()
+      }
+    }
+    window.addEventListener('popstate', dismissOnLeave)
+    window.addEventListener('pagehide', dismissOnLeave)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.removeEventListener('popstate', dismissOnLeave)
+      window.removeEventListener('pagehide', dismissOnLeave)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [confirming, close])
 
   async function send(fromConfirm: boolean): Promise<boolean> {
     if (inFlight.current || sendingRef.current) return false
@@ -516,7 +644,13 @@ function HoldToSign({
     const pid = activePointerIdRef.current
     activePointerIdRef.current = null
     stop()
-    if (!readyRef.current || inFlight.current || sendingRef.current) {
+    if (
+      !readyRef.current
+      || inFlight.current
+      || sendingRef.current
+      || document.hidden
+      || document.visibilityState === 'hidden'
+    ) {
       maybeDetachWindowListeners()
       return
     }
@@ -531,7 +665,14 @@ function HoldToSign({
   }
 
   function start(source: 'pointer' | 'key') {
-    if (!readyRef.current || inFlight.current || sendingRef.current || timer.current !== null) {
+    if (
+      !readyRef.current
+      || inFlight.current
+      || sendingRef.current
+      || timer.current !== null
+      || document.hidden
+      || document.visibilityState === 'hidden'
+    ) {
       return
     }
     holdSource.current = source
@@ -568,11 +709,20 @@ function HoldToSign({
           if (isSecondaryPointer(ev)) return
           if (timer.current !== null || activePointerIdRef.current !== null) return
           committedPointerIdRef.current = null
+          abortedPointerIdRef.current = null
           keyHoldActiveRef.current = false
           keyHoldCommittedRef.current = false
           suppressClickUntil.current = 0
           detachWindowListeners()
-          if (!readyRef.current || inFlight.current || sendingRef.current) return
+          if (
+            !readyRef.current
+            || inFlight.current
+            || sendingRef.current
+            || document.hidden
+            || document.visibilityState === 'hidden'
+          ) {
+            return
+          }
           activePointerIdRef.current = pointerIdOf(ev)
           attachWindowListeners()
           start('pointer')
@@ -589,18 +739,32 @@ function HoldToSign({
           if (committedPointerIdRef.current !== null) {
             if (pid !== committedPointerIdRef.current) return
             handleCommittedRelease(true)
+            return
+          }
+          if (abortedPointerIdRef.current !== null) {
+            if (pid !== abortedPointerIdRef.current) return
+            abortedPointerIdRef.current = null
+            maybeDetachWindowListeners()
+            suppressClickUntil.current = Date.now() + SUPPRESS_CLICK_MS
           }
         }}
         onPointerLeave={(ev) => {
           const pid = pointerIdOf(ev)
           if (activePointerIdRef.current !== null) {
             if (pid !== activePointerIdRef.current) return
-            cancelHold()
+            cancelHold(false)
             return
           }
           if (committedPointerIdRef.current !== null) {
             if (pid !== committedPointerIdRef.current) return
             committedPointerIdRef.current = null
+            maybeDetachWindowListeners()
+            suppressClickUntil.current = 0
+            return
+          }
+          if (abortedPointerIdRef.current !== null) {
+            if (pid !== abortedPointerIdRef.current) return
+            abortedPointerIdRef.current = null
             maybeDetachWindowListeners()
             suppressClickUntil.current = 0
           }
@@ -609,7 +773,7 @@ function HoldToSign({
           const pid = pointerIdOf(ev)
           if (activePointerIdRef.current !== null) {
             if (pid !== activePointerIdRef.current) return
-            cancelHold()
+            cancelHold(false)
             return
           }
           if (committedPointerIdRef.current !== null) {
@@ -617,11 +781,18 @@ function HoldToSign({
             committedPointerIdRef.current = null
             maybeDetachWindowListeners()
             suppressClickUntil.current = 0
+            return
+          }
+          if (abortedPointerIdRef.current !== null) {
+            if (pid !== abortedPointerIdRef.current) return
+            abortedPointerIdRef.current = null
+            maybeDetachWindowListeners()
+            suppressClickUntil.current = 0
           }
         }}
         onContextMenu={() => {
           if (activePointerIdRef.current !== null) {
-            cancelHold()
+            cancelHold(true)
             return
           }
           if (committedPointerIdRef.current !== null) {
@@ -630,7 +801,7 @@ function HoldToSign({
             suppressClickUntil.current = 0
             return
           }
-          cancelHold()
+          cancelHold(true)
         }}
         onClick={(ev) => {
           if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return
@@ -646,6 +817,10 @@ function HoldToSign({
             maybeDetachWindowListeners()
             suppressClickUntil.current = 0
             return
+          }
+          if (abortedPointerIdRef.current !== null) {
+            abortedPointerIdRef.current = null
+            maybeDetachWindowListeners()
           }
           if (suppressClickUntil.current > 0) {
             const suppressed = Date.now() <= suppressClickUntil.current
@@ -663,10 +838,18 @@ function HoldToSign({
           if (ev.key === ' ' && noMod) {
             ev.preventDefault()
             if (!ev.repeat) {
-              if (!readyRef.current || inFlight.current || sendingRef.current || timer.current !== null) {
+              if (
+                !readyRef.current
+                || inFlight.current
+                || sendingRef.current
+                || timer.current !== null
+                || document.hidden
+                || document.visibilityState === 'hidden'
+              ) {
                 return
               }
               committedPointerIdRef.current = null
+              abortedPointerIdRef.current = null
               suppressClickUntil.current = 0
               keyHoldActiveRef.current = true
               keyHoldCommittedRef.current = false
@@ -694,7 +877,7 @@ function HoldToSign({
             keyHoldCommittedRef.current = false
           }
           if (timer.current !== null) {
-            cancelHold()
+            cancelHold(true)
           }
         }}
       >
@@ -773,8 +956,8 @@ function ResolveStaleAct({
   onMutationStart: () => MutationToken
   onMutationEnd: (token: MutationToken) => void
   onResolved: (token: MutationToken, taskId: string, message: string) => void
-  onForbidden: (token: MutationToken, taskId: string, message: string) => void
-  onStaleConflict: (token: MutationToken, taskId: string, message: string) => void
+  onForbidden: (token: MutationToken, taskId: string, message: string, epoch?: number) => void
+  onStaleConflict: (token: MutationToken, taskId: string, message: string, epoch?: number) => void
 }) {
   const route = `/api/console/stale/${encodeURIComponent(taskId)}/resolve`
   const [reason, setReason] = useDraft(`stale:resolve:${taskId}`)
@@ -809,11 +992,12 @@ function ResolveStaleAct({
     } catch (err) {
       const raw = err instanceof Error ? err.message : ''
       const msg = visibleOrFallback(raw, 'the stale task resolution was refused')
-      setRefused(msg, authEpochOf(err))
+      const epoch = authEpochOf(err)
+      setRefused(msg, epoch)
       if (status === 403) {
-        onForbidden(token, taskId, msg)
+        onForbidden(token, taskId, msg, epoch)
       } else if (status === 409 || status === 404) {
-        onStaleConflict(token, taskId, msg)
+        onStaleConflict(token, taskId, msg, epoch)
       }
       return false
     } finally {
@@ -920,8 +1104,8 @@ function ResolvableStaleRow({
   onMutationStart: () => MutationToken
   onMutationEnd: (token: MutationToken) => void
   onResolved: (token: MutationToken, taskId: string, message: string) => void
-  onForbidden: (token: MutationToken, taskId: string, message: string) => void
-  onStaleConflict: (token: MutationToken, taskId: string, message: string) => void
+  onForbidden: (token: MutationToken, taskId: string, message: string, epoch?: number) => void
+  onStaleConflict: (token: MutationToken, taskId: string, message: string, epoch?: number) => void
 }) {
   const ids = staleRowIds(taskId)
   const nameIds = `${ids.who} ${ids.id}`
@@ -968,18 +1152,28 @@ function ResolvableStaleRow({
 
 export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
   const read = useConsoleRead()
+  const outerDrafts = useContext(Drafts)
+  const [fallbackDrafts] = useState(makeLocalBannerStore)
+  const bannerStore: BannerStore = outerDrafts || fallbackDrafts
+  const bannerStoreRef = useRef(bannerStore)
+  bannerStoreRef.current = bannerStore
+  const [, setBannerTick] = useState(0)
   const seatKey = seat ? seat.handle : null
   const [acted, markActed] = useActed('stale-tasks')
   const [open, setOpen] = useState(false)
+  const [openEpoch, setOpenEpoch] = useState(0)
   const [state, setState] = useState<StaleState>({ kind: 'idle', seat: seatKey })
   const [loading, setLoading] = useState(false)
   const [reReadPending, setReReadPending] = useState(false)
   const [refreshSeq, setRefreshSeq] = useState(0)
-  const [statusNotice, setStatusNotice] = useState<StatusNotice | null>(null)
-  const [panelRefusal, setPanelRefusal] = useState<PanelRefusal | null>(null)
+  const [refreshNotice, setRefreshNotice] = useState<StatusNotice | null>(null)
   const [activeMutations, setActiveMutations] = useState(0)
   const reqSeq = useRef(0)
   const unmounted = useRef(false)
+  const openRef = useRef(open)
+  openRef.current = open
+  const openEpochRef = useRef(openEpoch)
+  openEpochRef.current = openEpoch
   const prevSeatRef = useRef<string | null>(seatKey)
   const activeSeatRef = useRef<string | null>(seatKey)
   activeSeatRef.current = seatKey
@@ -991,17 +1185,26 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
   const pendingReReadRef = useRef(false)
   const pendingConflictRefreshRef = useRef(false)
   const pendingForbiddenClearRef = useRef(false)
+  const presentedBannerRef = useRef<string | null>(null)
   const focusTargetRef = useRef<'none' | 'status' | 'refresh' | 'refusal'>('none')
   const statusRef = useRef<HTMLParagraphElement | null>(null)
   const failedRef = useRef<HTMLParagraphElement | null>(null)
   const panelRefusalRef = useRef<HTMLParagraphElement | null>(null)
   const refreshBtnRef = useRef<HTMLButtonElement | null>(null)
 
+  useEffect(() => bannerStore.subscribe(() => setBannerTick((n) => n + 1)), [bannerStore])
+
   useEffect(() => {
     unmounted.current = false
     return () => {
       unmounted.current = true
       reqSeq.current += 1
+      if (
+        presentedBannerRef.current !== null
+        && bannerStoreRef.current.refusal(STALE_BANNER_KEY) === presentedBannerRef.current
+      ) {
+        bannerStoreRef.current.setRefusal(STALE_BANNER_KEY, null)
+      }
     }
   }, [])
 
@@ -1015,10 +1218,11 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
       pendingReReadRef.current = false
       pendingConflictRefreshRef.current = false
       pendingForbiddenClearRef.current = false
+      presentedBannerRef.current = null
       focusTargetRef.current = 'none'
+      if (!outerDrafts) fallbackDrafts.clear()
       setActiveMutations(0)
-      setStatusNotice(null)
-      setPanelRefusal(null)
+      setRefreshNotice(null)
       setReReadPending(false)
       setState({ kind: 'idle', seat: seatKey })
       setLoading(false)
@@ -1030,6 +1234,7 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
     }
     const forSeat = seatKey
     const forGen = sessionGenRef.current
+    const forOpenEpoch = openEpoch
     const forActed = acted
     const seq = ++reqSeq.current
     setLoading(true)
@@ -1037,6 +1242,8 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
       .then(async (r) => {
         if (
           unmounted.current
+          || !openRef.current
+          || openEpochRef.current !== forOpenEpoch
           || seq !== reqSeq.current
           || activeSeatRef.current !== forSeat
           || sessionGenRef.current !== forGen
@@ -1054,6 +1261,8 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
         const body: unknown = await r.json().catch(() => null)
         if (
           unmounted.current
+          || !openRef.current
+          || openEpochRef.current !== forOpenEpoch
           || seq !== reqSeq.current
           || activeSeatRef.current !== forSeat
           || sessionGenRef.current !== forGen
@@ -1064,6 +1273,7 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
           setState({
             kind: 'failed',
             seat: forSeat,
+            openEpoch: forOpenEpoch,
             message: 'the stale tasks read answered with an incomplete record',
           })
           setReReadPending(false)
@@ -1071,18 +1281,20 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
           return
         }
         if (focusTargetRef.current === 'refresh') {
-          setStatusNotice({ seat: forSeat, text: 'Stale tasks refreshed.' })
+          setRefreshNotice({ seat: forSeat, text: 'Stale tasks refreshed.' })
         }
         if (localExpectedActedRef.current === forActed) {
           localExpectedActedRef.current = null
         }
-        setState({ kind: 'ready', seat: forSeat, acted: forActed, data: body })
+        setState({ kind: 'ready', seat: forSeat, openEpoch: forOpenEpoch, acted: forActed, data: body })
         setReReadPending(false)
         setLoading(false)
       })
       .catch((err: unknown) => {
         if (
           unmounted.current
+          || !openRef.current
+          || openEpochRef.current !== forOpenEpoch
           || seq !== reqSeq.current
           || activeSeatRef.current !== forSeat
           || sessionGenRef.current !== forGen
@@ -1093,6 +1305,7 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
         setState({
           kind: 'failed',
           seat: forSeat,
+          openEpoch: forOpenEpoch,
           message: visibleOrFallback(raw, 'the stale tasks read failed'),
         })
         setReReadPending(false)
@@ -1101,16 +1314,41 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
     return () => {
       if (reqSeq.current === seq) reqSeq.current += 1
     }
-  }, [open, seatKey, acted, refreshSeq, read])
+  }, [open, openEpoch, seatKey, acted, refreshSeq, read, outerDrafts, fallbackDrafts])
 
   const matchedState: StaleState = state.seat === seatKey
     ? state
     : { kind: 'idle', seat: seatKey }
 
+  const rawBanner = bannerStore.refusal(STALE_BANNER_KEY)
+  const storedBanner = parseStoredBanner(rawBanner)
+  const matchedBanner = storedBanner !== null && storedBanner.seat === seatKey
+    ? storedBanner
+    : null
+
+  const isSettledForActed = matchedState.kind === 'ready'
+    && matchedState.openEpoch === openEpoch
+    && matchedState.acted === acted
+  const isLocalFilteredTransition = matchedState.kind === 'ready'
+    && matchedState.openEpoch === openEpoch
+    && matchedState.localFiltered === true
+    && (reReadPending || activeMutations > 0 || localExpectedActedRef.current === acted)
+  const isFailedForOpen = matchedState.kind === 'failed' && matchedState.openEpoch === openEpoch
+
+  useEffect(() => {
+    if (matchedBanner === null || !rawBanner) {
+      presentedBannerRef.current = null
+      return
+    }
+    if (open && !loading && !reReadPending && isSettledForActed) {
+      presentedBannerRef.current = rawBanner
+    }
+  }, [open, loading, reReadPending, isSettledForActed, matchedBanner, rawBanner])
+
   useEffect(() => {
     const target = focusTargetRef.current
     if (target === 'none' || loading) return
-    if (matchedState.kind !== 'ready' && matchedState.kind !== 'failed') return
+    if (!isSettledForActed && !isFailedForOpen) return
     focusTargetRef.current = 'none'
     const at = document.activeElement
     const canMoveFocus = !at || at === document.body || at === refreshBtnRef.current
@@ -1119,7 +1357,7 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
       if (panelRefusalRef.current) panelRefusalRef.current.focus()
       else if (failedRef.current) failedRef.current.focus()
       else refreshBtnRef.current?.focus()
-    } else if (matchedState.kind === 'failed') {
+    } else if (isFailedForOpen) {
       if (failedRef.current) failedRef.current.focus()
       else refreshBtnRef.current?.focus()
     } else if (statusRef.current && hasGenuinelyVisibleGlyph(statusRef.current.textContent || '')) {
@@ -1127,7 +1365,7 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
     } else {
       refreshBtnRef.current?.focus()
     }
-  }, [matchedState, loading])
+  }, [isSettledForActed, isFailedForOpen, loading])
 
   const handleMutationStart = useCallback((): MutationToken => {
     const token: MutationToken = { seat: activeSeatRef.current, gen: sessionGenRef.current }
@@ -1174,19 +1412,21 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
     if (token.seat !== activeSeatRef.current || token.gen !== sessionGenRef.current) {
       return
     }
+    const payload = JSON.stringify({ kind: 'acted', seat: token.seat, text: message })
+    bannerStoreRef.current.setRefusal(STALE_BANNER_KEY, payload)
     if (unmounted.current) {
       markActed()
       return
     }
     pendingForbiddenClearRef.current = false
-    setPanelRefusal(null)
-    setStatusNotice({ seat: token.seat, text: message })
+    setRefreshNotice(null)
     setReReadPending(true)
     setState((prev) => {
       if (prev.kind !== 'ready' || prev.seat !== token.seat) return prev
       return {
         kind: 'ready',
         seat: prev.seat,
+        openEpoch: prev.openEpoch,
         acted: prev.acted,
         localFiltered: true,
         data: { tasks: prev.data.tasks.filter((row) => row.task_id !== taskId) },
@@ -1196,56 +1436,72 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
     pendingReReadRef.current = true
   }, [markActed])
 
-  const handleForbidden = useCallback((token: MutationToken, taskId: string, message: string) => {
+  const handleForbidden = useCallback((
+    token: MutationToken,
+    taskId: string,
+    message: string,
+    epoch?: number,
+  ) => {
     if (token.seat !== activeSeatRef.current || token.gen !== sessionGenRef.current) {
       return
     }
+    const payload = JSON.stringify({ kind: 'refusal', seat: token.seat, taskId, message })
+    bannerStoreRef.current.setRefusal(STALE_BANNER_KEY, payload, epoch)
     if (unmounted.current) {
       markActed()
       return
     }
-    setPanelRefusal({ seat: token.seat, taskId, message })
+    setRefreshNotice(null)
     setReReadPending(true)
     focusTargetRef.current = 'refusal'
     pendingReReadRef.current = true
     pendingForbiddenClearRef.current = true
   }, [markActed])
 
-  const handleStaleConflict = useCallback((token: MutationToken, taskId: string, message: string) => {
+  const handleStaleConflict = useCallback((
+    token: MutationToken,
+    taskId: string,
+    message: string,
+    epoch?: number,
+  ) => {
     if (token.seat !== activeSeatRef.current || token.gen !== sessionGenRef.current) {
       return
     }
-    if (unmounted.current) return
-    setPanelRefusal({ seat: token.seat, taskId, message })
+    const payload = JSON.stringify({ kind: 'refusal', seat: token.seat, taskId, message })
+    bannerStoreRef.current.setRefusal(STALE_BANNER_KEY, payload, epoch)
+    if (unmounted.current) {
+      markActed()
+      return
+    }
+    setRefreshNotice(null)
     pendingConflictRefreshRef.current = true
-  }, [])
+  }, [markActed])
 
   const handleRowEdit = useCallback((taskId: string) => {
-    setPanelRefusal((prev) => (prev && prev.taskId === taskId ? null : prev))
+    const cur = parseStoredBanner(bannerStoreRef.current.refusal(STALE_BANNER_KEY))
+    if (cur && cur.kind === 'refusal' && cur.taskId === taskId) {
+      bannerStoreRef.current.setRefusal(STALE_BANNER_KEY, null)
+    }
   }, [])
 
   const handleRefresh = useCallback(() => {
     if (activeMutationsRef.current > 0) return
-    setStatusNotice(null)
-    setPanelRefusal(null)
+    setRefreshNotice(null)
+    bannerStoreRef.current.setRefusal(STALE_BANNER_KEY, null)
+    presentedBannerRef.current = null
     focusTargetRef.current = 'refresh'
     setRefreshSeq((n) => n + 1)
   }, [])
 
-  const isSettledForActed = matchedState.kind === 'ready' && matchedState.acted === acted
-  const isLocalFilteredTransition = matchedState.kind === 'ready'
-    && matchedState.localFiltered === true
-    && (reReadPending || activeMutations > 0 || localExpectedActedRef.current === acted)
   const tasks = isSettledForActed || isLocalFilteredTransition ? matchedState.data.tasks : null
-  const shownStatusNotice = statusNotice !== null && statusNotice.seat === seatKey
-    ? statusNotice.text
-    : ''
-  const matchedPanelRefusal = panelRefusal !== null && panelRefusal.seat === seatKey
-    ? panelRefusal
+  const shownStatusNotice = (matchedBanner && matchedBanner.kind === 'acted' ? matchedBanner.text : '')
+    || (refreshNotice !== null && refreshNotice.seat === seatKey ? refreshNotice.text : '')
+  const matchedPanelRefusal = matchedBanner && matchedBanner.kind === 'refusal'
+    ? matchedBanner
     : null
   const showPanelRefusal = matchedPanelRefusal !== null
     && !(tasks !== null && tasks.some((r) => r.task_id === matchedPanelRefusal.taskId))
-    && (matchedState.kind !== 'failed' || !matchedState.message.includes(matchedPanelRefusal.message))
+    && (!isFailedForOpen || !matchedState.message.includes(matchedPanelRefusal.message))
 
   return (
     <section className="holds" aria-label="Campus-wide stale tasks">
@@ -1254,15 +1510,29 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
         open={open}
         onToggle={(ev) => {
           const nextOpen = ev.currentTarget.open
+          if (nextOpen === openRef.current) return
+          openRef.current = nextOpen
+          reqSeq.current += 1
+          setReReadPending(false)
+          pendingForbiddenClearRef.current = false
+          localExpectedActedRef.current = null
+          setState({ kind: 'idle', seat: seatKey })
           if (!nextOpen) {
-            setStatusNotice(null)
-            setPanelRefusal(null)
-            focusTargetRef.current = 'none'
-            if (reReadPending || pendingReReadRef.current) {
-              setReReadPending(false)
-              pendingForbiddenClearRef.current = false
-              setState({ kind: 'idle', seat: seatKey })
+            setRefreshNotice(null)
+            if (
+              presentedBannerRef.current !== null
+              && bannerStoreRef.current.refusal(STALE_BANNER_KEY) === presentedBannerRef.current
+            ) {
+              bannerStoreRef.current.setRefusal(STALE_BANNER_KEY, null)
             }
+            presentedBannerRef.current = null
+            focusTargetRef.current = 'none'
+            setLoading(false)
+          } else {
+            const nextEpoch = openEpochRef.current + 1
+            openEpochRef.current = nextEpoch
+            setOpenEpoch(nextEpoch)
+            setLoading(true)
           }
           setOpen(nextOpen)
         }}
@@ -1290,7 +1560,7 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
                 {matchedPanelRefusal.message}
               </p>
             )}
-            {matchedState.kind === 'failed' && (
+            {isFailedForOpen && (
               <p className="escrefused" role="status" tabIndex={-1} ref={failedRef}>
                 <b>Stale tasks could not be read</b>
                 {` — ${matchedState.message}`}

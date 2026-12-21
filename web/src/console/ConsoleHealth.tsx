@@ -26,8 +26,8 @@ export type ConsoleHealthSnapshot = {
 
 type HealthState =
   | { kind: 'idle'; seat: string | null }
-  | { kind: 'ready'; seat: string | null; data: ConsoleHealthSnapshot }
-  | { kind: 'failed'; seat: string | null; message: string }
+  | { kind: 'ready'; seat: string | null; openEpoch: number; data: ConsoleHealthSnapshot }
+  | { kind: 'failed'; seat: string | null; openEpoch: number; message: string }
 
 type StatusNotice = { seat: string | null; text: string }
 
@@ -112,6 +112,9 @@ export function ConsoleHealth({ seat = null }: { seat?: Seat | null } = {}) {
   const read = useConsoleRead()
   const seatKey = seat ? seat.handle : null
   const [open, setOpen] = useState(false)
+  const openRef = useRef(open)
+  openRef.current = open
+  const [openEpoch, setOpenEpoch] = useState(0)
   const [state, setState] = useState<HealthState>({ kind: 'idle', seat: seatKey })
   const [loading, setLoading] = useState(false)
   const [refreshSeq, setRefreshSeq] = useState(0)
@@ -149,6 +152,7 @@ export function ConsoleHealth({ seat = null }: { seat?: Seat | null } = {}) {
       return
     }
     const forSeat = seatKey
+    const forOpenEpoch = openEpoch
     const seq = ++reqSeq.current
     setLoading(true)
     read('/api/console/health')
@@ -169,6 +173,7 @@ export function ConsoleHealth({ seat = null }: { seat?: Seat | null } = {}) {
           setState({
             kind: 'failed',
             seat: forSeat,
+            openEpoch: forOpenEpoch,
             message: 'the console health read answered with an incomplete record',
           })
           setLoading(false)
@@ -177,7 +182,7 @@ export function ConsoleHealth({ seat = null }: { seat?: Seat | null } = {}) {
         if (refreshedByUser.current) {
           setStatusNotice({ seat: forSeat, text: 'Console health refreshed.' })
         }
-        setState({ kind: 'ready', seat: forSeat, data: body })
+        setState({ kind: 'ready', seat: forSeat, openEpoch: forOpenEpoch, data: body })
         setLoading(false)
       })
       .catch((err: unknown) => {
@@ -187,6 +192,7 @@ export function ConsoleHealth({ seat = null }: { seat?: Seat | null } = {}) {
         setState({
           kind: 'failed',
           seat: forSeat,
+          openEpoch: forOpenEpoch,
           message: visibleOrFallback(raw, 'the console health read failed'),
         })
         setLoading(false)
@@ -194,14 +200,16 @@ export function ConsoleHealth({ seat = null }: { seat?: Seat | null } = {}) {
     return () => {
       if (reqSeq.current === seq) reqSeq.current += 1
     }
-  }, [open, seatKey, refreshSeq, read])
+  }, [open, openEpoch, seatKey, refreshSeq, read])
 
   const matchedState: HealthState = state.seat === seatKey
     ? state
     : { kind: 'idle', seat: seatKey }
+  const settledForOpen = (matchedState.kind === 'ready' || matchedState.kind === 'failed')
+    && matchedState.openEpoch === openEpoch
 
   useEffect(() => {
-    if (!refreshedByUser.current || loading) return
+    if (!refreshedByUser.current || loading || !settledForOpen) return
     if (matchedState.kind !== 'ready' && matchedState.kind !== 'failed') return
     refreshedByUser.current = false
     const at = document.activeElement
@@ -214,7 +222,7 @@ export function ConsoleHealth({ seat = null }: { seat?: Seat | null } = {}) {
     } else {
       refreshBtnRef.current?.focus()
     }
-  }, [matchedState, loading])
+  }, [matchedState, loading, settledForOpen])
 
   const handleRefresh = useCallback(() => {
     setStatusNotice(null)
@@ -222,7 +230,7 @@ export function ConsoleHealth({ seat = null }: { seat?: Seat | null } = {}) {
     setRefreshSeq((n) => n + 1)
   }, [])
 
-  const data = matchedState.kind === 'ready' ? matchedState.data : null
+  const data = settledForOpen && matchedState.kind === 'ready' ? matchedState.data : null
   const shownStatusNotice = statusNotice !== null && statusNotice.seat === seatKey
     ? statusNotice.text
     : ''
@@ -243,9 +251,15 @@ export function ConsoleHealth({ seat = null }: { seat?: Seat | null } = {}) {
         open={open}
         onToggle={(ev) => {
           const nextOpen = ev.currentTarget.open
-          if (!nextOpen) {
-            refreshedByUser.current = false
-            setStatusNotice(null)
+          if (nextOpen === openRef.current) return
+          openRef.current = nextOpen
+          reqSeq.current += 1
+          refreshedByUser.current = false
+          setStatusNotice(null)
+          setState({ kind: 'idle', seat: seatKey })
+          setLoading(false)
+          if (nextOpen) {
+            setOpenEpoch((n) => n + 1)
           }
           setOpen(nextOpen)
         }}
@@ -268,7 +282,7 @@ export function ConsoleHealth({ seat = null }: { seat?: Seat | null } = {}) {
             <p role="status" aria-live="polite" tabIndex={-1} ref={statusRef}>
               {shownStatusNotice}
             </p>
-            {matchedState.kind === 'failed' && (
+            {settledForOpen && matchedState.kind === 'failed' && (
               <p className="escrefused" role="status" tabIndex={-1} ref={failedRef}>
                 <b>Console health could not be read</b>
                 {` — ${matchedState.message}`}
