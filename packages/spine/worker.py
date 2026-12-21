@@ -3486,8 +3486,6 @@ def _install_signal_handlers() -> None:  # pragma: no cover
         log.info("beat: stop requested — finishing the current organ")
     signal.signal(signal.SIGTERM, _handler)
     signal.signal(signal.SIGINT, _handler)
-    if hasattr(signal, "pthread_sigmask"):
-        signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGTERM, signal.SIGINT})
 
 
 def main(argv=None) -> int:  # pragma: no cover

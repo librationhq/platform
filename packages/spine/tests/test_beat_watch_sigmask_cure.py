@@ -1,5 +1,4 @@
-"""Zero-DB regression tests for beat_watch._defer_sigint() signal-mask leak
-and worker._install_signal_handlers() inherited-mask unblock (#3766 / #3795)."""
+"""Zero-DB regression tests for beat_watch._defer_sigint() signal-mask leak (#3766 / #3795)."""
 
 import pathlib
 import signal
@@ -136,33 +135,6 @@ class BeatWatchSigmaskCureTests(unittest.TestCase):
         finally:
             signal.signal(signal.SIGINT, prev_int)
             signal.signal(signal.SIGTERM, prev_term)
-
-    def test_worker_install_signal_handlers_unblocks_inherited_sigblk(self):
-        script = (
-            "import os, signal, time\n"
-            "signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM, signal.SIGINT})\n"
-            "from packages.spine import worker\n"
-            "worker._STOPPING = False\n"
-            "worker._install_signal_handlers()\n"
-            "mask = signal.pthread_sigmask(signal.SIG_BLOCK, set())\n"
-            "assert signal.SIGTERM not in mask and signal.SIGINT not in mask, f'still blocked: {mask!r}'\n"
-            "os.kill(os.getpid(), signal.SIGTERM)\n"
-            "deadline = time.monotonic() + 2.0\n"
-            "while not worker._STOPPING and time.monotonic() < deadline:\n"
-            "    time.sleep(0.01)\n"
-            "assert worker._STOPPING is True, 'SIGTERM did not trigger _STOPPING'\n"
-            "print('WORKER_UNBLOCK_OK')\n"
-        )
-        res = subprocess.run(
-            [sys.executable, "-c", script],
-            cwd=REPO_ROOT,
-            capture_output=True,
-            text=True,
-            timeout=30,
-        )
-        self.assertEqual(res.returncode, 0, f"stdout={res.stdout!r} stderr={res.stderr!r}")
-        self.assertIn("WORKER_UNBLOCK_OK", res.stdout)
-
 
 if __name__ == "__main__":
     unittest.main()

@@ -428,6 +428,11 @@ def _defer_sigint():
     def _capture(signum, frame):
         deferred.append((signum, frame))
 
+    has_sigmask = bool(to_block and hasattr(signal, 'pthread_sigmask'))
+    before_mask = signal.pthread_sigmask(signal.SIG_BLOCK, set()) if has_sigmask else set()
+    to_unblock = (to_block - before_mask) if has_sigmask else set()
+    installed = []
+
     def _restore_handlers(sigs):
         if not sigs:
             return
@@ -437,29 +442,43 @@ def _defer_sigint():
         finally:
             _restore_handlers(rest)
 
-    installed = []
-    to_unblock = set()
-    try:
-        for sig in to_capture:
-            signal.signal(sig, _capture)
-            installed.append(sig)
-        if to_block and hasattr(signal, 'pthread_sigmask'):
-            prev_mask = signal.pthread_sigmask(signal.SIG_BLOCK, to_block)
-            to_unblock = to_block - prev_mask
-    except BaseException:
-        _restore_handlers(list(reversed(installed)))
-        raise
-    try:
-        yield
-    finally:
+    def _cleanup():
         try:
             if to_unblock:
                 signal.pthread_sigmask(signal.SIG_UNBLOCK, to_unblock)
         finally:
             _restore_handlers(list(reversed(installed)))
-        if deferred:
-            signum, frame = deferred[-1]
+
+    def _replay_deferred(items):
+        if not items:
+            return
+        (signum, frame), *rest = items
+        try:
             previous[signum](signum, frame)
+        finally:
+            _replay_deferred(rest)
+
+    try:
+        if has_sigmask:
+            signal.pthread_sigmask(signal.SIG_BLOCK, to_block)
+        for sig in to_capture:
+            installed.append(sig)
+            signal.signal(sig, _capture)
+    except BaseException:
+        _cleanup()
+        raise
+    try:
+        yield
+    finally:
+        _cleanup()
+        if deferred:
+            seen = set()
+            unique_deferred = []
+            for signum, frame in deferred:
+                if signum not in seen:
+                    seen.add(signum)
+                    unique_deferred.append((signum, frame))
+            _replay_deferred(unique_deferred)
 
 
 class Journal:
