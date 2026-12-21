@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 
 import { Entry } from './Entry'
 import { sentence } from './lexicon'
 import { hasVisibleCharacter } from './reason'
 import {
-  authEpochOf, useAct, useActed, useConsoleRead, useDraft, useInFlight,
+  authEpochOf, Drafts, useAct, useActed, useConsoleRead, useDraft, useInFlight,
   useRefusal,
 } from './session'
 import {
@@ -575,6 +575,7 @@ function ActCeremony({
   const confirmingRef = useRef(false)
   const staleConfirmRef = useRef(false)
   const stepPointerDownRef = useRef(false)
+  const stepPointerSeqRef = useRef(0)
   const returnFocusRef = useRef(false)
   const inFlightRef = useRef(false)
   const flightIdRef = useRef(0)
@@ -669,6 +670,7 @@ function ActCeremony({
     confirmingRef.current = false
     staleConfirmRef.current = false
     stepPointerDownRef.current = false
+    stepPointerSeqRef.current += 1
     clearTransientClickSuppression()
     setConfirming(false)
     if (dismissed) {
@@ -974,6 +976,7 @@ function ActCeremony({
     confirmingRef.current = true
     staleConfirmRef.current = false
     stepPointerDownRef.current = false
+    stepPointerSeqRef.current += 1
     setConfirming(true)
   }, [abortActiveHold])
 
@@ -1011,15 +1014,18 @@ function ActCeremony({
     return () => {
       mountedRef.current = false
       stepPointerDownRef.current = false
+      stepPointerSeqRef.current += 1
       stopHold()
       clearPointerWatchers()
       clearTransientClickSuppression()
     }
   }, [stopHold, clearPointerWatchers, clearTransientClickSuppression])
 
-  // Confirmstep window guards (popstate, pagehide, hidden tab)
+  // Confirmstep window guards (popstate, pagehide, hidden tab, window blur,
+  // pointer release/cancel, outside pointer/focus, Escape)
   useEffect(() => {
     if (!confirming) return
+    let active = true
     const onPopState = () => {
       if (confirmingRef.current && !inFlightRef.current && !busyRef.current) {
         closeStep(false)
@@ -1036,40 +1042,100 @@ function ActCeremony({
       if (isDocumentHidden()) onPageHide()
     }
     const onPointerEnd = (ev: Event) => {
-      const wasDown = stepPointerDownRef.current
-      stepPointerDownRef.current = false
-      if (
-        wasDown
-        && confirmingRef.current
-        && !inFlightRef.current
-        && !busyRef.current
+      if (!stepPointerDownRef.current) return
+      const stepEl = stepRef.current
+      const inside = stepEl !== null
         && ev.target instanceof Node
-        && stepRef.current
-        && !stepRef.current.contains(ev.target)
-      ) {
+        && stepEl.contains(ev.target)
+      if (!inside) {
+        stepPointerDownRef.current = false
+        if (confirmingRef.current && !inFlightRef.current && !busyRef.current) {
+          closeStep(false)
+        }
+        return
+      }
+      const seq = stepPointerSeqRef.current
+      queueMicrotask(() => {
+        if (
+          !active
+          || !mountedRef.current
+          || !stepPointerDownRef.current
+          || stepPointerSeqRef.current !== seq
+        ) {
+          return
+        }
+        stepPointerDownRef.current = false
+        if (confirmingRef.current && !inFlightRef.current && !busyRef.current) {
+          const at = document.activeElement
+          if (!at || at === document.body) {
+            stepRef.current?.focus()
+          }
+        }
+      })
+    }
+    const onPointerCancel = () => {
+      stepPointerDownRef.current = false
+      if (confirmingRef.current && !inFlightRef.current && !busyRef.current) {
         closeStep(false)
       }
     }
     const onWindowBlur = () => {
       stepPointerDownRef.current = false
+      if (confirmingRef.current && !inFlightRef.current && !busyRef.current) {
+        closeStep(false)
+      }
+    }
+    const onOutsidePointerDown = (ev: Event) => {
+      if (!confirmingRef.current || inFlightRef.current || busyRef.current) return
+      const stepEl = stepRef.current
+      if (!stepEl) return
+      if (ev.target instanceof Node && stepEl.contains(ev.target)) return
+      stepPointerDownRef.current = false
+      closeStep(false)
+    }
+    const onOutsideFocusIn = (ev: FocusEvent) => {
+      if (!confirmingRef.current || inFlightRef.current || busyRef.current) return
+      const stepEl = stepRef.current
+      if (!stepEl) return
+      if (ev.target instanceof Node && stepEl.contains(ev.target)) return
+      stepPointerDownRef.current = false
+      closeStep(false)
+    }
+    const onWindowKeyDown = (ev: KeyboardEvent) => {
+      if (
+        ev.key === 'Escape'
+        && confirmingRef.current
+        && !inFlightRef.current
+        && !busyRef.current
+      ) {
+        ev.preventDefault()
+        dismissStep(true)
+      }
     }
     window.addEventListener('popstate', onPopState)
     window.addEventListener('pagehide', onPageHide)
     window.addEventListener('pointerup', onPointerEnd, true)
-    window.addEventListener('pointercancel', onPointerEnd, true)
     window.addEventListener('mouseup', onPointerEnd, true)
+    window.addEventListener('pointercancel', onPointerCancel, true)
     window.addEventListener('blur', onWindowBlur)
+    window.addEventListener('pointerdown', onOutsidePointerDown, true)
+    window.addEventListener('focusin', onOutsideFocusIn, true)
+    window.addEventListener('keydown', onWindowKeyDown, true)
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
+      active = false
       window.removeEventListener('popstate', onPopState)
       window.removeEventListener('pagehide', onPageHide)
       window.removeEventListener('pointerup', onPointerEnd, true)
-      window.removeEventListener('pointercancel', onPointerEnd, true)
       window.removeEventListener('mouseup', onPointerEnd, true)
+      window.removeEventListener('pointercancel', onPointerCancel, true)
       window.removeEventListener('blur', onWindowBlur)
+      window.removeEventListener('pointerdown', onOutsidePointerDown, true)
+      window.removeEventListener('focusin', onOutsideFocusIn, true)
+      window.removeEventListener('keydown', onWindowKeyDown, true)
       document.removeEventListener('visibilitychange', onVisibility)
     }
-  }, [confirming, clearPointerWatchers, clearTransientClickSuppression, closeStep])
+  }, [confirming, clearPointerWatchers, clearTransientClickSuppression, closeStep, dismissStep])
 
   // seatEpoch transition (direct SEAT_A -> SEAT_B, SEAT_A -> null -> SEAT_A, ABA)
   const handledSeatEpochRef = useRef(seatEpoch)
@@ -1094,6 +1160,7 @@ function ActCeremony({
     confirmingRef.current = false
     staleConfirmRef.current = false
     stepPointerDownRef.current = false
+    stepPointerSeqRef.current += 1
     returnFocusRef.current = false
     setConfirming(false)
   }, [
@@ -1295,8 +1362,16 @@ function ActCeremony({
           tabIndex={-1}
           ref={stepRef}
           className="confirmstep"
-          onPointerDown={() => { stepPointerDownRef.current = true }}
-          onMouseDown={() => { stepPointerDownRef.current = true }}
+          onPointerDown={(ev) => {
+            if (typeof ev.button === 'number' && ev.button !== 0) return
+            stepPointerSeqRef.current += 1
+            stepPointerDownRef.current = true
+          }}
+          onMouseDown={(ev) => {
+            if (typeof ev.button === 'number' && ev.button !== 0) return
+            stepPointerSeqRef.current += 1
+            stepPointerDownRef.current = true
+          }}
           onKeyDown={(ev) => {
             if (ev.key === 'Escape') {
               ev.preventDefault()
@@ -1403,6 +1478,7 @@ function SignPanel(
   { n, seat, onSigned }:
   { n: CardNotice; seat: Seat | null; onSigned: () => void },
 ) {
+  const drafts = useContext(Drafts)
   const [reason, setReason] = useDraft(`sign:${n.notice_id}`)
   const answer = useAct(setReason)
   // in flight is the seat's, not this mount's (issue 941, slice 0), keyed
@@ -1426,6 +1502,7 @@ function SignPanel(
   async function sign(): Promise<boolean> {
     const capturedEpoch = seatEpochRef.current
     const capturedSeatKey = prevSeatKeyRef.current
+    const capturedDrafts = drafts
     setRefused(null)
     let res: Response | null = null
     try {
@@ -1439,6 +1516,10 @@ function SignPanel(
       })
       if (raw.ok) {
         if (prevSeatKeyRef.current !== null && prevSeatKeyRef.current !== capturedSeatKey) {
+          if (capturedDrafts) {
+            capturedDrafts.set(`sign:${n.notice_id}`, '')
+            onSigned()
+          }
           return false
         }
         answer(raw)
@@ -1697,6 +1778,7 @@ function RefusePanel(
   { n, seat, onRefused }:
   { n: CardNotice; seat: Seat | null; onRefused: () => void },
 ) {
+  const drafts = useContext(Drafts)
   const [reason, setReason] = useDraft(`reject:${n.notice_id}`)
   const answer = useAct(setReason)
   // in flight is the seat's, not this mount's (issue 941, slice 0), keyed
@@ -1718,6 +1800,7 @@ function RefusePanel(
   async function refuse(): Promise<boolean> {
     const capturedEpoch = seatEpochRef.current
     const capturedSeatKey = prevSeatKeyRef.current
+    const capturedDrafts = drafts
     setRefused(null)
     let res: Response | null = null
     try {
@@ -1731,6 +1814,10 @@ function RefusePanel(
       })
       if (raw.ok) {
         if (prevSeatKeyRef.current !== null && prevSeatKeyRef.current !== capturedSeatKey) {
+          if (capturedDrafts) {
+            capturedDrafts.set(`reject:${n.notice_id}`, '')
+            onRefused()
+          }
           return false
         }
         answer(raw)
