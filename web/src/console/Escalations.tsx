@@ -6,7 +6,7 @@ import {
   authEpochOf, useAct, useActed, useConsoleRead, useDraft, useInFlight,
   useRefusal,
 } from './session'
-import { visibleOrFallback } from './visibleText'
+import { hasGenuinelyVisibleGlyph, visibleOrFallback } from './visibleText'
 
 // THE LAST INCH — the OPEN restore-reach tasks a named human must work
 // (safety fork #2). An unreached HIGH-NEED person landing LOUDLY on the
@@ -84,34 +84,48 @@ export type Escalation = {
 }
 export type OpenEscalations = { escalations: Escalation[] }
 
-function optionalNullableString(v: unknown): boolean {
-  return v === undefined || v === null || typeof v === 'string'
+const HOLDING_KEYS = [
+  'holding_id', 'held_by', 'holder_basis', 'held_since', 'ack_due',
+] as const
+
+function nullableString(v: unknown): v is string | null {
+  return v === null || typeof v === 'string'
+}
+
+function visibleString(v: unknown): v is string {
+  return typeof v === 'string' && hasGenuinelyVisibleGlyph(v)
 }
 
 /** Validate each row from `GET /api/console/escalations` before rendering,
- *  so a malformed or contradictory follow-up holding payload refuses the read
- *  whole rather than inventing an unheld state or crashing. Legacy fixtures
- *  omitting the five holding fields (`undefined`) remain valid. */
+ *  enforcing all-or-none across the five holding keys (`0` present = legacy
+ *  fixture; `1..4` present = drifted/partial contract -> refuse) and the
+ *  exact three `escalation_read.py` / 0152 shapes (unwritten, unheld, held)
+ *  with genuine visible glyphs on non-null ids, handles, and bases. */
 function validEscalation(raw: unknown): raw is Escalation {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return false
   const o = raw as Record<string, unknown>
-  if (
-    !optionalNullableString(o.holding_id)
-    || !optionalNullableString(o.held_by)
-    || !optionalNullableString(o.holder_basis)
-    || !optionalNullableString(o.held_since)
-    || !optionalNullableString(o.ack_due)
-  ) {
-    return false
+  let present = 0
+  for (const key of HOLDING_KEYS) {
+    if (Object.prototype.hasOwnProperty.call(o, key) && o[key] !== undefined) {
+      present += 1
+    }
   }
-  const hasHolder = typeof o.held_by === 'string' && hasVisibleCharacter(o.held_by)
-  if (hasHolder && o.holding_id !== undefined) {
-    if (typeof o.holding_id !== 'string' || !hasVisibleCharacter(o.holding_id)) return false
+  if (present === 0) return true
+  if (present !== HOLDING_KEYS.length) return false
+
+  const holdingId = o.holding_id
+  const heldBy = o.held_by
+  const basis = o.holder_basis
+  const heldSince = o.held_since
+  const ackDue = o.ack_due
+
+  if (holdingId === null) {
+    return heldBy === null && basis === null && heldSince === null && ackDue === null
   }
-  if (o.held_by === null && typeof o.holder_basis === 'string' && hasVisibleCharacter(o.holder_basis)) {
-    return false
-  }
-  return true
+  if (!visibleString(holdingId)) return false
+  if (!nullableString(heldSince) || !nullableString(ackDue)) return false
+  if (heldBy === null) return basis === null
+  return visibleString(heldBy) && visibleString(basis)
 }
 
 /** THE ELAPSED AGE — how long this person has waited on the last inch, which
@@ -215,7 +229,11 @@ function ResolveAct(
   const [refused, setRefused] = useRefusal(route)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const confirmingRef = useRef(false)
+  const inFlightRef = useRef(false)
+  const flightIdRef = useRef(0)
+  const stepGenRef = useRef(0)
   const held = useRef(false)
+  const heldReleaseCleanup = useRef<(() => void) | null>(null)
   const pointerHold = useRef(false)
   const readyRef = useRef(false)
   const sendingRef = useRef(sending)
@@ -236,11 +254,68 @@ function ResolveAct(
     pointerHold.current = false
     setHolding(false)
   }, [])
-  const cancelHold = useCallback(() => {
+  const clearHeldWatcher = useCallback(() => {
+    if (heldReleaseCleanup.current) {
+      heldReleaseCleanup.current()
+      heldReleaseCleanup.current = null
+    }
+  }, [])
+  const clearHeld = useCallback(() => {
+    clearHeldWatcher()
     held.current = false
+  }, [clearHeldWatcher])
+  const armHeldWatcher = useCallback(() => {
+    clearHeldWatcher()
+    held.current = true
+    let rafId: number | null = null
+    const detach = () => {
+      window.removeEventListener('pointerup', onRelease, true)
+      window.removeEventListener('pointercancel', onRelease, true)
+    }
+    const onRelease = (ev: PointerEvent) => {
+      detach()
+      const btn = control.current
+      const noClickExpected =
+        ev.type === 'pointercancel'
+        || inFlightRef.current
+        || sendingRef.current
+        || !btn
+        || btn.disabled
+        || !btn.contains(ev.target as Node | null)
+      if (noClickExpected) {
+        held.current = false
+        heldReleaseCleanup.current = null
+        return
+      }
+      if (typeof requestAnimationFrame === 'function') {
+        rafId = requestAnimationFrame(() => {
+          rafId = null
+          held.current = false
+          heldReleaseCleanup.current = null
+        })
+      } else {
+        queueMicrotask(() => {
+          held.current = false
+          heldReleaseCleanup.current = null
+        })
+      }
+    }
+    window.addEventListener('pointerup', onRelease, true)
+    window.addEventListener('pointercancel', onRelease, true)
+    heldReleaseCleanup.current = () => {
+      detach()
+      if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafId)
+        rafId = null
+      }
+    }
+  }, [clearHeldWatcher])
+  const cancelHold = useCallback(() => {
+    clearHeld()
     stop()
-  }, [stop])
+  }, [clearHeld, stop])
   const closeStep = useCallback((dismissed: boolean) => {
+    stepGenRef.current += 1
     confirmingRef.current = false
     setConfirming(false)
     if (dismissed) {
@@ -255,25 +330,37 @@ function ResolveAct(
     }
   }, [])
 
-  useEffect(() => stop, [stop])
+  useEffect(() => () => {
+    stop()
+    clearHeld()
+  }, [stop, clearHeld])
   useEffect(() => {
     if (lastReason.current !== reason) {
       lastReason.current = reason
       stop()
-      if (!sendingRef.current && confirmingRef.current) closeStep(false)
+      if (!inFlightRef.current && !sendingRef.current && confirmingRef.current) {
+        closeStep(false)
+      }
     }
   }, [reason, stop, closeStep])
   useEffect(() => {
     if (lastSeat.current !== seatHandle) {
       lastSeat.current = seatHandle
+      stepGenRef.current += 1
+      flightIdRef.current += 1
+      inFlightRef.current = false
       stop()
+      clearHeld()
       if (confirmingRef.current) closeStep(false)
+      else returnFocus.current = false
     }
-  }, [seatHandle, stop, closeStep])
+  }, [seatHandle, stop, clearHeld, closeStep])
   useEffect(() => {
     if (!ready) {
       stop()
-      if (!sendingRef.current && confirmingRef.current) closeStep(false)
+      if (!inFlightRef.current && !sendingRef.current && confirmingRef.current) {
+        closeStep(false)
+      }
     }
   }, [ready, stop, closeStep])
   useEffect(() => {
@@ -296,9 +383,24 @@ function ResolveAct(
   async function commit() {
     const wasPointer = pointerHold.current
     stop()
-    if (!readyRef.current || sendingRef.current) return
-    if (wasPointer) held.current = true
-    await once(async () => { await close() })
+    if (
+      !readyRef.current
+      || inFlightRef.current
+      || sendingRef.current
+      || confirmingRef.current
+    ) {
+      return
+    }
+    if (wasPointer) armHeldWatcher()
+    const flightId = ++flightIdRef.current
+    inFlightRef.current = true
+    try {
+      await once(async () => { await close() })
+    } finally {
+      if (flightIdRef.current === flightId) {
+        inFlightRef.current = false
+      }
+    }
   }
 
   async function close(): Promise<boolean> {
@@ -351,36 +453,60 @@ function ResolveAct(
   }
 
   function start(fromPointer: boolean) {
-    if (!readyRef.current || sendingRef.current || timer.current !== null) return
+    if (
+      !readyRef.current
+      || inFlightRef.current
+      || sendingRef.current
+      || timer.current !== null
+    ) {
+      return
+    }
     if (confirmingRef.current) closeStep(false)
-    held.current = false
+    clearHeld()
     pointerHold.current = fromPointer
     setHolding(true)
     timer.current = setTimeout(commit, HOLD_MS)
   }
 
   function openStep() {
-    if (!readyRef.current || confirmingRef.current || sendingRef.current) return
+    stop()
+    if (
+      !readyRef.current
+      || inFlightRef.current
+      || sendingRef.current
+      || confirmingRef.current
+    ) {
+      return
+    }
+    stepGenRef.current += 1
     confirmingRef.current = true
     setConfirming(true)
   }
 
   async function confirm() {
-    if (!readyRef.current || sendingRef.current) return
+    if (!readyRef.current || inFlightRef.current || sendingRef.current) return
+    const token = stepGenRef.current
+    const flightId = ++flightIdRef.current
+    inFlightRef.current = true
     let accepted = false
     try {
       await once(async () => {
         accepted = await close()
       })
     } finally {
-      if (accepted) {
-        if (confirmingRef.current) closeStep(false)
-        else returnFocus.current = false
-      } else if (confirmingRef.current) {
-        const at = document.activeElement
-        const stillHere = !at || at === document.body
-          || stepRef.current?.contains(at) === true
-        closeStep(stillHere)
+      if (flightIdRef.current === flightId) {
+        inFlightRef.current = false
+      }
+      if (stepGenRef.current === token) {
+        if (accepted) {
+          if (confirmingRef.current) closeStep(false)
+          else returnFocus.current = false
+        } else if (confirmingRef.current) {
+          const at = document.activeElement
+          const stillHere = !at || at === document.body
+            || stepRef.current?.contains(at) === true
+          closeStep(stillHere)
+        }
       }
     }
   }
@@ -448,21 +574,26 @@ function ResolveAct(
           onPointerLeave={cancelHold}
           onPointerCancel={cancelHold}
           onClick={() => {
-            if (held.current) { held.current = false; return }
+            if (held.current) { clearHeld(); return }
             openStep()
           }}
           onKeyDown={(ev) => {
-            if (ev.key === 'Enter' && !ev.altKey && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey) {
+            if (ev.key === 'Enter') {
               ev.preventDefault()
-              if (!ev.repeat) openStep()
+              if (!ev.repeat && !ev.altKey && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey) {
+                openStep()
+              }
             }
-            if (ev.key === ' ' && !ev.repeat && !ev.altKey && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey) {
+            if (ev.key === ' ' && !ev.altKey && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey) {
               ev.preventDefault()
-              start(false)
+              if (!ev.repeat) start(false)
             }
           }}
           onKeyUp={(ev) => { if (ev.key === ' ') stop() }}
-          onBlur={cancelHold}
+          onBlur={() => {
+            if (inFlightRef.current || sendingRef.current) stop()
+            else cancelHold()
+          }}
         >
           {/* A43 hold:close · A43-RAT 2026-08-15 */}
           Hold to close the last inch
@@ -514,17 +645,21 @@ function ResolveAct(
             onKeyDown={(ev) => {
               if (ev.key === 'Escape') {
                 ev.preventDefault()
-                if (!sendingRef.current) closeStep(true)
+                if (!inFlightRef.current && !sendingRef.current) closeStep(true)
               }
             }}
             onBlur={(ev) => {
               const next = ev.relatedTarget as Node | null
               if (!next) {
-                if (sendingRef.current) return
+                if (inFlightRef.current || sendingRef.current) return
                 closeStep(false)
                 return
               }
-              if (!stepRef.current?.contains(next) && !sendingRef.current) {
+              if (
+                !stepRef.current?.contains(next)
+                && !inFlightRef.current
+                && !sendingRef.current
+              ) {
                 closeStep(false)
               }
             }}
@@ -550,7 +685,9 @@ function ResolveAct(
               type="button"
               className="quiet"
               disabled={sending}
-              onClick={() => { if (!sendingRef.current) closeStep(true) }}
+              onClick={() => {
+                if (!inFlightRef.current && !sendingRef.current) closeStep(true)
+              }}
             >
               Cancel
             </button>
@@ -575,13 +712,9 @@ function ResolveAct(
  *  claims a named seat was told, paged, or acknowledged. */
 function HolderLine({ e, seat }: { e: Escalation; seat: Seat | null }) {
   if (e.held_by === undefined) return null
-  const holder = typeof e.held_by === 'string' && hasVisibleCharacter(e.held_by)
-    ? e.held_by
-    : null
+  const holder = visibleString(e.held_by) ? e.held_by : null
   const mine = holder !== null && seat !== null && holder === seat.handle
-  const basis = holder !== null
-    && typeof e.holder_basis === 'string'
-    && hasVisibleCharacter(e.holder_basis)
+  const basis = holder !== null && visibleString(e.holder_basis)
     ? e.holder_basis
     : null
   const heldAge = holder !== null && typeof e.held_since === 'string'

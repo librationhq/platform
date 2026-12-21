@@ -258,14 +258,29 @@ describe('H1–H6 · Journey B follow-up holder and ack_due surfacing on Escalat
   })
 
   it.each([
-    ['non-string held_by', { held_by: 42 }],
-    ['non-string ack_due', { held_by: SEAT.handle, ack_due: { due: true } }],
-    ['non-string holding_id', { holding_id: ['bad'], held_by: SEAT.handle }],
-    ['non-string holder_basis', { held_by: SEAT.handle, holder_basis: true }],
-    ['non-string held_since', { held_by: SEAT.handle, held_since: 12345 }],
-    ['held_by without holding_id', { holding_id: null, held_by: SEAT.handle }],
-    ['holder_basis while held_by is null', { holding_id: HOLDING_1, held_by: null, holder_basis: 'on_call_contact' }],
-  ])('H6: refuses the whole read cleanly on malformed holder contract (%s)', async (_label, badFields) => {
+    ['non-string held_by', { holding_id: HOLDING_1, held_by: 42, holder_basis: 'on_call_contact', held_since: ago(10), ack_due: ahead(10) }],
+    ['non-string ack_due', { holding_id: HOLDING_1, held_by: SEAT.handle, holder_basis: 'on_call_contact', held_since: ago(10), ack_due: { due: true } }],
+    ['non-string holding_id', { holding_id: ['bad'], held_by: SEAT.handle, holder_basis: 'on_call_contact', held_since: ago(10), ack_due: ahead(10) }],
+    ['non-string holder_basis', { holding_id: HOLDING_1, held_by: SEAT.handle, holder_basis: true, held_since: ago(10), ack_due: ahead(10) }],
+    ['non-string held_since', { holding_id: HOLDING_1, held_by: SEAT.handle, holder_basis: 'on_call_contact', held_since: 12345, ack_due: ahead(10) }],
+    ['held_by without holding_id', { holding_id: null, held_by: SEAT.handle, holder_basis: 'on_call_contact', held_since: ago(10), ack_due: ahead(10) }],
+    ['unwritten holding_id null with non-null held_since', { holding_id: null, held_by: null, holder_basis: null, held_since: ago(10), ack_due: null }],
+    ['unwritten holding_id null with non-null ack_due', { holding_id: null, held_by: null, holder_basis: null, held_since: null, ack_due: ahead(10) }],
+    ['holder_basis while held_by is null', { holding_id: HOLDING_1, held_by: null, holder_basis: 'on_call_contact', held_since: ago(10), ack_due: ahead(10) }],
+    ['held with null holder_basis', { holding_id: HOLDING_1, held_by: SEAT.handle, holder_basis: null, held_since: ago(10), ack_due: ahead(10) }],
+    ['partial holding keys (1 of 5)', { held_by: SEAT.handle }],
+    ['partial holding keys (4 of 5, missing held_by — renamed key)', { holding_id: HOLDING_1, holder_basis: 'on_call_contact', held_since: ago(10), ack_due: ahead(10) }],
+    ['partial holding keys (4 of 5, missing ack_due)', { holding_id: HOLDING_1, held_by: SEAT.handle, holder_basis: 'on_call_contact', held_since: ago(10) }],
+    ['blank held_by ("")', { holding_id: HOLDING_1, held_by: '', holder_basis: 'on_call_contact', held_since: ago(10), ack_due: ahead(10) }],
+    ['whitespace held_by ("   ")', { holding_id: HOLDING_1, held_by: '   ', holder_basis: 'on_call_contact', held_since: ago(10), ack_due: ahead(10) }],
+    ['ZWSP held_by', { holding_id: HOLDING_1, held_by: '\u200b', holder_basis: 'on_call_contact', held_since: ago(10), ack_due: ahead(10) }],
+    ['Braille Blank U+2800 held_by', { holding_id: HOLDING_1, held_by: '\u2800', holder_basis: 'on_call_contact', held_since: ago(10), ack_due: ahead(10) }],
+    ['Hangul Filler U+3164 held_by', { holding_id: HOLDING_1, held_by: '\u3164', holder_basis: 'on_call_contact', held_since: ago(10), ack_due: ahead(10) }],
+    ['Braille Blank U+2800 holder_basis', { holding_id: HOLDING_1, held_by: SEAT.handle, holder_basis: '\u2800', held_since: ago(10), ack_due: ahead(10) }],
+    ['ZWSP holder_basis', { holding_id: HOLDING_1, held_by: SEAT.handle, holder_basis: '\u200b', held_since: ago(10), ack_due: ahead(10) }],
+    ['Braille Blank U+2800 holding_id', { holding_id: '\u2800', held_by: null, holder_basis: null, held_since: null, ack_due: null }],
+    ['blank holding_id ("")', { holding_id: '', held_by: null, holder_basis: null, held_since: null, ack_due: null }],
+  ])('H6/P0-1: refuses the whole read cleanly on malformed holder contract (%s)', async (_label, badFields) => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({
       escalations: [{ ...esc(), ...badFields }],
     }))
@@ -591,5 +606,213 @@ describe('R1–R6 · Founder Ruling 961 two-separate-presses accessible route on
     })
     expect(result.passes.length).toBeGreaterThan(0)
     expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+  })
+
+  it('P0-2 (issue 3671 PROBE-6): Enter pressed mid-hold at HOLD_MS - 1 cancels hold timer and never commits a POST', async () => {
+    let postCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      if (init?.method === 'POST') {
+        postCount += 1
+        return json({})
+      }
+      return json({ escalations: [esc()] })
+    })
+
+    const { container } = render(
+      <main className="console"><Escalations seat={SEAT} /></main>,
+    )
+    await waitFor(() => expect(container.querySelector(`#walk-${TASK_1}`)).toBeTruthy())
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(NOW)
+
+    const reasonInput = container.querySelector(`#walk-${TASK_1}`) as HTMLInputElement
+    const holdBtn = container.querySelector(`#close-${TASK_1}`) as HTMLButtonElement
+    fireEvent.change(reasonInput, { target: { value: 'Spoke at front desk.' } })
+
+    // Space-hold interrupted by Enter at HOLD_MS - 1
+    fireEvent.keyDown(holdBtn, { key: ' ' })
+    expect(holdBtn.classList.contains('holding')).toBe(true)
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS - 1) })
+    fireEvent.keyDown(holdBtn, { key: 'Enter' })
+    expect(container.querySelector('.confirmstep')).toBeTruthy()
+    expect(holdBtn.classList.contains('holding')).toBe(false)
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS + 100) })
+    expect(postCount).toBe(0)
+    expect(container.querySelector('.confirmstep')).toBeTruthy()
+
+    // Dismiss, then repeat for pointer-hold interrupted by Enter at HOLD_MS - 1
+    fireEvent.keyDown(container.querySelector('.confirmstep')!, { key: 'Escape' })
+    expect(container.querySelector('.confirmstep')).toBeNull()
+    fireEvent.pointerDown(holdBtn)
+    expect(holdBtn.classList.contains('holding')).toBe(true)
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS - 1) })
+    fireEvent.keyDown(holdBtn, { key: 'Enter' })
+    expect(container.querySelector('.confirmstep')).toBeTruthy()
+    expect(holdBtn.classList.contains('holding')).toBe(false)
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS + 100) })
+    expect(postCount).toBe(0)
+    expect(container.querySelector('.confirmstep')).toBeTruthy()
+  })
+
+  it('P1-1: synthetic blur during fast 409 does not pop confirmstep on trailing click, and slow 409 pointer release does not swallow a later bare assistive click', async () => {
+    let releasePost!: (r: Response) => void
+    let postCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+      if (init?.method === 'POST') {
+        postCount += 1
+        return new Promise<Response>((res) => { releasePost = res })
+      }
+      return Promise.resolve(json({ escalations: [esc()] }))
+    })
+
+    const { container } = render(
+      <main className="console"><Escalations seat={SEAT} /></main>,
+    )
+    await waitFor(() => expect(container.querySelector(`#walk-${TASK_1}`)).toBeTruthy())
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(NOW)
+
+    const reasonInput = container.querySelector(`#walk-${TASK_1}`) as HTMLInputElement
+    const holdBtn = container.querySelector(`#close-${TASK_1}`) as HTMLButtonElement
+    fireEvent.change(reasonInput, { target: { value: 'Confirmed in person.' } })
+
+    // Leg 1: Fast 409 settles AFTER synthetic blur while in flight, BEFORE user releases pointer
+    holdBtn.focus()
+    fireEvent.pointerDown(holdBtn)
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    expect(postCount).toBe(1)
+    expect(holdBtn.disabled).toBe(true)
+    // Browser fires synthetic blur when button becomes disabled mid-hold
+    fireEvent.blur(holdBtn)
+    // Fast 409 returns before pointerUp + trailing click
+    await act(async () => {
+      releasePost(json({ detail: 'colleague already closed' }, 409))
+    })
+    expect(holdBtn.disabled).toBe(false)
+    fireEvent.pointerUp(holdBtn)
+    fireEvent.click(holdBtn)
+    expect(container.querySelector('.confirmstep')).toBeNull()
+
+    // Subsequent deliberate click opens .confirmstep cleanly
+    fireEvent.click(holdBtn)
+    expect(container.querySelector('.confirmstep')).toBeTruthy()
+    fireEvent.keyDown(container.querySelector('.confirmstep')!, { key: 'Escape' })
+    expect(container.querySelector('.confirmstep')).toBeNull()
+
+    // Leg 2: Slow 409 where user releases pointer WHILE button is still disabled -> no trailing click;
+    // after 409 settles, a bare assistive click() (no pointerDown) MUST immediately open .confirmstep.
+    fireEvent.pointerDown(holdBtn)
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    expect(postCount).toBe(2)
+    expect(holdBtn.disabled).toBe(true)
+    // User lifts finger while button is disabled (event fires on window/document)
+    fireEvent.pointerUp(window)
+    await act(async () => {
+      releasePost(json({ detail: 'still already closed' }, 409))
+    })
+    expect(holdBtn.disabled).toBe(false)
+    // Bare assistive click with no preceding pointerDown must NOT be swallowed
+    fireEvent.click(holdBtn)
+    expect(container.querySelector('.confirmstep')).toBeTruthy()
+  })
+
+  it('P1-2: synchronous rapid double-click on Confirm sends once without closing step, and SEAT_A stale 409 never closes SEAT_B confirmstep', async () => {
+    const pending: Array<(r: Response) => void> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+      if (init?.method === 'POST') {
+        return new Promise<Response>((res) => { pending.push(res) })
+      }
+      return Promise.resolve(json({ escalations: [esc()] }))
+    })
+
+    const view = render(
+      <SeatMemoryScope>
+        <SeatHost seat={SEAT}><Escalations seat={SEAT} /></SeatHost>
+      </SeatMemoryScope>,
+    )
+    await waitFor(() => expect(view.container.querySelector(`#walk-${TASK_1}`)).toBeTruthy())
+
+    const reasonInput = view.container.querySelector(`#walk-${TASK_1}`) as HTMLInputElement
+    const holdBtn = view.container.querySelector(`#close-${TASK_1}`) as HTMLButtonElement
+    fireEvent.change(reasonInput, { target: { value: 'SEAT_A reached person.' } })
+    fireEvent.keyDown(holdBtn, { key: 'Enter' })
+
+    const stepA = view.container.querySelector('.confirmstep') as HTMLElement
+    const confirmA = within(stepA).getByRole('button', { name: /Confirm: close the last inch/ }) as HTMLButtonElement
+    const cancelA = within(stepA).getByRole('button', { name: 'Cancel' }) as HTMLButtonElement
+
+    // Synchronous rapid double-click on Confirm (and immediate Escape/Cancel) before React re-renders
+    act(() => {
+      fireEvent.click(confirmA)
+      fireEvent.click(confirmA)
+      fireEvent.keyDown(stepA, { key: 'Escape' })
+      fireEvent.click(cancelA)
+    })
+    expect(pending).toHaveLength(1)
+    expect(view.container.querySelector('.confirmstep')).toBeTruthy()
+
+    // Switch seat to OTHER_SEAT while SEAT_A's POST is still in flight
+    view.rerender(
+      <SeatMemoryScope>
+        <SeatHost seat={OTHER_SEAT}><Escalations seat={OTHER_SEAT} /></SeatHost>
+      </SeatMemoryScope>,
+    )
+    expect(view.container.querySelector('.confirmstep')).toBeNull()
+
+    // SEAT_B types its own reason and opens its own .confirmstep
+    const inputB = view.container.querySelector(`#walk-${TASK_1}`) as HTMLInputElement
+    const holdB = view.container.querySelector(`#close-${TASK_1}`) as HTMLButtonElement
+    fireEvent.change(inputB, { target: { value: 'SEAT_B reached person.' } })
+    fireEvent.keyDown(holdB, { key: 'Enter' })
+    const stepB = view.container.querySelector('.confirmstep') as HTMLElement
+    expect(stepB).toBeTruthy()
+    expect(document.activeElement).toBe(stepB)
+
+    // SEAT_A's stale 409 settles -> MUST NOT close SEAT_B's open .confirmstep or steal focus
+    await act(async () => {
+      pending[0](json({ detail: 'stale refusal for SEAT_A' }, 409))
+    })
+    expect(view.container.querySelector('.confirmstep')).toBe(stepB)
+    expect(document.activeElement).toBe(stepB)
+  })
+
+  it('P1-3: repeated Space and modified Enter are both preventDefault-ed without opening confirmstep or double-starting hold', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ escalations: [esc()] }))
+
+    const { container } = render(
+      <main className="console"><Escalations seat={SEAT} /></main>,
+    )
+    await waitFor(() => expect(container.querySelector(`#walk-${TASK_1}`)).toBeTruthy())
+
+    const reasonInput = container.querySelector(`#walk-${TASK_1}`) as HTMLInputElement
+    const holdBtn = container.querySelector(`#close-${TASK_1}`) as HTMLButtonElement
+    fireEvent.change(reasonInput, { target: { value: 'Reached in hallway.' } })
+
+    // Modified Enter variants must be preventDefault-ed AND never open .confirmstep
+    for (const mods of [
+      { shiftKey: true },
+      { ctrlKey: true },
+      { metaKey: true },
+      { altKey: true },
+    ]) {
+      const ev = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...mods })
+      act(() => { holdBtn.dispatchEvent(ev) })
+      expect(ev.defaultPrevented).toBe(true)
+      expect(container.querySelector('.confirmstep')).toBeNull()
+    }
+
+    // Repeated Space must ALSO be preventDefault-ed so browser never scrolls or synthesizes click
+    const spaceFirst = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true, repeat: false })
+    act(() => { holdBtn.dispatchEvent(spaceFirst) })
+    expect(spaceFirst.defaultPrevented).toBe(true)
+    expect(holdBtn.classList.contains('holding')).toBe(true)
+
+    const spaceRepeat = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true, repeat: true })
+    act(() => { holdBtn.dispatchEvent(spaceRepeat) })
+    expect(spaceRepeat.defaultPrevented).toBe(true)
+    expect(container.querySelector('.confirmstep')).toBeNull()
+    fireEvent.keyUp(holdBtn, { key: ' ' })
   })
 })
