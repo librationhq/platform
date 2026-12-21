@@ -1926,10 +1926,17 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
             for r in queued
         ]
         # #945 (Ruling 202: "high-need and harmed people are never held"):
-        # drive `high_need` recipients first within a notice, then oldest-due
-        # (`COALESCE(deferred_until, created_at)`), with `(recipient_ref,
-        # channel)` as the deterministic tiebreak.
-        if len(queued) > 1:
+        # once a notice has budget-deferred rows from a prior spent-budget beat
+        # (`OVER_BUDGET_DEFERRED_PREFIX`), drive `high_need` recipients first,
+        # then oldest-due (`COALESCE(deferred_until, created_at)`), with
+        # `(recipient_ref, channel)` as the deterministic tiebreak. Fresh
+        # single-beat notices keep the classic deterministic
+        # `ORDER BY recipient_ref, channel` contract pinned by mid-flight
+        # expiry witnesses (`test_journey_b_expiry_reach_holder`,
+        # `test_dispatch_expiry_attack_r6`).
+        if len(queued) > 1 and any(
+            _parse_over_budget_since(r[6]) is not None for r in queued
+        ):
             high_need_members = _high_need_members(
                 cur, tenant_id=tenant_id, traces=traces)
             queued.sort(key=lambda r: (

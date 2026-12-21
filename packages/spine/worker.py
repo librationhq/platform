@@ -1386,6 +1386,13 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     #   Tier 2 (`safety_adjacent` or `critical`/`urgent`): stranded -> queued -> pending
     #   Tier 3 (`elevated` / `routine`): stranded -> queued -> pending
     pass1_notice_ids: set[str] = set()
+    outbox_notice_ids: dict[str, str] = {
+        str(it.outbox_id).lower(): str(it.notice_id).lower()
+        for it in (getattr(se_batch, "scheduled", ()) or ())
+        if getattr(it, "outbox_id", None) is not None
+        and getattr(it, "notice_id", None) is not None
+    }
+    refused_outbox_ids: list[str] = []
 
     def _record_release_entries(entries: list) -> None:
         for entry in entries:
@@ -1480,12 +1487,14 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                 # lost claim. It is a refusal to send, never an ending: the
                 # item is back on `pending` and the next beat re-validates it.
                 refused.append({"outbox_id": outbox_id, "refused": str(exc)})
+                refused_outbox_ids.append(outbox_id)
                 continue
             except Exception as exc:  # noqa: BLE001 — one item, never the beat
                 if _is_fatal_world(conn, exc):
                     raise
                 refused.append({"outbox_id": outbox_id,
                                 "error": f"{type(exc).__name__}: {exc}"})
+                refused_outbox_ids.append(outbox_id)
                 continue
             dispatched.append(out)
             if isinstance(out, dict) and isinstance(out.get("notice_id"), str):
@@ -1523,9 +1532,10 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
             if not _budget_stopped(budget):
                 released_early = True
             if tier3_pending:
-                cutover, _ = _drive_pending_batch(tier3_pending)
+                cutover, tier3_nids = _drive_pending_batch(tier3_pending)
                 if cutover:
                     return _enclosure_stop()
+                pass1_notice_ids.update(tier3_nids)
         else:
             # Strict 3-tier execution (`harm_correction` -> `life_safety` ->
             # `ordinary`): stranded -> queued -> pending per tier.
@@ -1566,9 +1576,10 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
             if not _budget_stopped(budget):
                 released_early = True
             if tier3_pending:
-                cutover, _ = _drive_pending_batch(tier3_pending)
+                cutover, tier3_nids = _drive_pending_batch(tier3_pending)
                 if cutover:
                     return _enclosure_stop()
+                pass1_notice_ids.update(tier3_nids)
     else:
         cutover, _ = _drive_pending_batch(pending_ids)
         if cutover:
@@ -1632,37 +1643,67 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                                             budget=budget)
             except NotFictional:
                 return _enclosure_stop()
-        elif (isinstance(reconciled, dict) and reconciled.get("resent")
-              and not (budget is not None and budget.spent())):
-            # #945 [P1-1]: Pass 2 ONLY drives notices newly resent by
-            # `reconcile_ambiguous` (never re-visiting Pass-1 epoch-refused or
-            # unsendable notices, preventing duplicate `delivery.release_refused`
-            # seals and duplicate `report["released"]` entries).
+        else:
             skip_refused = {nid.lower() for nid in (epoch_refused | set(unsendable))}
-            if resent_notice_ids:
-                targets = resent_notice_ids - skip_refused
-                if targets:
+            need_resent = bool(
+                isinstance(reconciled, dict) and reconciled.get("resent")
+                and not (budget is not None and budget.spent())
+            )
+            need_post_pending_refused = bool(refused_outbox_ids)
+            if need_resent or need_post_pending_refused:
+                # #945 [P1-1] + #873: Pass 2 drives notices newly resent by
+                # `reconcile_ambiguous` (while budget remains) AND notices whose
+                # `run_send` raised after Pass 1 (e.g., a newly minted refused-seal
+                # notice whose `words_refused` must be recorded and alarmed on
+                # Beat 1, with any DB error on the refusal write propagating),
+                # never re-visiting Pass-1 epoch-refused or unsendable notices
+                # so `delivery.release_refused` seals and `report["released"]`
+                # entries are never duplicated.
+                exact_targets: set[str] | None = set()
+                if need_resent:
+                    if resent_notice_ids:
+                        exact_targets.update(
+                            {nid.lower() for nid in resent_notice_ids} - skip_refused
+                        )
+                    else:
+                        exact_targets = None
+                if need_post_pending_refused and exact_targets is not None:
+                    for oid in refused_outbox_ids:
+                        nid = outbox_notice_ids.get(oid.lower())
+                        if nid is None:
+                            exact_targets = None
+                            break
+                        if nid not in skip_refused and nid not in pass1_notice_ids:
+                            exact_targets.add(nid)
+                if exact_targets is not None:
+                    if exact_targets:
+                        try:
+                            more_released = release_deferred(
+                                conn, tenant_id=tenant_id, adapter=adapter,
+                                email_adapter=email_adapter, send_clock=send_clock,
+                                budget=budget, only_notice_ids=exact_targets,
+                            )
+                        except NotFictional:
+                            return _enclosure_stop()
+                        _record_release_entries(more_released)
+                else:
+                    resent_lower = (
+                        {nid.lower() for nid in resent_notice_ids}
+                        if need_resent
+                        else set()
+                    )
+                    exclude_pass2 = (pass1_notice_ids - resent_lower) | skip_refused
                     try:
                         more_released = release_deferred(
                             conn, tenant_id=tenant_id, adapter=adapter,
                             email_adapter=email_adapter, send_clock=send_clock,
-                            budget=budget, only_notice_ids=targets,
+                            budget=budget,
+                            **({"exclude_notice_ids": exclude_pass2}
+                               if exclude_pass2 else {}),
                         )
                     except NotFictional:
                         return _enclosure_stop()
                     _record_release_entries(more_released)
-            else:
-                try:
-                    more_released = release_deferred(
-                        conn, tenant_id=tenant_id, adapter=adapter,
-                        email_adapter=email_adapter, send_clock=send_clock,
-                        budget=budget,
-                        **({"exclude_notice_ids": pass1_notice_ids}
-                           if pass1_notice_ids else {}),
-                    )
-                except NotFictional:
-                    return _enclosure_stop()
-                _record_release_entries(more_released)
     # THE RIDE-BACK ASK'S SEND (2026-09-30; plan v3 §1.5c), after the
     # notices and in its own catch: at most `RATIFIED_PER_BEAT` approved
     # asks, each isolated, reported under `ride_back` only when non-zero.

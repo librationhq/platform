@@ -42,7 +42,7 @@ from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
-from psycopg.errors import CheckViolation, RaiseException  # noqa: E402
+from psycopg.errors import CheckViolation, OperationalError, RaiseException  # noqa: E402
 
 from packages.spine import worker  # noqa: E402
 from packages.spine.notify import send as send_mod  # noqa: E402
@@ -347,14 +347,18 @@ class TestCure945WorkerDispatchAndSend(unittest.TestCase):
         clock = _ManualClock()
         budget = SendBudget(SEND_BUDGET_SECONDS, clock=clock)
         wire = _SlowWire(clock, seconds=10.0)
-        # Stored alphabetically in DB (`a0..a2`, `zy`, `zz`), with `zz` high-need
-        # and `zy` older-due than `a2`.
+        # Beat 2+ budget-deferred tail stored alphabetically in DB
+        # (`a0..a2`, `zy`, `zz`), with `zz` high-need and `zy` older-due than `a2`.
+        deferred_stamp = (
+            f"{send_mod.OVER_BUDGET_DEFERRED_PREFIX}"
+            f"{(NOW - timedelta(minutes=3)).isoformat()}"
+        )
         rows = [
-            (DELIV_1, "a0-ord", "+14155550101", "tok-1", "sms", NOW),
-            (DELIV_2, "a1-ord", "+14155550102", "tok-2", "sms", NOW),
-            (DELIV_3, "a2-ord", "+14155550103", "tok-3", "sms", NOW),
-            (DELIV_4, "zy-older-ord", "+14155550104", "tok-4", "sms", NOW - timedelta(minutes=2)),
-            (DELIV_5, "zz-high-need", "+14155550105", "tok-5", "sms", NOW),
+            (DELIV_1, "a0-ord", "+14155550101", "tok-1", "sms", NOW, deferred_stamp),
+            (DELIV_2, "a1-ord", "+14155550102", "tok-2", "sms", NOW, deferred_stamp),
+            (DELIV_3, "a2-ord", "+14155550103", "tok-3", "sms", NOW, deferred_stamp),
+            (DELIV_4, "zy-older-ord", "+14155550104", "tok-4", "sms", NOW - timedelta(minutes=2), deferred_stamp),
+            (DELIV_5, "zz-high-need", "+14155550105", "tok-5", "sms", NOW, deferred_stamp),
         ]
         traces = [
             {"reason_refs": [MEM_ORD], "high_need": False},
@@ -1871,6 +1875,552 @@ class TestCure945WorkerDispatchAndSend(unittest.TestCase):
         self.assertEqual(rep["resumed"].get("error"), "RuntimeError: tier1 boom")
         self.assertEqual(rep["resumed"].get("resumed"), 3, rep["resumed"])
         self.assertEqual(rep["resumed"].get("refused"), 1, rep["resumed"])
+
+    def test_mq_rc1_fresh_single_notice_preserves_recipient_ref_order_on_mid_flight_expiry(self) -> None:
+        """[MQ Root Cause 1] On a fresh single-beat notice (no prior beat's
+        `OVER_BUDGET_DEFERRED_PREFIX` stamp), `_drive_queued` MUST preserve
+        the classic deterministic `ORDER BY recipient_ref, channel` order
+        pinned by `test_journey_b_expiry_reach_holder.py:566` and
+        `test_dispatch_expiry_attack_r6.py:368`:
+          - `a-reached..e-flying` go BEFORE `f-highneed` (so mid-flight expiry
+            during `e-flying` leaves `f-highneed` queued -> 1 held row withdrawn);
+          - `wf-m-zed` goes BEFORE `wf-q-opal` and `wf-r-hugh` (`high_need=True`);
+          - Zero `declared_dependencies` lookup runs on a fresh notice.
+        On Beat 2+ (once rows carry `OVER_BUDGET_DEFERRED_PREFIX`), `high_need`
+        jumps to the front."""
+        traces = [
+            {"reason_refs": [MEM_ORD], "high_need": False},
+            {"reason_refs": [DEP_HIGH], "high_need": True},
+        ]
+
+        # Subcase A: `test_journey_b_expiry_reach_holder` shape (e-flying expires
+        # mid-flight before f-highneed email is driven).
+        jb_rows = [
+            (DELIV_1, "hall-a-reached", "+14155550101", "tok-a", "sms", NOW, None),
+            (DELIV_2, "hall-e-flying", "+14155550105", "tok-e", "sms", NOW, None),
+            (DELIV_3, "hall-f-highneed", "f-highneed@example.edu", "tok-f", "email", NOW, None),
+        ]
+        jb_sent: list[str] = []
+        expired = [False]
+
+        class _ExpiringSms:
+            wire = "fake"
+
+            def send(self, *, endpoint, body, client_ref):
+                jb_sent.append(endpoint)
+                if endpoint == "+14155550105":
+                    expired[0] = True
+                return f"SM-{len(jb_sent)}"
+
+        class _Mail:
+            wire = "fake"
+
+            def send(self, *, endpoint, body, client_ref, subject):
+                jb_sent.append(endpoint)
+                return f"EM-{len(jb_sent)}"
+
+        def _turn_open(*_a, **_kw):
+            if expired[0]:
+                raise EpochStale("notice expired mid-flight")
+
+        jb_conn = _SqlConn(
+            lambda sql, _p: list(jb_rows)
+            if "FROM spine.delivery_projections" in sql
+            else ([("hall-f-highneed",)] if "FROM spine.declared_dependencies" in sql else [])
+        )
+        jb_consent = {
+            ("hall-a-reached", "sms"): ("+14155550101", None),
+            ("hall-e-flying", "sms"): ("+14155550105", None),
+            ("hall-f-highneed", "email"): ("f-highneed@example.edu", None),
+        }
+        with (
+            mock.patch.object(send_mod, "_enclosure"),
+            mock.patch.object(
+                send_mod, "_signed_head",
+                return_value=("Fictional alert.", "urgent", False, False, traces),
+            ),
+            mock.patch.object(send_mod, "_signed_audience", return_value=((), (), ())),
+            mock.patch.object(send_mod, "_consent_why", return_value=jb_consent),
+            mock.patch.object(send_mod, "_turn_is_open", side_effect=_turn_open),
+            mock.patch.object(send_mod, "_move"),
+        ):
+            with self.assertRaises(EpochStale):
+                send_mod._drive_queued(
+                    jb_conn,
+                    tenant_id=T1,
+                    card_id=CARD_1,
+                    notice_id=NOTICE_OLD,
+                    adapters={"sms": _ExpiringSms(), "email": _Mail()},
+                    send_clock=NOW,
+                    budget=SendBudget(SEND_BUDGET_SECONDS, clock=_ManualClock()),
+                )
+        self.assertEqual(
+            jb_sent,
+            ["+14155550101", "+14155550105"],
+            f"f-highneed jumped ahead of e-flying on fresh notice: {jb_sent}",
+        )
+        self.assertFalse(
+            any("declared_dependencies" in sql for sql, _p in jb_conn.executed),
+            "fresh single-beat notice should not query declared_dependencies",
+        )
+
+        # Subcase B: `test_dispatch_expiry_attack_r6` shape (`wf-m-zed` hook
+        # observes `wf-q-opal` and `wf-r-hugh` [high_need=True] still unsent).
+        r6_rows = [
+            (DELIV_1, "wf-m-zed-aaa", "+12015550101", "tok-z", "sms", NOW, None),
+            (DELIV_2, "wf-q-opal-aaa", "+12015550102", "tok-o", "sms", NOW, None),
+            (DELIV_3, "wf-r-hugh-aaa", "+12015550103", "tok-h", "sms", NOW, None),
+        ]
+        r6_sent: list[str] = []
+        observed_before_zed: list[str] = []
+
+        class _HeldAtZed:
+            wire = "fake"
+
+            def send(self, *, endpoint, body, client_ref):
+                if endpoint == "+12015550101":
+                    observed_before_zed.extend(r6_sent)
+                r6_sent.append(endpoint)
+                return f"SM-r6-{len(r6_sent)}"
+
+        r6_conn = _SqlConn(
+            lambda sql, _p: list(r6_rows)
+            if "FROM spine.delivery_projections" in sql
+            else ([("wf-r-hugh-aaa",)] if "FROM spine.declared_dependencies" in sql else [])
+        )
+        r6_consent = {(r[1], "sms"): (r[2], None) for r in r6_rows}
+        with (
+            mock.patch.object(send_mod, "_enclosure"),
+            mock.patch.object(
+                send_mod, "_signed_head",
+                return_value=("Fictional alert.", "elevated", False, False, traces),
+            ),
+            mock.patch.object(send_mod, "_signed_audience", return_value=((), (), ())),
+            mock.patch.object(send_mod, "_consent_why", return_value=r6_consent),
+            mock.patch.object(send_mod, "_turn_is_open"),
+            mock.patch.object(send_mod, "_move"),
+        ):
+            send_mod._drive_queued(
+                r6_conn,
+                tenant_id=T1,
+                card_id=CARD_1,
+                notice_id=NOTICE_OLD,
+                adapters={"sms": _HeldAtZed()},
+                send_clock=NOW,
+                budget=SendBudget(SEND_BUDGET_SECONDS, clock=_ManualClock()),
+            )
+        self.assertEqual(
+            observed_before_zed,
+            [],
+            f"hugh (high_need) was sent before zed on fresh notice: {observed_before_zed}",
+        )
+        self.assertEqual(r6_sent, ["+12015550101", "+12015550102", "+12015550103"])
+
+    def test_mq_rc2a_beat1_newly_minted_refused_seal_notices_alarm_and_record_words_refused(self) -> None:
+        """[MQ Root Cause 2 — Beat-1 refused-seal alarm] Reproduces
+        `test_refused_seal_attack_r1.py:230`, `test_notice_page_content_attack_r1.py:532`,
+        and `test_dispatch_expiry_refused.py:121`:
+        When Pass-1 `release_deferred` runs before `_drive_pending_batch` (setting
+        `released_early = True`) and `run_send` mints newly approved refused-seal
+        notice(s) then raises `ValueError`, Pass-2 `release_deferred` MUST still
+        inspect those notice(s) on Beat 1 so `words_refused` is recorded and
+        `_dispatch` raises `_Partial` naming every `notice '...' (<kind>)`."""
+        cases = (
+            (
+                "tier3_multi_refusals",
+                [OUTBOX_ORD, OUTBOX_NEW],
+                (
+                    SimpleNamespace(
+                        outbox_id=OUTBOX_ORD, notice_id=NOTICE_OLD,
+                        harm_correction=False, safety_adjacent=False, urgency="elevated",
+                    ),
+                    SimpleNamespace(
+                        outbox_id=OUTBOX_NEW, notice_id=NOTICE_NEW,
+                        harm_correction=False, safety_adjacent=False, urgency="elevated",
+                    ),
+                ),
+                {NOTICE_OLD: "seal", NOTICE_NEW: "legacy"},
+            ),
+            (
+                "tier2_urgent_refusal",
+                [OUTBOX_CRIT],
+                (
+                    SimpleNamespace(
+                        outbox_id=OUTBOX_CRIT, notice_id=NOTICE_CRIT,
+                        harm_correction=False, safety_adjacent=False, urgency="urgent",
+                    ),
+                ),
+                {NOTICE_CRIT: "legacy"},
+            ),
+            (
+                "tier1_harm_correction_refusal",
+                [OUTBOX_HC],
+                (
+                    SimpleNamespace(
+                        outbox_id=OUTBOX_HC, notice_id=NOTICE_HC_NEW,
+                        harm_correction=True, safety_adjacent=True, urgency="urgent",
+                    ),
+                ),
+                {NOTICE_HC_NEW: "belt"},
+            ),
+        )
+        for label, pending_oids, scheduled, expected_kinds in cases:
+            with self.subTest(case=label):
+                release_calls: list[dict] = []
+
+                def fake_release(_conn, *, priority_tier=None, only_notice_ids=None,
+                                 exclude_notice_ids=None, **_kw):
+                    release_calls.append({
+                        "tier": priority_tier,
+                        "only": sorted(only_notice_ids) if only_notice_ids is not None else None,
+                        "exclude": sorted(exclude_notice_ids) if exclude_notice_ids is not None else None,
+                    })
+                    if only_notice_ids is not None:
+                        return [
+                            {"notice_id": nid, "words_refused": expected_kinds[nid]}
+                            for nid in sorted(only_notice_ids)
+                            if nid in expected_kinds
+                        ]
+                    return []
+
+                se_batch = SimpleNamespace(
+                    mode_applied=False,
+                    scheduled=scheduled,
+                    deferred_ordinary=(),
+                    suppressed_duplicates=(),
+                )
+                with (
+                    mock.patch.object(worker, "_enclosure"),
+                    mock.patch.object(worker, "_arm_approved", return_value=len(pending_oids)),
+                    mock.patch.object(worker, "prioritize_pending_dispatches", return_value=se_batch),
+                    mock.patch.object(worker, "_pending_items", return_value=list(pending_oids)),
+                    mock.patch.object(worker, "_resume_stranded", return_value={}),
+                    mock.patch.object(worker, "release_deferred", side_effect=fake_release),
+                    mock.patch.object(
+                        worker, "run_send",
+                        side_effect=ValueError("notice seal refused at wire"),
+                    ),
+                    mock.patch.object(worker, "mark_ambiguous", return_value=0),
+                    mock.patch.object(worker, "reconcile_ambiguous", return_value={}),
+                    mock.patch.object(worker.ride_back, "send_due", return_value={}),
+                ):
+                    with self.assertRaises(worker._Partial) as raised:
+                        worker._dispatch(
+                            _SqlConn(),
+                            tenant_id=T1,
+                            adapter=SimpleNamespace(wire="fake"),
+                            claimant="worker-945",
+                            send_clock=NOW,
+                            budget=SendBudget(SEND_BUDGET_SECONDS, clock=_ManualClock()),
+                        )
+
+                alarm = str(raised.exception)
+                for nid, kind in expected_kinds.items():
+                    self.assertIn(f"notice {nid!r} ({kind})", alarm)
+                self.assertIn("released", raised.exception.report)
+                released_by_nid = {
+                    e["notice_id"]: e for e in raised.exception.report["released"]
+                }
+                for nid, kind in expected_kinds.items():
+                    self.assertEqual(released_by_nid.get(nid, {}).get("words_refused"), kind)
+                self.assertEqual(
+                    release_calls[-1]["only"],
+                    sorted(expected_kinds),
+                    f"Pass-2 release_deferred should target exact refused notices: {release_calls}",
+                )
+
+    def test_mq_rc2b_beat1_refused_seal_record_write_operational_error_propagates(self) -> None:
+        """[MQ Root Cause 2 — DB error on refusal write] Reproduces
+        `test_refused_seal_holds_nobody_back.py:499` (`point="the refusal's write"`):
+        On Beat 1 when `run_send` mints a refused-seal notice and raises `ValueError`,
+        Pass-2 `release_deferred` calls `record_unsendable`; an `OperationalError`
+        injected on `UPDATE ... SET detail ... IS DISTINCT FROM` MUST propagate out
+        of `_dispatch` (never swallowed into `{}`)."""
+        minted = [False]
+
+        def fake_run_send(_conn, **_kw):
+            minted[0] = True
+            raise ValueError(f"notice {NOTICE_NEW!r}: legacy seal")
+
+        def db_handler(sql, _params):
+            if "FROM spine.delivery_projections d" in sql:
+                return [(NOTICE_NEW, CARD_1, NOW)] if minted[0] else []
+            if "SET detail" in sql and "IS DISTINCT FROM" in sql:
+                raise OperationalError("the server closed the connection")
+            return []
+
+        se_batch = SimpleNamespace(
+            mode_applied=False,
+            scheduled=(
+                SimpleNamespace(
+                    outbox_id=OUTBOX_NEW, notice_id=NOTICE_NEW,
+                    harm_correction=False, safety_adjacent=False, urgency="elevated",
+                ),
+            ),
+            deferred_ordinary=(),
+            suppressed_duplicates=(),
+        )
+        with (
+            mock.patch.object(worker, "_enclosure"),
+            mock.patch.object(worker, "_arm_approved", return_value=1),
+            mock.patch.object(worker, "prioritize_pending_dispatches", return_value=se_batch),
+            mock.patch.object(worker, "_pending_items", return_value=[OUTBOX_NEW]),
+            mock.patch.object(worker, "_resume_stranded", return_value={}),
+            mock.patch.object(worker, "run_send", side_effect=fake_run_send),
+            mock.patch.object(worker, "mark_ambiguous", return_value=0),
+            mock.patch.object(worker, "reconcile_ambiguous", return_value={}),
+            mock.patch.object(worker.ride_back, "send_due", return_value={}),
+            mock.patch.object(send_mod, "_enclosure"),
+            mock.patch.object(send_mod, "verify_hold_epoch", return_value=None),
+            mock.patch.object(
+                send_mod, "check_sendable",
+                side_effect=send_mod.LegacySeal(f"notice {NOTICE_NEW!r}: legacy"),
+            ),
+        ):
+            with self.assertRaises(OperationalError) as caught:
+                worker._dispatch(
+                    _SqlConn(db_handler),
+                    tenant_id=T1,
+                    adapter=SimpleNamespace(wire="fake"),
+                    claimant="worker-945",
+                    send_clock=NOW,
+                    budget=SendBudget(SEND_BUDGET_SECONDS, clock=_ManualClock()),
+                )
+        self.assertIn("the server closed the connection", str(caught.exception))
+
+    def test_mq_rc2c_beat1_refused_seal_spent_budget_tx2_skew_sigterm_and_clean_count(self) -> None:
+        """[MQ Root Cause 2 edge cases]:
+        1. Tight/spent budget: refused-seal notice A fails in `_drive_pending_batch`,
+           then notice B spends the rest of `budget` (`budget.spent() == True`,
+           `budget.stopped() == False`). Pass-2 `release_deferred` STILL runs for
+           notice A with `budget_available=False`, records `words_refused`, and
+           raises `_Partial` without opening any wire.
+        2. Tx-2 skew: refused `outbox_id` absent from Tx-1 `se_batch.scheduled`
+           falls back to `exclude_notice_ids = pass1_notice_ids | skip_refused`
+           (excluding already-succeeded `tier3` notices too).
+        3. SIGTERM (F9): when `budget.stopped()` fires, Pass 2 does NOT run.
+        4. Mid-drive `EpochStale` in `_drive_pending_batch`: triggers targeted Pass-2
+           `release_deferred` so an epoch-refused notice with bad words still alarms.
+        5. Clean beat (zero refused `run_send`, zero `resent`): Pass 2 does NOT run
+           (`release_deferred.call_count == 1`)."""
+        # (1) Spent budget after refused-seal notice A + slow valid notice B
+        clock = _ManualClock(1000.0)
+        budget = SendBudget(SEND_BUDGET_SECONDS, clock=clock)
+        minted_a = [False]
+        verify_kwargs: list[dict] = []
+
+        def fake_run_send_spent(_conn, *, outbox_id, **_kw):
+            if outbox_id == OUTBOX_ORD:
+                minted_a[0] = True
+                raise ValueError(f"notice {NOTICE_OLD!r}: legacy")
+            clock.t += SEND_BUDGET_SECONDS  # notice B spends the beat's budget
+            return {"notice_id": NOTICE_NEW, "accepted": 3}
+
+        def fake_verify(_conn, **kw):
+            verify_kwargs.append(kw)
+            return None
+
+        def db_spent(sql, _p):
+            if "FROM spine.delivery_projections d" in sql:
+                return [(NOTICE_OLD, CARD_1, NOW)] if minted_a[0] else []
+            return []
+
+        se_two = SimpleNamespace(
+            mode_applied=False,
+            scheduled=(
+                SimpleNamespace(
+                    outbox_id=OUTBOX_ORD, notice_id=NOTICE_OLD,
+                    harm_correction=False, safety_adjacent=False, urgency="elevated",
+                ),
+                SimpleNamespace(
+                    outbox_id=OUTBOX_NEW, notice_id=NOTICE_NEW,
+                    harm_correction=False, safety_adjacent=False, urgency="elevated",
+                ),
+            ),
+            deferred_ordinary=(),
+            suppressed_duplicates=(),
+        )
+        with (
+            mock.patch.object(worker, "_enclosure"),
+            mock.patch.object(worker, "_arm_approved", return_value=2),
+            mock.patch.object(worker, "prioritize_pending_dispatches", return_value=se_two),
+            mock.patch.object(worker, "_pending_items", return_value=[OUTBOX_ORD, OUTBOX_NEW]),
+            mock.patch.object(worker, "_resume_stranded", return_value={}),
+            mock.patch.object(worker, "run_send", side_effect=fake_run_send_spent),
+            mock.patch.object(worker, "mark_ambiguous", return_value=0),
+            mock.patch.object(worker, "reconcile_ambiguous", return_value={}),
+            mock.patch.object(worker.ride_back, "send_due", return_value={}),
+            mock.patch.object(send_mod, "_enclosure"),
+            mock.patch.object(send_mod, "verify_hold_epoch", side_effect=fake_verify),
+            mock.patch.object(
+                send_mod, "check_sendable",
+                side_effect=send_mod.LegacySeal(f"notice {NOTICE_OLD!r}: legacy"),
+            ),
+            mock.patch.object(send_mod, "record_unsendable", return_value=True) as m_rec,
+            mock.patch.object(send_mod, "_drive_queued") as m_drive,
+        ):
+            with self.assertRaises(worker._Partial) as caught:
+                worker._dispatch(
+                    _SqlConn(db_spent),
+                    tenant_id=T1,
+                    adapter=SimpleNamespace(wire="fake"),
+                    claimant="worker-945",
+                    send_clock=NOW,
+                    budget=budget,
+                )
+        self.assertTrue(budget.spent())
+        self.assertFalse(budget.stopped())
+        self.assertIn(f"notice {NOTICE_OLD!r} (legacy)", str(caught.exception))
+        m_rec.assert_called_once()
+        m_drive.assert_not_called()
+        self.assertEqual(len(verify_kwargs), 1)
+        self.assertIs(verify_kwargs[0]["budget_available"], False)
+        self.assertIs(verify_kwargs[0]["stamp_thaw"], False)
+
+        # (2) Tx-2 skew fallback: refused outbox_id absent from Tx-1 se_batch.scheduled
+        pass2_calls: list[dict] = []
+
+        def fake_rel_skew(_conn, *, only_notice_ids=None, exclude_notice_ids=None, **_kw):
+            pass2_calls.append({
+                "only": sorted(only_notice_ids) if only_notice_ids is not None else None,
+                "exclude": sorted(exclude_notice_ids) if exclude_notice_ids is not None else None,
+            })
+            if len(pass2_calls) == 1:
+                return [{"notice_id": NOTICE_HC_OLD, "epoch_refused": "frozen"}]
+            return [{"notice_id": NOTICE_NEW, "words_refused": "malformed"}]
+
+        def fake_send_skew(_conn, *, outbox_id, **_kw):
+            if outbox_id == OUTBOX_ORD:
+                return {"notice_id": NOTICE_OLD, "accepted": 1}
+            raise ValueError(f"notice {NOTICE_NEW!r}: malformed")
+
+        se_empty = SimpleNamespace(
+            mode_applied=False, scheduled=(), deferred_ordinary=(), suppressed_duplicates=()
+        )
+        with (
+            mock.patch.object(worker, "_enclosure"),
+            mock.patch.object(worker, "_arm_approved", return_value=2),
+            mock.patch.object(worker, "prioritize_pending_dispatches", return_value=se_empty),
+            mock.patch.object(worker, "_pending_items", return_value=[OUTBOX_ORD, OUTBOX_NEW]),
+            mock.patch.object(worker, "_resume_stranded", return_value={}),
+            mock.patch.object(worker, "release_deferred", side_effect=fake_rel_skew),
+            mock.patch.object(worker, "run_send", side_effect=fake_send_skew),
+            mock.patch.object(worker, "mark_ambiguous", return_value=0),
+            mock.patch.object(worker, "reconcile_ambiguous", return_value={}),
+            mock.patch.object(worker, "check_sendable"),
+            mock.patch.object(worker.ride_back, "send_due", return_value={}),
+        ):
+            with self.assertRaises(worker._Partial) as caught_skew:
+                worker._dispatch(
+                    _SqlConn(),
+                    tenant_id=T1,
+                    adapter=SimpleNamespace(wire="fake"),
+                    claimant="worker-945",
+                    send_clock=NOW,
+                    budget=SendBudget(SEND_BUDGET_SECONDS, clock=_ManualClock()),
+                )
+        self.assertIn(f"notice {NOTICE_NEW!r} (malformed)", str(caught_skew.exception))
+        self.assertEqual(len(pass2_calls), 2)
+        self.assertIsNone(pass2_calls[1]["only"])
+        self.assertEqual(pass2_calls[1]["exclude"], sorted([NOTICE_HC_OLD, NOTICE_OLD]))
+
+        # (3) SIGTERM (F9) stops Pass 2 even when run_send failed
+        stop_flag = [False]
+        rel_count_stop = [0]
+
+        def fake_rel_stop(_conn, **_kw):
+            rel_count_stop[0] += 1
+            return []
+
+        def fake_send_stop(_conn, **_kw):
+            stop_flag[0] = True
+            raise ValueError("refused right as SIGTERM landed")
+
+        with (
+            mock.patch.object(worker, "_enclosure"),
+            mock.patch.object(worker, "_arm_approved", return_value=1),
+            mock.patch.object(worker, "prioritize_pending_dispatches", return_value=se_two),
+            mock.patch.object(worker, "_pending_items", return_value=[OUTBOX_ORD]),
+            mock.patch.object(worker, "_resume_stranded", return_value={}),
+            mock.patch.object(worker, "release_deferred", side_effect=fake_rel_stop),
+            mock.patch.object(worker, "run_send", side_effect=fake_send_stop),
+            mock.patch.object(worker, "mark_ambiguous") as m_amb,
+            mock.patch.object(worker, "reconcile_ambiguous") as m_rec_stop,
+            mock.patch.object(worker.ride_back, "send_due") as m_rb_stop,
+        ):
+            worker._dispatch(
+                _SqlConn(),
+                tenant_id=T1,
+                adapter=SimpleNamespace(wire="fake"),
+                claimant="worker-945",
+                send_clock=NOW,
+                budget=SendBudget(SEND_BUDGET_SECONDS, clock=_ManualClock(), stop=lambda: stop_flag[0]),
+            )
+        self.assertEqual(rel_count_stop[0], 1, "Pass 2 must not run after SIGTERM")
+        m_amb.assert_not_called()
+        m_rec_stop.assert_not_called()
+        m_rb_stop.assert_not_called()
+
+        # (4) Mid-drive EpochStale triggers targeted Pass-2 release_deferred
+        epoch_calls: list[dict] = []
+
+        def fake_rel_epoch(_conn, *, only_notice_ids=None, **_kw):
+            epoch_calls.append({"only": sorted(only_notice_ids) if only_notice_ids else None})
+            if only_notice_ids:
+                return [{"notice_id": NOTICE_OLD, "epoch_refused": "frozen"}]
+            return []
+
+        with (
+            mock.patch.object(worker, "_enclosure"),
+            mock.patch.object(worker, "_arm_approved", return_value=1),
+            mock.patch.object(worker, "prioritize_pending_dispatches", return_value=se_two),
+            mock.patch.object(worker, "_pending_items", return_value=[OUTBOX_ORD]),
+            mock.patch.object(worker, "_resume_stranded", return_value={}),
+            mock.patch.object(worker, "release_deferred", side_effect=fake_rel_epoch),
+            mock.patch.object(worker, "run_send", side_effect=EpochStale("freeze mid-drive")),
+            mock.patch.object(worker, "mark_ambiguous", return_value=0),
+            mock.patch.object(worker, "reconcile_ambiguous", return_value={}),
+            mock.patch.object(
+                worker, "check_sendable",
+                side_effect=send_mod.LegacySeal(f"notice {NOTICE_OLD!r}: legacy"),
+            ),
+            mock.patch.object(worker.ride_back, "send_due", return_value={}),
+        ):
+            with self.assertRaises(worker._Partial) as caught_ep:
+                worker._dispatch(
+                    _SqlConn(),
+                    tenant_id=T1,
+                    adapter=SimpleNamespace(wire="fake"),
+                    claimant="worker-945",
+                    send_clock=NOW,
+                    budget=SendBudget(SEND_BUDGET_SECONDS, clock=_ManualClock()),
+                )
+        self.assertEqual(epoch_calls, [{"only": None}, {"only": [NOTICE_OLD]}])
+        self.assertIn(f"notice {NOTICE_OLD!r} (legacy)", str(caught_ep.exception))
+
+        # (5) Clean beat: zero refused run_send, zero resent -> release_deferred called ONCE
+        with (
+            mock.patch.object(worker, "_enclosure"),
+            mock.patch.object(worker, "_arm_approved", return_value=1),
+            mock.patch.object(worker, "prioritize_pending_dispatches", return_value=se_two),
+            mock.patch.object(worker, "_pending_items", return_value=[OUTBOX_NEW]),
+            mock.patch.object(worker, "_resume_stranded", return_value={}),
+            mock.patch.object(worker, "release_deferred", return_value=[]) as m_rel_clean,
+            mock.patch.object(worker, "run_send", return_value={"notice_id": NOTICE_NEW, "accepted": 1}),
+            mock.patch.object(worker, "mark_ambiguous", return_value=0),
+            mock.patch.object(worker, "reconcile_ambiguous", return_value={}),
+            mock.patch.object(worker.ride_back, "send_due", return_value={}),
+        ):
+            rep_clean = worker._dispatch(
+                _SqlConn(),
+                tenant_id=T1,
+                adapter=SimpleNamespace(wire="fake"),
+                claimant="worker-945",
+                send_clock=NOW,
+                budget=SendBudget(SEND_BUDGET_SECONDS, clock=_ManualClock()),
+            )
+        self.assertEqual(m_rel_clean.call_count, 1)
+        self.assertEqual(len(rep_clean["dispatched"]), 1)
 
 
 class TestCure891MixedDeployReconcile(unittest.TestCase):
