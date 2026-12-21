@@ -73,6 +73,9 @@ const TOUCH_FUZZ_PX = 12
 /** Hard upper bound for a displaced-sibling refusal guard so an operator is
  *  never permanently locked out of acting on the sibling control. */
 const DISPLACED_SIBLING_TTL_MS = 5000
+/** Cap on retained pre-shift Cancel rects so alternating scroll/resize cycles
+ *  never accumulate unboundedly and deadlock Confirm (R4-ATTACK-2). */
+const MAX_PREV_CANCEL_RECTS = 8
 
 type Point = { x: number; y: number }
 type RectBox = { left: number; top: number; right: number; bottom: number }
@@ -135,6 +138,27 @@ function isPointerWithinControl(el: HTMLElement | null, ev: PointerLike): boolea
     return isPointInRect(pt, rect, pad)
   }
   return true
+}
+
+function isRectInViewport(rect: RectBox): boolean {
+  if (typeof window === 'undefined') return true
+  const vw = window.innerWidth || document.documentElement?.clientWidth || 0
+  const vh = window.innerHeight || document.documentElement?.clientHeight || 0
+  if (vw <= 0 || vh <= 0) return true
+  return rect.bottom > 0 && rect.top < vh && rect.right > 0 && rect.left < vw
+}
+
+function isInteractiveSiblingTarget(
+  target: EventTarget | null,
+  confirmEl: HTMLElement | null,
+): boolean {
+  if (!(target instanceof Element)) return false
+  if (confirmEl && confirmEl.contains(target)) return false
+  const interactive = target.closest(
+    'button, select, input, textarea, a[href], [role="button"], [tabindex]:not([tabindex="-1"])',
+  )
+  if (!interactive) return false
+  return !confirmEl || !confirmEl.contains(interactive)
 }
 
 function isTouchNearConfirm(el: HTMLElement | null, ev: PointerLike): boolean {
@@ -338,6 +362,8 @@ function HoldToSign(
   const holdStartedAt = useRef(0)
   const holdStartRectRef = useRef<RectBox | null>(null)
   const holdStartPointRef = useRef<Point | null>(null)
+  const holdCurrentPointRef = useRef<Point | null>(null)
+  const holdPointerTypeRef = useRef('')
   const activePointerId = useRef<number | null>(null)
   const blockedPointerActive = useRef(false)
   const blockedPointerId = useRef<number | null>(null)
@@ -360,6 +386,7 @@ function HoldToSign(
   const confirmLastRectRef = useRef<RectBox | null>(null)
   const cancelPrevRectsRef = useRef<RectBox[]>([])
   const lastResizeBurstAtRef = useRef<number | null>(null)
+  const lastScrollBurstAtRef = useRef<number | null>(null)
   const reflowStaleAimRef = useRef(false)
   const reflowAimPointRef = useRef<Point | null>(null)
   const reflowAimFromPreResizeRef = useRef(false)
@@ -385,6 +412,7 @@ function HoldToSign(
     confirmLastRectRef.current = null
     cancelPrevRectsRef.current = []
     lastResizeBurstAtRef.current = null
+    lastScrollBurstAtRef.current = null
     reflowStaleAimRef.current = false
     reflowAimPointRef.current = null
     reflowAimFromPreResizeRef.current = false
@@ -407,6 +435,8 @@ function HoldToSign(
     holdDraftKeyRef.current = undefined
     holdStartRectRef.current = null
     holdStartPointRef.current = null
+    holdCurrentPointRef.current = null
+    holdPointerTypeRef.current = ''
     lastHoldPointerPointRef.current = null
     activePointerId.current = null
     holdingRef.current = false
@@ -549,6 +579,19 @@ function HoldToSign(
     }
   }, [emitActive, resetConfirmGuards])
 
+  const hasActivePointerHoldLostContact = useCallback((): boolean => {
+    if (holdSource.current !== 'pointer') return false
+    const rect = readRectBox(control.current)
+    if (rect === null) return false
+    if (!isRectInViewport(rect)) return true
+    const pt = holdCurrentPointRef.current
+    if (pt !== null) {
+      const pad = holdPointerTypeRef.current === 'touch' ? TOUCH_FUZZ_PX : 0
+      if (!isPointInRect(pt, rect, pad)) return true
+    }
+    return false
+  }, [])
+
   useEffect(() => {
     if (typeof window === 'undefined') return
     const onWinKeyDownModality = (ev: KeyboardEvent) => {
@@ -560,14 +603,7 @@ function HoldToSign(
     const onWinMouseOrTouchModality = () => {
       lastModalityWasKeyboardRef.current = false
     }
-    const onWinPointerMoveCapture = (ev: PointerEvent) => {
-      if (timer.current !== null && holdSource.current === 'pointer'
-          && matchesTrackedPointer(activePointerId.current, ev, true)
-          && !isPointerWithinControl(control.current, ev)) {
-        cancelHold(true)
-      }
-      if (isSecondaryPointer(ev) || ev.pointerType === 'touch') return
-      const pt = readEventPoint(ev)
+    const notePassiveMouseMove = (pt: Point | null) => {
       if (!pt) return
       lastPointerPointRef.current = pt
       const displaced = siblingRefusedRef.current
@@ -579,14 +615,36 @@ function HoldToSign(
         }
       }
     }
+    const onWinPointerMoveCapture = (ev: PointerEvent) => {
+      if (timer.current !== null && holdSource.current === 'pointer'
+          && matchesTrackedPointer(activePointerId.current, ev, true)) {
+        if (!isPointerWithinControl(control.current, ev)) {
+          cancelHold(true)
+        } else {
+          const movedPt = readEventPoint(ev)
+          if (movedPt) holdCurrentPointRef.current = movedPt
+        }
+      }
+      if (isSecondaryPointer(ev) || ev.pointerType === 'touch') return
+      notePassiveMouseMove(readEventPoint(ev))
+    }
+    const onWinMouseMovePassive = (ev: MouseEvent) => {
+      notePassiveMouseMove(readEventPoint(ev))
+    }
     const onWinPointerDownPassive = (ev: PointerEvent) => {
       lastModalityWasKeyboardRef.current = false
       if (isSecondaryPointer(ev)) return
+      const pt = readEventPoint(ev)
       if (ev.pointerType === 'touch') {
         lastPointerPointRef.current = null
-      } else {
-        const pt = readEventPoint(ev)
-        if (pt) lastPointerPointRef.current = pt
+      } else if (pt) {
+        lastPointerPointRef.current = pt
+      }
+      const displaced = siblingRefusedRef.current
+      if (displaced && !absorbedDisplacedActiveRef.current && pt
+          && !isPointInRect(pt, displaced.rect, TOUCH_FUZZ_PX)
+          && !isWithinRadius(pt, displaced.point, SAME_POINT_RADIUS_PX)) {
+        onClearSiblingRefusedRef.current?.()
       }
     }
     const handleAbsorbedDisplacedEnd = (ev: PointerEvent, isCancel: boolean) => {
@@ -647,8 +705,25 @@ function HoldToSign(
         confirmPointerDownInProgressRef.current = false
       }
     }
-    const onWinScrollOrResizeClearDisplaced = () => {
-      if (siblingRefusedRef.current) onClearSiblingRefusedRef.current?.()
+    const onWinContextMenu = () => {
+      confirmPointerDownInProgressRef.current = false
+      confirmPointerActRef.current = null
+    }
+    const onWinScrollOrResize = () => {
+      if (timer.current !== null && hasActivePointerHoldLostContact()) {
+        cancelHold(true)
+      }
+      const displaced = siblingRefusedRef.current
+      if (!displaced) return
+      const ownRect = readRectBox(control.current)
+      if (ownRect === null) return
+      const overlapsRect = displaced.rect !== null
+        && rectsOverlap(ownRect, displaced.rect, TOUCH_FUZZ_PX)
+      const overlapsPoint = displaced.point !== null
+        && isPointInRect(displaced.point, ownRect, SAME_POINT_RADIUS_PX)
+      if (!overlapsRect && !overlapsPoint) {
+        onClearSiblingRefusedRef.current?.()
+      }
     }
     const clearWindowInterruption = () => {
       confirmPointerDownInProgressRef.current = false
@@ -657,6 +732,7 @@ function HoldToSign(
       lastPointerPointRef.current = null
       absorbedDisplacedActiveRef.current = false
       absorbedDisplacedPointerIdRef.current = null
+      if (siblingRefusedRef.current) onClearSiblingRefusedRef.current?.()
       if (timer.current !== null) cancelHold(true)
       completedPointerPendingRelease.current = false
       activePointerId.current = null
@@ -676,12 +752,17 @@ function HoldToSign(
     window.addEventListener('mousedown', onWinMouseOrTouchModality, { capture: true, passive: true })
     window.addEventListener('touchstart', onWinMouseOrTouchModality, { capture: true, passive: true })
     window.addEventListener('pointermove', onWinPointerMoveCapture, { capture: true, passive: true })
+    window.addEventListener('mousemove', onWinMouseMovePassive, { passive: true })
     window.addEventListener('pointerdown', onWinPointerDownPassive, { capture: true, passive: true })
     window.addEventListener('pointerup', onWinPointerUp, { capture: true })
     window.addEventListener('pointercancel', onWinPointerCancel, { capture: true })
     window.addEventListener('mouseup', onWinMouseUp)
-    window.addEventListener('scroll', onWinScrollOrResizeClearDisplaced, { capture: true, passive: true })
-    window.addEventListener('resize', onWinScrollOrResizeClearDisplaced, { passive: true })
+    window.addEventListener('contextmenu', onWinContextMenu, { capture: true })
+    window.addEventListener('scroll', onWinScrollOrResize, { capture: true, passive: true })
+    window.addEventListener('resize', onWinScrollOrResize, { passive: true })
+    const vv = window.visualViewport
+    vv?.addEventListener('scroll', onWinScrollOrResize, { passive: true })
+    vv?.addEventListener('resize', onWinScrollOrResize, { passive: true })
     window.addEventListener('blur', onWinBlur)
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', onVisibilityChange)
@@ -691,18 +772,22 @@ function HoldToSign(
       window.removeEventListener('mousedown', onWinMouseOrTouchModality, { capture: true })
       window.removeEventListener('touchstart', onWinMouseOrTouchModality, { capture: true })
       window.removeEventListener('pointermove', onWinPointerMoveCapture, { capture: true })
+      window.removeEventListener('mousemove', onWinMouseMovePassive)
       window.removeEventListener('pointerdown', onWinPointerDownPassive, { capture: true })
       window.removeEventListener('pointerup', onWinPointerUp, { capture: true })
       window.removeEventListener('pointercancel', onWinPointerCancel, { capture: true })
       window.removeEventListener('mouseup', onWinMouseUp)
-      window.removeEventListener('scroll', onWinScrollOrResizeClearDisplaced, { capture: true })
-      window.removeEventListener('resize', onWinScrollOrResizeClearDisplaced)
+      window.removeEventListener('contextmenu', onWinContextMenu, { capture: true })
+      window.removeEventListener('scroll', onWinScrollOrResize, { capture: true })
+      window.removeEventListener('resize', onWinScrollOrResize)
+      vv?.removeEventListener('scroll', onWinScrollOrResize)
+      vv?.removeEventListener('resize', onWinScrollOrResize)
       window.removeEventListener('blur', onWinBlur)
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVisibilityChange)
       }
     }
-  }, [handleActivePointerHoldEnd, handleCompletedPointerEnd, handleBlockedPointerEnd, cancelHold])
+  }, [handleActivePointerHoldEnd, handleCompletedPointerEnd, handleBlockedPointerEnd, hasActivePointerHoldLostContact, cancelHold])
 
   useEffect(() => {
     if (!ready) {
@@ -748,13 +833,16 @@ function HoldToSign(
     confirmLastRectRef.current = readRectBox(confirmBtnRef.current)
     cancelPrevRectsRef.current = []
     lastResizeBurstAtRef.current = null
+    lastScrollBurstAtRef.current = null
     if (typeof window === 'undefined') return
     const pushPrevCancelRect = (prev: RectBox | null, fresh: RectBox | null) => {
       if (!prev) return
       if (fresh && sameRect(prev, fresh)) return
-      if (!cancelPrevRectsRef.current.some((r) => sameRect(r, prev))) {
-        cancelPrevRectsRef.current.push(prev)
+      if (cancelPrevRectsRef.current.some((r) => sameRect(r, prev))) return
+      if (cancelPrevRectsRef.current.length >= MAX_PREV_CANCEL_RECTS) {
+        cancelPrevRectsRef.current.shift()
       }
+      cancelPrevRectsRef.current.push(prev)
     }
     const onViewportShift = (isResize: boolean) => {
       const now = Date.now()
@@ -788,10 +876,18 @@ function HoldToSign(
         if (cancelMoved) {
           const inResizeBurst = isResize && lastResizeBurstAtRef.current !== null
             && now - lastResizeBurstAtRef.current <= COMPAT_CLICK_WINDOW_MS
-          if (!inResizeBurst) {
+          const inScrollBurst = !isResize && lastScrollBurstAtRef.current !== null
+            && now - lastScrollBurstAtRef.current <= COMPAT_CLICK_WINDOW_MS
+          if (!inResizeBurst && !inScrollBurst) {
             pushPrevCancelRect(prevCancel, freshCancel)
           }
-          lastResizeBurstAtRef.current = isResize ? now : null
+          if (isResize) {
+            lastResizeBurstAtRef.current = now
+            lastScrollBurstAtRef.current = null
+          } else {
+            lastScrollBurstAtRef.current = now
+            lastResizeBurstAtRef.current = null
+          }
         }
         if (freshCancel) cancelLastRectRef.current = freshCancel
         if (freshConfirm) confirmLastRectRef.current = freshConfirm
@@ -816,6 +912,7 @@ function HoldToSign(
     const onResize = () => onViewportShift(true)
     const onWinTouchNearConfirm = (ev: PointerEvent) => {
       if (ev.target instanceof Node && confirmBtnRef.current?.contains(ev.target)) return
+      if (isInteractiveSiblingTarget(ev.target, confirmBtnRef.current)) return
       if (isTouchNearConfirm(confirmBtnRef.current, ev)) {
         noteConfirmPointerDownRef.current(ev, false)
       }
@@ -843,6 +940,7 @@ function HoldToSign(
             lastBlockedPointRef.current = null
             cancelPrevRectsRef.current = []
             lastResizeBurstAtRef.current = null
+            lastScrollBurstAtRef.current = null
             cancelLastRectRef.current = readRectBox(cancelBtnRef.current)
             confirmLastRectRef.current = readRectBox(confirmBtnRef.current)
           }
@@ -928,11 +1026,17 @@ function HoldToSign(
   }
 
   const commit = () => {
+    if (hasActivePointerHoldLostContact()) {
+      cancelHold(true)
+      return
+    }
     const source = holdSource.current
     const pid = activePointerId.current
     const armedDraft = holdDraftKeyRef.current
     const commitRect = holdStartRectRef.current || readRectBox(control.current)
-    const commitPoint = holdStartPointRef.current
+    const commitPoint = source === 'pointer'
+      ? holdStartPointRef.current
+      : lastPointerPointRef.current
     clearTimer()
     if (!readyRef.current || inFlight.current || sendingRef.current
         || armedDraft !== draftKeyRef.current) {
@@ -952,7 +1056,7 @@ function HoldToSign(
         returnFocus.current = false
         return
       }
-      if (source === 'pointer' && (commitRect || commitPoint)) {
+      if (commitRect || commitPoint) {
         onRefusedAtRef.current?.({ rect: commitRect, point: commitPoint, at: Date.now() })
       }
       if (!mountedRef.current || !shouldRestore) return
@@ -1017,7 +1121,11 @@ function HoldToSign(
     return true
   }
 
-  function start(source: 'pointer' | 'key', pointerId: number | null = null) {
+  function start(
+    source: 'pointer' | 'key',
+    pointerId: number | null = null,
+    pointerType = '',
+  ) {
     if (!readyRef.current || confirmingRef.current || inFlight.current
         || sendingRef.current || timer.current !== null) {
       return
@@ -1032,8 +1140,10 @@ function HoldToSign(
     // Pass upward directly under the operator's aim (Hazard 3 / issue 563).
     holdSource.current = source
     holdDraftKeyRef.current = draftKeyRef.current
-    holdStartRectRef.current = source === 'pointer' ? readRectBox(control.current) : null
+    holdStartRectRef.current = readRectBox(control.current)
     holdStartPointRef.current = source === 'pointer' ? lastHoldPointerPointRef.current : null
+    holdCurrentPointRef.current = source === 'pointer' ? lastHoldPointerPointRef.current : null
+    holdPointerTypeRef.current = source === 'pointer' ? pointerType : ''
     activePointerId.current = source === 'pointer' ? pointerId : null
     holdStartedAt.current = Date.now()
     holdingRef.current = true
@@ -1092,9 +1202,8 @@ function HoldToSign(
       if (confirmingRef.current) close(false)
       return
     }
-    const commitRect = clickPoint
-      ? (readRectBox(confirmBtnRef.current) || readRectBox(control.current))
-      : null
+    const commitRect = readRectBox(confirmBtnRef.current) || readRectBox(control.current)
+    const refusedPoint = clickPoint || lastPointerPointRef.current
     let accepted = false
     try {
       accepted = await send()
@@ -1104,8 +1213,8 @@ function HoldToSign(
         if (confirmingRef.current) close(false)
         else returnFocus.current = false
       } else {
-        if (clickPoint && (commitRect || clickPoint)) {
-          onRefusedAtRef.current?.({ rect: commitRect, point: clickPoint, at: Date.now() })
+        if (commitRect || refusedPoint) {
+          onRefusedAtRef.current?.({ rect: commitRect, point: refusedPoint, at: Date.now() })
         }
         if (confirmingRef.current) {
           const at = document.activeElement
@@ -1143,7 +1252,7 @@ function HoldToSign(
         }
         if (siblingRefusedRef.current) onClearSiblingRefusedRef.current?.()
         lastHoldPointerPointRef.current = pt
-        start('pointer', typeof ev.pointerId === 'number' ? ev.pointerId : null)
+        start('pointer', typeof ev.pointerId === 'number' ? ev.pointerId : null, ev.pointerType || '')
       }}
       onPointerUp={(ev) => {
         if (handleActivePointerHoldEnd(ev, false)) return
@@ -1264,6 +1373,7 @@ function HoldToSign(
             lastBlockedPointRef.current = null
             cancelPrevRectsRef.current = []
             lastResizeBurstAtRef.current = null
+            lastScrollBurstAtRef.current = null
             cancelLastRectRef.current = readRectBox(cancelBtnRef.current)
             confirmLastRectRef.current = readRectBox(confirmBtnRef.current)
           }
@@ -1306,6 +1416,7 @@ function HoldToSign(
               lastBlockedPointRef.current = null
               cancelPrevRectsRef.current = []
               lastResizeBurstAtRef.current = null
+              lastScrollBurstAtRef.current = null
               cancelLastRectRef.current = readRectBox(cancelBtnRef.current)
               confirmLastRectRef.current = readRectBox(confirmBtnRef.current)
             }
