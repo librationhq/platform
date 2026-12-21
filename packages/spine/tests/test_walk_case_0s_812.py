@@ -4,6 +4,7 @@
 import os
 import pathlib
 import signal
+import time
 import unittest
 from unittest import mock
 
@@ -1835,6 +1836,424 @@ class ScreenCallsUrlPropBindingTests(unittest.TestCase):
                 ("POST", "/api/exported-arrow-act"),
                 ("PUT", "/api/exported-props-obj-send"),
                 ("POST", "/api/called-explicit-url-real"),
+            ],
+        )
+
+    def test_r6_p1_1_env_sig_5x16_stress_is_fast(self):
+        # 5 nested scopes x 16 local closures (~3.7 KB TSX): must stay linear
+        # and finish well under 1.0s (no O(N^5) blowup in envSig / valKey).
+        parts = [
+            "async function post(u: string) { return fetch(u, { method: 'POST' }) }",
+            "export function DeepNested({ url }: { url: string }) {",
+        ]
+        for lvl in range(5):
+            indent = "  " * (lvl + 1)
+            for k in range(16):
+                parts.append(
+                    f"{indent}const fn_{lvl}_{k} = (x: string) => x"
+                )
+            parts.append(f"{indent}function level_{lvl}() {{")
+        inner = "  " * 6
+        parts.append(f"{inner}return post('/api/deep-5x16-real')")
+        for lvl in range(4, -1, -1):
+            indent = "  " * (lvl + 1)
+            parts.append(f"{indent}}}")
+            parts.append(f"{indent}void level_{lvl}")
+        parts.append("  return <code>{url}</code>")
+        parts.append("}")
+        source = "\n".join(parts)
+        self.assertGreater(len(source), 3000)
+        # Prime worker so we measure pure analysis latency.
+        case.screen_calls("fetch('/api/prime')")
+        t0 = time.monotonic()
+        calls = case.screen_calls(source)
+        elapsed = time.monotonic() - t0
+        self.assertEqual(calls, [("POST", "/api/deep-5x16-real")])
+        self.assertLess(
+            elapsed, 1.0,
+            f"5x16 nested closure TSX took {elapsed:.3f}s (expected < 1.0s)",
+        )
+
+    def test_r6_p1_2_and_p2_1_extra_args_str_obj_and_round0_fn_summary(self):
+        source = """
+        function apiCall(url: string, method: string) {
+          return fetch(url, { method })
+        }
+        function sendWith(url: string, act: (u: string) => void) {
+          return act(url)
+        }
+        function request(url: string, init?: RequestInit) {
+          return fetch(url, init)
+        }
+        export function Screen() {
+          // Call sendWith BEFORE hoisted `post` is analyzed in Round 0.
+          sendWith('/api/r0-post-real', post)
+          sendWith('/api/r0-copy-ignored', copyOnly)
+          apiCall('/api/str-post-real', 'POST')
+          apiCall('/api/str-delete-real', 'DELETE')
+          request('/api/obj-post-real', { method: 'POST' })
+          request('/api/obj-delete-real', { method: 'DELETE' })
+          request('/api/obj-get-real', {})
+          return null
+        }
+        function post(url: string) {
+          return fetch(url, { method: 'POST' })
+        }
+        function copyOnly(url: string) {
+          return navigator.clipboard.writeText(url)
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/r0-post-real"),
+                ("POST", "/api/str-post-real"),
+                ("DELETE", "/api/str-delete-real"),
+                ("POST", "/api/obj-post-real"),
+                ("DELETE", "/api/obj-delete-real"),
+                ("GET", "/api/obj-get-real"),
+            ],
+        )
+
+    def test_r6_p1_3_conditional_spread_object_does_not_clobber_prior_keys(self):
+        source = """
+        async function post(url: string) {
+          return fetch(url, { method: 'POST' })
+        }
+        function ConfirmAct({ url }: { url: string }) {
+          return <button onClick={() => post(url)}>Go</button>
+        }
+        export function Screen({ cond }: { cond: boolean }) {
+          const opt = { ...(cond && { url: '/api/opt-url', method: 'POST' }) }
+          const combined = { url: '/api/base-url', ...opt }
+          fetch('/api/put-or-post', { method: 'PUT', ...opt })
+          fetch('/api/opt-only-method', { ...opt })
+          return (
+            <div>
+              <ConfirmAct {...combined} />
+              <ConfirmAct url="/api/jsx-base-url" {...opt} />
+            </div>
+          )
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/opt-url"),
+                ("POST", "/api/base-url"),
+                ("PUT", "/api/put-or-post"),
+                ("POST", "/api/put-or-post"),
+                ("POST", "/api/opt-only-method"),
+                ("GET", "/api/opt-only-method"),
+                ("POST", "/api/jsx-base-url"),
+            ],
+        )
+
+    def test_r6_p1_4_and_p2_3_loop_break_continue_and_labeled_break(self):
+        source = """
+        function ForOfBreak({ items }: { items: string[] }) {
+          let url = ''
+          for (const item of items) {
+            if (item === 'go') {
+              url = '/api/for-break-real'
+              break
+            }
+            return null
+          }
+          fetch(url, { method: 'POST' })
+          return null
+        }
+        function WhileBreak({ cond }: { cond: boolean }) {
+          let url = ''
+          while (cond) {
+            if (cond) {
+              url = '/api/while-break-real'
+              break
+            }
+            return null
+          }
+          fetch(url, { method: 'PUT' })
+          return null
+        }
+        function DoWhileBreak({ url }: { url: string }) {
+          do {
+            url = '/api/do-break-real'
+            break
+          } while (false)
+          fetch(url, { method: 'POST' })
+          return null
+        }
+        function ForOfContinue({ items }: { items: string[] }) {
+          let url = ''
+          for (const item of items) {
+            if (item === 'set') {
+              url = '/api/for-continue-real'
+              continue
+            }
+            fetch(url, { method: 'DELETE' })
+          }
+          return null
+        }
+        function LabeledSwitchBreak({ url, mode }: { url: string; mode: string }) {
+          outer: {
+            switch (mode) {
+              case 'go':
+                url = '/api/labeled-switch-break-real'
+                break outer
+              default:
+                return <code>{url}</code>
+            }
+            return null
+          }
+          fetch(url, { method: 'POST' })
+          return null
+        }
+        function LabeledLoopBreak({ items }: { items: string[] }) {
+          let url = ''
+          outer: for (const a of items) {
+            for (const b of items) {
+              if (a === b) {
+                url = '/api/labeled-loop-break-real'
+                break outer
+              }
+            }
+            return null
+          }
+          fetch(url, { method: 'PATCH' })
+          return null
+        }
+        export function Screen() {
+          return (
+            <div>
+              <ForOfBreak items={[]} />
+              <WhileBreak cond={true} />
+              <DoWhileBreak url="/api/do-prop-ignored" />
+              <ForOfContinue items={[]} />
+              <LabeledSwitchBreak url="/api/labeled-switch-prop-ignored" mode="go" />
+              <LabeledLoopBreak items={[]} />
+            </div>
+          )
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/for-break-real"),
+                ("PUT", "/api/while-break-real"),
+                ("POST", "/api/do-break-real"),
+                ("DELETE", "/api/for-continue-real"),
+                ("POST", "/api/labeled-switch-break-real"),
+                ("PATCH", "/api/labeled-loop-break-real"),
+            ],
+        )
+
+    def test_r6_p1_5_and_p2_4_props_fallback_and_nested_destructuring_defaults(self):
+        source = """
+        async function post(url: string) {
+          return fetch(url, { method: 'POST' })
+        }
+        function copyOnly(url: string) {
+          return navigator.clipboard.writeText(url)
+        }
+        function FallbackNullish(props?: { url: string; act?: (u: string) => void }) {
+          const { url, act = post } = props ?? {}
+          return <button onClick={() => act(url)}>Go</button>
+        }
+        function FallbackOr(props?: { url: string; act?: (u: string) => void }) {
+          const { url, act = post } = props || {}
+          return <button onClick={() => act(url)}>Go</button>
+        }
+        function NestedDefaultUrl({ cfg: { url = '/api/nested-prop-default' } = {} }: { cfg?: { url?: string } }) {
+          return <button onClick={() => post(url)}>Go</button>
+        }
+        function NestedExplicitOnly({ cfg: { url = '/api/nested-overridden-ignored' } = {} }: { cfg?: { url?: string } }) {
+          return <button onClick={() => post(url)}>Go</button>
+        }
+        function NestedDisplay({ cfg: { url = '/api/nested-display-ignored' } = {} }: { cfg?: { url?: string } }) {
+          return <code>{url}</code>
+        }
+        function NestedDefaultHelper({ url, cfg: { act = post } = {} }: { url: string; cfg?: { act?: (u: string) => void } }) {
+          return <button onClick={() => act(url)}>Go</button>
+        }
+        export function Screen() {
+          return (
+            <div>
+              <FallbackNullish url="/api/fb-nullish-default-real" />
+              <FallbackNullish act={copyOnly} url="/api/fb-nullish-override-ignored" />
+              <FallbackOr url="/api/fb-or-default-real" />
+              <FallbackOr act={copyOnly} url="/api/fb-or-override-ignored" />
+              <NestedDefaultUrl />
+              <NestedExplicitOnly cfg={{ url: '/api/nested-explicit-real' }} />
+              <NestedDisplay />
+              <NestedDisplay cfg={{ url: '/api/nested-display-explicit-ignored' }} />
+              <NestedDefaultHelper url="/api/nh-default-real" />
+              <NestedDefaultHelper url="/api/nh-empty-cfg-real" cfg={{}} />
+              <NestedDefaultHelper url="/api/nh-override-ignored" cfg={{ act: copyOnly }} />
+            </div>
+          )
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/nested-prop-default"),
+                ("POST", "/api/fb-nullish-default-real"),
+                ("POST", "/api/fb-or-default-real"),
+                ("POST", "/api/nested-explicit-real"),
+                ("POST", "/api/nh-default-real"),
+                ("POST", "/api/nh-empty-cfg-real"),
+            ],
+        )
+
+    def test_r6_p1_6_try_early_return_finally_preserves_assigned_url(self):
+        source = """
+        function TryReturnFinally({ url }: { url: string }) {
+          try {
+            url = '/api/try-ret-fin-real'
+            return <code>done</code>
+          } finally {
+            fetch(url, { method: 'POST' })
+          }
+        }
+        function TryCondReturnFinally({ url, flag }: { url: string; flag: boolean }) {
+          try {
+            if (flag) {
+              url = '/api/try-early-real'
+              return <code>early</code>
+            }
+            url = '/api/try-norm-real'
+          } finally {
+            fetch(url, { method: 'PUT' })
+          }
+          return null
+        }
+        function TryCatchBothReturnFinally({ url }: { url: string }) {
+          try {
+            url = '/api/tc-try-real'
+            return 1
+          } catch {
+            url = '/api/tc-catch-real'
+            return 2
+          } finally {
+            fetch(url, { method: 'DELETE' })
+          }
+        }
+        export function Screen() {
+          return (
+            <div>
+              <TryReturnFinally url="/api/try-ret-prop-ignored" />
+              <TryCondReturnFinally url="/api/try-cond-prop-ignored" flag={true} />
+              <TryCatchBothReturnFinally url="/api/tc-prop-ignored" />
+            </div>
+          )
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/try-ret-fin-real"),
+                ("PUT", "/api/try-early-real"),
+                ("PUT", "/api/try-norm-real"),
+                ("DELETE", "/api/tc-try-real"),
+                ("DELETE", "/api/tc-catch-real"),
+            ],
+        )
+
+    def test_r6_p1_7_undefined_branch_spread_keeps_default_url(self):
+        source = """
+        async function post(url: string) {
+          return fetch(url, { method: 'POST' })
+        }
+        function DefaultUrl({ url = '/api/default-prop-url-r6' }: { url?: string; label?: string }) {
+          return <button onClick={() => post(url)}>Go</button>
+        }
+        function DefaultUrlUndefOnly({ url = '/api/default-undef-spread-r6' }: { url?: string }) {
+          return <button onClick={() => post(url)}>Go</button>
+        }
+        export function Screen({ cond }: { cond: boolean }) {
+          return (
+            <div>
+              <DefaultUrl {...(cond ? { label: 'x' } : undefined)} />
+              <DefaultUrlUndefOnly {...undefined} />
+            </div>
+          )
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/default-prop-url-r6"),
+                ("POST", "/api/default-undef-spread-r6"),
+            ],
+        )
+
+    def test_r6_p1_8_prop_default_evaluates_in_fn_scope(self):
+        source = """
+        async function post(url: string) {
+          return fetch(url, { method: 'POST' })
+        }
+        const base = '/api/outer-shadowed-ignored'
+        function ChainedDefault({
+          base = '/api/inner-chained-real',
+          url = base,
+        }: { base?: string; url?: string }) {
+          return <button onClick={() => post(url)}>Go</button>
+        }
+        function LocalConstDefault(props?: { url?: string }) {
+          const base = '/api/inner-local-real'
+          const { url = base } = props ?? {}
+          return <button onClick={() => post(url)}>Go</button>
+        }
+        function PassedPropDefault({
+          fallback,
+          url = fallback,
+        }: { fallback?: string; url?: string }) {
+          return <button onClick={() => post(url)}>Go</button>
+        }
+        export function Screen() {
+          return (
+            <div>
+              <ChainedDefault />
+              <ChainedDefault base="/api/passed-base-real" />
+              <LocalConstDefault />
+              <PassedPropDefault fallback="/api/passed-fallback-real" />
+            </div>
+          )
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/inner-chained-real"),
+                ("POST", "/api/inner-local-real"),
+                ("POST", "/api/passed-base-real"),
+                ("POST", "/api/passed-fallback-real"),
+            ],
+        )
+
+    def test_r6_p2_2_nested_memo_forward_ref_uncalled_export_default_helper(self):
+        source = """
+        import React, { memo, forwardRef } from 'react'
+        export const NestedWrapped = memo(forwardRef(
+          ({ send = fetch }: { send?: typeof fetch }, _ref: unknown) => (
+            <button onClick={() => send('/api/nested-wrap-export-real', { method: 'POST' })}>
+              Go
+            </button>
+          ),
+        ))
+        export const ReactNestedWrapped = React.memo(React.forwardRef(
+          ({ send = fetch }: { send?: typeof fetch }, _ref: unknown) => (
+            <button onClick={() => send('/api/react-nested-wrap-real', { method: 'PUT' })}>
+              Put
+            </button>
+          ),
+        ))
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/nested-wrap-export-real"),
+                ("PUT", "/api/react-nested-wrap-real"),
             ],
         )
 
