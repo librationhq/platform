@@ -2439,6 +2439,204 @@ class ScreenCallsUrlPropBindingTests(unittest.TestCase):
             ],
         )
 
+    def test_r8_p1_1_double_nested_try_finally_forwards_inner_mutation(self):
+        source = """
+        function DoubleNestedReturn({ url }: { url: string }) {
+          try {
+            try {
+              return <code>{url}</code>
+            } finally {
+              url = '/api/inner-fin-ret-real'
+            }
+          } finally {
+            fetch(url, { method: 'POST' })
+          }
+        }
+        function DoubleNestedThrow({ url }: { url: string }) {
+          try {
+            try {
+              throw new Error(url)
+            } finally {
+              url = '/api/inner-fin-throw-real'
+            }
+          } finally {
+            fetch(url, { method: 'PUT' })
+          }
+        }
+        export function Screen() {
+          return (
+            <div>
+              <DoubleNestedReturn url="/api/double-ret-prop-ignored" />
+              <DoubleNestedThrow url="/api/double-throw-prop-ignored" />
+            </div>
+          )
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/inner-fin-ret-real"),
+                ("PUT", "/api/inner-fin-throw-real"),
+            ],
+        )
+
+    def test_r8_p1_2_try_finally_return_and_break_do_not_cross_contaminate(self):
+        source = """
+        function LoopTryReturnAndBreak({ url, items }: { url: string; items: string[] }) {
+          for (const item of items) {
+            try {
+              if (item === 'go') {
+                url = '/api/break-only-real'
+                break
+              }
+              return <code>{url}</code>
+            } finally {
+              console.log('cleanup')
+            }
+          }
+          fetch(url, { method: 'POST' })
+          return null
+        }
+        function DoTryReturnAndBreak({ url, ok }: { url: string; ok: boolean }) {
+          do {
+            try {
+              if (ok) {
+                url = '/api/do-break-only-real'
+                break
+              }
+              return <code>{url}</code>
+            } finally {
+              console.log('cleanup')
+            }
+          } while (false)
+          fetch(url, { method: 'PUT' })
+          return null
+        }
+        export function Screen() {
+          return (
+            <div>
+              <LoopTryReturnAndBreak url="/api/loop-zero-iter-prop-real" items={[]} />
+              <DoTryReturnAndBreak url="/api/do-return-prop-must-not-leak" ok={true} />
+            </div>
+          )
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/break-only-real"),
+                ("PUT", "/api/do-break-only-real"),
+                ("POST", "/api/loop-zero-iter-prop-real"),
+            ],
+        )
+
+    def test_r8_p1_3_catch_receives_throw_call_and_inner_finally_unwound_state(self):
+        source = """
+        function CatchExplicitThrow() {
+          let url = '/api/display-never-ignored'
+          try {
+            url = '/api/real-before-throw'
+            throw new Error('boom')
+          } catch {
+            fetch(url, { method: 'POST' })
+          }
+          return null
+        }
+        function CatchMayThrowCall(mayThrow: () => void) {
+          let url = '/api/init-before-try'
+          try {
+            url = '/api/after-assign'
+            mayThrow()
+          } catch {
+            fetch(url, { method: 'PUT' })
+          }
+          return null
+        }
+        function CatchInnerFinallyUnwound() {
+          let url = '/api/outer-never-ignored'
+          try {
+            try {
+              url = '/api/inner-never-ignored'
+              throw new Error('e')
+            } finally {
+              url = '/api/fin-unwound-real'
+            }
+          } catch {
+            fetch(url, { method: 'DELETE' })
+          }
+          return null
+        }
+        export function Screen() {
+          return (
+            <div>
+              <CatchExplicitThrow />
+              <CatchMayThrowCall />
+              <CatchInnerFinallyUnwound />
+            </div>
+          )
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/real-before-throw"),
+                ("PUT", "/api/init-before-try"),
+                ("PUT", "/api/after-assign"),
+                ("DELETE", "/api/fin-unwound-real"),
+            ],
+        )
+
+    def test_r8_p1_4_multi_level_nested_destructuring_passed_props(self):
+        source = """
+        async function post(url: string) {
+          return fetch(url, { method: 'POST' })
+        }
+        async function put(url: string) {
+          return fetch(url, { method: 'PUT' })
+        }
+        function copyOnly(url: string) {
+          return navigator.clipboard.writeText(url)
+        }
+        function DeepSep({
+          url,
+          a: { b: { act = post } = {} } = {},
+        }: { url: string; a?: { b?: { act?: (u: string) => void; label?: string } } }) {
+          return <button onClick={() => act(url)}>Go</button>
+        }
+        function DeepBoth({
+          a: { b: { url, act = post } = {} } = {},
+        }: { a?: { b?: { url?: string; act?: (u: string) => void } } }) {
+          return <button onClick={() => url && act(url)}>Go</button>
+        }
+        export function Screen() {
+          return (
+            <div>
+              <DeepSep url="/api/d3-omitted" />
+              <DeepSep url="/api/d3-a-empty" a={{}} />
+              <DeepSep url="/api/d3-b-empty" a={{ b: {} }} />
+              <DeepSep url="/api/d3-b-label" a={{ b: { label: 'x' } }} />
+              <DeepSep url="/api/d3-b-copy-ignored" a={{ b: { act: copyOnly } }} />
+              <DeepSep url="/api/d3-b-put-only" a={{ b: { act: put } }} />
+              <DeepBoth a={{ b: { url: '/api/d3-both-default-post' } }} />
+              <DeepBoth a={{ b: { url: '/api/d3-both-copy-ignored', act: copyOnly } }} />
+              <DeepBoth a={{ b: { url: '/api/d3-both-put-only', act: put } }} />
+            </div>
+          )
+        }
+        """
+        self.assertEqual(
+            case.screen_calls(source),
+            [
+                ("POST", "/api/d3-omitted"),
+                ("POST", "/api/d3-a-empty"),
+                ("POST", "/api/d3-b-empty"),
+                ("POST", "/api/d3-b-label"),
+                ("PUT", "/api/d3-b-put-only"),
+                ("POST", "/api/d3-both-default-post"),
+                ("PUT", "/api/d3-both-put-only"),
+            ],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

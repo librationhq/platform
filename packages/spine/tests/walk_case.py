@@ -952,7 +952,8 @@ function screenCallsInner(text) {
       foundMethods: new Set(),
       foundHrefLink: false,
       targets: [],
-      finallyStack: [],
+      unwindStack: [],
+      inThrowExpr: false,
       loopPass: 0,
       depth: (ctx ? ctx.depth : 0) + 1,
       deferred: null,
@@ -1120,7 +1121,8 @@ function screenCallsInner(text) {
         foundMethods: new Set(),
         foundHrefLink: false,
         targets: [],
-        finallyStack: [],
+        unwindStack: [],
+        inThrowExpr: false,
         loopPass: 0,
         depth: 0,
       }
@@ -1195,46 +1197,79 @@ function screenCallsInner(text) {
         foundMethods: new Set(),
         foundHrefLink: false,
         targets: [],
-        finallyStack: [],
+        unwindStack: [],
+        inThrowExpr: false,
         loopPass: 0,
         depth: 0,
       }
       const summaryPassed = passedProps ? new Set(passedProps) : new Set()
       summaryPassed.add(propName)
       const propsMap = callHelperMap ? new Map(callHelperMap) : new Map()
-      // Attach nested `passedProps` on any nested object defaults (e.g. `cfg.act`)
-      // and inject nested `param(symId)` when `url`/`href` is destructured nested (e.g. `cfg.url`).
-      if (defKeys.some(dk => dk.includes('.'))) {
-        const nestedTops = new Set(defKeys.filter(dk => dk.includes('.')).map(dk => dk.split('.')[0]))
-        for (const top of nestedTops) {
-          if (!summaryPassed.has(top)) continue
-          const subPassed = new Set()
-          const prefix = top + '.'
-          for (const p of summaryPassed) {
-            if (p.startsWith(prefix)) subPassed.add(p.slice(prefix.length))
-          }
-          const existing = propsMap.get(top)
-          if (existing && existing.size > 0) {
-            const next = makeValSet()
-            for (const ev of existing.values()) {
-              if (ev.kind === 'obj') {
-                const clone = Object.assign({}, ev, { passedProps: subPassed })
-                next.set(valKey(clone), clone)
-              } else {
-                next.set(valKey(ev), ev)
-              }
-            }
-            propsMap.set(top, next)
-          } else {
-            propsMap.set(top, valOf({
-              kind: 'obj',
-              node: p0,
-              props: new Map(),
-              spreadPropsObjs: [],
-              passedProps: subPassed,
-            }))
+      // Recursively attach nested `passedProps` down every multi-level prefix of
+      // `defKeys` present in `summaryPassed` (e.g. `a.b.act`), and inject nested
+      // `param(symId)` when `url`/`href` is destructured nested (e.g. `a.b.url`).
+      const attachNestedLevel = (existingVs, prefixParts) => {
+        const prefix = prefixParts.join('.') + '.'
+        const subPassed = new Set()
+        for (const p of summaryPassed) {
+          if (p.startsWith(prefix)) {
+            const firstSeg = p.slice(prefix.length).split('.')[0]
+            if (firstSeg) subPassed.add(firstSeg)
           }
         }
+        if (existingVs && existingVs.size > 0) {
+          const next = makeValSet()
+          for (const ev of existingVs.values()) {
+            if (ev.kind === 'obj') {
+              const mergedPassed = new Set(ev.passedProps || [])
+              for (const sp of subPassed) mergedPassed.add(sp)
+              const clone = Object.assign({}, ev, {
+                props: new Map(ev.props),
+                passedProps: mergedPassed,
+              })
+              next.set(valKey(clone), clone)
+            } else {
+              next.set(valKey(ev), ev)
+            }
+          }
+          return next
+        }
+        return valOf({
+          kind: 'obj',
+          node: p0,
+          props: new Map(),
+          spreadPropsObjs: [],
+          passedProps: subPassed,
+        })
+      }
+      const attachNestedPassed = (existingVs, containerParts, idx) => {
+        const curVs = attachNestedLevel(existingVs, containerParts.slice(0, idx + 1))
+        if (idx === containerParts.length - 1) return curVs
+        const nextKey = containerParts[idx + 1]
+        const nextPrefix = containerParts.slice(0, idx + 2).join('.')
+        if (!summaryPassed.has(nextPrefix)) return curVs
+        const out = makeValSet()
+        for (const ev of curVs.values()) {
+          if (ev.kind === 'obj') {
+            const subProps = new Map(ev.props)
+            subProps.set(
+              nextKey,
+              attachNestedPassed(subProps.get(nextKey), containerParts, idx + 1),
+            )
+            const clone = Object.assign({}, ev, { props: subProps })
+            out.set(valKey(clone), clone)
+          } else {
+            out.set(valKey(ev), ev)
+          }
+        }
+        return out
+      }
+      for (const dk of defKeys) {
+        if (!dk.includes('.')) continue
+        const parts = dk.split('.')
+        const top = parts[0]
+        if (!summaryPassed.has(top)) continue
+        propsMap.set(top, attachNestedPassed(propsMap.get(top), parts.slice(0, -1), 0))
       }
       if (targetInfo && targetInfo.path.length > 1) {
         const injectNestedParam = (existingVs, pathParts, idx) => {
@@ -1243,7 +1278,10 @@ function screenCallsInner(text) {
           const prefix = pathParts.slice(0, idx).join('.') + '.'
           const subPassed = new Set([k])
           for (const p of summaryPassed) {
-            if (p.startsWith(prefix)) subPassed.add(p.slice(prefix.length))
+            if (p.startsWith(prefix)) {
+              const firstSeg = p.slice(prefix.length).split('.')[0]
+              if (firstSeg) subPassed.add(firstSeg)
+            }
           }
           if (existingVs && existingVs.size > 0) {
             const next = makeValSet()
@@ -1573,7 +1611,7 @@ function screenCallsInner(text) {
     function collectCallHelperProps() {
       const hmap = new Map()
       const hasNestedHelper = (objVal, depth = 0) => {
-        if (!objVal || objVal.kind !== 'obj' || depth > 2) return false
+        if (!objVal || objVal.kind !== 'obj' || depth > 4) return false
         for (const pv of objVal.props.values()) {
           for (const item of pv.values()) {
             if (item.kind === 'fetch' || item.kind === 'read') return true
@@ -1627,7 +1665,7 @@ function screenCallsInner(text) {
       const passed = new Set()
       let hasUnknownSpread = false
       const addNestedPassed = (prefix, valSet, depth = 0) => {
-        if (!valSet || valSet.size === 0 || depth > 2) return
+        if (!valSet || valSet.size === 0 || depth > 4) return
         const items = [...valSet.values()]
         const objs = items.filter(v => v.kind === 'obj')
         if (objs.length === 0 || objs.length !== items.length) return
@@ -1655,7 +1693,7 @@ function screenCallsInner(text) {
         for (const k of common) {
           const full = prefix + '.' + k
           passed.add(full)
-          if (depth < 2) {
+          if (depth < 4) {
             let sub = makeValSet()
             for (const o of objs) {
               const pv = o.props.get(k)
@@ -2159,6 +2197,7 @@ function screenCallsInner(text) {
             }
           }
         }
+        recordPotentialThrow(ctx)
         return EMPTY
       }
       if (ts.isNewExpression(node)) {
@@ -2166,6 +2205,7 @@ function screenCallsInner(text) {
         if (node.arguments) {
           for (const a of node.arguments) evalExpr(a, scope, ctx)
         }
+        recordPotentialThrow(ctx)
         return EMPTY
       }
       if (ts.isArrowFunction(node) || ts.isFunctionExpression(node)) {
@@ -2298,7 +2338,12 @@ function screenCallsInner(text) {
         if (node.expression) evalExpr(node.expression, scope, ctx)
         return valOf({ kind: 'undef' })
       }
-      if (ts.isAwaitExpression(node) || ts.isPrefixUnaryExpression(node)
+      if (ts.isAwaitExpression(node)) {
+        if (node.expression) evalExpr(node.expression, scope, ctx)
+        recordPotentialThrow(ctx)
+        return EMPTY
+      }
+      if (ts.isPrefixUnaryExpression(node)
           || ts.isPostfixUnaryExpression(node)
           || ts.isDeleteExpression(node) || ts.isTypeOfExpression(node)
           || ts.isSpreadElement(node) || ts.isYieldExpression(node)) {
@@ -2309,6 +2354,7 @@ function screenCallsInner(text) {
       if (ts.isTaggedTemplateExpression(node)) {
         evalExpr(node.tag, scope, ctx)
         evalExpr(node.template, scope, ctx)
+        recordPotentialThrow(ctx)
         return EMPTY
       }
       return EMPTY
@@ -2420,12 +2466,14 @@ function screenCallsInner(text) {
     }
     const prevRet = ctx.returnVals
     const prevTargets = ctx.targets
-    const prevFinally = ctx.finallyStack
+    const prevUnwind = ctx.unwindStack
+    const prevInThrow = ctx.inThrowExpr
     const prevLoopPass = ctx.loopPass
     const collected = makeValSet()
     ctx.returnVals = collected
     ctx.targets = []
-    ctx.finallyStack = []
+    ctx.unwindStack = []
+    ctx.inThrowExpr = false
     ctx.loopPass = 0
     try {
       const varNames = []
@@ -2438,7 +2486,8 @@ function screenCallsInner(text) {
     } finally {
       ctx.returnVals = prevRet
       ctx.targets = prevTargets
-      ctx.finallyStack = prevFinally
+      ctx.unwindStack = prevUnwind
+      ctx.inThrowExpr = prevInThrow
       ctx.loopPass = prevLoopPass
     }
   }
@@ -2449,12 +2498,14 @@ function screenCallsInner(text) {
     const prevDeferred = ctx.deferred
     const prevRet = ctx.returnVals
     const prevTargets = ctx.targets
-    const prevFinally = ctx.finallyStack
+    const prevUnwind = ctx.unwindStack
+    const prevInThrow = ctx.inThrowExpr
     const prevLoopPass = ctx.loopPass
     ctx.deferred = []
     ctx.returnVals = null
     ctx.targets = []
-    ctx.finallyStack = []
+    ctx.unwindStack = []
+    ctx.inThrowExpr = false
     ctx.loopPass = 0
     try {
       if (ts.isBlock(fnNode.body)) {
@@ -2476,7 +2527,8 @@ function screenCallsInner(text) {
       ctx.deferred = prevDeferred
       ctx.returnVals = prevRet
       ctx.targets = prevTargets
-      ctx.finallyStack = prevFinally
+      ctx.unwindStack = prevUnwind
+      ctx.inThrowExpr = prevInThrow
       ctx.loopPass = prevLoopPass
       ctx.depth--
     }
@@ -2550,7 +2602,8 @@ function screenCallsInner(text) {
         foundMethods: new Set(),
         foundHrefLink: false,
         targets: [],
-        finallyStack: [],
+        unwindStack: [],
+        inThrowExpr: false,
         loopPass: 0,
         depth: 0,
         deferred: null,
@@ -2622,19 +2675,53 @@ function screenCallsInner(text) {
     }
   }
 
-  function recordFinallyExits(ctx, minTargetDepth, isThrow = false, jumpTarget = null, jumpKind = null) {
-    if (!ctx.finallyStack || ctx.finallyStack.length === 0) return false
-    for (let i = ctx.finallyStack.length - 1; i >= 0; i--) {
-      const fe = ctx.finallyStack[i]
-      if (fe.targetDepth <= minTargetDepth) break
-      if (isThrow && fe.hasCatch) break
-      fe.snaps.push(captureMutables(fe.scope))
-      if (jumpTarget && jumpKind) {
-        fe.jumps.push({ target: jumpTarget, kind: jumpKind })
-        return true
+  function unwindAbrupt(ctx, destKind, target = null, minTargetDepth = -1) {
+    // Route an abrupt exit strictly to the INNERMOST enclosing handler on
+    // ctx.unwindStack so each `finally` runs in order and forwards its own
+    // post-finally state to the next handler or loop/switch/label target.
+    if (ctx.unwindStack && ctx.unwindStack.length > 0) {
+      for (let i = ctx.unwindStack.length - 1; i >= 0; i--) {
+        const fr = ctx.unwindStack[i]
+        if (fr.targetDepth <= minTargetDepth) break
+        if (fr.kind === 'catch') {
+          if (destKind === 'throw') {
+            fr.throwSnaps.push(captureMutables(fr.scope))
+            return true
+          }
+          if (destKind === 'callThrow') {
+            fr.callThrowSnaps.push(captureMutables(fr.scope))
+            return true
+          }
+          continue
+        }
+        if (fr.kind === 'finally') {
+          if (destKind === 'callThrow') {
+            let hasOuterCatch = false
+            for (let j = i - 1; j >= 0; j--) {
+              if (ctx.unwindStack[j].kind === 'catch') { hasOuterCatch = true; break }
+            }
+            if (!hasOuterCatch) return false
+          }
+          fr.exits.push({
+            destKind,
+            target,
+            snap: captureMutables(fr.scope),
+          })
+          return true
+        }
       }
     }
+    if (target) {
+      const snap = captureMutables(target.scope)
+      if (destKind === 'break') target.breakSnaps.push(snap)
+      else if (destKind === 'continue') target.continueSnaps.push(snap)
+    }
     return false
+  }
+
+  function recordPotentialThrow(ctx) {
+    if (ctx.inThrowExpr || !ctx.unwindStack || ctx.unwindStack.length === 0) return
+    unwindAbrupt(ctx, 'callThrow', null, -1)
   }
 
   function runLoop(outerScope, bodyScope, bodyStmt, incExpr, condExpr, isDoWhile, ctx, pendingLabel) {
@@ -2734,12 +2821,20 @@ function screenCallsInner(text) {
             for (const [k, v] of rv) ctx.returnVals.set(k, v)
           }
         }
-        recordFinallyExits(ctx, -1)
+        unwindAbrupt(ctx, 'return', null, -1)
         return 'terminate'
       }
       if (ts.isThrowStatement(stmt)) {
-        if (stmt.expression) evalExpr(stmt.expression, scope, ctx)
-        recordFinallyExits(ctx, -1, true)
+        if (stmt.expression) {
+          const prevInThrow = ctx.inThrowExpr
+          ctx.inThrowExpr = true
+          try {
+            evalExpr(stmt.expression, scope, ctx)
+          } finally {
+            ctx.inThrowExpr = prevInThrow
+          }
+        }
+        unwindAbrupt(ctx, 'throw', null, -1)
         return 'terminate'
       }
       if (ts.isBreakStatement(stmt)) {
@@ -2754,8 +2849,7 @@ function screenCallsInner(text) {
         }
         if (matchedIdx >= 0) {
           const t = ctx.targets[matchedIdx]
-          const intercepted = recordFinallyExits(ctx, matchedIdx, false, t, 'break')
-          if (!intercepted) t.breakSnaps.push(captureMutables(t.scope))
+          unwindAbrupt(ctx, 'break', t, matchedIdx)
         }
         return 'break'
       }
@@ -2771,8 +2865,7 @@ function screenCallsInner(text) {
         }
         if (matchedIdx >= 0) {
           const t = ctx.targets[matchedIdx]
-          const intercepted = recordFinallyExits(ctx, matchedIdx, false, t, 'continue')
-          if (!intercepted) t.continueSnaps.push(captureMutables(t.scope))
+          unwindAbrupt(ctx, 'continue', t, matchedIdx)
         }
         return 'continue'
       }
@@ -2913,93 +3006,105 @@ function screenCallsInner(text) {
       if (ts.isTryStatement(stmt)) {
         const baseSnap = captureMutables(scope)
         const hasFinally = !!stmt.finallyBlock
-        const tryExit = hasFinally
-          ? { scope, snaps: [], jumps: [], targetDepth: ctx.targets.length, hasCatch: !!stmt.catchClause }
+        const hasCatch = !!stmt.catchClause
+        const finFrame = hasFinally
+          ? { kind: 'finally', scope, targetDepth: ctx.targets.length, exits: [] }
           : null
-        if (tryExit) ctx.finallyStack.push(tryExit)
+        const catchFrame = hasCatch
+          ? { kind: 'catch', scope, targetDepth: ctx.targets.length, throwSnaps: [], callThrowSnaps: [] }
+          : null
+        if (finFrame) ctx.unwindStack.push(finFrame)
         let tryFlow = 'normal'
-        try {
-          tryFlow = runInBranch(stmt.tryBlock, scope, ctx)
-        } finally {
-          if (tryExit) ctx.finallyStack.pop()
-        }
-        const trySnap = captureMutables(scope)
+        let trySnap = null
         let catchFlow = 'normal'
         let catchSnap = null
-        const catchExit = (hasFinally && stmt.catchClause)
-          ? { scope, snaps: [], jumps: [], targetDepth: ctx.targets.length, hasCatch: false }
-          : null
-        if (stmt.catchClause) {
-          restoreMutables(baseSnap)
-          const catchScope = new Scope(scope, false)
-          if (stmt.catchClause.variableDeclaration) {
-            bindPattern(stmt.catchClause.variableDeclaration.name, EMPTY, catchScope, ctx, 'declare')
-          }
-          if (catchExit) ctx.finallyStack.push(catchExit)
+        try {
+          if (catchFrame) ctx.unwindStack.push(catchFrame)
           try {
-            catchFlow = walkBlockStatements(stmt.catchClause.block.statements, catchScope, ctx, false)
+            tryFlow = runInBranch(stmt.tryBlock, scope, ctx)
           } finally {
-            if (catchExit) ctx.finallyStack.pop()
+            if (catchFrame) ctx.unwindStack.pop()
           }
-          catchSnap = captureMutables(scope)
+          trySnap = captureMutables(scope)
+          if (hasCatch) {
+            const catchEntry = []
+            for (const s of catchFrame.throwSnaps) catchEntry.push(s)
+            for (const s of catchFrame.callThrowSnaps) catchEntry.push(s)
+            if (catchFrame.throwSnaps.length === 0) catchEntry.push(baseSnap)
+            if (catchEntry.length === 0) catchEntry.push(baseSnap)
+            mergeBranchMutables(catchEntry)
+            const catchScope = new Scope(scope, false)
+            if (stmt.catchClause.variableDeclaration) {
+              bindPattern(stmt.catchClause.variableDeclaration.name, EMPTY, catchScope, ctx, 'declare')
+            }
+            catchFlow = walkBlockStatements(stmt.catchClause.block.statements, catchScope, ctx, false)
+            catchSnap = captureMutables(scope)
+          }
+        } finally {
+          if (finFrame) ctx.unwindStack.pop()
         }
         if (hasFinally) {
           const normalEntry = []
-          if (tryFlow === 'normal') normalEntry.push(trySnap)
-          if (stmt.catchClause && catchFlow === 'normal' && catchSnap) normalEntry.push(catchSnap)
-          const abruptEntry = []
-          if (tryExit) for (const s of tryExit.snaps) abruptEntry.push(s)
-          if (catchExit) for (const s of catchExit.snaps) abruptEntry.push(s)
-          const allJumps = []
-          if (tryExit) for (const j of tryExit.jumps) allJumps.push(j)
-          if (catchExit) for (const j of catchExit.jumps) allJumps.push(j)
-          let finFlow = 'normal'
-          if (abruptEntry.length > 0) {
-            mergeBranchMutables(abruptEntry)
-            const prevVisited = normalEntry.length > 0 && ctx.visitedFns ? ctx.visitedFns : null
+          if (tryFlow === 'normal' && trySnap) normalEntry.push(trySnap)
+          if (hasCatch && catchFlow === 'normal' && catchSnap) normalEntry.push(catchSnap)
+          const groups = []
+          for (const ex of finFrame.exits) {
+            let g = groups.find(x => x.destKind === ex.destKind && x.target === ex.target)
+            if (!g) {
+              g = { destKind: ex.destKind, target: ex.target, snaps: [] }
+              groups.push(g)
+            }
+            g.snaps.push(ex.snap)
+          }
+          let abruptFinFlow = 'normal'
+          let sawRealAbrupt = false
+          for (let gi = 0; gi < groups.length; gi++) {
+            const g = groups[gi]
+            if (g.destKind !== 'callThrow') sawRealAbrupt = true
+            mergeBranchMutables(g.snaps)
+            const isolateVisited = (gi < groups.length - 1 || normalEntry.length > 0) && ctx.visitedFns
+            const prevVisited = isolateVisited ? ctx.visitedFns : null
             if (prevVisited) ctx.visitedFns = new Set(prevVisited)
+            let gFlow = 'normal'
             try {
-              finFlow = runInBranch(stmt.finallyBlock, scope, ctx)
+              gFlow = runInBranch(stmt.finallyBlock, scope, ctx)
             } finally {
               if (prevVisited) ctx.visitedFns = prevVisited
             }
-            if (finFlow === 'normal' && allJumps.length > 0) {
-              for (const j of allJumps) {
-                const tIdx = ctx.targets.indexOf(j.target)
-                const forwarded = tIdx >= 0
-                  ? recordFinallyExits(ctx, tIdx, false, j.target, j.kind)
-                  : false
-                if (!forwarded) {
-                  const postSnap = captureMutables(j.target.scope)
-                  if (j.kind === 'break') j.target.breakSnaps.push(postSnap)
-                  else if (j.kind === 'continue') j.target.continueSnaps.push(postSnap)
-                }
+            if (gFlow === 'normal') {
+              if (g.destKind === 'return' || g.destKind === 'throw' || g.destKind === 'callThrow') {
+                unwindAbrupt(ctx, g.destKind, null, -1)
+              } else if (g.destKind === 'break' || g.destKind === 'continue') {
+                const tIdx = ctx.targets.indexOf(g.target)
+                unwindAbrupt(ctx, g.destKind, g.target, tIdx)
               }
+            } else if (g.destKind !== 'callThrow') {
+              abruptFinFlow = gFlow
             }
           }
           if (normalEntry.length > 0) {
             mergeBranchMutables(normalEntry)
-            finFlow = runInBranch(stmt.finallyBlock, scope, ctx)
-            if (finFlow !== 'normal') return finFlow
-          } else if (abruptEntry.length === 0) {
+            const nFlow = runInBranch(stmt.finallyBlock, scope, ctx)
+            if (nFlow !== 'normal') return nFlow
+          } else if (!sawRealAbrupt) {
             restoreMutables(baseSnap)
-            finFlow = runInBranch(stmt.finallyBlock, scope, ctx)
-            if (finFlow !== 'normal') return finFlow
-          } else if (finFlow !== 'normal') {
-            return finFlow
+            const nFlow = runInBranch(stmt.finallyBlock, scope, ctx)
+            if (nFlow !== 'normal') return nFlow
+          } else if (abruptFinFlow !== 'normal') {
+            return abruptFinFlow
           }
-        } else if (stmt.catchClause) {
+        } else if (hasCatch) {
           const live = []
-          if (tryFlow === 'normal') live.push(trySnap)
+          if (tryFlow === 'normal' && trySnap) live.push(trySnap)
           if (catchFlow === 'normal' && catchSnap) live.push(catchSnap)
           if (live.length > 0) mergeBranchMutables(live)
-        } else if (tryFlow === 'normal') {
+        } else if (tryFlow === 'normal' && trySnap) {
           mergeBranchMutables([baseSnap, trySnap])
         } else {
           restoreMutables(baseSnap)
         }
-        if (tryFlow !== 'normal' && (!stmt.catchClause || catchFlow !== 'normal')) {
-          if (tryFlow === 'terminate' && (!stmt.catchClause || catchFlow === 'terminate')) {
+        if (tryFlow !== 'normal' && (!hasCatch || catchFlow !== 'normal')) {
+          if (tryFlow === 'terminate' && (!hasCatch || catchFlow === 'terminate')) {
             return 'terminate'
           }
           if (tryFlow === 'break' || catchFlow === 'break') return 'break'
@@ -3121,7 +3226,8 @@ function screenCallsInner(text) {
       foundMethods: new Set(),
       foundHrefLink: false,
       targets: [],
-      finallyStack: [],
+      unwindStack: [],
+      inThrowExpr: false,
       loopPass: 0,
       depth: 0,
       deferred: null,
@@ -3155,7 +3261,8 @@ function screenCallsInner(text) {
     foundMethods: new Set(),
     foundHrefLink: false,
     targets: [],
-    finallyStack: [],
+    unwindStack: [],
+    inThrowExpr: false,
     loopPass: 0,
     depth: 0,
     deferred: null,
