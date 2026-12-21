@@ -8,7 +8,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { Appeals, type OpenAppeal } from './Appeals'
 import { RecordRequests } from './RecordRequests'
-import { Drafts, SeatMemoryScope, useSeatMemory } from './session'
+import {
+  Drafts, SeatMemoryScope, SessionEnds, useSeatMemory, useSeatSession,
+  type DraftStore, type SeatLifecycleState,
+} from './session'
 
 const OPS_SEAT = { handle: 'ops-lead', display_name: 'Ops Lead' }
 const OPS_SEAT_B = { handle: 'ops-backup', display_name: 'Ops Backup' }
@@ -106,6 +109,44 @@ function MemoryHost({ seatHandle, children }: { seatHandle: string | null; child
   )
 }
 
+const NOOP = () => {}
+
+function SessionHostInner({
+  seatHandle,
+  state,
+  onStore,
+  children,
+}: {
+  seatHandle: string | null
+  state: SeatLifecycleState
+  onStore?: (store: DraftStore | null) => void
+  children: React.ReactNode
+}) {
+  const { drafts } = useSeatSession(seatHandle, state, NOOP, NOOP, NOOP, NOOP, 0)
+  onStore?.(drafts)
+  return <Drafts.Provider value={drafts}>{children}</Drafts.Provider>
+}
+
+function SessionHost({
+  seatHandle,
+  state,
+  onStore,
+  children,
+}: {
+  seatHandle: string | null
+  state: SeatLifecycleState
+  onStore?: (store: DraftStore | null) => void
+  children: React.ReactNode
+}) {
+  return (
+    <SeatMemoryScope>
+      <SessionHostInner seatHandle={seatHandle} state={state} onStore={onStore}>
+        {children}
+      </SessionHostInner>
+    </SeatMemoryScope>
+  )
+}
+
 /** Runs `onMatch` in the MutationObserver microtask right after React commits a
  *  DOM mutation — strictly BEFORE React 19's scheduled macrotask flushes the
  *  commit's passive `useEffect`s. */
@@ -171,13 +212,15 @@ describe('Wave AK — Appeals epoch-gated passive-effect focus landing', () => {
         refreshBtn.click()
       },
     )
-
-    // Resolve GET #1 OUTSIDE act() so Commit #3's passive useEffect stays queued
-    // until our MutationObserver microtask clicks Refresh.
-    get1.resolve(json({ detail: 'read failed' }, 500))
-    await waitFor(() => expect(clickedBeforePassive).toBe(true))
-    await waitFor(() => expect(getCount).toBe(2))
-    stop()
+    try {
+      // Resolve GET #1 OUTSIDE act() so Commit #3's passive useEffect stays queued
+      // until our MutationObserver microtask clicks Refresh.
+      get1.resolve(json({ detail: 'read failed' }, 500))
+      await waitFor(() => expect(clickedBeforePassive).toBe(true))
+      await waitFor(() => expect(getCount).toBe(2))
+    } finally {
+      stop()
+    }
 
     // While GET #2 is in flight, Refresh button unmounted so focus dropped to body.
     expect(container.querySelector('button.quiet')).toBeNull()
@@ -222,11 +265,13 @@ describe('Wave AK — Appeals epoch-gated passive-effect focus landing', () => {
         refreshBtn.click()
       },
     )
-
-    get1.resolve(json({ detail: 'read failed' }, 500))
-    await waitFor(() => expect(clickedBeforePassive).toBe(true))
-    await waitFor(() => expect(getCount).toBe(2))
-    stop()
+    try {
+      get1.resolve(json({ detail: 'read failed' }, 500))
+      await waitFor(() => expect(clickedBeforePassive).toBe(true))
+      await waitFor(() => expect(getCount).toBe(2))
+    } finally {
+      stop()
+    }
 
     await act(async () => {
       get2.resolve(json({ appeals: [makeAppeal()] }))
@@ -306,12 +351,14 @@ describe('Wave AK — Appeals epoch-gated passive-effect focus landing', () => {
         postB.resolve(json({ appeal_id: APPEAL_2, outcome: 'covered', answered_by: OPS_SEAT.handle }))
       },
     )
-
-    // Resolve GET #2 OUTSIDE act() so passive effects stay pending for the race.
-    get2.resolve(json({ appeals: [rowB] }))
-    await waitFor(() => expect(settledBInMicrotask).toBe(true))
-    await waitFor(() => expect(getCount).toBe(3))
-    stop()
+    try {
+      // Resolve GET #2 OUTSIDE act() so passive effects stay pending for the race.
+      get2.resolve(json({ appeals: [rowB] }))
+      await waitFor(() => expect(settledBInMicrotask).toBe(true))
+      await waitFor(() => expect(getCount).toBe(3))
+    } finally {
+      stop()
+    }
 
     await act(async () => {
       get3.resolve(json({ appeals: [] }))
@@ -388,11 +435,13 @@ describe('Wave AK — Appeals epoch-gated passive-effect focus landing', () => {
         postB.resolve(json({ detail: 'Row B delayed passive conflict.' }, 409))
       },
     )
-
-    get2.resolve(json({ appeals: [rowA, rowB] }))
-    await waitFor(() => expect(settledBInMicrotask).toBe(true))
-    await waitFor(() => expect(getCount).toBe(3))
-    stop()
+    try {
+      get2.resolve(json({ appeals: [rowA, rowB] }))
+      await waitFor(() => expect(settledBInMicrotask).toBe(true))
+      await waitFor(() => expect(getCount).toBe(3))
+    } finally {
+      stop()
+    }
 
     await act(async () => {
       get3.resolve(json({ appeals: [rowA, rowB] }))
@@ -462,7 +511,7 @@ describe('Wave AK — Appeals epoch-gated passive-effect focus landing', () => {
       getCount += 1
       if (getCount === 1) return Promise.resolve(json({ detail: 'seat A failed' }, 500))
       if (getCount === 2) return get2.promise
-      return getSeatB.promise.then((r) => r.clone())
+      return getSeatB.promise
     })
 
     function Host({ seat }: { seat: typeof OPS_SEAT | null }) {
@@ -480,15 +529,16 @@ describe('Wave AK — Appeals epoch-gated passive-effect focus landing', () => {
     await waitFor(() => expect(getCount).toBe(2))
     expect(document.activeElement).toBe(document.body)
 
-    // Switch to Seat B while Seat A's Refresh GET is still in flight.
+    // Switch to Seat B while Seat A's Refresh GET is still in flight -> exactly 1 GET for Seat B.
     view.rerender(<Host seat={OPS_SEAT_B} />)
-    await waitFor(() => expect(getCount).toBeGreaterThanOrEqual(3))
+    await waitFor(() => expect(getCount).toBe(3))
 
     await act(async () => {
       getSeatB.resolve(json({ detail: 'seat B initial fail' }, 500))
     })
     await flushPassive()
 
+    expect(getCount).toBe(3)
     expect(await screen.findByText('Open appeals could not be read from this seat.')).toBeTruthy()
     // Seat A's pending focus-landing intent MUST have been cleared on seat switch.
     expect(document.activeElement).toBe(document.body)
@@ -610,12 +660,14 @@ describe('Wave AK — RecordRequests epoch-gated passive-effect focus landing', 
           postB.resolve(json({ answer_class: 'not_proved' }))
         },
       )
-
-      // Resolve GET #2 OUTSIDE act() so Commit #X's passive useEffect stays pending.
-      get2.resolve(json(makeRecordListing([reqAAnswered, reqB])))
-      await waitFor(() => expect(settledBInMicrotask).toBe(true))
-      await waitFor(() => expect(getCount).toBe(3))
-      stop()
+      try {
+        // Resolve GET #2 OUTSIDE act() so Commit #X's passive useEffect stays pending.
+        get2.resolve(json(makeRecordListing([reqAAnswered, reqB])))
+        await waitFor(() => expect(settledBInMicrotask).toBe(true))
+        await waitFor(() => expect(getCount).toBe(3))
+      } finally {
+        stop()
+      }
 
       // Resolve GET #3 (both answered) -> REQ_2's controls unmount (focus drops to body)
       // -> focus MUST land on the status line.
@@ -716,7 +768,7 @@ describe('Wave AK — RecordRequests epoch-gated passive-effect focus landing', 
         getCount += 1
         if (getCount === 1) return Promise.resolve(json(makeRecordListing([reqA])))
         if (getCount === 2) return get2.promise
-        return getSeatB.promise.then((r) => r.clone())
+        return getSeatB.promise
       }
       throw new Error(`unexpected ${url}`)
     })
@@ -739,15 +791,16 @@ describe('Wave AK — RecordRequests epoch-gated passive-effect focus landing', 
     await waitFor(() => expect(getCount).toBe(2))
     expect(document.activeElement).toBe(document.body)
 
-    // Switch to Seat B before Seat A's post-act GET resolves.
+    // Switch to Seat B before Seat A's post-act GET resolves -> exactly 1 GET for Seat B.
     view.rerender(<Host seat={SHIELD_SEAT_B} />)
-    await waitFor(() => expect(getCount).toBeGreaterThanOrEqual(3))
+    await waitFor(() => expect(getCount).toBe(3))
 
     await act(async () => {
       getSeatB.resolve(json(makeRecordListing([reqA])))
     })
     await flushPassive()
 
+    expect(getCount).toBe(3)
     expect(await screen.findByRole('article')).toBeTruthy()
     expect(document.activeElement).toBe(document.body)
   })
@@ -798,5 +851,383 @@ describe('Wave AK — RecordRequests epoch-gated passive-effect focus landing', 
 
     expect(await screen.findByText(/Answered: not_proved/)).toBeTruthy()
     expect(document.activeElement).toBe(otherBtn)
+  })
+})
+
+describe('Wave AK Round 2 — seat isolation, ABA session generation, and single-GET switch invariants', () => {
+  it('ATTACK-1: standalone Appeals seat switch isolates Seat B from Seat A in-flight POST (zero notice leak, zero refetch, zero focus steal)', async () => {
+    const rowA = makeAppeal({ appeal_id: APPEAL_1, held_by: OPS_SEAT.handle })
+    const rowB = makeAppeal({ appeal_id: APPEAL_2, card_id: CARD_2, held_by: OPS_SEAT_B.handle })
+    const postA = deferred<Response>()
+    let getCount = 0
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST' && url.includes(APPEAL_1)) return postA.promise
+      if (url.endsWith('/api/console/appeals')) {
+        getCount += 1
+        if (getCount === 1) return Promise.resolve(json({ appeals: [rowA] }))
+        return Promise.resolve(json({ appeals: [rowB] }))
+      }
+      throw new Error(`unexpected ${url}`)
+    })
+
+    const view = render(<Appeals seat={OPS_SEAT} now={() => NOW.getTime()} />)
+    const articleA = await screen.findByRole('article')
+    expect(getCount).toBe(1)
+
+    fireEvent.change(within(articleA).getByRole('combobox'), { target: { value: 'covered' } })
+    fireEvent.change(within(articleA).getByRole('textbox'), { target: { value: 'Seat A answer.' } })
+    fireEvent.click(within(articleA).getByRole('button', { name: /Hold to record this answer/ }))
+    fireEvent.click(within(articleA).getByRole('button', { name: /Confirm: record this answer/ }))
+
+    // Switch directly to Seat B (standalone, no Drafts store) while Seat A's POST is in flight.
+    view.rerender(<Appeals seat={OPS_SEAT_B} now={() => NOW.getTime()} />)
+    await screen.findByText(APPEAL_2)
+    await flushPassive()
+    expect(getCount).toBe(2)
+    expect(document.activeElement).toBe(document.body)
+
+    // Seat A's stale POST settles 200 OK -> MUST NOT leak notice, refetch Seat B, or steal focus!
+    await act(async () => {
+      postA.resolve(json({ appeal_id: APPEAL_1, outcome: 'covered', answered_by: OPS_SEAT.handle }))
+    })
+    await flushPassive()
+
+    expect(getCount).toBe(2)
+    const topStatus = view.container.querySelector('section.holds > p[role="status"]') as HTMLElement
+    expect(topStatus.textContent).toBe('')
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it('ATTACK-2: standalone RecordRequests seat switch isolates Seat B from Seat A in-flight POST (zero status leak, zero refetch, zero focus steal)', async () => {
+    const reqA = makeRequest({ request_id: REQ_1, reference: 'aaaaaaaa' })
+    const reqB = makeRequest({ request_id: REQ_2, reference: 'bbbbbbbb' })
+    const postA = deferred<Response>()
+    let getCount = 0
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST' && url.includes(REQ_1)) return postA.promise
+      if (url.endsWith('/api/console/record-requests')) {
+        getCount += 1
+        if (getCount === 1) return Promise.resolve(json(makeRecordListing([reqA])))
+        return Promise.resolve(json(makeRecordListing([reqB])))
+      }
+      throw new Error(`unexpected ${url}`)
+    })
+
+    const view = render(<RecordRequests seat={SHIELD_SEAT} />)
+    const articleA = await screen.findByRole('article', { name: 'Request aaaaaaaa' })
+    expect(getCount).toBe(1)
+
+    fireEvent.change(within(articleA).getByLabelText('Answer'), { target: { value: 'not_proved' } })
+    fireEvent.click(within(articleA).getByRole('button', { name: /Hold to record this answer/ }))
+    fireEvent.click(within(articleA).getByRole('button', { name: /Confirm: record this answer/ }))
+
+    // Switch directly to Seat B (standalone, no Drafts store) while Seat A's POST is in flight.
+    view.rerender(<RecordRequests seat={SHIELD_SEAT_B} />)
+    await screen.findByRole('article', { name: 'Request bbbbbbbb' })
+    await flushPassive()
+    expect(getCount).toBe(2)
+    expect(document.activeElement).toBe(document.body)
+
+    // Seat A's stale POST settles 200 OK -> MUST NOT leak Seat A's said banner, refetch Seat B, or steal focus!
+    await act(async () => {
+      postA.resolve(json({ answer_class: 'not_proved' }))
+    })
+    await flushPassive()
+
+    expect(getCount).toBe(2)
+    expect(screen.getByRole('status').textContent).toBe('')
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it('ATTACK-3: Appeals + useSeatSession ABA (A -> B -> A) isolates Session 2 from Session 1 in-flight POST', async () => {
+    const rowA = makeAppeal({ appeal_id: APPEAL_1, held_by: OPS_SEAT.handle })
+    const rowB = makeAppeal({ appeal_id: APPEAL_2, card_id: CARD_2, held_by: OPS_SEAT_B.handle })
+    const postA1 = deferred<Response>()
+    let getCount = 0
+    const latestStore: { current: DraftStore | null } = { current: null }
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST' && url.includes(APPEAL_1)) return postA1.promise
+      if (url.endsWith('/api/console/appeals')) {
+        getCount += 1
+        if (getCount === 2) return Promise.resolve(json({ appeals: [rowB] }))
+        return Promise.resolve(json({ appeals: [rowA] }))
+      }
+      throw new Error(`unexpected ${url}`)
+    })
+
+    function Host({ seat }: { seat: typeof OPS_SEAT }) {
+      return (
+        <SessionHost seatHandle={seat.handle} state="in" onStore={(s) => { latestStore.current = s }}>
+          <Appeals seat={seat} now={() => NOW.getTime()} />
+        </SessionHost>
+      )
+    }
+
+    const view = render(<Host seat={OPS_SEAT} />)
+    const articleA = await screen.findByRole('article')
+    expect(getCount).toBe(1)
+
+    fireEvent.change(within(articleA).getByRole('combobox'), { target: { value: 'covered' } })
+    fireEvent.change(within(articleA).getByRole('textbox'), { target: { value: 'Session 1 reason.' } })
+    fireEvent.click(within(articleA).getByRole('button', { name: /Hold to record this answer/ }))
+    fireEvent.click(within(articleA).getByRole('button', { name: /Confirm: record this answer/ }))
+
+    // ABA transition: A -> B -> A while Session 1 POST is still in flight.
+    view.rerender(<Host seat={OPS_SEAT_B} />)
+    await screen.findByText(APPEAL_2)
+    expect(getCount).toBe(2)
+
+    view.rerender(<Host seat={OPS_SEAT} />)
+    await screen.findByText(APPEAL_1)
+    await flushPassive()
+    expect(getCount).toBe(3)
+    expect(document.activeElement).toBe(document.body)
+
+    // Stale Session 1 POST settles 200 OK under Session 2 of Seat A -> MUST NOT leak notice, bump acted, refetch, or hijack focus!
+    await act(async () => {
+      postA1.resolve(json({ appeal_id: APPEAL_1, outcome: 'covered', answered_by: OPS_SEAT.handle }))
+    })
+    await flushPassive()
+
+    expect(getCount).toBe(3)
+    expect(latestStore.current?.acted('appeals')).toBe(0)
+    const topStatus = view.container.querySelector('section.holds > p[role="status"]') as HTMLElement
+    expect(topStatus.textContent).toBe('')
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it('ATTACK-4: RecordRequests + useSeatSession ABA (A -> B -> A) isolates Session 2 from Session 1 in-flight POST', async () => {
+    const reqA = makeRequest({ request_id: REQ_1, reference: 'aaaaaaaa' })
+    const reqB = makeRequest({ request_id: REQ_2, reference: 'bbbbbbbb' })
+    const postA1 = deferred<Response>()
+    let getCount = 0
+    const latestStore: { current: DraftStore | null } = { current: null }
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST' && url.includes(REQ_1)) return postA1.promise
+      if (url.endsWith('/api/console/record-requests')) {
+        getCount += 1
+        if (getCount === 2) return Promise.resolve(json(makeRecordListing([reqB])))
+        return Promise.resolve(json(makeRecordListing([reqA])))
+      }
+      throw new Error(`unexpected ${url}`)
+    })
+
+    function Host({ seat }: { seat: typeof SHIELD_SEAT }) {
+      return (
+        <SessionHost seatHandle={seat.handle} state="in" onStore={(s) => { latestStore.current = s }}>
+          <RecordRequests seat={seat} />
+        </SessionHost>
+      )
+    }
+
+    const view = render(<Host seat={SHIELD_SEAT} />)
+    const articleA = await screen.findByRole('article', { name: 'Request aaaaaaaa' })
+    expect(getCount).toBe(1)
+
+    fireEvent.change(within(articleA).getByLabelText('Answer'), { target: { value: 'not_proved' } })
+    fireEvent.click(within(articleA).getByRole('button', { name: /Hold to record this answer/ }))
+    fireEvent.click(within(articleA).getByRole('button', { name: /Confirm: record this answer/ }))
+
+    // ABA transition: A -> B -> A while Session 1 POST is still in flight.
+    view.rerender(<Host seat={SHIELD_SEAT_B} />)
+    await screen.findByRole('article', { name: 'Request bbbbbbbb' })
+    expect(getCount).toBe(2)
+
+    view.rerender(<Host seat={SHIELD_SEAT} />)
+    await screen.findByRole('article', { name: 'Request aaaaaaaa' })
+    await flushPassive()
+    expect(getCount).toBe(3)
+    expect(document.activeElement).toBe(document.body)
+
+    // Stale Session 1 POST settles 200 OK under Session 2 -> MUST NOT leak said, bump acted, refetch, or hijack focus!
+    await act(async () => {
+      postA1.resolve(json({ answer_class: 'not_proved' }))
+    })
+    await flushPassive()
+
+    expect(getCount).toBe(3)
+    expect(latestStore.current?.acted('record-requests')).toBe(0)
+    expect(screen.getByRole('status').textContent).toBe('')
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it('ATTACK-5: with-store seat switch after acted > 0 issues exactly one GET and one SessionEnds 401 check on both Appeals and RecordRequests', async () => {
+    let activeSeat = OPS_SEAT.handle
+    let appealsGetsForSeatB = 0
+    let rrGetsForSeatB = 0
+    let appealsSessionChecksForSeatB = 0
+    let rrSessionChecksForSeatB = 0
+    const onAppealsSessionEnd = vi.fn(() => {
+      if (activeSeat === OPS_SEAT_B.handle) appealsSessionChecksForSeatB += 1
+    })
+    const onRrSessionEnd = vi.fn(() => {
+      if (activeSeat === OPS_SEAT_B.handle) rrSessionChecksForSeatB += 1
+    })
+
+    const reqA = makeRequest({ request_id: REQ_1, reference: 'aaaaaaaa' })
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST') return Promise.resolve(json({ answer_class: 'not_proved' }))
+      if (url.endsWith('/api/console/appeals')) {
+        if (activeSeat === OPS_SEAT_B.handle) {
+          appealsGetsForSeatB += 1
+          return Promise.resolve(json({ detail: 'session ended' }, 401))
+        }
+        return Promise.resolve(json({ detail: 'seat A failed' }, 500))
+      }
+      if (url.endsWith('/api/console/record-requests')) {
+        if (activeSeat === OPS_SEAT_B.handle) {
+          rrGetsForSeatB += 1
+          return Promise.resolve(json({ detail: 'session ended' }, 401))
+        }
+        return Promise.resolve(json(makeRecordListing([reqA])))
+      }
+      throw new Error(`unexpected ${url}`)
+    })
+
+    function Host({ seat }: { seat: typeof OPS_SEAT }) {
+      return (
+        <SessionHost seatHandle={seat.handle} state="in">
+          <SessionEnds.Provider value={onAppealsSessionEnd}>
+            <Appeals seat={seat} now={() => NOW.getTime()} />
+          </SessionEnds.Provider>
+          <SessionEnds.Provider value={onRrSessionEnd}>
+            <RecordRequests seat={seat} />
+          </SessionEnds.Provider>
+        </SessionHost>
+      )
+    }
+
+    const view = render(<Host seat={OPS_SEAT} />)
+    const refreshBtn = await screen.findByRole('button', { name: /refresh/i })
+    const rrArticle = await screen.findByRole('article', { name: 'Request aaaaaaaa' })
+
+    // Bump acted > 0 on BOTH Appeals (via Refresh) and RecordRequests (via Answer POST) under Seat A.
+    fireEvent.click(refreshBtn)
+    fireEvent.change(within(rrArticle).getByLabelText('Answer'), { target: { value: 'not_proved' } })
+    fireEvent.click(within(rrArticle).getByRole('button', { name: /Hold to record this answer/ }))
+    fireEvent.click(within(rrArticle).getByRole('button', { name: /Confirm: record this answer/ }))
+    await waitFor(() => expect(screen.getByText('Answer recorded for aaaaaaaa.')).toBeTruthy())
+    await screen.findByRole('button', { name: /refresh/i })
+
+    // Switch to Seat B whose reads return 401 -> each panel MUST issue exactly 1 GET and 1 SessionEnds check.
+    activeSeat = OPS_SEAT_B.handle
+    view.rerender(<Host seat={OPS_SEAT_B} />)
+    await waitFor(() => {
+      expect(appealsGetsForSeatB).toBe(1)
+      expect(rrGetsForSeatB).toBe(1)
+      expect(appealsSessionChecksForSeatB).toBe(1)
+      expect(rrSessionChecksForSeatB).toBe(1)
+    })
+    await flushPassive()
+
+    expect(appealsGetsForSeatB).toBe(1)
+    expect(rrGetsForSeatB).toBe(1)
+    expect(appealsSessionChecksForSeatB).toBe(1)
+    expect(rrSessionChecksForSeatB).toBe(1)
+  })
+
+  it('ATTACK-11: Appeals + useSeatSession sign-out and re-sign-in (A -> null -> A) isolates Session 2 from Session 1 in-flight POST', async () => {
+    const rowA = makeAppeal({ appeal_id: APPEAL_1, held_by: OPS_SEAT.handle })
+    const postA1 = deferred<Response>()
+    let getCount = 0
+    const latestStore: { current: DraftStore | null } = { current: null }
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST' && url.includes(APPEAL_1)) return postA1.promise
+      if (url.endsWith('/api/console/appeals')) {
+        getCount += 1
+        return Promise.resolve(json({ appeals: [rowA] }))
+      }
+      throw new Error(`unexpected ${url}`)
+    })
+
+    function Host({ seat, state }: { seat: typeof OPS_SEAT | null; state: SeatLifecycleState }) {
+      return (
+        <SessionHost seatHandle={seat ? seat.handle : null} state={state} onStore={(s) => { latestStore.current = s }}>
+          <Appeals seat={seat} now={() => NOW.getTime()} />
+        </SessionHost>
+      )
+    }
+
+    const view = render(<Host seat={OPS_SEAT} state="in" />)
+    const articleA = await screen.findByRole('article')
+    expect(getCount).toBe(1)
+
+    fireEvent.change(within(articleA).getByRole('combobox'), { target: { value: 'covered' } })
+    fireEvent.change(within(articleA).getByRole('textbox'), { target: { value: 'Session 1 before sign-out.' } })
+    fireEvent.click(within(articleA).getByRole('button', { name: /Hold to record this answer/ }))
+    fireEvent.click(within(articleA).getByRole('button', { name: /Confirm: record this answer/ }))
+
+    // Sign out (A -> null / out) and sign back in as the same seat (null -> A / in).
+    view.rerender(<Host seat={null} state="out" />)
+    expect(screen.queryByRole('article')).toBeNull()
+
+    view.rerender(<Host seat={OPS_SEAT} state="in" />)
+    await screen.findByText(APPEAL_1)
+    await flushPassive()
+    expect(getCount).toBe(2)
+    expect(document.activeElement).toBe(document.body)
+
+    // Session 1's stale POST settles 200 OK -> MUST NOT leak notice, bump acted, refetch, or hijack focus!
+    await act(async () => {
+      postA1.resolve(json({ appeal_id: APPEAL_1, outcome: 'covered', answered_by: OPS_SEAT.handle }))
+    })
+    await flushPassive()
+
+    expect(getCount).toBe(2)
+    expect(latestStore.current?.acted('appeals')).toBe(0)
+    const topStatus = view.container.querySelector('section.holds > p[role="status"]') as HTMLElement
+    expect(topStatus.textContent).toBe('')
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it('ATTACK-12: stale storeA.markActed() after seat switch or sign-out writes no zombie entry (storeA.acted === 0)', async () => {
+    let storeA: DraftStore | null = null
+    let currentStore: DraftStore | null = null
+
+    function Host({ seatHandle, state }: { seatHandle: string | null; state: SeatLifecycleState }) {
+      return (
+        <SessionHost
+          seatHandle={seatHandle}
+          state={state}
+          onStore={(s) => {
+            if (!storeA && seatHandle === OPS_SEAT.handle) storeA = s
+            currentStore = s
+          }}
+        >
+          <div />
+        </SessionHost>
+      )
+    }
+
+    const view = render(<Host seatHandle={OPS_SEAT.handle} state="in" />)
+    expect(storeA).not.toBeNull()
+    expect(storeA!.acted('appeals')).toBe(0)
+
+    // Switch to Seat B -> sessionGen advances, Seat A's keys are swept.
+    view.rerender(<Host seatHandle={OPS_SEAT_B.handle} state="in" />)
+    await flushPassive()
+
+    // Calling stale storeA.markActed MUST be ignored — no zombie 'ops-lead|appeals' -> 1 entry!
+    storeA!.markActed('appeals')
+    expect(storeA!.acted('appeals')).toBe(0)
+    expect(currentStore!.acted('appeals')).toBe(0)
+
+    // Also verify ABA return to Seat A sees acted === 0 (never poisoned by stale storeA.markActed).
+    view.rerender(<Host seatHandle={OPS_SEAT.handle} state="in" />)
+    await flushPassive()
+    expect(currentStore!.acted('appeals')).toBe(0)
+    storeA!.markActed('appeals')
+    expect(currentStore!.acted('appeals')).toBe(0)
   })
 })

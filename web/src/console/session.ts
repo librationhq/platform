@@ -265,6 +265,9 @@ function createDraftStore(
     },
     acted: (scope) => settled.get(`${seat}|${scope}`) || 0,
     markActed: (scope) => {
+      // Stale act from an ended session or prior seat must never bump a newer
+      // session's epoch or leave a zombie settled entry behind.
+      if (gen !== backing.sessionGen) return
       const at = `${seat}|${scope}`
       settled.set(at, (settled.get(at) || 0) + 1)
       tell()
@@ -856,24 +859,26 @@ export function useSeatSession<W = unknown>(
   }
 }
 
+const NOBODY = () => () => {}
+
 /** `[acted, markActed]` for a panel scope (`holds:<cardId>`, `send-posture`,
  *  etc.). Inside `<SeatMemoryScope>` the epoch lives in seat memory so a
  *  remounted panel re-reads when an unmounted mount's in-flight act settles
- *  200 OK; standalone renders fall back to component state. */
+ *  200 OK; standalone renders fall back to component state. Uses
+ *  `useSyncExternalStore` so seat/store switches read the new store's epoch
+ *  synchronously on render 1 without firing a stale extra GET. */
 export function useActed(scope: string): [number, () => void] {
   const store = useContext(Drafts)
-  const [epoch, setEpoch] = useState(() => (store ? store.acted(scope) : 0))
-  useEffect(() => {
-    if (!store) return
-    const follow = () => setEpoch(store.acted(scope))
-    follow()
-    return store.subscribe(follow)
-  }, [store, scope])
+  const [own, setOwn] = useState(0)
+  const shared = useSyncExternalStore(
+    store ? store.subscribe : NOBODY,
+    () => (store ? store.acted(scope) : 0),
+  )
   const bump = useCallback(() => {
     if (store) store.markActed(scope)
-    else setEpoch((n) => n + 1)
+    else setOwn((n) => n + 1)
   }, [store, scope])
-  return [epoch, bump]
+  return [store ? shared : own, bump]
 }
 
 /** `[refused, setRefused]` for the act posted to `route`. Inside
@@ -921,8 +926,6 @@ export function useSeatFlag(key: string): [boolean, (value: boolean) => void] {
   }, [store, key])
   return [value, set]
 }
-
-const NOBODY = () => () => {}
 
 export function useDraft(key: string): [string, (value: string) => void] {
   const store = useContext(Drafts)
