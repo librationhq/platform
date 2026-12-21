@@ -3199,4 +3199,73 @@ describe('R10 Side-Kick R5 & UI Space+PageDown witnesses — R5-ATTACK-1 through
     fireEvent.click(passBtn)
     expect(screen.getByRole('group', { name: /Confirm: pass to the backup/ })).toBeTruthy()
   })
+
+  it('R10-P1-1: neutral .confirmstep clear ignores settle-window grazes, 14px near-Confirm/old-Cancel grazes, and Cancel touches, while allowing post-settle far neutral tap', async () => {
+    const posts: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (init?.method === 'POST') {
+        posts.push(String(input))
+        return jsonReply({ answer_class: 'not_proved' })
+      }
+      return jsonReply(makeListing())
+    })
+
+    render(<RecordRequests seat={SEAT} />)
+    const article = await screen.findByRole('article')
+    fireEvent.change(within(article).getByLabelText('Answer'), { target: { value: 'not_proved' } })
+    const answerBtn = within(article).getByRole('button', { name: /Hold to record this answer/ })
+
+    vi.useFakeTimers()
+    fireEvent.keyDown(answerBtn, { key: 'Enter' })
+    const group = screen.getByRole('group', { name: /Confirm: record this answer/ })
+    const confirmBtn = within(group).getByRole('button', { name: /Confirm: record this answer/ })
+    const cancelBtn = within(group).getByRole('button', { name: 'Cancel' })
+    const wnote = group.querySelector('.wnote') as HTMLElement
+
+    let cancelBox = { left: 309, top: 645, right: 401, bottom: 693, width: 92, height: 48 }
+    vi.spyOn(cancelBtn, 'getBoundingClientRect').mockImplementation(() => ({
+      x: cancelBox.left, y: cancelBox.top, ...cancelBox, toJSON: () => ({}),
+    }))
+    vi.spyOn(confirmBtn, 'getBoundingClientRect').mockReturnValue({
+      x: 171, y: 645, left: 171, top: 645, right: 425, bottom: 693, width: 254, height: 48, toJSON: () => ({}),
+    })
+    act(() => { cancelBtn.focus() })
+
+    // Resize 1024 -> 1280 shifts Cancel to [435..527, 645..693]; Confirm now covers old Cancel [309..401, 645..693].
+    cancelBox = { left: 435, top: 645, right: 527, bottom: 693, width: 92, height: 48 }
+    fireEvent(window, new Event('resize'))
+
+    // 1. At t = 100ms (inside 450ms settle), grazing .wnote far away (120, 600) must NOT wipe cancelPrevRectsRef!
+    await act(async () => { await vi.advanceTimersByTimeAsync(100) })
+    fireEvent.pointerDown(wnote, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 120, clientY: 600 })
+    fireEvent.pointerUp(wnote, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 120, clientY: 600 })
+
+    // 2. At t = 600ms (post-settle), 14px near-Confirm graze (250, 631) AND 14px near-old-Cancel graze (355, 631)
+    //    on .wnote must NOT wipe cancelPrevRectsRef!
+    await act(async () => { await vi.advanceTimersByTimeAsync(500) })
+    fireEvent.pointerDown(wnote, { button: 0, pointerId: 2, pointerType: 'touch', isPrimary: true, clientX: 250, clientY: 631 })
+    fireEvent.pointerUp(wnote, { button: 0, pointerId: 2, pointerType: 'touch', isPrimary: true, clientX: 250, clientY: 631 })
+    fireEvent.pointerDown(wnote, { button: 0, pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: 355, clientY: 631 })
+    fireEvent.pointerUp(wnote, { button: 0, pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: 355, clientY: 631 })
+
+    // 3. Touching/dragging off Cancel button at (480, 670) must NOT wipe cancelPrevRectsRef!
+    fireEvent.pointerDown(cancelBtn, { button: 0, pointerId: 3, pointerType: 'touch', isPrimary: true, clientX: 480, clientY: 670 })
+    fireEvent.pointerUp(document.body, { button: 0, pointerId: 3, pointerType: 'touch', isPrimary: true, clientX: 550, clientY: 670 })
+
+    // Tap on Confirm at old Cancel center (355, 670) MUST STILL BE BLOCKED!
+    fireEvent.pointerDown(confirmBtn, { button: 0, pointerId: 4, pointerType: 'touch', isPrimary: true, clientX: 355, clientY: 670 })
+    fireEvent.pointerUp(confirmBtn, { button: 0, pointerId: 4, pointerType: 'touch', isPrimary: true, clientX: 355, clientY: 670 })
+    fireEvent.click(confirmBtn, { clientX: 355, clientY: 670 })
+    await settle()
+    expect(posts).toEqual([])
+
+    // 4. Genuine post-settle neutral .wnote tap >24px from Confirm & old Cancel at (120, 600) clears stale-aim cleanly!
+    fireEvent.pointerDown(wnote, { button: 0, pointerId: 5, pointerType: 'touch', isPrimary: true, clientX: 120, clientY: 600 })
+    fireEvent.pointerUp(wnote, { button: 0, pointerId: 5, pointerType: 'touch', isPrimary: true, clientX: 120, clientY: 600 })
+    fireEvent.pointerDown(confirmBtn, { button: 0, pointerId: 6, pointerType: 'touch', isPrimary: true, clientX: 355, clientY: 670 })
+    fireEvent.pointerUp(confirmBtn, { button: 0, pointerId: 6, pointerType: 'touch', isPrimary: true, clientX: 355, clientY: 670 })
+    fireEvent.click(confirmBtn, { clientX: 355, clientY: 670 })
+    await settle()
+    expect(posts).toEqual([`/api/console/record-requests/${REQ_1_ID}/answer`])
+  })
 })

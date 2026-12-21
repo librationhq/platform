@@ -699,11 +699,13 @@ function HoldToSign(
       if (confirmingRef.current && reflowStaleAimRef.current && pt
           && ev.target instanceof Node && stepRef.current?.contains(ev.target)
           && !confirmBtnRef.current?.contains(ev.target)
-          && !isPointInRect(pt, readRectBox(confirmBtnRef.current), TOUCH_FUZZ_PX)) {
+          && !cancelBtnRef.current?.contains(ev.target)
+          && !isInteractiveSiblingTarget(ev.target, confirmBtnRef.current)
+          && !isPointInRect(pt, readRectBox(confirmBtnRef.current), SAME_POINT_RADIUS_PX)) {
         const now = Date.now()
         pruneExpiredCancelRects(now, true)
-        if (reflowStaleAimRef.current
-            && !cancelPrevRectsRef.current.some((e) => isPointInRect(pt, e.rect, TOUCH_FUZZ_PX))
+        if (reflowStaleAimRef.current && now >= confirmReadyAtRef.current
+            && !cancelPrevRectsRef.current.some((e) => isPointInRect(pt, e.rect, SAME_POINT_RADIUS_PX))
             && !isWithinRadius(pt, reflowAimPointRef.current, SAME_POINT_RADIUS_PX)
             && !isWithinRadius(pt, lastBlockedPointRef.current, SAME_POINT_RADIUS_PX)) {
           clearReflowStaleAim(true)
