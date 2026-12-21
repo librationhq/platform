@@ -122,7 +122,7 @@ class RouteOverrideOnAcknowledgedWork(unittest.TestCase):
             for node_id, node_type, label, attrs in (
                 (ASSET_NODE, "asset", "Aspen Hall entrance hardware", "{}"),
                 (SEAT_NODE, "duty_seat", "Security hardware duty desk",
-                 '{"contact": "security-desk@example.edu", "phone": "555-0142"}'),
+                 '{"contact": "security-desk@example.edu", "phone": "+12015550142"}'),
                 (POLICY_NODE, "escalation_policy", "Standard security SLA",
                  '{"ack_minutes": {"emergency": 5, "urgent": 15, "normal": 120}, '
                  '"sla_minutes": {"emergency": 30, "urgent": 240, "normal": 1440}}'),
