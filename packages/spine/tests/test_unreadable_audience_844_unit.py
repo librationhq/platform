@@ -2,7 +2,7 @@
 whose signed audience or need trace the record cannot read.
 
 Classified ``--no-database`` by ``road/suite.py`` (no ``db_util`` import).
-All fixtures use fictional data only (``@example.edu``, ``+120155501xx``,
+All fixtures use fictional data only (``@example.edu``, ``555-01xx``,
 synthetic UUIDs, fixed UTC timestamps).
 
 Verifies every leg of the cure:
