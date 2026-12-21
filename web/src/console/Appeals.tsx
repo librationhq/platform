@@ -3,7 +3,7 @@ import { useCallback, useContext, useEffect, useId, useRef, useState } from 'rea
 import { hasVisibleCharacter } from './reason'
 import {
   authEpochOf, Drafts, tagAuthError, useAct, useActed, useConsoleRead, useDraft,
-  useInFlight, useRefusal,
+  useInFlight, useRefusal, type DraftStore,
 } from './session'
 import { hasGenuinelyVisibleGlyph, visibleOrFallback } from './visibleText'
 
@@ -2405,7 +2405,12 @@ export function Appeals({
   seat: Seat | null
   now?: () => number
 }) {
-  const [listing, setListing] = useState<{ seat: string; acted: number; data: Listing | 'failed' } | null>(null)
+  const [listing, setListing] = useState<{
+    seat: string
+    gen: number
+    acted: number
+    data: Listing | 'failed'
+  } | null>(null)
   const store = useContext(Drafts)
   const [notices, setNotices] = useState<NoticeMap>(() =>
     store ? parseNotices(store.refusal(SAID_KEY)) : emptyNotices(),
@@ -2414,13 +2419,27 @@ export function Appeals({
   const keptPolicySlotsRef = useRef<Set<string>>(new Set())
   const displacedGuardsRef = useRef<Map<string, DisplacedFieldGuard>>(new Map())
   const [acted, markActed] = useActed('appeals')
+  const actedRef = useRef(acted)
+  actedRef.current = acted
   const sectionRef = useRef<HTMLElement | null>(null)
   const status = useRef<HTMLParagraphElement | null>(null)
   const failedRef = useRef<HTMLParagraphElement | null>(null)
   const calmRef = useRef<HTMLParagraphElement | null>(null)
   const listHeadingRef = useRef<HTMLDivElement | null>(null)
-  const landAfterSuccess = useRef(false)
+  const landAfterActedRef = useRef<number | null>(null)
   const lastActedAppealIdRef = useRef<string | null>(null)
+  const seatHandle = seat ? seat.handle : null
+  const seatSessionGenRef = useRef(0)
+  const lastSeatForGenRef = useRef<string | null>(seatHandle)
+  const lastStoreForGenRef = useRef<DraftStore | null>(store)
+  if (lastSeatForGenRef.current !== seatHandle || lastStoreForGenRef.current !== store) {
+    lastSeatForGenRef.current = seatHandle
+    lastStoreForGenRef.current = store
+    seatSessionGenRef.current += 1
+    landAfterActedRef.current = null
+    lastActedAppealIdRef.current = null
+  }
+  const currentSeatSessionGen = seatSessionGenRef.current
   const reqSeq = useRef(0)
   const unmounted = useRef(false)
   const read = useConsoleRead()
@@ -2483,7 +2502,7 @@ export function Appeals({
     }
   }, [])
 
-  const load = useCallback((forSeat: string, forActed: number) => {
+  const load = useCallback((forSeat: string, forGen: number, forActed: number) => {
     const seq = ++reqSeq.current
     read('/api/console/appeals')
       .then(async (r) => {
@@ -2491,12 +2510,12 @@ export function Appeals({
         const body: unknown = await r.json()
         if (!valid(body)) throw new Error('incomplete')
         if (!unmounted.current && seq === reqSeq.current) {
-          setListing({ seat: forSeat, acted: forActed, data: body })
+          setListing({ seat: forSeat, gen: forGen, acted: forActed, data: body })
         }
       })
       .catch(() => {
         if (!unmounted.current && seq === reqSeq.current) {
-          setListing({ seat: forSeat, acted: forActed, data: 'failed' })
+          setListing({ seat: forSeat, gen: forGen, acted: forActed, data: 'failed' })
         }
       })
     return () => {
@@ -2504,22 +2523,31 @@ export function Appeals({
     }
   }, [read])
 
-  const seatHandle = seat ? seat.handle : null
   const prevSeat = useRef<string | null>(seatHandle)
+  const prevStore = useRef<DraftStore | null>(store)
   useEffect(() => {
-    if (prevSeat.current !== seatHandle) {
+    const seatChanged = prevSeat.current !== seatHandle
+    const storeChanged = prevStore.current !== store
+    if (seatChanged || storeChanged) {
       prevSeat.current = seatHandle
+      prevStore.current = store
       reqSeq.current += 1
+      landAfterActedRef.current = null
+      lastActedAppealIdRef.current = null
       keptPolicySlotsRef.current.clear()
       displacedGuardsRef.current.clear()
       setListing(null)
-      clearAllNotices()
+      if (!store || !storeChanged) clearAllNotices()
+      else presentedRef.current.clear()
     }
     if (!seatHandle) return
-    return load(seatHandle, acted)
-  }, [seatHandle, acted, load, clearAllNotices])
+    return load(seatHandle, currentSeatSessionGen, acted)
+  }, [seatHandle, store, currentSeatSessionGen, acted, load, clearAllNotices])
 
-  const settled = listing !== null && listing.seat === seatHandle && listing.acted === acted
+  const settled = listing !== null
+    && listing.seat === seatHandle
+    && listing.gen === currentSeatSessionGen
+    && listing.acted === acted
 
   // Gate top-status announcements on a settled read (`listing.acted === acted`)
   // so `shownSaid` never renders above stale armed rows during an in-flight
@@ -2557,8 +2585,9 @@ export function Appeals({
   }, [seatHandle, settled, listing, notices])
 
   useEffect(() => {
-    if (!landAfterSuccess.current || !settled) return
-    landAfterSuccess.current = false
+    const targetActed = landAfterActedRef.current
+    if (targetActed === null || !settled || !listing || listing.acted < targetActed) return
+    landAfterActedRef.current = null
     const targetAppealId = lastActedAppealIdRef.current
     lastActedAppealIdRef.current = null
     const at = document.activeElement
@@ -2587,13 +2616,23 @@ export function Appeals({
     }
   }, [settled, listing])
 
-  const handleRefresh = useCallback(() => {
-    lastActedAppealIdRef.current = null
-    landAfterSuccess.current = true
+  const requestReloadWithFocus = useCallback((appealId: string | null) => {
+    if (seatSessionGenRef.current !== currentSeatSessionGen) return
+    const pendingActed = landAfterActedRef.current !== null ? landAfterActedRef.current : 0
+    const nextActed = (
+      store ? store.acted('appeals') : Math.max(actedRef.current, pendingActed)
+    ) + 1
+    lastActedAppealIdRef.current = appealId
+    landAfterActedRef.current = nextActed
     markActed()
-  }, [markActed])
+  }, [currentSeatSessionGen, store, markActed])
+
+  const handleRefresh = useCallback(() => {
+    requestReloadWithFocus(null)
+  }, [requestReloadWithFocus])
 
   const clearNoticeFor = useCallback((appealId: string) => {
+    if (seatSessionGenRef.current !== currentSeatSessionGen) return
     presentedRef.current.delete(appealId)
     updateNotices((prev) => {
       if (!Object.hasOwn(prev, appealId)) return prev
@@ -2601,9 +2640,10 @@ export function Appeals({
       delete next[appealId]
       return next
     })
-  }, [updateNotices])
+  }, [currentSeatSessionGen, updateNotices])
 
   const handleActed = useCallback((appealId: string, message: string) => {
+    if (seatSessionGenRef.current !== currentSeatSessionGen) return
     keptPolicySlotsRef.current.delete(appealId)
     displacedGuardsRef.current.delete(`answer:${appealId}`)
     displacedGuardsRef.current.delete(`take-over:${appealId}`)
@@ -2612,13 +2652,12 @@ export function Appeals({
       next[appealId] = { kind: 'acted', message }
       return next
     })
-    lastActedAppealIdRef.current = appealId
-    landAfterSuccess.current = true
-    markActed()
-  }, [updateNotices, markActed])
+    requestReloadWithFocus(appealId)
+  }, [currentSeatSessionGen, updateNotices, requestReloadWithFocus])
 
   const handleStale = useCallback(
     (appealId: string, kind: ActKind, message: string, authAtEpoch?: number) => {
+      if (seatSessionGenRef.current !== currentSeatSessionGen) return
       updateNotices(
         (prev) => {
           const next = cloneNotices(prev)
@@ -2627,14 +2666,18 @@ export function Appeals({
         },
         authAtEpoch,
       )
-      lastActedAppealIdRef.current = appealId
-      landAfterSuccess.current = true
-      markActed()
+      requestReloadWithFocus(appealId)
     },
-    [updateNotices, markActed],
+    [currentSeatSessionGen, updateNotices, requestReloadWithFocus],
   )
 
-  if (!seat || !seatHandle || listing === null || listing.seat !== seatHandle) return null
+  if (
+    !seat
+    || !seatHandle
+    || listing === null
+    || listing.seat !== seatHandle
+    || listing.gen !== currentSeatSessionGen
+  ) return null
   const data = listing.data
 
   return (
