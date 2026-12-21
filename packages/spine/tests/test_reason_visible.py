@@ -6853,14 +6853,44 @@ function panelArming(filename, text) {
           return hit
         }
 
+        function isImmutableModulePrimitive(valExpr, seen = new Set()) {
+          valExpr = unwrapExpr(valExpr)
+          if (!valExpr) return false
+          if (valExpr.kind === ts.SyntaxKind.NullKeyword
+              || valExpr.kind === ts.SyntaxKind.UndefinedKeyword
+              || valExpr.kind === ts.SyntaxKind.TrueKeyword
+              || valExpr.kind === ts.SyntaxKind.FalseKeyword
+              || ts.isStringLiteral(valExpr)
+              || ts.isNoSubstitutionTemplateLiteral(valExpr)
+              || ts.isNumericLiteral(valExpr)) return true
+          if (ts.isPrefixUnaryExpression(valExpr)
+              && (valExpr.operator === ts.SyntaxKind.MinusToken
+                  || valExpr.operator === ts.SyntaxKind.PlusToken)
+              && ts.isNumericLiteral(unwrapExpr(valExpr.operand))) return true
+          if (ts.isIdentifier(valExpr)) {
+            const s = refSymbol(valExpr)
+            if (valExpr.text === 'undefined' && (!s || !isDeclaredInSource(s, source))) return true
+            if (!s || seen.has(s) || fileAssigned.has(s) || fileNetworkFns.has(s) || isUntrustedImportSymbol(s)) return false
+            const decls = s.declarations
+            if (!decls || decls.length !== 1) return false
+            const d = decls[0]
+            if (ts.isVariableDeclaration(d) && d.initializer && ts.isVariableDeclarationList(d.parent)
+                && (d.parent.flags & ts.NodeFlags.Const) && !isDeclaredInside(s, node) && isDeclaredInside(s, source)) {
+              seen.add(s)
+              return isImmutableModulePrimitive(d.initializer, seen)
+            }
+          }
+          return false
+        }
+
         function exprReferencesMemberMutatedLocal(expr, uVal) {
-          // Strict read-usage allowlist (`R13 P0-1` / `R13 P0-2`): fail closed
-          // (`true`) if any referenced symbol (or its transitive aliases) is
-          // ever used outside an allowlisted pure read-only position — catching
-          // destructuring / `for-of` LHS assignments, module-scope helper calls
-          // (`stampSig(sig, ...)`), tagged templates, custom component props,
-          // and module-scope mutable escapes — or if `expr` invokes an
-          // unallowlisted call/constructor/tagged-template.
+          // Strict read-usage allowlist (`R13 P0-1` / `R13 P0-2` / `R14 P0-1`):
+          // fail closed (`true`) if any referenced local symbol (or its
+          // transitive aliases) is ever used outside an allowlisted pure
+          // read-only position, if any module-scope symbol is anything other
+          // than a single top-level `const` bound to an immutable JS primitive
+          // literal (blocking `{ sig: S }`, `[S] as const`, imports, etc.), or
+          // if `expr` invokes an unallowlisted call/constructor/tagged-template.
           let hit = false
           visitValue(expr, sub => {
             if (hit) return false
@@ -6878,10 +6908,21 @@ function panelArming(filename, text) {
             if (assigned.has(sym) || fileAssigned.has(sym)) {
               hit = true; return false
             }
+            if (!isLocal) {
+              const decls = sym.declarations
+              const d = decls && decls.length === 1 ? decls[0] : null
+              if (!d || !ts.isVariableDeclaration(d) || !d.initializer
+                  || !ts.isVariableDeclarationList(d.parent)
+                  || !(d.parent.flags & ts.NodeFlags.Const)
+                  || !isImmutableModulePrimitive(d.initializer, new Set([sym]))) {
+                hit = true; return false
+              }
+              return
+            }
             const rootsToCheck = new Set([sym, ...(containerAliasToRoots.get(sym) ?? [])])
             const matchesSym = s => Boolean(s && (rootsToCheck.has(s)
               || [...rootsToCheck].some(r => containerAliasToRoots.get(s)?.has(r))))
-            if (symSetHasNonPureReadUsage(matchesSym, uVal, !isLocal)) {
+            if (symSetHasNonPureReadUsage(matchesSym, uVal, false)) {
               hit = true; return false
             }
           }, true)
@@ -11620,6 +11661,34 @@ class ConsoleGateParser(unittest.TestCase):
                 (holds_prov,
                  "      <StampComp sig={sig} n={draftStr.length} />\n"
                  "      <HoldActionSafety.Provider value={safetyValue}>\n"),
+                (holds_ready_ref, holds_eff_ready),
+            ),
+            "R14_T2a: module-scope object wrapper const HOLDER = { sig: S } refused": (
+                ("const audienceIds = ",
+                 "const S_OBJ: RefusalSignal = { seq: 0, status: null }\n"
+                 "const HOLDER_OBJ = { sig: S_OBJ }\n"
+                 "function stampObj(n: number) { S_OBJ.status = n }\nconst audienceIds = "),
+                ("  return (\n    // issue 1090:",
+                 "  const draftStr = `${url}\\u0000${reason}`\n"
+                 "  void refusalSignal\n"
+                 "  stampObj(draftStr.length)\n"
+                 "  const safetyValue = { sending, draftKey: draftStr, refusalSignal: HOLDER_OBJ.sig, hasRefusal: refused !== null }\n"
+                 "  return (\n    // issue 1090:"),
+                (holds_prov, "      <HoldActionSafety.Provider value={safetyValue}>\n"),
+                (holds_ready_ref, holds_eff_ready),
+            ),
+            "R14_T2c: module-scope tuple wrapper const HOLDER = [S] as const refused": (
+                ("const audienceIds = ",
+                 "const S_ARR: RefusalSignal = { seq: 0, status: null }\n"
+                 "const HOLDER_ARR = [S_ARR] as const\n"
+                 "function stampArr(n: number) { S_ARR.status = n }\nconst audienceIds = "),
+                ("  return (\n    // issue 1090:",
+                 "  const draftStr = `${url}\\u0000${reason}`\n"
+                 "  void refusalSignal\n"
+                 "  stampArr(draftStr.length)\n"
+                 "  const safetyValue = { sending, draftKey: draftStr, refusalSignal: HOLDER_ARR[0], hasRefusal: refused !== null }\n"
+                 "  return (\n    // issue 1090:"),
+                (holds_prov, "      <HoldActionSafety.Provider value={safetyValue}>\n"),
                 (holds_ready_ref, holds_eff_ready),
             ),
         }
