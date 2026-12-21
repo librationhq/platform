@@ -626,6 +626,7 @@ REFUSALS = {"test_15_a_stranger_cannot_reach_her_report",
 RECEIPT_PAGE = ("page", "her receipt page (served by the API)",
                 "GET /r/{}")
 APPEALS = "web/src/console/Appeals.tsx"
+CARD_NOTICE_ACTIONS = "web/src/console/CardNoticeActions.tsx"
 CASE_ROOM = "web/src/console/CaseRoom.tsx"
 DISPATCH = "web/src/console/Dispatch.tsx"
 HOLDS = "web/src/console/Holds.tsx"
@@ -655,8 +656,9 @@ SCREENS = {
           "GET /api/console/cards/{}/notices"])],
     "test_19_a_correction_reaches_the_person_harmed": [
         ("web", "the ledger", "web/src/console/Ledger.tsx", ["GET /api/console/cards/{}/ledger"]),
-        ("none", "a correction", "POST /api/console/cards/{}/corrections", "#638"),
-        ("none", "a confession", "POST /api/console/cards/{}/confessions", "#638")],
+        ("web", "the card notice actions panel", CARD_NOTICE_ACTIONS,
+         ["POST /api/console/cards/{}/corrections",
+          "POST /api/console/cards/{}/confessions"])],
     "test_20_the_work_is_closed_and_verified_and_the_card_resolves": [
         ("web", "the holds panel (ending the notice, answering a clock)",
          HOLDS, ["POST /api/console/notices/{}/resolve",
@@ -705,7 +707,8 @@ SCREENS = {
         ("web", "the holds panel", HOLDS, ["POST /api/console/stale/{}/resolve"])],
     "test_84_the_words_change_after_the_approver_reviewed_them": [
         ("web", "the case room", CASE_ROOM, ["GET /api/console/cards/{}/notices"]),
-        ("none", "typing the instruction line", "POST /api/console/notices/{}/instruction", "#638")],
+        ("web", "the card notice actions panel", CARD_NOTICE_ACTIONS,
+         ["POST /api/console/notices/{}/instruction"])],
     "test_85_an_approval_made_stale_by_changed_words_is_refused": [
         ("web", "the case room", CASE_ROOM, ["POST /api/console/notices/{}/approve"])],
     "test_86_only_a_seat_with_the_approval_right_approves": [
@@ -727,8 +730,9 @@ SCREENS = {
          ["POST /api/console/appeals/{}/answer"]),
         RECEIPT_PAGE],
     "test_90_the_apology_is_in_flight_when_its_expiry_passes": [
-        ("none", "a correction", "POST /api/console/cards/{}/corrections", "#638"),
-        ("none", "a confession", "POST /api/console/cards/{}/confessions", "#638"),
+        ("web", "the card notice actions panel", CARD_NOTICE_ACTIONS,
+         ["POST /api/console/cards/{}/corrections",
+          "POST /api/console/cards/{}/confessions"]),
         ("web", "the case room", CASE_ROOM, ["GET /api/console/cards/{}/notices"])],
     "test_91_a_notice_expiring_during_dispatch_leaves_a_follow_up": [
         ("web", "the escalations", "web/src/console/Escalations.tsx",

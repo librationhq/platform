@@ -19,6 +19,7 @@ docket for top-level sources.
 | Source | First landed | Scope |
 |---|---|---|
 | `Appeals.tsx` | 2026-12-13 | Open appeals operator panel (#652, Founder Ruling F3 Phase 3B PR-1). Lists unanswered appeals on this campus, offers hold-and-confirm answer or take-over per `this_seat` permission with typed reason, and carries the single F5 DRAFT mark. |
+| `CardNoticeActions.tsx` | 2026-12-21 | CaseRoom and notice action controls sibling panel (#3747, Founder Ruling B2 + Standing F5). Offers withdraw approved notice, draft instruction line, record correction, open confession notice, and reopen terminal card with 900ms hold ceremony, multi-entry card banners, and single F5 DRAFT mark. |
 | `Dispatch.tsx` | 2026-08-29 | The council ruled the dispatcher lane and its placement. |
 | `Entry.tsx` | 2026-08-12 | Shared evidence-entry component. A44 row 1 pins the case-room's passed wording. A44 F-A records the drawn L382 wording and the open reporter-withholding question. |
 | `Holds.tsx` | 2026-08-30 | Last-mile duties. Ruling 267 seated the texted overlay's W-1 through W-8 on 2026-10-13. PANEL-SITTING-1 asks about adding their pin. |
