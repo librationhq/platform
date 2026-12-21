@@ -138,6 +138,107 @@ export const NEGATIVE_CONTROL_HTML = {
     </script>
   </body>
 </html>`,
+  readonlyTrap: `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Negative control: read-only keyboard trap</title>
+  </head>
+  <body>
+    <main>
+      <h1>Negative control read-only trap</h1>
+      <div id="ro-trap" tabindex="-1">Trapped read-only region</div>
+    </main>
+    <script>
+      document.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Tab') {
+          ev.preventDefault()
+          document.getElementById('ro-trap').focus()
+        }
+      })
+    </script>
+  </body>
+</html>`,
+  twoControlWrapLoop: `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Negative control: 2-control wrap loop</title>
+  </head>
+  <body>
+    <main>
+      <h1>Negative control 2-control wrap loop</h1>
+      <button id="m0" type="button">Modal first</button>
+      <button id="m1" type="button">Modal second</button>
+    </main>
+    <script>
+      var m0 = document.getElementById('m0')
+      var m1 = document.getElementById('m1')
+      m1.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Tab' && !ev.shiftKey) {
+          ev.preventDefault()
+          m0.focus()
+        }
+      })
+      m0.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Tab' && ev.shiftKey) {
+          ev.preventDefault()
+          m1.focus()
+        }
+      })
+    </script>
+  </body>
+</html>`,
+  transparentOutline: `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Negative control: transparent focus outline</title>
+  </head>
+  <body>
+    <main>
+      <h1>Negative control transparent outline</h1>
+      <button id="b" type="button" style="outline: 2px solid transparent">Invisible ring</button>
+    </main>
+  </body>
+</html>`,
+  scrollerBrokenTail: `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Negative control: scroller before broken tail button</title>
+  </head>
+  <body>
+    <main>
+      <h1>Negative control scroller before broken button</h1>
+      <button id="b0" type="button">First</button>
+      <div id="scroller" style="height: 40px; overflow: auto"><div style="height: 200px">Scrollable prose</div></div>
+      <button id="b1" type="button" style="outline: none">Broken tail</button>
+    </main>
+  </body>
+</html>`,
+  twoValidScrollers: `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Positive control: two valid scrollers with three buttons</title>
+  </head>
+  <body>
+    <main>
+      <h1>Positive control two valid scrollers</h1>
+      <button id="b0" type="button">First</button>
+      <div id="sc1" style="height: 40px; overflow: auto"><div style="height: 200px">Scrollable one</div></div>
+      <button id="b1" type="button">Middle</button>
+      <div id="sc2" style="height: 40px; overflow: auto"><div style="height: 200px">Scrollable two</div></div>
+      <button id="b2" type="button">Last</button>
+    </main>
+  </body>
+</html>`,
   focusLossToBody: `<!doctype html>
 <html lang="en">
   <head>
@@ -810,11 +911,45 @@ const INSPECT_ACTIVE_EXPRESSION = `(() => {
     }
     return false
   }
+  function parseColorAlpha(color) {
+    const raw = String(color || '').trim().toLowerCase()
+    if (!raw || raw === 'transparent') return 0
+    if (/^#[0-9a-f]{4}$/.test(raw)) return parseInt(raw[4], 16) / 15
+    if (/^#[0-9a-f]{8}$/.test(raw)) return parseInt(raw.slice(7, 9), 16) / 255
+    const slashMatch = raw.match(/\\/\\s*([+-]?(?:\\d+\\.?\\d*|\\.\\d+)(%)?)\\s*\\)$/)
+    if (slashMatch) {
+      const n = parseFloat(slashMatch[1])
+      if (!Number.isFinite(n)) return 0
+      return slashMatch[2] ? n / 100 : n
+    }
+    const legacyMatch = raw.match(/^(?:rgba|hsla)\\(\\s*[^,]+,\\s*[^,]+,\\s*[^,]+,\\s*([+-]?(?:\\d+\\.?\\d*|\\.\\d+)(%)?)\\s*\\)$/)
+    if (legacyMatch) {
+      const n = parseFloat(legacyMatch[1])
+      if (!Number.isFinite(n)) return 0
+      return legacyMatch[2] ? n / 100 : n
+    }
+    return 1
+  }
   function hasFocusIndicator(el) {
     if (!el || el.nodeType !== 1) return false
     const style = getComputedStyle(el)
     const outlineWidth = parseFloat(style.outlineWidth || '0')
-    return Boolean(style.outlineStyle && style.outlineStyle !== 'none' && outlineWidth > 0)
+    if (!style.outlineStyle || style.outlineStyle === 'none' || !(outlineWidth > 0)) {
+      return false
+    }
+    return parseColorAlpha(style.outlineColor) > 0
+  }
+  const elemIds = globalThis.__kb590ElemIds || (globalThis.__kb590ElemIds = new WeakMap())
+  let nextElemId = globalThis.__kb590NextElemId || 1
+  function getElementId(node) {
+    if (!node || node === document.body || node === document.documentElement) return 0
+    let id = elemIds.get(node)
+    if (!id) {
+      id = nextElemId++
+      elemIds.set(node, id)
+      globalThis.__kb590NextElemId = nextElemId
+    }
+    return id
   }
   function selectorHint(el) {
     if (!el || el === document.body || el === document.documentElement) return 'document.body'
@@ -832,11 +967,19 @@ const INSPECT_ACTIVE_EXPRESSION = `(() => {
   const tabbables = Array.from(document.querySelectorAll(FOCUSABLE)).filter((el) => (
     el.tabIndex >= 0 && !el.matches(':disabled') && isRendered(el)
   ))
+  const scrollContainerCount = Array.from(document.querySelectorAll('*')).filter((node) => {
+    if (node === document.body || node === document.documentElement || !isRendered(node)) return false
+    const st = getComputedStyle(node)
+    return st.overflow === 'auto' || st.overflow === 'scroll'
+      || st.overflowY === 'auto' || st.overflowY === 'scroll'
+      || st.overflowX === 'auto' || st.overflowX === 'scroll'
+  }).length
   const el = document.activeElement
   const isBody = !el || el === document.body || el === document.documentElement
   const tabbableIndex = isBody ? -1 : tabbables.indexOf(el)
   return {
     isBody,
+    elementId: isBody ? 0 : getElementId(el),
     tag: isBody ? 'body' : el.tagName.toLowerCase(),
     id: isBody ? '' : (el.id || ''),
     role: isBody ? '' : (el.getAttribute('role') || ''),
@@ -856,6 +999,7 @@ const INSPECT_ACTIVE_EXPRESSION = `(() => {
     hasFocusIndicator: !isBody && hasFocusIndicator(el),
     tabbableIndex,
     totalTabbables: tabbables.length,
+    scrollContainerCount,
     tabbableHints: tabbables.map(selectorHint),
     selectorHint: selectorHint(el),
   }
@@ -902,9 +1046,9 @@ async function tabUntil(
     if (
       !curr.isBody
       && !prev.isBody
-      && curr.totalTabbables > 1
-      && curr.tabbableIndex >= 0
-      && curr.tabbableIndex === prev.tabbableIndex
+      && (curr.totalTabbables > 1 || curr.tabbableIndex < 0)
+      && curr.elementId > 0
+      && curr.elementId === prev.elementId
     ) {
       throw new KeyboardReachFailure(
         'keyboard-trap',
@@ -919,14 +1063,14 @@ async function tabUntil(
         { step, selectorHint: curr.selectorHint, trace },
       )
     }
+    if (requireIndicator && !curr.isBody && !curr.hasFocusIndicator) {
+      throw new KeyboardReachFailure(
+        'missing-focus-indicator',
+        `Focused control ${curr.selectorHint} lacks a visible focus indicator while seeking ${label}.`,
+        { step, selectorHint: curr.selectorHint, trace },
+      )
+    }
     if (matcher(curr)) {
-      if (requireIndicator && !curr.isBody && !curr.hasFocusIndicator) {
-        throw new KeyboardReachFailure(
-          'missing-focus-indicator',
-          `Focused control ${curr.selectorHint} lacks a visible focus indicator (${label}).`,
-          { step, selectorHint: curr.selectorHint, trace },
-        )
-      }
       return { steps: step, element: curr, trace }
     }
     prev = curr
@@ -1457,42 +1601,103 @@ async function runJourney2Console(directory, session, html, commandTimeoutMs) {
 
 // ── Journey 3: Server-Rendered HTML Member Doors Tab / Shift+Tab Traversal ───
 
+async function assertBoundaryEscapeToChrome(
+  session,
+  { name, width, shift, maxPresses, startElementId, allowSingleSelfWrap },
+) {
+  const direction = shift ? 'reverse' : 'forward'
+  let prevElementId = startElementId
+  let lastFocused = null
+  for (let attempt = 1; attempt <= maxPresses; attempt += 1) {
+    await pressTab(session, { shift })
+    await settleFrame(session)
+    const curr = await inspectActive(session)
+    if (curr.isBody) {
+      return
+    }
+    lastFocused = curr
+    if (!curr.visibleAtFocus) {
+      throw new KeyboardReachFailure(
+        'obscured-focus',
+        `${name} at ${width}px: focused control ${curr.selectorHint} is obscured while leaving document (${direction}).`,
+        { surface: name, width, direction, selectorHint: curr.selectorHint },
+      )
+    }
+    if (!curr.hasFocusIndicator) {
+      throw new KeyboardReachFailure(
+        'missing-focus-indicator',
+        `${name} at ${width}px: focused control ${curr.selectorHint} lacks visible focus indicator while leaving document (${direction}).`,
+        { surface: name, width, direction, selectorHint: curr.selectorHint },
+      )
+    }
+    if (!allowSingleSelfWrap && curr.elementId > 0 && curr.elementId === prevElementId) {
+      throw new KeyboardReachFailure(
+        'keyboard-trap',
+        `${name} at ${width}px: ${shift ? 'Shift+Tab' : 'forward Tab'} trapped on boundary control ${curr.selectorHint}.`,
+        { surface: name, width, direction, selectorHint: curr.selectorHint },
+      )
+    }
+    prevElementId = curr.elementId
+  }
+  const hint = lastFocused ? lastFocused.selectorHint : 'unknown'
+  throw new KeyboardReachFailure(
+    'keyboard-trap',
+    `${name} at ${width}px: ${shift ? 'Shift+Tab' : 'forward Tab'} looped without exiting to browser chrome (stopped on ${hint}).`,
+    { surface: name, width, direction, selectorHint: hint },
+  )
+}
+
 async function traverseServerPageKeyboard(session, name, width) {
   const initial = await inspectActive(session)
   const expectedCount = initial.totalTabbables
   const expectedHints = initial.tabbableHints
+  const scrollContainerCount = initial.scrollContainerCount || 0
   if (expectedCount === 0) {
-    // Read-only notice/status page with zero focusable controls: verify Tab and Shift+Tab do not trap or error.
+    // Read-only notice/status page with zero focusable controls: Tab and Shift+Tab MUST stay unblocked on document.body.
     await pressTab(session, { shift: false })
     await settleFrame(session)
     const afterTab = await inspectActive(session)
     await pressTab(session, { shift: true })
     await settleFrame(session)
     const afterShiftTab = await inspectActive(session)
+    if (!afterTab.isBody || !afterShiftTab.isBody) {
+      const trapped = !afterTab.isBody ? afterTab : afterShiftTab
+      const direction = !afterTab.isBody ? 'forward' : 'reverse'
+      throw new KeyboardReachFailure(
+        'keyboard-trap',
+        `${name} at ${width}px: read-only page trapped ${direction} keyboard focus on ${trapped.selectorHint}.`,
+        { surface: name, width, direction, selectorHint: trapped.selectorHint },
+      )
+    }
     return {
       surface: name,
       width,
       tabbableCount: 0,
       forwardReached: [],
       reverseReached: [],
-      readonlyUnblocked: afterTab.isBody && afterShiftTab.isBody,
+      readonlyUnblocked: true,
     }
   }
 
-  // Forward pass: real CDP Tab must reach every tabbable element with visible focus and ZERO traps.
+  const pageStopUpperBound = expectedCount + scrollContainerCount
+  const maxSteps = Math.max(20, pageStopUpperBound * 2 + 8)
+
+  // Forward pass: real CDP Tab must reach every 0..expectedCount-1 tabbable control with visible focus and ZERO traps.
+  // Non-tabbable focus stops (tabbableIndex === -1, e.g. Chromium KeyboardFocusableScrollers) are checked for
+  // visible focus & trap loops by DOM identity without being counted toward expectedCount.
   const forwardIndices = []
   const forwardHints = []
-  const maxSteps = expectedCount * 2 + 6
-  let prevIndex = -1
+  const forwardNonTabbableIds = new Set()
+  let prevElementId = 0
   for (let step = 1; step <= maxSteps && forwardIndices.length < expectedCount; step += 1) {
     await pressTab(session, { shift: false })
     await settleFrame(session)
     const curr = await inspectActive(session)
     if (curr.isBody) {
-      prevIndex = -1
+      prevElementId = 0
       continue
     }
-    if (expectedCount > 1 && curr.tabbableIndex === prevIndex && curr.tabbableIndex >= 0) {
+    if ((expectedCount > 1 || curr.tabbableIndex < 0) && curr.elementId > 0 && curr.elementId === prevElementId) {
       throw new KeyboardReachFailure(
         'keyboard-trap',
         `${name} at ${width}px: forward Tab trapped on ${curr.selectorHint}.`,
@@ -1513,16 +1718,27 @@ async function traverseServerPageKeyboard(session, name, width) {
         { surface: name, width, direction: 'forward', selectorHint: curr.selectorHint },
       )
     }
-    if (forwardIndices.includes(curr.tabbableIndex)) {
-      throw new KeyboardReachFailure(
-        'keyboard-trap',
-        `${name} at ${width}px: forward Tab looped back to ${curr.selectorHint} before reaching all ${expectedCount} controls.`,
-        { surface: name, width, direction: 'forward', reached: forwardHints, expected: expectedHints },
-      )
+    if (curr.tabbableIndex >= 0) {
+      if (forwardIndices.includes(curr.tabbableIndex)) {
+        throw new KeyboardReachFailure(
+          'keyboard-trap',
+          `${name} at ${width}px: forward Tab looped back to ${curr.selectorHint} before reaching all ${expectedCount} controls.`,
+          { surface: name, width, direction: 'forward', reached: forwardHints, expected: expectedHints },
+        )
+      }
+      forwardIndices.push(curr.tabbableIndex)
+      forwardHints.push(curr.selectorHint)
+    } else {
+      if (forwardNonTabbableIds.has(curr.elementId)) {
+        throw new KeyboardReachFailure(
+          'keyboard-trap',
+          `${name} at ${width}px: forward Tab looped back to non-tabbable element ${curr.selectorHint} before reaching all ${expectedCount} controls.`,
+          { surface: name, width, direction: 'forward', selectorHint: curr.selectorHint, reached: forwardHints, expected: expectedHints },
+        )
+      }
+      forwardNonTabbableIds.add(curr.elementId)
     }
-    forwardIndices.push(curr.tabbableIndex)
-    forwardHints.push(curr.selectorHint)
-    prevIndex = curr.tabbableIndex
+    prevElementId = curr.elementId
   }
 
   if (forwardIndices.length !== expectedCount) {
@@ -1533,88 +1749,32 @@ async function traverseServerPageKeyboard(session, name, width) {
     )
   }
 
-  // Reverse pass and boundary escape checks: prove focus can leave the final control forward
-  // and leave the first control in reverse without trapping.
-  if (expectedCount === 1) {
-    // Full Chrome (--headless=new) may wrap once across a sole control before exiting to browser chrome;
-    // allow up to 2 presses to leave the single control, while any real keyboard trap never leaves.
-    let afterLeave = null
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      await pressTab(session, { shift: false })
-      await settleFrame(session)
-      afterLeave = await inspectActive(session)
-      if (afterLeave.isBody || afterLeave.tabbableIndex !== 0) break
-    }
-    if (!afterLeave.isBody && afterLeave.tabbableIndex === 0) {
-      throw new KeyboardReachFailure(
-        'keyboard-trap',
-        `${name} at ${width}px: forward Tab trapped on single control ${afterLeave.selectorHint}.`,
-        { surface: name, width, direction: 'forward', selectorHint: afterLeave.selectorHint },
-      )
-    }
-    await pressTab(session, { shift: true })
-    await settleFrame(session)
-    let curr = await inspectActive(session)
-    if (curr.isBody) {
-      await pressTab(session, { shift: true })
-      await settleFrame(session)
-      curr = await inspectActive(session)
-    }
-    if (curr.tabbableIndex !== 0 || !curr.visibleAtFocus || !curr.hasFocusIndicator) {
-      throw new KeyboardReachFailure(
-        curr.tabbableIndex !== 0 ? 'unreachable-control' : (!curr.visibleAtFocus ? 'obscured-focus' : 'missing-focus-indicator'),
-        `${name} at ${width}px: Shift+Tab failed to reach single control ${expectedHints[0]} with visible focus.`,
-        { surface: name, width, direction: 'reverse', reached: curr.selectorHint, expected: expectedHints },
-      )
-    }
-    let afterReverseLeave = null
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      await pressTab(session, { shift: true })
-      await settleFrame(session)
-      afterReverseLeave = await inspectActive(session)
-      if (afterReverseLeave.isBody || afterReverseLeave.tabbableIndex !== 0) break
-    }
-    if (!afterReverseLeave.isBody && afterReverseLeave.tabbableIndex === 0) {
-      throw new KeyboardReachFailure(
-        'keyboard-trap',
-        `${name} at ${width}px: Shift+Tab trapped on single control ${afterReverseLeave.selectorHint}.`,
-        { surface: name, width, direction: 'reverse', selectorHint: afterReverseLeave.selectorHint },
-      )
-    }
-    return {
-      surface: name,
-      width,
-      tabbableCount: 1,
-      forwardReached: forwardHints,
-      reverseReached: [curr.selectorHint],
-    }
-  }
+  // Forward boundary escape: pressing Tab after the last control MUST eventually exit to browser chrome (BODY),
+  // allowing at most one full Chrome (--headless=new) wrap pass while catching boundary traps and 2-control wrap loops.
+  const forwardEscapeBudget = Math.max(pageStopUpperBound, forwardIndices.length + forwardNonTabbableIds.size) + 2
+  await assertBoundaryEscapeToChrome(session, {
+    name,
+    width,
+    shift: false,
+    maxPresses: forwardEscapeBudget,
+    startElementId: prevElementId,
+    allowSingleSelfWrap: expectedCount === 1 && forwardNonTabbableIds.size === 0,
+  })
 
-  // Boundary forward escape check: pressing Tab from the last control must leave it.
-  const lastForwardIdx = forwardIndices[forwardIndices.length - 1]
-  await pressTab(session, { shift: false })
-  await settleFrame(session)
-  const afterLastForward = await inspectActive(session)
-  if (!afterLastForward.isBody && afterLastForward.tabbableIndex === lastForwardIdx) {
-    throw new KeyboardReachFailure(
-      'keyboard-trap',
-      `${name} at ${width}px: forward Tab trapped on last control ${afterLastForward.selectorHint}.`,
-      { surface: name, width, direction: 'forward', selectorHint: afterLastForward.selectorHint },
-    )
-  }
-
+  // Reverse pass starting cleanly from document.body: must reach every 0..expectedCount-1 control with visible focus.
   const reverseIndices = []
   const reverseHints = []
-  prevIndex = -1
+  const reverseNonTabbableIds = new Set()
+  prevElementId = 0
   for (let step = 1; step <= maxSteps && reverseIndices.length < expectedCount; step += 1) {
     await pressTab(session, { shift: true })
     await settleFrame(session)
     const curr = await inspectActive(session)
     if (curr.isBody) {
-      prevIndex = -1
+      prevElementId = 0
       continue
     }
-    if (expectedCount > 1 && curr.tabbableIndex === prevIndex && curr.tabbableIndex >= 0) {
+    if ((expectedCount > 1 || curr.tabbableIndex < 0) && curr.elementId > 0 && curr.elementId === prevElementId) {
       throw new KeyboardReachFailure(
         'keyboard-trap',
         `${name} at ${width}px: Shift+Tab trapped on ${curr.selectorHint}.`,
@@ -1635,16 +1795,27 @@ async function traverseServerPageKeyboard(session, name, width) {
         { surface: name, width, direction: 'reverse', selectorHint: curr.selectorHint },
       )
     }
-    if (reverseIndices.includes(curr.tabbableIndex)) {
-      throw new KeyboardReachFailure(
-        'keyboard-trap',
-        `${name} at ${width}px: Shift+Tab looped back to ${curr.selectorHint} before reaching all ${expectedCount} controls.`,
-        { surface: name, width, direction: 'reverse', reached: reverseHints, expected: expectedHints },
-      )
+    if (curr.tabbableIndex >= 0) {
+      if (reverseIndices.includes(curr.tabbableIndex)) {
+        throw new KeyboardReachFailure(
+          'keyboard-trap',
+          `${name} at ${width}px: Shift+Tab looped back to ${curr.selectorHint} before reaching all ${expectedCount} controls.`,
+          { surface: name, width, direction: 'reverse', reached: reverseHints, expected: expectedHints },
+        )
+      }
+      reverseIndices.push(curr.tabbableIndex)
+      reverseHints.push(curr.selectorHint)
+    } else {
+      if (reverseNonTabbableIds.has(curr.elementId)) {
+        throw new KeyboardReachFailure(
+          'keyboard-trap',
+          `${name} at ${width}px: Shift+Tab looped back to non-tabbable element ${curr.selectorHint} before reaching all ${expectedCount} controls.`,
+          { surface: name, width, direction: 'reverse', selectorHint: curr.selectorHint, reached: reverseHints, expected: expectedHints },
+        )
+      }
+      reverseNonTabbableIds.add(curr.elementId)
     }
-    reverseIndices.push(curr.tabbableIndex)
-    reverseHints.push(curr.selectorHint)
-    prevIndex = curr.tabbableIndex
+    prevElementId = curr.elementId
   }
 
   if (reverseIndices.length !== expectedCount) {
@@ -1655,18 +1826,16 @@ async function traverseServerPageKeyboard(session, name, width) {
     )
   }
 
-  // Boundary reverse escape check: pressing Shift+Tab from the first control must leave it.
-  const lastReverseIdx = reverseIndices[reverseIndices.length - 1]
-  await pressTab(session, { shift: true })
-  await settleFrame(session)
-  const afterFirstReverse = await inspectActive(session)
-  if (!afterFirstReverse.isBody && afterFirstReverse.tabbableIndex === lastReverseIdx) {
-    throw new KeyboardReachFailure(
-      'keyboard-trap',
-      `${name} at ${width}px: Shift+Tab trapped on first control ${afterFirstReverse.selectorHint}.`,
-      { surface: name, width, direction: 'reverse', selectorHint: afterFirstReverse.selectorHint },
-    )
-  }
+  // Reverse boundary escape: pressing Shift+Tab after the first control MUST exit to browser chrome (BODY).
+  const reverseEscapeBudget = Math.max(pageStopUpperBound, reverseIndices.length + reverseNonTabbableIds.size) + 2
+  await assertBoundaryEscapeToChrome(session, {
+    name,
+    width,
+    shift: true,
+    maxPresses: reverseEscapeBudget,
+    startElementId: prevElementId,
+    allowSingleSelfWrap: expectedCount === 1 && reverseNonTabbableIds.size === 0,
+  })
 
   return {
     surface: name,
@@ -1680,12 +1849,15 @@ async function traverseServerPageKeyboard(session, name, width) {
 // ── Negative-Control Probes (prove the driver catches real defects RED) ──────
 
 async function runNegativeControlProbes(directory, session, commandTimeoutMs) {
-  // 1. Keyboard trap HTML (middle, 1-control, last-element forward, first-element reverse) must all fail with 'keyboard-trap'.
+  // 1. Keyboard trap HTML (middle, 1-control, last-forward, first-reverse, read-only, 2-control wrap loop)
+  // must all fail with 'keyboard-trap'.
   const trapProbes = [
     ['keyboardTrap', 'neg-trap.html', 'negative-control-keyboard-trap'],
     ['singleControlTrap', 'neg-single-trap.html', 'negative-control-single-trap'],
     ['lastElementForwardTrap', 'neg-last-forward-trap.html', 'negative-control-last-forward-trap'],
     ['firstElementReverseTrap', 'neg-first-reverse-trap.html', 'negative-control-first-reverse-trap'],
+    ['readonlyTrap', 'neg-readonly-trap.html', 'negative-control-readonly-trap'],
+    ['twoControlWrapLoop', 'neg-wrap-loop.html', 'negative-control-wrap-loop'],
   ]
   const trapCodes = {}
   for (const [key, filename, label] of trapProbes) {
@@ -1701,6 +1873,38 @@ async function runNegativeControlProbes(directory, session, commandTimeoutMs) {
       throw new Error(`Negative control ${key} failed: expected keyboard-trap, observed ${JSON.stringify(code)}.`)
     }
     trapCodes[key] = code
+  }
+
+  // 1b. Transparent outline (P1-2) and scroller hiding broken tail button (P1-1 Witness 1)
+  // must fail with 'missing-focus-indicator', while 2 valid scrollers + 3 buttons (P1-1 Witness 2) must pass.
+  const indicatorProbes = [
+    ['transparentOutline', 'neg-transparent-outline.html', 'negative-control-transparent-outline'],
+    ['scrollerBrokenTail', 'neg-scroller-broken-tail.html', 'negative-control-scroller-broken-tail'],
+  ]
+  const indicatorCodes = {}
+  for (const [key, filename, label] of indicatorProbes) {
+    let code = null
+    try {
+      await loadDocument(session, join(directory, filename), NEGATIVE_CONTROL_HTML[key], 1280, commandTimeoutMs)
+      await traverseServerPageKeyboard(session, label, 1280)
+    } catch (error) {
+      if (error instanceof KeyboardReachFailure) code = error.code
+      else throw error
+    }
+    if (code !== 'missing-focus-indicator') {
+      throw new Error(`Negative control ${key} failed: expected missing-focus-indicator, observed ${JSON.stringify(code)}.`)
+    }
+    indicatorCodes[key] = code
+  }
+
+  await loadDocument(session, join(directory, 'pos-two-valid-scrollers.html'), NEGATIVE_CONTROL_HTML.twoValidScrollers, 1280, commandTimeoutMs)
+  const validScrollersRow = await traverseServerPageKeyboard(session, 'positive-control-two-valid-scrollers', 1280)
+  if (
+    validScrollersRow.tabbableCount !== 3
+    || validScrollersRow.forwardReached.join(',') !== 'button#b0,button#b1,button#b2'
+    || validScrollersRow.reverseReached.join(',') !== 'button#b2,button#b1,button#b0'
+  ) {
+    throw new Error(`Positive control twoValidScrollers returned unexpected traversal: ${JSON.stringify(validScrollersRow)}.`)
   }
 
   // 2. Focus loss to document.body HTML must fail with 'focus-dropped-to-body'.
@@ -1760,6 +1964,11 @@ async function runNegativeControlProbes(directory, session, commandTimeoutMs) {
     singleControlTrapCaught: true,
     lastElementForwardTrapCaught: true,
     firstElementReverseTrapCaught: true,
+    readonlyTrapCaught: true,
+    twoControlWrapLoopCaught: true,
+    transparentOutlineCaught: true,
+    scrollerBrokenTailCaught: true,
+    twoValidScrollersPassed: true,
     focusLossCaught: true,
     missing961Caught: true,
     codes: {
@@ -1767,6 +1976,10 @@ async function runNegativeControlProbes(directory, session, commandTimeoutMs) {
       singleControlTrap: trapCodes.singleControlTrap,
       lastElementForwardTrap: trapCodes.lastElementForwardTrap,
       firstElementReverseTrap: trapCodes.firstElementReverseTrap,
+      readonlyTrap: trapCodes.readonlyTrap,
+      twoControlWrapLoop: trapCodes.twoControlWrapLoop,
+      transparentOutline: indicatorCodes.transparentOutline,
+      scrollerBrokenTail: indicatorCodes.scrollerBrokenTail,
       focusLoss: focusLossCode,
       missing961: missing961Code,
     },

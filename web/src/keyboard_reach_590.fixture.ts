@@ -16,8 +16,8 @@ export const KEYBOARD_REACH_IDS = {
   recordRequestId: '20000000-0000-4000-8000-000000000595',
   recordRequestRef: 'RR-590-01',
   seriousEventModeId: '20000000-0000-4000-8000-000000000596',
-  operatorHandle: 'fictional-shield-officer',
-  operatorDisplayName: 'Fictional Shield Officer',
+  operatorHandle: 'fictional-duty-operator',
+  operatorDisplayName: 'Fictional Duty Operator',
   operatorPassword: 'fictional-keyboard-passphrase',
 } as const
 
@@ -106,7 +106,7 @@ export function createKeyboardReachHarness(
     handle: KEYBOARD_REACH_IDS.operatorHandle,
     display_name: KEYBOARD_REACH_IDS.operatorDisplayName,
     tenant_id: KEYBOARD_REACH_IDS.tenantId,
-    seat: 'shield-officer',
+    seat: 'duty-operator',
   }
 
   const mockFetch: typeof window.fetch = async (input, init) => {

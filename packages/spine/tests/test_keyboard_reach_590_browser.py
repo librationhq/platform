@@ -94,6 +94,7 @@ function installLayoutStubs(win) {
     const base = origComputed(el, pseudo)
     const isFocused = el === win.document.activeElement
     const explicitlySuppressed = el && el.style && (el.style.outline === 'none' || el.style.outlineStyle === 'none')
+    const hasExplicitOutline = Boolean(el && el.style && (el.style.outlineColor || el.style.outline))
     return new Proxy(base, {
       get(target, prop) {
         if (prop === 'outlineStyle') {
@@ -103,6 +104,11 @@ function installLayoutStubs(win) {
         if (prop === 'outlineWidth') {
           if (isFocused && !explicitlySuppressed) return parseFloat(target.outlineWidth || '0') > 0 ? target.outlineWidth : '2px'
           return target.outlineWidth || '0px'
+        }
+        if (prop === 'outlineColor') {
+          if (hasExplicitOutline && target.outlineColor) return target.outlineColor
+          if (isFocused && !explicitlySuppressed) return 'rgb(0, 95, 204)'
+          return target.outlineColor || 'rgb(0, 0, 0)'
         }
         if (prop === 'visibility') return target.visibility || 'visible'
         const val = target[prop]
@@ -120,11 +126,28 @@ function loadFile(url) {
   installLayoutStubs(dom.window)
 }
 
-function getTabbables(win) {
-  return Array.from(win.document.querySelectorAll(FOCUSABLE)).filter((el) => {
+function isScrollableContainer(win, el) {
+  if (!el || el.nodeType !== 1 || el === win.document.body || el === win.document.documentElement) return false
+  const style = win.getComputedStyle(el)
+  if (style.display === 'none' || style.visibility === 'hidden') return false
+  const ov = [style.overflow, style.overflowY, style.overflowX]
+  return ov.some((v) => v === 'auto' || v === 'scroll')
+}
+
+function getSequentialStops(win) {
+  return Array.from(win.document.querySelectorAll('*')).filter((el) => {
     const style = win.getComputedStyle(el)
-    return el.tabIndex >= 0 && !el.disabled && style.display !== 'none' && style.visibility !== 'hidden'
+    if (style.display === 'none' || style.visibility === 'hidden') return false
+    if (el.matches(FOCUSABLE) && el.tabIndex >= 0 && !el.disabled) return true
+    return isScrollableContainer(win, el)
   })
+}
+
+function focusStop(win, el) {
+  if (isScrollableContainer(win, el) && !el.hasAttribute('tabindex')) {
+    el.tabIndex = -1
+  }
+  el.focus()
 }
 
 function handleKey(params) {
@@ -150,19 +173,19 @@ function handleKey(params) {
         doc.activeElement.blur()
       }
     }
-    const list = getTabbables(win)
+    const list = getSequentialStops(win)
     if (list.length === 0) {
       leaveFocus()
       return
     }
     const idx = list.indexOf(doc.activeElement)
     if (!shiftKey) {
-      if (idx === -1) list[0].focus()
-      else if (idx + 1 < list.length) list[idx + 1].focus()
+      if (idx === -1) focusStop(win, list[0])
+      else if (idx + 1 < list.length) focusStop(win, list[idx + 1])
       else leaveFocus()
     } else {
-      if (idx === -1) list[list.length - 1].focus()
-      else if (idx - 1 >= 0) list[idx - 1].focus()
+      if (idx === -1) focusStop(win, list[list.length - 1])
+      else if (idx - 1 >= 0) focusStop(win, list[idx - 1])
       else leaveFocus()
     }
   } else if (params.key === 'Enter') {
@@ -492,7 +515,7 @@ class KeyboardReach590BrowserTest(unittest.TestCase):
                 **COLD_RUNNER_BROWSER_DEADLINES,
             }
 
-            # 1. Built-in negative-control probe suite catches all 3 defects RED.
+            # 1. Built-in negative-control probe suite catches all defects RED & passes positive scroller control.
             probe = _run_driver(["--probe-negative-controls"], env=env, timeout=60)
             self.assertEqual(
                 probe.returncode,
@@ -507,6 +530,11 @@ class KeyboardReach590BrowserTest(unittest.TestCase):
                     "singleControlTrapCaught": True,
                     "lastElementForwardTrapCaught": True,
                     "firstElementReverseTrapCaught": True,
+                    "readonlyTrapCaught": True,
+                    "twoControlWrapLoopCaught": True,
+                    "transparentOutlineCaught": True,
+                    "scrollerBrokenTailCaught": True,
+                    "twoValidScrollersPassed": True,
                     "focusLossCaught": True,
                     "missing961Caught": True,
                     "codes": {
@@ -514,6 +542,10 @@ class KeyboardReach590BrowserTest(unittest.TestCase):
                         "singleControlTrap": "keyboard-trap",
                         "lastElementForwardTrap": "keyboard-trap",
                         "firstElementReverseTrap": "keyboard-trap",
+                        "readonlyTrap": "keyboard-trap",
+                        "twoControlWrapLoop": "keyboard-trap",
+                        "transparentOutline": "missing-focus-indicator",
+                        "scrollerBrokenTail": "missing-focus-indicator",
                         "focusLoss": "focus-dropped-to-body",
                         "missing961": "missing-961-confirmstep",
                     },
@@ -559,6 +591,24 @@ class KeyboardReach590BrowserTest(unittest.TestCase):
                     "if(e.key==='Tab'&&e.shiftKey){e.preventDefault();e.currentTarget.focus();}});</script>"
                     "</main></body></html>"
                 ),
+                "synthetic read-only trap": (
+                    '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+                    "<title>Synthetic read-only trap</title></head><body><main>"
+                    '<div id="ro-trap" tabindex="-1">Read-only trapped container</div>'
+                    "<script>document.addEventListener('keydown', function(e){"
+                    "if(e.key==='Tab'){e.preventDefault();document.getElementById('ro-trap').focus();}});</script>"
+                    "</main></body></html>"
+                ),
+                "synthetic 2-control wrap loop": (
+                    '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+                    "<title>Synthetic 2-control wrap loop</title></head><body><main>"
+                    '<button id="m0" type="button">Modal first</button>'
+                    '<button id="m1" type="button">Modal second</button>'
+                    "<script>var m0=document.getElementById('m0'),m1=document.getElementById('m1');"
+                    "m1.addEventListener('keydown', function(e){if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();m0.focus();}});"
+                    "m0.addEventListener('keydown', function(e){if(e.key==='Tab'&&e.shiftKey){e.preventDefault();m1.focus();}});</script>"
+                    "</main></body></html>"
+                ),
             }
             for trap_name, trap_html in synthetic_traps.items():
                 with self.subTest(trap=trap_name):
@@ -576,27 +626,100 @@ class KeyboardReach590BrowserTest(unittest.TestCase):
                         trap_report["failures"],
                     )
 
-            # 2b. Feeding a button that suppresses outline (keeping only a resting box-shadow)
-            # MUST fail RED with code == "missing-focus-indicator" (P2-1).
-            no_outline_html = (
+            # 2b. Feeding buttons with suppressed or zero-alpha outlines (P2-1 + P1-2)
+            # MUST fail RED with code == "missing-focus-indicator".
+            invisible_ring_cases = {
+                "synthetic suppressed focus ring": (
+                    '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+                    "<title>Synthetic suppressed focus ring</title></head><body><main>"
+                    '<button id="no-ring" type="button" style="outline: none; box-shadow: 0 2px 6px rgba(0,0,0,0.4)">No ring</button>'
+                    "</main></body></html>"
+                ),
+                "synthetic transparent focus ring": (
+                    '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+                    "<title>Synthetic transparent focus ring</title></head><body><main>"
+                    '<button id="b" type="button" style="outline: 2px solid transparent">Invisible ring</button>'
+                    "</main></body></html>"
+                ),
+                "synthetic rgba-zero focus ring": (
+                    '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+                    "<title>Synthetic rgba-zero focus ring</title></head><body><main>"
+                    '<button id="b" type="button" style="outline: 2px solid rgba(0, 0, 0, 0)">Invisible rgba ring</button>'
+                    "</main></body></html>"
+                ),
+            }
+            for ring_name, ring_html in invisible_ring_cases.items():
+                with self.subTest(ring=ring_name):
+                    ring_run = _run_driver(
+                        ["--server"],
+                        env=env,
+                        payload=json.dumps({ring_name: ring_html}),
+                        timeout=60,
+                    )
+                    self.assertNotEqual(ring_run.returncode, 0, f"{ring_name} MUST fail RED")
+                    ring_report = json.loads(ring_run.stdout)
+                    self.assertTrue(ring_report["failures"], f"{ring_name}: expected missing-focus-indicator failure entries")
+                    self.assertTrue(
+                        all(item["code"] == "missing-focus-indicator" for item in ring_report["failures"]),
+                        ring_report["failures"],
+                    )
+
+            # 2c. P1-1 KeyboardFocusableScrollers / tabindex="-1" witnesses:
+            # Witness 1: scroller between b0 and broken b1 MUST NOT hide b1 (MUST fail RED!).
+            scroller_broken_tail_html = (
                 '<!doctype html><html lang="en"><head><meta charset="utf-8">'
-                "<title>Synthetic suppressed focus ring</title></head><body><main>"
-                '<button id="no-ring" type="button" style="outline: none; box-shadow: 0 2px 6px rgba(0,0,0,0.4)">No ring</button>'
+                "<title>Scroller before broken tail button</title></head><body><main>"
+                '<button id="b0" type="button">First</button>'
+                '<div id="scroller" style="height: 40px; overflow: auto"><div style="height: 200px">Scrollable prose</div></div>'
+                '<button id="b1" type="button" style="outline: none">Broken tail</button>'
                 "</main></body></html>"
             )
-            no_ring_run = _run_driver(
+            broken_tail_run = _run_driver(
                 ["--server"],
                 env=env,
-                payload=json.dumps({"synthetic suppressed focus ring": no_outline_html}),
+                payload=json.dumps({"scroller hiding broken tail": scroller_broken_tail_html}),
                 timeout=60,
             )
-            self.assertNotEqual(no_ring_run.returncode, 0, "suppressed outline with only resting box-shadow MUST fail RED")
-            no_ring_report = json.loads(no_ring_run.stdout)
-            self.assertTrue(no_ring_report["failures"], "expected missing-focus-indicator failure entries")
-            self.assertTrue(
-                all(item["code"] == "missing-focus-indicator" for item in no_ring_report["failures"]),
-                no_ring_report["failures"],
+            self.assertNotEqual(
+                broken_tail_run.returncode,
+                0,
+                "scroller before broken button#b1 MUST fail RED instead of skipping #b1",
             )
+            broken_tail_report = json.loads(broken_tail_run.stdout)
+            self.assertTrue(broken_tail_report["failures"], broken_tail_report)
+            self.assertTrue(
+                all(item["code"] == "missing-focus-indicator" for item in broken_tail_report["failures"]),
+                broken_tail_report["failures"],
+            )
+
+            # Witness 2: valid accessible page with 2 scrollable containers + 3 buttons MUST PASS cleanly.
+            two_scrollers_valid_html = (
+                '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+                "<title>Two valid scrollers and three buttons</title></head><body><main>"
+                '<button id="b0" type="button">First</button>'
+                '<div id="sc1" style="height: 40px; overflow: auto"><div style="height: 200px">Scrollable one</div></div>'
+                '<button id="b1" type="button">Middle</button>'
+                '<div id="sc2" style="height: 40px; overflow: auto"><div style="height: 200px">Scrollable two</div></div>'
+                '<button id="b2" type="button">Last</button>'
+                "</main></body></html>"
+            )
+            two_scrollers_run = _run_driver(
+                ["--server"],
+                env=env,
+                payload=json.dumps({"two valid scrollers": two_scrollers_valid_html}),
+                timeout=60,
+            )
+            self.assertEqual(
+                two_scrollers_run.returncode,
+                0,
+                f"valid 2-scroller + 3-button page MUST pass: {two_scrollers_run.stderr or two_scrollers_run.stdout}",
+            )
+            two_scrollers_report = json.loads(two_scrollers_run.stdout)
+            self.assertEqual(two_scrollers_report["failures"], [])
+            for row in two_scrollers_report["rows"]:
+                self.assertEqual(row["tabbableCount"], 3)
+                self.assertEqual(row["forwardReached"], ["button#b0", "button#b1", "button#b2"])
+                self.assertEqual(row["reverseReached"], ["button#b2", "button#b1", "button#b0"])
 
             # 3. Feeding the real FastAPI-generated member door HTML through --server passes cleanly.
             member_doors = _collect_server_rendered_member_doors()
@@ -670,12 +793,17 @@ class KeyboardReach590BrowserTest(unittest.TestCase):
         self.assertTrue(j2["recordRequests"]["answered"])
         self.assertTrue(j2["seriousEvent"]["active"])
 
-        # Real-Chromium Negative Controls.
+        # Real-Chromium Negative Controls + Scroller Positive Control.
         neg = result["negativeControls"]
         self.assertTrue(neg["keyboardTrapCaught"])
         self.assertTrue(neg["singleControlTrapCaught"])
         self.assertTrue(neg["lastElementForwardTrapCaught"])
         self.assertTrue(neg["firstElementReverseTrapCaught"])
+        self.assertTrue(neg["readonlyTrapCaught"])
+        self.assertTrue(neg["twoControlWrapLoopCaught"])
+        self.assertTrue(neg["transparentOutlineCaught"])
+        self.assertTrue(neg["scrollerBrokenTailCaught"])
+        self.assertTrue(neg["twoValidScrollersPassed"])
         self.assertTrue(neg["focusLossCaught"])
         self.assertTrue(neg["missing961Caught"])
 
