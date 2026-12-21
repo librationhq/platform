@@ -294,21 +294,13 @@ class TheSecondArmOnAHealthyClock(unittest.TestCase):
 class TheRestatedGuardsCheck(unittest.TestCase):
     """T2: the change's T1, run on a copy of the migrations folder."""
 
-    @unittest.expectedFailure
     def test_T2_t1_sees_a_third_migration_that_redefines_the_guard_in_lowercase(self):  # noqa: E501
-        """OPEN (under a condition no writer of the corpus meets today: a
-        migration whose keywords are lowercase, which SQL reads as the same
-        statement; quoted identifiers and a spaced qualifier pass T1 the same
-        way). The copy holds one more migration, after this change's, that
+        """The copy holds one more migration, after this change's, that
         restates 0127's guard as `create or replace function
         spine.eh_episode_guard()`. T1 exists so that this change's
         restatement cannot undo another migration's change to the guard at
-        its renumbering unseen; it reads only `CREATE ... FUNCTION` in
-        uppercase (`_DEFINES_GUARD`, no `re.I`). PROPERTY: T1 fails when a
-        third migration defines the guard, in any spelling SQL accepts.
-        EXPECTED_FAILURE: #1189, t1 reads one spelling, T1 finds every migration that defines spine.eh_episode_guard whatever its keywords' case, quoting or spacing
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_fold_seals_what_is_due.py
-        """
+        its renumbering unseen. PROPERTY: T1 fails when a third migration
+        defines the guard, in any spelling SQL accepts."""
         source = due.MIGRATIONS
         theirs = sorted(source.glob(f"[0-9][0-9][0-9][0-9]_{due.RESTATED}.sql"))
         self.assertEqual(len(theirs), 1, "0127's file is not found by its stem")
