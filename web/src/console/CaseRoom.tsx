@@ -1063,7 +1063,11 @@ export function CaseRoom(
         // is deliberately FLAT (no enumeration oracle) — this surface must
         // not narrow it (§7.3: mark + reason, never a silent drop).
         const body = await r.json().catch(() => null)
-        const detail = typeof body?.detail === 'string' ? body.detail : null
+        const detail = typeof body?.detail === 'string'
+          ? body.detail
+          : typeof body?.detail?.message === 'string'
+            ? body.detail.message
+            : null
         // A44 case:readfail · A44-RAT 2026-08-16
         throw new Error(detail || `the read failed (${r.status})`)
       })

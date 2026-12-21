@@ -389,6 +389,7 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                     tenant_id=tenant_id,
                     snapshot_id=normalize_db_uuid(snap[0]),
                     zones=zoned_grants,
+                    notice_id=canonical_notice_id,
                 ):
                     raise compose.ApproverAuthorityError(
                         compose.APPROVER_AUTHORITY_MESSAGE

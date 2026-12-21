@@ -800,6 +800,7 @@ def read_notices(
                 None if snap is None else normalize_db_uuid(snap[0])
             )
         seat_may_decide: dict[bool, bool] = {}
+        seat_may_decide_by_notice: dict[str, bool] = {}
         if operator_ref is not None:
             try:
                 campus_wide, zoned_grants = _read_approver_roles(
@@ -818,7 +819,7 @@ def read_notices(
                     seat_may_decide[lineage] = False
                 elif campus_wide:
                     seat_may_decide[lineage] = True
-                else:
+                elif not lineage:
                     seat_may_decide[lineage] = (
                         snap_id is not None
                         and _approver_zones_cover_snapshot(
@@ -828,6 +829,21 @@ def read_notices(
                             zones=zoned_grants,
                         )
                     )
+            if has_approver and not campus_wide:
+                hc_snap_id = snapshots.get(True)
+                for r in rows:
+                    if bool(r["harm_correction"]):
+                        rnid = str(r["notice_id"])
+                        seat_may_decide_by_notice[rnid] = (
+                            hc_snap_id is not None
+                            and _approver_zones_cover_snapshot(
+                                cur,
+                                tenant_id=tenant_id,
+                                snapshot_id=hc_snap_id,
+                                zones=zoned_grants,
+                                notice_id=rnid,
+                            )
+                        )
 
     # #873: A NOTICE THE WIRE REFUSES IS NOT IN FLIGHT. Its queued rows are
     # asked of the wire's own check (`send.check_sendable`, the same function
@@ -905,10 +921,15 @@ def read_notices(
         rendering_hash: str | None = None
         approvable_detail: str | None = None
         snap_id = snapshots[lineage]
+        may_decide = (
+            seat_may_decide_by_notice.get(nid, False)
+            if (lineage and nid in seat_may_decide_by_notice)
+            else seat_may_decide.get(lineage, False)
+        )
         if (
             r["state"] in _APPROVABLE_STATES
             and operator_ref is not None
-            and not seat_may_decide[lineage]
+            and not may_decide
         ):
             words = _words(conn, tenant_id=tenant_id, row=r)
             approvable = False

@@ -137,6 +137,7 @@ def _require_aware_utc_expiry(expiry: object) -> datetime:
             "a confession's expiry exceeds UTC datetime bounds") from None
 
 from packages.spine import roles
+from packages.spine.notify.aggregate_cap import _UUID_REGEX
 from packages.spine.notify.freeze import _refuse_under_freeze
 from packages.spine.notify.locking import lock_notice_parent
 # **THE ONLY READER OF THE TEMPLATE STORE**, reused rather than re-queried:
@@ -325,7 +326,7 @@ def _require_approver_role_locked(
     )
 
 
-def _approver_zones_cover_snapshot(
+def _approver_zones_cover_seeded_snapshot(
     cur,
     *,
     tenant_id: str,
@@ -384,6 +385,202 @@ def _approver_zones_cover_snapshot(
         and total_seeds
         and total_seeds > 0
         and covered_seeds == total_seeds
+    )
+
+
+def _approver_zones_cover_corrected_notice(
+    cur,
+    *,
+    tenant_id: str,
+    card_id: str,
+    corrected_notice_id: str,
+    zones: set[str],
+) -> bool:
+    """Resolve zone coverage for a notice being corrected (walking chained
+    `harm_correction` notices via `correction.issued.corrects_notice_id`,
+    cycle-safe, max depth 8) until a seeded approved snapshot is reached.
+    Fails closed on missing/unapproved notices, pre-0139 seedless ordinary
+    snapshots, cycles, malformed UUIDs, or depth overflow (#636)."""
+    if not zones:
+        return False
+    try:
+        curr_nid = require_canonical_uuid(
+            corrected_notice_id, field="corrected_notice_id",
+        )
+    except ValueError:
+        return False
+    seen: set[str] = set()
+    for _ in range(8):
+        if curr_nid in seen:
+            return False
+        seen.add(curr_nid)
+        cur.execute(
+            "SELECT s.snapshot_id::text, s.harm_correction, s.seeds, "
+            "       n.correction_event_id::text "
+            "FROM spine.notices n "
+            "JOIN spine.approvals a "
+            "  ON a.tenant_id = n.tenant_id "
+            " AND a.approval_id = n.approval_id "
+            " AND a.card_id = n.card_id "
+            "JOIN spine.impact_snapshots s "
+            "  ON s.tenant_id = n.tenant_id "
+            " AND s.card_id = n.card_id "
+            " AND s.snapshot_id = ("
+            "   CASE WHEN btrim(a.artifact->>'snapshot_id', E' \\t\\r\\n') "
+            f"   ~* '{_UUID_REGEX}' "
+            "   THEN btrim(a.artifact->>'snapshot_id', E' \\t\\r\\n')::uuid END"
+            " ) "
+            "WHERE n.tenant_id = %s AND n.card_id = %s AND n.notice_id = %s",
+            (tenant_id, card_id, curr_nid),
+        )
+        row = cur.fetchone()
+        if row is None:
+            return False
+        src_sid, src_harm_corr, src_seeds, next_corr_event_id = row
+        if src_seeds is not None:
+            return _approver_zones_cover_seeded_snapshot(
+                cur,
+                tenant_id=tenant_id,
+                snapshot_id=normalize_db_uuid(src_sid),
+                zones=zones,
+            )
+        if src_harm_corr and next_corr_event_id is not None:
+            cur.execute(
+                "SELECT payload->>'corrects_notice_id' "
+                "FROM spine.events "
+                "WHERE tenant_id = %s AND card_id = %s "
+                "  AND event_id = %s AND literal = 'correction.issued'",
+                (tenant_id, card_id, normalize_db_uuid(next_corr_event_id)),
+            )
+            ev_row = cur.fetchone()
+            raw_next = ev_row[0] if ev_row is not None else None
+            if type(raw_next) is not str:
+                return False
+            try:
+                curr_nid = require_canonical_uuid(
+                    raw_next, field="corrects_notice_id",
+                )
+            except ValueError:
+                return False
+            continue
+        return False
+    return False
+
+
+def _approver_zones_cover_snapshot(
+    cur,
+    *,
+    tenant_id: str,
+    snapshot_id: str,
+    zones: set[str],
+    notice_id: str | None = None,
+    correction_event_id: str | None = None,
+    corrected_notice_id: str | None = None,
+) -> bool:
+    """True iff `zones` cover `snapshot_id`.
+
+    For seeded snapshots (`seeds IS NOT NULL`), delegates directly to
+    `_approver_zones_cover_seeded_snapshot`. Ordinary pre-0139 seedless
+    snapshots (`harm_correction=False, seeds IS NULL`) fail closed.
+    Seedless confession snapshots (`harm_correction=True, seeds IS NULL`,
+    preserving #1107's invariant) resolve zone coverage through their
+    corrected notice chain (`corrected_notice_id` -> `correction_event_id` ->
+    `notice_id.correction_event_id`), or — for direct store calls without a
+    correction tie — require every approved non-confession snapshot on the
+    same card to be seeded and covered by `zones` (#636)."""
+    if not zones:
+        return False
+    cur.execute(
+        "SELECT card_id::text, harm_correction, seeds "
+        "FROM spine.impact_snapshots "
+        "WHERE tenant_id = %s AND snapshot_id = %s",
+        (tenant_id, snapshot_id),
+    )
+    row = cur.fetchone()
+    if row is None:
+        return False
+    snap_card_id = normalize_db_uuid(row[0])
+    is_harm_corr = bool(row[1])
+    snap_seeds = row[2]
+    if snap_seeds is not None:
+        return _approver_zones_cover_seeded_snapshot(
+            cur, tenant_id=tenant_id, snapshot_id=snapshot_id, zones=zones,
+        )
+    if not is_harm_corr:
+        return False
+    if corrected_notice_id is not None:
+        return _approver_zones_cover_corrected_notice(
+            cur,
+            tenant_id=tenant_id,
+            card_id=snap_card_id,
+            corrected_notice_id=corrected_notice_id,
+            zones=zones,
+        )
+    corr_eid = correction_event_id
+    if corr_eid is None and notice_id is not None:
+        cur.execute(
+            "SELECT correction_event_id::text FROM spine.notices "
+            "WHERE tenant_id = %s AND card_id = %s AND notice_id = %s",
+            (tenant_id, snap_card_id, notice_id),
+        )
+        nrow = cur.fetchone()
+        if nrow is not None and nrow[0] is not None:
+            corr_eid = normalize_db_uuid(nrow[0])
+    if corr_eid is not None:
+        cur.execute(
+            "SELECT payload->>'corrects_notice_id' "
+            "FROM spine.events "
+            "WHERE tenant_id = %s AND card_id = %s "
+            "  AND event_id = %s AND literal = 'correction.issued'",
+            (tenant_id, snap_card_id, corr_eid),
+        )
+        ev_row = cur.fetchone()
+        raw_target = ev_row[0] if ev_row is not None else None
+        if type(raw_target) is not str:
+            return False
+        try:
+            target_nid = require_canonical_uuid(
+                raw_target, field="corrects_notice_id",
+            )
+        except ValueError:
+            return False
+        return _approver_zones_cover_corrected_notice(
+            cur,
+            tenant_id=tenant_id,
+            card_id=snap_card_id,
+            corrected_notice_id=target_nid,
+            zones=zones,
+        )
+    cur.execute(
+        "SELECT DISTINCT s.snapshot_id::text, s.seeds "
+        "FROM spine.notices n "
+        "JOIN spine.approvals a "
+        "  ON a.tenant_id = n.tenant_id "
+        " AND a.approval_id = n.approval_id "
+        " AND a.card_id = n.card_id "
+        "JOIN spine.impact_snapshots s "
+        "  ON s.tenant_id = n.tenant_id "
+        " AND s.card_id = n.card_id "
+        " AND s.snapshot_id = ("
+        "   CASE WHEN btrim(a.artifact->>'snapshot_id', E' \\t\\r\\n') "
+        f"   ~* '{_UUID_REGEX}' "
+        "   THEN btrim(a.artifact->>'snapshot_id', E' \\t\\r\\n')::uuid END"
+        " ) "
+        "WHERE n.tenant_id = %s AND n.card_id = %s "
+        "  AND NOT n.harm_correction",
+        (tenant_id, snap_card_id),
+    )
+    source_rows = cur.fetchall()
+    if not source_rows or any(seeds is None for _sid, seeds in source_rows):
+        return False
+    return all(
+        _approver_zones_cover_seeded_snapshot(
+            cur,
+            tenant_id=tenant_id,
+            snapshot_id=normalize_db_uuid(sid),
+            zones=zones,
+        )
+        for sid, _seeds in source_rows
     )
 
 
@@ -1000,6 +1197,7 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
                     tenant_id=canon_tid,
                     snapshot_id=sid,
                     zones=pre_zones,
+                    notice_id=canon_nid,
                 ):
                     raise ApproverAuthorityError(APPROVER_AUTHORITY_MESSAGE)
             if st not in ("draft", "pending_approval"):
@@ -1194,6 +1392,7 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
                 tenant_id=tenant_id,
                 snapshot_id=snapshot_id,
                 zones=zoned_grants,
+                notice_id=canonical_notice_id,
             ):
                 raise ApproverAuthorityError(APPROVER_AUTHORITY_MESSAGE)
         if check_digest:

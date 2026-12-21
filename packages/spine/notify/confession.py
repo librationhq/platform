@@ -91,7 +91,8 @@ from packages.spine.criteria.people import (
 from packages.spine.notify.aggregate_cap import _OUTBOX_NOTICE_UUID, _UUID_REGEX
 from packages.spine.notify.compose import (
     APPROVER_AUTHORITY_MESSAGE, ApproverAuthorityError, URGENCY_FLOOR,
-    _approver_zones_cover_snapshot, _require_approver_role_locked,
+    _approver_zones_cover_corrected_notice, _approver_zones_cover_snapshot,
+    _read_approver_roles, _require_approver_role_locked,
     _require_aware_utc_expiry, compose_notice, record_approval)
 from packages.spine.notify.freeze import _refuse_under_freeze
 from packages.spine.notify.restore_reach import (_ENDING_MARKS,
@@ -736,6 +737,7 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
                 tenant_id=tenant_id,
                 snapshot_id=canonical_snapshot_id,
                 zones=zoned_grants,
+                correction_event_id=canonical_correction_event_id,
             ):
                 raise ApproverAuthorityError(APPROVER_AUTHORITY_MESSAGE)
             # THE CARD LOCK, FIRST (U11f): this act moves the protect axis
@@ -1701,6 +1703,24 @@ def _authorize_under_the_lease_record(conn, *, tenant_id: str, card_id: str,
                     "WHERE tenant_id = %s AND card_id = %s",
                     (tenant_id, canonical_card_id))
         _refuse_off_span(canonical_card_id, *(cur.fetchone() or (None, None)))
+
+    # #636: verify active non-shield approver authority and zone coverage
+    # STRICTLY BEFORE `mint_correction_audience` (C1a's irreversible seal) so
+    # unauthorized, shield, or wrong-zone confession attempts leave zero
+    # orphan `spine.impact_snapshots` / `impact.assessed` rows.
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        pre_campus_wide, pre_zones = _read_approver_roles(
+            cur, tenant_id=tenant_id, approver_ref=actor_ref, lock=False,
+        )
+        if not pre_campus_wide and not _approver_zones_cover_corrected_notice(
+            cur,
+            tenant_id=tenant_id,
+            card_id=canonical_card_id,
+            corrected_notice_id=corrected_notice_id,
+            zones=pre_zones,
+        ):
+            raise ApproverAuthorityError(APPROVER_AUTHORITY_MESSAGE)
 
     # C1a — the harmed people, sealed against the corrected notice's own
     # signed release. C1b — the correction's human signs their own words.

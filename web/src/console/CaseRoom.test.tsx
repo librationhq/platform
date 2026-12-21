@@ -1464,4 +1464,21 @@ describe('issue 636 — seat without approval authority hides Sign and Refuse an
                   { timeout: HOLD_MS * 3 })
     expect(container.querySelector(`${scope}.refused`)!.textContent).toBe(msg)
   })
+
+  it('GET /notices error fallback extracts structured detail.message as well as string detail', async () => {
+    const structuredMsg = 'Shield seats stand outside the operational console read chain.'
+    const { container: c1, unmount: u1 } = await withNotices(
+      { detail: { code: 'shield_seat', message: structuredMsg } },
+      403,
+    )
+    await waitFor(() => expect(c1.textContent).toContain(structuredMsg))
+    expect(c1.textContent).not.toContain('the read failed (403)')
+    expect(c1.textContent).not.toContain('[object Object]')
+    u1()
+
+    const plainMsg = 'notice read refused for a plain string reason'
+    const { container: c2 } = await withNotices({ detail: plainMsg }, 403)
+    await waitFor(() => expect(c2.textContent).toContain(plainMsg))
+    expect(c2.textContent).not.toContain('the read failed (403)')
+  })
 })

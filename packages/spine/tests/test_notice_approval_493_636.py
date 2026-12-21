@@ -288,6 +288,10 @@ class _FakeCursor:
                 for h, role, z in s["operator_roles"]
                 if h == handle and role == "approver"
             ]
+        elif q.startswith("SELECT card_id::text, harm_correction, seeds FROM spine.impact_snapshots"):
+            snap = self._snapshot_by_id(params[1])
+            if snap is not None:
+                self._rows = [(s["card_id"], snap["harm_correction"], snap.get("seeds"))]
         elif q.startswith("WITH RECURSIVE seed_rows AS ("):
             sid = params["sid"]
             zones = set(params["zones"])
@@ -358,6 +362,14 @@ class _FakeCursor:
                 )]
         elif q.startswith("SELECT base, protect FROM spine.cards"):
             self._rows = [(s["card_base"], s["card_protect"])]
+        elif q.startswith("SELECT base, resolve, protect, overlay, prior_terminal, stale_pending FROM spine.cards"):
+            self._rows = [(s["card_base"], "owner_assigned", s["card_protect"], "none", None, False)]
+        elif q.startswith("SELECT audience_idx, status FROM spine.audiences"):
+            self._rows = []
+        elif q.startswith("SELECT state, audience_idx FROM spine.notices"):
+            self._rows = []
+        elif "FROM spine.escalation_tasks" in q:
+            self._rows = [(False,)]
         elif q.startswith("SELECT status FROM spine.audiences"):
             self._rows = [(s["audience_status"],)]
         elif q.startswith("SELECT COALESCE((SELECT (p.value->>'frozen')"):
@@ -1230,6 +1242,792 @@ class NoticeApproval493And636Test(unittest.TestCase):
         self.assertTrue(direct.approvable)
         self.assertIsNotNone(direct.rendering_hash)
         self.assertIsNone(direct.approvable_detail)
+
+
+class _Round3Cursor:
+    """Zero-DB relational cursor for Round 3 confession pre-check, seedless
+    confession-chain zone resolution, and per-notice `read_notices` tests."""
+
+    def __init__(self, state: dict):
+        self._s = state
+        self._rows: list[tuple] = []
+        self.description: list[SimpleNamespace] = []
+        self.rowcount = 0
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_exc):
+        return False
+
+    def _find_snap(self, sid: str) -> dict | None:
+        for sn in self._s["snapshots"]:
+            if sn["snapshot_id"] == sid:
+                return sn
+        return None
+
+    def _find_notice(self, nid: str) -> dict | None:
+        for n in self._s["notices"]:
+            if n["notice_id"] == nid:
+                return n
+        return None
+
+    def _find_approval(self, aid: str | None) -> dict | None:
+        if aid is None:
+            return None
+        for a in self._s["approvals"]:
+            if a["approval_id"] == aid:
+                return a
+        return None
+
+    def _find_event(self, eid: str) -> dict | None:
+        for e in self._s["events"]:
+            if e["event_id"] == eid:
+                return e
+        return None
+
+    def execute(self, sql: str, params=None):
+        q = " ".join(sql.split())
+        self._s["sql_log"].append(q)
+        self._rows = []
+        self.description = []
+        self.rowcount = 0
+        s = self._s
+
+        if q == "SELECT spine.current_tenant()":
+            self._rows = [(s["tenant_id"],)]
+        elif q in ("SET TRANSACTION READ ONLY", "LOCK TABLE spine.operator_roles IN SHARE MODE"):
+            pass
+        elif q == "SHOW transaction_isolation":
+            self._rows = [("read committed",)]
+        elif q.startswith("SELECT pg_advisory_lock(") or q.startswith("SELECT pg_advisory_unlock("):
+            self._rows = [(True,)]
+        elif q.startswith("SELECT COALESCE((SELECT (p.value->>'frozen')"):
+            self._rows = [(False, False)]
+        elif "FROM (SELECT r.handle FROM spine.operator_roles r" in q and "shield_officer" in q:
+            handle = params["h"]
+            is_shield = any(
+                h == handle and role in ("shield_officer", "shield_backup")
+                for h, role, _z in s["operator_roles"]
+            )
+            self._rows = [(is_shield,)]
+        elif q.startswith("SELECT o.active FROM spine.operators o"):
+            handle = params["h"] if isinstance(params, dict) else params[1]
+            if handle in s["operators"]:
+                self._rows = [(s["operators"][handle],)]
+        elif q.startswith("SELECT r.zone FROM spine.operator_roles r"):
+            handle = params["h"] if isinstance(params, dict) else params[1]
+            self._rows = [
+                (z,)
+                for h, role, z in s["operator_roles"]
+                if h == handle and role == "approver"
+            ]
+        elif q.startswith("SELECT card_id::text, harm_correction, seeds FROM spine.impact_snapshots"):
+            snap = self._find_snap(params[1])
+            if snap is not None and snap.get("card_id", s["card_id"]) == s["card_id"]:
+                self._rows = [(snap.get("card_id", s["card_id"]), snap["harm_correction"], snap["seeds"])]
+        elif q.startswith("WITH RECURSIVE seed_rows AS ("):
+            sid = params["sid"]
+            zones = set(params["zones"])
+            snap = self._find_snap(sid)
+            seeds = list(snap.get("seeds") or []) if snap else []
+            rel = snap["graph_release_ref"] if snap else _RELEASE
+            non_null_seeds = {seed for seed in seeds if seed is not None}
+            null_count = sum(1 for seed in seeds if seed is None)
+            covered = {
+                seed for seed in non_null_seeds
+                if _walk_ancestors(s["graph_edges"], rel, seed) & zones
+            }
+            self._rows = [(len(non_null_seeds), len(covered), null_count)]
+        elif q.startswith("SELECT s.snapshot_id::text, s.harm_correction, s.seeds, n.correction_event_id::text FROM spine.notices n JOIN spine.approvals a"):
+            _tid, cid, nid = params[0], params[1], params[2]
+            n = self._find_notice(nid)
+            if n is not None and n.get("card_id", s["card_id"]) == cid:
+                appr = self._find_approval(n.get("approval_id"))
+                if appr is not None:
+                    raw_sid = (appr.get("artifact") or {}).get("snapshot_id")
+                    snap = self._find_snap(raw_sid.strip()) if isinstance(raw_sid, str) else None
+                    if snap is not None and snap.get("card_id", s["card_id"]) == cid:
+                        self._rows = [(
+                            snap["snapshot_id"],
+                            snap["harm_correction"],
+                            snap["seeds"],
+                            n.get("correction_event_id"),
+                        )]
+        elif q.startswith("SELECT DISTINCT s.snapshot_id::text, s.seeds FROM spine.notices n JOIN spine.approvals a") or q.startswith("SELECT DISTINCT s.snapshot_id::text FROM spine.notices n JOIN spine.approvals a"):
+            _tid, cid = params[0], params[1]
+            want_seeds_col = "s.seeds" in q.split("FROM")[0]
+            require_non_null = "s.seeds IS NOT NULL" in q
+            seen = set()
+            for n in s["notices"]:
+                if n.get("card_id", s["card_id"]) != cid or n.get("harm_correction"):
+                    continue
+                appr = self._find_approval(n.get("approval_id"))
+                if appr is None:
+                    continue
+                raw_sid = (appr.get("artifact") or {}).get("snapshot_id")
+                snap = self._find_snap(raw_sid.strip()) if isinstance(raw_sid, str) else None
+                if snap is None or snap.get("card_id", s["card_id"]) != cid:
+                    continue
+                if require_non_null and snap["seeds"] is None:
+                    continue
+                key = snap["snapshot_id"]
+                if key not in seen:
+                    seen.add(key)
+                    self._rows.append((key, snap["seeds"]) if want_seeds_col else (key,))
+        elif q.startswith("SELECT correction_event_id::text FROM spine.notices WHERE tenant_id = %s AND card_id = %s AND notice_id = %s"):
+            _tid, cid, nid = params[0], params[1], params[2]
+            n = self._find_notice(nid)
+            if n is not None and n.get("card_id", s["card_id"]) == cid:
+                self._rows = [(n.get("correction_event_id"),)]
+        elif q.startswith("SELECT payload->>'corrects_notice_id' FROM spine.events WHERE tenant_id = %s AND card_id = %s AND event_id = %s AND literal = 'correction.issued'"):
+            _tid, cid, eid = params[0], params[1], params[2]
+            ev = self._find_event(eid)
+            if ev is not None and ev["card_id"] == cid and ev["literal"] == "correction.issued":
+                self._rows = [(ev["payload"].get("corrects_notice_id"),)]
+        elif q.startswith("SELECT literal, actor_type, actor_ref, payload, card_id FROM spine.events"):
+            ev = self._find_event(params[1])
+            if ev is not None:
+                self._rows = [(ev["literal"], ev["actor_type"], ev["actor_ref"], ev["payload"], ev["card_id"])]
+        elif q.startswith("SELECT n.notice_id, n.state, EXISTS ("):
+            self._rows = []
+        elif q.startswith("SELECT base, protect FROM spine.cards"):
+            self._rows = [(s["card_base"], s["card_protect"])]
+        elif q.startswith("SELECT base, resolve, protect, overlay, prior_terminal, stale_pending FROM spine.cards"):
+            self._rows = [(s["card_base"], "owner_assigned", s["card_protect"], "none", None, False)]
+        elif q.startswith("SELECT audience_idx, status FROM spine.audiences"):
+            self._rows = []
+        elif q.startswith("SELECT state, audience_idx FROM spine.notices"):
+            self._rows = []
+        elif "FROM spine.escalation_tasks" in q:
+            self._rows = [(False,)]
+        elif q.startswith("SELECT status FROM spine.audiences"):
+            self._rows = [(s.get("audience_status", "unserved"),)]
+        elif q.startswith("SELECT card_id, audience_idx, state, harm_correction, approval_id FROM spine.notices"):
+            n = self._find_notice(params[1])
+            if n is not None:
+                self._rows = [(n.get("card_id", s["card_id"]), n.get("audience_idx", 1), n["state"], n["harm_correction"], n.get("approval_id"))]
+        elif q.startswith("SELECT card_id, audience_idx, harm_correction FROM spine.notices"):
+            n = self._find_notice(params[1])
+            if n is not None:
+                self._rows = [(n.get("card_id", s["card_id"]), n.get("audience_idx", 1), n["harm_correction"])]
+        elif q.startswith("SELECT card_id, audience_idx, harm_correction, state, approval_id FROM spine.notices"):
+            n = self._find_notice(params[1])
+            if n is not None:
+                self._rows = [(n.get("card_id", s["card_id"]), n.get("audience_idx", 1), n["harm_correction"], n["state"], n.get("approval_id"))]
+        elif q.startswith("SELECT snapshot_id, recipient_count FROM spine.impact_snapshots"):
+            hc = params[2]
+            matches = [sn for sn in s["snapshots"] if sn["harm_correction"] == hc]
+            if matches:
+                sn = matches[-1]
+                self._rows = [(sn["snapshot_id"], sn["recipient_count"])]
+        elif q.startswith("SELECT recipient_count, inclusion_traces, criteria_version FROM spine.impact_snapshots"):
+            sn = self._find_snap(params[1])
+            if sn is not None:
+                self._rows = [(sn["recipient_count"], sn.get("inclusion_traces", []), sn.get("criteria_version", "criteria/v1"))]
+        elif q.startswith("SELECT template_release, template_id, template_slots, instruction FROM spine.notices"):
+            n = self._find_notice(params[1])
+            if n is not None:
+                self._rows = [(
+                    "notice-templates/v2",
+                    "harm_correction.urgent" if n["harm_correction"] else "ordinary.elevated",
+                    {"campus": "Meridian Ridge University (synthetic)", "place": "Aspen Hall"},
+                    n.get("instruction"),
+                )]
+        elif q.startswith("SELECT criteria_version, graph_release_ref, memberships_digest, threshold_versions::text FROM spine.impact_snapshots"):
+            sn = self._find_snap(params[1])
+            rel = sn["graph_release_ref"] if sn else _RELEASE
+            self._rows = [("criteria/v1", rel, b"\x00" * 32, "{}")]
+        elif q.startswith("INSERT INTO spine.approvals"):
+            s["inserted_approvals"].append({"approver_ref": params[2], "reason": params[3]})
+            self._rows = [(_APPR_NEW,)]
+            self.rowcount = 1
+        elif q.startswith("UPDATE spine.notices SET state = 'approved'"):
+            nid = params[2]
+            n = self._find_notice(nid)
+            if n is not None and n["state"] in ("draft", "pending_approval") and n.get("approval_id") is None:
+                n["state"] = "approved"
+                n["approval_id"] = params[0]
+                self.rowcount = 1
+                self._rows = [(nid,)]
+        elif q.startswith("UPDATE spine.notices SET state = %s WHERE tenant_id = %s AND notice_id = %s AND state = ANY(%s)"):
+            to_state, _tid, nid, from_states = params[0], params[1], params[2], params[3]
+            n = self._find_notice(nid)
+            if n is not None and n["state"] in from_states:
+                n["state"] = to_state
+                self.rowcount = 1
+                self._rows = [(nid, n.get("card_id", s["card_id"]), n.get("approval_id"), None)]
+        elif q.startswith("SELECT count(*) FROM spine.delivery_projections"):
+            self._rows = [(0,)]
+        elif q.startswith("INSERT INTO spine.event_staging"):
+            s["staged_events"].append(params)
+            self.rowcount = 1
+        elif q.startswith("SELECT n.notice_id, n.state, n.owner_ref"):
+            cols = [
+                "notice_id", "state", "owner_ref", "urgency",
+                "harm_correction", "expiry", "correction_event_id",
+                "instruction", "approval_id", "approver_ref", "reason",
+                "approved_at", "artifact", "corrected_literal",
+                "corrected_at", "card_base", "card_protect",
+                "audience_status", "verified_harm_correction",
+                "aggregate_cap_hold_raw", "outbox_state",
+            ]
+            self.description = [SimpleNamespace(name=c) for c in cols]
+            for n in s["notices"]:
+                appr = self._find_approval(n.get("approval_id"))
+                self._rows.append((
+                    n["notice_id"], n["state"], "ops-lead", "urgent",
+                    n["harm_correction"], None, n.get("correction_event_id"),
+                    n.get("instruction"), n.get("approval_id"),
+                    appr["approver_ref"] if appr else None,
+                    appr.get("reason") if appr else None,
+                    _APPROVED_AT if appr else None,
+                    appr.get("artifact") if appr else None,
+                    "correction.issued" if n.get("correction_event_id") else None,
+                    _APPROVED_AT if n.get("correction_event_id") else None,
+                    s["card_base"], s["card_protect"], s.get("audience_status", "unserved"),
+                    False, None, None,
+                ))
+        elif q.startswith("SELECT d.notice_id, d.channel, d.state"):
+            self.description = [
+                SimpleNamespace(name=c)
+                for c in ("notice_id", "channel", "state", "detail", "n")
+            ]
+            self._rows = []
+        else:
+            raise AssertionError(f"unexpected SQL in _Round3Cursor: {q}")
+
+    def fetchone(self):
+        return self._rows[0] if self._rows else None
+
+    def fetchall(self):
+        return list(self._rows)
+
+
+class _Round3Conn:
+    def __init__(self, state: dict):
+        self.state = state
+        self.closed = False
+        self.broken = False
+        self.autocommit = True
+        self.info = SimpleNamespace(transaction_status=pq.TransactionStatus.IDLE)
+
+    def cursor(self):
+        cur = _Round3Cursor(self.state)
+        cur.connection = self
+        return cur
+
+    @contextlib.contextmanager
+    def transaction(self):
+        prev = self.info.transaction_status
+        self.info.transaction_status = pq.TransactionStatus.INTRANS
+        try:
+            yield
+        finally:
+            self.info.transaction_status = prev
+
+
+class Round3ConfessionAndZonedReadTests(unittest.TestCase):
+    """Zero-DB red-first tests for PR #3824 Round 3 cures:
+      - P1-1: pre-mint approver/shield/zone check in `_authorize_under_the_lease_record`
+        so unauthorized, shield, or wrong-zone confessions mint 0 orphan snapshots.
+      - P1-2: seedless (`seeds IS NULL`) confession snapshots resolve zone coverage
+        through their corrected notice lineage (1-hop, 2-hop, cycle/depth/seedless
+        fail-closed, direct fallback) across `record_approval`,
+        `compose_and_approve_confession`, `reject_notice`, and `read_notices`.
+    """
+
+    N_NORTH = "11111111-0000-4000-8000-000000000001"
+    N_SOUTH = "11111111-0000-4000-8000-000000000002"
+    N_CONF_1 = "11111111-0000-4000-8000-000000000003"
+    N_CONF_2 = "11111111-0000-4000-8000-000000000004"
+    N_CONF_SOUTH = "11111111-0000-4000-8000-000000000005"
+    N_SEEDLESS_SRC = "11111111-0000-4000-8000-000000000006"
+
+    S_NORTH = "22222222-0000-4000-8000-000000000001"
+    S_SOUTH = "22222222-0000-4000-8000-000000000002"
+    S_CONF_1 = "22222222-0000-4000-8000-000000000003"
+    S_CONF_2 = "22222222-0000-4000-8000-000000000004"
+    S_SEEDLESS_ORD = "22222222-0000-4000-8000-000000000006"
+
+    A_NORTH = "33333333-0000-4000-8000-000000000001"
+    A_SOUTH = "33333333-0000-4000-8000-000000000002"
+    A_CONF_1 = "33333333-0000-4000-8000-000000000003"
+    A_SEEDLESS_SRC = "33333333-0000-4000-8000-000000000006"
+
+    EV_CORR_NORTH = "44444444-0000-4000-8000-000000000001"
+    EV_CORR_CONF1 = "44444444-0000-4000-8000-000000000002"
+    EV_CORR_SOUTH = "44444444-0000-4000-8000-000000000003"
+    EV_CORR_SEEDLESS = "44444444-0000-4000-8000-000000000004"
+
+    def _base_state(self, **overrides) -> dict:
+        st = {
+            "tenant_id": _T1,
+            "card_id": _CARD,
+            "card_base": "active",
+            "card_protect": "guiding",
+            "audience_status": "unserved",
+            "operators": {
+                "dean-rivera": True,
+                "ops-lead": True,
+                "south-approver": True,
+                "r-okafor": True,
+                "shield-officer": True,
+            },
+            "operator_roles": [
+                ("dean-rivera", "approver", None),
+                ("ops-lead", "approver", "zone-north"),
+                ("south-approver", "approver", "zone-south"),
+                ("r-okafor", "on_call", None),
+                ("shield-officer", "shield_officer", None),
+            ],
+            "graph_edges": [
+                (_RELEASE, "contains", "campus-meridian", "zone-north"),
+                (_RELEASE, "contains", "zone-north", "bldg-aspen"),
+                (_RELEASE, "located_in", "asset-opener-aspen-w", "bldg-aspen"),
+                (_RELEASE, "contains", "campus-meridian", "zone-south"),
+                (_RELEASE, "contains", "zone-south", "bldg-elm"),
+                (_RELEASE, "located_in", "asset-opener-elm-e", "bldg-elm"),
+            ],
+            "snapshots": [
+                {
+                    "snapshot_id": self.S_NORTH,
+                    "harm_correction": False,
+                    "recipient_count": 3,
+                    "graph_release_ref": _RELEASE,
+                    "seeds": ["asset-opener-aspen-w"],
+                },
+                {
+                    "snapshot_id": self.S_SOUTH,
+                    "harm_correction": False,
+                    "recipient_count": 3,
+                    "graph_release_ref": _RELEASE,
+                    "seeds": ["asset-opener-elm-e"],
+                },
+                {
+                    "snapshot_id": self.S_CONF_1,
+                    "harm_correction": True,
+                    "recipient_count": 1,
+                    "graph_release_ref": _RELEASE,
+                    "seeds": None,
+                },
+                {
+                    "snapshot_id": self.S_CONF_2,
+                    "harm_correction": True,
+                    "recipient_count": 1,
+                    "graph_release_ref": _RELEASE,
+                    "seeds": None,
+                },
+                {
+                    "snapshot_id": self.S_SEEDLESS_ORD,
+                    "harm_correction": False,
+                    "recipient_count": 2,
+                    "graph_release_ref": _RELEASE,
+                    "seeds": None,
+                },
+            ],
+            "approvals": [
+                {
+                    "approval_id": self.A_NORTH,
+                    "approver_ref": "ops-lead",
+                    "reason": "Aspen notice",
+                    "artifact": {"snapshot_id": self.S_NORTH, "rendered_body": "Aspen body."},
+                },
+                {
+                    "approval_id": self.A_SOUTH,
+                    "approver_ref": "south-approver",
+                    "reason": "Elm notice",
+                    "artifact": {"snapshot_id": self.S_SOUTH, "rendered_body": "Elm body."},
+                },
+                {
+                    "approval_id": self.A_CONF_1,
+                    "approver_ref": "ops-lead",
+                    "reason": "First confession",
+                    "artifact": {"snapshot_id": self.S_CONF_1, "rendered_body": "Confession 1."},
+                },
+                {
+                    "approval_id": self.A_SEEDLESS_SRC,
+                    "approver_ref": "dean-rivera",
+                    "reason": "Pre-0139 notice",
+                    "artifact": {"snapshot_id": self.S_SEEDLESS_ORD, "rendered_body": "Legacy body."},
+                },
+            ],
+            "notices": [
+                {
+                    "notice_id": self.N_NORTH,
+                    "state": "notice_active",
+                    "harm_correction": False,
+                    "approval_id": self.A_NORTH,
+                    "correction_event_id": None,
+                },
+                {
+                    "notice_id": self.N_SOUTH,
+                    "state": "notice_active",
+                    "harm_correction": False,
+                    "approval_id": self.A_SOUTH,
+                    "correction_event_id": None,
+                },
+                {
+                    "notice_id": self.N_CONF_1,
+                    "state": "notice_active",
+                    "harm_correction": True,
+                    "approval_id": self.A_CONF_1,
+                    "correction_event_id": self.EV_CORR_NORTH,
+                },
+                {
+                    "notice_id": self.N_SEEDLESS_SRC,
+                    "state": "notice_active",
+                    "harm_correction": False,
+                    "approval_id": self.A_SEEDLESS_SRC,
+                    "correction_event_id": None,
+                },
+            ],
+            "events": [
+                {
+                    "event_id": self.EV_CORR_NORTH,
+                    "card_id": _CARD,
+                    "literal": "correction.issued",
+                    "actor_type": "human",
+                    "actor_ref": "ops-lead",
+                    "payload": {
+                        "harmed_recipients": ["resident-1@example.edu"],
+                        "corrects_notice_id": self.N_NORTH,
+                        "reason": "Aspen exit direction was wrong",
+                    },
+                },
+                {
+                    "event_id": self.EV_CORR_CONF1,
+                    "card_id": _CARD,
+                    "literal": "correction.issued",
+                    "actor_type": "human",
+                    "actor_ref": "ops-lead",
+                    "payload": {
+                        "harmed_recipients": ["resident-1@example.edu"],
+                        "corrects_notice_id": self.N_CONF_1,
+                        "reason": "First confession missed the east ramp",
+                    },
+                },
+                {
+                    "event_id": self.EV_CORR_SOUTH,
+                    "card_id": _CARD,
+                    "literal": "correction.issued",
+                    "actor_type": "human",
+                    "actor_ref": "south-approver",
+                    "payload": {
+                        "harmed_recipients": ["resident-2@example.edu"],
+                        "corrects_notice_id": self.N_SOUTH,
+                        "reason": "Elm exit direction was wrong",
+                    },
+                },
+                {
+                    "event_id": self.EV_CORR_SEEDLESS,
+                    "card_id": _CARD,
+                    "literal": "correction.issued",
+                    "actor_type": "human",
+                    "actor_ref": "ops-lead",
+                    "payload": {
+                        "harmed_recipients": ["resident-1@example.edu"],
+                        "corrects_notice_id": self.N_SEEDLESS_SRC,
+                        "reason": "Pre-0139 correction",
+                    },
+                },
+            ],
+            "inserted_approvals": [],
+            "staged_events": [],
+            "sql_log": [],
+        }
+        st.update(overrides)
+        return st
+
+    def test_p1_1_authorize_confession_refuses_unauthorized_shield_wrong_zone_before_mint(self):
+        """[P1-1]: _authorize_under_the_lease_record must check actor_ref
+        authority & zone BEFORE calling mint_correction_audience so refused
+        attempts mint ZERO orphan impact_snapshots / impact.assessed rows."""
+        expiry = datetime(2099, 1, 1, tzinfo=timezone.utc)
+        authorizer = {"operator_id": _ABSENT, "handle": "ops-lead"}
+
+        # 1. Unauthorized actor (no approver role), 2. Shield seat (even with
+        # approver grant), 3. Wrong-zone approver (zone-south on zone-north notice).
+        cases = [
+            ("r-okafor", compose.ApproverAuthorityError, False),
+            ("shield-officer", roles_mod.ShieldSeatRefused, True),
+            ("south-approver", compose.ApproverAuthorityError, False),
+        ]
+        for actor, expected_exc, add_approver_grant in cases:
+            with self.subTest(actor=actor):
+                st = self._base_state()
+                if add_approver_grant:
+                    st["operator_roles"].append((actor, "approver", None))
+                st["events"][0]["actor_ref"] = actor
+                with mock.patch.object(
+                    confession,
+                    "mint_correction_audience",
+                    side_effect=AssertionError("mint_correction_audience must not run on refusal"),
+                ) as spy_mint:
+                    with self.assertRaises(expected_exc):
+                        confession._authorize_under_the_lease_record(
+                            _Round3Conn(st),
+                            tenant_id=_T1,
+                            card_id=_CARD,
+                            correction_event_id=self.EV_CORR_NORTH,
+                            expiry=expiry,
+                            urgency="urgent",
+                            authorizer=authorizer,
+                        )
+                    spy_mint.assert_not_called()
+
+        # 4. Control: authorized zone-north approver passes pre-check and reaches mint.
+        class _ReachedMint(RuntimeError):
+            pass
+
+        st_ok = self._base_state()
+        with mock.patch.object(
+            confession,
+            "mint_correction_audience",
+            side_effect=_ReachedMint(),
+        ) as spy_ok:
+            with self.assertRaises(_ReachedMint):
+                confession._authorize_under_the_lease_record(
+                    _Round3Conn(st_ok),
+                    tenant_id=_T1,
+                    card_id=_CARD,
+                    correction_event_id=self.EV_CORR_NORTH,
+                    expiry=expiry,
+                    urgency="urgent",
+                    authorizer=authorizer,
+                )
+            spy_ok.assert_called_once()
+
+    def test_p1_2_approver_zones_cover_snapshot_resolves_seedless_confession_chains(self):
+        """[P1-2]: seedless harm_correction snapshots resolve zone coverage via
+        their corrected notice chain (1-hop, 2-hop, cycle, depth>8, seedless
+        source, malformed corrects_notice_id, and direct store fallback)."""
+        st = self._base_state()
+        cur = _Round3Conn(st).cursor()
+
+        # 1-hop via correction_event_id: north passes, south fails.
+        self.assertTrue(compose._approver_zones_cover_snapshot(
+            cur, tenant_id=_T1, snapshot_id=self.S_CONF_1,
+            zones={"zone-north"}, correction_event_id=self.EV_CORR_NORTH,
+        ))
+        self.assertFalse(compose._approver_zones_cover_snapshot(
+            cur, tenant_id=_T1, snapshot_id=self.S_CONF_1,
+            zones={"zone-south"}, correction_event_id=self.EV_CORR_NORTH,
+        ))
+
+        # 2-hop chained confession (conf2 -> conf1 -> N_NORTH): north passes, south fails.
+        self.assertTrue(compose._approver_zones_cover_snapshot(
+            cur, tenant_id=_T1, snapshot_id=self.S_CONF_2,
+            zones={"zone-north"}, correction_event_id=self.EV_CORR_CONF1,
+        ))
+        self.assertFalse(compose._approver_zones_cover_snapshot(
+            cur, tenant_id=_T1, snapshot_id=self.S_CONF_2,
+            zones={"zone-south"}, correction_event_id=self.EV_CORR_CONF1,
+        ))
+
+        # Seedless pre-0139 source fails closed (both directly and when corrected).
+        self.assertFalse(compose._approver_zones_cover_snapshot(
+            cur, tenant_id=_T1, snapshot_id=self.S_SEEDLESS_ORD,
+            zones={"zone-north"},
+        ))
+        self.assertFalse(compose._approver_zones_cover_snapshot(
+            cur, tenant_id=_T1, snapshot_id=self.S_CONF_1,
+            zones={"zone-north"}, correction_event_id=self.EV_CORR_SEEDLESS,
+        ))
+
+        # Cycle guard: N_A <-> N_B fails closed without infinite recursion.
+        n_a = "55555555-0000-4000-8000-000000000001"
+        n_b = "55555555-0000-4000-8000-000000000002"
+        ev_a = "66666666-0000-4000-8000-000000000001"
+        ev_b = "66666666-0000-4000-8000-000000000002"
+        st_cyc = self._base_state()
+        st_cyc["notices"].extend([
+            {"notice_id": n_a, "state": "notice_active", "harm_correction": True, "approval_id": self.A_CONF_1, "correction_event_id": ev_a},
+            {"notice_id": n_b, "state": "notice_active", "harm_correction": True, "approval_id": self.A_CONF_1, "correction_event_id": ev_b},
+        ])
+        st_cyc["events"].extend([
+            {"event_id": ev_a, "card_id": _CARD, "literal": "correction.issued", "actor_type": "human", "actor_ref": "ops-lead", "payload": {"corrects_notice_id": n_b}},
+            {"event_id": ev_b, "card_id": _CARD, "literal": "correction.issued", "actor_type": "human", "actor_ref": "ops-lead", "payload": {"corrects_notice_id": n_a}},
+        ])
+        self.assertFalse(compose._approver_zones_cover_corrected_notice(
+            _Round3Conn(st_cyc).cursor(),
+            tenant_id=_T1, card_id=_CARD, corrected_notice_id=n_a, zones={"zone-north"},
+        ))
+
+        # Depth limit > 8 fails closed.
+        st_deep = self._base_state()
+        prev_nid = self.N_NORTH
+        for i in range(1, 10):
+            nid_i = f"77777777-0000-4000-8000-0000000000{i:02d}"
+            ev_i = f"88888888-0000-4000-8000-0000000000{i:02d}"
+            st_deep["notices"].append({
+                "notice_id": nid_i, "state": "notice_active",
+                "harm_correction": True, "approval_id": self.A_CONF_1,
+                "correction_event_id": ev_i,
+            })
+            st_deep["events"].append({
+                "event_id": ev_i, "card_id": _CARD, "literal": "correction.issued",
+                "actor_type": "human", "actor_ref": "ops-lead",
+                "payload": {"corrects_notice_id": prev_nid},
+            })
+            prev_nid = nid_i
+        self.assertFalse(compose._approver_zones_cover_corrected_notice(
+            _Round3Conn(st_deep).cursor(),
+            tenant_id=_T1, card_id=_CARD, corrected_notice_id=prev_nid, zones={"zone-north"},
+        ))
+
+        # Malformed corrects_notice_id fails closed.
+        st_bad = self._base_state()
+        st_bad["events"][0]["payload"]["corrects_notice_id"] = "not-a-uuid"
+        self.assertFalse(compose._approver_zones_cover_snapshot(
+            _Round3Conn(st_bad).cursor(),
+            tenant_id=_T1, snapshot_id=self.S_CONF_1,
+            zones={"zone-north"}, correction_event_id=self.EV_CORR_NORTH,
+        ))
+
+        # Direct fallback (no corrected_notice_id / correction_event_id / notice_id):
+        # Single-zone card -> passes for zone-north, fails for zone-south.
+        st_north_only = self._base_state(
+            notices=[{
+                "notice_id": self.N_NORTH, "state": "notice_active",
+                "harm_correction": False, "approval_id": self.A_NORTH,
+                "correction_event_id": None,
+            }],
+        )
+        self.assertTrue(compose._approver_zones_cover_snapshot(
+            _Round3Conn(st_north_only).cursor(),
+            tenant_id=_T1, snapshot_id=self.S_CONF_1, zones={"zone-north"},
+        ))
+        self.assertFalse(compose._approver_zones_cover_snapshot(
+            _Round3Conn(st_north_only).cursor(),
+            tenant_id=_T1, snapshot_id=self.S_CONF_1, zones={"zone-south"},
+        ))
+        # Multi-zone card -> zone-north alone fails closed; both zones together pass.
+        st_multi = self._base_state(
+            notices=[
+                {"notice_id": self.N_NORTH, "state": "notice_active", "harm_correction": False, "approval_id": self.A_NORTH, "correction_event_id": None},
+                {"notice_id": self.N_SOUTH, "state": "notice_active", "harm_correction": False, "approval_id": self.A_SOUTH, "correction_event_id": None},
+            ],
+        )
+        self.assertFalse(compose._approver_zones_cover_snapshot(
+            _Round3Conn(st_multi).cursor(),
+            tenant_id=_T1, snapshot_id=self.S_CONF_1, zones={"zone-north"},
+        ))
+        self.assertTrue(compose._approver_zones_cover_snapshot(
+            _Round3Conn(st_multi).cursor(),
+            tenant_id=_T1, snapshot_id=self.S_CONF_1, zones={"zone-north", "zone-south"},
+        ))
+
+    def test_p1_2_record_approval_compose_confession_reject_and_read_notices_wire_zoned_confessions(self):
+        """[P1-2]: End-to-end wiring on harm_correction=True drafts (seeds=None)
+        through record_approval, compose_and_approve_confession, reject_notice,
+        and per-notice read_notices."""
+        expiry = datetime(2099, 1, 1, tzinfo=timezone.utc)
+        authorizer = {"operator_id": _ABSENT, "handle": "ops-lead"}
+        render = lambda _c, *, tenant_id, notice_id: "Campus correction notice."
+
+        def _draft_state():
+            st = self._base_state()
+            st["notices"].extend([
+                {
+                    "notice_id": self.N_CONF_2,
+                    "state": "draft",
+                    "harm_correction": True,
+                    "approval_id": None,
+                    "correction_event_id": self.EV_CORR_NORTH,
+                },
+                {
+                    "notice_id": self.N_CONF_SOUTH,
+                    "state": "draft",
+                    "harm_correction": True,
+                    "approval_id": None,
+                    "correction_event_id": self.EV_CORR_SOUTH,
+                },
+            ])
+            return st
+
+        # 1. read_notices computes per-notice authority for zoned approvers on
+        #    harm_correction drafts: ops-lead sees harm_correction (refusable,
+        #    approvable_detail=None) on north confession and no_approval_authority
+        #    on south confession; south-approver sees the exact mirror.
+        st_read = _draft_state()
+        with (
+            mock.patch("packages.spine.console.notice_read.render_body", side_effect=render),
+            mock.patch("packages.spine.notify.compose.render_body", side_effect=render),
+        ):
+            north_view = {
+                n.notice_id: n
+                for n in read_notices(_Round3Conn(st_read), tenant_id=_T1, card_id=_CARD, operator_ref="ops-lead").notices
+            }
+            south_view = {
+                n.notice_id: n
+                for n in read_notices(_Round3Conn(st_read), tenant_id=_T1, card_id=_CARD, operator_ref="south-approver").notices
+            }
+        self.assertEqual(north_view[self.N_CONF_2].unapprovable_reason, "harm_correction")
+        self.assertIsNone(north_view[self.N_CONF_2].approvable_detail)
+        self.assertEqual(north_view[self.N_CONF_SOUTH].unapprovable_reason, "no_approval_authority")
+        self.assertEqual(north_view[self.N_CONF_SOUTH].approvable_detail, compose.APPROVER_AUTHORITY_MESSAGE)
+
+        self.assertEqual(south_view[self.N_CONF_SOUTH].unapprovable_reason, "harm_correction")
+        self.assertIsNone(south_view[self.N_CONF_SOUTH].approvable_detail)
+        self.assertEqual(south_view[self.N_CONF_2].unapprovable_reason, "no_approval_authority")
+        self.assertEqual(south_view[self.N_CONF_2].approvable_detail, compose.APPROVER_AUTHORITY_MESSAGE)
+
+        # 2. reject_notice: ops-lead succeeds on north confession; south-approver refused.
+        st_rej = _draft_state()
+        with self.assertRaises(compose.ApproverAuthorityError):
+            lifecycle.reject_notice(
+                _Round3Conn(st_rej), tenant_id=_T1, notice_id=self.N_CONF_2,
+                actor_ref="south-approver", reason="wrong zone reject",
+            )
+        with mock.patch.object(lifecycle, "complete_protect", return_value=False):
+            rejected = lifecycle.reject_notice(
+                _Round3Conn(st_rej), tenant_id=_T1, notice_id=self.N_CONF_2,
+                actor_ref="ops-lead", reason="zone-north approver rejects draft",
+            )
+        self.assertEqual(rejected["state"], "rejected")
+
+        # 3. record_approval: south-approver refused; ops-lead approves north confession.
+        st_appr = _draft_state()
+        with mock.patch("packages.spine.notify.compose.render_body", side_effect=render):
+            with self.assertRaises(compose.ApproverAuthorityError):
+                compose.record_approval(
+                    _Round3Conn(st_appr), tenant_id=_T1, notice_id=self.N_CONF_2,
+                    approver_ref="south-approver", reason="wrong zone approve",
+                    authorized_by=authorizer, expiry=expiry,
+                )
+            aid = compose.record_approval(
+                _Round3Conn(st_appr), tenant_id=_T1, notice_id=self.N_CONF_2,
+                approver_ref="ops-lead", reason="zone-north approver approves confession",
+                authorized_by=authorizer, expiry=expiry,
+            )
+        self.assertEqual(aid, _APPR_NEW)
+
+        # 4. compose_and_approve_confession passes correction_event_id to zone check:
+        #    south-approver refused before card lock; ops-lead passes zone guard.
+        st_c1b_bad = _draft_state()
+        with self.assertRaises(compose.ApproverAuthorityError):
+            confession.compose_and_approve_confession(
+                _Round3Conn(st_c1b_bad), tenant_id=_T1, card_id=_CARD,
+                confession_snapshot_id=self.S_CONF_1, approver_ref="south-approver",
+                reason="wrong zone confession", authorizer=authorizer, expiry=expiry,
+                correction_event_id=self.EV_CORR_NORTH,
+            )
+        self.assertFalse(any("FROM spine.cards" in q for q in st_c1b_bad["sql_log"]))
+
+        st_c1b_ok = _draft_state()
+        st_c1b_ok["card_base"] = "resolved"
+        with self.assertRaises(ValueError):
+            confession.compose_and_approve_confession(
+                _Round3Conn(st_c1b_ok), tenant_id=_T1, card_id=_CARD,
+                confession_snapshot_id=self.S_CONF_1, approver_ref="ops-lead",
+                reason="north confession", authorizer=authorizer, expiry=expiry,
+                correction_event_id=self.EV_CORR_NORTH,
+            )
+        self.assertTrue(
+            any("FROM spine.cards" in q for q in st_c1b_ok["sql_log"]),
+            "ops-lead should have passed the zone check and reached spine.cards",
+        )
 
 
 if __name__ == "__main__":
