@@ -109,26 +109,30 @@ export type Quarantined = {
 }
 export type OpenQuarantine = { quarantined: Quarantined[] }
 
+const FORBIDDEN_QUARANTINE_ID = /[\s\p{C}\p{Z}\p{Default_Ignorable_Code_Point}\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2800\u3164\ufe00-\ufe0f\uffa0\u{13441}\u{13442}\u{16fe4}\u{1bc9d}\u{1d159}\u{e0100}-\u{e01ef}?#%/\\]/u
+
+function validQuarantineId(v: unknown): v is string {
+  return (
+    typeof v === 'string'
+    && hasGenuinelyVisibleGlyph(v)
+    && v !== '.'
+    && v !== '..'
+    && !FORBIDDEN_QUARANTINE_ID.test(v)
+  )
+}
+
 function optionalNullableVisibleString(v: unknown): v is string | null | undefined {
   return v === undefined || v === null || (typeof v === 'string' && hasGenuinelyVisibleGlyph(v))
 }
 
 /** Validate each row from `GET /api/console/quarantine` before rendering so a
- *  malformed, blank, path-traversal, or duplicate-id contract fails closed to
- *  the surface's own admission rather than crashing or rendering a broken act. */
+ *  malformed, blank, path-traversal, whitespace, control, or duplicate-id
+ *  contract fails closed to the surface's own admission rather than crashing
+ *  or rendering a broken act. */
 function validQuarantined(raw: unknown): raw is Quarantined {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return false
   const o = raw as Record<string, unknown>
-  if (
-    typeof o.quarantine_id !== 'string'
-    || !hasGenuinelyVisibleGlyph(o.quarantine_id)
-    || o.quarantine_id.trim() === '.'
-    || o.quarantine_id.trim() === '..'
-    || o.quarantine_id.includes('/')
-    || o.quarantine_id.includes('\\')
-  ) {
-    return false
-  }
+  if (!validQuarantineId(o.quarantine_id)) return false
   if (typeof o.reason !== 'string' || !hasGenuinelyVisibleGlyph(o.reason)) return false
   if (typeof o.quarantined_at !== 'string' || Number.isNaN(Date.parse(o.quarantined_at))) {
     return false
@@ -186,6 +190,68 @@ function age(iso: string): string {
  *  deliberation time, not decoration. */
 export const HOLD_MS = 900
 
+const SHIFT_TOLERANCE_PX = 4
+const SUPPRESS_CLICK_MS = 450
+
+type BoxRect = {
+  left: number
+  top: number
+  right: number
+  bottom: number
+  width: number
+  height: number
+}
+
+function readBoxRect(el: HTMLElement | null): BoxRect | null {
+  if (!el || typeof el.getBoundingClientRect !== 'function') return null
+  const r = el.getBoundingClientRect()
+  if (r.width === 0 && r.height === 0 && r.left === 0 && r.top === 0) return null
+  return {
+    left: r.left,
+    top: r.top,
+    right: r.right,
+    bottom: r.bottom,
+    width: r.width,
+    height: r.height,
+  }
+}
+
+function rectShifted(a: BoxRect | null, b: BoxRect | null): boolean {
+  if (!a || !b) return false
+  return (
+    Math.abs(a.left - b.left) > SHIFT_TOLERANCE_PX
+    || Math.abs(a.top - b.top) > SHIFT_TOLERANCE_PX
+    || Math.abs(a.width - b.width) > SHIFT_TOLERANCE_PX
+    || Math.abs(a.height - b.height) > SHIFT_TOLERANCE_PX
+  )
+}
+
+function pointOutsideRect(x: number, y: number, r: BoxRect): boolean {
+  return x < r.left || x > r.right || y < r.top || y > r.bottom
+}
+
+type PointerLike = {
+  button?: number
+  isPrimary?: boolean
+  pointerId?: number
+  pointerType?: string
+  isTrusted?: boolean
+}
+
+function isSyntheticDefaultPointer(ev: PointerLike): boolean {
+  // jsdom's bare `fireEvent.pointerDown(el)` builds a synthetic PointerEvent
+  // with W3C PointerEventInit defaults (`isPrimary: false, pointerType: '',
+  // pointerId: 0, isTrusted: false`). Every real browser pointer (`isTrusted`),
+  // typed pointer (`touch`/`pen`/`mouse`), or identified pointer (`pointerId !== 0`)
+  // returns false here and is strictly gated on `isPrimary`.
+  return ev.isTrusted === false && !ev.pointerType && (!ev.pointerId || ev.pointerId === 0)
+}
+
+function isNonPrimaryPointer(ev: PointerLike): boolean {
+  if (typeof ev.button === 'number' && ev.button !== 0) return true
+  return ev.isPrimary === false && !isSyntheticDefaultPointer(ev)
+}
+
 /** WHICH DESTROYED ROW THE ACT PUTS BACK, in the accessibility tree (issue
  *  1090): a screen-reader user moving by control hears its name and its
  *  description, never the row above it. Each control is NAMED by the row's
@@ -211,14 +277,16 @@ const rowIds = (id: string) => ({ who: `q-who-${id}`, meta: `q-meta-${id}` })
  *  corrects or reaches anybody. What a person is told about a report that was
  *  destroyed and then restored is the T1 question the founder reserved. */
 function ReadmitAct(
-  { q, seat, onStart, onReadmitted }:
+  { q, seat, seatEpoch, seatEpochRef, onStart, onReadmitted }:
   { q: Quarantined; seat: Seat | null
+    seatEpoch: number
+    seatEpochRef: { readonly current: number }
     onStart?: () => void
     onReadmitted: (disposition: string) => void },
 ) {
   const [reason, setReason] = useDraft(`readmit:${q.quarantine_id}`)
   const answer = useAct(setReason)
-  const route = `/api/console/quarantine/${q.quarantine_id}/readmit`
+  const route = `/api/console/quarantine/${encodeURIComponent(q.quarantine_id)}/readmit`
   // in flight is the seat's, not this mount's (issue 941, slice 0)
   const [sending, once] = useInFlight(route)
   const [holding, setHolding] = useState(false)
@@ -231,8 +299,12 @@ function ReadmitAct(
   const flightIdRef = useRef(0)
   const stepGenRef = useRef(0)
   const held = useRef(false)
+  const suppressClickUntilRef = useRef(0)
   const heldReleaseCleanup = useRef<(() => void) | null>(null)
   const pointerHold = useRef(false)
+  const activePointerId = useRef<number | null>(null)
+  const startRect = useRef<BoxRect | null>(null)
+  const startHadCoords = useRef(false)
   const readyRef = useRef(false)
   const sendingRef = useRef(sending)
   const control = useRef<HTMLButtonElement | null>(null)
@@ -254,6 +326,9 @@ function ReadmitAct(
       detachHoldGuards.current = null
     }
     pointerHold.current = false
+    activePointerId.current = null
+    startRect.current = null
+    startHadCoords.current = false
     setHolding(false)
   }, [])
   const clearHeldWatcher = useCallback(() => {
@@ -265,20 +340,42 @@ function ReadmitAct(
   const clearHeld = useCallback(() => {
     clearHeldWatcher()
     held.current = false
+    suppressClickUntilRef.current = 0
   }, [clearHeldWatcher])
-  const armHeldWatcher = useCallback(() => {
+  const armHeldWatcher = useCallback((watchedPointerId: number | null) => {
     clearHeldWatcher()
     held.current = true
-    let rafId: number | null = null
+    suppressClickUntilRef.current = 0
     let detached = false
     const detach = () => {
       if (detached) return
       detached = true
       window.removeEventListener('pointerup', onRelease, true)
       window.removeEventListener('pointercancel', onRelease, true)
+      document.removeEventListener('visibilitychange', onVisibilityHide)
+      window.removeEventListener('pagehide', onHide)
+      heldReleaseCleanup.current = null
+    }
+    const onHide = () => {
+      detach()
+      held.current = false
+      suppressClickUntilRef.current = 0
+    }
+    const onVisibilityHide = () => {
+      if (document.hidden || document.visibilityState === 'hidden') {
+        onHide()
+      }
     }
     const onRelease = (ev: PointerEvent) => {
+      if (
+        watchedPointerId !== null
+        && typeof ev.pointerId === 'number'
+        && ev.pointerId !== watchedPointerId
+      ) {
+        return
+      }
       detach()
+      held.current = false
       const btn = control.current
       const noClickExpected =
         ev.type === 'pointercancel'
@@ -287,34 +384,22 @@ function ReadmitAct(
         || !btn
         || btn.disabled
         || !btn.contains(ev.target as Node | null)
-      if (noClickExpected) {
-        held.current = false
-        heldReleaseCleanup.current = null
-        return
-      }
-      if (typeof requestAnimationFrame === 'function') {
-        rafId = requestAnimationFrame(() => {
-          rafId = null
-          held.current = false
-          heldReleaseCleanup.current = null
-        })
-      } else {
-        queueMicrotask(() => {
-          held.current = false
-          heldReleaseCleanup.current = null
-        })
-      }
+      suppressClickUntilRef.current = noClickExpected
+        ? 0
+        : Date.now() + SUPPRESS_CLICK_MS
     }
     window.addEventListener('pointerup', onRelease, true)
     window.addEventListener('pointercancel', onRelease, true)
-    heldReleaseCleanup.current = () => {
-      detach()
-      if (rafId !== null && typeof cancelAnimationFrame === 'function') {
-        cancelAnimationFrame(rafId)
-        rafId = null
-      }
-    }
+    document.addEventListener('visibilitychange', onVisibilityHide)
+    window.addEventListener('pagehide', onHide)
+    heldReleaseCleanup.current = detach
   }, [clearHeldWatcher])
+  const cancelPointerHold = useCallback(() => {
+    const wasPointer = pointerHold.current
+    const ptrId = activePointerId.current
+    stop()
+    if (wasPointer) armHeldWatcher(ptrId)
+  }, [stop, armHeldWatcher])
   const cancelHold = useCallback(() => {
     clearHeld()
     stop()
@@ -325,9 +410,7 @@ function ReadmitAct(
       detachHoldGuards.current = null
     }
     const onGestureCancel = () => {
-      const wasPointer = pointerHold.current
-      stop()
-      if (wasPointer) armHeldWatcher()
+      cancelPointerHold()
     }
     const onHideCancel = () => {
       cancelHold()
@@ -349,7 +432,7 @@ function ReadmitAct(
       window.removeEventListener('scroll', onGestureCancel, { capture: true })
       window.removeEventListener('resize', onGestureCancel)
     }
-  }, [stop, cancelHold, armHeldWatcher])
+  }, [cancelPointerHold, cancelHold])
   const closeStep = useCallback((dismissed: boolean) => {
     stepGenRef.current += 1
     confirmingRef.current = false
@@ -430,7 +513,13 @@ function ReadmitAct(
 
   async function commit() {
     const wasPointer = pointerHold.current
+    const ptrId = activePointerId.current
+    const shifted = rectShifted(startRect.current, readBoxRect(control.current))
     stop()
+    if (shifted) {
+      if (wasPointer) armHeldWatcher(ptrId)
+      return
+    }
     if (
       !readyRef.current
       || inFlightRef.current
@@ -439,7 +528,7 @@ function ReadmitAct(
     ) {
       return
     }
-    if (wasPointer) armHeldWatcher()
+    if (wasPointer) armHeldWatcher(ptrId)
     const flightId = ++flightIdRef.current
     inFlightRef.current = true
     try {
@@ -452,11 +541,12 @@ function ReadmitAct(
   }
 
   async function readmit(flightId: number): Promise<boolean> {
+    const mySeatEpoch = seatEpoch
     setRefused(null)
     onStart?.()
     let res: Response | null = null
     try {
-      const r = answer(await fetch(
+      const raw = await fetch(
         route,
         {
           method: 'POST',
@@ -466,7 +556,11 @@ function ReadmitAct(
           // comes from the session or the request is refused.
           body: JSON.stringify({ reason }),
         },
-      ))
+      )
+      if (flightIdRef.current !== flightId || seatEpochRef.current !== mySeatEpoch) {
+        return false
+      }
+      const r = answer(raw)
       res = r
       if (!r.ok) {
         const body = await r.json().catch(() => null)
@@ -497,20 +591,25 @@ function ReadmitAct(
       // desk" and "went back into the queue" are two different facts. The
       // row drops off this surface either way, so the answer travels UP to
       // the section, which is the only thing that survives the re-read.
-      if (flightIdRef.current === flightId) {
-        onReadmitted(typeof body?.disposition === 'string'
-          ? body.disposition : '')
+      if (flightIdRef.current !== flightId || seatEpochRef.current !== mySeatEpoch) {
+        return false
       }
+      onReadmitted(typeof body?.disposition === 'string'
+        ? body.disposition : '')
       return true
     } catch (err) {
-      if (flightIdRef.current === flightId) {
-        setRefused((err as Error).message, authEpochOf(res))
+      if (flightIdRef.current === flightId && seatEpochRef.current === mySeatEpoch) {
+        const msg = err instanceof Error ? err.message : ''
+        const fallback = res
+          ? `the re-admission was refused (${res.status})`
+          : 'the read answered with no record'
+        setRefused(visibleOrFallback(msg, fallback), authEpochOf(res))
       }
       return false
     }
   }
 
-  function start(fromPointer: boolean) {
+  function start(fromPointer: boolean, pointerId: number | null, hadCoords: boolean) {
     if (
       !readyRef.current
       || inFlightRef.current
@@ -522,9 +621,18 @@ function ReadmitAct(
     if (confirmingRef.current) closeStep(false)
     clearHeld()
     pointerHold.current = fromPointer
+    activePointerId.current = fromPointer ? pointerId : null
+    startRect.current = readBoxRect(control.current)
+    startHadCoords.current = fromPointer && hadCoords
     setHolding(true)
     attachHoldGuards()
     timer.current = setTimeout(commit, HOLD_MS)
+  }
+
+  function matchesActivePointer(pointerId: number | undefined): boolean {
+    if (!pointerHold.current) return false
+    if (activePointerId.current === null || typeof pointerId !== 'number') return true
+    return pointerId === activePointerId.current
   }
 
   function openStep() {
@@ -537,6 +645,7 @@ function ReadmitAct(
     ) {
       return
     }
+    clearHeld()
     stepGenRef.current += 1
     confirmingRef.current = true
     setConfirming(true)
@@ -611,39 +720,79 @@ function ReadmitAct(
           // on the group (never on Confirm) and commits nothing; Confirm or a
           // full 900ms hold commits through the single shared in-flight guard.
           onPointerDown={(ev) => {
-            if (ev.button !== 0) return
-            start(true)
+            if (isNonPrimaryPointer(ev)) return
+            start(
+              true,
+              isSyntheticDefaultPointer(ev)
+                ? null
+                : (typeof ev.pointerId === 'number' ? ev.pointerId : null),
+              ev.clientX !== 0 || ev.clientY !== 0,
+            )
           }}
-          onPointerUp={() => {
-            if (pointerHold.current) stop()
+          onPointerMove={(ev) => {
+            if (!matchesActivePointer(ev.pointerId)) return
+            const cur = readBoxRect(control.current)
+            const shifted = rectShifted(startRect.current, cur)
+            const outside = cur !== null
+              && (startHadCoords.current || ev.clientX !== 0 || ev.clientY !== 0)
+              && pointOutsideRect(ev.clientX, ev.clientY, cur)
+            if (shifted || outside) cancelPointerHold()
           }}
-          onPointerLeave={() => {
-            if (pointerHold.current) {
-              stop()
-              armHeldWatcher()
-            }
+          onPointerUp={(ev) => {
+            if (!matchesActivePointer(ev.pointerId)) return
+            stop()
           }}
-          onPointerCancel={() => {
-            if (pointerHold.current) cancelHold()
+          onPointerLeave={(ev) => {
+            if (!matchesActivePointer(ev.pointerId)) return
+            cancelPointerHold()
+          }}
+          onPointerCancel={(ev) => {
+            if (!matchesActivePointer(ev.pointerId)) return
+            cancelHold()
+          }}
+          onTouchCancel={() => {
+            if (!pointerHold.current) return
+            stop()
+            clearHeldWatcher()
+            held.current = false
+            suppressClickUntilRef.current = Date.now() + SUPPRESS_CLICK_MS
+          }}
+          onContextMenu={(ev) => {
+            if (!pointerHold.current) return
+            ev.preventDefault()
+            cancelPointerHold()
           }}
           onClick={() => {
             if (held.current) { clearHeld(); return }
+            if (suppressClickUntilRef.current > 0) {
+              const active = Date.now() <= suppressClickUntilRef.current
+              suppressClickUntilRef.current = 0
+              if (active) return
+            }
             openStep()
           }}
           onKeyDown={(ev) => {
+            if (!held.current) suppressClickUntilRef.current = 0
             if (ev.key === 'Enter') {
               ev.preventDefault()
               if (!ev.repeat && !ev.altKey && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey) {
                 openStep()
               }
             }
-            if (ev.key === ' ' && !ev.altKey && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey) {
+            if (ev.key === ' ') {
               ev.preventDefault()
-              if (!ev.repeat) start(false)
+              if (!ev.repeat && !ev.altKey && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey) {
+                start(false, null, false)
+              }
             }
           }}
-          onKeyUp={(ev) => { if (ev.key === ' ') stop() }}
-          onBlur={stop}
+          onKeyUp={(ev) => {
+            if (ev.key === ' ') {
+              ev.preventDefault()
+              if (!pointerHold.current) stop()
+            }
+          }}
+          onBlur={cancelPointerHold}
         >
           {/* A43 hold:readmit · A43-RAT 2026-08-15 */}
           Hold to put it back
@@ -747,8 +896,10 @@ function ReadmitAct(
  *  judgment, so it is amber and never red — DON'T 2/7). The predicate is the
  *  wire's own recomputed lane, never taste. */
 function QRow(
-  { q, seat, onStart, onReadmitted }:
+  { q, seat, seatEpoch, seatEpochRef, onStart, onReadmitted }:
   { q: Quarantined; seat: Seat | null
+    seatEpoch: number
+    seatEpochRef: { readonly current: number }
     onStart?: () => void
     onReadmitted: (disposition: string) => void },
 ) {
@@ -798,7 +949,8 @@ function QRow(
           equally a human's problem); what it does not get is a button that
           would refuse. */}
       {q.readmittable
-        ? <ReadmitAct q={q} seat={seat} onStart={onStart}
+        ? <ReadmitAct q={q} seat={seat} seatEpoch={seatEpoch}
+                      seatEpochRef={seatEpochRef} onStart={onStart}
                       onReadmitted={onReadmitted} />
         : (
           // A43 readmit:noreport · A43-RAT 2026-08-15
@@ -815,10 +967,10 @@ export function Quarantine({ seat = null }: { seat?: Seat | null } = {}) {
   const read = useConsoleRead()
   const [rawData, setData] = useState<OpenQuarantine | null>(null)
   const [rawRefused, setRefused] = useState<string | null>(null)
-  // Tracks which `done` epoch the current read answer belongs to so stale rows
-  // from an earlier epoch never render beneath a post-act overflowed notice
-  // while the follow-up re-read is in flight (issue 3812 F1/F2).
-  const [settled, setSettled] = useState<number | null>(null)
+  // Tracks which `done` and `seatEpoch` the current read answer belongs to so
+  // stale rows from an earlier act or seat never render beneath a post-act
+  // overflowed notice or across a direct seat switch (issue 3812 F1/F2).
+  const [settled, setSettled] = useState<{ done: number; seat: number } | null>(null)
   // A RE-READ AFTER THE ACT, not a local state patch (the `Escalations.tsx`
   // precedent): the list the surface then shows is the RECORD's answer to
   // "what is still destroyed and unreconciled", read back from the wire.
@@ -828,13 +980,21 @@ export function Quarantine({ seat = null }: { seat?: Seat | null } = {}) {
   // fact the operator would otherwise have to assume away.
   const [queued, setQueued] = useSeatFlag('quarantine:overflowed')
   const seatHandle = seat ? seat.handle : null
-  const lastSeat = useRef<string | null>(seatHandle)
+  const [shownSeat, setShownSeat] = useState<string | null>(seatHandle)
+  const [seatEpoch, setSeatEpoch] = useState(0)
+  if (shownSeat !== seatHandle) {
+    setShownSeat(seatHandle)
+    setSeatEpoch((n) => n + 1)
+  }
+  const seatEpochRef = useRef(seatEpoch)
+  seatEpochRef.current = seatEpoch
+  const lastSeatEpoch = useRef(seatEpoch)
   useEffect(() => {
-    if (lastSeat.current !== seatHandle) {
-      lastSeat.current = seatHandle
+    if (lastSeatEpoch.current !== seatEpoch) {
+      lastSeatEpoch.current = seatEpoch
       setQueued(false)
     }
-  }, [seatHandle, setQueued])
+  }, [seatEpoch, setQueued])
   const onStart = useCallback(() => setQueued(false), [setQueued])
   const onReadmitted = useCallback((disposition: string) => {
     setQueued(disposition === 'overflowed')
@@ -883,24 +1043,26 @@ export function Quarantine({ seat = null }: { seat?: Seat | null } = {}) {
         if (!live) return
         if (validOpenQuarantine(d)) {
           setData(d)
-          setSettled(done)
+          setSettled({ done, seat: seatEpoch })
         } else {
           // A43 quarantine:norecord · A43-RAT 2026-08-15
           setRefused('the read answered with no record')
-          setSettled(done)
+          setSettled({ done, seat: seatEpoch })
         }
       })
-      .catch((err: Error) => {
+      .catch((err: unknown) => {
         if (live) {
-          setRefused(err.message)
-          setSettled(done)
+          const msg = err instanceof Error ? err.message : ''
+          setRefused(visibleOrFallback(msg, 'the read answered with no record'))
+          setSettled({ done, seat: seatEpoch })
         }
       })
     return () => { live = false }
-  }, [done, read])
+  }, [done, read, seatHandle, seatEpoch])
 
-  const data = settled === done ? rawData : null
-  const refused = settled === done ? rawRefused : null
+  const isCurrent = settled !== null && settled.done === done && settled.seat === seatEpoch
+  const data = isCurrent ? rawData : null
+  const refused = isCurrent ? rawRefused : null
 
   // LOADING IS NOTHING (§7.2, DON'T 10) — the shell is painted and this
   // materializes when the read lands. No spinner, no skeleton. An already-
@@ -962,8 +1124,9 @@ export function Quarantine({ seat = null }: { seat?: Seat | null } = {}) {
             {`${data.quarantined.length} destroyed · never became a report`}
           </div>
           {data.quarantined.map((q) => (
-            <QRow key={q.quarantine_id} q={q} seat={seat} onStart={onStart}
-                  onReadmitted={onReadmitted} />
+            <QRow key={q.quarantine_id} q={q} seat={seat}
+                  seatEpoch={seatEpoch} seatEpochRef={seatEpochRef}
+                  onStart={onStart} onReadmitted={onReadmitted} />
           ))}
         </div>
       )}

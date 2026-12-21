@@ -683,6 +683,7 @@ describe('issue 3671 / issue 3812 — hold cancellation, pointer-watcher, keyboa
     expect(view.container.querySelector('.confirmstep')).toBeNull()
 
     // SEAT_B types its own reason and opens its own .confirmstep
+    await waitFor(() => expect(view.container.querySelector(`#put-${QID_1}`)).toBeTruthy())
     const inputB = view.container.querySelector(`#put-${QID_1}`) as HTMLInputElement
     const holdB = view.container.querySelector(`#readmit-${QID_1}`) as HTMLButtonElement
     fireEvent.change(inputB, { target: { value: 'SEAT_B verified payload independently.' } })
@@ -789,8 +790,23 @@ describe('strict wire validation — malformed GET /api/console/quarantine rows 
     ['missing quarantine_id', [{ ...row(), quarantine_id: undefined }]],
     ['blank quarantine_id', [row({ quarantine_id: '   ' })]],
     ['invisible ZWSP quarantine_id', [row({ quarantine_id: '\u200b' })]],
+    ['single-dot quarantine_id (.)', [row({ quarantine_id: '.' })]],
     ['path-traversal quarantine_id (..)', [row({ quarantine_id: '..' })]],
     ['slash in quarantine_id', [row({ quarantine_id: 'a/b' })]],
+    ['backslash in quarantine_id', [row({ quarantine_id: 'a\\b' })]],
+    ['whitespace inside quarantine_id', [row({ quarantine_id: 'q 1' })]],
+    ['tab inside quarantine_id', [row({ quarantine_id: 'q\t1' })]],
+    ['C0 control in quarantine_id', [row({ quarantine_id: 'q\u00071' })]],
+    ['C1 control in quarantine_id', [row({ quarantine_id: 'q\u00851' })]],
+    ['embedded ZWSP in quarantine_id', [row({ quarantine_id: 'q\u200b1' })]],
+    ['embedded word-joiner in quarantine_id', [row({ quarantine_id: 'q\u20601' })]],
+    ['embedded soft-hyphen in quarantine_id', [row({ quarantine_id: 'q\u00ad1' })]],
+    ['embedded Braille-blank in quarantine_id', [row({ quarantine_id: 'q\u28001' })]],
+    ['embedded BOM in quarantine_id', [row({ quarantine_id: 'q\ufeff1' })]],
+    ['embedded CGJ in quarantine_id', [row({ quarantine_id: 'q\u034f1' })]],
+    ['query char in quarantine_id', [row({ quarantine_id: 'q?x=1' })]],
+    ['hash char in quarantine_id', [row({ quarantine_id: 'q#z' })]],
+    ['percent char in quarantine_id', [row({ quarantine_id: 'q%2f1' })]],
     ['duplicate quarantine_id', [row({ quarantine_id: QID_1 }), row({ quarantine_id: QID_1 })]],
     ['non-string reason', [{ ...row(), reason: 42 }]],
     ['blank reason', [row({ reason: '   ' })]],
@@ -814,5 +830,706 @@ describe('strict wire validation — malformed GET /api/console/quarantine rows 
     expect(container.querySelector('.escrefused')!.textContent).toContain('the read answered with no record')
     expect(container.querySelector('.esccard')).toBeNull()
     expect(container.querySelector('.esccalm')).toBeNull()
+  })
+
+  it('P1-1: encodes valid non-alphanumeric quarantine_id in POST route and keeps intact ARIA IDREFs', async () => {
+    const specialId = 'q+1:a'
+    const postUrls: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST') {
+        postUrls.push(url)
+        return json({ disposition: 'admitted' })
+      }
+      return json({ quarantined: [row({ quarantine_id: specialId })] })
+    })
+
+    const { container } = render(
+      <main className="console"><Quarantine seat={SEAT_A} /></main>,
+    )
+    await waitFor(() => expect(container.querySelector('.esccard')).toBeTruthy())
+
+    const input = container.querySelector('.reasonin') as HTMLInputElement
+    const holdBtn = container.querySelector('.signhold') as HTMLButtonElement
+    // Every space-separated token in aria-labelledby / aria-describedby resolves to a real element
+    for (const el of [input, holdBtn]) {
+      for (const attr of ['aria-labelledby', 'aria-describedby']) {
+        const tokens = (el.getAttribute(attr) ?? '').trim().split(/\s+/).filter(Boolean)
+        expect(tokens.length).toBeGreaterThan(0)
+        for (const id of tokens) {
+          expect(document.getElementById(id), `${attr} token ${id}`).toBeTruthy()
+        }
+      }
+    }
+
+    fireEvent.change(input, { target: { value: 'Verified special ID.' } })
+    fireEvent.click(holdBtn)
+    const confirmBtn = within(container.querySelector('.confirmstep') as HTMLElement).getByRole('button', {
+      name: /Confirm: put it back/,
+    })
+    fireEvent.click(confirmBtn)
+    await waitFor(() => expect(postUrls).toEqual(['/api/console/quarantine/q%2B1%3Aa/readmit']))
+  })
+})
+
+describe('round-2 hardening — P1-2..P1-7, P2-1, P2-2, R2-F2, R2-F3', () => {
+  it('P1-2: direct seatA -> seatB switch while seatA POST settles 200 OK or 401 never wipes seatB draft/confirmstep or calls SessionEnds', async () => {
+    for (const outcome of ['200', '401'] as const) {
+      const pending: Array<(r: Response) => void> = []
+      const sessionAsked = vi.fn()
+      let getCount = 0
+      vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+        if (init?.method === 'POST') {
+          return new Promise<Response>((res) => { pending.push(res) })
+        }
+        getCount += 1
+        return Promise.resolve(json({ quarantined: [row()] }))
+      })
+
+      const view = render(
+        <SessionEnds.Provider value={sessionAsked}>
+          <main className="console"><Quarantine seat={SEAT_A} /></main>
+        </SessionEnds.Provider>,
+      )
+      await waitFor(() => expect(view.container.querySelector(`#put-${QID_1}`)).toBeTruthy())
+
+      fireEvent.change(view.container.querySelector(`#put-${QID_1}`)!, {
+        target: { value: 'SEAT_A draft before switch.' },
+      })
+      fireEvent.click(view.container.querySelector(`#readmit-${QID_1}`)!)
+      const confirmA = within(view.container.querySelector('.confirmstep') as HTMLElement).getByRole('button', {
+        name: /Confirm: put it back/,
+      })
+      fireEvent.click(confirmA)
+      expect(pending).toHaveLength(1)
+
+      // Direct prop switch SEAT_A -> SEAT_B while SEAT_A's POST is still pending
+      view.rerender(
+        <SessionEnds.Provider value={sessionAsked}>
+          <main className="console"><Quarantine seat={SEAT_B} /></main>
+        </SessionEnds.Provider>,
+      )
+      await waitFor(() => expect(getCount).toBe(2))
+      await waitFor(() => expect(view.container.querySelector(`#put-${QID_1}`)).toBeTruthy())
+
+      const inputB = view.container.querySelector(`#put-${QID_1}`) as HTMLInputElement
+      const holdB = view.container.querySelector(`#readmit-${QID_1}`) as HTMLButtonElement
+      fireEvent.change(inputB, { target: { value: 'SEAT_B active draft.' } })
+      fireEvent.keyDown(holdB, { key: 'Enter' })
+      const stepB = view.container.querySelector('.confirmstep') as HTMLElement
+      expect(stepB).toBeTruthy()
+      const getsBeforeSettle = getCount
+
+      await act(async () => {
+        if (outcome === '200') {
+          pending[0](json({ disposition: 'overflowed', overflow_id: 'ovf-stale' }, 200))
+        } else {
+          pending[0](json({ detail: 'seat A session expired' }, 401))
+        }
+      })
+
+      expect(sessionAsked, `outcome=${outcome}: SessionEnds must not fire for SEAT_B`).not.toHaveBeenCalled()
+      expect(inputB.value, `outcome=${outcome}: SEAT_B draft preserved`).toBe('SEAT_B active draft.')
+      expect(view.container.querySelector('.confirmstep'), `outcome=${outcome}: SEAT_B confirmstep stays open`).toBe(stepB)
+      expect(view.container.querySelector('.qqueued'), `outcome=${outcome}: no stale overflow banner`).toBeNull()
+      expect(view.container.querySelector('.escact .refused'), `outcome=${outcome}: no stale refusal`).toBeNull()
+      expect(getCount, `outcome=${outcome}: no stale re-read`).toBe(getsBeforeSettle)
+
+      view.unmount()
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('P1-3: touch drag-off under implicit capture, >4px rect shift (pointerMove & commit), touchCancel, and contextMenu cancel hold and suppress trailing click', async () => {
+    let postCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      if (init?.method === 'POST') {
+        postCount += 1
+        return json({ detail: 'kept standing' }, 409)
+      }
+      return json({ quarantined: [row()] })
+    })
+
+    const { container } = render(
+      <main className="console"><Quarantine seat={SEAT_A} /></main>,
+    )
+    await waitFor(() => expect(container.querySelector(`#put-${QID_1}`)).toBeTruthy())
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(NOW)
+
+    const activeWin = { pointerup: 0, pointercancel: 0 }
+    const origWinAdd = window.addEventListener.bind(window)
+    const origWinRem = window.removeEventListener.bind(window)
+    vi.spyOn(window, 'addEventListener').mockImplementation((type, listener, options) => {
+      if (type === 'pointerup' || type === 'pointercancel') activeWin[type] += 1
+      return origWinAdd(type, listener, options)
+    })
+    vi.spyOn(window, 'removeEventListener').mockImplementation((type, listener, options) => {
+      if (type === 'pointerup' || type === 'pointercancel') activeWin[type] -= 1
+      return origWinRem(type, listener, options)
+    })
+
+    const holdBtn = container.querySelector(`#readmit-${QID_1}`) as HTMLButtonElement
+    fireEvent.change(container.querySelector(`#put-${QID_1}`)!, {
+      target: { value: 'Checking touch drag-off and shift guards.' },
+    })
+
+    let box = { left: 100, top: 200, right: 300, bottom: 248, width: 200, height: 48 }
+    vi.spyOn(holdBtn, 'getBoundingClientRect').mockImplementation(() => ({
+      ...box,
+      x: box.left,
+      y: box.top,
+      toJSON: () => ({}),
+    }))
+
+    // 1. Touch drag-off via pointerMove outside button rect (no pointerLeave fired under implicit capture)
+    fireEvent.pointerDown(holdBtn, { button: 0, isPrimary: true, pointerId: 1, clientX: 150, clientY: 220 })
+    expect(holdBtn.classList.contains('holding')).toBe(true)
+    // Staying inside rect keeps hold active
+    fireEvent.pointerMove(holdBtn, { isPrimary: true, pointerId: 1, clientX: 200, clientY: 225 })
+    expect(holdBtn.classList.contains('holding')).toBe(true)
+    // Dragging outside rect cancels hold and suppresses trailing pointerUp + click
+    fireEvent.pointerMove(holdBtn, { isPrimary: true, pointerId: 1, clientX: 350, clientY: 225 })
+    expect(holdBtn.classList.contains('holding')).toBe(false)
+    fireEvent.pointerUp(holdBtn, { button: 0, isPrimary: true, pointerId: 1 })
+    fireEvent.click(holdBtn)
+    expect(container.querySelector('.confirmstep')).toBeNull()
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    expect(postCount).toBe(0)
+    expect(activeWin).toEqual({ pointerup: 0, pointercancel: 0 })
+
+    // 2. Layout shift >4px detected on pointerMove
+    fireEvent.pointerDown(holdBtn, { button: 0, isPrimary: true, pointerId: 1, clientX: 150, clientY: 220 })
+    expect(holdBtn.classList.contains('holding')).toBe(true)
+    box = { ...box, top: 210, bottom: 258 }
+    fireEvent.pointerMove(holdBtn, { isPrimary: true, pointerId: 1, clientX: 150, clientY: 225 })
+    expect(holdBtn.classList.contains('holding')).toBe(false)
+    fireEvent.pointerUp(holdBtn, { button: 0, isPrimary: true, pointerId: 1 })
+    fireEvent.click(holdBtn)
+    expect(container.querySelector('.confirmstep')).toBeNull()
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    expect(postCount).toBe(0)
+
+    // 3. Layout shift >4px with NO pointerMove caught at commit()
+    box = { left: 100, top: 200, right: 300, bottom: 248, width: 200, height: 48 }
+    fireEvent.pointerDown(holdBtn, { button: 0, isPrimary: true, pointerId: 1, clientX: 150, clientY: 220 })
+    box = { ...box, top: 212, bottom: 260 }
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    expect(postCount).toBe(0)
+    expect(holdBtn.classList.contains('holding')).toBe(false)
+    fireEvent.pointerUp(holdBtn, { button: 0, isPrimary: true, pointerId: 1 })
+    fireEvent.click(holdBtn)
+    expect(container.querySelector('.confirmstep')).toBeNull()
+    expect(activeWin).toEqual({ pointerup: 0, pointercancel: 0 })
+
+    // 4. touchCancel during active hold cancels timer, leaks zero window listeners, suppresses trailing click
+    box = { left: 100, top: 200, right: 300, bottom: 248, width: 200, height: 48 }
+    fireEvent.pointerDown(holdBtn, { button: 0, isPrimary: true, pointerId: 1, clientX: 150, clientY: 220 })
+    expect(holdBtn.classList.contains('holding')).toBe(true)
+    fireEvent.touchCancel(holdBtn)
+    expect(holdBtn.classList.contains('holding')).toBe(false)
+    expect(activeWin).toEqual({ pointerup: 0, pointercancel: 0 })
+    fireEvent.click(holdBtn)
+    expect(container.querySelector('.confirmstep')).toBeNull()
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    expect(postCount).toBe(0)
+
+    // Fresh tap immediately opens .confirmstep after touchCancel
+    fireEvent.pointerDown(holdBtn, { button: 0, isPrimary: true, pointerId: 3, clientX: 150, clientY: 220 })
+    fireEvent.pointerUp(holdBtn, { button: 0, isPrimary: true, pointerId: 3 })
+    fireEvent.click(holdBtn)
+    expect(container.querySelector('.confirmstep')).toBeTruthy()
+    fireEvent.keyDown(container.querySelector('.confirmstep')!, { key: 'Escape' })
+    expect(container.querySelector('.confirmstep')).toBeNull()
+
+    // 5. contextMenu while idle is NOT prevented; during active hold IS prevented, cancels hold, suppresses trailing click
+    const idleCtx = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+    holdBtn.dispatchEvent(idleCtx)
+    expect(idleCtx.defaultPrevented).toBe(false)
+
+    fireEvent.pointerDown(holdBtn, { button: 0, isPrimary: true, pointerId: 4, clientX: 150, clientY: 220 })
+    expect(holdBtn.classList.contains('holding')).toBe(true)
+    const activeCtx = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+    act(() => { holdBtn.dispatchEvent(activeCtx) })
+    expect(activeCtx.defaultPrevented).toBe(true)
+    expect(holdBtn.classList.contains('holding')).toBe(false)
+    fireEvent.pointerUp(holdBtn, { button: 0, isPrimary: true, pointerId: 4 })
+    fireEvent.click(holdBtn)
+    expect(container.querySelector('.confirmstep')).toBeNull()
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    expect(postCount).toBe(0)
+    expect(activeWin).toEqual({ pointerup: 0, pointercancel: 0 })
+  })
+
+  it('P1-4: onBlur during active pointer hold arms held-watcher so pointerUp + trailing click never opens .confirmstep', async () => {
+    let postCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      if (init?.method === 'POST') {
+        postCount += 1
+        return json({ disposition: 'admitted' })
+      }
+      return json({ quarantined: [row()] })
+    })
+
+    const { container } = render(
+      <main className="console"><Quarantine seat={SEAT_A} /></main>,
+    )
+    await waitFor(() => expect(container.querySelector(`#put-${QID_1}`)).toBeTruthy())
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(NOW)
+
+    const holdBtn = container.querySelector(`#readmit-${QID_1}`) as HTMLButtonElement
+    fireEvent.change(container.querySelector(`#put-${QID_1}`)!, {
+      target: { value: 'Checking blur during active pointer hold.' },
+    })
+
+    holdBtn.focus()
+    fireEvent.pointerDown(holdBtn, { button: 0, isPrimary: true, pointerId: 1 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+    fireEvent.blur(holdBtn)
+    expect(holdBtn.classList.contains('holding')).toBe(false)
+    fireEvent.pointerUp(holdBtn, { button: 0, isPrimary: true, pointerId: 1 })
+    fireEvent.click(holdBtn)
+    expect(container.querySelector('.confirmstep')).toBeNull()
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    expect(postCount).toBe(0)
+
+    // Subsequent deliberate click opens .confirmstep cleanly
+    fireEvent.click(holdBtn)
+    expect(container.querySelector('.confirmstep')).toBeTruthy()
+  })
+
+  it('P1-5: ignores isPrimary=false on pointerDown and filters pointerId on active hold and armed commit watcher', async () => {
+    const replies: Array<ReturnType<typeof deferred<Response>>> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+      if (init?.method === 'POST') {
+        const d = deferred<Response>()
+        replies.push(d)
+        return d.promise
+      }
+      return Promise.resolve(json({ quarantined: [row()] }))
+    })
+
+    const { container } = render(
+      <main className="console"><Quarantine seat={SEAT_A} /></main>,
+    )
+    await waitFor(() => expect(container.querySelector(`#put-${QID_1}`)).toBeTruthy())
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(NOW)
+
+    const holdBtn = container.querySelector(`#readmit-${QID_1}`) as HTMLButtonElement
+    fireEvent.change(container.querySelector(`#put-${QID_1}`)!, {
+      target: { value: 'Checking primary and pointerId isolation.' },
+    })
+    vi.spyOn(holdBtn, 'getBoundingClientRect').mockReturnValue({
+      left: 100, top: 200, right: 300, bottom: 248, width: 200, height: 48, x: 100, y: 200, toJSON: () => ({}),
+    })
+
+    // Non-primary pointer never arms hold
+    fireEvent.pointerDown(holdBtn, { button: 0, isPrimary: false, pointerId: 2 })
+    expect(holdBtn.classList.contains('holding')).toBe(false)
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS + 50) })
+    expect(replies).toHaveLength(0)
+
+    // Primary pointer 1 starts hold; secondary pointer 2 events cannot cancel hold
+    fireEvent.pointerDown(holdBtn, { button: 0, isPrimary: true, pointerId: 1, clientX: 150, clientY: 220 })
+    expect(holdBtn.classList.contains('holding')).toBe(true)
+    fireEvent.pointerMove(holdBtn, { pointerId: 2, clientX: 999, clientY: 999 })
+    fireEvent.pointerLeave(holdBtn, { pointerId: 2 })
+    fireEvent.pointerUp(holdBtn, { button: 0, pointerId: 2 })
+    fireEvent.pointerCancel(holdBtn, { pointerId: 2 })
+    expect(holdBtn.classList.contains('holding')).toBe(true)
+
+    // Hold commits at HOLD_MS and arms commit watcher for pointer 1
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    expect(replies).toHaveLength(1)
+    await act(async () => {
+      replies[0].resolve(json({ detail: 'refused for multi-touch test' }, 409))
+    })
+    expect(holdBtn.disabled).toBe(false)
+
+    // Secondary pointer 2 lifting MUST NOT disarm watcher for pointer 1
+    fireEvent.pointerUp(window, { button: 0, pointerId: 2 })
+    // Now primary pointer 1 lifts on btn -> trailing click MUST STILL be suppressed!
+    fireEvent.pointerUp(holdBtn, { button: 0, pointerId: 1 })
+    fireEvent.click(holdBtn)
+    expect(container.querySelector('.confirmstep')).toBeNull()
+
+    // Subsequent fresh click opens .confirmstep cleanly
+    fireEvent.click(holdBtn)
+    expect(container.querySelector('.confirmstep')).toBeTruthy()
+  })
+
+  it('P1-6 + R2-F3: suppresses delayed 250ms mobile compatibility click after release, recovers immediately on fresh tap or >450ms bare click, and detaches watcher cleanly on visibilitychange/pagehide', async () => {
+    const replies: Array<ReturnType<typeof deferred<Response>>> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+      if (init?.method === 'POST') {
+        const d = deferred<Response>()
+        replies.push(d)
+        return d.promise
+      }
+      return Promise.resolve(json({ quarantined: [row()] }))
+    })
+
+    const activeWin = new Map<string, number>()
+    const activeDoc = new Map<string, number>()
+    const origWinAdd = window.addEventListener.bind(window)
+    const origWinRem = window.removeEventListener.bind(window)
+    const origDocAdd = document.addEventListener.bind(document)
+    const origDocRem = document.removeEventListener.bind(document)
+    vi.spyOn(window, 'addEventListener').mockImplementation((type, listener, options) => {
+      activeWin.set(type, (activeWin.get(type) ?? 0) + 1)
+      return origWinAdd(type, listener, options)
+    })
+    vi.spyOn(window, 'removeEventListener').mockImplementation((type, listener, options) => {
+      activeWin.set(type, (activeWin.get(type) ?? 0) - 1)
+      return origWinRem(type, listener, options)
+    })
+    vi.spyOn(document, 'addEventListener').mockImplementation((type, listener, options) => {
+      activeDoc.set(type, (activeDoc.get(type) ?? 0) + 1)
+      return origDocAdd(type, listener, options)
+    })
+    vi.spyOn(document, 'removeEventListener').mockImplementation((type, listener, options) => {
+      activeDoc.set(type, (activeDoc.get(type) ?? 0) - 1)
+      return origDocRem(type, listener, options)
+    })
+
+    const { container } = render(
+      <main className="console"><Quarantine seat={SEAT_A} /></main>,
+    )
+    await waitFor(() => expect(container.querySelector(`#put-${QID_1}`)).toBeTruthy())
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(NOW)
+
+    const holdBtn = container.querySelector(`#readmit-${QID_1}`) as HTMLButtonElement
+    fireEvent.change(container.querySelector(`#put-${QID_1}`)!, {
+      target: { value: 'Checking 450ms window and R2-F3 teardown.' },
+    })
+
+    // 1. Delayed 250ms mobile touch compatibility click is suppressed (even after rAF frames!)
+    fireEvent.pointerDown(holdBtn, { button: 0, isPrimary: true, pointerId: 1 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    await act(async () => { replies[0].resolve(json({ detail: 'refused 1' }, 409)) })
+    fireEvent.pointerUp(holdBtn, { button: 0, isPrimary: true, pointerId: 1 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+    fireEvent.click(holdBtn)
+    expect(container.querySelector('.confirmstep')).toBeNull()
+
+    // Next fresh bare click opens .confirmstep immediately
+    fireEvent.click(holdBtn)
+    expect(container.querySelector('.confirmstep')).toBeTruthy()
+    fireEvent.keyDown(container.querySelector('.confirmstep')!, { key: 'Escape' })
+    expect(container.querySelector('.confirmstep')).toBeNull()
+
+    // 2. When no compatibility click arrives, fresh tap within 100ms works immediately
+    fireEvent.pointerDown(holdBtn, { button: 0, isPrimary: true, pointerId: 2 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    await act(async () => { replies[1].resolve(json({ detail: 'refused 2' }, 409)) })
+    fireEvent.pointerUp(holdBtn, { button: 0, isPrimary: true, pointerId: 2 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(100) })
+    fireEvent.pointerDown(holdBtn, { button: 0, isPrimary: true, pointerId: 3 })
+    fireEvent.pointerUp(holdBtn, { button: 0, isPrimary: true, pointerId: 3 })
+    fireEvent.click(holdBtn)
+    expect(container.querySelector('.confirmstep')).toBeTruthy()
+    fireEvent.keyDown(container.querySelector('.confirmstep')!, { key: 'Escape' })
+    expect(container.querySelector('.confirmstep')).toBeNull()
+
+    // 3. After >450ms with no trailing click, bare assistive click opens .confirmstep
+    fireEvent.pointerDown(holdBtn, { button: 0, isPrimary: true, pointerId: 4 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    await act(async () => { replies[2].resolve(json({ detail: 'refused 3' }, 409)) })
+    fireEvent.pointerUp(holdBtn, { button: 0, isPrimary: true, pointerId: 4 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(460) })
+    fireEvent.click(holdBtn)
+    expect(container.querySelector('.confirmstep')).toBeTruthy()
+    fireEvent.keyDown(container.querySelector('.confirmstep')!, { key: 'Escape' })
+    expect(container.querySelector('.confirmstep')).toBeNull()
+
+    // 4. R2-F3: visibilitychange (hidden) while pointer-committed POST is in flight detaches ALL watcher listeners cleanly
+    fireEvent.pointerDown(holdBtn, { button: 0, isPrimary: true, pointerId: 5 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    expect(activeWin.get('pointerup')).toBe(1)
+    expect(activeWin.get('pointercancel')).toBe(1)
+    expect(activeDoc.get('visibilitychange')).toBe(1)
+    expect(activeWin.get('pagehide')).toBe(1)
+    act(() => {
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+      Object.defineProperty(document, 'hidden', { value: false, configurable: true })
+    })
+    expect(activeWin.get('pointerup')).toBe(0)
+    expect(activeWin.get('pointercancel')).toBe(0)
+    expect(activeDoc.get('visibilitychange')).toBe(0)
+    expect(activeWin.get('pagehide')).toBe(0)
+    await act(async () => { replies[3].resolve(json({ detail: 'refused 4' }, 409)) })
+    fireEvent.click(holdBtn)
+    expect(container.querySelector('.confirmstep')).toBeTruthy()
+    fireEvent.keyDown(container.querySelector('.confirmstep')!, { key: 'Escape' })
+    expect(container.querySelector('.confirmstep')).toBeNull()
+
+    // 5. R2-F3: pagehide while pointer-committed POST is in flight also detaches ALL watcher listeners cleanly
+    fireEvent.pointerDown(holdBtn, { button: 0, isPrimary: true, pointerId: 6 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    expect(activeWin.get('pointerup')).toBe(1)
+    act(() => { window.dispatchEvent(new Event('pagehide')) })
+    expect(activeWin.get('pointerup')).toBe(0)
+    expect(activeWin.get('pointercancel')).toBe(0)
+    expect(activeDoc.get('visibilitychange')).toBe(0)
+    expect(activeWin.get('pagehide')).toBe(0)
+    await act(async () => { replies[4].resolve(json({ detail: 'refused 5' }, 409)) })
+    fireEvent.click(holdBtn)
+    expect(container.querySelector('.confirmstep')).toBeTruthy()
+  })
+
+  it('P1-7: openStep clears orphaned pointer watcher; Space keydown/keyup always preventDefault; stray Space keyup does not cancel active pointer hold', async () => {
+    let postCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      if (init?.method === 'POST') {
+        postCount += 1
+        return json({ detail: 'kept standing' }, 409)
+      }
+      return json({ quarantined: [row()] })
+    })
+
+    const activePtr = { pointerup: 0, pointercancel: 0 }
+    const origWinAdd = window.addEventListener.bind(window)
+    const origWinRem = window.removeEventListener.bind(window)
+    vi.spyOn(window, 'addEventListener').mockImplementation((type, listener, options) => {
+      if (type === 'pointerup' || type === 'pointercancel') activePtr[type] += 1
+      return origWinAdd(type, listener, options)
+    })
+    vi.spyOn(window, 'removeEventListener').mockImplementation((type, listener, options) => {
+      if (type === 'pointerup' || type === 'pointercancel') activePtr[type] -= 1
+      return origWinRem(type, listener, options)
+    })
+
+    const { container } = render(
+      <main className="console"><Quarantine seat={SEAT_A} /></main>,
+    )
+    await waitFor(() => expect(container.querySelector(`#put-${QID_1}`)).toBeTruthy())
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(NOW)
+
+    const holdBtn = container.querySelector(`#readmit-${QID_1}`) as HTMLButtonElement
+    fireEvent.change(container.querySelector(`#put-${QID_1}`)!, {
+      target: { value: 'Checking openStep watcher cleanup and Space parity.' },
+    })
+
+    // 1. Orphaned off-window pointer watcher cleared when Enter opens .confirmstep
+    fireEvent.pointerDown(holdBtn, { button: 0, isPrimary: true, pointerId: 1 })
+    fireEvent.pointerLeave(holdBtn, { isPrimary: true, pointerId: 1 })
+    expect(activePtr).toEqual({ pointerup: 1, pointercancel: 1 })
+    // User releases off-window (no pointerup delivered), then presses Enter -> Escape
+    fireEvent.keyDown(holdBtn, { key: 'Enter' })
+    expect(container.querySelector('.confirmstep')).toBeTruthy()
+    expect(activePtr).toEqual({ pointerup: 0, pointercancel: 0 })
+    fireEvent.keyDown(container.querySelector('.confirmstep')!, { key: 'Escape' })
+    expect(container.querySelector('.confirmstep')).toBeNull()
+    // Next bare click must NOT be swallowed by orphaned held flag
+    fireEvent.click(holdBtn)
+    expect(container.querySelector('.confirmstep')).toBeTruthy()
+    fireEvent.keyDown(container.querySelector('.confirmstep')!, { key: 'Escape' })
+
+    // 2. Modified Space keydown AND Space keyup are preventDefault-ed without arming hold
+    for (const mods of [
+      { shiftKey: true },
+      { ctrlKey: true },
+      { metaKey: true },
+      { altKey: true },
+    ]) {
+      const kd = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true, ...mods })
+      holdBtn.dispatchEvent(kd)
+      expect(kd.defaultPrevented, `keydown ${JSON.stringify(mods)}`).toBe(true)
+      expect(holdBtn.classList.contains('holding')).toBe(false)
+    }
+    const ku = new KeyboardEvent('keyup', { key: ' ', bubbles: true, cancelable: true })
+    holdBtn.dispatchEvent(ku)
+    expect(ku.defaultPrevented).toBe(true)
+
+    // 3. Stray Space keyup during active pointer hold does NOT cancel the pointer hold
+    fireEvent.pointerDown(holdBtn, { button: 0, isPrimary: true, pointerId: 2 })
+    expect(holdBtn.classList.contains('holding')).toBe(true)
+    await act(async () => { await vi.advanceTimersByTimeAsync(400) })
+    const strayKu = new KeyboardEvent('keyup', { key: ' ', bubbles: true, cancelable: true })
+    act(() => { holdBtn.dispatchEvent(strayKu) })
+    expect(strayKu.defaultPrevented).toBe(true)
+    expect(holdBtn.classList.contains('holding')).toBe(true)
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    expect(postCount).toBe(1)
+  })
+
+  it.each([
+    ['empty Error', new Error('')],
+    ['ZWSP Error', new Error('\u200b')],
+  ])('P2-1: blank/invisible fetch rejection (%s) on GET and POST falls back to visible ratified sentence', async (_label, err) => {
+    // 1. GET rejection
+    vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(err)
+    const getView = render(<main className="console"><Quarantine seat={SEAT_A} /></main>)
+    await waitFor(() => expect(getView.container.querySelector('.escrefused')).toBeTruthy())
+    expect(getView.container.querySelector('.escrefused')!.textContent).toContain('the read answered with no record')
+    expect(getView.container.querySelector('.esccalm')).toBeNull()
+    getView.unmount()
+
+    // 2. POST rejection
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+      if (init?.method === 'POST') return Promise.reject(err)
+      return Promise.resolve(json({ quarantined: [row()] }))
+    })
+    const { container } = render(<main className="console"><Quarantine seat={SEAT_A} /></main>)
+    await waitFor(() => expect(container.querySelector(`#put-${QID_1}`)).toBeTruthy())
+    fireEvent.change(container.querySelector(`#put-${QID_1}`)!, {
+      target: { value: 'Checking blank rejection fallback.' },
+    })
+    fireEvent.click(container.querySelector(`#readmit-${QID_1}`)!)
+    fireEvent.click(within(container.querySelector('.confirmstep') as HTMLElement).getByRole('button', {
+      name: /Confirm: put it back/,
+    }))
+    await waitFor(() => expect(container.querySelector('.escact .refused')).toBeTruthy())
+    expect(container.querySelector('.escact .refused')!.textContent).toContain('the read answered with no record')
+  })
+
+  it('P2-2: direct seatA -> seatB prop switch clears stale data, refused, and queued and re-reads even when done is unchanged', async () => {
+    let getCall = 0
+    const seatBGet = deferred<Response>()
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+      if (init?.method === 'POST') {
+        return Promise.resolve(json({ disposition: 'overflowed', overflow_id: 'ovf-a' }))
+      }
+      getCall += 1
+      if (getCall === 1) return Promise.resolve(json({ quarantined: [row({ quarantine_id: QID_1 })] }))
+      if (getCall === 2) return Promise.resolve(json({ detail: 'seat A read failed' }, 500))
+      return seatBGet.promise
+    })
+
+    const view = render(<main className="console"><Quarantine seat={SEAT_A} /></main>)
+    await waitFor(() => expect(view.container.querySelector(`#put-${QID_1}`)).toBeTruthy())
+
+    // Trigger overflowed + failed re-read on SEAT_A so BOTH .qqueued and .escrefused stand
+    fireEvent.change(view.container.querySelector(`#put-${QID_1}`)!, {
+      target: { value: 'Triggering overflowed notice on SEAT_A.' },
+    })
+    fireEvent.click(view.container.querySelector(`#readmit-${QID_1}`)!)
+    fireEvent.click(within(view.container.querySelector('.confirmstep') as HTMLElement).getByRole('button', {
+      name: /Confirm: put it back/,
+    }))
+    await waitFor(() => expect(view.container.querySelectorAll('.escrefused')).toHaveLength(2))
+    expect(view.container.querySelector('.qqueued')).toBeTruthy()
+    expect(getCall).toBe(2)
+
+    // Direct prop switch SEAT_A -> SEAT_B (done unchanged!) clears refused + queued and fires fresh GET #3
+    view.rerender(<main className="console"><Quarantine seat={SEAT_B} /></main>)
+    expect(getCall).toBe(3)
+    expect(view.container.querySelector('.escrefused')).toBeNull()
+    expect(view.container.querySelector('.qqueued')).toBeNull()
+    expect(view.container.querySelector('.esccard')).toBeNull()
+
+    await act(async () => {
+      seatBGet.resolve(json({ quarantined: [row({ quarantine_id: QID_2, reason: 'seat B fresh row' })] }))
+    })
+    await waitFor(() => expect(view.container.querySelector(`#put-${QID_2}`)).toBeTruthy())
+    expect(view.container.textContent).toContain('seat B fresh row')
+    expect(view.container.querySelector('.qqueued')).toBeNull()
+    expect(view.container.querySelector('.escrefused')).toBeNull()
+  })
+
+  it('R2-F2: navigating away and back inside SeatMemoryScope preserves .qqueued across a 500 follow-up re-read (both unmounted-settlement and mounted-settlement timings)', async () => {
+    // Timing A: POST settles disposition=overflowed while unmounted, Mount #2 GET returns 500
+    {
+      const postA = deferred<Response>()
+      let getCall = 0
+      vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+        if (init?.method === 'POST') return postA.promise
+        getCall += 1
+        if (getCall === 1) return Promise.resolve(json({ quarantined: [row()] }))
+        return Promise.resolve(json({ detail: 'mount 2 transient 500' }, 500))
+      })
+
+      const view = render(
+        <SeatMemoryScope>
+          <SeatHost seat={SEAT_A}><Quarantine seat={SEAT_A} /></SeatHost>
+        </SeatMemoryScope>,
+      )
+      await waitFor(() => expect(view.container.querySelector(`#put-${QID_1}`)).toBeTruthy())
+      fireEvent.change(view.container.querySelector(`#put-${QID_1}`)!, {
+        target: { value: 'Timing A overflowed across unmount.' },
+      })
+      fireEvent.click(view.container.querySelector(`#readmit-${QID_1}`)!)
+      fireEvent.click(within(view.container.querySelector('.confirmstep') as HTMLElement).getByRole('button', {
+        name: /Confirm: put it back/,
+      }))
+
+      // Navigate away (/emergency-help -> Quarantine unmounts while SeatMemoryScope stays mounted)
+      view.rerender(
+        <SeatMemoryScope>
+          <SeatHost seat={SEAT_A}><div data-testid="away" /></SeatHost>
+        </SeatMemoryScope>,
+      )
+      await act(async () => {
+        postA.resolve(json({ disposition: 'overflowed', overflow_id: 'ovf-a' }))
+      })
+
+      // Navigate back -> Mount #2 GET returns 500, .qqueued MUST still stand beside .escrefused!
+      view.rerender(
+        <SeatMemoryScope>
+          <SeatHost seat={SEAT_A}><Quarantine seat={SEAT_A} /></SeatHost>
+        </SeatMemoryScope>,
+      )
+      await waitFor(() => expect(view.container.querySelectorAll('.escrefused')).toHaveLength(2))
+      expect(view.container.querySelector('.qqueued')?.textContent).toContain('it went back into the queue, not onto the desk')
+      expect(view.container.textContent).toContain('mount 2 transient 500')
+      expect(view.container.querySelector('.esccard')).toBeNull()
+      expect(view.container.querySelector('.esccalm')).toBeNull()
+      view.unmount()
+      vi.restoreAllMocks()
+    }
+
+    // Timing B: Mount #2 remounts while POST is still pending (GET #2 succeeds with row),
+    // then Mount #1 POST settles disposition=overflowed, and Mount #2's follow-up GET #3 fails 500
+    {
+      const postB = deferred<Response>()
+      let getCall = 0
+      vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+        if (init?.method === 'POST') return postB.promise
+        getCall += 1
+        if (getCall <= 2) return Promise.resolve(json({ quarantined: [row()] }))
+        return Promise.resolve(json({ detail: 'follow-up 500 on mount 2' }, 500))
+      })
+
+      const view = render(
+        <SeatMemoryScope>
+          <SeatHost seat={SEAT_A}><Quarantine seat={SEAT_A} /></SeatHost>
+        </SeatMemoryScope>,
+      )
+      await waitFor(() => expect(view.container.querySelector(`#put-${QID_1}`)).toBeTruthy())
+      fireEvent.change(view.container.querySelector(`#put-${QID_1}`)!, {
+        target: { value: 'Timing B overflowed after remount.' },
+      })
+      fireEvent.click(view.container.querySelector(`#readmit-${QID_1}`)!)
+      fireEvent.click(within(view.container.querySelector('.confirmstep') as HTMLElement).getByRole('button', {
+        name: /Confirm: put it back/,
+      }))
+
+      // Unmount and remount while POST is still in flight
+      view.rerender(
+        <SeatMemoryScope>
+          <SeatHost seat={SEAT_A}><div data-testid="away" /></SeatHost>
+        </SeatMemoryScope>,
+      )
+      view.rerender(
+        <SeatMemoryScope>
+          <SeatHost seat={SEAT_A}><Quarantine seat={SEAT_A} /></SeatHost>
+        </SeatMemoryScope>,
+      )
+      await waitFor(() => expect((view.container.querySelector(`#put-${QID_1}`) as HTMLInputElement | null)?.disabled).toBe(true))
+
+      await act(async () => {
+        postB.resolve(json({ disposition: 'overflowed', overflow_id: 'ovf-b' }))
+      })
+      await waitFor(() => expect(view.container.querySelectorAll('.escrefused')).toHaveLength(2))
+      expect(view.container.querySelector('.qqueued')?.textContent).toContain('it went back into the queue, not onto the desk')
+      expect(view.container.textContent).toContain('follow-up 500 on mount 2')
+      expect(view.container.querySelector('.esccard')).toBeNull()
+      expect(view.container.querySelector('.esccalm')).toBeNull()
+    }
   })
 })
