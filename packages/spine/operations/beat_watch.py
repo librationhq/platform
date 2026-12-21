@@ -458,6 +458,18 @@ def _defer_sigint():
         finally:
             _replay_deferred(rest)
 
+    def _flush_deferred():
+        if not deferred:
+            return
+        seen = set()
+        unique_deferred = []
+        for signum, frame in deferred:
+            if signum not in seen:
+                seen.add(signum)
+                unique_deferred.append((signum, frame))
+        deferred.clear()
+        _replay_deferred(unique_deferred)
+
     try:
         if has_sigmask:
             signal.pthread_sigmask(signal.SIG_BLOCK, to_block)
@@ -465,20 +477,18 @@ def _defer_sigint():
             installed.append(sig)
             signal.signal(sig, _capture)
     except BaseException:
-        _cleanup()
+        try:
+            _cleanup()
+        finally:
+            _flush_deferred()
         raise
     try:
         yield
     finally:
-        _cleanup()
-        if deferred:
-            seen = set()
-            unique_deferred = []
-            for signum, frame in deferred:
-                if signum not in seen:
-                    seen.add(signum)
-                    unique_deferred.append((signum, frame))
-            _replay_deferred(unique_deferred)
+        try:
+            _cleanup()
+        finally:
+            _flush_deferred()
 
 
 class Journal:
