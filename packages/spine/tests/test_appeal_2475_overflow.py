@@ -219,6 +219,9 @@ class _FakeCursor:
         self._rows = []
         self.rowcount = 0
 
+        if ql.startswith("set transaction"):
+            return
+
         if ql == "select spine.current_tenant()":
             val = uuid.UUID(self.store.guc_tenant) if self.store.guc_tenant else None
             self._rows = [(val,)]
@@ -572,10 +575,19 @@ class _FakeCursor:
         return list(self._rows)
 
 
+class _FakeConnInfo:
+    def __init__(self):
+        from psycopg.pq import TransactionStatus
+        self.transaction_status = TransactionStatus.IDLE
+
+
 class _FakeConn:
     def __init__(self, store: _FakeStore):
         self.store = store
         self.autocommit = True
+        self.closed = False
+        self.broken = False
+        self.info = _FakeConnInfo()
 
     def cursor(self):
         return _FakeCursor(self)

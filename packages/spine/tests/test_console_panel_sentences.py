@@ -3304,6 +3304,22 @@ SHELL_DOCKET: set[str] = {
     "LIBRATION",
     "— non-production · every person and place is fictional · nothing "
     "here can reach a phone",
+    # issue #1180 (founder ruling 2026-12-01, "Refuse the lift, never the
+    # stop"): stale-lift refusals and post-stop confirm/replace review chrome,
+    # docketed honestly pending a founder wording sitting.
+    "{posture.situation_notice || 'The situation changed since your reason was "
+    "typed; sending is stopped. Confirm your reason or replace it.'}",
+    "Campus reason",
+    "{reviewing ? 'Confirming…' : 'Confirm reason'}",
+    "Replace reason",
+    "Replacement reason, in your words",
+    "{reviewing ? 'Replacing…' : 'Replace reason'}",
+    "Cancel",
+    "Sends are already open; nothing to lift.",
+    "This campus freeze is already lifted; nothing to lift.",
+    "Another freeze now stands; sending stays stopped. "
+    "${fresh.thrown_by}: ${fresh.reason}",
+    "Another freeze now stands; sending stays stopped.",
     # MACHINERY — expression opens the region splitter cannot strike.
     "{state === 'refused' && (",
     "{state === 'failed' && (",
@@ -3565,14 +3581,16 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
         # that `ConsoleShell.tsx`'s 31 are scanned rather than exempt, and
         # **116** since 0143's alarm rows added six shell strings (a DRAFT
         # key twice, its admission, a second DRAFT key and two expression opens;
-        # each docketed above).
+        # each docketed above), and **127** including #1180's 11 freeze-switch
+        # stale-lift & review strings (Quarantine 20 · CaseRoom 41 ·
+        # Escalations 18 · ConsoleShell 48).
         self.assertEqual(
-            116, found, f"the JSX-text scan found {found} human-readable "
-            "strings across the ruled surfaces — it reads 116, so the regex "
+            127, found, f"the JSX-text scan found {found} human-readable "
+            "strings across the ruled surfaces — it reads 127, so the regex "
             "has gone deaf or a panel has lost its words")
         self.assertEqual(
-            116, present_found, f"rendered presence count read {present_found} "
-            "(expected 116) — a rendered sentence cannot be replaced by a "
+            127, present_found, f"rendered presence count read {present_found} "
+            "(expected 127) — a rendered sentence cannot be replaced by a "
             "dead binding or unreturned JSX")
         # AND THE DOCKET IS A LIST OF THINGS THAT ARE REALLY THERE. An
         # entry that stops matching is a sentence that moved — the exemption

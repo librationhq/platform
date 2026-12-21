@@ -10,11 +10,12 @@ import unittest
 from unittest import mock
 
 from packages.spine import appeal, worker
+from packages.spine.api import app as api
 from packages.spine.api import console_api
 from packages.spine.api import session
 from packages.spine.tests.walk_attack_case import (
     walk_under, during, Breaks, _swap_words, _ack_page, _open_dispatch,
-    _lane_names_another_assignee, _beat, _resolve_operator,
+    _lane_names_another_assignee, _beat,
     _a_seat_of_another_campus_taken, _ack_not_written,
     _beat_hiding_a_dead_connection)
 
@@ -73,8 +74,8 @@ class EveryStepAnotherBreakThirdRun(Breaks, unittest.TestCase):
                       "you should have been covered, and a correction "
                       "follows")],
         }) + [
-            mock.patch.object(session, "_resolve_operator", during(
-                "R2", _a_seat_of_another_campus_taken, _resolve_operator)),
+            mock.patch.dict(api.app.dependency_overrides, {
+                session.require_operator: _a_seat_of_another_campus_taken}),
             mock.patch.object(console_api, "open_dispatch", during(
                 "1.4", _lane_names_another_assignee, _open_dispatch)),
             mock.patch.object(console_api, "acknowledge_page", during(
