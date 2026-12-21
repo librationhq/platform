@@ -144,6 +144,16 @@ class _ParityCursor:
                 self.rowcount = 1
         elif q.startswith("INSERT INTO spine.event_staging"):
             self.rowcount = 1
+        elif q == "SHOW transaction_isolation":
+            self._rows = [("read committed",)]
+        elif q == "LOCK TABLE spine.operator_roles IN SHARE MODE":
+            pass
+        elif q.startswith("SELECT o.active FROM spine.operators o"):
+            self._rows = [(True,)]
+        elif "shield_officer" in q and "FROM spine.operator_roles" in q:
+            self._rows = [(False,)]
+        elif q.startswith("SELECT r.zone FROM spine.operator_roles r"):
+            self._rows = [(None,)]
         else:
             raise AssertionError(f"unexpected SQL in parity cursor: {q}")
 

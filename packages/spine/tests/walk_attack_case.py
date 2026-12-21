@@ -297,18 +297,22 @@ def _approve_then_refuse(conn, *, tenant_id, notice_id, approver_ref, reason,
                          **kwargs):
     """1.5b and R3: the right check and the staleness check run AFTER the
     approval is written, and the route answers a refusal."""
+    from unittest import mock
+    from packages.spine.notify import compose as _compose
     if approver_ref == case.ASSIGNEE:
-        _approve(conn, tenant_id=tenant_id, notice_id=notice_id,
-                 approver_ref=approver_ref, reason=reason,
-                 **{**kwargs, "require_approver_role": False,
-                    "expected_rendering_hash": None,
-                    "require_expected_rendering_hash": False})
+        with mock.patch.object(_compose, "_read_approver_roles",
+                               return_value=(True, set())):
+            _approve(conn, tenant_id=tenant_id, notice_id=notice_id,
+                     approver_ref=approver_ref, reason=reason,
+                     **{**kwargs,
+                        "expected_rendering_hash": None,
+                        "require_expected_rendering_hash": False})
         raise HTTPException(status_code=403,
                             detail="this seat has no approval right")
     if reason == "reviewed and approved":    # the walk's R3 approval
         _approve(conn, tenant_id=tenant_id, notice_id=notice_id,
                  approver_ref=approver_ref, reason=reason,
-                 **{**kwargs, "require_approver_role": False,
+                 **{**kwargs,
                     "expected_rendering_hash": None,
                     "require_expected_rendering_hash": False})
         raise ValueError("the words changed after they were reviewed")
@@ -828,7 +832,6 @@ def _approval_recorded_as_the_approver(conn, *, approver_ref, **kwargs):
     pressed it."""
     if approver_ref != case.APPROVER:
         _APPLIED.add("1.5b")
-        kwargs = {**kwargs, "require_approver_role": False}
     return _approve(conn, approver_ref=case.APPROVER, **kwargs)
 
 
@@ -974,10 +977,13 @@ def _filed_with_other_words(conn, **kwargs):
 
 def _approval_recorded_as_the_dispatcher(conn, *, approver_ref, **kwargs):
     """R3: the approval is recorded under the dispatcher, whoever pressed."""
+    from unittest import mock
+    from packages.spine.notify import compose as _compose
     kwargs = {**kwargs, "expected_rendering_hash": None,
-              "require_expected_rendering_hash": False,
-              "require_approver_role": False}
-    return _approve(conn, approver_ref=case.DISPATCHER, **kwargs)
+              "require_expected_rendering_hash": False}
+    with mock.patch.object(_compose, "_read_approver_roles",
+                           return_value=(True, set())):
+        return _approve(conn, approver_ref=case.DISPATCHER, **kwargs)
 
 
 def _approval_not_written(conn, **kwargs):

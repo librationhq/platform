@@ -47,6 +47,7 @@ from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.provider import SendAmbiguous, SendRefused  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests._approver_seed import seed_approver_cur  # noqa: E402
 from packages.spine.tests.delivery_receipt_model import (  # noqa: E402
     ACCEPT, CHANNELS, EVENTS, HISTORY, NAMED_CONDITIONS, READ, STATES,
     expected, store_move, upward)
@@ -180,6 +181,7 @@ class DeliveryReceiptMatrix(unittest.TestCase):
         cls.addClassCleanup(cls.conn.close)
         with cls.conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+            seed_approver_cur(cur, T1, "fictional-reviewer")
             cur.execute("SELECT release_id FROM spine.ontology_types "
                         "WHERE kind='edge' LIMIT 1")
             cls.ontology = cur.fetchone()[0]
@@ -210,6 +212,7 @@ class DeliveryReceiptMatrix(unittest.TestCase):
                     (tid, f"receipt-{tag}", f"Receipt Campus {tag}"))
                 cur.execute("SELECT set_config('app.tenant_id',%s,false)",
                             (tid,))
+                seed_approver_cur(cur, tid, "fictional-reviewer")
                 cur.execute(
                     "INSERT INTO spine.graph_releases "
                     "(tenant_id,release_id,ontology_release,compiled_from) "
@@ -218,6 +221,7 @@ class DeliveryReceiptMatrix(unittest.TestCase):
                      '{"source":"synthetic fixture","ingestion_run":"receipt"}'))
                 cur.execute("SELECT set_config('app.tenant_id',%s,false)",
                             (T1,))
+                seed_approver_cur(cur, T1, "fictional-reviewer")
             type(self)._extra_tenants[tag] = tid
         return tid
 

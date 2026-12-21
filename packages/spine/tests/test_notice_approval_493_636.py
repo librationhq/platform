@@ -67,13 +67,14 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 from fastapi import HTTPException  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
+from psycopg import pq  # noqa: E402
 
 from packages.spine import roles as roles_mod  # noqa: E402
 from packages.spine.api import app as app_mod  # noqa: E402
 from packages.spine.api import console_api  # noqa: E402
 from packages.spine.api.session import WitnessedOperator, require_operator  # noqa: E402
 from packages.spine.console.notice_read import CardNotice, read_notices  # noqa: E402
-from packages.spine.notify import compose  # noqa: E402
+from packages.spine.notify import compose, confession, lifecycle  # noqa: E402
 
 _T1 = "00000000-0000-4000-8000-000000000001"
 _CARD = "11111111-2222-4333-8444-555555550493"
@@ -159,6 +160,7 @@ def _default_state(**overrides) -> dict:
         "inserted_approvals": [],
         "staged_events": [],
         "sql_log": [],
+        "isolation": "read committed",
         "on_lock_notice_parent": None,
         "on_lock_operators": None,
     }
@@ -239,7 +241,7 @@ class _FakeCursor:
         elif q == "SET TRANSACTION READ ONLY":
             pass
         elif q == "SHOW transaction_isolation":
-            self._rows = [("read committed",)]
+            self._rows = [(s.get("isolation", "read committed"),)]
         elif q == "LOCK TABLE spine.operator_roles IN SHARE MODE":
             pass
         elif "FROM (SELECT r.handle FROM spine.operator_roles r" in q and "shield_officer" in q:
@@ -401,9 +403,22 @@ class _FakeCursor:
                 s["approval_id"] = params[0]
                 self.rowcount = 1
                 self._rows = [(s["notice_id"],)]
+        elif q.startswith("UPDATE spine.notices SET state = %s WHERE tenant_id = %s AND notice_id = %s AND state = ANY(%s)"):
+            to_state, _tid, nid, from_states = params[0], params[1], params[2], params[3]
+            if s["notice_exists"] and nid == s["notice_id"] and s["state"] in from_states:
+                s["state"] = to_state
+                self.rowcount = 1
+                self._rows = [(s["notice_id"], s["card_id"], s["approval_id"], None)]
+        elif q.startswith("SELECT state, expiry FROM spine.notices WHERE tenant_id = %s AND notice_id = %s"):
+            if s["notice_exists"] and params[1] == s["notice_id"]:
+                self._rows = [(s["state"], None)]
+        elif q.startswith("SELECT count(*) FROM spine.delivery_projections WHERE tenant_id = %s AND notice_id = %s"):
+            self._rows = [(0,)]
         elif q.startswith("INSERT INTO spine.event_staging"):
             s["staged_events"].append(params)
             self.rowcount = 1
+        elif q.startswith("SELECT 1 FROM spine.events WHERE tenant_id = %s AND event_id = %s AND card_id = %s AND literal = 'correction.issued'"):
+            self._rows = [(1,)]
         else:
             raise AssertionError(f"unexpected SQL in fake cursor: {q}")
 
@@ -418,14 +433,23 @@ class _FakeConn:
     def __init__(self, state: dict):
         self.state = state
         self.closed = False
+        self.broken = False
         self.autocommit = True
+        self.info = SimpleNamespace(transaction_status=pq.TransactionStatus.IDLE)
 
     def cursor(self):
-        return _FakeCursor(self.state)
+        cur = _FakeCursor(self.state)
+        cur.connection = self
+        return cur
 
     @contextlib.contextmanager
     def transaction(self):
-        yield
+        prev = self.info.transaction_status
+        self.info.transaction_status = pq.TransactionStatus.INTRANS
+        try:
+            yield
+        finally:
+            self.info.transaction_status = prev
 
     def __enter__(self):
         return self
@@ -898,7 +922,6 @@ class NoticeApproval493And636Test(unittest.TestCase):
                 notice_id=_NOTICE,
                 approver_ref="ops-lead",
                 reason="direct zoned approval across concurrent reassessment",
-                require_approver_role=True,
                 require_expected_rendering_hash=False,
             )
         self.assertEqual(aid, _APPR_NEW)
@@ -943,6 +966,270 @@ class NoticeApproval493And636Test(unittest.TestCase):
                      "rendering_hash": digest},
         )
         self.assertEqual(r_wide.status_code, 200, r_wide.text)
+
+    # ── Round 2 cures: Findings 1, 2, 3, 4 (red-first) ───────────────────
+
+    def _post_reject(
+        self,
+        state: dict,
+        *,
+        handle: str = "dean-rivera",
+        notice_id: str = _NOTICE,
+        payload: dict | None = None,
+    ):
+        operator = _witnessed(handle)
+
+        def _fake_conn():
+            return _FakeConn(state)
+
+        with (
+            mock.patch.dict(os.environ, {"SPINE_TENANT_ID": _T1}),
+            mock.patch.object(console_api, "_conn", side_effect=_fake_conn),
+            mock.patch.object(console_api, "_shield_conn", side_effect=_fake_conn),
+            mock.patch.object(lifecycle, "complete_protect", return_value=False),
+            mock.patch.dict(
+                app_mod.app.dependency_overrides,
+                {require_operator: lambda: operator},
+            ),
+        ):
+            with TestClient(app_mod.app) as client:
+                return client.post(
+                    f"/api/console/notices/{notice_id}/reject",
+                    json=payload if payload is not None else {"reason": "declined by approver"},
+                )
+
+    def _get_notices_http(self, state: dict, *, handle: str = "dean-rivera"):
+        operator = _witnessed(handle)
+        render = lambda _c, *, tenant_id, notice_id: _render_from_state(state)
+
+        def _fake_conn():
+            return _FakeConn(state)
+
+        with (
+            mock.patch.dict(os.environ, {"SPINE_TENANT_ID": _T1}),
+            mock.patch.object(console_api, "_conn", side_effect=_fake_conn),
+            mock.patch.object(console_api, "_shield_conn", side_effect=_fake_conn),
+            mock.patch("packages.spine.notify.compose.render_body", side_effect=render),
+            mock.patch("packages.spine.console.notice_read.render_body", side_effect=render),
+            mock.patch.dict(
+                app_mod.app.dependency_overrides,
+                {require_operator: lambda: operator},
+            ),
+        ):
+            with TestClient(app_mod.app) as client:
+                return client.get(f"/api/console/cards/{_CARD}/notices")
+
+    def test_f1_reject_route_and_store_enforce_636_and_canonical_lock_order(self):
+        # 1. Non-approver seat refused 403 even on absent notice (no 404 oracle).
+        state_absent = _default_state()
+        r_probe = self._post_reject(
+            state_absent, handle="r-okafor", notice_id=_ABSENT,
+        )
+        self.assertEqual(r_probe.status_code, 403, r_probe.text)
+        self.assertFalse(
+            any("FROM spine.notices" in q for q in state_absent["sql_log"]),
+            f"non-approver reached spine.notices on /reject: {state_absent['sql_log']}",
+        )
+
+        # 2. Shield seat refused 403 with shield_seat code even with approver grant.
+        state_shield = _default_state()
+        state_shield["operator_roles"].append(("shield-officer", "approver", None))
+        r_shield = self._post_reject(state_shield, handle="shield-officer")
+        self.assertEqual(r_shield.status_code, 403, r_shield.text)
+        self.assertEqual(r_shield.json()["detail"]["code"], "shield_seat")
+        self.assertEqual(state_shield["state"], "draft")
+
+        # 3. Zoned approver outside zone refused 403; covered zone allowed 200.
+        state_out = _default_state()
+        state_out["snapshots"][0]["seeds"] = ["asset-opener-elm-e"]
+        r_out = self._post_reject(state_out, handle="ops-lead")
+        self.assertEqual(r_out.status_code, 403, r_out.text)
+        self.assertEqual(state_out["state"], "draft")
+        self.assertEqual(state_out["staged_events"], [])
+
+        state_in = _default_state()
+        r_in = self._post_reject(state_in, handle="ops-lead")
+        self.assertEqual(r_in.status_code, 200, r_in.text)
+        self.assertEqual(state_in["state"], "rejected")
+        log = state_in["sql_log"]
+        i_op = next(i for i, q in enumerate(log) if "FROM spine.operators o" in q and "FOR SHARE" in q)
+        i_roles = next(i for i, q in enumerate(log) if q == "LOCK TABLE spine.operator_roles IN SHARE MODE")
+        i_cards = next(i for i, q in enumerate(log) if "FROM spine.cards" in q and "FOR NO KEY UPDATE" in q)
+        i_notices = next(i for i, q in enumerate(log) if "FROM spine.notices" in q and "FOR NO KEY UPDATE" in q)
+        self.assertLess(i_op, i_roles)
+        self.assertLess(i_roles, i_cards)
+        self.assertLess(i_cards, i_notices)
+
+        # 4. Direct store reject_notice refuses non-approver and writes nothing;
+        #    withdraw_notice stays allowed for non-approver seats.
+        state_direct = _default_state()
+        with self.assertRaises(compose.ApproverAuthorityError):
+            lifecycle.reject_notice(
+                _FakeConn(state_direct),
+                tenant_id=_T1,
+                notice_id=_NOTICE,
+                actor_ref="r-okafor",
+                reason="direct non-approver reject",
+            )
+        self.assertEqual(state_direct["state"], "draft")
+        with mock.patch.object(lifecycle, "complete_protect", return_value=False):
+            withdrawn = lifecycle.withdraw_notice(
+                _FakeConn(state_direct),
+                tenant_id=_T1,
+                notice_id=_NOTICE,
+                actor_ref="r-okafor",
+                reason="drafter withdraws own draft",
+            )
+        self.assertEqual(withdrawn["state"], "withdrawn")
+
+    def test_f2_record_approval_enforces_636_unconditionally_with_no_bypass_flag(self):
+        sig = inspect.signature(compose.record_approval)
+        self.assertNotIn("require_approver_role", sig.parameters)
+
+        state = _default_state()
+        render = lambda _c, *, tenant_id, notice_id: _render_from_state(state)
+        with (
+            mock.patch("packages.spine.notify.compose.render_body", side_effect=render),
+            self.assertRaises(compose.ApproverAuthorityError),
+        ):
+            compose.record_approval(
+                _FakeConn(state),
+                tenant_id=_T1,
+                notice_id=_NOTICE,
+                approver_ref="r-okafor",
+                reason="direct store bypass attempt",
+            )
+        self.assertEqual(state["inserted_approvals"], [])
+        self.assertEqual(state["state"], "draft")
+
+    def test_f2_confession_locks_approver_before_card_and_route_maps_403(self):
+        # 1. Direct compose_and_approve_confession enforces approver authority
+        #    BEFORE touching spine.cards.
+        state = _default_state()
+        with self.assertRaises(compose.ApproverAuthorityError):
+            confession.compose_and_approve_confession(
+                _FakeConn(state),
+                tenant_id=_T1,
+                card_id=_CARD,
+                confession_snapshot_id=_SNAP_1,
+                approver_ref="r-okafor",
+                reason="harm correction",
+                authorizer={"operator_id": _ABSENT, "handle": "ops-lead"},
+                expiry=datetime(2099, 1, 1, tzinfo=timezone.utc),
+            )
+        self.assertFalse(
+            any("FROM spine.cards" in q for q in state["sql_log"]),
+            f"confession locked spine.cards before checking approver: {state['sql_log']}",
+        )
+
+        # 2. HTTP /cards/{id}/confessions maps ApproverAuthorityError and
+        #    ShieldSeatRefused to HTTP 403 (never 409 or 500).
+        for exc, expect_code in (
+            (compose.ApproverAuthorityError(compose.APPROVER_AUTHORITY_MESSAGE), None),
+            (roles_mod.ShieldSeatRefused(), "shield_seat"),
+        ):
+            with self.subTest(exc=type(exc).__name__):
+                st = _default_state()
+                operator = _witnessed("ops-lead")
+                with (
+                    mock.patch.dict(os.environ, {"SPINE_TENANT_ID": _T1}),
+                    mock.patch.object(console_api, "_conn", side_effect=lambda: _FakeConn(st)),
+                    mock.patch.object(console_api, "_shield_conn", side_effect=lambda: _FakeConn(st)),
+                    mock.patch.object(console_api, "authorize_confession_send_record", side_effect=exc),
+                    mock.patch.dict(
+                        app_mod.app.dependency_overrides,
+                        {require_operator: lambda: operator},
+                    ),
+                ):
+                    with TestClient(app_mod.app) as client:
+                        resp = client.post(
+                            f"/api/console/cards/{_CARD}/confessions",
+                            json={
+                                "correction_event_id": _NOTICE,
+                                "expiry": "2099-01-01T00:00:00Z",
+                            },
+                        )
+                self.assertEqual(resp.status_code, 403, resp.text)
+                if expect_code is not None:
+                    self.assertEqual(resp.json()["detail"]["code"], expect_code)
+
+    def test_f3_locked_approver_enforcement_refuses_non_read_committed_isolation(self):
+        for iso in ("repeatable read", "serializable"):
+            with self.subTest(iso=iso):
+                state = _default_state(isolation=iso)
+                render = lambda _c, *, tenant_id, notice_id: _render_from_state(state)
+                with (
+                    mock.patch("packages.spine.notify.compose.render_body", side_effect=render),
+                    self.assertRaisesRegex(ValueError, "READ COMMITTED"),
+                ):
+                    compose.record_approval(
+                        _FakeConn(state),
+                        tenant_id=_T1,
+                        notice_id=_NOTICE,
+                        approver_ref="dean-rivera",
+                        reason="stale snapshot isolation",
+                    )
+                self.assertEqual(state["inserted_approvals"], [])
+                self.assertFalse(
+                    any("FOR SHARE" in q for q in state["sql_log"]),
+                    f"locked operators under {iso}: {state['sql_log']}",
+                )
+
+                state_rej = _default_state(isolation=iso)
+                with self.assertRaisesRegex(ValueError, "READ COMMITTED"):
+                    lifecycle.reject_notice(
+                        _FakeConn(state_rej),
+                        tenant_id=_T1,
+                        notice_id=_NOTICE,
+                        actor_ref="dean-rivera",
+                        reason="stale snapshot reject",
+                    )
+                self.assertEqual(state_rej["state"], "draft")
+                self.assertFalse(
+                    any("FOR SHARE" in q for q in state_rej["sql_log"]),
+                    f"reject locked operators under {iso}: {state_rej['sql_log']}",
+                )
+
+    def test_f4_read_notices_and_http_route_align_approvability_with_seat_authority(self):
+        # 1. Non-approver seat on GET /cards/{id}/notices gets words, but
+        #    approvable=False, unapprovable_reason='no_approval_authority',
+        #    rendering_hash=None, and approvable_detail=APPROVER_AUTHORITY_MESSAGE.
+        state_non = _default_state()
+        r_non = self._get_notices_http(state_non, handle="r-okafor")
+        self.assertEqual(r_non.status_code, 200, r_non.text)
+        n_non = r_non.json()["notices"][0]
+        self.assertIsNotNone(n_non["words"]["body"])
+        self.assertFalse(n_non["approvable"])
+        self.assertEqual(n_non["unapprovable_reason"], "no_approval_authority")
+        self.assertIsNone(n_non["rendering_hash"])
+        self.assertEqual(n_non["approvable_detail"], compose.APPROVER_AUTHORITY_MESSAGE)
+
+        # 2. Out-of-zone approver gets no_approval_authority; covered-zone
+        #    approver gets approvable=True + rendering_hash + approvable_detail=None.
+        state_out = _default_state()
+        state_out["snapshots"][0]["seeds"] = ["asset-opener-elm-e"]
+        r_out = self._get_notices_http(state_out, handle="ops-lead")
+        self.assertEqual(r_out.status_code, 200, r_out.text)
+        n_out = r_out.json()["notices"][0]
+        self.assertFalse(n_out["approvable"])
+        self.assertEqual(n_out["unapprovable_reason"], "no_approval_authority")
+        self.assertIsNone(n_out["rendering_hash"])
+        self.assertEqual(n_out["approvable_detail"], compose.APPROVER_AUTHORITY_MESSAGE)
+
+        state_in = _default_state()
+        r_in = self._get_notices_http(state_in, handle="ops-lead")
+        self.assertEqual(r_in.status_code, 200, r_in.text)
+        n_in = r_in.json()["notices"][0]
+        self.assertTrue(n_in["approvable"])
+        self.assertIsNone(n_in["unapprovable_reason"])
+        self.assertIsNotNone(n_in["rendering_hash"])
+        self.assertIsNone(n_in["approvable_detail"])
+
+        # 3. Direct read_notices(..., operator_ref=None) stays backward-compatible.
+        direct = self._call_read(_default_state())
+        self.assertTrue(direct.approvable)
+        self.assertIsNotNone(direct.rendering_hash)
+        self.assertIsNone(direct.approvable_detail)
 
 
 if __name__ == "__main__":

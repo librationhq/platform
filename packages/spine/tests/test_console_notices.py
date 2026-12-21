@@ -48,6 +48,7 @@ from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.send import NO_SIGNED_WORDS  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests._approver_seed import seed_approver_cur  # noqa: E402
 
 TENANT = "00000000-0000-4000-8000-0000000000e2"
 CROSS = "00000000-0000-4000-8000-0000000000e3"
@@ -84,6 +85,12 @@ class ConsoleNoticesTest(unittest.TestCase):
                 "ON CONFLICT DO NOTHING", (RELEASE,))
             for t in (TENANT, CROSS):
                 cur.execute("SELECT set_config('app.tenant_id',%s,false)", (t,))
+                cur.execute(
+                    "INSERT INTO spine.operators (tenant_id, handle, "
+                    "display_name, password_hash) VALUES (%s,%s,'Dean Okonkwo',"
+                    "crypt('fictional-notices-password',gen_salt('bf'))) "
+                    "ON CONFLICT DO NOTHING", (t, APPROVER))
+                seed_approver_cur(cur, t, APPROVER)
                 cur.execute(
                     "INSERT INTO spine.graph_releases (tenant_id, release_id, "
                     "ontology_release, compiled_from) VALUES (%s,%s,%s,%s) "

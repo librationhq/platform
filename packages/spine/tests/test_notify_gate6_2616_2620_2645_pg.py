@@ -51,6 +51,7 @@ from packages.spine.notify.serious_event import (  # noqa: E402
     order_pending_outbox_items,
 )
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests._approver_seed import seed_approver_cur  # noqa: E402
 
 T1 = db_util.TENANT
 RELEASE_T1 = "gate6-core-graph-t1/v1"
@@ -174,6 +175,7 @@ class Gate6NotifyCorePGTest(unittest.TestCase):
                 (tid, f"gate6-core-{tag}", f"Gate6 Core Campus {tag}"),
             )
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
+            seed_approver_cur(cur, tid, APPROVER)
             cur.execute(
                 "INSERT INTO spine.graph_releases (tenant_id, release_id, "
                 "ontology_release, compiled_from) VALUES "

@@ -98,6 +98,7 @@ import uuid
 
 from pydantic import BaseModel, ConfigDict
 
+from packages.spine import roles
 from packages.spine.notify.aggregate_cap import (
     _OUTBOX_NOTICE_UUID,
     _SNAPSHOT_UUID,
@@ -105,8 +106,12 @@ from packages.spine.notify.aggregate_cap import (
     is_two_human_approval,
 )
 from packages.spine.notify.compose import (
+    APPROVER_AUTHORITY_MESSAGE,
+    ApproverAuthorityError,
     NEWEST_SNAPSHOT,
     OFF_SPAN,
+    _approver_zones_cover_snapshot,
+    _read_approver_roles,
     artifact_hash,
     rendering_artifact,
 )
@@ -169,6 +174,7 @@ UnapprovableReason = Literal[
     "no_sealed_assessment",
     "no_recipients",
     "unwordable",
+    "no_approval_authority",
 ]
 
 
@@ -573,12 +579,16 @@ class CardNotice(BaseModel):
     #: Issue #2645: active Gate-6 rolling-window aggregate-cap hold read from
     #: `spine.outbox` (`None` when not held or cleared by two-human approval).
     aggregate_cap_hold: AggregateCapHold | None = None
-    #: Issue #493 (DD-033): hex SHA-256 digest of the canonical rendering
+    #: Issue #493 (DD-033): hex BLAKE2b-256 digest of the canonical rendering
     #: artifact (`compose.artifact_hash(compose.rendering_artifact(...))`)
     #: served on an approvable draft notice so `POST /notices/{id}/approve`
     #: proves the approver is signing the exact words and audience they were
     #: shown. `None` when the notice is not approvable.
     rendering_hash: str | None = None
+    #: Issue #636: server-composed plain refusal explanation when a witnessed
+    #: seat lacks approval authority for a draft / `pending_approval` notice
+    #: (`unapprovable_reason == "no_approval_authority"`). `None` otherwise.
+    approvable_detail: str | None = None
 
 
 class CardNotices(BaseModel):
@@ -715,7 +725,13 @@ def _words(conn, *, tenant_id: str, row: dict) -> NoticeWords:
                            refusal=str(e), instruction=row["instruction"])
 
 
-def read_notices(conn, *, tenant_id: str, card_id: str) -> CardNotices:
+def read_notices(
+    conn,
+    *,
+    tenant_id: str,
+    card_id: str,
+    operator_ref: str | None = None,
+) -> CardNotices:
     """One card's notices, each with its triad, its delivery ladder, and its
     confession linkage.
 
@@ -783,6 +799,35 @@ def read_notices(conn, *, tenant_id: str, card_id: str) -> CardNotices:
             snapshots[lineage] = (
                 None if snap is None else normalize_db_uuid(snap[0])
             )
+        seat_may_decide: dict[bool, bool] = {}
+        if operator_ref is not None:
+            try:
+                campus_wide, zoned_grants = _read_approver_roles(
+                    cur,
+                    tenant_id=tenant_id,
+                    approver_ref=operator_ref,
+                    lock=False,
+                )
+                has_approver = True
+            except (ApproverAuthorityError, roles.ShieldSeatRefused):
+                has_approver = False
+                campus_wide = False
+                zoned_grants = set()
+            for lineage, snap_id in snapshots.items():
+                if not has_approver:
+                    seat_may_decide[lineage] = False
+                elif campus_wide:
+                    seat_may_decide[lineage] = True
+                else:
+                    seat_may_decide[lineage] = (
+                        snap_id is not None
+                        and _approver_zones_cover_snapshot(
+                            cur,
+                            tenant_id=tenant_id,
+                            snapshot_id=snap_id,
+                            zones=zoned_grants,
+                        )
+                    )
 
     # #873: A NOTICE THE WIRE REFUSES IS NOT IN FLIGHT. Its queued rows are
     # asked of the wire's own check (`send.check_sendable`, the same function
@@ -858,8 +903,19 @@ def read_notices(conn, *, tenant_id: str, card_id: str) -> CardNotices:
             has_prior_approval=has_prior_approval,
         )
         rendering_hash: str | None = None
+        approvable_detail: str | None = None
         snap_id = snapshots[lineage]
-        if pre_approvable and snap_id is not None:
+        if (
+            r["state"] in _APPROVABLE_STATES
+            and operator_ref is not None
+            and not seat_may_decide[lineage]
+        ):
+            words = _words(conn, tenant_id=tenant_id, row=r)
+            approvable = False
+            unapprovable_reason = "no_approval_authority"
+            rendering_hash = None
+            approvable_detail = APPROVER_AUTHORITY_MESSAGE
+        elif pre_approvable and snap_id is not None:
             try:
                 art = rendering_artifact(
                     conn,
@@ -936,7 +992,8 @@ def read_notices(conn, *, tenant_id: str, card_id: str) -> CardNotices:
             approvable=approvable,
             unapprovable_reason=unapprovable_reason,
             aggregate_cap_hold=aggregate_cap_hold,
-            rendering_hash=rendering_hash))
+            rendering_hash=rendering_hash,
+            approvable_detail=approvable_detail))
 
     # THE CANONICAL FORM, not the caller's spelling — the same reason
     # `ledger.py` echoes the normalised id: the surface builds links from it.

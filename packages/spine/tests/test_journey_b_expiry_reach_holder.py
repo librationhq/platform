@@ -221,7 +221,7 @@ class JourneyBOfflineContractCheck(unittest.TestCase):
             "notice_id", "state", "owner_ref", "urgency", "harm_correction",
             "expiry", "approval", "recipient_count", "deliveries",
             "confession", "words", "approvable", "unapprovable_reason",
-            "aggregate_cap_hold", "rendering_hash",
+            "aggregate_cap_hold", "rendering_hash", "approvable_detail",
         } == set(CardNotice.model_fields))
         self.assertEqual(
             set(DeliveryRung.model_fields),

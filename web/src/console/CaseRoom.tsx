@@ -123,9 +123,13 @@ export type CardNotice = {
    *  `spine.outbox` (covering both `approved` pre-dispatch holds and
    *  quiet-hours `notice_active` thaw holds). Optional for legacy fixtures. */
   aggregate_cap_hold?: AggregateCapHold | null
-  /** Issue 493 (DD-033): hex SHA-256 digest of the canonical rendering
+  /** Issue 493 (DD-033): hex BLAKE2b-256 digest of the canonical rendering
    *  artifact served on an approvable draft and sent back on `/approve`. */
   rendering_hash?: string | null
+  /** Issue 636: server-composed refusal sentence when the signed-in seat lacks
+   *  approval authority for this notice (`unapprovable_reason ===
+   *  'no_approval_authority'`). */
+  approvable_detail?: string | null
 }
 export type CardNotices = { card_id: string; notices: CardNotice[] }
 
@@ -467,6 +471,7 @@ const APPROVABLE = ['draft', 'pending_approval']
  *  without arming Hold-to-Sign (`canArm` below). */
 function canOfferSign(n: CardNotice): boolean {
   if (!APPROVABLE.includes(n.state)) return false
+  if (n.unapprovable_reason === 'no_approval_authority') return false
   if (n.harm_correction) return false
   if (n.recipient_count !== null && n.recipient_count <= 0) return false
   if (n.approvable === false) {
@@ -474,6 +479,23 @@ function canOfferSign(n: CardNotice): boolean {
       || (n.unapprovable_reason === 'unwordable' && n.words.body === null)
   }
   return true
+}
+
+function canOfferRefuse(n: CardNotice): boolean {
+  return REFUSABLE.includes(n.state)
+    && n.unapprovable_reason !== 'no_approval_authority'
+}
+
+function authorityNotice(n: CardNotice): string | null {
+  if (
+    APPROVABLE.includes(n.state)
+    && n.unapprovable_reason === 'no_approval_authority'
+    && typeof n.approvable_detail === 'string'
+    && n.approvable_detail.length > 0
+  ) {
+    return n.approvable_detail
+  }
+  return null
 }
 
 /** **THE ACT PANEL — §5.6's `.fill` + hold, and §5.2's action-row LAW.**
@@ -551,7 +573,14 @@ function SignPanel(
         // audience since review), re-read the notice in place while keeping
         // the server's own refusal sentence visible.
         if (r.status === 409) onRefresh?.()
-        const detail = typeof body?.detail === 'string' ? body.detail : null
+        const detail = typeof body?.detail === 'string'
+          ? body.detail
+          : body?.detail !== null
+            && typeof body?.detail === 'object'
+            && !Array.isArray(body.detail)
+            && typeof (body.detail as { message?: unknown }).message === 'string'
+            ? (body.detail as { message: string }).message
+            : null
         // The server's own sentence, never narrowed (§7.3: mark + reason).
         // The FALLBACK only — reached when a response carries no string
         // `detail`: none at all, or a validation 422's LIST (the typeof line
@@ -856,7 +885,14 @@ function RefusePanel(
       res = r
       if (!r.ok) {
         const body = await r.json().catch(() => null)
-        const detail = typeof body?.detail === 'string' ? body.detail : null
+        const detail = typeof body?.detail === 'string'
+          ? body.detail
+          : body?.detail !== null
+            && typeof body?.detail === 'object'
+            && !Array.isArray(body.detail)
+            && typeof (body.detail as { message?: unknown }).message === 'string'
+            ? (body.detail as { message: string }).message
+            : null
         // The server's own sentence, never narrowed (§7.3: mark + reason) — a
         // 409 telling this operator that the notice was signed while they
         // typed is the most useful thing this surface can say.
@@ -1102,8 +1138,13 @@ export function CaseRoom(
               reloads through the same `reload`: the state the surface then
               shows is the RECORD's answer, read back from the wire, never a
               local patch claiming a refusal that may not have landed. */}
-          {REFUSABLE.includes(n.state) && (
+          {canOfferRefuse(n) && (
             <RefusePanel n={n} seat={seat} onRefused={reload} />
+          )}
+          {authorityNotice(n) && (
+            <p className="wmeta" role="status" aria-live="polite" tabIndex={0}>
+              {authorityNotice(n)}
+            </p>
           )}
         </article>
       ))}

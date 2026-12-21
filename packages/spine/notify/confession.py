@@ -90,7 +90,9 @@ from packages.spine.criteria.people import (
     union_declared_dependencies)
 from packages.spine.notify.aggregate_cap import _OUTBOX_NOTICE_UUID, _UUID_REGEX
 from packages.spine.notify.compose import (
-    URGENCY_FLOOR, _require_aware_utc_expiry, compose_notice, record_approval)
+    APPROVER_AUTHORITY_MESSAGE, ApproverAuthorityError, URGENCY_FLOOR,
+    _approver_zones_cover_snapshot, _require_approver_role_locked,
+    _require_aware_utc_expiry, compose_notice, record_approval)
 from packages.spine.notify.freeze import _refuse_under_freeze
 from packages.spine.notify.restore_reach import (_ENDING_MARKS,
                                                  _OBLIGATION_ENDED,
@@ -721,6 +723,21 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
                     correction_event_id, field="correction_event_id")
                 if correction_event_id is not None else None)
             _refuse_under_freeze(cur, tenant_id, composed=False)
+            # #636 + Ruling 140 canonical lock order: enforce active non-shield
+            # `approver` authority (`READ COMMITTED` -> `operators FOR SHARE` ->
+            # `operator_roles IN SHARE MODE`) strictly BEFORE locking
+            # `spine.cards` / `commit_action` / `compose_notice` so nested
+            # `record_approval` re-acquires already-held locks without deadlock.
+            campus_wide, zoned_grants = _require_approver_role_locked(
+                cur, tenant_id=tenant_id, approver_ref=approver_ref,
+            )
+            if not campus_wide and not _approver_zones_cover_snapshot(
+                cur,
+                tenant_id=tenant_id,
+                snapshot_id=canonical_snapshot_id,
+                zones=zoned_grants,
+            ):
+                raise ApproverAuthorityError(APPROVER_AUTHORITY_MESSAGE)
             # THE CARD LOCK, FIRST (U11f): this act moves the protect axis
             # below, and every mover of that axis holds this lock while it
             # reads (`complete_protect`'s law) — so an evaluation racing

@@ -63,6 +63,7 @@ from packages.spine.api.session import require_operator  # noqa: E402
 from packages.spine.notify.dispatch import EpochStale, current_epoch  # noqa: E402,E501
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests._approver_seed import seed_approver_cur  # noqa: E402
 from packages.spine.worker import _arm_approved  # noqa: E402
 
 T1 = db_util.TENANT
@@ -112,6 +113,7 @@ class RejectRoute(unittest.TestCase):
                 "'space-reject-1','space','Cadwell Commons','asserted_fact',"
                 "'{\"source_document\":\"plan.pdf\"}') ON CONFLICT DO NOTHING",
                 (T1, RELEASE, cls.ontology))
+            seed_approver_cur(cur, T1, OTHER_SEAT, zone="space-reject-1")
 
     @classmethod
     def tearDownClass(cls):

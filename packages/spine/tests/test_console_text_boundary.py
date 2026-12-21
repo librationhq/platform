@@ -49,6 +49,7 @@ from packages.spine.notify.correction import issue_correction  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests._approver_seed import seed_approver_cur  # noqa: E402
 
 T = db_util.TENANT
 LOGIN = "/api/console/session/login"
@@ -89,6 +90,7 @@ class TextBoundaryRoutes(unittest.TestCase):
                 "INSERT INTO spine.operators (tenant_id, handle, display_name,"
                 " password_hash) VALUES (%s, %s, 'U2g Door Seat', "
                 "crypt(%s, gen_salt('bf')))", (T, SEAT, PW))
+            seed_approver_cur(cur, T, SEAT)
 
     @classmethod
     def tearDownClass(cls):

@@ -42,6 +42,7 @@ from packages.spine.store.anchor import (  # noqa: E402
     checkpoint_card, local_tsa_signer)
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests._approver_seed import seed_approver_cur  # noqa: E402
 # THE OPENSSL CA CEREMONY, IMPORTED RATHER THAN RE-TYPED. `ConsoleShell.
 # test.tsx` records the house preference — "seven lines duplicated is a
 # smaller debt than a test file importing another test file" — and this is
@@ -111,6 +112,7 @@ def _seat(cur, tenant_id):
         "INSERT INTO spine.operators (tenant_id, handle, display_name, "
         "password_hash) VALUES (%s,%s,'Dean Okonkwo',crypt(%s,gen_salt('bf')))"
         " ON CONFLICT DO NOTHING", (tenant_id, APPROVER, PW))
+    seed_approver_cur(cur, tenant_id, APPROVER)
 
 
 class ConsoleLedgerTest(unittest.TestCase):

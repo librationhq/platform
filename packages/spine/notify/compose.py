@@ -232,7 +232,7 @@ APPROVER_AUTHORITY_MESSAGE = (
     "Nothing was written."
 )
 
-_CANONICAL_SHA256_HEX = re.compile(r"^[0-9a-f]{64}$")
+_CANONICAL_DIGEST_HEX = re.compile(r"^[0-9a-f]{64}$")
 
 
 class StaleReviewError(ValueError):
@@ -248,12 +248,12 @@ class ApproverAuthorityError(PermissionError):
 
 def _parse_expected_rendering_hash(expected: str | bytes | None) -> bytes:
     """Validate and decode a caller-supplied reviewed artifact digest into its
-    exact 32-byte SHA-256 form, or raise `StaleReviewError` (#493, DD-033)."""
+    exact 32-byte BLAKE2b-256 form, or raise `StaleReviewError` (#493, DD-033)."""
     if type(expected) is bytes:
         if len(expected) == 32:
             return expected
         raise StaleReviewError(STALE_REVIEW_MESSAGE)
-    if type(expected) is str and _CANONICAL_SHA256_HEX.fullmatch(expected):
+    if type(expected) is str and _CANONICAL_DIGEST_HEX.fullmatch(expected):
         return bytes.fromhex(expected)
     raise StaleReviewError(STALE_REVIEW_MESSAGE)
 
@@ -269,13 +269,24 @@ def _read_approver_roles(
     holding at least one `approver` grant in `spine.operator_roles` (#636,
     Ruling 140).
 
-    When `lock=True`, enforces canonical lock order (`spine.operators FOR SHARE`
-    -> `LOCK TABLE spine.operator_roles IN SHARE MODE`) strictly BEFORE
-    `lock_notice_parent` (`cards -> notices`). Returns `(campus_wide,
-    zoned_grants)`.
+    When `lock=True`, enforces `READ COMMITTED` isolation (matching
+    `roles.require_active_non_shield_operator`) and canonical lock order
+    (`spine.operators FOR SHARE` -> `LOCK TABLE spine.operator_roles IN SHARE MODE`)
+    strictly BEFORE `lock_notice_parent` (`cards -> notices`). Returns
+    `(campus_wide, zoned_grants)`.
     """
     if not roles.is_canonical_operator_handle(approver_ref):
         raise ApproverAuthorityError(APPROVER_AUTHORITY_MESSAGE)
+    if lock:
+        cur.execute("SHOW transaction_isolation")
+        iso_row = cur.fetchone()
+        isolation = iso_row[0] if iso_row is not None else None
+        if isolation != "read committed":
+            raise ValueError(
+                "operator and shield-role enforcement requires READ COMMITTED "
+                f"isolation (got {isolation!r}) so concurrent deactivations "
+                "or role grants cannot hide behind a stale snapshot"
+            )
     op_sql = (
         "SELECT o.active FROM spine.operators o "
         "WHERE o.tenant_id = %s AND o.handle = %s"
@@ -831,8 +842,7 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
                     expiry: datetime | None = None,
                     require_recipients: bool = False,
                     expected_rendering_hash: str | bytes | None = None,
-                    require_expected_rendering_hash: bool = False,
-                    require_approver_role: bool = False) -> str:
+                    require_expected_rendering_hash: bool = False) -> str:
     """A named human's approval, and the notice's only lawful way to fly.
 
     §5.6's schema lock: the approval row carries *"the approver's
@@ -950,15 +960,12 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
                 auth_handle = raw_handle
                 exp_utc = _require_aware_utc_expiry(expiry)
             canon_nid = require_canonical_uuid(notice_id, field="notice_id")
-            pre_campus_wide = True
-            pre_zones: set[str] = set()
-            if require_approver_role:
-                pre_campus_wide, pre_zones = _read_approver_roles(
-                    cur,
-                    tenant_id=canon_tid,
-                    approver_ref=approver_ref,
-                    lock=False,
-                )
+            pre_campus_wide, pre_zones = _read_approver_roles(
+                cur,
+                tenant_id=canon_tid,
+                approver_ref=approver_ref,
+                lock=False,
+            )
             cur.execute("SELECT card_id, audience_idx, state, harm_correction, approval_id "
                         "FROM spine.notices "
                         "WHERE tenant_id = %s AND notice_id = %s",
@@ -987,7 +994,7 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
                     f"and there is no set of this notice's kind")
             sid = normalize_db_uuid(snap[0])
             rcount = snap[1] if len(snap) > 1 else None
-            if require_approver_role and not pre_campus_wide:
+            if not pre_campus_wide:
                 if not _approver_zones_cover_snapshot(
                     cur,
                     tenant_id=canon_tid,
@@ -1051,16 +1058,13 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
     #
     # One transaction makes the refusal and the row atomic.
     with conn.transaction(), conn.cursor() as cur:
-        # #636 + Ruling 140: when enforced (every console approval), verify
-        # active non-shield `approver` authority in canonical lock order
-        # (`operators FOR SHARE` -> `operator_roles SHARE`) BEFORE locking the
-        # card and notice (`cards FOR UPDATE` -> `notices FOR UPDATE`).
-        campus_wide = True
-        zoned_grants: set[str] = set()
-        if require_approver_role:
-            campus_wide, zoned_grants = _require_approver_role_locked(
-                cur, tenant_id=tenant_id, approver_ref=approver_ref,
-            )
+        # #636 + Ruling 140: unconditionally verify active non-shield
+        # `approver` authority in canonical lock order (`READ COMMITTED` ->
+        # `operators FOR SHARE` -> `operator_roles SHARE`) BEFORE locking the
+        # card and notice (`cards FOR NO KEY UPDATE` -> `notices FOR NO KEY UPDATE`).
+        campus_wide, zoned_grants = _require_approver_role_locked(
+            cur, tenant_id=tenant_id, approver_ref=approver_ref,
+        )
         # **A COMPLETED TRACK ADVANCES NO DRAFT (U11f, door 4450 A2)** — the
         # statespec's `_prog`: once protect completes in ACTIVE, a resting
         # draft may be disposed of, never advanced toward dispatch (I6).
@@ -1165,7 +1169,7 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
             or expected_rendering_hash is not None
         )
         preflight_snapshot_id = snapshot_id
-        if check_digest or (require_approver_role and not campus_wide):
+        if check_digest or not campus_wide:
             cur.execute(NEWEST_SNAPSHOT, (tenant_id, card_id, harm_correction))
             locked_snap = cur.fetchone()
             if locked_snap is None:
@@ -1184,7 +1188,7 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
                     f"a console signature bind an audience of people, never a "
                     f"zero-recipient assessment — reject or withdraw notice "
                     f"{notice_id!r} instead")
-        if require_approver_role and not campus_wide:
+        if not campus_wide:
             if not _approver_zones_cover_snapshot(
                 cur,
                 tenant_id=tenant_id,

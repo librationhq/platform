@@ -76,6 +76,7 @@ from packages.spine.notify import restore_reach  # noqa: E402
 from packages.spine.route import resolve as route_resolve  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests._approver_seed import seed_approver  # noqa: E402
 from packages.spine.tests import walk_case as case  # noqa: E402
 from packages.spine.understand.health_store import DbProviderHealth  # noqa: E402
 from packages.spine.window import assemble_window  # noqa: E402
@@ -770,19 +771,20 @@ class TheSeatWorkingTheCardHoldsIt(_Campus):
 # ── (4) issue #560 ─────────────────────────────────────────────────────────
 class TheWithheldCorrectionIsHeldByItsAuthorizer(_Campus):
 
-    AUTHORIZER = DISPATCHER
+    AUTHORIZER = "own-confession-approver"
 
     def test_the_harmed_resident_whose_STOP_withheld_her_correction_is_held(
             self):
-        """She texts STOP through the carrier's inbound door; a seat that
-        holds no campus-wide grant issues the correction and authorizes its
-        confession through the console (the confession's approver, and so
-        its owner, is the correction's own human); the beat sends it, her
-        text is withheld for her STOP, and her follow-up opens. No card is
-        assigned; the campus's pager roster names an active on-call contact,
-        who ranks after the notice's owner. The authorizing seat holds it,
-        with the fallback window: a correction's owner is not a graph
-        node."""
+        """She texts STOP through the carrier's inbound door; a named approver
+        issues the correction and authorizes its confession through the console
+        (the confession's approver, and so its owner, is the correction's own
+        human); the beat sends it, her text is withheld for her STOP, and her
+        follow-up opens. No card is assigned; the campus's pager roster names
+        an active on-call contact, who ranks after the notice's owner. The
+        authorizing seat holds it, with the fallback window: a correction's
+        owner is not a graph node."""
+        self._seat(self.AUTHORIZER, "Own Confession Approver")
+        seed_approver(self.conn, T, self.AUTHORIZER)
         self._seat(ONCALL, "Own On-Call")
         self.roster(APPROVER, ONCALL)
         self.assertIn(ONCALL, self.eligible(),

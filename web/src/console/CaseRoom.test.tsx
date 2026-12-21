@@ -1417,3 +1417,51 @@ describe('an act answered 401 asks the session seam', () => {
     expect(container.querySelector(`${scope}.refused`)).toBeTruthy()
   })
 })
+
+describe('issue 636 — seat without approval authority hides Sign and Refuse and shows server status', () => {
+  const DETAIL = 'This seat does not hold notice approval authority for this notice. Nothing was written.'
+
+  it('hides both SignPanel and RefusePanel and renders accessible server approvable_detail', async () => {
+    const n: CardNotice = {
+      ...pending({ state: 'draft' }),
+      approvable: false,
+      unapprovable_reason: 'no_approval_authority',
+      rendering_hash: null,
+      approvable_detail: DETAIL,
+    }
+    const { container } = await withRefuse(n)
+    expect(container.querySelector('.theact:not(.refuseact)')).toBeNull()
+    expect(container.querySelector('.refuseact')).toBeNull()
+    expect(container.textContent).not.toContain('Hold to sign')
+    expect(container.textContent).not.toContain('Hold to refuse')
+    const status = container.querySelector('p.wmeta[role="status"]')
+    expect(status).toBeTruthy()
+    expect(status!.getAttribute('aria-live')).toBe('polite')
+    expect(status!.getAttribute('tabindex')).toBe('0')
+    expect(status!.textContent).toBe(DETAIL)
+    const result = await axe.run(container, {
+      resultTypes: ['violations', 'incomplete'],
+    })
+    expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+  })
+
+  it.each([
+    ['SignPanel', '/approve', () => notices([draft()]), '.theact:not(.refuseact) '],
+    ['RefusePanel', '/reject', () => notices([pending()]), '.refuseact '],
+  ] as const)('%s renders structured detail.message (e.g. shield_seat 403)', async (_label, path, read, scope) => {
+    const msg = 'Shield seats stand outside the notice approval chain.'
+    actRefusedWith(path, read(), { detail: { code: 'shield_seat', message: msg } }, 403)
+    const { container } = render(
+      <main className="console"><CaseRoom cardId={CARD} seat={SEAT} /></main>,
+    )
+    await waitFor(() =>
+      expect(container.querySelector(`${scope}.signhold`)).toBeTruthy())
+    fireEvent.change(container.querySelector(`${scope}.reasonin`)!,
+                     { target: { value: 'attempting act' } })
+    fireEvent.pointerDown(container.querySelector(`${scope}.signhold`)!)
+    await waitFor(() =>
+      expect(container.querySelector(`${scope}.refused`)).toBeTruthy(),
+                  { timeout: HOLD_MS * 3 })
+    expect(container.querySelector(`${scope}.refused`)!.textContent).toBe(msg)
+  })
+})
