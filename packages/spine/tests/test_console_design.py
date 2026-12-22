@@ -87,6 +87,10 @@ ACT_PANELS = frozenset({
     # renew, and stand-down each require a visible reason and the house's hold
     # ceremony on `HOLD_MS`
     "SeriousEvent.tsx",
+    # (2026-12-22, Wave J #3747 PR B1) notice action controls panel: withdraw
+    # approved notice collects a typed reason via `useDraft` and commits
+    # through the shared house hold ceremony on `HOLD_MS`
+    "CardNoticeActions.tsx",
 })
 
 #: THE HOUSE'S OWN MARKER for a panel that collects an operator's typed

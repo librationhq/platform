@@ -5,9 +5,11 @@ import {
 import './console-tokens.css'
 import './console-shell.css'
 import { Appeals } from './Appeals'
+import { CardNoticeActions } from './CardNoticeActions'
 import { CaseRoom } from './CaseRoom'
 import { Dispatch } from './Dispatch'
 import { Escalations } from './Escalations'
+import { createHoldToSignStore, type HoldToSignStore } from './holdToSign'
 import { Holds } from './Holds'
 import { LateDisposition } from './LateDisposition'
 import { Ledger } from './Ledger'
@@ -1556,6 +1558,23 @@ function askedCard(): string | null {
 
 export function ConsoleShell() {
   const [card, setCard] = useState<string | null>(() => askedCard())
+  const [cardNoticeHoldStore, setCardNoticeHoldStore] = useState<HoldToSignStore>(
+    () => createHoldToSignStore(),
+  )
+  const cardNoticeHoldStoreRef = useRef<HoldToSignStore | null>(cardNoticeHoldStore)
+  useEffect(() => {
+    if (cardNoticeHoldStoreRef.current === null) {
+      const fresh = createHoldToSignStore()
+      cardNoticeHoldStoreRef.current = fresh
+      setCardNoticeHoldStore(fresh)
+    }
+    return () => {
+      if (cardNoticeHoldStoreRef.current !== null) {
+        cardNoticeHoldStoreRef.current.dispose()
+        cardNoticeHoldStoreRef.current = null
+      }
+    }
+  }, [])
   useEffect(() => {
     const syncCard = () => setCard(askedCard())
     window.addEventListener('popstate', syncCard)
@@ -1905,6 +1924,9 @@ export function ConsoleShell() {
               seat={who}
             />
           )}
+          {reading && card && <SessionRead session={seat} cardId={card}>
+            <CardNoticeActions cardId={card} seat={who} holdToSignStore={cardNoticeHoldStore} collapsed />
+          </SessionRead>}
           {/* THE SEAT TRAVELS INTO THE LEDGER SINCE C2-3, and for a reason
               one over from the case-room's: the export takes NO name (asking
               is free), but since 2026-08-13 the route behind it carries

@@ -626,6 +626,7 @@ REFUSALS = {"test_15_a_stranger_cannot_reach_her_report",
 RECEIPT_PAGE = ("page", "her receipt page (served by the API)",
                 "GET /r/{}")
 APPEALS = "web/src/console/Appeals.tsx"
+CARD_NOTICE_ACTIONS = "web/src/console/CardNoticeActions.tsx"
 CASE_ROOM = "web/src/console/CaseRoom.tsx"
 DISPATCH = "web/src/console/Dispatch.tsx"
 HOLDS = "web/src/console/Holds.tsx"
@@ -705,7 +706,8 @@ SCREENS = {
         ("web", "the holds panel", HOLDS, ["POST /api/console/stale/{}/resolve"])],
     "test_84_the_words_change_after_the_approver_reviewed_them": [
         ("web", "the case room", CASE_ROOM, ["GET /api/console/cards/{}/notices"]),
-        ("none", "typing the instruction line", "POST /api/console/notices/{}/instruction", "#638")],
+        ("web", "the card notice actions panel", CARD_NOTICE_ACTIONS,
+         ["POST /api/console/notices/{}/instruction"])],
     "test_85_an_approval_made_stale_by_changed_words_is_refused": [
         ("web", "the case room", CASE_ROOM, ["POST /api/console/notices/{}/approve"])],
     "test_86_only_a_seat_with_the_approval_right_approves": [
