@@ -522,15 +522,27 @@ def _proposal_to_out(item: dict[str, Any]) -> ProposalOut:
     )
 
 
+def _parse_canonical_uuid_param(raw: str, *, field: str) -> str:
+    try:
+        return require_canonical_uuid(raw, field=field)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
 # ── Routes (exact 9 routes; zero single-human policy establish route) ────
 
 
 @router.get("", response_model=RetentionOverviewOut)
 def get_retention_overview(
     include_lifted: bool = Query(default=False),
-    card_id: uuid.UUID | None = Query(default=None),
+    card_id: str | None = Query(default=None),
     operator: WitnessedOperator = Depends(require_operator),
 ) -> RetentionOverviewOut:
+    clean_card_id = (
+        _parse_canonical_uuid_param(card_id, field="card_id")
+        if card_id is not None
+        else None
+    )
     tenant_id, clean_operator = _require_campus_operator(operator)
     with _conn() as conn:
         with conn.transaction():
@@ -565,7 +577,7 @@ def get_retention_overview(
                 tenant_id=tenant_id,
                 viewer_ref=clean_operator.handle,
                 viewer_operator_id=clean_operator.operator_id,
-                card_id=str(card_id) if card_id is not None else None,
+                card_id=clean_card_id,
             )
             served = RetentionOverviewOut(
                 active_policy=_policy_to_out(active_pol)
@@ -652,11 +664,12 @@ def create_policy_proposal(
 
 @router.post("/policies/proposals/{proposal_id}/co-sign", response_model=ProposalCoSignOut)
 def co_sign_policy_proposal(
-    proposal_id: uuid.UUID,
+    proposal_id: str,
     body: PolicyProposalCoSignIn,
     operator: WitnessedOperator = Depends(require_operator),
     _strict_json: None = Depends(json_strict.require_strict_json),
 ) -> ProposalCoSignOut:
+    clean_proposal_id = _parse_canonical_uuid_param(proposal_id, field="proposal_id")
     tenant_id, clean_operator = _require_campus_operator(operator)
     with _conn() as conn:
         try:
@@ -668,7 +681,7 @@ def co_sign_policy_proposal(
                 res = retention.co_sign_retention_policy(
                     conn,
                     tenant_id=tenant_id,
-                    proposal_id=str(proposal_id),
+                    proposal_id=clean_proposal_id,
                     expected_commitment=body.expected_commitment,
                     co_signed_by=clean_operator.handle,
                     reason=body.reason,
@@ -683,11 +696,12 @@ def co_sign_policy_proposal(
 
 @router.post("/policies/proposals/{proposal_id}/refuse", response_model=ProposalOut)
 def refuse_policy_proposal(
-    proposal_id: uuid.UUID,
+    proposal_id: str,
     body: ReasonIn,
     operator: WitnessedOperator = Depends(require_operator),
     _strict_json: None = Depends(json_strict.require_strict_json),
 ) -> ProposalOut:
+    clean_proposal_id = _parse_canonical_uuid_param(proposal_id, field="proposal_id")
     tenant_id, clean_operator = _require_campus_operator(operator)
     with _conn() as conn:
         try:
@@ -699,7 +713,7 @@ def refuse_policy_proposal(
                 res = retention.refuse_retention_policy_proposal(
                     conn,
                     tenant_id=tenant_id,
-                    proposal_id=str(proposal_id),
+                    proposal_id=clean_proposal_id,
                     refused_by=clean_operator.handle,
                     reason=body.reason,
                 )
@@ -710,11 +724,12 @@ def refuse_policy_proposal(
 
 @router.post("/policies/proposals/{proposal_id}/revoke", response_model=ProposalOut)
 def revoke_policy_proposal(
-    proposal_id: uuid.UUID,
+    proposal_id: str,
     body: ReasonIn,
     operator: WitnessedOperator = Depends(require_operator),
     _strict_json: None = Depends(json_strict.require_strict_json),
 ) -> ProposalOut:
+    clean_proposal_id = _parse_canonical_uuid_param(proposal_id, field="proposal_id")
     tenant_id, clean_operator = _require_campus_operator(operator)
     with _conn() as conn:
         try:
@@ -726,7 +741,7 @@ def revoke_policy_proposal(
                 res = retention.revoke_retention_policy_proposal(
                     conn,
                     tenant_id=tenant_id,
-                    proposal_id=str(proposal_id),
+                    proposal_id=clean_proposal_id,
                     revoked_by=clean_operator.handle,
                     reason=body.reason,
                 )
@@ -784,11 +799,12 @@ def create_legal_hold(
 
 @router.post("/legal-holds/{hold_id}/lift", response_model=LegalHoldLiftOut)
 def lift_legal_hold_route(
-    hold_id: uuid.UUID,
+    hold_id: str,
     body: ReasonIn,
     operator: WitnessedOperator = Depends(require_operator),
     _strict_json: None = Depends(json_strict.require_strict_json),
 ) -> LegalHoldLiftOut:
+    clean_hold_id = _parse_canonical_uuid_param(hold_id, field="hold_id")
     tenant_id, clean_operator = _require_campus_operator(operator)
     with _conn() as conn:
         try:
@@ -800,7 +816,7 @@ def lift_legal_hold_route(
                 res = retention.lift_legal_hold(
                     conn,
                     tenant_id=tenant_id,
-                    hold_id=str(hold_id),
+                    hold_id=clean_hold_id,
                     lifted_by=clean_operator.handle,
                     reason=body.reason,
                 )
@@ -816,11 +832,12 @@ def lift_legal_hold_route(
 
 @router.post("/clocks/{clock_id}/pause", response_model=RetentionPauseOut)
 def pause_clock_route(
-    clock_id: uuid.UUID,
+    clock_id: str,
     body: ClockPauseIn,
     operator: WitnessedOperator = Depends(require_operator),
     _strict_json: None = Depends(json_strict.require_strict_json),
 ) -> RetentionPauseOut:
+    clean_clock_id = _parse_canonical_uuid_param(clock_id, field="clock_id")
     tenant_id, clean_operator = _require_campus_operator(operator)
     with _conn() as conn:
         try:
@@ -832,7 +849,7 @@ def pause_clock_route(
                 res = retention.pause_retention_clock(
                     conn,
                     tenant_id=tenant_id,
-                    clock_id=str(clock_id),
+                    clock_id=clean_clock_id,
                     cause=body.cause,
                     paused_by=clean_operator.handle,
                     reason=body.reason,
@@ -850,11 +867,12 @@ def pause_clock_route(
 
 @router.post("/clocks/{clock_id}/resume", response_model=RetentionClockResumeOut)
 def resume_clock_route(
-    clock_id: uuid.UUID,
+    clock_id: str,
     body: ClockResumeIn,
     operator: WitnessedOperator = Depends(require_operator),
     _strict_json: None = Depends(json_strict.require_strict_json),
 ) -> RetentionClockResumeOut:
+    clean_clock_id = _parse_canonical_uuid_param(clock_id, field="clock_id")
     tenant_id, clean_operator = _require_campus_operator(operator)
     with _conn() as conn:
         try:
@@ -866,7 +884,7 @@ def resume_clock_route(
                 res = retention.resume_retention_clock(
                     conn,
                     tenant_id=tenant_id,
-                    clock_id=str(clock_id),
+                    clock_id=clean_clock_id,
                     resumed_by=clean_operator.handle,
                     reason=body.reason,
                     pause_id=str(body.pause_id) if body.pause_id is not None else None,

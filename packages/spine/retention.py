@@ -1269,6 +1269,150 @@ def _elevated_implicated_card_ids(
     return blocked
 
 
+def _establish_retention_policy_locked(
+    conn,
+    cur,
+    *,
+    tid: str,
+    cls: str,
+    ref: str,
+    secs: int,
+    established_by: str,
+    at: datetime,
+    co_signed_by: str | None = None,
+    proposal_id: str | None = None,
+    superseded_by: str | None = None,
+) -> dict[str, Any]:
+    """Internal helper executed inside an active READ COMMITTED transaction.
+
+    When `proposal_id` and `co_signed_by` are provided, the caller
+    (`co_sign_retention_policy`) MUST already hold the proposal advisory lock
+    (`_policy_proposal_lock_key`) and `FOR UPDATE` row lock so lock order is
+    strictly `proposal_lock -> policy_lock` and the proposal transitions to
+    `'approved'` atomically in the same transaction.
+    """
+    pid = _canonical_uuid(proposal_id, "proposal_id") if proposal_id is not None else None
+    actor, actor_op_id = _require_campus_role(
+        conn,
+        cur,
+        tenant_id=tid,
+        handle=established_by,
+        roles=POLICY_ESTABLISHER_ROLES,
+        action="establish a retention policy",
+    )
+    co_signer: str | None = None
+    if co_signed_by is not None:
+        co_signer, co_signer_op_id = _require_campus_role(
+            conn,
+            cur,
+            tenant_id=tid,
+            handle=co_signed_by,
+            roles=POLICY_ESTABLISHER_ROLES,
+            action="co-sign a retention policy",
+        )
+        if (
+            actor_op_id is not None
+            and co_signer_op_id is not None
+            and actor_op_id == co_signer_op_id
+        ):
+            raise PermissionError(
+                "co_signed_by must be a distinct authorized operator from established_by"
+            )
+    supersede_actor = (
+        co_signer
+        if (superseded_by is None and co_signer is not None)
+        else (superseded_by or actor)
+    )
+    if supersede_actor not in (actor, co_signer):
+        supersede_actor, _ = _require_campus_role(
+            conn,
+            cur,
+            tenant_id=tid,
+            handle=supersede_actor,
+            roles=POLICY_ESTABLISHER_ROLES,
+            action="supersede a retention policy",
+        )
+    # Serialize concurrent policy writes per `(tenant_id, data_class)` before
+    # `FOR UPDATE` so READ COMMITTED EPQ 0-row skip never triggers
+    # `UniqueViolation` (#3225).
+    cur.execute(
+        "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+        (_policy_lock_key(tid, cls),),
+    )
+    if pid is not None:
+        cur.execute(
+            "SELECT 1 FROM spine.retention_policies "
+            "WHERE tenant_id = %s AND policy_ref = %s",
+            (tid, ref),
+        )
+        if cur.fetchone() is not None:
+            raise RetentionConflictError(
+                f"retention policy_ref {ref!r} already exists on tenant {tid}"
+            )
+    cur.execute(
+        "SELECT policy_id, policy_ref, established_at "
+        "FROM spine.retention_policies "
+        "WHERE tenant_id = %s AND data_class = %s "
+        "AND superseded_at IS NULL FOR UPDATE",
+        (tid, cls),
+    )
+    prior = cur.fetchone()
+    superseded_ref = None
+    if prior is not None:
+        prior_id, superseded_ref, prior_established_at = (
+            prior[0], prior[1], prior[2]
+        )
+        if at < _require_aware_utc(prior_established_at, "prior_established_at"):
+            if pid is not None:
+                raise RetentionConflictError(
+                    "supersession timestamp cannot precede the prior "
+                    "policy's established_at"
+                )
+            raise ValueError(
+                "supersession timestamp cannot precede the prior "
+                "policy's established_at"
+            )
+        cur.execute(
+            "UPDATE spine.retention_policies "
+            "SET superseded_at = %s, superseded_by = %s "
+            "WHERE tenant_id = %s AND policy_id = %s",
+            (at, supersede_actor, tid, prior_id),
+        )
+    if pid is not None:
+        cur.execute(
+            "INSERT INTO spine.retention_policies "
+            "(tenant_id, data_class, policy_ref, retention_seconds, "
+            " established_by, established_at, co_signed_by, proposal_id) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s::uuid) "
+            "RETURNING policy_id, established_at",
+            (tid, cls, ref, secs, actor, at, co_signer, pid),
+        )
+    else:
+        cur.execute(
+            "INSERT INTO spine.retention_policies "
+            "(tenant_id, data_class, policy_ref, retention_seconds, "
+            " established_by, established_at) "
+            "VALUES (%s, %s, %s, %s, %s, %s) "
+            "RETURNING policy_id, established_at",
+            (tid, cls, ref, secs, actor, at),
+        )
+    policy_id, established_at = cur.fetchone()
+    out: dict[str, Any] = {
+        "policy_id": str(policy_id),
+        "tenant_id": tid,
+        "data_class": cls,
+        "policy_ref": ref,
+        "retention_seconds": secs,
+        "established_by": actor,
+        "established_at": established_at,
+        "superseded_policy_ref": superseded_ref,
+    }
+    if pid is not None:
+        out["co_signed_by"] = co_signer
+        out["proposal_id"] = pid
+    return out
+
+
 def establish_retention_policy(
     conn,
     *,
@@ -1289,154 +1433,37 @@ def establish_retention_policy(
     earlier policy retain their original policy and expiry; future reports and
     worker backfills attach the newly active schedule.
 
-    When called from `co_sign_retention_policy` (#3743), `co_signed_by` and
-    `proposal_id` record the two-human dual-control approval atomically.
-    Direct callers omitting both remain backwards-compatible for #854 tests.
+    Proposal-linked dual-control policies (`proposal_id` / `co_signed_by`)
+    must be established strictly through `co_sign_retention_policy` so lock
+    order (`proposal_lock -> policy_lock`) and atomic proposal approval are
+    never bypassed.
     """
+    if co_signed_by is not None or proposal_id is not None:
+        raise ValueError(
+            "proposal-linked retention policies must be established via "
+            "co_sign_retention_policy"
+        )
     tid = _canonical_uuid(tenant_id, "tenant_id")
     cls = _validate_data_class(data_class)
     ref = _validate_policy_ref(policy_ref)
     secs = _validate_retention_seconds(retention_seconds)
     at = _optional_now_utc(now, "now")
-    if (co_signed_by is None) != (proposal_id is None):
-        raise ValueError(
-            "co_signed_by and proposal_id must either both be provided or both be None"
-        )
-    pid = _canonical_uuid(proposal_id, "proposal_id") if proposal_id is not None else None
-    if co_signed_by is not None:
-        if not is_canonical_operator_handle(co_signed_by):
-            raise ValueError(
-                "co_signed_by must be a canonical operator handle without leading, "
-                "trailing, whitespace, invisible, or control characters"
-            )
-        if dual_control.canonicalize_actor_ref(
-            co_signed_by, field_name="co_signed_by"
-        ) == dual_control.canonicalize_actor_ref(
-            established_by, field_name="established_by"
-        ):
-            raise PermissionError(
-                "co_signed_by must be a distinct authorized operator from established_by"
-            )
     _assert_read_committed_attr(conn, action="establish_retention_policy")
     with conn.transaction():
         with conn.cursor() as cur:
             _assert_read_committed_server(cur, action="establish_retention_policy")
             assert_session_tenant(cur, tid)
-            actor, actor_op_id = _require_campus_role(
+            return _establish_retention_policy_locked(
                 conn,
                 cur,
-                tenant_id=tid,
-                handle=established_by,
-                roles=POLICY_ESTABLISHER_ROLES,
-                action="establish a retention policy",
+                tid=tid,
+                cls=cls,
+                ref=ref,
+                secs=secs,
+                established_by=established_by,
+                at=at,
+                superseded_by=superseded_by,
             )
-            co_signer: str | None = None
-            if co_signed_by is not None:
-                co_signer, co_signer_op_id = _require_campus_role(
-                    conn,
-                    cur,
-                    tenant_id=tid,
-                    handle=co_signed_by,
-                    roles=POLICY_ESTABLISHER_ROLES,
-                    action="co-sign a retention policy",
-                )
-                if (
-                    actor_op_id is not None
-                    and co_signer_op_id is not None
-                    and actor_op_id == co_signer_op_id
-                ):
-                    raise PermissionError(
-                        "co_signed_by must be a distinct authorized operator from established_by"
-                    )
-            supersede_actor = co_signer if (superseded_by is None and co_signer is not None) else (superseded_by or actor)
-            if supersede_actor not in (actor, co_signer):
-                supersede_actor, _ = _require_campus_role(
-                    conn,
-                    cur,
-                    tenant_id=tid,
-                    handle=supersede_actor,
-                    roles=POLICY_ESTABLISHER_ROLES,
-                    action="supersede a retention policy",
-                )
-            # Serialize concurrent `establish_retention_policy()` calls per
-            # `(tenant_id, data_class)` before `FOR UPDATE` so READ COMMITTED
-            # EPQ 0-row skip never triggers `UniqueViolation` (#3225).
-            cur.execute(
-                "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
-                (_policy_lock_key(tid, cls),),
-            )
-            if pid is not None:
-                cur.execute(
-                    "SELECT 1 FROM spine.retention_policies "
-                    "WHERE tenant_id = %s AND policy_ref = %s",
-                    (tid, ref),
-                )
-                if cur.fetchone() is not None:
-                    raise RetentionConflictError(
-                        f"retention policy_ref {ref!r} already exists on tenant {tid}"
-                    )
-            cur.execute(
-                "SELECT policy_id, policy_ref, established_at "
-                "FROM spine.retention_policies "
-                "WHERE tenant_id = %s AND data_class = %s "
-                "AND superseded_at IS NULL FOR UPDATE",
-                (tid, cls),
-            )
-            prior = cur.fetchone()
-            superseded_ref = None
-            if prior is not None:
-                prior_id, superseded_ref, prior_established_at = (
-                    prior[0], prior[1], prior[2]
-                )
-                if at < _require_aware_utc(prior_established_at, "prior_established_at"):
-                    if pid is not None:
-                        raise RetentionConflictError(
-                            "supersession timestamp cannot precede the prior "
-                            "policy's established_at"
-                        )
-                    raise ValueError(
-                        "supersession timestamp cannot precede the prior "
-                        "policy's established_at"
-                    )
-                cur.execute(
-                    "UPDATE spine.retention_policies "
-                    "SET superseded_at = %s, superseded_by = %s "
-                    "WHERE tenant_id = %s AND policy_id = %s",
-                    (at, supersede_actor, tid, prior_id),
-                )
-            if pid is not None:
-                cur.execute(
-                    "INSERT INTO spine.retention_policies "
-                    "(tenant_id, data_class, policy_ref, retention_seconds, "
-                    " established_by, established_at, co_signed_by, proposal_id) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s::uuid) "
-                    "RETURNING policy_id, established_at",
-                    (tid, cls, ref, secs, actor, at, co_signer, pid),
-                )
-            else:
-                cur.execute(
-                    "INSERT INTO spine.retention_policies "
-                    "(tenant_id, data_class, policy_ref, retention_seconds, "
-                    " established_by, established_at) "
-                    "VALUES (%s, %s, %s, %s, %s, %s) "
-                    "RETURNING policy_id, established_at",
-                    (tid, cls, ref, secs, actor, at),
-                )
-            policy_id, established_at = cur.fetchone()
-    out: dict[str, Any] = {
-        "policy_id": str(policy_id),
-        "tenant_id": tid,
-        "data_class": cls,
-        "policy_ref": ref,
-        "retention_seconds": secs,
-        "established_by": actor,
-        "established_at": established_at,
-        "superseded_policy_ref": superseded_ref,
-    }
-    if pid is not None:
-        out["co_signed_by"] = co_signer
-        out["proposal_id"] = pid
-    return out
 
 
 def propose_retention_policy(
@@ -1652,16 +1679,18 @@ def co_sign_retention_policy(
                 raise RetentionConflictError(
                     "action_commitment mismatch for retention policy proposal"
                 )
-            # Establish the policy atomically in the same transaction; this also
-            # re-verifies the proposer is still an active campus-wide policy seat.
-            policy = establish_retention_policy(
+            # Establish the policy atomically in the same transaction under the
+            # held proposal lock (strict lock order: proposal_lock -> policy_lock);
+            # also re-verifies the proposer is still an active campus-wide policy seat.
+            policy = _establish_retention_policy_locked(
                 conn,
-                tenant_id=tid,
-                policy_ref=prop["policy_ref"],
-                retention_seconds=prop["retention_seconds"],
+                cur,
+                tid=tid,
+                cls=_validate_data_class(prop["data_class"]),
+                ref=_validate_policy_ref(prop["policy_ref"]),
+                secs=_validate_retention_seconds(prop["retention_seconds"]),
                 established_by=prop["proposed_by"],
-                data_class=prop["data_class"],
-                now=at,
+                at=at,
                 co_signed_by=co_signer,
                 proposal_id=pid,
                 superseded_by=co_signer,

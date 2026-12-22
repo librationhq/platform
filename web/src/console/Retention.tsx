@@ -11,6 +11,7 @@ import {
   authEpochOf, Drafts, useAct, useActed, useConsoleRead, useDraft, useInFlight,
   useRefusal,
 } from './session'
+import { hasGenuinelyVisibleGlyph } from './visibleText'
 
 // Issue 3743 (Founder Ruling B3): Retention Policies (two-human dual control),
 // Legal Holds, and Retention Clock Pauses Quiet Cockpit panel.
@@ -169,12 +170,34 @@ function isObject(v: unknown): v is Record<string, unknown> {
   return v !== null && typeof v === 'object' && !Array.isArray(v)
 }
 
-function isNonEmptyStr(v: unknown): v is string {
-  return typeof v === 'string' && v.length > 0
+const UNSAFE_ID_RE = /[\s/?#%\\]/
+
+function safeId(v: unknown): v is string {
+  return typeof v === 'string'
+    && v.length > 0
+    && v.trim() === v
+    && v !== '.'
+    && v !== '..'
+    && !UNSAFE_ID_RE.test(v)
+    && hasGenuinelyVisibleGlyph(v)
+}
+
+function isVisibleStr(v: unknown): v is string {
+  return typeof v === 'string' && v.length > 0 && hasGenuinelyVisibleGlyph(v)
 }
 
 function isNullableStr(v: unknown): v is string | null {
   return v === null || typeof v === 'string'
+}
+
+function hasUniqueIds<T>(items: T[], getId: (item: T) => string): boolean {
+  const seen = new Set<string>()
+  for (const item of items) {
+    const id = getId(item)
+    if (seen.has(id)) return false
+    seen.add(id)
+  }
+  return true
 }
 
 function isIsoDate(v: unknown): v is string {
@@ -191,28 +214,28 @@ function isBoundedInt(v: unknown, min: number, max: number): v is number {
 
 function isPolicy(v: unknown): v is RetentionPolicy {
   if (!isObject(v)) return false
-  return isNonEmptyStr(v.policy_id)
-    && isNonEmptyStr(v.data_class)
-    && isNonEmptyStr(v.policy_ref)
+  return safeId(v.policy_id)
+    && isVisibleStr(v.data_class)
+    && isVisibleStr(v.policy_ref)
     && isBoundedInt(v.retention_seconds, MIN_RETENTION_SECONDS, MAX_RETENTION_SECONDS)
-    && isNonEmptyStr(v.established_by)
+    && isVisibleStr(v.established_by)
     && isIsoDate(v.established_at)
     && (v.superseded_at === undefined || isNullableIsoDate(v.superseded_at))
-    && (v.superseded_by === undefined || isNullableStr(v.superseded_by))
-    && (v.co_signed_by === undefined || isNullableStr(v.co_signed_by))
-    && (v.proposal_id === undefined || isNullableStr(v.proposal_id))
+    && (v.superseded_by === undefined || v.superseded_by === null || isVisibleStr(v.superseded_by))
+    && (v.co_signed_by === undefined || v.co_signed_by === null || isVisibleStr(v.co_signed_by))
+    && (v.proposal_id === undefined || v.proposal_id === null || safeId(v.proposal_id))
 }
 
 function isProposal(v: unknown): v is RetentionPolicyProposal {
   if (!isObject(v)) return false
-  return isNonEmptyStr(v.proposal_id)
-    && isNonEmptyStr(v.data_class)
-    && isNonEmptyStr(v.policy_ref)
+  return safeId(v.proposal_id)
+    && isVisibleStr(v.data_class)
+    && isVisibleStr(v.policy_ref)
     && isBoundedInt(v.retention_seconds, MIN_RETENTION_SECONDS, MAX_RETENTION_SECONDS)
     && typeof v.action_commitment === 'string'
     && COMMITMENT_HEX_RE.test(v.action_commitment)
-    && isNonEmptyStr(v.state)
-    && isNonEmptyStr(v.proposed_by)
+    && isVisibleStr(v.state)
+    && isVisibleStr(v.proposed_by)
     && typeof v.proposal_reason === 'string'
     && isIsoDate(v.proposed_at)
     && isBoundedInt(v.ttl_seconds, MIN_TTL_SECONDS, MAX_TTL_SECONDS)
@@ -223,20 +246,20 @@ function isProposal(v: unknown): v is RetentionPolicyProposal {
     && (v.decided_by === undefined || isNullableStr(v.decided_by))
     && (v.decision_reason === undefined || isNullableStr(v.decision_reason))
     && (v.decided_at === undefined || isNullableIsoDate(v.decided_at))
-    && (v.resulting_policy_id === undefined || isNullableStr(v.resulting_policy_id))
+    && (v.resulting_policy_id === undefined || v.resulting_policy_id === null || safeId(v.resulting_policy_id))
 }
 
 function isValidHoldScope(v: unknown): v is LegalHoldScope {
   if (!isObject(v) || typeof v.kind !== 'string') return false
   if (v.kind === 'tenant' || v.kind === 'unknown') return true
-  if (v.kind === 'card') return isNonEmptyStr(v.card_id)
-  if (v.kind === 'report') return isNonEmptyStr(v.report_id)
+  if (v.kind === 'card') return safeId(v.card_id)
+  if (v.kind === 'report') return safeId(v.report_id)
   if (v.kind === 'person') {
     if (v.person_ref_redacted === true) {
       return v.person_ref === undefined
     }
     if (v.person_ref_redacted === false) {
-      return isNonEmptyStr(v.person_ref)
+      return isVisibleStr(v.person_ref)
     }
     return false
   }
@@ -245,17 +268,17 @@ function isValidHoldScope(v: unknown): v is LegalHoldScope {
 
 function isLegalHold(v: unknown): v is LegalHoldItem {
   if (!isObject(v)) return false
-  return isNonEmptyStr(v.hold_id)
+  return safeId(v.hold_id)
     && isValidHoldScope(v.scope)
-    && isNonEmptyStr(v.placed_by)
+    && isVisibleStr(v.placed_by)
     && isIsoDate(v.placed_at)
     && isNullableIsoDate(v.lifted_at)
 }
 
 function isOpenPause(v: unknown): v is OpenRetentionPause {
   if (!isObject(v)) return false
-  return isNonEmptyStr(v.pause_id)
-    && isNonEmptyStr(v.cause)
+  return safeId(v.pause_id)
+    && isVisibleStr(v.cause)
     && isIsoDate(v.paused_at)
     && typeof v.is_worker_pause === 'boolean'
     && isNullableStr(v.paused_by)
@@ -263,32 +286,53 @@ function isOpenPause(v: unknown): v is OpenRetentionPause {
 
 function isClock(v: unknown): v is RetentionClockItem {
   if (!isObject(v)) return false
-  return isNonEmptyStr(v.clock_id)
-    && (v.card_id === null || isNonEmptyStr(v.card_id))
-    && (v.report_id === null || isNonEmptyStr(v.report_id))
-    && isNonEmptyStr(v.subject_ref)
-    && isNonEmptyStr(v.data_class)
-    && isNonEmptyStr(v.policy_ref)
-    && isNonEmptyStr(v.state)
+  return safeId(v.clock_id)
+    && (v.card_id === null || safeId(v.card_id))
+    && (v.report_id === null || safeId(v.report_id))
+    && isVisibleStr(v.subject_ref)
+    && isVisibleStr(v.data_class)
+    && isVisibleStr(v.policy_ref)
+    && isVisibleStr(v.state)
     && isIsoDate(v.expires_at)
     && (v.shredded === undefined || typeof v.shredded === 'boolean')
     && Array.isArray(v.open_pauses)
     && v.open_pauses.every(isOpenPause)
+    && hasUniqueIds(v.open_pauses, (p) => p.pause_id)
 }
 
 function validListing(v: unknown): v is RetentionListing {
   if (!isObject(v)) return false
-  return (v.active_policy === null || isPolicy(v.active_policy))
-    && Array.isArray(v.policy_history)
-    && v.policy_history.every(isPolicy)
-    && Array.isArray(v.pending_proposals)
-    && v.pending_proposals.every(isProposal)
-    && Array.isArray(v.legal_holds)
-    && v.legal_holds.every(isLegalHold)
-    && Array.isArray(v.clocks)
-    && v.clocks.every(isClock)
-    && typeof v.can_manage_policy === 'boolean'
-    && typeof v.can_manage_holds === 'boolean'
+  if (
+    !(v.active_policy === null || isPolicy(v.active_policy))
+    || !Array.isArray(v.policy_history)
+    || !v.policy_history.every(isPolicy)
+    || !Array.isArray(v.pending_proposals)
+    || !v.pending_proposals.every(isProposal)
+    || !Array.isArray(v.legal_holds)
+    || !v.legal_holds.every(isLegalHold)
+    || !Array.isArray(v.clocks)
+    || !v.clocks.every(isClock)
+    || typeof v.can_manage_policy !== 'boolean'
+    || typeof v.can_manage_holds !== 'boolean'
+  ) {
+    return false
+  }
+  if (
+    !hasUniqueIds(v.policy_history, (p) => p.policy_id)
+    || !hasUniqueIds(v.pending_proposals, (p) => p.proposal_id)
+    || !hasUniqueIds(v.legal_holds, (h) => h.hold_id)
+    || !hasUniqueIds(v.clocks, (c) => c.clock_id)
+  ) {
+    return false
+  }
+  const seenPauses = new Set<string>()
+  for (const clock of v.clocks) {
+    for (const pause of clock.open_pauses) {
+      if (seenPauses.has(pause.pause_id)) return false
+      seenPauses.add(pause.pause_id)
+    }
+  }
+  return true
 }
 
 function formatDuration(seconds: number): string {
@@ -549,6 +593,7 @@ function CoSignProposalAct({
   store,
   act,
   onEdit,
+  idPrefix,
   nameId,
   metaId,
 }: {
@@ -558,13 +603,14 @@ function CoSignProposalAct({
   store: HoldToSignStore
   act: ActFn
   onEdit: () => void
+  idPrefix: string
   nameId: string
   metaId: string
 }) {
   const inputId = useId()
   const [reason, setReason] = useDraft(`retention:cosign:${proposal.proposal_id}`)
   const answer = useAct(setReason)
-  const url = `/api/console/retention/policies/proposals/${proposal.proposal_id}/co-sign`
+  const url = `/api/console/retention/policies/proposals/${encodeURIComponent(proposal.proposal_id)}/co-sign`
   const [sending, once] = useInFlight(url)
   const ready = hasVisibleCharacter(reason) && !sending
 
@@ -598,7 +644,7 @@ function CoSignProposalAct({
         label="Hold to co-sign proposal"
         small={`co-signed by ${by(seat)} · establishes schedule · sealed`}
         weight={WEIGHT.coSign}
-        named={{ act: `cosign-${proposal.proposal_id}`, name: nameId, description: metaId }}
+        named={{ act: `${idPrefix}-cosign-${proposal.proposal_id}`, name: nameId, description: metaId }}
         onCommit={async () => {
           let ok = false
           await once(async () => {
@@ -623,6 +669,7 @@ function RefuseProposalAct({
   store,
   act,
   onEdit,
+  idPrefix,
   nameId,
   metaId,
 }: {
@@ -632,13 +679,14 @@ function RefuseProposalAct({
   store: HoldToSignStore
   act: ActFn
   onEdit: () => void
+  idPrefix: string
   nameId: string
   metaId: string
 }) {
   const inputId = useId()
   const [reason, setReason] = useDraft(`retention:refuse:${proposal.proposal_id}`)
   const answer = useAct(setReason)
-  const url = `/api/console/retention/policies/proposals/${proposal.proposal_id}/refuse`
+  const url = `/api/console/retention/policies/proposals/${encodeURIComponent(proposal.proposal_id)}/refuse`
   const [sending, once] = useInFlight(url)
   const ready = hasVisibleCharacter(reason) && !sending
 
@@ -666,7 +714,7 @@ function RefuseProposalAct({
         label="Hold to refuse proposal"
         small={`refused by ${by(seat)} · terminal · sealed`}
         weight={WEIGHT.refuse}
-        named={{ act: `refuse-${proposal.proposal_id}`, name: nameId, description: metaId }}
+        named={{ act: `${idPrefix}-refuse-${proposal.proposal_id}`, name: nameId, description: metaId }}
         onCommit={async () => {
           let ok = false
           await once(async () => {
@@ -691,6 +739,7 @@ function RevokeProposalAct({
   store,
   act,
   onEdit,
+  idPrefix,
   nameId,
   metaId,
 }: {
@@ -700,13 +749,14 @@ function RevokeProposalAct({
   store: HoldToSignStore
   act: ActFn
   onEdit: () => void
+  idPrefix: string
   nameId: string
   metaId: string
 }) {
   const inputId = useId()
   const [reason, setReason] = useDraft(`retention:revoke:${proposal.proposal_id}`)
   const answer = useAct(setReason)
-  const url = `/api/console/retention/policies/proposals/${proposal.proposal_id}/revoke`
+  const url = `/api/console/retention/policies/proposals/${encodeURIComponent(proposal.proposal_id)}/revoke`
   const [sending, once] = useInFlight(url)
   const ready = hasVisibleCharacter(reason) && !sending
 
@@ -734,7 +784,7 @@ function RevokeProposalAct({
         label="Hold to revoke proposal"
         small={`revoked by ${by(seat)} · withdrawn · sealed`}
         weight={WEIGHT.revoke}
-        named={{ act: `revoke-${proposal.proposal_id}`, name: nameId, description: metaId }}
+        named={{ act: `${idPrefix}-revoke-${proposal.proposal_id}`, name: nameId, description: metaId }}
         onCommit={async () => {
           let ok = false
           await once(async () => {
@@ -867,6 +917,7 @@ function LiftLegalHoldAct({
   store,
   act,
   onEdit,
+  idPrefix,
   nameId,
   metaId,
 }: {
@@ -876,13 +927,14 @@ function LiftLegalHoldAct({
   store: HoldToSignStore
   act: ActFn
   onEdit: () => void
+  idPrefix: string
   nameId: string
   metaId: string
 }) {
   const inputId = useId()
   const [reason, setReason] = useDraft(`retention:lift:${hold.hold_id}`)
   const answer = useAct(setReason)
-  const url = `/api/console/retention/legal-holds/${hold.hold_id}/lift`
+  const url = `/api/console/retention/legal-holds/${encodeURIComponent(hold.hold_id)}/lift`
   const [sending, once] = useInFlight(url)
   const ready = hasVisibleCharacter(reason) && !sending
 
@@ -910,7 +962,7 @@ function LiftLegalHoldAct({
         label="Hold to lift legal hold"
         small={`lifted by ${by(seat)} · sealed`}
         weight={WEIGHT.liftHold}
-        named={{ act: `lift-${hold.hold_id}`, name: nameId, description: metaId }}
+        named={{ act: `${idPrefix}-lift-${hold.hold_id}`, name: nameId, description: metaId }}
         onCommit={async () => {
           let ok = false
           await once(async () => {
@@ -935,6 +987,7 @@ function PauseClockAct({
   store,
   act,
   onEdit,
+  idPrefix,
   nameId,
   metaId,
 }: {
@@ -944,6 +997,7 @@ function PauseClockAct({
   store: HoldToSignStore
   act: ActFn
   onEdit: () => void
+  idPrefix: string
   nameId: string
   metaId: string
 }) {
@@ -951,7 +1005,7 @@ function PauseClockAct({
   const [cause, setCause] = useDraft(`retention:pause:cause:${clock.clock_id}`)
   const [reason, setReason] = useDraft(`retention:pause:reason:${clock.clock_id}`)
   const answer = useAct(setCause, setReason)
-  const url = `/api/console/retention/clocks/${clock.clock_id}/pause`
+  const url = `/api/console/retention/clocks/${encodeURIComponent(clock.clock_id)}/pause`
   const [sending, once] = useInFlight(url)
   const selectedCause = cause || 'hold'
   const ready = hasVisibleCharacter(reason) && !sending
@@ -995,7 +1049,7 @@ function PauseClockAct({
         label="Hold to pause clock"
         small={`paused by ${by(seat)} · manual hold · sealed`}
         weight={WEIGHT.pauseClock}
-        named={{ act: `pause-${clock.clock_id}`, name: nameId, description: metaId }}
+        named={{ act: `${idPrefix}-pause-${clock.clock_id}`, name: nameId, description: metaId }}
         onCommit={async () => {
           let ok = false
           await once(async () => {
@@ -1021,6 +1075,7 @@ function ResumeClockAct({
   store,
   act,
   onEdit,
+  idPrefix,
   nameId,
   metaId,
 }: {
@@ -1031,13 +1086,14 @@ function ResumeClockAct({
   store: HoldToSignStore
   act: ActFn
   onEdit: () => void
+  idPrefix: string
   nameId: string
   metaId: string
 }) {
   const inputId = useId()
   const [reason, setReason] = useDraft(`retention:resume:${pause.pause_id}`)
   const answer = useAct(setReason)
-  const url = `/api/console/retention/clocks/${clock.clock_id}/resume`
+  const url = `/api/console/retention/clocks/${encodeURIComponent(clock.clock_id)}/resume`
   const [sending, once] = useInFlight(url)
   const ready = hasVisibleCharacter(reason) && !sending
 
@@ -1065,7 +1121,7 @@ function ResumeClockAct({
         label="Hold to resume clock"
         small={`resumed by ${by(seat)} · extends expiry · sealed`}
         weight={WEIGHT.resumeClock}
-        named={{ act: `resume-${pause.pause_id}`, name: nameId, description: metaId }}
+        named={{ act: `${idPrefix}-resume-${pause.pause_id}`, name: nameId, description: metaId }}
         onCommit={async () => {
           let ok = false
           await once(async () => {
@@ -1085,11 +1141,13 @@ function ResumeClockAct({
 
 type ReadSnapshot = {
   seat: string
+  epoch: number
   acted: number
   state: RetentionListing | 'hidden' | 'failed'
 }
 
 export function Retention({ seat }: { seat: Seat | null }) {
+  const panelId = useId()
   const seatHandle = seat ? seat.handle : null
   const drafts = useContext(Drafts)
   const [read, setRead] = useState<ReadSnapshot | null>(null)
@@ -1098,30 +1156,34 @@ export function Retention({ seat }: { seat: Seat | null }) {
   const [lastSeat, setLastSeat] = useState<string | null>(seatHandle)
   const [lastDrafts, setLastDrafts] = useState(drafts)
   const [seatEpoch, setSeatEpoch] = useState(0)
+  const seatEpochRef = useRef(0)
   const [ceremonyStore, setCeremonyStore] = useState<HoldToSignStore>(() => createHoldToSignStore())
   const ceremonyStoreDisposedRef = useRef(false)
   const statusRef = useRef<HTMLParagraphElement | null>(null)
+  const failedRef = useRef<HTMLParagraphElement | null>(null)
   const refreshBtnRef = useRef<HTMLButtonElement | null>(null)
-  const landAfterSuccess = useRef(false)
-  const landOnRefreshRef = useRef(false)
+  const landAfterSuccessEpochRef = useRef<number | null>(null)
+  const landOnRefreshEpochRef = useRef<number | null>(null)
   const presentedSaidRef = useRef<string | null>(null)
   const unmountedRef = useRef(false)
   const consoleRead = useConsoleRead()
 
-  // Synchronous render-phase seat reset: zero 1-frame cross-seat leak of read, said, or acted
+  // Synchronous render-phase seat & DraftStore reset: zero 1-frame stale read or cross-seat leak
   let activeSeatEpoch = seatEpoch
   if (lastSeat !== seatHandle || lastDrafts !== drafts) {
     activeSeatEpoch = seatEpoch + 1
     setLastSeat(seatHandle)
     setLastDrafts(drafts)
     setSeatEpoch(activeSeatEpoch)
-    if (lastSeat !== seatHandle) {
-      if (read !== null) setRead(null)
-      if (!drafts && saidState !== null) setSaid(null)
-    }
-  } else if (read !== null && read.seat !== seatHandle) {
+    if (read !== null) setRead(null)
+    if (!drafts && saidState !== null) setSaid(null)
+    landAfterSuccessEpochRef.current = null
+    landOnRefreshEpochRef.current = null
+    presentedSaidRef.current = null
+  } else if (read !== null && (read.seat !== seatHandle || read.epoch !== activeSeatEpoch)) {
     setRead(null)
   }
+  seatEpochRef.current = activeSeatEpoch
 
   useEffect(() => {
     if (ceremonyStoreDisposedRef.current) {
@@ -1138,9 +1200,16 @@ export function Retention({ seat }: { seat: Seat | null }) {
     ? drafts.refusal('retention:said')
     : (lastSeat === seatHandle ? saidState : null)
   const acted = drafts ? drafts.acted('retention') : actedState
-  const currentRead = read !== null && read.seat === seatHandle ? read.state : null
+  const currentRead = read !== null
+    && read.seat === seatHandle
+    && read.epoch === activeSeatEpoch
+    ? read.state
+    : null
   // F1 / P0-6: synchronously true while initial read is in flight or after markActed() until the follow-up GET settles
-  const reReadPending = read === null || read.seat !== seatHandle || read.acted !== acted
+  const reReadPending = read === null
+    || read.seat !== seatHandle
+    || read.epoch !== activeSeatEpoch
+    || read.acted !== acted
 
   useEffect(() => {
     unmountedRef.current = false
@@ -1177,42 +1246,52 @@ export function Retention({ seat }: { seat: Seat | null }) {
   useEffect(() => {
     if (!seatHandle) return
     let live = true
+    const fetchEpoch = activeSeatEpoch
     consoleRead('/api/console/retention')
       .then(async (r) => {
         if (r.status === 401 || r.status === 403) {
-          if (live) setRead({ seat: seatHandle, acted, state: 'hidden' })
+          if (live) setRead({ seat: seatHandle, epoch: fetchEpoch, acted, state: 'hidden' })
           return
         }
         if (!r.ok) throw new Error(String(r.status))
         const body: unknown = await r.json()
         if (!validListing(body)) throw new Error('incomplete')
-        if (live) setRead({ seat: seatHandle, acted, state: body })
+        if (live) setRead({ seat: seatHandle, epoch: fetchEpoch, acted, state: body })
       })
       .catch(() => {
-        if (live) setRead({ seat: seatHandle, acted, state: 'failed' })
+        if (live) setRead({ seat: seatHandle, epoch: fetchEpoch, acted, state: 'failed' })
       })
     return () => {
       live = false
     }
-  }, [seatHandle, acted, consoleRead])
+  }, [seatHandle, activeSeatEpoch, acted, consoleRead])
 
   useEffect(() => {
     if (reReadPending) return
     const at = document.activeElement
     const lost = !at || at === document.body
-    if (landAfterSuccess.current) {
-      landAfterSuccess.current = false
+    const successTarget = landAfterSuccessEpochRef.current
+    if (successTarget !== null && acted >= successTarget) {
+      landAfterSuccessEpochRef.current = null
       if (lost) {
         if (statusRef.current) statusRef.current.focus()
+        else if (failedRef.current) failedRef.current.focus()
         else refreshBtnRef.current?.focus()
       }
       return
     }
-    if (landOnRefreshRef.current) {
-      landOnRefreshRef.current = false
-      if (lost) refreshBtnRef.current?.focus()
+    const refreshTarget = landOnRefreshEpochRef.current
+    if (refreshTarget !== null && acted >= refreshTarget) {
+      landOnRefreshEpochRef.current = null
+      if (currentRead === 'failed' || currentRead === 'hidden' || currentRead === null) {
+        if (lost || at === refreshBtnRef.current) {
+          failedRef.current?.focus()
+        }
+      } else if (lost) {
+        refreshBtnRef.current?.focus()
+      }
     }
-  }, [currentRead, reReadPending, said])
+  }, [currentRead, reReadPending, acted, said])
 
   const clearSaid = useCallback(() => {
     presentedSaidRef.current = null
@@ -1220,6 +1299,8 @@ export function Retention({ seat }: { seat: Seat | null }) {
   }, [setSaid])
 
   const act: ActFn = async (url, body, done, answer) => {
+    const startEpoch = seatEpochRef.current
+    const startActed = acted
     presentedSaidRef.current = null
     setSaid(null)
     let r: Response
@@ -1230,9 +1311,13 @@ export function Retention({ seat }: { seat: Seat | null }) {
         body: JSON.stringify(body),
       }))
     } catch {
+      if (seatEpochRef.current !== startEpoch) return false
       // P1-6: persist refusal into SeatMemoryScope even if unmounted while in flight
       setSaid('The retention act could not be sent.')
       return false
+    }
+    if (seatEpochRef.current !== startEpoch) {
+      return r.ok
     }
     if (!r.ok) {
       // P1-6 & R3 P1-R2-3: persist refusal BEFORE unmount check, refresh on
@@ -1242,7 +1327,7 @@ export function Retention({ seat }: { seat: Seat | null }) {
         authEpochOf(r),
       )
       if (r.status === 403 || r.status === 404 || r.status === 409) {
-        if (!unmountedRef.current) landAfterSuccess.current = true
+        if (!unmountedRef.current) landAfterSuccessEpochRef.current = startActed + 1
         markActed()
       }
       return false
@@ -1251,7 +1336,7 @@ export function Retention({ seat }: { seat: Seat | null }) {
     markActed()
     setSaid(done)
     if (unmountedRef.current) return true
-    landAfterSuccess.current = true
+    landAfterSuccessEpochRef.current = startActed + 1
     return true
   }
 
@@ -1274,7 +1359,7 @@ export function Retention({ seat }: { seat: Seat | null }) {
             aria-disabled={reReadPending || undefined}
             onClick={() => {
               if (reReadPending) return
-              landOnRefreshRef.current = true
+              landOnRefreshEpochRef.current = acted + 1
               clearSaid()
               markActed()
             }}
@@ -1293,7 +1378,7 @@ export function Retention({ seat }: { seat: Seat | null }) {
           Refreshing institutional retention schedules, legal holds, and clocks…
         </p>
       ) : currentRead === 'failed' || currentRead === 'hidden' || currentRead === null ? (
-        <p className="escrefused" role="status">
+        <p className="escrefused" role="status" tabIndex={-1} ref={failedRef}>
           Institutional retention schedules, legal holds, and clocks could not be read from the server. Refresh before acting.
         </p>
       ) : (
@@ -1358,8 +1443,8 @@ export function Retention({ seat }: { seat: Seat | null }) {
               <p className="esccalm">No pending retention schedule proposals.</p>
             ) : (
               currentRead.pending_proposals.map((p) => {
-                const nameId = `proposal-ref-${p.proposal_id}`
-                const metaId = `proposal-meta-${p.proposal_id}`
+                const nameId = `${panelId}-proposal-ref-${p.proposal_id}`
+                const metaId = `${panelId}-proposal-meta-${p.proposal_id}`
                 const ownProposal = isSameSeat(p.proposed_by, seat.handle)
                 return (
                   <article
@@ -1393,6 +1478,7 @@ export function Retention({ seat }: { seat: Seat | null }) {
                           store={ceremonyStore}
                           act={act}
                           onEdit={clearSaid}
+                          idPrefix={panelId}
                           nameId={nameId}
                           metaId={metaId}
                         />
@@ -1403,6 +1489,7 @@ export function Retention({ seat }: { seat: Seat | null }) {
                           store={ceremonyStore}
                           act={act}
                           onEdit={clearSaid}
+                          idPrefix={panelId}
                           nameId={nameId}
                           metaId={metaId}
                         />
@@ -1416,6 +1503,7 @@ export function Retention({ seat }: { seat: Seat | null }) {
                         store={ceremonyStore}
                         act={act}
                         onEdit={clearSaid}
+                        idPrefix={panelId}
                         nameId={nameId}
                         metaId={metaId}
                       />
@@ -1441,8 +1529,8 @@ export function Retention({ seat }: { seat: Seat | null }) {
               <p className="esccalm">No active legal holds visible to this seat.</p>
             ) : (
               currentRead.legal_holds.map((h) => {
-                const nameId = `hold-ref-${h.hold_id}`
-                const metaId = `hold-meta-${h.hold_id}`
+                const nameId = `${panelId}-hold-ref-${h.hold_id}`
+                const metaId = `${panelId}-hold-meta-${h.hold_id}`
                 return (
                   <article
                     key={h.hold_id}
@@ -1467,6 +1555,7 @@ export function Retention({ seat }: { seat: Seat | null }) {
                         store={ceremonyStore}
                         act={act}
                         onEdit={clearSaid}
+                        idPrefix={panelId}
                         nameId={nameId}
                         metaId={metaId}
                       />
@@ -1483,8 +1572,8 @@ export function Retention({ seat }: { seat: Seat | null }) {
               <p className="esccalm">No report retention clocks visible to this seat.</p>
             ) : (
               currentRead.clocks.map((c) => {
-                const nameId = `clock-ref-${c.clock_id}`
-                const metaId = `clock-meta-${c.clock_id}`
+                const nameId = `${panelId}-clock-ref-${c.clock_id}`
+                const metaId = `${panelId}-clock-meta-${c.clock_id}`
                 return (
                   <article
                     key={c.clock_id}
@@ -1526,6 +1615,7 @@ export function Retention({ seat }: { seat: Seat | null }) {
                             store={ceremonyStore}
                             act={act}
                             onEdit={clearSaid}
+                            idPrefix={panelId}
                             nameId={nameId}
                             metaId={metaId}
                           />
@@ -1540,6 +1630,7 @@ export function Retention({ seat }: { seat: Seat | null }) {
                         store={ceremonyStore}
                         act={act}
                         onEdit={clearSaid}
+                        idPrefix={panelId}
                         nameId={nameId}
                         metaId={metaId}
                       />

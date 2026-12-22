@@ -47,6 +47,7 @@ sys.path.insert(0, str(REPO))
 
 from packages.spine import access, retention  # noqa: E402
 from packages.spine.api import app as app_mod  # noqa: E402
+from packages.spine.api import retention_api  # noqa: E402
 from packages.spine.api import session as session_mod  # noqa: E402
 from packages.spine.tests.sqltext import strip_comments  # noqa: E402
 
@@ -1228,6 +1229,132 @@ class RetentionR3HardeningTest(unittest.TestCase):
         refuse_branch = sql[slice_start:slice_end]
         self.assertIn("FROM spine.retention_policies rp", refuse_branch)
         self.assertIn("rp.proposal_id = OLD.proposal_id", refuse_branch)
+
+    def test_p1_5_0169_trigger_functions_revoke_public_and_omit_pg_catalog_prefix(self):
+        sql = strip_comments(MIG_0169.read_text(encoding="utf-8"))
+        self.assertRegex(
+            sql,
+            r"REVOKE\s+ALL\s+ON\s+FUNCTION\s+spine\.a_retention_policy_proposal_is_kept\(\)\s+FROM\s+PUBLIC",
+        )
+        self.assertRegex(
+            sql,
+            r"REVOKE\s+ALL\s+ON\s+FUNCTION\s+spine\.a_retention_policy_dual_control_is_kept\(\)\s+FROM\s+PUBLIC",
+        )
+        self.assertNotIn("pg_catalog.current_setting", sql)
+
+    def test_p2_6_urn_uuid_path_and_query_params_rejected_422(self):
+        from fastapi import FastAPI
+
+        app = FastAPI()
+        app.include_router(retention_api.router)
+        op = session_mod.WitnessedOperator(
+            operator_id=OP_SHIELD,
+            handle="shield-officer",
+            display_name="Shield Officer",
+            tenant_id=T1,
+            campus="meridian-ridge",
+            seat="shield-officer",
+        )
+        app.dependency_overrides[retention_api.require_operator] = lambda: op
+        client = TestClient(app, raise_server_exceptions=False)
+
+        urn_card = f"urn:uuid:{CARD_1}"
+        urn_prop = f"urn:uuid:{PROPOSAL_1}"
+        urn_hold = f"urn:uuid:{HOLD_1}"
+        urn_clock = f"urn:uuid:{CLOCK_1}"
+        comm_hex = "a" * 64
+
+        with mock.patch.object(retention_api, "_conn", side_effect=AssertionError("DB must not be opened on 422")):
+            r_get = client.get(f"/api/console/retention?card_id={urn_card}")
+            self.assertEqual(r_get.status_code, 422, r_get.text)
+
+            for path, payload in [
+                (
+                    f"/api/console/retention/policies/proposals/{urn_prop}/co-sign",
+                    {"expected_commitment": comm_hex, "reason": "Valid reason"},
+                ),
+                (
+                    f"/api/console/retention/policies/proposals/{urn_prop}/refuse",
+                    {"reason": "Valid reason"},
+                ),
+                (
+                    f"/api/console/retention/policies/proposals/{urn_prop}/revoke",
+                    {"reason": "Valid reason"},
+                ),
+                (
+                    f"/api/console/retention/legal-holds/{urn_hold}/lift",
+                    {"reason": "Valid reason"},
+                ),
+                (
+                    f"/api/console/retention/clocks/{urn_clock}/pause",
+                    {"cause": "hold", "reason": "Valid reason"},
+                ),
+                (
+                    f"/api/console/retention/clocks/{urn_clock}/resume",
+                    {"reason": "Valid reason"},
+                ),
+            ]:
+                resp = client.post(path, json=payload)
+                self.assertEqual(resp.status_code, 422, f"{path}: {resp.status_code} {resp.text}")
+
+    def test_p2_7_direct_establish_rejects_proposal_id_and_co_sign_locks_proposal_before_policy(self):
+        # Direct call to establish_retention_policy with proposal_id/co_signed_by must fail closed
+        # so callers cannot invert lock order or leave the proposal orphaned in pending.
+        conn_unused = _ScriptedConn([])
+        with self.assertRaisesRegex(ValueError, "co_sign_retention_policy"):
+            retention.establish_retention_policy(
+                conn_unused,
+                tenant_id=T1,
+                policy_ref="meridian-90d-v2",
+                retention_seconds=7_776_000,
+                established_by="dean-rivera",
+                co_signed_by="shield-officer",
+                proposal_id=PROPOSAL_1,
+                now=T0,
+            )
+        self.assertEqual(conn_unused.all_sql, [])
+
+        # Verify co_sign_retention_policy acquires proposal advisory lock BEFORE policy advisory lock.
+        comm = retention.compute_policy_proposal_commitment(
+            tenant_id=T1,
+            data_class="report_content",
+            policy_ref="meridian-90d-v2",
+            retention_seconds=7_776_000,
+        )
+        prop_row = (
+            PROPOSAL_1, T1, "report_content", "meridian-90d-v2", 7_776_000, comm,
+            "pending", "dean-rivera", OP_DEAN, "Adopt 90-day schedule",
+            T0, 3600, T0 + timedelta(hours=1),
+            None, None, None, None, None, None, None, None, None,
+        )
+        conn_ok = _ScriptedConn([
+            (lambda sql, _p: sql == "SHOW transaction_isolation", [("read committed",)]),
+            (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
+            (lambda sql, p: "FROM spine.operators o" in sql and p and p[1] == "dean-rivera", [(True, OP_DEAN)]),
+            (lambda sql, _p: "FROM spine.operators o" in sql, [(True, OP_SHIELD)]),
+            (lambda sql, _p: "FROM spine.retention_policy_proposals" in sql and "FOR UPDATE" in sql, [prop_row]),
+            (lambda sql, _p: "FROM spine.retention_policies" in sql and "FOR UPDATE" in sql, []),
+            (lambda sql, _p: "INSERT INTO spine.retention_policies" in sql, [(POLICY_1, T0 + timedelta(minutes=5))]),
+        ])
+        with mock.patch("packages.spine.retention.holds_role", return_value=True):
+            res = retention.co_sign_retention_policy(
+                conn_ok,
+                tenant_id=T1,
+                proposal_id=PROPOSAL_1,
+                expected_commitment=comm.hex(),
+                co_signed_by="shield-officer",
+                reason="Verified lock order and atomic approve",
+                now=T0 + timedelta(minutes=5),
+            )
+        self.assertEqual(res["proposal"]["state"], "approved")
+        lock_keys = [
+            p[0]
+            for sql, p in conn_ok.all_sql
+            if "pg_advisory_xact_lock" in sql and p
+        ]
+        self.assertEqual(len(lock_keys), 2)
+        self.assertIn(PROPOSAL_1, lock_keys[0])
+        self.assertIn("report_content", lock_keys[1])
 
 
 @contextmanager

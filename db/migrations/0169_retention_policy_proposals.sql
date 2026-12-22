@@ -191,7 +191,7 @@ BEGIN
                       'institutional retention schedule (issue #3743)';
     END IF;
     IF TG_OP = 'INSERT' THEN
-        IF pg_catalog.current_setting('session_replication_role', true) = 'replica' THEN
+        IF current_setting('session_replication_role', true) = 'replica' THEN
             RETURN NEW;
         END IF;
         IF NEW.state <> 'pending' THEN
@@ -286,6 +286,7 @@ BEGIN
     END IF;
     RETURN NEW;
 END $$;
+REVOKE ALL ON FUNCTION spine.a_retention_policy_proposal_is_kept() FROM PUBLIC;
 
 CREATE TRIGGER a_retention_policy_proposal_is_kept
     BEFORE INSERT OR UPDATE OR DELETE ON spine.retention_policy_proposals
@@ -326,7 +327,7 @@ SET search_path = pg_catalog, pg_temp
 AS $$
 BEGIN
     IF TG_OP = 'INSERT' THEN
-        IF pg_catalog.current_setting('session_replication_role', true) = 'replica' THEN
+        IF current_setting('session_replication_role', true) = 'replica' THEN
             RETURN NEW;
         END IF;
         IF NEW.proposal_id IS NOT NULL OR NEW.co_signed_by IS NOT NULL THEN
@@ -359,6 +360,7 @@ BEGIN
     END IF;
     RETURN NEW;
 END $$;
+REVOKE ALL ON FUNCTION spine.a_retention_policy_dual_control_is_kept() FROM PUBLIC;
 
 CREATE TRIGGER a_retention_policy_dual_control_is_kept
     BEFORE INSERT OR UPDATE ON spine.retention_policies

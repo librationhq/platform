@@ -1533,4 +1533,188 @@ describe('Retention panel (issue 3743)', () => {
       else delete (window as unknown as Record<string, unknown>).visualViewport
     }
   })
+
+  it('[P0-1] rejects traversal/whitespace/invisible/duplicate IDs in validListing and percent-encodes path IDs', async () => {
+    const base = sampleListing()
+    const badPayloads: Array<[string, RetentionListing]> = [
+      ['dotdot hold_id', sampleListing({ legal_holds: [{ ...base.legal_holds[0], hold_id: '..' }] })],
+      ['slash proposal_id', sampleListing({ pending_proposals: [{ ...base.pending_proposals[0], proposal_id: 'a/b' }] })],
+      ['whitespace clock_id', sampleListing({ clocks: [{ ...base.clocks[0], clock_id: ' clock-1 ' }] })],
+      ['invisible ZWSP policy_ref', sampleListing({ active_policy: { ...base.active_policy!, policy_ref: '\u200B' } })],
+      ['invisible ZWSP hold_id', sampleListing({ legal_holds: [{ ...base.legal_holds[0], hold_id: '\u200B' }] })],
+      ['duplicate hold_id', sampleListing({ legal_holds: [base.legal_holds[0], { ...base.legal_holds[0] }] })],
+      ['duplicate pause_id', sampleListing({ clocks: [{ ...base.clocks[0], open_pauses: [base.clocks[0].open_pauses[0], { ...base.clocks[0].open_pauses[0] }] }] })],
+    ]
+    for (const [label, payload] of badPayloads) {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(jsonResponse(payload))
+      const { unmount } = renderRetention(SEAT_SHIELD)
+      expect(await screen.findByText(/could not be read/i), label).toBeTruthy()
+      unmount()
+      vi.restoreAllMocks()
+    }
+
+    // Encodes interpolated path segment (e.g. '+' -> '%2B')
+    const encodedUrls: string[] = []
+    const plusHoldId = 'hold+plus-1'
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if ((init?.method ?? 'GET') === 'POST') {
+        encodedUrls.push(url)
+        return jsonResponse({ hold_id: plusHoldId })
+      }
+      return jsonResponse(sampleListing({
+        legal_holds: [{ ...base.legal_holds[0], hold_id: plusHoldId }],
+      }))
+    })
+    renderRetention(SEAT_SHIELD)
+    await screen.findByRole('region', { name: 'Retention and legal holds' })
+    fireEvent.change(screen.getByLabelText(/Why this legal hold is lifted/i), {
+      target: { value: 'Verify URL encoding of path segment' },
+    })
+    confirmViaKeyboard(
+      screen.getByRole('button', { name: /Hold to lift legal hold/i }),
+      /Confirm: lift legal hold/i,
+    )
+    await waitFor(() => expect(encodedUrls).toEqual(['/api/console/retention/legal-holds/hold%2Bplus-1/lift']))
+  })
+
+  it('[P1-2] dual-mounted Retention panels emit unique scoped DOM IDs with zero collisions', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse(sampleListing()))
+    const { container } = render(
+      <SeatMemoryScope>
+        <div>
+          <Scoped seat={SEAT_SHIELD} />
+          <Scoped seat={SEAT_SHIELD} />
+        </div>
+      </SeatMemoryScope>,
+    )
+    await waitFor(() => {
+      expect(screen.getAllByRole('region', { name: 'Retention and legal holds' })).toHaveLength(2)
+    })
+    const ids = Array.from(container.querySelectorAll('[id]')).map((el) => el.id)
+    expect(ids.length).toBeGreaterThan(0)
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+
+  it('[P1-3] same-seat new DraftStore resets stale read and re-fetches, and cross-seat POST settlement is ignored', async () => {
+    let getCount = 0
+    let resolveSwapGet!: (r: Response) => void
+    let resolveOldPost!: (r: Response) => void
+    let mode: 'immediate' | 'defer-get' = 'immediate'
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+      if ((init?.method ?? 'GET') === 'POST') {
+        return new Promise<Response>((res) => { resolveOldPost = res })
+      }
+      getCount += 1
+      if (mode === 'defer-get') {
+        return new Promise<Response>((res) => { resolveSwapGet = res })
+      }
+      return Promise.resolve(jsonResponse(sampleListing()))
+    })
+
+    function DraftsHolder({
+      seat,
+      onStore,
+    }: {
+      seat: typeof SEAT_SHIELD
+      onStore: (s: ReturnType<typeof useSeatMemory>) => void
+    }) {
+      const store = useSeatMemory(seat.handle)
+      onStore(store)
+      return null
+    }
+
+    let store1: ReturnType<typeof useSeatMemory> = null
+    let store2: ReturnType<typeof useSeatMemory> = null
+    const probe1 = render(
+      <SeatMemoryScope>
+        <DraftsHolder seat={SEAT_SHIELD} onStore={(s) => { store1 = s }} />
+      </SeatMemoryScope>,
+    )
+    const probe2 = render(
+      <SeatMemoryScope>
+        <DraftsHolder seat={SEAT_SHIELD} onStore={(s) => { store2 = s }} />
+      </SeatMemoryScope>,
+    )
+    expect(store1).not.toBeNull()
+    expect(store2).not.toBeNull()
+    expect(store2).not.toBe(store1)
+    probe1.unmount()
+    probe2.unmount()
+
+    const { rerender, container } = render(
+      <Drafts.Provider value={store1}>
+        <Retention seat={SEAT_SHIELD} />
+      </Drafts.Provider>,
+    )
+    await screen.findByRole('region', { name: 'Retention and legal holds' })
+    expect(getCount).toBe(1)
+
+    // Same mounted Retention & same seat handle, brand-new Drafts store -> MUST clear stale read immediately and trigger fresh GET!
+    mode = 'defer-get'
+    rerender(
+      <Drafts.Provider value={store2}>
+        <Retention seat={SEAT_SHIELD} />
+      </Drafts.Provider>,
+    )
+    expect(container.querySelector('section.holds')).toBeNull()
+    await waitFor(() => expect(getCount).toBe(2))
+
+    await act(async () => {
+      resolveSwapGet(jsonResponse(sampleListing()))
+      await Promise.resolve()
+    })
+    await screen.findByRole('region', { name: 'Retention and legal holds' })
+
+    // Cross-seat POST race: start POST as SEAT_SHIELD, switch to SEAT_DEAN while in flight (same mounted Retention), settle 409 -> must NOT leak refusal into SEAT_DEAN
+    mode = 'immediate'
+    fireEvent.change(screen.getByLabelText(/Why this legal hold is lifted/i), {
+      target: { value: 'Cross-seat race test' },
+    })
+    confirmViaKeyboard(
+      screen.getByRole('button', { name: /Hold to lift legal hold/i }),
+      /Confirm: lift legal hold/i,
+    )
+    rerender(
+      <Drafts.Provider value={null}>
+        <Retention seat={SEAT_DEAN} />
+      </Drafts.Provider>,
+    )
+    await screen.findByRole('region', { name: 'Retention and legal holds' })
+    const getsAfterSwitch = getCount
+    await act(async () => {
+      resolveOldPost(jsonResponse({ detail: 'conflict' }, 409))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(screen.queryByText(/conflicts with the current state/i)).toBeNull()
+    expect(getCount).toBe(getsAfterSwitch)
+  })
+
+  it('[P1-4] clicking Refresh into a failed read hands focus to the .escrefused status banner', async () => {
+    let getCount = 0
+    let resolveFailedGet!: (r: Response) => void
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => {
+      getCount += 1
+      if (getCount === 1) return Promise.resolve(jsonResponse(sampleListing()))
+      return new Promise<Response>((res) => { resolveFailedGet = res })
+    })
+
+    renderRetention(SEAT_SHIELD)
+    await screen.findByRole('region', { name: 'Retention and legal holds' })
+
+    const refreshBtn = screen.getByRole('button', { name: /Refresh/i })
+    refreshBtn.focus()
+    expect(document.activeElement).toBe(refreshBtn)
+    fireEvent.click(refreshBtn)
+    await waitFor(() => expect(getCount).toBe(2))
+
+    await act(async () => {
+      resolveFailedGet(jsonResponse({ detail: 'server error' }, 500))
+      await Promise.resolve()
+    })
+    const failedBanner = await screen.findByText(/could not be read from the server/i)
+    expect(failedBanner.getAttribute('tabindex')).toBe('-1')
+    await waitFor(() => expect(document.activeElement).toBe(failedBanner))
+  })
 })
