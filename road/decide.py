@@ -416,7 +416,7 @@ def tier_flags(repo, base, head, tree=None, trust_at=None):
         base, head, start = _span(repo, base, head)
         trust_rev = (subprocess.run(["git", "-C", repo, "rev-parse", "--verify", "--quiet", "--end-of-options",
                                      trust_at + "^{commit}"], capture_output=True, text=True, check=True).stdout.strip()
-                     if trust_at else base)
+                     if trust_at is not None else base)
         done = subprocess.run([sys.executable, os.path.join(HERE, "tier.py"), "--base", start, "--head", head,
                                "--trust-at", trust_rev, *(["--tree", os.path.abspath(tree)] if tree else [])],
                               cwd=repo, capture_output=True, text=True)
@@ -428,6 +428,11 @@ def tier_flags(repo, base, head, tree=None, trust_at=None):
                                   trust_rev, base], capture_output=True)
             if anc.returncode not in (0, 1):
                 raise RuntimeError(f"merge-base exited {anc.returncode}")
+            if anc.returncode == 1:
+                rev_anc = subprocess.run(["git", "-C", repo, "merge-base", "--is-ancestor", "--end-of-options",
+                                          base, trust_rev], capture_output=True)
+                if rev_anc.returncode != 0:
+                    raise RuntimeError(f"trust-at {trust_rev[:12]} is not comparable with base {base[:12]}")
             if anc.returncode == 0:
                 m = tier.load_map()
                 earlier = trust.read_history(trust_rev, repo, m["trust"]["since"])
@@ -672,7 +677,7 @@ def _say(text, key="GITHUB_STEP_SUMMARY"):
 
 def cmd_plan(a):
     plan(a.event, a.mode, FULL, a.for_)  # an event or a mode with no plan is refused before anything runs
-    flags, answer = tier_flags(a.repo or ".", a.base, a.head, a.tree or None, a.trust_at or None)
+    flags, answer = tier_flags(a.repo or ".", a.base, a.head, a.tree or None, a.trust_at)
     need = plan(a.event, a.mode, flags, a.for_)
     out = {**{f: flags[f] for f in FLAGS}, **{"run_" + j: need[j] for j in JOBS}}
     if os.environ.get("GITHUB_OUTPUT"):
@@ -779,7 +784,7 @@ def cmd_verdict(a):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     verbs = ap.add_subparsers(dest="verb", required=True)
-    for verb, names in (("plan", ("event", "mode", "base", "head", "repo", "tree", "trust-at")),  # each verb its own options (#435)
+    for verb, names in (("plan", ("event", "mode", "base", "head", "repo", "tree")),  # each verb its own options (#435)
                         ("attack", ("attack", "after", "statuses", "head", "author", "event")),
                         ("approval", ("approval", "statuses", "head", "author", "event")),
                         ("verdict", ("jobs",)), ("number", ("ref",)), ("group", ("ref", "pull", "base", "head"))):
@@ -789,6 +794,7 @@ def main(argv=None):
         if verb == "plan":
             sub.add_argument("--for", dest="for_", choices=("road",), default=None)
             sub.add_argument("--bound-head", dest="bound_head", default=None)
+            sub.add_argument("--trust-at", dest="trust_at", default=None)
     a = ap.parse_args(argv)
     try:
         return {"plan": cmd_plan, "attack": cmd_attack, "approval": cmd_approval, "verdict": cmd_verdict,

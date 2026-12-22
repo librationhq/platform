@@ -36,12 +36,12 @@ def _commit(repo, files, message):
 
 
 class DecideTrustAtStage1Tests(unittest.TestCase):
-    def _make_repo(self, tmp):
+    def _make_repo(self, tmp, widen_after=2):
         repo = Path(tmp) / "repo"
         repo.mkdir()
         _git(repo, "init", "-q", "-b", "main")
         shutil.copytree(HERE, repo / "road", ignore=shutil.ignore_patterns("__pycache__"))
-        # Enable widening after 2 clean PRODUCT landings inside this isolated temp repo only.
+        # Enable widening after `widen_after` clean PRODUCT landings inside this isolated temp repo only.
         pm_path = repo / "road" / "path_map.toml"
         pm = pm_path.read_text(encoding="utf-8")
         pm = pm.replace("widening = false", "widening = true")
@@ -54,7 +54,7 @@ class DecideTrustAtStage1Tests(unittest.TestCase):
             if line.strip().startswith("since = "):
                 lines.append(f'since = "{start}"')
             elif line.strip().startswith("widen_after = "):
-                lines.append("widen_after = 2")
+                lines.append(f"widen_after = {widen_after}")
             else:
                 lines.append(line)
         pm_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -64,41 +64,57 @@ class DecideTrustAtStage1Tests(unittest.TestCase):
 
     def test_cli_accepts_trust_at_and_forwards_to_tier_flags(self):
         with tempfile.TemporaryDirectory() as tmp:
-            repo, _start, _c1, tip = self._make_repo(tmp)
+            # main has 2 clean PRODUCT landings (< widen_after=3 -> EVERY), while unmerged spec base s1 reaches 3 (AFTER).
+            repo, _start, _c1, tip = self._make_repo(tmp, widen_after=3)
             _git(repo, "checkout", "-q", "-b", "cand", tip)
-            cand = _commit(repo, {"packages/spine/c.py": "c = 1\n"}, "candidate (#4)")
+            s1 = _commit(repo, {"packages/spine/s1.py": "s = 1\n"}, "speculative 3 (#4)")
+            cand = _commit(repo, {"packages/spine/c.py": "c = 1\n"}, "candidate (#5)")
             _git(repo, "checkout", "-q", "main")
-            out_file = Path(tmp) / "gh_out.txt"
-            env = {k: v for k, v in os.environ.items() if not k.startswith("GITHUB_")}
-            env["GITHUB_OUTPUT"] = str(out_file)
-            cp = subprocess.run(
-                [
-                    sys.executable,
-                    str(HERE / "decide.py"),
-                    "plan",
-                    "--event",
-                    "merge_group",
-                    "--for",
-                    "road",
-                    "--base",
-                    tip,
-                    "--head",
-                    cand,
-                    "--bound-head",
-                    cand,
-                    "--trust-at",
-                    "HEAD",
-                    "--repo",
-                    str(repo),
-                ],
-                cwd=str(repo),
-                env=env,
-                capture_output=True,
-                text=True,
-            )
-            self.assertEqual(cp.returncode, 0, cp.stderr + cp.stdout)
-            kv = dict(line.split("=", 1) for line in out_file.read_text(encoding="utf-8").splitlines() if "=" in line)
-            self.assertEqual(kv["suite"], "true")
+
+            def _run(out_name, extra):
+                out_file = Path(tmp) / out_name
+                env = {k: v for k, v in os.environ.items() if not k.startswith("GITHUB_")}
+                env["GITHUB_OUTPUT"] = str(out_file)
+                cp = subprocess.run(
+                    [
+                        sys.executable,
+                        "-B",
+                        str(repo / "road" / "decide.py"),
+                        "plan",
+                        "--event",
+                        "merge_group",
+                        "--for",
+                        "road",
+                        "--base",
+                        s1,
+                        "--head",
+                        cand,
+                        "--bound-head",
+                        cand,
+                        *extra,
+                        "--repo",
+                        str(repo),
+                    ],
+                    cwd=str(repo),
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                )
+                kv = dict(line.split("=", 1) for line in out_file.read_text(encoding="utf-8").splitlines() if "=" in line)
+                return cp, kv
+
+            cp_head, kv_head = _run("gh_out_head.txt", ["--trust-at", "HEAD"])
+            self.assertEqual(cp_head.returncode, 0, cp_head.stderr + cp_head.stdout)
+            self.assertEqual(kv_head["suite"], "true")
+            self.assertEqual(kv_head["attack"], "true", cp_head.stdout)
+            self.assertEqual(kv_head["attack_after_merge"], "false", cp_head.stdout)
+            self.assertNotIn("the tier could not be computed", cp_head.stdout)
+
+            # Control: omitting --trust-at reads trust at speculative base s1 (3 clean landings -> AFTER).
+            cp_omit, kv_omit = _run("gh_out_omit.txt", [])
+            self.assertEqual(cp_omit.returncode, 0, cp_omit.stderr + cp_omit.stdout)
+            self.assertEqual(kv_omit["attack"], "false", cp_omit.stdout)
+            self.assertEqual(kv_omit["attack_after_merge"], "true", cp_omit.stdout)
 
     def test_speculative_defect_and_empty_revert_narrow_monotonically(self):
         with tempfile.TemporaryDirectory() as tmp:
