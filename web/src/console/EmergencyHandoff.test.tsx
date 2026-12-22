@@ -3211,3 +3211,161 @@ describe('EmergencyHandoff — 7-class ceremony hardening invariants (Classes 1�
     }
   })
 })
+
+describe('EmergencyHandoff — Pre-Attack cures (P1-1 safeId, P1-2 useId, P2-3 stale pagination lock, P2-4 Refresh focus)', () => {
+  it('P1-1: rejects dot-segment (".." / ".") and whitespace ("ep 1") IDs in response validators and CardHandoffSection', async () => {
+    const fetchedUrls: string[] = []
+    let listPayload: unknown = {
+      items: [makeEpisode({ episode_id: '..', card_id: CARD_1 })],
+      next_cursor: null,
+    }
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      fetchedUrls.push(url)
+      if (url.startsWith('/api/console/emergency-handoffs')) {
+        return jsonResponse(listPayload)
+      }
+      throw new Error(`unexpected ${url}`)
+    })
+
+    // 1. Dot-segment episode_id ".." is rejected as an incomplete record
+    const view1 = renderPanel({ defaultOpen: true })
+    await waitFor(() => {
+      expect(view1.container.querySelector('.escrefused')?.textContent).toMatch(/incomplete record/i)
+    })
+    view1.unmount()
+
+    // 2. Whitespace episode_id "ep 1" is rejected as an incomplete record
+    listPayload = {
+      items: [makeEpisode({ episode_id: 'ep 1', card_id: CARD_1 })],
+      next_cursor: null,
+    }
+    const view2 = renderPanel({ defaultOpen: true })
+    await waitFor(() => {
+      expect(view2.container.querySelector('.escrefused')?.textContent).toMatch(/incomplete record/i)
+    })
+    view2.unmount()
+
+    // 3. Dot-segment cardId ".." in CardHandoffSection refuses locally without issuing a GET
+    fetchedUrls.length = 0
+    listPayload = { items: [], next_cursor: null }
+    renderPanel({ cardId: '..', defaultOpen: true })
+    await screen.findByText(/no open emergency handoff episodes/i)
+    const cardSection = screen.getByRole('heading', { name: /this card/i }).closest('div.card') as HTMLElement
+    expect(cardSection.querySelector('.escrefused')?.textContent).toMatch(/invalid card id/i)
+    expect(fetchedUrls.some((u) => u.includes('/api/console/cards/'))).toBe(false)
+  })
+
+  it('P1-2: dual EmergencyHandoff mounts emit strictly unique DOM IDs with valid scoped aria-labelledby/aria-describedby', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.startsWith('/api/console/emergency-handoffs')) {
+        return jsonResponse({ items: [makeEpisode({ episode_id: EP_1, card_id: CARD_1 })], next_cursor: null })
+      }
+      throw new Error(`unexpected ${url}`)
+    })
+
+    const { container } = render(
+      <SeatMemoryScope>
+        <SeatDraftHarness seatHandle={SEAT.handle}>
+          <main className="console">
+            <EmergencyHandoff seat={SEAT} defaultOpen />
+            <EmergencyHandoff seat={SEAT} defaultOpen />
+          </main>
+        </SeatDraftHarness>
+      </SeatMemoryScope>,
+    )
+
+    await waitFor(() => {
+      expect(screen.getAllByRole('button', { name: new RegExp(`${EP_1}.*hold to claim`, 'i') })).toHaveLength(2)
+    })
+
+    const ids = [...container.querySelectorAll('[id]')].map((el) => el.id)
+    expect(ids.length).toBeGreaterThan(0)
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+
+  it('P2-3: stale paginated fetchListPage settlement never unlocks a live newer page-2 request', async () => {
+    const stalePage2 = deferred<Response>()
+    const livePage2 = deferred<Response>()
+    let page2Calls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = String(input)
+      if (url.includes('cursor=')) {
+        page2Calls += 1
+        if (page2Calls === 1) return stalePage2.promise
+        if (page2Calls === 2) return livePage2.promise
+        return Promise.resolve(jsonResponse({ items: [], next_cursor: null }))
+      }
+      if (url.startsWith('/api/console/emergency-handoffs')) {
+        return Promise.resolve(jsonResponse({
+          items: [makeEpisode({ episode_id: EP_1, card_id: CARD_1 })],
+          next_cursor: CURSOR_1,
+        }))
+      }
+      throw new Error(`unexpected ${url}`)
+    })
+
+    renderPanel({ defaultOpen: true })
+    await screen.findByText(EP_1)
+
+    // 1. Start page 2 (stalePage2), then switch scope to 'all' (supersedes stalePage2)
+    fireEvent.click(screen.getByRole('button', { name: /load next page/i }))
+    expect(page2Calls).toBe(1)
+    fireEvent.click(screen.getByRole('button', { name: /^all handoffs$/i }))
+    await screen.findByRole('button', { name: /load next page/i })
+
+    // 2. Start live page 2 on 'all' scope; stale page 2 settles before React commits disabled={true}
+    const loadBtn = screen.getByRole('button', { name: /load next page/i }) as HTMLButtonElement
+    await act(async () => {
+      loadBtn.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      expect(page2Calls).toBe(2)
+
+      // 3. Stale page 2 settles while live page 2 is still in flight -> MUST NOT clear loadingMoreRef!
+      stalePage2.resolve(jsonResponse({ items: [makeEpisode({ episode_id: EP_2 })], next_cursor: null }))
+      await Promise.resolve()
+      await Promise.resolve()
+      await Promise.resolve()
+
+      // Same-tick second click before disabled={true} commits must STILL be blocked by loadingMoreRef
+      loadBtn.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
+    expect(page2Calls).toBe(2)
+
+    await act(async () => {
+      livePage2.resolve(jsonResponse({ items: [makeEpisode({ episode_id: EP_2 })], next_cursor: null }))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(await screen.findByText(EP_2)).toBeTruthy()
+  })
+
+  it('P2-4: operational Campus handoffs Refresh transitioning to 500 hands focus cleanly to the error Refresh button', async () => {
+    let listCalls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.startsWith('/api/console/emergency-handoffs')) {
+        listCalls += 1
+        if (listCalls === 1) {
+          return jsonResponse({ items: [makeEpisode({ episode_id: EP_1 })], next_cursor: null })
+        }
+        return new Response('backend down', { status: 500 })
+      }
+      throw new Error(`unexpected ${url}`)
+    })
+
+    renderPanel({ defaultOpen: true })
+    await screen.findByText(EP_1)
+
+    const refreshBtn = screen.getByRole('button', { name: /^refresh$/i })
+    refreshBtn.focus()
+    expect(document.activeElement).toBe(refreshBtn)
+    fireEvent.click(refreshBtn)
+
+    await waitFor(() => {
+      const errRefresh = screen.getByRole('button', { name: /^refresh$/i })
+      expect(screen.getByText(/could not be read/i)).toBeTruthy()
+      expect(document.activeElement).toBe(errRefresh)
+    })
+  })
+})

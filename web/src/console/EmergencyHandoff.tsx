@@ -245,13 +245,26 @@ function isNullableString(v: unknown): v is string | null {
   return v === null || typeof v === 'string'
 }
 
+function safeId(v: unknown): v is string {
+  return typeof v === 'string'
+    && v.length > 0
+    && !/\s/.test(v)
+    && v !== '.'
+    && v !== '..'
+    && hasGenuinelyVisibleGlyph(v)
+}
+
+function isNullableSafeId(v: unknown): v is string | null {
+  return v === null || safeId(v)
+}
+
 function isValidContact(v: unknown): v is HandoffContact {
   return isObject(v) && typeof v.contact_ref === 'string' && typeof v.endpoint === 'string'
 }
 
 function isValidAttempt(v: unknown): v is HandoffAttempt {
   if (!isObject(v)) return false
-  return typeof v.attempt_id === 'string'
+  return safeId(v.attempt_id)
     && typeof v.contact_index === 'number'
     && Number.isInteger(v.contact_index)
     && typeof v.status === 'string'
@@ -265,14 +278,14 @@ function isValidAttempt(v: unknown): v is HandoffAttempt {
 
 function isValidEpisode(v: unknown): v is HandoffEpisode {
   if (!isObject(v)) return false
-  return typeof v.episode_id === 'string'
-    && typeof v.card_id === 'string'
+  return safeId(v.episode_id)
+    && safeId(v.card_id)
     && typeof v.origin_at === 'string'
     && typeof v.origin_basis === 'string'
     && isNullableString(v.first_due_at)
     && typeof v.phase === 'string'
     && isNullableString(v.manual_reason)
-    && isNullableString(v.artifact_id)
+    && isNullableSafeId(v.artifact_id)
     && isNullableString(v.artifact_sha256)
     && typeof v.contact_index === 'number'
     && Number.isInteger(v.contact_index)
@@ -299,7 +312,7 @@ function isValidListing(v: unknown): v is HandoffListing {
 
 function isValidCardHandoff(v: unknown): v is CardHandoffRead {
   if (!isObject(v)) return false
-  return typeof v.card_id === 'string'
+  return safeId(v.card_id)
     && typeof v.overlay === 'string'
     && (v.episode === null || isValidEpisode(v.episode))
     && typeof v.eligibility === 'string'
@@ -311,13 +324,13 @@ function isValidRevocation(v: unknown): v is ArtifactRevocation {
   return typeof v.by === 'string'
     && typeof v.reason === 'string'
     && typeof v.at === 'string'
-    && isNullableString(v.replacement_artifact_id)
+    && isNullableSafeId(v.replacement_artifact_id)
 }
 
 function isValidRatifiedArtifact(v: unknown): v is RatifiedArtifact {
   if (!isObject(v)) return false
-  return typeof v.artifact_id === 'string'
-    && typeof v.request_id === 'string'
+  return safeId(v.artifact_id)
+    && safeId(v.request_id)
     && (v.mode === 'fake_auto' || v.mode === 'human_relay')
     && typeof v.revision === 'number'
     && Number.isInteger(v.revision)
@@ -327,7 +340,7 @@ function isValidRatifiedArtifact(v: unknown): v is RatifiedArtifact {
     && typeof v.valid_from === 'string'
     && typeof v.expires_at === 'string'
     && typeof v.settings_version === 'number'
-    && isNullableString(v.replaces_artifact_id)
+    && isNullableSafeId(v.replaces_artifact_id)
     && typeof v.graph_release_ref === 'string'
     && typeof v.class === 'string'
     && typeof v.simulation === 'boolean'
@@ -348,8 +361,8 @@ function isValidInspectedArtifact(v: unknown): v is InspectedArtifact {
 
 function isValidRevocationReply(v: unknown): v is RevocationReply {
   if (!isObject(v)) return false
-  return typeof v.artifact_id === 'string'
-    && typeof v.request_id === 'string'
+  return safeId(v.artifact_id)
+    && safeId(v.request_id)
     && typeof v.revoked_at === 'string'
     && typeof v.revoked_by === 'string'
     && typeof v.already_recorded === 'boolean'
@@ -1097,10 +1110,11 @@ function ClaimEpisodeForm({
   onStaleClaim: (originSeat: string) => void
   onUnmountedRefusal: (message: string, originSeat: string) => void
 }) {
-  const reasonId = `eh-${prefix}-claim-reason-${episode.episode_id}`
-  const reasonLabelId = `eh-${prefix}-claim-reason-label-${episode.episode_id}`
-  const reasonErrId = `eh-${prefix}-claim-reason-err-${episode.episode_id}`
-  const actId = `eh-${prefix}-claim-act-${episode.episode_id}`
+  const formBaseId = useId()
+  const reasonId = `${formBaseId}-reason`
+  const reasonLabelId = `${formBaseId}-reason-label`
+  const reasonErrId = `${formBaseId}-reason-err`
+  const actId = `${formBaseId}-act`
 
   const [reason, setReason] = useDraft(`eh:claim:reason:${episode.episode_id}`)
   const [reqSlot, setReqSlot] = useDraft(`eh:claim:req:${episode.episode_id}`)
@@ -1254,8 +1268,9 @@ function EpisodeRow({
   onStaleClaim: (originSeat: string) => void
   onUnmountedRefusal: (message: string, originSeat: string) => void
 }) {
-  const whoId = `eh-${prefix}-who-${episode.episode_id}`
-  const metaId = `eh-${prefix}-meta-${episode.episode_id}`
+  const rowBaseId = useId()
+  const whoId = `${rowBaseId}-who`
+  const metaId = `${rowBaseId}-meta`
   const loud = episode.phase === 'manual_required' || episode.recovery_pending
   const claimable = canClaimEpisode(episode)
 
@@ -1396,6 +1411,10 @@ function CardHandoffSection({
       seatHandle: originSeat,
       refreshEpoch,
       localRefresh,
+    }
+    if (!safeId(cardId)) {
+      setState({ kind: 'error', message: 'Per-card emergency handoff could not be read: invalid card ID.' })
+      return () => { live = false }
     }
     if (hardReset) {
       setState({ kind: 'loading' })
@@ -1738,7 +1757,6 @@ export function EmergencyHandoff({
     read(`/api/console/emergency-handoffs?scope=${targetScope}&limit=${HANDOFF_PAGE_LIMIT}${cursorPart}`)
       .then(async (r) => {
         if (unmountedRef.current || seq !== listSeqRef.current || activeSeatRef.current !== originSeat) {
-          if (cursor !== null) loadingMoreRef.current = false
           return
         }
         if (r.status === 403) {
@@ -1749,7 +1767,6 @@ export function EmergencyHandoff({
         if (!r.ok) {
           const msg = await readRefusalMessage(r, 'Emergency handoffs could not be read from this seat')
           if (unmountedRef.current || seq !== listSeqRef.current || activeSeatRef.current !== originSeat) {
-            if (cursor !== null) loadingMoreRef.current = false
             return
           }
           if (cursor === null) {
@@ -1763,7 +1780,6 @@ export function EmergencyHandoff({
         }
         const body: unknown = await r.json().catch(() => null)
         if (unmountedRef.current || seq !== listSeqRef.current || activeSeatRef.current !== originSeat) {
-          if (cursor !== null) loadingMoreRef.current = false
           return
         }
         if (!isValidListing(body)) {
@@ -1802,7 +1818,6 @@ export function EmergencyHandoff({
       })
       .catch((err: unknown) => {
         if (unmountedRef.current || seq !== listSeqRef.current || activeSeatRef.current !== originSeat) {
-          if (cursor !== null) loadingMoreRef.current = false
           return
         }
         const raw = err instanceof Error ? err.message : ''
@@ -2096,7 +2111,10 @@ export function EmergencyHandoff({
                       <button
                         type="button"
                         className="quiet"
-                        onClick={() => fetchListPage(scope, null)}
+                        onClick={(ev) => {
+                          errorRefreshFocusPendingRef.current = document.activeElement === ev.currentTarget
+                          fetchListPage(scope, null)
+                        }}
                       >
                         Refresh
                       </button>
