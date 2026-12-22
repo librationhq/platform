@@ -586,6 +586,10 @@ def _open_resolution(conn, tenant_id: str, card_id: str, base_now: str,
     opening act, moved the assignment row and staged its own seal; this
     runs inside that same transaction, under that lock, and seals
     nothing (the edges are INTERNAL: the caller's seal is the record).
+    `route/apply.py::route_card` and `route/apply.py::override` also call
+    this inside their own transaction (under the card lock already held)
+    when opening the resolve track at `('active', 'owner_assigned')` on a
+    card that already holds a live `assignee_acknowledged` row (#931).
     `base_now`/`resolve_now` are the tuple the caller read under the
     lock. `acknowledge`'s docstring carries the whole reasoning."""
     # §5.9's first resolve transition, in the same breath: the
