@@ -1310,6 +1310,112 @@ class CollectorRoutes(unittest.TestCase):
         self.assertEqual(retired, ["w0"])
 
 
+class CollectorSqlContracts(unittest.TestCase):
+    """Zero-DB SQL contract witnesses for #2635 items 2-4 in tools/ac5_collector.py."""
+
+    _CANONICAL_UUID_REGEX = (
+        r"\A([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+        r"|[0-9a-f]{32}"
+        r"|\{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\}"
+        r"|\{[0-9a-f]{32}\})\Z"
+    )
+
+    @staticmethod
+    def _compact_sql(sql: str) -> str:
+        return " ".join(sql.split())
+
+    def test_assigned_step_binds_not_dispatched_and_card_deadline(self):
+        sql = self._compact_sql(ac5_collector._ASSIGNED_STEP)
+        match = re.search(r"a\.output->>'cause'\s+IN\s*\(([^)]+)\)", sql)
+        self.assertIsNotNone(match, "missing a.output->>'cause' IN (...) clause in _ASSIGNED_STEP")
+        causes = set(re.findall(r"'([^']+)'", match.group(1)))
+        self.assertEqual(
+            causes,
+            {
+                "refusal",
+                "breaker_open",
+                "first_progress",
+                "hard_timeout",
+                "transport_error",
+                "not_dispatched",
+                "card_deadline",
+            },
+        )
+
+    def test_assigned_step_excludes_quarantine_on_deg_and_s_and_orders_deterministically(self):
+        sql = self._compact_sql(ac5_collector._ASSIGNED_STEP)
+        lateral_end = sql.index(") d ON a.output->>'cause' <> 'refusal'")
+        lateral_sql = sql[:lateral_end]
+        outer_sql = sql[lateral_end:]
+
+        for label, fragment, alias in (
+            ("lateral deg", lateral_sql, "deg"),
+            ("outer s", outer_sql, "s"),
+        ):
+            with self.subTest(scope=label):
+                self.assertIn("NOT EXISTS ( SELECT 1 FROM spine.staging_quarantine q", fragment)
+                self.assertIn(f"q.tenant_id = {alias}.tenant_id", fragment)
+                self.assertIn(f"q.staging_row->>'staging_id' = {alias}.staging_id::text", fragment)
+                self.assertIn(
+                    f"CASE WHEN q.staging_row->>'staging_id' ~* '{self._CANONICAL_UUID_REGEX}' "
+                    f"THEN (q.staging_row->>'staging_id')::uuid END ) = {alias}.staging_id",
+                    fragment,
+                )
+
+        self.assertRegex(outer_sql, r"ORDER BY s\.staging_seq ASC\s+LIMIT 1\s*$")
+
+    def test_committed_source_excludes_quarantine_and_orders_by_staging_seq_not_created_at(self):
+        sql = self._compact_sql(ac5_collector._COMMITTED_SOURCE)
+        self.assertIn("NOT EXISTS ( SELECT 1 FROM spine.staging_quarantine q", sql)
+        self.assertIn("q.tenant_id = s.tenant_id", sql)
+        self.assertIn("q.staging_row->>'staging_id' = s.staging_id::text", sql)
+        self.assertIn(
+            f"CASE WHEN q.staging_row->>'staging_id' ~* '{self._CANONICAL_UUID_REGEX}' "
+            "THEN (q.staging_row->>'staging_id')::uuid END ) = s.staging_id",
+            sql,
+        )
+        # Quarantine guard must apply outside the (abstained OR degraded) branch so both arms are covered.
+        self.assertGreater(
+            sql.index("NOT EXISTS ( SELECT 1 FROM spine.staging_quarantine q"),
+            sql.index("jsonb_array_length(s.payload->'steps_degraded') >= 4"),
+        )
+        self.assertIn(
+            "ORDER BY r.report_id, (s.literal = 'understand.abstained') DESC, s.staging_seq ASC, s.staging_id",
+            sql,
+        )
+        self.assertNotIn("s.created_at", sql)
+
+    def test_quarantine_uuid_regex_matches_canonical_forms_and_rejects_malformed_values(self):
+        pattern = re.compile(self._CANONICAL_UUID_REGEX, re.IGNORECASE)
+        sample = uuid.UUID("a1b2c3d4-e5f6-4789-8abc-def012345678")
+        for valid in (
+            str(sample),
+            str(sample).upper(),
+            sample.hex,
+            sample.hex.upper(),
+            f"{{{sample}}}",
+            f"{{{str(sample).upper()}}}",
+            f"{{{sample.hex}}}",
+            f"{{{sample.hex.upper()}}}",
+        ):
+            with self.subTest(valid=valid):
+                self.assertIsNotNone(pattern.search(valid))
+        for invalid in (
+            "",
+            "not-a-uuid",
+            f" {sample}",
+            f"{sample} ",
+            f"{sample}\n",
+            f"{{{sample}",
+            f"{sample}}}",
+            "0" * 31,
+            "0" * 33,
+            "g" * 32,
+        ):
+            with self.subTest(invalid=invalid):
+                self.assertIsNone(pattern.search(invalid))
+
+
 _BASELINE_CAMPAIGN_PAIR = None
 
 

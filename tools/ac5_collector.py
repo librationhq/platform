@@ -418,10 +418,35 @@ def _retire_card(
         )
 
 
+# Exclude staging rows dead-lettered into `spine.staging_quarantine`. Guard the
+# UUID cast with the canonical regex (matching `packages/spine/triage/ratify.py`)
+# so malformed non-UUID `staging_row->>'staging_id'` strings or non-object JSONB
+# rows never raise a PostgreSQL cast error while non-canonical UUID forms
+# (uppercase, 32-hex, braced) still match.
+def _not_quarantined(alias: str) -> str:
+    return (
+        "NOT EXISTS (\n"
+        "    SELECT 1 FROM spine.staging_quarantine q\n"
+        f"    WHERE q.tenant_id = {alias}.tenant_id\n"
+        "      AND (\n"
+        f"          q.staging_row->>'staging_id' = {alias}.staging_id::text\n"
+        "          OR (\n"
+        "              CASE WHEN q.staging_row->>'staging_id' ~*\n"
+        r"              '\A([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+        r"|[0-9a-f]{32}"
+        r"|\{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\}"
+        r"|\{[0-9a-f]{32}\})\Z'" "\n"
+        "              THEN (q.staging_row->>'staging_id')::uuid END\n"
+        f"          ) = {alias}.staging_id\n"
+        "      )\n"
+        ")"
+    )
+
+
 # Bind the assigned pass's committed event to the exact staging_id read by
 # `_COMMITTED_SOURCE`: `understand.abstained` for a native refusal, and the
 # matching `understand.pipeline_degraded` row staged by that pass for an outage.
-_ASSIGNED_STEP = """
+_ASSIGNED_STEP = f"""
 SELECT CASE a.output->>'cause' WHEN 'refusal' THEN 'native_refusal' ELSE 'outage' END,
        CASE a.output->>'cause' WHEN 'refusal' THEN s.staging_id::text ELSE d.staging_id::text END
 FROM spine.ai_runs a
@@ -440,23 +465,28 @@ LEFT JOIN LATERAL (
                                              'not_dispatched','card_deadline']
                AND (deg.payload->>'gated_at_u1' = 'true'
                     OR jsonb_array_length(deg.payload->'steps_degraded') >= 4)))
+      AND {_not_quarantined("deg")}
     ORDER BY deg.staging_seq ASC
     LIMIT 1
 ) d ON a.output->>'cause' <> 'refusal'
 WHERE a.tenant_id = %s AND a.card_id = %s AND a.run_id = %s AND a.step = 'u1'
   AND a.input_refs @> jsonb_build_array('report:' || %s::text)
-  AND a.output->>'cause' IN ('refusal', 'breaker_open', 'first_progress', 'hard_timeout', 'transport_error')
+  AND a.output->>'cause' IN ('refusal', 'breaker_open', 'first_progress', 'hard_timeout', 'transport_error',
+                             'not_dispatched', 'card_deadline')
   AND s.literal = 'understand.abstained' AND s.payload->>'step' = a.step
   AND s.payload->>'cause' = a.output->>'cause'
   AND s.payload->>'ai_run_id' = a.run_id::text
   AND s.payload->'_actor'->>'type' = 'ai_run' AND s.payload->'_actor'->>'ref' = a.run_id::text
+  AND {_not_quarantined("s")}
   AND (a.output->>'cause' = 'refusal' OR d.staging_id IS NOT NULL)
+ORDER BY s.staging_seq ASC
+LIMIT 1
 """
 
 # Read committed base records independently of the public console projection.
 # A trusted step and its ai_run are written together. For an outage the final
 # gated/spread degradation is the event which makes the LEP floor applicable.
-_COMMITTED_SOURCE = """
+_COMMITTED_SOURCE = f"""
 SELECT DISTINCT ON (r.report_id) r.report_id::text,
        CASE s.literal WHEN 'understand.abstained' THEN 'native_refusal' ELSE 'outage' END,
        s.staging_id::text
@@ -479,7 +509,8 @@ WHERE r.tenant_id = %s AND r.card_id = ANY(%s::uuid[]) AND r.report_id = ANY(%s:
                                             'not_dispatched','card_deadline']
                  AND (s.payload->>'gated_at_u1' = 'true'
                       OR jsonb_array_length(s.payload->'steps_degraded') >= 4)))))
-ORDER BY r.report_id, (s.literal = 'understand.abstained') DESC, s.created_at, s.staging_id
+  AND {_not_quarantined("s")}
+ORDER BY r.report_id, (s.literal = 'understand.abstained') DESC, s.staging_seq ASC, s.staging_id
 """
 
 
