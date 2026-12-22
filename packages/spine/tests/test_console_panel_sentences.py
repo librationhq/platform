@@ -3332,6 +3332,17 @@ SHELL_DOCKET: set[str] = {
     "{typeof alarm.observer_looked_at === 'string' && since(alarm.observer_looked_at) && (",
 }
 
+#: Issue #961 ("Two separate presses", Founder Ruling F5): routine
+#: operator-only confirmation chrome (`DRAFT, not locked`) on `CaseRoom.tsx`'s
+#: `SignPanel` and `RefusePanel` inline `.confirmstep` groups, matching
+#: `Holds.tsx`, `Appeals.tsx`, `SeriousEvent.tsx`, and `RecordRequests.tsx`.
+#: Every A43/A44 ratified sentence on `CaseRoom.tsx` remains untouched in TABLE.
+CASEROOM_DOCKET: set[str] = {
+    "Confirm: sign",
+    "Confirm: refuse",
+    "Cancel",
+}
+
 #: DRAFT, not locked (Founder Ruling F5 standing delegation for operator-only
 #: console chrome; Founder Ruling #961 two-separate-presses accessible confirm
 #: route + Journey B / DD-001 / #1041 / #560 follow-up holder & ack_due readout
@@ -3572,6 +3583,8 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
                 found += 1
                 if where == SHELL and said in SHELL_DOCKET:
                     continue
+                if where == CASEROOM and said in CASEROOM_DOCKET:
+                    continue
                 if where == ESCALATIONS and said in ESCALATIONS_DRAFT_DOCKET:
                     continue
                 # `self.fail` and not `assertIn`: the haystack is a hundred
@@ -3600,18 +3613,21 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
         # **116** since 0143's alarm rows added six shell strings (a DRAFT
         # key twice, its admission, a second DRAFT key and two expression opens;
         # each docketed above), **127** including #1180's 11 freeze-switch
-        # stale-lift & review strings, and **135** including Wave AF's 8
+        # stale-lift & review strings, **135** including Wave AF's 8
         # Escalations.tsx strings (7 DRAFT operator chrome strings in
         # `ESCALATIONS_DRAFT_DOCKET` plus the `#961` confirm-step repeat of
-        # ratified `act:close.small`: Quarantine 20 · CaseRoom 41 ·
-        # Escalations 26 · ConsoleShell 48).
+        # ratified `act:close.small`), and **140** including #961's five inline
+        # confirm-step strings on `CaseRoom.tsx` (`SignPanel` + `RefusePanel`
+        # via shared `ActCeremony`: two ratified accountability smalls +
+        # `Confirm: sign` + `Confirm: refuse` + shared `Cancel` button;
+        # Quarantine 20 · CaseRoom 46 · Escalations 26 · ConsoleShell 48).
         self.assertEqual(
-            135, found, f"the JSX-text scan found {found} human-readable "
-            "strings across the ruled surfaces — it reads 135, so the regex "
+            140, found, f"the JSX-text scan found {found} human-readable "
+            "strings across the ruled surfaces — it reads 140, so the regex "
             "has gone deaf or a panel has lost its words")
         self.assertEqual(
-            135, present_found, f"rendered presence count read {present_found} "
-            "(expected 135) — a rendered sentence cannot be replaced by a "
+            140, present_found, f"rendered presence count read {present_found} "
+            "(expected 140) — a rendered sentence cannot be replaced by a "
             "dead binding or unreturned JSX")
         # AND THE DOCKET IS A LIST OF THINGS THAT ARE REALLY THERE. An
         # entry that stops matching is a sentence that moved — the exemption
@@ -3623,6 +3639,12 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             [], sorted(SHELL_DOCKET - shell_said),
             "the shell docket names strings the shell no longer renders: "
             f"{sorted(SHELL_DOCKET - shell_said)}. A standing exemption for "
+            "a sentence that is gone is a hole waiting for the next one")
+        caseroom_said = set(_rendered_presence_strings(CASEROOM, source(CASEROOM)))
+        self.assertEqual(
+            [], sorted(CASEROOM_DOCKET - caseroom_said),
+            "the case-room docket names strings CaseRoom.tsx no longer renders: "
+            f"{sorted(CASEROOM_DOCKET - caseroom_said)}. A standing exemption for "
             "a sentence that is gone is a hole waiting for the next one")
         esc_said = set(_rendered_presence_strings(ESCALATIONS, source(ESCALATIONS)))
         self.assertEqual(
@@ -4338,6 +4360,7 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
         unratified = [
             s for s in scanned
             if not (surf == SHELL and s in SHELL_DOCKET)
+            and not (surf == CASEROOM and s in CASEROOM_DOCKET)
             and not (surf == ESCALATIONS and s in ESCALATIONS_DRAFT_DOCKET)
             and s not in surf_allowed
         ]

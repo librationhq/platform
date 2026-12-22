@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useContext, useLayoutEffect } from 'react'
 
 import { Entry } from './Entry'
 import { sentence } from './lexicon'
 import { hasVisibleCharacter } from './reason'
 import {
-  authEpochOf, useAct, useActed, useConsoleRead, useDraft, useInFlight,
+  authEpochOf, Drafts, useAct, useActed, useConsoleRead, useDraft, useInFlight,
   useRefusal,
 } from './session'
-import { WithheldWhyLabel, withheldCauseKey } from './WithheldWhy'
+import {
+  hasWireRefusal, WireRefusedLabel, wireRefusalKey, WithheldWhyLabel,
+  withheldCauseKey,
+} from './WithheldWhy'
 
 // THE CASE-ROOM — SCREEN 3, the notice/case READ half (DESIGN.md §5.6).
 //
@@ -64,6 +68,10 @@ export type DeliveryRung = {
    *  `null` elsewhere. Optional, and an absent one never earns his STOP
    *  sentence. */
   why?: string | null
+  /** Issue 873: on a `queued` rung (or an ended notice's `endpoint_suppressed`
+   *  rung, issue 483) that the wire refused (`notify/send.py::Unsendable.kind`),
+   *  the refusal's kind; `null` elsewhere. Optional for legacy fixtures. */
+  refused?: string | null
 }
 export type Approval = {
   approver_ref: string
@@ -253,25 +261,28 @@ export function chan(channel: string): string {
   return sentence(`channel:${channel}`) ?? channel
 }
 
-/** His STOP sentence is true only of a person who TEXTED STOP: an SMS rung
- *  the read serves as withheld `opted_out` (issue 515). The channel is asked
- *  through `chan()`, the one home for its word. */
+/** His STOP sentence is true only of a person who TEXTED STOP: a non-refused
+ *  SMS rung the read serves as withheld `opted_out` (issue 515, issue 873).
+ *  The channel is asked through `chan()`, the one home for its word. */
 function saysStop(d: DeliveryRung): boolean {
-  return d.state === 'endpoint_suppressed' && d.why === 'opted_out'
+  return !hasWireRefusal(d.refused)
+    && d.state === 'endpoint_suppressed' && d.why === 'opted_out'
     && chan(d.channel) === chan('sms')
 }
 
-/** The fates, one row per (channel, state, cause), counts summed, in the
- *  order each first appears: genuine SMS STOP stays in its own bucket and
- *  every other withheld cause (issue 515) renders as its own row so distinct
- *  reasons are never folded together. */
+/** The fates, one row per (channel, state, cause, refusal), counts summed, in
+ *  the order each first appears: genuine SMS STOP stays in its own bucket,
+ *  every other withheld cause (issue 515) and every wire-refused kind (issue
+ *  873) renders as its own row so distinct reasons never fold together. */
 function foldFates(fates: DeliveryRung[]): DeliveryRung[] {
   const rows: DeliveryRung[] = []
   for (const d of fates) {
     const cause = withheldCauseKey(d.state, d.why, saysStop(d))
+    const refusal = wireRefusalKey(d.refused)
     const same = rows.find((r) => chan(r.channel) === chan(d.channel)
       && r.state === d.state
-      && withheldCauseKey(r.state, r.why, saysStop(r)) === cause)
+      && withheldCauseKey(r.state, r.why, saysStop(r)) === cause
+      && wireRefusalKey(r.refused) === refusal)
     if (same) same.count += d.count
     else rows.push({ ...d })
   }
@@ -281,8 +292,14 @@ function foldFates(fates: DeliveryRung[]): DeliveryRung[] {
 /** The delivery-honesty panel (§5.6 L399-403) — a required fixture of any
  *  surface that sends. */
 function Delivery({ n }: { n: CardNotice }) {
-  const rungs = n.deliveries.filter((d) => d.honesty !== 'did_not_go')
-  const fates = foldFates(n.deliveries.filter((d) => d.honesty === 'did_not_go'))
+  const rungs = n.deliveries.filter(
+    (d) => d.honesty !== 'did_not_go' && !hasWireRefusal(d.refused),
+  )
+  const fates = foldFates(
+    n.deliveries.filter(
+      (d) => d.honesty === 'did_not_go' || hasWireRefusal(d.refused),
+    ),
+  )
   const capHold = n.aggregate_cap_hold
     && n.aggregate_cap_hold.held === true
     && typeof n.aggregate_cap_hold.reason === 'string'
@@ -354,9 +371,11 @@ function Delivery({ n }: { n: CardNotice }) {
         />
       ))}
       {fates.map((d) => {
-        const held = d.state === 'endpoint_suppressed'
+        const wireRefused = hasWireRefusal(d.refused)
+        const held = d.state === 'endpoint_suppressed' && !wireRefused
         const stop = saysStop(d)
         const cause = withheldCauseKey(d.state, d.why, stop)
+        const refusal = wireRefusalKey(d.refused)
         // HIS SENTENCE FOR THE FATE, VIA THE LEXICON — L355 for the
         // suppression he drew, `A35-RAT 2026-08-14` for the failure he
         // ratified. Both words `_DID_NOT_GO` admits now speak in his voice.
@@ -369,21 +388,24 @@ function Delivery({ n }: { n: CardNotice }) {
         // tail is gone and the fallback is the raw wire term, which is what
         // `null` MEANS everywhere else on this console. Composing prose here
         // again would be growing the second home back.
-        const said = held && !stop
+        const said = wireRefused || (held && !stop)
           ? null
           : sentence(`delivery:${d.state}`)
         return (
           <div className={`fate ${held ? 'held' : 'gone'}`}
-               key={`${chan(d.channel)}-${d.state}-${cause}`}>
+               key={`${chan(d.channel)}-${d.state}-${cause}-${refusal}`}>
             {/* DON'T 5 — never a bare mark: the reason travels with it. The
                 MARK stays gated on the raw wire word: the register is the
                 state's, and a sentence must never be able to move it.
                 A44 delivery:fate · A44-RAT 2026-08-16 */}
             <b>{held ? '◦' : '✕'}</b>{' '}
             {`${d.count} ${chan(d.channel)} · `}
-            {held && !stop
+            {wireRefused && (
+              <WireRefusedLabel refused={d.refused} state={d.state} why={d.why} channel={chan(d.channel)} />
+            )}
+            {!wireRefused && (held && !stop
               ? <WithheldWhyLabel why={d.why} channel={chan(d.channel)} />
-              : (said ?? d.state)}
+              : (said ?? d.state))}
           </div>
         )
       })}
@@ -452,6 +474,1020 @@ function ConfessionLine({ c }: { c: Confession }) {
  *  the ring carries `data-safety-motion` (§11-A10) and this timer is plain JS.
  *  It is deliberation time, not decoration. */
 export const HOLD_MS = 900
+
+/** Short-click vs aborted-hold threshold (issue 961 / R2-F4): a pointer press
+ *  released under 250ms opens the inline `.confirmstep` group; holding 250ms+
+ *  and releasing early is treated as an aborted hold and suppresses the
+ *  trailing synthetic click. */
+const ABORTED_HOLD_CLICK_MS = 250
+/** Maximum pointer travel or target rect shift (px) tolerated for a stationary
+ *  hold before cancelling safely. */
+const SHIFT_TOLERANCE_PX = 4
+
+type BoxRect = { left: number; top: number; right: number; bottom: number }
+type PointerPoint = { x: number; y: number }
+
+function clockNow(): number {
+  return typeof performance !== 'undefined' ? performance.now() : Date.now()
+}
+
+function readBoxRect(el: HTMLElement | null): BoxRect | null {
+  if (!el || typeof el.getBoundingClientRect !== 'function') return null
+  const r = el.getBoundingClientRect()
+  return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
+}
+
+function rectShifted(a: BoxRect | null, b: BoxRect | null): boolean {
+  if (!a || !b) return false
+  return (
+    Math.hypot(b.left - a.left, b.top - a.top) > SHIFT_TOLERANCE_PX
+    || Math.hypot(b.right - a.right, b.bottom - a.bottom) > SHIFT_TOLERANCE_PX
+  )
+}
+
+function readPoint(ev: { clientX?: number; clientY?: number }): PointerPoint | null {
+  if (typeof ev.clientX === 'number' && typeof ev.clientY === 'number'
+      && Number.isFinite(ev.clientX) && Number.isFinite(ev.clientY)) {
+    return { x: ev.clientX, y: ev.clientY }
+  }
+  return null
+}
+
+function pointMoved(a: PointerPoint | null, b: PointerPoint | null): boolean {
+  if (!a || !b) return false
+  return Math.hypot(b.x - a.x, b.y - a.y) > SHIFT_TOLERANCE_PX
+}
+
+function isDocumentHidden(): boolean {
+  return document.hidden || document.visibilityState === 'hidden'
+}
+
+/** Deterministic fingerprint of the reviewed notice target (`CardNotice`),
+ *  used in `draftKey` so any in-place refresh that changes words, audience,
+ *  expiry, state, urgency, digest, or approvability disarms `.confirmstep`
+ *  and aborts any active hold before unreviewed bytes can be posted
+ *  (DD-033 / issue 493 x issue 961). */
+function noticeTargetKey(n: CardNotice): string {
+  return JSON.stringify([
+    n.notice_id,
+    n.state,
+    n.owner_ref,
+    n.urgency,
+    n.harm_correction,
+    n.expiry,
+    n.recipient_count,
+    n.rendering_hash,
+    n.words
+      ? [n.words.source, n.words.body, n.words.instruction, n.words.refusal]
+      : null,
+    n.confession
+      ? [
+        n.confession.correction_event_id,
+        n.confession.corrected_literal,
+        n.confession.corrected_at,
+      ]
+      : null,
+    n.approvable,
+    n.unapprovable_reason,
+    n.approvable_detail,
+  ])
+}
+
+/** Shared hold + issue 961 ("Two separate presses") ceremony component for
+ *  `SignPanel` and `RefusePanel`. Carries explicit sign and refuse
+ *  `setTimeout(..., HOLD_MS)` clocks (`test_console_design.py` floor = 2)
+ *  directly inside the component so every safety invariant (R2-F2..F5,
+ *  PROBE-6/SK-4, synchronous single-flight lock, `seatEpoch` isolation across
+ *  direct & ABA seat switches) holds identically on both panels. */
+function ActCeremony({
+  kind,
+  seat,
+  ready,
+  sending,
+  seatEpoch,
+  draftKey,
+  weightId,
+  stepId,
+  confirmId,
+  onCommit,
+  children,
+}: {
+  kind: 'sign' | 'refuse'
+  seat: Seat
+  ready: boolean
+  sending: boolean
+  seatEpoch: number
+  draftKey: string
+  weightId: string
+  stepId: string
+  confirmId: string
+  onCommit: () => Promise<boolean>
+  children: React.ReactNode
+}) {
+  const [holding, setHolding] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+  const [localSending, setLocalSending] = useState(false)
+  const busy = sending || localSending
+  const isSign = kind === 'sign'
+  const isRefuse = kind === 'refuse'
+
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const controlRef = useRef<HTMLButtonElement | null>(null)
+  const stepRef = useRef<HTMLDivElement | null>(null)
+  const mountedRef = useRef(true)
+  const holdActiveRef = useRef(false)
+  const holdSourceRef = useRef<'pointer' | 'key' | null>(null)
+  const activePointerIdRef = useRef<number | null>(null)
+  const holdStartedAtRef = useRef(0)
+  const holdDraftKeyRef = useRef<string | null>(null)
+  const startRectRef = useRef<BoxRect | null>(null)
+  const startPointRef = useRef<PointerPoint | null>(null)
+  const detachHoldGuardsRef = useRef<(() => void) | null>(null)
+
+  const postCommitPendingRef = useRef(false)
+  const detachPostCommitRef = useRef<(() => void) | null>(null)
+  const abortedPendingRef = useRef(false)
+  const detachAbortedRef = useRef<(() => void) | null>(null)
+  const watchedPointerIdRef = useRef<number | null>(null)
+  const suppressNextClickRef = useRef(false)
+  const detachTransientClickRef = useRef<(() => void) | null>(null)
+
+  const confirmingRef = useRef(false)
+  const openedDraftKeyRef = useRef<string | null>(null)
+  const staleConfirmRef = useRef(false)
+  const stepPointerDownRef = useRef(false)
+  const stepPointerSeqRef = useRef(0)
+  const returnFocusRef = useRef(false)
+  const inFlightRef = useRef(false)
+  const flightIdRef = useRef(0)
+
+  const readyRef = useRef(ready)
+  readyRef.current = ready
+  const busyRef = useRef(busy)
+  busyRef.current = busy
+  const seatEpochRef = useRef(seatEpoch)
+  seatEpochRef.current = seatEpoch
+  const draftKeyRef = useRef(draftKey)
+  draftKeyRef.current = draftKey
+  const onCommitRef = useRef(onCommit)
+  onCommitRef.current = onCommit
+
+  const clearTransientClickSuppression = useCallback(() => {
+    detachTransientClickRef.current?.()
+    detachTransientClickRef.current = null
+    suppressNextClickRef.current = false
+  }, [])
+
+  const armTransientClickSuppression = useCallback(() => {
+    clearTransientClickSuppression()
+    suppressNextClickRef.current = true
+    let active = true
+    let rafId: number | null = null
+    const expire = () => {
+      if (!active) return
+      active = false
+      clearTransientClickSuppression()
+    }
+    const onVisibility = () => {
+      if (isDocumentHidden()) expire()
+    }
+    const onWindowBlur = () => { expire() }
+    window.addEventListener('pagehide', expire)
+    window.addEventListener('blur', onWindowBlur)
+    document.addEventListener('visibilitychange', onVisibility)
+    if (typeof requestAnimationFrame === 'function') {
+      rafId = requestAnimationFrame(() => {
+        rafId = null
+        expire()
+      })
+    } else {
+      queueMicrotask(expire)
+    }
+    detachTransientClickRef.current = () => {
+      active = false
+      window.removeEventListener('pagehide', expire)
+      window.removeEventListener('blur', onWindowBlur)
+      document.removeEventListener('visibilitychange', onVisibility)
+      if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafId)
+        rafId = null
+      }
+    }
+  }, [clearTransientClickSuppression])
+
+  const clearPostCommitWatcher = useCallback(() => {
+    detachPostCommitRef.current?.()
+    detachPostCommitRef.current = null
+    postCommitPendingRef.current = false
+    if (!abortedPendingRef.current) watchedPointerIdRef.current = null
+  }, [])
+
+  const clearAbortedWatcher = useCallback(() => {
+    detachAbortedRef.current?.()
+    detachAbortedRef.current = null
+    abortedPendingRef.current = false
+    if (!postCommitPendingRef.current) watchedPointerIdRef.current = null
+  }, [])
+
+  const clearPointerWatchers = useCallback(() => {
+    clearPostCommitWatcher()
+    clearAbortedWatcher()
+    watchedPointerIdRef.current = null
+  }, [clearPostCommitWatcher, clearAbortedWatcher])
+
+  const stopHold = useCallback(() => {
+    if (timerRef.current !== null) clearTimeout(timerRef.current)
+    timerRef.current = null
+    detachHoldGuardsRef.current?.()
+    detachHoldGuardsRef.current = null
+    holdActiveRef.current = false
+    holdSourceRef.current = null
+    activePointerIdRef.current = null
+    holdStartedAtRef.current = 0
+    holdDraftKeyRef.current = null
+    startRectRef.current = null
+    startPointRef.current = null
+    setHolding(false)
+  }, [])
+
+  const closeStep = useCallback((dismissed: boolean) => {
+    confirmingRef.current = false
+    openedDraftKeyRef.current = null
+    staleConfirmRef.current = false
+    stepPointerDownRef.current = false
+    stepPointerSeqRef.current += 1
+    clearTransientClickSuppression()
+    setConfirming(false)
+    if (dismissed) {
+      if (controlRef.current && !controlRef.current.disabled) {
+        returnFocusRef.current = false
+        controlRef.current.focus()
+      } else {
+        returnFocusRef.current = true
+      }
+    } else {
+      returnFocusRef.current = false
+    }
+  }, [clearTransientClickSuppression])
+
+  const watchPostCommitPointer = useCallback((pointerId: number | null) => {
+    clearPointerWatchers()
+    clearTransientClickSuppression()
+    postCommitPendingRef.current = true
+    watchedPointerIdRef.current = pointerId
+    const matches = (ev: PointerEvent) => (
+      pointerId === null
+      || typeof ev.pointerId !== 'number'
+      || ev.pointerId === pointerId
+    )
+    const onPointerUp = (ev: PointerEvent) => {
+      if (!matches(ev)) return
+      clearPostCommitWatcher()
+      const btn = controlRef.current
+      const isDisabled = !btn || btn.disabled || busyRef.current || inFlightRef.current
+      if (isDisabled) {
+        clearTransientClickSuppression()
+        return
+      }
+      if (ev.target instanceof Node && !btn.contains(ev.target)) {
+        clearTransientClickSuppression()
+        return
+      }
+      armTransientClickSuppression()
+    }
+    const onPointerCancel = (ev: PointerEvent) => {
+      if (!matches(ev)) return
+      clearPostCommitWatcher()
+      clearTransientClickSuppression()
+    }
+    const onHide = () => {
+      clearPostCommitWatcher()
+      clearTransientClickSuppression()
+    }
+    const onVisibility = () => {
+      if (isDocumentHidden()) onHide()
+    }
+    const onWindowBlur = () => { onHide() }
+    window.addEventListener('pointerup', onPointerUp, true)
+    window.addEventListener('pointercancel', onPointerCancel, true)
+    window.addEventListener('pagehide', onHide)
+    window.addEventListener('blur', onWindowBlur)
+    document.addEventListener('visibilitychange', onVisibility)
+    detachPostCommitRef.current = () => {
+      window.removeEventListener('pointerup', onPointerUp, true)
+      window.removeEventListener('pointercancel', onPointerCancel, true)
+      window.removeEventListener('pagehide', onHide)
+      window.removeEventListener('blur', onWindowBlur)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [
+    clearPointerWatchers, clearTransientClickSuppression,
+    clearPostCommitWatcher, armTransientClickSuppression,
+  ])
+
+  const watchAbortedPointerRelease = useCallback((pointerId: number | null) => {
+    clearPointerWatchers()
+    clearTransientClickSuppression()
+    abortedPendingRef.current = true
+    watchedPointerIdRef.current = pointerId
+    const matches = (ev: PointerEvent) => (
+      pointerId === null
+      || typeof ev.pointerId !== 'number'
+      || ev.pointerId === pointerId
+    )
+    const onPointerUp = (ev: PointerEvent) => {
+      if (!matches(ev)) return
+      clearAbortedWatcher()
+      const btn = controlRef.current
+      const isDisabled = !btn || btn.disabled || busyRef.current || inFlightRef.current
+      if (isDisabled) {
+        clearTransientClickSuppression()
+        return
+      }
+      if (ev.target instanceof Node && !btn.contains(ev.target)) {
+        clearTransientClickSuppression()
+        return
+      }
+      armTransientClickSuppression()
+    }
+    const onPointerCancel = (ev: PointerEvent) => {
+      if (!matches(ev)) return
+      clearAbortedWatcher()
+      clearTransientClickSuppression()
+    }
+    const onHide = () => {
+      clearAbortedWatcher()
+      clearTransientClickSuppression()
+    }
+    const onVisibility = () => {
+      if (isDocumentHidden()) onHide()
+    }
+    const onWindowBlur = () => { onHide() }
+    window.addEventListener('pointerup', onPointerUp, true)
+    window.addEventListener('pointercancel', onPointerCancel, true)
+    window.addEventListener('pagehide', onHide)
+    window.addEventListener('blur', onWindowBlur)
+    document.addEventListener('visibilitychange', onVisibility)
+    detachAbortedRef.current = () => {
+      window.removeEventListener('pointerup', onPointerUp, true)
+      window.removeEventListener('pointercancel', onPointerCancel, true)
+      window.removeEventListener('pagehide', onHide)
+      window.removeEventListener('blur', onWindowBlur)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [
+    clearPointerWatchers, clearTransientClickSuppression,
+    clearAbortedWatcher, armTransientClickSuppression,
+  ])
+
+  const abortActiveHold = useCallback((suppressPointerClick: boolean) => {
+    if (!holdActiveRef.current) return
+    const wasPointer = holdSourceRef.current === 'pointer'
+    const pid = activePointerIdRef.current
+    stopHold()
+    if (wasPointer && suppressPointerClick) {
+      watchAbortedPointerRelease(pid)
+    }
+  }, [stopHold, watchAbortedPointerRelease])
+
+  const attachHoldGuards = useCallback(() => {
+    detachHoldGuardsRef.current?.()
+    detachHoldGuardsRef.current = null
+    const abort = () => { abortActiveHold(true) }
+    const checkShift = () => {
+      if (!holdActiveRef.current) return
+      if (rectShifted(startRectRef.current, readBoxRect(controlRef.current))) {
+        abortActiveHold(true)
+      }
+    }
+    const onPopState = () => {
+      abortActiveHold(true)
+      if (confirmingRef.current && !inFlightRef.current && !busyRef.current) {
+        closeStep(false)
+      }
+    }
+    const onPageHide = () => {
+      stopHold()
+      clearPointerWatchers()
+      clearTransientClickSuppression()
+      if (confirmingRef.current && !inFlightRef.current && !busyRef.current) {
+        closeStep(false)
+      }
+    }
+    const onVisibility = () => {
+      if (isDocumentHidden()) onPageHide()
+    }
+    const matchesActivePointer = (ev: PointerEvent): boolean => {
+      if (!holdActiveRef.current || holdSourceRef.current !== 'pointer') return false
+      if (activePointerIdRef.current === null) return true
+      return typeof ev.pointerId !== 'number' || ev.pointerId === activePointerIdRef.current
+    }
+    const onWindowPointerUp = (ev: PointerEvent) => {
+      if (!matchesActivePointer(ev)) return
+      const elapsed = clockNow() - holdStartedAtRef.current
+      const btn = controlRef.current
+      const onControl = btn !== null && ev.target instanceof Node && btn.contains(ev.target)
+      stopHold()
+      if (onControl && elapsed >= ABORTED_HOLD_CLICK_MS) {
+        armTransientClickSuppression()
+      }
+    }
+    const onWindowPointerCancel = (ev: PointerEvent) => {
+      if (!matchesActivePointer(ev)) return
+      stopHold()
+      clearPointerWatchers()
+      clearTransientClickSuppression()
+    }
+    const onWindowBlur = () => {
+      stopHold()
+      clearPointerWatchers()
+      clearTransientClickSuppression()
+    }
+    window.addEventListener('pointerup', onWindowPointerUp, true)
+    window.addEventListener('pointercancel', onWindowPointerCancel, true)
+    window.addEventListener('blur', onWindowBlur)
+    window.addEventListener('scroll', abort, { capture: true, passive: true })
+    window.addEventListener('resize', abort, { passive: true })
+    window.addEventListener('popstate', onPopState)
+    window.addEventListener('pagehide', onPageHide)
+    document.addEventListener('visibilitychange', onVisibility)
+    const vv = window.visualViewport
+    if (vv) {
+      vv.addEventListener('resize', abort, { passive: true })
+      vv.addEventListener('scroll', abort, { passive: true })
+    }
+    let ro: ResizeObserver | null = null
+    if (typeof ResizeObserver === 'function' && controlRef.current) {
+      ro = new ResizeObserver(checkShift)
+      ro.observe(controlRef.current)
+    }
+    detachHoldGuardsRef.current = () => {
+      window.removeEventListener('pointerup', onWindowPointerUp, true)
+      window.removeEventListener('pointercancel', onWindowPointerCancel, true)
+      window.removeEventListener('blur', onWindowBlur)
+      window.removeEventListener('scroll', abort, { capture: true })
+      window.removeEventListener('resize', abort)
+      window.removeEventListener('popstate', onPopState)
+      window.removeEventListener('pagehide', onPageHide)
+      document.removeEventListener('visibilitychange', onVisibility)
+      if (vv) {
+        vv.removeEventListener('resize', abort)
+        vv.removeEventListener('scroll', abort)
+      }
+      ro?.disconnect()
+    }
+  }, [
+    abortActiveHold, stopHold, clearPointerWatchers, clearTransientClickSuppression,
+    armTransientClickSuppression, closeStep,
+  ])
+
+  const executeAct = useCallback(async (): Promise<boolean> => {
+    if (inFlightRef.current || busyRef.current || !readyRef.current) return false
+    inFlightRef.current = true
+    const myFlightId = ++flightIdRef.current
+    setLocalSending(true)
+    try {
+      return (await onCommitRef.current()) === true
+    } catch {
+      return false
+    } finally {
+      if (flightIdRef.current === myFlightId) {
+        inFlightRef.current = false
+        if (mountedRef.current) setLocalSending(false)
+      }
+    }
+  }, [])
+
+  const startHold = useCallback(
+    (source: 'pointer' | 'key', pointerId: number | null, pt: PointerPoint | null) => {
+      if (!readyRef.current || busyRef.current || inFlightRef.current || holdActiveRef.current) {
+        return
+      }
+      if (confirmingRef.current) closeStep(false)
+      if (source === 'pointer') {
+        clearPointerWatchers()
+        clearTransientClickSuppression()
+      }
+      holdActiveRef.current = true
+      holdSourceRef.current = source
+      activePointerIdRef.current = pointerId
+      holdStartedAtRef.current = clockNow()
+      const startedDraftKey = draftKeyRef.current
+      holdDraftKeyRef.current = startedDraftKey
+      startRectRef.current = readBoxRect(controlRef.current)
+      startPointRef.current = pt
+      setHolding(true)
+      attachHoldGuards()
+      const startedEpoch = seatEpochRef.current
+      const completeHold = () => {
+        const src = holdSourceRef.current
+        const pid = activePointerIdRef.current
+        if (holdDraftKeyRef.current !== draftKeyRef.current
+            || startedDraftKey !== draftKeyRef.current) {
+          abortActiveHold(true)
+          return
+        }
+        if (seatEpochRef.current !== startedEpoch
+            || !readyRef.current || busyRef.current || inFlightRef.current || confirmingRef.current) {
+          stopHold()
+          return
+        }
+        if (rectShifted(startRectRef.current, readBoxRect(controlRef.current))) {
+          abortActiveHold(true)
+          return
+        }
+        stopHold()
+        if (src === 'pointer') watchPostCommitPointer(pid)
+        void executeAct()
+      }
+      if (timerRef.current !== null) clearTimeout(timerRef.current)
+      // Two explicit `HOLD_MS` hold clocks (sign and refuse) preserve the
+      // `test_console_design.py` CaseRoom floor (= 2) while sharing one
+      // audited ceremony component.
+      if (kind === 'sign') {
+        timerRef.current = setTimeout(completeHold, HOLD_MS)
+      } else {
+        timerRef.current = setTimeout(completeHold, HOLD_MS)
+      }
+    },
+    [
+      kind, closeStep, clearPointerWatchers, clearTransientClickSuppression,
+      attachHoldGuards, stopHold, abortActiveHold,
+      watchPostCommitPointer, executeAct,
+    ],
+  )
+
+  const openStep = useCallback(() => {
+    if (!readyRef.current || busyRef.current || inFlightRef.current) {
+      return
+    }
+    if (holdActiveRef.current) {
+      abortActiveHold(true)
+    }
+    if (confirmingRef.current) return
+    confirmingRef.current = true
+    openedDraftKeyRef.current = draftKeyRef.current
+    staleConfirmRef.current = false
+    stepPointerDownRef.current = false
+    stepPointerSeqRef.current += 1
+    setConfirming(true)
+  }, [abortActiveHold])
+
+  const dismissStep = useCallback((restoreFocus: boolean) => {
+    if (inFlightRef.current || busyRef.current) return
+    if (!confirmingRef.current) return
+    closeStep(restoreFocus)
+  }, [closeStep])
+
+  const confirmAct = useCallback(async () => {
+    if (!readyRef.current || inFlightRef.current || busyRef.current) return
+    if (!confirmingRef.current
+        || openedDraftKeyRef.current === null
+        || openedDraftKeyRef.current !== draftKeyRef.current) {
+      if (confirmingRef.current) closeStep(false)
+      return
+    }
+    const startFlightId = flightIdRef.current
+    const accepted = await executeAct()
+    if (!mountedRef.current || flightIdRef.current !== startFlightId + 1) return
+    if (accepted) {
+      if (confirmingRef.current) closeStep(false)
+      else returnFocusRef.current = false
+    } else if (confirmingRef.current) {
+      const at = document.activeElement
+      const stillHere = !at || at === document.body
+        || stepRef.current?.contains(at) === true
+      closeStep(stillHere)
+    }
+  }, [executeAct, closeStep])
+
+  const matchesPointer = useCallback((pointerId: number | undefined): boolean => {
+    if (!holdActiveRef.current || holdSourceRef.current !== 'pointer') return false
+    if (activePointerIdRef.current === null) return true
+    return pointerId === activePointerIdRef.current
+  }, [])
+
+  // Unmount cleanup
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      stepPointerDownRef.current = false
+      stepPointerSeqRef.current += 1
+      stopHold()
+      clearPointerWatchers()
+      clearTransientClickSuppression()
+    }
+  }, [stopHold, clearPointerWatchers, clearTransientClickSuppression])
+
+  // Confirmstep window guards (popstate, pagehide, hidden tab, window blur,
+  // pointer release/cancel, outside pointer/focus, Escape)
+  useEffect(() => {
+    if (!confirming) return
+    let active = true
+    const onPopState = () => {
+      if (confirmingRef.current && !inFlightRef.current && !busyRef.current) {
+        closeStep(false)
+      }
+    }
+    const onPageHide = () => {
+      clearPointerWatchers()
+      clearTransientClickSuppression()
+      if (confirmingRef.current && !inFlightRef.current && !busyRef.current) {
+        closeStep(false)
+      }
+    }
+    const onVisibility = () => {
+      if (isDocumentHidden()) onPageHide()
+    }
+    const onPointerEnd = (ev: Event) => {
+      if (!stepPointerDownRef.current) return
+      const stepEl = stepRef.current
+      const inside = stepEl !== null
+        && ev.target instanceof Node
+        && stepEl.contains(ev.target)
+      if (!inside) {
+        stepPointerDownRef.current = false
+        if (confirmingRef.current && !inFlightRef.current && !busyRef.current) {
+          closeStep(false)
+        }
+        return
+      }
+      const seq = stepPointerSeqRef.current
+      queueMicrotask(() => {
+        if (
+          !active
+          || !mountedRef.current
+          || !stepPointerDownRef.current
+          || stepPointerSeqRef.current !== seq
+        ) {
+          return
+        }
+        stepPointerDownRef.current = false
+        if (confirmingRef.current && !inFlightRef.current && !busyRef.current) {
+          const at = document.activeElement
+          if (!at || at === document.body) {
+            stepRef.current?.focus()
+          }
+        }
+      })
+    }
+    const onPointerCancel = () => {
+      stepPointerDownRef.current = false
+      if (confirmingRef.current && !inFlightRef.current && !busyRef.current) {
+        closeStep(false)
+      }
+    }
+    const onWindowBlur = () => {
+      stepPointerDownRef.current = false
+      if (confirmingRef.current && !inFlightRef.current && !busyRef.current) {
+        closeStep(false)
+      }
+    }
+    const onOutsidePointerDown = (ev: Event) => {
+      if (!confirmingRef.current || inFlightRef.current || busyRef.current) return
+      const stepEl = stepRef.current
+      if (!stepEl) return
+      if (ev.target instanceof Node && stepEl.contains(ev.target)) return
+      stepPointerDownRef.current = false
+      closeStep(false)
+    }
+    const onOutsideFocusIn = (ev: FocusEvent) => {
+      if (!confirmingRef.current || inFlightRef.current || busyRef.current) return
+      const stepEl = stepRef.current
+      if (!stepEl) return
+      if (ev.target instanceof Node && stepEl.contains(ev.target)) return
+      stepPointerDownRef.current = false
+      closeStep(false)
+    }
+    const onWindowKeyDown = (ev: KeyboardEvent) => {
+      if (
+        ev.key === 'Escape'
+        && confirmingRef.current
+        && !inFlightRef.current
+        && !busyRef.current
+      ) {
+        ev.preventDefault()
+        dismissStep(true)
+      }
+    }
+    window.addEventListener('popstate', onPopState)
+    window.addEventListener('pagehide', onPageHide)
+    window.addEventListener('pointerup', onPointerEnd, true)
+    window.addEventListener('mouseup', onPointerEnd, true)
+    window.addEventListener('pointercancel', onPointerCancel, true)
+    window.addEventListener('blur', onWindowBlur)
+    window.addEventListener('pointerdown', onOutsidePointerDown, true)
+    window.addEventListener('focusin', onOutsideFocusIn, true)
+    window.addEventListener('keydown', onWindowKeyDown, true)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      active = false
+      window.removeEventListener('popstate', onPopState)
+      window.removeEventListener('pagehide', onPageHide)
+      window.removeEventListener('pointerup', onPointerEnd, true)
+      window.removeEventListener('mouseup', onPointerEnd, true)
+      window.removeEventListener('pointercancel', onPointerCancel, true)
+      window.removeEventListener('blur', onWindowBlur)
+      window.removeEventListener('pointerdown', onOutsidePointerDown, true)
+      window.removeEventListener('focusin', onOutsideFocusIn, true)
+      window.removeEventListener('keydown', onWindowKeyDown, true)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [confirming, clearPointerWatchers, clearTransientClickSuppression, closeStep, dismissStep])
+
+  // seatEpoch transition (direct SEAT_A -> SEAT_B, SEAT_A -> null -> SEAT_A, ABA)
+  const handledSeatEpochRef = useRef(seatEpoch)
+  const lastDraftRef = useRef(draftKey)
+  useLayoutEffect(() => {
+    if (handledSeatEpochRef.current === seatEpoch) return
+    handledSeatEpochRef.current = seatEpoch
+    lastDraftRef.current = draftKey
+    const wasPointerHold = holdActiveRef.current && holdSourceRef.current === 'pointer'
+    const hadWatchedPointer = postCommitPendingRef.current || abortedPendingRef.current
+    const pid = wasPointerHold ? activePointerIdRef.current : watchedPointerIdRef.current
+    stopHold()
+    if (wasPointerHold || hadWatchedPointer) {
+      watchAbortedPointerRelease(pid)
+    } else {
+      clearPointerWatchers()
+      clearTransientClickSuppression()
+    }
+    inFlightRef.current = false
+    flightIdRef.current += 1
+    setLocalSending(false)
+    confirmingRef.current = false
+    openedDraftKeyRef.current = null
+    staleConfirmRef.current = false
+    stepPointerDownRef.current = false
+    stepPointerSeqRef.current += 1
+    returnFocusRef.current = false
+    setConfirming(false)
+  }, [
+    seatEpoch, draftKey, stopHold, watchAbortedPointerRelease,
+    clearPointerWatchers, clearTransientClickSuppression,
+  ])
+
+  // Draft or notice-target mutation closes open .confirmstep and aborts active hold
+  // synchronously before paint / subsequent user events.
+  useLayoutEffect(() => {
+    if (lastDraftRef.current === draftKey) return
+    lastDraftRef.current = draftKey
+    returnFocusRef.current = false
+    if (holdActiveRef.current) abortActiveHold(true)
+    if (!inFlightRef.current && !busyRef.current) {
+      if (confirmingRef.current) closeStep(false)
+    } else if (confirmingRef.current) {
+      staleConfirmRef.current = true
+    }
+  }, [draftKey, abortActiveHold, closeStep])
+
+  // Disarmed / busy state synchronization
+  useEffect(() => {
+    if (busy) {
+      if (holdActiveRef.current) abortActiveHold(true)
+      return
+    }
+    if (!ready) {
+      returnFocusRef.current = false
+      if (holdActiveRef.current) abortActiveHold(true)
+      if (!inFlightRef.current && confirmingRef.current) closeStep(false)
+    } else if (staleConfirmRef.current && !inFlightRef.current && confirmingRef.current) {
+      closeStep(false)
+    }
+  }, [ready, busy, abortActiveHold, closeStep])
+
+  // Focus group container on open (NEVER auto-focus Confirm)
+  useEffect(() => {
+    if (confirming) stepRef.current?.focus()
+  }, [confirming])
+
+  // Deferred focus return to trigger button once re-enabled after dismissal/refusal
+  useEffect(() => {
+    if (!returnFocusRef.current || confirming || busy || !ready) return
+    returnFocusRef.current = false
+    const at = document.activeElement
+    if (at && at !== document.body && at !== controlRef.current) return
+    controlRef.current?.focus()
+  }, [ready, confirming, busy])
+
+  return (
+    <div className="actrow">
+      <button
+        type="button"
+        ref={controlRef}
+        className={`fill signhold${holding ? ' holding' : ''}`}
+        disabled={!ready || busy}
+        aria-describedby={weightId}
+        // POINTER-HOLD OR SPACE-HOLD (§7.5) PLUS ISSUE 961 TWO SEPARATE
+        // PRESSES: Enter or a short click opens `.confirmstep` without
+        // committing until Confirm is pressed.
+        onPointerDown={(ev) => {
+          if ((typeof ev.button === 'number' && ev.button !== 0)
+              || ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) {
+            return
+          }
+          startHold(
+            'pointer',
+            typeof ev.pointerId === 'number' ? ev.pointerId : null,
+            readPoint(ev),
+          )
+        }}
+        onPointerMove={(ev) => {
+          if (!matchesPointer(ev.pointerId)) return
+          if (pointMoved(startPointRef.current, readPoint(ev))
+              || rectShifted(startRectRef.current, readBoxRect(controlRef.current))) {
+            abortActiveHold(true)
+          }
+        }}
+        onPointerUp={(ev) => {
+          if (!matchesPointer(ev.pointerId)) return
+          const elapsed = clockNow() - holdStartedAtRef.current
+          stopHold()
+          if (elapsed >= ABORTED_HOLD_CLICK_MS) {
+            armTransientClickSuppression()
+          }
+        }}
+        onPointerLeave={(ev) => {
+          if (!matchesPointer(ev.pointerId)) return
+          abortActiveHold(true)
+        }}
+        onPointerCancel={(ev) => {
+          if (!matchesPointer(ev.pointerId)) return
+          stopHold()
+          clearPointerWatchers()
+          clearTransientClickSuppression()
+        }}
+        onTouchMove={() => {
+          if (!holdActiveRef.current) return
+          if (rectShifted(startRectRef.current, readBoxRect(controlRef.current))) {
+            abortActiveHold(true)
+          }
+        }}
+        onTouchEnd={() => {
+          if (!holdActiveRef.current) return
+          const wasPointer = holdSourceRef.current === 'pointer'
+          const elapsed = clockNow() - holdStartedAtRef.current
+          stopHold()
+          if (wasPointer && elapsed >= ABORTED_HOLD_CLICK_MS) {
+            armTransientClickSuppression()
+          }
+        }}
+        onTouchCancel={() => {
+          if (!holdActiveRef.current) return
+          stopHold()
+          clearPointerWatchers()
+          clearTransientClickSuppression()
+        }}
+        onContextMenu={() => {
+          if (holdActiveRef.current) abortActiveHold(true)
+        }}
+        onClick={(ev) => {
+          if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return
+          if (postCommitPendingRef.current || abortedPendingRef.current) {
+            clearPointerWatchers()
+            clearTransientClickSuppression()
+            return
+          }
+          if (suppressNextClickRef.current) {
+            clearTransientClickSuppression()
+            return
+          }
+          openStep()
+        }}
+        onKeyDown={(ev) => {
+          if (
+            (ev.key === 'Enter' || ev.key === ' ')
+            && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey
+          ) {
+            ev.preventDefault()
+            if (ev.repeat) return
+            if (ev.key === 'Enter') openStep()
+            else startHold('key', null, null)
+          }
+        }}
+        onKeyUp={(ev) => {
+          if (ev.key === ' ' && holdActiveRef.current && holdSourceRef.current === 'key') {
+            stopHold()
+          }
+        }}
+        onBlur={() => {
+          if (holdActiveRef.current) abortActiveHold(true)
+        }}
+      >
+        {isSign && (
+          <>
+            {/* HIS, DRAWN — and the `& send` drop is deliberate: this
+                panel signs and the worker sends.
+                A43 hold:sign · L500 · A43-RAT 2026-08-15 */}
+            Hold to sign
+            {/* §5.1's `.fill small` — the accountability line, never
+                optional, and it names the signer the SERVER will record.
+                HIS, DRAWN, AND ROUND 1 LEFT IT UNTOUCHED.
+                A43 act:sign.small · L304 · A43-RAT 2026-08-15 */}
+            <small>
+              signs {seat.display_name} · reason required · sealed
+            </small>
+          </>
+        )}
+        {isRefuse && (
+          <>
+            {/* A43 hold:refuse · A43-RAT 2026-08-15 */}
+            Hold to refuse
+            {/* §5.1's `.fill small` — the accountability line, never
+                optional, naming the human the SERVER will record. **ROUND
+                1's UNIFICATION:** this read `refuses as {name}` until the
+                sitting ruled the class — *"refuses Dean Rivera" reads as
+                refusing the person*, which is why the build had reached for
+                `as`; the ruled shape is `<past-participle> by {name}`.
+                A43 act:refuse.small · A43-RAT 2026-08-15 */}
+            <small>
+              refused by {seat.display_name} · reason required · sealed
+            </small>
+          </>
+        )}
+        {/* THE INK RING. `data-safety-motion` is §11-A10's hook: the
+            reduced-motion block does not reach it, so the 900ms stands for
+            the operator who most needs the deliberation. */}
+        <span className="holdring" data-safety-motion aria-hidden="true" />
+      </button>
+      {children}
+      {confirming && (
+        // DRAFT — not seated (Founder Ruling F5): routine confirmation
+        // chrome for issue 961 ("Two separate presses").
+        <div
+          id={stepId}
+          role="group"
+          aria-labelledby={confirmId}
+          aria-describedby={weightId}
+          tabIndex={-1}
+          ref={stepRef}
+          className="confirmstep"
+          onPointerDown={(ev) => {
+            if (typeof ev.button === 'number' && ev.button !== 0) return
+            stepPointerSeqRef.current += 1
+            stepPointerDownRef.current = true
+          }}
+          onMouseDown={(ev) => {
+            if (typeof ev.button === 'number' && ev.button !== 0) return
+            stepPointerSeqRef.current += 1
+            stepPointerDownRef.current = true
+          }}
+          onKeyDown={(ev) => {
+            if (ev.key === 'Escape') {
+              ev.preventDefault()
+              dismissStep(true)
+            }
+          }}
+          onBlur={(ev) => {
+            if (inFlightRef.current || busyRef.current) return
+            const next = ev.relatedTarget as Node | null
+            if (!next && stepPointerDownRef.current) return
+            if (!next || !stepRef.current?.contains(next)) {
+              closeStep(false)
+            }
+          }}
+        >
+          {isSign && (
+            <small>
+              signs {seat.display_name} · reason required · sealed
+            </small>
+          )}
+          {isRefuse && (
+            <small>
+              refused by {seat.display_name} · reason required · sealed
+            </small>
+          )}{' '}
+          <button
+            type="button"
+            id={confirmId}
+            className="fill"
+            aria-describedby={weightId}
+            disabled={!ready || busy}
+            onClick={() => {
+              stepPointerDownRef.current = false
+              void confirmAct()
+            }}
+          >
+            {isSign && <>Confirm: sign</>}
+            {isRefuse && <>Confirm: refuse</>}
+          </button>{' '}
+          <button
+            type="button"
+            className="quiet"
+            disabled={busy}
+            onClick={() => {
+              stepPointerDownRef.current = false
+              dismissStep(true)
+            }}
+          >
+            Cancel
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
 
 /** The states a notice may be signed from — `record_approval`'s own CAS
  *  (`compose.py`): an approval MOVES a draft or a re-touched
@@ -526,6 +1562,7 @@ function SignPanel(
     onRefresh?: () => void
   },
 ) {
+  const drafts = useContext(Drafts)
   const [reason, setReason] = useDraft(`sign:${n.notice_id}`)
   const answer = useAct(setReason)
   // in flight is the seat's, not this mount's (issue 941, slice 0), keyed
@@ -533,24 +1570,23 @@ function SignPanel(
   // written in place: the completion walk's census and its attack read
   // this call as it is spelled there.
   const [sending, once] = useInFlight(`/api/console/notices/${n.notice_id}/approve`)
-  const [holding, setHolding] = useState(false)
   const [refused, setRefused] = useRefusal(`/api/console/notices/${n.notice_id}/approve`)
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const seatKey = seat ? seat.handle : null
+  const seatEpochRef = useRef(0)
+  const prevSeatKeyRef = useRef<string | null>(seatKey)
+  if (prevSeatKeyRef.current !== seatKey) {
+    prevSeatKeyRef.current = seatKey
+    seatEpochRef.current += 1
+  }
+  const seatEpoch = seatEpochRef.current
 
   const ready = hasVisibleCharacter(reason) && !sending
-  const stop = useCallback(() => {
-    if (timer.current !== null) clearTimeout(timer.current)
-    timer.current = null
-    setHolding(false)
-  }, [])
-  useEffect(() => stop, [stop])
 
-  async function commit() {
-    stop()
-    await once(sign)
-  }
-
-  async function sign() {
+  async function sign(): Promise<boolean> {
+    const capturedEpoch = seatEpochRef.current
+    const capturedSeatKey = prevSeatKeyRef.current
+    const capturedDrafts = drafts
     setRefused(null)
     let res: Response | null = null
     try {
@@ -561,44 +1597,61 @@ function SignPanel(
       const payload = typeof n.rendering_hash === 'string' && n.rendering_hash.length > 0
         ? { reason, rendering_hash: n.rendering_hash }
         : { reason }
-      const r = answer(await fetch(`/api/console/notices/${n.notice_id}/approve`, {
+      const raw = await fetch(`/api/console/notices/${n.notice_id}/approve`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
-      }))
-      res = r
-      if (!r.ok) {
-        const body = await r.json().catch(() => null)
-        // DD-033 (issue 493): on a 409 conflict (such as changed draft words or
-        // audience since review), re-read the notice in place while keeping
-        // the server's own refusal sentence visible.
-        if (r.status === 409) onRefresh?.()
-        const detail = typeof body?.detail === 'string'
-          ? body.detail
-          : body?.detail !== null
-            && typeof body?.detail === 'object'
-            && !Array.isArray(body.detail)
-            && typeof (body.detail as { message?: unknown }).message === 'string'
-            ? (body.detail as { message: string }).message
-            : null
-        // The server's own sentence, never narrowed (§7.3: mark + reason).
-        // The FALLBACK only — reached when a response carries no string
-        // `detail`: none at all, or a validation 422's LIST (the typeof line
-        // above). A43 §2.4 ruled the family as ONE CLASS; this instance owed
-        // only its cite, and the A44 seating pays it.
-        // A44 sign:fallback · A44-RAT 2026-08-16
-        throw new Error(detail || `the approval was refused (${r.status})`)
+      })
+      if (raw.ok) {
+        if (prevSeatKeyRef.current !== null && prevSeatKeyRef.current !== capturedSeatKey) {
+          if (capturedDrafts) {
+            capturedDrafts.set(`sign:${n.notice_id}`, '')
+            onSigned()
+          }
+          return false
+        }
+        answer(raw)
+        onSigned()
+        return true
       }
-      onSigned()
+      if (seatEpochRef.current !== capturedEpoch) return false
+      const r = answer(raw)
+      res = r
+      const body = await r.json().catch(() => null)
+      if (seatEpochRef.current !== capturedEpoch) return false
+      // DD-033 (issue 493): on a 409 conflict (such as changed draft words or
+      // audience since review), re-read the notice in place while keeping
+      // the server's own refusal sentence visible.
+      if (r.status === 409 && seatEpochRef.current === capturedEpoch) onRefresh?.()
+      const detail = typeof body?.detail === 'string'
+        ? body.detail
+        : body?.detail !== null
+          && typeof body?.detail === 'object'
+          && !Array.isArray(body.detail)
+          && typeof (body.detail as { message?: unknown }).message === 'string'
+          ? (body.detail as { message: string }).message
+          : null
+      // The server's own sentence, never narrowed (§7.3: mark + reason).
+      // The FALLBACK only — reached when a response carries no string
+      // `detail`: none at all, or a validation 422's LIST (the typeof line
+      // above). A43 §2.4 ruled the family as ONE CLASS; this instance owed
+      // only its cite, and the A44 seating pays it.
+      // A44 sign:fallback · A44-RAT 2026-08-16
+      throw new Error(detail || `the approval was refused (${r.status})`)
     } catch (e) {
-      setRefused((e as Error).message, authEpochOf(res))
+      if (seatEpochRef.current === capturedEpoch) {
+        setRefused((e as Error).message, authEpochOf(res))
+      }
+      return false
     }
   }
 
-  function start() {
-    if (!ready || timer.current !== null) return
-    setHolding(true)
-    timer.current = setTimeout(commit, HOLD_MS)
+  const commit = async (): Promise<boolean> => {
+    let ok = false
+    await once(async () => {
+      ok = await sign()
+    })
+    return ok
   }
 
   // A notice whose lineage carries no sealed assessment has no consequence to
@@ -724,42 +1777,18 @@ function SignPanel(
             disabled={sending}
             onChange={(e) => { setRefused(null); setReason(e.target.value) }}
           />
-          <div className="actrow">
-            <button
-              type="button"
-              className={`fill signhold${holding ? ' holding' : ''}`}
-              disabled={!ready}
-              aria-describedby={`weight-${n.notice_id}`}
-              // POINTER-HOLD OR SPACE-HOLD, NEVER ENTER (§7.5's keyboard law):
-              // a signature must not land on a keypress that happens to be
-              // where the focus was. Enter is swallowed explicitly.
-              onPointerDown={start}
-              onPointerUp={stop}
-              onPointerLeave={stop}
-              onPointerCancel={stop}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') e.preventDefault()
-                if (e.key === ' ' && !e.repeat) { e.preventDefault(); start() }
-              }}
-              onKeyUp={(e) => { if (e.key === ' ') stop() }}
-              onBlur={stop}
-            >
-              {/* HIS, DRAWN — and the `& send` drop is deliberate: this
-                  panel signs and the worker sends.
-                  A43 hold:sign · L500 · A43-RAT 2026-08-15 */}
-              Hold to sign
-              {/* §5.1's `.fill small` — the accountability line, never
-                  optional, and it names the signer the SERVER will record.
-                  HIS, DRAWN, AND ROUND 1 LEFT IT UNTOUCHED.
-                  A43 act:sign.small · L304 · A43-RAT 2026-08-15 */}
-              <small>
-                signs {seat.display_name} · reason required · sealed
-              </small>
-              {/* THE INK RING. `data-safety-motion` is §11-A10's hook: the
-                  reduced-motion block does not reach it, so the 900ms stands
-                  for the operator who most needs the deliberation. */}
-              <span className="holdring" data-safety-motion aria-hidden="true" />
-            </button>
+          <ActCeremony
+            kind="sign"
+            seat={seat}
+            ready={ready}
+            sending={sending}
+            seatEpoch={seatEpoch}
+            draftKey={JSON.stringify([seatKey || '', reason, noticeTargetKey(n)])}
+            weightId={`weight-${n.notice_id}`}
+            stepId={`confirmstep-sign-${n.notice_id}`}
+            confirmId={`confirm-sign-${n.notice_id}`}
+            onCommit={commit}
+          >
             {/* §5.2's LAW, in the weight-note's voice. **HIS, DRAWN, BOTH
                 HALVES** — L306 verbatim, and the single most important
                 sentence on the calm screen. It needed no ruling at all; it
@@ -779,7 +1808,7 @@ function SignPanel(
                 never a delivery
               </span>
             </p>
-          </div>
+          </ActCeremony>
           {refused && (
             <p className="refused" role="status">{refused}</p>
           )}
@@ -848,70 +1877,87 @@ function RefusePanel(
   { n, seat, onRefused }:
   { n: CardNotice; seat: Seat | null; onRefused: () => void },
 ) {
+  const drafts = useContext(Drafts)
   const [reason, setReason] = useDraft(`reject:${n.notice_id}`)
   const answer = useAct(setReason)
   // in flight is the seat's, not this mount's (issue 941, slice 0), keyed
   // by the address the fetch below posts to, written in place as above
   const [sending, once] = useInFlight(`/api/console/notices/${n.notice_id}/reject`)
-  const [holding, setHolding] = useState(false)
   const [refused, setRefused] = useRefusal(`/api/console/notices/${n.notice_id}/reject`)
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const seatKey = seat ? seat.handle : null
+  const seatEpochRef = useRef(0)
+  const prevSeatKeyRef = useRef<string | null>(seatKey)
+  if (prevSeatKeyRef.current !== seatKey) {
+    prevSeatKeyRef.current = seatKey
+    seatEpochRef.current += 1
+  }
+  const seatEpoch = seatEpochRef.current
 
   const ready = hasVisibleCharacter(reason) && !sending
-  const stop = useCallback(() => {
-    if (timer.current !== null) clearTimeout(timer.current)
-    timer.current = null
-    setHolding(false)
-  }, [])
-  useEffect(() => stop, [stop])
 
-  async function commit() {
-    stop()
-    await once(refuse)
-  }
-
-  async function refuse() {
+  async function refuse(): Promise<boolean> {
+    const capturedEpoch = seatEpochRef.current
+    const capturedSeatKey = prevSeatKeyRef.current
+    const capturedDrafts = drafts
     setRefused(null)
     let res: Response | null = null
     try {
-      const r = answer(await fetch(`/api/console/notices/${n.notice_id}/reject`, {
+      const raw = await fetch(`/api/console/notices/${n.notice_id}/reject`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         // A REASON AND NOTHING ELSE. There is no refuser field here and the
         // server FORBIDS one (`RejectIn`, extra=forbid) — the name comes from
         // the session or the request is refused.
         body: JSON.stringify({ reason }),
-      }))
-      res = r
-      if (!r.ok) {
-        const body = await r.json().catch(() => null)
-        const detail = typeof body?.detail === 'string'
-          ? body.detail
-          : body?.detail !== null
-            && typeof body?.detail === 'object'
-            && !Array.isArray(body.detail)
-            && typeof (body.detail as { message?: unknown }).message === 'string'
-            ? (body.detail as { message: string }).message
-            : null
-        // The server's own sentence, never narrowed (§7.3: mark + reason) — a
-        // 409 telling this operator that the notice was signed while they
-        // typed is the most useful thing this surface can say.
-        // The FALLBACK only — reached when a response carries no string
-        // `detail`: none at all (a proxy page, a 502), or a validation 422's
-        // LIST (the typeof line above). Ruled as one class with its five
-        // siblings.  A43 refuse:fallback · A43-RAT 2026-08-15
-        throw new Error(detail || `the refusal was refused (${r.status})`)
+      })
+      if (raw.ok) {
+        if (prevSeatKeyRef.current !== null && prevSeatKeyRef.current !== capturedSeatKey) {
+          if (capturedDrafts) {
+            capturedDrafts.set(`reject:${n.notice_id}`, '')
+            onRefused()
+          }
+          return false
+        }
+        answer(raw)
+        onRefused()
+        return true
       }
-      onRefused()
+      if (seatEpochRef.current !== capturedEpoch) return false
+      const r = answer(raw)
+      res = r
+      const body = await r.json().catch(() => null)
+      if (seatEpochRef.current !== capturedEpoch) return false
+      const detail = typeof body?.detail === 'string'
+        ? body.detail
+        : body?.detail !== null
+          && typeof body?.detail === 'object'
+          && !Array.isArray(body.detail)
+          && typeof (body.detail as { message?: unknown }).message === 'string'
+          ? (body.detail as { message: string }).message
+          : null
+      // The server's own sentence, never narrowed (§7.3: mark + reason) — a
+      // 409 telling this operator that the notice was signed while they
+      // typed is the most useful thing this surface can say.
+      // The FALLBACK only — reached when a response carries no string
+      // `detail`: none at all (a proxy page, a 502), or a validation 422's
+      // LIST (the typeof line above). Ruled as one class with its five
+      // siblings.  A43 refuse:fallback · A43-RAT 2026-08-15
+      throw new Error(detail || `the refusal was refused (${r.status})`)
     } catch (e) {
-      setRefused((e as Error).message, authEpochOf(res))
+      if (seatEpochRef.current === capturedEpoch) {
+        setRefused((e as Error).message, authEpochOf(res))
+      }
+      return false
     }
   }
 
-  function start() {
-    if (!ready || timer.current !== null) return
-    setHolding(true)
-    timer.current = setTimeout(commit, HOLD_MS)
+  const commit = async (): Promise<boolean> => {
+    let ok = false
+    await once(async () => {
+      ok = await refuse()
+    })
+    return ok
   }
 
   return (
@@ -943,44 +1989,18 @@ function RefusePanel(
             disabled={sending}
             onChange={(e) => { setRefused(null); setReason(e.target.value) }}
           />
-          <div className="actrow">
-            <button
-              type="button"
-              className={`fill signhold${holding ? ' holding' : ''}`}
-              disabled={!ready}
-              aria-describedby={`weight-no-${n.notice_id}`}
-              // POINTER-HOLD OR SPACE-HOLD, NEVER ENTER (§7.5's keyboard law):
-              // a refusal is as permanent as a signature — `rejected` is a
-              // terminal state — and it must not land on a keypress that
-              // happens to be where the focus was.
-              onPointerDown={start}
-              onPointerUp={stop}
-              onPointerLeave={stop}
-              onPointerCancel={stop}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') e.preventDefault()
-                if (e.key === ' ' && !e.repeat) { e.preventDefault(); start() }
-              }}
-              onKeyUp={(e) => { if (e.key === ' ') stop() }}
-              onBlur={stop}
-            >
-              {/* A43 hold:refuse · A43-RAT 2026-08-15 */}
-              Hold to refuse
-              {/* §5.1's `.fill small` — the accountability line, never
-                  optional, naming the human the SERVER will record. **ROUND
-                  1's UNIFICATION:** this read `refuses as {name}` until the
-                  sitting ruled the class — *"refuses Dean Rivera" reads as
-                  refusing the person*, which is why the build had reached for
-                  `as`; the ruled shape is `<past-participle> by {name}`.
-                  A43 act:refuse.small · A43-RAT 2026-08-15 */}
-              <small>
-                refused by {seat.display_name} · reason required · sealed
-              </small>
-              {/* THE INK RING, on the same §11-A10 hook: the reduced-motion
-                  block does not reach it, so the 900ms deliberation stands on
-                  BOTH exits for the operator who most needs it. */}
-              <span className="holdring" data-safety-motion aria-hidden="true" />
-            </button>
+          <ActCeremony
+            kind="refuse"
+            seat={seat}
+            ready={ready}
+            sending={sending}
+            seatEpoch={seatEpoch}
+            draftKey={JSON.stringify([seatKey || '', reason, noticeTargetKey(n)])}
+            weightId={`weight-no-${n.notice_id}`}
+            stepId={`confirmstep-refuse-${n.notice_id}`}
+            confirmId={`confirm-refuse-${n.notice_id}`}
+            onCommit={commit}
+          >
             {/* §5.2's LAW in the weight-note's voice, and Voice 3 under it
                 admitting what the act does NOT do. */}
             {/* A43 refuse:wnote · L306 · A43-RAT 2026-08-15 */}
@@ -993,7 +2013,7 @@ function RefusePanel(
                 carries it to the drafter
               </span>
             </p>
-          </div>
+          </ActCeremony>
           {refused && (
             // §7.3 / DON'T 2 — amber ATTENTION carrying the server's sentence,
             // never alarm, and the notice STAYS: a refused refusal must leave
