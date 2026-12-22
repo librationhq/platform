@@ -237,6 +237,19 @@ export function createKeyboardReachHarness(
       return Response.json({ pages: [], assignments: [], follow_ups: [] })
     }
 
+    if (url === '/api/console/oncall/roster' && method === 'GET') {
+      if (!signedIn) return Response.json({}, { status: 401 })
+      return Response.json({ revision: null, primary: null, backup: null })
+    }
+
+    if (url === '/api/console/pages/manual-required' && method === 'GET') {
+      if (!signedIn) return Response.json({}, { status: 401 })
+      return Response.json({
+        pages: [],
+        prompt: 'Use your campus runbook manual path and record what happened.',
+      })
+    }
+
     if (url === '/api/console/appeals' && method === 'GET') {
       if (!signedIn) return Response.json({}, { status: 401 })
       return Response.json({

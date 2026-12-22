@@ -126,6 +126,9 @@ const CONSOLE_READS: Record<string, unknown> = {
   },
   // issue 652: open appeals on this campus (an empty list)
   '/api/console/appeals': { appeals: [] },
+  // Wave N (#3748 Group 2): PG-1 on-call roster & live manual-required pages
+  '/api/console/oncall/roster': { revision: null, primary: null, backup: null },
+  '/api/console/pages/manual-required': { pages: [], prompt: 'No manual path needed.' },
 }
 
 function mockConsoleReads(over: Record<string, unknown> = {}) {

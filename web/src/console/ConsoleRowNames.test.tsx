@@ -97,6 +97,7 @@ const COLLEAGUE = 'a colleague already answered this one a moment ago'
 // on Holds; the two pages' subjects are Holds' two open clocks; the first
 // notice in flight in Holds is also listed in the case room.
 const CARD = 'eeeeeeee-0000-4000-8000-000000000001'
+const WO_LINKED = 'eeeeeeee-0000-4000-8000-000000000077'
 const CARD_2 = 'eeeeeeee-0000-4000-8000-000000000002'
 const CARD_3 = 'eeeeeeee-0000-4000-8000-000000000003'
 const CARD_4 = 'eeeeeeee-0000-4000-8000-000000000004'
@@ -265,6 +266,8 @@ function world(who: typeof SHIELD = SHIELD) {
     if (url.endsWith('/escalations')) return Promise.resolve(json({ escalations: w.reads.escalations }))
     if (url.endsWith('/quarantine')) return Promise.resolve(json({ quarantined: w.reads.quarantined }))
     if (url.endsWith('/dispatch')) return Promise.resolve(json(w.reads.dispatch))
+    if (url.endsWith('/oncall/roster')) return Promise.resolve(json({ revision: null, primary: null, backup: null }))
+    if (url.endsWith('/pages/manual-required')) return Promise.resolve(json({ pages: [], prompt: 'No manual path needed.' }))
     if (url.endsWith('/record-requests')) {
       return Promise.resolve(w.who.handle === SHIELD.handle ? json(w.reads.requests)
         : json({ detail: 'this seat holds no shield role' }, 403))
@@ -275,7 +278,32 @@ function world(who: typeof SHIELD = SHIELD) {
     }
     if (url.endsWith('/notices')) return Promise.resolve(json({ card_id: CARD, notices: w.reads.notices }))
     if (url.endsWith('/holds')) return Promise.resolve(json(w.reads.holds))
-    if (url.endsWith('/late-disposition')) return Promise.resolve(json({ detail: 'no such card' }, 404))
+    if (url.endsWith('/late-disposition')) {
+      return Promise.resolve(json({
+        card_id: CARD,
+        base: 'active',
+        applicable: true,
+        holds: w.reads.holds,
+        audiences: [],
+        work_orders: [{
+          wo_id: WO_LINKED,
+          state: 'linked',
+          created_at: AT,
+          local_close_causes: [],
+          abandoned: false,
+          foreign_provenance: 'unknown',
+        }],
+        last_inch: [],
+        capabilities: {
+          finalizer: 'unavailable',
+          reporter_return: 'unavailable',
+          appeal: 'report_door',
+          late_proof: 'not_evaluated',
+          acceptance_transfer: 'unavailable',
+          same_human_evaluation: 'not_evaluated',
+        },
+      }))
+    }
     if (url.includes('/ledger')) {
       return Promise.resolve(json({ card_id: CARD, entries: [], chain: { entries: 0, breaks: 0,
         first_break: null, at: AT, checked: ['canonical', 'chain'],
@@ -315,6 +343,7 @@ async function open(w: ReturnType<typeof world>) {
                       `why-${DRAFT_1}`]) {
       expect(document.querySelector(`[id="${id}"]`), id).toBeTruthy()
     }
+    expect(document.querySelector('[id$="-cwa-wo-select"]'), 'cwa-wo-select').toBeTruthy()
     if (w.who.handle === SHIELD.handle) {
       expect(document.querySelectorAll(`${RECORD_REQUESTS} article`)).toHaveLength(articles)
     }
@@ -392,6 +421,8 @@ const EXEMPT: Array<[string, (el: Element) => boolean]> = [
   ['the serious-event activate control', (el) => el.closest('.sebox') !== null && el.closest('.seep') === null],
   ['the open appeals failed-read refresh control',
     (el) => el.closest('section.holds[aria-label="Open appeals"]') !== null && el.closest('.esc') === null],
+  ['the on-call roster panel-level controls',
+    (el) => el.closest('section.holds[aria-label="On-call roster and manual-required pages"]') !== null && el.closest('.esc') === null],
   ['the assign form', (el) => el.closest('section.dispatch') !== null && el.closest('.esc') === null
     && el.closest('.card') !== null
     && el.closest('.card')!.querySelector('[id="assign-card"]') !== null],
@@ -465,6 +496,9 @@ const KINDS: Kind[] = [
     rows: (room) => escRows(room, HOLDS, /unanswered$/),
     name: (row) => flat(`${part(row, '.escwho')} ${part(row, '.escmeta > .mono:first-child')}`),
     description: (row) => part(row, '.escmeta') },
+  { kind: 'Card work action', leads: false, acts: true,
+    rows: (room) => escRows(room, 'section[aria-label="Card work actions"]', /^(?:Card work actions|Work-order closure)$/),
+    name: (row) => part(row, '.escwho'), description: (row) => part(row, '.escmeta') },
 ]
 
 /** `refs`: each id the control references, with the row its element was in
