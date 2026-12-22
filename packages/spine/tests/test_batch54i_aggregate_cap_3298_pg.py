@@ -51,6 +51,7 @@ from packages.spine.notify.compose import (  # noqa: E402
 )
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests._approver_seed import seed_approver_cur  # noqa: E402
 
 T1 = "00005401-0000-4000-8000-000000005401"
 T2 = "00005402-0000-4000-8000-000000005402"
@@ -254,6 +255,8 @@ class Batch54iAggregateCapLivePgTest(unittest.TestCase):
                     (approval_id, tenant_id, notice_id),
                 )
         else:
+            with self.su_conn.cursor() as cur:
+                seed_approver_cur(cur, tenant_id, approver_ref)
             approval_id = str(
                 record_approval(
                     self.su_conn,
