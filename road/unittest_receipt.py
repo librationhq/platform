@@ -273,10 +273,7 @@ def timed_group_suite(suite_base=unittest.TestSuite):
                     loaded = self._loader.loadTestsFromName(name)
                     suite_base([loaded]).run(result, debug=debug)
                 finally:
-                    if getattr(result, "_testRunEntered", False):
-                        self._tearDownPreviousClass(None, result)
-                        self._handleModuleTearDown(result)
-                        result._testRunEntered = False
+                    result._testRunEntered = False
                     result._previousTestClass = None
                     result._moduleSetUpFailed = False
                     self._stream.write(

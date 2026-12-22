@@ -249,7 +249,8 @@ def _run_worker(names, *, remainder=False):
             loader = Loader()
         else:
             loader = loader_base()
-        unittest.main(module=None, argv=["unittest", "-v", *args], testLoader=loader)
+        sys.argv = ["unittest", "-v", *args]
+        unittest.main(module=None, argv=sys.argv, testLoader=loader)
     return 0
 
 
@@ -269,7 +270,7 @@ def run_group(tree, modules, worker=1, echo="", receipt_dir=None):
     args = ["-v", *names]
     receipt = None
     with ExitStack() as resources:
-        timing = resources.enter_context(TemporaryFile(mode="w+t", encoding="utf-8"))
+        timing = resources.enter_context(TemporaryFile(mode="w+b"))
         timing_fd = timing.fileno()
         progress = active = None
         active_fd = None
@@ -327,10 +328,22 @@ def run_group(tree, modules, worker=1, echo="", receipt_dir=None):
         stream.close()
         code = proc.wait()
         timing.seek(0)
-        for raw in timing:
+        seen_bytes = 0
+        while seen_bytes < unittest_receipt.MAX_SPOOL:
+            raw = timing.readline(unittest_receipt.MAX_EVENT + 1)
+            if not raw:
+                break
+            seen_bytes += len(raw)
+            if len(raw) > unittest_receipt.MAX_EVENT:
+                if not raw.endswith(b"\n"):
+                    while chunk := timing.readline(unittest_receipt.MAX_EVENT):
+                        seen_bytes += len(chunk)
+                        if chunk.endswith(b"\n") or seen_bytes >= unittest_receipt.MAX_SPOOL:
+                            break
+                continue
             try:
-                entry = json.loads(raw)
-            except json.JSONDecodeError:
+                entry = json.loads(raw.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError, ValueError, RecursionError):
                 continue
             if (isinstance(entry, list) and len(entry) == 3
                     and isinstance(entry[0], str)

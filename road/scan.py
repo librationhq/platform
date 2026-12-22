@@ -25,7 +25,7 @@ KEYS = re.compile(
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 _HOME_HINT = re.compile(r"(?i:users|home)")
 _NEED_STRIP = re.compile(r"[\x00-\x09\x0b-\x1f\x7f-\x9f\u00ad\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufe00-\ufe0f\ufeff\U000e0100-\U000e01ef]|[^\x00-\x7f]")
-_FILE_USERINFO = re.compile(r"(?i:(file:[\\/]{2,}))(?:[^/\r\n\"'`<>\\\s@]++@)++")
+_FILE_USERINFO = re.compile(r"(?i:(file:[\\/]{2,}+))(?:[^/\r\n\"'`<>\\\s@]++@)++")
 _HEX_ESC = re.compile(r"\\(?:x([0-9A-Fa-f]{2})|u([0-9A-Fa-f]{4})|u\{([0-9A-Fa-f]{1,6})\}|U([0-9A-Fa-f]{8})|N\{([^{}\r\n]{1,128})\})")
 _BOUNDARY_ESC = re.compile(r"\\[nrtfv](?=(?:[/\\]|(?i:file:)|[A-Za-z]:))")
 _HOMOGLYPHS = str.maketrans({"\u2044": "/", "\u2215": "/", "\uff0f": "/", "\u29f8": "/",
@@ -37,18 +37,19 @@ _S, _ACCT, _U_ACCT = r"[\\/]", r"\.*+[\w-]", r"(?!libration-ci(?![\w.-]))\.*+[\w
 _WIN_USERS = rf"(?i:Users){_S}++{_ACCT}"
 _POSIX_HOME = rf"(?:Users/++{_U_ACCT}|Users\\++{_U_ACCT}|home/++{_ACCT}|home\\++(?![nrt](?![\w.-])){_ACCT})"
 _URL_SKIP = r"(?<![/\w.-])(?!(?i:file)://)[A-Za-z][A-Za-z0-9+.-]*+://[^\s\"'`<>\\]++(?![\\])"
-_FILE_PFX = r"(?i:file:)(?:[\\/]{2,}(?:localhost|[A-Za-z0-9._-]+)?)?"
-_MNT_PFX = r"/++(?:private|System/Volumes/Data|var|mnt/[A-Za-z]|cygdrive/[A-Za-z]|Volumes/[^/\r\n\"'`<>\\]++)"
-_NT_PFX = (rf"{_S}{{1,2}}(?:(?:\?\?|[?.]){_S}++)?(?:(?i:GLOBALROOT){_S}++(?:\?\?{_S}++)?)?"
-           rf"(?:(?i:UNC)|(?i:Device)){_S}++[^/\r\n\"'`<>\\]++{_S}++")
-_WSL_UNC = rf"{_S}{{2}}(?i:wsl(?:\.localhost|\$)){_S}++[^/\r\n\"'`<>\\]++{_S}++(?i:home){_S}++{_ACCT}"
-_PLAIN_UNC = rf"{_S}{{2}}[^/\r\n\"'`<>\\]++{_S}++(?:(?i:Users)|(?i:home)){_S}++{_ACCT}"
+_MNT_HOME = (rf"(?:(?:private|System/Volumes/Data|var|Volumes/[^/\r\n\"'`<>\\]++)/++{_POSIX_HOME}"
+             rf"|(?:mnt|cygdrive)/[A-Za-z]/++(?:{_POSIX_HOME}|{_WIN_USERS}))")
+_NT_BODY = (rf"(?:(?:\?\?|[?.]){_S}++)?(?:(?i:GLOBALROOT){_S}++(?:\?\?{_S}++)?)?"
+            rf"(?:(?i:UNC)|(?i:Device)){_S}++[^/\r\n\"'`<>\\]++{_S}++{_WIN_USERS}")
+_WSL_BODY = rf"(?i:wsl(?:\.localhost|\$)){_S}++[^/\r\n\"'`<>\\]++{_S}++(?i:home){_S}++{_ACCT}"
+_UNC_BODY = rf"[^/\r\n\"'`<>\\]++{_S}++(?:(?i:Users)|(?i:home)){_S}++{_ACCT}"
 _WIN_DRIVE = rf"(?:{_S}{{2}}[?.]{_S}++)?[A-Za-z][:|](?:{_S}++|\.{_S}++)?{_WIN_USERS}"
-
+_FILE_TAIL = rf"(?:{_MNT_HOME}|{_POSIX_HOME}|{_WIN_DRIVE}|{_NT_BODY}|{_WSL_BODY})"
+_FILE_URI = (rf"(?i:file:)(?:{_S}{{3,}}+(?:{_FILE_TAIL}|{_UNC_BODY})|{_S}{{2}}(?!{_S})"
+             rf"(?:(?:[A-Za-z0-9._-]++{_S}++)?{_FILE_TAIL}|{_UNC_BODY})|{_S}(?!{_S}){_FILE_TAIL}|{_WIN_DRIVE})")
 PATH_START = re.compile(
     rf"(?P<url>{_URL_SKIP})|(?P<home>"
-    rf"(?<![\w./\\~-])(?:{_FILE_PFX}(?:/++{_POSIX_HOME}|{_MNT_PFX}/{_POSIX_HOME}|{_S}?{_WIN_DRIVE}|{_NT_PFX}{_WIN_USERS}|{_WSL_UNC})"
-    rf"|{_MNT_PFX}/{_POSIX_HOME}|/++{_POSIX_HOME}|{_WIN_DRIVE}|{_NT_PFX}{_WIN_USERS}|{_WSL_UNC}|{_PLAIN_UNC})"
+    rf"(?<![\w./\\~-])(?:{_FILE_URI}|/++(?:{_MNT_HOME}|{_POSIX_HOME})|{_WIN_DRIVE}|{_S}{{1,2}}{_NT_BODY}|{_S}{{2}}(?:{_WSL_BODY}|{_UNC_BODY}))"
     rf"|{_S}(?:Users/++{_U_ACCT}|home/++{_ACCT})[^\s/\"'`<>\\]*+\\|\\(?:(?i:Users)|(?i:home))\\++{_ACCT})"
 )
 
@@ -250,10 +251,8 @@ def scan_change(tree, changes, messages=(), his=lambda path: False):
             elif stat.S_ISREG(st.st_mode):
                 with open(full, encoding="utf-8", errors="replace") as fh:
                     found += scan_text(label, fh.read())
-        except FileNotFoundError:
-            continue
-        except OSError:
-            found.append(f"unreadable changed path {k} of {len(changes)}")
+        except FileNotFoundError: continue
+        except OSError: found.append(f"unreadable changed path {k} of {len(changes)}")
     for k, message in enumerate(messages, 1):
         found += scan_text(f"commit message {k}", message)
     return found
