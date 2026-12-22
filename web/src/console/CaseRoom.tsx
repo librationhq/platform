@@ -522,6 +522,10 @@ function isDocumentHidden(): boolean {
   return document.hidden || document.visibilityState === 'hidden'
 }
 
+function isSpaceKey(ev: { key: string; code?: string }): boolean {
+  return ev.key === ' ' || ev.code === 'Space' || ev.key === 'Spacebar'
+}
+
 /** Deterministic fingerprint of the reviewed notice target (`CardNotice`),
  *  used in `draftKey` so any in-place refresh that changes words, audience,
  *  expiry, state, urgency, digest, or approvability disarms `.confirmstep`
@@ -770,12 +774,14 @@ function ActCeremony({
     const onWindowBlur = () => { onHide() }
     window.addEventListener('pointerup', onPointerUp, true)
     window.addEventListener('pointercancel', onPointerCancel, true)
+    window.addEventListener('touchcancel', onHide, true)
     window.addEventListener('pagehide', onHide)
     window.addEventListener('blur', onWindowBlur)
     document.addEventListener('visibilitychange', onVisibility)
     detachPostCommitRef.current = () => {
       window.removeEventListener('pointerup', onPointerUp, true)
       window.removeEventListener('pointercancel', onPointerCancel, true)
+      window.removeEventListener('touchcancel', onHide, true)
       window.removeEventListener('pagehide', onHide)
       window.removeEventListener('blur', onWindowBlur)
       document.removeEventListener('visibilitychange', onVisibility)
@@ -825,12 +831,14 @@ function ActCeremony({
     const onWindowBlur = () => { onHide() }
     window.addEventListener('pointerup', onPointerUp, true)
     window.addEventListener('pointercancel', onPointerCancel, true)
+    window.addEventListener('touchcancel', onHide, true)
     window.addEventListener('pagehide', onHide)
     window.addEventListener('blur', onWindowBlur)
     document.addEventListener('visibilitychange', onVisibility)
     detachAbortedRef.current = () => {
       window.removeEventListener('pointerup', onPointerUp, true)
       window.removeEventListener('pointercancel', onPointerCancel, true)
+      window.removeEventListener('touchcancel', onHide, true)
       window.removeEventListener('pagehide', onHide)
       window.removeEventListener('blur', onWindowBlur)
       document.removeEventListener('visibilitychange', onVisibility)
@@ -898,6 +906,16 @@ function ActCeremony({
       clearPointerWatchers()
       clearTransientClickSuppression()
     }
+    const onWindowTouchCancel = () => {
+      stopHold()
+      clearPointerWatchers()
+      clearTransientClickSuppression()
+    }
+    const onWindowKeyUp = (ev: KeyboardEvent) => {
+      if (isSpaceKey(ev) && holdActiveRef.current && holdSourceRef.current === 'key') {
+        stopHold()
+      }
+    }
     const onWindowBlur = () => {
       stopHold()
       clearPointerWatchers()
@@ -905,6 +923,8 @@ function ActCeremony({
     }
     window.addEventListener('pointerup', onWindowPointerUp, true)
     window.addEventListener('pointercancel', onWindowPointerCancel, true)
+    window.addEventListener('touchcancel', onWindowTouchCancel, true)
+    window.addEventListener('keyup', onWindowKeyUp, true)
     window.addEventListener('blur', onWindowBlur)
     window.addEventListener('scroll', abort, { capture: true, passive: true })
     window.addEventListener('resize', abort, { passive: true })
@@ -924,6 +944,8 @@ function ActCeremony({
     detachHoldGuardsRef.current = () => {
       window.removeEventListener('pointerup', onWindowPointerUp, true)
       window.removeEventListener('pointercancel', onWindowPointerCancel, true)
+      window.removeEventListener('touchcancel', onWindowTouchCancel, true)
+      window.removeEventListener('keyup', onWindowKeyUp, true)
       window.removeEventListener('blur', onWindowBlur)
       window.removeEventListener('scroll', abort, { capture: true })
       window.removeEventListener('resize', abort)
@@ -960,7 +982,7 @@ function ActCeremony({
 
   const startHold = useCallback(
     (source: 'pointer' | 'key', pointerId: number | null, pt: PointerPoint | null) => {
-      if (!readyRef.current || busyRef.current || inFlightRef.current || holdActiveRef.current) {
+      if (isDocumentHidden() || !readyRef.current || busyRef.current || inFlightRef.current || holdActiveRef.current) {
         return
       }
       if (confirmingRef.current) closeStep(false)
@@ -987,7 +1009,8 @@ function ActCeremony({
           abortActiveHold(true)
           return
         }
-        if (seatEpochRef.current !== startedEpoch
+        if (isDocumentHidden()
+            || seatEpochRef.current !== startedEpoch
             || !readyRef.current || busyRef.current || inFlightRef.current || confirmingRef.current) {
           stopHold()
           return
@@ -1018,7 +1041,7 @@ function ActCeremony({
   )
 
   const openStep = useCallback(() => {
-    if (!readyRef.current || busyRef.current || inFlightRef.current) {
+    if (isDocumentHidden() || !readyRef.current || busyRef.current || inFlightRef.current) {
       return
     }
     if (holdActiveRef.current) {
@@ -1040,6 +1063,12 @@ function ActCeremony({
   }, [closeStep])
 
   const confirmAct = useCallback(async () => {
+    if (isDocumentHidden()) {
+      if (confirmingRef.current && !inFlightRef.current && !busyRef.current) {
+        closeStep(false)
+      }
+      return
+    }
     if (!readyRef.current || inFlightRef.current || busyRef.current) return
     if (!confirmingRef.current
         || openedDraftKeyRef.current === null
@@ -1357,7 +1386,7 @@ function ActCeremony({
         }}
         onKeyDown={(ev) => {
           if (
-            (ev.key === 'Enter' || ev.key === ' ')
+            (ev.key === 'Enter' || isSpaceKey(ev))
             && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey
           ) {
             ev.preventDefault()
@@ -1367,7 +1396,7 @@ function ActCeremony({
           }
         }}
         onKeyUp={(ev) => {
-          if (ev.key === ' ' && holdActiveRef.current && holdSourceRef.current === 'key') {
+          if (isSpaceKey(ev) && holdActiveRef.current && holdSourceRef.current === 'key') {
             stopHold()
           }
         }}

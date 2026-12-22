@@ -247,6 +247,8 @@ function panelParts(container: HTMLElement, panelSelector: string) {
 }
 
 afterEach(() => {
+  Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+  Object.defineProperty(document, 'hidden', { value: false, configurable: true })
   cleanup()
   vi.useRealTimers()
   vi.restoreAllMocks()
@@ -1170,4 +1172,174 @@ describe('Part 2 — issue 961: accessible .confirmstep route on BOTH SignPanel 
     expect(seenStepIds.size).toBe(4)
     expect(seenConfirmIds.size).toBe(4)
   })
+
+  it.each(PANELS)(
+    '$name: R2-F2 Option+Space (NBSP key with code Space) and legacy Spacebar keyup cancel Space hold before HOLD_MS with 0 POSTs (issue 961)',
+    async ({ panelSelector, reason }) => {
+      const { container, posts } = await mountActs()
+      const { input, trigger } = panelParts(container, panelSelector)
+      fireEvent.change(input, { target: { value: reason } })
+      vi.useFakeTimers()
+
+      // 1. Option+Space release on trigger button (macOS sends key='\u00a0', code='Space', altKey=true)
+      fireEvent.keyDown(trigger, { key: ' ', code: 'Space' })
+      expect(trigger.className).toContain('holding')
+      act(() => { vi.advanceTimersByTime(HOLD_MS - 100) })
+      fireEvent.keyUp(trigger, { key: '\u00a0', code: 'Space', altKey: true })
+      expect(trigger.className).not.toContain('holding')
+      await act(async () => {
+        vi.advanceTimersByTime(HOLD_MS)
+        await flushMicrotasks()
+      })
+      expect(posts).toEqual([])
+
+      // 2. Legacy Spacebar keyup on trigger button
+      fireEvent.keyDown(trigger, { key: ' ', code: 'Space' })
+      expect(trigger.className).toContain('holding')
+      act(() => { vi.advanceTimersByTime(HOLD_MS - 100) })
+      fireEvent.keyUp(trigger, { key: 'Spacebar' })
+      expect(trigger.className).not.toContain('holding')
+      await act(async () => {
+        vi.advanceTimersByTime(HOLD_MS)
+        await flushMicrotasks()
+      })
+      expect(posts).toEqual([])
+
+      // 3. Window-level capture keyup with Option+Space cancels active Space hold cleanly
+      fireEvent.keyDown(trigger, { key: ' ', code: 'Space' })
+      expect(trigger.className).toContain('holding')
+      act(() => { vi.advanceTimersByTime(HOLD_MS - 100) })
+      act(() => {
+        window.dispatchEvent(new KeyboardEvent('keyup', { key: '\u00a0', code: 'Space', altKey: true }))
+      })
+      expect(trigger.className).not.toContain('holding')
+      await act(async () => {
+        vi.advanceTimersByTime(HOLD_MS)
+        await flushMicrotasks()
+      })
+      expect(posts).toEqual([])
+    },
+  )
+
+  it.each(PANELS)(
+    '$name: R2-F3 capture-phase window touchcancel tears down aborted-hold and post-commit watchers with 0 leaked listeners so next click opens .confirmstep (issue 961)',
+    async ({ panelSelector, reason }) => {
+      const { container, posts } = await mountActs(
+        [makeDraftNotice()],
+        () => jsonResponse({ detail: 'refused for touchcancel watcher check' }, 409),
+      )
+      const { panel, input, trigger } = panelParts(container, panelSelector)
+      fireEvent.change(input, { target: { value: reason } })
+      vi.useFakeTimers()
+
+      const tracked = new Set(['pointerup', 'pointercancel', 'touchcancel', 'blur', 'pagehide'])
+      const origAdd = window.addEventListener.bind(window)
+      const origRemove = window.removeEventListener.bind(window)
+      const active = new Map<string, Set<EventListenerOrEventListenerObject>>()
+      const keyOf = (type: string, opts?: boolean | AddEventListenerOptions) => {
+        const cap = typeof opts === 'boolean' ? opts : Boolean(opts && opts.capture)
+        return `${type}:${cap}`
+      }
+      vi.spyOn(window, 'addEventListener').mockImplementation((type, listener, options) => {
+        if (tracked.has(type) && listener) {
+          const k = keyOf(type, options)
+          let set = active.get(k)
+          if (!set) {
+            set = new Set()
+            active.set(k, set)
+          }
+          set.add(listener)
+        }
+        return origAdd(type, listener as EventListenerOrEventListenerObject, options)
+      })
+      vi.spyOn(window, 'removeEventListener').mockImplementation((type, listener, options) => {
+        if (tracked.has(type) && listener) {
+          const k = keyOf(type, options)
+          const set = active.get(k)
+          if (set) {
+            set.delete(listener)
+            if (set.size === 0) active.delete(k)
+          }
+        }
+        return origRemove(type, listener as EventListenerOrEventListenerObject, options)
+      })
+      const leakedListeners = () => [...active.entries()].flatMap(([k, s]) => [...s].map(() => k))
+
+      // 1. Aborted-hold watcher: pointerDown -> pointerLeave -> non-bubbling touchcancel on document.body
+      fireEvent.pointerDown(trigger, { button: 0, pointerId: 101 })
+      fireEvent.pointerLeave(trigger, { pointerId: 101 })
+      act(() => {
+        document.body.dispatchEvent(new Event('touchcancel', { bubbles: false }))
+      })
+      expect(leakedListeners()).toEqual([])
+
+      fireEvent.click(trigger)
+      const stepAfterAbort = panel.querySelector<HTMLElement>('.confirmstep')
+      expect(stepAfterAbort, 'next short click stuck suppressed after aborted-hold touchcancel').toBeTruthy()
+      fireEvent.keyDown(stepAfterAbort!, { key: 'Escape' })
+      expect(panel.querySelector('.confirmstep')).toBeNull()
+
+      // 2. Post-commit watcher: 900ms hold commits (409 re-enables trigger) -> non-bubbling touchcancel on document.body
+      fireEvent.pointerDown(trigger, { button: 0, pointerId: 102 })
+      await act(async () => {
+        vi.advanceTimersByTime(HOLD_MS)
+        await flushMicrotasks()
+      })
+      expect(posts).toHaveLength(1)
+      expect(trigger.disabled).toBe(false)
+
+      act(() => {
+        document.body.dispatchEvent(new Event('touchcancel', { bubbles: false }))
+      })
+      expect(leakedListeners()).toEqual([])
+
+      fireEvent.click(trigger)
+      const stepAfterCommit = panel.querySelector<HTMLElement>('.confirmstep')
+      expect(stepAfterCommit, 'next short click stuck suppressed after post-commit touchcancel').toBeTruthy()
+      fireEvent.keyDown(stepAfterCommit!, { key: 'Escape' })
+      expect(panel.querySelector('.confirmstep')).toBeNull()
+    },
+  )
+
+  it.each(PANELS)(
+    '$name: R2-F4 hidden-tab guard blocks openStep on click/Enter and blocks confirmAct POST while closing .confirmstep cleanly (issue 961)',
+    async ({ panelSelector, confirmName, reason }) => {
+      const { container, posts } = await mountActs()
+      const { panel, input, trigger } = panelParts(container, panelSelector)
+      fireEvent.change(input, { target: { value: reason } })
+
+      // 1. Hidden tab (hidden=true, visibilityState='hidden'): click & Enter must NOT mount .confirmstep
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+      fireEvent.click(trigger)
+      expect(panel.querySelector('.confirmstep')).toBeNull()
+      fireEvent.keyDown(trigger, { key: 'Enter' })
+      expect(panel.querySelector('.confirmstep')).toBeNull()
+
+      // Also when only visibilityState='hidden' with hidden=false
+      Object.defineProperty(document, 'hidden', { value: false, configurable: true })
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+      fireEvent.click(trigger)
+      expect(panel.querySelector('.confirmstep')).toBeNull()
+      fireEvent.keyDown(trigger, { key: 'Enter' })
+      expect(panel.querySelector('.confirmstep')).toBeNull()
+
+      // 2. Open .confirmstep while visible, then hide tab without visibilitychange -> Confirm click MUST NOT POST and closes cleanly
+      Object.defineProperty(document, 'hidden', { value: false, configurable: true })
+      Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+      fireEvent.keyDown(trigger, { key: 'Enter' })
+      const step = panel.querySelector<HTMLElement>('.confirmstep')!
+      expect(step).toBeTruthy()
+      const confirmBtn = within(step).getByRole('button', { name: confirmName })
+
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+      await act(async () => {
+        fireEvent.click(confirmBtn)
+        await flushMicrotasks()
+      })
+      expect(posts).toEqual([])
+      expect(panel.querySelector('.confirmstep')).toBeNull()
+    },
+  )
 })
