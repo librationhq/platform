@@ -448,7 +448,33 @@ main.console {
   flex-wrap: wrap;
 }
 .console .signhold { position: relative; }
-.console .signhold:disabled { opacity: .55; }
+
+/* Clearing the reason can disable a still-running hold. Keep its
+   armed face and ring together until the hold actually ends. */
+.console .signhold:disabled { opacity: 1; }
+.console .signhold.freezethrow:disabled:not(.holding) { border-style: dashed; }
+@media (forced-colors: none) {
+  /* Cut both ways so the face and its selection change together. */
+  .console .signhold,
+  .console .signhold small { transition-property: none; }
+  .console .signhold:disabled:not(.holding) {
+    background: var(--sunk);
+    color: var(--ink-muted);
+    box-shadow: inset 0 0 0 1px var(--ink-muted);
+  }
+  .console .signhold.freezethrow:disabled:not(.holding) { box-shadow: none; }
+  .console .signhold:disabled:not(.holding) small { color: var(--ink); }
+}
+@media (forced-colors: active) {
+  /* Make the system ink change explicit on both lines. */
+  .console .signhold:disabled,
+  .console .signhold:disabled small { color: GrayText; }
+  .console .signhold:not(.freezethrow):disabled:not(.holding):not(:focus-visible) {
+    outline: 2px dashed currentColor;
+    outline-offset: -3px;
+  }
+}
+
 /* **THE WEIGHT-NOTE** · L101, L306 — 12.5px `--ink-muted`, max 240px, the
    consequence in BOLD INK. §5.2: "not a count in a table — a sentence about
    phones ringing", and it is not optional. */
@@ -467,6 +493,23 @@ main.console {
   text-transform: uppercase;
   color: var(--struct-text);
   margin-top: 4px;
+}
+
+/* Match selection to the face. A disabled hold still shows its
+   armed face until release. Freeze always uses the opposite pair. */
+@media screen and (forced-colors: none) {
+  .console button.signhold::selection,
+  .console button.signhold small::selection {
+    color: var(--acc);
+    background-color: var(--on-acc);
+  }
+  .console button.signhold.freezethrow::selection,
+  .console button.signhold.freezethrow small::selection,
+  .console button.signhold:disabled:not(.holding)::selection,
+  .console button.signhold:disabled:not(.holding) small::selection {
+    color: var(--on-acc);
+    background-color: var(--acc);
+  }
 }
 
 /* THE INK RING · §7.5 L500-503 — 2px, filling over `--dur-hold-sign`, on the
