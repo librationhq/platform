@@ -39,6 +39,8 @@ type PointerEventLike = {
   target?: EventTarget | null; nativeEvent?: { isTrusted?: boolean }
 }
 type ModifierEventLike = { ctrlKey: boolean; altKey: boolean; metaKey: boolean; shiftKey: boolean }
+type KeyEventLike = { key: string; code?: string }
+type CompatDeadlinesRef = { current: Map<string, number> }
 export type Seat = { handle: string; display_name?: string }
 type ReadOutcome<T> =
   | { kind: 'ok'; data: T }
@@ -53,6 +55,7 @@ type HoldNamed = { act: string; name: string }
 type NoticeActProps = {
   notice: CardNotice; seat: Seat
   seatSessionGenRef: { current: number }
+  compatDeadlinesRef?: CompatDeadlinesRef
   onOutcome: (
     kind: CardBannerKind,
     act: CardNoticeActKind,
@@ -65,6 +68,7 @@ type NoticeActProps = {
 type HoldToSignProps = {
   ready: boolean; sending: boolean; seatHandle?: string | null; draftKey?: string
   label: string; small: string; weight: string; named?: HoldNamed
+  compatDeadlinesRef?: CompatDeadlinesRef
   onCommit: () => Promise<boolean>
 }
 
@@ -73,6 +77,10 @@ const signerName = (seat: Seat): string => seat.display_name || seat.handle
 const isDocumentHidden = (): boolean => document.hidden || document.visibilityState === 'hidden'
 const hasModifierKey = (ev: ModifierEventLike): boolean =>
   ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey
+const isEnterKey = (ev: KeyEventLike): boolean =>
+  ev.key === 'Enter' || ev.code === 'NumpadEnter'
+const isSpaceKey = (ev: KeyEventLike): boolean =>
+  ev.key === ' ' || ev.code === 'Space' || ev.key === 'Spacebar'
 const isForeignPointer = (trackedId: number | null, ev: { pointerId?: number }): boolean =>
   trackedId !== null && typeof ev.pointerId === 'number' && ev.pointerId !== trackedId
 const isSecondaryPointer = (ev: PointerEventLike): boolean => {
@@ -195,7 +203,7 @@ async function postAction({
 }
 
 function HoldToSign({
-  ready, sending, seatHandle, draftKey, label, small, weight, named, onCommit,
+  ready, sending, seatHandle, draftKey, label, small, weight, named, compatDeadlinesRef, onCommit,
 }: HoldToSignProps) {
   const weightId = useId()
   const [holding, setHolding] = useState(false)
@@ -213,7 +221,8 @@ function HoldToSign({
   const startRect = useRef<BoxRect | null>(null)
   const activePointerId = useRef<number | null>(null)
   const committedPointerId = useRef<number | null>(null)
-  const suppressClickUntil = useRef<number>(0)
+  const localSuppressClickUntil = useRef<number>(0)
+  const compatKey = named ? named.act : null
   const pointerHeldCommitted = useRef(false)
   const detachHoldGuards = useRef<(() => void) | null>(null)
   const detachPostCommitPointer = useRef<(() => void) | null>(null)
@@ -235,6 +244,38 @@ function HoldToSign({
   const stepRef = useRef<HTMLDivElement | null>(null)
   const returnFocus = useRef(false)
 
+  const readSuppressUntil = useCallback((): number => {
+    const now = Date.now()
+    const map = compatDeadlinesRef ? compatDeadlinesRef.current : null
+    if (map && compatKey) {
+      let deadline = 0
+      for (const [k, exp] of map) {
+        if (exp <= now) map.delete(k)
+        else if (k === compatKey) deadline = exp
+      }
+      return deadline
+    }
+    if (localSuppressClickUntil.current <= now) {
+      localSuppressClickUntil.current = 0
+      return 0
+    }
+    return localSuppressClickUntil.current
+  }, [compatDeadlinesRef, compatKey])
+
+  const writeSuppressUntil = useCallback((deadline: number) => {
+    const now = Date.now()
+    const map = compatDeadlinesRef ? compatDeadlinesRef.current : null
+    if (map && compatKey) {
+      for (const [k, exp] of map) {
+        if (exp <= now) map.delete(k)
+      }
+      if (deadline > now) map.set(compatKey, deadline)
+      else map.delete(compatKey)
+    } else {
+      localSuppressClickUntil.current = deadline > now ? deadline : 0
+    }
+  }, [compatDeadlinesRef, compatKey])
+
   const clearPostCommitPointer = useCallback(() => {
     if (detachPostCommitPointer.current !== null) {
       detachPostCommitPointer.current()
@@ -244,12 +285,12 @@ function HoldToSign({
     committedPointerId.current = null
   }, [])
   const clearClickSuppression = useCallback(() => {
-    suppressClickUntil.current = 0
+    writeSuppressUntil(0)
     clearPostCommitPointer()
-  }, [clearPostCommitPointer])
+  }, [writeSuppressUntil, clearPostCommitPointer])
   const armClickSuppression = useCallback(() => {
-    suppressClickUntil.current = Date.now() + COMPAT_CLICK_MS
-  }, [])
+    writeSuppressUntil(Date.now() + COMPAT_CLICK_MS)
+  }, [writeSuppressUntil])
 
   const finishPostCommitPointer = useCallback((ev?: PointerEventLike) => {
     if (!pointerHeldCommitted.current) return
@@ -260,11 +301,11 @@ function HoldToSign({
     }
     clearPostCommitPointer()
     if (!ev || ev.type === 'pointercancel' || !isPointerOnControl(control.current, ev)) {
-      suppressClickUntil.current = 0
+      writeSuppressUntil(0)
       return
     }
     armClickSuppression()
-  }, [clearPostCommitPointer, armClickSuppression])
+  }, [clearPostCommitPointer, writeSuppressUntil, armClickSuppression])
 
   const watchPostCommitPointer = useCallback((pointerId: number | null) => {
     clearPostCommitPointer()
@@ -353,13 +394,14 @@ function HoldToSign({
       abortHold(true)
     } else {
       stop()
-      if (!inFlight.current) clearClickSuppression()
+      clearPostCommitPointer()
+      readSuppressUntil()
     }
     if (!inFlight.current) {
       if (confirmingRef.current) close(false)
       else clearStepInteracting()
     }
-  }, [abortHold, stop, clearClickSuppression, close, clearStepInteracting])
+  }, [abortHold, stop, clearPostCommitPointer, readSuppressUntil, close, clearStepInteracting])
 
   const checkPointerDrag = useCallback((ev: PointerEventLike & { clientX: number; clientY: number }) => {
     if (timer.current === null || holdSource.current !== 'pointer') return
@@ -396,10 +438,9 @@ function HoldToSign({
       if (isForeignPointer(activePointerId.current, ev)) return
       const elapsed = holdStartedAt.current > 0 ? Date.now() - holdStartedAt.current : 0
       stop()
-      if (
-        elapsed >= ABORTED_HOLD_CLICK_MS && control.current
-        && ev.target instanceof Node && control.current.contains(ev.target)
-      ) armClickSuppression()
+      if (elapsed >= ABORTED_HOLD_CLICK_MS && isPointerOnControl(control.current, ev)) {
+        armClickSuppression()
+      }
     }
     const onWindowPointerCancel = (ev: PointerEvent) => {
       if (timer.current === null || holdSource.current !== 'pointer') return
@@ -474,10 +515,10 @@ function HoldToSign({
     return () => {
       mountedRef.current = false
       stop()
-      clearClickSuppression()
+      clearPostCommitPointer()
       clearStepInteracting()
     }
-  }, [stop, clearClickSuppression, clearStepInteracting])
+  }, [stop, clearPostCommitPointer, clearStepInteracting])
 
   useEffect(() => {
     if (!confirming) return
@@ -513,6 +554,11 @@ function HoldToSign({
       clearStepInteracting()
       if (confirmingRef.current && !inFlight.current) close(false)
     }
+    const onStepTouchCancel = () => {
+      if (!stepPointerActiveRef.current || inFlight.current) return
+      clearStepInteracting()
+      if (confirmingRef.current) close(false)
+    }
     const onOutsideFocusIn = (ev: FocusEvent) => {
       if (!confirmingRef.current || inFlight.current) return
       if (ev.target instanceof Node && stepRef.current && !stepRef.current.contains(ev.target)) close(false)
@@ -525,7 +571,7 @@ function HoldToSign({
     window.addEventListener('pointerdown', onOutsidePointerDown, { capture: true })
     window.addEventListener('pointerup', onStepPointerEnd, { capture: true })
     window.addEventListener('pointercancel', onStepPointerEnd, { capture: true })
-    window.addEventListener('touchcancel', onConfirmCancel, true)
+    window.addEventListener('touchcancel', onStepTouchCancel, true)
     window.addEventListener('contextmenu', onConfirmCancel, true)
     document.addEventListener('focusin', onOutsideFocusIn)
     window.addEventListener('keydown', onWindowKeyDown)
@@ -537,7 +583,7 @@ function HoldToSign({
       window.removeEventListener('pointerdown', onOutsidePointerDown, { capture: true })
       window.removeEventListener('pointerup', onStepPointerEnd, { capture: true })
       window.removeEventListener('pointercancel', onStepPointerEnd, { capture: true })
-      window.removeEventListener('touchcancel', onConfirmCancel, true)
+      window.removeEventListener('touchcancel', onStepTouchCancel, true)
       window.removeEventListener('contextmenu', onConfirmCancel, true)
       document.removeEventListener('focusin', onOutsideFocusIn)
       window.removeEventListener('keydown', onWindowKeyDown)
@@ -548,7 +594,7 @@ function HoldToSign({
     }
   }, [confirming, close, clearStepInteracting, markStepInteracting])
 
-  useEffect(() => { if (!ready) disarmOnInvalidation() }, [ready, disarmOnInvalidation])
+  useLayoutEffect(() => { if (!ready) disarmOnInvalidation() }, [ready, disarmOnInvalidation])
   useEffect(() => { if (busy) stop() }, [busy, stop])
   useLayoutEffect(() => {
     if (sending && confirmingRef.current && !inFlight.current) close(false)
@@ -563,13 +609,14 @@ function HoldToSign({
     if (lastSeatHandleRef.current !== seatHandle) {
       lastSeatHandleRef.current = seatHandle
       stop()
-      clearClickSuppression()
+      clearPostCommitPointer()
+      readSuppressUntil()
       clearStepInteracting()
       confirmingRef.current = false
       returnFocus.current = false
       setConfirming(false)
     }
-  }, [seatHandle, stop, clearClickSuppression, clearStepInteracting])
+  }, [seatHandle, stop, clearPostCommitPointer, readSuppressUntil, clearStepInteracting])
   useEffect(() => { if (confirming) stepRef.current?.focus() }, [confirming])
   useEffect(() => { if (!busy && !ready) returnFocus.current = false }, [busy, ready])
   useEffect(() => {
@@ -727,7 +774,7 @@ function HoldToSign({
         onContextMenu={() => { if (timer.current !== null) { stop(); clearClickSuppression() } }}
         onClick={(ev) => {
           if (hasModifierKey(ev)) return
-          if (pointerHeldCommitted.current || Date.now() < suppressClickUntil.current) {
+          if (pointerHeldCommitted.current || Date.now() < readSuppressUntil()) {
             clearClickSuppression()
             return
           }
@@ -735,20 +782,23 @@ function HoldToSign({
           openStep()
         }}
         onKeyDown={(ev) => {
-          if (ev.key === 'Enter' && !hasModifierKey(ev)) {
+          if (isEnterKey(ev)) {
             ev.preventDefault()
-            clearClickSuppression()
-            if (!ev.repeat) openStep()
-          }
-          if (ev.key === ' ' && !hasModifierKey(ev)) {
+            if (!hasModifierKey(ev) && !ev.repeat) {
+              clearClickSuppression()
+              openStep()
+            }
+          } else if (isSpaceKey(ev)) {
             ev.preventDefault()
-            if (!ev.repeat) start('key', null)
+            if (!hasModifierKey(ev) && !ev.repeat) start('key', null)
           }
         }}
         onKeyUp={(ev) => {
-          if (ev.key === ' ' || ev.code === 'Space' || ev.key === 'Spacebar') {
+          if (isSpaceKey(ev)) {
             ev.preventDefault()
             if (holdSource.current === 'key') stop()
+          } else if (isEnterKey(ev) && hasModifierKey(ev)) {
+            ev.preventDefault()
           }
         }}
         onBlur={() => { if (timer.current !== null) abortHold(true) }}
@@ -807,12 +857,10 @@ function HoldToSign({
             aria-describedby={weightId}
             disabled={!ready || busy}
             onKeyDown={(ev) => {
-              const isActKey = ev.key === 'Enter' || ev.key === ' ' || ev.code === 'Space' || ev.key === 'Spacebar'
-              if (isActKey && (hasModifierKey(ev) || ev.repeat)) ev.preventDefault()
+              if ((isEnterKey(ev) || isSpaceKey(ev)) && (hasModifierKey(ev) || ev.repeat)) ev.preventDefault()
             }}
             onKeyUp={(ev) => {
-              const isActKey = ev.key === 'Enter' || ev.key === ' ' || ev.code === 'Space' || ev.key === 'Spacebar'
-              if (isActKey && hasModifierKey(ev)) ev.preventDefault()
+              if ((isEnterKey(ev) || isSpaceKey(ev)) && hasModifierKey(ev)) ev.preventDefault()
             }}
             onClick={(ev) => {
               clearStepInteracting()
@@ -844,7 +892,7 @@ function HoldToSign({
 // ── Control 1: Withdraw approved notice ─────────────────────────────────────
 
 function WithdrawNoticeAct({
-  notice, seat, seatSessionGenRef, onOutcome, onDismissBanner,
+  notice, seat, seatSessionGenRef, compatDeadlinesRef, onOutcome, onDismissBanner,
 }: NoticeActProps) {
   const url = `/api/console/notices/${encodeURIComponent(notice.notice_id)}/withdraw`
   const [reason, setReason] = useDraft(`cna:withdraw:${notice.notice_id}`)
@@ -929,6 +977,7 @@ function WithdrawNoticeAct({
           small={`withdrawn by ${signerName(seat)} · reason required · sealed`}
           weight="Recalls this approved notice before dispatch and supersedes its prior approval on the record."
           named={{ act: `cna-withdraw-act-${notice.notice_id}`, name: whoId }}
+          compatDeadlinesRef={compatDeadlinesRef}
           onCommit={commit}
         />
         {refused && <p className="refused" role="status">{refused}</p>}
@@ -940,7 +989,7 @@ function WithdrawNoticeAct({
 // ── Control 2: Draft instruction line ───────────────────────────────────────
 
 function DraftInstructionAct({
-  notice, seat, seatSessionGenRef, onOutcome, onDismissBanner,
+  notice, seat, seatSessionGenRef, compatDeadlinesRef, onOutcome, onDismissBanner,
 }: NoticeActProps) {
   const url = `/api/console/notices/${encodeURIComponent(notice.notice_id)}/instruction`
   const [line, setLine] = useDraft(`cna:instruction:${notice.notice_id}`)
@@ -1033,6 +1082,7 @@ function DraftInstructionAct({
           small={`typed by ${signerName(seat)} · editable until signed`}
           weight="Writes this operator-typed instruction line into the notice draft before approval."
           named={{ act: `cna-inst-save-${notice.notice_id}`, name: whoId }}
+          compatDeadlinesRef={compatDeadlinesRef}
           onCommit={() => submitInstruction(line, 'the instruction update was refused', 'saved')}
         />
         <HoldToSign
@@ -1044,6 +1094,7 @@ function DraftInstructionAct({
           small={`cleared by ${signerName(seat)} · sets line to null`}
           weight="Clears the operator instruction slot on this draft so it renders empty."
           named={{ act: `cna-inst-clear-${notice.notice_id}`, name: whoId }}
+          compatDeadlinesRef={compatDeadlinesRef}
           onCommit={() => submitInstruction(null, 'clearing the instruction was refused', 'cleared')}
         />
         {refused && <p className="refused" role="status">{refused}</p>}
@@ -1068,6 +1119,7 @@ function CardNoticeActionsInner({ cardId, seat = null, collapsed = false }: Card
   const read = useConsoleRead()
   const reqSeq = useRef(0)
   const unmounted = useRef(false)
+  const compatSuppressUntilRef = useRef<Map<string, number>>(new Map())
   const seatHandle = seat ? seat.handle : null
   const store = useContext(Drafts)
   const seatSessionGenRef = useRef(1)
@@ -1116,8 +1168,13 @@ function CardNoticeActionsInner({ cardId, seat = null, collapsed = false }: Card
   }, [store, cardId])
 
   useEffect(() => {
+    const compatDeadlines = compatSuppressUntilRef.current
     unmounted.current = false
-    return () => { unmounted.current = true; reqSeq.current += 1 }
+    return () => {
+      unmounted.current = true
+      reqSeq.current += 1
+      compatDeadlines.clear()
+    }
   }, [])
 
   // Hydrate unseen status/stale banners that settled while unmounted across
@@ -1345,6 +1402,7 @@ function CardNoticeActionsInner({ cardId, seat = null, collapsed = false }: Card
               <WithdrawNoticeAct
                 key={`${seatSessionGen}:${n.notice_id}`} notice={n} seat={seat}
                 seatSessionGenRef={seatSessionGenRef}
+                compatDeadlinesRef={compatSuppressUntilRef}
                 onOutcome={handleOutcome} onDismissBanner={handleDismissBanner}
               />
             ))
@@ -1361,6 +1419,7 @@ function CardNoticeActionsInner({ cardId, seat = null, collapsed = false }: Card
               <DraftInstructionAct
                 key={`${seatSessionGen}:${n.notice_id}`} notice={n} seat={seat}
                 seatSessionGenRef={seatSessionGenRef}
+                compatDeadlinesRef={compatSuppressUntilRef}
                 onOutcome={handleOutcome} onDismissBanner={handleDismissBanner}
               />
             ))

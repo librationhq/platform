@@ -1238,4 +1238,316 @@ describe('HoldToSign ceremony hardening — R1, R2, R3, and issue 3834 R1 parity
     expect(plainSpaceDown.defaultPrevented).toBe(false)
     expect(plainSpaceUp.defaultPrevented).toBe(false)
   })
+
+  it('[R3 pre-attack F1a] SEAT_A 900ms touch hold -> .actrow pointerup -> switch to SEAT_B suppresses delayed compat click within 450ms, while >450ms and off-button release open confirmstep', async () => {
+    vi.useFakeTimers()
+    let postDef = deferred<Response>()
+    let postCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.endsWith('/notices')) return json({ card_id: CARD_A, notices: [makeNotice(NOTICE_DRAFT, 'draft', 'Hold at south gate')] })
+      if (url.endsWith(`/notices/${NOTICE_DRAFT}/instruction`) && init?.method === 'POST') {
+        postCount += 1
+        return postDef.promise
+      }
+      return json({ detail: 'unexpected' }, 500)
+    })
+
+    const { rerender } = render(
+      <SeatMemoryScope>
+        <RouteHost mounted seat={SEAT_A} />
+      </SeatMemoryScope>,
+    )
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
+
+    const instSecA = screen.getByRole('region', { name: 'Draft instruction line' })
+    const clearBtnA = within(instSecA).getByRole('button', { name: /Hold to clear instruction/i }) as HTMLButtonElement
+    const actrowA = clearBtnA.closest('.actrow') as HTMLElement
+    vi.spyOn(clearBtnA, 'getBoundingClientRect').mockReturnValue({
+      left: 100, top: 100, right: 260, bottom: 144, width: 160, height: 44, x: 100, y: 100,
+      toJSON: () => ({}),
+    } as DOMRect)
+
+    // 1. SEAT_A 900ms touch hold commits -> disabled -> pointerup on .actrow at (150, 120)
+    act(() => {
+      clearBtnA.dispatchEvent(makePointerEvent('pointerdown', { pointerId: 1, pointerType: 'touch', clientX: 150, clientY: 120 }))
+    })
+    await act(async () => { vi.advanceTimersByTime(HOLD_MS); await Promise.resolve() })
+    expect(postCount).toBe(1)
+    expect(clearBtnA.disabled).toBe(true)
+    act(() => {
+      actrowA.dispatchEvent(makePointerEvent('pointerup', { pointerId: 1, pointerType: 'touch', clientX: 150, clientY: 120 }))
+    })
+
+    // 2. Switch to SEAT_B and let SEAT_B /notices settle fast
+    rerender(
+      <SeatMemoryScope>
+        <RouteHost mounted seat={SEAT_B} />
+      </SeatMemoryScope>,
+    )
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
+
+    const instSecB = screen.getByRole('region', { name: 'Draft instruction line' })
+    const clearBtnB = within(instSecB).getByRole('button', { name: /Hold to clear instruction/i }) as HTMLButtonElement
+
+    // 3. Delayed touch compat click (+50ms <= 450ms) MUST NOT open .confirmstep on SEAT_B
+    await act(async () => { vi.advanceTimersByTime(50) })
+    fireEvent.click(clearBtnB)
+    expect(within(instSecB).queryByRole('button', { name: /Confirm: clear instruction/i })).toBeNull()
+
+    // 4. Positive control: fresh intentional click after >450ms opens .confirmstep
+    await act(async () => { vi.advanceTimersByTime(500) })
+    fireEvent.click(clearBtnB)
+    expect(within(instSecB).queryByRole('button', { name: /Confirm: clear instruction/i })).not.toBeNull()
+    fireEvent.click(within(instSecB).getByRole('button', { name: /Cancel/i }))
+
+    // 5. Positive control: off-button release at (10, 10) before seat switch clears suppression immediately
+    const firstPostDef = postDef
+    await act(async () => {
+      firstPostDef.resolve(json({ detail: 'refused' }, 422))
+      await Promise.resolve(); await Promise.resolve(); await Promise.resolve()
+    })
+    postDef = deferred<Response>()
+    vi.spyOn(clearBtnB, 'getBoundingClientRect').mockReturnValue({
+      left: 100, top: 100, right: 260, bottom: 144, width: 160, height: 44, x: 100, y: 100,
+      toJSON: () => ({}),
+    } as DOMRect)
+    act(() => {
+      clearBtnB.dispatchEvent(makePointerEvent('pointerdown', { pointerId: 2, pointerType: 'touch', clientX: 150, clientY: 120 }))
+    })
+    await act(async () => { vi.advanceTimersByTime(HOLD_MS); await Promise.resolve() })
+    expect(postCount).toBe(2)
+    act(() => {
+      document.body.dispatchEvent(makePointerEvent('pointerup', { pointerId: 2, pointerType: 'touch', clientX: 10, clientY: 10 }))
+    })
+    rerender(
+      <SeatMemoryScope>
+        <RouteHost mounted seat={SEAT_A} />
+      </SeatMemoryScope>,
+    )
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
+    await act(async () => { vi.advanceTimersByTime(50) })
+    const instSecA2 = screen.getByRole('region', { name: 'Draft instruction line' })
+    const clearBtnA2 = within(instSecA2).getByRole('button', { name: /Hold to clear instruction/i }) as HTMLButtonElement
+    expect(clearBtnA2.disabled).toBe(false)
+    fireEvent.click(clearBtnA2)
+    expect(within(instSecA2).queryByRole('button', { name: /Confirm: clear instruction/i })).not.toBeNull()
+  })
+
+  it('[R3 pre-attack F1b] same-seat fast 200 OK + fast GET /notices remount preserves 450ms compat click suppression, while >450ms click opens confirmstep', async () => {
+    vi.useFakeTimers()
+    let postDef = deferred<Response>()
+    let postCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.endsWith('/notices')) return json({ card_id: CARD_A, notices: [makeNotice(NOTICE_DRAFT, 'draft', 'Initial note')] })
+      if (url.endsWith(`/notices/${NOTICE_DRAFT}/instruction`) && init?.method === 'POST') {
+        postCount += 1
+        return postDef.promise
+      }
+      return json({ detail: 'unexpected' }, 500)
+    })
+
+    render(<CardNoticeActions cardId={CARD_A} seat={SEAT_A} />)
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
+
+    const instSec = screen.getByRole('region', { name: 'Draft instruction line' })
+    const clearBtn = within(instSec).getByRole('button', { name: /Hold to clear instruction/i }) as HTMLButtonElement
+    const actrow = clearBtn.closest('.actrow') as HTMLElement
+    vi.spyOn(clearBtn, 'getBoundingClientRect').mockReturnValue({
+      left: 100, top: 100, right: 260, bottom: 144, width: 160, height: 44, x: 100, y: 100,
+      toJSON: () => ({}),
+    } as DOMRect)
+
+    // 1. 900ms touch hold commits -> pointerup on .actrow at (150, 120) -> fast 200 OK + fast GET /notices remount
+    act(() => {
+      clearBtn.dispatchEvent(makePointerEvent('pointerdown', { pointerId: 1, pointerType: 'touch', clientX: 150, clientY: 120 }))
+    })
+    await act(async () => { vi.advanceTimersByTime(HOLD_MS); await Promise.resolve() })
+    expect(postCount).toBe(1)
+    act(() => {
+      actrow.dispatchEvent(makePointerEvent('pointerup', { pointerId: 1, pointerType: 'touch', clientX: 150, clientY: 120 }))
+    })
+    await act(async () => {
+      postDef.resolve(json({ notice_id: NOTICE_DRAFT, instruction: null, typed_by: 'ops-coordinator' }, 200))
+      await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve()
+    })
+
+    const instSecAfter = screen.getByRole('region', { name: 'Draft instruction line' })
+    const clearBtnAfter = within(instSecAfter).getByRole('button', { name: /Hold to clear instruction/i }) as HTMLButtonElement
+    expect(clearBtnAfter).not.toBe(clearBtn)
+
+    // 2. Delayed compat click (+40ms <= 450ms) after remount MUST NOT open .confirmstep
+    await act(async () => { vi.advanceTimersByTime(40) })
+    fireEvent.click(clearBtnAfter)
+    expect(within(instSecAfter).queryByRole('button', { name: /Confirm: clear instruction/i })).toBeNull()
+
+    // 3. Positive control: fresh intentional click after >450ms opens .confirmstep
+    await act(async () => { vi.advanceTimersByTime(500) })
+    fireEvent.click(clearBtnAfter)
+    expect(within(instSecAfter).queryByRole('button', { name: /Confirm: clear instruction/i })).not.toBeNull()
+  })
+
+  it('[R3 pre-attack F1c] fast 422 + draftKey mutation inside 450ms preserves compat click suppression, while >450ms click opens confirmstep', async () => {
+    vi.useFakeTimers()
+    const postDef = deferred<Response>()
+    let postCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.endsWith('/notices')) return json({ card_id: CARD_A, notices: [makeNotice(NOTICE_DRAFT, 'draft', 'Initial note')] })
+      if (url.endsWith(`/notices/${NOTICE_DRAFT}/instruction`) && init?.method === 'POST') {
+        postCount += 1
+        return postDef.promise
+      }
+      return json({ detail: 'unexpected' }, 500)
+    })
+
+    render(<CardNoticeActions cardId={CARD_A} seat={SEAT_A} />)
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
+
+    const instSec = screen.getByRole('region', { name: 'Draft instruction line' })
+    const clearBtn = within(instSec).getByRole('button', { name: /Hold to clear instruction/i }) as HTMLButtonElement
+    const actrow = clearBtn.closest('.actrow') as HTMLElement
+    vi.spyOn(clearBtn, 'getBoundingClientRect').mockReturnValue({
+      left: 100, top: 100, right: 260, bottom: 144, width: 160, height: 44, x: 100, y: 100,
+      toJSON: () => ({}),
+    } as DOMRect)
+
+    // 1. 900ms touch hold commits -> pointerup on .actrow at (150, 120) -> fast 422
+    act(() => {
+      clearBtn.dispatchEvent(makePointerEvent('pointerdown', { pointerId: 1, pointerType: 'touch', clientX: 150, clientY: 120 }))
+    })
+    await act(async () => { vi.advanceTimersByTime(HOLD_MS); await Promise.resolve() })
+    expect(postCount).toBe(1)
+    act(() => {
+      actrow.dispatchEvent(makePointerEvent('pointerup', { pointerId: 1, pointerType: 'touch', clientX: 150, clientY: 120 }))
+    })
+    await act(async () => {
+      postDef.resolve(json({ detail: 'clearing rejected' }, 422))
+      await Promise.resolve(); await Promise.resolve(); await Promise.resolve()
+    })
+
+    // 2. draftKey mutates inside 450ms via textbox change
+    fireEvent.change(within(instSec).getByRole('textbox'), { target: { value: 'Edited after 422' } })
+
+    // 3. Delayed compat click (+40ms <= 450ms) MUST NOT open .confirmstep
+    await act(async () => { vi.advanceTimersByTime(40) })
+    fireEvent.click(clearBtn)
+    expect(within(instSec).queryByRole('button', { name: /Confirm: clear instruction/i })).toBeNull()
+
+    // 4. Positive control: fresh intentional click after >450ms opens .confirmstep
+    await act(async () => { vi.advanceTimersByTime(500) })
+    fireEvent.click(clearBtn)
+    expect(within(instSec).queryByRole('button', { name: /Confirm: clear instruction/i })).not.toBeNull()
+  })
+
+  it('[R3 pre-attack F2] stray touchcancel on document.body does not dismiss keyboard-opened confirmstep, while active touch cancel and contextmenu still dismiss', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      json({ card_id: CARD_A, notices: [makeNotice(NOTICE_APPROVED, 'approved')] }),
+    )
+
+    render(<CardNoticeActions cardId={CARD_A} seat={SEAT_A} />)
+    const sec = await screen.findByRole('region', { name: 'Withdraw approved notice' })
+    fireEvent.change(within(sec).getByRole('textbox'), { target: { value: 'Touchcancel isolation check' } })
+    const holdBtn = within(sec).getByRole('button', { name: /Hold to withdraw notice/i })
+
+    // 1. Open .confirmstep via keyboard Enter -> stray touchcancel on document.body MUST NOT dismiss it
+    fireEvent.keyDown(holdBtn, { key: 'Enter' })
+    expect(within(sec).queryByRole('button', { name: /Confirm: withdraw notice/i })).not.toBeNull()
+    act(() => {
+      document.body.dispatchEvent(new Event('touchcancel', { bubbles: true, cancelable: true }))
+    })
+    expect(within(sec).queryByRole('button', { name: /Confirm: withdraw notice/i })).not.toBeNull()
+
+    // 2. contextmenu on document.body still dismisses keyboard-opened .confirmstep
+    act(() => {
+      document.body.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+    })
+    expect(within(sec).queryByRole('button', { name: /Confirm: withdraw notice/i })).toBeNull()
+
+    // 3. Preserves [R3-F3]: pointerdown inside .confirmstep + Safari blur + touchcancel DOES dismiss it
+    fireEvent.click(holdBtn)
+    const confirmBtn = within(sec).getByRole('button', { name: /Confirm: withdraw notice/i })
+    const step = confirmBtn.closest('.confirmstep') as HTMLElement
+    act(() => {
+      confirmBtn.dispatchEvent(makePointerEvent('pointerdown', { pointerId: 1, pointerType: 'touch' }))
+      fireEvent.blur(step, { relatedTarget: null })
+      document.body.dispatchEvent(new Event('touchcancel', { bubbles: true, cancelable: true }))
+    })
+    expect(within(sec).queryByRole('button', { name: /Confirm: withdraw notice/i })).toBeNull()
+  })
+
+  it('[R3 pre-attack F3] holdBtn prevents default on modified Enter/NumpadEnter/Space/Alt+Space/Spacebar chords without arming or opening, and Confirm guards NumpadEnter', async () => {
+    vi.useFakeTimers()
+    let postCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.endsWith('/notices')) return json({ card_id: CARD_A, notices: [makeNotice(NOTICE_APPROVED, 'approved')] })
+      if (init?.method === 'POST') {
+        postCount += 1
+        return json({ detail: 'refused' }, 422)
+      }
+      return json({ detail: 'unexpected' }, 500)
+    })
+
+    render(<CardNoticeActions cardId={CARD_A} seat={SEAT_A} />)
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
+
+    const sec = screen.getByRole('region', { name: 'Withdraw approved notice' })
+    fireEvent.change(within(sec).getByRole('textbox'), { target: { value: 'HoldBtn modified chord guard' } })
+    const holdBtn = within(sec).getByRole('button', { name: /Hold to withdraw notice/i })
+
+    const shiftEnterDown = new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, bubbles: true, cancelable: true })
+    const shiftEnterUp = new KeyboardEvent('keyup', { key: 'Enter', shiftKey: true, bubbles: true, cancelable: true })
+    const ctrlNumpadDown = new KeyboardEvent('keydown', { key: 'Enter', code: 'NumpadEnter', ctrlKey: true, bubbles: true, cancelable: true })
+    const ctrlNumpadUp = new KeyboardEvent('keyup', { key: 'Enter', code: 'NumpadEnter', ctrlKey: true, bubbles: true, cancelable: true })
+    const metaSpaceDown = new KeyboardEvent('keydown', { key: ' ', code: 'Space', metaKey: true, bubbles: true, cancelable: true })
+    const metaSpaceUp = new KeyboardEvent('keyup', { key: ' ', code: 'Space', metaKey: true, bubbles: true, cancelable: true })
+    const altSpaceDown = new KeyboardEvent('keydown', { key: '\u00a0', code: 'Space', altKey: true, bubbles: true, cancelable: true })
+    const altSpaceUp = new KeyboardEvent('keyup', { key: '\u00a0', code: 'Space', altKey: true, bubbles: true, cancelable: true })
+    const shiftSpacebarDown = new KeyboardEvent('keydown', { key: 'Spacebar', shiftKey: true, bubbles: true, cancelable: true })
+
+    act(() => {
+      holdBtn.dispatchEvent(shiftEnterDown)
+      holdBtn.dispatchEvent(shiftEnterUp)
+      holdBtn.dispatchEvent(ctrlNumpadDown)
+      holdBtn.dispatchEvent(ctrlNumpadUp)
+      holdBtn.dispatchEvent(metaSpaceDown)
+      holdBtn.dispatchEvent(metaSpaceUp)
+      holdBtn.dispatchEvent(altSpaceDown)
+      holdBtn.dispatchEvent(altSpaceUp)
+      holdBtn.dispatchEvent(shiftSpacebarDown)
+    })
+
+    expect(shiftEnterDown.defaultPrevented).toBe(true)
+    expect(shiftEnterUp.defaultPrevented).toBe(true)
+    expect(ctrlNumpadDown.defaultPrevented).toBe(true)
+    expect(ctrlNumpadUp.defaultPrevented).toBe(true)
+    expect(metaSpaceDown.defaultPrevented).toBe(true)
+    expect(metaSpaceUp.defaultPrevented).toBe(true)
+    expect(altSpaceDown.defaultPrevented).toBe(true)
+    expect(altSpaceUp.defaultPrevented).toBe(true)
+    expect(shiftSpacebarDown.defaultPrevented).toBe(true)
+    expect(within(sec).queryByRole('button', { name: /Confirm: withdraw notice/i })).toBeNull()
+
+    await act(async () => { vi.advanceTimersByTime(HOLD_MS); await Promise.resolve() })
+    expect(postCount).toBe(0)
+
+    // Positive control: plain NumpadEnter opens .confirmstep, and Confirm guards modified/repeated NumpadEnter
+    const plainNumpadDown = new KeyboardEvent('keydown', { key: 'Enter', code: 'NumpadEnter', bubbles: true, cancelable: true })
+    act(() => { holdBtn.dispatchEvent(plainNumpadDown) })
+    expect(plainNumpadDown.defaultPrevented).toBe(true)
+    const confirmBtn = within(sec).getByRole('button', { name: /Confirm: withdraw notice/i })
+    const confirmModNumpadDown = new KeyboardEvent('keydown', { key: 'Unidentified', code: 'NumpadEnter', ctrlKey: true, bubbles: true, cancelable: true })
+    const confirmModNumpadUp = new KeyboardEvent('keyup', { key: 'Unidentified', code: 'NumpadEnter', ctrlKey: true, bubbles: true, cancelable: true })
+    const confirmRepeatNumpadDown = new KeyboardEvent('keydown', { key: 'Unidentified', code: 'NumpadEnter', repeat: true, bubbles: true, cancelable: true })
+    act(() => {
+      confirmBtn.dispatchEvent(confirmModNumpadDown)
+      confirmBtn.dispatchEvent(confirmModNumpadUp)
+      confirmBtn.dispatchEvent(confirmRepeatNumpadDown)
+    })
+    expect(confirmModNumpadDown.defaultPrevented).toBe(true)
+    expect(confirmModNumpadUp.defaultPrevented).toBe(true)
+    expect(confirmRepeatNumpadDown.defaultPrevented).toBe(true)
+  })
 })
