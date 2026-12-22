@@ -43,33 +43,119 @@ const ENDPOINT_RE = /^555-01[0-9]{2}$/
 type StaleRefusalEntry = {
   kind: 'claim' | 'revoke'
   targetId: string
+  source: string
   message: string
+  seq: number
 }
 
-function encodeStaleRefusal(entry: StaleRefusalEntry): string {
-  return JSON.stringify(entry)
+type StaleRefusalMap = {
+  nextSeq: number
+  entries: Record<string, StaleRefusalEntry>
 }
 
-function decodeStaleRefusal(raw: string | null): StaleRefusalEntry | null {
-  if (!raw) return null
+function staleMapKey(source: string, kind: 'claim' | 'revoke', targetId: string): string {
+  return `${source}|${kind}:${targetId}`
+}
+
+function emptyStaleRefusalMap(): StaleRefusalMap {
+  return { nextSeq: 0, entries: {} }
+}
+
+function decodeStaleRefusalMap(raw: string | null): StaleRefusalMap {
+  if (!raw) return emptyStaleRefusalMap()
   try {
     const parsed: unknown = JSON.parse(raw)
-    if (
-      parsed !== null
-      && typeof parsed === 'object'
-      && !Array.isArray(parsed)
-      && ((parsed as { kind?: unknown }).kind === 'claim' || (parsed as { kind?: unknown }).kind === 'revoke')
-      && typeof (parsed as { targetId?: unknown }).targetId === 'string'
-      && (parsed as { targetId: string }).targetId.length > 0
-      && typeof (parsed as { message?: unknown }).message === 'string'
-      && hasGenuinelyVisibleGlyph((parsed as { message: string }).message)
-    ) {
-      return parsed as StaleRefusalEntry
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return emptyStaleRefusalMap()
     }
+    const o = parsed as Record<string, unknown>
+    const nextSeq = typeof o.nextSeq === 'number' && Number.isFinite(o.nextSeq) && o.nextSeq >= 0
+      ? Math.floor(o.nextSeq)
+      : 0
+    const entries: Record<string, StaleRefusalEntry> = {}
+    if (o.entries !== null && typeof o.entries === 'object' && !Array.isArray(o.entries)) {
+      for (const [k, v] of Object.entries(o.entries as Record<string, unknown>)) {
+        if (v === null || typeof v !== 'object' || Array.isArray(v)) continue
+        const e = v as Record<string, unknown>
+        if (
+          (e.kind === 'claim' || e.kind === 'revoke')
+          && typeof e.targetId === 'string'
+          && e.targetId.length > 0
+          && typeof e.source === 'string'
+          && e.source.length > 0
+          && typeof e.message === 'string'
+          && hasGenuinelyVisibleGlyph(e.message)
+          && typeof e.seq === 'number'
+          && Number.isFinite(e.seq)
+          && k === staleMapKey(e.source, e.kind, e.targetId)
+        ) {
+          entries[k] = {
+            kind: e.kind,
+            targetId: e.targetId,
+            source: e.source,
+            message: e.message,
+            seq: e.seq,
+          }
+        }
+      }
+    }
+    return { nextSeq, entries }
   } catch {
     // Ignore malformed stale refusal slot.
   }
-  return null
+  return emptyStaleRefusalMap()
+}
+
+function serializeStaleRefusalMap(map: StaleRefusalMap): string | null {
+  if (Object.keys(map.entries).length === 0) return null
+  return JSON.stringify(map)
+}
+
+function upsertStaleRefusal(
+  currentRaw: string | null,
+  entry: Omit<StaleRefusalEntry, 'seq'>,
+): string {
+  const map = decodeStaleRefusalMap(currentRaw)
+  const seq = map.nextSeq + 1
+  const key = staleMapKey(entry.source, entry.kind, entry.targetId)
+  return JSON.stringify({
+    nextSeq: seq,
+    entries: { ...map.entries, [key]: { ...entry, seq } },
+  })
+}
+
+function removeStaleRefusal(
+  currentRaw: string | null,
+  source: string,
+  kind: 'claim' | 'revoke',
+  targetId: string,
+): string | null {
+  const map = decodeStaleRefusalMap(currentRaw)
+  const key = staleMapKey(source, kind, targetId)
+  if (!Object.prototype.hasOwnProperty.call(map.entries, key)) return currentRaw
+  const nextEntries = { ...map.entries }
+  delete nextEntries[key]
+  return serializeStaleRefusalMap({ nextSeq: map.nextSeq, entries: nextEntries })
+}
+
+function removePresentedStaleRefusals(
+  currentRaw: string | null,
+  presented: Map<string, number>,
+  sourceFilter?: string,
+): string | null {
+  if (presented.size === 0) return currentRaw
+  const map = decodeStaleRefusalMap(currentRaw)
+  let changed = false
+  const nextEntries = { ...map.entries }
+  for (const [key, seq] of presented.entries()) {
+    const existing = nextEntries[key]
+    if (!existing || existing.seq !== seq) continue
+    if (sourceFilter !== undefined && existing.source !== sourceFilter) continue
+    delete nextEntries[key]
+    changed = true
+  }
+  if (!changed) return currentRaw
+  return serializeStaleRefusalMap({ nextSeq: map.nextSeq, entries: nextEntries })
 }
 
 export type Seat = {
@@ -996,15 +1082,16 @@ function RevokeArtifactForm({
   const route = `/api/console/emergency-handoff/artifacts/${encodeURIComponent(artifact.artifact_id)}/revoke`
   const [sending, once] = useInFlight(route)
   const [refused, setRefused] = useRefusal(route)
+  const store = useContext(Drafts)
   const [staleRefusalRaw, setStaleRefusalRaw] = useRefusal(STALE_REFUSAL_KEY)
   const [touched, setTouched] = useState(false)
+  const staleSource = `artifact:${artifact.artifact_id}`
 
   const clearOwnStaleRefusal = useCallback(() => {
-    const parsed = decodeStaleRefusal(staleRefusalRaw)
-    if (parsed && parsed.kind === 'revoke' && parsed.targetId === artifact.artifact_id) {
-      setStaleRefusalRaw(null)
-    }
-  }, [artifact.artifact_id, setStaleRefusalRaw, staleRefusalRaw])
+    const cur = store ? store.refusal(STALE_REFUSAL_KEY) : staleRefusalRaw
+    const next = removeStaleRefusal(cur, staleSource, 'revoke', artifact.artifact_id)
+    if (next !== cur) setStaleRefusalRaw(next)
+  }, [artifact.artifact_id, setStaleRefusalRaw, staleRefusalRaw, staleSource, store])
 
   const rProblem = reasonProblem(reason)
   const draftKey = `${artifact.artifact_id}\u0000${reason}`
@@ -1034,7 +1121,7 @@ function RevokeArtifactForm({
         )
         accepted = true
         setTouched(false)
-        setStaleRefusalRaw(null)
+        clearOwnStaleRefusal()
         const already = isValidRevocationReply(res) && res.already_recorded
         onRevoked(
           artifact.artifact_id,
@@ -1052,7 +1139,12 @@ function RevokeArtifactForm({
         const status = httpStatusOf(err)
         if (status === 409 || status === 404 || status === 403) {
           setStaleRefusalRaw(
-            encodeStaleRefusal({ kind: 'revoke', targetId: artifact.artifact_id, message: spoken }),
+            upsertStaleRefusal(store ? store.refusal(STALE_REFUSAL_KEY) : staleRefusalRaw, {
+              kind: 'revoke',
+              targetId: artifact.artifact_id,
+              source: staleSource,
+              message: spoken,
+            }),
             epoch,
           )
           onStaleRevoke(artifact.artifact_id, originSeat, originEpoch)
@@ -1112,6 +1204,7 @@ function ClaimEpisodeForm({
   seatEpoch,
   ceremonyStore,
   prefix,
+  source,
   whoId,
   metaId,
   onClaimed,
@@ -1122,6 +1215,7 @@ function ClaimEpisodeForm({
   seatEpoch: number
   ceremonyStore: HoldToSignStore
   prefix: string
+  source: string
   whoId: string
   metaId: string
   onClaimed: (episodeId: string, message: string, originSeat: string, originEpoch: number) => void
@@ -1139,15 +1233,15 @@ function ClaimEpisodeForm({
   const route = `/api/console/emergency-handoffs/${encodeURIComponent(episode.episode_id)}/claim`
   const [sending, once] = useInFlight(route)
   const [refused, setRefused] = useRefusal(route)
+  const store = useContext(Drafts)
   const [staleRefusalRaw, setStaleRefusalRaw] = useRefusal(STALE_REFUSAL_KEY)
   const [touched, setTouched] = useState(false)
 
   const clearOwnStaleRefusal = useCallback(() => {
-    const parsed = decodeStaleRefusal(staleRefusalRaw)
-    if (parsed && parsed.kind === 'claim' && parsed.targetId === episode.episode_id) {
-      setStaleRefusalRaw(null)
-    }
-  }, [episode.episode_id, setStaleRefusalRaw, staleRefusalRaw])
+    const cur = store ? store.refusal(STALE_REFUSAL_KEY) : staleRefusalRaw
+    const next = removeStaleRefusal(cur, source, 'claim', episode.episode_id)
+    if (next !== cur) setStaleRefusalRaw(next)
+  }, [episode.episode_id, setStaleRefusalRaw, source, staleRefusalRaw, store])
 
   const rProblem = reasonProblem(reason)
   const draftKey = `${episode.card_id}\u0000${episode.episode_id}\u0000${reason}`
@@ -1177,7 +1271,7 @@ function ClaimEpisodeForm({
         )
         accepted = true
         setTouched(false)
-        setStaleRefusalRaw(null)
+        clearOwnStaleRefusal()
         onClaimed(
           episode.episode_id,
           `Claimed emergency handoff episode ${episode.episode_id}.`,
@@ -1192,7 +1286,12 @@ function ClaimEpisodeForm({
         const status = httpStatusOf(err)
         if (status === 409 || status === 404 || status === 403) {
           setStaleRefusalRaw(
-            encodeStaleRefusal({ kind: 'claim', targetId: episode.episode_id, message: spoken }),
+            upsertStaleRefusal(store ? store.refusal(STALE_REFUSAL_KEY) : staleRefusalRaw, {
+              kind: 'claim',
+              targetId: episode.episode_id,
+              source,
+              message: spoken,
+            }),
             epoch,
           )
           onStaleClaim(originSeat, originEpoch)
@@ -1339,6 +1438,7 @@ function EpisodeRow({
           seatEpoch={seatEpoch}
           ceremonyStore={ceremonyStore}
           prefix={prefix}
+          source={prefix === 'card' ? `card:${episode.card_id}` : 'list'}
           whoId={whoId}
           metaId={metaId}
           onClaimed={onClaimed}
@@ -1373,6 +1473,7 @@ function CardHandoffSection({
   onClaimed,
   onStaleClaim,
   onCardClaimableChange,
+  onClearCardStale,
 }: {
   cardId: string
   seat: Seat
@@ -1385,6 +1486,7 @@ function CardHandoffSection({
   onClaimed: (episodeId: string, message: string, originSeat: string, originEpoch: number) => void
   onStaleClaim: (originSeat: string, originEpoch: number) => void
   onCardClaimableChange: (episodeId: string | null) => void
+  onClearCardStale: (cardId: string) => void
 }) {
   const read = useConsoleRead()
   const [state, setState] = useState<CardReadState>(() => (
@@ -1487,7 +1589,10 @@ function CardHandoffSection({
           type="button"
           className="quiet"
           aria-label="Refresh card handoff"
-          onClick={() => setLocalRefresh((n) => n + 1)}
+          onClick={() => {
+            onClearCardStale(cardId)
+            setLocalRefresh((n) => n + 1)
+          }}
         >
           Refresh
         </button>
@@ -1562,7 +1667,7 @@ export function EmergencyHandoff({
   const [acted, markActed] = useActed('emergency-handoff')
   const [artifactActed, markArtifactActed] = useActed('emergency-handoff-artifacts')
   const [ratifySending, ratifyOnce] = useInFlight('/api/console/emergency-handoff/artifacts')
-  const [staleRefusalRaw, setStaleRefusalRaw] = useRefusal(STALE_REFUSAL_KEY)
+  const [staleRefusalRaw] = useRefusal(STALE_REFUSAL_KEY)
   const [expanded, setExpanded] = useState(defaultOpen)
   const [shieldHidden, setShieldHidden] = useState(false)
   const [authorized, setAuthorized] = useState(false)
@@ -1582,8 +1687,11 @@ export function EmergencyHandoff({
   const sectionRef = useRef<HTMLElement | null>(null)
   const focusInsideSectionRef = useRef(false)
   const statusRef = useRef<HTMLParagraphElement | null>(null)
-  const presentedStaleRef = useRef<string | null>(null)
+  const staleStatusRef = useRef<HTMLParagraphElement | null>(null)
+  const presentedStaleRef = useRef<Map<string, number>>(new Map())
   const lastFocusedStaleRef = useRef<string>('')
+  const prevCardIdRef = useRef<string | null>(cardId)
+  const prevInspectTargetRef = useRef<string>('')
   const campusHeadingRef = useRef<HTMLHeadingElement | null>(null)
   const errorRefreshBtnRef = useRef<HTMLButtonElement | null>(null)
   const errorRefreshFocusPendingRef = useRef(false)
@@ -1742,12 +1850,30 @@ export function EmergencyHandoff({
     }
   }, [])
 
+  const clearPresentedStale = useCallback((sourceFilter?: string) => {
+    if (!store) {
+      if (sourceFilter === undefined) presentedStaleRef.current.clear()
+      return
+    }
+    const cur = store.refusal(STALE_REFUSAL_KEY)
+    const next = removePresentedStaleRefusals(cur, presentedStaleRef.current, sourceFilter)
+    if (next !== cur) {
+      store.setRefusal(STALE_REFUSAL_KEY, next)
+    }
+    if (sourceFilter === undefined) {
+      presentedStaleRef.current.clear()
+    } else {
+      const prefix = `${sourceFilter}|`
+      for (const k of [...presentedStaleRef.current.keys()]) {
+        if (k.startsWith(prefix)) presentedStaleRef.current.delete(k)
+      }
+    }
+  }, [store])
+
   const announce = useCallback((message: string) => {
-    presentedStaleRef.current = null
-    setStaleRefusalRaw(null)
     setStatusMessage(message)
     setFocusStatusSeq((n) => n + 1)
-  }, [setStaleRefusalRaw])
+  }, [])
 
   const hideForShield = useCallback((originSeat?: string, originEpoch?: number) => {
     if (unmountedRef.current) return
@@ -2012,11 +2138,11 @@ export function EmergencyHandoff({
 
   const handleStaleClaim = useCallback((originSeat: string, originEpoch: number) => {
     if (activeSeatRef.current !== originSeat || seatEpochRef.current !== originEpoch) return
+    if (!unmountedRef.current) setStatusMessage('')
     if (unmountedRef.current || !expandedRef.current) {
       markActed()
       return
     }
-    setStatusMessage('')
     fetchListPage(scopeRef.current, null, { preserveCurrent: true })
     setStaleRefreshEpoch((n) => n + 1)
   }, [fetchListPage, markActed])
@@ -2025,45 +2151,74 @@ export function EmergencyHandoff({
     setPrefillReplacesId(null)
   }, [])
 
+  const inspectedTargetId = inspectState.kind === 'ok'
+    ? inspectState.artifact.artifact_id
+    : inspectState.kind === 'error'
+      ? inspectState.id
+      : (UUID_RE.test(inspectInput.trim()) ? inspectInput.trim() : '')
+
+  useEffect(() => {
+    if (prevCardIdRef.current !== cardId) {
+      const prev = prevCardIdRef.current
+      prevCardIdRef.current = cardId
+      if (prev !== null) clearPresentedStale(`card:${prev}`)
+    }
+  }, [cardId, clearPresentedStale])
+
+  useEffect(() => {
+    if (prevInspectTargetRef.current !== inspectedTargetId) {
+      const prev = prevInspectTargetRef.current
+      prevInspectTargetRef.current = inspectedTargetId
+      if (prev !== '') clearPresentedStale(`artifact:${prev}`)
+    }
+  }, [inspectedTargetId, clearPresentedStale])
+
   const showOperational = !seatChangedInRender && authorized && listState.kind !== 'error'
   const listSettledOk = !seatChangedInRender && listState.kind === 'ok' && listState.acted === acted
-  const staleRefusal = decodeStaleRefusal(staleRefusalRaw)
-  const owningFormPresent = expanded && showOperational && staleRefusal !== null && (
-    (staleRefusal.kind === 'claim' && (
-      (listSettledOk && listState.items.some((ep) => ep.episode_id === staleRefusal.targetId && canClaimEpisode(ep)))
-      || (cardId !== null && cardClaimableEpisodeId === staleRefusal.targetId)
-    ))
-    || (staleRefusal.kind === 'revoke'
-      && inspectState.kind === 'ok'
-      && inspectState.acted === artifactActed
-      && inspectState.artifact.artifact_id === staleRefusal.targetId
-      && inspectState.artifact.revocation === null)
-  )
-  const panelStaleMessage = expanded && !seatChangedInRender && !owningFormPresent && staleRefusal !== null
-    ? staleRefusal.message
-    : ''
-  const displayedStatus = statusMessage || panelStaleMessage
+  const staleMap = decodeStaleRefusalMap(staleRefusalRaw)
+  const inScopeStaleEntries = Object.entries(staleMap.entries).filter(([, entry]) => (
+    entry.source === 'list'
+    || (cardId !== null && entry.source === `card:${cardId}`)
+    || (inspectedTargetId !== '' && entry.source === `artifact:${inspectedTargetId}`)
+  ))
+  const unmountedStaleEntries = expanded && !seatChangedInRender
+    ? inScopeStaleEntries.filter(([, entry]) => {
+      const owningFormPresent = showOperational && (
+        (entry.kind === 'claim' && (
+          (listSettledOk && listState.items.some((ep) => ep.episode_id === entry.targetId && canClaimEpisode(ep)))
+          || (cardId !== null && cardClaimableEpisodeId === entry.targetId)
+        ))
+        || (entry.kind === 'revoke'
+          && inspectState.kind === 'ok'
+          && inspectState.acted === artifactActed
+          && inspectState.artifact.artifact_id === entry.targetId
+          && inspectState.artifact.revocation === null)
+      )
+      return !owningFormPresent
+    })
+    : []
+  const panelStaleMessage = unmountedStaleEntries.map(([, entry]) => entry.message).join(' · ')
 
   useLayoutEffect(() => {
-    if (
-      !expanded
-      || seatChangedInRender
-      || !listSettledOk
-      || staleRefusalRaw === null
-      || owningFormPresent
-    ) {
+    if (!expanded || seatChangedInRender || !listSettledOk || unmountedStaleEntries.length === 0) {
       return
     }
-    presentedStaleRef.current = staleRefusalRaw
-  }, [expanded, seatChangedInRender, listSettledOk, staleRefusalRaw, owningFormPresent])
+    const next = new Map<string, number>(presentedStaleRef.current)
+    for (const [key, entry] of unmountedStaleEntries) {
+      next.set(key, entry.seq)
+    }
+    presentedStaleRef.current = next
+  }, [expanded, seatChangedInRender, listSettledOk, unmountedStaleEntries])
 
   useEffect(() => {
     if (!store) return
     return () => {
       const shown = presentedStaleRef.current
-      presentedStaleRef.current = null
-      if (shown !== null && store.refusal(STALE_REFUSAL_KEY) === shown) {
-        store.setRefusal(STALE_REFUSAL_KEY, null)
+      presentedStaleRef.current = new Map()
+      const cur = store.refusal(STALE_REFUSAL_KEY)
+      const next = removePresentedStaleRefusals(cur, shown)
+      if (next !== cur) {
+        store.setRefusal(STALE_REFUSAL_KEY, next)
       }
     }
   }, [store])
@@ -2077,7 +2232,7 @@ export function EmergencyHandoff({
     lastFocusedStaleRef.current = panelStaleMessage
     const at = document.activeElement
     if (!at || at === document.body || at.tagName === 'HTML') {
-      statusRef.current?.focus()
+      staleStatusRef.current?.focus()
     }
   }, [panelStaleMessage])
 
@@ -2107,6 +2262,7 @@ export function EmergencyHandoff({
         <summary
           onClick={(ev) => {
             ev.preventDefault()
+            if (expandedRef.current) clearPresentedStale()
             setExpanded((prev) => !prev)
           }}
         >
@@ -2117,8 +2273,13 @@ export function EmergencyHandoff({
           <div>
             <p className="exportnote">DRAFT, not locked</p>
             <p role="status" aria-live="polite" tabIndex={-1} ref={statusRef}>
-              {displayedStatus}
+              {statusMessage}
             </p>
+            {panelStaleMessage && (
+              <p className="escrefused" role="status" tabIndex={-1} ref={staleStatusRef}>
+                {panelStaleMessage}
+              </p>
+            )}
 
             {listState.kind === 'error' && (
               <div className="card esccard">
@@ -2159,6 +2320,7 @@ export function EmergencyHandoff({
                     onClaimed={handleClaimed}
                     onStaleClaim={handleStaleClaim}
                     onCardClaimableChange={setCardClaimableEpisodeId}
+                    onClearCardStale={(forCard) => clearPresentedStale(`card:${forCard}`)}
                   />
                 )}
 
@@ -2170,7 +2332,10 @@ export function EmergencyHandoff({
                         type="button"
                         className={scope === 'open' ? 'fill' : 'quiet'}
                         aria-pressed={scope === 'open'}
-                        onClick={() => setScope('open')}
+                        onClick={() => {
+                          clearPresentedStale('list')
+                          setScope('open')
+                        }}
                       >
                         Open handoffs
                       </button>
@@ -2178,7 +2343,10 @@ export function EmergencyHandoff({
                         type="button"
                         className={scope === 'all' ? 'fill' : 'quiet'}
                         aria-pressed={scope === 'all'}
-                        onClick={() => setScope('all')}
+                        onClick={() => {
+                          clearPresentedStale('list')
+                          setScope('all')
+                        }}
                       >
                         All handoffs
                       </button>
@@ -2187,6 +2355,7 @@ export function EmergencyHandoff({
                         className="quiet"
                         aria-label="Refresh campus handoffs"
                         onClick={(ev) => {
+                          clearPresentedStale('list')
                           errorRefreshFocusPendingRef.current = document.activeElement === ev.currentTarget
                           fetchListPage(scope, null)
                         }}
@@ -2256,7 +2425,10 @@ export function EmergencyHandoff({
                         type="button"
                         className="quiet"
                         aria-label="Refresh artifact"
-                        onClick={() => inspectArtifactById(refreshInspectId)}
+                        onClick={() => {
+                          clearPresentedStale(`artifact:${refreshInspectId}`)
+                          inspectArtifactById(refreshInspectId)
+                        }}
                       >
                         Refresh
                       </button>

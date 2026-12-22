@@ -2515,6 +2515,173 @@ describe('Local Brutal Pre-Attack cures (P1-1..P1-4 & P2-5..P2-7)', () => {
     expect(refused.textContent).toContain('incomplete')
     expect(screen.queryByRole('article')).toBeNull()
   })
+
+  it('[R1 P1-4] persists non-409/404/403 (503) refusal across unmount/remount when tasks becomes empty and triggers re-read', async () => {
+    const postDeferred = deferred<Response>()
+    let gets = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      const method = init?.method || 'GET'
+      if (method === 'GET' && url === '/api/console/stale') {
+        gets += 1
+        return json(gets === 1 ? { tasks: [MIXED_TASKS[0]] } : { tasks: [] })
+      }
+      if (method === 'POST' && url.endsWith(`/${TASK_1}/resolve`)) {
+        return postDeferred.promise
+      }
+      throw new Error(`unexpected ${method} ${url}`)
+    })
+
+    const Host = ({ mounted }: { mounted: boolean }) => (
+      <MemoryHost>
+        <main className="console">
+          {mounted && <StaleTasks seat={SEAT} />}
+        </main>
+      </MemoryHost>
+    )
+    const view = render(<Host mounted />)
+    expandDetails(view.container)
+    const input = await screen.findByRole('textbox', { name: new RegExp(TASK_1) })
+    fireEvent.change(input, { target: { value: 'Resolving task 1 before 503.' } })
+    fireEvent.keyDown(screen.getByRole('button', { name: new RegExp(TASK_1) }), { key: 'Enter' })
+    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/i })).getByRole('button', { name: /Confirm:/i }))
+
+    // Unmount while 503 POST is still in flight
+    view.rerender(<Host mounted={false} />)
+    await act(async () => {
+      postDeferred.resolve(json({ detail: 'Database temporarily unavailable.' }, 503))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    // Remount and expand -> must re-fetch (gets === 2) and display the persisted 503 refusal
+    view.rerender(<Host mounted />)
+    expandDetails(view.container)
+    await waitFor(() => expect(gets).toBe(2))
+    await waitFor(() => expect(view.container.textContent).toContain('Database temporarily unavailable.'))
+  })
+
+  it('[R1 P1-5] concurrent multi-row TASK_1 409 + TASK_2 200 preserves TASK_1 refusal when deferred GET returns empty tasks', async () => {
+    const task2Deferred = deferred<Response>()
+    const task2Row: StaleTaskRow = {
+      task_id: TASK_2,
+      card_id: CARD_2,
+      kind: 'waiting_card',
+      opened_at: '2026-12-20T18:10:00Z',
+      age_minutes: 110,
+    }
+    let gets = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      const method = init?.method || 'GET'
+      if (method === 'GET' && url === '/api/console/stale') {
+        gets += 1
+        return json(gets === 1 ? { tasks: [MIXED_TASKS[0], task2Row] } : { tasks: [] })
+      }
+      if (method === 'POST' && url.endsWith(`/${TASK_1}/resolve`)) {
+        return json({ detail: 'Task 1 was already closed elsewhere.' }, 409)
+      }
+      if (method === 'POST' && url.endsWith(`/${TASK_2}/resolve`)) {
+        return task2Deferred.promise
+      }
+      throw new Error(`unexpected ${method} ${url}`)
+    })
+
+    const { container } = render(
+      <MemoryHost>
+        <main className="console">
+          <StaleTasks seat={SEAT} />
+        </main>
+      </MemoryHost>,
+    )
+    expandDetails(container)
+    const input1 = await screen.findByRole('textbox', { name: new RegExp(TASK_1) })
+    const input2 = screen.getByRole('textbox', { name: new RegExp(TASK_2) })
+    fireEvent.change(input1, { target: { value: 'Resolving task 1.' } })
+    fireEvent.change(input2, { target: { value: 'Resolving task 2.' } })
+
+    const row1 = screen.getByRole('textbox', { name: new RegExp(TASK_1) }).closest('article') as HTMLElement
+    const row2 = screen.getByRole('textbox', { name: new RegExp(TASK_2) }).closest('article') as HTMLElement
+
+    // Start TASK_2 POST (held in flight)
+    fireEvent.keyDown(within(row2).getByRole('button', { name: new RegExp(TASK_2) }), { key: 'Enter' })
+    fireEvent.click(within(row2).getByRole('button', { name: /Confirm:/i }))
+
+    // TASK_1 fails 409 immediately while TASK_2 is still in flight
+    fireEvent.keyDown(within(row1).getByRole('button', { name: new RegExp(TASK_1) }), { key: 'Enter' })
+    fireEvent.click(within(row1).getByRole('button', { name: /Confirm:/i }))
+    await waitFor(() => expect(container.textContent).toContain('Task 1 was already closed elsewhere.'))
+
+    // Now TASK_2 resolves 200 -> deferred GET returns tasks: [] -> BOTH TASK_2 confirmation AND TASK_1 refusal must survive!
+    await act(async () => {
+      task2Deferred.resolve(json({ ok: true }, 200))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    await waitFor(() => expect(gets).toBe(2))
+    await waitFor(() => expect(screen.queryByRole('article')).toBeNull())
+    expect(container.textContent).toContain(`Stale clock ${TASK_2} resolved.`)
+    expect(container.textContent).toContain('Task 1 was already closed elsewhere.')
+  })
+
+  it('[R1 P1-5] unmounting after TASK_1 409 while TASK_2 is in flight still flushes pendingConflictRefresh via markActed', async () => {
+    const task2Deferred = deferred<Response>()
+    const task2Row: StaleTaskRow = {
+      task_id: TASK_2,
+      card_id: CARD_2,
+      kind: 'waiting_card',
+      opened_at: '2026-12-20T18:10:00Z',
+      age_minutes: 110,
+    }
+    let gets = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      const method = init?.method || 'GET'
+      if (method === 'GET' && url === '/api/console/stale') {
+        gets += 1
+        return json(gets === 1 ? { tasks: [MIXED_TASKS[0], task2Row] } : { tasks: [] })
+      }
+      if (method === 'POST' && url.endsWith(`/${TASK_1}/resolve`)) {
+        return json({ detail: 'Task 1 stale conflict.' }, 409)
+      }
+      if (method === 'POST' && url.endsWith(`/${TASK_2}/resolve`)) {
+        return task2Deferred.promise
+      }
+      throw new Error(`unexpected ${method} ${url}`)
+    })
+
+    const Host = ({ mounted }: { mounted: boolean }) => (
+      <MemoryHost>
+        <main className="console">
+          {mounted && <StaleTasks seat={SEAT} />}
+        </main>
+      </MemoryHost>
+    )
+    const view = render(<Host mounted />)
+    expandDetails(view.container)
+    fireEvent.change(await screen.findByRole('textbox', { name: new RegExp(TASK_1) }), { target: { value: 'Resolving task 1.' } })
+    fireEvent.change(screen.getByRole('textbox', { name: new RegExp(TASK_2) }), { target: { value: 'Resolving task 2.' } })
+
+    const row1 = screen.getByRole('textbox', { name: new RegExp(TASK_1) }).closest('article') as HTMLElement
+    const row2 = screen.getByRole('textbox', { name: new RegExp(TASK_2) }).closest('article') as HTMLElement
+    fireEvent.keyDown(within(row2).getByRole('button', { name: new RegExp(TASK_2) }), { key: 'Enter' })
+    fireEvent.click(within(row2).getByRole('button', { name: /Confirm:/i }))
+    fireEvent.keyDown(within(row1).getByRole('button', { name: new RegExp(TASK_1) }), { key: 'Enter' })
+    fireEvent.click(within(row1).getByRole('button', { name: /Confirm:/i }))
+    await waitFor(() => expect(view.container.textContent).toContain('Task 1 stale conflict.'))
+
+    // Unmount while TASK_2 is still pending -> resolve TASK_2 with 500 -> remount must trigger fresh GET (gets === 2)
+    view.rerender(<Host mounted={false} />)
+    await act(async () => {
+      task2Deferred.resolve(json({ detail: 'Task 2 failed.' }, 500))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    view.rerender(<Host mounted />)
+    expandDetails(view.container)
+    await waitFor(() => expect(gets).toBe(2))
+    await waitFor(() => expect(view.container.textContent).toContain('Task 1 stale conflict.'))
+  })
 })
 
 

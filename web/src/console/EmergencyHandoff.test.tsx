@@ -1630,13 +1630,13 @@ describe('EmergencyHandoff — R2 P1-6 stale inspector, 409/404 re-reads, invali
     })
     fireEvent.click(screen.getByRole('button', { name: /hold to revoke artifact/i }))
     fireEvent.click(within(screen.getByRole('group', { name: /confirm:/i })).getByRole('button', { name: /confirm:/i }))
-    const topStatus = container.querySelector('p[role="status"][tabindex="-1"]') as HTMLElement
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: /hold to revoke artifact/i })).toBeNull()
-      expect(topStatus.textContent).toContain('Artifact was already revoked by another seat.')
+      const staleEl = container.querySelector('details.card.esccard > div > p.escrefused[role="status"]')
+      expect(staleEl?.textContent).toContain('Artifact was already revoked by another seat.')
     })
 
-    // Claim EP_1 returns 409 (now owned) -> triggers list re-read, ClaimEpisodeForm unmounts, refusal preserved in top status!
+    // Claim EP_1 returns 409 (now owned) -> triggers list re-read, ClaimEpisodeForm unmounts, refusal preserved in dedicated .escrefused slot!
     fireEvent.change(screen.getByRole('textbox', { name: new RegExp(`${EP_1}.*why you are claiming`, 'i') }), {
       target: { value: 'Trying to claim.' },
     })
@@ -1644,7 +1644,8 @@ describe('EmergencyHandoff — R2 P1-6 stale inspector, 409/404 re-reads, invali
     fireEvent.click(within(screen.getByRole('group', { name: /confirm:/i })).getByRole('button', { name: /confirm:/i }))
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: new RegExp(`${EP_1}.*hold to claim`, 'i') })).toBeNull()
-      expect(topStatus.textContent).toContain('Episode already claimed by ops-backup.')
+      const staleEl = container.querySelector('details.card.esccard > div > p.escrefused[role="status"]')
+      expect(staleEl?.textContent).toContain('Episode already claimed by ops-backup.')
     })
 
     // Invalid UUID inspect submission MUST bump inspectSeqRef so an in-flight valid GET cannot overwrite the validation error!
@@ -1989,7 +1990,9 @@ describe('EmergencyHandoff — R3 R2-2 preserveCurrent stale-refusal re-reads wi
       await Promise.resolve()
     })
     expect(screen.queryByRole('button', { name: new RegExp(`${EP_1}.*hold to claim`, 'i') })).toBeNull()
-    expect(topStatus.textContent).toContain('Claimed by ops-backup.')
+    const staleEl = container.querySelector('details.card.esccard > div > p.escrefused[role="status"]')
+    expect(staleEl?.textContent).toContain('Claimed by ops-backup.')
+    expect(topStatus.textContent).toBe('')
   })
 })
 
@@ -3549,5 +3552,133 @@ describe('EmergencyHandoff — PR 3855 R1 Attack cures (markArtifactActed on sta
     expect(screen.getByRole('button', { name: /^refresh card handoff$/i })).toBeTruthy()
     expect(screen.getByRole('button', { name: /^refresh campus handoffs$/i })).toBeTruthy()
     expect(screen.getByRole('button', { name: /^refresh artifact$/i })).toBeTruthy()
+  })
+
+  it('R1 P1-2: prior 2xx statusMessage never masks a newer stale 409 refusal and renders in a separate .escrefused slot', async () => {
+    const ep1 = makeEpisode({ episode_id: EP_1, card_id: CARD_1 })
+    const ep2 = makeEpisode({ episode_id: EP_2, card_id: CARD_1 })
+    let listGets = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      const method = init?.method || 'GET'
+      if (method === 'GET' && url.startsWith('/api/console/emergency-handoffs')) {
+        listGets += 1
+        if (listGets === 1) return jsonResponse({ items: [ep1, ep2], next_cursor: null })
+        if (listGets === 2) return jsonResponse({ items: [ep2], next_cursor: null })
+        return jsonResponse({ items: [], next_cursor: null })
+      }
+      if (method === 'POST' && url.endsWith(`/${EP_1}/claim`)) {
+        return jsonResponse({ episode: { ...ep1, phase: 'claimed', owner_handle: SEAT.handle } }, 200)
+      }
+      if (method === 'POST' && url.endsWith(`/${EP_2}/claim`)) {
+        return jsonResponse({ detail: 'Episode 2 already claimed by colleague.' }, 409)
+      }
+      throw new Error(`unexpected ${method} ${url}`)
+    })
+
+    const { container } = renderPanel({ defaultOpen: true })
+    await screen.findByText(EP_1)
+
+    // Claim EP_1 -> 200 OK statusMessage
+    const ep1Row = screen.getByText(EP_1).closest('article') as HTMLElement
+    expect(ep1Row).toBeTruthy()
+    fireEvent.change(within(ep1Row).getByRole('textbox'), { target: { value: 'Taking episode 1.' } })
+    fireEvent.keyDown(within(ep1Row).getByRole('button', { name: /hold to claim/i }), { key: 'Enter' })
+    fireEvent.click(within(ep1Row).getByRole('button', { name: /confirm: claim/i }))
+    await waitFor(() => expect(container.textContent).toContain(`Claimed emergency handoff episode ${EP_1}.`))
+
+    // Now EP_2 returns 409 and disappears from refreshed list -> must appear in its OWN .escrefused slot, unmasked by statusMessage!
+    const ep2Row = screen.getByText(EP_2).closest('article') as HTMLElement
+    expect(ep2Row).toBeTruthy()
+    fireEvent.change(within(ep2Row).getByRole('textbox'), { target: { value: 'Taking episode 2.' } })
+    fireEvent.keyDown(within(ep2Row).getByRole('button', { name: /hold to claim/i }), { key: 'Enter' })
+    fireEvent.click(within(ep2Row).getByRole('button', { name: /confirm: claim/i }))
+
+    await waitFor(() => expect(screen.queryByText(EP_2)).toBeNull())
+    const staleEl = container.querySelector('details.card.esccard > div > p.escrefused[role="status"]') as HTMLElement
+    expect(staleEl).toBeTruthy()
+    expect(staleEl.textContent).toContain('Episode 2 already claimed by colleague.')
+  })
+
+  it('R1 P1-3: stale 409 refusal is scoped by cardId and artifactId (zero cross-card/cross-artifact leak) and clears on Refresh/scope switch/collapse once presented', async () => {
+    const epCard1 = makeEpisode({ episode_id: EP_1, card_id: CARD_1 })
+    let card1Gets = 0
+    let art1Gets = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      const method = init?.method || 'GET'
+      if (method === 'GET' && url.startsWith('/api/console/emergency-handoffs')) {
+        return jsonResponse({ items: [], next_cursor: null })
+      }
+      if (method === 'GET' && url === `/api/console/cards/${CARD_1}/emergency-handoff`) {
+        card1Gets += 1
+        return jsonResponse(makeCardHandoff({
+          card_id: CARD_1,
+          episode: card1Gets === 1 ? epCard1 : null,
+        }))
+      }
+      if (method === 'GET' && url === `/api/console/cards/${CARD_2}/emergency-handoff`) {
+        return jsonResponse(makeCardHandoff({ card_id: CARD_2, episode: null }))
+      }
+      if (method === 'POST' && url.endsWith(`/${EP_1}/claim`)) {
+        return jsonResponse({ detail: 'Card 1 episode closed before claim.' }, 409)
+      }
+      if (method === 'GET' && url === `/api/console/emergency-handoff/artifacts/${ART_1}`) {
+        art1Gets += 1
+        return jsonResponse(makeArtifact({
+          artifact_id: ART_1,
+          revocation: art1Gets === 1 ? null : { by: 'ops-patel', reason: 'Superseded', at: '2026-12-20T18:05:00Z', replacement_artifact_id: null },
+        }))
+      }
+      if (method === 'GET' && url === `/api/console/emergency-handoff/artifacts/${ART_2}`) {
+        return jsonResponse(makeArtifact({ artifact_id: ART_2 }))
+      }
+      if (method === 'POST' && url.endsWith(`/artifacts/${ART_1}/revoke`)) {
+        return jsonResponse({ detail: 'Artifact 1 already revoked.' }, 409)
+      }
+      throw new Error(`unexpected ${method} ${url}`)
+    })
+
+    const CardHost = ({ cardId }: { cardId: string }) => (
+      <SeatMemoryScope>
+        <SeatDraftHarness seatHandle={SEAT.handle}>
+          <main className="console">
+            <EmergencyHandoff seat={SEAT} cardId={cardId} defaultOpen />
+          </main>
+        </SeatDraftHarness>
+      </SeatMemoryScope>
+    )
+    const view = render(<CardHost cardId={CARD_1} />)
+    await screen.findByText(EP_1)
+
+    // (a) Trigger 409 on Card 1 claim -> presented on Card 1, then switch to Card 2 -> zero leak!
+    const cardRow = screen.getByText(EP_1).closest('article') as HTMLElement
+    expect(cardRow).toBeTruthy()
+    fireEvent.change(within(cardRow).getByRole('textbox'), { target: { value: 'Claim card 1.' } })
+    fireEvent.keyDown(within(cardRow).getByRole('button', { name: /hold to claim/i }), { key: 'Enter' })
+    fireEvent.click(within(cardRow).getByRole('button', { name: /confirm: claim/i }))
+    await waitFor(() => expect(view.container.textContent).toContain('Card 1 episode closed before claim.'))
+
+    view.rerender(<CardHost cardId={CARD_2} />)
+    await waitFor(() => expect(view.container.textContent).toContain('No emergency handoff episode on this card.'))
+    expect(view.container.textContent).not.toContain('Card 1 episode closed before claim.')
+
+    // (b) Trigger 409 on Artifact 1 revoke -> presented on Artifact 1, then inspect Artifact 2 -> zero leak!
+    fireEvent.change(screen.getByLabelText(/artifact id \(uuid\)/i), { target: { value: ART_1 } })
+    fireEvent.click(screen.getByRole('button', { name: /^inspect artifact$/i }))
+    const revokeInput = await screen.findByLabelText(/why you are revoking/i)
+    fireEvent.change(revokeInput, { target: { value: 'Revoking artifact 1.' } })
+    fireEvent.keyDown(screen.getByRole('button', { name: /hold to revoke/i }), { key: 'Enter' })
+    fireEvent.click(screen.getByRole('button', { name: /confirm: revoke/i }))
+    await waitFor(() => expect(view.container.textContent).toContain('Artifact 1 already revoked.'))
+
+    fireEvent.change(screen.getByLabelText(/artifact id \(uuid\)/i), { target: { value: ART_2 } })
+    fireEvent.click(screen.getByRole('button', { name: /^inspect artifact$/i }))
+    await waitFor(() => expect(view.container.textContent).toContain(ART_2))
+    expect(view.container.textContent).not.toContain('Artifact 1 already revoked.')
+
+    // (c) Re-verify Refresh clears presented refusal on Card 1
+    view.rerender(<CardHost cardId={CARD_1} />)
+    await waitFor(() => expect(view.container.textContent).not.toContain('Card 1 episode closed before claim.'))
   })
 })

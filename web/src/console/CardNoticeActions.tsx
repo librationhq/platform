@@ -55,6 +55,7 @@ type NoticeActProps = {
     targetId: string | null,
     message: string,
     expectedGen?: number,
+    shouldRefresh?: boolean,
   ) => void
   onDismissBanner: (act: CardNoticeActKind, targetId?: string | null, expectedGen?: number) => void
 }
@@ -253,14 +254,15 @@ function WithdrawNoticeAct({
           'confirmed', 'withdraw', notice.notice_id,
           `Notice withdrawn (${notice.notice_id}) by ${signerName(seat)}.`,
           capturedGen,
+          true,
         )
       } catch (err) {
         if (seatSessionGenRef.current !== capturedGen) return
         const msg = visibleOrFallback((err as Error)?.message, 'the withdrawal was refused')
         const authEpoch = authEpochOf(err)
         setRefused(msg, authEpoch)
-        if ((status === 404 || status === 409) && authEpoch === undefined) {
-          onOutcome('refused', 'withdraw', notice.notice_id, msg, capturedGen)
+        if (authEpoch === undefined) {
+          onOutcome('refused', 'withdraw', notice.notice_id, msg, capturedGen, status === 404 || status === 409)
         }
       }
     })
@@ -361,14 +363,15 @@ function DraftInstructionAct({
           'confirmed', 'instruction', notice.notice_id,
           `Instruction line ${verb} for ${notice.notice_id} by ${typedBy}.`,
           capturedGen,
+          true,
         )
       } catch (err) {
         if (seatSessionGenRef.current !== capturedGen) return
         const msg = visibleOrFallback((err as Error)?.message, fallback)
         const authEpoch = authEpochOf(err)
         setRefused(msg, authEpoch)
-        if ((status === 404 || status === 409) && authEpoch === undefined) {
-          onOutcome('refused', 'instruction', notice.notice_id, msg, capturedGen)
+        if (authEpoch === undefined) {
+          onOutcome('refused', 'instruction', notice.notice_id, msg, capturedGen, status === 404 || status === 409)
         }
       }
     })
@@ -628,6 +631,7 @@ function CardNoticeActionsInner({
     targetId: string | null,
     message: string,
     expectedGen?: number,
+    shouldRefresh = true,
   ) => {
     if (expectedGen !== undefined && expectedGen !== seatSessionGenRef.current) return
     const entryKey = makeCardBannerKey(act, targetId)
@@ -636,9 +640,11 @@ function CardNoticeActionsInner({
     if (store) {
       recordCardBanner(refusalBannerStore(store), cardId, { kind, act, targetId, text: message })
     }
-    markActed()
-    markCaseRoomActed()
-    markHoldsActed()
+    if (shouldRefresh || unmounted.current) {
+      markActed()
+      markCaseRoomActed()
+      markHoldsActed()
+    }
   }, [store, cardId, markActed, markCaseRoomActed, markHoldsActed])
 
   const handleRefresh = useCallback(() => {

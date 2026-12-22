@@ -514,15 +514,23 @@ describe('CardWorkActions — Wave K issue 3748 Group 1 (6 controls)', () => {
 
     // 409 preserves drafts
     await holdButton(btn)
-    await act(async () => {})
-    expect(within(row).getByRole('status').textContent).toContain('already closed')
-    expect(woSel.value).toBe(WO_1)
-    expect(causeSel.value).toBe('done')
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    const woSelMid = container.querySelector('[id$="-cwa-wo-select"]') as HTMLSelectElement
+    const causeSelMid = container.querySelector('[id$="-cwa-wo-cause"]') as HTMLSelectElement
+    const rowMid = woSelMid.closest('.esc') as HTMLElement
+    const btnMid = rowMid.querySelector('button.signhold') as HTMLButtonElement
+    expect(within(rowMid).getByRole('status').textContent).toContain('already closed')
+    expect(woSelMid.value).toBe(WO_1)
+    expect(causeSelMid.value).toBe('done')
 
     // 200 without note -> omits note, clears drafts, re-reads /late-disposition
     const getsBefore = api.gets.filter((u) => u.endsWith('/late-disposition')).length
     nextPost = json({ wo_id: WO_1, state: 'closed', cause: 'done', closed_by: SEAT.handle }, 200)
-    await holdButton(btn)
+    await holdButton(btnMid)
     await act(async () => {
       await Promise.resolve()
       await Promise.resolve()
@@ -1126,7 +1134,7 @@ describe('CardWorkActions — Wave K issue 3748 Group 1 (6 controls)', () => {
     expect(getCount).toBeGreaterThan(getsBeforeFail)
     expect(view.container.querySelector('[id$="-cwa-wo-select"]')).toBeNull()
     expect(view.container.querySelector('.escrefused[role="status"]')?.textContent).toContain('offline')
-    expect(view.container.querySelector('.refused[role="status"]')?.textContent).toContain('work order is already closed by colleague')
+    expect(view.container.textContent).toContain('work order is already closed by colleague')
 
     // Even when a later follow-up GET succeeds with 0 closable work orders, the 409 refusal STILL survives!
     failGetWith = 'closed'
@@ -1136,7 +1144,7 @@ describe('CardWorkActions — Wave K issue 3748 Group 1 (6 controls)', () => {
       await Promise.resolve()
     })
     expect(view.container.querySelector('[id$="-cwa-wo-select"]')).toBeNull()
-    expect(view.container.querySelector('.refused[role="status"]')?.textContent).toContain('work order is already closed by colleague')
+    expect(view.container.querySelector('.escrefused[role="status"]')?.textContent).toContain('work order is already closed by colleague')
   })
 
   it('F3: releasing a completed 900ms pointer hold after >450ms 409/422/500 refusal never opens .confirmstep, while a subsequent fresh assistive click does', async () => {
@@ -1897,5 +1905,96 @@ describe('CardWorkActions — Wave K issue 3748 Group 1 (6 controls)', () => {
       expect(text).toContain('dean-rivera')
       expect(text).not.toContain('\u2800')
     }
+  })
+
+  it('[R1 P1-1] mounted work-order close 409 re-fetches /late-disposition, renders .escrefused (not .refused), and moves focus to refusal when WO form unmounts', async () => {
+    let getCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      const method = init?.method || 'GET'
+      if (method === 'GET' && url.endsWith('/late-disposition')) {
+        getCount += 1
+        return json(
+          getCount === 1
+            ? lateDispositionBody([
+                { wo_id: WO_1, state: 'linked', created_at: '2026-12-20T12:00:00Z', local_close_causes: [], abandoned: false, foreign_provenance: 'unknown' },
+              ])
+            : lateDispositionBody([
+                { wo_id: WO_1, state: 'closed', created_at: '2026-12-20T12:00:00Z', local_close_causes: ['done'], abandoned: false, foreign_provenance: 'unknown' },
+              ]),
+          200,
+        )
+      }
+      if (method === 'POST' && url.endsWith(`/work-orders/${WO_1}/close`)) {
+        return json({ detail: 'Work order was already closed.' }, 409)
+      }
+      throw new Error(`unexpected ${method} ${url}`)
+    })
+
+    const { container } = render(<WithSeatDrafts cardId={CARD} seat={SEAT} />)
+    await waitFor(() => expect(container.querySelector('select[id$="-cwa-wo-select"]')).toBeTruthy())
+    expect(getCount).toBe(1)
+
+    fireEvent.change(container.querySelector('select[id$="-cwa-wo-select"]')!, { target: { value: WO_1 } })
+    fireEvent.change(container.querySelector('select[id$="-cwa-wo-cause"]')!, { target: { value: 'done' } })
+    const holdBtn = screen.getByRole('button', { name: /Hold to close work order/i })
+    fireEvent.keyDown(holdBtn, { key: 'Enter' })
+    const confirmBtn = screen.getByRole('button', { name: /Confirm: close work order/i })
+    confirmBtn.focus()
+    fireEvent.click(confirmBtn)
+
+    await waitFor(() => expect(getCount).toBe(2))
+    await waitFor(() => expect(container.querySelector('select[id$="-cwa-wo-select"]')).toBeNull())
+    expect(container.querySelector('p.refused')).toBeNull()
+    const refusal = container.querySelector('p.escrefused[role="status"]') as HTMLElement
+    expect(refusal).toBeTruthy()
+    expect(refusal.textContent).toContain('Work order was already closed.')
+    await waitFor(() => expect(document.activeElement).toBe(refusal))
+  })
+
+  it('[R1 P1-6] in-flight sibling rejection never clears a concurrent committed 200 OK confirmation banner', async () => {
+    const routePost = { resolve: (_r: Response) => {} }
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      const method = init?.method || 'GET'
+      if (method === 'GET' && url.endsWith('/late-disposition')) {
+        return json(lateDispositionBody([]), 200)
+      }
+      if (method === 'POST' && url.endsWith(`/cards/${CARD}/route`)) {
+        return await new Promise<Response>((resolve) => { routePost.resolve = resolve })
+      }
+      if (method === 'POST' && url.endsWith(`/cards/${CARD}/not-campus`)) {
+        return json({ ok: true }, 200)
+      }
+      throw new Error(`unexpected ${method} ${url}`)
+    })
+
+    const { container } = render(<WithSeatDrafts cardId={CARD} seat={SEAT} />)
+    await waitFor(() => expect(container.querySelector('input[id$="-cwa-route-owner"]')).toBeTruthy())
+
+    // Start ManualRoute POST (held in flight)
+    fireEvent.change(container.querySelector('input[id$="-cwa-route-owner"]')!, { target: { value: 'ops-night' } })
+    fireEvent.change(container.querySelector('input[id$="-cwa-route-reason"]')!, { target: { value: 'Night coverage handoff' } })
+    fireEvent.keyDown(screen.getByRole('button', { name: /Hold to override route/i }), { key: 'Enter' })
+    fireEvent.click(screen.getByRole('button', { name: /Confirm: override route/i }))
+
+    // Commit NotCampus POST -> 200 OK banner appears
+    fireEvent.change(container.querySelector('input[id$="-cwa-not-campus-reason"]')!, { target: { value: 'Outside campus boundary' } })
+    fireEvent.keyDown(screen.getByRole('button', { name: /Hold to close as not-campus/i }), { key: 'Enter' })
+    fireEvent.click(screen.getByRole('button', { name: /Confirm: close as not-campus/i }))
+
+    const topStatus = container.querySelector('section[aria-label="Card work actions"] > p[role="status"]') as HTMLElement
+    await waitFor(() => expect(topStatus.textContent).toContain(`Card ${CARD} closed as not campus.`))
+
+    // Now the earlier in-flight ManualRoute POST fails 500 -> must NOT clear the committed 200 banner
+    await act(async () => {
+      routePost.resolve(json({ detail: 'Route service temporarily unavailable.' }, 500))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    await waitFor(() => {
+      expect(container.textContent).toContain('Route service temporarily unavailable.')
+    })
+    expect(topStatus.textContent).toContain(`Card ${CARD} closed as not campus.`)
   })
 })

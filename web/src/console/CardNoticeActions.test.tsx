@@ -1860,4 +1860,60 @@ describe('PR 3837 R3 regressions — shared holdToSign v2 invariants on CardNoti
     holdStore.dispose()
     expect(activeWin.size).toBe(0)
   })
+
+  it('[R1 P1-4] persists 403 and 503 refusals across unmount/remount when notice disappears on re-read', async () => {
+    const withdrawPost = deferred<Response>()
+    const instPost = deferred<Response>()
+    let gets = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      const method = init?.method || 'GET'
+      if (method === 'GET' && url === `/api/console/cards/${CARD_A}/notices`) {
+        gets += 1
+        if (gets === 1) {
+          return json({
+            card_id: CARD_A,
+            notices: [makeNotice(NOTICE_APPROVED, 'approved'), makeNotice(NOTICE_DRAFT, 'draft')],
+          })
+        }
+        return json({ card_id: CARD_A, notices: [] })
+      }
+      if (method === 'POST' && url.endsWith(`/${NOTICE_APPROVED}/withdraw`)) {
+        return withdrawPost.promise
+      }
+      if (method === 'POST' && url.endsWith(`/${NOTICE_DRAFT}/instruction`)) {
+        return instPost.promise
+      }
+      throw new Error(`unexpected ${method} ${url}`)
+    })
+
+    const view = render(<RouteHost mounted />)
+    const withdrawSec = await screen.findByRole('region', { name: 'Withdraw approved notice' })
+    const instSec = screen.getByRole('region', { name: 'Draft instruction line' })
+
+    fireEvent.change(within(withdrawSec).getByRole('textbox'), { target: { value: 'Withdrawing after correction.' } })
+    fireEvent.keyDown(within(withdrawSec).getByRole('button', { name: /Hold to withdraw notice/i }), { key: 'Enter' })
+    fireEvent.click(within(withdrawSec).getByRole('button', { name: /Confirm: withdraw notice/i }))
+
+    fireEvent.change(within(instSec).getByRole('textbox'), { target: { value: 'Use north stair exit.' } })
+    fireEvent.keyDown(within(instSec).getByRole('button', { name: /Hold to save instruction/i }), { key: 'Enter' })
+    fireEvent.click(within(instSec).getByRole('button', { name: /Confirm: save instruction/i }))
+
+    // Unmount while BOTH 403 and 503 POSTs are in flight
+    view.rerender(<RouteHost mounted={false} />)
+    await act(async () => {
+      withdrawPost.resolve(json({ detail: 'Seat lacks withdraw permission.' }, 403))
+      instPost.resolve(json({ detail: 'Notice store unavailable.' }, 503))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    // Remount -> both notices are gone, BOTH persisted 403 & 503 refusals must still be visible!
+    view.rerender(<RouteHost mounted />)
+    await waitFor(() => expect(gets).toBeGreaterThanOrEqual(2))
+    await waitFor(() => {
+      expect(view.container.textContent).toContain('Seat lacks withdraw permission.')
+      expect(view.container.textContent).toContain('Notice store unavailable.')
+    })
+  })
 })

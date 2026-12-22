@@ -46,11 +46,139 @@ type StaleState =
   | { kind: 'failed'; seat: string | null; openEpoch: number; message: string }
 
 type StatusNotice = { seat: string | null; text: string }
-type StoredBanner =
-  | { kind: 'acted'; seat: string | null; text: string }
-  | { kind: 'refusal'; seat: string | null; taskId: string; message: string }
+type StoredActed = { seat: string | null; text: string; seq: number }
+type StoredRefusal = { seat: string | null; taskId: string; message: string; seq: number }
+type StoredBannerMap = {
+  nextSeq: number
+  acted: StoredActed | null
+  refusals: Record<string, StoredRefusal>
+}
 
-const STALE_BANNER_KEY = 'stale:banner'
+const STALE_BANNER_KEY = 'stale:banners'
+
+function emptyBannerMap(): StoredBannerMap {
+  return { nextSeq: 0, acted: null, refusals: {} }
+}
+
+function parseStoredBannerMap(raw: string | null | undefined): StoredBannerMap {
+  if (!raw) return emptyBannerMap()
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return emptyBannerMap()
+    const o = parsed as Record<string, unknown>
+    const nextSeq = typeof o.nextSeq === 'number' && Number.isFinite(o.nextSeq) && o.nextSeq >= 0
+      ? Math.floor(o.nextSeq)
+      : 0
+    let acted: StoredActed | null = null
+    if (o.acted !== null && typeof o.acted === 'object' && !Array.isArray(o.acted)) {
+      const a = o.acted as Record<string, unknown>
+      const seat = typeof a.seat === 'string' ? a.seat : a.seat === null ? null : undefined
+      if (
+        seat !== undefined
+        && typeof a.text === 'string'
+        && a.text.length > 0
+        && typeof a.seq === 'number'
+        && Number.isFinite(a.seq)
+      ) {
+        acted = { seat, text: a.text, seq: a.seq }
+      }
+    }
+    const refusals: Record<string, StoredRefusal> = {}
+    if (o.refusals !== null && typeof o.refusals === 'object' && !Array.isArray(o.refusals)) {
+      for (const [k, v] of Object.entries(o.refusals as Record<string, unknown>)) {
+        if (v === null || typeof v !== 'object' || Array.isArray(v)) continue
+        const r = v as Record<string, unknown>
+        const seat = typeof r.seat === 'string' ? r.seat : r.seat === null ? null : undefined
+        if (
+          seat !== undefined
+          && typeof r.taskId === 'string'
+          && r.taskId === k
+          && r.taskId.length > 0
+          && typeof r.message === 'string'
+          && r.message.length > 0
+          && typeof r.seq === 'number'
+          && Number.isFinite(r.seq)
+        ) {
+          refusals[k] = { seat, taskId: r.taskId, message: r.message, seq: r.seq }
+        }
+      }
+    }
+    return { nextSeq, acted, refusals }
+  } catch {
+    // Ignore malformed banner payload.
+  }
+  return emptyBannerMap()
+}
+
+function serializeBannerMap(map: StoredBannerMap): string | null {
+  if (map.acted === null && Object.keys(map.refusals).length === 0) return null
+  return JSON.stringify(map)
+}
+
+function recordActedBanner(store: BannerStore, seat: string | null, text: string): void {
+  const cur = parseStoredBannerMap(store.refusal(STALE_BANNER_KEY))
+  const seq = cur.nextSeq + 1
+  store.setRefusal(
+    STALE_BANNER_KEY,
+    serializeBannerMap({ nextSeq: seq, acted: { seat, text, seq }, refusals: cur.refusals }),
+  )
+}
+
+function recordRefusalBanner(
+  store: BannerStore,
+  seat: string | null,
+  taskId: string,
+  message: string,
+  epoch?: number,
+): void {
+  const cur = parseStoredBannerMap(store.refusal(STALE_BANNER_KEY))
+  const seq = cur.nextSeq + 1
+  const nextRefusals = { ...cur.refusals, [taskId]: { seat, taskId, message, seq } }
+  store.setRefusal(
+    STALE_BANNER_KEY,
+    serializeBannerMap({ nextSeq: seq, acted: cur.acted, refusals: nextRefusals }),
+    epoch,
+  )
+}
+
+function clearRefusalBanner(store: BannerStore, taskId: string): void {
+  const cur = parseStoredBannerMap(store.refusal(STALE_BANNER_KEY))
+  if (!Object.prototype.hasOwnProperty.call(cur.refusals, taskId)) return
+  const nextRefusals = { ...cur.refusals }
+  delete nextRefusals[taskId]
+  store.setRefusal(
+    STALE_BANNER_KEY,
+    serializeBannerMap({ nextSeq: cur.nextSeq, acted: cur.acted, refusals: nextRefusals }),
+  )
+}
+
+function clearPresentedBanners(
+  store: BannerStore,
+  presented: { actedSeq: number | null; refusalSeqs: Map<string, number> },
+): void {
+  if (presented.actedSeq === null && presented.refusalSeqs.size === 0) return
+  const cur = parseStoredBannerMap(store.refusal(STALE_BANNER_KEY))
+  let changed = false
+  let nextActed = cur.acted
+  if (presented.actedSeq !== null && nextActed !== null && nextActed.seq === presented.actedSeq) {
+    nextActed = null
+    changed = true
+  }
+  const nextRefusals = { ...cur.refusals }
+  for (const [taskId, seq] of presented.refusalSeqs.entries()) {
+    const existing = nextRefusals[taskId]
+    if (existing && existing.seq === seq) {
+      delete nextRefusals[taskId]
+      changed = true
+    }
+  }
+  if (changed) {
+    store.setRefusal(
+      STALE_BANNER_KEY,
+      serializeBannerMap({ nextSeq: cur.nextSeq, acted: nextActed, refusals: nextRefusals }),
+    )
+  }
+}
 
 type BannerStore = {
   refusal: (key: string) => string | null | undefined
@@ -79,32 +207,6 @@ function makeLocalBannerStore(): BannerStore & { clear: () => void } {
       notify()
     },
   }
-}
-
-function parseStoredBanner(raw: string | null | undefined): StoredBanner | null {
-  if (!raw) return null
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return null
-    const o = parsed as Record<string, unknown>
-    const seat = typeof o.seat === 'string' ? o.seat : o.seat === null ? null : undefined
-    if (seat === undefined) return null
-    if (o.kind === 'acted' && typeof o.text === 'string' && o.text.length > 0) {
-      return { kind: 'acted', seat, text: o.text }
-    }
-    if (
-      o.kind === 'refusal'
-      && typeof o.taskId === 'string'
-      && o.taskId.length > 0
-      && typeof o.message === 'string'
-      && o.message.length > 0
-    ) {
-      return { kind: 'refusal', seat, taskId: o.taskId, message: o.message }
-    }
-  } catch {
-    // Ignore malformed banner payload.
-  }
-  return null
 }
 
 type MutationToken = { seat: string | null; gen: number }
@@ -271,7 +373,13 @@ function ResolveStaleAct({
   onMutationEnd: (token: MutationToken) => void
   onResolved: (token: MutationToken, taskId: string, message: string) => void
   onForbidden: (token: MutationToken, taskId: string, message: string, epoch?: number) => void
-  onStaleConflict: (token: MutationToken, taskId: string, message: string, epoch?: number) => void
+  onStaleConflict: (
+    token: MutationToken,
+    taskId: string,
+    message: string,
+    epoch?: number,
+    triggerRefresh?: boolean,
+  ) => void
 }) {
   const route = `/api/console/stale/${encodeURIComponent(taskId)}/resolve`
   const [reason, setReason] = useDraft(`stale:resolve:${taskId}`)
@@ -310,8 +418,8 @@ function ResolveStaleAct({
       setRefused(msg, epoch)
       if (status === 403) {
         onForbidden(token, taskId, msg, epoch)
-      } else if (status === 409 || status === 404) {
-        onStaleConflict(token, taskId, msg, epoch)
+      } else if (epoch === undefined) {
+        onStaleConflict(token, taskId, msg, epoch, status === 409 || status === 404)
       }
       return false
     } finally {
@@ -472,7 +580,13 @@ function ResolvableStaleRow({
   onMutationEnd: (token: MutationToken) => void
   onResolved: (token: MutationToken, taskId: string, message: string) => void
   onForbidden: (token: MutationToken, taskId: string, message: string, epoch?: number) => void
-  onStaleConflict: (token: MutationToken, taskId: string, message: string, epoch?: number) => void
+  onStaleConflict: (
+    token: MutationToken,
+    taskId: string,
+    message: string,
+    epoch?: number,
+    triggerRefresh?: boolean,
+  ) => void
 }) {
   const rowUid = useId()
   const ids = staleRowIds(rowUid, taskId)
@@ -563,7 +677,10 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
   const pendingReReadRef = useRef(false)
   const pendingConflictRefreshRef = useRef(false)
   const pendingForbiddenClearRef = useRef(false)
-  const presentedBannerRef = useRef<string | null>(null)
+  const presentedBannerRef = useRef<{ actedSeq: number | null; refusalSeqs: Map<string, number> }>({
+    actedSeq: null,
+    refusalSeqs: new Map(),
+  })
   const focusTargetRef = useRef<'none' | 'status' | 'refresh' | 'refusal'>('none')
   const statusRef = useRef<HTMLParagraphElement | null>(null)
   const failedRef = useRef<HTMLParagraphElement | null>(null)
@@ -589,12 +706,8 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
     return () => {
       unmounted.current = true
       reqSeq.current += 1
-      if (
-        presentedBannerRef.current !== null
-        && bannerStoreRef.current.refusal(STALE_BANNER_KEY) === presentedBannerRef.current
-      ) {
-        bannerStoreRef.current.setRefusal(STALE_BANNER_KEY, null)
-      }
+      clearPresentedBanners(bannerStoreRef.current, presentedBannerRef.current)
+      presentedBannerRef.current = { actedSeq: null, refusalSeqs: new Map() }
     }
   }, [])
 
@@ -608,7 +721,7 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
       pendingReReadRef.current = false
       pendingConflictRefreshRef.current = false
       pendingForbiddenClearRef.current = false
-      presentedBannerRef.current = null
+      presentedBannerRef.current = { actedSeq: null, refusalSeqs: new Map() }
       focusTargetRef.current = 'none'
       if (!outerDrafts) fallbackDrafts.clear()
       setActiveMutations(0)
@@ -710,11 +823,11 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
     ? state
     : { kind: 'idle', seat: seatKey }
 
-  const rawBanner = bannerStore.refusal(STALE_BANNER_KEY)
-  const storedBanner = parseStoredBanner(rawBanner)
-  const matchedBanner = storedBanner !== null && storedBanner.seat === seatKey
-    ? storedBanner
+  const bannerMap = parseStoredBannerMap(bannerStore.refusal(STALE_BANNER_KEY))
+  const matchedActed = bannerMap.acted !== null && bannerMap.acted.seat === seatKey
+    ? bannerMap.acted
     : null
+  const matchedRefusals = Object.values(bannerMap.refusals).filter((r) => r.seat === seatKey)
 
   const isSettledForActed = matchedState.kind === 'ready'
     && matchedState.openEpoch === openEpoch
@@ -726,14 +839,19 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
   const isFailedForOpen = matchedState.kind === 'failed' && matchedState.openEpoch === openEpoch
 
   useEffect(() => {
-    if (matchedBanner === null || !rawBanner) {
-      presentedBannerRef.current = null
+    if (matchedActed === null && matchedRefusals.length === 0) {
+      presentedBannerRef.current = { actedSeq: null, refusalSeqs: new Map() }
       return
     }
     if (open && !loading && !reReadPending && isSettledForActed) {
-      presentedBannerRef.current = rawBanner
+      const nextRefusalSeqs = new Map<string, number>()
+      for (const r of matchedRefusals) nextRefusalSeqs.set(r.taskId, r.seq)
+      presentedBannerRef.current = {
+        actedSeq: matchedActed ? matchedActed.seq : null,
+        refusalSeqs: nextRefusalSeqs,
+      }
     }
-  }, [open, loading, reReadPending, isSettledForActed, matchedBanner, rawBanner])
+  }, [open, loading, reReadPending, isSettledForActed, matchedActed, matchedRefusals])
 
   useEffect(() => {
     const target = focusTargetRef.current
@@ -769,8 +887,10 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
       return
     }
     if (unmounted.current) {
-      if (pendingReReadRef.current) {
+      activeMutationsRef.current = Math.max(0, activeMutationsRef.current - 1)
+      if (pendingReReadRef.current || pendingConflictRefreshRef.current) {
         pendingReReadRef.current = false
+        pendingConflictRefreshRef.current = false
         pendingForbiddenClearRef.current = false
         markActed()
       }
@@ -784,16 +904,13 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
         pendingForbiddenClearRef.current = false
         setState({ kind: 'idle', seat: token.seat })
       }
-      if (pendingReReadRef.current) {
+      if (pendingReReadRef.current || pendingConflictRefreshRef.current) {
         pendingReReadRef.current = false
         pendingConflictRefreshRef.current = false
         if (!wasForbiddenClear) {
           localExpectedActedRef.current = actedRef.current + 1
         }
         markActed()
-      } else if (pendingConflictRefreshRef.current) {
-        pendingConflictRefreshRef.current = false
-        setRefreshSeq((n) => n + 1)
       }
     }
   }, [markActed])
@@ -802,8 +919,7 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
     if (token.seat !== activeSeatRef.current || token.gen !== sessionGenRef.current) {
       return
     }
-    const payload = JSON.stringify({ kind: 'acted', seat: token.seat, text: message })
-    bannerStoreRef.current.setRefusal(STALE_BANNER_KEY, payload)
+    recordActedBanner(bannerStoreRef.current, token.seat, message)
     if (unmounted.current) {
       markActed()
       return
@@ -835,8 +951,7 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
     if (token.seat !== activeSeatRef.current || token.gen !== sessionGenRef.current) {
       return
     }
-    const payload = JSON.stringify({ kind: 'refusal', seat: token.seat, taskId, message })
-    bannerStoreRef.current.setRefusal(STALE_BANNER_KEY, payload, epoch)
+    recordRefusalBanner(bannerStoreRef.current, token.seat, taskId, message, epoch)
     if (unmounted.current) {
       markActed()
       return
@@ -853,47 +968,47 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
     taskId: string,
     message: string,
     epoch?: number,
+    triggerRefresh = true,
   ) => {
     if (token.seat !== activeSeatRef.current || token.gen !== sessionGenRef.current) {
       return
     }
-    const payload = JSON.stringify({ kind: 'refusal', seat: token.seat, taskId, message })
-    bannerStoreRef.current.setRefusal(STALE_BANNER_KEY, payload, epoch)
+    recordRefusalBanner(bannerStoreRef.current, token.seat, taskId, message, epoch)
     if (unmounted.current) {
       markActed()
       return
     }
+    if (!triggerRefresh) return
     setRefreshNotice(null)
     setReReadPending(true)
+    setState((prev) => {
+      if (prev.kind !== 'ready' || prev.seat !== token.seat) return prev
+      return { ...prev, localFiltered: true }
+    })
     focusTargetRef.current = 'refusal'
     pendingConflictRefreshRef.current = true
   }, [markActed])
 
   const handleRowEdit = useCallback((taskId: string) => {
-    const cur = parseStoredBanner(bannerStoreRef.current.refusal(STALE_BANNER_KEY))
-    if (cur && cur.kind === 'refusal' && cur.taskId === taskId) {
-      bannerStoreRef.current.setRefusal(STALE_BANNER_KEY, null)
-    }
+    clearRefusalBanner(bannerStoreRef.current, taskId)
   }, [])
 
   const handleRefresh = useCallback(() => {
     if (activeMutationsRef.current > 0) return
     setRefreshNotice(null)
     bannerStoreRef.current.setRefusal(STALE_BANNER_KEY, null)
-    presentedBannerRef.current = null
+    presentedBannerRef.current = { actedSeq: null, refusalSeqs: new Map() }
     focusTargetRef.current = 'refresh'
     setRefreshSeq((n) => n + 1)
   }, [])
 
   const tasks = isSettledForActed || isLocalFilteredTransition ? matchedState.data.tasks : null
-  const shownStatusNotice = (matchedBanner && matchedBanner.kind === 'acted' ? matchedBanner.text : '')
+  const shownStatusNotice = (matchedActed ? matchedActed.text : '')
     || (refreshNotice !== null && refreshNotice.seat === seatKey ? refreshNotice.text : '')
-  const matchedPanelRefusal = matchedBanner && matchedBanner.kind === 'refusal'
-    ? matchedBanner
-    : null
-  const showPanelRefusal = matchedPanelRefusal !== null
-    && !(tasks !== null && tasks.some((r) => r.task_id === matchedPanelRefusal.taskId))
-    && (!isFailedForOpen || !matchedState.message.includes(matchedPanelRefusal.message))
+  const unmountedPanelRefusals = matchedRefusals.filter(
+    (r) => !(tasks !== null && tasks.some((row) => row.task_id === r.taskId))
+      && (!isFailedForOpen || !matchedState.message.includes(r.message)),
+  )
 
   return (
     <section className="holds" aria-label="Campus-wide stale tasks">
@@ -912,12 +1027,12 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
           if (!nextOpen) {
             setRefreshNotice(null)
             if (
-              presentedBannerRef.current !== null
-              && bannerStoreRef.current.refusal(STALE_BANNER_KEY) === presentedBannerRef.current
+              presentedBannerRef.current.actedSeq !== null
+              || presentedBannerRef.current.refusalSeqs.size > 0
             ) {
-              bannerStoreRef.current.setRefusal(STALE_BANNER_KEY, null)
+              clearPresentedBanners(bannerStoreRef.current, presentedBannerRef.current)
             }
-            presentedBannerRef.current = null
+            presentedBannerRef.current = { actedSeq: null, refusalSeqs: new Map() }
             focusTargetRef.current = 'none'
             setLoading(false)
           } else {
@@ -947,11 +1062,17 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
             <p role="status" aria-live="polite" tabIndex={-1} ref={statusRef}>
               {shownStatusNotice}
             </p>
-            {showPanelRefusal && (
-              <p className="escrefused" role="status" tabIndex={-1} ref={panelRefusalRef}>
-                {matchedPanelRefusal.message}
+            {unmountedPanelRefusals.map((refusal, idx) => (
+              <p
+                key={`stale-refusal:${refusal.taskId}`}
+                className="escrefused"
+                role="status"
+                tabIndex={-1}
+                ref={idx === 0 ? panelRefusalRef : undefined}
+              >
+                {refusal.message}
               </p>
-            )}
+            ))}
             {isFailedForOpen && (
               <p className="escrefused" role="status" tabIndex={-1} ref={failedRef}>
                 <b>Stale tasks could not be read</b>
@@ -976,8 +1097,8 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
                       seatEpoch={seatEpoch}
                       holdStore={holdStore}
                       fallbackRefusal={
-                        matchedPanelRefusal !== null && matchedPanelRefusal.taskId === row.task_id
-                          ? matchedPanelRefusal.message
+                        bannerMap.refusals[row.task_id] && bannerMap.refusals[row.task_id].seat === seatKey
+                          ? bannerMap.refusals[row.task_id].message
                           : null
                       }
                       onEdit={handleRowEdit}

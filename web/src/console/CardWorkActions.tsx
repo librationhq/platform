@@ -389,7 +389,6 @@ function RatifyTriageAct({
     } catch (err) {
       const rawMsg = err instanceof Error ? err.message : ''
       setRefused(visibleOrFallback(rawMsg, 'triage ratification was refused'), authEpochOf(err))
-      onClearStatus(targetCardId, targetSeatHandle)
       return false
     }
   }
@@ -560,7 +559,6 @@ function ManualRouteAct({
     } catch (err) {
       const rawMsg = err instanceof Error ? err.message : ''
       setRefused(visibleOrFallback(rawMsg, 'manual route override was refused'), authEpochOf(err))
-      onClearStatus(targetCardId, targetSeatHandle)
       return false
     }
   }
@@ -675,7 +673,6 @@ function NotCampusAct({
     } catch (err) {
       const rawMsg = err instanceof Error ? err.message : ''
       setRefused(visibleOrFallback(rawMsg, 'closing as not-campus was refused'), authEpochOf(err))
-      onClearStatus(targetCardId, targetSeatHandle)
       return false
     }
   }
@@ -787,7 +784,6 @@ function AttestVerificationAct({
     } catch (err) {
       const rawMsg = err instanceof Error ? err.message : ''
       setRefused(visibleOrFallback(rawMsg, 'verification attestation was refused'), authEpochOf(err))
-      onClearStatus(targetCardId, targetSeatHandle)
       return false
     }
   }
@@ -922,7 +918,6 @@ function RideBackAct({
     } catch (err) {
       const rawMsg = err instanceof Error ? err.message : ''
       setRefused(visibleOrFallback(rawMsg, 'reporter ride-back approval was refused'), authEpochOf(err))
-      onClearStatus(targetCardId, targetSeatHandle)
       return false
     }
   }
@@ -1041,7 +1036,6 @@ function CloseWorkOrderAct({
     } catch (err) {
       const rawMsg = err instanceof Error ? err.message : ''
       setRefused(visibleOrFallback(rawMsg, 'closing the work order was refused'), authEpochOf(err))
-      onClearStatus(targetCardId, targetSeatHandle)
       const status = err instanceof Error ? errorHttpStatus.get(err) : undefined
       if (status === 409 || status === 404) {
         onStaleConflict(targetCardId)
@@ -1216,7 +1210,10 @@ function CardWorkActionsInner({
     raw: store && seatHandle ? store.refusal(bannerKey(cardId)) : null,
   }))
   const statusRef = useRef<HTMLParagraphElement | null>(null)
+  const woCardRef = useRef<HTMLDivElement | null>(null)
+  const woRefusalRef = useRef<HTMLParagraphElement | null>(null)
   const pendingFocusStatusRef = useRef(false)
+  const pendingFocusWoRefusalRef = useRef(false)
   const announceSeqRef = useRef(0)
   const presentedRef = useRef<{ key: string; raw: string } | null>(null)
   const presentedWoRefusalRef = useRef<{ key: string; raw: string } | null>(null)
@@ -1397,10 +1394,20 @@ function CardWorkActionsInner({
   }, [store, seatEpoch, markActed, markWoActed])
 
   const handleWoConflict = useCallback((forCardId: string) => {
-    if (unmounted.current && store) {
-      store.markActed(`card-work-actions-wo:${forCardId}`)
+    const active = document.activeElement
+    if (
+      !unmounted.current
+      && activeRef.current.cardId === forCardId
+      && (!active || active === document.body || active.tagName === 'HTML' || Boolean(woCardRef.current?.contains(active)))
+    ) {
+      pendingFocusWoRefusalRef.current = true
     }
-  }, [store])
+    if (store) {
+      store.markActed(`card-work-actions-wo:${forCardId}`)
+    } else {
+      markWoActed()
+    }
+  }, [store, markWoActed])
 
   const currentWo = woRead
     && woRead.card === cardId
@@ -1423,6 +1430,13 @@ function CardWorkActionsInner({
       presentedWoRefusalRef.current = { key: `cwa:wo-close:refusal:${cardId}`, raw: woRefused }
     } else {
       presentedWoRefusalRef.current = null
+    }
+    if (pendingFocusWoRefusalRef.current && !showWoAct && woRefused !== null) {
+      pendingFocusWoRefusalRef.current = false
+      const active = document.activeElement
+      if (!active || active === document.body || active.tagName === 'HTML' || Boolean(woCardRef.current?.contains(active))) {
+        woRefusalRef.current?.focus()
+      }
     }
   }, [seatHandle, cardId, cardValid, seatEpoch, activeBannerRaw, woFresh, currentWo, showWoAct, woRefused])
 
@@ -1456,7 +1470,7 @@ function CardWorkActionsInner({
             <AttestVerificationAct key={`attest:${cardId}`} cardId={cardId} seat={seat} seatEpoch={seatEpoch} ceremonyStore={ceremonyStore} onClearStatus={handleClearStatus} onActed={handleActed} />
             <RideBackAct key={`ride-back:${cardId}`} cardId={cardId} seat={seat} seatEpoch={seatEpoch} ceremonyStore={ceremonyStore} onClearStatus={handleClearStatus} onActed={handleActed} />
           </div>
-          <div className="card esccard">
+          <div className="card esccard" ref={woCardRef}>
             <div className="escwhat">Work-order closure</div>
             {!woFresh && currentWo !== null && (
               <p className="escmeta">Refreshing work-order status…</p>
@@ -1486,7 +1500,7 @@ function CardWorkActionsInner({
               />
             )}
             {!showWoAct && woRefused && (
-              <p className="refused" role="status">{woRefused}</p>
+              <p ref={woRefusalRef} tabIndex={-1} className="escrefused" role="status">{woRefused}</p>
             )}
           </div>
         </>
