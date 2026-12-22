@@ -2477,3 +2477,81 @@ describe('OnCallRoster — Round-1 proactive ceremony hardening (Classes 1–7)'
     }
   })
 })
+
+describe('OnCallRoster — Pre-Attack cures (P1 store-change manual re-fetch, P2 safeId hardening)', () => {
+  it('P1: rerendering with a new DraftStore for the same seat.handle re-fetches /api/console/pages/manual-required and renders live pages', async () => {
+    let manualFetches = 0
+    mockStandardReads({
+      roster: CONFIGURED_ROSTER,
+      manual: () => {
+        manualFetches += 1
+        return Promise.resolve(
+          json({
+            pages: [
+              manualFetches === 1
+                ? TWO_MANUAL_PAGES.pages[0]
+                : TWO_MANUAL_PAGES.pages[1],
+            ],
+            prompt: PROMPT_TEXT,
+          }),
+        )
+      },
+    })
+
+    const stableSessionEnd = () => {}
+    function Host({ seatKey }: { seatKey: string }) {
+      return (
+        <WithMemory seatKey={seatKey} onSessionEnd={stableSessionEnd}>
+          <OnCallRoster seat={SEAT_A} now={FIXED_NOW} />
+        </WithMemory>
+      )
+    }
+
+    const view = render(
+      <SeatMemoryScope>
+        <Host seatKey="campus-a|op-1|dean-rivera" />
+      </SeatMemoryScope>,
+    )
+
+    await screen.findByText(new RegExp(PAGE_1))
+    expect(manualFetches).toBe(1)
+
+    // Switch DraftStore (new seatKey / tenant or session) while keeping the same seat.handle!
+    view.rerender(
+      <SeatMemoryScope>
+        <Host seatKey="campus-b|op-1|dean-rivera" />
+      </SeatMemoryScope>,
+    )
+
+    await waitFor(() => expect(manualFetches).toBe(2))
+    await screen.findByText(new RegExp(PAGE_2))
+    expect(screen.queryByText(new RegExp(PAGE_1))).toBeNull()
+  })
+
+  it('P2: safeId rejects whitespace ("page 1") and invisible-only ("\\u200b") page_id values closed', async () => {
+    for (const badId of ['page 1', '\u200b']) {
+      vi.restoreAllMocks()
+      mockStandardReads({
+        roster: CONFIGURED_ROSTER,
+        manual: {
+          pages: [
+            {
+              ...TWO_MANUAL_PAGES.pages[0],
+              page_id: badId,
+            },
+          ],
+          prompt: PROMPT_TEXT,
+        },
+      })
+
+      const { container, unmount } = renderPanel()
+      await screen.findByText(/revision 3/i)
+      await waitFor(() => {
+        expect(container.querySelector('.escrefused')).toBeTruthy()
+      })
+      expect(screen.getByText(/manual-required pages could not be read/i)).toBeTruthy()
+      expect(screen.queryByRole('combobox')).toBeNull()
+      unmount()
+    }
+  })
+})

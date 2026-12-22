@@ -113,7 +113,11 @@ function isIsoDate(v: unknown): v is string {
 function safeId(v: unknown): v is string {
   if (typeof v !== 'string') return false
   const trimmed = v.trim()
-  return trimmed.length > 0 && trimmed !== '.' && trimmed !== '..'
+  return trimmed.length > 0
+    && trimmed !== '.'
+    && trimmed !== '..'
+    && !/\s/.test(v)
+    && hasGenuinelyVisibleGlyph(v)
 }
 
 function isValidRosterSeat(v: unknown): v is RosterSeat {
@@ -980,7 +984,7 @@ export function OnCallRoster({
       live = false
       if (manualReqSeq.current === seq) manualReqSeq.current += 1
     }
-  }, [seatHandle, manualReload, dispatchActed, read])
+  }, [seatHandle, manualReload, dispatchActed, store, read])
 
   useEffect(() => {
     const origin = focusStatusOrigin.current
