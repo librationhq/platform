@@ -725,13 +725,49 @@ def _is_shadowed_name(masked_no_imports: str, name: str) -> bool:
         while j >= 0 and masked_no_imports[j].isspace():
             j -= 1
         if j >= 0 and masked_no_imports[j] != ")":
-            # Skip simple return type annotation `): RetType =>`.
-            colon_idx = masked_no_imports.rfind(":", max(0, j - 160), j + 1)
-            if colon_idx != -1:
-                k = colon_idx - 1
-                while k >= 0 and masked_no_imports[k].isspace():
-                    k -= 1
-                j = k
+            # Walk backwards across a return type annotation `): RetType =>`,
+            # tracking nested `{}`, `[]`, `()`, `<>`, and stop at the first `:`
+            # at depth 0 whose preceding non-space character is `)`.
+            depth_brace = depth_bracket = depth_paren = depth_angle = 0
+            k = j
+            found_paren = -1
+            while k >= 0:
+                ch = masked_no_imports[k]
+                if ch == "}":
+                    depth_brace += 1
+                elif ch == "{":
+                    if depth_brace == 0:
+                        break
+                    depth_brace -= 1
+                elif ch == "]":
+                    depth_bracket += 1
+                elif ch == "[":
+                    if depth_bracket == 0:
+                        break
+                    depth_bracket -= 1
+                elif ch == ")":
+                    depth_paren += 1
+                elif ch == "(":
+                    if depth_paren == 0:
+                        break
+                    depth_paren -= 1
+                elif ch == ">":
+                    depth_angle += 1
+                elif ch == "<":
+                    if depth_angle == 0:
+                        break
+                    depth_angle -= 1
+                elif ch == ";" and depth_brace == 0 and depth_bracket == 0 and depth_paren == 0 and depth_angle == 0:
+                    break
+                elif ch == ":" and depth_brace == 0 and depth_bracket == 0 and depth_paren == 0 and depth_angle == 0:
+                    p = k - 1
+                    while p >= 0 and masked_no_imports[p].isspace():
+                        p -= 1
+                    if p >= 0 and masked_no_imports[p] == ")":
+                        found_paren = p
+                        break
+                k -= 1
+            j = found_paren
         if j >= 0 and masked_no_imports[j] == ")":
             depth = 0
             open_idx = -1
@@ -808,9 +844,14 @@ def _shared_ceremony_calls(src: str) -> int:
             if after.startswith("{"):
                 continue
             if after.startswith(":"):
-                # Only allow `:` if this call is the truthy branch of a ternary `? ... :`.
+                # Only allow `:` if this call is the truthy branch of a ternary
+                # `? ... :` in the current expression (after the last `;` or `{`
+                # on this line, ignoring optional-property `?:` and optional-
+                # chaining `?.`).
                 line_start = masked_no_imports.rfind("\n", 0, call_m.start()) + 1
-                if "?" not in masked_no_imports[line_start:call_m.start()]:
+                line_prefix = masked_no_imports[line_start:call_m.start()]
+                expr_start = max(line_prefix.rfind(";"), line_prefix.rfind("{")) + 1
+                if not re.search(r"\?(?![:.])", line_prefix[expr_start:]):
                     continue
             total += 1
     return total
@@ -1338,6 +1379,14 @@ class ConsoleTokenDisciplineTest(unittest.TestCase):
             "arrow_parameter_shadow": (
                 "import { useHoldToSignCeremony } from './holdToSign'\n"
                 "const Panel = ({ useHoldToSignCeremony }: any) => useHoldToSignCeremony({ ready, onCommit })\n"
+            ),
+            "interface_method_after_optional_prop": (
+                "import { useHoldToSignCeremony } from './holdToSign'\n"
+                "interface X { a?: number; useHoldToSignCeremony(): void }\n"
+            ),
+            "arrow_parameter_shadow_object_return_type": (
+                "import { useHoldToSignCeremony } from './holdToSign'\n"
+                "const Panel = (useHoldToSignCeremony: any): { a: number; b: number } => useHoldToSignCeremony()\n"
             ),
         }
         for label, bad_src in sabotages.items():

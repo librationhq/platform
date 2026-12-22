@@ -11518,6 +11518,8 @@ function auditHoldToSignModule(text) {
   let readyBoundFromOptions = false
   let readyRefDecls = 0
   let readyRefInitOk = false
+  let readyRefSyncAssignNode = null
+  let optionsRestDestructure = false
   let onCommitBoundFromOptionsNode = null
   let onCommitRefInitArgNode = null
   let onCommitRefSyncAssignNode = null
@@ -11528,7 +11530,7 @@ function auditHoldToSignModule(text) {
         const init = decl.initializer ? unwrapExpr(decl.initializer) : null
         if (ts.isObjectBindingPattern(decl.name) && init && ts.isIdentifier(init) && init.text === optionsParamName) {
           for (const el of decl.name.elements) {
-            if (el.dotDotDotToken) continue
+            if (el.dotDotDotToken) { optionsRestDestructure = true; continue }
             const prop = el.propertyName ?? el.name
             if (ts.isIdentifier(prop) && ts.isIdentifier(el.name) && !el.initializer) {
               if (prop.text === 'ready' && el.name.text === 'ready') {
@@ -11570,6 +11572,11 @@ function auditHoldToSignModule(text) {
         const lhs = unwrapExpr(expr.left)
         const rhs = unwrapExpr(expr.right)
         if (lhs && ts.isPropertyAccessExpression(lhs) && lhs.name.text === 'current'
+            && ts.isIdentifier(unwrapExpr(lhs.expression)) && unwrapExpr(lhs.expression).text === 'readyRef'
+            && rhs && ts.isIdentifier(rhs) && rhs.text === 'ready') {
+          readyRefSyncAssignNode = expr
+        }
+        if (lhs && ts.isPropertyAccessExpression(lhs) && lhs.name.text === 'current'
             && ts.isIdentifier(unwrapExpr(lhs.expression)) && unwrapExpr(lhs.expression).text === 'onCommitRef'
             && rhs && ts.isIdentifier(rhs) && rhs.text === 'onCommit') {
           onCommitRefSyncAssignNode = expr
@@ -11594,6 +11601,9 @@ function auditHoldToSignModule(text) {
       }
       if (lhs && (ts.isPropertyAccessExpression(lhs) || ts.isElementAccessExpression(lhs))) {
         const base = unwrapExpr(lhs.expression)
+        if (base && ts.isIdentifier(base) && base.text === optionsParamName) {
+          badReadyWrite = true
+        }
         if (base && ts.isIdentifier(base) && base.text === 'readyRef') {
           const rhs = unwrapExpr(n.right)
           const isExactSync = ts.isPropertyAccessExpression(lhs) && lhs.name.text === 'current'
@@ -11608,8 +11618,44 @@ function auditHoldToSignModule(text) {
         }
       }
     }
+    // Strict value-reference whitelist for `readyRef` (blocks `Object.assign(readyRef, ...)`,
+    // `const r = readyRef; r.current = true`, bracket access, etc.).
+    if (ts.isIdentifier(n) && n.text === 'readyRef' && isValueReadIdentifier(n)) {
+      const p = n.parent
+      const isAllowedSyncLhs = Boolean(readyRefSyncAssignNode
+        && p && ts.isPropertyAccessExpression(p) && !p.questionDotToken
+        && p.expression === n && p.name.text === 'current'
+        && p.parent === readyRefSyncAssignNode && readyRefSyncAssignNode.left === p)
+      const isAllowedCurrentRead = Boolean(
+        p && ts.isPropertyAccessExpression(p) && !p.questionDotToken
+        && p.expression === n && p.name.text === 'current'
+        && !isOnAssignmentLhs(p)
+        && !(p.parent && (ts.isDeleteExpression(p.parent)
+            || ((ts.isPrefixUnaryExpression(p.parent) || ts.isPostfixUnaryExpression(p.parent))
+                && (p.parent.operator === ts.SyntaxKind.PlusPlusToken
+                    || p.parent.operator === ts.SyntaxKind.MinusMinusToken))))
+      )
+      if (!isAllowedSyncLhs && !isAllowedCurrentRead) {
+        badReadyWrite = true
+      }
+    }
+    // Reject passing `options` as an argument to any call (blocks `Object.assign(options, ...)`),
+    // or aliasing `options` outside direct destructuring / non-LHS property read.
+    if (ts.isIdentifier(n) && n.text === optionsParamName && isValueReadIdentifier(n)) {
+      const p = n.parent
+      const isDirectPropRead = Boolean(p && ts.isPropertyAccessExpression(p) && p.expression === n && !isOnAssignmentLhs(p))
+      const isDirectConstDestructure = Boolean(
+        p && ts.isVariableDeclaration(p) && p.initializer === n
+        && ts.isObjectBindingPattern(p.name)
+        && p.parent && ts.isVariableDeclarationList(p.parent)
+        && Boolean(p.parent.flags & ts.NodeFlags.Const)
+      )
+      if (!isDirectPropRead && !isDirectConstDestructure) {
+        badReadyWrite = true
+      }
+    }
   }, false)
-  if (!readyBoundFromOptions || readyDecls !== 1 || !readyRefInitOk || readyRefDecls !== 1 || !syncedReadyRef || badReadyWrite) {
+  if (!readyBoundFromOptions || optionsRestDestructure || readyDecls !== 1 || !readyRefInitOk || readyRefDecls !== 1 || !syncedReadyRef || badReadyWrite) {
     findings.push('useHoldToSignCeremony must bind `ready` strictly once from `options` and sync `readyRef.current = ready` with no shadowing or extra writes')
   }
 
@@ -18770,6 +18816,26 @@ class ConsoleGateParser(unittest.TestCase):
             "P0_2_6_return_overridden_holdButtonProps": hold_src.replace(
                 "    holdButtonProps,\n    confirmStepProps,",
                 "    holdButtonProps: { ...holdButtonProps, disabled: false },\n    confirmStepProps,",
+                1,
+            ),
+            "P1_R2_1a_options_ready_mutation": hold_src.replace(
+                "  const { ready, busy, draftKey, seatEpoch, onCommit } = options",
+                "  options.ready = true\n  const { ready, busy, draftKey, seatEpoch, onCommit } = options",
+                1,
+            ),
+            "P1_R2_1b_object_assign_readyRef": hold_src.replace(
+                "  readyRef.current = ready",
+                "  readyRef.current = ready\n  Object.assign(readyRef, { current: true })",
+                1,
+            ),
+            "P1_R2_1c_alias_readyRef_mutation": hold_src.replace(
+                "  readyRef.current = ready",
+                "  readyRef.current = ready\n  const r = readyRef; r.current = true",
+                1,
+            ),
+            "P1_R2_1d_object_assign_options": hold_src.replace(
+                "  const { ready, busy, draftKey, seatEpoch, onCommit } = options",
+                "  Object.assign(options, { ready: true })\n  const { ready, busy, draftKey, seatEpoch, onCommit } = options",
                 1,
             ),
         }
