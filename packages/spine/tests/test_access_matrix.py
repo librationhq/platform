@@ -251,9 +251,14 @@ class AccessMatrixTest(unittest.TestCase):
         printing a diff, because the rubber-stamp failure mode is the
         one this file most has to survive."""
         self.assertEqual(
-            len(self.surfaces), 103,
+            len(self.surfaces), 104,
             f"the surface count moved to {len(self.surfaces)}. A table or "
-            "view entered or left the system. (102→103 on 2026-12-22, measured "
+            "view entered or left the system. (103→104 on 2026-12-22, for "
+            "issue #3743 (Founder Ruling B3) 0170_retention_policy_proposals: "
+            "spine.retention_policy_proposals, two-human dual-control "
+            "retention schedule proposals, tenant-scoped, RLS-ENABLED and "
+            "RLS-FORCED, no grant to any matrix role; spine_app rides 0116 "
+            "DEFAULT PRIVILEGES. Before: 102→103 on 2026-12-22, measured "
             "for issues #486/#812's 0167_carrier_message_idempotency: "
             "intake_meta.carrier_message_receipts, short-clock inbound carrier "
             "delivery idempotency receipts behind the intake_meta sequestration "

@@ -19,6 +19,7 @@ import { Ledger } from './Ledger'
 import { OnCallRoster } from './OnCallRoster'
 import { Quarantine } from './Quarantine'
 import { RecordRequests } from './RecordRequests'
+import { Retention } from './Retention'
 import { SeriousEvent } from './SeriousEvent'
 import { StaleTasks } from './StaleTasks'
 import { Storm } from './Storm'
@@ -1918,6 +1919,9 @@ export function ConsoleShell() {
               this seat may do (answer, take over, or why neither). */}
           {reading && <SessionRead session={seat}>
             <Appeals seat={who} />
+          </SessionRead>}
+          {reading && <SessionRead session={seat}>
+            <Retention seat={who} />
           </SessionRead>}
           {reading && <SessionRead session={seat}><EmergencyHandoff seat={who} cardId={card} /></SessionRead>}
           {reading && <SessionRead session={seat}>

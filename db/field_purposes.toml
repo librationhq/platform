@@ -3817,6 +3817,127 @@ purpose = "Named campus seat that superseded this retention schedule (NULL while
 data_class = "campus_staff"
 retention_basis = "campus_configuration"
 
+[spine.retention_policies.co_signed_by]
+purpose = "Distinct campus staff handle that co-signed this retention schedule under two-human dual control."
+data_class = "campus_staff"
+retention_basis = "campus_configuration"
+
+[spine.retention_policies.proposal_id]
+purpose = "Foreign key linking an established retention schedule to its approved two-human dual-control proposal."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+# ── spine.retention_policy_proposals ─────────────────────────────────────
+[spine.retention_policy_proposals.proposal_id]
+purpose = "Primary key identifying one two-human dual-control proposal for an institutional retention schedule."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS isolation on retention schedule proposals."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.data_class]
+purpose = "Shreddable content class (report_content) targeted by this retention schedule proposal."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.policy_ref]
+purpose = "Proposed institutional retention policy reference to establish upon second-human co-signature."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.retention_seconds]
+purpose = "Proposed whole-second retention duration (60 seconds to 10 years) for the schedule."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.action_commitment]
+purpose = "Deterministic 32-byte SHA-256 commitment binding proposed schedule parameters against bait-and-switch."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.state]
+purpose = "Monotonic proposal lifecycle state (pending, approved, refused, or revoked)."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.proposed_by]
+purpose = "Campus staff handle of the authorized operator who proposed the retention schedule."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.proposed_operator_id]
+purpose = "Immutable operator UUID binding proposed_by to a distinct directory seat against self-co-signing."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.proposal_reason]
+purpose = "Visible justification recorded by the proposing staff member explaining the retention schedule change."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.proposed_at]
+purpose = "Timestamp when the retention schedule proposal was created."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.ttl_seconds]
+purpose = "Bounded validity window in seconds (60 to 86400) before an unacted proposal expires."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.expires_at]
+purpose = "Hard expiry timestamp (proposed_at plus ttl_seconds) after which the proposal cannot be co-signed."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.co_signed_by]
+purpose = "Campus staff handle of the distinct second authorized operator who co-signed the schedule proposal."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.co_signed_operator_id]
+purpose = "Immutable operator UUID binding co_signed_by to a second distinct directory seat."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.co_sign_reason]
+purpose = "Visible justification recorded by the co-signing operator attesting independent schedule review."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.co_signed_at]
+purpose = "Timestamp when the distinct second operator co-signed and enacted the retention schedule."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.decided_by]
+purpose = "Campus staff handle of the operator who finalized the proposal via approval, refusal, or revocation."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.decided_operator_id]
+purpose = "Immutable operator UUID binding decided_by to the deciding directory seat."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.decision_reason]
+purpose = "Visible explanation recorded when approving, refusing, or revoking the retention schedule proposal."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.decided_at]
+purpose = "Timestamp when the retention schedule proposal transitioned out of pending state."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.resulting_policy_id]
+purpose = "Foreign key to the spine.retention_policies row atomically established upon proposal approval."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
 # ── spine.ride_back_asks ─────────────────────────────────────────
 [spine.ride_back_asks.ask_id]
 purpose = "Primary key identifying one post-fix confirmation question sent to the reporter."

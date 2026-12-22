@@ -2953,8 +2953,10 @@ class Retention854LivePgWitness(unittest.TestCase):
             cur.execute("ROLLBACK TO SAVEPOINT sp_del")
 
             cur.execute("SAVEPOINT sp_trunc")
+            # CASCADE passes Migration 0170's FK from spine.retention_policy_proposals
+            # so PostgreSQL reaches the ENABLE ALWAYS BEFORE TRUNCATE immutability triggers.
             with self.assertRaises(psycopg.errors.CheckViolation):
-                cur.execute("TRUNCATE spine.retention_policies")
+                cur.execute("TRUNCATE spine.retention_policies CASCADE")
             cur.execute("ROLLBACK TO SAVEPOINT sp_trunc")
 
         # --- F2: REPEATABLE READ refused on ALL 5 mutators + concurrent deactivation lock ---

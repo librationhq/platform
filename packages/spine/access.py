@@ -137,6 +137,9 @@ _SEAL = MappingProxyType({
     "GET /api/console/record-requests": (
         MEMBER_VIEW, "console.record_requests",
         "read and answer people's record requests"),
+    "GET /api/console/retention": (
+        MEMBER_VIEW, "console.retention",
+        "inspect institutional retention schedules, legal holds, and report retention clocks"),
     "GET /r/{receipt}": (
         MEMBER_VIEW, "receipt_door", "the reporter reads her own status"),
     "POST /r/{receipt}": (
@@ -240,6 +243,30 @@ _NONE = MappingProxyType({
     "POST /api/console/record-requests/floods/{flood_id}/end":
         "flood id, answered count, and closing seat "
         "(api/record_requests_api.py:147)",
+    "POST /api/console/retention/policies/proposals":
+        "policy proposal id, commitment, schedule parameters, and proposing staff seat "
+        "(api/retention_api.py:create_policy_proposal)",
+    "POST /api/console/retention/policies/proposals/{proposal_id}/co-sign":
+        "co-signed proposal and established policy parameters with staff seats "
+        "(api/retention_api.py:co_sign_policy_proposal)",
+    "POST /api/console/retention/policies/proposals/{proposal_id}/refuse":
+        "refused policy proposal id and refusing staff seat "
+        "(api/retention_api.py:refuse_policy_proposal)",
+    "POST /api/console/retention/policies/proposals/{proposal_id}/revoke":
+        "revoked policy proposal id and revoking staff seat "
+        "(api/retention_api.py:revoke_policy_proposal)",
+    "POST /api/console/retention/legal-holds":
+        "legal hold id, redacted scope summary, affected card ids, and placing staff seat "
+        "(api/retention_api.py:create_legal_hold)",
+    "POST /api/console/retention/legal-holds/{hold_id}/lift":
+        "lifted legal hold id, affected card ids, and lifting staff seat "
+        "(api/retention_api.py:lift_legal_hold_route)",
+    "POST /api/console/retention/clocks/{clock_id}/pause":
+        "pause id, clock id, cause, state, and timestamp "
+        "(api/retention_api.py:pause_clock_route)",
+    "POST /api/console/retention/clocks/{clock_id}/resume":
+        "clock id, resumed pause ids, state, and effective expiry "
+        "(api/retention_api.py:resume_clock_route)",
     "GET /api/console/dispatch":
         f"pages and assignments: ids and staff contact/assignee refs "
         f"({_C}:2892)",

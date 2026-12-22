@@ -157,6 +157,11 @@ const CONSOLE_READS = [
   answer('/api/console/appeals', { appeals: [] }),
   answer('/api/console/oncall/roster', { revision: null, primary: null, backup: null }),
   answer('/api/console/pages/manual-required', { pages: [], prompt: 'No manual path needed.' }),
+  answer('/api/console/retention', {
+    active_policy: null, policy_history: [], pending_proposals: [],
+    legal_holds: [], clocks: [], can_manage_policy: true, can_manage_holds: true,
+    can_manage_person_holds: true,
+  }),
 ]
 
 async function mountConsoleRoute(location: string, ...overrides: ReturnType<typeof answer>[]) {

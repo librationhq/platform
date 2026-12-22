@@ -613,6 +613,18 @@ function mockJourneyBWire(
     if (url === '/api/console/appeals') return json({ appeals: [] })
     if (url === '/api/console/oncall/roster') return json({ revision: null, primary: null, backup: null })
     if (url === '/api/console/pages/manual-required') return json({ pages: [], prompt: 'No manual path needed.' })
+    if (url === '/api/console/retention') {
+      return json({
+        active_policy: null,
+        policy_history: [],
+        pending_proposals: [],
+        legal_holds: [],
+        clocks: [],
+        can_manage_policy: true,
+        can_manage_holds: true,
+        can_manage_person_holds: true,
+      })
+    }
     if (url === `/api/console/cards/${CARD_ID}/notices`) return json(state.notices)
     if (url === `/api/console/cards/${CARD_ID}/holds`) return json(cleanHolds())
     if (url === `/api/console/cards/${CARD_ID}/late-disposition`) return json(cleanLateDisposition())

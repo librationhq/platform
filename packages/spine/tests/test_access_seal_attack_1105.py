@@ -158,7 +158,7 @@ class AccessSealAttack(unittest.TestCase):
         record-request list (403) and stages nothing."""
         card = self._report()["card_id"]
         routes = self._console_routes(card)
-        self.assertEqual(len(routes), 10, [r[0] for r in routes])
+        self.assertEqual(len(routes), 11, [r[0] for r in routes])
         before = self._access()
         for route, method, path, kwargs in routes:
             with self.subTest(route=route, seat="none"):

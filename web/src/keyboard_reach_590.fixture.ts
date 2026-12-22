@@ -324,6 +324,11 @@ export function createKeyboardReachHarness(
       return Response.json(seriousEventPosture)
     }
 
+    if (url === '/api/console/retention' && method === 'GET') {
+      if (!signedIn) return Response.json({}, { status: 401 })
+      return Response.json({}, { status: 403 })
+    }
+
     if (url === '/api/console/send-posture/serious-event/activate' && method === 'POST') {
       if (!signedIn) return Response.json({}, { status: 401 })
       const payload = (body && typeof body === 'object' && !Array.isArray(body))

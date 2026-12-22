@@ -282,8 +282,18 @@ class TenantCoherenceTest(unittest.TestCase):
         # Pinned exactly, like the access matrix's totals: a lawful
         # migration moves this number and says so in the same commit.
         self.assertEqual(
-            governed, 79,
-            f"the governed foreign-key count moved to {governed} (78 → 79 "
+            governed, 88,
+            f"the governed foreign-key count moved to {governed} (79 → 88 "
+            "on 2026-12-22, for issue #3743 (Founder Ruling B3) "
+            "0170_retention_policy_proposals: spine.retention_policy_proposals "
+            "adds seven tenancy-carrying composite edges — six into "
+            "spine.operators (proposed_by, proposed_operator_id, co_signed_by, "
+            "co_signed_operator_id, decided_by, decided_operator_id) and one "
+            "into spine.retention_policies (resulting_policy_id) — plus two "
+            "expand-only composite edges on spine.retention_policies "
+            "(co_signed_by into operators, proposal_id into "
+            "retention_policy_proposals); its tenant_id→tenants edge is the "
+            "registry's own and is not counted here. Before: 78 → 79 "
             "on 2026-12-22, measured for issue #1522's "
             "0166_counted_record_request_pages: spine.record_request_page_items "
             "adds one tenancy-carrying composite edge (tenant_id, page_id) "
@@ -499,9 +509,16 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 628,
+            len(triggers), 668,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(624 → 628 on 2026-12-22, measured for issues #486/#812's "
+            "(628 → 668 on 2026-12-22 for issue #3743 (Founder Ruling B3) "
+            "0170_retention_policy_proposals: ten FKs ×4 = +40 — "
+            "retention_policy_proposals→tenants, six composite edges into "
+            "spine.operators, one composite edge into retention_policies, and "
+            "two composite edges added to retention_policies (co_signed_by→"
+            "operators, proposal_id→retention_policy_proposals), each RI "
+            "ENABLE ALWAYS like all. Before: 624 → 628 on 2026-12-22, "
+            "measured for issues #486/#812's "
             "0167_carrier_message_idempotency: one FK, "
             "intake_meta.carrier_message_receipts→spine.tenants, ×4 = +4, "
             "each RI ENABLE ALWAYS like all; governed composite FKs stay at "

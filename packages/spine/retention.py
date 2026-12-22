@@ -47,6 +47,8 @@ How the worker enforces expiry (`sweep_retention`):
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import hashlib
+import hmac
 import json
 import re
 from typing import Any, Sequence
@@ -54,6 +56,7 @@ import uuid
 
 import psycopg
 
+from packages.spine import dual_control
 from packages.spine.console.ledger import (
     _canonical_seat_ref_parts,
     _handle_matches_operator,
@@ -100,6 +103,22 @@ _POLICY_REF_RE = re.compile(r"\A[!-~]{1,128}\Z")
 _EXACT_DASHED_UUID_RE = re.compile(
     r"\A[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\Z"
 )
+_HEX64_RE = re.compile(r"\A[0-9a-fA-F]{64}\Z")
+
+#: Two-human dual-control proposal constants (issue #3743, Founder Ruling B3).
+POLICY_PROPOSAL_COMMITMENT_DOMAIN = "libration.retention_policy_proposal.v1"
+MIN_PROPOSAL_TTL_SECONDS = 60
+MAX_PROPOSAL_TTL_SECONDS = 86400
+DEFAULT_PROPOSAL_TTL_SECONDS = 86400
+MAX_REASON_LENGTH = 2000
+#: Card-free event literal admitted under 0136's `card_scope` (`card_id IS NULL
+#: AND payload ? 'scope'`), matching `packages/spine/dual_control.py`.
+POLICY_PROPOSAL_EVENT_LITERAL = "access.holder_registered"
+POLICY_PROPOSAL_EVENT_SCOPE = "retention_policy_dual_control"
+
+
+class RetentionConflictError(ValueError):
+    """State conflict on a retention policy proposal, hold, or clock (HTTP 409)."""
 
 
 class RetentionSweepPartial(Exception):
@@ -192,6 +211,176 @@ def _legal_hold_lock_key(tenant_id: str) -> str:
 def _policy_lock_key(tenant_id: str, data_class: str) -> str:
     """Canonical advisory-lock key for per-(tenant, data_class) policy updates (#3225)."""
     return f"retention:policy:{_canonical_uuid(tenant_id, 'tenant_id')}:{data_class}"
+
+
+def _policy_proposal_lock_key(tenant_id: str, proposal_id: str) -> str:
+    """Canonical advisory-lock key for per-proposal dual-control transitions (#3743)."""
+    return (
+        f"retention:policy_proposal:{_canonical_uuid(tenant_id, 'tenant_id')}:"
+        f"{_canonical_uuid(proposal_id, 'proposal_id')}"
+    )
+
+
+def _validate_proposal_ttl(ttl_seconds: Any) -> int:
+    if isinstance(ttl_seconds, bool) or not isinstance(ttl_seconds, int):
+        raise ValueError(
+            f"ttl_seconds must be an integer number of seconds, got {ttl_seconds!r}"
+        )
+    if not (MIN_PROPOSAL_TTL_SECONDS <= ttl_seconds <= MAX_PROPOSAL_TTL_SECONDS):
+        raise ValueError(
+            f"ttl_seconds must be between {MIN_PROPOSAL_TTL_SECONDS} and "
+            f"{MAX_PROPOSAL_TTL_SECONDS}, got {ttl_seconds}"
+        )
+    return ttl_seconds
+
+
+def _validate_proposal_reason(reason: Any, *, action: str) -> str:
+    require_visible_single_line(
+        reason,
+        empty_message=f"{action} requires a non-blank single-line reason",
+        field="reason",
+    )
+    dual_control.validate_visible_reason(
+        reason, field_name="reason", max_length=MAX_REASON_LENGTH
+    )
+    return reason.strip()
+
+
+def _validate_commitment_hex(expected_commitment: Any) -> bytes:
+    if type(expected_commitment) is not str or not _HEX64_RE.fullmatch(
+        expected_commitment
+    ):
+        raise ValueError(
+            "expected_commitment must be a 64-character hexadecimal SHA-256 digest"
+        )
+    return bytes.fromhex(expected_commitment)
+
+
+def compute_policy_proposal_commitment(
+    *,
+    tenant_id: str,
+    data_class: str,
+    policy_ref: str,
+    retention_seconds: int,
+) -> bytes:
+    """Deterministic length-prefixed SHA-256 commitment over a retention policy proposal."""
+    tid = _canonical_uuid(tenant_id, "tenant_id")
+    cls = _validate_data_class(data_class)
+    ref = _validate_policy_ref(policy_ref)
+    secs = _validate_retention_seconds(retention_seconds)
+    digest = hashlib.sha256()
+    for part in (
+        POLICY_PROPOSAL_COMMITMENT_DOMAIN,
+        tid,
+        cls,
+        ref,
+        str(secs),
+    ):
+        raw = part.encode("utf-8")
+        digest.update(f"{len(raw)}:".encode("ascii"))
+        digest.update(raw)
+        digest.update(b"\n")
+    return digest.digest()
+
+
+def _stage_policy_proposal_event(
+    cur,
+    *,
+    tenant_id: str,
+    act: str,
+    proposal_id: str,
+    data_class: str,
+    policy_ref: str,
+    retention_seconds: int,
+    actor: str,
+    reason: str,
+    at: datetime,
+    extra: dict[str, Any] | None = None,
+) -> None:
+    """Stage a card-free proof-chain event for a retention policy dual-control act."""
+    payload: dict[str, Any] = {
+        "scope": POLICY_PROPOSAL_EVENT_SCOPE,
+        "act": act,
+        "proposal_id": proposal_id,
+        "data_class": data_class,
+        "policy_ref": policy_ref,
+        "retention_seconds": retention_seconds,
+        "reason": reason,
+        "at": at.isoformat(),
+        "_actor": _human_actor(actor),
+    }
+    if extra:
+        payload.update(extra)
+    cur.execute(
+        "INSERT INTO spine.event_staging "
+        "(tenant_id, card_id, literal, payload, created_at) "
+        "VALUES (%s, NULL, %s, %s, clock_timestamp())",
+        (tenant_id, POLICY_PROPOSAL_EVENT_LITERAL, json.dumps(payload)),
+    )
+
+
+_PROPOSAL_SELECT_COLUMNS = (
+    "proposal_id, tenant_id, data_class, policy_ref, retention_seconds, "
+    "action_commitment, state, proposed_by, proposed_operator_id, "
+    "proposal_reason, proposed_at, ttl_seconds, expires_at, "
+    "co_signed_by, co_signed_operator_id, co_sign_reason, co_signed_at, "
+    "decided_by, decided_operator_id, decision_reason, decided_at, "
+    "resulting_policy_id"
+)
+
+
+def _row_to_policy_proposal(row: Sequence[Any]) -> dict[str, Any]:
+    raw_comm = row[5]
+    comm_bytes = bytes(raw_comm) if isinstance(raw_comm, (bytes, bytearray, memoryview)) else bytes.fromhex(str(raw_comm))
+    return {
+        "proposal_id": str(row[0]),
+        "tenant_id": str(row[1]),
+        "data_class": str(row[2]),
+        "policy_ref": str(row[3]),
+        "retention_seconds": int(row[4]),
+        "action_commitment": comm_bytes.hex(),
+        "_action_commitment_bytes": comm_bytes,
+        "state": str(row[6]),
+        "proposed_by": str(row[7]),
+        "proposed_operator_id": str(row[8]),
+        "proposal_reason": str(row[9]),
+        "proposed_at": row[10],
+        "ttl_seconds": int(row[11]),
+        "expires_at": row[12],
+        "co_signed_by": row[13],
+        "co_signed_operator_id": str(row[14]) if row[14] is not None else None,
+        "co_sign_reason": row[15],
+        "co_signed_at": row[16],
+        "decided_by": row[17],
+        "decided_operator_id": str(row[18]) if row[18] is not None else None,
+        "decision_reason": row[19],
+        "decided_at": row[20],
+        "resulting_policy_id": str(row[21]) if row[21] is not None else None,
+    }
+
+
+def _public_policy_proposal(prop: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "proposal_id": prop["proposal_id"],
+        "tenant_id": prop["tenant_id"],
+        "data_class": prop["data_class"],
+        "policy_ref": prop["policy_ref"],
+        "retention_seconds": prop["retention_seconds"],
+        "action_commitment": prop["action_commitment"],
+        "state": prop["state"],
+        "proposed_by": prop["proposed_by"],
+        "proposal_reason": prop["proposal_reason"],
+        "proposed_at": prop["proposed_at"],
+        "ttl_seconds": prop["ttl_seconds"],
+        "expires_at": prop["expires_at"],
+        "co_signed_by": prop["co_signed_by"],
+        "co_sign_reason": prop["co_sign_reason"],
+        "co_signed_at": prop["co_signed_at"],
+        "decided_by": prop["decided_by"],
+        "decision_reason": prop["decision_reason"],
+        "decided_at": prop["decided_at"],
+        "resulting_policy_id": prop["resulting_policy_id"],
+    }
 
 
 def _protective_hold_id(tenant_id: str, source_hold_id: str, card_id: str) -> str:
@@ -319,6 +508,21 @@ def parse_report_subject_ref(subject_ref: Any) -> str | None:
     if not subject_ref.startswith("report:"):
         return None
     tail = subject_ref[7:]
+    if not tail or any(ch.isspace() for ch in tail):
+        return None
+    try:
+        return str(uuid.UUID(tail))
+    except (ValueError, AttributeError, TypeError):
+        return None
+
+
+def parse_card_subject_ref(subject_ref: Any) -> str | None:
+    """Extract canonical card UUID from `'card:<uuid>'`, or None."""
+    if not isinstance(subject_ref, str):
+        return None
+    if not subject_ref.startswith("card:"):
+        return None
+    tail = subject_ref[5:]
     if not tail or any(ch.isspace() for ch in tail):
         return None
     try:
@@ -522,6 +726,64 @@ def _require_campus_role(
         f"operator {clean!r} is not authorized to {action} on tenant "
         f"{tenant_id}: requires an active campus-wide seat in {roles}"
     )
+
+
+def _lock_campus_operators_and_roles(
+    cur,
+    *,
+    tenant_id: str,
+    handles: Sequence[str],
+    operator_ids: Sequence[str] = (),
+    action: str,
+) -> tuple[dict[str, tuple[str, bool]], dict[str, tuple[str, bool]]]:
+    """Canonical batch pre-lock of `spine.operators` then `spine.operator_roles`.
+
+    Prevents AB-BA lock-order inversion (operator_roles SHARE -> operators
+    FOR SHARE) and multi-operator row-lock inversions by locking every needed
+    `spine.operators` row in ONE `ORDER BY o.operator_id ASC FOR SHARE` query
+    BEFORE issuing `LOCK TABLE spine.operator_roles IN SHARE MODE`.
+    """
+    clean_handles: list[str] = []
+    seen_handles: set[str] = set()
+    for h in handles:
+        if not is_canonical_operator_handle(h):
+            raise ValueError(
+                f"{action} requires a canonical operator handle without leading, "
+                "trailing, whitespace, invisible, or control characters"
+            )
+        if h not in seen_handles:
+            seen_handles.add(h)
+            clean_handles.append(h)
+    clean_handles.sort()
+
+    clean_op_ids = sorted(
+        {_canonical_uuid(oid, "operator_id") for oid in operator_ids}
+    )
+
+    cur.execute(
+        "SELECT o.operator_id, o.handle, o.active "
+        "FROM spine.operators o "
+        "WHERE o.tenant_id = %s "
+        "  AND (o.handle = ANY(%s::text[]) OR o.operator_id = ANY(%s::uuid[])) "
+        "ORDER BY o.operator_id ASC "
+        "FOR SHARE",
+        (tenant_id, clean_handles, clean_op_ids),
+    )
+    rows = cur.fetchall()
+    cur.execute("LOCK TABLE spine.operator_roles IN SHARE MODE")
+
+    by_handle: dict[str, tuple[str, bool]] = {}
+    by_id: dict[str, tuple[str, bool]] = {}
+    for row in rows:
+        if len(row) < 3:
+            continue
+        oid = _exact_canonical_uuid(row[0])
+        h = row[1] if type(row[1]) is str else None
+        active = bool(row[2])
+        if oid is not None and h is not None:
+            by_handle[h] = (oid, active)
+            by_id[oid] = (h, active)
+    return by_handle, by_id
 
 
 _W63_SESSION_GUCS_SQL = (
@@ -1065,6 +1327,197 @@ def _elevated_implicated_card_ids(
     return blocked
 
 
+def _establish_retention_policy_locked(
+    conn,
+    cur,
+    *,
+    tid: str,
+    cls: str,
+    ref: str,
+    secs: int,
+    established_by: str,
+    at: datetime,
+    co_signed_by: str | None = None,
+    proposal_id: str | None = None,
+    superseded_by: str | None = None,
+    preverified_actors: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    """Internal helper executed inside an active READ COMMITTED transaction.
+
+    When `proposal_id` and `co_signed_by` are provided, the caller
+    (`co_sign_retention_policy`) MUST already hold the proposal advisory lock
+    (`_policy_proposal_lock_key`) and `FOR UPDATE` row lock, and pass
+    `preverified_actors` (locked via `_lock_campus_operators_and_roles`) so
+    lock order is strictly `proposal_lock -> proposals FOR UPDATE ->
+    operators ORDER BY operator_id ASC FOR SHARE -> operator_roles SHARE ->
+    policy_lock` and ZERO additional `operators FOR SHARE` locks occur.
+    """
+    pid = _canonical_uuid(proposal_id, "proposal_id") if proposal_id is not None else None
+    if preverified_actors is not None:
+        if established_by not in preverified_actors:
+            raise PermissionError(
+                f"operator {established_by!r} is not authorized to establish "
+                f"a retention policy on tenant {tid}"
+            )
+        actor = established_by
+        actor_op_id: str | None = preverified_actors[established_by]
+        co_signer: str | None = None
+        if co_signed_by is not None:
+            if co_signed_by not in preverified_actors:
+                raise PermissionError(
+                    f"operator {co_signed_by!r} is not authorized to co-sign "
+                    f"a retention policy on tenant {tid}"
+                )
+            co_signer = co_signed_by
+            co_signer_op_id = preverified_actors[co_signed_by]
+            if actor_op_id == co_signer_op_id:
+                raise PermissionError(
+                    "co_signed_by must be a distinct authorized operator from established_by"
+                )
+        supersede_actor = (
+            co_signer
+            if (superseded_by is None and co_signer is not None)
+            else (superseded_by or actor)
+        )
+        if supersede_actor not in preverified_actors:
+            raise PermissionError(
+                f"operator {supersede_actor!r} is not authorized to supersede "
+                f"a retention policy on tenant {tid}"
+            )
+    else:
+        needed_handles: list[str] = [established_by]
+        if co_signed_by is not None and co_signed_by not in needed_handles:
+            needed_handles.append(co_signed_by)
+        raw_supersede = (
+            co_signed_by
+            if (superseded_by is None and co_signed_by is not None)
+            else (superseded_by or established_by)
+        )
+        if raw_supersede not in needed_handles:
+            needed_handles.append(raw_supersede)
+
+        if len(needed_handles) == 1:
+            actor, actor_op_id = _require_campus_role(
+                conn,
+                cur,
+                tenant_id=tid,
+                handle=established_by,
+                roles=POLICY_ESTABLISHER_ROLES,
+                action="establish a retention policy",
+            )
+            co_signer = None
+            supersede_actor = actor
+        else:
+            by_handle, _by_id = _lock_campus_operators_and_roles(
+                cur,
+                tenant_id=tid,
+                handles=needed_handles,
+                action="establish a retention policy",
+            )
+            verified: dict[str, str] = {}
+            for h in needed_handles:
+                rec = by_handle.get(h)
+                if rec is None or not rec[1] or not any(
+                    holds_role(
+                        conn, tenant_id=tid, handle=h, role=role, zone=None
+                    )
+                    for role in POLICY_ESTABLISHER_ROLES
+                ):
+                    raise PermissionError(
+                        f"operator {h!r} is not authorized to establish or "
+                        f"supersede a retention policy on tenant {tid}: "
+                        f"requires an active campus-wide seat in {POLICY_ESTABLISHER_ROLES}"
+                    )
+                verified[h] = rec[0]
+            actor = established_by
+            actor_op_id = verified[established_by]
+            co_signer = co_signed_by
+            if co_signer is not None and verified[co_signer] == actor_op_id:
+                raise PermissionError(
+                    "co_signed_by must be a distinct authorized operator from established_by"
+                )
+            supersede_actor = raw_supersede
+    # Serialize concurrent policy writes per `(tenant_id, data_class)` before
+    # `FOR UPDATE` so READ COMMITTED EPQ 0-row skip never triggers
+    # `UniqueViolation` (#3225).
+    cur.execute(
+        "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+        (_policy_lock_key(tid, cls),),
+    )
+    if pid is not None:
+        cur.execute(
+            "SELECT 1 FROM spine.retention_policies "
+            "WHERE tenant_id = %s AND policy_ref = %s",
+            (tid, ref),
+        )
+        if cur.fetchone() is not None:
+            raise RetentionConflictError(
+                f"retention policy_ref {ref!r} already exists on tenant {tid}"
+            )
+    cur.execute(
+        "SELECT policy_id, policy_ref, established_at "
+        "FROM spine.retention_policies "
+        "WHERE tenant_id = %s AND data_class = %s "
+        "AND superseded_at IS NULL FOR UPDATE",
+        (tid, cls),
+    )
+    prior = cur.fetchone()
+    superseded_ref = None
+    if prior is not None:
+        prior_id, superseded_ref, prior_established_at = (
+            prior[0], prior[1], prior[2]
+        )
+        if at < _require_aware_utc(prior_established_at, "prior_established_at"):
+            if pid is not None:
+                raise RetentionConflictError(
+                    "supersession timestamp cannot precede the prior "
+                    "policy's established_at"
+                )
+            raise ValueError(
+                "supersession timestamp cannot precede the prior "
+                "policy's established_at"
+            )
+        cur.execute(
+            "UPDATE spine.retention_policies "
+            "SET superseded_at = %s, superseded_by = %s "
+            "WHERE tenant_id = %s AND policy_id = %s",
+            (at, supersede_actor, tid, prior_id),
+        )
+    if pid is not None:
+        cur.execute(
+            "INSERT INTO spine.retention_policies "
+            "(tenant_id, data_class, policy_ref, retention_seconds, "
+            " established_by, established_at, co_signed_by, proposal_id) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s::uuid) "
+            "RETURNING policy_id, established_at",
+            (tid, cls, ref, secs, actor, at, co_signer, pid),
+        )
+    else:
+        cur.execute(
+            "INSERT INTO spine.retention_policies "
+            "(tenant_id, data_class, policy_ref, retention_seconds, "
+            " established_by, established_at) "
+            "VALUES (%s, %s, %s, %s, %s, %s) "
+            "RETURNING policy_id, established_at",
+            (tid, cls, ref, secs, actor, at),
+        )
+    policy_id, established_at = cur.fetchone()
+    out: dict[str, Any] = {
+        "policy_id": str(policy_id),
+        "tenant_id": tid,
+        "data_class": cls,
+        "policy_ref": ref,
+        "retention_seconds": secs,
+        "established_by": actor,
+        "established_at": established_at,
+        "superseded_policy_ref": superseded_ref,
+    }
+    if pid is not None:
+        out["co_signed_by"] = co_signer
+        out["proposal_id"] = pid
+    return out
+
+
 def establish_retention_policy(
     conn,
     *,
@@ -1074,6 +1527,9 @@ def establish_retention_policy(
     established_by: str,
     data_class: str = REPORT_CONTENT_CLASS,
     now: datetime | None = None,
+    co_signed_by: str | None = None,
+    proposal_id: str | None = None,
+    superseded_by: str | None = None,
 ) -> dict[str, Any]:
     """Establish (or supersede) a campus's institutional retention schedule.
 
@@ -1081,7 +1537,17 @@ def establish_retention_policy(
     `shield_officer` seat on `tenant_id`. Existing clocks attached under an
     earlier policy retain their original policy and expiry; future reports and
     worker backfills attach the newly active schedule.
+
+    Proposal-linked dual-control policies (`proposal_id` / `co_signed_by`)
+    must be established strictly through `co_sign_retention_policy` so lock
+    order (`proposal_lock -> policy_lock`) and atomic proposal approval are
+    never bypassed.
     """
+    if co_signed_by is not None or proposal_id is not None:
+        raise ValueError(
+            "proposal-linked retention policies must be established via "
+            "co_sign_retention_policy"
+        )
     tid = _canonical_uuid(tenant_id, "tenant_id")
     cls = _validate_data_class(data_class)
     ref = _validate_policy_ref(policy_ref)
@@ -1092,63 +1558,691 @@ def establish_retention_policy(
         with conn.cursor() as cur:
             _assert_read_committed_server(cur, action="establish_retention_policy")
             assert_session_tenant(cur, tid)
-            actor, _actor_op_id = _require_campus_role(
+            return _establish_retention_policy_locked(
+                conn,
+                cur,
+                tid=tid,
+                cls=cls,
+                ref=ref,
+                secs=secs,
+                established_by=established_by,
+                at=at,
+                superseded_by=superseded_by,
+            )
+
+
+def propose_retention_policy(
+    conn,
+    *,
+    tenant_id: str,
+    policy_ref: str,
+    retention_seconds: int,
+    proposed_by: str,
+    reason: str,
+    data_class: str = REPORT_CONTENT_CLASS,
+    ttl_seconds: int = DEFAULT_PROPOSAL_TTL_SECONDS,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Step 1 of two-human dual control for establishing/superseding a retention policy (#3743)."""
+    tid = _canonical_uuid(tenant_id, "tenant_id")
+    cls = _validate_data_class(data_class)
+    ref = _validate_policy_ref(policy_ref)
+    secs = _validate_retention_seconds(retention_seconds)
+    ttl = _validate_proposal_ttl(ttl_seconds)
+    clean_reason = _validate_proposal_reason(
+        reason, action="proposing a retention policy"
+    )
+    at = _optional_now_utc(now, "now")
+    expires_at = _add_timedelta_checked(
+        at, timedelta(seconds=ttl), name="retention_policy_proposal.expires_at"
+    )
+    commitment = compute_policy_proposal_commitment(
+        tenant_id=tid,
+        data_class=cls,
+        policy_ref=ref,
+        retention_seconds=secs,
+    )
+    _assert_read_committed_attr(conn, action="propose_retention_policy")
+    with conn.transaction():
+        with conn.cursor() as cur:
+            _assert_read_committed_server(cur, action="propose_retention_policy")
+            assert_session_tenant(cur, tid)
+            actor, actor_op_id = _require_campus_role(
                 conn,
                 cur,
                 tenant_id=tid,
-                handle=established_by,
+                handle=proposed_by,
                 roles=POLICY_ESTABLISHER_ROLES,
-                action="establish a retention policy",
+                action="propose a retention policy",
             )
-            # Serialize concurrent `establish_retention_policy()` calls per
-            # `(tenant_id, data_class)` before `FOR UPDATE` so READ COMMITTED
-            # EPQ 0-row skip never triggers `UniqueViolation` (#3225).
-            cur.execute(
-                "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
-                (_policy_lock_key(tid, cls),),
-            )
-            cur.execute(
-                "SELECT policy_id, policy_ref, established_at "
-                "FROM spine.retention_policies "
-                "WHERE tenant_id = %s AND data_class = %s "
-                "AND superseded_at IS NULL FOR UPDATE",
-                (tid, cls),
-            )
-            prior = cur.fetchone()
-            superseded_ref = None
-            if prior is not None:
-                prior_id, superseded_ref, prior_established_at = (
-                    prior[0], prior[1], prior[2]
-                )
-                if at < _require_aware_utc(prior_established_at, "prior_established_at"):
-                    raise ValueError(
-                        "supersession timestamp cannot precede the prior "
-                        "policy's established_at"
-                    )
-                cur.execute(
-                    "UPDATE spine.retention_policies "
-                    "SET superseded_at = %s, superseded_by = %s "
-                    "WHERE tenant_id = %s AND policy_id = %s",
-                    (at, actor, tid, prior_id),
+            if actor_op_id is None:
+                raise PermissionError(
+                    f"operator {actor!r} has no operator_id in tenant {tid}"
                 )
             cur.execute(
-                "INSERT INTO spine.retention_policies "
+                "SELECT 1 FROM spine.retention_policies "
+                "WHERE tenant_id = %s AND policy_ref = %s",
+                (tid, ref),
+            )
+            if cur.fetchone() is not None:
+                raise RetentionConflictError(
+                    f"retention policy_ref {ref!r} already exists on tenant {tid}"
+                )
+            cur.execute(
+                "INSERT INTO spine.retention_policy_proposals "
                 "(tenant_id, data_class, policy_ref, retention_seconds, "
-                " established_by, established_at) "
-                "VALUES (%s, %s, %s, %s, %s, %s) "
-                "RETURNING policy_id, established_at",
-                (tid, cls, ref, secs, actor, at),
+                " action_commitment, state, proposed_by, proposed_operator_id, "
+                " proposal_reason, proposed_at, ttl_seconds, expires_at) "
+                "VALUES (%s, %s, %s, %s, %s, 'pending', %s, %s::uuid, %s, %s, %s, %s) "
+                "RETURNING proposal_id, proposed_at, expires_at",
+                (
+                    tid,
+                    cls,
+                    ref,
+                    secs,
+                    commitment,
+                    actor,
+                    actor_op_id,
+                    clean_reason,
+                    at,
+                    ttl,
+                    expires_at,
+                ),
             )
-            policy_id, established_at = cur.fetchone()
+            pid_raw, inserted_at, inserted_exp = cur.fetchone()
+            pid = str(pid_raw)
+            _stage_policy_proposal_event(
+                cur,
+                tenant_id=tid,
+                act="proposed",
+                proposal_id=pid,
+                data_class=cls,
+                policy_ref=ref,
+                retention_seconds=secs,
+                actor=actor,
+                reason=clean_reason,
+                at=at,
+                extra={
+                    "action_commitment": commitment.hex(),
+                    "ttl_seconds": ttl,
+                    "expires_at": _require_aware_utc(inserted_exp, "expires_at").isoformat(),
+                },
+            )
     return {
-        "policy_id": str(policy_id),
+        "proposal_id": pid,
         "tenant_id": tid,
         "data_class": cls,
         "policy_ref": ref,
         "retention_seconds": secs,
-        "established_by": actor,
-        "established_at": established_at,
-        "superseded_policy_ref": superseded_ref,
+        "action_commitment": commitment.hex(),
+        "state": "pending",
+        "proposed_by": actor,
+        "proposal_reason": clean_reason,
+        "proposed_at": inserted_at,
+        "ttl_seconds": ttl,
+        "expires_at": inserted_exp,
+        "co_signed_by": None,
+        "co_sign_reason": None,
+        "co_signed_at": None,
+        "decided_by": None,
+        "decision_reason": None,
+        "decided_at": None,
+        "resulting_policy_id": None,
+    }
+
+
+def co_sign_retention_policy(
+    conn,
+    *,
+    tenant_id: str,
+    proposal_id: str,
+    expected_commitment: str,
+    co_signed_by: str,
+    reason: str,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Step 2 of two-human dual control: co-sign and atomically establish policy (#3743)."""
+    tid = _canonical_uuid(tenant_id, "tenant_id")
+    pid = _canonical_uuid(proposal_id, "proposal_id")
+    expected_comm_bytes = _validate_commitment_hex(expected_commitment)
+    if not is_canonical_operator_handle(co_signed_by):
+        raise ValueError(
+            "co-sign a retention policy proposal requires a canonical operator "
+            "handle without leading, trailing, whitespace, invisible, or control characters"
+        )
+    clean_reason = _validate_proposal_reason(
+        reason, action="co-signing a retention policy proposal"
+    )
+    at = _optional_now_utc(now, "now")
+    _assert_read_committed_attr(conn, action="co_sign_retention_policy")
+    with conn.transaction():
+        with conn.cursor() as cur:
+            _assert_read_committed_server(cur, action="co_sign_retention_policy")
+            assert_session_tenant(cur, tid)
+            # Canonical lock order (zero AB-BA deadlock):
+            #   1. advisory(_policy_proposal_lock_key)
+            #   2. spine.retention_policy_proposals FOR UPDATE
+            #   3. single spine.operators ORDER BY operator_id ASC FOR SHARE (caller + proposer)
+            #   4. LOCK TABLE spine.operator_roles IN SHARE MODE
+            #   5. check caller authorization FIRST (before `row is None` -> D8(1) zero oracle)
+            cur.execute(
+                "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                (_policy_proposal_lock_key(tid, pid),),
+            )
+            cur.execute(
+                f"SELECT {_PROPOSAL_SELECT_COLUMNS} "
+                "FROM spine.retention_policy_proposals "
+                "WHERE tenant_id = %s AND proposal_id = %s::uuid FOR UPDATE",
+                (tid, pid),
+            )
+            row = cur.fetchone()
+            prop = _row_to_policy_proposal(row) if row is not None else None
+            lock_handles = [co_signed_by]
+            lock_op_ids: list[str] = []
+            if prop is not None:
+                if is_canonical_operator_handle(prop["proposed_by"]):
+                    lock_handles.append(prop["proposed_by"])
+                prop_op_uuid = _exact_canonical_uuid(prop["proposed_operator_id"])
+                if prop_op_uuid is not None:
+                    lock_op_ids.append(prop_op_uuid)
+            by_handle, by_id = _lock_campus_operators_and_roles(
+                cur,
+                tenant_id=tid,
+                handles=lock_handles,
+                operator_ids=lock_op_ids,
+                action="co-sign a retention policy proposal",
+            )
+            # Authorize caller BEFORE branching on `prop is None` (D8(1) zero oracle).
+            caller_rec = by_handle.get(co_signed_by)
+            if caller_rec is None or not caller_rec[1]:
+                raise PermissionError(
+                    f"operator {co_signed_by!r} is not authorized to co-sign a "
+                    f"retention policy proposal on tenant {tid}: requires an "
+                    f"active campus-wide seat in {POLICY_ESTABLISHER_ROLES}"
+                )
+            co_signer = co_signed_by
+            co_signer_op_id = caller_rec[0]
+            if not any(
+                holds_role(
+                    conn, tenant_id=tid, handle=co_signer, role=role, zone=None
+                )
+                for role in POLICY_ESTABLISHER_ROLES
+            ):
+                raise PermissionError(
+                    f"operator {co_signer!r} is not authorized to co-sign a "
+                    f"retention policy proposal on tenant {tid}: requires an "
+                    f"active campus-wide seat in {POLICY_ESTABLISHER_ROLES}"
+                )
+            if prop is None:
+                raise LookupError(
+                    f"no retention policy proposal {pid!r} in tenant {tid}"
+                )
+            proposer_op_id = _exact_canonical_uuid(prop["proposed_operator_id"])
+            proposer_rec = by_id.get(proposer_op_id) if proposer_op_id is not None else None
+            if (
+                proposer_op_id is None
+                or proposer_rec is None
+                or proposer_rec[0] != prop["proposed_by"]
+                or not proposer_rec[1]
+                or not any(
+                    holds_role(
+                        conn,
+                        tenant_id=tid,
+                        handle=prop["proposed_by"],
+                        role=role,
+                        zone=None,
+                    )
+                    for role in POLICY_ESTABLISHER_ROLES
+                )
+            ):
+                raise PermissionError(
+                    f"proposer {prop['proposed_by']!r} is no longer an active "
+                    f"authorized policy seat on tenant {tid}"
+                )
+            if prop["state"] != "pending":
+                raise RetentionConflictError(
+                    f"retention policy proposal {pid!r} is already {prop['state']}"
+                )
+            # Distinct human enforcement: BOTH operator_id AND NFKC+casefold handle.
+            if co_signer_op_id == proposer_op_id or (
+                dual_control.canonicalize_actor_ref(
+                    co_signer, field_name="co_signed_by"
+                )
+                == dual_control.canonicalize_actor_ref(
+                    prop["proposed_by"], field_name="proposed_by"
+                )
+            ):
+                raise PermissionError(
+                    "retention policy approval requires a second distinct "
+                    "authorized operator"
+                )
+            proposed_at = _require_aware_utc(prop["proposed_at"], "proposed_at")
+            expires_at = _require_aware_utc(prop["expires_at"], "expires_at")
+            if at < proposed_at:
+                raise RetentionConflictError(
+                    "co-signature timestamp cannot precede proposed_at"
+                )
+            if at >= expires_at:
+                raise RetentionConflictError(
+                    f"retention policy proposal {pid!r} has expired"
+                )
+            stored_comm = prop["_action_commitment_bytes"]
+            recomputed_comm = compute_policy_proposal_commitment(
+                tenant_id=tid,
+                data_class=prop["data_class"],
+                policy_ref=prop["policy_ref"],
+                retention_seconds=prop["retention_seconds"],
+            )
+            if not (
+                hmac.compare_digest(stored_comm, recomputed_comm)
+                and hmac.compare_digest(stored_comm, expected_comm_bytes)
+            ):
+                raise RetentionConflictError(
+                    "action_commitment mismatch for retention policy proposal"
+                )
+            # Establish the policy atomically under already-locked actors & proposal lock
+            # (strict lock order: proposal_lock -> proposals -> operators -> operator_roles -> policy_lock).
+            policy = _establish_retention_policy_locked(
+                conn,
+                cur,
+                tid=tid,
+                cls=_validate_data_class(prop["data_class"]),
+                ref=_validate_policy_ref(prop["policy_ref"]),
+                secs=_validate_retention_seconds(prop["retention_seconds"]),
+                established_by=prop["proposed_by"],
+                at=at,
+                co_signed_by=co_signer,
+                proposal_id=pid,
+                superseded_by=co_signer,
+                preverified_actors={
+                    prop["proposed_by"]: proposer_op_id,
+                    co_signer: co_signer_op_id,
+                },
+            )
+            cur.execute(
+                "UPDATE spine.retention_policy_proposals "
+                "SET state = 'approved', "
+                "    co_signed_by = %s, "
+                "    co_signed_operator_id = %s::uuid, "
+                "    co_sign_reason = %s, "
+                "    co_signed_at = %s, "
+                "    decided_by = %s, "
+                "    decided_operator_id = %s::uuid, "
+                "    decision_reason = %s, "
+                "    decided_at = %s, "
+                "    resulting_policy_id = %s::uuid "
+                "WHERE tenant_id = %s AND proposal_id = %s::uuid",
+                (
+                    co_signer,
+                    co_signer_op_id,
+                    clean_reason,
+                    at,
+                    co_signer,
+                    co_signer_op_id,
+                    clean_reason,
+                    at,
+                    policy["policy_id"],
+                    tid,
+                    pid,
+                ),
+            )
+            _stage_policy_proposal_event(
+                cur,
+                tenant_id=tid,
+                act="approved",
+                proposal_id=pid,
+                data_class=prop["data_class"],
+                policy_ref=prop["policy_ref"],
+                retention_seconds=prop["retention_seconds"],
+                actor=co_signer,
+                reason=clean_reason,
+                at=at,
+                extra={
+                    "proposed_by": prop["proposed_by"],
+                    "co_signed_by": co_signer,
+                    "resulting_policy_id": policy["policy_id"],
+                    "action_commitment": stored_comm.hex(),
+                },
+            )
+    prop.update(
+        {
+            "state": "approved",
+            "co_signed_by": co_signer,
+            "co_signed_operator_id": co_signer_op_id,
+            "co_sign_reason": clean_reason,
+            "co_signed_at": at,
+            "decided_by": co_signer,
+            "decided_operator_id": co_signer_op_id,
+            "decision_reason": clean_reason,
+            "decided_at": at,
+            "resulting_policy_id": policy["policy_id"],
+        }
+    )
+    return {
+        "proposal": _public_policy_proposal(prop),
+        "policy": policy,
+    }
+
+
+def refuse_retention_policy_proposal(
+    conn,
+    *,
+    tenant_id: str,
+    proposal_id: str,
+    refused_by: str,
+    reason: str,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Refuse a pending retention policy proposal by a distinct authorized operator (#3743)."""
+    tid = _canonical_uuid(tenant_id, "tenant_id")
+    pid = _canonical_uuid(proposal_id, "proposal_id")
+    if not is_canonical_operator_handle(refused_by):
+        raise ValueError(
+            "refuse a retention policy proposal requires a canonical operator "
+            "handle without leading, trailing, whitespace, invisible, or control characters"
+        )
+    clean_reason = _validate_proposal_reason(
+        reason, action="refusing a retention policy proposal"
+    )
+    at = _optional_now_utc(now, "now")
+    _assert_read_committed_attr(conn, action="refuse_retention_policy_proposal")
+    with conn.transaction():
+        with conn.cursor() as cur:
+            _assert_read_committed_server(cur, action="refuse_retention_policy_proposal")
+            assert_session_tenant(cur, tid)
+            cur.execute(
+                "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                (_policy_proposal_lock_key(tid, pid),),
+            )
+            cur.execute(
+                f"SELECT {_PROPOSAL_SELECT_COLUMNS} "
+                "FROM spine.retention_policy_proposals "
+                "WHERE tenant_id = %s AND proposal_id = %s::uuid FOR UPDATE",
+                (tid, pid),
+            )
+            row = cur.fetchone()
+            prop = _row_to_policy_proposal(row) if row is not None else None
+            lock_handles = [refused_by]
+            lock_op_ids: list[str] = []
+            if prop is not None:
+                if is_canonical_operator_handle(prop["proposed_by"]):
+                    lock_handles.append(prop["proposed_by"])
+                prop_op_uuid = _exact_canonical_uuid(prop["proposed_operator_id"])
+                if prop_op_uuid is not None:
+                    lock_op_ids.append(prop_op_uuid)
+            by_handle, by_id = _lock_campus_operators_and_roles(
+                cur,
+                tenant_id=tid,
+                handles=lock_handles,
+                operator_ids=lock_op_ids,
+                action="refuse a retention policy proposal",
+            )
+            caller_rec = by_handle.get(refused_by)
+            if caller_rec is None or not caller_rec[1]:
+                raise PermissionError(
+                    f"operator {refused_by!r} is not authorized to refuse a "
+                    f"retention policy proposal on tenant {tid}: requires an "
+                    f"active campus-wide seat in {POLICY_ESTABLISHER_ROLES}"
+                )
+            actor = refused_by
+            actor_op_id = caller_rec[0]
+            if not any(
+                holds_role(conn, tenant_id=tid, handle=actor, role=role, zone=None)
+                for role in POLICY_ESTABLISHER_ROLES
+            ):
+                raise PermissionError(
+                    f"operator {actor!r} is not authorized to refuse a "
+                    f"retention policy proposal on tenant {tid}: requires an "
+                    f"active campus-wide seat in {POLICY_ESTABLISHER_ROLES}"
+                )
+            if prop is None:
+                raise LookupError(
+                    f"no retention policy proposal {pid!r} in tenant {tid}"
+                )
+            proposer_op_id = _exact_canonical_uuid(prop["proposed_operator_id"])
+            proposer_rec = by_id.get(proposer_op_id) if proposer_op_id is not None else None
+            if (
+                proposer_op_id is None
+                or proposer_rec is None
+                or proposer_rec[0] != prop["proposed_by"]
+            ):
+                raise PermissionError(
+                    f"persisted proposer identity for proposal {pid!r} does not "
+                    f"match spine.operators on tenant {tid}"
+                )
+            if prop["state"] != "pending":
+                raise RetentionConflictError(
+                    f"retention policy proposal {pid!r} is already {prop['state']}"
+                )
+            if actor_op_id == proposer_op_id or (
+                dual_control.canonicalize_actor_ref(actor, field_name="refused_by")
+                == dual_control.canonicalize_actor_ref(
+                    prop["proposed_by"], field_name="proposed_by"
+                )
+            ):
+                raise PermissionError(
+                    "refusing a retention policy proposal requires a second "
+                    "distinct authorized operator; revoke your own proposal instead"
+                )
+            proposed_at = _require_aware_utc(prop["proposed_at"], "proposed_at")
+            expires_at = _require_aware_utc(prop["expires_at"], "expires_at")
+            if at < proposed_at:
+                raise RetentionConflictError(
+                    "refusal timestamp cannot precede proposed_at"
+                )
+            if at >= expires_at:
+                raise RetentionConflictError(
+                    f"retention policy proposal {pid!r} has expired"
+                )
+            cur.execute(
+                "UPDATE spine.retention_policy_proposals "
+                "SET state = 'refused', "
+                "    decided_by = %s, "
+                "    decided_operator_id = %s::uuid, "
+                "    decision_reason = %s, "
+                "    decided_at = %s "
+                "WHERE tenant_id = %s AND proposal_id = %s::uuid",
+                (actor, actor_op_id, clean_reason, at, tid, pid),
+            )
+            _stage_policy_proposal_event(
+                cur,
+                tenant_id=tid,
+                act="refused",
+                proposal_id=pid,
+                data_class=prop["data_class"],
+                policy_ref=prop["policy_ref"],
+                retention_seconds=prop["retention_seconds"],
+                actor=actor,
+                reason=clean_reason,
+                at=at,
+                extra={"proposed_by": prop["proposed_by"]},
+            )
+    prop.update(
+        {
+            "state": "refused",
+            "decided_by": actor,
+            "decided_operator_id": actor_op_id,
+            "decision_reason": clean_reason,
+            "decided_at": at,
+        }
+    )
+    return _public_policy_proposal(prop)
+
+
+def revoke_retention_policy_proposal(
+    conn,
+    *,
+    tenant_id: str,
+    proposal_id: str,
+    revoked_by: str,
+    reason: str,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Revoke (withdraw) a pending retention policy proposal by initiator or authorized peer (#3743)."""
+    tid = _canonical_uuid(tenant_id, "tenant_id")
+    pid = _canonical_uuid(proposal_id, "proposal_id")
+    if not is_canonical_operator_handle(revoked_by):
+        raise ValueError(
+            "revoke a retention policy proposal requires a canonical operator "
+            "handle without leading, trailing, whitespace, invisible, or control characters"
+        )
+    clean_reason = _validate_proposal_reason(
+        reason, action="revoking a retention policy proposal"
+    )
+    at = _optional_now_utc(now, "now")
+    _assert_read_committed_attr(conn, action="revoke_retention_policy_proposal")
+    with conn.transaction():
+        with conn.cursor() as cur:
+            _assert_read_committed_server(cur, action="revoke_retention_policy_proposal")
+            assert_session_tenant(cur, tid)
+            cur.execute(
+                "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                (_policy_proposal_lock_key(tid, pid),),
+            )
+            cur.execute(
+                f"SELECT {_PROPOSAL_SELECT_COLUMNS} "
+                "FROM spine.retention_policy_proposals "
+                "WHERE tenant_id = %s AND proposal_id = %s::uuid FOR UPDATE",
+                (tid, pid),
+            )
+            row = cur.fetchone()
+            prop = _row_to_policy_proposal(row) if row is not None else None
+            lock_handles = [revoked_by]
+            lock_op_ids: list[str] = []
+            if prop is not None:
+                if is_canonical_operator_handle(prop["proposed_by"]):
+                    lock_handles.append(prop["proposed_by"])
+                prop_op_uuid = _exact_canonical_uuid(prop["proposed_operator_id"])
+                if prop_op_uuid is not None:
+                    lock_op_ids.append(prop_op_uuid)
+            by_handle, by_id = _lock_campus_operators_and_roles(
+                cur,
+                tenant_id=tid,
+                handles=lock_handles,
+                operator_ids=lock_op_ids,
+                action="revoke a retention policy proposal",
+            )
+            caller_rec = by_handle.get(revoked_by)
+            if caller_rec is None or not caller_rec[1]:
+                raise PermissionError(
+                    f"operator {revoked_by!r} is not authorized to revoke a "
+                    f"retention policy proposal on tenant {tid}: requires an "
+                    f"active campus-wide seat in {POLICY_ESTABLISHER_ROLES}"
+                )
+            actor = revoked_by
+            actor_op_id = caller_rec[0]
+            if not any(
+                holds_role(conn, tenant_id=tid, handle=actor, role=role, zone=None)
+                for role in POLICY_ESTABLISHER_ROLES
+            ):
+                raise PermissionError(
+                    f"operator {actor!r} is not authorized to revoke a "
+                    f"retention policy proposal on tenant {tid}: requires an "
+                    f"active campus-wide seat in {POLICY_ESTABLISHER_ROLES}"
+                )
+            if prop is None:
+                raise LookupError(
+                    f"no retention policy proposal {pid!r} in tenant {tid}"
+                )
+            proposer_op_id = _exact_canonical_uuid(prop["proposed_operator_id"])
+            proposer_rec = by_id.get(proposer_op_id) if proposer_op_id is not None else None
+            if (
+                proposer_op_id is None
+                or proposer_rec is None
+                or proposer_rec[0] != prop["proposed_by"]
+            ):
+                raise PermissionError(
+                    f"persisted proposer identity for proposal {pid!r} does not "
+                    f"match spine.operators on tenant {tid}"
+                )
+            if prop["state"] != "pending":
+                raise RetentionConflictError(
+                    f"retention policy proposal {pid!r} is already {prop['state']}"
+                )
+            proposed_at = _require_aware_utc(prop["proposed_at"], "proposed_at")
+            expires_at = _require_aware_utc(prop["expires_at"], "expires_at")
+            if at < proposed_at:
+                raise RetentionConflictError(
+                    "revocation timestamp cannot precede proposed_at"
+                )
+            if at >= expires_at:
+                raise RetentionConflictError(
+                    f"retention policy proposal {pid!r} has expired"
+                )
+            cur.execute(
+                "UPDATE spine.retention_policy_proposals "
+                "SET state = 'revoked', "
+                "    decided_by = %s, "
+                "    decided_operator_id = %s::uuid, "
+                "    decision_reason = %s, "
+                "    decided_at = %s "
+                "WHERE tenant_id = %s AND proposal_id = %s::uuid",
+                (actor, actor_op_id, clean_reason, at, tid, pid),
+            )
+            _stage_policy_proposal_event(
+                cur,
+                tenant_id=tid,
+                act="revoked",
+                proposal_id=pid,
+                data_class=prop["data_class"],
+                policy_ref=prop["policy_ref"],
+                retention_seconds=prop["retention_seconds"],
+                actor=actor,
+                reason=clean_reason,
+                at=at,
+                extra={"proposed_by": prop["proposed_by"]},
+            )
+    prop.update(
+        {
+            "state": "revoked",
+            "decided_by": actor,
+            "decided_operator_id": actor_op_id,
+            "decision_reason": clean_reason,
+            "decided_at": at,
+        }
+    )
+    return _public_policy_proposal(prop)
+
+
+def retention_seat_capabilities(
+    conn,
+    *,
+    tenant_id: str,
+    viewer_ref: str,
+    viewer_operator_id: str | None = None,
+) -> dict[str, bool]:
+    """Return retention capabilities for an active campus-wide seat, or raise PermissionError."""
+    tid = _canonical_uuid(tenant_id, "tenant_id")
+    _assert_read_committed_attr(conn, action="retention_seat_capabilities")
+    with conn.transaction():
+        with conn.cursor() as cur:
+            _assert_read_committed_server(cur, action="retention_seat_capabilities")
+            assert_session_tenant(cur, tid)
+            actor, resolved_op_id = _require_campus_role(
+                conn,
+                cur,
+                tenant_id=tid,
+                handle=viewer_ref,
+                roles=HOLD_OPERATOR_ROLES,
+                action="inspect institutional retention controls",
+            )
+            can_manage_policy = any(
+                holds_role(conn, tenant_id=tid, handle=actor, role=role, zone=None)
+                for role in POLICY_ESTABLISHER_ROLES
+            )
+            session_gucs = _read_w63_session_gucs(cur)
+            can_manage_person_holds = _caller_is_designated_shield_seat(
+                cur,
+                tenant_id=tid,
+                raw_handle=viewer_ref,
+                actor=actor,
+                operator_id=viewer_operator_id or resolved_op_id,
+                session_gucs=session_gucs,
+            )
+    return {
+        "can_manage_policy": can_manage_policy,
+        "can_manage_holds": True,
+        "can_manage_person_holds": can_manage_person_holds,
     }
 
 
@@ -1162,7 +2256,7 @@ def active_retention_policy(
         assert_session_tenant(cur, tid)
         cur.execute(
             "SELECT policy_id, policy_ref, retention_seconds, "
-            "established_by, established_at "
+            "established_by, established_at, co_signed_by, proposal_id "
             "FROM spine.retention_policies "
             "WHERE tenant_id = %s AND data_class = %s "
             "AND superseded_at IS NULL",
@@ -1171,7 +2265,7 @@ def active_retention_policy(
         row = cur.fetchone()
     if row is None:
         return None
-    return {
+    out: dict[str, Any] = {
         "policy_id": str(row[0]),
         "tenant_id": tid,
         "data_class": cls,
@@ -1180,6 +2274,446 @@ def active_retention_policy(
         "established_by": row[3],
         "established_at": row[4],
     }
+    if len(row) > 5:
+        out["co_signed_by"] = row[5]
+        out["proposal_id"] = str(row[6]) if len(row) > 6 and row[6] is not None else None
+    return out
+
+
+def list_retention_policies(
+    conn, *, tenant_id: str, data_class: str = REPORT_CONTENT_CLASS
+) -> list[dict[str, Any]]:
+    """List active and historical institutional retention schedules for `tenant_id` (no PII)."""
+    tid = _canonical_uuid(tenant_id, "tenant_id")
+    cls = _validate_data_class(data_class)
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tid)
+        cur.execute(
+            "SELECT policy_id, data_class, policy_ref, retention_seconds, "
+            "       established_by, established_at, superseded_at, "
+            "       superseded_by, co_signed_by, proposal_id "
+            "FROM spine.retention_policies "
+            "WHERE tenant_id = %s AND data_class = %s "
+            "ORDER BY (superseded_at IS NULL) DESC, established_at DESC, policy_id DESC",
+            (tid, cls),
+        )
+        rows = cur.fetchall()
+    out: list[dict[str, Any]] = []
+    for r in rows:
+        out.append(
+            {
+                "policy_id": str(r[0]),
+                "tenant_id": tid,
+                "data_class": str(r[1]),
+                "policy_ref": str(r[2]),
+                "retention_seconds": int(r[3]),
+                "established_by": str(r[4]),
+                "established_at": r[5],
+                "superseded_at": r[6],
+                "superseded_by": r[7],
+                "co_signed_by": r[8] if len(r) > 8 else None,
+                "proposal_id": (
+                    str(r[9]) if len(r) > 9 and r[9] is not None else None
+                ),
+                "active": r[6] is None,
+            }
+        )
+    return out
+
+
+def list_retention_policy_proposals(
+    conn,
+    *,
+    tenant_id: str,
+    data_class: str = REPORT_CONTENT_CLASS,
+    include_closed: bool = False,
+    now: datetime | None = None,
+) -> list[dict[str, Any]]:
+    """List retention policy dual-control proposals for `tenant_id`."""
+    tid = _canonical_uuid(tenant_id, "tenant_id")
+    cls = _validate_data_class(data_class)
+    at = _optional_now_utc(now, "now")
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tid)
+        if include_closed:
+            cur.execute(
+                f"SELECT {_PROPOSAL_SELECT_COLUMNS} "
+                "FROM spine.retention_policy_proposals "
+                "WHERE tenant_id = %s AND data_class = %s "
+                "ORDER BY proposed_at DESC, proposal_id DESC",
+                (tid, cls),
+            )
+        else:
+            cur.execute(
+                f"SELECT {_PROPOSAL_SELECT_COLUMNS} "
+                "FROM spine.retention_policy_proposals "
+                "WHERE tenant_id = %s AND data_class = %s "
+                "  AND state = 'pending' AND expires_at > %s "
+                "ORDER BY proposed_at DESC, proposal_id DESC",
+                (tid, cls, at),
+            )
+        rows = cur.fetchall()
+    return [_public_policy_proposal(_row_to_policy_proposal(r)) for r in rows]
+
+
+def list_legal_holds(
+    conn,
+    *,
+    tenant_id: str,
+    viewer_ref: str,
+    viewer_operator_id: str | None = None,
+    include_lifted: bool = False,
+) -> list[dict[str, Any]]:
+    """List legal holds visible to `viewer_ref` with W6-3 filtering and C3-4 zero-PII redaction."""
+    tid = _canonical_uuid(tenant_id, "tenant_id")
+    _assert_read_committed_attr(conn, action="list_legal_holds")
+    with conn.transaction():
+        with conn.cursor() as cur:
+            _assert_read_committed_server(cur, action="list_legal_holds")
+            assert_session_tenant(cur, tid)
+            actor, resolved_op_id = _require_campus_role(
+                conn,
+                cur,
+                tenant_id=tid,
+                handle=viewer_ref,
+                roles=HOLD_OPERATOR_ROLES,
+                action="list legal holds",
+            )
+            effective_op_id = viewer_operator_id or resolved_op_id
+            session_gucs = _read_w63_session_gucs(cur)
+            is_shield = _caller_is_designated_shield_seat(
+                cur,
+                tenant_id=tid,
+                raw_handle=viewer_ref,
+                actor=actor,
+                operator_id=effective_op_id,
+                session_gucs=session_gucs,
+            )
+            if include_lifted:
+                cur.execute(
+                    "SELECT hold_id, scope, placed_by, placed_at, lifted_at "
+                    "FROM spine.legal_holds "
+                    "WHERE tenant_id = %s "
+                    "ORDER BY (lifted_at IS NULL) DESC, placed_at DESC, hold_id DESC",
+                    (tid,),
+                )
+            else:
+                cur.execute(
+                    "SELECT hold_id, scope, placed_by, placed_at, lifted_at "
+                    "FROM spine.legal_holds "
+                    "WHERE tenant_id = %s AND lifted_at IS NULL "
+                    "ORDER BY placed_at DESC, hold_id DESC",
+                    (tid,),
+                )
+            raw_rows = cur.fetchall()
+            if not raw_rows:
+                return []
+
+            parsed_rows: list[tuple[str, dict[str, Any] | None, str, Any, Any]] = []
+            direct_card_ids: set[str] = set()
+            report_ids_needed: set[str] = set()
+            person_refs_needed: set[str] = set()
+            for r in raw_rows:
+                hid = str(r[0])
+                raw_scope = r[1]
+                placed_by = str(r[2])
+                placed_at = r[3]
+                lifted_at = r[4]
+                try:
+                    valid_scope: dict[str, Any] | None = validate_legal_hold_scope(raw_scope)
+                except ValueError:
+                    valid_scope = None
+                parsed_rows.append((hid, valid_scope, placed_by, placed_at, lifted_at))
+                if valid_scope is not None:
+                    kind = valid_scope["kind"]
+                    if kind == "card":
+                        direct_card_ids.add(valid_scope["card_id"])
+                    elif kind == "report":
+                        report_ids_needed.add(valid_scope["report_id"])
+                    elif kind == "person":
+                        person_refs_needed.add(valid_scope["person_ref"])
+
+            report_to_card: dict[str, str] = {}
+            if report_ids_needed:
+                cur.execute(
+                    "SELECT report_id, card_id FROM spine.reports "
+                    "WHERE tenant_id = %s AND report_id = ANY(%s::uuid[])",
+                    (tid, sorted(report_ids_needed)),
+                )
+                for rep_id_raw, card_id_raw in cur.fetchall():
+                    cid_s = _canonical_uuid(card_id_raw, "card_id")
+                    report_to_card[_canonical_uuid(rep_id_raw, "report_id")] = cid_s
+                    direct_card_ids.add(cid_s)
+
+            person_to_cards: dict[str, list[str]] = {}
+            for pref in sorted(person_refs_needed):
+                pcards = _resolve_scope_cards(cur, tid, {"kind": "person", "person_ref": pref})
+                person_to_cards[pref] = pcards
+                for pc in pcards:
+                    direct_card_ids.add(_canonical_uuid(pc, "card_id"))
+
+            hidden_cards = _elevated_implicated_card_ids(
+                cur,
+                tenant_id=tid,
+                card_ids=sorted(direct_card_ids),
+                raw_handle=viewer_ref,
+                actor=actor,
+                operator_id=effective_op_id,
+                session_gucs=session_gucs,
+            )
+
+            visible_holds: list[dict[str, Any]] = []
+            for hid, valid_scope, placed_by, placed_at, lifted_at in parsed_rows:
+                if valid_scope is None:
+                    if not is_shield:
+                        continue
+                    out_scope: dict[str, Any] = {"kind": "unknown"}
+                else:
+                    kind = valid_scope["kind"]
+                    if kind == "card":
+                        if valid_scope["card_id"] in hidden_cards:
+                            continue
+                        out_scope = dict(valid_scope)
+                    elif kind == "report":
+                        rcard = report_to_card.get(valid_scope["report_id"])
+                        if rcard is not None and rcard in hidden_cards:
+                            continue
+                        out_scope = dict(valid_scope)
+                    elif kind == "person":
+                        is_self = _is_genuine_self_lift(
+                            cur,
+                            tenant_id=tid,
+                            placed_by=placed_by,
+                            raw_handle=viewer_ref,
+                            actor=actor,
+                            operator_id=effective_op_id,
+                            session_gucs=session_gucs,
+                        )
+                        # Person-scoped holds are shield-only: completely omit from
+                        # non-shield seats unless genuine self-lift (zero existence
+                        # or identity disclosure).
+                        if not is_shield and not is_self:
+                            continue
+                        pcards = person_to_cards.get(valid_scope["person_ref"], [])
+                        visible_pcards = [
+                            c
+                            for c in pcards
+                            if _canonical_uuid(c, "card_id") not in hidden_cards
+                        ]
+                        # Enforce World-0 vs World-1 indistinguishability AND zero
+                        # W6-3 bypass for implicated shield seats (R2 P0-2 / P0-3,
+                        # R3 P0-R2-1): omit any person hold with zero visible cards
+                        # unless genuine self-lift, regardless of `is_shield`. Once
+                        # the hold survives that gate, branch solely on `is_shield`
+                        # (never on whether any hidden card exists) so World 0 and
+                        # World 1 produce byte-identical output across all 4 quadrants.
+                        if not visible_pcards and not is_self:
+                            continue
+                        if is_shield:
+                            out_scope = {
+                                "kind": "person",
+                                "person_ref": valid_scope["person_ref"],
+                                "person_ref_redacted": False,
+                            }
+                        else:
+                            out_scope = {
+                                "kind": "person",
+                                "person_ref_redacted": True,
+                            }
+                    else:
+                        out_scope = {"kind": "tenant"}
+                visible_holds.append(
+                    {
+                        "hold_id": hid,
+                        "tenant_id": tid,
+                        "scope": out_scope,
+                        "placed_by": placed_by,
+                        "placed_at": placed_at,
+                        "lifted_at": lifted_at,
+                        "active": lifted_at is None,
+                    }
+                )
+    return visible_holds
+
+
+def list_retention_clocks(
+    conn,
+    *,
+    tenant_id: str,
+    viewer_ref: str,
+    viewer_operator_id: str | None = None,
+    card_id: str | None = None,
+) -> list[dict[str, Any]]:
+    """List retention clocks and open pauses visible to `viewer_ref` with W6-3 filtering."""
+    tid = _canonical_uuid(tenant_id, "tenant_id")
+    filter_card = _canonical_uuid(card_id, "card_id") if card_id is not None else None
+    _assert_read_committed_attr(conn, action="list_retention_clocks")
+    with conn.transaction():
+        with conn.cursor() as cur:
+            _assert_read_committed_server(cur, action="list_retention_clocks")
+            assert_session_tenant(cur, tid)
+            actor, resolved_op_id = _require_campus_role(
+                conn,
+                cur,
+                tenant_id=tid,
+                handle=viewer_ref,
+                roles=HOLD_OPERATOR_ROLES,
+                action="list retention clocks",
+            )
+            effective_op_id = viewer_operator_id or resolved_op_id
+            session_gucs = _read_w63_session_gucs(cur)
+            is_shield = _caller_is_designated_shield_seat(
+                cur,
+                tenant_id=tid,
+                raw_handle=viewer_ref,
+                actor=actor,
+                operator_id=effective_op_id,
+                session_gucs=session_gucs,
+            )
+            cur.execute(
+                "SELECT clock_id, subject_ref, data_class, policy_ref, expires_at, state "
+                "FROM spine.retention_clocks "
+                "WHERE tenant_id = %s "
+                "ORDER BY expires_at ASC, clock_id ASC",
+                (tid,),
+            )
+            clock_rows = cur.fetchall()
+            if not clock_rows:
+                return []
+
+            report_ids: set[str] = set()
+            direct_card_ids: set[str] = set()
+            parsed_clocks: list[tuple[str, str, str | None, str | None, str, str, Any, str]] = []
+            for r in clock_rows:
+                clk_id = str(r[0])
+                subj = str(r[1])
+                rep_id = parse_report_subject_ref(subj)
+                direct_cid = parse_card_subject_ref(subj) if rep_id is None else None
+                if rep_id is not None:
+                    report_ids.add(rep_id)
+                if direct_cid is not None:
+                    direct_card_ids.add(direct_cid)
+                parsed_clocks.append(
+                    (clk_id, subj, rep_id, direct_cid, str(r[2]), str(r[3]), r[4], str(r[5]))
+                )
+
+            report_to_card: dict[str, str] = {}
+            if report_ids:
+                cur.execute(
+                    "SELECT report_id, card_id FROM spine.reports "
+                    "WHERE tenant_id = %s AND report_id = ANY(%s::uuid[])",
+                    (tid, sorted(report_ids)),
+                )
+                for rep_raw, card_raw in cur.fetchall():
+                    report_to_card[_canonical_uuid(rep_raw, "report_id")] = _canonical_uuid(
+                        card_raw, "card_id"
+                    )
+
+            candidate_cards = sorted(set(report_to_card.values()) | direct_card_ids)
+            if filter_card is not None and filter_card not in candidate_cards:
+                candidate_cards.append(filter_card)
+            hidden_cards = _elevated_implicated_card_ids(
+                cur,
+                tenant_id=tid,
+                card_ids=candidate_cards,
+                raw_handle=viewer_ref,
+                actor=actor,
+                operator_id=effective_op_id,
+                session_gucs=session_gucs,
+            )
+
+            visible_clocks: list[tuple[str, str, str | None, str | None, str, str, Any, str]] = []
+            for clk_id, subj, rep_id, direct_cid, data_class, policy_ref, expires_at, state in parsed_clocks:
+                cid_resolved = (
+                    report_to_card.get(rep_id)
+                    if rep_id is not None
+                    else direct_cid
+                )
+                if cid_resolved is None:
+                    if filter_card is not None or not is_shield:
+                        continue
+                else:
+                    if cid_resolved in hidden_cards:
+                        continue
+                    if filter_card is not None and cid_resolved != filter_card:
+                        continue
+                visible_clocks.append(
+                    (clk_id, subj, rep_id, cid_resolved, data_class, policy_ref, expires_at, state)
+                )
+
+            if not visible_clocks:
+                return []
+
+            vis_clock_ids = [c[0] for c in visible_clocks]
+            vis_report_ids = sorted({c[2] for c in visible_clocks if c[2] is not None})
+            shredded_reports: set[str] = set()
+            if vis_report_ids:
+                cur.execute(
+                    "SELECT r.report_id, "
+                    "       COUNT(d.dek_id) > 0 "
+                    "       AND COUNT(d.dek_id) FILTER (WHERE d.shredded_at IS NULL) = 0 "
+                    "FROM spine.reports r "
+                    "JOIN spine.dek_registry d "
+                    "  ON d.tenant_id = r.tenant_id "
+                    " AND d.card_id = r.card_id "
+                    " AND COALESCE(NULLIF(d.person_ref, ''), 'anonymous') "
+                    "     = COALESCE(NULLIF(r.reporter_ref, ''), 'anonymous') "
+                    "WHERE r.tenant_id = %s AND r.report_id = ANY(%s::uuid[]) "
+                    "GROUP BY r.report_id",
+                    (tid, vis_report_ids),
+                )
+                for rep_raw, is_shredded in cur.fetchall():
+                    if is_shredded:
+                        shredded_reports.add(_canonical_uuid(rep_raw, "report_id"))
+            cur.execute(
+                "SELECT pause_id, clock_id, cause, paused_at "
+                "FROM spine.retention_pauses "
+                "WHERE tenant_id = %s AND clock_id = ANY(%s::uuid[]) "
+                "  AND resumed_at IS NULL "
+                "ORDER BY paused_at ASC, pause_id ASC",
+                (tid, vis_clock_ids),
+            )
+            pauses_by_clock: dict[str, list[tuple[str, str, Any]]] = {}
+            for p_id, c_id, cause, paused_at in cur.fetchall():
+                pauses_by_clock.setdefault(str(c_id), []).append(
+                    (str(p_id), str(cause), paused_at)
+                )
+
+            out: list[dict[str, Any]] = []
+            for clk_id, subj, rep_id, cid_resolved, data_class, policy_ref, expires_at, state in visible_clocks:
+                open_pauses_out: list[dict[str, Any]] = []
+                for pid_s, cause, paused_at in pauses_by_clock.get(clk_id, []):
+                    if cid_resolved is not None:
+                        _has_ev, is_worker, paused_by = _pause_event_details(
+                            cur, tid, cid_resolved, pid_s
+                        )
+                    else:
+                        is_worker, paused_by = False, None
+                    open_pauses_out.append(
+                        {
+                            "pause_id": pid_s,
+                            "cause": cause,
+                            "paused_by": paused_by,
+                            "paused_at": paused_at,
+                            "is_worker_pause": is_worker,
+                        }
+                    )
+                out.append(
+                    {
+                        "clock_id": clk_id,
+                        "tenant_id": tid,
+                        "card_id": cid_resolved,
+                        "report_id": rep_id,
+                        "subject_ref": subj,
+                        "data_class": data_class,
+                        "policy_ref": policy_ref,
+                        "state": state,
+                        "expires_at": expires_at,
+                        "shredded": bool(rep_id is not None and rep_id in shredded_reports),
+                        "open_pauses": open_pauses_out,
+                    }
+                )
+    return out
 
 
 def attach_report_clock(
@@ -1316,6 +2850,7 @@ def place_legal_hold(
     reason: str,
     two_person_review: dict[str, Any] | None = None,
     now: datetime | None = None,
+    shield_only_person_holds: bool = False,
 ) -> dict[str, Any]:
     """Place an institutional legal hold and seal `retention.hold_placed`."""
     tid = _canonical_uuid(tenant_id, "tenant_id")
@@ -1343,6 +2878,21 @@ def place_legal_hold(
                 roles=HOLD_OPERATOR_ROLES,
                 action="place a legal hold",
             )
+            if shield_only_person_holds and clean_scope["kind"] == "person":
+                session_gucs = _read_w63_session_gucs(cur)
+                if not _caller_is_designated_shield_seat(
+                    cur,
+                    tenant_id=tid,
+                    raw_handle=placed_by,
+                    actor=actor,
+                    operator_id=actor_op_id,
+                    session_gucs=session_gucs,
+                ):
+                    raise PermissionError(
+                        f"operator {actor!r} is not authorized to place a "
+                        f"person-scoped legal hold on tenant {tid}: requires "
+                        "an active designated shield seat"
+                    )
             # Serialize with `sweep_retention()`'s shared tenant hold lock
             # BEFORE checking shred state or inserting the hold (W1).
             cur.execute(
@@ -1518,6 +3068,7 @@ def lift_legal_hold(
     lifted_by: str,
     reason: str,
     now: datetime | None = None,
+    shield_only_person_holds: bool = False,
 ) -> dict[str, Any]:
     """Lift an active legal hold and seal `retention.hold_lifted`."""
     tid = _canonical_uuid(tenant_id, "tenant_id")
@@ -1571,11 +3122,33 @@ def lift_legal_hold(
             except ValueError:
                 scope_is_valid = False
                 valid_scope = {"kind": "tenant"}
+            session_gucs = _read_w63_session_gucs(cur)
+            if (
+                shield_only_person_holds
+                and scope_is_valid
+                and valid_scope["kind"] == "person"
+            ):
+                if not _caller_is_designated_shield_seat(
+                    cur,
+                    tenant_id=tid,
+                    raw_handle=lifted_by,
+                    actor=actor,
+                    operator_id=actor_op_id,
+                    session_gucs=session_gucs,
+                ) and not _is_genuine_self_lift(
+                    cur,
+                    tenant_id=tid,
+                    placed_by=hold_placed_by,
+                    raw_handle=lifted_by,
+                    actor=actor,
+                    operator_id=actor_op_id,
+                    session_gucs=session_gucs,
+                ):
+                    raise LookupError(f"no legal hold {hid!r} in tenant {tid}")
             try:
                 cards = _resolve_scope_cards(cur, tid, valid_scope)
             except LookupError:
                 cards = []
-            session_gucs = _read_w63_session_gucs(cur)
             hidden_cards = _elevated_implicated_card_ids(
                 cur,
                 tenant_id=tid,
@@ -2034,8 +3607,10 @@ def resume_retention_clock(
     }
 
 
-def _pause_event_info(cur, tenant_id: str, card_id: str, pause_id: str) -> tuple[bool, bool]:
-    """Return `(event_exists, managed_by_worker)` for `pause_id` on `card_id`.
+def _pause_event_details(
+    cur, tenant_id: str, card_id: str, pause_id: str
+) -> tuple[bool, bool, str | None]:
+    """Return `(event_exists, managed_by_worker, paused_by)` for `pause_id` on `card_id`.
 
     Checks BOTH the sealed chain (`spine.events`) AND unfolded staging rows
     (`spine.event_staging WHERE NOT folded`, never folded/quarantined staging
@@ -2064,7 +3639,7 @@ def _pause_event_info(cur, tenant_id: str, card_id: str, pause_id: str) -> tuple
     )
     all_rows = cur.fetchall()
     if not all_rows:
-        return False, False
+        return False, False, None
     is_worker = all(
         len(r) >= 3
         and r[0] == "system_job"
@@ -2072,7 +3647,18 @@ def _pause_event_info(cur, tenant_id: str, card_id: str, pause_id: str) -> tuple
         and r[2] == WORKER_ACTOR_REF
         for r in all_rows
     )
-    return True, is_worker
+    if is_worker:
+        return True, True, WORKER_ACTOR_REF
+    first_ref = all_rows[0][1] if len(all_rows[0]) >= 2 and isinstance(all_rows[0][1], str) else None
+    return True, False, first_ref
+
+
+def _pause_event_info(cur, tenant_id: str, card_id: str, pause_id: str) -> tuple[bool, bool]:
+    """Return `(event_exists, managed_by_worker)` for `pause_id` on `card_id`."""
+    has_event, is_worker, _paused_by = _pause_event_details(
+        cur, tenant_id, card_id, pause_id
+    )
+    return has_event, is_worker
 
 
 def _backfill_missing_clocks(
