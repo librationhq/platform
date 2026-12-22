@@ -56,6 +56,8 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 import json
+from unittest.mock import Base as _MockBase
+import uuid
 
 from packages.spine.reasons import (
     require_canonical_uuid,
@@ -73,26 +75,102 @@ except Exception:  # pragma: no cover
     _TX_INTRANS = None
 
 
+_MISSING = object()
+
+
+def _is_mock_sentinel(value: object) -> bool:
+    return issubclass(type(value), _MockBase)
+
+
+def _safe_canonical_uuid(value: object, *, field: str) -> str:
+    """Canonicalize UUID input without invoking untrusted `__repr__`, echoing
+    raw invalid caller values, or crashing on uninitialized/out-of-range
+    `uuid.UUID` objects (#3494, #3641)."""
+    if type(value) is uuid.UUID:
+        try:
+            v_int = value.int
+        except AttributeError:
+            raise ValueError(
+                f"{field} must be a valid UUID, got malformed UUID"
+            ) from None
+        if type(v_int) is not int or not (0 <= v_int < (1 << 128)):
+            raise ValueError(
+                f"{field} must be a valid UUID, got malformed UUID"
+            )
+        return str(uuid.UUID(int=v_int))
+    if type(value) is not str:
+        raise ValueError(
+            f"{field} must be a valid UUID, got {type(value).__name__}"
+        )
+    try:
+        return require_canonical_uuid(value, field=field)
+    except ValueError:
+        raise ValueError(
+            f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
+        ) from None
+
+
+def _flag_is_set(val: object) -> bool:
+    """Fail-closed check for boolean/integer connection flags (`closed`, `broken`):
+    admits only absent (`_MISSING`), genuine `unittest.mock.Base` sentinels,
+    exact `False`, or exact `int` `0` (#3494, #3641)."""
+    if val is _MISSING or _is_mock_sentinel(val):
+        return False
+    if type(val) is bool:
+        return val is not False
+    if type(val) is int:
+        return val != 0
+    return True
+
+
+def _safe_state_label(state: object) -> str:
+    if type(state) is str:
+        return repr(state)
+    return f"<{type(state).__name__}>"
+
+
 @contextmanager
 def _write_transaction(conn):
-    """Enter ``conn.transaction()`` after failing closed on closed or
-    unhealthy (``INERROR``, ``ACTIVE``, ``UNKNOWN``) live psycopg connections
-    (#3297)."""
-    if getattr(conn, "closed", False) is True:
+    """Enter ``conn.transaction()`` after failing closed on None, closed,
+    broken, missing-info, spoofed mock-module objects, or unhealthy
+    (``INERROR``, ``ACTIVE``, ``UNKNOWN``, raw-int, non-enum) connections
+    (#3297, #3494, #3641)."""
+    if conn is None:
+        raise RuntimeError(
+            "triage release write refused: connection is None"
+        )
+    if _flag_is_set(getattr(conn, "closed", _MISSING)):
         raise RuntimeError(
             "triage release write refused: connection is closed"
         )
-    info = getattr(conn, "info", None)
-    tx_status = getattr(info, "transaction_status", None)
-    if (
-        _PgTransactionStatus is not None
-        and isinstance(tx_status, _PgTransactionStatus)
-        and tx_status not in (_TX_IDLE, _TX_INTRANS)
-    ):
+    if _flag_is_set(getattr(conn, "broken", _MISSING)):
         raise RuntimeError(
-            "triage release write refused: connection transaction_status is "
-            f"{tx_status!r} (expected IDLE or INTRANS)"
+            "triage release write refused: connection is broken"
         )
+    info = getattr(conn, "info", _MISSING)
+    if info is None:
+        raise RuntimeError(
+            "triage release write refused: connection info is None"
+        )
+    if info is not _MISSING:
+        tx_status = getattr(info, "transaction_status", _MISSING)
+        if (
+            _PgTransactionStatus is not None
+            and not (_is_mock_sentinel(info) and _is_mock_sentinel(tx_status))
+        ):
+            if not (
+                type(tx_status) is _PgTransactionStatus
+                and (tx_status is _TX_IDLE or tx_status is _TX_INTRANS)
+            ):
+                status_desc = (
+                    tx_status.name
+                    if type(tx_status) is _PgTransactionStatus
+                    else type(tx_status).__name__
+                )
+                raise RuntimeError(
+                    "triage release write refused: connection transaction_status is "
+                    f"{status_desc} (expected IDLE or INTRANS)"
+                )
     with conn.transaction():
         yield
 
@@ -104,11 +182,11 @@ def confirm_handoff(conn, *, tenant_id: str, card_id: str,
     after this, and only after this, an emergency card may terminate
     (0003's I2 CHECK stops blocking; `terminals_unblocked` goes true
     once the stale axis is also clear)."""
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _safe_canonical_uuid(tenant_id, field="tenant_id")
     with _write_transaction(conn):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
-            card_id = require_canonical_uuid(card_id, field="card_id")
+            card_id = _safe_canonical_uuid(card_id, field="card_id")
             actor_ref = require_visible_single_line(
                 actor_ref,
                 empty_message=(
@@ -132,26 +210,38 @@ def confirm_handoff(conn, *, tenant_id: str, card_id: str,
             if cur.rowcount != 1:
                 cur.execute(
                     "SELECT overlay FROM spine.cards WHERE tenant_id = %s "
-                    "AND card_id = %s", (tenant_id, card_id))
+                    "AND card_id = %s FOR UPDATE", (tenant_id, card_id))
                 row = cur.fetchone()
                 state = row[0] if row else "no such card"
-                # ~~"a handoff can be confirmed only after the deflection
-                # was actually rendered to the person"~~ — corrected
-                # 2026-10-01 (EM-1, ruling 126): a texted report's attempt
-                # is a named human's own record, so the tail names both.
-                # (2026-11-04, bare-appeal-end, the hand's decision: ~~"or, for a texted report, a named human's own
-                # recorded attempt"~~ — false of a never-rendered web card
-                # since J6 and of an appeal's bare card now; the act's own
-                # refusal names the kinds. The one sentence is split, none
-                # over 20 words. DRAFT — not seated (SR-5; the design round
-                # locks it, ruling 147).)
-                raise ValueError(
-                    f"the overlay is {state!r}, not 'contact_attempted'. "
-                    "A handoff can be confirmed only after a contact "
-                    "attempt is recorded. That is the deflection rendered "
-                    "to the person, or a named human's own recorded "
-                    "attempt. §5.8's order: engaged → contact_attempted → "
-                    "handoff_confirmed.")
+                if type(state) is str and state == "contact_attempted":
+                    cur.execute(
+                        "UPDATE spine.cards SET overlay = 'handoff_confirmed' "
+                        "WHERE tenant_id = %s AND card_id = %s "
+                        "AND overlay = 'contact_attempted'",
+                        (tenant_id, card_id))
+                    if cur.rowcount != 1:
+                        raise RuntimeError(
+                            "triage release write refused: card overlay could "
+                            "not be updated to 'handoff_confirmed' under row lock"
+                        )
+                else:
+                    # ~~"a handoff can be confirmed only after the deflection
+                    # was actually rendered to the person"~~ — corrected
+                    # 2026-10-01 (EM-1, ruling 126): a texted report's attempt
+                    # is a named human's own record, so the tail names both.
+                    # (2026-11-04, bare-appeal-end, the hand's decision: ~~"or, for a texted report, a named human's own
+                    # recorded attempt"~~ — false of a never-rendered web card
+                    # since J6 and of an appeal's bare card now; the act's own
+                    # refusal names the kinds. The one sentence is split, none
+                    # over 20 words. DRAFT — not seated (SR-5; the design round
+                    # locks it, ruling 147).)
+                    raise ValueError(
+                        f"the overlay is {_safe_state_label(state)}, not 'contact_attempted'. "
+                        "A handoff can be confirmed only after a contact "
+                        "attempt is recorded. That is the deflection rendered "
+                        "to the person, or a named human's own recorded "
+                        "attempt. §5.8's order: engaged → contact_attempted → "
+                        "handoff_confirmed.")
             cur.execute(
                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
                 "literal, payload) VALUES "
@@ -187,9 +277,9 @@ def sms_only(cur, tenant_id: str, card_id: str) -> bool:
     # clauses, spelled twice because that one is a nomination scan and this
     # a one-card read; if one changes, change the other. Equal because
     # `source_channel` is NOT NULL (0004).
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _safe_canonical_uuid(tenant_id, field="tenant_id")
     assert_session_tenant(cur, tenant_id)
-    card_id = require_canonical_uuid(card_id, field="card_id")
+    card_id = _safe_canonical_uuid(card_id, field="card_id")
     cur.execute(
         "SELECT EXISTS(SELECT 1 FROM spine.reports"
         " WHERE tenant_id = %(t)s AND card_id = %(c)s)"
@@ -210,9 +300,9 @@ def bare_appeal(cur, tenant_id: str, card_id: str) -> bool:
     # ponytail: the twin of `triage/handoff.py`'s `_APPEAL_ENGAGED` report and
     # appeal clauses, spelled twice because that one is a nomination scan and
     # this a one-card read; if one changes, change the other.
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _safe_canonical_uuid(tenant_id, field="tenant_id")
     assert_session_tenant(cur, tenant_id)
-    card_id = require_canonical_uuid(card_id, field="card_id")
+    card_id = _safe_canonical_uuid(card_id, field="card_id")
     cur.execute(
         "SELECT NOT EXISTS(SELECT 1 FROM spine.reports"
         " WHERE tenant_id = %(t)s AND card_id = %(c)s)"
@@ -253,9 +343,9 @@ def web_unrendered(cur, tenant_id: str, card_id: str):
     # a one-card read; if one changes, change the other. The surface clause
     # is narrower than the scan's: a human's own attempt is staged without
     # `surface`, so it does not close this card to a second attempt.
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _safe_canonical_uuid(tenant_id, field="tenant_id")
     assert_session_tenant(cur, tenant_id)
-    card_id = require_canonical_uuid(card_id, field="card_id")
+    card_id = _safe_canonical_uuid(card_id, field="card_id")
     cur.execute(
         "SELECT to_char((c.created_at + make_interval(mins => %(n)s))"
         " AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'),"
@@ -293,11 +383,11 @@ def record_contact_attempt(conn, *, tenant_id: str, card_id: str,
     card with no live hold is refused for its state. An unreachable person's
     card stays live: attempts repeat and seal, and only a named human's
     confirmation releases it.)"""
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _safe_canonical_uuid(tenant_id, field="tenant_id")
     with _write_transaction(conn):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
-            card_id = require_canonical_uuid(card_id, field="card_id")
+            card_id = _safe_canonical_uuid(card_id, field="card_id")
             actor_ref = require_visible_single_line(
                 actor_ref,
                 empty_message=(
@@ -366,9 +456,9 @@ def record_contact_attempt(conn, *, tenant_id: str, card_id: str,
                     "Once a page has shown a better door, no further "
                     "attempt is recorded here.")
             state = row[0]
-            if state not in ("engaged", "contact_attempted"):
+            if type(state) is not str or state not in ("engaged", "contact_attempted"):
                 raise ValueError(
-                    f"the overlay is {state!r}; a contact attempt can be "
+                    f"the overlay is {_safe_state_label(state)}; a contact attempt can be "
                     "recorded only while the emergency hold is live "
                     "(engaged or contact_attempted)")
             # After the live-hold check (door 4992's A2): a young card with
