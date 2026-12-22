@@ -2230,4 +2230,330 @@ describe('issue 961: accessible .confirmstep route on BOTH SignPanel & RefusePan
       ).toBeNull()
     },
   )
+
+  it.each(PANELS)(
+    '$name: R3 pre-attack Finding A — touchcancel and touchend with 0 touches remaining cancel hold even when pointerId !== Touch.identifier and activeTouchIdRef is null',
+    async ({ panelSelector, reason }) => {
+      const { container, posts } = await mountActs()
+      const { input, trigger } = panelParts(container, panelSelector)
+      fireEvent.change(input, { target: { value: reason } })
+      vi.spyOn(trigger, 'getBoundingClientRect').mockImplementation(() => makeRect(100, 200, 180, 44))
+      vi.useFakeTimers()
+
+      // A1: W3C pointerDown (pointerId: 2) -> late touchStart (>16ms, Touch.identifier: 0) leaves activeTouchIdRef === null ->
+      //     touchCancel(touches: [], changedTouches: [{ identifier: 0 }]) MUST cancel hold with 0 POSTs
+      fireEvent.pointerDown(trigger, {
+        button: 0, pointerId: 2, pointerType: 'touch', isPrimary: true, clientX: 150, clientY: 220,
+      })
+      act(() => { vi.advanceTimersByTime(20) })
+      fireEvent.touchStart(trigger, {
+        touches: [{ identifier: 0, clientX: 150, clientY: 220 }] as unknown as TouchList,
+        changedTouches: [{ identifier: 0, clientX: 150, clientY: 220 }] as unknown as TouchList,
+      })
+      expect(trigger.className).toContain('holding')
+      act(() => { vi.advanceTimersByTime(80) })
+      fireEvent.touchCancel(trigger, {
+        touches: [] as unknown as TouchList,
+        changedTouches: [{ identifier: 0, clientX: 150, clientY: 220 }] as unknown as TouchList,
+      })
+      expect(trigger.className, 'touchcancel(touches: []) with pointerId !== Touch.identifier left hold running').not.toContain('holding')
+      await act(async () => {
+        vi.advanceTimersByTime(HOLD_MS)
+        await flushMicrotasks()
+      })
+      expect(posts, 'uncancelled hold after touchcancel(touches: []) committed POST').toEqual([])
+
+      // A2: Same distinct-namespace late touchStart -> touchEnd(touches: [], changedTouches: [{ identifier: 0 }]) MUST cancel hold with 0 POSTs
+      fireEvent.pointerDown(trigger, {
+        button: 0, pointerId: 3, pointerType: 'touch', isPrimary: true, clientX: 150, clientY: 220,
+      })
+      act(() => { vi.advanceTimersByTime(20) })
+      fireEvent.touchStart(trigger, {
+        touches: [{ identifier: 0, clientX: 150, clientY: 220 }] as unknown as TouchList,
+        changedTouches: [{ identifier: 0, clientX: 150, clientY: 220 }] as unknown as TouchList,
+      })
+      act(() => { vi.advanceTimersByTime(80) })
+      fireEvent.touchEnd(trigger, {
+        touches: [] as unknown as TouchList,
+        changedTouches: [{ identifier: 0, clientX: 150, clientY: 220 }] as unknown as TouchList,
+      })
+      expect(trigger.className, 'touchend(touches: []) with pointerId !== Touch.identifier left hold running').not.toContain('holding')
+      await act(async () => {
+        vi.advanceTimersByTime(HOLD_MS)
+        await flushMicrotasks()
+      })
+      expect(posts, 'uncancelled hold after touchend(touches: []) committed POST').toEqual([])
+
+      // A3: Positive control — active mouse hold still ignores palm-rejection touchcancel(touches: [])
+      fireEvent.pointerDown(trigger, {
+        button: 0, pointerId: 4, pointerType: 'mouse', isPrimary: true, clientX: 150, clientY: 220,
+      })
+      expect(trigger.className).toContain('holding')
+      fireEvent.touchCancel(trigger, {
+        touches: [] as unknown as TouchList,
+        changedTouches: [{ identifier: 0, clientX: 150, clientY: 220 }] as unknown as TouchList,
+      })
+      expect(trigger.className, 'mouse hold was killed by palm-rejection touchcancel').toContain('holding')
+      fireEvent.pointerUp(trigger, {
+        button: 0, pointerId: 4, pointerType: 'mouse', isPrimary: true, clientX: 150, clientY: 220,
+      })
+      expect(posts).toEqual([])
+    },
+  )
+
+  it.each(PANELS)(
+    '$name: R3 pre-attack Finding B — fast (<=16ms) close (<=4px) secondary finger touchStart must not hijack activeTouchIdRef when pointerId !== Touch.identifier',
+    async ({ panelSelector, reason }) => {
+      const { container, posts } = await mountActs()
+      const { panel, input, trigger } = panelParts(container, panelSelector)
+      fireEvent.change(input, { target: { value: reason } })
+      vi.spyOn(trigger, 'getBoundingClientRect').mockImplementation(() => makeRect(100, 200, 180, 44))
+      vi.useFakeTimers()
+
+      // Primary finger (pointerId: 2, Touch.identifier: 0) starts hold at (150, 220) without prior touchStart
+      fireEvent.pointerDown(trigger, {
+        button: 0, pointerId: 2, pointerType: 'touch', isPrimary: true, clientX: 150, clientY: 220,
+      })
+      expect(trigger.className).toContain('holding')
+      act(() => { vi.advanceTimersByTime(5) })
+
+      // Secondary finger (Touch.identifier: 1) lands within <=16ms and <=4px at (152, 220)
+      fireEvent.touchStart(trigger, {
+        touches: [
+          { identifier: 0, clientX: 150, clientY: 220 },
+          { identifier: 1, clientX: 152, clientY: 220 },
+        ] as unknown as TouchList,
+        changedTouches: [{ identifier: 1, clientX: 152, clientY: 220 }] as unknown as TouchList,
+      })
+      act(() => { vi.advanceTimersByTime(45) })
+
+      // Secondary finger (1) lifts while primary finger (0) stays down -> primary hold MUST stay active
+      fireEvent.touchEnd(trigger, {
+        touches: [{ identifier: 0, clientX: 150, clientY: 220 }] as unknown as TouchList,
+        changedTouches: [{ identifier: 1, clientX: 152, clientY: 220 }] as unknown as TouchList,
+      })
+      expect(
+        trigger.className,
+        'fast close secondary finger hijacked activeTouchIdRef and killed primary hold on lift',
+      ).toContain('holding')
+
+      // Primary finger remains down until 600ms then lifts -> suppresses trailing compat click, 0 POSTs
+      act(() => { vi.advanceTimersByTime(550) })
+      fireEvent.pointerUp(trigger, {
+        button: 0, pointerId: 2, pointerType: 'touch', isPrimary: true, clientX: 150, clientY: 220,
+      })
+      fireEvent.click(trigger)
+      expect(panel.querySelector('.confirmstep')).toBeNull()
+      expect(posts).toEqual([])
+    },
+  )
+
+  it.each(PANELS)(
+    '$name: R3 pre-attack Finding C — stale or multi-touch pendingTouchIdRef never poisons a subsequent W3C-order touch hold into committing POST after finger lift',
+    async ({ panelSelector, reason }) => {
+      const { container, posts } = await mountActs()
+      const { input, trigger } = panelParts(container, panelSelector)
+      fireEvent.change(input, { target: { value: reason } })
+      vi.spyOn(trigger, 'getBoundingClientRect').mockImplementation(() => makeRect(100, 200, 180, 44))
+      vi.useFakeTimers()
+
+      // C1: Stale pendingTouchIdRef (>32ms elapsed without pointerDown) must NOT poison later W3C-order hold
+      fireEvent.touchStart(trigger, {
+        touches: [{ identifier: 99, clientX: 150, clientY: 220 }] as unknown as TouchList,
+        changedTouches: [{ identifier: 99, clientX: 150, clientY: 220 }] as unknown as TouchList,
+      })
+      act(() => { vi.advanceTimersByTime(50) })
+      fireEvent.pointerDown(trigger, {
+        button: 0, pointerId: 5, pointerType: 'touch', isPrimary: true, clientX: 150, clientY: 220,
+      })
+      fireEvent.touchStart(trigger, {
+        touches: [{ identifier: 1, clientX: 150, clientY: 220 }] as unknown as TouchList,
+        changedTouches: [{ identifier: 1, clientX: 150, clientY: 220 }] as unknown as TouchList,
+      })
+      act(() => { vi.advanceTimersByTime(100) })
+      fireEvent.touchEnd(trigger, {
+        touches: [] as unknown as TouchList,
+        changedTouches: [{ identifier: 1, clientX: 150, clientY: 220 }] as unknown as TouchList,
+      })
+      expect(trigger.className, 'stale pendingTouchIdRef (>32ms) poisoned activeTouchIdRef').not.toContain('holding')
+      await act(async () => {
+        vi.advanceTimersByTime(HOLD_MS)
+        await flushMicrotasks()
+      })
+      expect(posts, 'stale pendingTouchIdRef (>32ms) committed POST after finger lift').toEqual([])
+
+      // C2: Secondary multi-touch touchStart + rejected pointerDown(isPrimary: false) must NOT poison immediate W3C hold at same coords
+      fireEvent.touchStart(trigger, {
+        touches: [
+          { identifier: 0, clientX: 10, clientY: 10 },
+          { identifier: 88, clientX: 150, clientY: 220 },
+        ] as unknown as TouchList,
+        changedTouches: [{ identifier: 88, clientX: 150, clientY: 220 }] as unknown as TouchList,
+      })
+      fireEvent.pointerDown(trigger, {
+        button: 0, pointerId: 6, pointerType: 'touch', isPrimary: false, clientX: 150, clientY: 220,
+      })
+      act(() => { vi.advanceTimersByTime(5) })
+      fireEvent.pointerDown(trigger, {
+        button: 0, pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: 150, clientY: 220,
+      })
+      fireEvent.touchStart(trigger, {
+        touches: [{ identifier: 2, clientX: 150, clientY: 220 }] as unknown as TouchList,
+        changedTouches: [{ identifier: 2, clientX: 150, clientY: 220 }] as unknown as TouchList,
+      })
+      act(() => { vi.advanceTimersByTime(100) })
+      fireEvent.touchEnd(trigger, {
+        touches: [] as unknown as TouchList,
+        changedTouches: [{ identifier: 2, clientX: 150, clientY: 220 }] as unknown as TouchList,
+      })
+      expect(trigger.className, 'secondary multi-touch pendingTouchIdRef poisoned immediate W3C hold').not.toContain('holding')
+      await act(async () => {
+        vi.advanceTimersByTime(HOLD_MS)
+        await flushMicrotasks()
+      })
+      expect(posts, 'secondary multi-touch pendingTouchIdRef committed POST after finger lift').toEqual([])
+
+      // C3: blur / pagehide / visibilitychange(hidden) clear pendingTouchIdRef even within <=32ms at same coords
+      const clearEvents: Array<[string, () => void]> = [
+        ['window blur', () => { act(() => { window.dispatchEvent(new FocusEvent('blur')) }) }],
+        ['pagehide', () => { act(() => { window.dispatchEvent(new Event('pagehide')) }) }],
+        ['visibilitychange hidden', () => {
+          Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+          Object.defineProperty(document, 'hidden', { value: false, configurable: true })
+          act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+          Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+          Object.defineProperty(document, 'hidden', { value: false, configurable: true })
+          act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+        }],
+      ]
+      let nextPid = 10
+      for (const [label, fireClear] of clearEvents) {
+        nextPid += 1
+        fireEvent.touchStart(trigger, {
+          touches: [{ identifier: 70 + nextPid, clientX: 150, clientY: 220 }] as unknown as TouchList,
+          changedTouches: [{ identifier: 70 + nextPid, clientX: 150, clientY: 220 }] as unknown as TouchList,
+        })
+        fireClear()
+        fireEvent.pointerDown(trigger, {
+          button: 0, pointerId: nextPid, pointerType: 'touch', isPrimary: true, clientX: 150, clientY: 220,
+        })
+        fireEvent.touchStart(trigger, {
+          touches: [{ identifier: nextPid, clientX: 150, clientY: 220 }] as unknown as TouchList,
+          changedTouches: [{ identifier: nextPid, clientX: 150, clientY: 220 }] as unknown as TouchList,
+        })
+        act(() => { vi.advanceTimersByTime(100) })
+        fireEvent.touchEnd(trigger, {
+          touches: [] as unknown as TouchList,
+          changedTouches: [{ identifier: nextPid, clientX: 150, clientY: 220 }] as unknown as TouchList,
+        })
+        expect(trigger.className, `${label} failed to clear pendingTouchIdRef`).not.toContain('holding')
+        await act(async () => {
+          vi.advanceTimersByTime(HOLD_MS)
+          await flushMicrotasks()
+        })
+        expect(posts, `unclear pendingTouchIdRef after ${label} committed POST`).toEqual([])
+      }
+    },
+  )
+
+  it.each(PANELS)(
+    '$name: R3 pre-attack Finding D — watchPointerRelease onPointerUp and onTouchEnd never arm click suppression for releases on unrelated sibling or non-Node window at savedStartRect',
+    async ({ panelSelector, reason }) => {
+      const { container } = await mountActs()
+      const { panel, input, trigger } = panelParts(container, panelSelector)
+      fireEvent.change(input, { target: { value: reason } })
+      let rect = makeRect(100, 200, 180, 44)
+      vi.spyOn(trigger, 'getBoundingClientRect').mockImplementation(() => rect)
+      vi.useFakeTimers()
+
+      // D1: After layout shift moves trigger away, mouse pointerUp on unrelated sibling input at savedStartRect must NOT suppress click
+      fireEvent.pointerDown(trigger, {
+        button: 0, pointerId: 901, pointerType: 'mouse', isPrimary: true, clientX: 150, clientY: 220,
+      })
+      rect = makeRect(100, 320, 180, 44)
+      act(() => { window.dispatchEvent(new Event('scroll')) })
+      expect(trigger.className).not.toContain('holding')
+      fireEvent.pointerUp(input, {
+        button: 0, pointerId: 901, pointerType: 'mouse', isPrimary: true, clientX: 150, clientY: 220,
+      })
+      fireEvent.click(trigger)
+      const stepD1 = panel.querySelector<HTMLElement>('.confirmstep')
+      expect(stepD1, 'pointerUp on unrelated sibling input at savedStartRect falsely armed click suppression').toBeTruthy()
+      fireEvent.keyDown(stepD1!, { key: 'Escape' })
+      expect(panel.querySelector('.confirmstep')).toBeNull()
+
+      // D2: Non-Node (window) pointerUp at savedStartRect must NOT suppress click
+      rect = makeRect(100, 200, 180, 44)
+      fireEvent.pointerDown(trigger, {
+        button: 0, pointerId: 902, pointerType: 'mouse', isPrimary: true, clientX: 150, clientY: 220,
+      })
+      rect = makeRect(100, 320, 180, 44)
+      act(() => { window.dispatchEvent(new Event('scroll')) })
+      act(() => {
+        const up = new Event('pointerup', { bubbles: true })
+        Object.defineProperty(up, 'pointerId', { value: 902 })
+        Object.defineProperty(up, 'pointerType', { value: 'mouse' })
+        Object.defineProperty(up, 'isPrimary', { value: true })
+        Object.defineProperty(up, 'clientX', { value: 150 })
+        Object.defineProperty(up, 'clientY', { value: 220 })
+        window.dispatchEvent(up)
+      })
+      fireEvent.click(trigger)
+      const stepD2 = panel.querySelector<HTMLElement>('.confirmstep')
+      expect(stepD2, 'non-Node window pointerUp at savedStartRect falsely armed click suppression').toBeTruthy()
+      fireEvent.keyDown(stepD2!, { key: 'Escape' })
+      expect(panel.querySelector('.confirmstep')).toBeNull()
+
+      // D3: touchEnd on unrelated sibling input at savedStartRect must NOT arm COMPAT_CLICK_MS suppression
+      rect = makeRect(100, 200, 180, 44)
+      fireEvent.pointerDown(trigger, {
+        button: 0, pointerId: 903, pointerType: 'touch', isPrimary: true, clientX: 150, clientY: 220,
+      })
+      rect = makeRect(100, 320, 180, 44)
+      act(() => { window.dispatchEvent(new Event('scroll')) })
+      fireEvent.touchEnd(input, {
+        touches: [] as unknown as TouchList,
+        changedTouches: [{ identifier: 903, clientX: 150, clientY: 220 }] as unknown as TouchList,
+      })
+      fireEvent.click(trigger)
+      const stepD3 = panel.querySelector<HTMLElement>('.confirmstep')
+      expect(stepD3, 'touchEnd on unrelated sibling input at savedStartRect falsely armed COMPAT_CLICK_MS suppression').toBeTruthy()
+      fireEvent.keyDown(stepD3!, { key: 'Escape' })
+      expect(panel.querySelector('.confirmstep')).toBeNull()
+    },
+  )
+
+  it.each(PANELS)(
+    '$name: R3 pre-attack Finding E — Confirm button onKeyUp modifier early-return clears confirmSpaceDownRef so subsequent stray Space keyup is prevented',
+    async ({ panelSelector, confirmName, reason }) => {
+      const { container } = await mountActs()
+      const { panel, input, trigger } = panelParts(container, panelSelector)
+      fireEvent.change(input, { target: { value: reason } })
+
+      fireEvent.keyDown(trigger, { key: 'Enter' })
+      const step = panel.querySelector<HTMLElement>('.confirmstep')!
+      const confirmBtn = within(step).getByRole('button', { name: confirmName })
+      act(() => { confirmBtn.focus() })
+
+      // Press unmodified Space on Confirm -> confirmSpaceDownRef = true
+      const down = new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true })
+      act(() => { confirmBtn.dispatchEvent(down) })
+      expect(down.defaultPrevented).toBe(false)
+
+      // Release Space while holding Shift -> modifier early-return MUST call preventDefault AND clear confirmSpaceDownRef
+      const modUp = new KeyboardEvent('keyup', {
+        key: ' ', code: 'Space', shiftKey: true, bubbles: true, cancelable: true,
+      })
+      act(() => { confirmBtn.dispatchEvent(modUp) })
+      expect(modUp.defaultPrevented).toBe(true)
+
+      // Subsequent stray unmodified Space keyup (without a new keydown) MUST call preventDefault
+      const strayUp = new KeyboardEvent('keyup', { key: ' ', code: 'Space', bubbles: true, cancelable: true })
+      act(() => { confirmBtn.dispatchEvent(strayUp) })
+      expect(
+        strayUp.defaultPrevented,
+        'Confirm button modifier keyup early-return leaked confirmSpaceDownRef = true',
+      ).toBe(true)
+    },
+  )
 })

@@ -572,15 +572,31 @@ function isSecondaryTouchEvent(
     return false
   }
   if (!hasTouches) {
-    if (hasChanged && primaryPointerId !== null) {
-      return findTouchById(changed, primaryPointerId) === null
-    }
     return false
   }
   if (primaryPointerId !== null && findTouchById(changed, primaryPointerId) !== null) {
     return false
   }
   return true
+}
+
+function hasOtherTouchOnControlOrStart(
+  touches: ArrayLike<TouchLike> | null | undefined,
+  excludeId: number,
+  btn: HTMLButtonElement | null,
+  startPt: PointerPoint | null,
+): boolean {
+  if (!touches || touches.length <= 1) return false
+  const box = readBoxRect(btn)
+  for (let i = 0; i < touches.length; i += 1) {
+    const other = touches[i]
+    if (!other || other.identifier === excludeId) continue
+    const pt = readPoint(other)
+    if (pt === null) return true
+    if (startPt !== null && !pointMoved(startPt, pt)) return true
+    if (isPointInNonEmptyBox(box, pt, 0)) return true
+  }
+  return false
 }
 
 function isPointInBox(box: BoxRect, pt: PointerPoint, fuzz = 0): boolean {
@@ -753,6 +769,8 @@ function ActCeremony({
   const activePointerTypeRef = useRef<HeldPointerType | null>(null)
   const activeTouchIdRef = useRef<number | null>(null)
   const pendingTouchIdRef = useRef<number | null>(null)
+  const pendingTouchAtRef = useRef(0)
+  const pendingTouchPointRef = useRef<PointerPoint | null>(null)
   const holdStartedAtRef = useRef(0)
   const holdDraftKeyRef = useRef<string | null>(null)
   const startRectRef = useRef<BoxRect | null>(null)
@@ -868,6 +886,12 @@ function ActCeremony({
     watchedStartRectRef.current = null
   }, [])
 
+  const clearPendingTouch = useCallback(() => {
+    pendingTouchIdRef.current = null
+    pendingTouchAtRef.current = 0
+    pendingTouchPointRef.current = null
+  }, [])
+
   const stopHold = useCallback(() => {
     if (timerRef.current !== null) clearTimeout(timerRef.current)
     timerRef.current = null
@@ -878,13 +902,13 @@ function ActCeremony({
     activePointerIdRef.current = null
     activePointerTypeRef.current = null
     activeTouchIdRef.current = null
-    pendingTouchIdRef.current = null
+    clearPendingTouch()
     holdStartedAtRef.current = 0
     holdDraftKeyRef.current = null
     startRectRef.current = null
     startPointRef.current = null
     setHolding(false)
-  }, [])
+  }, [clearPendingTouch])
 
   const closeStep = useCallback((dismissed: boolean) => {
     confirmingRef.current = false
@@ -950,7 +974,10 @@ function ActCeremony({
       const pt = readPoint(ev)
       const onControl = btn !== null && (
         isPointerOnButton(btn, ev)
-        || isPointInNonEmptyBox(savedStartRect, pt, btn.disabled ? RETARGET_FUZZ_PX : 0)
+        || (
+          isTargetButtonOrDisabledAncestor(btn, ev.target)
+          && isPointInNonEmptyBox(savedStartRect, pt, btn.disabled ? RETARGET_FUZZ_PX : 0)
+        )
       )
       if (!onControl) {
         clearTransientClickSuppression()
@@ -984,12 +1011,15 @@ function ActCeremony({
         || findTouchById(ev.changedTouches, pointerId)
         || (ev.changedTouches && ev.changedTouches.length > 0 ? ev.changedTouches[0] : null)
       const pt = endedTouch ? readPoint(endedTouch) : null
-      const onControl = btn !== null && (
-        (endedTouch
-          ? isEventInElementBounds(btn, endedTouch, btn.disabled ? RETARGET_FUZZ_PX : 0)
-          : isTargetButtonOrDisabledAncestor(btn, ev.target))
-        || isPointInNonEmptyBox(savedStartRect, pt, btn.disabled ? RETARGET_FUZZ_PX : 0)
-      )
+      const onControl =
+        btn !== null
+        && isTargetButtonOrDisabledAncestor(btn, ev.target)
+        && (
+          (endedTouch
+            ? isEventInElementBounds(btn, endedTouch, btn.disabled ? RETARGET_FUZZ_PX : 0)
+            : true)
+          || isPointInNonEmptyBox(savedStartRect, pt, btn.disabled ? RETARGET_FUZZ_PX : 0)
+        )
       if (!onControl) {
         clearTransientClickSuppression()
         return
@@ -1230,13 +1260,18 @@ function ActCeremony({
       holdSourceRef.current = source
       activePointerIdRef.current = pointerId
       activePointerTypeRef.current = source === 'pointer' ? pointerType : null
+      const now = clockNow()
       if (source === 'pointer' && !isNonTouchPointerType(pointerType)) {
-        activeTouchIdRef.current = pendingTouchIdRef.current
+        const pendingFresh =
+          pendingTouchIdRef.current !== null
+          && now - pendingTouchAtRef.current <= 32
+          && !(pt && pendingTouchPointRef.current && pointMoved(pendingTouchPointRef.current, pt))
+        activeTouchIdRef.current = pendingFresh ? pendingTouchIdRef.current : null
       } else {
         activeTouchIdRef.current = null
       }
-      pendingTouchIdRef.current = null
-      holdStartedAtRef.current = clockNow()
+      clearPendingTouch()
+      holdStartedAtRef.current = now
       const startedDraftKey = draftKeyRef.current
       holdDraftKeyRef.current = startedDraftKey
       startRectRef.current = readBoxRect(controlRef.current)
@@ -1286,7 +1321,7 @@ function ActCeremony({
     },
     [
       kind, closeStep, clearPointerWatchers, clearTransientClickSuppression,
-      attachHoldGuards, stopHold, abortActiveHold,
+      clearPendingTouch, attachHoldGuards, stopHold, abortActiveHold,
       watchPointerRelease, executeAct,
     ],
   )
@@ -1367,11 +1402,42 @@ function ActCeremony({
     return ev.pointerId === activePointerIdRef.current
   }, [])
 
-  // Unmount cleanup
+  // Unmount cleanup & pending-touch lifecycle guards
   useEffect(() => {
     mountedRef.current = true
+    const onWindowBlur = (ev: Event) => {
+      if (ev.target instanceof Node) return
+      clearPendingTouch()
+    }
+    const onPageHide = () => {
+      clearPendingTouch()
+    }
+    const onVisibility = () => {
+      if (isDocumentHidden()) clearPendingTouch()
+    }
+    const onPendingTouchEnd = (ev: TouchEvent) => {
+      if (
+        !holdActiveRef.current
+        && pendingTouchIdRef.current !== null
+        && !isSecondaryTouchEvent(ev, pendingTouchIdRef.current, null)
+      ) {
+        clearPendingTouch()
+      }
+    }
+    window.addEventListener('blur', onWindowBlur)
+    window.addEventListener('pagehide', onPageHide)
+    window.addEventListener('popstate', onPageHide)
+    window.addEventListener('touchend', onPendingTouchEnd, true)
+    window.addEventListener('touchcancel', onPendingTouchEnd, true)
+    document.addEventListener('visibilitychange', onVisibility)
     return () => {
       mountedRef.current = false
+      window.removeEventListener('blur', onWindowBlur)
+      window.removeEventListener('pagehide', onPageHide)
+      window.removeEventListener('popstate', onPageHide)
+      window.removeEventListener('touchend', onPendingTouchEnd, true)
+      window.removeEventListener('touchcancel', onPendingTouchEnd, true)
+      document.removeEventListener('visibilitychange', onVisibility)
       stepPointerDownRef.current = false
       stepPointerIdRef.current = null
       stepPointerSeqRef.current += 1
@@ -1379,7 +1445,7 @@ function ActCeremony({
       clearPointerWatchers()
       clearTransientClickSuppression()
     }
-  }, [stopHold, clearPointerWatchers, clearTransientClickSuppression])
+  }, [clearPendingTouch, stopHold, clearPointerWatchers, clearTransientClickSuppression])
 
   // Confirmstep window guards (popstate, pagehide, hidden tab, window blur,
   // pointer release/cancel, touchcancel, contextmenu, outside pointer/focus,
@@ -1600,32 +1666,32 @@ function ActCeremony({
     if (lastDraftRef.current === draftKey) return
     lastDraftRef.current = draftKey
     returnFocusRef.current = false
-    pendingTouchIdRef.current = null
+    clearPendingTouch()
     if (holdActiveRef.current) abortActiveHold(true)
     if (!inFlightRef.current) {
       if (confirmingRef.current) closeStep(false)
     } else if (confirmingRef.current) {
       staleConfirmRef.current = true
     }
-  }, [draftKey, abortActiveHold, closeStep])
+  }, [draftKey, clearPendingTouch, abortActiveHold, closeStep])
 
   // Disarmed / busy state synchronization
   useLayoutEffect(() => {
     if (busy) {
-      pendingTouchIdRef.current = null
+      clearPendingTouch()
       if (holdActiveRef.current) abortActiveHold(true)
       if (!inFlightRef.current && confirmingRef.current) closeStep(false)
       return
     }
     if (!ready) {
       returnFocusRef.current = false
-      pendingTouchIdRef.current = null
+      clearPendingTouch()
       if (holdActiveRef.current) abortActiveHold(true)
       if (!inFlightRef.current && confirmingRef.current) closeStep(false)
     } else if (staleConfirmRef.current && !inFlightRef.current && confirmingRef.current) {
       closeStep(false)
     }
-  }, [ready, busy, abortActiveHold, closeStep])
+  }, [ready, busy, clearPendingTouch, abortActiveHold, closeStep])
 
   // Focus group container on open (NEVER auto-focus Confirm)
   useEffect(() => {
@@ -1653,9 +1719,21 @@ function ActCeremony({
         // PRESSES: Enter or a short click opens `.confirmstep` without
         // committing until Confirm is pressed.
         onPointerDown={(ev) => {
-          if (isSecondaryPointer(ev)
+          const secondary = isSecondaryPointer(ev)
+          if (secondary
               || (typeof ev.button === 'number' && ev.button !== 0)
               || ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) {
+            if (!holdActiveRef.current && pendingTouchIdRef.current !== null) {
+              const pt = readPoint(ev)
+              if (
+                !secondary
+                || !pt
+                || !pendingTouchPointRef.current
+                || !pointMoved(pendingTouchPointRef.current, pt)
+              ) {
+                clearPendingTouch()
+              }
+            }
             return
           }
           startHold(
@@ -1728,6 +1806,10 @@ function ActCeremony({
               return
             }
             if (clockNow() - holdStartedAtRef.current > 16) return
+            if (ev.targetTouches && ev.targetTouches.length > 1) return
+            if (hasOtherTouchOnControlOrStart(ev.touches, tid, controlRef.current, startPointRef.current)) {
+              return
+            }
             if (
               activePointerIdRef.current !== null
               && findTouchById(ev.touches, activePointerIdRef.current) !== null
@@ -1759,7 +1841,17 @@ function ActCeremony({
                 pendingTouchIdRef.current !== null
                 && (!ev.touches || ev.touches.length === 0 || findTouchById(ev.touches, pendingTouchIdRef.current) !== null)
               if (!pendingStillActive) {
-                pendingTouchIdRef.current = tid
+                const touchPt = touch ? readPoint(touch) : null
+                const multiOnControl =
+                  (ev.targetTouches && ev.targetTouches.length > 1)
+                  || hasOtherTouchOnControlOrStart(ev.touches, tid, controlRef.current, touchPt)
+                if (multiOnControl) {
+                  clearPendingTouch()
+                } else {
+                  pendingTouchIdRef.current = tid
+                  pendingTouchAtRef.current = clockNow()
+                  pendingTouchPointRef.current = touchPt
+                }
               }
             }
           }
@@ -1791,7 +1883,7 @@ function ActCeremony({
               && pendingTouchIdRef.current !== null
               && !isSecondaryTouchEvent(ev, pendingTouchIdRef.current, null)
             ) {
-              pendingTouchIdRef.current = null
+              clearPendingTouch()
             }
             return
           }
@@ -1828,7 +1920,7 @@ function ActCeremony({
               && pendingTouchIdRef.current !== null
               && !isSecondaryTouchEvent(ev, pendingTouchIdRef.current, null)
             ) {
-              pendingTouchIdRef.current = null
+              clearPendingTouch()
             }
             return
           }
@@ -2012,6 +2104,7 @@ function ActCeremony({
             onKeyUp={(ev) => {
               if (!isActKey(ev)) return
               if (ev.repeat || ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) {
+                if (isSpaceKey(ev)) confirmSpaceDownRef.current = false
                 ev.preventDefault()
                 return
               }
