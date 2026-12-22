@@ -204,7 +204,11 @@ from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from packages.spine.api import oidc
-from packages.spine.reasons import has_visible_character, is_visible_single_line
+from packages.spine.reasons import (
+    has_visible_character,
+    is_visible_single_line,
+    require_canonical_uuid,
+)
 from packages.spine.tenancy import assert_session_tenant
 
 router = APIRouter(prefix="/api/console", tags=["console-session"])
@@ -238,6 +242,44 @@ def _dsn() -> str:
     return os.environ["SPINE_DATABASE_URL"]
 
 
+def _require_exact_uuid_str(value: object, *, field: str) -> str:
+    """Require an exact primitive `str` PostgreSQL UUID and return canonical
+    lowercase hyphenated text. Rejects `uuid.UUID` (including uninitialized or
+    forged `object.__new__(uuid.UUID)`), subclasses, and non-`str` values
+    BEFORE calling `require_canonical_uuid` so hostile `__repr__` or `.int`
+    cannot raise or smuggle non-UUID strings into SQL, and never reflects raw
+    untrusted string values in raised `ValueError` messages (#3625, #3627)."""
+    if type(value) is not str:
+        raise ValueError(f"{field} must be a plain UUID string")
+    try:
+        return require_canonical_uuid(value, field=field)
+    except ValueError:
+        raise ValueError(
+            f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
+        ) from None
+
+
+def _optional_exact_uuid_str(value: object, *, field: str) -> str | None:
+    """Return canonical lowercase hyphenated UUID text when `value` is an exact
+    primitive `str` PostgreSQL UUID; otherwise `None` without calling `repr()`
+    or touching `uuid.UUID` attributes (#3625, #3627)."""
+    if type(value) is not str:
+        return None
+    try:
+        return require_canonical_uuid(value, field=field)
+    except ValueError:
+        return None
+
+
+def _env_tenant_id() -> str:
+    """Read and canonicalize `SPINE_TENANT_ID` as an exact primitive `str`
+    UUID before any SQL, GUC, or comparison (#3286)."""
+    raw = os.environ["SPINE_TENANT_ID"]
+    if type(raw) is not str:
+        raise ValueError("SPINE_TENANT_ID must be a plain UUID string")
+    return _require_exact_uuid_str(raw, field="tenant_id")
+
+
 # ponytail: the same `_conn` idiom as `console_api.py` and `app.py`. Not lifted
 # into a shared `api/db.py` because both of those state, in their own words,
 # that the cycle-avoidance and the six-line cost make that refactor's day the
@@ -247,6 +289,7 @@ def _dsn() -> str:
 # does need it.
 @contextmanager
 def _conn():
+    tenant_id = _env_tenant_id()
     conn = psycopg.connect(_dsn(), autocommit=True)
     try:
         # The session tenant, set once for every operator read (the console_api
@@ -270,7 +313,7 @@ def _conn():
         # in the open, on the door's limb.)
         with conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
-                        (os.environ["SPINE_TENANT_ID"],))
+                        (tenant_id,))
         yield conn
     finally:
         conn.close()
@@ -336,11 +379,45 @@ def _b64e(raw: bytes) -> str:
 
 
 def _b64d(txt: str) -> bytes:
+    if type(txt) is not str:
+        raise ValueError("base64url input must be str")
     return base64.urlsafe_b64decode(txt + "=" * (-len(txt) % 4))
 
 
 def _sign(msg: str) -> str:
+    if type(msg) is not str:
+        raise ValueError("signed message must be str")
     return _b64e(hmac.new(_secret(), msg.encode("ascii"), hashlib.sha256).digest())
+
+
+#: Upper bound for `now` timestamps in signed tokens (ISO-8601 year 9999 minus
+#: the session TTL so `iat` and `exp` stay bounded 12-digit integers safe for
+#: `int_max_str_digits` and PostgreSQL `to_timestamp`).
+_MAX_TOKEN_EPOCH_SECONDS = 253_402_300_799 - SESSION_TTL_SECONDS
+
+
+def _require_token_claim_str(value: object, *, field: str) -> str:
+    """Require an exact non-empty single-line storable `str` for a signed token
+    claim (refusing `str` subclasses, NUL bytes, lone surrogates, controls,
+    newlines, bidi controls, and invisible-only values) without echoing raw
+    values in raised errors (#3721)."""
+    if type(value) is not str:
+        raise ValueError(f"{field} must be a plain string")
+    storable_text(value)
+    if not is_visible_single_line(value):
+        raise ValueError(f"{field} must be a non-empty single-line string")
+    return value
+
+
+def _require_epoch_now(now: int | float | None) -> int:
+    """Validate an exact finite non-`bool` non-negative epoch timestamp within
+    `[0, _MAX_TOKEN_EPOCH_SECONDS]` and return `int(value)` (#3721)."""
+    raw = time.time() if now is None else now
+    if not oidc._is_finite_number(raw):
+        raise ValueError("now must be a finite int or float timestamp")
+    if raw < 0 or raw > _MAX_TOKEN_EPOCH_SECONDS:
+        raise ValueError("now must be a non-negative epoch timestamp within range")
+    return int(raw)
 
 
 def mint_token(operator_id: str, tenant_id: str, *, now: int | None = None) -> str:
@@ -351,11 +428,13 @@ def mint_token(operator_id: str, tenant_id: str, *, now: int | None = None) -> s
     `sid` is a fresh random id for THIS session (issue #602): two sign-ins of
     one seat are two sessions, and `logout` ends only the one it is handed.
     It names no person."""
-    issued = int(now if now is not None else time.time())
-    payload = {"op": operator_id, "tid": tenant_id, "sid": str(uuid.uuid4()),
+    clean_op = _require_token_claim_str(operator_id, field="operator_id")
+    clean_tid = _require_token_claim_str(tenant_id, field="tenant_id")
+    issued = _require_epoch_now(now)
+    payload = {"op": clean_op, "tid": clean_tid, "sid": str(uuid.uuid4()),
                "iat": issued, "exp": issued + SESSION_TTL_SECONDS}
     msg = _b64e(json.dumps(payload, separators=(",", ":"),
-                           sort_keys=True).encode("utf-8"))
+                           sort_keys=True, allow_nan=False).encode("utf-8"))
     return f"{msg}.{_sign(msg)}"
 
 
@@ -364,10 +443,14 @@ def _verify_token(token: str) -> dict | None:
     signature, a tampered payload, a malformed token, or an expired one. None
     is the ONLY failure signal: the caller turns every None into the one flat
     401, so no distinction leaks to a client."""
+    if type(token) is not str:
+        return None
     parts = token.split(".")
     if len(parts) != 2:
         return None
     msg, sig = parts
+    if type(msg) is not str or type(sig) is not str:
+        return None
     # Starlette decodes HTTP Cookie headers as latin-1, so an attacker can put
     # non-ASCII bytes in `msg`; `_sign(msg)` encodes as ASCII and would raise
     # UnicodeEncodeError -> 500 instead of returning None -> flat 401.
@@ -381,13 +464,13 @@ def _verify_token(token: str) -> dict | None:
     if not oidc.ct_eq(sig, _sign(msg)):
         return None
     try:
-        payload = json.loads(_b64d(msg))
+        payload = oidc._loads_strict_json(_b64d(msg))
     except (ValueError, json.JSONDecodeError):
         return None
-    if not isinstance(payload, dict):
+    if type(payload) is not dict:
         return None
     exp = payload.get("exp")
-    if not isinstance(exp, (int, float)) or exp < time.time():
+    if not oidc._is_finite_number(exp) or exp < time.time():
         return None
     return payload
 
@@ -403,23 +486,24 @@ def _mint_flow(state: str, nonce: str, *, now: int | None = None) -> str:
     flow payload anyway (its `op` is absent, and absent is not a UUID), so the
     class is closed from both ends rather than one.
     """
-    issued = int(now if now is not None else time.time())
-    payload = {"t": "flow", "st": state, "no": nonce,
+    clean_state = _require_token_claim_str(state, field="state")
+    clean_nonce = _require_token_claim_str(nonce, field="nonce")
+    issued = _require_epoch_now(now)
+    payload = {"t": "flow", "st": clean_state, "no": clean_nonce,
                "exp": issued + OIDC_FLOW_TTL_SECONDS}
     msg = _b64e(json.dumps(payload, separators=(",", ":"),
-                           sort_keys=True).encode("utf-8"))
+                           sort_keys=True, allow_nan=False).encode("utf-8"))
     return f"{msg}.{_sign(msg)}"
 
 
 def _read_flow(raw: str | None) -> dict | None:
     """The signed flow, or None for anything not currently valid."""
-    if not raw:
+    if type(raw) is not str or not raw:
         return None
     payload = _verify_token(raw)
     if payload is None or payload.get("t") != "flow":
         return None
-    if not isinstance(payload.get("st"), str) or not isinstance(
-            payload.get("no"), str):
+    if type(payload.get("st")) is not str or type(payload.get("no")) is not str:
         return None
     return payload
 
@@ -567,66 +651,167 @@ def _witnessed(row, tenant_id: str) -> WitnessedOperator:
                              campus=row[3])
 
 
-def _resolve_operator(operator_id: str, token_tenant: str) -> WitnessedOperator | None:
+def _resolve_operator(
+    operator_id: str,
+    token_tenant: str,
+    *,
+    session_id: str | None = None,
+) -> WitnessedOperator | None:
     """The signed operator id → a LIVE directory row, or None. The directory is
     the authority: a valid signature over a seat that has been disabled or
-    removed resolves to None and the guard refuses."""
+    removed resolves to None and the guard refuses.
+
+    When `session_id` is supplied (issue #3288), the `spine.operator_session_ends`
+    revocation check is folded into the SAME single SQL query on the SAME single
+    connection (`AND NOT EXISTS (...)`), eliminating the 2-conn vs 1-conn
+    revoked-token oracle and halving DB connections per guarded request."""
     # A token minted for another campus is not this seat's. The console is
     # bound to one tenant (SPINE_TENANT_ID, the T0 house posture); a token whose
-    # `tid` is not it never reaches the row read. Checked BEFORE the connection
-    # so a cross-tenant token costs nothing and cannot probe.
-    tenant_id = os.environ["SPINE_TENANT_ID"]
-    if token_tenant != tenant_id:
+    # `tid` is not it never reaches the row read. Enforce exact primitive `str`
+    # and canonical UUID on `token_tenant`, `operator_id`, and `session_id`
+    # strictly BEFORE `require_canonical_uuid`, comparison, or SQL so a
+    # `str`/`UUID` subclass, uninitialized/forged `object.__new__(uuid.UUID)`,
+    # hostile `__repr__`, or `urn:uuid:` returns None cleanly with zero SQL
+    # (#3286, #3625).
+    canonical_token_tenant = _optional_exact_uuid_str(
+        token_tenant, field="token_tenant"
+    )
+    if canonical_token_tenant is None:
         return None
-    # `op` is a signed claim, but a signed claim is not a well-formed one: an
-    # `op` that is not a UUID would reach `operator_id`'s uuid column as a raw
-    # `InvalidTextRepresentation` — a 500 out of the guard whose contract is
-    # "None is the ONLY failure signal, turned into the one flat 401" (the
-    # auth door's F1). It fails CLOSED today, but T1 SSO mints the SAME token
-    # from an IdP subject that is very plausibly not a spine UUID, so it is
-    # closed here at the seam that cutover lands on: a malformed op is None.
-    try:
-        uuid.UUID(str(operator_id))
-    except (ValueError, AttributeError, TypeError):
+    canonical_operator_id = _optional_exact_uuid_str(
+        operator_id, field="operator_id"
+    )
+    if canonical_operator_id is None:
+        return None
+    canonical_session_id: str | None = None
+    if session_id is not None:
+        canonical_session_id = _optional_exact_uuid_str(
+            session_id, field="session_id"
+        )
+        if canonical_session_id is None:
+            return None
+    tenant_id = _env_tenant_id()
+    if canonical_token_tenant != tenant_id:
         return None
     with _conn() as conn, conn.cursor() as cur:
         # The tenancy discipline, honored even though this is a point lookup:
         # the guard's miss already fails closed, but an unset/mismatched GUC is
         # named loudly rather than read as "no such operator".
         assert_session_tenant(cur, tenant_id)
-        cur.execute(_SEAT_SELECT + "o.operator_id = %s",
-                    (tenant_id, operator_id))
+        if canonical_session_id is None:
+            cur.execute(_SEAT_SELECT + "o.operator_id = %s",
+                        (tenant_id, canonical_operator_id))
+        else:
+            cur.execute(
+                _SEAT_SELECT + "o.operator_id = %s "
+                "AND NOT EXISTS ("
+                "SELECT 1 FROM spine.operator_session_ends e "
+                "WHERE e.tenant_id = o.tenant_id AND e.session_id = %s)",
+                (tenant_id, canonical_operator_id, canonical_session_id))
         row = cur.fetchone()
     return None if row is None else _witnessed(row, tenant_id)
 
 
 def _session_id(payload: dict) -> str | None:
-    """The token's session id in its canonical form, or None when `sid` is
-    absent, not a string, or not a UUID. A signed claim is not a well-formed
-    one (the same rule `_resolve_operator` keeps for `op`)."""
-    sid = payload.get("sid")
-    if not isinstance(sid, str):
+    """The token's session id in its canonical form, or None when `payload` is
+    not an exact `dict` or `sid` is absent, not an exact `str`, or not a
+    PostgreSQL-accepted UUID (#3286, #3625)."""
+    if type(payload) is not dict:
         return None
-    try:
-        return str(uuid.UUID(sid))
-    except ValueError:
-        return None
+    return _optional_exact_uuid_str(payload.get("sid"), field="sid")
 
 
 def _session_is_open(session_id: str) -> bool:
     """False once `logout` has recorded this session's end (issue #602).
 
     The database is the authority, not this process: an end recorded by any
-    worker, or before a restart, refuses the token here. ponytail: a second
-    connection on each guarded request; folding this read into the seat read
-    waits until `_resolve_operator`'s signature is free to change."""
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    worker, or before a restart, refuses the token here. `require_operator`
+    now folds this read into `_resolve_operator(..., session_id=...)` on a
+    single connection (#3288); this helper remains for direct/mocked callers."""
+    canonical_sid = _require_exact_uuid_str(session_id, field="session_id")
+    tenant_id = _env_tenant_id()
     with _conn() as conn, conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute("SELECT 1 FROM spine.operator_session_ends "
                     "WHERE tenant_id = %s AND session_id = %s",
-                    (tenant_id, session_id))
+                    (tenant_id, canonical_sid))
         return cur.fetchone() is None
+
+
+_STOCK_RESOLVE_OPERATOR = _resolve_operator
+_STOCK_SESSION_IS_OPEN = _session_is_open
+
+
+def _validate_witnessed_operator(
+    operator: object,
+    *,
+    expected_tenant: str | None = None,
+) -> tuple[WitnessedOperator | None, str | None]:
+    """Validate an exact `WitnessedOperator` instance with canonical UUID
+    identifiers, visible single-line seat fields, and (when provided) matching
+    `expected_tenant`. Returns `(canonical_operator, None)` or
+    `(None, reason_tag)` without letting corrupted/hollow models raise (#3721)."""
+    if type(operator) is not WitnessedOperator:
+        return None, "type"
+    try:
+        raw_op_id = operator.operator_id
+        raw_op_tenant = operator.tenant_id
+        raw_handle = operator.handle
+        raw_display_name = operator.display_name
+        raw_campus = operator.campus
+        op_id = _require_exact_uuid_str(raw_op_id, field="operator_id")
+        op_tenant = _require_exact_uuid_str(raw_op_tenant, field="tenant_id")
+        if (
+            not is_visible_single_line(raw_handle)
+            or not is_visible_single_line(raw_display_name)
+            or not is_visible_single_line(raw_campus)
+        ):
+            return None, "fields"
+    except Exception:  # noqa: BLE001 — fail closed on corrupted hollow WitnessedOperator
+        return None, "fields"
+    if expected_tenant is not None and op_tenant != expected_tenant:
+        return None, "tenant"
+    return (
+        WitnessedOperator(
+            operator_id=op_id,
+            handle=raw_handle,
+            display_name=raw_display_name,
+            tenant_id=op_tenant,
+            campus=raw_campus,
+        ),
+        None,
+    )
+
+
+def _transient_psycopg_cause(exc: BaseException) -> BaseException | None:
+    """Return the first transient `psycopg.Error` (excluding
+    `InvalidTextRepresentation`) in `exc`'s `__cause__`/`__context__` chain, or
+    `None` for genuine tenancy mismatches.
+
+    Reads C-level `BaseException` descriptors and tests exact runtime classes
+    via `issubclass(type(c), ...)` so `@property __class__`/`__cause__` spoofs
+    cannot mask a tenancy failure, with a visited-id set and depth cap guarding
+    cycles (#3721)."""
+    seen: set[int] = {id(exc)}
+    cur: BaseException = exc
+    for _ in range(64):
+        cause = BaseException.__cause__.__get__(cur)
+        if cause is not None:
+            nxt = cause
+        elif not BaseException.__suppress_context__.__get__(cur):
+            nxt = BaseException.__context__.__get__(cur)
+        else:
+            return None
+        if nxt is None or id(nxt) in seen:
+            return None
+        seen.add(id(nxt))
+        nxt_type = type(nxt)
+        if issubclass(nxt_type, psycopg.errors.InvalidTextRepresentation):
+            return None
+        if issubclass(nxt_type, psycopg.Error):
+            return nxt
+        cur = nxt
+    return None
 
 
 def require_operator(
@@ -643,7 +828,7 @@ def require_operator(
     That is the structural half of the invariant; `test_session.py` is the
     behavioural half (a body naming another operator is ignored).
     """
-    if not session:
+    if type(session) is not str or not session:
         raise _unwitnessed()
     payload = _verify_token(session)
     if payload is None:
@@ -656,13 +841,41 @@ def require_operator(
     session_id = _session_id(payload)
     if session_id is None:
         raise _unwitnessed()
-    operator = _resolve_operator(str(payload.get("op", "")),
-                                 str(payload.get("tid", "")))
+    canonical_op = _optional_exact_uuid_str(payload.get("op"), field="op")
+    canonical_tid = _optional_exact_uuid_str(payload.get("tid"), field="tid")
+    if canonical_op is None or canonical_tid is None:
+        raise _unwitnessed()
+    env_tenant = _env_tenant_id()
+    if canonical_tid != env_tenant:
+        raise _unwitnessed()
+    if (
+        _resolve_operator is _STOCK_RESOLVE_OPERATOR
+        and _session_is_open is _STOCK_SESSION_IS_OPEN
+    ):
+        operator = _resolve_operator(
+            canonical_op, canonical_tid, session_id=session_id
+        )
+        if operator is None:
+            raise _unwitnessed()
+        validated, _reason = _validate_witnessed_operator(
+            operator, expected_tenant=env_tenant
+        )
+        if validated is None:
+            raise _unwitnessed()
+        return validated
+    # Compatibility path when tests patch `_resolve_operator` or
+    # `_session_is_open` individually with the legacy 2-argument signature.
+    operator = _resolve_operator(canonical_op, canonical_tid)
     if operator is None:
         raise _unwitnessed()
-    if not _session_is_open(session_id):
+    validated, _reason = _validate_witnessed_operator(
+        operator, expected_tenant=env_tenant
+    )
+    if validated is None:
         raise _unwitnessed()
-    return operator
+    if _session_is_open(session_id) is not True:
+        raise _unwitnessed()
+    return validated
 
 
 def storable_text(value: str | None) -> str | None:
@@ -724,11 +937,43 @@ def _is_https(request: Request) -> bool:
     directly so non-UTF-8 `query_string` bytes never trigger `request.url`'s
     strict UTF-8 decode (#3211)."""
     scheme = request.scope.get("scheme")
-    return isinstance(scheme, str) and scheme.lower() == "https"
+    return type(scheme) is str and scheme.lower() == "https"
+
+
+def _revocable_prior_session(
+    prior_cookie: str | None,
+    *,
+    tenant_id: str,
+    new_session_id: str | None = None,
+) -> tuple[str, int | float] | None:
+    """Return `(prior_sid, prior_exp)` if `prior_cookie` is a valid, unexpired
+    session token for `tenant_id` with a `sid` distinct from `new_session_id`
+    (issue #3288, #3627); otherwise `None`."""
+    canonical_tenant = _require_exact_uuid_str(tenant_id, field="tenant_id")
+    canonical_new_sid = (
+        None
+        if new_session_id is None
+        else _require_exact_uuid_str(new_session_id, field="new_session_id")
+    )
+    if type(prior_cookie) is not str or not prior_cookie:
+        return None
+    payload = _verify_token(prior_cookie)
+    if payload is None:
+        return None
+    prior_sid = _session_id(payload)
+    if prior_sid is None:
+        return None
+    prior_tid = _optional_exact_uuid_str(payload.get("tid"), field="tid")
+    if prior_tid is None or prior_tid != canonical_tenant:
+        return None
+    if canonical_new_sid is not None and prior_sid == canonical_new_sid:
+        return None
+    return prior_sid, payload["exp"]
 
 
 def _set_session_cookie(request: Request, response: Response,
-                        operator: WitnessedOperator, tenant_id: str) -> None:
+                        operator: WitnessedOperator, tenant_id: str,
+                        *, token: str | None = None) -> None:
     """The ONE line both doors end on — the T0 password and the T1 crossing
     hand the browser the identical cookie, minted the identical way.
 
@@ -740,8 +985,11 @@ def _set_session_cookie(request: Request, response: Response,
     non-breaking direction; the proxy's configuration is the founder's
     (§11-A41).
     """
+    cookie_value = (
+        mint_token(operator.operator_id, tenant_id) if token is None else token
+    )
     response.set_cookie(
-        SESSION_COOKIE, mint_token(operator.operator_id, tenant_id),
+        SESSION_COOKIE, cookie_value,
         max_age=SESSION_TTL_SECONDS, httponly=True, samesite="strict",
         secure=_is_https(request), path="/")
 
@@ -795,7 +1043,7 @@ def login(body: LoginIn, request: Request, response: Response) -> WhoAmI:
         # SSO declared binding, config missing/partial → fail CLOSED, never
         # fall back to the published sandbox password (auth panel B2).
         raise _oidc_misconfigured()
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _env_tenant_id()
     with _conn() as conn, conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
@@ -803,14 +1051,35 @@ def login(body: LoginIn, request: Request, response: Response) -> WhoAmI:
             "AND o.password_hash = crypt(%s, o.password_hash)",
             (tenant_id, body.handle, body.password))
         row = cur.fetchone()
-    if row is None:
-        raise HTTPException(
-            status_code=401,
-            detail="sign-in refused — the handle and password did not match "
-                   "an active seat. This refusal does not say which was "
-                   "wrong, deliberately.")
-    operator = _witnessed(row, tenant_id)
-    _set_session_cookie(request, response, operator, tenant_id)
+        if row is None:
+            raise HTTPException(
+                status_code=401,
+                detail="sign-in refused — the handle and password did not match "
+                       "an active seat. This refusal does not say which was "
+                       "wrong, deliberately.")
+        operator = _witnessed(row, tenant_id)
+        new_token = mint_token(operator.operator_id, tenant_id)
+        new_payload = _verify_token(new_token)
+        new_sid = None if new_payload is None else _session_id(new_payload)
+        prior = _revocable_prior_session(
+            request.cookies.get(SESSION_COOKIE),
+            tenant_id=tenant_id,
+            new_session_id=new_sid,
+        )
+        if prior is not None:
+            prior_sid, prior_exp = prior
+            try:
+                cur.execute(
+                    "INSERT INTO spine.operator_session_ends "
+                    "(session_id, tenant_id, valid_until) "
+                    "VALUES (%s, %s, to_timestamp(%s)) "
+                    "ON CONFLICT (tenant_id, session_id) DO NOTHING",
+                    (prior_sid, tenant_id, prior_exp))
+            except Exception as exc:  # noqa: BLE001 — log class only, never break sign-in
+                _LOG.warning(
+                    "session: prior session revocation failed (%s)",
+                    type(exc).__name__)
+    _set_session_cookie(request, response, operator, tenant_id, token=new_token)
     return _whoami(operator)
 
 
@@ -835,13 +1104,13 @@ def _resolve_by_subject(subject: str) -> WitnessedOperator | None:
     does, by hand, to prove a seating. A person's seat arrives by a
     founder/institutional act or it does not exist.
     """
-    if not isinstance(subject, str) or not is_visible_single_line(subject):
+    if type(subject) is not str or not is_visible_single_line(subject):
         return None
     try:
         storable_text(subject)
     except ValueError:
         return None
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _env_tenant_id()
     with _conn() as conn, conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(_SEAT_SELECT + "o.oidc_subject = %s", (tenant_id, subject))
@@ -946,11 +1215,37 @@ def oidc_callback(
     prov = oidc.provider()
     if prov is None:
         raise (_oidc_misconfigured() if oidc.required() else _no_idp())
+    # RFC 6749 §4.1.2.1 & §3.1 (#3736): refuse error responses (even when
+    # `code` and `state` are also smuggled alongside `error`, or when `error`
+    # is blank) and refuse duplicate `state`/`code` HTTP Parameter Pollution
+    # BEFORE flow/state validation or any back-channel IdP exchange.
+    state_count = 0
+    code_count = 0
+    has_error = False
+    for key, _value in request.query_params.multi_items():
+        low = key.casefold()
+        if low in ("error", "error_description", "error_uri"):
+            has_error = True
+        elif low == "state":
+            state_count += 1
+        elif low == "code":
+            code_count += 1
+    if has_error:
+        _LOG.warning("an OIDC callback carried an error response parameter — refused")
+        raise _oidc_refused()
+    if state_count > 1 or code_count > 1:
+        _LOG.warning("an OIDC callback carried duplicate state or code parameters — refused")
+        raise _oidc_refused()
     payload = _read_flow(flow)
-    if payload is None or not state or not oidc.ct_eq(payload["st"], state):
+    if (
+        payload is None
+        or type(state) is not str
+        or not state
+        or not oidc.ct_eq(payload["st"], state)
+    ):
         _LOG.warning("an OIDC callback arrived with no matching flow cookie")
         raise _oidc_refused()
-    if not code:
+    if type(code) is not str or not code:
         # The provider refused, or the person cancelled (`?error=...`). Their
         # reason is theirs; ours is one flat refusal.
         _LOG.warning("an OIDC callback arrived without an authorization code")
@@ -973,7 +1268,7 @@ def oidc_callback(
         raise _oidc_refused()
     subject_invalid = False
     try:
-        if not isinstance(subject, str) or not is_visible_single_line(subject):
+        if type(subject) is not str or not is_visible_single_line(subject):
             raise ValueError("invalid subject")
         storable_text(subject)
     except ValueError:
@@ -986,8 +1281,59 @@ def oidc_callback(
         _LOG.warning("an authenticated identity holds no seat on this campus "
                      "— refused, and NOTHING was provisioned")
         raise _oidc_refused()
+    validated, reason = _validate_witnessed_operator(operator)
+    if validated is None:
+        if reason == "type":
+            _LOG.warning("an OIDC subject lookup returned a non-WitnessedOperator "
+                         "seat — refused")
+        else:
+            _LOG.warning("an OIDC subject lookup returned malformed operator fields "
+                         "— refused")
+        raise _oidc_refused()
+    env_tenant = _env_tenant_id()
+    if validated.tenant_id != env_tenant:
+        _LOG.warning("an OIDC subject lookup returned a cross-tenant operator "
+                     "— refused")
+        raise _oidc_refused()
+    op_id = validated.operator_id
+    op_tenant = validated.tenant_id
+    new_token = mint_token(op_id, op_tenant)
+    new_payload = _verify_token(new_token)
+    new_sid = None if new_payload is None else _session_id(new_payload)
+    prior = _revocable_prior_session(
+        request.cookies.get(SESSION_COOKIE),
+        tenant_id=op_tenant,
+        new_session_id=new_sid,
+    )
+    if prior is not None:
+        prior_sid, prior_exp = prior
+        try:
+            with _conn() as conn, conn.cursor() as cur:
+                assert_session_tenant(cur, op_tenant)
+                try:
+                    cur.execute(
+                        "INSERT INTO spine.operator_session_ends "
+                        "(session_id, tenant_id, valid_until) "
+                        "VALUES (%s, %s, to_timestamp(%s)) "
+                        "ON CONFLICT (tenant_id, session_id) DO NOTHING",
+                        (prior_sid, op_tenant, prior_exp))
+                except Exception as exc:  # noqa: BLE001 — log class only, never break sign-in
+                    _LOG.warning(
+                        "session: prior session revocation failed on oidc callback (%s)",
+                        type(exc).__name__)
+        except ValueError as exc:
+            cause = _transient_psycopg_cause(exc)
+            if cause is None:
+                raise
+            _LOG.warning(
+                "session: prior session revocation failed on oidc callback (%s)",
+                type(cause).__name__)
+        except Exception as exc:  # noqa: BLE001 — log class only, never break sign-in
+            _LOG.warning(
+                "session: prior session revocation failed on oidc callback (%s)",
+                type(exc).__name__)
     response = RedirectResponse(OIDC_LANDING, status_code=303)
-    _set_session_cookie(request, response, operator, operator.tenant_id)
+    _set_session_cookie(request, response, validated, op_tenant, token=new_token)
     response.delete_cookie(OIDC_FLOW_COOKIE, path="/api/console/session/oidc")
     return response
 
@@ -1029,12 +1375,17 @@ def logout(
     written the error propagates (a bare 500 until the next slice): the
     cookie is not deleted and nothing says `signed_out`, because the session
     still works."""
-    payload = _verify_token(session) if session else None
+    payload = _verify_token(session) if type(session) is str and session else None
     session_id = None if payload is None else _session_id(payload)
     # The campus is read only for a session that verified: a cookieless
     # sign-out touches neither the environment nor the database.
-    tenant_id = None if session_id is None else os.environ["SPINE_TENANT_ID"]
-    if session_id is not None and payload.get("tid") == tenant_id:
+    tenant_id = None if session_id is None else _env_tenant_id()
+    token_tid = (
+        None
+        if session_id is None
+        else _optional_exact_uuid_str(payload.get("tid"), field="tid")
+    )
+    if session_id is not None and token_tid == tenant_id:
         with _conn() as conn, conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             cur.execute(

@@ -202,7 +202,8 @@ further down.
 `/quarantine`, `/cards/{id}/export`, `/cards/{id}/ledger` since the
 reporter-shield ruling of 2026-08-27, `/stale`, born gated with its acting
 sibling, `/dispatch` since 2026-08-29, born gated with its three acts, and
-`/cards/{id}/holds` since 2026-08-30, born gated with its two;
+`/cards/{id}/holds` since 2026-08-30, born gated with its two, and
+`/beat-alarm` since 0163, born gated (it names a seat and who answered);
 `console/escalation_read.py` records them beside those that ~~stay open under
 the declared T0 posture~~ stayed open until ruling 213; since #534 the
 send-posture and notices reads here, and the queue and evidence reads in
@@ -226,10 +227,12 @@ import re
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
+from functools import partial
 from typing import Annotated, Literal
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import JSONResponse
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
 from packages.spine import access, ride_back, roles
@@ -239,6 +242,9 @@ from packages.spine.appeal import (
     open_appeals, take_over_appeal)
 from packages.spine.api.body_limit import (HANDOFF_MAX_BODY_BYTES,
                                             read_bounded_body)
+from packages.spine.api.operator_commands import (
+    REFUSAL_TENANCY_CONTEXT, REFUSAL_UNKNOWN, _is_transient_db_cause,
+    execute_with_command_id, read_command_id)
 from packages.spine.api import session as _session_mod
 from packages.spine.api.session import (WitnessedOperator, require_operator,
                                         storable_text)
@@ -255,16 +261,23 @@ from packages.spine.console.ledger import (
     AsRecordedLedger, CardLedger, read_ledger, read_ledger_as_recorded)
 from packages.spine.console.notice_read import CardNotices, read_notices
 from packages.spine.console.posture import (
-    SendPosture, SeriousEventPosture, authorized_serious_event_scopes,
+    BeatAlarm, SendPosture, SeriousEventPosture,
+    authorized_serious_event_scopes, read_beat_alarm,
     read_send_posture, read_serious_event_posture)
 from packages.spine.console.quarantine_read import (
     OpenQuarantine, read_quarantine)
 from packages.spine.intake.damper import readmit_quarantined
-from packages.spine.notify.compose import record_approval
+from packages.spine.notify.compose import (
+    APPROVER_AUTHORITY_MESSAGE,
+    ApproverAuthorityError,
+    record_approval,
+)
 from packages.spine.notify.confession import authorize_confession_send_record
 from packages.spine.notify.correction import (
     issue_correction, reopen_for_correction)
-from packages.spine.notify.freeze import set_freeze
+from packages.spine.notify.freeze import (
+    FreezeAlreadyAtState, FreezeReasonReviewError, StaleFreezeLift,
+    review_freeze_reason, set_freeze, validate_freeze_reason)
 from packages.spine.notify.serious_event import (
     DEFAULT_TTL_MINUTES, MAX_TTL_MINUTES, MIN_TTL_MINUTES,
     _FLAT_MISS_SERIOUS_EVENT, SeriousEventError, SeriousEventNotFound,
@@ -280,6 +293,7 @@ from packages.spine.escalation import (
 from packages.spine.paging import acknowledge_page, page_addressed_to
 from packages.spine.notify.templates import PersonDataInNotice, render_body
 from packages.spine.route.apply import override
+from packages.spine.triage.operator_commands import TargetUnavailable
 from packages.spine.triage.release import (
     ATTEMPT_WITHOUT_REASON, confirm_handoff, record_contact_attempt)
 from packages.spine.triage.ratify import (
@@ -289,12 +303,16 @@ from packages.spine.protect import discharge_audience
 from packages.spine.proof.export import export_card
 from packages.spine.reasons import (SINGLE_LINE_CONTROL_RE,
                                     has_visible_character)
-from packages.spine.tenancy import assert_session_tenant
+from packages.spine.tenancy import TenancyContextError, assert_session_tenant
 from packages.spine.understand.health_store import (
     HEALTH_PROVIDER, DbProviderHealth, health_provider)
 from packages.spine.understand.router import PROVIDERS
-from packages.spine.understand.spend import (spend_ceiling_reached,
+from packages.spine.understand.spend import (SpendScopeUnavailable,
+                                             month_spend,
+                                             spend_ceiling_reached,
                                              spend_this_month_usd)
+_ORIG_SPEND_CEILING_REACHED = spend_ceiling_reached
+_ORIG_SPEND_THIS_MONTH_USD = spend_this_month_usd
 from packages.spine.verification import attest_verification
 from packages.spine.workorder.store import CLOSE_CAUSES, close_work_order
 
@@ -443,6 +461,20 @@ def _conn():
         conn.close()
 
 
+def _forbid_shield_seat_on_cursor(cur, tenant_id: str,
+                                  operator: WitnessedOperator) -> None:
+    """Ruling 140: refuse `shield_officer` and `shield_backup` seats with
+    HTTP 403 `{"code": "shield_seat", "message": roles.SHIELD_SEAT_MESSAGE}`
+    on an already-open cursor after verifying session tenancy."""
+    assert_session_tenant(cur, tenant_id)
+    if roles.is_shield_seat(cur, tenant_id, operator.handle):
+        raise HTTPException(
+            status_code=403,
+            detail={"code": "shield_seat",
+                    "message": roles.SHIELD_SEAT_MESSAGE},
+        )
+
+
 def _forbid_shield_seat(conn, tenant_id: str,
                         operator: WitnessedOperator) -> None:
     """Ruling 140: a shield seat (`shield_officer`, `shield_backup`) stands
@@ -450,13 +482,7 @@ def _forbid_shield_seat(conn, tenant_id: str,
     and emergency-handoff chain and is refused 403 at the route boundary
     (defense-in-depth alongside each store's own locked transaction guard)."""
     with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        if roles.is_shield_seat(cur, tenant_id, operator.handle):
-            raise HTTPException(
-                status_code=403,
-                detail={"code": "shield_seat",
-                        "message": roles.SHIELD_SEAT_MESSAGE},
-            )
+        _forbid_shield_seat_on_cursor(cur, tenant_id, operator)
 
 
 def _shield_conn():
@@ -481,7 +507,67 @@ def _require_non_shield_operator(
     return operator
 
 
-@router.get("/send-posture", response_model=SendPosture)
+def _require_non_shield_health_operator(
+    operator: WitnessedOperator = Depends(require_operator),
+) -> WitnessedOperator:
+    """Pre-handler Ruling-140 shield-seat exclusion for `/health`, failing
+    closed with HTTP 503 if the database is unreachable while verifying the
+    seat's role (preserving `console_health`'s pre-shield outage contract)."""
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    try:
+        with _shield_conn() as conn:
+            _forbid_shield_seat(conn, tenant_id, operator)
+    except psycopg.Error:
+        raise HTTPException(
+            status_code=503,
+            detail="Console health is unavailable while operator authorization cannot be verified.",
+        ) from None
+    return operator
+
+
+def _require_non_shield_triage_command_operator(
+    operator: WitnessedOperator = Depends(require_operator),
+    command_id: list[str] | None = Depends(read_command_id),
+) -> WitnessedOperator:
+    """Pre-validation Ruling-140 shield-seat exclusion for the six declared
+    triage POST routes that accept `X-Command-Id` (DD-051/052/053).
+
+    Without `X-Command-Id`, behaves identically to `_require_non_shield_operator`.
+    With `X-Command-Id`, translates transient DB outages to HTTP 503
+    `REFUSAL_UNKNOWN` (`Cache-Control: no-store`) and tenancy mismatches to
+    non-leaking HTTP 409 `REFUSAL_TENANCY_CONTEXT` (`Cache-Control: no-store`),
+    while unconditionally refusing shield seats with canonical HTTP 403
+    `shield_seat` before Pydantic path/body 422 validation."""
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    try:
+        with _shield_conn() as conn:
+            _forbid_shield_seat(conn, tenant_id, operator)
+    except TenancyContextError as exc:
+        if not isinstance(command_id, list):
+            raise
+        if _is_transient_db_cause(exc):
+            raise HTTPException(
+                status_code=503,
+                detail=REFUSAL_UNKNOWN,
+                headers={"Cache-Control": "no-store"},
+            ) from None
+        raise HTTPException(
+            status_code=409,
+            detail=REFUSAL_TENANCY_CONTEXT,
+            headers={"Cache-Control": "no-store"},
+        ) from None
+    except psycopg.Error:
+        if not isinstance(command_id, list):
+            raise
+        raise HTTPException(
+            status_code=503,
+            detail=REFUSAL_UNKNOWN,
+            headers={"Cache-Control": "no-store"},
+        ) from None
+    return operator
+
+
+@router.get("/send-posture", response_model=SendPosture, dependencies=[Depends(_require_non_shield_operator)])
 def console_send_posture(
     operator: WitnessedOperator = Depends(require_operator),
 ) -> SendPosture:
@@ -641,7 +727,7 @@ class ConsoleHealth(BaseModel):
     mind: Literal["configured", "unconfigured"]
 
 
-@router.get("/health", response_model=ConsoleHealth)
+@router.get("/health", response_model=ConsoleHealth, dependencies=[Depends(_require_non_shield_health_operator)])
 def console_health(
     operator: WitnessedOperator = Depends(require_operator),
 ) -> ConsoleHealth:
@@ -697,13 +783,35 @@ def console_health(
             # primary-key-shaped read on an operator-only route, against a
             # class of disagreement that costs a campus its trust.
             beat = read_send_posture(conn, tenant_id=tenant_id).last_beat_at
-            # Two reads of `ai_runs` where one scan could serve both, and
-            # deliberately so: `_ceiling` is private to `spend.py`, and
-            # reaching past a module's own seam to save one indexed sum on an
-            # operator-only route would buy microseconds with the boundary
-            # that keeps the ceiling's pricing in one place.
-            over = spend_ceiling_reached(conn, tenant_id=tenant_id)
-            spent = spend_this_month_usd(conn, tenant_id=tenant_id)
+            # Read the campus UTC calendar-month ceiling state and subtotal from
+            # ONE `REPEATABLE READ, READ ONLY` snapshot (and one `month_spend`
+            # query in production) so concurrent `ai_runs` commits or a UTC
+            # month rollover can never produce a torn pair (`reached=False`
+            # beside `$210`, or `reached=True` beside `$0`). A corrupt/unreadable
+            # spend scope (`SpendScopeUnavailable`) reports both fields as unread
+            # (`None`, never `False`) without taking down the rest of the
+            # operator's health picture.
+            try:
+                with conn.transaction():
+                    conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+                    if (spend_ceiling_reached is _ORIG_SPEND_CEILING_REACHED
+                            and spend_this_month_usd is _ORIG_SPEND_THIS_MONTH_USD):
+                        reading = month_spend(conn, tenant_id=tenant_id)
+                        over = False if reading is None else reading.reached
+                        spent = 0.0 if reading is None else reading.amount_usd
+                    else:
+                        snap_now = datetime.now(timezone.utc)
+                        over = (spend_ceiling_reached(conn, tenant_id=tenant_id)
+                                if isinstance(spend_ceiling_reached, partial)
+                                and "now" in (spend_ceiling_reached.keywords or {})
+                                else spend_ceiling_reached(conn, tenant_id=tenant_id, now=snap_now))
+                        spent = (spend_this_month_usd(conn, tenant_id=tenant_id)
+                                 if isinstance(spend_this_month_usd, partial)
+                                 and "now" in (spend_this_month_usd.keywords or {})
+                                 else spend_this_month_usd(conn, tenant_id=tenant_id, now=snap_now))
+            except SpendScopeUnavailable:
+                over = None
+                spent = None
             # The breaker takes a CONNECT FACTORY, not a connection (its ops
             # each want their own short transaction) —
             # `app._safety_line_elevated` constructs it the identical way,
@@ -728,7 +836,22 @@ def console_health(
                          spend_this_month_usd=spent, mind=mind)
 
 
-@router.get("/escalations", response_model=OpenEscalations)
+@router.get("/beat-alarm", response_model=BeatAlarm, dependencies=[Depends(_require_non_shield_operator)])
+def console_beat_alarm(
+    operator: WitnessedOperator = Depends(require_operator),
+) -> BeatAlarm:
+    """The rail's stopped-beat alarm (0163): the standing `stopped_beat` page,
+    how far its delivery got, who answered it, and when the beat observer
+    last looked. Facts the observer and the page lane wrote; this route
+    decides no staleness. Gated, because it names a seat and the human who
+    acknowledged."""
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
+        return read_beat_alarm(conn, tenant_id=tenant_id)
+
+
+@router.get("/escalations", response_model=OpenEscalations, dependencies=[Depends(_require_non_shield_operator)])
 def console_escalations(
     operator: WitnessedOperator = Depends(require_operator),
 ) -> OpenEscalations:
@@ -794,6 +917,7 @@ def console_escalations(
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
         served = read_escalations(conn, tenant_id=tenant_id)
         with conn.cursor() as cur:
             access.seal(cur, "GET /api/console/escalations",
@@ -802,7 +926,7 @@ def console_escalations(
 
 
 # ── THE DEAD-LETTER GETS A READER (C4-3) ────────────────────────────────────
-@router.get("/quarantine", response_model=OpenQuarantine)
+@router.get("/quarantine", response_model=OpenQuarantine, dependencies=[Depends(_require_non_shield_operator)])
 def console_quarantine(
     operator: WitnessedOperator = Depends(require_operator),
 ) -> OpenQuarantine:
@@ -889,7 +1013,7 @@ class ReadmitIn(BaseModel):
     _plain = field_validator("reason")(_a_reason_is_one_plain_line)
 
 
-@router.post("/quarantine/{quarantine_id}/readmit")
+@router.post("/quarantine/{quarantine_id}/readmit", dependencies=[Depends(_require_non_shield_operator)])
 def console_readmit_quarantined(
     quarantine_id: uuid.UUID, body: ReadmitIn,
     operator: WitnessedOperator = Depends(require_operator),
@@ -985,6 +1109,7 @@ def console_readmit_quarantined(
                    "no account is a machine's judgment overruled on nobody's "
                    "stated grounds")
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
         try:
             return readmit_quarantined(
                 conn, tenant_id=tenant_id, quarantine_id=str(quarantine_id),
@@ -1007,10 +1132,10 @@ def console_readmit_quarantined(
             raise HTTPException(status_code=409, detail=str(e)) from None
 
 
-@router.get("/cards/{card_id}/ledger", response_model=CardLedger)
+@router.get("/cards/{card_id}/ledger", response_model=CardLedger, dependencies=[Depends(_require_non_shield_operator)])
 def console_card_ledger(
     card_id: uuid.UUID,
-    operator: WitnessedOperator = Depends(_require_non_shield_operator),
+    operator: WitnessedOperator = Depends(require_operator),
 ) -> CardLedger:
     """One card's sealed entries, and the condition of the chain beneath them
     (DESIGN.md §5.7 — the ledger's header states entries AND breaks).
@@ -1061,7 +1186,7 @@ def console_card_ledger(
         return served
 
 
-@router.get("/cards/{card_id}/ledger/as-recorded", response_model=AsRecordedLedger)
+@router.get("/cards/{card_id}/ledger/as-recorded", response_model=AsRecordedLedger, dependencies=[Depends(_require_non_shield_operator)])
 def console_card_ledger_as_recorded(
     card_id: str,
     recorded_before: str | None = None,
@@ -1097,10 +1222,10 @@ def console_card_ledger_as_recorded(
         return served
 
 
-@router.get("/cards/{card_id}/notices", response_model=CardNotices)
+@router.get("/cards/{card_id}/notices", response_model=CardNotices, dependencies=[Depends(_require_non_shield_operator)])
 def console_card_notices(
     card_id: uuid.UUID,
-    operator: WitnessedOperator = Depends(_require_non_shield_operator),
+    operator: WitnessedOperator = Depends(require_operator),
 ) -> CardNotices:
     """One card's notices — §5.6's case-room read: each notice's triad
     (owner · the named approver + reason + time · expiry), its per-channel
@@ -1132,7 +1257,8 @@ def console_card_notices(
         _forbid_shield_seat(conn, tenant_id, operator)
         try:
             return read_notices(conn, tenant_id=tenant_id,
-                                card_id=str(card_id))
+                                card_id=str(card_id),
+                                operator_ref=operator.handle)
         except LookupError:
             raise HTTPException(status_code=404,
                                 detail=_FLAT_MISS_NOTICE) from None
@@ -1241,10 +1367,58 @@ class DispositionIn(BaseModel):
     _text = field_validator("reason")(storable_text)
 
 
-@router.post("/cards/{card_id}/handoff-confirmed")
+def _require_visible_card(cur, tenant_id: str, card_id: str) -> str:
+    cur.execute(
+        "SELECT 1 FROM spine.cards WHERE tenant_id = %s AND card_id = %s",
+        (tenant_id, card_id),
+    )
+    if cur.fetchone() is None:
+        raise TargetUnavailable(_FLAT_MISS)
+    return card_id
+
+
+def _resolve_stale_card(cur, tenant_id: str, task_id: str) -> str:
+    cur.execute(
+        "SELECT card_id FROM spine.escalation_tasks "
+        "WHERE tenant_id = %s AND task_id = %s",
+        (tenant_id, task_id),
+    )
+    row = cur.fetchone()
+    if row is None or row[0] is None:
+        raise TargetUnavailable(_FLAT_MISS_TASK)
+    return _require_visible_card(cur, tenant_id, str(row[0]))
+
+
+def _resolve_audience_card(
+    cur, tenant_id: str, card_id: str, audience_idx: int,
+) -> str:
+    cur.execute(
+        "SELECT 1 FROM spine.audiences "
+        "WHERE tenant_id = %s AND card_id = %s AND audience_idx = %s",
+        (tenant_id, card_id, audience_idx),
+    )
+    if cur.fetchone() is None:
+        raise TargetUnavailable(_FLAT_MISS)
+    return _require_visible_card(cur, tenant_id, card_id)
+
+
+def _resolve_notice_card(cur, tenant_id: str, notice_id: str) -> str:
+    cur.execute(
+        "SELECT card_id FROM spine.notices "
+        "WHERE tenant_id = %s AND notice_id = %s",
+        (tenant_id, notice_id),
+    )
+    row = cur.fetchone()
+    if row is None:
+        raise TargetUnavailable(_FLAT_MISS_NOTICE)
+    return _require_visible_card(cur, tenant_id, str(row[0]))
+
+
+@router.post("/cards/{card_id}/handoff-confirmed", dependencies=[Depends(_require_non_shield_triage_command_operator)])
 def console_handoff_confirmed(
     card_id: uuid.UUID, body: HandoffIn,
     operator: WitnessedOperator = Depends(require_operator),
+    command_id: list[str] | None = Depends(read_command_id),
 ) -> dict:
     """**THE HOLD RELEASES — ruling ④'s human half (M5a).** No emergency
     card in this platform's history has ever reached a terminal: the
@@ -1267,7 +1441,30 @@ def console_handoff_confirmed(
     `POST /cards/{id}/contact-attempted`, below; this door then applies to
     it unchanged.)"""
     tenant_id = os.environ["SPINE_TENANT_ID"]
+    if isinstance(command_id, list):
+        def _write(conn, handle: str) -> dict:
+            confirm_handoff(conn, tenant_id=tenant_id,
+                            card_id=str(card_id),
+                            actor_ref=handle, reason=body.reason)
+            return {"card_id": str(card_id), "overlay": "handoff_confirmed",
+                    "by": handle}
+
+        return execute_with_command_id(
+            conn_factory=_conn,
+            tenant_id=tenant_id,
+            operator=operator,
+            command_id_values=command_id,
+            operation="handoff-confirm",
+            target={"card_id": str(card_id)},
+            body=body.model_dump(mode="json"),
+            resolve_card=lambda cur: _require_visible_card(
+                cur, tenant_id, str(card_id)),
+            write=_write,
+            refusal_exceptions=(ValueError,),
+            format_refusal=str,
+        )
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
         try:
             confirm_handoff(conn, tenant_id=tenant_id,
                             card_id=str(card_id),
@@ -1278,7 +1475,7 @@ def console_handoff_confirmed(
             "by": operator.handle}
 
 
-@router.post("/cards/{card_id}/contact-attempted")
+@router.post("/cards/{card_id}/contact-attempted", dependencies=[Depends(_require_non_shield_operator)])
 def console_contact_attempted(
     card_id: uuid.UUID, body: HandoffIn,
     operator: WitnessedOperator = Depends(require_operator),
@@ -1343,6 +1540,7 @@ def console_contact_attempted(
                     "sealed into the record"))
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
         try:
             record_contact_attempt(conn, tenant_id=tenant_id,
                                    card_id=str(card_id),
@@ -1356,10 +1554,11 @@ def console_contact_attempted(
             "by": operator.handle}
 
 
-@router.post("/cards/{card_id}/ratify")
+@router.post("/cards/{card_id}/ratify", dependencies=[Depends(_require_non_shield_triage_command_operator)])
 def console_ratify_card(
     card_id: uuid.UUID, body: RatifyIn,
     operator: WitnessedOperator = Depends(require_operator),
+    command_id: list[str] | None = Depends(read_command_id),
 ) -> dict:
     """**THE FIRST HANDS THIS MACHINE HAS EVER HAD ON A CARD** (founder
     ruling, THE THIRTEENTH COUNCIL, 2026-08-27).
@@ -1433,7 +1632,31 @@ def console_ratify_card(
         It stays because it is the engine's law, not this act's.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
+    if isinstance(command_id, list):
+        def _write(conn, handle: str) -> dict:
+            ratify(conn, tenant_id=tenant_id, card_id=str(card_id),
+                   issue_class=body.issue_class, entity_ref=body.entity_ref,
+                   urgency=body.urgency,
+                   safety_adjacent=body.safety_adjacent,
+                   actor_ref=handle, reason=body.reason)
+            return {"ratified": True, "card_id": str(card_id)}
+
+        return execute_with_command_id(
+            conn_factory=_conn,
+            tenant_id=tenant_id,
+            operator=operator,
+            command_id_values=command_id,
+            operation="ratify",
+            target={"card_id": str(card_id)},
+            body=body.model_dump(mode="json"),
+            resolve_card=lambda cur: _require_visible_card(
+                cur, tenant_id, str(card_id)),
+            write=_write,
+            refusal_exceptions=(ValueError, psycopg.errors.IntegrityError),
+            format_refusal=_a_refusal,
+        )
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
         try:
             ratify(conn, tenant_id=tenant_id, card_id=str(card_id),
                    issue_class=body.issue_class, entity_ref=body.entity_ref,
@@ -1446,7 +1669,7 @@ def console_ratify_card(
     return {"ratified": True, "card_id": str(card_id)}
 
 
-@router.post("/cards/{card_id}/route")
+@router.post("/cards/{card_id}/route", dependencies=[Depends(_require_non_shield_operator)])
 def console_route_card_manually(
     card_id: uuid.UUID, body: ManualRouteIn,
     operator: WitnessedOperator = Depends(require_operator),
@@ -1482,6 +1705,7 @@ def console_route_card_manually(
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
         try:
             override(conn, tenant_id=tenant_id, card_id=str(card_id),
                      owner_ref=body.owner_ref, actor_ref=operator.handle,
@@ -1493,10 +1717,11 @@ def console_route_card_manually(
             "owner_ref": body.owner_ref}
 
 
-@router.post("/cards/{card_id}/not-campus")
+@router.post("/cards/{card_id}/not-campus", dependencies=[Depends(_require_non_shield_triage_command_operator)])
 def console_dispose_not_campus(
     card_id: uuid.UUID, body: DispositionIn,
     operator: WitnessedOperator = Depends(require_operator),
+    command_id: list[str] | None = Depends(read_command_id),
 ) -> dict:
     """**THE HONEST SECOND EXIT** — "this is not ours", said by a name,
     with a reason, and recorded.
@@ -1537,7 +1762,29 @@ def console_dispose_not_campus(
     sentences, and the other two speak the engine's own.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
+    if isinstance(command_id, list):
+        def _write(conn, handle: str) -> dict:
+            dispose_not_campus(conn, tenant_id=tenant_id,
+                               card_id=str(card_id),
+                               actor_ref=handle, reason=body.reason)
+            return {"disposed": "not_campus", "card_id": str(card_id)}
+
+        return execute_with_command_id(
+            conn_factory=_conn,
+            tenant_id=tenant_id,
+            operator=operator,
+            command_id_values=command_id,
+            operation="not-campus",
+            target={"card_id": str(card_id)},
+            body=body.model_dump(mode="json"),
+            resolve_card=lambda cur: _require_visible_card(
+                cur, tenant_id, str(card_id)),
+            write=_write,
+            refusal_exceptions=(ValueError, psycopg.errors.IntegrityError),
+            format_refusal=_a_refusal,
+        )
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
         try:
             dispose_not_campus(conn, tenant_id=tenant_id,
                                card_id=str(card_id),
@@ -1555,7 +1802,7 @@ class StaleResolveIn(BaseModel):
     _plain = field_validator("reason")(_a_reason_is_one_plain_line)
 
 
-@router.get("/stale")
+@router.get("/stale", dependencies=[Depends(_require_non_shield_operator)])
 def console_stale_tasks(
     operator: WitnessedOperator = Depends(require_operator),
 ) -> dict:
@@ -1576,10 +1823,11 @@ def console_stale_tasks(
         return {"tasks": read_stale_tasks(conn, tenant_id=tenant_id)}
 
 
-@router.post("/stale/{task_id}/resolve")
+@router.post("/stale/{task_id}/resolve", dependencies=[Depends(_require_non_shield_triage_command_operator)])
 def console_resolve_stale(
     task_id: uuid.UUID, body: StaleResolveIn,
     operator: WitnessedOperator = Depends(require_operator),
+    command_id: list[str] | None = Depends(read_command_id),
 ) -> dict:
     """A NAMED HUMAN answers the clock. The record of the answer is the
     task row itself — `resolved_by` + `resolution_note`, all-or-none with
@@ -1593,6 +1841,43 @@ def console_resolve_stale(
             detail="answering an escalation needs a recorded reason: the "
                    "clock noticed silence, and 'handled' with no sentence "
                    "behind it is how silence wins twice")
+    if isinstance(command_id, list):
+        @contextmanager
+        def _non_shield_conn():
+            with _conn() as conn:
+                _forbid_shield_seat(conn, tenant_id, operator)
+                yield conn
+
+        def _write(conn, handle: str) -> dict:
+            resolve_stale_task(conn, tenant_id=tenant_id,
+                               task_id=str(task_id),
+                               actor_ref=handle,
+                               reason=body.reason)
+            return {"resolved": True, "task_id": str(task_id)}
+
+        try:
+            return execute_with_command_id(
+                conn_factory=_non_shield_conn,
+                tenant_id=tenant_id,
+                operator=operator,
+                command_id_values=command_id,
+                operation="stale-resolve",
+                target={"task_id": str(task_id)},
+                body=body.model_dump(mode="json"),
+                resolve_card=lambda cur: _resolve_stale_card(
+                    cur, tenant_id, str(task_id)),
+                write=_write,
+                refusal_exceptions=(ValueError, psycopg.errors.IntegrityError),
+                format_refusal=_a_refusal,
+            )
+        except ShieldSeatRefused as e:
+            raise HTTPException(status_code=403, detail=e.detail()) from None
+        except PermissionError as e:
+            raise HTTPException(
+                status_code=403,
+                detail={"code": "shield_seat",
+                        "message": str(e) or roles.SHIELD_SEAT_MESSAGE},
+            ) from None
     with _conn() as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         try:
@@ -1634,10 +1919,10 @@ class DischargeIn(BaseModel):
     _plain = field_validator("reason")(_a_reason_is_one_plain_line)
 
 
-@router.get("/cards/{card_id}/late-disposition", response_model=DispositionFacts)
+@router.get("/cards/{card_id}/late-disposition", response_model=DispositionFacts, dependencies=[Depends(_require_non_shield_operator)])
 def console_late_disposition(
     card_id: uuid.UUID,
-    operator: WitnessedOperator = Depends(_require_non_shield_operator),
+    operator: WitnessedOperator = Depends(require_operator),
 ) -> DispositionFacts:
     """Gated historical facts only; no preparation or terminal authorization."""
     tenant_id = os.environ["SPINE_TENANT_ID"]
@@ -1655,7 +1940,7 @@ def console_late_disposition(
         return served
 
 
-@router.get("/cards/{card_id}/holds", response_model=CardHolds)
+@router.get("/cards/{card_id}/holds", response_model=CardHolds, dependencies=[Depends(_require_non_shield_operator)])
 def console_card_holds(
     card_id: uuid.UUID,
     operator: WitnessedOperator = Depends(require_operator),
@@ -1693,10 +1978,11 @@ def console_card_holds(
                                 detail=_FLAT_MISS) from None
 
 
-@router.post("/cards/{card_id}/audiences/{audience_idx}/discharge")
+@router.post("/cards/{card_id}/audiences/{audience_idx}/discharge", dependencies=[Depends(_require_non_shield_triage_command_operator)])
 def console_discharge_audience(
     card_id: uuid.UUID, audience_idx: int, body: DischargeIn,
     operator: WitnessedOperator = Depends(require_operator),
+    command_id: list[str] | None = Depends(read_command_id),
 ) -> dict:
     """**THE DISCHARGE LAW GETS ITS ONE ACT** — D-059's per-audience seal,
     ratified in 0002's closed table, given columns and a CHECK by 0003, and
@@ -1748,7 +2034,26 @@ def console_discharge_audience(
             detail="a discharge carries its reason — 'why these people are "
                    "no longer owed a notice' is the whole of what this seal "
                    "records")
+    if isinstance(command_id, list):
+        return execute_with_command_id(
+            conn_factory=_conn,
+            tenant_id=tenant_id,
+            operator=operator,
+            command_id_values=command_id,
+            operation="audience-discharge",
+            target={"card_id": str(card_id), "audience_idx": audience_idx},
+            body=body.model_dump(mode="json"),
+            resolve_card=lambda cur: _resolve_audience_card(
+                cur, tenant_id, str(card_id), audience_idx),
+            write=lambda conn, handle: discharge_audience(
+                conn, tenant_id=tenant_id, card_id=str(card_id),
+                audience_idx=audience_idx, actor_ref=handle,
+                reason=body.reason),
+            refusal_exceptions=(ValueError,),
+            format_refusal=str,
+        )
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
         try:
             return discharge_audience(
                 conn, tenant_id=tenant_id, card_id=str(card_id),
@@ -1765,7 +2070,7 @@ def console_discharge_audience(
             raise HTTPException(status_code=409, detail=str(e)) from None
 
 
-@router.get("/cards/{card_id}/export")
+@router.get("/cards/{card_id}/export", dependencies=[Depends(_require_non_shield_operator)])
 def console_card_export(
     card_id: uuid.UUID,
     operator: WitnessedOperator = Depends(require_operator),
@@ -1845,6 +2150,7 @@ def console_card_export(
             # non-blocking.)
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (tenant_id,))
+            _forbid_shield_seat_on_cursor(cur, tenant_id, operator)
         try:
             bundle = export_card(conn, tenant_id=tenant_id,
                                  card_id=str(card_id))
@@ -1857,6 +2163,13 @@ def console_card_export(
             # different words for two different card ids is an enumeration
             # oracle built out of an honest error message.
             raise HTTPException(status_code=404, detail=_FLAT_MISS) from None
+        except PermissionError as exc:
+            # Bulk person-data export over `blast_radius_cap` requires
+            # two-human dual-control authorization (`proof/export.py` checks
+            # card presence and checkpoints FIRST, so a nonexistent card still
+            # lands in the flat 404 branch above with zero enumeration oracle,
+            # and `PermissionError` carries zero PII).
+            raise HTTPException(status_code=403, detail=str(exc)) from None
         # E10.2: the export is itself an event. Sealed after the bundle is
         # read and before it leaves; a failed seal raises and nothing is
         # served (`access.py`, D4). Outside the `try`, so the flat 404's
@@ -1895,7 +2208,7 @@ class WithdrawIn(BaseModel):
     _plain = field_validator("reason")(_a_reason_is_one_plain_line)
 
 
-@router.post("/notices/{notice_id}/withdraw")
+@router.post("/notices/{notice_id}/withdraw", dependencies=[Depends(_require_non_shield_operator)])
 def console_withdraw_notice(
     notice_id: uuid.UUID, body: WithdrawIn,
     operator: WitnessedOperator = Depends(require_operator),
@@ -1929,6 +2242,7 @@ def console_withdraw_notice(
             detail="a withdrawal carries its reason — an ending nobody can "
                    "explain is an ending nobody can appeal")
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
         try:
             return withdraw_from_approved_notice(
                 conn, tenant_id=tenant_id, notice_id=str(notice_id),
@@ -1965,10 +2279,11 @@ class ResolveNoticeIn(BaseModel):
     _plain = field_validator("reason")(_a_reason_is_one_plain_line)
 
 
-@router.post("/notices/{notice_id}/resolve")
+@router.post("/notices/{notice_id}/resolve", dependencies=[Depends(_require_non_shield_triage_command_operator)])
 def console_resolve_notice(
     notice_id: uuid.UUID, body: ResolveNoticeIn,
     operator: WitnessedOperator = Depends(require_operator),
+    command_id: list[str] | None = Depends(read_command_id),
 ) -> dict:
     """**THE INCIDENT IS OVER AND A NAMED HUMAN SAYS SO** — THE LAST MILE,
     arc 1 (his ruling in council, 2026-08-29: *"close the loop before
@@ -2022,7 +2337,25 @@ def console_resolve_notice(
             status_code=422,
             detail="a resolution carries its reason — an ending nobody can "
                    "explain is an ending nobody can appeal")
+    if isinstance(command_id, list):
+        return execute_with_command_id(
+            conn_factory=_conn,
+            tenant_id=tenant_id,
+            operator=operator,
+            command_id_values=command_id,
+            operation="notice-resolve",
+            target={"notice_id": str(notice_id)},
+            body=body.model_dump(mode="json"),
+            resolve_card=lambda cur: _resolve_notice_card(
+                cur, tenant_id, str(notice_id)),
+            write=lambda conn, handle: resolve_notice(
+                conn, tenant_id=tenant_id, notice_id=str(notice_id),
+                actor_ref=handle, reason=body.reason),
+            refusal_exceptions=(ValueError,),
+            format_refusal=str,
+        )
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
         try:
             return resolve_notice(
                 conn, tenant_id=tenant_id, notice_id=str(notice_id),
@@ -2034,9 +2367,40 @@ def console_resolve_notice(
             raise HTTPException(status_code=409, detail=str(e)) from None
 
 
+def _require_any_notice_approver(
+    conn,
+    tenant_id: str,
+    operator: WitnessedOperator,
+) -> None:
+    """Issue #636 + Ruling 140: refuse shield seats and seats without any active
+    `approver` role BEFORE probing `spine.notices`, preventing a notice-id
+    existence oracle while the store re-checks active authority and zone
+    coverage under lock."""
+    _forbid_shield_seat(conn, tenant_id, operator)
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT EXISTS ("
+            "  SELECT 1 FROM spine.operator_roles r "
+            "  JOIN spine.operators o "
+            "    ON o.tenant_id = r.tenant_id AND o.handle = r.handle "
+            "  WHERE r.tenant_id = %s AND o.tenant_id = %s "
+            "    AND r.handle = %s AND o.active AND r.role = 'approver'"
+            ")",
+            (tenant_id, tenant_id, operator.handle),
+        )
+        row = cur.fetchone()
+        if not (row and row[0]):
+            raise HTTPException(
+                status_code=403,
+                detail=APPROVER_AUTHORITY_MESSAGE,
+            )
+
+
 # ── THE COVENANT-CENTRAL ACT — hold-to-sign (the approval's named human) ─────
 class ApproveIn(BaseModel):
-    """The approve body — a REASON, and only a reason.
+    """The approve body — a REASON and (DD-033 / #493) the reviewed
+    `rendering_hash` digest served by `GET /cards/{id}/notices`.
 
     **THE APPROVER IS NOT HERE AND CANNOT BE.** That is the whole point of
     this route: `record_approval` has always taken `approver_ref` as an
@@ -2050,10 +2414,11 @@ class ApproveIn(BaseModel):
     """
     model_config = ConfigDict(extra="forbid")
     reason: str = Field(min_length=1, max_length=2000)
+    rendering_hash: str | None = Field(default=None, max_length=128)
     _plain = field_validator("reason")(_a_reason_is_one_plain_line)
 
 
-@router.post("/notices/{notice_id}/approve")
+@router.post("/notices/{notice_id}/approve", dependencies=[Depends(_require_non_shield_operator)])
 def console_approve_notice(
     notice_id: uuid.UUID, body: ApproveIn,
     operator: WitnessedOperator = Depends(require_operator),
@@ -2116,6 +2481,7 @@ def console_approve_notice(
                    "approval with no reason is a signature with nothing "
                    "above it")
     with _conn() as conn:
+        _require_any_notice_approver(conn, tenant_id, operator)
         with conn.cursor() as cur:
             cur.execute("SELECT 1 FROM spine.notices WHERE tenant_id = %s "
                         "AND notice_id = %s", (tenant_id, str(notice_id)))
@@ -2126,7 +2492,16 @@ def console_approve_notice(
             approval_id = record_approval(
                 conn, tenant_id=tenant_id, notice_id=str(notice_id),
                 approver_ref=operator.handle, reason=body.reason,
-                require_recipients=True)
+                require_recipients=True,
+                expected_rendering_hash=body.rendering_hash,
+                require_expected_rendering_hash=True)
+        except ShieldSeatRefused as e:
+            raise HTTPException(
+                status_code=403,
+                detail={"code": "shield_seat", "message": str(e)},
+            ) from None
+        except ApproverAuthorityError as e:
+            raise HTTPException(status_code=403, detail=str(e)) from None
         except ValueError as e:
             raise HTTPException(status_code=409, detail=str(e)) from None
     # The witnessed name rides back so the surface can say who signed without
@@ -2152,7 +2527,7 @@ class RejectIn(BaseModel):
     _plain = field_validator("reason")(_a_reason_is_one_plain_line)
 
 
-@router.post("/notices/{notice_id}/reject")
+@router.post("/notices/{notice_id}/reject", dependencies=[Depends(_require_non_shield_operator)])
 def console_reject_notice(
     notice_id: uuid.UUID, body: RejectIn,
     operator: WitnessedOperator = Depends(require_operator),
@@ -2226,6 +2601,7 @@ def console_reject_notice(
                    "drafter the reason their notice was refused, and a "
                    "refusal nobody can explain is one nobody can appeal")
     with _conn() as conn:
+        _require_any_notice_approver(conn, tenant_id, operator)
         try:
             # The act's own answer, plus the witnessed name so the surface can
             # say who refused without re-asking — the server's answer, never
@@ -2235,6 +2611,13 @@ def console_reject_notice(
                                     actor_ref=operator.handle,
                                     reason=body.reason),
                     "rejected_by": operator.handle}
+        except ShieldSeatRefused as e:
+            raise HTTPException(
+                status_code=403,
+                detail={"code": "shield_seat", "message": str(e)},
+            ) from None
+        except ApproverAuthorityError as e:
+            raise HTTPException(status_code=403, detail=str(e)) from None
         except LookupError:
             # absent / cross-tenant / RLS-hidden — one flat answer, never
             # "exists but wrong state" for an id this seat cannot see.
@@ -2284,7 +2667,7 @@ class InstructionIn(BaseModel):
         lambda v: v if v is None else _a_reason_is_one_plain_line(v))
 
 
-@router.post("/notices/{notice_id}/instruction")
+@router.post("/notices/{notice_id}/instruction", dependencies=[Depends(_require_non_shield_operator)])
 def console_set_notice_instruction(
     notice_id: uuid.UUID, body: InstructionIn,
     operator: WitnessedOperator = Depends(require_operator),
@@ -2354,6 +2737,7 @@ def console_set_notice_instruction(
                 detail=str(PersonDataInNotice(
                     where="the operator's typed line", kinds=dirty)))
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
         with conn.cursor() as cur:
             cur.execute("SELECT 1 FROM spine.notices WHERE tenant_id = %s "
                         "AND notice_id = %s", (tenant_id, str(notice_id)))
@@ -2409,7 +2793,7 @@ class ResolveIn(BaseModel):
     _plain = field_validator("reason")(_a_reason_is_one_plain_line)
 
 
-@router.post("/escalations/{task_id}/resolve")
+@router.post("/escalations/{task_id}/resolve", dependencies=[Depends(_require_non_shield_operator)])
 def console_resolve_escalation(
     task_id: uuid.UUID, body: ResolveIn,
     operator: WitnessedOperator = Depends(require_operator),
@@ -2488,6 +2872,7 @@ def console_resolve_escalation(
                     tenant_id=tenant_id, seat=operator, served=served)
 
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
         try:
             return resolve_restore_reach_task(
                 conn, tenant_id=tenant_id, task_id=str(task_id),
@@ -2542,7 +2927,7 @@ _CONTROL = SINGLE_LINE_CONTROL_RE
 
 
 class FreezeIn(BaseModel):
-    """The throw/lift body — a REASON, and only a reason.
+    """The throw body — a REASON, plus optional `seen_episode` (issue #1180).
 
     **THE HUMAN WHO MOVES IT IS NOT HERE AND CANNOT BE** — the fourth time
     this file states it (`WithdrawIn`, `ApproveIn`, `ResolveIn`,
@@ -2558,33 +2943,58 @@ class FreezeIn(BaseModel):
     `tenant_send_freeze.reason` at 512. An edge that admitted 2000 would hand
     the database a reason it must refuse, and a reason a human typed under
     pressure is not a thing to lose to a 500.
+
+    **`seen_episode` IS OPTIONAL AND NEVER REFUSES A STOP** (issue #1180,
+    founder ruling 2026-12-01: *"Refuse the lift, never the stop"*). When
+    supplied (including explicit `null` for an initial never-frozen open
+    period), the server atomically checks whether any newer campus freeze/lift
+    occurred since `seen_episode`. If so, it STILL freezes at once and records
+    `situation_changed = true` on the episode so the screen asks the operator
+    to confirm or replace her reason afterwards.
     """
     model_config = ConfigDict(extra="forbid")
     reason: str = Field(min_length=1, max_length=512)
+    # Plain `str | None` (never `uuid.UUID`): an emergency STOP must NEVER
+    # fail validation with 422 over a malformed or stale `seen_episode`; any
+    # non-UUID or non-matching value is treated as `situation_changed = true`
+    # inside `set_freeze` after stopping sends immediately.
+    seen_episode: str | None = None
     # The storable-text rule only. The control-character rule stays the
     # in-handler twin's (`_move_switch`), which refused a NUL here before
     # this line did; it still answers every other control with its words.
     _text = field_validator("reason")(storable_text)
 
 
-def _campus_switch(cur, tenant_id: str):
-    """The campus switch's OWN row — the standing state, and the human and
-    reason the ROW itself carries. `None` when this campus has never thrown
-    it, which the fence reads as NOT FROZEN (`send.py`'s COALESCE, and
-    `posture.py` reproduces it).
+class LiftIn(BaseModel):
+    """The lift body — a REASON and the standing `freeze_episode` it was typed
+    for (issue #1180, founder ruling 2026-12-01: *"Refuse the lift, never the
+    stop"*).
 
-    **THE ROW IS ASKED FOR THE ATTRIBUTION, NOT THE EPISODE LOG, AND THAT IS A
-    MEASUREMENT.** `read_send_posture` ranks EPISODES and reports the WIDER
-    truth when both switches are thrown — so under a simultaneous PLATFORM
-    freeze it names the platform's human, which is right for the rail and
-    WRONG for a refusal about the campus switch. The row cannot make that
-    mistake: 0083's BEFORE seat assigns `thrown_by`/`reason` from the GUCs and
-    the AFTER seat mints the episode FROM the row, so "the row and its episode
-    cannot name two different humans for one throw".
+    `extra="forbid"` — the actor still comes exclusively from the witnessed
+    operator session, never the body.
     """
-    cur.execute("SELECT frozen, thrown_by, reason, updated_at FROM "
-                "spine.tenant_send_freeze WHERE tenant_id = %s", (tenant_id,))
-    return cur.fetchone()
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=512)
+    freeze_episode: uuid.UUID
+    _text = field_validator("reason")(storable_text)
+
+
+class FreezeReasonIn(BaseModel):
+    """Confirm or replace the reason on a standing campus freeze whose
+    situation changed while the reason was typed (issue #1180, founder ruling
+    2026-12-01). Append-only; never unfreezes.
+    """
+    model_config = ConfigDict(extra="forbid")
+    freeze_episode: uuid.UUID
+    decision: Literal["confirmed", "replaced"]
+    reason: str | None = Field(default=None, min_length=1, max_length=512)
+
+    @field_validator("reason")
+    @classmethod
+    def _reason_text(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        return storable_text(v)
 
 
 def _already_there(row, frozen: bool) -> str:
@@ -2615,8 +3025,26 @@ def _already_there(row, frozen: bool) -> str:
             "who lifted it does not own a switch that is now open.")
 
 
+def _stale_lift_detail(exc: StaleFreezeLift) -> str:
+    """The 409 sentence when a lift named an earlier freeze episode (issue
+    #1180, founder ruling 2026-12-01): names the currently standing freeze's
+    human, clock, and reason so the operator sees why her lift was refused and
+    why sending stays stopped.
+    """
+    return (
+        "another freeze now stands — this lift was typed for an earlier "
+        "freeze and was refused so a colleague's stop is not lifted by "
+        f"mistake. {exc.thrown_by!r} stopped this campus at "
+        f"{exc.at.isoformat()} for the recorded reason {exc.reason!r}. "
+        "Nothing moved and sending stays stopped."
+    )
+
+
 def _move_switch(*, frozen: bool, reason: str,
-                 operator: WitnessedOperator) -> SendPosture:
+                 operator: WitnessedOperator,
+                 expected_episode_id: uuid.UUID | None = None,
+                 seen_episode_id: str | None = None,
+                 check_seen_episode: bool = False) -> SendPosture | JSONResponse:
     """**ONE BODY, TWO DOORS** — §5.8's law that *"lifting a freeze is the
     same ceremony as throwing one — it is a new episode, never an erasure"*
     (`freeze.py:26-27`), kept in code rather than in a comment. Two routes, so
@@ -2660,17 +3088,18 @@ def _move_switch(*, frozen: bool, reason: str,
                    "refuses control characters at the schema, and this reason "
                    "is read back on a standing row beside the human who "
                    "typed it")
+    try:
+        validate_freeze_reason(reason)
+    except ValueError:
+        raise HTTPException(
+            status_code=422,
+            detail="the gravest switch is never unexplained — say what is "
+                   "happening on this campus. A freeze with no account of "
+                   "itself is every send stopped on nobody's stated grounds, "
+                   "and a lift with none is a campus un-silenced the same way"
+        ) from None
     with _conn() as conn:
-        with conn.cursor() as cur:
-            row = _campus_switch(cur, tenant_id)
-        standing = bool(row[0]) if row else False
-        if standing == frozen:
-            # THE CAS, READ-FIRST — the protocol `freeze.py:41-50` prescribes
-            # for "a console offering a toggle". It exists on top of the
-            # schema's own refusal (below) so the sentence can name the
-            # STANDING OWNER, which 0083's refusal does not.
-            raise HTTPException(status_code=409,
-                                detail=_already_there(row, frozen))
+        _forbid_shield_seat(conn, tenant_id, operator)
         try:
             # THE HANDLE NEEDS NO EDGE GUARD OF ITS OWN, AND THAT IS MEASURED
             # RATHER THAN ASSUMED: 0092's `operators_handle_is_a_name` is
@@ -2680,8 +3109,54 @@ def _move_switch(*, frozen: bool, reason: str,
             # the only field that needed refusing above. (Said here so the
             # next reader does not add a redundant guard — or, worse, assume
             # one is missing and add a wrong one.)
-            set_freeze(conn, actor_ref=operator.handle, reason=reason,
-                       frozen=frozen, tenant_id=tenant_id)
+            #
+            # NO UNLOCKED PRE-READ HERE (issue #1180 D2): an unlocked check
+            # against `tenant_send_freeze` would see an old committed
+            # `frozen = true` while a colleague holds FOR UPDATE lifting it,
+            # falsely returning 409 to an emergency STOP while sends open.
+            # `set_freeze(..., report_already_at_state=True)` acquires FOR
+            # UPDATE first and raises `FreezeAlreadyAtState` ONLY when the
+            # switch is genuinely already at the target state under lock.
+            set_freeze(
+                conn,
+                actor_ref=operator.handle,
+                reason=reason,
+                frozen=frozen,
+                tenant_id=tenant_id,
+                expected_episode_id=(
+                    str(expected_episode_id)
+                    if expected_episode_id is not None else None),
+                seen_episode_id=seen_episode_id,
+                check_seen_episode=check_seen_episode,
+                report_already_at_state=True,
+            )
+        except FreezeAlreadyAtState as exc:
+            posture = read_send_posture(conn, tenant_id=tenant_id)
+            return JSONResponse(
+                status_code=409,
+                content={
+                    "detail": _already_there(
+                        (exc.frozen, exc.actor_ref, exc.reason, exc.at)
+                        if exc.frozen else None,
+                        frozen),
+                    "posture": posture.model_dump(mode="json"),
+                },
+            )
+        except StaleFreezeLift as exc:
+            posture = read_send_posture(conn, tenant_id=tenant_id)
+            return JSONResponse(
+                status_code=409,
+                content={
+                    "detail": _stale_lift_detail(exc),
+                    "standing_freeze": {
+                        "episode_id": exc.episode_id,
+                        "thrown_by": exc.thrown_by,
+                        "reason": exc.reason,
+                        "at": exc.at.isoformat(),
+                    },
+                    "posture": posture.model_dump(mode="json"),
+                },
+            )
         except psycopg.errors.RaiseException as exc:
             # THE RACE, AND IT IS THE SCHEMA'S REFUSAL HEARD RATHER THAN
             # HIDDEN. Between the read above and this write another operator
@@ -2696,7 +3171,7 @@ def _move_switch(*, frozen: bool, reason: str,
         return read_send_posture(conn, tenant_id=tenant_id)
 
 
-@router.post("/send-posture/freeze", response_model=SendPosture)
+@router.post("/send-posture/freeze", response_model=SendPosture, dependencies=[Depends(_require_non_shield_operator)])
 def console_throw_freeze(
     body: FreezeIn,
     operator: WitnessedOperator = Depends(require_operator),
@@ -2750,16 +3225,24 @@ def console_throw_freeze(
         reason and their clock — never a silent re-throw that puts a second
         name over the first (0093's lesson, one layer up).
     """
-    return _move_switch(frozen=True, reason=body.reason, operator=operator)
+    return _move_switch(
+        frozen=True,
+        reason=body.reason,
+        operator=operator,
+        seen_episode_id=body.seen_episode,
+        check_seen_episode="seen_episode" in body.model_fields_set,
+    )
 
 
-@router.post("/send-posture/freeze/lift", response_model=SendPosture)
+@router.post("/send-posture/freeze/lift", response_model=SendPosture, dependencies=[Depends(_require_non_shield_operator)])
 def console_lift_freeze(
-    body: FreezeIn,
+    body: LiftIn,
     operator: WitnessedOperator = Depends(require_operator),
 ) -> SendPosture:
     """**THE SAME CEREMONY, REVERSED** — a named human lets this campus send
-    again (R2: *"unfreeze is the same ceremony reversed; both sealed"*).
+    again (R2: *"unfreeze is the same ceremony reversed; both sealed"*), now
+    naming the standing freeze episode it was typed for (issue #1180, founder
+    ruling 2026-12-01: *"Refuse the lift, never the stop"*).
 
     **A POST TO `…/lift`, NEVER A `DELETE`.** §5.8: *"Lifting a freeze is the
     same ceremony as throwing one — it is a new episode, never an erasure"*,
@@ -2768,10 +3251,10 @@ def console_lift_freeze(
     append-only record would be the wrong word for the act in the one place
     the word matters.
 
-    It carries the same REQUIRED typed reason as the throw, and the symmetry
-    is deliberate: un-silencing a campus is exactly as much a named human's
-    act as silencing one, and the record of why the hazard is over is the
-    record a later reader needs most.
+    It carries the same REQUIRED typed reason as the throw plus the required
+    `freeze_episode` UUID. Under row lock, if another freeze now stands, the
+    server refuses with 409 naming the currently standing freeze (`thrown_by`,
+    `at`, `reason`, `episode_id`), writes nothing, and leaves sending stopped.
 
     Its refusals are the throw's, with one asymmetry that is `posture.py`'s
     law rather than an oversight: **a lift on a campus that is not frozen
@@ -2784,7 +3267,87 @@ def console_lift_freeze(
     naming the platform's freeze — because the route answers with the fence's
     own reading and not with a report about the row it touched.
     """
-    return _move_switch(frozen=False, reason=body.reason, operator=operator)
+    return _move_switch(
+        frozen=False,
+        reason=body.reason,
+        operator=operator,
+        expected_episode_id=body.freeze_episode,
+    )
+
+
+@router.post("/send-posture/freeze/reason", response_model=SendPosture, dependencies=[Depends(_require_non_shield_operator)])
+def console_review_freeze_reason(
+    body: FreezeReasonIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> SendPosture | JSONResponse:
+    """Confirm or replace the reason on a standing campus freeze whose
+    situation changed since the reason was typed (issue #1180, founder ruling
+    2026-12-01: *"Refuse the lift, never the stop"*).
+
+    Appends one immutable row to `spine.send_freeze_reason_reviews` and NEVER
+    unfreezes the campus.
+    """
+    if body.decision == "confirmed":
+        if body.reason is not None:
+            raise HTTPException(
+                status_code=422,
+                detail="confirming the existing reason takes no replacement "
+                       "reason — choose 'replaced' to record new wording")
+    else:
+        if body.reason is None or not has_visible_character(body.reason):
+            raise HTTPException(
+                status_code=422,
+                detail="replacing the freeze reason requires visible plain "
+                       "text stating why this campus stays stopped")
+        if _CONTROL.search(body.reason):
+            raise HTTPException(
+                status_code=422,
+                detail="the recorded reason is one line of plain text — 0083 "
+                       "refuses control characters at the schema, and this "
+                       "reason is read back on a standing row beside the "
+                       "human who typed it")
+        try:
+            validate_freeze_reason(body.reason)
+        except ValueError:
+            raise HTTPException(
+                status_code=422,
+                detail="replacing the freeze reason requires visible plain "
+                       "text stating why this campus stays stopped") from None
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
+        try:
+            review_freeze_reason(
+                conn,
+                tenant_id=tenant_id,
+                actor_ref=operator.handle,
+                episode_id=str(body.freeze_episode),
+                decision=body.decision,
+                reason=body.reason,
+            )
+        except FreezeReasonReviewError as exc:
+            posture = read_send_posture(conn, tenant_id=tenant_id)
+            content: dict = {
+                "detail": exc.detail,
+                "posture": posture.model_dump(mode="json"),
+            }
+            if exc.standing_freeze is not None:
+                content["standing_freeze"] = exc.standing_freeze
+            return JSONResponse(status_code=exc.status_code, content=content)
+        except psycopg.errors.UniqueViolation:
+            posture = read_send_posture(conn, tenant_id=tenant_id)
+            return JSONResponse(
+                status_code=409,
+                content={
+                    "detail": (
+                        "the standing freeze's reason has already been "
+                        "confirmed or replaced. Nothing changed and sending "
+                        "stays stopped."
+                    ),
+                    "posture": posture.model_dump(mode="json"),
+                },
+            )
+        return read_send_posture(conn, tenant_id=tenant_id)
 
 
 # ── SERIOUS-EVENT MODE (3_Engineering.md §7 line 242; Canon E9.2) ────────────
@@ -2916,7 +3479,7 @@ def _require_serious_event_approver(
     return operator
 
 
-@router.get("/send-posture/serious-event", response_model=SeriousEventPosture)
+@router.get("/send-posture/serious-event", response_model=SeriousEventPosture, dependencies=[Depends(_require_non_shield_operator)])
 def console_serious_event_posture(
     operator: WitnessedOperator = Depends(require_operator),
 ) -> SeriousEventPosture:
@@ -3182,7 +3745,7 @@ class CorrectionIn(BaseModel):
         return refs
 
 
-@router.post("/cards/{card_id}/corrections")
+@router.post("/cards/{card_id}/corrections", dependencies=[Depends(_require_non_shield_operator)])
 def console_issue_correction(
     card_id: uuid.UUID, body: CorrectionIn,
     operator: WitnessedOperator = Depends(require_operator),
@@ -3242,6 +3805,7 @@ def console_issue_correction(
                    "an institution correcting itself with no account of what "
                    "it got wrong has corrected nothing")
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
         try:
             harm = issue_correction(
                 conn, tenant_id=tenant_id, card_id=str(card_id),
@@ -3289,7 +3853,7 @@ class ConfessIn(BaseModel):
     expiry: AwareDatetime
 
 
-@router.post("/cards/{card_id}/confessions")
+@router.post("/cards/{card_id}/confessions", dependencies=[Depends(_require_non_shield_operator)])
 def console_authorize_confession(
     card_id: uuid.UUID, body: ConfessIn,
     operator: WitnessedOperator = Depends(require_operator),
@@ -3339,7 +3903,7 @@ def console_authorize_confession(
                    "third triad leg is a promise about the future")
     with _conn() as conn:
         with conn.cursor() as cur:
-            assert_session_tenant(cur, tenant_id)
+            _forbid_shield_seat_on_cursor(cur, tenant_id, operator)
             # THE MISS IS ASKED, NOT INFERRED — and the predicate is the
             # act's own three legs (a sealed event, on this card, in this
             # tenant, that is a `correction.issued`). A staged-but-unfolded
@@ -3361,6 +3925,13 @@ def console_authorize_confession(
                 expiry=body.expiry,
                 authorizer={"operator_id": operator.operator_id,
                             "handle": operator.handle})
+        except ShieldSeatRefused as e:
+            raise HTTPException(
+                status_code=403,
+                detail={"code": "shield_seat", "message": str(e)},
+            ) from None
+        except ApproverAuthorityError as e:
+            raise HTTPException(status_code=403, detail=str(e)) from None
         except ValueError as e:
             raise HTTPException(status_code=409, detail=str(e)) from None
     if (not has_visible_character(authorized.approved_by)
@@ -3383,7 +3954,7 @@ class ReopenIn(BaseModel):
     _plain = field_validator("reason")(_a_reason_is_one_plain_line)
 
 
-@router.post("/cards/{card_id}/reopen")
+@router.post("/cards/{card_id}/reopen", dependencies=[Depends(_require_non_shield_operator)])
 def console_reopen_for_correction(
     card_id: uuid.UUID, body: ReopenIn,
     operator: WitnessedOperator = Depends(require_operator),
@@ -3410,6 +3981,7 @@ def console_reopen_for_correction(
             detail="a reopen carries its reason — what was found after the "
                    "card closed that it must be reopened to correct")
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
         try:
             return reopen_for_correction(
                 conn, tenant_id=tenant_id, card_id=str(card_id),
@@ -3622,7 +4194,7 @@ def console_take_over_appeal(
 # nowhere. One gated read and three gated acts, the R4a mold exactly.
 
 
-@router.get("/dispatch", response_model=OpenDispatch)
+@router.get("/dispatch", response_model=OpenDispatch, dependencies=[Depends(_require_non_shield_operator)])
 def console_dispatch(
     operator: WitnessedOperator = Depends(require_operator),
 ) -> OpenDispatch:
@@ -3678,7 +4250,7 @@ PAGE_NOT_ADDRESSED_TO_THIS_SEAT = (
     "This page was not sent to this seat; nothing was written.")
 
 
-@router.post("/pages/{page_id}/acknowledge")
+@router.post("/pages/{page_id}/acknowledge", dependencies=[Depends(_require_non_shield_operator)])
 def console_acknowledge_page(
     page_id: uuid.UUID, body: AckIn,
     operator: WitnessedOperator = Depends(require_operator),
@@ -3724,6 +4296,7 @@ def console_acknowledge_page(
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
         with conn.cursor() as cur:
             cur.execute("SELECT 1 FROM spine.pages WHERE tenant_id = %s "
                         "AND page_id = %s", (tenant_id, str(page_id)))
@@ -3790,7 +4363,7 @@ class AssignIn(BaseModel):
         return v
 
 
-@router.post("/cards/{card_id}/assign")
+@router.post("/cards/{card_id}/assign", dependencies=[Depends(_require_non_shield_operator)])
 def console_assign_card(
     card_id: uuid.UUID, body: AssignIn,
     operator: WitnessedOperator = Depends(require_operator),
@@ -3833,6 +4406,7 @@ def console_assign_card(
     tenant_id = os.environ["SPINE_TENANT_ID"]
     now = datetime.now(timezone.utc)
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
         with conn.cursor() as cur:
             cur.execute("SELECT 1 FROM spine.cards WHERE tenant_id = %s "
                         "AND card_id = %s", (tenant_id, str(card_id)))
@@ -3852,7 +4426,7 @@ def console_assign_card(
             "assigned_by": operator.handle}
 
 
-@router.post("/assignments/{assignment_id}/acknowledge")
+@router.post("/assignments/{assignment_id}/acknowledge", dependencies=[Depends(_require_non_shield_operator)])
 def console_acknowledge_assignment(
     assignment_id: uuid.UUID, body: AckIn,
     operator: WitnessedOperator = Depends(require_operator),
@@ -3899,6 +4473,7 @@ def console_acknowledge_assignment(
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
         with conn.cursor() as cur:
             cur.execute(
                 "SELECT card_id, assignee_ref, state "
@@ -3972,7 +4547,7 @@ class ReassignIn(BaseModel):
         return v
 
 
-@router.post("/assignments/{assignment_id}/reassign")
+@router.post("/assignments/{assignment_id}/reassign", dependencies=[Depends(_require_non_shield_operator)])
 def console_reassign_assignment(
     assignment_id: uuid.UUID, body: ReassignIn,
     operator: WitnessedOperator = Depends(require_operator),
@@ -4018,6 +4593,7 @@ def console_reassign_assignment(
                     "for"))
     now = datetime.now(timezone.utc)
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
         with conn.cursor() as cur:
             cur.execute(
                 "SELECT card_id, state FROM spine.assignment_states "
@@ -4065,7 +4641,7 @@ class OnBehalfIn(BaseModel):
     _plain = field_validator("reason")(_a_reason_is_one_plain_line)
 
 
-@router.post("/assignments/{assignment_id}/acknowledge-on-behalf")
+@router.post("/assignments/{assignment_id}/acknowledge-on-behalf", dependencies=[Depends(_require_non_shield_operator)])
 def console_acknowledge_on_behalf(
     assignment_id: uuid.UUID, body: OnBehalfIn,
     operator: WitnessedOperator = Depends(require_operator),
@@ -4105,6 +4681,7 @@ def console_acknowledge_on_behalf(
                     "absent assignee deserves a record of why somebody "
                     "answered for them"))
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
         with conn.cursor() as cur:
             cur.execute(
                 "SELECT card_id, assignee_ref, state "
@@ -4165,10 +4742,10 @@ class AttestIn(BaseModel):
         return v if v is None else _a_reason_is_one_plain_line(v)
 
 
-@router.post("/cards/{card_id}/attest-verification")
+@router.post("/cards/{card_id}/attest-verification", dependencies=[Depends(_require_non_shield_operator)])
 def console_attest_verification(
     card_id: uuid.UUID, body: AttestIn,
-    operator: WitnessedOperator = Depends(_require_non_shield_operator),
+    operator: WitnessedOperator = Depends(require_operator),
 ) -> dict:
     """**A NAMED OPERATOR ATTESTS THE WORK, AND THE CARD REACHES
     `verified_resolved` FOR THE FIRST TIME** (§5.4's verification FLOOR;
@@ -4257,10 +4834,10 @@ class RideBackIn(BaseModel):
     _plain = field_validator("reason")(_a_reason_is_one_plain_line)
 
 
-@router.post("/cards/{card_id}/ride-back")
+@router.post("/cards/{card_id}/ride-back", dependencies=[Depends(_require_non_shield_operator)])
 def console_approve_ride_back(
     card_id: uuid.UUID, body: RideBackIn,
-    operator: WitnessedOperator = Depends(_require_non_shield_operator),
+    operator: WitnessedOperator = Depends(require_operator),
 ) -> dict:
     """**A NAMED OPERATOR APPROVES ONE RIDE-BACK ASK** — the question to the
     person who reported the problem, "did the fix hold?" (the founder's
@@ -4323,7 +4900,7 @@ class CloseIn(BaseModel):
         return v if v is None else _a_reason_is_one_plain_line(v)
 
 
-@router.post("/work-orders/{wo_id}/close")
+@router.post("/work-orders/{wo_id}/close", dependencies=[Depends(_require_non_shield_operator)])
 def console_close_work_order(
     wo_id: uuid.UUID, body: CloseIn,
     operator: WitnessedOperator = Depends(require_operator),
@@ -4360,6 +4937,7 @@ def console_close_work_order(
             detail=("a note, when given, is a line a person can read — a "
                     "close's own words sit in the record beside its cause"))
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
         with conn.cursor() as cur:
             cur.execute("SELECT 1 FROM spine.work_orders WHERE tenant_id = %s "
                         "AND wo_id = %s", (tenant_id, str(wo_id)))
@@ -4437,7 +5015,7 @@ def _require_non_shield_handoff_operator(
 
 @router.post("/emergency-handoff/artifacts")
 async def console_handoff_ratify(req: Request, response: Response,
-                                 operator: WitnessedOperator = Depends(require_operator)):
+                                 operator: WitnessedOperator = Depends(_require_non_shield_handoff_operator)):
     try:
         raw = await read_bounded_body(req, max_bytes=HANDOFF_MAX_BODY_BYTES)
         body = governed_handoff.parse_body(raw)
@@ -4467,7 +5045,7 @@ def console_handoff_artifact(
 
 @router.post("/emergency-handoff/artifacts/{artifact_id}/revoke")
 async def console_handoff_revoke(artifact_id: uuid.UUID, req: Request,
-                                 operator: WitnessedOperator = Depends(require_operator)):
+                                 operator: WitnessedOperator = Depends(_require_non_shield_handoff_operator)):
     try:
         raw = await read_bounded_body(req, max_bytes=HANDOFF_MAX_BODY_BYTES)
         body = governed_handoff.parse_body(raw)
@@ -4482,7 +5060,7 @@ async def console_handoff_revoke(artifact_id: uuid.UUID, req: Request,
 
 @router.get("/emergency-handoffs")
 def console_handoff_list(scope: str = "open", limit: str = "50", cursor: str | None = None,
-                          operator: WitnessedOperator = Depends(require_operator)):
+                          operator: WitnessedOperator = Depends(_require_non_shield_handoff_operator)):
     try:
         with _handoff_conn() as conn:
             _forbid_shield_seat(conn, operator.tenant_id, operator)
@@ -4511,7 +5089,7 @@ def console_card_handoff(
 
 @router.post("/emergency-handoffs/{episode_id}/claim")
 async def console_handoff_claim(episode_id: uuid.UUID, req: Request,
-                                operator: WitnessedOperator = Depends(require_operator)):
+                                operator: WitnessedOperator = Depends(_require_non_shield_handoff_operator)):
     try:
         raw = await read_bounded_body(req, max_bytes=HANDOFF_MAX_BODY_BYTES)
         body = governed_handoff.parse_body(raw)

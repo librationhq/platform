@@ -1,5 +1,14 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { SafetyLine } from './SafetyLine'
+import {
+  disarmConsequentialPresses,
+  hasArmedPointerPress,
+  isPointerPressHeld,
+  protectUrgentFocus,
+  releaseUrgentFocusProtection,
+  subscribeArmedPointerPress,
+  subscribePointerPressHeld,
+} from './inputSafety'
 import reviewResponseWords from './review_response_words.json'
 
 // The member report surface — §6 step 1's daylight half. Laws carried
@@ -58,6 +67,9 @@ type AppealGuidance = {
   queued: boolean
   reportId: string | null
   renderToken: string | null
+  deferredUntilRelease?: boolean
+  preAnnounced?: boolean
+  keepFormSurface?: boolean
 }
 // Issue 1063 (DD-009): the contest reply's `emergency_report`, when her
 // emergency was born on (or folded into) a new card: that card's report and
@@ -76,13 +88,47 @@ type AppealNotice = { attempt: AppealAttempt; reply: Contest | 'sending' | 'fail
 // One render seal per card; `show` reaches the warning now on screen.
 type Seal = { pending: boolean; confirmed: boolean; show: (state: 'confirmed' | 'failed') => void }
 
+function hasActiveTextSelection(doc: Document, sentFrom: Element | null = null): boolean {
+  const active = doc.activeElement
+  if (
+    active instanceof HTMLTextAreaElement ||
+    (active instanceof HTMLInputElement &&
+      typeof active.selectionStart === 'number' &&
+      typeof active.selectionEnd === 'number')
+  ) {
+    if (
+      active !== sentFrom &&
+      !active.matches(':disabled') &&
+      active.selectionStart !== null &&
+      active.selectionEnd !== null &&
+      active.selectionStart !== active.selectionEnd
+    ) {
+      return true
+    }
+  }
+  const sel = doc.defaultView?.getSelection?.()
+  if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return false
+  if (
+    sentFrom &&
+    sel.anchorNode &&
+    sentFrom.contains(sel.anchorNode) &&
+    sel.focusNode &&
+    sentFrom.contains(sel.focusNode)
+  ) {
+    return false
+  }
+  return true
+}
+
 // The page never moves focus off a control that calls for help (any
 // telephone link, and anything in a warning or the standing line), nor off
-// a field she is typing in. Every focus the page moves goes through
-// placeFocus, which applies that rule.
+// a field she is typing in, nor off an active text selection. Every focus
+// the page moves goes through placeFocus, which applies that rule.
 // `sentFrom` is the field a report was just sent from: it was disabled
 // while the report was out, so she was not typing in it.
 function holdsHer(el: Element | null, sentFrom: Element | null) {
+  const doc = el?.ownerDocument ?? (typeof document !== 'undefined' ? document : null)
+  if (doc && hasActiveTextSelection(doc, sentFrom)) return true
   if (!el || el === el.ownerDocument.body) return false
   if (el.closest('a[href^="tel:"], .deflection, .safety-line')) return true
   const field = el.closest<HTMLElement>('textarea, input, select, [contenteditable]')
@@ -100,6 +146,27 @@ function callScope(el: Element) {
 // each, nearest first, so that her place can be found once the link is gone.
 type Step = { el: Element; before: Element[] }
 type LastCall = { el: Element; href: string; scope: string | null; trail: Step[] }
+type WarningControlKind = 'heading' | 'status' | 'retry'
+type LastWarningControl = { el: Element; receipt: string; kind: WarningControlKind }
+function warningControlOf(el: Element): LastWarningControl | null {
+  const warning = el.closest('.deflection')
+  if (!warning) return null
+  const receipt = warning.querySelector('a[href^="/r/"]')?.getAttribute('href') ?? ''
+  const target = el.closest('h1, h2, a[href^="/r/"], button')
+  if (!target || !warning.contains(target)) return null
+  const kind: WarningControlKind = target.matches('h1, h2') ? 'heading'
+    : target.matches('a[href^="/r/"]') ? 'status' : 'retry'
+  return { el: target, receipt, kind }
+}
+function sameWarningControl(doc: Document, last: LastWarningControl): HTMLElement | undefined {
+  const warnings = [...doc.querySelectorAll<HTMLElement>('.deflection')]
+  const match = warnings.find(w =>
+    (w.querySelector('a[href^="/r/"]')?.getAttribute('href') ?? '') === last.receipt)
+  if (!match) return undefined
+  if (last.kind === 'heading') return match.querySelector<HTMLElement>('h1, h2') ?? undefined
+  if (last.kind === 'status') return match.querySelector<HTMLElement>('a[href^="/r/"]') ?? undefined
+  return match.querySelector<HTMLElement>('button') ?? undefined
+}
 function trailOf(link: Element) {
   const trail: Step[] = []
   for (let el: Element | null = link; el; el = el.parentElement) {
@@ -114,7 +181,7 @@ function trailOf(link: Element) {
 // reading order to where she was (the next one on, else the last one before).
 function sameCall(doc: Document, last: LastCall) {
   const links = [...doc.querySelectorAll<HTMLElement>('a[href^="tel:"]')]
-    .filter(link => link.getAttribute('href') === last.href)
+    .filter(link => link.getAttribute('href') === last.href && !link.closest('[data-urgent-announcement]'))
   const scoped = last.scope ? links.find(link => callScope(link) === last.scope) : undefined
   if (scoped) return scoped
   const kept = last.trail.findIndex(step => step.el.isConnected)
@@ -131,7 +198,12 @@ function sameCall(doc: Document, last: LastCall) {
 // Focus the target unless she is held where she is. If the page took away
 // the telephone link she was on, she is put on the same number instead.
 // With no target, only that: she is put back on her number, or left alone.
-function placeFocus(target: HTMLElement | null, last: LastCall | null, sentFrom: Element | null = null) {
+function placeFocus(
+  target: HTMLElement | null,
+  last: LastCall | null,
+  sentFrom: Element | null = null,
+  lastWarning: LastWarningControl | null = null,
+) {
   const doc = target?.ownerDocument ?? document
   if (holdsHer(doc.activeElement, sentFrom)) return false
   const same = last && !last.el.isConnected ? sameCall(doc, last) : undefined
@@ -139,13 +211,204 @@ function placeFocus(target: HTMLElement | null, last: LastCall | null, sentFrom:
     same.focus()
     return false
   }
+  const sameWarning = lastWarning && !lastWarning.el.isConnected
+    ? sameWarningControl(doc, lastWarning) : undefined
+  if (sameWarning) {
+    sameWarning.focus()
+    return false
+  }
   if (!target) return false
   target.focus()
   return true
 }
 
+// Keep an existing intended keyboard focus inside the viewport when earlier
+// urgent guidance or appeal notices insert above it, without moving focus.
+function keepFocusedInViewport(main: HTMLElement | null) {
+  if (!main || typeof window === 'undefined') return
+  const doc = main.ownerDocument
+  const active = doc.activeElement
+  if (!(active instanceof HTMLElement) || active === doc.body || !main.contains(active)) return
+  if (typeof active.scrollIntoView !== 'function') return
+  const vv = window.visualViewport
+  const vpTop = vv ? (vv.offsetTop ?? 0) : 0
+  const vpLeft = vv ? (vv.offsetLeft ?? 0) : 0
+  const vpHeight = vv ? vv.height : (window.innerHeight || doc.documentElement.clientHeight)
+  const vpWidth = vv ? vv.width : (window.innerWidth || doc.documentElement.clientWidth)
+  const vpBottom = vpTop + vpHeight
+  const vpRight = vpLeft + vpWidth
+  const rect = active.getBoundingClientRect()
+  if (
+    rect.width === 0 &&
+    rect.height === 0 &&
+    rect.top === 0 &&
+    rect.left === 0 &&
+    rect.bottom === 0 &&
+    rect.right === 0
+  ) {
+    return
+  }
+  if (
+    rect.top < vpTop ||
+    rect.bottom > vpBottom ||
+    rect.left < vpLeft ||
+    rect.right > vpRight
+  ) {
+    try {
+      active.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+    } catch {
+      active.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    }
+  }
+}
+
+// Minimum exposure time (ms) after first painted frame before an unengaged
+// temporary safety-guidance withdrawal preserves layout so a reader reaching
+// for its links cannot have Send pulled under their finger, while ordinary
+// fast initial posture replies still settle with zero reserved height.
+const POSTURE_EXPOSURE_MS = 150
+
+function readRootFontPx(): number | null {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return null
+  const inlinePx = parseFloat(document.documentElement.style.fontSize)
+  try {
+    const computedPx = parseFloat(window.getComputedStyle(document.documentElement).fontSize)
+    if (Number.isFinite(computedPx) && computedPx > 0) return computedPx
+  } catch {
+    // Fall back to inline style when computed style is unavailable.
+  }
+  return Number.isFinite(inlinePx) && inlinePx > 0 ? inlinePx : null
+}
+
+function readContentWidth(el: HTMLElement | null): number {
+  if (!el) return 0
+  const rect = el.getBoundingClientRect()
+  if (rect.width <= 0) return 0
+  try {
+    const style = window.getComputedStyle(el)
+    const padL = parseFloat(style.paddingLeft) || 0
+    const padR = parseFloat(style.paddingRight) || 0
+    const borderL = parseFloat(style.borderLeftWidth) || 0
+    const borderR = parseFloat(style.borderRightWidth) || 0
+    const inner = rect.width - padL - padR - borderL - borderR
+    return inner > 0 ? inner : rect.width
+  } catch {
+    return rect.width
+  }
+}
+
+function effectiveTopMargin(el: Element): number {
+  const style = window.getComputedStyle(el)
+  const own = parseFloat(style.marginTop) || 0
+  const padTop = parseFloat(style.paddingTop) || 0
+  const borderTop = parseFloat(style.borderTopWidth) || 0
+  if (padTop === 0 && borderTop === 0 && el.firstElementChild) {
+    const child = parseFloat(window.getComputedStyle(el.firstElementChild).marginTop) || 0
+    return Math.max(own, child)
+  }
+  return own
+}
+
+function precedingFlowBottomMargin(el: Element): number {
+  let cursor: Element | null = el
+  while (cursor) {
+    let prev: Element | null = cursor.previousElementSibling
+    while (prev) {
+      const prevStyle = window.getComputedStyle(prev)
+      const prevRect = prev.getBoundingClientRect()
+      if (
+        prevStyle.position !== 'fixed' &&
+        prevStyle.position !== 'absolute' &&
+        prevRect.height > 0
+      ) {
+        const own = parseFloat(prevStyle.marginBottom) || 0
+        const padBot = parseFloat(prevStyle.paddingBottom) || 0
+        const borderBot = parseFloat(prevStyle.borderBottomWidth) || 0
+        if (padBot === 0 && borderBot === 0 && prev.lastElementChild) {
+          const child = parseFloat(window.getComputedStyle(prev.lastElementChild).marginBottom) || 0
+          return Math.max(own, child)
+        }
+        return own
+      }
+      prev = prev.previousElementSibling
+    }
+    const parent: Element | null = cursor.parentElement
+    if (!parent || parent.tagName === 'MAIN' || parent.tagName === 'BODY') break
+    const parentStyle = window.getComputedStyle(parent)
+    if ((parseFloat(parentStyle.paddingTop) || 0) > 0 || (parseFloat(parentStyle.borderTopWidth) || 0) > 0) {
+      break
+    }
+    cursor = parent
+  }
+  return 0
+}
+
+// Measure the exact vertical span occupied by the temporary elevated intake
+// guidance so withdrawing it after user engagement keeps controls below it
+// (<form>/#content/Send or post-submit #report-status/#contest-why/Ask) at
+// their exact pixel coordinates (0px drift).
+function measurePostureLayoutHold(
+  guidanceEl: HTMLElement | null,
+  anchorEl: HTMLElement | null,
+): {
+  holdPx: number
+  anchorEl: HTMLElement
+  beforeAnchorTop: number
+  beforeAnchorDocTop: number
+  beforeScrollX: number
+  beforeScrollY: number
+} | null {
+  if (typeof window === 'undefined' || !guidanceEl || !anchorEl) return null
+  const guidanceRect = guidanceEl.getBoundingClientRect()
+  const anchorRect = anchorEl.getBoundingClientRect()
+  const beforeScrollX = window.scrollX
+  const beforeScrollY = window.scrollY
+  const beforeAnchorTop = anchorRect.top
+  const beforeAnchorDocTop = beforeAnchorTop + beforeScrollY
+  if (guidanceRect.height <= 0) return null
+
+  let mTop = 0
+  let mBot = 0
+  let prevMarginBot = 0
+  let nextMarginTop = 0
+  try {
+    const gStyle = window.getComputedStyle(guidanceEl)
+    mTop = parseFloat(gStyle.marginTop) || 0
+    mBot = parseFloat(gStyle.marginBottom) || 0
+    prevMarginBot = precedingFlowBottomMargin(guidanceEl)
+    nextMarginTop = effectiveTopMargin(anchorEl)
+  } catch {
+    // Fall back to border-box height if computed styles are unavailable.
+  }
+
+  const withGuidanceSpan =
+    Math.max(prevMarginBot, mTop) + guidanceRect.height + Math.max(mBot, nextMarginTop)
+  const holdPx = Math.max(
+    0,
+    Math.round((withGuidanceSpan - prevMarginBot - nextMarginTop) * 100) / 100,
+  )
+  return {
+    holdPx,
+    anchorEl,
+    beforeAnchorTop,
+    beforeAnchorDocTop,
+    beforeScrollX,
+    beforeScrollY,
+  }
+}
+
+type PostureLayoutHold = {
+  px: number
+  initialPx: number
+  location: 'form' | 'status'
+  initialContentWidth: number
+  initialFontPx: number | null
+}
+
 export function ReportPage() {
   const [text, setText] = useState('')
+  const [submittedText, setSubmittedText] = useState<string | null>(null)
+  const [failedText, setFailedText] = useState<string | null>(null)
   const [state, setState] = useState<'idle' | 'sending' | 'done' | 'failed'>(
     'idle',
   )
@@ -164,24 +427,42 @@ export function ReportPage() {
   const shownNow = useRef<string | null>(null)
   // One card, one seal, even when its warning moves on the page.
   const [seals] = useState(() => new Map<string, Seal>())
+  // Earlier warnings that have already had their chance to focus never steal
+  // focus from a newer current-appeal warning when the tree switches.
+  const [offeredWarnings] = useState(() => new Set<number>())
+  const mainRef = useRef<HTMLElement>(null)
+  const formRef = useRef<HTMLFormElement>(null)
+  const guidanceRef = useRef<HTMLElement>(null)
   const statusRef = useRef<HTMLDivElement>(null)
+  const priorReceiptRef = useRef<HTMLDivElement>(null)
+  const appealFormRef = useRef<HTMLFormElement>(null)
+  const askParagraphRef = useRef<HTMLParagraphElement>(null)
+  const retryButtonRef = useRef<HTMLButtonElement>(null)
+  const failureNoticeId = useId()
   // The telephone link she last moved to, kept so that a link the page
   // draws anew under her can be found again.
   const lastCall = useRef<LastCall | null>(null)
+  const lastWarningControl = useRef<LastWarningControl | null>(null)
   // The retry she sent from an earlier receipt's notice, until that notice takes her place.
   const retried = useRef<number | null>(null)
   useEffect(() => {
     const noted = (event: FocusEvent) => {
-      const link = event.target instanceof Element ? event.target.closest('a[href^="tel:"]') : null
+      const target = event.target instanceof Element ? event.target : null
+      const rawLink = target ? target.closest('a[href^="tel:"]') : null
+      const link = rawLink && !rawLink.closest('[data-urgent-announcement]') ? rawLink : null
       lastCall.current = link
         ? { el: link, href: link.getAttribute('href') ?? '', scope: callScope(link), trail: trailOf(link) } : null
+      lastWarningControl.current = !link && target ? warningControlOf(target) : null
     }
     // She left the link herself (it is still on the page): forget it. A link
     // the page drew away is no longer connected, and is kept.
     const left = (event: FocusEvent) => {
-      const link = event.target
+      const target = event.target
       queueMicrotask(() => {
-        if (lastCall.current?.el === link && link instanceof Element && link.isConnected) lastCall.current = null
+        if (lastCall.current?.el === target && target instanceof Element && target.isConnected) lastCall.current = null
+        if (lastWarningControl.current?.el === target && target instanceof Element && target.isConnected) {
+          lastWarningControl.current = null
+        }
       })
     }
     document.addEventListener('focusin', noted)
@@ -191,7 +472,7 @@ export function ReportPage() {
       document.removeEventListener('focusout', left)
     }
   }, [])
-  const place = (target: HTMLElement) => placeFocus(target, lastCall.current)
+  const place = (target: HTMLElement) => placeFocus(target, lastCall.current, null, lastWarningControl.current)
   const reportField = useRef<HTMLTextAreaElement>(null)
   const [completion, setCompletion] = useState(0)
   const [contestAnswered, setContestAnswered] = useState(0)
@@ -200,6 +481,31 @@ export function ReportPage() {
   const live = useRef(false)
   const submissionGeneration = useRef(0)
   const submissionController = useRef<AbortController | null>(null)
+  const failedDraftRef = useRef<string | null>(null)
+  const draftEditedRef = useRef(false)
+  const deferredUrgentNoticesRef = useRef<Set<AppealAttempt>>(new Set())
+  const [deferredUrgentSeq, setDeferredUrgentSeq] = useState(0)
+  const revealDeferredUrgentGuidance = () => {
+    if (deferredUrgentNoticesRef.current.size > 0) {
+      const toClear = new Set(deferredUrgentNoticesRef.current)
+      deferredUrgentNoticesRef.current.clear()
+      setNotices((previous) => previous.filter((item) => !toClear.has(item.attempt)))
+    }
+    setAppealGuidance((previous) => {
+      if (!previous.some((item) => item.deferredUntilRelease)) return previous
+      const doc = mainRef.current?.ownerDocument ?? document
+      const active = doc.activeElement
+      const inEditor = active instanceof HTMLElement
+        && active.closest('textarea, input, select, [contenteditable]') !== null
+        && !active.matches(':disabled')
+      const busyNow = draftEditedRef.current || inEditor || hasActiveTextSelection(doc)
+      return previous.map((item) =>
+        item.deferredUntilRelease
+          ? { ...item, deferredUntilRelease: false, keepFormSurface: item.keepFormSurface || busyNow }
+          : item,
+      )
+    })
+  }
   useEffect(() => {
     live.current = true
     return () => {
@@ -207,12 +513,118 @@ export function ReportPage() {
       ++submissionGeneration.current
       submissionController.current?.abort()
       submissionController.current = null
+      deferredUrgentNoticesRef.current.clear()
     }
   }, [])
   // §5.1a(iv): uncertainty keeps help prominent. Only a successful,
   // explicit false can reduce it to the permanent root safety strip.
   const [elevateSafetyLine, setElevateSafetyLine] = useState(true)
   const [guidanceFocused, setGuidanceFocused] = useState(false)
+  const [postureLayoutHold, setPostureLayoutHold] = useState<PostureLayoutHold | null>(null)
+  const postureLayoutHoldRef = useRef<PostureLayoutHold | null>(null)
+  postureLayoutHoldRef.current = postureLayoutHold
+  const elevateSafetyLineRef = useRef(true)
+  const guidanceFocusedRef = useRef(false)
+  const completedGuidanceRef = useRef(false)
+  const textRef = useRef(text)
+  textRef.current = text
+  const pointerOverMainRef = useRef(false)
+  const guidanceExposedRef = useRef(false)
+  const pendingLayoutAnchorRef = useRef<{
+    location: 'form' | 'status'
+    anchorEl: HTMLElement
+    beforeAnchorTop: number
+    beforeAnchorDocTop: number
+    beforeScrollX: number
+    beforeScrollY: number
+    calibrated: boolean
+  } | null>(null)
+  const pendingPostureLower = useRef(false)
+
+  const clearPostureLayoutHold = () => {
+    pendingLayoutAnchorRef.current = null
+    postureLayoutHoldRef.current = null
+    setPostureLayoutHold(null)
+  }
+
+  const findPostureAnchorElement = (completed: boolean): HTMLElement | null => {
+    if (!completed) return formRef.current
+    const nextInStatus = guidanceRef.current?.nextElementSibling
+    if (nextInStatus instanceof HTMLElement && nextInStatus.getBoundingClientRect().height > 0) {
+      return nextInStatus
+    }
+    const candidates = [priorReceiptRef.current, appealFormRef.current, askParagraphRef.current]
+    for (const candidate of candidates) {
+      if (candidate && candidate.isConnected && candidate.getBoundingClientRect().height > 0) {
+        return candidate
+      }
+    }
+    return nextInStatus instanceof HTMLElement
+      ? nextInStatus
+      : (priorReceiptRef.current ?? appealFormRef.current ?? askParagraphRef.current)
+  }
+
+  const hasEngagedWithExposedLayout = (relatedFocusTarget: EventTarget | null = null) => {
+    if (completedGuidanceRef.current) return true
+    if (textRef.current.length > 0) return true
+    if (pendingPostureLower.current) return true
+    if (pointerOverMainRef.current) return true
+    const main = mainRef.current
+    const doc = main?.ownerDocument ?? (typeof document !== 'undefined' ? document : null)
+    if (doc) {
+      const active = doc.activeElement
+      if (active instanceof Element && main !== null && main.contains(active)) return true
+      if (relatedFocusTarget instanceof Node && main !== null && main.contains(relatedFocusTarget)) {
+        return true
+      }
+      if (hasActiveTextSelection(doc)) return true
+    }
+    if (typeof window !== 'undefined' && window.scrollY > 0) {
+      return true
+    }
+    if (guidanceExposedRef.current) return true
+    return false
+  }
+
+  const capturePostureHoldBeforeLower = (relatedFocusTarget: EventTarget | null = null) => {
+    if (!hasEngagedWithExposedLayout(relatedFocusTarget)) return
+    const completed = completedGuidanceRef.current
+    const anchorEl = findPostureAnchorElement(completed)
+    const measured = measurePostureLayoutHold(guidanceRef.current, anchorEl)
+    if (!measured || measured.holdPx <= 0) return
+    const location: 'form' | 'status' = completed ? 'status' : 'form'
+    pendingLayoutAnchorRef.current = {
+      location,
+      anchorEl: measured.anchorEl,
+      beforeAnchorTop: measured.beforeAnchorTop,
+      beforeAnchorDocTop: measured.beforeAnchorDocTop,
+      beforeScrollX: measured.beforeScrollX,
+      beforeScrollY: measured.beforeScrollY,
+      calibrated: false,
+    }
+    setPostureLayoutHold({
+      px: measured.holdPx,
+      initialPx: measured.holdPx,
+      location,
+      initialContentWidth: readContentWidth(mainRef.current),
+      initialFontPx: readRootFontPx(),
+    })
+  }
+
+  useEffect(() => subscribePointerPressHeld((held) => {
+    if (!held && pendingPostureLower.current && !responseLatch.current) {
+      if (!guidanceFocusedRef.current) {
+        capturePostureHoldBeforeLower()
+      }
+      pendingPostureLower.current = false
+      elevateSafetyLineRef.current = false
+      setElevateSafetyLine(false)
+    }
+  }), [])
+  useEffect(() => subscribeArmedPointerPress((armedHeld) => {
+    if (armedHeld) return
+    revealDeferredUrgentGuidance()
+  }), [])
   useEffect(() => {
     const controller = new AbortController()
     let active = true
@@ -223,10 +635,25 @@ export function ReportPage() {
         })
         if (!response.ok) return
         const posture: unknown = await response.json()
-        if (active && typeof posture === 'object' && posture !== null
-            && !Array.isArray(posture) && 'elevate_safety_line' in posture
-            && posture.elevate_safety_line === false && !responseLatch.current) {
-          setElevateSafetyLine(false)
+        if (!active || typeof posture !== 'object' || posture === null
+            || Array.isArray(posture) || !('elevate_safety_line' in posture)) {
+          return
+        }
+        if (posture.elevate_safety_line === true) {
+          pendingPostureLower.current = false
+          clearPostureLayoutHold()
+          elevateSafetyLineRef.current = true
+          setElevateSafetyLine(true)
+        } else if (posture.elevate_safety_line === false && !responseLatch.current) {
+          if (isPointerPressHeld()) {
+            pendingPostureLower.current = true
+          } else {
+            if (!guidanceFocusedRef.current) {
+              capturePostureHoldBeforeLower()
+            }
+            elevateSafetyLineRef.current = false
+            setElevateSafetyLine(false)
+          }
         }
       } catch {
         // A failed read cannot lower the posture or block the form/help.
@@ -239,14 +666,16 @@ export function ReportPage() {
     }
   }, [])
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault()
+  async function submitReport(isRetry = false) {
     if (!live.current || submissionController.current) return
+    const draftText = text
+    if (!isRetry && failedDraftRef.current !== null && draftText === failedDraftRef.current) return
     const controller = new AbortController()
     submissionController.current = controller
     const generation = ++submissionGeneration.current
     const current = () => live.current
       && submissionGeneration.current === generation && !controller.signal.aborted
+    disarmConsequentialPresses()
     setState('sending')
     try {
       const r = await fetch('/api/reports', {
@@ -257,7 +686,7 @@ export function ReportPage() {
         // facts — the edge refuses a body that claims any of them. So is
         // who she is: no session exists, so the body names nobody.
         body: JSON.stringify({
-          content_text: text,
+          content_text: draftText,
         }),
       })
       if (!r.ok) throw new Error(r.statusText)
@@ -269,6 +698,8 @@ export function ReportPage() {
       const received = body as Result
       if (received.safety_line_elevated === true) {
         responseLatch.current = true
+        pendingPostureLower.current = false
+        clearPostureLayoutHold()
         setResponseElevated(true)
       }
       if (received.receipt !== result?.receipt) {
@@ -276,12 +707,23 @@ export function ReportPage() {
         setContest(null)
         setWhy('')
       }
+      disarmConsequentialPresses()
+      failedDraftRef.current = null
+      clearPostureLayoutHold()
+      setFailedText(null)
+      setSubmittedText(draftText)
       setResult(received)
       setState('done')
       setCompletion((value) => value + 1)
     } catch {
       // Client abort/departure is not evidence of server cancellation/nonreceipt.
       if (current()) {
+        // Set synchronously before finally clears submissionController so a
+        // microtask requestSubmit() before React commits cannot duplicate POST.
+        disarmConsequentialPresses()
+        failedDraftRef.current = draftText
+        clearPostureLayoutHold()
+        setFailedText(draftText)
         setState('failed')
         setCompletion((value) => value + 1)
       }
@@ -290,22 +732,43 @@ export function ReportPage() {
     }
   }
 
+  const failedUnchanged = state === 'failed' && failedText !== null && text === failedText
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    if (failedUnchanged || (failedDraftRef.current !== null && text === failedDraftRef.current)) return
+    await submitReport(false)
+  }
+
+  function retryReport() {
+    if (document.activeElement === retryButtonRef.current && statusRef.current) {
+      placeFocus(statusRef.current, lastCall.current, null, lastWarningControl.current)
+    }
+    void submitReport(true)
+  }
+
   // ruling 252: "this is wrong", through the same door, proved by ~~the
   // receipt's token~~ her receipt and naming nobody (the server refuses a
   // named body).
-  async function contestIt(e: React.FormEvent) {
+  async function contestIt(e: React.FormEvent, expectedReceipt?: string) {
     e.preventDefault()
     if (!live.current || contestAttempt.current) return
     if (!result?.receipt) return
+    if (expectedReceipt !== undefined && result.receipt !== expectedReceipt) return
     // Her form leaves the page while the contest is out. Her status stays,
     // and her answer is told there, so she waits on it, not on the page's
     // body. The field she wrote in leaves with the form, so it does not hold her.
-    if (statusRef.current) {
-      placeFocus(statusRef.current, lastCall.current, e.currentTarget.querySelector('textarea'))
+    const focusTarget = (draftEdited || state === 'failed')
+      ? (priorReceiptRef.current ?? statusRef.current) : statusRef.current
+    if (focusTarget) {
+      placeFocus(focusTarget, lastCall.current, e.currentTarget.querySelector('textarea'), lastWarningControl.current)
     }
+    disarmConsequentialPresses()
+    clearPostureLayoutHold()
     setContest('sending')
     const attempt = { receipt: result.receipt, number: ++attemptNumber.current, why,
       reportId: result.report_id, renderToken: result.render_token }
+    if (state === 'failed') retried.current = attempt.number
     contestAttempt.current = attempt
     setNotices(previous => previous.filter(item => item.attempt.receipt !== attempt.receipt))
     await sendAppeal(attempt)
@@ -314,6 +777,7 @@ export function ReportPage() {
   // Her retry for an earlier receipt, from that receipt's own notice.
   function appealAgain(item: AppealNotice) {
     if (!live.current || item.reply !== 'failed') return
+    disarmConsequentialPresses()
     const attempt = { ...item.attempt, number: ++attemptNumber.current }
     retried.current = attempt.number
     setNotices(previous => previous.map(other => other === item
@@ -342,25 +806,51 @@ export function ReportPage() {
         // was born on a new card, and its render is confirmed there, never
         // on her own report.
         const born = admitted ? bornEmergency(reply.emergency_report) : null
+        const pointerBusy = hasArmedPointerPress()
+        const doc = mainRef.current?.ownerDocument ?? document
+        const active = doc.activeElement
+        const inEditor = active instanceof HTMLElement
+          && active.closest('textarea, input, select, [contenteditable]') !== null
+          && !active.matches(':disabled')
+        const busyForm = draftEditedRef.current || inEditor || hasActiveTextSelection(doc)
         setAppealGuidance(previous => [...previous, {
           attempt, queued,
           reportId: born ? born.reportId : admitted ? attempt.reportId : null,
           renderToken: born ? born.renderToken : admitted ? attempt.renderToken : null,
+          deferredUntilRelease: pointerBusy,
+          preAnnounced: false,
+          keepFormSurface: busyForm,
         }])
-        // Her warning carries this receipt from here on.
-        setNotices(previous => previous.filter(item => item.attempt !== attempt))
-      }
-      const words = { words: reply.words ?? null, mark: reply.mark ?? null }
-      if (current()) {
-        setContest(words)
-        setContestAnswered(value => value + 1)
-      }
-      if (reply.emergency_redirect !== true && shownNow.current !== attempt.receipt) {
-        setNotices(previous => [...previous.filter(item => item.attempt.receipt !== attempt.receipt),
-          { attempt, reply: words }])
+        // Her warning carries this receipt from here on; when an armed pointer
+        // contact is held, defer removing the sending notice until release so
+        // layout does not shift under the held contact.
+        if (pointerBusy) {
+          deferredUrgentNoticesRef.current.add(attempt)
+          setDeferredUrgentSeq((seq) => seq + 1)
+        } else {
+          setNotices(previous => previous.filter(item => item.attempt !== attempt))
+        }
+        if (current()) {
+          // Do not render an empty .banner--ok or move focus to #report-status
+          // for an emergency redirect; the warning (and hasResultWarning) owns it.
+          setContest(null)
+        }
+      } else {
+        const words = { words: reply.words ?? null, mark: reply.mark ?? null }
+        if (current()) {
+          disarmConsequentialPresses()
+          setContest(words)
+          setContestAnswered(value => value + 1)
+        }
+        if (shownNow.current !== attempt.receipt) {
+          disarmConsequentialPresses()
+          setNotices(previous => [...previous.filter(item => item.attempt.receipt !== attempt.receipt),
+            { attempt, reply: words }])
+        }
       }
     } catch {
       if (!live.current) return
+      disarmConsequentialPresses()
       if (current()) {
         contestAttempt.current = null
         setContest('failed')
@@ -371,15 +861,19 @@ export function ReportPage() {
     }
   }
 
+  const draftEdited = state === 'done' && result !== null && !result.emergency_redirect
+    && submittedText !== null && text !== submittedText
+  draftEditedRef.current = draftEdited
+
   // Her next report's send takes away her status's outcome, and any
   // telephone link in it: if she was on one, she is put on the same number.
   useEffect(() => {
-    if (state === 'sending') placeFocus(null, lastCall.current)
+    if (state === 'sending') placeFocus(null, lastCall.current, null, lastWarningControl.current)
   }, [state])
   useEffect(() => {
     if (completion > 0 && (state === 'done' || state === 'failed')) {
       const status = statusRef.current
-      if (status) placeFocus(status, lastCall.current, reportField.current)
+      if (status) placeFocus(status, lastCall.current, reportField.current, lastWarningControl.current)
     }
   }, [completion, state])
   // Her contest's answer is told in her status, as her report's is, and
@@ -387,25 +881,332 @@ export function ReportPage() {
   // answer is not shown, and she is not moved. A place she chose inside her
   // status (her receipt link) is already beside the answer, and she keeps it.
   useEffect(() => {
-    const status = statusRef.current
-    if (contestAnswered > 0 && state === 'done' && status
-        && !status.contains(status.ownerDocument.activeElement)) placeFocus(status, lastCall.current)
+    const target = draftEdited ? priorReceiptRef.current : statusRef.current
+    if (contestAnswered > 0 && state === 'done' && target
+        && !target.contains(target.ownerDocument.activeElement)) {
+      placeFocus(target, lastCall.current, null, lastWarningControl.current)
+    }
   }, [contestAnswered])
-
-  // An emergency appeal still needs its own guidance when a newer receipt
-  // is on screen. Only a render for the admitted original can confirm it.
-  const currentAppealGuidance = state === 'done' && !result?.emergency_redirect
-    && appealGuidance.some(item => item.attempt === contestAttempt.current)
-  const warnings = appealGuidance.map(item => (
-    <Deflection key={item.attempt.number} reportId={item.reportId} queued={item.queued}
-                receipt={item.attempt.receipt} renderToken={item.renderToken} appeal
-                seals={seals} place={place}
-                secondary={!currentAppealGuidance || item.attempt !== contestAttempt.current} />
-  ))
   // The receipt on screen tells its own outcome in its status; every other
   // receipt's appeal outcome is told here, with that receipt's link.
   const shownReceipt = state === 'done' ? result?.receipt ?? null : null
   shownNow.current = shownReceipt
+  const visibleAppealGuidance = appealGuidance.filter((item) => !item.deferredUntilRelease)
+  const deferredUrgentCount = appealGuidance.length - visibleAppealGuidance.length
+
+  // Mark deferred urgent guidance as preAnnounced ONLY after a render with
+  // deferredUrgentCount > 0 actually commits [data-urgent-announcement] to the DOM.
+  // If pointer release batches before commit, preAnnounced stays false so the
+  // mounted <Deflection> heading itself announces assertively.
+  const hasUnmarkedDeferredUrgent = appealGuidance.some(
+    (item) => item.deferredUntilRelease && !item.preAnnounced,
+  )
+  useEffect(() => {
+    if (!hasUnmarkedDeferredUrgent) return
+    setAppealGuidance((previous) => {
+      if (!previous.some((item) => item.deferredUntilRelease && !item.preAnnounced)) {
+        return previous
+      }
+      return previous.map((item) =>
+        item.deferredUntilRelease && !item.preAnnounced
+          ? { ...item, preAnnounced: true }
+          : item,
+      )
+    })
+  }, [hasUnmarkedDeferredUrgent, deferredUrgentSeq])
+
+  // Bound urgent deflection deferral so emergency 911 guidance and its §5.8 seal
+  // can never stall indefinitely if a browser or OS drops pointer-release events.
+  const hasDeferredUrgent = deferredUrgentCount > 0
+  useEffect(() => {
+    if (!hasDeferredUrgent) return
+    const timer = setTimeout(() => {
+      disarmConsequentialPresses()
+      revealDeferredUrgentGuidance()
+    }, DEFER_URGENT_MAX_MS)
+    return () => { clearTimeout(timer) }
+  }, [hasDeferredUrgent])
+
+  // Keep intended focus visible when earlier urgent guidance or appeal notices
+  // shift layout above it (including when shownReceipt flips A -> null and
+  // surfaces an already-present notice for A). Runs after child Deflection
+  // effects so genuine focus handoffs to a new urgent warning are preserved.
+  useEffect(() => {
+    if (visibleAppealGuidance.length === 0 && notices.length === 0) return
+    keepFocusedInViewport(mainRef.current)
+  }, [visibleAppealGuidance.length, appealGuidance, notices, shownReceipt])
+
+  const showGuidance = elevateSafetyLine || responseElevated || guidanceFocused
+  const completedGuidance = state === 'done' && result !== null
+  completedGuidanceRef.current = completedGuidance
+
+  useEffect(() => {
+    if (!showGuidance) {
+      guidanceExposedRef.current = false
+      pointerOverMainRef.current = false
+      return
+    }
+    const main = mainRef.current
+    if (!main) return
+    let rafId: number | null = null
+    let exposureTimer: ReturnType<typeof setTimeout> | null = null
+    let sawScrolledAway = typeof window !== 'undefined' && window.scrollY > 0
+
+    const clearExposure = () => {
+      if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafId)
+        rafId = null
+      }
+      if (exposureTimer !== null) {
+        clearTimeout(exposureTimer)
+        exposureTimer = null
+      }
+    }
+
+    const scheduleExposure = () => {
+      clearExposure()
+      guidanceExposedRef.current = false
+      const armTimer = () => {
+        rafId = null
+        exposureTimer = setTimeout(() => {
+          exposureTimer = null
+          guidanceExposedRef.current = true
+        }, POSTURE_EXPOSURE_MS)
+      }
+      if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+        rafId = window.requestAnimationFrame(armTimer)
+      } else {
+        armTimer()
+      }
+    }
+
+    scheduleExposure()
+
+    const onPointerOverMain = (event: Event) => {
+      if (event.target instanceof Node && main.contains(event.target)) {
+        pointerOverMainRef.current = true
+      }
+    }
+    const onPointerLeaveMain = () => {
+      pointerOverMainRef.current = false
+    }
+    const onScroll = () => {
+      if (typeof window === 'undefined') return
+      if (window.scrollY > 0) {
+        sawScrolledAway = true
+      } else if (sawScrolledAway) {
+        // A transient scroll that returned to scrollY === 0 before passive
+        // exposure elapsed resets the timer, without wiping an already-earned
+        // exposure on a brief wheel bounce back to the top.
+        sawScrolledAway = false
+        if (!guidanceExposedRef.current) scheduleExposure()
+      }
+    }
+    main.addEventListener('pointermove', onPointerOverMain, true)
+    main.addEventListener('mousemove', onPointerOverMain, true)
+    main.addEventListener('pointerdown', onPointerOverMain, true)
+    main.addEventListener('touchstart', onPointerOverMain, true)
+    main.addEventListener('mousedown', onPointerOverMain, true)
+    main.addEventListener('pointerleave', onPointerLeaveMain)
+    main.addEventListener('mouseleave', onPointerLeaveMain)
+    window.addEventListener('scroll', onScroll, true)
+    return () => {
+      clearExposure()
+      guidanceExposedRef.current = false
+      pointerOverMainRef.current = false
+      main.removeEventListener('pointermove', onPointerOverMain, true)
+      main.removeEventListener('mousemove', onPointerOverMain, true)
+      main.removeEventListener('pointerdown', onPointerOverMain, true)
+      main.removeEventListener('touchstart', onPointerOverMain, true)
+      main.removeEventListener('mousedown', onPointerOverMain, true)
+      main.removeEventListener('pointerleave', onPointerLeaveMain)
+      main.removeEventListener('mouseleave', onPointerLeaveMain)
+      window.removeEventListener('scroll', onScroll, true)
+    }
+  }, [showGuidance, completedGuidance])
+
+  const hasPostureLayoutHold = postureLayoutHold !== null
+  useEffect(() => {
+    if (!hasPostureLayoutHold || typeof window === 'undefined') return
+    const rescaleGeometry = () => {
+      const hold = postureLayoutHoldRef.current
+      if (!hold) return
+      const currentContentWidth = readContentWidth(mainRef.current)
+      const currentFontPx = readRootFontPx()
+      let scale = 1
+      if (hold.initialContentWidth > 0 && currentContentWidth > 0) {
+        scale *= hold.initialContentWidth / currentContentWidth
+      }
+      if (
+        hold.initialFontPx !== null &&
+        hold.initialFontPx > 0 &&
+        currentFontPx !== null &&
+        currentFontPx > 0
+      ) {
+        const fontRatio = currentFontPx / hold.initialFontPx
+        scale *= fontRatio * fontRatio
+      }
+      const nextPx = Math.min(
+        hold.initialPx,
+        Math.max(0, Math.round(hold.initialPx * scale * 64) / 64),
+      )
+      if (Math.abs(nextPx - hold.px) > 0.25) {
+        setPostureLayoutHold((prev) =>
+          prev && prev.location === hold.location ? { ...prev, px: nextPx } : prev,
+        )
+      }
+    }
+    window.addEventListener('resize', rescaleGeometry)
+    window.addEventListener('orientationchange', rescaleGeometry)
+    window.visualViewport?.addEventListener('resize', rescaleGeometry)
+    let mutationObserver: MutationObserver | null = null
+    if (typeof MutationObserver !== 'undefined' && document.documentElement) {
+      mutationObserver = new MutationObserver(rescaleGeometry)
+      mutationObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['style', 'class'],
+      })
+    }
+    let resizeObserver: ResizeObserver | null = null
+    if (typeof ResizeObserver !== 'undefined' && mainRef.current) {
+      resizeObserver = new ResizeObserver(rescaleGeometry)
+      resizeObserver.observe(mainRef.current)
+    }
+    return () => {
+      window.removeEventListener('resize', rescaleGeometry)
+      window.removeEventListener('orientationchange', rescaleGeometry)
+      window.visualViewport?.removeEventListener('resize', rescaleGeometry)
+      mutationObserver?.disconnect()
+      resizeObserver?.disconnect()
+    }
+  }, [hasPostureLayoutHold])
+
+  useLayoutEffect(() => {
+    const anchor = pendingLayoutAnchorRef.current
+    if (!anchor || showGuidance) return
+    if (
+      (anchor.location === 'form' && completedGuidance) ||
+      (anchor.location === 'status' && !completedGuidance)
+    ) {
+      pendingLayoutAnchorRef.current = null
+      return
+    }
+    const anchorEl = anchor.anchorEl.isConnected
+      ? anchor.anchorEl
+      : findPostureAnchorElement(anchor.location === 'status')
+    if (!anchorEl || typeof window === 'undefined') {
+      pendingLayoutAnchorRef.current = null
+      return
+    }
+    const nowRect = anchorEl.getBoundingClientRect()
+    const nowDocTop = nowRect.top + window.scrollY
+    const docDrift = nowDocTop - anchor.beforeAnchorDocTop
+    if (
+      !anchor.calibrated &&
+      Math.abs(docDrift) > 0.25 &&
+      postureLayoutHold !== null &&
+      postureLayoutHold.location === anchor.location &&
+      postureLayoutHold.px > 0
+    ) {
+      const nextHold = Math.max(0, Math.round((postureLayoutHold.px - docDrift) * 100) / 100)
+      anchor.calibrated = true
+      if (Math.abs(nextHold - postureLayoutHold.px) > 0.25) {
+        setPostureLayoutHold((prev) =>
+          prev && prev.location === anchor.location
+            ? { ...prev, px: nextHold, initialPx: nextHold }
+            : prev,
+        )
+        return
+      }
+    }
+    if (
+      typeof window.scrollTo === 'function' &&
+      (Math.abs(window.scrollY - anchor.beforeScrollY) > 0.5 ||
+        Math.abs(window.scrollX - anchor.beforeScrollX) > 0.5)
+    ) {
+      try {
+        window.scrollTo({
+          left: anchor.beforeScrollX,
+          top: anchor.beforeScrollY,
+          behavior: 'instant',
+        })
+      } catch {
+        window.scrollTo(anchor.beforeScrollX, anchor.beforeScrollY)
+      }
+    }
+    const finalTop = anchorEl.getBoundingClientRect().top
+    if (Math.abs(finalTop - anchor.beforeAnchorTop) > 1) {
+      keepFocusedInViewport(mainRef.current)
+    }
+    pendingLayoutAnchorRef.current = null
+  }, [showGuidance, completedGuidance, postureLayoutHold])
+
+  // An emergency appeal still needs its own guidance when a newer receipt
+  // is on screen. Only a render for the admitted original can confirm it.
+  const currentAppealMatch = state === 'done' && !result?.emergency_redirect
+    ? visibleAppealGuidance.find(item => item.attempt === contestAttempt.current) ?? null
+    : null
+  const currentAppealGuidance = currentAppealMatch !== null
+    && !currentAppealMatch.keepFormSurface
+    && !draftEdited
+  const deferredUrgentAnnouncement = (
+    <div
+      aria-live="assertive"
+      aria-atomic="true"
+      data-urgent-announcement=""
+      style={{
+        position: 'fixed',
+        width: '1px',
+        height: '1px',
+        padding: 0,
+        margin: '-1px',
+        overflow: 'hidden',
+        clip: 'rect(0, 0, 0, 0)',
+        clipPath: 'inset(50%)',
+        whiteSpace: 'nowrap',
+        border: 0,
+        pointerEvents: 'none',
+      }}
+    >
+      {deferredUrgentCount > 0 ? (
+        <span key={deferredUrgentSeq}>
+          If someone may be in danger, call <a href="tel:911" tabIndex={-1}>911</a> now
+        </span>
+      ) : null}
+    </div>
+  )
+  const renderWarning = (
+    item: AppealGuidance,
+    isSecondary: boolean,
+    extraLiveAnnouncement?: ReactNode,
+  ) => (
+    <Deflection key={item.attempt.number} reportId={item.reportId} queued={item.queued}
+                receipt={item.attempt.receipt} renderToken={item.renderToken} appeal
+                seals={seals} place={place}
+                attemptNumber={item.attempt.number} offeredWarnings={offeredWarnings}
+                secondary={isSecondary} preAnnounced={item.preAnnounced}
+                extraLiveAnnouncement={extraLiveAnnouncement} />
+  )
+  const primaryAppealWarning = currentAppealGuidance ? currentAppealMatch : null
+  const secondaryWarnings = visibleAppealGuidance
+    .filter(item => item !== primaryAppealWarning)
+    .map(item => renderWarning(item, true))
+  const warnings = primaryAppealWarning
+    ? [renderWarning(primaryAppealWarning, false, result?.emergency_redirect ? undefined : deferredUrgentAnnouncement), ...secondaryWarnings]
+    : secondaryWarnings
+  const hasResultNotice = Boolean(result?.receipt
+    && notices.some(item => item.attempt.receipt === result.receipt))
+  const hasResultWarning = Boolean(result?.receipt
+    && appealGuidance.some(item => item.attempt.receipt === result.receipt))
+  const showPriorReceipt =
+    (draftEdited && result !== null && !result.emergency_redirect)
+    || (state === 'failed' && result !== null && !result.emergency_redirect
+      && result.disposition === 'admitted' && Boolean(result.card_id)
+      && !hasResultNotice && !hasResultWarning)
+  const showAppealForm = Boolean(result?.receipt)
+    && contestState !== 'sending' && !(contestState && typeof contestState === 'object')
+    && !hasResultWarning
+    && (state === 'done' || (state === 'failed' && showPriorReceipt))
   // Her retry's button leaves with its reviewResponseWords.unconfirmed notice while the retry is
   // out; its notice stays, and tells the answer, so it takes her place once.
   const takeRetry = (target: HTMLElement) => {
@@ -435,22 +1236,29 @@ export function ReportPage() {
         receipt={result.receipt}
         renderToken={result.render_token}
         seals={seals} place={place}
+        extraLiveAnnouncement={deferredUrgentAnnouncement}
       />}
       {warnings}
       {earlierAppeals}
     </>
   }
 
-  const showGuidance = elevateSafetyLine || responseElevated || guidanceFocused
-  const completedGuidance = state === 'done' && result !== null
   const guidance = (
     <section
+      ref={guidanceRef}
       className="intake-emergency-guidance"
       aria-labelledby="intake-emergency-heading"
-      onFocus={() => setGuidanceFocused(true)}
+      onFocus={() => {
+        guidanceFocusedRef.current = true
+        setGuidanceFocused(true)
+      }}
       onBlur={(event) => {
         // A safe reply must not remove the link someone is using.
         if (!event.currentTarget.contains(event.relatedTarget)) {
+          if (!elevateSafetyLineRef.current && !responseLatch.current) {
+            capturePostureHoldBeforeLower(event.relatedTarget)
+          }
+          guidanceFocusedRef.current = false
           setGuidanceFocused(false)
         }
       }}
@@ -461,14 +1269,28 @@ export function ReportPage() {
   )
 
   return <>
-    <main>
+    <main ref={mainRef}>
       <h1>Report a campus issue</h1>
       {/* ARCHITECTURE.md 5.8: an earlier receipt's emergency direction is
           read before any other response on the page. */}
       {warnings}
       {earlierAppeals}
+      {deferredUrgentAnnouncement}
       {showGuidance && !completedGuidance && guidance}
-      <form onSubmit={submit} aria-describedby="report-status">
+      {!showGuidance && !completedGuidance && postureLayoutHold?.location === 'form' && postureLayoutHold.px > 0 && (
+        <div
+          aria-hidden="true"
+          data-posture-layout-hold=""
+          style={{ height: `${postureLayoutHold.px}px`, pointerEvents: 'none' }}
+        />
+      )}
+      <form
+        ref={formRef}
+        onSubmit={submit}
+        className={draftEdited ? 'report-form report-form--edited' : 'report-form'}
+        data-draft-state={draftEdited ? 'edited' : undefined}
+        aria-describedby={draftEdited ? undefined : 'report-status'}
+      >
         <label htmlFor="content">What is happening, and where?</label>
         <textarea
           id="content"
@@ -477,10 +1299,24 @@ export function ReportPage() {
           rows={5}
           maxLength={20000}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            disarmConsequentialPresses()
+            if (postureLayoutHold?.location === 'status') {
+              clearPostureLayoutHold()
+            }
+            setText(e.target.value)
+            if (failedDraftRef.current !== null || failedText !== null) {
+              failedDraftRef.current = null
+              setFailedText(null)
+            }
+          }}
           disabled={state === 'sending'}
         />
-        <button type="submit" disabled={state === 'sending' || !text.trim()}>
+        <button
+          type="submit"
+          data-action-key="report-submit"
+          disabled={state === 'sending' || failedUnchanged || !text.trim()}
+        >
           {state === 'sending' ? 'Sending…' : 'Send report'}
         </button>
       </form>
@@ -494,6 +1330,13 @@ export function ReportPage() {
         {/* Identity changes on every completion; the live status node stays. */}
         <div key={completion}>
           {showGuidance && completedGuidance && guidance}
+          {!showGuidance && completedGuidance && postureLayoutHold?.location === 'status' && postureLayoutHold.px > 0 && (
+            <div
+              aria-hidden="true"
+              data-posture-layout-hold=""
+              style={{ height: `${postureLayoutHold.px}px`, pointerEvents: 'none' }}
+            />
+          )}
           {state === 'sending' && (
             <div className="banner banner--pending">
               <strong>Not yet received.</strong> If this page closes before
@@ -505,24 +1348,39 @@ export function ReportPage() {
               ponytail: a static mark; WS-1's instrument refuses them on a
               real campus, and until it lands this page is fictional only. */}
           {state === 'failed' && (
-            <div className="banner banner--pending">
-              {/* A failed reply is not proof the server did not commit. */}
-              <strong>We could not confirm that your report was
-              received.</strong> Your words are still in the form. You can
-              send them again. To reach someone by phone, call Campus
-              Facilities at <a href="tel:555-0100">555-0100 (demo)</a>. If
-              anyone is in danger, call <a href="tel:911">911</a> now.{' '}
-              <small>DRAFT — not seated</small>
+            <div className="report-failure">
+              <div id={failureNoticeId} className="banner banner--pending">
+                {/* A failed reply is not proof the server did not commit. */}
+                <strong>We could not confirm that your report was
+                received.</strong> Your words are still in the form. You can
+                send them again. To reach someone by phone, call Campus
+                Facilities at <a href="tel:555-0100">555-0100 (demo)</a>. If
+                anyone is in danger, call <a href="tel:911">911</a> now.{' '}
+                <small>DRAFT — not seated</small>
+              </div>
+              {failedUnchanged && (
+                <button
+                  ref={retryButtonRef}
+                  type="button"
+                  className="button--retry"
+                  data-action-key="report-retry"
+                  disabled={!text.trim()}
+                  aria-describedby={failureNoticeId}
+                  onClick={retryReport}
+                >
+                  Send report again
+                </button>
+              )}
             </div>
           )}
-          {state === 'done' && result && !result.emergency_redirect &&
+          {state === 'done' && !draftEdited && result && !result.emergency_redirect &&
             result.disposition === 'admitted' && result.card_id && (
             <div className="banner banner--ok">
               <strong>Received.</strong> Your report is on the record.
               {result.receipt && <ReceiptLink receipt={result.receipt} />}
             </div>
           )}
-          {state === 'done' && result && !result.emergency_redirect &&
+          {state === 'done' && !draftEdited && result && !result.emergency_redirect &&
             result.disposition === 'queued' && (
             <div className="banner">
               <strong>Received, and waiting in line.</strong> Campus is
@@ -535,21 +1393,62 @@ export function ReportPage() {
             </div>
           )}
         </div>
-        {contest === 'failed' && (
+        {!draftEdited && contest === 'failed' && (
           <div className="banner banner--pending">
             <strong>{reviewResponseWords.unconfirmed}</strong>{' '}
             {reviewResponseWords.retry}
           </div>
         )}
-        {contest && typeof contest === 'object' && (
+        {!draftEdited && contest && typeof contest === 'object' && (
           <div className="banner banner--ok">
             {contest.words} <small>DRAFT — not seated</small>
           </div>
         )}
       </div>
-      {state === 'done' && result?.receipt &&
-        contest !== 'sending' && !(contest && typeof contest === 'object') && (
-        <form onSubmit={contestIt} aria-describedby="report-status">
+      {showPriorReceipt && result && (
+        <div
+          ref={priorReceiptRef}
+          tabIndex={-1}
+          className="prior-receipt"
+          data-prior-receipt="true"
+          aria-live="polite"
+        >
+          {result.disposition === 'admitted' && result.card_id && (
+            <div className="banner banner--ok banner--prior" data-receipt-state="prior">
+              <strong>Received.</strong> Your report is on the record.
+              {result.receipt && <ReceiptLink receipt={result.receipt} />}
+            </div>
+          )}
+          {result.disposition === 'queued' && (
+            <div className="banner banner--prior" data-receipt-state="prior">
+              <strong>Received, and waiting in line.</strong> Campus is
+              getting an unusual number of reports right now, so yours is
+              queued rather than opened yet — it is saved, it is not lost,
+              and it will be picked up.{' '}
+              <strong>If this is urgent, do not wait for us.</strong> Call
+              Campus Facilities <strong><a href="tel:555-0100">555-0100 (demo)</a></strong>, or <a href="tel:911">911</a> if
+              anyone is in danger.
+            </div>
+          )}
+          {draftEdited && contest === 'failed' && (
+            <div className="banner banner--pending">
+              <strong>{reviewResponseWords.unconfirmed}</strong>{' '}
+              {reviewResponseWords.retry}
+            </div>
+          )}
+          {draftEdited && contest && typeof contest === 'object' && (
+            <div className="banner banner--ok">
+              {contest.words} <small>DRAFT — not seated</small>
+            </div>
+          )}
+        </div>
+      )}
+      {showAppealForm && result?.receipt && (
+        <form
+          ref={appealFormRef}
+          onSubmit={(e) => { void contestIt(e, result.receipt ?? undefined) }}
+          aria-describedby={showPriorReceipt ? undefined : 'report-status'}
+        >
           <label htmlFor="contest-why">
             What is wrong with how this was handled?
           </label>
@@ -559,9 +1458,16 @@ export function ReportPage() {
             rows={3}
             maxLength={20000}
             value={why}
-            onChange={(e) => setWhy(e.target.value)}
+            onChange={(e) => {
+              disarmConsequentialPresses()
+              setWhy(e.target.value)
+            }}
           />
-          <button type="submit" disabled={!why.trim()}>
+          <button
+            type="submit"
+            data-action-key={`appeal-submit:${result.receipt}`}
+            disabled={!why.trim()}
+          >
             Say this is wrong
           </button>
           <p className="dim"><small>DRAFT — not seated</small></p>
@@ -570,7 +1476,7 @@ export function ReportPage() {
       {/* #528: any person may ask a named human what the campus holds or
           did about her. After the guidance, outside the banner. H-29 is
           the founder's DRAFT (ruling 69). */}
-      <p><a href="/ask">Ask a person at the campus</a>{' '}
+      <p ref={askParagraphRef}><a href="/ask">Ask a person at the campus</a>{' '}
         <small>DRAFT — not seated</small></p>
     </main>
   </>
@@ -592,7 +1498,8 @@ function AppealOutcomeNotice({ item, onRetry, place }: { item: AppealNotice; onR
       : reply === 'sending' ? 'banner' : 'banner banner--ok'}>
       {reply === 'failed' && <p>
         <span id={told}><strong>{reviewResponseWords.unconfirmed}</strong>{' '}{reviewResponseWords.retry}</span>{' '}
-        <button type="button" onClick={onRetry} aria-describedby={told}>
+        <button type="button" data-action-key={`appeal-retry:${item.attempt.receipt}`}
+                onClick={onRetry} aria-describedby={told}>
           Say this is wrong
         </button>
       </p>}
@@ -620,6 +1527,9 @@ function ReceiptLink({ receipt }: { receipt: string }) {
 // PROVISIONAL (ruling 72): chosen by the hand on 2026-10-25, unmeasured,
 // with its row in exchange/PROVISIONAL_SETTINGS.md.
 const SEAL_WAIT_MS = 10_000
+// Maximum deferral bound while an armed pointer contact is held so emergency
+// 911 guidance and its §5.8 seal can never stall indefinitely.
+const DEFER_URGENT_MAX_MS = 3_000
 
 function Deflection({
   reportId,
@@ -628,8 +1538,12 @@ function Deflection({
   renderToken,
   appeal = false,
   secondary = false,
+  preAnnounced = false,
   seals,
   place,
+  attemptNumber,
+  offeredWarnings,
+  extraLiveAnnouncement,
 }: {
   reportId: string | null
   queued: boolean
@@ -637,8 +1551,12 @@ function Deflection({
   renderToken: string | null
   appeal?: boolean
   secondary?: boolean
+  preAnnounced?: boolean
   seals: Map<string, Seal>
   place: (target: HTMLElement) => boolean
+  attemptNumber?: number
+  offeredWarnings?: Set<number>
+  extraLiveAnnouncement?: ReactNode
 }) {
   // §5.8: the deflection RENDERED — confirm that render. The seal
   // fires from the render effect, never from the submit path: a seal for
@@ -657,18 +1575,55 @@ function Deflection({
   const Surface = secondary ? 'section' : 'main'
   const Heading = secondary ? 'h2' : 'h1'
   const headingRef = useRef<HTMLHeadingElement>(null)
+  const protectedElRef = useRef<HTMLElement | null>(null)
   const focused = useRef(false)
+  const [focusKeptAway, setFocusKeptAway] = useState(false)
+  useEffect(() => () => {
+    if (protectedElRef.current) {
+      releaseUrgentFocusProtection(protectedElRef.current)
+      protectedElRef.current = null
+    }
+  }, [])
   useEffect(() => {
     const heading = headingRef.current
     if (focused.current || !heading) return
+    if (attemptNumber !== undefined && offeredWarnings?.has(attemptNumber)) {
+      focused.current = true
+      return
+    }
+    if (attemptNumber !== undefined) offeredWarnings?.add(attemptNumber)
     // A direction is read first; it takes her place only by the page's rule.
-    if (place(heading)) focused.current = true
+    if (place(heading)) {
+      focused.current = true
+      protectedElRef.current = heading
+      protectUrgentFocus(heading)
+    } else {
+      const active = heading.ownerDocument.activeElement
+      const deflectionEl = heading.closest('.deflection')
+      const inDeflection = active instanceof HTMLElement && deflectionEl !== null && deflectionEl.contains(active)
+      if (inDeflection) {
+        protectedElRef.current = active
+        protectUrgentFocus(active)
+      } else {
+        if (!secondary && !preAnnounced) {
+          setFocusKeptAway(true)
+        }
+        if (active instanceof HTMLElement && active.closest('.safety-line, a[href^="tel:"]') !== null) {
+          protectedElRef.current = active
+          protectUrgentFocus(active)
+        }
+      }
+    }
   }, [secondary])
 
   async function confirmRender(retry = false) {
     if (reportId === null || typeof renderToken !== 'string' || !renderToken) return
+    if (retry) disarmConsequentialPresses()
     const show = (state: 'confirmed' | 'failed') => {
-      if (activeReport.current === reportId) setConfirmation({ reportId, state })
+      if (activeReport.current === reportId) {
+        disarmConsequentialPresses()
+        setConfirmation({ reportId, state })
+      }
     }
     const earlier = seals.get(reportId)
     if (earlier && (earlier.pending || earlier.confirmed)) {
@@ -722,8 +1677,19 @@ function Deflection({
 
   return (
     <Surface className="deflection" aria-labelledby={secondary ? headingId : undefined}>
-      <Heading id={headingId} ref={headingRef} tabIndex={-1} aria-live={secondary ? 'assertive' : undefined}>
-        If someone may be in danger, call <a href="tel:911">911</a> now
+      <Heading
+        id={headingId}
+        ref={headingRef}
+        tabIndex={-1}
+        aria-live={(secondary || focusKeptAway) && !preAnnounced ? 'assertive' : undefined}
+      >
+        {focusKeptAway ? (
+          <span>
+            If someone may be in danger, call <a href="tel:911">911</a> now
+          </span>
+        ) : (
+          <>If someone may be in danger, call <a href="tel:911">911</a> now</>
+        )}
       </Heading>
       <p>
         Your words suggest this could be an emergency. <strong>Call <a href="tel:911">911</a></strong>,
@@ -759,7 +1725,8 @@ function Deflection({
             <>
               <p>We could not confirm that this guidance was recorded. Do not
                 wait for confirmation — call the numbers above.</p>
-              <button type="button" onClick={() => { void confirmRender(true) }}
+              <button type="button" data-action-key={`seal-retry:${reportId ?? ''}`}
+                      onClick={() => { void confirmRender(true) }}
                       disabled={confirmationState === 'retrying'}>
                 Try recording this guidance again
               </button>
@@ -773,6 +1740,7 @@ function Deflection({
         cheap; a missed emergency is not.
       </p>
       {receipt && <ReceiptLink receipt={receipt} />}
+      {extraLiveAnnouncement}
     </Surface>
   )
 }

@@ -2790,6 +2790,93 @@ purpose = "Structured ontology type metadata describing allowed attributes and s
 data_class = "condition"
 retention_basis = "campus_configuration"
 
+# ── spine.operator_command_windows ─────────────────────────────────────────
+[spine.operator_command_windows.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on registered operator command windows."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.operator_command_windows.issue_from]
+purpose = "Inclusive start timestamp of a registered operator command-ID intake window."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.operator_command_windows.issue_until]
+purpose = "Exclusive end timestamp for accepting new command IDs under this window."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.operator_command_windows.replay_until]
+purpose = "Finite retention deadline after which outcomes in this window expire and are scrubbed."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.operator_command_windows.previous_issue_until]
+purpose = "Self-FK pointer chaining forward-only command intake epochs per campus."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.operator_command_windows.policy_ref]
+purpose = "Campus authority reference naming the policy that registered this retention window."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+# ── spine.operator_commands ─────────────────────────────────────────
+[spine.operator_commands.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on operator command outcomes."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.operator_commands.command_id]
+purpose = "Client-supplied UUIDv7 idempotency key binding a triage act to its finite outcome."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.operator_commands.operator_id]
+purpose = "Witnessed staff seat UUID bound to this command while live; scrubbed to NULL at expiry."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.operator_commands.card_id]
+purpose = "Target card UUID used to re-check current access on replay while live; scrubbed to NULL at expiry."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.operator_commands.operation]
+purpose = "Closed triage act literal (one of six operations) while live; scrubbed to NULL at expiry."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.operator_commands.request_digest]
+purpose = "SHA-256 digest binding command ID to operation, target, and body while live; scrubbed to NULL at expiry."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.operator_commands.state]
+purpose = "Finite command outcome state ('committed', 'refused', or 'expired')."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.operator_commands.response_status]
+purpose = "Recorded HTTP status (200 or 409) replayed verbatim while live; scrubbed to NULL at expiry."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.operator_commands.response_body]
+purpose = "Minimal replayable JSON response payload (never member content) while live; scrubbed to NULL at expiry."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.operator_commands.expires_at]
+purpose = "Window-derived finite deadline after which this command row must be scrubbed."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.operator_commands.scrubbed_at]
+purpose = "Timestamp recorded when expiry scrubbing cleared all live association columns to NULL."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
 # ── spine.operator_roles ─────────────────────────────────────────
 [spine.operator_roles.tenant_id]
 purpose = "Campus tenant boundary enforcing FORCE-RLS on operator role grants."
@@ -3873,6 +3960,52 @@ purpose = "Monotonic sequence number breaking timestamp ties to prove exact free
 data_class = "audit_proof"
 retention_basis = "permanent_proof"
 
+[spine.send_freeze_episodes.situation_changed]
+purpose = "Immutable flag recording when a campus stop landed after an intervening freeze/lift changed the open period since the operator typed her reason."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+# ── spine.send_freeze_reason_reviews ─────────────────────────────────────────
+[spine.send_freeze_reason_reviews.review_id]
+purpose = "Primary key identifying one immutable operator confirmation or replacement of a stale-situation freeze reason."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.send_freeze_reason_reviews.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on stale-situation freeze reason reviews."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.send_freeze_reason_reviews.episode_id]
+purpose = "Campus freeze episode UUID whose stale-situation reason was confirmed or replaced."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.send_freeze_reason_reviews.decision]
+purpose = "Operator review decision ('confirmed' or 'replaced') recorded without ever unfreezing."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.send_freeze_reason_reviews.actor_ref]
+purpose = "Named human who threw the stale-situation freeze and confirmed or replaced its reason."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.send_freeze_reason_reviews.reason]
+purpose = "Visible plain-text reason confirmed or newly recorded for the standing campus freeze."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.send_freeze_reason_reviews.at]
+purpose = "Timestamp when the operator confirmed or replaced the stale-situation freeze reason."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.send_freeze_reason_reviews.review_seq]
+purpose = "Monotonic sequence number ordering append-only freeze reason review records."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
 # ── spine.send_policy ─────────────────────────────────────────
 [spine.send_policy.policy_key]
 purpose = "Primary key naming a ratified operational policy setting (freeze, caps, clocks, budgets)."
@@ -4122,6 +4255,21 @@ retention_basis = "campus_configuration"
 
 [spine.tenants.last_beat_at]
 purpose = "Heartbeat timestamp recording the worker's latest completed sweep for this campus."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.tenants.observer_run_id]
+purpose = "UUID identifying the independent beat-watch observer run that last wrote a campus liveness mark."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.tenants.observer_looked_at]
+purpose = "Database-clock timestamp recording when the independent beat-watch observer last inspected this campus."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.tenants.observer_look_again_by]
+purpose = "Observer-set deadline past which the worker page lane raises one observer_silent page; NULL after clean exit."
 data_class = "structural"
 retention_basis = "ephemeral_operational"
 

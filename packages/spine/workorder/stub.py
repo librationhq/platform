@@ -14,7 +14,8 @@ contract, the store, and every seal stay put.
 from __future__ import annotations
 
 from packages.spine.workorder.contract import (
-    Created, CreateRequest, PollResult, Refused)
+    CONTRACT_VERSION, Created, CreateRequest, PollResult, RedactedPacketView,
+    Refused)
 
 
 class StubbedVendor:
@@ -32,10 +33,13 @@ class StubbedVendor:
         # Both implementations check, or the check is a fact about one
         # port rather than about the contract.
         _refuse_a_foreign_contract(request)
+        pkt = object.__getattribute__(request, "packet")
+        key = object.__getattribute__(request, "idempotency_key")
+        sha = packet_sha256(pkt)
         self.would_have_crossed.append(request)
         return Refused(cause="wire_stubbed",
-                       packet_sha256=packet_sha256(request.packet),
-                       idempotency_key=request.idempotency_key)
+                       packet_sha256=sha,
+                       idempotency_key=key)
 
     def poll(self, their_ref: str) -> PollResult:
         raise ValueError(

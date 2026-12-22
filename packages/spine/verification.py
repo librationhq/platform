@@ -219,6 +219,35 @@ class WalkFacts(NamedTuple):
     graph_release: Any
 
 
+def _canonical_uuid(value: object, *, field: str = "id") -> str:
+    """Validate an exact ``uuid.UUID`` (with valid 128-bit ``int``) or exact
+    ``str`` UUID input and return canonical lowercase hyphenated RFC-4122 text
+    without reflecting raw untrusted input or invoking ``__repr__``."""
+    t = type(value)
+    if t is uuid.UUID:
+        try:
+            v_int = value.int
+        except AttributeError:
+            raise ValueError(
+                f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
+            ) from None
+        if type(v_int) is not int or not (0 <= v_int < (1 << 128)):
+            raise ValueError(
+                f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
+            )
+        return str(uuid.UUID(int=v_int))
+    if t is not str:
+        raise ValueError(
+            f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
+        )
+    try:
+        return require_canonical_uuid(value, field=field)
+    except ValueError:
+        raise ValueError(
+            f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
+        ) from None
+
+
 def walk_facts(cur, tenant_id: str, card_id: str) -> WalkFacts | None:
     """The card's newest WALK seal's three facts, from ONE row, or None.
 
@@ -233,15 +262,25 @@ def walk_facts(cur, tenant_id: str, card_id: str) -> WalkFacts | None:
     and the owner stay in the sealed record (apply.py, W6-3). The work
     order's packet (`workorder/store.py::compose_packet`) and the
     reporter's place (`ride_back._place_of`) both read this."""
+    tenant_id = _canonical_uuid(tenant_id, field="tenant_id")
+    assert_session_tenant(cur, tenant_id)
+    card_id = _canonical_uuid(card_id, field="card_id")
     cur.execute(
         "SELECT payload->'reached', payload->'unknown_entities', "
         "payload->'graph_release' FROM spine.event_staging "
         "WHERE tenant_id = %s AND card_id = %s AND literal = ANY(%s) "
-        "AND payload ? 'reached' "
+        "AND jsonb_typeof(payload->'reached') = 'array' "
         "ORDER BY created_at DESC, staging_seq DESC LIMIT 1",
         (tenant_id, card_id, list(ROUTING_LITERALS)))
     row = cur.fetchone()
-    return WalkFacts(*row) if row else None
+    if not row:
+        return None
+    reached, unknown_entities, graph_release = row
+    if not isinstance(reached, list):
+        return None
+    if not isinstance(unknown_entities, list):
+        unknown_entities = []
+    return WalkFacts(reached, unknown_entities, graph_release)
 
 
 def leaf_and_class(cur, tenant_id: str, card_id: str
@@ -276,6 +315,9 @@ def _read_leaf_and_class(cur, tenant_id: str, card_id: str, *,
     # through a fresh ratification, the newest — door 4611 A4),
     # read from staging (arc 3b's reasoning — the fold never
     # removes a staged row).
+    tenant_id = _canonical_uuid(tenant_id, field="tenant_id")
+    assert_session_tenant(cur, tenant_id)
+    card_id = _canonical_uuid(card_id, field="card_id")
     cur.execute(
         "SELECT payload->>'issue_class' FROM spine.event_staging "
         "WHERE tenant_id = %s AND card_id = %s AND literal = ANY(%s) "
@@ -414,11 +456,14 @@ def _sealed_route_source(cur, tenant_id: str, card_id: str, route) -> tuple:
 
 def stage_class_selection(cur, tenant_id: str, card_id: str, payload: dict):
     """Stage the selection after the card's prior work, even in an older transaction."""
+    tenant_id = _canonical_uuid(tenant_id, field="tenant_id")
+    assert_session_tenant(cur, tenant_id)
+    card_id = _canonical_uuid(card_id, field="card_id")
     cur.execute(
         "INSERT INTO spine.event_staging "
         "(tenant_id, card_id, literal, payload, created_at) VALUES "
         "(%s, %s, 'verification.class_selected', %s, "
-        " GREATEST(now(), (SELECT max(created_at) FROM spine.event_staging "
+        " GREATEST(clock_timestamp(), (SELECT max(created_at) FROM spine.event_staging "
         "                 WHERE tenant_id = %s AND card_id = %s AND %s))) "
         "RETURNING staging_id, created_at",
         (tenant_id, card_id, json.dumps(payload), tenant_id, card_id,
@@ -431,17 +476,7 @@ def _canonical_card_id(value: object) -> str:
     """Validate an exact ``uuid.UUID`` or ``str`` card identifier and return
     canonical lowercase hyphenated RFC-4122 text without reflecting raw
     untrusted input."""
-    if type(value) is uuid.UUID:
-        return str(value)
-    if type(value) is not str:
-        raise ValueError(
-            "card_id must be a valid UUID (hyphenated, 32-hex, or braced)")
-    try:
-        return require_canonical_uuid(value, field="card_id")
-    except ValueError:
-        raise ValueError(
-            "card_id must be a valid UUID (hyphenated, 32-hex, or braced)"
-        ) from None
+    return _canonical_uuid(value, field="card_id")
 
 
 def attest_verification(conn, *, tenant_id: str, card_id: str,
@@ -461,24 +496,26 @@ def attest_verification(conn, *, tenant_id: str, card_id: str,
     (`unknown`); a weakening with no override reason, or an override
     reason where the map's class is already the floor.
     """
-    if type(actor_ref) is not str or not has_visible_character(actor_ref):
-        raise ValueError(
-            "an attestation is a HUMAN act and carries the human's name — "
-            "verified work that nobody vouched for is paperwork, which "
-            "§5.4 says never mints verified_resolved")
-    if not is_canonical_operator_handle(actor_ref):
-        raise ValueError(
-            "an attestation actor handle must not contain leading, trailing, "
-            "whitespace, invisible, or control characters")
-    actor = {"type": "human", "ref": actor_ref}
+    canonical_tenant_id = _canonical_uuid(tenant_id, field="tenant_id")
     with conn.transaction():
         with conn.cursor() as cur:
-            assert_session_tenant(cur, tenant_id)
-            require_active_non_shield_operator(cur, tenant_id, actor_ref)
-            # Ruling 140 (#3157): tenancy and operator/shield-seat enforcement
-            # run before card_id and body-content validation so a shield seat
-            # always receives ShieldSeatRefused (and a cross-tenant/unset-tenant
-            # session fails tenancy) rather than a card_id or content ValueError.
+            assert_session_tenant(cur, canonical_tenant_id)
+            if type(actor_ref) is not str or not has_visible_character(actor_ref):
+                raise ValueError(
+                    "an attestation is a HUMAN act and carries the human's name — "
+                    "verified work that nobody vouched for is paperwork, which "
+                    "§5.4 says never mints verified_resolved")
+            if not is_canonical_operator_handle(actor_ref):
+                raise ValueError(
+                    "an attestation actor handle must not contain leading, trailing, "
+                    "whitespace, invisible, or control characters")
+            actor = {"type": "human", "ref": actor_ref}
+            require_active_non_shield_operator(cur, canonical_tenant_id, actor_ref)
+            # Ruling 140 (#3157, #3224): tenancy, canonical tenant_id, and
+            # operator/shield-seat enforcement run before card_id and
+            # body-content validation so a shield seat always receives
+            # ShieldSeatRefused (and a cross-tenant/unset-tenant session fails
+            # tenancy) rather than a card_id or content ValueError.
             canonical_card_id = _canonical_card_id(card_id)
             require_visible_single_line(
                 evidence,
@@ -507,7 +544,7 @@ def attest_verification(conn, *, tenant_id: str, card_id: str,
             # THE LOCK: once, strongest, first.
             cur.execute("SELECT base, resolve FROM spine.cards WHERE "
                         "tenant_id = %s AND card_id = %s FOR UPDATE",
-                        (tenant_id, canonical_card_id))
+                        (canonical_tenant_id, canonical_card_id))
             row = cur.fetchone()
             if row is None:
                 raise LookupError(
@@ -539,7 +576,7 @@ def attest_verification(conn, *, tenant_id: str, card_id: str,
                     "not among them, and attestation is the floor, never a "
                     "convenience downgrade")
             leaf, leaf_source, mapped, source_proof = leaf_class_and_source(
-                cur, tenant_id, canonical_card_id,
+                cur, canonical_tenant_id, canonical_card_id,
             )
             # **THE RIDE-BACK GATE (2026-09-30; the founder's rulings
             # 134–137; plan v3 §1.5e).** Where the map verifies this leaf
@@ -549,9 +586,21 @@ def attest_verification(conn, *, tenant_id: str, card_id: str,
             # which, under this act's card lock. Imported here, at call
             # time, because `ride_back` reads `leaf_and_class` above.
             if mapped == RIDE_BACK_CLASS:
+                # #3301: canonical lock order `operators FOR SHARE ->
+                # operator_roles SHARE -> cards FOR UPDATE -> reports ORDER BY
+                # report_id FOR SHARE` (aligned with `notify/send.py::run_send`
+                # post-#3252 and `ride_back.approve()`) strictly before
+                # `ride_back.attestation_refusal()` reads `spine.reports`.
+                cur.execute(
+                    "SELECT report_id FROM spine.reports WHERE "
+                    "tenant_id = %s AND card_id = %s "
+                    "ORDER BY report_id FOR SHARE",
+                    (canonical_tenant_id, canonical_card_id),
+                )
+                cur.fetchall()
                 from packages.spine import ride_back
                 held = ride_back.attestation_refusal(
-                    cur, tenant_id, canonical_card_id)
+                    cur, canonical_tenant_id, canonical_card_id)
                 if held is not None:
                     raise ValueError(held)
             payload = {
@@ -598,7 +647,7 @@ def attest_verification(conn, *, tenant_id: str, card_id: str,
                     "there is no class to override, and a reason recorded "
                     "against a change that did not happen is a false record")
             selection_id, staged_at = stage_class_selection(
-                cur, tenant_id, canonical_card_id, payload,
+                cur, canonical_tenant_id, canonical_card_id, payload,
             )
         # §5.9's last resolve transition, through the statespec's engine:
         # the CAS re-asserts the tuple this transaction read under its
@@ -607,8 +656,8 @@ def attest_verification(conn, *, tenant_id: str, card_id: str,
                         "reason_code": reason_code, "_actor": actor}
         if source_proof:
             confirmation["_class_selection_staging_id"] = str(selection_id)
-        commit_action(conn, tenant_id, canonical_card_id, "resolve_verified",
-                      confirmation, expect_base="active",
+        commit_action(conn, canonical_tenant_id, canonical_card_id,
+                      "resolve_verified", confirmation, expect_base="active",
                       expect_resolve="work_done", staged_at=staged_at)
     return {"card_id": canonical_card_id, "resolve": "verified_resolved",
             "class": FLOOR_CLASS, "attested_by": actor_ref}

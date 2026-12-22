@@ -48,6 +48,14 @@ CASCADE_MIN = 15
 CAMPUS_TZ = "America/New_York"
 
 
+def _tx_idle():
+    try:
+        from psycopg.pq import TransactionStatus
+        return TransactionStatus.IDLE
+    except ImportError:
+        return 0
+
+
 def _active_mode(
     *,
     tenant_id: str = T_A,
@@ -1219,6 +1227,10 @@ class AuthorityAndStaticClockAuditTest(unittest.TestCase):
 
             cur.execute.side_effect = _exec
             conn = mock.MagicMock()
+            conn.autocommit = True
+            conn.closed = False
+            conn.broken = False
+            conn.info.transaction_status = _tx_idle()
             conn.cursor.return_value = cur
             return conn
 
@@ -1278,10 +1290,12 @@ class AuthorityAndStaticClockAuditTest(unittest.TestCase):
         cur = mock.MagicMock()
         cur.__enter__.return_value = cur
         cur.execute.side_effect = lambda sql, params=None: executed_sql.append(sql)
+        cur.fetchone.return_value = (T_A,)
         conn = mock.MagicMock()
         conn.autocommit = True
         conn.closed = False
-        conn.info.transaction_status = 0
+        conn.broken = False
+        conn.info.transaction_status = _tx_idle()
         conn.transaction.return_value.__enter__.return_value = None
         conn.cursor.return_value = cur
 
@@ -1417,6 +1431,10 @@ class AuthorityAndStaticClockAuditTest(unittest.TestCase):
 
         cur.execute.side_effect = _exec
         conn = mock.MagicMock()
+        conn.autocommit = True
+        conn.closed = False
+        conn.broken = False
+        conn.info.transaction_status = _tx_idle()
         conn.transaction.side_effect = _TxCtx
         conn.cursor.return_value = cur
 
@@ -1457,6 +1475,10 @@ class AuthorityAndStaticClockAuditTest(unittest.TestCase):
 
         cur.execute.side_effect = _exec_unauth
         conn = mock.MagicMock()
+        conn.autocommit = True
+        conn.closed = False
+        conn.broken = False
+        conn.info.transaction_status = _tx_idle()
         conn.transaction.return_value.__enter__.return_value = None
         conn.cursor.return_value = cur
 
@@ -1529,6 +1551,7 @@ class AuthorityAndStaticClockAuditTest(unittest.TestCase):
         marks SMS suppressed.
         """
         cur = mock.MagicMock()
+        cur.fetchone.return_value = (T_A,)
         # 1) members query; 2) member_contacts; 3) channel_suppressions
         cur.fetchall.side_effect = [
             [("m-stopped",), ("m-no-sms",), ("m-null-sms",)],
@@ -1594,6 +1617,10 @@ class AuthorityAndStaticClockAuditTest(unittest.TestCase):
 
             c.execute.side_effect = _exec
             cn = mock.MagicMock()
+            cn.autocommit = True
+            cn.closed = False
+            cn.broken = False
+            cn.info.transaction_status = _tx_idle()
             cn.transaction.return_value.__enter__.return_value = None
             cn.cursor.return_value = c
             return cn
@@ -1864,7 +1891,18 @@ class Gate6WindowedAggregateCapCompositionTest(unittest.TestCase):
                 elif s.startswith("SELECT timezone FROM spine.tenants"):
                     self._rows = [(CAMPUS_TZ,)]
                 elif "FROM spine.member_contacts" in s:
-                    self._rows = []
+                    queried_channels = params[1] if params and len(params) > 1 else ()
+                    queried_members = params[2] if params and len(params) > 2 else ()
+                    self._rows = [
+                        (
+                            m,
+                            ch,
+                            f"{m}@example.edu" if ch == "email" else "+12015550199",
+                            False,
+                        )
+                        for m in queried_members
+                        for ch in queried_channels
+                    ]
                 elif "FROM spine.channel_suppressions" in s:
                     self._rows = []
                 elif "FROM spine.serious_event_modes" in s:
@@ -1907,7 +1945,8 @@ class Gate6WindowedAggregateCapCompositionTest(unittest.TestCase):
         class _Conn:
             autocommit = True
             closed = False
-            info = type("_Info", (), {"transaction_status": 0})()
+            broken = False
+            info = type("_Info", (), {"transaction_status": _tx_idle()})()
 
             def transaction(self):
                 return _Tx()
@@ -2215,7 +2254,8 @@ class Gate6WindowedAggregateCapCompositionTest(unittest.TestCase):
         class _Conn:
             autocommit = True
             closed = False
-            info = type("_Info", (), {"transaction_status": 0})()
+            broken = False
+            info = type("_Info", (), {"transaction_status": _tx_idle()})()
 
             def transaction(self):
                 return _Tx()
@@ -2461,7 +2501,8 @@ class Gate6WindowedAggregateCapCompositionTest(unittest.TestCase):
             class _Conn:
                 autocommit = True
                 closed = False
-                info = type("_Info", (), {"transaction_status": 0})()
+                broken = False
+                info = type("_Info", (), {"transaction_status": _tx_idle()})()
 
                 def transaction(self):
                     return _Tx()

@@ -31,6 +31,7 @@ EVENT_STR = "00000000-0000-4000-8000-00000000e003"
 EVENT_INT_SUB = "00000000-0000-4000-8000-00000000e004"
 EVENT_V2 = "00000000-0000-4000-8000-00000000e005"
 CHECKPOINT = "00000000-0000-4000-8000-00000000c901"
+FICTIONAL_CA = b"fictional-ca"
 
 
 class _EvilStr(str):
@@ -114,6 +115,9 @@ class _FakeCursor:
             # Model real psycopg3 autocommit=False implicit BEGIN on bare cursor.
             self._conn.info.transaction_status = TransactionStatus.INTRANS
         self._conn.queries.append((q, params))
+        if q == "SHOW transaction_isolation":
+            self._rows = [("repeatable read",)]
+            return
         if q == "SELECT spine.current_tenant()":
             self._rows = [(self._conn.session_tenant,)]
             return
@@ -129,6 +133,14 @@ class _FakeCursor:
             return
         if "FROM spine.checkpoints" in q:
             self._rows = list(self._conn.checkpoint_rows)
+            return
+        if q.startswith(
+            "SELECT value FROM spine.send_policy WHERE policy_key = 'blast_radius_cap'"
+        ):
+            self._rows = [({"cap": 150},)]
+            return
+        if "FROM spine.impact_snapshots" in q:
+            self._rows = [(0, False)]
             return
         raise AssertionError(f"unexpected SQL executed: {q}")
 
@@ -204,7 +216,10 @@ class TestVerifyExportForTerminalSeal(unittest.TestCase):
                 conn = _FakeConn(autocommit=False, tx_status=TransactionStatus.IDLE)
                 with self.assertRaises(ValueError):
                     proof_export.verify_export_for_terminal_seal(
-                        conn, tenant_id=bad, card_id=CARD
+                        conn,
+                        tenant_id=bad,
+                        card_id=CARD,
+                        trusted_ca_pem=FICTIONAL_CA,
                     )
                 self.assertEqual(conn.queries, [])
                 self.assertEqual(conn.tx_entered, 0)
@@ -213,7 +228,10 @@ class TestVerifyExportForTerminalSeal(unittest.TestCase):
                 conn = _FakeConn(autocommit=False, tx_status=TransactionStatus.IDLE)
                 with self.assertRaises(ValueError) as ctx:
                     proof_export.verify_export_for_terminal_seal(
-                        conn, tenant_id=TENANT, card_id=bad
+                        conn,
+                        tenant_id=TENANT,
+                        card_id=bad,
+                        trusted_ca_pem=FICTIONAL_CA,
                     )
                 self.assertIn("card_id", str(ctx.exception))
                 # Tenancy check ran first, zero table reads ran, and conn returned to IDLE.
@@ -239,7 +257,10 @@ class TestVerifyExportForTerminalSeal(unittest.TestCase):
                     )
                     with self.assertRaises(ValueError) as ctx:
                         proof_export.verify_export_for_terminal_seal(
-                            conn, tenant_id=TENANT, card_id=bad_card
+                            conn,
+                            tenant_id=TENANT,
+                            card_id=bad_card,
+                            trusted_ca_pem=FICTIONAL_CA,
                         )
                     msg = str(ctx.exception)
                     self.assertNotIn("card_id", msg)
@@ -263,6 +284,7 @@ class TestVerifyExportForTerminalSeal(unittest.TestCase):
                 conn,
                 tenant_id=UUID(TENANT),
                 card_id=CARD.upper(),
+                trusted_ca_pem=FICTIONAL_CA,
             )
         self.assertEqual(verdict, green)
         self.assertEqual(len(sha), 64)
@@ -279,7 +301,10 @@ class TestVerifyExportForTerminalSeal(unittest.TestCase):
                     proof_export, "verify_export", return_value=green
                 ):
                     verdict, sha, proved = proof_export.verify_export_for_terminal_seal(
-                        conn, tenant_id=TENANT, card_id=CARD
+                        conn,
+                        tenant_id=TENANT,
+                        card_id=CARD,
+                        trusted_ca_pem=FICTIONAL_CA,
                     )
                 self.assertTrue(verdict.ok)
                 self.assertEqual(len(sha), 64)
@@ -304,7 +329,10 @@ class TestVerifyExportForTerminalSeal(unittest.TestCase):
         other_card = "00000000-0000-4000-8000-00000000c999"
         with self.assertRaises(ValueError):
             proof_export.verify_export_for_terminal_seal(
-                conn_missing_card, tenant_id=TENANT, card_id=other_card
+                conn_missing_card,
+                tenant_id=TENANT,
+                card_id=other_card,
+                trusted_ca_pem=FICTIONAL_CA,
             )
         self.assertEqual(conn_missing_card.tx_entered, 1)
         self.assertEqual(conn_missing_card.readonly_snapshot_set, 1)
@@ -317,7 +345,10 @@ class TestVerifyExportForTerminalSeal(unittest.TestCase):
         conn_no_cp.checkpoint_rows = []
         with self.assertRaises(ValueError):
             proof_export.verify_export_for_terminal_seal(
-                conn_no_cp, tenant_id=TENANT, card_id=CARD
+                conn_no_cp,
+                tenant_id=TENANT,
+                card_id=CARD,
+                trusted_ca_pem=FICTIONAL_CA,
             )
         self.assertEqual(conn_no_cp.tx_entered, 1)
         self.assertEqual(conn_no_cp.readonly_snapshot_set, 1)
@@ -333,7 +364,10 @@ class TestVerifyExportForTerminalSeal(unittest.TestCase):
                 conn = _FakeConn(autocommit=False, tx_status=bad_status)
                 with self.assertRaises(RuntimeError):
                     proof_export.verify_export_for_terminal_seal(
-                        conn, tenant_id=TENANT, card_id=CARD
+                        conn,
+                        tenant_id=TENANT,
+                        card_id=CARD,
+                        trusted_ca_pem=FICTIONAL_CA,
                     )
                 self.assertEqual(conn.queries, [])
                 self.assertEqual(conn.tx_entered, 0)
@@ -344,7 +378,10 @@ class TestVerifyExportForTerminalSeal(unittest.TestCase):
         )
         with self.assertRaises(RuntimeError):
             proof_export.verify_export_for_terminal_seal(
-                conn_no_tx, tenant_id=TENANT, card_id=CARD
+                conn_no_tx,
+                tenant_id=TENANT,
+                card_id=CARD,
+                trusted_ca_pem=FICTIONAL_CA,
             )
         self.assertEqual(conn_no_tx.queries, [])
 
@@ -366,7 +403,10 @@ class TestVerifyExportForTerminalSeal(unittest.TestCase):
                     proof_export, "verify_export", return_value=green
                 ):
                     verdict, sha, proved = proof_export.verify_export_for_terminal_seal(
-                        conn, tenant_id=TENANT, card_id=CARD
+                        conn,
+                        tenant_id=TENANT,
+                        card_id=CARD,
+                        trusted_ca_pem=FICTIONAL_CA,
                     )
                 self.assertTrue(verdict.ok)
                 self.assertEqual(len(sha), 64)
@@ -387,7 +427,10 @@ class TestVerifyExportForTerminalSeal(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             proof_export.verify_export_for_terminal_seal(
-                conn, tenant_id=TENANT, card_id=CARD
+                conn,
+                tenant_id=TENANT,
+                card_id=CARD,
+                trusted_ca_pem=FICTIONAL_CA,
             )
         self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
 
@@ -425,10 +468,8 @@ class TestVerifyExportForTerminalSeal(unittest.TestCase):
         self.assertIs(type(proved_selections), set)
         self.assertEqual(proved_selections, {(CARD, EVENT_OK)})
 
-        # Ephemeral directory and bundle file are discarded before returning.
-        self.assertEqual(len(captured_paths), 1)
-        self.assertFalse(os.path.exists(captured_paths[0]))
-        self.assertFalse(os.path.exists(os.path.dirname(captured_paths[0])))
+        # In-memory verification writes zero plaintext bundle files to disk (#3313).
+        self.assertEqual(captured_paths, [])
 
         # Zero raw bundle bytes, event payloads, or person data in return value.
         rendered = repr(result)
@@ -470,7 +511,10 @@ class TestVerifyExportForTerminalSeal(unittest.TestCase):
 
         with mock.patch.object(proof_export, "verify_export", return_value=green):
             verdict, _sha, proved = proof_export.verify_export_for_terminal_seal(
-                conn, tenant_id=TENANT, card_id=CARD
+                conn,
+                tenant_id=TENANT,
+                card_id=CARD,
+                trusted_ca_pem=FICTIONAL_CA,
             )
         self.assertTrue(verdict.ok)
         self.assertEqual(
@@ -506,11 +550,16 @@ class TestVerifyExportForTerminalSeal(unittest.TestCase):
             "checkpoints": [],
         }
         with (
-            mock.patch.object(proof_export, "read_export", return_value=fake_bundle),
+            mock.patch.object(
+                proof_export, "parse_export_bytes", return_value=fake_bundle
+            ),
             mock.patch.object(proof_export, "verify_export", return_value=green),
         ):
             _v, _s, proved_sub = proof_export.verify_export_for_terminal_seal(
-                conn, tenant_id=TENANT, card_id=CARD
+                conn,
+                tenant_id=TENANT,
+                card_id=CARD,
+                trusted_ca_pem=FICTIONAL_CA,
             )
         self.assertEqual(proved_sub, {(CARD, EVENT_OK)})
 
@@ -519,34 +568,41 @@ class TestVerifyExportForTerminalSeal(unittest.TestCase):
         with mock.patch.object(proof_export, "verify_export", return_value=red):
             verdict_red, _sha_red, proved_red = (
                 proof_export.verify_export_for_terminal_seal(
-                    conn, tenant_id=TENANT, card_id=CARD
+                    conn,
+                    tenant_id=TENANT,
+                    card_id=CARD,
+                    trusted_ca_pem=FICTIONAL_CA,
                 )
             )
         self.assertFalse(verdict_red.ok)
         self.assertEqual(proved_red, set())
 
-    def test_export_card_and_export_card_scoped_signatures_and_behavior_untouched(self):
+    def test_export_card_and_export_card_scoped_have_zero_bypass_knobs_and_snapshot_read(self):
         sig_full = inspect.signature(proof_export.export_card)
         sig_scoped = inspect.signature(proof_export.export_card_scoped)
-        self.assertEqual(
-            list(sig_full.parameters.keys()),
-            ["conn", "tenant_id", "card_id"],
-        )
-        self.assertEqual(
-            list(sig_scoped.parameters.keys()),
-            ["conn", "tenant_id", "card_id"],
-        )
+        expected_params = [
+            "conn",
+            "tenant_id",
+            "card_id",
+            "dual_control_request_id",
+            "dual_control_now",
+            "dual_control_zone",
+            "executed_by_ref",
+        ]
+        self.assertEqual(list(sig_full.parameters.keys()), expected_params)
+        self.assertEqual(list(sig_scoped.parameters.keys()), expected_params)
 
-        # export_card still reads directly with zero send_policy / impact_snapshots
-        # queries and without opening a REPEATABLE READ transaction.
+        # Under-cap export_card reads inside ONE REPEATABLE READ READ ONLY snapshot
+        # and returns IDLE without dual-control consumption.
         conn = _FakeConn(autocommit=True, tx_status=TransactionStatus.IDLE)
         bundle = proof_export.export_card(conn, tenant_id=TENANT, card_id=CARD)
         self.assertEqual(bundle["format_version"], FORMAT_VERSION)
         self.assertEqual(len(bundle["events"]), 1)
         self.assertEqual(len(bundle["card_merkle"]), 1)
         self.assertEqual(len(bundle["checkpoints"]), 1)
-        self.assertEqual(conn.tx_entered, 0)
-        self.assertEqual(conn.readonly_snapshot_set, 0)
+        self.assertEqual(conn.tx_entered, 1)
+        self.assertEqual(conn.readonly_snapshot_set, 1)
+        self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
 
     def test_worker_module_wires_terminal_to_verify_export_for_terminal_seal(self):
         self.assertIs(

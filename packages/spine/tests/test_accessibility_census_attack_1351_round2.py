@@ -10,12 +10,11 @@
    `test_round15_noncallable_annotated_metadata_and_typeddict_namedtuple_fields` fails on 3.12 for this reason.
    `OrdinaryJsonRoutesOnEveryInterpreter` passes on 3.14 and fails on 3.12.
 
-2. OPEN (both interpreters). The census tells a page from data by media type: `text/html`,
-   `application/xhtml+xml`, and any `text/*` or `*/*`. A browser renders an XML document whose root is in the XHTML
+2. CURED (both interpreters, #454). The census tells a page from data by media type, including `text/html`,
+   `application/xhtml+xml`, any `text/*` or `*/*`, and WHATWG XML MIME types (`application/xml`, `text/xml`, and
+   `<type>/<subtype>+xml` such as `image/svg+xml`). A browser renders an XML document whose root is in the XHTML
    namespace as a page, forms and all, whether it is sent as `application/xml` or inside an `image/svg+xml`
-   document's `foreignObject`. Both pass the census unseen. It does not block: no route sends XML or SVG today. The
-   two census tests are marked; the ordinary test beside them proves each page is served, so the marks cover the
-   census and nothing else.
+   document's `foreignObject`. Both census tests run unmarked as ordinary passing tests alongside the serving test.
 
 Fictional data only.
 """
@@ -120,18 +119,12 @@ class XmlTypedMemberPages(unittest.TestCase):
                 self.assertIn('xmlns="http://www.w3.org/1999/xhtml"', reply.text)
                 self.assertIn(UNLABELLED, reply.text)
 
-    @unittest.expectedFailure
     def test_an_xhtml_page_sent_as_xml_needs_review(self):
-        """EXPECTED_FAILURE: #454, the route census reads an XHTML document sent as application/xml as a page that needs enrolment
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_accessibility_route_census.py
-        """
+        """Cured (#454): the route census reads an XHTML document sent as application/xml as a page that needs enrolment."""
         self.assert_the_census_reports(as_xml)
 
-    @unittest.expectedFailure
     def test_an_xhtml_form_inside_svg_needs_review(self):
-        """EXPECTED_FAILURE: #454, the route census reads XHTML inside an image/svg+xml document as a page that needs enrolment
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_accessibility_route_census.py
-        """
+        """Cured (#454): the route census reads XHTML inside an image/svg+xml document as a page that needs enrolment."""
         self.assert_the_census_reports(as_svg)
 
 

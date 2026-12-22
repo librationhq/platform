@@ -1048,7 +1048,7 @@ describe('SeriousEvent — Finding 5: HoldToSign Space-hold click & ready=false 
         return jsonResponse(INACTIVE_POSTURE)
       }
       if (url === '/api/console/send-posture/serious-event/activate' && init?.method === 'POST') {
-        return jsonResponse({ detail: 'shield seats cannot activate serious-event mode (Ruling 140)' }, 403)
+        return jsonResponse({ detail: 'service temporarily unavailable' }, 503)
       }
       throw new Error(`unexpected fetch: ${init?.method || 'GET'} ${url}`)
     })
@@ -1073,7 +1073,7 @@ describe('SeriousEvent — Finding 5: HoldToSign Space-hold click & ready=false 
     fireEvent.keyUp(holdBtn, { key: ' ' })
     vi.useRealTimers()
 
-    expect(await screen.findByText('shield seats cannot activate serious-event mode (Ruling 140)')).toBeTruthy()
+    expect(await screen.findByText('service temporarily unavailable')).toBeTruthy()
 
     // First click immediately opens the Confirm step instead of being swallowed
     fireEvent.click(holdBtn)

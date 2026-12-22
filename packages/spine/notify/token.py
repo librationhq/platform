@@ -40,11 +40,213 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
+import uuid
 from collections.abc import Mapping
+from contextlib import contextmanager
 from dataclasses import InitVar, dataclass, field
 from types import MappingProxyType
+from unittest.mock import NonCallableMock as _NonCallableMock
 
+try:
+    from psycopg.pq import TransactionStatus as _PgTransactionStatus
+    _TX_IDLE = _PgTransactionStatus.IDLE
+    _TX_INTRANS = _PgTransactionStatus.INTRANS
+except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
+    _PgTransactionStatus = None
+    _TX_IDLE = None
+    _TX_INTRANS = None
+
+from packages.spine.reasons import normalize_db_uuid, require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
+
+_UNSET = object()
+
+#: Structural bounds on signed policy trees so cyclic or pathologically deep /
+#: wide / huge-integer payloads fail closed with `ValueError` rather than
+#: `RecursionError` or unbounded integer string conversion.
+_MAX_POLICY_DEPTH = 64
+_MAX_POLICY_NODES = 10_000
+_MAX_INT_DIGITS = 4300
+_MAX_INT_ABS = 10**_MAX_INT_DIGITS - 1
+_MAX_INT_BITS = _MAX_INT_ABS.bit_length()
+
+
+def _is_unittest_mock(obj: object) -> bool:
+    """True only for `unittest.mock` stand-ins used by offline unit tests."""
+    return isinstance(obj, _NonCallableMock)
+
+
+def _check_conn_flag(val: object, *, label: str) -> None:
+    """Fail closed when a connection or cursor health flag (`closed`, `broken`)
+    is truthy (`True`, or non-zero `int` such as `closed=1`) or carries an
+    unexpected non-bool/non-int type."""
+    t = type(val)
+    if t is bool:
+        if val:
+            raise RuntimeError(f"database connection is {label}")
+        return
+    if t is int:
+        if val != 0:
+            raise RuntimeError(f"database connection is {label}")
+        return
+    if _is_unittest_mock(val):
+        return
+    raise RuntimeError(
+        f"database connection {label} flag has unexpected type {t.__name__!r}"
+    )
+
+
+def _inspect_conn_status(conn: object):
+    """Validate connection health (`closed`, `broken`, `info`,
+    `transaction_status`) fail-closed and return exact `_PgTransactionStatus`
+    (`IDLE` or `INTRANS`) when present, or `None` only for lightweight offline
+    test stubs lacking `.info` (or unconfigured `unittest.mock` doubles).
+
+    Uses strict pointer identity (`type(tx_status) is _PgTransactionStatus` and
+    `is _TX_IDLE` / `is _TX_INTRANS`), never `IntEnum` `==`, so `0`/`False`,
+    `int` subclasses, and metaclass `__eq__` spoofers cannot fail open.
+    """
+    if conn is None:
+        raise RuntimeError("database connection is required")
+    _check_conn_flag(getattr(conn, "closed", False), label="closed")
+    _check_conn_flag(getattr(conn, "broken", False), label="broken")
+    info = getattr(conn, "info", _UNSET)
+    if info is _UNSET:
+        return None
+    if info is None:
+        raise RuntimeError(
+            "database connection info is None; refusing to operate on an "
+            "unreadable connection state"
+        )
+    tx_status = getattr(info, "transaction_status", _UNSET)
+    if tx_status is _UNSET:
+        raise RuntimeError(
+            "database connection info carries no transaction_status; "
+            "refusing to operate on an unreadable connection state"
+        )
+    if _PgTransactionStatus is not None and type(tx_status) is _PgTransactionStatus:
+        if tx_status is _TX_IDLE:
+            return _TX_IDLE
+        if tx_status is _TX_INTRANS:
+            return _TX_INTRANS
+        raise RuntimeError(
+            f"database connection transaction_status is {tx_status.name!r} "
+            "(expected IDLE or INTRANS)"
+        )
+    if _is_unittest_mock(tx_status):
+        return None
+    raise RuntimeError(
+        "database connection transaction_status has unexpected type "
+        f"{type(tx_status).__name__!r}"
+    )
+
+
+def _inspect_cursor_health(cur: object) -> None:
+    """Fail closed when a caller-supplied cursor or its underlying connection
+    is missing, closed, broken, or in an invalid transaction state."""
+    if cur is None:
+        raise RuntimeError("database cursor is required")
+    _check_conn_flag(getattr(cur, "closed", False), label="cursor closed")
+    conn = getattr(cur, "connection", _UNSET)
+    if conn is _UNSET:
+        return
+    if conn is None:
+        raise RuntimeError(
+            "database cursor connection is None; refusing to operate on an "
+            "unreadable connection state"
+        )
+    _inspect_conn_status(conn)
+
+
+def _require_canonical_uuid_safe(value: object, *, field: str) -> str:
+    """Require an exact `str` or exact `uuid.UUID` and return canonical
+    lowercase hyphenated RFC-4122 text without ever calling `__repr__`/`__str__`
+    on untrusted subclasses or arbitrary objects, and rejecting forged
+    `object.__new__(uuid.UUID)` instances with missing/non-int/out-of-range
+    `int` attributes."""
+    t = type(value)
+    if t is uuid.UUID:
+        raw_int = getattr(value, "int", _UNSET)
+        if type(raw_int) is not int or not (0 <= raw_int < (1 << 128)):
+            raise ValueError(
+                f"{field} must be a valid initialized uuid.UUID "
+                "(128-bit integer required)"
+            )
+        return str(uuid.UUID(int=raw_int))
+    if t is not str:
+        raise ValueError(
+            f"{field} must be a valid UUID (exact str or uuid.UUID), "
+            f"got {t.__name__!r}"
+        )
+    return require_canonical_uuid(value, field=field)
+
+
+@contextmanager
+def _read_only_tx_if_idle(conn):
+    """Validate connection health (`closed`/`broken`/`info`/`transaction_status`)
+    and, on a default psycopg3 `autocommit=False, IDLE` connection, wrap reads
+    in `conn.transaction()` + `SET TRANSACTION READ ONLY` so neither success
+    nor `ValueError` leaks an uncommitted `INTRANS` transaction."""
+    tx_status = _inspect_conn_status(conn)
+    if _TX_IDLE is not None and tx_status is _TX_IDLE:
+        autocommit = getattr(conn, "autocommit", _UNSET)
+        if autocommit is _UNSET:
+            raise RuntimeError(
+                "database connection is IDLE without an autocommit flag; "
+                "refusing to assume autocommit mode"
+            )
+        t_ac = type(autocommit)
+        if autocommit is False or (t_ac is int and autocommit == 0):
+            with conn.transaction():
+                with conn.cursor() as cur:
+                    cur.execute("SET TRANSACTION READ ONLY")
+                yield
+            return
+        if (
+            autocommit is True
+            or (t_ac is int and autocommit != 0)
+            or _is_unittest_mock(autocommit)
+        ):
+            yield
+            return
+        raise RuntimeError(
+            "database connection autocommit flag has unexpected type "
+            f"{t_ac.__name__!r}"
+        )
+    yield
+
+
+def _check_json_string(value: str, *, path: str = "") -> str:
+    """Validate an exact `str` against PostgreSQL JSONB / UTF-8 rules:
+    no NUL bytes (`\\x00`) and no lone UTF-16 surrogates (matches
+    `route/apply.py::_check_json_string`)."""
+    if type(value) is not str:
+        raise ValueError(
+            f"addition policy field {path!r} must be an exact str, got "
+            f"{type(value).__name__!r}")
+    if "\x00" in value:
+        raise ValueError(
+            f"addition policy field {path!r} must not contain NUL characters")
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise ValueError(
+            f"addition policy field {path!r} must be valid UTF-8 "
+            "(lone surrogates are refused)") from exc
+    return value
+
+
+def _check_json_int(value: int, *, path: str = "") -> int:
+    """Reject oversized integers fast via `bit_length()` before any
+    decimal/JSON conversion."""
+    bits = value.bit_length()
+    if bits > _MAX_INT_BITS or (
+            bits == _MAX_INT_BITS and abs(value) > _MAX_INT_ABS):
+        raise ValueError(
+            f"addition policy field {path!r} integer exceeds "
+            f"{_MAX_INT_DIGITS} decimal digits")
+    return value
 
 #: The capability `ApprovalToken.__init__` demands. Module-private, held
 #: only by `load_token`. Its identity is the whole mechanism.
@@ -117,7 +319,7 @@ class ApprovalToken:
                 "an ApprovalToken is issued by `load_token`, from a "
                 "persisted approval row — §5.6's first lock")
         _assert_digest(self.digest)
-        if isinstance(self.digest, bytearray):
+        if type(self.digest) is not bytes:
             object.__setattr__(self, "digest", bytes(self.digest))
         _assert_union(self.kind, self.policy)
         if self.policy is not None:
@@ -137,38 +339,193 @@ class ApprovalToken:
         ))
 
 
+def _materialize_json_policy(policy, *, allow_frozen: bool = False) -> dict:
+    """Materialize an addition policy ONCE into exact built-in plain JSON
+    types (`dict`/`list`/`str`/`int`/`float`/`bool`/`None`).
+
+    Rejects every subclass (`dict`/`list`/`str`/`int`/`float`/`bool`),
+    non-`str` mapping keys, NaN/Inf floats, cyclic containers, and excessive
+    depth/node counts with `ValueError` (never `RecursionError`) so
+    `_assert_union`, `commit_policy`, `approver_ref` verification, and
+    `json.dumps` all read one immutable private snapshot (#3234)."""
+    if not (type(policy) is dict or (allow_frozen and type(policy) is MappingProxyType)):
+        raise ValueError(
+            f"an addition policy is a plain dict of the terms §5.6 says the "
+            f"named human signs, not a {type(policy).__name__}")
+    ancestors: set[int] = set()
+    visited = 0
+
+    def _walk(value, path: str, depth: int):
+        nonlocal visited
+        visited += 1
+        if visited > _MAX_POLICY_NODES:
+            raise ValueError(
+                f"addition policy field {path!r} exceeds maximum node budget "
+                f"({_MAX_POLICY_NODES})")
+        if depth > _MAX_POLICY_DEPTH:
+            raise ValueError(
+                f"addition policy field {path!r} exceeds maximum nesting "
+                f"depth ({_MAX_POLICY_DEPTH})")
+        t = type(value)
+        if value is None or t is bool:
+            return value
+        if t is int:
+            return _check_json_int(value, path=path)
+        if t is str:
+            return _check_json_string(value, path=path)
+        if t is float:
+            if not math.isfinite(value):
+                raise ValueError(
+                    f"addition policy field {path!r} carries a non-finite "
+                    f"float ({value!r})")
+            return value
+        if t is dict or (allow_frozen and t is MappingProxyType):
+            oid = id(value)
+            if oid in ancestors:
+                raise ValueError(
+                    f"addition policy field {path!r} contains a cyclic "
+                    "reference")
+            ancestors.add(oid)
+            try:
+                out: dict[str, object] = {}
+                for k, v in value.items():
+                    if type(k) is not str:
+                        raise ValueError(
+                            f"addition policy field {path!r} carries a "
+                            f"non-string key ({type(k).__name__})")
+                    _check_json_string(k, path=path or "<root>")
+                    child_path = f"{path}.{k}" if path else k
+                    out[k] = _walk(v, child_path, depth + 1)
+                return out
+            finally:
+                ancestors.remove(oid)
+        if t is list or (allow_frozen and t is tuple):
+            oid = id(value)
+            if oid in ancestors:
+                raise ValueError(
+                    f"addition policy field {path!r} contains a cyclic "
+                    "reference")
+            ancestors.add(oid)
+            try:
+                return [
+                    _walk(v, f"{path}[{idx}]", depth + 1)
+                    for idx, v in enumerate(value)
+                ]
+            finally:
+                ancestors.remove(oid)
+        raise ValueError(
+            f"addition policy field {path!r} carries unsupported type "
+            f"{t.__name__!r}: signed policy terms must be exact built-in "
+            "JSON values")
+
+    return _walk(policy, "", 0)
+
+
 def _deep_freeze(value):
-    """Make a signed policy unwritable, at every depth.
+    """Make a signed policy unwritable, at every depth, rejecting subclasses,
+    non-`str` mapping keys, non-finite floats, cycles, and excessive depth.
 
     A shallow `MappingProxyType` would still expose a mutable
     `tolerance_bands` — which is the exact level a door reached."""
-    if isinstance(value, Mapping):
-        return MappingProxyType(
-            {k: _deep_freeze(v) for k, v in value.items()})
-    if isinstance(value, (list, tuple)):
-        return tuple(_deep_freeze(v) for v in value)
-    if isinstance(value, (set, frozenset)):
-        return frozenset(_deep_freeze(v) for v in value)
-    if isinstance(value, bytearray):
-        return bytes(value)
-    return value
+    ancestors: set[int] = set()
+    visited = 0
+
+    def _walk(node, path: str, depth: int):
+        nonlocal visited
+        visited += 1
+        if visited > _MAX_POLICY_NODES:
+            raise ValueError(
+                f"addition policy field {path!r} exceeds maximum node budget "
+                f"({_MAX_POLICY_NODES})")
+        if depth > _MAX_POLICY_DEPTH:
+            raise ValueError(
+                f"addition policy field {path!r} exceeds maximum nesting "
+                f"depth ({_MAX_POLICY_DEPTH})")
+        t = type(node)
+        if node is None or t is bool or t is bytes:
+            return node
+        if t is int:
+            return _check_json_int(node, path=path)
+        if t is str:
+            return _check_json_string(node, path=path)
+        if t is float:
+            if not math.isfinite(node):
+                raise ValueError(
+                    f"addition policy field {path!r} carries a non-finite "
+                    f"float ({node!r})")
+            return node
+        if t is bytearray:
+            return bytes(node)
+        if t is dict or t is MappingProxyType:
+            oid = id(node)
+            if oid in ancestors:
+                raise ValueError(
+                    f"addition policy field {path!r} contains a cyclic "
+                    "reference")
+            ancestors.add(oid)
+            try:
+                frozen: dict[str, object] = {}
+                for k, v in node.items():
+                    if type(k) is not str:
+                        raise ValueError(
+                            f"addition policy field {path!r} carries a "
+                            f"non-string key ({type(k).__name__})")
+                    _check_json_string(k, path=path or "<root>")
+                    child_path = f"{path}.{k}" if path else k
+                    frozen[k] = _walk(v, child_path, depth + 1)
+                return MappingProxyType(frozen)
+            finally:
+                ancestors.remove(oid)
+        if t is list or t is tuple:
+            oid = id(node)
+            if oid in ancestors:
+                raise ValueError(
+                    f"addition policy field {path!r} contains a cyclic "
+                    "reference")
+            ancestors.add(oid)
+            try:
+                return tuple(
+                    _walk(v, f"{path}[{idx}]", depth + 1)
+                    for idx, v in enumerate(node)
+                )
+            finally:
+                ancestors.remove(oid)
+        if t is set or t is frozenset:
+            oid = id(node)
+            if oid in ancestors:
+                raise ValueError(
+                    f"addition policy field {path!r} contains a cyclic "
+                    "reference")
+            ancestors.add(oid)
+            try:
+                return frozenset(
+                    _walk(v, f"{path}{{}}", depth + 1) for v in node
+                )
+            finally:
+                ancestors.remove(oid)
+        raise ValueError(
+            f"addition policy field {path!r} carries unsupported type "
+            f"{t.__name__!r}")
+
+    return _walk(value, "", 0)
 
 
 def _freeze_for_hash(value):
     """Turn a deep-frozen policy value into a deterministic hashable structure
     consistent with `==` (order-independent for mappings and sets, preserving
     Python's numeric equality)."""
-    if isinstance(value, Mapping):
+    t = type(value)
+    if t is MappingProxyType or t is dict:
         return (
             "mapping",
             frozenset((_freeze_for_hash(k), _freeze_for_hash(v))
                       for k, v in value.items()),
         )
-    if isinstance(value, (list, tuple)):
+    if t is tuple or t is list:
         return ("seq", tuple(_freeze_for_hash(v) for v in value))
-    if isinstance(value, (set, frozenset)):
+    if t is frozenset or t is set:
         return ("set", frozenset(_freeze_for_hash(v) for v in value))
-    if isinstance(value, bytearray):
+    if t is bytearray:
         return bytes(value)
     return value
 
@@ -181,7 +538,8 @@ def _assert_digest(digest) -> None:
     over nothing binds nothing"* — measured by a door, and the same
     defect one module over.
     """
-    if not isinstance(digest, (bytes, bytearray)) or not digest:
+    t = type(digest)
+    if (t is not bytes and t is not bytearray) or len(digest) == 0:
         raise ValueError(
             "a token's digest is the recipient SET it attests; an empty "
             "or non-binary digest binds nothing, and §5.6 makes this "
@@ -198,6 +556,28 @@ ADDITION_POLICY_FIELDS = ("criteria_version", "tolerance_bands",
                           "approver_ref")
 
 
+def _is_empty_policy_value(value: object) -> bool:
+    """True when a signed policy field is absent or an empty container/string,
+    without ever invoking `__eq__` on untrusted values. Scalar `0` and `False`
+    remain lawful."""
+    if value is None:
+        return True
+    t = type(value)
+    if (
+        t is str
+        or t is tuple
+        or t is list
+        or t is dict
+        or t is MappingProxyType
+        or t is set
+        or t is frozenset
+        or t is bytes
+        or t is bytearray
+    ):
+        return len(value) == 0
+    return False
+
+
 def _assert_union(kind: str, policy) -> None:
     """`0006`'s `policy_shape`, enforced where the value is BUILT.
 
@@ -207,11 +587,16 @@ def _assert_union(kind: str, policy) -> None:
     without its bands is an authorization whose limits nobody wrote
     down, which is worse than a refusal.
     """
+    if type(kind) is not str:
+        raise ValueError(
+            f"token kind must be an exact str in {KINDS} (0006's CHECK), "
+            f"got {type(kind).__name__!r}")
     if kind not in KINDS:
         raise ValueError(f"{kind!r} is not one of {KINDS} (0006's CHECK)")
     if (kind == "addition_policy") != (policy is not None):
         raise ValueError(
-            f"kind={kind!r} with policy={'a policy' if policy else 'none'}: "
+            f"kind={kind!r} with policy="
+            f"{'a policy' if policy is not None else 'none'}: "
             f"0006's policy_shape CHECK says a policy is present exactly "
             f"when kind='addition_policy' — the case token's digest IS "
             f"the frozen set and carries none")
@@ -227,7 +612,7 @@ def _assert_union(kind: str, policy) -> None:
     # those is required, because this is the object *"every
     # living-audience ADDITION validates against"* and an empty policy
     # is unbounded addition authority.
-    if not isinstance(policy, dict):
+    if type(policy) is not dict:
         raise ValueError(
             f"an addition policy is a mapping of the terms §5.6 says the "
             f"named human signs, not a {type(policy).__name__}")
@@ -245,7 +630,7 @@ def _assert_union(kind: str, policy) -> None:
     # Scalar `0`/`False` stay lawful — a zero tolerance band is a
     # meaningful bound, and refusing it would be the other error.
     missing = [f for f in ADDITION_POLICY_FIELDS
-               if policy.get(f) in (None, "", (), [], {})]
+               if _is_empty_policy_value(policy.get(f))]
     if missing:
         raise ValueError(
             f"this addition policy omits {missing}; §5.6 says the named "
@@ -270,8 +655,17 @@ def commit_policy(policy: Mapping) -> bytes:
     expiry breaks the hash exactly as a retuned threshold breaks the
     snapshot's.
     """
+    clean = _materialize_json_policy(policy, allow_frozen=True)
+    missing = [f for f in ADDITION_POLICY_FIELDS if f not in clean]
+    if missing:
+        raise ValueError(
+            f"this addition policy omits {missing}; §5.6 says the named "
+            f"human signs criteria version + tolerance bands + template "
+            f"+ expiry + revocation + the approver's identity")
     return commit_fields(tuple(
-        json.dumps(policy[f], sort_keys=True, separators=(",", ":")).encode()
+        json.dumps(
+            clean[f], sort_keys=True, separators=(",", ":"), allow_nan=False,
+        ).encode()
         for f in ADDITION_POLICY_FIELDS))
 
 
@@ -282,17 +676,33 @@ def issue_token(conn, *, tenant_id: str, approval_id: str, kind: str,
     The union is checked HERE, before the INSERT, so the caller gets the
     law's sentence rather than a constraint-violation traceback.
     """
-    _assert_union(kind, policy)
-    with conn.cursor() as cur:
+    tenant_id = _require_canonical_uuid_safe(tenant_id, field="tenant_id")
+    _inspect_conn_status(conn)
+    with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        canonical_approval_id = _require_canonical_uuid_safe(
+            approval_id, field="approval_id")
+        if type(kind) is not str:
+            raise ValueError(
+                f"token kind must be an exact str in {KINDS} (0006's CHECK), "
+                f"got {type(kind).__name__!r}")
+        if kind not in KINDS:
+            raise ValueError(f"{kind!r} is not one of {KINDS} (0006's CHECK)")
+        if (kind == "addition_policy") != (policy is not None):
+            _assert_union(kind, policy)
+        clean_policy = (
+            _materialize_json_policy(policy)
+            if kind == "addition_policy" else None
+        )
+        _assert_union(kind, clean_policy)
         cur.execute(
             "SELECT snapshot_digest, approver_ref FROM spine.approvals "
             "WHERE tenant_id = %s AND approval_id = %s",
-            (tenant_id, approval_id))
+            (tenant_id, canonical_approval_id))
         row = cur.fetchone()
         if row is None:
             raise ValueError(
-                f"no approval {approval_id!r} in this tenant: a token is "
+                f"no approval {canonical_approval_id!r} in this tenant: a token is "
                 f"issued FROM a persisted approval row, never beside one")
         # **THE DIGEST COMES FROM THE APPROVAL ROW. FULL STOP.** The
         # first version took a `digest=` override that its own docstring
@@ -315,16 +725,18 @@ def issue_token(conn, *, tenant_id: str, approval_id: str, kind: str,
             # CHECK) and re-created in substance.
             #
             # The policy token's digest is a commitment to the POLICY.
-            digest = commit_policy(policy)
+            digest = commit_policy(clean_policy)
         else:
             digest = row[0]
         if digest is None:
             raise ValueError(
-                f"approval {approval_id!r} carries no snapshot digest; "
+                f"approval {canonical_approval_id!r} carries no snapshot digest; "
                 f"§5.6 binds the approval to the recipient SET, and a "
                 f"token over nothing binds nothing")
         _assert_digest(bytes(digest))
-        if kind == "addition_policy" and policy["approver_ref"] != approver:
+        if kind == "addition_policy" and (
+                type(clean_policy["approver_ref"]) is not str
+                or clean_policy["approver_ref"] != approver):
             # **§5.6 says the policy carries "the approver's identity" —
             # meaning the named human who signed THIS approval.** The
             # first version checked only that the field was non-empty,
@@ -333,16 +745,22 @@ def issue_token(conn, *, tenant_id: str, approval_id: str, kind: str,
             # **A live authorization attributing itself to the wrong
             # human is a false record of who was in the loop** — the
             # named-human-in-the-loop principle is one of the five.
+            named_approver = (
+                repr(clean_policy["approver_ref"])
+                if type(clean_policy["approver_ref"]) is str
+                else repr(type(clean_policy["approver_ref"]).__name__)
+            )
             raise ValueError(
                 f"this addition policy names approver "
-                f"{policy['approver_ref']!r}, but approval "
-                f"{approval_id!r} was signed by {approver!r}; §5.6 has "
+                f"{named_approver}, but approval "
+                f"{canonical_approval_id!r} was signed by {approver!r}; §5.6 has "
                 f"the policy carry the identity of the human who signed "
                 f"IT, and the row is the record of who was in the loop")
         cur.execute(
             "SELECT token_id FROM spine.approval_tokens WHERE "
             "tenant_id = %s AND approval_id = %s AND kind = %s AND "
-            "revoked_at IS NULL", (tenant_id, approval_id, kind))
+            "revoked_at IS NULL",
+            (tenant_id, canonical_approval_id, kind))
         live = cur.fetchone()
         if live is not None:
             # **THE DOCSTRING PROMISED THE LAW'S SENTENCE; `0064`
@@ -351,8 +769,8 @@ def issue_token(conn, *, tenant_id: str, approval_id: str, kind: str,
             # met a constraint name where the convention above promised
             # a reason. Both now.
             raise ValueError(
-                f"approval {approval_id!r} already has a live {kind!r} "
-                f"token ({live[0]}): revoking the token an operator can "
+                f"approval {canonical_approval_id!r} already has a live {kind!r} "
+                f"token ({normalize_db_uuid(live[0])}): revoking the token an operator can "
                 f"see must revoke the authorization, so one live token "
                 f"per kind is the rule (0064). Revoke it to issue a "
                 f"replacement.")
@@ -360,15 +778,19 @@ def issue_token(conn, *, tenant_id: str, approval_id: str, kind: str,
             "INSERT INTO spine.approval_tokens (tenant_id, approval_id, "
             "kind, digest, policy) VALUES (%s,%s,%s,%s,%s) "
             "RETURNING token_id",
-            (tenant_id, approval_id, kind, bytes(digest),
-             json.dumps(policy) if policy is not None else None))
-        return str(cur.fetchone()[0])
+            (tenant_id, canonical_approval_id, kind, bytes(digest),
+             json.dumps(clean_policy, allow_nan=False)
+             if clean_policy is not None else None))
+        return normalize_db_uuid(cur.fetchone()[0])
 
 
 def load_token(conn, *, tenant_id: str, token_id: str) -> ApprovalToken:
     """**THE ONLY LAWFUL PRODUCER OF AN `ApprovalToken`.**"""
-    with conn.cursor() as cur:
+    tenant_id = _require_canonical_uuid_safe(tenant_id, field="tenant_id")
+    with _read_only_tx_if_idle(conn), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        canonical_token_id = _require_canonical_uuid_safe(
+            token_id, field="token_id")
         cur.execute(
             # **THE JOIN IS THE POINT — a door re-keyed a token with one
             # UPDATE.** `spine.approvals` is INSERT-only under an
@@ -389,16 +811,20 @@ def load_token(conn, *, tenant_id: str, token_id: str) -> ApprovalToken:
             "JOIN spine.approvals a ON a.tenant_id = t.tenant_id AND "
             "a.approval_id = t.approval_id "
             "WHERE t.tenant_id = %s AND t.token_id = %s",
-            (tenant_id, token_id))
+            (tenant_id, canonical_token_id))
         row = cur.fetchone()
     if row is None:
-        raise ValueError(f"no approval token {token_id!r} in this tenant")
+        raise ValueError(
+            f"no approval token {canonical_token_id!r} in this tenant")
     (returned_tenant_id, approval_id, returned_token_id, kind, digest,
      policy, revoked_at, sealed) = row
-    if kind == "case" and bytes(digest) != bytes(sealed or b""):
+    norm_token_id = normalize_db_uuid(returned_token_id)
+    norm_approval_id = normalize_db_uuid(approval_id)
+    if kind == "case" and (
+            digest is None or bytes(digest) != bytes(sealed or b"")):
         raise ValueError(
-            f"approval token {str(returned_token_id)!r} carries a digest that is not "
-            f"the one approval {approval_id} sealed: the token table is "
+            f"approval token {norm_token_id!r} carries a digest that is not "
+            f"the one approval {norm_approval_id} sealed: the token table is "
             f"a mutable copy of an immutable value, and this token no "
             f"longer attests the set the named human approved")
     if revoked_at is not None:
@@ -413,10 +839,15 @@ def load_token(conn, *, tenant_id: str, token_id: str) -> ApprovalToken:
         # This refusal only stops a revoked token from becoming a
         # capability in the first place.
         raise ValueError(
-            f"approval token {str(returned_token_id)!r} was revoked at {revoked_at}")
+            f"approval token {norm_token_id!r} was revoked at {revoked_at}")
+    if digest is None:
+        raise ValueError(
+            f"approval token {norm_token_id!r} carries no digest; "
+            "a token over nothing binds nothing")
     return ApprovalToken(
-        _ISSUED, tenant_id=str(returned_tenant_id),
-        approval_id=str(approval_id), token_id=str(returned_token_id),
+        _ISSUED, tenant_id=normalize_db_uuid(returned_tenant_id),
+        approval_id=norm_approval_id,
+        token_id=norm_token_id,
         kind=kind, digest=bytes(digest), policy=policy)
 
 
@@ -463,8 +894,11 @@ def snapshot_commitment(conn, *, tenant_id: str, snapshot_id: str) -> bytes:
     lets two different rows produce identical bytes: `("ab","c")` and
     `("a","bc")` collide, and a commitment that can collide is not one.
     """
-    with conn.cursor() as cur:
+    tenant_id = _require_canonical_uuid_safe(tenant_id, field="tenant_id")
+    with _read_only_tx_if_idle(conn), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        canonical_snapshot_id = _require_canonical_uuid_safe(
+            snapshot_id, field="snapshot_id")
         cur.execute(
             # **`::text`, NOT THE PARSED VALUE — a door demonstrated a
             # COLLISION.** psycopg loads `jsonb` numerics through
@@ -480,10 +914,12 @@ def snapshot_commitment(conn, *, tenant_id: str, snapshot_id: str) -> bytes:
             # question entirely, along with the sabotage that survived it.
             "SELECT criteria_version, graph_release_ref, memberships_digest, "
             "threshold_versions::text FROM spine.impact_snapshots WHERE "
-            "tenant_id = %s AND snapshot_id = %s", (tenant_id, snapshot_id))
+            "tenant_id = %s AND snapshot_id = %s",
+            (tenant_id, canonical_snapshot_id))
         row = cur.fetchone()
     if row is None:
-        raise ValueError(f"no impact snapshot {snapshot_id!r} in this tenant")
+        raise ValueError(
+            f"no impact snapshot {canonical_snapshot_id!r} in this tenant")
     version, release, memberships, thresholds = row
     return commit_fields((
         version.encode(),
@@ -512,6 +948,15 @@ def commit_fields(parts: tuple[bytes, ...]) -> bytes:
     of the length prefixes survived a witness that went through the
     database — evidence about the witness, not about the code.
     """
+    t_parts = type(parts)
+    if t_parts is not tuple and t_parts is not list:
+        raise TypeError(
+            "commit_fields requires an exact tuple or list of exact bytes, "
+            f"got {t_parts.__name__!r}")
+    snapshot = parts if t_parts is tuple else tuple(parts)
+    if len(snapshot) > 0xFFFF:
+        raise ValueError(
+            f"commit_fields accepts at most 65535 parts, got {len(snapshot)}")
     h = hashlib.blake2b(digest_size=32)
     # **THE FIELD COUNT IS BELT AND BRACES, and a sabotage removing it
     # SURVIVES — measured, and said rather than left to read as a live
@@ -519,8 +964,13 @@ def commit_fields(parts: tuple[bytes, ...]) -> bytes:
     # module can produce. The count earns its place only if a caller
     # passes parts that are themselves commitments, where the prefixes
     # would coincide; no such caller exists, so nothing witnesses it.
-    h.update(len(parts).to_bytes(2, "big"))
-    for part in parts:
+    h.update(len(snapshot).to_bytes(2, "big"))
+    for idx, part in enumerate(snapshot):
+        t_part = type(part)
+        if t_part is not bytes:
+            raise TypeError(
+                f"commit_fields part[{idx}] must be exact bytes, got "
+                f"{t_part.__name__!r}")
         h.update(len(part).to_bytes(8, "big"))
         h.update(part)
     return h.digest()

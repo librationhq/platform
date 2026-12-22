@@ -109,30 +109,46 @@ class WhenTheTimeIsSpent(unittest.TestCase):
         steps.append((b"", 0.0))
         self.assertDeadline(steps)
 
-    def test_a_HEAD_still_to_parse_after_the_deadline_without_drain_is_not_parsed(self):
-        self.assertDeadline([(HEAD_CLOSE_DELIMITED, 2.0), (BODY, 0.0), (b"", 0.0)])
+    def test_a_HEAD_still_to_parse_after_the_deadline_drains_buffered_body_or_fails_deadline(self):
+        # #3321: already-arrived body + EOF in the kernel buffer complete via the single non-blocking drain;
+        # when nothing further has arrived, the drain still fails closed with DEADLINE.
+        reply = parse([(HEAD_CLOSE_DELIMITED, 2.0), (BODY, 0.0), (b"", 0.0)])
+        self.assertEqual((reply.status, reply.body), (201, BODY))
+        self.assertDeadline([(HEAD_CLOSE_DELIMITED, 2.0), (NOTHING, 0.0)])
 
     def test_a_HEAD_and_BODY_already_arrived_at_the_deadline_complete_through_the_drain(self):
         head = HEAD_CLOSE_DELIMITED
         reply = parse([(head[:20], 2.0), (head[20:] + BODY, 0.0), (b"", 0.0)])
         self.assertEqual((reply.status, reply.body), (201, BODY))
 
-    def test_INTERIM_answers_are_not_parsed_on_after_the_deadline(self):
+    def test_INTERIM_answers_after_the_deadline_drain_buffered_final_or_fail_deadline(self):
         final = b"HTTP/1.1 201 Created\r\n\r\n"
-        self.assertDeadline([(b"HTTP/1.1 100 Continue\r\n\r\n", 2.0), (final + BODY, 0.0), (b"", 0.0)])
+        reply = parse([(b"HTTP/1.1 100 Continue\r\n\r\n", 2.0), (final + BODY, 0.0), (b"", 0.0)])
+        self.assertEqual((reply.status, reply.body), (201, BODY))
+        self.assertDeadline([(b"HTTP/1.1 100 Continue\r\n\r\n", 2.0), (NOTHING, 0.0)])
 
-    def test_CHUNKS_are_not_parsed_on_after_the_deadline(self):
+    def test_CHUNKS_after_the_deadline_drain_buffered_rest_or_fail_deadline(self):
         first, rest = BODY[:5], BODY[5:]
-        self.assertDeadline([
+        reply = parse([
             (HEAD_CHUNKED, 0.0),
             (b"5\r\n" + first + b"\r\n", 2.0),
             (f"{len(rest):x}\r\n".encode() + rest + b"\r\n0\r\n\r\n", 0.0), (b"", 0.0)])
-
-    def test_TRAILERS_are_not_parsed_on_after_the_deadline(self):
+        self.assertEqual((reply.status, reply.body), (201, BODY))
         self.assertDeadline([
+            (HEAD_CHUNKED, 0.0),
+            (b"5\r\n" + first + b"\r\n", 2.0),
+            (NOTHING, 0.0)])
+
+    def test_TRAILERS_after_the_deadline_drain_buffered_end_or_fail_deadline(self):
+        reply = parse([
             (HEAD_CHUNKED, 0.0),
             (f"{len(BODY):x}\r\n".encode() + BODY + b"\r\n0\r\n", 0.0),
             (b"X-Trailer: 1\r\n", 2.0), (b"\r\n", 0.0), (b"", 0.0)])
+        self.assertEqual((reply.status, reply.body), (201, BODY))
+        self.assertDeadline([
+            (HEAD_CHUNKED, 0.0),
+            (f"{len(BODY):x}\r\n".encode() + BODY + b"\r\n0\r\n", 0.0),
+            (b"X-Trailer: 1\r\n", 2.0), (NOTHING, 0.0)])
 
     def test_the_one_drain_is_held_to_the_REPLY_CAP_too(self):
         big = b"y" * (wt.REPLY_LIMIT + 1)

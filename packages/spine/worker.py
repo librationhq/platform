@@ -265,6 +265,7 @@ import signal
 import subprocess
 import tempfile
 import time
+import uuid
 from collections import namedtuple
 from contextlib import nullcontext
 from datetime import datetime, timezone
@@ -278,6 +279,7 @@ from packages.spine.intake.damper import WORLD
 from packages.spine.escalation import (AppealClockPartial,
                                        sweep_appeal_clocks, sweep_stale)
 from packages.spine.paging import sweep_pages
+from packages.spine.notify.aggregate_cap import _UUID_REGEX
 from packages.spine.notify.budget import SEND_BUDGET_SECONDS, SendBudget
 from packages.spine.notify.wires import assemble_wires
 from packages.spine.notify.compose import OFF_SPAN
@@ -293,7 +295,8 @@ from packages.spine.notify.lifecycle import (complete_recalls,
 from packages.spine.notify.correction import (BACK_TO_TRIAGE, DISPATCHED,
                                               active_correction_holds,
                                               correction_holds)
-from packages.spine.notify.restore_reach import open_restore_reach_tasks
+from packages.spine.notify.restore_reach import (RestoreReachPartial,
+                                                 open_restore_reach_tasks)
 from packages.spine.notify.send import (SEND_UNKNOWN_SECONDS, NotFictional,
                                         Unsendable, _any_fictional_only,
                                         _enclosure, _require_fictional,
@@ -303,19 +306,26 @@ from packages.spine.notify.send import (SEND_UNKNOWN_SECONDS, NotFictional,
                                         resume_send, run_send, wall_clock)
 from packages.spine.proof.export import verify_export_for_terminal_seal
 from packages.spine.proof.verify import VerifyResult
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import (
+    has_visible_character,
+    require_canonical_uuid,
+    require_visible_single_line,
+)
 from packages.spine.route.apply import (ActionRefused, _actor,
                                         _card_is_elevated,
                                         _intake_distress_engaged, _literal,
                                         commit_action, route_card)
 from packages.spine.route.resolve import Assignment
-from packages.spine.store.anchor import (checkpoint_card, checkpoint_digest,
-                                         local_tsa_signer, make_query,
-                                         verify_reply, verify_token)
+from packages.spine.store.anchor import (_validate_ca_pem, checkpoint_card,
+                                         checkpoint_digest, local_tsa_signer,
+                                         make_query, verify_reply,
+                                         verify_token)
 from packages.spine.store.fold import fold_staging
 from packages.spine.store.merkle import leaf_hash, merkle_root
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.triage.handoff import sweep
+from packages.spine.triage.operator_commands import (
+    expire as expire_operator_commands)
 from packages.spine.triage.handoff_fake import GovernedHandoffFake
 from packages.spine.triage.ratify import RATIFICATION_LITERALS
 from packages.spine.understand.health_store import (
@@ -402,6 +412,117 @@ def _sleep_unless_stopped(seconds: float) -> bool:
     return _stop_requested()
 
 
+_FATAL_WORLD_ERRORS = (
+    psycopg.InterfaceError,
+    psycopg.InternalError,
+    OSError,
+    MemoryError,
+)
+
+
+def _conn_is_dead(conn) -> bool:
+    """True iff `conn.closed` or `conn.broken` is exact `True` (never
+    truthy non-bool proxies, #3475)."""
+    try:
+        if getattr(conn, "closed", False) is True:
+            return True
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        if getattr(conn, "broken", False) is True:
+            return True
+    except Exception:  # noqa: BLE001
+        pass
+    return False
+
+
+def _find_fatal_world_error(
+    exc: BaseException | None,
+) -> BaseException | None:
+    """Walk `exc` and its `__cause__` chain (cycle-safe), returning the first
+    `_FATAL_WORLD_ERRORS` instance or `None` (#3475)."""
+    seen: set[int] = set()
+    cur = exc
+    while cur is not None and id(cur) not in seen:
+        seen.add(id(cur))
+        if isinstance(cur, _FATAL_WORLD_ERRORS):
+            return cur
+        cur = cur.__cause__
+    return None
+
+
+def _is_fatal_world(conn, exc: BaseException | None = None) -> bool:
+    """True when `conn` is closed/broken or `exc` (or any exception in its
+    `__cause__` chain) is a fatal non-DB `WORLD` error that must escape inner
+    loops and organ isolation (#3475)."""
+    if _conn_is_dead(conn):
+        return True
+    return _find_fatal_world_error(exc) is not None
+
+
+def _close_quietly(conn) -> None:
+    """Close `conn` without letting cleanup failures mask prior `WORLD`
+    errors or crash committed beat/boot teardown (#3478)."""
+    if conn is None:
+        return
+    try:
+        conn.close()
+    except Exception:  # noqa: BLE001 — cleanup must never mask prior error
+        log.debug("worker: connection close failed during cleanup", exc_info=True)
+
+
+def _require_canonical_tenant_id(tenant_id: object) -> str:
+    """Canonicalize `tenant_id` via `require_canonical_uuid`, defending
+    against forged `object.__new__(uuid.UUID)`, `str`/`UUID` subclasses
+    (`CrossTenantStr`), and `HostileRepr` (#3534)."""
+    if type(tenant_id) is uuid.UUID:
+        try:
+            raw_int = object.__getattribute__(tenant_id, "int")
+        except AttributeError:
+            raise ValueError("tenant_id must be a valid UUID") from None
+        if type(raw_int) is not int or not (0 <= raw_int < (1 << 128)):
+            raise ValueError("tenant_id must be a valid UUID")
+        return require_canonical_uuid(tenant_id, field="tenant_id")
+    if type(tenant_id) is not str:
+        raise ValueError(
+            "tenant_id must be a valid UUID "
+            f"(got {type(tenant_id).__name__})"
+        )
+    try:
+        return require_canonical_uuid(tenant_id, field="tenant_id")
+    except ValueError:
+        raise ValueError(
+            "tenant_id must be a valid UUID (hyphenated, 32-hex, or braced)"
+        ) from None
+
+
+def _require_optional_callable(value: object, *, name: str) -> None:
+    """Require `value is None or callable(value)` before any DB mutation."""
+    if value is not None and not callable(value):
+        raise TypeError(
+            f"{name} must be callable or None, got {type(value).__name__}"
+        )
+
+
+def _require_trusted_ca_pem(
+    trusted_ca_pem: object, *, required: bool, caller: str = "worker",
+) -> bytes | None:
+    """Require exact non-empty immutable `bytes` validated once via
+    `anchor._validate_ca_pem` before any DB write (#3476)."""
+    if trusted_ca_pem is None:
+        if required:
+            raise ValueError(
+                f"{caller} requires non-empty bytes trusted_ca_pem"
+            )
+        return None
+    if type(trusted_ca_pem) is not bytes or not trusted_ca_pem:
+        raise ValueError(
+            f"{caller} requires exact non-empty bytes trusted_ca_pem "
+            f"(got {type(trusted_ca_pem).__name__})"
+        )
+    return _validate_ca_pem(trusted_ca_pem)
+
+
 def _connect(dsn: str, tenant_id: str):
     """`intake/worker.py::_connect`, verbatim in intent: autocommit, with
     the tenant GUC applied AT CONNECT.
@@ -420,13 +541,14 @@ def _connect(dsn: str, tenant_id: str):
     `spine_app` (NOSUPERUSER NOBYPASSRLS, the Q8 ruling: "the first thing
     that ever ships is the clean thing"), which the apply harness proves
     binds."""
+    tenant_id = _require_canonical_tenant_id(tenant_id)
     conn = psycopg.connect(dsn, autocommit=True)
     try:
         with conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (tenant_id,))
     except Exception:
-        conn.close()
+        _close_quietly(conn)
         raise
     return conn
 
@@ -638,7 +760,7 @@ def _card_intake_distress(conn, tenant_id: str, card_id: str) -> bool:
 
 
 def _understand(conn, *, tenant_id: str, understanding: Understanding,
-                now: datetime) -> dict:
+                now: datetime, se_now=None) -> dict:
     """Walk every pending card through the REAL pipeline, then draft.
 
     Per-card isolation inside the organ: one card whose model call dies
@@ -647,6 +769,8 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
     which `walk.py` already declares as a strand with no automated
     recovery), and the beat carries the reason.
     """
+    _require_optional_callable(se_now, name="se_now")
+    check_se_now = se_now if se_now is not None else (lambda: now)
     understood = drafted = 0
     to_a_human = 0
     recovered = 0
@@ -656,15 +780,24 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
     # humans take the loop directly.
     from packages.spine.notify.serious_event import active_serious_event_mode
     live_se = active_serious_event_mode(
-        conn, tenant_id=tenant_id, now=now, scope_zone=None)
+        conn, tenant_id=tenant_id, now=check_se_now(), scope_zone=None)
     if live_se is not None:
         return {
             "understood": 0, "recovered": 0, "drafted": 0,
             "to_a_human": 0, "failures": [],
             "suspended_by_serious_event_mode": live_se.mode_id,
         }
+    suspended_mode_id: str | None = None
     for card_id, input_refs in _pending_cards(
             conn, tenant_id=tenant_id, limit=CARDS_PER_BEAT):
+        # Canon E9.2 (#3533): re-check campus-wide serious-event mode at every
+        # card boundary using a live clock in production so mid-batch activation
+        # strictly after beat start suspends remaining cards.
+        live_se = active_serious_event_mode(
+            conn, tenant_id=tenant_id, now=check_se_now(), scope_zone=None)
+        if live_se is not None:
+            suspended_mode_id = live_se.mode_id
+            break
         # the seal/advance crash gap takes the RULED narrow path — never
         # the full re-run (walk.py's own law; _recover_sealed_strand).
         try:
@@ -673,6 +806,8 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
                 recovered += 1
                 continue
         except Exception as exc:   # noqa: BLE001 — per-card isolation
+            if _is_fatal_world(conn, exc):
+                raise
             failures.append({"card_id": card_id,
                              "error": f"recover: {type(exc).__name__}: {exc}"})
             continue
@@ -739,6 +874,14 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
                     or _card_intake_distress(conn, tenant_id, card_id)):
                 effective_urgency = "critical"
                 effective_safety_adjacent = True
+            # Canon E9.2 (#3533): re-check immediately before auto-drafting
+            # in case campus-wide serious-event mode activated during the
+            # multi-round LLM understanding pass.
+            live_se = active_serious_event_mode(
+                conn, tenant_id=tenant_id, now=check_se_now(), scope_zone=None)
+            if live_se is not None:
+                suspended_mode_id = live_se.mode_id
+                break
             out = assess_and_draft(
                 conn, tenant_id=tenant_id, card_id=card_id,
                 entities=walked["entities"],
@@ -750,13 +893,18 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
             # nobody. It is not a failure and is not counted as a draft.
             drafted += 1 if out["notice_id"] else 0
         except Exception as exc:  # noqa: BLE001 — one card, never the campus
+            if _is_fatal_world(conn, exc):
+                raise
             # THE CARD ID IS A CARD, NOT A PERSON (γ-D2, now RULED — C3-4:
             # ids and counts in a log, never the people): the id and the
             # exception type are what a log may carry.
             failures.append({"card_id": card_id,
                              "error": f"{type(exc).__name__}: {exc}"})
-    return {"understood": understood, "recovered": recovered, "drafted": drafted,
-            "to_a_human": to_a_human, "failures": failures}
+    report = {"understood": understood, "recovered": recovered, "drafted": drafted,
+              "to_a_human": to_a_human, "failures": failures}
+    if suspended_mode_id is not None:
+        report["suspended_by_serious_event_mode"] = suspended_mode_id
+    return report
 
 
 # ── organ 2: the clock a human set ───────────────────────────────────────
@@ -805,12 +953,37 @@ def _expire(conn, *, tenant_id: str) -> dict:
     try:
         asks = ride_back.housekeep(conn, tenant_id=tenant_id)
     except Exception as exc:  # noqa: BLE001 — the asks, never the notices
+        if _is_fatal_world(conn, exc):
+            raise
         asks = {"errors": [{"code": "housekeeping",
                             "error": type(exc).__name__}]}
+    try:
+        commands_expired = expire_operator_commands(conn, tenant_id=tenant_id)
+    except Exception as exc:  # noqa: BLE001 — command retention, never notices
+        if _is_fatal_world(conn, exc):
+            raise
+        commands_expired = {"error": type(exc).__name__}
     failures, activated = [], []
-    ended = expire_due_notices(conn, tenant_id=tenant_id,
-                               now=datetime.now(timezone.utc), errors=failures,
-                               activated=activated)
+    try:
+        ended = expire_due_notices(conn, tenant_id=tenant_id,
+                                   now=datetime.now(timezone.utc), errors=failures,
+                                   activated=activated)
+    except Exception as exc:  # noqa: BLE001 — preserve committed ride_back (#3214)
+        commands_committed = (
+            isinstance(commands_expired, int) and commands_expired > 0
+        )
+        if (_is_fatal_world(conn, exc)
+                or not (asks or commands_committed or activated or failures)):
+            raise
+        report = {
+            "expired": 0,
+            **({"activated_before_end": len(activated)} if activated else {}),
+            **({"expiry_refused": len(failures)} if failures else {}),
+            **({"ride_back": asks} if asks else {}),
+            **({"operator_commands_expired": commands_expired}
+               if commands_committed else {}),
+        }
+        raise _Partial(report, f"{type(exc).__name__}: {exc}") from exc
     # COUNT ONLY: each entry names a notice and its ending, and the record
     # already carries every one (`notice.expired`, sealed). γ-D2's
     # log-shape question is RULED and this is its answer (C3-4).
@@ -820,10 +993,29 @@ def _expire(conn, *, tenant_id: str) -> dict:
             **({"dispatch_expired": preactive} if preactive else {}),
             **({"activated_before_end": len(activated)} if activated else {}),
             **({"expiry_refused": len(failures)} if failures else {}),
-            **({"ride_back": asks} if asks else {})}
+            **({"ride_back": asks} if asks else {}),
+            **({"operator_commands_expired": commands_expired}
+               if commands_expired else {})}
 
 
 # ── organ 3: dispatch ────────────────────────────────────────────────────
+#: Canonical regex-guarded UUID casts for `_arm_approved()` (#3213, #3480):
+#: requires JSONB object + string field, trims full PG `uuid_in` whitespace
+#: (`E' \t\r\n\v\f'`), and matches `aggregate_cap._UUID_REGEX` (hyphenated or
+#: 32-hex, optional balanced `{...}`, case-insensitive) before `::uuid` so
+#: non-canonical outbox/approval spellings match without `22P02`.
+_ARM_SNAPSHOT_UUID = (
+    "(CASE WHEN jsonb_typeof(ap.artifact) = 'object' "
+    "AND jsonb_typeof(ap.artifact->'snapshot_id') = 'string' "
+    f"AND btrim(ap.artifact->>'snapshot_id', E' \\t\\r\\n\\v\\f') ~* '{_UUID_REGEX}' "
+    "THEN btrim(ap.artifact->>'snapshot_id', E' \\t\\r\\n\\v\\f')::uuid END)"
+)
+_ARM_OUTBOX_NOTICE_UUID = (
+    "(CASE WHEN jsonb_typeof(o.payload_ref) = 'object' "
+    "AND jsonb_typeof(o.payload_ref->'notice_id') = 'string' "
+    f"AND btrim(o.payload_ref->>'notice_id', E' \\t\\r\\n\\v\\f') ~* '{_UUID_REGEX}' "
+    "THEN btrim(o.payload_ref->>'notice_id', E' \\t\\r\\n\\v\\f')::uuid END)"
+)
 def _arm_approved(conn, *, tenant_id: str, fictional_only: bool = False) -> int:
     """Put every ORDINARY approved-and-unarmed notice on §5.7's rail — never
     a confession. Returns how many were armed.
@@ -909,15 +1101,27 @@ def _arm_approved(conn, *, tenant_id: str, fictional_only: bool = False) -> int:
             "FROM spine.notices n "
             "JOIN spine.cards c ON c.tenant_id = n.tenant_id "
             "  AND c.card_id = n.card_id "
+            "JOIN spine.approvals ap ON ap.tenant_id = n.tenant_id "
+            "  AND ap.approval_id = n.approval_id "
+            "  AND ap.card_id = n.card_id "
+            "  AND jsonb_typeof(ap.artifact) = 'object' "
+            "  AND NOT (ap.artifact ? 'ride_back') "
+            "LEFT JOIN spine.impact_snapshots s ON s.tenant_id = n.tenant_id "
+            "  AND s.card_id = n.card_id "
+            f"  AND s.snapshot_id = {_ARM_SNAPSHOT_UUID} "
             "WHERE n.tenant_id = %s AND c.tenant_id = %s "
             "  AND n.state = 'approved' "
             "  AND NOT n.harm_correction "
+            "  AND n.correction_event_id IS NULL "
+            "  AND ("
+            "    (NOT (ap.artifact ? 'snapshot_id') AND s.snapshot_id IS NULL) "
+            "    OR (s.snapshot_id IS NOT NULL AND NOT s.harm_correction)"
+            "  ) "
             "  AND c.base <> ALL(%s) "
             "  AND NOT EXISTS (SELECT 1 FROM spine.outbox o "
             "                  WHERE o.tenant_id = n.tenant_id "
             "                    AND o.side_effect_type = 'notice.dispatch' "
-            "                    AND o.payload_ref->>'notice_id' = "
-            "                        n.notice_id::text)",
+            f"                    AND {_ARM_OUTBOX_NOTICE_UUID} = n.notice_id)",
             (tenant_id, tenant_id, sorted(OFF_SPAN)))
         armed = cur.rowcount
         if fictional_only:
@@ -927,8 +1131,11 @@ def _arm_approved(conn, *, tenant_id: str, fictional_only: bool = False) -> int:
         return armed
 
 
-def _pending_items(conn, *, tenant_id: str) -> list[str]:
-    """The rail's claimable notice dispatches.
+def _pending_items(conn, *, tenant_id: str) -> list:
+    """The rail's claimable notice dispatches, carrying each notice's priority
+    flags `(outbox_id, harm_correction, safety_adjacent, urgency)` so
+    `_partition_pending_tiers` never demotes a Tx-2 pending notice that was
+    absent from Tx-1's `se_batch.scheduled` (#945).
 
     `side_effect_type = 'notice.dispatch'` is a FILTER, not a courtesy:
     §5.7's rail carries every external side effect, and `dispatch.py`
@@ -939,10 +1146,126 @@ def _pending_items(conn, *, tenant_id: str) -> list[str]:
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
-            "SELECT outbox_id FROM spine.outbox WHERE tenant_id = %s "
-            "AND state = 'pending' AND side_effect_type = 'notice.dispatch' "
-            "ORDER BY created_at, outbox_id", (tenant_id,))
-        return [str(o) for (o,) in cur.fetchall()]
+            "SELECT o.outbox_id, COALESCE(n.harm_correction, false), "
+            "  COALESCE(n.safety_adjacent, false), n.urgency "
+            "FROM spine.outbox o "
+            "LEFT JOIN spine.notices n ON n.tenant_id = o.tenant_id "
+            f"  AND n.notice_id = {_ARM_OUTBOX_NOTICE_UUID} "
+            "WHERE o.tenant_id = %s "
+            "AND o.state = 'pending' AND o.side_effect_type = 'notice.dispatch' "
+            "ORDER BY COALESCE(n.harm_correction, false) DESC, "
+            "  (COALESCE(n.safety_adjacent, false) "
+            "   OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) DESC, "
+            "  COALESCE(n.safety_adjacent, false) DESC, "
+            "  CASE n.urgency WHEN 'critical' THEN 0 "
+            "    WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
+            "    WHEN 'routine' THEN 3 ELSE 4 END ASC, "
+            "  o.created_at, o.outbox_id", (tenant_id,))
+        out = []
+        for row in cur.fetchall():
+            if len(row) >= 4:
+                out.append((str(row[0]), bool(row[1]), bool(row[2]), row[3]))
+            else:
+                out.append(str(row[0]))
+        return out
+
+
+def _budget_stopped(budget) -> bool:
+    """True iff `budget` carries a stop signal that has fired (SIGTERM, F9)."""
+    if budget is None:
+        return False
+    stopped_fn = getattr(budget, "stopped", None)
+    return callable(stopped_fn) and bool(stopped_fn())
+
+
+_PRIORITY_TIERS = frozenset({
+    "harm_correction", "life_safety", "priority", "ordinary",
+})
+
+
+def _partition_pending_tiers(
+    se_batch, pending_ids: list[str], *,
+    pending_meta: dict[str, tuple[bool, bool, str | None]] | None = None,
+) -> tuple[list[str], list[str], list[str]]:
+    """Partition `pending_ids` into three unified priority tiers REGARDLESS of
+    whether Serious-Event Mode is active (#945):
+      - Tier 1 (`harm_correction = True`): Ruling 202 confessions, preserving
+        FIFO order;
+      - Tier 2 (`safety_adjacent = True` or `urgency in ('critical', 'urgent')`):
+        life-safety notices ordered by `safety_adjacent DESC, urgency
+        (critical=0, urgent=1, other=2) ASC`, FIFO tiebreak;
+      - Tier 3 (`elevated` / `routine` / unclassified / orphan): ordinary
+        notices ordered by `urgency (elevated=0, routine=1, other=2) ASC`,
+        FIFO tiebreak.
+
+    Falls back to `pending_meta` (loaded alongside `_pending_items` in Tx 2)
+    whenever an outbox item is absent from Tx-1 `se_batch.scheduled`."""
+    by_oid = {
+        str(getattr(it, "outbox_id")).lower(): it
+        for it in (getattr(se_batch, "scheduled", ()) or ())
+        if getattr(it, "outbox_id", None) is not None
+    }
+    meta = pending_meta or {}
+    tier1: list[tuple[int, str]] = []
+    tier2: list[tuple[int, int, int, str]] = []
+    tier3: list[tuple[int, int, str]] = []
+    for idx, oid in enumerate(pending_ids):
+        key = str(oid).lower()
+        it = by_oid.get(key)
+        if it is not None:
+            is_hc = getattr(it, "harm_correction", False) is True
+            is_sa = getattr(it, "safety_adjacent", False) is True
+            urg = getattr(it, "urgency", None)
+        elif key in meta:
+            is_hc, is_sa, urg = meta[key]
+        else:
+            tier3.append((2, idx, oid))
+            continue
+        if is_hc:
+            tier1.append((idx, oid))
+        elif is_sa or urg in ("critical", "urgent"):
+            urg_rank = 0 if urg == "critical" else (1 if urg == "urgent" else 2)
+            tier2.append((0 if is_sa else 1, urg_rank, idx, oid))
+        else:
+            urg_rank = 0 if urg == "elevated" else (1 if urg == "routine" else 2)
+            tier3.append((urg_rank, idx, oid))
+    tier1.sort()
+    tier2.sort()
+    tier3.sort()
+    return (
+        [oid for _, oid in tier1],
+        [oid for _, _, _, oid in tier2],
+        [oid for _, _, oid in tier3],
+    )
+
+
+def _merge_released_entries(released: list, additions: list) -> None:
+    """Merge Pass-2 release entries into `released` without duplicating any
+    `notice_id` in `report['released']` (#945 [P1-1])."""
+    by_notice = {
+        entry["notice_id"].lower(): entry
+        for entry in released
+        if isinstance(entry, dict) and isinstance(entry.get("notice_id"), str)
+    }
+    for entry in additions:
+        nid = (
+            entry["notice_id"].lower()
+            if isinstance(entry, dict) and isinstance(entry.get("notice_id"), str)
+            else None
+        )
+        existing = by_notice.get(nid) if nid is not None else None
+        if existing is None:
+            released.append(entry)
+            if nid is not None:
+                by_notice[nid] = entry
+            continue
+        for k, v in entry.items():
+            if k == "notice_id":
+                continue
+            if type(v) is int and type(existing.get(k, 0)) is int:
+                existing[k] = existing.get(k, 0) + v
+            elif k not in existing:
+                existing[k] = v
 
 
 def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
@@ -971,6 +1294,7 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     caller that passes none gets `wall_clock()` once, here.
     """
     send_clock = send_clock or wall_clock()
+    claimant = require_visible_single_line(claimant, field="claimant")
     adapters = {"sms": adapter, "email": email_adapter}
     fictional_only = _any_fictional_only(adapters)
     armed = 0
@@ -1025,91 +1349,298 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
         return _enclosure_stop()
     se_batch = prioritize_pending_dispatches(
         conn, tenant_id=tenant_id, now=send_clock)
+    suppressed_dup_ids = {
+        it.outbox_id.lower()
+        for it in (getattr(se_batch, "suppressed_duplicates", ()) or ())
+        if isinstance(it.outbox_id, str)
+    }
+    raw_pending = _pending_items(conn, tenant_id=tenant_id)
+    pending_meta: dict[str, tuple[bool, bool, str | None]] = {}
+    pending_raw_ids: list[str] = []
+    for item in raw_pending:
+        if isinstance(item, tuple):
+            oid = str(item[0])
+            pending_raw_ids.append(oid)
+            if len(item) >= 4:
+                pending_meta[oid.lower()] = (
+                    bool(item[1]), bool(item[2]), item[3],
+                )
+        else:
+            pending_raw_ids.append(str(item))
     if se_batch.mode_applied:
         scheduled_ids = [
             it.outbox_id for it in se_batch.scheduled
             if it.outbox_id is not None
         ]
         deferred_ids = {
-            it.outbox_id for it in se_batch.deferred_ordinary
+            it.outbox_id.lower() for it in se_batch.deferred_ordinary
             if it.outbox_id is not None
         }
-        scheduled_set = set(scheduled_ids)
+        scheduled_set = {oid.lower() for oid in scheduled_ids}
         # Keep any orphan/malformed pending outbox item behind scheduled rows
-        # so the fence still refuses it honestly instead of hiding it.
+        # so the fence still refuses it honestly instead of hiding it, while
+        # excluding deferred ordinary rows and suppressed duplicate outbox rows
+        # (#3228, #3428).
         pending_ids = scheduled_ids + [
-            oid for oid in _pending_items(conn, tenant_id=tenant_id)
-            if oid not in scheduled_set and oid not in deferred_ids
+            oid for oid in pending_raw_ids
+            if oid.lower() not in scheduled_set
+            and oid.lower() not in deferred_ids
+            and oid.lower() not in suppressed_dup_ids
         ]
     else:
-        pending_ids = _pending_items(conn, tenant_id=tenant_id)
-    for outbox_id in pending_ids:
-        # THE BUDGET (#502): an item not begun once the beat's budget is
-        # spent stays `pending`, and the next beat's fence re-validates it.
-        if budget is not None and budget.spent():
-            over_budget += 1
-            continue
+        pending_ids = [
+            oid for oid in pending_raw_ids
+            if oid.lower() not in suppressed_dup_ids
+        ]
+    # #945: when the beat runs under a per-beat send budget, unify strict
+    # priority tiers across normal mode AND Serious-Event Mode, running
+    # `_resume_stranded` BEFORE `release_deferred` in each tier so crashed
+    # `dispatching` notices resume and activate on the same beat instead of
+    # stalling `>= 60s`:
+    #   Tier 1 (`harm_correction = TRUE`): stranded -> queued -> pending
+    #   Tier 2 (`safety_adjacent` or `critical`/`urgent`): stranded -> queued -> pending
+    #   Tier 3 (`elevated` / `routine`): stranded -> queued -> pending
+    pass1_notice_ids: set[str] = set()
+    outbox_notice_ids: dict[str, str] = {
+        str(it.outbox_id).lower(): str(it.notice_id).lower()
+        for it in (getattr(se_batch, "scheduled", ()) or ())
+        if getattr(it, "outbox_id", None) is not None
+        and getattr(it, "notice_id", None) is not None
+    }
+    refused_outbox_ids: list[str] = []
+
+    def _record_release_entries(entries: list) -> None:
+        for entry in entries:
+            if isinstance(entry, dict) and isinstance(entry.get("notice_id"), str):
+                pass1_notice_ids.add(entry["notice_id"].lower())
+                if "words_refused" in entry:
+                    unsendable.setdefault(
+                        entry["notice_id"], entry["words_refused"]
+                    )
+                elif "epoch_refused" in entry:
+                    epoch_refused.add(entry["notice_id"])
+        _merge_released_entries(released, entries)
+
+    def _run_resume_pass(
+        *, priority_tier: str | None = None,
+        defer_lower_tiers: dict[str, list[str]] | None = None,
+        preloaded_notice_ids: list[str] | None = None,
+    ) -> bool:
+        nonlocal resumed
+        if _budget_stopped(budget):
+            return False
+        kw: dict = {}
+        if priority_tier is not None:
+            kw["priority_tier"] = priority_tier
+        if budget is not None:
+            kw["handled_notice_ids"] = pass1_notice_ids
+        if defer_lower_tiers is not None:
+            kw["defer_lower_tiers"] = defer_lower_tiers
+        if preloaded_notice_ids is not None:
+            kw["preloaded_notice_ids"] = preloaded_notice_ids
         try:
-            out = run_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
-                           claimant=claimant, adapter=adapter,
-                           email_adapter=email_adapter,
-                           send_clock=send_clock, budget=budget)
+            got = _resume_stranded(
+                conn, tenant_id=tenant_id, adapter=adapter,
+                email_adapter=email_adapter, send_clock=send_clock,
+                unsendable=unsendable, epoch_refused=epoch_refused,
+                budget=budget, **kw,
+            )
+        except NotFictional:
+            return True
+        except Exception as exc:  # noqa: BLE001 — the resume, never the release
+            if _is_fatal_world(conn, exc):
+                raise
+            resumed["error"] = f"{type(exc).__name__}: {exc}"
+            return False
+        if isinstance(got, dict) and any(got.values()):
+            resumed["resumed"] = (
+                resumed.get("resumed", 0) + got.get("resumed", 0)
+            )
+            resumed["refused"] = (
+                resumed.get("refused", 0) + got.get("refused", 0)
+            )
+        return False
+
+    def _run_release_pass(*, priority_tier: str | None = None,
+                          exclude: set[str] | None = None) -> bool:
+        if _budget_stopped(budget):
+            return False
+        kw: dict = {}
+        if priority_tier is not None:
+            kw["priority_tier"] = priority_tier
+        if exclude:
+            kw["exclude_notice_ids"] = exclude
+        try:
+            entries = release_deferred(
+                conn, tenant_id=tenant_id, adapter=adapter,
+                email_adapter=email_adapter, send_clock=send_clock,
+                budget=budget, **kw,
+            )
+        except NotFictional:
+            return True
+        _record_release_entries(entries)
+        return False
+
+    def _drive_pending_batch(batch_ids: list[str]) -> tuple[bool, set[str]]:
+        nonlocal over_budget
+        driven_nids: set[str] = set()
+        for outbox_id in batch_ids:
+            # THE BUDGET (#502): an item not begun once the beat's budget is
+            # spent stays `pending`, and the next beat's fence re-validates it.
+            if budget is not None and budget.spent():
+                over_budget += 1
+                continue
+            try:
+                out = run_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
+                               claimant=claimant, adapter=adapter,
+                               email_adapter=email_adapter,
+                               send_clock=send_clock, budget=budget)
+            except NotFictional:
+                return True, driven_nids
+            except EpochStale as exc:
+                # THE FENCE REFUSED — a freeze, a revocation, a lowered cap, a
+                # lost claim. It is a refusal to send, never an ending: the
+                # item is back on `pending` and the next beat re-validates it.
+                refused.append({"outbox_id": outbox_id, "refused": str(exc)})
+                refused_outbox_ids.append(outbox_id)
+                continue
+            except Exception as exc:  # noqa: BLE001 — one item, never the beat
+                if _is_fatal_world(conn, exc):
+                    raise
+                refused.append({"outbox_id": outbox_id,
+                                "error": f"{type(exc).__name__}: {exc}"})
+                refused_outbox_ids.append(outbox_id)
+                continue
+            dispatched.append(out)
+            if isinstance(out, dict) and isinstance(out.get("notice_id"), str):
+                driven_nids.add(out["notice_id"].lower())
+        return False, driven_nids
+
+    released_early = False
+    if budget is not None:
+        tier1_pending, tier2_pending, tier3_pending = _partition_pending_tiers(
+            se_batch, pending_ids, pending_meta=pending_meta,
+        )
+        # Scan stranded `dispatching` notices ONCE: resume Tier-1
+        # (`harm_correction`) immediately and hold Tier-2 (`life_safety`) /
+        # Tier-3 (`ordinary`) stranded notices for their own tiers so a lower-
+        # tier stranded notice can NEVER invert ahead of higher-tier queued
+        # rows (#945 Side-Kick R2 Finding 1).
+        deferred_stranded: dict[str, list[str]] = {
+            "life_safety": [], "ordinary": [],
+        }
+        if _run_resume_pass(defer_lower_tiers=deferred_stranded):
+            return _enclosure_stop()
+        has_interleaved = bool(
+            tier1_pending
+            or tier2_pending
+            or deferred_stranded["life_safety"]
+            or deferred_stranded["ordinary"]
+        )
+        if not has_interleaved:
+            # No Tier-1/Tier-2 pending AND no Tier-2/Tier-3 stranded notices:
+            # one `release_deferred` pass (already ordered Tier 1 -> Tier 2 ->
+            # Tier 3) is strictly equivalent to the 3-tier loop with zero
+            # priority inversion, ahead of `tier3_pending`.
+            if _run_release_pass(exclude=pass1_notice_ids):
+                return _enclosure_stop()
+            if not _budget_stopped(budget):
+                released_early = True
+            if tier3_pending:
+                cutover, tier3_nids = _drive_pending_batch(tier3_pending)
+                if cutover:
+                    return _enclosure_stop()
+                pass1_notice_ids.update(tier3_nids)
+        else:
+            # Strict 3-tier execution (`harm_correction` -> `life_safety` ->
+            # `ordinary`): stranded -> queued -> pending per tier.
+            # Tier 1 (`harm_correction`): stranded already ran above.
+            if _run_release_pass(priority_tier="harm_correction",
+                                 exclude=pass1_notice_ids):
+                return _enclosure_stop()
+            if tier1_pending:
+                cutover, tier1_nids = _drive_pending_batch(tier1_pending)
+                if cutover:
+                    return _enclosure_stop()
+                pass1_notice_ids.update(tier1_nids)
+            # Tier 2 (`life_safety`): deferred stranded -> queued -> pending.
+            if deferred_stranded["life_safety"]:
+                if _run_resume_pass(
+                    priority_tier="life_safety",
+                    preloaded_notice_ids=deferred_stranded["life_safety"],
+                ):
+                    return _enclosure_stop()
+            if _run_release_pass(priority_tier="life_safety",
+                                 exclude=pass1_notice_ids):
+                return _enclosure_stop()
+            if tier2_pending:
+                cutover, tier2_nids = _drive_pending_batch(tier2_pending)
+                if cutover:
+                    return _enclosure_stop()
+                pass1_notice_ids.update(tier2_nids)
+            # Tier 3 (`ordinary`): deferred stranded -> queued -> pending.
+            if deferred_stranded["ordinary"]:
+                if _run_resume_pass(
+                    priority_tier="ordinary",
+                    preloaded_notice_ids=deferred_stranded["ordinary"],
+                ):
+                    return _enclosure_stop()
+            if _run_release_pass(priority_tier="ordinary",
+                                 exclude=pass1_notice_ids):
+                return _enclosure_stop()
+            if not _budget_stopped(budget):
+                released_early = True
+            if tier3_pending:
+                cutover, tier3_nids = _drive_pending_batch(tier3_pending)
+                if cutover:
+                    return _enclosure_stop()
+                pass1_notice_ids.update(tier3_nids)
+    else:
+        cutover, _ = _drive_pending_batch(pending_ids)
+        if cutover:
+            return _enclosure_stop()
+        # THE STRANDED (AC-10 round 2, item 3: door 5074's A1, fork 2 settled by
+        # the hand on PS-5's PROVISIONAL 60 s, `SEND_UNKNOWN_SECONDS`). When
+        # `budget is None`, preserve the exact classic order (pending -> resume
+        # -> mark_ambiguous -> reconcile -> release).
+        if _run_resume_pass():
+            return _enclosure_stop()
+    if not _budget_stopped(budget):
+        try:
+            swept = mark_ambiguous(conn, tenant_id=tenant_id,
+                                   older_than_seconds=SEND_UNKNOWN_SECONDS,
+                                   send_clock=send_clock,
+                                   fictional_only=fictional_only)
         except NotFictional:
             return _enclosure_stop()
-        except EpochStale as exc:
-            # THE FENCE REFUSED — a freeze, a revocation, a lowered cap, a
-            # lost claim. It is a refusal to send, never an ending: the
-            # item is back on `pending` and the next beat re-validates it.
-            refused.append({"outbox_id": outbox_id, "refused": str(exc)})
-            continue
-        except Exception as exc:  # noqa: BLE001 — one item, never the beat
-            refused.append({"outbox_id": outbox_id,
-                            "error": f"{type(exc).__name__}: {exc}"})
-            continue
-        dispatched.append(out)
-    # THE STRANDED (AC-10 round 2, item 3: door 5074's A1, fork 2 settled by
-    # the hand on PS-5's PROVISIONAL 60 s, `SEND_UNKNOWN_SECONDS`). A worker
-    # that died mid-fan-out left a notice `dispatching` (crash schedules
-    # i/ii) or a row `sending` (iii); before this, only an operator could
-    # finish either. FIRST the notices nothing has touched for the
-    # threshold are resumed — before the sweep, whose own moves would
-    # otherwise make every swept notice look busy for a minute — THEN the
-    # rows stranded `sending` past it are called unknown. Each in its own
-    # catch: neither may stop the reconcile or the release below.
-    try:
-        resumed = _resume_stranded(conn, tenant_id=tenant_id,
-                                   adapter=adapter,
-                                   email_adapter=email_adapter,
-                                   send_clock=send_clock,
-                                   unsendable=unsendable,
-                                   epoch_refused=epoch_refused,
-                                   budget=budget)
-    except NotFictional:
-        return _enclosure_stop()
-    except Exception as exc:  # noqa: BLE001 — the resume, never the release
-        resumed = {"error": f"{type(exc).__name__}: {exc}"}
-    try:
-        swept = mark_ambiguous(conn, tenant_id=tenant_id,
-                               older_than_seconds=SEND_UNKNOWN_SECONDS,
-                               send_clock=send_clock,
-                               fictional_only=fictional_only)
-    except NotFictional:
-        return _enclosure_stop()
-    except Exception as exc:  # noqa: BLE001 — the sweep, never the release
-        swept = f"{type(exc).__name__}: {exc}"
+        except Exception as exc:  # noqa: BLE001 — the sweep, never the release
+            if _is_fatal_world(conn, exc):
+                raise
+            swept = f"{type(exc).__name__}: {exc}"
     # THE AMBIGUOUS ROWS (AC-10; §5.6/B-14), BEFORE THE RELEASE, so a row
     # the window sends back to `queued` is driven by the release below on
     # this same beat. In its own catch, like the asks: a reconcile that
     # raises must not stop the held rows' release.
-    try:
-        reconciled = reconcile_ambiguous(conn, tenant_id=tenant_id,
-                                         adapter=adapter,
-                                         email_adapter=email_adapter,
-                                         now=send_clock)
-    except NotFictional:
-        return _enclosure_stop()
-    except Exception as exc:  # noqa: BLE001 — the reconcile, never the release
-        reconciled = {"error": f"{type(exc).__name__}: {exc}"}
+    resent_notice_ids: set[str] = set()
+    if not _budget_stopped(budget):
+        try:
+            if released_early:
+                reconciled = reconcile_ambiguous(
+                    conn, tenant_id=tenant_id, adapter=adapter,
+                    email_adapter=email_adapter, now=send_clock,
+                    resent_notice_ids=resent_notice_ids,
+                )
+            else:
+                reconciled = reconcile_ambiguous(
+                    conn, tenant_id=tenant_id, adapter=adapter,
+                    email_adapter=email_adapter, now=send_clock,
+                )
+        except NotFictional:
+            return _enclosure_stop()
+        except Exception as exc:  # noqa: BLE001 — the reconcile, never the release
+            if _is_fatal_world(conn, exc):
+                raise
+            reconciled = {"error": f"{type(exc).__name__}: {exc}"}
     # THE HELD ROWS. `release_deferred` re-verifies the epoch per notice
     # across the hold (Q-33) and refuses LOUDLY-IN-ITS-RETURN, so its own
     # per-notice isolation is the one that matters and this call needs no
@@ -1117,21 +1648,90 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     # In this worker it is also the only door to a CASCADING notice's
     # email leg: `run_send` mints it held behind SMS, and this drives it
     # once due.
-    try:
-        released = release_deferred(conn, tenant_id=tenant_id, adapter=adapter,
-                                    email_adapter=email_adapter,
-                                    send_clock=send_clock, budget=budget)
-    except NotFictional:
-        return _enclosure_stop()
+    if not _budget_stopped(budget):
+        if not released_early:
+            try:
+                released = release_deferred(conn, tenant_id=tenant_id,
+                                            adapter=adapter,
+                                            email_adapter=email_adapter,
+                                            send_clock=send_clock,
+                                            budget=budget)
+            except NotFictional:
+                return _enclosure_stop()
+        else:
+            skip_refused = {nid.lower() for nid in (epoch_refused | set(unsendable))}
+            need_resent = bool(
+                isinstance(reconciled, dict) and reconciled.get("resent")
+                and not (budget is not None and budget.spent())
+            )
+            need_post_pending_refused = bool(refused_outbox_ids)
+            if need_resent or need_post_pending_refused:
+                # #945 [P1-1] + #873: Pass 2 drives notices newly resent by
+                # `reconcile_ambiguous` (while budget remains) AND notices whose
+                # `run_send` raised after Pass 1 (e.g., a newly minted refused-seal
+                # notice whose `words_refused` must be recorded and alarmed on
+                # Beat 1, with any DB error on the refusal write propagating),
+                # never re-visiting Pass-1 epoch-refused or unsendable notices
+                # so `delivery.release_refused` seals and `report["released"]`
+                # entries are never duplicated.
+                exact_targets: set[str] | None = set()
+                if need_resent:
+                    if resent_notice_ids:
+                        exact_targets.update(
+                            {nid.lower() for nid in resent_notice_ids} - skip_refused
+                        )
+                    else:
+                        exact_targets = None
+                if need_post_pending_refused and exact_targets is not None:
+                    for oid in refused_outbox_ids:
+                        nid = outbox_notice_ids.get(oid.lower())
+                        if nid is None:
+                            exact_targets = None
+                            break
+                        if nid not in skip_refused and nid not in pass1_notice_ids:
+                            exact_targets.add(nid)
+                if exact_targets is not None:
+                    if exact_targets:
+                        try:
+                            more_released = release_deferred(
+                                conn, tenant_id=tenant_id, adapter=adapter,
+                                email_adapter=email_adapter, send_clock=send_clock,
+                                budget=budget, only_notice_ids=exact_targets,
+                            )
+                        except NotFictional:
+                            return _enclosure_stop()
+                        _record_release_entries(more_released)
+                else:
+                    resent_lower = (
+                        {nid.lower() for nid in resent_notice_ids}
+                        if need_resent
+                        else set()
+                    )
+                    exclude_pass2 = (pass1_notice_ids - resent_lower) | skip_refused
+                    try:
+                        more_released = release_deferred(
+                            conn, tenant_id=tenant_id, adapter=adapter,
+                            email_adapter=email_adapter, send_clock=send_clock,
+                            budget=budget,
+                            **({"exclude_notice_ids": exclude_pass2}
+                               if exclude_pass2 else {}),
+                        )
+                    except NotFictional:
+                        return _enclosure_stop()
+                    _record_release_entries(more_released)
     # THE RIDE-BACK ASK'S SEND (2026-09-30; plan v3 §1.5c), after the
     # notices and in its own catch: at most `RATIFIED_PER_BEAT` approved
     # asks, each isolated, reported under `ride_back` only when non-zero.
-    try:
-        asks = ride_back.send_due(conn, tenant_id=tenant_id, adapter=adapter,
-                                  claimant=claimant, limit=RATIFIED_PER_BEAT,
-                                  budget=budget)
-    except Exception as exc:  # noqa: BLE001 — the asks, never the notices
-        asks = {"errors": [{"code": "send", "error": type(exc).__name__}]}
+    asks: dict = {}
+    if not _budget_stopped(budget):
+        try:
+            asks = ride_back.send_due(conn, tenant_id=tenant_id,
+                                      adapter=adapter, claimant=claimant,
+                                      limit=RATIFIED_PER_BEAT, budget=budget)
+        except Exception as exc:  # noqa: BLE001 — the asks, never the notices
+            if _is_fatal_world(conn, exc):
+                raise
+            asks = {"errors": [{"code": "send", "error": type(exc).__name__}]}
     report = {"armed": armed, "dispatched": dispatched, "refused": refused,
               "released": released, **({"ride_back": asks} if asks else {}),
               **({"over_budget": over_budget} if over_budget else {}),
@@ -1181,7 +1781,11 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
 def _resume_stranded(conn, *, tenant_id: str, adapter,
                      email_adapter=None, send_clock: datetime,
                      unsendable: dict | None = None,
-                     epoch_refused: set | None = None, budget=None) -> dict:
+                     epoch_refused: set | None = None, budget=None,
+                     priority_tier: str | None = None,
+                     handled_notice_ids: set[str] | None = None,
+                     defer_lower_tiers: dict[str, list[str]] | None = None,
+                     preloaded_notice_ids: list[str] | None = None) -> dict:
     """`resume_send` for every `dispatching` notice none of whose rows has
     moved for `SEND_UNKNOWN_SECONDS` — the notice a dead worker left mid
     fan-out, which `release_deferred` drives row by row but never
@@ -1199,21 +1803,138 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
 
     "Moved for" is measured on `send_clock`, the beat's send clock, which
     the resume it starts runs on too."""
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute(
-            "SELECT n.notice_id FROM spine.notices n "
-            "WHERE n.tenant_id = %s AND n.state = 'dispatching' "
-            "AND NOT EXISTS (SELECT 1 FROM spine.delivery_projections d "
-            "  WHERE d.tenant_id = n.tenant_id AND d.notice_id = n.notice_id "
-            "  AND d.updated_at >= %s - make_interval(secs => %s)) "
-            "ORDER BY n.notice_id",
-            (tenant_id, send_clock, SEND_UNKNOWN_SECONDS))
-        stranded = [str(n) for (n,) in cur.fetchall()]
+    if priority_tier is not None and (
+        type(priority_tier) is not str
+        or priority_tier not in _PRIORITY_TIERS
+    ):
+        raise ValueError(
+            f"unknown priority_tier {priority_tier!r}; expected one of "
+            f"{sorted(_PRIORITY_TIERS)} or None"
+        )
+    if preloaded_notice_ids is not None:
+        stranded = [str(n) for n in preloaded_notice_ids]
+    else:
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            if defer_lower_tiers is not None and priority_tier is None:
+                cur.execute(
+                    "SELECT n.notice_id, "
+                    "  CASE WHEN COALESCE(n.harm_correction, false) "
+                    "    THEN 'harm_correction' "
+                    "    WHEN COALESCE(n.safety_adjacent, false) "
+                    "      OR COALESCE(n.urgency, '') IN ('critical', 'urgent') "
+                    "    THEN 'life_safety' ELSE 'ordinary' END "
+                    "FROM spine.notices n "
+                    "WHERE n.tenant_id = %s AND n.state = 'dispatching' "
+                    "AND NOT EXISTS (SELECT 1 FROM spine.delivery_projections d "
+                    "  WHERE d.tenant_id = n.tenant_id AND d.notice_id = n.notice_id "
+                    "  AND d.updated_at >= %s - make_interval(secs => %s)) "
+                    "ORDER BY COALESCE(n.harm_correction, false) DESC, "
+                    "  (COALESCE(n.safety_adjacent, false) "
+                    "   OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) DESC, "
+                    "  COALESCE(n.safety_adjacent, false) DESC, "
+                    "  CASE n.urgency WHEN 'critical' THEN 0 "
+                    "    WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
+                    "    WHEN 'routine' THEN 3 ELSE 4 END ASC, n.notice_id",
+                    (tenant_id, send_clock, SEND_UNKNOWN_SECONDS))
+            elif priority_tier == "harm_correction":
+                cur.execute(
+                    "SELECT n.notice_id FROM spine.notices n "
+                    "WHERE n.tenant_id = %s AND n.state = 'dispatching' "
+                    "AND n.harm_correction IS TRUE "
+                    "AND NOT EXISTS (SELECT 1 FROM spine.delivery_projections d "
+                    "  WHERE d.tenant_id = n.tenant_id AND d.notice_id = n.notice_id "
+                    "  AND d.updated_at >= %s - make_interval(secs => %s)) "
+                    "ORDER BY COALESCE(n.harm_correction, false) DESC, "
+                    "  (COALESCE(n.safety_adjacent, false) "
+                    "   OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) DESC, "
+                    "  COALESCE(n.safety_adjacent, false) DESC, "
+                    "  CASE n.urgency WHEN 'critical' THEN 0 "
+                    "    WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
+                    "    WHEN 'routine' THEN 3 ELSE 4 END ASC, n.notice_id",
+                    (tenant_id, send_clock, SEND_UNKNOWN_SECONDS))
+            elif priority_tier == "life_safety":
+                cur.execute(
+                    "SELECT n.notice_id FROM spine.notices n "
+                    "WHERE n.tenant_id = %s AND n.state = 'dispatching' "
+                    "AND NOT COALESCE(n.harm_correction, false) "
+                    "AND (n.safety_adjacent IS TRUE OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) "
+                    "AND NOT EXISTS (SELECT 1 FROM spine.delivery_projections d "
+                    "  WHERE d.tenant_id = n.tenant_id AND d.notice_id = n.notice_id "
+                    "  AND d.updated_at >= %s - make_interval(secs => %s)) "
+                    "ORDER BY COALESCE(n.harm_correction, false) DESC, "
+                    "  (COALESCE(n.safety_adjacent, false) "
+                    "   OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) DESC, "
+                    "  COALESCE(n.safety_adjacent, false) DESC, "
+                    "  CASE n.urgency WHEN 'critical' THEN 0 "
+                    "    WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
+                    "    WHEN 'routine' THEN 3 ELSE 4 END ASC, n.notice_id",
+                    (tenant_id, send_clock, SEND_UNKNOWN_SECONDS))
+            elif priority_tier == "priority":
+                cur.execute(
+                    "SELECT n.notice_id FROM spine.notices n "
+                    "WHERE n.tenant_id = %s AND n.state = 'dispatching' "
+                    "AND (n.harm_correction IS TRUE OR n.safety_adjacent IS TRUE "
+                    "     OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) "
+                    "AND NOT EXISTS (SELECT 1 FROM spine.delivery_projections d "
+                    "  WHERE d.tenant_id = n.tenant_id AND d.notice_id = n.notice_id "
+                    "  AND d.updated_at >= %s - make_interval(secs => %s)) "
+                    "ORDER BY COALESCE(n.harm_correction, false) DESC, "
+                    "  (COALESCE(n.safety_adjacent, false) "
+                    "   OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) DESC, "
+                    "  COALESCE(n.safety_adjacent, false) DESC, "
+                    "  CASE n.urgency WHEN 'critical' THEN 0 "
+                    "    WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
+                    "    WHEN 'routine' THEN 3 ELSE 4 END ASC, n.notice_id",
+                    (tenant_id, send_clock, SEND_UNKNOWN_SECONDS))
+            elif priority_tier == "ordinary":
+                cur.execute(
+                    "SELECT n.notice_id FROM spine.notices n "
+                    "WHERE n.tenant_id = %s AND n.state = 'dispatching' "
+                    "AND NOT COALESCE(n.harm_correction, false) "
+                    "AND NOT COALESCE(n.safety_adjacent, false) "
+                    "AND COALESCE(n.urgency, '') NOT IN ('critical', 'urgent') "
+                    "AND NOT EXISTS (SELECT 1 FROM spine.delivery_projections d "
+                    "  WHERE d.tenant_id = n.tenant_id AND d.notice_id = n.notice_id "
+                    "  AND d.updated_at >= %s - make_interval(secs => %s)) "
+                    "ORDER BY COALESCE(n.harm_correction, false) DESC, "
+                    "  (COALESCE(n.safety_adjacent, false) "
+                    "   OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) DESC, "
+                    "  COALESCE(n.safety_adjacent, false) DESC, "
+                    "  CASE n.urgency WHEN 'critical' THEN 0 "
+                    "    WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
+                    "    WHEN 'routine' THEN 3 ELSE 4 END ASC, n.notice_id",
+                    (tenant_id, send_clock, SEND_UNKNOWN_SECONDS))
+            else:
+                cur.execute(
+                    "SELECT n.notice_id FROM spine.notices n "
+                    "WHERE n.tenant_id = %s AND n.state = 'dispatching' "
+                    "AND NOT EXISTS (SELECT 1 FROM spine.delivery_projections d "
+                    "  WHERE d.tenant_id = n.tenant_id AND d.notice_id = n.notice_id "
+                    "  AND d.updated_at >= %s - make_interval(secs => %s)) "
+                    "ORDER BY COALESCE(n.harm_correction, false) DESC, "
+                    "  (COALESCE(n.safety_adjacent, false) "
+                    "   OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) DESC, "
+                    "  COALESCE(n.safety_adjacent, false) DESC, "
+                    "  CASE n.urgency WHEN 'critical' THEN 0 "
+                    "    WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
+                    "    WHEN 'routine' THEN 3 ELSE 4 END ASC, n.notice_id",
+                    (tenant_id, send_clock, SEND_UNKNOWN_SECONDS))
+            raw_rows = cur.fetchall()
+        stranded = []
+        for row in raw_rows:
+            nid = str(row[0])
+            tier = row[1] if len(row) >= 2 else None
+            if defer_lower_tiers is not None and tier in defer_lower_tiers:
+                defer_lower_tiers[tier].append(nid)
+            else:
+                stranded.append(nid)
     fictional_only = _any_fictional_only(
         {"sms": adapter, "email": email_adapter})
     out = {"resumed": 0, "refused": 0}
     for notice_id in stranded:
+        if _budget_stopped(budget):
+            break
         # #873: THE RELEASE'S ORDER — the epoch first, then the words. An
         # epoch refusal counts `refused` and writes nothing, as it did inside
         # `resume_send`; a notice whose words waiting never cures is recorded
@@ -1253,6 +1974,8 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
             if "resume_send is for a stranded 'dispatching'" in str(exc):
                 continue  # another worker finished it first
             raise
+        if handled_notice_ids is not None:
+            handled_notice_ids.add(notice_id.lower())
         out["resumed"] += 1
     return out if any(out.values()) else {}
 
@@ -1474,6 +2197,8 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
                 safety_adjacent=effective_safety_adjacent)
             drafted += 1 if out["notice_id"] else 0
         except Exception as exc:  # noqa: BLE001 — one card, never the campus
+            if _is_fatal_world(conn, exc):
+                raise
             # IDS AND COUNTS IN A LOG, NEVER THE PEOPLE (C3-4).
             failures.append({"card_id": card_id,
                              "error": f"{type(exc).__name__}: {exc}"})
@@ -1483,7 +2208,7 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
 
 # ── organ 9: the work order (§5.3) ───────────────────────────────────────
 def _draft_work_orders(conn, *, tenant_id: str,
-                       now: datetime | None = None) -> dict:
+                       now: datetime | None = None, se_now=None) -> dict:
     """Draft §5.3's projection for every routed card that has no live one
     (Journey 2 G1, 2026-09-24; design: `exchange/journey2-wiring-2026-09-24/
     DESIGN-INVESTIGATION.md` §3.1).
@@ -1527,12 +2252,16 @@ def _draft_work_orders(conn, *, tenant_id: str,
     exit is `abandon_draft` by a named human, never a sweeper, by that
     function's own words), `failures`.
     """
-    if now is not None:
+    _require_optional_callable(se_now, name="se_now")
+    active_serious_event_mode = None
+    check_se_now = None
+    if now is not None or se_now is not None:
+        check_se_now = se_now if se_now is not None else (lambda: now)
         # Canon E9.2 (ARCHITECTURE.md:1455, 2004): suspend automated work-order
         # drafting while campus-wide serious-event mode is live.
         from packages.spine.notify.serious_event import active_serious_event_mode
         live_se = active_serious_event_mode(
-            conn, tenant_id=tenant_id, now=now, scope_zone=None)
+            conn, tenant_id=tenant_id, now=check_se_now(), scope_zone=None)
         if live_se is not None:
             return {
                 "drafted": 0, "in_flight": 0, "push_failed": 0,
@@ -1586,7 +2315,17 @@ def _draft_work_orders(conn, *, tenant_id: str,
                    for p in _draft_params.values()))
         else {}
     )
+    suspended_mode_id: str | None = None
     for card_id in cards:
+        if check_se_now is not None and active_serious_event_mode is not None:
+            # Canon E9.2 (#3533): re-check campus-wide serious-event mode at
+            # every card boundary using a live clock in production so mid-batch
+            # activation suspends drafting.
+            live_se = active_serious_event_mode(
+                conn, tenant_id=tenant_id, now=check_se_now(), scope_zone=None)
+            if live_se is not None:
+                suspended_mode_id = live_se.mode_id
+                break
         try:
             if _card_is_elevated(conn, tenant_id, card_id):
                 withheld += 1  # elevated since the set read: fast-path belt
@@ -1604,15 +2343,20 @@ def _draft_work_orders(conn, *, tenant_id: str,
             else:
                 drafted += 1
         except Exception as exc:  # noqa: BLE001 — one card, never the campus
+            if _is_fatal_world(conn, exc):
+                raise
             # IDS AND COUNTS IN A LOG, NEVER THE PEOPLE (C3-4): the card id
             # and the exception's TYPE (design §3.1), never its message — a
             # sentence this organ does not own (a port's refusal echoes the
             # value it refused).
             failures.append({"card_id": card_id,
                              "error": type(exc).__name__})
-    return {"drafted": drafted, "in_flight": in_flight,
-            "push_failed": push_failed, "elevated_withheld": withheld,
-            "stranded": stranded, "failures": failures}
+    report = {"drafted": drafted, "in_flight": in_flight,
+              "push_failed": push_failed, "elevated_withheld": withheld,
+              "stranded": stranded, "failures": failures}
+    if suspended_mode_id is not None:
+        report["suspended_by_serious_event_mode"] = suspended_mode_id
+    return report
 
 
 # ── organ 5: the chain ───────────────────────────────────────────────────
@@ -1653,6 +2397,11 @@ def _appeal_clock(conn, *, tenant_id: str) -> dict:
     try:
         return sweep_appeal_clocks(conn, tenant_id=tenant_id)
     except AppealClockPartial as exc:
+        if _is_fatal_world(conn, exc):
+            fatal = _find_fatal_world_error(exc)
+            if fatal is not None:
+                raise fatal from exc
+            raise
         raise _Partial(exc.report, str(exc)) from exc
 
 
@@ -1664,6 +2413,11 @@ def _page_lane(conn, *, tenant_id: str, window_at, now=None) -> dict:
         return sweep_pages(conn, tenant_id=tenant_id, window_at=window_at,
                            now=now)
     except PageLanePartial as exc:
+        if _is_fatal_world(conn, exc):
+            fatal = _find_fatal_world_error(exc)
+            if fatal is not None:
+                raise fatal from exc
+            raise
         raise _Partial(exc.report, str(exc)) from exc
 
 
@@ -1677,10 +2431,18 @@ def _record_request_clock(conn, *, tenant_id: str) -> dict:
 
 def _retention_clock(conn, *, tenant_id: str, now: datetime) -> dict:
     """The institutional retention clock and shredder organ (issue #854):
-    `retention.sweep_retention`, a module-level seam like its siblings so the
-    beat's in-memory witnesses stub it by name."""
+    `retention.sweep_retention`, with its partial report kept beside its
+    refusal so committed progress and errors both survive in `beat()` (#3209)."""
     from packages.spine import retention  # ponytail: local; the import block is a hot file
-    return retention.sweep_retention(conn, tenant_id=tenant_id, now=now)
+    try:
+        return retention.sweep_retention(conn, tenant_id=tenant_id, now=now)
+    except retention.RetentionSweepPartial as exc:
+        if _is_fatal_world(conn, exc):
+            fatal = _find_fatal_world_error(exc)
+            if fatal is not None:
+                raise fatal from exc
+            raise
+        raise _Partial(exc.report, str(exc)) from exc
 
 
 def _seal(conn, *, tenant_id: str, sign,
@@ -1743,6 +2505,9 @@ def _seal(conn, *, tenant_id: str, sign,
     """
     # local, so this unit's worker hunk stays inside `_seal`
     from packages.spine.store.anchor import checkpoint_tenant
+    _require_optional_callable(sign, name="sign")
+    trusted_ca_pem = _require_trusted_ca_pem(
+        trusted_ca_pem, required=False, caller="_seal")
     report = {**fold_staging(conn, tenant_id=tenant_id), "anchored": 0,
               "anchoring": "on" if sign is not None else "unconfigured"}
     if sign is None:
@@ -1760,6 +2525,8 @@ def _seal(conn, *, tenant_id: str, sign,
                              trusted_ca_pem=trusted_ca_pem):
             report["tenant_anchored"] = 1
     except Exception as exc:  # noqa: BLE001 — what moved is still reported
+        if _is_fatal_world(conn, exc):
+            raise
         raise _Partial(report, f"ValueError: {exc}" if type(exc) is ValueError
                        else type(exc).__name__) from exc
     return report
@@ -1790,6 +2557,8 @@ def _checkpoint_over(conn, *, tenant_id: str, card_id: str,
     written to a scratch file as `assemble_signer`'s `sign` writes it. A row
     that does not verify, or cannot be decoded, is passed over;
     `_Unsealable` says in words when none is left, or none was there."""
+    trusted_ca_pem = _require_trusted_ca_pem(
+        trusted_ca_pem, required=True, caller="_checkpoint_over")
     with conn.cursor() as cur:
         cur.execute("SELECT row_hash FROM spine.events WHERE tenant_id = %s "
                     "AND card_id = %s ORDER BY seq", (tenant_id, card_id))
@@ -2065,6 +2834,9 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     # campus without one would otherwise hold its zero-audience cards on a
     # recall nothing ever completes. The count rides out only when non-zero
     # (`unverified`'s shape), so a beat that let nothing go reads as before.
+    _require_optional_callable(sign, name="sign")
+    trusted_ca_pem = _require_trusted_ca_pem(
+        trusted_ca_pem, required=True, caller="_terminal")
     recalled = complete_recalls(conn, tenant_id=tenant_id)
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -2111,12 +2883,19 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                              "detail": _format_correction_holds(exc.holds)})
                 continue
             except _TERMINAL_LOCK_ERRORS as exc:
+                if _is_fatal_world(conn, exc):
+                    raise
                 held.append({"card_id": card_id, "action": "resolve_pending_proof",
                              "layer": "contention", "detail": f"{type(exc).__name__}: {exc}"})
                 continue
-            except ActionRefused:
-                held.append({"card_id": card_id, "layer": "guard",
-                             "detail": "resolve_pending_proof"})
+            except ActionRefused as exc:
+                if "unreadable_audience" in exc.holds:
+                    held.append({"card_id": card_id,
+                                 "layer": "unreadable_audience",
+                                 "detail": str(exc)})
+                else:
+                    held.append({"card_id": card_id, "layer": "guard",
+                                 "detail": "resolve_pending_proof"})
                 continue
         pending.append(card_id)
     returning = _corrected(conn, tenant_id=tenant_id)
@@ -2139,6 +2918,8 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
             )
         )
     except Exception as exc:  # noqa: BLE001 — no proof is a hold, named
+        if _is_fatal_world(conn, exc):
+            raise
         verdict = VerifyResult(False, "export", f"{type(exc).__name__}: {exc}")
     moves = ([(card_id, "seal_proof", lambda _card: {},
                {"expect_base": "resolved_pending_proof",
@@ -2198,17 +2979,26 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
         except _CorrectionHoldRefused as exc:
             held.append({"card_id": card_id, "layer": "correction",
                          "detail": _format_correction_holds(exc.holds)})
-        except ActionRefused:
-            held.append({"card_id": card_id, "layer": "guard",
-                         "detail": action})
+        except ActionRefused as exc:
+            if "unreadable_audience" in exc.holds:
+                held.append({"card_id": card_id,
+                             "layer": "unreadable_audience",
+                             "detail": str(exc)})
+            else:
+                held.append({"card_id": card_id, "layer": "guard",
+                             "detail": action})
         except _Unsealable as exc:
             held.append({"card_id": card_id, "layer": "seal",
                          "detail": str(exc)})
         except _TERMINAL_LOCK_ERRORS as exc:
+            if _is_fatal_world(conn, exc):
+                raise
             # The terminal move rolled back. Its card stays eligible next beat.
             held.append({"card_id": card_id, "layer": "contention",
                          "detail": f"{type(exc).__name__}: {exc}"})
         except Exception as exc:  # noqa: BLE001 — one card, never the beat
+            if _is_fatal_world(conn, exc):
+                raise
             held.append({"card_id": card_id, "layer": "seal",
                          "detail": f"{type(exc).__name__}: {exc}"})
     resolved = done["seal_proof"]
@@ -2236,6 +3026,8 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
             _seal(conn, tenant_id=tenant_id, sign=sign,
                   trusted_ca_pem=trusted_ca_pem)
         except Exception as exc:  # noqa: BLE001 — the seals stand, and so
+            if _is_fatal_world(conn, exc):
+                raise
             # does their count; the chain organ retries what was refused
             raise _Partial(out, str(exc) if isinstance(exc, _Partial)
                            else type(exc).__name__) from exc
@@ -2276,12 +3068,13 @@ def _handoff(conn, *, tenant_id: str, fake, claimant: str) -> dict:
     the counts taken so far beside the error, in the beat's own
     `TypeName: sentence` form. An entry refusal moved nothing and stays a
     plain error; a closed connection leaves by the world path, unchanged."""
+    claimant = require_visible_single_line(claimant, field="claimant")
     report: dict = {}
     try:
         return sweep(conn, tenant_id=tenant_id, fake=fake, claimant=claimant,
                      out=report)
     except Exception as exc:  # noqa: BLE001 — what moved is still reported
-        if not report or conn.closed:
+        if not report or _is_fatal_world(conn, exc):
             raise
         raise _Partial(report, f"{type(exc).__name__}: {exc}") from exc
 
@@ -2322,8 +3115,24 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
             "beat: the injected send clock has no UTC offset; the send "
             "paths would read it as this host's local time when they convert "
             "it to campus time, so it must be an aware datetime")
+    _require_optional_callable(sign, name="sign")
+    _require_optional_callable(window_at, name="window_at")
+    if understanding is not None:
+        if not callable(getattr(understanding, "prompts_for", None)):
+            raise TypeError("beat: understanding.prompts_for must be callable")
+        if not callable(getattr(understanding, "window_at", None)):
+            raise TypeError("beat: understanding.window_at must be callable")
+    trusted_ca_pem = _require_trusted_ca_pem(
+        trusted_ca_pem, required=False, caller="beat")
+    now_injected = now is not None
     now = now or datetime.now(timezone.utc)
-    claimant = claimant or f"spine.worker:{os.getpid()}"
+    se_now_kw = (
+        {} if now_injected else {"se_now": lambda: datetime.now(timezone.utc)}
+    )
+    if claimant is None:
+        claimant = f"spine.worker:{os.getpid()}"
+    else:
+        claimant = require_visible_single_line(claimant, field="claimant")
     out: dict = {"errors": {}}
     # THE GOVERNED HANDOFF FAKE RIDES THE EXISTING SEAM, recognised by its
     # exact concrete type — never a subclass, never a `wire` string a caller
@@ -2349,8 +3158,16 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
         try:
             report = fn()
         except _Partial as exc:  # some moved, then refused: both are true
+            fatal = _find_fatal_world_error(exc)
+            if fatal is not None:
+                raise fatal
             report, error = exc.report, str(exc)
         except Exception as exc:  # noqa: BLE001 — one organ, never the beat
+            fatal = _find_fatal_world_error(exc)
+            if fatal is not None:
+                if fatal is exc:
+                    raise
+                raise fatal
             error = f"{type(exc).__name__}: {exc}"
         # AN ORGAN THAT RUNS TWICE IN A BEAT (#502: page delivery) reports
         # once: its second report is merged into its first by its own rule,
@@ -2361,16 +3178,12 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
         if error is not None:
             prior = out["errors"].get(name)
             out["errors"][name] = error if prior is None else f"{prior}; {error}"
-        # THE WORLD, NOT THE ORGAN (G-J4-d; maker 4547, door 4553): a dead
-        # connection fails every organ and every beat after this one, and
-        # only `run_forever` reconnects, so it leaves the beat in `WORLD`'s
-        # class. Keyed on `closed`, never on the exception's class: a
-        # statement timeout or a deadlock is an `OperationalError` on a LIVE
-        # connection, and it stays this organ's error.
-        # ponytail: sees only a death psycopg has noticed; a half-open socket
-        # (no RST, no FIN) hangs the organ instead — TCP keepalives in the
-        # DSN if a partition ever does that.
-        if conn.closed:
+        # THE WORLD, NOT THE ORGAN (G-J4-d; maker 4547, door 4553, #3475):
+        # a dead/broken connection fails every organ and every beat after this
+        # one, and only `run_forever` reconnects, so it leaves the beat in
+        # `WORLD`'s class. Keyed on exact-bool `closed`/`broken` (never truthy
+        # proxies or OperationalError on a LIVE connection).
+        if _conn_is_dead(conn):
             raise psycopg.OperationalError(
                 f"the connection closed during the {name} organ")
 
@@ -2404,9 +3217,13 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
 
     def deliver_pages():
         if not judgment:
+            budget_clock = (
+                getattr(send_budget, "clock", None)
+                if send_budget is not None else None
+            )
+            clock = budget_clock if callable(budget_clock) else time.monotonic
             judgment.append(page_delivery.Judgment(
-                clock=(send_budget.clock if send_budget is not None
-                       else time.monotonic),
+                clock=clock,
                 stop=_stop_requested))
         return page_delivery.beat(conn, tenant_id=tenant_id,
                                   wire=sms_adapter, now=now,
@@ -2423,14 +3240,20 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
             if expired_se:
                 out["serious_event_expired"] = len(expired_se)
         except Exception as exc:  # noqa: BLE001 — never abort the beat
+            fatal = _find_fatal_world_error(exc)
+            if fatal is not None:
+                if fatal is exc:
+                    raise
+                raise fatal
             out["errors"]["serious_event_expiry"] = (
                 f"{type(exc).__name__}: {exc}")
-        if getattr(conn, "closed", False):
+        if _conn_is_dead(conn):
             raise psycopg.OperationalError(
                 "the connection closed during serious-event expiry")
     organ("understanding",
           lambda: _understand(conn, tenant_id=tenant_id,
-                              understanding=understanding, now=now),
+                              understanding=understanding, now=now,
+                              **se_now_kw),
           understanding,
           "understanding (call · prompts · model · release · breaker)")
     # BEFORE DISPATCH, deliberately: nothing whose clock has run out gets a
@@ -2497,7 +3320,8 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # organ 7 left. No seam: the port is our own store (ruling 75 holds
     # the elevated cards back; the organ counts them).
     organ("workorder",
-          lambda: _draft_work_orders(conn, tenant_id=tenant_id, now=now))
+          lambda: _draft_work_orders(conn, tenant_id=tenant_id, now=now,
+                                     **se_now_kw))
     # ── organ 7: the clock over waiting (E5.3 floor 4) ── ~~LAST~~ LAST
     # OF THE CARD-MOVING ORGANS (the page organ below, added 2026-08-28,
     # only READS what this one left), deliberately: it measures what this
@@ -2557,7 +3381,15 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     try:
         _mark_beat(conn, tenant_id=tenant_id)
     except Exception as exc:  # noqa: BLE001 — the mark, never the beat
+        fatal = _find_fatal_world_error(exc)
+        if fatal is not None:
+            if fatal is exc:
+                raise
+            raise fatal
         out["errors"]["last_beat"] = f"{type(exc).__name__}: {exc}"
+    if _conn_is_dead(conn):
+        raise psycopg.OperationalError(
+            "the connection closed during last_beat")
     return out
 
 
@@ -2610,10 +3442,47 @@ def _sweep(conn, *, tenant_id: str, now: datetime) -> dict:
     try:
         living = observe_standing_notices(conn, tenant_id=tenant_id, now=now)
     except Exception as exc:  # noqa: BLE001 — the comparison, never the reach
+        if _is_fatal_world(conn, exc):
+            raise
         living = {"errors": [{"notice_id": None, "error": type(exc).__name__}]}
     unreadable = []
-    tasks = open_restore_reach_tasks(conn, tenant_id=tenant_id,
-                                     errors=unreadable)
+    living_report = (
+        {"living_audience": living}
+        if any(living.get(k) for k in ("recorded", "parked", "unobservable",
+                                       "errors", "enclosed"))
+        else {}
+    )
+    try:
+        tasks = open_restore_reach_tasks(conn, tenant_id=tenant_id,
+                                         errors=unreadable)
+    except RestoreReachPartial as exc:
+        if _is_fatal_world(conn, exc):
+            fatal = _find_fatal_world_error(exc)
+            if fatal is not None:
+                raise fatal from exc
+            raise
+        out = {
+            "opened": sum(1 for t in exc.opened if t.get("opened")),
+            "standing": sum(1 for t in exc.opened
+                            if not t.get("opened") and not t["refused"]),
+            "refused": sum(1 for t in exc.opened if t["refused"]),
+            "failed": exc.failed,
+            **({"unreadable_notices": len(unreadable)} if unreadable else {}),
+            **living_report,
+        }
+        raise _Partial(out, str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001 — preserve committed living_audience (#3214)
+        if (_is_fatal_world(conn, exc)
+                or not (living_report or unreadable)):
+            raise
+        out = {
+            "opened": 0,
+            "standing": 0,
+            "refused": 0,
+            **({"unreadable_notices": len(unreadable)} if unreadable else {}),
+            **living_report,
+        }
+        raise _Partial(out, f"{type(exc).__name__}: {exc}") from exc
     # `t["refused"]` rather than `.get` since F-09: `derive_unreached` sets
     # the key on EVERY row, so a missing one is now a real defect and should
     # raise here instead of silently counting as "not refused".
@@ -2623,9 +3492,7 @@ def _sweep(conn, *, tenant_id: str, now: datetime) -> dict:
            "refused": sum(1 for t in tasks if t["refused"])}
     if unreadable:
         out["unreadable_notices"] = len(unreadable)
-    if any(living.get(k) for k in ("recorded", "parked", "unobservable",
-                                   "errors", "enclosed")):
-        out["living_audience"] = living
+    out.update(living_report)
     return out
 
 
@@ -2783,6 +3650,7 @@ def _ingredients(conn, model, window_at):
     supplied an explicit `model` (no route consulted; the witnesses' path)
     or when none is ratified (the gap names it).
     """
+    _require_optional_callable(window_at, name="window_at")
     release = _taxonomy_release_in_force(conn)
     gaps = []
     route = None
@@ -2803,7 +3671,8 @@ def _ingredients(conn, model, window_at):
     # as one — the machine would have said "no gap" and then failed at the
     # wire. The predicate returns a BOOL and never echoes the value, which
     # is the whole reason a secret may be asked this question at all.
-    if not has_visible_character(os.environ.get(key_env, "")):
+    key_val = os.environ.get(key_env, "")
+    if type(key_val) is not str or not has_visible_character(key_val):
         gaps.insert(0, key_env)
     if route is not None:
         try:
@@ -2825,6 +3694,9 @@ def _ingredients(conn, model, window_at):
         gaps.append("taxonomy_release")
     if window_at is None:
         gaps.append("calendar_window")
+    db_url = os.environ.get("SPINE_DATABASE_URL", "")
+    if type(db_url) is not str or not has_visible_character(db_url):
+        gaps.append("SPINE_DATABASE_URL")
     return gaps, release, route
 
 
@@ -2888,6 +3760,7 @@ def assemble_understanding(conn, *, model=None, prompts_for=None,
     later arc: a `dispatching_call(conn, step, …)` over one `build_call` per
     row is deliberately NOT stubbed (router.py says so; one route today).
     """
+    _require_optional_callable(prompts_for, name="prompts_for")
     gaps, release, route = _ingredients(conn, model, window_at)
     if gaps:
         # NAMES, never values: every item here is the NAME of a missing
@@ -2906,11 +3779,11 @@ def assemble_understanding(conn, *, model=None, prompts_for=None,
     # `model_id, model_version = model_for(step)`, so a bare two-character
     # string would unpack into two one-character columns of an immutable row.
     if not (isinstance(model, tuple) and len(model) == 2
-            and all(isinstance(p, str) and p for p in model)):
+            and all(type(p) is str and p for p in model)):
         raise ValueError(
             "model must be (model_id, model_version) — both non-empty "
             "strings; they are sealed into `spine.ai_runs`, which cannot be "
-            f"repaired, and {model!r} is not that")
+            f"repaired, and {type(model).__name__} is not that")
     return Understanding(
         call=build_call(
             provider=provider, model=model[0],
@@ -2927,7 +3800,9 @@ def assemble_understanding(conn, *, model=None, prompts_for=None,
         # its own — a scripted provider needs a prompt it can key a
         # transcript to — and that override is what keeps every existing
         # caller working.
-        prompts_for=prompts_for or ratified_prompts,
+        prompts_for=(
+            prompts_for if prompts_for is not None else ratified_prompts
+        ),
         model_for=lambda step: model,
         taxonomy_release=release,
         window_at=window_at,
@@ -2984,27 +3859,55 @@ def assemble_signer(env=os.environ):
     the anchor and the verdict alike.
     """
     tsa_dir = env.get("SPINE_LOCAL_TSA_DIR")
-    if not tsa_dir:
+    if tsa_dir is None or (type(tsa_dir) is str and not tsa_dir):
         return None, ("no SPINE_LOCAL_TSA_DIR (a local test authority for "
                       "the fictional campus; the production authority is "
                       "the founder's configuration — proof/TSA_CHARTER.md)")
+    if type(tsa_dir) is not str or "\x00" in tsa_dir:
+        raise SystemExit(
+            "worker: SPINE_LOCAL_TSA_DIR must be a plain string path without "
+            f"NUL bytes (got {type(tsa_dir).__name__}) — a worker told to "
+            "anchor refuses to run unanchored")
     # As spelled, and where it resolved when that differs (door 4460 A5).
-    where = os.path.abspath(tsa_dir)
-    named = repr(tsa_dir) + (f" ({where})" if where != tsa_dir else "")
-    if not os.path.isfile(os.path.join(tsa_dir, "tsa.cnf")):
+    try:
+        where = os.path.abspath(tsa_dir)
+        named = repr(tsa_dir) + (f" ({where})" if where != tsa_dir else "")
+        has_cnf = os.path.isfile(os.path.join(tsa_dir, "tsa.cnf"))
+    except (ValueError, TypeError, OSError) as exc:
+        raise SystemExit(
+            "worker: SPINE_LOCAL_TSA_DIR is not a valid path "
+            f"({type(exc).__name__}) — a worker told to anchor refuses to "
+            "run unanchored") from None
+    if not has_cnf:
         raise SystemExit(
             f"worker: SPINE_LOCAL_TSA_DIR names {named}, which holds no "
             "tsa.cnf — a worker told to anchor refuses to run unanchored")
-    ca = env.get("SPINE_TSA_CA") or os.path.join(where, "ca.crt")
+    ca_env = env.get("SPINE_TSA_CA")
+    if ca_env is None or (type(ca_env) is str and not ca_env):
+        ca = os.path.join(where, "ca.crt")
+    else:
+        if type(ca_env) is not str or "\x00" in ca_env:
+            raise SystemExit(
+                "worker: SPINE_TSA_CA must be a plain string path without NUL "
+                f"bytes (got {type(ca_env).__name__}) — a worker told to "
+                "anchor refuses to run without the authority it verifies "
+                "against")
+        ca = ca_env
     try:
         with open(ca, "rb") as f:
             pin = f.read()
-    except OSError as exc:
+    except (OSError, ValueError, TypeError) as exc:
         raise SystemExit(
             f"worker: the pin {ca!r} cannot be read ({type(exc).__name__}) — "
             "a worker told to anchor refuses to run without the authority "
             "it verifies against") from None
-    reply = local_tsa_signer(tsa_dir, load_pin=False)
+    try:
+        reply = local_tsa_signer(tsa_dir, load_pin=False)
+    except (ValueError, TypeError, OSError) as exc:
+        raise SystemExit(
+            f"worker: SPINE_LOCAL_TSA_DIR names {named}, whose signer could "
+            f"not be initialized ({type(exc).__name__}) — a worker told to "
+            "anchor refuses to run on a broken authority") from None
 
     def sign(query_der: bytes) -> bytes:
         token = reply(query_der)
@@ -3022,7 +3925,7 @@ def assemble_signer(env=os.environ):
         failure = None
     except ValueError as exc:  # `sign`'s own refusal, its own sentence
         failure = str(exc)
-    except (subprocess.SubprocessError, OSError) as exc:
+    except (subprocess.SubprocessError, OSError, TypeError) as exc:
         failure = type(exc).__name__  # the class only, never openssl's bytes
     if failure:
         raise SystemExit(
@@ -3062,6 +3965,7 @@ def run_forever(dsn: str, *, tenant_id: str, interval: int = BEAT_SECONDS,
     true. Anything outside it is row-shaped, is not caught here, and ends
     the process — a supervisor restarting a dead worker is recoverable.
     """
+    tenant_id = _require_canonical_tenant_id(tenant_id)
     conn = None
     try:
         while True:
@@ -3080,11 +3984,7 @@ def run_forever(dsn: str, *, tenant_id: str, interval: int = BEAT_SECONDS,
             except WORLD as exc:
                 log.warning("beat: the world failed (%s) — reconnecting "
                             "in %ss", type(exc).__name__, BACKOFF_SECONDS)
-                try:
-                    if conn is not None:
-                        conn.close()
-                except Exception:  # noqa: BLE001
-                    pass
+                _close_quietly(conn)
                 conn = None
                 if once:
                     raise
@@ -3097,8 +3997,7 @@ def run_forever(dsn: str, *, tenant_id: str, interval: int = BEAT_SECONDS,
                              "backoff — exiting")
                     return {}  # no beat ran
     finally:
-        if conn is not None:
-            conn.close()
+        _close_quietly(conn)
 
 
 def _install_signal_handlers() -> None:  # pragma: no cover
@@ -3150,7 +4049,7 @@ def main(argv=None) -> int:  # pragma: no cover
     sms, wires_line = assemble_wires(os.environ)
     _install_signal_handlers()
     dsn = os.environ["SPINE_DATABASE_URL"]
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _require_canonical_tenant_id(os.environ["SPINE_TENANT_ID"])
     # THE ANCHOR, SAID ALOUD LIKE THE CALENDAR (D-8), and FIRST: a local
     # test authority when one is named, the reason when not — and a named
     # one that is absent or cannot sign ends the boot inside
@@ -3198,7 +4097,7 @@ def main(argv=None) -> int:  # pragma: no cover
         window_at, window_reason = assemble_window(conn,
                                                    tenant_id=tenant_id)
     finally:
-        conn.close()
+        _close_quietly(conn)
     if window_reason:
         print(f"worker: calendar unconfigured — {window_reason}",
               flush=True)
@@ -3214,7 +4113,7 @@ def main(argv=None) -> int:  # pragma: no cover
     try:
         understanding = assemble_understanding(conn, window_at=window_at)
     finally:
-        conn.close()
+        _close_quietly(conn)
     run_forever(dsn, tenant_id=tenant_id, interval=args.interval,
                 once=args.once, understanding=understanding,
                 window_at=window_at, sign=sign, trusted_ca_pem=trusted_ca_pem,

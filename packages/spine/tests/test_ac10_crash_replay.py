@@ -140,6 +140,7 @@ from packages.spine.notify.provider import SendAmbiguous  # noqa: E402
 from packages.spine.notify.restore_reach import (  # noqa: E402
     open_restore_reach_tasks)
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests._approver_seed import seed_approver_cur  # noqa: E402
 
 T1 = db_util.TENANT
 RELEASE = "ac10-crash-graph/v1"
@@ -360,6 +361,7 @@ class CrashReplay(unittest.TestCase):
                      f"AC10 Crash Campus {batch:03d}"))
                 cur.execute("SELECT set_config('app.tenant_id',%s,false)",
                             (tid,))
+                seed_approver_cur(cur, tid, "dean-rivera")
                 cur.execute(
                     "INSERT INTO spine.graph_releases (tenant_id, release_id, "
                     "ontology_release, compiled_from) VALUES (%s,%s,%s,%s) "

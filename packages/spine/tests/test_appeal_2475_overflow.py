@@ -219,6 +219,9 @@ class _FakeCursor:
         self._rows = []
         self.rowcount = 0
 
+        if ql.startswith("set transaction"):
+            return
+
         if ql == "select spine.current_tenant()":
             val = uuid.UUID(self.store.guc_tenant) if self.store.guc_tenant else None
             self._rows = [(val,)]
@@ -551,6 +554,14 @@ class _FakeCursor:
             self._rows = [(False, None)]
             return
 
+        if "show transaction_isolation" in ql:
+            self._rows = [("read committed",)]
+            return
+
+        if "lock table spine.operator_roles in share mode" in ql:
+            self._rows = []
+            return
+
         if "spine.oncall_contacts" in ql or "spine.operators" in ql or "spine.assignment_states" in ql:
             self._rows = []
             return
@@ -564,10 +575,19 @@ class _FakeCursor:
         return list(self._rows)
 
 
+class _FakeConnInfo:
+    def __init__(self):
+        from psycopg.pq import TransactionStatus
+        self.transaction_status = TransactionStatus.IDLE
+
+
 class _FakeConn:
     def __init__(self, store: _FakeStore):
         self.store = store
         self.autocommit = True
+        self.closed = False
+        self.broken = False
+        self.info = _FakeConnInfo()
 
     def cursor(self):
         return _FakeCursor(self)

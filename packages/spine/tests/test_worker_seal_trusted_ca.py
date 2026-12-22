@@ -258,6 +258,12 @@ class _StubCursor:
             cid = self._conn.add_checkpoint(tid, sf, st, bytes(rh), tsa1)
             self._rows = [(cid,)]
             return
+        if q.startswith("SELECT value FROM spine.send_policy WHERE policy_key = 'blast_radius_cap'"):
+            self._rows = [({"cap": 150},)]
+            return
+        if "FROM spine.impact_snapshots" in q:
+            self._rows = [(0, False)]
+            return
         if q.startswith("SELECT card_id::text, base FROM spine.cards"):
             tid = params[0]
             self._rows = [
@@ -707,19 +713,16 @@ class WorkerSealTrustedCaTests(unittest.TestCase):
         conn = _StubConn(T_2344, _initial_chain(T_2344))
         self._patch_worker_boundaries(conn)
 
-        out = worker.beat(
-            conn,
-            tenant_id=T_2344,
-            sign=self.sign_a_pinned,
-            trusted_ca_pem=b"",
-            now=DOMAIN_TIME,
-        )
-
-        self.assertIn("chain", out["errors"], out)
-        self.assertIn(
-            "requires trusted_ca_pem or sign.pin",
-            out["errors"]["chain"],
-        )
+        # #3476: beat() rejects empty trusted_ca_pem at entry before any organ or DB write.
+        with self.assertRaises(ValueError) as ctx:
+            worker.beat(
+                conn,
+                tenant_id=T_2344,
+                sign=self.sign_a_pinned,
+                trusted_ca_pem=b"",
+                now=DOMAIN_TIME,
+            )
+        self.assertIn("trusted_ca_pem", str(ctx.exception))
         self.assertEqual(conn.card_merkle, [])
         self.assertEqual(conn.checkpoints, [])
         self.assertEqual(self._tenant_checkpoints(conn), [])

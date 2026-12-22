@@ -43,6 +43,7 @@ else:
         sys.path.append(HERE)
     import unittest_receipt
 TESTS, PKG = "packages/spine/tests", "packages.spine.tests"
+MAX_WORKERS = unittest_receipt.MAX_WORKERS
 HELPER = "db_util"
 WEIGHTS = os.path.join(HERE, "suite_weights.tsv")
 MARK = "ROAD-SECONDS"
@@ -308,12 +309,18 @@ def run_group(tree, modules, worker=1, echo="", receipt_dir=None):
                 expected_identity=receipt_identity,
                 pinned_dir=pinned,
             )
-            code = verdict.recorded_exit if (verdict.recorded_exit is not None and verdict.tests == 0) else verdict.code
+            code = (
+                verdict.recorded_exit
+                if (verdict.recorded_exit is not None and verdict.recorded_exit != 0 and verdict.tests == 0)
+                else verdict.code
+            )
             ran = verdict.tests
     return code, ran, per, kept
 
 
 def cmd_run(tree, text, workers=1, receipt_dir=None):
+    if type(workers) is not int or workers < 1 or workers > MAX_WORKERS:
+        raise ValueError(f"workers must be between 1 and {MAX_WORKERS}")
     started_at = int(time.time())
     k, n = job(text)
     mine = [g for g in job_groups(discover(tree), read_weights(), k, n, workers, tree=tree) if g]
@@ -435,8 +442,8 @@ def main(argv=None):
     if not a.tree:
         ap.error("--tree is needed")
     if a.verb == "run":
-        if a.workers < 1:
-            ap.error("--workers is 1 or more")
+        if a.workers < 1 or a.workers > MAX_WORKERS:
+            ap.error(f"--workers must be between 1 and {MAX_WORKERS}")
         return cmd_run(a.tree, a.job or "1/1", a.workers, a.receipt_dir)
     if a.verb == "image":
         print(image(a.tree))

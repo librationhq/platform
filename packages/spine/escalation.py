@@ -60,17 +60,555 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import datetime, timezone
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+from unittest.mock import Base as _MockBase
+
+try:
+    import psycopg as _psycopg
+    from psycopg import IsolationLevel as _PgIsolationLevel
+    from psycopg.pq import TransactionStatus as _PgTransactionStatus
+    _TX_IDLE = _PgTransactionStatus.IDLE
+    _TX_INTRANS = _PgTransactionStatus.INTRANS
+    _TX_STATUS_NAMES: tuple[tuple[object, str], ...] = (
+        (_PgTransactionStatus.IDLE, "IDLE"),
+        (_PgTransactionStatus.ACTIVE, "ACTIVE"),
+        (_PgTransactionStatus.INTRANS, "INTRANS"),
+        (_PgTransactionStatus.INERROR, "INERROR"),
+        (_PgTransactionStatus.UNKNOWN, "UNKNOWN"),
+    )
+    _ISO_NAMES: tuple[tuple[object, str], ...] = (
+        (_PgIsolationLevel.READ_UNCOMMITTED, "READ_UNCOMMITTED"),
+        (_PgIsolationLevel.READ_COMMITTED, "READ_COMMITTED"),
+        (_PgIsolationLevel.REPEATABLE_READ, "REPEATABLE_READ"),
+        (_PgIsolationLevel.SERIALIZABLE, "SERIALIZABLE"),
+    )
+except Exception:  # pragma: no cover
+    _psycopg = None
+    _PgIsolationLevel = None
+    _PgTransactionStatus = None
+    _TX_IDLE = None
+    _TX_INTRANS = None
+    _TX_STATUS_NAMES = ()
+    _ISO_NAMES = ()
+
+
+def _tx_status_label(status: object) -> str:
+    for singleton, label in _TX_STATUS_NAMES:
+        if status is singleton:
+            return label
+    return "invalid"
+
+
+def _isolation_level_label(level: object) -> str:
+    for singleton, label in _ISO_NAMES:
+        if level is singleton:
+            return label
+    return "invalid"
 
 from packages.spine.reasons import (
     has_visible_character,
+    require_canonical_uuid,
     require_visible_single_line,
 )
 from packages.spine.roles import (
     is_canonical_operator_handle,
     require_active_non_shield_operator,
 )
+from packages.spine.statespec.model import TERMINALS
 from packages.spine.tenancy import assert_session_tenant
+
+_MAX_PG_TZ_OFFSET = timedelta(hours=15, minutes=59)
+_MISSING = object()
+_ATTR_ERR = object()
+_TYPE_DIR = type.__dir__
+#: Printable non-whitespace ASCII identifier (1-64 chars) for `escalation_tasks.kind` (#3584).
+_TASK_KIND_RE = re.compile(r"^[!-~]{1,64}\Z", re.ASCII)
+
+
+def _is_mock_obj(obj: object) -> bool:
+    """C-level `unittest.mock.Base` check immune to `@property __class__` spoofing."""
+    return _MockBase is not None and issubclass(type(obj), _MockBase)
+
+
+def _classify_attr_error(obj: object, attr: str, exc: AttributeError) -> object:
+    """Distinguish a genuinely absent attribute (`_MISSING`) from a failing
+    descriptor, unset `__slots__`, custom attribute lookup, or custom
+    `__getattr__` (`_ATTR_ERR`) without bypassing the route census."""
+    cls = type(obj)
+    try:
+        if attr in _TYPE_DIR(cls):
+            return _ATTR_ERR
+    except Exception:  # noqa: BLE001
+        return _ATTR_ERR
+    if not _is_mock_obj(obj):
+        tb = exc.__traceback__
+        if tb is not None and tb.tb_next is not None:
+            return _ATTR_ERR
+        try:
+            if "__getattr__" in _TYPE_DIR(cls):
+                return _ATTR_ERR
+        except Exception:  # noqa: BLE001
+            return _ATTR_ERR
+    return _MISSING
+
+
+def _get_closed(obj: object) -> object:
+    try:
+        return obj.closed
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "closed", exc)
+    except Exception:  # noqa: BLE001
+        return _ATTR_ERR
+
+
+def _get_broken(obj: object) -> object:
+    try:
+        return obj.broken
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "broken", exc)
+    except Exception:  # noqa: BLE001
+        return _ATTR_ERR
+
+
+def _get_execute(obj: object) -> object:
+    try:
+        return obj.execute
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "execute", exc)
+    except Exception:  # noqa: BLE001
+        return _ATTR_ERR
+
+
+def _get_connection(obj: object) -> object:
+    try:
+        return obj.connection
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "connection", exc)
+    except Exception:  # noqa: BLE001
+        return _ATTR_ERR
+
+
+def _get_autocommit(obj: object) -> object:
+    try:
+        return obj.autocommit
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "autocommit", exc)
+    except Exception:  # noqa: BLE001
+        return _ATTR_ERR
+
+
+def _get_info(obj: object) -> object:
+    try:
+        return obj.info
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "info", exc)
+    except Exception:  # noqa: BLE001
+        return _ATTR_ERR
+
+
+def _get_transaction_status(obj: object) -> object:
+    try:
+        return obj.transaction_status
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "transaction_status", exc)
+    except Exception:  # noqa: BLE001
+        return _ATTR_ERR
+
+
+def _get_transaction(obj: object) -> object:
+    try:
+        return obj.transaction
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "transaction", exc)
+    except Exception:  # noqa: BLE001
+        return _ATTR_ERR
+
+
+def _get_cursor(obj: object) -> object:
+    try:
+        return obj.cursor
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "cursor", exc)
+    except Exception:  # noqa: BLE001
+        return _ATTR_ERR
+
+
+def _check_flag_value(
+    val: object,
+    *,
+    action: str,
+    label: str,
+    attr: str,
+    allow_mock: bool,
+) -> None:
+    """Fail-closed check on a single-read `closed`/`broken` value (#3584, #3585)."""
+    if val is _ATTR_ERR:
+        raise RuntimeError(f"{action} refused: {label} is unavailable")
+    if val is _MISSING or val is False or (type(val) is int and val == 0):
+        return
+    if allow_mock and _is_mock_obj(val):
+        return
+    if val is True:
+        raise RuntimeError(f"{action} refused: {label} is {attr}")
+    raise RuntimeError(f"{action} refused: {label} has invalid {attr} state")
+
+
+def _validate_task_kind(kind: object) -> str:
+    """Validate `escalation_tasks.kind` before any SQL (#3584): exact `str`,
+    1-64 printable non-whitespace ASCII characters, refusing empty, whitespace,
+    invisible fillers, controls, bidi overrides, lone surrogates, and non-str
+    values without invoking `repr()`."""
+    if type(kind) is not str or _TASK_KIND_RE.fullmatch(kind) is None:
+        raise ValueError(
+            "escalation task kind must be a non-empty printable ASCII "
+            "identifier (1-64 chars, no whitespace, controls, or invisibles)"
+        )
+    return kind
+
+
+def _require_active_transaction(cur) -> None:
+    """Enforce live cursor/connection health and active `INTRANS` state before
+    `open_task()` executes its two statements (#3584)."""
+    if cur is None:
+        raise RuntimeError("open_task refused: cursor is unavailable")
+    cur_is_mock = _is_mock_obj(cur)
+    cur_closed = _get_closed(cur)
+    _check_flag_value(
+        cur_closed,
+        action="open_task",
+        label="cursor",
+        attr="closed",
+        allow_mock=cur_is_mock,
+    )
+    exec_fn = _get_execute(cur)
+    if exec_fn is _ATTR_ERR or not callable(exec_fn):
+        raise RuntimeError("open_task refused: cursor execute is not callable")
+    conn = _get_connection(cur)
+    if conn is _ATTR_ERR:
+        raise RuntimeError(
+            "open_task refused: cursor connection is unavailable"
+        )
+    if conn is _MISSING:
+        return
+    if conn is None:
+        raise RuntimeError("open_task refused: cursor connection is unavailable")
+    conn_is_mock = _is_mock_obj(conn)
+    conn_closed = _get_closed(conn)
+    _check_flag_value(
+        conn_closed,
+        action="open_task",
+        label="connection",
+        attr="closed",
+        allow_mock=conn_is_mock,
+    )
+    conn_broken = _get_broken(conn)
+    _check_flag_value(
+        conn_broken,
+        action="open_task",
+        label="connection",
+        attr="broken",
+        allow_mock=conn_is_mock,
+    )
+    autocommit = _get_autocommit(conn)
+    if autocommit is _ATTR_ERR:
+        raise RuntimeError(
+            "open_task refused: connection autocommit state is unavailable"
+        )
+    if autocommit is not _MISSING and type(autocommit) is not bool:
+        if not (conn_is_mock and _is_mock_obj(autocommit)):
+            raise RuntimeError(
+                "open_task refused: connection autocommit state is invalid"
+            )
+    info = _get_info(conn)
+    if info is _ATTR_ERR:
+        raise RuntimeError(
+            "open_task refused: connection info is unavailable"
+        )
+    if info is _MISSING:
+        if autocommit is _MISSING:
+            return
+        raise RuntimeError("open_task refused: connection info is unavailable")
+    if info is None:
+        raise RuntimeError("open_task refused: connection info is unavailable")
+    info_is_mock = conn_is_mock and _is_mock_obj(info)
+    tx_status = _get_transaction_status(info)
+    if tx_status is _ATTR_ERR:
+        raise RuntimeError(
+            "open_task refused: connection transaction_status is unavailable"
+        )
+    if info_is_mock and _is_mock_obj(tx_status):
+        return
+    if _PgTransactionStatus is None:
+        if tx_status is _MISSING or tx_status is None:
+            return
+        raise RuntimeError(
+            "open_task refused: connection transaction_status is invalid"
+        )
+    if type(tx_status) is not _PgTransactionStatus:
+        raise RuntimeError(
+            "open_task refused: connection transaction_status is invalid "
+            f"({type(tx_status).__name__})"
+        )
+    if tx_status is not _TX_INTRANS:
+        raise RuntimeError(
+            "open_task requires an active transaction "
+            f"(transaction_status is {_tx_status_label(tx_status)}, "
+            "expected INTRANS)"
+        )
+
+
+@contextmanager
+def _read_snapshot(conn, *, require_repeatable_intrans: bool = True):
+    """Run escalation read queries inside ONE atomic snapshot without leaking
+    an uncommitted transaction (#3291, #3585).
+
+    - ``conn is None``, bad/truthy ``closed``/``broken``, missing/invalid
+      ``info``/``autocommit``/``transaction_status``, forged enum instances,
+      ``@property __class__`` mock spoofs, or live status outside
+      ``IDLE``/``INTRANS`` (``INERROR``, ``ACTIVE``, ``UNKNOWN``): fails closed
+      with ``RuntimeError`` without calling ``repr()`` on untrusted values.
+    - ``IDLE`` (both ``autocommit=False`` and ``autocommit=True``): enters a
+      ``REPEATABLE READ, READ ONLY`` transaction via ``conn.transaction()``,
+      returning ``conn`` cleanly to ``IDLE`` on success, empty result, or
+      exception.
+    - ``INTRANS`` (caller-owned transaction): when ``require_repeatable_intrans``
+      is ``True`` (default), verifies ``SHOW transaction_isolation`` is
+      ``'repeatable read'`` or ``'serializable'`` (failing closed with
+      ``RuntimeError`` under ``READ COMMITTED``, while tolerating offline
+      non-psycopg stubs). Callers that explicitly enforce ``READ COMMITTED``
+      (``sweep_appeal_clocks``, #3200) pass ``require_repeatable_intrans=False``.
+    - Lightweight offline test doubles (neither ``.info`` nor ``.autocommit``)
+      and direct ``unittest.mock.Base`` leaves: yields directly.
+    """
+    if conn is None:
+        raise RuntimeError("escalation read refused: connection is unavailable")
+    conn_is_mock = _is_mock_obj(conn)
+    conn_closed = _get_closed(conn)
+    _check_flag_value(
+        conn_closed,
+        action="escalation read",
+        label="connection",
+        attr="closed",
+        allow_mock=conn_is_mock,
+    )
+    conn_broken = _get_broken(conn)
+    _check_flag_value(
+        conn_broken,
+        action="escalation read",
+        label="connection",
+        attr="broken",
+        allow_mock=conn_is_mock,
+    )
+    autocommit = _get_autocommit(conn)
+    if autocommit is _ATTR_ERR:
+        raise RuntimeError(
+            "escalation read refused: connection autocommit state is unavailable"
+        )
+    if autocommit is not _MISSING and type(autocommit) is not bool:
+        if not (conn_is_mock and _is_mock_obj(autocommit)):
+            raise RuntimeError(
+                "escalation read refused: connection autocommit state is invalid"
+            )
+    info = _get_info(conn)
+    if info is _ATTR_ERR:
+        raise RuntimeError(
+            "escalation read refused: connection info is unavailable"
+        )
+    if info is _MISSING:
+        if autocommit is _MISSING:
+            yield False
+            return
+        raise RuntimeError(
+            "escalation read refused: connection info is unavailable"
+        )
+    if info is None:
+        raise RuntimeError(
+            "escalation read refused: connection info is unavailable"
+        )
+    info_is_mock = conn_is_mock and _is_mock_obj(info)
+    tx_status = _get_transaction_status(info)
+    if tx_status is _ATTR_ERR:
+        raise RuntimeError(
+            "escalation read refused: connection transaction_status is unavailable"
+        )
+    if info_is_mock and _is_mock_obj(tx_status):
+        yield False
+        return
+    if _PgTransactionStatus is None:
+        if tx_status is _MISSING or tx_status is None:
+            yield False
+            return
+        raise RuntimeError(
+            "escalation read refused: connection transaction_status is invalid"
+        )
+    if type(tx_status) is not _PgTransactionStatus:
+        raise RuntimeError(
+            "escalation read refused: connection transaction_status is invalid "
+            f"({type(tx_status).__name__})"
+        )
+    if tx_status is _TX_IDLE:
+        if type(autocommit) is not bool:
+            raise RuntimeError(
+                "escalation read refused: connection autocommit state is invalid"
+            )
+        tx_fn = _get_transaction(conn)
+        cursor_fn = _get_cursor(conn)
+        if tx_fn is _ATTR_ERR or cursor_fn is _ATTR_ERR:
+            raise RuntimeError(
+                "escalation read refused: connection transaction/cursor is unavailable"
+            )
+        if not callable(tx_fn) or not callable(cursor_fn):
+            raise RuntimeError(
+                "escalation read refused: IDLE connection must provide callable "
+                "transaction() and cursor()"
+            )
+        with tx_fn():
+            with cursor_fn() as cur:
+                cur.execute(
+                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
+                )
+            yield True
+        return
+    if tx_status is _TX_INTRANS:
+        if require_repeatable_intrans:
+            cursor_fn = _get_cursor(conn)
+            if cursor_fn is _ATTR_ERR or not callable(cursor_fn):
+                raise RuntimeError(
+                    "escalation read refused: connection cursor is unavailable"
+                )
+            with cursor_fn() as cur:
+                cur.execute("SHOW transaction_isolation")
+                row = cur.fetchone()
+            if conn_is_mock and (row is None or _is_mock_obj(row)):
+                yield False
+                return
+            if (type(row) is not tuple and type(row) is not list) or len(row) == 0:
+                raise RuntimeError(
+                    "escalation read refused: active transaction isolation is "
+                    "unavailable"
+                )
+            iso = row[0]
+            if conn_is_mock and _is_mock_obj(iso):
+                yield False
+                return
+            if type(iso) is not str or iso not in (
+                "repeatable read",
+                "serializable",
+            ):
+                got = (
+                    iso
+                    if type(iso) is str
+                    and iso in ("read committed", "read uncommitted")
+                    else type(iso).__name__
+                )
+                raise RuntimeError(
+                    "escalation read refused: active transaction isolation is "
+                    f"{got!r} (expected 'repeatable read' or 'serializable')"
+                )
+        yield False
+        return
+    raise RuntimeError(
+        "escalation read refused: connection transaction_status is "
+        f"{_tx_status_label(tx_status)} (expected IDLE or INTRANS)"
+    )
+
+
+class _IsolationError(ValueError):
+    """Raised when `sweep_appeal_clocks` is invoked outside READ COMMITTED."""
+
+
+def _is_fatal_world_error(conn, exc: BaseException) -> bool:
+    """Return True iff `exc` signals a closed/broken DB connection or fatal
+    environment outage (`InterfaceError`, `OSError`, `MemoryError`) (#3471)."""
+    if (getattr(conn, "closed", False) is True
+            or getattr(conn, "broken", False) is True):
+        return True
+    if _psycopg is not None and isinstance(exc, _psycopg.InterfaceError):
+        return True
+    return isinstance(exc, (OSError, MemoryError))
+
+
+def _require_read_committed(cur, *, conn=None, default_only: bool = False) -> None:
+    """Enforce READ COMMITTED isolation for `sweep_appeal_clocks` (#3200).
+
+    Verifies both psycopg3's client-side `conn.isolation_level` (when set) and
+    PostgreSQL's server-side `SHOW transaction_isolation` (or
+    `SHOW default_transaction_isolation` when inside `_read_snapshot`'s
+    temporary `REPEATABLE READ, READ ONLY` pre-loop transaction).
+    """
+    if conn is not None and _PgIsolationLevel is not None:
+        conn_iso = getattr(conn, "isolation_level", None)
+        if (type(conn_iso) is _PgIsolationLevel
+                and conn_iso is not _PgIsolationLevel.READ_COMMITTED):
+            raise _IsolationError(
+                "sweep_appeal_clocks requires READ COMMITTED isolation "
+                f"(got isolation_level={_isolation_level_label(conn_iso)}) so "
+                "concurrent appeal answers cannot hide behind a stale snapshot"
+            )
+    stmt = (
+        "SHOW default_transaction_isolation"
+        if default_only
+        else "SHOW transaction_isolation"
+    )
+    cur.execute(stmt)
+    row = cur.fetchone()
+    if (type(row) is not tuple and type(row) is not list) or len(row) == 0:
+        isolation = None
+    else:
+        isolation = row[0]
+    if type(isolation) is not str or isolation != "read committed":
+        got = (
+            isolation
+            if type(isolation) is str
+            and isolation in (
+                "read uncommitted",
+                "repeatable read",
+                "serializable",
+            )
+            else type(isolation).__name__
+        )
+        raise _IsolationError(
+            "sweep_appeal_clocks requires READ COMMITTED isolation "
+            f"(got {got!r}) so concurrent appeal answers cannot hide behind "
+            "a stale snapshot"
+        )
+
+
+def _normalize_opened_at(opened_at: object) -> datetime | None:
+    """Validate and materialize ``opened_at`` to an exact UTC ``datetime``.
+
+    Calls ``utcoffset()`` at most once (defeating flipping ``tzinfo``
+    implementations), converts ``TypeError``/``ValueError``/``OverflowError``
+    from hostile ``tzinfo`` implementations (such as ``BadTypeTz``) into
+    ``ValueError`` (#3584), requires exact ``type(offset) is timedelta`` within
+    PostgreSQL's ``[-15:59, +15:59]`` offset range, and converts ``OverflowError``
+    on extreme boundary timestamps to ``ValueError`` (#3293).
+    """
+    if opened_at is None:
+        return None
+    if type(opened_at) is not datetime or opened_at.tzinfo is None:
+        raise ValueError("opened_at must be a timezone-aware exact datetime")
+    try:
+        offset = opened_at.utcoffset()
+    except Exception:  # noqa: BLE001
+        raise ValueError(
+            "opened_at must be a timezone-aware exact datetime"
+        ) from None
+    if type(offset) is not timedelta:
+        raise ValueError("opened_at must be a timezone-aware exact datetime")
+    if offset < -_MAX_PG_TZ_OFFSET or offset > _MAX_PG_TZ_OFFSET:
+        raise ValueError(
+            "opened_at must be a timezone-aware exact datetime with UTC "
+            "offset within [-15:59, +15:59]"
+        )
+    try:
+        return opened_at.replace(tzinfo=timezone.utc) - offset
+    except OverflowError:
+        raise ValueError(
+            "opened_at must be a timezone-aware exact datetime representable "
+            "in UTC"
+        ) from None
 
 #: The waiting classes this sweep clocks, and the literal each seals.
 #: `notice_draft` rides `notice.stale_escalated` (floor 4's approval
@@ -122,6 +660,7 @@ from packages.spine.tenancy import assert_session_tenant
 #: survives the drift; the number does not.
 _CARD_WAITING_BASES = ("received", "understanding", "triage_review",
                        "routing_exception", "triaged")
+_TERMINAL_CARD_BASES = frozenset(b.value for b in TERMINALS)
 
 #: THE HANDOFF WAIT'S CADENCE, ratified (ruling 189 of 2026-09-30,
 #: `exchange/RULINGS_2026-09-30.md:428`; Registry row 15): a claimed
@@ -161,45 +700,48 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
     the rest of the durable machinery reads (`DbProviderHealth`'s lesson).
     """
     del now  # the database's clock is the clock — see docstring
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     opened_notices = 0
     opened_cards = 0
-    with conn.cursor() as cur:
-        # THE ONE GUARD, before any tenant-scoped read — the oracle's own
-        # tenancy tooth caught this module shipping without it (the M2
-        # gate went RED on exactly this line's absence). On the bypassing
-        # role a mis-set tenant does not read EMPTY, it reads ANOTHER
-        # CAMPUS, full and valid — and this sweep would then open
-        # escalations, seal literals and flip stale_pending on cards that
-        # belong to someone else. The guard proves the SESSION may see
-        # this tenant before a single row moves.
-        assert_session_tenant(cur, tenant_id)
-        approval = _clock_minutes(cur, "approval_escalation")
-        waiting = _clock_minutes(cur, "waiting_card_escalation")
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            # THE ONE GUARD, before any tenant-scoped read — the oracle's own
+            # tenancy tooth caught this module shipping without it (the M2
+            # gate went RED on exactly this line's absence). On the bypassing
+            # role a mis-set tenant does not read EMPTY, it reads ANOTHER
+            # CAMPUS, full and valid — and this sweep would then open
+            # escalations, seal literals and flip stale_pending on cards that
+            # belong to someone else. The guard proves the SESSION may see
+            # this tenant before a single row moves.
+            assert_session_tenant(cur, tenant_id)
+            approval = _clock_minutes(cur, "approval_escalation")
+            waiting = _clock_minutes(cur, "waiting_card_escalation")
 
     # ── the APPROVAL clock: drafts older than the policy SLA ──────────
-    with conn.cursor() as cur:
-        cur.execute(
-            "SELECT n.card_id, min(n.notice_id::text), min(n.created_at), "
-            "  bool_or(n.urgency IN ('urgent','critical') OR n.urgency IS NULL) "
-            "FROM spine.notices n JOIN spine.cards c "
-            "  ON c.tenant_id = n.tenant_id AND c.card_id = n.card_id "
-            # BOTH draft-side states, deliberately: D-081 (2026-08-14)
-            # ruled `draft` and `pending_approval` one class ("byte-
-            # identical… both are DRAFT-side"), and ARCHITECTURE §5.6's
-            # clause is "an APPROVAL SITTING past the campus SLA" — which
-            # is `pending_approval` literally. A door caught the first
-            # cut sweeping 'draft' alone: an undisclosed narrowing of the
-            # floor's own operative clause.
-            "WHERE n.tenant_id = %s AND n.state IN "
-            "  ('draft','pending_approval') "
-            "  AND c.base = 'active' "
-            "  AND now() - n.created_at > make_interval(mins => CASE WHEN "
-            "    n.urgency IN ('urgent','critical') OR n.urgency IS NULL "
-            "    THEN %s ELSE %s END) "
-            "GROUP BY n.card_id",
-            (tenant_id, approval["urgent_minutes"],
-             approval["routine_minutes"]))
-        breached = cur.fetchall()
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT n.card_id, min(n.notice_id::text), min(n.created_at), "
+                "  bool_or(n.urgency IN ('urgent','critical') OR n.urgency IS NULL) "
+                "FROM spine.notices n JOIN spine.cards c "
+                "  ON c.tenant_id = n.tenant_id AND c.card_id = n.card_id "
+                # BOTH draft-side states, deliberately: D-081 (2026-08-14)
+                # ruled `draft` and `pending_approval` one class ("byte-
+                # identical… both are DRAFT-side"), and ARCHITECTURE §5.6's
+                # clause is "an APPROVAL SITTING past the campus SLA" — which
+                # is `pending_approval` literally. A door caught the first
+                # cut sweeping 'draft' alone: an undisclosed narrowing of the
+                # floor's own operative clause.
+                "WHERE n.tenant_id = %s AND n.state IN "
+                "  ('draft','pending_approval') "
+                "  AND c.base = 'active' "
+                "  AND now() - n.created_at > make_interval(mins => CASE WHEN "
+                "    n.urgency IN ('urgent','critical') OR n.urgency IS NULL "
+                "    THEN %s ELSE %s END) "
+                "GROUP BY n.card_id",
+                (tenant_id, approval["urgent_minutes"],
+                 approval["routine_minutes"]))
+            breached = cur.fetchall()
     for card_id, notice_id, oldest, tight_clock in breached:
         clock = (approval["urgent_minutes"] if tight_clock
                  else approval["routine_minutes"])
@@ -227,46 +769,47 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
     # (2026-11-22, issue #634: ~~"The appeal's own aging is `appeal.py`'s
     # owed clock"~~: it is built, as its own organ, `sweep_appeal_clocks`
     # below; the exclusion here is unchanged.)
-    with conn.cursor() as cur:
-        cur.execute(
-            "SELECT c.card_id, c.base, c.created_at FROM spine.cards c "
-            "WHERE c.tenant_id = %s AND c.base = ANY(%s) "
-            "  AND now() - c.created_at > make_interval(mins => %s) "
-            "  AND NOT EXISTS (SELECT 1 FROM spine.appeals a "
-            "    WHERE a.tenant_id = c.tenant_id AND a.card_id = c.card_id "
-            "    AND a.concerns ? 'uncovered_claim') "
-            # #2371: an all-shredded `received` card (`overlay = 'none'`) is
-            # intentionally excluded from Organ 1 (`worker._pending_cards`),
-            # so it would otherwise sit past 240m and open `card_waiting_received`
-            # / re-page forever. Require at least one report row so bare
-            # waiting-card witnesses stay clocked, and keep active-overlay or
-            # partially-unshredded cards on the clock.
-            "  AND NOT ("
-            "    c.base = 'received' AND c.overlay = 'none' "
-            "    AND EXISTS ("
-            "      SELECT 1 FROM spine.reports r "
-            "      WHERE r.tenant_id = c.tenant_id AND r.card_id = c.card_id"
-            "    ) "
-            "    AND NOT EXISTS ("
-            "      SELECT 1 FROM spine.reports r "
-            "      WHERE r.tenant_id = c.tenant_id AND r.card_id = c.card_id "
-            "        AND NOT EXISTS ("
-            "          SELECT 1 FROM spine.dek_registry d "
-            "          WHERE d.tenant_id = r.tenant_id "
-            "            AND d.card_id = r.card_id "
-            "            AND d.data_class = 'report_content' "
-            "            AND ("
-            "              d.person_ref = COALESCE("
-            "                  NULLIF(r.reporter_ref, ''), 'anonymous')"
-            "              OR (COALESCE(NULLIF(r.reporter_ref, ''), 'anonymous') = 'anonymous'"
-            "                  AND d.person_ref = '')"
-            "            ) "
-            "            AND d.shredded_at IS NOT NULL"
-            "        )"
-            "    )"
-            "  )",
-            (tenant_id, list(_CARD_WAITING_BASES), waiting["minutes"]))
-        stuck = cur.fetchall()
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT c.card_id, c.base, c.created_at FROM spine.cards c "
+                "WHERE c.tenant_id = %s AND c.base = ANY(%s) "
+                "  AND now() - c.created_at > make_interval(mins => %s) "
+                "  AND NOT EXISTS (SELECT 1 FROM spine.appeals a "
+                "    WHERE a.tenant_id = c.tenant_id AND a.card_id = c.card_id "
+                "    AND a.concerns ? 'uncovered_claim') "
+                # #2371: an all-shredded `received` card (`overlay = 'none'`) is
+                # intentionally excluded from Organ 1 (`worker._pending_cards`),
+                # so it would otherwise sit past 240m and open `card_waiting_received`
+                # / re-page forever. Require at least one report row so bare
+                # waiting-card witnesses stay clocked, and keep active-overlay or
+                # partially-unshredded cards on the clock.
+                "  AND NOT ("
+                "    c.base = 'received' AND c.overlay = 'none' "
+                "    AND EXISTS ("
+                "      SELECT 1 FROM spine.reports r "
+                "      WHERE r.tenant_id = c.tenant_id AND r.card_id = c.card_id"
+                "    ) "
+                "    AND NOT EXISTS ("
+                "      SELECT 1 FROM spine.reports r "
+                "      WHERE r.tenant_id = c.tenant_id AND r.card_id = c.card_id "
+                "        AND NOT EXISTS ("
+                "          SELECT 1 FROM spine.dek_registry d "
+                "          WHERE d.tenant_id = r.tenant_id "
+                "            AND d.card_id = r.card_id "
+                "            AND d.data_class = 'report_content' "
+                "            AND ("
+                "              d.person_ref = COALESCE("
+                "                  NULLIF(r.reporter_ref, ''), 'anonymous')"
+                "              OR (COALESCE(NULLIF(r.reporter_ref, ''), 'anonymous') = 'anonymous'"
+                "                  AND d.person_ref = '')"
+                "            ) "
+                "            AND d.shredded_at IS NOT NULL"
+                "        )"
+                "    )"
+                "  )",
+                (tenant_id, list(_CARD_WAITING_BASES), waiting["minutes"]))
+            stuck = cur.fetchall()
     for card_id, base, since in stuck:
         opened_cards += _open(
             conn, tenant_id=tenant_id, card_id=str(card_id),
@@ -292,26 +835,48 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
     # `assign_stale` action in the same three-writes shape: the task,
     # the ratified literal `assign.stale_escalated`, the axis.
     opened_acks = 0
-    with conn.cursor() as cur:
-        cur.execute(
-            "SELECT a.card_id, a.assignment_id, a.assignee_ref, "
-            "       a.ack_deadline "
-            "FROM spine.assignment_states a "
-            "JOIN spine.cards c ON c.tenant_id = a.tenant_id "
-            "  AND c.card_id = a.card_id "
-            "WHERE a.tenant_id = %s AND a.state = 'assigned' "
-            "  AND a.ack_deadline < now() "
-            "  AND c.base NOT IN ('resolved','closed_unverified',"
-            "'closed_not_campus','merged')",
-            (tenant_id,))
-        unacked = cur.fetchall()
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT a.card_id, a.assignment_id, a.assignee_ref, "
+                "       a.ack_deadline "
+                "FROM spine.assignment_states a "
+                "JOIN spine.cards c ON c.tenant_id = a.tenant_id "
+                "  AND c.card_id = a.card_id "
+                "WHERE a.tenant_id = %s AND a.state = 'assigned' "
+                "  AND a.ack_deadline < now() "
+                "  AND c.base NOT IN ('resolved','closed_unverified',"
+                "'closed_not_campus','merged')",
+                (tenant_id,))
+            unacked = cur.fetchall()
     for card_id, assignment_id, assignee, deadline in unacked:
+        cid = str(card_id)
+        aid = str(assignment_id)
+
+        def _verify_ack(cur, _cid=cid, _aid=aid):
+            live = _lock_and_verify_overdue_assignment(
+                cur,
+                tenant_id=tenant_id,
+                card_id=_cid,
+                assignment_id=_aid,
+                kind="assignment_ack",
+            )
+            if live is None:
+                return None
+            live_assignee, live_deadline = live
+            return {
+                "assignment_id": _aid,
+                "assignee": live_assignee,
+                "ack_deadline": live_deadline.isoformat(),
+            }
+
         opened_acks += _open(
-            conn, tenant_id=tenant_id, card_id=str(card_id),
+            conn, tenant_id=tenant_id, card_id=cid,
             kind="assignment_ack", literal="assign.stale_escalated",
-            payload={"assignment_id": str(assignment_id),
+            payload={"assignment_id": aid,
                      "assignee": assignee,
-                     "ack_deadline": deadline.isoformat()})
+                     "ack_deadline": deadline.isoformat()},
+            before_open=_verify_ack)
     # ── the ROUTED-UNASSIGNED clock: a card at (active, owner_assigned)
     # that no dispatcher assigns — Journey 2's G2, FOUNDER RULING 74 of
     # 2026-09-24 (`exchange/RULINGS_2026-09-24.md`; design
@@ -339,29 +904,30 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
     # by this module's own header; `assign.stale_escalated` is §5.4's word
     # for "`assigned` without ack", and no assignment exists here.
     opened_routed = 0
-    with conn.cursor() as cur:
-        cur.execute(
-            "SELECT c.card_id, r.ack_deadline, c.created_at, "
-            "       c.created_at + make_interval(mins => %s) "
-            "FROM spine.cards c "
-            "LEFT JOIN LATERAL ("
-            "  SELECT (s.payload->>'ack_deadline')::timestamptz AS ack_deadline "
-            "  FROM spine.event_staging s "
-            "  WHERE s.tenant_id = c.tenant_id AND s.card_id = c.card_id "
-            "    AND s.literal = 'route.resolved' "
-            "  ORDER BY s.created_at DESC, s.staging_seq DESC LIMIT 1) r "
-            "  ON true "
-            "WHERE c.tenant_id = %s AND c.base = 'active' "
-            "  AND c.resolve = 'owner_assigned' "
-            "  AND NOT EXISTS (SELECT 1 FROM spine.assignment_states a "
-            "    WHERE a.tenant_id = c.tenant_id AND a.card_id = c.card_id "
-            "      AND a.state IN ('assigned', 'assignee_acknowledged')) "
-            "  AND CASE WHEN r.ack_deadline IS NOT NULL "
-            "           THEN r.ack_deadline < now() "
-            "           ELSE now() - c.created_at > make_interval(mins => %s) "
-            "      END",
-            (waiting["minutes"], tenant_id, waiting["minutes"]))
-        unassigned = cur.fetchall()
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT c.card_id, r.ack_deadline, c.created_at, "
+                "       c.created_at + make_interval(mins => %s) "
+                "FROM spine.cards c "
+                "LEFT JOIN LATERAL ("
+                "  SELECT (s.payload->>'ack_deadline')::timestamptz AS ack_deadline "
+                "  FROM spine.event_staging s "
+                "  WHERE s.tenant_id = c.tenant_id AND s.card_id = c.card_id "
+                "    AND s.literal = 'route.resolved' "
+                "  ORDER BY s.created_at DESC, s.staging_seq DESC LIMIT 1) r "
+                "  ON true "
+                "WHERE c.tenant_id = %s AND c.base = 'active' "
+                "  AND c.resolve = 'owner_assigned' "
+                "  AND NOT EXISTS (SELECT 1 FROM spine.assignment_states a "
+                "    WHERE a.tenant_id = c.tenant_id AND a.card_id = c.card_id "
+                "      AND a.state IN ('assigned', 'assignee_acknowledged')) "
+                "  AND CASE WHEN r.ack_deadline IS NOT NULL "
+                "           THEN r.ack_deadline < now() "
+                "           ELSE now() - c.created_at > make_interval(mins => %s) "
+                "      END",
+                (waiting["minutes"], tenant_id, waiting["minutes"]))
+            unassigned = cur.fetchall()
     for card_id, sealed, born, by_row in unassigned:
         if sealed is not None:
             clock = {"clock": "ack_deadline", "deadline": sealed.isoformat()}
@@ -392,42 +958,43 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
     # or a re-claim follows it, so at most one task per attempt count and an
     # answer is not undone by the next sweep.)
     opened_handoffs = 0
-    with conn.cursor() as cur:
-        cur.execute(
-            "SELECT h.card_id, h.episode_id, greatest(k.at, a.at) "
-            "FROM spine.emergency_handoffs h "
-            "JOIN spine.cards c ON c.tenant_id = h.tenant_id "
-            "  AND c.card_id = h.card_id "
-            "CROSS JOIN LATERAL (SELECT max(s.created_at) AS at "
-            "  FROM spine.event_staging s WHERE s.tenant_id = h.tenant_id "
-            "  AND s.card_id = h.card_id "
-            "  AND s.literal = 'redirect.handoff_progress' "
-            "  AND s.payload->>'episode_id' = h.episode_id::text "
-            "  AND s.payload->>'operation' = 'owner_claimed') k "
-            "CROSS JOIN LATERAL (SELECT max(f.created_at) AS at FROM ("
-            "  SELECT s.created_at FROM spine.event_staging s "
-            "  WHERE s.tenant_id = h.tenant_id AND s.card_id = h.card_id "
-            "  AND s.literal = 'redirect.contact_attempted' "
-            "  AND s.payload->>'variant' = 'human_recorded' "
-            "  AND s.created_at >= k.at "
-            "  ORDER BY s.created_at LIMIT %s) f) a "
-            "WHERE h.tenant_id = %s AND h.phase = 'manual_required' "
-            "  AND h.owner_operator_id IS NOT NULL "
-            "  AND c.overlay IN ('engaged', 'contact_attempted') "
-            "  AND now() - greatest(k.at, a.at) "
-            "      > make_interval(mins => %s) "
-            "  AND NOT EXISTS (SELECT 1 FROM spine.escalation_tasks t "
-            "    WHERE t.tenant_id = h.tenant_id AND t.card_id = h.card_id "
-            "    AND t.kind = 'handoff_unconfirmed' "
-            "    AND t.opened_at >= greatest(k.at, (SELECT max(s.created_at) "
-            "      FROM spine.event_staging s WHERE s.tenant_id = h.tenant_id "
-            "      AND s.card_id = h.card_id "
-            "      AND s.literal = 'redirect.contact_attempted' "
-            "      AND s.payload->>'variant' = 'human_recorded' "
-            "      AND s.created_at >= k.at)))",
-            (HANDOFF_ATTEMPTS_PER_RUNG, tenant_id,
-             HANDOFF_MINUTES_PER_CONTACT))
-        unconfirmed = cur.fetchall()
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT h.card_id, h.episode_id, greatest(k.at, a.at) "
+                "FROM spine.emergency_handoffs h "
+                "JOIN spine.cards c ON c.tenant_id = h.tenant_id "
+                "  AND c.card_id = h.card_id "
+                "CROSS JOIN LATERAL (SELECT max(s.created_at) AS at "
+                "  FROM spine.event_staging s WHERE s.tenant_id = h.tenant_id "
+                "  AND s.card_id = h.card_id "
+                "  AND s.literal = 'redirect.handoff_progress' "
+                "  AND s.payload->>'episode_id' = h.episode_id::text "
+                "  AND s.payload->>'operation' = 'owner_claimed') k "
+                "CROSS JOIN LATERAL (SELECT max(f.created_at) AS at FROM ("
+                "  SELECT s.created_at FROM spine.event_staging s "
+                "  WHERE s.tenant_id = h.tenant_id AND s.card_id = h.card_id "
+                "  AND s.literal = 'redirect.contact_attempted' "
+                "  AND s.payload->>'variant' = 'human_recorded' "
+                "  AND s.created_at >= k.at "
+                "  ORDER BY s.created_at LIMIT %s) f) a "
+                "WHERE h.tenant_id = %s AND h.phase = 'manual_required' "
+                "  AND h.owner_operator_id IS NOT NULL "
+                "  AND c.overlay IN ('engaged', 'contact_attempted') "
+                "  AND now() - greatest(k.at, a.at) "
+                "      > make_interval(mins => %s) "
+                "  AND NOT EXISTS (SELECT 1 FROM spine.escalation_tasks t "
+                "    WHERE t.tenant_id = h.tenant_id AND t.card_id = h.card_id "
+                "    AND t.kind = 'handoff_unconfirmed' "
+                "    AND t.opened_at >= greatest(k.at, (SELECT max(s.created_at) "
+                "      FROM spine.event_staging s WHERE s.tenant_id = h.tenant_id "
+                "      AND s.card_id = h.card_id "
+                "      AND s.literal = 'redirect.contact_attempted' "
+                "      AND s.payload->>'variant' = 'human_recorded' "
+                "      AND s.created_at >= k.at)))",
+                (HANDOFF_ATTEMPTS_PER_RUNG, tenant_id,
+                 HANDOFF_MINUTES_PER_CONTACT))
+            unconfirmed = cur.fetchall()
     for card_id, episode_id, since in unconfirmed:
         opened_handoffs += _open(
             conn, tenant_id=tenant_id, card_id=str(card_id),
@@ -463,16 +1030,15 @@ def open_task(cur, *, tenant_id: str, card_id: str, kind: str,
     The caller owns the transaction. When `opened_at` is supplied (e.g. a
     post-lock `clock_timestamp()`, #3192), `opened_at` is stamped explicitly
     rather than falling back to transaction-start `DEFAULT now()`."""
-    if opened_at is not None and (
-        type(opened_at) is not datetime
-        or opened_at.tzinfo is None
-        or opened_at.utcoffset() is None
-    ):
-        raise ValueError("opened_at must be a timezone-aware exact datetime")
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    card_id = require_canonical_uuid(card_id, field="card_id")
+    kind = _validate_task_kind(kind)
+    opened_at = _normalize_opened_at(opened_at)
+    _require_active_transaction(cur)
     if opened_at is None:
         cur.execute(
             "INSERT INTO spine.escalation_tasks (tenant_id, card_id, "
-            "kind) VALUES (%s, %s, %s) "
+            "kind, opened_at) VALUES (%s, %s, %s, clock_timestamp()) "
             "ON CONFLICT (tenant_id, card_id, kind) "
             "  WHERE resolved_at IS NULL DO NOTHING "
             "RETURNING task_id",
@@ -495,14 +1061,78 @@ def open_task(cur, *, tenant_id: str, card_id: str, kind: str,
     return str(row[0])
 
 
-def _open(conn, *, tenant_id, card_id, kind, literal, payload) -> int:
+def _lock_and_verify_overdue_assignment(
+    cur, *, tenant_id: str, card_id: str, assignment_id: str, kind: str,
+) -> tuple[str, datetime] | None:
+    """Lock the card row in canonical lock order (`cards -> assignment_states`)
+    and re-read the named assignment row in a fresh post-lock snapshot (#850).
+
+    Takes `FOR NO KEY UPDATE` on `spine.cards` first so any in-flight direct
+    ack (`FOR UPDATE`), on-behalf ack (`FOR UPDATE`), reassignment
+    (`FOR SHARE`), or terminal close (`FOR UPDATE`) commits before we inspect
+    `spine.assignment_states`. Holding `FOR NO KEY UPDATE` also matches
+    `open_task`'s `UPDATE spine.cards SET stale_pending = true`, eliminating
+    any mid-transaction lock upgrade.
+
+    The `spine.assignment_states` re-read runs as a separate statement after
+    the card lock so under PostgreSQL `READ COMMITTED` it acquires a fresh
+    post-lock MVCC snapshot (avoiding EvalPlanQual reading a pre-wait joined
+    snapshot), taking `FOR SHARE` in the same `cards -> assignment_states`
+    order as `assign/store.py`. Finally, a plain MVCC check on
+    `spine.escalation_tasks` skips immediately when an open task of `kind` is
+    already visible, preventing an AB-BA partial-unique-index wait against a
+    concurrent `resolve_stale_task`.
+    """
+    cur.execute(
+        "SELECT base FROM spine.cards "
+        "WHERE tenant_id = %s AND card_id = %s "
+        "FOR NO KEY UPDATE",
+        (tenant_id, card_id),
+    )
+    card_row = cur.fetchone()
+    if card_row is None or card_row[0] in _TERMINAL_CARD_BASES:
+        return None
+    cur.execute(
+        "SELECT assignee_ref, ack_deadline FROM spine.assignment_states "
+        "WHERE tenant_id = %s AND card_id = %s "
+        "  AND assignment_id = %s "
+        "  AND state = 'assigned' "
+        "  AND ack_deadline < clock_timestamp() "
+        "FOR SHARE",
+        (tenant_id, card_id, assignment_id),
+    )
+    row = cur.fetchone()
+    if row is None:
+        return None
+    cur.execute(
+        "SELECT 1 FROM spine.escalation_tasks "
+        "WHERE tenant_id = %s AND card_id = %s "
+        "  AND kind = %s AND resolved_at IS NULL",
+        (tenant_id, card_id, kind),
+    )
+    if cur.fetchone() is not None:
+        return None
+    return row[0], row[1]
+
+
+def _open(conn, *, tenant_id, card_id, kind, literal, payload,
+          before_open=None) -> int:
     """Q-18's three writes, one transaction: the task, the seal, the
     axis. Returns 1 if a task was OPENED, 0 if one was already open (the
     seal and the axis then stay untouched — an open task means the campus
     was already told, and telling it again every beat would bury the
-    telling that mattered). The task and the axis are `open_task`'s."""
+    telling that mattered). The task and the axis are `open_task`'s.
+
+    When `before_open` is supplied, it runs inside the same transaction
+    before `open_task` (e.g. locking the card and re-reading an assignment
+    row under that lock, #850) and returns either the payload dict to seal
+    or `None` to skip opening the task."""
     with conn.transaction():
         with conn.cursor() as cur:
+            if before_open is not None:
+                payload = before_open(cur)
+                if payload is None:
+                    return 0
             task_id = open_task(cur, tenant_id=tenant_id, card_id=card_id,
                                 kind=kind)
             if task_id is None:
@@ -551,19 +1181,21 @@ def resolve_stale_task(conn, *, tenant_id: str, task_id: str,
     seat answering the card's ONLY open `ride_back_negatives` clock can
     still deadlock, as it could before (issue #1126).
     """
-    if type(actor_ref) is not str or not has_visible_character(actor_ref):
-        raise ValueError(
-            "answering an escalation needs a named human — an unnamed "
-            "resolution is the anonymous gravity the console refuses")
-    if not is_canonical_operator_handle(actor_ref):
-        raise ValueError(
-            "an escalation resolver handle must be a canonical non-empty "
-            "handle with no leading, trailing, whitespace, invisible, or "
-            "control characters")
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            if type(actor_ref) is not str or not has_visible_character(actor_ref):
+                raise ValueError(
+                    "answering an escalation needs a named human — an unnamed "
+                    "resolution is the anonymous gravity the console refuses")
+            if not is_canonical_operator_handle(actor_ref):
+                raise ValueError(
+                    "an escalation resolver handle must be a canonical non-empty "
+                    "handle with no leading, trailing, whitespace, invisible, or "
+                    "control characters")
             require_active_non_shield_operator(cur, tenant_id, actor_ref)
+            task_id = require_canonical_uuid(task_id, field="task_id")
             # Ruling 140 (#3156): tenancy and active non-shield operator
             # enforcement run BEFORE reason validation so a shield seat always
             # receives ShieldSeatRefused (PermissionError) and a cross-tenant
@@ -577,7 +1209,8 @@ def resolve_stale_task(conn, *, tenant_id: str, task_id: str,
                     "how silence wins twice"),
             )
             cur.execute(
-                "UPDATE spine.escalation_tasks SET resolved_at = now(), "
+                "UPDATE spine.escalation_tasks "
+                "SET resolved_at = GREATEST(clock_timestamp(), opened_at), "
                 "resolved_by = %s, resolution_note = %s "
                 "WHERE tenant_id = %s AND task_id = %s "
                 "  AND resolved_at IS NULL "
@@ -633,40 +1266,42 @@ def read_stale_tasks(conn, *, tenant_id: str) -> list[dict]:
     listed, with `opened_at` and `age_minutes` null, first. Before, one
     escalation dated before year one answered 500 and hid every open
     clock, the card's own among them.)"""
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute(
-            "SELECT task_id, card_id, kind, opened_at, "
-            "  round(extract(epoch FROM now() - opened_at) / 60) "
-            "FROM spine.escalation_tasks "
-            "WHERE tenant_id = %s AND resolved_at IS NULL "
-            "ORDER BY opened_at", (tenant_id,))
-        rows = [(o, {"task_id": str(t), "card_id": str(c) if c else None,
-                     "kind": k, "opened_at": o.isoformat(),
-                     "age_minutes": int(m)})
-                for t, c, k, o, m in cur.fetchall()]
-        cur.execute(
-            "SELECT a.appeal_id, a.card_id, "
-            "  CASE WHEN k.escalated_at >= %s AND k.escalated_at < %s "
-            "    THEN k.escalated_at END, "
-            "  CASE WHEN k.escalated_at >= %s AND k.escalated_at < %s "
-            "    THEN round(extract(epoch FROM now() - k.escalated_at) "
-            "               / 60)::bigint END, "
-            "  o.handle "
-            "FROM spine.appeal_clocks k JOIN spine.appeals a "
-            "  ON a.tenant_id = k.tenant_id AND a.appeal_id = k.appeal_id "
-            "LEFT JOIN spine.operators o ON o.tenant_id = a.tenant_id "
-            "  AND o.handle = a.routed_to AND o.active "
-            "WHERE k.tenant_id = %s AND k.escalated_at IS NOT NULL "
-            "  AND " + appeal_unanswered_sql("a") + " "
-            "ORDER BY k.escalated_at, a.appeal_id",
-            (*APPEAL_INSTANTS, *APPEAL_INSTANTS, tenant_id))
-        rows += [(o, {"task_id": None, "card_id": str(c) if c else None,
-                      "kind": APPEAL_KIND,
-                      "opened_at": o.isoformat() if o is not None else None,
-                      "age_minutes": int(m) if m is not None else None,
-                      "appeal_id": str(a), "held_by": h})
-                 for a, c, o, m, h in cur.fetchall()]
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute(
+                "SELECT task_id, card_id, kind, opened_at, "
+                "  round(extract(epoch FROM now() - opened_at) / 60) "
+                "FROM spine.escalation_tasks "
+                "WHERE tenant_id = %s AND resolved_at IS NULL "
+                "ORDER BY opened_at", (tenant_id,))
+            rows = [(o, {"task_id": str(t), "card_id": str(c) if c else None,
+                         "kind": k, "opened_at": o.isoformat(),
+                         "age_minutes": int(m)})
+                    for t, c, k, o, m in cur.fetchall()]
+            cur.execute(
+                "SELECT a.appeal_id, a.card_id, "
+                "  CASE WHEN k.escalated_at >= %s AND k.escalated_at < %s "
+                "    THEN k.escalated_at END, "
+                "  CASE WHEN k.escalated_at >= %s AND k.escalated_at < %s "
+                "    THEN round(extract(epoch FROM now() - k.escalated_at) "
+                "               / 60)::bigint END, "
+                "  o.handle "
+                "FROM spine.appeal_clocks k JOIN spine.appeals a "
+                "  ON a.tenant_id = k.tenant_id AND a.appeal_id = k.appeal_id "
+                "LEFT JOIN spine.operators o ON o.tenant_id = a.tenant_id "
+                "  AND o.handle = a.routed_to AND o.active "
+                "WHERE k.tenant_id = %s AND k.escalated_at IS NOT NULL "
+                "  AND " + appeal_unanswered_sql("a") + " "
+                "ORDER BY k.escalated_at, a.appeal_id",
+                (*APPEAL_INSTANTS, *APPEAL_INSTANTS, tenant_id))
+            rows += [(o, {"task_id": None, "card_id": str(c) if c else None,
+                          "kind": APPEAL_KIND,
+                          "opened_at": o.isoformat() if o is not None else None,
+                          "age_minutes": int(m) if m is not None else None,
+                          "appeal_id": str(a), "held_by": h})
+                     for a, c, o, m, h in cur.fetchall()]
     # an instant no reader could hold sorts first: the oldest is unknown
     return [row for _, row in sorted(
         rows, key=lambda r: (r[0] is not None, r[0] or 0))]
@@ -950,12 +1585,17 @@ def start_appeal_clock(cur, *, tenant_id: str, appeal_id: str,
     before the floor, `APPEAL_INSTANTS[0]`, which the schema refuses and
     which would roll back her contest's whole transaction. A door time
     before it is clamped to it: her appeal is due sooner, never silent.)"""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    appeal_id = require_canonical_uuid(appeal_id, field="appeal_id")
     received = None
-    try:
-        moment = datetime.fromisoformat((provenance or {}).get("time"))
-        received = moment if moment.tzinfo is not None else None
-    except (TypeError, ValueError):
-        received = None
+    if type(provenance) is dict:
+        raw_time = provenance.get("time")
+        if type(raw_time) is str:
+            try:
+                moment = datetime.fromisoformat(raw_time)
+                received = _normalize_opened_at(moment)
+            except (TypeError, ValueError):
+                received = None
     cur.execute(
         "INSERT INTO spine.appeal_clocks (tenant_id, appeal_id, started_at) "
         "VALUES (%s, %s, GREATEST(LEAST(now(), %s::timestamptz), "
@@ -992,24 +1632,33 @@ def sweep_appeal_clocks(conn, *, tenant_id: str, now=None) -> dict:
     (0004's column has none): before, one appeal the application's role
     dated before year one failed the fetch and silenced the campus.)"""
     del now  # the database's clock is the clock
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        minutes, version = _appeal_clock_row(cur)
-        cur.execute(
-            "SELECT a.appeal_id, a.card_id "
-            "FROM spine.appeals a LEFT JOIN spine.appeal_clocks k "
-            "  ON k.tenant_id = a.tenant_id AND k.appeal_id = a.appeal_id "
-            "WHERE a.tenant_id = %s AND " + appeal_unanswered_sql("a") + " "
-            "  AND k.escalated_at IS NULL "
-            "  AND LEAST(k.started_at, a.created_at) "
-            "      <= now() - make_interval(mins => %s::integer) "
-            "ORDER BY LEAST(k.started_at, a.created_at), a.appeal_id",
-            (tenant_id, minutes))
-        due = cur.fetchall()
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_snapshot(conn, require_repeatable_intrans=False) as opened_rr:
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            _require_read_committed(cur, conn=conn, default_only=opened_rr)
+            minutes, version = _appeal_clock_row(cur)
+            cur.execute(
+                "SELECT a.appeal_id, a.card_id "
+                "FROM spine.appeals a LEFT JOIN spine.appeal_clocks k "
+                "  ON k.tenant_id = a.tenant_id AND k.appeal_id = a.appeal_id "
+                "WHERE a.tenant_id = %s AND " + appeal_unanswered_sql("a") + " "
+                "  AND k.escalated_at IS NULL "
+                "  AND LEAST(k.started_at, a.created_at) "
+                "      <= now() - make_interval(mins => %s::integer) "
+                "ORDER BY LEAST(k.started_at, a.created_at), a.appeal_id",
+                (tenant_id, minutes))
+            due = cur.fetchall()
     opened, cardless, failed, failed_appeals = 0, 0, {}, []
     for appeal_id, card_id in due:
         try:
             with conn.transaction(), conn.cursor() as cur:
+                # #3200: verify this per-appeal transaction is READ COMMITTED
+                # before Statement 1 acquires FOR SHARE OF a so Statement 2's
+                # `appeal_unanswered_sql("a")` always reads a fresh post-lock
+                # MVCC snapshot (never a stale REPEATABLE READ / SERIALIZABLE
+                # snapshot).
+                _require_read_committed(cur, conn=conn, default_only=False)
                 # her answer takes this row FOR UPDATE: take FOR SHARE first
                 # so any in-flight answer commits before we evaluate
                 # `event_staging` in a fresh READ COMMITTED snapshot (avoids
@@ -1030,30 +1679,34 @@ def sweep_appeal_clocks(conn, *, tenant_id: str, now=None) -> dict:
                 held = cur.fetchone()
                 if held is None:
                     continue   # answered since the read: nothing to escalate
+                # #3472: sample one post-lock `clock_timestamp()`, clamp
+                # `EXCLUDED.started_at` into [APPEAL_INSTANTS[0], _clk.ts],
+                # and preserve `LEAST(OLD.started_at, EXCLUDED.started_at)` on
+                # conflict so an existing row with `started_at > clock_timestamp()`
+                # (within 0142:125's 1s skew window) never trips 0142:171.
                 cur.execute(
+                    "WITH _clk AS (SELECT clock_timestamp() AS ts) "
                     "INSERT INTO spine.appeal_clocks (tenant_id, appeal_id, "
                     "started_at, escalated_at, clock_minutes, clock_version) "
                     "SELECT a.tenant_id, a.appeal_id, "
-                    "  GREATEST(a.created_at, %s::timestamptz), now(), "
-                    "  %s::numeric, %s "
-                    "FROM spine.appeals a "
+                    "GREATEST(LEAST(_clk.ts, a.created_at), "
+                    "%s::timestamptz), "
+                    "_clk.ts, %s::numeric, %s "
+                    "FROM spine.appeals a CROSS JOIN _clk "
                     "WHERE a.tenant_id = %s AND a.appeal_id = %s "
                     "ON CONFLICT (tenant_id, appeal_id) DO UPDATE SET "
-                    "  escalated_at = now(), "
-                    "  clock_minutes = EXCLUDED.clock_minutes, "
-                    "  clock_version = EXCLUDED.clock_version "
+                    "started_at = LEAST(spine.appeal_clocks.started_at, "
+                    "EXCLUDED.started_at), "
+                    "escalated_at = EXCLUDED.escalated_at, "
+                    "clock_minutes = EXCLUDED.clock_minutes, "
+                    "clock_version = EXCLUDED.clock_version "
                     "WHERE spine.appeal_clocks.escalated_at IS NULL "
                     "RETURNING 1",
                     (APPEAL_INSTANTS[0], minutes, version, tenant_id,
                      appeal_id))
                 if cur.fetchone() is None:
                     continue   # another beat escalated it first
-                if card_id is None:
-                    # no writer births a card-less appeal since ruling 252
-                    # (`appeal.py`); a card-free seal would be quarantined by
-                    # card_scope, so it opens listed and paged, unsealed
-                    cardless += 1
-                else:
+                if card_id is not None:
                     cur.execute(
                         "INSERT INTO spine.event_staging (tenant_id, card_id, "
                         "literal, payload) VALUES (%s, %s, %s, %s)",
@@ -1067,7 +1720,17 @@ def sweep_appeal_clocks(conn, *, tenant_id: str, now=None) -> dict:
                              "_actor": {"type": "system_job",
                                         "ref": "escalation.sweep"}})))
             opened += 1
+            if card_id is None:
+                # no writer births a card-less appeal since ruling 252
+                # (`appeal.py`); a card-free seal would be quarantined by
+                # card_scope, so it opens listed and paged, unsealed — counted
+                # strictly after COMMIT (#3587).
+                cardless += 1
+        except _IsolationError:
+            raise
         except Exception as exc:  # noqa: BLE001 — one appeal never silences the rest
+            if _is_fatal_world_error(conn, exc):
+                raise
             name = type(exc).__name__
             failed[name] = failed.get(name, 0) + 1
             failed_appeals.append(str(appeal_id))

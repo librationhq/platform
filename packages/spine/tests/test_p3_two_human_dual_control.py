@@ -354,10 +354,17 @@ class _FakeCursor:
                 self._rows = [({"cap": self.conn.db.blast_radius_cap},)]
             return
 
+        if norm.startswith("SELECT pg_advisory_xact_lock("):
+            self._rows = [(None,)]
+            return
+
         if "FROM spine.tenant_send_freeze" in norm and norm.startswith("SELECT"):
             t_id = params[0]
             if t_id in self.conn.db.tenant_frozen:
-                self._rows = [(self.conn.db.tenant_frozen[t_id],)]
+                if "thrown_by" in norm:
+                    self._rows = [(self.conn.db.tenant_frozen[t_id], "actor", "reason", BASE_NOW)]
+                else:
+                    self._rows = [(self.conn.db.tenant_frozen[t_id],)]
             else:
                 self._rows = []
             return
@@ -4290,12 +4297,15 @@ class DualControlUnitTest(unittest.TestCase):
         for tok in ("\\U00013441", "\\U00013442", "\\U00016FE4", "\\U0001BC9D", "\\U0001D159"):
             self.assertIn(tok, sql_0157)
 
-        # [P2-8c]: dispatch.py and freeze.py use SELECT clock_timestamp() instead of SELECT now()
+        # [P2-8c] + #3215: dispatch.py, freeze.py, and dual_control.py use
+        # clock_timestamp() (never SELECT now()) and evaluate it post-lock inside
+        # _consume_dual_control_in_tx when now is None.
         self.assertNotIn('execute("SELECT now()")', inspect.getsource(dispatch_mod))
         self.assertNotIn('execute("SELECT now()")', inspect.getsource(freeze_mod))
         self.assertIn("SELECT clock_timestamp()", inspect.getsource(dispatch_mod._db_now))
-        self.assertIn("SELECT clock_timestamp()", inspect.getsource(dispatch_mod.verify_hold_epoch))
-        self.assertIn("SELECT clock_timestamp()", inspect.getsource(dispatch_mod.proceed_to_wire_in_tx))
+        self.assertIn("clock_timestamp()", inspect.getsource(dispatch_mod.verify_hold_epoch))
+        self.assertIn("now=dual_control_now", inspect.getsource(dispatch_mod.proceed_to_wire_in_tx))
+        self.assertIn("SELECT clock_timestamp()", inspect.getsource(dc._consume_dual_control_in_tx))
 
     # ── Round 2 Follow-Up Cures (Dispatch Race, Over-Cap Executor) ──────────
 

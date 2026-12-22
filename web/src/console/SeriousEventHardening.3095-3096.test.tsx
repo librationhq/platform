@@ -7,7 +7,7 @@
 // deterministic focus restoration + polite role="status" confirmation).
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { ReactNode } from 'react'
+import { useLayoutEffect, type ReactNode } from 'react'
 
 import { ConsoleShell } from './ConsoleShell'
 import {
@@ -16,7 +16,7 @@ import {
   type Seat,
   type SeriousEventPosture,
 } from './SeriousEvent'
-import { Drafts, SeatMemoryScope, useSeatMemory } from './session'
+import { Drafts, SeatMemoryScope, useRefusal, useSeatMemory } from './session'
 
 function SeatDraftHarness({ seatHandle, children }: { seatHandle: string | null; children: ReactNode }) {
   const store = useSeatMemory(seatHandle)
@@ -205,7 +205,7 @@ describe('issue 3095 — SeriousEvent HoldToSign hardening', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input)
       if (init?.method === 'POST') {
-        return jsonResponse({ detail: 'refused for test' }, 403)
+        return jsonResponse({ detail: 'refused for test' }, 503)
       }
       if (url.endsWith('/serious-event')) return jsonResponse(INACTIVE_POSTURE)
       throw new Error(`unexpected ${url}`)
@@ -335,9 +335,9 @@ describe('issue 3095 — SeriousEvent HoldToSign hardening', () => {
       'Escape mid-flight dismissed .confirmstep instead of blocking while inFlight',
     ).toBeTruthy()
 
-    // Settle with 403 refusal -> .confirmstep closes and restores focus to renewHold
+    // Settle with transient 503 refusal -> .confirmstep closes and restores focus to renewHold
     await act(async () => {
-      pendingPost.resolve(jsonResponse({ detail: 'refused mid-flight' }, 403))
+      pendingPost.resolve(jsonResponse({ detail: 'refused mid-flight' }, 503))
       await Promise.resolve()
       await Promise.resolve()
     })
@@ -614,13 +614,13 @@ describe('issue 3096 — SeriousEvent & ThisSeat lifecycle, 403/404/409, timers,
           : jsonResponse(ACTIVE_CAMPUS_POSTURE)
       }
       if (init?.method === 'POST' && url.endsWith('/activate')) {
-        return jsonResponse({ detail: 'activate refused detail' }, 403)
+        return jsonResponse({ detail: 'activate refused detail' }, 503)
       }
       if (init?.method === 'POST' && url.endsWith('/renew')) {
-        return jsonResponse({ detail: 'renew refused detail' }, 403)
+        return jsonResponse({ detail: 'renew refused detail' }, 503)
       }
       if (init?.method === 'POST' && url.endsWith('/stand-down')) {
-        return jsonResponse({ detail: 'stand-down refused detail' }, 403)
+        return jsonResponse({ detail: 'stand-down refused detail' }, 503)
       }
       throw new Error(`unexpected ${url}`)
     })
@@ -680,6 +680,163 @@ describe('issue 3096 — SeriousEvent & ThisSeat lifecycle, 403/404/409, timers,
     fireEvent.click(screen.getByRole('button', { name: /refresh/i }))
     expect(await screen.findByText('could not read')).toBeTruthy()
     expect(screen.queryByText('activate refused detail')).toBeNull()
+  })
+
+  it('records presented activateRefused and staleRefusal synchronously on DOM commit so Refresh in the commit-to-passive-effect window clears them without prematurely clearing on seat switch', async () => {
+    const ACTIVATE_ROUTE = '/api/console/send-posture/serious-event/activate'
+    let getFail = false
+    let getDeferred: ((r: Response) => void) | null = null
+    let holdGet = false
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (!init?.method && url.endsWith('/serious-event')) {
+        if (holdGet) {
+          return await new Promise<Response>((resolve) => { getDeferred = resolve })
+        }
+        return getFail
+          ? new Response('server error', { status: 500 })
+          : jsonResponse(ACTIVE_CAMPUS_POSTURE)
+      }
+      if (init?.method === 'POST' && url.endsWith('/activate')) {
+        return jsonResponse({ detail: 'activate refused detail' }, 503)
+      }
+      if (init?.method === 'POST' && url.endsWith('/renew')) {
+        return jsonResponse({ detail: 'episode already closed' }, 409)
+      }
+      throw new Error(`unexpected ${url}`)
+    })
+
+    // Leg 1: Refresh clicked in commit-to-passive-effect window right after activateRefused commits
+    let armActivateClick = false
+    function ActivateCommitProbe() {
+      const [activateRefused] = useRefusal(ACTIVATE_ROUTE)
+      useLayoutEffect(() => {
+        if (armActivateClick && activateRefused === 'activate refused detail') {
+          armActivateClick = false
+          getFail = true
+          const refreshBtn = screen.getByRole('button', { name: /refresh/i })
+          refreshBtn.click()
+        }
+      }, [activateRefused])
+      return null
+    }
+
+    const view = render(
+      <SeatMemoryScope>
+        <SeatDraftHarness seatHandle={APPROVER.handle}>
+          <main className="console">
+            <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+            <ActivateCommitProbe />
+          </main>
+        </SeatDraftHarness>
+      </SeatMemoryScope>,
+    )
+    await screen.findByText('active')
+
+    fireEvent.click(screen.getByRole('button', { name: /activate serious-event mode/i }))
+    fireEvent.change(screen.getByLabelText(/why serious-event mode is needed/i), {
+      target: { value: 'Commit-window activate refusal check' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /hold to activate/i }))
+    armActivateClick = true
+    fireEvent.click(within(screen.getByRole('group')).getByRole('button', { name: /confirm:/i }))
+    expect(await screen.findByText('could not read')).toBeTruthy()
+    expect(screen.queryByText('activate refused detail')).toBeNull()
+    view.unmount()
+
+    // Leg 2: Refresh clicked on DOM-commit MutationObserver microtask right after staleRefusal renders on re-read
+    getFail = false
+    let staleClicked = false
+    const view2 = render(
+      <SeatMemoryScope>
+        <SeatDraftHarness seatHandle={APPROVER.handle}>
+          <main className="console">
+            <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+          </main>
+        </SeatDraftHarness>
+      </SeatMemoryScope>,
+    )
+    await screen.findByText('active')
+    const observer = new MutationObserver(() => {
+      if (!staleClicked && view2.container.textContent?.includes('episode already closed')) {
+        staleClicked = true
+        observer.disconnect()
+        getFail = true
+        screen.getByRole('button', { name: /refresh/i }).click()
+      }
+    })
+    observer.observe(view2.container, { childList: true, subtree: true, characterData: true })
+    fireEvent.click(screen.getByRole('button', { name: /renew$/i }))
+    fireEvent.change(screen.getByLabelText(/why this window needs renewal/i), {
+      target: { value: 'Commit-window stale refusal check' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /hold to renew/i }))
+    fireEvent.click(within(screen.getByRole('group')).getByRole('button', { name: /confirm:/i }))
+    await waitFor(() => expect(staleClicked).toBe(true))
+    expect(await screen.findByText('could not read')).toBeTruthy()
+    expect(screen.queryByText('episode already closed')).toBeNull()
+    observer.disconnect()
+    view2.unmount()
+
+    // Leg 3 (negative control): switching seats while previous seat's posture is still committed
+    // must NOT prematurely mark the incoming seat's persisted refusal as presented before its GET resolves
+    getFail = false
+    holdGet = false
+    const SEAT_B: Seat = { handle: 'r-okafor', display_name: 'R. Okafor' }
+    let seatBStore: ReturnType<typeof useSeatMemory> = null
+    function CaptureSeatBStore() {
+      seatBStore = useSeatMemory(SEAT_B.handle)
+      return null
+    }
+    const storeHost = render(
+      <SeatMemoryScope>
+        <CaptureSeatBStore />
+      </SeatMemoryScope>,
+    )
+    expect(seatBStore).not.toBeNull()
+    seatBStore!.setRefusal(
+      'serious-event:stale-refusal',
+      JSON.stringify({ modeId: EP1_ID, kind: 'renew', message: 'seat-b persisted refusal' }),
+    )
+
+    const view3 = render(
+      <SeatMemoryScope>
+        <SeatDraftHarness seatHandle={APPROVER.handle}>
+          <main className="console">
+            <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+          </main>
+        </SeatDraftHarness>
+      </SeatMemoryScope>,
+    )
+    await screen.findByText('active')
+
+    // Switch to SEAT_B with SEAT_B's GET held in flight, then unmount before SEAT_B's posture loads:
+    // SEAT_B's unseen staleRefusal must NOT have been marked presented and wiped on unmount!
+    holdGet = true
+    view3.rerender(
+      <Drafts.Provider value={seatBStore}>
+        <main className="console">
+          <SeriousEvent seat={SEAT_B} reading now={FIXED_NOW} />
+        </main>
+      </Drafts.Provider>,
+    )
+    await waitFor(() => expect(getDeferred).not.toBeNull())
+    view3.unmount()
+    expect(seatBStore!.refusal('serious-event:stale-refusal')).toContain('seat-b persisted refusal')
+
+    // Re-mounting SEAT_B and settling GET displays SEAT_B's refusal intact
+    holdGet = false
+    getDeferred = null
+    const view4 = render(
+      <Drafts.Provider value={seatBStore}>
+        <main className="console">
+          <SeriousEvent seat={SEAT_B} reading now={FIXED_NOW} />
+        </main>
+      </Drafts.Provider>,
+    )
+    expect(await screen.findByText('seat-b persisted refusal')).toBeTruthy()
+    view4.unmount()
+    storeHost.unmount()
   })
 
   it('surfaces Ruling-140 403 structured detail.message with role="status" on BOTH SeriousEvent GET and ThisSeat GET instead of bare could not read', async () => {

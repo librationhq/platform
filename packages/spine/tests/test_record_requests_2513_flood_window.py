@@ -136,11 +136,21 @@ class _FakeCursor:
             return
 
         if "from spine.operator_roles" in ql:
-            tid = self._tid(params["t"])
-            role = params["r"]
-            if (self.store.guc_tenant is not None
-                    and self._tid(self.store.guc_tenant) == tid):
-                self._rows = [(h,) for h in self.store.roles.get((tid, role), [])]
+            if isinstance(params, dict):
+                tid = self._tid(params["t"])
+                role = params["r"]
+                if (self.store.guc_tenant is not None
+                        and self._tid(self.store.guc_tenant) == tid):
+                    self._rows = [(h,) for h in self.store.roles.get((tid, role), [])]
+            else:
+                tid = self._tid(params[0])
+                if (self.store.guc_tenant is not None
+                        and self._tid(self.store.guc_tenant) == tid):
+                    rows = []
+                    for role in ("shield_officer", "shield_backup"):
+                        for h in self.store.roles.get((tid, role), []):
+                            rows.append((role, h))
+                    self._rows = rows
             return
 
         # Group lookup in file_request

@@ -21,6 +21,7 @@ from packages.spine.notify.lifecycle import (
 from packages.spine.notify.reassess import reassess_notice
 from packages.spine.tests import db_util
 from packages.spine.tests import test_lifecycle as lifecycle_fixture
+from packages.spine.tests._approver_seed import seed_approver
 
 NOW, T1 = lifecycle_fixture.NOW, lifecycle_fixture.T1
 from packages.spine.triage.ratify import dispose_not_campus
@@ -47,6 +48,7 @@ class WriterOrder(unittest.TestCase):
         cls.addClassCleanup(db_util.stop_db)
         db_util.start_db()
         lifecycle_fixture.initialize_lifecycle(cls)
+        seed_approver(cls.conn, T1, "ops-lead")
         cls.addClassCleanup(cls.conn.close)
         cls.addClassCleanup(cls.client.close)
 

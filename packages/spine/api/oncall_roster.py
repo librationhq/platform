@@ -60,14 +60,21 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
+from packages.spine import access
+from packages.spine.api import console_api, session
 from packages.spine.api.console_api import _FLAT_MISS_PAGE
 from packages.spine.api.session import (
-    WitnessedOperator, _conn, require_operator)
+    WitnessedOperator, _conn, require_operator, storable_text)
 from packages.spine.page_delivery import (
     ManualFallbackRefused, record_manual_fallback as record)
 from packages.spine.notify.twilio_shape import is_dialable_fictional_number
-from packages.spine.pii import ALLOWED_PHONE, addresses_a_person
-from packages.spine.reasons import has_visible_character
+from packages.spine.pii import (
+    ALLOWED_PHONE, addresses_a_person, non_fictional_pii)
+from packages.spine.reasons import (
+    has_visible_character,
+    is_visible_single_line,
+    require_canonical_uuid,
+)
 from packages.spine.tenancy import assert_session_tenant
 
 router = APIRouter(prefix="/api/console/oncall", tags=["console"])
@@ -125,12 +132,17 @@ class RosterIn(BaseModel):
                              "may hold at most four digits")
         return v
 
-    @field_validator("primary_endpoint", "backup_endpoint")
+    @field_validator("primary_endpoint", "backup_endpoint", mode="before")
     @classmethod
     def _endpoint(cls, v):
-        if v is not None and not ALLOWED_PHONE.match(v.encode()):
-            raise ValueError("an endpoint must be a fictional SMS number; "
-                             + DIALABLE_HOWTO)
+        if v is not None:
+            if type(v) is not str:
+                raise ValueError("an endpoint must be a fictional SMS number; "
+                                 + DIALABLE_HOWTO)
+            storable_text(v)
+            if not ALLOWED_PHONE.match(v.encode("utf-8")):
+                raise ValueError("an endpoint must be a fictional SMS number; "
+                                 + DIALABLE_HOWTO)
         return v
 
     @model_validator(mode="after")
@@ -161,12 +173,109 @@ def _current(cur, tenant_id: str) -> dict:
     return out
 
 
-@router.put("/roster")
+def _require_campus_operator(
+    operator: WitnessedOperator,
+) -> tuple[str, WitnessedOperator]:
+    """Verify exact `WitnessedOperator` bound to this campus's canonical
+    `SPINE_TENANT_ID`, returning `(canonical_tenant_id, clean_operator)` or
+    raising HTTP 403 before opening any database connection (#3310)."""
+    if type(operator) is not session.WitnessedOperator:
+        raise HTTPException(
+            status_code=403,
+            detail="this seat does not belong to this campus",
+        )
+    try:
+        if (
+            operator.model_extra is not None
+            or operator.__pydantic_private__ is not None
+            or operator.__private_attributes__
+            is not session.WitnessedOperator.__private_attributes__
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail="this seat does not belong to this campus",
+            )
+        op_id_raw = operator.operator_id
+        op_tenant_raw = operator.tenant_id
+        op_handle = operator.handle
+        op_display_name = operator.display_name
+        op_campus = operator.campus
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(
+            status_code=403,
+            detail="this seat does not belong to this campus",
+        ) from None
+    raw_env = os.environ.get("SPINE_TENANT_ID")
+    if (
+        type(raw_env) is not str
+        or type(op_id_raw) is not str
+        or type(op_tenant_raw) is not str
+        or type(op_handle) is not str
+        or type(op_display_name) is not str
+        or type(op_campus) is not str
+        or access._HANDLE.fullmatch(op_handle) is None
+        or "email" in non_fictional_pii(op_handle)
+        or not is_visible_single_line(op_handle)
+        or not is_visible_single_line(op_display_name)
+        or not is_visible_single_line(op_campus)
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="this seat does not belong to this campus",
+        )
+    try:
+        configured = require_canonical_uuid(
+            raw_env, field="SPINE_TENANT_ID"
+        )
+        op_tenant = require_canonical_uuid(
+            op_tenant_raw, field="operator.tenant_id"
+        )
+        op_id = require_canonical_uuid(
+            op_id_raw, field="operator.operator_id"
+        )
+    except (KeyError, ValueError):
+        raise HTTPException(
+            status_code=403,
+            detail="this seat does not belong to this campus",
+        ) from None
+    if op_tenant != configured:
+        raise HTTPException(
+            status_code=403,
+            detail="this seat does not belong to this campus",
+        )
+    clean_operator = session.WitnessedOperator(
+        operator_id=op_id,
+        handle=op_handle,
+        display_name=op_display_name,
+        tenant_id=op_tenant,
+        campus=op_campus,
+    )
+    return op_tenant, clean_operator
+
+
+def _require_non_shield_roster_operator(
+    operator: WitnessedOperator = Depends(require_operator),
+) -> WitnessedOperator:
+    """Ruling 140 pre-validation shield-seat exclusion for operational
+    on-call roster and manual-fallback page routes: validates campus seat
+    integrity first (zero DB calls on forged/cross-campus seats), then
+    refuses `shield_officer` and `shield_backup` on the auth-layer connection
+    so `_conn()` stays unopened on 422-refused payloads."""
+    tenant_id, clean_operator = _require_campus_operator(operator)
+    with console_api._shield_conn() as conn:
+        console_api._forbid_shield_seat(conn, tenant_id, clean_operator)
+    return clean_operator
+
+
+@router.put("/roster", dependencies=[Depends(_require_non_shield_roster_operator)])
 def put_roster(body: RosterIn,
                operator: WitnessedOperator = Depends(require_operator)):
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id, clean_operator = _require_campus_operator(operator)
     with _conn() as conn, conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        console_api._forbid_shield_seat_on_cursor(cur, tenant_id, clean_operator)
         cur.execute("SELECT synthetic FROM spine.tenants "
                     "WHERE tenant_id = %s", (tenant_id,))
         row = cur.fetchone()
@@ -197,7 +306,7 @@ def put_roster(body: RosterIn,
                 "INSERT INTO spine.oncall_roster (tenant_id, revision, slot, "
                 "seat_ref, endpoint, set_by) VALUES (%s, %s, %s, %s, %s, %s)",
                 (tenant_id, revision, slot, seat_ref, endpoint,
-                 operator.handle))
+                 clean_operator.handle))
         cur.execute(
             "INSERT INTO spine.oncall_contacts (tenant_id, contact_ref) "
             "VALUES (%s, %s) ON CONFLICT (tenant_id) DO UPDATE "
@@ -207,11 +316,12 @@ def put_roster(body: RosterIn,
         return _current(cur, tenant_id)
 
 
-@router.get("/roster")
+@router.get("/roster", dependencies=[Depends(_require_non_shield_roster_operator)])
 def get_roster(operator: WitnessedOperator = Depends(require_operator)):
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id, clean_operator = _require_campus_operator(operator)
     with _conn() as conn, conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        console_api._forbid_shield_seat_on_cursor(cur, tenant_id, clean_operator)
         return _current(cur, tenant_id)
 
 
@@ -249,11 +359,12 @@ class ManualFallbackIn(BaseModel):
         return self
 
 
-@pages_router.get("/manual-required")
+@pages_router.get("/manual-required", dependencies=[Depends(_require_non_shield_roster_operator)])
 def manual_required(operator: WitnessedOperator = Depends(require_operator)):
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id, clean_operator = _require_campus_operator(operator)
     with _conn() as conn, conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        console_api._forbid_shield_seat_on_cursor(cur, tenant_id, clean_operator)
         # DRAFT fixed clock: a missed worker beat cannot hide an already
         # owed human path; the stored backup deadline is its due time.
         cur.execute(
@@ -282,27 +393,28 @@ def manual_required(operator: WitnessedOperator = Depends(require_operator)):
     return {"pages": pages, "prompt": MANUAL_PATH_PROMPT}
 
 
-@pages_router.post("/{page_id}/manual-fallback")
+@pages_router.post("/{page_id}/manual-fallback", dependencies=[Depends(_require_non_shield_roster_operator)])
 def record_manual_fallback(
         page_id: uuid.UUID, body: ManualFallbackIn,
         operator: WitnessedOperator = Depends(require_operator)):
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id, clean_operator = _require_campus_operator(operator)
     with _conn() as conn:
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            console_api._forbid_shield_seat_on_cursor(cur, tenant_id, clean_operator)
             cur.execute("SELECT 1 FROM spine.pages WHERE tenant_id = %s "
                         "AND page_id = %s", (tenant_id, str(page_id)))
             if cur.fetchone() is None:
                 raise HTTPException(404, detail=_FLAT_MISS_PAGE)
         try:
             record(conn, tenant_id=tenant_id, page_id=str(page_id),
-                   actor_ref=operator.handle, outcome=body.outcome,
+                   actor_ref=clean_operator.handle, outcome=body.outcome,
                    reached_ref=body.reached_ref)
         except ManualFallbackRefused:
             raise HTTPException(409, detail=MANUAL_FALLBACK_NOT_WAITING) \
                 from None
     out = {"page_id": str(page_id), "outcome": body.outcome,
-           "recorded_by": operator.handle}
+           "recorded_by": clean_operator.handle}
     if body.reached_ref is not None:
         out["reached_ref"] = body.reached_ref
     return out

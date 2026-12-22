@@ -1031,8 +1031,976 @@ ARM_WIDENED = (
     "    IF moment>=OLD.last_observed_at\n"
     "      AND NOT (OLD.origin_basis='callback_stage' AND OLD.origin_at>moment)\n"
     "      THEN PERFORM spine.eh_refuse('eh_episode_transition'); END IF;\n")
-_DEFINES_GUARD = re.compile(
-    r"CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+spine\.eh_episode_guard\s*\(")
+_DOLLAR_TAG = re.compile(r"\$(?:[A-Za-z_\x80-\U0010ffff][A-Za-z0-9_\x80-\U0010ffff]*)?\$")
+_HEX_DIGITS = frozenset("0123456789abcdefABCDEF")
+_OCT_DIGITS = frozenset("01234567")
+_PLPGSQL_STMT_PREFIXES = frozenset({"begin", "then", "else", "loop"})
+_PG_TYPE_MULTIWORD = frozenset({"varying", "precision", "with", "without", "time", "zone"})
+_MAX_EXPR_DEPTH = 64
+_MAX_SCAN_DEPTH = 32
+_PG_FORMAT_SPEC = re.compile(
+    r"%(?:%|(?:(?P<pos>[1-9]\d*)\$)?(?P<flags>-)?(?P<width>\*(?:(?P<wpos>[1-9]\d*)\$)?|\d+)?(?P<conv>[sIL]))"
+)
+_PG_BARE_IDENT = re.compile(r"^[a-z_][a-z0-9_]*$")
+_PG_RESERVED_IDENT = frozenset({
+    "all", "analyse", "analyze", "and", "any", "array", "as", "asc", "asymmetric",
+    "both", "case", "cast", "check", "collate", "column", "constraint", "create",
+    "current_catalog", "current_date", "current_role", "current_time", "current_timestamp",
+    "current_user", "default", "deferrable", "desc", "distinct", "do", "else", "end",
+    "except", "false", "fetch", "for", "foreign", "from", "grant", "group", "having",
+    "in", "initially", "intersect", "into", "lateral", "leading", "limit", "localtime",
+    "localtimestamp", "not", "null", "offset", "on", "only", "or", "order", "placing",
+    "primary", "references", "returning", "select", "session_user", "some", "symmetric",
+    "system_user", "table", "then", "to", "trailing", "true", "union", "unique", "user",
+    "using", "variadic", "when", "where", "window", "with",
+})
+
+
+def _pg_fold_ident(word: str) -> str:
+    """PostgreSQL unquoted identifier folding: ASCII A-Z -> a-z only."""
+    return "".join(c.lower() if "A" <= c <= "Z" else c for c in word)
+
+
+def _unescape_unicode_ident(text: str, escape: str = "\\") -> str:
+    """Decode PostgreSQL `U&"..."` / `U&'...'` escape sequences (`\\XXXX`, `\\+XXXXXX`, `\\\\`)."""
+    out: list[str] = []
+    i, n = 0, len(text)
+    while i < n:
+        if text[i] == escape:
+            if i + 1 < n and text[i + 1] == escape:
+                out.append(escape)
+                i += 2
+                continue
+            if i + 1 < n and text[i + 1] == "+" and i + 8 <= n:
+                hex_part = text[i + 2 : i + 8]
+                if all(ch in _HEX_DIGITS for ch in hex_part):
+                    cp = int(hex_part, 16)
+                    if 0 <= cp <= 0x10FFFF and not (0xD800 <= cp <= 0xDFFF):
+                        out.append(chr(cp))
+                        i += 8
+                        continue
+            if i + 5 <= n:
+                hex_part = text[i + 1 : i + 5]
+                if all(ch in _HEX_DIGITS for ch in hex_part):
+                    cp = int(hex_part, 16)
+                    if (0xD800 <= cp <= 0xDBFF and i + 10 <= n
+                            and text[i + 5] == escape
+                            and all(ch in _HEX_DIGITS for ch in text[i + 6 : i + 10])):
+                        low = int(text[i + 6 : i + 10], 16)
+                        if 0xDC00 <= low <= 0xDFFF:
+                            out.append(chr(0x10000 + ((cp - 0xD800) << 10) + (low - 0xDC00)))
+                            i += 10
+                            continue
+                    if not (0xD800 <= cp <= 0xDFFF):
+                        out.append(chr(cp))
+                        i += 5
+                        continue
+        out.append(text[i])
+        i += 1
+    return "".join(out)
+
+
+def _read_quoted(sql: str, start: int, quote: str) -> tuple[str, int]:
+    """Read a standard `'...'` or `"..."` literal starting at the opening quote."""
+    out: list[str] = []
+    i, n = start + 1, len(sql)
+    while i < n:
+        ch = sql[i]
+        if ch == quote:
+            if i + 1 < n and sql[i + 1] == quote:
+                out.append(quote)
+                i += 2
+                continue
+            return "".join(out), i + 1
+        out.append(ch)
+        i += 1
+    return "".join(out), n
+
+
+def _read_escape_string(sql: str, start: int) -> tuple[str, int]:
+    """Read a PostgreSQL `E'...'` escape string starting at the opening quote."""
+    out: list[str] = []
+    pending_bytes = bytearray()
+
+    def _flush_bytes() -> None:
+        if pending_bytes:
+            out.append(pending_bytes.decode("utf-8", errors="latin-1"))
+            pending_bytes.clear()
+
+    simple = {"b": "\b", "f": "\f", "n": "\n", "r": "\r", "t": "\t"}
+    i, n = start + 1, len(sql)
+    while i < n:
+        ch = sql[i]
+        if ch == "\\" and i + 1 < n:
+            nxt = sql[i + 1]
+            if nxt in simple:
+                _flush_bytes()
+                out.append(simple[nxt])
+                i += 2
+                continue
+            if nxt == "x":
+                j = i + 2
+                while j < n and j < i + 4 and sql[j] in _HEX_DIGITS:
+                    j += 1
+                if j > i + 2:
+                    pending_bytes.append(int(sql[i + 2 : j], 16))
+                    i = j
+                    continue
+            if nxt in _OCT_DIGITS:
+                j = i + 1
+                while j < n and j < i + 4 and sql[j] in _OCT_DIGITS:
+                    j += 1
+                pending_bytes.append(int(sql[i + 1 : j], 8) & 0xFF)
+                i = j
+                continue
+            if nxt == "u" and i + 6 <= n and all(c in _HEX_DIGITS for c in sql[i + 2 : i + 6]):
+                _flush_bytes()
+                cp = int(sql[i + 2 : i + 6], 16)
+                if (0xD800 <= cp <= 0xDBFF and i + 12 <= n
+                        and sql[i + 6 : i + 8] == "\\u"
+                        and all(c in _HEX_DIGITS for c in sql[i + 8 : i + 12])):
+                    low = int(sql[i + 8 : i + 12], 16)
+                    if 0xDC00 <= low <= 0xDFFF:
+                        out.append(chr(0x10000 + ((cp - 0xD800) << 10) + (low - 0xDC00)))
+                        i += 12
+                        continue
+                if not (0xD800 <= cp <= 0xDFFF):
+                    out.append(chr(cp))
+                i += 6
+                continue
+            if nxt == "U" and i + 10 <= n and all(c in _HEX_DIGITS for c in sql[i + 2 : i + 10]):
+                _flush_bytes()
+                cp = int(sql[i + 2 : i + 10], 16)
+                if 0 <= cp <= 0x10FFFF and not (0xD800 <= cp <= 0xDFFF):
+                    out.append(chr(cp))
+                i += 10
+                continue
+            _flush_bytes()
+            out.append(nxt)
+            i += 2
+            continue
+        if ch == "'":
+            if i + 1 < n and sql[i + 1] == "'":
+                _flush_bytes()
+                out.append("'")
+                i += 2
+                continue
+            _flush_bytes()
+            return "".join(out), i + 1
+        _flush_bytes()
+        out.append(ch)
+        i += 1
+    _flush_bytes()
+    return "".join(out), n
+
+
+def _sql_tokens(sql: str) -> list[tuple[str, str]]:
+    """Tokenize PostgreSQL SQL, stripping line/nested block comments, merging
+    newline-separated string continuations, decoding `E'...'` and `U&'...'`/`U&"..."`,
+    and preserving identifier quoting/case rules and dollar-quoted bodies."""
+    raw: list[tuple[str, str]] = []
+    i, n = 0, len(sql)
+    saw_newline = False
+    while i < n:
+        ch = sql[i]
+        if ch.isspace():
+            if ch in ("\n", "\r"):
+                saw_newline = True
+            i += 1
+            continue
+        if ch == "-" and i + 1 < n and sql[i + 1] == "-":
+            nl = sql.find("\n", i + 2)
+            if nl != -1:
+                saw_newline = True
+                i = nl + 1
+            else:
+                i = n
+            continue
+        if ch == "/" and i + 1 < n and sql[i + 1] == "*":
+            depth, i = 1, i + 2
+            while i < n and depth:
+                if sql[i] in ("\n", "\r"):
+                    saw_newline = True
+                    i += 1
+                elif sql[i] == "/" and i + 1 < n and sql[i + 1] == "*":
+                    depth += 1
+                    i += 2
+                elif sql[i] == "*" and i + 1 < n and sql[i + 1] == "/":
+                    depth -= 1
+                    i += 2
+                else:
+                    i += 1
+            continue
+        if ch == "$":
+            m = _DOLLAR_TAG.match(sql, i)
+            if m:
+                tag = m.group(0)
+                end = sql.find(tag, m.end())
+                if end == -1:
+                    raw.append(("DOLLAR", sql[m.end():]))
+                    break
+                raw.append(("DOLLAR", sql[m.end():end]))
+                i = end + len(tag)
+                saw_newline = False
+                continue
+        if ch in ("u", "U") and i + 2 < n and sql[i + 1] == "&" and sql[i + 2] in ('"', "'"):
+            quote = sql[i + 2]
+            inner, i = _read_quoted(sql, i + 2, quote)
+            raw.append(("UIDENT" if quote == '"' else "USTR", inner))
+            saw_newline = False
+            continue
+        if ch in ("e", "E") and i + 1 < n and sql[i + 1] == "'":
+            inner, i = _read_escape_string(sql, i + 1)
+            raw.append(("ESTR", inner))
+            saw_newline = False
+            continue
+        if ch in ("b", "B", "x", "X", "n", "N") and i + 1 < n and sql[i + 1] == "'":
+            inner, i = _read_quoted(sql, i + 1, "'")
+            raw.append(("STR", inner))
+            saw_newline = False
+            continue
+        if ch == '"':
+            inner, i = _read_quoted(sql, i, '"')
+            raw.append(("IDENT", inner))
+            saw_newline = False
+            continue
+        if ch == "'":
+            if saw_newline and raw and raw[-1][0] in ("STR", "ESTR", "USTR"):
+                prev_kind, prev_val = raw[-1]
+                if prev_kind == "ESTR":
+                    inner, i = _read_escape_string(sql, i)
+                else:
+                    inner, i = _read_quoted(sql, i, "'")
+                raw[-1] = (prev_kind, prev_val + inner)
+            else:
+                inner, i = _read_quoted(sql, i, "'")
+                raw.append(("STR", inner))
+            saw_newline = False
+            continue
+        if ch == "_" or ch.isalpha() or ord(ch) >= 0x80:
+            j = i + 1
+            while j < n and (sql[j] in ("_", "$") or sql[j].isalnum() or ord(sql[j]) >= 0x80):
+                j += 1
+            raw.append(("WORD", _pg_fold_ident(sql[i:j])))
+            i = j
+            saw_newline = False
+            continue
+        if i + 1 < n and sql[i : i + 2] in ("||", "::", "<<", ">>"):
+            raw.append(("OP", sql[i : i + 2]))
+            i += 2
+            saw_newline = False
+            continue
+        if ch in ".,();=[]":
+            raw.append(("PUNCT", ch))
+            i += 1
+            saw_newline = False
+            continue
+        if ch.isdigit():
+            j = i + 1
+            while j < n and sql[j].isdigit():
+                j += 1
+            raw.append(("NUM", sql[i:j]))
+            i = j
+            saw_newline = False
+            continue
+        raw.append(("OTHER", ch))
+        i += 1
+        saw_newline = False
+
+    # Resolve `U&"..." [UESCAPE 'x']` and `U&'...' [UESCAPE 'x']`, and normalize `ESTR`.
+    tokens: list[tuple[str, str]] = []
+    i, n = 0, len(raw)
+    while i < n:
+        kind, val = raw[i]
+        if kind in ("UIDENT", "USTR"):
+            escape = "\\"
+            if (i + 2 < n and raw[i + 1] == ("WORD", "uescape")
+                    and raw[i + 2][0] in ("STR", "ESTR") and len(raw[i + 2][1]) == 1):
+                escape = raw[i + 2][1]
+                i += 2
+            tokens.append(("IDENT" if kind == "UIDENT" else "STR",
+                           _unescape_unicode_ident(val, escape)))
+        elif kind == "ESTR":
+            tokens.append(("STR", val))
+        else:
+            tokens.append((kind, val))
+        i += 1
+    return tokens
+
+
+def _parse_search_path_str(value: str) -> list[str]:
+    """Parse a comma-separated PostgreSQL `search_path` GUC string, respecting
+    double-quoted entries (including escaped `""` and commas inside quotes) and
+    folding unquoted entries to ASCII lowercase."""
+    parts: list[str] = []
+    cur: list[str] = []
+    in_quote = False
+    i, n = 0, len(value)
+    while i < n:
+        ch = value[i]
+        if in_quote:
+            if ch == '"':
+                if i + 1 < n and value[i + 1] == '"':
+                    cur.append('""')
+                    i += 2
+                    continue
+                in_quote = False
+            cur.append(ch)
+        elif ch == '"':
+            in_quote = True
+            cur.append(ch)
+        elif ch == ",":
+            s = "".join(cur).strip()
+            if len(s) >= 2 and s[0] == '"' and s[-1] == '"':
+                parts.append(s[1:-1].replace('""', '"'))
+            elif s:
+                parts.append(_pg_fold_ident(s))
+            cur = []
+        else:
+            cur.append(ch)
+        i += 1
+    s = "".join(cur).strip()
+    if len(s) >= 2 and s[0] == '"' and s[-1] == '"':
+        parts.append(s[1:-1].replace('""', '"'))
+    elif s:
+        parts.append(_pg_fold_ident(s))
+    return parts
+
+
+def _split_statements(tokens: list[tuple[str, str]]) -> list[list[tuple[str, str]]]:
+    """Partition a flat token stream into `;`-delimited SQL statements."""
+    stmts: list[list[tuple[str, str]]] = []
+    cur: list[tuple[str, str]] = []
+    for tok in tokens:
+        if tok == ("PUNCT", ";"):
+            if cur:
+                stmts.append(cur)
+                cur = []
+        else:
+            cur.append(tok)
+    if cur:
+        stmts.append(cur)
+    return stmts
+
+
+def _is_stmt_start(stmt: list[tuple[str, str]], idx: int, *, in_do: bool) -> bool:
+    """Whether `stmt[idx]` opens a statement (top-level SQL or PL/pgSQL inside `DO`)."""
+    if idx == 0:
+        return True
+    if not in_do:
+        return False
+    prev_kind, prev_val = stmt[idx - 1]
+    return ((prev_kind == "WORD" and prev_val in _PLPGSQL_STMT_PREFIXES)
+            or (prev_kind == "OP" and prev_val == ">>"))
+
+
+def _skip_type_name(tokens: list[tuple[str, str]], idx: int) -> int:
+    """Advance past a PostgreSQL type name such as `pg_catalog.text`, `varchar(64)`, or `text[]`."""
+    m = len(tokens)
+    if idx >= m or tokens[idx][0] not in ("WORD", "IDENT"):
+        return idx
+    idx += 1
+    while idx + 1 < m and tokens[idx] == ("PUNCT", ".") and tokens[idx + 1][0] in ("WORD", "IDENT"):
+        idx += 2
+    while idx < m and tokens[idx][0] == "WORD" and tokens[idx][1] in _PG_TYPE_MULTIWORD:
+        idx += 1
+    if idx < m and tokens[idx] == ("PUNCT", "("):
+        depth, idx = 1, idx + 1
+        while idx < m and depth:
+            if tokens[idx] == ("PUNCT", "("):
+                depth += 1
+            elif tokens[idx] == ("PUNCT", ")"):
+                depth -= 1
+            idx += 1
+    while idx + 1 < m and tokens[idx] == ("PUNCT", "[") and tokens[idx + 1] == ("PUNCT", "]"):
+        idx += 2
+    return idx
+
+
+def _skip_type_casts(tokens: list[tuple[str, str]], idx: int) -> int:
+    """Advance past zero or more trailing `::type` casts."""
+    m = len(tokens)
+    while idx < m and tokens[idx] == ("OP", "::"):
+        nxt = _skip_type_name(tokens, idx + 1)
+        if nxt == idx + 1:
+            break
+        idx = nxt
+    return idx
+
+
+def _eval_pg_format(fmt: str, args: list[str | None]) -> str | None:
+    """Evaluate a constant PostgreSQL `format(fmt, ...)` call (`%%`, `%s`, `%I`, `%L`, positional)."""
+    out: list[str] = []
+    i, n = 0, len(fmt)
+    next_arg = 1
+    while i < n:
+        pct = fmt.find("%", i)
+        if pct == -1:
+            out.append(fmt[i:])
+            break
+        out.append(fmt[i:pct])
+        m = _PG_FORMAT_SPEC.match(fmt, pct)
+        if not m:
+            return None
+        if m.group(0) == "%%":
+            out.append("%")
+            i = m.end()
+            continue
+        width = m.group("width")
+        pad_width = 0
+        if width is not None:
+            if width.startswith("*"):
+                wpos = m.group("wpos")
+                w_idx = int(wpos) if wpos is not None else next_arg
+                if wpos is None:
+                    next_arg += 1
+                if w_idx < 1 or w_idx > len(args):
+                    return None
+                w_raw = args[w_idx - 1]
+                if w_raw is not None:
+                    try:
+                        pad_width = int(w_raw)
+                    except ValueError:
+                        return None
+            else:
+                pad_width = int(width)
+        pos_s = m.group("pos")
+        if pos_s is not None:
+            arg_idx = int(pos_s)
+        else:
+            arg_idx = next_arg
+            next_arg += 1
+        if arg_idx < 1 or arg_idx > len(args):
+            return None
+        val = args[arg_idx - 1]
+        conv = m.group("conv")
+        if conv == "s":
+            piece = "" if val is None else val
+        elif conv == "I":
+            if val is None:
+                return None
+            if _PG_BARE_IDENT.match(val) and val not in _PG_RESERVED_IDENT:
+                piece = val
+            else:
+                piece = '"' + val.replace('"', '""') + '"'
+        elif conv == "L":
+            piece = "NULL" if val is None else "'" + val.replace("'", "''") + "'"
+        else:
+            return None
+        if pad_width != 0:
+            left = (m.group("flags") == "-") or (pad_width < 0)
+            n_pad = abs(pad_width)
+            if len(piece) < n_pad:
+                spaces = " " * (n_pad - len(piece))
+                piece = (piece + spaces) if left else (spaces + piece)
+        out.append(piece)
+        i = m.end()
+    return "".join(out)
+
+
+def _parse_nullable_string_expr(
+    tokens: list[tuple[str, str]], idx: int, *, _depth: int = 0
+) -> tuple[str | None, bool, int]:
+    """Parse a constant string/scalar expression OR SQL `NULL` (with optional cast).
+    Returns `(value_or_none, ok, next_idx)`."""
+    if _depth > _MAX_EXPR_DEPTH or idx >= len(tokens):
+        return None, False, idx
+    if tokens[idx] == ("WORD", "null"):
+        return None, True, _skip_type_casts(tokens, idx + 1)
+    if tokens[idx] == ("WORD", "true"):
+        return "t", True, _skip_type_casts(tokens, idx + 1)
+    if tokens[idx] == ("WORD", "false"):
+        return "f", True, _skip_type_casts(tokens, idx + 1)
+    if tokens[idx][0] == "NUM":
+        return tokens[idx][1], True, _skip_type_casts(tokens, idx + 1)
+    if (tokens[idx] in (("OTHER", "-"), ("OTHER", "+"))
+            and idx + 1 < len(tokens) and tokens[idx + 1][0] == "NUM"):
+        signed = ("-" + tokens[idx + 1][1]) if tokens[idx][1] == "-" else tokens[idx + 1][1]
+        return signed, True, _skip_type_casts(tokens, idx + 2)
+    if tokens[idx] == ("PUNCT", "("):
+        val, ok, nxt = _parse_nullable_string_expr(tokens, idx + 1, _depth=_depth + 1)
+        if ok and nxt < len(tokens) and tokens[nxt] == ("PUNCT", ")"):
+            return val, True, _skip_type_casts(tokens, nxt + 1)
+    sval, nxt = _parse_string_expr(tokens, idx, _depth=_depth)
+    if sval is not None:
+        return sval, True, nxt
+    return None, False, idx
+
+
+def _parse_string_expr(
+    tokens: list[tuple[str, str]], idx: int, *, _depth: int = 0
+) -> tuple[str | None, int]:
+    """Fold a compile-time PostgreSQL string expression (`'a' || $$b$$::text`,
+    parentheses, `CAST(... AS type)`, `concat(...)`, or `format(...)`)."""
+    if _depth > _MAX_EXPR_DEPTH:
+        return None, idx
+    m = len(tokens)
+
+    def _atom(pos: int) -> tuple[str | None, int]:
+        if _depth > _MAX_EXPR_DEPTH or pos >= m:
+            return None, pos
+        kind, val = tokens[pos]
+        if kind in ("STR", "DOLLAR"):
+            return val, _skip_type_casts(tokens, pos + 1)
+        if tokens[pos] == ("PUNCT", "("):
+            inner, nxt = _parse_string_expr(tokens, pos + 1, _depth=_depth + 1)
+            if inner is not None and nxt < m and tokens[nxt] == ("PUNCT", ")"):
+                return inner, _skip_type_casts(tokens, nxt + 1)
+            return None, pos
+        if tokens[pos] == ("WORD", "cast") and pos + 1 < m and tokens[pos + 1] == ("PUNCT", "("):
+            inner, nxt = _parse_string_expr(tokens, pos + 2, _depth=_depth + 1)
+            if inner is not None and nxt < m and tokens[nxt] == ("WORD", "as"):
+                after_type = _skip_type_name(tokens, nxt + 1)
+                if after_type < m and tokens[after_type] == ("PUNCT", ")"):
+                    return inner, _skip_type_casts(tokens, after_type + 1)
+            return None, pos
+        # Optional `pg_catalog.concat(...)` / `pg_catalog.format(...)` folding.
+        cpos = pos
+        if (cpos + 2 < m and tokens[cpos][0] in ("WORD", "IDENT")
+                and tokens[cpos][1] == "pg_catalog" and tokens[cpos + 1] == ("PUNCT", ".")):
+            cpos += 2
+        if (cpos + 1 < m and tokens[cpos][0] in ("WORD", "IDENT")
+                and tokens[cpos][1] == "concat" and tokens[cpos + 1] == ("PUNCT", "(")):
+            parts: list[str] = []
+            cur = cpos + 2
+            while cur < m:
+                part, ok, cur = _parse_nullable_string_expr(tokens, cur, _depth=_depth + 1)
+                if not ok:
+                    return None, pos
+                if part is not None:
+                    parts.append(part)
+                if cur < m and tokens[cur] == ("PUNCT", ","):
+                    cur += 1
+                    continue
+                if cur < m and tokens[cur] == ("PUNCT", ")"):
+                    return "".join(parts), _skip_type_casts(tokens, cur + 1)
+                return None, pos
+        if (cpos + 1 < m and tokens[cpos][0] in ("WORD", "IDENT")
+                and tokens[cpos][1] == "format" and tokens[cpos + 1] == ("PUNCT", "(")):
+            cur = cpos + 2
+            fmt_str, cur = _parse_string_expr(tokens, cur, _depth=_depth + 1)
+            if fmt_str is None:
+                return None, pos
+            fmt_args: list[str | None] = []
+            while cur < m and tokens[cur] == ("PUNCT", ","):
+                arg_val, ok, cur = _parse_nullable_string_expr(tokens, cur + 1, _depth=_depth + 1)
+                if not ok:
+                    return None, pos
+                fmt_args.append(arg_val)
+            if cur < m and tokens[cur] == ("PUNCT", ")"):
+                rendered = _eval_pg_format(fmt_str, fmt_args)
+                if rendered is not None:
+                    return rendered, _skip_type_casts(tokens, cur + 1)
+            return None, pos
+        return None, pos
+
+    first, cur = _atom(idx)
+    if first is None:
+        return None, idx
+    pieces = [first]
+    while cur < m and tokens[cur] == ("OP", "||"):
+        nxt_val, nxt_pos = _atom(cur + 1)
+        if nxt_val is None:
+            return None, idx
+        pieces.append(nxt_val)
+        cur = nxt_pos
+    return "".join(pieces), cur
+
+
+def _parse_bool_expr(
+    tokens: list[tuple[str, str]], idx: int, *, _depth: int = 0
+) -> tuple[bool | None, int]:
+    """Parse a PostgreSQL boolean literal (`true`, `false`, `'f'::bool`, etc.)."""
+    if _depth > _MAX_EXPR_DEPTH:
+        return None, idx
+    m = len(tokens)
+    if idx >= m:
+        return None, idx
+    if tokens[idx] == ("PUNCT", "("):
+        val, nxt = _parse_bool_expr(tokens, idx + 1, _depth=_depth + 1)
+        if val is not None and nxt < m and tokens[nxt] == ("PUNCT", ")"):
+            return val, _skip_type_casts(tokens, nxt + 1)
+        return None, idx
+    if tokens[idx] == ("WORD", "true"):
+        return True, _skip_type_casts(tokens, idx + 1)
+    if tokens[idx] == ("WORD", "false"):
+        return False, _skip_type_casts(tokens, idx + 1)
+    sval, nxt = _parse_string_expr(tokens, idx, _depth=_depth)
+    if sval is not None:
+        low = sval.strip().lower()
+        if low in ("true", "t", "yes", "y", "on", "1"):
+            return True, nxt
+        if low in ("false", "f", "no", "n", "off", "0"):
+            return False, nxt
+    return None, idx
+
+
+def _parse_qualified_name(
+    stmt: list[tuple[str, str]], idx: int
+) -> tuple[list[str], int]:
+    """Read a 1-, 2-, or 3-part dot-separated identifier sequence starting at `idx`."""
+    m = len(stmt)
+    parts: list[str] = []
+    if idx < m and stmt[idx][0] in ("WORD", "IDENT"):
+        parts.append(stmt[idx][1])
+        idx += 1
+        while idx + 1 < m and stmt[idx] == ("PUNCT", ".") and stmt[idx + 1][0] in ("WORD", "IDENT"):
+            parts.append(stmt[idx + 1][1])
+            idx += 2
+    return parts, idx
+
+
+def _is_spine_guard_name(parts: list[str], cur_sp: bool) -> bool:
+    return (
+        (len(parts) == 3 and parts[1] == "spine" and parts[2] == "eh_episode_guard")
+        or (len(parts) == 2 and parts[0] == "spine" and parts[1] == "eh_episode_guard")
+        or (len(parts) == 1 and cur_sp and parts[0] == "eh_episode_guard")
+    )
+
+
+def _is_spine_schema_name(parts: list[str], cur_sp: bool) -> bool:
+    return (
+        (len(parts) == 3 and parts[1] == "spine")
+        or (len(parts) == 2 and parts[0] == "spine")
+        or (len(parts) == 1 and cur_sp)
+    )
+
+
+def _is_non_executing_def(stmt: list[tuple[str, str]]) -> bool:
+    """Whether `stmt` is a DDL definition whose body does not execute at migration time
+    (`CREATE [OR REPLACE] [TEMP] [RECURSIVE] VIEW`, `FUNCTION`, `PROCEDURE`, or `RULE`)."""
+    m = len(stmt)
+    if m < 2 or stmt[0] != ("WORD", "create"):
+        return False
+    j = 1
+    if j + 1 < m and stmt[j] == ("WORD", "or") and stmt[j + 1] == ("WORD", "replace"):
+        j += 2
+    if j < m and stmt[j][0] == "WORD" and stmt[j][1] in ("temp", "temporary"):
+        j += 1
+    if j < m and stmt[j] == ("WORD", "recursive"):
+        j += 1
+    return j < m and stmt[j][0] == "WORD" and stmt[j][1] in ("view", "function", "procedure", "rule")
+
+
+def _find_begin_atomic(stmt: list[tuple[str, str]]) -> int | None:
+    """Index of `BEGIN ATOMIC` in a PG14+ SQL-standard function/procedure definition, or `None`."""
+    m = len(stmt)
+    for k in range(m - 1):
+        if stmt[k] == ("WORD", "begin") and stmt[k + 1] == ("WORD", "atomic"):
+            return k
+    return None
+
+
+def _stmt_body_start(stmt: list[tuple[str, str]], *, in_do: bool) -> int:
+    """Index of the first SQL statement token, skipping leading PL/pgSQL block prefixes inside `DO`."""
+    if not in_do:
+        return 0
+    i, m = 0, len(stmt)
+    while i < m:
+        if stmt[i][0] == "WORD" and stmt[i][1] in _PLPGSQL_STMT_PREFIXES:
+            i += 1
+            continue
+        if (i + 2 < m and stmt[i] == ("OP", "<<")
+                and stmt[i + 1][0] in ("WORD", "IDENT") and stmt[i + 2] == ("OP", ">>")):
+            i += 3
+            continue
+        break
+    return i
+
+
+def _scan_sql(sql: str, *, session_sp: bool = False, tx_sp: bool = False,
+              in_do: bool = False, in_tx: bool = False,
+              _depth: int = 0) -> tuple[bool, bool, bool]:
+    """Scan PostgreSQL SQL and return `(defines_guard, out_session_sp, out_tx_sp)`."""
+    if _depth > _MAX_SCAN_DEPTH:
+        return False, session_sp, tx_sp
+    cur_sp = tx_sp
+    out_session_sp = session_sp
+    out_tx_sp = tx_sp
+    pre_tx_session_sp = session_sp
+    savepoints: list[tuple[str, bool, bool]] = []
+    atomic_depth = 0
+
+    for stmt in _split_statements(_sql_tokens(sql)):
+        m = len(stmt)
+        if atomic_depth > 0:
+            if _find_begin_atomic(stmt) is not None:
+                atomic_depth += 1
+            if stmt[0] == ("WORD", "end"):
+                atomic_depth -= 1
+            continue
+        if not in_do:
+            if (stmt[0] == ("WORD", "begin")
+                    or (m >= 2 and stmt[0] == ("WORD", "start")
+                        and stmt[1] == ("WORD", "transaction"))):
+                if not in_tx:
+                    pre_tx_session_sp = out_session_sp
+                    in_tx = True
+                continue
+            if stmt[0] == ("WORD", "savepoint") and m >= 2 and stmt[1][0] in ("WORD", "IDENT"):
+                if in_tx:
+                    savepoints.append((stmt[1][1], out_session_sp, cur_sp))
+                continue
+            if stmt[0] == ("WORD", "release"):
+                j = 2 if m >= 3 and stmt[1] == ("WORD", "savepoint") else 1
+                if in_tx and j < m and stmt[j][0] in ("WORD", "IDENT"):
+                    sp_name = stmt[j][1]
+                    for idx in range(len(savepoints) - 1, -1, -1):
+                        if savepoints[idx][0] == sp_name:
+                            del savepoints[idx:]
+                            break
+                continue
+            if stmt[0] == ("WORD", "rollback"):
+                j = 2 if m >= 2 and stmt[1] in (("WORD", "work"), ("WORD", "transaction")) else 1
+                if j < m and stmt[j] == ("WORD", "to"):
+                    j += 1
+                    if j < m and stmt[j] == ("WORD", "savepoint"):
+                        j += 1
+                    if in_tx and j < m and stmt[j][0] in ("WORD", "IDENT"):
+                        sp_name = stmt[j][1]
+                        for idx in range(len(savepoints) - 1, -1, -1):
+                            if savepoints[idx][0] == sp_name:
+                                _, saved_sess, saved_cur = savepoints[idx]
+                                out_session_sp = saved_sess
+                                cur_sp = saved_cur
+                                out_tx_sp = saved_cur
+                                del savepoints[idx + 1 :]
+                                break
+                    continue
+                and_chain = m >= 3 and stmt[-2:] == [("WORD", "and"), ("WORD", "chain")]
+                if in_tx:
+                    out_session_sp = pre_tx_session_sp
+                cur_sp = out_session_sp
+                out_tx_sp = out_session_sp
+                savepoints.clear()
+                in_tx = and_chain
+                if in_tx:
+                    pre_tx_session_sp = out_session_sp
+                continue
+            if stmt[0] == ("WORD", "abort"):
+                and_chain = m >= 3 and stmt[-2:] == [("WORD", "and"), ("WORD", "chain")]
+                if in_tx:
+                    out_session_sp = pre_tx_session_sp
+                cur_sp = out_session_sp
+                out_tx_sp = out_session_sp
+                savepoints.clear()
+                in_tx = and_chain
+                if in_tx:
+                    pre_tx_session_sp = out_session_sp
+                continue
+            if (stmt[0] == ("WORD", "commit")
+                    or (stmt[0] == ("WORD", "end")
+                        and (m == 1
+                             or stmt[1] in (("WORD", "transaction"), ("WORD", "work"), ("WORD", "and"))))):
+                and_chain = m >= 3 and stmt[-2:] == [("WORD", "and"), ("WORD", "chain")]
+                cur_sp = out_session_sp
+                out_tx_sp = out_session_sp
+                savepoints.clear()
+                in_tx = and_chain
+                if in_tx:
+                    pre_tx_session_sp = out_session_sp
+                continue
+        else:
+            start_i = _stmt_body_start(stmt, in_do=True)
+            if start_i < m and stmt[start_i] == ("WORD", "rollback"):
+                out_session_sp = pre_tx_session_sp
+                cur_sp = out_session_sp
+                out_tx_sp = out_session_sp
+                continue
+            if start_i < m and stmt[start_i] == ("WORD", "commit"):
+                cur_sp = out_session_sp
+                out_tx_sp = out_session_sp
+                pre_tx_session_sp = out_session_sp
+                continue
+
+        body_start = _stmt_body_start(stmt, in_do=in_do)
+        non_executing_def = _is_non_executing_def(stmt[body_start:])
+        atomic_pos = _find_begin_atomic(stmt) if non_executing_def else None
+        scan_limit = atomic_pos if atomic_pos is not None else m
+
+        i = 0
+        while i < scan_limit:
+            kind, val = stmt[i]
+            if kind == "WORD" and val == "set" and _is_stmt_start(stmt, i, in_do=in_do):
+                j = i + 1
+                is_local = False
+                if j < scan_limit and stmt[j][0] == "WORD" and stmt[j][1] in ("local", "session"):
+                    is_local = stmt[j][1] == "local"
+                    j += 1
+                if (j < scan_limit and stmt[j][0] in ("WORD", "IDENT")
+                        and stmt[j][1].lower() == "schema"):
+                    j += 1
+                    if j < scan_limit and stmt[j][0] in ("STR", "DOLLAR"):
+                        # PostgreSQL `SET [LOCAL|SESSION] SCHEMA 'x'` is `SET search_path = 'x'`
+                        # under GUC_LIST_QUOTE (exact literal schema name).
+                        new_has = stmt[j][1] == "spine"
+                        cur_sp = new_has
+                        if not is_local:
+                            out_session_sp = new_has
+                            out_tx_sp = new_has
+                        elif not in_do or in_tx:
+                            out_tx_sp = new_has
+                        break
+                elif (j < scan_limit and stmt[j][0] in ("WORD", "IDENT")
+                        and stmt[j][1].lower() == "search_path"):
+                    j += 1
+                    if j < scan_limit and (stmt[j] == ("WORD", "to") or stmt[j] == ("PUNCT", "=")):
+                        j += 1
+                        schemas: list[str] = []
+                        reset_default = False
+                        while j < scan_limit:
+                            if stmt[j] == ("WORD", "default"):
+                                reset_default = True
+                            elif stmt[j][0] in ("STR", "DOLLAR", "WORD", "IDENT"):
+                                # Per PostgreSQL GUC_LIST_QUOTE, single-quoted literals in `SET search_path`
+                                # preserve exact case and embedded commas as single schema names.
+                                schemas.append(stmt[j][1])
+                            j += 1
+                        new_has = False if reset_default else ("spine" in schemas)
+                        cur_sp = new_has
+                        if not is_local:
+                            out_session_sp = new_has
+                            out_tx_sp = new_has
+                        elif not in_do or in_tx:
+                            out_tx_sp = new_has
+                        break
+            elif kind == "WORD" and val == "reset" and _is_stmt_start(stmt, i, in_do=in_do):
+                if (i + 1 < scan_limit and stmt[i + 1][0] in ("WORD", "IDENT")
+                        and stmt[i + 1][1].lower() in ("search_path", "all")):
+                    cur_sp = False
+                    out_session_sp = False
+                    out_tx_sp = False
+                    break
+            elif kind == "WORD" and val == "discard" and _is_stmt_start(stmt, i, in_do=in_do):
+                if i + 1 < scan_limit and stmt[i + 1] == ("WORD", "all"):
+                    cur_sp = False
+                    out_session_sp = False
+                    out_tx_sp = False
+                    break
+            elif (not non_executing_def
+                    and kind in ("WORD", "IDENT") and val == "set_config"
+                    and i + 1 < scan_limit and stmt[i + 1] == ("PUNCT", "(")
+                    and not (i >= 1 and stmt[i - 1] == ("WORD", "function"))
+                    and not (i >= 2 and stmt[i - 1] == ("PUNCT", ".")
+                             and not (stmt[i - 2][0] in ("WORD", "IDENT")
+                                      and stmt[i - 2][1] == "pg_catalog"))):
+                arg1, p = _parse_string_expr(stmt, i + 2)
+                if arg1 is not None and p < scan_limit and stmt[p] == ("PUNCT", ","):
+                    arg2, ok2, p = _parse_nullable_string_expr(stmt, p + 1)
+                    if ok2 and p < scan_limit and stmt[p] == ("PUNCT", ","):
+                        arg3, p = _parse_bool_expr(stmt, p + 1)
+                        if (arg3 is not None and p < scan_limit and stmt[p] == ("PUNCT", ")")
+                                and arg1.lower() == "search_path"):
+                            new_has = False if arg2 is None else ("spine" in _parse_search_path_str(arg2))
+                            cur_sp = new_has
+                            if not arg3:
+                                out_session_sp = new_has
+                                out_tx_sp = new_has
+                            elif not in_do or in_tx:
+                                out_tx_sp = new_has
+                            i = p + 1
+                            continue
+            elif kind == "WORD" and val == "do" and _is_stmt_start(stmt, i, in_do=in_do):
+                j = i + 1
+                while j < scan_limit:
+                    if stmt[j] == ("WORD", "language"):
+                        j += 2
+                        continue
+                    if stmt[j][0] in ("DOLLAR", "STR"):
+                        found, new_sess, new_tx = _scan_sql(
+                            stmt[j][1],
+                            session_sp=out_session_sp,
+                            tx_sp=cur_sp,
+                            in_do=True,
+                            in_tx=in_tx,
+                            _depth=_depth + 1,
+                        )
+                        out_session_sp = new_sess
+                        cur_sp = new_tx
+                        out_tx_sp = new_tx
+                        if found:
+                            return True, out_session_sp, out_tx_sp
+                    j += 1
+                break
+            elif in_do and kind == "WORD" and val == "execute" and _is_stmt_start(stmt, i, in_do=True):
+                dyn_sql, nxt = _parse_string_expr(stmt, i + 1)
+                if dyn_sql is not None:
+                    prev_sess = out_session_sp
+                    found, new_sess, new_tx = _scan_sql(
+                        dyn_sql,
+                        session_sp=out_session_sp,
+                        tx_sp=cur_sp,
+                        in_do=False,
+                        in_tx=in_tx,
+                        _depth=_depth + 1,
+                    )
+                    out_session_sp = new_sess
+                    cur_sp = new_tx
+                    if in_tx:
+                        out_tx_sp = new_tx
+                    elif new_sess != prev_sess:
+                        out_tx_sp = new_sess
+                    if found:
+                        return True, out_session_sp, out_tx_sp
+                    i = nxt
+                    continue
+            elif kind == "WORD" and val == "create":
+                j = i + 1
+                if (j + 1 < scan_limit and stmt[j] == ("WORD", "or")
+                        and stmt[j + 1] == ("WORD", "replace")):
+                    j += 2
+                if j < scan_limit and stmt[j] == ("WORD", "function"):
+                    parts, j = _parse_qualified_name(stmt, j + 1)
+                    if j < scan_limit and stmt[j] == ("PUNCT", "("):
+                        if _is_spine_guard_name(parts, cur_sp):
+                            return True, out_session_sp, out_tx_sp
+            elif (kind == "WORD" and val == "alter"
+                    and i + 1 < scan_limit
+                    and stmt[i + 1] in (("WORD", "function"), ("WORD", "routine"))):
+                parts, j = _parse_qualified_name(stmt, i + 2)
+                if parts:
+                    if j < scan_limit and stmt[j] == ("PUNCT", "("):
+                        depth, j = 1, j + 1
+                        while j < scan_limit and depth:
+                            if stmt[j] == ("PUNCT", "("):
+                                depth += 1
+                            elif stmt[j] == ("PUNCT", ")"):
+                                depth -= 1
+                            j += 1
+                    if _is_spine_guard_name(parts, cur_sp):
+                        return True, out_session_sp, out_tx_sp
+                    if (j + 2 < scan_limit and stmt[j] == ("WORD", "rename")
+                            and stmt[j + 1] == ("WORD", "to")
+                            and stmt[j + 2][0] in ("WORD", "IDENT")
+                            and stmt[j + 2][1] == "eh_episode_guard"
+                            and _is_spine_schema_name(parts, cur_sp)):
+                        return True, out_session_sp, out_tx_sp
+                    if (j + 2 < scan_limit and stmt[j] == ("WORD", "set")
+                            and stmt[j + 1] == ("WORD", "schema")
+                            and stmt[j + 2][0] in ("WORD", "IDENT")
+                            and stmt[j + 2][1] == "spine"
+                            and parts[-1] == "eh_episode_guard"):
+                        return True, out_session_sp, out_tx_sp
+            i += 1
+
+        if atomic_pos is not None and not (atomic_pos + 2 < m and stmt[atomic_pos + 2] == ("WORD", "end")):
+            atomic_depth += 1
+    return False, out_session_sp, out_tx_sp
+
+
+def _defines_guard(sql: str, *, search_path_has_spine: bool = False,
+                   in_do: bool = False) -> bool:
+    """Whether `sql` defines or alters `spine.eh_episode_guard(...)` in any spelling
+    PostgreSQL accepts: keyword casing, double/Unicode identifier quoting,
+    3-part catalog qualification, whitespace/comments between tokens,
+    `SET search_path`/`SET SCHEMA`/`set_config`, `ALTER FUNCTION`, or a `DO`/`EXECUTE` block."""
+    found, _, _ = _scan_sql(
+        sql,
+        session_sp=search_path_has_spine,
+        tx_sp=search_path_has_spine,
+        in_do=in_do,
+    )
+    return found
 
 
 class TheRestatedGuard(unittest.TestCase):
@@ -1053,6 +2021,12 @@ class TheRestatedGuard(unittest.TestCase):
                          f"guard once with {head!r}")
         start = text.index(head)
         end = text.index("\nEND $$;\n", start) + len("\nEND $$;\n")
+        remainder = text[:start] + "\n" + text[end:]
+        self.assertFalse(
+            _defines_guard(remainder),
+            f"{path.name} defines or alters spine.eh_episode_guard() a second time "
+            f"outside its canonical {head!r} block",
+        )
         return text[start:end]
 
     def test_T1_the_migration_s_guard_is_0127_s_text_but_one_arm(self):
@@ -1076,7 +2050,7 @@ class TheRestatedGuard(unittest.TestCase):
         self.assertEqual(restated, old, f"{mine.name}'s guard differs from "
                          f"{theirs.name}'s beyond its one arm:\n{drift[:4000]}")
         definers = sorted(p.name for p in MIGRATIONS.glob("*.sql")
-                          if _DEFINES_GUARD.search(p.read_text(encoding="utf-8")))
+                          if _defines_guard(p.read_text(encoding="utf-8")))
         self.assertEqual(definers, sorted([theirs.name, mine.name]),
                          "another migration defines spine.eh_episode_guard(), so "
                          f"restating 0127's text would undo it: {definers}")

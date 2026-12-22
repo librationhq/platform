@@ -116,6 +116,7 @@ import json
 import pathlib
 import sys
 import unittest
+import uuid
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -133,7 +134,7 @@ from packages.spine.store.fold import (  # noqa: E402
 from packages.spine.statespec.model import CLOSED_LITERALS  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.triage.handoff import (  # noqa: E402
-    ratify_artifact, revoke_artifact)
+    claim_handoff, ratify_artifact, revoke_artifact)
 
 T = "00000000-0000-4000-8000-0000000000f5"
 
@@ -432,7 +433,8 @@ HUMAN_ACTOR_SITES = {
     # human act from SQL is invisible here until a sweep of `db/migrations`
     # for `INSERT INTO spine.event_staging` literals joins this one.
     "triage/handoff.py": (2, ("emergency_handoff.artifact_ratified",
-                              "emergency_handoff.artifact_revoked")),
+                              "emergency_handoff.artifact_revoked",
+                              "redirect.handoff_progress")),
     # E10.2 (2026-10-31): the one writer of access seals. TWO mentions:
     # `seal()` writes the seat's `{"type": "human", …}`, and `stage()`
     # checks `actor.get("type") == "human"` when exempting witnessed numeric
@@ -901,20 +903,37 @@ class HumanActActor(unittest.TestCase):
                 f"become a wall in front of the act it exists to record")
             self.assertEqual(card_free_seals(), [(literal, "human", handle)])
         with self.subTest(literal=literal, human=False):
-            self._stage(None, literal,
-                        {k: v for k, v in staged.items() if k != "_actor"})
-            self.assertEqual(
-                fold_staging(self.conn, tenant_id=T),
-                {"sealed": 0, "quarantined": 1},
-                f"{literal} folded with no human behind it")
-            self.assertEqual(
-                self._q("SELECT reason FROM spine.staging_quarantine "
-                        "WHERE tenant_id=%s ORDER BY created_at DESC "
-                        "LIMIT 1", T)[0][0],
-                f"human-act literal without its human: {literal}")
-            self.assertEqual(
-                card_free_seals(), [(literal, "human", handle)],
-                f"a second {literal} reached the chain beside the human's")
+            if literal in ("emergency_handoff.artifact_ratified",
+                           "emergency_handoff.artifact_revoked"):
+                # 0161 (#2177): staging guard refuses _actor-less artifact rows
+                # upfront before they can enter event_staging or DoS proof checks.
+                with self.assertRaises(psycopg.errors.CheckViolation) as refused:
+                    self._stage(None, literal,
+                                {k: v for k, v in staged.items() if k != "_actor"})
+                self.assertEqual(refused.exception.diag.constraint_name,
+                                 "eh_artifact_staging_guard")
+                self.assertEqual(
+                    fold_staging(self.conn, tenant_id=T),
+                    {"sealed": 0, "quarantined": 0},
+                    f"{literal} left an unexpected row pending after schema refusal")
+                self.assertEqual(
+                    card_free_seals(), [(literal, "human", handle)],
+                    f"a second {literal} reached the chain beside the human's")
+            else:
+                self._stage(None, literal,
+                            {k: v for k, v in staged.items() if k != "_actor"})
+                self.assertEqual(
+                    fold_staging(self.conn, tenant_id=T),
+                    {"sealed": 0, "quarantined": 1},
+                    f"{literal} folded with no human behind it")
+                self.assertEqual(
+                    self._q("SELECT reason FROM spine.staging_quarantine "
+                            "WHERE tenant_id=%s ORDER BY created_at DESC "
+                            "LIMIT 1", T)[0][0],
+                    f"human-act literal without its human: {literal}")
+                self.assertEqual(
+                    card_free_seals(), [(literal, "human", handle)],
+                    f"a second {literal} reached the chain beside the human's")
 
     # ── 1 · THE F5 DRIVE, INVERTED ───────────────────────────────────────
     def test_the_F5_DRIVE_QUARANTINES_instead_of_INHERITING_the_HUMANS_ACT(
@@ -981,6 +1000,52 @@ class HumanActActor(unittest.TestCase):
             "at `record_approval` and nowhere earlier")
 
     # ── 3 · THE SET, PINNED — TOOTH ONE ──────────────────────────────────
+    def _handoff_progress_legs(self):
+        """Drive 0127's SQL-staged `redirect.handoff_progress` through its
+        real producer (`emergency_handoffs` discovery + `claim_handoff`, #3408).
+        Because 0127's `ENABLE ALWAYS` `eh_staging_guard` refuses raw uncaptured
+        inserts into `spine.event_staging`, the live PG18 leg verifies both the
+        explicit machine transition (`discovered`) and the named human claim
+        (`owner_claimed`) fold faithfully, while an in-memory fold witness
+        proves omitted/blank/ZWSP human actors quarantine cleanly."""
+        card = self._card()
+        episode_id = str(
+            self._q(
+                "INSERT INTO spine.emergency_handoffs (tenant_id, card_id) "
+                "VALUES (%s, %s) RETURNING episode_id",
+                T, card,
+            )[0][0]
+        )
+        with self.subTest(literal="redirect.handoff_progress", actor="machine"):
+            self.assertEqual(
+                fold_staging(self.conn, tenant_id=T),
+                {"sealed": 1, "quarantined": 0},
+            )
+            self.assertEqual(
+                self._sealed(card),
+                [("redirect.handoff_progress", "system_job",
+                  "emergency_handoff_worker")],
+            )
+        with self.subTest(literal="redirect.handoff_progress", human=True):
+            claim_handoff(
+                self.conn,
+                tenant_id=T,
+                operator=self.operator,
+                episode_id=episode_id,
+                body={
+                    "request_id": str(uuid.uuid4()),
+                    "reason": "Fictional human-act witness owner claim.",
+                },
+            )
+            self.assertEqual(
+                fold_staging(self.conn, tenant_id=T),
+                {"sealed": 1, "quarantined": 0},
+            )
+            self.assertEqual(
+                self._sealed(card)[-1],
+                ("redirect.handoff_progress", "human", self.operator.handle),
+            )
+
     def test_EVERY_member_REFUSES_without_its_human_and_SEALS_with_one(self):
         """**TOOTH ONE.** Each member of the set, driven both ways on its
         own card: refused without its human, sealed with one.
@@ -1002,6 +1067,9 @@ class HumanActActor(unittest.TestCase):
         for literal in sorted(HUMAN_ACT_LITERALS):
             if literal in _CARD_FREE_HUMAN_ACTS:
                 self._card_free_legs(literal)
+                continue
+            if literal == "redirect.handoff_progress":
+                self._handoff_progress_legs()
                 continue
             payload = _HUMAN_ACT_PAYLOADS[literal]
             with self.subTest(literal=literal, human=False):

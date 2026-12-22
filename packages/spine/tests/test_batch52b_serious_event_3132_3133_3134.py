@@ -212,6 +212,23 @@ class Issue3134ConsentReachabilityAndZoneWalkTest(unittest.TestCase):
             closed = False
             info = SimpleNamespace(transaction_status=_tx_idle())
 
+            def cursor(self):
+                class _Cur:
+                    def __enter__(self_c):
+                        return self_c
+
+                    def __exit__(self_c, *a):
+                        return False
+
+                    def execute(self_c, sql, params=None):
+                        if " ".join(str(sql).split()) != "SELECT spine.current_tenant()":
+                            raise AssertionError(f"unexpected SQL before member_ref validation: {sql}")
+
+                    def fetchone(self_c):
+                        return (T_A,)
+
+                return _Cur()
+
             def transaction(self):
                 nonlocal tx_opened
                 tx_opened = True
@@ -240,6 +257,7 @@ class Issue3134ConsentReachabilityAndZoneWalkTest(unittest.TestCase):
                     )
             with self.subTest(entry="_read_consent_posture_on_cursor", member_ref=repr(bad_ref)):
                 cur = mock.MagicMock()
+                cur.fetchone.return_value = (T_A,)
                 cur.fetchall.return_value = [("m-revoked", False)]
                 with self.assertRaises(se.SeriousEventError):
                     se._read_consent_posture_on_cursor(
@@ -280,21 +298,19 @@ class Issue3134ConsentReachabilityAndZoneWalkTest(unittest.TestCase):
             ],
             mode_row=_episode_row(mode),
         )
+        # #3227 / P1-1 D1a: out-of-audience `member_ref` fails closed with
+        # `SeriousEventRefused` BEFORE checking revocation or contacts, blocking
+        # both 100%-revoked bypass and revocation-state oracle.
         with mock.patch.dict(sys.modules, {"packages.spine.notify.dispatch": fake_dispatch}), \
              mock.patch("packages.spine.notify.serious_event.assert_session_tenant"):
-            plan = se.evaluate_notice_dispatch_posture(
-                conn,
-                tenant_id=T_A,
-                notice_id=nid,
-                now=QUIET_NOW,
-                member_ref="m-outsider@example.edu",
-            )
-        self.assertTrue(plan.consent_suppressed)
-        self.assertFalse(plan.stop_override_granted)
-        self.assertFalse(plan.mode_applied)
-        self.assertIsNone(plan.serious_event_mode_id)
-        self.assertTrue(all(ch.refused for ch in plan.channels))
-        self.assertTrue(all("declaration_revoked" in (ch.reason or "") for ch in plan.channels))
+            with self.assertRaises(se.SeriousEventRefused):
+                se.evaluate_notice_dispatch_posture(
+                    conn,
+                    tenant_id=T_A,
+                    notice_id=nid,
+                    now=QUIET_NOW,
+                    member_ref="m-outsider@example.edu",
+                )
 
     def test_3134_defect1_zero_strip_in_member_ref_and_consent_helpers(self):
         src = SERIOUS_EVENT_MOD.read_text(encoding="utf-8")
@@ -460,7 +476,9 @@ class Issue3134ConsentReachabilityAndZoneWalkTest(unittest.TestCase):
         self.assertTrue(all("no_endpoint" in (ch.reason or "") for ch in plan.channels))
 
         # Empty string endpoint on another member must NEVER mask a stopped member's SMS STOP.
+        ref2 = "00000000-0000-4000-8000-00000000b294"
         cur = mock.MagicMock()
+        cur.fetchone.return_value = (T_A,)
         cur.fetchall.side_effect = [
             [("m-stopped@example.edu", True), ("m-empty@example.edu", True)],
             [
@@ -473,7 +491,7 @@ class Issue3134ConsentReachabilityAndZoneWalkTest(unittest.TestCase):
         suppressed = se._read_suppressed_channels_on_cursor(
             cur,
             tenant_id=T_A,
-            traces=[{"reason_refs": [ref]}],
+            traces=[{"reason_refs": [ref]}, {"reason_refs": [ref2]}],
             channels=("sms", "email"),
         )
         self.assertEqual(suppressed, frozenset({"sms"}))
@@ -897,7 +915,23 @@ class Issue3132CausalRenewalCanonicalUuidsLiveModesAndPreTxBoundTest(unittest.Te
                 raise AssertionError("DB transaction must not open for invalid ordinary_max_per_beat")
 
             def cursor(self):
-                raise AssertionError("cursor must not open for invalid ordinary_max_per_beat")
+                class _Cur:
+                    def __enter__(self_c):
+                        return self_c
+
+                    def __exit__(self_c, *a):
+                        return False
+
+                    def execute(self_c, sql, params=None):
+                        if " ".join(str(sql).split()) != "SELECT spine.current_tenant()":
+                            raise AssertionError(
+                                f"unexpected SQL before ordinary_max_per_beat validation: {sql}"
+                            )
+
+                    def fetchone(self_c):
+                        return (T_A,)
+
+                return _Cur()
 
         for bad_max in (-1, True, False, "2", 1.5, None):
             with self.subTest(ordinary_max_per_beat=repr(bad_max)):

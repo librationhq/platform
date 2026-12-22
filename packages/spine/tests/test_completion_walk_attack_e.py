@@ -10,11 +10,12 @@ import unittest
 from unittest import mock
 
 from packages.spine import appeal, worker
+from packages.spine.api import app as api
 from packages.spine.api import console_api
 from packages.spine.api import session
 from packages.spine.tests.walk_attack_case import (
     walk_under, during, Breaks, _swap_words, _ack_page, _open_dispatch,
-    _lane_names_another_assignee, _beat, _resolve_operator,
+    _lane_names_another_assignee, _beat,
     _a_seat_of_another_campus_taken, _ack_not_written,
     _beat_hiding_a_dead_connection)
 
@@ -37,16 +38,13 @@ class EveryStepAnotherBreakThirdRun(Breaks, unittest.TestCase):
                 "contest gave",
     }
     SPREAD = {
-        # R2's break: a seat of another campus approved card A's notice
-        # before its approver, and what follows on card A cannot run as
-        # walked
-        "1.5 / 5.1": "R2's break: card A's notice was already approved",
-        "5.3": "R2's break, through 1.5: no first text to correct",
-        "3": "R2's break, through 1.5 and 1.6: her page never says the fix "
-             "held",
+        # (#636: R2's cross-campus seat has no approval role in T1, so R2 is
+        # refused 403 instead of 401 — breaking R2 without approving card A's
+        # notice; 1.5 / 5.1 and 5.3 therefore walk cleanly.)
         # 1.4's break: the step fails before the assignee acknowledges
         "1.6": "1.4's break: card A's work was never acknowledged, so the "
                "fix cannot be attested",
+        "3": "1.4's break, through 1.6: her page never says the fix held",
         # 8's break: the worker's connection is left cut and never
         # reconnected, so every later beat fails
         "8b": "8's break: card D was never carried on, so it has no notice",
@@ -73,8 +71,8 @@ class EveryStepAnotherBreakThirdRun(Breaks, unittest.TestCase):
                       "you should have been covered, and a correction "
                       "follows")],
         }) + [
-            mock.patch.object(session, "_resolve_operator", during(
-                "R2", _a_seat_of_another_campus_taken, _resolve_operator)),
+            mock.patch.dict(api.app.dependency_overrides, {
+                session.require_operator: _a_seat_of_another_campus_taken}),
             mock.patch.object(console_api, "open_dispatch", during(
                 "1.4", _lane_names_another_assignee, _open_dispatch)),
             mock.patch.object(console_api, "acknowledge_page", during(

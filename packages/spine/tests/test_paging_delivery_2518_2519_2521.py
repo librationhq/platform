@@ -100,8 +100,14 @@ class _ScriptedCursor:
 
     def execute(self, sql, params=None):
         self.calls.append((sql, params))
+        self._last_sql = sql
 
     def fetchone(self):
+        if getattr(self, "_last_sql", "") in (
+            "SHOW transaction_isolation",
+            "SHOW default_transaction_isolation",
+        ):
+            return ("read committed",)
         return self._ones.pop(0)
 
     def fetchall(self):
@@ -253,6 +259,7 @@ class Issue2518WindowRegimeTest(unittest.TestCase):
                 (hn_page, FIXED_NOW),       # _high_need_arm _page INSERT
                 (1,),                       # _no_seat_arm FOR SHARE check
                 (req_page, FIXED_NOW),      # _no_seat_arm _page INSERT
+                None,                       # _observer_silent_arm
             ],
             alls=[
                 [(stale_pid, "escalation_task", stale_subject,
@@ -312,19 +319,19 @@ class Issue2518WindowRegimeTest(unittest.TestCase):
                 self.assertIn("SET stale_sealed_at = now()", sqls)
                 self.assertIn("FROM spine.restore_reach_tasks", sqls)
                 self.assertIn("FROM spine.record_requests", sqls)
-                self.assertEqual(conn.transactions, 3)
+                self.assertEqual(conn.transactions, 4)
                 # ZERO after-hours arms ran.
                 self.assertNotIn("FROM spine.escalation_tasks", sqls)
                 self.assertNotIn("FROM spine.appeal_clocks", sqls)
                 self.assertNotIn("FROM spine.staging_quarantine", sqls)
 
-    def test_naive_now_runs_any_hour_arms_before_window_at_raises(self):
+    def test_naive_now_fails_closed_before_any_arm_runs(self):
+        # Strengthened by #3470: naive `now` is rejected strictly after
+        # tenancy and BEFORE Arms 1-3 execute or commit.
         conn = self._conn_for_pre_window_arms()
 
         def strict_window(moment):
-            if moment.tzinfo is None:
-                raise ValueError("window_at needs an aware datetime")
-            return "business_hours"
+            raise AssertionError("window_at must not be called on naive now")
 
         with mock.patch.object(paging, "assert_session_tenant"), \
                 mock.patch.object(paging, "anyone_can_read",
@@ -334,10 +341,11 @@ class Issue2518WindowRegimeTest(unittest.TestCase):
                     conn, tenant_id=TENANT, window_at=strict_window,
                     now=NAIVE_NOW)
         sqls = "\n".join(sql for sql, _ in conn.cur.calls)
-        self.assertIn("SET stale_sealed_at = now()", sqls)
-        self.assertIn("FROM spine.restore_reach_tasks", sqls)
-        self.assertIn("FROM spine.record_requests", sqls)
-        self.assertEqual(conn.transactions, 3)
+        self.assertNotIn("SET stale_sealed_at = now()", sqls)
+        self.assertNotIn("FROM spine.restore_reach_tasks", sqls)
+        self.assertNotIn("FROM spine.record_requests", sqls)
+        self.assertNotIn("FROM spine.tenants", sqls)
+        self.assertEqual(conn.transactions, 0)
         self.assertNotIn("FROM spine.escalation_tasks", sqls)
         self.assertNotIn("FROM spine.appeal_clocks", sqls)
         self.assertNotIn("FROM spine.staging_quarantine", sqls)
@@ -350,6 +358,7 @@ class Issue2518WindowRegimeTest(unittest.TestCase):
             ones=[
                 ({"minutes": 15},),  # _ack_minutes
                 (ONCALL, "seam"),    # oncall_contacts
+                None,                # _observer_silent_arm
             ],
             alls=[
                 [],  # stale
@@ -376,6 +385,7 @@ class Issue2518WindowRegimeTest(unittest.TestCase):
             ones=[
                 ({"minutes": 15},),  # _ack_minutes
                 (ONCALL, "seam"),    # oncall_contacts
+                None,                # _observer_silent_arm
             ],
             alls=[
                 [],  # stale
@@ -430,23 +440,33 @@ class Issue2519WireAndProviderRefTest(unittest.TestCase):
     )
 
     def test_beat_rejects_invalid_wire_name_before_any_db_or_wire_action(self):
+        # Issue #3293: `beat()` validates tenancy via `assert_session_tenant`
+        # before `_wire_name(wire)`, then rejects invalid `wire.wire` before
+        # any enclosure/roster read, escalation, transaction, or wire open.
         for bad in self.BAD_WIRES:
             with self.subTest(wire=repr(bad)):
-                conn = _NoTouchConn()
+                conn = _ScriptedConn(ones=[(TENANT,)])
                 wire = _BadWire(bad)
                 with self.assertRaises(ValueError):
                     page_delivery.beat(conn, tenant_id=TENANT, wire=wire)
-                self.assertEqual(conn.cursor_calls, 0)
-                self.assertEqual(conn.transaction_calls, 0)
+                self.assertEqual(
+                    [sql for sql, _ in conn.cur.calls],
+                    ["SELECT spine.current_tenant()"],
+                )
+                self.assertEqual(conn.transactions, 0)
                 self.assertEqual(wire.opened, 0)
                 self.assertEqual(wire.sent, 0)
 
         with self.subTest(wire="missing_attr"):
-            conn = _NoTouchConn()
+            conn = _ScriptedConn(ones=[(TENANT,)])
             wire = _BadWire(None, omit_attr=True)
             with self.assertRaises(ValueError):
                 page_delivery.beat(conn, tenant_id=TENANT, wire=wire)
-            self.assertEqual(conn.cursor_calls, 0)
+            self.assertEqual(
+                [sql for sql, _ in conn.cur.calls],
+                ["SELECT spine.current_tenant()"],
+            )
+            self.assertEqual(conn.transactions, 0)
             self.assertEqual(wire.opened, 0)
 
     def test_deliver_due_rejects_invalid_or_none_wire_before_db_or_open(self):

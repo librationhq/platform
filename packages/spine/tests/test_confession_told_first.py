@@ -35,8 +35,10 @@ The ways this can go wrong, listed ahead of the build:
   F13 such a person is tasked under a word that is not true of them: a
       withdrawal with no resend seal called `outcome_unknown`, or anyone
       called `unreached_timeout` with no clock that ran out;
-  F14 the cure moves anything else: an ordinary notice, a live confession, a
-      second task or seal, a person a human has already walked;
+  F14 the cure moves anything else: a live notice (ordinary or confession), a
+      second task or seal, a person a human has already walked (updated by
+      #872: an ended ordinary notice's lost row now closes under
+      `outcome_unknown` too, matching confessions);
   F15 a walk or a reach on ANOTHER notice counts as told first on this one.
   (Added 2026-11-09, round 6, from doors 7332 and 7333, ahead of W18-W21:)
   F16 a confession still `dispatching` inside its own clock reads as ended:
@@ -211,6 +213,7 @@ class ConfessionToldFirst(unittest.TestCase):
             cur.execute("SELECT release_id FROM spine.ontology_types "
                         "WHERE kind='edge' LIMIT 1")
             ontology = cur.fetchone()[0]
+            cls._ontology = ontology
             cur.execute(
                 "INSERT INTO spine.releases (release_id, kind, ratified_by, "
                 "ratified_at, note) VALUES (%s,'graph','founder (fixture)',"
@@ -233,6 +236,21 @@ class ConfessionToldFirst(unittest.TestCase):
         cls.client = TestClient(app)
 
     _n = 0
+    _node_n = 0
+
+    def setUp(self):
+        self._tenant = T
+        type(self)._node_n += 1
+        self._node = f"{NODE}-t{self._node_n:03d}"
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                        (self._tenant,))
+            cur.execute(
+                "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                "ontology_release, node_id, node_type, label, epistemic_class,"
+                " provenance) VALUES (%s,%s,%s,%s,'space','Told First Hall',"
+                "'asserted_fact','{\"source_document\":\"plan.pdf\"}')",
+                (self._tenant, RELEASE, self._ontology, self._node))
 
     # ── the real path, end to end ───────────────────────────────────────
     def _people(self, *tags):
@@ -245,7 +263,7 @@ class ConfessionToldFirst(unittest.TestCase):
                 "INSERT INTO spine.memberships (tenant_id, member_ref, "
                 "entity_ref, relation, valid_from, source, as_of, mirrored_at)"
                 " VALUES (%s,%s,%s,'residence',%s,'sis.housing',%s,%s)",
-                (T, ref, NODE, NOW - timedelta(days=30),
+                (self._tenant, ref, self._node, NOW - timedelta(days=30),
                  NOW - timedelta(hours=1), NOW))
             for channel, endpoint in (("sms", sms), ("email", email)):
                 if endpoint:
@@ -254,7 +272,7 @@ class ConfessionToldFirst(unittest.TestCase):
                         "member_ref, channel, endpoint, source, as_of, "
                         "mirrored_at, opted_out) VALUES (%s,%s,%s,%s,"
                         "'sis.contacts',%s,%s,false)",
-                        (T, ref, channel, endpoint,
+                        (self._tenant, ref, channel, endpoint,
                          NOW - timedelta(hours=1), NOW))
 
     def _stop(self, endpoint):
@@ -263,7 +281,7 @@ class ConfessionToldFirst(unittest.TestCase):
                 "INSERT INTO spine.channel_suppressions (tenant_id, channel, "
                 "endpoint, suppressed, source, as_of) VALUES "
                 "(%s,'sms',%s,true,'sms_stop',%s)",
-                (T, endpoint, NOW - timedelta(hours=2)))
+                (self._tenant, endpoint, NOW - timedelta(hours=2)))
 
     def _signed_notice(self, card=None):
         """A real card walked to an APPROVED notice over the hall: the
@@ -273,12 +291,13 @@ class ConfessionToldFirst(unittest.TestCase):
             with self.conn.cursor() as cur:
                 cur.execute("INSERT INTO spine.cards (tenant_id, base) "
                             "VALUES (%s,'triaged') RETURNING card_id::text",
-                            (T,))
+                            (self._tenant,))
                 card = cur.fetchone()[0]
-        d = assess_and_draft(self.conn, tenant_id=T, card_id=card,
-                             entities=[NODE], owner_ref="ops-lead", now=NOW)
-        record_approval(self.conn, tenant_id=T, notice_id=d["notice_id"],
-                        approver_ref=NAMED,
+        d = assess_and_draft(self.conn, tenant_id=self._tenant, card_id=card,
+                             entities=[self._node], owner_ref="ops-lead",
+                             now=NOW)
+        record_approval(self.conn, tenant_id=self._tenant,
+                        notice_id=d["notice_id"], approver_ref=NAMED,
                         reason="the outage affects Told First Hall")
         return card, str(d["notice_id"])
 
@@ -286,7 +305,7 @@ class ConfessionToldFirst(unittest.TestCase):
         with self.conn.cursor() as cur:
             cur.execute("SELECT outbox_id::text FROM spine.outbox WHERE "
                         "tenant_id=%s AND payload_ref->>'notice_id'=%s",
-                        (T, notice))
+                        (self._tenant, notice))
             rows = cur.fetchall()
         self.assertEqual(len(rows), 1)
         return rows[0][0]
@@ -295,50 +314,55 @@ class ConfessionToldFirst(unittest.TestCase):
         """§5.7's authorization for the ORDINARY notice, then the worker."""
         with self.conn.cursor() as cur:
             cur.execute("SELECT approval_id::text FROM spine.notices WHERE "
-                        "tenant_id=%s AND notice_id=%s", (T, notice))
+                        "tenant_id=%s AND notice_id=%s",
+                        (self._tenant, notice))
             approval = cur.fetchone()[0]
-        issue_token(self.conn, tenant_id=T, approval_id=approval, kind="case")
+        issue_token(self.conn, tenant_id=self._tenant, approval_id=approval,
+                    kind="case")
         with self.conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
                 "payload_ref) VALUES (%s,'notice.dispatch',%s)",
-                (T, json.dumps({"notice_id": notice})))
-        return run_send(self.conn, tenant_id=T, outbox_id=self._armed(notice),
+                (self._tenant, json.dumps({"notice_id": notice})))
+        return run_send(self.conn, tenant_id=self._tenant,
+                        outbox_id=self._armed(notice),
                         claimant="hr2-ordinary", adapter=wire,
                         email_adapter=mail)
 
     def _corrected(self, card, notice, harmed, reason):
         """Piece B's act, folded: a named human's `correction.issued`."""
-        fold_staging(self.conn, tenant_id=T)
+        fold_staging(self.conn, tenant_id=self._tenant)
         with self.conn.cursor() as cur:
             cur.execute("SELECT event_id::text FROM spine.events WHERE "
                         "tenant_id=%s AND card_id=%s AND "
                         "literal='notice.approved' ORDER BY seq LIMIT 1",
-                        (T, card))
+                        (self._tenant, card))
             corrected = cur.fetchone()[0]
-        issue_correction(self.conn, tenant_id=T, card_id=card,
+        issue_correction(self.conn, tenant_id=self._tenant, card_id=card,
                          corrects_event_id=corrected, reason=reason,
                          actor_ref=NAMED, harmed_recipients=harmed,
                          corrects_notice_id=notice)
-        fold_staging(self.conn, tenant_id=T)
+        fold_staging(self.conn, tenant_id=self._tenant)
         with self.conn.cursor() as cur:
             cur.execute("SELECT event_id::text FROM spine.events WHERE "
                         "tenant_id=%s AND card_id=%s AND "
                         "literal='correction.issued' ORDER BY seq DESC "
-                        "LIMIT 1", (T, card))
+                        "LIMIT 1", (self._tenant, card))
             return cur.fetchone()[0]
 
     def _witnessed_selector(self):
         with self.conn.cursor() as cur:
             cur.execute(
                 "SELECT operator_id::text FROM spine.operators "
-                "WHERE tenant_id = %s AND handle = %s", (T, NAMED))
+                "WHERE tenant_id = %s AND handle = %s",
+                (self._tenant, NAMED))
             return {"operator_id": cur.fetchone()[0], "handle": NAMED}
 
     def _confess(self, card, event):
         return str(authorize_confession_send(
-            self.conn, tenant_id=T, card_id=card, correction_event_id=event,
-            expiry=EXPIRY, authorizer=self._witnessed_selector()))
+            self.conn, tenant_id=self._tenant, card_id=card,
+            correction_event_id=event, expiry=EXPIRY,
+            authorizer=self._witnessed_selector()))
 
     def _fly(self, cnotice, wire, mail=None, carrier=True):
         """The confession's send, and — since #512 (founder ruling 161: only
@@ -348,7 +372,7 @@ class ConfessionToldFirst(unittest.TestCase):
         module's subject is the told-first hold over people the record shows
         reached, and SMS-1 has no SMS carrier door (#512's next slice).
         `carrier=False` leaves the provider's accept alone, `dispatched`."""
-        out = run_send(self.conn, tenant_id=T,
+        out = run_send(self.conn, tenant_id=self._tenant,
                        outbox_id=self._armed(cnotice), claimant="hr2-wire",
                        adapter=wire, email_adapter=mail)
         if carrier:
@@ -369,26 +393,28 @@ class ConfessionToldFirst(unittest.TestCase):
                         "AND (%s::uuid IS NULL OR d.notice_id = %s::uuid) "
                         "AND d.channel = 'sms' AND d.state = 'dispatched' "
                         "AND d.receipt_ref IS NOT NULL",
-                        (T, cnotice, cnotice))
+                        (self._tenant, cnotice, cnotice))
             receipts = [r for (r,) in cur.fetchall()]
         for receipt in receipts:
-            record_dlr(self.conn, tenant_id=T, provider_ref=receipt,
+            record_dlr(self.conn, tenant_id=self._tenant, provider_ref=receipt,
                        status="delivered", channel="sms")
 
     def _open_tasks(self, notice):
         with self.conn.cursor() as cur:
             cur.execute("SELECT task_id::text FROM spine.restore_reach_tasks "
                         "WHERE tenant_id=%s AND notice_id=%s AND "
-                        "resolved_at IS NULL ORDER BY task_id", (T, notice))
+                        "resolved_at IS NULL ORDER BY task_id",
+                        (self._tenant, notice))
             return [t for (t,) in cur.fetchall()]
 
     def _resolve(self, task):
         resolve_restore_reach_task(
-            self.conn, tenant_id=T, task_id=task, resolver_ref=NAMED,
+            self.conn, tenant_id=self._tenant, task_id=task,
+            resolver_ref=NAMED,
             reason="walked to the resident and read them the correction")
 
     def _told(self, notice):
-        state = confession_told_first(self.conn, tenant_id=T,
+        state = confession_told_first(self.conn, tenant_id=self._tenant,
                                       notice_id=notice)
         self.assertEqual(state["told_first"], not state["holding"], state)
         return state
@@ -856,7 +882,8 @@ class ConfessionToldFirst(unittest.TestCase):
     def _tuple(self, card):
         with self.conn.cursor() as cur:
             cur.execute("SELECT base, resolve, protect FROM spine.cards "
-                        "WHERE tenant_id=%s AND card_id=%s", (T, card))
+                        "WHERE tenant_id=%s AND card_id=%s",
+                        (self._tenant, card))
             return cur.fetchone()
 
     def _record_fixture(self):
@@ -872,13 +899,13 @@ class ConfessionToldFirst(unittest.TestCase):
         card, notice, cnotice, marker = self._reopened_confession(
             {harmed: (None, None)})
         self._fly(cnotice, Wire())
-        resolve_notice(self.conn, tenant_id=T, notice_id=cnotice,
+        resolve_notice(self.conn, tenant_id=self._tenant, notice_id=cnotice,
                        actor_ref=NAMED, reason="the confession's window ended")
-        fold_staging(self.conn, tenant_id=T)
+        fold_staging(self.conn, tenant_id=self._tenant)
         with self.conn.cursor() as cur:
             cur.execute("SELECT actor_type, actor_ref FROM spine.events "
                         "WHERE tenant_id=%s AND card_id=%s AND "
-                        "literal='card.reopened'", (T, card))
+                        "literal='card.reopened'", (self._tenant, card))
             self.assertEqual(cur.fetchall(), [("human", NAMED)])
         return card, notice, cnotice, marker
 
@@ -899,13 +926,14 @@ class ConfessionToldFirst(unittest.TestCase):
             # the real writers below complete it
             cur.execute("INSERT INTO spine.cards (tenant_id, base, resolve, "
                         "protect) VALUES (%s,'active','owner_assigned',"
-                        "'impact_assessing') RETURNING card_id::text", (T,))
+                        "'impact_assessing') RETURNING card_id::text",
+                        (self._tenant,))
             card = cur.fetchone()[0]
         card, notice = self._signed_notice(card=card)
         # the protect track, driven: the guidance flies and a named human
         # ends it, so `lifecycle.py::complete_protect` completes the track
         self._fly_ordinary(notice, ordinary or Wire(), Mail())
-        resolve_notice(self.conn, tenant_id=T, notice_id=notice,
+        resolve_notice(self.conn, tenant_id=self._tenant, notice_id=notice,
                        actor_ref=NAMED, reason="the outage is over")
         self.assertEqual(self._tuple(card)[2], "protect_complete",
                          self._tuple(card))
@@ -920,7 +948,7 @@ class ConfessionToldFirst(unittest.TestCase):
             # is not walked for this card.
             cur.execute("UPDATE spine.cards SET base='resolved', "
                         "resolve='verified_resolved' WHERE tenant_id=%s AND "
-                        "card_id=%s", (T, card))
+                        "card_id=%s", (self._tenant, card))
         self.client.cookies.clear()
         self.addCleanup(self.client.cookies.clear)
         r = self.client.post("/api/console/session/login", json=self.SEAT)
@@ -942,8 +970,9 @@ class ConfessionToldFirst(unittest.TestCase):
         if strand:
             return card, notice, self._stranded(card, event, expiry), marker
         cnotice = str(authorize_confession_send(
-            self.conn, tenant_id=T, card_id=card, correction_event_id=event,
-            expiry=expiry, authorizer=self._witnessed_selector()))
+            self.conn, tenant_id=self._tenant, card_id=card,
+            correction_event_id=event, expiry=expiry,
+            authorizer=self._witnessed_selector()))
         return card, notice, cnotice, marker
 
     def _stranded(self, card, event, expiry):
@@ -965,7 +994,7 @@ class ConfessionToldFirst(unittest.TestCase):
         try:
             with self.assertRaises(psycopg.errors.RaiseException):
                 authorize_confession_send(
-                    self.conn, tenant_id=T, card_id=card,
+                    self.conn, tenant_id=self._tenant, card_id=card,
                     correction_event_id=event, expiry=expiry,
                     authorizer=self._witnessed_selector())
         finally:
@@ -975,7 +1004,7 @@ class ConfessionToldFirst(unittest.TestCase):
         with self.conn.cursor() as cur:
             cur.execute("SELECT notice_id::text FROM spine.notices WHERE "
                         "tenant_id=%s AND card_id=%s AND "
-                        "correction_event_id=%s", (T, card, event))
+                        "correction_event_id=%s", (self._tenant, card, event))
             (orphan,) = [n for (n,) in cur.fetchall()]
         return orphan
 
@@ -1018,13 +1047,62 @@ class ConfessionToldFirst(unittest.TestCase):
         self.assertTrue(mine, "the confession's holds were not served")
         self.assertEqual(mine, state["holding"])
 
+    def _use_isolated_tenant(self):
+        """Give the full-chain export witness a fresh synthetic tenant so
+        `export_card`'s bulk-export subject count measures only this test's
+        sealed chain rather than every sibling test's history on `T`."""
+        fresh_t = str(uuid.uuid4())
+        fresh_slug = f"told-first-export-{fresh_t[:8]}"
+        self.client.cookies.clear()
+        env = mock.patch.dict(os.environ, {"SPINE_TENANT_ID": fresh_t})
+        env.start()
+
+        def _restore():
+            self.client.cookies.clear()
+            env.stop()
+            self._tenant = T
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                            (T,))
+
+        self.addCleanup(_restore)
+        self._tenant = fresh_t
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                        (fresh_t,))
+            cur.execute(
+                "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
+                "synthetic) VALUES (%s,%s,'Told First Export Campus "
+                "(synthetic)',true)", (fresh_t, fresh_slug))
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, display_name,"
+                " password_hash, active) VALUES (%s,%s,'Dean Rivera',"
+                "crypt(%s, gen_salt('bf')),true)",
+                (fresh_t, NAMED, self.SEAT["password"]))
+            cur.execute(
+                "INSERT INTO spine.operator_roles (tenant_id, handle, role, "
+                "zone, granted_by) VALUES (%s,%s,'approver',NULL,"
+                "'test:told-first-export')", (fresh_t, NAMED))
+            cur.execute(
+                "INSERT INTO spine.graph_releases (tenant_id, release_id, "
+                "ontology_release, compiled_from) VALUES (%s,%s,%s,%s)",
+                (fresh_t, RELEASE, self._ontology,
+                 '{"source":"synthetic fixture","ingestion_run":"hr2"}'))
+            cur.execute(
+                "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                "ontology_release, node_id, node_type, label, epistemic_class,"
+                " provenance) VALUES (%s,%s,%s,%s,'space','Told First Hall',"
+                "'asserted_fact','{\"source_document\":\"plan.pdf\"}')",
+                (fresh_t, RELEASE, self._ontology, self._node))
+
     def test_w7_c_the_EXPORT_carries_the_correction_and_the_confession(self):
+        self._use_isolated_tenant()
         card, _notice, cnotice, marker = self._record_fixture()
         self.assertFalse(self._told(cnotice)["told_first"])
         tsa = tempfile.mkdtemp(prefix="hr2-told-first-tsa-")
         self.addCleanup(shutil.rmtree, tsa, True)
         _generate_local_tsa(tsa)
-        checkpoint_card(self.conn, tenant_id=T, card_id=card,
+        checkpoint_card(self.conn, tenant_id=self._tenant, card_id=card,
                         sign=local_tsa_signer(tsa))
         r = self.client.get(f"/api/console/cards/{card}/export")
         self.assertEqual(r.status_code, 200)
@@ -1035,7 +1113,8 @@ class ConfessionToldFirst(unittest.TestCase):
         with self.conn.cursor() as cur:
             cur.execute("SELECT event_id::text FROM spine.events WHERE "
                         "tenant_id=%s AND card_id=%s AND "
-                        "payload->>'notice_id'=%s", (T, card, cnotice))
+                        "payload->>'notice_id'=%s",
+                        (self._tenant, card, cnotice))
             sealed = {e for (e,) in cur.fetchall()}
         self.assertTrue(sealed, "the confession sealed nothing")
         self.assertLessEqual(sealed, {e["event_id"] for e in mine},
@@ -1499,13 +1578,25 @@ class ConfessionToldFirst(unittest.TestCase):
                           "holding": {"last_inch_open": 1}})
 
     # ── W15 · the controls: equal at the unit's base and at its head ────
-    def test_w15_an_ORDINARY_notices_lost_row_at_its_end_opens_nothing(self):
-        """F14: the confinement. The same road, on guidance, not a confession."""
+    def test_w15_an_ORDINARY_notices_lost_row_at_its_end_opens_outcome_unknown(
+            self):
+        """Updated by #872 (formerly pinned HR-2's confinement to confessions
+        as `test_w15_an_ORDINARY_notices_lost_row_at_its_end_opens_nothing`):
+        while the ordinary notice is live, the lost row opens nothing (the
+        reconcile still owns it); once the notice ends, nothing will resend it
+        and the person gets a last-inch task under ruling 131's
+        `outcome_unknown`."""
         (p,) = self._people("ordinary-lost")
         phone = _phone(1)
         self._member(p, sms=phone)
         _card, notice = self._signed_notice()
         self._fly_ordinary(notice, Wire(lose={phone}))
+        live_mine = [u for u in derive_unreached(
+            self.conn, tenant_id=T, notice_id=notice)
+            if u["member_ref"] == p]
+        self.assertEqual(
+            live_mine, [],
+            "a live ordinary notice's unresent ambiguous row opened early")
         resolve_notice(self.conn, tenant_id=T, notice_id=notice,
                        actor_ref=NAMED, reason="the outage is over")
         reconcile_ambiguous(self.conn, tenant_id=T, adapter=Wire(lose={phone}),
@@ -1518,7 +1609,10 @@ class ConfessionToldFirst(unittest.TestCase):
         mine = [u for u in open_restore_reach_tasks(
             self.conn, tenant_id=T, notice_id=notice)
             if u["member_ref"] == p]
-        self.assertEqual(mine, [], "an ordinary notice's person was tasked")
+        self.assertEqual(
+            [(u["reason"], u["high_need"], u["opened"]) for u in mine],
+            [("outcome_unknown", False, True)],
+            "an ended ordinary notice's lost row did not open outcome_unknown")
 
     def test_w15_a_LIVE_confessions_ambiguous_row_opens_nothing(self):
         """F14: inside its window, on a confession not ended, the reconcile

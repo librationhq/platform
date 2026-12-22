@@ -146,6 +146,9 @@ class _FakeCursor:
         self._rows = []
         self.rowcount = 0
 
+        if ql.startswith("set transaction"):
+            return
+
         if "current_setting('app.tenant_id', true)" in ql:
             self._rows = [(self.store.guc_tenant or "",)]
             return
@@ -431,10 +434,19 @@ class _FakeCursor:
         return rows
 
 
+class _FakeConnInfo:
+    def __init__(self):
+        from psycopg.pq import TransactionStatus
+        self.transaction_status = TransactionStatus.IDLE
+
+
 class _FakeConn:
     def __init__(self, store: _FakeStore):
         self.store = store
         self.autocommit = True
+        self.closed = False
+        self.broken = False
+        self.info = _FakeConnInfo()
 
     def cursor(self):
         return _FakeCursor(self.store)

@@ -335,7 +335,8 @@ class Batch53A1RetentionLivePgWitness(unittest.TestCase):
             now=T0 + timedelta(seconds=5),
         )
 
-        # Elevate rep_elev and implicate op_lower_id (`dean-rivera`)
+        # Elevate rep_elev and implicate both case-distinct seats (`op_lower_id` and `op_upper_id`)
+        # so `card_elev` is hidden from each without relying on cross-operator handle fusion (#3220).
         with self.admin.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (t,))
             cur.execute(
@@ -346,7 +347,7 @@ class Batch53A1RetentionLivePgWitness(unittest.TestCase):
             cur.execute(
                 "UPDATE spine.cards SET implicated_refs = %s "
                 "WHERE tenant_id = %s AND card_id = %s::uuid",
-                ([op_lower_id], t, card_elev),
+                ([op_lower_id, op_upper_id], t, card_elev),
             )
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
 

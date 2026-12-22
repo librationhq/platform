@@ -89,10 +89,14 @@ def unseen(paths, m):
         if "founder" in tier.measure(p, m)[2] and not any(x.fullmatch(p) for x in exact.values()):
             out.append(p)
             continue
-        segs = (tier._norm(p) or p).split("/")
+        norm = tier._norm(p) or p
+        segs = norm.split("/")
         folded = [tier.fold(s) for s in segs]
-        for i in range(1, len(segs) + 1):
-            raw, name = "/".join(segs[:i]), "/".join(folded[:i])
+        norm_folded = tier._folded_norm(norm)
+        candidates = [("/".join(segs[:i]), "/".join(folded[:i])) for i in range(1, len(segs) + 1)]
+        if tuple(folded) != norm_folded:
+            candidates += [(norm, "/".join(norm_folded[:i])) for i in range(1, len(norm_folded) + 1)]
+        for raw, name in candidates:
             r = next((r for r in walls if r["re"].fullmatch(name)), None)
             if (r and not exact[id(r)].fullmatch(raw)) or any(f.fullmatch(name) and not x.fullmatch(raw) for f, x in folders):
                 out.append(p)

@@ -871,9 +871,12 @@ class Retention854LivePgWitness(unittest.TestCase):
 
         with mock.patch("packages.spine.retention.shred_envelope", side_effect=flaky_shred):
             b_crash = worker.beat(app3, tenant_id=t3, sign=self.sign, now=due)
-        # Worker catches the organ crash in out["errors"]["retention"] without crashing beat!
+        # Worker catches the live-connection organ error in out["errors"]["retention"]
+        # without crashing beat, keeping committed progress + zero-PII class name (#3209).
         self.assertIn("retention", b_crash["errors"])
-        self.assertIn("simulated worker crash", b_crash["errors"]["retention"])
+        self.assertIn("OperationalError", b_crash["errors"]["retention"])
+        self.assertEqual(b_crash["retention"].get("shredded"), 1, b_crash)
+        self.assertEqual(b_crash["retention"].get("failed_slices"), 1, b_crash)
 
         # First slice committed cleanly (shredded + folded); second rolled back cleanly (still readable!)
         self.assertEqual(self._queue_row(t3, first_r["card_id"]).content_text, "")
@@ -1610,12 +1613,15 @@ class Retention854LivePgWitness(unittest.TestCase):
                 r_hc["card_id"],
             )[0][0]
         )
-        with app6.cursor() as cur:
-            cur.execute(
-                "UPDATE spine.cards SET base = 'active' "
-                "WHERE tenant_id = %s AND card_id = %s::uuid",
-                (t6, r_hc["card_id"]),
-            )
+        # Fixture setup only: 0160 forbids non-superuser received -> active shortcut jumps.
+        with self.admin.transaction():
+            with self.admin.cursor() as acur:
+                acur.execute("SELECT set_config('app.tenant_id', %s, true)", (t6,))
+                acur.execute(
+                    "UPDATE spine.cards SET base = 'active' "
+                    "WHERE tenant_id = %s AND card_id = %s::uuid",
+                    (t6, r_hc["card_id"]),
+                )
         is_harm = correction.issue_correction(
             app6,
             tenant_id=t6,
@@ -1653,12 +1659,16 @@ class Retention854LivePgWitness(unittest.TestCase):
             provenance={"source": "member_web", "chain": "direct"},
             arrived_at=T0,
         )
+        # Fixture setup only: 0160 forbids non-superuser received -> active shortcut jumps.
+        with self.admin.transaction():
+            with self.admin.cursor() as acur:
+                acur.execute("SELECT set_config('app.tenant_id', %s, true)", (t6,))
+                acur.execute(
+                    "UPDATE spine.cards SET base = 'active' "
+                    "WHERE tenant_id = %s AND card_id = %s::uuid",
+                    (t6, r_notice["card_id"]),
+                )
         with app6.cursor() as cur:
-            cur.execute(
-                "UPDATE spine.cards SET base = 'active' "
-                "WHERE tenant_id = %s AND card_id = %s::uuid",
-                (t6, r_notice["card_id"]),
-            )
             cur.execute(
                 "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx, status) "
                 "VALUES (%s, %s::uuid, 0, 'unserved')",
@@ -1734,7 +1744,9 @@ class Retention854LivePgWitness(unittest.TestCase):
         with mock.patch("packages.spine.retention.shred_envelope", side_effect=poison_first):
             b_w4 = worker.beat(app7, tenant_id=t7, sign=self.sign, now=due)
 
-        self.assertEqual(b_w4["errors"], {}, b_w4)
+        self.assertEqual(set(b_w4["errors"]), {"retention"}, b_w4)
+        self.assertIn("ValueError", b_w4["errors"]["retention"])
+        self.assertNotIn("member-w4-poison", b_w4["errors"]["retention"])
         self.assertEqual(b_w4["retention"].get("failed_slices"), 1)
         self.assertEqual(
             b_w4["retention"].get("slice_errors"),
@@ -1937,12 +1949,16 @@ class Retention854LivePgWitness(unittest.TestCase):
             provenance={"source": "member_web", "chain": "direct"},
             arrived_at=T0,
         )
+        # Fixture setup only: 0160 forbids non-superuser received -> active shortcut jumps.
+        with self.admin.transaction():
+            with self.admin.cursor() as acur:
+                acur.execute("SELECT set_config('app.tenant_id', %s, true)", (t10,))
+                acur.execute(
+                    "UPDATE spine.cards SET base = 'active' "
+                    "WHERE tenant_id = %s AND card_id = %s::uuid",
+                    (t10, rep["card_id"]),
+                )
         with app10.cursor() as cur:
-            cur.execute(
-                "UPDATE spine.cards SET base = 'active' "
-                "WHERE tenant_id = %s AND card_id = %s::uuid",
-                (t10, rep["card_id"]),
-            )
             cur.execute(
                 "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx, status) "
                 "VALUES (%s, %s::uuid, 0, 'served')",
@@ -2249,12 +2265,15 @@ class Retention854LivePgWitness(unittest.TestCase):
                 r_ic["card_id"],
             )[0][0]
         )
-        with conn_actor.cursor() as cur:
-            cur.execute(
-                "UPDATE spine.cards SET base = 'active' "
-                "WHERE tenant_id = %s AND card_id = %s::uuid",
-                (t12, r_ic["card_id"]),
-            )
+        # Fixture setup only: 0160 forbids non-superuser received -> active shortcut jumps.
+        with self.admin.transaction():
+            with self.admin.cursor() as acur:
+                acur.execute("SELECT set_config('app.tenant_id', %s, true)", (t12,))
+                acur.execute(
+                    "UPDATE spine.cards SET base = 'active' "
+                    "WHERE tenant_id = %s AND card_id = %s::uuid",
+                    (t12, r_ic["card_id"]),
+                )
         with conn_actor.transaction():
             is_harm = correction.issue_correction(
                 conn_actor,
@@ -2288,12 +2307,16 @@ class Retention854LivePgWitness(unittest.TestCase):
         release_id = str(
             self._q(self.admin, "SELECT release_id FROM spine.releases LIMIT 1")[0][0]
         )
+        # Fixture setup only: 0160 forbids non-superuser received -> active shortcut jumps.
+        with self.admin.transaction():
+            with self.admin.cursor() as acur:
+                acur.execute("SELECT set_config('app.tenant_id', %s, true)", (t12,))
+                acur.execute(
+                    "UPDATE spine.cards SET base = 'active' "
+                    "WHERE tenant_id = %s AND card_id = %s::uuid",
+                    (t12, r_cn["card_id"]),
+                )
         with conn_actor.cursor() as cur:
-            cur.execute(
-                "UPDATE spine.cards SET base = 'active' "
-                "WHERE tenant_id = %s AND card_id = %s::uuid",
-                (t12, r_cn["card_id"]),
-            )
             cur.execute(
                 "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx, status) "
                 "VALUES (%s, %s::uuid, 0, 'unserved')",

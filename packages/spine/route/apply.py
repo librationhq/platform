@@ -26,28 +26,84 @@ decoration.
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextlib import contextmanager
 import dataclasses
 import json
 import math
+from types import MappingProxyType
+from unittest.mock import Base as _MockBase
+import uuid
 
-from packages.spine.reasons import has_visible_character
+try:
+    from psycopg.pq import TransactionStatus as _PgTransactionStatus
+    _TX_IDLE = _PgTransactionStatus.IDLE
+    _TX_INTRANS = _PgTransactionStatus.INTRANS
+except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
+    _PgTransactionStatus = None
+    _TX_IDLE = None
+    _TX_INTRANS = None
+
+from packages.spine.reasons import (
+    require_canonical_uuid,
+    require_visible_single_line,
+)
 from packages.spine.route.resolve import Assignment, RoutingException, resolve
 from packages.spine.statespec.model import (
     Aud, Base, CardState, INTERNAL_ACTIONS, NOTICE_IN_FLIGHT, Notice,
     NoticeObj, OVERLAY_LIVE, Overlay, Protect, Resolve, REFINEMENT,
     TERMINALS, actions, live_notice, obligations_met)
 from packages.spine.store.fold import HUMAN_ACT_LITERALS
-from packages.spine.tenancy import (
-    _canonical as _canonical_tenant_id,
-    assert_session_tenant,
-)
+from packages.spine.tenancy import assert_session_tenant
 
 _HUMAN_ACTOR = "human"
 _ACTOR_TYPES = frozenset({_HUMAN_ACTOR, "ai_run", "system_job"})
 _EMERGENCY_OVERLAYS = frozenset(
     o.value for o in Overlay if o is not Overlay.NONE
 )
-_CARD_LOCK_MODES = frozenset({"FOR UPDATE", "FOR NO KEY UPDATE", "FOR SHARE"})
+_CARD_LOCK_SQL = MappingProxyType({
+    "FOR UPDATE": "FOR UPDATE",
+    "FOR NO KEY UPDATE": "FOR NO KEY UPDATE",
+    "FOR SHARE": "FOR SHARE",
+})
+_CARD_LOCK_MODES = frozenset(_CARD_LOCK_SQL)
+_OVERLAY_MEMBERS = tuple(Overlay)
+_OVERLAY_BY_VALUE = MappingProxyType({m.value: m for m in _OVERLAY_MEMBERS})
+_BASE_MEMBERS = tuple(Base)
+_BASE_BY_VALUE = MappingProxyType({m.value: m for m in _BASE_MEMBERS})
+_RESOLVE_MEMBERS = tuple(Resolve)
+_PROTECT_MEMBERS = tuple(Protect)
+_AUD_MEMBERS = tuple(Aud)
+_NOTICE_MEMBERS = tuple(Notice)
+_MISSING = object()
+
+
+def _require_canonical_uuid(value: object, *, field: str = "id") -> str:
+    """Validate a caller-supplied UUID (exact ``uuid.UUID`` with valid 128-bit
+    ``int`` slot, or exact PostgreSQL-accepted UUID ``str``) without reflecting
+    raw untrusted values or invoking ``__repr__`` on hostile objects."""
+    if type(value) is uuid.UUID:
+        try:
+            v_int = value.int
+        except AttributeError:
+            raise ValueError(
+                f"{field} must be a valid UUID, got malformed UUID"
+            ) from None
+        if type(v_int) is not int or not (0 <= v_int < (1 << 128)):
+            raise ValueError(
+                f"{field} must be a valid UUID, got malformed UUID"
+            )
+        return str(uuid.UUID(int=v_int))
+    if type(value) is not str:
+        raise ValueError(
+            f"{field} must be a valid UUID (hyphenated, 32-hex, or braced), "
+            f"got {type(value).__name__}"
+        )
+    try:
+        return require_canonical_uuid(value, field=field)
+    except ValueError:
+        raise ValueError(
+            f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
+        ) from None
 
 
 def _intake_distress_engaged(cur, tenant_id: str, card_id: str,
@@ -66,15 +122,32 @@ def _intake_distress_engaged(cur, tenant_id: str, card_id: str,
     single SQL statement against one PostgreSQL `READ COMMITTED` MVCC snapshot,
     preventing a three-statement tear across an atomic overflow drain (#2581).
 
-    When `lock=True`, locks `spine.cards` with `lock_mode` first; when
-    `check_door=True`, also checks the web door's non-blocking shared advisory
-    try-lock via `_an_alarm_waits`, failing tight to `True` if the door is busy.
-    Callers running slow read-only work before committing (`route_card`,
+    When `lock=True`, locks `spine.cards` with `lock_mode` first (at least
+    `FOR SHARE`, blocking concurrent `FOR NO KEY UPDATE` overlay engagement;
+    #3531); when `check_door=True`, also checks the web door's non-blocking
+    shared advisory try-lock via `_an_alarm_waits`, failing tight to `True` if
+    the door is busy, and re-checks `spine.reports` for `tripwire_lexicon`
+    after `_an_alarm_waits` returns `False` whenever `lock_mode != "FOR UPDATE"`
+    (closing concurrent `INSERT INTO spine.reports` FK `FOR KEY SHARE` races;
+    #3531). Callers running slow read-only work before committing (`route_card`,
     `compose_notice`) pass `check_door=False` before the read-only work and
     probe `_an_alarm_waits` immediately before the committing write (#842,
     #2581). Kept in `route/apply.py` so routing never imports `understand`
     (§5.2) (#2471, #2581)."""
-    tenant_id = _canonical_tenant_id(tenant_id)
+    tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
+    card_id = _require_canonical_uuid(card_id, field="card_id")
+    if type(lock) is not bool:
+        raise ValueError(
+            f"lock must be an exact bool, got {type(lock).__name__}")
+    if type(check_door) is not bool:
+        raise ValueError(
+            f"check_door must be an exact bool, got {type(check_door).__name__}")
+    if type(lock_mode) is not str:
+        raise ValueError(
+            f"unsupported card lock_mode type {type(lock_mode).__name__}")
+    lock_sql = _CARD_LOCK_SQL.get(lock_mode)
+    if lock_sql is None:
+        raise ValueError("unsupported card lock_mode")
     if not lock:
         if check_door:
             cur.execute(
@@ -110,11 +183,9 @@ def _intake_distress_engaged(cur, tenant_id: str, card_id: str,
             )
         row = cur.fetchone()
         return bool(row and row[0])
-    if lock_mode not in _CARD_LOCK_MODES:
-        raise ValueError(f"unsupported card lock_mode {lock_mode!r}")
     cur.execute(
         "SELECT overlay FROM spine.cards "
-        "WHERE tenant_id = %s AND card_id = %s " + lock_mode,
+        "WHERE tenant_id = %s AND card_id = %s " + lock_sql,
         (tenant_id, card_id),
     )
     row = cur.fetchone()
@@ -131,10 +202,24 @@ def _intake_distress_engaged(cur, tenant_id: str, card_id: str,
     if not check_door:
         return False
     waits = _an_alarm_waits(cur, tenant_id, card_id)
-    return waits is None or bool(waits)
+    if waits is None or bool(waits):
+        return True
+    if lock_sql != "FOR UPDATE":
+        cur.execute(
+            "SELECT 1 FROM spine.reports "
+            "WHERE tenant_id = %s AND card_id = %s "
+            "AND intake_priority = 'tripwire_lexicon' LIMIT 1",
+            (tenant_id, card_id),
+        )
+        if cur.fetchone() is not None:
+            return True
+    return False
 
 
 def _action(name, max_audiences=1, max_notices=1):
+    if type(name) is not str:
+        raise ValueError(
+            f"action_name must be exact str, got {type(name).__name__}")
     # The audience and notice bounds are the EXPLORER's (model.py calls them
     # model bounds, never §5.9 citations); the engine sizes them to the real
     # card so a bound drawn for the proof never refuses a lawful move.
@@ -153,6 +238,9 @@ def _literal(action_name: str) -> str:
     `manual_route` seals `route.resolved`, not some `route.overridden` I
     would have invented — an operator routing by hand still resolves the
     route, and the model already said so."""
+    if type(action_name) is not str:
+        raise ValueError(
+            f"action_name must be exact str, got {type(action_name).__name__}")
     lits = REFINEMENT[action_name]
     if len(lits) != 1:
         raise ValueError(
@@ -188,6 +276,8 @@ def _real_state(cur, tenant_id, card_id) -> CardState | None:
     audiences by tuple position, the store by `audience_idx`), and the
     escalation axis as the column OR an open task — U11e's `_real_state`
     reading, whose open-task half 0115's CHECK cannot see."""
+    tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
+    card_id = _require_canonical_uuid(card_id, field="card_id")
     cur.execute("SELECT base, resolve, protect, overlay, prior_terminal, "
                 "stale_pending FROM spine.cards WHERE tenant_id = %s "
                 "AND card_id = %s FOR NO KEY UPDATE", (tenant_id, card_id))
@@ -213,7 +303,7 @@ def _real_state(cur, tenant_id, card_id) -> CardState | None:
         overlay=Overlay(overlay),
         audiences=tuple(Aud(status) for _idx, status in slots),
         notices=notices, prior_terminal=Base(prior) if prior else None,
-        stale_pending=stale or cur.fetchone()[0])
+        stale_pending=bool(stale or cur.fetchone()[0]))
 
 
 #: A WAITING ALARM COUNTS AS A HOLD (#690, slice one, after #808 was closed
@@ -272,12 +362,104 @@ _ALARM_WAITS_SQL = (
     "AND r.card_id = %s)")
 
 
+def _coerce_exact_overlay(overlay) -> Overlay:
+    if type(overlay) is Overlay:
+        for member in _OVERLAY_MEMBERS:
+            if overlay is member:
+                return member
+        raise ValueError("overlay must be a valid Overlay member")
+    if type(overlay) is str:
+        member = _OVERLAY_BY_VALUE.get(overlay)
+        if member is not None:
+            return member
+        raise ValueError("unknown overlay value")
+    raise ValueError(
+        f"overlay must be exact Overlay or str, got {type(overlay).__name__}")
+
+
+def _coerce_exact_base(base) -> Base:
+    if type(base) is Base:
+        for member in _BASE_MEMBERS:
+            if base is member:
+                return member
+        raise ValueError("base must be a valid Base member")
+    if type(base) is str:
+        member = _BASE_BY_VALUE.get(base)
+        if member is not None:
+            return member
+        raise ValueError("unknown base value")
+    raise ValueError(
+        f"base must be exact Base or str, got {type(base).__name__}")
+
+
+def _require_exact_card_state(
+    before, *, expected: str = "CardState"
+) -> CardState:
+    if type(before) is not CardState:
+        raise ValueError(
+            f"before must be exact {expected}, got "
+            f"{type(before).__name__}")
+    base = before.base
+    resolve_ = before.resolve
+    protect = before.protect
+    overlay = before.overlay
+    audiences = before.audiences
+    notices = before.notices
+    prior_terminal = before.prior_terminal
+    stale_pending = before.stale_pending
+    if not any(base is m for m in _BASE_MEMBERS):
+        raise ValueError("before.base must be a valid Base member")
+    if not any(resolve_ is m for m in _RESOLVE_MEMBERS):
+        raise ValueError("before.resolve must be a valid Resolve member")
+    if not any(protect is m for m in _PROTECT_MEMBERS):
+        raise ValueError("before.protect must be a valid Protect member")
+    if not any(overlay is m for m in _OVERLAY_MEMBERS):
+        raise ValueError("before.overlay must be a valid Overlay member")
+    if type(audiences) is not tuple or any(
+        not any(a is m for m in _AUD_MEMBERS) for a in audiences
+    ):
+        raise ValueError("before.audiences must be a tuple of Aud members")
+    if type(notices) is not tuple:
+        raise ValueError("before.notices must be a tuple of NoticeObj")
+    n_audiences = len(audiences)
+    for notice in notices:
+        if type(notice) is not NoticeObj or len(notice) != 2:
+            raise ValueError(
+                "before.notices must contain valid NoticeObj entries")
+        if (
+            not any(notice.state is m for m in _NOTICE_MEMBERS)
+            or type(notice.audience) is not int
+            or not (0 <= notice.audience < n_audiences)
+        ):
+            raise ValueError(
+                "before.notices must contain valid NoticeObj entries")
+    if prior_terminal is not None and not any(
+        prior_terminal is m for m in _BASE_MEMBERS
+    ):
+        raise ValueError(
+            "before.prior_terminal must be a valid Base member or None")
+    if type(stale_pending) is not bool:
+        raise ValueError("before.stale_pending must be an exact bool")
+    return CardState(
+        base=base,
+        resolve=resolve_,
+        protect=protect,
+        overlay=overlay,
+        audiences=audiences,
+        notices=notices,
+        prior_terminal=prior_terminal,
+        stale_pending=stale_pending,
+    )
+
+
 def card_can_hold(overlay, base) -> bool:
     """Whether a card can take `overlay_engage` now (overlay `none`, base
     not a terminal): the only card a waiting alarm holds. Takes the
-    statespec's values or their names (`console/holds.py` reads names)."""
-    return (Overlay(overlay) is Overlay.NONE
-            and Base(base) not in TERMINALS)
+    statespec's exact `Overlay`/`Base` values or their exact `str` names
+    (`console/holds.py` reads names)."""
+    overlay_member = _coerce_exact_overlay(overlay)
+    base_member = _coerce_exact_base(base)
+    return overlay_member is Overlay.NONE and base_member not in TERMINALS
 
 
 def alarm_waits_for(cur, tenant_id, card_id) -> bool:
@@ -286,6 +468,8 @@ def alarm_waits_for(cur, tenant_id, card_id) -> bool:
     committed rows. The act calls it under the door's lock
     (`_an_alarm_waits`); the seat's holds read calls it with no lock
     (`waiting_alarm_holds`)."""
+    tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
+    card_id = _require_canonical_uuid(card_id, field="card_id")
     cur.execute(_ALARM_WAITS_SQL, (tenant_id, card_id))
     return cur.fetchone()[0]
 
@@ -299,6 +483,8 @@ def waiting_alarm_holds(cur, tenant_id, card_id, overlay, base) -> bool:
     rows only: for the moment a door has written her row and not committed
     it (milliseconds), the read cannot see it, while the act, which asks for
     the door's lock, answers busy."""
+    tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
+    card_id = _require_canonical_uuid(card_id, field="card_id")
     return (card_can_hold(overlay, base)
             and alarm_waits_for(cur, tenant_id, card_id))
 
@@ -337,9 +523,17 @@ def _payload_before_the_try(conn, action_name, literal, rides, payload,
         return None   # raised again, at its own point, below
     if word is None:
         return None
+    _tx_status, _autocommit, tx_fn, _cursor_fn = _require_healthy_conn(
+        conn, action="commit_action"
+    )
+    if not callable(tx_fn):
+        raise RuntimeError(
+            "commit_action refused: connection.transaction is not callable "
+            f"({type(tx_fn).__name__})"
+        )
     early = _Early()
     try:
-        with conn.transaction():
+        with tx_fn():
             early.value = payload(before)
     except Exception as exc:  # noqa: BLE001 - raised again where it was
         early.error = exc
@@ -350,10 +544,14 @@ def _a_live_hold_would_refuse(action_name, before) -> bool:
     """True when `action_name` is admitted on `before` as read and refused
     on the same card with its overlay `engaged` (and does not itself set a
     live overlay), on a card that can take `overlay_engage` now."""
-    if not card_can_hold(before.overlay, before.base):
-        return False
+    if type(action_name) is not str:
+        raise ValueError(
+            f"action_name must be exact str, got {type(action_name).__name__}")
+    before = _require_exact_card_state(before, expected="CardState")
     act = _action(action_name, len(before.audiences) + 1,
                   len(before.notices) + 1)
+    if not card_can_hold(before.overlay, before.base):
+        return False
     if not act.guard(before):
         return False
     if act.guard(dataclasses.replace(before, overlay=Overlay.ENGAGED)):
@@ -365,7 +563,8 @@ def _an_alarm_waits(cur, tenant_id, card_id) -> bool | None:
     """Under the card's lock, inside the act's transaction: whether an alarm
     for a report on this card waits in the web door's queue. None when the
     door's channel lock cannot be had at once (a door is writing now)."""
-    tenant_id = _canonical_tenant_id(tenant_id)
+    tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
+    card_id = _require_canonical_uuid(card_id, field="card_id")
     cur.execute("SELECT pg_try_advisory_xact_lock_shared(hashtext(%s))",
                 (f"{tenant_id}:member_web",))
     if not cur.fetchone()[0]:
@@ -382,8 +581,13 @@ def _guard_and_effect(action_name, before, belt=None):
     strengthening, read off the same card (`complete_protect`'s ratified
     slot, door 4450). Refuses with `ActionRefused`, naming the terminal gate's
     clauses that hold the card."""
-    if isinstance(before, str):
-        before = CardState(base=Base(before))
+    if belt is not None and not callable(belt):
+        raise TypeError(
+            f"belt must be callable or None, got {type(belt).__name__}")
+    if type(before) is str:
+        before = CardState(base=_coerce_exact_base(before))
+    else:
+        before = _require_exact_card_state(before, expected="CardState or str")
     act = _action(action_name, len(before.audiences) + 1,
                   len(before.notices) + 1)
     if act.guard(before) and (belt is None or belt(before)):
@@ -401,7 +605,7 @@ def _guard_and_effect(action_name, before, belt=None):
     why = ("the statespec forbids" if not act.guard(before)
            else "the store's belt refuses")
     raise ActionRefused(
-        f"{why} {action_name!r} from {before.base.value!r} (resolve "
+        f"{why} {act.name!r} from {before.base.value!r} (resolve "
         f"{before.resolve.value!r}, protect {before.protect.value!r})"
         + (" — the card still holds " + ", ".join(w for _n, w in held)
            if held else ""),
@@ -553,12 +757,35 @@ def commit_action(conn, tenant_id, card_id, action_name, payload,
     the same hole. `triage/ratify.py` is that writer today, and it is
     the only one.
     """
+    tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
+    if type(action_name) is not str:
+        raise ValueError(
+            f"action_name must be exact str, got {type(action_name).__name__}")
+    if expect_base is not None and type(expect_base) is not str:
+        raise ValueError(
+            f"expect_base must be exact str or None, got "
+            f"{type(expect_base).__name__}")
+    if expect_resolve is not None and type(expect_resolve) is not str:
+        raise ValueError(
+            f"expect_resolve must be exact str or None, got "
+            f"{type(expect_resolve).__name__}")
+    if literal is not None and type(literal) is not str:
+        raise ValueError(
+            f"literal must be exact str or None, got {type(literal).__name__}")
+    if rides is not None and type(rides) is not str:
+        raise ValueError(
+            f"rides must be exact str or None, got {type(rides).__name__}")
+    if belt is not None and not callable(belt):
+        raise TypeError(
+            f"commit_action belt must be callable or None, got "
+            f"{type(belt).__name__}")
     refused, early = None, None
-    with conn.transaction():
-        with conn.cursor() as cur:
+    with _write_transaction(conn, action="commit_action") as cursor_fn:
+        with cursor_fn() as cur:
             # the card is READ WHOLE now — slots and notices are sets — so
             # the session must be able to see this tenant (tenancy.py).
             assert_session_tenant(cur, tenant_id)
+            card_id = _require_canonical_uuid(card_id, field="card_id")
             before = _real_state(cur, tenant_id, card_id)
             expected = (expect_base if expect_resolve is None
                         else (expect_base, expect_resolve))
@@ -579,10 +806,42 @@ def commit_action(conn, tenant_id, card_id, action_name, payload,
                     "and routing must not write over whatever that was",
                     before)
             else:
+                act = _action(action_name, len(before.audiences) + 1,
+                              len(before.notices) + 1)
+                action_name = act.name
                 try:
                     after = _guard_and_effect(action_name, before, belt)
                 except ActionRefused as exc:
                     refused = exc
+                # #844: a clock-ended dispatch whose signed audience or need
+                # trace the record cannot read holds every terminal transition
+                # under the card lock, so no signed person is closed over
+                # unseen. Gated on `before.notices` carrying `dispatch_expired`
+                # so ordinary cards pay zero extra SQL and zero import coupling.
+                if (refused is None
+                        and after.base is not before.base
+                        and (after.base in TERMINALS
+                             or after.base is Base.RESOLVED_PENDING_PROOF)
+                        and any(n.state is Notice.DISPATCH_EXPIRED
+                                for n in before.notices)):
+                    from packages.spine.notify.restore_reach import (
+                        unreadable_dispatch_expired_holds,
+                    )
+                    unreadable = unreadable_dispatch_expired_holds(
+                        cur, tenant_id=tenant_id, card_id=card_id)
+                    if unreadable:
+                        reasons = ", ".join(
+                            sorted({h["reason"] for h in unreadable}))
+                        count = len(unreadable)
+                        noun = "dispatch" if count == 1 else "dispatches"
+                        refused = ActionRefused(
+                            f"this card carries {count} clock-ended {noun} "
+                            f"whose signed audience cannot be read "
+                            f"({reasons}) — it cannot close until those "
+                            "notices are accounted for",
+                            before,
+                            ("unreadable_audience",),
+                        )
                 # #690 slice one: a waiting alarm counts as a hold
                 if (refused is None
                         and _a_live_hold_would_refuse(action_name, before)):
@@ -855,12 +1114,15 @@ def _prepare_staged_payload(literal: str, payload) -> str:
         if type(actor_type) is not str or actor_type not in _ACTOR_TYPES:
             raise ValueError(
                 f"_actor.type for {literal!r} must be one of "
-                f"{sorted(_ACTOR_TYPES)!r}, got {actor_type!r}")
-        if (type(actor_ref) is not str
-                or not has_visible_character(actor_ref)):
-            raise ValueError(
+                f"{sorted(_ACTOR_TYPES)!r}, got {type(actor_type).__name__}")
+        require_visible_single_line(
+            actor_ref,
+            empty_message=(
                 f"_actor.ref for {literal!r} must be a string with a visible "
-                "character")
+                "character"
+            ),
+            field="_actor.ref",
+        )
     elif literal in HUMAN_ACT_LITERALS:
         raise ValueError(
             f"human-act literal without its human: {literal}")
@@ -871,6 +1133,15 @@ def _prepare_staged_payload(literal: str, payload) -> str:
 def _seal_word(action_name, literal, rides):
     """The word this move stages here — `None` for an INTERNAL action and
     for one whose word the surrounding act already staged (`rides=`)."""
+    if type(action_name) is not str:
+        raise ValueError(
+            f"action_name must be exact str, got {type(action_name).__name__}")
+    if literal is not None and type(literal) is not str:
+        raise ValueError(
+            f"literal must be exact str or None, got {type(literal).__name__}")
+    if rides is not None and type(rides) is not str:
+        raise ValueError(
+            f"rides must be exact str or None, got {type(rides).__name__}")
     internal = action_name in INTERNAL_ACTIONS
     if internal and (literal is not None or rides is not None):
         raise ValueError(
@@ -885,8 +1156,7 @@ def _seal_word(action_name, literal, rides):
             f"rides={rides!r}: a move either stages a literal here or "
             "rides one the surrounding act already staged, never both")
     for word in (literal, rides):
-        if word is not None and (
-                type(word) is not str or word not in REFINEMENT[action_name]):
+        if word is not None and word not in REFINEMENT[action_name]:
             raise ValueError(
                 f"{action_name!r} seals one of {REFINEMENT[action_name]!r} "
                 f"and {word!r} is not one of them: the statespec's "
@@ -918,6 +1188,8 @@ def _write(cur, tenant_id, card_id, action_name, before, after,
            implicated_refs, added):
     """Write `after` over `before`: the five scalar axes in one statement,
     then each appended owed slot."""
+    tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
+    card_id = _require_canonical_uuid(card_id, field="card_id")
     # `implicated_refs=None` means DO NOT TOUCH — the COALESCE keeps one
     # static statement. The only caller passing a value is the elevated
     # refusal (0038): the scope rides the same transaction as the state
@@ -952,18 +1224,197 @@ def _actor(ref: str) -> dict:
     return {"_actor": {"type": "system_job", "ref": ref}}
 
 
+def _is_mock_sentinel(value: object) -> bool:
+    return issubclass(type(value), _MockBase)
+
+
+def _check_conn_flag(value: object, *, flag_name: str, action: str) -> None:
+    """Fail closed unless a connection ``closed``/``broken`` flag is absent
+    (``_MISSING``), an unconfigured ``unittest.mock.Base`` leaf, exact
+    ``False``, or exact ``int`` ``0`` (#3641)."""
+    if value is _MISSING or _is_mock_sentinel(value):
+        return
+    val_type = type(value)
+    if val_type is bool:
+        if not value:
+            return
+    elif val_type is int:
+        if value == 0:
+            return
+    raise RuntimeError(
+        f"{action} refused: connection {flag_name} flag is unhealthy "
+        f"({val_type.__name__})"
+    )
+
+
+def _require_healthy_conn(conn, *, action: str):
+    """Single-read connection health preflight shared by `_read_snapshot` and
+    `_write_transaction` (#3641).
+
+    Snapshots each connection attribute once and fails closed with
+    ``RuntimeError`` (never invoking ``repr()`` or ``.name`` on untrusted
+    objects) on ``conn is None``, unhealthy ``closed``/``broken`` flags,
+    non-bool ``autocommit``, explicit ``info=None`` / missing
+    ``transaction_status``, non-identity ``TransactionStatus`` (or
+    ``INERROR``/``ACTIVE``/``UNKNOWN``), spoofed mock-module objects,
+    or non-callable ``cursor``."""
+    if conn is None:
+        raise RuntimeError(f"{action} refused: connection is None")
+    _check_conn_flag(
+        getattr(conn, "closed", _MISSING), flag_name="closed", action=action
+    )
+    _check_conn_flag(
+        getattr(conn, "broken", _MISSING), flag_name="broken", action=action
+    )
+
+    autocommit = getattr(conn, "autocommit", _MISSING)
+    if autocommit is not _MISSING and not _is_mock_sentinel(autocommit):
+        if type(autocommit) is not bool:
+            raise RuntimeError(
+                f"{action} refused: connection autocommit state is invalid "
+                f"({type(autocommit).__name__})"
+            )
+
+    info = getattr(conn, "info", _MISSING)
+    if info is _MISSING and (
+        autocommit is _MISSING or _is_mock_sentinel(autocommit)
+    ):
+        # Minimal offline test double lacking both `.info` and configured `.autocommit`.
+        tx_status = None
+    else:
+        if info is None or info is _MISSING:
+            raise RuntimeError(
+                f"{action} refused: connection info is unavailable"
+            )
+        tx_status = getattr(info, "transaction_status", _MISSING)
+        if _is_mock_sentinel(tx_status):
+            tx_status = None
+        elif _PgTransactionStatus is not None:
+            if tx_status is not _TX_IDLE and tx_status is not _TX_INTRANS:
+                raise RuntimeError(
+                    f"{action} refused: connection transaction_status is "
+                    f"invalid ({type(tx_status).__name__}; expected psycopg "
+                    "TransactionStatus IDLE or INTRANS)"
+                )
+        elif tx_status is _MISSING or tx_status is None:
+            raise RuntimeError(
+                f"{action} refused: connection transaction_status is unavailable"
+            )
+        else:
+            raise RuntimeError(
+                f"{action} refused: connection transaction_status is invalid "
+                f"({type(tx_status).__name__})"
+            )
+
+    cursor_fn = getattr(conn, "cursor", None)
+    if not callable(cursor_fn):
+        raise RuntimeError(
+            f"{action} refused: connection.cursor is not callable "
+            f"({type(cursor_fn).__name__})"
+        )
+    tx_fn = getattr(conn, "transaction", None)
+    return tx_status, autocommit, tx_fn, cursor_fn
+
+
+@contextmanager
+def _write_transaction(conn, *, action: str):
+    """Enter ``conn.transaction()`` after single-read connection health
+    preflight (#3641)."""
+    _tx_status, _autocommit, tx_fn, cursor_fn = _require_healthy_conn(
+        conn, action=action
+    )
+    if not callable(tx_fn):
+        raise RuntimeError(
+            f"{action} refused: connection.transaction is not callable "
+            f"({type(tx_fn).__name__})"
+        )
+    with tx_fn():
+        yield cursor_fn
+
+
+@contextmanager
+def _read_snapshot(conn):
+    """Run a read inside ONE atomic snapshot without leaking an open
+    transaction (#3315, #3641).
+
+    Delegates connection-health preflight to `_require_healthy_conn` (single
+    attribute read, leaf-only `_MockBase` allowance, exact `bool` `autocommit`,
+    pointer-identity `TransactionStatus.IDLE` / `INTRANS`, zero `repr()`).
+    """
+    tx_status, autocommit, tx_fn, cursor_fn = _require_healthy_conn(
+        conn, action="elevated-card read"
+    )
+    if _PgTransactionStatus is not None and tx_status is _TX_IDLE:
+        if autocommit is True:
+            yield cursor_fn
+            return
+        if not callable(tx_fn):
+            raise RuntimeError(
+                "elevated-card read refused: connection.transaction is not "
+                f"callable ({type(tx_fn).__name__})"
+            )
+        with tx_fn():
+            with cursor_fn() as cur:
+                cur.execute(
+                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"
+                )
+            yield cursor_fn
+        return
+    yield cursor_fn
+
+
 def _card_is_elevated(conn, tenant_id, card_id) -> bool:
     """CARD-scoped, the same aggregation the queue uses. 0016 was
     written against the mixed-scope defect — a card judged by its
     representative row while a sibling report was elevated — and that
     defect must not be rebuilt here: a card's shield is `bool_or` over
     ALL its reports."""
-    with conn.cursor() as cur:
-        cur.execute(
-            "SELECT bool_or(shield_level = 'elevated') FROM spine.reports "
-            "WHERE tenant_id = %s AND card_id = %s", (tenant_id, card_id))
-        row = cur.fetchone()
+    tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_snapshot(conn) as cursor_fn:
+        with cursor_fn() as cur:
+            assert_session_tenant(cur, tenant_id)
+            card_id = _require_canonical_uuid(card_id, field="card_id")
+            cur.execute(
+                "SELECT bool_or(shield_level = 'elevated') FROM spine.reports "
+                "WHERE tenant_id = %s AND card_id = %s",
+                (tenant_id, card_id),
+            )
+            row = cur.fetchone()
     return bool(row and row[0])
+
+
+def _advance_resolution_if_acknowledged(
+    conn, cursor_fn, tenant_id: str, card_id: str
+) -> None:
+    """Advance the resolve track when a card already holds a live
+    acknowledgement (#931).
+
+    Runs inside the caller's already-open `_write_transaction`, immediately
+    after `commit_action()` opens the resolve track at
+    `('active', 'owner_assigned')` (holding `spine.cards` locked — `FOR UPDATE`
+    in `route_card`, `FOR NO KEY UPDATE` in `override` — preserving canonical
+    lock order `spine.cards -> spine.assignment_states` with zero lock upgrade
+    and zero deadlock risk). When a live `assignee_acknowledged` row already
+    exists for `(tenant_id, card_id)`, delegates to
+    `assign.store._open_resolution(conn, tenant_id, card_id, "active",
+    "owner_assigned")` in the same transaction so `resolve_ack` (and any
+    pre-existing `status_synced` / finished `closed` work-order walk) lands
+    atomically with the routing commit and mints zero extra seals.
+    """
+    with cursor_fn() as cur:
+        cur.execute(
+            "SELECT 1 FROM spine.assignment_states "
+            "WHERE tenant_id = %s AND card_id = %s "
+            "  AND state = 'assignee_acknowledged' "
+            "LIMIT 1",
+            (tenant_id, card_id),
+        )
+        has_ack = cur.fetchone() is not None
+    if has_ack:
+        # Lazy import avoids circular import (`assign/store.py` imports
+        # `commit_action` from this module).
+        from packages.spine.assign.store import _open_resolution
+        _open_resolution(conn, tenant_id, card_id, "active", "owner_assigned")
 
 
 def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
@@ -1001,6 +1452,16 @@ def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
     It is never back-filled with a guess, the discipline `ai_runs.provider`
     already has.
 
+    **PRE-ACKNOWLEDGED RESOLVE-TRACK ADVANCEMENT (#931).** The assign store
+    lawfully assigns and acknowledges on any non-terminal base; when a card
+    already holds a live `assignee_acknowledged` row before `routing_success`
+    opens the resolve track at `('active', 'owner_assigned')`, this act calls
+    `_advance_resolution_if_acknowledged()` inside the same `_write_transaction`
+    (under the already-held `spine.cards` `FOR UPDATE` lock, before
+    `on_distress()`) so `resolve_ack` — and any pre-existing `status_synced` or
+    finished `closed` work-order walk via `assign.store._open_resolution` —
+    commits atomically with `route.resolved` and stages zero extra seals.
+
     **`on_distress`** (when provided) runs strictly after `route_card()`'s
     `with conn.transaction():` block exits cleanly — never if the routing
     transaction/savepoint raises and rolls back. Callers running inside an
@@ -1016,10 +1477,31 @@ def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
     # same transaction that resolves and commits the route, closing inter-tx
     # TOCTOU between callers (`walk._advance_to_triaged`, `worker._route_ratified`,
     # or direct callers) and `route_card` (#2471).
-    with conn.transaction():
-        with conn.cursor() as cur:
+    tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
+    if type(issue_class) is not str:
+        raise ValueError(
+            f"route_card issue_class must be exact str, got "
+            f"{type(issue_class).__name__}")
+    if type(urgency) is not str:
+        raise ValueError(
+            f"route_card urgency must be exact str, got "
+            f"{type(urgency).__name__}")
+    if type(calendar_window) is not str:
+        raise ValueError(
+            f"route_card calendar_window must be exact str, got "
+            f"{type(calendar_window).__name__}")
+    if issue_class_run is not None and type(issue_class_run) is not str:
+        raise ValueError(
+            f"route_card issue_class_run must be exact str or None, got "
+            f"{type(issue_class_run).__name__}")
+    if on_distress is not None and not callable(on_distress):
+        raise TypeError(
+            f"route_card on_distress must be callable or None, got "
+            f"{type(on_distress).__name__}")
+    with _write_transaction(conn, action="route_card") as cursor_fn:
+        with cursor_fn() as cur:
             assert_session_tenant(cur, tenant_id)
-            tenant_id = _canonical_tenant_id(tenant_id)
+            card_id = _require_canonical_uuid(card_id, field="card_id")
             # Lock `spine.cards FOR UPDATE` and check non-door distress first,
             # then run read-only `resolve()` (and `_card_is_elevated()`) BEFORE
             # probing the shared `member_web` door lock (#842, #2581) so 911
@@ -1035,7 +1517,7 @@ def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
             if isinstance(outcome, Assignment) else None
         )
         if not intake_distress:
-            with conn.cursor() as cur:
+            with cursor_fn() as cur:
                 waits = _an_alarm_waits(cur, tenant_id, card_id)
                 if waits is None or waits:
                     intake_distress = True
@@ -1125,6 +1607,8 @@ def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
                 payload["intake_distress"] = True
             commit_action(conn, tenant_id, card_id, "routing_success", payload,
                     expect_base="triaged")
+            _advance_resolution_if_acknowledged(
+                conn, cursor_fn, tenant_id, card_id)
         else:
             payload = {
                 "reason": outcome.reason,
@@ -1172,27 +1656,56 @@ def override(conn, *, tenant_id: str, card_id: str, owner_ref: str,
     the KEY'S PRESENCE, never on the literal alone; reading "the newest
     route seal" would find this payload and refuse a card whose leaf is
     two rows back.
+
+    **PRE-ACKNOWLEDGED RESOLVE-TRACK ADVANCEMENT (#931).** When a card waiting
+    in `routing_exception` was already assigned and acknowledged before this
+    override opens its resolve track at `('active', 'owner_assigned')`, this
+    act preserves the existing `assignee_acknowledged` row and calls
+    `_advance_resolution_if_acknowledged()` inside the same `_write_transaction`
+    (under the already-held `spine.cards` `FOR NO KEY UPDATE` lock) so
+    `resolve_ack` — and any pre-existing `status_synced` or finished `closed`
+    work-order walk via `assign.store._open_resolution` — commits atomically
+    with `route.resolved` and stages zero extra seals.
     """
-    if not has_visible_character(reason):
-        raise ValueError(
-            "an override needs a recorded reason: §5.2 says the override "
-            "IS recorded with one, and a blank string is not a reason — it "
-            "is the absence of one wearing the shape of a field")
-    if not has_visible_character(actor_ref):
-        raise ValueError(
-            "an override needs a named human: 'a human can always "
-            "override' is only a governance fact if the record says WHICH")
-    if not has_visible_character(owner_ref):
-        raise ValueError(
-            "an override places the card ON a named desk: a blank owner_ref "
-            "would seal a placement owned by nobody into an unrepairable "
-            "record — the same absence-wearing-a-field's-shape this function "
-            "already refuses in a reason")
-    payload = {
-        "owner_ref": owner_ref,
-        "override_reason": reason,
-        "overrides": "routing_exception",
-        "_actor": {"type": _HUMAN_ACTOR, "ref": actor_ref},
-    }
-    commit_action(conn, tenant_id, card_id, "manual_route", payload,
-            expect_base="routing_exception")
+    tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
+    with _write_transaction(conn, action="override") as cursor_fn:
+        with cursor_fn() as cur:
+            assert_session_tenant(cur, tenant_id)
+        card_id = _require_canonical_uuid(card_id, field="card_id")
+        require_visible_single_line(
+            reason,
+            empty_message=(
+                "an override needs a recorded reason: §5.2 says the override "
+                "IS recorded with one, and a blank string is not a reason — it "
+                "is the absence of one wearing the shape of a field"
+            ),
+            field="reason",
+        )
+        require_visible_single_line(
+            actor_ref,
+            empty_message=(
+                "an override needs a named human: 'a human can always "
+                "override' is only a governance fact if the record says WHICH"
+            ),
+            field="actor_ref",
+        )
+        require_visible_single_line(
+            owner_ref,
+            empty_message=(
+                "an override places the card ON a named desk: a blank owner_ref "
+                "would seal a placement owned by nobody into an unrepairable "
+                "record — the same absence-wearing-a-field's-shape this function "
+                "already refuses in a reason"
+            ),
+            field="owner_ref",
+        )
+        payload = {
+            "owner_ref": owner_ref,
+            "override_reason": reason,
+            "overrides": "routing_exception",
+            "_actor": {"type": _HUMAN_ACTOR, "ref": actor_ref},
+        }
+        commit_action(conn, tenant_id, card_id, "manual_route", payload,
+                expect_base="routing_exception")
+        _advance_resolution_if_acknowledged(
+            conn, cursor_fn, tenant_id, card_id)

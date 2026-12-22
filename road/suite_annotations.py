@@ -40,7 +40,7 @@ MAX_API_INPUT = 1024 * 1024
 MAX_EVENT = unittest_receipt.MAX_EVENT
 MAX_SPOOL = unittest_receipt.MAX_SPOOL
 MAX_PLAN = unittest_receipt.MAX_PLAN
-MAX_WORKERS = 16
+MAX_WORKERS = unittest_receipt.MAX_WORKERS
 MAX_NUMBER = 2**31 - 1
 SHA = re.compile(r"[0-9a-f]{40}")
 SOURCE = re.compile(r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*[.]py")
@@ -211,7 +211,7 @@ def observe_lane(worker, modules, stream, size, allowed):
                 elif lane["result"] is None:
                     lane["state"] = "no_result"
                 else:
-                    require((code == 0) == lane["result"]["success"])
+                    require(code != 0 or lane["result"]["success"])
                     lane["state"] = "completed"
                 continue
 
@@ -316,7 +316,13 @@ def publish(receipt):
         yield command("notice", TRANSPORT_TITLE, f"chunk {i} {chunk}")
 
     failures = [(lane["worker"], row) for lane in receipt["lanes"] for row in lane["failures"]]
-    if len(failures) <= 10:
+    post_result_failures = [
+        lane for lane in receipt["lanes"]
+        if lane["state"] == "completed" and lane["result"] is not None
+        and lane["result"]["success"]
+        and ((lane["exit"] is not None and lane["exit"] > 0) or lane["result"]["tests"] == 0)
+    ]
+    if len(failures) + len(post_result_failures) <= 10:
         for worker, row in failures:
             name = row["test"] or row["module"] or "unknown"
             site = row["assertion"]
@@ -324,6 +330,15 @@ def publish(receipt):
             scope = "module" if row["scope"] == "unknown" and row["module"] else row["scope"]
             message = f"Worker {worker} {scope} {row['kind']}: {name} ({location})"
             yield command("error", FAILURE_TITLE, message, site)
+        for lane in post_result_failures:
+            worker = lane["worker"]
+            exit_code = lane["exit"]
+            tests = lane["result"]["tests"]
+            if tests == 0:
+                message = f"Worker {worker} exited with code {exit_code} after running 0 tests"
+            else:
+                message = f"Worker {worker} exited with code {exit_code} after {tests} passing tests (post-result failure)"
+            yield command("error", FAILURE_TITLE, message, None)
 
 
 def checkpoint(tree, folder, commit, after, after_plan):

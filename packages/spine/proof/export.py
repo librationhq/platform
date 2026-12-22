@@ -37,6 +37,18 @@ shape (the tenant checkpoint is one more row of `checkpoints`, recognised
 by the verifier from its recomputed root, never by a declared kind). A
 version a verifier does not know is refused `unusable`, never read as 1.
 
+**BULK PERSON-DATA EXPORT DUAL CONTROL (Phase 3 [P0], 0157 / 3_Engineering.md
+section 7 & section 8).** Both `export_card` (full tenant chain) and
+`export_card_scoped` (single card's events) enforce two-person dual control
+(`dual_control.POWER_BULK_PERSON_EXPORT`) whenever the exported bundle's
+subject count — computed by `packages.spine.proof.export_subjects` — exceeds
+the live ratified threshold in `spine.send_policy` (`policy_key =
+'blast_radius_cap'`, fail-closed if missing or malformed). Reads run inside a
+consistent `REPEATABLE READ READ ONLY` transaction on `IDLE` connections; when
+dual control is required, consumption runs at live `READ COMMITTED` isolation
+with single-use commitment binding over `(tenant_id, export_scope,
+subject_count, query_hash)` and zero PII in refusal messages.
+
 `export_card` refuses only the TOTAL-ABSENCE case (no checkpoint at all in the
 tenant — the export would anchor nothing). Rejecting an unanchored card is the
 verifier's job: a card that HAS events but no matching checkpoint fails at its
@@ -63,24 +75,37 @@ now carries its `checkpoint_id`, so a verdict can NAME one that fails.
 from __future__ import annotations
 
 import base64
+from collections.abc import Callable
+from datetime import datetime
 import hashlib
 import json
-import os
-import tempfile
 from typing import Any
-from uuid import UUID
+from unittest.mock import Base as _MockBase
 
 import psycopg
 
+from packages.spine import dual_control as _dual_control
+from packages.spine.proof.export_subjects import (
+    EXPORT_QUERY_HASH_DOMAIN,
+    canonicalize_exact_uuid,
+    compute_export_query_hash,
+    estimate_exported_subjects,
+    export_scope_for_card,
+    read_bulk_export_threshold,
+    read_snapshot_notice_links,
+    read_snapshot_subject_sum,
+)
 from packages.spine.proof.verify import (
     FORMAT_VERSION, MAX_DEPTH, VerifyResult, _find_string_defect, verify_export)
-from packages.spine.reasons import require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 
 # The bytea columns per row-kind — the ONLY fields that need base64 transit.
 _EVENT_B64 = ("canonical_bytes", "prev_hash", "row_hash")
 _MERKLE_B64 = ("leaf_hash",)
 _CHECKPOINT_B64 = ("root_hash",)
+_MISSING = object()
+_MAX_TRUSTED_CA_PEM_BYTES = 1_048_576  # 1 MiB, matches store/anchor.py
+_SNAPSHOT_ISOLATION_LEVELS = ("repeatable read", "serializable")
 
 
 def _enc(b: bytes | None) -> str | None:
@@ -91,46 +116,184 @@ def _dec(s: str | None) -> bytes | None:
     return None if s is None else base64.b64decode(s, validate=True)
 
 
-def _canonicalize_exact_uuid(value: Any, *, field: str) -> str:
-    """Validate and canonicalize a UUID input, accepting ONLY exact `str` or
-    exact `uuid.UUID` (never a subclass such as `EvilCardId(str)` or
-    `EvilUUID(UUID)`), returning canonical lowercase RFC-4122 exact `str`."""
-    if type(value) is not str and type(value) is not UUID:
-        raise ValueError(
-            f"{field} must be an exact str or UUID, got {type(value).__name__}"
+def _is_unittest_mock(obj: object) -> bool:
+    """Strict C-level subtype check for `unittest.mock.Base` instances
+    (zero `sys.modules` lookup, immune to `__module__`, `__class__`, and
+    metaclass `__eq__`/`__subclasscheck__` spoofing)."""
+    return issubclass(type(obj), _MockBase)
+
+
+def _check_conn_health_flag_value(
+    val: object, *, caller: str, conn_is_mock: bool
+) -> None:
+    vt = type(val)
+    if vt is bool:
+        if val:
+            raise RuntimeError(f"{caller} refused: connection is closed or broken")
+        return
+    if vt is int:
+        if val != 0:
+            raise RuntimeError(f"{caller} refused: connection is closed or broken")
+        return
+    if conn_is_mock and _is_unittest_mock(val):
+        return
+    raise RuntimeError(f"{caller} refused: connection is closed or broken")
+
+
+def _check_conn_autocommit(
+    conn: object, *, caller: str, conn_is_mock: bool
+) -> None:
+    try:
+        ac = getattr(conn, "autocommit", _MISSING)
+    except Exception as exc:
+        raise RuntimeError(
+            f"{caller} refused: connection autocommit state unreadable"
+        ) from exc
+    if ac is _MISSING:
+        return
+    at = type(ac)
+    if at is bool:
+        return
+    if at is int and ac == 0:
+        return
+    if conn_is_mock and _is_unittest_mock(ac):
+        return
+    raise RuntimeError(f"{caller} refused: connection autocommit state invalid")
+
+
+def _conn_snapshot_mode(conn, *, caller: str = "proof export") -> str:
+    """Classify connection snapshot mode fail-closed:
+    - `'open_readonly'`: healthy `IDLE` connection with callable `transaction()`.
+    - `'in_tx'`: healthy `INTRANS` caller-owned transaction.
+    - `'stub'`: minimal offline test double without `.info` or direct
+      `unittest.mock` test double.
+    Raises `RuntimeError` on `None`, closed/broken/invalid flags, invalid
+    `autocommit`, non-exact `TransactionStatus`, `INERROR`/`UNKNOWN`/`ACTIVE`,
+    or `IDLE` without callable `conn.transaction()`.
+    """
+    if conn is None:
+        raise RuntimeError(f"{caller} refused: connection is None")
+    conn_is_mock = _is_unittest_mock(conn)
+    try:
+        closed_val = getattr(conn, "closed", False)
+    except Exception as exc:
+        raise RuntimeError(
+            f"{caller} refused: connection closed state unreadable"
+        ) from exc
+    _check_conn_health_flag_value(
+        closed_val, caller=caller, conn_is_mock=conn_is_mock
+    )
+    try:
+        broken_val = getattr(conn, "broken", False)
+    except Exception as exc:
+        raise RuntimeError(
+            f"{caller} refused: connection broken state unreadable"
+        ) from exc
+    _check_conn_health_flag_value(
+        broken_val, caller=caller, conn_is_mock=conn_is_mock
+    )
+    _check_conn_autocommit(conn, caller=caller, conn_is_mock=conn_is_mock)
+    try:
+        info = getattr(conn, "info", None)
+    except Exception as exc:
+        raise RuntimeError(
+            f"{caller} refused: connection info unreadable"
+        ) from exc
+    if info is None:
+        return "stub"
+    if conn_is_mock and _is_unittest_mock(info):
+        return "stub"
+    try:
+        status = getattr(info, "transaction_status", _MISSING)
+    except Exception as exc:
+        raise RuntimeError(
+            f"{caller} refused: connection transaction_status unreadable"
+        ) from exc
+    if conn_is_mock and _is_unittest_mock(status):
+        return "stub"
+    tx_cls = psycopg.pq.TransactionStatus
+    if type(status) is tx_cls and status is tx_cls.IDLE:
+        try:
+            tx_fn = getattr(conn, "transaction", None)
+        except Exception as exc:
+            raise RuntimeError(
+                f"{caller} refused: connection transaction() unreadable"
+            ) from exc
+        if not callable(tx_fn):
+            raise RuntimeError(
+                f"{caller} refused: IDLE connection "
+                "does not support conn.transaction()"
+            )
+        return "open_readonly"
+    if type(status) is tx_cls and status is tx_cls.INTRANS:
+        return "in_tx"
+    if (
+        status is tx_cls.ACTIVE
+        or status is tx_cls.INERROR
+        or status is tx_cls.UNKNOWN
+    ):
+        raise RuntimeError(
+            f"{caller} refused: connection "
+            f"transaction_status is {status.name} (expected IDLE or INTRANS)"
         )
-    return require_canonical_uuid(value, field=field)
+    raise RuntimeError(
+        f"{caller} refused: connection "
+        "transaction_status has invalid type (expected IDLE or INTRANS)"
+    )
 
 
-def _can_open_readonly_snapshot(conn) -> bool:
+def _can_open_readonly_snapshot(conn, *, caller: str = "proof export") -> bool:
     """Decide whether to open a `REPEATABLE READ READ ONLY` transaction.
 
-    Matches `console/ledger.py`'s `_read_snapshot` contract:
+    Matches `console/ledger.py`'s `_read_snapshot` contract with strict pointer
+    identity and fail-closed health checks (#3497):
+    - `conn is None`, closed/broken, invalid `closed`/`broken`/`autocommit`:
+      fail closed with `RuntimeError`.
     - `IDLE` (whether `autocommit` is `True` or `False`): returns `True` so all
       chain reads execute in ONE MVCC snapshot and `conn` returns cleanly to
       `IDLE` on both normal return and exception.
     - `INTRANS`: returns `False` to preserve the caller-owned transaction.
-    - Minimal offline test doubles without `.info`: returns `False`.
-    - Any other status (`INERROR`, `ACTIVE`, `UNKNOWN`, or `IDLE` without
-      callable `conn.transaction`): fails closed with `RuntimeError`.
+    - Minimal offline test doubles without `.info` or direct `unittest.mock`
+      mocks: returns `False`.
+    - Any other status (`INERROR`, `ACTIVE`, `UNKNOWN`, non-exact `int`/`bool`/
+      spoofer, or `IDLE` without callable `conn.transaction`): fails closed
+      with `RuntimeError` without ever calling `repr()` on untrusted values.
     """
-    info = getattr(conn, "info", None)
-    if info is None:
-        return False
-    status = getattr(info, "transaction_status", None)
-    if status == psycopg.pq.TransactionStatus.IDLE:
-        if not callable(getattr(conn, "transaction", None)):
-            raise RuntimeError(
-                "terminal seal verification refused: IDLE connection "
-                "does not support conn.transaction()"
-            )
-        return True
-    if status == psycopg.pq.TransactionStatus.INTRANS:
-        return False
-    raise RuntimeError(
-        f"terminal seal verification refused: connection "
-        f"transaction_status is {status!r} (expected IDLE or INTRANS)"
+    return _conn_snapshot_mode(conn, caller=caller) == "open_readonly"
+
+
+def _assert_in_tx_snapshot_isolation(cur, *, caller: str) -> None:
+    """Refuse torn multi-table chain reads inside a caller-owned `INTRANS`
+    transaction unless server-side `SHOW transaction_isolation` is
+    `'repeatable read'` or `'serializable'` (#3497)."""
+    cur.execute("SHOW transaction_isolation")
+    row = cur.fetchone()
+    iso = (
+        row[0]
+        if (type(row) is tuple or type(row) is list) and len(row) == 1
+        else None
     )
+    if type(iso) is not str:
+        raise RuntimeError(
+            f"{caller} refused: unreadable transaction_isolation inside "
+            "caller-owned transaction"
+        )
+    iso_lower = str.lower(iso)
+    if iso_lower not in _SNAPSHOT_ISOLATION_LEVELS:
+        raise RuntimeError(
+            f"{caller} refused: caller-owned transaction isolation must be "
+            "repeatable read or serializable (refusing READ COMMITTED tear)"
+        )
+
+
+def _validate_trusted_ca_pem(trusted_ca_pem: Any) -> bytes:
+    """Validate `trusted_ca_pem` up front before any DB or disk access:
+    require non-empty exact `bytes` bounded to `_MAX_TRUSTED_CA_PEM_BYTES`."""
+    if type(trusted_ca_pem) is not bytes:
+        raise ValueError("trusted_ca_pem must be non-empty exact bytes")
+    if len(trusted_ca_pem) == 0 or len(trusted_ca_pem) > _MAX_TRUSTED_CA_PEM_BYTES:
+        raise ValueError("trusted_ca_pem must be non-empty exact bytes")
+    return trusted_ca_pem
 
 
 def _read_chain_rows(
@@ -138,16 +301,20 @@ def _read_chain_rows(
     *,
     tenant_id: str,
     card_id: Any,
-    strict_card_id: bool = False,
-) -> tuple[list[dict], list[dict], list[dict]]:
-    """Read `(events, card_merkle, checkpoints)` on an open cursor after
-    enforcing `assert_session_tenant(cur, tenant_id)` and verifying both that
-    `card_id` has events and that the tenant has at least one checkpoint.
+    strict_card_id: bool = True,
+    before_card_id_check: Callable[[], None] | None = None,
+    after_card_id_check: Callable[[], None] | None = None,
+) -> tuple[str, list[dict], list[dict], list[dict]]:
+    """Read `(canon_card_id, events, card_merkle, checkpoints)` on an open
+    cursor after enforcing `assert_session_tenant(cur, tenant_id)` and
+    verifying both that `card_id` has events and that the tenant has at least
+    one checkpoint.
 
-    When `strict_card_id` is `True`, validates `card_id` via
-    `_canonicalize_exact_uuid` STRICTLY AFTER `assert_session_tenant` so an
-    unbound or wrong-tenant session is always refused before `card_id` format
-    validation, and before reading any table rows.
+    Validates `card_id` STRICTLY ONCE via `canonicalize_exact_uuid` STRICTLY
+    AFTER `assert_session_tenant` (and any `before_card_id_check`) and BEFORE
+    `after_card_id_check` or any table reads, so an unbound or wrong-tenant
+    session is always refused before secondary argument validation or table
+    reads and no caller can ever trigger a double-`str(card_id)` split.
     """
     # Refuse loudly if this session cannot see `tenant_id`. ~~"with the
     # GUC unset RLS empties every read below, and an empty chain would be
@@ -164,11 +331,15 @@ def _read_chain_rows(
     # is a full and valid-looking proof of the WRONG campus's chain.
     # (The same call `checkpoint_card` makes before it reads.)
     assert_session_tenant(cur, tenant_id)
+    if before_card_id_check is not None:
+        before_card_id_check()
     card_str = (
-        _canonicalize_exact_uuid(card_id, field="card_id")
+        canonicalize_exact_uuid(card_id, field="card_id")
         if strict_card_id
         else str(card_id)
     )
+    if after_card_id_check is not None:
+        after_card_id_check()
     cur.execute(
         "SELECT event_id, tenant_id, seq, card_id, literal, actor_type, "
         "actor_ref, payload, canonical_bytes, prev_hash, row_hash "
@@ -220,7 +391,7 @@ def _read_chain_rows(
         raise ValueError(
             f"tenant {tenant_id} has no checkpoint — the export would anchor "
             "nothing; refusing to mint a proof that proves nothing")
-    return events, card_merkle, checkpoints
+    return card_str, events, card_merkle, checkpoints
 
 
 def _read_chain_snapshot(
@@ -228,31 +399,38 @@ def _read_chain_snapshot(
     *,
     tenant_id: str,
     card_id: Any,
-    strict_card_id: bool = False,
+    strict_card_id: bool = True,
+    caller: str = "terminal seal verification",
 ) -> tuple[list[dict], list[dict], list[dict]]:
     """Read `(events, card_merkle, checkpoints)` inside one consistent
     `REPEATABLE READ READ ONLY` transaction whenever `conn` is `IDLE`
-    (regardless of `autocommit`), preserving caller-owned `INTRANS`
-    transactions and failing closed on abnormal states such as `INERROR`."""
-    if _can_open_readonly_snapshot(conn):
+    (regardless of `autocommit`), verifying `SHOW transaction_isolation` is
+    `'repeatable read'` or `'serializable'` when `conn` is already `INTRANS`,
+    and failing closed on abnormal states such as `INERROR`."""
+    mode = _conn_snapshot_mode(conn, caller=caller)
+    if mode == "open_readonly":
         with conn.transaction():
             with conn.cursor() as cur:
                 cur.execute(
                     "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"
                 )
-                return _read_chain_rows(
+                _card, events, card_merkle, checkpoints = _read_chain_rows(
                     cur,
                     tenant_id=tenant_id,
                     card_id=card_id,
                     strict_card_id=strict_card_id,
                 )
+                return events, card_merkle, checkpoints
     with conn.cursor() as cur:
-        return _read_chain_rows(
+        if mode == "in_tx":
+            _assert_in_tx_snapshot_isolation(cur, caller=caller)
+        _card, events, card_merkle, checkpoints = _read_chain_rows(
             cur,
             tenant_id=tenant_id,
             card_id=card_id,
             strict_card_id=strict_card_id,
         )
+        return events, card_merkle, checkpoints
 
 
 def verify_export_for_terminal_seal(
@@ -265,25 +443,29 @@ def verify_export_for_terminal_seal(
     """Internal non-exporting chain self-verification for the worker's terminal
     organ (`worker._terminal`).
 
-    Reads the tenant's sealed chain inside a consistent snapshot (enforcing
-    `assert_session_tenant` before validating `card_id` or reading rows),
-    serializes to an ephemeral `tempfile.TemporaryDirectory()`, computes
-    `export_sha256`, verifies the round-tripped bundle against
-    `trusted_ca_pem`, extracts ONLY the proved `verification.class_selected`
-    `(card_id, event_id)` pairs, discards the ephemeral bundle and temp
-    directory, and returns ONLY `(verdict, export_sha256, proved_selections)` —
-    never raw bundle bytes, event payloads, or person data, and accepting zero
-    caller-supplied bundle-receiving callbacks.
+    Validates `trusted_ca_pem` (non-empty exact `bytes`) and `tenant_id` up
+    front BEFORE touching the DB or disk, reads the tenant's sealed chain
+    inside a consistent snapshot (enforcing `SHOW transaction_isolation` on
+    caller-owned `INTRANS` connections and `assert_session_tenant` before
+    validating `card_id` or reading rows), serializes, SHA-256 hashes, parses,
+    and verifies the bundle strictly IN MEMORY (zero plaintext campus PII ever
+    written to disk), extracts ONLY the proved `verification.class_selected`
+    `(card_id, event_id)` pairs, and returns ONLY
+    `(verdict, export_sha256, proved_selections)` — never raw bundle bytes,
+    event payloads, or person data, and accepting zero caller-supplied
+    bundle-receiving callbacks.
 
     Because nothing is exported out of process, this internal self-check stays
     strictly internal to terminal sealing without returning any export bundle.
     """
-    canon_tenant = _canonicalize_exact_uuid(tenant_id, field="tenant_id")
+    validated_ca = _validate_trusted_ca_pem(trusted_ca_pem)
+    canon_tenant = canonicalize_exact_uuid(tenant_id, field="tenant_id")
     events, card_merkle, checkpoints = _read_chain_snapshot(
         conn,
         tenant_id=canon_tenant,
         card_id=card_id,
         strict_card_id=True,
+        caller="terminal seal verification",
     )
     raw_bundle = {
         "format_version": FORMAT_VERSION,
@@ -291,36 +473,391 @@ def verify_export_for_terminal_seal(
         "card_merkle": card_merkle,
         "checkpoints": checkpoints,
     }
+    export_bytes = serialize_export_bytes(raw_bundle)
+    export_sha256 = hashlib.sha256(export_bytes).hexdigest()
+    bundle = parse_export_bytes(export_bytes)
+    verdict = verify_export(bundle, trusted_ca_pem=validated_ca)
     proved_selections: set[tuple[str, str]] = set()
-    with tempfile.TemporaryDirectory() as d:
-        path = os.path.join(d, "export.json")
-        write_export(path, raw_bundle)
-        with open(path, "rb") as f:
-            export_sha256 = hashlib.sha256(f.read()).hexdigest()
-        bundle = read_export(path)
-        verdict = verify_export(bundle, trusted_ca_pem=trusted_ca_pem)
-        if verdict.ok:
-            proved_selections = {
-                (e["card_id"], e["event_id"])
-                for e in bundle["events"]
-                if e["literal"] == "verification.class_selected"
-                and isinstance(e["payload"], dict)
-                and type(e["payload"].get("leaf_proof_version")) is int
-                and e["payload"].get("leaf_proof_version") == 1
-            }
+    if verdict.ok:
+        proved_selections = {
+            (e["card_id"], e["event_id"])
+            for e in bundle["events"]
+            if e["literal"] == "verification.class_selected"
+            and isinstance(e["payload"], dict)
+            and type(e["payload"].get("leaf_proof_version")) is int
+            and e["payload"].get("leaf_proof_version") == 1
+        }
     return verdict, export_sha256, proved_selections
 
 
-def export_card(conn, *, tenant_id: str, card_id: str) -> dict:
+def _validate_dual_control_args(
+    *,
+    dual_control_request_id: str | None,
+    dual_control_now: datetime | None,
+    dual_control_zone: str | None,
+    executed_by_ref: str,
+) -> tuple[str | None, datetime | None, str]:
+    """Validate optional dual-control parameters after session tenancy and
+    before any table reads, rejecting subclasses on `dual_control_now`,
+    `dual_control_request_id`, and `executed_by_ref`."""
+    if dual_control_zone is not None:
+        raise ValueError(
+            "bulk_person_export is campus-wide and does not accept dual_control_zone"
+        )
+    if dual_control_now is not None:
+        if type(dual_control_now) is not datetime:
+            raise ValueError(
+                "dual_control_now must be an exact timezone-aware datetime"
+            )
+        try:
+            validated_now: datetime | None = _dual_control.validate_clock(
+                dual_control_now
+            )
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                "dual_control_now must be an exact timezone-aware datetime"
+            ) from exc
+    else:
+        validated_now = None
+    if dual_control_request_id is not None:
+        canon_req = canonicalize_exact_uuid(
+            dual_control_request_id, field="dual_control_request_id"
+        )
+        validated_req_id: str | None = _dual_control.validate_request_id(canon_req)
+    else:
+        validated_req_id = None
+    if type(executed_by_ref) is not str:
+        raise ValueError("executed_by_ref must be an exact str")
+    validated_executor = _dual_control.validate_target_ref(executed_by_ref)
+    return validated_req_id, validated_now, validated_executor
+
+
+def _read_export_snapshot(
+    conn,
+    *,
+    tenant_id: str,
+    card_id: Any,
+    scoped: Any,
+    validate_dc_args: Callable[[], tuple[str | None, datetime | None, str]] | None = None,
+) -> tuple[
+    str,
+    tuple[str | None, datetime | None, str] | None,
+    list[dict],
+    list[dict],
+    list[dict],
+    int,
+    int,
+    list[tuple[str, str, str]],
+]:
+    """Read `(canon_card, dc_args, events, card_merkle, checkpoints, threshold,
+    snapshot_sum, snapshot_notice_links)` inside one consistent
+    `REPEATABLE READ READ ONLY` transaction whenever `conn` is `IDLE`.
+
+    Enforces connection health (`_can_open_readonly_snapshot`) and session
+    tenancy (`assert_session_tenant`) STRICTLY BEFORE validating `scoped`,
+    `card_id`, or optional dual-control arguments, and validates all secondary
+    arguments strictly BEFORE reading any table rows.
+    """
+
+    def _run_reads(
+        cur,
+    ) -> tuple[
+        str,
+        tuple[str | None, datetime | None, str] | None,
+        list[dict],
+        list[dict],
+        list[dict],
+        int,
+        int,
+        list[tuple[str, str, str]],
+    ]:
+        dc_args_box: list[tuple[str | None, datetime | None, str] | None] = [None]
+
+        def _validate_scoped() -> None:
+            if type(scoped) is not bool:
+                raise ValueError("scoped must be a bool")
+
+        def _validate_dc() -> None:
+            if validate_dc_args is not None:
+                dc_args_box[0] = validate_dc_args()
+
+        canon_card, events, card_merkle, checkpoints = _read_chain_rows(
+            cur,
+            tenant_id=tenant_id,
+            card_id=card_id,
+            strict_card_id=True,
+            before_card_id_check=_validate_scoped,
+            after_card_id_check=_validate_dc,
+        )
+        threshold = read_bulk_export_threshold(cur)
+        snapshot_sum = read_snapshot_subject_sum(
+            cur,
+            tenant_id=tenant_id,
+            card_id=canon_card if scoped else None,
+        )
+        has_impact_assessed = any(
+            type(e.get("literal")) is str
+            and e.get("literal") == "impact.assessed"
+            and (not scoped or e.get("card_id") == canon_card)
+            for e in events
+        )
+        snapshot_notice_links = (
+            read_snapshot_notice_links(
+                cur,
+                tenant_id=tenant_id,
+                card_id=canon_card if scoped else None,
+            )
+            if has_impact_assessed
+            else []
+        )
+        return (
+            canon_card,
+            dc_args_box[0],
+            events,
+            card_merkle,
+            checkpoints,
+            threshold,
+            snapshot_sum,
+            snapshot_notice_links,
+        )
+
+    if _can_open_readonly_snapshot(conn):
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"
+                )
+                return _run_reads(cur)
+    with conn.cursor() as cur:
+        return _run_reads(cur)
+
+
+def _enforce_bulk_export_dual_control(
+    conn,
+    *,
+    tenant_id: str,
+    card_id: str,
+    scoped: bool,
+    subject_count: int,
+    threshold: int,
+    dual_control_request_id: str | None,
+    dual_control_now: datetime | None,
+    executed_by_ref: str,
+) -> None:
+    """Enforce campus-wide `bulk_person_export` two-person dual control when
+    `subject_count > threshold`, consuming the grant at live `READ COMMITTED`.
+
+    When `dual_control_now is None`, passes `now=None` into
+    `dual_control.authorize_bulk_person_export` (`consume_dual_control` ->
+    `_consume_dual_control_in_tx`) so `SELECT clock_timestamp()` is evaluated
+    strictly AFTER acquiring all three locks (`dual_control_requests FOR UPDATE`
+    -> `operators ORDER BY operator_id ASC FOR SHARE` ->
+    `LOCK TABLE spine.operator_roles IN SHARE MODE`)."""
+    if subject_count <= threshold:
+        return
+    if dual_control_request_id is None:
+        raise PermissionError(
+            f"bulk person-data export ({subject_count} subjects exceeds "
+            f"threshold {threshold}) requires two-person dual-control "
+            "authorization (pass dual_control_request_id)"
+        )
+    export_scope = export_scope_for_card(card_id, scoped=scoped)
+    query_hash = compute_export_query_hash(
+        tenant_id=tenant_id,
+        card_id=card_id,
+        scoped=scoped,
+    )
+    _dual_control.authorize_bulk_person_export(
+        conn,
+        tenant_id=tenant_id,
+        request_id=dual_control_request_id,
+        export_scope=export_scope,
+        subject_count=subject_count,
+        query_hash=query_hash,
+        executed_by_ref=executed_by_ref,
+        now=dual_control_now,
+        consume=True,
+    )
+
+
+def _select_scoped_anchor(
+    *,
+    card: str,
+    events: list[dict],
+    checkpoints: list[dict],
+) -> tuple[list[dict], list[bytes], list[int], dict, int]:
+    """Validate card-scoped preconditions (no `card.merged`, tenant checkpoint
+    covering newest card event) and return `(own_events, hashes, seqs, chosen_cp, size)`."""
+    from packages.spine.store.anchor import tenant_root
+
+    # ponytail: a merge is detected as a `card.merged` event whose card_id
+    # is this card, or whose payload, read as JSON text, carries the card's
+    # id. Nothing in production stages that literal at present (0002 lists
+    # it and the statespec models it), so any mention refuses. Its ceiling:
+    # a merge recorded under another literal is not seen. Follow the merge
+    # edge when a writer lands.
+    if any(e["literal"] == "card.merged" and (
+            e["card_id"] == card or card in json.dumps(e["payload"]))
+           for e in events):
+        raise ValueError(
+            f"card {card} is linked by a card.merged event — a merged card's "
+            "export must carry its predecessor's leaves, which the "
+            "card-scoped export does not follow; use the full-chain export")
+    hashes = [_dec(e["row_hash"]) for e in events]
+    seqs = [e["seq"] for e in events]
+    newest = max(e["seq"] for e in events if e["card_id"] == card)
+    chosen = None
+    size = 0
+    for cp in sorted(checkpoints, key=lambda c: -c["seq_to"]):
+        if cp["seq_from"] != seqs[0] or cp["seq_to"] < newest:
+            continue
+        n = sum(1 for q in seqs if q <= cp["seq_to"])
+        if tenant_root(hashes[:n]) == _dec(cp["root_hash"]):
+            chosen, size = cp, n
+            break
+    if chosen is None:
+        raise ValueError(
+            f"no tenant checkpoint covers card {card}'s newest event (seq "
+            f"{newest}) yet — the card-scoped export would place its events "
+            "under no signed root; seal the chain first")
+    own = [e for e in events if e["card_id"] == card]
+    return own, hashes, seqs, chosen, size
+
+
+def plan_bulk_export(
+    conn,
+    *,
+    tenant_id: str,
+    card_id: str,
+    scoped: bool = False,
+) -> dict[str, Any]:
+    """Read-only inspection returning the exact `(export_scope, subject_count,
+    query_hash, threshold, requires_dual_control)` binding needed to initiate
+    a `bulk_person_export` dual-control ceremony. Returns zero PII."""
+    canon_tenant = canonicalize_exact_uuid(tenant_id, field="tenant_id")
+    (
+        canon_card,
+        _dc_args,
+        events,
+        _card_merkle,
+        checkpoints,
+        threshold,
+        snapshot_sum,
+        snapshot_notice_links,
+    ) = _read_export_snapshot(
+        conn,
+        tenant_id=canon_tenant,
+        card_id=card_id,
+        scoped=scoped,
+    )
+    if scoped:
+        own, _hashes, _seqs, _chosen, _size = _select_scoped_anchor(
+            card=canon_card,
+            events=events,
+            checkpoints=checkpoints,
+        )
+        exported_events = own
+    else:
+        exported_events = events
+    subject_count = estimate_exported_subjects(
+        exported_events,
+        snapshot_subject_sum=snapshot_sum,
+        snapshot_notice_links=snapshot_notice_links,
+    )
+    export_scope = export_scope_for_card(canon_card, scoped=scoped)
+    query_hash = compute_export_query_hash(
+        tenant_id=canon_tenant,
+        card_id=canon_card,
+        scoped=scoped,
+    )
+    return {
+        "tenant_id": canon_tenant,
+        "card_id": canon_card,
+        "scoped": scoped,
+        "export_scope": export_scope,
+        "query_hash": query_hash,
+        "query_hash_hex": query_hash.hex(),
+        "subject_count": subject_count,
+        "threshold": threshold,
+        "requires_dual_control": subject_count > threshold,
+    }
+
+
+def export_card(
+    conn,
+    *,
+    tenant_id: str,
+    card_id: str,
+    dual_control_request_id: str | None = None,
+    dual_control_now: datetime | None = None,
+    dual_control_zone: str | None = None,
+    executed_by_ref: str = "proof-export",
+) -> dict:
     """Read the sealed proof for `card_id`'s tenant and return a
     JSON-serializable export (the FULL genesis-rooted chain + every card's
     Merkle leaves + every checkpoint). Raises ValueError if the card has no
     events, or the tenant has no checkpoint at all — we refuse to mint a proof
-    that must fail rather than hand a skeptic a doomed bundle."""
-    with conn.cursor() as cur:
-        events, card_merkle, checkpoints = _read_chain_rows(
-            cur, tenant_id=tenant_id, card_id=str(card_id)
+    that must fail rather than hand a skeptic a doomed bundle.
+
+    When the exported subject count exceeds the ratified `blast_radius_cap`
+    policy threshold, requires and atomically consumes a countersigned
+    campus-wide `bulk_person_export` dual-control authorization bound to
+    `(tenant_id, f'card:{card_id}', subject_count, query_hash)`."""
+    canon_tenant = canonicalize_exact_uuid(tenant_id, field="tenant_id")
+    (
+        canon_card,
+        dc_args,
+        events,
+        card_merkle,
+        checkpoints,
+        threshold,
+        snapshot_sum,
+        snapshot_notice_links,
+    ) = _read_export_snapshot(
+        conn,
+        tenant_id=canon_tenant,
+        card_id=card_id,
+        scoped=False,
+        validate_dc_args=lambda: _validate_dual_control_args(
+            dual_control_request_id=dual_control_request_id,
+            dual_control_now=dual_control_now,
+            dual_control_zone=dual_control_zone,
+            executed_by_ref=executed_by_ref,
+        ),
+    )
+    assert dc_args is not None
+    req_id, dc_now, executor = dc_args
+    raw_subject_count = estimate_exported_subjects(
+        events,
+        snapshot_subject_sum=snapshot_sum,
+        snapshot_notice_links=snapshot_notice_links,
+    )
+    if req_id is not None and raw_subject_count > threshold:
+        adjusted_count = estimate_exported_subjects(
+            events,
+            snapshot_subject_sum=snapshot_sum,
+            exclude_dual_control_request_id=req_id,
+            exclude_dual_control_target_ref=export_scope_for_card(
+                canon_card, scoped=False
+            ),
+            snapshot_notice_links=snapshot_notice_links,
         )
+        subject_count = (
+            adjusted_count if adjusted_count > threshold else raw_subject_count
+        )
+    else:
+        subject_count = raw_subject_count
+    _enforce_bulk_export_dual_control(
+        conn,
+        tenant_id=canon_tenant,
+        card_id=canon_card,
+        scoped=False,
+        subject_count=subject_count,
+        threshold=threshold,
+        dual_control_request_id=req_id,
+        dual_control_now=dc_now,
+        executed_by_ref=executor,
+    )
     return {"format_version": FORMAT_VERSION, "events": events,
             "card_merkle": card_merkle, "checkpoints": checkpoints}
 
@@ -346,7 +883,16 @@ def _tenant_path(row_hashes: list[bytes], m: int) -> list[list[str]]:
         ["L", tenant_root(row_hashes[:k]).hex()]]
 
 
-def export_card_scoped(conn, *, tenant_id: str, card_id: str) -> dict:
+def export_card_scoped(
+    conn,
+    *,
+    tenant_id: str,
+    card_id: str,
+    dual_control_request_id: str | None = None,
+    dual_control_now: datetime | None = None,
+    dual_control_zone: str | None = None,
+    executed_by_ref: str = "proof-export",
+) -> dict:
     """The CARD-SCOPED export (format version 2, the lead's D12): the
     card's events only, never another card's nor a card-free one; the
     card's `card_merkle` leaves and its own checkpoint rows; ONE tenant
@@ -364,45 +910,62 @@ def export_card_scoped(conn, *, tenant_id: str, card_id: str) -> dict:
     has no events, when no tenant checkpoint covers its newest event yet,
     and when a `card.merged` event links the card (ARCHITECTURE.md's
     forever-compatibility paragraph: a merged card's export carries its
-    predecessor's leaves, which this export does not follow)."""
-    from packages.spine.store.anchor import tenant_root
+    predecessor's leaves, which this export does not follow).
+
+    When the card's own exported subject count exceeds the ratified
+    `blast_radius_cap` threshold, requires and atomically consumes a
+    countersigned campus-wide `bulk_person_export` dual-control authorization
+    bound to `(tenant_id, f'card_scoped:{card_id}', subject_count, query_hash)`."""
     from packages.spine.store.merkle import leaf_hash, merkle_root
-    full = export_card(conn, tenant_id=tenant_id, card_id=card_id)
-    events = full["events"]
-    card = str(card_id)
-    # ponytail: a merge is detected as a `card.merged` event whose card_id
-    # is this card, or whose payload, read as JSON text, carries the card's
-    # id. Nothing in production stages that literal at present (0002 lists
-    # it and the statespec models it), so any mention refuses. Its ceiling:
-    # a merge recorded under another literal is not seen. Follow the merge
-    # edge when a writer lands.
-    if any(e["literal"] == "card.merged" and (
-            e["card_id"] == card or card in json.dumps(e["payload"]))
-           for e in events):
-        raise ValueError(
-            f"card {card} is linked by a card.merged event — a merged card's "
-            "export must carry its predecessor's leaves, which the "
-            "card-scoped export does not follow; use the full-chain export")
-    hashes = [_dec(e["row_hash"]) for e in events]
-    seqs = [e["seq"] for e in events]
-    newest = max(e["seq"] for e in events if e["card_id"] == card)
-    chosen = None
-    for cp in sorted(full["checkpoints"], key=lambda c: -c["seq_to"]):
-        if cp["seq_from"] != seqs[0] or cp["seq_to"] < newest:
-            continue
-        n = sum(1 for q in seqs if q <= cp["seq_to"])
-        if tenant_root(hashes[:n]) == _dec(cp["root_hash"]):
-            chosen, size = cp, n
-            break
-    if chosen is None:
-        raise ValueError(
-            f"no tenant checkpoint covers card {card}'s newest event (seq "
-            f"{newest}) yet — the card-scoped export would place its events "
-            "under no signed root; seal the chain first")
-    own = [e for e in events if e["card_id"] == card]
+
+    canon_tenant = canonicalize_exact_uuid(tenant_id, field="tenant_id")
+    (
+        canon_card,
+        dc_args,
+        events,
+        card_merkle,
+        checkpoints,
+        threshold,
+        snapshot_sum,
+        snapshot_notice_links,
+    ) = _read_export_snapshot(
+        conn,
+        tenant_id=canon_tenant,
+        card_id=card_id,
+        scoped=True,
+        validate_dc_args=lambda: _validate_dual_control_args(
+            dual_control_request_id=dual_control_request_id,
+            dual_control_now=dual_control_now,
+            dual_control_zone=dual_control_zone,
+            executed_by_ref=executed_by_ref,
+        ),
+    )
+    assert dc_args is not None
+    req_id, dc_now, executor = dc_args
+    own, hashes, seqs, chosen, size = _select_scoped_anchor(
+        card=canon_card,
+        events=events,
+        checkpoints=checkpoints,
+    )
+    subject_count = estimate_exported_subjects(
+        own,
+        snapshot_subject_sum=snapshot_sum,
+        snapshot_notice_links=snapshot_notice_links,
+    )
+    _enforce_bulk_export_dual_control(
+        conn,
+        tenant_id=canon_tenant,
+        card_id=canon_card,
+        scoped=True,
+        subject_count=subject_count,
+        threshold=threshold,
+        dual_control_request_id=req_id,
+        dual_control_now=dc_now,
+        executed_by_ref=executor,
+    )
     # the card's own rows: from its first seq, over its root at their head
     mine = []
-    for cp in full["checkpoints"]:
+    for cp in checkpoints:
         leaves = [leaf_hash(_dec(e["row_hash"])) for e in own
                   if e["seq"] <= cp["seq_to"]]
         if (cp["seq_from"] == own[0]["seq"] and leaves
@@ -410,41 +973,30 @@ def export_card_scoped(conn, *, tenant_id: str, card_id: str) -> dict:
             mine.append(cp)
     for e in own:
         e["tenant_path"] = _tenant_path(hashes[:size], seqs.index(e["seq"]))
-    return {"format_version": full["format_version"], "events": own,
-            "card_merkle": [m for m in full["card_merkle"]
-                            if m["card_id"] == card],
+    return {"format_version": FORMAT_VERSION, "events": own,
+            "card_merkle": [m for m in card_merkle if m["card_id"] == canon_card],
             "checkpoints": mine + [chosen]}
 
 
-def write_export(path, export: dict) -> None:
-    """Serialize an export to a FILE — sorted keys + indent so a human and a
-    diff can both read it, newline-terminated."""
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(export, f, sort_keys=True, indent=2, ensure_ascii=True)
-        f.write("\n")
+def serialize_export_bytes(export: dict) -> bytes:
+    """Serialize an export dict to canonical UTF-8 JSON bytes — sorted keys +
+    indent, newline-terminated, byte-for-byte identical to `write_export` with
+    zero disk I/O."""
+    return (
+        json.dumps(export, sort_keys=True, indent=2, ensure_ascii=True) + "\n"
+    ).encode("utf-8")
 
 
-def read_export(path) -> dict:
-    """Read an export FILE back into the bytes-bearing form `verify_export`
-    consumes. Raises (KeyError/ValueError) on a malformed file — a missing key
-    or corrupt base64 — so a skeptic learns the bundle is broken, never a
-    silent pass. (`verify_export` is what renders a VALID export's verdict;
-    this only reconstitutes the bytes.) A CHECKPOINT ROW is the exception
-    (P-1b, door 4483 A1, 2026-09-24): one whose `root_hash` does not decode
-    — or that is no object at all — is left as it came, for `verify_export`
-    to NAME while it reads the rest; this used to refuse the whole file.
-    And a file nested past what `json` itself can parse (Python 3.12: about
-    10,000 deep) is handed on as a value nested past `verify.MAX_DEPTH`,
-    which `verify_export` refuses `unusable`, the CLI's exit 2, in the CLI's
-    words: it raised `RecursionError` here (door 4624's A1)."""
-    with open(path, "r", encoding="utf-8") as f:
-        try:
-            export = json.load(f)
-        except RecursionError:
-            export = []
-            for _ in range(MAX_DEPTH):
-                export = [export]
-            return {"nested past the parser's own limit": export}
+def parse_export_bytes(data: bytes | str) -> dict:
+    """Parse serialized export JSON bytes or text into the bytes-bearing form
+    `verify_export` consumes, matching `read_export` with zero disk I/O."""
+    try:
+        export = json.loads(data)
+    except RecursionError:
+        nested: list[Any] = []
+        for _ in range(MAX_DEPTH):
+            nested = [nested]
+        return {"nested past the parser's own limit": nested}
     defect = _find_string_defect(export)
     if defect is not None:
         raise ValueError(f"export string {defect}")
@@ -461,3 +1013,27 @@ def read_export(path) -> dict:
             except (KeyError, TypeError, ValueError):
                 pass  # a malformed row: verify_export names it (P-1b)
     return export
+
+
+def write_export(path, export: dict) -> None:
+    """Serialize an export to a FILE — sorted keys + indent so a human and a
+    diff can both read it, newline-terminated."""
+    with open(path, "wb") as f:
+        f.write(serialize_export_bytes(export))
+
+
+def read_export(path) -> dict:
+    """Read an export FILE back into the bytes-bearing form `verify_export`
+    consumes. Raises (KeyError/ValueError) on a malformed file — a missing key
+    or corrupt base64 — so a skeptic learns the bundle is broken, never a
+    silent pass. (`verify_export` is what renders a VALID export's verdict;
+    this only reconstitutes the bytes.) A CHECKPOINT ROW is the exception
+    (P-1b, door 4483 A1, 2026-09-24): one whose `root_hash` does not decode
+    — or that is no object at all — is left as it came, for `verify_export`
+    to NAME while it reads the rest; this used to refuse the whole file.
+    And a file nested past what `json` itself can parse (Python 3.12: about
+    10,000 deep) is handed on as a value nested past `verify.MAX_DEPTH`,
+    which `verify_export` refuses `unusable`, the CLI's exit 2, in the CLI's
+    words: it raised `RecursionError` here (door 4624's A1)."""
+    with open(path, "r", encoding="utf-8") as f:
+        return parse_export_bytes(f.read())

@@ -321,9 +321,13 @@ class TestSendableForThaw2617(unittest.TestCase):
                                 return False
 
                             def execute(self_c, sql, params=None):
-                                parent._calls += 1
+                                self_c._sql = sql
+                                if "current_tenant" not in sql:
+                                    parent._calls += 1
 
                             def fetchone(self_c):
+                                if "current_tenant" in self_c._sql:
+                                    return (T_CAMPUS_A,)
                                 if parent._calls == 1:
                                     return (
                                         art,
@@ -398,9 +402,13 @@ class TestSendableForThaw2617(unittest.TestCase):
                                 return False
 
                             def execute(self_c, sql, params=None):
-                                parent._calls += 1
+                                self_c._sql = sql
+                                if "current_tenant" not in sql:
+                                    parent._calls += 1
 
                             def fetchone(self_c):
+                                if "current_tenant" in self_c._sql:
+                                    return (T_CAMPUS_A,)
                                 if parent._calls == 1:
                                     return (
                                         art, good_hash, "routine", False, False,
@@ -434,11 +442,15 @@ class TestSendableForThaw2617(unittest.TestCase):
                         return False
 
                     def execute(self_c, sql, params=None):
-                        parent._calls += 1
+                        self_c._sql = sql
+                        if "current_tenant" not in sql:
+                            parent._calls += 1
                         if "FROM spine.impact_snapshots" in sql:
                             raise AssertionError("must not query impact_snapshots with malformed UUID")
 
                     def fetchone(self_c):
+                        if "current_tenant" in self_c._sql:
+                            return (T_CAMPUS_A,)
                         return (
                             bad_snap_art, bad_snap_hash, "routine", False, False,
                             own[0], own[1], own[2], own[3],
@@ -2075,10 +2087,17 @@ class TestRound2SideKickCures(unittest.TestCase):
             def __exit__(self, exc_type, exc, tb):
                 return False
 
+        try:
+            from psycopg.pq import TransactionStatus as _TxStatus
+            _idle_status = _TxStatus.IDLE
+        except ImportError:
+            _idle_status = 0
+
         class _Conn:
             autocommit = True
             closed = False
-            info = type("_Info", (), {"transaction_status": 0})()
+            broken = False
+            info = type("_Info", (), {"transaction_status": _idle_status})()
 
             def transaction(self):
                 return _Tx()

@@ -104,7 +104,7 @@ class _FakeDB:
             "state": "queued",
             "outcome": None,
             "code_mac": None,
-            "stale": False,
+            "requested_at": datetime(2026, 12, 14, 12, 0, 0, tzinfo=timezone.utc),
         }
         self.row_order.append(sid)
         return sid
@@ -166,6 +166,10 @@ class _FakeCursor:
             self._result = [(None,)]
             return
 
+        if "SELECT clock_timestamp()" in sql:
+            self._result = [(datetime(2026, 12, 14, 12, 0, 0, tzinfo=timezone.utc),)]
+            return
+
         if "UPDATE spine.member_sign_ins SET state = 'done', outcome = %(o)s" in sql:
             # Batch _settle in lane()
             self.rowcount = 0
@@ -181,11 +185,11 @@ class _FakeCursor:
             return
 
         if "SELECT s.state, s.challenge_hash, s.handle_mac, s.contact_ids" in sql:
-            _stale_mins, tenant_id, sid = params
+            tenant_id, sid = params
             r = db.rows.get(sid)
             if r is not None and r["tenant_id"] == tenant_id:
                 self._result = [(r["state"], r["challenge_hash"], r["handle_mac"],
-                                 copy.deepcopy(r["contact_ids"]), r["stale"])]
+                                 copy.deepcopy(r["contact_ids"]), r["requested_at"])]
             return
 
         if "SELECT DISTINCT c.endpoint FROM spine.member_contacts" in sql:
@@ -204,7 +208,7 @@ class _FakeCursor:
             return
 
         if "count(*) FILTER" in sql and "spine.member_sign_ins" in sql:
-            _short_mins, _long_mins, tenant_id, mac = params
+            _at1, _short_mins, _at2, _long_mins, tenant_id, mac = params
             counted = sum(
                 1 for r in db.rows.values()
                 if r["tenant_id"] == tenant_id
@@ -217,7 +221,7 @@ class _FakeCursor:
         if "UPDATE spine.member_sign_ins SET state = 'sending'" in sql:
             if db.on_t1_update is not None:
                 db.on_t1_update()
-            code_mac, _mins, tenant_id, sid = params
+            code_mac, _sent_at, _exp_at, _mins, tenant_id, sid = params
             r = db.rows[sid]
             if r["tenant_id"] == tenant_id and r["state"] == "queued":
                 r["state"] = "sending"
@@ -397,9 +401,10 @@ class MemberSignInCloseUnitTests(unittest.TestCase):
                 db.events,
             )
 
-    def test_F4_close_oserror_after_unexpected_send_crash_does_not_mask_send_error(self):
-        """When `send()` crashes outside the provider vocabulary (`RuntimeError`) AND `close()` also raises
-        `OSError`, `close()` still runs, the row stays `'sending'` (F14), and `lane()` reports `RuntimeError`."""
+    def test_F4_close_oserror_after_unexpected_send_crash_settles_ambiguous_and_scrubs_contacts(self):
+        """#3684: when `send()` crashes outside the provider vocabulary (`RuntimeError`) after T1 committed
+        `'sending'` AND `close()` also raises `OSError`, T2 settles `done/ambiguous` with `contact_ids=None`
+        before `close()`, `close()` still runs with its `OSError` isolated, and `lane()` reports `ambiguous=1`."""
         ep = _fictional_phone(4)
         db = _FakeDB(ep)
         sid = db.add_queued(4)
@@ -409,12 +414,21 @@ class MemberSignInCloseUnitTests(unittest.TestCase):
             close_error=OSError(errno.EBADF, "Bad file descriptor"),
             fail_close_from_call=2,
         )
-        with self.assertLogs(ms.__name__, level=logging.WARNING):
+        with self.assertLogs(ms.__name__, level=logging.WARNING) as logs:
             report = self._run_lane(db, adapter)
-            self.assertEqual(report, {"errors": [{"code": "send", "error": "RuntimeError"}]})
+            self.assertEqual(report, {"ambiguous": 1})
             self.assertEqual(adapter.close_calls, [1, 2])
-            self.assertEqual(db.rows[sid]["state"], "sending")
-            self.assertIsNone(db.rows[sid]["outcome"])
+            self.assertEqual(db.rows[sid]["state"], "done")
+            self.assertEqual(db.rows[sid]["outcome"], "ambiguous")
+            self.assertIsNone(db.rows[sid]["contact_ids"])
+            self.assertLess(
+                db.events.index(f"T2:commit:done:ambiguous:{sid}"),
+                db.events.index(f"wire:close:2:{sid}"),
+                db.events,
+            )
+        joined = "\n".join(logs.output)
+        self.assertIn("RuntimeError", joined)
+        self.assertIn("OSError", joined)
 
     def test_F5_close_oserror_when_T1_raises_still_closes_wire_and_preserves_T1_error(self):
         """When T1 raises before `send()` AND `wire_open.close()` also raises `OSError`, `send()` never runs,

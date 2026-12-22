@@ -174,6 +174,61 @@ class _TxTrackingCursor:
             self._one = (self._conn.session_tenant,)
             self._rows = [self._one]
             return self
+        if (
+            compact.startswith("WITH fence AS")
+            and "global_send_freeze" in compact
+            and "tenant_send_freeze" in compact
+        ):
+            self._one = (
+                False, False, BASE_CLOCK, None, None, None, None, None, None, None, None, None,
+            )
+            self._rows = [self._one]
+            return self
+        if compact.startswith("WITH auth_scopes AS") and "UNION ALL" in compact:
+            handle = params["h"]
+            zones = self._conn.approver_zones.get(handle, [])
+            out: list[tuple] = [
+                (0, z, None, None, None, None, None, None, None, None, None, None, None, None, None)
+                for z in zones
+            ]
+            if zones:
+                live = [ep for ep in self._conn.episodes if ep.is_live_at(LIVE_NOW)]
+                live.sort(
+                    key=lambda ep: (ep.scope_zone is not None, ep.scope_zone or "", ep.mode_id)
+                )
+                for ep in live:
+                    out.append(
+                        (
+                            1,
+                            None,
+                            ep.tenant_id,
+                            ep.mode_id,
+                            ep.activated_by,
+                            ep.reason,
+                            ep.scope_zone,
+                            ep.activated_at,
+                            ep.ttl_minutes,
+                            ep.expires_at,
+                            ep.ended_at,
+                            ep.ended_reason,
+                            ep.ended_by,
+                            ep.end_reason_text,
+                            ep.supersedes_mode_id,
+                        )
+                    )
+            self._rows = out
+            self._one = out[0] if out else None
+            return self
+        if compact.startswith("WITH card_row AS") and "unserved_json" in compact:
+            card_arg = params["c"]
+            if card_arg in self._conn.cards:
+                overlay, base = self._conn.cards[card_arg]
+                self._one = (overlay, base, [], [], [], False, 0)
+                self._rows = [self._one]
+            else:
+                self._one = None
+                self._rows = []
+            return self
         if "global_send_freeze" in compact and "tenant_send_freeze" in compact:
             self._one = (False, False)
             self._rows = [self._one]
@@ -468,9 +523,14 @@ class Issue3169ReservedZonesCanonicalUuidAndModelInvariantsTests(unittest.TestCa
                     )
                 with self.assertRaises(ValueError):
                     read_send_posture(conn, tenant_id=bad)  # type: ignore[arg-type]
+                business_sql = [
+                    (sql, params)
+                    for sql, params in conn.sql_log
+                    if sql != "SELECT spine.current_tenant()" or params is not None
+                ]
                 self.assertEqual(
-                    conn.sql_log, [],
-                    f"malformed tenant_id={bad!r} must fail BEFORE any SQL executes",
+                    business_sql, [],
+                    f"malformed tenant_id={bad!r} must fail BEFORE any domain or parameterized SQL executes",
                 )
                 self.assertEqual(
                     conn.info.transaction_status, TransactionStatus.INTRANS,

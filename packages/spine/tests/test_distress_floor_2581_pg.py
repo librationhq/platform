@@ -170,6 +170,17 @@ class DistressFloor2581LivePg(unittest.TestCase):
             cur.execute(sql, params)
             return cur.fetchall() if cur.description else []
 
+    def _admin_q(self, tenant_id: str, sql: str, *params):
+        # Fixture setup only: 0160's cards_monotonic_state_guard forbids
+        # non-superuser shortcut jumps on spine.cards; all runtime calls
+        # remain on spine_app.
+        with psycopg.connect(db_util.DSN, autocommit=True) as admin:
+            with admin.transaction():
+                with admin.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id', %s, true)", (str(tenant_id),))
+                    cur.execute(sql, params)
+                    return cur.fetchall() if cur.description else []
+
     def _deadlocks(self) -> int:
         with psycopg.connect(db_util.DSN, autocommit=True) as admin:
             return admin.execute(
@@ -366,7 +377,8 @@ class DistressFloor2581LivePg(unittest.TestCase):
         g1 = self._normal_report("Aspen Hall west door squeaks.")
         c1, r1 = g1["card_id"], g1["report_id"]
         self._seed_membership("ratified-overflow-01@example.edu")
-        self._q(
+        self._admin_q(
+            T1,
             "UPDATE spine.cards SET base = 'triage_review' WHERE tenant_id = %s AND card_id = %s",
             T1,
             c1,
@@ -406,7 +418,8 @@ class DistressFloor2581LivePg(unittest.TestCase):
         self._clear_overflow()
         g2 = self._normal_report("Aspen Hall west door hinge loose.")
         c2 = g2["card_id"]
-        self._q(
+        self._admin_q(
+            T1,
             "UPDATE spine.cards SET base = 'triaged' WHERE tenant_id = %s AND card_id = %s",
             T1,
             c2,
@@ -457,7 +470,8 @@ class DistressFloor2581LivePg(unittest.TestCase):
         g1 = self._normal_report("Aspen Hall west entrance light flickering.")
         c1, r1 = g1["card_id"], g1["report_id"]
         self._seed_membership("toctou-assess-01@example.edu")
-        self._q(
+        self._admin_q(
+            T1,
             "UPDATE spine.cards SET base = 'active', resolve = 'owner_assigned', "
             "protect = 'impact_assessing' WHERE tenant_id = %s AND card_id = %s",
             T1,
@@ -506,7 +520,8 @@ class DistressFloor2581LivePg(unittest.TestCase):
         self._clear_overflow()
         g2 = self._normal_report("Aspen Hall west entrance sign loose.")
         c2 = g2["card_id"]
-        self._q(
+        self._admin_q(
+            T1,
             "UPDATE spine.cards SET base = 'active', resolve = 'owner_assigned', "
             "protect = 'guiding' WHERE tenant_id = %s AND card_id = %s",
             T1,
@@ -580,7 +595,8 @@ class DistressFloor2581LivePg(unittest.TestCase):
         # (c) Two-connection door-busy fail-tight on compose_notice() (zero block/deadlock)
         g3 = self._normal_report("Aspen Hall west entrance mat shifted.")
         c3 = g3["card_id"]
-        self._q(
+        self._admin_q(
+            T1,
             "UPDATE spine.cards SET base = 'active', resolve = 'owner_assigned', "
             "protect = 'guiding' WHERE tenant_id = %s AND card_id = %s",
             T1,
@@ -681,7 +697,10 @@ class DistressFloor2581LivePg(unittest.TestCase):
                 }
             ),
         )
-        self._q(
+        # Fixture setup only: 0162's intake_overflow_guard forbids non-superuser
+        # inserts of pre-drained rows; runtime distress-floor reads stay on spine_app.
+        self._admin_q(
+            T1,
             "INSERT INTO spine.intake_overflow (tenant_id, payload, priority, drained_at) "
             "VALUES (%s, %s, 'tripwire_lexicon', now())",
             T1,
@@ -783,12 +802,16 @@ class DistressFloor2581LivePg(unittest.TestCase):
                 intake_priority="normal",
             )
             cid = got["card_id"]
-            with hex_conn.cursor() as cur:
-                cur.execute(
-                    "UPDATE spine.cards SET base = %s, resolve = %s, protect = %s "
-                    "WHERE tenant_id = %s AND card_id = %s",
-                    (base, resolve, protect, T_HEX, cid),
-                )
+            self._admin_q(
+                T_HEX,
+                "UPDATE spine.cards SET base = %s, resolve = %s, protect = %s "
+                "WHERE tenant_id = %s AND card_id = %s",
+                base,
+                resolve,
+                protect,
+                T_HEX,
+                cid,
+            )
             return cid
 
         spellings = (
@@ -852,16 +875,33 @@ class DistressFloor2581LivePg(unittest.TestCase):
                         (f"{T_HEX}:member_web",),
                     )
                     # 1. compose_notice
-                    nid = notify_compose.compose_notice(
-                        hex_conn,
-                        tenant_id=spelling,
-                        card_id=c_compose,
-                        audience_idx=0,
-                        owner_ref="seat-aspen-ops",
-                        entities=["entr-aspen-west"],
-                        urgency="routine",
-                        safety_adjacent=False,
-                    )
+                    if label == "urn_uuid":
+                        # #3231: compose_notice canonicalizes tenant_id via
+                        # require_canonical_uuid and refuses urn:uuid: cleanly
+                        # with ValueError (never raw 22P02 or lock-key drift).
+                        nid = None
+                        with self.assertRaises(ValueError):
+                            notify_compose.compose_notice(
+                                hex_conn,
+                                tenant_id=spelling,
+                                card_id=c_compose,
+                                audience_idx=0,
+                                owner_ref="seat-aspen-ops",
+                                entities=["entr-aspen-west"],
+                                urgency="routine",
+                                safety_adjacent=False,
+                            )
+                    else:
+                        nid = notify_compose.compose_notice(
+                            hex_conn,
+                            tenant_id=spelling,
+                            card_id=c_compose,
+                            audience_idx=0,
+                            owner_ref="seat-aspen-ops",
+                            entities=["entr-aspen-west"],
+                            urgency="routine",
+                            safety_adjacent=False,
+                        )
                     # 2. assess_and_draft
                     drafted = notify_draft.assess_and_draft(
                         hex_conn,
@@ -875,17 +915,35 @@ class DistressFloor2581LivePg(unittest.TestCase):
                     )
                     # 3. route_card
                     cb = []
-                    routed = route_card(
-                        hex_conn,
-                        tenant_id=spelling,
-                        card_id=c_route,
-                        issue_class="access.entrance",
-                        entities=["entr-aspen-west"],
-                        urgency="routine",
-                        calendar_window="business_hours",
-                        now=FIXED_NOW,
-                        on_distress=lambda: cb.append(True),
-                    )
+                    if label == "urn_uuid":
+                        # #3315: route_card canonicalizes tenant_id via
+                        # require_canonical_uuid and refuses urn:uuid: cleanly
+                        # with ValueError (never raw 22P02 or lock-key drift).
+                        routed = None
+                        with self.assertRaises(ValueError):
+                            route_card(
+                                hex_conn,
+                                tenant_id=spelling,
+                                card_id=c_route,
+                                issue_class="access.entrance",
+                                entities=["entr-aspen-west"],
+                                urgency="routine",
+                                calendar_window="business_hours",
+                                now=FIXED_NOW,
+                                on_distress=lambda: cb.append(True),
+                            )
+                    else:
+                        routed = route_card(
+                            hex_conn,
+                            tenant_id=spelling,
+                            card_id=c_route,
+                            issue_class="access.entrance",
+                            entities=["entr-aspen-west"],
+                            urgency="routine",
+                            calendar_window="business_hours",
+                            now=FIXED_NOW,
+                            on_distress=lambda: cb.append(True),
+                        )
                     # 4. _seal_pipeline
                     sealed_distress = P._seal_pipeline(
                         hex_conn,
@@ -901,24 +959,26 @@ class DistressFloor2581LivePg(unittest.TestCase):
                     )
 
                 with hex_conn.cursor() as cur:
-                    cur.execute(
-                        "SELECT urgency, safety_adjacent, template_id FROM spine.notices "
-                        "WHERE tenant_id = %s AND notice_id = %s",
-                        (T_HEX, nid),
-                    )
-                    u_c, sa_c, tid_c = cur.fetchone()
+                    if nid is not None:
+                        cur.execute(
+                            "SELECT urgency, safety_adjacent, template_id FROM spine.notices "
+                            "WHERE tenant_id = %s AND notice_id = %s",
+                            (T_HEX, nid),
+                        )
+                        u_c, sa_c, tid_c = cur.fetchone()
                     cur.execute(
                         "SELECT urgency, safety_adjacent, template_id FROM spine.notices "
                         "WHERE tenant_id = %s AND notice_id = %s",
                         (T_HEX, drafted["notice_id"]),
                     )
                     u_d, sa_d, tid_d = cur.fetchone()
-                    cur.execute(
-                        "SELECT payload FROM spine.event_staging "
-                        "WHERE tenant_id = %s AND card_id = %s AND literal = 'route.resolved'",
-                        (T_HEX, c_route),
-                    )
-                    route_payload = cur.fetchone()[0]
+                    if routed is not None:
+                        cur.execute(
+                            "SELECT payload FROM spine.event_staging "
+                            "WHERE tenant_id = %s AND card_id = %s AND literal = 'route.resolved'",
+                            (T_HEX, c_route),
+                        )
+                        route_payload = cur.fetchone()[0]
                     cur.execute(
                         "SELECT payload FROM spine.event_staging "
                         "WHERE tenant_id = %s AND card_id = %s AND literal = 'understand.pipeline_completed'",
@@ -926,11 +986,15 @@ class DistressFloor2581LivePg(unittest.TestCase):
                     )
                     seal_payload = cur.fetchone()[0]
 
-                self.assertEqual((u_c, sa_c, tid_c), ("critical", True, "ordinary.critical"))
+                if nid is not None:
+                    self.assertEqual((u_c, sa_c, tid_c), ("critical", True, "ordinary.critical"))
                 self.assertEqual((u_d, sa_d, tid_d), ("critical", True, "ordinary.critical"))
-                self.assertIsInstance(routed, Assignment)
-                self.assertEqual(cb, [True])
-                self.assertIs(route_payload.get("intake_distress"), True)
+                if routed is not None:
+                    self.assertIsInstance(routed, Assignment)
+                    self.assertEqual(cb, [True])
+                    self.assertIs(route_payload.get("intake_distress"), True)
+                else:
+                    self.assertEqual(cb, [])
                 self.assertIs(sealed_distress, True)
                 self.assertIs(seal_payload.get("clarify_responder_only"), True)
                 self.assertEqual(self._advisory_locks_held(hex_conn), 0)

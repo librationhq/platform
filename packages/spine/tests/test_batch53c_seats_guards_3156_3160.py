@@ -558,15 +558,17 @@ class Issue3159OperationalSeatEligibilityTest(unittest.TestCase):
             queries.append((compact, params))
             if compact == "SELECT spine.current_tenant()":
                 return (TENANT,)
+            if compact in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
+                return ("read committed",)
             if compact.startswith("SELECT acked_at, stale_sealed_at FROM spine.pages"):
                 return (None, "2026-12-15T00:00:00+00:00")
-            if "FROM spine.event_staging" in compact:
-                return ("__rows__", [("backup",)])
-            if compact.startswith("SELECT p.subject_kind, p.subject_id"):
-                return ("escalation_task", TASK_ID, False)
-            if compact.startswith("SELECT r.revision FROM spine.oncall_roster"):
+            if compact.startswith("SELECT o.operator_id FROM spine.operators o") or compact == "LOCK TABLE spine.operator_roles IN SHARE MODE":
+                return None
+            if compact.startswith("SELECT r.revision, r.endpoint FROM spine.pages p"):
                 # Departed or shield backup -> no eligible backup row returned.
                 return None
+            if compact.startswith("SELECT s.payload->>'cascade' FROM spine.event_staging"):
+                return ("__rows__", [("backup",)])
             if compact.startswith("INSERT INTO spine.page_deliveries"):
                 inserts.append((compact, params))
                 return (PAGE_ID,)
@@ -578,7 +580,8 @@ class Issue3159OperationalSeatEligibilityTest(unittest.TestCase):
 
         self.assertEqual(outcome, "manual")
         backup_selects = [
-            q for q, _ in queries if q.startswith("SELECT r.revision FROM spine.oncall_roster")
+            q for q, _ in queries
+            if q.startswith("SELECT r.revision, r.endpoint FROM spine.pages p")
         ]
         self.assertEqual(len(backup_selects), 1)
         self.assertIn("FROM spine.operators o", backup_selects[0])
@@ -605,6 +608,10 @@ class Issue3159OperationalSeatEligibilityTest(unittest.TestCase):
         def handler_backup_failover(sql, params, state):
             compact = " ".join(sql.split())
             seen_sqls.append(compact)
+            if compact.upper().startswith("SET TRANSACTION "):
+                return None
+            if compact in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
+                return ("read committed",)
             if compact.startswith("SELECT a.attempt_id FROM spine.page_delivery_attempts"):
                 return ("__rows__", [])
             if compact.startswith("SELECT a.page_id, a.slot, a.roster_revision"):
@@ -653,6 +660,8 @@ class Issue3159OperationalSeatEligibilityTest(unittest.TestCase):
 
         def handler_unroutable(sql, params, state):
             compact = " ".join(sql.split())
+            if compact.upper().startswith("SET TRANSACTION "):
+                return None
             if compact.startswith("SELECT a.attempt_id FROM spine.page_delivery_attempts"):
                 return ("__rows__", [])
             if compact.startswith("SELECT a.page_id, a.slot, a.roster_revision"):
@@ -667,6 +676,8 @@ class Issue3159OperationalSeatEligibilityTest(unittest.TestCase):
                 return ("__rows__", [(PAGE_ID, "escalation_task", "shield-officer", False, False)])
             if compact == "SELECT spine.current_tenant()":
                 return (TENANT,)
+            if compact in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
+                return ("read committed",)
             if compact.startswith("SELECT acked_at, stale_sealed_at FROM spine.pages"):
                 return (None, None)
             if compact.startswith("INSERT INTO spine.page_deliveries"):
@@ -697,8 +708,12 @@ class Issue3159OperationalSeatEligibilityTest(unittest.TestCase):
 
         def handler(sql, params, state):
             compact = " ".join(sql.split())
+            if compact in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
+                return ("read committed",)
             if compact.startswith("SELECT acked_at, stale_sealed_at FROM spine.pages"):
                 return (None, None)
+            if compact.startswith("SELECT o.operator_id FROM spine.operators o") or compact == "LOCK TABLE spine.operator_roles IN SHARE MODE":
+                return None
             if compact.startswith("INSERT INTO spine.page_delivery_attempts"):
                 seen_insert.append(compact)
                 return None  # refused by seat eligibility gate

@@ -9,20 +9,76 @@ moves and the record says so, or neither happens.
 """
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
+import re
 from dataclasses import asdict
+from types import MappingProxyType
 
 import psycopg
 
-from packages.spine.reasons import has_visible_character
+try:
+    from psycopg.pq import TransactionStatus as _PgTransactionStatus
+    _TX_IDLE = _PgTransactionStatus.IDLE
+    _TX_INTRANS = _PgTransactionStatus.INTRANS
+except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
+    _TX_IDLE = None
+    _TX_INTRANS = None
+
+from packages.spine.reasons import (
+    has_visible_character,
+    require_canonical_uuid,
+    require_visible_single_line,
+)
 from packages.spine.route.apply import _actor, _card_is_elevated, commit_action
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.verification import walk_facts
 from packages.spine.workorder.contract import (
     CONTRACT_VERSION, Created, CreateRequest, PollResult, RedactedPacketView,
     DIVERGENT_STATUS, FOREIGN_STATUS, POLLABLE_STATES, Refused,
+    _is_sealed_instance, _verify_redacted_packet,
     idempotency_key, is_name_shaped)
+
+_SURROGATE_OR_NUL_RE = re.compile(r"[\x00\ud800-\udfff]")
+
+
+@contextlib.contextmanager
+def _read_only_tx(conn):
+    """Wrap read-only queries on `autocommit=False, IDLE` connections inside
+    `with conn.transaction(): SET TRANSACTION READ ONLY` so no read or
+    pre-validation refusal leaks `IDLE -> INTRANS`."""
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None)
+    if tx_status is None or _TX_IDLE is None:
+        yield
+        return
+    if tx_status == _TX_IDLE:
+        if getattr(conn, "autocommit", False):
+            yield
+            return
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute("SET TRANSACTION READ ONLY")
+            yield
+        return
+    if tx_status == _TX_INTRANS:
+        yield
+        return
+    raise RuntimeError(
+        f"workorder read refused: connection transaction_status is "
+        f"{tx_status!r} (expected IDLE or INTRANS)"
+    )
+
+
+def _require_exact_text(value: object, *, field: str, allow_empty: bool = False) -> str:
+    if type(value) is not str:
+        raise ValueError(f"{field} must be an exact str")
+    if not allow_empty and not value:
+        raise ValueError(f"{field} must be non-empty")
+    if _SURROGATE_OR_NUL_RE.search(value) is not None:
+        raise ValueError(f"{field} must not contain NUL bytes or lone surrogates")
+    return value
 
 
 def compose_packet(conn, *, tenant_id: str, card_id: str) -> RedactedPacketView:
@@ -48,18 +104,23 @@ def compose_packet(conn, *, tenant_id: str, card_id: str) -> RedactedPacketView:
 
     Elevation is CARD-scoped through the same aggregation 0038's gate
     uses — one shared reader, not a second opinion."""
-    elevated = _card_is_elevated(conn, tenant_id, card_id)
-    with conn.cursor() as cur:
-        walk = walk_facts(cur, tenant_id, card_id)
-        cur.execute(
-            "SELECT to_char(min(received_at) AT TIME ZONE 'UTC', "
-            "        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'), count(*), "
-            "       min(CASE intake_priority "
-            "           WHEN 'tripwire_lexicon' THEN 0 "
-            "           WHEN 'lep_low_confidence' THEN 1 ELSE 2 END) "
-            "FROM spine.reports WHERE tenant_id = %s AND card_id = %s",
-            (tenant_id, card_id))
-        received_at, count, rank = cur.fetchone()
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_only_tx(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            card_id = require_canonical_uuid(card_id, field="card_id")
+        elevated = _card_is_elevated(conn, tenant_id, card_id)
+        with conn.cursor() as cur:
+            walk = walk_facts(cur, tenant_id, card_id)
+            cur.execute(
+                "SELECT to_char(min(received_at) AT TIME ZONE 'UTC', "
+                "        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'), count(*), "
+                "       min(CASE intake_priority "
+                "           WHEN 'tripwire_lexicon' THEN 0 "
+                "           WHEN 'lep_low_confidence' THEN 1 ELSE 2 END) "
+                "FROM spine.reports WHERE tenant_id = %s AND card_id = %s",
+                (tenant_id, card_id))
+            received_at, count, rank = cur.fetchone()
     # **FORMATTED EXPLICITLY, never rendered.** This read
     # `min(received_at)::text` and validated the result against a
     # pattern, so composability depended on the session's `DateStyle`:
@@ -112,6 +173,7 @@ def compose_packet(conn, *, tenant_id: str, card_id: str) -> RedactedPacketView:
 
 
 def packet_sha256(packet: RedactedPacketView) -> str:
+    _verify_redacted_packet(packet)
     return hashlib.sha256(
         json.dumps(asdict(packet), sort_keys=True).encode()).hexdigest()
 
@@ -124,12 +186,34 @@ def _refuse_a_foreign_contract(request: CreateRequest) -> None:
     speak is a caller error, not an operational outcome, so it is loud
     rather than a typed refusal: a `Refused` would invite a retry loop
     against a port that can never accept."""
-    if request.contract_version != CONTRACT_VERSION:
+    if type(request) is not CreateRequest:
+        raise ValueError(
+            "request must be an exact CreateRequest, not a subclass or "
+            "unrecognized type")
+    if not _is_sealed_instance(request, CreateRequest):
+        raise ValueError(
+            "request was not constructed through CreateRequest.__init__")
+    try:
+        contract_version = object.__getattribute__(request, "contract_version")
+        key = object.__getattribute__(request, "idempotency_key")
+        packet = object.__getattribute__(request, "packet")
+    except AttributeError as exc:
+        raise ValueError(
+            "request is missing a required CreateRequest attribute"
+        ) from exc
+    if type(contract_version) is not str:
+        raise ValueError(
+            f"this port speaks {CONTRACT_VERSION!r}; "
+            f"request.contract_version must be an exact str, got "
+            f"{type(contract_version).__name__}")
+    if contract_version != CONTRACT_VERSION:
         raise ValueError(
             f"this port speaks {CONTRACT_VERSION!r}; the request "
-            f"declares {request.contract_version!r}. A packet composed "
+            f"declares {contract_version!r}. A packet composed "
             "under a different contract may mean different things field "
             "for field, and guessing which is how a wire starts lying")
+    _require_exact_text(key, field="idempotency_key")
+    _verify_redacted_packet(packet)
 
 
 def _seal(cur, tenant_id, card_id, literal, payload):
@@ -153,6 +237,7 @@ def _move(conn, *, tenant_id, wo_id, card_id, expect, to, literal, payload):
     sources = (expect,) if isinstance(expect, str) else tuple(expect)
     with conn.transaction():
         with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
             cur.execute(
                 "UPDATE spine.work_orders SET state = %s, "
                 "updated_at = now() WHERE tenant_id = %s AND wo_id = %s "
@@ -188,15 +273,20 @@ def draft_work_order(conn, *, tenant_id: str, card_id: str,
     before any report read, packet composition, or lease INSERT runs, and
     the lock is released at commit before ``port.create`` is called.
     """
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     try:
         with conn.transaction():
             with conn.cursor() as cur:
                 assert_session_tenant(cur, tenant_id)
+                if type(refuse_elevated) is not bool:
+                    raise TypeError("refuse_elevated must be an exact bool")
+                card_id = require_canonical_uuid(card_id, field="card_id")
                 cur.execute(
                     "SELECT 1 FROM spine.cards WHERE tenant_id = %s "
                     "AND card_id = %s FOR SHARE",
                     (tenant_id, card_id))
-                cur.fetchone()
+                if cur.fetchone() is None:
+                    raise ValueError(f"no card {card_id}")
                 cur.execute(
                     "SELECT bool_or(shield_level = 'elevated') "
                     "FROM spine.reports "
@@ -205,7 +295,9 @@ def draft_work_order(conn, *, tenant_id: str, card_id: str,
                 elevated_row = cur.fetchone()
                 if refuse_elevated and bool(elevated_row and elevated_row[0]):
                     return Refused(cause="elevated_withheld")
-            packet = compose_packet(conn, tenant_id=tenant_id, card_id=card_id)
+            packet = _verify_redacted_packet(
+                compose_packet(conn, tenant_id=tenant_id, card_id=card_id)
+            )
             if refuse_elevated and packet.elevated:
                 return Refused(cause="elevated_withheld")
             sha = packet_sha256(packet)
@@ -238,53 +330,88 @@ def draft_work_order(conn, *, tenant_id: str, card_id: str,
         # and never a crash: a refusal is an OUTCOME of this contract.
         # (The key is recomputed for the refusal: the loser's aborted
         # transaction owns nothing.)
-        with conn.cursor() as cur:
-            cur.execute(
-                "SELECT count(*) FROM spine.work_orders WHERE "
-                "tenant_id = %s AND card_id = %s AND state = 'closed'",
-                (tenant_id, card_id))
-            gen = cur.fetchone()[0]
+        with _read_only_tx(conn):
+            with conn.cursor() as cur:
+                assert_session_tenant(cur, tenant_id)
+                cur.execute(
+                    "SELECT count(*) FROM spine.work_orders WHERE "
+                    "tenant_id = %s AND card_id = %s AND state = 'closed'",
+                    (tenant_id, card_id))
+                gen = cur.fetchone()[0]
         return Refused(cause="in_flight",
                        idempotency_key=idempotency_key(
                            tenant_id, card_id, generation=gen))
 
-    outcome = port.create(CreateRequest(idempotency_key=key, packet=packet))
-    if isinstance(outcome, Created) and not is_name_shaped(
-            outcome.their_ref or ""):
-        # **THE FILTER WAS ON THE TRUSTED HALF.** `record_manual_entry`
-        # checked the id a human types; this path wrote whatever a PORT
-        # answered with, straight into the store and the seal. A rider
-        # returned `Created(their_ref="Rowan Hale said the west door was
-        # propped, call 555-0164")` from a contract-conformant port and
-        # watched it land in both — in the cure whose own comment says
-        # `their_ref` is "precisely the field a Phase-2 wire polls on".
-        # A foreign system is the LESS trusted of the two, not the more.
-        # **A TYPED REFUSAL, NOT A CRASH** — the module's own ratio
-        # (`_refuse_a_foreign_contract`): a caller error is loud, an
-        # operational outcome is a refusal. A foreign system answering
-        # badly is an operational outcome, and raising here left the
-        # draft row committed, the card's lease HELD, and no
-        # `sync_degraded` seal — the outage invisible in the record and
-        # the card recoverable only by an explicit abandonment.
-        outcome = Refused(cause="their_ref_not_a_name",
+    raw_outcome = port.create(CreateRequest(idempotency_key=key, packet=packet))
+    created_ref: str | None = None
+    if type(raw_outcome) is Created:
+        if _is_sealed_instance(raw_outcome, Created):
+            try:
+                raw_their_ref = object.__getattribute__(raw_outcome, "their_ref")
+            except AttributeError:
+                raw_their_ref = None
+            if type(raw_their_ref) is str and is_name_shaped(raw_their_ref):
+                created_ref = raw_their_ref
+                outcome: Created | Refused = Created(their_ref=created_ref)
+            else:
+                # **THE FILTER WAS ON THE TRUSTED HALF.** `record_manual_entry`
+                # checked the id a human types; this path wrote whatever a PORT
+                # answered with, straight into the store and the seal. A rider
+                # returned `Created(their_ref="Rowan Hale said the west door was
+                # propped, call 555-0164")` from a contract-conformant port and
+                # watched it land in both — in the cure whose own comment says
+                # `their_ref` is "precisely the field a Phase-2 wire polls on".
+                # A foreign system is the LESS trusted of the two, not the more.
+                # **A TYPED REFUSAL, NOT A CRASH** — the module's own ratio
+                # (`_refuse_a_foreign_contract`): a caller error is loud, an
+                # operational outcome is a refusal. A foreign system answering
+                # badly is an operational outcome, and raising here left the
+                # draft row committed, the card's lease HELD, and no
+                # `sync_degraded` seal — the outage invisible in the record and
+                # the card recoverable only by an explicit abandonment.
+                outcome = Refused(cause="their_ref_not_a_name",
+                                  packet_sha256=sha, idempotency_key=key)
+        else:
+            outcome = Refused(cause="port_outcome_invalid",
+                              packet_sha256=sha, idempotency_key=key)
+    elif type(raw_outcome) is Refused:
+        if _is_sealed_instance(raw_outcome, Refused):
+            try:
+                raw_cause = object.__getattribute__(raw_outcome, "cause")
+            except AttributeError:
+                raw_cause = None
+            safe_cause = (
+                raw_cause
+                if (type(raw_cause) is str and is_name_shaped(raw_cause))
+                else "port_refused_unvalidated"
+            )
+            outcome = Refused(cause=safe_cause,
+                              packet_sha256=sha, idempotency_key=key)
+        else:
+            outcome = Refused(cause="port_outcome_invalid",
+                              packet_sha256=sha, idempotency_key=key)
+    else:
+        outcome = Refused(cause="port_outcome_invalid",
                           packet_sha256=sha, idempotency_key=key)
-    if isinstance(outcome, Created):
+
+    if created_ref is not None:
         _move(conn, tenant_id=tenant_id, wo_id=wo_id, card_id=card_id,
               expect="draft", to="pushed", literal="workorder.pushed",
               payload={"wo_id": wo_id, "idempotency_key": key,
                        "packet_sha256": sha, **_actor("workorder.push")})
         with conn.transaction():
             with conn.cursor() as cur:
+                assert_session_tenant(cur, tenant_id)
                 cur.execute(
                     "UPDATE spine.work_orders SET state = 'linked', "
                     "their_ref = %s, updated_at = now() WHERE tenant_id = %s "
                     "AND wo_id = %s AND state = 'pushed'",
-                    (outcome.their_ref, tenant_id, wo_id))
+                    (created_ref, tenant_id, wo_id))
                 if cur.rowcount != 1:
                     raise ValueError(
                         f"work order {wo_id} left 'pushed' before linking")
                 _seal(cur, tenant_id, card_id, "workorder.linked", {
-                    "wo_id": wo_id, "their_ref": outcome.their_ref,
+                    "wo_id": wo_id, "their_ref": created_ref,
                     **_actor("workorder.link")})
     else:
         # **THE WIRE DID NOT CONVEY, AND THE RECORD SAYS SO.** The
@@ -298,8 +425,8 @@ def draft_work_order(conn, *, tenant_id: str, card_id: str,
               expect="draft", to="push_failed",
               literal="workorder.sync_degraded",
               payload={"wo_id": wo_id, "cause": outcome.cause,
-                       "packet_sha256": outcome.packet_sha256,
-                       "idempotency_key": outcome.idempotency_key,
+                       "packet_sha256": sha,
+                       "idempotency_key": key,
                        "manual_entry_available": True,
                        **_actor("workorder.push")})
     return wo_id, outcome
@@ -384,81 +511,111 @@ def record_poll(conn, *, tenant_id: str, wo_id: str,
     where it stands, because "their record won" is a rule about
     FIELDS, not a licence for a foreign system to decide that a card
     nobody is working on is finished."""
-    if result.status not in FOREIGN_STATUS:
-        # The foreign word is NOT echoed: it is untrusted input and this
-        # message reaches logs, where `pii-lint` is an unwired
-        # GATE_CHECK. Its length is enough to debug an adapter.
-        raise ValueError(
-            f"a status of {len(result.status)} characters is not in the "
-            f"translated vocabulary {FOREIGN_STATUS}. An adapter maps "
-            "its vendor's words into this set; a status we cannot read "
-            "is one we must not act on")
-    for field in ("their_ref", "assignee"):
-        value = getattr(result, field)
-        if value is not None and not is_name_shaped(value):
-            # **BOTH FOREIGN STRINGS, NOT JUST THE FAMILIAR ONE.**
-            # `their_ref` was governed three ways and `assignee` — the
-            # other foreign-supplied string, whose only consumer this
-            # path creates — in none, so a sentence with a phone number
-            # landed verbatim in the append-only store. And the
-            # mismatch branch is the ONE place a foreign `their_ref`
-            # gets sealed, because it is reached exactly when it
-            # differs from the stored, governed one.
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    conflict_reason: str | None = None
+    unchanged = False
+    with _read_only_tx(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            wo_id = require_canonical_uuid(wo_id, field="wo_id")
+            if (type(result) is not PollResult
+                    or not _is_sealed_instance(result, PollResult)):
+                raise ValueError("result must be an exact PollResult")
+            try:
+                polled_status = object.__getattribute__(result, "status")
+                polled_ref = object.__getattribute__(result, "their_ref")
+                polled_assignee = object.__getattribute__(result, "assignee")
+            except AttributeError as exc:
+                raise ValueError(
+                    "result is missing a required PollResult attribute"
+                ) from exc
+            if type(polled_status) is not str or polled_status not in FOREIGN_STATUS:
+                # The foreign word is NOT echoed: it is untrusted input and this
+                # message reaches logs, where `pii-lint` is an unwired
+                # GATE_CHECK. Its length is enough to debug an adapter.
+                status_len = (
+                    len(polled_status) if type(polled_status) is str else -1
+                )
+                raise ValueError(
+                    f"a status of {status_len} characters is not in the "
+                    f"translated vocabulary {FOREIGN_STATUS}. An adapter maps "
+                    "its vendor's words into this set; a status we cannot read "
+                    "is one we must not act on")
+            if (type(polled_ref) is not str
+                    or not is_name_shaped(polled_ref)):
+                raise ValueError(
+                    "a port answered with a their_ref that is not a name, "
+                    "and a sentence sealed into an append-only store cannot "
+                    "be un-sealed. **This is the BELT, not the shield**: "
+                    "shape cannot tell a duty seat from a person, so "
+                    "`rowan.hale@example.edu` passes it. §10's "
+                    "minimization is enforced by what we ASK a vendor for, "
+                    "not by this check")
+            if polled_assignee is not None and (
+                    type(polled_assignee) is not str
+                    or not is_name_shaped(polled_assignee)):
+                raise ValueError(
+                    "a port answered with a assignee that is not a name, "
+                    "and a sentence sealed into an append-only store cannot "
+                    "be un-sealed. **This is the BELT, not the shield**: "
+                    "shape cannot tell a duty seat from a person, so "
+                    "`rowan.hale@example.edu` passes it. §10's "
+                    "minimization is enforced by what we ASK a vendor for, "
+                    "not by this check")
+            cur.execute("SELECT card_id, state, their_ref FROM "
+                        "spine.work_orders WHERE tenant_id = %s AND wo_id = %s",
+                        (tenant_id, wo_id))
+            row = cur.fetchone()
+        if row is None:
+            raise ValueError(f"no work order {wo_id}")
+        card_id, state, their_ref = str(row[0]), row[1], row[2]
+        if their_ref is None:
             raise ValueError(
-                f"a port answered with a {field} that is not a name, "
-                "and a sentence sealed into an append-only store cannot "
-                "be un-sealed. **This is the BELT, not the shield**: "
-                "shape cannot tell a duty seat from a person, so "
-                "`rowan.hale@example.edu` passes it. §10's "
-                "minimization is enforced by what we ASK a vendor for, "
-                "not by this check")
-    with conn.cursor() as cur:
-        cur.execute("SELECT card_id, state, their_ref FROM "
-                    "spine.work_orders WHERE tenant_id = %s AND wo_id = %s",
-                    (tenant_id, wo_id))
-        row = cur.fetchone()
-    if row is None:
-        raise ValueError(f"no work order {wo_id}")
-    card_id, state, their_ref = str(row[0]), row[1], row[2]
-    if their_ref is None:
-        raise ValueError(
-            f"work order {wo_id} has not crossed: there is no foreign "
-            "record to poll, and treating one as polled would invent a "
-            "crossing")
-    if state not in POLLABLE_STATES:
-        # **`closed` IS TERMINAL.** A door polled a closed row and
-        # watched it return to `status_synced` — back inside the
-        # per-card lease, with the generation counter running
-        # BACKWARDS, so the card could never lawfully open another work
-        # order and the refusal it got was mislabelled `in_flight`.
-        raise ValueError(
-            f"work order {wo_id} is {state!r}, which is not a state a "
-            f"poll may depart from ({POLLABLE_STATES}). A closed work "
-            "order is finished; reopening one on a foreign system's "
-            "say-so would put it back inside the per-card lease")
-    if result.their_ref != their_ref:
-        _seal_conflict(conn, tenant_id, card_id, wo_id, result,
-                       "the poll answered for a different work-order id")
+                f"work order {wo_id} has not crossed: there is no foreign "
+                "record to poll, and treating one as polled would invent a "
+                "crossing")
+        if state not in POLLABLE_STATES:
+            # **`closed` IS TERMINAL.** A door polled a closed row and
+            # watched it return to `status_synced` — back inside the
+            # per-card lease, with the generation counter running
+            # BACKWARDS, so the card could never lawfully open another work
+            # order and the refusal it got was mislabelled `in_flight`.
+            raise ValueError(
+                f"work order {wo_id} is {state!r}, which is not a state a "
+                f"poll may depart from ({POLLABLE_STATES}). A closed work "
+                "order is finished; reopening one on a foreign system's "
+                "say-so would put it back inside the per-card lease")
+        snapshot = PollResult(
+            their_ref=polled_ref,
+            status=polled_status,
+            assignee=polled_assignee,
+        )
+        if polled_ref != their_ref:
+            conflict_reason = "the poll answered for a different work-order id"
+        elif polled_status in DIVERGENT_STATUS:
+            conflict_reason = (
+                f"their record reports {polled_status!r}, which "
+                "diverges from a card that believes this work is "
+                "in hand"
+            )
+        elif _already_recorded(conn, tenant_id, card_id, wo_id, snapshot):
+            # **A CADENCE IS NOT A CHANGE.** §5.3 polls "on per-campus
+            # cadence", so an unchanged answer is the NORMAL case — and
+            # sealing `status_changed` for it would write one false change
+            # event per interval, forever, into a store that forbids repair.
+            unchanged = True
+    if conflict_reason is not None:
+        _seal_conflict(conn, tenant_id, card_id, wo_id, snapshot, conflict_reason)
         return "conflict_detected"
-    if result.status in DIVERGENT_STATUS:
-        _seal_conflict(conn, tenant_id, card_id, wo_id, result,
-                       f"their record reports {result.status!r}, which "
-                       "diverges from a card that believes this work is "
-                       "in hand")
-        return "conflict_detected"
-    if _already_recorded(conn, tenant_id, card_id, wo_id, result):
-        # **A CADENCE IS NOT A CHANGE.** §5.3 polls "on per-campus
-        # cadence", so an unchanged answer is the NORMAL case — and
-        # sealing `status_changed` for it would write one false change
-        # event per interval, forever, into a store that forbids repair.
+    if unchanged:
         return "unchanged"
 
-    to = "closed" if result.status == "closed" else "status_synced"
+    to = "closed" if polled_status == "closed" else "status_synced"
     literal = ("workorder.closed" if to == "closed"
                else "workorder.status_changed")
     payload = {"wo_id": wo_id, "their_ref": their_ref,
-               "their_status": result.status,
-               "their_assignee": result.assignee,
+               "their_status": polled_status,
+               "their_assignee": polled_assignee,
                # `card_tracks_untouched: True` used to sit here. **A
                # self-attested "I did not do X" with no mechanism
                # behind it is worse than silence** — a door flipped it
@@ -469,7 +626,7 @@ def record_poll(conn, *, tenant_id: str, wo_id: str,
                **_actor("workorder.record_poll")}
     if to == "closed":
         payload["reason"] = (
-            f"their record reports {result.status!r}; the projection "
+            f"their record reports {polled_status!r}; the projection "
             "follows their work-order fields (§5.3)")
     # **I CLAIMED THESE TWO FORMS WERE EQUIVALENT AND I WAS WRONG —
     # AND I PUT THE CLAIM IN THE PERMANENT LEDGER AS "PROVED".**
@@ -496,6 +653,7 @@ def record_poll(conn, *, tenant_id: str, wo_id: str,
         # arc 1's lock law: the card lock, ONCE, FOR UPDATE, first —
         # before the projection's own row moves — and never upgraded.
         with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
             cur.execute("SELECT base, resolve FROM spine.cards WHERE "
                         "tenant_id = %s AND card_id = %s FOR UPDATE",
                         (tenant_id, card_id))
@@ -506,8 +664,8 @@ def record_poll(conn, *, tenant_id: str, wo_id: str,
         # `in_progress`, recorded for an acknowledged card, IS the
         # card's `in_progress` — one edge before the `closed →
         # work_done` edge §5.4 names, by the same mechanism.
-        if result.status == "in_progress" and tracks == ("active",
-                                                          "acknowledged"):
+        if polled_status == "in_progress" and tracks == ("active",
+                                                         "acknowledged"):
             commit_action(conn, tenant_id, card_id, "resolve_start", None,
                           expect_base="active",
                           expect_resolve="acknowledged")
@@ -516,7 +674,7 @@ def record_poll(conn, *, tenant_id: str, wo_id: str,
         # nothing past it. A card still at `acknowledged` (the job closed
         # before any poll saw it start) takes the track's own edge first
         # (`_walk_to_work_done`, the one copy our own `done` close rides).
-        if result.status == "closed":
+        if polled_status == "closed":
             _walk_to_work_done(conn, tenant_id, card_id, tracks)
     return to
 
@@ -546,6 +704,7 @@ def _seal_conflict(conn, tenant_id, card_id, wo_id, result, reason):
     and no screen shows it."""
     with conn.transaction():
         with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
             _seal(cur, tenant_id, card_id, "workorder.conflict_detected", {
                 "wo_id": wo_id, "their_ref": result.their_ref,
                 "their_status": result.status,
@@ -580,32 +739,34 @@ def record_manual_entry(conn, *, tenant_id: str, wo_id: str,
     the record's point of view the same thing happened. A NAMED HUMAN
     did it, and `actor_ref` says who; the machine never invents this
     transition for itself."""
-    with conn.cursor() as cur:
-        cur.execute("SELECT card_id FROM spine.work_orders WHERE "
-                    "tenant_id = %s AND wo_id = %s", (tenant_id, wo_id))
-        row = cur.fetchone()
-    if row is None:
-        raise ValueError(f"no work order {wo_id}")
-    # **BOTH REFS ARE NAMES.** A rider keyed `their_ref = "Rowan Hale
-    # said the west door was propped open at 2am, call 555-0164"` and
-    # watched it land in the store and the seal verbatim — in the
-    # commit that says every field crossing a wire carries a name, a
-    # number or a timestamp. `their_ref` is precisely the field a
-    # Phase-2 wire polls on.
-    if not is_name_shaped(their_ref or ""):
-        raise ValueError(
-            "a manual entry must record THEIR work-order id as a NAME — "
-            "bounded and whitespace-free. It is the record of record "
-            "(§5.3) and the key a wire will poll on; a blank one would "
-            "seal a link to nothing, and prose would seal a sentence as "
-            "an identifier")
-    if not is_name_shaped(actor_ref or ""):
-        raise ValueError(
-            "a manual entry names the human who keyed it in, and the "
-            "name is a reference, not a sentence")
-    card_id = str(row[0])
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with conn.transaction():
         with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            wo_id = require_canonical_uuid(wo_id, field="wo_id")
+            cur.execute("SELECT card_id FROM spine.work_orders WHERE "
+                        "tenant_id = %s AND wo_id = %s", (tenant_id, wo_id))
+            row = cur.fetchone()
+            if row is None:
+                raise ValueError(f"no work order {wo_id}")
+            # **BOTH REFS ARE NAMES.** A rider keyed `their_ref = "Rowan Hale
+            # said the west door was propped open at 2am, call 555-0164"` and
+            # watched it land in the store and the seal verbatim — in the
+            # commit that says every field crossing a wire carries a name, a
+            # number or a timestamp. `their_ref` is precisely the field a
+            # Phase-2 wire polls on.
+            if type(their_ref) is not str or not is_name_shaped(their_ref):
+                raise ValueError(
+                    "a manual entry must record THEIR work-order id as a NAME — "
+                    "bounded and whitespace-free. It is the record of record "
+                    "(§5.3) and the key a wire will poll on; a blank one would "
+                    "seal a link to nothing, and prose would seal a sentence as "
+                    "an identifier")
+            if type(actor_ref) is not str or not is_name_shaped(actor_ref):
+                raise ValueError(
+                    "a manual entry names the human who keyed it in, and the "
+                    "name is a reference, not a sentence")
+            card_id = str(row[0])
             # `manually_entered` on the ROW (0044): a human ASSERTING
             # they keyed this in and a wire CONFIRMING it are different
             # kinds of fact, and an auditor must tell them apart
@@ -664,18 +825,21 @@ def abandon_draft(conn, *, tenant_id: str, wo_id: str, reason: str) -> None:
     **NOT LANDING (named):** the automatic sweeper that would find
     orphans without a human looking — that is crash-recovery, Phase 2,
     and inventing it here would be a scheduler nobody asked for."""
-    with conn.cursor() as cur:
-        cur.execute("SELECT card_id FROM spine.work_orders WHERE "
-                    "tenant_id = %s AND wo_id = %s", (tenant_id, wo_id))
-        row = cur.fetchone()
-    if row is None:
-        raise ValueError(f"no work order {wo_id}")
-    card_id = str(row[0])
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     # `abandoned` on the ROW, not only in the seal (0042): an auditor
     # reading the store must tell a completed close from a released one
     # without joining to the record.
     with conn.transaction():
         with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            wo_id = require_canonical_uuid(wo_id, field="wo_id")
+            reason = _require_exact_text(reason, field="reason", allow_empty=True)
+            cur.execute("SELECT card_id FROM spine.work_orders WHERE "
+                        "tenant_id = %s AND wo_id = %s", (tenant_id, wo_id))
+            row = cur.fetchone()
+            if row is None:
+                raise ValueError(f"no work order {wo_id}")
+            card_id = str(row[0])
             cur.execute(
                 "UPDATE spine.work_orders SET state = 'closed', "
                 "abandoned = true, updated_at = now() WHERE tenant_id = %s "
@@ -769,25 +933,30 @@ def close_work_order(conn, *, tenant_id: str, wo_id: str, cause: str,
     `workorder.record_poll`, a foreign close was relayed and the proof says
     nothing about who asserted it (the `ponytail:` ceiling at `who` below;
     `verifier/EXPORT_FORMAT.md`, *Reading a completion*)."""
-    if cause not in CLOSE_CAUSES:
-        # The word itself is not echoed (this module's law for a word it
-        # cannot read, `record_poll`); the set it must come from is.
-        raise ValueError(
-            f"a close carries one of the typed causes {CLOSE_CAUSES} "
-            "(F-008 (A)): the cause decides whether the card's work is "
-            "finished, and a word this store cannot read is one it must "
-            "not act on")
-    if actor_ref is not None and not has_visible_character(actor_ref):
-        raise ValueError(
-            "a close made by a person names that person — a human act "
-            "sealed under a blank name is a close nobody can answer for")
-    with conn.cursor() as cur:
-        cur.execute("SELECT card_id FROM spine.work_orders WHERE "
-                    "tenant_id = %s AND wo_id = %s", (tenant_id, wo_id))
-        row = cur.fetchone()
-    if row is None:
-        raise ValueError(f"no work order {wo_id}")
-    card_id = str(row[0])
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_only_tx(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            wo_id = require_canonical_uuid(wo_id, field="wo_id")
+            if type(cause) is not str or cause not in CLOSE_CAUSES:
+                # The word itself is not echoed (this module's law for a word it
+                # cannot read, `record_poll`); the set it must come from is.
+                raise ValueError(
+                    f"a close carries one of the typed causes {CLOSE_CAUSES} "
+                    "(F-008 (A)): the cause decides whether the card's work is "
+                    "finished, and a word this store cannot read is one it must "
+                    "not act on")
+            if actor_ref is not None:
+                actor_ref = require_visible_single_line(
+                    actor_ref,
+                    empty_message=(
+                        "a close made by a person names that person — a human act "
+                        "sealed under a blank name is a close nobody can answer for"),
+                    field="actor_ref",
+                )
+            if reason is not None:
+                reason = _require_exact_text(
+                    reason, field="reason", allow_empty=True)
     # ponytail: only OUR machine close says "no human"; THEIR close
     # (`record_poll`) relays a foreign record a person may have closed, so
     # it states nothing. Upgrade when a tracker's PollResult says who closed.
@@ -798,6 +967,13 @@ def close_work_order(conn, *, tenant_id: str, wo_id: str, cause: str,
         # arc 1's lock law, as `record_poll` keeps it: the card lock,
         # ONCE, FOR UPDATE, first — before the projection's row moves.
         with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute("SELECT card_id FROM spine.work_orders WHERE "
+                        "tenant_id = %s AND wo_id = %s", (tenant_id, wo_id))
+            row = cur.fetchone()
+            if row is None:
+                raise ValueError(f"no work order {wo_id}")
+            card_id = str(row[0])
             cur.execute("SELECT base, resolve FROM spine.cards WHERE "
                         "tenant_id = %s AND card_id = %s FOR UPDATE",
                         (tenant_id, card_id))
@@ -824,16 +1000,22 @@ class OwnStore:
 
     def __init__(self, conn, tenant_id: str):
         self._conn = conn
-        self._tenant = tenant_id
+        self._tenant = require_canonical_uuid(tenant_id, field="tenant_id")
 
     def create(self, request: CreateRequest) -> Created | Refused:
-        _refuse_a_foreign_contract(request)
-        with self._conn.cursor() as cur:
-            cur.execute(
-                "SELECT wo_id FROM spine.work_orders WHERE tenant_id = %s "
-                "AND idempotency_key = %s", (self._tenant,
-                                             request.idempotency_key))
-            row = cur.fetchone()
+        tenant_id = self._tenant
+        with _read_only_tx(self._conn):
+            with self._conn.cursor() as cur:
+                assert_session_tenant(cur, tenant_id)
+                _refuse_a_foreign_contract(request)
+                key = _require_exact_text(
+                    object.__getattribute__(request, "idempotency_key"),
+                    field="idempotency_key",
+                )
+                cur.execute(
+                    "SELECT wo_id FROM spine.work_orders WHERE tenant_id = %s "
+                    "AND idempotency_key = %s", (tenant_id, key))
+                row = cur.fetchone()
         if row is None:
             # NOT a refusal: for the own-store port the drafted row IS
             # the record being "created", so its absence here means the
@@ -842,7 +1024,7 @@ class OwnStore:
             # beats mislabeled.
             raise ValueError(
                 f"no drafted work order carries key "
-                f"{request.idempotency_key!r}: OwnStore.create answers "
+                f"{key!r}: OwnStore.create answers "
                 "for rows the lease admitted, and nothing else")
         return Created(their_ref=str(row[0]))
 
@@ -854,15 +1036,23 @@ class OwnStore:
     #: work-order store — SAME PROJECTION INTERFACE, so proof never
     #: forks" forked: a CMMS campus could reach `status_synced` and a
     #: no-CMMS campus could not.
-    _AS_FOREIGN = {"linked": "in_progress", "status_synced": "in_progress",
-                   "closed": "closed"}
+    _AS_FOREIGN = MappingProxyType({
+        "linked": "in_progress",
+        "status_synced": "in_progress",
+        "closed": "closed",
+    })
 
     def poll(self, their_ref: str) -> PollResult:
-        with self._conn.cursor() as cur:
-            cur.execute(
-                "SELECT state FROM spine.work_orders WHERE tenant_id = %s "
-                "AND wo_id = %s", (self._tenant, their_ref))
-            row = cur.fetchone()
+        tenant_id = self._tenant
+        with _read_only_tx(self._conn):
+            with self._conn.cursor() as cur:
+                assert_session_tenant(cur, tenant_id)
+                their_ref = require_canonical_uuid(
+                    their_ref, field="their_ref")
+                cur.execute(
+                    "SELECT state FROM spine.work_orders WHERE tenant_id = %s "
+                    "AND wo_id = %s", (tenant_id, their_ref))
+                row = cur.fetchone()
         if row is None:
             raise ValueError(f"no work order {their_ref} in the store")
         state = row[0]
@@ -884,19 +1074,25 @@ def manual_entry_packet(conn, *, tenant_id: str, wo_id: str) -> dict:
     wire may. Its §5.0(iii) cadence on an elevated card is declared
     not-landing with the live adapter (W8-P3b), and the composition
     here is already the minimal form for elevated cards."""
-    with conn.cursor() as cur:
-        cur.execute(
-            "SELECT card_id, state, idempotency_key FROM spine.work_orders "
-            "WHERE tenant_id = %s AND wo_id = %s", (tenant_id, wo_id))
-        row = cur.fetchone()
-    if row is None:
-        raise ValueError(f"no work order {wo_id}")
-    card_id, state, key = str(row[0]), row[1], row[2]
-    if state != "push_failed":
-        raise ValueError(
-            f"work order {wo_id} is {state!r}, not push_failed — the "
-            "manual path exists for a wire that did not convey, and "
-            "offering it elsewhere invites double entry")
-    packet = compose_packet(conn, tenant_id=tenant_id, card_id=card_id)
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_only_tx(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            wo_id = require_canonical_uuid(wo_id, field="wo_id")
+            cur.execute(
+                "SELECT card_id, state, idempotency_key FROM spine.work_orders "
+                "WHERE tenant_id = %s AND wo_id = %s", (tenant_id, wo_id))
+            row = cur.fetchone()
+        if row is None:
+            raise ValueError(f"no work order {wo_id}")
+        card_id, state, key = str(row[0]), row[1], row[2]
+        if state != "push_failed":
+            raise ValueError(
+                f"work order {wo_id} is {state!r}, not push_failed — the "
+                "manual path exists for a wire that did not convey, and "
+                "offering it elsewhere invites double entry")
+        packet = _verify_redacted_packet(
+            compose_packet(conn, tenant_id=tenant_id, card_id=card_id)
+        )
     return {"work_order": wo_id, "correlation_key": key,
             "packet": asdict(packet)}

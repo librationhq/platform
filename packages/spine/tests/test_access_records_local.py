@@ -34,7 +34,12 @@ class AccessRecords(unittest.TestCase):
     def setUp(self):
         self.conn = MagicMock()
         self.cursor = self.conn.cursor.return_value.__enter__.return_value
-        self.cursor.fetchone.return_value = (TENANT,)
+        self.cursor.fetchone.side_effect = lambda: (
+            (False,)
+            if (self.cursor.execute.call_args
+                and "FROM spine.operator_roles" in self.cursor.execute.call_args.args[0])
+            else (TENANT,)
+        )
         self.store = self.enterContext(patch.object(console_api, "_conn"))
         self.store.return_value.__enter__.return_value = self.conn
         self.export = self.enterContext(patch.object(console_api, "export_card", return_value=BUNDLE))
@@ -44,6 +49,7 @@ class AccessRecords(unittest.TestCase):
             (OPERATOR, HANDLE, "Fictional Operator", "Fictional Campus")
             if cur.execute.call_args.args[0].startswith("SELECT o.operator_id")
             else None if "operator_session_ends" in cur.execute.call_args.args[0]
+            else (False,) if "FROM spine.operator_roles" in cur.execute.call_args.args[0]
             else (TENANT,))
         scoped = self.enterContext(patch.object(session, "_conn"))
         scoped.return_value.__enter__.return_value = directory
@@ -92,6 +98,16 @@ class AccessRecords(unittest.TestCase):
         self.assertEqual(result.status_code, 404)
         self.assertEqual(self.staged(self.cursor), [])
 
+    def test_dual_control_refusal_on_export_returns_403_and_stages_no_audit_event(self):
+        self.export.side_effect = PermissionError(
+            "bulk person-data export (160 subjects exceeds threshold 150) "
+            "requires two-person dual-control authorization"
+        )
+        result = self.client.get(EXPORT)
+        self.assertEqual(result.status_code, 403)
+        self.assertIn("dual-control", result.json()["detail"])
+        self.assertEqual(self.staged(self.cursor), [])
+
 
     def assert_access_census(self):
         resolved, unknown = _resolved()
@@ -113,7 +129,9 @@ class AccessRecords(unittest.TestCase):
             self.assertFalse(assets.app.follow_symlink)
 
             self.assertIs(type(shell), APIRoute)
-            self.assertEqual((shell.path, shell.methods), ("/{spa_path:path}", {"GET"}))
+            self.assertEqual(
+                (shell.path, shell.methods), ("/{spa_path:path}", {"GET", "HEAD"})
+            )
             self.assertFalse(shell.include_in_schema)
             self.assertEqual(shell.endpoint.__module__, api.__name__)
             self.assertEqual(shell.endpoint.__qualname__, "mount_console.<locals>.console_spa")
@@ -225,6 +243,7 @@ class AccessRecords(unittest.TestCase):
         self.conn.autocommit = True
         self.conn.info.transaction_status = TransactionStatus.IDLE
         self.cursor.fetchone.side_effect = [
+            (TENANT,), (TENANT,), (False,),
             (TENANT,), (PAGE,), (PAGE, "fictional-member", "unreached_timeout", False, now),
             (CARD,), (TENANT,)]
         active = False

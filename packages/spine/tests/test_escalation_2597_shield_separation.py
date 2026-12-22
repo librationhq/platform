@@ -339,7 +339,12 @@ class EscalationShieldSeparationOfflineTest(unittest.TestCase):
                         actor_ref=bad_actor,
                         reason=VALID_REASON,
                     )
-                self.assertEqual(conn.state["queries"], [])
+                # Issue #3293: tenancy runs first; invalid actor_ref fails before
+                # any operator/role lookup or write.
+                self.assertEqual(
+                    [q[0] for q in conn.state["queries"]],
+                    ["SELECT spine.current_tenant()"],
+                )
                 self.assertEqual(conn.state["writes"], [])
 
     def test_store_refuses_invalid_reason_before_touching_db(self):
@@ -415,7 +420,12 @@ class EscalationShieldSeparationOfflineTest(unittest.TestCase):
                     actor_ref=MyStr("dean-rivera"),
                     reason=VALID_REASON,
                 )
-            self.assertEqual(conn.state["queries"], [])
+            # Issue #3293: tenancy runs first; invalid actor_ref fails before
+            # any operator/role lookup or write.
+            self.assertEqual(
+                [q[0] for q in conn.state["queries"]],
+                ["SELECT spine.current_tenant()"],
+            )
             self.assertEqual(conn.state["writes"], [])
 
     def test_store_admits_active_non_shield_operator_and_preserves_zwsp_in_visible_line(self):
@@ -461,7 +471,8 @@ class EscalationShieldSeparationOfflineTest(unittest.TestCase):
                 app_mod.app.dependency_overrides[require_operator] = lambda _op=op: _op
                 try:
                     with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
-                            mock.patch.object(console_api, "_conn", fake_conn):
+                            mock.patch.object(console_api, "_conn", fake_conn), \
+                            mock.patch.object(console_api, "_shield_conn", fake_conn):
                         client = TestClient(app_mod.app)
                         resp = client.post(
                             f"/api/console/stale/{TASK_ID}/resolve",
@@ -486,6 +497,7 @@ class EscalationShieldSeparationOfflineTest(unittest.TestCase):
                 try:
                     with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
                             mock.patch.object(console_api, "_conn", fake_conn), \
+                            mock.patch.object(console_api, "_shield_conn", fake_conn), \
                             mock.patch.object(console_api, "_forbid_shield_seat", lambda *a, **kw: None):
                         client = TestClient(app_mod.app)
                         resp = client.post(
@@ -511,10 +523,15 @@ class EscalationShieldSeparationOfflineTest(unittest.TestCase):
                     opened.append(True)
                     yield _make_fake_conn()
 
+                @contextmanager
+                def fake_shield_conn():
+                    yield _make_fake_conn()
+
                 app_mod.app.dependency_overrides[require_operator] = lambda _op=op: _op
                 try:
                     with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
-                            mock.patch.object(console_api, "_conn", fail_if_opened):
+                            mock.patch.object(console_api, "_conn", fail_if_opened), \
+                            mock.patch.object(console_api, "_shield_conn", fake_shield_conn):
                         client = TestClient(app_mod.app)
                         resp = client.post(
                             f"/api/console/stale/{TASK_ID}/resolve",
@@ -537,7 +554,8 @@ class EscalationShieldSeparationOfflineTest(unittest.TestCase):
         app_mod.app.dependency_overrides[require_operator] = lambda _op=op: _op
         try:
             with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
-                    mock.patch.object(console_api, "_conn", fake_conn):
+                    mock.patch.object(console_api, "_conn", fake_conn), \
+                    mock.patch.object(console_api, "_shield_conn", fake_conn):
                 client = TestClient(app_mod.app)
                 resp = client.post(
                     f"/api/console/stale/{TASK_ID}/resolve",

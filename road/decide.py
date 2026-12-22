@@ -36,9 +36,9 @@ WHAT A RUN NEEDS (`plan`), from the event, the one mode line and the tier's flag
   checks.yml, where the change's code runs:
       a pull request      the fast checks; the suite when the tier asks for it AND the mode is NO-QUEUE
       a merge group       the fast checks; the suite when the tier asks for it (the exact candidate)
-      a push to main      the fast checks, and the suite when the tier asks: in BOTH modes. A mode line set
-                          without a queue must not leave the suite unrun; dropping the run on main is a later
-                          change, made when the queue has been seen to run it.
+      a push to main      the fast checks; the suite when the tier asks for it AND the mode is NO-QUEUE
+                          (in QUEUE mode the merge group already ran the suite on the exact candidate;
+                          switching ROAD_MODE to NO-QUEUE restores the suite on pull requests and main).
   `fixed` (the checks run once beside the suite's jobs) goes with the suite.
   checks.yml never runs the attack or the approval: they are road.yml's.
 When the tier cannot be computed the change carries the full weight: suite, attack, founder and approval.
@@ -246,8 +246,8 @@ def plan(event, mode, flags, for_=None):
         need = (True, flags["suite"] and mode == "NO-QUEUE", False, False)
     elif event == "merge_group":
         need = (True, flags["suite"], False, False)
-    elif event == "push":  # in QUEUE mode too: see the header
-        need = (True, flags["suite"], False, False)
+    elif event == "push":
+        need = (True, flags["suite"] and mode != "QUEUE", False, False)
     else:
         raise ValueError(f"no plan for the event {event!r}")
     fast, suite, attack, approval = (bool(x) for x in need)

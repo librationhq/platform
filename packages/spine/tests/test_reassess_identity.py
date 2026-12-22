@@ -21,6 +21,7 @@ from packages.spine.notify.draft import (
     CRITERIA_VERSION, NO_DOUBT_EXPANSION_CEILING, NO_MAGNITUDE_SEEDS,
     _assess, assess_and_draft)
 from packages.spine.tests import db_util, test_reassess as fixture
+from packages.spine.tests._approver_seed import seed_approver
 
 T1, NOW, RELEASE = fixture.T1, fixture.NOW, fixture.RELEASE
 
@@ -30,6 +31,7 @@ class ReassessIdentity(unittest.TestCase):
     def setUpClass(cls):
         cls.addClassCleanup(db_util.stop_db)
         fixture.Reassess.setUpClass.__func__(cls)
+        seed_approver(cls.conn, T1, "ops-lead")
         cls.addClassCleanup(cls.conn.close)
         cls.serial = 0
 
@@ -322,12 +324,20 @@ class IdentityEvidenceBoundary(unittest.TestCase):
     B = "00000000-0000-4000-8000-000000001002"
 
     class Rows:
-        def __init__(self, rows):
+        def __init__(self, rows, tenant=T1):
             self.rows = rows
+            self.tenant = tenant
             self.queries = []
+            self._one = None
 
-        def execute(self, query, params):
+        def execute(self, query, params=None):
+            if query == "SELECT spine.current_tenant()":
+                self._one = (self.tenant,)
+                return
             self.queries.append((query, params))
+
+        def fetchone(self):
+            return self._one
 
         def fetchall(self):
             return self.rows

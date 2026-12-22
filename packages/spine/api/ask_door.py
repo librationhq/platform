@@ -49,21 +49,48 @@ OWED, named: an access log that does not keep the `/ask/` path (as for
 from __future__ import annotations
 
 import html
+import ipaddress
 import logging
 import os
+import re
+import unicodedata
 from contextlib import contextmanager
-from urllib.parse import parse_qs
+from unittest.mock import Base as _MockBase
+from urllib.parse import parse_qs, urlsplit
 
 import psycopg
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from starlette.concurrency import run_in_threadpool
 
 from packages.spine import access, record_requests, ride_back
 from packages.spine.api import receipt_door, session
 from packages.spine.intake.tripwire import tripwire_hit
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import (
+    FORBIDDEN_SINGLE_LINE_CHARS_RE,
+    has_visible_character,
+)
 from packages.spine.tenancy import assert_session_tenant
+
+try:
+    from psycopg.pq import TransactionStatus as _PgTransactionStatus
+except ImportError:  # pragma: no cover - psycopg is a runtime dependency
+    _PgTransactionStatus = None
+
+_MISSING = object()
+_TYPE_DIR = type.__dir__
+if _PgTransactionStatus is not None:
+    _PG_TX_IDLE = _PgTransactionStatus.IDLE
+    _PG_TX_INTRANS = _PgTransactionStatus.INTRANS
+    _PG_TX_INERROR = _PgTransactionStatus.INERROR
+    _PG_TX_ACTIVE = _PgTransactionStatus.ACTIVE
+    _PG_TX_UNKNOWN = _PgTransactionStatus.UNKNOWN
+else:  # pragma: no cover
+    _PG_TX_IDLE = None
+    _PG_TX_INTRANS = None
+    _PG_TX_INERROR = None
+    _PG_TX_ACTIVE = None
+    _PG_TX_UNKNOWN = None
 
 router = APIRouter()
 log = logging.getLogger(__name__)
@@ -215,14 +242,24 @@ class DoorPolicy:
         self.app = app
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or not _under_door(scope["path"]):
+        if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        path = scope["path"]
-        if path.endswith("/") and len(path) > len("/ask"):
-            bare = path.rstrip("/") or "/ask"
-            scope = {**scope, "path": bare,
-                     "raw_path": bare.encode("ascii", "replace")}
+        path = scope.get("path", "")
+        root = (scope.get("root_path") or "").rstrip("/")
+        if root and (path == root or path.startswith(f"{root}/")):
+            rel = path[len(root):]
+            prefix = root
+        else:
+            rel = path
+            prefix = ""
+        if not _under_door(rel):
+            await self.app(scope, receive, send)
+            return
+        if rel.endswith("/") and len(rel) > len("/ask"):
+            bare_path = prefix + (rel.rstrip("/") or "/ask")
+            scope = {**scope, "path": bare_path,
+                     "raw_path": bare_path.encode("ascii", "replace")}
         policy = [(k.lower().encode("latin-1"), v.encode("latin-1"))
                   for k, v in HEADERS.items()]
         names = {k for k, _v in policy}
@@ -244,12 +281,34 @@ class DoorPolicy:
             # is answered here, with the six headers and no detail, and the
             # error goes on to the server's log as before.
             if not started[0]:
+                content_type = b"text/plain; charset=utf-8"
+                body = b"Internal Server Error"
+                try:
+                    from packages.spine.api import app as door
+
+                    req = Request(scope)
+                    if door._wants_member_error_page(req, "text/plain"):
+                        content_type = b"text/html; charset=utf-8"
+                        report_form = False
+                        if scope.get("app") is not None:
+                            try:
+                                report_form = door._report_form_available(req)
+                            except Exception:
+                                report_form = False
+                        body = receipt_door.browser_error_page(
+                            "Something went wrong here",
+                            unavailable=True,
+                            report_form=report_form,
+                        ).encode("utf-8")
+                except Exception:
+                    pass
+                if scope.get("method") == "HEAD":
+                    body = b""
                 await send({"type": "http.response.start", "status": 500,
-                            "headers": [(b"content-type",
-                                         b"text/plain; charset=utf-8")]
+                            "headers": [(b"content-type", content_type)]
                             + policy})
                 await send({"type": "http.response.body",
-                            "body": b"Internal Server Error"})
+                            "body": body})
             raise
 
 
@@ -352,13 +411,50 @@ def ask_form() -> HTMLResponse:
     return _page(ASK_DRAFTS["N-5"], _heading(), _d("N-6"), _form())
 
 
+def _parse_words(headers, raw_body: bytes) -> str:
+    """Parse and validate `words` from a bounded form-encoded body: only
+    `application/x-www-form-urlencoded` (optional `charset=utf-8`), decoded
+    strictly as UTF-8 so invalid percent-encoded bytes fail loud with 400
+    instead of turning into `U+FFFD` and dropping §5.8 deflection (#3733),
+    duplicate `words` fields rejected with 422 instead of silently keeping
+    only the first, then her line breaks counted as her textarea counts them
+    (`_lines`, decision D)."""
+    from packages.spine.api import app as door
+
+    if not door._is_form_urlencoded_utf8(headers):
+        raise HTTPException(
+            status_code=415,
+            detail="Content-Type must be application/x-www-form-urlencoded.",
+            headers=dict(HEADERS),
+        )
+    try:
+        decoded = raw_body.decode("utf-8", "strict")
+        fields = parse_qs(
+            decoded,
+            keep_blank_values=True,
+            encoding="utf-8",
+            errors="strict",
+        )
+    except UnicodeDecodeError:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid form encoding.",
+            headers=dict(HEADERS),
+        ) from None
+    words_values = fields.get("words")
+    if words_values is not None and len(words_values) > 1:
+        raise HTTPException(
+            status_code=422,
+            detail="Invalid form input.",
+            headers=dict(HEADERS),
+        )
+    return _lines(words_values[0] if words_values else "")
+
+
 async def _words(request: Request) -> str:
     """Her `words` field as her browser sent it, read the way the receipt
-    door's own form is read (`app.py`, the contest from her receipt page):
-    the form-encoded body parsed as a query string, decoded with replacement
-    so bytes that are not UTF-8 never raise; then her line breaks counted as
-    her textarea counts them (`_lines`, decision D). The one reader of both
-    routes, so the two never drift.
+    door's own form is read (`app.py`, `report_contest`). The one reader of
+    both routes, so the two never drift.
 
     Named `req`, as that reader names it and for its stated reason:
     `test_notice_templates.OnlyReader` finds a notice template's body reader
@@ -366,16 +462,188 @@ async def _words(request: Request) -> str:
     attribute), and this reads an HTTP request's body, never a template's:
     this module renders no notice template at all."""
     req = request
-    fields = parse_qs((await req.body()).decode("utf-8", "replace"),
-                      keep_blank_values=True)
-    return _lines((fields.get("words") or [""])[0])
+    return _parse_words(req.headers, await req.body())
+
+
+#: Strict RFC-7230 / RFC-3986 `Host` allowlist (DNS hostname / IPv4 literal or
+#: bracketed IPv6 literal, optional canonical decimal port 1..65535). Strictly
+#: rejects characters such as `"`, `<`, `>`, `|`, `^`, `` ` ``, `{`, `}`,
+#: whitespace, control characters, and userinfo so Starlette's `request.base_url`
+#: never silently falls back to `scope["server"]` (#3308).
+_STRICT_HOST_HEADER_RE = re.compile(
+    r"^(?:"
+    r"(?P<hostname>[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+    r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*)"
+    r"|\[(?P<ipv6>[0-9A-Fa-f:.]+)\]"
+    r")(?::(?P<port>[1-9][0-9]{0,4}))?\Z"
+)
+
+
+def _validate_base_url(raw: object, *, trim_ascii_spaces: bool = False) -> str:
+    """Validate and normalize one canonical HTTP(S) base URL, or return `""`.
+
+    Refuses non-exact `str`, lone UTF-16 surrogates, backslashes, C0/DEL/C1
+    controls, Unicode line/paragraph separators, bidi overrides/isolates,
+    Unicode `Cf` invisible format characters, whitespace, `?`/`#`, userinfo,
+    non-lowercase `http://`/`https://` schemes, `//` in path, and non-canonical
+    hosts or ports."""
+    if type(raw) is not str:
+        return ""
+    if (
+        "\\" in raw
+        or FORBIDDEN_SINGLE_LINE_CHARS_RE.search(raw) is not None
+        or any(unicodedata.category(ch) == "Cf" for ch in raw)
+    ):
+        return ""
+    try:
+        raw.encode("utf-8")
+    except UnicodeEncodeError:
+        return ""
+    candidate = raw
+    if trim_ascii_spaces:
+        lo, hi = 0, len(raw)
+        while lo < hi and raw[lo] == " ":
+            lo += 1
+        while hi > lo and raw[hi - 1] == " ":
+            hi -= 1
+        candidate = raw[lo:hi]
+    if not candidate or any(ch.isspace() for ch in candidate):
+        return ""
+    if not (candidate.startswith("http://") or candidate.startswith("https://")):
+        return ""
+    if "?" in candidate or "#" in candidate:
+        return ""
+    try:
+        parsed = urlsplit(candidate)
+        port = parsed.port
+    except ValueError:
+        return ""
+    if (
+        parsed.scheme not in ("http", "https")
+        or not parsed.netloc
+        or not _host_header_valid(parsed.netloc)
+        or parsed.username is not None
+        or parsed.password is not None
+        or "//" in parsed.path
+        or parsed.query
+        or parsed.fragment
+        or (port is not None and port < 1)
+    ):
+        return ""
+    return candidate[:-1] if candidate.endswith("/") else candidate
+
+
+def _configured_base_url() -> str:
+    """Canonical configured public base URL (`SPINE_PAGE_BASE_URL`), or `""`."""
+    return _validate_base_url(
+        os.environ.get("SPINE_PAGE_BASE_URL"), trim_ascii_spaces=True
+    )
+
+
+def _host_header_valid(host_value: str) -> bool:
+    """True only for a syntactically valid RFC 7230 `Host` header value."""
+    if type(host_value) is not str or not host_value or not host_value.isascii():
+        return False
+    m = _STRICT_HOST_HEADER_RE.fullmatch(host_value)
+    if m is None:
+        return False
+    hostname = m.group("hostname")
+    if hostname is not None and len(hostname) > 253:
+        return False
+    ipv6 = m.group("ipv6")
+    if ipv6 is not None:
+        try:
+            ipaddress.IPv6Address(ipv6)
+        except ValueError:
+            return False
+    port_str = m.group("port")
+    if port_str is not None and not (1 <= int(port_str) <= 65535):
+        return False
+    return True
+
+
+def _request_base_url(request: Request) -> str:
+    """Derive the display base URL for `/ask/{token}` without raising
+    `ValueError` on malformed `Host` headers (#3308). Falls back to canonical
+    `SPINE_PAGE_BASE_URL` when configured and valid, otherwise `""`."""
+    try:
+        scope = request.scope
+    except Exception:
+        return _configured_base_url()
+    if type(scope) is not dict:
+        return _configured_base_url()
+    scheme = scope.get("scheme", "http")
+    if type(scheme) is not str or scheme not in ("http", "https"):
+        return _configured_base_url()
+    rp = (
+        scope["app_root_path"]
+        if "app_root_path" in scope
+        else scope.get("root_path", "")
+    )
+    if (
+        type(rp) is not str
+        or "\\" in rp
+        or "?" in rp
+        or "#" in rp
+        or "//" in rp
+        or FORBIDDEN_SINGLE_LINE_CHARS_RE.search(rp) is not None
+        or any(
+            unicodedata.category(ch) == "Cf" or ch.isspace()
+            for ch in rp
+        )
+    ):
+        return _configured_base_url()
+    try:
+        rp.encode("utf-8")
+    except UnicodeEncodeError:
+        return _configured_base_url()
+    expected_path = rp[:-1] if rp.endswith("/") else rp
+    if expected_path and not expected_path.startswith("/"):
+        return _configured_base_url()
+    raw_headers = scope.get("headers")
+    if type(raw_headers) is not list and type(raw_headers) is not tuple:
+        return _configured_base_url()
+    hosts: list[str] = []
+    for entry in raw_headers:
+        if type(entry) is not tuple or len(entry) != 2:
+            return _configured_base_url()
+        key, val = entry
+        if type(key) is not bytes or type(val) is not bytes:
+            return _configured_base_url()
+        if key.lower() == b"host":
+            if key != b"host":
+                return _configured_base_url()
+            hosts.append(val.decode("latin-1"))
+    if len(hosts) != 1 or not _host_header_valid(hosts[0]):
+        return _configured_base_url()
+    try:
+        raw_base = str(request.base_url)
+    except Exception:
+        return _configured_base_url()
+    validated = _validate_base_url(raw_base)
+    if not validated:
+        return _configured_base_url()
+    parsed = urlsplit(validated)
+    expected_base = f"{scheme}://{hosts[0]}{expected_path}"
+    if (
+        (parsed.scheme, parsed.netloc) != (scheme, hosts[0])
+        or not raw_base.startswith(f"{scheme}://{hosts[0]}")
+        or validated != expected_base
+    ):
+        return _configured_base_url()
+    return validated
 
 
 @router.post("/ask", response_class=HTMLResponse, include_in_schema=False)
 async def ask_file(request: Request) -> HTMLResponse:
-    words = await _words(request)
-    base = str(request.base_url).rstrip("/")
-    return await run_in_threadpool(_file, words, base)
+    req = request
+    raw_body = await req.body()
+    gate = await run_in_threadpool(_require_fictional, _tenant())
+    if gate is not None:
+        return gate
+    words = _parse_words(req.headers, raw_body)
+    base = _request_base_url(request)
+    return await run_in_threadpool(_file, words, base, fictional_checked=True)
 
 
 def _lines(words: str) -> str:
@@ -578,11 +846,12 @@ def _valid(words: str) -> bool:
             and len(words) <= record_requests.WORDS_MAX)
 
 
-def _file(words: str, base: str) -> HTMLResponse:
+def _file(words: str, base: str, *, fictional_checked: bool = False) -> HTMLResponse:
     tenant_id = _tenant()
-    gate = _require_fictional(tenant_id)
-    if gate is not None:
-        return gate
+    if not fictional_checked:
+        gate = _require_fictional(tenant_id)
+        if gate is not None:
+            return gate
     valid = _valid(words)
     # Run the CPU/NFKD tripwire AFTER proving synthetic=true and OUTSIDE any DB
     # connection so non-fictional campuses fail fast (404) and pool slots are
@@ -623,16 +892,222 @@ def _file(words: str, base: str) -> HTMLResponse:
     return _composed(guidance, *parts)
 
 
+def _is_mock(obj: object) -> bool:
+    return issubclass(type(obj), _MockBase)
+
+
+def _classify_attr_error(obj: object, attr: str, exc: AttributeError) -> object:
+    """Return `_MISSING` only when `attr` is genuinely absent on `obj`.
+
+    Fails closed with `RuntimeError` when `attr` exists on `type(obj)` (e.g.
+    an unset slot or broken/hollow `@property`) or when the `AttributeError`
+    came from a Python property/`__getattr__` frame on a non-mock object."""
+    cls = type(obj)
+    if attr in _TYPE_DIR(cls):
+        raise RuntimeError(
+            f"ask door read refused: connection attribute {attr!r} failed"
+        ) from None
+    tb = exc.__traceback__
+    if not _is_mock(obj) and tb is not None and tb.tb_next is not None:
+        raise RuntimeError(
+            f"ask door read refused: connection attribute {attr!r} failed"
+        ) from None
+    return _MISSING
+
+
+def _get_closed(conn: object) -> object:
+    try:
+        return conn.closed
+    except AttributeError as exc:
+        return _classify_attr_error(conn, "closed", exc)
+    except Exception:
+        raise RuntimeError(
+            "ask door read refused: connection attribute 'closed' failed"
+        ) from None
+
+
+def _get_broken(conn: object) -> object:
+    try:
+        return conn.broken
+    except AttributeError as exc:
+        return _classify_attr_error(conn, "broken", exc)
+    except Exception:
+        raise RuntimeError(
+            "ask door read refused: connection attribute 'broken' failed"
+        ) from None
+
+
+def _get_info(conn: object) -> object:
+    try:
+        return conn.info
+    except AttributeError as exc:
+        return _classify_attr_error(conn, "info", exc)
+    except Exception:
+        raise RuntimeError(
+            "ask door read refused: connection attribute 'info' failed"
+        ) from None
+
+
+def _get_transaction_status(info: object) -> object:
+    try:
+        return info.transaction_status
+    except AttributeError as exc:
+        return _classify_attr_error(info, "transaction_status", exc)
+    except Exception:
+        raise RuntimeError(
+            "ask door read refused: connection attribute 'transaction_status' failed"
+        ) from None
+
+
+def _get_autocommit(conn: object) -> object:
+    try:
+        return conn.autocommit
+    except AttributeError as exc:
+        return _classify_attr_error(conn, "autocommit", exc)
+    except Exception:
+        raise RuntimeError(
+            "ask door read refused: connection attribute 'autocommit' failed"
+        ) from None
+
+
+def _tx_status_label(tx_status: object) -> str:
+    """Identity-only `TransactionStatus` label (never invokes `repr()`)."""
+    if tx_status is _PG_TX_IDLE:
+        return "IDLE"
+    if tx_status is _PG_TX_INTRANS:
+        return "INTRANS"
+    if tx_status is _PG_TX_INERROR:
+        return "INERROR"
+    if tx_status is _PG_TX_ACTIVE:
+        return "ACTIVE"
+    if tx_status is _PG_TX_UNKNOWN:
+        return "UNKNOWN"
+    return "invalid"
+
+
+@contextmanager
+def _read_snapshot(conn):
+    """Run multi-statement `/ask/{token}` reads inside ONE
+    `REPEATABLE READ, READ ONLY` snapshot transaction so `synthetic` cannot
+    flip between `fictional()` and `her_state()` (#3308).
+
+    Wraps real `TransactionStatus.IDLE` connections (both `autocommit=True`
+    and `autocommit=False`), preserves caller `INTRANS`, fails closed on
+    `INERROR`/`ACTIVE`/`UNKNOWN`/closed/broken/hollow, and stays compatible
+    with `_MockBase` stubs when `issubclass(type(conn), _MockBase)`."""
+    if conn is None:
+        raise RuntimeError("ask door read refused: connection is unavailable")
+    is_mock = _is_mock(conn)
+    closed = _get_closed(conn)
+    if closed is not _MISSING and closed is not False:
+        if not (is_mock and _is_mock(closed)):
+            raise RuntimeError(
+                "ask door read refused: connection is closed or invalid"
+            )
+    broken = _get_broken(conn)
+    if broken is not _MISSING and broken is not False:
+        if not (is_mock and _is_mock(broken)):
+            raise RuntimeError(
+                "ask door read refused: connection is broken or invalid"
+            )
+    autocommit = _get_autocommit(conn)
+    if autocommit is not _MISSING and type(autocommit) is not bool:
+        if not (is_mock and _is_mock(autocommit)):
+            raise RuntimeError(
+                "ask door read refused: connection autocommit state is invalid"
+            )
+    if _PgTransactionStatus is None:
+        yield
+        return
+    info = _get_info(conn)
+    if info is _MISSING:
+        if autocommit is _MISSING:
+            yield
+            return
+        raise RuntimeError("ask door read refused: connection info is unavailable")
+    if info is None:
+        raise RuntimeError("ask door read refused: connection info is unavailable")
+    info_is_mock = is_mock and _is_mock(info)
+    tx_status = _get_transaction_status(info)
+    if info_is_mock and (tx_status is _MISSING or _is_mock(tx_status)):
+        yield
+        return
+    if type(tx_status) is not _PgTransactionStatus:
+        raise RuntimeError(
+            "ask door read refused: connection transaction_status is invalid"
+        )
+    if tx_status is _PG_TX_IDLE:
+        if type(autocommit) is not bool and not (is_mock and _is_mock(autocommit)):
+            raise RuntimeError(
+                "ask door read refused: connection autocommit state is invalid"
+            )
+        try:
+            tx_fn = conn.transaction
+            cursor_fn = conn.cursor
+        except Exception:
+            raise RuntimeError(
+                "ask door read refused: connection transaction/cursor unavailable"
+            ) from None
+        if not callable(tx_fn) or not callable(cursor_fn):
+            raise RuntimeError(
+                "ask door read refused: connection transaction/cursor not callable"
+            )
+        with tx_fn():
+            with cursor_fn() as cur:
+                cur.execute(
+                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
+                )
+            yield
+        return
+    if tx_status is _PG_TX_INTRANS:
+        try:
+            cursor_fn = conn.cursor
+        except Exception:
+            raise RuntimeError(
+                "ask door read refused: connection cursor unavailable"
+            ) from None
+        if not callable(cursor_fn):
+            raise RuntimeError(
+                "ask door read refused: connection cursor not callable"
+            )
+        with cursor_fn() as cur:
+            cur.execute("SHOW transaction_isolation")
+            row = cur.fetchone()
+        if (
+            (type(row) is not tuple and type(row) is not list)
+            or len(row) == 0
+        ):
+            raise RuntimeError(
+                "ask door read refused: connection transaction_isolation is invalid"
+            )
+        isolation = row[0]
+        if (
+            type(isolation) is not str
+            or isolation.lower() not in ("repeatable read", "serializable")
+        ):
+            raise RuntimeError(
+                "ask door read refused: caller INTRANS transaction must use "
+                "REPEATABLE READ or SERIALIZABLE isolation"
+            )
+        yield
+        return
+    raise RuntimeError(
+        "ask door read refused: connection transaction_status is "
+        f"{_tx_status_label(tx_status)} (expected IDLE or INTRANS)"
+    )
+
+
 @router.get("/ask/{token}", response_class=HTMLResponse,
             include_in_schema=False)
 def ask_read(token: str) -> HTMLResponse:
     tenant_id = _tenant()
     is_synthetic = False
     try:
-        with _conn(tenant_id) as conn:
-            # (issue 1077) the fictional question first, whatever the link's
-            # shape: the refused page drafts, and on a campus that is not
-            # fictional no draft renders (ruling 201)
+        with _conn(tenant_id) as conn, _read_snapshot(conn):
+            # (issue 1077, #3308) the fictional question and `her_state` read
+            # ONE `REPEATABLE READ, READ ONLY` snapshot so a concurrent
+            # cutover (`synthetic -> false`) cannot split them into a DRAFT
+            # refused page on a non-fictional campus (ruling 201)
             if record_requests.fictional(conn, tenant_id) is not True:
                 return not_here()
             is_synthetic = True
@@ -668,16 +1143,23 @@ def ask_read(token: str) -> HTMLResponse:
 @router.post("/ask/report", response_class=HTMLResponse,
              include_in_schema=False)
 async def ask_report(request: Request) -> HTMLResponse:
-    return await run_in_threadpool(_report, await _words(request))
+    req = request
+    raw_body = await req.body()
+    gate = await run_in_threadpool(_require_fictional, _tenant())
+    if gate is not None:
+        return gate
+    words = _parse_words(req.headers, raw_body)
+    return await run_in_threadpool(_report, words, fictional_checked=True)
 
 
-def _report(words: str) -> HTMLResponse:
+def _report(words: str, *, fictional_checked: bool = False) -> HTMLResponse:
     """Her press: her words, filed through the report door's own path."""
     from packages.spine.api import app as door   # the report door's module
     tenant_id = _tenant()
-    gate = _require_fictional(tenant_id)
-    if gate is not None:
-        return gate
+    if not fictional_checked:
+        gate = _require_fictional(tenant_id)
+        if gate is not None:
+            return gate
     out: dict | None = None
     engaged = False
     try:

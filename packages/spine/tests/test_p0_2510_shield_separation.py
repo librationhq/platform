@@ -330,7 +330,10 @@ class VerificationShieldSeparationZeroDbTest(unittest.TestCase):
                             evidence=EVIDENCE,
                         )
                     self.assertEqual(conn.state["writes"], [])
-                    self.assertEqual(conn.state["queries"], [])
+                    self.assertEqual(
+                        [q for q, _, _ in conn.state["queries"]],
+                        ["SELECT spine.current_tenant()"],
+                    )
                     m_commit.assert_not_called()
 
     def test_shield_seats_refused_by_attest_verification_with_zero_writes(self):
@@ -565,6 +568,8 @@ class RideBackShieldSeparationZeroDbTest(unittest.TestCase):
                 return (1,)
             if compact.startswith("SELECT report_id FROM spine.reports"):
                 return (REPORT_ID,)
+            if compact == "SELECT clock_timestamp()":
+                return (FIXED_NOW,)
             if compact.startswith("INSERT INTO spine.approvals"):
                 return (APPROVAL_ID,)
             if compact.startswith("INSERT INTO spine.ride_back_asks"):
@@ -590,7 +595,12 @@ class RideBackShieldSeparationZeroDbTest(unittest.TestCase):
                         reason="Confirm fix held for reporter.",
                     )
                 self.assertEqual(conn.state["writes"], [])
-                self.assertEqual(conn.state["queries"], [])
+                # #3302: tenancy runs strictly before approver_ref validation;
+                # zero operator, card, approval, or ask SQL executes.
+                self.assertEqual(
+                    [q for q, _, _ in conn.state["queries"]],
+                    ["SELECT spine.current_tenant()"],
+                )
 
     def test_shield_seats_refused_by_ride_back_approve_with_zero_writes(self):
         """Defect 2: shield_officer and shield_backup refused with PermissionError."""

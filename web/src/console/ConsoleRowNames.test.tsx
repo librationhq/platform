@@ -390,6 +390,8 @@ const kickerIs = (el: Element, words: string) => {
 const EXEMPT: Array<[string, (el: Element) => boolean]> = [
   ['the freeze switch', (el) => el.closest('.freezebox') !== null],
   ['the serious-event activate control', (el) => el.closest('.sebox') !== null && el.closest('.seep') === null],
+  ['the open appeals failed-read refresh control',
+    (el) => el.closest('section.holds[aria-label="Open appeals"]') !== null && el.closest('.esc') === null],
   ['the assign form', (el) => el.closest('section.dispatch') !== null && el.closest('.esc') === null
     && el.closest('.card') !== null
     && el.closest('.card')!.querySelector('[id="assign-card"]') !== null],

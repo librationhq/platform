@@ -134,11 +134,17 @@ class _PageDeliveryFakeCursor:
     def execute(self, sql: str, params=None) -> None:
         self._rows = []
         self.rowcount = 0
+        if sql in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
+            self._rows = [("read committed",)]
+            return
         if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
             self._rows = [(None, None)]
             return
         if "global_send_freeze" in sql:
             self._rows = [(False, False)]
+            return
+        if ("SELECT o.operator_id FROM spine.operators o" in sql
+                or sql == "LOCK TABLE spine.operator_roles IN SHARE MODE"):
             return
         if "INSERT INTO spine.page_delivery_attempts" in sql:
             aid = params["attempt_id"]
@@ -303,7 +309,7 @@ class _MemberSignInFakeDB:
             "state": "queued",
             "outcome": None,
             "code_mac": None,
-            "stale": False,
+            "requested_at": NOW,
         }
         self.order.append(sid)
         return sid
@@ -349,6 +355,9 @@ class _MemberSignInFakeCursor:
         if "pg_advisory_xact_lock" in sql:
             self._rows = [(None,)]
             return
+        if "SELECT clock_timestamp()" in sql:
+            self._rows = [(NOW,)]
+            return
         if "UPDATE spine.member_sign_ins SET state = 'done', outcome = %(o)s" in sql:
             return
         if "SELECT s.sign_in_id::text FROM spine.member_sign_ins" in sql:
@@ -360,11 +369,11 @@ class _MemberSignInFakeCursor:
                     return
             return
         if "SELECT s.state, s.challenge_hash, s.handle_mac, s.contact_ids" in sql:
-            _m, tenant_id, sid = params
+            tenant_id, sid = params
             r = db.rows.get(sid)
             if r is not None and r["tenant_id"] == tenant_id:
                 self._rows = [(r["state"], r["challenge_hash"], r["handle_mac"],
-                               copy.deepcopy(r["contact_ids"]), r["stale"])]
+                               copy.deepcopy(r["contact_ids"]), r["requested_at"])]
             return
         if "SELECT DISTINCT c.endpoint FROM spine.member_contacts" in sql:
             if params[1]:
@@ -377,7 +386,7 @@ class _MemberSignInFakeCursor:
             self._rows = [(False,)]
             return
         if "count(*) FILTER" in sql and "spine.member_sign_ins" in sql:
-            _s, _l, tenant_id, mac = params
+            _at1, _s, _at2, _l, tenant_id, mac = params
             n = sum(
                 1 for r in db.rows.values()
                 if r["tenant_id"] == tenant_id and r["handle_mac"] == mac
@@ -386,7 +395,7 @@ class _MemberSignInFakeCursor:
             self._rows = [(n, n)]
             return
         if "UPDATE spine.member_sign_ins SET state = 'sending'" in sql:
-            code_mac, _mins, tenant_id, sid = params
+            code_mac, _sent_at, _exp_at, _mins, tenant_id, sid = params
             r = db.rows[sid]
             if r["tenant_id"] == tenant_id and r["state"] == "queued":
                 r["state"] = "sending"

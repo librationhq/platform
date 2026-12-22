@@ -28,6 +28,7 @@ from packages.spine.store.anchor import (  # noqa: E402
     checkpoint_card, local_tsa_signer)
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests._approver_seed import seed_approver  # noqa: E402
 from packages.spine.tests.test_proof_export import (  # noqa: E402
     _generate_local_tsa)
 
@@ -95,8 +96,14 @@ class AccessLogging(unittest.TestCase):
         shutil.rmtree(cls.tsa_dir, ignore_errors=True)
         db_util.stop_db()
 
+    def _set_session_tenant(self, tenant=T1):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (tenant,))
+
     def setUp(self):
         os.environ["SPINE_TENANT_ID"] = T1
+        self._set_session_tenant(T1)
         self.client.cookies.clear()
         from packages.spine.intake import damper
         self.enterContext(mock.patch.dict(
@@ -137,6 +144,7 @@ class AccessLogging(unittest.TestCase):
             "content_text": f"The Access Hall lights are out {WORDS} "
                             f"(lamp {next(_LAMP)})."})
         self.assertEqual(r.json()["disposition"], "admitted", r.text)
+        self._set_session_tenant(T1)
         fold_staging(self.conn, tenant_id=T1)
         return r.json()
 
@@ -387,6 +395,7 @@ class AccessLogging(unittest.TestCase):
                          "the bundle left without its seal")
 
     def test_W5_read_stage_fold_chain_export_VERIFY_end_to_end(self):
+        self.addCleanup(self._set_session_tenant, T1)
         self._q("INSERT INTO spine.tenants (tenant_id, slug, display_name, "
                 "synthetic) VALUES (%s,'access-e2e','Access E2E College',"
                 "true) ON CONFLICT DO NOTHING", TX, tenant=TX)
@@ -402,6 +411,8 @@ class AccessLogging(unittest.TestCase):
                 "display_name, password_hash) VALUES (%s,%s,'Dean Rivera',"
                 "crypt(%s,gen_salt('bf'))) ON CONFLICT DO NOTHING",
                 TX, SEAT, PW, tenant=TX)
+        self._set_session_tenant(TX)
+        seed_approver(self.conn, TX, SEAT)
         self._anchor(card, tenant=TX)
         os.environ["SPINE_TENANT_ID"] = TX
         self.addCleanup(os.environ.__setitem__, "SPINE_TENANT_ID", T1)
@@ -628,6 +639,7 @@ class AccessLogging(unittest.TestCase):
         num_shield_seat = "23456" + "78901"
         num_op_seat = "34567" + "89012"
         rel = "access-logging-tp1/v1"
+        self.addCleanup(self._set_session_tenant, T1)
         ontology = self._q(
             "SELECT release_id FROM spine.ontology_types "
             "WHERE kind='edge' LIMIT 1")[0][0]
@@ -648,6 +660,8 @@ class AccessLogging(unittest.TestCase):
             "INSERT INTO spine.operator_roles (tenant_id, handle, role, zone, "
             "granted_by) VALUES (%s,%s,'shield_officer',NULL,'hand:test') "
             "ON CONFLICT DO NOTHING", tp1, num_shield_seat, tenant=tp1)
+        self._set_session_tenant(tp1)
+        seed_approver(self.conn, tp1, num_op_seat)
         self._q(
             "INSERT INTO spine.releases (release_id, kind, ratified_by, "
             "ratified_at, note) VALUES (%s,'graph','founder (fixture)',"

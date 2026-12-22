@@ -1173,9 +1173,16 @@ class Lifecycle(unittest.TestCase):
         (I5 broken on `resolved`). Refused now by name, in the store and at
         the console's door; the same door still approves a live card."""
         self.assertEqual(self._sign_in().status_code, 200)
-        live, _, _ = self._drafted("livectl", phone="+12015550160", routed=True)
+        live, live_card, _ = self._drafted("livectl", phone="+12015550160", routed=True)
+        live_digest = next(
+            n["rendering_hash"]
+            for n in self.client.get(
+                f"/api/console/cards/{live_card}/notices").json()["notices"]
+            if n["notice_id"] == live
+        )
         r = self.client.post(f"/api/console/notices/{live}/approve",
-                             json={"reason": "the outage affects the hall"})
+                             json={"reason": "the outage affects the hall",
+                                   "rendering_hash": live_digest})
         self.assertEqual(r.status_code, 200, r.text)
         for i, base in enumerate(("resolved_pending_proof", "resolved")):
             draft, card, _ = self._drafted(

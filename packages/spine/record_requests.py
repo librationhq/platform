@@ -95,15 +95,33 @@ requests; paging it is owed when a campus holds more.
 from __future__ import annotations
 
 import base64
+from contextlib import contextmanager
+from decimal import Decimal
 import hashlib
 import hmac
 import json
 import secrets
 import uuid
 
+import psycopg
+
 from packages.spine import roles
 from packages.spine.intake.damper import content_key
 from packages.spine.tenancy import assert_session_tenant
+
+try:
+    _PgTransactionStatus = psycopg.pq.TransactionStatus
+    _TX_IDLE = _PgTransactionStatus.IDLE
+    _TX_INTRANS = _PgTransactionStatus.INTRANS
+except Exception:  # pragma: no cover
+    _PgTransactionStatus = None
+    _TX_IDLE = None
+    _TX_INTRANS = None
+
+try:
+    _PgIsolationLevel = psycopg.IsolationLevel
+except Exception:  # pragma: no cover
+    _PgIsolationLevel = None
 
 #: The clock's policy row (the migration's arm, the appeal clock's shape).
 CLOCK_KEY = "record_request_answer_escalation"
@@ -229,12 +247,62 @@ def _sealed_ref(salt: bytes | None, tenant_id, request_id) -> str:
     return seal_ref(salt or secrets.token_bytes(32), tenant_id, request_id)
 
 
+@contextmanager
+def _read_snapshot(conn, *, multi_stmt: bool = False):
+    """Run record-request read queries inside ONE atomic MVCC snapshot without
+    leaking an open transaction (#3726).
+
+    - ``conn is None``, ``closed is True``, ``broken is True``, or any live
+      psycopg ``TransactionStatus`` outside ``IDLE``/``INTRANS`` (``INERROR``,
+      ``ACTIVE``, ``UNKNOWN``): fails closed with ``RuntimeError``.
+    - ``IDLE`` with ``multi_stmt=True`` or ``autocommit=False``: enters a
+      ``REPEATABLE READ, READ ONLY`` transaction and returns cleanly to
+      ``IDLE`` on exit.
+    - ``INTRANS`` (caller-owned tx) or single-statement ``autocommit=True``:
+      runs directly without nesting ``BEGIN`` or ``SET TRANSACTION``.
+    - Offline test doubles without a live ``psycopg.pq.TransactionStatus``:
+      runs directly.
+    """
+    if (conn is None
+            or getattr(conn, "closed", False) is True
+            or getattr(conn, "broken", False) is True):
+        raise RuntimeError(
+            "record_requests read refused: connection is closed or broken"
+        )
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None)
+    if _PgTransactionStatus is None or type(tx_status) is not _PgTransactionStatus:
+        yield False
+        return
+    if tx_status is _TX_IDLE:
+        if not multi_stmt and getattr(conn, "autocommit", False) is True:
+            yield False
+            return
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
+                )
+            yield True
+        return
+    if tx_status is _TX_INTRANS:
+        yield False
+        return
+    raise RuntimeError(
+        "record_requests read refused: connection transaction_status is "
+        f"{tx_status.name} (expected IDLE or INTRANS)"
+    )
+
+
 def fictional(conn, tenant_id: str) -> bool:
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute("SELECT synthetic FROM spine.tenants WHERE tenant_id = %s",
-                    (tenant_id,))
-        row = cur.fetchone()
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute(
+                "SELECT synthetic FROM spine.tenants WHERE tenant_id = %s",
+                (tenant_id,),
+            )
+            row = cur.fetchone()
     return bool(row and row[0])
 
 
@@ -243,12 +311,40 @@ def fictional(conn, tenant_id: str) -> bool:
 _LOCK = ("SELECT pg_advisory_xact_lock(hashtextextended("
          "'record_requests:' || %s, 0))")
 
+#: Single atomic query reading both active campus-wide shield roles together so
+#: a concurrent shield handoff can never produce a split-snapshot false
+#: `no_seat` emergency page (#3726).
+_SHIELD_SEATS_SQL = (
+    "SELECT DISTINCT r.role, r.handle "
+    "FROM spine.operator_roles r "
+    "JOIN spine.operators o "
+    "  ON o.tenant_id = r.tenant_id AND o.handle = r.handle "
+    "WHERE r.tenant_id = %s AND o.tenant_id = %s "
+    "  AND r.role IN ('shield_officer', 'shield_backup') "
+    "  AND o.active AND r.zone IS NULL "
+    "ORDER BY r.role, r.handle"
+)
+
+
+def _seats_on_cur(cur, tenant_id: str) -> tuple[list[str], list[str]]:
+    cur.execute(_SHIELD_SEATS_SQL, (tenant_id, tenant_id))
+    officers: list[str] = []
+    backups: list[str] = []
+    for role, handle in cur.fetchall():
+        if role == "shield_officer":
+            officers.append(handle)
+        elif role == "shield_backup":
+            backups.append(handle)
+    return officers, backups
+
 
 def _seats(conn, tenant_id: str) -> tuple[list[str], list[str]]:
-    """The campus's ACTIVE shield officers and backups (`roles.holders`: a
-    seat that has left holds nothing)."""
-    return (roles.holders(conn, tenant_id=tenant_id, role="shield_officer"),
-            roles.holders(conn, tenant_id=tenant_id, role="shield_backup"))
+    """The campus's ACTIVE shield officers and backups read in ONE atomic SQL
+    statement (`_SHIELD_SEATS_SQL`, #3726)."""
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            return _seats_on_cur(cur, tenant_id)
 
 
 def anyone_can_read(conn, tenant_id: str) -> bool:
@@ -260,6 +356,60 @@ def anyone_can_read(conn, tenant_id: str) -> bool:
 def _second_seat(conn, tenant_id: str, seat: str) -> bool:
     """Whether an active seat other than `seat` holds the backup's role."""
     return any(h != seat for h in _seats(conn, tenant_id)[1])
+
+
+def _assert_read_committed(cur, *, action: str, conn=None) -> None:
+    """Verify both psycopg3 `conn.isolation_level` and server-side
+    `SHOW transaction_isolation == 'read committed'` so a stale REPEATABLE READ
+    / SERIALIZABLE snapshot cannot hide a concurrent `shield_backup` departure
+    or role revocation (#3222, #3726)."""
+    target = conn if conn is not None else getattr(cur, "connection", None)
+    iso = getattr(target, "isolation_level", None)
+    if iso is not None and (
+        _PgIsolationLevel is None
+        or type(iso) is not _PgIsolationLevel
+        or iso is not _PgIsolationLevel.READ_COMMITTED
+    ):
+        raise ValueError(
+            f"{action} requires READ COMMITTED isolation "
+            f"(got isolation_level={iso!r})"
+        )
+    cur.execute("SHOW transaction_isolation")
+    row = cur.fetchone()
+    level = row[0] if row is not None else None
+    if level != "read committed":
+        raise ValueError(
+            f"{action} requires READ COMMITTED isolation "
+            f"(got transaction_isolation={level!r})"
+        )
+
+
+def _locked_backup_seats(cur, tenant_id: str) -> list[str]:
+    """Read active `shield_backup` handles serialized against concurrent
+    operator deactivation and role revocation (#3222).
+
+    Canonical lock order matching `roles.py` / `retention.py` / `dual_control.py`
+    (zero AB-BA deadlocks):
+      1. `spine.operators` (`ORDER BY operator_id ASC FOR SHARE`)
+      2. `LOCK TABLE spine.operator_roles IN SHARE MODE`
+      3. Caller then locks `spine.record_requests` (`FOR UPDATE` / `UPDATE`).
+    """
+    cur.execute(
+        "SELECT o.operator_id FROM spine.operators o "
+        "WHERE o.tenant_id = %s ORDER BY o.operator_id ASC FOR SHARE",
+        (tenant_id,),
+    )
+    cur.execute("LOCK TABLE spine.operator_roles IN SHARE MODE")
+    cur.execute(
+        "SELECT DISTINCT r.handle FROM spine.operator_roles r "
+        "JOIN spine.operators o "
+        "  ON o.tenant_id = r.tenant_id AND o.handle = r.handle "
+        "WHERE r.tenant_id = %s AND o.tenant_id = %s "
+        "  AND r.role = 'shield_backup' AND o.active AND r.zone IS NULL "
+        "ORDER BY r.handle",
+        (tenant_id, tenant_id),
+    )
+    return [handle for (handle,) in cur.fetchall()]
 
 
 # ── her side ────────────────────────────────────────────────────────────────
@@ -349,22 +499,23 @@ def her_state_with_tie(
     digest = hash_of(token)
     if digest is None:
         return None
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute(_HER_STATE, (tenant_id, digest))
-        row = cur.fetchone()
-    if row is None:
-        return None
-    request_id, final, interim, moved, routed_to, salt = row
-    said = final or interim
-    if said is None:
-        officers, backups = _seats(conn, tenant_id)
-        if not (officers or backups):
-            said = "no_seat"
-        elif moved and routed_to == "shield_backup" and backups:
-            said = "escalated"
-        else:
-            said = "waiting"
+    with _read_snapshot(conn, multi_stmt=True):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute(_HER_STATE, (tenant_id, digest))
+            row = cur.fetchone()
+            if row is None:
+                return None
+            request_id, final, interim, moved, routed_to, salt = row
+            said = final or interim
+            if said is None:
+                officers, backups = _seats_on_cur(cur, tenant_id)
+                if not (officers or backups):
+                    said = "no_seat"
+                elif moved and routed_to == "shield_backup" and backups:
+                    said = "escalated"
+                else:
+                    said = "waiting"
     return ref(request_id), said, _tie(salt, tenant_id, request_id)
 
 
@@ -464,34 +615,36 @@ def list_requests(conn, *, tenant_id: str, seat: str) -> dict:
     needs one). Each request carries its TIE to its seals (`seal_ref`) and
     the episode its tie (`flood_ref`) while its salt is held, and None after
     the scrub: never the salt itself."""
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute(_LIST, (tenant_id, LIST_LIMIT))
-        rows = cur.fetchall()
-        items = []
-        for row in rows:
-            head, folded = row[:-1], row[-1]
-            cur.execute(_MEMBERS, (tenant_id, head[0], FOLDED_LISTED))
-            items.append({**_item(tenant_id, head),
-                          "folded_count": int(folded),
-                          "folded": [_item(tenant_id, m)
-                                     for m in cur.fetchall()]})
-        cur.execute(
-            "SELECT o.request_id, o.created_at, "
-            "  (SELECT count(*) FROM spine.record_requests m "
-            "   WHERE m.tenant_id = o.tenant_id AND m.flood_of = o.request_id), "
-            "  (SELECT count(*) FROM spine.record_requests m "
-            "   WHERE m.tenant_id = o.tenant_id AND m.flood_of = o.request_id "
-            "   AND " + _UNANSWERED + "), o.seal_salt "
-            "FROM spine.record_requests o WHERE o.tenant_id = %(t)s "
-            "AND o.flood_opens AND o.flood_closed_at IS NULL",
-            {"t": tenant_id, "s": seat})
-        floods = [{"flood_id": str(f), "reference": ref(f),
-                   "flood_ref": (flood_ref(s, tenant_id, f) if s else None),
-                   "opened_at": c.isoformat(), "marked": int(m),
-                   "unanswered": int(u)} for f, c, m, u, s in cur.fetchall()]
+    with _read_snapshot(conn, multi_stmt=True):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute(_LIST, (tenant_id, LIST_LIMIT))
+            rows = cur.fetchall()
+            items = []
+            for row in rows:
+                head, folded = row[:-1], row[-1]
+                cur.execute(_MEMBERS, (tenant_id, head[0], FOLDED_LISTED))
+                items.append({**_item(tenant_id, head),
+                              "folded_count": int(folded),
+                              "folded": [_item(tenant_id, m)
+                                         for m in cur.fetchall()]})
+            cur.execute(
+                "SELECT o.request_id, o.created_at, "
+                "  (SELECT count(*) FROM spine.record_requests m "
+                "   WHERE m.tenant_id = o.tenant_id AND m.flood_of = o.request_id), "
+                "  (SELECT count(*) FROM spine.record_requests m "
+                "   WHERE m.tenant_id = o.tenant_id AND m.flood_of = o.request_id "
+                "   AND " + _UNANSWERED + "), o.seal_salt "
+                "FROM spine.record_requests o WHERE o.tenant_id = %(t)s "
+                "AND o.flood_opens AND o.flood_closed_at IS NULL",
+                {"t": tenant_id, "s": seat})
+            floods = [{"flood_id": str(f), "reference": ref(f),
+                       "flood_ref": (flood_ref(s, tenant_id, f) if s else None),
+                       "opened_at": c.isoformat(), "marked": int(m),
+                       "unanswered": int(u)} for f, c, m, u, s in cur.fetchall()]
+            _officers, backups = _seats_on_cur(cur, tenant_id)
     return {"requests": items, "floods": floods,
-            "second_seat": _second_seat(conn, tenant_id, seat)}
+            "second_seat": any(h != seat for h in backups)}
 
 
 def answer(conn, *, tenant_id: str, request_id: str, seat: str,
@@ -504,6 +657,10 @@ def answer(conn, *, tenant_id: str, request_id: str, seat: str,
         raise ValueError("an answer is one of the four classes")
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        _assert_read_committed(
+            cur, action="record_requests.answer", conn=conn
+        )
+        backups = _locked_backup_seats(cur, tenant_id)
         cur.execute(
             "SELECT passed_by, interim_class, final_class, seal_salt "
             "FROM spine.record_requests WHERE tenant_id = %s "
@@ -514,7 +671,7 @@ def answer(conn, *, tenant_id: str, request_id: str, seat: str,
         passed_by, interim, final, salt = row
         # a pass never returns to its officer while an active backup holds
         # it; if every backup has left, the request is hers to answer again
-        if passed_by == seat and _second_seat(conn, tenant_id, seat):
+        if passed_by == seat and any(h != seat for h in backups):
             raise Refused("passed")
         if final is not None:
             raise Refused("answered")
@@ -547,6 +704,10 @@ def pass_to_backup(conn, *, tenant_id: str, request_id: str, seat: str,
         raise ValueError("a pass names one of its closed reasons")
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        _assert_read_committed(
+            cur, action="record_requests.pass_to_backup", conn=conn
+        )
+        backups = _locked_backup_seats(cur, tenant_id)
         cur.execute(
             "SELECT passed_at, final_class, seal_salt "
             "FROM spine.record_requests "
@@ -559,7 +720,7 @@ def pass_to_backup(conn, *, tenant_id: str, request_id: str, seat: str,
             raise Refused("passed")
         if row[1] is not None:
             raise Refused("answered")
-        if not _second_seat(conn, tenant_id, seat):
+        if not any(h != seat for h in backups):
             # nobody could receive it: the request stays hers (decision A)
             raise Refused("no_backup")
         cur.execute(
@@ -637,11 +798,14 @@ def _clock_row(cur) -> tuple[int, int]:
                           "sweep refuses to guess a number")
     minutes, version = row
     low, high = CLOCK_BOUNDS
-    if (minutes is None or not minutes.is_finite()
+    if (type(minutes) is not Decimal or not minutes.is_finite()
             or minutes != minutes.to_integral_value()
             or not low <= minutes <= high):
         raise ValueError(f"send_policy's {CLOCK_KEY!r} row is not a whole "
                          f"number of minutes from {low} to {high}")
+    if type(version) is not int or version < 1:
+        raise ValueError(f"send_policy's {CLOCK_KEY!r} row version must be "
+                         "a positive integer")
     return int(minutes), version
 
 
@@ -665,9 +829,13 @@ def sweep(conn, *, tenant_id: str) -> dict:
             "ORDER BY created_at, request_id", (tenant_id, minutes))
         due = [r for (r,) in cur.fetchall()]
     escalated = 0
-    backup = bool(_seats(conn, tenant_id)[1]) if due else False
     for request_id in due:
         with conn.transaction(), conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            _assert_read_committed(
+                cur, action="record_requests.sweep", conn=conn
+            )
+            backup = bool(_locked_backup_seats(cur, tenant_id))
             cur.execute(
                 "UPDATE spine.record_requests SET escalated_at = now(), "
                 "clock_minutes = %s::numeric, clock_version = %s, "
@@ -682,10 +850,11 @@ def sweep(conn, *, tenant_id: str) -> dict:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
             "UPDATE spine.record_requests SET words = NULL, words_key = NULL, "
-            "seal_salt = NULL, words_scrubbed_at = now() WHERE tenant_id = %s "
+            "seal_salt = NULL, words_scrubbed_at = clock_timestamp() "
+            "WHERE tenant_id = %s "
             "AND seal_salt IS NOT NULL AND ((final_at IS NOT NULL "
-            "  AND final_at + make_interval(days => %s) <= now()) "
-            "  OR created_at + make_interval(days => %s) <= now())",
+            "  AND final_at + make_interval(days => %s) <= clock_timestamp()) "
+            "  OR created_at + make_interval(days => %s) <= clock_timestamp())",
             (tenant_id, RETENTION_DAYS, MAX_AGE_DAYS))
         scrubbed = cur.rowcount
     return {k: v for k, v in (("escalated", escalated),

@@ -108,9 +108,10 @@ leave — reconciled onto its channel's accept rung, or resent once after the
 CLOSED channel here (`_EXHAUSTED`), opening the person's task under
 `outcome_unknown` (ruling 131). Inside the window an ambiguous leg is still
 open, like `queued`: pending, not dropped.)*
-*(CORRECTION 2026-11-04, HR-2: that last sentence is of a notice in effect. On
-a `harm_correction` notice that has ended no window remains, because nothing
-will resend, and the leg is closed at once: `_ENDED_UNKNOWN`.)*
+*(CORRECTION 2026-11-04, HR-2; widened by #872 to every ended notice: that
+last sentence is of a notice in effect. On any notice that has ended no window
+remains, because nothing will resend, and the leg is closed at once:
+`_ENDED_UNKNOWN`.)*
 
 **WHAT THE STATES MEAN HERE, measured against the ladder as built.** The
 bar is `gateway-accepted-or-better` and the built rungs above it are
@@ -205,15 +206,17 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Callable
+import uuid
+from collections.abc import Callable, Sequence
 
+import psycopg
 from psycopg import Cursor
 from psycopg.pq import TransactionStatus
 
 from packages.spine.notify import owed
 from packages.spine.notify.cascade import OVERRIDES_QUIET
 from packages.spine.notify.send import RESENDS_ON_AMBIGUITY
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import has_visible_character, require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 
 _LOG = logging.getLogger(__name__)
@@ -247,6 +250,39 @@ class UnknownSuppressionReason(ValueError):
     The campus sweep catches only this known refusal shape and returns all
     candidate people on that notice as refused, without guessing a task.
     """
+
+
+class RestoreReachPartial(Exception):
+    """Some restore-reach tasks were processed/opened, and at least one
+    person's task transaction failed on a live connection (#3214).
+
+    `opened` carries the successfully processed/refused task dicts (the same
+    list shape `open_restore_reach_tasks` normally returns); `failed` counts
+    the isolated per-person failures; `failed_notices` lists distinct notice
+    UUIDs (zero PII, never `member_ref`). `worker._sweep()` translates this
+    to `worker._Partial` so committed progress is preserved beside the error.
+    """
+
+    def __init__(
+        self,
+        opened: list[dict],
+        sentence: str,
+        *,
+        failed: int = 0,
+        failed_notices: list[str] | None = None,
+    ):
+        super().__init__(sentence)
+        self.opened = opened
+        self.failed = failed
+        self.failed_notices = list(failed_notices or ())
+
+
+def _is_fatal_world_error(conn, exc: BaseException) -> bool:
+    """Return True iff `exc` signals a closed/broken DB connection or a fatal
+    non-DB environment error (`InterfaceError`, `OSError`, `MemoryError`)."""
+    if getattr(conn, "closed", False) is True or getattr(conn, "broken", False) is True:
+        return True
+    return isinstance(exc, (psycopg.InterfaceError, OSError, MemoryError))
 
 #: The bar canon sets: `gateway-accepted-or-better` (ARCHITECTURE.md:803),
 #: spelled in the rungs 0070/0089 actually built.
@@ -293,8 +329,9 @@ _IMMEDIATE_ROW = ("restore_reach_opens_at_timeout",
 #: guidance reached the person, and nothing will try again — so it is
 #: CLOSED, and the reason it carries is its own word, `outcome_unknown`.
 #: A row ambiguous and not yet resent is NOT closed: the reconcile is still
-#: working it, inside its window. *(Corrected 2026-11-04: of a notice still in
-#: effect. A confession that has ended is the fourth way, below.)*
+#: working it, inside its window. *(Corrected 2026-11-04, HR-2; widened by
+#: #872: of a notice still in effect. Any notice that has ended is the fourth
+#: way, below.)*
 #:
 #: **KEYED ON THE SEAL AS WELL AS ON THE COUNT (round 3; door 5075's round-2
 #: A2).** `attempt_count` is mutable bookkeeping any writer may reset (a
@@ -364,15 +401,14 @@ _CLOSED = ("(d.state = 'failed' OR " + _EXHAUSTED + " "
            "  WHEN 'sms' THEN %(sms)s "
            "  WHEN 'email' THEN %(email)s END) <= now()))")
 
-#: **AND A FOURTH WAY, FOR A CONFESSION THAT HAS ENDED (2026-11-04, HR-2;
-#: doors 6792 and 6793).** Once a
-#: `harm_correction` notice has left `dispatching` and `notice_active`, the
+#: **AND A FOURTH WAY, FOR ANY NOTICE THAT HAS ENDED (2026-11-04, HR-2;
+#: doors 6792 and 6793; widened from confessions to every ended notice by
+#: #872).** Once a notice has left `dispatching` and `notice_active`, the
 #: states `send.py::_resend_on_ambiguity` and 0130's trigger read as "still in
 #: effect", the machine has stopped working that person: the reconcile counts
 #: an ambiguous row `ended` for good and a resend queued before the end is
-#: withdrawn by the end (`lifecycle.py`). `correction_holds` reads exactly
-#: these confessions, so with no task here the person was held with nobody
-#: asked to go, and nothing lifted it. Two kinds of leg stop being live there:
+#: withdrawn by the end (`lifecycle.py`). Two kinds of leg stop being live
+#: there:
 #:
 #:   * `_ENDED_UNKNOWN`, closed and carrying ruling 131's word: an ambiguous
 #:     row at any attempt, or a row withdrawn at the end whose resend seal
@@ -380,19 +416,13 @@ _CLOSED = ("(d.state = 'failed' OR " + _EXHAUSTED + " "
 #:     seal, as `_EXHAUSTED` is since round 3, never on `attempt_count` or on
 #:     `detail` beyond the ending mark.
 #:   * `_ENDED_STOPPED`, not live: the above, or a row withdrawn with no seal.
-#:     It earns no word and opens no task of its own, so a person with nothing
-#:     else true stays held under `never_sent`, and it stops holding an
-#:     ordinary person's clock open beside a leg that did close.
+#:     It earns no word and opens no task of its own (`any_closed` is
+#:     untouched, so a zero-attempt withdrawn person stays untasked — #904 /
+#:     DD-045 on an ordinary notice, held under `never_sent` on a confession),
+#:     and it stops holding an ordinary person's clock open beside a leg that
+#:     did close.
 #:
-#: **THE SOURCE IS `spine.notices.harm_correction`, the column
-#: `confession.py::confession_reach` reads to decide what a confession is: one
-#: law.** An ordinary notice and a live confession answer as they always did.
-#: A doctored row (no trigger guards the column): the flag set on an ordinary
-#: notice tasks its ended ambiguous people, a human asked, the safe side.
-#: Cleared on a confession it drops this arm, the record reads
-#: `reach_unreadable`, and `correction_holds` no longer counts the notice as a
-#: confession that ended (a tied one holds `awaiting_confession`), as it would
-#: with no arm here. This arm releases nobody either way.
+#: A live notice (`dispatching` or `notice_active`) is untouched by both.
 #: `sending` is neither: the wire may yet answer, and `mark_ambiguous` moves it.
 #: Over alias `cn`, the notice each row belongs to (0006's foreign key).
 #: **REACH ON A DISPATCH THAT EXPIRED IS THE REACH ITS END PROVED (#483).**
@@ -421,6 +451,369 @@ _REACH_PROVEN = ("(d.state = ANY(%(reached)s) AND (cn.state <> 'dispatch_expired
                  + " OR " + _PROVEN_AT_END.format(home="spine.events") + "))")
 
 
+#: Bounded machine reason codes for a clock-ended dispatch (`dispatch_expired`)
+#: whose signed audience, need trace, or suppression detail the record cannot
+#: read (#844).
+UNREADABLE_AUDIENCE_REASONS = (
+    "signed_audience_unreadable",
+    "high_need_unreadable",
+    "unknown_suppression_reason",
+)
+
+
+def _require_canonical_uuid_safe(value: object, *, field: str) -> str:
+    """Validate an exact ``str`` or ``uuid.UUID`` as a canonical PostgreSQL
+    UUID without ever calling ``repr()`` on untrusted input."""
+    if type(value) is uuid.UUID:
+        try:
+            raw_int = value.int
+        except AttributeError:
+            raise ValueError(
+                f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
+            ) from None
+        if type(raw_int) is not int or raw_int < 0 or raw_int >= (1 << 128):
+            raise ValueError(
+                f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
+            )
+    elif type(value) is not str:
+        raise ValueError(
+            f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
+        )
+    try:
+        return require_canonical_uuid(value, field=field)
+    except ValueError:
+        raise ValueError(
+            f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
+        ) from None
+
+
+def _parse_snapshot_traces(
+    recipient_count: object, traces: object,
+) -> tuple[list[tuple[str, ...]], list[str], bool]:
+    """Strictly validate ``spine.impact_snapshots.(recipient_count,
+    inclusion_traces)`` in Python before any SQL ``::uuid`` cast.
+
+    Returns ``(per_trace_refs, all_sorted_refs, all_high_need_valid)``.
+    Raises ``ValueError`` when the signed audience structure itself is
+    unreadable (``signed_audience_unreadable``). ``all_high_need_valid`` is
+    True iff every trace carries an exact JSON boolean ``high_need`` flag.
+    """
+    if type(recipient_count) is not int or recipient_count < 0:
+        raise ValueError("signed snapshot has invalid recipient_count")
+    if type(traces) is not list:
+        raise ValueError("signed snapshot inclusion_traces is not a list")
+    if not traces:
+        if recipient_count > 0:
+            raise ValueError(
+                "signed snapshot carries zero traces for a non-zero "
+                "recipient_count"
+            )
+        return [], [], True
+    per_trace: list[tuple[str, ...]] = []
+    all_refs: set[str] = set()
+    all_high_need_valid = True
+    for trace in traces:
+        if type(trace) is not dict:
+            raise ValueError("signed snapshot trace entry is not an object")
+        raw_refs = trace.get("reason_refs")
+        if type(raw_refs) is not list:
+            raise ValueError("signed snapshot trace reason_refs is not a list")
+        trace_refs: list[str] = []
+        for raw_ref in raw_refs:
+            if type(raw_ref) is not str:
+                raise ValueError("signed snapshot reason_ref is not a string")
+            canon_ref = require_canonical_uuid(raw_ref, field="reason_ref")
+            trace_refs.append(canon_ref)
+            all_refs.add(canon_ref)
+        if not trace_refs:
+            raise ValueError("signed snapshot trace carries no reason_refs")
+        per_trace.append(tuple(trace_refs))
+        if "high_need" not in trace or type(trace["high_need"]) is not bool:
+            all_high_need_valid = False
+    if not all_refs:
+        raise ValueError(
+            "sealed traces carry no reason_refs — refusing to guess "
+            "who the approver signed for"
+        )
+    return per_trace, sorted(all_refs), all_high_need_valid
+
+
+def _proven_at_end_sql(home: str) -> str:
+    return (
+        f"EXISTS (SELECT 1 FROM {home} x "
+        "WHERE x.tenant_id = d.tenant_id "
+        "AND x.card_id = %(c)s::uuid "
+        "AND x.literal = 'notice.expired' "
+        "AND x.payload->>'notice_id' = d.notice_id::text "
+        "AND x.payload->>'to_state' = 'dispatch_expired' "
+        "AND x.payload->'reached_at_end' @> "
+        "jsonb_build_array(d.delivery_id::text))"
+    )
+
+
+def evaluate_dispatch_expired_unreadable_holds(
+    cur,
+    *,
+    tenant_id: str,
+    card_id: str,
+    expired_notices: Sequence[tuple[object, object, object]],
+) -> list[dict]:
+    """Evaluate a card's ``dispatch_expired`` notices and return one PII-free
+    hold dict per notice whose signed audience or need trace cannot be read
+    (#844).
+
+    Each item in ``expired_notices`` is ``(notice_id, audience_idx, artifact)``
+    where ``artifact`` came from ``LEFT JOIN spine.approvals a ON a.tenant_id =
+    n.tenant_id AND a.approval_id = n.approval_id AND a.card_id = n.card_id``
+    (so NULL/missing/cross-card approvals arrive as ``artifact=None``).
+
+    **TRANSACTION-SAFE BY DESIGN**: every UUID and JSONB type is validated
+    strictly in Python BEFORE any SQL ``::uuid`` cast, so corrupt records never
+    trigger PostgreSQL ``22P02`` and never abort an active ``REPEATABLE READ``
+    or card-lock transaction.
+
+    ONE SOURCE OF TRUTH: shared by ``console/holds.py::read_holds`` (naming the
+    notice to a signed-in operator) and ``route/apply.py::commit_action`` (via
+    ``unreadable_dispatch_expired_holds``, holding every terminal transition
+    under the card lock), in exact parity with ``derive_unreached``.
+    """
+    tenant_id = _require_canonical_uuid_safe(tenant_id, field="tenant_id")
+    assert_session_tenant(cur, tenant_id)
+    card_id = _require_canonical_uuid_safe(card_id, field="card_id")
+    if not expired_notices:
+        return []
+
+    holds: list[dict] = []
+    for raw_nid, aud_idx, artifact in expired_notices:
+        nid = _require_canonical_uuid_safe(raw_nid, field="notice_id")
+        if type(aud_idx) is not int or aud_idx < 0:
+            raise ValueError("audience_idx must be a non-negative exact int")
+        if type(artifact) is not dict:
+            holds.append({
+                "notice_id": nid,
+                "audience_idx": aud_idx,
+                "state": "dispatch_expired",
+                "reason": "signed_audience_unreadable",
+            })
+            continue
+        raw_snap = artifact.get("snapshot_id")
+        if type(raw_snap) is not str:
+            holds.append({
+                "notice_id": nid,
+                "audience_idx": aud_idx,
+                "state": "dispatch_expired",
+                "reason": "signed_audience_unreadable",
+            })
+            continue
+        try:
+            snap_id = require_canonical_uuid(raw_snap, field="snapshot_id")
+        except ValueError:
+            holds.append({
+                "notice_id": nid,
+                "audience_idx": aud_idx,
+                "state": "dispatch_expired",
+                "reason": "signed_audience_unreadable",
+            })
+            continue
+
+        cur.execute(
+            "SELECT card_id::text, recipient_count, inclusion_traces "
+            "FROM spine.impact_snapshots "
+            "WHERE tenant_id = %s AND snapshot_id = %s::uuid",
+            (tenant_id, snap_id),
+        )
+        snap = cur.fetchone()
+        if snap is None:
+            holds.append({
+                "notice_id": nid,
+                "audience_idx": aud_idx,
+                "state": "dispatch_expired",
+                "reason": "signed_audience_unreadable",
+            })
+            continue
+        snap_card_id, recipient_count, traces = snap
+        try:
+            canon_snap_card = require_canonical_uuid(
+                snap_card_id, field="card_id"
+            )
+        except ValueError:
+            canon_snap_card = None
+        if canon_snap_card != card_id:
+            holds.append({
+                "notice_id": nid,
+                "audience_idx": aud_idx,
+                "state": "dispatch_expired",
+                "reason": "signed_audience_unreadable",
+            })
+            continue
+
+        try:
+            per_trace_refs, all_refs, all_high_need_valid = (
+                _parse_snapshot_traces(recipient_count, traces)
+            )
+        except ValueError:
+            holds.append({
+                "notice_id": nid,
+                "audience_idx": aud_idx,
+                "state": "dispatch_expired",
+                "reason": "signed_audience_unreadable",
+            })
+            continue
+
+        if not all_refs:
+            # Legitimate 0-recipient snapshot: still reject ghost delivery rows.
+            cur.execute(
+                "SELECT EXISTS (SELECT 1 FROM spine.delivery_projections "
+                "WHERE tenant_id = %s AND notice_id = %s::uuid)",
+                (tenant_id, nid),
+            )
+            has_ghost = cur.fetchone()
+            if has_ghost and has_ghost[0]:
+                holds.append({
+                    "notice_id": nid,
+                    "audience_idx": aud_idx,
+                    "state": "dispatch_expired",
+                    "reason": "signed_audience_unreadable",
+                })
+            continue
+
+        cur.execute(
+            "SELECT ref_id::text, member_ref, revoked FROM ("
+            "  SELECT membership_id AS ref_id, member_ref, FALSE AS revoked "
+            "  FROM spine.memberships "
+            "  WHERE tenant_id = %s AND membership_id = ANY(%s::uuid[]) "
+            "  UNION ALL "
+            "  SELECT dep_id AS ref_id, member_ref, "
+            "    (revoked_at IS NOT NULL) AS revoked "
+            "  FROM spine.declared_dependencies "
+            "  WHERE tenant_id = %s AND dep_id = ANY(%s::uuid[])"
+            ") m",
+            (tenant_id, all_refs, tenant_id, all_refs),
+        )
+        ref_to_members: dict[str, set[str]] = {}
+        signed_people: set[str] = set()
+        live_people: set[str] = set()
+        for ref_id, member_ref, revoked in cur.fetchall():
+            canon_ref = require_canonical_uuid(ref_id, field="reason_ref")
+            ref_to_members.setdefault(canon_ref, set()).add(member_ref)
+            signed_people.add(member_ref)
+            if not revoked:
+                live_people.add(member_ref)
+
+        if len(signed_people) < recipient_count or any(
+            not any(ref_to_members.get(r) for r in trace_refs)
+            for trace_refs in per_trace_refs
+        ):
+            holds.append({
+                "notice_id": nid,
+                "audience_idx": aud_idx,
+                "state": "dispatch_expired",
+                "reason": "signed_audience_unreadable",
+            })
+            continue
+
+        cur.execute(
+            "SELECT d.recipient_ref, "
+            "  bool_or(d.state = ANY(%(reached)s) AND ("
+            + _proven_at_end_sql("spine.event_staging")
+            + " OR "
+            + _proven_at_end_sql("spine.events")
+            + ")) AS proven_at_end, "
+            "  array_agg(DISTINCT coalesce(d.detail, '')) FILTER "
+            "    (WHERE d.state = 'endpoint_suppressed') AS suppressions "
+            "FROM spine.delivery_projections d "
+            "WHERE d.tenant_id = %(t)s::uuid AND d.notice_id = %(n)s::uuid "
+            "GROUP BY d.recipient_ref",
+            {
+                "t": tenant_id,
+                "c": card_id,
+                "n": nid,
+                "reached": list(_REACHED),
+            },
+        )
+        deliv_rows = cur.fetchall()
+        if any(ref not in signed_people for ref, _proven, _supps in deliv_rows):
+            holds.append({
+                "notice_id": nid,
+                "audience_idx": aud_idx,
+                "state": "dispatch_expired",
+                "reason": "signed_audience_unreadable",
+            })
+            continue
+
+        reached_at_end = {ref for ref, proven, _supps in deliv_rows if proven}
+        suppressions_by_ref = {
+            ref: supps for ref, _proven, supps in deliv_rows if supps
+        }
+        withdrawn_people = signed_people - live_people
+        unreached_signed = signed_people - withdrawn_people - reached_at_end
+        if unreached_signed:
+            has_unknown_supp = False
+            for ref in sorted(unreached_signed):
+                supps = suppressions_by_ref.get(ref)
+                if not supps:
+                    continue
+                try:
+                    _obligation_survives(supps, ref)
+                except UnknownSuppressionReason:
+                    holds.append({
+                        "notice_id": nid,
+                        "audience_idx": aud_idx,
+                        "state": "dispatch_expired",
+                        "reason": "unknown_suppression_reason",
+                    })
+                    has_unknown_supp = True
+                    break
+            if has_unknown_supp:
+                continue
+            if not all_high_need_valid:
+                holds.append({
+                    "notice_id": nid,
+                    "audience_idx": aud_idx,
+                    "state": "dispatch_expired",
+                    "reason": "high_need_unreadable",
+                })
+    return holds
+
+
+def unreadable_dispatch_expired_holds(
+    cur,
+    *,
+    tenant_id: str,
+    card_id: str,
+) -> list[dict]:
+    """Read all ``dispatch_expired`` notices on ``(tenant_id, card_id)`` and
+    return one PII-free hold dict per notice whose signed audience or need
+    trace cannot be read (#844).
+
+    Safe to call under the card's ``FOR NO KEY UPDATE`` lock inside
+    ``route/apply.py::commit_action``: returns ``[]`` immediately when the card
+    has no ``dispatch_expired`` notices, and never issues an unvalidated
+    ``::uuid`` cast in SQL.
+    """
+    tenant_id = _require_canonical_uuid_safe(tenant_id, field="tenant_id")
+    assert_session_tenant(cur, tenant_id)
+    card_id = _require_canonical_uuid_safe(card_id, field="card_id")
+    cur.execute(
+        "SELECT n.notice_id::text, n.audience_idx, a.artifact "
+        "FROM spine.notices n "
+        "LEFT JOIN spine.approvals a "
+        "  ON a.tenant_id = n.tenant_id "
+        " AND a.approval_id = n.approval_id "
+        " AND a.card_id = n.card_id "
+        "WHERE n.tenant_id = %s AND n.card_id = %s "
+        "  AND n.state = 'dispatch_expired' "
+        "ORDER BY n.created_at, n.notice_id",
+        (tenant_id, card_id),
+    )
+    rows = cur.fetchall()
+    if not rows:
+        return []
+    return evaluate_dispatch_expired_unreadable_holds(
+        cur, tenant_id=tenant_id, card_id=card_id, expired_notices=rows
+    )
+
+
 def reached_only_after_end(conn, *, tenant_id: str, notice_id: str) -> set[str]:
     """The people of a `dispatch_expired` notice who are at the bar NOW only
     through an answer recorded after its end (`_REACH_PROVEN`): reach the
@@ -443,31 +836,30 @@ def reached_only_after_end(conn, *, tenant_id: str, notice_id: str) -> set[str]:
 
 
 _NOTICE_ENDED = "cn.state NOT IN ('dispatching', 'notice_active')"
-_CONFESSION_ENDED = "(cn.harm_correction AND " + _NOTICE_ENDED + ")"
 #: `coalesce`: these sit under `bool_and`, which skips a NULL, and a NULL
 #: `detail` must not read as a closed leg.
 _WITHDRAWN_AT_END = ("(d.state = 'endpoint_suppressed' "
                      "AND coalesce(d.detail, '') LIKE ANY(%(ending)s))")
-_ENDED_UNKNOWN = ("(" + _CONFESSION_ENDED + " AND (d.state = 'outcome_ambiguous'"
+_ENDED_UNKNOWN = ("(" + _NOTICE_ENDED + " AND (d.state = 'outcome_ambiguous'"
                   " OR (" + _WITHDRAWN_AT_END + " AND " + _RESEND_SEALED + ")))")
 #: **AND ON ANY NOTICE THAT HAS ENDED, THE LEG ITS END WITHDREW (#868,
-#: 2026-11-24).** A resolve or an expiry withdraws every still-queued row
+#: 2026-11-24; #872 widened `_ENDED_UNKNOWN` and `_ENDED_STOPPED` to every
+#: ended notice).** A resolve or an expiry withdraws every still-queued row
 #: (`lifecycle.py`, "notice resolved: never sent"), so nothing will ever send
 #: it. Until #868 that leg held an ordinary person's clock open for ever: her
 #: SMS failed (or, after #512, its window closed below the bar), her held
 #: email was withdrawn, and no human was asked to reach her, while a
 #: high-need person in the same shape, or an ordinary one who had only the
-#: SMS, was tasked. This leg is not live; it is not CLOSED either, so it
-#: opens no task by itself (`any_closed` is untouched: a person for whom
-#: nothing was attempted stays untasked) and changes no reason word. It reads
-#: only the end's own mark, never " delivered first" (the sibling cancel,
-#: which `_WITHDRAWN_AT_END` also takes for a confession) and never a mint or
-#: drive suppression's exact words. `_ENDED_UNKNOWN` stays confession-only.
+#: SMS, was tasked. An unsealed withdrawn leg is not live and is not CLOSED
+#: (`any_closed` is untouched: a person for whom nothing was attempted stays
+#: untasked, and `_WITHDRAWN_BY_ITS_END` remains the exact mark `_WITHDRAWN_UNSENT`
+#: reads for #904 / DD-045). Where an ambiguous leg or a sealed resend stood
+#: at the end, `_ENDED_UNKNOWN` closes it under ruling 131's `outcome_unknown`
+#: and `_ENDED_STOPPED` stops holding an ordinary person's clock open.
 _WITHDRAWN_BY_ITS_END = ("(d.state = 'endpoint_suppressed' "
                          "AND coalesce(d.detail, '') LIKE %(its_end)s)")
-_ENDED_STOPPED = ("((" + _CONFESSION_ENDED + " AND (d.state = 'outcome_ambiguous'"
-                  " OR " + _WITHDRAWN_AT_END + ")) OR (" + _NOTICE_ENDED
-                  + " AND " + _WITHDRAWN_BY_ITS_END + "))")
+_ENDED_STOPPED = ("(" + _NOTICE_ENDED + " AND (d.state = 'outcome_ambiguous'"
+                  " OR " + _WITHDRAWN_AT_END + "))")
 
 #: `endpoint_suppressed` IS OVERLOADED and this module is the reader the
 #: repo's own docket warned would have to tell the meanings apart
@@ -507,10 +899,11 @@ _OBLIGATION_ENDED = ("declaration_revoked",)
 #: The two APPENDED shapes, by the fragment each path always writes:
 #: D6's notice ending (`lifecycle.py:144` — a named human closed it) and
 #: the cascade's sibling cancel (`send.py:1174` — they already have it).
-#: *(Added 2026-11-04: on a confession that has ended the first mark no longer
-#: settles it. `_obligation_survives` still reads the mark as no suppression
-#: that survives, and `_WITHDRAWN_AT_END` reads the same marks to say the leg
-#: is not live, and closed under `outcome_unknown` where a resend seal stands.)*
+#: *(Added 2026-11-04; widened to every ended notice by #872: on a notice that
+#: has ended the first mark no longer settles a sealed resend. `_obligation_survives`
+#: still reads the mark as no suppression that survives, and `_WITHDRAWN_AT_END`
+#: reads the same marks to say the leg is not live, and closed under
+#: `outcome_unknown` where a resend seal stands.)*
 #:
 #: ~~**THE SECOND MARK IS DEFENSIVE AND UNREACHABLE TODAY**~~ **REACHABLE
 #: SINCE #512, AND READ FIRST ELSEWHERE.** The note this replaces said the
@@ -541,8 +934,8 @@ _ENDING_MARKS = (": never sent", " delivered first")
 #: keeps its immediate task (ruling R1, and the R1 NOTE in this module's
 #: docstring): neither term moves on a `harm_correction` notice.
 #: An ambiguous row on a notice that has ended is not live: the reconcile
-#: counts it `ended` and resends nothing (#868's S1, whose Abe and Hugo, with
-#: no email on file, stay followed up as before; #872 owns the rest).
+#: counts it `ended` and resends nothing (#872 closes it under `outcome_unknown`
+#: for every ended notice, ordinary and confession alike).
 _NEVER_SENDS = ("(NOT cn.harm_correction AND d.state = 'endpoint_suppressed' "
                 "AND coalesce(d.detail, '') = ANY(%(survives)s))")
 #: **THE MISSING PHONE IS ITSELF THE LAPSE (the founder, 24 November 2026,
@@ -725,12 +1118,12 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
     module's whole subject is that nobody gets dropped. A single-notice call
     RAISES instead, as it always has — see the scoping note below.
 
-    **AND SINCE 2026-11-04 IT READS THE NOTICE, for one purpose:** a
-    `harm_correction` notice that has ended closes the legs nothing will ever
-    work again (`_ENDED_UNKNOWN`, `_ENDED_STOPPED`). Nothing here releases
-    anyone: it opens a task, and only their being reached, or a name on its
-    resolve, ends the hold. No backfill either: this derives on read, so a
-    person already stuck is tasked by the next beat.
+    **AND SINCE 2026-11-04 (widened by #872) IT READS THE NOTICE:** any notice
+    that has ended closes the legs nothing will ever work again
+    (`_ENDED_UNKNOWN`, `_ENDED_STOPPED`). Nothing here releases anyone: it
+    opens a task, and only their being reached, or a name on its resolve, ends
+    a confession hold. No backfill either: this derives on read, so a person
+    already stuck is tasked by the next beat.
 
     **A DISPATCH THAT EXPIRED BEFORE IT FINISHED (`dispatch_expired`, #483)
     owes every signed person** it did not reach, read from the approval's
@@ -795,7 +1188,10 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
         rows = cur.fetchall()
         # A dispatch may expire before any row reaches a wire, including
         # before rows are minted. Read the signed people, not merely rows.
-        from packages.spine.notify.send import _signed_audience
+        # Keep the read-1 / read-2 seam import (`test_dispatch_expiry_attack_r6._SendSeam`
+        # hooks `packages.spine.notify.send._signed_audience` here to prove #921),
+        # while the guarded-mirror read below validates card scope and trace refs.
+        from packages.spine.notify.send import _signed_audience as _  # noqa: F401
         # ONE INSTANT FOR A CLOCK-ENDED NOTICE (#921, #909 round six's
         # finding 2). The rows above and this read are two statements on an
         # autocommit connection, so they can see two moments: a carrier's
@@ -808,41 +1204,100 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
         # of such a notice to this one decision. No transaction is opened
         # and no lock is taken.
         cur.execute(
-            "SELECT n.notice_id, a.artifact->>'snapshot_id', "
+            "SELECT n.notice_id, n.card_id, a.artifact->>'snapshot_id', "
             "  ARRAY(SELECT DISTINCT d.recipient_ref "
             "    FROM spine.delivery_projections d "
             "    JOIN spine.notices cn ON cn.tenant_id = d.tenant_id "
             "      AND cn.notice_id = d.notice_id "
             "    WHERE d.tenant_id = n.tenant_id "
             "      AND d.notice_id = n.notice_id "
-            f"     AND {_REACH_PROVEN}) "
+            f"     AND {_REACH_PROVEN}), "
+            "  ARRAY(SELECT DISTINCT d.recipient_ref "
+            "    FROM spine.delivery_projections d "
+            "    WHERE d.tenant_id = n.tenant_id "
+            "      AND d.notice_id = n.notice_id) "
             "FROM spine.notices n LEFT JOIN spine.approvals a "
             "ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
+            "AND a.card_id = n.card_id "
             "WHERE n.tenant_id = %(t)s AND n.state = 'dispatch_expired' "
             "AND (%(n)s::uuid IS NULL OR n.notice_id = %(n)s::uuid) "
             "ORDER BY n.notice_id",
             {"t": tenant_id, "n": notice_id, "reached": list(_REACHED)})
         ended = cur.fetchall()
-        ended_notices = {str(nid) for nid, _, _ in ended}
+        ended_notices = {str(nid) for nid, _, _, _, _ in ended}
         terminal_people = []
         terminal_withdrawn = set()
         terminal_unreadable = set()
-        for nid, snapshot_ref, proven in ended:
+        terminal_high_need_unreadable: set[str] = set()
+        for nid, n_card_id, snapshot_ref, proven, deliv_refs in ended:
             try:
-                if not snapshot_ref:
+                if not snapshot_ref or type(snapshot_ref) is not str:
                     raise ValueError("expired dispatch has no signed snapshot id")
-                # The artifact's UUID cast and snapshot lookup belong to
-                # THIS notice, not the campus-wide census. A malformed
-                # sealed pointer must not starve unrelated people's tasks.
+                # Validate canonical UUID before touching SQL so corrupt
+                # pointers never abort a non-autocommit caller with PG 22P02
+                # and never starve unrelated people's tasks (#844).
+                canon_snap_ref = require_canonical_uuid(
+                    snapshot_ref, field="snapshot_id")
+                canon_card_id = require_canonical_uuid(
+                    n_card_id, field="card_id")
                 cur.execute(
-                    "SELECT inclusion_traces FROM spine.impact_snapshots "
-                    "WHERE tenant_id = %s AND snapshot_id = %s::uuid",
-                    (tenant_id, snapshot_ref))
+                    "SELECT recipient_count, inclusion_traces "
+                    "FROM spine.impact_snapshots "
+                    "WHERE tenant_id = %s AND card_id = %s "
+                    "AND snapshot_id = %s::uuid",
+                    (tenant_id, canon_card_id, canon_snap_ref))
                 snap = cur.fetchone()
                 if snap is None:
                     raise ValueError("expired dispatch's signed snapshot is absent")
-                signed, _, withdrawn = _signed_audience(
-                    cur, tenant_id=tenant_id, traces=snap[0])
+                recipient_count, traces = snap
+                per_trace_refs, all_refs, all_high_need_valid = (
+                    _parse_snapshot_traces(recipient_count, traces))
+                if not all_refs:
+                    if deliv_refs:
+                        raise ValueError(
+                            "expired dispatch has 0 signed recipients but "
+                            "carries delivery rows")
+                    signed: set[str] = set()
+                    withdrawn: set[str] = set()
+                else:
+                    cur.execute(
+                        "SELECT ref_id::text, member_ref, revoked FROM ("
+                        "  SELECT membership_id AS ref_id, member_ref, "
+                        "    FALSE AS revoked "
+                        "  FROM spine.memberships "
+                        "  WHERE tenant_id = %s AND membership_id = ANY(%s::uuid[]) "
+                        "  UNION ALL "
+                        "  SELECT dep_id AS ref_id, member_ref, "
+                        "    (revoked_at IS NOT NULL) AS revoked "
+                        "  FROM spine.declared_dependencies "
+                        "  WHERE tenant_id = %s AND dep_id = ANY(%s::uuid[])"
+                        ") m",
+                        (tenant_id, all_refs, tenant_id, all_refs))
+                    ref_to_members: dict[str, set[str]] = {}
+                    signed = set()
+                    live_people: set[str] = set()
+                    for ref_id, member_ref, revoked in cur.fetchall():
+                        canon_ref = require_canonical_uuid(
+                            ref_id, field="reason_ref")
+                        ref_to_members.setdefault(canon_ref, set()).add(
+                            member_ref)
+                        signed.add(member_ref)
+                        if not revoked:
+                            live_people.add(member_ref)
+                    withdrawn = signed - live_people
+                    if len(signed) < recipient_count or any(
+                        not any(ref_to_members.get(r) for r in trace_refs)
+                        for trace_refs in per_trace_refs
+                    ):
+                        raise ValueError(
+                            "expired dispatch's signed audience is incomplete "
+                            "in the guarded mirror")
+                    if any(ref not in signed for ref in (deliv_refs or ())):
+                        raise ValueError(
+                            "expired dispatch carries delivery row for "
+                            "unsigned recipient")
+                if not all_high_need_valid:
+                    terminal_high_need_unreadable.add(str(nid))
             except Exception as exc:
                 if notice_id is not None or conn.closed:
                     raise
@@ -970,6 +1425,26 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
                 "no task was opened")
         for nid, refs in sorted(owed.items()):
             if nid in refused:
+                continue
+            if nid in terminal_high_need_unreadable:
+                if notice_id is not None:
+                    raise UnclassifiablePerson(
+                        f"notice {nid}'s sealed traces carry a missing or "
+                        "non-boolean `high_need` flag — refusing to record "
+                        "the most-at-risk class as ordinary",
+                        notice_id=nid,
+                        member_refs=sorted(refs),
+                    )
+                _LOG.error("restore-reach need unreadable on notice %s "
+                           "(%d candidate person(s), "
+                           "code=high_need_unreadable); continuing",
+                           nid, len(refs))
+                if errors is not None:
+                    errors.append({"notice_id": nid,
+                                   "code": "high_need_unreadable"})
+                refused[nid] = (
+                    f"notice {nid}'s signed need could not be classified "
+                    "(non-boolean or missing high_need); no task was opened")
                 continue
             try:
                 high[nid] = _high_need(cur, tenant_id, nid, refs)
@@ -1128,8 +1603,10 @@ def _high_need(cur, tenant_id: str, notice_id: str,
     which went RED against exactly that.)"""
     cur.execute(
         "SELECT m.member_ref, "
-        "  bool_or(coalesce((t->>'high_need')::boolean, false)), "
-        "  bool_and(t ? 'high_need') "
+        "  bool_or(CASE WHEN jsonb_typeof(t->'high_need') = 'boolean' "
+        "               THEN (t->>'high_need')::boolean "
+        "               ELSE false END), "
+        "  bool_and(coalesce(jsonb_typeof(t->'high_need') = 'boolean', false)) "
         "FROM spine.notices n "
         "JOIN spine.approvals a ON a.approval_id = n.approval_id "
         "JOIN spine.impact_snapshots s "
@@ -1255,6 +1732,9 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
     if not unreached:
         return []
     opened = []
+    failed_count = 0
+    failed_types: set[str] = set()
+    failed_notices: list[str] = []
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         # THE SEAL'S CARD, read from the notice rather than invented:
@@ -1278,70 +1758,96 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
                 # and the human who reads a sweep's result meets them.
                 opened.append({**u, "opened": False, "task_id": None})
                 continue
-            with conn.transaction():
-                cur.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
-                cur.execute(
-                    "SELECT notice_id FROM spine.notices "
-                    "WHERE tenant_id = %s AND notice_id = %s "
-                    "FOR NO KEY UPDATE", (tenant_id, u["notice_id"]))
-                cur.fetchone()
-                # Separate statement after the lock: a waiting statement's
-                # snapshot can predate the human's committed resolution.
-                cur.execute(
-                    "SELECT 1 FROM spine.restore_reach_tasks "
-                    "WHERE tenant_id = %s AND notice_id = %s "
-                    "AND member_ref = %s AND resolved_at IS NOT NULL LIMIT 1",
-                    (tenant_id, u["notice_id"], u["member_ref"]))
-                if cur.fetchone() is not None:
-                    continue
-                cur.execute(
-                    "INSERT INTO spine.restore_reach_tasks (tenant_id, "
-                    "notice_id, member_ref, reason, high_need) "
-                    "VALUES (%s,%s,%s,%s,%s) "
-                    "ON CONFLICT (tenant_id, notice_id, member_ref) "
-                    "WHERE resolved_at IS NULL DO NOTHING "
-                    "RETURNING task_id",
-                    (tenant_id, u["notice_id"], u["member_ref"],
-                     u["reason"], u["high_need"]))
-                row = cur.fetchone()
-                if row is not None:
-                    # THE SEAT THAT HOLDS IT (issues #1041/#560, DD-001):
-                    # named under the notice lock above, in a savepoint, so
-                    # a failure to name rolls back the holding alone and
-                    # the task and its seal still commit. Logged by notice
-                    # id, never a person; a later sweep names it.
-                    held = {}
-                    try:
-                        with conn.transaction():
-                            named = owed.hold(conn, cur, tenant_id=tenant_id,
-                                              task_id=str(row[0]),
-                                              notice_id=u["notice_id"])
-                        if named is not None:
-                            held = {k: named[k] for k in (
-                                "holder", "basis", "ack_window_minutes",
-                                "ack_deadline")}
-                    except Exception:  # noqa: BLE001 — never the task
-                        _LOG.warning("naming the seat that holds a follow-up "
-                                     "failed on notice %s", u["notice_id"])
+            try:
+                with conn.transaction():
+                    cur.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
                     cur.execute(
-                        "INSERT INTO spine.event_staging (tenant_id, "
-                        "card_id, literal, payload) VALUES "
-                        "(%s,%s,'restore_reach.opened',%s)",
-                        (tenant_id, cards[u["notice_id"]], json.dumps({
-                            "task_id": str(row[0]),
-                            "notice_id": u["notice_id"],
-                            "member_ref": u["member_ref"],
-                            "reason": u["reason"],
-                            "high_need": u["high_need"],
-                            **held,
-                            # the machine opened it; a NAMED HUMAN
-                            # enters when they resolve it, and that act
-                            # seals its own `restore_reach.resolved`
-                            # below (R4a, 0095) carrying THEIR handle.
-                            "_actor": {"type": "system_job",
-                                       "ref": "notify.restore_reach"}})))
+                        "SELECT notice_id FROM spine.notices "
+                        "WHERE tenant_id = %s AND notice_id = %s "
+                        "FOR NO KEY UPDATE", (tenant_id, u["notice_id"]))
+                    cur.fetchone()
+                    # Separate statement after the lock: a waiting statement's
+                    # snapshot can predate the human's committed resolution.
+                    cur.execute(
+                        "SELECT 1 FROM spine.restore_reach_tasks "
+                        "WHERE tenant_id = %s AND notice_id = %s "
+                        "AND member_ref = %s AND resolved_at IS NOT NULL LIMIT 1",
+                        (tenant_id, u["notice_id"], u["member_ref"]))
+                    if cur.fetchone() is not None:
+                        continue
+                    cur.execute(
+                        "INSERT INTO spine.restore_reach_tasks (tenant_id, "
+                        "notice_id, member_ref, reason, high_need) "
+                        "VALUES (%s,%s,%s,%s,%s) "
+                        "ON CONFLICT (tenant_id, notice_id, member_ref) "
+                        "WHERE resolved_at IS NULL DO NOTHING "
+                        "RETURNING task_id",
+                        (tenant_id, u["notice_id"], u["member_ref"],
+                         u["reason"], u["high_need"]))
+                    row = cur.fetchone()
+                    if row is not None:
+                        # THE SEAT THAT HOLDS IT (issues #1041/#560, DD-001):
+                        # named under the notice lock above, in a savepoint, so
+                        # a failure to name rolls back the holding alone and
+                        # the task and its seal still commit. Logged by notice
+                        # id, never a person; a later sweep names it.
+                        held = {}
+                        try:
+                            with conn.transaction():
+                                named = owed.hold(conn, cur, tenant_id=tenant_id,
+                                                  task_id=str(row[0]),
+                                                  notice_id=u["notice_id"])
+                            if named is not None:
+                                held = {k: named[k] for k in (
+                                    "holder", "basis", "ack_window_minutes",
+                                    "ack_deadline")}
+                        except Exception:  # noqa: BLE001 — never the task
+                            _LOG.warning("naming the seat that holds a follow-up "
+                                         "failed on notice %s", u["notice_id"])
+                        cur.execute(
+                            "INSERT INTO spine.event_staging (tenant_id, "
+                            "card_id, literal, payload) VALUES "
+                            "(%s,%s,'restore_reach.opened',%s)",
+                            (tenant_id, cards[u["notice_id"]], json.dumps({
+                                "task_id": str(row[0]),
+                                "notice_id": u["notice_id"],
+                                "member_ref": u["member_ref"],
+                                "reason": u["reason"],
+                                "high_need": u["high_need"],
+                                **held,
+                                # the machine opened it; a NAMED HUMAN
+                                # enters when they resolve it, and that act
+                                # seals its own `restore_reach.resolved`
+                                # below (R4a, 0095) carrying THEIR handle.
+                                "_actor": {"type": "system_job",
+                                           "ref": "notify.restore_reach"}})))
+            except Exception as exc:  # noqa: BLE001 — one person never starves the rest (#3214)
+                if _is_fatal_world_error(conn, exc):
+                    raise
+                failed_count += 1
+                failed_types.add(type(exc).__name__)
+                if u["notice_id"] not in failed_notices:
+                    failed_notices.append(u["notice_id"])
+                _LOG.error(
+                    "restore-reach task open failed on notice %s "
+                    "(error_type=%s); continuing",
+                    u["notice_id"], type(exc).__name__,
+                )
+                continue
             opened.append({**u, "opened": row is not None,
                            "task_id": str(row[0]) if row else None})
+    if failed_count:
+        sentence = (
+            f"{failed_count} restore-reach task(s) failed to open on "
+            f"{len(failed_notices)} notice(s) "
+            f"({', '.join(sorted(failed_types))})"
+        )
+        raise RestoreReachPartial(
+            opened,
+            sentence,
+            failed=failed_count,
+            failed_notices=failed_notices,
+        )
     return opened
 
 

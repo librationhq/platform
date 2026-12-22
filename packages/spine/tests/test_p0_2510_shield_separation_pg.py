@@ -270,7 +270,9 @@ class ShieldSeparationPgTest(unittest.TestCase):
                     json.dumps([{"reason_refs": [membership_id]}]),
                 ),
             )
-            cur.execute(
+        # Fixture setup only: 0160 forbids non-superuser shortcut jumps across resolve/protect.
+        with self.su_conn.cursor() as su_cur:
+            su_cur.execute(
                 "UPDATE spine.cards SET base = 'active', resolve = 'work_done', "
                 "protect = 'protect_complete' WHERE tenant_id = %s AND card_id = %s",
                 (T1, card_id),

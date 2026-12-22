@@ -86,6 +86,10 @@ from packages.spine.reasons import is_visible_single_line
 #: operator waiting on a hung socket learns nothing from waiting longer.
 HTTP_TIMEOUT_SECONDS = 5.0
 
+#: Maximum number of distinct validated IP endpoints attempted during one
+#: connection setup (bounds multi-IP DNS fan-out alongside the shared deadline).
+MAX_PINNED_ENDPOINTS = 8
+
 #: What one document from the provider may weigh. Discovery documents and JWKS
 #: are small; the bound exists so a hostile or broken endpoint cannot stream a
 #: worker to death (the `MAX_STREAM_BYTES` reasoning in `understand/client.py`,
@@ -151,7 +155,7 @@ def ct_eq(a: str, b: str) -> bool:
     it would put a 500 one codec change away. `surrogatepass` encodes EVERY
     str there is, so the promise is this function's own and holds whatever the
     transport ever decides to hand it."""
-    if not isinstance(a, str) or not isinstance(b, str):
+    if type(a) is not str or type(b) is not str:
         return False
     return hmac.compare_digest(a.encode("utf-8", "surrogatepass"),
                                b.encode("utf-8", "surrogatepass"))
@@ -238,7 +242,7 @@ def _assert_utf8_scalar_str(value: object, *, label: str = "value") -> str:
     from JSON `\\uD800`..`\\uDFFF` escapes) that cannot be encoded as UTF-8 by
     Starlette `RedirectResponse` or psycopg. Never echoes `value` in errors.
     """
-    if not isinstance(value, str):
+    if type(value) is not str:
         raise ValueError(f"{label} must be a string")
     try:
         value.encode("utf-8")
@@ -291,7 +295,10 @@ _MAX_UNQUOTE_ROUNDS = 8
 _BLOCKED_IPV4_NETS = (
     ipaddress.IPv4Network("100.64.0.0/10"),   # RFC 6598 Shared Address Space (CGNAT)
     ipaddress.IPv4Network("192.0.0.0/24"),    # RFC 6890 IETF Protocol Assignments (incl. 192.0.0.9 PCP & 192.0.0.10 TURN anycast)
+    ipaddress.IPv4Network("192.31.196.0/24"), # RFC 7535 AS112-v4 Anycast
+    ipaddress.IPv4Network("192.52.193.0/24"), # RFC 7450 AMT Anycast
     ipaddress.IPv4Network("192.88.99.0/24"),  # RFC 7526 Deprecated 6to4 Relay Anycast
+    ipaddress.IPv4Network("192.175.48.0/24"), # RFC 7534 Direct Delegation AS112 Service
 )
 _BLOCKED_IPV6_NETS = (
     ipaddress.IPv6Network("::ffff:0:0/96"),    # RFC 4291 IPv4-mapped IPv6 (non-globally-routable)
@@ -301,6 +308,7 @@ _BLOCKED_IPV6_NETS = (
     ipaddress.IPv6Network("100::/64"),         # RFC 6666 Discard-Only
     ipaddress.IPv6Network("2001::/23"),        # RFC 6890 IETF Protocol Assignments (Teredo 2001::/32, anycast, ORCHIDv2 2001:20::/28, DRIP 2001:30::/28)
     ipaddress.IPv6Network("2002::/16"),        # RFC 3056 6to4
+    ipaddress.IPv6Network("2620:4f:8000::/48"), # RFC 7534 Direct Delegation AS112 Service
 )
 
 
@@ -590,7 +598,9 @@ def _resolve_pinned_endpoints(
     allow_ip,
 ) -> list[tuple[int, int, int, tuple]]:
     """Resolve `(host, port)` ONCE and verify `allow_ip` on EVERY returned address."""
-    if not isinstance(port, int) or isinstance(port, bool) or port < 1 or port > 65535:
+    if type(host) is not str or not host:
+        raise ValueError("identity provider host is invalid")
+    if type(port) is not int or port < 1 or port > 65535:
         raise ValueError("identity provider port is invalid")
     infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
     if not infos:
@@ -602,20 +612,22 @@ def _resolve_pinned_endpoints(
             raise ValueError(
                 "identity provider host resolved to an unsupported address family"
             )
-        if not isinstance(sockaddr, tuple) or len(sockaddr) < 2:
+        if type(sockaddr) is not tuple or len(sockaddr) < 2:
             raise ValueError("identity provider host resolved to an invalid address")
         raw_ip = sockaddr[0]
         resolved_port = sockaddr[1]
         if (
-            not isinstance(raw_ip, str)
+            type(raw_ip) is not str
             or not raw_ip
             or not raw_ip.isascii()
             or "%" in raw_ip
+            or type(resolved_port) is not int
             or resolved_port != port
         ):
             raise ValueError("identity provider host resolved to an invalid address")
-        if family == socket.AF_INET6 and len(sockaddr) >= 4 and sockaddr[3] != 0:
-            raise ValueError("identity provider host resolved to a scoped IPv6 address")
+        if family == socket.AF_INET6 and len(sockaddr) >= 4:
+            if type(sockaddr[3]) is not int or sockaddr[3] != 0:
+                raise ValueError("identity provider host resolved to a scoped IPv6 address")
         try:
             addr = ipaddress.ip_address(raw_ip)
         except ValueError:
@@ -627,7 +639,8 @@ def _resolve_pinned_endpoints(
         key = (family, sockaddr)
         if key not in seen:
             seen.add(key)
-            endpoints.append((family, socktype, proto, sockaddr))
+            if len(endpoints) < MAX_PINNED_ENDPOINTS:
+                endpoints.append((family, socktype, proto, sockaddr))
     if not endpoints:
         raise ValueError("identity provider host did not resolve to any valid address")
     return endpoints
@@ -641,12 +654,42 @@ def _connect_pinned_endpoints(
 ) -> socket.socket:
     """Connect directly to validated pinned IP endpoints without re-resolving DNS."""
     last_err: OSError | None = None
-    for family, socktype, proto, sockaddr in endpoints:
+    has_deadline = (
+        timeout is not socket._GLOBAL_DEFAULT_TIMEOUT
+        and timeout is not None
+    )
+    start: float | None = None
+    total_timeout: float | None = None
+    if has_deadline:
+        if not _is_finite_number(timeout) or timeout < 0:
+            raise ValueError("identity provider connect timeout is invalid")
+        try:
+            total_timeout = float(timeout)
+        except OverflowError:
+            raise ValueError("identity provider connect timeout is invalid") from None
+        if not math.isfinite(total_timeout):
+            raise ValueError("identity provider connect timeout is invalid")
+        start = time.monotonic()
+
+    for idx, (family, socktype, proto, sockaddr) in enumerate(
+        endpoints[:MAX_PINNED_ENDPOINTS]
+    ):
         sock: socket.socket | None = None
+        if start is not None and total_timeout is not None:
+            if idx == 0:
+                remaining = total_timeout
+            else:
+                remaining = (start + total_timeout) - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("timed out connecting to identity provider")
+        else:
+            remaining = None
         try:
             sock = socket.socket(family, socktype, proto)
-            if timeout is not socket._GLOBAL_DEFAULT_TIMEOUT:
-                sock.settimeout(timeout)
+            if remaining is not None:
+                sock.settimeout(remaining)
+            elif timeout is None:
+                sock.settimeout(None)
             if source_address:
                 sock.bind(source_address)
             sock.connect(sockaddr)
@@ -704,6 +747,17 @@ class _PinnedHTTPSConnection(http.client.HTTPSConnection):
             raise
 
 
+def _pin_host_header(req: urllib.request.Request, host_value: str) -> None:
+    """Refuse non-exact-str header names and clear any caller-supplied `Host`
+    headers (any casing) before pinning."""
+    for k in [name for name, _ in req.header_items()]:
+        if type(k) is not str:
+            raise ValueError("identity provider request header name must be str")
+        if k.lower() == "host":
+            req.remove_header(k)
+    req.add_unredirected_header("Host", host_value)
+
+
 class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
     """HTTPSHandler enforcing single-shot DNS validation and IP-pinned sockets."""
 
@@ -727,13 +781,15 @@ class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
         ascii_host = _assert_public_host(parts.hostname or "")
         port = _extract_canonical_port(parts.netloc, parts.port)
         req = super().https_request(req)
-        req.add_unredirected_header(
-            "Host", _format_host_header(ascii_host, port, default_port=443)
-        )
+        _pin_host_header(req, _format_host_header(ascii_host, port, default_port=443))
         return req
 
     def https_open(self, req):
         _assert_reachable(req.full_url)
+        parts = urllib.parse.urlsplit(req.full_url)
+        ascii_host = _assert_public_host(parts.hostname or "")
+        port = _extract_canonical_port(parts.netloc, parts.port)
+        _pin_host_header(req, _format_host_header(ascii_host, port, default_port=443))
         conn_kwargs = {"context": self._context}
         if self._source_address is not None:
             conn_kwargs["source_address"] = self._source_address
@@ -967,7 +1023,7 @@ def discover(issuer: str) -> dict:
             "this deployment is configured for")
     for required in ("authorization_endpoint", "token_endpoint", "jwks_uri"):
         endpoint = doc.get(required)
-        if not isinstance(endpoint, str):
+        if type(endpoint) is not str:
             raise ValueError(f"the discovery document has no {required}")
         _assert_reachable(endpoint)
     return doc
@@ -977,6 +1033,8 @@ def authorization_url(doc: dict, prov: Provider, *, redirect_uri: str,
                       state: str, nonce: str) -> str:
     """Where the operator's browser goes to prove who they are."""
     endpoint = doc.get("authorization_endpoint")
+    if type(endpoint) is not str:
+        raise ValueError("authorization_endpoint must be a string")
     _assert_reachable(endpoint)
     if "#" in endpoint:
         raise ValueError("authorization_endpoint must not contain a fragment")
@@ -988,7 +1046,8 @@ def authorization_url(doc: dict, prov: Provider, *, redirect_uri: str,
         "response_type": "code", "client_id": prov.client_id,
         "redirect_uri": redirect_uri, "scope": "openid",
         "state": state, "nonce": nonce})
-    return f"{endpoint}{'&' if '?' in endpoint else '?'}{query}"
+    sep = "&" if "?" in endpoint else "?"
+    return endpoint + sep + query
 
 
 def exchange_code(doc: dict, prov: Provider, *, code: str,
@@ -1119,7 +1178,7 @@ def validate_id_token(raw: str, *, prov: Provider, keys: list[dict],
         would be looked up against a column that could hold one.
     """
     now = time.time() if now is None else now
-    if not isinstance(raw, str):
+    if type(raw) is not str:
         return None
     parts = raw.split(".")
     if len(parts) != 3:

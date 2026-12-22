@@ -1039,7 +1039,7 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
             "say '>25 MEMBERS', and this row is sealed immutable")
     if not audience.tenant_id:
         raise ValueError("an assessment names its tenant")
-    if not isinstance(criteria_version, str) or not is_name_shaped(criteria_version):
+    if type(criteria_version) is not str or not is_name_shaped(criteria_version):
         raise ValueError(
             "criteria_version is not a bounded "
             "printable-ASCII name. No registry ratifies these, so the "

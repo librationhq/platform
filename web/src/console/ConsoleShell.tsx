@@ -1,5 +1,5 @@
 import {
-  Fragment, useCallback, useEffect, useRef, useState, type ReactNode,
+  Fragment, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode,
 } from 'react'
 
 import './console-tokens.css'
@@ -292,7 +292,7 @@ function SignIn(
   // the alert carries the label the masthead already shows for this state.
   const endedRef = useRef<HTMLParagraphElement | null>(null)
   const said = seatLabel({ at: 'out' })
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (ended) endedRef.current?.focus()
   }, [ended])
   const [handle, setHandle] = useState('')
@@ -309,13 +309,13 @@ function SignIn(
   const telling = closed || state === 'told'
   const cardRef = useRef<HTMLElement | null>(null)
   const refusalRef = useRef<HTMLParagraphElement | null>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!closed) return
     // Where SHE put her focus while the answer came is hers to keep: only a
     // focus still in this card, or lost with the withdrawn form (the page
     // then answers `body`), moves.
     const at = document.activeElement
-    if (at && at !== document.body && !cardRef.current?.contains(at)) return
+    if (at && at !== document.body && at.isConnected && !cardRef.current?.contains(at)) return
     refusalRef.current?.focus()
   }, [closed])
   // Back to the tab: a closed card reopens (above). Listening only while it is
@@ -338,16 +338,18 @@ function SignIn(
       document.removeEventListener('visibilitychange', back)
     }
   }, [closed])
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (state !== 'idle' || !reopenedHere.current) return
     reopenedHere.current = false
     handleRef.current?.focus()
   }, [state])
   const campusLink = useRef<HTMLAnchorElement>(null)
   const continueFocus = useRef(false)
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (state !== 'retired' || !continueFocus.current) return
+    continueFocus.current = false
     const active = document.activeElement
-    if (state === 'retired' && continueFocus.current && (!active || active === document.body || !active.isConnected)) {
+    if (!active || active === document.body || !active.isConnected) {
       campusLink.current?.focus()
     }
   }, [state])
@@ -356,6 +358,7 @@ function SignIn(
     e.preventDefault()
     const form = e.currentTarget
     const startedWithFocus = form.contains(document.activeElement)
+    continueFocus.current = false
     setState('sending')
     try {
       const r = await fetch('/api/console/session/login', {
@@ -372,7 +375,8 @@ function SignIn(
         const body = (await r.json().catch(() => ({}))) as { detail?: unknown }
         const active = document.activeElement
         // Disabled controls can lose focus while the request is pending.
-        continueFocus.current = startedWithFocus && (form.contains(active) || active === document.body)
+        continueFocus.current = startedWithFocus
+          && (!active || form.contains(active) || active === document.body || !active.isConnected)
         setRetired(
           typeof body.detail === 'string'
             ? body.detail
@@ -495,12 +499,19 @@ function SignIn(
 // keys her unsent reasons by it, and no pixel carries it.
 type SendPosture = {
   sends_open: boolean
+  frozen_globally?: boolean
   frozen_for_campus: boolean
+  scope?: 'global' | 'tenant' | null
   thrown_by: string | null
+  campus_thrown_by?: string | null
   reason: string | null
+  campus_reason?: string | null
   at: string | null
   last_beat_at: string | null
   campus_episode: string | null
+  situation_changed?: boolean
+  reason_confirmation_pending?: boolean
+  situation_notice?: string | null
 }
 
 /** HOW LONG THIS CAMPUS HAS BEEN STOPPED — the `time` in the founder's R2
@@ -522,6 +533,199 @@ function since(iso: string | null): string {
   return `${Math.floor(hours / 24)}d ago`
 }
 
+// THE STOPPED-BEAT ALARM (0163), as `posture.py::BeatAlarm` serves it from
+// the gated `/api/console/beat-alarm`: facts the observer and the page lane
+// wrote. The rail decides no staleness and computes no threshold: the
+// observer decided the stop when it wrote the page. It reads at mount while
+// a seat stands (ruling 213, issue 534) and re-reads when the freeze switch
+// moves, so `held_by_send_freeze` never goes stale beside `Sends`.
+type BeatAlarm = {
+  page_id: string | null
+  raised_at: string | null
+  delivery: string | null
+  seat_ref: string | null
+  hold_scope?: string | null
+  acknowledged_by: string | null
+  acknowledged_at: string | null
+  observer_looked_at: string | null
+}
+
+// DRAFT (A6): operator words, unseated, listed for seating.
+const ALARM_DELIVERY: Record<string, (seat: string | null) => string> = {
+  handed_to_wire: (seat) => `handed to the wire for seat ${seat}`,
+  refused: (seat) => `the wire refused it for seat ${seat}`,
+  unknown: (seat) => `delivery to seat ${seat} is unknown`,
+  in_flight: (seat) => `being sent to seat ${seat}`,
+  held_by_send_freeze: () => 'held by the send freeze',
+  manual_required: () => 'manual follow-up required',
+  no_seat_set: () => 'not sent: no on-call seat is set',
+  not_yet_delivered: () => 'not sent yet: no delivery pass has reached it, or no seam is set',
+  no_delivery_attempt: () => 'no delivery attempt recorded',
+}
+
+/** DRAFT (A6) operator sentence for the alarm page, built only from its row
+ *  and its newest attempt. */
+function alarmSentence(a: BeatAlarm): string {
+  const said = a.delivery && Object.hasOwn(ALARM_DELIVERY, a.delivery)
+    ? ALARM_DELIVERY[a.delivery]
+    : undefined
+  const delivery = said
+    ? said(a.seat_ref)
+    : a.delivery == null && a.acknowledged_by
+      ? 'no delivery attempt recorded'
+      : 'delivery not read'
+  const ack = a.acknowledged_by
+    ? `acknowledged by ${a.acknowledged_by}`
+    : 'not yet acknowledged'
+  return `Stopped-beat page raised ${since(a.raised_at)}; ${delivery}; ${ack}.`
+}
+
+const BEAT_ALARM_KEYS = [
+  'page_id',
+  'raised_at',
+  'delivery',
+  'seat_ref',
+  'acknowledged_by',
+  'acknowledged_at',
+  'observer_looked_at',
+] as const
+
+const SEAT_REQUIRED_DELIVERIES = new Set([
+  'handed_to_wire',
+  'refused',
+  'unknown',
+  'in_flight',
+])
+
+function isNullableString(v: unknown): v is string | null {
+  return v === null || typeof v === 'string'
+}
+
+function isNonEmptyString(v: unknown): v is string {
+  return typeof v === 'string' && v.trim().length > 0
+}
+
+function isValidTimestamp(v: unknown): v is string {
+  return isNonEmptyString(v) && since(v) !== ''
+}
+
+function isBeatAlarm(v: unknown): v is BeatAlarm {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return false
+  const o = v as Record<string, unknown>
+  for (const k of BEAT_ALARM_KEYS) {
+    if (!Object.hasOwn(o, k) || !isNullableString(o[k])) return false
+  }
+  const hasHoldScope = Object.hasOwn(o, 'hold_scope')
+  if (hasHoldScope && !isNullableString(o.hold_scope)) return false
+  if (o.observer_looked_at !== null && !isValidTimestamp(o.observer_looked_at)) {
+    return false
+  }
+  if (o.page_id === null) {
+    return (
+      o.raised_at === null &&
+      o.delivery === null &&
+      o.seat_ref === null &&
+      o.acknowledged_by === null &&
+      o.acknowledged_at === null &&
+      (!hasHoldScope || o.hold_scope === null)
+    )
+  }
+  if (!isNonEmptyString(o.page_id) || !isValidTimestamp(o.raised_at)) {
+    return false
+  }
+  const hasAckBy = o.acknowledged_by !== null
+  const hasAckAt = o.acknowledged_at !== null
+  if (hasAckBy !== hasAckAt) return false
+  if (hasAckBy && (!isNonEmptyString(o.acknowledged_by) || !isValidTimestamp(o.acknowledged_at))) {
+    return false
+  }
+  if (o.delivery === null) {
+    return hasAckBy && o.seat_ref === null
+  }
+  if (typeof o.delivery !== 'string' || !Object.hasOwn(ALARM_DELIVERY, o.delivery)) {
+    return false
+  }
+  if (SEAT_REQUIRED_DELIVERIES.has(o.delivery)) {
+    if (!isNonEmptyString(o.seat_ref)) return false
+  } else if (o.seat_ref !== null) {
+    return false
+  }
+  if (hasHoldScope && o.hold_scope !== null) {
+    if (o.delivery !== 'held_by_send_freeze') return false
+    if (o.hold_scope !== 'platform' && o.hold_scope !== 'campus') return false
+  }
+  return true
+}
+
+/** A read that failed, was refused or answered a malformed body says so in the
+ *  `Sends` row's own form (DON'T 6): "no alarm row" must only ever mean the
+ *  read answered with a valid BeatAlarm contract and no page exists. Gated by
+ *  `reading` + `useConsoleRead()` per ruling 213 (issue 534), and re-read on
+ *  freeze moves (`refreshKey`) and Dispatch acts (`useActed('dispatch')`). */
+function BeatAlarmRows({ reading, refreshKey, show = true }: {
+  reading: boolean; refreshKey?: string; show?: boolean
+}) {
+  const [alarm, setAlarm] = useState<BeatAlarm | null>(null)
+  const [unread, setUnread] = useState(false)
+  const read = useConsoleRead()
+  const [dispatchActed] = useActed('dispatch')
+  useEffect(() => {
+    if (!reading) {
+      setAlarm(null)
+      setUnread(false)
+      return
+    }
+    let live = true
+    read('/api/console/beat-alarm')
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.statusText))))
+      .then((a) => {
+        if (!live) return
+        if (isBeatAlarm(a)) {
+          setUnread(false)
+          setAlarm(a)
+        } else {
+          setAlarm(null)
+          setUnread(true)
+        }
+      })
+      .catch(() => {
+        if (!live) return
+        setAlarm(null)
+        setUnread(true)
+      })
+    return () => { live = false }
+  }, [reading, read, refreshKey, dispatchActed])
+  if (!show) return null
+  if (unread) {
+    return (
+      <div className="kv">
+        {/* DRAFT (A6): the key word. */}
+        <span className="k">Beat alarm</span>
+        <span className="v warn">could not read</span>
+      </div>
+    )
+  }
+  if (!alarm) return null
+  return (
+    <>
+      {typeof alarm.page_id === 'string' && (
+        <div className="kv">
+          {/* DRAFT (A6): the key word. */}
+          <span className="k">Beat alarm</span>
+          <span className="v" title={alarm.acknowledged_at || alarm.raised_at || undefined}>{alarmSentence(alarm)}</span>
+        </div>
+      )}
+      {typeof alarm.observer_looked_at === 'string' && since(alarm.observer_looked_at) && (
+        <div className="kv">
+          {/* DRAFT (A6): the key word. */}
+          <span className="k">Observer looked</span>
+          <span className="v mono">{since(alarm.observer_looked_at)}</span>
+        </div>
+      )}
+    </>
+  )
+}
+
 /** THE HOLD THAT THROWS THE GRAVEST SWITCH (§5.8's motion, L504-507).
  *
  *  **3000ms, NOT THE 900ms SIGN-HOLD, AND THE DIFFERENCE IS THE DRAWING'S.**
@@ -539,8 +743,13 @@ function since(iso: string | null): string {
  *  motion removes decoration; it may not remove ceremony."* */
 export const FREEZE_HOLD_MS = 3000
 
-async function throwSwitchRefusal(r: Response): Promise<never> {
-  const body = await r.json().catch(() => null)
+async function throwSwitchRefusal(
+  r: Response,
+  preParsed?: unknown,
+): Promise<never> {
+  const body = (preParsed !== undefined
+    ? preParsed
+    : await r.json().catch(() => null)) as { detail?: unknown } | null
   const detail = typeof body?.detail === 'string'
     ? body.detail
     : body?.detail !== null
@@ -582,6 +791,13 @@ async function throwSwitchRefusal(r: Response): Promise<never> {
  *  offered only the lift and an open one only the throw. 0083 refuses a write
  *  that moves nothing, and a face that offered one would be inviting a
  *  refusal. */
+function freezeRefusalKey(posture: SendPosture): string {
+  const r = !posture.frozen_for_campus
+    ? '/api/console/send-posture/freeze'
+    : '/api/console/send-posture/freeze/lift'
+  return `${r}:${posture.campus_episode || 'none'}`
+}
+
 function FreezeSwitch(
   { posture, seat, onMoved, onSettled }:
   { posture: SendPosture; seat: WhoAmI | null
@@ -613,23 +829,98 @@ function FreezeSwitch(
   // When her own accepted act flips this switch, the box it flips to starts
   // empty, as on main (`session.ts::useDraft`). Nothing is emptied from the
   // memory: words she typed on any mount, before or after her act was
-  // sent, stay under their own key. A mounted switch does not read again
-  // before its hold sends: a lift still sends the reason she typed if
-  // another freeze has replaced hers since this mount's read, and a throw
-  // still sends the reason she typed if a colleague's freeze and lift have
-  // opened another open period since. Both are as on main, and each is an
-  // expected failure in the tests: its cure is an act that names its
-  // episode, which is the founder's to decide.
+  // sent, stay under their own key.
+  const [replacement, setReplacement] = useDraft(
+    `freeze:replace:${posture.campus_episode || 'none'}`)
   const answer = useAct(setReason)
+  const reviewAnswer = useAct(setReplacement)
+  const read = useConsoleRead()
   const route = throwing
     ? '/api/console/send-posture/freeze'
     : '/api/console/send-posture/freeze/lift'
+  const reviewRoute = '/api/console/send-posture/freeze/reason'
   // in flight is the seat's, not this mount's (issue 941, slice 0)
   const [sending, once] = useInFlight(route)
+  const [reviewing, onceReview] = useInFlight(reviewRoute)
   const [holding, setHolding] = useState(false)
-  const [refused, setRefused] = useRefusal(
-    `${route}:${posture.campus_episode || 'none'}`)
+  const drafts = useContext(Drafts)
+  // Keyed on direction + campus episode (D2-R2-3) so an ordinary refusal on
+  // ep1 never leaks onto a later ep3, while a refusal that moves the rail to
+  // a newer posture (stale lift / 409 body.posture) binds to that target key.
+  const [refused, setCurrentRefused] = useRefusal(freezeRefusalKey(posture))
+  const setRefused = useCallback(
+    (message: string | null, authAtEpoch?: number, target?: SendPosture | null) => {
+      if (target && drafts) {
+        drafts.setRefusal(freezeRefusalKey(target), message, authAtEpoch)
+      } else {
+        setCurrentRefused(message, authAtEpoch)
+      }
+    },
+    [drafts, setCurrentRefused],
+  )
+  const [replacing, setReplacing] = useState(() => Boolean(replacement))
+  const reviewNoticeRef = useRef<HTMLParagraphElement | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const campusThrower = posture.campus_thrown_by !== undefined
+    ? posture.campus_thrown_by
+    : (posture.scope === 'global' ? null : posture.thrown_by)
+  const needsReview = posture.frozen_for_campus
+    && seat !== null
+    && campusThrower !== null
+    && seat.handle === campusThrower
+    && Boolean(posture.situation_changed)
+    && posture.reason_confirmation_pending !== false
+  // Stale-target guard (issue 3671): when an already-displayed `.freezereview`
+  // switches from standing campus episode A to a different episode B (for
+  // example, a 409 `body.posture` update right after clicking Confirm for A),
+  // synchronously disarm `Confirm reason` on that very render, shift focus to
+  // the status banner, and keep Confirm disarmed for FREEZE_HOLD_MS
+  // so a fresh second click/tap at the same coordinate or stray Enter cannot
+  // blindly confirm episode B before the operator reads the changed reason.
+  const [seenEpisode, setSeenEpisode] = useState(posture.campus_episode)
+  const [wasNeedsReview, setWasNeedsReview] = useState(needsReview)
+  const [reviewCooling, setReviewCooling] = useState(false)
+  if (seenEpisode !== posture.campus_episode || wasNeedsReview !== needsReview) {
+    const switchedReviewedEpisode = Boolean(
+      wasNeedsReview
+      && needsReview
+      && seenEpisode
+      && posture.campus_episode
+      && seenEpisode !== posture.campus_episode,
+    )
+    if (seenEpisode !== posture.campus_episode) {
+      setSeenEpisode(posture.campus_episode)
+      setReplacing(false)
+    }
+    if (wasNeedsReview !== needsReview) {
+      setWasNeedsReview(needsReview)
+    }
+    if (switchedReviewedEpisode) {
+      setReviewCooling(true)
+    } else if (!needsReview) {
+      setReviewCooling(false)
+    }
+  }
+  useEffect(() => {
+    if (!reviewCooling) return
+    reviewNoticeRef.current?.focus()
+    const guardTimer = setTimeout(() => setReviewCooling(false), FREEZE_HOLD_MS)
+    return () => clearTimeout(guardTimer)
+  }, [posture.campus_episode, reviewCooling])
+  // Under an overlapping platform freeze (`scope === 'global'`), the rail's
+  // `Reason` row carries the platform reason. Show this campus episode's own
+  // reason beside the Confirm/Replace controls so the operator never confirms
+  // a reason she cannot read, and refuse Confirm (leaving Replace available)
+  // if the campus reason is missing under a global stop.
+  const reviewReason = posture.scope === 'global'
+    ? (posture.campus_reason || null)
+    : (posture.campus_reason || posture.reason || null)
+  const canConfirmReason = reviewReason !== null && hasVisibleCharacter(reviewReason)
+  const showCampusReason = Boolean(
+    posture.campus_reason
+    && (posture.scope === 'global' || posture.campus_reason !== posture.reason),
+  )
 
   const ready = hasVisibleCharacter(reason) && !sending
   const stop = useCallback(() => {
@@ -644,32 +935,116 @@ function FreezeSwitch(
     await once(throwSwitch)
   }
 
+  async function postFreeze(
+    url: string,
+    payload: Record<string, unknown>,
+    wrap: (r: Response) => Response,
+    onResponse?: (r: Response) => void,
+    onMovedPosture?: (next: SendPosture) => void,
+  ): Promise<SendPosture> {
+    const r = wrap(await fetch(
+      url,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        // THE BODY NEVER CARRIES AN ACTOR. The server FORBIDS one
+        // (`FreezeIn` / `LiftIn` / `FreezeReasonIn`, extra=forbid) — the name
+        // comes from the session or the request is refused.
+        body: JSON.stringify(payload),
+      },
+    ))
+    if (onResponse) onResponse(r)
+    if (!r.ok) {
+      const body = await r.json().catch(() => null)
+      if (r.status === 409 && body && body.posture) {
+        const moved = body.posture as SendPosture
+        if (onMovedPosture) onMovedPosture(moved)
+        if (mounted.current) {
+          onMoved(moved)
+          setUncovered(false)
+        } else if (onSettled) {
+          onSettled()
+        }
+      }
+      await throwSwitchRefusal(r, body)
+    }
+    return (await r.json()) as SendPosture
+  }
+
   async function throwSwitch() {
     setRefused(null)
     let res: Response | null = null
+    let movedTo: SendPosture | null = null
     try {
-      const r = answer(await fetch(
-        route,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          // THE BODY CARRIES A REASON AND NOTHING ELSE. There is no actor
-          // field here and the server FORBIDS one (`FreezeIn`, extra=forbid)
-          // — the name comes from the session or the request is refused.
-          body: JSON.stringify({ reason }),
-        },
-      ))
-      res = r
-      if (!r.ok) {
-        await throwSwitchRefusal(r)
+      if (!throwing) {
+        // Issue 1180 (lift half): before sending a lift, re-read posture so a
+        // lift typed for an earlier freeze is never sent once another stands.
+        // Under a standing platform freeze (`frozen_globally` / `scope === 'global'`),
+        // `GET /send-posture` carries the platform's wider reason rather than
+        // the campus freeze's own reason, so if another campus freeze stands
+        // we let `POST /freeze/lift` judge atomically under FOR UPDATE and
+        // return the colleague's exact `standing_freeze` reason in its 409.
+        const freshRes = await read('/api/console/send-posture').catch(() => null)
+        if (freshRes && freshRes.ok) {
+          const fresh = (await freshRes.json().catch(() => null)) as SendPosture | null
+          if (fresh && !fresh.frozen_for_campus) {
+            if (mounted.current) {
+              onMoved(fresh)
+              setUncovered(false)
+            } else if (onSettled) {
+              onSettled()
+            }
+            if (fresh.sends_open) {
+              setRefused('Sends are already open; nothing to lift.', undefined, fresh)
+            } else {
+              setRefused('This campus freeze is already lifted; nothing to lift.', undefined, fresh)
+            }
+            return
+          }
+          const globalStanding = Boolean(
+            fresh?.frozen_globally || fresh?.scope === 'global',
+          )
+          if (
+            fresh
+            && !globalStanding
+            && posture.campus_episode
+            && fresh.campus_episode !== posture.campus_episode
+          ) {
+            if (mounted.current) {
+              onMoved(fresh)
+              setUncovered(false)
+            } else if (onSettled) {
+              onSettled()
+            }
+            if (fresh.thrown_by && fresh.reason) {
+              setRefused(
+                `Another freeze now stands; sending stays stopped. ${fresh.thrown_by}: ${fresh.reason}`,
+                undefined,
+                fresh,
+              )
+            } else {
+              setRefused('Another freeze now stands; sending stays stopped.', undefined, fresh)
+            }
+            return
+          }
+        }
       }
+      const payload = throwing
+        ? { reason, seen_episode: posture.campus_episode || null }
+        : { reason, freeze_episode: posture.campus_episode }
       // **THE ACT'S ANSWER IS THE RAIL'S OWN READ** (the route returns
       // `read_send_posture`), so the standing row above updates from the
       // server's reading and never from an assumption made here about what
       // the act must have done. If this mount unmounted while the act was in
       // flight across a route change, signal seat memory so the live rail
       // re-reads `/send-posture`.
-      const next = (await r.json()) as SendPosture
+      const next = await postFreeze(
+        route,
+        payload,
+        answer,
+        (r) => { res = r },
+        (moved) => { movedTo = moved },
+      )
       if (mounted.current) {
         onMoved(next)
         setUncovered(false)
@@ -677,7 +1052,56 @@ function FreezeSwitch(
         onSettled()
       }
     } catch (err) {
-      setRefused((err as Error).message, authEpochOf(res))
+      setRefused((err as Error).message, authEpochOf(res), movedTo)
+    }
+  }
+
+  async function confirmReason() {
+    setRefused(null)
+    let res: Response | null = null
+    let movedTo: SendPosture | null = null
+    try {
+      const next = await postFreeze(
+        reviewRoute,
+        { freeze_episode: posture.campus_episode, decision: 'confirmed' },
+        reviewAnswer,
+        (r) => { res = r },
+        (moved) => { movedTo = moved },
+      )
+      if (mounted.current) {
+        onMoved(next)
+      } else if (onSettled) {
+        onSettled()
+      }
+    } catch (err) {
+      setRefused((err as Error).message, authEpochOf(res), movedTo)
+    }
+  }
+
+  async function replaceReason() {
+    setRefused(null)
+    let res: Response | null = null
+    let movedTo: SendPosture | null = null
+    try {
+      const next = await postFreeze(
+        reviewRoute,
+        {
+          freeze_episode: posture.campus_episode,
+          decision: 'replaced',
+          reason: replacement,
+        },
+        reviewAnswer,
+        (r) => { res = r },
+        (moved) => { movedTo = moved },
+      )
+      if (mounted.current) {
+        onMoved(next)
+        setReplacing(false)
+      } else if (onSettled) {
+        onSettled()
+      }
+    } catch (err) {
+      setRefused((err as Error).message, authEpochOf(res), movedTo)
     }
   }
 
@@ -796,6 +1220,74 @@ function FreezeSwitch(
           </div>
         </div>
       )}
+      {needsReview && (
+        <div className="freezereview">
+          <p className="refused" role="status" tabIndex={-1} ref={reviewNoticeRef}>
+            {posture.situation_notice
+              || 'The situation changed since your reason was typed; sending is stopped. Confirm your reason or replace it.'}
+          </p>
+          {showCampusReason && (
+            <div className="kv freezecampusreason" id="freeze-review-campus-reason">
+              <span className="k">Campus reason</span>
+              <span className="v">{posture.campus_reason}</span>
+            </div>
+          )}
+          {!replacing ? (
+            <div className="actrow">
+              <button
+                type="button"
+                className="ghost"
+                disabled={reviewing || reviewCooling || !canConfirmReason}
+                aria-describedby={showCampusReason
+                  ? 'freeze-review-campus-reason'
+                  : (posture.reason ? 'freeze-effective-reason' : undefined)}
+                onClick={() => onceReview(confirmReason)}
+              >
+                {reviewing ? 'Confirming…' : 'Confirm reason'}
+              </button>
+              <button
+                type="button"
+                className="ghost"
+                disabled={reviewing}
+                onClick={() => setReplacing(true)}
+              >
+                Replace reason
+              </button>
+            </div>
+          ) : (
+            <div className="freezeface">
+              <label className="reasonlabel" htmlFor="freeze-replace-reason">
+                Replacement reason, in your words
+              </label>
+              <input
+                id="freeze-replace-reason"
+                className="reasonin"
+                value={replacement}
+                disabled={reviewing}
+                onChange={(e) => { setRefused(null); setReplacement(e.target.value) }}
+              />
+              <div className="actrow">
+                <button
+                  type="button"
+                  className="fill"
+                  disabled={reviewing || !hasVisibleCharacter(replacement)}
+                  onClick={() => onceReview(replaceReason)}
+                >
+                  {reviewing ? 'Replacing…' : 'Replace reason'}
+                </button>
+                <button
+                  type="button"
+                  className="ghost"
+                  disabled={reviewing}
+                  onClick={() => setReplacing(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
       {refused && (
         // §7.3 / DON'T 2 — amber ATTENTION carrying the server's own
         // sentence, never alarm, and the switch STAYS WHERE IT WAS: a
@@ -812,6 +1304,7 @@ function ThisSeat(
   const [posture, setPosture] = useState<SendPosture | null>(null)
   const [unread, setUnread] = useState(false)
   const [readRefused, setReadRefused] = useState<string | null>(null)
+  const [freezeMoves, setFreezeMoves] = useState(0)
   const read = useConsoleRead()
   const [acted, markActed] = useActed('send-posture')
 
@@ -953,7 +1446,7 @@ function ThisSeat(
             {!posture.sends_open && posture.reason && (
               <div className="kv">
                 <span className="k">Reason</span>
-                <span className="v">{posture.reason}</span>
+                <span className="v" id="freeze-effective-reason">{posture.reason}</span>
               </div>
             )}
             {/* THE `time` IN THE FOUNDER'S OWN R2 SENTENCE — *"the standing
@@ -995,6 +1488,15 @@ function ThisSeat(
                   )
                 : <span className="v">no heartbeat recorded</span>}
             </div>
+          </>
+        )}
+        <BeatAlarmRows
+          reading={reading}
+          show={Boolean(posture || unread)}
+          refreshKey={`${freezeMoves}:${acted}`}
+        />
+        {posture && (
+          <>
             {/* THE ACT ON THE ROW ABOVE (R2, §5.8). It stands under the
                 readouts, because the `Sends` row is where §5.8 says the
                 switch is reached from — and the strip it flips is in the
@@ -1009,7 +1511,10 @@ function ThisSeat(
             <FreezeSwitch
               posture={posture}
               seat={seat}
-              onMoved={setPosture}
+              onMoved={(next) => {
+                setPosture(next)
+                setFreezeMoves((n) => n + 1)
+              }}
               onSettled={markActed}
             />
           </>

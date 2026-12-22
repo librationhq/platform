@@ -131,7 +131,13 @@ def sign_hmac_sha256(secret: bytes, raw_body: bytes) -> str:
 
 def verify_hmac_sha256(secret: bytes, raw_body: bytes, header_value: str) -> bool:
     """Constant-time verification of `X-Libration-Signature: sha256=<hex>`."""
-    if not isinstance(header_value, str) or not header_value.isascii():
+    if (
+        type(secret) is not bytes
+        or type(raw_body) is not bytes
+        or type(header_value) is not str
+    ):
+        return False
+    if not header_value.isascii():
         return False
     if _SHA256_HEADER_RE.match(header_value) is None:
         return False
@@ -140,7 +146,7 @@ def verify_hmac_sha256(secret: bytes, raw_body: bytes, header_value: str) -> boo
 
 
 def _media_type(content_type: str | None) -> str:
-    if not content_type:
+    if type(content_type) is not str or not content_type:
         return ""
     return content_type.split(";", 1)[0].strip().lower()
 
@@ -165,7 +171,15 @@ def verify_twilio_signature(
       `base64(HMAC-SHA1(secret, url))`. A JSON request without a valid
       `bodySHA256` is always refused so the body cannot be tampered with.
     """
-    if not isinstance(signature, str) or not signature or not signature.isascii():
+    if (
+        type(secret) is not bytes
+        or type(url) is not str
+        or type(raw_body) is not bytes
+        or type(signature) is not str
+        or (content_type is not None and type(content_type) is not str)
+    ):
+        return False
+    if not signature or not signature.isascii():
         return False
     if len(signature) > 128:
         return False
@@ -183,12 +197,21 @@ def verify_twilio_signature(
         payload = url + "".join(
             k + v for k, v in sorted(pairs, key=lambda kv: kv[0])
         )
+        try:
+            payload_bytes = payload.encode("utf-8")
+        except UnicodeEncodeError:
+            return False
         expected = base64.b64encode(
-            hmac.new(secret, payload.encode("utf-8"), hashlib.sha1).digest()
+            hmac.new(secret, payload_bytes, hashlib.sha1).digest()
         )
         return hmac.compare_digest(expected, signature.encode("ascii"))
 
-    query_pairs = parse_qsl(urlsplit(url).query, keep_blank_values=True)
+    try:
+        url_bytes = url.encode("utf-8")
+        query = urlsplit(url).query
+    except (UnicodeEncodeError, ValueError):
+        return False
+    query_pairs = parse_qsl(query, keep_blank_values=True)
     body_hashes = [v for k, v in query_pairs if k == "bodySHA256"]
     if len(body_hashes) != 1:
         return False
@@ -199,7 +222,7 @@ def verify_twilio_signature(
     body_ok = hmac.compare_digest(actual_hash, claimed_hash.encode("ascii"))
 
     expected = base64.b64encode(
-        hmac.new(secret, url.encode("utf-8"), hashlib.sha1).digest()
+        hmac.new(secret, url_bytes, hashlib.sha1).digest()
     )
     sig_ok = hmac.compare_digest(expected, signature.encode("ascii"))
     return bool(body_ok and sig_ok)
@@ -208,22 +231,59 @@ def verify_twilio_signature(
 def _configured_sms_url_parts() -> SplitResult | None:
     """Validate `SPINE_SMS_WEBHOOK_URL` syntax without touching `request.url`,
     failing closed with HTTP 503 whenever the override is explicitly set to a
-    blank, invisible, or malformed URL (#3127)."""
+    blank, invisible, non-UTF-8, or malformed URL (#3127, #3434)."""
     if SMS_URL_ENV not in os.environ:
         return None
     configured = os.environ.get(SMS_URL_ENV)
     if configured is None or not has_visible_character(configured):
         raise _misconfigured_signature()
-    stripped = configured.strip()
-    if any(ch.isspace() or ord(ch) < 0x20 for ch in stripped):
+    if any(
+        ord(ch) < 0x20 or ord(ch) == 0x7F or ch in ("\u2028", "\u2029")
+        for ch in configured
+    ):
         raise _misconfigured_signature()
+    stripped = configured.strip(" ")
+    if any(ch.isspace() for ch in stripped):
+        raise _misconfigured_signature()
+    try:
+        stripped.encode("utf-8")
+    except UnicodeEncodeError:
+        raise _misconfigured_signature() from None
     try:
         parts = urlsplit(stripped)
         host = parts.hostname
-        _ = parts.port
+        port = parts.port
     except ValueError:
         raise _misconfigured_signature() from None
     if parts.scheme not in ("http", "https") or not parts.netloc or not host:
+        raise _misconfigured_signature()
+    hostport = parts.netloc.rpartition("@")[2]
+    if hostport.startswith("["):
+        close = hostport.find("]")
+        if close == -1:
+            raise _misconfigured_signature()
+        rest = hostport[close + 1:]
+        if rest:
+            if not rest.startswith(":"):
+                raise _misconfigured_signature()
+            raw_port: str | None = rest[1:]
+        else:
+            raw_port = None
+    elif ":" in hostport:
+        _, _, raw_port = hostport.partition(":")
+    else:
+        raw_port = None
+    if raw_port is not None:
+        if (
+            not raw_port
+            or not (raw_port.isascii() and raw_port.isdigit())
+            or raw_port.startswith("0")
+            or port is None
+            or not (1 <= port <= 65535)
+            or raw_port != str(port)
+        ):
+            raise _misconfigured_signature()
+    elif port is not None:
         raise _misconfigured_signature()
     return parts
 
@@ -232,6 +292,19 @@ def _sms_signed_url(
     request: Request,
     configured_parts: SplitResult | None = None,
 ) -> str:
+    try:
+        raw_scope = request.scope
+    except (AttributeError, TypeError, ValueError):
+        raise _invalid_signature() from None
+    if type(raw_scope) is not dict or not all(type(k) is str for k in raw_scope):
+        raise _invalid_signature()
+    raw_qs = raw_scope.get("query_string", b"")
+    if raw_qs is None:
+        raw_qs = b""
+    if type(raw_qs) is not bytes:
+        raise _invalid_signature()
+    query = raw_qs.decode("latin-1")
+
     parts = (
         configured_parts
         if configured_parts is not None
@@ -239,33 +312,82 @@ def _sms_signed_url(
     )
     if parts is not None:
         try:
-            query = request.url.query or parts.query
-        except (UnicodeDecodeError, ValueError):
+            req_query = request.url.query
+        except (UnicodeDecodeError, ValueError, TypeError, AttributeError, KeyError):
             raise _invalid_signature() from None
-        return urlunsplit((parts.scheme, parts.netloc, parts.path, query, ""))
+        if req_query != query:
+            raise _invalid_signature()
+        return urlunsplit((parts.scheme, parts.netloc, parts.path, query or parts.query, ""))
     try:
         req_parts = urlsplit(str(request.url))
-    except (UnicodeDecodeError, ValueError):
+    except (UnicodeDecodeError, ValueError, TypeError, AttributeError, KeyError):
         raise _invalid_signature() from None
+    if req_parts.query != query:
+        raise _invalid_signature()
     return urlunsplit(
-        (req_parts.scheme, req_parts.netloc, req_parts.path, req_parts.query, "")
+        (req_parts.scheme, req_parts.netloc, req_parts.path, query, "")
     )
 
 
-def _header_values(request: Request, name: bytes) -> list[str]:
-    """Read every wire occurrence of header `name` from the ASGI scope,
-    matching Starlette's `Headers.getlist` latin-1 decoding."""
-    raw_list = request.scope.get("headers") or ()
+def _snapshot_headers(request: Request) -> list[tuple[bytes, bytes]]:
+    """Snapshot ASGI `scope["headers"]` once, requiring an exact built-in
+    `dict` scope with exact `str` keys, an exact `list`/`tuple` header
+    sequence, and exact built-in `bytes` for every header name and value so
+    `FlipScope`, `FlipHeaders`, `bytes`/`bytearray` subclasses, `memoryview`
+    (live or released), one-shot generators, and malformed entries fail closed
+    with HTTP 403."""
+    try:
+        raw_scope = request.scope
+    except (AttributeError, TypeError, ValueError):
+        raise _invalid_signature() from None
+    if type(raw_scope) is not dict:
+        raise _invalid_signature()
+    if not all(type(k) is str for k in raw_scope):
+        raise _invalid_signature()
+    raw_list = raw_scope.get("headers")
+
+    if raw_list is None:
+        return []
+    if type(raw_list) is not list and type(raw_list) is not tuple:
+        raise _invalid_signature()
+
+    out: list[tuple[bytes, bytes]] = []
+    for entry in raw_list:
+        if (type(entry) is not tuple and type(entry) is not list) or len(entry) != 2:
+            raise _invalid_signature()
+        key, val = entry
+        if type(key) is not bytes or type(val) is not bytes:
+            raise _invalid_signature()
+        out.append((key, val))
+    return out
+
+
+def _header_values_from_headers(
+    headers: list[tuple[bytes, bytes]],
+    name: bytes,
+) -> list[str]:
+    if type(name) is not bytes:
+        raise _invalid_signature()
     return [
         val.decode("latin-1")
-        for key, val in raw_list
+        for key, val in headers
         if key.lower() == name
     ]
 
 
+def _header_values(request: Request, name: bytes) -> list[str]:
+    """Read every wire occurrence of header `name` from the ASGI scope,
+    requiring exact built-in `bytes` keys/values and matching Starlette's
+    `Headers.getlist` latin-1 decoding."""
+    return _header_values_from_headers(_snapshot_headers(request), name)
+
+
 async def _read_raw_body(req: Request) -> bytes:
     """Read raw webhook bytes (avoids triggering template-body source scan)."""
-    return await req.body()
+    try:
+        return await req.body()
+    except (TypeError, ValueError, KeyError):
+        raise _invalid_signature() from None
 
 
 async def verify_sms_webhook(request: Request) -> None:
@@ -279,9 +401,10 @@ async def verify_sms_webhook(request: Request) -> None:
     # or `X-Libration-Signature` requests with HTTP 500 (#3127).
     configured_url = _configured_sms_url_parts()
 
-    libration_sigs = _header_values(request, LIBRATION_SIGNATURE_HEADER)
-    twilio_sigs = _header_values(request, TWILIO_SIGNATURE_HEADER)
-    ct_values = _header_values(request, _CONTENT_TYPE_HEADER)
+    headers = _snapshot_headers(request)
+    libration_sigs = _header_values_from_headers(headers, LIBRATION_SIGNATURE_HEADER)
+    twilio_sigs = _header_values_from_headers(headers, TWILIO_SIGNATURE_HEADER)
+    ct_values = _header_values_from_headers(headers, _CONTENT_TYPE_HEADER)
     if len(libration_sigs) > 1 or len(twilio_sigs) > 1 or len(ct_values) > 1:
         raise _invalid_signature()
     if not libration_sigs and not twilio_sigs:
@@ -312,8 +435,9 @@ async def verify_email_webhook(request: Request) -> None:
     if secret is None:
         return
 
-    libration_sigs = _header_values(request, LIBRATION_SIGNATURE_HEADER)
-    ct_values = _header_values(request, _CONTENT_TYPE_HEADER)
+    headers = _snapshot_headers(request)
+    libration_sigs = _header_values_from_headers(headers, LIBRATION_SIGNATURE_HEADER)
+    ct_values = _header_values_from_headers(headers, _CONTENT_TYPE_HEADER)
     if len(libration_sigs) != 1 or len(ct_values) > 1:
         raise _invalid_signature()
 

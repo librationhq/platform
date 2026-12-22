@@ -579,9 +579,16 @@ class OperatorAccepts(unittest.TestCase):
         typed = self.client.post(f"/api/console/notices/{notice}/instruction",
                                  json={"line": line})
         self.assertEqual(typed.json()["typed_by"], DISPATCHER, typed.text)
+        digest = next(
+            n["rendering_hash"]
+            for n in self.client.get(
+                f"/api/console/cards/{card}/notices").json()["notices"]
+            if n["notice_id"] == notice
+        )
         signed = self.client.post(f"/api/console/notices/{notice}/approve",
                                   json={"reason": "the corridor must be told "
-                                                  "which stair is lit"})
+                                                  "which stair is lit",
+                                        "rendering_hash": digest})
         self.assertEqual(signed.json()["approved_by"], DISPATCHER,
                          signed.text)
         self.assertEqual(self.client.post(
@@ -644,9 +651,16 @@ class OperatorAccepts(unittest.TestCase):
         recall = {"reason": "the annex feed came back; the hall is lit"}
         self.assertEqual(self.client.post(withdraw, json=recall).status_code,
                          409, "a notice nobody signed was withdrawn")
+        b_digest = next(
+            n["rendering_hash"]
+            for n in self.client.get(
+                f"/api/console/cards/{b}/notices").json()["notices"]
+            if n["notice_id"] == b_notice
+        )
         self.assertEqual(self.client.post(
             f"/api/console/notices/{b_notice}/approve",
-            json={"reason": "the hall must be told"}).status_code, 200)
+            json={"reason": "the hall must be told",
+                  "rendering_hash": b_digest}).status_code, 200)
         self.assertEqual(self.client.post(withdraw, json=recall).status_code,
                          200)
         self.assertEqual(self._notice_of(b), (b_notice, "withdrawn"))

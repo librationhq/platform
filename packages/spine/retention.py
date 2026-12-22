@@ -50,16 +50,25 @@ from datetime import datetime, timedelta, timezone
 import json
 import re
 from typing import Any, Sequence
-import unicodedata
 import uuid
 
-from packages.spine.console.ledger import _canonical_seat_ref
+import psycopg
+
+from packages.spine.console.ledger import (
+    _canonical_seat_ref_parts,
+    _handle_matches_operator,
+    _is_stripped_seat_char,
+)
+from packages.spine.escalation import appeal_unanswered_sql
 from packages.spine.intake.damper import WORLD
 from packages.spine.reasons import (
     has_visible_character,
     require_visible_single_line,
 )
-from packages.spine.roles import holds as holds_role
+from packages.spine.roles import (
+    holds as holds_role,
+    is_canonical_operator_handle,
+)
 from packages.spine.store.envelope import (
     _lock_slice,
     _slice_lock_key,
@@ -91,6 +100,38 @@ _POLICY_REF_RE = re.compile(r"\A[!-~]{1,128}\Z")
 _EXACT_DASHED_UUID_RE = re.compile(
     r"\A[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\Z"
 )
+
+
+class RetentionSweepPartial(Exception):
+    """Some retention work committed (or was attempted), and at least one
+    backfill, discovery, or slice failed on a live connection (#3209).
+
+    `report` carries every committed count and zero-PII error entry; the
+    exception message carries counts and exception types only (never PII or
+    raw DB detail). `worker._retention_clock()` translates this to
+    `worker._Partial` so `beat()["retention"]` retains committed progress
+    and `beat()["errors"]["retention"]` records the failure.
+    """
+
+    def __init__(self, report: dict[str, Any], sentence: str):
+        super().__init__(sentence)
+        self.report = report
+
+
+def _is_fatal_world_error(conn, exc: BaseException) -> bool:
+    """Return True iff `exc` signals a closed/broken DB connection or a fatal
+    non-DB environment error (`InterfaceError`, `OSError`, `MemoryError`).
+
+    Matches `worker.py`'s organ contract (#3209): in psycopg 3, live-connection
+    transient errors (`DeadlockDetected`, `LockNotAvailable`, `QueryCanceled`,
+    `SerializationFailure`) subclass `OperationalError` and therefore match
+    `damper.WORLD` even when `conn.closed` is False; isolating them on a live
+    connection prevents one contended/poisoned row or slice from aborting
+    remaining backfills or Phase-2 shredding.
+    """
+    if getattr(conn, "closed", False) is True or getattr(conn, "broken", False) is True:
+        return True
+    return isinstance(exc, (psycopg.InterfaceError, OSError, MemoryError))
 
 
 def _assert_read_committed_attr(conn, *, action: str) -> None:
@@ -146,6 +187,11 @@ def _assert_sweep_connection_contract(conn) -> None:
 def _legal_hold_lock_key(tenant_id: str) -> str:
     """Canonical UUID-normalized advisory-lock key for tenant legal holds."""
     return f"retention:legal_hold:{_canonical_uuid(tenant_id, 'tenant_id')}"
+
+
+def _policy_lock_key(tenant_id: str, data_class: str) -> str:
+    """Canonical advisory-lock key for per-(tenant, data_class) policy updates (#3225)."""
+    return f"retention:policy:{_canonical_uuid(tenant_id, 'tenant_id')}:{data_class}"
 
 
 def _protective_hold_id(tenant_id: str, source_hold_id: str, card_id: str) -> str:
@@ -445,9 +491,12 @@ def _require_campus_role(
     roles: tuple[str, ...],
     action: str,
 ) -> tuple[str, str | None]:
-    if not isinstance(handle, str) or not has_visible_character(handle):
-        raise ValueError(f"{action} requires a named operator handle")
-    clean = handle.strip()
+    if not is_canonical_operator_handle(handle):
+        raise ValueError(
+            f"{action} requires a canonical operator handle without leading, "
+            "trailing, whitespace, invisible, or control characters"
+        )
+    clean = handle
     # Lock order matching `roles.py` / Ruling 140:
     #   1. `spine.operators` (FOR SHARE) — serializes concurrent deactivation;
     #      unknown/inactive seats fail before taking any table lock.
@@ -490,30 +539,20 @@ def _read_w63_session_gucs(cur) -> tuple[Any, ...]:
 
 
 def _is_exact_self_lift_str(value: str) -> bool:
-    """Return True iff `value` is a non-empty string with zero whitespace,
-    control, separator, or invisible/ignorable code points (#3144)."""
-    if not value:
+    """Return True iff `value` is a non-empty exact `str` with zero whitespace,
+    control, separator, or invisible/ignorable code points (#3144, #3167)."""
+    if type(value) is not str or not value:
         return False
-    for ch in value:
-        if ch.isspace() or unicodedata.category(ch)[0] in ("C", "Z"):
-            return False
-        cp = ord(ch)
-        if (
-            cp in (0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x3164, 0xFFA0)
-            or 0x180B <= cp <= 0x180F
-            or 0xFE00 <= cp <= 0xFE0F
-            or 0xE0100 <= cp <= 0xE01EF
-        ):
-            return False
-    return True
+    return not any(_is_stripped_seat_char(ch) for ch in value)
 
 
 def _exact_canonical_uuid(value: Any) -> str | None:
-    """Return canonical lowercase dashed UUID ONLY for `uuid.UUID` or an exact
-    36-char dashed hex string (rejecting whitespace, wrappers, and 32-hex)."""
-    if isinstance(value, uuid.UUID):
-        return str(value).lower()
-    if isinstance(value, str) and _EXACT_DASHED_UUID_RE.fullmatch(value):
+    """Return canonical lowercase dashed UUID ONLY for exact `uuid.UUID` or an
+    exact 36-char dashed hex `str` (rejecting subclasses, whitespace, wrappers,
+    and 32-hex)."""
+    if type(value) is uuid.UUID:
+        return uuid.UUID.__str__(value)
+    if type(value) is str and _EXACT_DASHED_UUID_RE.fullmatch(value):
         return str(uuid.UUID(value))
     return None
 
@@ -527,9 +566,9 @@ def _matches_exact_placer(
 ) -> bool:
     """Match a single authority-granting identity claim against a single resolved
     operator's exact case-sensitive `handle` or exact canonical lowercase UUID."""
-    if isinstance(claim, uuid.UUID):
-        return allowed_uuid is not None and str(claim).lower() == allowed_uuid
-    if not isinstance(claim, str) or not _is_exact_self_lift_str(claim):
+    if type(claim) is uuid.UUID:
+        return allowed_uuid is not None and uuid.UUID.__str__(claim) == allowed_uuid
+    if type(claim) is not str or not _is_exact_self_lift_str(claim):
         return False
     if not uuid_only and allowed_handle is not None and claim == allowed_handle:
         return True
@@ -752,6 +791,72 @@ def _is_genuine_self_lift(
     return True
 
 
+def _caller_is_designated_shield_seat(
+    cur,
+    *,
+    tenant_id: str,
+    raw_handle: Any,
+    actor: str,
+    operator_id: str | None,
+    session_gucs: tuple[Any, ...],
+) -> bool:
+    """Return True iff the authenticated caller AND every non-empty W6-3
+    session GUC resolve exclusively to an active campus-wide designated shield
+    seat (`shield_officer` or `shield_backup`) on `tenant_id` (#3220)."""
+    cur.execute(
+        "SELECT o.operator_id, o.handle "
+        "FROM spine.operator_roles r "
+        "JOIN spine.operators o "
+        "  ON o.tenant_id = r.tenant_id AND o.handle = r.handle "
+        "WHERE r.tenant_id = %s AND o.tenant_id = %s "
+        "  AND o.active AND r.zone IS NULL "
+        "  AND r.role IN ('shield_officer', 'shield_backup')",
+        (tenant_id, tenant_id),
+    )
+    shield_pairs: list[tuple[str, str]] = []
+    for row in cur.fetchall():
+        if len(row) < 2:
+            continue
+        row_uuid = _exact_canonical_uuid(row[0])
+        row_handle = (
+            row[1]
+            if type(row[1]) is str and _is_exact_self_lift_str(row[1])
+            else None
+        )
+        if row_uuid is not None and row_handle is not None:
+            shield_pairs.append((row_uuid, row_handle))
+    if not shield_pairs:
+        return False
+
+    actor_uuid = _exact_canonical_uuid(operator_id) if operator_id is not None else None
+    if operator_id is not None and actor_uuid is None:
+        return False
+    if not any(
+        h == actor and (actor_uuid is None or u == actor_uuid)
+        for u, h in shield_pairs
+    ):
+        return False
+    if raw_handle is not None and not any(
+        _matches_exact_placer(raw_handle, allowed_handle=h, allowed_uuid=u)
+        for u, h in shield_pairs
+    ):
+        return False
+    for idx, raw_guc in enumerate(session_gucs):
+        if raw_guc is None or (type(raw_guc) is str and raw_guc == ""):
+            continue
+        if not any(
+            _matches_exact_placer(
+                raw_guc,
+                allowed_handle=h,
+                allowed_uuid=u,
+                uuid_only=(idx in (2, 3)),
+            )
+            for u, h in shield_pairs
+        ):
+            return False
+    return True
+
+
 def _elevated_implicated_card_ids(
     cur,
     *,
@@ -762,37 +867,69 @@ def _elevated_implicated_card_ids(
     operator_id: str | None,
     session_gucs: tuple[Any, ...] | None = None,
 ) -> set[str]:
-    """Return canonical card_ids in `card_ids` that are elevated and implicate caller.
+    """Return canonical card_ids in `card_ids` that are elevated and hidden from caller.
 
     Enforces Floor-2 W6-3 / AC-16 reporter-shield & implicated-subject scoping
-    with canonical seat normalization (`_canonical_seat_ref`), all four
-    PostgreSQL W6-3 session GUCs (`app.reader_seat`, `app.operator_ref`,
-    `app.reader_operator_id`, `app.operator_id`), and tenant-scoped
-    `spine.operators(operator_id, handle)` alias expansion (100% parity with
-    `console/ledger.py`).
+    with 100% `#3167`/`#3208` parity by delegating directly to
+    `console.ledger._canonical_seat_ref_parts()` and
+    `console.ledger._handle_matches_operator()`:
+      - arbitrary-depth symmetric/asymmetric brace peeling & O(N) unwrap;
+      - exact `str`/`uuid.UUID` subclass hardening;
+      - all `#3167` invisible blank fillers (`U+2800`, `U+13441`, `U+13442`,
+        `U+16FE4`, `U+1BC9D`, `U+1D159`);
+      - fail-closed `has_unparseable_caller` on any unparseable/invisible-only
+        caller or session GUC claim;
+      - canonical `cards -> reports` `FOR SHARE` locking (preventing concurrent
+        retro-elevation write-skew);
+      - fail-closed handling of pre-routing `NULL`/empty and invisible-only
+        `implicated_refs`;
+      - per-operator-row case-sensitive matching (`Dean-Rivera` vs `dean-rivera`
+        never fuse) with case-varied unmatched GUC fallback (`"DEAN-RIVERA"` ->
+        `OP_LOWER_ID`).
     """
     if not card_ids:
         return set()
     gucs = _read_w63_session_gucs(cur) if session_gucs is None else session_gucs
-    caller_claims = {
-        canon
-        for raw in (raw_handle, actor, operator_id, *gucs)
-        if (canon := _canonical_seat_ref(raw)) is not None
-    }
-    if not caller_claims:
+    caller_parts: list[tuple[str, str, bool]] = []
+    has_unparseable_caller = False
+    for raw in (raw_handle, actor, operator_id):
+        if raw is None:
+            continue
+        parsed = _canonical_seat_ref_parts(raw)
+        if parsed is None:
+            has_unparseable_caller = True
+        else:
+            caller_parts.append(parsed)
+    for raw in gucs:
+        if raw is None or (type(raw) is str and raw == ""):
+            continue
+        parsed = _canonical_seat_ref_parts(raw)
+        if parsed is None:
+            has_unparseable_caller = True
+        else:
+            caller_parts.append(parsed)
+    if not caller_parts and not has_unparseable_caller:
         return set()
     canon_cards = sorted({_canonical_uuid(cid, "card_id") for cid in card_ids})
-    # Lock target cards `ORDER BY card_id ASC FOR SHARE` BEFORE reading
-    # `implicated_refs` / `shield_level` under READ COMMITTED so a concurrent
-    # `route_card()` holding `spine.cards FOR NO KEY UPDATE` commits before
-    # W6-3 evaluates (no TOCTOU bypass), while preserving canonical lock order:
+    # Lock target cards (`ORDER BY card_id ASC FOR SHARE`) THEN target reports
+    # (`ORDER BY report_id ASC FOR SHARE`) BEFORE reading `shield_level` /
+    # `implicated_refs` under READ COMMITTED so concurrent `route_card()` or
+    # retro-elevation commits before W6-3 evaluates (no TOCTOU / write-skew),
+    # while preserving canonical lock order:
     #   legal_hold EXCL -> legal_holds FOR UPDATE / slice EXCL
     #   -> cards ORDER BY card_id ASC FOR SHARE
+    #   -> reports ORDER BY report_id ASC FOR SHARE
     #   -> dek_registry -> retention_clocks -> retention_pauses
     cur.execute(
         "SELECT 1 FROM spine.cards "
         "WHERE tenant_id = %s AND card_id = ANY(%s::uuid[]) "
         "ORDER BY card_id ASC FOR SHARE",
+        (tenant_id, canon_cards),
+    )
+    cur.execute(
+        "SELECT 1 FROM spine.reports "
+        "WHERE tenant_id = %s AND card_id = ANY(%s::uuid[]) "
+        "ORDER BY report_id ASC FOR SHARE",
         (tenant_id, canon_cards),
     )
     cur.execute(
@@ -803,56 +940,128 @@ def _elevated_implicated_card_ids(
         " AND r.card_id = c.card_id "
         "WHERE c.tenant_id = %s "
         "  AND c.card_id = ANY(%s::uuid[]) "
-        "  AND r.shield_level = 'elevated' "
-        "  AND c.implicated_refs IS NOT NULL "
-        "  AND cardinality(c.implicated_refs) > 0",
+        "  AND (r.shield_level <> 'default' OR r.shield_level = 'elevated')",
         (tenant_id, canon_cards),
     )
     elevated_rows = cur.fetchall()
     if not elevated_rows:
         return set()
+    if has_unparseable_caller:
+        return {_canonical_uuid(cid_raw, "card_id") for cid_raw, _ in elevated_rows}
+
     cur.execute(
         "SELECT operator_id, handle FROM spine.operators "
         "WHERE tenant_id = %s",
         (tenant_id,),
     )
     operators = cur.fetchall()
-    expanded_caller = set(caller_claims)
-    op_alias_sets: list[set[str]] = []
+    parsed_ops: list[tuple[frozenset[str], str | None, str | None]] = []
+    exact_op_handles: set[str] = set()
     for op_row in operators:
         if len(op_row) < 2:
             continue
-        aliases = {
-            canon
-            for raw in (op_row[0], op_row[1])
-            if (canon := _canonical_seat_ref(raw)) is not None
-        }
-        if not aliases:
-            continue
-        op_alias_sets.append(aliases)
-        if aliases & caller_claims:
-            expanded_caller.update(aliases)
+        id_parts = _canonical_seat_ref_parts(op_row[0])
+        h_parts = _canonical_seat_ref_parts(op_row[1])
+        op_uuid = id_parts[0] if (id_parts is not None and id_parts[2]) else None
+        op_handle_uuid = h_parts[0] if (h_parts is not None and h_parts[2]) else None
+        op_uuids = frozenset(u for u in (op_uuid, op_handle_uuid) if u is not None)
+        op_exact = h_parts[1] if (h_parts is not None and not h_parts[2]) else None
+        op_folded = h_parts[0] if (h_parts is not None and not h_parts[2]) else None
+        if op_exact is not None:
+            exact_op_handles.add(op_exact)
+        if op_uuids or op_exact is not None:
+            parsed_ops.append((op_uuids, op_exact, op_folded))
 
+    caller_uuids = {folded for folded, _exact, is_uuid in caller_parts if is_uuid}
+    caller_handles = [
+        (exact, folded) for folded, exact, is_uuid in caller_parts if not is_uuid
+    ]
+    caller_exact_handles = {exact for exact, _folded in caller_handles}
+    caller_hit_ops = [
+        (op_uuids, op_exact, op_folded)
+        for op_uuids, op_exact, op_folded in parsed_ops
+        if (
+            bool(op_uuids & caller_uuids)
+            or (
+                op_exact is not None
+                and op_folded is not None
+                and any(
+                    _handle_matches_operator(
+                        ce, cf, op_exact, op_folded, exact_op_handles
+                    )
+                    for ce, cf in caller_handles
+                )
+            )
+        )
+    ]
+
+    caller_is_shield: bool | None = None
     blocked: set[str] = set()
     for card_id_raw, implicated_refs in elevated_rows:
+        canon_cid = _canonical_uuid(card_id_raw, "card_id")
         if not implicated_refs:
+            # Pre-routing elevated card (`implicated_refs IS NULL` or empty):
+            # fail closed unless caller (and any active W6-3 session GUC) is a
+            # designated campus-wide shield seat (`shield_officer`/`shield_backup`).
+            if caller_is_shield is None:
+                caller_is_shield = _caller_is_designated_shield_seat(
+                    cur,
+                    tenant_id=tenant_id,
+                    raw_handle=raw_handle,
+                    actor=actor,
+                    operator_id=operator_id,
+                    session_gucs=gucs,
+                )
+            if not caller_is_shield:
+                blocked.add(canon_cid)
             continue
-        implicated_claims = {
-            canon
+        impl_parts = [
+            parsed
             for ref in implicated_refs
-            if (canon := _canonical_seat_ref(ref)) is not None
-        }
-        if not implicated_claims:
+            if (parsed := _canonical_seat_ref_parts(ref)) is not None
+        ]
+        if not impl_parts:
+            # Non-empty `implicated_refs` whose elements all canonicalize to None
+            # (e.g. ZWSP, spaces, Braille blank U+2800, #3167 fillers) MUST fail closed.
+            blocked.add(canon_cid)
             continue
-        if expanded_caller & implicated_claims:
-            blocked.add(_canonical_uuid(card_id_raw, "card_id"))
+        impl_uuids = {folded for folded, _exact, is_uuid in impl_parts if is_uuid}
+        if caller_uuids & impl_uuids:
+            blocked.add(canon_cid)
             continue
-        expanded_implicated = set(implicated_claims)
-        for aliases in op_alias_sets:
-            if aliases & implicated_claims:
-                expanded_implicated.update(aliases)
-        if expanded_caller & expanded_implicated:
-            blocked.add(_canonical_uuid(card_id_raw, "card_id"))
+        impl_handles = [
+            (exact, folded) for folded, exact, is_uuid in impl_parts if not is_uuid
+        ]
+        impl_exact_handles = {exact for exact, _folded in impl_handles}
+        if caller_exact_handles & impl_exact_handles:
+            blocked.add(canon_cid)
+            continue
+        # Direct case-folded handle match (fail-closed unless BOTH exact strings
+        # name distinct case-sensitive operator rows in spine.operators).
+        if any(
+            cf == if_ and not (ce in exact_op_handles and ie in exact_op_handles)
+            for ce, cf in caller_handles
+            for ie, if_ in impl_handles
+        ):
+            blocked.add(canon_cid)
+            continue
+        # Per-operator-row matching (#3167, #3220): evaluate whether the SAME
+        # operator row matches BOTH caller and implicated_refs.
+        if any(
+            bool(op_uuids & impl_uuids)
+            or (
+                op_exact is not None
+                and op_folded is not None
+                and any(
+                    _handle_matches_operator(
+                        ie, if_, op_exact, op_folded, exact_op_handles
+                    )
+                    for ie, if_ in impl_handles
+                )
+            )
+            for op_uuids, op_exact, op_folded in caller_hit_ops
+        ):
+            blocked.add(canon_cid)
     return blocked
 
 
@@ -890,6 +1099,13 @@ def establish_retention_policy(
                 handle=established_by,
                 roles=POLICY_ESTABLISHER_ROLES,
                 action="establish a retention policy",
+            )
+            # Serialize concurrent `establish_retention_policy()` calls per
+            # `(tenant_id, data_class)` before `FOR UPDATE` so READ COMMITTED
+            # EPQ 0-row skip never triggers `UniqueViolation` (#3225).
+            cur.execute(
+                "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                (_policy_lock_key(tid, cls),),
             )
             cur.execute(
                 "SELECT policy_id, policy_ref, established_at "
@@ -1373,33 +1589,45 @@ def lift_legal_hold(
                 cid for cid in cards
                 if _canonical_uuid(cid, "card_id") not in hidden_cards
             ]
+            # Evaluate broad-hold / malformed-scope authority unconditionally
+            # BEFORE branching on `hidden_cards` and BEFORE `lifted_at` /
+            # `placed_at` checks so World 0 (`hidden_cards == set()`) and
+            # World 1 (`hidden_cards != set()`) are 100% indistinguishable
+            # regardless of `visible_cards` count (#3223, #3144):
+            #   - Malformed scopes (`not scope_is_valid`, which fail closed to
+            #     tenant scope per #2941) are refused with flat `LookupError`
+            #     for every non-shield / GUC-spoofed caller in BOTH worlds, and
+            #     treated as broad tenant holds (preserving `H_prot` on any
+            #     hidden cards) ONLY for an unspoofed designated shield seat.
+            #   - Broad holds with zero visible cards require genuine self-lift
+            #     identically in both World 0 and World 1.
+            if not scope_is_valid and not _caller_is_designated_shield_seat(
+                cur,
+                tenant_id=tid,
+                raw_handle=lifted_by,
+                actor=actor,
+                operator_id=actor_op_id,
+                session_gucs=session_gucs,
+            ):
+                raise LookupError(f"no legal hold {hid!r} in tenant {tid}")
+            is_broad_preserve_scope = (
+                (scope_is_valid and valid_scope["kind"] in ("person", "tenant"))
+                or not scope_is_valid
+            )
+            if is_broad_preserve_scope and not visible_cards:
+                if not _is_genuine_self_lift(
+                    cur,
+                    tenant_id=tid,
+                    placed_by=hold_placed_by,
+                    raw_handle=lifted_by,
+                    actor=actor,
+                    operator_id=actor_op_id,
+                    session_gucs=session_gucs,
+                ):
+                    raise LookupError(f"no legal hold {hid!r} in tenant {tid}")
             preserve_hidden_cards: list[str] = []
             if hidden_cards:
-                is_broad_valid_scope = (
-                    scope_is_valid and valid_scope["kind"] in ("person", "tenant")
-                )
-                # Keep flat LookupError for card/report/malformed scopes AND
-                # for broad holds with no visible cards unless this is a
-                # genuine self-lift. For broad (`person`/`tenant`) holds that
-                # already cover at least one visible card (whose `hold_id` is
-                # visible on an ordinary card's ledger) OR genuine self-lifts,
-                # run identical `lifted_at`/`placed_at` checks (eliminating
-                # any historical/backdated surveillance oracle) and atomically
-                # install an idempotent protective `WORKER_ACTOR_REF` card hold
-                # on every hidden card before lifting `hold_id` (zero spoliation).
-                allow_broad_preserve = is_broad_valid_scope and (
-                    bool(visible_cards)
-                    or _is_genuine_self_lift(
-                        cur,
-                        tenant_id=tid,
-                        placed_by=hold_placed_by,
-                        raw_handle=lifted_by,
-                        actor=actor,
-                        operator_id=actor_op_id,
-                        session_gucs=session_gucs,
-                    )
-                )
-                if not allow_broad_preserve:
+                if not is_broad_preserve_scope:
                     raise LookupError(f"no legal hold {hid!r} in tenant {tid}")
                 preserve_hidden_cards = sorted(hidden_cards)
             if lifted_at is not None:
@@ -1856,9 +2084,12 @@ def _backfill_missing_clocks(
     """Attach `report_content` clocks to unshredded reports missing one.
 
     Each report is attached in its own independent transaction so a single
-    poisoned report (e.g., boundary `received_at` overflowing `expires_at`)
-    never aborts healthy backfills or Phase 2 shredding. Non-`WORLD` errors
-    are recorded with zero PII in `errors` when provided; `WORLD` errors
+    poisoned or contended report (e.g., boundary `received_at` overflowing
+    `expires_at`, or a live-connection `DeadlockDetected` / `LockNotAvailable`
+    / `QueryCanceled` / `SerializationFailure`) never aborts healthy backfills
+    or Phase 2 shredding (#3209). Non-fatal errors on a live connection are
+    recorded with zero PII in `errors` when provided; closed connections and
+    fatal non-DB world errors (`InterfaceError`, `OSError`, `MemoryError`)
     propagate.
     """
     with conn.cursor() as cur:
@@ -1921,9 +2152,9 @@ def _backfill_missing_clocks(
                     inserted = cur.fetchone() is not None
             if inserted:
                 attached += 1
-        except WORLD:
-            raise
-        except Exception as exc:  # noqa: BLE001 — isolate poisoned backfill; zero PII
+        except Exception as exc:  # noqa: BLE001 — isolate poisoned/contended backfill; zero PII
+            if _is_fatal_world_error(conn, exc):
+                raise
             if errors is not None:
                 errors.append({
                     "report_id": rid_s,
@@ -1968,20 +2199,36 @@ def _collect_slice_external_holds(
                 reasons.append(f"legal_hold:{detail}")
                 break
 
-    # 2. Active appeals / contests referencing the card or ANY report in slice
-    #    (including `concerns->'emergency'` nested references), matched
-    #    case-insensitively on canonical lowercase UUIDs (matching `appeal.py`).
+    # 2. Active/unanswered appeals / contests referencing the card or ANY report
+    #    in slice (including `concerns->'emergency'` nested references), enforcing
+    #    #696 `appeal_unanswered_sql("a")` (so unsealed, quarantined, or
+    #    future-dated `'answered'` appeals still hold) and safely normalizing
+    #    hyphenated, 32-hex, `{braced}`, and `urn:uuid:` JSONB UUIDs (#3221).
     card_id_lower = _canonical_uuid(card_id, "card_id")
     report_ids_lower = [_canonical_uuid(rid, "report_id") for rid in slice_report_ids]
+    uuid_pat = (
+        "^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+        "|[0-9a-f]{32}"
+        "|\\{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\}"
+        "|\\{[0-9a-f]{32}\\})$"
+    )
+
+    def _safe_jsonb_uuid(raw_expr: str) -> str:
+        norm = (
+            f"btrim(regexp_replace(btrim({raw_expr}, E' \\t\\r\\n'), "
+            f"'^urn:uuid:', ''), E' \\t\\r\\n')"
+        )
+        return f"(CASE WHEN {norm} ~ '{uuid_pat}' THEN ({norm})::uuid ELSE NULL END)"
+
     cur.execute(
-        "SELECT appeal_id FROM spine.appeals "
-        "WHERE tenant_id = %s AND state IN ('opened', 'routed') "
-        "AND (card_id = %s::uuid "
-        "     OR lower(concerns->>'card_id') = %s "
-        "     OR lower(concerns->'emergency'->>'card_id') = %s "
-        "     OR lower(concerns->>'report_id') = ANY(%s) "
-        "     OR lower(concerns->'emergency'->>'report_id') = ANY(%s)) "
-        "ORDER BY created_at, appeal_id",
+        "SELECT a.appeal_id FROM spine.appeals a "
+        "WHERE a.tenant_id = %s AND " + appeal_unanswered_sql("a") + " "
+        "AND (a.card_id = %s::uuid "
+        f"     OR {_safe_jsonb_uuid("lower(concerns->>'card_id')")} = %s::uuid "
+        f"     OR {_safe_jsonb_uuid("lower(concerns->'emergency'->>'card_id')")} = %s::uuid "
+        f"     OR {_safe_jsonb_uuid("lower(concerns->>'report_id')")} = ANY(%s::uuid[]) "
+        f"     OR {_safe_jsonb_uuid("lower(concerns->'emergency'->>'report_id')")} = ANY(%s::uuid[])) "
+        "ORDER BY a.created_at, a.appeal_id",
         (
             tenant_id,
             card_id_lower,
@@ -2156,31 +2403,50 @@ def sweep_retention(
     # Candidate discovery checks whether ANY DEK in the person×card slice is
     # still live (`d.shredded_at IS NULL`) across ALL data classes (e.g. a
     # surviving `ai_prose` DEK when `report_content` was already shredded — W2).
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tid)
-        cur.execute(
-            "SELECT DISTINCT r.card_id, "
-            "COALESCE(NULLIF(r.reporter_ref, ''), 'anonymous') AS person_ref "
-            "FROM spine.retention_clocks k "
-            "JOIN spine.reports r "
-            "  ON r.tenant_id = k.tenant_id "
-            " AND k.subject_ref = 'report:' || r.report_id::text "
-            "WHERE k.tenant_id = %s "
-            "  AND k.data_class = %s "
-            "  AND EXISTS ("
-            "      SELECT 1 FROM spine.dek_registry d "
-            "      WHERE d.tenant_id = r.tenant_id "
-            "        AND d.card_id = r.card_id "
-            "        AND COALESCE(NULLIF(d.person_ref, ''), 'anonymous') "
-            "            = COALESCE(NULLIF(r.reporter_ref, ''), 'anonymous') "
-            "        AND d.shredded_at IS NULL"
-            "  ) "
-            "  AND ((k.state = 'running' AND k.expires_at <= %s) "
-            "       OR k.state = 'paused') "
-            "ORDER BY r.card_id, person_ref",
-            (tid, REPORT_CONTENT_CLASS, at),
-        )
-        candidate_slices = [(str(r[0]), str(r[1])) for r in cur.fetchall()]
+    try:
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tid)
+            cur.execute(
+                "SELECT DISTINCT r.card_id, "
+                "COALESCE(NULLIF(r.reporter_ref, ''), 'anonymous') AS person_ref "
+                "FROM spine.retention_clocks k "
+                "JOIN spine.reports r "
+                "  ON r.tenant_id = k.tenant_id "
+                " AND k.subject_ref = 'report:' || r.report_id::text "
+                "WHERE k.tenant_id = %s "
+                "  AND k.data_class = %s "
+                "  AND EXISTS ("
+                "      SELECT 1 FROM spine.dek_registry d "
+                "      WHERE d.tenant_id = r.tenant_id "
+                "        AND d.card_id = r.card_id "
+                "        AND COALESCE(NULLIF(d.person_ref, ''), 'anonymous') "
+                "            = COALESCE(NULLIF(r.reporter_ref, ''), 'anonymous') "
+                "        AND d.shredded_at IS NULL"
+                "  ) "
+                "  AND ((k.state = 'running' AND k.expires_at <= %s) "
+                "       OR k.state = 'paused') "
+                "ORDER BY r.card_id, person_ref",
+                (tid, REPORT_CONTENT_CLASS, at),
+            )
+            candidate_slices = [(str(r[0]), str(r[1])) for r in cur.fetchall()]
+    except Exception as exc:  # noqa: BLE001 — preserve committed Phase-1 progress (#3209)
+        if _is_fatal_world_error(conn, exc):
+            raise
+        if attached or backfill_errors:
+            partial_report = {
+                k: v
+                for k, v in (
+                    ("attached", attached),
+                    ("failed_backfills", len(backfill_errors)),
+                    ("backfill_errors", backfill_errors),
+                )
+                if v
+            }
+            raise RetentionSweepPartial(
+                partial_report,
+                f"retention candidate discovery failed ({type(exc).__name__})",
+            ) from exc
+        raise
 
     shredded = 0
     held = 0
@@ -2326,8 +2592,10 @@ def sweep_retention(
                     slice_reports = cur.fetchall()
                     if not slice_reports:
                         continue
-                    slice_report_ids = [str(r[0]) for r in slice_reports]
-                    non_empty_report_ids = {str(r[0]) for r in slice_reports if r[1]}
+                    slice_report_ids = [_canonical_uuid(r[0], "report_id") for r in slice_reports]
+                    non_empty_report_ids = {
+                        _canonical_uuid(r[0], "report_id") for r in slice_reports if r[1]
+                    }
                     card_base = slice_reports[0][2]
                     card_overlay = slice_reports[0][3]
                     subject_refs = [report_subject_ref(rid) for rid in slice_report_ids]
@@ -2368,11 +2636,14 @@ def sweep_retention(
                         if rid_s is None:
                             continue
                         clocked_report_ids.add(rid_s)
+                        # Non-blocking fail-closed lock (#3209): NOWAIT never
+                        # blocks on a contended pause row AND never skips a
+                        # locked legal-hold/manual pause row into shredding.
                         cur.execute(
                             "SELECT pause_id, cause, paused_at, resumed_at "
                             "FROM spine.retention_pauses "
                             "WHERE tenant_id = %s AND clock_id = %s::uuid "
-                            "ORDER BY paused_at, pause_id FOR UPDATE",
+                            "ORDER BY paused_at, pause_id FOR UPDATE NOWAIT",
                             (tid, cid_s),
                         )
                         all_pauses = cur.fetchall()
@@ -2689,15 +2960,15 @@ def sweep_retention(
             held += slice_held
             resumed += slice_resumed
             held_details.extend(slice_held_details)
-        except WORLD:
-            raise
-        except Exception as exc:  # noqa: BLE001 — isolate poisoned slice; zero PII
+        except Exception as exc:  # noqa: BLE001 — isolate poisoned/contended slice; zero PII (#3209)
+            if _is_fatal_world_error(conn, exc):
+                raise
             slice_errors.append({
                 "card_id": card_id,
                 "error_type": type(exc).__name__,
             })
 
-    return {
+    report = {
         k: v
         for k, v in (
             ("attached", attached),
@@ -2714,3 +2985,19 @@ def sweep_retention(
         )
         if v
     }
+    if backfill_errors or slice_errors:
+        parts: list[str] = []
+        if backfill_errors:
+            bf_types = sorted({e["error_type"] for e in backfill_errors})
+            parts.append(
+                f"{len(backfill_errors)} retention backfill(s) failed "
+                f"({', '.join(bf_types)})"
+            )
+        if slice_errors:
+            sl_types = sorted({e["error_type"] for e in slice_errors})
+            parts.append(
+                f"{len(slice_errors)} retention slice(s) failed "
+                f"({', '.join(sl_types)})"
+            )
+        raise RetentionSweepPartial(report, "; ".join(parts))
+    return report

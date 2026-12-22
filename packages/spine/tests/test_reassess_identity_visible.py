@@ -20,11 +20,17 @@ class ReassessIdentityVisible(unittest.TestCase):
 
     class Rows:
         """Explicit resolver-return fixture; no SQL or database runs here."""
-        def __init__(self, rows):
+        def __init__(self, rows, tenant="00000000-0000-4000-8000-000000002001"):
             self.rows = rows
+            self.tenant = tenant
+            self._one = None
 
-        def execute(self, query, params):
-            pass
+        def execute(self, query, params=None):
+            if query == "SELECT spine.current_tenant()":
+                self._one = (self.tenant,)
+
+        def fetchone(self):
+            return self._one
 
         def fetchall(self):
             return self.rows

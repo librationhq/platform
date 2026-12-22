@@ -416,7 +416,10 @@ class RetentionExecutionContractTest(unittest.TestCase):
         return [
             (lambda sql, _p: "SHOW transaction_isolation" in sql, [("read committed",)]),
             (lambda sql, _p: "spine.current_tenant()" in sql, [(tenant,)]),
-            (lambda sql, _p: "FROM spine.operators" in sql, [(True,)]),
+            (
+                lambda sql, _p: "FROM spine.operators" in sql and "FROM spine.appeals" not in sql,
+                [(True,)],
+            ),
             (lambda sql, _p: "pg_try_advisory_xact_lock" in sql, [(True,)]),
             (
                 lambda sql, _p: "FROM spine.cards" in sql and "FOR SHARE SKIP LOCKED" in sql,
@@ -1665,7 +1668,9 @@ class RetentionExecutionContractTest(unittest.TestCase):
                 raise ValueError("poison-person@example.edu raw text must not leak")
 
         with patch("packages.spine.retention.shred_envelope", side_effect=flaky_shred):
-            res = retention.sweep_retention(conn, tenant_id=T1, now=due_t)
+            with self.assertRaises(retention.RetentionSweepPartial) as cm:
+                retention.sweep_retention(conn, tenant_id=T1, now=due_t)
+        res = cm.exception.report
 
         self.assertEqual(res.get("shredded"), 1)
         self.assertEqual(res.get("failed_slices"), 1)
@@ -2057,7 +2062,9 @@ class RetentionExecutionContractTest(unittest.TestCase):
                 (lambda sql, _p: "INSERT INTO spine.retention_pauses" in sql, fail_second_pause),
             ]
         )
-        res = retention.sweep_retention(conn, tenant_id=T1, now=due_t)
+        with self.assertRaises(retention.RetentionSweepPartial) as cm:
+            retention.sweep_retention(conn, tenant_id=T1, now=due_t)
+        res = cm.exception.report
         self.assertEqual(res.get("failed_slices"), 1)
         self.assertEqual(res.get("slice_errors"), [{"card_id": CARD_1, "error_type": "ValueError"}])
         self.assertNotIn("held", res)
@@ -2085,6 +2092,7 @@ class RetentionExecutionContractTest(unittest.TestCase):
         # (a) issue_correction with non-empty harmed_recipients locks spine.cards FOR NO KEY UPDATE
         conn_ic = _ScriptedConn(
             [
+                (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
                 (lambda sql, _p: "FROM spine.events" in sql, [(ev_id, CARD_1)]),
             ]
         )

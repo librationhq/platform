@@ -332,14 +332,18 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
     })
 
     // 2. Un-anchored + record_expired: policy is required, checked_cards is omitted
-    fireEvent.change(select, { target: { value: 'record_expired' } })
-    expect(within(article).queryByLabelText(/Checked card IDs/i)).toBeNull()
-    const policyInput = within(article).getByLabelText(/Retention policy/i)
-    fireEvent.change(reasonInput, { target: { value: 'Record aged past schedule.' } })
-    expect((holdBtn as HTMLButtonElement).disabled).toBe(true)
+    const reloaded = await screen.findByRole('article')
+    const select2 = within(reloaded).getByRole('combobox')
+    const reasonInput2 = within(reloaded).getByLabelText(/Why this answer/i)
+    const holdBtn2 = within(reloaded).getByRole('button', { name: /Hold to record this answer/ })
+    fireEvent.change(select2, { target: { value: 'record_expired' } })
+    expect(within(reloaded).queryByLabelText(/Checked card IDs/i)).toBeNull()
+    const policyInput = within(reloaded).getByLabelText(/Retention policy/i)
+    fireEvent.change(reasonInput2, { target: { value: 'Record aged past schedule.' } })
+    expect((holdBtn2 as HTMLButtonElement).disabled).toBe(true)
     fireEvent.change(policyInput, { target: { value: 'retention-30d' } })
-    expect((holdBtn as HTMLButtonElement).disabled).toBe(false)
-    fireEvent.click(holdBtn)
+    expect((holdBtn2 as HTMLButtonElement).disabled).toBe(false)
+    fireEvent.click(holdBtn2)
     fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
     await waitFor(() => expect(posts).toHaveLength(2))
     expect(posts[1]).toEqual({
@@ -457,7 +461,10 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
     await act(async () => {
       releasePost(json({ appeal_id: APPEAL_3, held_by: SEAT.handle, taken_from: null }))
     })
-    await waitFor(() => expect((reasonInput as HTMLInputElement).value).toBe(''))
+    await waitFor(() => {
+      const reloaded = screen.getByRole('article')
+      expect((within(reloaded).getByRole('textbox') as HTMLInputElement).value).toBe('')
+    })
   })
 
   it('empties drafts on 200 acceptance and keeps drafts + surfaces string and structured dict detail on 403/404/409/422/503 refusals (P0-1)', async () => {
@@ -466,7 +473,7 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
       [403, { detail: { code: 'contested', message: 'Your own act stands on the report she contests.' } },
         'Your own act stands on the report she contests.', true],
       [404, { detail: 'no appeal is readable for that id from this seat' },
-        'no appeal is readable for that id from this seat', false],
+        'no appeal is readable for that id from this seat', true],
       [409, { detail: { code: 'already_yours', message: 'You already hold this appeal. Nothing was written.' } },
         'You already hold this appeal. Nothing was written.', true],
       [409, { detail: 'this appeal is answered already, and an answer is sealed (0112)' },
@@ -493,7 +500,6 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
     const article = await screen.findByRole('article')
     const select = within(article).getByRole('combobox')
     const reasonInput = within(article).getByRole('textbox')
-    const holdBtn = within(article).getByRole('button', { name: /Hold to record this answer/ })
 
     fireEvent.change(select, { target: { value: 'covered' } })
     fireEvent.change(reasonInput, { target: { value: 'Draft reason that must survive refusal.' } })
@@ -501,39 +507,49 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
     for (const [status, body, expected, shouldRefresh] of refusals) {
       const getsBefore = getCount
       nextReply = [status, body]
-      fireEvent.click(holdBtn)
+      const currentArticle = await screen.findByRole('article')
+      fireEvent.click(within(currentArticle).getByRole('button', { name: /Hold to record this answer/ }))
       const step = screen.getByRole('group', { name: /Confirm:/ })
       fireEvent.click(within(step).getByRole('button', { name: /Confirm:/ }))
-      await waitFor(() => {
-        const refused = article.querySelector('p.refused[role="status"]')
-        expect(refused?.textContent).toBe(expected)
-      })
       if (shouldRefresh) {
         await waitFor(() => expect(getCount).toBe(getsBefore + 1))
-      } else {
+      }
+      await waitFor(() => {
+        const refreshed = screen.getByRole('article')
+        const refused = refreshed.querySelector('p.refused[role="status"]')
+        expect(refused?.textContent).toBe(expected)
+      })
+      if (!shouldRefresh) {
         expect(getCount).toBe(getsBefore)
       }
       // Draft survives refusal
-      expect((reasonInput as HTMLInputElement).value).toBe('Draft reason that must survive refusal.')
-      expect((select as HTMLSelectElement).value).toBe('covered')
+      const refreshed = screen.getByRole('article')
+      expect((within(refreshed).getByRole('textbox') as HTMLInputElement).value).toBe('Draft reason that must survive refusal.')
+      expect((within(refreshed).getByRole('combobox') as HTMLSelectElement).value).toBe('covered')
     }
 
     // Non-JSON 502 error body falls back cleanly without throwing TypeError
     nextReply = [502, null]
     vi.spyOn(globalThis, 'fetch').mockImplementationOnce(async () => new Response('bad gateway', { status: 502 }))
-    fireEvent.click(holdBtn)
+    const before502 = await screen.findByRole('article')
+    fireEvent.click(within(before502).getByRole('button', { name: /Hold to record this answer/ }))
     fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
     await waitFor(() => {
-      const refused = article.querySelector('p.refused[role="status"]')
+      const refreshed = screen.getByRole('article')
+      const refused = refreshed.querySelector('p.refused[role="status"]')
       expect(refused?.textContent).toBe('the appeal answer was refused (502)')
     })
 
     // Now accept (200): draft is emptied
     nextReply = [200, { appeal_id: APPEAL_1, outcome: 'covered', answered_by: SEAT.handle }]
-    fireEvent.click(holdBtn)
+    const before200 = await screen.findByRole('article')
+    fireEvent.click(within(before200).getByRole('button', { name: /Hold to record this answer/ }))
     fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
-    await waitFor(() => expect((reasonInput as HTMLInputElement).value).toBe(''))
-    expect((select as HTMLSelectElement).value).toBe('')
+    await waitFor(() => {
+      const refreshed = screen.getByRole('article')
+      expect((within(refreshed).getByRole('textbox') as HTMLInputElement).value).toBe('')
+      expect((within(refreshed).getByRole('combobox') as HTMLSelectElement).value).toBe('')
+    })
   })
 
   it('commits on Space-hold at HOLD_MS and preserves drafts and in-flight lock across remount under Drafts.Provider', async () => {
@@ -582,6 +598,7 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
     fireEvent.keyDown(takeOverBtn, { key: ' ' })
     await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS - 1) })
     fireEvent.keyUp(takeOverBtn, { key: ' ' })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
     expect(postCount).toBe(0)
 
     fireEvent.keyDown(takeOverBtn, { key: ' ' })
@@ -602,10 +619,12 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
       releasePost(json({ appeal_id: APPEAL_3, held_by: SEAT.handle, taken_from: null }))
     })
     await waitFor(() => {
-      expect((within(duringPending[1]).getByRole('textbox') as HTMLInputElement).value).toBe('')
+      const reloaded = screen.getAllByRole('article')
+      expect((within(reloaded[1]).getByRole('textbox') as HTMLInputElement).value).toBe('')
     })
     // Answer draft untouched
-    expect((within(duringPending[0]).getByRole('textbox') as HTMLInputElement).value).toBe('Answer draft survives remount.')
+    const reloadedAfter = screen.getAllByRole('article')
+    expect((within(reloadedAfter[0]).getByRole('textbox') as HTMLInputElement).value).toBe('Answer draft survives remount.')
   })
 
   it('disambiguates repeated row controls (issue 1090) and passes axe WCAG 2.2 AA', async () => {
@@ -659,11 +678,14 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
   })
 
   it('ignores out-of-order GET responses after handleActed so answered appeals cannot resurrect (P1)', async () => {
+    const deferredPosts: Array<(r: Response) => void> = []
     const deferredGets: Array<(r: Response) => void> = []
     let getIndex = 0
     vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
       if (init?.method === 'POST') {
-        return Promise.resolve(json({ appeal_id: APPEAL_1, outcome: 'covered', answered_by: SEAT.handle }))
+        return new Promise<Response>((resolve) => {
+          deferredPosts.push(resolve)
+        })
       }
       getIndex++
       if (getIndex === 1) {
@@ -682,18 +704,28 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
     await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2))
     const articles = screen.getAllByRole('article')
 
-    // Commit answer on appeal 1 -> fires GET #2 (stays pending)
+    // Start POST 1 on appeal 1 and POST 2 on appeal 2 concurrently
     fireEvent.change(within(articles[0]).getByRole('combobox'), { target: { value: 'covered' } })
     fireEvent.change(within(articles[0]).getByRole('textbox'), { target: { value: 'First answer.' } })
     fireEvent.click(within(articles[0]).getByRole('button', { name: /Hold to record this answer/ }))
-    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
-    await waitFor(() => expect(deferredGets).toHaveLength(1))
+    fireEvent.click(within(within(articles[0]).getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
+    await waitFor(() => expect(deferredPosts).toHaveLength(1))
 
-    // Commit answer on appeal 2 before GET #2 returns -> fires GET #3 (stays pending)
     fireEvent.change(within(articles[1]).getByRole('combobox'), { target: { value: 'covered' } })
     fireEvent.change(within(articles[1]).getByLabelText(/Why this answer/i), { target: { value: 'Second answer.' } })
     fireEvent.click(within(articles[1]).getByRole('button', { name: /Hold to record this answer/ }))
-    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
+    fireEvent.click(within(within(articles[1]).getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
+    await waitFor(() => expect(deferredPosts).toHaveLength(2))
+
+    // POST 1 resolves -> fires GET #2 (stays pending); POST 2 resolves -> fires GET #3 (stays pending)
+    await act(async () => {
+      deferredPosts[0](json({ appeal_id: APPEAL_1, outcome: 'covered', answered_by: SEAT.handle }))
+    })
+    await waitFor(() => expect(deferredGets).toHaveLength(1))
+
+    await act(async () => {
+      deferredPosts[1](json({ appeal_id: APPEAL_2, outcome: 'covered', answered_by: SEAT.handle }))
+    })
     await waitFor(() => expect(deferredGets).toHaveLength(2))
 
     // Fast GET #3 resolves FIRST with empty list (both answered)
@@ -788,7 +820,8 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
         expect(refusal?.textContent).toContain('could not be read')
       })
       expect(container.querySelectorAll('article.esc')).toHaveLength(0)
-      expect(container.querySelectorAll('button')).toHaveLength(0)
+      expect(container.querySelectorAll('button.signhold')).toHaveLength(0)
+      expect(within(container).getByRole('button', { name: /Refresh/i })).toBeTruthy()
       unmount()
     }
   })
@@ -798,7 +831,7 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
       if (init?.method === 'POST') {
         postCount++
-        return json({ detail: 'temporary refusal on first attempt' }, 409)
+        return json({ detail: 'temporary refusal on first attempt' }, 503)
       }
       return json({ appeals: [unheldAppeal()] })
     })
@@ -814,7 +847,7 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
 
     fireEvent.change(reasonInput, { target: { value: 'Covering overnight desk.' } })
 
-    // Complete a keyboard Space-hold that gets refused (409) — no click follows Space
+    // Complete a keyboard Space-hold that gets refused (503) — no click follows Space
     vi.useFakeTimers()
     fireEvent.keyDown(holdBtn, { key: ' ' })
     await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
@@ -826,7 +859,8 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
         .toBe('temporary refusal on first attempt')
     })
 
-    // Immediate short click MUST open the issue 961 confirm step (not be swallowed!)
+    // Exact same HoldToSign instance stays mounted: immediate short click MUST open confirm step
+    expect(holdBtn.isConnected).toBe(true)
     fireEvent.click(holdBtn)
     expect(screen.queryByRole('group', { name: /Confirm:/ })).not.toBeNull()
   })
@@ -1392,11 +1426,11 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
 
     fireEvent.change(within(takeRow).getByRole('textbox'), { target: { value: 'Take-over draft for Seat B.' } })
     fireEvent.click(within(takeRow).getByRole('button', { name: /Hold to take over/ }))
-    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
+    fireEvent.click(within(within(takeRow).getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
     await waitFor(() => expect(pendingPosts).toHaveLength(5))
 
     fireEvent.click(within(ansRow).getByRole('button', { name: /Hold to record this answer/ }))
-    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
+    fireEvent.click(within(within(ansRow).getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
     await waitFor(() => expect(pendingPosts).toHaveLength(6))
 
     await leaveAndReturn()
@@ -1477,6 +1511,7 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
     fireEvent.click(within(row).getByRole('button', { name: /Hold to record this answer/ }))
     fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
     await waitFor(() => {
+      row = within(section).getByRole('article')
       expect(row.querySelector('p.refused[role="status"]')?.textContent).toBe(stillClosedMsg)
     })
     const statusWith409 = [...section.querySelectorAll('[role="status"]')]
@@ -1489,6 +1524,7 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
     fireEvent.click(within(row).getByRole('button', { name: /Hold to record this answer/ }))
     fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
     await waitFor(() => {
+      row = within(section).getByRole('article')
       expect(row.querySelector('p.refused[role="status"]')?.textContent).toBe(contestedCardMsg)
     })
     const statusWith403 = [...section.querySelectorAll('[role="status"]')]
@@ -1509,6 +1545,7 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
     fireEvent.click(within(row).getByRole('button', { name: /Hold to record this answer/ }))
     fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
     await waitFor(() => {
+      row = within(section).getByRole('article')
       expect(within(row).queryByRole('button', { name: /Hold to take over/ })).toBeTruthy()
     })
     // Top status announces why the form switched; row has no stale refusal
@@ -1524,6 +1561,7 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
     fireEvent.click(within(row).getByRole('button', { name: /Hold to take over/ }))
     fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
     await waitFor(() => {
+      row = within(section).getByRole('article')
       expect(within(row).queryByRole('button', { name: /Hold to record this answer/ })).toBeTruthy()
     })
     expect(section.querySelector('section.holds > p[role="status"]')?.textContent).toBe(`Took over appeal ${APPEAL_1}.`)
@@ -1548,6 +1586,7 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
     fireEvent.click(within(row).getByRole('button', { name: /Hold to take over/ }))
     fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
     await waitFor(() => {
+      row = within(section).getByRole('article')
       expect(within(row).queryByRole('button', { name: /Hold to record this answer/ })).toBeTruthy()
     })
     expect(section.querySelector('section.holds > p[role="status"]')?.textContent).toBe(alreadyYoursMsg)
@@ -1657,7 +1696,7 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
     expect(container.querySelector('section.holds > p[role="status"]')?.textContent).toBe('')
   })
 
-  it('issue 2830 (b): never overlays a stale refusal or old success notice onto GET /api/console/appeals failure', async () => {
+  it('issue 2830 (b) + issue 3363: preserves post-act confirmation across failed follow-up GET with Refresh recovery', async () => {
     let failGet = false
     vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
       const url = String(input)
@@ -1684,7 +1723,9 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
     fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
 
     await waitFor(() => expect(screen.queryByText('Open appeals could not be read from this seat.')).toBeTruthy())
-    expect(container.querySelector('section.holds > p[role="status"]')?.textContent).toBe('')
+    expect(container.querySelector('section.holds > p[role="status"]')?.textContent)
+      .toContain(`Answer recorded for appeal ${APPEAL_1}.`)
+    expect(screen.getByRole('button', { name: /Refresh/i })).toBeTruthy()
   })
 
   it('issue 2830 (c): isolates sibling onEdit and preserves sequential stale refusals across two rows', async () => {
@@ -1925,18 +1966,20 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
     fireEvent.change(within(row).getByRole('textbox'), { target: { value: 'First attempt.' } })
     fireEvent.click(within(row).getByRole('button', { name: /Hold to record this answer/ }))
     fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
-    await waitFor(() => expect(within(row).getByText(staleMsg)).toBeTruthy())
+    await waitFor(() => expect(within(screen.getByRole('article')).getByText(staleMsg)).toBeTruthy())
 
     // Edit row -> calls clearNoticeFor(APPEAL_1), which MUST also delete APPEAL_1 from presentedRef
-    fireEvent.change(within(row).getByRole('textbox'), { target: { value: 'Second attempt after edit.' } })
-    await waitFor(() => expect(within(row).queryByText(staleMsg)).toBeNull())
+    const rowAfter1 = screen.getByRole('article')
+    fireEvent.change(within(rowAfter1).getByRole('textbox'), { target: { value: 'Second attempt after edit.' } })
+    await waitFor(() => expect(within(rowAfter1).queryByText(staleMsg)).toBeNull())
 
     // Attempt 2: repeat 409 with identical staleMsg, followed by GET /api/console/appeals 500
-    // so the repeat notice is NEVER shown to the operator on Mount 1
-    fireEvent.click(within(row).getByRole('button', { name: /Hold to record this answer/ }))
+    // -> Mount 1 preserves staleMsg alongside the failed-read notice (issue 3363), AND does not
+    // mark it presented against a healthy listing so Mount 2 still hydrates it cleanly
+    fireEvent.click(within(rowAfter1).getByRole('button', { name: /Hold to record this answer/ }))
     fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
     await waitFor(() => expect(screen.queryByText('Open appeals could not be read from this seat.')).toBeTruthy())
-    expect(container.querySelector('section.holds > p[role="status"]')?.textContent).toBe('')
+    expect(container.querySelector('section.holds > p[role="status"]')?.textContent).toBe(staleMsg)
 
     // Unmount Mount 1 and remount Mount 2 with healthy empty listing -> unseen repeat notice MUST hydrate!
     getMode = 'empty'

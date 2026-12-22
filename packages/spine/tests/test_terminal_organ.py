@@ -665,6 +665,9 @@ class TheTerminalHolds(unittest.TestCase):
              engaged: "resolved_pending_proof", control: "resolved"})
 
         with conn.transaction(force_rollback=True):
+            # Issue #3497: export_card refuses READ COMMITTED inside a caller-owned
+            # INTRANS transaction to prevent torn multi-table chain reads.
+            conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
             conn.execute("UPDATE spine.cards SET overlay='none' WHERE "
                          "tenant_id=%s AND card_id IN (%s,%s)", (tenant, live, unserved))
             self._notice(conn, tenant, live, "notice_active")

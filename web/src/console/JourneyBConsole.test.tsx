@@ -11,10 +11,10 @@
  *      `DispatchPage` + `DispatchAttempt`, `DispatchFollowUp`)
  *    - `packages/spine/console/escalation_read.py` (`OpenEscalations`,
  *      `Escalation`)
- *    - plus sibling shell reads (`whoami`, `send-posture`, `queue`,
- *      `quarantine`, `record-requests`, `holds`, `late-disposition`, `ledger`)
- *      so every panel mounted by `<ConsoleShell />` answers cleanly with zero
- *      error admissions.
+ *    - plus sibling shell reads (`whoami`, `send-posture`, `beat-alarm`,
+ *      `queue`, `quarantine`, `record-requests`, `holds`, `late-disposition`,
+ *      `ledger`) so every panel mounted by `<ConsoleShell />` answers cleanly
+ *      with zero error admissions.
  *
  *  DECLARED LIMITS (honest scope):
  *    1. This is a Vitest + jsdom UI-layer witness using mocked fetch responses
@@ -35,9 +35,9 @@
  *         acknowledgment.
  *       - `escalation_read.py` serves follow-up holder fields (`holding_id`,
  *         `held_by`, `holder_basis`, `held_since`, `ack_due`) alongside
- *         `notice_owner_ref`, while `Escalations.tsx` renders `notice owned by`
- *         and delegates live `held_by` ownership to the sibling `<Dispatch />`
- *         lane inside `<ConsoleShell />` (`closed from the escalations list`).
+ *         `notice_owner_ref`; `Escalations.tsx` now surfaces both directly on
+ *         each row (never conflating `notice_owner_ref` with `held_by`) beside
+ *         the sibling `<Dispatch />` lane inside `<ConsoleShell />`.
  *
  *  FAILURE-MODE / KILL TABLE:
  *    JB-1  CaseRoom conflates attempted send (`gateway_accepted`, `dispatched`,
@@ -73,6 +73,7 @@ import axe from 'axe-core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { CardNotice, CardNotices, DeliveryRung } from './CaseRoom'
+import { DRAFT_MARK, WITHHELD_WHY_LABELS } from './WithheldWhy'
 import { ConsoleShell } from './ConsoleShell'
 import { HOLD_MS } from './Dispatch'
 import type { DispatchFollowUp, DispatchPage, OpenDispatch } from './Dispatch'
@@ -575,6 +576,18 @@ function mockJourneyBWire(
         this_seat: { posture_scope: 'campus_wide', may_activate_campus_wide: true, allowed_zones: [] },
       })
     }
+    if (url === '/api/console/beat-alarm') {
+      return json({
+        page_id: null,
+        raised_at: null,
+        delivery: null,
+        seat_ref: null,
+        hold_scope: null,
+        acknowledged_by: null,
+        acknowledged_at: null,
+        observer_looked_at: null,
+      })
+    }
     if (url === '/api/console/queue') {
       return json({
         rows: [],
@@ -768,8 +781,11 @@ describe('JB-1 & JB-2 · CaseRoom via <ConsoleShell />: dispatch_expired notice 
     // JB-1: did-not-go fates — dispatch_expired withholding must NEVER claim STOP opt-out
     const heldFate = caseroom.querySelector('.fate.held')!
     expect(heldFate.textContent).toContain('◦')
-    expect(heldFate.textContent).toContain('4 SMS · endpoint_suppressed')
+    expect(heldFate.textContent).toContain(
+      `4 SMS · ${WITHHELD_WHY_LABELS.notice_dispatch_expired} · ${DRAFT_MARK}`,
+    )
     expect(heldFate.textContent).not.toContain('they texted STOP')
+    expect(heldFate.textContent).not.toContain('STOP')
 
     const failedFate = caseroom.querySelector('.fate.gone')!
     expect(failedFate.textContent).toContain('✕')
@@ -1015,6 +1031,11 @@ describe('JB-5 & JB-6 · Escalations and cross-surface Journey B coherence via <
     expect(escRows[0].querySelector('.escwhy')?.textContent).toBe(ISSUE_483_SENTENCE)
     expect(escRows[0].textContent).toContain(`notice owned by ${NOTICE_OWNER}`)
     expect(escRows[0].textContent).toContain('waiting 38m')
+    const holder0 = escRows[0].querySelector('.escholder')?.textContent ?? ''
+    expect(holder0).toContain(`follow-up held by you · ${SEAT.handle}`)
+    expect(holder0).toContain('basis on_call_contact')
+    expect(holder0).toContain('held 20m')
+    expect(holder0).toContain('ack due in 10m')
     expect(escRows[0].textContent).toContain(
       'your claim to have reached them — never a delivery the wire proved',
     )
@@ -1024,18 +1045,31 @@ describe('JB-5 & JB-6 · Escalations and cross-surface Journey B coherence via <
     expect(escRows[1].querySelector('.escwho')?.textContent).toBe('member-north-hall-b2')
     expect(escRows[1].querySelector('.escwhy')?.textContent).toBe(ISSUE_483_SENTENCE)
     expect(escRows[1].textContent).toContain('waiting 30m')
+    const holder1 = escRows[1].querySelector('.escholder')?.textContent ?? ''
+    expect(holder1).toContain('nobody holds this follow-up now')
+    expect(holder1).toContain('ack overdue by 2m')
+    expect(holder1).not.toContain(NOTICE_OWNER)
 
     expect(escRows[2].classList.contains('high')).toBe(false)
     expect(escRows[2].querySelector('.esckick')?.textContent).toBe('unreached')
     expect(escRows[2].querySelector('.escwho')?.textContent).toBe('member-north-hall-c3')
     expect(escRows[2].querySelector('.escwhy')?.textContent).toBe(ISSUE_483_SENTENCE)
     expect(escRows[2].textContent).toContain('waiting 22m')
+    const holder2 = escRows[2].querySelector('.escholder')?.textContent ?? ''
+    expect(holder2).toContain(`follow-up held by ${OTHER_SEAT}`)
+    expect(holder2).not.toContain('held by you')
+    expect(holder2).toContain('basis card_assignee')
+    expect(holder2).toContain('held 15m')
+    expect(holder2).toContain('ack due in 15m')
 
     expect(escRows[3].classList.contains('high')).toBe(false)
     expect(escRows[3].querySelector('.esckick')?.textContent).toBe('unreached')
     expect(escRows[3].querySelector('.escwho')?.textContent).toBe('member-north-hall-d4')
     expect(escRows[3].querySelector('.escwhy')?.textContent).toBe(ISSUE_483_SENTENCE)
     expect(escRows[3].textContent).toContain('waiting 14m')
+    const holder3 = escRows[3].querySelector('.escholder')?.textContent ?? ''
+    expect(holder3).toBe('nobody holds this follow-up now')
+    expect(holder3).not.toContain(NOTICE_OWNER)
 
     // JB-6: Cross-surface linkage — all 4 Escalations tasks match Dispatch follow_ups in order
     const dispatch = container.querySelector('section.dispatch') as HTMLElement

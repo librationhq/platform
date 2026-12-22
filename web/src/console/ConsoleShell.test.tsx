@@ -120,6 +120,13 @@ function mockConsole({
     if (url.includes('/quarantine')) {
       return Promise.resolve(jsonResponse({ quarantined: [] }))
     }
+    if (url.includes('/beat-alarm')) {
+      return Promise.resolve(jsonResponse({
+        page_id: null, raised_at: null, delivery: null, seat_ref: null,
+        hold_scope: null, acknowledged_by: null, acknowledged_at: null,
+        observer_looked_at: null,
+      }))
+    }
     if (url.includes('/console/queue')) {
       // Screen 2 · STORM (R-4): the third unconditional read, routed per
       // this suite's own rule — the calm best-state in the FULL contract
@@ -631,13 +638,14 @@ describe('axe — the necessary layer, never the sufficient one', () => {
 // ============================================================================
 const OPEN_POSTURE = {
   sends_open: true, frozen_for_campus: false,
-  thrown_by: null, reason: null, at: null,
+  thrown_by: null, reason: null, at: null, campus_episode: null,
 }
 const FROZEN_POSTURE = {
   sends_open: false, frozen_for_campus: true,
   thrown_by: 'dean-rivera',
   reason: 'the west quad is flooding',
   at: new Date(Date.now() - 3 * 3600 * 1000).toISOString(),
+  campus_episode: '11111111-0000-4000-8000-000000000001',
 }
 
 /** **THE PLATFORM SWITCH IS THROWN AND THIS CAMPUS'S IS NOT** — the posture
@@ -650,6 +658,7 @@ const PLATFORM_FROZEN_POSTURE = {
   thrown_by: 'platform-ops',
   reason: 'a platform-wide send pause',
   at: new Date(Date.now() - 20 * 60 * 1000).toISOString(),
+  campus_episode: null,
 }
 
 type Call = { url: string; init?: RequestInit }
@@ -662,6 +671,12 @@ async function withFreeze({
   posture = OPEN_POSTURE as Record<string, unknown>,
   session = OPERATOR as Record<string, unknown> | null,
   answer = [FROZEN_POSTURE, 200] as [unknown, number],
+  onFreeze,
+}: {
+  posture?: Record<string, unknown>
+  session?: Record<string, unknown> | null
+  answer?: [unknown, number]
+  onFreeze?: (init?: RequestInit) => [unknown, number]
 } = {}) {
   const calls: Call[] = []
   vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
@@ -697,7 +712,8 @@ async function withFreeze({
       return Promise.resolve(jsonResponse(CALM_SERIOUS_EVENT))
     }
     if (url.includes('/send-posture/freeze')) {
-      return Promise.resolve(jsonResponse(answer[0], answer[1]))
+      const reply = onFreeze ? onFreeze(init) : answer
+      return Promise.resolve(jsonResponse(reply[0], reply[1]))
     }
     return Promise.resolve(jsonResponse(posture))
   })
@@ -781,7 +797,10 @@ describe('§5.8 — the freeze switch, built from the drawing', () => {
     expect(post.url).not.toContain('/lift')
     expect(post.init!.method).toBe('POST')
     const body = JSON.parse(String(post.init!.body))
-    expect(body).toEqual({ reason: 'a burst main in Cadwell Commons' })
+    expect(body).toEqual({
+      reason: 'a burst main in Cadwell Commons',
+      seen_episode: null,
+    })
     // THE LOAD-BEARING NEGATIVE: no actor rides the body. The name is the
     // session's, and the server FORBIDS a body that carries one — on the
     // gravest control in the product, a name the page could send is a name
@@ -870,7 +889,10 @@ describe('§5.8 — the direction is the SWITCH\'s, never a toggle', () => {
     }, { timeout: FREEZE_HOLD_MS * 3 })
     expect(post.url).toContain('/send-posture/freeze/lift')
     expect(JSON.parse(String(post.init!.body)))
-      .toEqual({ reason: 'the main is capped' })
+      .toEqual({
+        reason: 'the main is capped',
+        freeze_episode: FROZEN_POSTURE.campus_episode,
+      })
   }, 20000)
 
   it('offers the THROW under a PLATFORM freeze this seat does not own',
@@ -970,12 +992,348 @@ describe('§5.8 — the direction is the SWITCH\'s, never a toggle', () => {
     expect(sendsValue()!.textContent).toBe('open')
     expect(throws(calls)).toHaveLength(1)
   }, 20000)
+
+  it('on a 409 stale lift, refreshes the rail to show the newer freeze and its reason',
+     async () => {
+    const newer = {
+      ...FROZEN_POSTURE,
+      thrown_by: 'ops-lead',
+      reason: 'smoke in the west stairwell',
+      campus_episode: '11111111-0000-4000-8000-000000000002',
+    }
+    const detail = "another freeze now stands — 'ops-lead' stopped this campus "
+      + "for the recorded reason 'smoke in the west stairwell'"
+    const { container } = await withFreeze({
+      posture: FROZEN_POSTURE,
+      answer: [{ detail, posture: newer }, 409],
+    })
+    const btn = uncover(container)
+    fireEvent.change(container.querySelector('.reasonin')!,
+                     { target: { value: 'the flood cleared' } })
+    fireEvent.pointerDown(btn)
+    await waitFor(() =>
+      expect(container.querySelector('.freezebox .refused')?.textContent)
+        .toContain('smoke in the west stairwell'),
+                  { timeout: FREEZE_HOLD_MS * 3 })
+    expect(sendsValue()!.textContent).toBe('frozen')
+    expect(container.textContent).toContain('ops-lead')
+    expect(container.textContent).toContain('smoke in the west stairwell')
+    expect(container.querySelector('.signhold')).toBeNull()
+  }, 20000)
+
+  it('D3: hides the confirm/replace prompt from any seat other than the thrower', async () => {
+    const staleByColleague = {
+      ...FROZEN_POSTURE,
+      thrown_by: 'ops-lead',
+      situation_changed: true,
+      reason_confirmation_pending: true,
+      situation_notice: 'The situation changed since your reason was typed; '
+        + 'sending is stopped. Confirm your reason or replace it.',
+    }
+    const { container } = await withFreeze({
+      posture: staleByColleague,
+      session: OPERATOR, // dean-rivera !== ops-lead
+    })
+    expect(sendsValue()!.textContent).toBe('frozen')
+    expect(container.querySelector('.freezereview')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Confirm reason' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Replace reason' })).toBeNull()
+  })
+
+  it('when a stop lands with situation_changed, asks to confirm or replace without unfreezing',
+     async () => {
+    const staleFrozen = {
+      ...FROZEN_POSTURE,
+      situation_changed: true,
+      reason_confirmation_pending: true,
+      situation_notice: 'The situation changed since your reason was typed; '
+        + 'sending is stopped. Confirm your reason or replace it.',
+    }
+    const confirmed = {
+      ...staleFrozen,
+      reason_confirmation_pending: false,
+      situation_notice: null,
+    }
+    const { container, calls } = await withFreeze({
+      posture: staleFrozen,
+      answer: [confirmed, 200],
+    })
+    expect(container.querySelector('.freezereview')!.textContent)
+      .toContain('situation changed')
+    const confirmBtn = screen.getByRole('button', { name: 'Confirm reason' })
+    fireEvent.click(confirmBtn)
+    await waitFor(() =>
+      expect(container.querySelector('.freezereview')).toBeNull())
+    const reviewCall = calls.find((c) => c.url.includes('/send-posture/freeze/reason'))
+    expect(reviewCall).toBeTruthy()
+    expect(JSON.parse(String(reviewCall!.init!.body))).toEqual({
+      freeze_episode: staleFrozen.campus_episode,
+      decision: 'confirmed',
+    })
+    expect(sendsValue()!.textContent).toBe('frozen')
+  }, 20000)
+
+  it('R3 P1-1: under active platform freeze, shows confirm/replace to campus thrower (dean-rivera) and hides it from platform thrower (ops-lead)',
+     async () => {
+    const OPS_LEAD = {
+      operator_id: '00000000-0000-4000-8000-0000000000bb',
+      handle: 'ops-lead',
+      display_name: 'Ops Lead',
+      tenant_id: OPERATOR.tenant_id,
+      seat: 'Meridian Ridge University (synthetic) · Ops Lead',
+    }
+    const staleUnderPlatformFreeze = {
+      sends_open: false,
+      frozen_globally: true,
+      frozen_for_campus: true,
+      scope: 'global',
+      thrown_by: 'ops-lead',
+      campus_thrown_by: 'dean-rivera',
+      reason: 'a platform-wide send pause',
+      campus_reason: 'campus fire alarm in West Hall',
+      at: new Date(Date.now() - 20 * 60 * 1000).toISOString(),
+      last_beat_at: null,
+      campus_episode: '11111111-0000-4000-8000-000000000099',
+      situation_changed: true,
+      reason_confirmation_pending: true,
+      situation_notice: 'The situation changed since your reason was typed; '
+        + 'sending is stopped. Confirm your reason or replace it.',
+    }
+    const clearedReview = {
+      ...staleUnderPlatformFreeze,
+      reason_confirmation_pending: false,
+      situation_notice: null,
+    }
+
+    // 1. Platform thrower (ops-lead) must NOT see .freezereview
+    const opsView = await withFreeze({
+      posture: staleUnderPlatformFreeze,
+      session: OPS_LEAD,
+    })
+    expect(sendsValue()!.textContent).toBe('frozen')
+    expect(opsView.container.querySelector('.freezereview')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Confirm reason' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Replace reason' })).toBeNull()
+    cleanup()
+    vi.restoreAllMocks()
+
+    // 2. Campus thrower (dean-rivera) sees BOTH the effective platform reason
+    // on the rail AND her own campus reason inside .freezereview on a fresh
+    // visit with no earlier draft, then can Confirm cleanly.
+    const confirmView = await withFreeze({
+      posture: staleUnderPlatformFreeze,
+      session: OPERATOR,
+      answer: [clearedReview, 200],
+    })
+    expect(confirmView.container.textContent).toContain('a platform-wide send pause')
+    const reviewBox = confirmView.container.querySelector('.freezereview')
+    expect(reviewBox).toBeTruthy()
+    expect(reviewBox!.querySelector('.freezecampusreason')?.textContent)
+      .toContain('Campus reason')
+    expect(reviewBox!.querySelector('.freezecampusreason')?.textContent)
+      .toContain('campus fire alarm in West Hall')
+    const confirmBtn = screen.getByRole('button', { name: 'Confirm reason' }) as HTMLButtonElement
+    expect(confirmBtn.disabled).toBe(false)
+    expect(confirmBtn.getAttribute('aria-describedby')).toBe('freeze-review-campus-reason')
+    expect(screen.getByRole('button', { name: 'Replace reason' })).toBeTruthy()
+    fireEvent.click(confirmBtn)
+    await waitFor(() =>
+      expect(confirmView.container.querySelector('.freezereview')).toBeNull())
+    const confirmCall = confirmView.calls.find(
+      (c) => c.url.includes('/send-posture/freeze/reason'))
+    expect(confirmCall).toBeTruthy()
+    expect(JSON.parse(String(confirmCall!.init!.body))).toEqual({
+      freeze_episode: staleUnderPlatformFreeze.campus_episode,
+      decision: 'confirmed',
+    })
+    cleanup()
+    vi.restoreAllMocks()
+
+    // 3. Campus thrower (dean-rivera) can Replace cleanly under active platform freeze
+    const replaceView = await withFreeze({
+      posture: staleUnderPlatformFreeze,
+      session: OPERATOR,
+      answer: [clearedReview, 200],
+    })
+    expect(replaceView.container.querySelector('.freezereview')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Replace reason' }))
+    const input = replaceView.container.querySelector('#freeze-replace-reason')!
+    fireEvent.change(input, {
+      target: { value: 'confirmed local outage during platform freeze' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Replace reason' }))
+    await waitFor(() =>
+      expect(replaceView.container.querySelector('.freezereview')).toBeNull())
+    const replaceCall = replaceView.calls.find(
+      (c) => c.url.includes('/send-posture/freeze/reason'))
+    expect(replaceCall).toBeTruthy()
+    expect(JSON.parse(String(replaceCall!.init!.body))).toEqual({
+      freeze_episode: staleUnderPlatformFreeze.campus_episode,
+      decision: 'replaced',
+      reason: 'confirmed local outage during platform freeze',
+    })
+    cleanup()
+    vi.restoreAllMocks()
+
+    // 4. Fail-closed under overlapping platform freeze when campus_reason is
+    // absent: Confirm reason is disabled (never blindly confirm an unreadable
+    // campus reason) while Replace reason stays available.
+    const missingCampusReason = {
+      ...staleUnderPlatformFreeze,
+      campus_reason: null,
+    }
+    const missingView = await withFreeze({
+      posture: missingCampusReason,
+      session: OPERATOR,
+    })
+    expect(missingView.container.querySelector('.freezereview')).toBeTruthy()
+    expect(missingView.container.querySelector('.freezecampusreason')).toBeNull()
+    expect((screen.getByRole('button', { name: 'Confirm reason' }) as HTMLButtonElement).disabled)
+      .toBe(true)
+    expect((screen.getByRole('button', { name: 'Replace reason' }) as HTMLButtonElement).disabled)
+      .toBe(false)
+  }, 20000)
+
+  it('R3 P1-1: unattributed campus freeze (campus_thrown_by: null) under active platform freeze never shows .freezereview to ops-lead',
+     async () => {
+    const OPS_LEAD = {
+      operator_id: '00000000-0000-4000-8000-0000000000bb',
+      handle: 'ops-lead',
+      display_name: 'Ops Lead',
+      tenant_id: OPERATOR.tenant_id,
+      seat: 'Meridian Ridge University (synthetic) · Ops Lead',
+    }
+    const unattributedUnderPlatform = {
+      sends_open: false,
+      frozen_globally: true,
+      frozen_for_campus: true,
+      scope: 'global',
+      thrown_by: 'ops-lead',
+      campus_thrown_by: null,
+      reason: 'a platform-wide send pause',
+      at: new Date(Date.now() - 20 * 60 * 1000).toISOString(),
+      last_beat_at: null,
+      campus_episode: null,
+      situation_changed: true,
+      reason_confirmation_pending: true,
+      situation_notice: 'The situation changed since your reason was typed; '
+        + 'sending is stopped. Confirm your reason or replace it.',
+    }
+    const { container } = await withFreeze({
+      posture: unattributedUnderPlatform,
+      session: OPS_LEAD,
+    })
+    expect(sendsValue()!.textContent).toBe('frozen')
+    expect(container.querySelector('.freezereview')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Confirm reason' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Replace reason' })).toBeNull()
+  })
+
+  it('R4 stale-target guard: 409 switching review from episode A to episode B '
+     + 'disarms Confirm reason and blocks a rapid second click from confirming B',
+     async () => {
+    const EP_A = '11111111-0000-4000-8000-0000000000aa'
+    const EP_B = '22222222-0000-4000-8000-0000000000bb'
+    const NOTICE = 'The situation changed since your reason was typed; '
+      + 'sending is stopped. Confirm your reason or replace it.'
+    const postureA = {
+      sends_open: false,
+      frozen_globally: false,
+      frozen_for_campus: true,
+      scope: 'tenant' as const,
+      thrown_by: 'dean-rivera',
+      campus_thrown_by: 'dean-rivera',
+      reason: 'campus stop episode A',
+      campus_reason: 'campus stop episode A',
+      at: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+      last_beat_at: null,
+      campus_episode: EP_A,
+      situation_changed: true,
+      reason_confirmation_pending: true,
+      situation_notice: NOTICE,
+    }
+    const postureB = {
+      ...postureA,
+      reason: 'campus stop episode B',
+      campus_reason: 'campus stop episode B',
+      campus_episode: EP_B,
+    }
+    const confirmedB = {
+      ...postureB,
+      reason_confirmation_pending: false,
+      situation_notice: null,
+    }
+
+    let reviewPosts = 0
+    const view = await withFreeze({
+      posture: postureA,
+      session: OPERATOR,
+      onFreeze: () => {
+        reviewPosts += 1
+        if (reviewPosts === 1) {
+          return [{
+            detail: 'Another freeze now stands; review the standing freeze.',
+            posture: postureB,
+          }, 409]
+        }
+        return [confirmedB, 200]
+      },
+    })
+    const reasonCalls = () => view.calls
+      .filter((c) => c.url.endsWith('/api/console/send-posture/freeze/reason'))
+      .map((c) => JSON.parse(String(c.init?.body || '{}')))
+
+    const btnA = screen.getByRole('button', { name: 'Confirm reason' }) as HTMLButtonElement
+    expect(btnA.getAttribute('aria-describedby')).toBe('freeze-effective-reason')
+    expect(btnA.disabled).toBe(false)
+
+    // Click 1: tries to confirm episode A -> server returns 409 with episode B.
+    fireEvent.click(btnA)
+    await waitFor(() =>
+      expect(view.container.textContent).toContain('campus stop episode B'))
+
+    // Immediately after 409 switches A -> B, Confirm reason MUST be disabled
+    // and focus moved to the review notice so a rapid second click/tap sends
+    // nothing for episode B.
+    const btnB = screen.getByRole('button', { name: 'Confirm reason' }) as HTMLButtonElement
+    expect(btnB.disabled).toBe(true)
+    expect(document.activeElement).toBe(
+      view.container.querySelector('.freezereview p.refused[role="status"]'))
+    fireEvent.click(btnB)
+    await new Promise((r) => setTimeout(r, Math.floor(FREEZE_HOLD_MS / 10)))
+    fireEvent.click(btnB)
+    expect(reasonCalls()).toEqual([{ freeze_episode: EP_A, decision: 'confirmed' }])
+
+    // After the deliberate pause (FREEZE_HOLD_MS), Confirm re-arms for episode B.
+    await waitFor(() => expect(btnB.disabled).toBe(false), { timeout: FREEZE_HOLD_MS + 1500 })
+    fireEvent.click(btnB)
+    await waitFor(() =>
+      expect(view.container.querySelector('.freezereview')).toBeNull())
+    expect(reasonCalls()).toEqual([
+      { freeze_episode: EP_A, decision: 'confirmed' },
+      { freeze_episode: EP_B, decision: 'confirmed' },
+    ])
+  }, 20000)
 })
 
 describe('axe — the freeze switch', () => {
   it('finds no violation on the throw face', async () => {
     const { container } = await withFreeze()
     uncover(container)
+    const result = await axe.run(container, { resultTypes: ['violations'] })
+    expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+  })
+
+  it('finds no violation on the situation-changed confirm-or-replace review', async () => {
+    const { container } = await withFreeze({
+      posture: {
+        ...FROZEN_POSTURE,
+        situation_changed: true,
+        reason_confirmation_pending: true,
+        situation_notice: 'The situation changed since your reason was typed; '
+          + 'sending is stopped. Confirm your reason or replace it.',
+      },
+    })
     const result = await axe.run(container, { resultTypes: ['violations'] })
     expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
   })
@@ -1041,6 +1399,9 @@ function openReadBody(url: string) {
     backlog: { waiting: 0, waiting_tripwire: 0, oldest_enqueued_at: null, waiting_deferred: 0 } }
   if (url.endsWith('/notices')) return { card_id: READ_CARD, notices: [] }
   if (url.endsWith('/send-posture/serious-event')) return CALM_SERIOUS_EVENT
+  if (url.endsWith('/beat-alarm')) return { page_id: null, raised_at: null, delivery: null,
+    seat_ref: null, hold_scope: null, acknowledged_by: null, acknowledged_at: null,
+    observer_looked_at: null }
   return OPEN_POSTURE
 }
 
@@ -2405,6 +2766,18 @@ describe('PANEL-SITTING-1 — Storm card navigation stays in-shell and preserves
             this_seat: { posture_scope: 'campus_wide', may_activate_campus_wide: true, allowed_zones: [] },
           }))
         }
+        if (url.endsWith('/beat-alarm')) {
+          return Promise.resolve(jsonResponse({
+            page_id: null,
+            raised_at: null,
+            delivery: null,
+            seat_ref: null,
+            hold_scope: null,
+            acknowledged_by: null,
+            acknowledged_at: null,
+            observer_looked_at: null,
+          }))
+        }
         if (url.endsWith('/send-posture')) {
           return Promise.resolve(jsonResponse({
             sends_open: true,
@@ -2550,4 +2923,300 @@ describe('PANEL-SITTING-1 — Storm card navigation stays in-shell and preserves
         .toBe(true)
       expect(whoamiCalls).toBe(1)
     })
+})
+
+describe('the stopped-beat alarm (0163) — a DRAFT sentence from the page row, '
+         + 'never from an age', () => {
+  const posture = {
+    sends_open: true, thrown_by: null, reason: null,
+    last_beat_at: new Date(Date.now() - 3 * 86400000).toISOString(),
+  }
+  async function withAlarm(alarm: unknown) {
+    mockConsole({ posture })
+    const spy = vi.mocked(globalThis.fetch)
+    const base = spy.getMockImplementation()!
+    spy.mockImplementation((input, init) => {
+      const url = typeof input === 'string' ? input
+        : input instanceof URL ? input.href : input.url
+      return url.includes('/beat-alarm')
+        ? Promise.resolve(jsonResponse(alarm))
+        : base(input, init)
+    })
+    return at('/console')
+  }
+  const alarm = (over: Record<string, unknown> = {}) => ({
+    page_id: 'cccccccc-0000-4000-8000-000000000021',
+    raised_at: new Date(Date.now() - 4 * 60000).toISOString(),
+    delivery: 'handed_to_wire', seat_ref: 'alarm-oncall',
+    acknowledged_by: null, acknowledged_at: null,
+    observer_looked_at: new Date(Date.now() - 60000).toISOString(),
+    ...over,
+  })
+  async function said(key: string) {
+    return waitFor(() => {
+      const el = screen.getByText(key).closest('.kv')
+      expect(el).toBeTruthy()
+      return el!.querySelector('.v')!
+    })
+  }
+
+  it('says raised, handed to the wire for the seat, not yet acknowledged, '
+     + 'and the observer\'s last look', async () => {
+    await withAlarm(alarm())
+    const v = await said('Beat alarm')
+    expect(v.textContent).toBe('Stopped-beat page raised 4m ago; handed to '
+      + 'the wire for seat alarm-oncall; not yet acknowledged.')
+    expect(v.className).not.toContain('seal')
+    expect((await said('Observer looked')).textContent).toBe('1m ago')
+  })
+
+  it('says HELD BY THE SEND FREEZE, and who acknowledged', async () => {
+    const acknowledgedAt = new Date(Date.now() - 2 * 60000).toISOString()
+    await withAlarm(alarm({
+      delivery: 'held_by_send_freeze', seat_ref: null, hold_scope: 'campus',
+      acknowledged_by: 'dean-rivera', acknowledged_at: acknowledgedAt,
+    }))
+    const value = await said('Beat alarm')
+    expect(value.getAttribute('title')).toBe(acknowledgedAt)
+    expect(value.textContent).toBe('Stopped-beat page '
+      + 'raised 4m ago; held by the send freeze; acknowledged by dean-rivera.')
+  })
+
+  it('says NO SEAT IS SET when the roster is empty', async () => {
+    await withAlarm(alarm({ delivery: 'no_seat_set', seat_ref: null }))
+    expect((await said('Beat alarm')).textContent).toContain(
+      'not sent: no on-call seat is set')
+  })
+
+  it('names the standing page\'s no-seam reason in its own words', async () => {
+    await withAlarm(alarm({ delivery: 'not_yet_delivered', seat_ref: null }))
+    expect((await said('Beat alarm')).textContent).toContain(
+      'not sent yet: no delivery pass has reached it, or no seam is set')
+  })
+
+  it('says NO DELIVERY ATTEMPT RECORDED for an acknowledged page with no attempt '
+     + '(and never "delivery not read", including defensive null delivery)', async () => {
+    const acknowledgedAt = new Date(Date.now() - 2 * 60000).toISOString()
+    await withAlarm(alarm({
+      delivery: 'no_delivery_attempt', seat_ref: null,
+      acknowledged_by: 'alex', acknowledged_at: acknowledgedAt,
+    }))
+    const explicit = await said('Beat alarm')
+    expect(explicit.textContent).toBe('Stopped-beat page raised 4m ago; '
+      + 'no delivery attempt recorded; acknowledged by alex.')
+    expect(explicit.textContent).not.toContain('delivery not read')
+
+    cleanup()
+    vi.restoreAllMocks()
+
+    await withAlarm(alarm({
+      delivery: null, seat_ref: null,
+      acknowledged_by: 'alex', acknowledged_at: acknowledgedAt,
+    }))
+    const defensive = await said('Beat alarm')
+    expect(defensive.textContent).toBe('Stopped-beat page raised 4m ago; '
+      + 'no delivery attempt recorded; acknowledged by alex.')
+    expect(defensive.textContent).not.toContain('delivery not read')
+  })
+
+  it('re-reads /api/console/beat-alarm when FreezeSwitch moves and updates the sentence',
+     async () => {
+    let beatAlarmReads = 0
+    const replies = [
+      alarm({ delivery: 'held_by_send_freeze', seat_ref: null, hold_scope: 'campus' }),
+      alarm({ delivery: 'not_yet_delivered', seat_ref: null, hold_scope: null }),
+    ]
+    mockConsole({ posture: FROZEN_POSTURE })
+    const spy = vi.mocked(globalThis.fetch)
+    const base = spy.getMockImplementation()!
+    spy.mockImplementation((input, init) => {
+      const url = typeof input === 'string' ? input
+        : input instanceof URL ? input.href : input.url
+      if (url.includes('/beat-alarm')) {
+        const next = replies[Math.min(beatAlarmReads, replies.length - 1)]
+        beatAlarmReads += 1
+        return Promise.resolve(jsonResponse(next))
+      }
+      if (url.includes('/send-posture/freeze/lift')) {
+        return Promise.resolve(jsonResponse(OPEN_POSTURE, 200))
+      }
+      return base(input, init)
+    })
+    const { container } = await at('/console')
+    expect((await said('Beat alarm')).textContent).toContain('held by the send freeze')
+    expect(beatAlarmReads).toBe(1)
+
+    const btn = uncover(container)
+    fireEvent.change(container.querySelector('.reasonin')!,
+                     { target: { value: 'campus line cleared' } })
+    fireEvent.pointerDown(btn)
+    await waitFor(() => {
+      expect(beatAlarmReads).toBe(2)
+      expect(screen.getByText('Beat alarm').closest('.kv')!.querySelector('.v')!.textContent)
+        .toContain('not sent yet: no delivery pass has reached it, or no seam is set')
+    }, { timeout: FREEZE_HOLD_MS * 3 })
+  }, 20000)
+
+  // D17: "no alarm row" must only ever mean the read answered. The sibling
+  // `Sends` row's form, in the same two cases its own tests name.
+  async function withFailedAlarm(answer: () => Response) {
+    mockConsole({ posture })
+    const spy = vi.mocked(globalThis.fetch)
+    const base = spy.getMockImplementation()!
+    spy.mockImplementation((input, init) => {
+      const url = typeof input === 'string' ? input
+        : input instanceof URL ? input.href : input.url
+      return url.includes('/beat-alarm')
+        ? Promise.resolve(answer())
+        : base(input, init)
+    })
+    return at('/console')
+  }
+  async function admits() {
+    const v = await said('Beat alarm')
+    expect(v.textContent).toBe('could not read')
+    expect(v.className).toContain('warn')
+  }
+
+  it('ADMITS a failed alarm read in the warn voice, beside the fact row',
+     async () => {
+    await withFailedAlarm(() => new Response('nope', { status: 500 }))
+    await admits()
+    expect(screen.getByText('Last beat')).toBeTruthy()
+  })
+
+  it('ADMITS a 200 that parses to a falsy body', async () => {
+    await withFailedAlarm(() => jsonResponse(null))
+    await admits()
+  })
+
+  it('ADMITS it beside the Sends admission when both reads fail for a seated operator',
+     async () => {
+    mockConsole({ posture })
+    const spy = vi.mocked(globalThis.fetch)
+    const base = spy.getMockImplementation()!
+    spy.mockImplementation((input, init) => {
+      const url = typeof input === 'string' ? input
+        : input instanceof URL ? input.href : input.url
+      return url.includes('/beat-alarm') || url.includes('/send-posture')
+        ? Promise.resolve(new Response('nope', { status: 500 }))
+        : base(input, init)
+    })
+    await at('/console')
+    await admits()
+    expect(sendsValue()!.textContent).toBe('could not read')
+    expect(screen.queryByText('Last beat')).toBeNull()
+  })
+
+  it('never asks, and says nothing, for a signed-out console: ruling 213 gates every read',
+     async () => {
+    mockConsole({ posture, session: null })
+    await at('/console')
+    await waitFor(() => expect(screen.getByLabelText('Operator handle')).toBeTruthy())
+    const asked = vi.mocked(globalThis.fetch).mock.calls.map(([input]) =>
+      typeof input === 'string' ? input
+        : input instanceof URL ? input.href : input.url)
+    expect(asked.filter((u) => u.includes('/beat-alarm'))).toEqual([])
+    expect(screen.queryByText('Beat alarm')).toBeNull()
+  })
+
+  it('raises NOTHING from an old beat alone: no page row, no alarm row',
+     async () => {
+    await withAlarm(alarm({ page_id: null, raised_at: null, delivery: null,
+                            seat_ref: null }))
+    await waitFor(() => expect(screen.getByText('Observer looked')).toBeTruthy())
+    expect(screen.queryByText('Beat alarm')).toBeNull()
+    expect(screen.getByText('Last beat')).toBeTruthy()
+  })
+
+  it('says MANUAL FOLLOW-UP REQUIRED when automated SMS delivery was suppressed',
+     async () => {
+    await withAlarm(alarm({ delivery: 'manual_required', seat_ref: null }))
+    expect((await said('Beat alarm')).textContent).toBe(
+      'Stopped-beat page raised 4m ago; manual follow-up required; not yet acknowledged.',
+    )
+  })
+
+  it('ADMITS malformed truthy 200 payloads as could not read (never silent calm)',
+     async () => {
+    for (const badBody of [[], {}, 'ok', 42, { ...alarm(), page_id: 123 }]) {
+      cleanup()
+      vi.restoreAllMocks()
+      await withFailedAlarm(() => jsonResponse(badBody))
+      await admits()
+    }
+  })
+
+  it('re-reads /api/console/beat-alarm when Dispatch acknowledges a stopped_beat page',
+     async () => {
+    const pageId = 'cccccccc-0000-4000-8000-000000000021'
+    const raisedAt = new Date(Date.now() - 4 * 60000).toISOString()
+    const ackDeadline = new Date(Date.now() + 26 * 60000).toISOString()
+    let acked = false
+    let beatAlarmReads = 0
+    mockConsole({ posture })
+    const spy = vi.mocked(globalThis.fetch)
+    const base = spy.getMockImplementation()!
+    spy.mockImplementation((input, init) => {
+      const url = typeof input === 'string' ? input
+        : input instanceof URL ? input.href : input.url
+      const method = (init?.method || 'GET').toUpperCase()
+      if (url.includes('/beat-alarm')) {
+        beatAlarmReads += 1
+        return Promise.resolve(jsonResponse(alarm({
+          page_id: pageId,
+          raised_at: raisedAt,
+          delivery: 'handed_to_wire',
+          seat_ref: 'dean-rivera',
+          acknowledged_by: acked ? 'dean-rivera' : null,
+          acknowledged_at: acked ? new Date().toISOString() : null,
+        })))
+      }
+      if (url.includes(`/api/console/pages/${pageId}/acknowledge`) && method === 'POST') {
+        acked = true
+        return Promise.resolve(jsonResponse({
+          page_id: pageId,
+          acknowledged_by: 'dean-rivera',
+          acknowledged_at: new Date().toISOString(),
+        }))
+      }
+      if (url.includes('/api/console/dispatch')) {
+        return Promise.resolve(jsonResponse({
+          pages: acked ? [] : [{
+            page_id: pageId,
+            subject_kind: 'stopped_beat',
+            subject_id: 'eeeeeeee-0000-4000-8000-000000000021',
+            card_id: null,
+            contact_ref: 'dean-rivera',
+            channel: 'seam',
+            sent_at: raisedAt,
+            ack_deadline: ackDeadline,
+            stale_sealed_at: null,
+            phase: null,
+            escalated_at: null,
+            backup_deadline: null,
+            manual_required_at: null,
+            manual_recorded: false,
+            addressed_to_me: true,
+          }],
+          assignments: [],
+          follow_ups: [],
+        }))
+      }
+      return base(input, init)
+    })
+    await at('/console')
+    await waitFor(() => {
+      expect(screen.getByText('stopped_beat')).toBeTruthy()
+      expect(screen.getByText('Beat alarm').closest('.kv')!.querySelector('.v')!.textContent)
+        .toContain('not yet acknowledged.')
+    })
+    fireEvent.pointerDown(screen.getByRole('button', { name: /acknowledge/i }))
+    await waitFor(() => {
+      expect(acked).toBe(true)
+      expect(beatAlarmReads).toBeGreaterThanOrEqual(2)
+      expect(screen.getByText('Beat alarm').closest('.kv')!.querySelector('.v')!.textContent)
+        .toContain('acknowledged by dean-rivera.')
+    }, { timeout: 5000 })
+  }, 15000)
 })

@@ -42,6 +42,7 @@ from packages.spine.proof.export import (  # noqa: E402
 from packages.spine.proof.verify import (  # noqa: E402
     _canonical, verify_export)
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests._approver_seed import seed_approver_cur  # noqa: E402
 from packages.spine.tests.test_proof_export import (  # noqa: E402
     _generate_local_tsa)
 from packages.spine.tests.test_proof_verify import (  # noqa: E402
@@ -124,6 +125,7 @@ class TheStandaloneVerifier(unittest.TestCase):
                 "synthetic) VALUES (%s,'tp-verifier','Third Party College',"
                 "true) ON CONFLICT DO NOTHING", (TENANT,))
             cur.execute("SELECT set_config('app.tenant_id',%s,false)", (TENANT,))
+            seed_approver_cur(cur, TENANT, "dean-rivera")
             cur.execute("SELECT release_id FROM spine.ontology_types "
                         "WHERE kind='edge' LIMIT 1")
             ontology = cur.fetchone()[0]

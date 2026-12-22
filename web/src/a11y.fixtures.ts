@@ -12,6 +12,11 @@ export const CONSOLE_READS: Record<string, unknown> = {
     sends_open: true, frozen_for_campus: false, thrown_by: null,
     reason: null, at: null, last_beat_at: null,
   },
+  '/api/console/beat-alarm': {
+    page_id: null, raised_at: null, delivery: null, seat_ref: null,
+    hold_scope: null, acknowledged_by: null, acknowledged_at: null,
+    observer_looked_at: null,
+  },
   '/api/console/queue': {
     rows: [], total: 0, assist_banner: null,
     backlog: { waiting: 0, waiting_tripwire: 0, oldest_enqueued_at: null,
@@ -87,5 +92,24 @@ export const SELECTED_CONSOLE_READS: Record<string, unknown> = {
       entries: 1, breaks: 0, first_break: null, at: AT, checked: ['canonical', 'chain'],
       unchecked: ['merkle', 'timestamp', 'coverage'],
     },
+  },
+  '/api/console/escalations': {
+    escalations: [{
+      task_id: '20000000-0000-4000-8000-000000000057',
+      member_ref: 'fictional-member-a1',
+      notice_id: NOTICE,
+      reason: 'dispatch_expired',
+      high_need: true,
+      opened_at: AT,
+      notice_owner_ref: 'Fictional facilities desk',
+      notice_urgency: 'urgent',
+      notice_harm_correction: false,
+      notice_state: 'dispatch_expired',
+      holding_id: '20000000-0000-4000-8000-000000000058',
+      held_by: 'dean-rivera',
+      holder_basis: 'on_call_contact',
+      held_since: AT,
+      ack_due: AT,
+    }],
   },
 }

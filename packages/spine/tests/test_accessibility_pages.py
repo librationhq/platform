@@ -769,7 +769,7 @@ class ServerAccessibilityPages(unittest.TestCase):
             app = FastAPI()
             api.mount_console(app, root)
             self.assertTrue(any(
-                route.path == "/{spa_path:path}" and route.methods == {"GET"}
+                route.path == "/{spa_path:path}" and route.methods == {"GET", "HEAD"}
                 for route in iter_route_contexts(app.routes)
             ))
             with TestClient(app, base_url="https://example.edu") as client:

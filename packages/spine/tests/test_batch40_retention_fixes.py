@@ -1123,7 +1123,9 @@ class Issue2938BackfillIsolationTest(unittest.TestCase):
             + _base_handlers()
         )
         with patch("packages.spine.retention.shred_envelope") as mock_shred:
-            res = retention.sweep_retention(conn, tenant_id=T1, now=due_t)
+            with self.assertRaises(retention.RetentionSweepPartial) as cm:
+                retention.sweep_retention(conn, tenant_id=T1, now=due_t)
+        res = cm.exception.report
 
         # Both healthy reports backfilled; poisoned REP_2 isolated with zero PII; Phase 2 shredded!
         self.assertEqual(inserted_subjects, [f"report:{REP_1}", f"report:{REP_3}"])
@@ -1279,6 +1281,10 @@ class Issue2941InputValidationAndMalformedScopeLiftTest(unittest.TestCase):
             staged_cards: list[str] = []
             conn = _ScriptedConn(
                 [
+                    (
+                        lambda sql, _p: "FROM spine.operator_roles" in sql and "shield_officer" in sql,
+                        [(OP_SHIELD_ID, "shield-officer")],
+                    ),
                     (
                         lambda sql, _p: "FROM spine.legal_holds" in sql and "FOR UPDATE" in sql,
                         [(bad_scope, FIXED_T0, None)],

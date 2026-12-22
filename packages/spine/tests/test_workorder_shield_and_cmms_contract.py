@@ -105,6 +105,10 @@ class _FakeCursor:
 
     def execute(self, sql, params=None):
         self._state["queries"].append((sql, params))
+        if "SELECT spine.current_tenant()" in sql:
+            self.rowcount = 1
+            self._next_row = (TENANT_ID,)
+            return
         if "INSERT INTO spine.event_staging" in sql:
             tenant_id, card_id, literal, payload_json = params
             self._state["seals"].append((tenant_id, card_id, literal, json.loads(payload_json)))
@@ -156,10 +160,28 @@ class _FakeConn:
 
 
 class _UntouchedConn:
-    """Fails immediately if a pre-DB guard ever touches the connection."""
+    """Fails immediately if a pre-DB guard queries any table or opens a write
+    transaction (allows tenancy-first `SELECT spine.current_tenant()` per #3267)."""
 
     def cursor(self):
-        raise AssertionError("pre-DB guard must refuse before touching the connection")
+        class _TenancyCur:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def execute(self, sql, params=None):
+                if "SELECT spine.current_tenant()" in sql:
+                    return
+                raise AssertionError(
+                    "pre-DB guard must refuse before querying any table"
+                )
+
+            def fetchone(self):
+                return (TENANT_ID,)
+
+        return _TenancyCur()
 
     def transaction(self):
         raise AssertionError("pre-DB guard must refuse before opening a transaction")
@@ -668,6 +690,8 @@ class StoreZeroDbContractBoundaryTest(unittest.TestCase):
             def handler(sql, _params):
                 if "SELECT spine.current_tenant()" in sql:
                     return (TENANT_ID,)
+                if "FROM spine.cards" in sql and "FOR SHARE" in sql:
+                    return (1,)
                 if "SELECT count(*)" in sql:
                     return (generation,)
                 if "INSERT INTO spine.work_orders" in sql:
@@ -742,6 +766,8 @@ class StoreZeroDbContractBoundaryTest(unittest.TestCase):
         def pushed_cas_loss(sql, _params):
             if "SELECT spine.current_tenant()" in sql:
                 return (TENANT_ID,)
+            if "FROM spine.cards" in sql and "FOR SHARE" in sql:
+                return (1,)
             if "SELECT count(*)" in sql:
                 return (0,)
             if "INSERT INTO spine.work_orders" in sql:
@@ -764,6 +790,8 @@ class StoreZeroDbContractBoundaryTest(unittest.TestCase):
         def unique_violation_handler(sql, _params):
             if "SELECT spine.current_tenant()" in sql:
                 return (TENANT_ID,)
+            if "FROM spine.cards" in sql and "FOR SHARE" in sql:
+                return (1,)
             if "SELECT count(*)" in sql:
                 return (3,)
             if "INSERT INTO spine.work_orders" in sql:

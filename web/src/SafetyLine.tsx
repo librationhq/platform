@@ -1,6 +1,9 @@
-import { createContext, useContext, useEffect, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, type ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
 import type { router as appRouter } from './router'
+import { ensureInputSafety, notifyMountedAppSurface } from './inputSafety'
+
+ensureInputSafety()
 
 // Presence is inherited from the permanent document banner or the nearest frame.
 // A standalone failure page supplies native help without requiring a router.
@@ -8,6 +11,9 @@ export const StandingSafetyPresence = createContext(false)
 
 export function SafetyFrame({ children }: { children: ReactNode }) {
   const present = useContext(StandingSafetyPresence)
+  useLayoutEffect(() => {
+    notifyMountedAppSurface()
+  }, [])
   return (
     <StandingSafetyPresence.Provider value={true}>
       {!present && (

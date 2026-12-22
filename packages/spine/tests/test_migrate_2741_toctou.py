@@ -64,9 +64,12 @@ def _load_module(name: str, path: Path):
     assert spec and spec.loader
     mod = importlib.util.module_from_spec(spec)
     sys.modules[name] = mod
+    prev_bytecode = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
     try:
         spec.loader.exec_module(mod)
     finally:
+        sys.dont_write_bytecode = prev_bytecode
         sys.modules.pop(name, None)
     return mod
 

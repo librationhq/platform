@@ -138,6 +138,10 @@ class _FakeFoldCursor:
         self._conn.executed.append((norm, params))
         self.rowcount = 0
 
+        if "spine.current_tenant()" in low or "current_setting('app.tenant_id'" in low:
+            self._rows = [(T1,)]
+            return
+
         if low.startswith("insert into spine.chain_state"):
             (tid,) = params
             self._conn.chain_state.setdefault(tid, (0, None))
@@ -149,6 +153,16 @@ class _FakeFoldCursor:
             self._rows = [self._conn.chain_state[tid]]
             return
 
+        if low.startswith("select recorded_at, row_hash from spine.events"):
+            tid, seq = params
+            matched = [
+                (e["recorded_at"], e.get("row_hash"))
+                for e in self._conn.events
+                if e["tenant_id"] == tid and e["seq"] == seq
+            ]
+            self._rows = matched[:1]
+            return
+
         if low.startswith("select recorded_at from spine.events"):
             tid, seq = params
             matched = [
@@ -157,6 +171,16 @@ class _FakeFoldCursor:
                 if e["tenant_id"] == tid and e["seq"] == seq
             ]
             self._rows = matched[:1]
+            return
+
+        if low.startswith("select seq from spine.events") and "seq > %s" in low:
+            tid, head_seq = params
+            ahead = sorted(
+                e["seq"]
+                for e in self._conn.events
+                if e["tenant_id"] == tid and e["seq"] > head_seq
+            )
+            self._rows = [(ahead[0],)] if ahead else []
             return
 
         if low.startswith("select staging_id, card_id, literal, payload"):
@@ -462,24 +486,48 @@ class _FakeEnvCursor:
             return
 
         if "from spine.retention_clocks" in low:
-            tid, subject_refs = params
+            tid, subject_refs = params[0], params[1]
+            slice_rids = set(params[2]) if len(params) > 2 else set()
             targets = {s.lower() for s in subject_refs}
-            matched = [
-                k
-                for k in self._conn.retention_clocks
-                if k["tenant_id"] == tid and k["subject_ref"].lower() in targets
-            ]
-            matched.sort(key=lambda k: k["clock_id"])
-            rows = []
-            for k in matched:
+            has_subject_col = "k.subject_ref" in low.split("from")[0]
+            matched = []
+            for k in self._conn.retention_clocks:
+                if k["tenant_id"] != tid:
+                    continue
                 has_open = any(
                     p["tenant_id"] == tid
                     and p["clock_id"] == k["clock_id"]
                     and p["resumed_at"] is None
                     for p in self._conn.retention_pauses
                 )
-                rows.append((k["clock_id"], k["state"], has_open))
-            self._rows = rows
+                trimmed = k["subject_ref"].strip(" \t\r\n").lower()
+                if has_subject_col:
+                    parsed = envelope._parse_report_subject_ref(k["subject_ref"])
+                    if (
+                        trimmed in targets
+                        or (trimmed.startswith("report:") and parsed in slice_rids)
+                        or (
+                            trimmed.startswith("report:")
+                            and parsed is None
+                            and (k["state"] == "paused" or has_open)
+                        )
+                    ):
+                        matched.append((k["clock_id"], k["subject_ref"], k["state"], has_open))
+                elif k["subject_ref"].lower() in targets:
+                    matched.append((k["clock_id"], k["state"], has_open))
+            matched.sort(key=lambda r: r[0])
+            self._rows = matched
+            return
+
+        if (
+            low.startswith("select base, overlay from spine.cards")
+            or "from spine.appeals" in low
+            or "from spine.intake_overflow" in low
+            or "from spine.staging_quarantine" in low
+            or "correction.issued" in low
+            or "from spine.notices" in low
+        ):
+            self._rows = []
             return
 
         if low.startswith("update spine.reports set content_text = ''"):
@@ -573,6 +621,7 @@ class Batch53OFoldRecordedAtMonotonicTests(unittest.TestCase):
                 "seq": 1,
                 "card_id": card_id,
                 "literal": "report.stale_escalated",
+                "row_hash": b"\x11" * 32,
                 "recorded_at": prior_head_ts,
             }
         )
@@ -632,7 +681,8 @@ class Batch53OFoldRecordedAtMonotonicTests(unittest.TestCase):
         )
         prior_rec_indices = [
             i for i, q in enumerate(sqls)
-            if q.startswith("select recorded_at from spine.events")
+            if q.startswith("select recorded_at, row_hash from spine.events")
+            or q.startswith("select recorded_at from spine.events")
         ]
         self.assertEqual(len(prior_rec_indices), 1)
         self.assertGreater(prior_rec_indices[0], head_lock_idx)

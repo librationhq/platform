@@ -23,7 +23,8 @@ Kill table (each claim and the mutation that turns its witness red):
      Adding ANY extra parameter to `ratify()` (e.g. `staged_at`, `ratified_at`,
      `as_of`, `now`, `created_at`, or `*args`/`**kwargs`), adding ANY query or
      extra parameter to `console_ratify_card` (e.g. `staged_at`), dropping a
-     mandatory keyword-only judgment parameter, detaching `require_operator`, or
+     mandatory keyword-only judgment parameter, detaching `require_operator` or
+     `read_command_id` (`#619`/DD-051), or
      removing `claim.ratified`/`claim.reratified` from `HUMAN_ACT_LITERALS`
      fails
      `Ruling83OfflineContract.test_ratify_and_route_signatures_forbid_backdating_and_require_present_judgment`.
@@ -32,10 +33,12 @@ Kill table (each claim and the mutation that turns its witness red):
      `extra="forbid"`, widening `urgency` from U4's closed `Literal` to `str`,
      defaulting `safety_adjacent`, or stripping whitespace from `reason` fails
      `Ruling83OfflineContract.test_ratify_request_model_forbids_backdating_and_body_actor`.
-  3. Empty/invisible judgment refused before DB access:
+  3. Empty/invisible judgment refused before card/event/staging DB access:
      Accepting blank/zero-width `actor_ref`, `reason`, `entity_ref`, or
      `issue_class`, accepting an urgency outside U4's closed vocabulary, or
-     opening a DB transaction/cursor prior to validation fails
+     executing any non-tenancy SQL prior to validation (`_FailIfTouchedConn`
+     permits only `SELECT spine.current_tenant()` for tenancy-first `#3319`)
+     fails
      `Ruling83OfflineContract.test_ratify_refuses_blank_invisible_or_invalid_inputs_before_db`.
   4. In-triage bounded current replacement end-to-end via
      `POST /api/console/cards/{card_id}/ratify`:
@@ -83,6 +86,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 from pydantic import ValidationError  # noqa: E402
 
 from packages.spine.api.console_api import RatifyIn, console_ratify_card  # noqa: E402
+from packages.spine.api.operator_commands import read_command_id  # noqa: E402
 from packages.spine.api.session import require_operator  # noqa: E402
 from packages.spine.store.fold import HUMAN_ACT_LITERALS  # noqa: E402
 from packages.spine.triage.ratify import (  # noqa: E402
@@ -100,13 +104,32 @@ PW = "meridian-sandbox"
 
 
 class _FailIfTouchedConn:
-    """Stub connection that fails immediately if validation touches the DB."""
+    """Stub connection that serves only `SELECT spine.current_tenant()` for
+    tenancy-first enforcement (#3319) and fails immediately if any card/event/
+    staging query or write executes before input validation completes."""
 
+    @contextlib.contextmanager
     def transaction(self):
-        raise AssertionError("ratify() opened a DB transaction before validating inputs")
+        yield
 
     def cursor(self):
-        raise AssertionError("ratify() opened a DB cursor before validating inputs")
+        return self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        return False
+
+    def execute(self, sql: str, params=()):
+        if " ".join(sql.split()) == "SELECT spine.current_tenant()":
+            return self
+        raise AssertionError(
+            f"ratify() executed non-tenancy SQL before validating inputs: {sql!r}"
+        )
+
+    def fetchone(self):
+        return (TENANT,)
 
 
 class Ruling83OfflineContract(unittest.TestCase):
@@ -163,7 +186,7 @@ class Ruling83OfflineContract(unittest.TestCase):
         route_params = route_sig.parameters
         self.assertEqual(
             set(route_params),
-            {"card_id", "body", "operator"},
+            {"card_id", "body", "operator", "command_id"},
             f"console_ratify_card parameter set drifted: {sorted(route_params)}",
         )
         for name, param in route_params.items():
@@ -176,6 +199,11 @@ class Ruling83OfflineContract(unittest.TestCase):
             getattr(route_params["operator"].default, "dependency", None),
             require_operator,
             "console_ratify_card must derive operator exclusively from require_operator",
+        )
+        self.assertIs(
+            getattr(route_params["command_id"].default, "dependency", None),
+            read_command_id,
+            "console_ratify_card must derive command_id exclusively from read_command_id (DD-051)",
         )
 
         self.assertEqual(RATIFICATION_LITERALS, ("claim.ratified", "claim.reratified"))

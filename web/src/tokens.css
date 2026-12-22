@@ -4,6 +4,7 @@
  * the full DS integration is its own later work, tracked in the ledger.
  * AA contrast holds on every pair used here. */
 :root {
+  color-scheme: dark;
   --lb-bg: #0f1115;
   --lb-surface: #171a21;
   --lb-text: #e8eaf0;
@@ -13,6 +14,8 @@
   --lb-danger-bg: #2a1416;
   --lb-ok: #8fd6a8;
   --lb-hair: #2a2f3a;
+  /* WCAG 2.2 AA SC 1.4.11 (>= 3.0:1 non-text contrast): 3.69:1 vs --lb-bg, 3.40:1 vs --lb-surface. */
+  --lb-control-border: #676e7d;
   --lb-radius: 10px;
   --lb-font: system-ui, -apple-system, "Segoe UI", sans-serif;
 }
@@ -33,16 +36,26 @@ textarea, input {
   min-width: 24px;
   background: var(--lb-surface);
   color: var(--lb-text);
-  border: 1px solid var(--lb-hair);
+  border: 1px solid var(--lb-control-border);
   border-radius: var(--lb-radius);
   padding: 0.65rem 0.75rem;
   font: inherit;
 }
-/* WCAG 2.2 SC 2.5.8 (Ruling 347): minimum 24x24 CSS px target floor on native selects. */
+/* WCAG 2.2 SC 2.5.8 (Ruling 347): minimum 24x24 CSS px target floor on native selects;
+ * SC 1.4.11 active control border + explicit dark-mode option surface/ink contrast. */
 select {
   min-height: 24px;
   min-width: 24px;
+  background: var(--lb-surface);
+  color: var(--lb-text);
+  border: 1px solid var(--lb-control-border);
+  border-radius: var(--lb-radius);
+  padding: 0.4rem 0.65rem;
   font: inherit;
+}
+select option {
+  background: var(--lb-surface);
+  color: var(--lb-text);
 }
 /* WCAG 2.2 SC 2.4.11 (Ruling 347): scroll clearance on :focus covers both
  * keyboard :focus-visible and programmatic .focus() after clicks; :where()
@@ -89,6 +102,32 @@ button {
 }
 .banner--pending { border-color: var(--lb-danger); }
 .banner--ok { border-color: var(--lb-ok); }
+.banner--prior {
+  border-style: dashed;
+  border-color: var(--lb-hair);
+  background: var(--lb-bg);
+}
+.report-form--edited textarea {
+  border-color: var(--lb-accent);
+}
+.report-failure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+.report-failure .banner {
+  width: 100%;
+}
+.button--retry {
+  margin-top: 0;
+  background: var(--lb-surface);
+  color: var(--lb-text);
+  border: 2px solid var(--lb-danger);
+}
+.prior-receipt {
+  margin-top: 1rem;
+}
 .deflection h1 { color: var(--lb-danger); }
 .dim { color: var(--lb-text-dim); font-size: 0.9rem; }
 

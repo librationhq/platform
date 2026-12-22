@@ -46,12 +46,11 @@ class EveryStepAnotherBreakSecondRun(Breaks, unittest.TestCase):
         # on its promise and on nothing before it
         "5.2": "'dispatch_expired' not found in",
     }
-    #: R5's non-promise break is R5a's: its observations are R5a's, and
-    #: with none left it must print FAILED inside its mark, never NOT BUILT
-    MARKED = {"R5"}
+    #: R5 is no longer marked (#619 landed): when R5a breaks and leaves nothing
+    #: in self.case["r5"], R5 fails as ordinary spread.
+    MARKED: set = set()
     SPREAD = {
-        "R5": "R5a's break: R5a left nothing (R5's own non-promise break, "
-              "asserted to print FAILED inside its mark)",
+        "R5": "R5a's break: R5a left nothing",
         "R3": "R3a's break: R3a left no changed words",
         "1.5b": "8x's break: card B's draft was never recorded",
         "0z": "0z.1's break: her report was queued under other words",
@@ -118,9 +117,9 @@ class EveryStepAnotherBreakSecondRun(Breaks, unittest.TestCase):
     def test_R5a_the_repeat_answered_as_taken(self):
         self.assertBroke("R5a")
 
-    def test_R5_without_R5a_prints_failed_inside_its_mark(self):
+    def test_R5_without_R5a_fails_as_spread(self):
         state = self.run_.states.get("R5", "")
-        self.assertTrue(state.startswith("FAILED (inside the mark of #619"),
+        self.assertTrue(state.startswith("FAILED (no owning issue)"),
                         f"R5 printed {state!r}")
 
     def test_R3a_the_typed_line_read_away(self):

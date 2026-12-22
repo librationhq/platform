@@ -83,13 +83,132 @@ a broken deploy and raises loudly (`escalation._clock_minutes`'s law).
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+from uuid import UUID, uuid5
+
+try:
+    import psycopg as _psycopg
+    from psycopg.pq import TransactionStatus as _PgTransactionStatus
+    _TX_IDLE = _PgTransactionStatus.IDLE
+    _TX_INTRANS = _PgTransactionStatus.INTRANS
+    _TX_STATUS_NAMES: tuple[tuple[object, str], ...] = (
+        (_PgTransactionStatus.IDLE, "IDLE"),
+        (_PgTransactionStatus.ACTIVE, "ACTIVE"),
+        (_PgTransactionStatus.INTRANS, "INTRANS"),
+        (_PgTransactionStatus.INERROR, "INERROR"),
+        (_PgTransactionStatus.UNKNOWN, "UNKNOWN"),
+    )
+except Exception:  # pragma: no cover
+    _psycopg = None
+    _PgTransactionStatus = None
+    _TX_IDLE = None
+    _TX_INTRANS = None
+    _TX_STATUS_NAMES = ()
+
+
+def _tx_status_label(status: object) -> str:
+    for singleton, label in _TX_STATUS_NAMES:
+        if status is singleton:
+            return label
+    return "invalid"
 
 from packages.spine.escalation import APPEAL_KIND, appeal_unanswered_sql
 from packages.spine.record_requests import (
     FLOOD_KIND, UNANSWERED_KIND as RECORD_KIND, anyone_can_read, page_subject)
-from packages.spine.reasons import require_visible_single_line
+from packages.spine.reasons import (
+    require_canonical_uuid,
+    require_visible_single_line,
+)
+from packages.spine.roles import is_canonical_operator_handle
 from packages.spine.tenancy import assert_session_tenant
+
+_MAX_PG_TZ_OFFSET = timedelta(hours=15, minutes=59)
+
+
+def _is_fatal_world_error(conn, exc: BaseException) -> bool:
+    """Return True iff `exc` signals a closed/broken DB connection or fatal
+    environment outage (`InterfaceError`, `OSError`, `MemoryError`) (#3471)."""
+    if (getattr(conn, "closed", False) is True
+            or getattr(conn, "broken", False) is True):
+        return True
+    if _psycopg is not None and isinstance(exc, _psycopg.InterfaceError):
+        return True
+    return isinstance(exc, (OSError, MemoryError))
+
+
+def _normalize_sweep_now(now: object) -> datetime:
+    """Validate and materialize ``now`` to an exact aware UTC ``datetime``
+    via a single ``utcoffset()`` call (#3470).
+
+    Rejects non-exact ``datetime`` (including subclasses), naive datetimes,
+    ``tzinfo`` returning ``None`` or non-exact ``timedelta``, out-of-range
+    offsets outside ``[-15:59, +15:59]``, and UTC boundary overflows.
+    """
+    if type(now) is not datetime or now.tzinfo is None:
+        raise ValueError("now must be a timezone-aware exact datetime")
+    try:
+        offset = now.utcoffset()
+    except Exception as exc:
+        raise ValueError("now must be a timezone-aware exact datetime") from exc
+    if type(offset) is not timedelta:
+        raise ValueError("now must be a timezone-aware exact datetime")
+    if offset < -_MAX_PG_TZ_OFFSET or offset > _MAX_PG_TZ_OFFSET:
+        raise ValueError(
+            "now must be a timezone-aware exact datetime with UTC offset "
+            "within [-15:59, +15:59]"
+        )
+    try:
+        utc_naive = now.replace(tzinfo=None) - offset
+    except OverflowError as exc:
+        raise ValueError(
+            "now must be a timezone-aware exact datetime representable in UTC"
+        ) from exc
+    return utc_naive.replace(tzinfo=timezone.utc)
+
+
+@contextmanager
+def _read_snapshot(conn):
+    """Run paging read queries inside ONE atomic snapshot without leaking
+    an uncommitted transaction (#3291).
+
+    - ``closed is True`` or live psycopg status outside ``IDLE``/``INTRANS``
+      (``INERROR``, ``ACTIVE``, ``UNKNOWN``): fails closed with ``RuntimeError``.
+    - ``autocommit=False`` + ``IDLE``: enters a ``REPEATABLE READ, READ ONLY``
+      transaction via ``conn.transaction()``, returning ``conn`` cleanly to
+      ``IDLE`` on success, empty result, or exception.
+    - ``INTRANS`` (caller-owned transaction) or ``autocommit=True``: runs
+      directly on ``conn`` without nesting ``BEGIN`` or ``SET TRANSACTION``.
+    - Offline test doubles (including ``MagicMock``) whose
+      ``conn.info.transaction_status`` is not a real
+      ``psycopg.pq.TransactionStatus``: runs directly on ``conn``.
+    """
+    if (getattr(conn, "closed", False) is True
+            or getattr(conn, "broken", False) is True):
+        raise RuntimeError("paging read refused: connection is closed")
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None)
+    if _PgTransactionStatus is None or type(tx_status) is not _PgTransactionStatus:
+        yield
+        return
+    if tx_status is _TX_IDLE:
+        if getattr(conn, "autocommit", False) is True:
+            yield
+            return
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
+                )
+            yield
+        return
+    if tx_status is _TX_INTRANS:
+        yield
+        return
+    raise RuntimeError(
+        "paging read refused: connection transaction_status is "
+        f"{_tx_status_label(tx_status)} (expected IDLE or INTRANS)"
+    )
 
 
 def _ack_minutes(cur) -> int:
@@ -206,7 +325,7 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
     """One pass of the page lane. Returns counts:
     `{"stale_pages": s, "pages_sent": n, "quarantine_pages": q,
     "high_need_pages": h}` plus a `reason`/`unconfigured` key where an
-    arm did not run.
+    arm did not run, and observer_silent_pages when a silent observer is paged.
 
     `window_at` is the campus-window seam (`window.assemble_window`) —
     the organ's own seam guard means this is never called without one.
@@ -215,15 +334,25 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
     DATABASE's clock against its own stamps, one clock for the durable
     machinery (`escalation.sweep_stale`'s law).
     """
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     out: dict = {"stale_pages": 0, "pages_sent": 0, "quarantine_pages": 0,
                  "high_need_pages": 0}
-    with conn.cursor() as cur:
-        # THE ONE GUARD, before any tenant-scoped read (the tenancy
-        # tooth's lesson, verbatim from the escalation sweep): on the
-        # bypassing role a mis-set tenant reads ANOTHER CAMPUS, and this
-        # sweep would then page a stranger's on-call about it.
-        assert_session_tenant(cur, tenant_id)
-        ack_minutes = _ack_minutes(cur)
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            # THE ONE GUARD, before any tenant-scoped read (the tenancy
+            # tooth's lesson, verbatim from the escalation sweep): on the
+            # bypassing role a mis-set tenant reads ANOTHER CAMPUS, and this
+            # sweep would then page a stranger's on-call about it.
+            assert_session_tenant(cur, tenant_id)
+            # #3470: validate `window_at` callability and normalize `now`
+            # strictly after tenancy and BEFORE Arms 1-3 execute/commit.
+            if not callable(window_at):
+                raise ValueError(
+                    "window_at must be callable, got "
+                    f"{type(window_at).__name__}")
+            normalized_now = (
+                None if now is None else _normalize_sweep_now(now))
+            ack_minutes = _ack_minutes(cur)
 
     # (round two of #528, item E2) EACH ARM IN ITS OWN GUARD: an error in one
     # arm never stops another kind of page on this beat. Each arm's pages are
@@ -236,6 +365,8 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
         try:
             arm()
         except Exception as exc:  # noqa: BLE001 — one arm, never the lane
+            if _is_fatal_world_error(conn, exc):
+                raise
             failed.append(f"{name}: {type(exc).__name__}: {exc}")
 
     def _finish():
@@ -245,15 +376,16 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
 
     def _stale_arm():
         # ── the STALE arm, window-blind: overdue pages seal exactly once ──
-        with conn.cursor() as cur:
-            cur.execute(
-                "SELECT page_id, subject_kind, subject_id, card_id, "
-                "       ack_deadline "
-                "FROM spine.pages WHERE tenant_id = %s "
-                "  AND acked_at IS NULL AND stale_sealed_at IS NULL "
-                "  AND ack_deadline < now()",
-                (tenant_id,))
-            overdue = cur.fetchall()
+        with _read_snapshot(conn):
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT page_id, subject_kind, subject_id, card_id, "
+                    "       ack_deadline "
+                    "FROM spine.pages WHERE tenant_id = %s "
+                    "  AND acked_at IS NULL AND stale_sealed_at IS NULL "
+                    "  AND ack_deadline < now()",
+                    (tenant_id,))
+                overdue = cur.fetchall()
         for page_id, subject_kind, subject_id, card_id, deadline in overdue:
             with conn.transaction():
                 with conn.cursor() as cur:
@@ -296,11 +428,12 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
 
     # ── the on-call contact (unconfigured-honest; every sending arm
     # needs a recipient, the any-hour arm included) ────────────────────
-    with conn.cursor() as cur:
-        cur.execute(
-            "SELECT contact_ref, channel FROM spine.oncall_contacts "
-            "WHERE tenant_id = %s", (tenant_id,))
-        contact = cur.fetchone()
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT contact_ref, channel FROM spine.oncall_contacts "
+                "WHERE tenant_id = %s", (tenant_id,))
+            contact = cur.fetchone()
     if contact is None:
         out["unconfigured"] = "oncall_contact"
         return _finish()
@@ -320,19 +453,20 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
         # gravest class pages in daylight too, the word "immediately"
         # honored literally, and this arm therefore runs ABOVE the window
         # gate (the on-call contact is the only precondition).
-        with conn.cursor() as cur:
-            cur.execute(
-                "SELECT r.task_id, n.card_id, r.notice_id "
-                "FROM spine.restore_reach_tasks r "
-                "JOIN spine.notices n ON n.tenant_id = r.tenant_id "
-                "  AND n.notice_id = r.notice_id "
-                "LEFT JOIN spine.pages p ON p.tenant_id = r.tenant_id "
-                "  AND p.subject_kind = 'restore_reach_high_need' "
-                "  AND p.subject_id = r.task_id "
-                "WHERE r.tenant_id = %s AND r.high_need "
-                "  AND r.resolved_at IS NULL AND p.page_id IS NULL",
-                (tenant_id,))
-            unreached = cur.fetchall()
+        with _read_snapshot(conn):
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT r.task_id, n.card_id, r.notice_id "
+                    "FROM spine.restore_reach_tasks r "
+                    "JOIN spine.notices n ON n.tenant_id = r.tenant_id "
+                    "  AND n.notice_id = r.notice_id "
+                    "LEFT JOIN spine.pages p ON p.tenant_id = r.tenant_id "
+                    "  AND p.subject_kind = 'restore_reach_high_need' "
+                    "  AND p.subject_id = r.task_id "
+                    "WHERE r.tenant_id = %s AND r.high_need "
+                    "  AND r.resolved_at IS NULL AND p.page_id IS NULL",
+                    (tenant_id,))
+                unreached = cur.fetchall()
         for task_id, card_id, notice_id in unreached:
             out["high_need_pages"] += _page(
                 conn, tenant_id=tenant_id,
@@ -385,22 +519,23 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
         for kind, where in (
                 (RECORD_KIND, due_now + "AND " + open_flood),
                 (FLOOD_KIND, "r.flood_opens AND r.flood_closed_at IS NULL ")):
-            with conn.cursor() as cur:
-                cur.execute(
-                    "SELECT r.request_id, r.seal_salt "
-                    "FROM spine.record_requests r WHERE r.tenant_id = %s AND "
-                    + where + "AND r.seal_salt IS NOT NULL "
-                    "ORDER BY r.escalated_at, r.created_at, r.request_id",
-                    (tenant_id,))
-                due = [(str(rid),
-                        page_subject(bytes(salt), tenant_id, kind, rid))
-                       for rid, salt in cur.fetchall()]
-                cur.execute(
-                    "SELECT subject_id::text FROM spine.pages "
-                    "WHERE tenant_id = %s AND subject_kind = %s "
-                    "AND subject_id = ANY(%s::uuid[])",
-                    (tenant_id, kind, [s for _r, s in due]))
-                paged = {s for (s,) in cur.fetchall()}
+            with _read_snapshot(conn):
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "SELECT r.request_id, r.seal_salt "
+                        "FROM spine.record_requests r WHERE r.tenant_id = %s AND "
+                        + where + "AND r.seal_salt IS NOT NULL "
+                        "ORDER BY r.escalated_at, r.created_at, r.request_id",
+                        (tenant_id,))
+                    due = [(str(rid),
+                            page_subject(bytes(salt), tenant_id, kind, rid))
+                           for rid, salt in cur.fetchall()]
+                    cur.execute(
+                        "SELECT subject_id::text FROM spine.pages "
+                        "WHERE tenant_id = %s AND subject_kind = %s "
+                        "AND subject_id = ANY(%s::uuid[])",
+                        (tenant_id, kind, [s for _r, s in due]))
+                    paged = {s for (s,) in cur.fetchall()}
             for request_id, subject in due:
                 if subject in paged:
                     continue
@@ -412,38 +547,79 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
                     request_id=request_id, interim_too=no_shield_seat)
 
     def _no_seat_arm():
-        no_seat[0] = not anyone_can_read(conn, tenant_id)
+        with _read_snapshot(conn):
+            no_seat[0] = not anyone_can_read(conn, tenant_id)
         if no_seat[0]:
             _record_arms(no_shield_seat=True)
     _guarded('record requests, no shield seat', _no_seat_arm)
 
+    # The observer's deadline applies at any hour. Serialize with its
+    # mark (FOR NO KEY UPDATE, so open requests holding a FK key-share lock on
+    # spine.tenants do not block the page lane) so a concurrent look or clean
+    # exit cannot stale an old snapshot. Once a page exists for the run and a
+    # later look pushed the deadline past that first page (sent_at <
+    # observer_look_again_by), a later silence pages under
+    # uuid5(run_id, lapsed_deadline).
+    def _observer_silent_arm():
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT observer_run_id, observer_looked_at, observer_look_again_by "
+                    "FROM spine.tenants "
+                    "WHERE tenant_id = %s AND synthetic AND observer_run_id IS NOT NULL "
+                    "AND observer_look_again_by < now() FOR NO KEY UPDATE", (tenant_id,))
+                silent = cur.fetchone()
+                subject_id = None
+                if silent is not None:
+                    run_id, _looked_at, look_again_by = silent
+                    subject_id = str(run_id)
+                    cur.execute(
+                        "SELECT sent_at FROM spine.pages "
+                        "WHERE tenant_id = %s AND subject_kind = 'observer_silent' "
+                        "  AND subject_id = %s",
+                        (tenant_id, subject_id))
+                    first = cur.fetchone()
+                    if first is not None and look_again_by is not None and first[0] < look_again_by:
+                        deadline = look_again_by.astimezone(timezone.utc).isoformat()
+                        subject_id = str(uuid5(UUID(str(run_id)), deadline))
+            if silent is not None:
+                _run_id, _looked_at, look_again_by = silent
+                n = _page(conn, tenant_id=tenant_id, subject_kind="observer_silent",
+                          subject_id=subject_id, card_id=None, contact_ref=contact_ref,
+                          channel=channel, ack_minutes=ack_minutes,
+                          extra={"look_again_by": look_again_by.isoformat()})
+                if n:
+                    out["observer_silent_pages"] = n
+    _guarded('observer silent', _observer_silent_arm)
+
     # ── the WINDOW gate: arms 1–2 run after hours only (arm 3 above is
     # ANY-HOUR by his ruling) ─────────────────────────────────────────
-    moment = now if now is not None else datetime.now(timezone.utc)
+    moment = (normalized_now if normalized_now is not None
+              else datetime.now(timezone.utc))
     regime = window_at(moment)
-    if not isinstance(regime, str) or not (
-            str.__eq__(regime, "business_hours")
-            or str.__eq__(regime, "after_hours")):
+    if type(regime) is not str or regime not in (
+            "business_hours", "after_hours"):
         raise ValueError(
             "window_at must return 'business_hours' or 'after_hours', "
-            f"got {regime!r}")
-    if str.__eq__(regime, "business_hours"):
+            f"got {type(regime).__name__}")
+    if regime == "business_hours":
         out["reason"] = "window_open"
         return _finish()
 
     def _task_arm():
         # ── arm 1: open escalation tasks not yet paged ────────────────────
-        with conn.cursor() as cur:
-            cur.execute(
-                "SELECT t.task_id, t.card_id, t.kind "
-                "FROM spine.escalation_tasks t "
-                "LEFT JOIN spine.pages p ON p.tenant_id = t.tenant_id "
-                "  AND p.subject_kind = 'escalation_task' "
-                "  AND p.subject_id = t.task_id "
-                "WHERE t.tenant_id = %s AND t.resolved_at IS NULL "
-                "  AND p.page_id IS NULL",
-                (tenant_id,))
-            breaches = cur.fetchall()
+        with _read_snapshot(conn):
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT t.task_id, t.card_id, t.kind "
+                    "FROM spine.escalation_tasks t "
+                    "LEFT JOIN spine.pages p ON p.tenant_id = t.tenant_id "
+                    "  AND p.subject_kind = 'escalation_task' "
+                    "  AND p.subject_id = t.task_id "
+                    "WHERE t.tenant_id = %s AND t.resolved_at IS NULL "
+                    "  AND p.page_id IS NULL",
+                    (tenant_id,))
+                breaches = cur.fetchall()
         for task_id, card_id, kind in breaches:
             out["pages_sent"] += _page(
                 conn, tenant_id=tenant_id, subject_kind="escalation_task",
@@ -463,18 +639,19 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
         # it stands. No word of the page changes. (Round two: this read only
         # proposes; `_page` writes her page only while she is still unanswered,
         # read again under her appeal's row lock in the page's own transaction.)
-        with conn.cursor() as cur:
-            cur.execute(
-                "SELECT k.appeal_id, a.card_id FROM spine.appeal_clocks k "
-                "JOIN spine.appeals a ON a.tenant_id = k.tenant_id "
-                "  AND a.appeal_id = k.appeal_id "
-                "LEFT JOIN spine.pages p ON p.tenant_id = k.tenant_id "
-                "  AND p.subject_kind = %s AND p.subject_id = k.appeal_id "
-                "WHERE k.tenant_id = %s AND k.escalated_at IS NOT NULL "
-                "  AND " + appeal_unanswered_sql("a") + " AND p.page_id IS NULL "
-                "ORDER BY k.escalated_at, k.appeal_id",
-                (APPEAL_KIND, tenant_id))
-            unanswered = cur.fetchall()
+        with _read_snapshot(conn):
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT k.appeal_id, a.card_id FROM spine.appeal_clocks k "
+                    "JOIN spine.appeals a ON a.tenant_id = k.tenant_id "
+                    "  AND a.appeal_id = k.appeal_id "
+                    "LEFT JOIN spine.pages p ON p.tenant_id = k.tenant_id "
+                    "  AND p.subject_kind = %s AND p.subject_id = k.appeal_id "
+                    "WHERE k.tenant_id = %s AND k.escalated_at IS NOT NULL "
+                    "  AND " + appeal_unanswered_sql("a") + " AND p.page_id IS NULL "
+                    "ORDER BY k.escalated_at, k.appeal_id",
+                    (APPEAL_KIND, tenant_id))
+                unanswered = cur.fetchall()
         for appeal_id, card_id in unanswered:
             out["pages_sent"] += _page(
                 conn, tenant_id=tenant_id, subject_kind=APPEAL_KIND,
@@ -493,13 +670,14 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
         # ── arm 2: fold-quarantined rows not yet paged (the F5 owed seam;
         # `paged_at` is 0002's reserved column and doubles as this arm's
         # idempotence in the row itself, alongside the ledger's unique) ────
-        with conn.cursor() as cur:
-            cur.execute(
-                "SELECT quarantine_id, reason FROM spine.staging_quarantine "
-                "WHERE tenant_id = %s AND paged_at IS NULL "
-                "  AND reconciled_at IS NULL",
-                (tenant_id,))
-            stranded = cur.fetchall()
+        with _read_snapshot(conn):
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT quarantine_id, reason FROM spine.staging_quarantine "
+                    "WHERE tenant_id = %s AND paged_at IS NULL "
+                    "  AND reconciled_at IS NULL",
+                    (tenant_id,))
+                stranded = cur.fetchall()
         for quarantine_id, reason in stranded:
             n = _page(
                 conn, tenant_id=tenant_id, subject_kind="fold_quarantine",
@@ -592,10 +770,40 @@ def _appeal_page_recipient(cur, *, tenant_id: str, appeal_id: str,
     return row[0] if row[0] is not None else fallback
 
 
+def page_stopped_beat(conn, *, tenant_id: str, episode_id: str,
+                      reason: str, opened_at: str) -> dict:
+    """Raise one card-free page for this fictional stop through the normal lane."""
+    with _read_snapshot(conn):
+        tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            episode_id = require_canonical_uuid(episode_id, field="episode_id")
+            reason = require_visible_single_line(reason, field="reason")
+            opened_at = require_visible_single_line(opened_at, field="opened_at")
+            cur.execute("SELECT synthetic FROM spine.tenants WHERE tenant_id = %s",
+                        (tenant_id,))
+            tenant = cur.fetchone()
+            if tenant is None or tenant[0] is not True:
+                return {"enclosure": "not_fictional"}
+            ack_minutes = _ack_minutes(cur)
+            cur.execute(
+                "SELECT contact_ref, channel FROM spine.oncall_contacts "
+                "WHERE tenant_id = %s", (tenant_id,))
+            contact = cur.fetchone()
+    if contact is None:
+        return {"unconfigured": "oncall_contact"}
+    contact_ref, channel = contact
+    return {"stopped_beat_pages": _page(
+        conn, tenant_id=tenant_id, subject_kind="stopped_beat", subject_id=episode_id,
+        card_id=None, contact_ref=contact_ref, channel=channel, ack_minutes=ack_minutes,
+        extra={"reason": reason, "episode_opened_at": opened_at},
+        actor_ref="beat_watch.observer")}
+
+
 def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
           contact_ref, channel, ack_minutes, extra,
           mark_quarantine=False, request_id=None,
-          interim_too=False) -> int:
+          interim_too=False, actor_ref="paging.sweep") -> int:
     """One page: the row, the seal, and (for a quarantine subject) the
     reserved `paged_at` mark — one transaction, mirroring
     `escalation._open`'s three-writes shape. Returns 1 if a page was
@@ -675,7 +883,7 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
                 "contact": contact_ref,
                 "channel": channel,
                 "ack_deadline": deadline.isoformat(),
-                "_actor": {"type": "system_job", "ref": "paging.sweep"}}
+                "_actor": {"type": "system_job", "ref": actor_ref}}
             if card_id is None:
                 # card_scope's card-free arm (0120): system-scoped.
                 payload["scope"] = "system"
@@ -711,6 +919,7 @@ def page_addressed_to(conn, *, tenant_id: str, page_id: str,
     do not admit a seat that is contested on that appeal (or a shield
     seat), so a contested primary on a primary-only roster cannot
     acknowledge and silence the page."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     from packages.spine.appeal import (
         _NON_CONTESTED_ACTS, _contested_sql, _opened_seq_sql)
     from packages.spine.roles import SHIELD_SEATS
@@ -726,35 +935,47 @@ def page_addressed_to(conn, *, tenant_id: str, page_id: str,
                          _opened_seq_sql("ap.appeal_id::text"))
         + ") k WHERE k.handle = %(seat)s))))")
 
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute(
-            "SELECT EXISTS (SELECT 1 FROM spine.pages p "
-            "  WHERE p.tenant_id = %(t)s AND p.page_id = %(page_id)s "
-            "    AND p.contact_ref = %(seat)s) "
-            "OR EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
-            "  JOIN spine.pages p ON p.tenant_id = a.tenant_id "
-            "    AND p.page_id = a.page_id "
-            "  JOIN spine.oncall_roster r ON r.tenant_id = a.tenant_id "
-            "    AND r.revision = a.roster_revision AND r.slot = a.slot "
-            "  WHERE a.tenant_id = %(t)s AND p.tenant_id = %(t)s "
-            "    AND r.tenant_id = %(t)s "
-            "    AND a.page_id = %(page_id)s AND r.seat_ref = %(seat)s "
-            "    AND " + not_blocked_appeal_seat + ") "
-            "OR EXISTS (SELECT 1 FROM spine.page_deliveries d "
-            "  JOIN spine.pages p ON p.tenant_id = d.tenant_id "
-            "    AND p.page_id = d.page_id "
-            "  JOIN spine.oncall_roster r ON r.tenant_id = d.tenant_id "
-            "    AND r.revision = d.roster_revision "
-            "    AND r.slot = d.backup_slot "
-            "  WHERE d.tenant_id = %(t)s AND p.tenant_id = %(t)s "
-            "    AND r.tenant_id = %(t)s "
-            "    AND d.page_id = %(page_id)s AND r.seat_ref = %(seat)s "
-            "    AND " + not_blocked_appeal_seat + ")",
-            {"t": tenant_id, "page_id": page_id, "seat": seat,
-             "appeal_kind": APPEAL_KIND,
-             "non_contested": _NON_CONTESTED_ACTS})
-        return cur.fetchone()[0] is True
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            page_id = require_canonical_uuid(page_id, field="page_id")
+            if not is_canonical_operator_handle(seat):
+                raise ValueError(
+                    "page seat must be a canonical non-empty exact str "
+                    "handle with no leading, trailing, whitespace, "
+                    "invisible, or control characters")
+            cur.execute(
+                "SELECT EXISTS (SELECT 1 FROM spine.operators o "
+                "  WHERE o.tenant_id = %(t)s AND o.handle = %(seat)s "
+                "    AND o.active) "
+                "AND ("
+                "  EXISTS (SELECT 1 FROM spine.pages p "
+                "    WHERE p.tenant_id = %(t)s AND p.page_id = %(page_id)s "
+                "      AND p.contact_ref = %(seat)s) "
+                "  OR EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
+                "    JOIN spine.pages p ON p.tenant_id = a.tenant_id "
+                "      AND p.page_id = a.page_id "
+                "    JOIN spine.oncall_roster r ON r.tenant_id = a.tenant_id "
+                "      AND r.revision = a.roster_revision AND r.slot = a.slot "
+                "    WHERE a.tenant_id = %(t)s AND p.tenant_id = %(t)s "
+                "      AND r.tenant_id = %(t)s "
+                "      AND a.page_id = %(page_id)s AND r.seat_ref = %(seat)s "
+                "      AND " + not_blocked_appeal_seat + ") "
+                "  OR EXISTS (SELECT 1 FROM spine.page_deliveries d "
+                "    JOIN spine.pages p ON p.tenant_id = d.tenant_id "
+                "      AND p.page_id = d.page_id "
+                "    JOIN spine.oncall_roster r ON r.tenant_id = d.tenant_id "
+                "      AND r.revision = d.roster_revision "
+                "      AND r.slot = d.backup_slot "
+                "    WHERE d.tenant_id = %(t)s AND p.tenant_id = %(t)s "
+                "      AND r.tenant_id = %(t)s "
+                "      AND d.page_id = %(page_id)s AND r.seat_ref = %(seat)s "
+                "      AND " + not_blocked_appeal_seat + ")"
+                ")",
+                {"t": tenant_id, "page_id": page_id, "seat": seat,
+                 "appeal_kind": APPEAL_KIND,
+                 "non_contested": _NON_CONTESTED_ACTS})
+            return cur.fetchone()[0] is True
 
 
 def acknowledge_page(conn, *, tenant_id: str, page_id: str,
@@ -765,16 +986,18 @@ def acknowledge_page(conn, *, tenant_id: str, page_id: str,
     acknowledgment is the anonymous gravity the console refuses, and a
     page that is already answered (or never existed) refuses loudly
     rather than double-sealing."""
-    require_visible_single_line(
-        actor_ref,
-        empty_message=(
-            "acknowledging a page needs a named human — an unnamed "
-            "acknowledgment is the anonymous gravity the console refuses"),
-        field="actor_ref",
-    )
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            require_visible_single_line(
+                actor_ref,
+                empty_message=(
+                    "acknowledging a page needs a named human — an unnamed "
+                    "acknowledgment is the anonymous gravity the console refuses"),
+                field="actor_ref",
+            )
+            page_id = require_canonical_uuid(page_id, field="page_id")
             cur.execute(
                 "UPDATE spine.pages SET acked_at = now(), acked_by = %s "
                 "WHERE tenant_id = %s AND page_id = %s "
