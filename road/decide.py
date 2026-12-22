@@ -180,8 +180,10 @@ SAY = {
             "with this run.",
     "author": "Refused: pull request #{n}'s author is not a GitHub login the road can read. Report it on #435 with this "
               "run.",
-    "programs": "Refused: the road's programs were read at {p}, not at main's tip {b}. The workflow is not "
-                "what the road expects: report it on #435 with this run; do not enqueue again.",
+    "programs": "Refused: the road's programs were read at {p}, not at main's tip {b}. If main moved between "
+                "checkout and fetch, GitHub may rebuild the group on the new tip; if the entry does not reappear in "
+                "the queue, enqueue it again. If main did not move, the workflow is not what the road expects: "
+                "report it on #435 with this run; do not enqueue again.",
     "base": "Refused: the merge group's base {b} does not descend linearly from main's tip {m} within "
             f"{MAX_SPECULATIVE_DEPTH} speculative commits. If main moved after the group was built, GitHub is "
             "expected to build the group again on the new tip; if the entry does not reappear in the queue, "

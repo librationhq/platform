@@ -5228,8 +5228,10 @@ SAID = {  # the routine lines of #435, written here and never read from road/dec
     "author": "Refused: pull request #{n}'s author is not a GitHub login the road can read. Report it on #435 with this run.",
     "unread": "GitHub's record of pull request #{n} could not be read: nothing about the change was judged, and "
               "enqueuing it again is fine.",
-    "programs": "Refused: the road's programs were read at {p}, not at main's tip {b}. The workflow is not "
-                "what the road expects: report it on #435 with this run; do not enqueue again.",
+    "programs": "Refused: the road's programs were read at {p}, not at main's tip {b}. If main moved between "
+                "checkout and fetch, GitHub may rebuild the group on the new tip; if the entry does not reappear in "
+                "the queue, enqueue it again. If main did not move, the workflow is not what the road expects: "
+                "report it on #435 with this run; do not enqueue again.",
     "parent": "Refused: the candidate's parent {p} is not the merge group's base {b}; a group holds one pull request, "
               "squashed onto its base. " + QUEUE,
     "head": "Refused: GitHub's record of pull request #{n} names no head commit the road can read. Report it on #435 "
