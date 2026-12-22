@@ -302,7 +302,8 @@ from packages.spine.pii import non_fictional_pii
 from packages.spine.protect import discharge_audience
 from packages.spine.proof.export import export_card
 from packages.spine.reasons import (SINGLE_LINE_CONTROL_RE,
-                                    has_visible_character)
+                                    has_visible_character,
+                                    require_canonical_uuid)
 from packages.spine.tenancy import TenancyContextError, assert_session_tenant
 from packages.spine.understand.health_store import (
     HEALTH_PROVIDER, DbProviderHealth, health_provider)
@@ -4098,7 +4099,8 @@ def console_answer_appeal(
     report reopened for correction or returned to triage as a verdict
     error; nothing is written.)
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = require_canonical_uuid(
+        os.environ["SPINE_TENANT_ID"], field="tenant_id")
     if not has_visible_character(body.reason):
         raise HTTPException(status_code=422,
                             detail="an answer carries its reason")
@@ -4152,7 +4154,8 @@ def console_take_over_appeal(
     appeal answered already → 409 with the store's sentence; the seat that
     holds it already → 409, and a seat she contests → 403, each with the
     refusal's code, sentence, `held_by` and `may_take_over`."""
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = require_canonical_uuid(
+        os.environ["SPINE_TENANT_ID"], field="tenant_id")
     if not has_visible_character(body.reason):
         raise HTTPException(
             status_code=422,

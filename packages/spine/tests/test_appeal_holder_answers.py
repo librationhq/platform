@@ -1551,11 +1551,12 @@ class Races(_Campus):
         self.assertEqual(self._deadlocks(), deadlocks)
 
     def _during_her_contest(self, mine, *, holds_card):
-        """FIXTURE: her contest's transaction begins and is held at its
-        routing read (the gate on `appeal._route`); meanwhile the test's own
+        """FIXTURE: her contest's transaction completes its post-lock routing
+        read (`appeal._route` samples `opened_at = clock_timestamp()`), then
+        pauses before staging `appeal.opened`; meanwhile the test's own
         transaction stages an act of ops-lead's on her card, so the act is
-        dated AFTER her contest began but staged BEFORE her contest's own
-        row; then her contest routes (the act is not yet visible) and
+        dated AFTER her contest's `opened_at` (`clock_timestamp()`) yet staged
+        BEFORE her contest's `appeal.opened` row; then her contest resumes and
         commits. The act stays open; it holds her card's row from before it
         stages to its commit when `holds_card`, as the statespec engine's
         writers do. Returns (the act's open connection, her appeal)."""
@@ -1563,9 +1564,10 @@ class Races(_Campus):
         real, paused, go = appeal._route, threading.Event(), threading.Event()
 
         def route(*args, **kwargs):
+            res = real(*args, **kwargs)
             paused.set()
             go.wait(BOUND)
-            return real(*args, **kwargs)
+            return res
         with mock.patch.object(appeal, "_route", route):
             t, box = _run(lambda: self._contest(mine))
             self.assertTrue(paused.wait(BOUND), "fixture: never routed")
@@ -1801,11 +1803,10 @@ class Orders(_Campus):
         campus, seat, other = ((SOLO, LONE, None) if e == 1
                                else (DUO, DUO_A, DUO_B))
         os.environ["SPINE_TENANT_ID"] = campus
-        # Migration 0169 stamps `clock_timestamp()` at INSERT time, so an act
-        # is dated before `appeal.opened` (`now()` of her contest's tx) iff
-        # BOTH its transaction began AND its row was staged before her contest
-        # began (`a == "before" and b == "before"`).
-        before = (a == "before" and b == "before")
+        # Post-lock `opened_at = clock_timestamp()` in `open_appeal` plus
+        # migration 0169's `clock_timestamp()` at INSERT time makes staging
+        # order (`b == "before"`) decisive regardless of tx-start order `a`.
+        before = (b == "before")
         tag = f"o-{a[0]}{b[0]}{c[:3]}{d[0]}{e}-{uuid.uuid4().hex[:6]}"
         mine = self._report(tag)
         card = mine["card_id"]
@@ -1837,8 +1838,6 @@ class Orders(_Campus):
                     "_actor": {"type": "human", "ref": seat}})))
         if a == "before":
             act_begins()
-            if b == "before":
-                act_stages()
         her = _client()
         self.addCleanup(her.close)
         th, bh = _run(lambda: her.post("/api/reports", json={
@@ -1847,8 +1846,8 @@ class Orders(_Campus):
         _waiters(self.conn, 1)            # her contest has begun, waiting
         if a == "after":
             act_begins()
-            if b == "before":
-                act_stages()
+        if b == "before":
+            act_stages()
         if b == "before" and c == "before_routing":
             act.commit()
         gate.commit()                     # her contest routes and commits

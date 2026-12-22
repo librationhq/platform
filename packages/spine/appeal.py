@@ -413,7 +413,15 @@ class NotYours(LookupError):
     receipt's own door refuses a link that opens nothing."""
 
 
-def _stage(cur, tenant_id, card_id, literal, payload, actor) -> None:
+def _stage(cur, tenant_id, card_id, literal, payload, actor,
+           *, created_at=None) -> None:
+    if created_at is not None:
+        cur.execute(
+            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+            "payload, created_at) VALUES (%s, %s, %s, %s, %s)",
+            (tenant_id, card_id, literal,
+             json.dumps({**payload, "_actor": actor}), created_at))
+        return
     cur.execute(
         "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
         "payload) VALUES (%s, %s, %s, %s)",
@@ -841,12 +849,13 @@ def _capture_open_snapshot(cur, tenant_id, card_id, out: dict) -> None:
         "SELECT "
         "(SELECT COALESCE(array_agg(DISTINCT ra.handle ORDER BY ra.handle), "
         "  ARRAY[]::text[]) FROM ("
-        + _row_only_contested_sql("%(c)s", "now()", clock_expr=clock_ref)
+        + _row_only_contested_sql("%(c)s", clock_ref, clock_expr=clock_ref)
         + ") ra WHERE ra.handle IS NOT NULL), "
         "(SELECT COALESCE(array_agg(DISTINCT ca.sid ORDER BY ca.sid), "
         "  ARRAY[]::text[]) FROM ("
         + _clock_ahead_staging_ids_sql("%(c)s", clock_expr=clock_ref)
-        + ") ca WHERE ca.sid IS NOT NULL) "
+        + ") ca WHERE ca.sid IS NOT NULL), "
+        "_clk.ts "
         "FROM _clk",
         {"t": tenant_id, "c": card_id,
          "non_contested": list(_NON_CONTESTED_ACTS)},
@@ -854,6 +863,8 @@ def _capture_open_snapshot(cur, tenant_id, card_id, out: dict) -> None:
     row = cur.fetchone()
     if row is not None and len(row) >= 2:
         _store_open_snapshot(out, row[0], row[1])
+        if len(row) >= 3 and row[2] is not None:
+            out["opened_at"] = row[2]
 
 
 def _acted_after_appeal_sql(card: str, since: str, seq: str,
@@ -1579,7 +1590,7 @@ def _route(
             cur.execute(
                 "WITH _clk AS MATERIALIZED (SELECT clock_timestamp() AS ts), "
                 "contested AS ("
-                + _contested_sql("%(contested)s", "now()", _BEFORE_ANY_SEQ,
+                + _contested_sql("%(contested)s", clock_ref, _BEFORE_ANY_SEQ,
                                  clock_expr=clock_ref)
                 + ") "
                 "SELECT "
@@ -1598,14 +1609,15 @@ def _route(
                 "  ) c), "
                 "(SELECT COALESCE(array_agg(DISTINCT ra.handle ORDER BY ra.handle), "
                 "  ARRAY[]::text[]) FROM ("
-                + _row_only_contested_sql("%(contested)s", "now()",
+                + _row_only_contested_sql("%(contested)s", clock_ref,
                                           clock_expr=clock_ref)
                 + ") ra WHERE ra.handle IS NOT NULL), "
                 "(SELECT COALESCE(array_agg(DISTINCT ca.sid ORDER BY ca.sid), "
                 "  ARRAY[]::text[]) FROM ("
                 + _clock_ahead_staging_ids_sql("%(contested)s",
                                                clock_expr=clock_ref)
-                + ") ca WHERE ca.sid IS NOT NULL) "
+                + ") ca WHERE ca.sid IS NOT NULL), "
+                "_clk.ts "
                 "FROM _clk",
                 {"t": tenant_id, "contested": card_id,
                  "non_contested": list(_NON_CONTESTED_ACTS)},
@@ -1619,6 +1631,8 @@ def _route(
             ]
             if snap_row is not None and len(snap_row) >= 3:
                 _store_open_snapshot(_snapshot_out, snap_row[1], snap_row[2])
+                if len(snap_row) >= 4 and snap_row[3] is not None:
+                    _snapshot_out["opened_at"] = snap_row[3]
         else:
             cur.execute(
                 "WITH contested AS ("
@@ -1653,7 +1667,7 @@ def _route(
         cur.execute(
             "WITH _clk AS MATERIALIZED (SELECT clock_timestamp() AS ts), "
             "contested AS ("
-            + _contested_sql("%(contested)s", "now()", _BEFORE_ANY_SEQ,
+            + _contested_sql("%(contested)s", clock_ref, _BEFORE_ANY_SEQ,
                              clock_expr=clock_ref)
             + "), seat AS ("
             "  SELECT 0 AS step, 0 AS rank, a.assignee_ref AS ref "
@@ -1677,14 +1691,15 @@ def _route(
             "  ORDER BY seat.step, seat.rank, seat.ref LIMIT 1), "
             "(SELECT COALESCE(array_agg(DISTINCT ra.handle ORDER BY ra.handle), "
             "  ARRAY[]::text[]) FROM ("
-            + _row_only_contested_sql("%(contested)s", "now()",
+            + _row_only_contested_sql("%(contested)s", clock_ref,
                                       clock_expr=clock_ref)
             + ") ra WHERE ra.handle IS NOT NULL), "
             "(SELECT COALESCE(array_agg(DISTINCT ca.sid ORDER BY ca.sid), "
             "  ARRAY[]::text[]) FROM ("
             + _clock_ahead_staging_ids_sql("%(contested)s",
                                            clock_expr=clock_ref)
-            + ") ca WHERE ca.sid IS NOT NULL) "
+            + ") ca WHERE ca.sid IS NOT NULL), "
+            "_clk.ts "
             "FROM _clk",
             {"t": tenant_id, "card": card_id, "open": False,
              "contested": card_id,
@@ -1692,6 +1707,8 @@ def _route(
         row = cur.fetchone()
         if row is not None and len(row) >= 3:
             _store_open_snapshot(_snapshot_out, row[1], row[2])
+            if len(row) >= 4 and row[3] is not None:
+                _snapshot_out["opened_at"] = row[3]
         return row[0] if row else None
     cur.execute(
         "WITH contested AS ("
@@ -2297,15 +2314,35 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
         contested_clock_ahead_staging_ids = (
             open_snapshot.get("clock_ahead_sids") or []
         )
+        # Issue #814 ([P0-2]): date the appeal row, `appeal.opened`, and
+        # `appeal.routed` with the post-lock `clock_timestamp()` sampled inside
+        # `_route`'s `_clk` CTE (or `SELECT clock_timestamp()` for un-anchored
+        # appeals) so waiting on the campus appeal lock never backdates the
+        # appeal before acts already staged and committed before routing.
+        opened_at = open_snapshot.get("opened_at")
+        if opened_at is None:
+            cur.execute("SELECT clock_timestamp()")
+            ts_row = cur.fetchone()
+            if ts_row is not None and ts_row[0] is not None:
+                opened_at = ts_row[0]
         # (2026-11-30, issue 1063: its id is chosen before the insert only
         # where her emergency card, born first, names it)
-        cur.execute(
-            "INSERT INTO spine.appeals (appeal_id, tenant_id, card_id, "
-            "opened_by, concerns, state, routed_to) VALUES ("
-            "COALESCE(%s::uuid, gen_random_uuid()), %s, %s, %s, %s, %s, %s) "
-            "RETURNING appeal_id",
-            (appeal_id, tenant_id, card_id, by, json.dumps(concerns),
-             "routed" if held_by else "opened", held_by))
+        if opened_at is not None:
+            cur.execute(
+                "INSERT INTO spine.appeals (appeal_id, tenant_id, card_id, "
+                "opened_by, concerns, state, routed_to, created_at) VALUES ("
+                "COALESCE(%s::uuid, gen_random_uuid()), %s, %s, %s, %s, %s, "
+                "%s, %s) RETURNING appeal_id",
+                (appeal_id, tenant_id, card_id, by, json.dumps(concerns),
+                 "routed" if held_by else "opened", held_by, opened_at))
+        else:
+            cur.execute(
+                "INSERT INTO spine.appeals (appeal_id, tenant_id, card_id, "
+                "opened_by, concerns, state, routed_to) VALUES ("
+                "COALESCE(%s::uuid, gen_random_uuid()), %s, %s, %s, %s, %s, "
+                "%s) RETURNING appeal_id",
+                (appeal_id, tenant_id, card_id, by, json.dumps(concerns),
+                 "routed" if held_by else "opened", held_by))
         appeal_id = str(cur.fetchone()[0])
         # issue #634: her clock, from the moment the door received her
         start_appeal_clock(cur, tenant_id=tenant_id, appeal_id=appeal_id,
@@ -2331,11 +2368,13 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                 **({"contested_clock_ahead_staging_ids":
                     contested_clock_ahead_staging_ids}
                    if contested_clock_ahead_staging_ids else {})},
-               {"type": "human", "ref": by})
+               {"type": "human", "ref": by},
+               created_at=opened_at)
         if held_by:
             _stage(cur, tenant_id, card_id, "appeal.routed",
                    {"appeal_id": appeal_id, "to": held_by},
-                   {"type": "system_job", "ref": "appeal.route"})
+                   {"type": "system_job", "ref": "appeal.route"},
+                   created_at=opened_at)
     return {"appeal_id": appeal_id, "card_id": str(card_id),
             "report_id": str(report_id) if report_id else None,
             "held_by": held_by, "collapsed": False, "emergency": emergency}
@@ -2585,6 +2624,7 @@ def _settle(conn, tenant_id, appeal_id, *, by: str | None = None):
     """
     if by is not None and type(by) is not str:
         raise ValueError("seat handle must be an exact str")
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
@@ -2630,6 +2670,7 @@ def _assert_card_fence_kept(cur) -> None:
         "AND NOT t.tgisinternal "
         "AND t.tgenabled = 'A' "
         "AND t.tgqual IS NULL "
+        "AND t.tgattr = ''::int2vector "
         "AND (t.tgtype & 64) = 0 "
         "AND p.proname = t.tgname "
         "AND p.prosrc LIKE '%pg_advisory_xact_lock_shared%' "
@@ -2669,9 +2710,10 @@ def _hold_cards(cur, tenant_id, cards) -> None:
     acquiring the fence, `_assert_card_fence_kept` fails closed
     (`record_unkept`, no `Retry-After`) if any 0169 trigger is not
     `ENABLE ALWAYS`."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     if not cards:
         return
-    sorted_cards = sorted({str(c) for c in cards})
+    sorted_cards = sorted({require_canonical_uuid(c, field="card_id") for c in cards})
     cur.execute("SELECT current_setting('lock_timeout')")
     prior = cur.fetchone()[0]
     cur.execute("SELECT set_config('lock_timeout', %s, true)",
@@ -2691,7 +2733,8 @@ def _hold_cards(cur, tenant_id, cards) -> None:
         for cid in sorted_cards:
             cur.execute(
                 "SELECT pg_advisory_xact_lock(hashtextextended("
-                "'appeal.card_fence:' || %s || ':' || %s, 0))",
+                "'appeal.card_fence:' || (%s::uuid)::text || ':' || "
+                "(%s::uuid)::text, 0))",
                 (tenant_id, cid),
             )
     except psycopg.errors.LockNotAvailable:
@@ -3062,6 +3105,7 @@ def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
                                or not has_visible_character(policy)):
         raise ValueError(
             "record-expired cites a visible retention policy name")
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     appeal_id = _canonical_appeal_id(appeal_id)
     card_id, anchored = _settle(conn, tenant_id, appeal_id, by=by)
     canon_checked: list[str] = []
@@ -3237,6 +3281,7 @@ def take_over_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
         raise ValueError("a take-over is a named human's act")
     if type(reason) is not str or not has_visible_character(reason):
         raise ValueError("a take-over carries its reason")
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     appeal_id = _canonical_appeal_id(appeal_id)
     card_id, anchored = _settle(conn, tenant_id, appeal_id, by=by)
     holding_cards = False

@@ -118,6 +118,9 @@ ALTER TABLE spine.escalation_tasks
 CREATE FUNCTION spine.appeal_card_assignment_fence()
 RETURNS trigger LANGUAGE plpgsql
 SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    v_now timestamptz;
+    v_cap timestamptz;
 BEGIN
     IF NEW.card_id IS NOT NULL
        AND (TG_OP = 'INSERT'
@@ -132,13 +135,19 @@ BEGIN
                 0
             )
         );
-        IF NEW.assigned_at = now()
-           AND (NEW.acknowledged_at IS NULL OR NEW.acknowledged_at = now())
-           AND (NEW.escalated_at IS NULL OR NEW.escalated_at = now()) THEN
-            NEW.assigned_at := clock_timestamp();
+        v_now := clock_timestamp();
+        v_cap := v_now;
+        IF NEW.acknowledged_at IS NOT NULL AND NEW.acknowledged_at <> now() THEN
+            v_cap := LEAST(v_cap, NEW.acknowledged_at);
+        END IF;
+        IF NEW.escalated_at IS NOT NULL AND NEW.escalated_at <> now() THEN
+            v_cap := LEAST(v_cap, NEW.escalated_at);
+        END IF;
+        IF NEW.assigned_at = now() AND v_cap >= NEW.assigned_at THEN
+            NEW.assigned_at := v_cap;
         END IF;
         IF NEW.acknowledged_at = now() THEN
-            NEW.acknowledged_at := GREATEST(clock_timestamp(), COALESCE(NEW.assigned_at, clock_timestamp()));
+            NEW.acknowledged_at := GREATEST(v_now, COALESCE(NEW.assigned_at, v_now));
         END IF;
         IF NEW.escalated_at = now()
            AND NEW.assigned_at IS NOT NULL

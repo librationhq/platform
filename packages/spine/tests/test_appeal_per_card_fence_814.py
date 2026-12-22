@@ -76,6 +76,7 @@ import sys
 import tomllib
 import unittest
 from datetime import datetime, timezone
+from unittest import mock
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO))
@@ -251,13 +252,21 @@ class Migration0169PerCardFenceContractTest(unittest.TestCase):
         self.assertIn("NEW.resolved_at = now()", b2)
         self.assertIn("NEW.resolved_at := GREATEST(clock_timestamp(), NEW.opened_at);", b2)
 
-        # Trigger 3 specifics: gates on card_id & assignment/ack changes, protects monotonic checks
+        # Trigger 3 specifics: gates on card_id & assignment/ack changes,
+        # samples v_now once and caps assigned_at with v_cap (LEAST against
+        # explicit non-default acknowledged_at / escalated_at) so 0049 CHECKs
+        # hold even when acknowledged_at/escalated_at is set in the same stmt.
         b3 = " ".join(bodies[2].split())
         self.assertIn("NEW.card_id IS NOT NULL", b3)
         self.assertIn("NEW.assignee_ref IS DISTINCT FROM OLD.assignee_ref", b3)
-        self.assertIn("NEW.assigned_at = now()", b3)
-        self.assertIn("NEW.acknowledged_at = now()", b3)
-        self.assertIn("GREATEST(clock_timestamp(), COALESCE(NEW.assigned_at, clock_timestamp()))", b3)
+        self.assertIn("v_now timestamptz;", b3)
+        self.assertIn("v_cap timestamptz;", b3)
+        self.assertIn("v_now := clock_timestamp();", b3)
+        self.assertIn("v_cap := v_now;", b3)
+        self.assertIn("v_cap := LEAST(v_cap, NEW.acknowledged_at);", b3)
+        self.assertIn("v_cap := LEAST(v_cap, NEW.escalated_at);", b3)
+        self.assertIn("IF NEW.assigned_at = now() AND v_cap >= NEW.assigned_at THEN NEW.assigned_at := v_cap; END IF;", b3)
+        self.assertIn("NEW.acknowledged_at := GREATEST(v_now, COALESCE(NEW.assigned_at, v_now));", b3)
 
         # Full-file audits: every SQL statement (kind="trigger" for CREATE TRIGGER
         # statements matching live Layer 2 pg_get_triggerdef auditing; kind="sql"
@@ -399,6 +408,7 @@ class AppealSettleAndPerCardFenceUnitTest(unittest.TestCase):
             "n.nspname = 'spine' AND pn.nspname = 'spine'",
             "t.tgenabled = 'A'",
             "t.tgqual IS NULL",
+            "t.tgattr = ''::int2vector",
             "(t.tgtype & 64) = 0",
             "p.proname = t.tgname",
             "p.prosrc LIKE '%pg_advisory_xact_lock_shared%'",
@@ -411,6 +421,13 @@ class AppealSettleAndPerCardFenceUnitTest(unittest.TestCase):
             "(t.tgtype & 23) = 23",
         ):
             self.assertIn(needle, trig_sql, f"_assert_card_fence_kept missing: {needle}")
+        # Verify explicit UUID casts on advisory fence key operands ([P0-1])
+        for _, fq, _ in fence_calls:
+            self.assertIn(
+                "'appeal.card_fence:' || (%s::uuid)::text || ':' || (%s::uuid)::text",
+                fq,
+                f"advisory fence SQL missing explicit uuid casts: {fq}",
+            )
 
     def test_hold_cards_lock_timeout_on_advisory_fence_raises_card_busy(self):
         def handler(sql, _p):
@@ -442,6 +459,253 @@ class AppealSettleAndPerCardFenceUnitTest(unittest.TestCase):
                 self.assertEqual(ctx.exception.code, "record_unkept")
                 self.assertEqual(ctx.exception.message, appeal.RECORD_UNKEPT)
                 self.assertNotIn(ctx.exception.code, appeal.RETRY_CLEARS)
+
+    def test_canonical_uuid_enforced_for_tenant_and_cards_in_settle_hold_answer_take_over(self):
+        """[P0-1] Non-canonical (uppercase, braced, 32-hex) tenant_id and
+        card_id values are canonicalized to lowercase hyphenated UUIDs in
+        `_settle`, `_hold_cards`, `answer_appeal`, `take_over_appeal`, and
+        `console_api` so advisory-fence hashes can never diverge."""
+        variants = (
+            ("uppercase", TENANT.upper(), CARD_A.upper()),
+            ("braced", f"{{{TENANT}}}", f"{{{CARD_A}}}"),
+            ("hex32", TENANT.replace("-", ""), CARD_A.replace("-", "")),
+        )
+        for label, raw_t, raw_c in variants:
+            with self.subTest(variant=label):
+                # _settle canonicalizes tenant_id before SQL
+                conn = _FakeConn(
+                    lambda sql, _p: (TENANT,)
+                    if sql == "SELECT spine.current_tenant()"
+                    else (CARD_A, True, OPENED_AT, "routed", False, None, False)
+                )
+                self.assertEqual(appeal._settle(conn, raw_t, APPEAL_ID, by="ops-lead"), (CARD_A, True))
+                appeal_q = next(
+                    (q, p) for q, p in conn.calls
+                    if "FROM spine.appeals a LEFT JOIN spine.cards c" in q
+                )
+                self.assertEqual(appeal_q[1], (TENANT, APPEAL_ID))
+
+                # _hold_cards canonicalizes tenant_id and card_ids before SQL
+                conn_h = _FakeConn(
+                    lambda sql, _p: ("0",)
+                    if "current_setting('lock_timeout')" in sql
+                    else (3,)
+                    if "FROM pg_trigger" in sql
+                    else None
+                )
+                appeal._hold_cards(conn_h.cur, raw_t, [raw_c, CARD_A])
+                fence_calls = [
+                    (q, p) for q, p in conn_h.calls
+                    if "pg_advisory_xact_lock(" in q and "appeal.card_fence:" in q
+                ]
+                self.assertEqual(len(fence_calls), 1, fence_calls)
+                self.assertEqual(fence_calls[0][1], (TENANT, CARD_A))
+                self.assertIn(
+                    "'appeal.card_fence:' || (%s::uuid)::text || ':' || (%s::uuid)::text",
+                    fence_calls[0][0],
+                )
+                for q, p in conn_h.calls:
+                    if p is not None:
+                        PostgresQuery(Transformer()).convert(q, p)
+
+        # Invalid tenant_id / card_id fails closed BEFORE touching the DB
+        conn_bad = _FakeConn(lambda _s, _p: (_ for _ in ()).throw(AssertionError("DB must not be called")))
+        with self.assertRaises(ValueError):
+            appeal._settle(conn_bad, "not-a-uuid", APPEAL_ID, by="ops-lead")
+        with self.assertRaises(ValueError):
+            appeal._hold_cards(conn_bad.cur, "not-a-uuid", [CARD_A])
+        with self.assertRaises(ValueError):
+            appeal._hold_cards(conn_bad.cur, TENANT, ["not-a-uuid"])
+        with self.assertRaises(ValueError):
+            appeal.answer_appeal(
+                conn_bad, tenant_id="not-a-uuid", appeal_id=APPEAL_ID,
+                by="ops-lead", outcome="handling_stands",
+                reason="Fictional: checked.",
+            )
+        with self.assertRaises(ValueError):
+            appeal.take_over_appeal(
+                conn_bad, tenant_id="not-a-uuid", appeal_id=APPEAL_ID,
+                by="dean-rivera", reason="Fictional: taking over.",
+            )
+        self.assertEqual(conn_bad.calls, [])
+
+        # answer_appeal and take_over_appeal canonicalize tenant_id before _settle
+        seen_tenants: list[str] = []
+
+        def fake_settle(_conn, t_id, _a_id, *, by=None):
+            seen_tenants.append(t_id)
+            raise LookupError("stop after settle")
+
+        with mock.patch.object(appeal, "_settle", fake_settle):
+            with self.assertRaises(LookupError):
+                appeal.answer_appeal(
+                    conn_bad, tenant_id=TENANT.upper(), appeal_id=APPEAL_ID,
+                    by="ops-lead", outcome="handling_stands",
+                    reason="Fictional: checked.",
+                )
+            with self.assertRaises(LookupError):
+                appeal.take_over_appeal(
+                    conn_bad, tenant_id=f"{{{TENANT}}}", appeal_id=APPEAL_ID,
+                    by="dean-rivera", reason="Fictional: taking over.",
+                )
+        self.assertEqual(seen_tenants, [TENANT, TENANT])
+
+        # console_api.py canonicalizes SPINE_TENANT_ID in both appeal endpoints
+        console_src = (REPO / "packages" / "spine" / "api" / "console_api.py").read_text(encoding="utf-8")
+        tree = ast.parse(console_src, filename="packages/spine/api/console_api.py")
+        for fn_name in ("console_answer_appeal", "console_take_over_appeal"):
+            fn_node = next(
+                n for n in tree.body
+                if isinstance(n, ast.FunctionDef) and n.name == fn_name
+            )
+            fn_text = ast.unparse(fn_node)
+            self.assertIn(
+                "require_canonical_uuid(os.environ['SPINE_TENANT_ID'], field='tenant_id')",
+                fn_text,
+                f"{fn_name} must canonicalize SPINE_TENANT_ID",
+            )
+
+    def test_post_lock_clock_timestamp_in_route_snapshot_and_open_appeal(self):
+        """[P0-2] `_route` and `_capture_open_snapshot` pass `(SELECT ts FROM _clk)`
+        as `since` (never bare `now()`) and capture `_clk.ts` into
+        `open_snapshot['opened_at']`; `open_appeal` writes that exact post-lock
+        `opened_at` to `spine.appeals.created_at`, `appeal.opened`, and
+        `appeal.routed`."""
+        ts_open = datetime(2026, 12, 22, 14, 15, 0, 123456, tzinfo=timezone.utc)
+
+        # 1. Plain & elevated `_route(..., _snapshot_out=snap)`
+        for elevated in (False, True):
+            with self.subTest(path="route", elevated=elevated):
+                def handler(sql, _p, _elev=elevated):
+                    if "SELECT EXISTS (SELECT 1 FROM spine.reports r" in sql:
+                        return (_elev, None)
+                    if "WITH _clk AS MATERIALIZED" in sql:
+                        if _elev:
+                            return ([["op-1", "shield-one"]], ["ops-lead"], ["sid-1"], ts_open)
+                        return ("okafor-oncall", ["ops-lead"], ["sid-1"], ts_open)
+                    return ("__rows__", [])
+
+                conn = _FakeConn(handler)
+                snap: dict = {}
+                holder = appeal._route(
+                    conn.cur, TENANT, CARD_A, anchored=True,
+                    _shield_dir_locked=True, _snapshot_out=snap,
+                )
+                self.assertEqual(holder, "shield-one" if elevated else "okafor-oncall")
+                self.assertEqual(snap.get("opened_at"), ts_open)
+                self.assertEqual(snap.get("row_acts"), ["ops-lead"])
+                self.assertEqual(snap.get("clock_ahead_sids"), ["sid-1"])
+                clk_sql, clk_params = next(
+                    (q, p) for q, p in conn.calls if "WITH _clk AS MATERIALIZED" in q
+                )
+                PostgresQuery(Transformer()).convert(clk_sql, clk_params)
+                self.assertNotIn("now()", clk_sql, "route _clk query must use (SELECT ts FROM _clk), not now()")
+                after_clk = clk_sql.split("AS ts)", 1)[1]
+                self.assertNotIn("clock_timestamp()", after_clk)
+                self.assertIn("_clk.ts", after_clk)
+
+        # 2. Fallback `_capture_open_snapshot`
+        conn_cap = _FakeConn(
+            lambda sql, _p: (["ops-lead"], ["sid-2"], ts_open)
+            if "WITH _clk AS MATERIALIZED" in sql else None
+        )
+        snap_cap: dict = {}
+        appeal._capture_open_snapshot(conn_cap.cur, TENANT, CARD_A, snap_cap)
+        self.assertEqual(snap_cap.get("opened_at"), ts_open)
+        cap_sql, cap_params = conn_cap.calls[0]
+        PostgresQuery(Transformer()).convert(cap_sql, cap_params)
+        self.assertNotIn("now()", cap_sql)
+        self.assertIn("_clk.ts", cap_sql.split("AS ts)", 1)[1])
+
+        # 3. `open_appeal` anchored: propagates `opened_at` from `_route` to
+        #    `spine.appeals.created_at`, `appeal.opened`, and `appeal.routed`
+        ts_anchored = datetime(2026, 12, 22, 14, 16, 0, 654321, tzinfo=timezone.utc)
+        report_id = "20000000-0000-4000-8000-000000000099"
+
+        def fake_route_anchored(_cur, _t, _c, *, _snapshot_out=None, **_kw):
+            if _snapshot_out is not None:
+                _snapshot_out["captured"] = True
+                _snapshot_out["row_acts"] = []
+                _snapshot_out["clock_ahead_sids"] = []
+                _snapshot_out["opened_at"] = ts_anchored
+            return "okafor-oncall"
+
+        def open_handler_anchored(sql, _p):
+            if sql == "SELECT spine.current_tenant()":
+                return (TENANT,)
+            if sql == "SHOW transaction_isolation":
+                return ("read committed",)
+            if "INSERT INTO spine.appeals" in sql:
+                return (APPEAL_ID,)
+            return ("__rows__", [])
+
+        conn_open = _FakeConn(open_handler_anchored)
+        with (
+            mock.patch.object(appeal, "_proved", return_value=(CARD_A, "verified")),
+            mock.patch.object(appeal, "_same_words", return_value=None),
+            mock.patch.object(appeal, "_route", fake_route_anchored),
+            mock.patch.object(appeal, "start_appeal_clock", return_value=None),
+        ):
+            res = appeal.open_appeal(
+                conn_open,
+                tenant_id=TENANT,
+                by=None,
+                words="Fictional: the hallway lights are still out.",
+                report_id=report_id,
+            )
+        self.assertEqual(res["appeal_id"], APPEAL_ID)
+        appeals_ins = next((q, p) for q, p in conn_open.calls if "INSERT INTO spine.appeals" in q)
+        self.assertIn("created_at", appeals_ins[0])
+        self.assertEqual(appeals_ins[1][-1], ts_anchored)
+        staged = [(q, p) for q, p in conn_open.calls if "INSERT INTO spine.event_staging" in q]
+        self.assertEqual(len(staged), 2, staged)
+        for q, p in staged:
+            self.assertIn("created_at", q)
+            self.assertEqual(p[-1], ts_anchored)
+            PostgresQuery(Transformer()).convert(q, p)
+        PostgresQuery(Transformer()).convert(appeals_ins[0], appeals_ins[1])
+
+        # 4. `open_appeal` un-anchored: samples `SELECT clock_timestamp()` and
+        #    propagates it to `spine.appeals`, `appeal.opened`, `appeal.routed`
+        ts_unanchored = datetime(2026, 12, 22, 14, 17, 0, 111111, tzinfo=timezone.utc)
+
+        def open_handler_unanchored(sql, _p):
+            if sql == "SELECT spine.current_tenant()":
+                return (TENANT,)
+            if sql == "SHOW transaction_isolation":
+                return ("read committed",)
+            if "INSERT INTO spine.cards" in sql:
+                return (CARD_A,)
+            if sql == "SELECT clock_timestamp()":
+                return (ts_unanchored,)
+            if "INSERT INTO spine.appeals" in sql:
+                return (APPEAL_ID,)
+            return ("__rows__", [])
+
+        conn_un = _FakeConn(open_handler_unanchored)
+        with (
+            mock.patch.object(appeal, "_same_words", return_value=None),
+            mock.patch.object(appeal, "_route", return_value="okafor-oncall"),
+            mock.patch.object(appeal, "start_appeal_clock", return_value=None),
+        ):
+            res_un = appeal.open_appeal(
+                conn_un,
+                tenant_id=TENANT,
+                by="member-fictional-1",
+                words="Fictional: I should have been notified.",
+                where="North Hall (fictional)",
+                when="2026-12-22 10:00",
+            )
+        self.assertEqual(res_un["appeal_id"], APPEAL_ID)
+        appeals_ins_un = next((q, p) for q, p in conn_un.calls if "INSERT INTO spine.appeals" in q)
+        self.assertIn("created_at", appeals_ins_un[0])
+        self.assertEqual(appeals_ins_un[1][-1], ts_unanchored)
+        staged_un = [(q, p) for q, p in conn_un.calls if "INSERT INTO spine.event_staging" in q]
+        self.assertEqual(len(staged_un), 2, staged_un)
+        for q, p in staged_un:
+            self.assertIn("created_at", q)
+            self.assertEqual(p[-1], ts_unanchored)
+            PostgresQuery(Transformer()).convert(q, p)
 
 
 class EscalationResolveStaleTaskLockOrderTest(unittest.TestCase):

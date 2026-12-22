@@ -520,21 +520,30 @@ class RoundTwo(base._Campus):
         contests, and cannot take it over. The issue: a seat whose only acts
         on the card come after her appeal opened is not contested. She is
         left with nobody who can answer."""
+        from packages.spine import appeal
         os.environ["SPINE_TENANT_ID"] = base.SOLO
         self.addCleanup(os.environ.__setitem__, "SPINE_TENANT_ID", T1)
         mine = self._report("k10-two-at-once")
-        lock = self._connection(autocommit=False)
-        lock.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
-                     (f"{base.SOLO}:appeal",))
+        real = appeal._route
+        paused = base.threading.Event()
+        go = base.threading.Event()
+
+        def route(*args, **kwargs):
+            res = real(*args, **kwargs)
+            paused.set()
+            go.wait(BOUND)
+            return res
+
         her = base._client()
         self.addCleanup(her.close)
-        t, box = base._run(lambda: her.post("/api/reports", json={
-            "content_text": "Nobody told me about the outage.",
-            "appeal": {"receipt": mine["receipt"]}}))
-        base._waiters(self.conn, 1)     # her contest has begun, waiting
-        self._not_campus(base.LONE, mine["card_id"])
-        lock.commit()
-        r = base._result(self, t, box)
+        with mock.patch.object(appeal, "_route", route):
+            t, box = base._run(lambda: her.post("/api/reports", json={
+                "content_text": "Nobody told me about the outage.",
+                "appeal": {"receipt": mine["receipt"]}}))
+            self.assertTrue(paused.wait(BOUND), "fixture: never routed")
+            self._not_campus(base.LONE, mine["card_id"])
+            go.set()
+            r = base._result(self, t, box)
         self.assertEqual(r.status_code, 200, r.text)
         aid = r.json()["appeal_id"]
         [(after,)] = self._q(
@@ -707,7 +716,7 @@ class RoundThree(base._Campus):
         contest and answers it, and the chain seals the acknowledgment after
         her contest. FIXTURE for the machine's half: the page written by
         `paging._page`, the lane's one writer."""
-        from packages.spine import paging
+        from packages.spine import appeal, paging
         solo = self._solo()
         mine = self._report("k10c-acknowledged")
         card = mine["card_id"]
@@ -720,20 +729,28 @@ class RoundThree(base._Campus):
         [(page_id,)] = self._q("SELECT page_id::text FROM spine.pages WHERE "
                                "tenant_id = %s AND card_id = %s", solo, card,
                                tenant=solo)
-        lock = self._connection(autocommit=False)
-        lock.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
-                     (f"{solo}:appeal",))
+        real = appeal._route
+        paused = base.threading.Event()
+        go = base.threading.Event()
+
+        def route(*args, **kwargs):
+            res = real(*args, **kwargs)
+            paused.set()
+            go.wait(BOUND)
+            return res
+
         her = base._client()
         self.addCleanup(her.close)
-        t, box = base._run(lambda: her.post("/api/reports", json={
-            "content_text": "Nobody told me about the outage.",
-            "appeal": {"receipt": mine["receipt"]}}))
-        base._waiters(self.conn, 1)
-        r = self._as(base.LONE, "POST", f"/api/console/pages/{page_id}/"
-                     "acknowledge", {})
-        self.assertEqual(r.status_code, 200, r.text)
-        lock.commit()
-        aid = base._result(self, t, box).json()["appeal_id"]
+        with mock.patch.object(appeal, "_route", route):
+            t, box = base._run(lambda: her.post("/api/reports", json={
+                "content_text": "Nobody told me about the outage.",
+                "appeal": {"receipt": mine["receipt"]}}))
+            self.assertTrue(paused.wait(BOUND), "fixture: never routed")
+            r = self._as(base.LONE, "POST", f"/api/console/pages/{page_id}/"
+                         "acknowledge", {})
+            self.assertEqual(r.status_code, 200, r.text)
+            go.set()
+            aid = base._result(self, t, box).json()["appeal_id"]
         self.assertEqual(self._row(aid, solo)[:2], ("routed", base.LONE))
         self.assertEqual(self._answer(base.LONE, aid).status_code, 200)
         self.assertFalse(self._sealed_before(card, "page.acknowledged",
