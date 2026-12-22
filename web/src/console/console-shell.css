@@ -880,3 +880,9 @@ main.console {
   font-size: var(--fs-caption);
   color: var(--warn-text);
 }
+
+/* WCAG 2.2 SC 2.5.8 (Ruling 347): guarantee disclosure <summary> target size >= 24x24 CSS px. */
+.console summary {
+  min-height: 24px;
+  min-width: 24px;
+}

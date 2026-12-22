@@ -87,6 +87,24 @@ ACT_PANELS = frozenset({
     # renew, and stand-down each require a visible reason and the house's hold
     # ceremony on `HOLD_MS`
     "SeriousEvent.tsx",
+    # (2026-12-22, Wave J #3747 PR B1) notice action controls panel: withdraw
+    # approved notice collects a typed reason via `useDraft` and commits
+    # through the shared house hold ceremony on `HOLD_MS`
+    "CardNoticeActions.tsx",
+    # (2026-12-20, Wave K #3748 Group 1) card work actions panel: triage
+    # ratification, manual route override, not-campus close, and ride-back
+    # approval collect a typed reason via `useDraft`, and all six card/work-order
+    # acts commit through the house's hold ceremony on `HOLD_MS`
+    "CardWorkActions.tsx",
+    # (2026-12-20, Wave O #3748 Group 3) governed emergency-handoff panel:
+    # artifact ratify, artifact revoke, and episode claim each collect a typed
+    # reason via `useDraft` and commit through the house's hold ceremony on
+    # `HOLD_MS`
+    "EmergencyHandoff.tsx",
+    # (2026-12-20, Wave P / #3748 Group 4) campus-wide stale tasks panel:
+    # resolving a stale escalation task collects a typed reason via `useDraft`
+    # and commits through the house's hold ceremony on `HOLD_MS`
+    "StaleTasks.tsx",
     # (2026-12-20, issue #3743 / Founder Ruling B3) institutional retention
     # policy two-human proposals, legal holds, and clock pauses: every act
     # requires a visible reason via `useDraft` and the house's hold ceremony

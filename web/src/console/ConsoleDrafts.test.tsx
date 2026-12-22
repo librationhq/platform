@@ -52,6 +52,7 @@ const SEAM = 'this seat has no witnessed session — an operator must sign in. '
 const COLLEAGUE = 'a colleague already answered this one a moment ago'
 
 const CARD = 'eeeeeeee-0000-4000-8000-000000000001'
+const WO_LINKED = 'eeeeeeee-0000-4000-8000-000000000077'
 const NOTICE = 'aaaaaaaa-0000-4000-8000-000000000001'
 const LIVE_NOTICE = 'aaaaaaaa-0000-4000-8000-000000000002'
 const TASK_A = 'bbbbbbbb-0000-4000-8000-000000000001'
@@ -189,6 +190,8 @@ function world() {
     if (url.endsWith('/escalations')) return Promise.resolve(json({ escalations: w.reads.escalations }))
     if (url.endsWith('/quarantine')) return Promise.resolve(json({ quarantined: w.reads.quarantined }))
     if (url.endsWith('/dispatch')) return Promise.resolve(json(w.reads.dispatch))
+    if (url.endsWith('/oncall/roster')) return Promise.resolve(json({ revision: null, primary: null, backup: null }))
+    if (url.endsWith('/pages/manual-required')) return Promise.resolve(json({ pages: [], prompt: 'No manual path needed.' }))
     if (url.endsWith('/queue')) {
       return Promise.resolve(json({ rows: [], total: 0, assist_banner: null,
         backlog: { waiting: 0, waiting_tripwire: 0, oldest_enqueued_at: null, waiting_deferred: 0 } }))
@@ -205,7 +208,32 @@ function world() {
       }
       return Promise.resolve(json(w.reads.holds))
     }
-    if (url.endsWith('/late-disposition')) return Promise.resolve(json({ detail: 'no such card' }, 404))
+    if (url.endsWith('/late-disposition')) {
+      return Promise.resolve(json({
+        card_id: CARD,
+        base: 'active',
+        applicable: true,
+        holds: w.reads.holds,
+        audiences: [],
+        work_orders: [{
+          wo_id: WO_LINKED,
+          state: 'linked',
+          created_at: '2026-09-28T00:00:00Z',
+          local_close_causes: [],
+          abandoned: false,
+          foreign_provenance: 'unknown',
+        }],
+        last_inch: [],
+        capabilities: {
+          finalizer: 'unavailable',
+          reporter_return: 'unavailable',
+          appeal: 'report_door',
+          late_proof: 'not_evaluated',
+          acceptance_transfer: 'unavailable',
+          same_human_evaluation: 'not_evaluated',
+        },
+      }))
+    }
     if (url.includes('/ledger')) {
       return Promise.resolve(json({ card_id: CARD, entries: [], chain: { entries: 0, breaks: 0,
         first_break: null, at: '2026-09-28T00:00:00Z', checked: ['canonical', 'chain'],
@@ -239,6 +267,7 @@ async function panelsStand(c: HTMLElement) {
                       `hold-attempt-${CARD}`]) {
       expect(c.querySelector(`[id="${id}"]`), id).toBeTruthy()
     }
+    expect(c.querySelector('[id$="-cwa-wo-select"]'), 'cwa-wo-select').toBeTruthy()
     expect(c.querySelector('.freezebox .freezecover')).toBeTruthy()
   })
 }
@@ -263,7 +292,10 @@ async function endAndSignIn(c: HTMLElement, w: ReturnType<typeof world>, who = D
 }
 
 type Box = HTMLInputElement | HTMLSelectElement
-const box = (c: HTMLElement, id: string) => c.querySelector(`[id="${id}"]`) as Box | null
+const box = (c: HTMLElement, id: string) =>
+  (id.startsWith('cwa-')
+    ? c.querySelector(`[id$="-${id}"]`)
+    : c.querySelector(`[id="${id}"]`)) as Box | null
 /** Every box in the room that a person types into or chooses in. */
 const boxes = (c: HTMLElement) =>
   [...c.querySelectorAll('.room input, .room select, .room textarea')]
@@ -327,6 +359,41 @@ const FORMS: Form[] = [
     route: `/api/console/notices/${LIVE_NOTICE}/resolve`, ms: HOLD_MS, scope: escact },
   { name: 'the clock answer', words: [[`hold-task-${STALE_A}`, 'called the hall office; on its way']],
     route: `/api/console/stale/${STALE_A}/resolve`, ms: HOLD_MS, scope: escact },
+  { name: 'triage ratification',
+    words: [
+      ['cwa-ratify-class', 'access.vertical_transport'],
+      ['cwa-ratify-entity', 'bldg-aspen-hall'],
+      ['cwa-ratify-urgency', 'urgent'],
+      ['cwa-ratify-safety', 'yes'],
+      ['cwa-ratify-reason', 'confirmed elevator outage on site'],
+    ],
+    route: `/api/console/cards/${CARD}/ratify`, ms: HOLD_MS, scope: escact },
+  { name: 'manual route override',
+    words: [
+      ['cwa-route-owner', 'facilities-night'],
+      ['cwa-route-reason', 'rota gap covered by night desk'],
+    ],
+    route: `/api/console/cards/${CARD}/route`, ms: HOLD_MS, scope: escact },
+  { name: 'not-campus disposition',
+    words: [['cwa-not-campus-reason', 'municipal sidewalk outside campus']],
+    route: `/api/console/cards/${CARD}/not-campus`, ms: HOLD_MS, scope: escact },
+  { name: 'verification attestation',
+    words: [
+      ['cwa-attest-code', 'pre_service_no_person_yet'],
+      ['cwa-attest-evidence', 'door latch tested with maintenance'],
+      ['cwa-attest-override', 'no reporter reachable in 72h'],
+    ],
+    route: `/api/console/cards/${CARD}/attest-verification`, ms: HOLD_MS, scope: escact },
+  { name: 'reporter ride-back approval',
+    words: [['cwa-ride-back-reason', 'repair done; ask reporter to confirm']],
+    route: `/api/console/cards/${CARD}/ride-back`, ms: HOLD_MS, scope: escact },
+  { name: 'work-order closure',
+    words: [
+      ['cwa-wo-select', WO_LINKED],
+      ['cwa-wo-cause', 'done'],
+      ['cwa-wo-note', 'work verified complete on site'],
+    ],
+    route: `/api/console/work-orders/${WO_LINKED}/close`, ms: HOLD_MS, scope: escact },
 ]
 
 /** Boxes the shell mounts that hold no words of hers for an act: numbers
@@ -335,9 +402,13 @@ const FORMS: Form[] = [
  *  census can tell a box nobody classified from one deliberately not kept. */
 const NOT_KEPT = [`remins-${ASSIGNMENT}`, 'assign-mins', 'the ledger cutoff']
 
-/** A box's name in the census: its id, except the ledger's cutoff, whose id
- *  React generates. */
-const named = (el: Box) => (el.closest('form.ledger-cutoff') ? 'the ledger cutoff' : el.id)
+/** A box's name in the census: its id, except the ledger's cutoff and
+ *  useId-scoped CardWorkActions controls. */
+const named = (el: Box) => {
+  if (el.closest('form.ledger-cutoff')) return 'the ledger cutoff'
+  const cwaMatch = el.id.match(/-(cwa-[a-z-]+)$/)
+  return cwaMatch ? cwaMatch[1] : el.id
+}
 
 function fill(c: HTMLElement, f: Form) {
   f.uncover?.(c)

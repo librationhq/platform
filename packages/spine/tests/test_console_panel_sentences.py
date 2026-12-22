@@ -246,6 +246,48 @@ UNRULED_SURFACES: dict[str, str] = {
         "controls under #2397. No sentence sitting has happened since it "
         "existed; its labels are routine operator labels inside approved "
         "behaviour, and no founder wording authority is claimed",
+    "CardNoticeActions.tsx":
+        "Wave J (#3747 PR B1, Founder Ruling B2 + Standing F5), prepared "
+        "2026-12-22: notice action controls sibling panel (withdraw approved "
+        "notice, draft instruction line). No sentence sitting has happened "
+        "since it existed; it carries the single F5 DRAFT, not locked mark "
+        "and routine operator labels inside approved behaviour, and no "
+        "founder wording authority is claimed",
+    "CardWorkActions.tsx":
+        "Wave K (#3748 Group 1, Founder Ruling B2 + Standing F5), prepared "
+        "2026-12-20: card-scoped triage ratification, manual route override, "
+        "not-campus disposition, verification attestation, reporter ride-back "
+        "approval, and work-order closure controls. No sentence sitting has "
+        "happened since it existed; it carries the single F5 DRAFT, not locked "
+        "mark and routine operator labels inside approved behaviour, and no "
+        "founder wording authority is claimed",
+    "ConsoleHealth.tsx":
+        "Wave P (#3748 Group 4, Founder Ruling B2 + F5), prepared 2026-12-20: "
+        "collapsed operator console health posture readout (§8.4). No sentence "
+        "sitting has happened since it existed; it carries the single F5 "
+        "DRAFT, not locked mark and routine operator labels inside approved "
+        "behaviour, and no founder wording authority is claimed",
+    "EmergencyHandoff.tsx":
+        "Wave O (#3748 Group 3, Founder Ruling B2), prepared 2026-12-20: "
+        "governed emergency-handoff artifact ratify/inspect/revoke and "
+        "episode list/per-card/claim controls. No sentence sitting has "
+        "happened since it existed; it carries the single F5 DRAFT, not "
+        "locked mark and routine operator labels inside approved behaviour, "
+        "and no founder wording authority is claimed",
+    "OnCallRoster.tsx":
+        "Wave N (#3748 Group 2, Founder Ruling B2 + Standing F5), prepared "
+        "2026-12-20: PG-1 on-call roster read/update and live manual-required "
+        "pages panel. No sentence sitting has happened since it existed; it "
+        "carries the single F5 DRAFT, not locked mark and routine operator "
+        "labels inside approved behaviour, and no founder wording authority "
+        "is claimed",
+    "StaleTasks.tsx":
+        "Wave P (#3748 Group 4, Founder Ruling B2 + F5), prepared 2026-12-20: "
+        "collapsed campus-wide open stale clocks list and paired task-resolve "
+        "ceremony (with non-resolvable appeal escalations directed to Appeals). "
+        "No sentence sitting has happened since it existed; it carries the "
+        "single F5 DRAFT, not locked mark and routine operator labels inside "
+        "approved behaviour, and no founder wording authority is claimed",
     "WithheldWhy.tsx":
         "issue #515, prepared 2026-12-20: operator-only withheld-reason "
         "labels for non-STOP endpoint_suppressed delivery rungs on the Case "

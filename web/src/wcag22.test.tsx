@@ -310,7 +310,7 @@ type ControlSubject = {
   /** HTML default display mode of the rendered tag (`inline` for `<a>`,
    *  `inline-block` for `<button>`/`<input>`/`<select>`/`<textarea>`).
    *  On `display: inline`, CSS ignores `width`, `height`, `min-width`, `min-height`. */
-  defaultDisplay: 'inline' | 'inline-block' | 'block' | 'flex'
+  defaultDisplay: 'inline' | 'inline-block' | 'block' | 'flex' | 'list-item'
   /** Whether the element is a native `<select>` whose default height can be <24px unless explicitly styled. */
   isNativeSelect?: boolean
 }
@@ -476,7 +476,7 @@ function targetsSmallElement(selector: string): boolean {
 function auditSub24InteractiveRules(cssList: string[]): string[] {
   const vars = extractCustomProperties(cssList)
   const rules = cssList.flatMap(parseCssRules)
-  const interactiveSel = /(?:^|[\s>+~])(?:button|input|select|textarea|\.(?:fill|ghost|quiet|sealbtn|freezecover|freezethrow|signhold|reasonin|nav-item|tab))(?:$|[.\s[:>+~])/i
+  const interactiveSel = /(?:^|[\s>+~])(?:button|input|select|textarea|summary|\.(?:fill|ghost|quiet|sealbtn|freezecover|freezethrow|signhold|reasonin|nav-item|tab))(?:$|[.\s[:>+~])/i
   const findings: string[] = []
 
   for (const rule of rules) {
@@ -1032,6 +1032,15 @@ const CONSOLE_POPULATED_READS: Record<string, unknown> = {
       },
     ],
   },
+  '/api/console/oncall/roster': {
+    revision: 1,
+    primary: { seat_ref: 'oncall-primary', endpoint_tail: '42' },
+    backup: null,
+  },
+  '/api/console/pages/manual-required': {
+    pages: [],
+    prompt: 'No manual path needed.',
+  },
   '/api/console/retention': {
     active_policy: null,
     policy_history: [],
@@ -1063,6 +1072,7 @@ const REAL_CONTROLS: ControlSubject[] = [
   { name: 'console .ledger-cutoff-controls button', matchSelectors: ['button', '.console button', '.console .quiet', '.console .ledger-cutoff-controls button'], baseFontPx: 16, baseLineHeight: 1.6, defaultDisplay: 'inline-block' },
   { name: 'console .signhold.freezethrow', matchSelectors: ['button', '.console button', '.console .fill', '.console .signhold', '.console .freezethrow'], baseFontPx: 16, baseLineHeight: 1.6, defaultDisplay: 'inline-block' },
   { name: 'console bare select (RecordRequests)', matchSelectors: ['select', '.console select'], baseFontPx: 16, baseLineHeight: 1.6, defaultDisplay: 'inline-block', isNativeSelect: true },
+  { name: 'console summary', matchSelectors: ['summary', '.console summary'], baseFontPx: 16, baseLineHeight: 1.6, defaultDisplay: 'list-item' },
 ]
 
 afterEach(() => {

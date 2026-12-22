@@ -611,6 +611,8 @@ function mockJourneyBWire(
       })
     }
     if (url === '/api/console/appeals') return json({ appeals: [] })
+    if (url === '/api/console/oncall/roster') return json({ revision: null, primary: null, backup: null })
+    if (url === '/api/console/pages/manual-required') return json({ pages: [], prompt: 'No manual path needed.' })
     if (url === '/api/console/retention') {
       return json({
         active_policy: null,
