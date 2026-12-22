@@ -29,6 +29,7 @@ docket for top-level sources.
 | `Storm.tsx` | 2026-08-28 | Queue screen locked on 2026-08-11. The screen lock preceded sentence sittings. |
 | `WithheldWhy.tsx` | 2026-12-20 | Operator-only withheld-reason labels for non-STOP `endpoint_suppressed` delivery rungs (#515) and wire-refused delivery-rung labels (#873, including composed #483 ended notices) on the Case Room ladder, carrying the F5 `DRAFT, not locked` mark under Founder Ruling B6/F5 standing delegation. |
 | `cardNoticeBanner.ts` | 2026-12-21 | Multi-entry per-act card banner store and strict fail-closed wire validators for CardNoticeActions (#3747). |
+| `holdToSign.ts` | 2026-12-22 | Shared hold-to-sign and accessible two-step confirm ceremony hook and remount-persistent store for Quiet Cockpit operator acts. |
 | `lexicon.ts` | 2026-08-13 | Maps console vocabulary to ruled sentences. |
 | `quarantineReadmit.ts` | 2026-12-21 | Pure wire validators, geometry checks, multi-touch pointer identity guards, and seat-settlement classification helpers for Quarantine re-admission (#961). |
 | `reason.ts` | 2026-08-19 | Checks whether an operator's reason has a visible character. |
