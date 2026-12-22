@@ -581,6 +581,16 @@ class Issue3148DirectC1bRecallAndRejectedReuseTest(unittest.TestCase):
                 self._rows = []
                 if q == "SELECT spine.current_tenant()":
                     self._rows = [(TENANT,)]
+                elif q == "SHOW transaction_isolation":
+                    self._rows = [("read committed",)]
+                elif q == "LOCK TABLE spine.operator_roles IN SHARE MODE":
+                    pass
+                elif q.startswith("SELECT o.active FROM spine.operators o"):
+                    self._rows = [(True,)]
+                elif "shield_officer" in q and "FROM spine.operator_roles" in q:
+                    self._rows = [(False,)]
+                elif q.startswith("SELECT r.zone FROM spine.operator_roles r"):
+                    self._rows = [(None,)]
                 elif q.startswith("SELECT base, protect FROM spine.cards"):
                     self._rows = [card_state]
                 elif q.startswith("SELECT a.audience_idx FROM spine.audiences a"):
@@ -594,6 +604,9 @@ class Issue3148DirectC1bRecallAndRejectedReuseTest(unittest.TestCase):
 
             def fetchone(self):
                 return self._rows[0] if self._rows else None
+
+            def fetchall(self):
+                return list(self._rows)
 
         class _Conn:
             def cursor(self):

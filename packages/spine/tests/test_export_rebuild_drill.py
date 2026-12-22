@@ -111,6 +111,7 @@ from packages.spine.store.anchor import (  # noqa: E402
 )
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests._approver_seed import seed_approver_cur  # noqa: E402
 from packages.spine.tests.local_tsa import _generate_local_tsa  # noqa: E402
 from packages.spine.understand import contracts as C  # noqa: E402
 from packages.spine.understand.runs import record_step, report_ref  # noqa: E402
@@ -563,6 +564,7 @@ class ExportRebuildDrill(unittest.TestCase):
                 (TENANT,),
             )
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (TENANT,))
+            seed_approver_cur(cur, TENANT, APPROVER)
             cur.execute(
                 "SELECT release_id FROM spine.ontology_types WHERE kind = 'edge' LIMIT 1"
             )

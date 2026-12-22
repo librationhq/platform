@@ -63,6 +63,16 @@ def _c1b_recording_conn(base: str, protect: str):
         executed.append(sql)
         if "spine.current_tenant()" in sql:
             pending_one.append((TENANT,))
+        elif sql == "SHOW transaction_isolation":
+            pending_one.append(("read committed",))
+        elif sql == "LOCK TABLE spine.operator_roles IN SHARE MODE":
+            pass
+        elif "FROM spine.operators o" in sql:
+            pending_one.append((True,))
+        elif "shield_officer" in sql and "FROM spine.operator_roles" in sql:
+            pending_one.append((False,))
+        elif "SELECT r.zone FROM spine.operator_roles r" in sql:
+            pending_all.append([(None,)])
         elif "FOR NO KEY UPDATE" in sql and "FROM spine.cards" in sql:
             pending_one.append((base, "owner_assigned", protect, "none", None, False))
         elif "FROM spine.audiences" in sql and "SELECT audience_idx, status" in sql:

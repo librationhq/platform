@@ -21,6 +21,7 @@ from packages.spine.notify.draft import (
     CRITERIA_VERSION, NO_DOUBT_EXPANSION_CEILING, NO_MAGNITUDE_SEEDS,
     _assess, assess_and_draft)
 from packages.spine.tests import db_util, test_reassess as fixture
+from packages.spine.tests._approver_seed import seed_approver
 
 T1, NOW, RELEASE = fixture.T1, fixture.NOW, fixture.RELEASE
 
@@ -30,6 +31,7 @@ class ReassessIdentity(unittest.TestCase):
     def setUpClass(cls):
         cls.addClassCleanup(db_util.stop_db)
         fixture.Reassess.setUpClass.__func__(cls)
+        seed_approver(cls.conn, T1, "ops-lead")
         cls.addClassCleanup(cls.conn.close)
         cls.serial = 0
 

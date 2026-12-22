@@ -147,10 +147,17 @@ class AmbiguousSiblings(unittest.TestCase):
         notice, state = self._notice_of(card)
         self.assertEqual(state, "draft")
         self._sign_in()
+        digest = next(
+            n["rendering_hash"]
+            for n in self.client.get(
+                f"/api/console/cards/{card}/notices").json()["notices"]
+            if n["notice_id"] == notice
+        )
         signed = self.client.post(
             f"/api/console/notices/{notice}/approve",
             json={"reason": "every Loop Hall resident must know the stair "
-                            "is dark"})
+                            "is dark",
+                  "rendering_hash": digest})
         self.assertEqual(signed.status_code, 200, signed.text)
 
         # ── ② the wire: three texts lost in transit, Nadia's STOP honored.

@@ -73,6 +73,7 @@ from packages.spine.notify.restore_reach import (  # noqa: E402
     open_restore_reach_tasks, resolve_restore_reach_task)
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests._approver_seed import seed_approver_cur  # noqa: E402
 
 T1 = db_util.TENANT
 RELEASE = "escalation-read-graph/v1"
@@ -160,6 +161,7 @@ class Escalations(unittest.TestCase):
                     "member_ref, target_ref, target_kind, relation, "
                     "placed_at) VALUES (%s,%s,%s,'space','depends on it',%s)",
                     (tenant, ref, space, NOW - timedelta(days=5)))
+            seed_approver_cur(cur, tenant, approver)
         drafted = assess_and_draft(conn, tenant_id=tenant, card_id=card,
                                    entities=[space], owner_ref=owner, now=NOW)
         record_approval(conn, tenant_id=tenant,
@@ -194,6 +196,7 @@ class Escalations(unittest.TestCase):
                         (tenant, slug, display_name))
             cur.execute("SELECT set_config('app.tenant_id',%s,false)",
                         (tenant,))
+            seed_approver_cur(cur, tenant, APPROVER)
             cur.execute(
                 "INSERT INTO spine.graph_releases (tenant_id, release_id, "
                 "ontology_release, compiled_from) VALUES (%s,%s,%s,%s)",

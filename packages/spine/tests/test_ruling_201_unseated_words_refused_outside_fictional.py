@@ -78,6 +78,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 from packages.spine import pii  # noqa: E402
 from packages.spine.notify.twilio_shape import is_dialable_fictional_number  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests._approver_seed import seed_approver_cur  # noqa: E402
 
 #: Fixed clock passed into notice drafting and membership fixture rows.
 NOW = datetime(2026, 8, 6, 14, 0, tzinfo=timezone.utc)
@@ -284,6 +285,7 @@ class Ruling201RealCampusRefusalLivePgWitness(unittest.TestCase):
                 "ON CONFLICT (tenant_id) DO NOTHING",
                 (REAL_TENANT,),
             )
+            seed_approver_cur(cur, REAL_TENANT, APPROVER)
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (db_util.TENANT,))
             cur.execute(
                 "UPDATE spine.tenants SET synthetic = true, timezone = COALESCE(timezone, 'UTC') "

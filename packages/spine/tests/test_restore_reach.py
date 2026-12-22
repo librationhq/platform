@@ -67,6 +67,7 @@ from packages.spine.notify.restore_reach import (  # noqa: E402
     UnknownSuppressionReason, derive_unreached, open_restore_reach_tasks)
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests._approver_seed import seed_approver_cur  # noqa: E402
 
 T1 = db_util.TENANT
 #: **P2-2's OWN CAMPUS**, and the isolation is the witness's subject rather
@@ -214,6 +215,7 @@ class RestoreReach(unittest.TestCase):
                 (tenant, slug, f"Restore Reach {slug} College"))
             cur.execute("SELECT set_config('app.tenant_id',%s,false)",
                         (tenant,))
+            seed_approver_cur(cur, tenant, APPROVER)
             cur.execute(
                 "INSERT INTO spine.graph_releases (tenant_id, release_id, "
                 "ontology_release, compiled_from) VALUES (%s,%s,%s,%s) "
@@ -1015,6 +1017,7 @@ class RestoreReach(unittest.TestCase):
                 "P22 College',true) ON CONFLICT DO NOTHING", (T_P22,))
             cur.execute("SELECT set_config('app.tenant_id',%s,false)",
                         (T_P22,))
+            seed_approver_cur(cur, T_P22, APPROVER)
             cur.execute(
                 "INSERT INTO spine.graph_releases (tenant_id, release_id, "
                 "ontology_release, compiled_from) VALUES (%s,%s,%s,%s) "

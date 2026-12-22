@@ -26,6 +26,7 @@ from packages.spine.notify import compose as compose_mod  # noqa: E402
 from packages.spine.notify.compose import (  # noqa: E402
     K_THRESHOLD, compose_notice, record_approval, rendering_artifact)
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests._approver_seed import seed_approver  # noqa: E402
 
 T1 = db_util.TENANT
 RELEASE = "meridian-ridge-graph/v0"
@@ -382,6 +383,7 @@ class Composition(unittest.TestCase):
                                 entities=[PLACE])
         record_approval(self.conn, tenant_id=T1, notice_id=notice,
                         approver_ref=APPROVER, reason="the first signature")
+        seed_approver(self.conn, T1, "someone-else")
         with self.assertRaises(ValueError) as caught:
             record_approval(self.conn, tenant_id=T1, notice_id=notice,
                             approver_ref="someone-else",

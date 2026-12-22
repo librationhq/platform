@@ -1,4 +1,5 @@
-import { useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useContext } from 'react'
 
 import { Entry } from './Entry'
 import { sentence } from './lexicon'
@@ -130,6 +131,13 @@ export type CardNotice = {
    *  `spine.outbox` (covering both `approved` pre-dispatch holds and
    *  quiet-hours `notice_active` thaw holds). Optional for legacy fixtures. */
   aggregate_cap_hold?: AggregateCapHold | null
+  /** Issue 493 (DD-033): hex BLAKE2b-256 digest of the canonical rendering
+   *  artifact served on an approvable draft and sent back on `/approve`. */
+  rendering_hash?: string | null
+  /** Issue 636: server-composed refusal sentence when the signed-in seat lacks
+   *  approval authority for this notice (`unapprovable_reason ===
+   *  'no_approval_authority'`). */
+  approvable_detail?: string | null
 }
 export type CardNotices = { card_id: string; notices: CardNotice[] }
 
@@ -1446,6 +1454,7 @@ const APPROVABLE = ['draft', 'pending_approval']
  *  without arming Hold-to-Sign (`canArm` below). */
 function canOfferSign(n: CardNotice): boolean {
   if (!APPROVABLE.includes(n.state)) return false
+  if (n.unapprovable_reason === 'no_approval_authority') return false
   if (n.harm_correction) return false
   if (n.recipient_count !== null && n.recipient_count <= 0) return false
   if (n.approvable === false) {
@@ -1453,6 +1462,23 @@ function canOfferSign(n: CardNotice): boolean {
       || (n.unapprovable_reason === 'unwordable' && n.words.body === null)
   }
   return true
+}
+
+function canOfferRefuse(n: CardNotice): boolean {
+  return REFUSABLE.includes(n.state)
+    && n.unapprovable_reason !== 'no_approval_authority'
+}
+
+function authorityNotice(n: CardNotice): string | null {
+  if (
+    APPROVABLE.includes(n.state)
+    && n.unapprovable_reason === 'no_approval_authority'
+    && typeof n.approvable_detail === 'string'
+    && n.approvable_detail.length > 0
+  ) {
+    return n.approvable_detail
+  }
+  return null
 }
 
 /** **THE ACT PANEL — §5.6's `.fill` + hold, and §5.2's action-row LAW.**
@@ -1475,8 +1501,13 @@ function canOfferSign(n: CardNotice): boolean {
  *  and §5.9's law in the founder's own caption: *"asking is free; acting signs
  *  your name."* */
 function SignPanel(
-  { n, seat, onSigned }:
-  { n: CardNotice; seat: Seat | null; onSigned: () => void },
+  { n, seat, onSigned, onRefresh }:
+  {
+    n: CardNotice
+    seat: Seat | null
+    onSigned: () => void
+    onRefresh?: () => void
+  },
 ) {
   const drafts = useContext(Drafts)
   const [reason, setReason] = useDraft(`sign:${n.notice_id}`)
@@ -1506,13 +1537,17 @@ function SignPanel(
     setRefused(null)
     let res: Response | null = null
     try {
+      // THE BODY CARRIES THE REASON AND (DD-033, issue 493) THE REVIEWED DIGEST.
+      // There is no approver field here and the server FORBIDS one
+      // (`ApproveIn`, extra=forbid) — the name comes from the session or the
+      // request is refused.
+      const payload = typeof n.rendering_hash === 'string' && n.rendering_hash.length > 0
+        ? { reason, rendering_hash: n.rendering_hash }
+        : { reason }
       const raw = await fetch(`/api/console/notices/${n.notice_id}/approve`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        // THE BODY CARRIES A REASON AND NOTHING ELSE. There is no approver
-        // field here and the server FORBIDS one (`ApproveIn`, extra=forbid) —
-        // the name comes from the session or the request is refused.
-        body: JSON.stringify({ reason }),
+        body: JSON.stringify(payload),
       })
       if (raw.ok) {
         if (prevSeatKeyRef.current !== null && prevSeatKeyRef.current !== capturedSeatKey) {
@@ -1531,7 +1566,18 @@ function SignPanel(
       res = r
       const body = await r.json().catch(() => null)
       if (seatEpochRef.current !== capturedEpoch) return false
-      const detail = typeof body?.detail === 'string' ? body.detail : null
+      // DD-033 (issue 493): on a 409 conflict (such as changed draft words or
+      // audience since review), re-read the notice in place while keeping
+      // the server's own refusal sentence visible.
+      if (r.status === 409 && seatEpochRef.current === capturedEpoch) onRefresh?.()
+      const detail = typeof body?.detail === 'string'
+        ? body.detail
+        : body?.detail !== null
+          && typeof body?.detail === 'object'
+          && !Array.isArray(body.detail)
+          && typeof (body.detail as { message?: unknown }).message === 'string'
+          ? (body.detail as { message: string }).message
+          : null
       // The server's own sentence, never narrowed (§7.3: mark + reason).
       // The FALLBACK only — reached when a response carries no string
       // `detail`: none at all, or a validation 422's LIST (the typeof line
@@ -1829,7 +1875,14 @@ function RefusePanel(
       res = r
       const body = await r.json().catch(() => null)
       if (seatEpochRef.current !== capturedEpoch) return false
-      const detail = typeof body?.detail === 'string' ? body.detail : null
+      const detail = typeof body?.detail === 'string'
+        ? body.detail
+        : body?.detail !== null
+          && typeof body?.detail === 'object'
+          && !Array.isArray(body.detail)
+          && typeof (body.detail as { message?: unknown }).message === 'string'
+          ? (body.detail as { message: string }).message
+          : null
       // The server's own sentence, never narrowed (§7.3: mark + reason) — a
       // 409 telling this operator that the notice was signed while they
       // typed is the most useful thing this surface can say.
@@ -1939,9 +1992,35 @@ export function CaseRoom(
   // RECORD's, read back from the wire. A component that painted "approved by
   // you" from its own memory would be showing a claim rather than the seal.
   const [signed, reload] = useActed(`caseroom:${cardId}`)
+  const liveCardRef = useRef<string | null>(cardId)
+  const refreshGenRef = useRef(0)
+  useEffect(() => {
+    liveCardRef.current = cardId
+    return () => {
+      liveCardRef.current = null
+      refreshGenRef.current += 1
+    }
+  }, [cardId])
+  // DD-033 (issue 493): re-read the card's notices in place after a 409 sign
+  // refusal without clearing `data` to null (which would unmount SignPanel).
+  // Monotonic `refreshGenRef` drops out-of-order older responses on the same
+  // card so a stale `rendering_hash` never overwrites a fresher read.
+  const refreshInPlace = useCallback(() => {
+    const expected = cardId
+    const gen = ++refreshGenRef.current
+    read(`/api/console/cards/${cardId}/notices`)
+      .then(async (r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (liveCardRef.current === expected && refreshGenRef.current === gen && d) {
+          setData(d as CardNotices)
+        }
+      })
+      .catch(() => {})
+  }, [cardId, read])
 
   useEffect(() => {
     let live = true
+    const gen = ++refreshGenRef.current
     setData(null)
     setRefused(null)
     read(`/api/console/cards/${cardId}/notices`)
@@ -1958,12 +2037,14 @@ export function CaseRoom(
       // A 200 that parses to a FALSY body answered nothing — the same case
       // the rail and the ledger meet, admitted rather than left sitting blank.
       .then((d) => {
-        if (!live) return
+        if (!live || refreshGenRef.current !== gen) return
         if (d) setData(d as CardNotices)
         // A44 case:norecord · A44-RAT 2026-08-16
         else setRefused('the read answered with no record')
       })
-      .catch((e: Error) => { if (live) setRefused(e.message) })
+      .catch((e: Error) => {
+        if (live && refreshGenRef.current === gen) setRefused(e.message)
+      })
     return () => { live = false }
   }, [cardId, signed, read])
 
@@ -2012,15 +2093,25 @@ export function CaseRoom(
               notice — or a resting draft `compose.record_approval()` refuses
               409 (issue 2369) — shows NO signature affordance. */}
           {canOfferSign(n) && (
-            <SignPanel n={n} seat={seat} onSigned={reload} />
+            <SignPanel
+              n={n}
+              seat={seat}
+              onSigned={reload}
+              onRefresh={refreshInPlace}
+            />
           )}
           {/* THE SECOND EXIT, BELOW THE FIRST (D-078). §5.6's gravity folds
               down and a refusal is the heavier act — it ENDS the notice. It
               reloads through the same `reload`: the state the surface then
               shows is the RECORD's answer, read back from the wire, never a
               local patch claiming a refusal that may not have landed. */}
-          {REFUSABLE.includes(n.state) && (
+          {canOfferRefuse(n) && (
             <RefusePanel n={n} seat={seat} onRefused={reload} />
+          )}
+          {authorityNotice(n) && (
+            <p className="wmeta" role="status" aria-live="polite" tabIndex={0}>
+              {authorityNotice(n)}
+            </p>
           )}
         </article>
       ))}
