@@ -480,6 +480,10 @@ export const HOLD_MS = 900
  *  and releasing early is treated as an aborted hold and suppresses the
  *  trailing synthetic click. */
 const ABORTED_HOLD_CLICK_MS = 250
+/** Bounded compatibility-click suppression window (ms), matching
+ *  `--dur-hold-drain: 450ms` (tracked via `clockNow()` + rAF cleanup so zero
+ *  extra `setTimeout` timers exist on this acting surface). */
+const COMPAT_CLICK_MS = 450
 /** Maximum pointer travel or target rect shift (px) tolerated for a stationary
  *  hold before cancelling safely. */
 const SHIFT_TOLERANCE_PX = 4
@@ -637,6 +641,7 @@ function ActCeremony({
   const detachAbortedRef = useRef<(() => void) | null>(null)
   const watchedPointerIdRef = useRef<number | null>(null)
   const suppressNextClickRef = useRef(false)
+  const suppressClickUntilRef = useRef(0)
   const detachTransientClickRef = useRef<(() => void) | null>(null)
 
   const confirmingRef = useRef(false)
@@ -664,9 +669,10 @@ function ActCeremony({
     detachTransientClickRef.current?.()
     detachTransientClickRef.current = null
     suppressNextClickRef.current = false
+    suppressClickUntilRef.current = 0
   }, [])
 
-  const armTransientClickSuppression = useCallback(() => {
+  const armTransientClickSuppression = useCallback((compatWindowMs?: number) => {
     clearTransientClickSuppression()
     suppressNextClickRef.current = true
     let active = true
@@ -682,8 +688,25 @@ function ActCeremony({
     const onWindowBlur = () => { expire() }
     window.addEventListener('pagehide', expire)
     window.addEventListener('blur', onWindowBlur)
+    window.addEventListener('contextmenu', expire, true)
+    window.addEventListener('touchcancel', expire, true)
     document.addEventListener('visibilitychange', onVisibility)
-    if (typeof requestAnimationFrame === 'function') {
+    if (typeof compatWindowMs === 'number' && compatWindowMs > 0) {
+      const deadline = clockNow() + compatWindowMs
+      suppressClickUntilRef.current = deadline
+      if (typeof requestAnimationFrame === 'function') {
+        const step = () => {
+          if (!active) return
+          if (clockNow() >= deadline) {
+            rafId = null
+            expire()
+            return
+          }
+          rafId = requestAnimationFrame(step)
+        }
+        rafId = requestAnimationFrame(step)
+      }
+    } else if (typeof requestAnimationFrame === 'function') {
       rafId = requestAnimationFrame(() => {
         rafId = null
         expire()
@@ -695,6 +718,8 @@ function ActCeremony({
       active = false
       window.removeEventListener('pagehide', expire)
       window.removeEventListener('blur', onWindowBlur)
+      window.removeEventListener('contextmenu', expire, true)
+      window.removeEventListener('touchcancel', expire, true)
       document.removeEventListener('visibilitychange', onVisibility)
       if (rafId !== null && typeof cancelAnimationFrame === 'function') {
         cancelAnimationFrame(rafId)
@@ -764,20 +789,24 @@ function ActCeremony({
     clearTransientClickSuppression()
     postCommitPendingRef.current = true
     watchedPointerIdRef.current = pointerId
-    const matches = (ev: PointerEvent) => (
-      pointerId === null
-      || typeof ev.pointerId !== 'number'
-      || ev.pointerId === pointerId
-    )
+    const matches = (ev: PointerEvent) => {
+      if (isExplicitSecondaryPointer(ev)) return false
+      return (
+        pointerId === null
+        || typeof ev.pointerId !== 'number'
+        || ev.pointerId === pointerId
+      )
+    }
     const onPointerUp = (ev: PointerEvent) => {
       if (!matches(ev)) return
       clearPostCommitWatcher()
       const btn = controlRef.current
-      if (!btn || (ev.target instanceof Node && !btn.contains(ev.target))) {
+      if (!btn || !(ev.target instanceof Node) || !btn.contains(ev.target)) {
         clearTransientClickSuppression()
         return
       }
-      armTransientClickSuppression()
+      const compat = btn.disabled || busyRef.current || inFlightRef.current || ev.pointerType === 'touch'
+      armTransientClickSuppression(compat ? COMPAT_CLICK_MS : undefined)
     }
     const onPointerCancel = (ev: PointerEvent) => {
       if (!matches(ev)) return
@@ -795,6 +824,7 @@ function ActCeremony({
     window.addEventListener('pointerup', onPointerUp, true)
     window.addEventListener('pointercancel', onPointerCancel, true)
     window.addEventListener('touchcancel', onHide, true)
+    window.addEventListener('contextmenu', onHide, true)
     window.addEventListener('pagehide', onHide)
     window.addEventListener('blur', onWindowBlur)
     document.addEventListener('visibilitychange', onVisibility)
@@ -802,6 +832,7 @@ function ActCeremony({
       window.removeEventListener('pointerup', onPointerUp, true)
       window.removeEventListener('pointercancel', onPointerCancel, true)
       window.removeEventListener('touchcancel', onHide, true)
+      window.removeEventListener('contextmenu', onHide, true)
       window.removeEventListener('pagehide', onHide)
       window.removeEventListener('blur', onWindowBlur)
       document.removeEventListener('visibilitychange', onVisibility)
@@ -816,11 +847,14 @@ function ActCeremony({
     clearTransientClickSuppression()
     abortedPendingRef.current = true
     watchedPointerIdRef.current = pointerId
-    const matches = (ev: PointerEvent) => (
-      pointerId === null
-      || typeof ev.pointerId !== 'number'
-      || ev.pointerId === pointerId
-    )
+    const matches = (ev: PointerEvent) => {
+      if (isExplicitSecondaryPointer(ev)) return false
+      return (
+        pointerId === null
+        || typeof ev.pointerId !== 'number'
+        || ev.pointerId === pointerId
+      )
+    }
     const onPointerUp = (ev: PointerEvent) => {
       if (!matches(ev)) return
       clearAbortedWatcher()
@@ -830,11 +864,11 @@ function ActCeremony({
         clearTransientClickSuppression()
         return
       }
-      if (ev.target instanceof Node && !btn.contains(ev.target)) {
+      if (!(ev.target instanceof Node) || !btn.contains(ev.target)) {
         clearTransientClickSuppression()
         return
       }
-      armTransientClickSuppression()
+      armTransientClickSuppression(ev.pointerType === 'touch' ? COMPAT_CLICK_MS : undefined)
     }
     const onPointerCancel = (ev: PointerEvent) => {
       if (!matches(ev)) return
@@ -852,6 +886,7 @@ function ActCeremony({
     window.addEventListener('pointerup', onPointerUp, true)
     window.addEventListener('pointercancel', onPointerCancel, true)
     window.addEventListener('touchcancel', onHide, true)
+    window.addEventListener('contextmenu', onHide, true)
     window.addEventListener('pagehide', onHide)
     window.addEventListener('blur', onWindowBlur)
     document.addEventListener('visibilitychange', onVisibility)
@@ -859,6 +894,7 @@ function ActCeremony({
       window.removeEventListener('pointerup', onPointerUp, true)
       window.removeEventListener('pointercancel', onPointerCancel, true)
       window.removeEventListener('touchcancel', onHide, true)
+      window.removeEventListener('contextmenu', onHide, true)
       window.removeEventListener('pagehide', onHide)
       window.removeEventListener('blur', onWindowBlur)
       document.removeEventListener('visibilitychange', onVisibility)
@@ -907,6 +943,7 @@ function ActCeremony({
     }
     const matchesActivePointer = (ev: PointerEvent): boolean => {
       if (!holdActiveRef.current || holdSourceRef.current !== 'pointer') return false
+      if (isExplicitSecondaryPointer(ev)) return false
       if (activePointerIdRef.current === null) return true
       return typeof ev.pointerId !== 'number' || ev.pointerId === activePointerIdRef.current
     }
@@ -917,7 +954,7 @@ function ActCeremony({
       const onControl = btn !== null && ev.target instanceof Node && btn.contains(ev.target)
       stopHold()
       if (onControl && elapsed >= ABORTED_HOLD_CLICK_MS) {
-        armTransientClickSuppression()
+        armTransientClickSuppression(ev.pointerType === 'touch' ? COMPAT_CLICK_MS : undefined)
       }
     }
     const onWindowPointerCancel = (ev: PointerEvent) => {
@@ -930,6 +967,18 @@ function ActCeremony({
       stopHold()
       clearPointerWatchers()
       clearTransientClickSuppression()
+    }
+    const onWindowContextMenu = (ev: Event) => {
+      if (!holdActiveRef.current) return
+      const btn = controlRef.current
+      const onControl = btn !== null && ev.target instanceof Node && btn.contains(ev.target)
+      if (onControl) {
+        abortActiveHold(true)
+      } else {
+        stopHold()
+        clearPointerWatchers()
+        clearTransientClickSuppression()
+      }
     }
     const onWindowKeyUp = (ev: KeyboardEvent) => {
       if (isSpaceKey(ev) && holdActiveRef.current && holdSourceRef.current === 'key') {
@@ -944,6 +993,7 @@ function ActCeremony({
     window.addEventListener('pointerup', onWindowPointerUp, true)
     window.addEventListener('pointercancel', onWindowPointerCancel, true)
     window.addEventListener('touchcancel', onWindowTouchCancel, true)
+    window.addEventListener('contextmenu', onWindowContextMenu, true)
     window.addEventListener('keyup', onWindowKeyUp, true)
     window.addEventListener('blur', onWindowBlur)
     window.addEventListener('scroll', abort, { capture: true, passive: true })
@@ -965,6 +1015,7 @@ function ActCeremony({
       window.removeEventListener('pointerup', onWindowPointerUp, true)
       window.removeEventListener('pointercancel', onWindowPointerCancel, true)
       window.removeEventListener('touchcancel', onWindowTouchCancel, true)
+      window.removeEventListener('contextmenu', onWindowContextMenu, true)
       window.removeEventListener('keyup', onWindowKeyUp, true)
       window.removeEventListener('blur', onWindowBlur)
       window.removeEventListener('scroll', abort, { capture: true })
@@ -1111,10 +1162,16 @@ function ActCeremony({
     }
   }, [executeAct, closeStep])
 
-  const matchesPointer = useCallback((pointerId: number | undefined): boolean => {
+  const matchesPointer = useCallback((ev: {
+    pointerId?: number
+    isPrimary?: boolean
+    isTrusted?: boolean
+    nativeEvent?: { isTrusted?: boolean; isPrimary?: boolean }
+  }): boolean => {
     if (!holdActiveRef.current || holdSourceRef.current !== 'pointer') return false
+    if (isExplicitSecondaryPointer(ev)) return false
     if (activePointerIdRef.current === null) return true
-    return pointerId === activePointerIdRef.current
+    return ev.pointerId === activePointerIdRef.current
   }, [])
 
   // Unmount cleanup
@@ -1377,26 +1434,26 @@ function ActCeremony({
           )
         }}
         onPointerMove={(ev) => {
-          if (!matchesPointer(ev.pointerId)) return
+          if (!matchesPointer(ev)) return
           if (pointMoved(startPointRef.current, readPoint(ev))
               || rectShifted(startRectRef.current, readBoxRect(controlRef.current))) {
             abortActiveHold(true)
           }
         }}
         onPointerUp={(ev) => {
-          if (!matchesPointer(ev.pointerId)) return
+          if (!matchesPointer(ev)) return
           const elapsed = clockNow() - holdStartedAtRef.current
           stopHold()
           if (elapsed >= ABORTED_HOLD_CLICK_MS) {
-            armTransientClickSuppression()
+            armTransientClickSuppression(ev.pointerType === 'touch' ? COMPAT_CLICK_MS : undefined)
           }
         }}
         onPointerLeave={(ev) => {
-          if (!matchesPointer(ev.pointerId)) return
+          if (!matchesPointer(ev)) return
           abortActiveHold(true)
         }}
         onPointerCancel={(ev) => {
-          if (!matchesPointer(ev.pointerId)) return
+          if (!matchesPointer(ev)) return
           stopHold()
           clearPointerWatchers()
           clearTransientClickSuppression()
@@ -1413,7 +1470,7 @@ function ActCeremony({
           const elapsed = clockNow() - holdStartedAtRef.current
           stopHold()
           if (wasPointer && elapsed >= ABORTED_HOLD_CLICK_MS) {
-            armTransientClickSuppression()
+            armTransientClickSuppression(COMPAT_CLICK_MS)
           }
         }}
         onTouchCancel={() => {
@@ -1433,8 +1490,10 @@ function ActCeremony({
             return
           }
           if (suppressNextClickRef.current) {
+            const until = suppressClickUntilRef.current
+            const expired = until > 0 && clockNow() >= until
             clearTransientClickSuppression()
-            return
+            if (!expired) return
           }
           openStep()
         }}
@@ -1561,9 +1620,13 @@ function ActCeremony({
             className="fill"
             aria-describedby={weightId}
             disabled={!ready || busy}
-            onClick={() => {
+            onClick={(ev) => {
               stepPointerDownRef.current = false
               stepPointerIdRef.current = null
+              if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) {
+                ev.preventDefault()
+                return
+              }
               void confirmAct()
             }}
           >
