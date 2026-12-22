@@ -124,9 +124,10 @@ class Diagnostic(Mapping):
 
 
 def _freeze(value):
-    if type(value) is dict:
+    t = type(value)
+    if t is dict:
         return Diagnostic(value)
-    if type(value) in (list, tuple):
+    if t is list or t is tuple:
         return _OpaqueSequence(value)
     return value
 
@@ -137,9 +138,10 @@ def _bad(code, path):
 
 def _copy(value, active=None, depth=0):
     """Reject hooks/cycles before invoking user conversion or representation."""
-    if type(value) in (str, int, bool, float, type(None)):
+    t = type(value)
+    if t is str or t is int or t is bool or t is float or t is type(None):
         return value
-    if type(value) not in (dict, list, tuple, set, frozenset):
+    if t is not dict and t is not list and t is not tuple:
         _bad("unsupported-object", "request")
     if depth > 32:
         _bad("unsupported-nesting", "request")
@@ -149,11 +151,13 @@ def _copy(value, active=None, depth=0):
         _bad("cyclic-input", "request")
     active.add(ident)
     try:
-        if type(value) is dict:
+        if t is dict:
             if any(type(k) is not str for k in value):
                 _bad("invalid-field-name", "request")
             return {k: _copy(v, active, depth + 1) for k, v in value.items()}
-        return [_copy(v, active, depth + 1) for v in value]
+        if t is list:
+            return [_copy(v, active, depth + 1) for v in value]
+        return tuple(_copy(v, active, depth + 1) for v in value)
     finally:
         active.remove(ident)
 
@@ -318,6 +322,7 @@ def _validate(request):
             if key in windows and windows[key] != pair:
                 _bad("conflicting-window", "views.window")
             windows[key] = pair
+    seen_epoch = _value(root_epoch)
     for epoch in epochs:
         if epoch is None:
             continue
@@ -325,7 +330,9 @@ def _validate(request):
         if key in epoch_registry and epoch_registry[key] != epoch["epoch_id"]:
             _bad("conflicting-epoch", "approval_epoch")
         epoch_registry[key] = epoch["epoch_id"]
-        if _value(root_epoch) is not None and epoch != _value(root_epoch):
+        if seen_epoch is None:
+            seen_epoch = epoch
+        elif epoch != seen_epoch:
             _bad("epoch-mismatch", "approval_epoch")
     sets = {}
     _record(request["sets"], _ROLES, "sets")
@@ -399,7 +406,7 @@ def _validate(request):
         if epoch is not None:
             if epoch["approval_id"] in epoch_registry and epoch_registry[epoch["approval_id"]] != epoch["epoch_id"]:
                 _bad("conflicting-epoch", path + ".approval_epoch")
-            if _value(root_epoch) is not None and epoch != _value(root_epoch):
+            if seen_epoch is not None and epoch != seen_epoch:
                 _bad("epoch-mismatch", path + ".approval_epoch")
         hgen = _value(out["h_generation"])
         if hgen is not None and "generation" in sets["H"] and hgen != sets["H"]["generation"]:
@@ -569,12 +576,13 @@ def _compare(left, right):
 
 def _reasons_in(value):
     result = set()
-    if type(value) is dict:
+    t = type(value)
+    if t is dict:
         if value.get("status") == "not_evaluated":
             result.update(value["reasons"])
         for child in value.values():
             result.update(_reasons_in(child))
-    elif type(value) in (tuple, list):
+    elif t is tuple or t is list:
         for child in value:
             result.update(_reasons_in(child))
     return result

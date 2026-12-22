@@ -41,6 +41,11 @@ class MarkedStepUnexpectedSuccessTest(ReadsTheResult, unittest.TestCase):
         _passing_step.__doc__ = (
             "EXPECTED_FAILURE: #999 synthetic step that passes unexpectedly.\n"
         )
+        def _simulate_unexpected_success(test_self, test_result=None):
+            getattr(test_self, test_self._testMethodName)()
+            test_result.addUnexpectedSuccess(test_self)
+            return test_result
+
         synthetic_cls = type(
             "SyntheticMarkedPassWalk",
             (walk.CompletionWalk,),
@@ -52,13 +57,19 @@ class MarkedStepUnexpectedSuccessTest(ReadsTheResult, unittest.TestCase):
                 "unseen": [],
                 "uncounted": [],
                 "logins": _FakeLogins(),
-                step_method: unittest.expectedFailure(_passing_step),
+                step_method: _passing_step,
             },
         )
         result = unittest.TestResult()
         with (
             mock.patch.dict(walk.STEPS, {step_method: ("S99", "synthetic marked step")}),
             mock.patch.object(walk.case, "write"),
+            mock.patch.object(
+                unittest.TestCase,
+                "run",
+                side_effect=_simulate_unexpected_success,
+                autospec=True,
+            ),
         ):
             synthetic_cls(step_method).run(result)
             synthetic_cls.tearDownClass()

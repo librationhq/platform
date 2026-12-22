@@ -25,7 +25,7 @@ decoration.
 """
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextlib import contextmanager
 import dataclasses
 import json
@@ -44,6 +44,7 @@ except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
     _TX_INTRANS = None
 
 from packages.spine.reasons import (
+    has_visible_character,
     require_canonical_uuid,
     require_visible_single_line,
 )
@@ -1184,27 +1185,88 @@ def _added_slots(action_name, before, after) -> int:
     return len(added)
 
 
+def _normalize_implicated_refs(implicated_refs) -> list[str] | None:
+    """Canonicalize incoming W6-3 `implicated_refs` before binding to SQL.
+
+    `None` stays `None` (no new refs). Any non-string, non-bytes, non-mapping
+    iterable is filtered to exact `str` values free of NUL bytes and lone
+    UTF-16 surrogates, keeping visible strings deduplicated and sorted
+    deterministically; an empty iterable stays `[]` so the SQL-level monotonic
+    union exercises its empty-array guard directly rather than relying solely
+    on Python.
+    """
+    if implicated_refs is None:
+        return None
+    if isinstance(implicated_refs, (str, bytes, bytearray, memoryview, Mapping)):
+        raise TypeError(
+            "implicated_refs must be an iterable of seat ref strings, not a "
+            f"bare {type(implicated_refs).__name__}"
+        )
+    cleaned = set()
+    for ref in implicated_refs:
+        if ref is None:
+            continue
+        if type(ref) is not str:
+            raise TypeError(
+                "implicated_refs elements must be exact str or None, got "
+                f"{type(ref).__name__}"
+            )
+        if "\x00" in ref:
+            raise ValueError(
+                "implicated_refs elements must not contain NUL characters"
+            )
+        try:
+            ref.encode("utf-8")
+        except UnicodeEncodeError as exc:
+            raise ValueError(
+                "implicated_refs elements must be valid UTF-8"
+            ) from exc
+        if has_visible_character(ref):
+            cleaned.add(ref)
+    return sorted(cleaned)
+
+
 def _write(cur, tenant_id, card_id, action_name, before, after,
            implicated_refs, added):
     """Write `after` over `before`: the five scalar axes in one statement,
     then each appended owed slot."""
     tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
     card_id = _require_canonical_uuid(card_id, field="card_id")
-    # `implicated_refs=None` means DO NOT TOUCH — the COALESCE keeps one
-    # static statement. The only caller passing a value is the elevated
-    # refusal (0038): the scope rides the same transaction as the state
-    # move and the seal, or none of the three happen.
+    # **W6-3 MONOTONICITY (#2098) & 0160 TRIGGER COMPATIBILITY.** Once a duty
+    # seat is recorded in `spine.cards.implicated_refs`, re-routing or any
+    # subsequent state write MUST NEVER wipe it with `[]` or shrink it to a
+    # newer subset. Migration 0160 (`cards_monotonic_state_guard`) preserves
+    # every non-NULL element of `OLD.implicated_refs` verbatim (including any
+    # legacy blank string), so the first `UNION` branch keeps all non-NULL
+    # existing elements untouched while the second branch filters blank strings
+    # only from the incoming `%s::text[]`. `NULLIF(..., ARRAY[]::text[])` keeps
+    # an un-implicated `NULL` card `NULL` when no refs are present, and
+    # `ORDER BY combined.ref COLLATE "C"` gives deterministic ordering matching
+    # Python's `sorted()`.
+    normalized_refs = _normalize_implicated_refs(implicated_refs)
     cur.execute(
         "UPDATE spine.cards SET base = %s, resolve = %s, protect = %s, "
         "overlay = %s, prior_terminal = %s, "
-        "implicated_refs = COALESCE(%s, implicated_refs) "
+        "implicated_refs = COALESCE("
+        "NULLIF(ARRAY("
+        "SELECT combined.ref FROM ("
+        "SELECT u.raw_ref AS ref "
+        "FROM unnest(COALESCE(implicated_refs, ARRAY[]::text[])) AS u(raw_ref) "
+        "WHERE u.raw_ref IS NOT NULL "
+        "UNION "
+        "SELECT v.raw_ref AS ref "
+        "FROM unnest(COALESCE(%s::text[], ARRAY[]::text[])) AS v(raw_ref) "
+        "WHERE v.raw_ref IS NOT NULL AND btrim(v.raw_ref) <> ''"
+        ") AS combined(ref) "
+        "ORDER BY combined.ref COLLATE \"C\"), ARRAY[]::text[]), "
+        "implicated_refs) "
         "WHERE tenant_id = %s AND card_id = %s AND base = %s "
         "AND resolve = %s AND protect = %s AND overlay = %s "
         "AND prior_terminal IS NOT DISTINCT FROM %s",
         (after.base.value, after.resolve.value, after.protect.value,
          after.overlay.value,
          after.prior_terminal and after.prior_terminal.value,
-         implicated_refs, tenant_id, card_id, before.base.value,
+         normalized_refs, tenant_id, card_id, before.base.value,
          before.resolve.value, before.protect.value, before.overlay.value,
          before.prior_terminal and before.prior_terminal.value))
     if cur.rowcount != 1:
