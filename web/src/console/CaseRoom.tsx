@@ -8,7 +8,10 @@ import {
   authEpochOf, Drafts, useAct, useActed, useConsoleRead, useDraft, useInFlight,
   useRefusal,
 } from './session'
-import { WithheldWhyLabel, withheldCauseKey } from './WithheldWhy'
+import {
+  hasWireRefusal, WireRefusedLabel, wireRefusalKey, WithheldWhyLabel,
+  withheldCauseKey,
+} from './WithheldWhy'
 
 // THE CASE-ROOM — SCREEN 3, the notice/case READ half (DESIGN.md §5.6).
 //
@@ -65,6 +68,10 @@ export type DeliveryRung = {
    *  `null` elsewhere. Optional, and an absent one never earns his STOP
    *  sentence. */
   why?: string | null
+  /** Issue 873: on a `queued` rung (or an ended notice's `endpoint_suppressed`
+   *  rung, issue 483) that the wire refused (`notify/send.py::Unsendable.kind`),
+   *  the refusal's kind; `null` elsewhere. Optional for legacy fixtures. */
+  refused?: string | null
 }
 export type Approval = {
   approver_ref: string
@@ -254,25 +261,28 @@ export function chan(channel: string): string {
   return sentence(`channel:${channel}`) ?? channel
 }
 
-/** His STOP sentence is true only of a person who TEXTED STOP: an SMS rung
- *  the read serves as withheld `opted_out` (issue 515). The channel is asked
- *  through `chan()`, the one home for its word. */
+/** His STOP sentence is true only of a person who TEXTED STOP: a non-refused
+ *  SMS rung the read serves as withheld `opted_out` (issue 515, issue 873).
+ *  The channel is asked through `chan()`, the one home for its word. */
 function saysStop(d: DeliveryRung): boolean {
-  return d.state === 'endpoint_suppressed' && d.why === 'opted_out'
+  return !hasWireRefusal(d.refused)
+    && d.state === 'endpoint_suppressed' && d.why === 'opted_out'
     && chan(d.channel) === chan('sms')
 }
 
-/** The fates, one row per (channel, state, cause), counts summed, in the
- *  order each first appears: genuine SMS STOP stays in its own bucket and
- *  every other withheld cause (issue 515) renders as its own row so distinct
- *  reasons are never folded together. */
+/** The fates, one row per (channel, state, cause, refusal), counts summed, in
+ *  the order each first appears: genuine SMS STOP stays in its own bucket,
+ *  every other withheld cause (issue 515) and every wire-refused kind (issue
+ *  873) renders as its own row so distinct reasons never fold together. */
 function foldFates(fates: DeliveryRung[]): DeliveryRung[] {
   const rows: DeliveryRung[] = []
   for (const d of fates) {
     const cause = withheldCauseKey(d.state, d.why, saysStop(d))
+    const refusal = wireRefusalKey(d.refused)
     const same = rows.find((r) => chan(r.channel) === chan(d.channel)
       && r.state === d.state
-      && withheldCauseKey(r.state, r.why, saysStop(r)) === cause)
+      && withheldCauseKey(r.state, r.why, saysStop(r)) === cause
+      && wireRefusalKey(r.refused) === refusal)
     if (same) same.count += d.count
     else rows.push({ ...d })
   }
@@ -282,8 +292,14 @@ function foldFates(fates: DeliveryRung[]): DeliveryRung[] {
 /** The delivery-honesty panel (§5.6 L399-403) — a required fixture of any
  *  surface that sends. */
 function Delivery({ n }: { n: CardNotice }) {
-  const rungs = n.deliveries.filter((d) => d.honesty !== 'did_not_go')
-  const fates = foldFates(n.deliveries.filter((d) => d.honesty === 'did_not_go'))
+  const rungs = n.deliveries.filter(
+    (d) => d.honesty !== 'did_not_go' && !hasWireRefusal(d.refused),
+  )
+  const fates = foldFates(
+    n.deliveries.filter(
+      (d) => d.honesty === 'did_not_go' || hasWireRefusal(d.refused),
+    ),
+  )
   const capHold = n.aggregate_cap_hold
     && n.aggregate_cap_hold.held === true
     && typeof n.aggregate_cap_hold.reason === 'string'
@@ -355,9 +371,11 @@ function Delivery({ n }: { n: CardNotice }) {
         />
       ))}
       {fates.map((d) => {
-        const held = d.state === 'endpoint_suppressed'
+        const wireRefused = hasWireRefusal(d.refused)
+        const held = d.state === 'endpoint_suppressed' && !wireRefused
         const stop = saysStop(d)
         const cause = withheldCauseKey(d.state, d.why, stop)
+        const refusal = wireRefusalKey(d.refused)
         // HIS SENTENCE FOR THE FATE, VIA THE LEXICON — L355 for the
         // suppression he drew, `A35-RAT 2026-08-14` for the failure he
         // ratified. Both words `_DID_NOT_GO` admits now speak in his voice.
@@ -370,21 +388,24 @@ function Delivery({ n }: { n: CardNotice }) {
         // tail is gone and the fallback is the raw wire term, which is what
         // `null` MEANS everywhere else on this console. Composing prose here
         // again would be growing the second home back.
-        const said = held && !stop
+        const said = wireRefused || (held && !stop)
           ? null
           : sentence(`delivery:${d.state}`)
         return (
           <div className={`fate ${held ? 'held' : 'gone'}`}
-               key={`${chan(d.channel)}-${d.state}-${cause}`}>
+               key={`${chan(d.channel)}-${d.state}-${cause}-${refusal}`}>
             {/* DON'T 5 — never a bare mark: the reason travels with it. The
                 MARK stays gated on the raw wire word: the register is the
                 state's, and a sentence must never be able to move it.
                 A44 delivery:fate · A44-RAT 2026-08-16 */}
             <b>{held ? '◦' : '✕'}</b>{' '}
             {`${d.count} ${chan(d.channel)} · `}
-            {held && !stop
+            {wireRefused && (
+              <WireRefusedLabel refused={d.refused} state={d.state} why={d.why} channel={chan(d.channel)} />
+            )}
+            {!wireRefused && (held && !stop
               ? <WithheldWhyLabel why={d.why} channel={chan(d.channel)} />
-              : (said ?? d.state)}
+              : (said ?? d.state))}
           </div>
         )
       })}

@@ -478,9 +478,10 @@ class DispatchExpiryAttackR6(unittest.TestCase):
         self.assertRegex(
             caseroom_code,
             r"function saysStop\(d: DeliveryRung\): boolean \{\s*"
-            r"return d\.state === 'endpoint_suppressed' && d\.why === 'opted_out'\s*"
+            r"return !hasWireRefusal\(d\.refused\)\s*"
+            r"&& d\.state === 'endpoint_suppressed' && d\.why === 'opted_out'\s*"
             r"&& chan\(d\.channel\) === chan\('sms'\)\s*\}",
-            "CaseRoom.tsx saysStop() must restrict STOP wording strictly to SMS opted_out",
+            "CaseRoom.tsx saysStop() must restrict STOP wording strictly to non-refused SMS opted_out",
         )
         self.assertRegex(
             caseroom_code,
@@ -488,31 +489,38 @@ class DispatchExpiryAttackR6(unittest.TestCase):
             r"const rows: DeliveryRung\[\] = \[\]\s*"
             r"for \(const d of fates\) \{\s*"
             r"const cause = withheldCauseKey\(d\.state, d\.why, saysStop\(d\)\)\s*"
+            r"const refusal = wireRefusalKey\(d\.refused\)\s*"
             r"const same = rows\.find\(\(r\) => chan\(r\.channel\) === chan\(d\.channel\)\s*"
             r"&& r\.state === d\.state\s*"
-            r"&& withheldCauseKey\(r\.state, r\.why, saysStop\(r\)\) === cause\)\s*"
+            r"&& withheldCauseKey\(r\.state, r\.why, saysStop\(r\)\) === cause\s*"
+            r"&& wireRefusalKey\(r\.refused\) === refusal\)\s*"
             r"if \(same\) same\.count \+= d\.count\s*"
             r"else rows\.push\(\{ \.\.\.d \}\)\s*"
             r"\}\s*return rows\s*\}",
-            "CaseRoom.tsx foldFates() must group fates by withheldCauseKey(state, why, saysStop)",
+            "CaseRoom.tsx foldFates() must group fates by withheldCauseKey(state, why, saysStop) and wireRefusalKey(refused)",
         )
         self.assertRegex(
             caseroom_code,
             r"\{fates\.map\(\(d\) => \{\s*"
-            r"const held = d\.state === 'endpoint_suppressed'\s*"
+            r"const wireRefused = hasWireRefusal\(d\.refused\)\s*"
+            r"const held = d\.state === 'endpoint_suppressed' && !wireRefused\s*"
             r"const stop = saysStop\(d\)\s*"
             r"const cause = withheldCauseKey\(d\.state, d\.why, stop\)\s*"
-            r"const said = held && !stop\s*\?\s*null\s*:\s*sentence\(`delivery:\$\{d\.state\}`\)\s*"
+            r"const refusal = wireRefusalKey\(d\.refused\)\s*"
+            r"const said = wireRefused \|\| \(held && !stop\)\s*\?\s*null\s*:\s*sentence\(`delivery:\$\{d\.state\}`\)\s*"
             r"return \(\s*"
             r"<div className=\{`fate \$\{held \? 'held' : 'gone'\}`\}\s*"
-            r"key=\{`\$\{chan\(d\.channel\)\}-\$\{d\.state\}-\$\{cause\}`\}>\s*"
+            r"key=\{`\$\{chan\(d\.channel\)\}-\$\{d\.state\}-\$\{cause\}-\$\{refusal\}`\}>\s*"
             r"<b>\{held \? '◦' : '✕'\}</b>\{' '\}\s*"
             r"\{`\$\{d\.count\} \$\{chan\(d\.channel\)\} · `\}\s*"
-            r"\{held && !stop\s*"
+            r"\{wireRefused && \(\s*"
+            r"<WireRefusedLabel refused=\{d\.refused\} state=\{d\.state\} why=\{d\.why\} channel=\{chan\(d\.channel\)\} />\s*"
+            r"\)\}\s*"
+            r"\{!wireRefused && \(held && !stop\s*"
             r"\?\s*<WithheldWhyLabel why=\{d\.why\} channel=\{chan\(d\.channel\)\} />\s*"
-            r":\s*\(said \?\? d\.state\)\}\s*"
+            r":\s*\(said \?\? d\.state\)\)\}\s*"
             r"</div>\s*\)\s*\}\)\}",
-            "CaseRoom.tsx Delivery fate map must gate delivery:endpoint_suppressed behind stop and render non-STOP causes via WithheldWhyLabel",
+            "CaseRoom.tsx Delivery fate map must gate delivery:endpoint_suppressed behind stop and render wire-refused/non-STOP causes via WireRefusedLabel/WithheldWhyLabel",
         )
         withheld_src = WITHHELD_WHY.read_text(encoding="utf-8")
         labels_match = re.search(

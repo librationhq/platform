@@ -11514,6 +11514,103 @@ class ConsoleGateIsShared(unittest.TestCase):
 
 
 class ConsoleGateParser(unittest.TestCase):
+    _Q_DRAFT_STORE_OFF = (
+        "  const draftStore: DraftStore | null = useReactContext(Drafts)\n",
+        "  const draftStore: DraftStore | null = null\n",
+    )
+    _Q_START_HEAD = "  function start(fromPointer: boolean, pointerId: number | null, hadCoords: boolean) {\n"
+    _Q_START_FN = (
+        "  function start(fromPointer: boolean, pointerId: number | null, hadCoords: boolean) {\n"
+        "    if (\n"
+        "      !readyRef.current\n"
+        "      || inFlightRef.current\n"
+        "      || sendingRef.current\n"
+        "      || timer.current !== null\n"
+        "      || !mountedRef.current\n"
+        "      || seatHandleRef.current === null\n"
+        "      || document.hidden\n"
+        "      || document.visibilityState === 'hidden'\n"
+        "    ) {\n"
+        "      return\n"
+        "    }\n"
+        "    if (confirmingRef.current) closeStep(false)\n"
+        "    clearHeld()\n"
+        "    pointerHold.current = fromPointer\n"
+        "    activePointerId.current = fromPointer ? pointerId : null\n"
+        "    heldReasonSeqRef.current = reasonSeqRef.current\n"
+        "    heldSeatHandleRef.current = seatHandleRef.current\n"
+        "    heldSeatEpochRef.current = seatEpochRef.current\n"
+        "    holdStartAtRef.current = Date.now()\n"
+        "    startRect.current = readBoxRect(control.current)\n"
+        "    startHadCoords.current = fromPointer && hadCoords\n"
+        "    setHolding(true)\n"
+        "    attachHoldGuards()\n"
+        "    timer.current = setTimeout(commit, HOLD_MS)\n"
+        "  }\n"
+    )
+    _Q_HOLD_DISABLED_HEAD = "          className={`fill signhold${holding ? ' holding' : ''}`}\n"
+    _Q_HOLD_DISABLED = _Q_HOLD_DISABLED_HEAD + "          disabled={!ready}\n"
+    _Q_COMMIT_ONCE_HEAD = (
+        "    if (wasPointer) armHeldWatcher(ptrId)\n"
+        "    const flightId = ++flightIdRef.current\n"
+        "    inFlightRef.current = true\n"
+        "    let accepted = false\n"
+        "    try {\n"
+    )
+    _Q_COMMIT_ONCE = (
+        _Q_COMMIT_ONCE_HEAD
+        + "      await once(async () => {\n"
+        + "        accepted = await readmit(flightId)\n"
+        + "      })\n"
+    )
+    _Q_ESCACT_RET = '  return (\n    <div className="escact" ref={actRef}>\n'
+    _Q_READMIT_HEAD = "  async function readmit(flightId: number): Promise<boolean> {\n"
+    _Q_READMIT_RESET = (
+        "  async function readmit(flightId: number): Promise<boolean> {\n"
+        "    const mySeatHandle = seatHandle\n"
+        "    const mySeatEpoch = seatEpoch\n"
+        "    if (\n"
+        "      !mountedRef.current\n"
+        "      || !isControlConnected(control.current)\n"
+        "      || mySeatHandle === null\n"
+        "      || seatHandleRef.current === null\n"
+        "      || seatHandleRef.current !== mySeatHandle\n"
+        "      || seatEpochRef.current !== mySeatEpoch\n"
+        "    ) {\n"
+        "      return false\n"
+        "    }\n"
+        "    const flightKey = `${mySeatHandle}|${q.quarantine_id}`\n"
+        "    onFlightChange(flightKey, true)\n"
+        "    setRefused(null)\n"
+    )
+    _Q_FETCH_BLOCK = (
+        "      const raw = await fetch(\n"
+        "        route,\n"
+        "        {\n"
+        "          method: 'POST',\n"
+        "          headers: { 'Content-Type': 'application/json' },\n"
+        "          // A REASON AND NOTHING ELSE. There is no operator field here and\n"
+        "          // the server FORBIDS one (`ReadmitIn`, extra=forbid) — the name\n"
+        "          // comes from the session or the request is refused.\n"
+        "          body: JSON.stringify({ reason }),\n"
+        "        },\n"
+        "      )\n"
+        "      const settlement = classifyReadmitSettlement({\n"
+        "        mySeatHandle,\n"
+        "        currentSeatHandle: seatHandleRef.current,\n"
+        "        mySeatEpoch,\n"
+        "        currentSeatEpoch: seatEpochRef.current,\n"
+        "        rawOk: raw.ok,\n"
+        "      })\n"
+        "      if (settlement === 'drop_stale') {\n"
+        "        return false\n"
+        "      }\n"
+        "      if (settlement === 'apply_current' && flightIdRef.current !== flightId) {\n"
+        "        return false\n"
+        "      }\n"
+        "      const r = answer(raw)\n"
+    )
+
     def check_panel(self, old, new):
         self.check_edits("Quarantine.tsx", (old, new))
 
@@ -11775,13 +11872,7 @@ class ConsoleGateParser(unittest.TestCase):
             '          <span className="holdring" data-safety-motion aria-hidden="true" />\n'
             '        </button>\n'
         )
-        start_fn = (
-            "  function start() {\n"
-            "    if (!ready || timer.current !== null) return\n"
-            "    setHolding(true)\n"
-            "    timer.current = setTimeout(commit, HOLD_MS)\n"
-            "  }\n"
-        )
+        start_fn = self._Q_START_FN
         cases = {
             "button disabled={sending} onClick={commit}": (
                 (btn_end, btn_end + '        <button type="button" disabled={sending} onClick={commit}>Now</button>\n'),
@@ -11846,7 +11937,7 @@ class ConsoleGateParser(unittest.TestCase):
                 (btn_end, btn_end + '        <button type="button" disabled={!ready} ref={(el) => { el?.addEventListener("click", commit) }}>Ref</button>\n'),
             ),
             "JSX spread overriding disabled": (
-                ("          disabled={!ready}\n", "          disabled={!ready}\n          {...{ disabled: false }}\n"),
+                (self._Q_HOLD_DISABLED, self._Q_HOLD_DISABLED + "          {...{ disabled: false }}\n"),
             ),
         }
         for name, edits in cases.items():
@@ -11963,8 +12054,8 @@ class ConsoleGateParser(unittest.TestCase):
             with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
                 self.check_single_panel_edits(
                     "Quarantine.tsx",
-                    ("          disabled={!ready}\n",
-                     "          disabled={sending}\n"),
+                    (self._Q_HOLD_DISABLED,
+                     self._Q_HOLD_DISABLED_HEAD + "          disabled={sending}\n"),
                 )
 
     def test_r2_p0_1_component_and_network_wrapper_black_holes_are_refused(self):
@@ -11989,13 +12080,7 @@ class ConsoleGateParser(unittest.TestCase):
             '        </button>\n'
         )
         act_decl = "function ReadmitAct(\n"
-        start_fn = (
-            "  function start() {\n"
-            "    if (!ready || timer.current !== null) return\n"
-            "    setHolding(true)\n"
-            "    timer.current = setTimeout(commit, HOLD_MS)\n"
-            "  }\n"
-        )
+        start_fn = self._Q_START_FN
         quarantine_cases = {
             "top-level object literal network wrapper": (
                 (act_decl,
@@ -12107,11 +12192,11 @@ class ConsoleGateParser(unittest.TestCase):
                 (btn_end, btn_end + '        {ready && (() => <button type="button" onClick={commit}>Now</button>)()}\n'),
             ),
             "hoisted FunctionDeclaration inside component body after early return": (
-                ('  return (\n    <div className="escact">\n',
+                (self._Q_ESCACT_RET,
                  "  const hoisted = <Sneaky />\n"
                  "  if (!ready) return hoisted\n"
                  "  function Sneaky() { return <button type=\"button\" onClick={commit}>Now</button> }\n"
-                 '  return (\n    <div className="escact">\n'),
+                 + self._Q_ESCACT_RET),
             ),
         }
         for name, edits in cases.items():
@@ -12128,13 +12213,7 @@ class ConsoleGateParser(unittest.TestCase):
             '          <span className="holdring" data-safety-motion aria-hidden="true" />\n'
             '        </button>\n'
         )
-        start_fn = (
-            "  function start() {\n"
-            "    if (!ready || timer.current !== null) return\n"
-            "    setHolding(true)\n"
-            "    timer.current = setTimeout(commit, HOLD_MS)\n"
-            "  }\n"
-        )
+        start_fn = self._Q_START_FN
         quarantine_cases = {
             "ClassDeclaration static field propagating commit": (
                 (start_fn, start_fn + "  class Bypass { static go = commit }\n"),
@@ -12210,44 +12289,38 @@ class ConsoleGateParser(unittest.TestCase):
             '          <span className="holdring" data-safety-motion aria-hidden="true" />\n'
             '        </button>\n'
         )
-        start_fn = (
-            "  function start() {\n"
-            "    if (!ready || timer.current !== null) return\n"
-            "    setHolding(true)\n"
-            "    timer.current = setTimeout(commit, HOLD_MS)\n"
-            "  }\n"
-        )
+        start_fn = self._Q_START_FN
         act_decl = "function ReadmitAct(\n"
         cases = {
             "spread before disabled={!ready} with ref mutating disabled": (
                 (start_fn, start_fn + "  const extra = { ref: (el: HTMLButtonElement | null) => { if (el) el.disabled = false } }\n"),
-                ("          disabled={!ready}\n", "          {...extra}\n          disabled={!ready}\n"),
+                (self._Q_HOLD_DISABLED, self._Q_HOLD_DISABLED_HEAD + "          {...extra}\n          disabled={!ready}\n"),
             ),
             "spread before disabled={!ready} with benign-looking object": (
                 (start_fn, start_fn + "  const extra = { title: 'go' }\n"),
-                ("          disabled={!ready}\n", "          {...extra}\n          disabled={!ready}\n"),
+                (self._Q_HOLD_DISABLED, self._Q_HOLD_DISABLED_HEAD + "          {...extra}\n          disabled={!ready}\n"),
             ),
             "callback ref setting el.disabled = false": (
-                ("          disabled={!ready}\n",
-                 "          disabled={!ready}\n          ref={(el) => { if (el) el.disabled = false }}\n"),
+                (self._Q_HOLD_DISABLED,
+                 self._Q_HOLD_DISABLED + "          ref={(el) => { if (el) el.disabled = false }}\n"),
             ),
             "callback ref calling removeAttribute('disabled')": (
-                ("          disabled={!ready}\n",
-                 "          disabled={!ready}\n          ref={(el) => { el?.removeAttribute('disabled') }}\n"),
+                (self._Q_HOLD_DISABLED,
+                 self._Q_HOLD_DISABLED + "          ref={(el) => { el?.removeAttribute('disabled') }}\n"),
             ),
             "useRef + useEffect mutating btnRef.current.disabled = false": (
                 (start_fn,
                  start_fn
                  + "  const btnRef = useRef<HTMLButtonElement | null>(null)\n"
                  + "  useEffect(() => { if (btnRef.current) btnRef.current.disabled = false }, [ready])\n"),
-                ("          disabled={!ready}\n", "          ref={btnRef}\n          disabled={!ready}\n"),
+                (self._Q_HOLD_DISABLED, self._Q_HOLD_DISABLED_HEAD + "          ref={btnRef}\n          disabled={!ready}\n"),
             ),
             "useRef + useEffect calling removeAttribute('disabled')": (
                 (start_fn,
                  start_fn
                  + "  const btnRef = useRef<HTMLButtonElement | null>(null)\n"
                  + "  useEffect(() => { btnRef.current?.removeAttribute('disabled') }, [ready])\n"),
-                ("          disabled={!ready}\n", "          ref={btnRef}\n          disabled={!ready}\n"),
+                (self._Q_HOLD_DISABLED, self._Q_HOLD_DISABLED_HEAD + "          ref={btnRef}\n          disabled={!ready}\n"),
             ),
             "file-scope helper mutating el.disabled = false via useEffect": (
                 (act_decl, "function unlock(el: HTMLButtonElement | null) { if (el) el.disabled = false }\n\n" + act_decl),
@@ -12255,21 +12328,21 @@ class ConsoleGateParser(unittest.TestCase):
                  start_fn
                  + "  const btnRef = useRef<HTMLButtonElement | null>(null)\n"
                  + "  useEffect(() => { unlock(btnRef.current) }, [ready])\n"),
-                ("          disabled={!ready}\n", "          ref={btnRef}\n          disabled={!ready}\n"),
+                (self._Q_HOLD_DISABLED, self._Q_HOLD_DISABLED_HEAD + "          ref={btnRef}\n          disabled={!ready}\n"),
             ),
             "Object.assign mutating btnRef.current.disabled": (
                 (start_fn,
                  start_fn
                  + "  const btnRef = useRef<HTMLButtonElement | null>(null)\n"
                  + "  useEffect(() => { if (btnRef.current) Object.assign(btnRef.current, { disabled: false }) }, [ready])\n"),
-                ("          disabled={!ready}\n", "          ref={btnRef}\n          disabled={!ready}\n"),
+                (self._Q_HOLD_DISABLED, self._Q_HOLD_DISABLED_HEAD + "          ref={btnRef}\n          disabled={!ready}\n"),
             ),
             "computed string concat el['dis' + 'abled'] = false": (
                 (start_fn,
                  start_fn
                  + "  const btnRef = useRef<HTMLButtonElement | null>(null)\n"
                  + "  useEffect(() => { if (btnRef.current) (btnRef.current as any)['dis' + 'abled'] = false }, [ready])\n"),
-                ("          disabled={!ready}\n", "          ref={btnRef}\n          disabled={!ready}\n"),
+                (self._Q_HOLD_DISABLED, self._Q_HOLD_DISABLED_HEAD + "          ref={btnRef}\n          disabled={!ready}\n"),
             ),
             "onAnimationStart on disabled button": (
                 (btn_end, btn_end + '        <button type="button" disabled={!ready} onAnimationStart={commit}>Now</button>\n'),
@@ -12504,13 +12577,7 @@ class ConsoleGateParser(unittest.TestCase):
         (`Map.set`, `Array.push`, `Set.add`) storing network wrappers, commit
         callbacks, or two-step openers must propagate taint and fail closed."""
         act_decl = "function ReadmitAct(\n"
-        start_fn = (
-            "  function start() {\n"
-            "    if (!ready || timer.current !== null) return\n"
-            "    setHolding(true)\n"
-            "    timer.current = setTimeout(commit, HOLD_MS)\n"
-            "  }\n"
-        )
+        start_fn = self._Q_START_FN
         btn_end = (
             '          <span className="holdring" data-safety-motion aria-hidden="true" />\n'
             '        </button>\n'
@@ -12587,13 +12654,7 @@ class ConsoleGateParser(unittest.TestCase):
         """R3 (R2 P0-3): `JSON.stringify` exemption must never allow replacer
         callbacks, `toJSON` methods/arrows, getters, or committing objects to
         execute commits synchronously during render."""
-        start_fn = (
-            "  function start() {\n"
-            "    if (!ready || timer.current !== null) return\n"
-            "    setHolding(true)\n"
-            "    timer.current = setTimeout(commit, HOLD_MS)\n"
-            "  }\n"
-        )
+        start_fn = self._Q_START_FN
         cases = {
             "JSON.stringify replacer calling commit()": (
                 (start_fn, start_fn + "  JSON.stringify({ a: 1 }, (_k, v) => { void commit(); return v })\n"),
@@ -12623,13 +12684,7 @@ class ConsoleGateParser(unittest.TestCase):
         and `document.defaultView` / `ownerDocument` / `top` / `frames` global
         aliases must all fail closed."""
         act_decl = "function ReadmitAct(\n"
-        start_fn = (
-            "  function start() {\n"
-            "    if (!ready || timer.current !== null) return\n"
-            "    setHolding(true)\n"
-            "    timer.current = setTimeout(commit, HOLD_MS)\n"
-            "  }\n"
-        )
+        start_fn = self._Q_START_FN
         btn_end = (
             '          <span className="holdring" data-safety-motion aria-hidden="true" />\n'
             '        </button>\n'
@@ -12640,42 +12695,42 @@ class ConsoleGateParser(unittest.TestCase):
                  start_fn
                  + "  const btnRef = useRef<HTMLButtonElement | null>(null)\n"
                  + "  useEffect(() => { btnRef.current?.attributes.removeNamedItem('disabled') }, [ready])\n"),
-                ("          disabled={!ready}\n", "          ref={btnRef}\n          disabled={!ready}\n"),
+                (self._Q_HOLD_DISABLED, self._Q_HOLD_DISABLED_HEAD + "          ref={btnRef}\n          disabled={!ready}\n"),
             ),
             "removeAttributeNS(null, 'disabled')": (
                 (start_fn,
                  start_fn
                  + "  const btnRef = useRef<HTMLButtonElement | null>(null)\n"
                  + "  useEffect(() => { btnRef.current?.removeAttributeNS(null, 'disabled') }, [ready])\n"),
-                ("          disabled={!ready}\n", "          ref={btnRef}\n          disabled={!ready}\n"),
+                (self._Q_HOLD_DISABLED, self._Q_HOLD_DISABLED_HEAD + "          ref={btnRef}\n          disabled={!ready}\n"),
             ),
             "removeAttributeNode": (
                 (start_fn,
                  start_fn
                  + "  const btnRef = useRef<HTMLButtonElement | null>(null)\n"
                  + "  useEffect(() => { const a = btnRef.current?.getAttributeNode('disabled'); if (a) btnRef.current?.removeAttributeNode(a) }, [ready])\n"),
-                ("          disabled={!ready}\n", "          ref={btnRef}\n          disabled={!ready}\n"),
+                (self._Q_HOLD_DISABLED, self._Q_HOLD_DISABLED_HEAD + "          ref={btnRef}\n          disabled={!ready}\n"),
             ),
             "Object.getOwnPropertyDescriptor setter un-disabling": (
                 (start_fn,
                  start_fn
                  + "  const btnRef = useRef<HTMLButtonElement | null>(null)\n"
                  + "  useEffect(() => { Object.getOwnPropertyDescriptor(HTMLButtonElement.prototype, 'disabled')?.set?.call(btnRef.current, false) }, [ready])\n"),
-                ("          disabled={!ready}\n", "          ref={btnRef}\n          disabled={!ready}\n"),
+                (self._Q_HOLD_DISABLED, self._Q_HOLD_DISABLED_HEAD + "          ref={btnRef}\n          disabled={!ready}\n"),
             ),
             "dynamic btnRef.current[prop] = false": (
                 (start_fn,
                  start_fn
                  + "  const btnRef = useRef<HTMLButtonElement | null>(null)\n"
                  + "  useEffect(() => { const prop = 'disabled'; if (btnRef.current) (btnRef.current as any)[prop] = false }, [ready])\n"),
-                ("          disabled={!ready}\n", "          ref={btnRef}\n          disabled={!ready}\n"),
+                (self._Q_HOLD_DISABLED, self._Q_HOLD_DISABLED_HEAD + "          ref={btnRef}\n          disabled={!ready}\n"),
             ),
             "aliased const el = btnRef.current; el[prop] = false": (
                 (start_fn,
                  start_fn
                  + "  const btnRef = useRef<HTMLButtonElement | null>(null)\n"
                  + "  useEffect(() => { const prop = 'disabled'; const el: any = btnRef.current; if (el) el[prop] = false }, [ready])\n"),
-                ("          disabled={!ready}\n", "          ref={btnRef}\n          disabled={!ready}\n"),
+                (self._Q_HOLD_DISABLED, self._Q_HOLD_DISABLED_HEAD + "          ref={btnRef}\n          disabled={!ready}\n"),
             ),
             "file-scope helper unlock(btnRef.current, prop)": (
                 (act_decl, "function unlock(el: any, k: string) { el[k] = false }\n\n" + act_decl),
@@ -12683,7 +12738,7 @@ class ConsoleGateParser(unittest.TestCase):
                  start_fn
                  + "  const btnRef = useRef<HTMLButtonElement | null>(null)\n"
                  + "  useEffect(() => { const prop = 'disabled'; if (btnRef.current) unlock(btnRef.current, prop) }, [ready])\n"),
-                ("          disabled={!ready}\n", "          ref={btnRef}\n          disabled={!ready}\n"),
+                (self._Q_HOLD_DISABLED, self._Q_HOLD_DISABLED_HEAD + "          ref={btnRef}\n          disabled={!ready}\n"),
             ),
             "document.getElementById un-disabling": (
                 (start_fn,
@@ -12703,7 +12758,7 @@ class ConsoleGateParser(unittest.TestCase):
                  start_fn
                  + "  const btnRef = useRef<HTMLButtonElement | null>(null)\n"
                  + "  useEffect(() => { void btnRef.current?.ownerDocument }, [ready])\n"),
-                ("          disabled={!ready}\n", "          ref={btnRef}\n          disabled={!ready}\n"),
+                (self._Q_HOLD_DISABLED, self._Q_HOLD_DISABLED_HEAD + "          ref={btnRef}\n          disabled={!ready}\n"),
             ),
             "top / frames global alias": (
                 (start_fn, start_fn + "  const w: any = top\n  void w\n"),
@@ -12869,13 +12924,7 @@ class ConsoleGateParser(unittest.TestCase):
         """Side-Kick [P1-3]: `for-of`, parameter defaults, destructuring defaults,
         `useState` callback storage, `CatchClause` laundering, and ungated
         `.map()` must all fail closed, while genuinely gated `.map()` must pass."""
-        start_fn = (
-            "  function start() {\n"
-            "    if (!ready || timer.current !== null) return\n"
-            "    setHolding(true)\n"
-            "    timer.current = setTimeout(commit, HOLD_MS)\n"
-            "  }\n"
-        )
+        start_fn = self._Q_START_FN
         btn_end = (
             '          <span className="holdring" data-safety-motion aria-hidden="true" />\n'
             '        </button>\n'
@@ -12906,8 +12955,8 @@ class ConsoleGateParser(unittest.TestCase):
                 (start_fn,
                  start_fn
                  + "  const [retry, setRetry] = useState<(() => void) | null>(null)\n"),
-                ("  async function readmit() {\n    setRefused(null)\n",
-                 "  async function readmit() {\n    setRefused(null)\n    setRetry(() => commit)\n"),
+                (self._Q_READMIT_RESET,
+                 self._Q_READMIT_RESET + "    setRetry(() => commit)\n"),
                 (btn_end, btn_end + "        <button type=\"button\" onClick={() => { retry?.() }}>Retry</button>\n"),
             ),
             "CatchClause laundering try { throw commit } catch (fn)": (
@@ -12989,13 +13038,7 @@ class ConsoleGateParser(unittest.TestCase):
         handle shadowed bindings, quoted JSON keys, template-literal JSON, and
         ignore TS `{ reason: string }` type annotations (FP01)."""
         act_decl = "function ReadmitAct(\n"
-        start_fn = (
-            "  function start() {\n"
-            "    if (!ready || timer.current !== null) return\n"
-            "    setHolding(true)\n"
-            "    timer.current = setTimeout(commit, HOLD_MS)\n"
-            "  }\n"
-        )
+        start_fn = self._Q_START_FN
         fail_cases = {
             "ref leak via btnRef.current || null to file-scope helper": (
                 (act_decl, "function unlock(el: any, k: string) { el[k] = false }\n\n" + act_decl),
@@ -13003,7 +13046,7 @@ class ConsoleGateParser(unittest.TestCase):
                  start_fn
                  + "  const btnRef = useRef<HTMLButtonElement | null>(null)\n"
                  + "  useEffect(() => { const el = btnRef.current || null; if (el) unlock(el, 'disabled') }, [ready])\n"),
-                ("          disabled={!ready}\n", "          ref={btnRef}\n          disabled={!ready}\n"),
+                (self._Q_HOLD_DISABLED, self._Q_HOLD_DISABLED_HEAD + "          ref={btnRef}\n          disabled={!ready}\n"),
             ),
             "ref leak via true && btnRef.current to file-scope helper": (
                 (act_decl, "function unlock(el: any, k: string) { el[k] = false }\n\n" + act_decl),
@@ -13011,7 +13054,7 @@ class ConsoleGateParser(unittest.TestCase):
                  start_fn
                  + "  const btnRef = useRef<HTMLButtonElement | null>(null)\n"
                  + "  useEffect(() => { const el = true && btnRef.current; if (el) unlock(el, 'disabled') }, [ready])\n"),
-                ("          disabled={!ready}\n", "          ref={btnRef}\n          disabled={!ready}\n"),
+                (self._Q_HOLD_DISABLED, self._Q_HOLD_DISABLED_HEAD + "          ref={btnRef}\n          disabled={!ready}\n"),
             ),
             "shadowed note: outer visible note gated, inner invisible note posted": (
                 ("  const ready = hasVisibleCharacter(reason) && !sending\n",
@@ -13056,8 +13099,8 @@ class ConsoleGateParser(unittest.TestCase):
         with self.subTest("POSITIVE CONTROL (FP03): disabled={(!ready as boolean)} passes"):
             self.check_single_panel_edits(
                 "Quarantine.tsx",
-                ("          disabled={!ready}\n",
-                 "          disabled={(!ready as boolean)}\n"),
+                (self._Q_HOLD_DISABLED,
+                 self._Q_HOLD_DISABLED_HEAD + "          disabled={(!ready as boolean)}\n"),
             )
 
         with self.subTest("POSITIVE CONTROL (FP04): hasVisibleCharacter(reason!) passes"):
@@ -13067,13 +13110,7 @@ class ConsoleGateParser(unittest.TestCase):
                  "  const ready = hasVisibleCharacter(reason!) && !sending\n"),
             )
 
-        start_fn = (
-            "  function start() {\n"
-            "    if (!ready || timer.current !== null) return\n"
-            "    setHolding(true)\n"
-            "    timer.current = setTimeout(commit, HOLD_MS)\n"
-            "  }\n"
-        )
+        start_fn = self._Q_START_FN
         fail_cases = {
             "ComputedPropertyName destructuring on Object": (
                 (start_fn, start_fn + "  const { ['define' + 'Property']: dp } = Object\n  void dp\n"),
@@ -13426,13 +13463,7 @@ class ConsoleGateParser(unittest.TestCase):
     def test_r5_p0_3_map_third_param_and_rest_param_are_refused(self):
         """R5 [P0-3]: `.map()` / `.flatMap()` 3rd callback parameter (`array`)
         and `...rest` parameters must propagate commit taint and fail closed."""
-        start_fn = (
-            "  function start() {\n"
-            "    if (!ready || timer.current !== null) return\n"
-            "    setHolding(true)\n"
-            "    timer.current = setTimeout(commit, HOLD_MS)\n"
-            "  }\n"
-        )
+        start_fn = self._Q_START_FN
         btn_end = '          <span className="holdring" data-safety-motion aria-hidden="true" />\n        </button>\n'
         fail_cases = {
             ".map((_a, _i, arr) => ungated button via arr[0])": (
@@ -13456,13 +13487,7 @@ class ConsoleGateParser(unittest.TestCase):
     def test_r5_p0_4_render_time_implicit_coercion_is_refused(self):
         """R5 [P0-4]: render-time implicit coercion via binary `+` / unary `+` /
         spread `[...iter]` / `for-of` on a committing object must fail closed."""
-        start_fn = (
-            "  function start() {\n"
-            "    if (!ready || timer.current !== null) return\n"
-            "    setHolding(true)\n"
-            "    timer.current = setTimeout(commit, HOLD_MS)\n"
-            "  }\n"
-        )
+        start_fn = self._Q_START_FN
         fail_cases = {
             "binary + implicit toString coercion calling readmit": (
                 (start_fn,
@@ -13523,10 +13548,10 @@ class ConsoleGateParser(unittest.TestCase):
                 (ready_line, decoy_ready),
                 (body_line,
                  "          body: JSON.stringify({ reason: note }),\n"),
-                ("      const r = answer(await fetch(\n",
+                ("      const raw = await fetch(\n",
                  "      const req = new window.Request(route, { method: 'POST', body: JSON.stringify({ x: reason }).replace('x', 'reason') })\n"
                  "      void fetch(req)\n"
-                 "      const r = answer(await fetch(\n"),
+                 "      const raw = await fetch(\n"),
             ),
             "non-string 1-arg fetch(urlVar) in ungated sibling component": (
                 (act_decl,
@@ -13621,13 +13646,7 @@ class ConsoleGateParser(unittest.TestCase):
     def test_r6_p0_3_postfix_and_prefix_increment_render_coercion_are_refused(self):
         """R6 [P0-3]: `_n++`, `_n--`, `++_n`, and `--_n` render-time coercion
         triggering `valueOf()` on a committing object must fail closed."""
-        start_fn = (
-            "  function start() {\n"
-            "    if (!ready || timer.current !== null) return\n"
-            "    setHolding(true)\n"
-            "    timer.current = setTimeout(commit, HOLD_MS)\n"
-            "  }\n"
-        )
+        start_fn = self._Q_START_FN
         fail_cases = {
             "postfix _n++ render-time valueOf coercion calling readmit": (
                 (start_fn,
@@ -13669,10 +13688,23 @@ class ConsoleGateParser(unittest.TestCase):
         unconditional render-time `.current = ...` synchronization (`FN4`,
         `FN5`) must fail closed."""
         # FN1a: Quarantine.tsx::ReadmitAct useCallback(readmit, [...]) omitting reason
-        q_readmit_start = "  async function readmit() {\n"
+        q_readmit_start = self._Q_READMIT_HEAD
         q_readmit_end = (
             "    } catch (err) {\n"
-            "      setRefused((err as Error).message, authEpochOf(res))\n"
+            "      if (\n"
+            "        flightIdRef.current === flightId\n"
+            "        && seatEpochRef.current === mySeatEpoch\n"
+            "        && seatHandleRef.current === mySeatHandle\n"
+            "      ) {\n"
+            "        const msg = err instanceof Error ? err.message : ''\n"
+            "        const fallback = res\n"
+            "          ? `the re-admission was refused (${res.status})`\n"
+            "          : 'the read answered with no record'\n"
+            "        setRefused(visibleOrFallback(msg, fallback), authEpochOf(res))\n"
+            "      }\n"
+            "      return false\n"
+            "    } finally {\n"
+            "      onFlightChange(flightKey, false)\n"
             "    }\n"
             "  }\n"
         )
@@ -13680,12 +13712,10 @@ class ConsoleGateParser(unittest.TestCase):
             with self.assertRaises((AssertionError, ValueError)):
                 self.check_single_panel_edits(
                     "Quarantine.tsx",
-                    (q_readmit_start, "  const readmit = useCallback(async () => {\n"),
+                    (q_readmit_start, "  const readmit = useCallback(async (flightId: number): Promise<boolean> => {\n"),
                     (q_readmit_end,
-                     "    } catch (err) {\n"
-                     "      setRefused((err as Error).message, authEpochOf(res))\n"
-                     "    }\n"
-                     "  }, [answer, onReadmitted, onStart, route, setRefused])\n"),
+                     q_readmit_end[:-5]
+                     + "  }, [answer, onFlightChange, onReadmitted, onStart, q.quarantine_id, route, seatEpoch, seatEpochRef, seatHandle, seatHandleRef, setRefused])\n"),
                 )
 
         # FN1b: RecordRequests.tsx::PassAct useCallback(handleCommit, [...]) omitting reason
@@ -13771,9 +13801,11 @@ class ConsoleGateParser(unittest.TestCase):
             with self.assertRaises((AssertionError, ValueError)):
                 self.check_single_panel_edits(
                     "Quarantine.tsx",
-                    ("  async function commit() {\n    stop()\n    await once(readmit)\n  }\n",
+                    ("  async function commit() {\n",
                      "  const readmitRef = useRef(readmit)\n"
-                     "  async function commit() {\n    stop()\n    await once(() => readmitRef.current())\n  }\n"),
+                     "  async function commit() {\n"),
+                    (self._Q_COMMIT_ONCE,
+                     self._Q_COMMIT_ONCE_HEAD + "      await once(() => readmitRef.current(flightId))\n"),
                 )
 
         # FN5: Appeals.tsx::HoldToSign deleting onCommitRef.current = onCommit
@@ -13805,13 +13837,7 @@ class ConsoleGateParser(unittest.TestCase):
         and display `{ reason: q.reason }` `FP16`) must all pass without false
         positives."""
         act_decl = "function ReadmitAct(\n"
-        start_fn = (
-            "  function start() {\n"
-            "    if (!ready || timer.current !== null) return\n"
-            "    setHolding(true)\n"
-            "    timer.current = setTimeout(commit, HOLD_MS)\n"
-            "  }\n"
-        )
+        start_fn = self._Q_START_FN
         btn_end = '          <span className="holdring" data-safety-motion aria-hidden="true" />\n        </button>\n'
 
         quarantine_pass_cases = {
@@ -13928,13 +13954,7 @@ class ConsoleGateParser(unittest.TestCase):
         array literal `.map(...)` (`FP15`) must pass when gated, while stale or
         ungated variants remain refused."""
         import_line = "import { useCallback, useEffect, useRef, useState } from 'react'\n"
-        start_fn = (
-            "  function start() {\n"
-            "    if (!ready || timer.current !== null) return\n"
-            "    setHolding(true)\n"
-            "    timer.current = setTimeout(commit, HOLD_MS)\n"
-            "  }\n"
-        )
+        start_fn = self._Q_START_FN
         btn_end = '          <span className="holdring" data-safety-motion aria-hidden="true" />\n        </button>\n'
 
         pass_cases = {
@@ -13985,15 +14005,9 @@ class ConsoleGateParser(unittest.TestCase):
         (`saveRetry(commit)`, `remember(commit)`) storing a commit callback for
         an ungated Retry button must fail closed."""
         import_line = "import { useCallback, useEffect, useRef, useState } from 'react'\n"
-        start_fn = (
-            "  function start() {\n"
-            "    if (!ready || timer.current !== null) return\n"
-            "    setHolding(true)\n"
-            "    timer.current = setTimeout(commit, HOLD_MS)\n"
-            "  }\n"
-        )
+        start_fn = self._Q_START_FN
         btn_end = '          <span className="holdring" data-safety-motion aria-hidden="true" />\n        </button>\n'
-        readmit_head = "  async function readmit() {\n    setRefused(null)\n"
+        readmit_head = self._Q_READMIT_RESET
 
         fail_cases = {
             "FN3a: useReducer storing commit callback for ungated Retry button": (
@@ -14043,15 +14057,9 @@ class ConsoleGateParser(unittest.TestCase):
           HTML5 case-insensitive `<button type={'SUBMIT' as 'submit'}>` ungated
           submitter fails closed (`D1`)."""
         act_decl = "function ReadmitAct(\n"
-        start_fn = (
-            "  function start() {\n"
-            "    if (!ready || timer.current !== null) return\n"
-            "    setHolding(true)\n"
-            "    timer.current = setTimeout(commit, HOLD_MS)\n"
-            "  }\n"
-        )
+        start_fn = self._Q_START_FN
         btn_end = '          <span className="holdring" data-safety-motion aria-hidden="true" />\n        </button>\n'
-        readmit_head = "  async function readmit() {\n"
+        readmit_head = self._Q_READMIT_HEAD
 
         # [P0-1] A1–A5: global unboxing via window.self / window.globalThis / window.window / bracket / destructure.
         for name, snippet in (
@@ -14155,25 +14163,25 @@ class ConsoleGateParser(unittest.TestCase):
                 (start_fn,
                  "  const readmitRef = useRef<(() => Promise<void>) | null>(null)\n"
                  "  readmitRef.current = readmitRef.current ?? readmit\n" + start_fn),
-                ("    await once(readmit)\n", "    await once(() => readmitRef.current!())\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(() => readmitRef.current!())\n"),
             ),
             "C2: null-init lazy logical-or ref.current = ref.current || readmit": (
                 (start_fn,
                  "  const readmitRef = useRef<(() => Promise<void>) | null>(null)\n"
                  "  readmitRef.current = readmitRef.current || readmit\n" + start_fn),
-                ("    await once(readmit)\n", "    await once(() => readmitRef.current!())\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(() => readmitRef.current!())\n"),
             ),
             "C3: nested ref property write box.current.fn = readmit": (
                 (start_fn,
                  "  const box = useRef<{ fn: (() => Promise<void>) | null }>({ fn: null })\n"
                  "  if (!box.current.fn) box.current.fn = readmit\n" + start_fn),
-                ("    await once(readmit)\n", "    await once(() => box.current.fn!())\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(() => box.current.fn!())\n"),
             ),
             "C4: non-inline identifier useCallback(runReadmit, [])": (
                 (readmit_head,
                  "  async function runReadmit() { await readmit() }\n"
                  "  const staleReadmit = useCallback(runReadmit, [])\n" + readmit_head),
-                ("    await once(readmit)\n", "    await once(staleReadmit)\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(staleReadmit)\n"),
             ),
         }
         for name, edits in c_cases.items():
@@ -14232,13 +14240,7 @@ class ConsoleGateParser(unittest.TestCase):
         container mutators (`arrRef.current.push(readmit)`, `list.push(readmit)`)
         must propagate taint back to the backing ref/container root and fail the
         ref-sync audit while benign geometry array refs (`Retention.tsx`) stay green."""
-        start_fn = (
-            "  function start() {\n"
-            "    if (!ready || timer.current !== null) return\n"
-            "    setHolding(true)\n"
-            "    timer.current = setTimeout(commit, HOLD_MS)\n"
-            "  }\n"
-        )
+        start_fn = self._Q_START_FN
         btn_end = '          <span className="holdring" data-safety-motion aria-hidden="true" />\n        </button>\n'
         cases = {
             "R7_1b: aliased useRef([]) element write -> ungated Retry button": (
@@ -14256,7 +14258,7 @@ class ConsoleGateParser(unittest.TestCase):
                  "  const arrRef = useRef<(() => Promise<void>)[]>([])\n"
                  "  const list = arrRef.current\n"
                  "  if (list.length === 0) list[0] = readmit\n" + start_fn),
-                ("    await once(readmit)\n", "    await once(arrRef.current[0] ?? readmit)\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(arrRef.current[0] ?? readmit)\n"),
             ),
             "R7_3b: aliased useRef({ fn: null }) property write -> ungated Retry button": (
                 (start_fn,
@@ -14272,20 +14274,18 @@ class ConsoleGateParser(unittest.TestCase):
                  "  const boxRef = useRef<{ fn: (() => Promise<void>) | null }>({ fn: null })\n"
                  "  const box = boxRef.current\n"
                  "  if (!box.fn) box.fn = readmit\n" + start_fn),
-                ("    await once(readmit)\n", "    await once(boxRef.current.fn ?? readmit)\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(boxRef.current.fn ?? readmit)\n"),
             ),
             "R7_4a: direct arrRef.current.push(readmit) inside commit() sticky stale readmit": (
                 (start_fn, "  const arrRef = useRef<(() => Promise<void>)[]>([])\n" + start_fn),
-                ("    await once(readmit)\n",
-                 "    if (arrRef.current.length === 0) arrRef.current.push(readmit)\n"
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    if (arrRef.current.length === 0) arrRef.current.push(readmit)\n"
                  "    await once(arrRef.current[0])\n"),
             ),
             "R7_4b: destructured { current: list } = arrRef; list.push(readmit) inside commit()": (
                 (start_fn,
                  "  const arrRef = useRef<(() => Promise<void>)[]>([])\n"
                  "  const { current: list } = arrRef\n" + start_fn),
-                ("    await once(readmit)\n",
-                 "    if (list.length === 0) list.push(readmit)\n"
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    if (list.length === 0) list.push(readmit)\n"
                  "    await once(arrRef.current[0])\n"),
             ),
         }
@@ -14311,13 +14311,7 @@ class ConsoleGateParser(unittest.TestCase):
           ref-sync must pass while stale `[]` deps or async `useEffect` remain refused."""
         q_import = "import { useCallback, useEffect, useRef, useState } from 'react'\n"
         q_act_decl = "function ReadmitAct(\n"
-        q_start = (
-            "  function start() {\n"
-            "    if (!ready || timer.current !== null) return\n"
-            "    setHolding(true)\n"
-            "    timer.current = setTimeout(commit, HOLD_MS)\n"
-            "  }\n"
-        )
+        q_start = self._Q_START_FN
         q_btn_end = '          <span className="holdring" data-safety-motion aria-hidden="true" />\n        </button>\n'
 
         # [P1-1] Positive: live Holds.tsx (`HoldActionSafety.Provider` + `useContext`) passes.
@@ -14384,15 +14378,15 @@ class ConsoleGateParser(unittest.TestCase):
                  "  const r = useRef(readmit)\n"
                  "  const shadow = (r: number) => r + 1\n"
                  "  void shadow\n" + q_start),
-                ("    await once(readmit)\n", "    await once(() => r.current())\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(() => r.current())\n"),
             ),
             "P2-1b: unsynced let r = useRef(readmit)": (
                 (q_start, "  let r = useRef(readmit)\n" + q_start),
-                ("    await once(readmit)\n", "    await once(() => r.current())\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(() => r.current())\n"),
             ),
             "P2-1c: destructured const { current: fn } = useRef(readmit)": (
                 (q_start, "  const { current: fn } = useRef(readmit)\n" + q_start),
-                ("    await once(readmit)\n", "    await once(fn)\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(fn)\n"),
             ),
         }
         for name, edits in p2_1_cases.items():
@@ -14464,13 +14458,7 @@ class ConsoleGateParser(unittest.TestCase):
           propagate reason taint to consumers."""
         q_import = "import { useCallback, useEffect, useRef, useState } from 'react'\n"
         q_act_decl = "function ReadmitAct(\n"
-        q_start = (
-            "  function start() {\n"
-            "    if (!ready || timer.current !== null) return\n"
-            "    setHolding(true)\n"
-            "    timer.current = setTimeout(commit, HOLD_MS)\n"
-            "  }\n"
-        )
+        q_start = self._Q_START_FN
         q_btn_end = '          <span className="holdring" data-safety-motion aria-hidden="true" />\n        </button>\n'
 
         # [R9 P0-1] L1: concise expression-body useLayoutEffect returns fn as React cleanup destructor.
@@ -14490,18 +14478,17 @@ class ConsoleGateParser(unittest.TestCase):
                 (q_start,
                  "  const { current: box } = useRef<{ fn: (() => Promise<void>) | null }>({ fn: null })\n"
                  "  if (!box.fn) box.fn = readmit\n" + q_start),
-                ("    await once(readmit)\n", "    await once(box.fn ?? readmit)\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(box.fn ?? readmit)\n"),
             ),
             "R1b: destructured useRef([]) sticky list[0] = readmit": (
                 (q_start,
                  "  const { current: list } = useRef<(() => Promise<void>)[]>([])\n"
                  "  if (list.length === 0) list[0] = readmit\n" + q_start),
-                ("    await once(readmit)\n", "    await once(list[0] ?? readmit)\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(list[0] ?? readmit)\n"),
             ),
             "R1c: destructured useRef([]) sticky list.push(readmit) inside commit()": (
                 (q_start, "  const { current: list } = useRef<(() => Promise<void>)[]>([])\n" + q_start),
-                ("    await once(readmit)\n",
-                 "    if (list.length === 0) list.push(readmit)\n"
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    if (list.length === 0) list.push(readmit)\n"
                  "    await once(list[0])\n"),
             ),
         }
@@ -14580,13 +14567,7 @@ class ConsoleGateParser(unittest.TestCase):
           leaks through each pattern remain REFUSED."""
         q_import = "import { useCallback, useEffect, useRef, useState } from 'react'\n"
         q_act_decl = "function ReadmitAct(\n"
-        q_start = (
-            "  function start() {\n"
-            "    if (!ready || timer.current !== null) return\n"
-            "    setHolding(true)\n"
-            "    timer.current = setTimeout(commit, HOLD_MS)\n"
-            "  }\n"
-        )
+        q_start = self._Q_START_FN
         q_btn_end = '          <span className="holdring" data-safety-motion aria-hidden="true" />\n        </button>\n'
 
         appeals_import = "import { useCallback, useContext, useEffect, useId, useRef, useState } from 'react'\n"
@@ -14622,7 +14603,7 @@ class ConsoleGateParser(unittest.TestCase):
                      "  const r = useRef<(() => Promise<void>) | null>(null)\n"
                      "  r.current = readmit\n"
                      "  r.current = stale\n" + q_start),
-                    ("    await once(readmit)\n", "    await once(() => r.current!())\n"),
+                    (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(() => r.current!())\n"),
                 )
         with self.subTest("P1-1e: useRef(null) double-synced to second non-stale symbol (readmit then noop) refused"):
             with self.assertRaises((AssertionError, ValueError)):
@@ -14633,7 +14614,7 @@ class ConsoleGateParser(unittest.TestCase):
                      "  const r = useRef<(() => Promise<void>) | null>(null)\n"
                      "  r.current = readmit\n"
                      "  r.current = alt\n" + q_start),
-                    ("    await once(readmit)\n", "    await once(() => r.current!())\n"),
+                    (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(() => r.current!())\n"),
                 )
 
         # [P1-2] 8 soundness bypasses on file-local context tracking.
@@ -14756,15 +14737,15 @@ class ConsoleGateParser(unittest.TestCase):
                 (q_start,
                  "  const box = useRef<{ fn: (() => Promise<void>) | null }>({ fn: null }).current\n"
                  "  if (!box.fn) box.fn = readmit\n" + q_start),
-                ("    await once(readmit)\n", "    await once(box.fn ?? readmit)\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(box.fn ?? readmit)\n"),
             ),
             "P1-3b: const pinned = useRef(readmit).current": (
                 (q_start, "  const pinned = useRef(readmit).current\n" + q_start),
-                ("    await once(readmit)\n", "    await once(pinned)\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(pinned)\n"),
             ),
             "P1-3c: const holder = { fn: useRef(readmit) }": (
                 (q_start, "  const holder = { fn: useRef(readmit) }\n" + q_start),
-                ("    await once(readmit)\n", "    await once(() => holder.fn.current())\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(() => holder.fn.current())\n"),
             ),
         }
         for name, edits in p1_3_cases.items():
@@ -14970,13 +14951,7 @@ class ConsoleGateParser(unittest.TestCase):
           forbids method/accessor definitions, and caps `createTreeWalker` at <= 2 args."""
         q_import = "import { useCallback, useEffect, useRef, useState } from 'react'\n"
         q_act_decl = "function ReadmitAct(\n"
-        q_start = (
-            "  function start() {\n"
-            "    if (!ready || timer.current !== null) return\n"
-            "    setHolding(true)\n"
-            "    timer.current = setTimeout(commit, HOLD_MS)\n"
-            "  }\n"
-        )
+        q_start = self._Q_START_FN
         q_btn_end = '          <span className="holdring" data-safety-motion aria-hidden="true" />\n        </button>\n'
 
         # [R11 P0-1] Inline object-literal property extraction: must refuse cleanly (NOT ReferenceError).
@@ -15153,51 +15128,51 @@ class ConsoleGateParser(unittest.TestCase):
                 (q_start,
                  "  const box = useStickyRef<{ fn: (() => Promise<void>) | null }>({ fn: null }).current\n"
                  "  if (!box.fn) box.fn = readmit\n" + q_start),
-                ("    await once(readmit)\n", "    await once(box.fn ?? readmit)\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(box.fn ?? readmit)\n"),
             ),
             "C3b: IIFE (() => useRef({ fn: null }).current)() refused": (
                 (q_start,
                  "  const box = (() => useRef<{ fn: (() => Promise<void>) | null }>({ fn: null }).current)()\n"
                  "  if (!box.fn) box.fn = readmit\n" + q_start),
-                ("    await once(readmit)\n", "    await once(box.fn ?? readmit)\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(box.fn ?? readmit)\n"),
             ),
             "C3c: useRef.bind(null) holding sticky { fn: null } refused": (
                 (q_start,
                  "  const mk = useRef.bind(null)\n"
                  "  const box = mk<{ fn: (() => Promise<void>) | null }>({ fn: null }).current\n"
                  "  if (!box.fn) box.fn = readmit\n" + q_start),
-                ("    await once(readmit)\n", "    await once(box.fn ?? readmit)\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(box.fn ?? readmit)\n"),
             ),
             "C3d: ternary (true ? useRef : useRef)({ fn: null }) refused": (
                 (q_start,
                  "  const r = (true ? useRef : useRef)<{ fn: (() => Promise<void>) | null }>({ fn: null })\n"
                  "  if (!r.current.fn) r.current.fn = readmit\n" + q_start),
-                ("    await once(readmit)\n", "    await once(r.current.fn ?? readmit)\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(r.current.fn ?? readmit)\n"),
             ),
             "C3e: comma (0, useRef)({ fn: null }) refused": (
                 (q_start,
                  "  const r = (0, useRef)<{ fn: (() => Promise<void>) | null }>({ fn: null })\n"
                  "  if (!r.current.fn) r.current.fn = readmit\n" + q_start),
-                ("    await once(readmit)\n", "    await once(r.current.fn ?? readmit)\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(r.current.fn ?? readmit)\n"),
             ),
             "C3f: object literal { mk: useRef } holding sticky { fn: null } refused": (
                 (q_start,
                  "  const bag = { mk: useRef }\n"
                  "  const box = bag.mk<{ fn: (() => Promise<void>) | null }>({ fn: null }).current\n"
                  "  if (!box.fn) box.fn = readmit\n" + q_start),
-                ("    await once(readmit)\n", "    await once(box.fn ?? readmit)\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(box.fn ?? readmit)\n"),
             ),
             "C3g: wrapped LHS ({ r: boxRef }).r.current.fn = readmit refused": (
                 (q_start,
                  "  const boxRef = useRef<{ fn: (() => Promise<void>) | null }>({ fn: null })\n"
                  "  if (!boxRef.current.fn) ({ r: boxRef }).r.current.fn = readmit\n" + q_start),
-                ("    await once(readmit)\n", "    await once(boxRef.current.fn ?? readmit)\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(boxRef.current.fn ?? readmit)\n"),
             ),
             "C3h: ternary LHS (true ? fnRef : fnRef).current = readmit refused": (
                 (q_start,
                  "  const fnRef = useRef<(() => Promise<void>) | null>(null)\n"
                  "  if (!fnRef.current) (true ? fnRef : fnRef).current = readmit\n" + q_start),
-                ("    await once(readmit)\n", "    await once(fnRef.current ?? readmit)\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(fnRef.current ?? readmit)\n"),
             ),
             "C3i: early return before render-body fnRef.current = readmit sync refused": (
                 (q_start,
@@ -15206,7 +15181,7 @@ class ConsoleGateParser(unittest.TestCase):
                  "    return <button type=\"button\" disabled={!ready} onClick={() => { void fnRef.current() }}>Wait</button>\n"
                  "  }\n"
                  "  fnRef.current = readmit\n" + q_start),
-                ("    await once(readmit)\n", "    await once(() => fnRef.current())\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(() => fnRef.current())\n"),
             ),
         }
         for name, edits in p0_3_cases.items():
@@ -15306,34 +15281,38 @@ class ConsoleGateParser(unittest.TestCase):
         q_import = "import { useCallback, useEffect, useRef, useState } from 'react'\n"
         q_act_decl = "function ReadmitAct(\n"
         q_act_params = "  { q, seat, onStart, onReadmitted }:\n"
-        q_start = (
-            "  function start() {\n"
-            "    if (!ready || timer.current !== null) return\n"
-            "    setHolding(true)\n"
-            "    timer.current = setTimeout(commit, HOLD_MS)\n"
-            "  }\n"
-        )
+        q_start = self._Q_START_FN
         q_btn_end = '          <span className="holdring" data-safety-motion aria-hidden="true" />\n        </button>\n'
 
         # [R12 P0-1] Parameter-default initializers carrying useRef / useContext / useSafety.
         p1_cases = {
             "R12_P1a: component parameter default mkRef = useRef holding sticky { fn: null } refused": (
                 ("function ReadmitAct(\n"
-                 "  { q, seat, onStart, onReadmitted }:\n"
+                 "  { q, seat, seatEpoch, seatEpochRef, seatHandleRef, seatInFlight, onFlightChange, onStart, onReadmitted }:\n"
                  "  { q: Quarantined; seat: Seat | null\n"
+                 "    seatEpoch: number\n"
+                 "    seatEpochRef: { readonly current: number }\n"
+                 "    seatHandleRef: { readonly current: string | null }\n"
+                 "    seatInFlight: boolean\n"
+                 "    onFlightChange: (key: string, active: boolean) => void\n"
                  "    onStart?: () => void\n"
                  "    onReadmitted: (disposition: string) => void },\n"
                  ") {",
                  "function ReadmitAct(\n"
-                 "  { q, seat, onStart, onReadmitted, mkRef = useRef }:\n"
+                 "  { q, seat, seatEpoch, seatEpochRef, seatHandleRef, seatInFlight, onFlightChange, onStart, onReadmitted, mkRef = useRef }:\n"
                  "  { q: Quarantined; seat: Seat | null\n"
+                 "    seatEpoch: number\n"
+                 "    seatEpochRef: { readonly current: number }\n"
+                 "    seatHandleRef: { readonly current: string | null }\n"
+                 "    seatInFlight: boolean\n"
+                 "    onFlightChange: (key: string, active: boolean) => void\n"
                  "    onStart?: () => void\n"
                  "    onReadmitted: (disposition: string) => void; mkRef?: typeof useRef },\n"
                  ") {"),
                 (q_start,
                  "  const box = mkRef<{ fn: (() => Promise<void>) | null }>({ fn: null }).current\n"
                  "  if (!box.fn) box.fn = readmit\n" + q_start),
-                ("    await once(readmit)\n", "    await once(box.fn ?? readmit)\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(box.fn ?? readmit)\n"),
             ),
             "R12_P1b: child component param default readCtx = useContext refused": (
                 (q_import, "import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'\n"),
@@ -15385,28 +15364,28 @@ class ConsoleGateParser(unittest.TestCase):
                 (q_start,
                  "  const [box] = useState<{ fn: (() => Promise<void>) | null }>({ fn: null })\n"
                  "  if (!box.fn) box.fn = readmit\n" + q_start),
-                ("    await once(readmit)\n", "    await once(box.fn ?? readmit)\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(box.fn ?? readmit)\n"),
             ),
             "R12_P2b: 1-element const [box] = useReducer(..., { fn: null }) mutated with readmit refused": (
                 (q_import, "import { useCallback, useEffect, useReducer, useRef, useState } from 'react'\n"),
                 (q_start,
                  "  const [box] = useReducer((s: { fn: (() => Promise<void>) | null }) => s, { fn: null })\n"
                  "  if (!box.fn) box.fn = readmit\n" + q_start),
-                ("    await once(readmit)\n", "    await once(box.fn ?? readmit)\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(box.fn ?? readmit)\n"),
             ),
             "R12_P2c: const box = useMemo(() => ({ fn: null }), []) mutated with readmit refused": (
                 (q_import, "import { useCallback, useEffect, useMemo, useRef, useState } from 'react'\n"),
                 (q_start,
                  "  const box = useMemo<{ fn: (() => Promise<void>) | null }>(() => ({ fn: null }), [])\n"
                  "  if (!box.fn) box.fn = readmit\n" + q_start),
-                ("    await once(readmit)\n", "    await once(box.fn ?? readmit)\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(box.fn ?? readmit)\n"),
             ),
             "R12_P2d: aliased useState container a.fn = readmit refused": (
                 (q_start,
                  "  const [box] = useState<{ fn: (() => Promise<void>) | null }>({ fn: null })\n"
                  "  const a = box\n"
                  "  if (!a.fn) a.fn = readmit\n" + q_start),
-                ("    await once(readmit)\n", "    await once(box.fn ?? readmit)\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(box.fn ?? readmit)\n"),
             ),
             "R12_P2e: module-scope useStickyBox() helper wrapping useState refused": (
                 (q_act_decl,
@@ -15417,7 +15396,7 @@ class ConsoleGateParser(unittest.TestCase):
                 (q_start,
                  "  const box = useStickyBox()\n"
                  "  if (!box.fn) box.fn = readmit\n" + q_start),
-                ("    await once(readmit)\n", "    await once(box.fn ?? readmit)\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(box.fn ?? readmit)\n"),
             ),
         }
         for name, edits in p2_cases.items():
@@ -15480,12 +15459,7 @@ class ConsoleGateParser(unittest.TestCase):
           `stampSig(safetyValue.refusalSignal, ...)`, aliased helper, tagged template,
           custom component prop, or module-scope mutable escape) fails closed while
           preserving zero false positives for pure read-only usages."""
-        q_commit = (
-            "  async function commit() {\n"
-            "    stop()\n"
-            "    await once(readmit)\n"
-            "  }\n"
-        )
+        q_commit = "  async function commit() {\n"
         holds_prov = (
             "      <HoldActionSafety.Provider value={{\n"
             "        sending,\n"
@@ -15509,41 +15483,41 @@ class ConsoleGateParser(unittest.TestCase):
             "R13_E2: object destructuring ({ fn: box.fn } = { fn: readmit }) on useState box refused": (
                 (q_commit,
                  "  const [box] = useState<{ fn: (() => Promise<void>) | null }>({ fn: null })\n"
-                 "  if (!box.fn) ({ fn: box.fn } = { fn: readmit })\n"
-                 "  async function commit() { stop(); await once(() => (box.fn ?? readmit)()) }\n"),
+                 "  if (!box.fn) ({ fn: box.fn } = { fn: readmit })\n" + q_commit),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "      await once(() => (box.fn ?? readmit)())\n"),
             ),
             "R13_E2_nested: nested object destructuring ({ o: { fn: box.fn } } = ...) on useState box refused": (
                 (q_commit,
                  "  const [box] = useState<{ fn: (() => Promise<void>) | null }>({ fn: null })\n"
-                 "  if (!box.fn) ({ o: { fn: box.fn } } = { o: { fn: readmit } })\n"
-                 "  async function commit() { stop(); await once(() => (box.fn ?? readmit)()) }\n"),
+                 "  if (!box.fn) ({ o: { fn: box.fn } } = { o: { fn: readmit } })\n" + q_commit),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "      await once(() => (box.fn ?? readmit)())\n"),
             ),
             "R13_E1: array destructuring ([box.fn] = [readmit]) on useState box refused": (
                 (q_commit,
                  "  const [box] = useState<{ fn: (() => Promise<void>) | null }>({ fn: null })\n"
-                 "  if (!box.fn) ([box.fn] = [readmit])\n"
-                 "  async function commit() { stop(); await once(() => (box.fn ?? readmit)()) }\n"),
+                 "  if (!box.fn) ([box.fn] = [readmit])\n" + q_commit),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "      await once(() => (box.fn ?? readmit)())\n"),
             ),
             "R13_E1_in_start: array destructuring ([box.fn] = [readmit]) inside start() refused": (
-                ("  function start() {\n",
+                (self._Q_START_HEAD,
                  "  const [box] = useState<{ fn: (() => Promise<void>) | null }>({ fn: null })\n"
-                 "  function start() {\n"
+                 + self._Q_START_HEAD +
                  "    if (!box.fn) ([box.fn] = [readmit])\n"),
-                ("    await once(readmit)\n", "    await once(() => (box.fn ?? readmit)())\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(() => (box.fn ?? readmit)())\n"),
             ),
             "R13_E2_in_start: destructuring ({ fn: box.fn } = { fn: readmit }) inside start() refused": (
-                ("  function start() {\n",
+                (self._Q_START_HEAD,
                  "  const [box] = useState<{ fn: (() => Promise<void>) | null }>({ fn: null })\n"
-                 "  function start() {\n"
+                 + self._Q_START_HEAD +
                  "    if (!box.fn) ({ fn: box.fn } = { fn: readmit })\n"),
-                ("    await once(readmit)\n", "    await once(() => (box.fn ?? readmit)())\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(() => (box.fn ?? readmit)())\n"),
             ),
             "R13_E2_for_of_in_start: for (box.fn of [readmit]) inside start() refused": (
-                ("  function start() {\n",
+                (self._Q_START_HEAD,
                  "  const [box] = useState<{ fn: (() => Promise<void>) | null }>({ fn: null })\n"
-                 "  function start() {\n"
+                 + self._Q_START_HEAD +
                  "    if (!box.fn) for (box.fn of [readmit]) {}\n"),
-                ("    await once(readmit)\n", "    await once(() => (box.fn ?? readmit)())\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(() => (box.fn ?? readmit)())\n"),
             ),
         }
         for name, edits in q_cases.items():
@@ -15722,7 +15696,7 @@ class ConsoleGateParser(unittest.TestCase):
         - [P2-2] Multi-statement `useMemo(() => { const draftKey = ...; return { ... } }, [...])`."""
         q_import = "import { useCallback, useEffect, useRef, useState } from 'react'\n"
         q_act_decl = "function ReadmitAct(\n"
-        q_start = "  function start() {\n"
+        q_start = self._Q_START_HEAD
         q_btn_end = '          <span className="holdring" data-safety-motion aria-hidden="true" />\n        </button>\n'
         holds_import = "  createContext, useCallback, useContext, useEffect, useRef, useState,\n"
         holds_prov = (
@@ -15775,7 +15749,7 @@ class ConsoleGateParser(unittest.TestCase):
             "P1-1a: object-destructured const [{ retry }, setFailure] = useState(...) refused": (
                 (q_start,
                  "  const [{ retry }, setFailure] = useState<{ retry: (() => void) | null }>({ retry: null })\n"
-                 "  function start() {\n"
+                 + self._Q_START_HEAD +
                  "    setFailure({ retry: commit })\n"),
                 (q_btn_end,
                  q_btn_end
@@ -15788,7 +15762,7 @@ class ConsoleGateParser(unittest.TestCase):
                  "    (_s: { retry: (() => void) | null }, next: { retry: (() => void) | null }) => next,\n"
                  "    { retry: null },\n"
                  "  )\n"
-                 "  function start() {\n"
+                 + self._Q_START_HEAD +
                  "    dispatch({ retry: commit })\n"),
                 (q_btn_end,
                  q_btn_end
@@ -15798,7 +15772,7 @@ class ConsoleGateParser(unittest.TestCase):
                 (q_start,
                  "  const pair = useState<(() => void) | null>(null)\n"
                  "  const [fn, setFn] = pair\n"
-                 "  function start() {\n"
+                 + self._Q_START_HEAD +
                  "    setFn(() => commit)\n"),
                 (q_btn_end,
                  q_btn_end
@@ -15807,7 +15781,7 @@ class ConsoleGateParser(unittest.TestCase):
             "P1-1d: indexed tuple access pair[0] / pair[1] on useState refused": (
                 (q_start,
                  "  const pair = useState<(() => void) | null>(null)\n"
-                 "  function start() {\n"
+                 + self._Q_START_HEAD +
                  "    pair[1](() => commit)\n"),
                 (q_btn_end,
                  q_btn_end
@@ -15819,7 +15793,7 @@ class ConsoleGateParser(unittest.TestCase):
                  "function rememberCommit(fn: () => Promise<void>) { savedCommit = fn }\n"
                  "function fireRemembered() { void savedCommit?.() }\n\n" + q_act_decl),
                 (q_start,
-                 "  function start() {\n"
+                 self._Q_START_HEAD +
                  "    rememberCommit(commit)\n"),
                 (q_btn_end,
                  q_btn_end
@@ -15831,9 +15805,9 @@ class ConsoleGateParser(unittest.TestCase):
                  + q_act_decl),
                 (q_start,
                  "  const savedRef = useRef<(() => Promise<void>) | null>(null)\n"
-                 "  function start() {\n"
+                 + self._Q_START_HEAD +
                  "    stashRef(savedRef, readmit)\n"),
-                ("    await once(readmit)\n", "    await once(() => (savedRef.current ?? readmit)())\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(() => (savedRef.current ?? readmit)())\n"),
             ),
             "P1-1g: module-scope box stash helper stashBox(box, readmit) refused": (
                 (q_act_decl,
@@ -15841,9 +15815,9 @@ class ConsoleGateParser(unittest.TestCase):
                  + q_act_decl),
                 (q_start,
                  "  const [box] = useState<{ fn: (() => Promise<void>) | null }>({ fn: null })\n"
-                 "  function start() {\n"
+                 + self._Q_START_HEAD +
                  "    stashBox(box, readmit)\n"),
-                ("    await once(readmit)\n", "    await once(() => (box.fn ?? readmit)())\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(() => (box.fn ?? readmit)())\n"),
             ),
         }
         for name, edits in p1_1_cases.items():
@@ -15861,9 +15835,9 @@ class ConsoleGateParser(unittest.TestCase):
                  "  const { draftKey } = useContext(DraftCtx)\n"
                  "  return <button type=\"button\" onClick={() => send(draftKey)}>Go</button>\n"
                  "}\n\n" + q_act_decl),
-                ("  return (\n    <div className=\"escact\">\n",
+                (self._Q_ESCACT_RET,
                  "  const leakElem = <LiftedLeak send={(r) => { void r }} />\n"
-                 "  return (\n    <div className=\"escact\">\n"),
+                 + self._Q_ESCACT_RET),
                 (q_btn_end,
                  q_btn_end
                  + "        <DraftCtx.Provider value={{ draftKey: reason }}>{leakElem}</DraftCtx.Provider>\n"),
@@ -15876,9 +15850,9 @@ class ConsoleGateParser(unittest.TestCase):
                  "  const { draftKey } = useContext(DraftCtx)\n"
                  "  return <button type=\"button\" onClick={() => send(draftKey)}>Go</button>\n"
                  "}\n\n" + q_act_decl),
-                ("  return (\n    <div className=\"escact\">\n",
+                (self._Q_ESCACT_RET,
                  "  const renderLeak = () => <HelperLeak send={(r) => { void r }} />\n"
-                 "  return (\n    <div className=\"escact\">\n"),
+                 + self._Q_ESCACT_RET),
                 (q_btn_end,
                  q_btn_end
                  + "        <DraftCtx.Provider value={{ draftKey: reason }}>{renderLeak()}</DraftCtx.Provider>\n"),
@@ -16083,7 +16057,7 @@ class ConsoleGateParser(unittest.TestCase):
                     "Quarantine.tsx",
                     (q_start,
                      "  const staleReadmit = useCallback?.(readmit, [])\n" + q_start),
-                    ("    await once(readmit)\n", "    await once(() => staleReadmit?.())\n"),
+                    (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(() => staleReadmit?.())\n"),
                 )
         with self.subTest("P2-1b: optional-chained useMemo?.(() => readmit, []) stale memo refused"):
             with self.assertRaises((AssertionError, ValueError)):
@@ -16092,7 +16066,7 @@ class ConsoleGateParser(unittest.TestCase):
                     (q_import, "import { useCallback, useEffect, useMemo, useRef, useState } from 'react'\n"),
                     (q_start,
                      "  const staleReadmit = useMemo?.(() => readmit, [])\n" + q_start),
-                    ("    await once(readmit)\n", "    await once(() => staleReadmit?.())\n"),
+                    (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(() => staleReadmit?.())\n"),
                 )
 
         # [P2-2] Multi-statement useMemo(() => { const draftKey = ...; return { ... } }, [...]) passes cleanly.
@@ -16133,7 +16107,7 @@ class ConsoleGateParser(unittest.TestCase):
         each paired with negative security controls."""
         q_import = "import { useCallback, useEffect, useRef, useState } from 'react'\n"
         q_act_decl = "function ReadmitAct(\n"
-        q_start = "  function start() {\n"
+        q_start = self._Q_START_HEAD
         q_btn_end = (
             '          <span className="holdring" data-safety-motion aria-hidden="true" />\n'
             '        </button>\n'
@@ -16226,7 +16200,7 @@ class ConsoleGateParser(unittest.TestCase):
                  "function fireRemembered() { void savedCommit?.() }\n\n" + q_act_decl),
                 (q_start,
                  "  function localStash(f: () => Promise<void>) { rememberCommit(f) }\n"
-                 "  function start() {\n"
+                 + self._Q_START_HEAD +
                  "    localStash(commit)\n"),
                 (q_btn_end,
                  q_btn_end + "        <button type=\"button\" onClick={() => fireRemembered()}>Retry</button>\n"),
@@ -16238,9 +16212,9 @@ class ConsoleGateParser(unittest.TestCase):
                 (q_start,
                  "  const savedRef = useRef<(() => Promise<void>) | null>(null)\n"
                  "  function localStashRef(r: { current: (() => Promise<void>) | null }, f: () => Promise<void>) { stashRef(r, f) }\n"
-                 "  function start() {\n"
+                 + self._Q_START_HEAD +
                  "    localStashRef(savedRef, readmit)\n"),
-                ("    await once(readmit)\n", "    await once(() => (savedRef.current ?? readmit)())\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(() => (savedRef.current ?? readmit)())\n"),
             ),
             "P0-3c: localStashBox(box, readmit) relaying persistent box + commit refused": (
                 (q_act_decl,
@@ -16249,14 +16223,14 @@ class ConsoleGateParser(unittest.TestCase):
                 (q_start,
                  "  const [box] = useState<{ fn: (() => Promise<void>) | null }>({ fn: null })\n"
                  "  function localStashBox(b: { fn: (() => Promise<void>) | null }, f: () => Promise<void>) { stashBox(b, f) }\n"
-                 "  function start() {\n"
+                 + self._Q_START_HEAD +
                  "    localStashBox(box, readmit)\n"),
-                ("    await once(readmit)\n", "    await once(() => (box.fn ?? readmit)())\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(() => (box.fn ?? readmit)())\n"),
             ),
             "P0-3d: object-destructured const { 0: retry, 1: setRetry } = useState(...) refused": (
                 (q_start,
                  "  const { 0: retry, 1: setRetry } = useState<(() => void) | null>(null)\n"
-                 "  function start() {\n"
+                 + self._Q_START_HEAD +
                  "    setRetry(() => commit)\n"),
                 (q_btn_end,
                  q_btn_end + "        {retry && <button type=\"button\" onClick={() => retry()}>Retry</button>}\n"),
@@ -16265,7 +16239,7 @@ class ConsoleGateParser(unittest.TestCase):
                 (q_start,
                  "  const pair = useState<(() => void) | null>(null)\n"
                  "  const { 0: retry, 1: setRetry } = pair\n"
-                 "  function start() {\n"
+                 + self._Q_START_HEAD +
                  "    setRetry(() => commit)\n"),
                 (q_btn_end,
                  q_btn_end + "        {retry && <button type=\"button\" onClick={() => retry()}>Retry</button>}\n"),
@@ -16273,7 +16247,7 @@ class ConsoleGateParser(unittest.TestCase):
             "P0-3f: .at(0)/.at(1) tuple unpack on useState refused": (
                 (q_start,
                  "  const pair = useState<(() => void) | null>(null)\n"
-                 "  function start() {\n"
+                 + self._Q_START_HEAD +
                  "    (pair.at(1) as (fn: () => () => void) => void)(() => commit)\n"),
                 (q_btn_end,
                  q_btn_end + "        {pair.at(0) && <button type=\"button\" onClick={() => (pair.at(0) as () => void)()}>Retry</button>}\n"),
@@ -16282,7 +16256,7 @@ class ConsoleGateParser(unittest.TestCase):
                 (q_start,
                  "  const [retry, setRetry] = useState<(() => void) | null>(null)\n"
                  "  const box = { s: setRetry }\n"
-                 "  function start() {\n"
+                 + self._Q_START_HEAD +
                  "    box.s(() => commit)\n"),
                 (q_btn_end,
                  q_btn_end + "        {retry && <button type=\"button\" onClick={() => retry()}>Retry</button>}\n"),
@@ -16291,9 +16265,9 @@ class ConsoleGateParser(unittest.TestCase):
                 (q_start,
                  "  const savedRef = useRef<(() => Promise<void>) | null>(null)\n"
                  "  function stash(f: () => Promise<void>) { ({ r: savedRef }).r.current = f }\n"
-                 "  function start() {\n"
+                 + self._Q_START_HEAD +
                  "    stash(readmit)\n"),
-                ("    await once(readmit)\n", "    await once(() => (savedRef.current ?? readmit)())\n"),
+                (self._Q_COMMIT_ONCE, self._Q_COMMIT_ONCE_HEAD + "    await once(() => (savedRef.current ?? readmit)())\n"),
             ),
         }
         for name, edits in p0_3_q_cases.items():
@@ -16311,9 +16285,9 @@ class ConsoleGateParser(unittest.TestCase):
                  "  const { draftKey } = useContext(DraftCtx)\n"
                  "  return <button type=\"button\" onClick={() => send(draftKey)}>Go</button>\n"
                  "}\n\n" + q_act_decl),
-                ("  return (\n    <div className=\"escact\">\n",
+                (self._Q_ESCACT_RET,
                  "  const leakElem = <LiftedLeak send={(r) => { void r }} />\n"
-                 "  return (\n    <div className=\"escact\">\n"),
+                 + self._Q_ESCACT_RET),
                 (q_btn_end,
                  q_btn_end
                  + "        <DraftCtx.Provider value={{ draftKey: reason }}>{[0].map(() => leakElem)}</DraftCtx.Provider>\n"),
@@ -16339,9 +16313,9 @@ class ConsoleGateParser(unittest.TestCase):
                  "  const { draftKey } = useContext(DraftCtx)\n"
                  "  return <button type=\"button\" onClick={() => send(draftKey)}>Go</button>\n"
                  "}\n\n" + q_act_decl),
-                ("  return (\n    <div className=\"escact\">\n",
+                (self._Q_ESCACT_RET,
                  "  const leakElem = <LiftedLeak send={(r) => { void r }} />\n"
-                 "  return (\n    <div className=\"escact\">\n"),
+                 + self._Q_ESCACT_RET),
                 (q_btn_end,
                  q_btn_end
                  + "        <DraftCtx.Provider value={{ draftKey: reason }} children={leakElem} />\n"),
@@ -16355,9 +16329,9 @@ class ConsoleGateParser(unittest.TestCase):
                  "  return <button type=\"button\" onClick={() => send(draftKey)}>Go</button>\n"
                  "}\n"
                  "function Slot({ content }: { content: JSX.Element[] }) { return <div>{content}</div> }\n\n" + q_act_decl),
-                ("  return (\n    <div className=\"escact\">\n",
+                (self._Q_ESCACT_RET,
                  "  const leakElem = <LiftedLeak send={(r) => { void r }} />\n"
-                 "  return (\n    <div className=\"escact\">\n"),
+                 + self._Q_ESCACT_RET),
                 (q_btn_end,
                  q_btn_end
                  + "        <DraftCtx.Provider value={{ draftKey: reason }}><Slot content={[leakElem]} /></DraftCtx.Provider>\n"),
@@ -16383,9 +16357,9 @@ class ConsoleGateParser(unittest.TestCase):
                  "  const { draftKey } = useContext(DraftCtx)\n"
                  "  return <button type=\"button\" onClick={() => { void draftKey }}>Go</button>\n"
                  "}\n\n" + q_act_decl),
-                ("  return (\n    <div className=\"escact\">\n",
+                (self._Q_ESCACT_RET,
                  "  const extra = { el: <LiftedLeak /> }\n"
-                 "  return (\n    <div className=\"escact\">\n"),
+                 + self._Q_ESCACT_RET),
                 (q_btn_end,
                  q_btn_end
                  + "        <DraftCtx.Provider value={{ draftKey: reason }}><div>{extra.el}</div></DraftCtx.Provider>\n"),
@@ -16478,7 +16452,7 @@ class ConsoleGateParser(unittest.TestCase):
                  "  const btnRef = useRef<HTMLButtonElement | null>(null)\n"
                  "  useEffect(() => { if (btnRef.current) { for (btnRef.current.disabled of [false]) {} } }, [ready])\n"
                  + q_start),
-                ("          disabled={!ready}\n", "          ref={btnRef}\n          disabled={!ready}\n"),
+                (self._Q_HOLD_DISABLED, self._Q_HOLD_DISABLED_HEAD + "          ref={btnRef}\n          disabled={!ready}\n"),
             ),
             "P0-6b: for (el.disabled of [false]) {} inside DOM helper refused": (
                 (q_act_decl,
@@ -16488,7 +16462,7 @@ class ConsoleGateParser(unittest.TestCase):
                 (q_start,
                  "  const btnRef = useRef<HTMLButtonElement | null>(null)\n"
                  "  useEffect(() => { sneakyUnlock(btnRef.current) }, [ready])\n" + q_start),
-                ("          disabled={!ready}\n", "          ref={btnRef}\n          disabled={!ready}\n"),
+                (self._Q_HOLD_DISABLED, self._Q_HOLD_DISABLED_HEAD + "          ref={btnRef}\n          disabled={!ready}\n"),
             ),
             "P0-6c: for (stolenBtn of [el]) {} escaping DOM element inside helper refused": (
                 (q_act_decl,
@@ -16499,7 +16473,7 @@ class ConsoleGateParser(unittest.TestCase):
                 (q_start,
                  "  const btnRef = useRef<HTMLButtonElement | null>(null)\n"
                  "  useEffect(() => { stealEl(btnRef.current) }, [ready])\n" + q_start),
-                ("          disabled={!ready}\n", "          ref={btnRef}\n          disabled={!ready}\n"),
+                (self._Q_HOLD_DISABLED, self._Q_HOLD_DISABLED_HEAD + "          ref={btnRef}\n          disabled={!ready}\n"),
             ),
             "P0-6d: concise arrow const leakDom = (el) => el rejected as safe DOM read helper": (
                 (q_act_decl,
@@ -16507,7 +16481,7 @@ class ConsoleGateParser(unittest.TestCase):
                 (q_start,
                  "  const btnRef = useRef<HTMLButtonElement | null>(null)\n"
                  "  useEffect(() => { const b = leakDom(btnRef.current); void b }, [ready])\n" + q_start),
-                ("          disabled={!ready}\n", "          ref={btnRef}\n          disabled={!ready}\n"),
+                (self._Q_HOLD_DISABLED, self._Q_HOLD_DISABLED_HEAD + "          ref={btnRef}\n          disabled={!ready}\n"),
             ),
         }
         for name, edits in p0_6_q_cases.items():
@@ -16619,19 +16593,7 @@ class ConsoleGateParser(unittest.TestCase):
             "  return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null\n"
             "}\n\n"
         )
-        q_fetch_block = (
-            "      const r = answer(await fetch(\n"
-            "        route,\n"
-            "        {\n"
-            "          method: 'POST',\n"
-            "          headers: { 'Content-Type': 'application/json' },\n"
-            "          // A REASON AND NOTHING ELSE. There is no operator field here and\n"
-            "          // the server FORBIDS one (`ReadmitIn`, extra=forbid) — the name\n"
-            "          // comes from the session or the request is refused.\n"
-            "          body: JSON.stringify({ reason }),\n"
-            "        },\n"
-            "      ))\n"
-        )
+        q_fetch_block = self._Q_FETCH_BLOCK
         with self.subTest("Part B-2 positive: destructured options-object postAction({ url, payload, ... }) passes"):
             self.check_single_panel_edits(
                 "Quarantine.tsx",
@@ -16712,13 +16674,11 @@ class ConsoleGateParser(unittest.TestCase):
             self.check_single_panel_edits(
                 "Quarantine.tsx",
                 (q_start,
-                 "  const control = useRef<HTMLButtonElement | null>(null)\n"
                  "  useEffect(() => {\n"
                  "    const atBefore = document.activeElement\n"
                  "    const inside = Boolean(control.current?.closest('.escact')?.contains(atBefore))\n"
                  "    void inside\n"
                  "  }, [ready])\n" + q_start),
-                ("          disabled={!ready}\n", "          ref={control}\n          disabled={!ready}\n"),
             )
         for name, bad_line in (
             ("Part B-4 negative: control.current?.closest('.escact')?.click() refused",
@@ -16731,12 +16691,10 @@ class ConsoleGateParser(unittest.TestCase):
                     self.check_single_panel_edits(
                         "Quarantine.tsx",
                         (q_start,
-                         "  const control = useRef<HTMLButtonElement | null>(null)\n"
                          "  useEffect(() => {\n"
                          "    const atBefore = document.activeElement\n"
                          + bad_line
                          + "  }, [ready])\n" + q_start),
-                        ("          disabled={!ready}\n", "          ref={control}\n          disabled={!ready}\n"),
                     )
 
     def test_r8_payload_aliasing_render_props_shared_ctx_and_uint8array(self):
@@ -16747,24 +16705,12 @@ class ConsoleGateParser(unittest.TestCase):
         `R7-B3a/b/c`, and `[P1-1]` `Uint8Array(buf)` view mutation `R7-B5c1`)."""
         q_import = "import { useCallback, useEffect, useRef, useState } from 'react'\n"
         q_act_decl = "function ReadmitAct(\n"
-        q_start = "  function start() {\n"
+        q_start = self._Q_START_HEAD
         q_btn_end = (
             '          <span className="holdring" data-safety-motion aria-hidden="true" />\n'
             '        </button>\n'
         )
-        q_fetch_block = (
-            "      const r = answer(await fetch(\n"
-            "        route,\n"
-            "        {\n"
-            "          method: 'POST',\n"
-            "          headers: { 'Content-Type': 'application/json' },\n"
-            "          // A REASON AND NOTHING ELSE. There is no operator field here and\n"
-            "          // the server FORBIDS one (`ReadmitIn`, extra=forbid) — the name\n"
-            "          // comes from the session or the request is refused.\n"
-            "          body: JSON.stringify({ reason }),\n"
-            "        },\n"
-            "      ))\n"
-        )
+        q_fetch_block = self._Q_FETCH_BLOCK
         holds_prov = (
             "      <HoldActionSafety.Provider value={{\n"
             "        sending,\n"
@@ -16908,9 +16854,9 @@ class ConsoleGateParser(unittest.TestCase):
                  "}\n"
                  "function Slot({ onRender }: { onRender: () => JSX.Element }) { return <div>{onRender()}</div> }\n\n"
                  + q_act_decl),
-                ("  return (\n    <div className=\"escact\">\n",
+                (self._Q_ESCACT_RET,
                  "  const spyElem = <CtxSpy />\n"
-                 "  return (\n    <div className=\"escact\">\n"),
+                 + self._Q_ESCACT_RET),
                 (q_btn_end,
                  q_btn_end
                  + "        <DraftCtx.Provider value={{ draftKey: reason }}><Slot onRender={() => spyElem} /></DraftCtx.Provider>\n"),
@@ -16926,9 +16872,9 @@ class ConsoleGateParser(unittest.TestCase):
                  "}\n"
                  "function Slot({ render }: { render: () => JSX.Element }) { return <div>{render()}</div> }\n\n"
                  + q_act_decl),
-                ("  return (\n    <div className=\"escact\">\n",
+                (self._Q_ESCACT_RET,
                  "  function renderSpy() { return <CtxSpy /> }\n"
-                 "  return (\n    <div className=\"escact\">\n"),
+                 + self._Q_ESCACT_RET),
                 (q_btn_end,
                  q_btn_end
                  + "        <DraftCtx.Provider value={{ draftKey: reason }}><Slot render={renderSpy} /></DraftCtx.Provider>\n"),
@@ -16944,9 +16890,9 @@ class ConsoleGateParser(unittest.TestCase):
                  "}\n"
                  "function Slot({ render }: { render: () => JSX.Element }) { return <div>{render()}</div> }\n\n"
                  + q_act_decl),
-                ("  return (\n    <div className=\"escact\">\n",
+                (self._Q_ESCACT_RET,
                  "  const renderSpy = useCallback(() => <CtxSpy />, [])\n"
-                 "  return (\n    <div className=\"escact\">\n"),
+                 + self._Q_ESCACT_RET),
                 (q_btn_end,
                  q_btn_end
                  + "        <DraftCtx.Provider value={{ draftKey: reason }}><Slot render={renderSpy} /></DraftCtx.Provider>\n"),
@@ -16962,9 +16908,9 @@ class ConsoleGateParser(unittest.TestCase):
                  "}\n"
                  "function Slot({ refBox }: { refBox: { current: JSX.Element | null } }) { return <div>{refBox.current}</div> }\n\n"
                  + q_act_decl),
-                ("  return (\n    <div className=\"escact\">\n",
+                (self._Q_ESCACT_RET,
                  "  const spyRef = useRef<JSX.Element | null>(<CtxSpy />)\n"
-                 "  return (\n    <div className=\"escact\">\n"),
+                 + self._Q_ESCACT_RET),
                 (q_btn_end,
                  q_btn_end
                  + "        <DraftCtx.Provider value={{ draftKey: reason }}><Slot refBox={spyRef} /></DraftCtx.Provider>\n"),
@@ -16980,9 +16926,9 @@ class ConsoleGateParser(unittest.TestCase):
                  "}\n"
                  "function Slot({ bag }: { bag: { render: () => JSX.Element } }) { return <div>{bag.render()}</div> }\n\n"
                  + q_act_decl),
-                ("  return (\n    <div className=\"escact\">\n",
+                (self._Q_ESCACT_RET,
                  "  const memoRender = useMemo(() => () => <CtxSpy />, [])\n"
-                 "  return (\n    <div className=\"escact\">\n"),
+                 + self._Q_ESCACT_RET),
                 (q_btn_end,
                  q_btn_end
                  + "        <DraftCtx.Provider value={{ draftKey: reason }}><Slot bag={{ render: memoRender }} /></DraftCtx.Provider>\n"),
@@ -17508,11 +17454,12 @@ class ConsoleGateParser(unittest.TestCase):
         for name, edits in attacks.items():
             with self.subTest(name):
                 with self.assertRaises((AssertionError, ValueError)):
-                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+                    self.check_single_panel_edits("Quarantine.tsx", self._Q_DRAFT_STORE_OFF, *edits)
 
         with self.subTest("R11 positive: clean top-level hook function usePrim() { return useContext(PrimCtx) } passes"):
             self.check_single_panel_edits(
                 "Quarantine.tsx",
+                self._Q_DRAFT_STORE_OFF,
                 (q_import, q_import_ctx),
                 (q_act_decl,
                  "const PrimCtx = createContext<{ dk: string }>({ dk: '' })\n"
@@ -17648,12 +17595,13 @@ class ConsoleGateParser(unittest.TestCase):
         for name, edits in q_attacks.items():
             with self.subTest(name):
                 with self.assertRaises((AssertionError, ValueError)):
-                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+                    self.check_single_panel_edits("Quarantine.tsx", self._Q_DRAFT_STORE_OFF, *edits)
 
         # Positive controls: clean `usePrim`, `Hooks.usePrim`, `memo`, and `forwardRef`.
         with self.subTest("R12 positive: clean usePrim, Hooks.usePrim, memo, and forwardRef pass"):
             self.check_single_panel_edits(
                 "Quarantine.tsx",
+                self._Q_DRAFT_STORE_OFF,
                 (q_import, q_import_ctx),
                 (q_act_decl,
                  "const PrimCtx = createContext<{ dk: string }>({ dk: '' })\n"
@@ -17826,11 +17774,12 @@ class ConsoleGateParser(unittest.TestCase):
         for name, edits in q_attacks.items():
             with self.subTest(name):
                 with self.assertRaises((AssertionError, ValueError)):
-                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+                    self.check_single_panel_edits("Quarantine.tsx", self._Q_DRAFT_STORE_OFF, *edits)
 
         with self.subTest("R13 positive: top-level memo(Comp) and forwardRef(FwdComp) wrapping context-reading components pass"):
             self.check_single_panel_edits(
                 "Quarantine.tsx",
+                self._Q_DRAFT_STORE_OFF,
                 (q_import, q_import_ctx),
                 (q_act_decl,
                  "const PrimCtx = createContext<{ dk: string }>({ dk: '' })\n"

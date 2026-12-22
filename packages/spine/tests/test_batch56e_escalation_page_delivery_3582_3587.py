@@ -1102,7 +1102,7 @@ class Issue3586RecordManualFallbackPiiScreenTest(unittest.TestCase):
                     if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
                         return (None, FIXED_NOW)
                     if "FROM spine.page_deliveries d" in sql:
-                        return ("manual_required", True, uuid.UUID(CARD_ID), False)
+                        return ("manual_required", True, uuid.UUID(CARD_ID), False, "escalation_task", None)
                     if "INSERT INTO spine.page_manual_fallbacks" in sql:
                         return (uuid.UUID(ACTION_ID), uuid.UUID(PAGE_ID))
                     if "INSERT INTO spine.event_staging" in sql:

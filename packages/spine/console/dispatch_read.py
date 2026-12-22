@@ -64,6 +64,10 @@ from pydantic import BaseModel, ConfigDict
 
 from packages.spine.notify.owed import SEAT_HOLDS
 from packages.spine.reasons import require_canonical_uuid
+from packages.spine.record_requests import (
+    UNANSWERED_KIND as RECORD_KIND,
+    live_counted_page_counts,
+)
 from packages.spine.tenancy import assert_session_tenant
 
 # THE OPEN PAGES, STALE FIRST. DRAFT fixed clock: a backup past its stored
@@ -80,7 +84,8 @@ SELECT p.page_id, p.subject_kind, p.subject_id, p.card_id, p.contact_ref,
                   (d.phase = 'backup' AND
                    d.backup_deadline <= clock_timestamp()))
             THEN COALESCE(d.manual_required_at, d.backup_deadline)
-       END AS manual_required_at
+       END AS manual_required_at,
+       p.item_count
 FROM spine.pages p
 LEFT JOIN spine.page_deliveries d ON d.tenant_id = p.tenant_id
   AND d.page_id = p.page_id
@@ -232,6 +237,10 @@ class DispatchPage(BaseModel):
     #: Every recorded delivery attempt for this page, oldest first; empty
     #: when none was made (no roster, no SMS seam, a freeze, or not yet).
     attempts: list[DispatchAttempt]
+    #: How many waiting items a counted `record_request_unanswered` page
+    #: carries (0166, issue #1522 / founder R12 A); None for single-subject
+    #: pages. Zero person data.
+    item_count: int | None = None
 
 
 class DispatchAssignment(BaseModel):
@@ -330,6 +339,16 @@ def open_dispatch(conn, *, tenant_id: str) -> OpenDispatch:
         assignment_rows = cur.fetchall()
         cur.execute(_FOLLOW_UPS, {"t": tenant_id})
         follow_up_rows = cur.fetchall()
+    counted_fallbacks = {
+        str(row[0]): row[10]
+        for row in page_rows
+        if row[1] == RECORD_KIND and row[10] is not None
+    }
+    live_counts = (
+        live_counted_page_counts(
+            conn, tenant_id=tenant_id, page_fallbacks=counted_fallbacks)
+        if counted_fallbacks else {}
+    )
     return OpenDispatch(
         pages=[
             DispatchPage(
@@ -338,11 +357,16 @@ def open_dispatch(conn, *, tenant_id: str) -> OpenDispatch:
                 card_id=None if card_id is None else str(card_id),
                 contact_ref=contact_ref, channel=channel, sent_at=sent_at,
                 ack_deadline=ack_deadline, stale_sealed_at=stale_sealed_at,
-                manual_required_at=manual_required_at,
-                attempts=attempts[str(page_id)])
+                manual_required_at=(
+                    None
+                    if (subject_kind == RECORD_KIND
+                        and live_counts.get(str(page_id).lower(), item_count) == 0)
+                    else manual_required_at),
+                attempts=attempts[str(page_id)],
+                item_count=live_counts.get(str(page_id).lower(), item_count))
             for (page_id, subject_kind, subject_id, card_id, contact_ref,
                  channel, sent_at, ack_deadline, stale_sealed_at,
-                 manual_required_at)
+                 manual_required_at, item_count)
             in page_rows],
         assignments=[
             DispatchAssignment(
