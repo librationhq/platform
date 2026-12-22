@@ -1,8 +1,8 @@
--- 0169_retention_policy_proposals.sql — issue #3743 (Founder Ruling B3):
+-- 0170_retention_policy_proposals.sql — issue #3743 (Founder Ruling B3):
 -- two-human dual-control proposal workflow for institutional retention
 -- schedules (`spine.retention_policies`).
 --
--- Physical slot: 0169 (0167..0168 landed on main).
+-- Physical slot: 0170 (0167..0169 landed on main).
 --
 -- WHAT THIS ADDS, expand-only:
 --   (1) spine.retention_policy_proposals: immutable-append FORCE-RLS table
@@ -369,6 +369,6 @@ ALTER TABLE spine.retention_policies
     ENABLE ALWAYS TRIGGER a_retention_policy_dual_control_is_kept;
 
 INSERT INTO spine.schema_migrations (version, file_sha256)
-VALUES ('0169', '(computed by the apply harness at apply time)');
+VALUES ('0170', '(computed by the apply harness at apply time)');
 
 COMMIT;

@@ -254,7 +254,7 @@ class AccessMatrixTest(unittest.TestCase):
             len(self.surfaces), 104,
             f"the surface count moved to {len(self.surfaces)}. A table or "
             "view entered or left the system. (103→104 on 2026-12-22, for "
-            "issue #3743 (Founder Ruling B3) 0169_retention_policy_proposals: "
+            "issue #3743 (Founder Ruling B3) 0170_retention_policy_proposals: "
             "spine.retention_policy_proposals, two-human dual-control "
             "retention schedule proposals, tenant-scoped, RLS-ENABLED and "
             "RLS-FORCED, no grant to any matrix role; spine_app rides 0116 "

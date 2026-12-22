@@ -285,7 +285,7 @@ class TenantCoherenceTest(unittest.TestCase):
             governed, 88,
             f"the governed foreign-key count moved to {governed} (79 → 88 "
             "on 2026-12-22, for issue #3743 (Founder Ruling B3) "
-            "0169_retention_policy_proposals: spine.retention_policy_proposals "
+            "0170_retention_policy_proposals: spine.retention_policy_proposals "
             "adds seven tenancy-carrying composite edges — six into "
             "spine.operators (proposed_by, proposed_operator_id, co_signed_by, "
             "co_signed_operator_id, decided_by, decided_operator_id) and one "
@@ -512,7 +512,7 @@ class TenantCoherenceTest(unittest.TestCase):
             len(triggers), 668,
             f"the internal RI trigger count moved to {len(triggers)} "
             "(628 → 668 on 2026-12-22 for issue #3743 (Founder Ruling B3) "
-            "0169_retention_policy_proposals: ten FKs ×4 = +40 — "
+            "0170_retention_policy_proposals: ten FKs ×4 = +40 — "
             "retention_policy_proposals→tenants, six composite edges into "
             "spine.operators, one composite edge into retention_policies, and "
             "two composite edges added to retention_policies (co_signed_by→"
