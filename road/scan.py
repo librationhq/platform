@@ -10,7 +10,7 @@ ONE kind of path is never opened, readlinked, stated, or tested: one the CALLER 
 (`his`; road/check-fast passes the path map's answer, class WALL-FOUNDER). Nothing here decides that from a
 name: a folder that only looks like one of his is scanned like any other.
 Standard library only; runs on Python 3.12+."""
-import os, re, stat, unicodedata
+import functools, os, re, stat, unicodedata
 from urllib.parse import unquote
 
 KEYS = re.compile(
@@ -22,21 +22,18 @@ KEYS = re.compile(
     r"|sk-ant-(?:api03|admin01)-[A-Za-z0-9_-]{93}AA(?![A-Za-z0-9_-])"
     r"|sk-ant-oat01-[A-Za-z0-9_-]{67,}"
 )
-CONTROL = re.compile(r"[\x00-\x1f\x7f]")
-_HOME_HINT = re.compile(r"(?i:users|home)")
+CONTROL, _HOME_HINT = re.compile(r"[\x00-\x1f\x7f]"), re.compile(r"(?i:users|home)")
 _NEED_STRIP = re.compile(r"[\x00-\x09\x0b-\x1f\x7f-\x9f\u00ad\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufe00-\ufe0f\ufeff\U000e0100-\U000e01ef]|[^\x00-\x7f]")
 _FILE_USERINFO = re.compile(r"(?i:(file:[\\/]{2,}+))(?:[^/\r\n\"'`<>\\\s@]++@)++")
 _HEX_ESC = re.compile(r"\\(?:x([0-9A-Fa-f]{2})|u([0-9A-Fa-f]{4})|u\{([0-9A-Fa-f]{1,6})\}|U([0-9A-Fa-f]{8})|N\{([^{}\r\n]{1,128})\})")
 _BOUNDARY_ESC = re.compile(r"\\[nrtfv](?=(?:[/\\]|(?i:file:)|[A-Za-z]:))")
-_HOMOGLYPHS = str.maketrans({"\u2044": "/", "\u2215": "/", "\uff0f": "/", "\u29f8": "/",
-                             "\u2216": "\\", "\u29f9": "\\", "\uff3c": "\\", "\uff1a": ":"})
+_HOMOGLYPHS = str.maketrans({"\u2044": "/", "\u2215": "/", "\uff0f": "/", "\u29f8": "/", "\u2216": "\\", "\u29f9": "\\", "\uff3c": "\\", "\uff1a": ":"})
 _ESC_STR, _C1_STR, _WS_CTRL = {"P", "X", "^", "_"}, {"\x90", "\x98", "\x9e", "\x9f"}, "\t\r\x0b\x0c\x85"
 _STR_INTRO = ("\x1b]", "\x1bP", "\x1bX", "\x1b^", "\x1b_", "\x90", "\x98", "\x9d", "\x9e", "\x9f")
-_CONT_PATH = re.compile(
-    r"(?i:(?:[/\\:|]|%2f|%5c)(?:users|home)|(?<![\w.~-])(?:[/\\]|%2f|%5c)(?:private|var"
-    r"|mnt(?:(?:/|%2f)+[a-z])?|cygdrive(?:(?:/|%2f)+[a-z])?|system(?:(?:/|%2f)+volumes(?:(?:/|%2f)+data)?)?"
-    r"|volumes(?:(?:/|%2f)+[^/\s\\]+)?|wsl(?:\.localhost|\$)(?:[/\\][^/\s\\]+)?))\Z"
-)
+_OSC_END, _STR_END = re.compile(r"[\x07\x9c\x18\x1a]|\x1b\\"), re.compile(r"[\x9c\x18\x1a]|\x1b\\")
+_CONT_PATH = re.compile(r"(?i:(?:[/\\:|]|%2f|%5c)(?:users|home)|(?<![\w.~-])(?:[/\\]|%2f|%5c)(?:private|var"
+                        r"|mnt(?:(?:/|%2f)+[a-z])?|cygdrive(?:(?:/|%2f)+[a-z])?|system(?:(?:/|%2f)+volumes(?:(?:/|%2f)+data)?)?"
+                        r"|volumes(?:(?:/|%2f)+[^/\s\\]+)?|wsl(?:\.localhost|\$)(?:[/\\][^/\s\\]+)?))\Z")
 _TOKEN_TAIL = re.compile(r"[^\s\"'`<>,;|()\[\]{}]*+")
 
 _S, _ACCT, _U_ACCT, _H_ACCT = r"[\\/]", r"\.*+[\w-]", r"(?!libration-ci(?![\w.-]))\.*+[\w-]", r"(?![nrt](?![\w.-]))\.*+[\w-]"
@@ -54,12 +51,9 @@ _MIXED_HOME = re.compile(rf"(?<![/\\]){_S}++(?:{_MNT_HOME}|{_POSIX_HOME})|(?<![/
 _FILE_TAIL = rf"(?:{_MNT_HOME}|{_POSIX_HOME}|{_WIN_DRIVE}|{_NT_BODY}|{_WSL_BODY})"
 _FILE_URI = (rf"(?i:file:)(?:{_S}{{3,}}+(?:{_FILE_TAIL}|{_UNC_BODY})|{_S}{{2}}(?!{_S})"
              rf"(?:(?:[A-Za-z0-9._-]++{_S}++)?{_FILE_TAIL}|{_UNC_BODY})|{_S}(?!{_S}){_FILE_TAIL}|{_WIN_DRIVE})")
-PATH_START = re.compile(
-    rf"(?P<url>{_URL_SKIP})|(?P<home>(?<!\w){_FILE_URI}|(?<![\w.~-]){_WIN_DRIVE}"
-    rf"|(?<![\w./\\~-])(?:/++(?:{_MNT_HOME}|{_POSIX_HOME})|{_S}{{1,2}}{_NT_BODY}|{_S}{{2}}(?:{_WSL_BODY}|{_UNC_BODY}))"
-    rf"|{_S}(?:Users/++{_U_ACCT}|home/++{_ACCT})[^\s/\"'`<>\\]*+\\|\\(?:(?i:Users)\\++{_U_ACCT}|(?i:home)\\++{_H_ACCT}))"
-)
-
+PATH_START = re.compile(rf"(?P<url>{_URL_SKIP})|(?P<home>(?<!\w){_FILE_URI}|(?<![\w.~-]){_WIN_DRIVE}"
+                        rf"|(?<![\w./\\~-])(?:/++(?:{_MNT_HOME}|{_POSIX_HOME})|{_S}{{1,2}}{_NT_BODY}|{_S}{{2}}(?:{_WSL_BODY}|{_UNC_BODY}))"
+                        rf"|{_S}(?:Users/++{_U_ACCT}|home/++{_ACCT})[^\s/\"'`<>\\]*+\\|\\(?:(?i:Users)\\++{_U_ACCT}|(?i:home)\\++{_H_ACCT}))")
 
 def _peek_vis(text, i, lim=7):
     out, n, j = [], len(text), i
@@ -76,34 +70,28 @@ def _peek_vis(text, i, lim=7):
 def _needs_sep(out, text, i):
     if not out or not (out[-1].isalnum() or out[-1] == "_") or i >= len(text): return False
     c = text[i]
-    if c.isalpha():
+    if c.isalpha() and (c in "fF" or (i + 1 < len(text) and (text[i + 1] in ":|%" or ord(text[i + 1]) < 32 or ord(text[i + 1]) >= 127))):
         v = _peek_vis(text, i)
         if v.startswith(("file:", "file%3a")) or (len(v) > 1 and (v[1] in ":|" or v[1:4] in ("%3a", "%7c"))): return True
     return (c in "/\\" or text[i:i + 3].lower() in ("%2f", "%5c")) and not _CONT_PATH.search("".join(out[-48:]))
 
-
+@functools.lru_cache(maxsize=32)
 def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True):
     """Single-pass O(N) stack stripper for CSI/OSC/DCS/ISO-2022/VT500/C0/C1/Cf/VS invisibles."""
     if (text.isascii() and not CONTROL.search(text)) or not _NEED_STRIP.search(text): return text
     out, n, i, csi, no_osc, no_str = [], len(text), 0, 0, False, False
-
     def skip_str(pos, osc):
         nonlocal no_osc, no_str
         if no_osc if osc else no_str: return pos
-        j, terms = pos, ("\x07\x9c\x18\x1a" if osc else "\x9c\x18\x1a")
-        while j < n:
-            ch = text[j]
-            if ch in terms: return j + 1
-            if ch == "\x1b" and j + 1 < n and text[j + 1] == "\\": return j + 2
-            j += 1
+        if m := (_OSC_END if osc else _STR_END).search(text, pos): return m.end()
         no_osc, no_str = (True, no_str) if osc else (no_osc, True)
         return pos
-
     def str_hdr(pos, dcs):
         j = pos
         while j < n and text[j] in "0123456789;": j += 1
-        if dcs and j > pos and j < n and 0x40 <= ord(text[j]) <= 0x7E and _needs_sep(["x"], text, j + 1): return j + 1
-        return j if j > pos and _needs_sep(["x"], text, j) else pos
+        if j == pos or text[j - 1] == ";": return pos
+        if dcs and j < n and 0x40 <= ord(text[j]) <= 0x7E and _needs_sep(["x"], text, j + 1): return j + 1
+        return j if _needs_sep(["x"], text, j) else pos
 
     while i < n:
         c, o = text[i], ord(text[i])
@@ -156,7 +144,7 @@ def _decode_hex(m):
 
 def _strip_variants(text):
     seps = (True, False) if ("/" in text or "\\" in text or "%" in text or ":" in text) else (True,)
-    e, c1 = "\x1b" in text, "\x9b" in text
+    e, c1 = "\x1b[" in text, "\x9b" in text
     modes = [(True, False, True)]
     if e or c1: modes.append((False, False, True))
     if c1: modes += [(True, True, True), (False, True, True)]
@@ -227,12 +215,22 @@ def shown(text, also="\\|`"):
                    f"\\x{ord(c):02x}" if ord(c) < 256 else f"\\u{ord(c):04x}" if ord(c) < 65536 else f"\\U{ord(c):08x}"
                    for c in text).replace("##[", "#\\x23[")
 
+def _scan_line(line):
+    hk, hh = bool(KEYS.search(line)), _match_home(line)
+    if (hk and hh) or (line.isascii() and "%" not in line and "\\" not in line and not CONTROL.search(line) and not ("@" in line and "file:" in line.lower())): return hk, hh
+    for v in _normalize_views(line):
+        if not hk and KEYS.search(v): hk = True
+        if not hh and _match_home(v): hh = True
+        if hk and hh: break
+    return hk, hh
+
 def scan_text(label, text):
     """-> findings for key shapes and personal home-directory paths; matched spans are never shown."""
     found = []
     for i, line in enumerate(text.split("\n"), 1):
-        if _has_key(line): found.append(f"key shape at {label}:{i}")
-        if has_home_path(line): found.append(f"home-directory path at {label}:{i} (use a relative path or an environment variable)")
+        hk, hh = _scan_line(line)
+        if hk: found.append(f"key shape at {label}:{i}")
+        if hh: found.append(f"home-directory path at {label}:{i} (use a relative path or an environment variable)")
     return found
 
 def scan_change(tree, changes, messages=(), his=lambda path: False):
