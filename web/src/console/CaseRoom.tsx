@@ -466,6 +466,9 @@ const COMPAT_CLICK_MS = 450
 /** Maximum pointer travel or target rect shift (px) tolerated for a stationary
  *  hold before cancelling safely. */
 const SHIFT_TOLERANCE_PX = 4
+/** Hit-test fuzz (px) when a browser retargets `pointerup` from a disabled
+ *  trigger button onto an ancestor container at the same coordinates. */
+const RETARGET_FUZZ_PX = 12
 
 type BoxRect = { left: number; top: number; right: number; bottom: number }
 type PointerPoint = { x: number; y: number }
@@ -499,6 +502,22 @@ function readPoint(ev: { clientX?: number; clientY?: number }): PointerPoint | n
 function pointMoved(a: PointerPoint | null, b: PointerPoint | null): boolean {
   if (!a || !b) return false
   return Math.hypot(b.x - a.x, b.y - a.y) > SHIFT_TOLERANCE_PX
+}
+
+function isPointerOnButton(btn: HTMLButtonElement | null, ev: PointerEvent): boolean {
+  if (!btn || !(ev.target instanceof Node)) return false
+  if (btn.contains(ev.target)) return true
+  if (!btn.disabled || !ev.target.contains(btn)) return false
+  if (typeof btn.getBoundingClientRect !== 'function') return false
+  const rect = btn.getBoundingClientRect()
+  if (rect.width <= 0 || rect.height <= 0) return false
+  if (typeof ev.clientX !== 'number' || typeof ev.clientY !== 'number') return false
+  if (!Number.isFinite(ev.clientX) || !Number.isFinite(ev.clientY)) return false
+  if (ev.clientX < rect.left - RETARGET_FUZZ_PX) return false
+  if (ev.clientX > rect.right + RETARGET_FUZZ_PX) return false
+  if (ev.clientY < rect.top - RETARGET_FUZZ_PX) return false
+  if (ev.clientY > rect.bottom + RETARGET_FUZZ_PX) return false
+  return true
 }
 
 function isDocumentHidden(): boolean {
@@ -779,7 +798,7 @@ function ActCeremony({
       if (!matches(ev)) return
       clearPointerWatchers()
       const btn = controlRef.current
-      if (!btn || !(ev.target instanceof Node) || !btn.contains(ev.target)) {
+      if (!btn || !isPointerOnButton(btn, ev)) {
         clearTransientClickSuppression()
         return
       }
@@ -842,7 +861,7 @@ function ActCeremony({
     }
     const onPopState = () => {
       abortActiveHold(true)
-      if (confirmingRef.current && !inFlightRef.current && !busyRef.current) {
+      if (confirmingRef.current && !inFlightRef.current) {
         closeStep(false)
       }
     }
@@ -850,7 +869,7 @@ function ActCeremony({
       stopHold()
       clearPointerWatchers()
       clearTransientClickSuppression()
-      if (confirmingRef.current && !inFlightRef.current && !busyRef.current) {
+      if (confirmingRef.current && !inFlightRef.current) {
         closeStep(false)
       }
     }
@@ -1045,19 +1064,24 @@ function ActCeremony({
   }, [abortActiveHold])
 
   const dismissStep = useCallback((restoreFocus: boolean) => {
-    if (inFlightRef.current || busyRef.current) return
+    if (inFlightRef.current) return
     if (!confirmingRef.current) return
     closeStep(restoreFocus)
   }, [closeStep])
 
   const confirmAct = useCallback(async () => {
     if (isDocumentHidden()) {
-      if (confirmingRef.current && !inFlightRef.current && !busyRef.current) {
+      if (confirmingRef.current && !inFlightRef.current) {
         closeStep(false)
       }
       return
     }
-    if (!readyRef.current || inFlightRef.current || busyRef.current) return
+    if (inFlightRef.current) return
+    if (busyRef.current) {
+      if (confirmingRef.current) closeStep(false)
+      return
+    }
+    if (!readyRef.current) return
     if (!confirmingRef.current
         || openedDraftKeyRef.current === null
         || openedDraftKeyRef.current !== draftKeyRef.current) {
@@ -1111,14 +1135,14 @@ function ActCeremony({
     if (!confirming) return
     let active = true
     const onPopState = () => {
-      if (confirmingRef.current && !inFlightRef.current && !busyRef.current) {
+      if (confirmingRef.current && !inFlightRef.current) {
         closeStep(false)
       }
     }
     const onPageHide = () => {
       clearPointerWatchers()
       clearTransientClickSuppression()
-      if (confirmingRef.current && !inFlightRef.current && !busyRef.current) {
+      if (confirmingRef.current && !inFlightRef.current) {
         closeStep(false)
       }
     }
@@ -1144,7 +1168,7 @@ function ActCeremony({
       if (!inside) {
         stepPointerDownRef.current = false
         stepPointerIdRef.current = null
-        if (confirmingRef.current && !inFlightRef.current && !busyRef.current) {
+        if (confirmingRef.current && !inFlightRef.current) {
           closeStep(false)
         }
         return
@@ -1161,7 +1185,7 @@ function ActCeremony({
         }
         stepPointerDownRef.current = false
         stepPointerIdRef.current = null
-        if (confirmingRef.current && !inFlightRef.current && !busyRef.current) {
+        if (confirmingRef.current && !inFlightRef.current) {
           const at = document.activeElement
           if (!at || at === document.body) {
             stepRef.current?.focus()
@@ -1175,7 +1199,7 @@ function ActCeremony({
       stepPointerDownRef.current = false
       stepPointerIdRef.current = null
       stepPointerSeqRef.current += 1
-      if (confirmingRef.current && !inFlightRef.current && !busyRef.current) {
+      if (confirmingRef.current && !inFlightRef.current) {
         closeStep(false)
       }
     }
@@ -1188,7 +1212,7 @@ function ActCeremony({
       stepPointerDownRef.current = false
       stepPointerIdRef.current = null
       stepPointerSeqRef.current += 1
-      if (confirmingRef.current && !inFlightRef.current && !busyRef.current) {
+      if (confirmingRef.current && !inFlightRef.current) {
         closeStep(false)
       }
     }
@@ -1196,20 +1220,20 @@ function ActCeremony({
       stepPointerDownRef.current = false
       stepPointerIdRef.current = null
       stepPointerSeqRef.current += 1
-      if (confirmingRef.current && !inFlightRef.current && !busyRef.current) {
+      if (confirmingRef.current && !inFlightRef.current) {
         closeStep(false)
       }
     }
     const onWindowBlur = () => {
       stepPointerDownRef.current = false
       stepPointerIdRef.current = null
-      if (confirmingRef.current && !inFlightRef.current && !busyRef.current) {
+      if (confirmingRef.current && !inFlightRef.current) {
         closeStep(false)
       }
     }
     const onOutsidePointerDown = (ev: Event) => {
       if (isSecondaryPointer(ev as PointerEvent)) return
-      if (!confirmingRef.current || inFlightRef.current || busyRef.current) return
+      if (!confirmingRef.current || inFlightRef.current) return
       const stepEl = stepRef.current
       if (!stepEl) return
       if (ev.target instanceof Node && stepEl.contains(ev.target)) return
@@ -1218,7 +1242,7 @@ function ActCeremony({
       closeStep(false)
     }
     const onOutsideFocusIn = (ev: FocusEvent) => {
-      if (!confirmingRef.current || inFlightRef.current || busyRef.current) return
+      if (!confirmingRef.current || inFlightRef.current) return
       const stepEl = stepRef.current
       if (!stepEl) return
       if (ev.target instanceof Node && stepEl.contains(ev.target)) return
@@ -1231,7 +1255,6 @@ function ActCeremony({
         ev.key === 'Escape'
         && confirmingRef.current
         && !inFlightRef.current
-        && !busyRef.current
       ) {
         ev.preventDefault()
         dismissStep(true)
@@ -1310,7 +1333,7 @@ function ActCeremony({
     lastDraftRef.current = draftKey
     returnFocusRef.current = false
     if (holdActiveRef.current) abortActiveHold(true)
-    if (!inFlightRef.current && !busyRef.current) {
+    if (!inFlightRef.current) {
       if (confirmingRef.current) closeStep(false)
     } else if (confirmingRef.current) {
       staleConfirmRef.current = true
@@ -1318,9 +1341,10 @@ function ActCeremony({
   }, [draftKey, abortActiveHold, closeStep])
 
   // Disarmed / busy state synchronization
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (busy) {
       if (holdActiveRef.current) abortActiveHold(true)
+      if (!inFlightRef.current && confirmingRef.current) closeStep(false)
       return
     }
     if (!ready) {
@@ -1529,7 +1553,7 @@ function ActCeremony({
             stepPointerDownRef.current = false
             stepPointerIdRef.current = null
             stepPointerSeqRef.current += 1
-            if (confirmingRef.current && !inFlightRef.current && !busyRef.current) {
+            if (confirmingRef.current && !inFlightRef.current) {
               closeStep(false)
             }
           }}
@@ -1540,7 +1564,7 @@ function ActCeremony({
             }
           }}
           onBlur={(ev) => {
-            if (inFlightRef.current || busyRef.current) return
+            if (inFlightRef.current) return
             const next = ev.relatedTarget
             if (!next && stepPointerDownRef.current) return
             if (!(next instanceof Node) || !stepRef.current?.contains(next)) {
@@ -1596,7 +1620,7 @@ function ActCeremony({
           <button
             type="button"
             className="quiet"
-            disabled={busy}
+            disabled={localSending}
             onClick={() => {
               stepPointerDownRef.current = false
               stepPointerIdRef.current = null

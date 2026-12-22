@@ -1304,4 +1304,215 @@ describe('issue 961: accessible .confirmstep route on BOTH SignPanel & RefusePan
       expect(seatB2.panel.querySelector('.confirmstep')).toBeNull()
     },
   )
+
+  it.each(PANELS)(
+    '$name: Class A disabled-trigger pointerup retargeted to parent container at in-button coordinates preserves COMPAT_CLICK_MS, while far drag-off to (10, 10) on document.body clears suppression cleanly',
+    async ({ panelSelector, reason }) => {
+      const pendingFirst = deferred<Response>()
+      const pendingSecond = deferred<Response>()
+      let call = 0
+      const { container, posts } = await mountActs([makeDraftNotice()], () => {
+        call += 1
+        return call === 1 ? pendingFirst.promise : pendingSecond.promise
+      })
+      const { panel, input, trigger } = panelParts(container, panelSelector)
+      const actrow = panel.querySelector<HTMLElement>('.actrow')!
+      expect(actrow.contains(trigger)).toBe(true)
+      fireEvent.change(input, { target: { value: reason } })
+      vi.spyOn(trigger, 'getBoundingClientRect').mockImplementation(() => makeRect(100, 200, 180, 44))
+      vi.useFakeTimers()
+
+      // 1. Hold 900ms commits -> trigger disabled in-flight -> real browser retargets
+      //    pointerup at in-button coordinates (150, 220) onto parent .actrow ->
+      //    fast 422 refusal re-enables trigger within 450ms -> trailing compat click
+      //    MUST stay suppressed and never pop .confirmstep unasked!
+      fireEvent.pointerDown(trigger, {
+        button: 0,
+        pointerId: 201,
+        pointerType: 'touch',
+        isPrimary: true,
+        clientX: 150,
+        clientY: 220,
+      })
+      await act(async () => {
+        vi.advanceTimersByTime(HOLD_MS)
+        await flushMicrotasks()
+      })
+      expect(posts).toHaveLength(1)
+      expect(trigger.disabled).toBe(true)
+
+      fireEvent.pointerUp(actrow, {
+        button: 0,
+        pointerId: 201,
+        pointerType: 'touch',
+        isPrimary: true,
+        clientX: 150,
+        clientY: 220,
+      })
+
+      act(() => { vi.advanceTimersByTime(50) })
+      await act(async () => {
+        pendingFirst.resolve(jsonResponse({ detail: 'reason did not pass server check' }, 422))
+        await flushMicrotasks()
+      })
+      expect(trigger.disabled).toBe(false)
+
+      fireEvent.click(trigger)
+      expect(
+        panel.querySelector('.confirmstep'),
+        'retargeted disabled-button pointerup on parent dropped COMPAT_CLICK_MS and popped .confirmstep',
+      ).toBeNull()
+
+      // Subsequent deliberate click opens .confirmstep cleanly
+      fireEvent.click(trigger)
+      const deliberateStep = panel.querySelector<HTMLElement>('.confirmstep')
+      expect(deliberateStep).toBeTruthy()
+      fireEvent.keyDown(deliberateStep!, { key: 'Escape' })
+      expect(panel.querySelector('.confirmstep')).toBeNull()
+
+      // 2. Positive control: dragging far off to (10, 10) on document.body while disabled
+      //    MUST clear suppression cleanly so the next deliberate click opens immediately.
+      fireEvent.pointerDown(trigger, {
+        button: 0,
+        pointerId: 202,
+        pointerType: 'touch',
+        isPrimary: true,
+        clientX: 150,
+        clientY: 220,
+      })
+      await act(async () => {
+        vi.advanceTimersByTime(HOLD_MS)
+        await flushMicrotasks()
+      })
+      expect(posts).toHaveLength(2)
+      expect(trigger.disabled).toBe(true)
+
+      fireEvent.pointerUp(document.body, {
+        button: 0,
+        pointerId: 202,
+        pointerType: 'touch',
+        isPrimary: true,
+        clientX: 10,
+        clientY: 10,
+      })
+
+      await act(async () => {
+        pendingSecond.resolve(jsonResponse({ detail: 'reason did not pass server check' }, 422))
+        await flushMicrotasks()
+      })
+      expect(trigger.disabled).toBe(false)
+
+      fireEvent.click(trigger)
+      const stepAfterDragOff = panel.querySelector<HTMLElement>('.confirmstep')
+      expect(
+        stepAfterDragOff,
+        'far drag-off pointerup at (10, 10) on document.body left suppression armed',
+      ).toBeTruthy()
+      fireEvent.keyDown(stepAfterDragOff!, { key: 'Escape' })
+      expect(panel.querySelector('.confirmstep')).toBeNull()
+    },
+  )
+
+  it.each(PANELS)(
+    '$name: Class B dual-mount peer hold sharing useInFlight closes Mount #1 pre-flight .confirmstep immediately (never left re-armed after settlement), while own Confirm submission keeps .confirmstep locked until settlement',
+    async ({ panelSelector, confirmName, reason }) => {
+      const pendingPeer = deferred<Response>()
+      const pendingOwn = deferred<Response>()
+      let call = 0
+      const posts: string[] = []
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+        const url = String(input)
+        if (init?.method === 'POST') {
+          call += 1
+          posts.push(url)
+          return call === 1 ? pendingPeer.promise : pendingOwn.promise
+        }
+        return jsonResponse({ card_id: CARD, notices: [makeDraftNotice()] } satisfies CardNotices)
+      })
+
+      const { container } = render(
+        <SeatMemoryScope>
+          <SeatHarness seat={SEAT_A}>
+            <main className="console">
+              <div data-testid="mount1"><CaseRoom cardId={CARD} seat={SEAT_A} /></div>
+              <div data-testid="mount2"><CaseRoom cardId={CARD} seat={SEAT_A} /></div>
+            </main>
+          </SeatHarness>
+        </SeatMemoryScope>,
+      )
+      await waitFor(() => expect(container.querySelectorAll('.casenote')).toHaveLength(2))
+      const m1 = panelParts(container.querySelector('[data-testid="mount1"]')!, panelSelector)
+      const m2 = panelParts(container.querySelector('[data-testid="mount2"]')!, panelSelector)
+
+      fireEvent.change(m1.input, { target: { value: reason } })
+      await waitFor(() => expect(m2.trigger.disabled).toBe(false))
+
+      vi.useFakeTimers()
+
+      // 1. Mount #1 opens pre-flight .confirmstep; peer Mount #2 completes a 900ms Space
+      //    hold sharing useInFlight (busy=true on Mount #1 while !inFlightRef.current) ->
+      //    Mount #1's pre-flight .confirmstep MUST close immediately and stay closed after settlement!
+      fireEvent.keyDown(m1.trigger, { key: 'Enter' })
+      expect(m1.panel.querySelector('.confirmstep')).toBeTruthy()
+
+      fireEvent.keyDown(m2.trigger, { key: ' ', code: 'Space' })
+      expect(m2.trigger.className).toContain('holding')
+      expect(m1.panel.querySelector('.confirmstep')).toBeTruthy()
+
+      await act(async () => {
+        vi.advanceTimersByTime(HOLD_MS)
+        await flushMicrotasks()
+      })
+      expect(posts).toHaveLength(1)
+      expect(m1.trigger.disabled).toBe(true)
+      expect(
+        m1.panel.querySelector('.confirmstep'),
+        'Mount #1 pre-flight .confirmstep stayed open when peer Mount #2 set shared useInFlight busy',
+      ).toBeNull()
+
+      await act(async () => {
+        pendingPeer.resolve(jsonResponse({ detail: 'notice changed during peer hold' }, 409))
+        await flushMicrotasks()
+      })
+      expect(m1.trigger.disabled).toBe(false)
+      expect(
+        m1.panel.querySelector('.confirmstep'),
+        'Mount #1 pre-flight .confirmstep remained re-armed after peer settlement',
+      ).toBeNull()
+
+      // 2. Positive control: Mount #1's OWN Confirm submission (inFlightRef.current === true)
+      //    keeps .confirmstep locked against Escape/Cancel/outside/blur/contextmenu/popstate/pagehide
+      //    until settlement.
+      fireEvent.keyDown(m1.trigger, { key: 'Enter' })
+      const ownStep = m1.panel.querySelector<HTMLElement>('.confirmstep')!
+      expect(ownStep).toBeTruthy()
+      const confirmBtn = within(ownStep).getByRole('button', { name: confirmName }) as HTMLButtonElement
+      const cancelBtn = within(ownStep).getByRole('button', { name: 'Cancel' }) as HTMLButtonElement
+
+      fireEvent.click(confirmBtn)
+      expect(posts).toHaveLength(2)
+      expect(confirmBtn.disabled).toBe(true)
+      expect(cancelBtn.disabled).toBe(true)
+
+      fireEvent.keyDown(ownStep, { key: 'Escape' })
+      fireEvent.click(cancelBtn)
+      fireEvent.pointerDown(document.body, { button: 0, pointerId: 205, isPrimary: true })
+      fireEvent.blur(ownStep, { relatedTarget: document.body })
+      fireEvent.contextMenu(ownStep)
+      act(() => {
+        window.dispatchEvent(new PopStateEvent('popstate'))
+        window.dispatchEvent(new Event('pagehide'))
+      })
+      expect(
+        m1.panel.querySelector('.confirmstep'),
+        'own in-flight Confirm .confirmstep was dismissed before settlement',
+      ).toBeTruthy()
+
+      await act(async () => {
+        pendingOwn.resolve(jsonResponse({ detail: 'own submission conflict' }, 409))
+        await flushMicrotasks()
+      })
+      expect(m1.panel.querySelector('.confirmstep')).toBeNull()
+    },
+  )
 })
