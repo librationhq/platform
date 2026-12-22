@@ -696,16 +696,23 @@ class Issue2521CanonicalPageIdTest(unittest.TestCase):
         for label, supplied in self._variants(canonical):
             with self.subTest(variant=label):
                 conn = _ScriptedConn(
-                    ones=[(canonical, "escalation_task", subject, card)],
+                    ones=[
+                        ("escalation_task", subject, card, None, None),
+                        (False,),
+                        (canonical, "escalation_task", subject, card),
+                    ],
                 )
                 with mock.patch.object(paging, "assert_session_tenant"):
                     paging.acknowledge_page(
                         conn, tenant_id=TENANT, page_id=supplied,
                         actor_ref=ONCALL)
-                update_sql, _ = conn.cur.calls[0]
+                update_sql, _ = next(
+                    (s, p) for s, p in conn.cur.calls if "UPDATE spine.pages" in s
+                )
                 self.assertIn("RETURNING page_id", update_sql)
-                insert_sql, insert_params = conn.cur.calls[1]
-                self.assertIn("spine.event_staging", insert_sql)
+                insert_sql, insert_params = next(
+                    (s, p) for s, p in conn.cur.calls if "spine.event_staging" in s
+                )
                 payload = json.loads(insert_params[3])
                 self.assertEqual(payload["page_id"], str(canonical))
                 self.assertEqual(payload["subject_id"], str(subject))

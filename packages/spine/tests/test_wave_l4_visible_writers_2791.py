@@ -442,6 +442,9 @@ class AcknowledgePageVisibilityTest(unittest.TestCase):
         for label, actor in cases:
             with self.subTest(case=label):
                 conn = _ScriptedConn(ones=[
+                    ("read committed",),
+                    ("escalation_task", uuid.UUID(SUBJECT_ID), uuid.UUID(CARD_ID), None, None),
+                    (False,),
                     (uuid.UUID(PAGE_ID), "escalation_task",
                      uuid.UUID(SUBJECT_ID), uuid.UUID(CARD_ID)),
                 ])
@@ -449,11 +452,13 @@ class AcknowledgePageVisibilityTest(unittest.TestCase):
                     paging.acknowledge_page(
                         conn, tenant_id=TENANT, page_id=PAGE_ID,
                         actor_ref=actor)
-                update_sql, update_params = conn.cur.calls[0]
-                self.assertIn("UPDATE spine.pages", update_sql)
+                update_sql, update_params = next(
+                    (s, p) for s, p in conn.cur.calls if "UPDATE spine.pages" in s
+                )
                 self.assertEqual(update_params[0], actor)
-                stage_sql, stage_params = conn.cur.calls[1]
-                self.assertIn("spine.event_staging", stage_sql)
+                stage_sql, stage_params = next(
+                    (s, p) for s, p in conn.cur.calls if "spine.event_staging" in s
+                )
                 payload = json.loads(stage_params[3])
                 self.assertEqual(payload["_actor"],
                                  {"type": "human", "ref": actor})

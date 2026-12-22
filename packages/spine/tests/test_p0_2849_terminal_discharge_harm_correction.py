@@ -132,6 +132,14 @@ class _TerminalStore:
                 and self.ask_state == "lapsed"
             ):
                 self._rows = [(CARD, ASK)]
+        elif q.startswith("SELECT a.ask_id, a.card_id, a.report_id"):
+            if self.info.transaction_status != TransactionStatus.INTRANS:
+                raise AssertionError("newest ask recheck is outside the write transaction")
+            if self.ask_state is not None:
+                self._rows = [(
+                    ASK, CARD, CARD, CARD, "access.entrance",
+                    self.ask_state, None, None, None, None, "fake", "token",
+                )]
         elif q.startswith("SELECT CASE WHEN payload->>'leaf_source'"):
             self._rows = [(None,)]
         elif q.startswith("SELECT base, resolve, protect, overlay"):

@@ -1079,6 +1079,17 @@ def _escalate_one(cur, tenant_id, page_id, *, conn=None,
     _require_read_committed(
         cur, conn=conn, default_only=False, action="escalate_one"
     )
+    # #3583 / #2230: acquire spine.operators (ORDER BY operator_id ASC FOR
+    # SHARE) -> spine.operator_roles (SHARE) strictly BEFORE _lock_page()
+    # (spine.pages FOR UPDATE) to uphold the global acyclic lock order
+    # (operators -> operator_roles -> cards -> reports -> appeals -> pages).
+    cur.execute(
+        "SELECT o.operator_id FROM spine.operators o "
+        "WHERE o.tenant_id = %s "
+        "ORDER BY o.operator_id ASC FOR SHARE",
+        (tenant_id,),
+    )
+    cur.execute("LOCK TABLE spine.operator_roles IN SHARE MODE")
     page = _lock_page(cur, tenant_id, page_id)
     if page is None or page[0] is not None or page[1] is None:
         return None
@@ -1107,22 +1118,11 @@ def _escalate_one(cur, tenant_id, page_id, *, conn=None,
     cascade = seals[0][0]
     backup = None
     if cascade == "backup":
-        # #3583: serialize against concurrent operator deactivation and
-        # Ruling-140 shield promotion after _lock_page() in canonical acyclic
-        # lock order: spine.pages (FOR UPDATE) -> spine.operators (ORDER BY
-        # operator_id ASC FOR SHARE) -> spine.operator_roles (SHARE).
-        cur.execute(
-            "SELECT o.operator_id FROM spine.operators o "
-            "WHERE o.tenant_id = %s "
-            "ORDER BY o.operator_id ASC FOR SHARE",
-            (tenant_id,),
-        )
-        cur.execute("LOCK TABLE spine.operator_roles IN SHARE MODE")
-        # Issues #730 & #3468: resolve the newest roster's backup revision,
-        # prior backup-attempt exclusion, appeal `contact_ref` exclusion, and
-        # seat eligibility in ONE atomic SQL statement so a concurrent
-        # `PUT /roster` cannot tear `max(m.revision)` across two READ
-        # COMMITTED queries and bind an appeal page to `p.contact_ref`.
+        # Issues #730, #2230 & #3468: resolve the newest roster's backup
+        # revision, prior backup-attempt exclusion, appeal `contact_ref`
+        # exclusion, and seat eligibility in ONE atomic SQL statement so a
+        # concurrent `PUT /roster` cannot tear `max(m.revision)` across two
+        # READ COMMITTED queries and bind an appeal page to `p.contact_ref`.
         cur.execute(
             "SELECT r.revision, r.endpoint "
             "FROM spine.pages p "
@@ -1137,7 +1137,8 @@ def _escalate_one(cur, tenant_id, page_id, *, conn=None,
             "  AND NOT (p.subject_kind = %(appeal_kind)s "
             "    AND p.contact_ref = r.seat_ref) "
             "  AND CASE WHEN p.subject_kind = %(appeal_kind)s THEN ("
-            + _appeal_seat_eligible_sql("r.seat_ref", "p.subject_id")
+            + _appeal_seat_eligible_sql("r.seat_ref", "p.subject_id",
+                                        card_id_expr="p.card_id")
             + ") ELSE ("
             + _operational_seat_eligible_sql("r.seat_ref")
             + ") END",
@@ -1466,7 +1467,8 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             "  AND r.tenant_id = %(t)s AND a.try_no = 1 "
             "  AND a.state = 'unknown' AND p.acked_at IS NULL "
             "  AND CASE WHEN p.subject_kind = %(appeal_kind)s THEN ("
-            + _appeal_seat_eligible_sql("r.seat_ref", "p.subject_id")
+            + _appeal_seat_eligible_sql("r.seat_ref", "p.subject_id",
+                                        card_id_expr="p.card_id")
             + ") ELSE ("
             + _operational_seat_eligible_sql("r.seat_ref")
             + ") END "
@@ -1534,7 +1536,8 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             "  AND d.phase IN ('backup', 'manual_required') "
             "  AND p.acked_at IS NULL "
             "  AND CASE WHEN p.subject_kind = %(appeal_kind)s THEN ("
-            + _appeal_seat_eligible_sql("r.seat_ref", "p.subject_id")
+            + _appeal_seat_eligible_sql("r.seat_ref", "p.subject_id",
+                                        card_id_expr="p.card_id")
             + ") ELSE ("
             + _operational_seat_eligible_sql("r.seat_ref")
             + ") END "
@@ -1619,7 +1622,8 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
         backup_elig_sql = (
             "CASE WHEN p.subject_kind = %(appeal_kind)s THEN ("
             + _appeal_seat_eligible_sql("%(backup_seat)s::text",
-                                        "p.subject_id")
+                                        "p.subject_id",
+                                        card_id_expr="p.card_id")
             + ") ELSE ("
             + _operational_seat_eligible_sql("%(backup_seat)s::text")
             + ") END")
@@ -1630,7 +1634,8 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             "SELECT p.page_id, p.subject_kind, p.contact_ref, p.item_count, "
             "  CASE WHEN p.subject_kind = %(appeal_kind)s THEN ("
             + _appeal_seat_eligible_sql("%(primary_seat)s::text",
-                                        "p.subject_id")
+                                        "p.subject_id",
+                                        card_id_expr="p.card_id")
             + ") ELSE ("
             + _operational_seat_eligible_sql("%(primary_seat)s::text")
             + ") END, "
@@ -1837,6 +1842,21 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
             _require_read_committed(
                 cur, conn=conn, default_only=False, action="page delivery"
             )
+            # #3583 / #2230: serialize against concurrent operator deactivation
+            # and Ruling-140 shield promotion strictly BEFORE _lock_page() in
+            # global acyclic lock order: spine.operators (ORDER BY operator_id
+            # ASC FOR SHARE) -> spine.operator_roles (SHARE) -> spine.pages
+            # (FOR UPDATE).
+            cur.execute(
+                "SELECT o.operator_id FROM spine.operators o "
+                "WHERE o.tenant_id = %(t)s "
+                "  AND o.handle IN (SELECT r.seat_ref FROM spine.oncall_roster r "
+                "    WHERE r.tenant_id = %(t)s AND r.revision = %(revision)s "
+                "      AND r.slot = %(slot)s) "
+                "ORDER BY o.operator_id ASC FOR SHARE",
+                {"t": tenant_id, "revision": revision, "slot": slot},
+            )
+            cur.execute("LOCK TABLE spine.operator_roles IN SHARE MODE")
             if _lock_page(cur, tenant_id, page_id) is None:
                 closed_unwritten()
                 return
@@ -1853,20 +1873,6 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
                 if live_now != item_count:
                     closed_unwritten()
                     return  # count changed (0 or drifted) while wire opened; no row, no wire
-            # #3583: serialize against concurrent operator deactivation and
-            # Ruling-140 shield promotion after _lock_page() in canonical
-            # acyclic order: spine.pages (FOR UPDATE) -> spine.operators
-            # (ORDER BY operator_id ASC FOR SHARE) -> spine.operator_roles (SHARE).
-            cur.execute(
-                "SELECT o.operator_id FROM spine.operators o "
-                "WHERE o.tenant_id = %(t)s "
-                "  AND o.handle IN (SELECT r.seat_ref FROM spine.oncall_roster r "
-                "    WHERE r.tenant_id = %(t)s AND r.revision = %(revision)s "
-                "      AND r.slot = %(slot)s) "
-                "ORDER BY o.operator_id ASC FOR SHARE",
-                {"t": tenant_id, "revision": revision, "slot": slot},
-            )
-            cur.execute("LOCK TABLE spine.operator_roles IN SHARE MODE")
             cur.execute(
                 "INSERT INTO spine.page_delivery_attempts (tenant_id, "
                 "attempt_id, page_id, slot, try_no, roster_revision, "
@@ -1877,14 +1883,15 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
                 "       now() + %(lease)s "
                 "FROM spine.pages p WHERE p.tenant_id = %(t)s "
                 "  AND p.page_id = %(page_id)s AND p.acked_at IS NULL "
-                # Issues #730 & #3159: delivery intent never admits a
-                # departed, unknown, or shield roster seat on either slot
-                # (nor a contested seat on an appeal page).
+                # Issues #730, #2230 & #3159: delivery intent never admits a
+                # departed, unknown, shield, or W6-3-implicated roster seat on
+                # either slot (nor a contested seat on an appeal page).
                 "  AND EXISTS (SELECT 1 FROM spine.oncall_roster r WHERE "
                 "    r.tenant_id = %(t)s AND r.revision = %(revision)s "
                 "    AND r.slot = %(slot)s AND ("
                 "      CASE WHEN p.subject_kind = %(appeal_kind)s THEN ("
-                + _appeal_seat_eligible_sql("r.seat_ref", "p.subject_id")
+                + _appeal_seat_eligible_sql("r.seat_ref", "p.subject_id",
+                                            card_id_expr="p.card_id")
                 + ") ELSE ("
                 + _operational_seat_eligible_sql("r.seat_ref")
                 + ") END)) "
