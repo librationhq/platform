@@ -659,6 +659,8 @@ from packages.spine.api import console_api as _console_api  # noqa: E402
 from packages.spine.api.console_api import router as console_router  # noqa: E402
 
 app.include_router(console_router)
+from packages.spine.api.operator_commands import router as operator_commands_router  # noqa: E402
+app.include_router(operator_commands_router)
 
 # THE HUMAN'S SEAT — the operator session seam + the acting-plane guard, in its
 # OWN module for the same reason the console read edge is: this shared file

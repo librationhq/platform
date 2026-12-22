@@ -175,11 +175,13 @@ class Breaks(ReadsTheResult):
         # membership in spine_console_reader, so a sound walk walks 1.3, which
         # is no longer marked)
         "R4": "NOT BUILT #486",
-        "R5": "NOT BUILT #619",
         # (#493, DD-033: ~~"R3": "NOT BUILT #493"~~: an approval of stale
         # words is refused 409, so a sound walk refuses R3 as expected)
         # (#636: ~~"1.5b": "NOT BUILT #636"~~: a seat without the approval
         # right is refused 403, so a sound walk refuses 1.5b as expected)
+        # (#619: ~~"R5": "NOT BUILT #619"~~: a repeated triage act with a
+        # command id replays its known outcome, so a sound walk walks R5,
+        # which is no longer marked)
         # (#635: ~~"4c": "NOT BUILT #635"~~: a contested handling has its own
         # answers (`handling_stands` / `handling_was_wrong`), so a sound walk
         # walks 4c, which is no longer marked)

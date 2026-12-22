@@ -324,6 +324,8 @@ from packages.spine.store.fold import fold_staging
 from packages.spine.store.merkle import leaf_hash, merkle_root
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.triage.handoff import sweep
+from packages.spine.triage.operator_commands import (
+    expire as expire_operator_commands)
 from packages.spine.triage.handoff_fake import GovernedHandoffFake
 from packages.spine.triage.ratify import RATIFICATION_LITERALS
 from packages.spine.understand.health_store import (
@@ -955,20 +957,31 @@ def _expire(conn, *, tenant_id: str) -> dict:
             raise
         asks = {"errors": [{"code": "housekeeping",
                             "error": type(exc).__name__}]}
+    try:
+        commands_expired = expire_operator_commands(conn, tenant_id=tenant_id)
+    except Exception as exc:  # noqa: BLE001 — command retention, never notices
+        if _is_fatal_world(conn, exc):
+            raise
+        commands_expired = {"error": type(exc).__name__}
     failures, activated = [], []
     try:
         ended = expire_due_notices(conn, tenant_id=tenant_id,
                                    now=datetime.now(timezone.utc), errors=failures,
                                    activated=activated)
     except Exception as exc:  # noqa: BLE001 — preserve committed ride_back (#3214)
+        commands_committed = (
+            isinstance(commands_expired, int) and commands_expired > 0
+        )
         if (_is_fatal_world(conn, exc)
-                or not (asks or activated or failures)):
+                or not (asks or commands_committed or activated or failures)):
             raise
         report = {
             "expired": 0,
             **({"activated_before_end": len(activated)} if activated else {}),
             **({"expiry_refused": len(failures)} if failures else {}),
             **({"ride_back": asks} if asks else {}),
+            **({"operator_commands_expired": commands_expired}
+               if commands_committed else {}),
         }
         raise _Partial(report, f"{type(exc).__name__}: {exc}") from exc
     # COUNT ONLY: each entry names a notice and its ending, and the record
@@ -980,7 +993,9 @@ def _expire(conn, *, tenant_id: str) -> dict:
             **({"dispatch_expired": preactive} if preactive else {}),
             **({"activated_before_end": len(activated)} if activated else {}),
             **({"expiry_refused": len(failures)} if failures else {}),
-            **({"ride_back": asks} if asks else {})}
+            **({"ride_back": asks} if asks else {}),
+            **({"operator_commands_expired": commands_expired}
+               if commands_expired else {})}
 
 
 # ── organ 3: dispatch ────────────────────────────────────────────────────
