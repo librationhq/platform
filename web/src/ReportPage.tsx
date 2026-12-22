@@ -1278,8 +1278,8 @@ export function ReportPage() {
         </p>
         <p>
           If someone may be in immediate danger, use the emergency phone numbers
-          in the banner at the top of this page instead of this form. After you
-          send a report, status information appears below this form on this page.{' '}
+          at the top of this page. Do not use this form. After you send a
+          report, status information appears below this form on this page.{' '}
           <small>DRAFT — not seated</small>
         </p>
       </div>
