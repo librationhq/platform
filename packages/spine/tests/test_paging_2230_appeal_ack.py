@@ -471,18 +471,22 @@ class AppealPageAckContractTest(unittest.TestCase):
         self.assertIn("FROM LATERAL (SELECT", canon_sql)
 
     def test_cards_implicate_seat_sql_uses_bidirectional_canonical_operator_and_shield_joins(self):
-        """[P1] _cards_implicate_seat_sql computes canon_seat once via LATERAL
-        and matches BOTH o_imp and o_sh bidirectionally on canonical handle OR
-        operator_id::pg_catalog.text (never raw exact handle equality)."""
+        """[P0]/[P1] _cards_implicate_seat_sql computes canon_seat once via
+        LATERAL, fails closed on NULL/empty canon_seat, keeps exact handle
+        matching on o_sh (matching appeal._active_shield so case-colliding
+        non-shield handles never inherit shield exemption), and matches o_imp
+        bidirectionally on canonical handle OR operator_id::pg_catalog.text."""
         cards_sql = paging._cards_implicate_seat_sql(
             "%(seat)s", "SELECT p.card_id AS cid WHERE p.card_id IS NOT NULL")
         self.assertIn("AS canon_seat) cs_imp", cards_sql)
-        self.assertIn("o_sh.operator_id::pg_catalog.text = cs_imp.canon_seat", cards_sql)
+        self.assertIn("cs_imp.canon_seat IS NULL", cards_sql)
+        self.assertIn("cs_imp.canon_seat = ''", cards_sql)
+        self.assertIn("o_sh.handle = (%(seat)s)::pg_catalog.text", cards_sql)
+        self.assertNotIn("o_sh.operator_id::pg_catalog.text = cs_imp.canon_seat", cards_sql)
         self.assertIn("o_i.operator_id::pg_catalog.text = cs_imp.canon_seat", cards_sql)
         self.assertIn("o_imp.operator_id::pg_catalog.text", cards_sql)
         self.assertIn("cr_imp.canon_ref = cs_imp.canon_seat", cards_sql)
         self.assertIn("cr_imp.canon_ref = o_imp.canon_handle", cards_sql)
-        self.assertNotIn("o_sh.handle = (%(seat)s)::pg_catalog.text", cards_sql)
         self.assertNotIn("o_imp.handle = (%(seat)s)::pg_catalog.text", cards_sql)
 
     def test_appeal_recipient_and_eligible_sql_include_dual_card_and_canonical_w63(self):
@@ -1432,6 +1436,193 @@ class AppealPageAckLivePG18Test(unittest.TestCase):
                     with self.assertRaises(paging.AppealPageSeatImplicatedError):
                         paging.acknowledge_page(
                             m2, tenant_id=t2, page_id=page_id, actor_ref=actor)
+
+    def test_w63_pre_routing_o_sh_exact_shield_match_and_empty_canon_seat_fail_closed(self):
+        """Side-Kick R3 [P0] (live PG18): `o_sh` MUST use exact handle matching
+        (never casefold/UUID) so a distinct 0092 case-colliding non-shield
+        operator (`'Shield-Officer'`) cannot inherit `'shield-officer'`'s
+        pre-routing exemption, dirty shield handles fail closed on direct
+        `acknowledge_page`, empty-after-canonicalization `actor_ref` fails
+        closed on post-routing elevated cards, and genuine exact active
+        `'shield-officer'` keeps pre-routing visibility unless implicated or
+        corrupted."""
+        shield_exact = "shield-officer"
+        shield_collide = "Shield-Officer"
+
+        # (1) Pre-routing elevated appeal with implicated_refs = '{}' and NULL
+        for label, refs_val in (("empty_array", []), ("null_refs", None)):
+            with self.subTest(pre_routing=label):
+                t = self._campus(
+                    (shield_exact, shield_collide),
+                    shield_seats=(shield_exact,),
+                )
+                machine = self._app_conn(t)
+                self._roster(t, shield_collide, shield_collide)
+                mine, contest = self._report_and_contest(t, f"2230-r4-{label}")
+                card_id = mine["card_id"]
+                aid = contest["appeal_id"]
+                self.owner.execute(
+                    "SELECT set_config('app.tenant_id', %s, false)", (t,))
+                self.owner.execute(
+                    "UPDATE spine.reports SET shield_level = 'elevated' "
+                    "WHERE tenant_id = %s AND card_id = %s", (t, card_id))
+                self.owner.execute(
+                    "UPDATE spine.cards SET implicated_refs = %s "
+                    "WHERE tenant_id = %s AND card_id = %s",
+                    (refs_val, t, card_id))
+
+                page_id, _cref, wire = self._expire_and_page(t, machine, aid)
+                self.assertEqual(
+                    wire.sent, [],
+                    f"case-colliding non-shield seat texted on pre-routing {label}: {wire.sent}",
+                )
+                self.assertEqual(
+                    self.owner.execute(
+                        "SELECT phase FROM spine.page_deliveries "
+                        "WHERE tenant_id = %s AND page_id = %s",
+                        (t, page_id)).fetchall(),
+                    [("manual_required",)],
+                )
+                self.assertTrue(paging.page_implicates_seat(
+                    machine, tenant_id=t, page_id=page_id, seat=shield_collide))
+                self.assertFalse(paging.page_addressed_to(
+                    machine, tenant_id=t, page_id=page_id, seat=shield_collide))
+
+                miss = self._as(
+                    t, shield_collide, "POST",
+                    f"/api/console/pages/{uuid.uuid4()}/acknowledge", {})
+                r = self._as(
+                    t, shield_collide, "POST",
+                    f"/api/console/pages/{page_id}/acknowledge", {})
+                self.assertEqual((r.status_code, r.content), (404, miss.content))
+                self.assertEqual(r.json()["detail"], console_api._FLAT_MISS_PAGE)
+                self.assertEqual(
+                    self.owner.execute(
+                        "SELECT acked_at FROM spine.pages "
+                        "WHERE tenant_id = %s AND page_id = %s",
+                        (t, page_id)).fetchone(),
+                    (None,))
+
+                # Dirty shield handles fail closed on direct acknowledge_page (3/3)
+                for dirty_shield in (
+                    "SHIELD-OFFICER",
+                    "shield\u200b-officer",
+                    "  shield-officer  ",
+                ):
+                    with self.assertRaises(paging.AppealPageSeatImplicatedError):
+                        paging.acknowledge_page(
+                            machine, tenant_id=t, page_id=page_id,
+                            actor_ref=dirty_shield)
+
+        # (2) Post-routing elevated non-appeal page: empty-after-canonicalization
+        # actor_ref fails closed via cs_imp.canon_seat = ''
+        t_post = self._campus((SEAT_ALPHA, SEAT_DESK))
+        m_post = self._app_conn(t_post)
+        self._roster(t_post, SEAT_DESK, SEAT_DESK)
+        with self._at(t_post):
+            self.client.cookies.clear()
+            rep = self.client.post("/api/reports", json={
+                "reporter_ref": "r4-empty-canon@example.edu",
+                "content_text": "Fictional R4 post-routing elevated report."})
+            self.assertEqual(rep.status_code, 200, rep.text)
+            post_card = rep.json()["card_id"]
+        self.owner.execute("SELECT set_config('app.tenant_id', %s, false)", (t_post,))
+        self.owner.execute(
+            "UPDATE spine.cards SET created_at = now() - interval '300 minutes', "
+            "implicated_refs = %s WHERE tenant_id = %s AND card_id = %s",
+            ([SEAT_ALPHA], t_post, post_card))
+        self.owner.execute(
+            "UPDATE spine.reports SET shield_level = 'elevated' "
+            "WHERE tenant_id = %s AND card_id = %s", (t_post, post_card))
+        escalation.sweep_stale(m_post, tenant_id=t_post)
+        paging.sweep_pages(m_post, tenant_id=t_post,
+                           window_at=AFTER_HOURS, now=FIXED_NOW)
+        post_page = str(self.owner.execute(
+            "SELECT p.page_id FROM spine.pages p "
+            "JOIN spine.escalation_tasks e ON e.tenant_id = p.tenant_id "
+            "  AND e.task_id = p.subject_id "
+            "WHERE p.tenant_id = %s AND e.card_id = %s",
+            (t_post, post_card)).fetchone()[0])
+        for empty_canon_actor in ("\u034f", "\ufe0f", "\U00013441"):
+            with self.subTest(empty_canon_actor=repr(empty_canon_actor)):
+                with self.assertRaises(paging.AppealPageSeatImplicatedError):
+                    paging.acknowledge_page(
+                        m_post, tenant_id=t_post, page_id=post_page,
+                        actor_ref=empty_canon_actor)
+
+        # (3) Genuine exact active 'shield-officer' gets page_implicates_seat == False
+        # on pre-routing elevated non-appeal card, while 'Shield-Officer' gets True;
+        # and 'shield-officer' flips to True once implicated or corrupted.
+        t_sh = self._campus(
+            (shield_exact, shield_collide),
+            shield_seats=(shield_exact,),
+        )
+        m_sh = self._app_conn(t_sh)
+        self._roster(t_sh, shield_collide, shield_collide)
+        with self._at(t_sh):
+            self.client.cookies.clear()
+            rep_sh = self.client.post("/api/reports", json={
+                "reporter_ref": "r4-pre-shield@example.edu",
+                "content_text": "Fictional R4 pre-routing shield check."})
+            self.assertEqual(rep_sh.status_code, 200, rep_sh.text)
+            sh_card = rep_sh.json()["card_id"]
+        self.owner.execute("SELECT set_config('app.tenant_id', %s, false)", (t_sh,))
+        self.owner.execute(
+            "UPDATE spine.cards SET created_at = now() - interval '300 minutes' "
+            "WHERE tenant_id = %s AND card_id = %s", (t_sh, sh_card))
+        self.owner.execute(
+            "UPDATE spine.reports SET shield_level = 'elevated' "
+            "WHERE tenant_id = %s AND card_id = %s", (t_sh, sh_card))
+        escalation.sweep_stale(m_sh, tenant_id=t_sh)
+        paging.sweep_pages(m_sh, tenant_id=t_sh,
+                           window_at=AFTER_HOURS, now=FIXED_NOW)
+        sh_page = str(self.owner.execute(
+            "SELECT p.page_id FROM spine.pages p "
+            "JOIN spine.escalation_tasks e ON e.tenant_id = p.tenant_id "
+            "  AND e.task_id = p.subject_id "
+            "WHERE p.tenant_id = %s AND e.card_id = %s",
+            (t_sh, sh_card)).fetchone()[0])
+
+        self.assertFalse(paging.page_implicates_seat(
+            m_sh, tenant_id=t_sh, page_id=sh_page, seat=shield_exact))
+        self.assertTrue(paging.page_implicates_seat(
+            m_sh, tenant_id=t_sh, page_id=sh_page, seat=shield_collide))
+
+        # Implicating exact 'shield-officer' flips page_implicates_seat to True
+        self.owner.execute(
+            "UPDATE spine.cards SET implicated_refs = %s "
+            "WHERE tenant_id = %s AND card_id = %s",
+            ([shield_exact], t_sh, sh_card))
+        self.assertTrue(paging.page_implicates_seat(
+            m_sh, tenant_id=t_sh, page_id=sh_page, seat=shield_exact))
+
+        # Corrupted implicated_refs on a fresh pre-routing card also fails closed for 'shield-officer'
+        with self._at(t_sh):
+            self.client.cookies.clear()
+            rep_corrupt = self.client.post("/api/reports", json={
+                "reporter_ref": "r4-corrupt-shield@example.edu",
+                "content_text": "Fictional R4 corrupted implicated_refs check."})
+            self.assertEqual(rep_corrupt.status_code, 200, rep_corrupt.text)
+            corrupt_card = rep_corrupt.json()["card_id"]
+        self.owner.execute("SELECT set_config('app.tenant_id', %s, false)", (t_sh,))
+        self.owner.execute(
+            "UPDATE spine.cards SET created_at = now() - interval '300 minutes', "
+            "implicated_refs = %s WHERE tenant_id = %s AND card_id = %s",
+            (["\u2800"], t_sh, corrupt_card))
+        self.owner.execute(
+            "UPDATE spine.reports SET shield_level = 'elevated' "
+            "WHERE tenant_id = %s AND card_id = %s", (t_sh, corrupt_card))
+        escalation.sweep_stale(m_sh, tenant_id=t_sh)
+        paging.sweep_pages(m_sh, tenant_id=t_sh,
+                           window_at=AFTER_HOURS, now=FIXED_NOW)
+        corrupt_page = str(self.owner.execute(
+            "SELECT p.page_id FROM spine.pages p "
+            "JOIN spine.escalation_tasks e ON e.tenant_id = p.tenant_id "
+            "  AND e.task_id = p.subject_id "
+            "WHERE p.tenant_id = %s AND e.card_id = %s",
+            (t_sh, corrupt_card)).fetchone()[0])
+        self.assertTrue(paging.page_implicates_seat(
+            m_sh, tenant_id=t_sh, page_id=corrupt_page, seat=shield_exact))
 
 
 if __name__ == "__main__":

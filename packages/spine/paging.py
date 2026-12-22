@@ -357,7 +357,6 @@ def _cards_implicate_seat_sql(seat_expr: str, card_ids_sql: str) -> str:
     canon_seat_expr = _canonical_operator_ref_sql(seat_expr)
     canon_ref_expr = _canonical_operator_ref_sql("ref_imp.raw_ref")
     canon_o_i_handle = _canonical_operator_ref_sql("o_i.handle")
-    canon_o_sh_handle = _canonical_operator_ref_sql("o_sh.handle")
     return (
         "EXISTS (SELECT 1 FROM spine.cards c_imp "
         f"CROSS JOIN LATERAL (SELECT {canon_seat_expr} AS canon_seat) cs_imp "
@@ -368,14 +367,15 @@ def _cards_implicate_seat_sql(seat_expr: str, card_ids_sql: str) -> str:
         "    AND e_imp.card_id = c_imp.card_id "
         "    AND e_imp.shield_level = 'elevated') "
         "AND ("
-        "  ((c_imp.implicated_refs IS NULL "
-        "    OR pg_catalog.cardinality(c_imp.implicated_refs) = 0) "
-        "   AND NOT EXISTS (SELECT 1 FROM spine.operators o_sh "
-        "     WHERE o_sh.tenant_id = %(t)s "
-        "       AND o_sh.active "
-        f"      AND ({canon_o_sh_handle} = cs_imp.canon_seat "
-        "            OR o_sh.operator_id::pg_catalog.text = cs_imp.canon_seat) "
-        "       AND o_sh.handle IN (" + SHIELD_SEATS + "))) "
+        "  cs_imp.canon_seat IS NULL "
+        "  OR cs_imp.canon_seat = '' "
+        "  OR ((c_imp.implicated_refs IS NULL "
+        "       OR pg_catalog.cardinality(c_imp.implicated_refs) = 0) "
+        "      AND NOT EXISTS (SELECT 1 FROM spine.operators o_sh "
+        "        WHERE o_sh.tenant_id = %(t)s "
+        "          AND o_sh.active "
+        f"         AND o_sh.handle = ({seat_expr})::pg_catalog.text "
+        "          AND o_sh.handle IN (" + SHIELD_SEATS + "))) "
         "  OR EXISTS (SELECT 1 "
         "    FROM pg_catalog.unnest(c_imp.implicated_refs) AS ref_imp(raw_ref) "
         "    LEFT JOIN LATERAL ("
