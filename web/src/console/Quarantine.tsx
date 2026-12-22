@@ -189,6 +189,14 @@ function hasModifier(ev: ModifierLike): boolean {
   return Boolean(ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey)
 }
 
+function isEnterKey(ev: { key: string; code?: string }): boolean {
+  return ev.key === 'Enter' || ev.code === 'Enter' || ev.code === 'NumpadEnter'
+}
+
+function isSpaceKey(ev: { key: string; code?: string }): boolean {
+  return ev.key === ' ' || ev.code === 'Space' || ev.key === 'Spacebar'
+}
+
 function isSyntheticDefaultPointer(ev: PointerLike): boolean {
   // jsdom's bare `fireEvent.pointerDown(el)` builds a synthetic PointerEvent
   // with W3C PointerEventInit defaults (`isPrimary: false, pointerType: '',
@@ -385,13 +393,8 @@ function ReadmitAct(
       detach()
       held.current = false
       const btn = control.current
-      const noClickExpected =
-        ev.type === 'pointercancel'
-        || inFlightRef.current
-        || sendingRef.current
-        || !btn
-        || btn.disabled
-        || !btn.contains(ev.target as Node | null)
+      const onBtn = btn !== null && ev.target instanceof Node && btn.contains(ev.target)
+      const noClickExpected = ev.type === 'pointercancel' || !onBtn
       suppressClickUntilRef.current = noClickExpected
         ? 0
         : Date.now() + SUPPRESS_CLICK_MS
@@ -427,7 +430,8 @@ function ReadmitAct(
         holdStartAtRef.current > 0
         && Date.now() - holdStartAtRef.current >= ABORTED_HOLD_SUPPRESS_MS
         && control.current !== null
-        && control.current.contains(ev.target as Node | null)
+        && ev.target instanceof Node
+        && control.current.contains(ev.target)
       stop()
       if (abortedMidHold) {
         suppressClickUntilRef.current = Date.now() + SUPPRESS_CLICK_MS
@@ -458,7 +462,7 @@ function ReadmitAct(
       if (ev.key === 'Escape') cancelPointerHold()
     }
     const onKeyUp = (ev: KeyboardEvent) => {
-      if ((ev.key === ' ' || ev.code === 'Space' || ev.key === 'Spacebar') && !pointerHold.current) {
+      if (isSpaceKey(ev) && !pointerHold.current) {
         stop()
       }
     }
@@ -475,7 +479,8 @@ function ReadmitAct(
     }
     const onContextMenu = (ev: MouseEvent) => {
       const onControl = control.current !== null
-        && control.current.contains(ev.target as Node | null)
+        && ev.target instanceof Node
+        && control.current.contains(ev.target)
       if (onControl && pointerHold.current) {
         ev.preventDefault()
         cancelPointerHold()
@@ -552,7 +557,7 @@ function ReadmitAct(
     const onRelease = (upEv: Event) => {
       if (!stepPointerDownRef.current) return
       if (!isMatchingStepPointerEnd(stepPointerIdRef.current, upEv as PointerLike)) return
-      const target = upEv.target as Node | null
+      const target = upEv.target
       const seq = stepPointerSeqRef.current
       const gen = stepGenRef.current
       queueMicrotask(() => {
@@ -566,7 +571,10 @@ function ReadmitAct(
         ) {
           return
         }
-        if (target && stepRef.current && !stepRef.current.contains(target)) {
+        const inside = target instanceof Node
+          && stepRef.current !== null
+          && stepRef.current.contains(target)
+        if (stepRef.current && !inside) {
           closeStep(false)
         } else if (!document.activeElement || document.activeElement === document.body) {
           stepRef.current?.focus()
@@ -692,10 +700,12 @@ function ReadmitAct(
     }
     const onOutsidePointerDown = (ev: PointerEvent) => {
       if (isNonPrimaryPointer(ev)) return
+      const inside = ev.target instanceof Node
+        && stepRef.current !== null
+        && stepRef.current.contains(ev.target)
       if (
-        ev.target instanceof Node
-        && stepRef.current
-        && !stepRef.current.contains(ev.target)
+        stepRef.current
+        && !inside
         && confirmingRef.current
         && !inFlightRef.current
         && !sendingRef.current
@@ -1120,7 +1130,8 @@ function ReadmitAct(
               holdStartAtRef.current > 0
               && Date.now() - holdStartAtRef.current >= ABORTED_HOLD_SUPPRESS_MS
               && control.current !== null
-              && control.current.contains(ev.target as Node | null)
+              && ev.target instanceof Node
+              && control.current.contains(ev.target)
             stop()
             if (abortedMidHold) {
               suppressClickUntilRef.current = Date.now() + SUPPRESS_CLICK_MS
@@ -1159,13 +1170,13 @@ function ReadmitAct(
           }}
           onKeyDown={(ev) => {
             if (!held.current) suppressClickUntilRef.current = 0
-            if (ev.key === 'Enter') {
+            if (isEnterKey(ev)) {
               ev.preventDefault()
               if (!ev.repeat && !hasModifier(ev)) {
                 openStep()
               }
             }
-            if (ev.key === ' ') {
+            if (isSpaceKey(ev)) {
               ev.preventDefault()
               if (!ev.repeat && !hasModifier(ev)) {
                 start(false, null, false)
@@ -1173,7 +1184,7 @@ function ReadmitAct(
             }
           }}
           onKeyUp={(ev) => {
-            if (ev.key === ' ' || ev.code === 'Space' || ev.key === 'Spacebar') {
+            if (isSpaceKey(ev)) {
               ev.preventDefault()
               if (!pointerHold.current) stop()
             }
@@ -1222,14 +1233,17 @@ function ReadmitAct(
               }
             }}
             onBlur={(ev) => {
-              const next = ev.relatedTarget as Node | null
+              const next = ev.relatedTarget
               if (!next) {
                 if (stepPointerDownRef.current || inFlightRef.current || sendingRef.current) return
                 closeStep(false)
                 return
               }
+              const inside = next instanceof Node
+                && stepRef.current !== null
+                && stepRef.current.contains(next)
               if (
-                !stepRef.current?.contains(next)
+                !inside
                 && !inFlightRef.current
                 && !sendingRef.current
               ) {
@@ -1250,6 +1264,16 @@ function ReadmitAct(
               aria-labelledby={`${row.who} readmit-${q.quarantine_id}-confirm`}
               aria-describedby={row.meta}
               disabled={!ready}
+              onKeyDown={(ev) => {
+                if ((isEnterKey(ev) || isSpaceKey(ev)) && (ev.repeat || hasModifier(ev))) {
+                  ev.preventDefault()
+                }
+              }}
+              onKeyUp={(ev) => {
+                if ((isEnterKey(ev) || isSpaceKey(ev)) && hasModifier(ev)) {
+                  ev.preventDefault()
+                }
+              }}
               onClick={(ev) => {
                 clearStepPointerDown()
                 if (hasModifier(ev)) {

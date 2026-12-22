@@ -31,7 +31,7 @@
 //   7. **`overflowed` IS NOT SMOOTHED INTO SUCCESS** — the route returns the
 //      word deliberately, and "back in the queue" and "on the desk" are two
 //      different facts.
-import { fireEvent, render, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import axe from 'axe-core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -567,5 +567,55 @@ describe('an act answered 401 asks the session seam', () => {
                   { timeout: HOLD_MS * 3 })
     expect(container.querySelector('.escact .refused')).toBeTruthy()
     expect(posts(calls)).toHaveLength(1)
+  })
+})
+
+describe('PR 3835 R3 — non-Node target and macOS Alt+Space hardening', () => {
+  it('dismisses .confirmstep cleanly without TypeError on window pointerdown or non-Node blur relatedTarget', async () => {
+    const { container } = await withAct()
+    const input = container.querySelector('.reasonin')!
+    const holdBtn = container.querySelector('.signhold') as HTMLButtonElement
+    fireEvent.change(input, { target: { value: 'non-node target check' } })
+
+    const errors: unknown[] = []
+    const onErr = (ev: ErrorEvent) => {
+      ev.preventDefault()
+      errors.push(ev.error || ev.message)
+    }
+    window.addEventListener('error', onErr)
+    try {
+      fireEvent.keyDown(holdBtn, { key: 'Enter' })
+      expect(container.querySelector('.confirmstep')).toBeTruthy()
+      act(() => {
+        fireEvent.pointerDown(window, {
+          button: 0, isPrimary: true, pointerId: 71, pointerType: 'mouse',
+        })
+      })
+      expect(container.querySelector('.confirmstep')).toBeNull()
+      expect(errors).toEqual([])
+
+      fireEvent.keyDown(holdBtn, { key: 'Enter' })
+      const step = container.querySelector('.confirmstep') as HTMLElement
+      expect(step).toBeTruthy()
+      fireEvent.blur(step, { relatedTarget: new EventTarget() })
+      expect(container.querySelector('.confirmstep')).toBeNull()
+      expect(errors).toEqual([])
+    } finally {
+      window.removeEventListener('error', onErr)
+    }
+  })
+
+  it('prevents macOS Alt+Space (NBSP + code Space) on hold button without starting a hold', async () => {
+    const { container } = await withAct()
+    const input = container.querySelector('.reasonin')!
+    const holdBtn = container.querySelector('.signhold') as HTMLButtonElement
+    fireEvent.change(input, { target: { value: 'alt-space chord check' } })
+
+    const down = new KeyboardEvent('keydown', {
+      key: '\u00a0', code: 'Space', altKey: true, bubbles: true, cancelable: true,
+    })
+    act(() => { holdBtn.dispatchEvent(down) })
+    expect(down.defaultPrevented).toBe(true)
+    expect(holdBtn.classList.contains('holding')).toBe(false)
   })
 })
