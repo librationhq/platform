@@ -453,7 +453,7 @@ describe('issue 961: accessible .confirmstep route on BOTH SignPanel & RefusePan
 
         // Wait 2000ms (> 450ms!), then release finger + trailing synthetic click -> MUST be suppressed!
         act(() => { vi.advanceTimersByTime(2000) })
-        fireEvent.pointerUp(trigger, { button: 0, pointerId: 31 })
+        fireEvent.pointerUp(trigger, { button: 0, pointerId: 31, clientX: 120, clientY: 210 })
         fireEvent.click(trigger)
         expect(panel.querySelector('.confirmstep'), `trailing click opened step after ${label}`).toBeNull()
 
@@ -485,7 +485,7 @@ describe('issue 961: accessible .confirmstep route on BOTH SignPanel & RefusePan
 
       // Lifting the still-held finger 1000ms later + trailing synthetic click MUST NOT re-open .confirmstep!
       act(() => { vi.advanceTimersByTime(1000) })
-      fireEvent.pointerUp(trigger, { button: 0, pointerId: 41 })
+      fireEvent.pointerUp(trigger, { button: 0, pointerId: 41, clientX: 120, clientY: 210 })
       fireEvent.click(trigger)
       expect(panel.querySelector('.confirmstep')).toBeNull()
 
@@ -496,9 +496,9 @@ describe('issue 961: accessible .confirmstep route on BOTH SignPanel & RefusePan
       expect(posts).toEqual([])
 
       // Aborted >= 250ms hold suppresses trailing click (never accidentally pops .confirmstep)
-      fireEvent.pointerDown(trigger, { button: 0, pointerId: 43 })
+      fireEvent.pointerDown(trigger, { button: 0, pointerId: 43, clientX: 120, clientY: 210 })
       act(() => { vi.advanceTimersByTime(300) })
-      fireEvent.pointerUp(trigger, { button: 0, pointerId: 43 })
+      fireEvent.pointerUp(trigger, { button: 0, pointerId: 43, clientX: 120, clientY: 210 })
       fireEvent.click(trigger)
       expect(panel.querySelector('.confirmstep')).toBeNull()
       expect(posts).toEqual([])
@@ -1522,7 +1522,7 @@ describe('issue 961: accessible .confirmstep route on BOTH SignPanel & RefusePan
       const { container, posts } = await mountActs()
       const { panel, input, trigger } = panelParts(container, panelSelector)
       fireEvent.change(input, { target: { value: reason } })
-      vi.spyOn(trigger, 'getBoundingClientRect').mockImplementation(() => makeRect(100, 200))
+      vi.spyOn(trigger, 'getBoundingClientRect').mockImplementation(() => makeRect(0, 0, 200, 240))
       vi.useFakeTimers()
 
       // 1a: (120, 210) -> (0, 0) coalesced drag under 250ms MUST suppress trailing click
@@ -1709,7 +1709,7 @@ describe('issue 961: accessible .confirmstep route on BOTH SignPanel & RefusePan
       const { container, posts } = await mountActs()
       const { panel, input, trigger } = panelParts(container, panelSelector)
       fireEvent.change(input, { target: { value: reason } })
-      vi.spyOn(trigger, 'getBoundingClientRect').mockImplementation(() => makeRect(100, 200))
+      vi.spyOn(trigger, 'getBoundingClientRect').mockImplementation(() => makeRect(0, 0, 200, 240))
       vi.useFakeTimers()
 
       // 3a: Bezel thumb (id 0) already resting -> pointerDown (pointerId 501) -> touchStart (touches.length === 2, changedTouches=[7])
@@ -1882,6 +1882,203 @@ describe('issue 961: accessible .confirmstep route on BOTH SignPanel & RefusePan
       expect(confKd.defaultPrevented).toBe(true)
       expect(confKu.defaultPrevented).toBe(true)
       expect(posts).toEqual([])
+    },
+  )
+
+  it.each(PANELS)(
+    '$name: R2 W3C implicit touch capture F2a — dragging off .confirmstep to (10, 10) with ev.target still inside .confirmstep closes .confirmstep across Safari blur, while releasing inside rect commits cleanly',
+    async ({ panelSelector, endpoint, confirmName, reason }) => {
+      const { container, posts } = await mountActs()
+      const { panel, input, trigger } = panelParts(container, panelSelector)
+      fireEvent.change(input, { target: { value: reason } })
+
+      // 1. Open .confirmstep, mock non-empty rect (100..320, 260..332), press Confirm,
+      //    Safari blurs (relatedTarget: null), drag finger far off to (10, 10) under W3C
+      //    implicit touch capture (ev.target === confirmBtn!) -> .confirmstep MUST close!
+      fireEvent.keyDown(trigger, { key: 'Enter' })
+      const step = panel.querySelector<HTMLElement>('.confirmstep')!
+      expect(step).toBeTruthy()
+      vi.spyOn(step, 'getBoundingClientRect').mockImplementation(() => makeRect(100, 260, 220, 72))
+      const confirmBtn = within(step).getByRole('button', { name: confirmName })
+
+      fireEvent.pointerDown(confirmBtn, {
+        button: 0, pointerId: 601, pointerType: 'touch', isPrimary: true, clientX: 150, clientY: 290,
+      })
+      fireEvent.blur(step, { relatedTarget: null })
+      expect(panel.querySelector('.confirmstep')).toBeTruthy()
+
+      fireEvent.pointerUp(confirmBtn, {
+        button: 0, pointerId: 601, pointerType: 'touch', isPrimary: true, clientX: 10, clientY: 10,
+      })
+      await act(async () => { await flushMicrotasks() })
+      expect(
+        panel.querySelector('.confirmstep'),
+        'implicit touch capture drag-off to (10, 10) left .confirmstep stranded open',
+      ).toBeNull()
+      expect(posts).toEqual([])
+
+      // 2. Also verify drag-off to viewport origin (0, 0) closes .confirmstep cleanly
+      fireEvent.keyDown(trigger, { key: 'Enter' })
+      const stepOrigin = panel.querySelector<HTMLElement>('.confirmstep')!
+      expect(stepOrigin).toBeTruthy()
+      vi.spyOn(stepOrigin, 'getBoundingClientRect').mockImplementation(() => makeRect(100, 260, 220, 72))
+      const confirmOrigin = within(stepOrigin).getByRole('button', { name: confirmName })
+
+      fireEvent.pointerDown(confirmOrigin, {
+        button: 0, pointerId: 602, pointerType: 'touch', isPrimary: true, clientX: 150, clientY: 290,
+      })
+      fireEvent.blur(stepOrigin, { relatedTarget: null })
+      fireEvent.pointerUp(confirmOrigin, {
+        button: 0, pointerId: 602, pointerType: 'touch', isPrimary: true, clientX: 0, clientY: 0,
+      })
+      await act(async () => { await flushMicrotasks() })
+      expect(
+        panel.querySelector('.confirmstep'),
+        'implicit touch capture drag-off to (0, 0) left .confirmstep stranded open',
+      ).toBeNull()
+      expect(posts).toEqual([])
+
+      // 3. Positive control: releasing inside .confirmstep rect (150, 290) preserves
+      //    .confirmstep across Safari blur so trailing click commits exact POST
+      fireEvent.keyDown(trigger, { key: 'Enter' })
+      const stepOk = panel.querySelector<HTMLElement>('.confirmstep')!
+      expect(stepOk).toBeTruthy()
+      vi.spyOn(stepOk, 'getBoundingClientRect').mockImplementation(() => makeRect(100, 260, 220, 72))
+      const confirmOk = within(stepOk).getByRole('button', { name: confirmName })
+
+      fireEvent.pointerDown(confirmOk, {
+        button: 0, pointerId: 603, pointerType: 'touch', isPrimary: true, clientX: 150, clientY: 290,
+      })
+      fireEvent.blur(stepOk, { relatedTarget: null })
+      fireEvent.pointerUp(confirmOk, {
+        button: 0, pointerId: 603, pointerType: 'touch', isPrimary: true, clientX: 150, clientY: 290,
+      })
+      expect(panel.querySelector('.confirmstep')).toBeTruthy()
+      fireEvent.click(confirmOk)
+      await waitFor(() => expect(posts).toHaveLength(1))
+      expect(posts[0]).toEqual({ url: endpoint, body: { reason } })
+    },
+  )
+
+  it.each(PANELS)(
+    '$name: R2 W3C implicit touch capture F2b — dragging off holdBtn to (10, 10) with ev.target === trigger never arms 450ms COMPAT_CLICK_MS so bare assistive click opens .confirmstep immediately, while on-button release still suppresses trailing compat click',
+    async ({ panelSelector, reason }) => {
+      const { container, posts } = await mountActs(
+        [makeDraftNotice()],
+        () => jsonResponse({ detail: 'refused for implicit touch capture check' }, 409),
+      )
+      const { panel, input, trigger } = panelParts(container, panelSelector)
+      fireEvent.change(input, { target: { value: reason } })
+      vi.spyOn(trigger, 'getBoundingClientRect').mockImplementation(() => makeRect(100, 200, 160, 40))
+      vi.useFakeTimers()
+
+      // 1. Post-commit watchPointerRelease: 900ms touch hold commits -> 409 re-enables button ->
+      //    finger drags far off to (10, 10) and lifts with ev.target === trigger (W3C implicit capture) ->
+      //    NO 450ms COMPAT_CLICK_MS lockout -> immediate bare assistive click opens .confirmstep!
+      fireEvent.pointerDown(trigger, {
+        button: 0, pointerId: 611, pointerType: 'touch', isPrimary: true, clientX: 150, clientY: 220,
+      })
+      await act(async () => {
+        vi.advanceTimersByTime(HOLD_MS)
+        await flushMicrotasks()
+      })
+      expect(posts).toHaveLength(1)
+      expect(trigger.disabled).toBe(false)
+
+      fireEvent.pointerUp(trigger, {
+        button: 0, pointerId: 611, pointerType: 'touch', isPrimary: true, clientX: 10, clientY: 10,
+      })
+      fireEvent.click(trigger)
+      const stepAfterPostCommitDragOff = panel.querySelector<HTMLElement>('.confirmstep')
+      expect(
+        stepAfterPostCommitDragOff,
+        'post-commit implicit touch capture drag-off to (10, 10) falsely armed COMPAT_CLICK_MS and swallowed bare assistive click',
+      ).toBeTruthy()
+      fireEvent.keyDown(stepAfterPostCommitDragOff!, { key: 'Escape' })
+      expect(panel.querySelector('.confirmstep')).toBeNull()
+
+      // 2. Aborted-hold watchPointerRelease: mid-hold pointerLeave -> finger drags off to (10, 10)
+      //    and lifts with ev.target === trigger -> immediate bare assistive click opens .confirmstep!
+      fireEvent.pointerDown(trigger, {
+        button: 0, pointerId: 612, pointerType: 'touch', isPrimary: true, clientX: 150, clientY: 220,
+      })
+      fireEvent.pointerLeave(trigger, { pointerId: 612, pointerType: 'touch', isPrimary: true })
+      fireEvent.pointerUp(trigger, {
+        button: 0, pointerId: 612, pointerType: 'touch', isPrimary: true, clientX: 10, clientY: 10,
+      })
+      fireEvent.click(trigger)
+      const stepAfterAbortDragOff = panel.querySelector<HTMLElement>('.confirmstep')
+      expect(
+        stepAfterAbortDragOff,
+        'aborted-hold implicit touch capture drag-off to (10, 10) falsely armed COMPAT_CLICK_MS and swallowed bare assistive click',
+      ).toBeTruthy()
+      fireEvent.keyDown(stepAfterAbortDragOff!, { key: 'Escape' })
+      expect(panel.querySelector('.confirmstep')).toBeNull()
+
+      // 3. Active-hold onWindowPointerUp: 300ms hold dragged far off to (10, 10) with
+      //    ev.target === trigger -> immediate bare assistive click opens .confirmstep!
+      fireEvent.pointerDown(trigger, {
+        button: 0, pointerId: 613, pointerType: 'touch', isPrimary: true, clientX: 150, clientY: 220,
+      })
+      act(() => { vi.advanceTimersByTime(300) })
+      fireEvent.pointerUp(trigger, {
+        button: 0, pointerId: 613, pointerType: 'touch', isPrimary: true, clientX: 10, clientY: 10,
+      })
+      fireEvent.click(trigger)
+      const stepAfterActiveDragOff = panel.querySelector<HTMLElement>('.confirmstep')
+      expect(
+        stepAfterActiveDragOff,
+        'active-hold implicit touch capture drag-off to (10, 10) falsely armed COMPAT_CLICK_MS and swallowed bare assistive click',
+      ).toBeTruthy()
+      fireEvent.keyDown(stepAfterActiveDragOff!, { key: 'Escape' })
+      expect(panel.querySelector('.confirmstep')).toBeNull()
+
+      // 3b. Active-hold onTouchEnd: 300ms hold dragged far off to (10, 10) with
+      //     ev.target === trigger -> immediate bare assistive click opens .confirmstep!
+      fireEvent.pointerDown(trigger, {
+        button: 0, pointerId: 615, pointerType: 'touch', isPrimary: true, clientX: 150, clientY: 220,
+      })
+      fireEvent.touchStart(trigger, {
+        touches: [{ identifier: 615, clientX: 150, clientY: 220 }] as unknown as TouchList,
+        changedTouches: [{ identifier: 615, clientX: 150, clientY: 220 }] as unknown as TouchList,
+      })
+      act(() => { vi.advanceTimersByTime(300) })
+      fireEvent.touchEnd(trigger, {
+        touches: [] as unknown as TouchList,
+        changedTouches: [{ identifier: 615, clientX: 10, clientY: 10 }] as unknown as TouchList,
+      })
+      fireEvent.click(trigger)
+      const stepAfterTouchEndDragOff = panel.querySelector<HTMLElement>('.confirmstep')
+      expect(
+        stepAfterTouchEndDragOff,
+        'active-hold touchEnd drag-off to (10, 10) falsely armed COMPAT_CLICK_MS and swallowed bare assistive click',
+      ).toBeTruthy()
+      fireEvent.keyDown(stepAfterTouchEndDragOff!, { key: 'Escape' })
+      expect(panel.querySelector('.confirmstep')).toBeNull()
+
+      // 4. Positive control: releasing INSIDE holdBtn rect (150, 220) after 300ms hold
+      //    MUST still arm COMPAT_CLICK_MS so trailing touch compat click never pops .confirmstep,
+      //    and after >450ms a deliberate click opens .confirmstep cleanly!
+      fireEvent.pointerDown(trigger, {
+        button: 0, pointerId: 614, pointerType: 'touch', isPrimary: true, clientX: 150, clientY: 220,
+      })
+      act(() => { vi.advanceTimersByTime(300) })
+      fireEvent.pointerUp(trigger, {
+        button: 0, pointerId: 614, pointerType: 'touch', isPrimary: true, clientX: 150, clientY: 220,
+      })
+      act(() => { vi.advanceTimersByTime(50) })
+      fireEvent.click(trigger)
+      expect(
+        panel.querySelector('.confirmstep'),
+        'on-button release inside rect failed to suppress trailing touch compat click',
+      ).toBeNull()
+
+      act(() => { vi.advanceTimersByTime(450) })
+      fireEvent.click(trigger)
+      expect(
+        panel.querySelector('.confirmstep'),
+        'deliberate click after COMPAT_CLICK_MS expiry failed to open .confirmstep',
+      ).toBeTruthy()
     },
   )
 })

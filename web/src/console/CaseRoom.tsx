@@ -544,20 +544,48 @@ function isSecondaryTouchEvent(
   return true
 }
 
-function isPointerOnButton(btn: HTMLButtonElement | null, ev: PointerEvent): boolean {
+function isPointInBox(box: BoxRect, pt: PointerPoint, fuzz = 0): boolean {
+  if (pt.x < box.left - fuzz) return false
+  if (pt.x > box.right + fuzz) return false
+  if (pt.y < box.top - fuzz) return false
+  if (pt.y > box.bottom + fuzz) return false
+  return true
+}
+
+function isPointInNonEmptyBox(box: BoxRect | null, pt: PointerPoint | null): boolean {
+  if (!box || !pt) return false
+  if (box.right <= box.left || box.bottom <= box.top) return false
+  return isPointInBox(box, pt, 0)
+}
+
+function isEventInElementBounds(
+  el: HTMLElement,
+  ev: { clientX?: number; clientY?: number },
+  fuzz = 0,
+): boolean {
+  if (typeof el.getBoundingClientRect !== 'function') return true
+  const rect = el.getBoundingClientRect()
+  if (rect.width <= 0 || rect.height <= 0) return true
+  const pt = readPoint(ev)
+  if (!pt) return true
+  return isPointInBox(rect, pt, fuzz)
+}
+
+function isPointerOnButton(
+  btn: HTMLButtonElement | null,
+  ev: { target: EventTarget | null; clientX?: number; clientY?: number },
+): boolean {
   if (!btn || !(ev.target instanceof Node)) return false
-  if (btn.contains(ev.target)) return true
+  if (btn.contains(ev.target)) {
+    return isEventInElementBounds(btn, ev, 0)
+  }
   if (!btn.disabled || !ev.target.contains(btn)) return false
   if (typeof btn.getBoundingClientRect !== 'function') return false
   const rect = btn.getBoundingClientRect()
   if (rect.width <= 0 || rect.height <= 0) return false
-  if (typeof ev.clientX !== 'number' || typeof ev.clientY !== 'number') return false
-  if (!Number.isFinite(ev.clientX) || !Number.isFinite(ev.clientY)) return false
-  if (ev.clientX < rect.left - RETARGET_FUZZ_PX) return false
-  if (ev.clientX > rect.right + RETARGET_FUZZ_PX) return false
-  if (ev.clientY < rect.top - RETARGET_FUZZ_PX) return false
-  if (ev.clientY > rect.bottom + RETARGET_FUZZ_PX) return false
-  return true
+  const pt = readPoint(ev)
+  if (!pt) return false
+  return isPointInBox(rect, pt, RETARGET_FUZZ_PX)
 }
 
 function isDocumentHidden(): boolean {
@@ -935,11 +963,21 @@ function ActCeremony({
     const onWindowPointerUp = (ev: PointerEvent) => {
       if (!matchesActivePointer(ev)) return
       const elapsed = clockNow() - holdStartedAtRef.current
-      const shifted =
-        pointMoved(startPointRef.current, readPoint(ev))
-        || rectShifted(startRectRef.current, readBoxRect(controlRef.current))
+      const startRect = startRectRef.current
+      const currentRect = readBoxRect(controlRef.current)
+      const pt = readPoint(ev)
+      const layoutShifted = rectShifted(startRect, currentRect)
+      const shifted = pointMoved(startPointRef.current, pt) || layoutShifted
       const btn = controlRef.current
-      const onControl = isPointerOnButton(btn, ev)
+      const onControl =
+        isPointerOnButton(btn, ev)
+        || (
+          layoutShifted
+          && btn !== null
+          && ev.target instanceof Node
+          && btn.contains(ev.target)
+          && isPointInNonEmptyBox(startRect, pt)
+        )
       stopHold()
       if (onControl && (shifted || elapsed >= ABORTED_HOLD_CLICK_MS)) {
         const compat =
@@ -1238,9 +1276,11 @@ function ActCeremony({
       const inside = stepEl !== null
         && ev.target instanceof Node
         && stepEl.contains(ev.target)
+        && isEventInElementBounds(stepEl, ev as { clientX?: number; clientY?: number }, 0)
       if (!inside) {
         stepPointerDownRef.current = false
         stepPointerIdRef.current = null
+        stepPointerSeqRef.current += 1
         if (confirmingRef.current && !inFlightRef.current) {
           closeStep(false)
         }
@@ -1477,12 +1517,23 @@ function ActCeremony({
         onPointerUp={(ev) => {
           if (!matchesPointer(ev)) return
           const elapsed = clockNow() - holdStartedAtRef.current
-          const shifted =
-            pointMoved(startPointRef.current, readPoint(ev))
-            || rectShifted(startRectRef.current, readBoxRect(controlRef.current))
+          const startRect = startRectRef.current
+          const currentRect = readBoxRect(controlRef.current)
+          const pt = readPoint(ev)
+          const layoutShifted = rectShifted(startRect, currentRect)
+          const shifted = pointMoved(startPointRef.current, pt) || layoutShifted
           const btn = controlRef.current
+          const onControl =
+            isPointerOnButton(btn, ev.nativeEvent)
+            || (
+              layoutShifted
+              && btn !== null
+              && ev.nativeEvent.target instanceof Node
+              && btn.contains(ev.nativeEvent.target)
+              && isPointInNonEmptyBox(startRect, pt)
+            )
           stopHold()
-          if (shifted || elapsed >= ABORTED_HOLD_CLICK_MS) {
+          if (onControl && (shifted || elapsed >= ABORTED_HOLD_CLICK_MS)) {
             const compat =
               ev.pointerType === 'touch'
               || (btn !== null && btn.disabled)
@@ -1556,12 +1607,21 @@ function ActCeremony({
             findTouchById(ev.changedTouches, activeTouchIdRef.current)
             || findTouchById(ev.changedTouches, activePointerIdRef.current)
             || (ev.changedTouches && ev.changedTouches.length > 0 ? ev.changedTouches[0] : null)
-          const shifted =
-            pointMoved(startPointRef.current, endedTouch ? readPoint(endedTouch) : null)
-            || rectShifted(startRectRef.current, readBoxRect(controlRef.current))
+          const startRect = startRectRef.current
+          const currentRect = readBoxRect(controlRef.current)
+          const pt = endedTouch ? readPoint(endedTouch) : null
+          const layoutShifted = rectShifted(startRect, currentRect)
+          const shifted = pointMoved(startPointRef.current, pt) || layoutShifted
+          const btn = controlRef.current
+          const onControl =
+            btn !== null
+            && (
+              (endedTouch ? isEventInElementBounds(btn, endedTouch, 0) : true)
+              || (layoutShifted && isPointInNonEmptyBox(startRect, pt))
+            )
           const elapsed = clockNow() - holdStartedAtRef.current
           stopHold()
-          if (shifted || elapsed >= ABORTED_HOLD_CLICK_MS) {
+          if (onControl && (shifted || elapsed >= ABORTED_HOLD_CLICK_MS)) {
             armTransientClickSuppression(COMPAT_CLICK_MS)
           }
         }}
