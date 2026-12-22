@@ -676,6 +676,194 @@ def _settimeout_delays(src: str):
         yield src.count("\n", 0, m.start()) + 1, delay
 
 
+_IMPORT_FROM_PREFIX = re.compile(r"\bimport\s+(?!type\b)\{([^}]*)\}\s*from\b", re.S)
+_HOLD_TO_SIGN_SPEC = re.compile(r"\s*(['\"])\./holdToSign\1(?![\w./-])")
+
+
+def _match_balanced(text: str, open_idx: int, open_ch: str, close_ch: str) -> int:
+    """Return index of matching `close_ch` for `text[open_idx] == open_ch`,
+    or -1 if unbalanced."""
+    depth = 0
+    for idx in range(open_idx, len(text)):
+        ch = text[idx]
+        if ch == open_ch:
+            depth += 1
+        elif ch == close_ch:
+            depth -= 1
+            if depth == 0:
+                return idx
+    return -1
+
+
+def _is_shadowed_name(masked_no_imports: str, name: str) -> bool:
+    """Return True if `name` is declared or bound locally (variable,
+    destructuring, function/class/interface/type, parameter, arrow parameter,
+    or catch clause) anywhere outside the import statements."""
+    esc = re.escape(name)
+    if re.search(rf"\b(?:function|const|let|var|class|interface|type|enum)\s+{esc}\b", masked_no_imports):
+        return True
+    # Destructuring declarations: `const { ... } =`, `const [ ... ] =`, etc.
+    for m in re.finditer(r"\b(?:const|let|var)\s+([{\[])", masked_no_imports):
+        open_ch = m.group(1)
+        close_ch = "}" if open_ch == "{" else "]"
+        close_idx = _match_balanced(masked_no_imports, m.start(1), open_ch, close_ch)
+        if close_idx != -1 and re.search(rf"\b{esc}\b", masked_no_imports[m.start(1):close_idx + 1]):
+            return True
+    # Function / catch parameter lists: `function Foo(...)`, `function(...)`, `catch (...)`.
+    for m in re.finditer(r"\b(?:function(?:\s+[A-Za-z_$]\w*)?|catch)\s*\(", masked_no_imports):
+        open_idx = m.end() - 1
+        close_idx = _match_balanced(masked_no_imports, open_idx, "(", ")")
+        if close_idx != -1 and re.search(rf"\b{esc}\b", masked_no_imports[open_idx:close_idx + 1]):
+            return True
+    # Bare single-param arrow: `name =>`
+    if re.search(rf"(?<![\w.$]){esc}\s*=>", masked_no_imports):
+        return True
+    # Parenthesized arrow parameter lists: `(...) =>` or `(...): Type =>`.
+    for m in re.finditer(r"=>", masked_no_imports):
+        # Walk backwards skipping optional `: ReturnType` to find closing `)`.
+        j = m.start() - 1
+        while j >= 0 and masked_no_imports[j].isspace():
+            j -= 1
+        if j >= 0 and masked_no_imports[j] != ")":
+            # Walk backwards across a return type annotation `): RetType =>`,
+            # tracking nested `{}`, `[]`, `()`, `<>`, and stop at the first `:`
+            # at depth 0 whose preceding non-space character is `)`.
+            depth_brace = depth_bracket = depth_paren = depth_angle = 0
+            k = j
+            found_paren = -1
+            while k >= 0:
+                ch = masked_no_imports[k]
+                if ch == "}":
+                    depth_brace += 1
+                elif ch == "{":
+                    if depth_brace == 0:
+                        break
+                    depth_brace -= 1
+                elif ch == "]":
+                    depth_bracket += 1
+                elif ch == "[":
+                    if depth_bracket == 0:
+                        break
+                    depth_bracket -= 1
+                elif ch == ")":
+                    depth_paren += 1
+                elif ch == "(":
+                    if depth_paren == 0:
+                        break
+                    depth_paren -= 1
+                elif ch == ">":
+                    depth_angle += 1
+                elif ch == "<":
+                    if depth_angle == 0:
+                        break
+                    depth_angle -= 1
+                elif ch == ";" and depth_brace == 0 and depth_bracket == 0 and depth_paren == 0 and depth_angle == 0:
+                    break
+                elif ch == ":" and depth_brace == 0 and depth_bracket == 0 and depth_paren == 0 and depth_angle == 0:
+                    p = k - 1
+                    while p >= 0 and masked_no_imports[p].isspace():
+                        p -= 1
+                    if p >= 0 and masked_no_imports[p] == ")":
+                        found_paren = p
+                        break
+                k -= 1
+            j = found_paren
+        if j >= 0 and masked_no_imports[j] == ")":
+            depth = 0
+            open_idx = -1
+            for k in range(j, -1, -1):
+                ch = masked_no_imports[k]
+                if ch == ")":
+                    depth += 1
+                elif ch == "(":
+                    depth -= 1
+                    if depth == 0:
+                        open_idx = k
+                        break
+            if open_idx != -1 and re.search(rf"\b{esc}\b", masked_no_imports[open_idx:j + 1]):
+                return True
+    return False
+
+
+_METHOD_LEAD_KW = re.compile(
+    r"(?:^|[\s{;,])(?:async|static|public|private|protected|readonly|override|abstract|get|set|function)\s*$"
+)
+
+
+def _shared_ceremony_calls(src: str) -> int:
+    """Count direct calls to `useHoldToSignCeremony(...)` imported strictly as
+    a value binding from `./holdToSign`.
+
+    Matching the `import { ... } from` head over `_mask_noncode(src)` guarantees
+    commented-out or string-quoted imports never count; verifying the exact
+    module specifier on the raw slice guarantees `./fake` or `./holdToSign2`
+    never counts; rejecting `import type`, per-specifier `type`, local/
+    destructuring/parameter shadows, object/class/interface method declarations,
+    and property-access calls (`obj.useHoldToSignCeremony(`) guarantees only
+    genuine calls to the shared ceremony hook satisfy the floor.
+    """
+    masked = _mask_noncode(src)
+    local_names: set[str] = set()
+    no_imports_chars = list(masked)
+    for m in _IMPORT_FROM_PREFIX.finditer(masked):
+        spec_match = _HOLD_TO_SIGN_SPEC.match(src[m.end():])
+        if not spec_match:
+            continue
+        end_pos = m.end() + spec_match.end()
+        for k in range(m.start(), min(end_pos, len(no_imports_chars))):
+            if no_imports_chars[k] != "\n":
+                no_imports_chars[k] = " "
+        for raw_spec in m.group(1).split(","):
+            spec = raw_spec.strip()
+            if not spec or re.match(r"^type\s+", spec):
+                continue
+            as_match = re.fullmatch(
+                r"useHoldToSignCeremony(?:\s+as\s+([A-Za-z_$]\w*))?",
+                spec,
+            )
+            if as_match:
+                local_names.add(as_match.group(1) or "useHoldToSignCeremony")
+    if not local_names:
+        return 0
+    masked_no_imports = "".join(no_imports_chars)
+    total = 0
+    for name in sorted(local_names):
+        if _is_shadowed_name(masked_no_imports, name):
+            continue
+        for call_m in re.finditer(rf"(?<![\w.$]){re.escape(name)}\s*\(", masked_no_imports):
+            # Reject method/function definitions preceded by modifier keywords.
+            prefix_slice = masked_no_imports[max(0, call_m.start() - 24):call_m.start()]
+            if _METHOD_LEAD_KW.search(prefix_slice):
+                continue
+            open_idx = call_m.end() - 1
+            close_idx = _match_balanced(masked_no_imports, open_idx, "(", ")")
+            if close_idx == -1:
+                continue
+            # Reject object/class/interface method signatures (`name() {` or `name(): Type`).
+            after = masked_no_imports[close_idx + 1:].lstrip()
+            if after.startswith("{"):
+                continue
+            if after.startswith(":"):
+                # Only allow `:` if this call is the truthy branch of a ternary
+                # `? ... :` in the current expression (after the last `;` or `{`
+                # on this line, ignoring optional-property `?:` and optional-
+                # chaining `?.`).
+                line_start = masked_no_imports.rfind("\n", 0, call_m.start()) + 1
+                line_prefix = masked_no_imports[line_start:call_m.start()]
+                expr_start = max(line_prefix.rfind(";"), line_prefix.rfind("{")) + 1
+                if not re.search(r"\?(?![:.])", line_prefix[expr_start:]):
+                    continue
+            total += 1
+    return total
+
+
+def _panel_ceremony_count(src: str) -> int:
+    """Total drawn-clock ceremonies in a console surface: direct `setTimeout`
+    calls plus direct calls to `useHoldToSignCeremony` imported from
+    `./holdToSign`."""
+    return sum(1 for _ in _settimeout_delays(src)) + _shared_ceremony_calls(src)
+
+
 class ConsoleTokenDisciplineTest(unittest.TestCase):
     """DESIGN.md §2 (one home of colour), §3.1 (two voices), §3.2 (ladder)."""
 
@@ -1061,6 +1249,14 @@ class ConsoleTokenDisciplineTest(unittest.TestCase):
                         f"{where}: a harness wait of {delay!r} names no drawn "
                         f"clock — a test that waits on a hard number stops "
                         f"tracking the ceremony it is waiting for")
+        # The shared ceremony module itself must declare its drawn clocks so
+        # counting `useHoldToSignCeremony(...)` calls in acting panels never
+        # certifies a clockless helper.
+        self.assertGreaterEqual(
+            seen.get("holdToSign.ts", 0), 2,
+            "holdToSign.ts must keep both drawn-clock setTimeout calls "
+            "(HOLD_MS and FREEZE_HOLD_MS) — acting panels delegating to "
+            "useHoldToSignCeremony rely on this module holding both clocks")
         # A scan that matched nothing passes exactly like one that matched,
         # and the lexer above is exactly the kind of code that goes quietly
         # deaf. Each act surface's call count is FLOORED at what it writes.
@@ -1069,11 +1265,13 @@ class ConsoleTokenDisciplineTest(unittest.TestCase):
             # dict "can only raise"; `.get(name, 1)` made that prose, and a
             # typed `"Panel.tsx": 0` was a full exemption driven green.
             floor = max(1, _MORE_THAN_ONE_CEREMONY.get(name, 1))
+            ceremonies = seen.get(name, 0) + _shared_ceremony_calls(panel_source(name))
             self.assertGreaterEqual(
-                seen.get(name, 0), floor,
+                ceremonies, floor,
                 f"{name} collects an operator's typed reason — it is an "
-                f"ACTING panel — and this guard sees {seen.get(name, 0)} "
-                f"setTimeout call(s) where it needs {floor}. Either the act "
+                f"ACTING panel — and this guard sees {ceremonies} "
+                f"ceremony clock call(s) (setTimeout + useHoldToSignCeremony "
+                f"from './holdToSign') where it needs {floor}. Either the act "
                 f"has NO CLOCK (a hold ceremony that seals the instant a "
                 f"finger lands, which is what DESIGN.md §7.5's drawn "
                 f"'Hold to sign' — ink ring over 900ms — and §9 DON'T 9 "
@@ -1086,6 +1284,116 @@ class ConsoleTokenDisciplineTest(unittest.TestCase):
             [], sorted(set(_MORE_THAN_ONE_CEREMONY) - set(acting_panels())),
             "_MORE_THAN_ONE_CEREMONY raises the floor for a file that is no "
             "longer an acting panel; delete the entry")
+
+    def test_shared_ceremony_hook_counts_only_strict_holdToSign_imports_and_calls(self):
+        """Sabotage door for `_shared_ceremony_calls` / `_panel_ceremony_count`:
+        a panel importing `useHoldToSignCeremony` strictly from `./holdToSign`
+        and calling it meets the drawn-clock floor, while importing from
+        `./fake`, importing without calling, type-only imports, comments,
+        strings, property calls, and local shadows all count as 0."""
+        hold_src = (CONSOLE_DIR / "holdToSign.ts").read_text(encoding="utf-8")
+        hold_delays = [d for _, d in _settimeout_delays(hold_src)]
+        self.assertEqual(set(hold_delays), set(DRAWN_CLOCKS))
+
+        valid_direct = (
+            "import { useHoldToSignCeremony } from './holdToSign'\n"
+            "function Panel() { const c = useHoldToSignCeremony({ ready, busy, draftKey, seatEpoch, onCommit }); return <button {...c.holdButtonProps} /> }\n"
+        )
+        self.assertEqual(_panel_ceremony_count(valid_direct), 1)
+
+        valid_aliased = (
+            'import { type HoldToSignStore, useHoldToSignCeremony as useHold } from "./holdToSign"\n'
+            "function Panel() { const c = useHold({ ready, busy, draftKey, seatEpoch, onCommit }); return <button {...c.holdButtonProps} /> }\n"
+        )
+        self.assertEqual(_panel_ceremony_count(valid_aliased), 1)
+
+        sabotages = {
+            "wrong_module": (
+                "import { useHoldToSignCeremony } from './fake'\n"
+                "function Panel() { return useHoldToSignCeremony({ ready, onCommit }) }\n"
+            ),
+            "prefix_spoof_module": (
+                "import { useHoldToSignCeremony } from './holdToSignFake'\n"
+                "function Panel() { return useHoldToSignCeremony({ ready, onCommit }) }\n"
+            ),
+            "imported_not_called": (
+                "import { useHoldToSignCeremony } from './holdToSign'\n"
+                "function Panel() { return <button onClick={commit} /> }\n"
+            ),
+            "type_only_import": (
+                "import type { useHoldToSignCeremony } from './holdToSign'\n"
+                "function Panel() { return useHoldToSignCeremony({ ready, onCommit }) }\n"
+            ),
+            "specifier_type_only": (
+                "import { type useHoldToSignCeremony } from './holdToSign'\n"
+                "function Panel() { return useHoldToSignCeremony({ ready, onCommit }) }\n"
+            ),
+            "commented_import": (
+                "// import { useHoldToSignCeremony } from './holdToSign'\n"
+                "function Panel() { return useHoldToSignCeremony({ ready, onCommit }) }\n"
+            ),
+            "string_quoted_import": (
+                "const fake = \"import { useHoldToSignCeremony } from './holdToSign'\"\n"
+                "function Panel() { return useHoldToSignCeremony({ ready, onCommit }) }\n"
+            ),
+            "property_access_call": (
+                "import { useHoldToSignCeremony } from './holdToSign'\n"
+                "function Panel() { return fake.useHoldToSignCeremony({ ready, onCommit }) }\n"
+            ),
+            "local_shadow": (
+                "import { useHoldToSignCeremony } from './holdToSign'\n"
+                "function useHoldToSignCeremony() { return {} }\n"
+                "function Panel() { return useHoldToSignCeremony({ ready, onCommit }) }\n"
+            ),
+            "object_method_literal": (
+                "import { useHoldToSignCeremony } from './holdToSign'\n"
+                "const obj = { useHoldToSignCeremony() {} }\n"
+            ),
+            "class_method": (
+                "import { useHoldToSignCeremony } from './holdToSign'\n"
+                "class X { useHoldToSignCeremony() {} }\n"
+            ),
+            "interface_method": (
+                "import { useHoldToSignCeremony } from './holdToSign'\n"
+                "interface X { useHoldToSignCeremony(): void }\n"
+            ),
+            "destructuring_shadow": (
+                "import { useHoldToSignCeremony } from './holdToSign'\n"
+                "function Panel(fake: any) {\n"
+                "  const { useHoldToSignCeremony } = fake\n"
+                "  return useHoldToSignCeremony({ ready, onCommit })\n"
+                "}\n"
+            ),
+            "parameter_destructured_shadow": (
+                "import { useHoldToSignCeremony } from './holdToSign'\n"
+                "function Panel({ useHoldToSignCeremony }: any) {\n"
+                "  return useHoldToSignCeremony({ ready, onCommit })\n"
+                "}\n"
+            ),
+            "parameter_direct_shadow": (
+                "import { useHoldToSignCeremony } from './holdToSign'\n"
+                "function Panel(useHoldToSignCeremony: any) {\n"
+                "  return useHoldToSignCeremony({ ready, onCommit })\n"
+                "}\n"
+            ),
+            "arrow_parameter_shadow": (
+                "import { useHoldToSignCeremony } from './holdToSign'\n"
+                "const Panel = ({ useHoldToSignCeremony }: any) => useHoldToSignCeremony({ ready, onCommit })\n"
+            ),
+            "interface_method_after_optional_prop": (
+                "import { useHoldToSignCeremony } from './holdToSign'\n"
+                "interface X { a?: number; useHoldToSignCeremony(): void }\n"
+            ),
+            "arrow_parameter_shadow_object_return_type": (
+                "import { useHoldToSignCeremony } from './holdToSign'\n"
+                "const Panel = (useHoldToSignCeremony: any): { a: number; b: number } => useHoldToSignCeremony()\n"
+            ),
+        }
+        for label, bad_src in sabotages.items():
+            with self.subTest(label):
+                self.assertEqual(
+                    _panel_ceremony_count(bad_src), 0,
+                    f"sabotage {label!r} must not satisfy the drawn-clock floor")
 
     def test_ACT_PANELS_names_only_files_the_console_HAS(self):
         """A census entry for a file that is gone is a floor nobody will ever

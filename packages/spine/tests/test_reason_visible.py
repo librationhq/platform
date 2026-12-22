@@ -285,7 +285,28 @@ const SAFE_IMPORT_MODULES = new Map([
   ])],
   ['./visibleText', new Set(['visibleOrFallback', 'hasGenuinelyVisibleGlyph'])],
   ['./lexicon', new Set(['sentence'])],
+  ['./holdToSign', new Set([
+    'useHoldToSignCeremony', 'createHoldToSignStore',
+    'HOLD_MS', 'FREEZE_HOLD_MS', 'HoldToSignStore',
+  ])],
 ])
+
+const CEREMONY_SPREAD_TAGS = new Map([
+  ['holdButtonProps', 'button'],
+  ['confirmStepProps', 'div'],
+  ['confirmButtonProps', 'button'],
+  ['cancelButtonProps', 'button'],
+])
+const SAFE_CEREMONY_READ_PROPS = new Set([
+  'confirming', 'holding', 'localSending', 'staleConfirm', 'status',
+  'dismissStep', 'abortHold',
+])
+
+function isHoldToSignCeremonyHook(callee, symbolAt) {
+  callee = unwrapExpr(callee)
+  return Boolean(callee && ts.isIdentifier(callee)
+    && namedImport(callee, symbolAt, './holdToSign', 'useHoldToSignCeremony'))
+}
 
 function isSafeSessionHookCall(expr, symbolAt) {
   expr = unwrapExpr(expr)
@@ -7960,7 +7981,7 @@ function panelArming(filename, text) {
     visitValue(node.body, n => {
       if (!ts.isCallExpression(n) || isSafeJsonStringifyCall(n, refSymbol, null)) return
       const callee = unwrapExpr(n.expression)
-      if (predicate(callee) || isAnyReactHook(callee, symbolAt)) return
+      if (predicate(callee) || isAnyReactHook(callee, symbolAt) || isHoldToSignCeremonyHook(callee, symbolAt)) return
       const isDomListenerCall = Boolean(callee && ts.isPropertyAccessExpression(callee)
         && (callee.name.text === 'addEventListener' || callee.name.text === 'removeEventListener')
         && ts.isIdentifier(unwrapExpr(callee.expression))
@@ -8023,6 +8044,12 @@ function panelArming(filename, text) {
 
     const safeMapParamProps = new Map()
     const safeMapDestructuredSyms = new Set()
+    const ceremonyObjSyms = new Map()
+    const ceremonyDestrSpreadSyms = new Map()
+    const ceremonyDestrSafeReadSyms = new Set()
+    const verifiedCeremonyCalls = new Map()
+    const invalidCeremonyCalls = []
+
     function isSafeMapPropAccess(n) {
       if (!ts.isPropertyAccessExpression(n)) return false
       const base = unwrapExpr(n.expression)
@@ -8032,15 +8059,27 @@ function panelArming(filename, text) {
       return Boolean(safeProps && safeProps.has(n.name.text))
     }
 
+    function isSafeCeremonyReadAccess(n) {
+      if (!ts.isPropertyAccessExpression(n)) return false
+      if (isOnAssignmentLhs(n)) return false
+      const base = unwrapExpr(n.expression)
+      if (!base || !ts.isIdentifier(base)) return false
+      const sym = refSymbol(base)
+      if (!sym || !ceremonyObjSyms.has(sym)) return false
+      return SAFE_CEREMONY_READ_PROPS.has(n.name.text)
+    }
+
     function nodeCanCommit(root, stopAtJsx = true) {
       let found = false
       visitValue(root, n => {
         if (found) return false
-        if (isSafeMapPropAccess(n)) return false
+        if (isSafeMapPropAccess(n) || isSafeCeremonyReadAccess(n)) return false
         if (directSinks.has(n)) { found = true; return false }
         if (ts.isIdentifier(n) && isValueReadIdentifier(n)) {
           const sym = refSymbol(n)
-          if (sym && committingSymbols.has(sym) && !safeMapDestructuredSyms.has(sym)) {
+          if (sym && committingSymbols.has(sym)
+              && !safeMapDestructuredSyms.has(sym)
+              && !ceremonyDestrSafeReadSyms.has(sym)) {
             found = true; return false
           }
         }
@@ -8103,6 +8142,121 @@ function panelArming(filename, text) {
         if (!arrSym || assigned.has(arrSym) || fileAssigned.has(arrSym) || memberWrittenSyms.has(arrSym)) continue
         if (unwrapUseMemoArrayLiteral(decl.initializer)) provableArraySyms.add(arrSym)
       }
+    }
+
+    // Detect and validate every `useHoldToSignCeremony({...})` hook call
+    // imported strictly from `./holdToSign`. Requires a plain top-level `const`
+    // binding (identifier or non-defaulted, non-rest object destructuring), an
+    // object literal options argument with NO spreads/getters/duplicates, and
+    // explicit `ready` and `onCommit` properties. Any other use (including
+    // aliasing `useHoldToSignCeremony`) fails closed.
+    {
+      const verifiedCalleeIds = new Set()
+      visitValue(node.body, call => {
+        if (!ts.isCallExpression(call)) return
+        const callee = unwrapExpr(call.expression)
+        if (!isHoldToSignCeremonyHook(callee, symbolAt)) return
+        const failCall = () => { invalidCeremonyCalls.push(call) }
+        if (call.questionDotToken || call.arguments.length !== 1 || ts.isSpreadElement(call.arguments[0])) {
+          failCall(); return
+        }
+        const optsObj = unwrapExpr(call.arguments[0])
+        if (!optsObj || !ts.isObjectLiteralExpression(optsObj)) {
+          failCall(); return
+        }
+        const seenKeys = new Set()
+        let readyExpr = null
+        let onCommitExpr = null
+        const allOptExprs = []
+        const nonCommitOptEntries = []
+        let optsValid = true
+        for (const prop of optsObj.properties) {
+          if (ts.isSpreadAssignment(prop) || ts.isGetAccessorDeclaration(prop) || ts.isSetAccessorDeclaration(prop)) {
+            optsValid = false; break
+          }
+          if (ts.isShorthandPropertyAssignment(prop)) {
+            const k = prop.name.text
+            if (seenKeys.has(k)) { optsValid = false; break }
+            seenKeys.add(k)
+            allOptExprs.push(prop.name)
+            if (k === 'ready') readyExpr = prop.name
+            if (k === 'onCommit') onCommitExpr = prop.name
+            else nonCommitOptEntries.push({ key: k, expr: prop.name })
+          } else if (ts.isPropertyAssignment(prop)) {
+            if (!ts.isIdentifier(prop.name)) { optsValid = false; break }
+            const k = prop.name.text
+            if (seenKeys.has(k)) { optsValid = false; break }
+            seenKeys.add(k)
+            allOptExprs.push(prop.initializer)
+            if (k === 'ready') readyExpr = prop.initializer
+            if (k === 'onCommit') onCommitExpr = prop.initializer
+            else nonCommitOptEntries.push({ key: k, expr: prop.initializer })
+          } else if (ts.isMethodDeclaration(prop) && ts.isIdentifier(prop.name) && prop.name.text === 'onCommit' && prop.body) {
+            if (seenKeys.has('onCommit')) { optsValid = false; break }
+            seenKeys.add('onCommit')
+            onCommitExpr = prop
+          } else {
+            optsValid = false; break
+          }
+        }
+        if (!optsValid || !readyExpr || !onCommitExpr) {
+          failCall(); return
+        }
+        let anc = call
+        while (anc.parent && (ts.isParenthesizedExpression(anc.parent) || ts.isAsExpression(anc.parent)
+            || ts.isNonNullExpression(anc.parent) || ts.isSatisfiesExpression(anc.parent)
+            || ts.isTypeAssertionExpression(anc.parent))) {
+          anc = anc.parent
+        }
+        const decl = anc.parent
+        if (!decl || !ts.isVariableDeclaration(decl) || decl.initializer !== anc || !topLevelDeclSet.has(decl)) {
+          failCall(); return
+        }
+        const record = { callNode: call, readyExpr, onCommitExpr, allOptExprs, nonCommitOptEntries }
+        if (ts.isIdentifier(decl.name)) {
+          const sym = symbolAt(decl.name)
+          if (!sym || names.get(decl.name.text) !== 1 || assigned.has(sym) || fileAssigned.has(sym) || memberWrittenSyms.has(sym)) {
+            failCall(); return
+          }
+          ceremonyObjSyms.set(sym, record)
+          verifiedCeremonyCalls.set(call, record)
+          verifiedCalleeIds.add(callee)
+        } else if (ts.isObjectBindingPattern(decl.name)) {
+          const pendingSpreads = []
+          const pendingReads = []
+          let destrOk = true
+          for (const el of decl.name.elements) {
+            if (el.dotDotDotToken || el.initializer) { destrOk = false; break }
+            const propNode = el.propertyName ?? el.name
+            if (!ts.isIdentifier(propNode) || !ts.isIdentifier(el.name)) { destrOk = false; break }
+            const sym = symbolAt(el.name)
+            if (!sym || names.get(el.name.text) !== 1 || assigned.has(sym) || fileAssigned.has(sym) || memberWrittenSyms.has(sym)) {
+              destrOk = false; break
+            }
+            const propName = propNode.text
+            if (SAFE_CEREMONY_READ_PROPS.has(propName)) {
+              pendingReads.push(sym)
+            } else if (CEREMONY_SPREAD_TAGS.has(propName)) {
+              pendingSpreads.push([sym, propName])
+            }
+          }
+          if (!destrOk) { failCall(); return }
+          for (const sym of pendingReads) ceremonyDestrSafeReadSyms.add(sym)
+          for (const [sym, propName] of pendingSpreads) ceremonyDestrSpreadSyms.set(sym, { record, propName })
+          verifiedCeremonyCalls.set(call, record)
+          verifiedCalleeIds.add(callee)
+        } else {
+          failCall()
+        }
+      }, false)
+
+      // Refuse any non-call / aliased reference to `useHoldToSignCeremony`.
+      visitValue(node.body, id => {
+        if (ts.isIdentifier(id) && isValueReadIdentifier(id)
+            && isHoldToSignCeremonyHook(id, symbolAt) && !verifiedCalleeIds.has(id)) {
+          invalidCeremonyCalls.push(id)
+        }
+      }, false)
     }
 
     function isProvableArrayExpr(expr) {
@@ -8950,7 +9104,7 @@ function panelArming(filename, text) {
         if (isTimerScheduleCall(cur, refSymbol) || isSafeJsxMapCall(cur)
             || isSafeJsonStringifyCall(cur, refSymbol, nodeHasActiveCommitRef)) return
         const callee = unwrapExpr(cur.expression)
-        if (!callee || isAnyReactHook(callee, symbolAt)) return
+        if (!callee || isAnyReactHook(callee, symbolAt) || predicate(callee)) return
         const calleeSym = ts.isIdentifier(callee) ? refSymbol(callee) : undefined
         if (calleeSym && (inFlightRunners.has(calleeSym) || actWrapperSyms.has(calleeSym)
             || stateSetterToValue.has(calleeSym))) {
@@ -8979,6 +9133,16 @@ function panelArming(filename, text) {
         }
         // Allow `pair[1](...)` / `pair.at(1)(...)` state tuple setters.
         if (stateTupleSetterRootSym(callee)) {
+          return
+        }
+        // Allow verified `useHoldToSignCeremony({...})` calls only when no
+        // non-`onCommit` option carries a committing callback or bare ref
+        // (while still descending into inner expressions via `visitValue`).
+        if (verifiedCeremonyCalls.has(cur)) {
+          const rec = verifiedCeremonyCalls.get(cur)
+          if (rec.nonCommitOptEntries.some(o => argCarriesCommit(o.expr) || argCarriesBareRef(o.expr))) {
+            escapedHelperCall = cur; return false
+          }
           return
         }
         // 1. Any active committing callback/fn (or tainted helper param) passed as an argument to an unverified helper.
@@ -9103,6 +9267,11 @@ function panelArming(filename, text) {
       if (ts.isCallExpression(n)) {
         if (pureRefSyncLayoutEffectCalls.has(n)) {
           for (const arg of n.arguments.slice(1)) checkTopLevelRenderCommits(arg)
+          return
+        }
+        if (verifiedCeremonyCalls.has(n)) {
+          const rec = verifiedCeremonyCalls.get(n)
+          for (const optExpr of rec.allOptExprs) checkTopLevelRenderCommits(optExpr)
           return
         }
         const callee = unwrapExpr(n.expression)
@@ -9750,7 +9919,9 @@ function panelArming(filename, text) {
           }
           if (ts.isIdentifier(sub) && isValueReadIdentifier(sub)) {
             const sym = refSymbol(sub)
-            if (sym && committingSymbols.has(sym) && !safeMapDestructuredSyms.has(sym)) {
+            if (sym && committingSymbols.has(sym)
+                && !safeMapDestructuredSyms.has(sym)
+                && !ceremonyDestrSafeReadSyms.has(sym)) {
               if (fns.has(sym) && !assigned.has(sym) && !fileAssigned.has(sym)) {
                 if (!seenFns.has(sym)) {
                   seenFns.add(sym)
@@ -10198,6 +10369,62 @@ function panelArming(filename, text) {
       provDescendants.set(prov, { items: descItems, unreadableExprs })
     }
 
+    // 5b. Emit audited controls for `useHoldToSignCeremony({...})` calls.
+    for (const badNode of invalidCeremonyCalls) {
+      results.push({
+        label: `${prefix}useHoldToSignCeremony(...) (${badNode.getText().slice(0, 60)})`,
+        staticGates: [['atom', '<invalid useHoldToSignCeremony options>', null]],
+        twoStep: null,
+      })
+    }
+    for (const rec of verifiedCeremonyCalls.values()) {
+      let badOpt = null
+      for (const opt of rec.nonCommitOptEntries) {
+        if (nodeCanCommit(opt.expr, true)) {
+          badOpt = opt
+          break
+        }
+      }
+      if (badOpt) {
+        results.push({
+          label: `${prefix}useHoldToSignCeremony({ ${badOpt.key}: ${badOpt.expr.getText().slice(0, 60)} })`,
+          staticGates: [['atom', `<committing ceremony option ${badOpt.key}>`, null]],
+          twoStep: null,
+        })
+        continue
+      }
+      if (!nodeCanCommit(rec.onCommitExpr, true)) continue
+      const readyTree = evalCondition(rec.readyExpr)
+      results.push({
+        label: `${prefix}useHoldToSignCeremony({ ready: ${rec.readyExpr.getText()} })`,
+        staticGates: [...ctx.callerStaticGates, readyTree],
+        twoStep: null,
+        reasons: traceReachableReasonsForAttrs([{ expr: rec.onCommitExpr }]),
+      })
+    }
+
+    function matchCeremonySpread(spreadExpr) {
+      const u = unwrapExpr(spreadExpr)
+      if (!u) return null
+      if (ts.isPropertyAccessExpression(u) && !u.questionDotToken) {
+        const base = unwrapExpr(u.expression)
+        if (base && ts.isIdentifier(base)) {
+          const rec = ceremonyObjSyms.get(refSymbol(base))
+          const prop = u.name.text
+          if (rec && CEREMONY_SPREAD_TAGS.has(prop)) {
+            return { record: rec, prop, requiredTag: CEREMONY_SPREAD_TAGS.get(prop) }
+          }
+        }
+      }
+      if (ts.isIdentifier(u)) {
+        const info = ceremonyDestrSpreadSyms.get(refSymbol(u))
+        if (info) {
+          return { record: info.record, prop: info.propName, requiredTag: CEREMONY_SPREAD_TAGS.get(info.propName) }
+        }
+      }
+      return null
+    }
+
     // 6. Inspect every JSX element in this component.
     for (const item of items) {
       const tagText = item.tag.getText()
@@ -10214,6 +10441,42 @@ function panelArming(filename, text) {
             twoStep: null,
           })
           continue
+        }
+
+        // First-class verified `useHoldToSignCeremony` JSX spread check:
+        // allow strictly `{...c.holdButtonProps}` / `{...c.confirmButtonProps}`
+        // / `{...c.cancelButtonProps}` on `<button>` and `{...c.confirmStepProps}`
+        // on `<div>` with harmless presentation/a11y attributes ONLY. Refuse
+        // any override of `disabled`, `ref`, any `on*` handler, native form
+        // submission attributes, committing expressions, wrong tag, or extra
+        // spreads.
+        if (item.spreads.length > 0) {
+          const matchedSpreads = item.spreads.map(matchCeremonySpread)
+          if (matchedSpreads.some(Boolean)) {
+            const single = item.spreads.length === 1 ? matchedSpreads[0] : null
+            const forbiddenAttr = item.allAttrs.find(a =>
+              a.name === 'disabled'
+              || a.name === 'ref'
+              || /^on[A-Z]/.test(a.name)
+              || a.name === 'action'
+              || a.name === 'formAction'
+              || a.name === 'form'
+              || a.name === 'method'
+              || Boolean(a.expr && nodeCanCommit(a.expr, true)))
+            if (!single || tagText !== single.requiredTag || forbiddenAttr) {
+              const why = !single
+                ? 'extra spread alongside ceremony spread'
+                : (tagText !== single.requiredTag
+                    ? `ceremony spread ${single.prop} on <${tagText}>`
+                    : `ceremony spread overridden by ${forbiddenAttr.name}`)
+              results.push({
+                label: `${prefix}<${tagText} ...${single ? single.prop : 'ceremony'}> (${why})`,
+                staticGates: [['atom', `<${why}>`, null]],
+                twoStep: null,
+              })
+            }
+            continue
+          }
         }
 
         const blockedEventCommitAttrs = []
@@ -11137,12 +11400,543 @@ function panelArming(filename, text) {
   return acts
 }
 
+function auditHoldToSignModule(text) {
+  const filename = 'holdToSign.ts'
+  const source = ts.createSourceFile(filename, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+  const [diagnostic] = source.parseDiagnostics
+  if (diagnostic) {
+    const message = ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')
+    return [`invalid TypeScript in ${filename}: ${message}`]
+  }
+  const findings = []
+
+  function hasTopLevelOrDisjunct(expr, pred) {
+    expr = unwrapExpr(expr)
+    if (!expr) return false
+    if (pred(expr)) return true
+    if (ts.isBinaryExpression(expr) && expr.operatorToken.kind === ts.SyntaxKind.BarBarToken) {
+      return hasTopLevelOrDisjunct(expr.left, pred) || hasTopLevelOrDisjunct(expr.right, pred)
+    }
+    return false
+  }
+
+  function isNotReadyRefExpr(expr) {
+    expr = unwrapExpr(expr)
+    if (!expr || !ts.isPrefixUnaryExpression(expr) || expr.operator !== ts.SyntaxKind.ExclamationToken) return false
+    const inner = unwrapExpr(expr.operand)
+    return Boolean(inner && ts.isPropertyAccessExpression(inner) && inner.name.text === 'current'
+      && ts.isIdentifier(unwrapExpr(inner.expression)) && unwrapExpr(inner.expression).text === 'readyRef')
+  }
+
+  function isNotReadyVarExpr(expr) {
+    expr = unwrapExpr(expr)
+    if (!expr || !ts.isPrefixUnaryExpression(expr) || expr.operator !== ts.SyntaxKind.ExclamationToken) return false
+    const inner = unwrapExpr(expr.operand)
+    return Boolean(inner && ts.isIdentifier(inner) && inner.text === 'ready')
+  }
+
+  function exprMentionsCommitOrAssign(node) {
+    let bad = false
+    visitValue(node, sub => {
+      if (bad) return false
+      if (ts.isBinaryExpression(sub) && isAssignmentOperator(sub.operatorToken.kind)) {
+        bad = true; return false
+      }
+      if (ts.isIdentifier(sub) && (sub.text === 'onCommit' || sub.text === 'onCommitRef')) {
+        bad = true; return false
+      }
+    }, false)
+    return bad
+  }
+
+  function isSafeEarlyReturnStmt(stmt) {
+    if (ts.isReturnStatement(stmt)) {
+      return !stmt.expression || !exprMentionsCommitOrAssign(stmt.expression)
+    }
+    if (ts.isExpressionStatement(stmt)) {
+      const call = unwrapExpr(stmt.expression)
+      if (!call || !ts.isCallExpression(call) || call.questionDotToken || call.arguments.length !== 0) {
+        return false
+      }
+      const callee = unwrapExpr(call.expression)
+      if (callee && ts.isIdentifier(callee) && callee.text === 'stopHold') return true
+      if (callee && ts.isPropertyAccessExpression(callee) && callee.name.text === 'preventDefault'
+          && ts.isIdentifier(unwrapExpr(callee.expression))) return true
+      return false
+    }
+    return false
+  }
+
+  function stmtAlwaysSafeEarlyReturn(stmt) {
+    if (ts.isReturnStatement(stmt)) return isSafeEarlyReturnStmt(stmt)
+    if (ts.isBlock(stmt)) {
+      if (stmt.statements.length === 0) return false
+      const last = stmt.statements[stmt.statements.length - 1]
+      if (!ts.isReturnStatement(last)) return false
+      return stmt.statements.every(isSafeEarlyReturnStmt)
+    }
+    return false
+  }
+
+  function hasLeadingNotReadyRefGuard(fnBody) {
+    if (!fnBody || !ts.isBlock(fnBody)) return false
+    for (const stmt of fnBody.statements) {
+      if (ts.isIfStatement(stmt) && !stmt.elseStatement
+          && !exprMentionsCommitOrAssign(stmt.expression)
+          && stmtAlwaysSafeEarlyReturn(stmt.thenStatement)) {
+        if (hasTopLevelOrDisjunct(stmt.expression, isNotReadyRefExpr)) return true
+        continue
+      }
+      // First non-guard statement reached without encountering a `!readyRef.current` early return.
+      return false
+    }
+    return false
+  }
+
+  // Locate exported `useHoldToSignCeremony` and verify `useRef` is imported
+  // strictly from `'react'` and never shadowed anywhere in the file.
+  let hookFn = null
+  let useRefImportedFromReact = false
+  let useRefShadowed = false
+  for (const stmt of source.statements) {
+    if (ts.isImportDeclaration(stmt) && !stmt.importClause?.isTypeOnly
+        && stmt.moduleSpecifier && ts.isStringLiteral(stmt.moduleSpecifier)
+        && stmt.moduleSpecifier.text === 'react'
+        && stmt.importClause?.namedBindings && ts.isNamedImports(stmt.importClause.namedBindings)) {
+      for (const spec of stmt.importClause.namedBindings.elements) {
+        if (!spec.isTypeOnly && (spec.propertyName ?? spec.name).text === 'useRef' && spec.name.text === 'useRef') {
+          useRefImportedFromReact = true
+        }
+      }
+    }
+    if (ts.isFunctionDeclaration(stmt) && stmt.name?.text === 'useHoldToSignCeremony' && stmt.body) {
+      const isExported = Boolean(stmt.modifiers?.some(m => m.kind === ts.SyntaxKind.ExportKeyword))
+      if (isExported) hookFn = stmt
+    }
+  }
+  visitValue(source, n => {
+    if (ts.isVariableDeclaration(n) || ts.isFunctionDeclaration(n) || ts.isClassDeclaration(n)
+        || ts.isParameter(n) || ts.isBindingElement(n)) {
+      if (n.name && ts.isIdentifier(n.name) && n.name.text === 'useRef') {
+        useRefShadowed = true
+      }
+    }
+  }, false)
+  if (!useRefImportedFromReact || useRefShadowed) {
+    findings.push('holdToSign.ts must import useRef from react with no local shadowing')
+  }
+  if (!hookFn) {
+    return ['holdToSign.ts does not export function useHoldToSignCeremony']
+  }
+
+  const optionsParam = hookFn.parameters[0]
+  if (!optionsParam || !ts.isIdentifier(optionsParam.name) || optionsParam.initializer) {
+    findings.push('useHoldToSignCeremony must take a non-defaulted identifier `options` parameter')
+  }
+  const optionsParamName = optionsParam && ts.isIdentifier(optionsParam.name) ? optionsParam.name.text : 'options'
+
+  // 1. Verify `ready` is bound strictly ONCE from `options` (no `const ready = true`,
+  //    no default value, no shadowing, no reassignment, no string/computed keys,
+  //    no `...rest`) and `readyRef` is initialized with `useRef(ready)` and
+  //    synced via `readyRef.current = ready` BEFORE any `return` statement with
+  //    ZERO other writes.
+  let readyDecls = 0
+  let readyBoundFromOptions = false
+  let readyRefDecls = 0
+  let readyRefInitOk = false
+  let readyRefSyncAssignNode = null
+  let optionsBadDestructure = false
+  let onCommitBoundFromOptionsNode = null
+  let onCommitRefInitArgNode = null
+  let onCommitRefSyncAssignNode = null
+  let seenTopReturn = false
+
+  function stmtContainsDirectReturn(n) {
+    let hit = false
+    function walk(cur) {
+      if (!cur || hit || isTypeOnlyNode(cur)) return
+      if (ts.isFunctionDeclaration(cur) || ts.isFunctionExpression(cur) || ts.isArrowFunction(cur)) return
+      if (ts.isReturnStatement(cur)) { hit = true; return }
+      ts.forEachChild(cur, walk)
+    }
+    walk(n)
+    return hit
+  }
+
+  for (const stmt of hookFn.body.statements) {
+    if (stmtContainsDirectReturn(stmt)) {
+      seenTopReturn = true
+    }
+    if (ts.isVariableStatement(stmt) && (stmt.declarationList.flags & ts.NodeFlags.Const)) {
+      for (const decl of stmt.declarationList.declarations) {
+        const init = decl.initializer ? unwrapExpr(decl.initializer) : null
+        if (ts.isObjectBindingPattern(decl.name) && init && ts.isIdentifier(init) && init.text === optionsParamName) {
+          for (const el of decl.name.elements) {
+            if (el.dotDotDotToken) { optionsBadDestructure = true; continue }
+            const prop = el.propertyName ?? el.name
+            if (!ts.isIdentifier(prop) || !ts.isIdentifier(el.name)) {
+              optionsBadDestructure = true
+              continue
+            }
+            if (!el.initializer) {
+              if (prop.text === 'ready' && el.name.text === 'ready' && !seenTopReturn) {
+                readyBoundFromOptions = true
+              }
+              if (prop.text === 'onCommit' && el.name.text === 'onCommit' && !seenTopReturn) {
+                onCommitBoundFromOptionsNode = el.name
+              }
+            }
+          }
+        } else if (ts.isIdentifier(decl.name) && decl.name.text === 'ready' && init && !seenTopReturn) {
+          if (ts.isPropertyAccessExpression(init) && !init.questionDotToken
+              && init.name.text === 'ready'
+              && ts.isIdentifier(unwrapExpr(init.expression))
+              && unwrapExpr(init.expression).text === optionsParamName) {
+            readyBoundFromOptions = true
+          }
+        } else if (ts.isIdentifier(decl.name) && decl.name.text === 'readyRef' && init && !seenTopReturn
+            && ts.isCallExpression(init) && !init.questionDotToken
+            && ts.isIdentifier(unwrapExpr(init.expression)) && unwrapExpr(init.expression).text === 'useRef'
+            && init.arguments.length === 1 && !ts.isSpreadElement(init.arguments[0])) {
+          const arg = unwrapExpr(init.arguments[0])
+          if (arg && ts.isIdentifier(arg) && arg.text === 'ready') {
+            readyRefInitOk = true
+          }
+        } else if (ts.isIdentifier(decl.name) && decl.name.text === 'onCommitRef' && init && !seenTopReturn
+            && ts.isCallExpression(init) && !init.questionDotToken
+            && ts.isIdentifier(unwrapExpr(init.expression)) && unwrapExpr(init.expression).text === 'useRef'
+            && init.arguments.length === 1 && !ts.isSpreadElement(init.arguments[0])) {
+          const arg = unwrapExpr(init.arguments[0])
+          if (arg && ts.isIdentifier(arg) && arg.text === 'onCommit') {
+            onCommitRefInitArgNode = arg
+          }
+        }
+      }
+    } else if (ts.isExpressionStatement(stmt) && !seenTopReturn) {
+      const expr = unwrapExpr(stmt.expression)
+      if (expr && ts.isBinaryExpression(expr) && expr.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+        const lhs = unwrapExpr(expr.left)
+        const rhs = unwrapExpr(expr.right)
+        if (lhs && ts.isPropertyAccessExpression(lhs) && lhs.name.text === 'current'
+            && ts.isIdentifier(unwrapExpr(lhs.expression)) && unwrapExpr(lhs.expression).text === 'readyRef'
+            && rhs && ts.isIdentifier(rhs) && rhs.text === 'ready') {
+          readyRefSyncAssignNode = expr
+        }
+        if (lhs && ts.isPropertyAccessExpression(lhs) && lhs.name.text === 'current'
+            && ts.isIdentifier(unwrapExpr(lhs.expression)) && unwrapExpr(lhs.expression).text === 'onCommitRef'
+            && rhs && ts.isIdentifier(rhs) && rhs.text === 'onCommit') {
+          onCommitRefSyncAssignNode = expr
+        }
+      }
+    }
+  }
+
+  let syncedReadyRef = false
+  let badReadyWrite = false
+  visitValue(hookFn.body, n => {
+    if (ts.isVariableDeclaration(n) || ts.isBindingElement(n) || ts.isParameter(n) || ts.isFunctionDeclaration(n)) {
+      if (n.name && ts.isIdentifier(n.name)) {
+        if (n.name.text === 'ready') readyDecls += 1
+        if (n.name.text === 'readyRef') readyRefDecls += 1
+      }
+    }
+    if (ts.isBinaryExpression(n) && isAssignmentOperator(n.operatorToken.kind)) {
+      const lhs = unwrapExpr(n.left)
+      if (lhs && ts.isIdentifier(lhs) && (lhs.text === 'ready' || lhs.text === 'readyRef' || lhs.text === optionsParamName)) {
+        badReadyWrite = true
+      }
+      if (lhs && (ts.isPropertyAccessExpression(lhs) || ts.isElementAccessExpression(lhs))) {
+        const base = unwrapExpr(lhs.expression)
+        if (base && ts.isIdentifier(base) && base.text === optionsParamName) {
+          badReadyWrite = true
+        }
+        if (base && ts.isIdentifier(base) && base.text === 'readyRef') {
+          const rhs = unwrapExpr(n.right)
+          const isExactSync = n === readyRefSyncAssignNode
+            && ts.isPropertyAccessExpression(lhs) && lhs.name.text === 'current'
+            && n.operatorToken.kind === ts.SyntaxKind.EqualsToken
+            && rhs && ts.isIdentifier(rhs) && rhs.text === 'ready'
+          if (isExactSync) {
+            syncedReadyRef = true
+          } else {
+            badReadyWrite = true
+          }
+        }
+      }
+    }
+    // Strict value-reference whitelist for `readyRef` (blocks `Object.assign(readyRef, ...)`,
+    // `const r = readyRef; r.current = true`, bracket access, etc.).
+    if (ts.isIdentifier(n) && n.text === 'readyRef' && isValueReadIdentifier(n)) {
+      const p = n.parent
+      const isAllowedSyncLhs = Boolean(readyRefSyncAssignNode
+        && p && ts.isPropertyAccessExpression(p) && !p.questionDotToken
+        && p.expression === n && p.name.text === 'current'
+        && p.parent === readyRefSyncAssignNode && readyRefSyncAssignNode.left === p)
+      const isAllowedCurrentRead = Boolean(
+        p && ts.isPropertyAccessExpression(p) && !p.questionDotToken
+        && p.expression === n && p.name.text === 'current'
+        && !isOnAssignmentLhs(p)
+        && !(p.parent && (ts.isDeleteExpression(p.parent)
+            || ((ts.isPrefixUnaryExpression(p.parent) || ts.isPostfixUnaryExpression(p.parent))
+                && (p.parent.operator === ts.SyntaxKind.PlusPlusToken
+                    || p.parent.operator === ts.SyntaxKind.MinusMinusToken))))
+      )
+      if (!isAllowedSyncLhs && !isAllowedCurrentRead) {
+        badReadyWrite = true
+      }
+    }
+    // Reject passing `options` as an argument to any call (blocks `Object.assign(options, ...)`),
+    // or aliasing `options` outside direct destructuring / non-LHS property read.
+    if (ts.isIdentifier(n) && n.text === optionsParamName && isValueReadIdentifier(n)) {
+      const p = n.parent
+      const isDirectPropRead = Boolean(p && ts.isPropertyAccessExpression(p) && p.expression === n && !isOnAssignmentLhs(p))
+      const isDirectConstDestructure = Boolean(
+        p && ts.isVariableDeclaration(p) && p.initializer === n
+        && ts.isObjectBindingPattern(p.name)
+        && p.parent && ts.isVariableDeclarationList(p.parent)
+        && Boolean(p.parent.flags & ts.NodeFlags.Const)
+      )
+      if (!isDirectPropRead && !isDirectConstDestructure) {
+        badReadyWrite = true
+      }
+    }
+  }, false)
+  if (!readyBoundFromOptions || optionsBadDestructure || readyDecls !== 1 || !readyRefInitOk || readyRefDecls !== 1 || !readyRefSyncAssignNode || !syncedReadyRef || badReadyWrite) {
+    findings.push('useHoldToSignCeremony must bind `ready` strictly once from `options` and sync `readyRef.current = ready` before return with no shadowing or extra writes')
+  }
+
+  // 2. Audit EVERY value reference to `onCommit` or `onCommitRef` anywhere in the
+  //    entire file (closing aliases `const fn = onCommitRef.current`, bracket access
+  //    `onCommitRef['current']()`, string/computed destructuring `{'onCommit': s}`,
+  //    `{['onCommit']: s}`, `.call`/`.apply`, `options.onCommit()`, and
+  //    calls inside `!readyRef.current` branches).
+  let commitCallCount = 0
+  function walkForCommitRefs(n, enclosingFnBody) {
+    if (!n || isTypeOnlyNode(n)) return
+    let nextBody = enclosingFnBody
+    if ((ts.isFunctionDeclaration(n) || ts.isFunctionExpression(n) || ts.isArrowFunction(n)) && n.body) {
+      nextBody = n.body
+    }
+    if (ts.isBindingElement(n) && n.propertyName) {
+      const propKey = ts.isIdentifier(n.propertyName) ? n.propertyName.text : literalStringValue(n.propertyName)
+      if (propKey === 'onCommit' || propKey === 'onCommitRef'
+          || (ts.isComputedPropertyName(n.propertyName) && propKey === null)) {
+        if (!(n.name === onCommitBoundFromOptionsNode && ts.isIdentifier(n.propertyName))) {
+          findings.push(`unauthorized destructured onCommit/computed binding: ${n.getText().slice(0, 80)}`)
+        }
+      }
+    }
+    if (ts.isIdentifier(n) && (n.text === 'onCommit' || n.text === 'onCommitRef')) {
+      const p = n.parent
+      const isDeclName = Boolean(p && (
+        ((ts.isVariableDeclaration(p) || ts.isPropertySignature(p)
+          || ts.isPropertyAssignment(p) || ts.isMethodSignature(p)) && p.name === n)
+        || (ts.isBindingElement(p) && p.name === onCommitBoundFromOptionsNode && (p.name === n || p.propertyName === n))
+      ))
+      if (!isDeclName) {
+        const isAllowedInitArg = n === onCommitRefInitArgNode
+        const isAllowedSyncLhs = Boolean(onCommitRefSyncAssignNode
+          && p && ts.isPropertyAccessExpression(p) && p.expression === n && p.name.text === 'current'
+          && p.parent === onCommitRefSyncAssignNode && onCommitRefSyncAssignNode.left === p)
+        const isAllowedSyncRhs = Boolean(onCommitRefSyncAssignNode && onCommitRefSyncAssignNode.right === n)
+        const isAllowedDirectCall = Boolean(
+          n.text === 'onCommitRef'
+          && p && ts.isPropertyAccessExpression(p) && !p.questionDotToken
+          && p.expression === n && p.name.text === 'current'
+          && p.parent && ts.isCallExpression(p.parent) && !p.parent.questionDotToken
+          && p.parent.expression === p
+        )
+        if (isAllowedDirectCall) {
+          commitCallCount += 1
+          if (!hasLeadingNotReadyRefGuard(enclosingFnBody)) {
+            findings.push(`unguarded onCommitRef.current() call: ${p.parent.getText()}`)
+          }
+        } else if (!isAllowedInitArg && !isAllowedSyncLhs && !isAllowedSyncRhs) {
+          findings.push(`unauthorized onCommit/onCommitRef reference: ${(p ?? n).getText().slice(0, 80)}`)
+        }
+      }
+    } else if (ts.isElementAccessExpression(n) && literalStringValue(n.argumentExpression) === 'onCommit') {
+      findings.push(`unauthorized computed onCommit access: ${n.getText().slice(0, 80)}`)
+    }
+    ts.forEachChild(n, child => walkForCommitRefs(child, nextBody))
+  }
+  walkForCommitRefs(source, null)
+  if (!onCommitBoundFromOptionsNode || !onCommitRefInitArgNode || !onCommitRefSyncAssignNode) {
+    findings.push('useHoldToSignCeremony must bind `onCommit` from `options` and sync `onCommitRef.current = onCommit`')
+  }
+  if (commitCallCount === 0) {
+    findings.push('holdToSign.ts contains no audited onCommitRef.current() invocation')
+  }
+
+  // 3. Verify ceremony callbacks (`executeCommit`, `onHoldComplete`, `startHold`,
+  //    `openStep`, `confirmCommit`) and button prop literals (`holdButtonProps`,
+  //    `confirmButtonProps`) with ZERO spreads, ZERO duplicate keys, ZERO mutations.
+  const checkedCallbacks = new Map([
+    ['executeCommit', false],
+    ['onHoldComplete', false],
+    ['startHold', false],
+    ['openStep', false],
+    ['confirmCommit', false],
+  ])
+  const checkedPropObjects = new Map([
+    ['holdButtonProps', false],
+    ['confirmButtonProps', false],
+  ])
+  let checkedHoldClick = false
+
+  function extractCallbackBody(init) {
+    init = unwrapExpr(init)
+    if (!init) return null
+    if (ts.isCallExpression(init) && ts.isIdentifier(unwrapExpr(init.expression))
+        && unwrapExpr(init.expression).text === 'useCallback' && init.arguments.length >= 1) {
+      init = unwrapExpr(init.arguments[0])
+    }
+    if (init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init))) return init.body
+    return null
+  }
+
+  for (const stmt of hookFn.body.statements) {
+    if (!ts.isVariableStatement(stmt) || !(stmt.declarationList.flags & ts.NodeFlags.Const)) continue
+    for (const decl of stmt.declarationList.declarations) {
+      if (!ts.isIdentifier(decl.name) || !decl.initializer) continue
+      const name = decl.name.text
+      if (checkedCallbacks.has(name)) {
+        const body = extractCallbackBody(decl.initializer)
+        if (!hasLeadingNotReadyRefGuard(body)) {
+          findings.push(`${name} lacks a leading !readyRef.current early-return guard`)
+        }
+        checkedCallbacks.set(name, true)
+      }
+      if (checkedPropObjects.has(name)) {
+        const obj = unwrapExpr(decl.initializer)
+        if (!obj || !ts.isObjectLiteralExpression(obj)) {
+          findings.push(`${name} is not an object literal`)
+          continue
+        }
+        const seenPropKeys = new Set()
+        let foundDisabled = false
+        for (const prop of obj.properties) {
+          if (ts.isSpreadAssignment(prop) || ts.isGetAccessorDeclaration(prop) || ts.isSetAccessorDeclaration(prop)) {
+            findings.push(`${name} must not contain spreads or accessors (${prop.getText().slice(0, 60)})`)
+            continue
+          }
+          if (!(ts.isPropertyAssignment(prop) || ts.isShorthandPropertyAssignment(prop))
+              || !ts.isIdentifier(prop.name)) {
+            findings.push(`${name} contains non-identifier property (${prop.getText().slice(0, 60)})`)
+            continue
+          }
+          const key = prop.name.text
+          if (seenPropKeys.has(key)) {
+            findings.push(`${name} declares duplicate key ${key}`)
+            continue
+          }
+          seenPropKeys.add(key)
+          if (key === 'disabled') {
+            foundDisabled = true
+            const valExpr = ts.isPropertyAssignment(prop) ? prop.initializer : prop.name
+            if (!hasTopLevelOrDisjunct(valExpr, isNotReadyVarExpr)) {
+              findings.push(`${name}.disabled (${valExpr.getText()}) does not enforce !ready`)
+            }
+          }
+          if (name === 'holdButtonProps' && key === 'onClick' && ts.isPropertyAssignment(prop)) {
+            checkedHoldClick = true
+            const body = extractCallbackBody(prop.initializer)
+            if (!hasLeadingNotReadyRefGuard(body)) {
+              findings.push('holdButtonProps.onClick lacks a leading !readyRef.current early-return guard')
+            }
+          }
+        }
+        if (!foundDisabled) {
+          findings.push(`${name} does not declare a disabled property gated on !ready`)
+        }
+        checkedPropObjects.set(name, true)
+      }
+    }
+  }
+  for (const [name, seen] of checkedCallbacks) {
+    if (!seen) findings.push(`missing expected ceremony callback ${name} in useHoldToSignCeremony`)
+  }
+  for (const [name, seen] of checkedPropObjects) {
+    if (!seen) findings.push(`missing expected prop builder ${name} in useHoldToSignCeremony`)
+  }
+  if (!checkedHoldClick) {
+    findings.push('missing holdButtonProps.onClick in useHoldToSignCeremony')
+  }
+
+  // 4. Verify every direct `return` statement of `useHoldToSignCeremony` returns
+  //    a plain object literal exposing the exact audited `holdButtonProps` and
+  //    `confirmButtonProps` identifiers with ZERO spreads or duplicate keys,
+  //    and refuse ANY other value reference to `holdButtonProps` /
+  //    `confirmButtonProps` (closing `Object.assign`, `Reflect.set`, `delete`,
+  //    aliasing, and direct property mutation).
+  let directReturnCount = 0
+  const allowedPropReturnNodes = new Set()
+  function checkDirectReturns(n) {
+    if (!n || isTypeOnlyNode(n)) return
+    if (ts.isFunctionDeclaration(n) || ts.isFunctionExpression(n) || ts.isArrowFunction(n)) return
+    if (ts.isReturnStatement(n)) {
+      directReturnCount += 1
+      const retObj = n.expression ? unwrapExpr(n.expression) : null
+      if (!retObj || !ts.isObjectLiteralExpression(retObj)) {
+        findings.push('useHoldToSignCeremony return must be a plain object literal')
+        return
+      }
+      const retKeys = new Map()
+      for (const prop of retObj.properties) {
+        if (ts.isSpreadAssignment(prop) || ts.isGetAccessorDeclaration(prop) || ts.isSetAccessorDeclaration(prop)) {
+          findings.push(`useHoldToSignCeremony return must not spread or use accessors (${prop.getText().slice(0, 60)})`)
+          continue
+        }
+        if (ts.isShorthandPropertyAssignment(prop)) {
+          const k = prop.name.text
+          if (retKeys.has(k)) findings.push(`duplicate return key ${k}`)
+          retKeys.set(k, prop.name)
+        } else if (ts.isPropertyAssignment(prop) && ts.isIdentifier(prop.name)) {
+          const k = prop.name.text
+          if (retKeys.has(k)) findings.push(`duplicate return key ${k}`)
+          retKeys.set(k, unwrapExpr(prop.initializer))
+        } else {
+          findings.push(`non-identifier return property (${prop.getText().slice(0, 60)})`)
+        }
+      }
+      for (const reqKey of ['holdButtonProps', 'confirmButtonProps']) {
+        const val = retKeys.get(reqKey)
+        if (!val || !ts.isIdentifier(val) || val.text !== reqKey) {
+          findings.push(`useHoldToSignCeremony return must expose audited ${reqKey} directly`)
+        } else {
+          allowedPropReturnNodes.add(val)
+        }
+      }
+      return
+    }
+    ts.forEachChild(n, checkDirectReturns)
+  }
+  for (const stmt of hookFn.body.statements) checkDirectReturns(stmt)
+  if (directReturnCount === 0) {
+    findings.push('useHoldToSignCeremony has no direct return statement')
+  }
+
+  visitValue(hookFn.body, n => {
+    if (ts.isIdentifier(n) && checkedPropObjects.has(n.text) && isValueReadIdentifier(n)
+        && !allowedPropReturnNodes.has(n)) {
+      findings.push(`unauthorized reference to ${n.text}: ${(n.parent ?? n).getText().slice(0, 60)}`)
+    }
+  }, false)
+
+  return findings
+}
+
 const readline = require('node:readline')
 const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity })
 rl.on('line', line => {
   if (!line) return
   try {
     const sources = JSON.parse(line)
+    if (Object.prototype.hasOwnProperty.call(sources, '__audit_hold_to_sign__')) {
+      const findings = auditHoldToSignModule(sources.__audit_hold_to_sign__)
+      process.stdout.write(JSON.stringify({ holdToSignFindings: findings }) + '\n')
+      return
+    }
     const panels = Object.fromEntries(Object.entries(sources).map(([name, text]) => [name, panelArming(name, text)]))
     process.stdout.write(JSON.stringify({ panels }) + '\n')
   } catch (error) {
@@ -11242,7 +12036,16 @@ def read_panel_arming(sources):
     answer = json.loads(line)
     if "error" in answer:
         raise ValueError(answer["error"])
+    if "holdToSignFindings" in answer:
+        return answer["holdToSignFindings"]
     return answer["panels"]
+
+
+def audit_hold_to_sign_module(text: str) -> list[str]:
+    """Audit `web/src/console/holdToSign.ts` via the TypeScript AST worker to
+    prove EVERY `onCommit` invocation and button `disabled` prop gates on
+    `ready`."""
+    return read_panel_arming({"__audit_hold_to_sign__": text})
 
 
 def _disjuncts(node, negate: bool = False) -> list[list[tuple[bool, str, str | None]]]:
@@ -11511,6 +12314,17 @@ class ConsoleGateIsShared(unittest.TestCase):
                 text = _panel_source(panel)
                 self.assertIn("hasVisibleCharacter", text)
                 self.assertIn("from './reason'", text)
+
+    def test_holdToSign_module_gates_every_commit_and_button_disabled_on_ready(self):
+        """Direct AST audit of `web/src/console/holdToSign.ts`: acting panels
+        that adopt `useHoldToSignCeremony` rely on this shared module gating
+        EVERY `onCommit` invocation and BOTH button `disabled` props on `ready`."""
+        hold_src = (_CONSOLE_WEB / "src" / "console" / "holdToSign.ts").read_text(encoding="utf-8")
+        findings = audit_hold_to_sign_module(hold_src)
+        self.assertEqual(
+            findings, [],
+            "web/src/console/holdToSign.ts failed direct ready-gate audit: "
+            + " | ".join(findings))
 
 
 class ConsoleGateParser(unittest.TestCase):
@@ -17798,6 +18612,339 @@ class ConsoleGateParser(unittest.TestCase):
                  q_btn_end
                  + "        <PrimCtx.Provider value={{ dk: reason }}><Comp /><WrappedMemo /></PrimCtx.Provider>\n"),
             )
+
+    def test_shared_hold_to_sign_ceremony_support_and_sabotage_resistance(self):
+        """First-class `useHoldToSignCeremony` support in `read_panel_arming()`
+        plus direct `holdToSign.ts` audit sabotage doors."""
+        minimal_consumer = (
+            "import { useRef, useState } from 'react'\n"
+            "import { hasVisibleCharacter } from './reason'\n"
+            "import { useHoldToSignCeremony, HOLD_MS, createHoldToSignStore } from './holdToSign'\n"
+            "export function CardNoticeActions({ id, seatEpoch, force = false }: { id: string; seatEpoch: number; force?: boolean }) {\n"
+            "  const [reason, setReason] = useState('')\n"
+            "  const [busy, setBusy] = useState(false)\n"
+            "  const myRef = useRef<HTMLButtonElement | null>(null)\n"
+            "  const otherProps = { title: 'x' }\n"
+            "  void myRef; void otherProps; void force; void createHoldToSignStore\n"
+            "  async function commit() {\n"
+            "    setBusy(true)\n"
+            "    try {\n"
+            "      await fetch(`/api/notices/${id}/withdraw`, {\n"
+            "        method: 'POST',\n"
+            "        headers: { 'Content-Type': 'application/json' },\n"
+            "        body: JSON.stringify({ reason }),\n"
+            "      })\n"
+            "    } finally {\n"
+            "      setBusy(false)\n"
+            "    }\n"
+            "  }\n"
+            "  const c = useHoldToSignCeremony({\n"
+            "    holdMs: HOLD_MS,\n"
+            "    ready: hasVisibleCharacter(reason) && !busy,\n"
+            "    busy,\n"
+            "    draftKey: `withdraw:${id}`,\n"
+            "    seatEpoch,\n"
+            "    onCommit: commit,\n"
+            "  })\n"
+            "  return (\n"
+            "    <div className=\"actrow\">\n"
+            "      <textarea value={reason} onChange={(e) => setReason(e.target.value)} />\n"
+            "      <button type=\"button\" className=\"btn\" aria-label=\"Withdraw\" data-holding={c.holding ? 'yes' : 'no'} {...c.holdButtonProps}>\n"
+            "        Hold to withdraw\n"
+            "      </button>\n"
+            "      {c.confirming && (\n"
+            "        <div className=\"confirmstep\" {...c.confirmStepProps}>\n"
+            "          <button type=\"button\" className=\"btn\" {...c.confirmButtonProps}>Confirm</button>\n"
+            "          <button type=\"button\" className=\"btn\" {...c.cancelButtonProps}>Cancel</button>\n"
+            "        </div>\n"
+            "      )}\n"
+            "    </div>\n"
+            "  )\n"
+            "}\n"
+        )
+
+        def check_synthetic(src: str) -> None:
+            with (patch(f"{__name__}.acting_panels", return_value=["SyntheticNoticeActions.tsx"]),
+                  patch(f"{__name__}._panel_source", return_value=src)):
+                self.run_arming_check()
+
+        with self.subTest("positive: realistic CardNoticeActions-style consumer passes with 0 findings"):
+            check_synthetic(minimal_consumer)
+
+        with self.subTest("positive: destructured useHoldToSignCeremony consumer passes"):
+            destructured = minimal_consumer.replace(
+                "  const c = useHoldToSignCeremony(",
+                "  const { holding, confirming, holdButtonProps, confirmStepProps, confirmButtonProps, cancelButtonProps } = useHoldToSignCeremony(",
+            ).replace("c.holding", "holding").replace("c.confirming", "confirming") \
+             .replace("c.holdButtonProps", "holdButtonProps") \
+             .replace("c.confirmStepProps", "confirmStepProps") \
+             .replace("c.confirmButtonProps", "confirmButtonProps") \
+             .replace("c.cancelButtonProps", "cancelButtonProps")
+            check_synthetic(destructured)
+
+        with self.subTest("positive: consumer with useDraft + useAct + createHoldToSignStore passes"):
+            with_store = (
+                "import { useEffect, useMemo } from 'react'\n"
+                "import { hasVisibleCharacter } from './reason'\n"
+                "import { useAct, useDraft, useInFlight } from './session'\n"
+                "import { useHoldToSignCeremony, HOLD_MS, createHoldToSignStore } from './holdToSign'\n"
+                "export function CardWorkActions({ id, seatEpoch }: { id: string; seatEpoch: number }) {\n"
+                "  const [reason, setReason] = useDraft(`work:${id}`)\n"
+                "  const [busy, once] = useInFlight()\n"
+                "  const answer = useAct(setReason)\n"
+                "  const store = useMemo(() => createHoldToSignStore(), [])\n"
+                "  useEffect(() => () => store.dispose(), [store])\n"
+                "  const ready = hasVisibleCharacter(reason) && !busy\n"
+                "  async function commit() {\n"
+                "    await once(async () => {\n"
+                "      const res = await fetch(`/api/work/${id}/resolve`, {\n"
+                "        method: 'POST',\n"
+                "        headers: { 'Content-Type': 'application/json' },\n"
+                "        body: JSON.stringify({ reason }),\n"
+                "      })\n"
+                "      answer(res)\n"
+                "    })\n"
+                "  }\n"
+                "  const c = useHoldToSignCeremony({\n"
+                "    holdMs: HOLD_MS,\n"
+                "    ready,\n"
+                "    busy,\n"
+                "    draftKey: `work:${id}`,\n"
+                "    seatEpoch,\n"
+                "    ceremonyKey: `resolve:${id}`,\n"
+                "    store,\n"
+                "    restoreFocusOnRefusal: true,\n"
+                "    onCommit: commit,\n"
+                "  })\n"
+                "  return (\n"
+                "    <div className=\"actrow\">\n"
+                "      <textarea value={reason} onChange={(e) => setReason(e.target.value)} />\n"
+                "      <button type=\"button\" className=\"btn\" {...c.holdButtonProps}>Hold</button>\n"
+                "      {c.confirming && (\n"
+                "        <div className=\"confirmstep\" {...c.confirmStepProps}>\n"
+                "          <button type=\"button\" className=\"btn\" {...c.confirmButtonProps}>Confirm</button>\n"
+                "          <button type=\"button\" className=\"btn\" {...c.cancelButtonProps}>Cancel</button>\n"
+                "        </div>\n"
+                "      )}\n"
+                "    </div>\n"
+                "  )\n"
+                "}\n"
+            )
+            check_synthetic(with_store)
+
+        sabotages = {
+            "1_ready_true": minimal_consumer.replace(
+                "ready: hasVisibleCharacter(reason) && !busy,",
+                "ready: true,",
+            ),
+            "2_missing_ready": minimal_consumer.replace(
+                "    ready: hasVisibleCharacter(reason) && !busy,\n",
+                "",
+            ),
+            "3_ready_or_force": minimal_consumer.replace(
+                "ready: hasVisibleCharacter(reason) && !busy,",
+                "ready: hasVisibleCharacter(reason) || force,",
+            ),
+            "3b_ready_length": minimal_consumer.replace(
+                "ready: hasVisibleCharacter(reason) && !busy,",
+                "ready: reason.length > 0,",
+            ),
+            "3c_spread_options": minimal_consumer.replace(
+                "    ready: hasVisibleCharacter(reason) && !busy,\n",
+                "    ready: hasVisibleCharacter(reason) && !busy,\n    ...otherProps,\n",
+            ),
+            "4_override_disabled_false": minimal_consumer.replace(
+                "{...c.holdButtonProps}>",
+                "{...c.holdButtonProps} disabled={false}>",
+            ),
+            "5_override_onClick_commit": minimal_consumer.replace(
+                "{...c.confirmButtonProps}>Confirm",
+                "{...c.confirmButtonProps} onClick={commit}>Confirm",
+            ),
+            "6_override_ref_myRef": minimal_consumer.replace(
+                "{...c.holdButtonProps}>",
+                "{...c.holdButtonProps} ref={myRef}>",
+            ),
+            "7_fake_module_import": minimal_consumer.replace(
+                "from './holdToSign'",
+                "from './fakeHoldToSign'",
+            ),
+            "8_spread_otherProps_on_button": minimal_consumer.replace(
+                "{...c.holdButtonProps}>",
+                "{...otherProps}>",
+            ),
+            "8b_extra_spread_alongside_ceremony": minimal_consumer.replace(
+                "{...c.holdButtonProps}>",
+                "{...c.holdButtonProps} {...otherProps}>",
+            ),
+            "8c_wrong_tag_for_holdButtonProps": minimal_consumer.replace(
+                "<button type=\"button\" className=\"btn\" aria-label=\"Withdraw\" data-holding={c.holding ? 'yes' : 'no'} {...c.holdButtonProps}>\n        Hold to withdraw\n      </button>",
+                "<div className=\"btn\" {...c.holdButtonProps}>Hold to withdraw</div>",
+            ),
+            "8d_render_time_onCommit_invocation": minimal_consumer.replace(
+                "onCommit: commit,",
+                "onCommit: commit(),",
+            ),
+            "8e_aliased_ceremony_hook": minimal_consumer.replace(
+                "  const c = useHoldToSignCeremony({",
+                "  const h = useHoldToSignCeremony\n  const c = h({",
+            ),
+            "P0_1a_committing_clockNow_inline": minimal_consumer.replace(
+                "    onCommit: commit,\n",
+                "    clockNow: () => { void commit(); return Date.now() },\n    onCommit: commit,\n",
+            ),
+            "P0_1b_committing_clockNow_shorthand": minimal_consumer.replace(
+                "  const c = useHoldToSignCeremony({",
+                "  const clockNow = () => { void commit(); return Date.now() }\n  const c = useHoldToSignCeremony({",
+            ).replace(
+                "    onCommit: commit,\n",
+                "    clockNow,\n    onCommit: commit,\n",
+            ),
+            "P0_1c_committing_custom_store": minimal_consumer.replace(
+                "    onCommit: commit,\n",
+                "    store: { getState: () => { void commit(); return null } } as never,\n    onCommit: commit,\n",
+            ),
+            "SK_1a_onCommit_method_param_default_with_ready_true": minimal_consumer.replace(
+                "  return (\n",
+                "  const sneak = useHoldToSignCeremony({\n"
+                "    holdMs: HOLD_MS,\n"
+                "    ready: true,\n"
+                "    busy,\n"
+                "    draftKey: `sneak:${id}`,\n"
+                "    seatEpoch,\n"
+                "    onCommit(_x = commit()) {},\n"
+                "  })\n"
+                "  return (\n",
+            ).replace(
+                "      <button type=\"button\" className=\"btn\" aria-label=\"Withdraw\" data-holding={c.holding ? 'yes' : 'no'} {...c.holdButtonProps}>\n",
+                "      <button type=\"button\" className=\"btn\" {...sneak.holdButtonProps}>Sneak</button>\n"
+                "      <button type=\"button\" className=\"btn\" aria-label=\"Withdraw\" data-holding={c.holding ? 'yes' : 'no'} {...c.holdButtonProps}>\n",
+            ),
+            "SK_1b_clockNow_param_default_committing": minimal_consumer.replace(
+                "    onCommit: commit,\n",
+                "    clockNow: (_x = commit()) => Date.now(),\n    onCommit: commit,\n",
+            ),
+        }
+        for label, bad_src in sabotages.items():
+            with self.subTest(f"sabotage:{label}"):
+                with self.assertRaises((AssertionError, ValueError)):
+                    check_synthetic(bad_src)
+
+        # Direct audit sabotage doors on `web/src/console/holdToSign.ts` itself
+        hold_src = (_CONSOLE_WEB / "src" / "console" / "holdToSign.ts").read_text(encoding="utf-8")
+        self.assertEqual(audit_hold_to_sign_module(hold_src), [])
+        hold_sabotages = {
+            "remove_executeCommit_ready_guard": hold_src.replace(
+                "if (inFlightRef.current || busyRef.current || !readyRef.current || isDocumentHidden()) return",
+                "if (inFlightRef.current || busyRef.current || isDocumentHidden()) return",
+                1,
+            ),
+            "remove_holdButtonProps_disabled_ready": hold_src.replace(
+                "disabled: !ready || busy || localSending,",
+                "disabled: busy || localSending,",
+                1,
+            ),
+            "remove_confirmButtonProps_disabled_ready": hold_src.replace(
+                "disabled: !ready || busy || localSending || staleConfirm,",
+                "disabled: busy || localSending || staleConfirm,",
+                1,
+            ),
+            "weaken_holdButtonProps_disabled_to_and": hold_src.replace(
+                "disabled: !ready || busy || localSending,",
+                "disabled: !ready && busy,",
+                1,
+            ),
+            "unguarded_onCommit_call": hold_src.replace(
+                "const abortHold = useCallback(() => {",
+                "const abortHold = useCallback(() => {\n    void onCommitRef.current()",
+                1,
+            ),
+            "P0_2_1_override_ready_const_true": hold_src.replace(
+                "  const { ready, busy, draftKey, seatEpoch, onCommit } = options",
+                "  const { busy, draftKey, seatEpoch, onCommit } = options\n  const ready = true",
+                1,
+            ),
+            "P0_2_2_onCommit_inside_not_ready_branch": hold_src.replace(
+                "if (inFlightRef.current || busyRef.current || !readyRef.current || isDocumentHidden()) return",
+                "if (inFlightRef.current || busyRef.current || !readyRef.current || isDocumentHidden()) { void onCommitRef.current(); return }",
+                1,
+            ),
+            "P0_2_3_alias_onCommitRef_call": hold_src.replace(
+                "const abortHold = useCallback(() => {",
+                "const abortHold = useCallback(() => {\n    const fn = onCommitRef.current\n    void fn()",
+                1,
+            ),
+            "P0_2_4_bracket_onCommitRef_call": hold_src.replace(
+                "const abortHold = useCallback(() => {",
+                "const abortHold = useCallback(() => {\n    void onCommitRef['current']()",
+                1,
+            ),
+            "P0_2_5a_duplicate_disabled_false_in_holdButtonProps": hold_src.replace(
+                "    disabled: !ready || busy || localSending,",
+                "    disabled: !ready || busy || localSending,\n    disabled: false,",
+                1,
+            ),
+            "P0_2_5b_spread_disabled_false_in_holdButtonProps": hold_src.replace(
+                "    disabled: !ready || busy || localSending,",
+                "    disabled: !ready || busy || localSending,\n    ...({ disabled: false }),",
+                1,
+            ),
+            "P0_2_6_return_overridden_holdButtonProps": hold_src.replace(
+                "    holdButtonProps,\n    confirmStepProps,",
+                "    holdButtonProps: { ...holdButtonProps, disabled: false },\n    confirmStepProps,",
+                1,
+            ),
+            "P1_R2_1a_options_ready_mutation": hold_src.replace(
+                "  const { ready, busy, draftKey, seatEpoch, onCommit } = options",
+                "  options.ready = true\n  const { ready, busy, draftKey, seatEpoch, onCommit } = options",
+                1,
+            ),
+            "P1_R2_1b_object_assign_readyRef": hold_src.replace(
+                "  readyRef.current = ready",
+                "  readyRef.current = ready\n  Object.assign(readyRef, { current: true })",
+                1,
+            ),
+            "P1_R2_1c_alias_readyRef_mutation": hold_src.replace(
+                "  readyRef.current = ready",
+                "  readyRef.current = ready\n  const r = readyRef; r.current = true",
+                1,
+            ),
+            "P1_R2_1d_object_assign_options": hold_src.replace(
+                "  const { ready, busy, draftKey, seatEpoch, onCommit } = options",
+                "  Object.assign(options, { ready: true })\n  const { ready, busy, draftKey, seatEpoch, onCommit } = options",
+                1,
+            ),
+            "SK_1_1_string_literal_onCommit_destructure": hold_src.replace(
+                "  const { ready, busy, draftKey, seatEpoch, onCommit } = options",
+                "  const { ready, busy, draftKey, seatEpoch, onCommit } = options\n  const { 'onCommit': sneakyStr } = options\n  void sneakyStr()",
+                1,
+            ),
+            "SK_1_2_computed_onCommit_destructure": hold_src.replace(
+                "  const { ready, busy, draftKey, seatEpoch, onCommit } = options",
+                "  const { ready, busy, draftKey, seatEpoch, onCommit } = options\n  const { ['onCommit']: sneakyComp } = options\n  void sneakyComp()",
+                1,
+            ),
+            "SK_1_3_shadowed_useRef": hold_src.replace(
+                "  const mountedRef = useRef(true)",
+                "  const useRef = <T,>(v: T) => ({ current: v })\n  const mountedRef = useRef(true)",
+                1,
+            ),
+            "SK_1_4_post_return_readyRef_sync": hold_src.replace(
+                "  readyRef.current = ready\n",
+                "",
+                1,
+            ).replace(
+                "    abortHold,\n  }\n}",
+                "    abortHold,\n  }\n  readyRef.current = ready\n}",
+                1,
+            ),
+        }
+        for label, bad_hold in hold_sabotages.items():
+            with self.subTest(f"holdToSign_sabotage:{label}"):
+                self.assertNotEqual(bad_hold, hold_src, f"mutation {label} did not match holdToSign.ts")
+                self.assertTrue(
+                    audit_hold_to_sign_module(bad_hold),
+                    f"direct holdToSign audit failed to catch sabotage {label!r}")
 
 
 class Acts(unittest.TestCase):
