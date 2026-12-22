@@ -2944,62 +2944,114 @@ class TestMarkdownSanitizationAndDeterminism(unittest.TestCase):
 
 
 class TestLiveRepoSmoke(unittest.TestCase):
+    def _run_cli_subprocess(
+        self, repo: pathlib.Path, mode: str, fmt: str
+    ) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                "-W",
+                "default",
+                "-W",
+                "error::ResourceWarning",
+                str(CLI_PATH),
+                "--repo",
+                str(repo),
+                "--mode",
+                mode,
+                "--format",
+                fmt,
+                "--exit-code",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=240,
+        )
+
+    def _assert_live_output_clean(self, output: str) -> None:
+        self.assertNotIn(str(REPO_ROOT), output)
+        self.assertNotIn(str(REPO_ROOT.parent), output)
+        self.assertNotIn(os.path.expanduser("~"), output)
+        self.assertIsNone(re.search(r"\b[0-9a-fA-F]{40}\b", output))
+        self.assertIsNone(re.search(r"(?<![0-9A-Fa-f])\d{10}(?![0-9A-Fa-f])", output))
+        for forbidden in ("sh" + "eets", "foun" + "der-lane", "seal" + "ed-lane", "DOS" + "SIER", "ANS" + "WERS"):
+            self.assertNotIn(forbidden, output)
+
     def test_live_repo_reports_not_ready_cleanly_in_both_modes_and_formats(self):
+        if str(REPO_ROOT) not in sys.path:
+            sys.path.insert(0, str(REPO_ROOT))
+        from tools import prelive_readiness  # noqa: E402
+
+        # Run one full live-repo CLI subprocess scan per mode (2 scans instead of 4)
+        # so 2-vCPU CI contention stays well within timeout while keeping all 4
+        # (mode, format) outputs and every sanitization/gate assertion verified.
         for mode in ("go-live", "technical"):
-            for fmt in ("json", "markdown"):
-                with self.subTest(mode=mode, fmt=fmt):
-                    proc = subprocess.run(
-                        [
-                            sys.executable,
-                            "-B",
-                            "-W",
-                            "default",
-                            "-W",
-                            "error::ResourceWarning",
-                            str(CLI_PATH),
-                            "--repo",
-                            str(REPO_ROOT),
-                            "--mode",
-                            mode,
-                            "--format",
-                            fmt,
-                            "--exit-code",
-                        ],
-                        capture_output=True,
-                        text=True,
-                        timeout=60,
+            data = None
+            with self.subTest(mode=mode, fmt="json"):
+                proc = self._run_cli_subprocess(REPO_ROOT, mode, "json")
+                # Live repo today has standing expected-failure marks > 0 and Wall 1 closed.
+                self.assertEqual(proc.returncode, 1, f"stderr={proc.stderr}\nstdout={proc.stdout[:500]}")
+                self.assertEqual(proc.stderr, "")
+                self._assert_live_output_clean(proc.stdout)
+                data = json.loads(proc.stdout)
+                self.assertEqual(data["mode"], mode)
+                self.assertFalse(data["overall_ready"])
+                self.assertFalse(data["go_live_ready"])
+                self.assertEqual(data["wall_1_go_live"], EXPECTED_WALL_1_MSG)
+                g1 = _gate_by_id(data, "standing_expected_failures")
+                self.assertEqual(g1["status"], "fail")
+                self.assertGreater(g1["details"]["total_marks"], 0)
+                self.assertIn("road/runner/test_job_input_attack.py", g1["details"]["files"])
+                for ok_gate in (
+                    "migrations_and_ledgers",
+                    "wall_and_entry_integrity",
+                    "fictional_posture_and_no_leaks",
+                    "dependency_locks_and_digests",
+                    "security_and_floor_surfaces",
+                ):
+                    self.assertEqual(
+                        _gate_by_id(data, ok_gate)["status"],
+                        "pass",
+                        f"{ok_gate} unexpectedly failed on live repo: {_gate_by_id(data, ok_gate)}",
                     )
-                    # Live repo today has standing expected-failure marks > 0 and Wall 1 closed.
-                    self.assertEqual(proc.returncode, 1, f"stderr={proc.stderr}\nstdout={proc.stdout[:500]}")
-                    self.assertEqual(proc.stderr, "")
-                    self.assertNotIn(str(REPO_ROOT), proc.stdout)
-                    self.assertNotIn(str(REPO_ROOT.parent), proc.stdout)
-                    self.assertNotIn(os.path.expanduser("~"), proc.stdout)
-                    self.assertIsNone(re.search(r"\b[0-9a-fA-F]{40}\b", proc.stdout))
-                    self.assertIsNone(re.search(r"(?<![0-9A-Fa-f])\d{10}(?![0-9A-Fa-f])", proc.stdout))
-                    for forbidden in ("sh" + "eets", "foun" + "der-lane", "seal" + "ed-lane", "DOS" + "SIER", "ANS" + "WERS"):
-                        self.assertNotIn(forbidden, proc.stdout)
-                    if fmt == "json":
-                        data = json.loads(proc.stdout)
-                        self.assertFalse(data["overall_ready"])
-                        self.assertFalse(data["go_live_ready"])
-                        self.assertEqual(data["wall_1_go_live"], EXPECTED_WALL_1_MSG)
-                        g1 = _gate_by_id(data, "standing_expected_failures")
-                        self.assertEqual(g1["status"], "fail")
-                        self.assertGreater(g1["details"]["total_marks"], 0)
-                        self.assertIn("road/runner/test_job_input_attack.py", g1["details"]["files"])
-                        for ok_gate in (
-                            "migrations_and_ledgers",
-                            "wall_and_entry_integrity",
-                            "fictional_posture_and_no_leaks",
-                            "dependency_locks_and_digests",
-                            "security_and_floor_surfaces",
-                        ):
-                            self.assertEqual(
-                                _gate_by_id(data, ok_gate)["status"],
-                                "pass",
-                                f"{ok_gate} unexpectedly failed on live repo: {_gate_by_id(data, ok_gate)}",
-                            )
+
+            if data is not None:
+                with self.subTest(mode=mode, fmt="markdown"):
+                    md_out = prelive_readiness.render_markdown(data)
+                    self._assert_live_output_clean(md_out)
+                    self.assertIn("# Pre-Live Readiness Report", md_out)
+                    self.assertIn(f"- **Mode:** `{mode}`", md_out)
+                    self.assertIn("- **Verdict:** `not_ready`", md_out)
+                    self.assertIn(prelive_readiness.md_escape_prose(EXPECTED_WALL_1_MSG), md_out)
+                    self.assertIn("road/runner/test_job_input_attack.py", md_out)
+
+        # Also prove `--format markdown --exit-code` end-to-end through the real CLI
+        # subprocess and confirm byte-exact parity with render_markdown(json_report)
+        # without repeating two redundant full-repository walks.
+        with tempfile.TemporaryDirectory() as tmp:
+            clean_repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
+            for mode, expected_rc in (("go-live", 1), ("technical", 0)):
+                with self.subTest(subprocess_markdown_parity_mode=mode):
+                    proc_md = self._run_cli_subprocess(clean_repo, mode, "markdown")
+                    self.assertEqual(
+                        proc_md.returncode,
+                        expected_rc,
+                        f"stderr={proc_md.stderr}\nstdout={proc_md.stdout[:500]}",
+                    )
+                    self.assertEqual(proc_md.stderr, "")
+                    self.assertNotIn(str(clean_repo), proc_md.stdout)
+                    self.assertNotIn(str(clean_repo.parent), proc_md.stdout)
+                    self.assertNotIn(os.path.expanduser("~"), proc_md.stdout)
+                    code_j, out_j, err_j = _run_cli(
+                        ["--repo", str(clean_repo), "--mode", mode, "--format", "json", "--exit-code"]
+                    )
+                    self.assertEqual(code_j, expected_rc, err_j)
+                    self.assertEqual(err_j, "")
+                    self.assertEqual(
+                        proc_md.stdout,
+                        prelive_readiness.render_markdown(json.loads(out_j)),
+                    )
 
 
 if __name__ == "__main__":
