@@ -1271,6 +1271,18 @@ export function ReportPage() {
   return <>
     <main ref={mainRef}>
       <h1>Report a campus issue</h1>
+      <div className="intake-orientation">
+        <p>
+          Use this form to report a non-emergency campus issue. No account or
+          sign-in is required to write a report here.
+        </p>
+        <p>
+          If someone may be in immediate danger, use the emergency phone numbers
+          at the top of this page. Do not use this form. After you send a
+          report, status information appears below this form on this page.{' '}
+          <small>DRAFT — not seated</small>
+        </p>
+      </div>
       {/* ARCHITECTURE.md 5.8: an earlier receipt's emergency direction is
           read before any other response on the page. */}
       {warnings}
