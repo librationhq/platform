@@ -10,7 +10,7 @@ ONE kind of path is never opened, readlinked, stated, or tested: one the CALLER 
 (`his`; road/check-fast passes the path map's answer, class WALL-FOUNDER). Nothing here decides that from a
 name: a folder that only looks like one of his is scanned like any other.
 Standard library only; runs on Python 3.12+."""
-import os, re, unicodedata
+import os, re, stat, unicodedata
 from urllib.parse import unquote
 
 KEYS = re.compile(
@@ -165,15 +165,16 @@ def _normalize_views(text):
                 nxt = _HEX_ESC.sub(_decode_hex, nxt)
             nxt = _clean(_strip_ansi(nxt, nested=True) if _NEED_STRIP.search(nxt) else nxt)
             nxt = _FILE_USERINFO.sub(r"\1", nxt) if "@" in nxt else nxt
-            if nxt == v:
-                break
+            if nxt == v: break
             v = nxt
             if v not in seen:
                 seen.add(v); yield v
         if "\\" in v:
-            bv = _BOUNDARY_ESC.sub(" ", v)
-            if bv not in seen:
-                seen.add(bv); yield bv
+            sv = v.replace("\\/", "/") if "\\/" in v else ""
+            sv = _FILE_USERINFO.sub(r"\1", sv) if "@" in sv else sv
+            for cand in (_BOUNDARY_ESC.sub(" ", v), *((sv, _BOUNDARY_ESC.sub(" ", sv)) if sv else ())):
+                if cand not in seen:
+                    seen.add(cand); yield cand
 
 
 def _match_home(text):
@@ -241,15 +242,18 @@ def scan_change(tree, changes, messages=(), his=lambda path: False):
             continue
         full = os.path.join(tree, path)
         try:
-            if os.path.islink(full):
+            st = os.lstat(full)
+            if stat.S_ISLNK(st.st_mode):
                 target = os.readlink(full)
                 found += ([f"control character in symlink target of {label}"] if CONTROL.search(target)
                           else scan_text(f"symlink target of {label}", target))
-            elif os.path.isfile(full):
+            elif stat.S_ISREG(st.st_mode):
                 with open(full, encoding="utf-8", errors="replace") as fh:
                     found += scan_text(label, fh.read())
-        except OSError:
+        except FileNotFoundError:
             continue
+        except OSError:
+            found.append(f"unreadable changed path {k} of {len(changes)}")
     for k, message in enumerate(messages, 1):
         found += scan_text(f"commit message {k}", message)
     return found

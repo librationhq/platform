@@ -355,6 +355,83 @@ class ScanAdversarialWitnessesTests(unittest.TestCase):
             with self.subTest(sample=repr(sample[:48])):
                 self.assertTrue(scan.has_home_path(sample), repr(sample[:80]))
 
+    def test_json_escaped_forward_slashes_detected_and_redacted(self):
+        js = "\\/"
+        samples = [
+            f"{js}{_U}{js}alice{js}work",
+            f"{js}{_H}{js}alice{js}work",
+            f"{js}System{js}Volumes{js}Data{js}{_U}{js}alice{js}repo",
+            f"file:{js}{js}{js}{_U}{js}alice{js}repo",
+            f"file:{js}{js}bob@localhost{js}{_U}{js}alice{js}repo",
+            f"\\n{js}{_U}{js}alice{js}work",
+            f"\\{js}{_U}\\{js}alice\\{js}work",
+            f"%5C/{_U}%5C/alice",
+        ]
+        for sample in samples:
+            with self.subTest(sample=repr(sample)):
+                self.assertTrue(scan.has_home_path(sample), sample)
+                self.assertEqual(scan.shown(sample), "[redacted home-directory path]", sample)
+                findings = scan.scan_text("payload.json", sample)
+                self.assertEqual(len(findings), 1, findings)
+                self.assertIn("home-directory path at payload.json:1", findings[0])
+                self.assertNotIn("alice", " ".join(findings))
+        # Windows backslash paths remain detected alongside JSON-escaped paths.
+        win = f"C:\\{_U}\\alice\\work"
+        self.assertTrue(scan.has_home_path(win))
+        self.assertEqual(scan.shown(win), "[redacted home-directory path]")
+
+    def test_unreadable_changed_paths_fail_closed_privacy_safe(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            secret_file = root / "private_notes.txt"
+            secret_file.write_text(f"token = {_AWS}\npath = {_u('alice')}\n", encoding="utf-8")
+            tail_file = root / "second.txt"
+            tail_file.write_text(f"leak = {_AWS}\n", encoding="utf-8")
+            sub_dir = root / "submodule_dir"
+            sub_dir.mkdir()
+            locked_dir = root / "locked_dir"
+            locked_dir.mkdir()
+            locked_child = locked_dir / "nested.txt"
+            locked_child.write_text("hidden\n", encoding="utf-8")
+            link_path = root / "bad_link"
+            os.symlink("rel_target", link_path)
+
+            # Directories/gitlinks are skipped cleanly without false positives.
+            self.assertEqual(scan.scan_change(td, [("M", "submodule_dir")]), [])
+
+            # Unreadable regular file fails closed with position-only message and keeps scanning.
+            if os.geteuid() != 0:
+                os.chmod(secret_file, 0)
+                os.chmod(locked_dir, 0)
+                try:
+                    got = scan.scan_change(
+                        td,
+                        [("M", "private_notes.txt"), ("M", "locked_dir/nested.txt"), ("M", "second.txt")],
+                        messages=[f"msg {_AWS}"],
+                    )
+                finally:
+                    os.chmod(secret_file, 0o600)
+                    os.chmod(locked_dir, 0o700)
+                self.assertEqual(
+                    got,
+                    [
+                        "unreadable changed path 1 of 3",
+                        "unreadable changed path 2 of 3",
+                        "key shape at second.txt:1",
+                        "key shape at commit message 1:1",
+                    ],
+                )
+                joined = " ".join(got)
+                self.assertNotIn("private_notes", joined)
+                self.assertNotIn("locked_dir", joined)
+                self.assertNotIn("Permission", joined)
+
+            # Unreadable symlink target also fails closed with position-only finding.
+            with patch.object(os, "readlink", side_effect=PermissionError("denied")):
+                got_link = scan.scan_change(td, [("A", "bad_link"), ("M", "second.txt")])
+            self.assertEqual(got_link, ["unreadable changed path 1 of 2", "key shape at second.txt:1"])
+            self.assertNotIn("bad_link", " ".join(got_link))
+
     def test_line_budget_and_whole_repo_zero_false_positives(self):
         scan_lines = (HERE / "scan.py").read_text(encoding="utf-8").splitlines()
         self.assertLessEqual(len(scan_lines), 260, f"road/scan.py has {len(scan_lines)} lines (> 260)")
