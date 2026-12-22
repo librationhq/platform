@@ -1290,6 +1290,7 @@ class NoReaderRendersARawDetail(unittest.TestCase):
         ("console/ConsoleShell.tsx", "the switch was refused (${r.status})"),
         ("console/Dispatch.tsx", "${fallback} (${r.status})"),
         ("console/Dispatch.tsx", "the read failed (${r.status})"),
+        ("console/EmergencyHandoff.tsx", "${fallback} (${r.status})"),
         ("console/Escalations.tsx", "the close was refused (${r.status})"),
         ("console/Escalations.tsx", "the read failed (${r.status})"),
         ("console/Holds.tsx", "${fallback} (${r.status})"),

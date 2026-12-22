@@ -7,6 +7,7 @@ import './console-shell.css'
 import { Appeals } from './Appeals'
 import { CaseRoom } from './CaseRoom'
 import { Dispatch } from './Dispatch'
+import { EmergencyHandoff } from './EmergencyHandoff'
 import { Escalations } from './Escalations'
 import { Holds } from './Holds'
 import { LateDisposition } from './LateDisposition'
@@ -1892,6 +1893,7 @@ export function ConsoleShell() {
           {reading && <SessionRead session={seat}>
             <Appeals seat={who} />
           </SessionRead>}
+          {reading && <SessionRead session={seat}><EmergencyHandoff seat={who} cardId={card} /></SessionRead>}
           {seat.at === 'out' && <SignIn onSignedIn={onSignedIn} ended={seat.ended} />}
           {/* THE SEAT TRAVELS INTO THE CASE-ROOM, because the act there names
               a human: the panel shows WHO will sign, and shows no signature
