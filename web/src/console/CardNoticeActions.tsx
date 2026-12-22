@@ -51,8 +51,15 @@ type PresentedUnmountedRefusal = { seq: number; url: string; text: string }
 type HoldNamed = { act: string; name: string }
 type NoticeActProps = {
   notice: CardNotice; seat: Seat
-  onOutcome: (kind: CardBannerKind, act: CardNoticeActKind, targetId: string | null, message: string) => void
-  onDismissBanner: (act: CardNoticeActKind, targetId?: string | null) => void
+  seatSessionGenRef: { current: number }
+  onOutcome: (
+    kind: CardBannerKind,
+    act: CardNoticeActKind,
+    targetId: string | null,
+    message: string,
+    expectedGen?: number,
+  ) => void
+  onDismissBanner: (act: CardNoticeActKind, targetId?: string | null, expectedGen?: number) => void
 }
 type HoldToSignProps = {
   ready: boolean; sending: boolean; seatHandle?: string | null; draftKey?: string
@@ -239,7 +246,7 @@ function HoldToSign({
     }
     clearPostCommitPointer()
     const btn = control.current
-    if (ev?.type === 'pointercancel' || !btn || (ev?.target instanceof Node && !btn.contains(ev.target))) {
+    if (!ev || ev.type === 'pointercancel' || !btn || !(ev.target instanceof Node && btn.contains(ev.target))) {
       suppressClickUntil.current = 0
       return
     }
@@ -256,6 +263,7 @@ function HoldToSign({
     window.addEventListener('pointerup', onWindowRelease, { capture: true })
     window.addEventListener('pointercancel', onWindowRelease, { capture: true })
     window.addEventListener('touchcancel', onCancelOrHide, { capture: true })
+    window.addEventListener('contextmenu', onCancelOrHide, { capture: true })
     window.addEventListener('blur', onCancelOrHide)
     window.addEventListener('pagehide', onCancelOrHide)
     document.addEventListener('visibilitychange', onVisibility)
@@ -263,6 +271,7 @@ function HoldToSign({
       window.removeEventListener('pointerup', onWindowRelease, { capture: true })
       window.removeEventListener('pointercancel', onWindowRelease, { capture: true })
       window.removeEventListener('touchcancel', onCancelOrHide, { capture: true })
+      window.removeEventListener('contextmenu', onCancelOrHide, { capture: true })
       window.removeEventListener('blur', onCancelOrHide)
       window.removeEventListener('pagehide', onCancelOrHide)
       document.removeEventListener('visibilitychange', onVisibility)
@@ -377,7 +386,7 @@ function HoldToSign({
       stop()
       if (
         elapsed >= ABORTED_HOLD_CLICK_MS && control.current
-        && (!ev.target || !(ev.target instanceof Node) || control.current.contains(ev.target))
+        && ev.target instanceof Node && control.current.contains(ev.target)
       ) armClickSuppression()
     }
     const onWindowPointerCancel = (ev: PointerEvent) => {
@@ -387,6 +396,9 @@ function HoldToSign({
     }
     const onWindowTouchCancel = () => {
       if (timer.current !== null && holdSource.current === 'pointer') { stop(); clearClickSuppression() }
+    }
+    const onWindowContextMenu = () => {
+      if (timer.current !== null) abortHold(true)
     }
     const onPopState = () => {
       abortHold(true)
@@ -414,6 +426,7 @@ function HoldToSign({
     window.addEventListener('pointerup', onWindowPointerUp, { capture: true })
     window.addEventListener('pointercancel', onWindowPointerCancel, { capture: true })
     window.addEventListener('touchcancel', onWindowTouchCancel, { capture: true })
+    window.addEventListener('contextmenu', onWindowContextMenu, { capture: true })
     window.addEventListener('popstate', onPopState)
     window.addEventListener('blur', onHide)
     window.addEventListener('pagehide', onHide)
@@ -432,6 +445,7 @@ function HoldToSign({
       window.removeEventListener('pointerup', onWindowPointerUp, { capture: true })
       window.removeEventListener('pointercancel', onWindowPointerCancel, { capture: true })
       window.removeEventListener('touchcancel', onWindowTouchCancel, { capture: true })
+      window.removeEventListener('contextmenu', onWindowContextMenu, { capture: true })
       window.removeEventListener('popstate', onPopState)
       window.removeEventListener('blur', onHide)
       window.removeEventListener('pagehide', onHide)
@@ -470,8 +484,18 @@ function HoldToSign({
       if (isForeignPointer(stepActivePointerIdRef.current, ev)) return
       stepPointerActiveRef.current = false
       stepActivePointerIdRef.current = null
-      if (ev.type === 'pointercancel') clearStepInteracting()
-      else markStepInteracting()
+      if (ev.type === 'pointercancel') {
+        clearStepInteracting()
+        if (confirmingRef.current && !inFlight.current && !sendingRef.current) close(false)
+        return
+      }
+      const inside = stepRef.current !== null && ev.target instanceof Node && stepRef.current.contains(ev.target)
+      if (!inside) {
+        clearStepInteracting()
+        if (confirmingRef.current && !inFlight.current && !sendingRef.current) close(false)
+        return
+      }
+      markStepInteracting()
     }
     const onConfirmCancel = () => {
       clearStepInteracting()
@@ -685,7 +709,7 @@ function HoldToSign({
           }
         }}
         onTouchCancel={() => { if (holdSource.current !== 'key') cancelPointerHold() }}
-        onContextMenu={() => { abortHold(true) }}
+        onContextMenu={() => { if (timer.current !== null) abortHold(true) }}
         onClick={(ev) => {
           if (hasModifierKey(ev)) return
           if (pointerHeldCommitted.current || Date.now() < suppressClickUntil.current) {
@@ -729,14 +753,14 @@ function HoldToSign({
           ref={stepRef}
           className="confirmstep"
           onPointerDown={(ev) => {
-            if (isSecondaryPointer(ev) || (typeof ev.button === 'number' && ev.button > 0) || ev.ctrlKey) return
+            if (isSecondaryPointer(ev) || (typeof ev.button === 'number' && ev.button > 0) || hasModifierKey(ev)) return
             if (stepPointerActiveRef.current) return
             stepPointerActiveRef.current = true
             stepActivePointerIdRef.current = typeof ev.pointerId === 'number' ? ev.pointerId : null
             markStepInteracting()
           }}
           onMouseDown={(ev) => {
-            if ((typeof ev.button === 'number' && ev.button > 0) || ev.ctrlKey) return
+            if ((typeof ev.button === 'number' && ev.button > 0) || hasModifierKey(ev)) return
             markStepInteracting()
           }}
           onKeyDown={(ev) => {
@@ -768,7 +792,8 @@ function HoldToSign({
             aria-describedby={weightId}
             disabled={!ready || busy}
             onClick={(ev) => {
-              if (hasModifierKey(ev)) return
+              clearStepInteracting()
+              if (hasModifierKey(ev)) { ev.preventDefault(); return }
               void confirm()
             }}
           >
@@ -795,7 +820,9 @@ function HoldToSign({
 
 // ── Control 1: Withdraw approved notice ─────────────────────────────────────
 
-function WithdrawNoticeAct({ notice, seat, onOutcome, onDismissBanner }: NoticeActProps) {
+function WithdrawNoticeAct({
+  notice, seat, seatSessionGenRef, onOutcome, onDismissBanner,
+}: NoticeActProps) {
   const url = `/api/console/notices/${encodeURIComponent(notice.notice_id)}/withdraw`
   const [reason, setReason] = useDraft(`cna:withdraw:${notice.notice_id}`)
   const answer = useAct(setReason)
@@ -808,24 +835,33 @@ function WithdrawNoticeAct({ notice, seat, onOutcome, onDismissBanner }: NoticeA
   const whoId = `cna-withdraw-who-${notice.notice_id}`
 
   async function commit(): Promise<boolean> {
+    const capturedGen = seatSessionGenRef.current
     let accepted = false
     await once(async () => {
+      if (seatSessionGenRef.current !== capturedGen) return
       setRefused(null)
-      onDismissBanner('withdraw', notice.notice_id)
+      onDismissBanner('withdraw', notice.notice_id, capturedGen)
       let status = 0
       try {
         await postAction({
-          url, payload: { reason }, fallback: 'the withdrawal was refused', answer,
+          url, payload: { reason }, fallback: 'the withdrawal was refused',
+          answer: (r) => (seatSessionGenRef.current === capturedGen ? answer(r) : r),
           onStatus: (s) => { status = s },
         })
+        if (seatSessionGenRef.current !== capturedGen) return
         accepted = true
-        onOutcome('confirmed', 'withdraw', notice.notice_id, `Notice withdrawn (${notice.notice_id}) by ${signerName(seat)}.`)
+        onOutcome(
+          'confirmed', 'withdraw', notice.notice_id,
+          `Notice withdrawn (${notice.notice_id}) by ${signerName(seat)}.`,
+          capturedGen,
+        )
       } catch (err) {
+        if (seatSessionGenRef.current !== capturedGen) return
         const msg = visibleOrFallback((err as Error)?.message, 'the withdrawal was refused')
         const authEpoch = authEpochOf(err)
         setRefused(msg, authEpoch)
         if ((status === 404 || status === 409) && authEpoch === undefined) {
-          onOutcome('refused', 'withdraw', notice.notice_id, msg)
+          onOutcome('refused', 'withdraw', notice.notice_id, msg, capturedGen)
         }
       }
     })
@@ -853,7 +889,7 @@ function WithdrawNoticeAct({ notice, seat, onOutcome, onDismissBanner }: NoticeA
           aria-labelledby={`${whoId} ${labelId}`}
           onChange={(ev) => {
             setRefused(null)
-            onDismissBanner('withdraw', notice.notice_id)
+            onDismissBanner('withdraw', notice.notice_id, seatSessionGenRef.current)
             setReason(ev.target.value)
           }}
         />
@@ -876,7 +912,9 @@ function WithdrawNoticeAct({ notice, seat, onOutcome, onDismissBanner }: NoticeA
 
 // ── Control 2: Draft instruction line ───────────────────────────────────────
 
-function DraftInstructionAct({ notice, seat, onOutcome, onDismissBanner }: NoticeActProps) {
+function DraftInstructionAct({
+  notice, seat, seatSessionGenRef, onOutcome, onDismissBanner,
+}: NoticeActProps) {
   const url = `/api/console/notices/${encodeURIComponent(notice.notice_id)}/instruction`
   const [line, setLine] = useDraft(`cna:instruction:${notice.notice_id}`)
   const answer = useAct(setLine)
@@ -894,26 +932,36 @@ function DraftInstructionAct({ notice, seat, onOutcome, onDismissBanner }: Notic
     fallback: string,
     verb: 'saved' | 'cleared',
   ): Promise<boolean> {
+    const capturedGen = seatSessionGenRef.current
     let accepted = false
     await once(async () => {
+      if (seatSessionGenRef.current !== capturedGen) return
       setRefused(null)
-      onDismissBanner('instruction', notice.notice_id)
+      onDismissBanner('instruction', notice.notice_id, capturedGen)
       let status = 0
       try {
         const res = await postAction({
-          url, payload: { line: nextLine }, fallback, answer, onStatus: (s) => { status = s },
+          url, payload: { line: nextLine }, fallback,
+          answer: (r) => (seatSessionGenRef.current === capturedGen ? answer(r) : r),
+          onStatus: (s) => { status = s },
         })
+        if (seatSessionGenRef.current !== capturedGen) return
         accepted = true
         const typedBy = res && typeof res.typed_by === 'string'
           ? visibleOrFallback(res.typed_by, signerName(seat))
           : signerName(seat)
-        onOutcome('confirmed', 'instruction', notice.notice_id, `Instruction line ${verb} for ${notice.notice_id} by ${typedBy}.`)
+        onOutcome(
+          'confirmed', 'instruction', notice.notice_id,
+          `Instruction line ${verb} for ${notice.notice_id} by ${typedBy}.`,
+          capturedGen,
+        )
       } catch (err) {
+        if (seatSessionGenRef.current !== capturedGen) return
         const msg = visibleOrFallback((err as Error)?.message, fallback)
         const authEpoch = authEpochOf(err)
         setRefused(msg, authEpoch)
         if ((status === 404 || status === 409) && authEpoch === undefined) {
-          onOutcome('refused', 'instruction', notice.notice_id, msg)
+          onOutcome('refused', 'instruction', notice.notice_id, msg, capturedGen)
         }
       }
     })
@@ -941,7 +989,7 @@ function DraftInstructionAct({ notice, seat, onOutcome, onDismissBanner }: Notic
           aria-labelledby={`${whoId} ${labelId}`}
           onChange={(ev) => {
             setRefused(null)
-            onDismissBanner('instruction', notice.notice_id)
+            onDismissBanner('instruction', notice.notice_id, seatSessionGenRef.current)
             setLine(ev.target.value)
           }}
         />
@@ -991,6 +1039,15 @@ function CardNoticeActionsInner({ cardId, seat = null, collapsed = false }: Card
   const unmounted = useRef(false)
   const seatHandle = seat ? seat.handle : null
   const store = useContext(Drafts)
+  const seatSessionGenRef = useRef(1)
+  const prevSeatRef = useRef(seatHandle)
+  const prevStoreRef = useRef(store)
+  if (prevSeatRef.current !== seatHandle || prevStoreRef.current !== store) {
+    prevSeatRef.current = seatHandle
+    prevStoreRef.current = store
+    seatSessionGenRef.current += 1
+  }
+  const seatSessionGen = seatSessionGenRef.current
   const [bannerState, setBannerState] = useState<{
     cardId: string; seatHandle: string; entries: CardBannerEntry[]
   }>(() => ({
@@ -1069,7 +1126,12 @@ function CardNoticeActionsInner({ cardId, seat = null, collapsed = false }: Card
     return () => { if (reqSeq.current === seq) reqSeq.current += 1 }
   }, [open, openEpoch, cardId, seatHandle, acted, caseRoomActed, holdsActed, read])
 
-  const handleDismissBanner = useCallback((act: CardNoticeActKind, targetId?: string | null) => {
+  const handleDismissBanner = useCallback((
+    act: CardNoticeActKind,
+    targetId?: string | null,
+    expectedGen?: number,
+  ) => {
+    if (expectedGen !== undefined && expectedGen !== seatSessionGenRef.current) return
     const entryKey = makeCardBannerKey(act, targetId)
     presentedSeqsRef.current.seqs.delete(entryKey)
     presentedSeqsRef.current.unmountedRefusals.delete(entryKey)
@@ -1088,7 +1150,9 @@ function CardNoticeActionsInner({ cardId, seat = null, collapsed = false }: Card
     act: CardNoticeActKind,
     targetId: string | null,
     message: string,
+    expectedGen?: number,
   ) => {
+    if (expectedGen !== undefined && expectedGen !== seatSessionGenRef.current) return
     const entryKey = makeCardBannerKey(act, targetId)
     presentedSeqsRef.current.seqs.delete(entryKey)
     presentedSeqsRef.current.unmountedRefusals.delete(entryKey)
@@ -1129,11 +1193,14 @@ function CardNoticeActionsInner({ cardId, seat = null, collapsed = false }: Card
     && snapshot.caseRoomActed === caseRoomActed && snapshot.holdsActed === holdsActed
   const current = settled ? snapshot : null
 
-  useEffect(() => {
-    if (!seatHandle || !open || current === null || current.notices.kind !== 'ok') return
-    const notices = current.notices.data
-    const approvedIds = new Set(selectApprovedNotices(notices).map((n) => n.notice_id))
-    const editableIds = new Set(selectEditableNotices(notices).map((n) => n.notice_id))
+  useLayoutEffect(() => {
+    if (!seatHandle || !open || current === null) return
+    const approvedIds = current.notices.kind === 'ok'
+      ? new Set(selectApprovedNotices(current.notices.data).map((n) => n.notice_id))
+      : null
+    const editableIds = current.notices.kind === 'ok'
+      ? new Set(selectEditableNotices(current.notices.data).map((n) => n.notice_id))
+      : null
     const storageKey = cardBannersStorageKey(cardId)
     const nextSeqs = new Map<string, number>()
     const nextUnmountedRefusals = new Map<string, PresentedUnmountedRefusal>()
@@ -1141,7 +1208,8 @@ function CardNoticeActionsInner({ cardId, seat = null, collapsed = false }: Card
       nextSeqs.set(entry.key, entry.seq)
       if (entry.kind === 'refused' && entry.targetId !== null) {
         const isUnmounted =
-          (entry.act === 'withdraw' && !approvedIds.has(entry.targetId))
+          approvedIds === null || editableIds === null
+          || (entry.act === 'withdraw' && !approvedIds.has(entry.targetId))
           || (entry.act === 'instruction' && !editableIds.has(entry.targetId))
         if (isUnmounted) {
           const actionUrl = noticeActionUrl(entry.act, entry.targetId)
@@ -1222,7 +1290,8 @@ function CardNoticeActionsInner({ cardId, seat = null, collapsed = false }: Card
           ) : (
             approvedNotices.map((n) => (
               <WithdrawNoticeAct
-                key={n.notice_id} notice={n} seat={seat}
+                key={`${seatSessionGen}:${n.notice_id}`} notice={n} seat={seat}
+                seatSessionGenRef={seatSessionGenRef}
                 onOutcome={handleOutcome} onDismissBanner={handleDismissBanner}
               />
             ))
@@ -1237,7 +1306,8 @@ function CardNoticeActionsInner({ cardId, seat = null, collapsed = false }: Card
           ) : (
             editableNotices.map((n) => (
               <DraftInstructionAct
-                key={n.notice_id} notice={n} seat={seat}
+                key={`${seatSessionGen}:${n.notice_id}`} notice={n} seat={seat}
+                seatSessionGenRef={seatSessionGenRef}
                 onOutcome={handleOutcome} onDismissBanner={handleDismissBanner}
               />
             ))
