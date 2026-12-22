@@ -536,10 +536,12 @@ class Issue3727EmergencyCardElevationAcrossAll9QueriesTest(unittest.TestCase):
                 return None
             if "FROM spine.reports" in sql and "FOR SHARE" in sql:
                 return None
-            if "pg_advisory_xact_lock(" in sql and "appeal.card_fence:" in sql:
-                return None
             if "FROM pg_trigger" in sql:
                 return (3,)
+            if sql.startswith("SELECT pg_advisory_xact_lock_shared(") and "appeal.esc_fence:" in sql:
+                return None
+            if sql.startswith("SELECT pg_advisory_xact_lock(") and "appeal.card_fence:" in sql:
+                return None
             if "FROM spine.appeals a" in sql and "FOR UPDATE" in sql:
                 return ("routed", "shield-officer", CARD_ID, True, OPENED_AT)
             if "FROM spine.appeals a LEFT JOIN spine.cards c" in sql:

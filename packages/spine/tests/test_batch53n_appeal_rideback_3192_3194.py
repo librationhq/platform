@@ -357,11 +357,11 @@ class Issue3193AppealElevatedShieldOfflineTest(unittest.TestCase):
             i for i, q in enumerate(executed)
             if "FROM spine.reports" in q and "ORDER BY card_id, report_id FOR SHARE" in q
         )
-        fence_idx = next(
+        esc_idx = next(
             i for i, q in enumerate(executed)
-            if "pg_advisory_xact_lock(" in q and "appeal.card_fence:" in q
+            if "pg_advisory_xact_lock_shared(" in q and "appeal.esc_fence:" in q
         )
-        self.assertTrue(cards_idx < reports_idx < fence_idx, executed)
+        self.assertTrue(esc_idx < cards_idx < reports_idx, executed)
 
     def test_locked_for_update_query_fits_within_pg_stat_activity_truncation_limit(self):
         raw_sqls: list[str] = []
@@ -481,10 +481,12 @@ class Issue3193AppealElevatedShieldOfflineTest(unittest.TestCase):
                             return None
                         if "FROM spine.reports" in sql and "FOR SHARE" in sql:
                             return None
-                        if "pg_advisory_xact_lock(" in sql and "appeal.card_fence:" in sql:
-                            return None
                         if "FROM pg_trigger" in sql:
                             return (3,)
+                        if sql.startswith("SELECT pg_advisory_xact_lock_shared(") and "appeal.esc_fence:" in sql:
+                            return None
+                        if sql.startswith("SELECT pg_advisory_xact_lock(") and "appeal.card_fence:" in sql:
+                            return None
                         if "FROM spine.appeals a" in sql and "FOR UPDATE" in sql:
                             return (
                                 state,
@@ -547,10 +549,12 @@ class Issue3193AppealElevatedShieldOfflineTest(unittest.TestCase):
                 return None
             if "FROM spine.reports" in sql and "FOR SHARE" in sql:
                 return None
-            if "pg_advisory_xact_lock(" in sql and "appeal.card_fence:" in sql:
-                return None
             if "FROM pg_trigger" in sql:
                 return (3,)
+            if sql.startswith("SELECT pg_advisory_xact_lock_shared(") and "appeal.esc_fence:" in sql:
+                return None
+            if sql.startswith("SELECT pg_advisory_xact_lock(") and "appeal.card_fence:" in sql:
+                return None
             if "FROM spine.appeals a" in sql and "FOR UPDATE" in sql:
                 return (
                     "routed",

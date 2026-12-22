@@ -215,9 +215,7 @@ class Migration0169PerCardFenceContractTest(unittest.TestCase):
         )
         for idx, body in enumerate(bodies, start=1):
             self.assertNotIn("pg_catalog.", body, f"body {idx} must not use pg_catalog. qualifiers")
-            self.assertIn("pg_advisory_xact_lock_shared(", body)
             self.assertIn("hashtextextended(", body)
-            self.assertIn("'appeal.card_fence:' || NEW.tenant_id::text || ':' || NEW.card_id::text", body)
             self.assertIn("clock_timestamp()", body)
             self.assertEqual(
                 live_guard.audit_sql_definition(body, context=f"0169_body_{idx}"),
@@ -226,9 +224,13 @@ class Migration0169PerCardFenceContractTest(unittest.TestCase):
 
         # Trigger 1 specifics: gated strictly to contested-eligible acts
         # matching `appeal._NON_CONTESTED_ACTS` and human/assign.assigned acts,
-        # skips appeal.answered/routed, checks NEW.created_at = now()
+        # skips appeal.answered/routed, checks NEW.created_at = now(), and only
+        # bumps to clock_timestamp() when non-read-committed OR tenant has an
+        # appeal (preserving same-tx tied seals on un-appealed campuses).
         b1 = " ".join(bodies[0].split())
         self.assertIn("IF NEW.card_id IS NOT NULL", b1)
+        self.assertIn("pg_advisory_xact_lock_shared(", b1)
+        self.assertIn("'appeal.card_fence:' || NEW.tenant_id::text || ':' || NEW.card_id::text", b1)
         m_excl = re.search(r"NEW\.literal\s+NOT\s+IN\s*\(([^)]+)\)", b1)
         self.assertIsNotNone(m_excl, f"missing outer NOT IN literal guard in Trigger 1: {b1}")
         excluded_lits = set(re.findall(r"'([^']+)'", m_excl.group(1)))
@@ -241,23 +243,35 @@ class Migration0169PerCardFenceContractTest(unittest.TestCase):
         self.assertIn("OR NEW.literal = 'assign.assigned'", b1)
         self.assertIn("IF NEW.created_at = now()", b1)
         self.assertIn("NEW.literal NOT IN ('appeal.answered', 'appeal.routed')", b1)
+        self.assertIn("current_setting('transaction_isolation') <> 'read committed'", b1)
+        self.assertIn("EXISTS ( SELECT 1 FROM spine.appeals a WHERE a.tenant_id = NEW.tenant_id )", b1)
         self.assertIn("NEW.created_at := clock_timestamp();", b1)
 
-        # Trigger 2 specifics: gates on card_id & resolved_by change, stamps GREATEST(clock_timestamp(), NEW.opened_at)
+        # Trigger 2 specifics: gates on card_id & resolved_by change, acquires
+        # EXCLUSIVE `appeal.esc_fence:` (matching `appeal._hold_cards` SHARED
+        # `appeal.esc_fence:` strictly before `spine.cards` so `resolve_stale_task`
+        # keeps exact `escalation_tasks -> cards` lock order with zero deadlock),
+        # and stamps GREATEST(clock_timestamp(), NEW.opened_at).
         b2 = " ".join(bodies[1].split())
         self.assertIn("NEW.card_id IS NOT NULL", b2)
         self.assertIn("NEW.resolved_by IS NOT NULL", b2)
+        self.assertIn("pg_advisory_xact_lock(", b2)
+        self.assertNotIn("pg_advisory_xact_lock_shared(", b2)
+        self.assertIn("'appeal.esc_fence:' || NEW.tenant_id::text || ':' || NEW.card_id::text", b2)
         self.assertIn("TG_OP = 'INSERT'", b2)
         self.assertIn("OLD.resolved_by IS NULL", b2)
         self.assertIn("NEW.resolved_at = now()", b2)
         self.assertIn("NEW.resolved_at := GREATEST(clock_timestamp(), NEW.opened_at);", b2)
 
         # Trigger 3 specifics: gates on card_id & assignment/ack changes,
-        # samples v_now once and caps assigned_at with v_cap (LEAST against
-        # explicit non-default acknowledged_at / escalated_at) so 0049 CHECKs
-        # hold even when acknowledged_at/escalated_at is set in the same stmt.
+        # acquires SHARED `appeal.card_fence:`, samples v_now once and caps
+        # assigned_at with v_cap (LEAST against explicit non-default
+        # acknowledged_at / escalated_at) so 0049 CHECKs hold even when
+        # acknowledged_at/escalated_at is set in the same stmt.
         b3 = " ".join(bodies[2].split())
         self.assertIn("NEW.card_id IS NOT NULL", b3)
+        self.assertIn("pg_advisory_xact_lock_shared(", b3)
+        self.assertIn("'appeal.card_fence:' || NEW.tenant_id::text || ':' || NEW.card_id::text", b3)
         self.assertIn("NEW.assignee_ref IS DISTINCT FROM OLD.assignee_ref", b3)
         self.assertIn("v_now timestamptz;", b3)
         self.assertIn("v_cap timestamptz;", b3)
@@ -364,40 +378,81 @@ class AppealSettleAndPerCardFenceUnitTest(unittest.TestCase):
             return None
 
         conn = _FakeConn(handler)
-        # Pass cards unsorted and with duplicates to prove sorted deduplication
-        appeal._hold_cards(conn.cur, TENANT, [CARD_B, CARD_A, CARD_B])
+        # 1. `_hold_cards` (BEFORE `_locked`) acquires ONLY SHARED locks:
+        #    `esc_fence [SHARED] -> cards [FOR SHARE] -> reports [FOR SHARE]`
+        #    and NEVER takes an exclusive advisory lock before `_locked`
+        #    (so concurrent `answer_appeal`/`take_over_appeal` queue at
+        #    `_locked` in exact arrival order — `test_G2`, `test_G2b`).
+        prior = appeal._hold_cards(conn.cur, TENANT, [CARD_B, CARD_A, CARD_B])
+        self.assertEqual(prior, "250ms")
+        hold_sqls = [q for q, _ in conn.calls]
+        self.assertFalse(
+            any("pg_advisory_xact_lock(" in q for q in hold_sqls),
+            f"_hold_cards must take ONLY shared locks before _locked: {hold_sqls}",
+        )
+        esc_calls = [
+            (i, q, p) for i, (q, p) in enumerate(conn.calls)
+            if "pg_advisory_xact_lock_shared(" in q and "appeal.esc_fence:" in q
+        ]
+        self.assertEqual(len(esc_calls), 2, esc_calls)
+        self.assertEqual([p for _, _, p in esc_calls], [(TENANT, CARD_A), (TENANT, CARD_B)])
+        for _, eq, _ in esc_calls:
+            self.assertIn(
+                "'appeal.esc_fence:' || (%s::uuid)::text || ':' || (%s::uuid)::text",
+                eq,
+            )
+        set_idx = next(
+            i for i, (q, p) in enumerate(conn.calls)
+            if "set_config('lock_timeout'" in q and p == (f"{appeal.SETTLE_SECONDS * 1000}ms",)
+        )
+        cards_idx = next(i for i, q in enumerate(hold_sqls) if "FROM spine.cards" in q and "FOR SHARE" in q)
+        reports_idx = next(i for i, q in enumerate(hold_sqls) if "FROM spine.reports" in q and "FOR SHARE" in q)
+        restore_idx = next(
+            i for i, (q, p) in enumerate(conn.calls)
+            if "set_config('lock_timeout'" in q and p == ("250ms",)
+        )
+        self.assertTrue(
+            set_idx < esc_calls[0][0] < esc_calls[1][0] < cards_idx < reports_idx < restore_idx,
+            hold_sqls,
+        )
 
-        sqls = [q for q, _ in conn.calls]
+        # 2. `_fence_cards` (IMMEDIATELY AFTER `_locked`) acquires EXCLUSIVE
+        #    `appeal.card_fence:` sorted under `lock_timeout`, restores `prior`,
+        #    and verifies all 3 `0169` triggers via `_assert_card_fence_kept`.
+        start_fence = len(conn.calls)
+        appeal._fence_cards(
+            conn.cur, TENANT, [CARD_B, CARD_A, CARD_B], prior_lock_timeout=prior
+        )
+        fence_slice = conn.calls[start_fence:]
+        fence_sqls = [q for q, _ in fence_slice]
         # Verify psycopg3 parameter adaptation on every parameterized query
         for q, p in conn.calls:
             if p is not None:
                 PostgresQuery(Transformer()).convert(q, p)
 
-        set_idx = next(
-            i for i, (q, p) in enumerate(conn.calls)
+        f_set_idx = next(
+            i for i, (q, p) in enumerate(fence_slice)
             if "set_config('lock_timeout'" in q and p == (f"{appeal.SETTLE_SECONDS * 1000}ms",)
         )
-        cards_idx = next(i for i, q in enumerate(sqls) if "FROM spine.cards" in q and "FOR SHARE" in q)
-        reports_idx = next(i for i, q in enumerate(sqls) if "FROM spine.reports" in q and "FOR SHARE" in q)
         fence_calls = [
-            (i, q, p) for i, (q, p) in enumerate(conn.calls)
-            if "pg_advisory_xact_lock(" in q and "appeal.card_fence:" in q
+            (i, q, p) for i, (q, p) in enumerate(fence_slice)
+            if q.startswith("SELECT pg_advisory_xact_lock(") and "appeal.card_fence:" in q
         ]
         self.assertEqual(len(fence_calls), 2, fence_calls)
         self.assertEqual([p for _, _, p in fence_calls], [(TENANT, CARD_A), (TENANT, CARD_B)])
-        restore_idx = next(
-            i for i, (q, p) in enumerate(conn.calls)
+        f_restore_idx = next(
+            i for i, (q, p) in enumerate(fence_slice)
             if "set_config('lock_timeout'" in q and p == ("250ms",)
         )
-        trig_idx = next(i for i, q in enumerate(sqls) if "FROM pg_trigger" in q)
+        trig_idx = next(i for i, q in enumerate(fence_sqls) if "FROM pg_trigger" in q)
         self.assertTrue(
-            set_idx < cards_idx < reports_idx < fence_calls[0][0] < fence_calls[1][0] < restore_idx < trig_idx,
-            sqls,
+            f_set_idx < fence_calls[0][0] < fence_calls[1][0] < f_restore_idx < trig_idx,
+            fence_sqls,
         )
         # Verify trigger check enforces ENABLE ALWAYS (`tgenabled = 'A'`),
-        # pg_proc body integrity, tgqual IS NULL, non-INSTEAD OF, and exact
-        # BEFORE ROW INSERT / INSERT OR UPDATE tgtype bitmasks for all 3 triggers
-        trig_sql, trig_params = conn.calls[trig_idx]
+        # pg_proc body integrity (including per-trigger lock mode & namespace),
+        # tgqual IS NULL, tgattr empty, non-INSTEAD OF, and exact tgtype bitmasks
+        trig_sql, trig_params = fence_slice[trig_idx]
         self.assertIsNone(
             trig_params,
             "_assert_card_fence_kept must use single-arg cur.execute(sql) with no params",
@@ -413,6 +468,8 @@ class AppealSettleAndPerCardFenceUnitTest(unittest.TestCase):
             "p.proname = t.tgname",
             "p.prosrc LIKE '%pg_advisory_xact_lock_shared%'",
             "p.prosrc LIKE '%appeal.card_fence:%'",
+            "p.prosrc LIKE '%pg_advisory_xact_lock(%'",
+            "p.prosrc LIKE '%appeal.esc_fence:%'",
             "p.prosrc LIKE '%clock_timestamp()%'",
             "appeal_card_act_fence",
             "(t.tgtype & 7) = 7",
@@ -430,18 +487,33 @@ class AppealSettleAndPerCardFenceUnitTest(unittest.TestCase):
             )
 
     def test_hold_cards_lock_timeout_on_advisory_fence_raises_card_busy(self):
-        def handler(sql, _p):
+        # Lock timeout on esc_fence inside _hold_cards -> CardBusy("card_busy")
+        def esc_handler(sql, _p):
             if "current_setting('lock_timeout')" in sql:
                 return ("0",)
-            if "pg_advisory_xact_lock(" in sql:
+            if "pg_advisory_xact_lock_shared(" in sql and "appeal.esc_fence:" in sql:
                 raise psycopg.errors.LockNotAvailable("canceling statement due to lock timeout")
             return None
 
-        conn = _FakeConn(handler)
-        with self.assertRaises(appeal.CardBusy) as ctx:
-            appeal._hold_cards(conn.cur, TENANT, [CARD_A])
-        self.assertEqual(ctx.exception.code, "card_busy")
-        self.assertEqual(ctx.exception.message, appeal.CARD_HELD)
+        conn_esc = _FakeConn(esc_handler)
+        with self.assertRaises(appeal.CardBusy) as ctx_esc:
+            appeal._hold_cards(conn_esc.cur, TENANT, [CARD_A])
+        self.assertEqual(ctx_esc.exception.code, "card_busy")
+        self.assertEqual(ctx_esc.exception.message, appeal.CARD_HELD)
+
+        # Lock timeout on card_fence inside _fence_cards -> CardBusy("card_busy")
+        def card_handler(sql, _p):
+            if "current_setting('lock_timeout')" in sql:
+                return ("0",)
+            if "pg_advisory_xact_lock(" in sql and "appeal.card_fence:" in sql:
+                raise psycopg.errors.LockNotAvailable("canceling statement due to lock timeout")
+            return None
+
+        conn_card = _FakeConn(card_handler)
+        with self.assertRaises(appeal.CardBusy) as ctx_card:
+            appeal._fence_cards(conn_card.cur, TENANT, [CARD_A])
+        self.assertEqual(ctx_card.exception.code, "card_busy")
+        self.assertEqual(ctx_card.exception.message, appeal.CARD_HELD)
 
     def test_hold_cards_fails_closed_record_unkept_when_any_0169_trigger_missing(self):
         for bad_count in (None, (0,), (1,), (2,)):
@@ -455,10 +527,64 @@ class AppealSettleAndPerCardFenceUnitTest(unittest.TestCase):
 
                 conn = _FakeConn(handler)
                 with self.assertRaises(appeal.CardBusy) as ctx:
-                    appeal._hold_cards(conn.cur, TENANT, [CARD_A])
+                    appeal._fence_cards(conn.cur, TENANT, [CARD_A])
                 self.assertEqual(ctx.exception.code, "record_unkept")
                 self.assertEqual(ctx.exception.message, appeal.RECORD_UNKEPT)
                 self.assertNotIn(ctx.exception.code, appeal.RETRY_CLEARS)
+
+    def test_answer_and_take_over_acquire_hold_cards_then_locked_then_fence_cards(self):
+        """Cluster 3 regression guard: `answer_appeal` and `take_over_appeal`
+        MUST call `_hold_cards` (shared locks only) -> `_locked` (`appeals FOR
+        UPDATE`) -> `_fence_cards` (exclusive `appeal.card_fence:` + 0169
+        trigger check) in that exact order so concurrent seats on the same
+        appeal serialize at `_locked` (`test_G2`, `test_G2b`)."""
+        for fn_name in ("answer_appeal", "take_over_appeal"):
+            with self.subTest(fn=fn_name):
+                events: list[str] = []
+
+                def handler(sql, _p):
+                    if sql == "SELECT spine.current_tenant()":
+                        return (TENANT,)
+                    if sql == "SHOW transaction_isolation":
+                        return ("read committed",)
+                    if "FROM spine.appeals" in sql and "concerns->'emergency'->>'card_id'" in sql:
+                        return (None,)
+                    return None
+
+                conn = _FakeConn(handler)
+
+                def rec_hold(_cur, _t, _cards):
+                    events.append("hold_cards")
+                    return "0"
+
+                def rec_locked(_cur, _t, _aid):
+                    events.append("locked")
+                    return ("routed", "ops-lead", CARD_A, True, OPENED_AT, "ops-lead", False, None)
+
+                def rec_fence(_cur, _t, _cards, *, prior_lock_timeout=None):
+                    events.append("fence_cards")
+                    raise LookupError("stop after fence_cards")
+
+                with (
+                    mock.patch.object(appeal, "_settle", return_value=(CARD_A, True)),
+                    mock.patch.object(appeal, "_lock_shield_directory"),
+                    mock.patch.object(appeal, "_hold_cards", rec_hold),
+                    mock.patch.object(appeal, "_locked", rec_locked),
+                    mock.patch.object(appeal, "_fence_cards", rec_fence),
+                ):
+                    with self.assertRaisesRegex(LookupError, "stop after fence_cards"):
+                        if fn_name == "answer_appeal":
+                            appeal.answer_appeal(
+                                conn, tenant_id=TENANT, appeal_id=APPEAL_ID,
+                                by="ops-lead", outcome="handling_stands",
+                                reason="Fictional: verified.",
+                            )
+                        else:
+                            appeal.take_over_appeal(
+                                conn, tenant_id=TENANT, appeal_id=APPEAL_ID,
+                                by="dean-rivera", reason="Fictional: taking over.",
+                            )
+                self.assertEqual(events, ["hold_cards", "locked", "fence_cards"])
 
     def test_canonical_uuid_enforced_for_tenant_and_cards_in_settle_hold_answer_take_over(self):
         """[P0-1] Non-canonical (uppercase, braced, 32-hex) tenant_id and
@@ -485,7 +611,7 @@ class AppealSettleAndPerCardFenceUnitTest(unittest.TestCase):
                 )
                 self.assertEqual(appeal_q[1], (TENANT, APPEAL_ID))
 
-                # _hold_cards canonicalizes tenant_id and card_ids before SQL
+                # _hold_cards and _fence_cards canonicalize tenant_id and card_ids before SQL
                 conn_h = _FakeConn(
                     lambda sql, _p: ("0",)
                     if "current_setting('lock_timeout')" in sql
@@ -493,10 +619,21 @@ class AppealSettleAndPerCardFenceUnitTest(unittest.TestCase):
                     if "FROM pg_trigger" in sql
                     else None
                 )
-                appeal._hold_cards(conn_h.cur, raw_t, [raw_c, CARD_A])
+                prior = appeal._hold_cards(conn_h.cur, raw_t, [raw_c, CARD_A])
+                appeal._fence_cards(conn_h.cur, raw_t, [raw_c, CARD_A], prior_lock_timeout=prior)
+                esc_calls = [
+                    (q, p) for q, p in conn_h.calls
+                    if "pg_advisory_xact_lock_shared(" in q and "appeal.esc_fence:" in q
+                ]
+                self.assertEqual(len(esc_calls), 1, esc_calls)
+                self.assertEqual(esc_calls[0][1], (TENANT, CARD_A))
+                self.assertIn(
+                    "'appeal.esc_fence:' || (%s::uuid)::text || ':' || (%s::uuid)::text",
+                    esc_calls[0][0],
+                )
                 fence_calls = [
                     (q, p) for q, p in conn_h.calls
-                    if "pg_advisory_xact_lock(" in q and "appeal.card_fence:" in q
+                    if q.startswith("SELECT pg_advisory_xact_lock(") and "appeal.card_fence:" in q
                 ]
                 self.assertEqual(len(fence_calls), 1, fence_calls)
                 self.assertEqual(fence_calls[0][1], (TENANT, CARD_A))
@@ -516,6 +653,10 @@ class AppealSettleAndPerCardFenceUnitTest(unittest.TestCase):
             appeal._hold_cards(conn_bad.cur, "not-a-uuid", [CARD_A])
         with self.assertRaises(ValueError):
             appeal._hold_cards(conn_bad.cur, TENANT, ["not-a-uuid"])
+        with self.assertRaises(ValueError):
+            appeal._fence_cards(conn_bad.cur, "not-a-uuid", [CARD_A])
+        with self.assertRaises(ValueError):
+            appeal._fence_cards(conn_bad.cur, TENANT, ["not-a-uuid"])
         with self.assertRaises(ValueError):
             appeal.answer_appeal(
                 conn_bad, tenant_id="not-a-uuid", appeal_id=APPEAL_ID,
@@ -741,59 +882,46 @@ class EscalationResolveStaleTaskLockOrderTest(unittest.TestCase):
 
         return handler
 
-    def test_resolve_stale_task_locks_card_before_updating_escalation_tasks(self):
-        for case, lock_hit in (
-            ("last_open_clock", True),
-            ("another_open_clock_exists", False),
-        ):
-            with self.subTest(case=case):
-                conn = _FakeConn(
-                    self._base_handler(task_card=CARD_A, card_lock_hit=lock_hit)
-                )
-                escalation.resolve_stale_task(
-                    conn,
-                    tenant_id=TENANT,
-                    task_id=TASK_ID,
-                    actor_ref="dean-rivera",
-                    reason="Fictional: reviewed the stalled card.",
-                )
-                for q, p in conn.calls:
-                    if p is not None:
-                        PostgresQuery(Transformer()).convert(q, p)
-                sqls = [q for q, _ in conn.calls]
-                lookup_i = next(
-                    i for i, q in enumerate(sqls)
-                    if q.startswith("SELECT card_id FROM spine.escalation_tasks")
-                )
-                adv_i = next(
-                    i for i, q in enumerate(sqls)
-                    if "escalation.stale_pending:" in q
-                )
-                card_lock_indices = [
-                    i for i, q in enumerate(sqls)
-                    if q.startswith("SELECT 1 FROM spine.cards")
-                    and "FOR NO KEY UPDATE" in q
-                ]
-                self.assertEqual(len(card_lock_indices), 1, sqls)
-                card_lock_i = card_lock_indices[0]
-                card_lock_sql, card_lock_params = conn.calls[card_lock_i]
-                self.assertIn("t.task_id <> %s", card_lock_sql)
-                self.assertEqual(card_lock_params, (TENANT, CARD_A, TASK_ID))
-                upd_task_i = next(
-                    i for i, q in enumerate(sqls)
-                    if q.startswith("UPDATE spine.escalation_tasks")
-                )
-                upd_card_i = next(
-                    i for i, q in enumerate(sqls)
-                    if q.startswith("UPDATE spine.cards c SET stale_pending = false")
-                )
-                self.assertTrue(
-                    lookup_i < adv_i < card_lock_i < upd_task_i < upd_card_i,
-                    f"canonical lock order violated: {sqls}",
-                )
-                upd_card_sql, upd_card_params = conn.calls[upd_card_i]
-                self.assertIn("AND %s AND NOT EXISTS", upd_card_sql)
-                self.assertEqual(upd_card_params, (TENANT, CARD_A, lock_hit))
+    def test_resolve_stale_task_preserves_task_then_card_lock_order(self):
+        """Cluster 1 regression guard: `resolve_stale_task` MUST update
+        `spine.escalation_tasks` FIRST (where Trigger 2 takes exclusive
+        `appeal.esc_fence:`), then `escalation.stale_pending`, then
+        `spine.cards FOR NO KEY UPDATE`, then `UPDATE spine.cards`. Never lock
+        `spine.cards` before `UPDATE spine.escalation_tasks` (preserves press/
+        yield, living-audience W5, and operator_commands lock order)."""
+        conn = _FakeConn(self._base_handler(task_card=CARD_A))
+        escalation.resolve_stale_task(
+            conn,
+            tenant_id=TENANT,
+            task_id=TASK_ID,
+            actor_ref="dean-rivera",
+            reason="Fictional: reviewed the stalled card.",
+        )
+        for q, p in conn.calls:
+            if p is not None:
+                PostgresQuery(Transformer()).convert(q, p)
+        sqls = [q for q, _ in conn.calls]
+        upd_task_i = next(
+            i for i, q in enumerate(sqls)
+            if q.startswith("UPDATE spine.escalation_tasks")
+        )
+        adv_i = next(
+            i for i, q in enumerate(sqls)
+            if "escalation.stale_pending:" in q
+        )
+        card_lock_i = next(
+            i for i, q in enumerate(sqls)
+            if q.startswith("SELECT 1 FROM spine.cards")
+            and "FOR NO KEY UPDATE" in q
+        )
+        upd_card_i = next(
+            i for i, q in enumerate(sqls)
+            if q.startswith("UPDATE spine.cards c SET stale_pending = false")
+        )
+        self.assertTrue(
+            upd_task_i < adv_i < card_lock_i < upd_card_i,
+            f"resolve_stale_task must keep task -> stale_pending -> cards order: {sqls}",
+        )
 
     def test_resolve_stale_task_unknown_or_resolved_acquires_zero_card_locks(self):
         conn = _FakeConn(self._base_handler(task_card="__missing__"))
@@ -808,7 +936,7 @@ class EscalationResolveStaleTaskLockOrderTest(unittest.TestCase):
         sqls = [q for q, _ in conn.calls]
         self.assertFalse(any("escalation.stale_pending:" in q for q in sqls), sqls)
         self.assertFalse(any("FOR NO KEY UPDATE" in q for q in sqls), sqls)
-        self.assertFalse(any(q.startswith("UPDATE ") for q in sqls), sqls)
+        self.assertFalse(any(q.startswith("UPDATE spine.cards") for q in sqls), sqls)
 
 
 class RepoWideZeroExpectedFailuresAndTenancyGuardTest(unittest.TestCase):

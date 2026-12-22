@@ -1157,32 +1157,29 @@ def resolve_stale_task(conn, *, tenant_id: str, task_id: str,
     card's `stale_pending` clears ONLY when its last open task closes —
     two open clocks are two debts, and paying one does not pay the other.
 
-    **UNDER A RACE, TOO (issue #1095, #814).** Before updating the task row, a
-    non-locking lookup reads `card_id` for the open task (so an unknown or
-    already-answered task still acquires zero locks and fails with the same
-    `ValueError`). When `card_id` is present, two locks are acquired in
-    canonical global lock order (`spine.cards -> advisory(appeal.card_fence)`)
-    BEFORE `UPDATE spine.escalation_tasks`:
-      1. a transaction-scoped advisory lock on the campus and the card
-         (`escalation.stale_pending:<tenant_id>:<card_id>`), so two answers on
-         one card decide one after the other: the later one sees the earlier
-         one's answer, and the last answer clears `stale_pending`;
-      2. a conditional locking read of the card (`SELECT 1 FROM spine.cards ...
-         AND NOT EXISTS (... t.task_id <> %s AND t.resolved_at IS NULL) FOR NO
-         KEY UPDATE`), taken ONLY when no other open clock is visible on the
-         card (matching when the clearing statement will lock `spine.cards`),
-         strictly before migration 0169's `appeal_card_escalation_fence`
-         trigger takes the shared per-card advisory lock
-         `appeal.card_fence:<tenant_id>:<card_id>`. On a card with another open
-         clock, `card_locked` is False so `resolve_stale_task` never locks
-         `spine.cards` at all (preserving non-blocking concurrency with a
-         reporter's later No, `test_stale_flag_follows_open_clocks::test_g`),
-         and the clearing statement gates on `AND %s` (`card_locked`) so
-         `spine.cards` is NEVER locked after `UPDATE spine.escalation_tasks`
-         (zero AB-BA deadlock with `appeal.answer_appeal`).
-    The clearing `UPDATE spine.cards c SET stale_pending = false` then runs as
-    a new statement under the held card lock (when `card_locked` is True) and
-    clears the flag only when no open escalation task remains.
+    **UNDER A RACE, TOO (issue #1095).** After the task row is answered,
+    and before the clearing statement, two locks, in this order:
+      1. a transaction-scoped advisory lock on the campus and the card, so
+         two answers on one card decide one after the other: the later one
+         sees the earlier one's answer, and the last answer clears the flag
+         (before, seats answering every clock at once could each see
+         another's clock still open and leave the flag raised over nothing,
+         so every close was refused with no clock left to answer);
+      2. a locking read of the card, `FOR NO KEY UPDATE`, taken only when
+         no other open clock is visible, which is exactly when the clearing
+         statement would lock it. If an opener holds the card with its new
+         clock uncommitted, the answer waits here, and the clearing
+         statement that follows is a new statement that sees the opener's
+         clock (before, the clearing statement itself waited on the card,
+         and PostgreSQL rechecked only the card row, not its subquery, so
+         the flag was lowered over the new clock).
+    The clearing statement decides; the locking read's own answer does not.
+    Nothing is locked before the task row is answered, and a repeat or
+    unknown answer takes no lock (the refusal comes first). On a card with
+    another open clock the answer locks nothing of the card's, as before.
+    The limit: a reporter's later No (card first, then its clock) beside a
+    seat answering the card's ONLY open `ride_back_negatives` clock can
+    still deadlock, as it could before (issue #1126).
     """
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with conn.transaction():
@@ -1212,35 +1209,6 @@ def resolve_stale_task(conn, *, tenant_id: str, task_id: str,
                     "how silence wins twice"),
             )
             cur.execute(
-                "SELECT card_id FROM spine.escalation_tasks "
-                "WHERE tenant_id = %s AND task_id = %s "
-                "  AND resolved_at IS NULL",
-                (tenant_id, task_id))
-            lookup = cur.fetchone()
-            if lookup is None:
-                raise ValueError(
-                    f"no OPEN escalation task {task_id!r} in this campus — "
-                    "it may be already answered, or not exist. Nothing was "
-                    "written")
-            pre_card_id = lookup[0]
-            card_locked = False
-            if pre_card_id is not None:
-                cur.execute(
-                    "SELECT pg_advisory_xact_lock(hashtextextended("
-                    "'escalation.stale_pending:' || %s || ':' || %s, 0))",
-                    (tenant_id, str(pre_card_id)))
-                cur.execute(
-                    "SELECT 1 FROM spine.cards c "
-                    "WHERE c.tenant_id = %s AND c.card_id = %s "
-                    "  AND NOT EXISTS (SELECT 1 FROM spine.escalation_tasks "
-                    "    t WHERE t.tenant_id = c.tenant_id "
-                    "    AND t.card_id = c.card_id "
-                    "    AND t.task_id <> %s "
-                    "    AND t.resolved_at IS NULL) "
-                    "FOR NO KEY UPDATE",
-                    (tenant_id, pre_card_id, task_id))
-                card_locked = cur.fetchone() is not None
-            cur.execute(
                 "UPDATE spine.escalation_tasks "
                 "SET resolved_at = GREATEST(clock_timestamp(), opened_at), "
                 "resolved_by = %s, resolution_note = %s "
@@ -1257,14 +1225,26 @@ def resolve_stale_task(conn, *, tenant_id: str, task_id: str,
             card_id = row[0]
             if card_id is not None:
                 cur.execute(
+                    "SELECT pg_advisory_xact_lock(hashtextextended("
+                    "'escalation.stale_pending:' || %s || ':' || %s, 0))",
+                    (tenant_id, str(card_id)))
+                cur.execute(
+                    "SELECT 1 FROM spine.cards c "
+                    "WHERE c.tenant_id = %s AND c.card_id = %s "
+                    "  AND NOT EXISTS (SELECT 1 FROM spine.escalation_tasks "
+                    "    t WHERE t.tenant_id = c.tenant_id "
+                    "    AND t.card_id = c.card_id "
+                    "    AND t.resolved_at IS NULL) "
+                    "FOR NO KEY UPDATE",
+                    (tenant_id, card_id))
+                cur.execute(
                     "UPDATE spine.cards c SET stale_pending = false "
                     "WHERE c.tenant_id = %s AND c.card_id = %s "
-                    "  AND %s "
                     "  AND NOT EXISTS (SELECT 1 FROM spine.escalation_tasks "
                     "    t WHERE t.tenant_id = c.tenant_id "
                     "    AND t.card_id = c.card_id "
                     "    AND t.resolved_at IS NULL)",
-                    (tenant_id, card_id, card_locked))
+                    (tenant_id, card_id))
 
 
 def read_stale_tasks(conn, *, tenant_id: str) -> list[dict]:

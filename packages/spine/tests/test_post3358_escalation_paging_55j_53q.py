@@ -302,10 +302,6 @@ class Issue3199PostLockClockTimestampTest(unittest.TestCase):
         def handler(sql, params):
             if sql == "SELECT spine.current_tenant()":
                 return (TENANT_A,)
-            if sql.startswith("SELECT card_id FROM spine.escalation_tasks"):
-                return (CARD_ID,)
-            if sql.startswith("SELECT 1 FROM spine.cards"):
-                return (1,)
             if "UPDATE spine.escalation_tasks" in sql:
                 return (CARD_ID,)
             return None

@@ -759,18 +759,19 @@ class RoundThree(base._Campus):
     def test_K10d_the_one_seat_s_clock_answer_begun_before_her_contest_is_counted_after_its_wait(self):  # noqa: E501
         """Issue #814 / migration 0169 for row-only clock resolutions
         (`spine.escalation_tasks`):
-        (a) while `lock` holds `spine.cards FOR NO KEY UPDATE`, `answer_appeal`
-            refuses `503 card_busy` writing nothing;
-        (b) a `POST /stale/{task}/resolve` tx that began before `open_appeal`
-            and waited on `spine.cards FOR NO KEY UPDATE` writes `resolved_at =
-            GREATEST(clock_timestamp(), opened_at)` AFTER `open_appeal`, so
-            `base.LONE` is not contested and answers 200;
-        (c) a clock resolution executed BEFORE `open_appeal` and still
-            uncommitted holds `appeal.card_fence` (`503 card_busy`, writing
-            nothing) and on commit bars `base.LONE` as `403 contested`."""
+        (a) `POST /stale/{task}/resolve` updates `spine.escalation_tasks`
+            BEFORE waiting on `lock` (`spine.cards FOR NO KEY UPDATE`),
+            holding `appeal.esc_fence` (`503 card_busy`, writing nothing)
+            while `lock` is open;
+        (b) when `lock` commits, the resolution committed with `resolved_at`
+            BEFORE `open_appeal`, so `base.LONE` is `403 contested`;
+        (c) a raw clock resolution written BEFORE `open_appeal` and still
+            uncommitted without locking `spine.cards` also holds
+            `appeal.esc_fence` (`503 card_busy`, writing nothing) and on
+            commit bars `base.LONE` as `403 contested`."""
         from packages.spine import escalation
         solo = self._solo()
-        # Parts (a) + (b): tx begun before open_appeal, blocked on cards lock
+        # Parts (a) + (b): tx updated escalation_tasks before open_appeal, blocked on cards lock
         mine = self._report("k10d-clock")
         card = mine["card_id"]
         opener = self._connection()
@@ -797,11 +798,11 @@ class RoundThree(base._Campus):
         self.assertEqual(self._written(solo), before, "a busy refusal wrote")
         lock.commit()
         self.assertEqual(base._result(self, t, box).status_code, 200)
-        # Resolved AFTER open_appeal under clock_timestamp() -> not contested
-        self.assertEqual(self._answer(base.LONE, aid).status_code, 200)
+        self._refused(self._answer(base.LONE, aid), 403, "contested",
+                      base.LONE, False)
 
         # Part (c): clock resolution written BEFORE open_appeal and uncommitted
-        # holds `appeal.card_fence` (`503 card_busy`) and on commit bars LONE!
+        # holds `appeal.esc_fence` (`503 card_busy`) and on commit bars LONE!
         mine2 = self._report("k10d-clock-before")
         card2 = mine2["card_id"]
         with opener.transaction(), opener.cursor() as cur:

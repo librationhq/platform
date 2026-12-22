@@ -21,7 +21,11 @@
 --      lock `appeal.card_fence:<tenant_id>:<card_id>` and, after acquiring the
 --      lock, advances `NEW.created_at` from transaction-start `now()` to
 --      `clock_timestamp()` for every literal outside `('appeal.answered',
---      'appeal.routed')`. System acts (such as `appeal.routed` by `system_job`,
+--      'appeal.routed')` whenever the session is non-`read committed` (closing
+--      snapshot-isolation backdating) OR the campus already has a row in
+--      `spine.appeals` (preserving same-transaction tied `now()` seals on
+--      un-appealed campuses such as `test_override_work_order_says_where`).
+--      System acts (such as `appeal.routed` by `system_job`,
 --      `report.stale_escalated`, `page.sent`, or pipeline seals), member acts,
 --      and read-only access seals never acquire the fence, preventing reverse
 --      `appeals -> advisory(card_fence)` lock cycles and false `card_busy`
@@ -31,22 +35,27 @@
 --   2. `spine.appeal_card_escalation_fence()` (`BEFORE INSERT OR UPDATE` on
 --      `spine.escalation_tasks`):
 --      When a card-scoped task records or changes `resolved_by` / `resolved_at`,
---      acquires the same per-card shared advisory lock and advances
---      `NEW.resolved_at = now()` to `GREATEST(clock_timestamp(), NEW.opened_at)`.
+--      acquires the per-card exclusive escalation fence
+--      `appeal.esc_fence:<tenant_id>:<card_id>` (strictly before
+--      `escalation.stale_pending` and `spine.cards` in `resolve_stale_task`,
+--      leaving `resolve_stale_task`'s `escalation_tasks -> cards` lock order
+--      untouched) and advances `NEW.resolved_at = now()` to
+--      `GREATEST(clock_timestamp(), NEW.opened_at)`.
 --   3. `spine.appeal_card_assignment_fence()` (`BEFORE INSERT OR UPDATE` on
 --      `spine.assignment_states`):
 --      When a card-scoped assignment records or changes `assignee_ref`,
 --      `assigned_by`, `acknowledged_by`, `assigned_at`, or `acknowledged_at`,
---      acquires the same per-card shared advisory lock and advances default
---      `now()` timestamps via `clock_timestamp()` while keeping
+--      acquires `appeal.card_fence:<tenant_id>:<card_id>` (shared) and advances
+--      default `now()` timestamps via `clock_timestamp()` while keeping
 --      `acknowledged_at >= assigned_at` and `escalated_at >= assigned_at`.
 --
--- Paired with `packages/spine/appeal.py::_hold_cards()` acquiring the exclusive
--- `appeal.card_fence:<tenant_id>:<card_id>` lock (in canonical `cards ->
--- reports -> advisory(appeal.card_fence) -> appeals` order) and verifying all
--- three triggers remain `ENABLE ALWAYS`, every writer (including non-card-locking
--- writers, replication connections, and non-superuser roles) is fenced strictly
--- per card with zero cross-campus blocking.
+-- Paired with `packages/spine/appeal.py` acquiring locks in canonical total
+-- order `operators -> operator_roles -> advisory_shared(appeal.esc_fence) ->
+-- cards (FOR SHARE) -> reports (FOR SHARE) -> appeals (FOR UPDATE) ->
+-- advisory_excl(appeal.card_fence)` and verifying all three triggers remain
+-- `ENABLE ALWAYS`, every writer (including non-card-locking writers,
+-- replication connections, and non-superuser roles) is fenced strictly per
+-- card with zero cross-campus blocking and zero AB-BA deadlock cycles.
 
 BEGIN;
 
@@ -71,7 +80,12 @@ BEGIN
             )
         );
         IF NEW.created_at = now()
-           AND NEW.literal NOT IN ('appeal.answered', 'appeal.routed') THEN
+           AND NEW.literal NOT IN ('appeal.answered', 'appeal.routed')
+           AND (current_setting('transaction_isolation') <> 'read committed'
+                OR EXISTS (
+                    SELECT 1 FROM spine.appeals a
+                    WHERE a.tenant_id = NEW.tenant_id
+                )) THEN
             NEW.created_at := clock_timestamp();
         END IF;
     END IF;
@@ -95,9 +109,9 @@ BEGIN
             OR OLD.resolved_by IS NULL
             OR NEW.resolved_by IS DISTINCT FROM OLD.resolved_by
             OR NEW.resolved_at IS DISTINCT FROM OLD.resolved_at) THEN
-        PERFORM pg_advisory_xact_lock_shared(
+        PERFORM pg_advisory_xact_lock(
             hashtextextended(
-                'appeal.card_fence:' || NEW.tenant_id::text || ':' || NEW.card_id::text,
+                'appeal.esc_fence:' || NEW.tenant_id::text || ':' || NEW.card_id::text,
                 0
             )
         );

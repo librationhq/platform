@@ -2673,63 +2673,107 @@ def _assert_card_fence_kept(cur) -> None:
         "AND t.tgattr = ''::int2vector "
         "AND (t.tgtype & 64) = 0 "
         "AND p.proname = t.tgname "
-        "AND p.prosrc LIKE '%pg_advisory_xact_lock_shared%' "
-        "AND p.prosrc LIKE '%appeal.card_fence:%' "
         "AND p.prosrc LIKE '%clock_timestamp()%' "
         "AND ((c.relname = 'event_staging' "
         "      AND t.tgname = 'appeal_card_act_fence' "
-        "      AND (t.tgtype & 7) = 7) "
+        "      AND (t.tgtype & 7) = 7 "
+        "      AND p.prosrc LIKE '%pg_advisory_xact_lock_shared%' "
+        "      AND p.prosrc LIKE '%appeal.card_fence:%') "
         "  OR (c.relname = 'escalation_tasks' "
         "      AND t.tgname = 'appeal_card_escalation_fence' "
-        "      AND (t.tgtype & 23) = 23) "
+        "      AND (t.tgtype & 23) = 23 "
+        "      AND p.prosrc LIKE '%pg_advisory_xact_lock(%' "
+        "      AND p.prosrc LIKE '%appeal.esc_fence:%') "
         "  OR (c.relname = 'assignment_states' "
         "      AND t.tgname = 'appeal_card_assignment_fence' "
-        "      AND (t.tgtype & 23) = 23))"
+        "      AND (t.tgtype & 23) = 23 "
+        "      AND p.prosrc LIKE '%pg_advisory_xact_lock_shared%' "
+        "      AND p.prosrc LIKE '%appeal.card_fence:%'))"
     )
     row = cur.fetchone()
     if row is None or row[0] != 3:
         raise CardBusy("record_unkept", RECORD_UNKEPT)
 
 
-def _hold_cards(cur, tenant_id, cards) -> None:
-    """THE CARDS' ROW LOCKS + PER-CARD EXCLUSIVE FENCE, sorted (round three's
-    D1; #3193; issue #814, migration 0169): taken by the answer and the
-    take-over inside their transaction BEFORE the appeal's lock (`_locked`).
+def _hold_cards(cur, tenant_id, cards) -> str | None:
+    """THE SHARED PER-CARD LOCKS BEFORE `_locked`, sorted (round three's D1;
+    #3193; issue #814, migration 0169): taken by `answer_appeal` and
+    `take_over_appeal` inside their transaction strictly BEFORE the appeal's
+    row lock (`_locked`).
 
-    Canonical global lock order:
-      `operators -> operator_roles -> cards (FOR SHARE) -> reports (FOR SHARE)
-       -> advisory_excl(appeal.card_fence) -> appeals (FOR UPDATE)`.
+    Canonical global total lock order:
+      `operators -> operator_roles -> escalation_tasks ->
+       advisory(appeal.esc_fence) -> advisory(escalation.stale_pending) ->
+       cards (FOR SHARE / FOR NO KEY UPDATE) -> reports (FOR SHARE) ->
+       appeals (FOR UPDATE) -> advisory(appeal.card_fence)`.
 
-    Every writer to `spine.event_staging`, `spine.escalation_tasks`, or
-    `spine.assignment_states` acquires `advisory_shared(appeal.card_fence)` via
-    migration 0169's `ENABLE ALWAYS` triggers (and any writer that also locks
-    `spine.cards` does so strictly BEFORE taking the shared advisory lock,
-    including `escalation.resolve_stale_task`), so no deadlock cycle exists.
-    The wait is bounded by `SETTLE_SECONDS` (`lock_timeout`, this transaction's
-    lock acquisitions only), then `CardBusy("card_busy", CARD_HELD)`. After
-    acquiring the fence, `_assert_card_fence_kept` fails closed
-    (`record_unkept`, no `Retry-After`) if any 0169 trigger is not
-    `ENABLE ALWAYS`."""
+    Every lock acquired here is SHARED (`esc_fence [SHARED]`, `cards FOR
+    SHARE`, `reports FOR SHARE`):
+      - `esc_fence [SHARED]` fences against `resolve_stale_task` (which takes
+        `escalation_tasks -> esc_fence [EXCLUSIVE] -> cards`) with zero AB-BA
+        cycle and without disturbing `resolve_stale_task`'s `escalation_tasks
+        -> cards` lock order.
+      - Because all three locks are SHARED, concurrent `answer_appeal` /
+        `take_over_appeal` calls on the same appeal never block each other
+        before `_locked`, preserving exact `_locked` arrival ordering (`G2`,
+        `G2b`).
+    Returns the prior `lock_timeout` setting so `_fence_cards` (called
+    immediately after `_locked`) can reuse it without an extra roundtrip."""
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     if not cards:
-        return
+        return None
     sorted_cards = sorted({require_canonical_uuid(c, field="card_id") for c in cards})
     cur.execute("SELECT current_setting('lock_timeout')")
     prior = cur.fetchone()[0]
     cur.execute("SELECT set_config('lock_timeout', %s, true)",
                 (f"{SETTLE_SECONDS * 1000}ms",))
     try:
+        for cid in sorted_cards:
+            cur.execute(
+                "SELECT pg_advisory_xact_lock_shared(hashtextextended("
+                "'appeal.esc_fence:' || (%s::uuid)::text || ':' || "
+                "(%s::uuid)::text, 0))",
+                (tenant_id, cid),
+            )
         cur.execute(
             "SELECT 1 FROM spine.cards WHERE tenant_id = %s "
             "AND card_id = ANY(%s::uuid[]) ORDER BY card_id FOR SHARE",
             (tenant_id, sorted_cards))
-        # #3193: canonical lock order `cards -> reports -> advisory(card_fence)
-        # -> appeals` so concurrent retro-elevation on `spine.reports` and
-        # card writers serialize before `answer_appeal` / `take_over_appeal`.
+        # #3193: canonical lock order `esc_fence -> cards -> reports ->
+        # appeals -> card_fence` so concurrent retro-elevation on
+        # `spine.reports` and card writers serialize cleanly.
         cur.execute(
             "SELECT 1 FROM spine.reports WHERE tenant_id = %s "
             "AND card_id = ANY(%s::uuid[]) ORDER BY card_id, report_id FOR SHARE",
             (tenant_id, sorted_cards))
+    except psycopg.errors.LockNotAvailable:
+        raise CardBusy("card_busy", CARD_HELD) from None
+    cur.execute("SELECT set_config('lock_timeout', %s, true)", (prior,))
+    return prior
+
+
+def _fence_cards(cur, tenant_id, cards, *,
+                 prior_lock_timeout: str | None = None) -> None:
+    """THE EXCLUSIVE PER-CARD FENCE AFTER `_locked`, sorted (issue #814,
+    migration 0169): taken immediately after `spine.appeals FOR UPDATE` so
+    two seats racing on the same appeal always queue at `_locked` in exact
+    arrival order (`test_G2`, `test_G2b`), while still fencing out every
+    `event_staging` / `assignment_states` writer (which acquires
+    `advisory_shared(appeal.card_fence)` via migration 0169's `ENABLE ALWAYS`
+    triggers after any `spine.cards` lock) and failing closed
+    (`record_unkept`, no `Retry-After`) if any of 0169's three triggers is
+    missing, disabled, replica-only, conditioned, or emptied."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    if not cards:
+        return
+    sorted_cards = sorted({require_canonical_uuid(c, field="card_id") for c in cards})
+    prior = prior_lock_timeout
+    if prior is None:
+        cur.execute("SELECT current_setting('lock_timeout')")
+        prior = cur.fetchone()[0]
+    cur.execute("SELECT set_config('lock_timeout', %s, true)",
+                (f"{SETTLE_SECONDS * 1000}ms",))
+    try:
         for cid in sorted_cards:
             cur.execute(
                 "SELECT pg_advisory_xact_lock(hashtextextended("
@@ -3131,11 +3175,15 @@ def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
                 | set(canon_checked)
             )
             holding_cards = True
-            _hold_cards(cur, tenant_id, lock_cards)
+            prior_lt = _hold_cards(cur, tenant_id, lock_cards)
             holding_cards = False
             (state, held_by, card_id, anchored, since, _routed_to,
              elevated, implicated_refs) = _unpack_locked(
                 _locked(cur, tenant_id, appeal_id))
+            holding_cards = True
+            _fence_cards(cur, tenant_id, lock_cards,
+                         prior_lock_timeout=prior_lt)
+            holding_cards = False
             if elevated:
                 is_active_shield = _active_shield(cur, tenant_id, by)
                 impl_parts, impl_status = _parse_implicated_refs(
@@ -3298,11 +3346,15 @@ def take_over_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
                 | ({em_card_id} if em_card_id is not None else set())
             )
             holding_cards = True
-            _hold_cards(cur, tenant_id, lock_cards)
+            prior_lt = _hold_cards(cur, tenant_id, lock_cards)
             holding_cards = False
             (state, held_by, card_id, anchored, since, routed_to,
              elevated, implicated_refs) = _unpack_locked(
                 _locked(cur, tenant_id, appeal_id))
+            holding_cards = True
+            _fence_cards(cur, tenant_id, lock_cards,
+                         prior_lock_timeout=prior_lt)
+            holding_cards = False
             if elevated:
                 is_active_shield = _active_shield(cur, tenant_id, by)
                 impl_parts, impl_status = _parse_implicated_refs(
