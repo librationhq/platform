@@ -36,9 +36,10 @@ _PATH_END = ("/users", "\\users", ":users", "|users", "/home", "\\home", "%2fuse
 _S, _ACCT, _U_ACCT = r"[\\/]", r"\.*+[\w-]", r"(?!libration-ci(?![\w.-]))\.*+[\w-]"
 _WIN_USERS = rf"(?i:Users){_S}++{_ACCT}"
 _POSIX_HOME = rf"(?:Users/++{_U_ACCT}|Users\\++{_U_ACCT}|home/++{_ACCT}|home\\++(?![nrt](?![\w.-])){_ACCT})"
-_URL_SKIP = r"(?<![/\w.-])(?!(?i:file)://)[A-Za-z][A-Za-z0-9+.-]*+://[^\s\"'`<>\\]++(?![\\])"
-_MNT_HOME = (rf"(?:(?:private|System/Volumes/Data|var|Volumes/[^/\r\n\"'`<>\\]++)/++{_POSIX_HOME}"
-             rf"|(?:mnt|cygdrive)/[A-Za-z]/++(?:{_POSIX_HOME}|{_WIN_USERS}))")
+_URL_SKIP = r"(?<![/\w.+-])(?!(?i:file)://)[A-Za-z][A-Za-z0-9+.-]*+(?<!(?i:[^A-Za-z0-9]file))://[^\s\"'`<>\\,;|()\[\]{}]++"
+_MIXED_HOME = re.compile(rf"/(?:Users/++{_U_ACCT}|home/++{_ACCT})[^\s\"'`<>\\]*+\Z")
+_MNT_HOME = (rf"(?:(?:private|System/++Volumes/++Data|var|Volumes/++[^/\r\n\"'`<>\\]++)/++{_POSIX_HOME}"
+             rf"|(?:mnt|cygdrive)/++[A-Za-z]/++(?:{_POSIX_HOME}|{_WIN_USERS}))")
 _NT_BODY = (rf"(?:(?:\?\?|[?.]){_S}++)?(?:(?i:GLOBALROOT){_S}++(?:\?\?{_S}++)?)?"
             rf"(?:(?i:UNC)|(?i:Device)){_S}++[^/\r\n\"'`<>\\]++{_S}++{_WIN_USERS}")
 _WSL_BODY = rf"(?i:wsl(?:\.localhost|\$)){_S}++[^/\r\n\"'`<>\\]++{_S}++(?i:home){_S}++{_ACCT}"
@@ -56,11 +57,11 @@ PATH_START = re.compile(
 
 def _needs_sep(out, text, i):
     return (bool(out) and (out[-1].isalnum() or out[-1] == "_") and i < len(text)
-            and (text[i] in "/\\" or text[i:i + 2] in ("%2", "%5"))
+            and (text[i] in "/\\" or text[i:i + 3].lower() in ("%2f", "%5c"))
             and not "".join(out[-8:]).lower().endswith(_PATH_END))
 
 
-def _strip_ansi(text, *, nested=True, bare_csi=False):
+def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True):
     """Single-pass O(N) stack stripper for CSI/OSC/DCS/ISO-2022/VT500/C0/C1/Cf/VS invisibles."""
     if (text.isascii() and not CONTROL.search(text)) or not _NEED_STRIP.search(text):
         return text
@@ -68,15 +69,12 @@ def _strip_ansi(text, *, nested=True, bare_csi=False):
 
     def skip_str(pos, osc):
         nonlocal no_osc, no_str
-        if no_osc if osc else no_str:
-            return pos
+        if no_osc if osc else no_str: return pos
         j, terms = pos, ("\x07\x9c\x18\x1a" if osc else "\x9c\x18\x1a")
         while j < n:
             ch = text[j]
-            if ch in terms:
-                return j + 1
-            if ch == "\x1b" and j + 1 < n and text[j + 1] == "\\":
-                return j + 2
+            if ch in terms: return j + 1
+            if ch == "\x1b" and j + 1 < n and text[j + 1] == "\\": return j + 2
             j += 1
         no_osc, no_str = (True, no_str) if osc else (no_osc, True)
         return pos
@@ -84,35 +82,22 @@ def _strip_ansi(text, *, nested=True, bare_csi=False):
     while i < n:
         c, o = text[i], ord(text[i])
         if csi:
-            if c in "\x18\x1a":
-                csi, i = 0, i + 1
-            elif c == "\x1b" and i + 1 < n and text[i + 1] == "[":
-                csi, i = (csi + 1 if nested else 1), i + 2
-            elif c == "\x9b" and (bare_csi or (i + 1 < n and 0x30 <= ord(text[i + 1]) <= 0x3F)):
-                csi, i = (csi + 1 if nested else 1), i + 1
-            elif nested and ((c == "\x1b" and i + 1 < n and text[i + 1] == "]") or c == "\x9d"):
-                i = skip_str(i + (2 if c == "\x1b" else 1), True)
-            elif 0x40 <= o <= 0x7E:
-                csi, i = csi - 1, i + 1
-            elif 0x20 <= o <= 0x3F:
-                i += 1
-            else:
-                csi = 0; continue
-            if not csi and _needs_sep(out, text, i):
-                out.append(" ")
+            if c in "\x18\x1a": csi, i = 0, i + 1
+            elif c == "\x1b" and i + 1 < n and text[i + 1] == "[": csi, i = (csi + 1 if nested else 1), i + 2
+            elif c == "\x9b" and (bare_csi or (i + 1 < n and 0x30 <= ord(text[i + 1]) <= 0x3F)): csi, i = (csi + 1 if nested else 1), i + 1
+            elif nested and ((c == "\x1b" and i + 1 < n and text[i + 1] == "]") or c == "\x9d"): i = skip_str(i + (2 if c == "\x1b" else 1), True)
+            elif 0x40 <= o <= 0x7E: csi, i = csi - 1, i + 1
+            elif 0x20 <= o <= 0x3F: i += 1
+            else: csi = 0; continue
+            if sep and not csi and _needs_sep(out, text, i): out.append(" ")
             continue
         if c == "\x1b":
             nxt = text[i + 1] if i + 1 < n else ""
-            if nxt == "[":
-                csi, i = 1, i + 2; continue
-            if nxt == "]" or nxt in _ESC_STR:
-                i = skip_str(i + 2, nxt == "]")
-            elif nxt == "\\":
-                i += 2
-            elif nxt in "()*+" and i + 2 < n and 0x30 <= ord(text[i + 2]) <= 0x7E:
-                i += 3
-            else:
-                i += 1
+            if nxt == "[": csi, i = 1, i + 2; continue
+            if nxt == "]" or nxt in _ESC_STR: i = skip_str(i + 2, nxt == "]")
+            elif nxt == "\\": i += 2
+            elif nxt in "()*+" and i + 2 < n and 0x30 <= ord(text[i + 2]) <= 0x7E: i += 3
+            else: i += 1
         elif c == "\x9b":
             if bare_csi or (i + 1 < n and 0x30 <= ord(text[i + 1]) <= 0x3F):
                 csi, i = 1, i + 1; continue
@@ -130,13 +115,17 @@ def _strip_ansi(text, *, nested=True, bare_csi=False):
             i += 1
         else:
             out.append(c); i += 1; continue
-        if _needs_sep(out, text, i):
-            out.append(" ")
+        if sep and _needs_sep(out, text, i): out.append(" ")
     return "".join(out)
 
 
 def _clean(text):
     return text if text.isascii() else unicodedata.normalize("NFKC", text).translate(_HOMOGLYPHS)
+
+
+def _norm(s):
+    s = _clean(s)
+    return _FILE_USERINFO.sub(r"\1", s) if "@" in s else s
 
 
 def _decode_hex(m):
@@ -150,64 +139,74 @@ def _decode_hex(m):
         return m.group(0)
 
 
+def _strip_variants(text):
+    seps = (True, False) if ("/" in text or "\\" in text or "%" in text) else (True,)
+    modes = ((True, False), *((False, False),) * ("\x1b" in text or "\x9b" in text), *((False, True),) * ("\x9b" in text))
+    return (_strip_ansi(text, nested=n, bare_csi=b, sep=s) for n, b in modes for s in seps)
+
+
 def _normalize_views(text):
-    seen, seeds = {text}, []
-    for nested, bare in ((True, False), *((False, False),) * ("\x1b" in text or "\x9b" in text), *((False, True),) * ("\x9b" in text)):
-        s = _strip_ansi(text, nested=nested, bare_csi=bare)
-        if s not in seen:
-            seen.add(s); seeds.append(s); yield s
-    for base in (text, *seeds):
-        v = _FILE_USERINFO.sub(r"\1", _clean(base)) if "@" in base else _clean(base)
-        if v not in seen:
-            seen.add(v); yield v
-        for _ in range(2):
-            nxt = (unquote(v) if "%" in v else v).replace("\\\\", "\\")
-            if "\\" in nxt:
-                nxt = _HEX_ESC.sub(_decode_hex, nxt)
-            nxt = _clean(_strip_ansi(nxt, nested=True) if _NEED_STRIP.search(nxt) else nxt)
-            nxt = _FILE_USERINFO.sub(r"\1", nxt) if "@" in nxt else nxt
-            if nxt == v: break
-            v = nxt
-            if v not in seen:
-                seen.add(v); yield v
-        if "\\" in v:
-            sv = v.replace("\\/", "/") if "\\/" in v else ""
+    seen, expanded = {text}, set()
+
+    def emit(s):
+        if s not in seen: seen.add(s); yield s
+        if "\\" in s:
+            sv = s.replace("\\/", "/") if "\\/" in s else ""
             sv = _FILE_USERINFO.sub(r"\1", sv) if "@" in sv else sv
-            for cand in (_BOUNDARY_ESC.sub(" ", v), *((sv, _BOUNDARY_ESC.sub(" ", sv)) if sv else ())):
-                if cand not in seen:
-                    seen.add(cand); yield cand
+            for b in (_BOUNDARY_ESC.sub(" ", s), *((sv, _BOUNDARY_ESC.sub(" ", sv)) if sv else ())):
+                if b not in seen: seen.add(b); yield b
+
+    seeds = []
+    for s in _strip_variants(text):
+        if s not in seen: seeds.append(s)
+        yield from emit(s)
+    for base in (text, *seeds):
+        v0 = _norm(base)
+        yield from emit(v0)
+        frontier = [v0]
+        for _ in range(2):
+            nxt_front = []
+            for v in frontier:
+                if v in expanded or ("%" not in v and "\\" not in v): continue
+                expanded.add(v)
+                nxt = (unquote(v) if "%" in v else v).replace("\\\\", "\\")
+                if "\\" in nxt: nxt = _HEX_ESC.sub(_decode_hex, nxt)
+                cands = tuple(_strip_variants(nxt)) if _NEED_STRIP.search(nxt) else (nxt,)
+                for raw_c in cands:
+                    c = _norm(raw_c)
+                    yield from emit(c)
+                    if c != v and c not in expanded and len(nxt_front) < 6 and ("%" in c or "\\" in c):
+                        nxt_front.append(c)
+            if not nxt_front: break
+            frontier = nxt_front
 
 
 def _match_home(text):
-    return bool(_HOME_HINT.search(text)) and any(m.group("home") is not None for m in PATH_START.finditer(text))
+    if not _HOME_HINT.search(text): return False
+    return any(m.group("home") is not None or (m.end() < len(text) and text[m.end()] == "\\" and _MIXED_HOME.search(m.group(0)))
+               for m in PATH_START.finditer(text))
 
 
 def has_home_path(text):
     """Return True iff text contains a personal home-directory path (plain, URI, or normalized encoding)."""
-    if _match_home(text):
-        return True
+    if _match_home(text): return True
     if (text.isascii() and "%" not in text and "\\" not in text and not CONTROL.search(text)
-            and not ("@" in text and "file:" in text.lower())):
-        return False
+            and not ("@" in text and "file:" in text.lower())): return False
     return any(_match_home(v) for v in _normalize_views(text))
 
 
 def _has_key(text):
-    if KEYS.search(text):
-        return True
-    if text.isascii() and "%" not in text and "\\" not in text and not CONTROL.search(text):
-        return False
+    if KEYS.search(text): return True
+    if text.isascii() and "%" not in text and "\\" not in text and not CONTROL.search(text): return False
     return any(KEYS.search(v) for v in _normalize_views(text))
 
 
 def shown(text, also="\\|`"):
     """Format author-chosen text safely on one line, redacting personal home paths and key shapes (#959)."""
     text = str(text)
-    if has_home_path(text):
-        return "[redacted home-directory path]"
+    if has_home_path(text): return "[redacted home-directory path]"
     text = KEYS.sub("[redacted]", text) if KEYS.search(text) else text
-    if _has_key(text):
-        return "[redacted]"
+    if _has_key(text): return "[redacted]"
     out = "".join(c if c.isprintable() and c not in also and c not in "<>" else
                   f"\\x{ord(c):02x}" if ord(c) < 256 else f"\\u{ord(c):04x}" if ord(c) < 65536 else f"\\U{ord(c):08x}"
                   for c in text)
@@ -218,10 +217,8 @@ def scan_text(label, text):
     """-> findings for key shapes and personal home-directory paths; matched spans are never shown."""
     found = []
     for i, line in enumerate(text.split("\n"), 1):
-        if _has_key(line):
-            found.append(f"key shape at {label}:{i}")
-        if has_home_path(line):
-            found.append(f"home-directory path at {label}:{i} (use a relative path or an environment variable)")
+        if _has_key(line): found.append(f"key shape at {label}:{i}")
+        if has_home_path(line): found.append(f"home-directory path at {label}:{i} (use a relative path or an environment variable)")
     return found
 
 
@@ -230,17 +227,14 @@ def scan_change(tree, changes, messages=(), his=lambda path: False):
     path is the founder's own, the ONLY paths left unopened and untested. -> the findings, [] when clean."""
     found = []
     for k, (status, path) in enumerate(changes, 1):
-        if his(path):
-            continue
+        if his(path): continue
         if CONTROL.search(path):
-            found.append(f"control character in a path name (changed path {k} of {len(changes)})")
-            continue
+            found.append(f"control character in a path name (changed path {k} of {len(changes)})"); continue
         safe = KEYS.sub("[redacted]", path)
         redacted = has_home_path(path) or _has_key(safe)
         label = f"changed path {k} of {len(changes)}" if redacted else safe
         found += scan_text(label if redacted else f"the name of {label!r}", path)
-        if status[:1] == "D":
-            continue
+        if status[:1] == "D": continue
         full = os.path.join(tree, path)
         try:
             st = os.lstat(full)

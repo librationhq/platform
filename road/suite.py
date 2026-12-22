@@ -343,15 +343,17 @@ def run_group(tree, modules, worker=1, echo="", receipt_dir=None):
                 continue
             try:
                 entry = json.loads(raw.decode("utf-8"))
-            except (UnicodeDecodeError, json.JSONDecodeError, ValueError, RecursionError):
+                if not (isinstance(entry, list) and len(entry) == 3
+                        and isinstance(entry[0], str)
+                        and (label := by_name.get(entry[0], entry[0])) in per
+                        and isinstance(entry[1], (int, float)) and not isinstance(entry[1], bool)
+                        and type(entry[2]) is int and entry[2] >= 0):
+                    continue
+                dur = float(entry[1])
+            except (UnicodeDecodeError, json.JSONDecodeError, ValueError, RecursionError, OverflowError):
                 continue
-            if (isinstance(entry, list) and len(entry) == 3
-                    and isinstance(entry[0], str)
-                    and (label := by_name.get(entry[0], entry[0])) in per
-                    and isinstance(entry[1], (int, float)) and not isinstance(entry[1], bool)
-                    and math.isfinite(entry[1]) and entry[1] >= 0
-                    and type(entry[2]) is int and entry[2] >= 0):
-                per[label] = [float(entry[1]), entry[2]]
+            if math.isfinite(dur) and dur >= 0:
+                per[label] = [0.0 if dur == 0 else dur, entry[2]]
         if progress is not None:
             for observed in unittest_receipt.log_lines(progress):
                 print(echo + observed, flush=True)
