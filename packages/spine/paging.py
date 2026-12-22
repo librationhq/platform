@@ -90,7 +90,8 @@ from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid5
 
 try:
-    import psycopg as _psycopg
+    from psycopg import InterfaceError as _PgInterfaceError
+    from psycopg import IsolationLevel as _PgIsolationLevel
     from psycopg.pq import TransactionStatus as _PgTransactionStatus
     _TX_IDLE = _PgTransactionStatus.IDLE
     _TX_INTRANS = _PgTransactionStatus.INTRANS
@@ -102,7 +103,8 @@ try:
         (_PgTransactionStatus.UNKNOWN, "UNKNOWN"),
     )
 except Exception:  # pragma: no cover
-    _psycopg = None
+    _PgInterfaceError = None
+    _PgIsolationLevel = None
     _PgTransactionStatus = None
     _TX_IDLE = None
     _TX_INTRANS = None
@@ -135,7 +137,7 @@ def _is_fatal_world_error(conn, exc: BaseException) -> bool:
     if (getattr(conn, "closed", False) is True
             or getattr(conn, "broken", False) is True):
         return True
-    if _psycopg is not None and isinstance(exc, _psycopg.InterfaceError):
+    if _PgInterfaceError is not None and isinstance(exc, _PgInterfaceError):
         return True
     return isinstance(exc, (OSError, MemoryError))
 
@@ -347,13 +349,17 @@ def _require_read_committed(cur, *, conn=None,
     """Enforce READ COMMITTED isolation before locked eligibility and W6-3
     guards so concurrent operator deactivations, shield-role grants, or card
     elevations cannot hide behind a stale snapshot (#2230)."""
-    if conn is not None and _psycopg is not None:
-        iso = getattr(conn, "isolation_level", None)
-        if (isinstance(iso, _psycopg.IsolationLevel)
-                and iso != _psycopg.IsolationLevel.READ_COMMITTED):
-            raise ValueError(
-                f"{action} requires READ COMMITTED isolation "
-                f"(got isolation_level={iso!r})")
+    target = conn if conn is not None else getattr(cur, "connection", None)
+    iso = getattr(target, "isolation_level", None)
+    if iso is not None and (
+        _PgIsolationLevel is None
+        or type(iso) is not _PgIsolationLevel
+        or iso is not _PgIsolationLevel.READ_COMMITTED
+    ):
+        raise ValueError(
+            f"{action} requires READ COMMITTED isolation "
+            f"(got isolation_level={iso!r})"
+        )
     cur.execute("SHOW transaction_isolation")
     row = cur.fetchone()
     level = row[0] if row is not None else None
