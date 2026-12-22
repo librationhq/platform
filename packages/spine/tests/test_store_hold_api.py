@@ -41,8 +41,17 @@ class StoreHoldAPI(unittest.TestCase):
     def _exercise(self, *, serial):
         notice, card, _ = self._drafted('race1' if serial else 'race0', routed=True)
         self.assertEqual(self._sign_in().status_code, 200)
+        digest = self.client.get(
+            f'/api/console/cards/{card}/notices').json()['notices'][0]['rendering_hash']
         before = self._snapshot(card)
-        real_approval = console_api.record_approval
+        # #636 requires `record_approval` to refuse non-READ COMMITTED
+        # transactions at entry (matching `roles.require_active_non_shield_operator`),
+        # so the `serial=True` old-RR-snapshot 40001 proof drives the sibling
+        # real notice route `POST /api/console/notices/{notice}/withdraw`
+        # (`withdraw_from_approved_notice` -> `lock_notice_parent` -> `spine.cards
+        # FOR NO KEY UPDATE`) through the same `console_api._conn()` handler.
+        target_attr = 'withdraw_from_approved_notice' if serial else 'record_approval'
+        real_act = getattr(console_api, target_attr)
         observations = []
         calls = []
 
@@ -60,9 +69,9 @@ class StoreHoldAPI(unittest.TestCase):
                                           "discharge_reason='fictional second writer',"
                                           "discharged_by='fixture-operator' WHERE card_id=%s",
                                           (card,))
-                    approved = real_approval(conn, **kwargs)
+                    result = real_act(conn, **kwargs)
                     if not serial:
-                        self.assertIsNotNone(approved)
+                        self.assertIsNotNone(result)
                         self.assertEqual(conn.execute(
                             'SELECT count(*) FROM spine.approvals WHERE card_id=%s',
                             (card,)).fetchone()[0], before[0] + 1)
@@ -70,15 +79,20 @@ class StoreHoldAPI(unittest.TestCase):
                         # commit can reject this subsequent contradictory writer.
                         conn.execute("UPDATE spine.cards SET base='closed_not_campus' "
                                      'WHERE card_id=%s', (card,))
-                    return approved
+                    return result
             except psycopg.Error as exc:
                 observations.append({'sqlstate': exc.sqlstate,
                                      'constraint': exc.diag.constraint_name})
                 raise
 
-        with patch.object(console_api, 'record_approval', enclosing_act):
-            response = self.client.post(f'/api/console/notices/{notice}/approve',
-                                        json={'reason': 'fictional private reason'})
+        with patch.object(console_api, target_attr, enclosing_act):
+            if serial:
+                response = self.client.post(f'/api/console/notices/{notice}/withdraw',
+                                            json={'reason': 'fictional private reason'})
+            else:
+                response = self.client.post(f'/api/console/notices/{notice}/approve',
+                                            json={'reason': 'fictional private reason',
+                                                  'rendering_hash': digest})
         after = self._snapshot(card)
         print('STORE_API', json.dumps({'serial': serial, 'status': response.status_code,
               'body': response.text, 'database_errors': observations,

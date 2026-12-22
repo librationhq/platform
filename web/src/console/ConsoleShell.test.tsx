@@ -638,13 +638,14 @@ describe('axe — the necessary layer, never the sufficient one', () => {
 // ============================================================================
 const OPEN_POSTURE = {
   sends_open: true, frozen_for_campus: false,
-  thrown_by: null, reason: null, at: null,
+  thrown_by: null, reason: null, at: null, campus_episode: null,
 }
 const FROZEN_POSTURE = {
   sends_open: false, frozen_for_campus: true,
   thrown_by: 'dean-rivera',
   reason: 'the west quad is flooding',
   at: new Date(Date.now() - 3 * 3600 * 1000).toISOString(),
+  campus_episode: '11111111-0000-4000-8000-000000000001',
 }
 
 /** **THE PLATFORM SWITCH IS THROWN AND THIS CAMPUS'S IS NOT** — the posture
@@ -657,6 +658,7 @@ const PLATFORM_FROZEN_POSTURE = {
   thrown_by: 'platform-ops',
   reason: 'a platform-wide send pause',
   at: new Date(Date.now() - 20 * 60 * 1000).toISOString(),
+  campus_episode: null,
 }
 
 type Call = { url: string; init?: RequestInit }
@@ -669,6 +671,12 @@ async function withFreeze({
   posture = OPEN_POSTURE as Record<string, unknown>,
   session = OPERATOR as Record<string, unknown> | null,
   answer = [FROZEN_POSTURE, 200] as [unknown, number],
+  onFreeze,
+}: {
+  posture?: Record<string, unknown>
+  session?: Record<string, unknown> | null
+  answer?: [unknown, number]
+  onFreeze?: (init?: RequestInit) => [unknown, number]
 } = {}) {
   const calls: Call[] = []
   vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
@@ -704,7 +712,8 @@ async function withFreeze({
       return Promise.resolve(jsonResponse(CALM_SERIOUS_EVENT))
     }
     if (url.includes('/send-posture/freeze')) {
-      return Promise.resolve(jsonResponse(answer[0], answer[1]))
+      const reply = onFreeze ? onFreeze(init) : answer
+      return Promise.resolve(jsonResponse(reply[0], reply[1]))
     }
     return Promise.resolve(jsonResponse(posture))
   })
@@ -788,7 +797,10 @@ describe('§5.8 — the freeze switch, built from the drawing', () => {
     expect(post.url).not.toContain('/lift')
     expect(post.init!.method).toBe('POST')
     const body = JSON.parse(String(post.init!.body))
-    expect(body).toEqual({ reason: 'a burst main in Cadwell Commons' })
+    expect(body).toEqual({
+      reason: 'a burst main in Cadwell Commons',
+      seen_episode: null,
+    })
     // THE LOAD-BEARING NEGATIVE: no actor rides the body. The name is the
     // session's, and the server FORBIDS a body that carries one — on the
     // gravest control in the product, a name the page could send is a name
@@ -877,7 +889,10 @@ describe('§5.8 — the direction is the SWITCH\'s, never a toggle', () => {
     }, { timeout: FREEZE_HOLD_MS * 3 })
     expect(post.url).toContain('/send-posture/freeze/lift')
     expect(JSON.parse(String(post.init!.body)))
-      .toEqual({ reason: 'the main is capped' })
+      .toEqual({
+        reason: 'the main is capped',
+        freeze_episode: FROZEN_POSTURE.campus_episode,
+      })
   }, 20000)
 
   it('offers the THROW under a PLATFORM freeze this seat does not own',
@@ -977,12 +992,348 @@ describe('§5.8 — the direction is the SWITCH\'s, never a toggle', () => {
     expect(sendsValue()!.textContent).toBe('open')
     expect(throws(calls)).toHaveLength(1)
   }, 20000)
+
+  it('on a 409 stale lift, refreshes the rail to show the newer freeze and its reason',
+     async () => {
+    const newer = {
+      ...FROZEN_POSTURE,
+      thrown_by: 'ops-lead',
+      reason: 'smoke in the west stairwell',
+      campus_episode: '11111111-0000-4000-8000-000000000002',
+    }
+    const detail = "another freeze now stands — 'ops-lead' stopped this campus "
+      + "for the recorded reason 'smoke in the west stairwell'"
+    const { container } = await withFreeze({
+      posture: FROZEN_POSTURE,
+      answer: [{ detail, posture: newer }, 409],
+    })
+    const btn = uncover(container)
+    fireEvent.change(container.querySelector('.reasonin')!,
+                     { target: { value: 'the flood cleared' } })
+    fireEvent.pointerDown(btn)
+    await waitFor(() =>
+      expect(container.querySelector('.freezebox .refused')?.textContent)
+        .toContain('smoke in the west stairwell'),
+                  { timeout: FREEZE_HOLD_MS * 3 })
+    expect(sendsValue()!.textContent).toBe('frozen')
+    expect(container.textContent).toContain('ops-lead')
+    expect(container.textContent).toContain('smoke in the west stairwell')
+    expect(container.querySelector('.signhold')).toBeNull()
+  }, 20000)
+
+  it('D3: hides the confirm/replace prompt from any seat other than the thrower', async () => {
+    const staleByColleague = {
+      ...FROZEN_POSTURE,
+      thrown_by: 'ops-lead',
+      situation_changed: true,
+      reason_confirmation_pending: true,
+      situation_notice: 'The situation changed since your reason was typed; '
+        + 'sending is stopped. Confirm your reason or replace it.',
+    }
+    const { container } = await withFreeze({
+      posture: staleByColleague,
+      session: OPERATOR, // dean-rivera !== ops-lead
+    })
+    expect(sendsValue()!.textContent).toBe('frozen')
+    expect(container.querySelector('.freezereview')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Confirm reason' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Replace reason' })).toBeNull()
+  })
+
+  it('when a stop lands with situation_changed, asks to confirm or replace without unfreezing',
+     async () => {
+    const staleFrozen = {
+      ...FROZEN_POSTURE,
+      situation_changed: true,
+      reason_confirmation_pending: true,
+      situation_notice: 'The situation changed since your reason was typed; '
+        + 'sending is stopped. Confirm your reason or replace it.',
+    }
+    const confirmed = {
+      ...staleFrozen,
+      reason_confirmation_pending: false,
+      situation_notice: null,
+    }
+    const { container, calls } = await withFreeze({
+      posture: staleFrozen,
+      answer: [confirmed, 200],
+    })
+    expect(container.querySelector('.freezereview')!.textContent)
+      .toContain('situation changed')
+    const confirmBtn = screen.getByRole('button', { name: 'Confirm reason' })
+    fireEvent.click(confirmBtn)
+    await waitFor(() =>
+      expect(container.querySelector('.freezereview')).toBeNull())
+    const reviewCall = calls.find((c) => c.url.includes('/send-posture/freeze/reason'))
+    expect(reviewCall).toBeTruthy()
+    expect(JSON.parse(String(reviewCall!.init!.body))).toEqual({
+      freeze_episode: staleFrozen.campus_episode,
+      decision: 'confirmed',
+    })
+    expect(sendsValue()!.textContent).toBe('frozen')
+  }, 20000)
+
+  it('R3 P1-1: under active platform freeze, shows confirm/replace to campus thrower (dean-rivera) and hides it from platform thrower (ops-lead)',
+     async () => {
+    const OPS_LEAD = {
+      operator_id: '00000000-0000-4000-8000-0000000000bb',
+      handle: 'ops-lead',
+      display_name: 'Ops Lead',
+      tenant_id: OPERATOR.tenant_id,
+      seat: 'Meridian Ridge University (synthetic) · Ops Lead',
+    }
+    const staleUnderPlatformFreeze = {
+      sends_open: false,
+      frozen_globally: true,
+      frozen_for_campus: true,
+      scope: 'global',
+      thrown_by: 'ops-lead',
+      campus_thrown_by: 'dean-rivera',
+      reason: 'a platform-wide send pause',
+      campus_reason: 'campus fire alarm in West Hall',
+      at: new Date(Date.now() - 20 * 60 * 1000).toISOString(),
+      last_beat_at: null,
+      campus_episode: '11111111-0000-4000-8000-000000000099',
+      situation_changed: true,
+      reason_confirmation_pending: true,
+      situation_notice: 'The situation changed since your reason was typed; '
+        + 'sending is stopped. Confirm your reason or replace it.',
+    }
+    const clearedReview = {
+      ...staleUnderPlatformFreeze,
+      reason_confirmation_pending: false,
+      situation_notice: null,
+    }
+
+    // 1. Platform thrower (ops-lead) must NOT see .freezereview
+    const opsView = await withFreeze({
+      posture: staleUnderPlatformFreeze,
+      session: OPS_LEAD,
+    })
+    expect(sendsValue()!.textContent).toBe('frozen')
+    expect(opsView.container.querySelector('.freezereview')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Confirm reason' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Replace reason' })).toBeNull()
+    cleanup()
+    vi.restoreAllMocks()
+
+    // 2. Campus thrower (dean-rivera) sees BOTH the effective platform reason
+    // on the rail AND her own campus reason inside .freezereview on a fresh
+    // visit with no earlier draft, then can Confirm cleanly.
+    const confirmView = await withFreeze({
+      posture: staleUnderPlatformFreeze,
+      session: OPERATOR,
+      answer: [clearedReview, 200],
+    })
+    expect(confirmView.container.textContent).toContain('a platform-wide send pause')
+    const reviewBox = confirmView.container.querySelector('.freezereview')
+    expect(reviewBox).toBeTruthy()
+    expect(reviewBox!.querySelector('.freezecampusreason')?.textContent)
+      .toContain('Campus reason')
+    expect(reviewBox!.querySelector('.freezecampusreason')?.textContent)
+      .toContain('campus fire alarm in West Hall')
+    const confirmBtn = screen.getByRole('button', { name: 'Confirm reason' }) as HTMLButtonElement
+    expect(confirmBtn.disabled).toBe(false)
+    expect(confirmBtn.getAttribute('aria-describedby')).toBe('freeze-review-campus-reason')
+    expect(screen.getByRole('button', { name: 'Replace reason' })).toBeTruthy()
+    fireEvent.click(confirmBtn)
+    await waitFor(() =>
+      expect(confirmView.container.querySelector('.freezereview')).toBeNull())
+    const confirmCall = confirmView.calls.find(
+      (c) => c.url.includes('/send-posture/freeze/reason'))
+    expect(confirmCall).toBeTruthy()
+    expect(JSON.parse(String(confirmCall!.init!.body))).toEqual({
+      freeze_episode: staleUnderPlatformFreeze.campus_episode,
+      decision: 'confirmed',
+    })
+    cleanup()
+    vi.restoreAllMocks()
+
+    // 3. Campus thrower (dean-rivera) can Replace cleanly under active platform freeze
+    const replaceView = await withFreeze({
+      posture: staleUnderPlatformFreeze,
+      session: OPERATOR,
+      answer: [clearedReview, 200],
+    })
+    expect(replaceView.container.querySelector('.freezereview')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Replace reason' }))
+    const input = replaceView.container.querySelector('#freeze-replace-reason')!
+    fireEvent.change(input, {
+      target: { value: 'confirmed local outage during platform freeze' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Replace reason' }))
+    await waitFor(() =>
+      expect(replaceView.container.querySelector('.freezereview')).toBeNull())
+    const replaceCall = replaceView.calls.find(
+      (c) => c.url.includes('/send-posture/freeze/reason'))
+    expect(replaceCall).toBeTruthy()
+    expect(JSON.parse(String(replaceCall!.init!.body))).toEqual({
+      freeze_episode: staleUnderPlatformFreeze.campus_episode,
+      decision: 'replaced',
+      reason: 'confirmed local outage during platform freeze',
+    })
+    cleanup()
+    vi.restoreAllMocks()
+
+    // 4. Fail-closed under overlapping platform freeze when campus_reason is
+    // absent: Confirm reason is disabled (never blindly confirm an unreadable
+    // campus reason) while Replace reason stays available.
+    const missingCampusReason = {
+      ...staleUnderPlatformFreeze,
+      campus_reason: null,
+    }
+    const missingView = await withFreeze({
+      posture: missingCampusReason,
+      session: OPERATOR,
+    })
+    expect(missingView.container.querySelector('.freezereview')).toBeTruthy()
+    expect(missingView.container.querySelector('.freezecampusreason')).toBeNull()
+    expect((screen.getByRole('button', { name: 'Confirm reason' }) as HTMLButtonElement).disabled)
+      .toBe(true)
+    expect((screen.getByRole('button', { name: 'Replace reason' }) as HTMLButtonElement).disabled)
+      .toBe(false)
+  }, 20000)
+
+  it('R3 P1-1: unattributed campus freeze (campus_thrown_by: null) under active platform freeze never shows .freezereview to ops-lead',
+     async () => {
+    const OPS_LEAD = {
+      operator_id: '00000000-0000-4000-8000-0000000000bb',
+      handle: 'ops-lead',
+      display_name: 'Ops Lead',
+      tenant_id: OPERATOR.tenant_id,
+      seat: 'Meridian Ridge University (synthetic) · Ops Lead',
+    }
+    const unattributedUnderPlatform = {
+      sends_open: false,
+      frozen_globally: true,
+      frozen_for_campus: true,
+      scope: 'global',
+      thrown_by: 'ops-lead',
+      campus_thrown_by: null,
+      reason: 'a platform-wide send pause',
+      at: new Date(Date.now() - 20 * 60 * 1000).toISOString(),
+      last_beat_at: null,
+      campus_episode: null,
+      situation_changed: true,
+      reason_confirmation_pending: true,
+      situation_notice: 'The situation changed since your reason was typed; '
+        + 'sending is stopped. Confirm your reason or replace it.',
+    }
+    const { container } = await withFreeze({
+      posture: unattributedUnderPlatform,
+      session: OPS_LEAD,
+    })
+    expect(sendsValue()!.textContent).toBe('frozen')
+    expect(container.querySelector('.freezereview')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Confirm reason' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Replace reason' })).toBeNull()
+  })
+
+  it('R4 stale-target guard: 409 switching review from episode A to episode B '
+     + 'disarms Confirm reason and blocks a rapid second click from confirming B',
+     async () => {
+    const EP_A = '11111111-0000-4000-8000-0000000000aa'
+    const EP_B = '22222222-0000-4000-8000-0000000000bb'
+    const NOTICE = 'The situation changed since your reason was typed; '
+      + 'sending is stopped. Confirm your reason or replace it.'
+    const postureA = {
+      sends_open: false,
+      frozen_globally: false,
+      frozen_for_campus: true,
+      scope: 'tenant' as const,
+      thrown_by: 'dean-rivera',
+      campus_thrown_by: 'dean-rivera',
+      reason: 'campus stop episode A',
+      campus_reason: 'campus stop episode A',
+      at: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+      last_beat_at: null,
+      campus_episode: EP_A,
+      situation_changed: true,
+      reason_confirmation_pending: true,
+      situation_notice: NOTICE,
+    }
+    const postureB = {
+      ...postureA,
+      reason: 'campus stop episode B',
+      campus_reason: 'campus stop episode B',
+      campus_episode: EP_B,
+    }
+    const confirmedB = {
+      ...postureB,
+      reason_confirmation_pending: false,
+      situation_notice: null,
+    }
+
+    let reviewPosts = 0
+    const view = await withFreeze({
+      posture: postureA,
+      session: OPERATOR,
+      onFreeze: () => {
+        reviewPosts += 1
+        if (reviewPosts === 1) {
+          return [{
+            detail: 'Another freeze now stands; review the standing freeze.',
+            posture: postureB,
+          }, 409]
+        }
+        return [confirmedB, 200]
+      },
+    })
+    const reasonCalls = () => view.calls
+      .filter((c) => c.url.endsWith('/api/console/send-posture/freeze/reason'))
+      .map((c) => JSON.parse(String(c.init?.body || '{}')))
+
+    const btnA = screen.getByRole('button', { name: 'Confirm reason' }) as HTMLButtonElement
+    expect(btnA.getAttribute('aria-describedby')).toBe('freeze-effective-reason')
+    expect(btnA.disabled).toBe(false)
+
+    // Click 1: tries to confirm episode A -> server returns 409 with episode B.
+    fireEvent.click(btnA)
+    await waitFor(() =>
+      expect(view.container.textContent).toContain('campus stop episode B'))
+
+    // Immediately after 409 switches A -> B, Confirm reason MUST be disabled
+    // and focus moved to the review notice so a rapid second click/tap sends
+    // nothing for episode B.
+    const btnB = screen.getByRole('button', { name: 'Confirm reason' }) as HTMLButtonElement
+    expect(btnB.disabled).toBe(true)
+    expect(document.activeElement).toBe(
+      view.container.querySelector('.freezereview p.refused[role="status"]'))
+    fireEvent.click(btnB)
+    await new Promise((r) => setTimeout(r, Math.floor(FREEZE_HOLD_MS / 10)))
+    fireEvent.click(btnB)
+    expect(reasonCalls()).toEqual([{ freeze_episode: EP_A, decision: 'confirmed' }])
+
+    // After the deliberate pause (FREEZE_HOLD_MS), Confirm re-arms for episode B.
+    await waitFor(() => expect(btnB.disabled).toBe(false), { timeout: FREEZE_HOLD_MS + 1500 })
+    fireEvent.click(btnB)
+    await waitFor(() =>
+      expect(view.container.querySelector('.freezereview')).toBeNull())
+    expect(reasonCalls()).toEqual([
+      { freeze_episode: EP_A, decision: 'confirmed' },
+      { freeze_episode: EP_B, decision: 'confirmed' },
+    ])
+  }, 20000)
 })
 
 describe('axe — the freeze switch', () => {
   it('finds no violation on the throw face', async () => {
     const { container } = await withFreeze()
     uncover(container)
+    const result = await axe.run(container, { resultTypes: ['violations'] })
+    expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+  })
+
+  it('finds no violation on the situation-changed confirm-or-replace review', async () => {
+    const { container } = await withFreeze({
+      posture: {
+        ...FROZEN_POSTURE,
+        situation_changed: true,
+        reason_confirmation_pending: true,
+        situation_notice: 'The situation changed since your reason was typed; '
+          + 'sending is stopped. Confirm your reason or replace it.',
+      },
+    })
     const result = await axe.run(container, { resultTypes: ['violations'] })
     expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
   })

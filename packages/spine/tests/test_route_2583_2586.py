@@ -86,6 +86,8 @@ class _FakeApplyCursor:
             self._result = (True,)
         elif norm.startswith("SELECT EXISTS (SELECT 1 FROM spine.intake_overflow"):
             self._result = (False,)
+        elif norm.startswith("SELECT 1 FROM spine.assignment_states"):
+            self._result = None
         else:
             self.writes.append((norm, params))
             self.rowcount = 1

@@ -63,22 +63,19 @@ class TheCureAttackedRoundThree(unittest.TestCase):
         self.assertRed("4c", "the seat answered handling_stands and her page "
                        "tells her the way her report was handled was wrong")
 
-    @unittest.expectedFailure
     def test_R4_a_filed_delivery_answered_not_yet_processed(self):
-        """EXPECTED_FAILURE: #812, outside #486's mark, step R4 compares each delivery's reply with what was filed.
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_completion_walk.py
-        EXPECTED_FAILURE_PATH: packages/spine/tests/walk_case.py
+        """#812 (cured with #486): step R4 compares each delivery's reply with
+        what was filed; no longer marked as an expected failure now that step
+        R4 walks and checks the delivery's reply against what was filed.
         """
         self.assertIn("R4", _APPLIED3, "the break did not reach the webhook")
         self.assertRed("R4", "the second delivery was filed and its reply "
                        "says it is queued, not yet processed: an answer "
                        "untrue of the state it leaves, not #486's gap")
 
-    @unittest.expectedFailure
     def test_0s_a_route_named_only_in_a_display_prop(self):
-        """EXPECTED_FAILURE: #812, step 0s counts a url prop as a call only where the component that receives it fetches it.
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_completion_walk.py
-        EXPECTED_FAILURE_PATH: packages/spine/tests/walk_case.py
+        """#812: step 0s counts a url prop as a call only where the component
+        that receives it fetches it; no longer marked as an expected failure.
         """
         self.assertIn("0s", _APPLIED3, "the break did not reach the screens")
         self.assertRed("0s", "the confirm form posts to the contact route; "

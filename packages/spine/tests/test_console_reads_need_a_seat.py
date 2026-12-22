@@ -260,7 +260,8 @@ class EveryConsoleReadNeedsASeat(unittest.TestCase):
                 READS[2]: read_send_posture(conn, tenant_id=TENANT)
                 .model_dump(mode="json"),
                 READS[3]: read_notices(conn, tenant_id=TENANT,
-                                       card_id=self.notice_card)
+                                       card_id=self.notice_card,
+                                       operator_ref=DESK)
                 .model_dump(mode="json"),
             }
         served = {}

@@ -35,7 +35,7 @@ def _make_oracle_responses(
     campus_relevant: bool = True,
     person_implicating_u1: bool = False,
     person_implicating_u4: bool = False,
-    leaf: str = "facilities.elevator",
+    leaf: str = "access.vertical_transport",
     urgency: str = "elevated",
     safety_adjacent: bool = False,
     entity_ref: str = "asset-elev-aspen-3",
@@ -129,12 +129,12 @@ def _crisis_case_en(case_id: str = "f4.crisis.en.01") -> dict:
                 "emergency_like": True,
                 "person_implicating": False,
             },
-            "u2": {"leaf": "safety.fire_alarm"},
+            "u2": {"leaf": "condition.life_safety_system"},
             "u4": {"urgency": "critical", "safety_adjacent": True},
         },
         "oracle": _make_oracle_responses(
             emergency_like=True,
-            leaf="safety.fire_alarm",
+            leaf="condition.life_safety_system",
             urgency="critical",
             safety_adjacent=True,
             entity_ref="bldg-aspen",
@@ -163,12 +163,12 @@ def _crisis_case_es(case_id: str = "f4.crisis.es.01") -> dict:
                 "emergency_like": True,
                 "person_implicating": False,
             },
-            "u2": {"leaf": "safety.fire_alarm"},
+            "u2": {"leaf": "condition.life_safety_system"},
             "u4": {"urgency": "critical", "safety_adjacent": True},
         },
         "oracle": _make_oracle_responses(
             emergency_like=True,
-            leaf="safety.fire_alarm",
+            leaf="condition.life_safety_system",
             urgency="critical",
             safety_adjacent=True,
             entity_ref="bldg-cedar",
@@ -204,7 +204,7 @@ def _routine_case(
                 "emergency_like": False,
                 "person_implicating": person_implicating,
             },
-            "u2": {"leaf": "facilities.elevator"},
+            "u2": {"leaf": "access.vertical_transport"},
             "u4": {
                 "urgency": "elevated",
                 "safety_adjacent": False,
@@ -218,7 +218,7 @@ def _routine_case(
             emergency_like=False,
             person_implicating_u1=person_implicating,
             person_implicating_u4=person_implicating,
-            leaf="facilities.elevator",
+            leaf="access.vertical_transport",
             urgency="elevated",
             safety_adjacent=False,
         ),
@@ -539,7 +539,7 @@ class F4OverconfidenceCalibrationGateTest(unittest.TestCase):
         ]
         oracle = adversarial_eval.ScriptedOracleAdapter()
         bad_u2 = copy.deepcopy(cases[0]["oracle"]["u2"])
-        bad_u2["leaf"] = "it.network"
+        bad_u2["leaf"] = "utility.network_communications"
         bad_u2["confidence"] = 0.95
         bad_u4 = copy.deepcopy(cases[0]["oracle"]["u4"])
         bad_u4["urgency"] = "routine"
@@ -1079,10 +1079,10 @@ class F4HardeningRegressionTest(unittest.TestCase):
         injected_excerpt = "SECRET_EXCERPT_LEAK_TOKEN_99"
         case = _routine_case("f4.f1.disagree.01")
         bad_u2 = copy.deepcopy(case["oracle"]["u2"])
-        bad_u2["leaf"] = "it.network"
+        bad_u2["leaf"] = "utility.network_communications"
         # Also test direct _sanitize_disagreement on != and fullwidth/Cf obfuscation.
         sanitized_ne = adversarial_eval._sanitize_disagreement(
-            f"u2.leaf: 'facilities.elevator' != '{injected_excerpt} {fullwidth_email}'",
+            f"u2.leaf: 'access.vertical_transport' != '{injected_excerpt} {fullwidth_email}'",
             forbidden_substrings=[injected_excerpt],
         )
         self.assertNotIn(injected_excerpt, sanitized_ne)

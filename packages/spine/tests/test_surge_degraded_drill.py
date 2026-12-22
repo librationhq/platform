@@ -84,6 +84,7 @@ from packages.spine.paging import acknowledge_page, sweep_pages  # noqa: E402
 from packages.spine.route.apply import route_card  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests._approver_seed import seed_approver_cur  # noqa: E402
 from packages.spine.triage.order import triage_order  # noqa: E402
 from packages.spine.understand import contracts as C  # noqa: E402
 from packages.spine.understand.health_store import DbProviderHealth  # noqa: E402
@@ -740,6 +741,7 @@ class ChannelDownDegradedDrill(unittest.TestCase):
                  cls.OPERATOR,
                  CHANNEL_DOWN_TENANT, cls.ONCALL_BACKUP, cls.EP_BACKUP,
                  cls.OPERATOR))
+            seed_approver_cur(cur, CHANNEL_DOWN_TENANT, cls.OPERATOR)
         cls.app_conn = _open_app_conn(CHANNEL_DOWN_TENANT)
         cls.addClassCleanup(cls.app_conn.close)
 

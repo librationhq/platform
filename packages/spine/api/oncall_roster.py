@@ -44,8 +44,8 @@ THE MANUAL PATH (PG-2): a second router, `/api/console/pages`. `GET
 /manual-required` lists this campus's unanswered pages whose manual
 path is due (including an expired backup before a worker beat) and has
 no record yet, with an operator prompt, and
-per page only its id, subject kind, two times and the stale seal's
-cascade. `POST /{page_id}/manual-fallback` records the outcome of the
+per page only its id, subject kind, two times, the stale seal's
+cascade, and its nullable `item_count` (0166, issue #1522 / R12 A). `POST /{page_id}/manual-fallback` records the outcome of the
 campus's own manual path once, as the witnessed seat
 (`page_delivery.record_manual_fallback`); `reached_ref`, given exactly
 when the outcome is `reached`, passes the roster's own seat-ref screen.
@@ -61,7 +61,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
 from packages.spine import access
-from packages.spine.api import session
+from packages.spine.api import console_api, session
 from packages.spine.api.console_api import _FLAT_MISS_PAGE
 from packages.spine.api.session import (
     WitnessedOperator, _conn, require_operator, storable_text)
@@ -74,6 +74,10 @@ from packages.spine.reasons import (
     has_visible_character,
     is_visible_single_line,
     require_canonical_uuid,
+)
+from packages.spine.record_requests import (
+    UNANSWERED_KIND as RECORD_KIND,
+    live_counted_page_counts,
 )
 from packages.spine.tenancy import assert_session_tenant
 
@@ -255,12 +259,27 @@ def _require_campus_operator(
     return op_tenant, clean_operator
 
 
-@router.put("/roster")
+def _require_non_shield_roster_operator(
+    operator: WitnessedOperator = Depends(require_operator),
+) -> WitnessedOperator:
+    """Ruling 140 pre-validation shield-seat exclusion for operational
+    on-call roster and manual-fallback page routes: validates campus seat
+    integrity first (zero DB calls on forged/cross-campus seats), then
+    refuses `shield_officer` and `shield_backup` on the auth-layer connection
+    so `_conn()` stays unopened on 422-refused payloads."""
+    tenant_id, clean_operator = _require_campus_operator(operator)
+    with console_api._shield_conn() as conn:
+        console_api._forbid_shield_seat(conn, tenant_id, clean_operator)
+    return clean_operator
+
+
+@router.put("/roster", dependencies=[Depends(_require_non_shield_roster_operator)])
 def put_roster(body: RosterIn,
                operator: WitnessedOperator = Depends(require_operator)):
     tenant_id, clean_operator = _require_campus_operator(operator)
     with _conn() as conn, conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        console_api._forbid_shield_seat_on_cursor(cur, tenant_id, clean_operator)
         cur.execute("SELECT synthetic FROM spine.tenants "
                     "WHERE tenant_id = %s", (tenant_id,))
         row = cur.fetchone()
@@ -301,11 +320,12 @@ def put_roster(body: RosterIn,
         return _current(cur, tenant_id)
 
 
-@router.get("/roster")
+@router.get("/roster", dependencies=[Depends(_require_non_shield_roster_operator)])
 def get_roster(operator: WitnessedOperator = Depends(require_operator)):
-    tenant_id, _ = _require_campus_operator(operator)
+    tenant_id, clean_operator = _require_campus_operator(operator)
     with _conn() as conn, conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        console_api._forbid_shield_seat_on_cursor(cur, tenant_id, clean_operator)
         return _current(cur, tenant_id)
 
 
@@ -343,40 +363,59 @@ class ManualFallbackIn(BaseModel):
         return self
 
 
-@pages_router.get("/manual-required")
+@pages_router.get("/manual-required", dependencies=[Depends(_require_non_shield_roster_operator)])
 def manual_required(operator: WitnessedOperator = Depends(require_operator)):
-    tenant_id, _ = _require_campus_operator(operator)
-    with _conn() as conn, conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        # DRAFT fixed clock: a missed worker beat cannot hide an already
-        # owed human path; the stored backup deadline is its due time.
-        cur.execute(
-            "SELECT d.page_id::text, p.subject_kind, d.escalated_at, "
-            "       COALESCE(d.manual_required_at, d.backup_deadline), "
-            "       d.sealed_cascade "
-            "FROM spine.page_deliveries d "
-            "JOIN spine.pages p ON p.tenant_id = d.tenant_id "
-            "  AND p.page_id = d.page_id "
-            "WHERE d.tenant_id = %s AND p.tenant_id = %s "
-            "  AND (d.phase = 'manual_required' OR "
-            "       (d.phase = 'backup' "
-            "        AND d.backup_deadline <= clock_timestamp())) "
-            "  AND p.acked_at IS NULL "
-            "  AND NOT EXISTS (SELECT 1 FROM spine.page_manual_fallbacks f "
-            "    WHERE f.tenant_id = %s AND f.page_id = d.page_id) "
-            "ORDER BY COALESCE(d.manual_required_at, d.backup_deadline), "
-            "d.page_id",
-            (tenant_id, tenant_id, tenant_id))
-        pages = [{"page_id": page_id, "subject_kind": kind,
-                  "escalated_at": escalated.isoformat(),
-                  "manual_required_at": manual.isoformat(),
-                  "cascade": cascade}
-                 for page_id, kind, escalated, manual, cascade
-                 in cur.fetchall()]
+    tenant_id, clean_operator = _require_campus_operator(operator)
+    with _conn() as conn:
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            console_api._forbid_shield_seat_on_cursor(cur, tenant_id, clean_operator)
+            # DRAFT fixed clock: a missed worker beat cannot hide an already
+            # owed human path; the stored backup deadline is its due time.
+            cur.execute(
+                "SELECT d.page_id::text, p.subject_kind, d.escalated_at, "
+                "       COALESCE(d.manual_required_at, d.backup_deadline), "
+                "       d.sealed_cascade, p.item_count "
+                "FROM spine.page_deliveries d "
+                "JOIN spine.pages p ON p.tenant_id = d.tenant_id "
+                "  AND p.page_id = d.page_id "
+                "WHERE d.tenant_id = %s AND p.tenant_id = %s "
+                "  AND (d.phase = 'manual_required' OR "
+                "       (d.phase = 'backup' "
+                "        AND d.backup_deadline <= clock_timestamp())) "
+                "  AND p.acked_at IS NULL "
+                "  AND NOT EXISTS (SELECT 1 FROM spine.page_manual_fallbacks f "
+                "    WHERE f.tenant_id = %s AND f.page_id = d.page_id) "
+                "ORDER BY COALESCE(d.manual_required_at, d.backup_deadline), "
+                "d.page_id",
+                (tenant_id, tenant_id, tenant_id))
+            rows = cur.fetchall()
+        counted_fallbacks = {
+            str(page_id): item_count
+            for page_id, kind, _esc, _man, _cas, item_count in rows
+            if kind == RECORD_KIND and item_count is not None
+        }
+        live_counts = (
+            live_counted_page_counts(
+                conn, tenant_id=tenant_id, page_fallbacks=counted_fallbacks)
+            if counted_fallbacks else {}
+        )
+        pages = []
+        for page_id, kind, escalated, manual, cascade, item_count in rows:
+            effective_count = live_counts.get(str(page_id).lower(), item_count)
+            if kind == RECORD_KIND and effective_count == 0:
+                continue
+            pages.append({
+                "page_id": page_id, "subject_kind": kind,
+                "escalated_at": escalated.isoformat(),
+                "manual_required_at": manual.isoformat(),
+                "cascade": cascade,
+                "item_count": effective_count,
+            })
     return {"pages": pages, "prompt": MANUAL_PATH_PROMPT}
 
 
-@pages_router.post("/{page_id}/manual-fallback")
+@pages_router.post("/{page_id}/manual-fallback", dependencies=[Depends(_require_non_shield_roster_operator)])
 def record_manual_fallback(
         page_id: uuid.UUID, body: ManualFallbackIn,
         operator: WitnessedOperator = Depends(require_operator)):
@@ -384,6 +423,7 @@ def record_manual_fallback(
     with _conn() as conn:
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            console_api._forbid_shield_seat_on_cursor(cur, tenant_id, clean_operator)
             cur.execute("SELECT 1 FROM spine.pages WHERE tenant_id = %s "
                         "AND page_id = %s", (tenant_id, str(page_id)))
             if cur.fetchone() is None:

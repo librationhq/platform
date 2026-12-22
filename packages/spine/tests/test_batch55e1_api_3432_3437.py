@@ -246,6 +246,22 @@ class _FakeTlsContext:
         return sock
 
 
+def _build_pinned_https_opener(
+    handler: urllib.request.HTTPSHandler,
+) -> urllib.request.OpenerDirector:
+    """Bare OpenerDirector mirroring `oidc._build_opener()` with no `ProxyHandler`."""
+    opener = urllib.request.OpenerDirector()
+    for h in (
+        urllib.request.UnknownHandler(),
+        handler,
+        urllib.request.HTTPDefaultErrorHandler(),
+        oidc._NoRedirect(),
+        urllib.request.HTTPErrorProcessor(),
+    ):
+        opener.add_handler(h)
+    return opener
+
+
 # ── #3432: session.py token forgery, non-str crash, strict JSON ─────────────
 class SessionToken3432Tests(unittest.TestCase):
     def test_split_token_str_subclass_cannot_forge_session_flow_or_logout(self):
@@ -1173,7 +1189,7 @@ class Oidc3437Tests(unittest.TestCase):
             with self.subTest(case=label):
                 fake_ctx = _FakeTlsContext()
                 handler = oidc._PinnedHTTPSHandler(context=fake_ctx)
-                opener = urllib.request.build_opener(handler)
+                opener = _build_pinned_https_opener(handler)
                 req = urllib.request.Request(
                     "https://idp.example.edu/jwks",
                     headers=init_hdrs,
@@ -1232,7 +1248,7 @@ class Oidc3437Tests(unittest.TestCase):
             with self.subTest(case=label):
                 fake_ctx = _FakeTlsContext()
                 handler = oidc._PinnedHTTPSHandler(context=fake_ctx)
-                opener = urllib.request.build_opener(handler)
+                opener = _build_pinned_https_opener(handler)
                 req = urllib.request.Request("https://idp.example.edu/jwks")
                 req.headers[bad_key] = bad_val  # type: ignore[index]
                 with (
@@ -1275,6 +1291,91 @@ class Oidc3437Tests(unittest.TestCase):
         # Control: public unicast IPs remain allowed.
         self.assertTrue(oidc._is_public_unicast_ip(ipaddress.ip_address(PUBLIC_IPV4)))
         self.assertTrue(oidc._is_public_unicast_ip(ipaddress.ip_address(PUBLIC_IPV6)))
+
+    def test_pinned_https_opener_ignores_ambient_proxy_and_refuses_explicit_proxy(self):
+        ok_body = b'{"keys":[]}'
+        ok_http = (
+            b"HTTP/1.1 200 OK\r\n"
+            b"Content-Type: application/json\r\n"
+            + f"Content-Length: {len(ok_body)}\r\n".encode("ascii")
+            + b"Connection: close\r\n\r\n"
+            + ok_body
+        )
+        proxy_url = "http://127.0.0.1:9999"
+        fake_ctx = _FakeTlsContext()
+        handler = oidc._PinnedHTTPSHandler(context=fake_ctx)
+        created: list[_FakeSocket] = []
+
+        def fake_socket(family, socktype, proto=0):
+            s = _FakeSocket(family, socktype, proto, response_bytes=ok_http)
+            created.append(s)
+            return s
+
+        with (
+            _env_overrides(
+                HTTPS_PROXY=proxy_url,
+                HTTP_PROXY=proxy_url,
+                ALL_PROXY=proxy_url,
+                https_proxy=proxy_url,
+                http_proxy=proxy_url,
+                all_proxy=proxy_url,
+            ),
+            mock.patch.object(
+                urllib.request,
+                "getproxies",
+                return_value={"http": proxy_url, "https": proxy_url},
+            ) as getproxies_mock,
+        ):
+            opener = _build_pinned_https_opener(handler)
+            self.assertFalse(
+                any(isinstance(h, urllib.request.ProxyHandler) for h in opener.handlers)
+            )
+            getproxies_mock.assert_not_called()
+
+            req = urllib.request.Request(
+                "https://idp.example.edu/jwks",
+                headers={"Host": "evil.attacker.example"},
+            )
+            with (
+                mock.patch.object(
+                    socket, "getaddrinfo", return_value=[_addrinfo_v4(PUBLIC_IPV4, 443)]
+                ) as gai_mock,
+                mock.patch.object(socket, "socket", side_effect=fake_socket),
+            ):
+                with opener.open(req, timeout=2.0) as resp:
+                    self.assertEqual(json.loads(resp.read()), {"keys": []})
+
+            self.assertEqual(gai_mock.call_count, 1)
+            self.assertEqual(len(created), 1)
+            self.assertEqual(created[0].connected_address, (PUBLIC_IPV4, 443))
+            self.assertEqual(fake_ctx.wrapped[0][1], "idp.example.edu")
+            wire = bytes(created[0].sent)
+            self.assertNotIn(b"evil.attacker.example", wire)
+            self.assertIn(b"Host: idp.example.edu\r\n", wire)
+            getproxies_mock.assert_not_called()
+
+            # Production proxy refusal in `_PinnedHTTPSHandler` / `_PinnedHTTPSConnection`
+            # stays intact: an explicitly proxied Request still fails closed with zero I/O.
+            for proxy_type in ("https", "http"):
+                with self.subTest(proxy_type=proxy_type):
+                    proxied_req = urllib.request.Request("https://idp.example.edu/jwks")
+                    proxied_req.set_proxy("127.0.0.1:9999", proxy_type)
+                    with (
+                        mock.patch.object(
+                            socket,
+                            "getaddrinfo",
+                            side_effect=AssertionError("must not resolve DNS for proxied request"),
+                        ),
+                        mock.patch.object(
+                            socket,
+                            "socket",
+                            side_effect=AssertionError("must not open socket for proxied request"),
+                        ),
+                    ):
+                        with self.assertRaisesRegex(
+                            ValueError, "HTTP proxy tunneling is not supported"
+                        ):
+                            opener.open(proxied_req, timeout=2.0)
 
 
 if __name__ == "__main__":

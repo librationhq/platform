@@ -549,7 +549,8 @@ class RecordManualFallbackVisibilityTest(unittest.TestCase):
                 conn = _ScriptedConn(ones=[
                     (None, FIXED_NOW),                         # _lock_page
                     ("manual_required", True,
-                     uuid.UUID(CARD_ID), False),               # SELECT phase
+                     uuid.UUID(CARD_ID), False,
+                     "escalation_task", None),                 # SELECT phase
                     (uuid.UUID(ACTION_ID), uuid.UUID(PAGE_ID)),  # INSERT
                 ])
                 with mock.patch.object(page_delivery, "assert_session_tenant"):

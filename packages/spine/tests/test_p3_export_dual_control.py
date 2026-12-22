@@ -1338,6 +1338,8 @@ class ExportDualControlWiringTests(unittest.TestCase):
             if dir_cur.execute.call_args.args[0].startswith("SELECT o.operator_id")
             else None
             if "operator_session_ends" in dir_cur.execute.call_args.args[0]
+            else (False,)
+            if "FROM spine.operator_roles" in dir_cur.execute.call_args.args[0]
             else (T1,)
         )
 
@@ -1393,7 +1395,10 @@ class ExportDualControlWiringTests(unittest.TestCase):
                     export_mod.export_card_scoped(bad_conn, tenant_id=T1, card_id=CARD_1)
                 with self.assertRaises(RuntimeError) as ctx_term:
                     export_mod.verify_export_for_terminal_seal(
-                        bad_conn, tenant_id=T1, card_id=CARD_1
+                        bad_conn,
+                        tenant_id=T1,
+                        card_id=CARD_1,
+                        trusted_ca_pem=b"fictional-ca",
                     )
                 self.assertIn("terminal seal verification refused", str(ctx_term.exception))
 
@@ -1415,7 +1420,10 @@ class ExportDualControlWiringTests(unittest.TestCase):
                 self.assertIn("proof export refused", str(ctx_i.exception))
                 with self.assertRaises(RuntimeError) as ctx_it:
                     export_mod.verify_export_for_terminal_seal(
-                        bad_int_conn, tenant_id=T1, card_id=CARD_1
+                        bad_int_conn,
+                        tenant_id=T1,
+                        card_id=CARD_1,
+                        trusted_ca_pem=b"fictional-ca",
                     )
                 self.assertIn("terminal seal verification refused", str(ctx_it.exception))
 
@@ -1430,7 +1438,10 @@ class ExportDualControlWiringTests(unittest.TestCase):
                 self.assertIn("proof export refused", str(ctx_b.exception))
                 with self.assertRaises(RuntimeError) as ctx_bt:
                     export_mod.verify_export_for_terminal_seal(
-                        conn_bad, tenant_id=T1, card_id=CARD_1
+                        conn_bad,
+                        tenant_id=T1,
+                        card_id=CARD_1,
+                        trusted_ca_pem=b"fictional-ca",
                     )
                 self.assertIn("terminal seal verification refused", str(ctx_bt.exception))
 

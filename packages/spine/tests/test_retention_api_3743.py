@@ -2,7 +2,7 @@
 (two-human dual control), Legal Holds, and Retention Clock Pauses HTTP + engine.
 
 Covers:
-  1. Expand-only migration `db/migrations/0167_retention_policy_proposals.sql`,
+  1. Expand-only migration `db/migrations/0169_retention_policy_proposals.sql`,
      its `.ledger.toml`, and `db/field_purposes.toml` structural/RLS/trigger/FK laws.
   2. Engine primitives in `packages/spine/retention.py`:
      - deterministic canonical SHA-256 `compute_policy_proposal_commitment`;
@@ -68,8 +68,8 @@ REPORT_1 = "00000000-0000-4000-8000-000000000701"
 REPORT_HIDDEN = "00000000-0000-4000-8000-000000000702"
 
 T0 = datetime(2026, 12, 20, 12, 0, 0, tzinfo=timezone.utc)
-MIG_0167 = REPO / "db" / "migrations" / "0167_retention_policy_proposals.sql"
-LEDGER_0167 = REPO / "db" / "migrations" / "0167_retention_policy_proposals.ledger.toml"
+MIG_0169 = REPO / "db" / "migrations" / "0169_retention_policy_proposals.sql"
+LEDGER_0169 = REPO / "db" / "migrations" / "0169_retention_policy_proposals.ledger.toml"
 
 
 class _ScriptedCursor:
@@ -144,11 +144,11 @@ def _make_operator(
     )
 
 
-class Migration0167StructureTest(unittest.TestCase):
-    def test_0167_migration_and_ledger_exist_and_satisfy_rls_and_immutability_laws(self):
-        self.assertTrue(MIG_0167.is_file(), f"Missing migration {MIG_0167}")
-        self.assertTrue(LEDGER_0167.is_file(), f"Missing ledger {LEDGER_0167}")
-        raw_sql = MIG_0167.read_text(encoding="utf-8")
+class Migration0169StructureTest(unittest.TestCase):
+    def test_0169_migration_and_ledger_exist_and_satisfy_rls_and_immutability_laws(self):
+        self.assertTrue(MIG_0169.is_file(), f"Missing migration {MIG_0169}")
+        self.assertTrue(LEDGER_0169.is_file(), f"Missing ledger {LEDGER_0169}")
+        raw_sql = MIG_0169.read_text(encoding="utf-8")
         sql = strip_comments(raw_sql)
 
         self.assertIn("CREATE TABLE spine.retention_policy_proposals", sql)
@@ -168,12 +168,12 @@ class Migration0167StructureTest(unittest.TestCase):
         self.assertGreaterEqual(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", sql, re.I)), 3)
         self.assertIn("SET search_path = pg_catalog, pg_temp", sql)
         self.assertIn("INSERT INTO spine.schema_migrations", sql)
-        self.assertIn("'0167'", sql)
+        self.assertIn("'0169'", sql)
 
         # Pure expand-only: zero weakening shapes (no GRANT, no DROP, no CREATE OR REPLACE)
-        self.assertNotRegex(sql, r"\bCREATE\s+OR\s+REPLACE\b", "0167 must be pure expand-only")
+        self.assertNotRegex(sql, r"\bCREATE\s+OR\s+REPLACE\b", "0169 must be pure expand-only")
         self.assertNotRegex(sql, r"\bDROP\s+(?:CONSTRAINT|TRIGGER|POLICY|TABLE|COLUMN)\b")
-        self.assertNotRegex(sql, r"\bGRANT\s+", "0167 must ride 0116 default privileges without GRANT")
+        self.assertNotRegex(sql, r"\bGRANT\s+", "0169 must ride 0116 default privileges without GRANT")
 
 
 class RetentionDualControlEngineTest(unittest.TestCase):
@@ -1043,8 +1043,8 @@ class RetentionR2HardeningTest(unittest.TestCase):
             {"kind": "person", "person_ref": "target-a@example.edu", "person_ref_redacted": False},
         )
 
-    def test_r2_p1_1_0167_cross_table_proposal_policy_trigger_guards(self):
-        sql = strip_comments(MIG_0167.read_text(encoding="utf-8"))
+    def test_r2_p1_1_0169_cross_table_proposal_policy_trigger_guards(self):
+        sql = strip_comments(MIG_0169.read_text(encoding="utf-8"))
         # Proposal approval must verify resulting_policy_id matches proposal parameters + co_signed_by
         self.assertIn("FROM spine.retention_policies rp", sql)
         self.assertIn("rp.proposal_id = OLD.proposal_id", sql)
@@ -1215,8 +1215,8 @@ class RetentionR3HardeningTest(unittest.TestCase):
         )
         self.assertEqual(out_w0, out_w1, "P0-R2-1 Exploit B: World 0 must equal World 1 on peer hold with ordinary card")
 
-    def test_r3_p2_1_sql_0167_pending_only_and_forbids_refuse_revoke_with_existing_policy(self):
-        sql = strip_comments(MIG_0167.read_text(encoding="utf-8"))
+    def test_r3_p2_1_sql_0169_pending_only_and_forbids_refuse_revoke_with_existing_policy(self):
+        sql = strip_comments(MIG_0169.read_text(encoding="utf-8"))
         self.assertIn("AND p.state = 'pending'", sql)
         self.assertNotIn("p.state IN ('pending', 'approved')", sql)
         # In the refused/revoked branch of a_retention_policy_proposal_is_kept,

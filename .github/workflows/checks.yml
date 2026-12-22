@@ -10,10 +10,8 @@
 #
 # THE ONE LINE THAT CHOOSES is `ROAD_MODE` below.
 #   QUEUE      a merge queue exists: the full suite runs on the merge group (the exact candidate), not on the
-#              pull request; and again on the push to main.
+#              pull request and not again on the push to main (only `fast` runs on the push to main).
 #   NO-QUEUE   no merge queue: the full suite runs on the pull request, and again on the push to main.
-# A mode line set without a queue must not leave the suite unrun; dropping the run on main is a later change, made
-# when the queue has been seen to run it.
 #
 # THIS IS WHERE THE CHANGE'S CODE RUNS, in the context GitHub gives a pull request's own run: no secret (this file
 # names none), a read-only token that no step is handed (no checkout keeps its credentials), no cache.
@@ -125,7 +123,15 @@ jobs:
           path: history
           fetch-depth: 0
           filter: blob:none
-          sparse-checkout: road
+          sparse-checkout: |
+            /road/
+            !/sheets/
+            !/exchange/founder-lane/
+            !/exchange/sealed-lane/
+            !*DOSSIER*
+            !/crucible/ANSWERS*
+            !.env*
+          sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Resolve the base of the fast checks
         id: fast_base
@@ -269,7 +275,15 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
-          sparse-checkout: road
+          sparse-checkout: |
+            /road/
+            !/sheets/
+            !/exchange/founder-lane/
+            !/exchange/sealed-lane/
+            !*DOSSIER*
+            !/crucible/ANSWERS*
+            !.env*
+          sparse-checkout-cone-mode: false
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
         with:

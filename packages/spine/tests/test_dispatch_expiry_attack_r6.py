@@ -30,9 +30,10 @@ wait between two statements), never by speed.
     high-need one included: untasked while the text is live, tasked once
     and paged once at the end.
   * D (passes): a seat that ends the notice keeps SMS-1's rule, not EX1's.
-  * G (OPEN, older than EX1): the case room's ladder gives every withheld
-    fate the sentence for a STOP, so at a clock's end it says people
-    "texted STOP" whose messages the end withdrew.
+  * G (passes, #515): the case room's ladder separates withheld fates by
+    their recorded `why` (`opted_out` vs `notice_dispatch_expired`, etc.), so
+    at a clock's end the founder's STOP sentence attaches only to SMS
+    `opted_out` rows and never to messages the clock withdrew.
 
 The campus and its helpers are `test_withdrawn_fallback`'s and
 `test_sms_accept_is_dispatched`'s, borrowed whole (never inherited, so their
@@ -64,8 +65,10 @@ from packages.spine.tests import test_withdrawn_fallback as wf  # noqa: E402
 
 T1 = wf.T1
 REASON = "dispatch_expired"
-LEXICON = pathlib.Path(__file__).resolve().parents[3] / "web" / "src" / \
-    "console" / "lexicon.ts"
+CONSOLE_WEB = pathlib.Path(__file__).resolve().parents[3] / "web" / "src" / "console"
+LEXICON = CONSOLE_WEB / "lexicon.ts"
+CASEROOM = CONSOLE_WEB / "CaseRoom.tsx"
+WITHHELD_WHY = CONSOLE_WEB / "WithheldWhy.tsx"
 
 
 def _connect(name):
@@ -417,7 +420,6 @@ class DispatchExpiryAttackR6(unittest.TestCase):
                           [hap]))
 
     # ── G · what the case room's ladder says at a clock's end ─────────────
-    @unittest.expectedFailure
     def test_G_the_ladder_never_says_people_texted_STOP_whose_messages_the_clock_withdrew(
             self):
         """The goal's question, from the case room's side: when the clock
@@ -425,24 +427,15 @@ class DispatchExpiryAttackR6(unittest.TestCase):
         SMS said STOP (her contact is opted out); Zed's text is in the
         provider's hands at the end; Quin and Rue sort after Zed, so their
         texts and every held email are still queued, and the end withdraws
-        them, "never sent". The case room's ladder gives each withheld fate
-        the lexicon's sentence for its state, and `endpoint_suppressed` has
-        one sentence, "they texted STOP — honored ahead of the roster". The
-        property: that sentence is shown over no more rows, per channel,
-        than the record shows said STOP.
-        EXPECTED_FAILURE: #515, the case room's ladder tells a withheld fate by its cause (her STOP, no address on file, a notice's end that withdrew it), so a message the clock withdrew is never shown as a STOP; the words are the founder's
-        EXPECTED_FAILURE_PATH: packages/spine/console/notice_read.py
-        EXPECTED_FAILURE_PATH: web/src/console/CaseRoom.tsx
-        EXPECTED_FAILURE_PATH: web/src/console/lexicon.ts
+        them, "never sent".
 
-        OPEN, not blocking: older than EX1. On main every
-        `endpoint_suppressed` row, a mint's `no_endpoint` and the
-        withdrawals of a resolved or expired notice included, is shown with
-        that sentence; EX1's end adds its own withdrawals to the same
-        rung. What it does to a person: on the screen the operator opens to
-        work the card, people the clock left unwarned read as people who
-        asked not to be contacted, beside the follow-up list that says a
-        human must reach them."""
+        Cured (#515): `notice_read.py` serves each withheld cause as its own
+        `endpoint_suppressed` rung carrying `why` (`opted_out` vs
+        `notice_dispatch_expired`), and `CaseRoom.tsx` + `WithheldWhy.tsx`
+        attach the founder's L355 STOP sentence ONLY when
+        `channel == "sms" and state == "endpoint_suppressed" and why == "opted_out"`,
+        while clock-withdrawn rows render the non-STOP `notice_dispatch_expired`
+        operator label (`DRAFT, not locked`)."""
         tag = wf._letters()
         sid, zed, quin, rue = (f"wf-l-sid-{tag}", f"wf-m-zed-{tag}",
                                f"wf-q-quin-{tag}", f"wf-r-rue-{tag}")
@@ -470,22 +463,126 @@ class DispatchExpiryAttackR6(unittest.TestCase):
                 withdrawn[channel] += 1
         self.assertEqual(said_stop, {"sms": 1, "email": 0})
         self.assertGreaterEqual(withdrawn["sms"], 2, rows)
+        self.assertGreaterEqual(withdrawn["email"], 1, rows)
+
         stop_words = re.search(
             r"'delivery:endpoint_suppressed':\s*'([^']*)'",
             LEXICON.read_text(encoding="utf-8")).group(1)
+        caseroom_src = CASEROOM.read_text(encoding="utf-8")
+        caseroom_code = re.sub(
+            r"\{\s*/\*.*?\*/\s*\}|/\*.*?\*/|//[^\n]*",
+            "",
+            caseroom_src,
+            flags=re.S,
+        )
+        self.assertRegex(
+            caseroom_code,
+            r"function saysStop\(d: DeliveryRung\): boolean \{\s*"
+            r"return !hasWireRefusal\(d\.refused\)\s*"
+            r"&& d\.state === 'endpoint_suppressed' && d\.why === 'opted_out'\s*"
+            r"&& chan\(d\.channel\) === chan\('sms'\)\s*\}",
+            "CaseRoom.tsx saysStop() must restrict STOP wording strictly to non-refused SMS opted_out",
+        )
+        self.assertRegex(
+            caseroom_code,
+            r"function foldFates\(fates: DeliveryRung\[\]\): DeliveryRung\[\] \{\s*"
+            r"const rows: DeliveryRung\[\] = \[\]\s*"
+            r"for \(const d of fates\) \{\s*"
+            r"const cause = withheldCauseKey\(d\.state, d\.why, saysStop\(d\)\)\s*"
+            r"const refusal = wireRefusalKey\(d\.refused\)\s*"
+            r"const same = rows\.find\(\(r\) => chan\(r\.channel\) === chan\(d\.channel\)\s*"
+            r"&& r\.state === d\.state\s*"
+            r"&& withheldCauseKey\(r\.state, r\.why, saysStop\(r\)\) === cause\s*"
+            r"&& wireRefusalKey\(r\.refused\) === refusal\)\s*"
+            r"if \(same\) same\.count \+= d\.count\s*"
+            r"else rows\.push\(\{ \.\.\.d \}\)\s*"
+            r"\}\s*return rows\s*\}",
+            "CaseRoom.tsx foldFates() must group fates by withheldCauseKey(state, why, saysStop) and wireRefusalKey(refused)",
+        )
+        self.assertRegex(
+            caseroom_code,
+            r"\{fates\.map\(\(d\) => \{\s*"
+            r"const wireRefused = hasWireRefusal\(d\.refused\)\s*"
+            r"const held = d\.state === 'endpoint_suppressed' && !wireRefused\s*"
+            r"const stop = saysStop\(d\)\s*"
+            r"const cause = withheldCauseKey\(d\.state, d\.why, stop\)\s*"
+            r"const refusal = wireRefusalKey\(d\.refused\)\s*"
+            r"const said = wireRefused \|\| \(held && !stop\)\s*\?\s*null\s*:\s*sentence\(`delivery:\$\{d\.state\}`\)\s*"
+            r"return \(\s*"
+            r"<div className=\{`fate \$\{held \? 'held' : 'gone'\}`\}\s*"
+            r"key=\{`\$\{chan\(d\.channel\)\}-\$\{d\.state\}-\$\{cause\}-\$\{refusal\}`\}>\s*"
+            r"<b>\{held \? '◦' : '✕'\}</b>\{' '\}\s*"
+            r"\{`\$\{d\.count\} \$\{chan\(d\.channel\)\} · `\}\s*"
+            r"\{wireRefused && \(\s*"
+            r"<WireRefusedLabel refused=\{d\.refused\} state=\{d\.state\} why=\{d\.why\} channel=\{chan\(d\.channel\)\} />\s*"
+            r"\)\}\s*"
+            r"\{!wireRefused && \(held && !stop\s*"
+            r"\?\s*<WithheldWhyLabel why=\{d\.why\} channel=\{chan\(d\.channel\)\} />\s*"
+            r":\s*\(said \?\? d\.state\)\)\}\s*"
+            r"</div>\s*\)\s*\}\)\}",
+            "CaseRoom.tsx Delivery fate map must gate delivery:endpoint_suppressed behind stop and render wire-refused/non-STOP causes via WireRefusedLabel/WithheldWhyLabel",
+        )
+        withheld_src = WITHHELD_WHY.read_text(encoding="utf-8")
+        labels_match = re.search(
+            r"export const WITHHELD_WHY_LABELS\b[^{]*\{(?P<body>.*?)\n\}",
+            withheld_src,
+            re.S,
+        )
+        self.assertIsNotNone(labels_match, "WithheldWhy.tsx missing WITHHELD_WHY_LABELS")
+        withheld_labels = dict(re.findall(
+            r"^\s*([a-z_]+)\s*:\s*'([^']+)'\s*,?\s*$",
+            labels_match.group("body"),
+            re.M,
+        ))
+        self.assertIn("notice_dispatch_expired", withheld_labels)
+        self.assertNotRegex(
+            withheld_labels["notice_dispatch_expired"],
+            r"(?i)\bstop\b",
+            "clock-withdrawn operator label must never claim STOP",
+        )
+
         self._sign_in()
-        rungs = self._rungs(self._card(notice))
+        resp = self.client.get(f"/api/console/cards/{self._card(notice)}/notices")
+        self.assertEqual(resp.status_code, 200, resp.text)
+        [card_notice] = [
+            n for n in resp.json()["notices"] if n["notice_id"] == notice
+        ]
+        deliveries = card_notice["deliveries"]
+
         shown_as_stop = {"sms": 0, "email": 0}
-        for (channel, state), (count, honesty, _) in rungs.items():
-            words = (stop_words if state == "endpoint_suppressed" else "")
-            if honesty == "did_not_go" and "STOP" in words:
+        shown_as_dispatch_expired = {"sms": 0, "email": 0}
+        for rung in deliveries:
+            channel = rung["channel"]
+            state = rung["state"]
+            why = rung.get("why")
+            count = rung["count"]
+            honesty = rung["honesty"]
+            if state != "endpoint_suppressed":
+                self.assertIsNone(why, rung)
+                continue
+            self.assertEqual(honesty, "did_not_go", rung)
+            self.assertFalse(rung["claims_read"], rung)
+            if channel == "sms" and why == "opted_out":
+                words = stop_words
+            else:
+                self.assertIn(why, withheld_labels, rung)
+                words = withheld_labels[why]
+            if re.search(r"\bstop\b", words, re.I):
                 shown_as_stop[channel] += count
+            if why == "notice_dispatch_expired":
+                self.assertNotRegex(words, r"(?i)\bstop\b", rung)
+                shown_as_dispatch_expired[channel] += count
+
         self.assertEqual(
             shown_as_stop, said_stop,
             f"the case room's ladder says {shown_as_stop} people "
             f"\"{stop_words}\" where the record shows {said_stop} said STOP "
             f"and {withdrawn} messages were withdrawn, never sent, by the "
             "clock's end")
+        self.assertEqual(
+            shown_as_dispatch_expired, withdrawn,
+            f"clock-withdrawn rungs {shown_as_dispatch_expired} did not match "
+            f"the record's withdrawn rows {withdrawn}: {deliveries}")
 
 
 if __name__ == "__main__":

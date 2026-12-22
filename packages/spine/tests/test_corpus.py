@@ -1960,7 +1960,8 @@ class TheStructuralMode(unittest.TestCase):
         refs = []
         for case in self.cases:
             refs += H.entity_refs(case["id"], {
-                step: H.response_for(case, step) for step in ("u3", "u8")})
+                step: H.response_for(case, step) for step in ("u3", "u8")},
+                constraints=case.get("constraints"))
         refs += H.entity_refs("golden", H.responses_of_golden(GOLDEN_CASE))
         self.assertEqual(H.phantom_entities(self.conn, T, refs), [])
 

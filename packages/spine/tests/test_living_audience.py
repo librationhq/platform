@@ -464,13 +464,17 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
         is held again and worker 1 passes again at once: its reads before
         the lock run against worker 0's uncommitted record, its lock request
         is gated until worker 0 is held, and worker 0 is released only when
-        `pg_locks` shows that pass waiting behind it. Either way worker 1
-        read before worker 0 committed and goes on after it did, so a guard
-        read before the lock, a product with no locks at all, and an
-        ineffective guard each record twice. A worker whose last pass still
-        yielded passes once more after both have ended. The verdict needs a
-        pass of worker 1 that waited behind worker 0 and then went on; if
-        none did, the run is `CannotJudge` (the overlap did not happen)."""
+        `pg_locks` shows that pass waiting behind it. If pass 2 also yields
+        without ever waiting (e.g., a lock taken `NOWAIT`), worker 0 holds
+        uncommitted while worker 1 runs pass 3's pre-lock reads and releases
+        pass 3's lock only after worker 0's pass has ended: a once-only guard
+        read before the lock then records twice even with no wait (#933).
+        Either way worker 1 read before worker 0 committed and goes on after
+        it did, so a guard read before the lock, a product with no locks at
+        all, and an ineffective guard each record twice. A worker whose last
+        pass still yielded passes once more after both have ended. The verdict
+        needs a pass of worker 1 that waited behind worker 0 and then went on;
+        if none did, the run is `CannotJudge` (the overlap did not happen)."""
         from packages.spine.notify import living_audience
 
         card, notice = self._own_notice(self.PLACES["b"])
@@ -523,6 +527,9 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
                     bounded("recording-0", "ended-0")
                 elif who.pass_no == 2:  # contend while worker 0 is held
                     bounded("written-0", "ended-0")
+                elif who.pass_no == 3:  # reads ran uncommitted; lock follows commit
+                    steps.mark("at-lock-1-3")
+                    bounded("ended-0")
             return real_lock(cur, **kwargs)
 
         def until_seen_waiting(pass_no):
@@ -558,6 +565,18 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
                     "contender-done" not in steps.marked:
                 steps.mark("written-0")
                 until_seen_waiting(2)
+            if ("ended-1-2" in steps.marked
+                    and "seen-1-2" not in steps.marked
+                    and "contender-done" not in steps.marked):
+                steps.mark("hold-for-3")
+                if not steps.until("at-lock-1-3", "ended-1-3", "contender-done",
+                                   bound=SLOW_BOUND):
+                    steps.mark("too_slow")
+                    raise CannotJudge(
+                        f"worker 1's pass 3 neither reached its lock nor "
+                        f"ended within {SLOW_BOUND} s")
+            else:
+                steps.mark("no-hold-for-3")
             return out
 
         def observe(worker, conn, pass_no=1):
@@ -575,6 +594,16 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
                 if [o for w, n, o in did if (w, n) == (1, 1)] == [
                         "LockNotAvailable"]:
                     out.append(observe(1, conn, 2))
+                if [o for w, n, o in did if (w, n) == (1, 2)] == [
+                        "LockNotAvailable"]:
+                    if not steps.until("hold-for-3", "no-hold-for-3", "ended-0",
+                                       bound=SLOW_BOUND):
+                        steps.mark("too_slow")
+                        raise CannotJudge(
+                            f"worker 0 neither held for pass 3 nor ended "
+                            f"within {SLOW_BOUND} s")
+                    if "hold-for-3" in steps.marked:
+                        out.append(observe(1, conn, 3))
                 return out
             finally:
                 steps.mark("contender-done")
@@ -602,7 +631,7 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
             for worker in (0, 1):
                 mine = [o for w, _, o in did if w == worker]
                 if mine and mine[-1] == "LockNotAvailable":
-                    observe(worker, workers[worker], 3)
+                    observe(worker, workers[worker], 4)
         self.assertEqual(len(passed), 2,
                          f"the two workers never observed together: {results}")
         self.assertEqual(sorted({w for w, _, _ in did}), [0, 1],
@@ -1015,9 +1044,16 @@ class LivingAudienceJourney(_Campus, unittest.TestCase):
         notice, state = self._notice_of(card)
         self.assertEqual(state, "draft")
         self._sign_in()
+        digest = next(
+            n["rendering_hash"]
+            for n in self.client.get(
+                f"/api/console/cards/{card}/notices").json()["notices"]
+            if n["notice_id"] == notice
+        )
         signed = self.client.post(f"/api/console/notices/{notice}/approve",
                                   json={"reason": "residents need the "
-                                                  "guidance"})
+                                                  "guidance",
+                                        "rendering_hash": digest})
         self.assertEqual(signed.status_code, 200, signed.text)
         beat(wire=loop.FakeWire())
         self.assertEqual(self._notice_of(card)[1], "notice_active")

@@ -36,6 +36,16 @@ class ConfessionApprovalRoute(unittest.TestCase):
         self.cur = self.conn.cursor.return_value.__enter__.return_value
         self.open_conn = self.enterContext(
             patch.object(console_api, "_conn", return_value=nullcontext(self.conn)))
+        shield_conn = MagicMock()
+        shield_cur = shield_conn.cursor.return_value.__enter__.return_value
+        shield_cur.fetchone.side_effect = lambda: (
+            (False,)
+            if (shield_cur.execute.call_args
+                and "FROM spine.operator_roles" in shield_cur.execute.call_args.args[0])
+            else (TENANT,)
+        )
+        self.enterContext(
+            patch.object(console_api, "_shield_conn", return_value=nullcontext(shield_conn)))
         self.authorize = self.enterContext(
             patch.object(
                 console_api,
@@ -69,7 +79,7 @@ class ConfessionApprovalRoute(unittest.TestCase):
     def test_route_passes_the_witnessed_seat_and_reads_the_record(self):
         # A deliberately distinct read-back distinguishes a database read
         # from a session echo, even when normal values would agree.
-        self.cur.fetchone.side_effect = [(TENANT,), (1,)]
+        self.cur.fetchone.side_effect = [(TENANT,), (TENANT,), (False,), (1,)]
         response = self.post()
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json(), {
@@ -85,7 +95,7 @@ class ConfessionApprovalRoute(unittest.TestCase):
         self.verify_token.return_value["op"] = APPROVER_ID
         self.resolve_operator.return_value.operator_id = APPROVER_ID
         self.resolve_operator.return_value.handle = APPROVER
-        self.cur.fetchone.side_effect = [(TENANT,), (1,)]
+        self.cur.fetchone.side_effect = [(TENANT,), (TENANT,), (False,), (1,)]
         self.authorize.return_value = confession.AuthorizedConfession(
             notice_id=NOTICE, approved_by=APPROVER, authorized_by=APPROVER,
         )
@@ -100,7 +110,7 @@ class ConfessionApprovalRoute(unittest.TestCase):
         })
 
     def test_missing_recorded_selector_does_not_echo_the_session(self):
-        self.cur.fetchone.side_effect = [(TENANT,), (1,)]
+        self.cur.fetchone.side_effect = [(TENANT,), (TENANT,), (False,), (1,)]
         self.authorize.return_value = SimpleNamespace(
             notice_id=NOTICE, approved_by=APPROVER, authorized_by=None,
         )
@@ -119,7 +129,7 @@ class ConfessionApprovalRoute(unittest.TestCase):
         self.authorize.assert_not_called()
 
     def test_an_authorization_refusal_is_a_409(self):
-        self.cur.fetchone.side_effect = [(TENANT,), (1,)]
+        self.cur.fetchone.side_effect = [(TENANT,), (TENANT,), (False,), (1,)]
         self.authorize.side_effect = ValueError("fictional authorization refusal")
         response = self.post()
         self.assertEqual(response.status_code, 409, response.text)
@@ -189,6 +199,7 @@ class ConfessionApprovalPayload(unittest.TestCase):
                                  harm_correction=harm, state="draft",
                                  approval_id=None, base="triaged", protect="unknown")
         with (patch.object(compose, "assert_session_tenant"),
+              patch.object(compose, "_read_approver_roles", return_value=(True, set())),
               patch.object(compose, "_refuse_under_freeze"),
               patch.object(compose, "rendering_artifact", return_value={}),
               patch.object(compose, "artifact_hash", return_value="artifact-hash"),

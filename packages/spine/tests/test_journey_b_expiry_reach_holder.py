@@ -210,6 +210,7 @@ class JourneyBOfflineContractCheck(unittest.TestCase):
             "page_id", "subject_kind", "subject_id", "card_id",
             "contact_ref", "channel", "sent_at", "ack_deadline",
             "stale_sealed_at", "manual_required_at", "attempts",
+            "item_count",
         } == set(DispatchPage.model_fields))
         self.assertEqual(
             set(OpenDispatch.model_fields),
@@ -221,7 +222,7 @@ class JourneyBOfflineContractCheck(unittest.TestCase):
             "notice_id", "state", "owner_ref", "urgency", "harm_correction",
             "expiry", "approval", "recipient_count", "deliveries",
             "confession", "words", "approvable", "unapprovable_reason",
-            "aggregate_cap_hold",
+            "aggregate_cap_hold", "rendering_hash", "approvable_detail",
         } == set(CardNotice.model_fields))
         self.assertEqual(
             set(DeliveryRung.model_fields),
@@ -415,9 +416,16 @@ class JourneyBExpiryReachHolderWitness(unittest.TestCase):
             self.conn, tenant_id=T, card_id=card, entities=[node],
             owner_ref=owner, now=NOW, urgency=urgency)
         notice = str(d["notice_id"])
+        digest = next(
+            n["rendering_hash"]
+            for n in self._client(APPROVER).get(
+                f"/api/console/cards/{card}/notices").json()["notices"]
+            if n["notice_id"] == notice
+        )
         r = self._client(APPROVER).post(
             f"/api/console/notices/{notice}/approve",
-            json={"reason": "the outage affects Journey B Hall"})
+            json={"reason": "the outage affects Journey B Hall",
+                  "rendering_hash": digest})
         self.assertEqual(r.status_code, 200, r.text)
         return notice
 

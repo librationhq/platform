@@ -75,6 +75,7 @@ from packages.spine.paging import (  # noqa: E402
 )
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests._approver_seed import seed_approver_cur  # noqa: E402
 from packages.spine.understand import contracts as C  # noqa: E402
 from packages.spine.understand import pipeline as P  # noqa: E402
 from packages.spine.understand.health_store import (  # noqa: E402
@@ -213,6 +214,7 @@ class StaleGuidancePagingDrill(unittest.TestCase):
             _seed_campus(cur, TENANT_LEG1, "p38-stale-guidance",
                          "Stale Guidance Drill College")
             _seed_operator(cur, TENANT_LEG1, cls.OPERATOR, "Ops Lead Drill")
+            seed_approver_cur(cur, TENANT_LEG1, cls.OPERATOR)
             _seed_operator(cur, TENANT_LEG1, cls.PRIMARY, "Primary On-Call L1")
             _seed_roster(
                 cur, TENANT_LEG1, revision=1,
@@ -913,6 +915,7 @@ class NotifyAnomalySurfacingDrill(unittest.TestCase):
             _seed_campus(cur, TENANT_LEG3, "p38-notify-anomaly",
                          "Notify Anomaly College")
             _seed_operator(cur, TENANT_LEG3, cls.APPROVER, "Dean P38 L3")
+            seed_approver_cur(cur, TENANT_LEG3, cls.APPROVER)
             _seed_operator(cur, TENANT_LEG3, cls.PRIMARY, "Primary On-Call L3")
             _seed_roster(
                 cur, TENANT_LEG3, revision=1,

@@ -38,6 +38,7 @@ from packages.spine.proof.verify import verify_export  # noqa: E402
 from packages.spine.proof.export import (  # noqa: E402
     export_card, write_export, read_export)
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests._approver_seed import seed_approver_cur  # noqa: E402
 # the recipe lives DB-free now (door 4501 A5); re-exported for its importers
 from packages.spine.tests.local_tsa import _generate_local_tsa  # noqa: E402,F401
 
@@ -61,6 +62,7 @@ class ProofExport(unittest.TestCase):
                 "synthetic) VALUES (%s,'proof-export','Proof Export College',"
                 "true) ON CONFLICT DO NOTHING", (TENANT,))
             cur.execute("SELECT set_config('app.tenant_id',%s,false)", (TENANT,))
+            seed_approver_cur(cur, TENANT, APPROVER)
             cur.execute("SELECT release_id FROM spine.ontology_types "
                         "WHERE kind='edge' LIMIT 1")
             cls.ontology = cur.fetchone()[0]

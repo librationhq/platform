@@ -121,6 +121,7 @@ from packages.spine.store.envelope import (  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.store.merkle import leaf_hash, merkle_root  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests._approver_seed import seed_approver_cur  # noqa: E402
 from packages.spine.tests.local_tsa import _generate_local_tsa  # noqa: E402
 from packages.spine.understand import contracts as C  # noqa: E402
 from packages.spine.understand.runs import record_step, report_ref  # noqa: E402
@@ -420,6 +421,7 @@ class DeletionDrillLivePg(unittest.TestCase):
                 "SELECT set_config('app.tenant_id', %s, false)",
                 (DRILL_TENANT,),
             )
+            seed_approver_cur(cur, DRILL_TENANT, APPROVER_REF)
             cur.execute(
                 "SELECT release_id FROM spine.ontology_types "
                 "WHERE kind = 'edge' LIMIT 1"

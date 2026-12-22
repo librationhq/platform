@@ -62,6 +62,7 @@ from packages.spine.notify.send import (  # noqa: E402
     run_send,
 )
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests._approver_seed import seed_approver_cur  # noqa: E402
 
 T1 = db_util.TENANT
 T2 = "00000000-0000-4000-8000-0000000000b2"
@@ -141,6 +142,8 @@ class WindowedAggregateCapPGTest(unittest.TestCase):
             for tenant, rel in ((T1, RELEASE_T1), (T2, RELEASE_T2)):
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                             (tenant,))
+                seed_approver_cur(cur, tenant, APPROVER)
+                seed_approver_cur(cur, tenant, SECOND_APPROVER)
                 cur.execute(
                     "INSERT INTO spine.releases (release_id, kind, "
                     "ratified_by, ratified_at, note) VALUES "
@@ -202,6 +205,8 @@ class WindowedAggregateCapPGTest(unittest.TestCase):
                 (tid, f"agg-cap-{tag}", f"Aggregate Cap Campus {tag}"),
             )
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
+            seed_approver_cur(cur, tid, APPROVER)
+            seed_approver_cur(cur, tid, SECOND_APPROVER)
             cur.execute(
                 "INSERT INTO spine.graph_releases (tenant_id, release_id, "
                 "ontology_release, compiled_from) VALUES "

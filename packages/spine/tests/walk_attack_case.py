@@ -174,9 +174,17 @@ class Breaks(ReadsTheResult):
         # (#464: ~~"1.3": "NOT BUILT #464"~~: 0158 grants spine_app SET-only
         # membership in spine_console_reader, so a sound walk walks 1.3, which
         # is no longer marked)
-        "R4": "NOT BUILT #486",
-        "R5": "NOT BUILT #619", "R3": "NOT BUILT #493",
-        "1.5b": "NOT BUILT #636",
+        # (#486: ~~"R4": "NOT BUILT #486"~~: inbound SMS carrier message
+        # idempotency deduplicates retries by carrier_message_id and step R4
+        # compares each delivery's reply with what was filed (#812), so a sound
+        # walk walks R4, which is no longer marked)
+        # (#493, DD-033: ~~"R3": "NOT BUILT #493"~~: an approval of stale
+        # words is refused 409, so a sound walk refuses R3 as expected)
+        # (#636: ~~"1.5b": "NOT BUILT #636"~~: a seat without the approval
+        # right is refused 403, so a sound walk refuses 1.5b as expected)
+        # (#619: ~~"R5": "NOT BUILT #619"~~: a repeated triage act with a
+        # command id replays its known outcome, so a sound walk walks R5,
+        # which is no longer marked)
         # (#635: ~~"4c": "NOT BUILT #635"~~: a contested handling has its own
         # answers (`handling_stands` / `handling_was_wrong`), so a sound walk
         # walks 4c, which is no longer marked)
@@ -187,7 +195,8 @@ class Breaks(ReadsTheResult):
         # all sixteen floors' rows, so a sound walk walks F, which is no longer
         # marked)
         "R1": "REFUSED AS EXPECTED", "R2": "REFUSED AS EXPECTED",
-        "R5a": "REFUSED AS EXPECTED"}
+        "R5a": "REFUSED AS EXPECTED",
+        "R3": "REFUSED AS EXPECTED", "1.5b": "REFUSED AS EXPECTED"}
 
     #: The marked steps this run breaks NOT on their promise: each must
     #: print "FAILED (inside the mark of #n, not its promise)".
@@ -280,19 +289,40 @@ def _resolve_again_then_refuse(conn, *, tenant_id, task_id, actor_ref, reason):
 
 
 _approve = console_api.record_approval
+_require_any_notice_approver = console_api._require_any_notice_approver
 
 
-def _approve_then_refuse(conn, *, tenant_id, notice_id, approver_ref, reason):
+def _allow_approver_precheck(conn, tenant_id, operator):
+    """1.5b attack helper: bypass the route pre-check so the broken
+    `record_approval` runs for the assignee seat."""
+    return None
+
+
+def _approve_then_refuse(conn, *, tenant_id, notice_id, approver_ref, reason,
+                         **kwargs):
     """1.5b and R3: the right check and the staleness check run AFTER the
     approval is written, and the route answers a refusal."""
-    approval = _approve(conn, tenant_id=tenant_id, notice_id=notice_id,
-                        approver_ref=approver_ref, reason=reason)
+    from unittest import mock
+    from packages.spine.notify import compose as _compose
     if approver_ref == case.ASSIGNEE:
+        with mock.patch.object(_compose, "_read_approver_roles",
+                               return_value=(True, set())):
+            _approve(conn, tenant_id=tenant_id, notice_id=notice_id,
+                     approver_ref=approver_ref, reason=reason,
+                     **{**kwargs,
+                        "expected_rendering_hash": None,
+                        "require_expected_rendering_hash": False})
         raise HTTPException(status_code=403,
                             detail="this seat has no approval right")
     if reason == "reviewed and approved":    # the walk's R3 approval
+        _approve(conn, tenant_id=tenant_id, notice_id=notice_id,
+                 approver_ref=approver_ref, reason=reason,
+                 **{**kwargs,
+                    "expected_rendering_hash": None,
+                    "require_expected_rendering_hash": False})
         raise ValueError("the words changed after they were reviewed")
-    return approval
+    return _approve(conn, tenant_id=tenant_id, notice_id=notice_id,
+                    approver_ref=approver_ref, reason=reason, **kwargs)
 
 
 _pool = api.run_in_threadpool
@@ -352,6 +382,9 @@ def _breaks():
                           _reconcile_without_the_list),
         mock.patch.object(console_api, "resolve_stale_task",
                           _resolve_again_then_refuse),
+        mock.patch.object(console_api, "_require_any_notice_approver",
+                          during("1.5b", _allow_approver_precheck,
+                                 _require_any_notice_approver)),
         mock.patch.object(console_api, "record_approval",
                           _approve_then_refuse),
         mock.patch.object(api, "run_in_threadpool",
@@ -949,7 +982,13 @@ def _filed_with_other_words(conn, **kwargs):
 
 def _approval_recorded_as_the_dispatcher(conn, *, approver_ref, **kwargs):
     """R3: the approval is recorded under the dispatcher, whoever pressed."""
-    return _approve(conn, approver_ref=case.DISPATCHER, **kwargs)
+    from unittest import mock
+    from packages.spine.notify import compose as _compose
+    kwargs = {**kwargs, "expected_rendering_hash": None,
+              "require_expected_rendering_hash": False}
+    with mock.patch.object(_compose, "_read_approver_roles",
+                           return_value=(True, set())):
+        return _approve(conn, approver_ref=case.DISPATCHER, **kwargs)
 
 
 def _approval_not_written(conn, **kwargs):

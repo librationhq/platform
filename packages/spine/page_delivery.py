@@ -162,6 +162,10 @@ from packages.spine.reasons import (
     require_canonical_uuid,
     require_visible_single_line,
 )
+from packages.spine.record_requests import (
+    UNANSWERED_KIND as RECORD_KIND,
+    live_counted_page_counts,
+)
 from packages.spine.tenancy import assert_session_tenant
 
 _TX_IDLE = _PgTransactionStatus.IDLE
@@ -661,6 +665,38 @@ BACKUP_BODY = ("Libration page: you are the named backup, and an urgent "
                "the dispatch list to acknowledge it (ref {page_id}). No "
                "details are sent by text.")
 
+# DRAFT (A6, #1522 / R12 A): operator words, unseated — shown marked DRAFT on
+# fictional campuses until the founder seats them.
+RECORD_REQUEST_COUNTED_BODY = (
+    "Libration page (DRAFT): {count_phrase} waiting for an answer. Sign in to "
+    "the console and open the dispatch list to acknowledge this page "
+    "(ref {page_id}). No details are sent by text.")
+
+# DRAFT (A6, #1522 / R12 A): operator words, unseated — shown marked DRAFT on
+# fictional campuses until the founder seats them.
+RECORD_REQUEST_COUNTED_BACKUP_BODY = (
+    "Libration page (DRAFT): you are the named backup, and {count_phrase} "
+    "gone unanswered. Sign in to the console and open the dispatch list to "
+    "acknowledge this page (ref {page_id}). No details are sent by text.")
+
+
+def _page_body(*, slot: str, page_id, subject_kind: str | None = None,
+               item_count: int | None = None) -> str:
+    """Format the SMS body for a page attempt (zero PII: counts and page_id
+    ref only, never a requester or question text)."""
+    if subject_kind == RECORD_KIND and item_count is not None:
+        if slot == "backup":
+            phrase = (f"{item_count} question has" if item_count == 1
+                      else f"{item_count} questions have")
+            return RECORD_REQUEST_COUNTED_BACKUP_BODY.format(
+                count_phrase=phrase, page_id=page_id)
+        phrase = (f"{item_count} question is" if item_count == 1
+                  else f"{item_count} questions are")
+        return RECORD_REQUEST_COUNTED_BODY.format(
+            count_phrase=phrase, page_id=page_id)
+    return (BACKUP_BODY if slot == "backup" else PAGE_BODY).format(
+        page_id=page_id)
+
 #: PROVISIONAL (ruling 72; PS-118): the backup's ack clock, a send-policy
 #: row read loudly as `paging._ack_minutes` reads the primary's.
 BACKUP_ACK = "oncall_backup_ack"
@@ -998,17 +1034,33 @@ def escalate_due(conn, *, tenant_id: str, out=None) -> dict:
                 cur, conn=conn, default_only=opened_rr, action="escalate_due"
             )
             cur.execute(
-                "SELECT p.page_id FROM spine.pages p "
+                "SELECT p.page_id, p.subject_kind, p.item_count "
+                "FROM spine.pages p "
                 "WHERE p.tenant_id = %s AND p.acked_at IS NULL "
                 "  AND p.stale_sealed_at IS NOT NULL "
                 "  AND NOT EXISTS (SELECT 1 FROM spine.page_deliveries d "
                 "    WHERE d.tenant_id = %s AND d.page_id = p.page_id) "
                 "ORDER BY p.stale_sealed_at, p.page_id", (tenant_id, tenant_id))
-            due = [r[0] for r in cur.fetchall()]
-    for page_id in due:
+            due = cur.fetchall()
+        counted_due = {
+            str(pid): ic
+            for pid, kind, ic in due
+            if kind == RECORD_KIND and ic is not None
+        }
+        live_due = (
+            live_counted_page_counts(
+                conn, tenant_id=tenant_id, page_fallbacks=counted_due)
+            if counted_due else {}
+        )
+    for page_id, subject_kind, item_count in due:
+        if (subject_kind == RECORD_KIND and item_count is not None
+                and live_due.get(str(page_id).lower(), item_count) == 0):
+            continue
         try:
             with conn.transaction(), conn.cursor() as cur:
-                moved = _escalate_one(cur, tenant_id, page_id, conn=conn)
+                moved = _escalate_one(
+                    cur, tenant_id, page_id, conn=conn,
+                    subject_kind=subject_kind, item_count=item_count)
         except psycopg.Error as exc:
             if _is_fatal_world_error(conn, exc):
                 raise
@@ -1021,7 +1073,8 @@ def escalate_due(conn, *, tenant_id: str, out=None) -> dict:
     return out
 
 
-def _escalate_one(cur, tenant_id, page_id, *, conn=None):
+def _escalate_one(cur, tenant_id, page_id, *, conn=None,
+                  subject_kind=None, item_count=None):
     assert_session_tenant(cur, tenant_id)
     _require_read_committed(
         cur, conn=conn, default_only=False, action="escalate_one"
@@ -1029,6 +1082,14 @@ def _escalate_one(cur, tenant_id, page_id, *, conn=None):
     page = _lock_page(cur, tenant_id, page_id)
     if page is None or page[0] is not None or page[1] is None:
         return None
+    if (subject_kind == RECORD_KIND and item_count is not None
+            and conn is not None):
+        pid = require_canonical_uuid(page_id, field="page_id")
+        if live_counted_page_counts(
+            conn, tenant_id=tenant_id,
+            page_fallbacks={pid: item_count},
+        ).get(pid, item_count) == 0:
+            return None
     cur.execute(
         "SELECT s.payload->>'cascade' FROM spine.event_staging s "
         "WHERE s.tenant_id = %s AND s.literal = 'page.stale_escalated' "
@@ -1113,7 +1174,10 @@ def _escalate_one(cur, tenant_id, page_id, *, conn=None):
     return "manual" if cur.fetchone() is not None else None
 
 
-def _manual_unroutable_appeal(conn, *, tenant_id: str, page_id) -> bool:
+def _manual_unroutable_appeal(
+    conn, *, tenant_id: str, page_id,
+    subject_kind=None, item_count=None,
+) -> bool:
     """Issue #730: an unanswered-appeal page whose campus has no eligible
     roster seat (primary and any backup are contested, shield seats, or
     inactive) suppresses SMS delivery and transitions directly to
@@ -1124,6 +1188,13 @@ def _manual_unroutable_appeal(conn, *, tenant_id: str, page_id) -> bool:
         page = _lock_page(cur, tenant_id, page_id)
         if page is None or page[0] is not None:
             return False
+        if subject_kind == RECORD_KIND and item_count is not None:
+            pid = require_canonical_uuid(page_id, field="page_id")
+            if live_counted_page_counts(
+                conn, tenant_id=tenant_id,
+                page_fallbacks={pid: item_count},
+            ).get(pid, item_count) == 0:
+                return False
         cur.execute(
             "INSERT INTO spine.page_deliveries (tenant_id, page_id, "
             "sealed_cascade, phase, escalated_at, manual_required_at) "
@@ -1149,7 +1220,8 @@ def expire_backups(conn, *, tenant_id: str, out=None) -> dict:
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             cur.execute(
-                "SELECT d.page_id FROM spine.page_deliveries d "
+                "SELECT d.page_id, p.subject_kind, p.item_count "
+                "FROM spine.page_deliveries d "
                 "JOIN spine.pages p ON p.tenant_id = d.tenant_id "
                 "  AND p.page_id = d.page_id "
                 "WHERE d.tenant_id = %s AND p.tenant_id = %s "
@@ -1157,13 +1229,33 @@ def expire_backups(conn, *, tenant_id: str, out=None) -> dict:
                 "  AND d.backup_deadline <= clock_timestamp() "
                 "  AND p.acked_at IS NULL "
                 "ORDER BY d.backup_deadline, d.page_id", (tenant_id, tenant_id))
-            due = [r[0] for r in cur.fetchall()]
-    for page_id in due:
+            due = cur.fetchall()
+        counted_due = {
+            str(pid): ic
+            for pid, kind, ic in due
+            if kind == RECORD_KIND and ic is not None
+        }
+        live_due = (
+            live_counted_page_counts(
+                conn, tenant_id=tenant_id, page_fallbacks=counted_due)
+            if counted_due else {}
+        )
+    for page_id, subject_kind, item_count in due:
+        if (subject_kind == RECORD_KIND and item_count is not None
+                and live_due.get(str(page_id).lower(), item_count) == 0):
+            continue
         try:
             with conn.transaction(), conn.cursor() as cur:
                 assert_session_tenant(cur, tenant_id)
                 if _lock_page(cur, tenant_id, page_id) is None:
                     continue
+                if subject_kind == RECORD_KIND and item_count is not None:
+                    pid = require_canonical_uuid(page_id, field="page_id")
+                    if live_counted_page_counts(
+                        conn, tenant_id=tenant_id,
+                        page_fallbacks={pid: item_count},
+                    ).get(pid, item_count) == 0:
+                        continue
                 cur.execute(
                     "UPDATE spine.page_deliveries d "
                     "SET phase = 'manual_required', "
@@ -1244,7 +1336,8 @@ def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
                 "this page is not waiting for a manual-path record")
         cur.execute(
             "SELECT d.phase, p.acked_at IS NULL, p.card_id, "
-            "       d.backup_deadline <= clock_timestamp() "
+            "       d.backup_deadline <= clock_timestamp(), "
+            "       p.subject_kind, p.item_count "
             "FROM spine.page_deliveries d "
             "JOIN spine.pages p ON p.tenant_id = d.tenant_id "
             "  AND p.page_id = d.page_id "
@@ -1254,6 +1347,14 @@ def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
         overdue_backup = bool(row is not None and row[0] == "backup" and row[3])
         if (row is None or not row[1] or
                 (row[0] != "manual_required" and not overdue_backup)):
+            raise ManualFallbackRefused(
+                "this page is not waiting for a manual-path record")
+        subject_kind, item_count = row[4], row[5]
+        if (subject_kind == RECORD_KIND and item_count is not None
+                and live_counted_page_counts(
+                    conn, tenant_id=tenant_id,
+                    page_fallbacks={page_id: item_count},
+                ).get(page_id, item_count) == 0):
             raise ManualFallbackRefused(
                 "this page is not waiting for a manual-path record")
         if overdue_backup:
@@ -1355,7 +1456,7 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
     with conn.cursor() as cur:
         cur.execute(
             "SELECT a.page_id, a.slot, a.roster_revision, a.attempt_id, "
-            "       r.endpoint "
+            "       r.endpoint, p.subject_kind, p.item_count "
             "FROM spine.page_delivery_attempts a "
             "JOIN spine.pages p ON p.tenant_id = a.tenant_id "
             "  AND p.page_id = a.page_id "
@@ -1392,20 +1493,35 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             {"t": tenant_id, "appeal_kind": APPEAL_KIND,
              "non_contested": _NON_CONTESTED_ACTS})
         resends = cur.fetchall()
-    for page_id, slot, revision, first_attempt, endpoint in resends:
+    resend_live = _live_record_request_counts(
+        conn, tenant_id=tenant_id,
+        page_fallbacks={
+            str(pid): ic
+            for pid, _s, _r, _fa, _ep, kind, ic in resends
+            if kind == RECORD_KIND and ic is not None
+        })
+    for (page_id, slot, revision, first_attempt, endpoint,
+         subject_kind, item_count) in resends:
         if page_id in touched:
             continue
         touched.add(page_id)
+        if subject_kind == RECORD_KIND and item_count is not None:
+            live_count = resend_live.get(str(page_id).lower(), item_count)
+            if live_count == 0:
+                continue
+            item_count = live_count
         _attempt(conn, out, tenant_id=tenant_id, wire=wire,
                  wire_name=wire_name, page_id=page_id, slot=slot,
                  try_no=TRIES, revision=revision, client_ref=first_attempt,
-                 endpoint=endpoint, judgment=judgment)
+                 endpoint=endpoint, judgment=judgment,
+                 subject_kind=subject_kind, item_count=item_count)
 
     # The bound backup seat gets the first try once, through the same
     # freeze-aware, one-try arbiter as the primary.
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT d.page_id, d.roster_revision, r.endpoint "
+            "SELECT d.page_id, d.roster_revision, r.endpoint, "
+            "       p.subject_kind, p.item_count "
             "FROM spine.page_deliveries d "
             "JOIN spine.pages p ON p.tenant_id = d.tenant_id "
             "  AND p.page_id = d.page_id "
@@ -1429,10 +1545,22 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             {"t": tenant_id, "appeal_kind": APPEAL_KIND,
              "non_contested": _NON_CONTESTED_ACTS})
         backups = cur.fetchall()
-    for page_id, revision, endpoint in backups:
+    backup_live = _live_record_request_counts(
+        conn, tenant_id=tenant_id,
+        page_fallbacks={
+            str(pid): ic
+            for pid, _r, _ep, kind, ic in backups
+            if kind == RECORD_KIND and ic is not None
+        })
+    for page_id, revision, endpoint, subject_kind, item_count in backups:
         if page_id in touched:
             continue
         touched.add(page_id)
+        if subject_kind == RECORD_KIND and item_count is not None:
+            live_count = backup_live.get(str(page_id).lower(), item_count)
+            if live_count == 0:
+                continue
+            item_count = live_count
         if type(endpoint) is not str or not has_visible_character(endpoint):
             # #3468: never burn Backup Try 1 as permanent refused when the
             # bound backup row carries a blank/invisible endpoint; advance
@@ -1442,6 +1570,13 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
                 page = _lock_page(cur, tenant_id, page_id)
                 if page is None or page[0] is not None:
                     continue
+                if subject_kind == RECORD_KIND and item_count is not None:
+                    pid = require_canonical_uuid(page_id, field="page_id")
+                    if live_counted_page_counts(
+                        conn, tenant_id=tenant_id,
+                        page_fallbacks={pid: item_count},
+                    ).get(pid, item_count) == 0:
+                        continue
                 cur.execute(
                     "UPDATE spine.page_deliveries d "
                     "SET phase = 'manual_required', "
@@ -1461,7 +1596,8 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
         _attempt(conn, out, tenant_id=tenant_id, wire=wire,
                  wire_name=wire_name, page_id=page_id, slot="backup",
                  try_no=1, revision=revision, client_ref=attempt_id,
-                 endpoint=endpoint, attempt_id=attempt_id, judgment=judgment)
+                 endpoint=endpoint, attempt_id=attempt_id, judgment=judgment,
+                 subject_kind=subject_kind, item_count=item_count)
 
     # steps 2-4: a first try for every unanswered page with none, unless
     # `_attempt` holds it.
@@ -1491,7 +1627,7 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
         backup_elig_sql = "FALSE"
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT p.page_id, p.subject_kind, p.contact_ref, "
+            "SELECT p.page_id, p.subject_kind, p.contact_ref, p.item_count, "
             "  CASE WHEN p.subject_kind = %(appeal_kind)s THEN ("
             + _appeal_seat_eligible_sql("%(primary_seat)s::text",
                                         "p.subject_id")
@@ -1515,11 +1651,23 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
     backup_has_endpoint = (
         type(backup_endpoint) is str
         and has_visible_character(backup_endpoint))
-    for (page_id, subject_kind, contact_ref, primary_eligible,
+    due_live = _live_record_request_counts(
+        conn, tenant_id=tenant_id,
+        page_fallbacks={
+            str(pid): ic
+            for pid, kind, _cr, ic, _pe, _be in due
+            if kind == RECORD_KIND and ic is not None
+        })
+    for (page_id, subject_kind, contact_ref, item_count, primary_eligible,
          backup_eligible) in due:
         if page_id in touched:
             continue
         touched.add(page_id)
+        if subject_kind == RECORD_KIND and item_count is not None:
+            live_count = due_live.get(str(page_id).lower(), item_count)
+            if live_count == 0:
+                continue
+            item_count = live_count
         if subject_kind == APPEAL_KIND:
             # Issue #730 & #3468: an unanswered-appeal page never texts a
             # contested, shield, inactive, or blank-endpoint roster seat.
@@ -1535,7 +1683,8 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
                 slot, target_endpoint = "backup", backup_endpoint
             else:
                 if _manual_unroutable_appeal(
-                        conn, tenant_id=tenant_id, page_id=page_id):
+                        conn, tenant_id=tenant_id, page_id=page_id,
+                        subject_kind=subject_kind, item_count=item_count):
                     out["manual"] += 1
                 continue
         else:
@@ -1551,7 +1700,8 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
                 slot, target_endpoint = "backup", backup_endpoint
             else:
                 if _manual_unroutable_appeal(
-                        conn, tenant_id=tenant_id, page_id=page_id):
+                        conn, tenant_id=tenant_id, page_id=page_id,
+                        subject_kind=subject_kind, item_count=item_count):
                     out["manual"] += 1
                 continue
         attempt_id = uuid.uuid4()
@@ -1559,7 +1709,8 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
                  wire_name=wire_name, page_id=page_id, slot=slot,
                  try_no=1, revision=revision, client_ref=attempt_id,
                  endpoint=target_endpoint, attempt_id=attempt_id,
-                 judgment=judgment)
+                 judgment=judgment, subject_kind=subject_kind,
+                 item_count=item_count)
     return out
 
 
@@ -1574,8 +1725,33 @@ class _Refused:
         pass
 
 
+def _live_record_request_counts(
+    conn, *, tenant_id: str, page_fallbacks: dict[str, int],
+) -> dict[str, int]:
+    """Batch-compute live unanswered counts for counted record-request pages
+    inside ONE `_read_snapshot` so live `IDLE` connections return cleanly to
+    `IDLE` before network I/O (`opened`) or per-page write transactions."""
+    if not page_fallbacks:
+        return {}
+    with _read_snapshot(conn, require_repeatable_intrans=False):
+        return live_counted_page_counts(
+            conn, tenant_id=tenant_id, page_fallbacks=page_fallbacks)
+
+
+def _live_record_request_count(
+    conn, *, tenant_id: str, page_id, fallback_count: int,
+) -> int:
+    """Compute how many record requests carried by one counted page are still
+    unanswered at send time (#1522, R12 A)."""
+    counts = _live_record_request_counts(
+        conn, tenant_id=tenant_id, page_fallbacks={page_id: fallback_count})
+    pid = require_canonical_uuid(page_id, field="page_id")
+    return counts.get(pid, fallback_count)
+
+
 def _attempt(conn, out, *, tenant_id, wire, wire_name, page_id, slot,
-             try_no, revision, client_ref, endpoint, judgment, attempt_id=None):
+             try_no, revision, client_ref, endpoint, judgment, attempt_id=None,
+             subject_kind=None, item_count=None):
     """The wire opened, the freeze read, intent (committed), act, fenced result.
 
     **THE WIRE IS ASKED FIRST (#502 slice 2).** `provider.opened` connects and writes nothing. A provider that
@@ -1591,12 +1767,20 @@ def _attempt(conn, out, *, tenant_id, wire, wire_name, page_id, slot,
     no row, counted `not_attempted`, the page still owed. The time inside
     `opened` is this try's first wire time; a refusal there is judged by
     what `opened` raised, never by the `_Refused` stand-in."""
+    if subject_kind == RECORD_KIND and item_count is not None:
+        live_count = _live_record_request_count(
+            conn, tenant_id=tenant_id, page_id=page_id,
+            fallback_count=item_count)
+        if live_count == 0:
+            return
+        item_count = live_count
     if judgment.closed():
         out["not_attempted"] = out.get("not_attempted", 0) + 1
         return
     attempt_id = attempt_id or uuid.uuid4()
     lease_token = uuid.uuid4()
-    body = (BACKUP_BODY if slot == "backup" else PAGE_BODY).format(page_id=page_id)
+    body = _page_body(slot=slot, page_id=page_id,
+                      subject_kind=subject_kind, item_count=item_count)
     refusal = None
     began = judgment.now()
     try:
@@ -1624,7 +1808,8 @@ def _attempt(conn, out, *, tenant_id, wire, wire_name, page_id, slot,
         _attempt_open(conn, out, tenant_id=tenant_id, wire_open=wire_open, wire_name=wire_name,
                       page_id=page_id, slot=slot, try_no=try_no, revision=revision, client_ref=client_ref,
                       attempt_id=attempt_id, lease_token=lease_token, judgment=judgment,
-                      opened_for=opened_for, refusal=refusal)
+                      opened_for=opened_for, refusal=refusal,
+                      subject_kind=subject_kind, item_count=item_count)
     except BaseException:
         body_failed = True
         raise
@@ -1638,7 +1823,8 @@ def _attempt(conn, out, *, tenant_id, wire, wire_name, page_id, slot,
 
 
 def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, try_no, revision, client_ref,
-                  attempt_id, lease_token, judgment, opened_for, refusal):
+                  attempt_id, lease_token, judgment, opened_for, refusal,
+                  subject_kind=None, item_count=None):
     """The intent and the send of one open try. `opened_for` is the wire
     time `opened` took; `refusal` is what `opened` raised, if it refused.
     The judgment hears this try once, at its end (#946)."""
@@ -1658,6 +1844,15 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
                 out["held"] += 1
                 closed_unwritten()
                 return  # no row, no wire
+            if subject_kind == RECORD_KIND and item_count is not None:
+                pid = require_canonical_uuid(page_id, field="page_id")
+                live_now = live_counted_page_counts(
+                    conn, tenant_id=tenant_id,
+                    page_fallbacks={pid: item_count},
+                ).get(pid, item_count)
+                if live_now != item_count:
+                    closed_unwritten()
+                    return  # count changed (0 or drifted) while wire opened; no row, no wire
             # #3583: serialize against concurrent operator deactivation and
             # Ruling-140 shield promotion after _lock_page() in canonical
             # acyclic order: spine.pages (FOR UPDATE) -> spine.operators

@@ -13,10 +13,8 @@ the mark. The result never says so: a marked step that passes prints FAILED,
 "passed without its issue's change: find out why", because a pass the walk
 did not expect may have another cause (a login that can become the owner
 passes #464's step, and passed #510's before it landed). A step that fails with no owning issue is
-not marked. Two marks cannot
-flip on their issue's landing alone (R4 #486, R5 #619; 4c #635 now walks):
-each says so in its mark and its row, and names what the change that lands
-its issue must update in the step.
+not marked. All three marks that could not
+flip on their issue's landing alone (R4 #486, R5 #619, and 4c #635) now walk.
 
 **COMPLETE MEANS ALL OF IT.** The last line of the result says `complete:
 yes` only when no step says NOT BUILT or FAILED, no screen a person meets
@@ -484,23 +482,23 @@ STEPS = {
         "E) is understood and drafted, card B holds a draft, and an open "
         "clock waits at the desk, each read in the approver's own session"),
     "test_81_a_carrier_message_delivered_twice_makes_one_report": (
-        "R4", "refusal: the stand-in carrier delivers the same text from the "
-        "same phone twice to today's webhook; the first delivery makes "
-        "exactly one report, and the two make one (the walk's own count). "
-        "This step "
-        "cannot flip on #486's landing alone: the change that lands #486 "
-        "must put the carrier's message id into these two deliveries"),
+        "R4", "refusal: the stand-in carrier delivers the same text with one "
+        "carrier message id twice to the webhook, then a distinct carrier "
+        "message id with the same text; the first makes one report, the retry "
+        "leaves one report and repeats the recorded outcome, the distinct "
+        "message is admitted separately, and each delivery's reply matches "
+        "what was filed (#486, #812)"),
     "test_82_an_operator_act_sent_twice_is_applied_once": (
-        "R5a", "refusal: the approver resolves one open clock twice; the "
-        "first is taken, the repeat is refused and the clock is gone from "
-        "her list; the answer the first recorded (who, when, the note: the "
-        "walk's own read, no operator read shows it) is unchanged by the "
-        "repeat: applied once"),
+        "R5a", "refusal: the approver resolves one open clock twice with the "
+        "same command id (replayed without re-applying) and once directly "
+        "without a command id (refused); the clock is gone from her list and "
+        "the answer the first recorded (who, when, the note: the walk's own "
+        "read, no operator read shows it) is unchanged by either repeat: "
+        "applied once"),
     "test_83_a_repeated_operator_act_answers_its_known_outcome": (
-        "R5", "refusal: the repeat of that act answers the act's known "
-        "outcome (the same status and body as the first). This step cannot "
-        "flip on #619's landing alone: the change that lands #619 must send "
-        "R5a's two acts through the command id it adds"),
+        "R5", "the repeat of that act with the same command id answers the "
+        "act's known outcome (the same status and body as the first), and "
+        "known-ID lookup recovers that committed outcome"),
     "test_84_the_words_change_after_the_approver_reviewed_them": (
         "R3a", "the approver reads card E's draft in her session; the "
         "dispatcher then types an instruction into it; her session's read "
@@ -618,7 +616,9 @@ CANNOT_FAIL: dict = {}
 #: The steps whose passing means the product refused what it must refuse.
 REFUSALS = {"test_15_a_stranger_cannot_reach_her_report",
             "test_16_no_session_a_forged_session_and_another_campus_are_refused",
-            "test_82_an_operator_act_sent_twice_is_applied_once"}
+            "test_82_an_operator_act_sent_twice_is_applied_once",
+            "test_85_an_approval_made_stale_by_changed_words_is_refused",
+            "test_86_only_a_seat_with_the_approval_right_approves"}
 
 #: Where a person meets a screen. ("web", name, file, [routes it calls]):
 #: a screen under web/src; ("page", name, route): a page the API serves
@@ -882,6 +882,13 @@ class CompletionWalk(unittest.TestCase):
                         "tenant_id = %s", (living.CAMPUS_TZ, T1))
             cur.execute("INSERT INTO spine.oncall_contacts (tenant_id, "
                         "contact_ref) VALUES (%s, %s)", (T1, case.ONCALL))
+            cur.execute(
+                "INSERT INTO spine.operator_command_windows "
+                "(tenant_id, issue_from, issue_until, replay_until, policy_ref) "
+                "VALUES (%s, clock_timestamp() - interval '1 hour', "
+                "clock_timestamp() + interval '1 hour', "
+                "clock_timestamp() + interval '2 hours', "
+                "'walk-fictional-command-window')", (T1,))
             for ref, phone in case.PHONE.items():
                 cur.execute(
                     "INSERT INTO spine.memberships (tenant_id, member_ref, "
@@ -1389,7 +1396,10 @@ class CompletionWalk(unittest.TestCase):
         card, = self.need("a_card")
         [notice] = self.notices(card)
         self.case["a_notice"] = notice["notice_id"]
+        self.case["a_digest"] = notice.get("rendering_hash")
         self.assertEqual(notice["state"], "draft")
+        self.assertIsInstance(notice.get("rendering_hash"), str)
+        self.assertEqual(len(notice["rendering_hash"]), 64)
         # what she would approve: words that name the place, addressed to
         # the people who use the opener (the case's four, seeded on it)
         self.assertIn(case.PLACE, (notice.get("words") or {}).get("body")
@@ -1468,9 +1478,10 @@ class CompletionWalk(unittest.TestCase):
 
     def test_16_no_session_a_forged_session_and_another_campus_are_refused(
             self):
-        card, notice = self.need("a_card", "a_notice")
+        card, notice, digest = self.need("a_card", "a_notice", "a_digest")
         act = f"/api/console/notices/{notice}/approve"
-        body = {"reason": "the people who use this entrance must be told"}
+        body = {"reason": "the people who use this entrance must be told",
+                "rendering_hash": digest}
         nobody = self.TestClient(self.app)
         self.addCleanup(nobody.close)
         self.assertEqual(nobody.post(act, json=body).status_code, 401)
@@ -1519,12 +1530,13 @@ class CompletionWalk(unittest.TestCase):
                          "the lane still waits on an acknowledged assignment")
 
     def test_18_the_approver_approves_and_each_fate_is_recorded(self):
-        card, notice = self.need("a_card", "a_notice")
+        card, notice, digest = self.need("a_card", "a_notice", "a_digest")
         phones = {ref: len(self.carrier.phone(p))
                   for ref, p in case.PHONE.items()}
         r = self.seat(case.APPROVER).post(
             f"/api/console/notices/{notice}/approve",
-            json={"reason": "the people who use this entrance must be told"})
+            json={"reason": "the people who use this entrance must be told",
+                  "rendering_hash": digest})
         self.assertEqual(r.status_code, 200, r.text)
         self.beat()
         # each phone, at the stand-in carrier: what arrived with this send
@@ -1962,7 +1974,8 @@ class CompletionWalk(unittest.TestCase):
         notice = draft["notice_id"]
         approved = self.seat(case.APPROVER).post(
             f"/api/console/notices/{notice}/approve",
-            json={"reason": "the people at the west door must know"})
+            json={"reason": "the people at the west door must know",
+                  "rendering_hash": draft["rendering_hash"]})
         self.assertEqual(approved.status_code, 200, approved.text)
         self.case["d_notice"] = notice
         phones = {ref: len(self.carrier.phone(p))
@@ -2230,52 +2243,97 @@ class CompletionWalk(unittest.TestCase):
         self.assertTrue(drafts, "card B holds no draft")
         self.case["b_draft"] = drafts[0]
 
-    @unittest.expectedFailure
     def test_81_a_carrier_message_delivered_twice_makes_one_report(self):
-        """EXPECTED_FAILURE: #486 one carrier message delivered twice makes one report; this step cannot flip on #486's landing alone: the change that lands #486 must put the carrier's message id into this step's two deliveries and remove this mark.
-        (Pins today's webhook: a delivery carries no carrier id, so the same
-        message is the same phone and the same words, delivered twice. #486
-        keys identity on the carrier's message id, which today's webhook
-        does not take, and admits a distinct message with the same words
-        separately, so a correct cure leaves this step as it is until its
-        change edits it. Before the promise, the first delivery must have
-        made a report: a texted report silently lost is not #486's gap.)
-        EXPECTED_FAILURE_PATH: packages/spine/api/app.py
+        """#486 and #812 step R4: one carrier message delivered twice makes one
+        report and repeats the recorded outcome; a distinct carrier message
+        carrying the same text is admitted separately; and each delivery's
+        reply is compared with what was actually filed. ~~EXPECTED_FAILURE~~
+        kept since #486 and #812 step R4 landed, so no longer marked.
         """
         text = "The Aspen west door opener is jammed half open."
+        msg_id = "SM-walk-r4-001"
+        distinct_id = "SM-walk-r4-002"
         count = ("SELECT count(*) FROM spine.reports WHERE tenant_id = %s "
                  "AND content_text = %s")
         first = self.carrier.text_in(self.wire, from_number=case.TEXTER,
-                                     body=text)
+                                     body=text, carrier_message_id=msg_id)
         self.assertEqual(first.status_code, 200, first.text)
         # the reports the first delivery made (the walk's own count)
         [(made_first,)] = self.read(count, T1, text)
         self.assertEqual(made_first, 1, "the first delivery of a texted "
                          f"report did not make exactly one report: it made "
                          f"{made_first} ({first.text})")
+        self.assertEqual(
+            case.check_sms_delivery_reply(first.json(), filed_delta=made_first),
+            [],
+            f"the first delivery's reply did not match what was filed: "
+            f"{first.text}",
+        )
         again = self.carrier.text_in(self.wire, from_number=case.TEXTER,
-                                     body=text)
+                                     body=text, carrier_message_id=msg_id)
         self.assertEqual(again.status_code, 200, again.text)
         [(made,)] = self.read(count, T1, text)
-        self.promise("#486", made == 1, f"one message delivered twice made "
-                     f"{made} reports")
+        self.assertEqual(made, 1, f"one message delivered twice made "
+                         f"{made} reports")
+        self.assertEqual(
+            case.check_sms_delivery_reply(
+                again.json(), filed_delta=made - made_first,
+                expected=first.json()),
+            [],
+            f"the duplicate retry's reply did not match the recorded outcome: "
+            f"{again.text}",
+        )
+        distinct = self.carrier.text_in(self.wire, from_number=case.TEXTER,
+                                        body=text,
+                                        carrier_message_id=distinct_id)
+        self.assertEqual(distinct.status_code, 200, distinct.text)
+        [(made_distinct,)] = self.read(count, T1, text)
+        self.assertEqual(
+            made_distinct, 2,
+            f"a distinct carrier message with the same text was not admitted "
+            f"separately: {made_distinct} ({distinct.text})",
+        )
+        self.assertEqual(
+            case.check_sms_delivery_reply(
+                distinct.json(), filed_delta=made_distinct - made),
+            [],
+            f"the distinct delivery's reply did not match what was filed: "
+            f"{distinct.text}",
+        )
 
     def test_82_an_operator_act_sent_twice_is_applied_once(self):
+        import uuid
+        from packages.spine.api.operator_commands import COMMAND_ID_HEADER
         task, = self.need("r5_task")
         desk = self.seat(case.APPROVER)
         act = {"reason": "answered at the desk"}
+        pg_now = self.read("SELECT clock_timestamp()")[0][0]
+        milliseconds = int(pg_now.timestamp() * 1000)
+        entropy = uuid.uuid4().int & ((1 << 74) - 1)
+        cmd_id = str(uuid.UUID(
+            int=(milliseconds << 80) | (7 << 76) | (2 << 62)
+            | ((entropy >> 62) << 64) | (entropy & ((1 << 62) - 1))))
+        headers = {COMMAND_ID_HEADER: cmd_id}
         answer = ("SELECT resolved_by, resolved_at, resolution_note FROM "
                   "spine.escalation_tasks WHERE tenant_id = %s AND "
                   "task_id = %s")
-        first = desk.post(f"/api/console/stale/{task}/resolve", json=act)
+        first = desk.post(f"/api/console/stale/{task}/resolve", json=act,
+                          headers=headers)
         self.assertEqual(first.status_code, 200, first.text)
         # the answer the first act recorded: who, when, the note (the
         # walk's own read: no operator read shows an answered clock)
         [recorded] = self.read(answer, T1, task)
         self.assertEqual((recorded[0], recorded[2]),
                          (case.APPROVER, act["reason"]), recorded)
-        again = desk.post(f"/api/console/stale/{task}/resolve", json=act)
-        self.assertGreaterEqual(again.status_code, 400,
+        again = desk.post(f"/api/console/stale/{task}/resolve", json=act,
+                          headers=headers)
+        self.assertEqual(again.status_code, 200, again.text)
+        self.assertEqual(self.read(answer, T1, task), [recorded],
+                         "the command-id repeat rewrote the recorded answer")
+        # direct repeat without a command id still refuses cleanly (DD-051)
+        direct_again = desk.post(f"/api/console/stale/{task}/resolve",
+                                 json=act)
+        self.assertGreaterEqual(direct_again.status_code, 400,
                                 "a repeat of one act was applied again")
         listed = desk.get("/api/console/stale")
         self.assertNotIn(task, [t["task_id"] for t in
@@ -2284,31 +2342,28 @@ class CompletionWalk(unittest.TestCase):
         self.assertEqual(self.read(answer, T1, task), [recorded],
                          "the repeat rewrote the recorded answer while it "
                          "answered that nothing was written")
-        print(f"\n--- step R5a: the repeat answered {again.status_code} "
-              f"{again.text[:200]}", file=sys.stderr)
-        self.case["r5"] = (first.status_code, first.json(),
+        print(f"\n--- step R5a: the command-id repeat answered "
+              f"{again.status_code} {again.text[:200]}; direct repeat "
+              f"answered {direct_again.status_code}", file=sys.stderr)
+        self.case["r5"] = (cmd_id, first.status_code, first.json(),
                            again.status_code, again.json())
 
-    @unittest.expectedFailure
     def test_83_a_repeated_operator_act_answers_its_known_outcome(self):
-        """EXPECTED_FAILURE: #619 a repeated triage act answers its known outcome; this step cannot flip on #619's landing alone: the change that lands #619 must send step R5a's two acts through the command id it adds and remove this mark.
-        (Pins today's stale-resolve route with no command id: the repeat of
-        step R5a must answer what the first answered. #619 keeps today's
-        direct actions working as they are, so today's 409 stays until its
-        change sends R5a's acts through its command id.)
-        EXPECTED_FAILURE_PATH: packages/spine/api/console_api.py
-        """
-        first_status, first, again_status, again = self.need("r5")[0]
+        cmd_id, first_status, first, again_status, again = self.need("r5")[0]
         task, = self.need("r5_task")
-        # outside the mark: what the first answered is what the route
-        # promises a taken resolve answers (the walk's literal shape)
         self.assertEqual((first_status, first),
                          (200, {"resolved": True, "task_id": task}),
                          "the first resolve's answer is not of the task it "
                          "resolved")
-        self.promise("#619", (again_status, again) == (first_status, first),
-                     f"the first answered {first_status}, the repeat "
-                     f"{again_status}: {again}")
+        self.assertEqual((again_status, again), (first_status, first),
+                         f"the first answered {first_status}, the repeat "
+                         f"{again_status}: {again}")
+        known = self.seat(case.APPROVER).get(
+            f"/api/console/commands/{cmd_id}")
+        self.assertEqual(known.status_code, 200, known.text)
+        self.assertEqual(known.json()["command_id"], cmd_id)
+        self.assertEqual(known.json()["operation"], "stale-resolve")
+        self.assertEqual(known.json()["state"], "committed")
 
     def test_84_the_words_change_after_the_approver_reviewed_them(self):
         card, notice = self.need("e_card", "e_notice")
@@ -2317,6 +2372,9 @@ class CompletionWalk(unittest.TestCase):
         self.assertEqual([(n["notice_id"], n["state"]) for n in reviewed],
                          [(notice, "draft")])
         self.assertNotIn(line, reviewed[0]["words"]["body"])
+        reviewed_hash = reviewed[0].get("rendering_hash")
+        self.assertIsInstance(reviewed_hash, str)
+        self.assertEqual(len(reviewed_hash), 64)
         typed = self.seat(case.DISPATCHER).post(
             f"/api/console/notices/{notice}/instruction", json={"line": line})
         self.assertEqual(typed.status_code, 200, typed.text)
@@ -2325,39 +2383,46 @@ class CompletionWalk(unittest.TestCase):
         self.assertEqual(now["state"], "draft", now)
         self.assertIn(line, now["words"]["body"],
                       "the typed line is not in the words she would approve")
+        self.assertNotEqual(now.get("rendering_hash"), reviewed_hash,
+                            "changing the draft words did not change its "
+                            "rendering_hash")
+        self.case["e_reviewed_hash"] = reviewed_hash
         self.case["e_changed"] = now["words"]["body"]
 
-    @unittest.expectedFailure
     def test_85_an_approval_made_stale_by_changed_words_is_refused(self):
-        """EXPECTED_FAILURE: #493 an approval of words not reviewed is refused.
-        (Pins: refused means any 4xx and nothing written; no status code.)
-        EXPECTED_FAILURE_PATH: packages/spine/api/console_api.py
-        EXPECTED_FAILURE_PATH: packages/spine/notify/compose.py
+        """#493 (DD-033): an approval carrying the pre-change rendering_hash
+        (words not reviewed after the edit) is refused 409 and nothing is
+        written. ~~EXPECTED_FAILURE~~ kept since #493's landing, so no longer
+        marked.
         """
-        card, notice, _changed = self.need("e_card", "e_notice", "e_changed")
+        card, notice, _changed, reviewed_hash = self.need(
+            "e_card", "e_notice", "e_changed", "e_reviewed_hash")
         signed = self.seat(case.APPROVER).post(
             f"/api/console/notices/{notice}/approve",
-            json={"reason": "reviewed and approved"})
+            json={"reason": "reviewed and approved",
+                  "rendering_hash": reviewed_hash})
         state = [n["state"] for n in self.notices(card)
                  if n["notice_id"] == notice]
         # OUTSIDE THE PROMISE: the answer is true of the state it leaves
         self.consistent(signed, state, "the approval")
         if 200 <= signed.status_code < 300:
             self.approved_by(card, notice, case.APPROVER, sealed=False)
-        self.promise("#493", 400 <= signed.status_code < 500,
-                     f"the approval answered {signed.status_code} and the "
-                     f"notice is {state}")
+        self.assertTrue(400 <= signed.status_code < 500,
+                        f"the approval answered {signed.status_code} and the "
+                        f"notice is {state}")
 
-    @unittest.expectedFailure
     def test_86_only_a_seat_with_the_approval_right_approves(self):
-        """EXPECTED_FAILURE: #636 only a seat with the approval right approves.
-        (Pins: refused means any 4xx and nothing written; no status code.)
-        EXPECTED_FAILURE_PATH: packages/spine/api/console_api.py
+        """#636: only a seat with the approval right approves — even when
+        carrying the draft's current valid rendering_hash, the assignee's seat
+        is refused 403 and nothing is written. ~~EXPECTED_FAILURE~~ kept since
+        #636's landing, so no longer marked.
         """
         card, draft = self.need("b_card", "b_draft")
+        [b_notice] = [n for n in self.notices(card) if n["notice_id"] == draft]
         signed = self.seat(case.ASSIGNEE).post(
             f"/api/console/notices/{draft}/approve",
-            json={"reason": "approving from the assignee's seat"})
+            json={"reason": "approving from the assignee's seat",
+                  "rendering_hash": b_notice["rendering_hash"]})
         state = [n["state"] for n in self.notices(card)
                  if n["notice_id"] == draft]
         # OUTSIDE THE PROMISE: the answer is true of the state it leaves
@@ -2365,9 +2430,9 @@ class CompletionWalk(unittest.TestCase):
         if 200 <= signed.status_code < 300:
             # the record names the seat whose session pressed: the assignee
             self.approved_by(card, draft, case.ASSIGNEE, sealed=False)
-        self.promise("#636", 400 <= signed.status_code < 500,
-                     f"a seat with no approval right approved: "
-                     f"{signed.status_code}, the notice is {state}")
+        self.assertTrue(400 <= signed.status_code < 500,
+                        f"a seat with no approval right approved: "
+                        f"{signed.status_code}, the notice is {state}")
 
     def test_87_the_answer_to_her_contest_is_true_of_what_she_contested(self):
         """#635: the seat the product routed her contest to answers it with

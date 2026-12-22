@@ -2,7 +2,7 @@
 End-to-End Witness for Two-Human Retention Policy Proposals, Legal Holds, and
 Retention Clock Pauses HTTP + DB Guards.
 
-Covers on real PostgreSQL 18 with migration `0167_retention_policy_proposals.sql`:
+Covers on real PostgreSQL 18 with migration `0169_retention_policy_proposals.sql`:
   1. Schema & trigger invariants under `spine_app` (NOSUPERUSER, FORCE RLS):
      - DELETE and TRUNCATE on `spine.retention_policy_proposals` refused;
      - INSERT outside `pending` refused;
@@ -161,7 +161,7 @@ class Retention3743LivePgWitness(unittest.TestCase):
         self.assertEqual(login.status_code, 200, login.text)
         return client
 
-    def test_0167_triggers_rls_and_two_human_dual_control_http_e2e(self):
+    def test_0169_triggers_rls_and_two_human_dual_control_http_e2e(self):
         # 1. Unauthorized on_call seat gets 403 on GET /api/console/retention
         oncall_client = self._signed_in_client("oncall-3743")
         r_denied = oncall_client.get("/api/console/retention")

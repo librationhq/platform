@@ -304,6 +304,10 @@ class _FakeCursor:
             self._rows = [(1,)] if matched else []
             return
 
+        if low.startswith("select 1 from spine.assignment_states"):
+            self._rows = []
+            return
+
         if low.startswith("insert into spine.notices"):
             (
                 tenant_id,

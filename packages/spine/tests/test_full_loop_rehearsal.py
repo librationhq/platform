@@ -821,7 +821,8 @@ class FullLoopRehearsal(unittest.TestCase):
         signed = self.client.post(
             f"/api/console/notices/{notice}/approve",
             json={"reason": "the outage affects every Rehearsal Hall "
-                            "resident"})
+                            "resident",
+                  "rendering_hash": draft_read["rendering_hash"]})
         self.assertEqual(signed.status_code, 200, signed.text)
         self.assertEqual(signed.json()["approved_by"], SEAT,
                          "the sealed approver is not the seat the system "
@@ -1105,14 +1106,16 @@ class FullLoopRehearsal(unittest.TestCase):
             self.conn, tenant_id=T1, card_id=card, entities=[HALL],
             owner_ref=DESK, now=NOW)["notice_id"]
         self._sign_in()
-        shown_followup = [
+        followup_read = [
             n for n in self.client.get(
                 f"/api/console/cards/{card}/notices").json()["notices"]
-            if n["notice_id"] == followup][0]["recipient_count"]
+            if n["notice_id"] == followup][0]
+        shown_followup = followup_read["recipient_count"]
         self.assertEqual(
             self.client.post(f"/api/console/notices/{followup}/approve",
                              json={"reason": "the repair window is set and "
-                                             "the hall must be told"}
+                                             "the hall must be told",
+                                   "rendering_hash": followup_read["rendering_hash"]}
                              ).status_code, 200)
         with self.conn.cursor() as cur:
             cur.execute(
@@ -1151,7 +1154,8 @@ class FullLoopRehearsal(unittest.TestCase):
                          "console throws is not the one that governs sends")
         lifted = self.client.post(
             "/api/console/send-posture/freeze/lift",
-            json={"reason": "the main is capped and the crews are clear"})
+            json={"reason": "the main is capped and the crews are clear",
+                  "freeze_episode": thrown.json()["campus_episode"]})
         self.assertEqual(lifted.status_code, 200, lifted.text)
         self.assertTrue(lifted.json()["sends_open"])
         thawed = FakeWire()

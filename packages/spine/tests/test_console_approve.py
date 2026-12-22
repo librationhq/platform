@@ -93,6 +93,11 @@ class ApproveRoute(unittest.TestCase):
                 "'space-approve-1','space','Cadwell Commons','asserted_fact',"
                 "'{\"source_document\":\"plan.pdf\"}') ON CONFLICT DO NOTHING",
                 (T1, RELEASE, cls.ontology))
+            cur.execute(
+                "INSERT INTO spine.operator_roles (tenant_id, handle, role, "
+                "zone, granted_by) VALUES (%s,%s,'approver','space-approve-1',"
+                "'test-fixture') ON CONFLICT DO NOTHING",
+                (T1, OTHER_SEAT))
 
     @classmethod
     def tearDownClass(cls):
@@ -132,7 +137,25 @@ class ApproveRoute(unittest.TestCase):
         return self.client.post("/api/console/session/login",
                                 json={"handle": handle, "password": password})
 
+    def _digest_for(self, notice):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT card_id, state FROM spine.notices "
+                        "WHERE tenant_id = %s AND notice_id = %s",
+                        (T1, notice))
+            row = cur.fetchone()
+        if row is None or row[1] not in ("draft", "pending_approval"):
+            return None
+        for n in read_notices(self.conn, tenant_id=T1,
+                              card_id=str(row[0])).notices:
+            if n.notice_id == str(notice):
+                return n.rendering_hash
+        return None
+
     def _approve(self, notice, **body):
+        if "rendering_hash" not in body and "approver_ref" not in body:
+            digest = self._digest_for(notice)
+            if digest is not None:
+                body["rendering_hash"] = digest
         return self.client.post(f"/api/console/notices/{notice}/approve",
                                 json=body)
 

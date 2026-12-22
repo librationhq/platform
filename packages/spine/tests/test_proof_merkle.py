@@ -39,6 +39,7 @@ from packages.spine.store.merkle import leaf_hash, merkle_root  # noqa: E402
 from packages.spine.store.anchor import (  # noqa: E402
     checkpoint_card, checkpoint_digest, local_tsa_signer, verify_token)
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests._approver_seed import seed_approver_cur  # noqa: E402
 
 TENANT = "00000000-0000-4000-8000-0000000000c3"
 RELEASE = "proof-merkle-graph/v1"
@@ -94,6 +95,7 @@ class ProofMerkle(unittest.TestCase):
                 "synthetic) VALUES (%s,'proof-merkle','Proof Merkle College',"
                 "true) ON CONFLICT DO NOTHING", (TENANT,))
             cur.execute("SELECT set_config('app.tenant_id',%s,false)", (TENANT,))
+            seed_approver_cur(cur, TENANT, APPROVER)
             cur.execute("SELECT release_id FROM spine.ontology_types "
                         "WHERE kind='edge' LIMIT 1")
             cls.ontology = cur.fetchone()[0]

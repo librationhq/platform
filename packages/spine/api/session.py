@@ -1215,6 +1215,27 @@ def oidc_callback(
     prov = oidc.provider()
     if prov is None:
         raise (_oidc_misconfigured() if oidc.required() else _no_idp())
+    # RFC 6749 §4.1.2.1 & §3.1 (#3736): refuse error responses (even when
+    # `code` and `state` are also smuggled alongside `error`, or when `error`
+    # is blank) and refuse duplicate `state`/`code` HTTP Parameter Pollution
+    # BEFORE flow/state validation or any back-channel IdP exchange.
+    state_count = 0
+    code_count = 0
+    has_error = False
+    for key, _value in request.query_params.multi_items():
+        low = key.casefold()
+        if low in ("error", "error_description", "error_uri"):
+            has_error = True
+        elif low == "state":
+            state_count += 1
+        elif low == "code":
+            code_count += 1
+    if has_error:
+        _LOG.warning("an OIDC callback carried an error response parameter — refused")
+        raise _oidc_refused()
+    if state_count > 1 or code_count > 1:
+        _LOG.warning("an OIDC callback carried duplicate state or code parameters — refused")
+        raise _oidc_refused()
     payload = _read_flow(flow)
     if (
         payload is None

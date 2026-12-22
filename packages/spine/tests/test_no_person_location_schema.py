@@ -34,6 +34,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 import dataclasses
 import functools
+import functools
 import hashlib
 import pathlib
 import re
@@ -93,6 +94,7 @@ PINNED_MIGRATIONS: dict[str, tuple[str, str]] = {
     "0127_governed_emergency_handoff.sql": ("1820b88539a73468c0b3fdeed7ac69ce747dcb5d0b3426e3954d79db896a5828", "JB"),
     "0146_a_callback_ahead_of_the_clock_is_handed_to_a_human.sql": ("83a5c92a8543853ee5072089f89900dc42c335f73386a76d15e7a3971ece0a51", "B"),
     "0157_two_human_dual_control.sql": ("5885794243283b53bd1a5a42a9306b3956286972b1d83feb40935c8af74a3b69", "J"),
+    "0165_operator_commands_have_finite_outcomes.sql": ("a924423676825c53fe2c2001bca8cfe31f3bea4413635587033aa258da2249f3", "J"),
 }
 
 
@@ -226,7 +228,7 @@ BASELINE_PERSON_TABLES: frozenset[str] = frozenset(
     "endpoint_suppressions member_contacts member_sign_ins memberships "
     "reports restore_reach_tasks retention_clocks notices approvals "
     "appeals assignments escalation_tasks legal_holds record_requests "
-    "dual_control_requests".split()
+    "dual_control_requests operator_commands".split()
 )
 
 _JSON_TYPES: frozenset[str] = frozenset(
@@ -240,7 +242,7 @@ _J_ROW_BASE: frozenset[str] = frozenset(
     "emergency_handoff_revocations emergency_handoff_settings "
     "emergency_handoffs event_staging events graph_edges graph_nodes "
     "graph_releases impact_deltas impact_snapshots intake_overflow legal_holds "
-    "nodes notices ontology_types outbox pipeline_claims provider_health "
+    "nodes notices ontology_types operator_commands outbox pipeline_claims provider_health "
     "releases reports routing_records send_policy staging_quarantine".split()
 )
 _J_ROW_TYPES: frozenset[str] = _J_ROW_BASE | frozenset(f"_{t}" for t in _J_ROW_BASE)
@@ -976,7 +978,7 @@ def _advance_schema_state_stmt(stmt: list[Token], state: SchemaAuditState) -> No
                 or name in state.spatial_types
                 or base in state.spatial_types
                 or name in FORBIDDEN_SPATIAL_NET_FUNCS
-                or any(name.startswith(p) for p in FORBIDDEN_SPATIAL_NET_PREFIXES)
+                or name.startswith(FORBIDDEN_SPATIAL_NET_PREFIXES)
             ):
                 _propagate_taint_set(state.spatial_types, state.type_hosts, host_obj)
             if (
@@ -1026,6 +1028,7 @@ def derive_person_tables(migrations_dir: pathlib.Path = MIGRATIONS_DIR) -> froze
 # 4. Invariant 1, 2, 4 Enforcement
 # ---------------------------------------------------------------------------
 
+@functools.lru_cache(maxsize=8192)
 def _search_person_loc(text: str, *, strip_all_cc: bool = False) -> str | None:
     """Return the matched forbidden person-location term across normalized forms, or None."""
     norm_t = normalize_text(text, strip_all_cc=strip_all_cc)
@@ -1114,7 +1117,7 @@ def _check_inv2_symbol(
         violations.append(f"L{line} [Inv2]: forbidden spatial/network-derived type {name!r}{context}")
     elif (
         name in FORBIDDEN_SPATIAL_NET_FUNCS
-        or any(name.startswith(p) for p in FORBIDDEN_SPATIAL_NET_PREFIXES)
+        or name.startswith(FORBIDDEN_SPATIAL_NET_PREFIXES)
     ):
         violations.append(f"L{line} [Inv2]: forbidden spatial/network function {name!r}{context}")
 
@@ -2667,6 +2670,31 @@ class NoPersonLocationSchemaGuardTests(unittest.TestCase):
             "CREATE FUNCTION spine.f() RETURNS set SET search_path = pg_catalog, spine RESET work_mem AS $$ SELECT (1,)::set $$ LANGUAGE sql;",
         ):
             self._assert_allowed(valid_sql)
+
+    def test_fold_and_strip_matches_reference_across_ascii_and_unicode(self) -> None:
+        import unicodedata
+        from packages.spine.tests import sql_migration_lexer as lx
+
+        samples = [chr(cp) for cp in range(128)] + [
+            "a\u2014b\tc\nd\x00\x07\x7fe",
+            "L\u0301a\u200bt\u00adi\u0442ude",
+            "\u0430\u0301\u2028\u3164\ufeff",
+            "comment \u2014 with smart \u201cquotes\u201d and \n newlines",
+        ]
+        for strip_all in (False, True):
+            for s in samples:
+                got = lx._fold_and_strip(s, strip_all_cc=strip_all)
+                decomposed = unicodedata.normalize("NFKD", s.translate(lx._HOMOGLYPHS))
+                expected = "".join(
+                    c for c in decomposed
+                    if unicodedata.category(c) not in ("Mn", "Cf")
+                    and c not in lx._INVISIBLE_FILLERS
+                    and not (
+                        unicodedata.category(c) == "Cc"
+                        and (strip_all or c not in "\t\n\r\f\v")
+                    )
+                ).translate(lx._HOMOGLYPHS)
+                self.assertEqual(got, expected, (strip_all, repr(s)))
 
 
 if __name__ == "__main__":
