@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useContext as useReactContext, useLayoutEffect } from 'react'
 
-import { classifyReadmitSettlement, validOpenQuarantine } from './quarantineReadmit'
-import type { OpenQuarantine, Quarantined } from './quarantineReadmit'
+import {
+  classifyReadmitSettlement as classifyReadmitSettlementPure,
+  validOpenQuarantine,
+} from './quarantineReadmit'
+import type { OpenQuarantine, Quarantined, ReadmitSettlementInput } from './quarantineReadmit'
 import { hasVisibleCharacter } from './reason'
 import {
   authEpochOf, Drafts, useAct, useActed, useConsoleRead, useDraft, useInFlight,
@@ -361,6 +364,7 @@ function ReadmitAct(
       window.removeEventListener('pointerup', onRelease, true)
       window.removeEventListener('pointercancel', onRelease, true)
       window.removeEventListener('touchcancel', onHide, true)
+      window.removeEventListener('contextmenu', onHide, true)
       document.removeEventListener('visibilitychange', onVisibilityHide)
       window.removeEventListener('pagehide', onHide)
       window.removeEventListener('blur', onHide)
@@ -395,6 +399,7 @@ function ReadmitAct(
     window.addEventListener('pointerup', onRelease, true)
     window.addEventListener('pointercancel', onRelease, true)
     window.addEventListener('touchcancel', onHide, true)
+    window.addEventListener('contextmenu', onHide, true)
     document.addEventListener('visibilitychange', onVisibilityHide)
     window.addEventListener('pagehide', onHide)
     window.addEventListener('blur', onHide)
@@ -468,10 +473,22 @@ function ReadmitAct(
         cancelHold()
       }
     }
+    const onContextMenu = (ev: MouseEvent) => {
+      const onControl = control.current !== null
+        && control.current.contains(ev.target as Node | null)
+      if (onControl && pointerHold.current) {
+        ev.preventDefault()
+        cancelPointerHold()
+        return
+      }
+      if (onControl) ev.preventDefault()
+      cancelHold()
+    }
     window.addEventListener('pointerup', onPointerUp, true)
     window.addEventListener('pointermove', onPointerMove, true)
     window.addEventListener('pointercancel', onPointerCancel, true)
     window.addEventListener('touchcancel', onTouchCancel, true)
+    window.addEventListener('contextmenu', onContextMenu, true)
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
     window.addEventListener('blur', onHideCancel)
@@ -487,6 +504,7 @@ function ReadmitAct(
       window.removeEventListener('pointermove', onPointerMove, true)
       window.removeEventListener('pointercancel', onPointerCancel, true)
       window.removeEventListener('touchcancel', onTouchCancel, true)
+      window.removeEventListener('contextmenu', onContextMenu, true)
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('blur', onHideCancel)
@@ -516,8 +534,8 @@ function ReadmitAct(
       returnFocus.current = false
     }
   }, [clearStepPointerDown])
-  const markStepPointerDown = useCallback((ev: PointerLike) => {
-    if (isNonPrimaryPointer(ev)) return
+  const markStepPointerDown = useCallback((ev: PointerLike & ModifierLike) => {
+    if (isNonPrimaryPointer(ev) || hasModifier(ev)) return
     if (!isSyntheticDefaultPointer(ev) && typeof ev.pointerId === 'number') {
       if (
         stepPointerDownRef.current
@@ -654,6 +672,17 @@ function ReadmitAct(
         closeStep(false)
       }
     }
+    const onTouchCancel = () => {
+      if (!stepPointerDownRef.current) return
+      clearStepPointerDown()
+      if (confirmingRef.current && !inFlightRef.current && !sendingRef.current) {
+        closeStep(false)
+      }
+    }
+    const onContextMenu = () => {
+      if (!stepPointerDownRef.current) return
+      clearStepPointerDown()
+    }
     const onWindowBlur = (ev: Event) => {
       if (ev.target instanceof Node) return
       clearStepPointerDown()
@@ -701,6 +730,8 @@ function ReadmitAct(
     window.addEventListener('pagehide', onLeave)
     document.addEventListener('visibilitychange', onVisibilityHide)
     window.addEventListener('pointercancel', onPointerCancel, true)
+    window.addEventListener('touchcancel', onTouchCancel, true)
+    window.addEventListener('contextmenu', onContextMenu, true)
     window.addEventListener('blur', onWindowBlur)
     window.addEventListener('pointerdown', onOutsidePointerDown, true)
     document.addEventListener('focusin', onOutsideFocusIn, true)
@@ -710,6 +741,8 @@ function ReadmitAct(
       window.removeEventListener('pagehide', onLeave)
       document.removeEventListener('visibilitychange', onVisibilityHide)
       window.removeEventListener('pointercancel', onPointerCancel, true)
+      window.removeEventListener('touchcancel', onTouchCancel, true)
+      window.removeEventListener('contextmenu', onContextMenu, true)
       window.removeEventListener('blur', onWindowBlur)
       window.removeEventListener('pointerdown', onOutsidePointerDown, true)
       document.removeEventListener('focusin', onOutsideFocusIn, true)
@@ -807,6 +840,19 @@ function ReadmitAct(
     const flightKey = `${mySeatHandle}|${q.quarantine_id}`
     onFlightChange(flightKey, true)
     setRefused(null)
+    const myDraftStore = draftStore
+    const myDraftKey = draftKey
+    const classifyReadmitSettlement = (input: ReadmitSettlementInput) => {
+      const outcome = classifyReadmitSettlementPure(input)
+      if (outcome === 'drop_stale' && input.rawOk) {
+        if (myDraftStore) {
+          myDraftStore.set(myDraftKey, '')
+        } else if (seatHandleRef.current === null || seatHandleRef.current === mySeatHandle) {
+          setReason('')
+        }
+      }
+      return outcome
+    }
     onStart?.()
     let res: Response | null = null
     try {
@@ -1096,9 +1142,10 @@ function ReadmitAct(
             suppressClickUntilRef.current = Date.now() + SUPPRESS_CLICK_MS
           }}
           onContextMenu={(ev) => {
-            if (!pointerHold.current) return
+            if (timer.current === null && !pointerHold.current) return
             ev.preventDefault()
-            cancelPointerHold()
+            if (pointerHold.current) cancelPointerHold()
+            else cancelHold()
           }}
           onClick={(ev) => {
             if (held.current) { clearHeld(); return }
@@ -1204,11 +1251,11 @@ function ReadmitAct(
               aria-describedby={row.meta}
               disabled={!ready}
               onClick={(ev) => {
+                clearStepPointerDown()
                 if (hasModifier(ev)) {
                   ev.preventDefault()
                   return
                 }
-                clearStepPointerDown()
                 void confirm()
               }}
             >
