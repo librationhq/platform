@@ -479,7 +479,7 @@ class Retention3743LivePgWitness(unittest.TestCase):
         """PG witness for [P1-1]: NULL on any of decided_by, decided_operator_id,
         decision_reason, decided_at MUST be rejected on state='approved'."""
         app_main = self._app_conn(T_MAIN)
-        t_now = datetime(2026, 12, 22, 12, 0, 0, tzinfo=timezone.utc)
+        t_now = datetime.now(timezone.utc) + timedelta(minutes=5)
         prop = retention.propose_retention_policy(
             app_main,
             tenant_id=T_MAIN,
@@ -500,9 +500,17 @@ class Retention3743LivePgWitness(unittest.TestCase):
 
         for null_col in ("decided_by", "decided_operator_id", "decision_reason", "decided_at"):
             with self.subTest(null_col=null_col):
-                with self.assertRaises(psycopg.errors.CheckViolation):
+                with self.assertRaises(psycopg.errors.CheckViolation) as cm:
                     with app_main.transaction():
                         with app_main.cursor() as cur:
+                            cur.execute(
+                                "UPDATE spine.retention_policies "
+                                "SET superseded_at = GREATEST(established_at, %s), "
+                                "    superseded_by = 'shield-3743' "
+                                "WHERE tenant_id = %s AND data_class = 'report_content' "
+                                "  AND superseded_at IS NULL",
+                                (t_now, T_MAIN),
+                            )
                             cur.execute(
                                 "INSERT INTO spine.retention_policies "
                                 "(tenant_id, data_class, policy_ref, retention_seconds, "
@@ -544,6 +552,13 @@ class Retention3743LivePgWitness(unittest.TestCase):
                                     pid,
                                 ),
                             )
+                self.assertIn(
+                    cm.exception.diag.constraint_name,
+                    (
+                        "retention_policy_proposals_approved_shape",
+                        "a_retention_policy_proposal_is_kept",
+                    ),
+                )
 
     def test_p1_3_read_apis_autocommit_and_repeatable_read_enforcement(self):
         """PG witness for [P1-3]: direct autocommit=True calls succeed without 25P01,
@@ -580,15 +595,12 @@ class Retention3743LivePgWitness(unittest.TestCase):
         self.assertEqual(manual_conn.info.transaction_status, psycopg.pq.TransactionStatus.IDLE)
 
         # 3. REPEATABLE READ is refused on all three read APIs
-        rr_conn = psycopg.connect(
-            db_util.DSN,
-            autocommit=True,
-            isolation_level=psycopg.IsolationLevel.REPEATABLE_READ,
-        )
+        rr_conn = psycopg.connect(db_util.DSN, autocommit=True)
         self.addCleanup(rr_conn.close)
         with rr_conn.cursor() as cur:
             cur.execute("SET ROLE spine_app")
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T_MAIN,))
+        rr_conn.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
         for fn in (
             lambda: retention.retention_seat_capabilities(rr_conn, tenant_id=T_MAIN, viewer_ref="dean-3743"),
             lambda: retention.list_legal_holds(rr_conn, tenant_id=T_MAIN, viewer_ref="dean-3743"),
