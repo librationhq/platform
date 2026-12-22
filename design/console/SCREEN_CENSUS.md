@@ -24,6 +24,7 @@ docket for top-level sources.
 | `Holds.tsx` | 2026-08-30 | Last-mile duties. Ruling 267 seated the texted overlay's W-1 through W-8 on 2026-10-13. PANEL-SITTING-1 asks about adding their pin. |
 | `LateDisposition.tsx` | 2026-09-30 | Facts-only preflight. Ruling 252 seats the appeal path. The panel test retains the pending wording list. |
 | `Ledger.tsx` | 2026-08-12 | Sealed-record read under §5.7, with mapped words held under R8. |
+| `OnCallRoster.tsx` | 2026-12-20 | PG-1 on-call roster read/update and live manual-required pages panel (#3748 Group 2, Founder Ruling B2 + Standing F5). Reads current revision/tails, writes insert-only fictional SMS roster revisions via hold-and-confirm, lists live manual-required pages with paired manual-fallback recording, and carries the single F5 DRAFT mark. |
 | `RecordRequests.tsx` | 2026-11-26 | Record request queue for the campus shield officer and named backup. Its acts include individual answers, officer-only passes to an active backup with a reason, and flood closure with or without a bulk answer for eligible marked requests. |
 | `SeriousEvent.tsx` | 2026-12-14 | Bounded serious-event mode posture readout and approver activate/renew/stand-down controls inside the send-posture rail card. |
 | `Storm.tsx` | 2026-08-28 | Queue screen locked on 2026-08-11. The screen lock preceded sentence sittings. |

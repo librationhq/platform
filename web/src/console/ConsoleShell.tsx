@@ -11,6 +11,7 @@ import { Escalations } from './Escalations'
 import { Holds } from './Holds'
 import { LateDisposition } from './LateDisposition'
 import { Ledger } from './Ledger'
+import { OnCallRoster } from './OnCallRoster'
 import { Quarantine } from './Quarantine'
 import { RecordRequests } from './RecordRequests'
 import { SeriousEvent } from './SeriousEvent'
@@ -1881,6 +1882,9 @@ export function ConsoleShell() {
               the signed cookie, never from this prop. */}
           {reading && <SessionRead session={seat}>
             <Dispatch seat={who} />
+          </SessionRead>}
+          {reading && <SessionRead session={seat}>
+            <OnCallRoster seat={who} />
           </SessionRead>}
           {/* Issue 528: the shield seats' record requests; any other seat's
               read answers 403 and the panel renders nothing. */}

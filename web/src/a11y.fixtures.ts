@@ -30,6 +30,8 @@ export const CONSOLE_READS: Record<string, unknown> = {
     reference_is: 'a reference for finding the request, never proof of identity',
   },
   '/api/console/appeals': { appeals: [] },
+  '/api/console/oncall/roster': { revision: null, primary: null, backup: null },
+  '/api/console/pages/manual-required': { pages: [], prompt: 'No manual path needed.' },
 }
 
 export function declaredRoutes(router: {

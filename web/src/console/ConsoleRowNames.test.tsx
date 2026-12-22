@@ -265,6 +265,8 @@ function world(who: typeof SHIELD = SHIELD) {
     if (url.endsWith('/escalations')) return Promise.resolve(json({ escalations: w.reads.escalations }))
     if (url.endsWith('/quarantine')) return Promise.resolve(json({ quarantined: w.reads.quarantined }))
     if (url.endsWith('/dispatch')) return Promise.resolve(json(w.reads.dispatch))
+    if (url.endsWith('/oncall/roster')) return Promise.resolve(json({ revision: null, primary: null, backup: null }))
+    if (url.endsWith('/pages/manual-required')) return Promise.resolve(json({ pages: [], prompt: 'No manual path needed.' }))
     if (url.endsWith('/record-requests')) {
       return Promise.resolve(w.who.handle === SHIELD.handle ? json(w.reads.requests)
         : json({ detail: 'this seat holds no shield role' }, 403))
@@ -392,6 +394,8 @@ const EXEMPT: Array<[string, (el: Element) => boolean]> = [
   ['the serious-event activate control', (el) => el.closest('.sebox') !== null && el.closest('.seep') === null],
   ['the open appeals failed-read refresh control',
     (el) => el.closest('section.holds[aria-label="Open appeals"]') !== null && el.closest('.esc') === null],
+  ['the on-call roster panel-level controls',
+    (el) => el.closest('section.holds[aria-label="On-call roster and manual-required pages"]') !== null && el.closest('.esc') === null],
   ['the assign form', (el) => el.closest('section.dispatch') !== null && el.closest('.esc') === null
     && el.closest('.card') !== null
     && el.closest('.card')!.querySelector('[id="assign-card"]') !== null],

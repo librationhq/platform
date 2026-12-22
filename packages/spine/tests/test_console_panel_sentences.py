@@ -246,6 +246,13 @@ UNRULED_SURFACES: dict[str, str] = {
         "sentence sitting has happened since it existed; it carries the F5 "
         "DRAFT, not locked mark and routine operator labels inside approved "
         "behaviour, and no founder wording authority is claimed",
+    "OnCallRoster.tsx":
+        "Wave N (#3748 Group 2, Founder Ruling B2 + Standing F5), prepared "
+        "2026-12-20: PG-1 on-call roster read/update and live manual-required "
+        "pages panel. No sentence sitting has happened since it existed; it "
+        "carries the single F5 DRAFT, not locked mark and routine operator "
+        "labels inside approved behaviour, and no founder wording authority "
+        "is claimed",
 }
 
 

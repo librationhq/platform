@@ -189,6 +189,8 @@ function world() {
     if (url.endsWith('/escalations')) return Promise.resolve(json({ escalations: w.reads.escalations }))
     if (url.endsWith('/quarantine')) return Promise.resolve(json({ quarantined: w.reads.quarantined }))
     if (url.endsWith('/dispatch')) return Promise.resolve(json(w.reads.dispatch))
+    if (url.endsWith('/oncall/roster')) return Promise.resolve(json({ revision: null, primary: null, backup: null }))
+    if (url.endsWith('/pages/manual-required')) return Promise.resolve(json({ pages: [], prompt: 'No manual path needed.' }))
     if (url.endsWith('/queue')) {
       return Promise.resolve(json({ rows: [], total: 0, assist_banner: null,
         backlog: { waiting: 0, waiting_tripwire: 0, oldest_enqueued_at: null, waiting_deferred: 0 } }))

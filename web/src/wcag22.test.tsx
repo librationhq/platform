@@ -1032,6 +1032,15 @@ const CONSOLE_POPULATED_READS: Record<string, unknown> = {
       },
     ],
   },
+  '/api/console/oncall/roster': {
+    revision: 1,
+    primary: { seat_ref: 'oncall-primary', endpoint_tail: '42' },
+    backup: null,
+  },
+  '/api/console/pages/manual-required': {
+    pages: [],
+    prompt: 'No manual path needed.',
+  },
 }
 
 const REAL_CONTROLS: ControlSubject[] = [

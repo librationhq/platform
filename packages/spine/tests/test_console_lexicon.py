@@ -1295,6 +1295,7 @@ class NoReaderRendersARawDetail(unittest.TestCase):
         ("console/Holds.tsx", "${fallback} (${r.status})"),
         ("console/Holds.tsx", "the read failed (${r.status})"),
         ("console/Ledger.tsx", "the read failed (${r.status})"),
+        ("console/OnCallRoster.tsx", "${fallback} (${r.status})"),
         ("console/Quarantine.tsx",
          "the re-admission was refused (${r.status})"),
         ("console/Quarantine.tsx", "the read failed (${r.status})"),
