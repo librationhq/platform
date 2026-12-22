@@ -23,7 +23,9 @@ own options (#435).
         FILE (GitHub's record of N) is open into main, `draft` is false, with a 40-hex head H and a readable author;
         HEAD (the commit the programs were read at) is main's tip as this job fetched it (refs/remotes/origin/main);
         B is main's tip or descends linearly from main's tip within MAX_SPECULATIVE_DEPTH single-parent speculative
-        commits whose diff from main's tip touches neither `road/` nor `.github/`; the candidate C has exactly one
+        commits whose diffs from main's tip (net and per-hop) touch neither `road/`, `.github/`, nor any walled,
+        floor-test, or unknown path in road/path_map.toml (while trust narrows monotonically on defect signals in
+        main's tip..B); the candidate C has exactly one
         parent, B; H, fetched by id, merges onto B via `merged_tree` to C's tree; and rule 1 (`what_lands(repo, B, H)`,
         #1114) holds on the bound pull request head H. Then `head` and `author` go to $GITHUB_OUTPUT. Otherwise exit 1
         with one routine line.
@@ -112,6 +114,7 @@ import attack_status  # noqa: E402  (the status's name, whose counts, and which 
 import codeowners  # noqa: E402  (which changed paths the code-owner file cannot see)
 from codeowners import tier  # noqa: E402  (the map, and how a changed path is read)
 from scan import shown  # noqa: E402  (how an author-chosen text is printed)
+import trust  # noqa: E402  (monotone speculative defect narrowing across trust_rev..base)
 
 FLAGS = ("suite", "attack", "founder", "approval", "attack_after_merge")
 FULL = {"suite": True, "attack": True, "founder": True, "approval": True, "attack_after_merge": False}
@@ -403,6 +406,28 @@ def tier_flags(repo, base, head, tree=None, trust_at=None):
         if done.returncode != 0:
             raise RuntimeError(done.stderr.strip()[-300:] or f"tier.py exit {done.returncode}")
         answer = json.loads(done.stdout)
+        if answer["needs"].get("attack_after_merge") is True and base != trust_rev:
+            anc = subprocess.run(["git", "-C", repo, "merge-base", "--is-ancestor", "--end-of-options",
+                                  trust_rev, base], capture_output=True)
+            if anc.returncode not in (0, 1):
+                raise RuntimeError(f"merge-base exited {anc.returncode}")
+            if anc.returncode == 0:
+                m = tier.load_map()
+                earlier = trust.read_history(trust_rev, repo, m["trust"]["since"])
+                spec_landings = trust.read_history(base, repo, trust_rev)
+                narrowed = set()
+                history = list(earlier)
+                for landing in spec_landings:
+                    narrowed |= trust.narrowed_by(landing, history, m)
+                    history.append(landing)
+                touched_ladder = {c for c in tier.LADDER_CLASSES if answer.get("classes", {}).get(c)}
+                if narrowed & touched_ladder:
+                    answer["needs"]["attack"] = True
+                    answer["needs"]["attack_after_merge"] = False
+                    reasons = answer.setdefault("reasons", {})
+                    if "attack_after_merge" in reasons:
+                        reasons["attack"] = reasons.pop("attack_after_merge")
+                    answer["line"] = answer.get("line", "") + "; narrowed by speculative defect signal"
         return {f: answer["needs"][f] is True for f in FLAGS}, answer
     except Exception as e:  # could not compute: the full weight
         return dict(FULL), {"line": f"the tier could not be computed ({type(e).__name__}: {e}): "
@@ -523,22 +548,56 @@ def cmd_number(a):
     return 0
 
 
-def _touches_wall_9(path):
-    """Whether `path` touches `road/` or `.github/` (raw, slash-normalized, or case/Unicode-folded). Raises on
-    non-portable or unwritable names so callers fail closed."""
+_SPECULATIVE_WALL_CLASSES = frozenset({
+    "WALL-RULE", "WALL-CHECKS", "WALL-LAW", "WALL-FOUNDER", "WALL-WORDS",
+    "FLOOR-TEST", "UNKNOWN",
+})
+
+
+def _touches_wall_9(path, m=None):
+    """Whether `path` touches `road/`, `.github/`, or any speculative-disallowed wall, floor-test, or unknown path
+    in `road/path_map.toml` (raw, slash-normalized, or case/Unicode-folded). Raises `tier.PortableNameError` /
+    `tier.UnwritablePathError` on non-portable or unwritable names so callers fail closed."""
+    if m is None:
+        m = tier.load_map()
     tier.require_writable(path)
     slash = path.replace("\\", "/")
+    tier.require_writable(slash)
+    for raw_seg in slash.split("/"):
+        decomposed = tier._fold_raw(raw_seg)
+        if "\\" in decomposed or "/" in decomposed:
+            raise tier.UnwritablePathError(
+                "a name whose folded form contains a path separator: a clone cannot write it safely"
+            )
+        stripped = decomposed.rstrip(". ")
+        if decomposed in (".git", "git~1") or stripped in (".git", "git~1"):
+            raise tier.UnwritablePathError(
+                "a name git refuses to write (.git or git~1 in some form): a clone of it stops"
+            )
+        if raw_seg not in ("", ".", "..") and (decomposed in ("", ".", "..") or not stripped or not stripped.strip()):
+            raise tier.UnwritablePathError(
+                "a name whose folded form is an empty or dot segment: a clone cannot write it safely"
+            )
     norm = tier._norm(slash)
     if norm is None:
         return True
     folded = tier.fold(norm).replace("\\", "/")
+    tier.require_writable(folded)
     folded_norm = tier._norm(folded)
     if folded_norm is None:
         return True
-    folded_again = tier.fold(folded_norm)
-    for candidate in (path, slash, norm, folded, folded_norm, folded_again):
+    folded_again = tier.fold(folded_norm).replace("\\", "/")
+    tier.require_writable(folded_again)
+    folded_again_norm = tier._norm(folded_again)
+    if folded_again_norm is None:
+        return True
+    for candidate in (path, slash, norm, folded, folded_norm, folded_again, folded_again_norm):
         if candidate in ("road", ".github") or candidate.startswith(("road/", ".github/")):
             return True
+        if candidate:
+            klass, _rule, _wants = tier.measure(candidate, m)
+            if klass in _SPECULATIVE_WALL_CLASSES:
+                return True
     return False
 
 
@@ -577,19 +636,29 @@ def bind(ref, pull, base, cand):
     if here != tip:
         return "programs", {"p": shown(here), "b": tip}
     if base != tip:
+        chain = [base]
         cur = base
         for _ in range(MAX_SPECULATIVE_DEPTH):
             ps = _parents(cur)
             if ps is None or len(ps) != 1:
                 return "base", {"b": base, "m": tip}
             cur = ps[0]
+            chain.append(cur)
             if cur == tip:
                 break
         else:
             return "base", {"b": base, "m": tip}
         try:
-            pred_changes = tier.read_changes_git(tip, base, ".")
-            wall_hit = any(_touches_wall_9(path) for _status, path in pred_changes)
+            m = tier.load_map()
+            spans = [(tip, base)] + [(chain[i + 1], chain[i]) for i in range(len(chain) - 1)]
+            wall_hit = False
+            for old_rev, new_rev in spans:
+                for _status, path in tier.read_changes_git(old_rev, new_rev, "."):
+                    if _touches_wall_9(path, m):
+                        wall_hit = True
+                        break
+                if wall_hit:
+                    break
         except subprocess.CalledProcessError as e:
             return "uncomputed", {"n": n, "why": f"`{e.cmd[3] if len(e.cmd) > 3 else 'git'}` exited `{e.returncode}`"}
         except Exception as e:

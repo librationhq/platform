@@ -414,6 +414,53 @@ class SpeculativeQueueHardening(unittest.TestCase):
         with self.assertRaises(T.tier.PortableNameError):
             decide_mod._touches_wall_9(".git/config")
 
+    def test_12_adversarial_predecessor_floor_test_founder_unknown_and_per_hop_revert_refused(self):
+        """R2 hardening: FLOOR-TEST (`db/apply_harness.py`), WALL-FOUNDER, UNKNOWN, and a depth-2
+        P1-edits-wall + P2-reverts-wall chain (empty net diff) are all refused fail-closed (`predecessor_wall`)."""
+        g = harness(self)
+        head = g.pull()
+        g.serve(head, statuses=self._ok(head))
+        for label, files in (
+            ("FLOOR-TEST db/apply_harness.py", {"db/apply_harness.py": "# altered harness\n"}),
+            ("WALL-FOUNDER sheets/secret.txt", {"sheets/secret.txt": "founder\n"}),
+            ("UNKNOWN unmapped/weird.xyz", {"unmapped/weird.xyz": "unknown\n"}),
+        ):
+            with self.subTest(case=label):
+                pred = g.plumbed(g.base, files, f"pred {label} (#6)")
+                g.group(g.base, pred, n=6)
+                cand = g.squash(pred, head)
+                g.refused(g.road("merge_group", g.group(pred, cand)), "predecessor_wall", b=pred, m=g.base)
+        # Depth-2 cancel-out: P1 edits road/decide.py, P2 restores main's exact bytes -> net diff is empty,
+        # yet per-hop scan still refuses fail-closed.
+        base_tree = T.git(g.work, "rev-parse", f"{g.base}^{{tree}}")
+        p1 = g.plumbed(g.base, {"road/decide.py": T.PLANTED}, "p1 edits decide (#5)")
+        p2 = T.git(g.work, "commit-tree", base_tree, "-p", p1, "-m", "p2 reverts decide (#6)")
+        g.group(g.base, p1, n=5)
+        g.group(p1, p2, n=6)
+        self.assertEqual(T.tier.read_changes_git(g.base, p2, g.work), [])
+        cand2 = g.squash(p2, head)
+        g.refused(g.road("merge_group", g.group(p2, cand2)), "predecessor_wall", b=p2, m=g.base)
+
+    def test_13_adversarial_speculative_defect_never_rewidens_in_deeper_chain(self):
+        """R2 monotone trust narrowing: once a speculative predecessor carries a defect signal (Revert),
+        even 2+ subsequent clean speculative PRODUCT commits cannot re-widen trust for position-4 PR #7."""
+        g = harness(self)
+        t1 = g.plumbed(g.base, {"packages/spine/one.py": "one = 1\n"}, "first product (#3)", ref="refs/heads/main")
+        tip = g.plumbed(t1, {"packages/spine/two.py": "two = 2\n"}, "second product (#4)", ref="refs/heads/main")
+        p1 = g.plumbed(tip, {"packages/spine/two.py": None}, 'Revert "second product (#4)"')
+        p2 = g.plumbed(p1, {"packages/spine/three.py": "three = 3\n"}, "clean spec 1 (#5)")
+        p3 = g.plumbed(p2, {"packages/spine/four.py": "four = 4\n"}, "clean spec 2 (#6)")
+        g.group(tip, p1, n=4)
+        g.group(p1, p2, n=5)
+        g.group(p2, p3, n=6)
+        head = g.plumbed(tip, {"packages/spine/unattacked.py": "risk = 1\n"}, "unattacked PR", ref=f"refs/pull/{g.N}/head")
+        cand = g.squash(p3, head)
+        g.serve(head, statuses={head: []})
+        r = g.road("merge_group", g.group(p3, cand))
+        self.assertEqual(r.jobs["tier"][0], "success", r.jobs["tier"][3])
+        self.assertEqual((r.jobs["tier"][1]["attack"], r.jobs["tier"][1]["attack_after_merge"]), ("true", "false"))
+        self.assertEqual((r.jobs["attack"][0], r.jobs["road"][0]), ("failure", "failure"))
+
 
 if __name__ == "__main__":
     unittest.main()
