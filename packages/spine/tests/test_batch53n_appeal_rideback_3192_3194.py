@@ -343,6 +343,8 @@ class Issue3193AppealElevatedShieldOfflineTest(unittest.TestCase):
             executed.append(sql)
             if "current_setting('lock_timeout')" in sql:
                 return ("0",)
+            if "FROM pg_trigger" in sql:
+                return (3,)
             return None
 
         conn = _SeqConn(handler)
@@ -355,7 +357,11 @@ class Issue3193AppealElevatedShieldOfflineTest(unittest.TestCase):
             i for i, q in enumerate(executed)
             if "FROM spine.reports" in q and "ORDER BY card_id, report_id FOR SHARE" in q
         )
-        self.assertLess(cards_idx, reports_idx)
+        fence_idx = next(
+            i for i, q in enumerate(executed)
+            if "pg_advisory_xact_lock(" in q and "appeal.card_fence:" in q
+        )
+        self.assertTrue(cards_idx < reports_idx < fence_idx, executed)
 
     def test_locked_for_update_query_fits_within_pg_stat_activity_truncation_limit(self):
         raw_sqls: list[str] = []
@@ -475,6 +481,10 @@ class Issue3193AppealElevatedShieldOfflineTest(unittest.TestCase):
                             return None
                         if "FROM spine.reports" in sql and "FOR SHARE" in sql:
                             return None
+                        if "pg_advisory_xact_lock(" in sql and "appeal.card_fence:" in sql:
+                            return None
+                        if "FROM pg_trigger" in sql:
+                            return (3,)
                         if "FROM spine.appeals a" in sql and "FOR UPDATE" in sql:
                             return (
                                 state,
@@ -537,6 +547,10 @@ class Issue3193AppealElevatedShieldOfflineTest(unittest.TestCase):
                 return None
             if "FROM spine.reports" in sql and "FOR SHARE" in sql:
                 return None
+            if "pg_advisory_xact_lock(" in sql and "appeal.card_fence:" in sql:
+                return None
+            if "FROM pg_trigger" in sql:
+                return (3,)
             if "FROM spine.appeals a" in sql and "FOR UPDATE" in sql:
                 return (
                     "routed",

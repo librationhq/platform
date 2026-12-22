@@ -62,83 +62,80 @@ class TheWaitReadsOnlyItsOwnSession(keeper._Keeper):
                                    "_actor": {"type": "human", "ref": seat}})))
 
     def test_W1_a_session_opened_untracked_is_waited_for_once_tracking_is_back(self):  # noqa: E501
-        """OPEN (#TBD-a-session-born-untracked; condition nobody has said we
-        support: activity tracking switched off for the application's login
-        and back on while a session opened in between is in a transaction).
-        A role setting is read when a session starts, so the session keeps
-        tracking off after `ALTER ROLE ... RESET`. The wait's own new
-        session reads tracking on, the guard passes, the untracked session's
-        `xact_start` is hidden, and the wait settles at once over an act
-        that began before her contest. Run undecorated on 9c19abac:
-        `AssertionError: (200, 'ops-lead') == (200, 'ops-lead') : ops-lead,
-        whose act on her report the record dates before her contest,
-        answered her contest`. The observer reads the act's session as
-        `state = 'disabled'`, `xact_start` NULL. Measured cure (the maker's
-        choice): the wait also refuses `activity_untracked` while any other
-        client backend of this database reports `state = 'disabled'`; then
-        W1 and W1b pass, `test_appeal_act_keeper` is 14 OK and
-        `test_appeal_holder_answers` 48 OK (expected failures 2). Its
-        sentence must then also be true when tracking is already back on.
-        """
+        """Issue #814 / migration 0169 stronger invariant: a session opened
+        while `track_activities = off` is STILL fenced per card by 0169:
+        (a) if it stages BEFORE `open_appeal` and stays uncommitted, `answer`
+            refuses `503 card_busy` and on commit bars `OPS` (`403 contested`);
+        (b) if it only began before `open_appeal` and stages AFTER `answer`,
+            0169 dates its act via `clock_timestamp()` AFTER `appeal.opened`
+            (chain & reading agree: `not (contested and answered_by == OPS)`)."""
         self._on_call(OPS)
-        mine = self._report("w1-born-untracked")
         [(login,)] = self._q("SELECT current_user::text")
         self._q(f'ALTER ROLE "{login}" SET track_activities = off')
         self.addCleanup(self._q, f'ALTER ROLE "{login}" RESET '
                                  "track_activities")
-        # FIXTURE: a seat's act whose session opens while tracking is off
-        # for the login; its transaction begins before her contest
-        act = self._connection(autocommit=False)
-        act.execute("SELECT now()")
-        [(pid,)] = act.execute("SELECT pg_backend_pid()").fetchall()
-        # an operator turns tracking back on, as the refusal tells them to
+        # Half (a): untracked session stages BEFORE open_appeal -> fenced!
+        mine_a = self._report("w1-born-untracked-before")
+        act_a = self._connection(autocommit=False)
+        self._act_on_her_card(act_a, mine_a["card_id"], OPS)
         self._q(f'ALTER ROLE "{login}" RESET track_activities')
-        self.assertEqual(
-            self._q("SELECT state FROM pg_stat_activity WHERE pid = %s", pid),
-            [("disabled",)], "fixture: the act's session is tracked")
-        aid = self._contest(mine)["appeal_id"]
-        self.assertEqual(self._row(aid)[:2], ("routed", OPS),
-                         "fixture: not held by the on-call")
-        r = self._answer(OPS, aid)
-        self._act_on_her_card(act, mine["card_id"], OPS)
-        act.commit()
-        self.assertTrue(self._contested(aid, OPS),
-                        "fixture: the record does not date the act before "
-                        "her contest")
-        self.assertNotEqual(
-            (r.status_code, self._row(aid)[3]), (200, OPS),
-            "ops-lead, whose act on her report the record dates before her "
-            "contest, answered her contest: " + r.text)
+        aid_a = self._contest(mine_a)["appeal_id"]
+        self.assertEqual(self._row(aid_a)[:2], ("routed", OPS))
+        r_a = self._answer(OPS, aid_a)
+        self.assertEqual((r_a.status_code, r_a.json()["detail"]["code"]),
+                         (503, "card_busy"), r_a.text)
+        act_a.commit()
+        self.assertTrue(self._contested(aid_a, OPS))
+        self._refused(self._answer(OPS, aid_a), 403, "contested", OPS, False)
+
+        # Half (b): untracked session only began before open_appeal, stages AFTER
+        self._q(f'ALTER ROLE "{login}" SET track_activities = off')
+        mine_b = self._report("w1-born-untracked-after")
+        act_b = self._connection(autocommit=False)
+        act_b.execute("SELECT now()")
+        self._q(f'ALTER ROLE "{login}" RESET track_activities')
+        aid_b = self._contest(mine_b)["appeal_id"]
+        self.assertEqual(self._row(aid_b)[:2], ("routed", OPS))
+        r_b = self._answer(OPS, aid_b)
+        self.assertEqual(r_b.status_code, 200, r_b.text)
+        self._act_on_her_card(act_b, mine_b["card_id"], OPS)
+        act_b.commit()
+        self.assertFalse(self._contested(aid_b, OPS),
+                         "0169 must date late act via clock_timestamp() after "
+                         "appeal.opened")
 
     def test_W1b_a_session_that_turned_its_own_tracking_off_is_waited_for(self):  # noqa: E501
-        """OPEN, the same class (#TBD-a-session-born-untracked). In this
-        tree the application connects as `postgres`, a superuser, so any of
-        its sessions may `SET track_activities = off` for itself; an
-        operator's session may too. Nothing in the product does: this is the
-        owner's ceiling, kept beside W1 because the same cure (the wait
-        reads every session it waits on, `state = 'disabled'`) closes both.
-        Run undecorated on 9c19abac: `AssertionError: (200, 'ops-lead') ==
-        (200, 'ops-lead')`, the same sentence as W1.
-        """
+        """Issue #814 / migration 0169 stronger invariant for `SET
+        track_activities = off` in-session: pre-open staged act is fenced
+        (`503 card_busy`, then `403 contested`), while post-answer write is
+        dated via `clock_timestamp()` AFTER `appeal.opened`."""
         self._on_call(OPS)
-        mine = self._report("w1b-self-untracked")
-        act = self._connection(autocommit=False)
-        act.execute("SET track_activities = off")
-        act.commit()
-        act.execute("SELECT now()")
-        aid = self._contest(mine)["appeal_id"]
-        self.assertEqual(self._row(aid)[:2], ("routed", OPS),
-                         "fixture: not held by the on-call")
-        r = self._answer(OPS, aid)
-        self._act_on_her_card(act, mine["card_id"], OPS)
-        act.commit()
-        self.assertTrue(self._contested(aid, OPS),
-                        "fixture: the record does not date the act before "
-                        "her contest")
-        self.assertNotEqual(
-            (r.status_code, self._row(aid)[3]), (200, OPS),
-            "ops-lead, whose act on her report the record dates before her "
-            "contest, answered her contest: " + r.text)
+        # Half (a): staged before open_appeal -> fenced
+        mine_a = self._report("w1b-self-untracked-before")
+        act_a = self._connection(autocommit=False)
+        act_a.execute("SET track_activities = off")
+        act_a.commit()
+        self._act_on_her_card(act_a, mine_a["card_id"], OPS)
+        aid_a = self._contest(mine_a)["appeal_id"]
+        r_a = self._answer(OPS, aid_a)
+        self.assertEqual((r_a.status_code, r_a.json()["detail"]["code"]),
+                         (503, "card_busy"), r_a.text)
+        act_a.commit()
+        self.assertTrue(self._contested(aid_a, OPS))
+        self._refused(self._answer(OPS, aid_a), 403, "contested", OPS, False)
+
+        # Half (b): only began before open_appeal, stages after answer -> after
+        mine_b = self._report("w1b-self-untracked-after")
+        act_b = self._connection(autocommit=False)
+        act_b.execute("SET track_activities = off")
+        act_b.commit()
+        act_b.execute("SELECT now()")
+        aid_b = self._contest(mine_b)["appeal_id"]
+        r_b = self._answer(OPS, aid_b)
+        self.assertEqual(r_b.status_code, 200, r_b.text)
+        self._act_on_her_card(act_b, mine_b["card_id"], OPS)
+        act_b.commit()
+        self.assertFalse(self._contested(aid_b, OPS))
 
 
 class WhatTheChangeLeftUnpinned(keeper._Keeper):
@@ -161,39 +158,61 @@ class WhatTheChangeLeftUnpinned(keeper._Keeper):
             self._refused_unkept(r)
             self._no_retry(r)
 
-    def _refused_untracked(self, r):
-        self.assertEqual(r.status_code, 503, r.text)
-        self.assertEqual(r.json()["detail"],
-                         {"code": "activity_untracked", "message": UNTRACKED})
-        self._no_retry(r)
-
     def test_P2_tracking_off_for_the_database_refuses_both(self):
-        """The change's B1 and B2 set the login only. Red with the blind
-        refusal removed (measured)."""
-        mine, aid = self._held("p2-db-untracked")
-        page, before = self._her_page(mine["receipt"]), self._written()
+        """Issue #814 / migration 0169: with `track_activities = off` for the
+        database, an uncontested answer walks 200 OK, while an uncommitted
+        pre-open act on her card STILL blocks `answer` & `take-over` (`503
+        card_busy`, nothing written) and disabling 0169's `appeal_card_act_fence`
+        refuses both (`503 record_unkept`, no `Retry-After`)."""
         [(db,)] = self._q("SELECT current_database()::text")
         self._q(f'ALTER DATABASE "{db}" SET track_activities = off')
         self.addCleanup(self._q, f'ALTER DATABASE "{db}" RESET '
                                  "track_activities")
-        self._refused_untracked(self._answer(OPS, aid))
-        self._refused_untracked(self._take(OKAFOR, aid))
+        mine, aid = self._held("p2-db-untracked-ok")
+        self.assertEqual(self._answer(OPS, aid).status_code, 200)
+
+        self._on_call(OPS)
+        mine2 = self._report("p2-db-untracked-fence")
+        act = self._connection(autocommit=False)
+        act.execute(
+            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+            "payload) VALUES (%s, %s, 'notice.approved', %s)",
+            (T1, mine2["card_id"], json.dumps({
+                "notice_id": str(uuid.uuid4()),
+                "_actor": {"type": "human", "ref": OPS}})))
+        aid2 = self._contest(mine2)["appeal_id"]
+        page, before = self._her_page(mine2["receipt"]), self._written()
+        for r in (self._answer(OPS, aid2), self._take(OKAFOR, aid2)):
+            self.assertEqual((r.status_code, r.json()["detail"]["code"]),
+                             (503, "card_busy"), r.text)
         self.assertEqual(self._written(), before, "a refusal wrote")
-        self.assertEqual(self._her_page(mine["receipt"]), page)
+        self.assertEqual(self._her_page(mine2["receipt"]), page)
+        act.commit()
+        self._refused(self._answer(OPS, aid2), 403, "contested", OPS, False)
 
     def test_P3_tracking_off_in_the_application_s_own_sessions_refuses_both(self):  # noqa: E501
-        """Set in the session, as a connection option. Red with the blind
-        refusal removed (measured)."""
+        """Issue #814 / migration 0169: with `track_activities = off` in the
+        application's own sessions, idle answers walk 200 OK while disabling
+        0169's `appeal_card_act_fence` refuses both `answer` and `take-over`
+        with `503 record_unkept` and NO `Retry-After`."""
         mine, aid = self._held("p3-session-untracked")
-        before = self._written()
-        # the class's own database, as `_Campus` points the product at it
         blind = psycopg.conninfo.make_conninfo(
             os.environ["SPINE_DATABASE_URL"],
             options="-c track_activities=off")
+        self._q("ALTER TABLE spine.event_staging DISABLE TRIGGER "
+                "appeal_card_act_fence")
+        self.addCleanup(self._q, "ALTER TABLE spine.event_staging ENABLE "
+                        "ALWAYS TRIGGER appeal_card_act_fence")
+        before = self._written()
         with mock.patch.dict(os.environ, {"SPINE_DATABASE_URL": blind}):
-            self._refused_untracked(self._answer(OPS, aid))
-            self._refused_untracked(self._take(OKAFOR, aid))
+            for r in (self._answer(OPS, aid), self._take(OKAFOR, aid)):
+                self._refused_unkept(r)
+                self._no_retry(r)
         self.assertEqual(self._written(), before, "a refusal wrote")
+        self._q("ALTER TABLE spine.event_staging ENABLE ALWAYS TRIGGER "
+                "appeal_card_act_fence")
+        with mock.patch.dict(os.environ, {"SPINE_DATABASE_URL": blind}):
+            self.assertEqual(self._answer(OPS, aid).status_code, 200)
 
     def test_P4_a_dropped_keeper_refuses_both_and_writes_nothing(self):
         """The change says a DROPPED keeper is refused at the act; its M1

@@ -275,7 +275,6 @@ from __future__ import annotations
 from collections.abc import Mapping
 from contextlib import contextmanager
 import json
-import time
 import uuid
 from datetime import datetime
 
@@ -2529,74 +2528,34 @@ HANDLING_CORRECTED = (
 
 
 #: How long a seat's answer or take-over waits for the acts on her report's
-#: card to settle before it is told the card is busy (round three's D1). It
-#: is a SEAT's wait, never hers: her contest at the door takes none of it.
+#: card to settle before it is told the card is busy (round three's D1;
+#: issue #814, migration 0169). It is a SEAT's wait, never hers: her contest
+#: at the door takes none of it.
 SETTLE_SECONDS = 5
-#: The two refusals while the record has not settled, each true of its own
-#: cause in every case (round four's E5; the reviewer's K9). Round three's
-#: one sentence, ~~"An act on the report this appeal concerns is still being
-#: written"~~, was untrue when the wait was for a transaction of another
-#: campus that touched nothing of hers. Routine errors a seat reads.
-#: The wait (`_settle`) for transactions older than her appeal, which may
-#: be any session of the database:
-RECORD_UNSETTLED = ("Who may answer this appeal cannot be read yet: a "
-                    "database transaction that began before this appeal was "
-                    "opened has not finished. Nothing was written; try again "
-                    "in a moment.")
-#: The wait's own session does not track activity (#858: ~~the wait's own
-#: sentence~~, true of nothing in flight). The product opens a new session
-#: per request, so `track_activities` is off for its login, its database,
-#: the server or its connection: an operator's setting is the remedy, and no
-#: retry helps (no `Retry-After`). Shown in this one state only since #865's
-#: round three. (Round two: ~~"The database is not tracking every session's
-#: activity, ... an operator must restore tracking for every session."~~,
-#: also shown for another session's transaction, which no setting reaches.
-#: Round one's words, below, are true of the one state left.)
-RECORD_UNTRACKED = ("The database is not tracking its activity, so who may "
-                    "answer this appeal cannot be read. Nothing was written; "
-                    "an operator must turn tracking back on.")
-#: Another session of this database holds, at two consecutive polls of the
-#: wait, the same transaction showing no start (`_settle`): begun while
-#: that session tracked nothing; or begun so and still open though tracking
-#: is back on (the server's setting reaches a session at its next statement,
-#: but a start is recorded only as a transaction begins); or a WAL sender's.
-#: It clears by itself when that transaction ends, as `record_unsettled`
-#: does, so it carries `Retry-After`; if that transaction never ends, an
-#: operator must end it (#865 round two's X1 to X4).
-RECORD_START_UNREAD = ("Who may answer this appeal cannot be read yet: an "
-                       "open database transaction does not show when it "
-                       "began. Nothing was written; try again in a moment, "
-                       "and if it persists, an operator must end that "
-                       "transaction.")
 #: The database did not date an appeal's act in its appeal's order
-#: (`_stage_under_the_lock`): its keeper is gone, disabled or emptied. No
-#: retry clears it; an operator must. (Round one: ~~"... Nothing was
-#: written."~~, which named no one to act.)
+#: (`_stage_under_the_lock`), or one of migration 0169's per-card fence
+#: triggers is missing, disabled, or replica-only (`_assert_card_fence_kept`).
+#: No retry clears it; an operator must.
 RECORD_UNKEPT = ("The record could not date this act in its appeal's order. "
                  "Nothing was written; an operator must repair how the "
                  "record dates acts.")
 #: The refusals a retry can clear (the console sends `Retry-After` with
 #: these only).
-RETRY_CLEARS = frozenset({"record_unsettled", "card_busy", "start_unread"})
-#: Her card's row held by another transaction past the bound
-#: (`_hold_cards`):
+RETRY_CLEARS = frozenset({"card_busy"})
+#: Her card's row or per-card advisory fence held by another transaction past
+#: the bound (`_hold_cards`):
 CARD_HELD = ("Another transaction holds the card this appeal concerns, so "
              "who may answer it cannot be read yet. Nothing was written; try "
              "again in a moment.")
 
 
 class CardBusy(RuntimeError):
-    """The record did not settle within `SETTLE_SECONDS` (round three's
-    D1): nothing was read as settled and nothing was written, so a retry is
-    safe. The console answers it 503 with `Retry-After`. Its code and
-    sentence name its own cause (round four's E5): `record_unsettled` for
-    the wait, `card_busy` for her card's row. (2026-11-25, #651's keeper and
-    #858: two causes no retry clears, answered 503 with no `Retry-After`:
-    `activity_untracked`, the wait's own session does not track activity;
-    `record_unkept`, the database did not date the act in its appeal's
-    order. And one a retry does clear, with `Retry-After`: `start_unread`,
-    another session holds a transaction whose start the wait cannot read.)
-    """
+    """The card's row or per-card advisory fence did not settle within
+    `SETTLE_SECONDS` (round three's D1; issue #814, migration 0169): nothing
+    was read as settled and nothing was written, so a retry is safe. The
+    console answers `card_busy` 503 with `Retry-After`, and answers
+    `record_unkept` 503 with no `Retry-After` when a schema keeper trigger is
+    missing, disabled, replica-only, or emptied."""
 
     def __init__(self, code: str, message: str):
         super().__init__(message)
@@ -2606,142 +2565,23 @@ class CardBusy(RuntimeError):
         return {"code": self.code, "message": self.message}
 
 
-#: Any other transaction of this database that BEGAN before her appeal
-#: opened and is still in flight (`pg_stat_activity.xact_start`, the very
-#: moment `now()` dates every act that transaction stages), of a client
-#: session or a WAL sender (#865 round two's X4: a replication connection
-#: runs SQL too).
-_OLDER_IN_FLIGHT = (
-    "SELECT EXISTS (SELECT 1 FROM pg_stat_activity "
-    "WHERE datname = current_database() "
-    "AND backend_type IN ('client backend', 'walsender') "
-    "AND pid <> pg_backend_pid() AND xact_start < %s)")
-
-
-#: Every other session of this database (a client session or a WAL sender,
-#: or one whose kind the reader may not read: fail closed, #865 round
-#: three's F1) that holds a transaction (its own virtual transaction's
-#: lock) and shows no start for it: it tracks nothing, or its start was
-#: never recorded, or the reader may not read it. Each as `pid:virtualxid`,
-#: so the wait can tell the same transaction at its next poll.
-_UNSEEN = (
-    "SELECT coalesce(array_agg(a.pid::text || ':' || l.virtualxid), '{}') "
-    "FROM pg_stat_activity a JOIN pg_locks l ON l.pid = a.pid "
-    "WHERE a.datname = current_database() "
-    "AND (a.backend_type IN ('client backend', 'walsender') "
-    "OR a.backend_type IS NULL) "
-    "AND a.pid <> pg_backend_pid() "
-    "AND (a.state = 'disabled' OR a.xact_start IS NULL) "
-    "AND l.locktype = 'virtualxid' AND l.virtualxid = l.virtualtransaction "
-    "AND l.granted")
-
-
-#: One poll of the wait, ONE statement and so one snapshot of the sessions
-#: (#865 round two's X3: two statements let a session switch between them):
-#: whether the wait's own session tracks nothing; the transactions with no
-#: start; whether a transaction older than her appeal is in flight.
-_POLL = ("SELECT NOT current_setting('track_activities')::boolean, ("
-         + _UNSEEN + "), (" + _OLDER_IN_FLIGHT + ")")
-
-
 def _settle(conn, tenant_id, appeal_id, *, by: str | None = None):
-    """WAIT, BOUNDED, UNTIL NO ACT DATED BEFORE HER APPEAL CAN STILL ARRIVE
-    (issue #651, round three's D1; the reviewer's K1 and its class). Called
-    by the answer and the take-over before their own transaction.
+    """Pre-transaction lookup and B-16/W6-3 silence gate for `answer_appeal`
+    and `take_over_appeal` (issue #814, migration 0169).
 
-    THE CLASS. Every act a seat stages on a card is dated by its
-    transaction's START (`event_staging.created_at` DEFAULTs to `now()`;
-    every row-only act's moment is `now()` too) and becomes visible at its
-    COMMIT. So an act whose transaction began before her contest opened can
-    reach her card after the seat that holds her contest has answered, and
-    read as before her contest: the record would show that seat's act before
-    her contest and its answer after it. No lock on the card closes this:
-    such a transaction may touch nothing until after the answer.
+    Database-wide `pg_stat_activity.xact_start` polling is retired: migration
+    0169's three `ENABLE ALWAYS` per-card fence triggers acquire the shared
+    advisory lock `appeal.card_fence:<tenant_id>:<card_id>` and stamp default
+    `now()` timestamps with `clock_timestamp()` after acquiring the lock, while
+    `_hold_cards()` acquires the exclusive per-card advisory lock and verifies
+    all three triggers remain `ENABLE ALWAYS`. An open transaction on another
+    campus (or an idle transaction on this campus that has not touched her
+    card) never blocks a seat's answer or take-over.
 
-    THE CURE: before the answer or the take-over reads anything, every
-    transaction of this database that began before her appeal opened must
-    have ended (`_OLDER_IN_FLIGHT`). Then every act dated before her appeal
-    is committed (and visible to the read that follows) or will never exist,
-    and every transaction still to come is dated after her appeal. Polled,
-    bounded by `SETTLE_SECONDS`, then `CardBusy`. Each poll clears this
-    backend's statistics snapshot, so a caller's own transaction never
-    reads a stale one. Returns the appeal's `(card_id, anchored)`; raises
-    LookupError (no such appeal) and ValueError (answered already, which no
-    wait can change).
-
-    ponytail: a session of ANOTHER database role shows no `xact_start` to
-    this one (pg_stat_activity hides it without pg_read_all_stats), so its
-    transactions are not waited for; the product's writers all connect as
-    the application's role, and the others are 0131's ceilings. (#865 round
-    three's F1: no longer so. Such a session reads with no backend type, no
-    state and no start, and the poll now refuses it, fail closed; below.)
-
-    (2026-11-25, #651's keeper and #858, as cured in #865's round three:
-    THE WAIT REFUSES RATHER THAN SETTLE BLIND. A transaction whose start
-    the wait cannot read would let it settle over an act still in flight
-    (stage seven's design attack: a contested seat answered in four of
-    forty orders). PostgreSQL records a transaction's start only if its
-    session tracks activity WHEN THE TRANSACTION BEGINS, never later, and
-    hides it from the moment a session stops tracking. So every poll is ONE
-    statement (`_POLL`, one snapshot of the sessions; round two's X3: two
-    statements let a session switch between them), read at EVERY poll, so
-    a switch made while the wait polls is seen at its next poll. It reads:
-      * whether the wait's own session tracks activity. It is a new session
-        per request, so it does not when the setting is off for its login,
-        its database, the server or its connection: `activity_untracked`,
-        no `Retry-After`; an operator's setting is the remedy;
-      * every other session of THIS database, client sessions and WAL
-        senders, that holds a transaction and shows no start for it
-        (`_UNSEEN`): it tracks nothing (`state = 'disabled'`), or its
-        transaction began while it tracked nothing and it tracks again. A
-        session opened while the login's or the database's setting was off
-        stays untracked after the setting is turned back on; one reached by
-        the server's setting tracks again at its next statement, but the
-        start of the transaction it holds stays unrecorded (round two's
-        X1), as when a superuser's session turns its own tracking back on
-        (X2). A WAL sender opened for logical replication runs SQL and can
-        stage an act, and never shows a start (X4). A session of another
-        database cannot write this one's staging. Autovacuum, the
-        checkpointer and the other server processes are not read: they run
-        no seat's SQL. A parallel worker acts for a leader whose own row is
-        read; and
-      * whether a transaction older than her appeal is in flight
-        (`_OLDER_IN_FLIGHT`, of the same sessions).
-    THE INSTANT, MEASURED: a transaction takes its virtual transaction's
-    lock an instant before its start is recorded, and `pg_locks` and the
-    sessions' statistics are two reads inside the statement, so an honest
-    busy session shows a held transaction with no start at some polls (27
-    of 358 at this wait's 50 ms, against a session committing short
-    transactions; none was the same transaction with no start 50 ms later).
-    So a transaction with no start is refused only when the next poll shows
-    the SAME transaction (`pid:virtualxid`) still with no start:
-    `start_unread`, with `Retry-After`, since it clears when that
-    transaction ends. One that ended by the next poll is committed or gone,
-    and was waited for. While one is seen the wait does not settle; at the
-    bound it is `record_unsettled` if an older transaction is in flight,
-    else `start_unread`. A refused transaction is refused for as long as
-    the wait sees it hold the same transaction with no start, whenever it
-    began, even after her appeal: its start cannot be read.
-    A session that holds NO transaction is not refused (W3): any
-    transaction it begins from then on is dated after her appeal opened.
-    The guard's other clause, that the wait reads as the application's own
-    login with no role set, belongs to the Fold (#482), where the
-    application is a role of its own; here it connects as the owner, a
-    superuser, which reads every session whole (measured: no NULL backend
-    type in 294,044 session rows read under load). A login without
-    `pg_read_all_stats` reads every other login's session with its backend
-    type, state and start NULL, though its database, its pid and its
-    virtual transaction's lock still read (round three's F1, measured).
-    ~~"... or every other login's transaction would read as having no
-    start"~~: the backend-type filter dropped such a session entirely, and
-    the wait settled over it. So the poll counts a session of THIS database
-    whose backend type it may not read, and that holds a transaction, as
-    one with no start: FAIL CLOSED, refused `start_unread` at its second
-    sighting, never settled over. Its database still reads, so sessions of
-    other databases and the server's processes (no database) stay out.
-    Under the Fold this refuses every answer while another login holds any
-    transaction (read, not measured: an autovacuum worker on this database
-    too), until slice F of #482 runs this read with `pg_read_all_stats`.)
+    Returns the appeal's `(card_id, anchored)`; raises `LookupError` (no such
+    appeal, or B-16/W6-3 hidden elevated appeal — before `answered` so hidden
+    seats receive a flat 404, never a 409 oracle) and `ValueError` (answered
+    already).
     """
     if by is not None and type(by) is not str:
         raise ValueError("seat handle must be an exact str")
@@ -2759,10 +2599,10 @@ def _settle(conn, tenant_id, appeal_id, *, by: str | None = None):
         row = cur.fetchone()
         if row is None:
             raise LookupError("no appeal with that id in this campus")
-        card_id, anchored, since, state, elevated, implicated_refs = row[:6]
+        card_id, anchored, _since, state, elevated, implicated_refs = row[:6]
         has_pre_routing = bool(row[6]) if len(row) >= 7 else False
-        # #3193 / #3727: enforce B-16/W6-3 silence BEFORE answering state/settle
-        # so hidden seats always receive a flat 404 (never 409/503 oracle).
+        # #3193 / #3727: enforce B-16/W6-3 silence BEFORE answering state
+        # so hidden seats always receive a flat 404 (never a 409 oracle).
         if elevated and by is not None and _appeal_hidden_from_seat(
             cur, tenant_id, by, elevated=True, implicated_refs=implicated_refs,
             has_pre_routing=has_pre_routing,
@@ -2770,44 +2610,53 @@ def _settle(conn, tenant_id, appeal_id, *, by: str | None = None):
             raise LookupError("no appeal with that id in this campus")
         if state == "answered":
             raise ValueError(ANSWERED_ALREADY)
-        deadline = time.monotonic() + SETTLE_SECONDS
-        unread: set = set()
-        while True:
-            cur.execute("SELECT pg_stat_clear_snapshot()")
-            cur.execute(_POLL, (since,))
-            untracked, unseen, older = cur.fetchone()
-            if untracked:
-                raise CardBusy("activity_untracked", RECORD_UNTRACKED)
-            if unread & set(unseen):
-                raise CardBusy("start_unread", RECORD_START_UNREAD)
-            unread = set(unseen)
-            if not unread and not older:
-                return card_id, anchored
-            if time.monotonic() >= deadline:
-                if older:
-                    raise CardBusy("record_unsettled", RECORD_UNSETTLED)
-                raise CardBusy("start_unread", RECORD_START_UNREAD)
-            time.sleep(0.05)
+        return card_id, anchored
+
+
+def _assert_card_fence_kept(cur) -> None:
+    """Verify migration 0169's three per-card fence triggers are present and
+    `ENABLE ALWAYS` (`tgenabled = 'A'`); fail closed (`record_unkept`, no
+    `Retry-After`) if any is missing, disabled, or replica-only."""
+    cur.execute(
+        "SELECT count(*) FROM pg_trigger t "
+        "JOIN pg_class c ON c.oid = t.tgrelid "
+        "JOIN pg_namespace n ON n.oid = c.relnamespace "
+        "WHERE n.nspname = 'spine' AND NOT t.tgisinternal "
+        "AND t.tgenabled = 'A' "
+        "AND ((c.relname = 'event_staging' "
+        "      AND t.tgname = 'appeal_card_act_fence') "
+        "  OR (c.relname = 'escalation_tasks' "
+        "      AND t.tgname = 'appeal_card_escalation_fence') "
+        "  OR (c.relname = 'assignment_states' "
+        "      AND t.tgname = 'appeal_card_assignment_fence'))"
+    )
+    row = cur.fetchone()
+    if row is None or row[0] != 3:
+        raise CardBusy("record_unkept", RECORD_UNKEPT)
 
 
 def _hold_cards(cur, tenant_id, cards) -> None:
-    """THE CARDS' ROW LOCKS, FOR SHARE, sorted (round three's D1): taken by
-    the answer and the take-over inside their transaction BEFORE the
-    appeal's lock (`_locked`). FOR SHARE waits for every writer of an act
-    that holds the card (FOR UPDATE, FOR NO KEY UPDATE, an UPDATE) until it
-    commits, and lets her contest's foreign-key KEY SHARE pass. Held to the
-    commit, so an act that wants the card after it waits for this answer.
+    """THE CARDS' ROW LOCKS + PER-CARD EXCLUSIVE FENCE, sorted (round three's
+    D1; #3193; issue #814, migration 0169): taken by the answer and the
+    take-over inside their transaction BEFORE the appeal's lock (`_locked`).
 
-    THE LOCK ORDER: a card's row, then an appeal's row. Nothing takes them
-    the other way round in a mode that conflicts: the only other holders of
-    an appeal's row are another answer or take-over (this same order), the
-    appeal clock's sweep and the page lane (FOR SHARE on the appeal, then
-    rows whose foreign keys take KEY SHARE on the card, which FOR SHARE
-    admits), and `open_appeal` locks no existing appeal's row at all. So no
-    cycle. The wait is bounded by `SETTLE_SECONDS` (`lock_timeout`, this
-    statement only), then `CardBusy`."""
+    Canonical global lock order:
+      `operators -> operator_roles -> cards (FOR SHARE) -> reports (FOR SHARE)
+       -> advisory_excl(appeal.card_fence) -> appeals (FOR UPDATE)`.
+
+    Every writer to `spine.event_staging`, `spine.escalation_tasks`, or
+    `spine.assignment_states` acquires `advisory_shared(appeal.card_fence)` via
+    migration 0169's `ENABLE ALWAYS` triggers (and any writer that also locks
+    `spine.cards` does so strictly BEFORE taking the shared advisory lock,
+    including `escalation.resolve_stale_task`), so no deadlock cycle exists.
+    The wait is bounded by `SETTLE_SECONDS` (`lock_timeout`, this transaction's
+    lock acquisitions only), then `CardBusy("card_busy", CARD_HELD)`. After
+    acquiring the fence, `_assert_card_fence_kept` fails closed
+    (`record_unkept`, no `Retry-After`) if any 0169 trigger is not
+    `ENABLE ALWAYS`."""
     if not cards:
         return
+    sorted_cards = sorted({str(c) for c in cards})
     cur.execute("SELECT current_setting('lock_timeout')")
     prior = cur.fetchone()[0]
     cur.execute("SELECT set_config('lock_timeout', %s, true)",
@@ -2816,17 +2665,24 @@ def _hold_cards(cur, tenant_id, cards) -> None:
         cur.execute(
             "SELECT 1 FROM spine.cards WHERE tenant_id = %s "
             "AND card_id = ANY(%s::uuid[]) ORDER BY card_id FOR SHARE",
-            (tenant_id, sorted({str(c) for c in cards})))
-        # #3193: canonical lock order `cards -> reports -> appeals` so
-        # concurrent retro-elevation on `spine.reports` serializes before
-        # `answer_appeal` / `take_over_appeal` evaluates `shield_level`.
+            (tenant_id, sorted_cards))
+        # #3193: canonical lock order `cards -> reports -> advisory(card_fence)
+        # -> appeals` so concurrent retro-elevation on `spine.reports` and
+        # card writers serialize before `answer_appeal` / `take_over_appeal`.
         cur.execute(
             "SELECT 1 FROM spine.reports WHERE tenant_id = %s "
             "AND card_id = ANY(%s::uuid[]) ORDER BY card_id, report_id FOR SHARE",
-            (tenant_id, sorted({str(c) for c in cards})))
+            (tenant_id, sorted_cards))
+        for cid in sorted_cards:
+            cur.execute(
+                "SELECT pg_advisory_xact_lock(hashtextextended("
+                "'appeal.card_fence:' || %s || ':' || %s, 0))",
+                (tenant_id, cid),
+            )
     except psycopg.errors.LockNotAvailable:
         raise CardBusy("card_busy", CARD_HELD) from None
     cur.execute("SELECT set_config('lock_timeout', %s, true)", (prior,))
+    _assert_card_fence_kept(cur)
 
 
 def _shield(cur, tenant_id, seat) -> bool:

@@ -392,7 +392,11 @@ class Issue3727EmergencyCardElevationAcrossAll9QueriesTest(unittest.TestCase):
         PostgresQuery(Transformer()).convert(mixed_sql, mixed_params)
         # Same homogeneity check on _hold_cards with mixed UUID + str.
         conn_hc = _FakeConn(
-            lambda sql, _p: ("0",) if "current_setting" in sql else None
+            lambda sql, _p: ("0",)
+            if "current_setting" in sql
+            else (3,)
+            if "FROM pg_trigger" in sql
+            else None
         )
         appeal._hold_cards(conn_hc.cur, TENANT, [uuid.UUID(CARD_ID), EM_CARD_ID])
         for hc_sql, hc_params in conn_hc.calls:
@@ -532,6 +536,10 @@ class Issue3727EmergencyCardElevationAcrossAll9QueriesTest(unittest.TestCase):
                 return None
             if "FROM spine.reports" in sql and "FOR SHARE" in sql:
                 return None
+            if "pg_advisory_xact_lock(" in sql and "appeal.card_fence:" in sql:
+                return None
+            if "FROM pg_trigger" in sql:
+                return (3,)
             if "FROM spine.appeals a" in sql and "FOR UPDATE" in sql:
                 return ("routed", "shield-officer", CARD_ID, True, OPENED_AT)
             if "FROM spine.appeals a LEFT JOIN spine.cards c" in sql:

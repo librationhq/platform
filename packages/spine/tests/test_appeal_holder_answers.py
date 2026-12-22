@@ -1411,59 +1411,85 @@ class Races(_Campus):
         return self._q("SELECT deadlocks FROM pg_stat_database "
                        "WHERE datname = current_database()")[0][0]
 
-    def _busy(self, r, code="record_unsettled"):
-        """A seat told the record has not settled: 503, the code and the
-        sentence of its own cause (round four's E5: the wait for older
-        transactions, `record_unsettled`; her card's row held past the
-        bound, `card_busy`), retry safe, and never who holds it (nothing
-        was read yet)."""
+    def _busy(self, r, code="card_busy"):
+        """A seat told the card is busy past the bound (issue #814, migration
+        0169): 503 `card_busy`, retry safe with `Retry-After`, and never who
+        holds it (nothing was read yet)."""
         from packages.spine import appeal
         self.assertEqual(r.status_code, 503, r.text)
         self.assertEqual(r.json()["detail"]["code"], code, r.text)
         for untrue in ("report this appeal concerns", "being written"):
             self.assertNotIn(untrue, r.text)
         self.assertEqual(r.json()["detail"], {
-            "code": code, "message": getattr(appeal, {
-                "record_unsettled": "RECORD_UNSETTLED",
-                "card_busy": "CARD_HELD"}[code], None)})
+            "code": code, "message": appeal.CARD_HELD})
         self.assertEqual(r.headers.get("retry-after"),
                          str(int(appeal.SETTLE_SECONDS)))
 
     def test_L1_an_act_begun_before_her_contest_is_on_her_card_before_its_seat_answers(self):  # noqa: E501
-        """Round three's D1, THE CLASS (the reviewer's K1 is one case of
-        it). Every act on a card is dated by its transaction's start and
-        becomes visible at its commit. Here an act's transaction BEGINS
-        before her contest and touches nothing (no card, no lock) until
-        after the seat that holds her contest has tried to answer, so no
-        lock can order the two. The seat is told her card is busy and
-        nothing is written; the act then reaches her card, dated before her
-        contest; and the seat is refused as contested, so another seat
-        answers. Held by an open transaction of the test's own, never by
-        speed. FIXTURE for the act: `notice.approved` staged as
-        `notify/compose.py::record_approval` stages it."""
+        """Issue #814 / migration 0169 per-card fence + `clock_timestamp()`:
+        (a) a pre-open uncommitted `notice.approved` staged WITHOUT holding
+            `spine.cards` (`free`) holds `appeal.card_fence`: both `answer` and
+            `take-over` refuse `503 card_busy` (writing nothing, page
+            unchanged), and on commit `OPS` is `403 contested` while `OKAFOR`
+            takes over and answers;
+        (b) an open tx begun before `open_appeal` that touches NOTHING until
+            after `answer` does NOT block `OPS` (`200 OK`), and when it later
+            stages `notice.approved`, 0169's `clock_timestamp()` dates it
+            strictly AFTER `appeal.opened` and `appeal.answered`."""
         self._on_call(OPS)
-        mine = self._report("l1-begun-before")
+        # Half (a): pre-open uncommitted `free` writer holds `appeal.card_fence`
+        mine = self._report("l1-staged-before")
         act = self._connection(autocommit=False)
-        act.execute("SELECT now()")   # its transaction has begun
-        aid = self._contest(mine)["appeal_id"]
-        self.assertEqual(self._row(aid)[:2], ("routed", OPS))
-        page, before = self._her_page(mine["receipt"]), self._written()
-        self._busy(self._answer(OPS, aid))
-        self._busy(self._take(OKAFOR, aid))
-        self.assertEqual(self._written(), before, "a busy refusal wrote")
-        self.assertEqual(self._her_page(mine["receipt"]), page)
         act.execute(
             "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
             "payload) VALUES (%s, %s, 'notice.approved', %s)",
             (T1, mine["card_id"], json.dumps({
                 "notice_id": str(uuid.uuid4()),
                 "_actor": {"type": "human", "ref": OPS}})))
+        aid = self._contest(mine)["appeal_id"]
+        self.assertEqual(self._row(aid)[:2], ("routed", OPS))
+        page, before = self._her_page(mine["receipt"]), self._written()
+        self._busy(self._answer(OPS, aid), "card_busy")
+        self._busy(self._take(OKAFOR, aid), "card_busy")
+        self.assertEqual(self._written(), before, "a busy refusal wrote")
+        self.assertEqual(self._her_page(mine["receipt"]), page)
         act.commit()
         self._refused(self._answer(OPS, aid), 403, "contested", OPS, False)
         self.assertEqual(self._take(OKAFOR, aid).status_code, 200)
         self.assertEqual(self._answer(OKAFOR, aid).status_code, 200)
         self.assertEqual(self._row(aid), ("answered", OKAFOR, "covered",
                                           OKAFOR))
+
+        # Half (b): open tx begun before open_appeal touching nothing until
+        # after answer never blocks OPS and is dated AFTER opened & answered.
+        mine2 = self._report("l1-idle-tx-late-write")
+        late = self._connection(autocommit=False)
+        late.execute("SELECT now()")
+        aid2 = self._contest(mine2)["appeal_id"]
+        self.assertEqual(self._row(aid2)[:2], ("routed", OPS))
+        self.assertEqual(self._answer(OPS, aid2).status_code, 200)
+        late.execute(
+            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+            "payload) VALUES (%s, %s, 'notice.approved', %s)",
+            (T1, mine2["card_id"], json.dumps({
+                "notice_id": str(uuid.uuid4()),
+                "_actor": {"type": "human", "ref": OPS}})))
+        late.commit()
+        [(after_both,)] = self._q(
+            "SELECT s.created_at > o.created_at "
+            "AND s.created_at > ans.created_at "
+            "FROM spine.event_staging s, spine.event_staging o, "
+            "spine.event_staging ans "
+            "WHERE s.tenant_id = %s AND s.card_id = %s "
+            "AND s.literal = 'notice.approved' "
+            "AND o.tenant_id = %s AND o.literal = 'appeal.opened' "
+            "AND o.payload->>'appeal_id' = %s "
+            "AND ans.tenant_id = %s AND ans.literal = 'appeal.answered' "
+            "AND ans.payload->>'appeal_id' = %s",
+            T1, mine2["card_id"], T1, aid2, T1, aid2)
+        self.assertTrue(after_both,
+                        "late write from pre-open tx was backdated before "
+                        "appeal.opened or appeal.answered")
 
     def test_L7_her_card_held_past_the_bound_is_told_as_the_card_and_writes_nothing(self):  # noqa: E501
         """Round four's E5: the refusal is true of its cause in every case.
@@ -1609,19 +1635,21 @@ class Races(_Campus):
         self._sealed_after_her_contest(mine["card_id"], aid)
 
     def test_L3_an_act_begun_during_her_contest_not_holding_her_card_is_after_it_and_its_seat_answers(self):  # noqa: E501
-        """Round four's E3: ~~THE RESIDUAL of round three's D1~~ (and its
-        expected-failure mark for #813) is not a defect. As L2, but the
-        act's writer does not hold her card's row: the holder answers at
-        once while the act is open. By the record the act is after her
-        contest (its transaction began after hers), so its seat is not one
-        she contests and its answer stands; the sealed chain puts the act
-        after her contest."""
+        """Round four's E3 + issue #814 (migration 0169): As L2, even when the
+        act's writer does not lock `spine.cards` (`free`), migration 0169's
+        `appeal_card_act_fence` holds the shared per-card fence until `act`
+        commits, so the holder's answer waits on the fence (`Lock`), then
+        answers once `act` commits. By the record the act is dated by
+        `clock_timestamp()` after her contest began, so its seat is not
+        contested and the sealed chain puts the act after her contest."""
         self._on_call(OPS)
         mine = self._report("l3-during")
         act, aid = self._during_her_contest(mine, holds_card=False)
-        r = self._request("answer", OPS, aid)()
+        t, box = _run(self._request("answer", OPS, aid))
+        _waiters(self.conn, 1)
         act.commit()
         self._act_dated_after_but_staged_before(mine["card_id"], aid)
+        r = _result(self, t, box)
         self.assertEqual(r.status_code, 200, r.text)
         self._sealed_after_her_contest(mine["card_id"], aid)
 
@@ -1773,7 +1801,11 @@ class Orders(_Campus):
         campus, seat, other = ((SOLO, LONE, None) if e == 1
                                else (DUO, DUO_A, DUO_B))
         os.environ["SPINE_TENANT_ID"] = campus
-        before = a == "before"   # THE RECORD'S ORDER: the act's moment
+        # Migration 0169 stamps `clock_timestamp()` at INSERT time, so an act
+        # is dated before `appeal.opened` (`now()` of her contest's tx) iff
+        # BOTH its transaction began AND its row was staged before her contest
+        # began (`a == "before" and b == "before"`).
+        before = (a == "before" and b == "before")
         tag = f"o-{a[0]}{b[0]}{c[:3]}{d[0]}{e}-{uuid.uuid4().hex[:6]}"
         mine = self._report(tag)
         card = mine["card_id"]
@@ -1803,20 +1835,22 @@ class Orders(_Campus):
                 (campus, card, json.dumps({
                     "notice_id": str(uuid.uuid4()),
                     "_actor": {"type": "human", "ref": seat}})))
-        if before:
+        if a == "before":
             act_begins()
+            if b == "before":
+                act_stages()
         her = _client()
         self.addCleanup(her.close)
         th, bh = _run(lambda: her.post("/api/reports", json={
             "content_text": f"Nobody told me, {tag}.",
             "appeal": {"receipt": mine["receipt"]}}))
         _waiters(self.conn, 1)            # her contest has begun, waiting
-        if not before:
+        if a == "after":
             act_begins()
-        if b == "before":
-            act_stages()
-            if c == "before_routing":
-                act.commit()
+            if b == "before":
+                act_stages()
+        if b == "before" and c == "before_routing":
+            act.commit()
         gate.commit()                     # her contest routes and commits
         contest = _result(self, th, bh)
         self.assertEqual(contest.status_code, 200, contest.text)
@@ -1826,31 +1860,23 @@ class Orders(_Campus):
         routed = self._row(aid, campus)[:2]
         if c == "between":
             act.commit()
-        settling = threading.Event()
-        real_time = appeal.time
-
-        class _Polled:
-            monotonic = staticmethod(real_time.monotonic)
-
-            @staticmethod
-            def sleep(s):
-                settling.set()
-                real_time.sleep(s)
-        with mock.patch.object(appeal, "time", _Polled):
-            tx, bx = _run(self._request("answer", seat, aid))
-            if c == "after_answer":
-                deadline = time.monotonic() + BOUND
-                while tx.is_alive() and not settling.is_set() and \
-                        self.conn.execute(
-                            "SELECT count(*) FROM pg_stat_activity WHERE "
-                            "wait_event_type = 'Lock' AND pid <> "
-                            "pg_backend_pid()").fetchone()[0] < 1:
-                    self.assertLess(time.monotonic(), deadline,
-                                    "fixture: the answer neither ended nor "
-                                    "waited")
-                    time.sleep(0.02)
-                act.commit()
-            answered = _result(self, tx, bx)
+        tx, bx = _run(self._request("answer", seat, aid))
+        if c == "after_answer":
+            # Migration 0169's `appeal_card_act_fence` holds the shared
+            # per-card fence even when `d == "free"`, so `answer` always waits
+            # on `Lock` (`cards FOR SHARE` or `appeal.card_fence`) until commit.
+            deadline = time.monotonic() + BOUND
+            while tx.is_alive() and \
+                    self.conn.execute(
+                        "SELECT count(*) FROM pg_stat_activity WHERE "
+                        "wait_event_type = 'Lock' AND pid <> "
+                        "pg_backend_pid()").fetchone()[0] < 1:
+                self.assertLess(time.monotonic(), deadline,
+                                "fixture: the answer neither ended nor "
+                                "waited on Lock")
+                time.sleep(0.02)
+            act.commit()
+        answered = _result(self, tx, bx)
         # what the record says, read as the change reads it
         [(rec_before,)] = self._q(
             "SELECT (s.created_at, s.staging_seq) < (o.created_at, "

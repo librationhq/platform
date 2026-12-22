@@ -226,6 +226,8 @@ def _make_fake_conn(
             if entry is None:
                 return None
             return (entry["active"],)
+        if compact.startswith("SELECT card_id FROM spine.escalation_tasks"):
+            return (CARD_ID,) if task_state["open"] else None
         if compact.startswith("UPDATE spine.escalation_tasks"):
             if not task_state["open"]:
                 return None
