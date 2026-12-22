@@ -5,6 +5,7 @@ import {
 
 import {
   type CardBannerEntry,
+  type CardBannerKind,
   type CardBannerStore,
   type CardNoticeActKind,
   REOPENABLE_CARD_STATES,
@@ -170,6 +171,10 @@ function refusalBannerStore(store: DraftStore): CardBannerStore {
       store.setRefusal(key, value ? value : null)
     },
   }
+}
+
+function handoffKey(cardId: string): string {
+  return `cna:conf-handoff:${cardId}`
 }
 
 type HoldNamed = { act: string; name: string }
@@ -514,6 +519,48 @@ function HoldToSign({
     const onWindowPointerMove = (ev: PointerEvent) => {
       checkPointerDrag(ev)
     }
+    const onWindowPointerUp = (ev: PointerEvent) => {
+      if (timer.current === null || holdSource.current !== 'pointer') return
+      if (isSecondaryPointer(ev)) return
+      if (typeof ev.button === 'number' && ev.button > 0) return
+      const pid = typeof ev.pointerId === 'number' ? ev.pointerId : undefined
+      if (
+        activePointerId.current !== null
+        && pid !== undefined
+        && pid !== activePointerId.current
+      ) {
+        return
+      }
+      const elapsed = holdStartedAt.current > 0 ? Date.now() - holdStartedAt.current : 0
+      stop()
+      if (
+        elapsed >= ABORTED_HOLD_CLICK_MS
+        && control.current
+        && (!ev.target || !(ev.target instanceof Node) || control.current.contains(ev.target))
+      ) {
+        armClickSuppression()
+      }
+    }
+    const onWindowPointerCancel = (ev: PointerEvent) => {
+      if (timer.current === null || holdSource.current !== 'pointer') return
+      if (isSecondaryPointer(ev)) return
+      const pid = typeof ev.pointerId === 'number' ? ev.pointerId : undefined
+      if (
+        activePointerId.current !== null
+        && pid !== undefined
+        && pid !== activePointerId.current
+      ) {
+        return
+      }
+      stop()
+      clearClickSuppression()
+    }
+    const onWindowTouchCancel = () => {
+      if (timer.current !== null && holdSource.current === 'pointer') {
+        stop()
+        clearClickSuppression()
+      }
+    }
     const onPopState = () => {
       abortHold(true)
       if (confirmingRef.current && !inFlight.current && !sendingRef.current) {
@@ -553,6 +600,9 @@ function HoldToSign({
     window.addEventListener('scroll', onScrollOrResize, { capture: true, passive: true })
     window.addEventListener('resize', onScrollOrResize, { passive: true })
     window.addEventListener('pointermove', onWindowPointerMove, { capture: true, passive: true })
+    window.addEventListener('pointerup', onWindowPointerUp, { capture: true })
+    window.addEventListener('pointercancel', onWindowPointerCancel, { capture: true })
+    window.addEventListener('touchcancel', onWindowTouchCancel, { capture: true })
     window.addEventListener('popstate', onPopState)
     window.addEventListener('blur', onHide)
     window.addEventListener('pagehide', onHide)
@@ -568,6 +618,9 @@ function HoldToSign({
       window.removeEventListener('scroll', onScrollOrResize, { capture: true })
       window.removeEventListener('resize', onScrollOrResize)
       window.removeEventListener('pointermove', onWindowPointerMove, { capture: true })
+      window.removeEventListener('pointerup', onWindowPointerUp, { capture: true })
+      window.removeEventListener('pointercancel', onWindowPointerCancel, { capture: true })
+      window.removeEventListener('touchcancel', onWindowTouchCancel, { capture: true })
       window.removeEventListener('popstate', onPopState)
       window.removeEventListener('blur', onHide)
       window.removeEventListener('pagehide', onHide)
@@ -577,7 +630,7 @@ function HoldToSign({
         vv.removeEventListener('scroll', onScrollOrResize)
       }
     }
-  }, [detachGuards, abortHold, checkPointerDrag, stop, clearClickSuppression, close])
+  }, [detachGuards, abortHold, checkPointerDrag, stop, armClickSuppression, clearClickSuppression, close])
 
   useLayoutEffect(() => {
     mountedRef.current = true
@@ -663,30 +716,48 @@ function HoldToSign({
   }, [confirming, close, clearStepInteracting, markStepInteracting])
   useEffect(() => {
     if (!ready) {
-      stop()
+      if (
+        (timer.current !== null && holdSource.current === 'pointer')
+        || pointerHeldCommitted.current
+      ) {
+        abortHold(true)
+      } else {
+        stop()
+        if (!inFlight.current && !sendingRef.current) {
+          clearClickSuppression()
+        }
+      }
       if (!inFlight.current && !sendingRef.current) {
-        clearClickSuppression()
         clearStepInteracting()
         confirmingRef.current = false
         setConfirming(false)
       }
     }
-  }, [ready, stop, clearClickSuppression, clearStepInteracting])
+  }, [ready, abortHold, stop, clearClickSuppression, clearStepInteracting])
   useEffect(() => {
     if (busy) stop()
   }, [busy, stop])
   useLayoutEffect(() => {
     if (lastDraft.current !== draftKey) {
       lastDraft.current = draftKey
-      stop()
+      if (
+        (timer.current !== null && holdSource.current === 'pointer')
+        || pointerHeldCommitted.current
+      ) {
+        abortHold(true)
+      } else {
+        stop()
+        if (!inFlight.current && !sendingRef.current) {
+          clearClickSuppression()
+        }
+      }
       if (!inFlight.current && !sendingRef.current) {
-        clearClickSuppression()
         clearStepInteracting()
         confirmingRef.current = false
         setConfirming(false)
       }
     }
-  }, [draftKey, stop, clearClickSuppression, clearStepInteracting])
+  }, [draftKey, abortHold, stop, clearClickSuppression, clearStepInteracting])
   useLayoutEffect(() => {
     if (lastSeatHandleRef.current !== seatHandle) {
       lastSeatHandleRef.current = seatHandle
@@ -790,8 +861,11 @@ function HoldToSign({
     if (
       !mountedRef.current
       || !readyRef.current
+      || !confirmingRef.current
       || inFlight.current
       || sendingRef.current
+      || document.hidden
+      || document.visibilityState === 'hidden'
     ) {
       return
     }
@@ -884,6 +958,7 @@ function HoldToSign({
           abortHold(true)
         }}
         onPointerCancel={(ev) => {
+          if (holdSource.current === 'key') return
           if (isSecondaryPointer(ev)) return
           const pid = typeof ev.pointerId === 'number' ? ev.pointerId : undefined
           if (
@@ -902,8 +977,10 @@ function HoldToSign({
           ) {
             return
           }
-          stop()
-          clearClickSuppression()
+          if (holdSource.current === 'pointer' || pointerHeldCommitted.current) {
+            stop()
+            clearClickSuppression()
+          }
         }}
         onTouchMove={(ev) => {
           if (timer.current === null || holdSource.current !== 'pointer') return
@@ -937,8 +1014,11 @@ function HoldToSign({
           }
         }}
         onTouchCancel={() => {
-          stop()
-          clearClickSuppression()
+          if (holdSource.current === 'key') return
+          if (holdSource.current === 'pointer' || pointerHeldCommitted.current) {
+            stop()
+            clearClickSuppression()
+          }
         }}
         onContextMenu={() => { abortHold(true) }}
         onClick={(ev) => {
@@ -1038,7 +1118,10 @@ function HoldToSign({
             aria-labelledby={named && confirmId ? `${named.name} ${confirmId}` : undefined}
             aria-describedby={weightId}
             disabled={!ready || busy}
-            onClick={() => { void confirm() }}
+            onClick={(ev) => {
+              if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return
+              void confirm()
+            }}
           >
             {CONFIRM(label)}
           </button>{' '}
@@ -1602,7 +1685,11 @@ function OpenConfessionAct({
   onHandoffConsumed: (consumedEventId: string) => void
   onActed: (submittedEventId: string, message: string) => void
   onStale: (act: CardNoticeActKind, targetId: string | null, message: string) => void
-  onDismissBanner: (act: CardNoticeActKind, targetId?: string | null) => void
+  onDismissBanner: (
+    act: CardNoticeActKind,
+    targetId?: string | null,
+    onlyKind?: CardBannerKind,
+  ) => void
 }) {
   const url = `/api/console/cards/${encodeURIComponent(cardId)}/confessions`
   const [correctionEventId, setCorrectionEventId] = useDraft(`cna:conf-event:${cardId}`)
@@ -1614,10 +1701,11 @@ function OpenConfessionAct({
   useEffect(() => {
     if (handoffEventId && !sending) {
       setRefused(null)
+      onDismissBanner('confession', null, 'refused')
       setCorrectionEventId(handoffEventId)
       onHandoffConsumed(handoffEventId)
     }
-  }, [handoffEventId, sending, setCorrectionEventId, setRefused, onHandoffConsumed])
+  }, [handoffEventId, sending, setCorrectionEventId, setRefused, onDismissBanner, onHandoffConsumed])
 
   const trimmedEventId = correctionEventId.trim()
   const trimmedExpiry = expiry.trim()
@@ -1891,7 +1979,6 @@ function CardNoticeActionsInner({
   openRef.current = open
   const [openEpoch, setOpenEpoch] = useState(0)
   const [snapshot, setSnapshot] = useState<CardActionSnapshot | null>(null)
-  const [handoffEventId, setHandoffEventId] = useState<string | null>(null)
   const [acted, markActed] = useActed(`card-actions:${cardId}`)
   const [caseRoomActed, markCaseRoomActed] = useActed(`caseroom:${cardId}`)
   const [holdsActed, markHoldsActed] = useActed(`holds:${cardId}`)
@@ -1900,6 +1987,15 @@ function CardNoticeActionsInner({
   const unmounted = useRef(false)
   const seatHandle = seat ? seat.handle : null
   const store = useContext(Drafts)
+  const [handoffState, setHandoffState] = useState<{
+    cardId: string
+    seatHandle: string
+    eventId: string | null
+  }>(() => ({
+    cardId,
+    seatHandle: seatHandle || '',
+    eventId: store && seatHandle ? store.refusal(handoffKey(cardId)) : null,
+  }))
   const [bannerState, setBannerState] = useState<{
     cardId: string
     seatHandle: string
@@ -1933,15 +2029,23 @@ function CardNoticeActionsInner({
     presentedSeqsRef.current = { storageKey, seqs: new Map() }
     if (!store || !seatHandle) {
       setBannerState({ cardId, seatHandle: seatHandle || '', entries: [] })
+      setHandoffState({ cardId, seatHandle: seatHandle || '', eventId: null })
       return
     }
     const bannerStore = refusalBannerStore(store)
+    const hKey = handoffKey(cardId)
     const follow = () => {
       setBannerState({
         cardId,
         seatHandle,
         entries: readCardBanners(bannerStore, cardId),
       })
+      const nextHandoff = store.refusal(hKey)
+      setHandoffState((prev) => (
+        prev.cardId === cardId && prev.seatHandle === seatHandle && prev.eventId === nextHandoff
+          ? prev
+          : { cardId, seatHandle, eventId: nextHandoff }
+      ))
     }
     follow()
     const unsub = store.subscribe(follow)
@@ -1961,7 +2065,6 @@ function CardNoticeActionsInner({
 
   useEffect(() => {
     setSnapshot(null)
-    setHandoffEventId(null)
   }, [cardId, seatHandle])
 
   useEffect(() => {
@@ -2042,16 +2145,32 @@ function CardNoticeActionsInner({
     }
   }, [open, openEpoch, cardId, seatHandle, acted, caseRoomActed, holdsActed, read])
 
-  const handleDismissBanner = useCallback((act: CardNoticeActKind, targetId?: string | null) => {
+  const handleDismissBanner = useCallback((
+    act: CardNoticeActKind,
+    targetId?: string | null,
+    onlyKind?: CardBannerKind,
+  ) => {
     const entryKey = makeCardBannerKey(act, targetId)
-    presentedSeqsRef.current.seqs.delete(entryKey)
     if (store) {
-      dismissCardBanner(refusalBannerStore(store), cardId, entryKey)
+      const bannerStore = refusalBannerStore(store)
+      if (onlyKind !== undefined) {
+        const existing = readCardBanners(bannerStore, cardId).find((entry) => entry.key === entryKey)
+        if (!existing || existing.kind !== onlyKind) return
+      }
+      presentedSeqsRef.current.seqs.delete(entryKey)
+      dismissCardBanner(bannerStore, cardId, entryKey)
     } else if (!unmounted.current) {
-      setBannerState((prev) => ({
-        ...prev,
-        entries: prev.entries.filter((entry) => entry.key !== entryKey),
-      }))
+      setBannerState((prev) => {
+        if (onlyKind !== undefined) {
+          const existing = prev.entries.find((entry) => entry.key === entryKey)
+          if (!existing || existing.kind !== onlyKind) return prev
+        }
+        presentedSeqsRef.current.seqs.delete(entryKey)
+        return {
+          ...prev,
+          entries: prev.entries.filter((entry) => entry.key !== entryKey),
+        }
+      })
     }
   }, [store, cardId])
 
@@ -2099,31 +2218,55 @@ function CardNoticeActionsInner({
     submittedEventId: string,
     message: string,
   ) => {
-    if (
+    if (store) {
+      const hKey = handoffKey(cardId)
+      if (store.refusal(hKey) === submittedEventId) {
+        store.setRefusal(hKey, null)
+      }
+    } else if (
       !unmounted.current
       && activeContextRef.current.cardId === cardId
       && activeContextRef.current.seatHandle === seatHandle
     ) {
-      setHandoffEventId((prev) => (prev === submittedEventId ? null : prev))
+      setHandoffState((prev) => (
+        prev.cardId === cardId
+        && prev.seatHandle === (seatHandle || '')
+        && prev.eventId === submittedEventId
+          ? { ...prev, eventId: null }
+          : prev
+      ))
     }
     handleActed('confession', null, message)
-  }, [cardId, seatHandle, handleActed])
+  }, [store, cardId, seatHandle, handleActed])
 
   const handleCorrectionEventId = useCallback((eventId: string) => {
-    if (
+    if (store) {
+      store.setRefusal(handoffKey(cardId), eventId)
+    } else if (
       !unmounted.current
       && activeContextRef.current.cardId === cardId
       && activeContextRef.current.seatHandle === seatHandle
     ) {
-      setHandoffEventId(eventId)
+      setHandoffState({ cardId, seatHandle: seatHandle || '', eventId })
     }
-  }, [cardId, seatHandle])
+  }, [store, cardId, seatHandle])
 
   const handleHandoffConsumed = useCallback((consumedEventId: string) => {
-    if (!unmounted.current) {
-      setHandoffEventId((prev) => (prev === consumedEventId ? null : prev))
+    if (store) {
+      const hKey = handoffKey(cardId)
+      if (store.refusal(hKey) === consumedEventId) {
+        store.setRefusal(hKey, null)
+      }
+    } else if (!unmounted.current) {
+      setHandoffState((prev) => (
+        prev.cardId === cardId
+        && prev.seatHandle === (seatHandle || '')
+        && prev.eventId === consumedEventId
+          ? { ...prev, eventId: null }
+          : prev
+      ))
     }
-  }, [])
+  }, [store, cardId, seatHandle])
 
   const handleRefresh = useCallback(() => {
     presentedSeqsRef.current.seqs.clear()
@@ -2134,6 +2277,13 @@ function CardNoticeActionsInner({
     }
     markActed()
   }, [store, cardId, seatHandle, markActed])
+
+  const activeHandoffEventId =
+    seatHandle !== null
+    && handoffState.cardId === cardId
+    && handoffState.seatHandle === seatHandle
+      ? handoffState.eventId
+      : null
 
   const activeBanners = useMemo<CardBannerEntry[]>(
     () => (
@@ -2361,7 +2511,7 @@ function CardNoticeActionsInner({
             cardId={cardId}
             correctionEntries={correctionEntries}
             ledgerError={ledgerFailed}
-            handoffEventId={handoffEventId}
+            handoffEventId={activeHandoffEventId}
             seat={seat}
             onRefresh={handleRefresh}
             onHandoffConsumed={handleHandoffConsumed}
