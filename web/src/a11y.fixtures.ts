@@ -30,6 +30,19 @@ export const CONSOLE_READS: Record<string, unknown> = {
     reference_is: 'a reference for finding the request, never proof of identity',
   },
   '/api/console/appeals': { appeals: [] },
+  '/api/console/oncall/roster': { revision: null, primary: null, backup: null },
+  '/api/console/pages/manual-required': { pages: [], prompt: 'No manual path needed.' },
+  '/api/console/emergency-handoffs?scope=open&limit=50': { items: [], next_cursor: null },
+  '/api/console/health': {
+    db_reachable: true,
+    last_beat_at: null,
+    last_beat_age_seconds: null,
+    provider_breaker_open: false,
+    spend_ceiling_reached: false,
+    spend_this_month_usd: 0,
+    mind: 'configured',
+  },
+  '/api/console/stale': { tasks: [] },
 }
 
 export function declaredRoutes(router: {
@@ -74,6 +87,13 @@ export const SELECTED_CONSOLE_READS: Record<string, unknown> = {
     }],
   },
   [`/api/console/cards/${CARD}/holds`]: holds,
+  [`/api/console/cards/${CARD}/emergency-handoff`]: {
+    card_id: CARD,
+    overlay: 'engaged',
+    episode: null,
+    eligibility: 'ineligible',
+    reason_code: 'not_emergency',
+  },
   [`/api/console/cards/${CARD}/late-disposition`]: {
     card_id: CARD, base: 'triage_review', applicable: false, holds,
     audiences: [], work_orders: [], last_inch: [],
