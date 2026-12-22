@@ -1386,7 +1386,11 @@ function CardHandoffSection({
   onUnmountedRefusal: (message: string, originSeat: string) => void
 }) {
   const read = useConsoleRead()
-  const [state, setState] = useState<CardReadState>({ kind: 'loading' })
+  const [state, setState] = useState<CardReadState>(() => (
+    safeId(cardId)
+      ? { kind: 'loading' }
+      : { kind: 'error', message: 'Per-card emergency handoff could not be read: invalid card ID.' }
+  ))
   const [localRefresh, setLocalRefresh] = useState(0)
   const [readDoneSeq, setReadDoneSeq] = useState(0)
   const seqRef = useRef(0)
