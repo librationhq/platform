@@ -1,0 +1,1007 @@
+// PR B1 (issue 3747) test suite for CardNoticeActions.tsx:
+// WithdrawNoticeAct, DraftInstructionAct, CardNoticeActions shell, and all
+// HoldToSign ceremony invariants (R1, R2, R3 R3-F1/R3-F3, and issue 3834 R1).
+// Fictional data only. Every async/timer test holds state open by construction.
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { CardNoticeActions, HOLD_MS, type Seat } from './CardNoticeActions'
+import { Drafts, SeatMemoryScope, useDraft, useSeatMemory } from './session'
+
+const CARD_A = '11111111-1111-4111-8111-aaaa00003747'
+const NOTICE_APPROVED = 'aaaaaaaa-1111-4111-8111-bbbb00003747'
+const NOTICE_APPROVED_2 = 'aaaaaaaa-1111-4111-8111-bbbb00003748'
+const NOTICE_DRAFT = 'cccccccc-1111-4111-8111-dddd00003747'
+const NOTICE_PENDING = 'cccccccc-1111-4111-8111-dddd00003748'
+const SEAT_A: Seat = { handle: 'ops-coordinator', display_name: 'Ops Coordinator' }
+const SEAT_B: Seat = { handle: 'duty-approver', display_name: 'Duty Approver' }
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (err: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
+}
+
+function makePointerEvent(
+  type: string,
+  opts: {
+    button?: number
+    pointerId?: number
+    pointerType?: string
+    isPrimary?: boolean
+    ctrlKey?: boolean
+    clientX?: number
+    clientY?: number
+  } = {},
+): Event {
+  const ev = new MouseEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    button: opts.button ?? 0,
+    ctrlKey: opts.ctrlKey ?? false,
+    clientX: opts.clientX ?? 0,
+    clientY: opts.clientY ?? 0,
+  })
+  if (opts.pointerId !== undefined) {
+    Object.defineProperty(ev, 'pointerId', { value: opts.pointerId })
+  } else {
+    Object.defineProperty(ev, 'pointerId', { value: 1 })
+  }
+  if (opts.pointerType !== undefined) {
+    Object.defineProperty(ev, 'pointerType', { value: opts.pointerType })
+  } else {
+    Object.defineProperty(ev, 'pointerType', { value: 'touch' })
+  }
+  if (opts.isPrimary !== undefined) {
+    Object.defineProperty(ev, 'isPrimary', { value: opts.isPrimary })
+  } else {
+    Object.defineProperty(ev, 'isPrimary', { value: true })
+  }
+  return ev
+}
+
+function makeNotice(
+  id: string,
+  state: 'approved' | 'draft' | 'pending_approval' | 'withdrawn' | 'sent',
+  instruction: string | null = null,
+) {
+  return {
+    notice_id: id,
+    state,
+    owner_ref: 'duty-facilities',
+    urgency: 'urgent',
+    harm_correction: false,
+    expiry: '2026-12-22T18:00:00Z',
+    approval: state === 'approved'
+      ? {
+          approver_ref: 'dean-rivera',
+          reason: 'Confirmed pipe burst in North Hall',
+          approved_at: '2026-12-20T12:00:00Z',
+        }
+      : null,
+    recipient_count: 14,
+    deliveries: [],
+    confession: null,
+    words: {
+      source: 'signed_artifact',
+      body: 'Campus notice about North Hall.',
+      instruction,
+      refusal: null,
+    },
+    approvable: state === 'pending_approval',
+    unapprovable_reason: null,
+    aggregate_cap_hold: null,
+  }
+}
+
+function RouteHost({
+  mounted,
+  seat = SEAT_A,
+  collapsed = false,
+}: {
+  mounted: boolean
+  seat?: Seat | null
+  collapsed?: boolean
+}) {
+  const store = useSeatMemory(seat ? seat.handle : null)
+  return (
+    <Drafts.Provider value={store}>
+      {mounted ? <CardNoticeActions cardId={CARD_A} seat={seat} collapsed={collapsed} /> : <p>away</p>}
+    </Drafts.Provider>
+  )
+}
+
+function trackWindowListeners(types: string[]) {
+  const active = new Set<string>()
+  const origAdd = window.addEventListener.bind(window)
+  const origRem = window.removeEventListener.bind(window)
+  const ids = new WeakMap<object, number>()
+  let seq = 1
+  const tag = (type: string, fn: unknown, opts: unknown) => {
+    const cap = typeof opts === 'boolean' ? opts : Boolean((opts as AddEventListenerOptions)?.capture)
+    let id = 0
+    if (fn && (typeof fn === 'object' || typeof fn === 'function')) {
+      id = ids.get(fn as object) ?? 0
+      if (!id) {
+        id = seq++
+        ids.set(fn as object, id)
+      }
+    }
+    return `${type}:${id}:${cap}`
+  }
+  const wanted = new Set(types)
+  vi.spyOn(window, 'addEventListener').mockImplementation((t, fn, opts) => {
+    if (wanted.has(t)) active.add(tag(t, fn, opts))
+    return origAdd(t, fn, opts)
+  })
+  vi.spyOn(window, 'removeEventListener').mockImplementation((t, fn, opts) => {
+    if (wanted.has(t)) active.delete(tag(t, fn, opts))
+    return origRem(t, fn, opts)
+  })
+  return active
+}
+
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+  Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+  Object.defineProperty(document, 'hidden', { value: false, configurable: true })
+})
+
+describe('CardNoticeActions — shell, read states, and banner lifecycle', () => {
+  it('renders unsigned guidance without fetching when no seat is signed in', () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    render(<CardNoticeActions cardId={CARD_A} seat={null} />)
+    expect(screen.getByText(/Asking is free; acting signs your name/i)).toBeTruthy()
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('waits until collapsed details opens before fetching /notices and renders empty states with single F5 DRAFT mark', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      json({ card_id: CARD_A, notices: [] }),
+    )
+    const { container } = render(<CardNoticeActions cardId={CARD_A} seat={SEAT_A} collapsed />)
+    expect(fetchSpy).not.toHaveBeenCalled()
+
+    const details = container.querySelector('details') as HTMLDetailsElement
+    details.open = true
+    fireEvent(details, new Event('toggle'))
+
+    await screen.findByText('DRAFT, not locked')
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    expect(String(fetchSpy.mock.calls[0][0])).toBe(`/api/console/cards/${CARD_A}/notices`)
+    expect(screen.getAllByText('DRAFT, not locked')).toHaveLength(1)
+    expect(screen.getByText(/No approved notices on this card to withdraw/i)).toBeTruthy()
+    expect(screen.getByText(/No draft or pending-approval notices on this card/i)).toBeTruthy()
+  })
+
+  it('handles 403, 404, 500 (with Refresh retry), and incomplete wire payload fail-closed', async () => {
+    let phase = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      phase += 1
+      if (phase === 1) return json({ detail: 'seat lacks notice read right' }, 403)
+      if (phase === 2) return json({ detail: 'card not found' }, 404)
+      if (phase === 3) return json({ detail: 'storage offline' }, 500)
+      if (phase === 4) return json({ card_id: CARD_A, notices: 'bad-wire' }, 200)
+      return json({ card_id: CARD_A, notices: [] }, 200)
+    })
+
+    const { rerender } = render(<CardNoticeActions cardId={CARD_A} seat={SEAT_A} />)
+    expect(await screen.findByText(/seat lacks notice read right/i)).toBeTruthy()
+
+    rerender(<CardNoticeActions cardId={`${CARD_A}-2`} seat={SEAT_A} />)
+    expect(await screen.findByText(/card not found/i)).toBeTruthy()
+
+    rerender(<CardNoticeActions cardId={`${CARD_A}-3`} seat={SEAT_A} />)
+    expect(await screen.findByText(/storage offline/i)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+    expect(await screen.findByText(/Card notices response was incomplete/i)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+    expect(await screen.findByText('DRAFT, not locked')).toBeTruthy()
+  })
+
+  it('persists unseen banner across unmount/remount, isolates across seat switch, and coexists across concurrent notices', async () => {
+    const defA = deferred<Response>()
+    const defB = deferred<Response>()
+    let notices = [makeNotice(NOTICE_APPROVED, 'approved'), makeNotice(NOTICE_APPROVED_2, 'approved')]
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.endsWith('/notices')) return json({ card_id: CARD_A, notices })
+      if (url.endsWith(`/notices/${NOTICE_APPROVED}/withdraw`) && init?.method === 'POST') {
+        return defA.promise
+      }
+      if (url.endsWith(`/notices/${NOTICE_APPROVED_2}/withdraw`) && init?.method === 'POST') {
+        return defB.promise
+      }
+      return json({ detail: 'unexpected' }, 500)
+    })
+
+    const { rerender } = render(
+      <SeatMemoryScope>
+        <RouteHost mounted seat={SEAT_A} />
+      </SeatMemoryScope>,
+    )
+    const section = await screen.findByRole('region', { name: 'Withdraw approved notice' })
+    const artA = section.querySelector(`[data-notice-id="${NOTICE_APPROVED}"]`) as HTMLElement
+    const artB = section.querySelector(`[data-notice-id="${NOTICE_APPROVED_2}"]`) as HTMLElement
+    fireEvent.change(within(artA).getByRole('textbox'), { target: { value: 'Wrong door on A' } })
+    fireEvent.change(within(artB).getByRole('textbox'), { target: { value: 'Wrong door on B' } })
+
+    fireEvent.click(within(artA).getByRole('button', { name: /Hold to withdraw notice/i }))
+    fireEvent.click(within(artA).getByRole('button', { name: /Confirm: withdraw notice/i }))
+    fireEvent.click(within(artB).getByRole('button', { name: /Hold to withdraw notice/i }))
+    fireEvent.click(within(artB).getByRole('button', { name: /Confirm: withdraw notice/i }))
+
+    // Leave route before both settle (issue 941)
+    rerender(<SeatMemoryScope><RouteHost mounted={false} seat={SEAT_A} /></SeatMemoryScope>)
+
+    notices = [makeNotice(NOTICE_APPROVED, 'withdrawn'), makeNotice(NOTICE_APPROVED_2, 'withdrawn')]
+    await act(async () => {
+      defA.resolve(json({ detail: 'notice A already withdrawn by dean-rivera' }, 409))
+      defB.resolve(json({ notice_id: NOTICE_APPROVED_2, state: 'withdrawn', held_rows_withdrawn: 0 }, 200))
+      await Promise.resolve()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    // Return as SEAT_A: both unseen banners appear together (refusal + confirmation)
+    rerender(<SeatMemoryScope><RouteHost mounted seat={SEAT_A} /></SeatMemoryScope>)
+    expect(await screen.findByText(/notice A already withdrawn by dean-rivera/i)).toBeTruthy()
+    expect(screen.getByText(new RegExp(`Notice withdrawn \\(${NOTICE_APPROVED_2}\\)`, 'i'))).toBeTruthy()
+
+    // Switching seat drops prior seat's banners
+    rerender(<SeatMemoryScope><RouteHost mounted seat={SEAT_B} /></SeatMemoryScope>)
+    await screen.findByText('DRAFT, not locked')
+    expect(screen.queryByText(/notice A already withdrawn by dean-rivera/i)).toBeNull()
+    expect(screen.queryByText(new RegExp(`Notice withdrawn \\(${NOTICE_APPROVED_2}\\)`, 'i'))).toBeNull()
+  })
+
+  it('does not ghost-resurface a dismissed unmounted instruction 409 refusal after unmount or Refresh when notice returns to draft, while preserving mounted 422 refusals', async () => {
+    let noticeState: 'draft' | 'approved' = 'draft'
+    let postStatus = 409
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.endsWith('/notices')) {
+        return json({ card_id: CARD_A, notices: [makeNotice(NOTICE_DRAFT, noticeState)] })
+      }
+      if (url.endsWith(`/notices/${NOTICE_DRAFT}/instruction`) && init?.method === 'POST') {
+        if (postStatus === 409) {
+          noticeState = 'approved'
+          return json({ detail: 'notice is already approved; instruction is locked' }, 409)
+        }
+        return json({ detail: 'instruction failed validation' }, 422)
+      }
+      return json({ detail: 'unexpected' }, 500)
+    })
+
+    const { rerender } = render(
+      <SeatMemoryScope>
+        <RouteHost mounted seat={SEAT_A} />
+      </SeatMemoryScope>,
+    )
+
+    const instSec = await screen.findByRole('region', { name: 'Draft instruction line' })
+    fireEvent.change(within(instSec).getByRole('textbox'), {
+      target: { value: 'Use east stair only' },
+    })
+    fireEvent.click(within(instSec).getByRole('button', { name: /Hold to save instruction/i }))
+    fireEvent.click(within(instSec).getByRole('button', { name: /Confirm: save instruction/i }))
+
+    // Form unmounts on approved state and shows the unmounted 409 refusal
+    await screen.findByText(/No draft or pending-approval notices on this card/i)
+    expect(screen.getByText(/notice is already approved; instruction is locked/i)).toBeTruthy()
+
+    // Explicit Refresh clears the dismissed unmounted 409 when notice returns to draft
+    noticeState = 'draft'
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+    const instSec2 = await screen.findByRole('region', { name: 'Draft instruction line' })
+    await within(instSec2).findByRole('button', { name: /Hold to save instruction/i })
+    expect(within(instSec2).queryByText(/notice is already approved; instruction is locked/i)).toBeNull()
+
+    // Positive control: a mounted 422 refusal persists across Refresh
+    postStatus = 422
+    fireEvent.click(within(instSec2).getByRole('button', { name: /Hold to save instruction/i }))
+    fireEvent.click(within(instSec2).getByRole('button', { name: /Confirm: save instruction/i }))
+    await within(instSec2).findByText(/instruction failed validation/i)
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+    const instSec3 = await screen.findByRole('region', { name: 'Draft instruction line' })
+    expect(within(instSec3).getByText(/instruction failed validation/i)).toBeTruthy()
+
+    // Trigger 409 again, then leave route and return when notice is back in draft: no ghost refusal
+    postStatus = 409
+    fireEvent.click(within(instSec3).getByRole('button', { name: /Hold to save instruction/i }))
+    fireEvent.click(within(instSec3).getByRole('button', { name: /Confirm: save instruction/i }))
+    await screen.findByText(/notice is already approved; instruction is locked/i)
+
+    rerender(<SeatMemoryScope><RouteHost mounted={false} seat={SEAT_A} /></SeatMemoryScope>)
+    noticeState = 'draft'
+    rerender(<SeatMemoryScope><RouteHost mounted seat={SEAT_A} /></SeatMemoryScope>)
+    const instSec4 = await screen.findByRole('region', { name: 'Draft instruction line' })
+    await within(instSec4).findByRole('button', { name: /Hold to save instruction/i })
+    expect(within(instSec4).queryByText(/notice is already approved; instruction is locked/i)).toBeNull()
+  })
+})
+
+describe('CardNoticeActions — WithdrawNoticeAct and DraftInstructionAct', () => {
+  it('WithdrawNoticeAct rejects invisible reasons, posts strict { reason } payload, and handles 401/403/422/500 + DON T 6 fallback', async () => {
+    const payloads: unknown[] = []
+    let withdrawAttempt = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.endsWith('/notices')) {
+        return json({
+          card_id: CARD_A,
+          notices: withdrawAttempt >= 5 ? [] : [makeNotice(NOTICE_APPROVED, 'approved')],
+        })
+      }
+      if (url.endsWith(`/notices/${NOTICE_APPROVED}/withdraw`) && init?.method === 'POST') {
+        withdrawAttempt += 1
+        payloads.push(JSON.parse(String(init.body)))
+        if (withdrawAttempt === 1) return json({ detail: 'session expired' }, 401)
+        if (withdrawAttempt === 2) return json({ detail: 'seat lacks withdraw right' }, 403)
+        if (withdrawAttempt === 3) return json({ detail: ' \u200b\ufeff ' }, 422)
+        if (withdrawAttempt === 4) return json({ detail: 'backend unavailable' }, 500)
+        return json({ notice_id: NOTICE_APPROVED, state: 'withdrawn', held_rows_withdrawn: 2 }, 200)
+      }
+      return json({ detail: 'unexpected' }, 500)
+    })
+
+    render(<CardNoticeActions cardId={CARD_A} seat={SEAT_A} />)
+    const sec = await screen.findByRole('region', { name: 'Withdraw approved notice' })
+    const input = within(sec).getByRole('textbox') as HTMLInputElement
+    const holdBtn = within(sec).getByRole('button', { name: /Hold to withdraw notice/i }) as HTMLButtonElement
+
+    // Empty and invisible reasons keep Hold disabled
+    expect(holdBtn.disabled).toBe(true)
+    fireEvent.change(input, { target: { value: ' \u200b\u200d\ufeff ' } })
+    expect(holdBtn.disabled).toBe(true)
+
+    fireEvent.change(input, { target: { value: 'North Hall reopened' } })
+    expect(holdBtn.disabled).toBe(false)
+
+    // 401 refusal
+    fireEvent.click(holdBtn)
+    fireEvent.click(within(sec).getByRole('button', { name: /Confirm: withdraw notice/i }))
+    expect(await within(sec).findByText(/session expired/i)).toBeTruthy()
+    expect(input.value).toBe('North Hall reopened')
+
+    // 403 refusal
+    fireEvent.click(holdBtn)
+    fireEvent.click(within(sec).getByRole('button', { name: /Confirm: withdraw notice/i }))
+    expect(await within(sec).findByText(/seat lacks withdraw right/i)).toBeTruthy()
+
+    // 422 with invisible-only detail falls back via DON'T 6
+    fireEvent.click(holdBtn)
+    fireEvent.click(within(sec).getByRole('button', { name: /Confirm: withdraw notice/i }))
+    expect(await within(sec).findByText(/the withdrawal was refused \(422\)/i)).toBeTruthy()
+
+    // 500 refusal
+    fireEvent.click(holdBtn)
+    fireEvent.click(within(sec).getByRole('button', { name: /Confirm: withdraw notice/i }))
+    expect(await within(sec).findByText(/backend unavailable/i)).toBeTruthy()
+
+    // 200 OK
+    fireEvent.click(holdBtn)
+    fireEvent.click(within(sec).getByRole('button', { name: /Confirm: withdraw notice/i }))
+    expect(await screen.findByText(new RegExp(`Notice withdrawn \\(${NOTICE_APPROVED}\\) by Ops Coordinator`, 'i'))).toBeTruthy()
+    expect(payloads[0]).toEqual({ reason: 'North Hall reopened' })
+  })
+
+  it('DraftInstructionAct saves and clears instruction lines on draft and pending_approval notices with strict payloads', async () => {
+    const payloads: Array<{ url: string; body: unknown }> = []
+    let currentInst: string | null = 'Initial guidance'
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.endsWith('/notices')) {
+        return json({
+          card_id: CARD_A,
+          notices: [
+            makeNotice(NOTICE_DRAFT, 'draft', currentInst),
+            makeNotice(NOTICE_PENDING, 'pending_approval', null),
+          ],
+        })
+      }
+      if (url.endsWith('/instruction') && init?.method === 'POST') {
+        const body = JSON.parse(String(init.body)) as { line: string | null }
+        payloads.push({ url, body })
+        currentInst = body.line
+        return json({
+          notice_id: NOTICE_DRAFT,
+          instruction: body.line,
+          typed_by: body.line === null ? ' \u200b ' : 'ops-coordinator',
+        }, 200)
+      }
+      return json({ detail: 'unexpected' }, 500)
+    })
+
+    render(<CardNoticeActions cardId={CARD_A} seat={SEAT_A} />)
+    const sec = await screen.findByRole('region', { name: 'Draft instruction line' })
+    expect(within(sec).getByText(/Current instruction: Initial guidance/i)).toBeTruthy()
+    expect(within(sec).getByText(/No instruction line recorded yet/i)).toBeTruthy()
+
+    const draftArticle = sec.querySelector(`[data-notice-id="${NOTICE_DRAFT}"]`) as HTMLElement
+    const saveBtn = within(draftArticle).getByRole('button', { name: /Hold to save instruction/i }) as HTMLButtonElement
+    const clearBtn = within(draftArticle).getByRole('button', { name: /Hold to clear instruction/i }) as HTMLButtonElement
+    expect(saveBtn.disabled).toBe(true)
+    expect(clearBtn.disabled).toBe(false)
+
+    // Save instruction
+    fireEvent.change(within(draftArticle).getByRole('textbox'), {
+      target: { value: 'Enter through South Courtyard' },
+    })
+    expect(saveBtn.disabled).toBe(false)
+    fireEvent.click(saveBtn)
+    fireEvent.click(within(draftArticle).getByRole('button', { name: /Confirm: save instruction/i }))
+    expect(await screen.findByText(new RegExp(`Instruction line saved for ${NOTICE_DRAFT} by ops-coordinator`, 'i'))).toBeTruthy()
+    expect(payloads[0]).toEqual({
+      url: `/api/console/notices/${NOTICE_DRAFT}/instruction`,
+      body: { line: 'Enter through South Courtyard' },
+    })
+
+    // Clear instruction (blank typed_by falls back to signerName via DON'T 6)
+    const secAfter = await screen.findByRole('region', { name: 'Draft instruction line' })
+    const draftArticleAfter = secAfter.querySelector(`[data-notice-id="${NOTICE_DRAFT}"]`) as HTMLElement
+    const clearBtnAfter = within(draftArticleAfter)
+      .getByRole('button', { name: /Hold to clear instruction/i })
+    fireEvent.click(clearBtnAfter)
+    fireEvent.click(within(draftArticleAfter).getByRole('button', { name: /Confirm: clear instruction/i }))
+    expect(await screen.findByText(new RegExp(`Instruction line cleared for ${NOTICE_DRAFT} by Ops Coordinator`, 'i'))).toBeTruthy()
+    expect(payloads[1]).toEqual({
+      url: `/api/console/notices/${NOTICE_DRAFT}/instruction`,
+      body: { line: null },
+    })
+  })
+})
+
+describe('HoldToSign ceremony hardening — R1, R2, R3, and issue 3834 R1 parity', () => {
+  it('[R3-F1] suppresses delayed touch compat click when pointer releases during in-flight POST and fast 422 re-enables the button', async () => {
+    vi.useFakeTimers()
+    const postDef = deferred<Response>()
+    let postCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.endsWith('/notices') && (!init?.method || init.method === 'GET')) {
+        return json({ card_id: CARD_A, notices: [makeNotice(NOTICE_APPROVED, 'approved')] })
+      }
+      if (url.endsWith(`/notices/${NOTICE_APPROVED}/withdraw`) && init?.method === 'POST') {
+        postCount += 1
+        return postDef.promise
+      }
+      return json({ detail: 'unexpected' }, 500)
+    })
+
+    render(<CardNoticeActions cardId={CARD_A} seat={SEAT_A} />)
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    const withdrawSection = screen.getByRole('region', { name: 'Withdraw approved notice' })
+    fireEvent.change(within(withdrawSection).getByRole('textbox'), {
+      target: { value: 'Wrong door named in approved notice' },
+    })
+    const holdBtn = within(withdrawSection).getByRole('button', {
+      name: /Hold to withdraw notice/i,
+    }) as HTMLButtonElement
+
+    // 1. Touch hold completes at 900ms -> commits -> button disabled while POST is in flight
+    act(() => {
+      holdBtn.dispatchEvent(
+        makePointerEvent('pointerdown', { pointerId: 1, pointerType: 'touch' }),
+      )
+    })
+    await act(async () => {
+      vi.advanceTimersByTime(HOLD_MS)
+      await Promise.resolve()
+    })
+    expect(postCount).toBe(1)
+    expect(holdBtn.disabled).toBe(true)
+
+    // 2. Operator lifts finger 20ms after commit while POST is still in flight
+    await act(async () => { vi.advanceTimersByTime(20) })
+    act(() => {
+      holdBtn.dispatchEvent(
+        makePointerEvent('pointerup', { pointerId: 1, pointerType: 'touch' }),
+      )
+    })
+
+    // 3. 20ms later, fast 422 refusal settles -> button re-enables with refusal shown
+    await act(async () => {
+      vi.advanceTimersByTime(20)
+      postDef.resolve(json({ detail: 'withdrawal reason rejected by server' }, 422))
+      await Promise.resolve()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(holdBtn.disabled).toBe(false)
+    expect(within(withdrawSection).getByText(/withdrawal reason rejected by server/i)).toBeTruthy()
+
+    // 4. 30ms later (inside COMPAT_CLICK_MS=450ms), delayed touch compat click must NOT open .confirmstep
+    await act(async () => { vi.advanceTimersByTime(30) })
+    fireEvent.click(holdBtn)
+    expect(
+      within(withdrawSection).queryByRole('button', { name: /Confirm: withdraw notice/i }),
+    ).toBeNull()
+
+    // Positive control: a fresh deliberate short tap afterward opens .confirmstep cleanly
+    act(() => {
+      holdBtn.dispatchEvent(
+        makePointerEvent('pointerdown', { pointerId: 2, pointerType: 'touch' }),
+      )
+    })
+    await act(async () => { vi.advanceTimersByTime(40) })
+    act(() => {
+      holdBtn.dispatchEvent(
+        makePointerEvent('pointerup', { pointerId: 2, pointerType: 'touch' }),
+      )
+    })
+    fireEvent.click(holdBtn)
+    expect(
+      within(withdrawSection).queryByRole('button', { name: /Confirm: withdraw notice/i }),
+    ).not.toBeNull()
+  })
+
+  it('[R3-F3] capture-phase window touchcancel clears confirmstep pointer latch, dismisses confirmstep, and leaks zero listeners', async () => {
+    let postCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.endsWith('/notices') && (!init?.method || init.method === 'GET')) {
+        return json({ card_id: CARD_A, notices: [makeNotice(NOTICE_APPROVED, 'approved')] })
+      }
+      if (url.endsWith(`/notices/${NOTICE_APPROVED}/withdraw`) && init?.method === 'POST') {
+        postCount += 1
+        return json({ detail: 'reason rejected' }, 422)
+      }
+      return json({ detail: 'unexpected' }, 500)
+    })
+
+    const activeWin = trackWindowListeners(['touchcancel', 'contextmenu', 'pointerdown', 'pointerup', 'pointercancel'])
+
+    render(<CardNoticeActions cardId={CARD_A} seat={SEAT_A} />)
+    const withdrawSection = await screen.findByRole('region', { name: 'Withdraw approved notice' })
+    fireEvent.change(within(withdrawSection).getByRole('textbox'), {
+      target: { value: 'Confirmstep touchcancel witness' },
+    })
+    const holdBtn = within(withdrawSection).getByRole('button', { name: /Hold to withdraw notice/i })
+
+    // Positive control: Safari blur(relatedTarget=null) during an active pointerdown keeps confirmstep alive
+    fireEvent.click(holdBtn)
+    const confirmCtrl = within(withdrawSection).getByRole('button', { name: /Confirm: withdraw notice/i })
+    const stepCtrl = confirmCtrl.closest('.confirmstep') as HTMLElement
+    act(() => {
+      confirmCtrl.dispatchEvent(
+        makePointerEvent('pointerdown', { pointerId: 1, pointerType: 'touch' }),
+      )
+      fireEvent.blur(stepCtrl, { relatedTarget: null })
+    })
+    expect(
+      within(withdrawSection).queryByRole('button', { name: /Confirm: withdraw notice/i }),
+    ).not.toBeNull()
+    act(() => {
+      confirmCtrl.dispatchEvent(
+        makePointerEvent('pointerup', { pointerId: 1, pointerType: 'touch' }),
+      )
+    })
+    fireEvent.click(confirmCtrl)
+    await waitFor(() => expect(postCount).toBe(1))
+    await waitFor(() => expect(activeWin.size).toBe(0))
+
+    // Bubbling touchcancel on document.body dismisses confirmstep and cleans up listeners
+    fireEvent.click(holdBtn)
+    const confirmBtn = within(withdrawSection).getByRole('button', { name: /Confirm: withdraw notice/i })
+    const step = confirmBtn.closest('.confirmstep') as HTMLElement
+    act(() => {
+      confirmBtn.dispatchEvent(
+        makePointerEvent('pointerdown', { pointerId: 2, pointerType: 'touch' }),
+      )
+      document.body.dispatchEvent(new Event('touchcancel', { bubbles: true }))
+    })
+    await act(async () => { await Promise.resolve() })
+    fireEvent.blur(step, { relatedTarget: null })
+    expect(
+      within(withdrawSection).queryByRole('button', { name: /Confirm: withdraw notice/i }),
+    ).toBeNull()
+    expect(activeWin.size).toBe(0)
+
+    // Non-bubbling touchcancel on a nested node is still caught by capture-phase window listener
+    fireEvent.click(holdBtn)
+    const confirmBtn2 = within(withdrawSection).getByRole('button', { name: /Confirm: withdraw notice/i })
+    act(() => {
+      confirmBtn2.dispatchEvent(
+        makePointerEvent('pointerdown', { pointerId: 3, pointerType: 'touch' }),
+      )
+      confirmBtn2.dispatchEvent(new Event('touchcancel', { bubbles: false }))
+    })
+    await act(async () => { await Promise.resolve() })
+    expect(
+      within(withdrawSection).queryByRole('button', { name: /Confirm: withdraw notice/i }),
+    ).toBeNull()
+    expect(activeWin.size).toBe(0)
+  })
+
+  it('[3834 R1 F2 parity] capture-phase window contextmenu dismisses confirmstep cleanly and Ctrl+Click does not latch stepPointerActive', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      json({ card_id: CARD_A, notices: [makeNotice(NOTICE_APPROVED, 'approved')] }),
+    )
+    const activeWin = trackWindowListeners(['contextmenu', 'touchcancel'])
+
+    render(<CardNoticeActions cardId={CARD_A} seat={SEAT_A} />)
+    const withdrawSection = await screen.findByRole('region', { name: 'Withdraw approved notice' })
+    fireEvent.change(within(withdrawSection).getByRole('textbox'), {
+      target: { value: 'Confirmstep contextmenu and ctrlKey guard' },
+    })
+    const holdBtn = within(withdrawSection).getByRole('button', { name: /Hold to withdraw notice/i })
+
+    // 1. macOS Ctrl+Click (button: 0, ctrlKey: true) on Confirm must NOT latch stepPointerActive/stepInteracting
+    fireEvent.click(holdBtn)
+    const confirmBtn = within(withdrawSection).getByRole('button', { name: /Confirm: withdraw notice/i })
+    const step = confirmBtn.closest('.confirmstep') as HTMLElement
+    act(() => {
+      confirmBtn.dispatchEvent(
+        makePointerEvent('pointerdown', { button: 0, pointerId: 1, pointerType: 'mouse', ctrlKey: true }),
+      )
+      fireEvent.mouseDown(confirmBtn, { button: 0, ctrlKey: true })
+      fireEvent.blur(step, { relatedTarget: null })
+    })
+    expect(
+      within(withdrawSection).queryByRole('button', { name: /Confirm: withdraw notice/i }),
+    ).toBeNull()
+    expect(activeWin.size).toBe(0)
+
+    // 2. Capture-phase window contextmenu (even non-bubbling) dismisses confirmstep with 0 leaked listeners
+    fireEvent.click(holdBtn)
+    const confirmBtn2 = within(withdrawSection).getByRole('button', { name: /Confirm: withdraw notice/i })
+    act(() => {
+      confirmBtn2.dispatchEvent(new MouseEvent('contextmenu', { bubbles: false, cancelable: true }))
+    })
+    expect(
+      within(withdrawSection).queryByRole('button', { name: /Confirm: withdraw notice/i }),
+    ).toBeNull()
+    expect(activeWin.size).toBe(0)
+  })
+
+  it('[3834 R1 F1 parity] Hold trigger rejects secondary pointers (isPrimary=false with pointerId or pointerType) while accepting jsdom default synthetic pointerDown', async () => {
+    vi.useFakeTimers()
+    let postCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.endsWith('/notices')) return json({ card_id: CARD_A, notices: [makeNotice(NOTICE_APPROVED, 'approved')] })
+      if (url.endsWith(`/notices/${NOTICE_APPROVED}/withdraw`) && init?.method === 'POST') {
+        postCount += 1
+        return json({ detail: 'reason rejected' }, 422)
+      }
+      return json({ detail: 'unexpected' }, 500)
+    })
+
+    render(<CardNoticeActions cardId={CARD_A} seat={SEAT_A} />)
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    const withdrawSection = screen.getByRole('region', { name: 'Withdraw approved notice' })
+    fireEvent.change(within(withdrawSection).getByRole('textbox'), {
+      target: { value: 'Secondary pointer guard' },
+    })
+    const holdBtn = within(withdrawSection).getByRole('button', { name: /Hold to withdraw notice/i })
+
+    // 1. Secondary pointer with pointerId=2 and empty pointerType (untyped secondary pointer) must NOT start hold
+    const untypedSecondary = new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 })
+    Object.defineProperty(untypedSecondary, 'pointerId', { value: 2 })
+    Object.defineProperty(untypedSecondary, 'pointerType', { value: '' })
+    Object.defineProperty(untypedSecondary, 'isPrimary', { value: false })
+    act(() => { holdBtn.dispatchEvent(untypedSecondary) })
+    await act(async () => {
+      vi.advanceTimersByTime(HOLD_MS)
+      await Promise.resolve()
+    })
+    expect(postCount).toBe(0)
+
+    // 2. Secondary touch pointer (pointerType='touch', isPrimary=false) must NOT start hold
+    act(() => {
+      holdBtn.dispatchEvent(
+        makePointerEvent('pointerdown', { pointerId: 0, pointerType: 'touch', isPrimary: false }),
+      )
+    })
+    await act(async () => {
+      vi.advanceTimersByTime(HOLD_MS)
+      await Promise.resolve()
+    })
+    expect(postCount).toBe(0)
+
+    // 3. Positive control: jsdom bare synthetic default (isTrusted=false, pointerType='', pointerId=0, isPrimary=false) commits
+    const jsdomDefault = new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 })
+    Object.defineProperty(jsdomDefault, 'pointerId', { value: 0 })
+    Object.defineProperty(jsdomDefault, 'pointerType', { value: '' })
+    Object.defineProperty(jsdomDefault, 'isPrimary', { value: false })
+    act(() => { holdBtn.dispatchEvent(jsdomDefault) })
+    await act(async () => {
+      vi.advanceTimersByTime(HOLD_MS)
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(postCount).toBe(1)
+  })
+
+  it('[R1-F1 + drag + layout-shift] aborts hold on outside pointerup, pointercancel, drag-off, or layout shift while ignoring foreign pointerId', async () => {
+    vi.useFakeTimers()
+    let postCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.endsWith('/notices')) return json({ card_id: CARD_A, notices: [makeNotice(NOTICE_APPROVED, 'approved')] })
+      if (url.endsWith(`/notices/${NOTICE_APPROVED}/withdraw`) && init?.method === 'POST') {
+        postCount += 1
+        return json({ detail: 'reason rejected' }, 422)
+      }
+      return json({ detail: 'unexpected' }, 500)
+    })
+
+    render(<CardNoticeActions cardId={CARD_A} seat={SEAT_A} />)
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    const withdrawSection = screen.getByRole('region', { name: 'Withdraw approved notice' })
+    fireEvent.change(within(withdrawSection).getByRole('textbox'), {
+      target: { value: 'Geometry and multi-touch hold guard' },
+    })
+    const holdBtn = within(withdrawSection).getByRole('button', { name: /Hold to withdraw notice/i })
+    let rectTop = 100
+    vi.spyOn(holdBtn, 'getBoundingClientRect').mockImplementation(() => ({
+      left: 100, top: rectTop, right: 260, bottom: rectTop + 44, width: 160, height: 44, x: 100, y: rectTop,
+      toJSON: () => ({}),
+    } as DOMRect))
+
+    // Foreign pointerId releasing on body does NOT cancel primary hold
+    act(() => {
+      holdBtn.dispatchEvent(makePointerEvent('pointerdown', { pointerId: 1, pointerType: 'touch', clientX: 150, clientY: 120 }))
+    })
+    await act(async () => { vi.advanceTimersByTime(150) })
+    act(() => {
+      document.body.dispatchEvent(makePointerEvent('pointerup', { pointerId: 99, pointerType: 'touch', isPrimary: false, clientX: 10, clientY: 10 }))
+    })
+    await act(async () => {
+      vi.advanceTimersByTime(HOLD_MS)
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(postCount).toBe(1)
+    act(() => {
+      holdBtn.dispatchEvent(makePointerEvent('pointerup', { pointerId: 1, pointerType: 'touch', clientX: 150, clientY: 120 }))
+    })
+    await act(async () => { vi.advanceTimersByTime(500) })
+
+    // Outside pointerup within 12px touch fuzz cancels hold
+    act(() => {
+      holdBtn.dispatchEvent(makePointerEvent('pointerdown', { pointerId: 2, pointerType: 'touch', clientX: 150, clientY: 120 }))
+    })
+    await act(async () => { vi.advanceTimersByTime(150) })
+    act(() => {
+      window.dispatchEvent(makePointerEvent('pointermove', { pointerId: 2, pointerType: 'touch', clientX: 150, clientY: 94 }))
+      document.body.dispatchEvent(makePointerEvent('pointerup', { pointerId: 2, pointerType: 'touch', clientX: 150, clientY: 94 }))
+    })
+    await act(async () => { vi.advanceTimersByTime(HOLD_MS) })
+    expect(postCount).toBe(1)
+
+    // Drag outside touch fuzz cancels hold
+    act(() => {
+      holdBtn.dispatchEvent(makePointerEvent('pointerdown', { pointerId: 3, pointerType: 'touch', clientX: 150, clientY: 120 }))
+    })
+    await act(async () => { vi.advanceTimersByTime(150) })
+    act(() => {
+      window.dispatchEvent(makePointerEvent('pointermove', { pointerId: 3, pointerType: 'touch', clientX: 400, clientY: 400 }))
+    })
+    await act(async () => { vi.advanceTimersByTime(HOLD_MS) })
+    expect(postCount).toBe(1)
+    act(() => {
+      document.body.dispatchEvent(makePointerEvent('pointerup', { pointerId: 3, pointerType: 'touch' }))
+    })
+
+    // Layout shift > 4px cancels hold at commit
+    act(() => {
+      holdBtn.dispatchEvent(makePointerEvent('pointerdown', { pointerId: 4, pointerType: 'touch', clientX: 150, clientY: 120 }))
+    })
+    rectTop = 140
+    await act(async () => { vi.advanceTimersByTime(HOLD_MS) })
+    expect(postCount).toBe(1)
+    act(() => {
+      document.body.dispatchEvent(makePointerEvent('pointerup', { pointerId: 4, pointerType: 'touch' }))
+    })
+
+    // pointercancel on document.body cancels hold
+    act(() => {
+      holdBtn.dispatchEvent(makePointerEvent('pointerdown', { pointerId: 5, pointerType: 'touch', clientX: 150, clientY: 160 }))
+    })
+    await act(async () => { vi.advanceTimersByTime(200) })
+    act(() => {
+      document.body.dispatchEvent(makePointerEvent('pointercancel', { button: -1, pointerId: 5, pointerType: 'touch' }))
+    })
+    await act(async () => { vi.advanceTimersByTime(HOLD_MS) })
+    expect(postCount).toBe(1)
+  })
+
+  it('[R2-F2 + R1-F5b] Option+Space cancels Space hold while stray pointercancel/touchcancel does not', async () => {
+    vi.useFakeTimers()
+    let postCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.endsWith('/notices')) return json({ card_id: CARD_A, notices: [makeNotice(NOTICE_APPROVED, 'approved')] })
+      if (url.endsWith(`/notices/${NOTICE_APPROVED}/withdraw`) && init?.method === 'POST') {
+        postCount += 1
+        return json({ detail: 'reason rejected' }, 422)
+      }
+      return json({ detail: 'unexpected' }, 500)
+    })
+
+    render(<CardNoticeActions cardId={CARD_A} seat={SEAT_A} />)
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    const withdrawSection = screen.getByRole('region', { name: 'Withdraw approved notice' })
+    fireEvent.change(within(withdrawSection).getByRole('textbox'), {
+      target: { value: 'Keyboard Space hold invariants' },
+    })
+    const holdBtn = within(withdrawSection).getByRole('button', { name: /Hold to withdraw notice/i })
+    holdBtn.focus()
+
+    // Stray pointerCancel and touchCancel during Space hold are ignored
+    fireEvent.keyDown(holdBtn, { key: ' ', code: 'Space', repeat: false })
+    await act(async () => { vi.advanceTimersByTime(300) })
+    fireEvent.pointerCancel(holdBtn, { button: -1, pointerId: 99 })
+    fireEvent.touchCancel(holdBtn)
+    await act(async () => {
+      vi.advanceTimersByTime(HOLD_MS)
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(postCount).toBe(1)
+    act(() => {
+      holdBtn.dispatchEvent(new KeyboardEvent('keyup', { key: ' ', code: 'Space', bubbles: true, cancelable: true }))
+    })
+
+    // macOS Option+Space release (key='\u00a0', code='Space', altKey=true) cancels Space hold
+    act(() => {
+      holdBtn.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }))
+    })
+    await act(async () => { vi.advanceTimersByTime(200) })
+    const modKeyUp = new KeyboardEvent('keyup', {
+      key: '\u00a0', code: 'Space', altKey: true, bubbles: true, cancelable: true,
+    })
+    act(() => { holdBtn.dispatchEvent(modKeyUp) })
+    await act(async () => { vi.advanceTimersByTime(HOLD_MS) })
+    expect(postCount).toBe(1)
+    expect(modKeyUp.defaultPrevented).toBe(true)
+  })
+
+  it('[R2-F3 + R2-F4 + R1-F2 + R1-F5a] enforces touchcancel cleanup in watchPostCommitPointer, hidden-tab guards, same-turn dismiss race, modifier guards, and mid-hold draftKey mutation', async () => {
+    vi.useFakeTimers()
+    let postCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.endsWith('/notices')) return json({ card_id: CARD_A, notices: [makeNotice(NOTICE_APPROVED, 'approved')] })
+      if (url.endsWith(`/notices/${NOTICE_APPROVED}/withdraw`) && init?.method === 'POST') {
+        postCount += 1
+        return json({ detail: 'reason rejected' }, 422)
+      }
+      return json({ detail: 'unexpected' }, 500)
+    })
+
+    const activeWin = trackWindowListeners(['pointerup', 'pointercancel'])
+    let externalSet!: (v: string) => void
+    function ExternalMutator() {
+      const [, setReason] = useDraft(`cna:withdraw:${NOTICE_APPROVED}`)
+      externalSet = setReason
+      return null
+    }
+    function Host() {
+      const store = useSeatMemory(SEAT_A.handle)
+      return (
+        <Drafts.Provider value={store}>
+          <ExternalMutator />
+          <CardNoticeActions cardId={CARD_A} seat={SEAT_A} />
+        </Drafts.Provider>
+      )
+    }
+
+    render(<SeatMemoryScope><Host /></SeatMemoryScope>)
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    const withdrawSection = screen.getByRole('region', { name: 'Withdraw approved notice' })
+    fireEvent.change(within(withdrawSection).getByRole('textbox'), {
+      target: { value: 'Original draft A' },
+    })
+    const holdBtn = within(withdrawSection).getByRole('button', { name: /Hold to withdraw notice/i })
+
+    // R2-F3: scroll-abort + window touchcancel leaks 0 listeners and unlocks next click
+    act(() => {
+      holdBtn.dispatchEvent(makePointerEvent('pointerdown', { button: 0, pointerId: 1, pointerType: 'touch' }))
+    })
+    await act(async () => { vi.advanceTimersByTime(200) })
+    act(() => { window.dispatchEvent(new Event('scroll')) })
+    expect(activeWin.size).toBe(2)
+    act(() => { document.body.dispatchEvent(new Event('touchcancel', { bubbles: true })) })
+    expect(activeWin.size).toBe(0)
+
+    // R2-F4: hidden tab blocks openStep via click and Enter
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+    fireEvent.click(holdBtn)
+    fireEvent.keyDown(holdBtn, { key: 'Enter' })
+    expect(within(withdrawSection).queryByRole('button', { name: /Confirm: withdraw notice/i })).toBeNull()
+    Object.defineProperty(document, 'hidden', { value: false, configurable: true })
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+
+    // R1-F2a & R1-F2b: same-turn Escape/blur dismiss + hidden/modified Confirm clicks blocked
+    fireEvent.click(holdBtn)
+    const confirmAfterEsc = within(withdrawSection).getByRole('button', { name: /Confirm: withdraw notice/i })
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      confirmAfterEsc.click()
+      await Promise.resolve()
+    })
+    expect(postCount).toBe(0)
+
+    fireEvent.click(holdBtn)
+    const confirmBtn = within(withdrawSection).getByRole('button', { name: /Confirm: withdraw notice/i })
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+    fireEvent.click(confirmBtn)
+    Object.defineProperty(document, 'hidden', { value: false, configurable: true })
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+    fireEvent.click(confirmBtn, { ctrlKey: true })
+    fireEvent.click(confirmBtn, { metaKey: true })
+    fireEvent.click(confirmBtn, { shiftKey: true })
+    fireEvent.click(confirmBtn, { altKey: true })
+    await act(async () => { await Promise.resolve() })
+    expect(postCount).toBe(0)
+    fireEvent.click(within(withdrawSection).getByRole('button', { name: /Cancel/i }))
+
+    // R1-F5a: mid-hold external draftKey mutation cancels hold and suppresses release click
+    act(() => {
+      holdBtn.dispatchEvent(makePointerEvent('pointerdown', { button: 0, pointerId: 1, pointerType: 'touch' }))
+    })
+    await act(async () => { vi.advanceTimersByTime(400) })
+    act(() => { externalSet('Mutated draft B') })
+    await act(async () => { vi.advanceTimersByTime(100) })
+    act(() => {
+      holdBtn.dispatchEvent(makePointerEvent('pointerup', { button: 0, pointerId: 1, pointerType: 'touch' }))
+    })
+    fireEvent.click(holdBtn)
+    expect(within(withdrawSection).queryByRole('button', { name: /Confirm: withdraw notice/i })).toBeNull()
+
+    // Positive control: a fresh deliberate short tap afterward opens .confirmstep cleanly
+    act(() => {
+      holdBtn.dispatchEvent(makePointerEvent('pointerdown', { button: 0, pointerId: 2, pointerType: 'touch' }))
+    })
+    await act(async () => { vi.advanceTimersByTime(40) })
+    act(() => {
+      holdBtn.dispatchEvent(makePointerEvent('pointerup', { button: 0, pointerId: 2, pointerType: 'touch' }))
+    })
+    fireEvent.click(holdBtn)
+    expect(within(withdrawSection).queryByRole('button', { name: /Confirm: withdraw notice/i })).not.toBeNull()
+  })
+})

@@ -5,6 +5,7 @@ import {
 import './console-tokens.css'
 import './console-shell.css'
 import { Appeals } from './Appeals'
+import { CardNoticeActions } from './CardNoticeActions'
 import { CaseRoom } from './CaseRoom'
 import { Dispatch } from './Dispatch'
 import { Escalations } from './Escalations'
@@ -1905,6 +1906,9 @@ export function ConsoleShell() {
               seat={who}
             />
           )}
+          {reading && card && <SessionRead session={seat} cardId={card}>
+            <CardNoticeActions cardId={card} seat={who} collapsed />
+          </SessionRead>}
           {/* THE SEAT TRAVELS INTO THE LEDGER SINCE C2-3, and for a reason
               one over from the case-room's: the export takes NO name (asking
               is free), but since 2026-08-13 the route behind it carries
