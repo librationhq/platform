@@ -48,10 +48,10 @@ function makePointerEvent(
   const ev = new MouseEvent(type, {
     bubbles: true,
     cancelable: true,
-    button: opts.button ?? 0,
-    ctrlKey: opts.ctrlKey ?? false,
-    clientX: opts.clientX ?? 0,
-    clientY: opts.clientY ?? 0,
+    button: opts.button !== undefined ? opts.button : 0,
+    ctrlKey: Boolean(opts.ctrlKey),
+    clientX: opts.clientX !== undefined ? opts.clientX : 0,
+    clientY: opts.clientY !== undefined ? opts.clientY : 0,
   })
   if (opts.pointerId !== undefined) {
     Object.defineProperty(ev, 'pointerId', { value: opts.pointerId })
@@ -132,7 +132,7 @@ function trackWindowListeners(types: string[]) {
     const cap = typeof opts === 'boolean' ? opts : Boolean((opts as AddEventListenerOptions)?.capture)
     let id = 0
     if (fn && (typeof fn === 'object' || typeof fn === 'function')) {
-      id = ids.get(fn as object) ?? 0
+      id = ids.get(fn as object) || 0
       if (!id) {
         id = seq++
         ids.set(fn as object, id)
@@ -1003,5 +1003,239 @@ describe('HoldToSign ceremony hardening — R1, R2, R3, and issue 3834 R1 parity
     })
     fireEvent.click(holdBtn)
     expect(within(withdrawSection).queryByRole('button', { name: /Confirm: withdraw notice/i })).not.toBeNull()
+  })
+
+  it('[R2 hardening D1] off-button and on-button contextmenu during active pointer hold leaks zero window listeners and does not swallow next bare click', async () => {
+    vi.useFakeTimers()
+    let postCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.endsWith('/notices')) return json({ card_id: CARD_A, notices: [makeNotice(NOTICE_APPROVED, 'approved')] })
+      if (url.endsWith(`/notices/${NOTICE_APPROVED}/withdraw`) && init?.method === 'POST') {
+        postCount += 1
+        return json({ detail: 'reason rejected' }, 422)
+      }
+      return json({ detail: 'unexpected' }, 500)
+    })
+
+    const activeWin = trackWindowListeners([
+      'pointerup', 'pointercancel', 'touchcancel', 'contextmenu', 'blur', 'pagehide',
+    ])
+    render(<CardNoticeActions cardId={CARD_A} seat={SEAT_A} />)
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    const sec = screen.getByRole('region', { name: 'Withdraw approved notice' })
+    fireEvent.change(within(sec).getByRole('textbox'), {
+      target: { value: 'Contextmenu release without pointerup' },
+    })
+    const holdBtn = within(sec).getByRole('button', { name: /Hold to withdraw notice/i })
+
+    // 1. Off-button contextmenu during active pointer hold (NO synthetic pointerup)
+    act(() => {
+      holdBtn.dispatchEvent(makePointerEvent('pointerdown', { pointerId: 1, pointerType: 'touch' }))
+    })
+    await act(async () => { vi.advanceTimersByTime(300) })
+    act(() => {
+      document.body.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+    })
+    expect(activeWin.size).toBe(0)
+    await act(async () => {
+      vi.advanceTimersByTime(HOLD_MS)
+      await Promise.resolve()
+    })
+    expect(postCount).toBe(0)
+
+    // Immediate bare click opens .confirmstep without needing a prior pointerup
+    fireEvent.click(holdBtn)
+    expect(within(sec).queryByRole('button', { name: /Confirm: withdraw notice/i })).not.toBeNull()
+    fireEvent.click(within(sec).getByRole('button', { name: /Cancel/i }))
+    expect(activeWin.size).toBe(0)
+
+    // 2. On-button contextmenu during active pointer hold (NO synthetic pointerup)
+    act(() => {
+      holdBtn.dispatchEvent(makePointerEvent('pointerdown', { pointerId: 2, pointerType: 'touch' }))
+    })
+    await act(async () => { vi.advanceTimersByTime(300) })
+    act(() => {
+      holdBtn.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+    })
+    expect(activeWin.size).toBe(0)
+    await act(async () => {
+      vi.advanceTimersByTime(HOLD_MS)
+      await Promise.resolve()
+    })
+    expect(postCount).toBe(0)
+
+    // Immediate bare click opens .confirmstep cleanly
+    fireEvent.click(holdBtn)
+    expect(within(sec).queryByRole('button', { name: /Confirm: withdraw notice/i })).not.toBeNull()
+    fireEvent.click(within(sec).getByRole('button', { name: /Cancel/i }))
+    expect(activeWin.size).toBe(0)
+  })
+
+  it('[R2 hardening D2] SEAT_A -> null -> resolve(200) -> SEAT_A clears sealed drafts in SeatMemoryScope for both acts while Session 2 receives zero stale banners or refusals (issue 534)', async () => {
+    const withdrawDef = deferred<Response>()
+    const withdrawRefusedDef = deferred<Response>()
+    const instDef = deferred<Response>()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.endsWith('/notices')) {
+        return json({
+          card_id: CARD_A,
+          notices: [
+            makeNotice(NOTICE_APPROVED, 'approved'),
+            makeNotice(NOTICE_APPROVED_2, 'approved'),
+            makeNotice(NOTICE_DRAFT, 'draft'),
+          ],
+        })
+      }
+      if (url.endsWith(`/notices/${NOTICE_APPROVED}/withdraw`) && init?.method === 'POST') {
+        return withdrawDef.promise
+      }
+      if (url.endsWith(`/notices/${NOTICE_APPROVED_2}/withdraw`) && init?.method === 'POST') {
+        return withdrawRefusedDef.promise
+      }
+      if (url.endsWith(`/notices/${NOTICE_DRAFT}/instruction`) && init?.method === 'POST') {
+        return instDef.promise
+      }
+      return json({ detail: 'unexpected' }, 500)
+    })
+
+    const { rerender, container } = render(
+      <SeatMemoryScope>
+        <RouteHost mounted seat={SEAT_A} />
+      </SeatMemoryScope>,
+    )
+
+    const withdrawSec1 = await screen.findByRole('region', { name: 'Withdraw approved notice' })
+    const artApproved1 = withdrawSec1.querySelector(`[data-notice-id="${NOTICE_APPROVED}"]`) as HTMLElement
+    const artApproved2 = withdrawSec1.querySelector(`[data-notice-id="${NOTICE_APPROVED_2}"]`) as HTMLElement
+    const instSec1 = screen.getByRole('region', { name: 'Draft instruction line' })
+    const artDraft1 = instSec1.querySelector(`[data-notice-id="${NOTICE_DRAFT}"]`) as HTMLElement
+
+    fireEvent.change(within(artApproved1).getByRole('textbox'), {
+      target: { value: 'Sealed withdrawal reason before sign-out' },
+    })
+    fireEvent.change(within(artApproved2).getByRole('textbox'), {
+      target: { value: 'Unsent refused withdrawal reason' },
+    })
+    fireEvent.change(within(artDraft1).getByRole('textbox'), {
+      target: { value: 'Sealed instruction line before sign-out' },
+    })
+
+    fireEvent.click(within(artApproved1).getByRole('button', { name: /Hold to withdraw notice/i }))
+    fireEvent.click(within(artApproved1).getByRole('button', { name: /Confirm: withdraw notice/i }))
+    fireEvent.click(within(artApproved2).getByRole('button', { name: /Hold to withdraw notice/i }))
+    fireEvent.click(within(artApproved2).getByRole('button', { name: /Confirm: withdraw notice/i }))
+    fireEvent.click(within(artDraft1).getByRole('button', { name: /Hold to save instruction/i }))
+    fireEvent.click(within(artDraft1).getByRole('button', { name: /Confirm: save instruction/i }))
+
+    // Sign out before any POST settles
+    rerender(<SeatMemoryScope><RouteHost mounted seat={null} /></SeatMemoryScope>)
+    expect(screen.getByText(/Asking is free; acting signs your name/i)).toBeTruthy()
+
+    // Settle while signed out: 200 OK on NOTICE_APPROVED and NOTICE_DRAFT, 422 on NOTICE_APPROVED_2
+    await act(async () => {
+      withdrawDef.resolve(json({ notice_id: NOTICE_APPROVED, state: 'withdrawn', held_rows_withdrawn: 0 }, 200))
+      withdrawRefusedDef.resolve(json({ detail: 'stale pre-signout refusal' }, 422))
+      instDef.resolve(json({ notice_id: NOTICE_DRAFT, instruction: 'Sealed instruction line before sign-out', typed_by: 'ops-coordinator' }, 200))
+      await Promise.resolve()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    // Re-sign in as SEAT_A (Session 2)
+    rerender(<SeatMemoryScope><RouteHost mounted seat={SEAT_A} /></SeatMemoryScope>)
+    const withdrawSec2 = await screen.findByRole('region', { name: 'Withdraw approved notice' })
+    const artApproved1After = withdrawSec2.querySelector(`[data-notice-id="${NOTICE_APPROVED}"]`) as HTMLElement
+    const artApproved2After = withdrawSec2.querySelector(`[data-notice-id="${NOTICE_APPROVED_2}"]`) as HTMLElement
+    const instSec2 = screen.getByRole('region', { name: 'Draft instruction line' })
+    const artDraft1After = instSec2.querySelector(`[data-notice-id="${NOTICE_DRAFT}"]`) as HTMLElement
+
+    // Accepted acts cleared their sealed drafts and remain disarmed
+    expect((within(artApproved1After).getByRole('textbox') as HTMLInputElement).value).toBe('')
+    expect((within(artApproved1After).getByRole('button', { name: /Hold to withdraw notice/i }) as HTMLButtonElement).disabled).toBe(true)
+    expect((within(artDraft1After).getByRole('textbox') as HTMLInputElement).value).toBe('')
+    expect((within(artDraft1After).getByRole('button', { name: /Hold to save instruction/i }) as HTMLButtonElement).disabled).toBe(true)
+
+    // Positive control: refused act (422) preserves unsent draft words across sign-out
+    expect((within(artApproved2After).getByRole('textbox') as HTMLInputElement).value).toBe('Unsent refused withdrawal reason')
+
+    // Session 2 DOM receives zero stale banners or refusals
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(container.querySelectorAll('.escrefused, .refused')).toHaveLength(0)
+    expect(screen.queryByText(/stale pre-signout refusal/i)).toBeNull()
+    expect(screen.queryByText(new RegExp(`Notice withdrawn \\(${NOTICE_APPROVED}\\)`, 'i'))).toBeNull()
+    expect(screen.queryByText(new RegExp(`Instruction line saved for ${NOTICE_DRAFT}`, 'i'))).toBeNull()
+  })
+
+  it('[R2 hardening D3] Confirm button rejects modified and repeated Enter/Space keyboard chords while allowing unmodified non-repeat activation', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      json({ card_id: CARD_A, notices: [makeNotice(NOTICE_APPROVED, 'approved')] }),
+    )
+
+    render(<CardNoticeActions cardId={CARD_A} seat={SEAT_A} />)
+    const sec = await screen.findByRole('region', { name: 'Withdraw approved notice' })
+    fireEvent.change(within(sec).getByRole('textbox'), {
+      target: { value: 'Confirm keyboard chord guard' },
+    })
+    fireEvent.click(within(sec).getByRole('button', { name: /Hold to withdraw notice/i }))
+    const confirmBtn = within(sec).getByRole('button', { name: /Confirm: withdraw notice/i })
+
+    // Modified Enter/Space keydown and keyup are prevented
+    const shiftEnterDown = new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, bubbles: true, cancelable: true })
+    const shiftEnterUp = new KeyboardEvent('keyup', { key: 'Enter', shiftKey: true, bubbles: true, cancelable: true })
+    const ctrlSpaceDown = new KeyboardEvent('keydown', { key: ' ', code: 'Space', ctrlKey: true, bubbles: true, cancelable: true })
+    const ctrlSpaceUp = new KeyboardEvent('keyup', { key: ' ', code: 'Space', ctrlKey: true, bubbles: true, cancelable: true })
+    const altSpaceDown = new KeyboardEvent('keydown', { key: '\u00a0', code: 'Space', altKey: true, bubbles: true, cancelable: true })
+    const altSpaceUp = new KeyboardEvent('keyup', { key: '\u00a0', code: 'Space', altKey: true, bubbles: true, cancelable: true })
+    const metaEnterDown = new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true, cancelable: true })
+    const metaEnterUp = new KeyboardEvent('keyup', { key: 'Enter', metaKey: true, bubbles: true, cancelable: true })
+
+    // Repeated Enter/Space keydown are prevented
+    const repeatEnterDown = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true })
+    const repeatSpaceDown = new KeyboardEvent('keydown', { key: ' ', code: 'Space', repeat: true, bubbles: true, cancelable: true })
+
+    // Positive control: unmodified non-repeat Enter and Space are NOT prevented
+    const plainEnterDown = new KeyboardEvent('keydown', { key: 'Enter', repeat: false, bubbles: true, cancelable: true })
+    const plainEnterUp = new KeyboardEvent('keyup', { key: 'Enter', bubbles: true, cancelable: true })
+    const plainSpaceDown = new KeyboardEvent('keydown', { key: ' ', code: 'Space', repeat: false, bubbles: true, cancelable: true })
+    const plainSpaceUp = new KeyboardEvent('keyup', { key: ' ', code: 'Space', bubbles: true, cancelable: true })
+
+    act(() => {
+      confirmBtn.dispatchEvent(shiftEnterDown)
+      confirmBtn.dispatchEvent(shiftEnterUp)
+      confirmBtn.dispatchEvent(ctrlSpaceDown)
+      confirmBtn.dispatchEvent(ctrlSpaceUp)
+      confirmBtn.dispatchEvent(altSpaceDown)
+      confirmBtn.dispatchEvent(altSpaceUp)
+      confirmBtn.dispatchEvent(metaEnterDown)
+      confirmBtn.dispatchEvent(metaEnterUp)
+      confirmBtn.dispatchEvent(repeatEnterDown)
+      confirmBtn.dispatchEvent(repeatSpaceDown)
+      confirmBtn.dispatchEvent(plainEnterDown)
+      confirmBtn.dispatchEvent(plainEnterUp)
+      confirmBtn.dispatchEvent(plainSpaceDown)
+      confirmBtn.dispatchEvent(plainSpaceUp)
+    })
+
+    expect(shiftEnterDown.defaultPrevented).toBe(true)
+    expect(shiftEnterUp.defaultPrevented).toBe(true)
+    expect(ctrlSpaceDown.defaultPrevented).toBe(true)
+    expect(ctrlSpaceUp.defaultPrevented).toBe(true)
+    expect(altSpaceDown.defaultPrevented).toBe(true)
+    expect(altSpaceUp.defaultPrevented).toBe(true)
+    expect(metaEnterDown.defaultPrevented).toBe(true)
+    expect(metaEnterUp.defaultPrevented).toBe(true)
+    expect(repeatEnterDown.defaultPrevented).toBe(true)
+    expect(repeatSpaceDown.defaultPrevented).toBe(true)
+    expect(plainEnterDown.defaultPrevented).toBe(false)
+    expect(plainEnterUp.defaultPrevented).toBe(false)
+    expect(plainSpaceDown.defaultPrevented).toBe(false)
+    expect(plainSpaceUp.defaultPrevented).toBe(false)
   })
 })

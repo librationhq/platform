@@ -398,7 +398,7 @@ function HoldToSign({
       if (timer.current !== null && holdSource.current === 'pointer') { stop(); clearClickSuppression() }
     }
     const onWindowContextMenu = () => {
-      if (timer.current !== null) abortHold(true)
+      if (timer.current !== null) { stop(); clearClickSuppression() }
     }
     const onPopState = () => {
       abortHold(true)
@@ -709,7 +709,7 @@ function HoldToSign({
           }
         }}
         onTouchCancel={() => { if (holdSource.current !== 'key') cancelPointerHold() }}
-        onContextMenu={() => { if (timer.current !== null) abortHold(true) }}
+        onContextMenu={() => { if (timer.current !== null) { stop(); clearClickSuppression() } }}
         onClick={(ev) => {
           if (hasModifierKey(ev)) return
           if (pointerHeldCommitted.current || Date.now() < suppressClickUntil.current) {
@@ -791,6 +791,14 @@ function HoldToSign({
             aria-labelledby={named && confirmId ? `${named.name} ${confirmId}` : undefined}
             aria-describedby={weightId}
             disabled={!ready || busy}
+            onKeyDown={(ev) => {
+              const isActKey = ev.key === 'Enter' || ev.key === ' ' || ev.code === 'Space' || ev.key === 'Spacebar'
+              if (isActKey && (hasModifierKey(ev) || ev.repeat)) ev.preventDefault()
+            }}
+            onKeyUp={(ev) => {
+              const isActKey = ev.key === 'Enter' || ev.key === ' ' || ev.code === 'Space' || ev.key === 'Spacebar'
+              if (isActKey && hasModifierKey(ev)) ev.preventDefault()
+            }}
             onClick={(ev) => {
               clearStepInteracting()
               if (hasModifierKey(ev)) { ev.preventDefault(); return }
@@ -845,7 +853,11 @@ function WithdrawNoticeAct({
       try {
         await postAction({
           url, payload: { reason }, fallback: 'the withdrawal was refused',
-          answer: (r) => (seatSessionGenRef.current === capturedGen ? answer(r) : r),
+          answer: (r) => {
+            if (seatSessionGenRef.current === capturedGen) return answer(r)
+            if (r.ok) setReason('')
+            return r
+          },
           onStatus: (s) => { status = s },
         })
         if (seatSessionGenRef.current !== capturedGen) return
@@ -942,7 +954,11 @@ function DraftInstructionAct({
       try {
         const res = await postAction({
           url, payload: { line: nextLine }, fallback,
-          answer: (r) => (seatSessionGenRef.current === capturedGen ? answer(r) : r),
+          answer: (r) => {
+            if (seatSessionGenRef.current === capturedGen) return answer(r)
+            if (r.ok) setLine('')
+            return r
+          },
           onStatus: (s) => { status = s },
         })
         if (seatSessionGenRef.current !== capturedGen) return
