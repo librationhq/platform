@@ -1661,6 +1661,22 @@ export function useHoldToSignCeremony(
     void executeCommit()
   }, [armSuppression, executeCommit, getEntry, stopHold, transferActivePointerToStore])
 
+  const completeHold = useCallback(() => {
+    if (
+      !isDocumentHidden()
+      && (
+        !readyRef.current
+        || inFlightRef.current
+        || busyRef.current
+        || confirmingRef.current
+      )
+    ) {
+      abortHold()
+      return
+    }
+    onHoldComplete()
+  }, [abortHold, onHoldComplete])
+
   const startHold = useCallback((
     source: 'pointer' | 'key',
     pointerType: string,
@@ -1713,11 +1729,11 @@ export function useHoldToSignCeremony(
     }
     attachHoldListeners()
     if (holdMsRef.current === FREEZE_HOLD_MS) {
-      holdTimerRef.current = setTimeout(onHoldComplete, FREEZE_HOLD_MS)
+      holdTimerRef.current = setTimeout(completeHold, FREEZE_HOLD_MS)
     } else {
-      holdTimerRef.current = setTimeout(onHoldComplete, HOLD_MS)
+      holdTimerRef.current = setTimeout(completeHold, HOLD_MS)
     }
-  }, [attachHoldListeners, clearPendingTouch, getEntry, onHoldComplete])
+  }, [attachHoldListeners, clearPendingTouch, completeHold, getEntry])
 
   const openStep = useCallback(() => {
     if (
@@ -2189,6 +2205,8 @@ export function useHoldToSignCeremony(
         if (holdActiveRef.current) {
           if (holdSourceRef.current === 'pointer') {
             transferActivePointerToStore()
+          } else if (holdSourceRef.current === 'key') {
+            activeStoreRef.current._watchSpaceRelease(getEntry())
           }
           stopHold()
         }
@@ -2300,6 +2318,8 @@ export function useHoldToSignCeremony(
       if (holdActiveRef.current) {
         if (holdSourceRef.current === 'pointer') {
           transferActivePointerToStore()
+        } else if (holdSourceRef.current === 'key') {
+          activeStoreRef.current._watchSpaceRelease(getEntry())
         }
         stopHold()
       }

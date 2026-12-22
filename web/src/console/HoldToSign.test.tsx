@@ -3681,4 +3681,194 @@ describe('Shared HoldToSign v2 — real-browser physics, issue 3840 findings A-E
     store.dispose()
     expect(tracker.leaked()).toEqual([])
   })
+
+  it('Pre-Attack R3 P1-1: Enter or bare click mid-Space-hold and synchronous onHoldComplete !ready/busy bailout transfer release watch so subsequent lift + click never opens .confirmstep unasked', async () => {
+    vi.useFakeTimers()
+    const tracker = installListenerTracker()
+    const store = createHoldToSignStore()
+    const onCommit = vi.fn().mockResolvedValue(undefined)
+
+    const { unmount } = render(
+      <CeremonyHarness store={store} ready={true} busy={false} onCommit={onCommit} />,
+    )
+    const holdBtn = screen.getByTestId('hold-act')
+    holdBtn.getBoundingClientRect = () => makeRect(100, 200, 120, 40)
+
+    // Gap A: Space keyDown -> 300ms -> Enter keyDown -> Escape -> Space keyUp + Firefox synthetic click -> SWALLOWED!
+    act(() => {
+      fireEvent.keyDown(holdBtn, { key: ' ' })
+      vi.advanceTimersByTime(300)
+      fireEvent.keyDown(holdBtn, { key: 'Enter' })
+    })
+    expect(screen.getByTestId('step-act')).toBeTruthy()
+    expect(store.getState('withdraw:notice-1')?.spaceHeldCommitted).toBe(true)
+
+    act(() => {
+      fireEvent.keyDown(screen.getByTestId('step-act'), { key: 'Escape' })
+    })
+    expect(screen.queryByTestId('step-act')).toBeNull()
+
+    act(() => {
+      fireEvent.keyUp(holdBtn, { key: ' ' })
+      fireEvent.click(holdBtn)
+    })
+    expect(screen.queryByTestId('step-act')).toBeNull()
+    expect(onCommit).not.toHaveBeenCalled()
+
+    // Genuine click afterward works cleanly
+    act(() => { fireEvent.click(holdBtn) })
+    expect(screen.getByTestId('step-act')).toBeTruthy()
+    act(() => { fireEvent.keyDown(screen.getByTestId('step-act'), { key: 'Escape' }) })
+
+    // Gap B: Space keyDown -> 300ms -> bare click -> Escape -> Space keyUp + Firefox synthetic click -> SWALLOWED!
+    act(() => {
+      fireEvent.keyDown(holdBtn, { key: ' ' })
+      vi.advanceTimersByTime(300)
+      fireEvent.click(holdBtn)
+    })
+    expect(screen.getByTestId('step-act')).toBeTruthy()
+    expect(store.getState('withdraw:notice-1')?.spaceHeldCommitted).toBe(true)
+
+    act(() => {
+      fireEvent.keyDown(screen.getByTestId('step-act'), { key: 'Escape' })
+    })
+    expect(screen.queryByTestId('step-act')).toBeNull()
+
+    act(() => {
+      fireEvent.keyUp(holdBtn, { key: ' ' })
+      fireEvent.click(holdBtn)
+    })
+    expect(screen.queryByTestId('step-act')).toBeNull()
+    expect(onCommit).not.toHaveBeenCalled()
+
+    // Gap C: synchronous timer completion racing AFTER `readyRef.current = false` during render
+    //        but BEFORE React's passive `useEffect([ready])` flushes — while `!isDocumentHidden()`,
+    //        MUST transfer active Space/pointer release watch so subsequent lift + synthetic click is SWALLOWED!
+    let capturedHoldCb: (() => void) | null = null
+    const origSetTimeout = window.setTimeout.bind(window)
+    const setTimeoutSpy = vi.spyOn(window, 'setTimeout').mockImplementation(((cb: TimerHandler, ms?: number, ...args: unknown[]) => {
+      if (ms === HOLD_MS && typeof cb === 'function') {
+        capturedHoldCb = cb as () => void
+      }
+      return origSetTimeout(cb, ms, ...args)
+    }) as typeof window.setTimeout)
+
+    function SyncRaceHarness({
+      ready,
+      busy,
+      onRenderDuringCommit,
+    }: {
+      ready: boolean
+      busy: boolean
+      onRenderDuringCommit?: () => void
+    }) {
+      const c = useHoldToSignCeremony({
+        ready,
+        busy,
+        draftKey: 'race-d1',
+        seatEpoch: 1,
+        ceremonyKey: 'race:1',
+        store,
+        onCommit,
+      })
+      if (onRenderDuringCommit) {
+        onRenderDuringCommit()
+      }
+      return (
+        <div>
+          <button type="button" data-testid="hold-race" data-holding={c.holding ? 'yes' : 'no'} {...c.holdButtonProps}>
+            Hold race
+          </button>
+          {c.confirming && (
+            <div data-testid="step-race" className="confirmstep" {...c.confirmStepProps}>
+              <button type="button" data-testid="confirm-race" {...c.confirmButtonProps}>Confirm</button>
+              <button type="button" data-testid="cancel-race" {...c.cancelButtonProps}>Cancel</button>
+            </div>
+          )}
+        </div>
+      )
+    }
+
+    const raceView = render(<SyncRaceHarness ready={true} busy={false} />)
+    const raceBtn = screen.getByTestId('hold-race')
+    raceBtn.getBoundingClientRect = () => makeRect(100, 200, 120, 40)
+
+    // C1: Space hold + synchronous timer firing during render when `ready` flips false before passive useEffect runs
+    capturedHoldCb = null
+    act(() => {
+      fireEvent.keyDown(raceBtn, { key: ' ' })
+      vi.advanceTimersByTime(400)
+    })
+    expect(capturedHoldCb).not.toBeNull()
+    let firedSpaceCb = false
+    raceView.rerender(
+      <SyncRaceHarness
+        ready={false}
+        busy={false}
+        onRenderDuringCommit={() => {
+          if (!firedSpaceCb && capturedHoldCb) {
+            firedSpaceCb = true
+            capturedHoldCb()
+          }
+        }}
+      />,
+    )
+    expect(onCommit).not.toHaveBeenCalled()
+    expect(store.getState('race:1')?.spaceHeldCommitted).toBe(true)
+
+    raceView.rerender(<SyncRaceHarness ready={true} busy={false} />)
+    act(() => {
+      fireEvent.keyUp(raceBtn, { key: ' ' })
+      fireEvent.click(raceBtn)
+    })
+    expect(screen.queryByTestId('step-race')).toBeNull()
+
+    // C2: Touch pointer hold + synchronous timer firing during render when `busy` flips true before passive useEffect runs
+    capturedHoldCb = null
+    act(() => {
+      dispatchPointerOnElement(raceBtn, 'pointerdown', {
+        pointerId: 1302,
+        pointerType: 'touch',
+        isPrimary: true,
+        clientX: 150,
+        clientY: 220,
+      })
+      vi.advanceTimersByTime(400)
+    })
+    expect(capturedHoldCb).not.toBeNull()
+    let firedPtrCb = false
+    raceView.rerender(
+      <SyncRaceHarness
+        ready={true}
+        busy={true}
+        onRenderDuringCommit={() => {
+          if (!firedPtrCb && capturedHoldCb) {
+            firedPtrCb = true
+            capturedHoldCb()
+          }
+        }}
+      />,
+    )
+    expect(onCommit).not.toHaveBeenCalled()
+    expect(store.getState('race:1')?.pointerHeldCommitted).toBe(true)
+
+    raceView.rerender(<SyncRaceHarness ready={true} busy={false} />)
+    act(() => {
+      dispatchPointerOnElement(raceBtn, 'pointerup', {
+        pointerId: 1302,
+        pointerType: 'touch',
+        isPrimary: true,
+        clientX: 150,
+        clientY: 220,
+      })
+      fireEvent.click(raceBtn)
+    })
+    expect(screen.queryByTestId('step-race')).toBeNull()
+
+    setTimeoutSpy.mockRestore()
+    raceView.unmount()
+    unmount()
+    store.dispose()
+    expect(tracker.leaked()).toEqual([])
+  })
 })
