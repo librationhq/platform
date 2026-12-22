@@ -40,6 +40,7 @@ from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests._approver_seed import seed_approver_cur  # noqa: E402
 
 #: A fresh tenant of this run's own — never the shared campus, so the
 #: chain is exactly this walk and folding touches nobody else.
@@ -71,6 +72,7 @@ class ProofChain(unittest.TestCase):
                 "synthetic) VALUES (%s,'proof-chain','Proof Chain College',"
                 "true) ON CONFLICT DO NOTHING", (TENANT,))
             cur.execute("SELECT set_config('app.tenant_id',%s,false)", (TENANT,))
+            seed_approver_cur(cur, TENANT, APPROVER)
             cur.execute("SELECT release_id FROM spine.ontology_types "
                         "WHERE kind='edge' LIMIT 1")
             cls.ontology = cur.fetchone()[0]

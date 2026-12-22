@@ -53,6 +53,7 @@ from packages.spine.proof.export_subjects import (  # noqa: E402
 )
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests._approver_seed import seed_approver_cur  # noqa: E402
 
 T_RETOUCH = "00000000-0000-4000-8000-00000000b1a1"
 T_WITHDRAW = "00000000-0000-4000-8000-00000000b1a2"
@@ -132,6 +133,7 @@ class ExportSubjectsPGTest(unittest.TestCase):
                 (tenant_id, slug, display_name),
             )
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant_id,))
+            seed_approver_cur(cur, tenant_id, "dean-rivera")
             cur.execute(
                 "INSERT INTO spine.releases (release_id, kind, ratified_by, "
                 "ratified_at, note) VALUES (%s, 'graph', 'founder (test)', "

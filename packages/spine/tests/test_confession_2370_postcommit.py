@@ -241,6 +241,11 @@ class AuthorizeConfessionInTransactionRead(unittest.TestCase):
         # 5. SELECT literal, actor_type, actor_ref, payload, card_id FROM spine.events
         # 6. double-arm guard fetchall -> []
         # 7. SELECT base, protect FROM spine.cards -> ("active", "guiding")
+        # 7b. #636 pre-mint _read_approver_roles:
+        #     assert_session_tenant -> (TENANT,),
+        #     SELECT o.active -> (True,),
+        #     is_shield_seat: assert_session_tenant -> (TENANT,), shield -> (False,),
+        #     SELECT r.zone fetchall -> [(None,)]
         # 8. C1a + C1b (patched out)
         # 9. Step 6 tx: assert_session_tenant -> (TENANT,)
         # 10. Step 6 tx: UPDATE spine.notices ... RETURNING approval_id -> update_row
@@ -263,11 +268,15 @@ class AuthorizeConfessionInTransactionRead(unittest.TestCase):
             ),
             ("active", "guiding"),
             (TENANT,),
+            (True,),
+            (TENANT,),
+            (False,),
+            (TENANT,),
             update_row,
             recorded_row,
             (True,),
         ]
-        cur.fetchall.return_value = []
+        cur.fetchall.side_effect = [[], [(None,)]]
         return conn, cur
 
     def test_in_transaction_read_excludes_quarantine_orders_deterministically_and_arms_after(self):

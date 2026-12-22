@@ -46,6 +46,7 @@ from packages.spine.proof.export import (  # noqa: E402
     export_card, read_export, write_export)
 from packages.spine.proof.verify import verify_export  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests._approver_seed import seed_approver_cur  # noqa: E402
 
 TENANT = "00000000-0000-4000-8000-0000000000c4"
 RELEASE = "proof-verify-graph/v1"
@@ -364,6 +365,7 @@ class ProofVerify(unittest.TestCase):
                 "synthetic) VALUES (%s,'proof-verify','Proof Verify College',"
                 "true) ON CONFLICT DO NOTHING", (TENANT,))
             cur.execute("SELECT set_config('app.tenant_id',%s,false)", (TENANT,))
+            seed_approver_cur(cur, TENANT, APPROVER)
             cur.execute("SELECT release_id FROM spine.ontology_types "
                         "WHERE kind='edge' LIMIT 1")
             cls.ontology = cur.fetchone()[0]

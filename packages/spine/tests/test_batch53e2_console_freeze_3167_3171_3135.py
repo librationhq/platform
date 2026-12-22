@@ -1037,6 +1037,16 @@ class Issue3170CrossCardApprovalJoinTest(unittest.TestCase):
                 self._rows = []
                 if q == "SELECT spine.current_tenant()":
                     self._rows = [(T1,)]
+                elif q == "SHOW transaction_isolation":
+                    self._rows = [("read committed",)]
+                elif q == "LOCK TABLE spine.operator_roles IN SHARE MODE":
+                    pass
+                elif q.startswith("SELECT o.active FROM spine.operators o"):
+                    self._rows = [(True,)]
+                elif "shield_officer" in q and "FROM spine.operator_roles" in q:
+                    self._rows = [(False,)]
+                elif q.startswith("SELECT r.zone FROM spine.operator_roles r"):
+                    self._rows = [(None,)]
                 elif q.startswith("SELECT n.notice_id, n.state, n.owner_ref"):
                     # Simulate a.card_id = n.card_id filtering out the cross-card approval row:
                     # n.approval_id is present on spine.notices, while all a.* columns are NULL.
@@ -1065,6 +1075,10 @@ class Issue3170CrossCardApprovalJoinTest(unittest.TestCase):
                     self._rows = []
                 elif q.startswith("SELECT snapshot_id, recipient_count FROM spine.impact_snapshots"):
                     self._rows = [(snap_id, 5)]
+                elif q.startswith("SELECT recipient_count, inclusion_traces, criteria_version FROM spine.impact_snapshots"):
+                    self._rows = [(5, [], "criteria/v1")]
+                elif q.startswith("SELECT template_release, template_id, template_slots, instruction FROM spine.notices"):
+                    self._rows = [("notice-templates/v2", "ordinary.urgent", {"place": "Cadwell Commons"}, None)]
                 elif q.startswith("SELECT card_id, audience_idx, state, harm_correction, approval_id FROM spine.notices"):
                     self._rows = [(CARD_PLAIN, 0, self._state, False, self._approval_id)]
                 elif q.startswith("SELECT base, protect FROM spine.cards"):

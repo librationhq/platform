@@ -138,6 +138,7 @@ import json
 import logging
 from datetime import datetime, timedelta, timezone
 
+from packages.spine.notify import compose
 from packages.spine.notify.locking import lock_notice_parent
 from packages.spine.notify.token import (
     _inspect_conn_status,
@@ -356,11 +357,43 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                 if require_due and due_before is not None
                 else None
             )
+            # #636 + Ruling 140: rejecting a notice is an approver decision.
+            # Enforce READ COMMITTED + active non-shield approver authority in
+            # canonical lock order (`operators FOR SHARE` -> `operator_roles
+            # IN SHARE MODE`) strictly BEFORE `lock_notice_parent` (`cards ->
+            # notices`) so unauthorized seats get refused before touching the
+            # notice row (closing 404 existence oracles).
+            campus_wide = True
+            zoned_grants: set[str] = set()
+            if act == "reject":
+                campus_wide, zoned_grants = compose._require_approver_role_locked(
+                    cur, tenant_id=tenant_id, approver_ref=actor_ref,
+                )
             # PR-38: retain the parent before taking any child write lock.
             # The locator is revalidated; the CAS still owns lawful state
             # refusal and the missing notice still raises LookupError.
-            lock_notice_parent(cur, tenant_id=tenant_id,
-                               notice_id=canonical_notice_id)
+            locked = lock_notice_parent(cur, tenant_id=tenant_id,
+                                        notice_id=canonical_notice_id)
+            if act == "reject" and not campus_wide:
+                cur.execute(
+                    compose.NEWEST_SNAPSHOT,
+                    (
+                        tenant_id,
+                        normalize_db_uuid(locked.card_id),
+                        locked.harm_correction,
+                    ),
+                )
+                snap = cur.fetchone()
+                if snap is None or not compose._approver_zones_cover_snapshot(
+                    cur,
+                    tenant_id=tenant_id,
+                    snapshot_id=normalize_db_uuid(snap[0]),
+                    zones=zoned_grants,
+                    notice_id=canonical_notice_id,
+                ):
+                    raise compose.ApproverAuthorityError(
+                        compose.APPROVER_AUTHORITY_MESSAGE
+                    )
             # THE CAS DISCIPLINE: move only from a lawful state, refuse
             # with the actual state in the error otherwise — the same
             # shape every mover in this package uses.

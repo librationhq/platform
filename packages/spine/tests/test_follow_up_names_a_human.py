@@ -76,6 +76,7 @@ from packages.spine.notify import restore_reach  # noqa: E402
 from packages.spine.route import resolve as route_resolve  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests._approver_seed import seed_approver  # noqa: E402
 from packages.spine.tests import walk_case as case  # noqa: E402
 from packages.spine.understand.health_store import DbProviderHealth  # noqa: E402
 from packages.spine.window import assemble_window  # noqa: E402
@@ -521,7 +522,8 @@ class _Road(_Campus):
             self.assertEqual(r.status_code, 200, r.text)
         r = self.client(APPROVER).post(
             f"/api/console/notices/{notice}/approve",
-            json={"reason": "the people who use this entrance must be told"})
+            json={"reason": "the people who use this entrance must be told",
+                  "rendering_hash": n["rendering_hash"]})
         self.assertEqual(r.status_code, 200, r.text)
 
         def in_the_carriers_hands():
@@ -769,19 +771,20 @@ class TheSeatWorkingTheCardHoldsIt(_Campus):
 # ── (4) issue #560 ─────────────────────────────────────────────────────────
 class TheWithheldCorrectionIsHeldByItsAuthorizer(_Campus):
 
-    AUTHORIZER = DISPATCHER
+    AUTHORIZER = "own-confession-approver"
 
     def test_the_harmed_resident_whose_STOP_withheld_her_correction_is_held(
             self):
-        """She texts STOP through the carrier's inbound door; a seat that
-        holds no campus-wide grant issues the correction and authorizes its
-        confession through the console (the confession's approver, and so
-        its owner, is the correction's own human); the beat sends it, her
-        text is withheld for her STOP, and her follow-up opens. No card is
-        assigned; the campus's pager roster names an active on-call contact,
-        who ranks after the notice's owner. The authorizing seat holds it,
-        with the fallback window: a correction's owner is not a graph
-        node."""
+        """She texts STOP through the carrier's inbound door; a named approver
+        issues the correction and authorizes its confession through the console
+        (the confession's approver, and so its owner, is the correction's own
+        human); the beat sends it, her text is withheld for her STOP, and her
+        follow-up opens. No card is assigned; the campus's pager roster names
+        an active on-call contact, who ranks after the notice's owner. The
+        authorizing seat holds it, with the fallback window: a correction's
+        owner is not a graph node."""
+        self._seat(self.AUTHORIZER, "Own Confession Approver")
+        seed_approver(self.conn, T, self.AUTHORIZER)
         self._seat(ONCALL, "Own On-Call")
         self.roster(APPROVER, ONCALL)
         self.assertIn(ONCALL, self.eligible(),
@@ -799,9 +802,16 @@ class TheWithheldCorrectionIsHeldByItsAuthorizer(_Campus):
         d = assess_and_draft(self.conn, tenant_id=T, card_id=card,
                              entities=[node], owner_ref=DUTY, now=NOW)
         notice = str(d["notice_id"])
+        digest = next(
+            n["rendering_hash"]
+            for n in self.client(APPROVER).get(
+                f"/api/console/cards/{card}/notices").json()["notices"]
+            if n["notice_id"] == notice
+        )
         r = self.client(APPROVER).post(
             f"/api/console/notices/{notice}/approve",
-            json={"reason": "the outage affects the hall"})
+            json={"reason": "the outage affects the hall",
+                  "rendering_hash": digest})
         self.assertEqual(r.status_code, 200, r.text)
         fold_staging(self.conn, tenant_id=T)
         (approved,) = self._q(
@@ -1181,9 +1191,16 @@ class NamingRunsWhenNobodyIsUnreached(_Campus):
         notice = str(assess_and_draft(
             self.conn, tenant_id=T, card_id=card, entities=[node],
             owner_ref=DUTY, now=NOW, urgency="elevated")["notice_id"])
+        digest = next(
+            n["rendering_hash"]
+            for n in self.client(APPROVER).get(
+                f"/api/console/cards/{card}/notices").json()["notices"]
+            if n["notice_id"] == notice
+        )
         r = self.client(APPROVER).post(
             f"/api/console/notices/{notice}/approve",
-            json={"reason": "the outage affects the hall"})
+            json={"reason": "the outage affects the hall",
+                  "rendering_hash": digest})
         self.assertEqual(r.status_code, 200, r.text)
         out = worker.beat(app, tenant_id=T, adapter=_Wire(),
                           email_adapter=_Wire(), now=NOW,
@@ -1558,8 +1575,19 @@ class WhoHoldsItRungByRung(_Campus):
                     self.assertEqual(r.status_code, 200, r.text)
                 owner = (SEAT_OF["notice_owner"] if "notice_owner" in row
                          else DUTY)
-                notice = self.dispatching(
-                    node, card, [(ref, "sms", phone, "queued")], owner=owner)
+                # #636 requires an active approver during `record_approval`
+                # inside `dispatching`; restore APPROVER inactive before
+                # `end_and_sweep` so the ladder's eligible-seat fixture is unchanged.
+                self._q("UPDATE spine.operators SET active = true "
+                        "WHERE tenant_id = %s AND handle = %s",
+                        (T, APPROVER))
+                try:
+                    notice = self.dispatching(
+                        node, card, [(ref, "sms", phone, "queued")], owner=owner)
+                finally:
+                    self._q("UPDATE spine.operators SET active = false "
+                            "WHERE tenant_id = %s AND handle = %s",
+                            (T, APPROVER))
                 self.end_and_sweep(app)
                 want = (SEAT_OF[row[0]], row[0]) if row else (None, "none")
                 e = self.owed(notice, DISPATCHER)[ref]

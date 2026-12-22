@@ -971,6 +971,16 @@ class ConfessionRecallRetrySlotReuseTest(unittest.TestCase):
                 self._rows = []
                 if q == "SELECT spine.current_tenant()":
                     self._rows = [(TENANT,)]
+                elif q == "SHOW transaction_isolation":
+                    self._rows = [("read committed",)]
+                elif q == "LOCK TABLE spine.operator_roles IN SHARE MODE":
+                    pass
+                elif q.startswith("SELECT o.active FROM spine.operators o"):
+                    self._rows = [(True,)]
+                elif "shield_officer" in q and "FROM spine.operator_roles" in q:
+                    self._rows = [(False,)]
+                elif q.startswith("SELECT r.zone FROM spine.operator_roles r"):
+                    self._rows = [(None,)]
                 elif q.startswith("SELECT card_id, harm_correction FROM spine.impact_snapshots"):
                     self._rows = [(CARD, True)]
                 elif q.startswith("SELECT base, protect FROM spine.cards"):
@@ -990,6 +1000,9 @@ class ConfessionRecallRetrySlotReuseTest(unittest.TestCase):
 
             def fetchone(self):
                 return self._rows[0] if self._rows else None
+
+            def fetchall(self):
+                return list(self._rows)
 
         class _ReuseConn:
             def __init__(self, cur):

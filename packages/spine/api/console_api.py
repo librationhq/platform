@@ -267,7 +267,11 @@ from packages.spine.console.posture import (
 from packages.spine.console.quarantine_read import (
     OpenQuarantine, read_quarantine)
 from packages.spine.intake.damper import readmit_quarantined
-from packages.spine.notify.compose import record_approval
+from packages.spine.notify.compose import (
+    APPROVER_AUTHORITY_MESSAGE,
+    ApproverAuthorityError,
+    record_approval,
+)
 from packages.spine.notify.confession import authorize_confession_send_record
 from packages.spine.notify.correction import (
     issue_correction, reopen_for_correction)
@@ -1253,7 +1257,8 @@ def console_card_notices(
         _forbid_shield_seat(conn, tenant_id, operator)
         try:
             return read_notices(conn, tenant_id=tenant_id,
-                                card_id=str(card_id))
+                                card_id=str(card_id),
+                                operator_ref=operator.handle)
         except LookupError:
             raise HTTPException(status_code=404,
                                 detail=_FLAT_MISS_NOTICE) from None
@@ -2362,9 +2367,40 @@ def console_resolve_notice(
             raise HTTPException(status_code=409, detail=str(e)) from None
 
 
+def _require_any_notice_approver(
+    conn,
+    tenant_id: str,
+    operator: WitnessedOperator,
+) -> None:
+    """Issue #636 + Ruling 140: refuse shield seats and seats without any active
+    `approver` role BEFORE probing `spine.notices`, preventing a notice-id
+    existence oracle while the store re-checks active authority and zone
+    coverage under lock."""
+    _forbid_shield_seat(conn, tenant_id, operator)
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT EXISTS ("
+            "  SELECT 1 FROM spine.operator_roles r "
+            "  JOIN spine.operators o "
+            "    ON o.tenant_id = r.tenant_id AND o.handle = r.handle "
+            "  WHERE r.tenant_id = %s AND o.tenant_id = %s "
+            "    AND r.handle = %s AND o.active AND r.role = 'approver'"
+            ")",
+            (tenant_id, tenant_id, operator.handle),
+        )
+        row = cur.fetchone()
+        if not (row and row[0]):
+            raise HTTPException(
+                status_code=403,
+                detail=APPROVER_AUTHORITY_MESSAGE,
+            )
+
+
 # ── THE COVENANT-CENTRAL ACT — hold-to-sign (the approval's named human) ─────
 class ApproveIn(BaseModel):
-    """The approve body — a REASON, and only a reason.
+    """The approve body — a REASON and (DD-033 / #493) the reviewed
+    `rendering_hash` digest served by `GET /cards/{id}/notices`.
 
     **THE APPROVER IS NOT HERE AND CANNOT BE.** That is the whole point of
     this route: `record_approval` has always taken `approver_ref` as an
@@ -2378,6 +2414,7 @@ class ApproveIn(BaseModel):
     """
     model_config = ConfigDict(extra="forbid")
     reason: str = Field(min_length=1, max_length=2000)
+    rendering_hash: str | None = Field(default=None, max_length=128)
     _plain = field_validator("reason")(_a_reason_is_one_plain_line)
 
 
@@ -2444,7 +2481,7 @@ def console_approve_notice(
                    "approval with no reason is a signature with nothing "
                    "above it")
     with _conn() as conn:
-        _forbid_shield_seat(conn, tenant_id, operator)
+        _require_any_notice_approver(conn, tenant_id, operator)
         with conn.cursor() as cur:
             cur.execute("SELECT 1 FROM spine.notices WHERE tenant_id = %s "
                         "AND notice_id = %s", (tenant_id, str(notice_id)))
@@ -2455,7 +2492,16 @@ def console_approve_notice(
             approval_id = record_approval(
                 conn, tenant_id=tenant_id, notice_id=str(notice_id),
                 approver_ref=operator.handle, reason=body.reason,
-                require_recipients=True)
+                require_recipients=True,
+                expected_rendering_hash=body.rendering_hash,
+                require_expected_rendering_hash=True)
+        except ShieldSeatRefused as e:
+            raise HTTPException(
+                status_code=403,
+                detail={"code": "shield_seat", "message": str(e)},
+            ) from None
+        except ApproverAuthorityError as e:
+            raise HTTPException(status_code=403, detail=str(e)) from None
         except ValueError as e:
             raise HTTPException(status_code=409, detail=str(e)) from None
     # The witnessed name rides back so the surface can say who signed without
@@ -2555,7 +2601,7 @@ def console_reject_notice(
                    "drafter the reason their notice was refused, and a "
                    "refusal nobody can explain is one nobody can appeal")
     with _conn() as conn:
-        _forbid_shield_seat(conn, tenant_id, operator)
+        _require_any_notice_approver(conn, tenant_id, operator)
         try:
             # The act's own answer, plus the witnessed name so the surface can
             # say who refused without re-asking — the server's answer, never
@@ -2565,6 +2611,13 @@ def console_reject_notice(
                                     actor_ref=operator.handle,
                                     reason=body.reason),
                     "rejected_by": operator.handle}
+        except ShieldSeatRefused as e:
+            raise HTTPException(
+                status_code=403,
+                detail={"code": "shield_seat", "message": str(e)},
+            ) from None
+        except ApproverAuthorityError as e:
+            raise HTTPException(status_code=403, detail=str(e)) from None
         except LookupError:
             # absent / cross-tenant / RLS-hidden — one flat answer, never
             # "exists but wrong state" for an id this seat cannot see.
@@ -3872,6 +3925,13 @@ def console_authorize_confession(
                 expiry=body.expiry,
                 authorizer={"operator_id": operator.operator_id,
                             "handle": operator.handle})
+        except ShieldSeatRefused as e:
+            raise HTTPException(
+                status_code=403,
+                detail={"code": "shield_seat", "message": str(e)},
+            ) from None
+        except ApproverAuthorityError as e:
+            raise HTTPException(status_code=403, detail=str(e)) from None
         except ValueError as e:
             raise HTTPException(status_code=409, detail=str(e)) from None
     if (not has_visible_character(authorized.approved_by)

@@ -228,6 +228,16 @@ class _LifecycleUuidStubCursor:
 
         if q == "SELECT spine.current_tenant()":
             self._rows = [(s["tenant_id"],)]
+        elif q == "SHOW transaction_isolation":
+            self._rows = [("read committed",)]
+        elif q == "LOCK TABLE spine.operator_roles IN SHARE MODE":
+            pass
+        elif q.startswith("SELECT o.active FROM spine.operators o"):
+            self._rows = [(True,)]
+        elif "shield_officer" in q and "FROM spine.operator_roles" in q:
+            self._rows = [(False,)]
+        elif q.startswith("SELECT r.zone FROM spine.operator_roles r"):
+            self._rows = [(None,)]
         elif q.startswith("SELECT card_id, audience_idx, harm_correction FROM spine.notices"):
             if _pg_parse_uuid(params[1]) == notice_uuid:
                 self._rows = [(card_uuid, 0, s["harm_correction"])]
@@ -313,6 +323,16 @@ class _ComposeUuidStubCursor:
 
         if q == "SELECT spine.current_tenant()":
             self._rows = [(s["tenant_id"],)]
+        elif q == "SHOW transaction_isolation":
+            self._rows = [("read committed",)]
+        elif q == "LOCK TABLE spine.operator_roles IN SHARE MODE":
+            pass
+        elif q.startswith("SELECT o.active FROM spine.operators o"):
+            self._rows = [(True,)]
+        elif "shield_officer" in q and "FROM spine.operator_roles" in q:
+            self._rows = [(False,)]
+        elif q.startswith("SELECT r.zone FROM spine.operator_roles r"):
+            self._rows = [(None,)]
         elif q.startswith("SELECT card_id, audience_idx, state, harm_correction, approval_id FROM spine.notices"):
             if _pg_parse_uuid(params[1]) == notice_uuid:
                 self._rows = [(card_uuid, 0, s["state"], s["harm_correction"], None)]

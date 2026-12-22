@@ -708,6 +708,7 @@ class Issue3235ConfessionOutboxUuidMatchTests(unittest.TestCase):
                 CARD_ID,
             ),
             ("active", "guiding"),
+            (TENANT_A,),  # pre-mint authority check assert_session_tenant
             (TENANT_A,),  # committing tx assert_session_tenant
             (APPROVAL_ID,),
             (APPROVER, "ops-lead"),
@@ -719,6 +720,7 @@ class Issue3235ConfessionOutboxUuidMatchTests(unittest.TestCase):
         noncanonical_notice = "{" + NOTICE_ID.upper() + "}"
         with (
             mock.patch.object(confession_mod, "_refuse_under_freeze"),
+            mock.patch.object(confession_mod, "_read_approver_roles", return_value=(True, set())),
             mock.patch.object(confession_mod, "mint_correction_audience", return_value=SNAP_ID),
             mock.patch.object(confession_mod, "compose_and_approve_confession", return_value=noncanonical_notice),
         ):

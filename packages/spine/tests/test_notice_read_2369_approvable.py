@@ -65,6 +65,16 @@ class _ParityCursor:
         s = self._s
         if q == "SELECT spine.current_tenant()":
             self._rows = [(s["tenant_id"],)]
+        elif q == "LOCK TABLE spine.operator_roles IN SHARE MODE":
+            pass
+        elif "FROM (SELECT r.handle FROM spine.operator_roles r" in q and "shield_officer" in q:
+            self._rows = [(False,)]
+        elif q.startswith("SELECT o.active FROM spine.operators o"):
+            self._rows = [(True,)]
+        elif q.startswith("SELECT EXISTS (") and "FROM spine.operator_roles r JOIN spine.operators o" in q:
+            self._rows = [(True,)]
+        elif q.startswith("SELECT r.zone FROM spine.operator_roles r"):
+            self._rows = [(None,)]
         elif "FROM spine.operator_roles" in q:
             self._rows = [(False,)]
         elif q.startswith("SELECT 1 FROM spine.notices"):
@@ -134,6 +144,16 @@ class _ParityCursor:
                 self.rowcount = 1
         elif q.startswith("INSERT INTO spine.event_staging"):
             self.rowcount = 1
+        elif q == "SHOW transaction_isolation":
+            self._rows = [("read committed",)]
+        elif q == "LOCK TABLE spine.operator_roles IN SHARE MODE":
+            pass
+        elif q.startswith("SELECT o.active FROM spine.operators o"):
+            self._rows = [(True,)]
+        elif "shield_officer" in q and "FROM spine.operator_roles" in q:
+            self._rows = [(False,)]
+        elif q.startswith("SELECT r.zone FROM spine.operator_roles r"):
+            self._rows = [(None,)]
         else:
             raise AssertionError(f"unexpected SQL in parity cursor: {q}")
 
@@ -367,7 +387,15 @@ class NoticeReadApprovabilityUnitTest(unittest.TestCase):
             return "Campus notice about Cadwell Commons."
 
         operator = SimpleNamespace(handle="dean-okonkwo")
-        body = console_api.ApproveIn(reason="verified Cadwell Commons outage")
+        digest = None
+        if renderable:
+            with mock.patch("packages.spine.console.notice_read.render_body",
+                            side_effect=_fake_render):
+                digest = read_notices(conn, tenant_id=_T, card_id=_CARD).notices[0].rendering_hash
+        body = console_api.ApproveIn(
+            reason="verified Cadwell Commons outage",
+            rendering_hash=digest,
+        )
         with (
             mock.patch.dict(os.environ, {"SPINE_TENANT_ID": _T}),
             mock.patch.object(console_api, "_conn", return_value=conn),
@@ -533,7 +561,6 @@ class NoticeReadApprovabilityUnitTest(unittest.TestCase):
         mismatches: list[tuple] = []
         render_ok = "Campus notice about Cadwell Commons."
         operator = SimpleNamespace(handle="dean-okonkwo")
-        body = console_api.ApproveIn(reason="verified Cadwell Commons outage")
 
         def _fake_render_factory(ok: bool):
             def _fn(_conn, *, tenant_id: str, notice_id: str) -> str:
@@ -541,6 +568,20 @@ class NoticeReadApprovabilityUnitTest(unittest.TestCase):
                     raise ValueError("template BUILD_AUTHORED refused")
                 return render_ok
             return _fn
+
+        # Compute the canonical DD-033 (#493) digest once for the renderable
+        # draft shape (every approvable state shares the same snapshot/words).
+        with mock.patch("packages.spine.console.notice_read.render_body",
+                        side_effect=_fake_render_factory(True)):
+            valid_digest = read_notices(
+                _ParityConn(self._state()), tenant_id=_T, card_id=_CARD,
+            ).notices[0].rendering_hash
+        self.assertIsInstance(valid_digest, str)
+        self.assertEqual(len(valid_digest), 64)
+        body = console_api.ApproveIn(
+            reason="verified Cadwell Commons outage",
+            rendering_hash=valid_digest,
+        )
 
         with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": _T}):
             for renderable in (False, True):

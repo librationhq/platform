@@ -37,6 +37,7 @@ from packages.spine.notify.lifecycle import (  # noqa: E402
 )
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests._approver_seed import seed_approver_cur  # noqa: E402
 from packages.spine.tests.test_proof_export import _generate_local_tsa  # noqa: E402
 
 NOW = datetime(2026, 8, 14, 14, 0, tzinfo=timezone.utc)
@@ -86,6 +87,7 @@ class Batch53A2ConfessionProtectPgTest(unittest.TestCase):
                 (tenant, slug, f"{slug} (synthetic)"),
             )
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant,))
+            seed_approver_cur(cur, tenant, "dean-rivera")
             cur.execute(
                 "INSERT INTO spine.operators (tenant_id, handle, display_name, password_hash) "
                 "VALUES (%s, 'ops-lead', 'Ops Lead', crypt('fictional-pw', gen_salt('bf'))) "

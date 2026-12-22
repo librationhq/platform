@@ -205,6 +205,7 @@ from packages.spine.console.holds import read_holds  # noqa: E402
 from packages.spine.statespec.model import NOTICE_IN_FLIGHT  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests._approver_seed import seed_approver_cur  # noqa: E402
 
 TENANT = "00000000-0000-4000-8000-0000000000fa"
 RIVAL = "00000000-0000-4000-8000-0000000000fb"
@@ -239,6 +240,7 @@ class Holds(unittest.TestCase):
                 "INSERT INTO spine.operators (tenant_id, handle, "
                 "display_name, password_hash) VALUES (%s,%s,'Dean Rivera',"
                 "crypt(%s,gen_salt('bf')))", (TENANT, HANDLE, PW))
+            seed_approver_cur(cur, TENANT, HANDLE)
         cls.rival = psycopg.connect(db_util.DSN, autocommit=True)
         with cls.rival.cursor() as cur:
             cur.execute(

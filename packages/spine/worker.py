@@ -2888,9 +2888,14 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                 held.append({"card_id": card_id, "action": "resolve_pending_proof",
                              "layer": "contention", "detail": f"{type(exc).__name__}: {exc}"})
                 continue
-            except ActionRefused:
-                held.append({"card_id": card_id, "layer": "guard",
-                             "detail": "resolve_pending_proof"})
+            except ActionRefused as exc:
+                if "unreadable_audience" in exc.holds:
+                    held.append({"card_id": card_id,
+                                 "layer": "unreadable_audience",
+                                 "detail": str(exc)})
+                else:
+                    held.append({"card_id": card_id, "layer": "guard",
+                                 "detail": "resolve_pending_proof"})
                 continue
         pending.append(card_id)
     returning = _corrected(conn, tenant_id=tenant_id)
@@ -2974,9 +2979,14 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
         except _CorrectionHoldRefused as exc:
             held.append({"card_id": card_id, "layer": "correction",
                          "detail": _format_correction_holds(exc.holds)})
-        except ActionRefused:
-            held.append({"card_id": card_id, "layer": "guard",
-                         "detail": action})
+        except ActionRefused as exc:
+            if "unreadable_audience" in exc.holds:
+                held.append({"card_id": card_id,
+                             "layer": "unreadable_audience",
+                             "detail": str(exc)})
+            else:
+                held.append({"card_id": card_id, "layer": "guard",
+                             "detail": action})
         except _Unsealable as exc:
             held.append({"card_id": card_id, "layer": "seal",
                          "detail": str(exc)})

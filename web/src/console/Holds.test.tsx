@@ -1091,3 +1091,78 @@ describe('an act answered 401 asks the session seam', () => {
     expect(posts(calls)).toHaveLength(1)
   })
 })
+
+describe('issue 844 — unreadable_audience_holds renders, silences calm, fails closed, and passes axe', () => {
+  it('renders UnreadableAudienceHoldRow, silences .esccalm, and has zero axe violations', async () => {
+    mockWire(holds({
+      ...CLEAR,
+      unreadable_audience_holds: [{
+        notice_id: NOTICE,
+        audience_idx: 0,
+        state: 'dispatch_expired',
+        reason: 'signed_audience_unreadable',
+      }],
+    }))
+    const { container } = render(
+      <main className="console"><Holds cardId={CARD} seat={SEAT} /></main>,
+    )
+    await waitFor(() => expect(container.textContent).toContain(NOTICE))
+    expect(container.textContent).toContain('unreadable audience · blocks closure')
+    expect(container.textContent).toContain('signed_audience_unreadable')
+    expect(container.textContent).toContain('dispatch_expired')
+    expect(container.querySelector('.esccalm')).toBeNull()
+    const result = await axe.run(container, { resultTypes: ['violations'] })
+    expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+  })
+
+  it('fails closed on a malformed unreadable_audience_holds entry without showing .esccalm', async () => {
+    mockWire({
+      ...holds(CLEAR),
+      unreadable_audience_holds: [{
+        notice_id: NOTICE,
+        audience_idx: -1,
+        state: 'dispatch_expired',
+        reason: '',
+      }],
+    } as unknown as CardHolds)
+    const { container } = render(
+      <main className="console"><Holds cardId={CARD} seat={SEAT} /></main>,
+    )
+    await waitFor(() => expect(container.querySelector('.escrefused')).toBeTruthy())
+    expect(container.querySelector('.esccalm')).toBeNull()
+  })
+
+  it('renders unknown_suppression_reason and duplicate notice_id entries with zero duplicate-key console.error and zero axe violations', async () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockWire(holds({
+      ...CLEAR,
+      unreadable_audience_holds: [
+        {
+          notice_id: NOTICE,
+          audience_idx: 0,
+          state: 'dispatch_expired',
+          reason: 'unknown_suppression_reason',
+        },
+        {
+          notice_id: NOTICE,
+          audience_idx: 0,
+          state: 'dispatch_expired',
+          reason: 'unknown_suppression_reason',
+        },
+      ],
+    }))
+    const { container } = render(
+      <main className="console"><Holds cardId={CARD} seat={SEAT} /></main>,
+    )
+    await waitFor(() => expect(container.querySelectorAll('.esc.high').length).toBe(2))
+    expect(container.textContent).toContain('2 unreadable audience holds')
+    expect(container.textContent).toContain('unknown_suppression_reason')
+    expect(container.querySelector('.esccalm')).toBeNull()
+    const keyErrors = errSpy.mock.calls.filter((args) =>
+      args.some((a) => typeof a === 'string' && a.includes('same key')),
+    )
+    expect(keyErrors).toEqual([])
+    const result = await axe.run(container, { resultTypes: ['violations'] })
+    expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+  })
+})

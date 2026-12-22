@@ -195,6 +195,15 @@ class StaleApprovals(unittest.TestCase):
         (notice_a, state_a), (notice_b, state_b) = (
             self._notice_of(card_a), self._notice_of(card_b))
         self.assertEqual((state_a, state_b), ("draft", "draft"))
+        # Grant OTHER_SEAT approver authority on loop.HALL (#636) before
+        # snapshotting so card B's approval legitimately tests two distinct
+        # live approver sessions.
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.operator_roles (tenant_id, handle, role, "
+                "zone, granted_by) VALUES (%s,%s,'approver',%s,'test-fixture') "
+                "ON CONFLICT DO NOTHING",
+                (T1, OTHER_SEAT, loop.HALL))
         why = {"reason": "the residents must be told"}
         self._sign_in(SEAT)
         seat_session = self.client.cookies.get(SESSION_COOKIE)
@@ -204,8 +213,11 @@ class StaleApprovals(unittest.TestCase):
             seat_session and other_session and seat_session != other_session,
             "A: SEAT and OTHER_SEAT do not hold two distinct sessions")
         present(seat_session)
+        digest_a = self.client.get(
+            f"/api/console/cards/{card_a}/notices").json()["notices"][0]["rendering_hash"]
         approving = snapshot()
-        r = post(f"/api/console/notices/{notice_a}/approve", why)
+        r = post(f"/api/console/notices/{notice_a}/approve",
+                 {**why, "rendering_hash": digest_a})
         self.assertEqual(r.status_code, 200, r.text)
         approved = snapshot()
         # The digest half's standing control: the approval UPDATEs card A's
@@ -218,7 +230,10 @@ class StaleApprovals(unittest.TestCase):
                          "A: card A's approval changed spine.notices' row "
                          "count")
         present(other_session)
-        r = post(f"/api/console/notices/{notice_b}/approve", why)
+        digest_b = self.client.get(
+            f"/api/console/cards/{card_b}/notices").json()["notices"][0]["rendering_hash"]
+        r = post(f"/api/console/notices/{notice_b}/approve",
+                 {**why, "rendering_hash": digest_b})
         self.assertEqual(r.status_code, 200, r.text)
         beat()                                  # the fold seals both
 
