@@ -676,6 +676,59 @@ def _settimeout_delays(src: str):
         yield src.count("\n", 0, m.start()) + 1, delay
 
 
+_IMPORT_FROM_PREFIX = re.compile(r"\bimport\s+(?!type\b)\{([^}]*)\}\s*from\b", re.S)
+_HOLD_TO_SIGN_SPEC = re.compile(r"\s*(['\"])\./holdToSign\1(?![\w./-])")
+
+
+def _shared_ceremony_calls(src: str) -> int:
+    """Count direct calls to `useHoldToSignCeremony(...)` imported strictly as
+    a value binding from `./holdToSign`.
+
+    Matching the `import { ... } from` head over `_mask_noncode(src)` guarantees
+    commented-out or string-quoted imports never count; verifying the exact
+    module specifier on the raw slice guarantees `./fake` or `./holdToSign2`
+    never counts; rejecting `import type`, per-specifier `type`, local shadowing
+    declarations, and property-access calls (`obj.useHoldToSignCeremony(`)
+    guarantees only genuine calls to the shared ceremony hook satisfy the floor.
+    """
+    masked = _mask_noncode(src)
+    local_names: set[str] = set()
+    for m in _IMPORT_FROM_PREFIX.finditer(masked):
+        if not _HOLD_TO_SIGN_SPEC.match(src[m.end():]):
+            continue
+        for raw_spec in m.group(1).split(","):
+            spec = raw_spec.strip()
+            if not spec or re.match(r"^type\s+", spec):
+                continue
+            as_match = re.fullmatch(
+                r"useHoldToSignCeremony(?:\s+as\s+([A-Za-z_$]\w*))?",
+                spec,
+            )
+            if as_match:
+                local_names.add(as_match.group(1) or "useHoldToSignCeremony")
+    if not local_names:
+        return 0
+    total = 0
+    for name in sorted(local_names):
+        if re.search(
+            rf"\b(?:function|const|let|var|class)\s+{re.escape(name)}\b",
+            masked,
+        ):
+            continue
+        total += len(re.findall(
+            rf"(?<![\w.$]){re.escape(name)}\s*\(",
+            masked,
+        ))
+    return total
+
+
+def _panel_ceremony_count(src: str) -> int:
+    """Total drawn-clock ceremonies in a console surface: direct `setTimeout`
+    calls plus direct calls to `useHoldToSignCeremony` imported from
+    `./holdToSign`."""
+    return sum(1 for _ in _settimeout_delays(src)) + _shared_ceremony_calls(src)
+
+
 class ConsoleTokenDisciplineTest(unittest.TestCase):
     """DESIGN.md §2 (one home of colour), §3.1 (two voices), §3.2 (ladder)."""
 
@@ -1061,6 +1114,14 @@ class ConsoleTokenDisciplineTest(unittest.TestCase):
                         f"{where}: a harness wait of {delay!r} names no drawn "
                         f"clock — a test that waits on a hard number stops "
                         f"tracking the ceremony it is waiting for")
+        # The shared ceremony module itself must declare its drawn clocks so
+        # counting `useHoldToSignCeremony(...)` calls in acting panels never
+        # certifies a clockless helper.
+        self.assertGreaterEqual(
+            seen.get("holdToSign.ts", 0), 2,
+            "holdToSign.ts must keep both drawn-clock setTimeout calls "
+            "(HOLD_MS and FREEZE_HOLD_MS) — acting panels delegating to "
+            "useHoldToSignCeremony rely on this module holding both clocks")
         # A scan that matched nothing passes exactly like one that matched,
         # and the lexer above is exactly the kind of code that goes quietly
         # deaf. Each act surface's call count is FLOORED at what it writes.
@@ -1069,11 +1130,13 @@ class ConsoleTokenDisciplineTest(unittest.TestCase):
             # dict "can only raise"; `.get(name, 1)` made that prose, and a
             # typed `"Panel.tsx": 0` was a full exemption driven green.
             floor = max(1, _MORE_THAN_ONE_CEREMONY.get(name, 1))
+            ceremonies = seen.get(name, 0) + _shared_ceremony_calls(panel_source(name))
             self.assertGreaterEqual(
-                seen.get(name, 0), floor,
+                ceremonies, floor,
                 f"{name} collects an operator's typed reason — it is an "
-                f"ACTING panel — and this guard sees {seen.get(name, 0)} "
-                f"setTimeout call(s) where it needs {floor}. Either the act "
+                f"ACTING panel — and this guard sees {ceremonies} "
+                f"ceremony clock call(s) (setTimeout + useHoldToSignCeremony "
+                f"from './holdToSign') where it needs {floor}. Either the act "
                 f"has NO CLOCK (a hold ceremony that seals the instant a "
                 f"finger lands, which is what DESIGN.md §7.5's drawn "
                 f"'Hold to sign' — ink ring over 900ms — and §9 DON'T 9 "
@@ -1086,6 +1149,73 @@ class ConsoleTokenDisciplineTest(unittest.TestCase):
             [], sorted(set(_MORE_THAN_ONE_CEREMONY) - set(acting_panels())),
             "_MORE_THAN_ONE_CEREMONY raises the floor for a file that is no "
             "longer an acting panel; delete the entry")
+
+    def test_shared_ceremony_hook_counts_only_strict_holdToSign_imports_and_calls(self):
+        """Sabotage door for `_shared_ceremony_calls` / `_panel_ceremony_count`:
+        a panel importing `useHoldToSignCeremony` strictly from `./holdToSign`
+        and calling it meets the drawn-clock floor, while importing from
+        `./fake`, importing without calling, type-only imports, comments,
+        strings, property calls, and local shadows all count as 0."""
+        hold_src = (CONSOLE_DIR / "holdToSign.ts").read_text(encoding="utf-8")
+        hold_delays = [d for _, d in _settimeout_delays(hold_src)]
+        self.assertEqual(set(hold_delays), set(DRAWN_CLOCKS))
+
+        valid_direct = (
+            "import { useHoldToSignCeremony } from './holdToSign'\n"
+            "function Panel() { const c = useHoldToSignCeremony({ ready, busy, draftKey, seatEpoch, onCommit }); return <button {...c.holdButtonProps} /> }\n"
+        )
+        self.assertEqual(_panel_ceremony_count(valid_direct), 1)
+
+        valid_aliased = (
+            'import { type HoldToSignStore, useHoldToSignCeremony as useHold } from "./holdToSign"\n'
+            "function Panel() { const c = useHold({ ready, busy, draftKey, seatEpoch, onCommit }); return <button {...c.holdButtonProps} /> }\n"
+        )
+        self.assertEqual(_panel_ceremony_count(valid_aliased), 1)
+
+        sabotages = {
+            "wrong_module": (
+                "import { useHoldToSignCeremony } from './fake'\n"
+                "function Panel() { return useHoldToSignCeremony({ ready, onCommit }) }\n"
+            ),
+            "prefix_spoof_module": (
+                "import { useHoldToSignCeremony } from './holdToSignFake'\n"
+                "function Panel() { return useHoldToSignCeremony({ ready, onCommit }) }\n"
+            ),
+            "imported_not_called": (
+                "import { useHoldToSignCeremony } from './holdToSign'\n"
+                "function Panel() { return <button onClick={commit} /> }\n"
+            ),
+            "type_only_import": (
+                "import type { useHoldToSignCeremony } from './holdToSign'\n"
+                "function Panel() { return useHoldToSignCeremony({ ready, onCommit }) }\n"
+            ),
+            "specifier_type_only": (
+                "import { type useHoldToSignCeremony } from './holdToSign'\n"
+                "function Panel() { return useHoldToSignCeremony({ ready, onCommit }) }\n"
+            ),
+            "commented_import": (
+                "// import { useHoldToSignCeremony } from './holdToSign'\n"
+                "function Panel() { return useHoldToSignCeremony({ ready, onCommit }) }\n"
+            ),
+            "string_quoted_import": (
+                "const fake = \"import { useHoldToSignCeremony } from './holdToSign'\"\n"
+                "function Panel() { return useHoldToSignCeremony({ ready, onCommit }) }\n"
+            ),
+            "property_access_call": (
+                "import { useHoldToSignCeremony } from './holdToSign'\n"
+                "function Panel() { return fake.useHoldToSignCeremony({ ready, onCommit }) }\n"
+            ),
+            "local_shadow": (
+                "import { useHoldToSignCeremony } from './holdToSign'\n"
+                "function useHoldToSignCeremony() { return {} }\n"
+                "function Panel() { return useHoldToSignCeremony({ ready, onCommit }) }\n"
+            ),
+        }
+        for label, bad_src in sabotages.items():
+            with self.subTest(label):
+                self.assertEqual(
+                    _panel_ceremony_count(bad_src), 0,
+                    f"sabotage {label!r} must not satisfy the drawn-clock floor")
 
     def test_ACT_PANELS_names_only_files_the_console_HAS(self):
         """A census entry for a file that is gone is a floor nobody will ever

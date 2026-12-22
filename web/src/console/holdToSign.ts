@@ -86,6 +86,7 @@ export type KeyLike = {
 
 export type HoldToSignEntryState = {
   readonly pointerHeldCommitted: boolean
+  readonly spaceHeldCommitted: boolean
   readonly committedPointerId: number | null
   readonly committedTouchId: number | null
   readonly suppressNextClick: boolean
@@ -94,10 +95,12 @@ export type HoldToSignEntryState = {
 
 type InternalEntry = {
   pointerHeldCommitted: boolean
+  spaceHeldCommitted: boolean
   committedPointerId: number | null
   committedTouchId: number | null
   committedPointerType: string
   detachPointerRelease: (() => void) | null
+  detachSpaceRelease: (() => void) | null
   suppressNextClick: boolean
   suppressClickUntil: number
   suppressMode: 'none' | 'raf' | 'timed'
@@ -113,6 +116,7 @@ type InternalEntry = {
 
 export type HoldToSignStore = {
   getState: (ceremonyKey: string) => HoldToSignEntryState | null
+  abandon: (ceremonyKey: string) => void
   dispose: () => void
   /** @internal */
   _getEntry: (ceremonyKey: string) => InternalEntry | null
@@ -141,6 +145,10 @@ export type HoldToSignStore = {
     },
   ) => void
   /** @internal */
+  _clearSpaceReleaseWatch: (entry: InternalEntry) => void
+  /** @internal */
+  _watchSpaceRelease: (entry: InternalEntry) => void
+  /** @internal */
   _migrateEntry: (
     fromKey: string,
     toKey: string,
@@ -159,7 +167,8 @@ export type UseHoldToSignCeremonyOptions = {
   seatEpoch: number
   ceremonyKey?: string
   store?: HoldToSignStore
-  onCommit: () => Promise<void> | void
+  onCommit: () => Promise<boolean | void> | boolean | void
+  restoreFocusOnRefusal?: boolean
   clockNow?: () => number
 }
 
@@ -172,6 +181,8 @@ export type HoldToSignCeremonyResult = {
   stepRef: RefObject<HTMLDivElement | null>
   confirmBtnRef: RefObject<HTMLButtonElement | null>
   holdButtonProps: {
+    ref: RefObject<HTMLButtonElement | null>
+    disabled: boolean
     onPointerDown: (ev: ReactPointerEvent<HTMLButtonElement>) => void
     onPointerMove: (ev: ReactPointerEvent<HTMLButtonElement>) => void
     onPointerUp: (ev: ReactPointerEvent<HTMLButtonElement>) => void
@@ -335,6 +346,16 @@ function isDisabledControl(el: HTMLElement): boolean {
   return 'disabled' in el && Boolean((el as HTMLButtonElement).disabled)
 }
 
+function isTargetControlOrDisabledAncestor(
+  el: HTMLElement,
+  target: EventTarget | null | undefined,
+): boolean {
+  if (!(target instanceof Node)) return false
+  if (el.contains(target)) return true
+  if (isDisabledControl(el) && target.contains(el)) return true
+  return false
+}
+
 /** Checks whether a pointer or touch event is located on `el`.
  *  - Always checks `getBoundingClientRect()` whenever `rect.width > 0 && rect.height > 0`
  *    and finite `(clientX, clientY)` are present, EVEN when `el.contains(ev.target)` is
@@ -440,13 +461,33 @@ function isMismatchedPointerType(trackedPointerType: string, ev: PointerLike): b
   return trackedPointerType !== '' && Boolean(ev.pointerType) && ev.pointerType !== trackedPointerType
 }
 
+function isMatchingTouchEnd(
+  trackedPointerType: string,
+  trackedTouchId: number | null,
+  ev: TouchEventLike,
+  isCancel: boolean,
+): boolean {
+  if (trackedPointerType !== 'touch') return false
+  if (isCancel && isParameterlessTouchEvent(ev)) return true
+  const zeroTouchesRemaining = ev.touches !== undefined
+    && ev.touches !== null
+    && ev.touches.length === 0
+  if (trackedTouchId !== null) {
+    if (findTouchInList(ev.changedTouches, trackedTouchId) !== null) return true
+    return zeroTouchesRemaining
+  }
+  return zeroTouchesRemaining || isParameterlessTouchEvent(ev)
+}
+
 function makeEmptyEntry(): InternalEntry {
   return {
     pointerHeldCommitted: false,
+    spaceHeldCommitted: false,
     committedPointerId: null,
     committedTouchId: null,
     committedPointerType: '',
     detachPointerRelease: null,
+    detachSpaceRelease: null,
     suppressNextClick: false,
     suppressClickUntil: 0,
     suppressMode: 'none',
@@ -572,17 +613,12 @@ export function createHoldToSignStore(): HoldToSignStore {
     const resolveRelease = (
       ev: PointerLike & TouchEventLike,
       isTouchEvent: boolean,
+      isCancel: boolean,
     ) => {
       if (!entry.pointerHeldCommitted) return
 
       if (isTouchEvent) {
-        if (entry.committedTouchId !== null) {
-          if (findTouchInList(ev.changedTouches, entry.committedTouchId) === null) {
-            return
-          }
-        } else if (entry.committedPointerId !== null) {
-          return
-        } else if (entry.committedPointerType !== 'touch' && !isParameterlessTouchEvent(ev)) {
+        if (!isMatchingTouchEnd(entry.committedPointerType, entry.committedTouchId, ev, isCancel)) {
           return
         }
       } else {
@@ -610,32 +646,38 @@ export function createHoldToSignStore(): HoldToSignStore {
       clearPointerReleaseWatch(entry)
 
       const pt = readEventPoint(ev, trackedTouchId)
+      const target = ev.target !== undefined ? ev.target : null
       let onControl = false
       if (controlEl !== null && controlEl.isConnected) {
-        if (
-          isPointerOnControl(controlEl, ev, 0, trackedTouchId)
-          || (startRect !== null && pt !== null && isPointInRect(pt, startRect, 0))
-        ) {
-          onControl = true
-        } else {
-          const target = ev.target !== undefined ? ev.target : null
-          if (!(target instanceof Node) && readBoxRect(controlEl) === null) {
+        const targetOnControl = isTargetControlOrDisabledAncestor(controlEl, target)
+        if (targetOnControl) {
+          if (
+            isPointerOnControl(controlEl, ev, 0, trackedTouchId)
+            || (startRect !== null && pt !== null && isPointInRect(pt, startRect, 0))
+          ) {
+            onControl = true
+          }
+        } else if (!isTouchEvent && !(target instanceof Node)) {
+          if (readBoxRect(controlEl) !== null) {
+            onControl = isPointerOnControl(controlEl, ev, 0, trackedTouchId)
+          } else {
             onControl = true
           }
         }
       } else {
-        if (pt !== null && (savedRect !== null || startRect !== null)) {
+        const isOtherLiveElement =
+          target instanceof Node
+          && target !== document
+          && target !== document.documentElement
+          && target !== document.body
+          && target.isConnected
+        if (isOtherLiveElement) {
+          onControl = false
+        } else if (pt !== null && (savedRect !== null || startRect !== null)) {
           onControl = (savedRect !== null && isPointInRect(pt, savedRect, RETARGET_FUZZ_PX))
             || (startRect !== null && isPointInRect(pt, startRect, 0))
         } else {
-          const target = ev.target !== undefined ? ev.target : null
-          const isOtherLiveElement =
-            target instanceof Node
-            && target !== document
-            && target !== document.documentElement
-            && target !== document.body
-            && target.isConnected
-          onControl = !isOtherLiveElement
+          onControl = true
         }
       }
 
@@ -651,11 +693,17 @@ export function createHoldToSignStore(): HoldToSignStore {
       }
     }
 
-    const onWindowPointerEnd = (ev: PointerEvent) => {
-      resolveRelease(ev, false)
+    const onWindowPointerUp = (ev: PointerEvent) => {
+      resolveRelease(ev, false, false)
+    }
+    const onWindowPointerCancel = (ev: PointerEvent) => {
+      resolveRelease(ev, false, true)
     }
     const onWindowTouchEnd = (ev: TouchEvent) => {
-      resolveRelease(ev, true)
+      resolveRelease(ev, true, false)
+    }
+    const onWindowTouchCancel = (ev: TouchEvent) => {
+      resolveRelease(ev, true, true)
     }
     const onWindowAbandon = () => {
       clearPointerReleaseWatch(entry)
@@ -671,10 +719,11 @@ export function createHoldToSignStore(): HoldToSignStore {
       }
     }
 
-    window.addEventListener('pointerup', onWindowPointerEnd, true)
-    window.addEventListener('pointercancel', onWindowPointerEnd, true)
+    window.addEventListener('pointerup', onWindowPointerUp, true)
+    window.addEventListener('pointercancel', onWindowPointerCancel, true)
     window.addEventListener('touchend', onWindowTouchEnd, true)
-    window.addEventListener('touchcancel', onWindowTouchEnd, true)
+    window.addEventListener('touchcancel', onWindowTouchCancel, true)
+    window.addEventListener('contextmenu', onWindowAbandon, true)
     window.addEventListener('blur', onWindowBlur, false)
     window.addEventListener('pagehide', onWindowAbandon, false)
     window.addEventListener('popstate', onWindowAbandon, false)
@@ -683,10 +732,74 @@ export function createHoldToSignStore(): HoldToSignStore {
     }
 
     entry.detachPointerRelease = () => {
-      window.removeEventListener('pointerup', onWindowPointerEnd, true)
-      window.removeEventListener('pointercancel', onWindowPointerEnd, true)
+      window.removeEventListener('pointerup', onWindowPointerUp, true)
+      window.removeEventListener('pointercancel', onWindowPointerCancel, true)
       window.removeEventListener('touchend', onWindowTouchEnd, true)
-      window.removeEventListener('touchcancel', onWindowTouchEnd, true)
+      window.removeEventListener('touchcancel', onWindowTouchCancel, true)
+      window.removeEventListener('contextmenu', onWindowAbandon, true)
+      window.removeEventListener('blur', onWindowBlur, false)
+      window.removeEventListener('pagehide', onWindowAbandon, false)
+      window.removeEventListener('popstate', onWindowAbandon, false)
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange, false)
+      }
+    }
+  }
+
+  function clearSpaceReleaseWatch(entry: InternalEntry): void {
+    if (entry.detachSpaceRelease !== null) {
+      entry.detachSpaceRelease()
+      entry.detachSpaceRelease = null
+    }
+    entry.spaceHeldCommitted = false
+  }
+
+  function watchSpaceRelease(entry: InternalEntry): void {
+    if (disposed) return
+    clearSpaceReleaseWatch(entry)
+    entry.spaceHeldCommitted = true
+    if (typeof window === 'undefined') return
+
+    const onWindowKeyUp = (ev: KeyboardEvent) => {
+      if (!entry.spaceHeldCommitted || !isSpaceKey(ev)) return
+      const controlEl = entry.getControlEl !== null ? entry.getControlEl() : null
+      const clockNow = entry.getClockNow !== null ? entry.getClockNow : defaultClockNow
+      const compatClickMs = entry.getCompatClickMs !== null
+        ? entry.getCompatClickMs()
+        : DEFAULT_COMPAT_CLICK_MS
+      clearSpaceReleaseWatch(entry)
+      if (controlEl === null || !controlEl.isConnected || !controlEl.disabled) {
+        armTransientClickSuppression(entry, 'raf', compatClickMs, clockNow)
+      } else {
+        clearTransientSuppression(entry)
+      }
+    }
+    const onWindowAbandon = () => {
+      clearSpaceReleaseWatch(entry)
+      clearTransientSuppression(entry)
+    }
+    const onWindowBlur = (ev: Event) => {
+      if (ev.target instanceof Node) return
+      onWindowAbandon()
+    }
+    const onVisibilityChange = () => {
+      if (isDocumentHidden()) {
+        onWindowAbandon()
+      }
+    }
+
+    window.addEventListener('keyup', onWindowKeyUp, true)
+    window.addEventListener('contextmenu', onWindowAbandon, true)
+    window.addEventListener('blur', onWindowBlur, false)
+    window.addEventListener('pagehide', onWindowAbandon, false)
+    window.addEventListener('popstate', onWindowAbandon, false)
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange, false)
+    }
+
+    entry.detachSpaceRelease = () => {
+      window.removeEventListener('keyup', onWindowKeyUp, true)
+      window.removeEventListener('contextmenu', onWindowAbandon, true)
       window.removeEventListener('blur', onWindowBlur, false)
       window.removeEventListener('pagehide', onWindowAbandon, false)
       window.removeEventListener('popstate', onWindowAbandon, false)
@@ -707,6 +820,7 @@ export function createHoldToSignStore(): HoldToSignStore {
     if (!prevEntry) return
 
     const hasWatch = prevEntry.pointerHeldCommitted
+    const hasSpaceWatch = prevEntry.spaceHeldCommitted
     const prevSuppressNext = prevEntry.suppressNextClick
     const prevSuppressMode = prevEntry.suppressMode
     const prevSuppressUntil = prevEntry.suppressClickUntil
@@ -719,7 +833,7 @@ export function createHoldToSignStore(): HoldToSignStore {
         )
       )
 
-    if (!hasWatch && !hasActiveSuppression) {
+    if (!hasWatch && !hasSpaceWatch && !hasActiveSuppression) {
       if (prevSuppressNext) {
         clearTransientSuppression(prevEntry)
       }
@@ -740,6 +854,11 @@ export function createHoldToSignStore(): HoldToSignStore {
       watchPointerRelease(nextEntry, watchParams)
     }
 
+    if (hasSpaceWatch) {
+      clearSpaceReleaseWatch(prevEntry)
+      watchSpaceRelease(nextEntry)
+    }
+
     if (hasActiveSuppression) {
       clearTransientSuppression(prevEntry)
       if (prevSuppressMode === 'raf') {
@@ -756,10 +875,19 @@ export function createHoldToSignStore(): HoldToSignStore {
     }
   }
 
+  function abandon(ceremonyKey: string): void {
+    const entry = map.get(ceremonyKey)
+    if (!entry) return
+    clearPointerReleaseWatch(entry)
+    clearSpaceReleaseWatch(entry)
+    clearTransientSuppression(entry)
+  }
+
   function dispose(): void {
     disposed = true
     for (const entry of map.values()) {
       clearPointerReleaseWatch(entry)
+      clearSpaceReleaseWatch(entry)
       clearTransientSuppression(entry)
       entry.activeMountId = null
       entry.getControlEl = null
@@ -775,6 +903,7 @@ export function createHoldToSignStore(): HoldToSignStore {
     if (!entry) return null
     return {
       pointerHeldCommitted: entry.pointerHeldCommitted,
+      spaceHeldCommitted: entry.spaceHeldCommitted,
       committedPointerId: entry.committedPointerId,
       committedTouchId: entry.committedTouchId,
       suppressNextClick: entry.suppressNextClick,
@@ -784,6 +913,7 @@ export function createHoldToSignStore(): HoldToSignStore {
 
   return {
     getState,
+    abandon,
     dispose,
     _getEntry: getEntryIfPresent,
     _acquireEntry: acquireEntry,
@@ -791,6 +921,8 @@ export function createHoldToSignStore(): HoldToSignStore {
     _armTransientClickSuppression: armTransientClickSuppression,
     _clearPointerReleaseWatch: clearPointerReleaseWatch,
     _watchPointerRelease: watchPointerRelease,
+    _clearSpaceReleaseWatch: clearSpaceReleaseWatch,
+    _watchSpaceRelease: watchSpaceRelease,
     _migrateEntry: migrateEntry,
   }
 }
@@ -856,6 +988,8 @@ export function useHoldToSignCeremony(
   ceremonyKeyRef.current = ceremonyKey
   const onCommitRef = useRef(onCommit)
   onCommitRef.current = onCommit
+  const restoreFocusOnRefusalRef = useRef(options.restoreFocusOnRefusal)
+  restoreFocusOnRefusalRef.current = options.restoreFocusOnRefusal
   const clockNowRef = useRef(clockNow)
   clockNowRef.current = clockNow
   const holdMsRef = useRef(holdMs)
@@ -887,6 +1021,9 @@ export function useHoldToSignCeremony(
   const activePointerTypeRef = useRef('')
   const activeTouchIdRef = useRef<number | null>(null)
   const pendingTouchIdRef = useRef<number | null>(null)
+  const pendingTouchAtRef = useRef<number>(0)
+  const pendingTouchPointRef = useRef<Point | null>(null)
+  const detachPendingTouchRef = useRef<(() => void) | null>(null)
   const startRectRef = useRef<BoxRect | null>(null)
   const startPointRef = useRef<Point | null>(null)
   const detachHoldListenersRef = useRef<(() => void) | null>(null)
@@ -975,6 +1112,66 @@ export function useHoldToSignCeremony(
     }
   }, [detachStepPointerWatch])
 
+  const clearPendingTouch = useCallback(() => {
+    if (detachPendingTouchRef.current !== null) {
+      detachPendingTouchRef.current()
+      detachPendingTouchRef.current = null
+    }
+    pendingTouchIdRef.current = null
+    pendingTouchAtRef.current = 0
+    pendingTouchPointRef.current = null
+  }, [])
+
+  const armPendingTouch = useCallback((touchId: number, point: Point | null) => {
+    clearPendingTouch()
+    pendingTouchIdRef.current = touchId
+    pendingTouchAtRef.current = clockNowRef.current()
+    pendingTouchPointRef.current = point
+    if (typeof window === 'undefined') return
+
+    const onPendingTouchEnd = (ev: TouchEvent) => {
+      if (pendingTouchIdRef.current === null) return
+      const zeroTouches = ev.touches !== undefined && ev.touches !== null && ev.touches.length === 0
+      if (
+        findTouchInList(ev.changedTouches, pendingTouchIdRef.current) !== null
+        || zeroTouches
+        || isParameterlessTouchEvent(ev)
+      ) {
+        clearPendingTouch()
+      }
+    }
+    const onPendingAbandon = () => {
+      clearPendingTouch()
+    }
+    const onPendingBlur = (ev: Event) => {
+      if (ev.target instanceof Node) return
+      clearPendingTouch()
+    }
+    const onPendingVisibility = () => {
+      if (isDocumentHidden()) {
+        clearPendingTouch()
+      }
+    }
+
+    window.addEventListener('touchend', onPendingTouchEnd, true)
+    window.addEventListener('touchcancel', onPendingTouchEnd, true)
+    window.addEventListener('blur', onPendingBlur, false)
+    window.addEventListener('pagehide', onPendingAbandon, false)
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onPendingVisibility, false)
+    }
+
+    detachPendingTouchRef.current = () => {
+      window.removeEventListener('touchend', onPendingTouchEnd, true)
+      window.removeEventListener('touchcancel', onPendingTouchEnd, true)
+      window.removeEventListener('blur', onPendingBlur, false)
+      window.removeEventListener('pagehide', onPendingAbandon, false)
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onPendingVisibility, false)
+      }
+    }
+  }, [clearPendingTouch])
+
   const stopHold = useCallback(() => {
     if (holdTimerRef.current !== null) {
       clearTimeout(holdTimerRef.current)
@@ -984,19 +1181,19 @@ export function useHoldToSignCeremony(
       detachHoldListenersRef.current()
       detachHoldListenersRef.current = null
     }
+    clearPendingTouch()
     holdActiveRef.current = false
     holdSourceRef.current = null
     holdStartedAtRef.current = 0
     activePointerIdRef.current = null
     activePointerTypeRef.current = ''
     activeTouchIdRef.current = null
-    pendingTouchIdRef.current = null
     startRectRef.current = null
     startPointRef.current = null
     if (mountedRef.current) {
       setHolding(false)
     }
-  }, [])
+  }, [clearPendingTouch])
 
   const armSuppression = useCallback((wasTouch: boolean) => {
     const entry = getEntry()
@@ -1042,22 +1239,48 @@ export function useHoldToSignCeremony(
   }, [armSuppression, stopHold, transferActivePointerToStore])
 
   const executeCommit = useCallback(async () => {
-    if (inFlightRef.current || busyRef.current || !readyRef.current) return
+    if (inFlightRef.current || busyRef.current || !readyRef.current || isDocumentHidden()) return
+    const wasConfirming = confirmingRef.current
     inFlightRef.current = true
     if (mountedRef.current) {
       setLocalSending(true)
     }
+    let refused = false
     try {
-      await onCommitRef.current()
+      const result = await onCommitRef.current()
+      if (result === false) {
+        refused = true
+      }
     } catch {
+      refused = true
       // Caller owns refusal presentation; guarantee local ceremony cleanup.
     } finally {
       inFlightRef.current = false
       if (mountedRef.current) {
         setLocalSending(false)
       }
+      const activeEl = typeof document !== 'undefined' ? document.activeElement : null
+      const stepEl = stepRef.current
+      const focusLostOrInStep = activeEl === null
+        || activeEl === document.body
+        || activeEl === document.documentElement
+        || (stepEl !== null && stepEl.contains(activeEl))
+      const restoreConfigured = restoreFocusOnRefusalRef.current !== undefined
+        ? restoreFocusOnRefusalRef.current
+        : wasConfirming
+      const shouldRestoreFocus = mountedRef.current
+        && refused
+        && restoreConfigured
+        && focusLostOrInStep
       if (confirmingRef.current) {
-        dismissStep(false)
+        dismissStep(shouldRestoreFocus)
+      } else if (shouldRestoreFocus) {
+        if (controlRef.current && !controlRef.current.disabled) {
+          returnFocusRef.current = false
+          focusControl(controlRef.current)
+        } else {
+          returnFocusRef.current = true
+        }
       }
     }
   }, [dismissStep])
@@ -1068,13 +1291,7 @@ export function useHoldToSignCeremony(
   ) => {
     if (!holdActiveRef.current || holdSourceRef.current !== 'pointer') return
     if (isTouchEvent) {
-      if (activeTouchIdRef.current !== null) {
-        if (findTouchInList(ev.changedTouches, activeTouchIdRef.current) === null) {
-          return
-        }
-      } else if (activePointerIdRef.current !== null) {
-        return
-      } else if (activePointerTypeRef.current !== 'touch') {
+      if (!isMatchingTouchEnd(activePointerTypeRef.current, activeTouchIdRef.current, ev, false)) {
         return
       }
     } else {
@@ -1118,13 +1335,7 @@ export function useHoldToSignCeremony(
   ) => {
     if (!holdActiveRef.current || holdSourceRef.current !== 'pointer') return
     if (isTouchEvent) {
-      if (activeTouchIdRef.current !== null) {
-        if (findTouchInList(ev.changedTouches, activeTouchIdRef.current) === null) {
-          return
-        }
-      } else if (activePointerIdRef.current !== null) {
-        return
-      } else if (activePointerTypeRef.current !== 'touch' && !isParameterlessTouchEvent(ev)) {
+      if (!isMatchingTouchEnd(activePointerTypeRef.current, activeTouchIdRef.current, ev, true)) {
         return
       }
     } else {
@@ -1149,6 +1360,7 @@ export function useHoldToSignCeremony(
   ) => {
     if (!holdActiveRef.current || holdSourceRef.current !== 'pointer') return
     if (isTouchEvent) {
+      if (activePointerTypeRef.current !== 'touch') return
       if (activeTouchIdRef.current !== null) {
         if (findTouchInList(ev.changedTouches, activeTouchIdRef.current) === null
             && findTouchInList(ev.touches, activeTouchIdRef.current) === null) {
@@ -1156,7 +1368,7 @@ export function useHoldToSignCeremony(
         }
       } else if (activePointerIdRef.current !== null) {
         return
-      } else if (activePointerTypeRef.current !== 'touch' && !isParameterlessTouchEvent(ev)) {
+      } else if (!isParameterlessTouchEvent(ev)) {
         return
       }
     } else {
@@ -1171,10 +1383,14 @@ export function useHoldToSignCeremony(
       }
     }
 
-    const shifted = rectShifted(startRectRef.current, readBoxRect(controlRef.current))
+    const currentRect = readBoxRect(controlRef.current)
+    const shifted = rectShifted(startRectRef.current, currentRect)
     const pt = readEventPoint(ev, activeTouchIdRef.current)
     const moved = pointMoved(startPointRef.current, pt)
-    if (shifted || moved) {
+    const outsideControl = currentRect !== null
+      && pt !== null
+      && !isPointInRect(pt, currentRect, SHIFT_TOLERANCE_PX)
+    if (shifted || moved || outsideControl) {
       const wasTouch = isTouchEvent || activePointerTypeRef.current === 'touch' || isTouchLikeEvent(ev)
       transferActivePointerToStore()
       stopHold()
@@ -1189,6 +1405,12 @@ export function useHoldToSignCeremony(
     }
     if (typeof window === 'undefined') return
 
+    const onWindowPointerMove = (ev: PointerEvent) => {
+      handlePointerMoveDuringHold(ev, false)
+    }
+    const onWindowTouchMove = (ev: TouchEvent) => {
+      handlePointerMoveDuringHold(ev, true)
+    }
     const onWindowPointerUp = (ev: PointerEvent) => {
       handlePointerReleaseDuringHold(ev, false)
     }
@@ -1200,6 +1422,18 @@ export function useHoldToSignCeremony(
     }
     const onWindowTouchCancel = (ev: TouchEvent) => {
       handlePointerCancelDuringHold(ev, true)
+    }
+    const onWindowContextMenu = (ev: MouseEvent) => {
+      if (!holdActiveRef.current) return
+      const target = ev.target
+      if (controlRef.current && target instanceof Node && controlRef.current.contains(target)) {
+        ev.preventDefault()
+      }
+      const entry = getEntry()
+      stopHold()
+      activeStoreRef.current._clearPointerReleaseWatch(entry)
+      activeStoreRef.current._clearSpaceReleaseWatch(entry)
+      activeStoreRef.current._clearTransientSuppression(entry)
     }
     const onLayoutShiftCheck = () => {
       if (!holdActiveRef.current) return
@@ -1232,10 +1466,13 @@ export function useHoldToSignCeremony(
       }
     }
 
+    window.addEventListener('pointermove', onWindowPointerMove, true)
+    window.addEventListener('touchmove', onWindowTouchMove, true)
     window.addEventListener('pointerup', onWindowPointerUp, true)
     window.addEventListener('pointercancel', onWindowPointerCancel, true)
     window.addEventListener('touchend', onWindowTouchEnd, true)
     window.addEventListener('touchcancel', onWindowTouchCancel, true)
+    window.addEventListener('contextmenu', onWindowContextMenu, true)
     window.addEventListener('scroll', onScrollOrResize, { capture: true, passive: true })
     window.addEventListener('resize', onScrollOrResize, { passive: true })
     window.addEventListener('pagehide', onPageHideOrPopState, false)
@@ -1265,10 +1502,13 @@ export function useHoldToSignCeremony(
     }
 
     detachHoldListenersRef.current = () => {
+      window.removeEventListener('pointermove', onWindowPointerMove, true)
+      window.removeEventListener('touchmove', onWindowTouchMove, true)
       window.removeEventListener('pointerup', onWindowPointerUp, true)
       window.removeEventListener('pointercancel', onWindowPointerCancel, true)
       window.removeEventListener('touchend', onWindowTouchEnd, true)
       window.removeEventListener('touchcancel', onWindowTouchCancel, true)
+      window.removeEventListener('contextmenu', onWindowContextMenu, true)
       window.removeEventListener('scroll', onScrollOrResize, { capture: true })
       window.removeEventListener('resize', onScrollOrResize, false)
       window.removeEventListener('pagehide', onPageHideOrPopState, false)
@@ -1283,7 +1523,9 @@ export function useHoldToSignCeremony(
     }
   }, [
     armSuppression,
+    getEntry,
     handlePointerCancelDuringHold,
+    handlePointerMoveDuringHold,
     handlePointerReleaseDuringHold,
     stopHold,
     transferActivePointerToStore,
@@ -1295,11 +1537,13 @@ export function useHoldToSignCeremony(
       || inFlightRef.current
       || busyRef.current
       || confirmingRef.current
+      || isDocumentHidden()
     ) {
       stopHold()
       return
     }
     const wasPointer = holdSourceRef.current === 'pointer'
+    const wasKey = holdSourceRef.current === 'key'
     const wasTouch = activePointerTypeRef.current === 'touch'
     if (rectShifted(startRectRef.current, readBoxRect(controlRef.current))) {
       if (wasPointer) {
@@ -1314,10 +1558,12 @@ export function useHoldToSignCeremony(
 
     if (wasPointer) {
       transferActivePointerToStore()
+    } else if (wasKey) {
+      activeStoreRef.current._watchSpaceRelease(getEntry())
     }
     stopHold()
     void executeCommit()
-  }, [armSuppression, executeCommit, stopHold, transferActivePointerToStore])
+  }, [armSuppression, executeCommit, getEntry, stopHold, transferActivePointerToStore])
 
   const startHold = useCallback((
     source: 'pointer' | 'key',
@@ -1332,20 +1578,38 @@ export function useHoldToSignCeremony(
       || busyRef.current
       || confirmingRef.current
       || holdActiveRef.current
+      || isDocumentHidden()
     ) {
       return
     }
+    const now = clockNowRef.current()
+    let resolvedTouchId = touchId
+    if (
+      resolvedTouchId === null
+      && pointerType === 'touch'
+      && pendingTouchIdRef.current !== null
+    ) {
+      const age = now - pendingTouchAtRef.current
+      const samePoint = pendingTouchPointRef.current === null
+        || point === null
+        || !pointMoved(pendingTouchPointRef.current, point)
+      if (age >= 0 && age <= 32 && samePoint) {
+        resolvedTouchId = pendingTouchIdRef.current
+      }
+    }
+    clearPendingTouch()
+
     const entry = getEntry()
     activeStoreRef.current._clearPointerReleaseWatch(entry)
+    activeStoreRef.current._clearSpaceReleaseWatch(entry)
     activeStoreRef.current._clearTransientSuppression(entry)
 
     holdActiveRef.current = true
     holdSourceRef.current = source
-    holdStartedAtRef.current = clockNowRef.current()
+    holdStartedAtRef.current = now
     activePointerIdRef.current = pointerId
     activePointerTypeRef.current = pointerType
-    activeTouchIdRef.current = touchId
-    pendingTouchIdRef.current = touchId
+    activeTouchIdRef.current = resolvedTouchId
     startRectRef.current = readBoxRect(controlRef.current)
     startPointRef.current = point
     if (mountedRef.current) {
@@ -1357,7 +1621,7 @@ export function useHoldToSignCeremony(
     } else {
       holdTimerRef.current = setTimeout(onHoldComplete, HOLD_MS)
     }
-  }, [attachHoldListeners, getEntry, onHoldComplete])
+  }, [attachHoldListeners, clearPendingTouch, getEntry, onHoldComplete])
 
   const openStep = useCallback(() => {
     if (
@@ -1365,6 +1629,7 @@ export function useHoldToSignCeremony(
       || inFlightRef.current
       || busyRef.current
       || confirmingRef.current
+      || isDocumentHidden()
     ) {
       return
     }
@@ -1418,7 +1683,7 @@ export function useHoldToSignCeremony(
     }
   }, [detachStepPointerWatch, stopHold, transferActivePointerToStore])
 
-  // Global navigation/visibility listeners while `.confirmstep` is open.
+  // Global navigation/visibility/interaction listeners while `.confirmstep` is open.
   // Every dismissal guard gates strictly on instance `inFlightRef.current`.
   useEffect(() => {
     if (!confirming || typeof window === 'undefined') return
@@ -1427,20 +1692,54 @@ export function useHoldToSignCeremony(
         dismissStep(false)
       }
     }
+    const onWindowContextMenu = () => {
+      detachStepPointerWatch()
+      confirmSpaceDownRef.current = false
+      dismissIfPreFlight()
+    }
+    const onWindowPointerDown = (ev: PointerEvent) => {
+      if (!confirmingRef.current || inFlightRef.current) return
+      const target = ev.target
+      const stepEl = stepRef.current
+      if (stepEl && target instanceof Node && stepEl.contains(target)) {
+        return
+      }
+      dismissStep(false)
+    }
+    const onWindowBlur = (ev: Event) => {
+      if (ev.target instanceof Node) return
+      dismissIfPreFlight()
+    }
+    const onWindowKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key !== 'Escape') return
+      if (confirmingRef.current && !inFlightRef.current) {
+        ev.preventDefault()
+        ev.stopPropagation()
+        dismissStep(true)
+      }
+    }
     const onVisibility = () => {
       if (isDocumentHidden()) {
         dismissIfPreFlight()
       }
     }
+    window.addEventListener('contextmenu', onWindowContextMenu, true)
+    window.addEventListener('pointerdown', onWindowPointerDown, true)
+    window.addEventListener('blur', onWindowBlur, true)
+    window.addEventListener('keydown', onWindowKeyDown, true)
     window.addEventListener('pagehide', dismissIfPreFlight, false)
     window.addEventListener('popstate', dismissIfPreFlight, false)
     document.addEventListener('visibilitychange', onVisibility, false)
     return () => {
+      window.removeEventListener('contextmenu', onWindowContextMenu, true)
+      window.removeEventListener('pointerdown', onWindowPointerDown, true)
+      window.removeEventListener('blur', onWindowBlur, true)
+      window.removeEventListener('keydown', onWindowKeyDown, true)
       window.removeEventListener('pagehide', dismissIfPreFlight, false)
       window.removeEventListener('popstate', dismissIfPreFlight, false)
       document.removeEventListener('visibilitychange', onVisibility, false)
     }
-  }, [confirming, dismissStep])
+  }, [confirming, detachStepPointerWatch, dismissStep])
 
   // Close `.confirmstep` immediately on `!ready`, peer `busy`, `draftKey` change,
   // or `seatEpoch` change — ALWAYS gated strictly on instance `inFlightRef.current`.
@@ -1527,12 +1826,19 @@ export function useHoldToSignCeremony(
   }, [busy, ready])
 
   useEffect(() => {
-    if (!returnFocusRef.current || confirming || busy || !ready) return
+    if (!returnFocusRef.current || confirming || busy || localSending || !ready) return
     returnFocusRef.current = false
     const at = document.activeElement
-    if (at && at !== document.body && at !== controlRef.current) return
+    if (
+      at
+      && at !== document.body
+      && at !== document.documentElement
+      && at !== controlRef.current
+    ) {
+      return
+    }
     focusControl(controlRef.current)
-  }, [busy, confirming, ready])
+  }, [busy, confirming, localSending, ready])
 
   const attachStepPointerWatch = useCallback(() => {
     if (detachStepListenersRef.current !== null) {
@@ -1548,13 +1854,7 @@ export function useHoldToSignCeremony(
     ) => {
       if (!stepPointerDownRef.current) return
       if (isTouchEvent) {
-        if (stepTouchIdRef.current !== null) {
-          if (findTouchInList(ev.changedTouches, stepTouchIdRef.current) === null) {
-            return
-          }
-        } else if (stepPointerIdRef.current !== null) {
-          return
-        } else if (stepPointerTypeRef.current !== 'touch' && !isParameterlessTouchEvent(ev)) {
+        if (!isMatchingTouchEnd(stepPointerTypeRef.current, stepTouchIdRef.current, ev, isCancel)) {
           return
         }
       } else {
@@ -1590,17 +1890,26 @@ export function useHoldToSignCeremony(
     const onWinPointerCancel = (ev: PointerEvent) => onStepPointerEnd(ev, false, true)
     const onWinTouchEnd = (ev: TouchEvent) => onStepPointerEnd(ev, true, false)
     const onWinTouchCancel = (ev: TouchEvent) => onStepPointerEnd(ev, true, true)
+    const onWinContextMenu = () => {
+      detachStepPointerWatch()
+      confirmSpaceDownRef.current = false
+      if (confirmingRef.current && !inFlightRef.current) {
+        dismissStep(false)
+      }
+    }
 
     window.addEventListener('pointerup', onWinPointerUp, true)
     window.addEventListener('pointercancel', onWinPointerCancel, true)
     window.addEventListener('touchend', onWinTouchEnd, true)
     window.addEventListener('touchcancel', onWinTouchCancel, true)
+    window.addEventListener('contextmenu', onWinContextMenu, true)
 
     detachStepListenersRef.current = () => {
       window.removeEventListener('pointerup', onWinPointerUp, true)
       window.removeEventListener('pointercancel', onWinPointerCancel, true)
       window.removeEventListener('touchend', onWinTouchEnd, true)
       window.removeEventListener('touchcancel', onWinTouchCancel, true)
+      window.removeEventListener('contextmenu', onWinContextMenu, true)
     }
   }, [detachStepPointerWatch, dismissStep])
 
@@ -1617,6 +1926,7 @@ export function useHoldToSignCeremony(
       || busyRef.current
       || inFlightRef.current
       || !confirmingRef.current
+      || isDocumentHidden()
       || draftKeyRef.current !== stepDraftKeyRef.current
       || seatEpochRef.current !== stepSeatEpochRef.current
       || ceremonyKeyRef.current !== stepCeremonyKeyRef.current
@@ -1629,8 +1939,10 @@ export function useHoldToSignCeremony(
   }, [detachStepPointerWatch, executeCommit])
 
   const holdButtonProps: HoldToSignCeremonyResult['holdButtonProps'] = {
+    ref: controlRef,
+    disabled: !ready || busy || localSending,
     onPointerDown: (ev) => {
-      if (isNonPrimaryPointerDown(ev)) return
+      if (hasModifierKey(ev) || isNonPrimaryPointerDown(ev)) return
       const pointerId = typeof ev.pointerId === 'number' ? ev.pointerId : null
       const pointerType = ev.pointerType || 'mouse'
       const pt = readPoint(ev)
@@ -1651,8 +1963,7 @@ export function useHoldToSignCeremony(
         return
       }
 
-      const touchId = pointerType === 'touch' ? pendingTouchIdRef.current : null
-      startHold('pointer', pointerType, pointerId, touchId, pt)
+      startHold('pointer', pointerType, pointerId, null, pt)
     },
     onPointerMove: (ev) => {
       handlePointerMoveDuringHold(ev, false)
@@ -1674,34 +1985,60 @@ export function useHoldToSignCeremony(
       armSuppression(wasTouch)
     },
     onTouchStart: (ev) => {
+      if (hasModifierKey(ev)) return
       const changed = ev.changedTouches
       const touch = changed && changed.length > 0 ? changed[0] : null
       const touchId = touch !== null && touch !== undefined && typeof touch.identifier === 'number'
         ? touch.identifier
         : null
       if (touchId === null) return
+      const touchPt = readPoint(touch)
 
       // Handle `pointerdown`-before-`touchstart` adoption without resetting.
+      // Reject late-bind whenever more than 1 touch is active (prevents fast
+      // close secondary-finger hijack).
       if (holdActiveRef.current && holdSourceRef.current === 'pointer') {
-        if (activeTouchIdRef.current === null && activePointerTypeRef.current === 'touch') {
+        if (
+          activeTouchIdRef.current === null
+          && activePointerTypeRef.current === 'touch'
+          && !(ev.touches && ev.touches.length > 1)
+          && !pointMoved(startPointRef.current, touchPt)
+        ) {
           activeTouchIdRef.current = touchId
-          pendingTouchIdRef.current = touchId
           if (startPointRef.current === null) {
-            startPointRef.current = readPoint(touch)
+            startPointRef.current = touchPt
           }
         }
         return
       }
 
-      startHold('pointer', 'touch', null, touchId, readPoint(touch))
+      const canStartNow = readyRef.current
+        && !inFlightRef.current
+        && !busyRef.current
+        && !confirmingRef.current
+        && !isDocumentHidden()
+      if (!canStartNow) {
+        if (pendingTouchIdRef.current === null && !(ev.touches && ev.touches.length > 1)) {
+          armPendingTouch(touchId, touchPt)
+        }
+        return
+      }
+
+      startHold('pointer', 'touch', null, touchId, touchPt)
     },
     onTouchMove: (ev) => {
       handlePointerMoveDuringHold(ev, true)
     },
     onTouchEnd: (ev) => {
+      if (!holdActiveRef.current && pendingTouchIdRef.current !== null) {
+        clearPendingTouch()
+      }
       handlePointerReleaseDuringHold(ev, true)
     },
     onTouchCancel: (ev) => {
+      if (!holdActiveRef.current && pendingTouchIdRef.current !== null) {
+        clearPendingTouch()
+      }
       handlePointerCancelDuringHold(ev, true)
     },
     onKeyDown: (ev) => {
@@ -1712,7 +2049,13 @@ export function useHoldToSignCeremony(
       if (isEnterKey(ev)) {
         ev.preventDefault()
         if (ev.repeat || hasModifierKey(ev)) return
-        if (!readyRef.current || busyRef.current || inFlightRef.current || confirmingRef.current) {
+        if (
+          !readyRef.current
+          || busyRef.current
+          || inFlightRef.current
+          || confirmingRef.current
+          || isDocumentHidden()
+        ) {
           return
         }
         if (holdActiveRef.current) {
@@ -1732,6 +2075,17 @@ export function useHoldToSignCeremony(
       }
     },
     onKeyUp: (ev) => {
+      if (hasModifierKey(ev)) {
+        if (isSpaceKey(ev)) {
+          ev.preventDefault()
+          if (holdActiveRef.current && holdSourceRef.current === 'key') {
+            stopHold()
+          }
+        } else if (isEnterKey(ev)) {
+          ev.preventDefault()
+        }
+        return
+      }
       if (isSpaceKey(ev)) {
         ev.preventDefault()
         if (holdActiveRef.current && holdSourceRef.current === 'key') {
@@ -1740,6 +2094,7 @@ export function useHoldToSignCeremony(
       }
     },
     onBlur: () => {
+      clearPendingTouch()
       if (!holdActiveRef.current) return
       const wasPointer = holdSourceRef.current === 'pointer'
       const wasTouch = activePointerTypeRef.current === 'touch'
@@ -1757,18 +2112,28 @@ export function useHoldToSignCeremony(
     onContextMenu: (ev) => {
       if (!holdActiveRef.current) return
       ev.preventDefault()
-      const wasPointer = holdSourceRef.current === 'pointer'
-      const wasTouch = activePointerTypeRef.current === 'touch'
-      if (wasPointer) transferActivePointerToStore()
+      const entry = getEntry()
       stopHold()
-      armSuppression(wasTouch)
+      activeStoreRef.current._clearPointerReleaseWatch(entry)
+      activeStoreRef.current._clearSpaceReleaseWatch(entry)
+      activeStoreRef.current._clearTransientSuppression(entry)
     },
     onClick: (ev) => {
-      if (!readyRef.current || busyRef.current || inFlightRef.current || confirmingRef.current) {
+      if (hasModifierKey(ev)) {
+        ev.preventDefault()
+        return
+      }
+      if (
+        !readyRef.current
+        || busyRef.current
+        || inFlightRef.current
+        || confirmingRef.current
+        || isDocumentHidden()
+      ) {
         return
       }
       const entry = getEntry()
-      if (entry.pointerHeldCommitted) {
+      if (entry.pointerHeldCommitted || entry.spaceHeldCommitted) {
         ev.preventDefault()
         return
       }
@@ -1801,7 +2166,7 @@ export function useHoldToSignCeremony(
     ref: stepRef,
     tabIndex: -1,
     onPointerDown: (ev) => {
-      if (isNonPrimaryPointerDown(ev)) return
+      if (hasModifierKey(ev) || isNonPrimaryPointerDown(ev)) return
       const pointerId = typeof ev.pointerId === 'number' ? ev.pointerId : null
       const pointerType = ev.pointerType || 'mouse'
       if (stepPointerDownRef.current) {
@@ -1821,6 +2186,7 @@ export function useHoldToSignCeremony(
       attachStepPointerWatch()
     },
     onTouchStart: (ev) => {
+      if (hasModifierKey(ev)) return
       const changed = ev.changedTouches
       const touch = changed && changed.length > 0 ? changed[0] : null
       const touchId = touch !== null && touch !== undefined && typeof touch.identifier === 'number'
@@ -1828,7 +2194,11 @@ export function useHoldToSignCeremony(
         : null
       if (touchId === null) return
       if (stepPointerDownRef.current) {
-        if (stepTouchIdRef.current === null && stepPointerTypeRef.current === 'touch') {
+        if (
+          stepTouchIdRef.current === null
+          && stepPointerTypeRef.current === 'touch'
+          && !(ev.touches && ev.touches.length > 1)
+        ) {
           stepTouchIdRef.current = touchId
         }
         return
@@ -1876,6 +2246,7 @@ export function useHoldToSignCeremony(
     disabled: !ready || busy || localSending || staleConfirm,
     onClick: (ev) => {
       ev.preventDefault()
+      if (hasModifierKey(ev)) return
       confirmCommit()
     },
     onKeyDown: (ev) => {
@@ -1896,11 +2267,19 @@ export function useHoldToSignCeremony(
       }
     },
     onKeyUp: (ev) => {
+      if (hasModifierKey(ev)) {
+        if (isSpaceKey(ev)) {
+          ev.preventDefault()
+          confirmSpaceDownRef.current = false
+        } else if (isEnterKey(ev)) {
+          ev.preventDefault()
+        }
+        return
+      }
       if (isSpaceKey(ev)) {
         ev.preventDefault()
         if (!confirmSpaceDownRef.current) return
         confirmSpaceDownRef.current = false
-        if (hasModifierKey(ev)) return
         confirmCommit()
       }
     },
