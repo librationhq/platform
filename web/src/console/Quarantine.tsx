@@ -126,6 +126,7 @@ function age(iso: string): string {
 export const HOLD_MS = 900
 
 const SHIFT_TOLERANCE_PX = 4
+const RETARGET_FUZZ_PX = 12
 const SUPPRESS_CLICK_MS = 450
 const ABORTED_HOLD_SUPPRESS_MS = 250
 
@@ -168,6 +169,21 @@ function rectShifted(a: BoxRect | null, b: BoxRect | null): boolean {
 
 function pointOutsideRect(x: number, y: number, r: BoxRect): boolean {
   return x < r.left || x > r.right || y < r.top || y > r.bottom
+}
+
+function isReleaseOnButton(btn: HTMLButtonElement | null, ev: PointerEvent): boolean {
+  if (!btn || !(ev.target instanceof Node)) return false
+  if (btn.contains(ev.target)) return true
+  if (!btn.disabled || !ev.target.contains(btn)) return false
+  if (typeof btn.getBoundingClientRect !== 'function') return false
+  const rect = btn.getBoundingClientRect()
+  if (!(rect.width > 0) || !(rect.height > 0)) return false
+  if (!Number.isFinite(ev.clientX) || !Number.isFinite(ev.clientY)) return false
+  if (!(ev.clientX >= rect.left - RETARGET_FUZZ_PX)) return false
+  if (!(ev.clientX <= rect.right + RETARGET_FUZZ_PX)) return false
+  if (!(ev.clientY >= rect.top - RETARGET_FUZZ_PX)) return false
+  if (!(ev.clientY <= rect.bottom + RETARGET_FUZZ_PX)) return false
+  return true
 }
 
 type PointerLike = {
@@ -392,8 +408,7 @@ function ReadmitAct(
       if (!isMatchingStepPointerEnd(watchedPointerId, ev)) return
       detach()
       held.current = false
-      const btn = control.current
-      const onBtn = btn !== null && ev.target instanceof Node && btn.contains(ev.target)
+      const onBtn = isReleaseOnButton(control.current, ev)
       const noClickExpected = ev.type === 'pointercancel' || !onBtn
       suppressClickUntilRef.current = noClickExpected
         ? 0
@@ -567,7 +582,6 @@ function ReadmitAct(
           !confirmingRef.current
           || stepGenRef.current !== gen
           || inFlightRef.current
-          || sendingRef.current
         ) {
           return
         }
@@ -648,8 +662,13 @@ function ReadmitAct(
     }
   }, [ready, cancelPointerHold, closeStep])
   useLayoutEffect(() => {
-    if (sending) cancelPointerHold()
-  }, [sending, cancelPointerHold])
+    if (sending) {
+      cancelPointerHold()
+      if (confirmingRef.current && !inFlightRef.current) {
+        closeStep(false)
+      }
+    }
+  }, [sending, cancelPointerHold, closeStep])
   useEffect(() => {
     if (!sending && !ready) returnFocus.current = false
   }, [sending, ready])
@@ -666,39 +685,39 @@ function ReadmitAct(
   useEffect(() => {
     if (!confirming) return
     const onLeave = () => {
-      if (!inFlightRef.current && !sendingRef.current) closeStep(false)
+      if (!inFlightRef.current) closeStep(false)
     }
     const onVisibilityHide = () => {
       if (document.hidden || document.visibilityState === 'hidden') {
-        if (!inFlightRef.current && !sendingRef.current) closeStep(false)
+        if (!inFlightRef.current) closeStep(false)
       }
     }
     const onPointerCancel = (ev: PointerEvent) => {
       if (!stepPointerDownRef.current) return
       if (!isMatchingStepPointerEnd(stepPointerIdRef.current, ev)) return
       clearStepPointerDown()
-      if (confirmingRef.current && !inFlightRef.current && !sendingRef.current) {
+      if (confirmingRef.current && !inFlightRef.current) {
         closeStep(false)
       }
     }
     const onTouchCancel = () => {
       if (!stepPointerDownRef.current) return
       clearStepPointerDown()
-      if (confirmingRef.current && !inFlightRef.current && !sendingRef.current) {
+      if (confirmingRef.current && !inFlightRef.current) {
         closeStep(false)
       }
     }
     const onContextMenu = () => {
       if (!stepPointerDownRef.current) return
       clearStepPointerDown()
-      if (confirmingRef.current && !inFlightRef.current && !sendingRef.current) {
+      if (confirmingRef.current && !inFlightRef.current) {
         closeStep(false)
       }
     }
     const onWindowBlur = (ev: Event) => {
       if (ev.target instanceof Node) return
       clearStepPointerDown()
-      if (confirmingRef.current && !inFlightRef.current && !sendingRef.current) {
+      if (confirmingRef.current && !inFlightRef.current) {
         closeStep(false)
       }
     }
@@ -712,7 +731,6 @@ function ReadmitAct(
         && !inside
         && confirmingRef.current
         && !inFlightRef.current
-        && !sendingRef.current
       ) {
         closeStep(false)
       }
@@ -724,7 +742,6 @@ function ReadmitAct(
         && !stepRef.current.contains(ev.target)
         && confirmingRef.current
         && !inFlightRef.current
-        && !sendingRef.current
       ) {
         closeStep(false)
       }
@@ -734,7 +751,6 @@ function ReadmitAct(
         ev.key === 'Escape'
         && confirmingRef.current
         && !inFlightRef.current
-        && !sendingRef.current
       ) {
         ev.preventDefault()
         closeStep(true)
@@ -1088,7 +1104,7 @@ function ReadmitAct(
           const nextVal = ev.target.value
           if (nextVal !== reason) reasonSeqRef.current += 1
           if (timer.current !== null) cancelPointerHold()
-          if (confirmingRef.current && !inFlightRef.current && !sendingRef.current) {
+          if (confirmingRef.current && !inFlightRef.current) {
             closeStep(false)
           }
           setRefused(null)
@@ -1236,24 +1252,20 @@ function ReadmitAct(
             onKeyDown={(ev) => {
               if (ev.key === 'Escape') {
                 ev.preventDefault()
-                if (!inFlightRef.current && !sendingRef.current) closeStep(true)
+                if (!inFlightRef.current) closeStep(true)
               }
             }}
             onBlur={(ev) => {
               const next = ev.relatedTarget
               if (!next) {
-                if (stepPointerDownRef.current || inFlightRef.current || sendingRef.current) return
+                if (stepPointerDownRef.current || inFlightRef.current) return
                 closeStep(false)
                 return
               }
               const inside = next instanceof Node
                 && stepRef.current !== null
                 && stepRef.current.contains(next)
-              if (
-                !inside
-                && !inFlightRef.current
-                && !sendingRef.current
-              ) {
+              if (!inside && !inFlightRef.current) {
                 closeStep(false)
               }
             }}
@@ -1295,10 +1307,10 @@ function ReadmitAct(
             <button
               type="button"
               className="quiet"
-              disabled={sending}
+              disabled={sending && inFlightRef.current}
               onClick={() => {
                 clearStepPointerDown()
-                if (!inFlightRef.current && !sendingRef.current) closeStep(true)
+                if (!inFlightRef.current) closeStep(true)
               }}
             >
               Cancel
