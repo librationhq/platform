@@ -252,7 +252,8 @@ function isValidPage(v: unknown): v is DispatchPage {
         || typeof o.item_count !== 'number'
         || !Number.isInteger(o.item_count)
         || !Number.isSafeInteger(o.item_count)
-        || o.item_count < 1) {
+        || Object.is(o.item_count, -0)
+        || o.item_count < 0) {
       return false
     }
   }

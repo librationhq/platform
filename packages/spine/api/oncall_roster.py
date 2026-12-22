@@ -75,6 +75,10 @@ from packages.spine.reasons import (
     is_visible_single_line,
     require_canonical_uuid,
 )
+from packages.spine.record_requests import (
+    UNANSWERED_KIND as RECORD_KIND,
+    live_counted_page_counts,
+)
 from packages.spine.tenancy import assert_session_tenant
 
 router = APIRouter(prefix="/api/console/oncall", tags=["console"])
@@ -362,35 +366,52 @@ class ManualFallbackIn(BaseModel):
 @pages_router.get("/manual-required", dependencies=[Depends(_require_non_shield_roster_operator)])
 def manual_required(operator: WitnessedOperator = Depends(require_operator)):
     tenant_id, clean_operator = _require_campus_operator(operator)
-    with _conn() as conn, conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        console_api._forbid_shield_seat_on_cursor(cur, tenant_id, clean_operator)
-        # DRAFT fixed clock: a missed worker beat cannot hide an already
-        # owed human path; the stored backup deadline is its due time.
-        cur.execute(
-            "SELECT d.page_id::text, p.subject_kind, d.escalated_at, "
-            "       COALESCE(d.manual_required_at, d.backup_deadline), "
-            "       d.sealed_cascade, p.item_count "
-            "FROM spine.page_deliveries d "
-            "JOIN spine.pages p ON p.tenant_id = d.tenant_id "
-            "  AND p.page_id = d.page_id "
-            "WHERE d.tenant_id = %s AND p.tenant_id = %s "
-            "  AND (d.phase = 'manual_required' OR "
-            "       (d.phase = 'backup' "
-            "        AND d.backup_deadline <= clock_timestamp())) "
-            "  AND p.acked_at IS NULL "
-            "  AND NOT EXISTS (SELECT 1 FROM spine.page_manual_fallbacks f "
-            "    WHERE f.tenant_id = %s AND f.page_id = d.page_id) "
-            "ORDER BY COALESCE(d.manual_required_at, d.backup_deadline), "
-            "d.page_id",
-            (tenant_id, tenant_id, tenant_id))
-        pages = [{"page_id": page_id, "subject_kind": kind,
-                  "escalated_at": escalated.isoformat(),
-                  "manual_required_at": manual.isoformat(),
-                  "cascade": cascade,
-                  "item_count": item_count}
-                 for page_id, kind, escalated, manual, cascade, item_count
-                 in cur.fetchall()]
+    with _conn() as conn:
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            console_api._forbid_shield_seat_on_cursor(cur, tenant_id, clean_operator)
+            # DRAFT fixed clock: a missed worker beat cannot hide an already
+            # owed human path; the stored backup deadline is its due time.
+            cur.execute(
+                "SELECT d.page_id::text, p.subject_kind, d.escalated_at, "
+                "       COALESCE(d.manual_required_at, d.backup_deadline), "
+                "       d.sealed_cascade, p.item_count "
+                "FROM spine.page_deliveries d "
+                "JOIN spine.pages p ON p.tenant_id = d.tenant_id "
+                "  AND p.page_id = d.page_id "
+                "WHERE d.tenant_id = %s AND p.tenant_id = %s "
+                "  AND (d.phase = 'manual_required' OR "
+                "       (d.phase = 'backup' "
+                "        AND d.backup_deadline <= clock_timestamp())) "
+                "  AND p.acked_at IS NULL "
+                "  AND NOT EXISTS (SELECT 1 FROM spine.page_manual_fallbacks f "
+                "    WHERE f.tenant_id = %s AND f.page_id = d.page_id) "
+                "ORDER BY COALESCE(d.manual_required_at, d.backup_deadline), "
+                "d.page_id",
+                (tenant_id, tenant_id, tenant_id))
+            rows = cur.fetchall()
+        counted_fallbacks = {
+            str(page_id): item_count
+            for page_id, kind, _esc, _man, _cas, item_count in rows
+            if kind == RECORD_KIND and item_count is not None
+        }
+        live_counts = (
+            live_counted_page_counts(
+                conn, tenant_id=tenant_id, page_fallbacks=counted_fallbacks)
+            if counted_fallbacks else {}
+        )
+        pages = []
+        for page_id, kind, escalated, manual, cascade, item_count in rows:
+            effective_count = live_counts.get(str(page_id), item_count)
+            if kind == RECORD_KIND and effective_count == 0:
+                continue
+            pages.append({
+                "page_id": page_id, "subject_kind": kind,
+                "escalated_at": escalated.isoformat(),
+                "manual_required_at": manual.isoformat(),
+                "cascade": cascade,
+                "item_count": effective_count,
+            })
     return {"pages": pages, "prompt": MANUAL_PATH_PROMPT}
 
 

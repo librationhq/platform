@@ -735,17 +735,45 @@ describe('issue 1522 — counted record-request pages render item_count', () => 
          .not.toContain('question')
      })
 
-  it('fails closed on invalid item_count values (0 or non-record-request page)',
+  it('renders live zero waiting count truthfully and fails closed on invalid item_count values',
      async () => {
+       const { container: zeroContainer, unmount: unmountZero } = await withDispatch(lane({
+         pages: [
+           page({
+             page_id: 'cccccccc-0000-4000-8000-000000000013',
+             subject_kind: 'record_request_unanswered',
+             card_id: null,
+             item_count: 0,
+           }),
+         ],
+         assignments: [],
+       }))
+       await waitFor(() =>
+         expect(zeroContainer.querySelectorAll('.esc')).toHaveLength(1))
+       expect(zeroContainer.querySelector('.escmeta')!.textContent)
+         .toContain('0 questions waiting')
+       unmountZero()
+
        for (const bad of [
          page({
-           page_id: 'cccccccc-0000-4000-8000-000000000013',
+           page_id: 'cccccccc-0000-4000-8000-000000000014',
            subject_kind: 'record_request_unanswered',
            card_id: null,
+           item_count: -1,
+         }),
+         page({
+           page_id: 'cccccccc-0000-4000-8000-000000000015',
+           subject_kind: 'record_request_unanswered',
+           card_id: null,
+           item_count: 1.5,
+         }),
+         page({
+           page_id: 'cccccccc-0000-4000-8000-000000000016',
+           subject_kind: 'escalation_task',
            item_count: 0,
          }),
          page({
-           page_id: 'cccccccc-0000-4000-8000-000000000014',
+           page_id: 'cccccccc-0000-4000-8000-000000000017',
            subject_kind: 'escalation_task',
            item_count: 2,
          }),

@@ -64,6 +64,10 @@ from pydantic import BaseModel, ConfigDict
 
 from packages.spine.notify.owed import SEAT_HOLDS
 from packages.spine.reasons import require_canonical_uuid
+from packages.spine.record_requests import (
+    UNANSWERED_KIND as RECORD_KIND,
+    live_counted_page_counts,
+)
 from packages.spine.tenancy import assert_session_tenant
 
 # THE OPEN PAGES, STALE FIRST. DRAFT fixed clock: a backup past its stored
@@ -335,6 +339,16 @@ def open_dispatch(conn, *, tenant_id: str) -> OpenDispatch:
         assignment_rows = cur.fetchall()
         cur.execute(_FOLLOW_UPS, {"t": tenant_id})
         follow_up_rows = cur.fetchall()
+    counted_fallbacks = {
+        str(row[0]): row[10]
+        for row in page_rows
+        if row[1] == RECORD_KIND and row[10] is not None
+    }
+    live_counts = (
+        live_counted_page_counts(
+            conn, tenant_id=tenant_id, page_fallbacks=counted_fallbacks)
+        if counted_fallbacks else {}
+    )
     return OpenDispatch(
         pages=[
             DispatchPage(
@@ -343,9 +357,13 @@ def open_dispatch(conn, *, tenant_id: str) -> OpenDispatch:
                 card_id=None if card_id is None else str(card_id),
                 contact_ref=contact_ref, channel=channel, sent_at=sent_at,
                 ack_deadline=ack_deadline, stale_sealed_at=stale_sealed_at,
-                manual_required_at=manual_required_at,
+                manual_required_at=(
+                    None
+                    if (subject_kind == RECORD_KIND
+                        and live_counts.get(str(page_id), item_count) == 0)
+                    else manual_required_at),
                 attempts=attempts[str(page_id)],
-                item_count=item_count)
+                item_count=live_counts.get(str(page_id), item_count))
             for (page_id, subject_kind, subject_id, card_id, contact_ref,
                  channel, sent_at, ack_deadline, stale_sealed_at,
                  manual_required_at, item_count)

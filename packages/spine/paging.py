@@ -117,7 +117,8 @@ def _tx_status_label(status: object) -> str:
 
 from packages.spine.escalation import APPEAL_KIND, appeal_unanswered_sql
 from packages.spine.record_requests import (
-    FLOOD_KIND, UNANSWERED_KIND as RECORD_KIND, anyone_can_read, page_subject)
+    FLOOD_KIND, UNANSWERED_KIND as RECORD_KIND, anyone_can_read,
+    live_counted_page_counts, page_subject)
 from packages.spine.reasons import (
     require_canonical_uuid,
     require_visible_single_line,
@@ -388,8 +389,27 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
                     "  AND ack_deadline < now()",
                     (tenant_id,))
                 overdue = cur.fetchall()
+            counted_stale = {
+                str(pid): 1
+                for pid, kind, _s, _c, _d in overdue
+                if kind == RECORD_KIND
+            }
+            live_stale = (
+                live_counted_page_counts(
+                    conn, tenant_id=tenant_id, page_fallbacks=counted_stale)
+                if counted_stale else {}
+            )
         for page_id, subject_kind, subject_id, card_id, deadline in overdue:
+            if (subject_kind == RECORD_KIND
+                    and live_stale.get(str(page_id), 1) == 0):
+                continue
             with conn.transaction():
+                if (subject_kind == RECORD_KIND
+                        and live_counted_page_counts(
+                            conn, tenant_id=tenant_id,
+                            page_fallbacks={str(page_id): 1},
+                        ).get(str(page_id), 1) == 0):
+                    continue
                 with conn.cursor() as cur:
                     cur.execute(
                         "UPDATE spine.pages SET stale_sealed_at = now() "

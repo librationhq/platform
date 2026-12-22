@@ -1291,8 +1291,8 @@ class Issue3471DeadConnAndJudgmentHardeningTest(unittest.TestCase):
                         return (TENANT_A,)
                     if sql in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
                         return ("read committed",)
-                    if "SELECT p.page_id FROM spine.pages p" in sql:
-                        return [(PAGE_ID,), (PAGE_ID_2,)]
+                    if "SELECT p.page_id, p.subject_kind, p.item_count FROM spine.pages p" in sql:
+                        return [(PAGE_ID, "escalation_task", None), (PAGE_ID_2, "escalation_task", None)]
                     if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
                         page_attempts[0] += 1
                         if f == "closed":
@@ -1315,8 +1315,8 @@ class Issue3471DeadConnAndJudgmentHardeningTest(unittest.TestCase):
                 def handler(sql, _p, f=flag, e=exc):
                     if sql == "SELECT spine.current_tenant()":
                         return (TENANT_A,)
-                    if "SELECT d.page_id FROM spine.page_deliveries d" in sql:
-                        return [(PAGE_ID,), (PAGE_ID_2,)]
+                    if "SELECT d.page_id, p.subject_kind, p.item_count FROM spine.page_deliveries d" in sql:
+                        return [(PAGE_ID, "escalation_task", None), (PAGE_ID_2, "escalation_task", None)]
                     if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
                         page_attempts[0] += 1
                         if f == "closed":
@@ -1337,8 +1337,8 @@ class Issue3471DeadConnAndJudgmentHardeningTest(unittest.TestCase):
                 return (TENANT_A,)
             if sql in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
                 return ("read committed",)
-            if "SELECT p.page_id FROM spine.pages p" in sql:
-                return [(PAGE_ID,), (PAGE_ID_2,)]
+            if "SELECT p.page_id, p.subject_kind, p.item_count FROM spine.pages p" in sql:
+                return [(PAGE_ID, "escalation_task", None), (PAGE_ID_2, "escalation_task", None)]
             if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
                 raise psycopg.errors.DeadlockDetected("row contention")
             raise AssertionError(f"Unexpected SQL: {sql}")

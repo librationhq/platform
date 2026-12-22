@@ -163,7 +163,9 @@ from packages.spine.reasons import (
     require_visible_single_line,
 )
 from packages.spine.record_requests import (
-    UNANSWERED_KIND as RECORD_KIND, anyone_can_read, page_subject)
+    UNANSWERED_KIND as RECORD_KIND,
+    live_counted_page_counts,
+)
 from packages.spine.tenancy import assert_session_tenant
 
 _TX_IDLE = _PgTransactionStatus.IDLE
@@ -1032,17 +1034,33 @@ def escalate_due(conn, *, tenant_id: str, out=None) -> dict:
                 cur, conn=conn, default_only=opened_rr, action="escalate_due"
             )
             cur.execute(
-                "SELECT p.page_id FROM spine.pages p "
+                "SELECT p.page_id, p.subject_kind, p.item_count "
+                "FROM spine.pages p "
                 "WHERE p.tenant_id = %s AND p.acked_at IS NULL "
                 "  AND p.stale_sealed_at IS NOT NULL "
                 "  AND NOT EXISTS (SELECT 1 FROM spine.page_deliveries d "
                 "    WHERE d.tenant_id = %s AND d.page_id = p.page_id) "
                 "ORDER BY p.stale_sealed_at, p.page_id", (tenant_id, tenant_id))
-            due = [r[0] for r in cur.fetchall()]
-    for page_id in due:
+            due = cur.fetchall()
+        counted_due = {
+            str(pid): ic
+            for pid, kind, ic in due
+            if kind == RECORD_KIND and ic is not None
+        }
+        live_due = (
+            live_counted_page_counts(
+                conn, tenant_id=tenant_id, page_fallbacks=counted_due)
+            if counted_due else {}
+        )
+    for page_id, subject_kind, item_count in due:
+        if (subject_kind == RECORD_KIND and item_count is not None
+                and live_due.get(str(page_id), item_count) == 0):
+            continue
         try:
             with conn.transaction(), conn.cursor() as cur:
-                moved = _escalate_one(cur, tenant_id, page_id, conn=conn)
+                moved = _escalate_one(
+                    cur, tenant_id, page_id, conn=conn,
+                    subject_kind=subject_kind, item_count=item_count)
         except psycopg.Error as exc:
             if _is_fatal_world_error(conn, exc):
                 raise
@@ -1055,7 +1073,8 @@ def escalate_due(conn, *, tenant_id: str, out=None) -> dict:
     return out
 
 
-def _escalate_one(cur, tenant_id, page_id, *, conn=None):
+def _escalate_one(cur, tenant_id, page_id, *, conn=None,
+                  subject_kind=None, item_count=None):
     assert_session_tenant(cur, tenant_id)
     _require_read_committed(
         cur, conn=conn, default_only=False, action="escalate_one"
@@ -1063,6 +1082,13 @@ def _escalate_one(cur, tenant_id, page_id, *, conn=None):
     page = _lock_page(cur, tenant_id, page_id)
     if page is None or page[0] is not None or page[1] is None:
         return None
+    if (subject_kind == RECORD_KIND and item_count is not None
+            and conn is not None):
+        if live_counted_page_counts(
+            conn, tenant_id=tenant_id,
+            page_fallbacks={str(page_id): item_count},
+        ).get(str(page_id), item_count) == 0:
+            return None
     cur.execute(
         "SELECT s.payload->>'cascade' FROM spine.event_staging s "
         "WHERE s.tenant_id = %s AND s.literal = 'page.stale_escalated' "
@@ -1183,7 +1209,8 @@ def expire_backups(conn, *, tenant_id: str, out=None) -> dict:
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             cur.execute(
-                "SELECT d.page_id FROM spine.page_deliveries d "
+                "SELECT d.page_id, p.subject_kind, p.item_count "
+                "FROM spine.page_deliveries d "
                 "JOIN spine.pages p ON p.tenant_id = d.tenant_id "
                 "  AND p.page_id = d.page_id "
                 "WHERE d.tenant_id = %s AND p.tenant_id = %s "
@@ -1191,13 +1218,32 @@ def expire_backups(conn, *, tenant_id: str, out=None) -> dict:
                 "  AND d.backup_deadline <= clock_timestamp() "
                 "  AND p.acked_at IS NULL "
                 "ORDER BY d.backup_deadline, d.page_id", (tenant_id, tenant_id))
-            due = [r[0] for r in cur.fetchall()]
-    for page_id in due:
+            due = cur.fetchall()
+        counted_due = {
+            str(pid): ic
+            for pid, kind, ic in due
+            if kind == RECORD_KIND and ic is not None
+        }
+        live_due = (
+            live_counted_page_counts(
+                conn, tenant_id=tenant_id, page_fallbacks=counted_due)
+            if counted_due else {}
+        )
+    for page_id, subject_kind, item_count in due:
+        if (subject_kind == RECORD_KIND and item_count is not None
+                and live_due.get(str(page_id), item_count) == 0):
+            continue
         try:
             with conn.transaction(), conn.cursor() as cur:
                 assert_session_tenant(cur, tenant_id)
                 if _lock_page(cur, tenant_id, page_id) is None:
                     continue
+                if subject_kind == RECORD_KIND and item_count is not None:
+                    if live_counted_page_counts(
+                        conn, tenant_id=tenant_id,
+                        page_fallbacks={str(page_id): item_count},
+                    ).get(str(page_id), item_count) == 0:
+                        continue
                 cur.execute(
                     "UPDATE spine.page_deliveries d "
                     "SET phase = 'manual_required', "
@@ -1426,11 +1472,23 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             {"t": tenant_id, "appeal_kind": APPEAL_KIND,
              "non_contested": _NON_CONTESTED_ACTS})
         resends = cur.fetchall()
+    resend_live = _live_record_request_counts(
+        conn, tenant_id=tenant_id,
+        page_fallbacks={
+            str(pid): ic
+            for pid, _s, _r, _fa, _ep, kind, ic in resends
+            if kind == RECORD_KIND and ic is not None
+        })
     for (page_id, slot, revision, first_attempt, endpoint,
          subject_kind, item_count) in resends:
         if page_id in touched:
             continue
         touched.add(page_id)
+        if subject_kind == RECORD_KIND and item_count is not None:
+            live_count = resend_live.get(str(page_id), item_count)
+            if live_count == 0:
+                continue
+            item_count = live_count
         _attempt(conn, out, tenant_id=tenant_id, wire=wire,
                  wire_name=wire_name, page_id=page_id, slot=slot,
                  try_no=TRIES, revision=revision, client_ref=first_attempt,
@@ -1466,10 +1524,22 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             {"t": tenant_id, "appeal_kind": APPEAL_KIND,
              "non_contested": _NON_CONTESTED_ACTS})
         backups = cur.fetchall()
+    backup_live = _live_record_request_counts(
+        conn, tenant_id=tenant_id,
+        page_fallbacks={
+            str(pid): ic
+            for pid, _r, _ep, kind, ic in backups
+            if kind == RECORD_KIND and ic is not None
+        })
     for page_id, revision, endpoint, subject_kind, item_count in backups:
         if page_id in touched:
             continue
         touched.add(page_id)
+        if subject_kind == RECORD_KIND and item_count is not None:
+            live_count = backup_live.get(str(page_id), item_count)
+            if live_count == 0:
+                continue
+            item_count = live_count
         if type(endpoint) is not str or not has_visible_character(endpoint):
             # #3468: never burn Backup Try 1 as permanent refused when the
             # bound backup row carries a blank/invisible endpoint; advance
@@ -1553,11 +1623,23 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
     backup_has_endpoint = (
         type(backup_endpoint) is str
         and has_visible_character(backup_endpoint))
+    due_live = _live_record_request_counts(
+        conn, tenant_id=tenant_id,
+        page_fallbacks={
+            str(pid): ic
+            for pid, kind, _cr, ic, _pe, _be in due
+            if kind == RECORD_KIND and ic is not None
+        })
     for (page_id, subject_kind, contact_ref, item_count, primary_eligible,
          backup_eligible) in due:
         if page_id in touched:
             continue
         touched.add(page_id)
+        if subject_kind == RECORD_KIND and item_count is not None:
+            live_count = due_live.get(str(page_id), item_count)
+            if live_count == 0:
+                continue
+            item_count = live_count
         if subject_kind == APPEAL_KIND:
             # Issue #730 & #3468: an unanswered-appeal page never texts a
             # contested, shield, inactive, or blank-endpoint roster seat.
@@ -1613,52 +1695,28 @@ class _Refused:
         pass
 
 
+def _live_record_request_counts(
+    conn, *, tenant_id: str, page_fallbacks: dict[str, int],
+) -> dict[str, int]:
+    """Batch-compute live unanswered counts for counted record-request pages
+    inside ONE `_read_snapshot` so live `IDLE` connections return cleanly to
+    `IDLE` before network I/O (`opened`) or per-page write transactions."""
+    if not page_fallbacks:
+        return {}
+    with _read_snapshot(conn, require_repeatable_intrans=False):
+        return live_counted_page_counts(
+            conn, tenant_id=tenant_id, page_fallbacks=page_fallbacks)
+
+
 def _live_record_request_count(
     conn, *, tenant_id: str, page_id, fallback_count: int,
 ) -> int:
-    """Compute how many record requests carried by a counted page are still
-    unanswered at send time (#1522, R12 A).
-
-    Reads the HMAC subject commitments carried in
-    `spine.record_request_page_items`, checks whether any active shield seat
-    exists (`record_requests.anyone_can_read`, matching `paging.py`), and
-    counts currently open unanswered unscrubbed requests whose commitment is
-    in that set inside ONE `_read_snapshot` so live `IDLE` connections return
-    cleanly to `IDLE` before network I/O (`opened`). Returns 0 when every
-    carried question has already been answered (suppressing a stale SMS
-    cleanly), or `fallback_count` only when no membership rows exist
-    (synthetic direct-insert fixture)."""
-    with _read_snapshot(conn, require_repeatable_intrans=False):
-        with conn.cursor() as cur:
-            cur.execute(
-                "SELECT subject_id::text FROM spine.record_request_page_items "
-                "WHERE tenant_id = %s AND page_id = %s",
-                (tenant_id, page_id))
-            carried_subjects = {s for (s,) in cur.fetchall()}
-        if not carried_subjects:
-            return fallback_count
-        has_shield_seat = anyone_can_read(conn, tenant_id)
-        with conn.cursor() as cur:
-            if has_shield_seat:
-                cur.execute(
-                    "SELECT r.request_id, r.seal_salt "
-                    "FROM spine.record_requests r "
-                    "WHERE r.tenant_id = %s AND r.final_class IS NULL "
-                    "  AND r.interim_class IS NULL "
-                    "  AND r.seal_salt IS NOT NULL",
-                    (tenant_id,))
-            else:
-                cur.execute(
-                    "SELECT r.request_id, r.seal_salt "
-                    "FROM spine.record_requests r "
-                    "WHERE r.tenant_id = %s AND r.final_class IS NULL "
-                    "  AND r.seal_salt IS NOT NULL",
-                    (tenant_id,))
-            rows = cur.fetchall()
-    return sum(
-        1 for rid, salt in rows
-        if page_subject(bytes(salt), tenant_id, RECORD_KIND, rid)
-        in carried_subjects)
+    """Compute how many record requests carried by one counted page are still
+    unanswered at send time (#1522, R12 A)."""
+    pid = str(page_id)
+    counts = _live_record_request_counts(
+        conn, tenant_id=tenant_id, page_fallbacks={pid: fallback_count})
+    return counts.get(pid, fallback_count)
 
 
 def _attempt(conn, out, *, tenant_id, wire, wire_name, page_id, slot,
