@@ -2614,21 +2614,36 @@ def _settle(conn, tenant_id, appeal_id, *, by: str | None = None):
 
 
 def _assert_card_fence_kept(cur) -> None:
-    """Verify migration 0169's three per-card fence triggers are present and
-    `ENABLE ALWAYS` (`tgenabled = 'A'`); fail closed (`record_unkept`, no
-    `Retry-After`) if any is missing, disabled, or replica-only."""
+    """Verify migration 0169's three per-card fence triggers are present,
+    `ENABLE ALWAYS` (`tgenabled = 'A'`), unconditioned (`tgqual IS NULL`),
+    non-INSTEAD OF (`(t.tgtype & 64) = 0`), bound to their own `spine` trigger
+    functions with intact advisory-fence and `clock_timestamp()` bodies, and
+    carrying exact BEFORE ROW INSERT / BEFORE ROW INSERT OR UPDATE bitmasks;
+    fail closed (`record_unkept`, no `Retry-After`) otherwise."""
     cur.execute(
         "SELECT count(*) FROM pg_trigger t "
         "JOIN pg_class c ON c.oid = t.tgrelid "
         "JOIN pg_namespace n ON n.oid = c.relnamespace "
-        "WHERE n.nspname = 'spine' AND NOT t.tgisinternal "
+        "JOIN pg_proc p ON p.oid = t.tgfoid "
+        "JOIN pg_namespace pn ON pn.oid = p.pronamespace "
+        "WHERE n.nspname = 'spine' AND pn.nspname = 'spine' "
+        "AND NOT t.tgisinternal "
         "AND t.tgenabled = 'A' "
+        "AND t.tgqual IS NULL "
+        "AND (t.tgtype & 64) = 0 "
+        "AND p.proname = t.tgname "
+        "AND p.prosrc LIKE '%pg_advisory_xact_lock_shared%' "
+        "AND p.prosrc LIKE '%appeal.card_fence:%' "
+        "AND p.prosrc LIKE '%clock_timestamp()%' "
         "AND ((c.relname = 'event_staging' "
-        "      AND t.tgname = 'appeal_card_act_fence') "
+        "      AND t.tgname = 'appeal_card_act_fence' "
+        "      AND (t.tgtype & 7) = 7) "
         "  OR (c.relname = 'escalation_tasks' "
-        "      AND t.tgname = 'appeal_card_escalation_fence') "
+        "      AND t.tgname = 'appeal_card_escalation_fence' "
+        "      AND (t.tgtype & 23) = 23) "
         "  OR (c.relname = 'assignment_states' "
-        "      AND t.tgname = 'appeal_card_assignment_fence'))"
+        "      AND t.tgname = 'appeal_card_assignment_fence' "
+        "      AND (t.tgtype & 23) = 23))"
     )
     row = cur.fetchone()
     if row is None or row[0] != 3:

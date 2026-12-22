@@ -12,15 +12,22 @@
 -- WHAT THIS ADDS (expand-only, three `ENABLE ALWAYS` row triggers):
 --   1. `spine.appeal_card_act_fence()` (`BEFORE INSERT` on `spine.event_staging`,
 --      alphabetically after 0143's `an_appeal_act_follows_its_appeal`):
---      When `NEW.card_id IS NOT NULL`, acquires the per-card shared advisory
+--      Gated strictly to contested-eligible acts matching
+--      `appeal._contested_sql` / `appeal._NON_CONTESTED_ACTS` (`NEW.card_id IS
+--      NOT NULL`, `NEW.literal NOT IN ('report.received', 'appeal.opened',
+--      'verification.negative', 'access.export_generated',
+--      'access.member_view')`, and `NEW.payload->'_actor'->>'type' = 'human' OR
+--      NEW.literal = 'assign.assigned'`). Acquires the per-card shared advisory
 --      lock `appeal.card_fence:<tenant_id>:<card_id>` and, after acquiring the
 --      lock, advances `NEW.created_at` from transaction-start `now()` to
---      `clock_timestamp()` for every literal outside `('appeal.opened',
---      'appeal.answered', 'appeal.routed')`. Preserves 0143's appeal-order
---      dating, preserves `appeal.opened` and system `appeal.routed` matching
---      `spine.appeals.created_at`, preserves explicit loader/COPY timestamps
---      (`NEW.created_at <> now()`), and fires `BEFORE INSERT` only (zero
---      interaction with 0131's `BEFORE UPDATE` fold guard).
+--      `clock_timestamp()` for every literal outside `('appeal.answered',
+--      'appeal.routed')`. System acts (such as `appeal.routed` by `system_job`,
+--      `report.stale_escalated`, `page.sent`, or pipeline seals), member acts,
+--      and read-only access seals never acquire the fence, preventing reverse
+--      `appeals -> advisory(card_fence)` lock cycles and false `card_busy`
+--      blocking while preserving 0143, `test_K7`, explicit loader/COPY
+--      timestamps (`NEW.created_at <> now()`), and 0131's `BEFORE UPDATE`
+--      fold guard.
 --   2. `spine.appeal_card_escalation_fence()` (`BEFORE INSERT OR UPDATE` on
 --      `spine.escalation_tasks`):
 --      When a card-scoped task records or changes `resolved_by` / `resolved_at`,
@@ -47,7 +54,16 @@ CREATE FUNCTION spine.appeal_card_act_fence()
 RETURNS trigger LANGUAGE plpgsql
 SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
-    IF NEW.card_id IS NOT NULL THEN
+    IF NEW.card_id IS NOT NULL
+       AND NEW.literal NOT IN (
+           'report.received',
+           'appeal.opened',
+           'verification.negative',
+           'access.export_generated',
+           'access.member_view'
+       )
+       AND (NEW.payload->'_actor'->>'type' = 'human'
+            OR NEW.literal = 'assign.assigned') THEN
         PERFORM pg_advisory_xact_lock_shared(
             hashtextextended(
                 'appeal.card_fence:' || NEW.tenant_id::text || ':' || NEW.card_id::text,
@@ -55,7 +71,7 @@ BEGIN
             )
         );
         IF NEW.created_at = now()
-           AND NEW.literal NOT IN ('appeal.opened', 'appeal.answered', 'appeal.routed') THEN
+           AND NEW.literal NOT IN ('appeal.answered', 'appeal.routed') THEN
             NEW.created_at := clock_timestamp();
         END IF;
     END IF;

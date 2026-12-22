@@ -36,34 +36,9 @@ from packages.spine.tests import test_appeal_holder_answers as base
 T1, SOLO = base.T1, base.SOLO
 OPS, DEAN, OKAFOR = base.OPS, base.DEAN, base.OKAFOR
 KEEPER = "an_appeal_act_follows_its_appeal"
-#: The walk's own copies of the refusals' words, never the product's
-#: constants: the new ones (#858) and the one they must not reuse.
-#: `activity_untracked` is shown in ONE state since #865's round three: the
-#: wait's own session (a new connection per request) does not track, so the
-#: setting is off for its login, its database, the server or its
-#: connection, and an operator's setting is the remedy. (Round two's
-#: ~~"The database is not tracking every session's activity, ... an
-#: operator must restore tracking for every session."~~ was also shown for
-#: another session's transaction, where no setting reaches it: round two's
-#: finding X1. Round one's words are true again of the one state left.)
-UNTRACKED = ("The database is not tracking its activity, so who may answer "
-             "this appeal cannot be read. Nothing was written; an operator "
-             "must turn tracking back on.")
-#: `start_unread`: another session of this database holds, across two of
-#: the wait's polls, a transaction that shows no start (begun untracked; or
-#: its start never recorded, though it tracks again; or a WAL sender's). It
-#: clears when that transaction ends, so it carries `Retry-After` as
-#: `record_unsettled` does.
-UNREAD = ("Who may answer this appeal cannot be read yet: an open database "
-          "transaction does not show when it began. Nothing was written; try "
-          "again in a moment, and if it persists, an operator must end that "
-          "transaction.")
-UNSETTLED = ("Who may answer this appeal cannot be read yet: a database "
-             "transaction that began before this appeal was opened has not "
-             "finished. Nothing was written; try again in a moment.")
-#: (round one: ~~"The record could not date this act in its appeal's order.
-#: Nothing was written."~~: it named no one to act, and a retry does not
-#: clear a missing keeper)
+#: The walk's own copy of the unkept-record refusal's words, never the
+#: product's constant: a retry does not clear a missing, disabled, replica-only,
+#: or emptied keeper trigger.
 UNKEPT = ("The record could not date this act in its appeal's order. Nothing "
           "was written; an operator must repair how the record dates acts.")
 
@@ -412,11 +387,11 @@ class BlindWait(_Keeper):
         self.assertTrue(after_both)
 
     def test_F0169_disabling_dropping_or_replica_only_any_0169_trigger_refuses_record_unkept(self):  # noqa: E501
-        """Disabling, dropping, or setting replica-only on ANY of migration
-        0169's three triggers refuses BOTH `answer` and `take-over` with
-        `503 record_unkept` and NO `Retry-After`, writing nothing."""
+        """Disabling, setting replica-only, dropping, or emptying in place ANY
+        of migration 0169's three triggers refuses BOTH `answer` and `take-over`
+        with `503 record_unkept` and NO `Retry-After`, writing nothing."""
         for table, tg in self.FENCE_TRIGGERS:
-            for mode in ("disable", "replica", "drop"):
+            for mode in ("disable", "replica", "drop", "empty"):
                 with self.subTest(table=table, trigger=tg, mode=mode):
                     mine, aid = self._held(f"f0169-{tg}-{mode}")
                     page, before = (self._her_page(mine["receipt"]),
@@ -425,21 +400,52 @@ class BlindWait(_Keeper):
                         "SELECT pg_get_triggerdef(oid) FROM pg_trigger "
                         "WHERE tgrelid = %s::regclass AND tgname = %s",
                         table, tg)
+                    [(fndef,)] = self._q(
+                        f"SELECT pg_get_functiondef('spine.{tg}()'::regprocedure)")
+                    restored = False
                     if mode == "disable":
                         self._q(f"ALTER TABLE {table} DISABLE TRIGGER {tg}")
-                        restore = lambda t=table, n=tg: self._q(
-                            f"ALTER TABLE {t} ENABLE ALWAYS TRIGGER {n}")
+
+                        def restore(t=table, n=tg):
+                            nonlocal restored
+                            if restored:
+                                return
+                            restored = True
+                            self._q(f"ALTER TABLE {t} ENABLE ALWAYS TRIGGER {n}")
                     elif mode == "replica":
                         self._q(
                             f"ALTER TABLE {table} ENABLE REPLICA TRIGGER {tg}")
-                        restore = lambda t=table, n=tg: self._q(
-                            f"ALTER TABLE {t} ENABLE ALWAYS TRIGGER {n}")
-                    else:
+
+                        def restore(t=table, n=tg):
+                            nonlocal restored
+                            if restored:
+                                return
+                            restored = True
+                            self._q(f"ALTER TABLE {t} ENABLE ALWAYS TRIGGER {n}")
+                    elif mode == "drop":
                         self._q(f"DROP TRIGGER {tg} ON {table}")
 
                         def restore(d=tgdef, t=table, n=tg):
+                            nonlocal restored
+                            if restored:
+                                return
+                            restored = True
                             self._q(d)
                             self._q(f"ALTER TABLE {t} ENABLE ALWAYS TRIGGER {n}")
+                    else:
+                        self._q(
+                            f"CREATE OR REPLACE FUNCTION spine.{tg}() RETURNS "
+                            "trigger LANGUAGE plpgsql SET search_path = "
+                            "pg_catalog, pg_temp AS $$ BEGIN RETURN NEW; END $$")
+
+                        def restore(d=fndef, n=tg):
+                            nonlocal restored
+                            if restored:
+                                return
+                            restored = True
+                            self._q(d)
+                            self._q(
+                                f"REVOKE ALL ON FUNCTION spine.{n}() FROM PUBLIC")
                     self.addCleanup(restore)
                     self._refused_unkept(self._answer(OPS, aid))
                     self._refused_unkept(self._take(OKAFOR, aid))

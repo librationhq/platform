@@ -35,7 +35,7 @@ from packages.spine.tests import test_appeal_act_keeper as keeper
 
 T1 = keeper.T1
 OPS, OKAFOR = keeper.OPS, keeper.OKAFOR
-KEEPER, UNTRACKED, UNKEPT = keeper.KEEPER, keeper.UNTRACKED, keeper.UNKEPT
+KEEPER, UNKEPT = keeper.KEEPER, keeper.UNKEPT
 
 
 class TheWaitReadsOnlyItsOwnSession(keeper._Keeper):
@@ -147,9 +147,9 @@ class WhatTheChangeLeftUnpinned(keeper._Keeper):
                          "the refusal sends the seat to a retry")
 
     def test_P1_an_unkept_act_is_refused_without_a_retry(self):
-        """The change: `Retry-After` only for `record_unsettled` and
-        `card_busy`. Catches `record_unkept` added to `RETRY_CLEARS`, which
-        `test_appeal_act_keeper` leaves green (measured)."""
+        """`Retry-After` is sent only for `card_busy`. Catches `record_unkept`
+        added to `RETRY_CLEARS`, which `test_appeal_act_keeper` leaves green
+        (measured)."""
         mine, aid = self._held("p1-unkept-no-retry")
         self._q(f"ALTER TABLE spine.event_staging DISABLE TRIGGER {KEEPER}")
         self.addCleanup(self._q, "ALTER TABLE spine.event_staging ENABLE "
