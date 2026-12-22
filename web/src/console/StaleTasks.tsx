@@ -117,9 +117,12 @@ const WEIGHT_RESOLVE = 'Closes this open stale clock and seals your reason under
 const by = (seat: Seat) => seat.display_name || seat.handle
 
 function safeId(v: unknown): v is string {
-  if (typeof v !== 'string') return false
-  const trimmed = v.trim()
-  return trimmed.length > 0 && trimmed !== '.' && trimmed !== '..'
+  return typeof v === 'string'
+    && v.length > 0
+    && !/\s/.test(v)
+    && v !== '.'
+    && v !== '..'
+    && hasGenuinelyVisibleGlyph(v)
 }
 
 function isStaleTaskRow(v: unknown): v is StaleTaskRow {
@@ -136,7 +139,7 @@ function isStaleTaskRow(v: unknown): v is StaleTaskRow {
   }
   if (o.task_id !== null && !safeId(o.task_id)) return false
   if (o.card_id !== null && !safeId(o.card_id)) return false
-  if (typeof o.kind !== 'string' || o.kind.trim().length === 0) return false
+  if (typeof o.kind !== 'string' || !hasGenuinelyVisibleGlyph(o.kind)) return false
   if (
     o.opened_at !== null
     && (typeof o.opened_at !== 'string' || o.opened_at.trim().length === 0 || Number.isNaN(Date.parse(o.opened_at)))
@@ -150,7 +153,11 @@ function isStaleTaskRow(v: unknown): v is StaleTaskRow {
     return false
   }
   if (o.appeal_id !== undefined && o.appeal_id !== null && !safeId(o.appeal_id)) return false
-  if (o.held_by !== undefined && o.held_by !== null && (typeof o.held_by !== 'string' || o.held_by.trim().length === 0)) {
+  if (
+    o.held_by !== undefined
+    && o.held_by !== null
+    && (typeof o.held_by !== 'string' || !hasGenuinelyVisibleGlyph(o.held_by))
+  ) {
     return false
   }
   return true
@@ -161,10 +168,14 @@ function isStaleListing(v: unknown): v is StaleListing {
   const o = v as Record<string, unknown>
   if (!Array.isArray(o.tasks) || !o.tasks.every(isStaleTaskRow)) return false
   const seen = new Set<string>()
+  const seenAppeals = new Set<string>()
   for (const row of o.tasks) {
     if (row.task_id !== null) {
       if (seen.has(row.task_id)) return false
       seen.add(row.task_id)
+    } else if (row.appeal_id) {
+      if (seenAppeals.has(row.appeal_id)) return false
+      seenAppeals.add(row.appeal_id)
     }
   }
   return true
@@ -178,13 +189,26 @@ function formatAgeMinutes(minutes: number): string {
   return `${Math.floor(hours / 24)}d`
 }
 
-const staleRowIds = (taskId: string) => ({
-  who: `stale-task-who-${taskId}`,
-  id: `stale-task-id-${taskId}`,
-  meta: `stale-task-meta-${taskId}`,
-  input: `stale-task-reason-${taskId}`,
-  label: `stale-task-reason-label-${taskId}`,
-  act: `stale-task-act-${taskId}`,
+type StaleRowIds = {
+  who: string
+  id: string
+  meta: string
+  input: string
+  label: string
+  act: string
+  confirm: string
+  cancel: string
+}
+
+const staleRowIds = (rowUid: string, taskId: string): StaleRowIds => ({
+  who: `stale-task-who-${rowUid}-${taskId}`,
+  id: `stale-task-id-${rowUid}-${taskId}`,
+  meta: `stale-task-meta-${rowUid}-${taskId}`,
+  input: `stale-task-reason-${rowUid}-${taskId}`,
+  label: `stale-task-reason-label-${rowUid}-${taskId}`,
+  act: `stale-task-act-${rowUid}-${taskId}`,
+  confirm: `stale-task-act-${rowUid}-${taskId}-confirm`,
+  cancel: `stale-task-act-${rowUid}-${taskId}-cancel`,
 })
 
 async function throwRefusal(r: Response, fallback: string): Promise<never> {
@@ -223,6 +247,7 @@ function ResolveStaleAct({
   seat,
   seatEpoch,
   holdStore,
+  ids,
   nameIds,
   metaId,
   fallbackRefusal,
@@ -237,6 +262,7 @@ function ResolveStaleAct({
   seat: Seat
   seatEpoch: number
   holdStore: HoldToSignStore
+  ids: StaleRowIds
   nameIds: string
   metaId: string
   fallbackRefusal: string | null
@@ -253,7 +279,6 @@ function ResolveStaleAct({
   const [sending, once] = useInFlight(route)
   const [refused, setRefused] = useRefusal(route)
   const ready = hasVisibleCharacter(reason)
-  const ids = staleRowIds(taskId)
   const weightId = useId()
   const shownRefusal = refused || fallbackRefusal
 
@@ -315,8 +340,6 @@ function ResolveStaleAct({
   })
 
   const small = `answered by ${by(seat)} · reason required · sealed`
-  const confirmId = `${ids.act}-confirm`
-  const cancelId = `${ids.act}-cancel`
 
   return (
     <div className="escact">
@@ -349,7 +372,7 @@ function ResolveStaleAct({
         {ceremony.confirming && (
           <div
             role="group"
-            aria-labelledby={`${nameIds} ${confirmId}`}
+            aria-labelledby={`${nameIds} ${ids.confirm}`}
             aria-describedby={`${metaId} ${weightId}`}
             className="confirmstep"
             {...ceremony.confirmStepProps}
@@ -358,8 +381,8 @@ function ResolveStaleAct({
             <button
               type="button"
               className="fill"
-              id={confirmId}
-              aria-labelledby={`${nameIds} ${confirmId}`}
+              id={ids.confirm}
+              aria-labelledby={`${nameIds} ${ids.confirm}`}
               aria-describedby={`${metaId} ${weightId}`}
               {...ceremony.confirmButtonProps}
             >
@@ -368,8 +391,8 @@ function ResolveStaleAct({
             <button
               type="button"
               className="quiet"
-              id={cancelId}
-              aria-labelledby={`${nameIds} ${cancelId}`}
+              id={ids.cancel}
+              aria-labelledby={`${nameIds} ${ids.cancel}`}
               {...ceremony.cancelButtonProps}
             >
               {CANCEL}
@@ -451,7 +474,8 @@ function ResolvableStaleRow({
   onForbidden: (token: MutationToken, taskId: string, message: string, epoch?: number) => void
   onStaleConflict: (token: MutationToken, taskId: string, message: string, epoch?: number) => void
 }) {
-  const ids = staleRowIds(taskId)
+  const rowUid = useId()
+  const ids = staleRowIds(rowUid, taskId)
   const nameIds = `${ids.who} ${ids.id}`
 
   return (
@@ -479,6 +503,7 @@ function ResolvableStaleRow({
           seat={seat}
           seatEpoch={seatEpoch}
           holdStore={holdStore}
+          ids={ids}
           nameIds={nameIds}
           metaId={ids.meta}
           fallbackRefusal={fallbackRefusal}
@@ -712,7 +737,7 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
 
   useEffect(() => {
     const target = focusTargetRef.current
-    if (target === 'none' || loading) return
+    if (target === 'none' || loading || reReadPending) return
     if (!isSettledForActed && !isFailedForOpen) return
     focusTargetRef.current = 'none'
     const at = document.activeElement
@@ -730,7 +755,7 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
     } else {
       refreshBtnRef.current?.focus()
     }
-  }, [isSettledForActed, isFailedForOpen, loading])
+  }, [matchedState, isSettledForActed, isFailedForOpen, loading, reReadPending])
 
   const handleMutationStart = useCallback((): MutationToken => {
     const token: MutationToken = { seat: activeSeatRef.current, gen: sessionGenRef.current }
@@ -839,6 +864,8 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
       return
     }
     setRefreshNotice(null)
+    setReReadPending(true)
+    focusTargetRef.current = 'refusal'
     pendingConflictRefreshRef.current = true
   }, [markActed])
 
@@ -911,7 +938,7 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
                 type="button"
                 className="quiet"
                 ref={refreshBtnRef}
-                disabled={loading || activeMutations > 0}
+                disabled={loading || activeMutations > 0 || reReadPending}
                 onClick={handleRefresh}
               >
                 Refresh

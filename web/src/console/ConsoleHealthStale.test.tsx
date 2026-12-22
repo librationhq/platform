@@ -2347,3 +2347,174 @@ describe('StaleTasks — proactive F1–F4 hardening (settled-read gating, faile
   })
 })
 
+describe('Local Brutal Pre-Attack cures (P1-1..P1-4 & P2-5..P2-7)', () => {
+  it('[P1-1] dual StaleTasks mounts emit strictly unique DOM IDs and wired aria/htmlFor refs including confirm/cancel controls', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      if (String(input) === '/api/console/stale') return Promise.resolve(json({ tasks: [MIXED_TASKS[0]] }))
+      throw new Error(`unexpected ${String(input)}`)
+    })
+
+    const { container } = render(
+      <MemoryHost>
+        <main className="console">
+          <div data-testid="stale-mount-a">
+            <StaleTasks seat={SEAT} />
+          </div>
+          <div data-testid="stale-mount-b">
+            <StaleTasks seat={SEAT} />
+          </div>
+        </main>
+      </MemoryHost>,
+    )
+
+    const mountA = screen.getByTestId('stale-mount-a')
+    const mountB = screen.getByTestId('stale-mount-b')
+    expandDetails(mountA)
+    expandDetails(mountB)
+
+    const inputA = await within(mountA).findByRole('textbox', { name: new RegExp(TASK_1) })
+    const inputB = await within(mountB).findByRole('textbox', { name: new RegExp(TASK_1) })
+    fireEvent.change(inputA, { target: { value: 'Checking unique IDs in mount A.' } })
+    fireEvent.change(inputB, { target: { value: 'Checking unique IDs in mount B.' } })
+
+    fireEvent.keyDown(within(mountA).getByRole('button', { name: new RegExp(TASK_1) }), { key: 'Enter' })
+    fireEvent.keyDown(within(mountB).getByRole('button', { name: new RegExp(TASK_1) }), { key: 'Enter' })
+
+    const allIds = Array.from(container.querySelectorAll('[id]')).map((el) => el.id)
+    expect(allIds.length).toBeGreaterThanOrEqual(16)
+    expect(new Set(allIds).size).toBe(allIds.length)
+
+    // Labels and ARIA refs in each mount must resolve strictly within that mount
+    expect(inputA.id).not.toBe(inputB.id)
+    const labelA = mountA.querySelector(`label[for="${CSS.escape(inputA.id)}"]`)
+    const labelB = mountB.querySelector(`label[for="${CSS.escape(inputB.id)}"]`)
+    expect(labelA).toBeTruthy()
+    expect(labelB).toBeTruthy()
+  })
+
+  it.each([
+    ['task_id containing whitespace ("task 1")', { ...MIXED_TASKS[0], task_id: 'task 1' }],
+    ['task_id containing only invisible ZWSP', { ...MIXED_TASKS[0], task_id: '\u200b' }],
+    ['card_id containing whitespace', { ...MIXED_TASKS[0], card_id: 'card 1' }],
+    ['appeal_id containing only invisible ZWSP', { ...MIXED_TASKS[1], appeal_id: '\u200b' }],
+    ['kind containing only invisible ZWSP', { ...MIXED_TASKS[0], kind: '\u200b' }],
+    ['held_by containing only invisible ZWSP', { ...MIXED_TASKS[1], held_by: '\u200b' }],
+  ])('[P1-2] rejects malformed StaleTaskRow payload: %s', async (_label, badRow) => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(json({ tasks: [badRow] }))
+
+    const { container } = render(
+      <MemoryHost>
+        <main className="console">
+          <StaleTasks seat={SEAT} />
+        </main>
+      </MemoryHost>,
+    )
+    expandDetails(container)
+
+    const refused = await waitFor(() => {
+      const el = container.querySelector('p.escrefused[role="status"]')
+      expect(el).toBeTruthy()
+      return el as HTMLElement
+    })
+    expect(refused.textContent).toContain('incomplete')
+    expect(screen.queryByRole('article')).toBeNull()
+  })
+
+  it('[P1-3] ConsoleHealth keyboard-focused Refresh -> error hands focus to .escrefused', async () => {
+    let calls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => {
+      calls += 1
+      if (calls === 1) return Promise.resolve(json(HEALTH_OK))
+      return Promise.resolve(json({ detail: 'health backend refused' }, 500))
+    })
+
+    const { container } = render(
+      <main className="console">
+        <ConsoleHealth seat={SEAT} />
+      </main>,
+    )
+    expandDetails(container)
+    await screen.findByText('reachable')
+
+    const refreshBtn = screen.getByRole('button', { name: 'Refresh' })
+    refreshBtn.focus()
+    expect(document.activeElement).toBe(refreshBtn)
+    fireEvent.click(refreshBtn)
+
+    const refused = await waitFor(() => {
+      const el = container.querySelector('p.escrefused[role="status"]')
+      expect(el).toBeTruthy()
+      return el as HTMLElement
+    })
+    expect(refused.textContent).toContain('health backend refused')
+    await waitFor(() => expect(document.activeElement).toBe(refused))
+  })
+
+  it('[P1-4] StaleTasks 409/404 conflict refresh that unmounts the stale row moves focus to panel refusal banner instead of document.body', async () => {
+    let gets = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      if (init?.method === 'POST') {
+        return Promise.resolve(json({ detail: 'clock already resolved elsewhere' }, 409))
+      }
+      if (String(input) === '/api/console/stale') {
+        gets += 1
+        return Promise.resolve(json({ tasks: gets === 1 ? [MIXED_TASKS[0]] : [] }))
+      }
+      throw new Error(`unexpected ${String(input)}`)
+    })
+
+    const { container } = render(
+      <MemoryHost>
+        <main className="console">
+          <StaleTasks seat={SEAT} />
+        </main>
+      </MemoryHost>,
+    )
+    expandDetails(container)
+
+    const input = await screen.findByRole('textbox', { name: new RegExp(TASK_1) })
+    const holdBtn = screen.getByRole('button', { name: new RegExp(TASK_1) })
+    fireEvent.change(input, { target: { value: 'Attempting resolve on already-closed clock.' } })
+    fireEvent.keyDown(holdBtn, { key: 'Enter' })
+    const confirmBtn = within(screen.getByRole('group', { name: /Confirm:/i })).getByRole('button', { name: /Confirm:/i })
+    confirmBtn.focus()
+    fireEvent.click(confirmBtn)
+
+    await waitFor(() => expect(gets).toBe(2))
+    await waitFor(() => expect(screen.queryByRole('article')).toBeNull())
+    const panelRefusal = container.querySelector('p.escrefused[role="status"][tabindex="-1"]') as HTMLElement
+    expect(panelRefusal).toBeTruthy()
+    expect(panelRefusal.textContent).toContain('clock already resolved elsewhere')
+    await waitFor(() => expect(document.activeElement).toBe(panelRefusal))
+  })
+
+  it('[P2-6] rejects duplicate appeal_id on task_id === null rows as incomplete payload', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      json({
+        tasks: [
+          { ...MIXED_TASKS[1], appeal_id: APPEAL_1 },
+          { ...MIXED_TASKS[1], appeal_id: APPEAL_1, age_minutes: 90 },
+        ],
+      }),
+    )
+
+    const { container } = render(
+      <MemoryHost>
+        <main className="console">
+          <StaleTasks seat={SEAT} />
+        </main>
+      </MemoryHost>,
+    )
+    expandDetails(container)
+
+    const refused = await waitFor(() => {
+      const el = container.querySelector('p.escrefused[role="status"]')
+      expect(el).toBeTruthy()
+      return el as HTMLElement
+    })
+    expect(refused.textContent).toContain('incomplete')
+    expect(screen.queryByRole('article')).toBeNull()
+  })
+})
+
+

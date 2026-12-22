@@ -213,7 +213,7 @@ export function ConsoleHealth({ seat = null }: { seat?: Seat | null } = {}) {
     if (matchedState.kind !== 'ready' && matchedState.kind !== 'failed') return
     refreshedByUser.current = false
     const at = document.activeElement
-    if (at && at !== document.body) return
+    if (at && at !== document.body && at !== refreshBtnRef.current) return
     if (matchedState.kind === 'failed') {
       if (failedRef.current) failedRef.current.focus()
       else refreshBtnRef.current?.focus()
@@ -257,7 +257,7 @@ export function ConsoleHealth({ seat = null }: { seat?: Seat | null } = {}) {
           refreshedByUser.current = false
           setStatusNotice(null)
           setState({ kind: 'idle', seat: seatKey })
-          setLoading(false)
+          setLoading(nextOpen)
           if (nextOpen) {
             setOpenEpoch((n) => n + 1)
           }
