@@ -35,7 +35,8 @@ const DRAFT_MARK = 'DRAFT, not locked'
 type BoxRect = { left: number; top: number; right: number; bottom: number; width: number; height: number }
 type PointerEventLike = {
   type?: string; pointerId?: number; button?: number; isPrimary?: boolean; isTrusted?: boolean
-  pointerType?: string; target?: EventTarget | null; nativeEvent?: { isTrusted?: boolean }
+  pointerType?: string; clientX?: number; clientY?: number
+  target?: EventTarget | null; nativeEvent?: { isTrusted?: boolean }
 }
 type ModifierEventLike = { ctrlKey: boolean; altKey: boolean; metaKey: boolean; shiftKey: boolean }
 export type Seat = { handle: string; display_name?: string }
@@ -103,6 +104,19 @@ function rectShifted(a: BoxRect | null, b: BoxRect | null): boolean {
 
 const isPointInsideRect = (rect: BoxRect | null, x: number, y: number, pad = 0): boolean =>
   !rect || (x >= rect.left - pad && x <= rect.right + pad && y >= rect.top - pad && y <= rect.bottom + pad)
+
+function isPointerOnControl(btn: HTMLButtonElement | null, ev: PointerEventLike | undefined): boolean {
+  if (!btn || !ev || !(ev.target instanceof Node)) return false
+  if (btn.contains(ev.target)) return true
+  if (!btn.disabled || !ev.target.contains(btn)) return false
+  const rect = readBoxRect(btn)
+  return (
+    rect !== null && rect.width > 0 && rect.height > 0
+    && typeof ev.clientX === 'number' && typeof ev.clientY === 'number'
+    && Number.isFinite(ev.clientX) && Number.isFinite(ev.clientY)
+    && isPointInsideRect(rect, ev.clientX, ev.clientY, TOUCH_DRAG_FUZZ_PX)
+  )
+}
 
 const refusalBannerStore = (store: DraftStore): CardBannerStore => ({
   get: (key) => store.refusal(key) || '',
@@ -245,8 +259,7 @@ function HoldToSign({
       if (isForeignPointer(committedPointerId.current, ev)) return
     }
     clearPostCommitPointer()
-    const btn = control.current
-    if (!ev || ev.type === 'pointercancel' || !btn || !(ev.target instanceof Node && btn.contains(ev.target))) {
+    if (!ev || ev.type === 'pointercancel' || !isPointerOnControl(control.current, ev)) {
       suppressClickUntil.current = 0
       return
     }
@@ -340,14 +353,13 @@ function HoldToSign({
       abortHold(true)
     } else {
       stop()
-      if (!inFlight.current && !sendingRef.current) clearClickSuppression()
+      if (!inFlight.current) clearClickSuppression()
     }
-    if (!inFlight.current && !sendingRef.current) {
-      clearStepInteracting()
-      confirmingRef.current = false
-      setConfirming(false)
+    if (!inFlight.current) {
+      if (confirmingRef.current) close(false)
+      else clearStepInteracting()
     }
-  }, [abortHold, stop, clearClickSuppression, clearStepInteracting])
+  }, [abortHold, stop, clearClickSuppression, close, clearStepInteracting])
 
   const checkPointerDrag = useCallback((ev: PointerEventLike & { clientX: number; clientY: number }) => {
     if (timer.current === null || holdSource.current !== 'pointer') return
@@ -402,11 +414,11 @@ function HoldToSign({
     }
     const onPopState = () => {
       abortHold(true)
-      if (confirmingRef.current && !inFlight.current && !sendingRef.current) close(false)
+      if (confirmingRef.current && !inFlight.current) close(false)
     }
     const onHide = () => {
       stop(); clearClickSuppression()
-      if (confirmingRef.current && !inFlight.current && !sendingRef.current) close(false)
+      if (confirmingRef.current && !inFlight.current) close(false)
     }
     const onVisibility = () => { if (isDocumentHidden()) onHide() }
     let ro: ResizeObserver | null = null
@@ -470,12 +482,12 @@ function HoldToSign({
   useEffect(() => {
     if (!confirming) return
     const dismissOnLeave = () => {
-      if (confirmingRef.current && !inFlight.current && !sendingRef.current) close(false)
+      if (confirmingRef.current && !inFlight.current) close(false)
     }
     const onVisibility = () => { if (isDocumentHidden()) dismissOnLeave() }
     const onOutsidePointerDown = (ev: PointerEvent) => {
       if (isSecondaryPointer(ev) || (typeof ev.button === 'number' && ev.button > 0)) return
-      if (!confirmingRef.current || inFlight.current || sendingRef.current) return
+      if (!confirmingRef.current || inFlight.current) return
       if (ev.target instanceof Node && stepRef.current && !stepRef.current.contains(ev.target)) close(false)
     }
     const onStepPointerEnd = (ev: PointerEvent) => {
@@ -486,27 +498,27 @@ function HoldToSign({
       stepActivePointerIdRef.current = null
       if (ev.type === 'pointercancel') {
         clearStepInteracting()
-        if (confirmingRef.current && !inFlight.current && !sendingRef.current) close(false)
+        if (confirmingRef.current && !inFlight.current) close(false)
         return
       }
       const inside = stepRef.current !== null && ev.target instanceof Node && stepRef.current.contains(ev.target)
       if (!inside) {
         clearStepInteracting()
-        if (confirmingRef.current && !inFlight.current && !sendingRef.current) close(false)
+        if (confirmingRef.current && !inFlight.current) close(false)
         return
       }
       markStepInteracting()
     }
     const onConfirmCancel = () => {
       clearStepInteracting()
-      if (confirmingRef.current && !inFlight.current && !sendingRef.current) close(false)
+      if (confirmingRef.current && !inFlight.current) close(false)
     }
     const onOutsideFocusIn = (ev: FocusEvent) => {
-      if (!confirmingRef.current || inFlight.current || sendingRef.current) return
+      if (!confirmingRef.current || inFlight.current) return
       if (ev.target instanceof Node && stepRef.current && !stepRef.current.contains(ev.target)) close(false)
     }
     const onWindowKeyDown = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape' && confirmingRef.current && !inFlight.current && !sendingRef.current) {
+      if (ev.key === 'Escape' && confirmingRef.current && !inFlight.current) {
         ev.preventDefault(); close(true)
       }
     }
@@ -538,6 +550,9 @@ function HoldToSign({
 
   useEffect(() => { if (!ready) disarmOnInvalidation() }, [ready, disarmOnInvalidation])
   useEffect(() => { if (busy) stop() }, [busy, stop])
+  useLayoutEffect(() => {
+    if (sending && confirmingRef.current && !inFlight.current) close(false)
+  }, [sending, close])
   useLayoutEffect(() => {
     if (lastDraft.current !== draftKey) {
       lastDraft.current = draftKey
@@ -766,19 +781,19 @@ function HoldToSign({
           onKeyDown={(ev) => {
             if (ev.key === 'Escape') {
               ev.preventDefault()
-              if (!inFlight.current && !sendingRef.current) close(true)
+              if (!inFlight.current) close(true)
             }
           }}
           onBlur={(ev) => {
             const next = ev.relatedTarget as Node | null
             if (!next) {
-              if (inFlight.current || sendingRef.current || stepInteracting.current || stepPointerActiveRef.current) {
+              if (inFlight.current || stepInteracting.current || stepPointerActiveRef.current) {
                 return
               }
               close(false)
               return
             }
-            if (!stepRef.current?.contains(next) && !inFlight.current && !sendingRef.current) {
+            if (!stepRef.current?.contains(next) && !inFlight.current) {
               close(false)
             }
           }}
@@ -815,7 +830,7 @@ function HoldToSign({
             disabled={busy}
             onClick={() => {
               clearStepInteracting()
-              if (!inFlight.current && !sendingRef.current) close(true)
+              if (!inFlight.current) close(true)
             }}
           >
             Cancel
@@ -1074,6 +1089,32 @@ function CardNoticeActionsInner({ cardId, seat = null, collapsed = false }: Card
     storageKey: string; seqs: Map<string, number>; unmountedRefusals: Map<string, PresentedUnmountedRefusal>
   }>({ storageKey: cardBannersStorageKey(cardId), seqs: new Map(), unmountedRefusals: new Map() })
 
+  const prevReadActedRef = useRef({ store, cardId, seatHandle, acted, caseRoomActed, holdsActed })
+
+  const dismissPresentedBanners = useCallback(() => {
+    const storageKey = cardBannersStorageKey(cardId)
+    const presented = presentedSeqsRef.current
+    presentedSeqsRef.current = { storageKey, seqs: new Map(), unmountedRefusals: new Map() }
+    if (presented.storageKey !== storageKey || presented.seqs.size === 0) return
+    if (store) {
+      const bannerStore = refusalBannerStore(store)
+      for (const entry of readCardBanners(bannerStore, cardId)) {
+        if (presented.seqs.get(entry.key) === entry.seq) {
+          dismissCardBanner(bannerStore, cardId, entry.key)
+          const presentedRefusal = presented.unmountedRefusals.get(entry.key)
+          if (presentedRefusal && presentedRefusal.seq === entry.seq) {
+            clearPresentedRefusal(store, presentedRefusal)
+          }
+        }
+      }
+    } else if (!unmounted.current) {
+      setBannerState((prev) => ({
+        ...prev,
+        entries: prev.entries.filter((entry) => presented.seqs.get(entry.key) !== entry.seq),
+      }))
+    }
+  }, [store, cardId])
+
   useEffect(() => {
     unmounted.current = false
     return () => { unmounted.current = true; reqSeq.current += 1 }
@@ -1098,25 +1139,21 @@ function CardNoticeActionsInner({ cardId, seat = null, collapsed = false }: Card
     const unsub = store.subscribe(follow)
     return () => {
       unsub()
-      const presented = presentedSeqsRef.current
-      presentedSeqsRef.current = { storageKey: '', seqs: new Map(), unmountedRefusals: new Map() }
-      if (presented.storageKey !== storageKey || presented.seqs.size === 0) return
-      for (const entry of readCardBanners(bannerStore, cardId)) {
-        if (presented.seqs.get(entry.key) === entry.seq) {
-          dismissCardBanner(bannerStore, cardId, entry.key)
-          const presentedRefusal = presented.unmountedRefusals.get(entry.key)
-          if (presentedRefusal && presentedRefusal.seq === entry.seq) {
-            clearPresentedRefusal(store, presentedRefusal)
-          }
-        }
-      }
+      dismissPresentedBanners()
     }
-  }, [store, cardId, seatHandle])
+  }, [store, cardId, seatHandle, dismissPresentedBanners])
 
   useEffect(() => { setSnapshot(null) }, [cardId, seatHandle])
 
   useEffect(() => {
+    const prev = prevReadActedRef.current
+    const sameScope = prev.store === store && prev.cardId === cardId && prev.seatHandle === seatHandle
+    const actedChanged = sameScope && (
+      prev.acted !== acted || prev.caseRoomActed !== caseRoomActed || prev.holdsActed !== holdsActed
+    )
+    prevReadActedRef.current = { store, cardId, seatHandle, acted, caseRoomActed, holdsActed }
     if (!open || !seatHandle) return
+    if (actedChanged) dismissPresentedBanners()
     const seq = ++reqSeq.current
     const url = `/api/console/cards/${encodeURIComponent(cardId)}/notices`
     void (async (): Promise<ReadOutcome<CardNotice[]>> => {
@@ -1140,7 +1177,7 @@ function CardNoticeActionsInner({ cardId, seat = null, collapsed = false }: Card
       setSnapshot({ cardId, seatHandle, openEpoch, acted, caseRoomActed, holdsActed, notices })
     })
     return () => { if (reqSeq.current === seq) reqSeq.current += 1 }
-  }, [open, openEpoch, cardId, seatHandle, acted, caseRoomActed, holdsActed, read])
+  }, [open, openEpoch, store, cardId, seatHandle, acted, caseRoomActed, holdsActed, read, dismissPresentedBanners])
 
   const handleDismissBanner = useCallback((
     act: CardNoticeActKind,
@@ -1342,6 +1379,7 @@ function CardNoticeActionsInner({ cardId, seat = null, collapsed = false }: Card
           const nextOpen = ev.currentTarget.open
           if (nextOpen === openRef.current) return
           openRef.current = nextOpen
+          if (!nextOpen) dismissPresentedBanners()
           setSnapshot(null)
           setOpen(nextOpen)
           if (nextOpen) setOpenEpoch((n) => n + 1)
