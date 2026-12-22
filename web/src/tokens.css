@@ -132,6 +132,17 @@ button {
 .dim { color: var(--lb-text-dim); font-size: 0.9rem; }
 
 /* Member intake only: the root strip and locked console keep their layout. */
+.intake-orientation {
+  background: var(--lb-surface);
+  border: 1px solid var(--lb-hair);
+  border-radius: var(--lb-radius);
+  padding: 0.9rem 1rem;
+  margin: 1rem 0 1.25rem;
+  color: var(--lb-text);
+}
+.intake-orientation p { margin: 0 0 0.75rem; }
+.intake-orientation p:last-child { margin-bottom: 0; }
+.intake-orientation small { color: var(--lb-text-dim); }
 .intake-emergency-guidance {
   background: var(--lb-danger-bg);
   border: 2px solid var(--lb-danger);
