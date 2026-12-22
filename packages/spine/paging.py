@@ -117,6 +117,7 @@ def _tx_status_label(status: object) -> str:
             return label
     return "invalid"
 
+from packages.spine.appeal import _SQL_STRIP_SEAT_RE
 from packages.spine.escalation import APPEAL_KIND, appeal_unanswered_sql
 from packages.spine.record_requests import (
     FLOOD_KIND, UNANSWERED_KIND as RECORD_KIND, anyone_can_read,
@@ -244,79 +245,48 @@ def _operational_seat_eligible_sql(seat_expr: str) -> str:
     )
 
 
-#: All 170 Unicode 16.0 General Category `Cf` (format) code points, stripped
-#: globally BEFORE NFKC when canonicalizing W6-3 `implicated_refs` (issue #2230).
-_UNICODE_16_CF_REGEX_SQL = (
-    r"E'[\u00AD\u0600-\u0605\u061C\u06DD\u070F\u0890-\u0891\u08E2\u180E"
-    r"\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u206F\uFEFF\uFFF9-\uFFFB"
-    r"\U000110BD\U000110CD\U00013430-\U0001343F\U0001BCA0-\U0001BCA3"
-    r"\U0001D173-\U0001D17A\U000E0001\U000E0020-\U000E007F]'"
-)
-
-#: All 29 Python `str.isspace()` code points (U+0009..U+000D, U+001C..U+001F,
-#: U+0020, U+0085 NEL, U+00A0, U+1680, U+2000..U+200A, U+2028, U+2029, U+202F,
-#: U+205F, U+3000) trimmed with `pg_catalog.btrim` before and after UUID wrapper
-#: unwrapping (issue #2230, Side-Kick R1 [P0-2]).
-_UNICODE_WS_TRIM_CHARS_SQL = (
-    r"U&'\0009\000A\000B\000C\000D\001C\001D\001E\001F\0020\0085"
-    r"\00A0\1680\2000\2001\2002\2003\2004\2005\2006\2007\2008\2009\200A"
-    r"\2028\2029\202F\205F\3000'"
-)
-
-
 def _canonical_operator_ref_sql(expr: str) -> str:
-    """Pure-SQL W6-3 operator-ref canonicalizer using only `pg_catalog.` calls
-    and zero bind parameters (issue #2230):
-      1. Strip all 170 Unicode 16.0 `Cf` code points BEFORE NFKC.
-      2. Apply `pg_catalog.normalize(..., 'NFKC')`, PG18 `pg_catalog.casefold`
-         under `pg_unicode_fast` coerced back to `default`, and `pg_catalog.btrim`
-         all 29 Python `str.isspace()` code points.
-      3. Unwrap UUID encodings to a bounded fixed point (`WITH RECURSIVE`,
-         `depth < 16`): balanced `{...}`, repeated `^(urn:|uuid:)+`, and
-         re-trim all 29 whitespace chars. Only return the unwrapped canonical
-         UUID when the result is a valid 32-hex or `8-4-4-4-12` UUID; otherwise
-         return the pre-wrapper `base` handle so non-UUID handles like
-         `'urn:ops-clean'` never collide with `'ops-clean'`."""
+    """Pure-SQL non-recursive W6-3 operator-ref canonicalizer using only
+    `pg_catalog.` calls and zero bind parameters (issue #2230, #3725):
+      1. Strip `appeal._SQL_STRIP_SEAT_RE` (all invisible, control, filler,
+         Default_Ignorable, variation-selector, and whitespace code points)
+         BEFORE AND AFTER `pg_catalog.normalize(..., 'NFKC')`, then apply
+         PG18 `pg_catalog.casefold` under `pg_unicode_fast` coerced back to
+         `default`.
+      2. Non-recursively unwrap arbitrary-depth leading `{`/`}`/`urn:uuid:`/
+         `uuid:`/`urn:` prefixes and trailing `{`/`}` wrappers.
+      3. When the unwrapped value is a 36-char dashed or 32-char hex UUID,
+         return `(unwrapped)::pg_catalog.uuid::pg_catalog.text`; otherwise
+         return `base` so non-UUID handles like `'urn:ops-clean'` never
+         collide with `'ops-clean'`."""
     base_norm = (
-        "pg_catalog.btrim("
         "pg_catalog.casefold("
+        "pg_catalog.regexp_replace("
         "pg_catalog.normalize("
         "pg_catalog.regexp_replace("
-        f"({expr})::pg_catalog.text, "
-        + _UNICODE_16_CF_REGEX_SQL + ", '', 'g'), "
-        "'NFKC') COLLATE pg_catalog.\"pg_unicode_fast\""
-        ") COLLATE pg_catalog.\"default\", "
-        + _UNICODE_WS_TRIM_CHARS_SQL + ")"
+        f"COALESCE(({expr})::pg_catalog.text, ''), "
+        + _SQL_STRIP_SEAT_RE + ", '', 'g'), "
+        "'NFKC'), "
+        + _SQL_STRIP_SEAT_RE + ", '', 'g'"
+        ") COLLATE pg_catalog.\"pg_unicode_fast\""
+        ") COLLATE pg_catalog.\"default\""
     )
-    unwrap_step = (
-        "pg_catalog.btrim("
+    unwrap_expr = (
         "pg_catalog.regexp_replace("
-        "CASE WHEN pg_catalog.left(u.v, 1) = '{' "
-        "AND pg_catalog.right(u.v, 1) = '}' "
-        "AND pg_catalog.length(u.v) >= 2 "
-        "THEN pg_catalog.substring(u.v, 2, pg_catalog.length(u.v) - 2) "
-        "ELSE u.v END, "
-        "'^(urn:|uuid:)+', ''), "
-        + _UNICODE_WS_TRIM_CHARS_SQL + ")"
+        "pg_catalog.regexp_replace("
+        "_b.base, "
+        r"'^(?:[{}]|urn:uuid:|uuid:|urn:)+', ''), "
+        r"'[{}]+$', '')"
     )
     return (
-        "(WITH RECURSIVE u(v, base, depth) AS ("
-        f"SELECT {base_norm}, {base_norm}, 0 "
-        "UNION ALL "
-        f"SELECT {unwrap_step}, u.base, u.depth + 1 FROM u "
-        f"WHERE u.depth < 16 AND ({unwrap_step}) IS DISTINCT FROM u.v"
-        ") SELECT CASE "
-        "WHEN u.v OPERATOR(pg_catalog.~) '^[0-9a-f]{32}$' "
-        "THEN pg_catalog.concat("
-        "pg_catalog.substring(u.v, 1, 8), '-', "
-        "pg_catalog.substring(u.v, 9, 4), '-', "
-        "pg_catalog.substring(u.v, 13, 4), '-', "
-        "pg_catalog.substring(u.v, 17, 4), '-', "
-        "pg_catalog.substring(u.v, 21, 12)) "
-        "WHEN u.v OPERATOR(pg_catalog.~) "
+        "(SELECT CASE "
+        "WHEN _u.unwrapped OPERATOR(pg_catalog.~) "
         "'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' "
-        "THEN u.v "
-        "ELSE u.base END FROM u ORDER BY u.depth DESC LIMIT 1)"
+        "OR _u.unwrapped OPERATOR(pg_catalog.~) '^[0-9a-f]{32}$' "
+        "THEN (_u.unwrapped)::pg_catalog.uuid::pg_catalog.text "
+        "ELSE _b.base END "
+        f"FROM LATERAL (SELECT {base_norm} AS base) _b "
+        f"CROSS JOIN LATERAL (SELECT {unwrap_expr} AS unwrapped) _u)"
     )
 
 
@@ -384,11 +354,13 @@ def _cards_implicate_seat_sql(seat_expr: str, card_ids_sql: str) -> str:
     Re-checks `shield_level = 'elevated'` so ordinary cards are never affected."""
     from packages.spine.roles import SHIELD_SEATS
 
-    canon_ref = _canonical_operator_ref_sql("ref_imp.raw_ref")
-    canon_seat = _canonical_operator_ref_sql(
-        f"COALESCE(o_imp.handle, ({seat_expr})::pg_catalog.text)")
+    canon_seat_expr = _canonical_operator_ref_sql(seat_expr)
+    canon_ref_expr = _canonical_operator_ref_sql("ref_imp.raw_ref")
+    canon_o_i_handle = _canonical_operator_ref_sql("o_i.handle")
+    canon_o_sh_handle = _canonical_operator_ref_sql("o_sh.handle")
     return (
         "EXISTS (SELECT 1 FROM spine.cards c_imp "
+        f"CROSS JOIN LATERAL (SELECT {canon_seat_expr} AS canon_seat) cs_imp "
         "WHERE c_imp.tenant_id = %(t)s "
         f"AND c_imp.card_id IN ({card_ids_sql}) "
         "AND EXISTS (SELECT 1 FROM spine.reports e_imp "
@@ -398,23 +370,29 @@ def _cards_implicate_seat_sql(seat_expr: str, card_ids_sql: str) -> str:
         "AND ("
         "  ((c_imp.implicated_refs IS NULL "
         "    OR pg_catalog.cardinality(c_imp.implicated_refs) = 0) "
-        "   AND NOT ("
-        "     EXISTS (SELECT 1 FROM spine.operators o_sh "
-        "       WHERE o_sh.tenant_id = %(t)s "
-        f"        AND o_sh.handle = ({seat_expr})::pg_catalog.text "
-        "         AND o_sh.active) "
-        f"    AND ({seat_expr})::pg_catalog.text IN (" + SHIELD_SEATS + "))) "
+        "   AND NOT EXISTS (SELECT 1 FROM spine.operators o_sh "
+        "     WHERE o_sh.tenant_id = %(t)s "
+        "       AND o_sh.active "
+        f"      AND ({canon_o_sh_handle} = cs_imp.canon_seat "
+        "            OR o_sh.operator_id::pg_catalog.text = cs_imp.canon_seat) "
+        "       AND o_sh.handle IN (" + SHIELD_SEATS + "))) "
         "  OR EXISTS (SELECT 1 "
         "    FROM pg_catalog.unnest(c_imp.implicated_refs) AS ref_imp(raw_ref) "
-        "    LEFT JOIN spine.operators o_imp "
-        "      ON o_imp.tenant_id = %(t)s "
-        f"     AND o_imp.handle = ({seat_expr})::pg_catalog.text "
+        "    LEFT JOIN LATERAL ("
+        f"      SELECT o_i.operator_id, {canon_o_i_handle} AS canon_handle "
+        "      FROM spine.operators o_i "
+        "      WHERE o_i.tenant_id = %(t)s "
+        f"       AND ({canon_o_i_handle} = cs_imp.canon_seat "
+        "             OR o_i.operator_id::pg_catalog.text = cs_imp.canon_seat)"
+        "    ) o_imp ON true "
         "    CROSS JOIN LATERAL ("
-        f"      SELECT CASE WHEN ref_imp.raw_ref IS NULL THEN NULL ELSE {canon_ref} END AS canon_ref"
+        f"      SELECT CASE WHEN ref_imp.raw_ref IS NULL THEN NULL ELSE {canon_ref_expr} END AS canon_ref"
         "    ) cr_imp "
         "    WHERE ref_imp.raw_ref IS NULL "
         "      OR cr_imp.canon_ref = '' "
-        f"     OR cr_imp.canon_ref = {canon_seat} "
+        "      OR cr_imp.canon_ref = cs_imp.canon_seat "
+        "      OR (o_imp.canon_handle IS NOT NULL "
+        "          AND cr_imp.canon_ref = o_imp.canon_handle) "
         "      OR (o_imp.operator_id IS NOT NULL "
         "          AND cr_imp.canon_ref = o_imp.operator_id::pg_catalog.text))))"
     )

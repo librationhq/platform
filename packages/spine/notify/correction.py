@@ -160,7 +160,8 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
             payload["corrects_notice_id"] = canonical_notice_id
         cur.execute(
             "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
-            "payload) VALUES (%s, %s, 'correction.issued', %s)",
+            "payload, created_at) "
+            "VALUES (%s, %s, 'correction.issued', %s, clock_timestamp())",
             (tenant_id, canonical_card_id, json.dumps(payload)))
     return bool(harmed)
 

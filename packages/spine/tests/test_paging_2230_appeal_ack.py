@@ -411,64 +411,79 @@ class AppealPageAckContractTest(unittest.TestCase):
                 self.assertIsInstance(kw["card_id_expr"], ast.Constant)
                 self.assertEqual(kw["card_id_expr"].value, "p.card_id")
 
-    def test_canonical_operator_ref_sql_strips_all_170_unicode_16_cf_and_unwraps_uuids(self):
-        # Verify the Cf character class matches ALL 170 Unicode 16.0 Cf code points.
-        cf_literal = paging._UNICODE_16_CF_REGEX_SQL
-        self.assertTrue(cf_literal.startswith("E'") and cf_literal.endswith("'"))
-        py_pattern = cf_literal[2:-1].encode("ascii").decode("unicode_escape")
+    def test_canonical_operator_ref_sql_strips_all_ignorable_chars_and_unwraps_uuids(self):
+        # Verify paging reuses appeal._SQL_STRIP_SEAT_RE covering ALL 8 non-Cf
+        # ignorable/control chars, ALL 170 Unicode 16.0 Cf chars, and ALL 29
+        # Python str.isspace() code points.
+        from packages.spine.appeal import _SQL_STRIP_SEAT_RE
+
+        self.assertIs(paging._SQL_STRIP_SEAT_RE, _SQL_STRIP_SEAT_RE)
+        strip_literal = paging._SQL_STRIP_SEAT_RE
+        self.assertTrue(strip_literal.startswith("E'") and strip_literal.endswith("'"))
+        py_pattern = strip_literal[2:-1].encode("ascii").decode("unicode_escape")
         compiled = re.compile(py_pattern)
-        expected_cf = [
-            cp for cp in range(0x110000)
-            if unicodedata.category(chr(cp)) == "Cf"
-        ]
-        matched_cf = [
-            cp for cp in range(0x110000)
-            if compiled.match(chr(cp))
-        ]
-        self.assertEqual(len(expected_cf), 170)
-        self.assertEqual(matched_cf, expected_cf)
 
-        # Verify ALL 29 Python str.isspace() code points (including U+001C..U+001F
-        # and U+0085 NEL) are present in _UNICODE_WS_TRIM_CHARS_SQL.
-        ws_literal = paging._UNICODE_WS_TRIM_CHARS_SQL
-        self.assertTrue(ws_literal.startswith("U&'") and ws_literal.endswith("'"))
-        ws_chars = [
-            int(hx, 16) for hx in re.findall(r"\\([0-9A-Fa-f]{4})", ws_literal[3:-1])
-        ]
-        expected_ws = [cp for cp in range(0x110000) if chr(cp).isspace()]
-        self.assertEqual(len(expected_ws), 29)
-        self.assertEqual(sorted(set(ws_chars)), expected_ws)
-        for must_have in (0x001C, 0x001D, 0x001E, 0x001F, 0x0085):
-            self.assertIn(must_have, ws_chars)
+        for label, ch in (
+            ("braille_blank", "\u2800"),
+            ("hangul_filler", "\u3164"),
+            ("halfwidth_hangul_filler", "\uFFA0"),
+            ("combining_grapheme_joiner", "\u034F"),
+            ("variation_selector_16", "\uFE0F"),
+            ("esc_control", "\x1b"),
+            ("del_control", "\x7f"),
+            ("egyptian_hieroglyph_blank", "\U00013441"),
+        ):
+            with self.subTest(non_cf_ignorable=label):
+                self.assertIsNotNone(compiled.fullmatch(ch), f"{label} ({ch!r}) not stripped")
 
-        # Verify pg_catalog-qualified canonicalizer: Cf BEFORE NFKC, PG18 casefold,
-        # 29-char btrim, bounded recursive UUID-only unwrap (falling back to u.base
-        # when unwrapped value is NOT a valid UUID), zero bind params.
+        for cp in range(0x110000):
+            ch = chr(cp)
+            if unicodedata.category(ch) == "Cf" or ch.isspace():
+                self.assertIsNotNone(
+                    compiled.fullmatch(ch),
+                    f"U+{cp:04X} ({unicodedata.category(ch)}) not stripped",
+                )
+
+        # Verify pg_catalog-qualified non-recursive canonicalizer:
+        # strip BEFORE AND AFTER NFKC, PG18 casefold, arbitrary-depth non-recursive
+        # UUID unwrap (zero WITH RECURSIVE / depth < 16), cast valid UUID via
+        # ::pg_catalog.uuid::pg_catalog.text, fall back to _b.base for non-UUIDs.
         canon_sql = paging._canonical_operator_ref_sql("ref_imp.raw_ref")
         self.assertNotIn("%(", canon_sql)
-        self.assertIn("pg_catalog.regexp_replace", canon_sql)
+        self.assertNotIn("WITH RECURSIVE", canon_sql)
+        self.assertNotIn("depth < 16", canon_sql)
+        self.assertEqual(canon_sql.count(strip_literal), 2, "must strip BEFORE and AFTER NFKC")
         self.assertIn("pg_catalog.normalize(", canon_sql)
         self.assertIn("'NFKC'", canon_sql)
         self.assertIn("pg_catalog.casefold(", canon_sql)
         self.assertIn('COLLATE pg_catalog."pg_unicode_fast"', canon_sql)
         self.assertIn('COLLATE pg_catalog."default"', canon_sql)
-        self.assertIn("pg_catalog.btrim(", canon_sql)
-        self.assertIn(ws_literal, canon_sql)
-        self.assertIn("WITH RECURSIVE u(v, base, depth)", canon_sql)
-        self.assertIn("u.depth < 16", canon_sql)
-        self.assertIn("^(urn:|uuid:)+", canon_sql)
+        self.assertIn(r"'^(?:[{}]|urn:uuid:|uuid:|urn:)+'", canon_sql)
+        self.assertIn(r"'[{}]+$'", canon_sql)
         self.assertIn("OPERATOR(pg_catalog.~)", canon_sql)
         self.assertIn("^[0-9a-f]{32}$", canon_sql)
         self.assertIn("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", canon_sql)
-        self.assertIn("ELSE u.base END FROM u ORDER BY u.depth DESC LIMIT 1", canon_sql)
-        self.assertNotIn("ELSE u.v END FROM u", canon_sql)
+        self.assertIn("::pg_catalog.uuid::pg_catalog.text", canon_sql)
+        self.assertIn("ELSE _b.base END", canon_sql)
         # PG18 correlated reference safety: must NOT wrap base_norm in a non-LATERAL
         # FROM (SELECT ...) derived table that cannot see outer columns.
         self.assertNotIn("FROM (SELECT", canon_sql)
-        # Cf strip must happen inside (before) normalize(..., 'NFKC').
-        self.assertLess(
-            canon_sql.index("pg_catalog.normalize("),
-            canon_sql.index(cf_literal))
+        self.assertIn("FROM LATERAL (SELECT", canon_sql)
+
+    def test_cards_implicate_seat_sql_uses_bidirectional_canonical_operator_and_shield_joins(self):
+        """[P1] _cards_implicate_seat_sql computes canon_seat once via LATERAL
+        and matches BOTH o_imp and o_sh bidirectionally on canonical handle OR
+        operator_id::pg_catalog.text (never raw exact handle equality)."""
+        cards_sql = paging._cards_implicate_seat_sql(
+            "%(seat)s", "SELECT p.card_id AS cid WHERE p.card_id IS NOT NULL")
+        self.assertIn("AS canon_seat) cs_imp", cards_sql)
+        self.assertIn("o_sh.operator_id::pg_catalog.text = cs_imp.canon_seat", cards_sql)
+        self.assertIn("o_i.operator_id::pg_catalog.text = cs_imp.canon_seat", cards_sql)
+        self.assertIn("o_imp.operator_id::pg_catalog.text", cards_sql)
+        self.assertIn("cr_imp.canon_ref = cs_imp.canon_seat", cards_sql)
+        self.assertIn("cr_imp.canon_ref = o_imp.canon_handle", cards_sql)
+        self.assertNotIn("o_sh.handle = (%(seat)s)::pg_catalog.text", cards_sql)
+        self.assertNotIn("o_imp.handle = (%(seat)s)::pg_catalog.text", cards_sql)
 
     def test_appeal_recipient_and_eligible_sql_include_dual_card_and_canonical_w63(self):
         appeal_id = str(uuid.uuid4())
@@ -1343,6 +1358,80 @@ class AppealPageAckLivePG18Test(unittest.TestCase):
                         "WHERE tenant_id = %s AND page_id = %s",
                         (t, page_id)).fetchone(),
                     (None,))
+
+    def test_w63_non_cf_ignorable_asymmetric_17_deep_braces_and_bidirectional_actor_ref(self):
+        """Side-Kick R2 [P0]/[P1] (live PG18):
+          1. All 8 non-Cf ignorable/control chars canonicalize to '' (corrupted
+             implicated_refs fail closed).
+          2. Obfuscated handles & UUIDs (CGJ, Braille Blank, asymmetric '{',
+             17-deep braces, embedded NBSP) all match canonical operator ref.
+          3. Bidirectional operator join blocks uppercase/padded/ZWSP/UUID
+             actor_ref variants on direct acknowledge_page()."""
+        canon_expr = paging._canonical_operator_ref_sql("%(raw)s")
+        for label, ch in (
+            ("braille_blank", "\u2800"),
+            ("hangul_filler", "\u3164"),
+            ("halfwidth_hangul_filler", "\uFFA0"),
+            ("cgj", "\u034F"),
+            ("vs16", "\uFE0F"),
+            ("esc", "\x1b"),
+            ("del", "\x7f"),
+            ("hieroglyph_blank", "\U00013441"),
+        ):
+            with self.subTest(corrupted=label):
+                got = self.owner.execute(
+                    f"SELECT {canon_expr}", {"raw": ch}
+                ).fetchone()[0]
+                self.assertEqual(got, "", f"{label} did not canonicalize to '': {got!r}")
+
+        t = self._campus((SEAT_ALPHA, SEAT_DESK))
+        machine = self._app_conn(t)
+        self._roster(t, SEAT_DESK, SEAT_ALPHA)
+        op_id = str(self.owner.execute(
+            "SELECT operator_id FROM spine.operators "
+            "WHERE tenant_id = %s AND handle = %s",
+            (t, SEAT_ALPHA)).fetchone()[0])
+
+        obfuscated = (
+            ("cgj_suffix", f"{SEAT_ALPHA}\u034f", SEAT_ALPHA),
+            ("embedded_nbsp", f"seat\u00a0-alpha", SEAT_ALPHA),
+            ("braille_uuid", f"\u2800{op_id}", op_id),
+            ("asymmetric_brace_uuid", "{" + op_id, op_id),
+            ("depth_17_braces_uuid", "{" * 17 + op_id + "}" * 17, op_id),
+        )
+        for label, raw, expected in obfuscated:
+            with self.subTest(obfuscated=label):
+                got = self.owner.execute(
+                    f"SELECT {canon_expr}", {"raw": raw}
+                ).fetchone()[0]
+                self.assertEqual(got, expected, f"{label}: got {got!r}")
+
+        # Live bidirectional join witness: card implicates op_id UUID, caller
+        # passes uppercase/padded/ZWSP handle (or card implicates handle, caller
+        # passes UUID) on direct acknowledge_page() -> AppealPageSeatImplicatedError!
+        for mode, implicated_val, actor_variants in (
+            ("implicated_uuid_vs_dirty_handle", op_id,
+             (SEAT_ALPHA.upper(), f"  {SEAT_ALPHA}  ", f"{SEAT_ALPHA}\u200b")),
+            ("implicated_handle_vs_uuid_actor", SEAT_ALPHA,
+             (op_id, op_id.upper(), "{" + op_id + "}")),
+        ):
+            with self.subTest(bidir=mode):
+                t2 = self._campus((SEAT_ALPHA, SEAT_DESK))
+                m2 = self._app_conn(t2)
+                self._roster(t2, SEAT_DESK, SEAT_ALPHA)
+                op_id2 = str(self.owner.execute(
+                    "SELECT operator_id FROM spine.operators "
+                    "WHERE tenant_id = %s AND handle = %s",
+                    (t2, SEAT_ALPHA)).fetchone()[0])
+                imp_ref = op_id2 if implicated_val == op_id else implicated_val
+                _mine, contest = self._report_and_contest(
+                    t2, f"2230-bidir-{mode}", elevated_implicated=(imp_ref,))
+                page_id, _cref, _wire = self._expire_and_page(t2, m2, contest["appeal_id"])
+                for raw_actor in actor_variants:
+                    actor = raw_actor.replace(op_id, op_id2).replace(op_id.upper(), op_id2.upper())
+                    with self.assertRaises(paging.AppealPageSeatImplicatedError):
+                        paging.acknowledge_page(
+                            m2, tenant_id=t2, page_id=page_id, actor_ref=actor)
 
 
 if __name__ == "__main__":

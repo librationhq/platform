@@ -53,6 +53,7 @@ class LockedTerminalStore:
         self.machine_selection = None
         self.event_exists = True
         self.events = []
+        self.staged_sqls = []
         self.order = []
         self.rows = []
         self.rowcount = 0
@@ -167,6 +168,7 @@ class LockedTerminalStore:
             self.rowcount = 1
         elif sql.startswith("INSERT INTO spine.event_staging"):
             self.order.append("stage event")
+            self.staged_sqls.append(sql)
             self.events.append((args[2] if len(args) >= 4 else "correction.issued",
                                 json.loads(args[-1] if args[-1] is not None else args[-2])))
         else:
@@ -392,6 +394,9 @@ class WorkerTerminalToctouTest(unittest.TestCase):
         self.assertEqual(store.order, [
             "begin", "card lock", "event exists", "stage event", "commit",
         ])
+        self.assertEqual(len(store.staged_sqls), 1)
+        self.assertIn("created_at", store.staged_sqls[0])
+        self.assertIn("clock_timestamp()", store.staged_sqls[0])
 
     def test_belts_fail_closed_outside_transaction(self):
         """Every terminal belt helper must fail closed if called outside a transaction."""
