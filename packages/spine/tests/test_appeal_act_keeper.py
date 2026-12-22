@@ -402,34 +402,31 @@ class BlindWait(_Keeper):
                         table, tg)
                     [(fndef,)] = self._q(
                         f"SELECT pg_get_functiondef('spine.{tg}()'::regprocedure)")
-                    restored = False
+                    done = [False]
                     if mode == "disable":
                         self._q(f"ALTER TABLE {table} DISABLE TRIGGER {tg}")
 
-                        def restore(t=table, n=tg):
-                            nonlocal restored
-                            if restored:
+                        def restore(t=table, n=tg, _done=done):
+                            if _done[0]:
                                 return
-                            restored = True
+                            _done[0] = True
                             self._q(f"ALTER TABLE {t} ENABLE ALWAYS TRIGGER {n}")
                     elif mode == "replica":
                         self._q(
                             f"ALTER TABLE {table} ENABLE REPLICA TRIGGER {tg}")
 
-                        def restore(t=table, n=tg):
-                            nonlocal restored
-                            if restored:
+                        def restore(t=table, n=tg, _done=done):
+                            if _done[0]:
                                 return
-                            restored = True
+                            _done[0] = True
                             self._q(f"ALTER TABLE {t} ENABLE ALWAYS TRIGGER {n}")
                     elif mode == "drop":
                         self._q(f"DROP TRIGGER {tg} ON {table}")
 
-                        def restore(d=tgdef, t=table, n=tg):
-                            nonlocal restored
-                            if restored:
+                        def restore(d=tgdef, t=table, n=tg, _done=done):
+                            if _done[0]:
                                 return
-                            restored = True
+                            _done[0] = True
                             self._q(d)
                             self._q(f"ALTER TABLE {t} ENABLE ALWAYS TRIGGER {n}")
                     else:
@@ -438,11 +435,10 @@ class BlindWait(_Keeper):
                             "trigger LANGUAGE plpgsql SET search_path = "
                             "pg_catalog, pg_temp AS $$ BEGIN RETURN NEW; END $$")
 
-                        def restore(d=fndef, n=tg):
-                            nonlocal restored
-                            if restored:
+                        def restore(d=fndef, n=tg, _done=done):
+                            if _done[0]:
                                 return
-                            restored = True
+                            _done[0] = True
                             self._q(d)
                             self._q(
                                 f"REVOKE ALL ON FUNCTION spine.{n}() FROM PUBLIC")
