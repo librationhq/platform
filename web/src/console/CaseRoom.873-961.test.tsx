@@ -1342,4 +1342,75 @@ describe('Part 2 — issue 961: accessible .confirmstep route on BOTH SignPanel 
       expect(panel.querySelector('.confirmstep')).toBeNull()
     },
   )
+
+  it.each(PANELS)(
+    '$name: R3-F1 pointerup during in-flight POST arms transient click suppression so fast 422/500 refusal re-enabling trigger never lets trailing click pop .confirmstep (issue 961)',
+    async ({ panelSelector, reason }) => {
+      const pendingFirst = deferred<Response>()
+      const pendingSecond = deferred<Response>()
+      let call = 0
+      const { container, posts } = await mountActs([makeDraftNotice()], () => {
+        call += 1
+        return call === 1 ? pendingFirst.promise : pendingSecond.promise
+      })
+      const { panel, input, trigger } = panelParts(container, panelSelector)
+      fireEvent.change(input, { target: { value: reason } })
+      vi.useFakeTimers()
+
+      // 1. Hold 900ms commits -> button is disabled in-flight -> finger lifts while in-flight
+      //    -> fast 422 refusal re-enables trigger -> trailing compatibility click MUST stay suppressed!
+      fireEvent.pointerDown(trigger, { button: 0, pointerId: 111, pointerType: 'touch', isPrimary: true })
+      await act(async () => {
+        vi.advanceTimersByTime(HOLD_MS)
+        await flushMicrotasks()
+      })
+      expect(posts).toHaveLength(1)
+      expect(trigger.disabled).toBe(true)
+
+      fireEvent.pointerUp(trigger, { button: 0, pointerId: 111, pointerType: 'touch', isPrimary: true })
+
+      await act(async () => {
+        pendingFirst.resolve(jsonResponse({ detail: 'reason did not pass server check' }, 422))
+        await flushMicrotasks()
+      })
+      expect(trigger.disabled).toBe(false)
+
+      // Trailing touch compatibility click arrives right after refusal -> must NOT pop .confirmstep
+      fireEvent.click(trigger)
+      expect(panel.querySelector('.confirmstep'), 'trailing click after in-flight pointerUp + 422 popped .confirmstep').toBeNull()
+
+      // Next deliberate click opens .confirmstep cleanly
+      fireEvent.click(trigger)
+      const stepAfter422 = panel.querySelector<HTMLElement>('.confirmstep')
+      expect(stepAfter422, 'subsequent deliberate click after 422 failed to open .confirmstep').toBeTruthy()
+      fireEvent.keyDown(stepAfter422!, { key: 'Escape' })
+      expect(panel.querySelector('.confirmstep')).toBeNull()
+
+      // 2. Same sequence with fast 500 server failure + no trailing click -> rAF expiry restores bare click
+      fireEvent.pointerDown(trigger, { button: 0, pointerId: 112, pointerType: 'touch', isPrimary: true })
+      await act(async () => {
+        vi.advanceTimersByTime(HOLD_MS)
+        await flushMicrotasks()
+      })
+      expect(posts).toHaveLength(2)
+      expect(trigger.disabled).toBe(true)
+
+      fireEvent.pointerUp(trigger, { button: 0, pointerId: 112, pointerType: 'touch', isPrimary: true })
+
+      await act(async () => {
+        pendingSecond.resolve(jsonResponse({ detail: 'upstream store unavailable' }, 500))
+        await flushMicrotasks()
+      })
+      expect(trigger.disabled).toBe(false)
+
+      // Trailing click suppressed on 500 as well
+      fireEvent.click(trigger)
+      expect(panel.querySelector('.confirmstep'), 'trailing click after in-flight pointerUp + 500 popped .confirmstep').toBeNull()
+
+      // Advancing past rAF frame leaves subsequent bare click working cleanly
+      act(() => { vi.advanceTimersByTime(50) })
+      fireEvent.click(trigger)
+      expect(panel.querySelector('.confirmstep')).toBeTruthy()
+    },
+  )
 })

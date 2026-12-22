@@ -526,6 +526,29 @@ function isSpaceKey(ev: { key: string; code?: string }): boolean {
   return ev.key === ' ' || ev.code === 'Space' || ev.key === 'Spacebar'
 }
 
+function isExplicitSecondaryPointer(ev: {
+  isPrimary?: boolean
+  isTrusted?: boolean
+  nativeEvent?: { isTrusted?: boolean; isPrimary?: boolean }
+}): boolean {
+  if (ev.isPrimary !== false) return false
+  const trusted = ev.isTrusted === true || ev.nativeEvent?.isTrusted === true
+  if (trusted) return true
+  const raw = ev.nativeEvent || ev
+  return Object.prototype.hasOwnProperty.call(raw, 'isPrimary')
+}
+
+function isSecondaryPointer(ev: {
+  isPrimary?: boolean
+  isTrusted?: boolean
+  pointerType?: string
+  nativeEvent?: { isTrusted?: boolean; isPrimary?: boolean }
+}): boolean {
+  if (ev.isPrimary !== false) return false
+  if (isExplicitSecondaryPointer(ev)) return true
+  return Boolean(ev.pointerType)
+}
+
 /** Deterministic fingerprint of the reviewed notice target (`CardNotice`),
  *  used in `draftKey` so any in-place refresh that changes words, audience,
  *  expiry, state, urgency, digest, or approvability disarms `.confirmstep`
@@ -620,6 +643,7 @@ function ActCeremony({
   const openedDraftKeyRef = useRef<string | null>(null)
   const staleConfirmRef = useRef(false)
   const stepPointerDownRef = useRef(false)
+  const stepPointerIdRef = useRef<number | null>(null)
   const stepPointerSeqRef = useRef(0)
   const returnFocusRef = useRef(false)
   const inFlightRef = useRef(false)
@@ -719,6 +743,7 @@ function ActCeremony({
     openedDraftKeyRef.current = null
     staleConfirmRef.current = false
     stepPointerDownRef.current = false
+    stepPointerIdRef.current = null
     stepPointerSeqRef.current += 1
     clearTransientClickSuppression()
     setConfirming(false)
@@ -748,12 +773,7 @@ function ActCeremony({
       if (!matches(ev)) return
       clearPostCommitWatcher()
       const btn = controlRef.current
-      const isDisabled = !btn || btn.disabled || busyRef.current || inFlightRef.current
-      if (isDisabled) {
-        clearTransientClickSuppression()
-        return
-      }
-      if (ev.target instanceof Node && !btn.contains(ev.target)) {
+      if (!btn || (ev.target instanceof Node && !btn.contains(ev.target))) {
         clearTransientClickSuppression()
         return
       }
@@ -1052,6 +1072,7 @@ function ActCeremony({
     openedDraftKeyRef.current = draftKeyRef.current
     staleConfirmRef.current = false
     stepPointerDownRef.current = false
+    stepPointerIdRef.current = null
     stepPointerSeqRef.current += 1
     setConfirming(true)
   }, [abortActiveHold])
@@ -1102,6 +1123,7 @@ function ActCeremony({
     return () => {
       mountedRef.current = false
       stepPointerDownRef.current = false
+      stepPointerIdRef.current = null
       stepPointerSeqRef.current += 1
       stopHold()
       clearPointerWatchers()
@@ -1110,7 +1132,8 @@ function ActCeremony({
   }, [stopHold, clearPointerWatchers, clearTransientClickSuppression])
 
   // Confirmstep window guards (popstate, pagehide, hidden tab, window blur,
-  // pointer release/cancel, outside pointer/focus, Escape)
+  // pointer release/cancel, touchcancel, contextmenu, outside pointer/focus,
+  // Escape)
   useEffect(() => {
     if (!confirming) return
     let active = true
@@ -1129,14 +1152,25 @@ function ActCeremony({
     const onVisibility = () => {
       if (isDocumentHidden()) onPageHide()
     }
+    const matchesStepPointer = (ev: Event): boolean => {
+      if (ev.type === 'mouseup') return true
+      const pe = ev as PointerEvent
+      if (isExplicitSecondaryPointer(pe)) return false
+      if (stepPointerIdRef.current !== null && typeof pe.pointerId === 'number') {
+        return pe.pointerId === stepPointerIdRef.current
+      }
+      return true
+    }
     const onPointerEnd = (ev: Event) => {
       if (!stepPointerDownRef.current) return
+      if (!matchesStepPointer(ev)) return
       const stepEl = stepRef.current
       const inside = stepEl !== null
         && ev.target instanceof Node
         && stepEl.contains(ev.target)
       if (!inside) {
         stepPointerDownRef.current = false
+        stepPointerIdRef.current = null
         if (confirmingRef.current && !inFlightRef.current && !busyRef.current) {
           closeStep(false)
         }
@@ -1153,6 +1187,7 @@ function ActCeremony({
           return
         }
         stepPointerDownRef.current = false
+        stepPointerIdRef.current = null
         if (confirmingRef.current && !inFlightRef.current && !busyRef.current) {
           const at = document.activeElement
           if (!at || at === document.body) {
@@ -1161,24 +1196,36 @@ function ActCeremony({
         }
       })
     }
-    const onPointerCancel = () => {
+    const onPointerCancel = (ev: PointerEvent) => {
+      if (!matchesStepPointer(ev)) return
       stepPointerDownRef.current = false
+      stepPointerIdRef.current = null
+      stepPointerSeqRef.current += 1
       if (confirmingRef.current && !inFlightRef.current && !busyRef.current) {
         closeStep(false)
       }
     }
+    const onConfirmCancel = () => {
+      stepPointerDownRef.current = false
+      stepPointerIdRef.current = null
+      stepPointerSeqRef.current += 1
+      dismissStep(true)
+    }
     const onWindowBlur = () => {
       stepPointerDownRef.current = false
+      stepPointerIdRef.current = null
       if (confirmingRef.current && !inFlightRef.current && !busyRef.current) {
         closeStep(false)
       }
     }
     const onOutsidePointerDown = (ev: Event) => {
+      if (isSecondaryPointer(ev as PointerEvent)) return
       if (!confirmingRef.current || inFlightRef.current || busyRef.current) return
       const stepEl = stepRef.current
       if (!stepEl) return
       if (ev.target instanceof Node && stepEl.contains(ev.target)) return
       stepPointerDownRef.current = false
+      stepPointerIdRef.current = null
       closeStep(false)
     }
     const onOutsideFocusIn = (ev: FocusEvent) => {
@@ -1187,6 +1234,7 @@ function ActCeremony({
       if (!stepEl) return
       if (ev.target instanceof Node && stepEl.contains(ev.target)) return
       stepPointerDownRef.current = false
+      stepPointerIdRef.current = null
       closeStep(false)
     }
     const onWindowKeyDown = (ev: KeyboardEvent) => {
@@ -1205,6 +1253,8 @@ function ActCeremony({
     window.addEventListener('pointerup', onPointerEnd, true)
     window.addEventListener('mouseup', onPointerEnd, true)
     window.addEventListener('pointercancel', onPointerCancel, true)
+    window.addEventListener('touchcancel', onConfirmCancel, true)
+    window.addEventListener('contextmenu', onConfirmCancel, true)
     window.addEventListener('blur', onWindowBlur)
     window.addEventListener('pointerdown', onOutsidePointerDown, true)
     window.addEventListener('focusin', onOutsideFocusIn, true)
@@ -1217,6 +1267,8 @@ function ActCeremony({
       window.removeEventListener('pointerup', onPointerEnd, true)
       window.removeEventListener('mouseup', onPointerEnd, true)
       window.removeEventListener('pointercancel', onPointerCancel, true)
+      window.removeEventListener('touchcancel', onConfirmCancel, true)
+      window.removeEventListener('contextmenu', onConfirmCancel, true)
       window.removeEventListener('blur', onWindowBlur)
       window.removeEventListener('pointerdown', onOutsidePointerDown, true)
       window.removeEventListener('focusin', onOutsideFocusIn, true)
@@ -1249,6 +1301,7 @@ function ActCeremony({
     openedDraftKeyRef.current = null
     staleConfirmRef.current = false
     stepPointerDownRef.current = false
+    stepPointerIdRef.current = null
     stepPointerSeqRef.current += 1
     returnFocusRef.current = false
     setConfirming(false)
@@ -1312,7 +1365,8 @@ function ActCeremony({
         // PRESSES: Enter or a short click opens `.confirmstep` without
         // committing until Confirm is pressed.
         onPointerDown={(ev) => {
-          if ((typeof ev.button === 'number' && ev.button !== 0)
+          if (isSecondaryPointer(ev)
+              || (typeof ev.button === 'number' && ev.button !== 0)
               || ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) {
             return
           }
@@ -1453,12 +1507,26 @@ function ActCeremony({
           ref={stepRef}
           className="confirmstep"
           onPointerDown={(ev) => {
-            if (typeof ev.button === 'number' && ev.button !== 0) return
+            if (isExplicitSecondaryPointer(ev)
+                || (typeof ev.button === 'number' && ev.button !== 0)
+                || ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) {
+              return
+            }
+            if (stepPointerDownRef.current
+                && stepPointerIdRef.current !== null
+                && typeof ev.pointerId === 'number'
+                && ev.pointerId !== stepPointerIdRef.current) {
+              return
+            }
             stepPointerSeqRef.current += 1
             stepPointerDownRef.current = true
+            stepPointerIdRef.current = typeof ev.pointerId === 'number' ? ev.pointerId : null
           }}
           onMouseDown={(ev) => {
-            if (typeof ev.button === 'number' && ev.button !== 0) return
+            if ((typeof ev.button === 'number' && ev.button !== 0)
+                || ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) {
+              return
+            }
             stepPointerSeqRef.current += 1
             stepPointerDownRef.current = true
           }}
@@ -1495,6 +1563,7 @@ function ActCeremony({
             disabled={!ready || busy}
             onClick={() => {
               stepPointerDownRef.current = false
+              stepPointerIdRef.current = null
               void confirmAct()
             }}
           >
@@ -1507,6 +1576,7 @@ function ActCeremony({
             disabled={busy}
             onClick={() => {
               stepPointerDownRef.current = false
+              stepPointerIdRef.current = null
               dismissStep(true)
             }}
           >
