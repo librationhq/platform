@@ -31,12 +31,12 @@
 //   7. **`overflowed` IS NOT SMOOTHED INTO SUCCESS** — the route returns the
 //      word deliberately, and "back in the queue" and "on the desk" are two
 //      different facts.
-import { fireEvent, render, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react'
 import axe from 'axe-core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { HOLD_MS, Quarantine } from './Quarantine'
-import { SessionEnds } from './session'
+import { Drafts, SeatMemoryScope, SessionEnds, useSeatMemory } from './session'
 import type { OpenQuarantine, Quarantined, Seat } from './Quarantine'
 
 const QID = 'cccccccc-0000-4000-8000-000000000001'
@@ -567,5 +567,304 @@ describe('an act answered 401 asks the session seam', () => {
                   { timeout: HOLD_MS * 3 })
     expect(container.querySelector('.escact .refused')).toBeTruthy()
     expect(posts(calls)).toHaveLength(1)
+  })
+})
+
+describe('PR 3835 R3 — non-Node target and macOS Alt+Space hardening', () => {
+  it('dismisses .confirmstep cleanly without TypeError on window pointerdown or non-Node blur relatedTarget', async () => {
+    const { container } = await withAct()
+    const input = container.querySelector('.reasonin')!
+    const holdBtn = container.querySelector('.signhold') as HTMLButtonElement
+    fireEvent.change(input, { target: { value: 'non-node target check' } })
+
+    const errors: unknown[] = []
+    const onErr = (ev: ErrorEvent) => {
+      ev.preventDefault()
+      errors.push(ev.error || ev.message)
+    }
+    window.addEventListener('error', onErr)
+    try {
+      fireEvent.keyDown(holdBtn, { key: 'Enter' })
+      expect(container.querySelector('.confirmstep')).toBeTruthy()
+      act(() => {
+        fireEvent.pointerDown(window, {
+          button: 0, isPrimary: true, pointerId: 71, pointerType: 'mouse',
+        })
+      })
+      expect(container.querySelector('.confirmstep')).toBeNull()
+      expect(errors).toEqual([])
+
+      fireEvent.keyDown(holdBtn, { key: 'Enter' })
+      const step = container.querySelector('.confirmstep') as HTMLElement
+      expect(step).toBeTruthy()
+      fireEvent.blur(step, { relatedTarget: new EventTarget() })
+      expect(container.querySelector('.confirmstep')).toBeNull()
+      expect(errors).toEqual([])
+    } finally {
+      window.removeEventListener('error', onErr)
+    }
+  })
+
+  it('prevents macOS Alt+Space (NBSP + code Space) on hold button without starting a hold', async () => {
+    const { container } = await withAct()
+    const input = container.querySelector('.reasonin')!
+    const holdBtn = container.querySelector('.signhold') as HTMLButtonElement
+    fireEvent.change(input, { target: { value: 'alt-space chord check' } })
+
+    const down = new KeyboardEvent('keydown', {
+      key: '\u00a0', code: 'Space', altKey: true, bubbles: true, cancelable: true,
+    })
+    act(() => { holdBtn.dispatchEvent(down) })
+    expect(down.defaultPrevented).toBe(true)
+    expect(holdBtn.classList.contains('holding')).toBe(false)
+  })
+
+  it('dismisses .confirmstep on contextmenu during a step pointer press after blur', async () => {
+    const { container } = await withAct()
+    const input = container.querySelector('.reasonin')!
+    const holdBtn = container.querySelector('.signhold') as HTMLButtonElement
+    fireEvent.change(input, { target: { value: 'contextmenu during step press' } })
+
+    fireEvent.keyDown(holdBtn, { key: 'Enter' })
+    const step = container.querySelector('.confirmstep') as HTMLElement
+    const confirmBtn = container.querySelector('.confirmstep button.fill') as HTMLButtonElement
+    expect(step).toBeTruthy()
+    expect(confirmBtn).toBeTruthy()
+
+    fireEvent.pointerDown(confirmBtn, {
+      button: 0, isPrimary: true, pointerId: 81, pointerType: 'mouse',
+    })
+    fireEvent.blur(step, { relatedTarget: null })
+    expect(container.querySelector('.confirmstep')).toBeTruthy()
+
+    fireEvent.contextMenu(confirmBtn)
+    expect(container.querySelector('.confirmstep')).toBeNull()
+  })
+
+  it('ignores stray pointercancel on document.body when .confirmstep was opened by keyboard', async () => {
+    const { container } = await withAct()
+    const input = container.querySelector('.reasonin')!
+    const holdBtn = container.querySelector('.signhold') as HTMLButtonElement
+    fireEvent.change(input, { target: { value: 'stray pointercancel check' } })
+
+    fireEvent.keyDown(holdBtn, { key: 'Enter' })
+    expect(container.querySelector('.confirmstep')).toBeTruthy()
+
+    act(() => {
+      fireEvent.pointerCancel(document.body, {
+        button: 0, isPrimary: true, pointerId: 82, pointerType: 'touch',
+      })
+    })
+    expect(container.querySelector('.confirmstep')).toBeTruthy()
+  })
+
+  it('prevents modified Enter keyup on hold button symmetrically with Confirm.onKeyUp', async () => {
+    const { container } = await withAct()
+    const input = container.querySelector('.reasonin')!
+    const holdBtn = container.querySelector('.signhold') as HTMLButtonElement
+    fireEvent.change(input, { target: { value: 'modified enter keyup check' } })
+
+    const up = new KeyboardEvent('keyup', {
+      key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true,
+    })
+    act(() => { holdBtn.dispatchEvent(up) })
+    expect(up.defaultPrevented).toBe(true)
+  })
+
+  it('Class A: disabled-button parent-retargeted pointerup suppresses delayed touch compat click while far drag-off clears suppression', async () => {
+    const replies: Array<{ resolve: (r: Response) => void }> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+      if (init && init.method === 'POST') {
+        return new Promise<Response>((resolve) => {
+          replies.push({ resolve })
+        })
+      }
+      return Promise.resolve(new Response(JSON.stringify({ quarantined: [row()] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }))
+    })
+
+    const { container } = render(
+      <main className="console"><Quarantine seat={SEAT} /></main>,
+    )
+    await waitFor(() => expect(container.querySelector(`#put-${QID}`)).toBeTruthy())
+
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(new Date('2026-12-22T02:00:00.000Z'))
+    try {
+      const input = container.querySelector(`#put-${QID}`)!
+      const holdBtn = container.querySelector(`#readmit-${QID}`) as HTMLButtonElement
+      const actrow = container.querySelector('.actrow') as HTMLElement
+      fireEvent.change(input, { target: { value: 'disabled retargeted pointerup check' } })
+
+      const rect = {
+        left: 200, top: 200, right: 360, bottom: 248,
+        width: 160, height: 48, x: 200, y: 200, toJSON: () => ({}),
+      } as DOMRect
+      vi.spyOn(holdBtn, 'getBoundingClientRect').mockReturnValue(rect)
+
+      // Leg 1: Completed hold disables holdBtn -> real browser retargets pointerup onto parent .actrow
+      // at the button's coordinates (within 12px fuzz) -> fast 20ms 409 re-enables holdBtn ->
+      // delayed touch compat click at +150ms MUST NOT spuriously open .confirmstep.
+      fireEvent.pointerDown(holdBtn, {
+        button: 0, isPrimary: true, pointerId: 91, pointerType: 'touch',
+        clientX: 250, clientY: 220,
+      })
+      await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+      expect(replies).toHaveLength(1)
+      expect(holdBtn.disabled).toBe(true)
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(10) })
+      fireEvent.pointerUp(actrow, {
+        button: 0, isPrimary: true, pointerId: 91, pointerType: 'touch',
+        clientX: 250, clientY: 220,
+      })
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(20) })
+      await act(async () => {
+        replies[0].resolve(new Response(JSON.stringify({ detail: 'colleague already re-admitted' }), {
+          status: 409,
+          headers: { 'Content-Type': 'application/json' },
+        }))
+      })
+      expect(holdBtn.disabled).toBe(false)
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(130) })
+      fireEvent.click(holdBtn)
+      expect(container.querySelector('.confirmstep')).toBeNull()
+
+      // Positive control: Dragging far off to (10, 10) on document.body while disabled clears
+      // suppression immediately so a subsequent bare assistive click opens .confirmstep.
+      fireEvent.pointerDown(holdBtn, {
+        button: 0, isPrimary: true, pointerId: 92, pointerType: 'touch',
+        clientX: 250, clientY: 220,
+      })
+      await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+      expect(replies).toHaveLength(2)
+      expect(holdBtn.disabled).toBe(true)
+
+      fireEvent.pointerUp(document.body, {
+        button: 0, isPrimary: true, pointerId: 92, pointerType: 'touch',
+        clientX: 10, clientY: 10,
+      })
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(20) })
+      await act(async () => {
+        replies[1].resolve(new Response(JSON.stringify({ detail: 'kept standing' }), {
+          status: 409,
+          headers: { 'Content-Type': 'application/json' },
+        }))
+      })
+      expect(holdBtn.disabled).toBe(false)
+
+      fireEvent.click(holdBtn)
+      expect(container.querySelector('.confirmstep')).toBeTruthy()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('Class B: dual-mount SeatMemoryScope peer hold closes pre-flight .confirmstep immediately while own Confirm locks until settlement', async () => {
+    const replies: Array<{ resolve: (r: Response) => void }> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+      if (init && init.method === 'POST') {
+        return new Promise<Response>((resolve) => {
+          replies.push({ resolve })
+        })
+      }
+      return Promise.resolve(new Response(JSON.stringify({ quarantined: [row()] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }))
+    })
+
+    function DualHost({ seat }: { seat: Seat }) {
+      const drafts = useSeatMemory(seat.handle)
+      return (
+        <Drafts.Provider value={drafts}>
+          <div data-testid="mount-1"><Quarantine seat={seat} /></div>
+          <div data-testid="mount-2"><Quarantine seat={seat} /></div>
+        </Drafts.Provider>
+      )
+    }
+
+    const { getByTestId } = render(
+      <SeatMemoryScope>
+        <DualHost seat={SEAT} />
+      </SeatMemoryScope>,
+    )
+    const m1 = getByTestId('mount-1')
+    const m2 = getByTestId('mount-2')
+    await waitFor(() => {
+      expect(m1.querySelector(`#put-${QID}`)).toBeTruthy()
+      expect(m2.querySelector(`#put-${QID}`)).toBeTruthy()
+    })
+
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(new Date('2026-12-22T02:00:00.000Z'))
+    try {
+      const input1 = m1.querySelector(`#put-${QID}`) as HTMLInputElement
+      const hold1 = m1.querySelector(`#readmit-${QID}`) as HTMLButtonElement
+      const hold2 = m2.querySelector(`#readmit-${QID}`) as HTMLButtonElement
+
+      fireEvent.change(input1, { target: { value: 'dual-mount peer sending check' } })
+      expect(hold1.disabled).toBe(false)
+      expect(hold2.disabled).toBe(false)
+
+      // Open Mount #1 pre-flight .confirmstep
+      fireEvent.keyDown(hold1, { key: 'Enter' })
+      expect(m1.querySelector('.confirmstep')).toBeTruthy()
+
+      // Peer Mount #2 completes a 900ms hold on the same route -> shared useInFlight sending=true
+      fireEvent.pointerDown(hold2, {
+        button: 0, isPrimary: true, pointerId: 95, pointerType: 'mouse',
+      })
+      await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+      expect(replies).toHaveLength(1)
+
+      // Mount #1's pre-flight .confirmstep must close immediately (never stuck open / un-dismissable)
+      expect(m1.querySelector('.confirmstep')).toBeNull()
+
+      // Resolve Mount #2's POST with 409: Mount #1's .confirmstep must stay closed (never re-armed)
+      await act(async () => {
+        replies[0].resolve(new Response(JSON.stringify({ detail: 'colleague already re-admitted' }), {
+          status: 409,
+          headers: { 'Content-Type': 'application/json' },
+        }))
+      })
+      expect(m1.querySelector('.confirmstep')).toBeNull()
+      expect(hold1.disabled).toBe(false)
+
+      // Positive control: Mount #1's OWN Confirm submission keeps .confirmstep locked until settlement
+      fireEvent.keyDown(hold1, { key: 'Enter' })
+      const step1 = m1.querySelector('.confirmstep') as HTMLElement
+      expect(step1).toBeTruthy()
+      const confirm1 = within(step1).getByRole('button', { name: /Confirm: put it back/ }) as HTMLButtonElement
+      const cancel1 = within(step1).getByRole('button', { name: 'Cancel' }) as HTMLButtonElement
+      fireEvent.click(confirm1)
+      expect(replies).toHaveLength(2)
+
+      // While Mount #1's own POST is in flight, .confirmstep stays mounted and locked against dismissal
+      expect(m1.querySelector('.confirmstep')).toBeTruthy()
+      expect(cancel1.disabled).toBe(true)
+      fireEvent.keyDown(step1, { key: 'Escape' })
+      fireEvent.pointerDown(document.body, {
+        button: 0, isPrimary: true, pointerId: 96, pointerType: 'mouse',
+      })
+      fireEvent.blur(step1, { relatedTarget: null })
+      expect(m1.querySelector('.confirmstep')).toBeTruthy()
+
+      // Settlement closes .confirmstep cleanly
+      await act(async () => {
+        replies[1].resolve(new Response(JSON.stringify({ detail: 'kept standing' }), {
+          status: 409,
+          headers: { 'Content-Type': 'application/json' },
+        }))
+      })
+      expect(m1.querySelector('.confirmstep')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
