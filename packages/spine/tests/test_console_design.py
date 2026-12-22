@@ -680,6 +680,80 @@ _IMPORT_FROM_PREFIX = re.compile(r"\bimport\s+(?!type\b)\{([^}]*)\}\s*from\b", r
 _HOLD_TO_SIGN_SPEC = re.compile(r"\s*(['\"])\./holdToSign\1(?![\w./-])")
 
 
+def _match_balanced(text: str, open_idx: int, open_ch: str, close_ch: str) -> int:
+    """Return index of matching `close_ch` for `text[open_idx] == open_ch`,
+    or -1 if unbalanced."""
+    depth = 0
+    for idx in range(open_idx, len(text)):
+        ch = text[idx]
+        if ch == open_ch:
+            depth += 1
+        elif ch == close_ch:
+            depth -= 1
+            if depth == 0:
+                return idx
+    return -1
+
+
+def _is_shadowed_name(masked_no_imports: str, name: str) -> bool:
+    """Return True if `name` is declared or bound locally (variable,
+    destructuring, function/class/interface/type, parameter, arrow parameter,
+    or catch clause) anywhere outside the import statements."""
+    esc = re.escape(name)
+    if re.search(rf"\b(?:function|const|let|var|class|interface|type|enum)\s+{esc}\b", masked_no_imports):
+        return True
+    # Destructuring declarations: `const { ... } =`, `const [ ... ] =`, etc.
+    for m in re.finditer(r"\b(?:const|let|var)\s+([{\[])", masked_no_imports):
+        open_ch = m.group(1)
+        close_ch = "}" if open_ch == "{" else "]"
+        close_idx = _match_balanced(masked_no_imports, m.start(1), open_ch, close_ch)
+        if close_idx != -1 and re.search(rf"\b{esc}\b", masked_no_imports[m.start(1):close_idx + 1]):
+            return True
+    # Function / catch parameter lists: `function Foo(...)`, `function(...)`, `catch (...)`.
+    for m in re.finditer(r"\b(?:function(?:\s+[A-Za-z_$]\w*)?|catch)\s*\(", masked_no_imports):
+        open_idx = m.end() - 1
+        close_idx = _match_balanced(masked_no_imports, open_idx, "(", ")")
+        if close_idx != -1 and re.search(rf"\b{esc}\b", masked_no_imports[open_idx:close_idx + 1]):
+            return True
+    # Bare single-param arrow: `name =>`
+    if re.search(rf"(?<![\w.$]){esc}\s*=>", masked_no_imports):
+        return True
+    # Parenthesized arrow parameter lists: `(...) =>` or `(...): Type =>`.
+    for m in re.finditer(r"=>", masked_no_imports):
+        # Walk backwards skipping optional `: ReturnType` to find closing `)`.
+        j = m.start() - 1
+        while j >= 0 and masked_no_imports[j].isspace():
+            j -= 1
+        if j >= 0 and masked_no_imports[j] != ")":
+            # Skip simple return type annotation `): RetType =>`.
+            colon_idx = masked_no_imports.rfind(":", max(0, j - 160), j + 1)
+            if colon_idx != -1:
+                k = colon_idx - 1
+                while k >= 0 and masked_no_imports[k].isspace():
+                    k -= 1
+                j = k
+        if j >= 0 and masked_no_imports[j] == ")":
+            depth = 0
+            open_idx = -1
+            for k in range(j, -1, -1):
+                ch = masked_no_imports[k]
+                if ch == ")":
+                    depth += 1
+                elif ch == "(":
+                    depth -= 1
+                    if depth == 0:
+                        open_idx = k
+                        break
+            if open_idx != -1 and re.search(rf"\b{esc}\b", masked_no_imports[open_idx:j + 1]):
+                return True
+    return False
+
+
+_METHOD_LEAD_KW = re.compile(
+    r"(?:^|[\s{;,])(?:async|static|public|private|protected|readonly|override|abstract|get|set|function)\s*$"
+)
+
+
 def _shared_ceremony_calls(src: str) -> int:
     """Count direct calls to `useHoldToSignCeremony(...)` imported strictly as
     a value binding from `./holdToSign`.
@@ -687,15 +761,22 @@ def _shared_ceremony_calls(src: str) -> int:
     Matching the `import { ... } from` head over `_mask_noncode(src)` guarantees
     commented-out or string-quoted imports never count; verifying the exact
     module specifier on the raw slice guarantees `./fake` or `./holdToSign2`
-    never counts; rejecting `import type`, per-specifier `type`, local shadowing
-    declarations, and property-access calls (`obj.useHoldToSignCeremony(`)
-    guarantees only genuine calls to the shared ceremony hook satisfy the floor.
+    never counts; rejecting `import type`, per-specifier `type`, local/
+    destructuring/parameter shadows, object/class/interface method declarations,
+    and property-access calls (`obj.useHoldToSignCeremony(`) guarantees only
+    genuine calls to the shared ceremony hook satisfy the floor.
     """
     masked = _mask_noncode(src)
     local_names: set[str] = set()
+    no_imports_chars = list(masked)
     for m in _IMPORT_FROM_PREFIX.finditer(masked):
-        if not _HOLD_TO_SIGN_SPEC.match(src[m.end():]):
+        spec_match = _HOLD_TO_SIGN_SPEC.match(src[m.end():])
+        if not spec_match:
             continue
+        end_pos = m.end() + spec_match.end()
+        for k in range(m.start(), min(end_pos, len(no_imports_chars))):
+            if no_imports_chars[k] != "\n":
+                no_imports_chars[k] = " "
         for raw_spec in m.group(1).split(","):
             spec = raw_spec.strip()
             if not spec or re.match(r"^type\s+", spec):
@@ -708,17 +789,30 @@ def _shared_ceremony_calls(src: str) -> int:
                 local_names.add(as_match.group(1) or "useHoldToSignCeremony")
     if not local_names:
         return 0
+    masked_no_imports = "".join(no_imports_chars)
     total = 0
     for name in sorted(local_names):
-        if re.search(
-            rf"\b(?:function|const|let|var|class)\s+{re.escape(name)}\b",
-            masked,
-        ):
+        if _is_shadowed_name(masked_no_imports, name):
             continue
-        total += len(re.findall(
-            rf"(?<![\w.$]){re.escape(name)}\s*\(",
-            masked,
-        ))
+        for call_m in re.finditer(rf"(?<![\w.$]){re.escape(name)}\s*\(", masked_no_imports):
+            # Reject method/function definitions preceded by modifier keywords.
+            prefix_slice = masked_no_imports[max(0, call_m.start() - 24):call_m.start()]
+            if _METHOD_LEAD_KW.search(prefix_slice):
+                continue
+            open_idx = call_m.end() - 1
+            close_idx = _match_balanced(masked_no_imports, open_idx, "(", ")")
+            if close_idx == -1:
+                continue
+            # Reject object/class/interface method signatures (`name() {` or `name(): Type`).
+            after = masked_no_imports[close_idx + 1:].lstrip()
+            if after.startswith("{"):
+                continue
+            if after.startswith(":"):
+                # Only allow `:` if this call is the truthy branch of a ternary `? ... :`.
+                line_start = masked_no_imports.rfind("\n", 0, call_m.start()) + 1
+                if "?" not in masked_no_imports[line_start:call_m.start()]:
+                    continue
+            total += 1
     return total
 
 
@@ -1209,6 +1303,41 @@ class ConsoleTokenDisciplineTest(unittest.TestCase):
                 "import { useHoldToSignCeremony } from './holdToSign'\n"
                 "function useHoldToSignCeremony() { return {} }\n"
                 "function Panel() { return useHoldToSignCeremony({ ready, onCommit }) }\n"
+            ),
+            "object_method_literal": (
+                "import { useHoldToSignCeremony } from './holdToSign'\n"
+                "const obj = { useHoldToSignCeremony() {} }\n"
+            ),
+            "class_method": (
+                "import { useHoldToSignCeremony } from './holdToSign'\n"
+                "class X { useHoldToSignCeremony() {} }\n"
+            ),
+            "interface_method": (
+                "import { useHoldToSignCeremony } from './holdToSign'\n"
+                "interface X { useHoldToSignCeremony(): void }\n"
+            ),
+            "destructuring_shadow": (
+                "import { useHoldToSignCeremony } from './holdToSign'\n"
+                "function Panel(fake: any) {\n"
+                "  const { useHoldToSignCeremony } = fake\n"
+                "  return useHoldToSignCeremony({ ready, onCommit })\n"
+                "}\n"
+            ),
+            "parameter_destructured_shadow": (
+                "import { useHoldToSignCeremony } from './holdToSign'\n"
+                "function Panel({ useHoldToSignCeremony }: any) {\n"
+                "  return useHoldToSignCeremony({ ready, onCommit })\n"
+                "}\n"
+            ),
+            "parameter_direct_shadow": (
+                "import { useHoldToSignCeremony } from './holdToSign'\n"
+                "function Panel(useHoldToSignCeremony: any) {\n"
+                "  return useHoldToSignCeremony({ ready, onCommit })\n"
+                "}\n"
+            ),
+            "arrow_parameter_shadow": (
+                "import { useHoldToSignCeremony } from './holdToSign'\n"
+                "const Panel = ({ useHoldToSignCeremony }: any) => useHoldToSignCeremony({ ready, onCommit })\n"
             ),
         }
         for label, bad_src in sabotages.items():

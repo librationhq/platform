@@ -3259,4 +3259,121 @@ describe('Shared HoldToSign v2 — real-browser physics, issue 3840 findings A-E
     unmount()
     expect(tracker.leaked()).toEqual([])
   })
+
+  it('Pre-Attacker P1-1: W3C pointerdown->touchstart late-binds primary touchId when bezel thumb rests far off-control (holdBtn and .confirmstep), while still rejecting close secondary-finger hijack', async () => {
+    vi.useFakeTimers()
+    const onCommit = vi.fn().mockResolvedValue(undefined)
+    render(<CeremonyHarness onCommit={onCommit} />)
+    const holdBtn = screen.getByTestId('hold-act')
+    holdBtn.getBoundingClientRect = () => makeRect(100, 200, 120, 40)
+
+    const bezelThumb = makeTouch(0, 10, 10)
+    const primaryFinger = makeTouch(1, 150, 220)
+
+    // 1a. Bezel thumb resting at (10, 10); primary lands in W3C order pointerdown -> touchstart
+    //     Then primary touchcancel arrives while bezel thumb stays down -> MUST abort hold (0 commits!)
+    act(() => {
+      dispatchPointerOnElement(holdBtn, 'pointerdown', {
+        pointerId: 1001,
+        pointerType: 'touch',
+        isPrimary: true,
+        clientX: 150,
+        clientY: 220,
+      })
+      dispatchTouchOnElement(holdBtn, 'touchstart', [primaryFinger], [bezelThumb, primaryFinger])
+      vi.advanceTimersByTime(300)
+      dispatchTouchOnElement(holdBtn, 'touchcancel', [primaryFinger], [bezelThumb])
+    })
+    expect(holdBtn.getAttribute('data-holding')).toBe('no')
+    await act(async () => {
+      vi.advanceTimersByTime(HOLD_MS)
+      await Promise.resolve()
+    })
+    expect(onCommit).not.toHaveBeenCalled()
+
+    // 1b. Bezel thumb resting at (10, 10); primary lands in W3C order pointerdown -> touchstart
+    //     Then primary touchend arrives while bezel thumb stays down -> MUST abort hold (0 commits!)
+    act(() => {
+      vi.advanceTimersByTime(DEFAULT_COMPAT_CLICK_MS + 10)
+      dispatchPointerOnElement(holdBtn, 'pointerdown', {
+        pointerId: 1002,
+        pointerType: 'touch',
+        isPrimary: true,
+        clientX: 150,
+        clientY: 220,
+      })
+      dispatchTouchOnElement(holdBtn, 'touchstart', [primaryFinger], [bezelThumb, primaryFinger])
+      vi.advanceTimersByTime(300)
+      dispatchTouchOnElement(holdBtn, 'touchend', [primaryFinger], [bezelThumb])
+    })
+    expect(holdBtn.getAttribute('data-holding')).toBe('no')
+    await act(async () => {
+      vi.advanceTimersByTime(HOLD_MS)
+      await Promise.resolve()
+    })
+    expect(onCommit).not.toHaveBeenCalled()
+
+    // 1c. Bezel thumb resting at (10, 10) on .confirmstep in W3C order pointerdown -> touchstart
+    //     Primary drags off to (10, 10) and ends via touchend while bezel thumb remains -> MUST dismiss .confirmstep!
+    act(() => {
+      vi.advanceTimersByTime(DEFAULT_COMPAT_CLICK_MS + 10)
+      fireEvent.click(holdBtn)
+    })
+    const step = screen.getByTestId('step-act')
+    const confirmBtn = screen.getByTestId('confirm-act')
+    step.getBoundingClientRect = () => makeRect(100, 200, 200, 80)
+
+    const stepPrimary = makeTouch(2, 150, 230)
+    const stepPrimaryDragged = makeTouch(2, 10, 10)
+    act(() => {
+      dispatchPointerOnElement(confirmBtn, 'pointerdown', {
+        pointerId: 1003,
+        pointerType: 'touch',
+        isPrimary: true,
+        clientX: 150,
+        clientY: 230,
+      })
+      dispatchTouchOnElement(confirmBtn, 'touchstart', [stepPrimary], [bezelThumb, stepPrimary])
+      dispatchTouchOnElement(confirmBtn, 'touchend', [stepPrimaryDragged], [bezelThumb])
+    })
+    expect(screen.queryByTestId('step-act')).toBeNull()
+    expect(onCommit).not.toHaveBeenCalled()
+  })
+
+  it('Pre-Attacker P1-2: contextmenu while pendingTouchIdRef is armed clears pendingTouchIdRef and leaves 0 active listeners', () => {
+    vi.useFakeTimers()
+    const tracker = installListenerTracker()
+    const onCommit = vi.fn()
+    const { rerender, unmount } = render(<CeremonyHarness ready={false} onCommit={onCommit} />)
+    const holdBtn = screen.getByTestId('hold-act')
+    holdBtn.getBoundingClientRect = () => makeRect(100, 200, 120, 40)
+
+    const pendingTouch = makeTouch(121, 150, 220)
+    const other = makeTouch(122, 5, 5)
+    act(() => {
+      dispatchTouchOnElement(holdBtn, 'touchstart', [pendingTouch], [pendingTouch])
+      document.body.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+    })
+    expect(tracker.leaked()).toEqual([])
+
+    // Subsequent touch pointerdown MUST NOT adopt the contextmenu-abandoned pendingTouchId
+    rerender(<CeremonyHarness ready={true} onCommit={onCommit} />)
+    act(() => {
+      dispatchPointerOnElement(holdBtn, 'pointerdown', {
+        pointerId: 1010,
+        pointerType: 'touch',
+        isPrimary: true,
+        clientX: 150,
+        clientY: 220,
+      })
+      vi.advanceTimersByTime(300)
+      dispatchTouchOnElement(holdBtn, 'touchend', [pendingTouch], [other])
+    })
+    expect(holdBtn.getAttribute('data-holding')).toBe('yes')
+    act(() => {
+      dispatchPointerOnElement(holdBtn, 'pointerup', { pointerId: 1010, pointerType: 'touch', clientX: 10, clientY: 10 })
+    })
+    unmount()
+    expect(tracker.leaked()).toEqual([])
+  })
 })

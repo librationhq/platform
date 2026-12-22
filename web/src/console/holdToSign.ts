@@ -479,6 +479,26 @@ function isMatchingTouchEnd(
   return zeroTouchesRemaining || isParameterlessTouchEvent(ev)
 }
 
+function canLateBindTouchStart(
+  ev: TouchEventLike,
+  touchId: number,
+  startPoint: Point | null,
+  controlEl: HTMLElement | null,
+): boolean {
+  const touches = ev.touches
+  if (!touches || touches.length <= 1) return true
+  const rect = readBoxRect(controlEl)
+  for (let i = 0; i < touches.length; i += 1) {
+    const t = touches[i]
+    if (!t || t.identifier === touchId) continue
+    const otherPt = readPoint(t)
+    if (otherPt === null) return false
+    if (startPoint === null || !pointMoved(startPoint, otherPt)) return false
+    if (rect !== null && isPointInRect(otherPt, rect, SHIFT_TOLERANCE_PX)) return false
+  }
+  return true
+}
+
 function makeEmptyEntry(): InternalEntry {
   return {
     pointerHeldCommitted: false,
@@ -1032,6 +1052,7 @@ export function useHoldToSignCeremony(
   const stepPointerIdRef = useRef<number | null>(null)
   const stepPointerTypeRef = useRef('')
   const stepTouchIdRef = useRef<number | null>(null)
+  const stepStartPointRef = useRef<Point | null>(null)
   const detachStepListenersRef = useRef<(() => void) | null>(null)
   const confirmSpaceDownRef = useRef(false)
 
@@ -1091,6 +1112,7 @@ export function useHoldToSignCeremony(
     stepPointerIdRef.current = null
     stepPointerTypeRef.current = ''
     stepTouchIdRef.current = null
+    stepStartPointRef.current = null
   }, [])
 
   const dismissStep = useCallback((restoreFocus: boolean) => {
@@ -1155,6 +1177,7 @@ export function useHoldToSignCeremony(
 
     window.addEventListener('touchend', onPendingTouchEnd, true)
     window.addEventListener('touchcancel', onPendingTouchEnd, true)
+    window.addEventListener('contextmenu', onPendingAbandon, true)
     window.addEventListener('blur', onPendingBlur, false)
     window.addEventListener('pagehide', onPendingAbandon, false)
     if (typeof document !== 'undefined') {
@@ -1164,6 +1187,7 @@ export function useHoldToSignCeremony(
     detachPendingTouchRef.current = () => {
       window.removeEventListener('touchend', onPendingTouchEnd, true)
       window.removeEventListener('touchcancel', onPendingTouchEnd, true)
+      window.removeEventListener('contextmenu', onPendingAbandon, true)
       window.removeEventListener('blur', onPendingBlur, false)
       window.removeEventListener('pagehide', onPendingAbandon, false)
       if (typeof document !== 'undefined') {
@@ -1995,14 +2019,15 @@ export function useHoldToSignCeremony(
       const touchPt = readPoint(touch)
 
       // Handle `pointerdown`-before-`touchstart` adoption without resetting.
-      // Reject late-bind whenever more than 1 touch is active (prevents fast
-      // close secondary-finger hijack).
+      // Reject close secondary-finger hijack while allowing W3C-order
+      // late-bind when any other active touch (e.g. a resting bezel thumb) is
+      // far off-control and away from `startPointRef.current`.
       if (holdActiveRef.current && holdSourceRef.current === 'pointer') {
         if (
           activeTouchIdRef.current === null
           && activePointerTypeRef.current === 'touch'
-          && !(ev.touches && ev.touches.length > 1)
           && !pointMoved(startPointRef.current, touchPt)
+          && canLateBindTouchStart(ev, touchId, startPointRef.current, controlRef.current)
         ) {
           activeTouchIdRef.current = touchId
           if (startPointRef.current === null) {
@@ -2169,6 +2194,7 @@ export function useHoldToSignCeremony(
       if (hasModifierKey(ev) || isNonPrimaryPointerDown(ev)) return
       const pointerId = typeof ev.pointerId === 'number' ? ev.pointerId : null
       const pointerType = ev.pointerType || 'mouse'
+      const pt = readPoint(ev)
       if (stepPointerDownRef.current) {
         if (
           stepPointerIdRef.current === null
@@ -2177,12 +2203,16 @@ export function useHoldToSignCeremony(
         ) {
           stepPointerIdRef.current = pointerId
           stepPointerTypeRef.current = 'touch'
+          if (stepStartPointRef.current === null && pt !== null) {
+            stepStartPointRef.current = pt
+          }
         }
         return
       }
       stepPointerDownRef.current = true
       stepPointerIdRef.current = pointerId
       stepPointerTypeRef.current = pointerType
+      stepStartPointRef.current = pt
       attachStepPointerWatch()
     },
     onTouchStart: (ev) => {
@@ -2193,19 +2223,25 @@ export function useHoldToSignCeremony(
         ? touch.identifier
         : null
       if (touchId === null) return
+      const touchPt = readPoint(touch)
       if (stepPointerDownRef.current) {
         if (
           stepTouchIdRef.current === null
           && stepPointerTypeRef.current === 'touch'
-          && !(ev.touches && ev.touches.length > 1)
+          && !pointMoved(stepStartPointRef.current, touchPt)
+          && canLateBindTouchStart(ev, touchId, stepStartPointRef.current, stepRef.current)
         ) {
           stepTouchIdRef.current = touchId
+          if (stepStartPointRef.current === null) {
+            stepStartPointRef.current = touchPt
+          }
         }
         return
       }
       stepPointerDownRef.current = true
       stepTouchIdRef.current = touchId
       stepPointerTypeRef.current = 'touch'
+      stepStartPointRef.current = touchPt
       attachStepPointerWatch()
     },
     onBlur: (ev) => {
