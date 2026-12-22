@@ -227,6 +227,10 @@ class _FakeCursor:
             self._rows = [(val,)]
             return
 
+        if ql == "select clock_timestamp()":
+            self._rows = [(self.store.now,)]
+            return
+
         if "pg_advisory_xact_lock" in ql:
             if params:
                 self.store.lock_keys.append(str(params[0]))
@@ -402,12 +406,15 @@ class _FakeCursor:
 
         if ql.startswith("insert into spine.event_staging"):
             self.store._staging_seq += 1
+            created_at = self.store.now
             if "values (%s, %s, 'report.received', %s)" in ql:
                 tenant_id, card_id, payload_json = params
                 literal = "report.received"
             elif "values (%s, null, %s, %s)" in ql:
                 tenant_id, literal, payload_json = params
                 card_id = None
+            elif len(params) == 5:
+                tenant_id, card_id, literal, payload_json, created_at = params
             else:
                 tenant_id, card_id, literal, payload_json = params
             if literal == damper.THROTTLE_EVENT_LITERAL and self.store.fail_on_degrade_insert:
@@ -419,14 +426,20 @@ class _FakeCursor:
                 "card_id": str(card_id) if card_id is not None else None,
                 "literal": literal,
                 "payload": json.loads(payload_json),
-                "created_at": self.store.now,
+                "created_at": created_at,
                 "folded": False,
             })
             self.rowcount = 1
             return
 
         if ql.startswith("insert into spine.appeals"):
-            appeal_id, tenant_id, card_id, opened_by, concerns_json, state, routed_to = params
+            if len(params) == 8:
+                (appeal_id, tenant_id, card_id, opened_by, concerns_json,
+                 state, routed_to, created_at) = params
+            else:
+                (appeal_id, tenant_id, card_id, opened_by, concerns_json,
+                 state, routed_to) = params
+                created_at = self.store.now
             aid = uuid.UUID(appeal_id) if appeal_id else uuid.uuid4()
             self.store.appeals.append({
                 "appeal_id": aid,
@@ -436,7 +449,7 @@ class _FakeCursor:
                 "concerns": json.loads(concerns_json),
                 "state": state,
                 "routed_to": routed_to,
-                "created_at": self.store.now,
+                "created_at": created_at,
             })
             self._rows = [(aid,)]
             return

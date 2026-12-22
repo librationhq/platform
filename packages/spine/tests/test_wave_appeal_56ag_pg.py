@@ -330,10 +330,10 @@ class WaveAppeal56AGPgTest(unittest.TestCase):
         t.start()
         try:
             self.assertTrue(ready.wait(timeout=2.0))
-            # Match `test_batch53n_appeal_rideback_3192_3194_pg.py`: `_settle()`
-            # reads `pg_stat_activity.xact_start` under the owner/superuser role
-            # (non-superuser `SET role=spine_app` cannot see `usesysid=postgres`
-            # and fails closed with `start_unread`, #865 / appeal.py:1920).
+            # Match `test_batch53n_appeal_rideback_3192_3194_pg.py`: run
+            # `answer_appeal` on `_su_conn` against the concurrent owner-held
+            # `FOR UPDATE` card lock while proving hidden elevated
+            # `checked_cards` returns uniform 409 (`not readable here`).
             with _su_conn(self.tenant_id) as su_conn:
                 with self.assertRaisesRegex(ValueError, "not readable here"):
                     appeal.answer_appeal(
