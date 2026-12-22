@@ -130,6 +130,7 @@ export type DispatchPage = {
   stale_sealed_at: string | null
   manual_required_at: string | null
   attempts?: DispatchAttempt[]
+  item_count?: number | null
 }
 export type DispatchAssignment = {
   assignment_id: string
@@ -244,6 +245,15 @@ function isValidPage(v: unknown): v is DispatchPage {
       const key = `${item.slot}:${item.try_no}`
       if (seen.has(key)) return false
       seen.add(key)
+    }
+  }
+  if (Object.hasOwn(o, 'item_count') && o.item_count !== undefined && o.item_count !== null) {
+    if (o.subject_kind !== 'record_request_unanswered'
+        || typeof o.item_count !== 'number'
+        || !Number.isInteger(o.item_count)
+        || !Number.isSafeInteger(o.item_count)
+        || o.item_count < 1) {
+      return false
     }
   }
   return true
@@ -2994,6 +3004,15 @@ function PageRow(
       <div className="escwho" id={pageIds(p.page_id).who}>{p.subject_kind}</div>
       <div className="escmeta" id={pageIds(p.page_id).meta}>
         <span className="mono" id={pageIds(p.page_id).subject}>{p.subject_id}</span>
+        {/* ⚑ build-authored count label (issue 1522 / R12 A, DRAFT unseated). */}
+        {typeof p.item_count === 'number' && (
+          <>
+            {' · '}
+            {p.item_count === 1
+              ? '1 question waiting'
+              : `${p.item_count} questions waiting`}
+          </>
+        )}
         {p.card_id && (
           <> {'·'} card <span className="mono">{p.card_id}</span></>
         )}

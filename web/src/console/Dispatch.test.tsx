@@ -38,6 +38,7 @@ function page(over: Partial<DispatchPage> = {}): DispatchPage {
     ack_deadline: new Date(Date.now() + 1800000).toISOString(),
     stale_sealed_at: null,
     manual_required_at: null,
+    item_count: null,
     ...over,
   }
 }
@@ -694,4 +695,69 @@ describe('issue 2746 — editing ack_minutes clears stale refusal banners', () =
     fireEvent.change(container.querySelector('#assign-mins')!, { target: { value: '20' } })
     expect(container.textContent).not.toContain(detail)
   })
+})
+
+
+// ── issue 1522 (founder R12 A): counted record-request pages carry item_count
+describe('issue 1522 — counted record-request pages render item_count', () => {
+  it('renders singular and plural question counts and omits the count when null',
+     async () => {
+       const { container } = await withDispatch(lane({
+         pages: [
+           page({
+             page_id: 'cccccccc-0000-4000-8000-000000000010',
+             subject_kind: 'record_request_unanswered',
+             card_id: null,
+             item_count: 3,
+           }),
+           page({
+             page_id: 'cccccccc-0000-4000-8000-000000000011',
+             subject_kind: 'record_request_unanswered',
+             card_id: null,
+             item_count: 1,
+           }),
+           page({
+             page_id: 'cccccccc-0000-4000-8000-000000000012',
+             subject_kind: 'escalation_task',
+             item_count: null,
+           }),
+         ],
+         assignments: [],
+       }))
+       await waitFor(() =>
+         expect(container.querySelectorAll('.esc')).toHaveLength(3))
+       const rows = [...container.querySelectorAll('.esc')]
+       expect(rows[0].querySelector('.escmeta')!.textContent)
+         .toContain('3 questions waiting')
+       expect(rows[1].querySelector('.escmeta')!.textContent)
+         .toContain('1 question waiting')
+       expect(rows[2].querySelector('.escmeta')!.textContent)
+         .not.toContain('question')
+     })
+
+  it('fails closed on invalid item_count values (0 or non-record-request page)',
+     async () => {
+       for (const bad of [
+         page({
+           page_id: 'cccccccc-0000-4000-8000-000000000013',
+           subject_kind: 'record_request_unanswered',
+           card_id: null,
+           item_count: 0,
+         }),
+         page({
+           page_id: 'cccccccc-0000-4000-8000-000000000014',
+           subject_kind: 'escalation_task',
+           item_count: 2,
+         }),
+       ]) {
+         const { container, unmount } = await withDispatch(lane({
+           pages: [bad],
+           assignments: [],
+         }))
+         await waitFor(() =>
+           expect(container.querySelector('.esc')).toBeNull())
+         expect(container.textContent).toMatch(/didn.?t recognize|could not|failed/i)
+         unmount()
+       }
+     })
 })

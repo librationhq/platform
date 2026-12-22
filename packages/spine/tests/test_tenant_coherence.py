@@ -282,8 +282,15 @@ class TenantCoherenceTest(unittest.TestCase):
         # Pinned exactly, like the access matrix's totals: a lawful
         # migration moves this number and says so in the same commit.
         self.assertEqual(
-            governed, 78,
-            f"the governed foreign-key count moved to {governed} (77 → 78 "
+            governed, 79,
+            f"the governed foreign-key count moved to {governed} (78 → 79 "
+            "on 2026-12-22, measured for issue #1522's "
+            "0166_counted_record_request_pages: spine.record_request_page_items "
+            "adds one tenancy-carrying composite edge (tenant_id, page_id) "
+            "into pages; its tenant_id→tenants edge is the registry's own and "
+            "is not counted here, and it stores HMAC subject_id commitments "
+            "only (zero raw request_id, preserving 0147 post-scrub "
+            "unlinkability). Before: 77 → 78 "
             "on 2026-12-21, measured for issue #619's "
             "0165_operator_commands_have_finite_outcomes: "
             "spine.operator_command_windows adds one tenancy-carrying "
@@ -492,9 +499,13 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 616,
+            len(triggers), 624,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(604 → 616 on 2026-12-21, measured for issue #619's "
+            "(616 → 624 on 2026-12-22, measured for issue #1522's "
+            "0166_counted_record_request_pages: two FKs ×4 = +8 — "
+            "record_request_page_items→tenants and its composite edge into "
+            "pages, each RI ENABLE ALWAYS like all. Before: "
+            "604 → 616 on 2026-12-21, measured for issue #619's "
             "0165_operator_commands_have_finite_outcomes: three FKs ×4 = +12 "
             "— operator_command_windows→tenants, operator_command_windows→"
             "operator_command_windows, and operator_commands→tenants, each "

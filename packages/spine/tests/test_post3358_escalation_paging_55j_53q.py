@@ -759,7 +759,7 @@ class Issue3468PrimaryEndpointAndAtomicEscalateTest(unittest.TestCase):
                         if "FROM spine.oncall_roster r" in sql and "slot = 'backup'" in sql:
                             return ("backup-seat", EP_BACKUP)
                         if "FROM spine.pages p" in sql:
-                            return [(PAGE_ID, kind, "primary-seat", True, True)]
+                            return [(PAGE_ID, kind, "primary-seat", None, True, True)]
                         return []
 
                     conn = _ScriptedConn(handler)
@@ -792,7 +792,7 @@ class Issue3468PrimaryEndpointAndAtomicEscalateTest(unittest.TestCase):
                     if "FROM spine.oncall_roster r" in sql and "slot = 'backup'" in sql:
                         return None
                     if "FROM spine.pages p" in sql:
-                        return [(PAGE_ID, kind, "primary-seat", True, False)]
+                        return [(PAGE_ID, kind, "primary-seat", None, True, False)]
                     return []
 
                 conn = _ScriptedConn(handler)
@@ -885,7 +885,7 @@ class Issue3468PrimaryEndpointAndAtomicEscalateTest(unittest.TestCase):
                     if sql in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
                         return ("read committed",)
                     if "FROM spine.page_deliveries d" in sql and "r.slot = 'backup'" in sql:
-                        return [(PAGE_ID, 2, ep)]
+                        return [(PAGE_ID, 2, ep, "escalation_task", None)]
                     if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
                         return (None, FIXED_NOW)
                     if "UPDATE spine.page_deliveries" in sql:
@@ -924,7 +924,7 @@ class Issue3468PrimaryEndpointAndAtomicEscalateTest(unittest.TestCase):
             if sql in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
                 return ("read committed",)
             if "FROM spine.page_deliveries d" in sql and "r.slot = 'backup'" in sql:
-                return [(PAGE_ID, 2, "")]
+                return [(PAGE_ID, 2, "", "escalation_task", None)]
             if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
                 return (FIXED_NOW, FIXED_NOW)  # concurrently acknowledged!
             if "UPDATE spine.page_deliveries" in sql:

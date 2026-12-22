@@ -623,7 +623,7 @@ class Issue3159OperationalSeatEligibilityTest(unittest.TestCase):
             if compact.startswith("SELECT r.seat_ref, r.endpoint"):
                 return ("active-backup", EP_BACKUP)
             if compact.startswith("SELECT p.page_id, p.subject_kind, p.contact_ref"):
-                return ("__rows__", [(PAGE_ID, "escalation_task", "departed-primary", False, True)])
+                return ("__rows__", [(PAGE_ID, "escalation_task", "departed-primary", None, False, True)])
             raise AssertionError(f"Unexpected SQL: {compact}")
 
         conn1 = _FakeConn(handler_backup_failover)
@@ -673,7 +673,7 @@ class Issue3159OperationalSeatEligibilityTest(unittest.TestCase):
             if compact.startswith("SELECT r.seat_ref, r.endpoint"):
                 return ("departed-backup", EP_BACKUP)
             if compact.startswith("SELECT p.page_id, p.subject_kind, p.contact_ref"):
-                return ("__rows__", [(PAGE_ID, "escalation_task", "shield-officer", False, False)])
+                return ("__rows__", [(PAGE_ID, "escalation_task", "shield-officer", None, False, False)])
             if compact == "SELECT spine.current_tenant()":
                 return (TENANT,)
             if compact in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):

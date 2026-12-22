@@ -3250,6 +3250,11 @@ purpose = "Timestamp when an unacknowledged page was sealed as stale and escalat
 data_class = "audit_proof"
 retention_basis = "case_lifecycle"
 
+[spine.pages.item_count]
+purpose = "Count of unanswered record-request questions carried by a counted record_request_unanswered page (issue #1522, R12 A); NULL for single-subject pages."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
 # ── spine.pipeline_claims ─────────────────────────────────────────
 [spine.pipeline_claims.claim_id]
 purpose = "Primary key identifying one epistemic claim emitted by an intake or understanding step."
@@ -3311,6 +3316,27 @@ retention_basis = "ephemeral_operational"
 purpose = "Timestamp when provider health state was last updated."
 data_class = "structural"
 retention_basis = "ephemeral_operational"
+
+# ── spine.record_request_page_items ─────────────────────────────────────────
+[spine.record_request_page_items.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on counted record-request page memberships."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.record_request_page_items.page_id]
+purpose = "Counted record_request_unanswered page row that carried this question commitment (issue #1522, R12 A)."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.record_request_page_items.subject_id]
+purpose = "Salted HMAC commitment (record_requests.page_subject, zero raw request_id) preventing re-paging of a carried question while preserving 0147 post-scrub unlinkability."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.record_request_page_items.created_at]
+purpose = "Timestamp when this question commitment was recorded on the counted page."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
 
 # ── spine.record_requests ─────────────────────────────────────────
 [spine.record_requests.tenant_id]
