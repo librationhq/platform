@@ -3,9 +3,9 @@
 tabled without GitHub. The workflows call these six verbs and decide nothing themselves; each verb takes only its
 own options (#435).
 
-    decide.py plan --event E [--mode QUEUE|NO-QUEUE] [--for road] --base COMMIT --head COMMIT [--bound-head COMMIT] [--repo DIR] [--tree DIR]
+    decide.py plan --event E [--mode QUEUE|NO-QUEUE] [--for road] --base COMMIT --head COMMIT [--bound-head COMMIT] [--trust-at COMMIT] [--repo DIR] [--tree DIR]
         runs road/tier.py (beside this file) on the change in DIR and says which jobs this run needs.
-        Trust is read at COMMIT, the base as given (main's tip), never at the point the change was cut from.
+        Trust is read at --trust-at when given (main's tip), else at --base, never at the point the change was cut from.
         --tree: a checkout whose tests are read, so that a prose or tool file a test names gets the suite.
         --for road: road.yml's plan, for a pull request or a merge group alike (#435).
         --bound-head: on a merge group under --for road, the bound pull request's head H for rule 1 (#1114).
@@ -110,6 +110,7 @@ import attack_status  # noqa: E402  (the status's name, whose counts, and which 
 import codeowners  # noqa: E402  (which changed paths the code-owner file cannot see)
 from codeowners import tier  # noqa: E402  (the map, and how a changed path is read)
 from scan import shown  # noqa: E402  (how an author-chosen text is printed)
+import trust  # noqa: E402  (monotone speculative defect narrowing across trust_rev..base)
 
 FLAGS = ("suite", "attack", "founder", "approval", "attack_after_merge")
 FULL = {"suite": True, "attack": True, "founder": True, "approval": True, "attack_after_merge": False}
@@ -379,19 +380,84 @@ def unseen(repo, base, head):
     return out
 
 
-def tier_flags(repo, base, head, tree=None):
+def _read_speculative_landings(base, repo, trust_rev):
+    """Read every first-parent speculative commit in trust_rev..base without pathspec TREESAME pruning,
+    attaching non-walled paths from trust.read_history() so empty-diff Defect-in:/Revert commits are kept."""
+    by_commit = {l["commit"]: l["paths"] for l in trust.read_history(base, repo, trust_rev)}
+    out = subprocess.run(
+        ["git", "-C", repo, "log", "--first-parent", "-z", "--format=" + trust._FORMAT,
+         "--end-of-options", f"{trust_rev}..{base}"],
+        capture_output=True, check=True,
+    ).stdout
+    tok = [os.fsdecode(t) for t in out.split(b"\0")]
+    landings, i = [], 0
+    while i < len(tok) and tok[i].lstrip("\n"):
+        commit, subject, trailers = tok[i].lstrip("\n"), tok[i + 1], tok[i + 2]
+        if not HEX40.fullmatch(commit) or tok[i + 3] != "":
+            raise ValueError(f"speculative history: unreadable record at token {i}")
+        i += 4
+        pr = trust._PR.search(subject)
+        landings.append({
+            "commit": commit,
+            "subject": subject,
+            "pr": int(pr.group(1)) if pr else None,
+            "defect_in": [v.strip() for v in trailers.split("\x1f") if v.strip()],
+            "paths": by_commit.get(commit, []),
+        })
+    return landings[::-1]
+
+
+def tier_flags(repo, base, head, tree=None, trust_at=None):
     """Run road/tier.py on the change from the merge base of base and head to head: two commits' trees are
-    compared, nothing is checked out. Trust is read at `base` itself (the caller names main's tip), not at the
-    merge base: a change cut from an old commit must not carry that old commit's trust. tree: a checkout whose
-    test files tier.py reads. -> (flags, tier's answer). Any failure gives the full weight, and says why."""
+    compared, nothing is checked out. Trust is read at `trust_at` when given (main's tip), else at `base` itself,
+    not at the merge base: a change cut from an old commit must not carry that old commit's trust. tree: a checkout
+    whose test files tier.py reads. -> (flags, tier's answer). Any failure gives the full weight, and says why."""
     try:
         base, head, start = _span(repo, base, head)
+        trust_rev = (subprocess.run(["git", "-C", repo, "rev-parse", "--verify", "--quiet", "--end-of-options",
+                                     trust_at + "^{commit}"], capture_output=True, text=True, check=True).stdout.strip()
+                     if trust_at else base)
         done = subprocess.run([sys.executable, os.path.join(HERE, "tier.py"), "--base", start, "--head", head,
-                               "--trust-at", base, *(["--tree", os.path.abspath(tree)] if tree else [])],
+                               "--trust-at", trust_rev, *(["--tree", os.path.abspath(tree)] if tree else [])],
                               cwd=repo, capture_output=True, text=True)
         if done.returncode != 0:
             raise RuntimeError(done.stderr.strip()[-300:] or f"tier.py exit {done.returncode}")
         answer = json.loads(done.stdout)
+        if answer["needs"].get("attack_after_merge") is True and base != trust_rev:
+            anc = subprocess.run(["git", "-C", repo, "merge-base", "--is-ancestor", "--end-of-options",
+                                  trust_rev, base], capture_output=True)
+            if anc.returncode not in (0, 1):
+                raise RuntimeError(f"merge-base exited {anc.returncode}")
+            if anc.returncode == 0:
+                m = tier.load_map()
+                earlier = trust.read_history(trust_rev, repo, m["trust"]["since"])
+                spec_landings = _read_speculative_landings(base, repo, trust_rev)
+                narrowed = set()
+                history = list(earlier)
+                for landing in spec_landings:
+                    hit = trust.narrowed_by(landing, history, m)
+                    if landing["subject"].startswith('Revert "') and not landing["paths"]:
+                        hit |= set(tier.LADDER_CLASSES)
+                    narrowed |= hit
+                    history.append(landing)
+                touched_ladder = {c for c in tier.LADDER_CLASSES if answer.get("classes", {}).get(c)}
+                if narrowed & touched_ladder:
+                    answer["needs"]["attack"] = True
+                    answer["needs"]["attack_after_merge"] = False
+                    reasons = answer.setdefault("reasons", {})
+                    if "attack_after_merge" in reasons:
+                        reasons["attack"] = reasons.pop("attack_after_merge")
+                    needs = answer["needs"]
+                    asked = [f for f in tier.FLAGS if f != "attack_after_merge" and needs[f]]
+                    classes = answer.get("classes") or {}
+                    total = sum(classes.values())
+                    unknown = answer.get("unknown_paths") or []
+                    answer["line"] = (
+                        f"{total} changed paths ({', '.join(f'{k} {v}' for k, v in sorted(classes.items())) or 'none'}): "
+                        + ("needs the fast checks and " + ", ".join(asked) if asked else "needs only the fast checks")
+                        + (f"; {len(unknown)} paths match no rule" if unknown else "")
+                        + "; narrowed by speculative defect signal"
+                    )
         return {f: answer["needs"][f] is True for f in FLAGS}, answer
     except Exception as e:  # could not compute: the full weight
         return dict(FULL), {"line": f"the tier could not be computed ({type(e).__name__}: {e}): "
@@ -606,7 +672,7 @@ def _say(text, key="GITHUB_STEP_SUMMARY"):
 
 def cmd_plan(a):
     plan(a.event, a.mode, FULL, a.for_)  # an event or a mode with no plan is refused before anything runs
-    flags, answer = tier_flags(a.repo or ".", a.base, a.head, a.tree or None)
+    flags, answer = tier_flags(a.repo or ".", a.base, a.head, a.tree or None, a.trust_at or None)
     need = plan(a.event, a.mode, flags, a.for_)
     out = {**{f: flags[f] for f in FLAGS}, **{"run_" + j: need[j] for j in JOBS}}
     if os.environ.get("GITHUB_OUTPUT"):
@@ -713,7 +779,7 @@ def cmd_verdict(a):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     verbs = ap.add_subparsers(dest="verb", required=True)
-    for verb, names in (("plan", ("event", "mode", "base", "head", "repo", "tree")),  # each verb its own options (#435)
+    for verb, names in (("plan", ("event", "mode", "base", "head", "repo", "tree", "trust-at")),  # each verb its own options (#435)
                         ("attack", ("attack", "after", "statuses", "head", "author", "event")),
                         ("approval", ("approval", "statuses", "head", "author", "event")),
                         ("verdict", ("jobs",)), ("number", ("ref",)), ("group", ("ref", "pull", "base", "head"))):
