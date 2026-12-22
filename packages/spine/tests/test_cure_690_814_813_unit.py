@@ -659,18 +659,14 @@ class Cure813ContestedSnapshotAndChainOrderTest(unittest.TestCase):
 
 
 class StandingMarksAndTenancyGuardTest(unittest.TestCase):
-    """Pin mark hygiene for all 4 lifted marks, preservation of #814, and
-    zero unscoped SQL statements in `packages/spine/appeal.py`."""
+    """Pin mark hygiene for all 5 lifted marks (`#690`, `#813`×3, and `#814`
+    `test_K11`) and zero unscoped SQL statements in `packages/spine/appeal.py`."""
 
     def test_four_marks_lifted_and_814_remains_marked(self):
         checked_files = {
             "packages/spine/tests/test_repeat_alarm_holds_attack.py": [],
             "packages/spine/tests/test_appeal_holder_answers.py": [],
-            "packages/spine/tests/test_appeal_holder_answers_attack.py": [
-                "packages.spine.tests.test_appeal_holder_answers_attack."
-                "RoundThree."
-                "test_K11_another_campus_s_open_transaction_refuses_her_holder_at_all",
-            ],
+            "packages/spine/tests/test_appeal_holder_answers_attack.py": [],
         }
         for rel, expected_ids in checked_files.items():
             with self.subTest(file=rel):

@@ -1573,12 +1573,20 @@ def _appeal_clock_row(cur) -> tuple:
 
 
 def start_appeal_clock(cur, *, tenant_id: str, appeal_id: str,
-                       provenance: dict | None) -> None:
+                       provenance: dict | None,
+                       opened_at: datetime | None = None) -> None:
     """Her clock starts when the door RECEIVED her contest: the server's own
     stamped `provenance.time` (`api/app.py::_server_provenance`; a queued
     contest keeps it through the drain), never later than now. Called by
     `appeal.open_appeal` inside its own transaction, after the appeal's
     insert. An unreadable or naive time stands in as now.
+
+    When `opened_at` is supplied (`appeal.open_appeal` dating rows with
+    post-lock `clock_timestamp()`), `started_at` clamps future door times
+    against `LEAST(clock_timestamp(), opened_at, received)` so
+    `appeal_clocks.started_at` matches `appeals.created_at` (migration 0142
+    admits `<= clock_timestamp() + 1s`) while preserving D1's floor clamp and
+    D2's `<= clock_timestamp()` clamp.
 
     (Round one of the attack, D1 and D2: never later than now, so the
     guard's refusal of a future start never refuses her contest; and never
@@ -1587,6 +1595,9 @@ def start_appeal_clock(cur, *, tenant_id: str, appeal_id: str,
     before it is clamped to it: her appeal is due sooner, never silent.)"""
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     appeal_id = require_canonical_uuid(appeal_id, field="appeal_id")
+    norm_opened_at = (
+        _normalize_opened_at(opened_at) if opened_at is not None else None
+    )
     received = None
     if type(provenance) is dict:
         raw_time = provenance.get("time")
@@ -1596,6 +1607,13 @@ def start_appeal_clock(cur, *, tenant_id: str, appeal_id: str,
                 received = _normalize_opened_at(moment)
             except (TypeError, ValueError):
                 received = None
+    if norm_opened_at is not None:
+        cur.execute(
+            "INSERT INTO spine.appeal_clocks (tenant_id, appeal_id, started_at) "
+            "VALUES (%s, %s, GREATEST(LEAST(clock_timestamp(), %s::timestamptz, "
+            "%s::timestamptz), %s::timestamptz))",
+            (tenant_id, appeal_id, norm_opened_at, received, APPEAL_INSTANTS[0]))
+        return
     cur.execute(
         "INSERT INTO spine.appeal_clocks (tenant_id, appeal_id, started_at) "
         "VALUES (%s, %s, GREATEST(LEAST(now(), %s::timestamptz), "

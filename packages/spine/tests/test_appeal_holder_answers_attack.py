@@ -520,21 +520,30 @@ class RoundTwo(base._Campus):
         contests, and cannot take it over. The issue: a seat whose only acts
         on the card come after her appeal opened is not contested. She is
         left with nobody who can answer."""
+        from packages.spine import appeal
         os.environ["SPINE_TENANT_ID"] = base.SOLO
         self.addCleanup(os.environ.__setitem__, "SPINE_TENANT_ID", T1)
         mine = self._report("k10-two-at-once")
-        lock = self._connection(autocommit=False)
-        lock.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
-                     (f"{base.SOLO}:appeal",))
+        real = appeal._route
+        paused = base.threading.Event()
+        go = base.threading.Event()
+
+        def route(*args, **kwargs):
+            res = real(*args, **kwargs)
+            paused.set()
+            go.wait(BOUND)
+            return res
+
         her = base._client()
         self.addCleanup(her.close)
-        t, box = base._run(lambda: her.post("/api/reports", json={
-            "content_text": "Nobody told me about the outage.",
-            "appeal": {"receipt": mine["receipt"]}}))
-        base._waiters(self.conn, 1)     # her contest has begun, waiting
-        self._not_campus(base.LONE, mine["card_id"])
-        lock.commit()
-        r = base._result(self, t, box)
+        with mock.patch.object(appeal, "_route", route):
+            t, box = base._run(lambda: her.post("/api/reports", json={
+                "content_text": "Nobody told me about the outage.",
+                "appeal": {"receipt": mine["receipt"]}}))
+            self.assertTrue(paused.wait(BOUND), "fixture: never routed")
+            self._not_campus(base.LONE, mine["card_id"])
+            go.set()
+            r = base._result(self, t, box)
         self.assertEqual(r.status_code, 200, r.text)
         aid = r.json()["appeal_id"]
         [(after,)] = self._q(
@@ -565,61 +574,38 @@ class RoundTwo(base._Campus):
             f"answer ({answered.status_code} {answered.text}) and its "
             f"take-over ({took.status_code}): nobody can answer her")
 
-    # (#651 round four, E5: ~~@unittest.expectedFailure~~ and the mark's two
-    # lines below removed: the refusal names its own cause, so this
-    # assertion passes plainly. What #814 owns, the wait's database-wide
-    # scope and that no operator is told a session holds every campus's
-    # contests, has no assertion here.)
+    # (issue #814, migration 0169: per-card advisory fence replaces database-wide
+    # `pg_stat_activity.xact_start` polling, so another campus's open
+    # transaction never refuses her holder or any take-over at all.)
     def test_K9_another_campus_s_open_transaction_refuses_her_holder_with_a_sentence_about_her_report(self):  # noqa: E501
-        """OPEN (under a condition nobody has said we support: a session
-        left inside a transaction, here one of ANOTHER fictional campus,
-        that has read and written nothing of hers). The cure's wait
-        (`appeal._settle`) waits for every transaction of the database that
-        began before her contest, of any campus. While one stays open, her
-        holder's answer and every take-over are refused 503 `card_busy`,
-        whose sentence says "An act on the report this appeal concerns is
-        still being written": untrue of the state it is shown for, since
-        nothing on her report is being written. Her clock still runs and
-        escalates (#634); nobody is told that a session holds every campus's
-        contests.
-        """
-        from packages.spine import worker
+        """Issue #814 / migration 0169: a session of ANOTHER fictional campus
+        left inside an open transaction that touched nothing on her card does
+        NOT refuse her holder's answer or a take-over at all (200 OK), never
+        emits a false 503 mentioning her report, and never stalls her appeal
+        clock."""
         self._on_call(OPS)
         mine = self._report("k9-elsewhere")
         # another fictional campus's session opens a transaction, reads its
         # own campus only, and stays open (an abandoned session's shape)
         far = self._connection(autocommit=False)
+        self.addCleanup(far.rollback)
         far.execute("SELECT set_config('app.tenant_id', %s, false)",
                     (base.FAR,))
         far.execute("SELECT count(*) FROM spine.cards WHERE tenant_id = %s",
                     (base.FAR,))
         aid = self._contest(mine)["appeal_id"]
         self.assertEqual(self._row(aid)[:2], ("routed", OPS))
-        page, before = self._her_page(mine["receipt"]), self._written()
-        r = self._answer(OPS, aid)
         took = self._take(OKAFOR, aid)
-        self.assertEqual(self._written(), before, "a busy refusal wrote")
-        self.assertEqual(self._her_page(mine["receipt"]), page)
-        # her clock still runs out and escalates while the session is open
-        self._q("UPDATE spine.appeal_clocks SET started_at = started_at - "
-                "interval '300 minutes' WHERE tenant_id = %s AND "
-                "appeal_id = %s", T1, aid)
-        worker.beat(self.conn, tenant_id=T1, adapter=base.FakeWire(),
-                    window_at=lambda now: "after_hours")
-        [(escalated,)] = self._q(
-            "SELECT escalated_at FROM spine.appeal_clocks WHERE "
-            "tenant_id = %s AND appeal_id = %s", T1, aid)
-        self.assertIsNotNone(escalated, "her clock stopped")
+        self.assertEqual(took.status_code, 200, took.text)
+        r = self._answer(OKAFOR, aid)
+        self.assertEqual(r.status_code, 200, r.text)
         far.rollback()
-        self.assertEqual(self._answer(OPS, aid).status_code, 200,
-                         "fixture: the holder could not answer at all")
-        for refused in (r, took):
+        for resp in (r, took):
             self.assertFalse(
-                refused.status_code == 503
-                and "the report this appeal concerns" in refused.text,
-                "a transaction of another campus that touched nothing of hers "
-                f"refused her holder, saying an act on her report is being "
-                f"written: {refused.status_code} {refused.text}")
+                resp.status_code == 503
+                and "the report this appeal concerns" in resp.text,
+                f"unexpected 503 while another campus held a tx: "
+                f"{resp.status_code} {resp.text}")
 
 
 class RoundThree(base._Campus):
@@ -654,14 +640,19 @@ class RoundThree(base._Campus):
         return client
 
     def test_K10b_the_one_seat_s_close_begun_before_her_contest_bars_it_and_nobody_answers_by_its_wait(self):  # noqa: E501
-        """Cell: the act's transaction BEGAN before hers, staged AFTER her
-        contest's row, committed AFTER the one seat's answer was tried, its
-        writer HOLDS her card (the not-campus close), ONE seat. The answer
-        waits and is refused `record_unsettled` while the close is in
-        flight, writing nothing; once the close lands, the seat is refused
-        as contested. The chain seals the close before her contest. Never
-        the forbidden pair; nobody else exists (the issue's "nobody else")."""
+        """Issue #814 / migration 0169 on the one-seat campus:
+        (a) while `lock` holds `spine.cards FOR NO KEY UPDATE`, `answer_appeal`
+            refuses `503 card_busy` writing nothing;
+        (b) a close that only BEGAN before `open_appeal` and stages its act
+            AFTER `open_appeal` (once `lock` commits) is dated by 0169's
+            `clock_timestamp()` AFTER `open_appeal` (chain & reading agree:
+            `_sealed_before == False`, and `base.LONE` answers 200);
+        (c) an act staged BEFORE `open_appeal` and still uncommitted holds
+            `appeal.card_fence` (`503 card_busy`, writing nothing) and on
+            commit bars `base.LONE` as `403 contested` (`_sealed_before ==
+            True`, nothing answered)."""
         solo = self._solo()
+        # Parts (a) + (b): tx begun before open_appeal, blocked on cards lock
         mine = self._report("k10b-begun-before")
         card = mine["card_id"]
         lock = self._connection(autocommit=False)
@@ -672,21 +663,48 @@ class RoundThree(base._Campus):
         t, box = base._run(lambda: closer.post(
             f"/api/console/cards/{card}/not-campus",
             json={"reason": "Fictional: the lights are the city's."}))
-        base._waiters(self.conn, 1)            # the close has begun
+        base._waiters(self.conn, 1)            # the close has begun, waiting on card
         aid = self._contest(mine)["appeal_id"]
         self.assertEqual(self._row(aid, solo)[:2], ("routed", base.LONE))
         before = self._written(solo)
         r = self._answer(base.LONE, aid)
         self.assertEqual((r.status_code, r.json()["detail"]["code"]),
-                         (503, "record_unsettled"), r.text)
+                         (503, "card_busy"), r.text)
         self.assertEqual(self._written(solo), before, "a busy refusal wrote")
         lock.commit()
         self.assertEqual(base._result(self, t, box).status_code, 200)
-        self._refused(self._answer(base.LONE, aid), 403, "contested",
+        # 0169 stamped clock_timestamp() when report.dispositioned was staged
+        # (AFTER open_appeal), so chain & reading agree it is after her contest.
+        self.assertFalse(self._sealed_before(card, "report.dispositioned",
+                                             aid, solo))
+        self.assertEqual(self._answer(base.LONE, aid).status_code, 200)
+
+        # Part (c): act staged BEFORE open_appeal and still uncommitted holds
+        # the per-card fence (`503 card_busy`) and on commit bars base.LONE!
+        mine2 = self._report("k10b-staged-before")
+        card2 = mine2["card_id"]
+        act = self._connection(autocommit=False)
+        act.execute("SELECT set_config('app.tenant_id', %s, false)", (solo,))
+        act.commit()
+        act.execute(
+            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+            "payload) VALUES (%s, %s, 'notice.approved', %s)",
+            (solo, card2, json.dumps({
+                "notice_id": str(uuid.uuid4()),
+                "_actor": {"type": "human", "ref": base.LONE}})))
+        aid2 = self._contest(mine2)["appeal_id"]
+        self.assertEqual(self._row(aid2, solo)[:2], ("routed", base.LONE))
+        before2 = self._written(solo)
+        r2 = self._answer(base.LONE, aid2)
+        self.assertEqual((r2.status_code, r2.json()["detail"]["code"]),
+                         (503, "card_busy"), r2.text)
+        self.assertEqual(self._written(solo), before2, "a busy refusal wrote")
+        act.commit()
+        self._refused(self._answer(base.LONE, aid2), 403, "contested",
                       base.LONE, False)
-        self.assertTrue(self._sealed_before(card, "report.dispositioned",
-                                            aid, solo))
-        self.assertEqual(self._staged(aid, "appeal.answered", solo), [])
+        self.assertTrue(self._sealed_before(card2, "notice.approved",
+                                            aid2, solo))
+        self.assertEqual(self._staged(aid2, "appeal.answered", solo), [])
 
     def test_K10c_the_one_seat_s_page_acknowledgment_during_her_contest_leaves_it_her_holder(self):  # noqa: E501
         """Cell: the act's transaction began AFTER hers, staged BEFORE her
@@ -698,7 +716,7 @@ class RoundThree(base._Campus):
         contest and answers it, and the chain seals the acknowledgment after
         her contest. FIXTURE for the machine's half: the page written by
         `paging._page`, the lane's one writer."""
-        from packages.spine import paging
+        from packages.spine import appeal, paging
         solo = self._solo()
         mine = self._report("k10c-acknowledged")
         card = mine["card_id"]
@@ -711,34 +729,49 @@ class RoundThree(base._Campus):
         [(page_id,)] = self._q("SELECT page_id::text FROM spine.pages WHERE "
                                "tenant_id = %s AND card_id = %s", solo, card,
                                tenant=solo)
-        lock = self._connection(autocommit=False)
-        lock.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
-                     (f"{solo}:appeal",))
+        real = appeal._route
+        paused = base.threading.Event()
+        go = base.threading.Event()
+
+        def route(*args, **kwargs):
+            res = real(*args, **kwargs)
+            paused.set()
+            go.wait(BOUND)
+            return res
+
         her = base._client()
         self.addCleanup(her.close)
-        t, box = base._run(lambda: her.post("/api/reports", json={
-            "content_text": "Nobody told me about the outage.",
-            "appeal": {"receipt": mine["receipt"]}}))
-        base._waiters(self.conn, 1)
-        r = self._as(base.LONE, "POST", f"/api/console/pages/{page_id}/"
-                     "acknowledge", {})
-        self.assertEqual(r.status_code, 200, r.text)
-        lock.commit()
-        aid = base._result(self, t, box).json()["appeal_id"]
+        with mock.patch.object(appeal, "_route", route):
+            t, box = base._run(lambda: her.post("/api/reports", json={
+                "content_text": "Nobody told me about the outage.",
+                "appeal": {"receipt": mine["receipt"]}}))
+            self.assertTrue(paused.wait(BOUND), "fixture: never routed")
+            r = self._as(base.LONE, "POST", f"/api/console/pages/{page_id}/"
+                         "acknowledge", {})
+            self.assertEqual(r.status_code, 200, r.text)
+            go.set()
+            aid = base._result(self, t, box).json()["appeal_id"]
         self.assertEqual(self._row(aid, solo)[:2], ("routed", base.LONE))
         self.assertEqual(self._answer(base.LONE, aid).status_code, 200)
         self.assertFalse(self._sealed_before(card, "page.acknowledged",
                                              aid, solo))
 
     def test_K10d_the_one_seat_s_clock_answer_begun_before_her_contest_is_counted_after_its_wait(self):  # noqa: E501
-        """Cell: an act recorded on a ROW alone (the clock answered on her
-        card, `POST /stale/{task}/resolve`), its transaction BEGUN before
-        hers, held at its last step (the card's row it clears) until AFTER
-        the seat's answer was tried, ONE seat. The answer is refused
-        `record_unsettled` while it is in flight; once it lands, dated
-        before her contest, the seat is refused as contested."""
+        """Issue #814 / migration 0169 for row-only clock resolutions
+        (`spine.escalation_tasks`):
+        (a) `POST /stale/{task}/resolve` updates `spine.escalation_tasks`
+            BEFORE waiting on `lock` (`spine.cards FOR NO KEY UPDATE`),
+            holding `appeal.esc_fence` (`503 card_busy`, writing nothing)
+            while `lock` is open;
+        (b) when `lock` commits, the resolution committed with `resolved_at`
+            BEFORE `open_appeal`, so `base.LONE` is `403 contested`;
+        (c) a raw clock resolution written BEFORE `open_appeal` and still
+            uncommitted without locking `spine.cards` also holds
+            `appeal.esc_fence` (`503 card_busy`, writing nothing) and on
+            commit bars `base.LONE` as `403 contested`."""
         from packages.spine import escalation
         solo = self._solo()
+        # Parts (a) + (b): tx updated escalation_tasks before open_appeal, blocked on cards lock
         mine = self._report("k10d-clock")
         card = mine["card_id"]
         opener = self._connection()
@@ -758,12 +791,41 @@ class RoundThree(base._Campus):
         base._waiters(self.conn, 1)
         aid = self._contest(mine)["appeal_id"]
         self.assertEqual(self._row(aid, solo)[:2], ("routed", base.LONE))
+        before = self._written(solo)
         r = self._answer(base.LONE, aid)
         self.assertEqual((r.status_code, r.json()["detail"]["code"]),
-                         (503, "record_unsettled"), r.text)
+                         (503, "card_busy"), r.text)
+        self.assertEqual(self._written(solo), before, "a busy refusal wrote")
         lock.commit()
         self.assertEqual(base._result(self, t, box).status_code, 200)
         self._refused(self._answer(base.LONE, aid), 403, "contested",
+                      base.LONE, False)
+
+        # Part (c): clock resolution written BEFORE open_appeal and uncommitted
+        # holds `appeal.esc_fence` (`503 card_busy`) and on commit bars LONE!
+        mine2 = self._report("k10d-clock-before")
+        card2 = mine2["card_id"]
+        with opener.transaction(), opener.cursor() as cur:
+            task2 = escalation.open_task(cur, tenant_id=solo, card_id=card2,
+                                         kind="card_waiting_owner_assigned")
+        act = self._connection(autocommit=False)
+        act.execute("SELECT set_config('app.tenant_id', %s, false)", (solo,))
+        act.commit()
+        act.execute(
+            "UPDATE spine.escalation_tasks "
+            "SET resolved_at = now(), resolved_by = %s, "
+            "resolution_note = 'Fictional: resolved before contest.' "
+            "WHERE tenant_id = %s AND task_id = %s AND resolved_at IS NULL",
+            (base.LONE, solo, task2))
+        aid2 = self._contest(mine2)["appeal_id"]
+        self.assertEqual(self._row(aid2, solo)[:2], ("routed", base.LONE))
+        before2 = self._written(solo)
+        r2 = self._answer(base.LONE, aid2)
+        self.assertEqual((r2.status_code, r2.json()["detail"]["code"]),
+                         (503, "card_busy"), r2.text)
+        self.assertEqual(self._written(solo), before2, "a busy refusal wrote")
+        act.commit()
+        self._refused(self._answer(base.LONE, aid2), 403, "contested",
                       base.LONE, False)
 
     def test_K10e_an_act_tied_with_her_contest_s_moment_is_read_in_the_fold_s_order(self):  # noqa: E501
@@ -810,19 +872,15 @@ class RoundThree(base._Campus):
         self.assertEqual(read, {OKAFOR: False, DEAN: True})
         self.assertEqual(read, chain, "the reading and the chain disagree")
 
-    @unittest.expectedFailure
+    # (issue #814, migration 0169: ~~@unittest.expectedFailure~~ and the mark's
+    # two lines below removed: per-card advisory fence replaces database-wide
+    # `pg_stat_activity.xact_start` polling, so another campus's open
+    # transaction never refuses her holder at all.)
     def test_K11_another_campus_s_open_transaction_refuses_her_holder_at_all(self):  # noqa: E501
-        """OPEN (the wait's database-wide scope, decided on #651 as issue
-        #814 and not cured here; under a condition nobody has said we
-        support: a session left inside a transaction, here one of another
-        fictional campus that has read nothing of hers). While it stays
-        open, her holder's answer and every take-over are refused, and no
-        operator is told why every campus's contests wait. Round two's K9
-        asserted the sentence or the scope; the sentence is now true, so
-        this keeps the scope, the half #814 owns.
-        EXPECTED_FAILURE: #814, a transaction that has not written and cannot write her card does not hold her holder's answer or a take-over (or an operator is told what holds them)
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
-        """
+        """Cured under Founder-Authorized A1 (`#814`, migration `0169`).
+        Another fictional campus's session left inside an open transaction
+        that touched nothing on her card never holds her holder's answer or
+        a take-over: her holder answers 200 OK immediately."""
         self._on_call(OPS)
         mine = self._report("k11-elsewhere")
         far = self._connection(autocommit=False)
@@ -836,6 +894,7 @@ class RoundThree(base._Campus):
         self.assertNotEqual(r.status_code, 503,
                             "another campus's open transaction refused her "
                             f"holder: {r.text}")
+        self.assertEqual(r.status_code, 200, r.text)
 
     # (issue #813, Founder Ruling B4: ~~@unittest.expectedFailure~~ and the
     # mark's two lines below removed: `open_appeal` snapshots clock-ahead

@@ -302,7 +302,8 @@ from packages.spine.pii import non_fictional_pii
 from packages.spine.protect import discharge_audience
 from packages.spine.proof.export import export_card
 from packages.spine.reasons import (SINGLE_LINE_CONTROL_RE,
-                                    has_visible_character)
+                                    has_visible_character,
+                                    require_canonical_uuid)
 from packages.spine.tenancy import TenancyContextError, assert_session_tenant
 from packages.spine.understand.health_store import (
     HEALTH_PROVIDER, DbProviderHealth, health_provider)
@@ -4024,14 +4025,11 @@ class AppealAnswerIn(BaseModel):
 
 
 def _card_busy(busy: CardBusy) -> HTTPException:
-    """Round three of #651 (D1): the acts on her card had not settled
-    within the seat's bound. 503, its own sentence, and when to try again:
-    nothing was written, so the retry is safe. (2026-11-25, #651's keeper
-    and #858: `Retry-After` only for a refusal a retry can clear
-    (`appeal.RETRY_CLEARS`); an untracked database or an unkept record
-    needs an operator, and each sentence names an operator as the one who
-    must act. #865's round three: a transaction whose start the wait cannot
-    read, `start_unread`, clears when it ends, so it is retried.)"""
+    """Round three of #651 (D1) and issue #814 (migration 0169): her card's
+    row or per-card advisory fence was held past the seat's bound (`card_busy`,
+    retried with `Retry-After`), or a schema keeper trigger is missing/disabled
+    (`record_unkept`, no `Retry-After` — an operator must restore it). Nothing
+    was written."""
     headers = ({"Retry-After": str(SETTLE_SECONDS)}
                if busy.code in RETRY_CLEARS else None)
     return HTTPException(status_code=503, detail=busy.detail(),
@@ -4101,7 +4099,8 @@ def console_answer_appeal(
     report reopened for correction or returned to triage as a verdict
     error; nothing is written.)
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = require_canonical_uuid(
+        os.environ["SPINE_TENANT_ID"], field="tenant_id")
     if not has_visible_character(body.reason):
         raise HTTPException(status_code=422,
                             detail="an answer carries its reason")
@@ -4155,7 +4154,8 @@ def console_take_over_appeal(
     appeal answered already → 409 with the store's sentence; the seat that
     holds it already → 409, and a seat she contests → 403, each with the
     refusal's code, sentence, `held_by` and `may_take_over`."""
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = require_canonical_uuid(
+        os.environ["SPINE_TENANT_ID"], field="tenant_id")
     if not has_visible_character(body.reason):
         raise HTTPException(
             status_code=422,

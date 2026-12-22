@@ -1,0 +1,8 @@
+# Issue #814: per-card advisory fence and clock_timestamp() dating for appeal
+# contested-seat determination across spine.event_staging,
+# spine.escalation_tasks, and spine.assignment_states.
+# Additive only: drops, replaces, widens, and grants nothing; adds 3
+# ENABLE ALWAYS TRIGGER and 0 ENABLE ROW LEVEL SECURITY.
+weakenings = []
+always_triggers = 3
+enable_rls = 0

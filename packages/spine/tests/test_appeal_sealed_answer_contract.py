@@ -219,6 +219,7 @@ class SealedAppealAnswerContract(unittest.TestCase):
             ("1s",),                # _hold_cards: current_setting lock_timeout
             ("routed", SEAT, CARD_ID, True, now),  # _locked: short FOR UPDATE
             (SEAT, False, None),                   # _locked: post-lock meta
+            (3,),                   # _fence_cards: _assert_card_fence_kept (0169)
             (False,),               # _shield
             (False,),               # _contests
             (now,),                 # _stage_under_the_lock: clock_timestamp()
@@ -389,6 +390,7 @@ class SealedAppealAnswerContract(unittest.TestCase):
                 ("1s",),                               # current_setting
                 ("routed", SEAT, CARD_ID, True, now),  # _locked: FOR UPDATE
                 (SEAT, False, None),                   # _locked: meta
+                (3,),                                  # _fence_cards: _assert_card_fence_kept (0169)
                 (False,),                              # _shield
                 (False,),                              # _contests
                 (now,),                                # clock_timestamp()
@@ -443,6 +445,7 @@ class SealedAppealAnswerContract(unittest.TestCase):
                     ("1s",),
                     ("routed", SEAT, CARD_ID, True, now),
                     (SEAT, False, None),
+                    (3,),
                     (False,),
                     (False,),
                 ])
@@ -480,6 +483,7 @@ class SealedAppealAnswerContract(unittest.TestCase):
             ("1s",),
             ("routed", SEAT, CARD_ID, True, now),
             (SEAT, False, None),
+            (3,),
             (False,),
             (False,),
             (now,),
@@ -512,6 +516,7 @@ class SealedAppealAnswerContract(unittest.TestCase):
             ("1s",),
             ("routed", "other-seat", CARD_ID, True, now),
             ("other-seat", False, None),
+            (3,),
             (False,),
             (False,),
             (now,),
@@ -556,6 +561,7 @@ class SealedAppealAnswerContract(unittest.TestCase):
             ("1s",),
             ("routed", SEAT, CARD_ID, True, now),
             (SEAT, False, None),
+            (3,),
             (False,),
             (False,),
             (now,),
