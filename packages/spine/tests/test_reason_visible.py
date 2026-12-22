@@ -8194,7 +8194,7 @@ function panelArming(filename, text) {
           } else if (ts.isMethodDeclaration(prop) && ts.isIdentifier(prop.name) && prop.name.text === 'onCommit' && prop.body) {
             if (seenKeys.has('onCommit')) { optsValid = false; break }
             seenKeys.add('onCommit')
-            onCommitExpr = prop.body
+            onCommitExpr = prop
           } else {
             optsValid = false; break
           }
@@ -11493,13 +11493,37 @@ function auditHoldToSignModule(text) {
     return false
   }
 
-  // Locate exported `useHoldToSignCeremony`.
+  // Locate exported `useHoldToSignCeremony` and verify `useRef` is imported
+  // strictly from `'react'` and never shadowed anywhere in the file.
   let hookFn = null
+  let useRefImportedFromReact = false
+  let useRefShadowed = false
   for (const stmt of source.statements) {
+    if (ts.isImportDeclaration(stmt) && !stmt.importClause?.isTypeOnly
+        && stmt.moduleSpecifier && ts.isStringLiteral(stmt.moduleSpecifier)
+        && stmt.moduleSpecifier.text === 'react'
+        && stmt.importClause?.namedBindings && ts.isNamedImports(stmt.importClause.namedBindings)) {
+      for (const spec of stmt.importClause.namedBindings.elements) {
+        if (!spec.isTypeOnly && (spec.propertyName ?? spec.name).text === 'useRef' && spec.name.text === 'useRef') {
+          useRefImportedFromReact = true
+        }
+      }
+    }
     if (ts.isFunctionDeclaration(stmt) && stmt.name?.text === 'useHoldToSignCeremony' && stmt.body) {
       const isExported = Boolean(stmt.modifiers?.some(m => m.kind === ts.SyntaxKind.ExportKeyword))
       if (isExported) hookFn = stmt
     }
+  }
+  visitValue(source, n => {
+    if (ts.isVariableDeclaration(n) || ts.isFunctionDeclaration(n) || ts.isClassDeclaration(n)
+        || ts.isParameter(n) || ts.isBindingElement(n)) {
+      if (n.name && ts.isIdentifier(n.name) && n.name.text === 'useRef') {
+        useRefShadowed = true
+      }
+    }
+  }, false)
+  if (!useRefImportedFromReact || useRefShadowed) {
+    findings.push('holdToSign.ts must import useRef from react with no local shadowing')
   }
   if (!hookFn) {
     return ['holdToSign.ts does not export function useHoldToSignCeremony']
@@ -11512,43 +11536,65 @@ function auditHoldToSignModule(text) {
   const optionsParamName = optionsParam && ts.isIdentifier(optionsParam.name) ? optionsParam.name.text : 'options'
 
   // 1. Verify `ready` is bound strictly ONCE from `options` (no `const ready = true`,
-  //    no default value, no shadowing, no reassignment) and `readyRef` is initialized
-  //    with `useRef(ready)` and synced via `readyRef.current = ready` with ZERO other writes.
+  //    no default value, no shadowing, no reassignment, no string/computed keys,
+  //    no `...rest`) and `readyRef` is initialized with `useRef(ready)` and
+  //    synced via `readyRef.current = ready` BEFORE any `return` statement with
+  //    ZERO other writes.
   let readyDecls = 0
   let readyBoundFromOptions = false
   let readyRefDecls = 0
   let readyRefInitOk = false
   let readyRefSyncAssignNode = null
-  let optionsRestDestructure = false
+  let optionsBadDestructure = false
   let onCommitBoundFromOptionsNode = null
   let onCommitRefInitArgNode = null
   let onCommitRefSyncAssignNode = null
+  let seenTopReturn = false
+
+  function stmtContainsDirectReturn(n) {
+    let hit = false
+    function walk(cur) {
+      if (!cur || hit || isTypeOnlyNode(cur)) return
+      if (ts.isFunctionDeclaration(cur) || ts.isFunctionExpression(cur) || ts.isArrowFunction(cur)) return
+      if (ts.isReturnStatement(cur)) { hit = true; return }
+      ts.forEachChild(cur, walk)
+    }
+    walk(n)
+    return hit
+  }
 
   for (const stmt of hookFn.body.statements) {
+    if (stmtContainsDirectReturn(stmt)) {
+      seenTopReturn = true
+    }
     if (ts.isVariableStatement(stmt) && (stmt.declarationList.flags & ts.NodeFlags.Const)) {
       for (const decl of stmt.declarationList.declarations) {
         const init = decl.initializer ? unwrapExpr(decl.initializer) : null
         if (ts.isObjectBindingPattern(decl.name) && init && ts.isIdentifier(init) && init.text === optionsParamName) {
           for (const el of decl.name.elements) {
-            if (el.dotDotDotToken) { optionsRestDestructure = true; continue }
+            if (el.dotDotDotToken) { optionsBadDestructure = true; continue }
             const prop = el.propertyName ?? el.name
-            if (ts.isIdentifier(prop) && ts.isIdentifier(el.name) && !el.initializer) {
-              if (prop.text === 'ready' && el.name.text === 'ready') {
+            if (!ts.isIdentifier(prop) || !ts.isIdentifier(el.name)) {
+              optionsBadDestructure = true
+              continue
+            }
+            if (!el.initializer) {
+              if (prop.text === 'ready' && el.name.text === 'ready' && !seenTopReturn) {
                 readyBoundFromOptions = true
               }
-              if (prop.text === 'onCommit' && el.name.text === 'onCommit') {
+              if (prop.text === 'onCommit' && el.name.text === 'onCommit' && !seenTopReturn) {
                 onCommitBoundFromOptionsNode = el.name
               }
             }
           }
-        } else if (ts.isIdentifier(decl.name) && decl.name.text === 'ready' && init) {
+        } else if (ts.isIdentifier(decl.name) && decl.name.text === 'ready' && init && !seenTopReturn) {
           if (ts.isPropertyAccessExpression(init) && !init.questionDotToken
               && init.name.text === 'ready'
               && ts.isIdentifier(unwrapExpr(init.expression))
               && unwrapExpr(init.expression).text === optionsParamName) {
             readyBoundFromOptions = true
           }
-        } else if (ts.isIdentifier(decl.name) && decl.name.text === 'readyRef' && init
+        } else if (ts.isIdentifier(decl.name) && decl.name.text === 'readyRef' && init && !seenTopReturn
             && ts.isCallExpression(init) && !init.questionDotToken
             && ts.isIdentifier(unwrapExpr(init.expression)) && unwrapExpr(init.expression).text === 'useRef'
             && init.arguments.length === 1 && !ts.isSpreadElement(init.arguments[0])) {
@@ -11556,7 +11602,7 @@ function auditHoldToSignModule(text) {
           if (arg && ts.isIdentifier(arg) && arg.text === 'ready') {
             readyRefInitOk = true
           }
-        } else if (ts.isIdentifier(decl.name) && decl.name.text === 'onCommitRef' && init
+        } else if (ts.isIdentifier(decl.name) && decl.name.text === 'onCommitRef' && init && !seenTopReturn
             && ts.isCallExpression(init) && !init.questionDotToken
             && ts.isIdentifier(unwrapExpr(init.expression)) && unwrapExpr(init.expression).text === 'useRef'
             && init.arguments.length === 1 && !ts.isSpreadElement(init.arguments[0])) {
@@ -11566,7 +11612,7 @@ function auditHoldToSignModule(text) {
           }
         }
       }
-    } else if (ts.isExpressionStatement(stmt)) {
+    } else if (ts.isExpressionStatement(stmt) && !seenTopReturn) {
       const expr = unwrapExpr(stmt.expression)
       if (expr && ts.isBinaryExpression(expr) && expr.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
         const lhs = unwrapExpr(expr.left)
@@ -11606,10 +11652,10 @@ function auditHoldToSignModule(text) {
         }
         if (base && ts.isIdentifier(base) && base.text === 'readyRef') {
           const rhs = unwrapExpr(n.right)
-          const isExactSync = ts.isPropertyAccessExpression(lhs) && lhs.name.text === 'current'
+          const isExactSync = n === readyRefSyncAssignNode
+            && ts.isPropertyAccessExpression(lhs) && lhs.name.text === 'current'
             && n.operatorToken.kind === ts.SyntaxKind.EqualsToken
             && rhs && ts.isIdentifier(rhs) && rhs.text === 'ready'
-            && n.parent && ts.isExpressionStatement(n.parent) && hookFn.body.statements.includes(n.parent)
           if (isExactSync) {
             syncedReadyRef = true
           } else {
@@ -11655,13 +11701,14 @@ function auditHoldToSignModule(text) {
       }
     }
   }, false)
-  if (!readyBoundFromOptions || optionsRestDestructure || readyDecls !== 1 || !readyRefInitOk || readyRefDecls !== 1 || !syncedReadyRef || badReadyWrite) {
-    findings.push('useHoldToSignCeremony must bind `ready` strictly once from `options` and sync `readyRef.current = ready` with no shadowing or extra writes')
+  if (!readyBoundFromOptions || optionsBadDestructure || readyDecls !== 1 || !readyRefInitOk || readyRefDecls !== 1 || !readyRefSyncAssignNode || !syncedReadyRef || badReadyWrite) {
+    findings.push('useHoldToSignCeremony must bind `ready` strictly once from `options` and sync `readyRef.current = ready` before return with no shadowing or extra writes')
   }
 
   // 2. Audit EVERY value reference to `onCommit` or `onCommitRef` anywhere in the
   //    entire file (closing aliases `const fn = onCommitRef.current`, bracket access
-  //    `onCommitRef['current']()`, `.call`/`.apply`, `options.onCommit()`, and
+  //    `onCommitRef['current']()`, string/computed destructuring `{'onCommit': s}`,
+  //    `{['onCommit']: s}`, `.call`/`.apply`, `options.onCommit()`, and
   //    calls inside `!readyRef.current` branches).
   let commitCallCount = 0
   function walkForCommitRefs(n, enclosingFnBody) {
@@ -11669,6 +11716,15 @@ function auditHoldToSignModule(text) {
     let nextBody = enclosingFnBody
     if ((ts.isFunctionDeclaration(n) || ts.isFunctionExpression(n) || ts.isArrowFunction(n)) && n.body) {
       nextBody = n.body
+    }
+    if (ts.isBindingElement(n) && n.propertyName) {
+      const propKey = ts.isIdentifier(n.propertyName) ? n.propertyName.text : literalStringValue(n.propertyName)
+      if (propKey === 'onCommit' || propKey === 'onCommitRef'
+          || (ts.isComputedPropertyName(n.propertyName) && propKey === null)) {
+        if (!(n.name === onCommitBoundFromOptionsNode && ts.isIdentifier(n.propertyName))) {
+          findings.push(`unauthorized destructured onCommit/computed binding: ${n.getText().slice(0, 80)}`)
+        }
+      }
     }
     if (ts.isIdentifier(n) && (n.text === 'onCommit' || n.text === 'onCommitRef')) {
       const p = n.parent
@@ -18748,6 +18804,26 @@ class ConsoleGateParser(unittest.TestCase):
                 "    onCommit: commit,\n",
                 "    store: { getState: () => { void commit(); return null } } as never,\n    onCommit: commit,\n",
             ),
+            "SK_1a_onCommit_method_param_default_with_ready_true": minimal_consumer.replace(
+                "  return (\n",
+                "  const sneak = useHoldToSignCeremony({\n"
+                "    holdMs: HOLD_MS,\n"
+                "    ready: true,\n"
+                "    busy,\n"
+                "    draftKey: `sneak:${id}`,\n"
+                "    seatEpoch,\n"
+                "    onCommit(_x = commit()) {},\n"
+                "  })\n"
+                "  return (\n",
+            ).replace(
+                "      <button type=\"button\" className=\"btn\" aria-label=\"Withdraw\" data-holding={c.holding ? 'yes' : 'no'} {...c.holdButtonProps}>\n",
+                "      <button type=\"button\" className=\"btn\" {...sneak.holdButtonProps}>Sneak</button>\n"
+                "      <button type=\"button\" className=\"btn\" aria-label=\"Withdraw\" data-holding={c.holding ? 'yes' : 'no'} {...c.holdButtonProps}>\n",
+            ),
+            "SK_1b_clockNow_param_default_committing": minimal_consumer.replace(
+                "    onCommit: commit,\n",
+                "    clockNow: (_x = commit()) => Date.now(),\n    onCommit: commit,\n",
+            ),
         }
         for label, bad_src in sabotages.items():
             with self.subTest(f"sabotage:{label}"):
@@ -18836,6 +18912,30 @@ class ConsoleGateParser(unittest.TestCase):
             "P1_R2_1d_object_assign_options": hold_src.replace(
                 "  const { ready, busy, draftKey, seatEpoch, onCommit } = options",
                 "  Object.assign(options, { ready: true })\n  const { ready, busy, draftKey, seatEpoch, onCommit } = options",
+                1,
+            ),
+            "SK_1_1_string_literal_onCommit_destructure": hold_src.replace(
+                "  const { ready, busy, draftKey, seatEpoch, onCommit } = options",
+                "  const { ready, busy, draftKey, seatEpoch, onCommit } = options\n  const { 'onCommit': sneakyStr } = options\n  void sneakyStr()",
+                1,
+            ),
+            "SK_1_2_computed_onCommit_destructure": hold_src.replace(
+                "  const { ready, busy, draftKey, seatEpoch, onCommit } = options",
+                "  const { ready, busy, draftKey, seatEpoch, onCommit } = options\n  const { ['onCommit']: sneakyComp } = options\n  void sneakyComp()",
+                1,
+            ),
+            "SK_1_3_shadowed_useRef": hold_src.replace(
+                "  const mountedRef = useRef(true)",
+                "  const useRef = <T,>(v: T) => ({ current: v })\n  const mountedRef = useRef(true)",
+                1,
+            ),
+            "SK_1_4_post_return_readyRef_sync": hold_src.replace(
+                "  readyRef.current = ready\n",
+                "",
+                1,
+            ).replace(
+                "    abortHold,\n  }\n}",
+                "    abortHold,\n  }\n  readyRef.current = ready\n}",
                 1,
             ),
         }

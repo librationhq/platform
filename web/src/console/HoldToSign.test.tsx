@@ -2529,7 +2529,7 @@ describe('Shared HoldToSign v2 — real-browser physics, issue 3840 findings A-E
     }
   }
 
-  it('Item 1: capture-phase window contextmenu (on-button, body, non-bubbling child) cleanly tears down hold, watch, and .confirmstep with 0 listeners and immediate clickability + store.abandon()', async () => {
+  it('Item 1: capture-phase off-button window contextmenu (body, non-bubbling outside child) cleanly tears down hold, watch, and .confirmstep with 0 listeners and immediate clickability + store.abandon()', async () => {
     vi.useFakeTimers()
     const tracker = installListenerTracker()
     const store = createHoldToSignStore()
@@ -2550,6 +2550,7 @@ describe('Shared HoldToSign v2 — real-browser physics, issue 3840 findings A-E
           <button type="button" data-testid="hold-ctx" data-holding={c.holding ? 'yes' : 'no'} {...c.holdButtonProps}>
             <small data-testid="hold-small">Hold</small>
           </button>
+          <small data-testid="outside-small">Outside</small>
           {c.confirming && (
             <div data-testid="step-ctx" className="confirmstep" {...c.confirmStepProps}>
               <button type="button" data-testid="confirm-ctx" {...c.confirmButtonProps}>Confirm</button>
@@ -2562,14 +2563,14 @@ describe('Shared HoldToSign v2 — real-browser physics, issue 3840 findings A-E
 
     const { unmount } = render(<SmallChildHarness />)
     const holdBtn = screen.getByTestId('hold-ctx')
-    const smallEl = screen.getByTestId('hold-small')
+    const outsideSmallEl = screen.getByTestId('outside-small')
     holdBtn.getBoundingClientRect = () => makeRect(100, 200, 120, 40)
 
-    // 1a. Active touch hold interrupted by contextmenu on: holdBtn, document.body, non-bubbling <small>
+    // 1a. Active touch hold interrupted by off-button contextmenu (document.body and non-bubbling outside <small>)
+    //     tears down cleanly with 0 listeners and immediate bare clickability (on-button prevented long-press is verified in Side-Kick P1 #3)
     for (const [idx, fireCtx] of ([
-      () => fireEvent.contextMenu(holdBtn),
       () => document.body.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })),
-      () => smallEl.dispatchEvent(new MouseEvent('contextmenu', { bubbles: false, cancelable: true })),
+      () => outsideSmallEl.dispatchEvent(new MouseEvent('contextmenu', { bubbles: false, cancelable: true })),
     ] as Array<() => void>).entries()) {
       act(() => {
         dispatchPointerOnElement(holdBtn, 'pointerdown', {
@@ -3374,6 +3375,310 @@ describe('Shared HoldToSign v2 — real-browser physics, issue 3840 findings A-E
       dispatchPointerOnElement(holdBtn, 'pointerup', { pointerId: 1010, pointerType: 'touch', clientX: 10, clientY: 10 })
     })
     unmount()
+    expect(tracker.leaked()).toEqual([])
+  })
+
+  it('Side-Kick P1 #2: refusal focus restoration never steals focus across seatEpoch/draftKey/ceremonyKey switch, never focuses hidden doc, and clears stranded returnFocusRef when !ready', async () => {
+    const onCommit = vi.fn<() => Promise<boolean | void> | boolean | void>()
+
+    function RefusalFocusHarness({
+      ready = true,
+      busy = false,
+      draftKey = 'd1',
+      seatEpoch = 1,
+      ceremonyKey = 'refuse:1',
+    }: {
+      ready?: boolean
+      busy?: boolean
+      draftKey?: string
+      seatEpoch?: number
+      ceremonyKey?: string
+    }) {
+      const c = useHoldToSignCeremony({
+        ready,
+        busy,
+        draftKey,
+        seatEpoch,
+        ceremonyKey,
+        restoreFocusOnRefusal: true,
+        onCommit,
+      })
+      return (
+        <div>
+          <button type="button" data-testid="hold-rf" {...c.holdButtonProps}>Hold</button>
+          {c.confirming && (
+            <div data-testid="step-rf" className="confirmstep" {...c.confirmStepProps}>
+              <button type="button" data-testid="confirm-rf" {...c.confirmButtonProps}>Confirm</button>
+              <button type="button" data-testid="cancel-rf" {...c.cancelButtonProps}>Cancel</button>
+            </div>
+          )}
+          <button type="button" data-testid="other-rf">Other</button>
+        </div>
+      )
+    }
+
+    // 2a. Cross-seatEpoch switch while commit is in flight -> refusal MUST NOT steal focus to new seat's holdBtn
+    const r1 = deferred<boolean>()
+    onCommit.mockReturnValueOnce(r1.promise)
+    const { rerender } = render(<RefusalFocusHarness seatEpoch={1} draftKey="d1" ceremonyKey="refuse:1" />)
+    const holdBtn = screen.getByTestId('hold-rf')
+    act(() => { fireEvent.click(holdBtn) })
+    act(() => { fireEvent.click(screen.getByTestId('confirm-rf')) })
+    rerender(<RefusalFocusHarness seatEpoch={2} draftKey="d1" ceremonyKey="refuse:1" />)
+    await act(async () => {
+      r1.resolve(false)
+      await Promise.resolve()
+    })
+    expect(document.activeElement).not.toBe(holdBtn)
+
+    // 2b. Cross-draftKey switch while commit is in flight -> refusal MUST NOT steal focus
+    const r2 = deferred<boolean>()
+    onCommit.mockReturnValueOnce(r2.promise)
+    rerender(<RefusalFocusHarness seatEpoch={2} draftKey="d1" ceremonyKey="refuse:1" />)
+    act(() => { fireEvent.click(holdBtn) })
+    act(() => { fireEvent.click(screen.getByTestId('confirm-rf')) })
+    rerender(<RefusalFocusHarness seatEpoch={2} draftKey="d2" ceremonyKey="refuse:1" />)
+    await act(async () => {
+      r2.resolve(false)
+      await Promise.resolve()
+    })
+    expect(document.activeElement).not.toBe(holdBtn)
+
+    // 2c. Hidden document when refusal settles -> MUST NOT call focus() on holdBtn
+    const r3 = deferred<boolean>()
+    onCommit.mockReturnValueOnce(r3.promise)
+    rerender(<RefusalFocusHarness seatEpoch={2} draftKey="d2" ceremonyKey="refuse:1" />)
+    act(() => { fireEvent.click(holdBtn) })
+    act(() => { fireEvent.click(screen.getByTestId('confirm-rf')) })
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+    await act(async () => {
+      r3.resolve(false)
+      await Promise.resolve()
+    })
+    expect(document.activeElement).not.toBe(holdBtn)
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+
+    // 2d. Stranded returnFocusRef when !ready && !busy: refusal settles while !ready -> flipping ready=true later MUST NOT unexpectedly jump focus to holdBtn
+    const r4 = deferred<boolean>()
+    onCommit.mockReturnValueOnce(r4.promise)
+    rerender(<RefusalFocusHarness ready={true} busy={false} seatEpoch={2} draftKey="d2" ceremonyKey="refuse:1" />)
+    act(() => { fireEvent.click(holdBtn) })
+    act(() => { fireEvent.click(screen.getByTestId('confirm-rf')) })
+    rerender(<RefusalFocusHarness ready={false} busy={false} seatEpoch={2} draftKey="d2" ceremonyKey="refuse:1" />)
+    await act(async () => {
+      r4.resolve(false)
+      await Promise.resolve()
+    })
+    expect(document.activeElement).not.toBe(holdBtn)
+    rerender(<RefusalFocusHarness ready={true} busy={false} seatEpoch={2} draftKey="d2" ceremonyKey="refuse:1" />)
+    expect(document.activeElement).not.toBe(holdBtn)
+  })
+
+  it('Side-Kick P1 #3: prevented on-button contextmenu (Android Chrome ~500ms long-press) preserves release watch and suppresses .confirmstep on subsequent lift + synthetic click, while off-button contextmenu tears down cleanly', async () => {
+    vi.useFakeTimers()
+    const tracker = installListenerTracker()
+    const store = createHoldToSignStore()
+    const onCommit = vi.fn().mockResolvedValue(undefined)
+
+    function ContextHarness() {
+      const c = useHoldToSignCeremony({
+        ready: true,
+        busy: false,
+        draftKey: 'cm-1',
+        seatEpoch: 1,
+        ceremonyKey: 'cm:1',
+        store,
+        onCommit,
+      })
+      return (
+        <div>
+          <button type="button" data-testid="hold-cm" data-holding={c.holding ? 'yes' : 'no'} {...c.holdButtonProps}>
+            <small data-testid="inner-small">Hold</small>
+          </button>
+          <small data-testid="outer-small">Outside</small>
+          {c.confirming && (
+            <div data-testid="step-cm" className="confirmstep" {...c.confirmStepProps}>
+              <button type="button" data-testid="confirm-cm" {...c.confirmButtonProps}>Confirm</button>
+              <button type="button" data-testid="cancel-cm" {...c.cancelButtonProps}>Cancel</button>
+            </div>
+          )}
+        </div>
+      )
+    }
+
+    const { unmount } = render(<ContextHarness />)
+    const holdBtn = screen.getByTestId('hold-cm')
+    const innerSmall = screen.getByTestId('inner-small')
+    const outerSmall = screen.getByTestId('outer-small')
+    holdBtn.getBoundingClientRect = () => makeRect(100, 200, 120, 40)
+
+    // 3a. Android Chrome ~500ms long-press contextmenu on holdBtn (and non-bubbling inner <small>) during touch hold:
+    //     preventDefault() called, hold aborts, release watch stays active, lifting finger + synthetic click MUST NOT pop .confirmstep!
+    for (const [idx, fireOnBtnCtx] of ([
+      () => {
+        const ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+        holdBtn.dispatchEvent(ev)
+        return ev
+      },
+      () => {
+        const ev = new MouseEvent('contextmenu', { bubbles: false, cancelable: true })
+        innerSmall.dispatchEvent(ev)
+        return ev
+      },
+    ] as Array<() => MouseEvent>).entries()) {
+      const pid = 1100 + idx
+      act(() => {
+        dispatchPointerOnElement(holdBtn, 'pointerdown', {
+          pointerId: pid,
+          pointerType: 'touch',
+          isPrimary: true,
+          clientX: 150,
+          clientY: 220,
+        })
+        vi.advanceTimersByTime(500)
+      })
+      expect(holdBtn.getAttribute('data-holding')).toBe('yes')
+
+      let ctxEv!: MouseEvent
+      act(() => {
+        ctxEv = fireOnBtnCtx()
+      })
+      expect(ctxEv.defaultPrevented).toBe(true)
+      expect(holdBtn.getAttribute('data-holding')).toBe('no')
+      expect(store.getState('cm:1')?.pointerHeldCommitted).toBe(true)
+
+      // Advancing past HOLD_MS never commits; finger lifts >450ms later + trailing synthetic click is SWALLOWED!
+      act(() => {
+        vi.advanceTimersByTime(HOLD_MS + DEFAULT_COMPAT_CLICK_MS)
+        dispatchPointerOnElement(holdBtn, 'pointerup', {
+          pointerId: pid,
+          pointerType: 'touch',
+          isPrimary: true,
+          clientX: 150,
+          clientY: 220,
+        })
+        vi.advanceTimersByTime(50)
+        fireEvent.click(holdBtn)
+      })
+      expect(onCommit).not.toHaveBeenCalled()
+      expect(screen.queryByTestId('step-cm')).toBeNull()
+      expect(tracker.leaked()).toEqual([])
+
+      // Subsequent genuine click opens .confirmstep cleanly
+      act(() => { fireEvent.click(holdBtn) })
+      expect(screen.getByTestId('step-cm')).toBeTruthy()
+      act(() => { fireEvent.keyDown(screen.getByTestId('step-cm'), { key: 'Escape' }) })
+    }
+
+    // 3b. On-button contextmenu during active Space hold preserves space release watch so Space keyUp + Firefox synthetic click is SWALLOWED!
+    act(() => {
+      fireEvent.keyDown(holdBtn, { key: ' ' })
+      vi.advanceTimersByTime(400)
+    })
+    expect(holdBtn.getAttribute('data-holding')).toBe('yes')
+    act(() => {
+      const ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+      holdBtn.dispatchEvent(ev)
+      expect(ev.defaultPrevented).toBe(true)
+    })
+    expect(holdBtn.getAttribute('data-holding')).toBe('no')
+    expect(store.getState('cm:1')?.spaceHeldCommitted).toBe(true)
+    act(() => {
+      fireEvent.keyUp(holdBtn, { key: ' ' })
+      fireEvent.click(holdBtn)
+    })
+    expect(screen.queryByTestId('step-cm')).toBeNull()
+    expect(tracker.leaked()).toEqual([])
+
+    // 3c. Off-button contextmenu (document.body and non-bubbling outer <small>) during active touch hold tears down to 0 listeners + immediate clickability
+    for (const [idx, fireOffBtnCtx] of ([
+      () => document.body.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })),
+      () => outerSmall.dispatchEvent(new MouseEvent('contextmenu', { bubbles: false, cancelable: true })),
+    ] as Array<() => void>).entries()) {
+      act(() => {
+        dispatchPointerOnElement(holdBtn, 'pointerdown', {
+          pointerId: 1200 + idx,
+          pointerType: 'touch',
+          isPrimary: true,
+          clientX: 150,
+          clientY: 220,
+        })
+        vi.advanceTimersByTime(400)
+        fireOffBtnCtx()
+      })
+      expect(holdBtn.getAttribute('data-holding')).toBe('no')
+      expect(store.getState('cm:1')?.pointerHeldCommitted).toBe(false)
+      expect(store.getState('cm:1')?.suppressNextClick).toBe(false)
+      expect(tracker.leaked()).toEqual([])
+
+      act(() => { fireEvent.click(holdBtn) })
+      expect(screen.getByTestId('step-cm')).toBeTruthy()
+      act(() => { fireEvent.keyDown(screen.getByTestId('step-cm'), { key: 'Escape' }) })
+    }
+
+    unmount()
+    store.dispose()
+    expect(tracker.leaked()).toEqual([])
+  })
+
+  it('Side-Kick P1 #4: mid-hold Space abort and mid-hold Space unmount/remount transfer Space release watch so Space keyUp + Firefox synthetic click never opens .confirmstep unasked', async () => {
+    vi.useFakeTimers()
+    const tracker = installListenerTracker()
+    const store = createHoldToSignStore()
+    const onCommit = vi.fn().mockResolvedValue(undefined)
+
+    // 4a. Mid-hold Space abort (peer busy / !ready / draftKey switch) transfers Space release watch
+    const { rerender, unmount } = render(
+      <CeremonyHarness key="sp-1" store={store} ready={true} busy={false} draftKey="d1" onCommit={onCommit} />,
+    )
+    const holdBtn = screen.getByTestId('hold-act')
+    act(() => {
+      fireEvent.keyDown(holdBtn, { key: ' ' })
+      vi.advanceTimersByTime(400)
+    })
+    expect(holdBtn.getAttribute('data-holding')).toBe('yes')
+
+    // Peer busy aborts hold mid-Space-hold -> transfers to store._watchSpaceRelease
+    rerender(<CeremonyHarness key="sp-1" store={store} ready={true} busy={true} draftKey="d1" onCommit={onCommit} />)
+    expect(holdBtn.getAttribute('data-holding')).toBe('no')
+    expect(store.getState('withdraw:notice-1')?.spaceHeldCommitted).toBe(true)
+
+    // Peer settles -> button re-enables -> Space keyUp + Firefox synthetic click MUST BE SWALLOWED!
+    rerender(<CeremonyHarness key="sp-1" store={store} ready={true} busy={false} draftKey="d1" onCommit={onCommit} />)
+    act(() => {
+      vi.advanceTimersByTime(HOLD_MS)
+      fireEvent.keyUp(holdBtn, { key: ' ' })
+      fireEvent.click(holdBtn)
+    })
+    expect(onCommit).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('step-act')).toBeNull()
+
+    // Genuine click afterward works cleanly
+    act(() => { fireEvent.click(holdBtn) })
+    expect(screen.getByTestId('step-act')).toBeTruthy()
+    act(() => { fireEvent.keyDown(screen.getByTestId('step-act'), { key: 'Escape' }) })
+
+    // 4b. Mid-hold Space unmount + remount transfers Space release watch to external store
+    act(() => {
+      fireEvent.keyDown(holdBtn, { key: ' ' })
+      vi.advanceTimersByTime(400)
+    })
+    expect(holdBtn.getAttribute('data-holding')).toBe('yes')
+    rerender(<div data-testid="re-reading" />)
+    expect(store.getState('withdraw:notice-1')?.spaceHeldCommitted).toBe(true)
+
+    rerender(<CeremonyHarness key="sp-2" store={store} ready={true} busy={false} draftKey="d1" onCommit={onCommit} />)
+    const holdBtn2 = screen.getByTestId('hold-act')
+    act(() => {
+      vi.advanceTimersByTime(HOLD_MS)
+      fireEvent.keyUp(holdBtn2, { key: ' ' })
+      fireEvent.click(holdBtn2)
+    })
+    expect(onCommit).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('step-act')).toBeNull()
+
+    unmount()
+    store.dispose()
     expect(tracker.leaked()).toEqual([])
   })
 })
