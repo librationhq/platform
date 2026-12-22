@@ -80,7 +80,9 @@ class EveryStepAnotherBreakFirstRun(Breaks, unittest.TestCase):
     #: ordinary step, on who the approval names)
     #: (#636: ~~"1.5b"~~: no longer marked; its break here fails it as an
     #: ordinary step, on the answer claiming approval while nothing was written)
-    MARKED = {"R4"}
+    #: (#486: ~~"R4"~~: no longer marked; its break here fails it as an
+    #: ordinary step, on the first delivery's report count)
+    MARKED = set()
     SPREAD = {
         # 4b's break: the first answer by a seat she contests was answered
         # and never written, so the step stops before any seat takes her

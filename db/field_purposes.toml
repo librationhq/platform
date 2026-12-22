@@ -11,6 +11,57 @@
 #   - packages/spine/tests/test_field_purpose_manifest.py (zero-DB, runs in check-fast)
 #   - packages/spine/tests/test_field_purpose_manifest_live.py (live PostgreSQL pg_catalog)
 
+# ── intake_meta.carrier_message_receipts ─────────────────────────────────────────
+[intake_meta.carrier_message_receipts.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS isolation for carrier delivery idempotency receipts."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[intake_meta.carrier_message_receipts.channel]
+purpose = "Inbound intake channel scoping carrier delivery identifier deduplication."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[intake_meta.carrier_message_receipts.carrier_message_id]
+purpose = "Opaque provider delivery identifier used to recognize carrier retries without storing phone numbers or report text."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[intake_meta.carrier_message_receipts.status_code]
+purpose = "Recorded HTTP status code replayed verbatim to carrier retries within the retention window."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[intake_meta.carrier_message_receipts.disposition]
+purpose = "Recorded inbound SMS webhook disposition replayed verbatim on duplicate carrier delivery retries."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[intake_meta.carrier_message_receipts.reply_text]
+purpose = "Recorded fixed product reply text replayed verbatim on duplicate carrier delivery retries."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[intake_meta.carrier_message_receipts.emergency_redirect]
+purpose = "Recorded emergency redirect indicator replayed verbatim on duplicate carrier delivery retries."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[intake_meta.carrier_message_receipts.received_at]
+purpose = "Server clock timestamp when the inbound carrier delivery outcome was first recorded."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[intake_meta.carrier_message_receipts.expires_at]
+purpose = "Retention deadline after which the carrier delivery idempotency receipt expires and may be purged or replaced."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[intake_meta.carrier_message_receipts.policy_ref]
+purpose = "Optional reference to the campus approved retention schedule that governed this receipt's expiry window."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
 # ── intake_meta.content_keys ─────────────────────────────────────────
 [intake_meta.content_keys.tenant_id]
 purpose = "Campus tenant boundary for FORCE-RLS isolation of burst-throttle keys."

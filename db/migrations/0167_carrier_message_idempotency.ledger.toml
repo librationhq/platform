@@ -1,0 +1,9 @@
+# Issue #486: inbound SMS carrier message idempotency receipts.
+# 0167 adds intake_meta.carrier_message_receipts (tenant-scoped, FORCE-RLS'd
+# short-clock replay store keyed on (tenant_id, channel, carrier_message_id)),
+# its row guard and TRUNCATE guard (two ENABLE ALWAYS triggers), and its
+# row-level security (one ENABLE). Expand-only: removes, replaces, and grants
+# no object or privilege, and widens no vocabulary, so weakenings is empty.
+weakenings = []
+always_triggers = 2
+enable_rls = 1
