@@ -76,6 +76,12 @@ def serve(args):
 
     prev_int = signal.signal(signal.SIGINT, _stop)
     prev_term = signal.signal(signal.SIGTERM, _stop)
+    prev_blocked = set()
+    if hasattr(signal, 'pthread_sigmask'):
+        prev_blocked = (
+            signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGINT, signal.SIGTERM})
+            & {signal.SIGINT, signal.SIGTERM}
+        )
     try:
         conn = sqlite3.connect(args.state, isolation_level=None)
         conn.execute('PRAGMA synchronous=FULL')
@@ -114,6 +120,8 @@ def serve(args):
             if conn:
                 conn.close()
         finally:
+            if prev_blocked:
+                signal.pthread_sigmask(signal.SIG_BLOCK, prev_blocked)
             signal.signal(signal.SIGINT, prev_int)
             signal.signal(signal.SIGTERM, prev_term)
 
