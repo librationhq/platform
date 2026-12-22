@@ -151,7 +151,7 @@ def _decode_hex(m):
 
 def _normalize_views(text):
     seen, seeds = {text}, []
-    for nested, bare in ((True, False), (False, False), *((False, True),) * ("\x9b" in text)):
+    for nested, bare in ((True, False), *((False, False),) * ("\x1b" in text or "\x9b" in text), *((False, True),) * ("\x9b" in text)):
         s = _strip_ansi(text, nested=nested, bare_csi=bare)
         if s not in seen:
             seen.add(s); seeds.append(s); yield s

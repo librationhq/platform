@@ -255,14 +255,15 @@ class ScanAdversarialWitnessesTests(unittest.TestCase):
             "\\x" * (n // 2),
             "\\N{" + "A" * n,
             "\\\\" * (n // 2) + "a",
+            "\\/" * (n // 2),
             "-----BEGIN " * (n // 11),
             "sk-proj-" + "a" * n,
         ]
         for idx, p in enumerate(payloads):
-            t0 = time.monotonic()
+            t0 = time.process_time()
             scan.scan_text("redos.txt", p)
-            elapsed = time.monotonic() - t0
-            self.assertLess(elapsed, 0.05, f"payload {idx} took {elapsed:.4f}s (possible non-linear scaling)")
+            elapsed = time.process_time() - t0
+            self.assertLess(elapsed, 0.05, f"payload {idx} took {elapsed:.4f}s CPU (possible non-linear scaling)")
 
     def test_windows_backslash_usernames_and_non_destructive_boundary_escapes(self):
         for user in ("alice", "bob", "nick", "tom", "007", "r\\file", "n\\file", "t\\file"):
