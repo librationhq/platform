@@ -1,5 +1,11 @@
-import { useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
 
+import {
+  HOLD_MS,
+  createHoldToSignStore,
+  useHoldToSignCeremony,
+  type HoldToSignStore,
+} from './holdToSign'
 import { hasVisibleCharacter } from './reason'
 import {
   authEpochOf, Drafts, useAct, useActed, useConsoleRead, useDraft, useInFlight,
@@ -14,23 +20,14 @@ import {
 // Silently hides on 401/403 for non-authorized operational seats (exact pattern
 // of `RecordRequests.tsx`), fails closed on 500 or malformed payloads (DON'T 6),
 // suppresses calm empty copy and stale mutation controls while a follow-up GET
-// is in flight (DON'T 2), and shares one hardened `HoldToSign` ceremony
-// (`HOLD_MS = 900`, `.holdring` with `data-safety-motion`, capture-phase active
-// hold window aborts, sync `draftKey` guard, accessible `.confirmstep` with
-// 450ms dwell / 24px stale-aim / cancel-rect history guard, pointerId + mouse
-// primary-button isolation, pointer-commit release watcher across >450ms
-// settlement, and active-hold visibilitychange/pagehide/popstate/scroll/resize
-// + blur cleanup).
+// is in flight (DON'T 2), and delegates 100% of every irreversible signing
+// ceremony (`HOLD_MS = 900`, `.holdring` with `data-safety-motion`, accessible
+// `.confirmstep`, pointer/touch/keyboard watchers, layout-shift aborts, and
+// remount-persistent suppression) to the shared `./holdToSign` module.
 
-export const HOLD_MS = 900
+export { HOLD_MS }
 
 const DRAFT_MARK = 'DRAFT, not locked'
-const CONFIRM_DWELL_MS = 450
-const CONFIRM_SAME_SPOT_PX = 24
-const TOUCH_HOLD_SLOP_PX = 12
-const CANCEL_RECT_SLOP_PX = 12
-const CANCEL_SHIFT_MIN_PX = 2
-const CANCEL_RECT_TTL_MS = 3000
 const POLICY_REF_RE = /^[!-~]{1,128}$/
 const COMMITMENT_HEX_RE = /^[0-9a-fA-F]{64}$/
 const MIN_RETENTION_SECONDS = 60
@@ -165,18 +162,6 @@ type ActFn = (
 ) => Promise<boolean>
 
 type Named = { act: string; name: string; description?: string }
-
-type RectBox = { left: number; top: number; right: number; bottom: number }
-type FormerCancelRect = { box: RectBox; at: number }
-
-type ConfirmPointerAct = {
-  pointerId: number | null
-  pointerType: string
-  blocked: boolean
-  endedAt: number | null
-  x: number
-  y: number
-}
 
 const by = (seat: Seat) => seat.display_name || seat.handle
 
@@ -342,55 +327,16 @@ function isSameSeat(a: string, b: string): boolean {
   return a.normalize('NFKC').toLowerCase() === b.normalize('NFKC').toLowerCase()
 }
 
-function isNodeContained(root: Node | null, target: unknown): boolean {
-  return Boolean(root && target instanceof Node && root.contains(target))
-}
-
-function isSecondaryPointer(
-  ev: { isPrimary?: boolean; button?: number; pointerId?: number; pointerType?: string },
-  activeId: number | null,
-  checkMousePrimaryButton = false,
-): boolean {
-  if (ev.isPrimary === false) return true
-  if (activeId !== null && typeof ev.pointerId === 'number' && ev.pointerId !== activeId) {
-    return true
-  }
-  if (checkMousePrimaryButton && ev.pointerType === 'mouse' && typeof ev.button === 'number' && ev.button !== 0) {
-    return true
-  }
-  return false
-}
-
-function sameRect(a: RectBox, b: RectBox, tol = 0.5): boolean {
-  return Math.abs(a.left - b.left) <= tol
-    && Math.abs(a.top - b.top) <= tol
-    && Math.abs(a.right - b.right) <= tol
-    && Math.abs(a.bottom - b.bottom) <= tol
-}
-
-function cancelVacatedTerritory(prev: RectBox, next: RectBox): boolean {
-  return next.left > prev.left + CANCEL_SHIFT_MIN_PX
-    || next.right < prev.right - CANCEL_SHIFT_MIN_PX
-    || next.top > prev.top + CANCEL_SHIFT_MIN_PX
-    || next.bottom < prev.bottom - CANCEL_SHIFT_MIN_PX
-}
-
-function rectsOverlap(a: RectBox, b: RectBox): boolean {
-  return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
-}
-
-function readRectBox(el: HTMLElement | null): RectBox | null {
-  if (!el) return null
-  const r = el.getBoundingClientRect()
-  if (r.width <= 0 && r.height <= 0) return null
-  return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
-}
-
-/** Shared hardened hold + accessible `.confirmstep` ceremony (`HOLD_MS = 900`). */
+/** Shared hold-to-sign + accessible `.confirmstep` ceremony (`HOLD_MS = 900`),
+ *  delegating 100% of hold physics, pointer/touch/keyboard watchers,
+ *  layout-shift aborts, and remount-persistent suppression to `./holdToSign`. */
 function HoldToSign({
   ready,
   sending,
   draftKey,
+  seatEpoch,
+  ceremonyKey,
+  store,
   label,
   small,
   weight,
@@ -399,7 +345,10 @@ function HoldToSign({
 }: {
   ready: boolean
   sending: boolean
-  draftKey?: string
+  draftKey: string
+  seatEpoch: number
+  ceremonyKey: string
+  store: HoldToSignStore
   label: string
   small: string
   weight: string
@@ -407,849 +356,63 @@ function HoldToSign({
   onCommit: () => Promise<boolean>
 }) {
   const weightId = useId()
-  const [holding, setHolding] = useState(false)
-  const [confirming, setConfirming] = useState(false)
-  const [localSending, setLocalSending] = useState(false)
-  const busy = sending || localSending
-
-  const confirmingRef = useRef(false)
-  const inFlight = useRef(false)
-  const sendingRef = useRef(busy)
-  sendingRef.current = busy
-  const readyRef = useRef(ready)
-  readyRef.current = ready
-  const onCommitRef = useRef(onCommit)
-  onCommitRef.current = onCommit
-
-  // Synchronous render-phase draftKey tracking (P0-4)
-  const draftKeyRef = useRef(draftKey)
-  draftKeyRef.current = draftKey
-  const armedDraftKeyRef = useRef<string | undefined>(undefined)
-  const lastDraft = useRef(draftKey)
-
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const holdSource = useRef<'pointer' | 'key' | null>(null)
-  const activePointerId = useRef<number | null>(null)
-  const activePointerType = useRef<string>('mouse')
-  const activeHoldCleanupRef = useRef<(() => void) | null>(null)
-  const held = useRef(false)
-  const heldExpiresAtRef = useRef(0)
-  const awaitingPointerReleaseRef = useRef(false)
-  const commitWatcherArmedAtRef = useRef(0)
-  const commitReleaseCleanupRef = useRef<(() => void) | null>(null)
-
-  const confirmReadyAtRef = useRef(0)
-  const openTapPointRef = useRef<{ x: number; y: number } | null>(null)
-  const reflowStaleAimRef = useRef(false)
-  const confirmPointerActRef = useRef<ConfirmPointerAct | null>(null)
-  const cancelPrevRectsRef = useRef<FormerCancelRect[]>([])
-  const cancelLastRectRef = useRef<RectBox | null>(null)
-  const confirmLastRectRef = useRef<RectBox | null>(null)
-  const lastResizeBurstAtRef = useRef(0)
-  const cancelShiftReadyAtRef = useRef(0)
-  const tabFocusPendingRef = useRef(false)
-  const confirmKeyboardFocusedRef = useRef(false)
-  const confirmKeyActivatedRef = useRef(false)
-  const suppressClickUntilRef = useRef(0)
-
-  const control = useRef<HTMLButtonElement | null>(null)
-  const stepRef = useRef<HTMLDivElement | null>(null)
-  const confirmBtnRef = useRef<HTMLButtonElement | null>(null)
-  const cancelBtnRef = useRef<HTMLButtonElement | null>(null)
-  const returnFocus = useRef(false)
-
-  const clearActiveHoldListeners = useCallback(() => {
-    const cleanup = activeHoldCleanupRef.current
-    activeHoldCleanupRef.current = null
-    if (cleanup) cleanup()
-  }, [])
-
-  const clearCommitReleaseWatcher = useCallback(() => {
-    awaitingPointerReleaseRef.current = false
-    commitWatcherArmedAtRef.current = 0
-    const cleanup = commitReleaseCleanupRef.current
-    commitReleaseCleanupRef.current = null
-    if (cleanup) cleanup()
-  }, [])
-
-  const stop = useCallback(() => {
-    if (timer.current !== null) clearTimeout(timer.current)
-    timer.current = null
-    holdSource.current = null
-    activePointerId.current = null
-    clearActiveHoldListeners()
-    setHolding(false)
-  }, [clearActiveHoldListeners])
-
-  const armCommitReleaseWatcher = useCallback((committedPointerId: number | null, fromAbort = false) => {
-    clearCommitReleaseWatcher()
-    awaitingPointerReleaseRef.current = true
-    commitWatcherArmedAtRef.current = Date.now()
-    held.current = true
-    heldExpiresAtRef.current = 0
-
-    const onCommitPointerUp = (ev: PointerEvent) => {
-      if (isSecondaryPointer(ev, committedPointerId, true)) return
-      clearCommitReleaseWatcher()
-      suppressClickUntilRef.current = 0
-      const btn = control.current
-      const willFireTrailingClick = Boolean(
-        btn
-        && !btn.disabled
-        && !inFlight.current
-        && !sendingRef.current
-        && isNodeContained(btn, ev.target),
-      )
-      if (willFireTrailingClick) {
-        held.current = true
-        heldExpiresAtRef.current = Date.now() + CONFIRM_DWELL_MS
-      } else {
-        held.current = false
-        heldExpiresAtRef.current = 0
-      }
-    }
-
-    const onCommitPointerCancel = (ev: PointerEvent) => {
-      if (isSecondaryPointer(ev, committedPointerId)) return
-      clearCommitReleaseWatcher()
-      suppressClickUntilRef.current = 0
-      held.current = false
-      heldExpiresAtRef.current = 0
-    }
-
-    const onCommitAbort = () => {
-      clearCommitReleaseWatcher()
-      suppressClickUntilRef.current = 0
-      held.current = false
-      heldExpiresAtRef.current = 0
-    }
-
-    const onCommitVisibility = () => {
-      if (document.hidden || document.visibilityState === 'hidden') {
-        onCommitAbort()
-      }
-    }
-
-    window.addEventListener('pointerup', onCommitPointerUp, { capture: true })
-    window.addEventListener('pointercancel', onCommitPointerCancel, { capture: true })
-    if (!fromAbort) window.addEventListener('blur', onCommitAbort)
-    document.addEventListener('visibilitychange', onCommitVisibility)
-    window.addEventListener('pagehide', onCommitAbort)
-    if (!fromAbort) window.addEventListener('popstate', onCommitAbort)
-
-    commitReleaseCleanupRef.current = () => {
-      window.removeEventListener('pointerup', onCommitPointerUp, { capture: true })
-      window.removeEventListener('pointercancel', onCommitPointerCancel, { capture: true })
-      if (!fromAbort) window.removeEventListener('blur', onCommitAbort)
-      document.removeEventListener('visibilitychange', onCommitVisibility)
-      window.removeEventListener('pagehide', onCommitAbort)
-      if (!fromAbort) window.removeEventListener('popstate', onCommitAbort)
-    }
-  }, [clearCommitReleaseWatcher])
-
-  const cancelHold = useCallback(() => {
-    clearCommitReleaseWatcher()
-    held.current = false
-    heldExpiresAtRef.current = 0
-    stop()
-  }, [clearCommitReleaseWatcher, stop])
-
-  const abortHold = useCallback((watchRelease = false) => {
-    const wasPointerHolding = timer.current !== null && holdSource.current === 'pointer'
-    const pid = activePointerId.current
-    clearCommitReleaseWatcher()
-    held.current = false
-    heldExpiresAtRef.current = 0
-    stop()
-    if (wasPointerHolding && watchRelease) {
-      armCommitReleaseWatcher(pid, true)
-      suppressClickUntilRef.current = Date.now() + CONFIRM_DWELL_MS
-    }
-  }, [clearCommitReleaseWatcher, stop, armCommitReleaseWatcher])
-
-  const armActiveHoldListeners = useCallback((source: 'pointer' | 'key') => {
-    clearActiveHoldListeners()
-    const onHideCancel = () => {
-      suppressClickUntilRef.current = 0
-      cancelHold()
-    }
-    const onVisibility = () => {
-      if (document.hidden || document.visibilityState === 'hidden') {
-        onHideCancel()
-      }
-    }
-    const onAbortWithRelease = () => {
-      abortHold(true)
-    }
-    window.addEventListener('blur', onHideCancel)
-    document.addEventListener('visibilitychange', onVisibility)
-    window.addEventListener('pagehide', onHideCancel)
-    window.addEventListener('popstate', onAbortWithRelease)
-    window.addEventListener('scroll', onAbortWithRelease, { capture: true })
-    window.addEventListener('resize', onAbortWithRelease)
-    const vv = window.visualViewport
-    if (vv) {
-      vv.addEventListener('resize', onAbortWithRelease)
-      vv.addEventListener('scroll', onAbortWithRelease)
-    }
-
-    let onWinPointerUp: ((ev: PointerEvent) => void) | null = null
-    let onWinPointerCancel: ((ev: PointerEvent) => void) | null = null
-    let onWinPointerMove: ((ev: PointerEvent) => void) | null = null
-    if (source === 'pointer') {
-      onWinPointerUp = (ev: PointerEvent) => {
-        if (isSecondaryPointer(ev, activePointerId.current, true)) return
-        if (holdSource.current === 'pointer') stop()
-      }
-      onWinPointerCancel = (ev: PointerEvent) => {
-        if (isSecondaryPointer(ev, activePointerId.current)) return
-        if (holdSource.current === 'pointer') cancelHold()
-      }
-      onWinPointerMove = (ev: PointerEvent) => {
-        if (isSecondaryPointer(ev, activePointerId.current)) return
-        if (holdSource.current !== 'pointer') return
-        const rect = readRectBox(control.current)
-        if (!rect) return
-        const slop = activePointerType.current === 'touch' ? TOUCH_HOLD_SLOP_PX : 0
-        if (
-          ev.clientX < rect.left - slop
-          || ev.clientX > rect.right + slop
-          || ev.clientY < rect.top - slop
-          || ev.clientY > rect.bottom + slop
-        ) {
-          cancelHold()
-        }
-      }
-      window.addEventListener('pointerup', onWinPointerUp, { capture: true })
-      window.addEventListener('pointercancel', onWinPointerCancel, { capture: true })
-      window.addEventListener('pointermove', onWinPointerMove, { capture: true })
-    }
-
-    activeHoldCleanupRef.current = () => {
-      window.removeEventListener('blur', onHideCancel)
-      document.removeEventListener('visibilitychange', onVisibility)
-      window.removeEventListener('pagehide', onHideCancel)
-      window.removeEventListener('popstate', onAbortWithRelease)
-      window.removeEventListener('scroll', onAbortWithRelease, { capture: true })
-      window.removeEventListener('resize', onAbortWithRelease)
-      if (vv) {
-        vv.removeEventListener('resize', onAbortWithRelease)
-        vv.removeEventListener('scroll', onAbortWithRelease)
-      }
-      if (onWinPointerUp) {
-        window.removeEventListener('pointerup', onWinPointerUp, { capture: true })
-      }
-      if (onWinPointerCancel) {
-        window.removeEventListener('pointercancel', onWinPointerCancel, { capture: true })
-      }
-      if (onWinPointerMove) {
-        window.removeEventListener('pointermove', onWinPointerMove, { capture: true })
-      }
-    }
-  }, [clearActiveHoldListeners, cancelHold, abortHold, stop])
-
-  const close = useCallback((dismissed: boolean) => {
-    confirmingRef.current = false
-    confirmReadyAtRef.current = 0
-    openTapPointRef.current = null
-    reflowStaleAimRef.current = false
-    confirmPointerActRef.current = null
-    cancelPrevRectsRef.current = []
-    cancelLastRectRef.current = null
-    confirmLastRectRef.current = null
-    lastResizeBurstAtRef.current = 0
-    cancelShiftReadyAtRef.current = 0
-    tabFocusPendingRef.current = false
-    confirmKeyboardFocusedRef.current = false
-    confirmKeyActivatedRef.current = false
-    setConfirming(false)
-    if (dismissed) {
-      if (control.current && !control.current.disabled) {
-        returnFocus.current = false
-        control.current.focus()
-      } else {
-        returnFocus.current = true
-      }
-    } else {
-      returnFocus.current = false
-    }
-  }, [])
-
-  const recordCancelRect = useCallback(() => {
-    const box = readRectBox(cancelBtnRef.current)
-    const confirmBox = readRectBox(confirmBtnRef.current)
-    if (!box) return
-    const prev = cancelLastRectRef.current
-    if (!prev) {
-      cancelLastRectRef.current = box
-      confirmLastRectRef.current = confirmBox
-      return
-    }
-    // P0-R2-3: ignore sub-threshold (<=2px) / non-vacating height-only resizes
-    if (!cancelVacatedTerritory(prev, box)) {
-      if (confirmBox) confirmLastRectRef.current = confirmBox
-      return
-    }
-    const prevConfirm = confirmLastRectRef.current
-    const confirmStationaryAndSeparate = confirmBox !== null
-      && prevConfirm !== null
-      && sameRect(prevConfirm, confirmBox, CANCEL_SHIFT_MIN_PX)
-      && !rectsOverlap(prev, confirmBox)
-    const now = Date.now()
-    const inBurst = lastResizeBurstAtRef.current > 0
-      && now - lastResizeBurstAtRef.current <= CONFIRM_DWELL_MS
-    const list = cancelPrevRectsRef.current
-    if (!confirmStationaryAndSeparate) {
-      if (inBurst && list.length > 0) {
-        // Deduplicate continuous drag-resize bursts while preserving the latest vacated box
-        list[list.length - 1] = { box: prev, at: now }
-      } else {
-        list.push({ box: prev, at: now })
-        if (list.length > 16) list.shift()
-      }
-      cancelShiftReadyAtRef.current = now + CONFIRM_DWELL_MS
-      lastResizeBurstAtRef.current = now
-    }
-    cancelLastRectRef.current = box
-    if (confirmBox) confirmLastRectRef.current = confirmBox
-  }, [])
-
-  const inFormerCancelRect = useCallback((x: number, y: number): boolean => {
-    const list = cancelPrevRectsRef.current
-    if (list.length === 0) return false
-    const now = Date.now()
-    let write = 0
-    for (let i = 0; i < list.length; i += 1) {
-      if (now - list[i].at < CANCEL_RECT_TTL_MS) {
-        list[write] = list[i]
-        write += 1
-      }
-    }
-    list.length = write
-    if (list.length === 0) return false
-    const currentCancel = readRectBox(cancelBtnRef.current)
-    for (const { box } of list) {
-      if (currentCancel && sameRect(box, currentCancel, CANCEL_SHIFT_MIN_PX)) continue
-      if (
-        x >= box.left - CANCEL_RECT_SLOP_PX
-        && x <= box.right + CANCEL_RECT_SLOP_PX
-        && y >= box.top - CANCEL_RECT_SLOP_PX
-        && y <= box.bottom + CANCEL_RECT_SLOP_PX
-      ) {
-        return true
-      }
-    }
-    return false
-  }, [])
-
-  // Deterministic unmount cleanup for active-hold timer, active-hold listeners,
-  // and post-commit pointer-release watcher.
-  useEffect(() => () => {
-    cancelHold()
-  }, [cancelHold])
-
-  // P0-5: track Cancel rect history across resizes & capture-phase scrolls while confirming,
-  // and dismiss confirming step on window blur / hidden tab / navigation.
-  useEffect(() => {
-    if (!confirming) return
-    recordCancelRect()
-    const onLayoutShift = () => { recordCancelRect() }
-    const onConfirmAbort = () => {
-      confirmPointerActRef.current = null
-      if (confirmingRef.current && !inFlight.current && !sendingRef.current) {
-        close(false)
-      }
-    }
-    const onConfirmVisibility = () => {
-      if (document.hidden || document.visibilityState === 'hidden') {
-        onConfirmAbort()
-      }
-    }
-    window.addEventListener('resize', onLayoutShift)
-    window.addEventListener('scroll', onLayoutShift, { capture: true })
-    window.addEventListener('blur', onConfirmAbort)
-    document.addEventListener('visibilitychange', onConfirmVisibility)
-    window.addEventListener('pagehide', onConfirmAbort)
-    window.addEventListener('popstate', onConfirmAbort)
-    return () => {
-      window.removeEventListener('resize', onLayoutShift)
-      window.removeEventListener('scroll', onLayoutShift, { capture: true })
-      window.removeEventListener('blur', onConfirmAbort)
-      document.removeEventListener('visibilitychange', onConfirmVisibility)
-      window.removeEventListener('pagehide', onConfirmAbort)
-      window.removeEventListener('popstate', onConfirmAbort)
-    }
-  }, [confirming, recordCancelRect, close])
-
-  useEffect(() => {
-    if (!ready) {
-      stop()
-      confirmPointerActRef.current = null
-      if (!inFlight.current && !sendingRef.current) {
-        if (!awaitingPointerReleaseRef.current) {
-          held.current = false
-          heldExpiresAtRef.current = 0
-        }
-        close(false)
-      }
-    }
-  }, [ready, stop, close])
-
-  useEffect(() => {
-    if (busy) {
-      stop()
-      confirmPointerActRef.current = null
-    }
-  }, [busy, stop])
-
-  // P0-4: synchronous layout-phase draftKey abort/close (never wipes pointer-commit release watcher)
-  useLayoutEffect(() => {
-    if (lastDraft.current !== draftKey) {
-      lastDraft.current = draftKey
-      stop()
-      confirmPointerActRef.current = null
-      if (!inFlight.current && !sendingRef.current) {
-        if (!awaitingPointerReleaseRef.current) {
-          held.current = false
-          heldExpiresAtRef.current = 0
-        }
-        close(false)
-      }
-    }
-  }, [draftKey, stop, close])
-
-  useEffect(() => {
-    if (confirming) stepRef.current?.focus()
-  }, [confirming])
-
-  useEffect(() => {
-    if (!busy && !ready) returnFocus.current = false
-  }, [busy, ready])
-
-  useEffect(() => {
-    if (!returnFocus.current || confirming || busy || !ready) return
-    returnFocus.current = false
-    const at = document.activeElement
-    if (at && at !== document.body && at !== control.current) return
-    control.current?.focus()
-  }, [ready, confirming, busy])
-
-  async function send(): Promise<boolean> {
-    if (inFlight.current || sendingRef.current) return false
-    inFlight.current = true
-    setLocalSending(true)
-    try {
-      return await onCommitRef.current()
-    } finally {
-      inFlight.current = false
-      setLocalSending(false)
-    }
-  }
-
-  const commit = () => {
-    const source = holdSource.current
-    const committedPointerId = activePointerId.current
-    const armed = armedDraftKeyRef.current
-    stop()
-    if (confirmingRef.current) close(false)
-    if (
-      armed !== draftKeyRef.current
-      || !readyRef.current
-      || inFlight.current
-      || sendingRef.current
-      || document.hidden
-      || document.visibilityState === 'hidden'
-    ) {
-      return
-    }
-    if (source === 'pointer') {
-      armCommitReleaseWatcher(committedPointerId)
-    }
-    void send()
-  }
-
-  function start(source: 'pointer' | 'key', pointerId: number | null, pointerType = 'mouse') {
-    if (!readyRef.current || inFlight.current || sendingRef.current || timer.current !== null) {
-      return
-    }
-    if (document.hidden || document.visibilityState === 'hidden') return
-    clearCommitReleaseWatcher()
-    held.current = false
-    heldExpiresAtRef.current = 0
-    suppressClickUntilRef.current = 0
-    holdSource.current = source
-    activePointerId.current = pointerId
-    activePointerType.current = pointerType
-    armedDraftKeyRef.current = draftKeyRef.current
-    armActiveHoldListeners(source)
-    setHolding(true)
-    timer.current = setTimeout(commit, HOLD_MS)
-  }
-
-  function openStep(tapPoint: { x: number; y: number } | null) {
-    // P0-4: opening confirmstep unconditionally aborts any active hold timer
-    if (timer.current !== null) stop()
-    if (!readyRef.current || confirmingRef.current || inFlight.current || sendingRef.current) {
-      return
-    }
-    confirmingRef.current = true
-    armedDraftKeyRef.current = draftKeyRef.current
-    confirmPointerActRef.current = null
-    cancelPrevRectsRef.current = []
-    cancelLastRectRef.current = null
-    confirmLastRectRef.current = null
-    lastResizeBurstAtRef.current = 0
-    cancelShiftReadyAtRef.current = 0
-    tabFocusPendingRef.current = false
-    confirmKeyboardFocusedRef.current = false
-    confirmKeyActivatedRef.current = false
-    if (tapPoint !== null) {
-      openTapPointRef.current = tapPoint
-      confirmReadyAtRef.current = Date.now() + CONFIRM_DWELL_MS
-      reflowStaleAimRef.current = true
-    } else {
-      openTapPointRef.current = null
-      confirmReadyAtRef.current = 0
-      reflowStaleAimRef.current = false
-    }
-    setConfirming(true)
-  }
-
-  function isPointerConfirmBlocked(x: number, y: number): boolean {
-    if (confirmReadyAtRef.current > 0 && Date.now() < confirmReadyAtRef.current) {
-      return true
-    }
-    const pt = openTapPointRef.current
-    if (pt !== null && reflowStaleAimRef.current) {
-      if (Math.hypot(x - pt.x, y - pt.y) <= CONFIRM_SAME_SPOT_PX) {
-        return true
-      }
-    }
-    if (inFormerCancelRect(x, y)) return true
-    return false
-  }
-
-  async function confirm() {
-    if (
-      armedDraftKeyRef.current !== draftKeyRef.current
-      || !readyRef.current
-      || inFlight.current
-      || sendingRef.current
-    ) {
-      return
-    }
-    let accepted = false
-    try {
-      accepted = await send()
-    } finally {
-      if (accepted) {
-        if (confirmingRef.current) close(false)
-        else returnFocus.current = false
-      } else if (confirmingRef.current) {
-        const at = document.activeElement
-        const stillHere = !at || at === document.body || isNodeContained(stepRef.current, at)
-        close(stillHere)
-      }
-    }
-  }
+  const ceremony = useHoldToSignCeremony({
+    holdMs: HOLD_MS,
+    ready,
+    busy: sending,
+    draftKey,
+    seatEpoch,
+    ceremonyKey,
+    store,
+    restoreFocusOnRefusal: true,
+    onCommit,
+  })
 
   const confirmId = named ? `${named.act}-confirm` : undefined
   const cancelId = named ? `${named.act}-cancel` : undefined
-  const describedBy = named?.description ? `${named.description} ${weightId}` : weightId
+  const describedBy = named && named.description ? `${named.description} ${weightId}` : weightId
 
   return (
     <div className="actrow">
       <button
         type="button"
-        ref={control}
-        id={named?.act}
-        className={`fill signhold${holding ? ' holding' : ''}`}
-        disabled={!ready || busy}
+        id={named ? named.act : undefined}
+        className={`fill signhold${ceremony.holding ? ' holding' : ''}`}
         aria-labelledby={named ? `${named.name} ${named.act}` : undefined}
         aria-describedby={describedBy}
-        onPointerDown={(ev) => {
-          if (ev.isPrimary === false) return
-          if (ev.pointerType !== 'touch' && ev.button !== 0) return
-          const pointerId = typeof ev.pointerId === 'number' ? ev.pointerId : null
-          if (activePointerId.current !== null && pointerId !== null && activePointerId.current !== pointerId) return
-          start('pointer', pointerId, ev.pointerType || 'mouse')
-        }}
-        onPointerUp={(ev) => {
-          if (isSecondaryPointer(ev, activePointerId.current, true)) return
-          if (holdSource.current === 'pointer') stop()
-        }}
-        onPointerLeave={(ev) => {
-          if (isSecondaryPointer(ev, activePointerId.current)) return
-          if (holdSource.current === 'pointer') cancelHold()
-        }}
-        onPointerCancel={(ev) => {
-          if (isSecondaryPointer(ev, activePointerId.current)) return
-          if (holdSource.current === 'pointer') cancelHold()
-        }}
-        onContextMenu={() => {
-          confirmPointerActRef.current = null
-          // P1-R2-2 & R2-F4: suppress trailing click after long-press context menu
-          // and keep pointer-release watcher armed when aborting an active pointer hold.
-          if (timer.current !== null && holdSource.current === 'pointer') {
-            abortHold(true)
-          } else {
-            suppressClickUntilRef.current = Date.now() + CONFIRM_DWELL_MS
-            cancelHold()
-          }
-        }}
-        onClick={(ev) => {
-          if (awaitingPointerReleaseRef.current) {
-            const elapsed = Date.now() - commitWatcherArmedAtRef.current
-            clearCommitReleaseWatcher()
-            held.current = false
-            heldExpiresAtRef.current = 0
-            suppressClickUntilRef.current = 0
-            if (elapsed <= CONFIRM_DWELL_MS) return
-          }
-          if (held.current) {
-            const fresh = heldExpiresAtRef.current === 0 || Date.now() <= heldExpiresAtRef.current
-            held.current = false
-            heldExpiresAtRef.current = 0
-            if (fresh) return
-          }
-          if (Date.now() < suppressClickUntilRef.current) {
-            return
-          }
-          // P0-R2-2: never treat unknown-origin (0, 0) click as keyboard activation;
-          // genuine Enter opens via onKeyDown -> openStep(null), while click arms dwell + stale-aim.
-          openStep({ x: ev.clientX, y: ev.clientY })
-        }}
-        onKeyDown={(ev) => {
-          if (
-            ev.key === 'Enter'
-            && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey
-          ) {
-            ev.preventDefault()
-            clearCommitReleaseWatcher()
-            held.current = false
-            heldExpiresAtRef.current = 0
-            suppressClickUntilRef.current = 0
-            if (!ev.repeat) openStep(null)
-          }
-          if (
-            ev.key === ' '
-            && !ev.repeat
-            && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey
-          ) {
-            ev.preventDefault()
-            start('key', null)
-          }
-        }}
-        onKeyUp={(ev) => {
-          if (ev.key === ' ' && holdSource.current === 'key') stop()
-        }}
-        onBlur={() => {
-          if (timer.current !== null) {
-            abortHold(true)
-          } else {
-            stop()
-          }
-        }}
+        {...ceremony.holdButtonProps}
       >
         {label}
         <small>{small}</small>
         <span className="holdring" data-safety-motion aria-hidden="true" />
       </button>
       <span className="wnote" id={weightId}>{weight}</span>
-      {confirming && (
+      {ceremony.confirming && (
         <div
           role="group"
           aria-label={named ? undefined : CONFIRM(label)}
           aria-labelledby={named && confirmId ? `${named.name} ${confirmId}` : undefined}
           aria-describedby={describedBy}
-          tabIndex={-1}
-          ref={stepRef}
           className="confirmstep"
-          onPointerDown={() => {
-            tabFocusPendingRef.current = false
-          }}
-          onMouseDown={() => {
-            tabFocusPendingRef.current = false
-          }}
-          onPointerMove={(ev) => {
-            const now = Date.now()
-            if (now < confirmReadyAtRef.current) return
-            const pt = openTapPointRef.current
-            const clearedOpenTap = !pt
-              || Math.hypot(ev.clientX - pt.x, ev.clientY - pt.y) > CONFIRM_SAME_SPOT_PX
-            if (clearedOpenTap && !inFormerCancelRect(ev.clientX, ev.clientY)) {
-              reflowStaleAimRef.current = false
-              if (now >= cancelShiftReadyAtRef.current) {
-                cancelPrevRectsRef.current = []
-              }
-            }
-          }}
-          onContextMenu={() => {
-            confirmPointerActRef.current = null
-          }}
-          onKeyDown={(ev) => {
-            // P1-R2-1: one-shot Tab focus flag only (never Arrow*, Enter, or Space)
-            if (ev.key === 'Tab' && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
-              tabFocusPendingRef.current = true
-            }
-            if (ev.key === 'Escape') {
-              ev.preventDefault()
-              if (!inFlight.current && !sendingRef.current) close(true)
-            }
-          }}
-          onBlur={(ev) => {
-            const next: unknown = ev.relatedTarget
-            if (!next) {
-              if (inFlight.current || sendingRef.current) return
-              close(false)
-              return
-            }
-            if (!isNodeContained(stepRef.current, next) && !inFlight.current && !sendingRef.current) {
-              close(false)
-            }
-          }}
+          {...ceremony.confirmStepProps}
         >
           <small>{small}</small>{' '}
           <button
             type="button"
             className="fill"
-            ref={confirmBtnRef}
             id={confirmId}
             aria-labelledby={named && confirmId ? `${named.name} ${confirmId}` : undefined}
             aria-describedby={describedBy}
-            disabled={!ready || busy}
-            onPointerDown={(ev) => {
-              if (ev.isPrimary === false) return
-              if (ev.pointerType !== 'touch' && ev.button !== 0) return
-              tabFocusPendingRef.current = false
-              confirmKeyboardFocusedRef.current = false
-              confirmKeyActivatedRef.current = false
-              recordCancelRect()
-              const blocked = isPointerConfirmBlocked(ev.clientX, ev.clientY)
-              confirmPointerActRef.current = {
-                pointerId: typeof ev.pointerId === 'number' ? ev.pointerId : null,
-                pointerType: ev.pointerType || 'mouse',
-                blocked,
-                endedAt: null,
-                x: ev.clientX,
-                y: ev.clientY,
-              }
-            }}
-            onPointerUp={(ev) => {
-              const cur = confirmPointerActRef.current
-              if (!cur) return
-              if (cur.pointerId !== null && typeof ev.pointerId === 'number' && ev.pointerId !== cur.pointerId) {
-                return
-              }
-              cur.endedAt = Date.now()
-            }}
-            onPointerCancel={() => {
-              confirmPointerActRef.current = null
-            }}
-            onMouseDown={(ev) => {
-              // Ignore compat mousedown while a tracked pointer act is live (>50ms WebKit gap)
-              const cur = confirmPointerActRef.current
-              if (cur && (cur.endedAt === null || Date.now() - cur.endedAt <= CONFIRM_DWELL_MS)) {
-                return
-              }
-              if (ev.button !== 0) return
-              tabFocusPendingRef.current = false
-              confirmKeyboardFocusedRef.current = false
-              confirmKeyActivatedRef.current = false
-              recordCancelRect()
-              const blocked = isPointerConfirmBlocked(ev.clientX, ev.clientY)
-              confirmPointerActRef.current = {
-                pointerId: null,
-                pointerType: 'mouse',
-                blocked,
-                endedAt: null,
-                x: ev.clientX,
-                y: ev.clientY,
-              }
-            }}
-            onKeyDown={(ev) => {
-              if (
-                (ev.key === 'Enter' || ev.key === ' ')
-                && !ev.repeat
-                && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey
-              ) {
-                confirmKeyActivatedRef.current = true
-              } else {
-                confirmKeyActivatedRef.current = false
-              }
-            }}
-            onFocus={() => {
-              // P1-R2-1: consume one-shot Tab focus flag; hesitant touch / Arrow* never clears guards
-              const fromTab = tabFocusPendingRef.current
-              tabFocusPendingRef.current = false
-              const cur = confirmPointerActRef.current
-              const pointerLive = cur !== null
-                && (cur.endedAt === null || Date.now() - cur.endedAt <= CONFIRM_DWELL_MS)
-              if (fromTab && !pointerLive) {
-                openTapPointRef.current = null
-                reflowStaleAimRef.current = false
-                confirmReadyAtRef.current = 0
-                cancelPrevRectsRef.current = []
-                confirmKeyboardFocusedRef.current = true
-              }
-            }}
-            onBlur={() => {
-              confirmKeyboardFocusedRef.current = false
-              confirmKeyActivatedRef.current = false
-            }}
-            onContextMenu={() => {
-              confirmPointerActRef.current = null
-            }}
-            onClick={(ev) => {
-              const cur = confirmPointerActRef.current
-              const pointerLive = cur !== null
-                && (cur.endedAt === null || Date.now() - cur.endedAt <= CONFIRM_DWELL_MS)
-              const wasKeyAct = confirmKeyActivatedRef.current
-              confirmKeyActivatedRef.current = false
-              if (pointerLive && cur) {
-                confirmPointerActRef.current = null
-                // NEVER clear reflowStaleAimRef or openTapPointRef in the blocked branch!
-                if (cur.blocked || isPointerConfirmBlocked(ev.clientX, ev.clientY)) {
-                  return
-                }
-              } else {
-                confirmPointerActRef.current = null
-                const zeroOrigin = ev.clientX === 0 && ev.clientY === 0
-                const keyboardActivated = wasKeyAct || (zeroOrigin && confirmKeyboardFocusedRef.current)
-                if (!keyboardActivated) {
-                  // P0-R2-2: unknown-origin (0, 0) clicks must stay blocked while
-                  // dwell or reflowStaleAimRef is active.
-                  if (zeroOrigin) {
-                    if (
-                      (confirmReadyAtRef.current > 0 && Date.now() < confirmReadyAtRef.current)
-                      || reflowStaleAimRef.current
-                      || inFormerCancelRect(0, 0)
-                    ) {
-                      return
-                    }
-                  } else if (isPointerConfirmBlocked(ev.clientX, ev.clientY)) {
-                    return
-                  }
-                }
-              }
-              void confirm()
-            }}
+            {...ceremony.confirmButtonProps}
           >
             {CONFIRM(label)}
           </button>{' '}
           <button
             type="button"
             className="quiet"
-            ref={cancelBtnRef}
             id={cancelId}
             aria-labelledby={named && cancelId ? `${named.name} ${cancelId}` : undefined}
-            disabled={busy}
-            onFocus={() => {
-              tabFocusPendingRef.current = false
-            }}
-            onClick={() => {
-              if (!inFlight.current && !sendingRef.current) close(true)
-            }}
+            {...ceremony.cancelButtonProps}
           >
             {CANCEL}
           </button>
@@ -1261,10 +424,14 @@ function HoldToSign({
 
 function ProposePolicyAct({
   seat,
+  seatEpoch,
+  store,
   act,
   onEdit,
 }: {
   seat: Seat
+  seatEpoch: number
+  store: HoldToSignStore
   act: ActFn
   onEdit: () => void
 }) {
@@ -1345,6 +512,9 @@ function ProposePolicyAct({
         ready={ready}
         sending={sending}
         draftKey={JSON.stringify([policyRef, durationRaw, ttlRaw, reason])}
+        seatEpoch={seatEpoch}
+        ceremonyKey="retention:propose"
+        store={store}
         label="Hold to propose schedule"
         small={`proposed by ${by(seat)} · second human required · sealed`}
         weight={WEIGHT.propose}
@@ -1375,6 +545,8 @@ function ProposePolicyAct({
 function CoSignProposalAct({
   proposal,
   seat,
+  seatEpoch,
+  store,
   act,
   onEdit,
   nameId,
@@ -1382,6 +554,8 @@ function CoSignProposalAct({
 }: {
   proposal: RetentionPolicyProposal
   seat: Seat
+  seatEpoch: number
+  store: HoldToSignStore
   act: ActFn
   onEdit: () => void
   nameId: string
@@ -1418,6 +592,9 @@ function CoSignProposalAct({
           proposal.retention_seconds,
           reason,
         ])}
+        seatEpoch={seatEpoch}
+        ceremonyKey={`retention:cosign:${proposal.proposal_id}`}
+        store={store}
         label="Hold to co-sign proposal"
         small={`co-signed by ${by(seat)} · establishes schedule · sealed`}
         weight={WEIGHT.coSign}
@@ -1442,6 +619,8 @@ function CoSignProposalAct({
 function RefuseProposalAct({
   proposal,
   seat,
+  seatEpoch,
+  store,
   act,
   onEdit,
   nameId,
@@ -1449,6 +628,8 @@ function RefuseProposalAct({
 }: {
   proposal: RetentionPolicyProposal
   seat: Seat
+  seatEpoch: number
+  store: HoldToSignStore
   act: ActFn
   onEdit: () => void
   nameId: string
@@ -1479,6 +660,9 @@ function RefuseProposalAct({
         ready={ready}
         sending={sending}
         draftKey={JSON.stringify([proposal.proposal_id, proposal.policy_ref, reason])}
+        seatEpoch={seatEpoch}
+        ceremonyKey={`retention:refuse:${proposal.proposal_id}`}
+        store={store}
         label="Hold to refuse proposal"
         small={`refused by ${by(seat)} · terminal · sealed`}
         weight={WEIGHT.refuse}
@@ -1503,6 +687,8 @@ function RefuseProposalAct({
 function RevokeProposalAct({
   proposal,
   seat,
+  seatEpoch,
+  store,
   act,
   onEdit,
   nameId,
@@ -1510,6 +696,8 @@ function RevokeProposalAct({
 }: {
   proposal: RetentionPolicyProposal
   seat: Seat
+  seatEpoch: number
+  store: HoldToSignStore
   act: ActFn
   onEdit: () => void
   nameId: string
@@ -1540,6 +728,9 @@ function RevokeProposalAct({
         ready={ready}
         sending={sending}
         draftKey={JSON.stringify([proposal.proposal_id, proposal.policy_ref, reason])}
+        seatEpoch={seatEpoch}
+        ceremonyKey={`retention:revoke:${proposal.proposal_id}`}
+        store={store}
         label="Hold to revoke proposal"
         small={`revoked by ${by(seat)} · withdrawn · sealed`}
         weight={WEIGHT.revoke}
@@ -1563,10 +754,14 @@ function RevokeProposalAct({
 
 function PlaceLegalHoldAct({
   seat,
+  seatEpoch,
+  store,
   act,
   onEdit,
 }: {
   seat: Seat
+  seatEpoch: number
+  store: HoldToSignStore
   act: ActFn
   onEdit: () => void
 }) {
@@ -1642,6 +837,9 @@ function PlaceLegalHoldAct({
         ready={ready}
         sending={sending}
         draftKey={JSON.stringify([kind, targetVal, reason])}
+        seatEpoch={seatEpoch}
+        ceremonyKey="retention:hold:place"
+        store={store}
         label="Hold to place legal hold"
         small={`placed by ${by(seat)} · blocks shredding · sealed`}
         weight={WEIGHT.placeHold}
@@ -1665,6 +863,8 @@ function PlaceLegalHoldAct({
 function LiftLegalHoldAct({
   hold,
   seat,
+  seatEpoch,
+  store,
   act,
   onEdit,
   nameId,
@@ -1672,6 +872,8 @@ function LiftLegalHoldAct({
 }: {
   hold: LegalHoldItem
   seat: Seat
+  seatEpoch: number
+  store: HoldToSignStore
   act: ActFn
   onEdit: () => void
   nameId: string
@@ -1702,6 +904,9 @@ function LiftLegalHoldAct({
         ready={ready}
         sending={sending}
         draftKey={JSON.stringify([hold.hold_id, reason])}
+        seatEpoch={seatEpoch}
+        ceremonyKey={`retention:hold:lift:${hold.hold_id}`}
+        store={store}
         label="Hold to lift legal hold"
         small={`lifted by ${by(seat)} · sealed`}
         weight={WEIGHT.liftHold}
@@ -1726,6 +931,8 @@ function LiftLegalHoldAct({
 function PauseClockAct({
   clock,
   seat,
+  seatEpoch,
+  store,
   act,
   onEdit,
   nameId,
@@ -1733,6 +940,8 @@ function PauseClockAct({
 }: {
   clock: RetentionClockItem
   seat: Seat
+  seatEpoch: number
+  store: HoldToSignStore
   act: ActFn
   onEdit: () => void
   nameId: string
@@ -1780,6 +989,9 @@ function PauseClockAct({
         ready={ready}
         sending={sending}
         draftKey={JSON.stringify([clock.clock_id, selectedCause, reason])}
+        seatEpoch={seatEpoch}
+        ceremonyKey={`retention:clock:pause:${clock.clock_id}`}
+        store={store}
         label="Hold to pause clock"
         small={`paused by ${by(seat)} · manual hold · sealed`}
         weight={WEIGHT.pauseClock}
@@ -1805,6 +1017,8 @@ function ResumeClockAct({
   clock,
   pause,
   seat,
+  seatEpoch,
+  store,
   act,
   onEdit,
   nameId,
@@ -1813,6 +1027,8 @@ function ResumeClockAct({
   clock: RetentionClockItem
   pause: OpenRetentionPause
   seat: Seat
+  seatEpoch: number
+  store: HoldToSignStore
   act: ActFn
   onEdit: () => void
   nameId: string
@@ -1843,6 +1059,9 @@ function ResumeClockAct({
         ready={ready}
         sending={sending}
         draftKey={JSON.stringify([clock.clock_id, pause.pause_id, reason])}
+        seatEpoch={seatEpoch}
+        ceremonyKey={`retention:clock:resume:${clock.clock_id}:${pause.pause_id}`}
+        store={store}
         label="Hold to resume clock"
         small={`resumed by ${by(seat)} · extends expiry · sealed`}
         weight={WEIGHT.resumeClock}
@@ -1877,6 +1096,10 @@ export function Retention({ seat }: { seat: Seat | null }) {
   const [saidState, setSaid] = useRefusal('retention:said')
   const [actedState, markActed] = useActed('retention')
   const [lastSeat, setLastSeat] = useState<string | null>(seatHandle)
+  const [lastDrafts, setLastDrafts] = useState(drafts)
+  const [seatEpoch, setSeatEpoch] = useState(0)
+  const [ceremonyStore, setCeremonyStore] = useState<HoldToSignStore>(() => createHoldToSignStore())
+  const ceremonyStoreDisposedRef = useRef(false)
   const statusRef = useRef<HTMLParagraphElement | null>(null)
   const refreshBtnRef = useRef<HTMLButtonElement | null>(null)
   const landAfterSuccess = useRef(false)
@@ -1886,13 +1109,31 @@ export function Retention({ seat }: { seat: Seat | null }) {
   const consoleRead = useConsoleRead()
 
   // Synchronous render-phase seat reset: zero 1-frame cross-seat leak of read, said, or acted
-  if (lastSeat !== seatHandle) {
+  let activeSeatEpoch = seatEpoch
+  if (lastSeat !== seatHandle || lastDrafts !== drafts) {
+    activeSeatEpoch = seatEpoch + 1
     setLastSeat(seatHandle)
-    if (read !== null) setRead(null)
-    if (!drafts && saidState !== null) setSaid(null)
+    setLastDrafts(drafts)
+    setSeatEpoch(activeSeatEpoch)
+    if (lastSeat !== seatHandle) {
+      if (read !== null) setRead(null)
+      if (!drafts && saidState !== null) setSaid(null)
+    }
   } else if (read !== null && read.seat !== seatHandle) {
     setRead(null)
   }
+
+  useEffect(() => {
+    if (ceremonyStoreDisposedRef.current) {
+      ceremonyStoreDisposedRef.current = false
+      setCeremonyStore(createHoldToSignStore())
+      return
+    }
+    return () => {
+      ceremonyStoreDisposedRef.current = true
+      ceremonyStore.dispose()
+    }
+  }, [ceremonyStore])
   const said = drafts
     ? drafts.refusal('retention:said')
     : (lastSeat === seatHandle ? saidState : null)
@@ -2099,7 +1340,13 @@ export function Retention({ seat }: { seat: Seat | null }) {
               </div>
             )}
             {currentRead.can_manage_policy && (
-              <ProposePolicyAct seat={seat} act={act} onEdit={clearSaid} />
+              <ProposePolicyAct
+                seat={seat}
+                seatEpoch={activeSeatEpoch}
+                store={ceremonyStore}
+                act={act}
+                onEdit={clearSaid}
+              />
             )}
           </div>
 
@@ -2142,6 +1389,8 @@ export function Retention({ seat }: { seat: Seat | null }) {
                         <CoSignProposalAct
                           proposal={p}
                           seat={seat}
+                          seatEpoch={activeSeatEpoch}
+                          store={ceremonyStore}
                           act={act}
                           onEdit={clearSaid}
                           nameId={nameId}
@@ -2150,6 +1399,8 @@ export function Retention({ seat }: { seat: Seat | null }) {
                         <RefuseProposalAct
                           proposal={p}
                           seat={seat}
+                          seatEpoch={activeSeatEpoch}
+                          store={ceremonyStore}
                           act={act}
                           onEdit={clearSaid}
                           nameId={nameId}
@@ -2161,6 +1412,8 @@ export function Retention({ seat }: { seat: Seat | null }) {
                       <RevokeProposalAct
                         proposal={p}
                         seat={seat}
+                        seatEpoch={activeSeatEpoch}
+                        store={ceremonyStore}
                         act={act}
                         onEdit={clearSaid}
                         nameId={nameId}
@@ -2176,7 +1429,13 @@ export function Retention({ seat }: { seat: Seat | null }) {
           <div className="card esccard">
             <p className="escwho">Active legal holds</p>
             {currentRead.can_manage_holds && (
-              <PlaceLegalHoldAct seat={seat} act={act} onEdit={clearSaid} />
+              <PlaceLegalHoldAct
+                seat={seat}
+                seatEpoch={activeSeatEpoch}
+                store={ceremonyStore}
+                act={act}
+                onEdit={clearSaid}
+              />
             )}
             {currentRead.legal_holds.length === 0 ? (
               <p className="esccalm">No active legal holds visible to this seat.</p>
@@ -2204,6 +1463,8 @@ export function Retention({ seat }: { seat: Seat | null }) {
                       <LiftLegalHoldAct
                         hold={h}
                         seat={seat}
+                        seatEpoch={activeSeatEpoch}
+                        store={ceremonyStore}
                         act={act}
                         onEdit={clearSaid}
                         nameId={nameId}
@@ -2261,6 +1522,8 @@ export function Retention({ seat }: { seat: Seat | null }) {
                             clock={c}
                             pause={pause}
                             seat={seat}
+                            seatEpoch={activeSeatEpoch}
+                            store={ceremonyStore}
                             act={act}
                             onEdit={clearSaid}
                             nameId={nameId}
@@ -2273,6 +1536,8 @@ export function Retention({ seat }: { seat: Seat | null }) {
                       <PauseClockAct
                         clock={c}
                         seat={seat}
+                        seatEpoch={activeSeatEpoch}
+                        store={ceremonyStore}
                         act={act}
                         onEdit={clearSaid}
                         nameId={nameId}
