@@ -118,10 +118,9 @@ function upsertStaleRefusal(
   const map = decodeStaleRefusalMap(currentRaw)
   const seq = map.nextSeq + 1
   const key = staleMapKey(entry.source, entry.kind, entry.targetId)
-  return JSON.stringify({
-    nextSeq: seq,
-    entries: { ...map.entries, [key]: { ...entry, seq } },
-  })
+  const nextEntries: Record<string, StaleRefusalEntry> = { ...map.entries }
+  nextEntries[key] = { ...entry, seq }
+  return JSON.stringify({ nextSeq: seq, entries: nextEntries })
 }
 
 function removeStaleRefusal(

@@ -133,7 +133,8 @@ function recordRefusalBanner(
 ): void {
   const cur = parseStoredBannerMap(store.refusal(STALE_BANNER_KEY))
   const seq = cur.nextSeq + 1
-  const nextRefusals = { ...cur.refusals, [taskId]: { seat, taskId, message, seq } }
+  const nextRefusals: Record<string, StoredRefusal> = { ...cur.refusals }
+  nextRefusals[taskId] = { seat, taskId, message, seq }
   store.setRefusal(
     STALE_BANNER_KEY,
     serializeBannerMap({ nextSeq: seq, acted: cur.acted, refusals: nextRefusals }),
