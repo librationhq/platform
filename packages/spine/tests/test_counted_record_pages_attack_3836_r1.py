@@ -160,8 +160,8 @@ TENANT = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
 ONCALL = "oncall-seat"
 BACKUP = "backup-seat"
 SHIELD = "shield-officer"
-EP_PRIMARY = "+1-201-555-0101"
-EP_BACKUP = "+1-201-555-0102"
+EP_PRIMARY = "+12015550101"
+EP_BACKUP = "+12015550102"
 AFTER_HOURS = lambda _dt: "after_hours"
 
 
