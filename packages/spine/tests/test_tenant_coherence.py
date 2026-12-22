@@ -499,9 +499,13 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 624,
+            len(triggers), 628,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(616 → 624 on 2026-12-22, measured for issue #1522's "
+            "(624 → 628 on 2026-12-22, measured for issues #486/#812's "
+            "0167_carrier_message_idempotency: one FK, "
+            "intake_meta.carrier_message_receipts→spine.tenants, ×4 = +4, "
+            "each RI ENABLE ALWAYS like all; governed composite FKs stay at "
+            "79. Before: 616 → 624 on 2026-12-22, measured for issue #1522's "
             "0166_counted_record_request_pages: two FKs ×4 = +8 — "
             "record_request_page_items→tenants and its composite edge into "
             "pages, each RI ENABLE ALWAYS like all. Before: "

@@ -118,7 +118,7 @@ BEGIN
        OR NEW.carrier_message_id ~ '^[[:space:]]'
        OR NEW.carrier_message_id ~ '[[:space:]]$' THEN
         RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
-            MESSAGE = TG_NAME || ': carrier_message_id must be visible trimmed single-line text';
+            MESSAGE = TG_NAME || ': carrier_message_id must be visible trimmed text';
     END IF;
     IF NEW.reply_text IS NULL
        OR char_length(NEW.reply_text) < 1

@@ -251,9 +251,18 @@ class AccessMatrixTest(unittest.TestCase):
         printing a diff, because the rubber-stamp failure mode is the
         one this file most has to survive."""
         self.assertEqual(
-            len(self.surfaces), 102,
+            len(self.surfaces), 103,
             f"the surface count moved to {len(self.surfaces)}. A table or "
-            "view entered or left the system. (101→102 on 2026-12-22, measured "
+            "view entered or left the system. (102→103 on 2026-12-22, measured "
+            "for issues #486/#812's 0167_carrier_message_idempotency: "
+            "intake_meta.carrier_message_receipts, short-clock inbound carrier "
+            "delivery idempotency receipts behind the intake_meta sequestration "
+            "wall, tenant-scoped, RLS-ENABLED and RLS-FORCED, no grant to any "
+            "matrix role: the migration writes no GRANT, and spine_app's "
+            "S/I/U/D reach rides 0116's DEFAULT PRIVILEGES IN SCHEMA "
+            "intake_meta. Delivery IDs, recorded product outcomes, and expiry "
+            "instants only, never a phone number, member contact, or report "
+            "plaintext. Before: 101→102 on 2026-12-22, measured "
             "for issue #1522's 0166_counted_record_request_pages: "
             "spine.record_request_page_items, append-only per-subject HMAC "
             "commitment membership in a counted record_request_unanswered "
