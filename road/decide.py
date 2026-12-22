@@ -189,10 +189,10 @@ SAY = {
             "expected to build the group again on the new tip; if the entry does not reappear in the queue, "
             "enqueue it again. If main did not move, " + _SETTINGS[0].lower() + _SETTINGS[1:],
     "predecessor_wall": "Refused: the merge group's base {b} has an unmerged speculative predecessor ahead of "
-                        "main's tip {m} that touches `road/` or `.github/`. Speculative queue entries behind an "
-                        "unmerged `road/` or `.github/` change must wait for `main` to advance; once main moves, "
-                        "GitHub is expected to rebuild this entry on the new tip (or enqueue it again if it does not "
-                        "reappear).",
+                        "main's tip {m} that touches a protected wall, floor-test, or unknown path. Speculative "
+                        "queue entries behind such an unmerged predecessor must wait for main to advance; once main "
+                        "moves, GitHub is expected to rebuild this entry on the new tip (or enqueue it again if it "
+                        "does not reappear).",
     "nomain": "Refused: this job's fetch of main gave no main, so the merge group's base {b} was not compared with main's "
               "tip: nothing about the change was judged. Report it on #435 with this run.",
     "parents": "Refused: the candidate has {p} parents; a group holds one pull request, squashed onto its base. "
@@ -392,6 +392,33 @@ def unseen(repo, base, head):
     return out
 
 
+def _read_speculative_landings(base, repo, trust_rev):
+    """Read every first-parent speculative commit in trust_rev..base without pathspec TREESAME pruning,
+    attaching non-walled paths from trust.read_history() so empty-diff Defect-in:/Revert commits are kept."""
+    by_commit = {l["commit"]: l["paths"] for l in trust.read_history(base, repo, trust_rev)}
+    out = subprocess.run(
+        ["git", "-C", repo, "log", "--first-parent", "-z", "--format=" + trust._FORMAT,
+         "--end-of-options", f"{trust_rev}..{base}"],
+        capture_output=True, check=True,
+    ).stdout
+    tok = [os.fsdecode(t) for t in out.split(b"\0")]
+    landings, i = [], 0
+    while i < len(tok) and tok[i].lstrip("\n"):
+        commit, subject, trailers = tok[i].lstrip("\n"), tok[i + 1], tok[i + 2]
+        if not HEX40.fullmatch(commit) or tok[i + 3] != "":
+            raise ValueError(f"speculative history: unreadable record at token {i}")
+        i += 4
+        pr = trust._PR.search(subject)
+        landings.append({
+            "commit": commit,
+            "subject": subject,
+            "pr": int(pr.group(1)) if pr else None,
+            "defect_in": [v.strip() for v in trailers.split("\x1f") if v.strip()],
+            "paths": by_commit.get(commit, []),
+        })
+    return landings[::-1]
+
+
 def tier_flags(repo, base, head, tree=None, trust_at=None):
     """Run road/tier.py on the change from the merge base of base and head to head: two commits' trees are
     compared, nothing is checked out. Trust is read at `trust_at` when given (main's tip), else at `base` itself,
@@ -416,11 +443,14 @@ def tier_flags(repo, base, head, tree=None, trust_at=None):
             if anc.returncode == 0:
                 m = tier.load_map()
                 earlier = trust.read_history(trust_rev, repo, m["trust"]["since"])
-                spec_landings = trust.read_history(base, repo, trust_rev)
+                spec_landings = _read_speculative_landings(base, repo, trust_rev)
                 narrowed = set()
                 history = list(earlier)
                 for landing in spec_landings:
-                    narrowed |= trust.narrowed_by(landing, history, m)
+                    hit = trust.narrowed_by(landing, history, m)
+                    if landing["subject"].startswith('Revert "') and not landing["paths"]:
+                        hit |= set(tier.LADDER_CLASSES)
+                    narrowed |= hit
                     history.append(landing)
                 touched_ladder = {c for c in tier.LADDER_CLASSES if answer.get("classes", {}).get(c)}
                 if narrowed & touched_ladder:
@@ -429,7 +459,17 @@ def tier_flags(repo, base, head, tree=None, trust_at=None):
                     reasons = answer.setdefault("reasons", {})
                     if "attack_after_merge" in reasons:
                         reasons["attack"] = reasons.pop("attack_after_merge")
-                    answer["line"] = answer.get("line", "") + "; narrowed by speculative defect signal"
+                    needs = answer["needs"]
+                    asked = [f for f in tier.FLAGS if f != "attack_after_merge" and needs[f]]
+                    classes = answer.get("classes") or {}
+                    total = sum(classes.values())
+                    unknown = answer.get("unknown_paths") or []
+                    answer["line"] = (
+                        f"{total} changed paths ({', '.join(f'{k} {v}' for k, v in sorted(classes.items())) or 'none'}): "
+                        + ("needs the fast checks and " + ", ".join(asked) if asked else "needs only the fast checks")
+                        + (f"; {len(unknown)} paths match no rule" if unknown else "")
+                        + "; narrowed by speculative defect signal"
+                    )
         return {f: answer["needs"][f] is True for f in FLAGS}, answer
     except Exception as e:  # could not compute: the full weight
         return dict(FULL), {"line": f"the tier could not be computed ({type(e).__name__}: {e}): "
@@ -593,13 +633,17 @@ def _touches_wall_9(path, m=None):
     folded_again_norm = tier._norm(folded_again)
     if folded_again_norm is None:
         return True
-    for candidate in (path, slash, norm, folded, folded_norm, folded_again, folded_again_norm):
+    folded_wall_classes = _SPECULATIVE_WALL_CLASSES - {"UNKNOWN"}
+    for candidate in (path, slash, norm):
         if candidate in ("road", ".github") or candidate.startswith(("road/", ".github/")):
             return True
-        if candidate:
-            klass, _rule, _wants = tier.measure(candidate, m)
-            if klass in _SPECULATIVE_WALL_CLASSES:
-                return True
+        if candidate and tier.measure(candidate, m)[0] in _SPECULATIVE_WALL_CLASSES:
+            return True
+    for candidate in (folded, folded_norm, folded_again, folded_again_norm):
+        if candidate in ("road", ".github") or candidate.startswith(("road/", ".github/")):
+            return True
+        if candidate and tier.measure(candidate, m)[0] in folded_wall_classes:
+            return True
     return False
 
 

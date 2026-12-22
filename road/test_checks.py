@@ -5198,10 +5198,10 @@ SAID = {  # the routine lines of #435, written here and never read from road/dec
             "new tip; if the entry does not reappear in the queue, enqueue it again. If main did not move, "
             + QUEUE[0].lower() + QUEUE[1:],
     "predecessor_wall": "Refused: the merge group's base {b} has an unmerged speculative predecessor ahead of "
-                        "main's tip {m} that touches `road/` or `.github/`. Speculative queue entries behind an "
-                        "unmerged `road/` or `.github/` change must wait for `main` to advance; once main moves, "
-                        "GitHub is expected to rebuild this entry on the new tip (or enqueue it again if it does not "
-                        "reappear).",
+                        "main's tip {m} that touches a protected wall, floor-test, or unknown path. Speculative "
+                        "queue entries behind such an unmerged predecessor must wait for main to advance; once main "
+                        "moves, GitHub is expected to rebuild this entry on the new tip (or enqueue it again if it "
+                        "does not reappear).",
     "nomain": "Refused: this job's fetch of main gave no main, so the merge group's base {b} was not compared with main's "
               "tip: nothing about the change was judged. Report it on #435 with this run.",
     "parents": "Refused: the candidate has {p} parents; a group holds one pull request, squashed onto its base. " + QUEUE,
