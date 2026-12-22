@@ -1,40 +1,226 @@
 #!/usr/bin/env python3
-"""road/scan.py: the scan of a change for key shapes (a fast check; called by road/check-fast), and how a text an
-author chose is printed.
+"""road/scan.py: O(N) scan of a change for key shapes (#767) and personal home-directory paths (#762),
+and how author-chosen text is printed (#959).
 
-The key and secret shapes (`KEYS`) are the landing tool's disclosure scan's (`tools/landing/scan.py`), which
-leaves the tree. Every changed path is scanned: its name, and its contents when it is a plain file in the tree
-(the net change, not each commit on the way to it). A path with a control character in its name is itself a
-finding and is not opened. A finding never shows a matched span: a key shape is named by file and line number.
+Every changed path is scanned: its name, and its contents when it is a plain file (or symlink target via
+os.readlink, never followed). A path with a control character in its name is itself a finding and is not
+opened. A finding never echoes a matched secret or personal home-directory path.
 
-ONE kind of path is not opened and not tested: one the CALLER says is the founder's own (`his`; road/check-fast
-passes the path map's answer, class WALL-FOUNDER). Nothing here decides that from a name: a folder that only looks
-like one of his is scanned like any other.
-Standard library only; runs on Python 3.12."""
-import os
-import re
+ONE kind of path is never opened, readlinked, stated, or tested: one the CALLER says is the founder's own
+(`his`; road/check-fast passes the path map's answer, class WALL-FOUNDER). Nothing here decides that from a
+name: a folder that only looks like one of his is scanned like any other.
+Standard library only; runs on Python 3.12+."""
+import os, re, unicodedata
+from urllib.parse import unquote
 
-KEYS = re.compile(r"AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{30,}"
-                  r"|xox[abpr]-[A-Za-z0-9-]{10,}|sk-[A-Za-z0-9]{32,}|AIza[0-9A-Za-z_-]{35}")
+KEYS = re.compile(
+    r"AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{30,}"
+    r"|xox[abpr]-[A-Za-z0-9-]{10,}|sk-[A-Za-z0-9]{32,}|AIza[0-9A-Za-z_-]{35}"
+    # OpenAI (Gitleaks v8.30.0 + TruffleHog 4ef51f69) and Anthropic (Gitleaks v8.30.0 + OpenClaw b8b06c48).
+    r"|sk-(?:proj|svcacct|service|admin)-(?:[A-Za-z0-9_-]{74}|[A-Za-z0-9_-]{58})"
+    r"T3BlbkFJ(?:[A-Za-z0-9_-]{74}|[A-Za-z0-9_-]{58})(?![A-Za-z0-9_-])"
+    r"|sk-ant-(?:api03|admin01)-[A-Za-z0-9_-]{93}AA(?![A-Za-z0-9_-])"
+    r"|sk-ant-oat01-[A-Za-z0-9_-]{67,}"
+)
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+_HOME_HINT = re.compile(r"(?i:users|home)")
+_NEED_STRIP = re.compile(r"[\x00-\x09\x0b-\x1f\x7f-\x9f\u00ad\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufe00-\ufe0f\ufeff\U000e0100-\U000e01ef]|[^\x00-\x7f]")
+_FILE_USERINFO = re.compile(r"(?i:(file:[\\/]{2,}))(?:[^/\r\n\"'`<>\\\s@]++@)++")
+_HEX_ESC = re.compile(r"\\(?:x([0-9A-Fa-f]{2})|u([0-9A-Fa-f]{4})|u\{([0-9A-Fa-f]{1,6})\}|U([0-9A-Fa-f]{8})|N\{([^{}\r\n]{1,128})\})")
+_BOUNDARY_ESC = re.compile(r"\\[nrtfv](?=(?:[/\\]|(?i:file:)|[A-Za-z]:))")
+_HOMOGLYPHS = str.maketrans({"\u2044": "/", "\u2215": "/", "\uff0f": "/", "\u29f8": "/",
+                             "\u2216": "\\", "\u29f9": "\\", "\uff3c": "\\", "\uff1a": ":"})
+_ESC_STR, _C1_STR, _WS_CTRL = {"P", "X", "^", "_"}, {"\x90", "\x98", "\x9e", "\x9f"}, "\t\r\x0b\x0c\x85"
+_PATH_END = ("/users", "\\users", ":users", "|users", "/home", "\\home", "%2fusers", "%5cusers", "%2fhome", "%5chome")
+
+_S, _ACCT, _U_ACCT = r"[\\/]", r"\.*+[\w-]", r"(?!libration-ci(?![\w.-]))\.*+[\w-]"
+_WIN_USERS = rf"(?i:Users){_S}++{_ACCT}"
+_POSIX_HOME = rf"(?:Users/++{_U_ACCT}|Users\\++{_U_ACCT}|home/++{_ACCT}|home\\++(?![nrt](?![\w.-])){_ACCT})"
+_URL_SKIP = r"(?<![/\w.-])(?!(?i:file)://)[A-Za-z][A-Za-z0-9+.-]*+://[^\s\"'`<>\\]++(?![\\])"
+_FILE_PFX = r"(?i:file:)(?:[\\/]{2,}(?:localhost|[A-Za-z0-9._-]+)?)?"
+_MNT_PFX = r"/++(?:private|System/Volumes/Data|var|mnt/[A-Za-z]|cygdrive/[A-Za-z]|Volumes/[^/\r\n\"'`<>\\]++)"
+_NT_PFX = (rf"{_S}{{1,2}}(?:(?:\?\?|[?.]){_S}++)?(?:(?i:GLOBALROOT){_S}++(?:\?\?{_S}++)?)?"
+           rf"(?:(?i:UNC)|(?i:Device)){_S}++[^/\r\n\"'`<>\\]++{_S}++")
+_WSL_UNC = rf"{_S}{{2}}(?i:wsl(?:\.localhost|\$)){_S}++[^/\r\n\"'`<>\\]++{_S}++(?i:home){_S}++{_ACCT}"
+_PLAIN_UNC = rf"{_S}{{2}}[^/\r\n\"'`<>\\]++{_S}++(?:(?i:Users)|(?i:home)){_S}++{_ACCT}"
+_WIN_DRIVE = rf"(?:{_S}{{2}}[?.]{_S}++)?[A-Za-z][:|](?:{_S}++|\.{_S}++)?{_WIN_USERS}"
+
+PATH_START = re.compile(
+    rf"(?P<url>{_URL_SKIP})|(?P<home>"
+    rf"(?<![\w./\\~-])(?:{_FILE_PFX}(?:/++{_POSIX_HOME}|{_MNT_PFX}/{_POSIX_HOME}|{_S}?{_WIN_DRIVE}|{_NT_PFX}{_WIN_USERS}|{_WSL_UNC})"
+    rf"|{_MNT_PFX}/{_POSIX_HOME}|/++{_POSIX_HOME}|{_WIN_DRIVE}|{_NT_PFX}{_WIN_USERS}|{_WSL_UNC}|{_PLAIN_UNC})"
+    rf"|{_S}(?:Users/++{_U_ACCT}|home/++{_ACCT})[^\s/\"'`<>\\]*+\\|\\(?:(?i:Users)|(?i:home))\\++{_ACCT})"
+)
+
+
+def _needs_sep(out, text, i):
+    return (bool(out) and (out[-1].isalnum() or out[-1] == "_") and i < len(text)
+            and (text[i] in "/\\" or text[i:i + 2] in ("%2", "%5"))
+            and not "".join(out[-8:]).lower().endswith(_PATH_END))
+
+
+def _strip_ansi(text, *, nested=True, bare_csi=False):
+    """Single-pass O(N) stack stripper for CSI/OSC/DCS/ISO-2022/VT500/C0/C1/Cf/VS invisibles."""
+    if (text.isascii() and not CONTROL.search(text)) or not _NEED_STRIP.search(text):
+        return text
+    out, n, i, csi, no_osc, no_str = [], len(text), 0, 0, False, False
+
+    def skip_str(pos, osc):
+        nonlocal no_osc, no_str
+        if no_osc if osc else no_str:
+            return pos
+        j, terms = pos, ("\x07\x9c\x18\x1a" if osc else "\x9c\x18\x1a")
+        while j < n:
+            ch = text[j]
+            if ch in terms:
+                return j + 1
+            if ch == "\x1b" and j + 1 < n and text[j + 1] == "\\":
+                return j + 2
+            j += 1
+        no_osc, no_str = (True, no_str) if osc else (no_osc, True)
+        return pos
+
+    while i < n:
+        c, o = text[i], ord(text[i])
+        if csi:
+            if c in "\x18\x1a":
+                csi, i = 0, i + 1
+            elif c == "\x1b" and i + 1 < n and text[i + 1] == "[":
+                csi, i = (csi + 1 if nested else 1), i + 2
+            elif c == "\x9b" and (bare_csi or (i + 1 < n and 0x30 <= ord(text[i + 1]) <= 0x3F)):
+                csi, i = (csi + 1 if nested else 1), i + 1
+            elif nested and ((c == "\x1b" and i + 1 < n and text[i + 1] == "]") or c == "\x9d"):
+                i = skip_str(i + (2 if c == "\x1b" else 1), True)
+            elif 0x40 <= o <= 0x7E:
+                csi, i = csi - 1, i + 1
+            elif 0x20 <= o <= 0x3F:
+                i += 1
+            else:
+                csi = 0; continue
+            if not csi and _needs_sep(out, text, i):
+                out.append(" ")
+            continue
+        if c == "\x1b":
+            nxt = text[i + 1] if i + 1 < n else ""
+            if nxt == "[":
+                csi, i = 1, i + 2; continue
+            if nxt == "]" or nxt in _ESC_STR:
+                i = skip_str(i + 2, nxt == "]")
+            elif nxt == "\\":
+                i += 2
+            elif nxt in "()*+" and i + 2 < n and 0x30 <= ord(text[i + 2]) <= 0x7E:
+                i += 3
+            else:
+                i += 1
+        elif c == "\x9b":
+            if bare_csi or (i + 1 < n and 0x30 <= ord(text[i + 1]) <= 0x3F):
+                csi, i = 1, i + 1; continue
+            i += 1
+        elif c == "\x9d" or c in _C1_STR:
+            i = skip_str(i + 1, c == "\x9d")
+        elif c in _WS_CTRL:
+            out.append(" "); i += 1; continue
+        elif c == "\n":
+            out.append(c); i += 1; continue
+        elif o < 0x20 or o == 0x7F or 0x80 <= o <= 0x9F or (
+            o >= 0xAD and (unicodedata.category(c) == "Cf" or 0xFE00 <= o <= 0xFE0F
+                           or 0xE0100 <= o <= 0xE01EF or 0x180B <= o <= 0x180F)
+        ):
+            i += 1
+        else:
+            out.append(c); i += 1; continue
+        if _needs_sep(out, text, i):
+            out.append(" ")
+    return "".join(out)
+
+
+def _clean(text):
+    return text if text.isascii() else unicodedata.normalize("NFKC", text).translate(_HOMOGLYPHS)
+
+
+def _decode_hex(m):
+    hx = m.group(1) or m.group(2) or m.group(3) or m.group(4)
+    if hx is not None:
+        cp = int(hx, 16)
+        return chr(cp) if (0 <= cp <= 0x10FFFF and not (0xD800 <= cp <= 0xDFFF)) else m.group(0)
+    try:
+        return unicodedata.lookup(m.group(5))
+    except KeyError:
+        return m.group(0)
+
+
+def _normalize_views(text):
+    seen, seeds = {text}, []
+    for nested, bare in ((True, False), (False, False), *((False, True),) * ("\x9b" in text)):
+        s = _strip_ansi(text, nested=nested, bare_csi=bare)
+        if s not in seen:
+            seen.add(s); seeds.append(s); yield s
+    for base in (text, *seeds):
+        v = _FILE_USERINFO.sub(r"\1", _clean(base)) if "@" in base else _clean(base)
+        if v not in seen:
+            seen.add(v); yield v
+        for _ in range(2):
+            nxt = (unquote(v) if "%" in v else v).replace("\\\\", "\\")
+            if "\\" in nxt:
+                nxt = _HEX_ESC.sub(_decode_hex, nxt)
+            nxt = _clean(_strip_ansi(nxt, nested=True) if _NEED_STRIP.search(nxt) else nxt)
+            nxt = _FILE_USERINFO.sub(r"\1", nxt) if "@" in nxt else nxt
+            if nxt == v:
+                break
+            v = nxt
+            if v not in seen:
+                seen.add(v); yield v
+        if "\\" in v:
+            bv = _BOUNDARY_ESC.sub(" ", v)
+            if bv not in seen:
+                seen.add(bv); yield bv
+
+
+def _match_home(text):
+    return bool(_HOME_HINT.search(text)) and any(m.group("home") is not None for m in PATH_START.finditer(text))
+
+
+def has_home_path(text):
+    """Return True iff text contains a personal home-directory path (plain, URI, or normalized encoding)."""
+    if _match_home(text):
+        return True
+    if (text.isascii() and "%" not in text and "\\" not in text and not CONTROL.search(text)
+            and not ("@" in text and "file:" in text.lower())):
+        return False
+    return any(_match_home(v) for v in _normalize_views(text))
+
+
+def _has_key(text):
+    if KEYS.search(text):
+        return True
+    if text.isascii() and "%" not in text and "\\" not in text and not CONTROL.search(text):
+        return False
+    return any(KEYS.search(v) for v in _normalize_views(text))
 
 
 def shown(text, also="\\|`"):
-    """An author-chosen text (a file name, a status's words) as it may be printed on one line of a job's output
-    or summary: a control or unprintable character and every character of `also` (a backslash, a pipe, a
-    backtick) become escapes, so the text can neither end its line, nor begin a line of its own with `::`, nor
-    close a table cell or a code span; an angle bracket is an escape too, so that no HTML of an author's renders in
-    a job's summary (#959, line B: `<a href=...>the founder</a>`). And it never holds `##[`: the runner reads its older command form
-    `##[name key=value;]data` ANYWHERE in a line, so the second `#` of those three characters becomes an escape."""
+    """Format author-chosen text safely on one line, redacting personal home paths and key shapes (#959)."""
+    text = str(text)
+    if has_home_path(text):
+        return "[redacted home-directory path]"
+    text = KEYS.sub("[redacted]", text) if KEYS.search(text) else text
+    if _has_key(text):
+        return "[redacted]"
     out = "".join(c if c.isprintable() and c not in also and c not in "<>" else
                   f"\\x{ord(c):02x}" if ord(c) < 256 else f"\\u{ord(c):04x}" if ord(c) < 65536 else f"\\U{ord(c):08x}"
-                  for c in str(text))
+                  for c in text)
     return out.replace("##[", "#\\x23[")
 
 
 def scan_text(label, text):
-    """-> findings `key shape at <label>:<line>`; the span is never shown."""
-    return [f"key shape at {label}:{i}" for i, line in enumerate(text.split("\n"), 1) if KEYS.search(line)]
+    """-> findings for key shapes and personal home-directory paths; matched spans are never shown."""
+    found = []
+    for i, line in enumerate(text.split("\n"), 1):
+        if _has_key(line):
+            found.append(f"key shape at {label}:{i}")
+        if has_home_path(line):
+            found.append(f"home-directory path at {label}:{i} (use a relative path or an environment variable)")
+    return found
 
 
 def scan_change(tree, changes, messages=(), his=lambda path: False):
@@ -47,11 +233,23 @@ def scan_change(tree, changes, messages=(), his=lambda path: False):
         if CONTROL.search(path):
             found.append(f"control character in a path name (changed path {k} of {len(changes)})")
             continue
-        found += scan_text(f"the name of {path!r}", path)
+        safe = KEYS.sub("[redacted]", path)
+        redacted = has_home_path(path) or _has_key(safe)
+        label = f"changed path {k} of {len(changes)}" if redacted else safe
+        found += scan_text(label if redacted else f"the name of {label!r}", path)
+        if status[:1] == "D":
+            continue
         full = os.path.join(tree, path)
-        if status[:1] != "D" and os.path.isfile(full) and not os.path.islink(full):
-            with open(full, encoding="utf-8", errors="replace") as fh:
-                found += scan_text(path, fh.read())
+        try:
+            if os.path.islink(full):
+                target = os.readlink(full)
+                found += ([f"control character in symlink target of {label}"] if CONTROL.search(target)
+                          else scan_text(f"symlink target of {label}", target))
+            elif os.path.isfile(full):
+                with open(full, encoding="utf-8", errors="replace") as fh:
+                    found += scan_text(label, fh.read())
+        except OSError:
+            continue
     for k, message in enumerate(messages, 1):
         found += scan_text(f"commit message {k}", message)
     return found
