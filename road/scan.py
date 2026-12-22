@@ -13,27 +13,28 @@ Standard library only; runs on Python 3.12+."""
 import functools, os, re, stat, unicodedata
 from urllib.parse import unquote
 
+_KEY_EXACT = (r"sk-(?:proj|svcacct|service|admin)-(?:[A-Za-z0-9_-]{74}|[A-Za-z0-9_-]{58})T3BlbkFJ(?:[A-Za-z0-9_-]{74}|[A-Za-z0-9_-]{58})"
+              r"|sk-ant-(?:api03|admin01)-[A-Za-z0-9_-]{93}AA")
 KEYS = re.compile(
     r"AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{30,}"
     r"|xox[abpr]-[A-Za-z0-9-]{10,}|sk-[A-Za-z0-9]{32,}|AIza[0-9A-Za-z_-]{35}"
     # OpenAI (Gitleaks v8.30.0 + TruffleHog 4ef51f69) and Anthropic (Gitleaks v8.30.0 + OpenClaw b8b06c48).
-    r"|sk-(?:proj|svcacct|service|admin)-(?:[A-Za-z0-9_-]{74}|[A-Za-z0-9_-]{58})"
-    r"T3BlbkFJ(?:[A-Za-z0-9_-]{74}|[A-Za-z0-9_-]{58})(?![A-Za-z0-9_-])"
-    r"|sk-ant-(?:api03|admin01)-[A-Za-z0-9_-]{93}AA(?![A-Za-z0-9_-])"
-    r"|sk-ant-oat01-[A-Za-z0-9_-]{67,}"
+    rf"|(?:{_KEY_EXACT})(?![A-Za-z0-9_-])|sk-ant-oat01-[A-Za-z0-9_-]{{67,}}"
 )
+_KEY_TAIL = re.compile(rf"(?:{_KEY_EXACT})\Z")
 CONTROL, _HOME_HINT = re.compile(r"[\x00-\x1f\x7f]"), re.compile(r"(?i:users|home)")
 _NEED_STRIP = re.compile(r"[\x00-\x09\x0b-\x1f\x7f-\x9f\u00ad\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufe00-\ufe0f\ufeff\U000e0100-\U000e01ef]|[^\x00-\x7f]")
 _FILE_USERINFO = re.compile(r"(?i:(file:[\\/]{2,}+))(?:[^/\r\n\"'`<>\\\s@]++@)++")
 _HEX_ESC = re.compile(r"\\(?:x([0-9A-Fa-f]{2})|u([0-9A-Fa-f]{4})|u\{([0-9A-Fa-f]{1,6})\}|U([0-9A-Fa-f]{8})|N\{([^{}\r\n]{1,128})\})")
-_BOUNDARY_ESC = re.compile(r"\\[nrtfv](?=(?:[/\\]|(?i:file:)|[A-Za-z]:))")
+_BOUNDARY_ESC = re.compile(r"\\[nrtfv](?=(?:[/\\]|(?i:file:)|[A-Za-z][:|]))")
 _HOMOGLYPHS = str.maketrans({"\u2044": "/", "\u2215": "/", "\uff0f": "/", "\u29f8": "/", "\u2216": "\\", "\u29f9": "\\", "\uff3c": "\\", "\uff1a": ":"})
 _ESC_STR, _C1_STR, _WS_CTRL = {"P", "X", "^", "_"}, {"\x90", "\x98", "\x9e", "\x9f"}, "\t\r\x0b\x0c\x85"
 _STR_INTRO = ("\x1b]", "\x1bP", "\x1bX", "\x1b^", "\x1b_", "\x90", "\x98", "\x9d", "\x9e", "\x9f")
-_OSC_END, _STR_END = re.compile(r"[\x07\x9c\x18\x1a]|\x1b\\"), re.compile(r"[\x9c\x18\x1a]|\x1b\\")
-_CONT_PATH = re.compile(r"(?i:(?:[/\\:|]|%2f|%5c)(?:users|home)|(?<![\w.~-])(?:[/\\]|%2f|%5c)(?:private|var"
-                        r"|mnt(?:(?:/|%2f)+[a-z])?|cygdrive(?:(?:/|%2f)+[a-z])?|system(?:(?:/|%2f)+volumes(?:(?:/|%2f)+data)?)?"
-                        r"|volumes(?:(?:/|%2f)+[^/\s\\]+)?|wsl(?:\.localhost|\$)(?:[/\\][^/\s\\]+)?))\Z")
+_OSC_END, _STR_END, _DCS_HDR = re.compile(r"[\x07\x9c\x18\x1a]|\x1b\\"), re.compile(r"[\x9c\x18\x1a]|\x1b\\"), re.compile(r"[\x30-\x3f]*+[\x20-\x2f]*+[\x40-\x7e]")
+_CS, _CONT_WORDS = r"(?:\\/|/|%2f)", ("users", "home", "private", "var", "mnt", "cygdrive", "system", "volumes", "wsl")
+_CONT_PATH = re.compile(rf"(?i:(?:[/\\:|]|%2f|%5c)(?:users|home)|(?<![\w.~-])(?:\\/|[/\\]|%2f|%5c)(?:private|var"
+                        rf"|mnt(?:{_CS}++[a-z])?|cygdrive(?:{_CS}++[a-z])?|system(?:{_CS}++volumes(?:{_CS}++data)?)?"
+                        rf"|volumes(?:{_CS}++[^/\s\\]++)?|wsl(?:\.localhost|\$)(?:(?:\\/|[/\\]|%2f|%5c)++[^/\s\\]++)?))\Z")
 _TOKEN_TAIL = re.compile(r"[^\s\"'`<>,;|()\[\]{}]*+")
 
 _S, _ACCT, _U_ACCT, _H_ACCT = r"[\\/]", r"\.*+[\w-]", r"(?!libration-ci(?![\w.-]))\.*+[\w-]", r"(?![nrt](?![\w.-]))\.*+[\w-]"
@@ -55,77 +56,78 @@ PATH_START = re.compile(rf"(?P<url>{_URL_SKIP})|(?P<home>(?<!\w){_FILE_URI}|(?<!
                         rf"|(?<![\w./\\~-])(?:/++(?:{_MNT_HOME}|{_POSIX_HOME})|{_S}{{1,2}}{_NT_BODY}|{_S}{{2}}(?:{_WSL_BODY}|{_UNC_BODY}))"
                         rf"|{_S}(?:Users/++{_U_ACCT}|home/++{_ACCT})[^\s/\"'`<>\\]*+\\|\\(?:(?i:Users)\\++{_U_ACCT}|(?i:home)\\++{_H_ACCT}))")
 
-def _peek_vis(text, i, lim=7):
-    out, n, j = [], len(text), i
-    while j < n and len(out) < lim and j - i < 40:
-        c, o = text[j], ord(text[j])
-        if c == "\x1b" and j + 1 < n and text[j + 1] == "[":
-            j += 2
-            while j < n and 0x20 <= ord(text[j]) <= 0x3F: j += 1
-            j += (j < n and 0x40 <= ord(text[j]) <= 0x7E)
-        elif o < 0x20 or o == 0x7F or 0x80 <= o <= 0x9F or (o >= 0xAD and unicodedata.category(c) == "Cf"): j += 1
-        else: out.append(c); j += 1
-    return "".join(out).lower()
+def _is_invis(c, o):
+    return o < 0x20 or o == 0x7F or 0x80 <= o <= 0x9F or (
+        o >= 0xAD and (unicodedata.category(c) == "Cf" or 0xFE00 <= o <= 0xFE0F or 0xE0100 <= o <= 0xE01EF or 0x180B <= o <= 0x180F))
 
-def _needs_sep(out, text, i):
-    if not out or not (out[-1].isalnum() or out[-1] == "_") or i >= len(text): return False
-    c = text[i]
-    if c.isalpha() and (c in "fF" or (i + 1 < len(text) and (text[i + 1] in ":|%" or ord(text[i + 1]) < 32 or ord(text[i + 1]) >= 127))):
-        v = _peek_vis(text, i)
-        if v.startswith(("file:", "file%3a")) or (len(v) > 1 and (v[1] in ":|" or v[1:4] in ("%3a", "%7c"))): return True
-    return (c in "/\\" or text[i:i + 3].lower() in ("%2f", "%5c")) and not _CONT_PATH.search("".join(out[-48:]))
-
-@functools.lru_cache(maxsize=32)
+@functools.lru_cache(maxsize=128)
 def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True):
     """Single-pass O(N) stack stripper for CSI/OSC/DCS/ISO-2022/VT500/C0/C1/Cf/VS invisibles."""
     if (text.isascii() and not CONTROL.search(text)) or not _NEED_STRIP.search(text): return text
-    out, n, i, csi, no_osc, no_str = [], len(text), 0, 0, False, False
+    out, n, i, csi, no_osc, no_str = [], len(text), 0, 0, len(text), len(text)
     def skip_str(pos, osc):
         nonlocal no_osc, no_str
-        if no_osc if osc else no_str: return pos
+        if pos >= (no_osc if osc else no_str): return pos
         if m := (_OSC_END if osc else _STR_END).search(text, pos): return m.end()
-        no_osc, no_str = (True, no_str) if osc else (no_osc, True)
+        no_osc, no_str = (min(no_osc, pos), no_str) if osc else (no_osc, min(no_str, pos))
         return pos
+    def step_ctrl(pos, d, hdr):
+        c, o = text[pos], ord(text[pos])
+        if d:
+            if c in "\x18\x1a": return pos + 1, 0
+            if c == "\x1b" and pos + 1 < n and text[pos + 1] == "[": return pos + 2, d + 1 if nested else 1
+            if c == "\x9b" and (bare_csi or (pos + 1 < n and 0x30 <= ord(text[pos + 1]) <= 0x3F)): return pos + 1, d + 1 if nested else 1
+            if nested and skip_strs and ((c == "\x1b" and pos + 1 < n and text[pos + 1] == "]") or c == "\x9d"): return skip_str(pos + (2 if c == "\x1b" else 1), True), d
+            if 0x40 <= o <= 0x7E: return pos + 1, d - 1
+            return (pos + 1, d) if 0x20 <= o <= 0x3F else (pos, 0)
+        if c == "\x1b":
+            nx = text[pos + 1] if pos + 1 < n else ""
+            if nx == "[": return pos + 2, 1
+            if nx == "]" or nx in _ESC_STR: return (skip_str(pos + 2, nx == "]") if skip_strs else (str_hdr(pos + 2, nx == "P") if hdr else pos + 2)), 0
+            if nx == "\\": return pos + 2, 0
+            if nx in "()*+" and pos + 2 < n and 0x30 <= ord(text[pos + 2]) <= 0x7E: return pos + 3, 0
+            return pos + 1, 0
+        if c == "\x9b": return (pos + 1, 1) if (bare_csi or (pos + 1 < n and 0x30 <= ord(text[pos + 1]) <= 0x3F)) else (pos + 1, 0)
+        if c == "\x9d" or c in _C1_STR: return (skip_str(pos + 1, c == "\x9d") if skip_strs else (str_hdr(pos + 1, c == "\x90") if hdr else pos + 1)), 0
+        return (pos + 1, 0) if (c not in _WS_CTRL and c != "\n" and _is_invis(c, o)) else None
+    def peek_vis(pos):
+        v, j, d = [], pos, 0
+        while j < n and len(v) < 7:
+            if not d and " " <= text[j] <= "~": v.append(text[j].lower()); j += 1
+            elif (res := step_ctrl(j, d, False)) is not None: j, d = res; continue
+            else: v.append(text[j].lower()); j += 1
+            if len(v) == 2 and v[1] not in ":|%" and (v[0] != "f" or v[1] != "i"): break
+        return "".join(v)
+    def needs_sep(buf, pos):
+        if not buf or pos >= n or not ((prev := buf[-1]).isalnum() or prev in "_-.~"): return False
+        c = text[pos]
+        if c.isalpha() and (c in "fF" or (pos + 1 < n and (text[pos + 1] in ":|%" or ord(text[pos + 1]) < 32 or ord(text[pos + 1]) >= 127))):
+            v = peek_vis(pos)
+            if v.startswith(("file:", "file%3a")) or (len(v) > 1 and (v[1] in ":|" or v[1:4] in ("%3a", "%7c")) and not (v[0] == "e" and len(buf) >= 3 and "".join(buf[-3:]).lower() == "fil" and (len(buf) == 3 or not buf[-4].isalpha()))): return True
+        if (c in "/\\" or text[pos:pos + 3].lower() in ("%2f", "%5c")) and not ((tl := "".join(buf[-48:]).lower()) and any(k in tl for k in _CONT_WORDS) and _CONT_PATH.search(tl)): return True
+        lo = len(buf)
+        if lo >= 108 and (c.isalnum() or c in "_-") and (
+            (prev == "A" and buf[-2] == "A" and (buf[-108] == "s" or (lo >= 110 and buf[-110] == "s")))
+            or (lo >= 132 and ((buf[-66] == "T" and buf[-59] == "J") or (lo >= 148 and buf[-82] == "T" and buf[-75] == "J")))
+        ): return bool(_KEY_TAIL.search("".join(buf[-167:])))
+        return False
     def str_hdr(pos, dcs):
+        if dcs: return m.end() if (m := _DCS_HDR.match(text, pos)) and needs_sep(["x"], m.end()) else pos
         j = pos
         while j < n and text[j] in "0123456789;": j += 1
-        if j == pos or text[j - 1] == ";": return pos
-        if dcs and j < n and 0x40 <= ord(text[j]) <= 0x7E and _needs_sep(["x"], text, j + 1): return j + 1
-        return j if _needs_sep(["x"], text, j) else pos
-
+        return j if j > pos and text[j - 1] != ";" and needs_sep(["x"], j) else pos
     while i < n:
-        c, o = text[i], ord(text[i])
-        if csi:
-            if c in "\x18\x1a": csi, i = 0, i + 1
-            elif c == "\x1b" and i + 1 < n and text[i + 1] == "[": csi, i = (csi + 1 if nested else 1), i + 2
-            elif c == "\x9b" and (bare_csi or (i + 1 < n and 0x30 <= ord(text[i + 1]) <= 0x3F)): csi, i = (csi + 1 if nested else 1), i + 1
-            elif nested and skip_strs and ((c == "\x1b" and i + 1 < n and text[i + 1] == "]") or c == "\x9d"): i = skip_str(i + (2 if c == "\x1b" else 1), True)
-            elif 0x40 <= o <= 0x7E: csi, i = csi - 1, i + 1
-            elif 0x20 <= o <= 0x3F: i += 1
-            else: csi = 0; continue
-            if sep and not csi and _needs_sep(out, text, i): out.append(" ")
-            continue
-        if c == "\x1b":
-            nxt = text[i + 1] if i + 1 < n else ""
-            if nxt == "[": csi, i = 1, i + 2; continue
-            if nxt == "]" or nxt in _ESC_STR: i = skip_str(i + 2, nxt == "]") if skip_strs else str_hdr(i + 2, nxt == "P")
-            elif nxt == "\\": i += 2
-            elif nxt in "()*+" and i + 2 < n and 0x30 <= ord(text[i + 2]) <= 0x7E: i += 3
-            else: i += 1
-        elif c == "\x9b":
-            if bare_csi or (i + 1 < n and 0x30 <= ord(text[i + 1]) <= 0x3F): csi, i = 1, i + 1; continue
-            i += 1
-        elif c == "\x9d" or c in _C1_STR: i = skip_str(i + 1, c == "\x9d") if skip_strs else str_hdr(i + 1, c == "\x90")
-        elif c in _WS_CTRL: out.append(" "); i += 1; continue
-        elif c == "\n": out.append(c); i += 1; continue
-        elif o < 0x20 or o == 0x7F or 0x80 <= o <= 0x9F or (
-            o >= 0xAD and (unicodedata.category(c) == "Cf" or 0xFE00 <= o <= 0xFE0F
-                           or 0xE0100 <= o <= 0xE01EF or 0x180B <= o <= 0x180F)
-        ): i += 1
-        else: out.append(c); i += 1; continue
-        if sep and _needs_sep(out, text, i): out.append(" ")
+        c = text[i]
+        if not csi and " " <= c <= "~": out.append(c); i += 1; continue
+        if not csi and c in _WS_CTRL: out.append(" "); i += 1; continue
+        if not csi and c == "\n": out.append(c); i += 1; continue
+        if (res := step_ctrl(i, csi, True)) is not None:
+            ni, ncsi = res
+            if ni == i and not ncsi: csi = 0; continue
+            i, csi = ni, ncsi
+            if sep and not csi and needs_sep(out, i): out.append(" ")
+        else: out.append(c); i += 1
     return "".join(out)
-
 
 def _clean(text):
     return text if text.isascii() else unicodedata.normalize("NFKC", text).translate(_HOMOGLYPHS)
@@ -143,14 +145,11 @@ def _decode_hex(m):
     except KeyError: return m.group(0)
 
 def _strip_variants(text):
-    seps = (True, False) if ("/" in text or "\\" in text or "%" in text or ":" in text) else (True,)
+    seps = (True, False) if any(ch in text for ch in "/\\%:|") else (True,)
     e, c1 = "\x1b[" in text, "\x9b" in text
-    modes = [(True, False, True)]
-    if e or c1: modes.append((False, False, True))
-    if c1: modes += [(True, True, True), (False, True, True)]
-    if any(x in text for x in _STR_INTRO):
-        modes += [(True, False, False), *((False, False, False),) * e, *((True, True, False),) * c1, *((False, True, False),) * (e and c1)]
-    return (_strip_ansi(text, nested=n, bare_csi=b, sep=s, skip_strs=k) for n, b, k in modes for s in seps)
+    base = [(True, False)] + [(False, False)] * (e or c1) + [(True, True), (False, True)] * c1
+    ks = (True, False) if any(x in text for x in _STR_INTRO) else (True,)
+    return (_strip_ansi(text, nested=n, bare_csi=b, sep=s, skip_strs=k) for k in ks for n, b in base for s in seps)
 
 def _normalize_views(text):
     seen, expanded = {text}, set()
@@ -173,12 +172,14 @@ def _normalize_views(text):
             for v in frontier:
                 if v in expanded or ("%" not in v and "\\" not in v): continue
                 expanded.add(v)
-                nxt = (unquote(v) if "%" in v else v).replace("\\\\", "\\")
-                if "\\" in nxt: nxt = _HEX_ESC.sub(_decode_hex, nxt)
-                cands = tuple(_strip_variants(_clean(nxt))) if _NEED_STRIP.search(nxt) else (nxt,)
-                for raw_c in cands:
-                    c = _norm(raw_c); yield from emit(c)
-                    if c != v and c not in expanded and len(nxt_front) < 16 and ("%" in c or "\\" in c): nxt_front.append(c)
+                raw = unquote(v) if "%" in v else v
+                u1 = _HEX_ESC.sub(_decode_hex, raw) if "\\" in raw else raw
+                u2 = _HEX_ESC.sub(_decode_hex, raw.replace("\\\\", "\\")) if "\\\\" in raw else u1
+                for nxt in ((u1,) if u2 == u1 else (u1, u2)):
+                    cands = (nxt, *_strip_variants(_clean(nxt))) if _NEED_STRIP.search(nxt) else (nxt,)
+                    for raw_c in cands:
+                        c = _norm(raw_c); yield from emit(c)
+                        if c != v and c not in expanded and len(nxt_front) < 16 and ("%" in c or "\\" in c): nxt_front.append(c)
             if not nxt_front: break
             frontier = nxt_front
 
