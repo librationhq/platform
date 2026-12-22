@@ -494,16 +494,9 @@ function rectShifted(a: BoxRect | null, b: BoxRect | null): boolean {
 function readPoint(ev: {
   clientX?: number
   clientY?: number
-  isTrusted?: boolean
-  nativeEvent?: { isTrusted?: boolean }
 }): PointerPoint | null {
   if (typeof ev.clientX === 'number' && typeof ev.clientY === 'number'
       && Number.isFinite(ev.clientX) && Number.isFinite(ev.clientY)) {
-    const trusted = ev.isTrusted === true || ev.nativeEvent?.isTrusted === true
-    const untrustedEvent = ev.isTrusted === false || ev.nativeEvent?.isTrusted === false
-    if (!trusted && untrustedEvent && ev.clientX === 0 && ev.clientY === 0) {
-      return null
-    }
     return { x: ev.clientX, y: ev.clientY }
   }
   return null
@@ -572,7 +565,7 @@ function isDocumentHidden(): boolean {
 }
 
 function isSpaceKey(ev: { key: string; code?: string }): boolean {
-  return ev.key === ' ' || ev.code === 'Space' || ev.key === 'Spacebar'
+  return ev.key === ' ' || ev.key === '\u00a0' || ev.code === 'Space' || ev.key === 'Spacebar'
 }
 
 function isEnterKey(ev: { key: string; code?: string }): boolean {
@@ -683,6 +676,7 @@ function ActCeremony({
   const holdSourceRef = useRef<'pointer' | 'key' | null>(null)
   const activePointerIdRef = useRef<number | null>(null)
   const activeTouchIdRef = useRef<number | null>(null)
+  const pendingTouchIdRef = useRef<number | null>(null)
   const holdStartedAtRef = useRef(0)
   const holdDraftKeyRef = useRef<string | null>(null)
   const startRectRef = useRef<BoxRect | null>(null)
@@ -692,6 +686,7 @@ function ActCeremony({
   const pointerReleasePendingRef = useRef(false)
   const detachPointerReleaseRef = useRef<(() => void) | null>(null)
   const watchedPointerIdRef = useRef<number | null>(null)
+  const watchedTouchIdRef = useRef<number | null>(null)
   const suppressNextClickRef = useRef(false)
   const suppressClickUntilRef = useRef(0)
   const detachTransientClickRef = useRef<(() => void) | null>(null)
@@ -741,7 +736,6 @@ function ActCeremony({
     window.addEventListener('pagehide', expire)
     window.addEventListener('blur', onWindowBlur)
     window.addEventListener('contextmenu', expire, true)
-    window.addEventListener('touchcancel', expire, true)
     document.addEventListener('visibilitychange', onVisibility)
     if (typeof compatWindowMs === 'number' && compatWindowMs > 0) {
       const deadline = clockNow() + compatWindowMs
@@ -771,7 +765,6 @@ function ActCeremony({
       window.removeEventListener('pagehide', expire)
       window.removeEventListener('blur', onWindowBlur)
       window.removeEventListener('contextmenu', expire, true)
-      window.removeEventListener('touchcancel', expire, true)
       document.removeEventListener('visibilitychange', onVisibility)
       if (rafId !== null && typeof cancelAnimationFrame === 'function') {
         cancelAnimationFrame(rafId)
@@ -785,6 +778,7 @@ function ActCeremony({
     detachPointerReleaseRef.current = null
     pointerReleasePendingRef.current = false
     watchedPointerIdRef.current = null
+    watchedTouchIdRef.current = null
   }, [])
 
   const stopHold = useCallback(() => {
@@ -796,6 +790,7 @@ function ActCeremony({
     holdSourceRef.current = null
     activePointerIdRef.current = null
     activeTouchIdRef.current = null
+    pendingTouchIdRef.current = null
     holdStartedAtRef.current = 0
     holdDraftKeyRef.current = null
     startRectRef.current = null
@@ -830,11 +825,12 @@ function ActCeremony({
   // fast server refusal or seat re-arm never lets a trailing compatibility
   // click pop `.confirmstep` unasked, while off-button / non-Node / cancel /
   // blur / contextmenu releases clear suppression cleanly.
-  const watchPointerRelease = useCallback((pointerId: number | null) => {
+  const watchPointerRelease = useCallback((pointerId: number | null, touchId: number | null = null) => {
     clearPointerWatchers()
     clearTransientClickSuppression()
     pointerReleasePendingRef.current = true
     watchedPointerIdRef.current = pointerId
+    watchedTouchIdRef.current = touchId
     const matches = (ev: PointerEvent) => {
       if (isExplicitSecondaryPointer(ev)) return false
       return (
@@ -863,13 +859,17 @@ function ActCeremony({
       clearPointerWatchers()
       clearTransientClickSuppression()
     }
+    const onTouchCancel = (ev: TouchEvent) => {
+      if (isSecondaryTouchEvent(ev, touchId, pointerId)) return
+      onHide()
+    }
     const onVisibility = () => {
       if (isDocumentHidden()) onHide()
     }
     const onWindowBlur = () => { onHide() }
     window.addEventListener('pointerup', onPointerUp, true)
     window.addEventListener('pointercancel', onPointerCancel, true)
-    window.addEventListener('touchcancel', onHide, true)
+    window.addEventListener('touchcancel', onTouchCancel, true)
     window.addEventListener('contextmenu', onHide, true)
     window.addEventListener('pagehide', onHide)
     window.addEventListener('blur', onWindowBlur)
@@ -877,7 +877,7 @@ function ActCeremony({
     detachPointerReleaseRef.current = () => {
       window.removeEventListener('pointerup', onPointerUp, true)
       window.removeEventListener('pointercancel', onPointerCancel, true)
-      window.removeEventListener('touchcancel', onHide, true)
+      window.removeEventListener('touchcancel', onTouchCancel, true)
       window.removeEventListener('contextmenu', onHide, true)
       window.removeEventListener('pagehide', onHide)
       window.removeEventListener('blur', onWindowBlur)
@@ -892,9 +892,10 @@ function ActCeremony({
     if (!holdActiveRef.current) return
     const wasPointer = holdSourceRef.current === 'pointer'
     const pid = activePointerIdRef.current
+    const tid = activeTouchIdRef.current
     stopHold()
     if (wasPointer && suppressPointerClick) {
-      watchPointerRelease(pid)
+      watchPointerRelease(pid, tid)
     }
   }, [stopHold, watchPointerRelease])
 
@@ -1047,7 +1048,12 @@ function ActCeremony({
   }, [])
 
   const startHold = useCallback(
-    (source: 'pointer' | 'key', pointerId: number | null, pt: PointerPoint | null) => {
+    (
+      source: 'pointer' | 'key',
+      pointerId: number | null,
+      pt: PointerPoint | null,
+      consumePendingTouch = false,
+    ) => {
       if (isDocumentHidden() || !readyRef.current || busyRef.current || inFlightRef.current || holdActiveRef.current) {
         return
       }
@@ -1059,6 +1065,12 @@ function ActCeremony({
       holdActiveRef.current = true
       holdSourceRef.current = source
       activePointerIdRef.current = pointerId
+      if (source === 'pointer' && consumePendingTouch) {
+        activeTouchIdRef.current = pendingTouchIdRef.current
+      } else {
+        activeTouchIdRef.current = null
+      }
+      pendingTouchIdRef.current = null
       holdStartedAtRef.current = clockNow()
       const startedDraftKey = draftKeyRef.current
       holdDraftKeyRef.current = startedDraftKey
@@ -1070,6 +1082,7 @@ function ActCeremony({
       const completeHold = () => {
         const src = holdSourceRef.current
         const pid = activePointerIdRef.current
+        const tid = activeTouchIdRef.current
         if (holdDraftKeyRef.current !== draftKeyRef.current
             || startedDraftKey !== draftKeyRef.current) {
           abortActiveHold(true)
@@ -1086,7 +1099,7 @@ function ActCeremony({
           return
         }
         stopHold()
-        if (src === 'pointer') watchPointerRelease(pid)
+        if (src === 'pointer') watchPointerRelease(pid, tid)
         void executeAct()
       }
       if (timerRef.current !== null) clearTimeout(timerRef.current)
@@ -1359,12 +1372,13 @@ function ActCeremony({
     const wasPointerHold = holdActiveRef.current && holdSourceRef.current === 'pointer'
     const hadWatchedPointer = pointerReleasePendingRef.current
     const pid = wasPointerHold ? activePointerIdRef.current : watchedPointerIdRef.current
+    const tid = wasPointerHold ? activeTouchIdRef.current : watchedTouchIdRef.current
     const hadActiveSuppression =
       suppressNextClickRef.current
       && (suppressClickUntilRef.current === 0 || clockNow() < suppressClickUntilRef.current)
     stopHold()
     if (wasPointerHold || hadWatchedPointer) {
-      watchPointerRelease(pid)
+      watchPointerRelease(pid, tid)
     } else {
       clearPointerWatchers()
       if (!hadActiveSuppression) clearTransientClickSuppression()
@@ -1450,6 +1464,7 @@ function ActCeremony({
             'pointer',
             typeof ev.pointerId === 'number' ? ev.pointerId : null,
             readPoint(ev),
+            ev.pointerType !== 'mouse' && ev.pointerType !== 'pen',
           )
         }}
         onPointerMove={(ev) => {
@@ -1487,21 +1502,37 @@ function ActCeremony({
           clearTransientClickSuppression()
         }}
         onTouchStart={(ev) => {
+          const rawTid =
+            ev.changedTouches && ev.changedTouches.length > 0
+              ? ev.changedTouches[0].identifier
+              : ev.touches && ev.touches.length > 0
+                ? ev.touches[0].identifier
+                : null
+          const tid = typeof rawTid === 'number' ? rawTid : null
+          if (tid === null) return
           if (
             holdActiveRef.current
             && holdSourceRef.current === 'pointer'
             && activeTouchIdRef.current === null
-            && ev.touches
-            && ev.touches.length === 1
           ) {
-            activeTouchIdRef.current = ev.touches[0].identifier
+            activeTouchIdRef.current = tid
+          } else if (
+            !holdActiveRef.current
+            && readyRef.current
+            && !busyRef.current
+            && !inFlightRef.current
+            && !isDocumentHidden()
+          ) {
+            pendingTouchIdRef.current = tid
           }
         }}
         onTouchMove={(ev) => {
           if (!holdActiveRef.current || holdSourceRef.current !== 'pointer') return
           const touch =
             findTouchById(ev.touches, activeTouchIdRef.current)
+            || findTouchById(ev.changedTouches, activeTouchIdRef.current)
             || findTouchById(ev.touches, activePointerIdRef.current)
+            || findTouchById(ev.changedTouches, activePointerIdRef.current)
             || (ev.touches && ev.touches.length === 1 ? ev.touches[0] : null)
           if (pointMoved(startPointRef.current, touch ? readPoint(touch) : null)
               || rectShifted(startRectRef.current, readBoxRect(controlRef.current))) {
@@ -1509,7 +1540,15 @@ function ActCeremony({
           }
         }}
         onTouchEnd={(ev) => {
-          if (!holdActiveRef.current || holdSourceRef.current !== 'pointer') return
+          if (!holdActiveRef.current || holdSourceRef.current !== 'pointer') {
+            if (
+              pendingTouchIdRef.current !== null
+              && !isSecondaryTouchEvent(ev, pendingTouchIdRef.current, null)
+            ) {
+              pendingTouchIdRef.current = null
+            }
+            return
+          }
           if (isSecondaryTouchEvent(ev, activeTouchIdRef.current, activePointerIdRef.current)) {
             return
           }
@@ -1527,7 +1566,15 @@ function ActCeremony({
           }
         }}
         onTouchCancel={(ev) => {
-          if (!holdActiveRef.current) return
+          if (!holdActiveRef.current) {
+            if (
+              pendingTouchIdRef.current !== null
+              && !isSecondaryTouchEvent(ev, pendingTouchIdRef.current, null)
+            ) {
+              pendingTouchIdRef.current = null
+            }
+            return
+          }
           if (isSecondaryTouchEvent(ev, activeTouchIdRef.current, activePointerIdRef.current)) {
             return
           }

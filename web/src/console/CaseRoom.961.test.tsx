@@ -461,7 +461,7 @@ describe('issue 961: accessible .confirmstep route on BOTH SignPanel & RefusePan
         rect = makeRect(100, 200)
         fireEvent.pointerDown(trigger, { button: 0, pointerId: 32, clientX: 120, clientY: 210 })
         act(() => { vi.advanceTimersByTime(40) })
-        fireEvent.pointerUp(trigger, { button: 0, pointerId: 32 })
+        fireEvent.pointerUp(trigger, { button: 0, pointerId: 32, clientX: 120, clientY: 210 })
         fireEvent.click(trigger)
         const opened = panel.querySelector<HTMLElement>('.confirmstep')
         expect(opened, `fresh tap failed after ${label}`).toBeTruthy()
@@ -1513,6 +1513,375 @@ describe('issue 961: accessible .confirmstep route on BOTH SignPanel & RefusePan
         await flushMicrotasks()
       })
       expect(m1.panel.querySelector('.confirmstep')).toBeNull()
+    },
+  )
+
+  it.each(PANELS)(
+    '$name: R2 pre-attack F1 — readPoint never drops (0, 0) coordinates so (120, 210) -> (0, 0) and (0, 0) -> (100, 100) drags enforce SHIFT_TOLERANCE_PX (> 4px)',
+    async ({ panelSelector, reason }) => {
+      const { container, posts } = await mountActs()
+      const { panel, input, trigger } = panelParts(container, panelSelector)
+      fireEvent.change(input, { target: { value: reason } })
+      vi.spyOn(trigger, 'getBoundingClientRect').mockImplementation(() => makeRect(100, 200))
+      vi.useFakeTimers()
+
+      // 1a: (120, 210) -> (0, 0) coalesced drag under 250ms MUST suppress trailing click
+      fireEvent.pointerDown(trigger, {
+        button: 0, pointerId: 401, pointerType: 'touch', isPrimary: true, clientX: 120, clientY: 210,
+      })
+      act(() => { vi.advanceTimersByTime(80) })
+      fireEvent.pointerUp(trigger, {
+        button: 0, pointerId: 401, pointerType: 'touch', isPrimary: true, clientX: 0, clientY: 0,
+      })
+      fireEvent.click(trigger)
+      expect(
+        panel.querySelector('.confirmstep'),
+        '(120, 210) -> (0, 0) drag bypassed SHIFT_TOLERANCE_PX and popped .confirmstep',
+      ).toBeNull()
+
+      // 1b: (0, 0) -> (100, 100) pointerMove MUST abort hold immediately with 0 POSTs and suppress trailing click
+      fireEvent.pointerDown(trigger, {
+        button: 0, pointerId: 402, pointerType: 'touch', isPrimary: true, clientX: 0, clientY: 0,
+      })
+      expect(trigger.className).toContain('holding')
+      act(() => { vi.advanceTimersByTime(80) })
+      fireEvent.pointerMove(trigger, {
+        pointerId: 402, pointerType: 'touch', isPrimary: true, clientX: 100, clientY: 100,
+      })
+      expect(trigger.className, '(0, 0) -> (100, 100) pointerMove failed to abort hold').not.toContain('holding')
+      await act(async () => {
+        vi.advanceTimersByTime(HOLD_MS)
+        await flushMicrotasks()
+      })
+      expect(posts).toEqual([])
+      fireEvent.pointerUp(trigger, {
+        button: 0, pointerId: 402, pointerType: 'touch', isPrimary: true, clientX: 100, clientY: 100,
+      })
+      fireEvent.click(trigger)
+      expect(panel.querySelector('.confirmstep')).toBeNull()
+
+      // 1c: (0, 0) -> (100, 100) coalesced drag on pointerUp under 250ms MUST suppress trailing click
+      fireEvent.pointerDown(trigger, {
+        button: 0, pointerId: 403, pointerType: 'touch', isPrimary: true, clientX: 0, clientY: 0,
+      })
+      act(() => { vi.advanceTimersByTime(80) })
+      fireEvent.pointerUp(trigger, {
+        button: 0, pointerId: 403, pointerType: 'touch', isPrimary: true, clientX: 100, clientY: 100,
+      })
+      fireEvent.click(trigger)
+      expect(
+        panel.querySelector('.confirmstep'),
+        '(0, 0) -> (100, 100) coalesced drag bypassed SHIFT_TOLERANCE_PX and popped .confirmstep',
+      ).toBeNull()
+
+      // Positive control: stationary short tap at (0, 0) -> (2, 2) (<= 4px, < 250ms) opens .confirmstep
+      fireEvent.pointerDown(trigger, {
+        button: 0, pointerId: 404, pointerType: 'touch', isPrimary: true, clientX: 0, clientY: 0,
+      })
+      act(() => { vi.advanceTimersByTime(40) })
+      fireEvent.pointerUp(trigger, {
+        button: 0, pointerId: 404, pointerType: 'touch', isPrimary: true, clientX: 2, clientY: 2,
+      })
+      fireEvent.click(trigger)
+      expect(panel.querySelector('.confirmstep')).toBeTruthy()
+    },
+  )
+
+  it.each(PANELS)(
+    '$name: R2 pre-attack F2 — secondary touchcancel never tears down watchPointerRelease (post-commit, aborted, or seatEpoch-preserved) or COMPAT_CLICK_MS suppression, while primary/synthetic touchcancel still clears watcher cleanly',
+    async ({ panelSelector, reason }) => {
+      const { container, posts, rerender, tree } = await mountActs(
+        [makeDraftNotice()],
+        () => jsonResponse({ detail: 'refused for secondary touchcancel check' }, 409),
+        SEAT_A,
+        true,
+      )
+      const { panel, input, trigger } = panelParts(container, panelSelector)
+      fireEvent.change(input, { target: { value: reason } })
+      vi.useFakeTimers()
+
+      const dispatchTouchCancel = (
+        target: EventTarget,
+        touches: Array<{ identifier: number }>,
+        changedTouches: Array<{ identifier: number }>,
+      ) => {
+        const ev = new Event('touchcancel', { bubbles: true, cancelable: false })
+        Object.defineProperty(ev, 'touches', { value: touches })
+        Object.defineProperty(ev, 'changedTouches', { value: changedTouches })
+        act(() => { target.dispatchEvent(ev) })
+      }
+
+      // 2a: Post-commit watchPointerRelease ignores secondary finger touchcancel while primary finger stays down
+      fireEvent.pointerDown(trigger, {
+        button: 0, pointerId: 411, pointerType: 'touch', isPrimary: true, clientX: 120, clientY: 210,
+      })
+      fireEvent.touchStart(trigger, {
+        touches: [{ identifier: 11, clientX: 120, clientY: 210 }] as unknown as TouchList,
+        changedTouches: [{ identifier: 11, clientX: 120, clientY: 210 }] as unknown as TouchList,
+      })
+      await act(async () => {
+        vi.advanceTimersByTime(HOLD_MS)
+        await flushMicrotasks()
+      })
+      expect(posts).toHaveLength(1)
+      expect(trigger.disabled).toBe(false)
+
+      dispatchTouchCancel(document.body, [{ identifier: 11 }], [{ identifier: 91 }])
+      act(() => { vi.advanceTimersByTime(1000) })
+      fireEvent.pointerUp(trigger, {
+        button: 0, pointerId: 411, pointerType: 'touch', isPrimary: true, clientX: 120, clientY: 210,
+      })
+      fireEvent.click(trigger)
+      expect(
+        panel.querySelector('.confirmstep'),
+        'secondary touchcancel tore down post-commit watchPointerRelease and popped .confirmstep',
+      ).toBeNull()
+
+      // 2b: Aborted-hold watchPointerRelease preserved across seatEpoch switch ignores secondary touchcancel
+      fireEvent.pointerDown(trigger, {
+        button: 0, pointerId: 412, pointerType: 'touch', isPrimary: true, clientX: 120, clientY: 210,
+      })
+      fireEvent.touchStart(trigger, {
+        touches: [{ identifier: 12, clientX: 120, clientY: 210 }] as unknown as TouchList,
+        changedTouches: [{ identifier: 12, clientX: 120, clientY: 210 }] as unknown as TouchList,
+      })
+      fireEvent.pointerLeave(trigger, { pointerId: 412 })
+
+      rerender(tree(SEAT_B))
+      const seatB = panelParts(container, panelSelector)
+      fireEvent.change(seatB.input, { target: { value: 'Provost Chen independent reason' } })
+      expect(seatB.trigger.disabled).toBe(false)
+
+      dispatchTouchCancel(document.body, [{ identifier: 12 }], [{ identifier: 92 }])
+      act(() => { vi.advanceTimersByTime(1000) })
+      fireEvent.pointerUp(seatB.trigger, {
+        button: 0, pointerId: 412, pointerType: 'touch', isPrimary: true, clientX: 120, clientY: 210,
+      })
+      fireEvent.click(seatB.trigger)
+      expect(
+        seatB.panel.querySelector('.confirmstep'),
+        'secondary touchcancel after seatEpoch switch tore down aborted watchPointerRelease',
+      ).toBeNull()
+
+      // 2c: armTransientClickSuppression (COMPAT_CLICK_MS) ignores stray touchcancel during 450ms window
+      fireEvent.pointerDown(seatB.trigger, {
+        button: 0, pointerId: 413, pointerType: 'touch', isPrimary: true, clientX: 120, clientY: 210,
+      })
+      act(() => { vi.advanceTimersByTime(300) })
+      fireEvent.pointerUp(seatB.trigger, {
+        button: 0, pointerId: 413, pointerType: 'touch', isPrimary: true, clientX: 120, clientY: 210,
+      })
+      act(() => { vi.advanceTimersByTime(20) })
+      dispatchTouchCancel(document.body, [], [{ identifier: 93 }])
+      act(() => { vi.advanceTimersByTime(30) })
+      fireEvent.click(seatB.trigger)
+      expect(
+        seatB.panel.querySelector('.confirmstep'),
+        'stray touchcancel cleared COMPAT_CLICK_MS suppression and popped .confirmstep',
+      ).toBeNull()
+
+      // Positive control: after COMPAT_CLICK_MS (> 450ms), deliberate click opens .confirmstep
+      act(() => { vi.advanceTimersByTime(500) })
+      fireEvent.click(seatB.trigger)
+      const opened = seatB.panel.querySelector<HTMLElement>('.confirmstep')
+      expect(opened).toBeTruthy()
+      fireEvent.keyDown(opened!, { key: 'Escape' })
+      expect(seatB.panel.querySelector('.confirmstep')).toBeNull()
+
+      // Positive control: primary finger touchcancel (while bezel thumb stays down) clears watcher cleanly
+      fireEvent.pointerDown(seatB.trigger, {
+        button: 0, pointerId: 414, pointerType: 'touch', isPrimary: true, clientX: 120, clientY: 210,
+      })
+      fireEvent.touchStart(seatB.trigger, {
+        touches: [{ identifier: 0, clientX: 5, clientY: 500 }, { identifier: 14, clientX: 120, clientY: 210 }] as unknown as TouchList,
+        changedTouches: [{ identifier: 14, clientX: 120, clientY: 210 }] as unknown as TouchList,
+      })
+      fireEvent.pointerLeave(seatB.trigger, { pointerId: 414 })
+      dispatchTouchCancel(document.body, [{ identifier: 0 }], [{ identifier: 14 }])
+      fireEvent.click(seatB.trigger)
+      expect(seatB.panel.querySelector('.confirmstep')).toBeTruthy()
+    },
+  )
+
+  it.each(PANELS)(
+    '$name: R2 pre-attack F3 — onTouchStart tracks changedTouches[0] with bezel thumb resting (touches.length === 2) and when touchstart precedes pointerdown so primary touchend/touchmove cancel cleanly with 0 POSTs',
+    async ({ panelSelector, reason }) => {
+      const { container, posts } = await mountActs()
+      const { panel, input, trigger } = panelParts(container, panelSelector)
+      fireEvent.change(input, { target: { value: reason } })
+      vi.spyOn(trigger, 'getBoundingClientRect').mockImplementation(() => makeRect(100, 200))
+      vi.useFakeTimers()
+
+      // 3a: Bezel thumb (id 0) already resting -> pointerDown (pointerId 501) -> touchStart (touches.length === 2, changedTouches=[7])
+      //     Primary finger (7) lifts at 100ms while bezel thumb (0) stays down -> hold MUST stop with 0 POSTs!
+      fireEvent.pointerDown(trigger, {
+        button: 0, pointerId: 501, pointerType: 'touch', isPrimary: true, clientX: 120, clientY: 210,
+      })
+      fireEvent.touchStart(trigger, {
+        touches: [
+          { identifier: 0, clientX: 5, clientY: 500 },
+          { identifier: 7, clientX: 120, clientY: 210 },
+        ] as unknown as TouchList,
+        changedTouches: [{ identifier: 7, clientX: 120, clientY: 210 }] as unknown as TouchList,
+      })
+      expect(trigger.className).toContain('holding')
+      act(() => { vi.advanceTimersByTime(100) })
+      fireEvent.touchEnd(trigger, {
+        touches: [{ identifier: 0, clientX: 5, clientY: 500 }] as unknown as TouchList,
+        changedTouches: [{ identifier: 7, clientX: 120, clientY: 210 }] as unknown as TouchList,
+      })
+      expect(trigger.className, 'primary touchend with bezel thumb resting failed to cancel hold').not.toContain('holding')
+      await act(async () => {
+        vi.advanceTimersByTime(HOLD_MS)
+        await flushMicrotasks()
+      })
+      expect(posts).toEqual([])
+
+      // 3b: Bezel thumb resting -> primary finger (8) moves > 4px -> hold MUST abort with 0 POSTs!
+      fireEvent.pointerDown(trigger, {
+        button: 0, pointerId: 502, pointerType: 'touch', isPrimary: true, clientX: 120, clientY: 210,
+      })
+      fireEvent.touchStart(trigger, {
+        touches: [
+          { identifier: 0, clientX: 5, clientY: 500 },
+          { identifier: 8, clientX: 120, clientY: 210 },
+        ] as unknown as TouchList,
+        changedTouches: [{ identifier: 8, clientX: 120, clientY: 210 }] as unknown as TouchList,
+      })
+      act(() => { vi.advanceTimersByTime(100) })
+      fireEvent.touchMove(trigger, {
+        touches: [
+          { identifier: 0, clientX: 5, clientY: 500 },
+          { identifier: 8, clientX: 165, clientY: 210 },
+        ] as unknown as TouchList,
+        changedTouches: [{ identifier: 8, clientX: 165, clientY: 210 }] as unknown as TouchList,
+      })
+      expect(trigger.className, 'primary touchmove > 4px with bezel thumb resting failed to abort hold').not.toContain('holding')
+      await act(async () => {
+        vi.advanceTimersByTime(HOLD_MS)
+        await flushMicrotasks()
+      })
+      expect(posts).toEqual([])
+      fireEvent.pointerUp(trigger, {
+        button: 0, pointerId: 502, pointerType: 'touch', isPrimary: true, clientX: 165, clientY: 210,
+      })
+      fireEvent.click(trigger)
+      expect(panel.querySelector('.confirmstep')).toBeNull()
+
+      // 3c: touchStart BEFORE pointerDown with bezel thumb resting -> primary touchend cancels cleanly with 0 POSTs
+      fireEvent.touchStart(trigger, {
+        touches: [
+          { identifier: 0, clientX: 5, clientY: 500 },
+          { identifier: 9, clientX: 120, clientY: 210 },
+        ] as unknown as TouchList,
+        changedTouches: [{ identifier: 9, clientX: 120, clientY: 210 }] as unknown as TouchList,
+      })
+      fireEvent.pointerDown(trigger, {
+        button: 0, pointerId: 503, pointerType: 'touch', isPrimary: true, clientX: 120, clientY: 210,
+      })
+      expect(trigger.className).toContain('holding')
+      act(() => { vi.advanceTimersByTime(100) })
+      fireEvent.touchEnd(trigger, {
+        touches: [{ identifier: 0, clientX: 5, clientY: 500 }] as unknown as TouchList,
+        changedTouches: [{ identifier: 9, clientX: 120, clientY: 210 }] as unknown as TouchList,
+      })
+      expect(trigger.className, 'touchstart-before-pointerdown primary touchend failed to cancel hold').not.toContain('holding')
+      await act(async () => {
+        vi.advanceTimersByTime(HOLD_MS)
+        await flushMicrotasks()
+      })
+      expect(posts).toEqual([])
+
+      // 3d: Positive control — touchStart before pointerDown with bezel thumb resting:
+      //     bezel thumb lifting preserves primary hold, then primary lift at 300ms suppresses trailing click!
+      fireEvent.touchStart(trigger, {
+        touches: [
+          { identifier: 0, clientX: 5, clientY: 500 },
+          { identifier: 10, clientX: 120, clientY: 210 },
+        ] as unknown as TouchList,
+        changedTouches: [{ identifier: 10, clientX: 120, clientY: 210 }] as unknown as TouchList,
+      })
+      fireEvent.pointerDown(trigger, {
+        button: 0, pointerId: 504, pointerType: 'touch', isPrimary: true, clientX: 120, clientY: 210,
+      })
+      act(() => { vi.advanceTimersByTime(100) })
+      fireEvent.touchEnd(trigger, {
+        touches: [{ identifier: 10, clientX: 120, clientY: 210 }] as unknown as TouchList,
+        changedTouches: [{ identifier: 0, clientX: 5, clientY: 500 }] as unknown as TouchList,
+      })
+      expect(trigger.className, 'bezel thumb lift killed primary hold').toContain('holding')
+      act(() => { vi.advanceTimersByTime(200) })
+      fireEvent.touchEnd(trigger, {
+        touches: [] as unknown as TouchList,
+        changedTouches: [{ identifier: 10, clientX: 120, clientY: 210 }] as unknown as TouchList,
+      })
+      expect(trigger.className).not.toContain('holding')
+      fireEvent.click(trigger)
+      expect(panel.querySelector('.confirmstep')).toBeNull()
+      await act(async () => {
+        vi.advanceTimersByTime(HOLD_MS)
+        await flushMicrotasks()
+      })
+      expect(posts).toEqual([])
+    },
+  )
+
+  it.each(PANELS)(
+    '$name: R2 pre-attack F4 — macOS Option+Space NBSP (\\u00a0) keyup without code cancels Space hold on trigger and window with 0 POSTs',
+    async ({ panelSelector, confirmName, reason }) => {
+      const { container, posts } = await mountActs()
+      const { panel, input, trigger } = panelParts(container, panelSelector)
+      fireEvent.change(input, { target: { value: reason } })
+      vi.useFakeTimers()
+
+      // 4a: Trigger keyup with key='\u00a0' and no code cancels active Space hold
+      fireEvent.keyDown(trigger, { key: ' ', code: 'Space' })
+      expect(trigger.className).toContain('holding')
+      act(() => { vi.advanceTimersByTime(HOLD_MS - 100) })
+      fireEvent.keyUp(trigger, { key: '\u00a0', altKey: true })
+      expect(trigger.className, 'Option+Space NBSP keyup (no code) on trigger failed to cancel hold').not.toContain('holding')
+      await act(async () => {
+        vi.advanceTimersByTime(HOLD_MS)
+        await flushMicrotasks()
+      })
+      expect(posts).toEqual([])
+
+      // 4b: Window capture keyup with key='\u00a0' and no code cancels active Space hold
+      fireEvent.keyDown(trigger, { key: ' ', code: 'Space' })
+      expect(trigger.className).toContain('holding')
+      act(() => { vi.advanceTimersByTime(HOLD_MS - 100) })
+      act(() => {
+        window.dispatchEvent(new KeyboardEvent('keyup', { key: '\u00a0', altKey: true }))
+      })
+      expect(trigger.className, 'Option+Space NBSP keyup (no code) on window failed to cancel hold').not.toContain('holding')
+      await act(async () => {
+        vi.advanceTimersByTime(HOLD_MS)
+        await flushMicrotasks()
+      })
+      expect(posts).toEqual([])
+
+      // 4c: Modified Option+Space NBSP (no code) calls preventDefault symmetrically on trigger and Confirm
+      const trigKd = new KeyboardEvent('keydown', { key: '\u00a0', altKey: true, bubbles: true, cancelable: true })
+      const trigKu = new KeyboardEvent('keyup', { key: '\u00a0', altKey: true, bubbles: true, cancelable: true })
+      act(() => {
+        trigger.dispatchEvent(trigKd)
+        trigger.dispatchEvent(trigKu)
+      })
+      expect(trigKd.defaultPrevented).toBe(true)
+      expect(trigKu.defaultPrevented).toBe(true)
+
+      fireEvent.keyDown(trigger, { key: 'Enter' })
+      const step = panel.querySelector<HTMLElement>('.confirmstep')!
+      const confirmBtn = within(step).getByRole('button', { name: confirmName })
+      const confKd = new KeyboardEvent('keydown', { key: '\u00a0', altKey: true, bubbles: true, cancelable: true })
+      const confKu = new KeyboardEvent('keyup', { key: '\u00a0', altKey: true, bubbles: true, cancelable: true })
+      act(() => {
+        confirmBtn.dispatchEvent(confKd)
+        confirmBtn.dispatchEvent(confKu)
+      })
+      expect(confKd.defaultPrevented).toBe(true)
+      expect(confKu.defaultPrevented).toBe(true)
+      expect(posts).toEqual([])
     },
   )
 })
