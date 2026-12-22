@@ -383,6 +383,9 @@ function HoldToSign({
     const onWindowRelease = (ev: PointerEvent) => {
       finishPostCommitPointer(ev)
     }
+    const onTouchCancel = () => {
+      clearClickSuppression()
+    }
     const onHide = () => {
       clearClickSuppression()
     }
@@ -393,12 +396,14 @@ function HoldToSign({
     }
     window.addEventListener('pointerup', onWindowRelease, { capture: true })
     window.addEventListener('pointercancel', onWindowRelease, { capture: true })
+    window.addEventListener('touchcancel', onTouchCancel, { capture: true })
     window.addEventListener('blur', onHide)
     window.addEventListener('pagehide', onHide)
     document.addEventListener('visibilitychange', onVisibility)
     detachPostCommitPointer.current = () => {
       window.removeEventListener('pointerup', onWindowRelease, { capture: true })
       window.removeEventListener('pointercancel', onWindowRelease, { capture: true })
+      window.removeEventListener('touchcancel', onTouchCancel, { capture: true })
       window.removeEventListener('blur', onHide)
       window.removeEventListener('pagehide', onHide)
       document.removeEventListener('visibilitychange', onVisibility)
@@ -850,7 +855,17 @@ function HoldToSign({
 
   function openStep() {
     stop()
-    if (!mountedRef.current || !ready || confirming || inFlight.current || busy) return
+    if (
+      !mountedRef.current
+      || !ready
+      || confirming
+      || inFlight.current
+      || busy
+      || document.hidden
+      || document.visibilityState === 'hidden'
+    ) {
+      return
+    }
     openedDraftKeyRef.current = draftKeyRef.current
     confirmingRef.current = true
     setConfirming(true)
@@ -1048,7 +1063,7 @@ function HoldToSign({
           }
         }}
         onKeyUp={(ev) => {
-          if (ev.key === ' ') {
+          if (ev.key === ' ' || ev.code === 'Space' || ev.key === 'Spacebar') {
             ev.preventDefault()
             if (holdSource.current === 'key') stop()
           }
@@ -1700,12 +1715,10 @@ function OpenConfessionAct({
 
   useEffect(() => {
     if (handoffEventId && !sending) {
-      setRefused(null)
-      onDismissBanner('confession', null, 'refused')
       setCorrectionEventId(handoffEventId)
       onHandoffConsumed(handoffEventId)
     }
-  }, [handoffEventId, sending, setCorrectionEventId, setRefused, onDismissBanner, onHandoffConsumed])
+  }, [handoffEventId, sending, setCorrectionEventId, onHandoffConsumed])
 
   const trimmedEventId = correctionEventId.trim()
   const trimmedExpiry = expiry.trim()
@@ -2241,6 +2254,11 @@ function CardNoticeActionsInner({
 
   const handleCorrectionEventId = useCallback((eventId: string) => {
     if (store) {
+      const confUrl = `/api/console/cards/${encodeURIComponent(cardId)}/confessions`
+      if (!store.sending(confUrl)) {
+        store.setRefusal(confUrl, null)
+        handleDismissBanner('confession', null, 'refused')
+      }
       store.setRefusal(handoffKey(cardId), eventId)
     } else if (
       !unmounted.current
@@ -2249,7 +2267,7 @@ function CardNoticeActionsInner({
     ) {
       setHandoffState({ cardId, seatHandle: seatHandle || '', eventId })
     }
-  }, [store, cardId, seatHandle])
+  }, [store, cardId, seatHandle, handleDismissBanner])
 
   const handleHandoffConsumed = useCallback((consumedEventId: string) => {
     if (store) {
