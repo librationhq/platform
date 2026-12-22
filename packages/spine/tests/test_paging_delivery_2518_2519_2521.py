@@ -257,7 +257,6 @@ class Issue2518WindowRegimeTest(unittest.TestCase):
                 None,                       # _cascade -> none_configured
                 (ONCALL, "seam"),           # oncall_contacts
                 (hn_page, FIXED_NOW),       # _high_need_arm _page INSERT
-                (1,),                       # _no_seat_arm FOR SHARE check
                 (req_page, FIXED_NOW),      # _no_seat_arm _page INSERT
                 None,                       # _observer_silent_arm
             ],
@@ -267,8 +266,9 @@ class Issue2518WindowRegimeTest(unittest.TestCase):
                 [(hn_task, hn_card, hn_notice)],  # _high_need_arm SELECT
                 [(req_id, req_salt)],       # _no_seat_arm RECORD_KIND SELECT
                 [],                         # _no_seat_arm already paged
+                [(str(req_id),)],           # _no_seat_arm _page FOR SHARE live_ids
+                [],                         # _no_seat_arm _page already_paged
                 [],                         # _no_seat_arm FLOOD_KIND SELECT
-                [],                         # _no_seat_arm flood already paged
             ],
         )
 
@@ -513,7 +513,7 @@ class Issue2519WireAndProviderRefTest(unittest.TestCase):
                 [],                        # expired leases
                 [],                        # resends
                 [],                        # backups
-                [(page_id, "escalation_task", ONCALL, True, False)],  # due
+                [(page_id, "escalation_task", ONCALL, None, True, False)],  # due
             ],
         )
         wire = _MutatingWire()
@@ -719,7 +719,7 @@ class Issue2521CanonicalPageIdTest(unittest.TestCase):
                 conn = _ScriptedConn(
                     ones=[
                         (None, FIXED_NOW),                       # _lock_page
-                        ("manual_required", True, card, False),  # SELECT phase
+                        ("manual_required", True, card, False, "escalation_task", None),  # SELECT phase
                         (action_id, canonical),                  # INSERT fallback
                     ],
                 )
