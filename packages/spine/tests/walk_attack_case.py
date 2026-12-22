@@ -174,7 +174,10 @@ class Breaks(ReadsTheResult):
         # (#464: ~~"1.3": "NOT BUILT #464"~~: 0158 grants spine_app SET-only
         # membership in spine_console_reader, so a sound walk walks 1.3, which
         # is no longer marked)
-        "R4": "NOT BUILT #486",
+        # (#486: ~~"R4": "NOT BUILT #486"~~: inbound SMS carrier message
+        # idempotency deduplicates retries by carrier_message_id and step R4
+        # compares each delivery's reply with what was filed (#812), so a sound
+        # walk walks R4, which is no longer marked)
         # (#493, DD-033: ~~"R3": "NOT BUILT #493"~~: an approval of stale
         # words is refused 409, so a sound walk refuses R3 as expected)
         # (#636: ~~"1.5b": "NOT BUILT #636"~~: a seat without the approval
