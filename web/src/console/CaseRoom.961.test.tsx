@@ -2081,4 +2081,153 @@ describe('issue 961: accessible .confirmstep route on BOTH SignPanel & RefusePan
       ).toBeTruthy()
     },
   )
+
+  it.each(PANELS)(
+    '$name: R3 proactive hardening — watchPointerRelease symmetric abandonment (popstate/pagehide/visibilitychange/window blur ignoring Node blur), Enter/click mid-hold layout-shift handoff, intra-step confirmSpaceDown clear on blur, Space hold vs stray touchcancel, and finite (0, 0) readPoint',
+    async ({ panelSelector, confirmName, reason }) => {
+      const { container, posts } = await mountActs()
+      const { panel, input, trigger } = panelParts(container, panelSelector)
+      fireEvent.change(input, { target: { value: reason } })
+
+      let rect = makeRect(100, 200, 180, 44)
+      vi.spyOn(trigger, 'getBoundingClientRect').mockImplementation(() => rect)
+      vi.useFakeTimers()
+
+      const tracked = new Set(['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'contextmenu', 'blur', 'pagehide', 'popstate'])
+      const origAdd = window.addEventListener.bind(window)
+      const origRemove = window.removeEventListener.bind(window)
+      const active = new Map<string, Set<EventListenerOrEventListenerObject>>()
+      const keyOf = (type: string, opts?: boolean | AddEventListenerOptions) => {
+        const cap = typeof opts === 'boolean' ? opts : Boolean(opts && opts.capture)
+        return `${type}:${cap}`
+      }
+      vi.spyOn(window, 'addEventListener').mockImplementation((type, listener, options) => {
+        if (tracked.has(type) && listener) {
+          const k = keyOf(type, options)
+          let set = active.get(k)
+          if (!set) {
+            set = new Set()
+            active.set(k, set)
+          }
+          set.add(listener)
+        }
+        return origAdd(type, listener as EventListenerOrEventListenerObject, options)
+      })
+      vi.spyOn(window, 'removeEventListener').mockImplementation((type, listener, options) => {
+        if (tracked.has(type) && listener) {
+          const k = keyOf(type, options)
+          const set = active.get(k)
+          if (set) {
+            set.delete(listener)
+            if (set.size === 0) active.delete(k)
+          }
+        }
+        return origRemove(type, listener as EventListenerOrEventListenerObject, options)
+      })
+      const leakedListeners = () => [...active.entries()].flatMap(([k, s]) => [...s].map(() => k))
+
+      // 1. watchPointerRelease ignores bubbling Node blur, tears down cleanly on popstate/pagehide/window blur with 0 leaks
+      const abandonEvents: Array<[string, () => void]> = [
+        ['popstate', () => { act(() => { window.dispatchEvent(new PopStateEvent('popstate')) }) }],
+        ['pagehide', () => { act(() => { window.dispatchEvent(new Event('pagehide')) }) }],
+        ['window blur', () => { act(() => { window.dispatchEvent(new FocusEvent('blur')) }) }],
+        ['visibilitychange hidden', () => {
+          Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+          Object.defineProperty(document, 'hidden', { value: false, configurable: true })
+          act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+          Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+          Object.defineProperty(document, 'hidden', { value: false, configurable: true })
+          act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+        }],
+      ]
+      let pid = 710
+      for (const [label, fireAbandon] of abandonEvents) {
+        pid += 1
+        fireEvent.pointerDown(trigger, {
+          button: 0, pointerId: pid, pointerType: 'touch', isPrimary: true, clientX: 150, clientY: 220,
+        })
+        fireEvent.pointerLeave(trigger, { pointerId: pid, pointerType: 'touch', isPrimary: true })
+        // Bubbling Node blur MUST NOT tear down watchPointerRelease
+        act(() => { input.dispatchEvent(new FocusEvent('blur', { bubbles: true })) })
+        expect(leakedListeners().length, `Node blur prematurely tore down watcher before ${label}`).toBeGreaterThan(0)
+        fireAbandon()
+        expect(leakedListeners(), `leaked listeners after ${label}`).toEqual([])
+        fireEvent.click(trigger)
+        const opened = panel.querySelector<HTMLElement>('.confirmstep')
+        expect(opened, `bare click stayed suppressed after ${label}`).toBeTruthy()
+        fireEvent.keyDown(opened!, { key: 'Escape' })
+        expect(panel.querySelector('.confirmstep')).toBeNull()
+      }
+
+      // 2. Enter during live touch hold hands off startRect + pointerType into watchPointerRelease across >4px shift
+      rect = makeRect(100, 200, 180, 44)
+      fireEvent.pointerDown(trigger, {
+        button: 0, pointerId: 721, pointerType: 'touch', isPrimary: true, clientX: 150, clientY: 220,
+      })
+      fireEvent.keyDown(trigger, { key: 'Enter' })
+      const stepFromEnter = panel.querySelector<HTMLElement>('.confirmstep')!
+      expect(stepFromEnter).toBeTruthy()
+      fireEvent.keyDown(stepFromEnter, { key: 'Escape' })
+      expect(panel.querySelector('.confirmstep')).toBeNull()
+      rect = makeRect(100, 280, 180, 44)
+      fireEvent.pointerUp(trigger, {
+        button: 0, pointerId: 721, pointerType: 'touch', isPrimary: true, clientX: 150, clientY: 220,
+      })
+      fireEvent.click(trigger)
+      expect(
+        panel.querySelector('.confirmstep'),
+        'Enter mid-hold handoff lost startRect across layout shift and popped .confirmstep unasked',
+      ).toBeNull()
+      act(() => { vi.advanceTimersByTime(450) })
+
+      // 3. Intra-step blur on .confirmstep clears confirmSpaceDownRef BEFORE early return
+      fireEvent.keyDown(trigger, { key: 'Enter' })
+      const stepForSpace = panel.querySelector<HTMLElement>('.confirmstep')!
+      const confirmBtn = within(stepForSpace).getByRole('button', { name: confirmName })
+      const cancelBtn = within(stepForSpace).getByRole('button', { name: 'Cancel' })
+      act(() => { confirmBtn.focus() })
+      const spaceDown = new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true })
+      act(() => { confirmBtn.dispatchEvent(spaceDown) })
+      expect(spaceDown.defaultPrevented).toBe(false)
+      // Move focus intra-step to Cancel (relatedTarget is inside .confirmstep -> early return path)
+      fireEvent.blur(confirmBtn, { relatedTarget: cancelBtn })
+      expect(panel.querySelector('.confirmstep')).toBeTruthy()
+      // Returning to Confirm and releasing stray Space keyup must call preventDefault
+      act(() => { confirmBtn.focus() })
+      const straySpaceUp = new KeyboardEvent('keyup', { key: ' ', code: 'Space', bubbles: true, cancelable: true })
+      act(() => { confirmBtn.dispatchEvent(straySpaceUp) })
+      expect(straySpaceUp.defaultPrevented, 'intra-step blur failed to clear confirmSpaceDownRef').toBe(true)
+      fireEvent.keyDown(stepForSpace, { key: 'Escape' })
+      expect(panel.querySelector('.confirmstep')).toBeNull()
+
+      // 4. Stray OS touchcancel during active Space keyboard hold must NOT cancel keyboard hold
+      fireEvent.keyDown(trigger, { key: ' ', code: 'Space' })
+      expect(trigger.className).toContain('holding')
+      act(() => {
+        const tc = new Event('touchcancel', { bubbles: true })
+        Object.defineProperty(tc, 'touches', { value: [] })
+        Object.defineProperty(tc, 'changedTouches', { value: [{ identifier: 88 }] })
+        document.body.dispatchEvent(tc)
+      })
+      expect(trigger.className, 'stray touchcancel killed active Space keyboard hold').toContain('holding')
+      fireEvent.keyUp(trigger, { key: ' ', code: 'Space' })
+      expect(trigger.className).not.toContain('holding')
+      expect(posts).toEqual([])
+
+      // 5. readPoint accepts finite (0, 0) so >4px drag from (0, 0) to (10, 0) under 250ms suppresses trailing click
+      rect = makeRect(0, 0, 180, 44)
+      fireEvent.pointerDown(trigger, {
+        button: 0, pointerId: 722, pointerType: 'touch', isPrimary: true, clientX: 0, clientY: 0,
+      })
+      act(() => { vi.advanceTimersByTime(80) })
+      fireEvent.pointerUp(trigger, {
+        button: 0, pointerId: 722, pointerType: 'touch', isPrimary: true, clientX: 10, clientY: 0,
+      })
+      fireEvent.click(trigger)
+      expect(
+        panel.querySelector('.confirmstep'),
+        'finite (0, 0) startPoint was dropped so 10px drag under 250ms popped .confirmstep unasked',
+      ).toBeNull()
+    },
+  )
 })
