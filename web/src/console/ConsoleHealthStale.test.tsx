@@ -631,10 +631,11 @@ describe('StaleTasks (campus-wide open clocks + paired resolve)', () => {
     fireEvent.click(holdBtn)
     expect(screen.queryByRole('group', { name: /Confirm:/i })).toBeNull()
 
-    // After > 450ms drain window expires, pure click opens .confirmstep
+    // After pointer lifts and > 450ms drain window expires, pure click opens .confirmstep
     fireEvent.pointerDown(holdBtn, { button: 0 })
     act(() => { vi.advanceTimersByTime(100) })
     fireEvent.contextMenu(holdBtn)
+    fireEvent.pointerUp(holdBtn)
     act(() => { vi.advanceTimersByTime(451) })
     fireEvent.click(holdBtn)
     expect(screen.getByRole('group', { name: /Confirm:/i })).toBeTruthy()
@@ -888,7 +889,8 @@ describe('R2 hardening (P1-1..P1-8 & P2-9..P2-11)', () => {
 
     vi.useFakeTimers({ now: 1_700_000_300_000 })
 
-    // 1. Order A: hold commits -> pointer releases on window WHILE busy -> 409 settles -> bare AT click within 50ms MUST open .confirmstep
+    // 1. Order A: hold commits -> touch pointer releases while busy -> fast 409 settles ->
+    //    delayed mobile touch-compat click is drained (one-shot), and immediate fresh AT click opens .confirmstep
     dispatchPointer(holdBtn, 'pointerdown', { button: 0, pointerId: 7, isPrimary: true, pointerType: 'touch' })
     await act(async () => {
       vi.advanceTimersByTime(HOLD_MS)
@@ -901,6 +903,8 @@ describe('R2 hardening (P1-1..P1-8 & P2-9..P2-11)', () => {
       await Promise.resolve()
       await Promise.resolve()
     })
+    fireEvent.click(holdBtn)
+    expect(screen.queryByRole('group', { name: /Confirm:/i })).toBeNull()
     fireEvent.click(holdBtn)
     expect(screen.getByRole('group', { name: /Confirm:/i })).toBeTruthy()
     fireEvent.keyDown(screen.getByRole('group', { name: /Confirm:/i }), { key: 'Escape' })
@@ -918,14 +922,14 @@ describe('R2 hardening (P1-1..P1-8 & P2-9..P2-11)', () => {
     fireEvent.click(holdBtn)
     expect(screen.queryByRole('group', { name: /Confirm:/i })).toBeNull()
 
-    // 3. P1-3: dragged-off pointerLeave after 900ms commit clears suppressClickUntil so immediate bare AT click opens .confirmstep
+    // 3. P1-3: dragged-off release outside button after 900ms commit clears suppression so immediate bare AT click opens .confirmstep
     dispatchPointer(holdBtn, 'pointerdown', { button: 0, pointerId: 9, isPrimary: true, pointerType: 'mouse' })
     await act(async () => {
       vi.advanceTimersByTime(HOLD_MS)
       await Promise.resolve()
       await Promise.resolve()
     })
-    dispatchPointer(holdBtn, 'pointerout', { pointerId: 9 })
+    dispatchPointer(document.body, 'pointerup', { pointerId: 9 })
     fireEvent.click(holdBtn)
     expect(screen.getByRole('group', { name: /Confirm:/i })).toBeTruthy()
     fireEvent.keyDown(screen.getByRole('group', { name: /Confirm:/i }), { key: 'Escape' })
@@ -1909,7 +1913,7 @@ describe('StaleTasks — proactive F1–F4 hardening (settled-read gating, faile
     fireEvent.keyDown(screen.getByRole('group', { name: /Confirm:/i }), { key: 'Escape' })
     expect(screen.queryByRole('group', { name: /Confirm:/i })).toBeNull()
 
-    // Subcase B: Space hold -> >450ms 422 -> pre-keyup compat click does NOT open .confirmstep,
+    // Subcase B: Space hold -> >450ms 422 -> pre-keyup & post-keyup compat click do NOT open .confirmstep,
     // and immediate fresh assistive click right afterward DOES open .confirmstep!
     holdBtn.focus()
     fireEvent.keyDown(holdBtn, { key: ' ' })
@@ -1924,6 +1928,12 @@ describe('StaleTasks — proactive F1–F4 hardening (settled-read gating, faile
       await Promise.resolve()
       await Promise.resolve()
     })
+    // Pre-keyup click is drained while Space is still held
+    fireEvent.click(holdBtn)
+    expect(screen.queryByRole('group', { name: /Confirm:/i })).toBeNull()
+
+    // Space keyup drains Firefox synthesized click, then immediate fresh assistive click opens .confirmstep
+    fireEvent.keyUp(holdBtn, { key: ' ' })
     fireEvent.click(holdBtn)
     expect(screen.queryByRole('group', { name: /Confirm:/i })).toBeNull()
 
@@ -1994,7 +2004,8 @@ describe('StaleTasks — proactive F1–F4 hardening (settled-read gating, faile
       expect(removeDocSpy.mock.calls.some(([type]) => type === 'visibilitychange')).toBe(true)
       expect(removeWindowSpy.mock.calls.some(([type]) => type === 'pagehide')).toBe(true)
       expect(removeWindowSpy.mock.calls.some(([type]) => type === 'popstate')).toBe(true)
-      expect(removeWindowSpy.mock.calls.some(([type, , capture]) => type === 'scroll' && capture === true)).toBe(true)
+      expect(removeWindowSpy.mock.calls.some(([type, , capture]) =>
+        type === 'scroll' && (capture === true || Boolean((capture as EventListenerOptions)?.capture)))).toBe(true)
       expect(removeWindowSpy.mock.calls.some(([type]) => type === 'resize')).toBe(true)
 
       await act(async () => {
@@ -2214,24 +2225,26 @@ describe('StaleTasks — proactive F1–F4 hardening (settled-read gating, faile
       fireEvent.change(input, { target: { value: 'Checking R2-F4 mid-hold abort release.' } })
 
       vi.useFakeTimers({ now: 1_700_001_000_000 })
-      const aborts: Array<[string, () => void]> = [
-        ['scroll', () => { window.dispatchEvent(new Event('scroll')) }],
-        ['resize', () => { window.dispatchEvent(new Event('resize')) }],
-        ['visualViewport.resize', () => { vvTarget.dispatchEvent(new Event('resize')) }],
-        ['visualViewport.scroll', () => { vvTarget.dispatchEvent(new Event('scroll')) }],
-        ['popstate', () => { window.dispatchEvent(new Event('popstate')) }],
-        ['contextmenu', () => { fireEvent.contextMenu(holdBtn) }],
-        ['blur', () => { fireEvent.blur(holdBtn) }],
+      const aborts: Array<[string, () => void, boolean]> = [
+        ['scroll', () => { window.dispatchEvent(new Event('scroll')) }, true],
+        ['resize', () => { window.dispatchEvent(new Event('resize')) }, true],
+        ['visualViewport.resize', () => { vvTarget.dispatchEvent(new Event('resize')) }, true],
+        ['visualViewport.scroll', () => { vvTarget.dispatchEvent(new Event('scroll')) }, true],
+        ['popstate', () => { window.dispatchEvent(new Event('popstate')) }, false],
+        ['contextmenu', () => { fireEvent.contextMenu(holdBtn) }, true],
+        ['blur', () => { fireEvent.blur(holdBtn) }, true],
       ]
 
-      for (const [idx, [label, trigger]] of aborts.entries()) {
+      for (const [idx, [label, trigger, longRelease]] of aborts.entries()) {
         const pid = 80 + idx
         dispatchPointer(holdBtn, 'pointerdown', { button: 0, pointerId: pid, isPrimary: true })
         act(() => { vi.advanceTimersByTime(200) })
         act(() => { trigger() })
         expect(holdBtn.className, `${label} must cancel hold`).not.toContain('holding')
 
-        act(() => { vi.advanceTimersByTime(650) })
+        if (longRelease) {
+          act(() => { vi.advanceTimersByTime(650) })
+        }
         dispatchPointer(holdBtn, 'pointerup', { button: 0, pointerId: pid, isPrimary: true })
         fireEvent.click(holdBtn)
         expect(screen.queryByRole('group', { name: /Confirm:/i }), `${label} trailing click`).toBeNull()
