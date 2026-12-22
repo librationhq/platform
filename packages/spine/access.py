@@ -347,10 +347,12 @@ _VERIFIED_TENANT_CHECK: contextvars.ContextVar[tuple[object, str] | None] = (
 )
 #: Internal per-call-frame handoff so `seal_page()` stamps `created_at` with
 #: post-lock `clock_timestamp()` (preventing pre-lock `now()` backdating and
-#: `store/fold.py` causal inversion after advisory-lock waits) while console
-#: `seal()` keeps `DEFAULT now()` for `0096` same-transaction ordering.
-_STAGE_CLOCK_TIMESTAMP: contextvars.ContextVar[tuple[object, str] | None] = (
-    contextvars.ContextVar("_STAGE_CLOCK_TIMESTAMP", default=None)
+#: `store/fold.py` causal inversion after advisory-lock waits) and supplies the
+#: PostgreSQL-computed `0168` `public_door_seal_key` (plain CHECK-constrained
+#: column preserving `0131` `BEFORE UPDATE` fold parity), while console `seal()`
+#: keeps `DEFAULT now()` for `0096` same-transaction ordering and `NULL` key.
+_STAGE_PUBLIC_DOOR_SEAL: contextvars.ContextVar[tuple[object, str, str] | None] = (
+    contextvars.ContextVar("_STAGE_PUBLIC_DOOR_SEAL", default=None)
 )
 
 
@@ -662,13 +664,18 @@ def stage(cur, *, tenant_id: str, literal: str, card_id: str | None,
         raise Refused("the seal carries non-fictional person-data")
     if type(seat) is str and "email" in non_fictional_pii(seat):
         raise Refused("the seal carries non-fictional person-data")
-    use_clock = _STAGE_CLOCK_TIMESTAMP.get()
-    if use_clock is not None and use_clock[0] is cur and use_clock[1] == tenant_id:
-        _STAGE_CLOCK_TIMESTAMP.set(None)
+    public_seal = _STAGE_PUBLIC_DOOR_SEAL.get()
+    if (
+        public_seal is not None
+        and public_seal[0] is cur
+        and public_seal[1] == tenant_id
+    ):
+        _STAGE_PUBLIC_DOOR_SEAL.set(None)
         cur.execute(
             "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
-            "payload, created_at) VALUES (%s, %s, %s, %s, clock_timestamp())",
-            (tenant_id, card_id, literal, body))
+            "payload, created_at, public_door_seal_key) "
+            "VALUES (%s, %s, %s, %s, clock_timestamp(), %s)",
+            (tenant_id, card_id, literal, body, public_seal[2]))
     else:
         cur.execute(
             "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
@@ -716,7 +723,7 @@ def _public_door_seal_allowed(
     tenant_id: str,
     route: str,
     subjects_json: str,
-) -> bool:
+) -> str | None:
     """Enforce the per-link rolling-window restraint for public-door reads
     (#1433) inside the caller's open transaction.
 
@@ -726,7 +733,9 @@ def _public_door_seal_allowed(
     and `0168`'s canonical `md5` key in PostgreSQL, then runs an O(1) bounded
     index lookup over `spine.event_staging` (`event_staging_public_door_window`,
     folded and unfolded rows alike — `0131` guarantees staged rows are never
-    deleted).
+    deleted). Returns the PostgreSQL-computed `seal_key` when staging is
+    permitted (so `stage()` writes the byte-exact key enforced by `0168`'s
+    `CHECK` constraint), or `None` when the window cap is reached.
 
     Post-scrub `GET /ask/{token}` reads (`subjects={}`, after
     `record_requests.sweep` clears `seal_salt`) intentionally share one
@@ -779,7 +788,7 @@ def _public_door_seal_allowed(
         "LIMIT %s",
         (tenant_id, seal_key, cutoff_ts, cap),
     )
-    return len(cur.fetchall()) < cap
+    return seal_key if len(cur.fetchall()) < cap else None
 
 
 def seal(cur, route: str, *, tenant_id: str, seat, served=None,
@@ -868,20 +877,23 @@ def seal_page(route: str, *, tenant_id: str, subjects: dict) -> None:
                             raise Refused(
                                 "the seal carries non-fictional person-data"
                             )
-                        if not _public_door_seal_allowed(
+                        seal_key = _public_door_seal_allowed(
                             cur,
                             tenant_id=tenant_id,
                             route=route,
                             subjects_json=subjects_json,
-                        ):
+                        )
+                        if seal_key is None:
                             return
                         tenant_tok = _VERIFIED_TENANT_CHECK.set((cur, tenant_id))
-                        ts_tok = _STAGE_CLOCK_TIMESTAMP.set((cur, tenant_id))
+                        seal_tok = _STAGE_PUBLIC_DOOR_SEAL.set(
+                            (cur, tenant_id, seal_key)
+                        )
                         try:
                             seal(cur, route, tenant_id=tenant_id, seat=None,
                                  subjects=norm_subjects)
                         finally:
-                            _STAGE_CLOCK_TIMESTAMP.reset(ts_tok)
+                            _STAGE_PUBLIC_DOOR_SEAL.reset(seal_tok)
                             _VERIFIED_TENANT_CHECK.reset(tenant_tok)
                     else:
                         seal(cur, route, tenant_id=tenant_id, seat=None,

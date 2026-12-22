@@ -3,12 +3,14 @@
 Proves that unwitnessed public-door read seals (`GET /r/{receipt}`,
 `POST /r/{receipt}`, `GET /ask/{token}`) are bounded per
 `(tenant_id, route, canonical_subjects)` inside PostgreSQL across workers and
-restarts via migration `0168`'s leakproof generated key & partial B-tree index
-(`event_staging_public_door_window`), with post-lock `clock_timestamp()`
-`created_at` stamping, single tenancy check handoff, and without weakening
-authenticated console/operator access seals or existing ordinary-read witnesses
-(7 lifecycle reads in `test_member_door.py`, 10 reads in
-`test_member_throttles_discernment.py`, 2nd-read failure logging in
+restarts via migration `0168`'s plain CHECK-constrained key & leakproof partial
+B-tree index (`event_staging_public_door_window`) — avoiding `GENERATED ALWAYS
+... STORED` so `0131`'s `BEFORE UPDATE` trigger (`staging_rows_are_kept`) sees
+`OLD.public_door_seal_key == NEW.public_door_seal_key` on `fold_staging` — with
+post-lock `clock_timestamp()` `created_at` stamping, single tenancy check
+handoff, and without weakening authenticated console/operator access seals or
+existing ordinary-read witnesses (7 lifecycle reads in `test_member_door.py`,
+10 reads in `test_member_throttles_discernment.py`, 2nd-read failure logging in
 `test_access_logging.py::test_W11`, and pre-/post-scrub `/ask/{token}` in
 `test_access_seal_attack_1105.py::test_3`).
 
@@ -94,32 +96,42 @@ def _pg_public_door_seal_key(route: str, subjects_obj: object) -> str:
     return hashlib.md5(text.encode("utf-8")).hexdigest()
 
 
-def _generated_public_door_key(literal: str, card_id: str | None, payload: dict) -> str | None:
-    """Faithful simulator of `0168`'s `GENERATED ALWAYS AS (...) STORED` column
+def _check_public_door_seal_key(
+    literal: str,
+    card_id: str | None,
+    payload: dict,
+    seal_key: str | None,
+) -> None:
+    """Faithful simulator of `0168`'s CHECK constraint on
     `spine.event_staging.public_door_seal_key`."""
+    if seal_key is None:
+        return
     route = payload.get("route")
     subjects = payload.get("subjects")
-    if (
+    if not (
         literal == "access.member_view"
         and card_id is None
         and type(route) is str
         and route in _PUBLIC_ROUTES
         and type(subjects) is dict
+        and seal_key == _pg_public_door_seal_key(route, subjects)
     ):
-        return _pg_public_door_seal_key(route, subjects)
-    return None
+        raise psycopg.errors.CheckViolation(
+            'new row for relation "event_staging" violates check constraint '
+            '"event_staging_public_door_seal_key_check"'
+        )
 
 
 class _FakeStagingStore:
     """In-memory PostgreSQL 18 simulator for `spine.event_staging` + `0168`
-    generated column `public_door_seal_key` + transaction-local
-    `pg_advisory_xact_lock` + FORCE RLS + frozen `now()` vs live
-    `clock_timestamp()`.
+    CHECK-constrained column `public_door_seal_key` + `0131` `BEFORE UPDATE`
+    fold guard + transaction-local `pg_advisory_xact_lock` + FORCE RLS + frozen
+    `now()` vs live `clock_timestamp()`.
 
     Strictly validates every SQL statement shape emitted by
     `packages/spine/access.py` so SQL syntax drift, missing transactions around
     `pg_advisory_xact_lock`, non-leakproof predicates in `WHERE`, pre-lock
-    `now()` backdating, or missing tenant context fail loud.
+    `now()` backdating, CHECK violations, or missing tenant context fail loud.
     """
 
     def __init__(self, *, now: datetime = T0) -> None:
@@ -137,8 +149,19 @@ class _FakeStagingStore:
             self.now = self.now + timedelta(seconds=seconds)
 
     def mark_all_folded(self) -> None:
+        """Simulate `fold_staging`'s `UPDATE spine.event_staging SET folded = true`
+        through `0131`'s `BEFORE UPDATE` trigger `staging_rows_are_kept`."""
         with self._meta_lock:
             for row in self.rows:
+                if row["folded"]:
+                    continue
+                old_without_folded = {k: v for k, v in row.items() if k != "folded"}
+                new_row = {**row, "folded": True}
+                new_without_folded = {k: v for k, v in new_row.items() if k != "folded"}
+                if old_without_folded != new_without_folded:
+                    raise psycopg.errors.CheckViolation(
+                        "staging_rows_are_kept: non-folded column changed during fold"
+                    )
                 row["folded"] = True
 
     def open_conn(self, _dsn: str = "", *, autocommit: bool = True) -> "_FakeConn":
@@ -322,14 +345,13 @@ class _FakeCursor:
                     else self._conn.store.now
                 )
             payload_obj = json.loads(body)
+            _check_public_door_seal_key(literal, card_id, payload_obj, None)
             row = {
                 "tenant_id": tenant_id,
                 "card_id": card_id,
                 "literal": literal,
                 "payload": payload_obj,
-                "public_door_seal_key": _generated_public_door_key(
-                    literal, card_id, payload_obj
-                ),
+                "public_door_seal_key": None,
                 "created_at": created_at,
                 "folded": False,
             }
@@ -343,9 +365,10 @@ class _FakeCursor:
 
         if norm == (
             "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
-            "payload, created_at) VALUES (%s, %s, %s, %s, clock_timestamp())"
+            "payload, created_at, public_door_seal_key) "
+            "VALUES (%s, %s, %s, %s, clock_timestamp(), %s)"
         ):
-            tenant_id, card_id, literal, body = p_tuple
+            tenant_id, card_id, literal, body, seal_key = p_tuple
             if self._conn.session_tenant != tenant_id:
                 raise psycopg.errors.InsufficientPrivilege(
                     "new row violates row-level security policy for table event_staging"
@@ -354,14 +377,13 @@ class _FakeCursor:
                 # clock_timestamp() always reads the live post-lock instant.
                 created_at = self._conn.store.now
             payload_obj = json.loads(body)
+            _check_public_door_seal_key(literal, card_id, payload_obj, seal_key)
             row = {
                 "tenant_id": tenant_id,
                 "card_id": card_id,
                 "literal": literal,
                 "payload": payload_obj,
-                "public_door_seal_key": _generated_public_door_key(
-                    literal, card_id, payload_obj
-                ),
+                "public_door_seal_key": seal_key,
                 "created_at": created_at,
                 "folded": False,
             }
@@ -920,12 +942,20 @@ class PublicDoorSealRestraint1433Test(unittest.TestCase):
             )
         self.assertIn("ORDER BY created_at DESC LIMIT %s", lookup_sql)
         self.assertIn("clock_timestamp()", sqls[insert_i])
+        self.assertIn("public_door_seal_key", sqls[insert_i])
+        insert_params = self.store.executed[insert_i][1]
+        self.assertEqual(
+            insert_params[4],
+            _pg_public_door_seal_key("GET /r/{receipt}", {"report": [REPORT_1]}),
+        )
 
     def test_12_migration_0168_schema_leakproof_ledger_and_docstrings(self):
-        """[P1-1] + [P2-2] + [P2-3]: Verify `0168` expand-only migration,
-        sibling `.ledger.toml`, leakproof partial-index alignment, post-scrub
-        shared-bucket documentation, and updated `test_access_seal_attack_1105`
-        module docstring."""
+        """[P1-1] + [P2-2] + [P2-3] + PG18 0131 fold-trigger parity: Verify `0168`
+        uses a plain nullable CHECK-constrained column (NEVER `GENERATED ALWAYS
+        ... STORED`, which PostgreSQL passes as `NEW.col = NULL` to `0131`'s
+        `BEFORE UPDATE` trigger `staging_rows_are_kept`), sibling `.ledger.toml`,
+        leakproof partial-index alignment, post-scrub shared-bucket
+        documentation, and updated `test_access_seal_attack_1105` docstring."""
         self.assertTrue(MIGRATION_0168.is_file(), f"missing {MIGRATION_0168}")
         self.assertTrue(LEDGER_0168.is_file(), f"missing {LEDGER_0168}")
 
@@ -935,22 +965,29 @@ class PublicDoorSealRestraint1433Test(unittest.TestCase):
         self.assertTrue(sql.endswith("COMMIT;"), sql[-80:])
         self.assertIn("INSERT INTO spine.schema_migrations (version, file_sha256) VALUES ('0168',", sql)
 
-        # Generated column restricts strictly to the 3 public-door routes and hashes via md5.
-        col = re.search(
-            r"ALTER TABLE spine\.event_staging ADD COLUMN "
-            r"public_door_seal_key text GENERATED ALWAYS AS \((.+?)\) STORED;",
+        # Plain nullable column + CHECK constraint; NEVER GENERATED ALWAYS STORED
+        # (PostgreSQL runs ExecBRUpdateTriggers before ExecComputeStoredGenerated,
+        # passing NEW.generated_col = NULL into 0131's staging_rows_are_kept!).
+        self.assertNotIn("GENERATED ALWAYS", sql.upper())
+        self.assertRegex(
+            sql,
+            r"ALTER TABLE spine\.event_staging ADD COLUMN (?:IF NOT EXISTS )?public_door_seal_key text\b",
+        )
+        chk = re.search(
+            r"CHECK \((.+?)\);",
             sql,
         )
-        self.assertIsNotNone(col, "0168 must add public_door_seal_key GENERATED ALWAYS STORED")
-        gen_expr = col.group(1)
+        self.assertIsNotNone(chk, "0168 must enforce a CHECK constraint on public_door_seal_key")
+        chk_expr = chk.group(1)
+        self.assertIn("public_door_seal_key IS NULL", chk_expr)
         for route in sorted(access._PUBLIC_DOOR_SEAL_ROUTES):
-            self.assertIn(f"'{route}'", gen_expr)
-        self.assertIn("literal = 'access.member_view'", gen_expr)
-        self.assertIn("card_id IS NULL", gen_expr)
-        self.assertIn("jsonb_typeof(payload->'subjects') = 'object'", gen_expr)
-        self.assertIn("md5(", gen_expr)
-        # Never use STABLE convert_to() inside GENERATED ALWAYS AS.
-        self.assertNotIn("convert_to(", gen_expr.lower())
+            self.assertIn(f"'{route}'", chk_expr)
+        self.assertIn("literal = 'access.member_view'", chk_expr)
+        self.assertIn("card_id IS NULL", chk_expr)
+        self.assertIn("jsonb_typeof(payload->'subjects') = 'object'", chk_expr)
+        self.assertIn("public_door_seal_key = md5((payload->>'route') || '|' || (payload->'subjects')::text)", chk_expr)
+        self.assertNotIn("pg_catalog.", sql.lower())
+        self.assertNotIn("convert_to(", chk_expr.lower())
 
         # Partial index columns & leakproof predicate match access.py 1:1.
         idx = re.search(
@@ -987,6 +1024,50 @@ class PublicDoorSealRestraint1433Test(unittest.TestCase):
         # [P2-3] test_access_seal_attack_1105.py docstring no longer says OPEN, marked: test_7.
         attack_src = ATTACK_1105.read_text(encoding="utf-8")
         self.assertNotIn("OPEN, marked:", attack_src)
+
+    def test_13_check_constraint_rejects_mismatched_key_or_console_key_and_preserves_fold(self):
+        """Regression witness for PG18 0131 fold-trigger parity:
+        1. A mismatched or console `public_door_seal_key` violates 0168's CHECK.
+        2. A valid public-door row carries its exact SQL-computed key and survives
+           `0131`'s `BEFORE UPDATE` fold flip with `OLD == NEW` on non-folded cols."""
+        with self.assertRaises(psycopg.errors.CheckViolation):
+            _check_public_door_seal_key(
+                "access.member_view",
+                None,
+                {"route": "GET /r/{receipt}", "subjects": {"report": [REPORT_1]}},
+                "0" * 32,
+            )
+        with self.assertRaises(psycopg.errors.CheckViolation):
+            _check_public_door_seal_key(
+                "access.member_view",
+                None,
+                {"route": "GET /api/console/cards/{card_id}/ledger", "subjects": {"card": [CARD_1]}},
+                _pg_public_door_seal_key("GET /api/console/cards/{card_id}/ledger", {"card": [CARD_1]}),
+            )
+        with self.assertRaises(psycopg.errors.CheckViolation):
+            _check_public_door_seal_key(
+                "access.member_view",
+                CARD_1,
+                {"route": "GET /r/{receipt}", "subjects": {"report": [REPORT_1]}},
+                _pg_public_door_seal_key("GET /r/{receipt}", {"report": [REPORT_1]}),
+            )
+
+        receipt = receipt_door.token(T1, REPORT_1)
+        p1, p2, p3, p4 = self._patch_receipt_door()
+        with p1, p2, p3, p4, self.assertNoLogs("packages.spine.access", level="WARNING"):
+            self.assertEqual(self.client.get(f"/r/{receipt}").status_code, 200)
+        self.assertEqual(len(self.store.rows), 1)
+        self.assertEqual(
+            self.store.rows[0]["public_door_seal_key"],
+            _pg_public_door_seal_key("GET /r/{receipt}", {"report": [REPORT_1]}),
+        )
+        # Folding flips folded False -> True while preserving public_door_seal_key.
+        self.store.mark_all_folded()
+        self.assertTrue(self.store.rows[0]["folded"])
+        self.assertEqual(
+            self.store.rows[0]["public_door_seal_key"],
+            _pg_public_door_seal_key("GET /r/{receipt}", {"report": [REPORT_1]}),
+        )
 
 
 if __name__ == "__main__":

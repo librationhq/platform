@@ -1,7 +1,8 @@
-# Issue #1433: expand-only generated column (`public_door_seal_key`) and
-# leakproof partial B-tree index (`event_staging_public_door_window`) on
+# Issue #1433: expand-only CHECK-constrained column (`public_door_seal_key`)
+# and leakproof partial B-tree index (`event_staging_public_door_window`) on
 # `spine.event_staging` so `access.seal_page` bounds public-door read seals in
-# O(1) under `spine_app` FORCE RLS without indexing wide console subject lists.
+# O(1) under `spine_app` FORCE RLS while preserving `0131` BEFORE UPDATE fold
+# parity and without indexing wide console subject lists.
 # Additive only: drops, replaces, widens, and grants nothing; adds zero
 # ENABLE ALWAYS TRIGGER and zero ENABLE ROW LEVEL SECURITY.
 weakenings = []

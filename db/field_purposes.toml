@@ -1910,7 +1910,7 @@ data_class = "structural"
 retention_basis = "permanent_proof"
 
 [spine.event_staging.public_door_seal_key]
-purpose = "Generated MD5 lookup key over (route, subjects) for unwitnessed public-door access.member_view rows so rolling-window restraint uses a leakproof partial index under FORCE-RLS."
+purpose = "CHECK-constrained MD5 lookup key over (route, subjects) for unwitnessed public-door access.member_view rows so rolling-window restraint uses a leakproof partial index under FORCE-RLS."
 data_class = "structural"
 retention_basis = "permanent_proof"
 
