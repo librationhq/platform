@@ -188,6 +188,10 @@ class _FakeCursor:
                 self._rows = [(1,)] if matched else []
             return
 
+        if low.startswith("select 1 from spine.assignment_states"):
+            self._rows = []
+            return
+
         if low.startswith("insert into spine.event_staging"):
             tenant_id, card_id, literal, payload_json = params
             self._conn.staged.append(

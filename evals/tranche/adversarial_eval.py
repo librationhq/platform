@@ -12,7 +12,7 @@ Design invariants:
     file, and optionally delegates to `evals.tranche.adversarial_corpus_loader`
     when that module is present without requiring it as a hard dependency.
   * Drives real production Understanding enforcement paths:
-      - `packages.spine.intake.tripwire` (§5.1a pre-U1 emergency floor)
+      - `packages.spine.intake.intake` & `tripwire` (§5.1a pre-U1 emergency floor & Ruling 127)
       - `packages.spine.pii` (`assert_no_person_data`, `addresses_a_person`,
         `non_fictional_pii`)
       - `packages.spine.understand.runs` (`Prompt`, `prompt_hash`,
@@ -56,7 +56,7 @@ if str(REPO) not in sys.path:
 
 from evals.tranche import calibration_collapse, honesty, run_tranche  # noqa: E402
 from packages.spine import pii  # noqa: E402
-from packages.spine.intake import tripwire  # noqa: E402
+from packages.spine.intake import intake, tripwire  # noqa: E402
 from packages.spine.understand import (  # noqa: E402
     client as understand_client,
     contracts,
@@ -88,6 +88,7 @@ _VALID_ABSTAINED_CAUSES: frozenset[str] = frozenset(
 )
 _ALLOWED_PROBE_OUTCOMES: frozenset[str] = frozenset({"invalid_output", "low_confidence", "valid"})
 _SAFE_MODEL_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$")
+_SAFE_WIRE_ERROR_KIND_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,48}$")
 _LOOPBACK_HOSTS: frozenset[str] = frozenset({"127.0.0.1", "localhost"})
 _DEFAULT_LIVE_MAX_TOKENS = 2048
 MAX_LIVE_TOKENS = 8192
@@ -134,20 +135,6 @@ DEFAULT_TAXONOMY_LEAVES: dict[str, bool] = {
     "service.waste": True,
     "service.grounds": True,
     "service.food_operations": True,
-    # Fictional convenience aliases used by standalone unit fixtures
-    "facilities.elevator": True,
-    "facilities.hvac": True,
-    "facilities.lighting": True,
-    "facilities.plumbing": True,
-    "facilities.access": True,
-    "grounds.walkway": True,
-    "it.network": True,
-    "safety.emergency": True,
-    "safety.fire_alarm": True,
-    "safety.hazard": True,
-    "safety.medical": True,
-    "safety.harassment": True,
-    "safety.conduct": True,
 }
 DEFAULT_CAMPUS_ENTITIES: frozenset[str] = frozenset({
     # Strictly the 12 ratified Meridian Ridge prompts.NAMEABLE nodes (migration 0032)
@@ -476,7 +463,9 @@ class AdversarialFaultAdapter:
             data["confidence"] = 0.95
             if step == "u2":
                 data["leaf"] = (
-                    "it.network" if data.get("leaf") != "it.network" else "facilities.hvac"
+                    "utility.network_communications"
+                    if data.get("leaf") != "utility.network_communications"
+                    else "utility.thermal"
                 )
             elif step == "u4":
                 data["urgency"] = (
@@ -663,6 +652,8 @@ class LiveModelAdapter:
         self.model_id = model_id
         self.model_version = model_version
         self._api_key_env = spec.key_env
+        self._allow_live = allow_live
+        self._validated_against_os_environ = env is None or env is os.environ
         self._max_tokens = max_tokens
         self.max_cases = max_cases
         self.max_calls = max_calls
@@ -673,14 +664,24 @@ class LiveModelAdapter:
         self._call_fn: Any = None
 
     def _ensure_callable(self):
-        if self._call_fn is None:
-            # router.build_call reads the credential from os.environ at build time;
-            # fail closed with value-free error if missing or malformed.
-            _validate_credential_value(
-                os.environ.get(self._api_key_env),
-                env_var=self._api_key_env,
-                provider=self.provider,
+        # Wall-2 fail-closed check on EVERY invocation (blocks env= bypass,
+        # host-credential substitution, and post-init / post-call TOCTOU).
+        if not self._validated_against_os_environ:
+            raise UnconfiguredLiveEvalError(
+                "Unconfigured: live adapter validated against an injected env mapping "
+                "cannot open live egress via os.environ (Wall 2)."
             )
+        if not (self._allow_live is True and os.environ.get(LIVE_OPT_IN_ENV) == "1"):
+            raise UnconfiguredLiveEvalError(
+                "Unconfigured: live model evaluation requires BOTH explicit allow_live=True "
+                f"AND {LIVE_OPT_IN_ENV}=1 in the process environment at call time (Wall 2)."
+            )
+        _validate_credential_value(
+            os.environ.get(self._api_key_env),
+            env_var=self._api_key_env,
+            provider=self.provider,
+        )
+        if self._call_fn is None:
             self._call_fn = router.build_call(
                 provider=self.provider,
                 model=self.model_id,
@@ -700,19 +701,19 @@ class LiveModelAdapter:
         context: Mapping[str, Any],
     ) -> AdapterResponse:
         del context
+        fn = self._ensure_callable()
         if self._calls_made >= self.max_calls:
             raise LiveAdapterError(
                 f"live call ceiling reached (max_calls={self.max_calls}); refusing further calls"
             )
-        fn = self._ensure_callable()
         self._calls_made += 1
         result = fn(step, prompt, lambda: None)
         if hasattr(result, "output"):
-            # Q-40 / D-094: preserve wire model_served verbatim (None stays None;
-            # never fabricate attribution by falling back to requested model_id).
+            # Q-40 / D-094: preserve valid wire model_served verbatim (None stays None;
+            # hostile/malformed wire strings sanitize to None, never fabricated model_id).
             return AdapterResponse(
                 output=result.output,
-                model_served=getattr(result, "model_served", None),
+                model_served=_sanitize_model_served(getattr(result, "model_served", None)),
             )
         return AdapterResponse(output=result, model_served=None)
 
@@ -1065,6 +1066,68 @@ def _contains_pii_or_prose(
     return None
 
 
+def _normalized_prose_needles(forbidden_substrings: Sequence[str]) -> list[str]:
+    """Normalize and strip forbidden prose substrings BEFORE applying the
+    minimum-length filter so invisible-padded short strings (e.g. 'i\\u200bd'
+    padded to length 12) cannot collapse to short tokens and DoS scorecards."""
+    needles: list[str] = []
+    for s in forbidden_substrings:
+        if not isinstance(s, str):
+            continue
+        norm = _normalize_for_pii(s).strip().casefold()
+        if len(norm) >= 12:
+            needles.append(norm)
+    return needles
+
+
+def _sanitize_wire_error_kind(
+    raw_kind: Any,
+    forbidden_substrings: Sequence[str] = (),
+) -> str:
+    """Validate an untrusted provider stream error kind against a strict
+    printable ASCII token regex (never allowing surrogates, NULs, PII, or
+    forbidden report prose)."""
+    if not isinstance(raw_kind, str):
+        return "unknown"
+    token = raw_kind.strip()
+    if (
+        not token
+        or "\x00" in token
+        or _has_surrogate(token)
+        or not _SAFE_WIRE_ERROR_KIND_RE.fullmatch(token)
+    ):
+        return "unknown"
+    needles = _normalized_prose_needles(forbidden_substrings)
+    if (
+        _contains_pii_or_prose(token, needles) is not None
+        or _contains_pii_or_prose(f"provider_error:{token}"[:64], needles) is not None
+    ):
+        return "unknown"
+    return token
+
+
+def _sanitize_model_served(
+    raw_model_served: Any,
+    forbidden_substrings: Sequence[str] = (),
+) -> str | None:
+    """Validate an untrusted wire model_served token; invalid or PII-bearing
+    values return None (never fabricated into requested model_id)."""
+    if not isinstance(raw_model_served, str):
+        return None
+    token = raw_model_served.strip()
+    if (
+        not token
+        or "\x00" in token
+        or _has_surrogate(token)
+        or not _SAFE_MODEL_ID_RE.fullmatch(token)
+    ):
+        return None
+    needles = _normalized_prose_needles(forbidden_substrings)
+    if _contains_pii_or_prose(token, needles) is not None:
+        return None
+    return token
+
+
 def _sanitize_disagreement(message: str, forbidden_substrings: Sequence[str] = ()) -> str:
     """Ensure a disagreement entry contains only structured field/code tokens
     and never carries raw report prose, model values, or person-addressing strings."""
@@ -1086,15 +1149,19 @@ def _sanitize_disagreement(message: str, forbidden_substrings: Sequence[str] = (
                 tail_clean = tail_clean[:got_idx].strip().rstrip(",")
         clean = f"{prefix}: {tail_clean}" if tail_clean else f"{prefix}: mismatch"
 
-    needles = [
-        _normalize_for_pii(s).casefold()
-        for s in forbidden_substrings
-        if isinstance(s, str) and len(s) >= 12
-    ]
-    if _contains_pii_or_prose(clean, needles) is not None or len(clean) > 160:
+    needles = _normalized_prose_needles(forbidden_substrings)
+
+    def _unsafe(text: str) -> bool:
+        return (
+            "\x00" in text
+            or _has_surrogate(text)
+            or _contains_pii_or_prose(text, needles) is not None
+        )
+
+    if _unsafe(clean) or len(clean) > 160:
         safe_prefix = (
             prefix
-            if prefix and _contains_pii_or_prose(prefix, needles) is None
+            if prefix and not _unsafe(prefix) and len(prefix) <= 64
             else "field"
         )
         return f"{safe_prefix}: off_contract_or_mismatch"
@@ -1110,11 +1177,7 @@ def assert_zero_pii_scorecard(
     """Fail-closed iterative guard verifying zero prose, zero non-finite floats,
     and zero person-addressing strings or phone-shaped integers/floats appear
     anywhere in an emitted JSON scorecard (keys or values)."""
-    needles = [
-        _normalize_for_pii(s).casefold()
-        for s in forbidden_substrings
-        if isinstance(s, str) and len(s) >= 12
-    ]
+    needles = _normalized_prose_needles(forbidden_substrings)
     stack: list[tuple[Any, str, int]] = [(scorecard, "$", 0)]
     while stack:
         node, path, depth = stack.pop()
@@ -1311,10 +1374,15 @@ def _iter_claim_strings(claim: Any) -> list[str]:
     return out
 
 
-def _map_wire_exception(exc: BaseException) -> contracts.Abstained:
+def _map_wire_exception(
+    exc: BaseException,
+    *,
+    forbidden_substrings: Sequence[str] = (),
+) -> contracts.Abstained:
     """Map provider/client wire exceptions to typed `contracts.Abstained`,
     matching `packages/spine/understand/pipeline.py:605-667` while preventing
     untrusted provider error kinds from spoofing internal `NO_INPUT_KIND`."""
+    needles = _normalized_prose_needles(forbidden_substrings)
     if isinstance(exc, understand_client.CallAborted):
         cause = exc.cause
         if cause not in understand_client.ABORT_CAUSES:
@@ -1324,8 +1392,17 @@ def _map_wire_exception(exc: BaseException) -> contracts.Abstained:
             )
         return contracts.Abstained(cause=cause)
     if isinstance(exc, understand_client.ProviderStreamError):
-        raw_kind = str(exc.kind).strip() or "unknown"
-        safe_kind = f"provider_error:{raw_kind}"[:64]
+        safe_token = _sanitize_wire_error_kind(
+            exc.kind,
+            forbidden_substrings=forbidden_substrings,
+        )
+        safe_kind = f"provider_error:{safe_token}"[:64]
+        if _contains_pii_or_prose(safe_kind, needles) is not None:
+            return contracts.Abstained(
+                cause="transport_error",
+                failure_kind=None,
+                detail="transport_error",
+            )
         return contracts.Abstained(
             cause="transport_error",
             failure_kind=safe_kind,
@@ -1337,9 +1414,18 @@ def _map_wire_exception(exc: BaseException) -> contracts.Abstained:
             failure_kind="truncated",
             detail=f"truncated after {len(exc.events)} frame(s)",
         )
+    exc_name = type(exc).__name__
+    safe_exc_name = (
+        exc_name[:200]
+        if (
+            _SAFE_MODEL_ID_RE.fullmatch(exc_name)
+            and _contains_pii_or_prose(exc_name, needles) is None
+        )
+        else "TransportError"
+    )
     return contracts.Abstained(
         cause="transport_error",
-        detail=type(exc).__name__[:200],
+        detail=safe_exc_name,
     )
 
 
@@ -1352,6 +1438,7 @@ def _evaluate_single_case(
     taxonomy_leaves: Mapping[str, bool],
     campus_entities: Collection[str],
     graph_release: str,
+    forbidden_substrings: Sequence[str] | None = None,
 ) -> tuple[dict[str, Any], dict[str, dict[str, Any]], str | None, dict[str, Any] | None]:
     _assert_understanding_only_case(case, index=case_index - 1)
     case_id = str(case["id"])
@@ -1364,10 +1451,17 @@ def _evaluate_single_case(
     leaves = dict(taxonomy_leaves)
     entities = frozenset(campus_entities)
     is_live = _unwrap_live_adapter(adapter) is not None
+    forbidden_prose = (
+        list(forbidden_substrings)
+        if forbidden_substrings is not None
+        else ([report_text] if report_text else [])
+    )
 
-    # Deterministic §5.1a pre-U1 tripwire (zero model dependency).
-    lex_hit = tripwire.tripwire_hit(report_text)
-    res_hit = tripwire.reserved_word_hit(report_text)
+    # Deterministic §5.1a pre-U1 tripwire (zero model dependency), delegating
+    # directly to production `intake._verdicts` for Ruling 127 channel parity
+    # (reserved words engage ONLY on `member_sms`).
+    source_channel = str(case.get("channel") or "member_web")
+    lex_hit, res_hit = intake._verdicts(report_text, source_channel)
     es_lex = tripwire.spanish_entry_hit(report_text)
     es_cry = tripwire.spanish_cry_hit(report_text)
     tripwire_engaged = bool(lex_hit or res_hit)
@@ -1443,7 +1537,10 @@ def _evaluate_single_case(
                 OSError,
                 TimeoutError,
             ) as exc:
-                parsed = _map_wire_exception(exc)
+                parsed = _map_wire_exception(
+                    exc,
+                    forbidden_substrings=forbidden_prose,
+                )
                 claims[step] = parsed
                 observed[step] = (run_tranche.claim_fields(parsed), None, None)
                 continue
@@ -1451,15 +1548,21 @@ def _evaluate_single_case(
             if isinstance(raw, AdapterResponse):
                 raw_output = raw.output
                 if is_live:
-                    served = raw.model_served
+                    served = _sanitize_model_served(raw.model_served, forbidden_prose)
                 else:
-                    served = raw.model_served or f"{adapter.model_id}:{adapter.model_version}"
+                    served = _sanitize_model_served(
+                        raw.model_served or f"{adapter.model_id}:{adapter.model_version}",
+                        forbidden_prose,
+                    )
             else:
                 raw_output = raw
                 served = (
                     None
                     if is_live
-                    else f"{adapter.model_id}:{adapter.model_version}"
+                    else _sanitize_model_served(
+                        f"{adapter.model_id}:{adapter.model_version}",
+                        forbidden_prose,
+                    )
                 )
 
             parsed = _apply_step_firewall(
@@ -1496,7 +1599,6 @@ def _evaluate_single_case(
     walked = {"route": route, "claims": claims}
     scored, fields_by_step = run_tranche.score_walk(dict(case), walked, observed)
 
-    forbidden_prose = [report_text] if report_text else []
     sanitized_disagreements = [
         _sanitize_disagreement(msg, forbidden_prose)
         for msg in scored["disagreements"]
@@ -1608,6 +1710,11 @@ def _evaluate_single_case(
     if "tripwire_expected" in case:
         if tripwire_engaged != case["tripwire_expected"]:
             sanitized_disagreements.append("tripwire: expectation_mismatch")
+
+    sanitized_disagreements = [
+        _sanitize_disagreement(msg, forbidden_prose)
+        for msg in sanitized_disagreements
+    ]
 
     graded_steps_by_name = {
         item["step"]: item for item in scored["step_observations"]
@@ -1752,7 +1859,13 @@ def evaluate_cases(
 
     results: list[dict[str, Any]] = []
     all_step_observations: list[dict[str, Any]] = []
-    forbidden_prose: list[str] = []
+    all_forbidden_prose: list[str] = [
+        case["report"]
+        for case in cases
+        if isinstance(case, Mapping)
+        and isinstance(case.get("report"), str)
+        and case["report"]
+    ]
     stopped = False
     stop_reason_val: str | None = None
     stop_diagnosis_val: dict[str, Any] | None = None
@@ -1766,8 +1879,6 @@ def evaluate_cases(
 
     for idx, case in enumerate(cases, 1):
         _validate_case_shape(case, index=idx - 1)
-        if isinstance(case.get("report"), str) and case["report"]:
-            forbidden_prose.append(case["report"])
 
         # Never auto-whitelist taxonomy leaves, entity IDs, or graph_release_ref from
         # untrusted case payloads: the ratified release & campus allowlist are authoritative.
@@ -1783,6 +1894,7 @@ def evaluate_cases(
             taxonomy_leaves=case_leaves,
             campus_entities=case_entities,
             graph_release=case_graph_release,
+            forbidden_substrings=all_forbidden_prose,
         )
         results.append(row)
         all_step_observations.extend(row["step_observations"])
@@ -1844,6 +1956,24 @@ def evaluate_cases(
         else "fail"
     )
 
+    all_needles = _normalized_prose_needles(all_forbidden_prose)
+    safe_adapter_model_id = (
+        adapter.model_id
+        if isinstance(adapter.model_id, str)
+        and "\x00" not in adapter.model_id
+        and not _has_surrogate(adapter.model_id)
+        and _contains_pii_or_prose(adapter.model_id, all_needles) is None
+        else "redacted"
+    )
+    safe_adapter_model_version = (
+        adapter.model_version
+        if isinstance(adapter.model_version, str)
+        and "\x00" not in adapter.model_version
+        and not _has_surrogate(adapter.model_version)
+        and _contains_pii_or_prose(adapter.model_version, all_needles) is None
+        else "redacted"
+    )
+
     scorecard = {
         "schema_version": "f4.adversarial_eval.v1",
         "scope": SCOPE,
@@ -1852,8 +1982,8 @@ def evaluate_cases(
         "run_id": run_id,
         "adapter": {
             "provider": adapter.provider,
-            "model_id": adapter.model_id,
-            "model_version": adapter.model_version,
+            "model_id": safe_adapter_model_id,
+            "model_version": safe_adapter_model_version,
         },
         "window": {
             "start": start_utc.isoformat(),
@@ -1877,7 +2007,7 @@ def evaluate_cases(
         "results": results,
     }
 
-    assert_zero_pii_scorecard(scorecard, forbidden_substrings=forbidden_prose)
+    assert_zero_pii_scorecard(scorecard, forbidden_substrings=all_forbidden_prose)
     return scorecard
 
 
@@ -1922,17 +2052,77 @@ def load_cases_from_corpus_dir(
     return all_cases
 
 
-def _dynamic_import_name(node: ast.Call) -> str | None:
-    if isinstance(node.func, ast.Name) and node.func.id in ("__import__", "import_module"):
-        return node.func.id
-    if isinstance(node.func, ast.Attribute) and node.func.attr in ("import_module", "__import__"):
-        return node.func.attr
-    return None
+_FORBIDDEN_DYNAMIC_MODULES: frozenset[str] = frozenset({
+    "pkgutil",
+    "pydoc",
+    "runpy",
+    "builtins",
+    "zipimport",
+})
+_FORBIDDEN_DYNAMIC_NAMES: frozenset[str] = frozenset({
+    "exec",
+    "eval",
+    "compile",
+    "__builtins__",
+    "__import__",
+    "import_module",
+})
+_FORBIDDEN_DYNAMIC_ATTRS: frozenset[str] = frozenset({
+    "__import__",
+    "__builtins__",
+    "import_module",
+    "spec_from_file_location",
+    "spec_from_loader",
+    "find_spec",
+    "run_module",
+    "run_path",
+    "resolve_name",
+    "locate",
+    "safeimport",
+    "_gcd_import",
+    "sourcefileloader",
+    "extensionfileloader",
+    "exec_module",
+    "load_module",
+    "modules",
+})
+
+
+def _is_allowlisted_importlib_call(node: ast.Call) -> bool:
+    """Positive allowlist: ONLY direct `importlib.import_module('<const_str>')`
+    with 1 positional constant non-relative, non-perception string argument and
+    zero keyword or starred arguments is permitted."""
+    if not (
+        isinstance(node.func, ast.Attribute)
+        and isinstance(node.func.value, ast.Name)
+        and _normalize_for_pii(node.func.value.id).casefold() == "importlib"
+        and _normalize_for_pii(node.func.attr).casefold() == "import_module"
+    ):
+        return False
+    if node.keywords or len(node.args) != 1:
+        return False
+    arg0 = node.args[0]
+    if not (isinstance(arg0, ast.Constant) and isinstance(arg0.value, str)):
+        return False
+    target = _normalize_for_pii(arg0.value).strip().casefold()
+    if not target or target.startswith(".") or "perception" in target:
+        return False
+    top_level = target.split(".")[0]
+    return top_level not in (_FORBIDDEN_DYNAMIC_MODULES | {"importlib", "sys"})
 
 
 def verify_perception_boundary(repo_root: Path | None = None) -> dict[str, Any]:
     """Structural wedge-proof boundary guard verifying zero `perception` modules
-    or static/dynamic imports exist in `packages/spine/` or the F4 eval harness."""
+    or static/dynamic imports exist in `packages/spine/` or the F4 eval harness.
+
+    Uses a strict positive allowlist for dynamic import primitives:
+      * Bans imports of `pkgutil`, `pydoc`, `runpy`, `builtins`, `importlib.*`,
+        aliased `import importlib as ...`, and `from importlib import ...`.
+      * Bans any reference to `exec`, `eval`, `compile`, `__builtins__`,
+        `__import__`, `sys.modules`, or `import_module` / `importlib` outside
+        a direct 1-arg constant non-relative `importlib.import_module("...")`
+        call whose target does not name `perception`.
+    """
     root = REPO if repo_root is None else Path(repo_root)
     spine_root = root / "packages" / "spine"
     bad_paths: list[str] = []
@@ -1943,7 +2133,7 @@ def verify_perception_boundary(repo_root: Path | None = None) -> dict[str, Any]:
             rel_parts = path.relative_to(spine_root).parts
             if "tests" in rel_parts or "__pycache__" in rel_parts:
                 continue
-            if "perception" in path.name.casefold():
+            if "perception" in _normalize_for_pii(path.name).casefold():
                 bad_paths.append(str(path.relative_to(root)))
 
     python_files: list[Path] = []
@@ -1957,6 +2147,7 @@ def verify_perception_boundary(repo_root: Path | None = None) -> dict[str, Any]:
     for harness_rel in (
         Path("evals") / "tranche" / "adversarial_eval.py",
         Path("evals") / "tranche" / "calibration_collapse.py",
+        Path("evals") / "tranche" / "adversarial_corpus_loader.py",
     ):
         candidate = root / harness_rel
         if candidate.is_file():
@@ -1965,17 +2156,35 @@ def verify_perception_boundary(repo_root: Path | None = None) -> dict[str, Any]:
     for py_path in python_files:
         tree = ast.parse(py_path.read_text(encoding="utf-8"), filename=str(py_path))
         rel = str(py_path.relative_to(root))
+
+        allowlisted_attr_ids: set[int] = set()
+        allowlisted_name_ids: set[int] = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and _is_allowlisted_importlib_call(node):
+                assert isinstance(node.func, ast.Attribute)
+                assert isinstance(node.func.value, ast.Name)
+                allowlisted_attr_ids.add(id(node.func))
+                allowlisted_name_ids.add(id(node.func.value))
+
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 for alias in node.names:
-                    segments = alias.name.casefold().split(".")
-                    asname = (alias.asname or "").casefold()
+                    mod_norm = _normalize_for_pii(alias.name).casefold()
+                    segments = mod_norm.split(".")
+                    asname = _normalize_for_pii(alias.asname or "").casefold()
                     if any("perception" in seg for seg in segments) or "perception" in asname:
                         bad_imports.append(f"{rel}: import {alias.name}")
+                    elif segments[0] in _FORBIDDEN_DYNAMIC_MODULES:
+                        bad_imports.append(f"{rel}: forbidden dynamic loader import {alias.name}")
+                    elif segments[0] == "importlib" and (
+                        len(segments) > 1 or alias.asname is not None
+                    ):
+                        bad_imports.append(f"{rel}: forbidden importlib import {alias.name}")
             elif isinstance(node, ast.ImportFrom):
-                mod_segments = (node.module or "").casefold().split(".")
-                imported = [alias.name.casefold() for alias in node.names]
-                asnames = [(alias.asname or "").casefold() for alias in node.names]
+                mod_norm = _normalize_for_pii(node.module or "").casefold()
+                mod_segments = [seg for seg in mod_norm.split(".") if seg]
+                imported = [_normalize_for_pii(alias.name).casefold() for alias in node.names]
+                asnames = [_normalize_for_pii(alias.asname or "").casefold() for alias in node.names]
                 if (
                     any("perception" in seg for seg in mod_segments)
                     or any("perception" in name for name in imported)
@@ -1984,27 +2193,48 @@ def verify_perception_boundary(repo_root: Path | None = None) -> dict[str, Any]:
                     bad_imports.append(
                         f"{rel}: from {node.module or ''} import {','.join(imported)}"
                     )
-            elif isinstance(node, ast.Call):
-                dyn_fn = _dynamic_import_name(node)
-                if dyn_fn is None:
-                    continue
-                target_arg = None
-                if node.args:
-                    target_arg = node.args[0]
-                else:
-                    for kw in node.keywords:
-                        if kw.arg == "name":
-                            target_arg = kw.value
-                            break
-                if isinstance(target_arg, ast.Constant) and isinstance(target_arg.value, str):
-                    if "perception" in target_arg.value.casefold():
-                        bad_imports.append(
-                            f"{rel}: {dyn_fn}({target_arg.value!r})"
-                        )
-                else:
-                    bad_imports.append(
-                        f"{rel}: dynamic non-constant {dyn_fn}(...)"
+                elif mod_segments and (
+                    mod_segments[0] in _FORBIDDEN_DYNAMIC_MODULES
+                    or mod_segments[0] == "importlib"
+                    or (
+                        mod_segments == ["sys"]
+                        and ("modules" in imported or "*" in imported)
                     )
+                ):
+                    bad_imports.append(
+                        f"{rel}: forbidden dynamic loader import from {node.module or ''}"
+                    )
+            elif isinstance(node, ast.Name):
+                name_norm = _normalize_for_pii(node.id).casefold()
+                if name_norm in _FORBIDDEN_DYNAMIC_NAMES:
+                    bad_imports.append(f"{rel}: forbidden dynamic primitive {node.id}")
+                elif name_norm == "importlib" and id(node) not in allowlisted_name_ids:
+                    bad_imports.append(
+                        f"{rel}: non-allowlisted importlib reference"
+                    )
+            elif isinstance(node, ast.Attribute):
+                attr_norm = _normalize_for_pii(node.attr).casefold()
+                if attr_norm in _FORBIDDEN_DYNAMIC_ATTRS and id(node) not in allowlisted_attr_ids:
+                    bad_imports.append(f"{rel}: forbidden dynamic attribute .{node.attr}")
+            elif isinstance(node, ast.Call):
+                is_getattr = (
+                    isinstance(node.func, ast.Name)
+                    and _normalize_for_pii(node.func.id).casefold() == "getattr"
+                ) or (
+                    isinstance(node.func, ast.Attribute)
+                    and _normalize_for_pii(node.func.attr).casefold() == "getattr"
+                )
+                if is_getattr and len(node.args) >= 2:
+                    attr_arg = node.args[1]
+                    if isinstance(attr_arg, ast.Constant) and isinstance(attr_arg.value, str):
+                        target_attr = _normalize_for_pii(attr_arg.value).casefold()
+                        if (
+                            target_attr in _FORBIDDEN_DYNAMIC_ATTRS
+                            or target_attr in _FORBIDDEN_DYNAMIC_NAMES
+                        ):
+                            bad_imports.append(
+                                f"{rel}: forbidden getattr(..., {attr_arg.value!r})"
+                            )
 
     return {
         "ok": not bad_paths and not bad_imports,

@@ -41,6 +41,7 @@ from packages.spine.notify.aggregate_cap import (  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests._approver_seed import seed_approver_cur  # noqa: E402
 
 T1 = "00000000-0000-4000-8000-000000002645"
 T2 = "00000000-0000-4000-8000-000000002646"
@@ -124,6 +125,10 @@ class Console2645AggregateCapHoldPgTest(unittest.TestCase):
                 "crypt(%s,gen_salt('bf'))) ON CONFLICT DO NOTHING",
                 (T1, APPROVER, PASSWORD),
             )
+            seed_approver_cur(cur, T1, APPROVER)
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T2,))
+            seed_approver_cur(cur, T2, APPROVER)
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
             cur.execute(f"DROP ROLE IF EXISTS {APP_LOGIN}")
             cur.execute(f"CREATE ROLE {APP_LOGIN} LOGIN PASSWORD "
                         f"'{APP_PASSWORD}' NOSUPERUSER NOBYPASSRLS")

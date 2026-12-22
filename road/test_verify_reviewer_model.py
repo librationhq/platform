@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests of road/verify_reviewer_model.py and road/model_lineages.toml.
+"""Tests of road/verify_reviewer_model.py and model-agnostic review policy.
 
     python3 -I -B road/test_verify_reviewer_model.py
     python3 -m unittest road.test_verify_reviewer_model
@@ -9,6 +9,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import stat
 import subprocess
 import sys
@@ -17,6 +18,7 @@ import unittest
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+REPO_ROOT = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import verify_reviewer_model as vrm  # noqa: E402
@@ -42,7 +44,7 @@ def _run_cli(argv):
     return code, out.getvalue(), err.getvalue()
 
 
-class TestModelIdAndLineages(unittest.TestCase):
+class TestModelIdAndPolicyGuards(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = self.tmp.name
@@ -55,13 +57,13 @@ class TestModelIdAndLineages(unittest.TestCase):
             "model-alpha-1",
             "model-beta-2.5",
             "provider-a/orion-3-pro:latest",
-            "us.anthropic.claude-sonnet-4-5-v1:0",
-            "claude-sonnet-4-5@20250929",
+            "us.provider-a.model-alpha-4-5-v1:0",
+            "model-alpha-4-5@20250929",
             "model-alpha-1@v2-rc1",
             "alpha.1",
             "alpha.2.5-pro",
             "vega_2026_01",
-            "o3",
+            "m3",
             "a1",
             "a" * 128,
         ):
@@ -118,132 +120,93 @@ class TestModelIdAndLineages(unittest.TestCase):
             with self.subTest(bad=bad):
                 self.assertFalse(vrm.is_valid_model_id(bad))
 
-    def test_default_founder_lineages_config_same_and_distinct_families(self):
-        lineages = vrm.load_lineages()
-        same_pairs = (
-            ("gpt-5.4", "o3"),
-            ("gpt-5.4", "o3:latest"),
-            ("gpt-5.4", "o3@20250929"),
-            ("gpt-5.4", "o4-mini"),
-            ("gpt-5.4", "gpt_5_4"),
-            ("openai/gpt-5.4", "gpt-5.4"),
-            ("gpt-5.3-codex", "codex-mini"),
-            ("claude-sonnet-4-5", "us.anthropic.claude.sonnet-4-5"),
-            ("claude-sonnet-4-5", "us.anthropic.claude-sonnet-4-5-v1:0"),
-            ("claude-sonnet-4-5", "apac.anthropic.claude-sonnet-4-5-20250929-v1:0"),
-            ("claude-sonnet-4-5", "claude_opus_4_6"),
-            ("claude-sonnet-4-5@20250929", "claude-opus-4-6"),
-            ("anthropic/claude-opus-4-6", "claude-opus-4-6"),
-            ("provider/claude-sonnet-4-5", "claude-opus-4-6"),
-            ("gemini-vertex/claude-opus-4-6", "claude-opus-4-6"),
-            ("gemini-4-neon-xhigh", "gemini-neon-xhigh"),
-            ("google/gemini-2.5-pro", "gemini_2_5_pro"),
-            ("claude-opus-4-6", "claude-opus-extra-high"),
+    _FORBIDDEN_SUBSTRINGS = (
+        "anthropic",
+        "openai",
+        "google",
+        "antigravity",
+        "claude",
+        "gemini",
+        "gpt",
+        "codex",
+        "opus",
+        "sonnet",
+        "haiku",
+        "chatgpt",
+        "cursor",
+        "devin",
+        "windsurf",
+        "neon",
+    )
+    _FORBIDDEN_SHORT_TOKENS = re.compile(r"(?<![A-Za-z])(?:o1|o3|o4)(?![A-Za-z])", re.IGNORECASE)
+
+    @classmethod
+    def _find_forbidden_vendor_or_model(cls, text: str) -> str | None:
+        lowered = text.lower()
+        for token in cls._FORBIDDEN_SUBSTRINGS:
+            if token in lowered:
+                return token
+        match = cls._FORBIDDEN_SHORT_TOKENS.search(text)
+        if match:
+            return match.group(0)
+        return None
+
+    def test_no_model_lineages_file_or_vendor_or_cross_family_mandates(self):
+        # (a) road/model_lineages.toml is removed and cross-family machinery is absent.
+        self.assertFalse(os.path.lexists(os.path.join(HERE, "model_lineages.toml")))
+        self.assertFalse(hasattr(vrm, "load_lineages"))
+        self.assertFalse(hasattr(vrm, "resolve_lineage"))
+        for removed_field in ("model_family", "maker_model", "maker_family", "cross_family"):
+            self.assertNotIn(removed_field, vrm.VerificationResult.__dataclass_fields__)
+
+        # (b) Verifier and review/governance rules name no vendor, model, or harness
+        # (case-insensitive substring match catches snake_case, UPPER_SNAKE_CASE, CamelCase,
+        # and underscored/digit-joined IDs; ASCII-letter boundary guards short o1/o3/o4 tokens).
+        policy_docs = ("REVIEW.md", "APPROVAL.md", "OPERATIONS.md", "3_Engineering.md")
+        for rel_path in ("road/verify_reviewer_model.py", *policy_docs):
+            with open(os.path.join(REPO_ROOT, rel_path), encoding="utf-8") as fh:
+                text = fh.read()
+            hit = self._find_forbidden_vendor_or_model(text)
+            self.assertIsNone(
+                hit,
+                f"{rel_path} names a forbidden vendor/model/harness token: {hit!r}",
+            )
+
+        # (c) Review and governance rules contain no cross-family/cross-lineage/another-harness mandates.
+        forbidden_phrases = (
+            "another model family",
+            "other model family",
+            "another harness",
+            "different lineages",
+            "another lineage",
         )
-        for left, right in same_pairs:
-            with self.subTest(left=left, right=right):
-                self.assertEqual(
-                    vrm.resolve_lineage(left, lineages),
-                    vrm.resolve_lineage(right, lineages),
+        for rel_path in policy_docs:
+            with open(os.path.join(REPO_ROOT, rel_path), encoding="utf-8") as fh:
+                normalized = re.sub(r"\s+", " ", fh.read()).lower()
+            for phrase in forbidden_phrases:
+                self.assertNotIn(
+                    phrase,
+                    normalized,
+                    f"{rel_path} still enforces cross-family/harness phrase: {phrase!r}",
                 )
 
-        self.assertEqual(vrm.resolve_lineage("gemini-vertex/claude-opus-4-6", lineages), "anthropic")
-
-        distinct_pairs = (
-            ("claude-opus-4-6", "gpt-5.4"),
-            ("gemini-4-neon-xhigh", "claude-sonnet-4-5"),
-            ("o3", "gemini-4-neon-xhigh"),
-        )
-        for left, right in distinct_pairs:
-            with self.subTest(left=left, right=right):
-                self.assertNotEqual(
-                    vrm.resolve_lineage(left, lineages),
-                    vrm.resolve_lineage(right, lineages),
-                )
-
-    def test_boundary_matching_and_unknown_or_ambiguous_lineages_fail_closed(self):
-        lineages = vrm.load_lineages()
-        for unknown in (
-            "orion-3",
-            "o300-fast",
-            "claudette",
-            "gptx",
-            "geminix",
-            "codexx-1",
-            "provider.alpha.pro-1",
-            "provider.beta.pro-1",
-            "gpt-proxy/fict-internal-model",
-            "openrouter/gpt-proxy/fict-internal-model",
-            "claude-proxy/llama-3.3-70b",
-            "o3-proxy/unknown-model",
-            "gemini-proxy/unknown-model",
-        ):
-            with self.subTest(unknown=unknown):
-                with self.assertRaises(vrm.AttestationError) as ctx:
-                    vrm.resolve_lineage(unknown, lineages)
-                self.assertEqual(ctx.exception.code, "unknown_model_lineage")
-
-        # End-to-end verify_transcript must fail closed on proxy-prefixed unknown models
-        proxy_tx = _write_lines(self.dir, "proxy_tx.jsonl", [
-            {"type": "assistant", "message": {"role": "assistant", "model": "gpt-proxy/fict-internal-model"}},
-        ])
-        res = vrm.verify_transcript(proxy_tx, maker_model="claude-opus-4-6")
-        self.assertFalse(res.ok)
-        self.assertEqual(res.error_code, "unknown_model_lineage")
-
-        ambiguous_toml = _write_lines(self.dir, "ambiguous.toml", [
-            "[lineages]",
-            'lin_a = ["orion-"]',
-            'lin_b = ["orion-pro-"]',
-        ])
-        ambiguous = vrm.load_lineages(ambiguous_toml)
-        with self.assertRaises(vrm.AttestationError) as ctx:
-            vrm.resolve_lineage("orion-pro-1", ambiguous)
-        self.assertEqual(ctx.exception.code, "unknown_model_lineage")
-
-    def test_custom_fictional_lineages_and_invalid_lineage_configs(self):
-        custom = _write_lines(self.dir, "custom.toml", [
-            "[lineages]",
-            'orion = ["orion-", "orion."]',
-            'vega = ["vega-", "v1"]',
-        ], bom=True)
-        lineages = vrm.load_lineages(custom)
-        self.assertEqual(vrm.resolve_lineage("orion-1", lineages), "orion")
-        self.assertEqual(vrm.resolve_lineage("vega-2", lineages), "vega")
-        self.assertEqual(vrm.resolve_lineage("v1", lineages), "vega")
-        self.assertEqual(vrm.resolve_lineage("v1-mini", lineages), "vega")
-
-        missing = os.path.join(self.dir, "missing.toml")
-        with self.assertRaises(vrm.AttestationError) as ctx:
-            vrm.load_lineages(missing)
-        self.assertEqual(ctx.exception.code, "invalid_lineages_config")
-
-        link = os.path.join(self.dir, "link.toml")
-        os.symlink(custom, link)
-        with self.assertRaises(vrm.AttestationError) as ctx:
-            vrm.load_lineages(link)
-        self.assertEqual(ctx.exception.code, "invalid_lineages_config")
-
-        for label, lines in (
-            ("bad_toml", ["not = [valid"]),
-            ("extra_top_key", ["[lineages]", 'a = ["a-"]', "[other]", 'x = 1']),
-            ("empty_lineages", ["[lineages]"]),
-            ("empty_prefix_list", ["[lineages]", "a = []"]),
-            ("bad_prefix_slash", ["[lineages]", 'a = ["org/a-"]']),
-            ("non_list_prefixes", ["[lineages]", 'a = "a-"']),
-            ("duplicate_prefix_across_lineages", ["[lineages]", 'a = ["orion"]', 'b = ["ORION"]']),
-        ):
-            with self.subTest(label=label):
-                path = _write_lines(self.dir, f"bad_{label}.toml", lines)
-                with self.assertRaises(vrm.AttestationError) as ctx:
-                    vrm.load_lineages(path)
-                self.assertEqual(ctx.exception.code, "invalid_lineages_config")
-
-    def test_verifier_source_contains_no_hardcoded_vendor_or_model_names(self):
-        with open(os.path.join(HERE, "verify_reviewer_model.py"), encoding="utf-8") as fh:
-            source = fh.read().lower()
-        for token in ("anthropic", "openai", "google", "claude", "gemini", "gpt-", "codex", "opus", "sonnet", "haiku"):
-            self.assertNotIn(token, source)
+    def test_vendor_guard_rejects_snake_case_camel_case_and_short_tokens(self):
+        for token in self._FORBIDDEN_SUBSTRINGS:
+            for sample in (
+                f"{token.upper()}_RECORD_TYPE",
+                f"def _parse_{token}_record(): pass",
+                f"class {token.capitalize()}CodeParser: pass",
+                f"{token}_4_6",
+                f"{token}4",
+            ):
+                with self.subTest(sample=sample):
+                    self.assertIsNotNone(self._find_forbidden_vendor_or_model(sample))
+        for short_sample in ("o1", "o1_mini", "O3_HIGH", "o4-mini", "_o4_"):
+            with self.subTest(sample=short_sample):
+                self.assertIsNotNone(self._find_forbidden_vendor_or_model(short_sample))
+        for benign in ("model-alpha-1", "to100", "protocol3", "fo4bar", "independent session"):
+            with self.subTest(benign=benign):
+                self.assertIsNone(self._find_forbidden_vendor_or_model(benign))
 
 
 class TestVerdictParsing(unittest.TestCase):
@@ -269,9 +232,9 @@ class TestVerdictParsing(unittest.TestCase):
                 "provider-a/orion-2:latest",
             ),
             (
-                "VERDICT: CANNOT JUDGE\nDB container unavailable\nServed model: gpt-5.4\n",
+                "VERDICT: CANNOT JUDGE\nDB container unavailable\nServed model: model-gamma-5.4\n",
                 "CANNOT JUDGE",
-                "gpt-5.4",
+                "model-gamma-5.4",
             ),
             (
                 "VERDICT: CANNOT JUDGE\nServed model: model-alpha-1\n",
@@ -319,8 +282,8 @@ class TestVerdictParsing(unittest.TestCase):
             "VERDICT: PASS\nArbitrary prose line\nServed model: model-alpha-1\n",
             "VERDICT: BLOCK\nFINDING: no header\nServed model: model-alpha-1\n",
             "VERDICT: CANNOT JUDGE\nDB container unavailable\n",
-            "VERDICT: CANNOT JUDGE\nDB container unavailable\n\nServed model: claude-opus-4-6\n",
-            "VERDICT: CANNOT JUDGE\nDB container unavailable\nRetry after restart\nServed model: claude-opus-4-6\n",
+            "VERDICT: CANNOT JUDGE\nDB container unavailable\n\nServed model: model-alpha-4-6\n",
+            "VERDICT: CANNOT JUDGE\nDB container unavailable\nRetry after restart\nServed model: model-alpha-4-6\n",
             "VERDICT: CANNOT JUDGE\n```\nServed model: model-alpha-1\n```\n",
         ):
             with self.subTest(body_only=body_only):
@@ -358,12 +321,12 @@ class TestVerdictParsing(unittest.TestCase):
 
         # No-space Served model:value is still parsed and validated (never silently skipped)
         self.assertEqual(
-            vrm.parse_verdict_text("VERDICT: CANNOT JUDGE\nDB container unavailable\nServed model:claude-opus-4-6\n"),
-            ("CANNOT JUDGE", "claude-opus-4-6"),
+            vrm.parse_verdict_text("VERDICT: CANNOT JUDGE\nDB container unavailable\nServed model:model-alpha-4-6\n"),
+            ("CANNOT JUDGE", "model-alpha-4-6"),
         )
         self.assertEqual(
-            vrm.parse_verdict_text("VERDICT: CANNOT JUDGE\nServed model:claude-opus-4-6\n"),
-            ("CANNOT JUDGE", "claude-opus-4-6"),
+            vrm.parse_verdict_text("VERDICT: CANNOT JUDGE\nServed model:model-alpha-4-6\n"),
+            ("CANNOT JUDGE", "model-alpha-4-6"),
         )
 
 
@@ -371,11 +334,6 @@ class TestTranscriptVerification(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = self.tmp.name
-        self.custom_lineages = _write_lines(self.dir, "lineages.toml", [
-            "[lineages]",
-            'alpha = ["model-alpha-"]',
-            'beta = ["model-beta-"]',
-        ])
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -425,15 +383,10 @@ class TestTranscriptVerification(unittest.TestCase):
                 res = vrm.verify_transcript(
                     path,
                     expected_model="model-alpha-1",
-                    maker_model="model-beta-2",
-                    lineages_path=self.custom_lineages,
                 )
                 self.assertTrue(res.ok, res.reason)
                 self.assertEqual(res.served_model, "model-alpha-1")
                 self.assertEqual(res.served_models, ["model-alpha-1"])
-                self.assertEqual(res.model_family, "alpha")
-                self.assertEqual(res.maker_family, "beta")
-                self.assertTrue(res.cross_family)
                 self.assertEqual(res.attested_records, 1)
                 self.assertEqual(res.total_records, len(records))
                 self.assertIsNone(res.error_code)
@@ -746,7 +699,7 @@ class TestTranscriptVerification(unittest.TestCase):
             ("turn_context_non_dict_payload", {"type": "turn_context", "payload": "model-alpha-1"}),
             ("session_meta_non_dict_payload", {"type": "session_meta", "payload": ["bad"]}),
             ("planner_response_missing_source_with_model", {"type": "PLANNER_RESPONSE", "model": "model-alpha-1"}),
-            ("planner_response_user_source_with_model", {"type": "PLANNER_RESPONSE", "source": "USER", "model": "gpt-5.4"}),
+            ("planner_response_user_source_with_model", {"type": "PLANNER_RESPONSE", "source": "USER", "model": "model-beta-2"}),
             ("planner_response_non_assistant_role_with_model", {"type": "PLANNER_RESPONSE", "source": "MODEL", "role": "user", "model": "model-alpha-1"}),
         )
         for label, rec in cases:
@@ -758,8 +711,8 @@ class TestTranscriptVerification(unittest.TestCase):
 
         # Multi-record transcript containing a tampered PLANNER_RESPONSE fails closed
         tampered_multi = _write_lines(self.dir, "tampered_planner_multi.jsonl", [
-            {"type": "PLANNER_RESPONSE", "source": "MODEL", "model": "claude-opus-4-6"},
-            {"type": "PLANNER_RESPONSE", "source": "USER", "model": "gpt-5.4"},
+            {"type": "PLANNER_RESPONSE", "source": "MODEL", "model": "model-alpha-1"},
+            {"type": "PLANNER_RESPONSE", "source": "USER", "model": "model-beta-2"},
         ])
         res = vrm.verify_transcript(tampered_multi)
         self.assertFalse(res.ok)
@@ -809,7 +762,7 @@ class TestTranscriptVerification(unittest.TestCase):
         self.assertIsNone(res.served_model)
         self.assertEqual(res.served_models, ["model-alpha-1", "model-beta-2"])
 
-    def test_expected_model_verdict_file_and_cross_family_enforcement(self):
+    def test_expected_model_and_verdict_file_enforcement(self):
         transcript = _write_lines(self.dir, "ok.jsonl", [
             {"type": "assistant", "message": {"role": "assistant", "model": "model-alpha-1"}},
         ])
@@ -824,57 +777,10 @@ class TestTranscriptVerification(unittest.TestCase):
             "Served model: model-beta-2",
         ])
 
-        # Without --maker-model, unknown fictional model still attests cleanly
         res = vrm.verify_transcript(transcript, expected_model="model-alpha-1", verdict_path=good_verdict)
         self.assertTrue(res.ok, res.reason)
         self.assertEqual(res.verdict, "PASS")
         self.assertEqual(res.verdict_model, "model-alpha-1")
-        self.assertIsNone(res.model_family)
-        self.assertIsNone(res.cross_family)
-
-        # With --maker-model and custom lineages config
-        res = vrm.verify_transcript(
-            transcript,
-            expected_model="model-alpha-1",
-            verdict_path=good_verdict,
-            maker_model="model-beta-2",
-            lineages_path=self.custom_lineages,
-        )
-        self.assertTrue(res.ok, res.reason)
-        self.assertTrue(res.cross_family)
-        self.assertEqual(res.model_family, "alpha")
-        self.assertEqual(res.maker_family, "beta")
-
-        # Unknown model with --maker-model fails closed (never false-collapses)
-        res = vrm.verify_transcript(transcript, maker_model="model-beta-2")
-        self.assertFalse(res.ok)
-        self.assertEqual(res.error_code, "unknown_model_lineage")
-
-        # Same lineage fails closed
-        res = vrm.verify_transcript(
-            transcript,
-            maker_model="model-alpha-2",
-            lineages_path=self.custom_lineages,
-        )
-        self.assertFalse(res.ok)
-        self.assertEqual(res.error_code, "same_model_family")
-        self.assertFalse(res.cross_family)
-
-        # Default founder lineages live cross-family & same-family checks
-        oai_tx = _write_lines(self.dir, "oai.jsonl", [
-            {"type": "response_item", "payload": {"type": "message", "role": "assistant", "model": "gpt-5.4"}},
-        ])
-        self.assertEqual(vrm.verify_transcript(oai_tx, maker_model="o3").error_code, "same_model_family")
-        self.assertEqual(vrm.verify_transcript(oai_tx, maker_model="o4-mini").error_code, "same_model_family")
-        self.assertTrue(vrm.verify_transcript(oai_tx, maker_model="claude-opus-4-6").ok)
-        # Both unknown-reviewer and unknown-maker directions fail closed
-        self.assertEqual(vrm.verify_transcript(oai_tx, maker_model="provider.beta.pro-1").error_code, "unknown_model_lineage")
-        self.assertEqual(vrm.verify_transcript(transcript, maker_model="claude-opus-4-6").error_code, "unknown_model_lineage")
-        # Explicit bad lineages_path fails closed even without maker_model
-        self.assertEqual(
-            vrm.verify_transcript(transcript, lineages_path=os.path.join(self.dir, "missing.toml")).error_code,
-            "invalid_lineages_config",
-        )
 
         res = vrm.verify_transcript(transcript, expected_model="model-beta-2")
         self.assertFalse(res.ok)
@@ -888,10 +794,6 @@ class TestTranscriptVerification(unittest.TestCase):
         res = vrm.verify_transcript(transcript, expected_model="bad model")
         self.assertFalse(res.ok)
         self.assertEqual(res.error_code, "invalid_expected_model")
-
-        res = vrm.verify_transcript(transcript, maker_model="bad model")
-        self.assertFalse(res.ok)
-        self.assertEqual(res.error_code, "invalid_maker_model")
 
         verdict_link = os.path.join(self.dir, "verdict_link.txt")
         os.symlink(good_verdict, verdict_link)
@@ -927,26 +829,29 @@ class TestTranscriptVerification(unittest.TestCase):
         self.assertTrue(res.ok, res.reason)
         self.assertEqual(res.verdict, "BLOCK")
 
-        # CANNOT JUDGE requires valid matching Served model header when transcript attests a model (all 5 repros)
+        # CANNOT JUDGE requires valid matching Served model header when transcript attests a model (all 6 cases)
+        cj_tx = _write_lines(self.dir, "cj_tx.jsonl", [
+            {"type": "response_item", "payload": {"type": "message", "role": "assistant", "model": "model-gamma-5.4"}},
+        ])
         cj_ok = vrm.verify_transcript(
-            oai_tx,
-            verdict_text="VERDICT: CANNOT JUDGE\nDB container unavailable\nServed model: gpt-5.4\n",
+            cj_tx,
+            verdict_text="VERDICT: CANNOT JUDGE\nDB container unavailable\nServed model: model-gamma-5.4\n",
         )
         self.assertTrue(cj_ok.ok, cj_ok.reason)
         self.assertEqual(cj_ok.verdict, "CANNOT JUDGE")
-        self.assertEqual(cj_ok.verdict_model, "gpt-5.4")
+        self.assertEqual(cj_ok.verdict_model, "model-gamma-5.4")
 
         for label, bad_cj, exp_code in (
             ("omitted", "VERDICT: CANNOT JUDGE\nDB container unavailable\n", "verdict_missing_served_model"),
-            ("no_space_mismatch", "VERDICT: CANNOT JUDGE\nDB container unavailable\nServed model:claude-opus-4-6\n", "verdict_model_mismatch"),
+            ("no_space_mismatch", "VERDICT: CANNOT JUDGE\nDB container unavailable\nServed model:model-alpha-4-6\n", "verdict_model_mismatch"),
             ("empty_no_space", "VERDICT: CANNOT JUDGE\nDB container unavailable\nServed model:\n", "verdict_invalid_served_model"),
-            ("after_blank_line", "VERDICT: CANNOT JUDGE\nDB container unavailable\n\nServed model: claude-opus-4-6\n", "verdict_missing_served_model"),
-            ("after_two_line_reason", "VERDICT: CANNOT JUDGE\nDB container unavailable\nRetry after restart\nServed model: claude-opus-4-6\n", "verdict_missing_served_model"),
+            ("after_blank_line", "VERDICT: CANNOT JUDGE\nDB container unavailable\n\nServed model: model-alpha-4-6\n", "verdict_missing_served_model"),
+            ("after_two_line_reason", "VERDICT: CANNOT JUDGE\nDB container unavailable\nRetry after restart\nServed model: model-alpha-4-6\n", "verdict_missing_served_model"),
             ("header_mismatch", "VERDICT: CANNOT JUDGE\nHost unavailable\nServed model: model-beta-2\n", "verdict_model_mismatch"),
         ):
             with self.subTest(cannot_judge_case=label):
                 vpath = _write_lines(self.dir, f"cj_{label}.txt", bad_cj.rstrip("\n").split("\n"))
-                code, out, _err = _run_cli(["--transcript", oai_tx, "--verdict-file", vpath, "--json"])
+                code, out, _err = _run_cli(["--transcript", cj_tx, "--verdict-file", vpath, "--json"])
                 self.assertEqual(code, 1)
                 payload = json.loads(out)
                 self.assertFalse(payload["ok"])
@@ -975,11 +880,6 @@ class TestCliAndNoLeakage(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_cli_json_and_text_outputs_and_exit_codes(self):
-        lineages_file = _write_lines(self.dir, "lineages.toml", [
-            "[lineages]",
-            'alpha = ["model-alpha-"]',
-            'beta = ["model-beta-"]',
-        ])
         transcript = _write_lines(self.dir, "session.jsonl", [
             {"type": "assistant", "message": {"role": "assistant", "model": "model-alpha-1", "content": "OK"}},
         ])
@@ -992,8 +892,6 @@ class TestCliAndNoLeakage(unittest.TestCase):
             "--transcript", transcript,
             "--expected-model", "model-alpha-1",
             "--verdict-file", verdict,
-            "--maker-model", "model-beta-2",
-            "--lineages-file", lineages_file,
             "--json",
         ])
         self.assertEqual(code, 0)
@@ -1003,7 +901,10 @@ class TestCliAndNoLeakage(unittest.TestCase):
         self.assertEqual(data["served_model"], "model-alpha-1")
         self.assertEqual(data["served_models"], ["model-alpha-1"])
         self.assertEqual(data["verdict"], "PASS")
-        self.assertTrue(data["cross_family"])
+        self.assertEqual(data["verdict_model"], "model-alpha-1")
+        self.assertEqual(data["expected_model"], "model-alpha-1")
+        for removed_key in ("model_family", "maker_model", "maker_family", "cross_family"):
+            self.assertNotIn(removed_key, data)
 
         code, out, err = _run_cli(["--transcript", transcript])
         self.assertEqual(code, 0)
@@ -1018,19 +919,6 @@ class TestCliAndNoLeakage(unittest.TestCase):
         self.assertFalse(data["ok"])
         self.assertEqual(data["error_code"], "expected_model_mismatch")
 
-        code, out, err = _run_cli(["--transcript", transcript, "--maker-model", "model-beta-2", "--json"])
-        self.assertEqual(code, 1)
-        self.assertEqual(json.loads(out)["error_code"], "unknown_model_lineage")
-
-        code, out, err = _run_cli([
-            "--transcript", transcript,
-            "--maker-model", "model-beta-2",
-            "--lineages-file", os.path.join(self.dir, "missing.toml"),
-            "--json",
-        ])
-        self.assertEqual(code, 2)
-        self.assertEqual(json.loads(out)["error_code"], "invalid_lineages_config")
-
         code, out, err = _run_cli(["--transcript", os.path.join(self.dir, "nope.jsonl")])
         self.assertEqual(code, 2)
         self.assertIn("FAIL [missing_file]:", out)
@@ -1038,6 +926,13 @@ class TestCliAndNoLeakage(unittest.TestCase):
         code, out, err = _run_cli(["--transcript", transcript, "--max-bytes", "0"])
         self.assertEqual(code, 2)
         self.assertIn("FAIL [invalid_argument]:", out)
+
+        # Removed cross-family CLI flags fail closed with argparse exit 2.
+        for removed_flag in ("--maker-model", "--lineages-file"):
+            with self.subTest(removed_flag=removed_flag):
+                with self.assertRaises(SystemExit) as ctx:
+                    _run_cli(["--transcript", transcript, removed_flag, "model-beta-2"])
+                self.assertEqual(ctx.exception.code, 2)
 
     def test_never_leaks_transcript_or_verdict_body_on_success_or_error(self):
         sentinel_a = "SENTINEL-TRANSCRIPT-BODY-NEVER-PRINT-A"
@@ -1072,26 +967,22 @@ class TestCliAndNoLeakage(unittest.TestCase):
                 self.assertNotIn(sentinel, combined)
 
         poison_a = "bad\n::error::LEAK-A"
-        poison_b = "bad\n::error::LEAK-B"
         for argv in (
-            ["--transcript", good, "--expected-model", poison_a, "--maker-model", poison_b, "--json"],
-            ["--transcript", good, "--expected-model", poison_a, "--maker-model", poison_b],
+            ["--transcript", good, "--expected-model", poison_a, "--json"],
+            ["--transcript", good, "--expected-model", poison_a],
         ):
             code, out, err = _run_cli(argv)
             self.assertEqual(code, 2)
             self.assertNotIn("LEAK-A", out + err)
-            self.assertNotIn("LEAK-B", out + err)
 
         res = vrm.verify_transcript(
             good,
             verdict_path=verdict,
             verdict_text="VERDICT: PASS\nServed model: model-alpha-1\n",
             expected_model=poison_a,
-            maker_model=poison_b,
         )
         self.assertFalse(res.ok)
         self.assertIsNone(res.expected_model)
-        self.assertIsNone(res.maker_model)
 
     def test_sanitize_line_strips_controls_and_runner_commands(self):
         self.assertEqual(vrm._sanitize_line("line1\nline2\r\x00"), "line1?line2??")
@@ -1101,7 +992,7 @@ class TestCliAndNoLeakage(unittest.TestCase):
 
     def test_subprocess_public_entrypoint(self):
         transcript = _write_lines(self.dir, "sub.jsonl", [
-            {"type": "PLANNER_RESPONSE", "source": "MODEL", "model": "claude-opus-4-6"},
+            {"type": "PLANNER_RESPONSE", "source": "MODEL", "model": "model-alpha-1"},
         ])
         script = os.path.join(HERE, "verify_reviewer_model.py")
         proc = subprocess.run(
@@ -1111,9 +1002,7 @@ class TestCliAndNoLeakage(unittest.TestCase):
                 "--transcript",
                 transcript,
                 "--expected-model",
-                "claude-opus-4-6",
-                "--maker-model",
-                "gpt-5.4",
+                "model-alpha-1",
                 "--json",
             ],
             capture_output=True,
@@ -1123,10 +1012,9 @@ class TestCliAndNoLeakage(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         payload = json.loads(proc.stdout)
         self.assertTrue(payload["ok"])
-        self.assertEqual(payload["served_model"], "claude-opus-4-6")
-        self.assertEqual(payload["model_family"], "anthropic")
-        self.assertEqual(payload["maker_family"], "openai")
-        self.assertTrue(payload["cross_family"])
+        self.assertEqual(payload["served_model"], "model-alpha-1")
+        self.assertEqual(payload["served_models"], ["model-alpha-1"])
+        self.assertEqual(payload["expected_model"], "model-alpha-1")
 
 
 if __name__ == "__main__":

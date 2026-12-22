@@ -3,6 +3,7 @@
 road/attack_status.py, road/decide.py, road/clone-for-agents, and of the workflow files as text. No network;
 small git repositories and small trees in a temporary folder.     python3 road/test_checks.py"""
 import contextlib, hashlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
+from pathlib import Path
 from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -325,7 +326,7 @@ class Suite(Tmp):
                 """,
         )
         output, workers = self.run_receipt(tree, workers=3, exit_code=1)
-        self.assertRegex(output, r"tests=0 .* exits=0,\d+,-15 FAIL")
+        self.assertRegex(output, r"tests=0 .* exits=1,\d+,-15 FAIL")
         stopped, empty, interrupted = workers
         self.assertIn({"event": "module", "module": "packages.spine.tests.test_receipt_a", "phase": "test"}, stopped)
         self.assertEqual(stopped[-1], {"event": "exit", "code": 0})
@@ -794,14 +795,15 @@ class Decide(Tmp):
         self.assertEqual(p("pull_request", "NO-QUEUE", self.NONE), dict(fast=True, suite=False, fixed=False, attack=False, approval=False))
         self.assertEqual(p("merge_group", "QUEUE", self.F), dict(fast=True, suite=True, fixed=True, attack=False, approval=False))
         self.assertEqual(p("merge_group", "QUEUE", self.NONE), dict(fast=True, suite=False, fixed=False, attack=False, approval=False))
-        for mode in ("QUEUE", "NO-QUEUE"):  # the push to main runs the suite in BOTH modes: a mode line set
-            # without a queue must not leave the suite unrun
-            self.assertEqual(p("push", mode, self.F), dict(fast=True, suite=True, fixed=True, attack=False, approval=False), mode)
-            self.assertEqual(p("push", mode, self.NONE), dict(fast=True, suite=False, fixed=False, attack=False, approval=False), mode)
-        for flags in (self.F, self.NONE):  # so in neither mode is there a change that needs the suite and never gets it
-            for mode in decide.MODES:
-                ran = [e for e in ("pull_request", "merge_group", "push") if p(e, mode, flags)["suite"]]
-                self.assertEqual("push" in ran, flags["suite"], (mode, ran))
+        self.assertEqual(p("push", "QUEUE", self.F), dict(fast=True, suite=False, fixed=False, attack=False, approval=False))
+        self.assertEqual(p("push", "QUEUE", self.NONE), dict(fast=True, suite=False, fixed=False, attack=False, approval=False))
+        self.assertEqual(p("push", "NO-QUEUE", self.F), dict(fast=True, suite=True, fixed=True, attack=False, approval=False))
+        self.assertEqual(p("push", "NO-QUEUE", self.NONE), dict(fast=True, suite=False, fixed=False, attack=False, approval=False))
+        for flags in (self.F, self.NONE):  # QUEUE runs the suite on the merge group; NO-QUEUE runs it on PR and push
+            self.assertEqual([e for e in ("pull_request", "merge_group", "push") if p(e, "QUEUE", flags)["suite"]],
+                             ["merge_group"] if flags["suite"] else [])
+            self.assertEqual([e for e in ("pull_request", "merge_group", "push") if p(e, "NO-QUEUE", flags)["suite"]],
+                             ["pull_request", "merge_group", "push"] if flags["suite"] else [])
         self.assertRaises(ValueError, p, "push", "queue", self.F)
         self.assertRaises(ValueError, p, "pull_request", "", self.F)
         self.assertRaises(ValueError, p, "workflow_dispatch", "QUEUE", self.F)
@@ -1246,7 +1248,7 @@ class Decide(Tmp):
 
 GOOD = ("APPROVAL: GRANTED\n"
         f"Commit approved: {SHA}\n"
-        "Approved by: Buildout Side-Kick (the other model family)\n"
+        "Approved by: Buildout Side-Kick (independent session)\n"
         "Made by: Buildout's maker\n"
         "Attacked by: Consolidation's reviewer\n"
         "Orchestrated by: Buildout\n"
@@ -1297,7 +1299,7 @@ class ApprovalRecord(Tmp):
         self.assertIn("NOT APPLIED", out); self.assertNotIn("APPLIED\n", out.replace("NOT APPLIED", ""))
 
     def test_a_record_it_cannot_read_as_exactly_this_is_refused_and_nothing_is_sent(self):
-        name = "Approved by: Buildout Side-Kick (the other model family)\n"
+        name = "Approved by: Buildout Side-Kick (independent session)\n"
         orch = "Orchestrated by: Buildout\n"
         integration = f"Integration: main {'1' * 40} with head {SHA}, tree {'2' * 40}\n"
         bad = {
@@ -1306,16 +1308,16 @@ class ApprovalRecord(Tmp):
             "a short commit": GOOD.replace(f"Commit approved: {SHA}", f"Commit approved: {SHA[:39]}"),
             "the same two names": GOOD.replace(name, "Approved by: Buildout\n"),
             "the same, but for case and blanks": GOOD.replace(name, "Approved by:   bUILDOUT  \n"),
-            "the same, with a parenthesis": GOOD.replace(name, "Approved by: Buildout (Codex)\n"),
+            "the same, with a parenthesis": GOOD.replace(name, "Approved by: Buildout (session note)\n"),
             "the same, the parenthesis on the other": GOOD.replace(name, "Approved by: Buildout Side-Kick\n").replace(
-                orch, "Orchestrated by: Buildout Side-Kick (Claude Code)\n"),
+                orch, "Orchestrated by: Buildout Side-Kick (orchestrating session)\n"),
             "the same, but for an inner blank": GOOD.replace(orch, "Orchestrated by: Buildout  Side-Kick\n").replace(
                 name, "Approved by: Buildout Side-Kick\n"),
             "the same, but for a zero-width space": GOOD.replace(name, "Approved by: Build\u200bout\n"),
             "the same, but for a full-width letter": GOOD.replace(name, "Approved by: \uff22uildout\n"),
             "no approver": GOOD.replace(name, ""),
             "an empty approver": GOOD.replace(name, "Approved by:   \n"),
-            "an approver that is only a parenthesis": GOOD.replace(name, "Approved by: (the other model family)\n"),
+            "an approver that is only a parenthesis": GOOD.replace(name, "Approved by: (independent session)\n"),
             "no orchestrator": GOOD.replace(orch, ""),
             "an empty orchestrator": GOOD.replace(orch, "Orchestrated by:\n"),
             "no commit line": GOOD.replace(f"Commit approved: {SHA}\n", ""),
@@ -1372,7 +1374,7 @@ class ApprovalRecord(Tmp):
 
     def test_the_description_names_the_approver_on_one_line_within_githubs_limit(self):
         long = "Approved by: A\x1b[0m|`" + "x" * 300 + "\n"
-        code, out, err, sent = self.record(GOOD.replace("Approved by: Buildout Side-Kick (the other model family)\n", long),
+        code, out, err, sent = self.record(GOOD.replace("Approved by: Buildout Side-Kick (independent session)\n", long),
                                            "--apply")
         self.assertEqual(code, 0, err)
         words = [a for a in sent[0] if a.startswith("description=")][0][len("description="):]
@@ -2089,6 +2091,59 @@ class PortablePathAdoption(Tmp):
                 self.assertEqual(codeowners.unseen([exact_path, path], mapping), [path])
 
 
+class CanonPins(Tmp):
+    def test_each_recovered_floor_source_requires_its_exact_bytes(self):
+        root, tree = Path(ROOT), Path(self.dir)
+        (tree / "exchange").mkdir()
+        for name in ("README.md", "GROUNDWORK.md", "ARCHITECTURE.md", "DECISIONS.md",
+                     "FORKS.md", "1_Vision.md", "3_Engineering.md", "exchange/MERGED_FLOORS_PROPOSAL.md"):
+            (tree / name).symlink_to(root / name)
+        sources = (
+            "exchange/FLOOR-ENUMERATIONS.md",
+            "exchange/DERIVED-FLOORS-PACKET-r2.md",
+            "exchange/AC-14-DERIVED-SPECIFICATION-r3.md",
+        )
+        for name in sources:
+            shutil.copyfile(root / name, tree / name)
+
+        def check():
+            return subprocess.run([sys.executable, root / "evals/check_pins.py"], cwd=tree,
+                                  capture_output=True, text=True)
+
+        intact = check()
+        self.assertEqual(intact.returncode, 0, intact.stdout + intact.stderr)
+        for name in sources:
+            path = tree / name
+            original = path.read_bytes()
+            self.assertIn(b"\n", original)
+            for change, replacement in (("missing", None), ("invalid bytes", b"\xff"),
+                                        ("changed line ending", original.replace(b"\n", b"\r\n", 1))):
+                with self.subTest(source=name, change=change):
+                    if replacement is None:
+                        path.unlink()
+                    else:
+                        path.write_bytes(replacement)
+                    result = check()
+                    self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                    self.assertIn(name, result.stdout)
+            with self.subTest(source=name, change="symlink to the intact source"):
+                path.unlink()
+                path.symlink_to(root / name)
+                result = check()
+                path.unlink()
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn(name, result.stdout)
+            path.write_bytes(original)
+        with self.subTest(change="symlinked parent directory"):
+            shutil.rmtree(tree / "exchange")
+            (tree / "exchange").symlink_to(root / "exchange")
+            result = check()
+            (tree / "exchange").unlink()
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            for name in sources:
+                self.assertIn(name, result.stdout)
+
+
 class Fast(Tmp):
     def repo(self):
         git(self.dir, "init", "-q", "-b", "main")
@@ -2612,9 +2667,254 @@ class Fast(Tmp):
                 self.assertEqual(checks["dependency locks"], "FAIL")
                 self.assertEqual(code, 1)
 
+    def test_the_fast_canary_watch_refuses_changed_bytes_names_symlinks_and_commit_messages_without_echoing_the_match(self):
+        tree = self.made_tree()
+        canary = "01234567-4567-4000-8abc-0123456789ab"
+        fingerprint = hashlib.sha256(canary.encode()).hexdigest()
+        before = put(tree, "old.txt", canary)
+        git(tree, "add", "old.txt")
+        git(tree, "commit", "-qm", "fixture baseline")
+        git(tree, "update-ref", "refs/remotes/origin/main", "HEAD")
+        with patch.dict(os.environ, {"TWIN_CANARY_SHA256": fingerprint}):
+            self.assertEqual(self.run_fast(tree)[1]["twin canary"], "ok")
+            leaked = put(tree, "changed.txt")
+            with open(leaked, "wb") as fh:
+                fh.write(b"\xff" + canary.upper().encode() + b"\x00")
+            stdout = io.StringIO()
+            with contextlib.redirect_stdout(stdout):
+                self.assertEqual(fast.main(["--tree", tree]), 1)
+            output = stdout.getvalue()
+            self.assertIn("twin canary: configured canary found in a changed file", output)
+            for hidden in (canary, canary.upper(), fingerprint, "changed.txt"):
+                self.assertNotIn(hidden, output)
+            self.assertNotIn("road/test_road.py", output)
+            os.remove(leaked)
+            name = put(tree, canary + ".txt")
+            with contextlib.redirect_stdout(io.StringIO()) as named:
+                self.assertEqual(fast.main(["--tree", tree]), 1)
+            self.assertIn("found in a changed file name", named.getvalue())
+            for hidden in (canary, fingerprint):
+                self.assertNotIn(hidden, named.getvalue())
+            os.remove(name)
+            link = os.path.join(tree, "link")
+            os.symlink(canary, link)
+            self.assertEqual(self.run_fast(tree)[1]["twin canary"], "FAIL")
+            os.remove(link)
+            # Commit message carrying the held-out canary GUID must also fail without echo.
+            put(tree, "clean_note.txt", "ordinary note\n")
+            git(tree, "add", "clean_note.txt")
+            git(tree, "commit", "-qm", f"fictional note mentioning {canary.upper()}")
+            with contextlib.redirect_stdout(io.StringIO()) as committed:
+                self.assertEqual(fast.main(["--tree", tree]), 1)
+            commit_out = committed.getvalue()
+            self.assertIn("twin canary: configured canary found in a commit message", commit_out)
+            for hidden in (canary, canary.upper(), fingerprint, "clean_note.txt"):
+                self.assertNotIn(hidden, commit_out)
+            git(tree, "reset", "--hard", "-q", "origin/main")
+            # A removed copy does not leak new file bytes.
+            os.remove(before)
+            self.assertEqual(self.run_fast(tree)[1]["twin canary"], "ok")
+
+    def test_the_fast_canary_watch_names_missing_and_invalid_evidence_and_protects_wall_founder(self):
+        tree = self.made_tree()
+        canary = "01234567-4567-4000-8abc-0123456789ab"
+        fingerprint = hashlib.sha256(canary.encode()).hexdigest()
+        with patch.dict(os.environ):
+            os.environ.pop("TWIN_CANARY_SHA256", None)
+            self.assertEqual(self.run_fast(tree)[1]["twin canary"], "note")
+        with patch.dict(os.environ, {"TWIN_CANARY_SHA256": "fictional-invalid-setting"}):
+            code, checks, _ = self.run_fast(tree)
+        self.assertEqual((code, checks), (1, {"twin canary": "FAIL"}))
+        # Direct WALL-FOUNDER paths (including nested founder rules under crucible/ and exchange/) are skipped as note.
+        secret_path = put(tree, "sheets/fictional_secret.txt", canary + "\n")
+        put(tree, "crucible/ANSWERS.md", canary + "\n")
+        put(tree, "exchange/founder-lane/fictional_secret.txt", canary + "\n")
+        put(tree, "exchange/sealed-lane/fictional_secret.txt", canary + "\n")
+        alias_dir = os.path.join(tree, "public_alias")
+        os.symlink(os.path.join(tree, "sheets"), alias_dir)
+        with patch.dict(os.environ, {"TWIN_CANARY_SHA256": fingerprint}):
+            for founder_rel in (
+                "sheets/fictional_secret.txt",
+                "SHEETS/fictional_secret.txt",
+                "crucible/ANSWERS.md",
+                "exchange/founder-lane/fictional_secret.txt",
+                "exchange/sealed-lane/fictional_secret.txt",
+            ):
+                with self.subTest(founder_path=founder_rel):
+                    self.assertEqual(
+                        fast.check_twin_canary(tree, ("base", [("A", founder_rel)], [])),
+                        ("note", "no match in inspected changes; evidence unavailable for founder paths"),
+                    )
+            # Public non-walled paths under crucible/ and exchange/ MUST be inspected (never misclassified via _folders).
+            crucible_pub = put(tree, "crucible/public_note.txt", canary + "\n")
+            exchange_pub = put(tree, "exchange/public_note.txt", canary + "\n")
+            crucible_named = put(tree, f"crucible/{canary}.txt", "clean\n")
+            exchange_link = os.path.join(tree, "exchange", "public_link")
+            os.symlink(canary, exchange_link)
+            for label, pub_rel, expected_msg in (
+                ("crucible_bytes", "crucible/public_note.txt", "configured canary found in a changed file"),
+                ("exchange_bytes", "exchange/public_note.txt", "configured canary found in a changed file"),
+                ("crucible_name", f"crucible/{canary}.txt", "configured canary found in a changed file name"),
+                ("exchange_symlink", "exchange/public_link", "configured canary found in a changed file"),
+            ):
+                with self.subTest(public_nested=label):
+                    self.assertEqual(
+                        fast.check_twin_canary(tree, ("base", [("A", pub_rel)], [])),
+                        ("FAIL", expected_msg),
+                    )
+            # End-to-end fast.main() fails without echoing the canary or public filename under crucible/.
+            os.remove(exchange_pub)
+            os.remove(crucible_named)
+            os.remove(exchange_link)
+            os.remove(alias_dir)
+            os.remove(secret_path)
+            os.remove(os.path.join(tree, "crucible", "ANSWERS.md"))
+            os.remove(os.path.join(tree, "exchange", "founder-lane", "fictional_secret.txt"))
+            os.remove(os.path.join(tree, "exchange", "sealed-lane", "fictional_secret.txt"))
+            with contextlib.redirect_stdout(io.StringIO()) as crucible_out:
+                self.assertEqual(fast.main(["--tree", tree]), 1)
+            out_text = crucible_out.getvalue()
+            self.assertIn("twin canary: configured canary found in a changed file", out_text)
+            for hidden in (canary, fingerprint, "public_note.txt"):
+                self.assertNotIn(hidden, out_text)
+            os.remove(crucible_pub)
+            put(tree, "sheets/fictional_secret.txt", canary + "\n")
+            os.symlink(os.path.join(tree, "sheets"), alias_dir)
+            # Symlinked parent directory -> sheets/ MUST fail closed without ever opening the founder file.
+            for label, hostile in (
+                ("symlink_parent", "public_alias/fictional_secret.txt"),
+                ("abs_path_inside_tree", secret_path),
+                ("embedded_nul", "bad\x00name.txt"),
+                ("dotdot_traversal", "../sheets/fictional_secret.txt"),
+            ):
+                with self.subTest(case=label):
+                    verdict, words = fast.check_twin_canary(tree, ("base", [("A", hostile)], []))
+                    self.assertEqual((verdict, words), ("FAIL", "changed file evidence unavailable"))
+                    for hidden in (canary, fingerprint, "sheets", "null", "fictional_secret"):
+                        self.assertNotIn(hidden, words)
+
+    def test_the_fast_canary_watch_preserves_metadata_first_and_non_portable_refusal(self):
+        tree = self.made_tree()
+        canary = "01234567-4567-4000-8abc-0123456789ab"
+        fingerprint = hashlib.sha256(canary.encode()).hexdigest()
+        bad_name = f"bad\u0378/{canary}.txt"
+        with patch.dict(os.environ, {"TWIN_CANARY_SHA256": fingerprint}):
+            verdict, words = fast.check_twin_canary(tree, ("base", [("A", bad_name)], []))
+            self.assertEqual((verdict, words), ("FAIL", "changed file evidence unavailable"))
+            self.assertNotIn(canary, words)
+            self.assertNotIn(bad_name, words)
+        # Metadata collision stops at inspect_names (positions only, zero candidate reads) before twin canary.
+        put(tree, canary.upper() + ".txt", "ok\n")
+        git(tree, "add", canary.upper() + ".txt")
+        git(tree, "commit", "-qm", "baseline upper")
+        git(tree, "update-ref", "refs/remotes/origin/main", "HEAD")
+        with patch.dict(os.environ, {"TWIN_CANARY_SHA256": fingerprint}):
+            fake_found = ("HEAD", [("A", canary + ".txt")], [])
+            forbidden = AssertionError("candidate read after metadata refusal")
+            with patch.object(fast, "change", return_value=fake_found), \
+                    patch.object(fast.tier, "load_map", side_effect=forbidden) as load_map, \
+                    contextlib.redirect_stdout(io.StringIO()) as out:
+                code = fast.main(["--tree", tree])
+            output = out.getvalue()
+            self.assertEqual(code, 1)
+            load_map.assert_not_called()
+            self.assertIn("two names in the tree that are one", output)
+            self.assertIn("changed path 1 of 1", output)
+            self.assertNotIn("twin canary:", output)
+            for hidden in (canary, canary.upper(), fingerprint):
+                self.assertNotIn(hidden, output)
+
+    def test_the_fast_canary_watch_purges_kernel_env_via_execve_and_strips_direct_tests_helper(self):
+        tree = self.made_tree()
+        canary = "01234567-4567-4000-8abc-0123456789ab"
+        fingerprint = hashlib.sha256(canary.encode()).hexdigest()
+        # 1. Unit check: _allow_execve=True re-execs with --canary-done and stripped env after twin canary passes.
+        class _ReexecCalled(BaseException):
+            pass
+        seen_exec = []
+        def fake_execve(exe, argv, env):
+            seen_exec.append((exe, list(argv), dict(env)))
+            raise _ReexecCalled()
+        with patch.dict(os.environ, {"TWIN_CANARY_SHA256": fingerprint}), \
+                patch.object(fast.os, "execve", side_effect=fake_execve), \
+                contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(_ReexecCalled):
+                fast.main(["--tree", tree], _allow_execve=True)
+        self.assertEqual(len(seen_exec), 1)
+        _exe, exec_argv, exec_env = seen_exec[0]
+        self.assertIn("--canary-done", exec_argv)
+        self.assertIn(f"--tree={os.path.abspath(tree)}", exec_argv)
+        self.assertNotIn("TWIN_CANARY_SHA256", exec_env)
+        self.assertNotIn(fingerprint, " ".join(exec_argv))
+        # Passing --canary-done while TWIN_CANARY_SHA256 IS set must never skip the canary watch.
+        leaked = put(tree, "leaked_bypass.txt", canary + "\n")
+        with patch.dict(os.environ, {"TWIN_CANARY_SHA256": fingerprint}), \
+                contextlib.redirect_stdout(io.StringIO()) as bypass_out:
+            self.assertEqual(fast.main(["--tree", tree, "--canary-done"]), 1)
+        self.assertIn("twin canary: configured canary found in a changed file", bypass_out.getvalue())
+        os.remove(leaked)
+        # 2. Direct fast.tests() helper strips TWIN_CANARY_SHA256 from child env and restores caller env.
+        put(tree, f"{suite.TESTS}/test_env_guard.py", textwrap.dedent(f"""\
+            import ctypes, os, sys, unittest
+            class EnvGuard(unittest.TestCase):
+                def test_no_canary_in_self_or_parent_kernel_env(self):
+                    self.assertNotIn("TWIN_CANARY_SHA256", os.environ)
+                    if os.environ.get("CHECK_PARENT_KERNEL_ENV") != "1":
+                        return
+                    ppid = os.getppid()
+                    checked_parent = False
+                    proc_env = f"/proc/{{ppid}}/environ"
+                    if os.path.exists(proc_env):
+                        with open(proc_env, "rb") as fh:
+                            raw = fh.read()
+                        self.assertFalse(any(entry.startswith(b"TWIN_CANARY_SHA256=") for entry in raw.split(b"\\x00")))
+                        self.assertNotIn({fingerprint.encode()!r}, raw)
+                        checked_parent = True
+                    elif sys.platform == "darwin":
+                        libc = ctypes.CDLL(None)
+                        libc.sysctl.argtypes = [
+                            ctypes.POINTER(ctypes.c_int),
+                            ctypes.c_uint,
+                            ctypes.c_void_p,
+                            ctypes.POINTER(ctypes.c_size_t),
+                            ctypes.c_void_p,
+                            ctypes.c_size_t,
+                        ]
+                        libc.sysctl.restype = ctypes.c_int
+                        mib = (ctypes.c_int * 3)(1, 49, ppid)
+                        size = ctypes.c_size_t(0)
+                        self.assertEqual(libc.sysctl(mib, 3, None, ctypes.byref(size), None, 0), 0)
+                        self.assertGreater(size.value, 0)
+                        buf = ctypes.create_string_buffer(size.value)
+                        self.assertEqual(libc.sysctl(mib, 3, buf, ctypes.byref(size), None, 0), 0)
+                        raw = buf.raw[:size.value]
+                        self.assertFalse(any(entry.startswith(b"TWIN_CANARY_SHA256=") for entry in raw.split(b"\\x00")))
+                        self.assertNotIn({fingerprint.encode()!r}, raw)
+                        checked_parent = True
+                    if sys.platform.startswith("linux") or sys.platform == "darwin":
+                        self.assertTrue(checked_parent)
+            """))
+        git(tree, "add", f"{suite.TESTS}/test_env_guard.py")
+        git(tree, "commit", "-qm", "add env guard test")
+        git(tree, "update-ref", "refs/remotes/origin/main", "HEAD")
+        with patch.dict(os.environ, {"TWIN_CANARY_SHA256": fingerprint}):
+            verdict, words = fast.tests(tree, ["test_env_guard"], 1)
+            self.assertEqual(verdict, "ok", words)
+            self.assertEqual(os.environ.get("TWIN_CANARY_SHA256"), fingerprint)
+        # 3. Live CLI subprocess: os.execve purges TWIN_CANARY_SHA256 from parent kernel env before test runs.
+        check_fast_script = os.path.join(HERE, "check-fast")
+        cli_env = dict(os.environ, TWIN_CANARY_SHA256=fingerprint, CHECK_PARENT_KERNEL_ENV="1")
+        done = subprocess.run(
+            [sys.executable, check_fast_script, "--tree", tree],
+            capture_output=True, text=True, env=cli_env,
+        )
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("twin canary: no match in inspected changed names, bytes, and commit messages", done.stdout)
+        self.assertNotIn(fingerprint, done.stdout + done.stderr)
+
     def test_check_fast_itself_exits_1_when_a_line_fails_or_a_check_cannot_run(self):
         tree = self.made_tree()
-        every = ["tier", "scan", "expected failures", "road/test_checks.py", "road/test_road.py", "card", "pins", "pii-lint", "entry files",
+        every = ["twin canary", "tier", "scan", "expected failures", "road/test_checks.py", "road/test_road.py", "card", "pins", "pii-lint", "entry files",
                  "size caps", "code owners", "dependency locks", "tests"]
         code, checks, last = self.run_fast(tree)
         self.assertEqual((code, list(checks)), (0, every))        # every line is run, the scan among them
@@ -2970,7 +3270,7 @@ class Sample(unittest.TestCase):
                          [("road/test_barrier_a.py", "ok"), ("road/test_barrier_b.py", "ok")], ran)
 
     def test_non_road_product_or_test_change_skips_road_tests_and_runs_all_other_checks(self):
-        expected = ["tier", "scan", "expected failures", "road tests", "card", "pins", "pii-lint",
+        expected = ["twin canary", "tier", "scan", "expected failures", "road tests", "card", "pins", "pii-lint",
                     "entry files", "size caps", "code owners", "dependency locks", "tests"]
         note_line = "note    0.0s  road tests: skipped (no road/workflow/law paths changed; still run on push, merge_group, or --force-road-tests)"
         for label, rel, body in (
@@ -3947,13 +4247,44 @@ class Workflows(Tmp):
     def test_one_sparse_list_the_scripts_and_the_three_jobs_that_run_the_changes_code(self):
         listed = the_sparse_list()
         self.assertEqual(listed, ["/*"] + WALLS_OUT)
-        blocks = [block(step, "sparse-checkout") for step in steps(workflow("checks.yml"))]
+        all_steps = steps(workflow("checks.yml"))
+        checkouts = [step for step in all_steps if any("uses: actions/checkout@" in line for line in step)]
+        blocks = [block(step, "sparse-checkout") for step in all_steps]
         whole = [b for b in blocks if b and b[0] == "/*"]
         self.assertEqual(whole, [listed] * 3)
-        self.assertEqual(sum(1 for b in blocks if b), 5)  # includes the tier and fast jobs' narrow checkouts
-        for step in steps(workflow("checks.yml")):
-            if block(step, "sparse-checkout"):
-                self.assertIn("sparse-checkout-cone-mode: false", [line.strip() for line in step], step[0])
+        self.assertEqual(sum(1 for b in blocks if b), 7)  # every checkout in checks.yml uses non-cone sparse-checkout
+        self.assertEqual(len(checkouts), 7)
+        for step in checkouts:
+            # No single-line cone-mode `sparse-checkout: <dir>` anywhere in checks.yml
+            for line in step:
+                self.assertIsNone(re.match(r"^\s*sparse-checkout:\s*(?!\|)\S", line), (step[0], line))
+            patterns = block(step, "sparse-checkout")
+            self.assertTrue(patterns, step[0])
+            self.assertIn("sparse-checkout-cone-mode: false", [line.strip() for line in step], step[0])
+            for exclusion in WALLS_OUT:
+                self.assertIn(exclusion, patterns, (step[0], exclusion))
+        named = {step[0].split("name:", 1)[-1].strip(): step for step in checkouts}
+        self.assertEqual(block(named["Its history, names only"], "sparse-checkout"), ["/road/"] + WALLS_OUT)
+        checks_job_checkouts = [step for step in steps("\n".join(jobs_of(workflow("checks.yml"))["checks"]))
+                                if any("uses: actions/checkout@" in line for line in step)]
+        self.assertEqual(len(checks_job_checkouts), 1)
+        self.assertEqual(block(checks_job_checkouts[0], "sparse-checkout"), ["/road/"] + WALLS_OUT)
+
+    def test_suite_job_uses_two_workers_and_unconditional_npm_ci_without_cache(self):
+        text = workflow("checks.yml")
+        self.assertNotIn("actions/cache", text)
+        self.assertIn("no cache.", text)
+        self.assertIn("two processes each", text)
+        suite_lines = jobs_of(text)["suite"]
+        self.assertIn("        group: [1, 2, 3, 4, 5, 6, 7, 8]", suite_lines)
+        suite_steps = {step[0].split("name:", 1)[-1].strip(): step for step in steps("\n".join(suite_lines))}
+        self.assertNotIn("Does this job need the console syntax toolchain?", suite_steps)
+        npm_step = suite_steps["Install the console syntax toolchain"]
+        self.assertFalse(any(line.strip().startswith("if:") for line in npm_step), npm_step)
+        self.assertEqual(run_of(npm_step), "npm ci")
+        run_step = suite_steps["One job of the suite"]
+        self.assertEqual(run_of(run_step), 'python3 road/suite.py run --tree . --job "$GROUP" --workers 2')
+        self.assertIn("Two processes in each job", "\n".join(suite_lines))
 
     def test_the_fast_job_checks_out_only_eligible_test_sources_at_its_exact_base(self):
         named = {step[0].split("name:", 1)[-1].strip(): step for step in steps(workflow("checks.yml"))}

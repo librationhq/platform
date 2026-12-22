@@ -19,6 +19,7 @@ Shared lexical foundation for the static migration schema guard (Refs #2214):
 from __future__ import annotations
 
 import dataclasses
+import functools
 import re
 import unicodedata
 
@@ -79,22 +80,43 @@ _WS_RUN_RE = re.compile(r"[ \t\r\n\f\v]+")
 _IDENT_SEP_CHARS = "$./:+@#%&*|?,;~`^!=\\()[]{}<>-"
 _IDENT_SEP_PUNCT_RE = re.compile(r"[$./:+@#%&*|?,;~`^!=\\()\[\]{}<>-]+")
 _UNDERSCORE_RUN_RE = re.compile(r"_+")
+_ASCII_ALL_CTRL_TRANS = str.maketrans(
+    "", "", "".join(chr(i) for i in range(32)) + "\x7f"
+)
+_ASCII_NON_WS_CTRL_TRANS = str.maketrans(
+    "", "", "".join(chr(i) for i in range(32) if chr(i) not in "\t\n\r\f\v") + "\x7f"
+)
+_NON_PRINTABLE_ASCII_RE = re.compile(r"[^\x20-\x7e]+")
+
+
+def _strip_non_ascii_or_ctrl(match: re.Match[str], *, strip_all_cc: bool) -> str:
+    chunk = match.group(0)
+    out = []
+    for c in chunk:
+        cat = unicodedata.category(c)
+        if cat in ("Mn", "Cf") or c in _INVISIBLE_FILLERS:
+            continue
+        if cat == "Cc" and (strip_all_cc or c not in "\t\n\r\f\v"):
+            continue
+        out.append(c)
+    return "".join(out)
 
 
 def _fold_and_strip(text: str, *, strip_all_cc: bool) -> str:
     """Fold homoglyphs BEFORE and AFTER NFKD and strip Mn/Cf/Cc/invisible fillers."""
-    if text.isascii() and text.isprintable():
-        return text
+    if text.isascii():
+        if text.isprintable():
+            return text
+        return text.translate(_ASCII_ALL_CTRL_TRANS if strip_all_cc else _ASCII_NON_WS_CTRL_TRANS)
     decomposed = unicodedata.normalize("NFKD", text.translate(_HOMOGLYPHS))
-    stripped = "".join(
-        c for c in decomposed
-        if unicodedata.category(c) not in ("Mn", "Cf")
-        and c not in _INVISIBLE_FILLERS
-        and not (unicodedata.category(c) == "Cc" and (strip_all_cc or c not in "\t\n\r\f\v"))
+    stripped = _NON_PRINTABLE_ASCII_RE.sub(
+        lambda m: _strip_non_ascii_or_ctrl(m, strip_all_cc=strip_all_cc),
+        decomposed,
     )
     return stripped.translate(_HOMOGLYPHS)
 
 
+@functools.lru_cache(maxsize=8192)
 def normalize_ident(text: str) -> str:
     """Normalize a SQL identifier (NFKD, homoglyphs, zero-width & control stripping, lowercase).
 
@@ -104,6 +126,7 @@ def normalize_ident(text: str) -> str:
     return _fold_and_strip(text, strip_all_cc=True).lower()
 
 
+@functools.lru_cache(maxsize=8192)
 def normalize_text(text: str, *, strip_all_cc: bool = False) -> str:
     """Normalize SQL text for semantic scanning.
 

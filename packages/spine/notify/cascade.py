@@ -46,7 +46,7 @@ one notice: for each channel, now, later, or not at all — and why.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone, tzinfo
 from zoneinfo import ZoneInfo
 
 #: The founder's ruled channel order (the channel pivot): SMS first, email
@@ -103,27 +103,199 @@ class ChannelPlan:
     refused: bool = False
 
 
-def _in_quiet_hours(local: datetime, quiet: dict) -> bool:
+def _shift_date(day: date, days: int) -> date | None:
+    try:
+        return day + timedelta(days=days)
+    except OverflowError:
+        return None
+
+
+def _first_instant_at_or_after(day: date, wall: time, tz: tzinfo) -> datetime:
+    """Return the earliest `tz`-aware instant whose local wall clock reads at
+    least `(day, wall)` (#896).
+
+    * Normal wall time: that exact instant.
+    * Fall-back repeated (ambiguous) wall time: the first occurrence
+      (`fold=0`), so a quiet window begins the first time the campus clock
+      reaches `start` (never lapsing when the clock repeats earlier times)
+      and ends the first time the campus clock reaches `end`.
+    * Spring-forward skipped (nonexistent) wall time: the exact transition
+      instant where the campus clock jumps past `(day, wall)` (e.g. 03:00
+      PDT when 02:30 does not exist), found on the UTC timeline to exact
+      microsecond precision without assuming a 1-hour offset shift.
+    """
+    target = datetime.combine(day, wall)
+    u0 = target.replace(tzinfo=tz, fold=0).astimezone(timezone.utc)
+    rt0 = u0.astimezone(tz)
+    if rt0.replace(tzinfo=None) == target:
+        u1 = target.replace(tzinfo=tz, fold=1).astimezone(timezone.utc)
+        rt1 = u1.astimezone(tz)
+        if rt1.replace(tzinfo=None) == target and u1 < u0:
+            return rt1
+        return rt0
+
+    u1 = target.replace(tzinfo=tz, fold=1).astimezone(timezone.utc)
+    lo = min(u0, u1)
+    hi = max(u0, u1)
+    while lo.astimezone(tz).replace(tzinfo=None) >= target:
+        lo -= timedelta(hours=1)
+    while hi.astimezone(tz).replace(tzinfo=None) < target:
+        hi += timedelta(hours=1)
+
+    lo_us = 0
+    hi_us = int((hi - lo) // timedelta(microseconds=1))
+    while lo_us + 1 < hi_us:
+        mid_us = (lo_us + hi_us) // 2
+        mid = lo + timedelta(microseconds=mid_us)
+        if mid.astimezone(tz).replace(tzinfo=None) >= target:
+            hi_us = mid_us
+        else:
+            lo_us = mid_us
+    return (lo + timedelta(microseconds=hi_us)).astimezone(tz)
+
+
+def _active_quiet_window(
+    local: datetime, quiet: dict,
+) -> tuple[datetime, datetime] | None:
+    """Return `(start_local, end_local)` for the active quiet-hours interval
+    containing `local` on the UTC timeline, or `None` if `local` is outside
+    quiet hours (#896).
+
+    Each calendar date `d` owns one contiguous half-open interval
+    `[f(d, start), f(d_end, end))`, where `f(day, wall)` is the earliest real
+    instant the campus clock reads at least `(day, wall)` and `d_end` is `d`
+    (same-day window, `start < end`) or `d + 1` (overnight window, `start > end`).
+    Because `f` is monotone, daily intervals never overlap, never lapse during a
+    fall-back repeated hour, never reopen after ending before a fall-back, and
+    release at the exact transition instant when `end` falls in a spring-forward
+    gap. When a forward clock jump skips the loud gap `[end, start)` so
+    consecutive intervals abut (`f(next_start) <= f(end)`), abutting windows
+    are coalesced so `end_local` is always strictly outside quiet hours. When
+    `start == end`, the window is empty.
+    """
     start = time.fromisoformat(quiet["start"])
     end = time.fromisoformat(quiet["end"])
-    at = local.time()
-    if start <= end:
-        return start <= at < end
-    # The window wraps midnight, which is the normal case for 21:00–08:00.
-    # The boundary belongs to the QUIET side at the start and to the loud
-    # side at the end: 21:00 exactly is held, 08:00 exactly is not. The
-    # alternative sends at the very moment the campus asked not to be
-    # disturbed.
-    return at >= start or at < end
+    if start == end:
+        return None
+    tz = local.tzinfo
+    if tz is None:
+        at = local.time()
+        in_window = (start <= at < end) if start < end else (at >= start or at < end)
+        if not in_window:
+            return None
+        if start < end:
+            return datetime.combine(local.date(), start), datetime.combine(local.date(), end)
+        if at < end:
+            start_day = _shift_date(local.date(), -1) or local.date()
+            return datetime.combine(start_day, start), datetime.combine(local.date(), end)
+        end_day = _shift_date(local.date(), 1)
+        if end_day is None:
+            raise OverflowError("quiet-hours window end overflows datetime.max")
+        return datetime.combine(local.date(), start), datetime.combine(end_day, end)
+
+    now_utc = local.astimezone(timezone.utc)
+    local_day = now_utc.astimezone(tz).date()
+    overnight = start > end
+    for delta in (-1, 0, 1):
+        start_day = _shift_date(local_day, delta)
+        if start_day is None:
+            continue
+        end_day = _shift_date(start_day, 1) if overnight else start_day
+        if end_day is None:
+            continue
+        try:
+            w_start = _first_instant_at_or_after(start_day, start, tz)
+            w_end = _first_instant_at_or_after(end_day, end, tz)
+        except OverflowError:
+            continue
+        w_start_utc = w_start.astimezone(timezone.utc)
+        w_end_utc = w_end.astimezone(timezone.utc)
+        if w_start_utc <= now_utc < w_end_utc:
+            # Coalesce abutting subsequent windows across forward clock jumps
+            # (e.g. spring-forward skipping [end, start) or a skipped calendar day).
+            fwd_start_day = start_day
+            for _ in range(4):
+                fwd_start_day = _shift_date(fwd_start_day, 1)
+                if fwd_start_day is None:
+                    break
+                fwd_end_day = _shift_date(fwd_start_day, 1) if overnight else fwd_start_day
+                if fwd_end_day is None:
+                    break
+                try:
+                    next_start = _first_instant_at_or_after(fwd_start_day, start, tz)
+                    next_end = _first_instant_at_or_after(fwd_end_day, end, tz)
+                except OverflowError:
+                    break
+                if next_start.astimezone(timezone.utc) > w_end_utc:
+                    break
+                next_end_utc = next_end.astimezone(timezone.utc)
+                if next_end_utc > w_end_utc:
+                    w_end = next_end
+                    w_end_utc = next_end_utc
+            # Coalesce abutting preceding windows symmetrically for `w_start`.
+            bwd_start_day = start_day
+            for _ in range(4):
+                bwd_start_day = _shift_date(bwd_start_day, -1)
+                if bwd_start_day is None:
+                    break
+                bwd_end_day = _shift_date(bwd_start_day, 1) if overnight else bwd_start_day
+                if bwd_end_day is None:
+                    break
+                try:
+                    prev_start = _first_instant_at_or_after(bwd_start_day, start, tz)
+                    prev_end = _first_instant_at_or_after(bwd_end_day, end, tz)
+                except OverflowError:
+                    break
+                if prev_end.astimezone(timezone.utc) < w_start_utc:
+                    break
+                prev_start_utc = prev_start.astimezone(timezone.utc)
+                if prev_start_utc < w_start_utc:
+                    w_start = prev_start
+                    w_start_utc = prev_start_utc
+            return w_start, w_end
+    return None
+
+
+def _in_quiet_hours(local: datetime, quiet: dict) -> bool:
+    return _active_quiet_window(local, quiet) is not None
 
 
 def _next_window_end(local: datetime, quiet: dict) -> datetime:
+    active = _active_quiet_window(local, quiet)
+    if active is not None:
+        return active[1]
     end = time.fromisoformat(quiet["end"])
-    release = local.replace(hour=end.hour, minute=end.minute, second=0,
-                            microsecond=0)
-    if release <= local:
-        release += timedelta(days=1)
-    return release
+    tz = local.tzinfo
+    if tz is None:
+        release = local.replace(
+            hour=end.hour, minute=end.minute,
+            second=end.second, microsecond=end.microsecond,
+        )
+        if release <= local:
+            next_day = _shift_date(release.date(), 1)
+            if next_day is None:
+                raise OverflowError("quiet-hours window end overflows datetime.max")
+            release = datetime.combine(next_day, end)
+        return release
+    now_utc = local.astimezone(timezone.utc)
+    local_day = now_utc.astimezone(tz).date()
+    for delta in (-1, 0, 1, 2):
+        day = _shift_date(local_day, delta)
+        if day is None:
+            continue
+        try:
+            cand = _first_instant_at_or_after(day, end, tz)
+        except OverflowError:
+            continue
+        if cand.astimezone(timezone.utc) > now_utc:
+            active_at_cand = _active_quiet_window(cand, quiet)
+            if active_at_cand is not None:
+                return active_at_cand[1]
+            return cand
+    next_day = _shift_date(local.date(), 1)
+    if next_day is None:
+        raise OverflowError("quiet-hours window end overflows datetime.max")
+    return _first_instant_at_or_after(next_day, end, tz)
 
 
 def _validate_exact_clock(now: object, *, label: str = "now") -> tuple[datetime, timezone | ZoneInfo]:

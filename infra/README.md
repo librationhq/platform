@@ -191,14 +191,17 @@ Before an authorized release act, the host needs:
   missing versions, and unsupported SQL envelopes.
 
   Optionally, build the release as one bundle with
-  `python3 infra/release_bundle.py build`, and run it with the bundle's own
-  `infra/migrate.sh`, `MIGRATIONS_DIR` unset and
-  `RELEASE_BUNDLE=<version>@<manifest sha256>` set. That runner refuses
-  before connecting a bundle whose manifest digest or version differs from
-  the named one, whose tree holds an unlisted, missing or linked path, whose
-  listed files or migrations differ from the manifest, or whose
-  `MIGRATIONS_DIR` is not its own corpus. The repository's runner pointed at
-  a bundle's corpus checks none of this. Take the manifest digest from a
+  `python3 infra/release_bundle.py build`. A built release bundle must be run
+  via its own `infra/migrate.sh`, with `MIGRATIONS_DIR` unset (or set to that
+  bundle's own `db/migrations`) and `RELEASE_BUNDLE=<version>@<manifest sha256>`
+  set. That runner refuses before connecting a bundle whose manifest digest or
+  version differs from the named one, whose tree holds an unlisted, missing or
+  linked path, whose listed files or migrations differ from the manifest, or
+  whose `MIGRATIONS_DIR` is not its own corpus. Pointing the repository's or
+  another bundle's `infra/migrate.sh` at a built release bundle's corpus via
+  `MIGRATIONS_DIR` is refused before `psql` connects (whether `RELEASE_BUNDLE`
+  is set or unset), directing the operator to run that bundle's own
+  `infra/migrate.sh` with `RELEASE_BUNDLE` set. Take the manifest digest from a
   rebuild at the reviewed commit, with that commit's own
   `infra/release_bundle.py` and the same `--version`, never from the bundle
   being checked. The runner's check of its own files, `infra/migrate.sh` and
@@ -208,8 +211,9 @@ Before an authorized release act, the host needs:
   write to the bundle during the run, and that the bundle lines appear in
   the output (an older runner ignores `RELEASE_BUNDLE` without a word).
   After a `migrate: REFUSED:` line from the bundle check nothing was
-  applied: remove the path it names, or rebuild, and run again. Runs without
-  `RELEASE_BUNDLE` and without a manifest are unchanged.
+  applied: remove the path it names, or rebuild, and run again. Unbundled runs
+  without `RELEASE_BUNDLE` and with no manifest at the runner root or around
+  `MIGRATIONS_DIR` are unchanged.
 - **Tools and local access:** `bash`, `python3` and PostgreSQL `psql` on PATH.
   Python must support the checked-in helper's future annotations, dataclasses,
   type annotations and f-strings; the helper uses only the standard library.

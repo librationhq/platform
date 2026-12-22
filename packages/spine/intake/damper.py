@@ -110,7 +110,7 @@ from packages.spine.reasons import (
     has_visible_character,
     require_visible_single_line,
 )
-from packages.spine.tenancy import assert_session_tenant
+from packages.spine.tenancy import TenancyContextError, assert_session_tenant
 
 _UNSET = object()
 _LOCKED_TX_CONN: contextvars.ContextVar[int | None] = contextvars.ContextVar(
@@ -588,14 +588,16 @@ def _find_exact_exception(
 
 
 def _is_genuine_tenancy_fault(exc: BaseException) -> bool:
-    """True when `exc` (or any node in its graph) is an exact `ValueError`
-    raised by `packages.spine.tenancy.assert_session_tenant` / `session_tenant`
-    for an unset, unreadable, or mismatched session `app.tenant_id` (#3718)."""
+    """True when `exc` (or any node in its graph) is an exact `ValueError` or
+    `TenancyContextError` raised by `packages.spine.tenancy.assert_session_tenant`
+    / `session_tenant` for an unset, unreadable, or mismatched session
+    `app.tenant_id` (#3718, #619)."""
     for node in _iter_exception_graph(exc):
-        if type(node) is not ValueError:
+        node_type = type(node)
+        if node_type is not ValueError and node_type is not TenancyContextError:
             continue
         try:
-            args = BaseException.args.__get__(node, ValueError)
+            args = BaseException.args.__get__(node, node_type)
         except Exception:
             continue
         if type(args) is not tuple or not args:

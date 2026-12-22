@@ -63,6 +63,16 @@ def _c1b_recording_conn(base: str, protect: str):
         executed.append(sql)
         if "spine.current_tenant()" in sql:
             pending_one.append((TENANT,))
+        elif sql == "SHOW transaction_isolation":
+            pending_one.append(("read committed",))
+        elif sql == "LOCK TABLE spine.operator_roles IN SHARE MODE":
+            pass
+        elif "FROM spine.operators o" in sql:
+            pending_one.append((True,))
+        elif "shield_officer" in sql and "FROM spine.operator_roles" in sql:
+            pending_one.append((False,))
+        elif "SELECT r.zone FROM spine.operator_roles r" in sql:
+            pending_all.append([(None,)])
         elif "FOR NO KEY UPDATE" in sql and "FROM spine.cards" in sql:
             pending_one.append((base, "owner_assigned", protect, "none", None, False))
         elif "FROM spine.audiences" in sql and "SELECT audience_idx, status" in sql:
@@ -213,8 +223,10 @@ class Confession2860PreGuidingRefusalTests(unittest.TestCase):
         conn.info.transaction_status = pq.TransactionStatus.IDLE
         cur = conn.cursor.return_value.__enter__.return_value
         cur.fetchone.side_effect = [
-            # Route pre-check: assert_session_tenant + card existence check
+            # Route pre-check: assert_session_tenant + shield-seat check + card existence check
             (TENANT,),
+            (TENANT,),
+            (False,),
             (1,),
             # C1c pre-lock assert_session_tenant
             (TENANT,),
@@ -239,9 +251,19 @@ class Confession2860PreGuidingRefusalTests(unittest.TestCase):
         ]
         cur.fetchall.return_value = []
 
+        shield_conn = MagicMock()
+        shield_cur = shield_conn.cursor.return_value.__enter__.return_value
+        shield_cur.fetchone.side_effect = lambda: (
+            (False,)
+            if (shield_cur.execute.call_args
+                and "FROM spine.operator_roles" in shield_cur.execute.call_args.args[0])
+            else (TENANT,)
+        )
+
         with (
             patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT}),
             patch.object(console_api, "_conn", return_value=nullcontext(conn)),
+            patch.object(console_api, "_shield_conn", return_value=nullcontext(shield_conn)),
             patch.object(
                 session,
                 "_verify_token",

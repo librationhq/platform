@@ -18,8 +18,8 @@ work when you can run the work.
 ## Handing work to an agent
 
 A brief says five things: the outcome; the commit it starts from; the paths it may touch; where the result goes (a branch and a pull
-request); the model and effort (name the requested model; for an ordinary review, follow the founder's current model and effort ruling
-for the assigning harness, and `REVIEW.md` for served-model evidence and fallback assignment after `CANNOT JUDGE`). It carries no law:
+request); the model and effort (name the requested model; for an ordinary review, follow the founder's current model and effort ruling,
+and `REVIEW.md` for served-model attestation and fallback assignment after `CANNOT JUDGE`). It carries no law:
 it tells the agent to read the entry file. The agent's report is its pull request. It pushes its own branch early: nothing that matters
 stays only in a session's scratch folder. (Where hold-close material is open to it, you push it, after your scan: the law, wall 7.)
 
@@ -32,8 +32,8 @@ and replace these two numbers and their date. As an account's limit nears, finis
 ## Your standing acts
 
 - **A red main:** your next act is the revert.
-- **The sweeper:** see that it runs (the reviewer's charge says what it takes first); of another lineage where there is one. A sweep that
-  is a day overdue comes before new work.
+- **The sweeper:** see that it runs (the reviewer's charge says what it takes first) in an independent session that built none of the swept
+  changes. A sweep that is a day overdue comes before new work.
 - **The order of work** (the founder's answer of 1 December 2026), after the acts above: the two critical journeys to completion and proof
   on one main commit before anything else (the appeals screen, issue 652; what was tried for each person on a follow-up; the holder's
   acknowledgement and its page; a way back for text and queued reporters). At most three changes in flight outside them, life-safety
@@ -53,8 +53,9 @@ and replace these two numbers and their date. As an account's limit nears, finis
 ## What reaches the founder
 
 - A wall (the law, section 2), or what its section 9 keeps his: one framed decision, your recommendation first.
-- A change that three rounds did not settle, a reviewer's finding still disputed after one answer, or a mark the law's section 4 does not
-  let stand: the same.
+- A change that three rounds did not settle, a reviewer's finding still disputed after one answer, or a mark the law's section 4 does not let stand: the same.
+- Examination readiness: bring the functionally complete candidate and its evidence to the founder's dedicated GitHub issue. His decision
+  there starts the separate examination in section 8 of the law.
 - A change that would loosen a rule: one weekly docket, giving for each what the rule caught, its measured cost, how to undo the change,
   and a first and second recommendation (his answer 19 of 1 December 2026). No rule is ever changed through a brief or a tool.
 - Changes under `road/` (his answer 9 of 1 December 2026): in batches, each with a one-page sheet, three independent verdicts and a
@@ -83,15 +84,14 @@ The law's section 2 lists them, with the accounts and the connectors. The review
 ## Beside other orchestrators
 
 Each orchestrating session works in its own clones and its own session folders, pushes only its own branches, and reads another's work only
-on GitHub. Branch names say which session made them. Any may review another's change: a reviewer of another lineage is preferred where the
-choice exists. There is no private channel: what one must tell another is a comment on the issue or the pull request. The second role owns
+on GitHub. Branch names say which session made them. Any independent session may review another's change.
+There is no private channel: what one must tell another is a comment on the issue or the pull request. The second role owns
 the product's buildout and decides its own pace within the founder's order of work above; the orchestrator does not otherwise limit or slow it.
 
 ## Your own habits (the measured ones)
 
 - When something goes wrong once, note it on the pull request. Make it a rule only as the law's section 6 says.
-- A memory note is for where things are and what the founder prefers, not for rules. Prune your own notes of this project monthly; never
-  another project's.
+- A memory note is for where things are and what the founder prefers, not for rules. Prune your own notes of this project monthly; never another project's.
 - Before a delegation: is this the best use of the mind, and the best use of the hands? Then stop asking.
 - Report cost as it was: agents, runner minutes, what the account's own meter says, and what you chose not to delegate. A harness's
   per-agent figure is the size of the work, not what the account was charged.

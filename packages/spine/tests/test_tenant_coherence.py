@@ -282,8 +282,22 @@ class TenantCoherenceTest(unittest.TestCase):
         # Pinned exactly, like the access matrix's totals: a lawful
         # migration moves this number and says so in the same commit.
         self.assertEqual(
-            governed, 77,
-            f"the governed foreign-key count moved to {governed} (69 → 77 "
+            governed, 79,
+            f"the governed foreign-key count moved to {governed} (78 → 79 "
+            "on 2026-12-22, measured for issue #1522's "
+            "0166_counted_record_request_pages: spine.record_request_page_items "
+            "adds one tenancy-carrying composite edge (tenant_id, page_id) "
+            "into pages; its tenant_id→tenants edge is the registry's own and "
+            "is not counted here, and it stores HMAC subject_id commitments "
+            "only (zero raw request_id, preserving 0147 post-scrub "
+            "unlinkability). Before: 77 → 78 "
+            "on 2026-12-21, measured for issue #619's "
+            "0165_operator_commands_have_finite_outcomes: "
+            "spine.operator_command_windows adds one tenancy-carrying "
+            "composite self-edge (tenant_id, previous_issue_until) → "
+            "(tenant_id, issue_until) chaining forward-only intake epochs; "
+            "its two tenant_id→tenants edges are the registry's own and are "
+            "not counted here. Before: 69 → 77 "
             "on 2026-12-15, for Phase 3 P0 two_human_dual_control (0157): "
             "spine.dual_control_requests adds eight tenancy-carrying edges, "
             "four composite (tenant_id, …) into spine.operators(tenant_id, "
@@ -485,9 +499,28 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 600,
+            len(triggers), 628,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(564 → 600 on 2026-12-15 for Phase 3 P0 two_human_dual_control "
+            "(624 → 628 on 2026-12-22, measured for issues #486/#812's "
+            "0167_carrier_message_idempotency: one FK, "
+            "intake_meta.carrier_message_receipts→spine.tenants, ×4 = +4, "
+            "each RI ENABLE ALWAYS like all; governed composite FKs stay at "
+            "79. Before: 616 → 624 on 2026-12-22, measured for issue #1522's "
+            "0166_counted_record_request_pages: two FKs ×4 = +8 — "
+            "record_request_page_items→tenants and its composite edge into "
+            "pages, each RI ENABLE ALWAYS like all. Before: "
+            "604 → 616 on 2026-12-21, measured for issue #619's "
+            "0165_operator_commands_have_finite_outcomes: three FKs ×4 = +12 "
+            "— operator_command_windows→tenants, operator_command_windows→"
+            "operator_command_windows, and operator_commands→tenants, each "
+            "RI ENABLE ALWAYS like all. Before: 600 → 604 on 2026-12-16, "
+            "measured for issue #1180's "
+            "0164_freeze_switch_stale_situation: one FK, "
+            "send_freeze_reason_reviews→tenants, ×4 = +4, each RI ENABLE "
+            "ALWAYS like all; episode_id is validated by ENABLE ALWAYS "
+            "BEFORE INSERT trigger so send_freeze_episodes carries no "
+            "inbound FK blocking 0083's no-truncate trigger. Before: "
+            "564 → 600 on 2026-12-15 for Phase 3 P0 two_human_dual_control "
             "(0157): nine FKs ×4 = +36 — dual_control_requests→tenants and "
             "its eight composite edges into spine.operators (four handles + "
             "four operator_ids for first, second, refused, revoked), each RI "

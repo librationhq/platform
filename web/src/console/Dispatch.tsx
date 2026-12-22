@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createContext, useContext } from 'react'
 
 import { hasVisibleCharacter } from './reason'
 import {
@@ -91,6 +92,29 @@ import { visibleOrFallback } from './visibleText'
 // null` for: no seat could be named, the seat named has left or is a shield
 // seat, or no holding is written yet (the next beat names one).
 
+const DispatchSeatEpoch = createContext<number>(0)
+
+/** Closed delivery-attempt domains mirroring `spine.page_delivery_attempts`
+ *  (migration 0134) and `packages/spine/console/dispatch_read.py`. */
+export const ATTEMPT_SLOTS = ['primary', 'backup'] as const
+export type AttemptSlot = (typeof ATTEMPT_SLOTS)[number]
+
+export const ATTEMPT_STATES = ['submitting', 'accepted', 'refused', 'unknown'] as const
+export type AttemptState = (typeof ATTEMPT_STATES)[number]
+
+/** One recorded try to deliver a page (`spine.page_delivery_attempts`,
+ *  issue 562). `observed_at` is null iff `state === 'submitting'`; `accepted`
+ *  means only that the provider took the message (ruling 302), never that a
+ *  human acknowledged the page. */
+export type DispatchAttempt = {
+  slot: AttemptSlot
+  try_no: 1 | 2
+  state: AttemptState
+  seat_ref: string
+  created_at: string
+  observed_at: string | null
+}
+
 /** The wire contract, mirroring `console/dispatch_read.py`'s models — typed
  *  so a field the read renames breaks this file rather than blanking the
  *  surface (the siblings' fixture-honesty rule). */
@@ -105,6 +129,8 @@ export type DispatchPage = {
   ack_deadline: string
   stale_sealed_at: string | null
   manual_required_at: string | null
+  attempts?: DispatchAttempt[]
+  item_count?: number | null
 }
 export type DispatchAssignment = {
   assignment_id: string
@@ -148,13 +174,133 @@ export type FollowUpState = (typeof FOLLOW_UP_STATES)[number]
 const isText = (v: unknown): v is string => typeof v === 'string'
 const isTextOrNull = (v: unknown) => v === null || typeof v === 'string'
 
+const ISO_INSTANT_RE =
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|([+-])(\d{2}):(\d{2}))$/
+
+// Migration 0134 CHECK: `seat_ref ~ '^[!-~]{1,64}$'` (ASCII printable non-space).
+const SEAT_REF_RE = /^[!-~]{1,64}$/
+
+function isDocumentHidden(): boolean {
+  return document.hidden || document.visibilityState === 'hidden'
+}
+
+function isIsoInstant(v: unknown): v is string {
+  if (typeof v !== 'string') return false
+  const m = ISO_INSTANT_RE.exec(v)
+  if (!m) return false
+  const year = Number(m[1])
+  const month = Number(m[2])
+  const day = Number(m[3])
+  const hour = Number(m[4])
+  const minute = Number(m[5])
+  const second = Number(m[6])
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) {
+    return false
+  }
+  if (m[7] !== undefined) {
+    const offHour = Number(m[8])
+    const offMinute = Number(m[9])
+    if (offHour > 23 || offMinute > 59) return false
+  }
+  const check = new Date(Date.UTC(year, month - 1, day))
+  if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) {
+    return false
+  }
+  return !Number.isNaN(Date.parse(v))
+}
+
+function isValidAttempt(v: unknown): v is DispatchAttempt {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return false
+  const o = v as Record<string, unknown>
+  if (!Object.hasOwn(o, 'slot') || !Object.hasOwn(o, 'try_no')
+      || !Object.hasOwn(o, 'state') || !Object.hasOwn(o, 'seat_ref')
+      || !Object.hasOwn(o, 'created_at') || !Object.hasOwn(o, 'observed_at')) {
+    return false
+  }
+  if (o.slot !== 'primary' && o.slot !== 'backup') return false
+  if (o.try_no !== 1 && o.try_no !== 2) return false
+  if (o.state !== 'submitting' && o.state !== 'accepted'
+      && o.state !== 'refused' && o.state !== 'unknown') {
+    return false
+  }
+  if (typeof o.seat_ref !== 'string' || !SEAT_REF_RE.test(o.seat_ref)) return false
+  if (!isIsoInstant(o.created_at)) return false
+  // Migration 0134 CHECK: `(state = 'submitting') = (observed_at IS NULL)`.
+  if (o.state === 'submitting') return o.observed_at === null
+  return isIsoInstant(o.observed_at)
+}
+
+function isValidPage(v: unknown): v is DispatchPage {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return false
+  const o = v as Record<string, unknown>
+  if (!Object.hasOwn(o, 'manual_required_at')
+      || !(o.manual_required_at === null || typeof o.manual_required_at === 'string')) {
+    return false
+  }
+  if (Object.hasOwn(o, 'attempts') && o.attempts !== undefined) {
+    if (!Array.isArray(o.attempts)) return false
+    const seen = new Set<string>()
+    for (const item of o.attempts) {
+      if (!isValidAttempt(item)) return false
+      const key = `${item.slot}:${item.try_no}`
+      if (seen.has(key)) return false
+      seen.add(key)
+    }
+  }
+  if (Object.hasOwn(o, 'item_count') && o.item_count !== undefined && o.item_count !== null) {
+    if (o.subject_kind !== 'record_request_unanswered'
+        || typeof o.item_count !== 'number'
+        || !Number.isInteger(o.item_count)
+        || !Number.isSafeInteger(o.item_count)
+        || Object.is(o.item_count, -0)
+        || o.item_count < 0) {
+      return false
+    }
+  }
+  return true
+}
+
+function validDispatch(got: unknown): got is OpenDispatch {
+  if (typeof got !== 'object' || got === null || Array.isArray(got)) return false
+  const o = got as Record<string, unknown>
+  if (!Object.hasOwn(o, 'pages') || !Array.isArray(o.pages)) return false
+  if (!Object.hasOwn(o, 'assignments') || !Array.isArray(o.assignments)) return false
+  if (!Object.hasOwn(o, 'follow_ups') || !Array.isArray(o.follow_ups)) return false
+  return o.pages.every(isValidPage)
+    && o.follow_ups.every((f) => followUpState(f as DispatchFollowUp) !== null)
+}
+
+/** Honest operator description of each closed `DispatchAttempt.state`
+ *  (issue 562, ruling 302; `DRAFT, not locked` operator chrome). */
+function attemptStateNote(state: AttemptState): string {
+  switch (state) {
+    case 'submitting':
+      return 'send in flight — no provider answer yet'
+    case 'accepted':
+      return 'provider took the message — not human acknowledgment'
+    case 'refused':
+      return 'provider refused — nobody was told by this attempt'
+    case 'unknown':
+      return 'provider outcome unknown — may or may not have arrived'
+  }
+}
+
 /** Which declared state a served row is in, or null for none. Reads only
  *  the declared fields, so a field a newer read adds changes nothing. */
 export function followUpState(f: DispatchFollowUp): FollowUpState | null {
-  if (typeof f !== 'object' || f === null) return null
-  if (!isText(f.task_id) || !isText(f.notice_id) ||
-      !isTextOrNull(f.card_id) || !isTextOrNull(f.held_since) ||
-      !isTextOrNull(f.ack_due)) return null
+  if (typeof f !== 'object' || f === null || Array.isArray(f)) return null
+  if (!Object.hasOwn(f, 'task_id') || !Object.hasOwn(f, 'notice_id')
+      || !Object.hasOwn(f, 'card_id') || !Object.hasOwn(f, 'holding_id')
+      || !Object.hasOwn(f, 'held_by') || !Object.hasOwn(f, 'held_since')
+      || !Object.hasOwn(f, 'ack_due')) {
+    return null
+  }
+  if (!isText(f.task_id) || !isText(f.notice_id)
+      || !isTextOrNull(f.card_id)
+      || !(f.held_since === null || isIsoInstant(f.held_since))
+      || !(f.ack_due === null || isIsoInstant(f.ack_due))) {
+    return null
+  }
   if (isText(f.holding_id) && isText(f.held_by)) return 'held'
   if (isText(f.holding_id) && f.held_by === null) return 'unheld'
   if (f.holding_id === null && f.held_by === null) return 'unwritten'
@@ -201,6 +347,20 @@ function ackState(deadline: string): string {
  *  time, not decoration. */
 export const HOLD_MS = 900
 
+/** Bounded cancel-drain, trailing-click suppression, and post-outcome-switch
+ *  pointer settling window (matching `--dur-hold-drain: 450ms` in
+ *  `console-tokens.css`; tracked with `Date.now()` so zero extra `setTimeout`
+ *  timers exist on this surface). */
+const CANCEL_DRAIN_MS = 450
+const SUPPRESS_CLICK_MS = 450
+/** Pointer press duration threshold distinguishing an aborted mid-hold from a
+ *  deliberate short click that opens the issue 961 confirm step. */
+const ABORTED_HOLD_CLICK_MS = 250
+/** Maximum target rect shift (px) tolerated while held before cancelling. */
+const SHIFT_TOLERANCE_PX = 4
+const CONFIRM = (label: string) => `Confirm: ${label.replace(/^Hold to /, '')}`
+const CANCEL = 'Cancel'
+
 /** WHICH ROW AN ACT LANDS ON, in the accessibility tree (issue 1090). A
  *  screen-reader user moving by control hears its name and its description,
  *  never the row above it, so with two rows every box and hold read alike.
@@ -228,58 +388,1753 @@ const assignmentNamed = (id: string, act: string): Named => ({
   act, name: assignmentIds(id).who, description: assignmentIds(id).meta,
 })
 
-/** THE CEREMONY, SHARED BY THIS LANE'S THREE ACTS — §7.5 exactly, the
- *  `SignPanel`/`ResolveAct` precedent: pointer-hold or Space-hold and NEVER
- *  Enter, an early release committing nothing, the 900ms ink ring on the
- *  fill face, the `.fill small` accountability line naming the human, the
- *  weight-note beside it. One local component so a second dialect of the
- *  hold is impossible on this surface by construction. */
+/** THE CEREMONY, SHARED BY THIS LANE'S ACTS — §7.5's 900ms hold paired with
+ *  issue 961's accessible two-separate-presses confirm step (`Enter` or short
+ *  click opens `.confirmstep`, moving focus to the group, never onto Confirm;
+ *  only activating Confirm commits). One local component so a second dialect
+ *  of the ceremony is impossible on this surface by construction. */
+const SAME_POINT_RADIUS_PX = 24
+const PARKED_MOUSE_MOVE_PX = 4
+const TOUCH_FUZZ_PX = 12
+const REFLOW_MOVE_PX = 8
+const CANCEL_RECT_TTL_MS = 3000
+const CANCEL_RECT_CAP = 8
+const DISPLACED_GUARD_TTL_MS = 3000
+const WHEEL_SCROLL_WINDOW_MS = 150
+
+type ScreenPoint = { x: number; y: number }
+type ViewportRect = { left: number; top: number; right: number; bottom: number }
+type VisualViewportSnap = { offsetLeft: number; offsetTop: number; scale: number }
+type TimedRect = { rect: ViewportRect; at: number }
+type CancelDisplacedNonTouch = {
+  rects: ViewportRect[]
+  anchor: ScreenPoint | null
+}
+type ConfirmPointerAct = {
+  pointerId: number | null
+  pointerType: string
+  blocked: boolean
+  endedAt: number | null
+}
+type DisplacedFieldGuard = {
+  rects: ViewportRect[]
+  priorHoldRect: ViewportRect | null
+  scrollY: number
+  refused: boolean
+  refusedAt: number | null
+  outsideAnchor: ScreenPoint | null
+}
+
+function hasPointCoords(ev: { clientX?: number; clientY?: number }): boolean {
+  const x = typeof ev.clientX === 'number' ? ev.clientX : 0
+  const y = typeof ev.clientY === 'number' ? ev.clientY : 0
+  return x !== 0 || y !== 0
+}
+
+function isNearPoint(a: ScreenPoint, b: ScreenPoint, radius: number): boolean {
+  return Math.hypot(a.x - b.x, a.y - b.y) <= radius
+}
+
+function readRect(el: HTMLElement | null): ViewportRect | null {
+  if (!el) return null
+  const r = el.getBoundingClientRect()
+  if (r.width <= 0 && r.height <= 0) return null
+  return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
+}
+
+function isPointInRect(pt: ScreenPoint, r: ViewportRect, pad = 0): boolean {
+  return pt.x >= r.left - pad
+    && pt.x <= r.right + pad
+    && pt.y >= r.top - pad
+    && pt.y <= r.bottom + pad
+}
+
+function rectsOverlap(a: ViewportRect, b: ViewportRect, pad = 0): boolean {
+  return a.left - pad <= b.right
+    && a.right + pad >= b.left
+    && a.top - pad <= b.bottom
+    && a.bottom + pad >= b.top
+}
+
+function validVisualViewport(): VisualViewport | null {
+  const vv = window.visualViewport
+  if (!vv) return null
+  if (
+    !Number.isFinite(vv.width) || !(vv.width > 0)
+    || !Number.isFinite(vv.height) || !(vv.height > 0)
+    || !Number.isFinite(vv.offsetLeft)
+    || !Number.isFinite(vv.offsetTop)
+  ) {
+    return null
+  }
+  return vv
+}
+
+function getVisibleViewport(): ViewportRect {
+  const layoutW = window.innerWidth || 1
+  const layoutH = window.innerHeight || 1
+  const vv = validVisualViewport()
+  if (!vv) {
+    return { left: 0, top: 0, right: layoutW, bottom: layoutH }
+  }
+  return {
+    left: Math.max(0, vv.offsetLeft),
+    top: Math.max(0, vv.offsetTop),
+    right: Math.min(layoutW, vv.offsetLeft + vv.width),
+    bottom: Math.min(layoutH, vv.offsetTop + vv.height),
+  }
+}
+
+function isRectReadableInViewport(r: ViewportRect, vp: ViewportRect, minRatio: number): boolean {
+  const vpW = vp.right - vp.left
+  const vpH = vp.bottom - vp.top
+  if (vpW <= 0 || vpH <= 0) return false
+  const rectW = r.right - r.left
+  const rectH = r.bottom - r.top
+  if (rectW <= 0 || rectH <= 0) return false
+  const overlapX = Math.max(0, Math.min(r.right, vp.right) - Math.max(r.left, vp.left))
+  const overlapY = Math.max(0, Math.min(r.bottom, vp.bottom) - Math.max(r.top, vp.top))
+  const minW = Math.min(rectW * minRatio, vpW * 0.5)
+  const minH = Math.min(rectH * minRatio, vpH * 0.5)
+  return overlapX >= minW && overlapY >= minH
+}
+
+function readVisibleLabelRect(btn: HTMLElement | null): ViewportRect | null {
+  if (!btn || typeof document.createTreeWalker !== 'function' || typeof document.createRange !== 'function') {
+    return null
+  }
+  const range = document.createRange()
+  if (typeof range.getBoundingClientRect !== 'function') return null
+  const walker = document.createTreeWalker(btn, NodeFilter.SHOW_TEXT)
+  let left = Infinity
+  let top = Infinity
+  let right = -Infinity
+  let bottom = -Infinity
+  let found = false
+  let node = walker.nextNode()
+  while (node) {
+    const text = node.nodeValue
+    if (text && /\S/.test(text)) {
+      const parent = node.parentElement
+      const hidden = parent !== null && (
+        parent.closest('[aria-hidden="true"]') !== null
+        || parent.closest('.holdring') !== null
+      )
+      if (!hidden) {
+        range.selectNodeContents(node)
+        const tr = range.getBoundingClientRect()
+        if (
+          Number.isFinite(tr.left) && Number.isFinite(tr.top)
+          && Number.isFinite(tr.right) && Number.isFinite(tr.bottom)
+          && tr.width > 0 && tr.height > 0
+        ) {
+          left = Math.min(left, tr.left)
+          top = Math.min(top, tr.top)
+          right = Math.max(right, tr.right)
+          bottom = Math.max(bottom, tr.bottom)
+          found = true
+        }
+      }
+    }
+    node = walker.nextNode()
+  }
+  return found ? { left, top, right, bottom } : null
+}
+
+function isButtonReadableInViewport(btn: HTMLElement | null, r: ViewportRect): boolean {
+  const vp = getVisibleViewport()
+  const labelRect = readVisibleLabelRect(btn)
+  if (labelRect) {
+    return isRectReadableInViewport(labelRect, vp, 0.85)
+  }
+  return isRectReadableInViewport(r, vp, 0.75)
+}
+
+function readVisualViewportSnap(): VisualViewportSnap | null {
+  const vv = validVisualViewport()
+  if (!vv) return null
+  return {
+    offsetLeft: vv.offsetLeft,
+    offsetTop: vv.offsetTop,
+    scale: Number.isFinite(vv.scale) && vv.scale > 0 ? vv.scale : 1,
+  }
+}
+
+function isHoldContactIntact(
+  btn: HTMLElement | null,
+  pt: ScreenPoint | null,
+  pointerType: string,
+  vvAtContact: VisualViewportSnap | null = null,
+): boolean {
+  const r = readRect(btn)
+  if (!r) return true
+  if (!isButtonReadableInViewport(btn, r)) return false
+  if (!pt) return true
+  let checkPt = pt
+  const vv = validVisualViewport()
+  if (vvAtContact && vv) {
+    const curScale = Number.isFinite(vv.scale) && vv.scale > 0 ? vv.scale : 1
+    const oldScale = Number.isFinite(vvAtContact.scale) && vvAtContact.scale > 0 ? vvAtContact.scale : 1
+    checkPt = {
+      x: vv.offsetLeft + ((pt.x - vvAtContact.offsetLeft) * oldScale) / curScale,
+      y: vv.offsetTop + ((pt.y - vvAtContact.offsetTop) * oldScale) / curScale,
+    }
+  }
+  const pad = pointerType === 'touch' ? TOUCH_FUZZ_PX : 0
+  return isPointInRect(checkPt, r, pad)
+}
+
+function snapshotPriorFieldRects(btn: HTMLElement | null): ViewportRect[] {
+  const act = btn?.closest('.escact')
+  if (!act) return []
+  const rects: ViewportRect[] = []
+  for (const el of act.querySelectorAll<HTMLElement>('input.reasonin, textarea.reasonin, select.reasonin, select')) {
+    const r = readRect(el)
+    if (r) rects.push(r)
+  }
+  return rects
+}
+
+function isInsideElement(el: HTMLElement | null, ev: Event, pad = 0): boolean {
+  if (!el || !(ev.target instanceof Node) || !el.contains(ev.target)) return false
+  if ('clientX' in ev && 'clientY' in ev) {
+    const ptEv = ev as PointerEvent | MouseEvent
+    if (hasPointCoords(ptEv)) {
+      const r = readRect(el)
+      if (r) {
+        return isPointInRect({ x: ptEv.clientX, y: ptEv.clientY }, r, pad)
+      }
+    }
+  }
+  return true
+}
+
+function focusWithoutDisplacing(el: HTMLElement | null) {
+  if (!el) return
+  const r = readRect(el)
+  if (!r) {
+    el.focus({ preventScroll: true })
+    return
+  }
+  const vp = getVisibleViewport()
+  const fullyVisible = r.top >= vp.top - 1
+    && r.bottom <= vp.bottom + 1
+    && r.left >= vp.left - 1
+    && r.right <= vp.right + 1
+  if (fullyVisible) {
+    el.focus({ preventScroll: true })
+  } else {
+    el.focus()
+  }
+}
+
+function sameRect(a: ViewportRect, b: ViewportRect): boolean {
+  return Math.abs(a.left - b.left) <= 0.5
+    && Math.abs(a.top - b.top) <= 0.5
+    && Math.abs(a.right - b.right) <= 0.5
+    && Math.abs(a.bottom - b.bottom) <= 0.5
+}
+
+function rectShifted(a: ViewportRect | null, b: ViewportRect | null): boolean {
+  if (!a || !b) return false
+  return Math.hypot(b.left - a.left, b.top - a.top) > SHIFT_TOLERANCE_PX
+    || Math.hypot(b.right - a.right, b.bottom - a.bottom) > SHIFT_TOLERANCE_PX
+}
+
+function isConfirmPointerActLive(act: ConfirmPointerAct | null, now: number): boolean {
+  if (!act) return false
+  if (act.endedAt === null) return true
+  return now - act.endedAt <= CANCEL_DRAIN_MS
+}
+
+function isSecondaryPointer(ev: {
+  isPrimary?: boolean
+  isTrusted?: boolean
+  pointerType?: string
+  pointerId?: number
+  nativeEvent?: { isTrusted?: boolean }
+}): boolean {
+  const trusted = ev.isTrusted === true || ev.nativeEvent?.isTrusted === true
+  const isSyntheticDefaultPointer =
+    !trusted && !ev.pointerType && (!ev.pointerId || ev.pointerId === 0)
+  return ev.isPrimary === false && !isSyntheticDefaultPointer
+}
+
+function isNonPrimaryPointer(ev: {
+  button?: number
+  isPrimary?: boolean
+  isTrusted?: boolean
+  pointerType?: string
+  pointerId?: number
+  nativeEvent?: { isTrusted?: boolean }
+}): boolean {
+  if (typeof ev.button === 'number' && ev.button !== 0) return true
+  return isSecondaryPointer(ev)
+}
+
 function HoldToSign(
-  { ready, label, small, weightId, named, onCommit, children }:
-  { ready: boolean; label: string; small: string; weightId: string
-    named?: Named; onCommit: () => void; children: React.ReactNode },
+  {
+    ready,
+    sending = false,
+    seatEpoch = 0,
+    draftKey,
+    settleSignal = 0,
+    displacedGuards,
+    guardKey,
+    label,
+    small,
+    weightId,
+    named,
+    onCommit,
+    children,
+  }: {
+    ready: boolean
+    sending?: boolean
+    seatEpoch?: number
+    draftKey?: string
+    settleSignal?: number
+    displacedGuards?: Map<string, DisplacedFieldGuard>
+    guardKey?: string
+    label: string
+    small: string
+    weightId: string
+    named?: Named
+    onCommit: () => Promise<void> | void
+    children: React.ReactNode
+  },
 ) {
   const [holding, setHolding] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+  const [localSending, setLocalSending] = useState(false)
+  const busy = sending || localSending
+  const mountedRef = useRef(true)
+  const confirmingRef = useRef(false)
+  const inFlightRef = useRef(false)
+  const flightIdRef = useRef(0)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const activeHoldCleanupRef = useRef<(() => void) | null>(null)
+  const completedPointerPendingRelease = useRef(false)
+  const completedPointerId = useRef<number | null>(null)
+  const leftWhileCompletedRef = useRef(false)
+  const completedCleanupRef = useRef<(() => void) | null>(null)
+  const abortedPointerPendingRelease = useRef(false)
+  const abortedPointerId = useRef<number | null>(null)
+  const abortedCleanupRef = useRef<(() => void) | null>(null)
+  const suppressClickUntil = useRef(0)
+  const cancelDrainUntil = useRef(0)
+  const cancelClickUntil = useRef(0)
+  const settleUntil = useRef(0)
+  const holdStartedAt = useRef(0)
+  const holdStartRectRef = useRef<ViewportRect | null>(null)
+  const pointerHold = useRef(false)
+  const activePointerId = useRef<number | null>(null)
+  const activeHoldPointRef = useRef<ScreenPoint | null>(null)
+  const activeHoldPointerTypeRef = useRef('')
+  const activeHoldVvRef = useRef<VisualViewportSnap | null>(null)
+  const control = useRef<HTMLButtonElement | null>(null)
+  const stepRef = useRef<HTMLDivElement | null>(null)
+  const confirmBtnRef = useRef<HTMLButtonElement | null>(null)
+  const cancelBtnRef = useRef<HTMLButtonElement | null>(null)
+  const readyRef = useRef(ready)
+  const sendingRef = useRef(busy)
+  const seatEpochRef = useRef(seatEpoch)
+  const onCommitRef = useRef(onCommit)
+  const draftKeyRef = useRef(draftKey)
+  const settleSignalRef = useRef(settleSignal)
+  const startedDraftKeyRef = useRef<string | undefined>(draftKey)
+  const startedSettleSignalRef = useRef(settleSignal)
+  const startedSeatEpochRef = useRef(seatEpoch)
+  const stepDraftKeyRef = useRef<string | undefined>(draftKey)
+  const stepSettleSignalRef = useRef(settleSignal)
+  const stepSeatEpochRef = useRef(seatEpoch)
+  const staleConfirmRef = useRef(false)
+  const returnFocusRef = useRef(false)
+  const lastSeatEpochRef = useRef(seatEpoch)
+  const pendingSeatSwitchPointerRef = useRef<{ pointerId: number | null } | null>(null)
+  const lastDraft = useRef(draftKey)
+  const lastSettleSignal = useRef(settleSignal)
+  const lastEffectSettle = useRef(settleSignal)
+  const lastHoldTapPointRef = useRef<ScreenPoint | null>(null)
+  const lastParkedMousePointRef = useRef<ScreenPoint | null>(null)
+  const lastTouchAtRef = useRef(0)
+  const parkedMouseAtOpenRef = useRef<ScreenPoint | null>(null)
+  const parkedMouseMovedRef = useRef(true)
+  const openTapPointRef = useRef<ScreenPoint | null>(null)
+  const lastMousePointRef = useRef<ScreenPoint | null>(null)
+  const reflowAnchorPointRef = useRef<ScreenPoint | null>(null)
+  const cancelLastRectRef = useRef<ViewportRect | null>(null)
+  const lastReflowBurstAtRef = useRef<number | null>(null)
+  const lastReflowSourceRef = useRef<'resize' | 'scroll' | null>(null)
+  const cancelPrevRectsRef = useRef<TimedRect[]>([])
+  const cancelDisplacedNonTouchRef = useRef<CancelDisplacedNonTouch | null>(null)
+  const reflowStaleAimRef = useRef(false)
+  const confirmReadyAtRef = useRef(0)
+  const confirmPointerActRef = useRef<ConfirmPointerAct | null>(null)
+  readyRef.current = ready
+  sendingRef.current = busy
+  seatEpochRef.current = seatEpoch
+  onCommitRef.current = onCommit
+  draftKeyRef.current = draftKey
+  settleSignalRef.current = settleSignal
+
+  if (lastSeatEpochRef.current !== seatEpoch) {
+    lastSeatEpochRef.current = seatEpoch
+    const stillDownPointer =
+      (timer.current !== null && pointerHold.current)
+        ? { pointerId: activePointerId.current }
+        : completedPointerPendingRelease.current
+          ? { pointerId: completedPointerId.current }
+          : abortedPointerPendingRelease.current
+            ? { pointerId: abortedPointerId.current }
+            : null
+    flightIdRef.current += 1
+    inFlightRef.current = false
+    if (timer.current !== null) clearTimeout(timer.current)
+    timer.current = null
+    activeHoldCleanupRef.current?.()
+    activeHoldCleanupRef.current = null
+    completedCleanupRef.current?.()
+    completedCleanupRef.current = null
+    abortedCleanupRef.current?.()
+    abortedCleanupRef.current = null
+    pointerHold.current = false
+    activePointerId.current = null
+    holdStartRectRef.current = null
+    activeHoldPointRef.current = null
+    activeHoldPointerTypeRef.current = ''
+    activeHoldVvRef.current = null
+    holdStartedAt.current = 0
+    completedPointerPendingRelease.current = false
+    completedPointerId.current = null
+    leftWhileCompletedRef.current = false
+    abortedPointerPendingRelease.current = stillDownPointer !== null
+    abortedPointerId.current = stillDownPointer ? stillDownPointer.pointerId : null
+    pendingSeatSwitchPointerRef.current = stillDownPointer
+    suppressClickUntil.current = 0
+    cancelDrainUntil.current = 0
+    cancelClickUntil.current = 0
+    settleUntil.current = 0
+    confirmingRef.current = false
+    staleConfirmRef.current = false
+    returnFocusRef.current = false
+    lastHoldTapPointRef.current = null
+    openTapPointRef.current = null
+    parkedMouseAtOpenRef.current = null
+    parkedMouseMovedRef.current = true
+    lastMousePointRef.current = null
+    reflowStaleAimRef.current = false
+    reflowAnchorPointRef.current = null
+    cancelLastRectRef.current = null
+    lastReflowBurstAtRef.current = null
+    lastReflowSourceRef.current = null
+    cancelPrevRectsRef.current = []
+    cancelDisplacedNonTouchRef.current = null
+    confirmReadyAtRef.current = 0
+    confirmPointerActRef.current = null
+    if (holding) setHolding(false)
+    if (confirming) setConfirming(false)
+    if (localSending) setLocalSending(false)
+  }
+
+  if (lastSettleSignal.current !== settleSignal) {
+    lastSettleSignal.current = settleSignal
+    if (settleSignal > 0) {
+      settleUntil.current = Date.now() + CANCEL_DRAIN_MS
+    }
+  }
+
+  const clearConfirmPointerState = useCallback(() => {
+    confirmPointerActRef.current = null
+  }, [])
+
+  const resetConfirmGuards = useCallback(() => {
+    openTapPointRef.current = null
+    parkedMouseAtOpenRef.current = null
+    parkedMouseMovedRef.current = true
+    lastMousePointRef.current = null
+    reflowStaleAimRef.current = false
+    reflowAnchorPointRef.current = null
+    cancelLastRectRef.current = null
+    lastReflowBurstAtRef.current = null
+    lastReflowSourceRef.current = null
+    cancelPrevRectsRef.current = []
+    cancelDisplacedNonTouchRef.current = null
+    confirmReadyAtRef.current = 0
+    clearConfirmPointerState()
+  }, [clearConfirmPointerState])
+
+  const clearPostCommitPointerWatcher = useCallback(() => {
+    completedCleanupRef.current?.()
+    completedCleanupRef.current = null
+    completedPointerPendingRelease.current = false
+    completedPointerId.current = null
+    leftWhileCompletedRef.current = false
+  }, [])
+
+  const clearAbortPointerWatcher = useCallback(() => {
+    abortedCleanupRef.current?.()
+    abortedCleanupRef.current = null
+    abortedPointerPendingRelease.current = false
+    abortedPointerId.current = null
+  }, [])
+
+  const watchPostCommitPointer = useCallback((pointerId: number | null) => {
+    clearPostCommitPointerWatcher()
+    completedPointerPendingRelease.current = true
+    completedPointerId.current = pointerId
+    leftWhileCompletedRef.current = false
+    const onPointerEnd = (ev: PointerEvent) => {
+      if (isSecondaryPointer(ev)) return
+      if (
+        completedPointerId.current !== null
+        && typeof ev.pointerId === 'number'
+        && ev.pointerId !== completedPointerId.current
+      ) {
+        return
+      }
+      clearPostCommitPointerWatcher()
+      if (ev.type === 'pointercancel') {
+        suppressClickUntil.current = 0
+        return
+      }
+      const btn = control.current
+      const isDisabled = !btn || btn.disabled || sendingRef.current || inFlightRef.current
+      if (isDisabled) {
+        // Order A: pointer lifted while button was disabled -> browser emits no
+        // compat click, so clear trailing-click suppression immediately.
+        suppressClickUntil.current = 0
+        return
+      }
+      // Order B: fast refusal re-enabled the button before finger lifted ->
+      // suppress ONLY this completing press's trailing compat click (<= 450ms).
+      const pad = ev.pointerType === 'touch' ? TOUCH_FUZZ_PX : 0
+      if (isInsideElement(btn, ev, pad)) {
+        suppressClickUntil.current = Date.now() + SUPPRESS_CLICK_MS
+      } else {
+        suppressClickUntil.current = 0
+      }
+    }
+    const teardown = () => {
+      clearPostCommitPointerWatcher()
+      suppressClickUntil.current = 0
+    }
+    const onVisibilityChange = () => {
+      if (isDocumentHidden()) teardown()
+    }
+    window.addEventListener('pointerup', onPointerEnd, true)
+    window.addEventListener('pointercancel', onPointerEnd, true)
+    window.addEventListener('blur', teardown)
+    window.addEventListener('pagehide', teardown)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    completedCleanupRef.current = () => {
+      window.removeEventListener('pointerup', onPointerEnd, true)
+      window.removeEventListener('pointercancel', onPointerEnd, true)
+      window.removeEventListener('blur', teardown)
+      window.removeEventListener('pagehide', teardown)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [clearPostCommitPointerWatcher])
+
+  const watchAbortedPointerRelease = useCallback((pointerId: number | null) => {
+    clearAbortPointerWatcher()
+    abortedPointerPendingRelease.current = true
+    abortedPointerId.current = pointerId
+    const onPointerEnd = (ev: PointerEvent) => {
+      if (isSecondaryPointer(ev)) return
+      if (
+        abortedPointerId.current !== null
+        && typeof ev.pointerId === 'number'
+        && ev.pointerId !== abortedPointerId.current
+      ) {
+        return
+      }
+      clearAbortPointerWatcher()
+      if (ev.type === 'pointercancel') {
+        suppressClickUntil.current = 0
+        return
+      }
+      const btn = control.current
+      const isDisabled = !btn || btn.disabled || sendingRef.current || inFlightRef.current
+      if (isDisabled) {
+        suppressClickUntil.current = 0
+        return
+      }
+      const pad = ev.pointerType === 'touch' ? TOUCH_FUZZ_PX : 0
+      if (isInsideElement(btn, ev, pad)) {
+        suppressClickUntil.current = Date.now() + SUPPRESS_CLICK_MS
+      } else {
+        suppressClickUntil.current = 0
+      }
+    }
+    const teardown = () => {
+      clearAbortPointerWatcher()
+      suppressClickUntil.current = 0
+    }
+    const onVisibilityChange = () => {
+      if (isDocumentHidden()) teardown()
+    }
+    window.addEventListener('pointerup', onPointerEnd, true)
+    window.addEventListener('pointercancel', onPointerEnd, true)
+    window.addEventListener('blur', teardown)
+    window.addEventListener('pagehide', teardown)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    abortedCleanupRef.current = () => {
+      window.removeEventListener('pointerup', onPointerEnd, true)
+      window.removeEventListener('pointercancel', onPointerEnd, true)
+      window.removeEventListener('blur', teardown)
+      window.removeEventListener('pagehide', teardown)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [clearAbortPointerWatcher])
+
+  useEffect(() => {
+    const pending = pendingSeatSwitchPointerRef.current
+    if (!pending) return
+    pendingSeatSwitchPointerRef.current = null
+    if (abortedPointerPendingRelease.current && abortedPointerId.current === pending.pointerId) {
+      watchAbortedPointerRelease(pending.pointerId)
+    }
+  }, [seatEpoch, watchAbortedPointerRelease])
+
   const stop = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null
-    setHolding(false)
+    activeHoldCleanupRef.current?.()
+    activeHoldCleanupRef.current = null
+    pointerHold.current = false
+    activePointerId.current = null
+    holdStartRectRef.current = null
+    activeHoldPointRef.current = null
+    activeHoldPointerTypeRef.current = ''
+    activeHoldVvRef.current = null
+    holdStartedAt.current = 0
+    if (mountedRef.current) setHolding(false)
   }, [])
-  useEffect(() => stop, [stop])
-  const commit = () => {
+
+  const ignorePointerEvent = useCallback((ev: { pointerId?: number }) => {
+    if (timer.current !== null) {
+      if (!pointerHold.current) return true
+      return typeof ev.pointerId === 'number'
+        && activePointerId.current !== null
+        && ev.pointerId !== activePointerId.current
+    }
+    if (completedPointerPendingRelease.current) {
+      return typeof ev.pointerId === 'number'
+        && completedPointerId.current !== null
+        && ev.pointerId !== completedPointerId.current
+    }
+    if (abortedPointerPendingRelease.current) {
+      return typeof ev.pointerId === 'number'
+        && abortedPointerId.current !== null
+        && ev.pointerId !== abortedPointerId.current
+    }
+    return false
+  }, [])
+
+  const abortHold = useCallback((
+    clearCompletedClick = false,
+    alwaysDrain = true,
+    watchRelease = false,
+  ) => {
+    const wasHolding = timer.current !== null
+    const wasPointer = pointerHold.current
+    const savedPointerId = activePointerId.current
+    const startedAt = holdStartedAt.current
     stop()
-    onCommit()
+    if (wasHolding) {
+      const now = Date.now()
+      const abortedMidHold = alwaysDrain
+        || (wasPointer && startedAt > 0 && now - startedAt >= ABORTED_HOLD_CLICK_MS)
+      if (abortedMidHold) {
+        lastHoldTapPointRef.current = null
+        cancelDrainUntil.current = now + CANCEL_DRAIN_MS
+        cancelClickUntil.current = now + CANCEL_DRAIN_MS
+      }
+      if (watchRelease && wasPointer) {
+        watchAbortedPointerRelease(savedPointerId)
+      }
+    } else if (clearCompletedClick) {
+      lastHoldTapPointRef.current = null
+      clearPostCommitPointerWatcher()
+      clearAbortPointerWatcher()
+      suppressClickUntil.current = 0
+    } else if (alwaysDrain) {
+      lastHoldTapPointRef.current = null
+    }
+  }, [stop, watchAbortedPointerRelease, clearPostCommitPointerWatcher, clearAbortPointerWatcher])
+
+  const cancelLeave = useCallback(() => {
+    if (timer.current === null && completedPointerPendingRelease.current) {
+      leftWhileCompletedRef.current = true
+      return
+    }
+    abortHold(false, true, true)
+  }, [abortHold])
+
+  const cancelInterrupt = useCallback(() => abortHold(false, true, true), [abortHold])
+  const cancelPointerCancel = useCallback(() => abortHold(false, true, false), [abortHold])
+  const cancelBlur = useCallback(() => {
+    const canClearCompleted = !sendingRef.current
+      && !inFlightRef.current
+      && !completedPointerPendingRelease.current
+      && !abortedPointerPendingRelease.current
+    abortHold(canClearCompleted, true, true)
+  }, [abortHold])
+  const releasePointer = useCallback(() => abortHold(false, false, false), [abortHold])
+
+  const focusControlOrRefusal = useCallback(() => {
+    const at = document.activeElement
+    if (at && at !== document.body && at !== stepRef.current) return
+    if (control.current && !control.current.disabled) {
+      focusWithoutDisplacing(control.current)
+      return
+    }
+    const refusal = control.current?.closest('.escact')?.querySelector<HTMLElement>('p.refused[tabindex="-1"]')
+    focusWithoutDisplacing(refusal || null)
+  }, [])
+
+  const closeStep = useCallback((dismissed: boolean) => {
+    if (sendingRef.current || inFlightRef.current) return
+    confirmingRef.current = false
+    staleConfirmRef.current = false
+    resetConfirmGuards()
+    if (dismissed) {
+      focusWithoutDisplacing(control.current)
+    }
+    if (mountedRef.current) setConfirming(false)
+  }, [resetConfirmGuards])
+
+  const matchesConfirmPointer = useCallback((ev: {
+    pointerId?: number
+    isPrimary?: boolean
+    isTrusted?: boolean
+    pointerType?: string
+    nativeEvent?: { isTrusted?: boolean }
+  }) => {
+    if (isSecondaryPointer(ev)) return false
+    const act = confirmPointerActRef.current
+    if (act && act.pointerId !== null && typeof ev.pointerId === 'number') {
+      return ev.pointerId === act.pointerId
+    }
+    return true
+  }, [])
+
+  const pruneCancelPrevRects = useCallback((now: number) => {
+    if (cancelPrevRectsRef.current.length === 0) return
+    const kept = cancelPrevRectsRef.current.filter((entry) => now - entry.at <= CANCEL_RECT_TTL_MS)
+    cancelPrevRectsRef.current = kept
+    if (kept.length === 0) {
+      reflowStaleAimRef.current = false
+      reflowAnchorPointRef.current = null
+      lastReflowBurstAtRef.current = null
+      lastReflowSourceRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      stop()
+      clearPostCommitPointerWatcher()
+      clearAbortPointerWatcher()
+    }
+  }, [stop, clearPostCommitPointerWatcher, clearAbortPointerWatcher])
+
+  useEffect(() => {
+    const onGlobalPointerMove = (ev: PointerEvent) => {
+      if (isSecondaryPointer(ev)) return
+      if (ev.pointerType === 'touch') {
+        lastTouchAtRef.current = Date.now()
+        return
+      }
+      if (hasPointCoords(ev)) {
+        lastParkedMousePointRef.current = { x: ev.clientX, y: ev.clientY }
+      }
+    }
+    const onGlobalPointerDown = (ev: PointerEvent) => {
+      if (isSecondaryPointer(ev)) return
+      if (ev.pointerType === 'touch') {
+        lastTouchAtRef.current = Date.now()
+        return
+      }
+      if (hasPointCoords(ev)) {
+        lastParkedMousePointRef.current = { x: ev.clientX, y: ev.clientY }
+      }
+    }
+    const onGlobalMouseMove = (ev: MouseEvent) => {
+      if (Date.now() - lastTouchAtRef.current <= CANCEL_DRAIN_MS) return
+      if (hasPointCoords(ev)) {
+        lastParkedMousePointRef.current = { x: ev.clientX, y: ev.clientY }
+      }
+    }
+    window.addEventListener('pointermove', onGlobalPointerMove, { passive: true })
+    window.addEventListener('pointerdown', onGlobalPointerDown, { capture: true, passive: true })
+    window.addEventListener('mousemove', onGlobalMouseMove, { passive: true })
+    return () => {
+      window.removeEventListener('pointermove', onGlobalPointerMove)
+      window.removeEventListener('pointerdown', onGlobalPointerDown, { capture: true })
+      window.removeEventListener('mousemove', onGlobalMouseMove)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!displacedGuards || !guardKey) return
+    let lastWheel: {
+      at: number
+      deltaX: number
+      deltaY: number
+      scrollX: number
+      scrollY: number
+      holdRect: ViewportRect | null
+    } | null = null
+    const isExpired = (guard: DisplacedFieldGuard) =>
+      guard.refusedAt !== null && Date.now() - guard.refusedAt > DISPLACED_GUARD_TTL_MS
+    const onDisplacedMove = (ev: PointerEvent) => {
+      const guard = displacedGuards.get(guardKey)
+      if (!guard || !guard.refused || guard.rects.length === 0) return
+      if (isExpired(guard)) {
+        displacedGuards.delete(guardKey)
+        return
+      }
+      if (isSecondaryPointer(ev) || ev.pointerType === 'touch' || !hasPointCoords(ev)) return
+      const pt: ScreenPoint = { x: ev.clientX, y: ev.clientY }
+      const insideAny = guard.rects.some((r) => isPointInRect(pt, r, TOUCH_FUZZ_PX))
+      if (insideAny) {
+        guard.outsideAnchor = null
+        return
+      }
+      if (!guard.outsideAnchor) {
+        guard.outsideAnchor = pt
+      } else if (!isNearPoint(pt, guard.outsideAnchor, REFLOW_MOVE_PX)) {
+        displacedGuards.delete(guardKey)
+      }
+    }
+    const onDisplacedPointerDown = (ev: PointerEvent) => {
+      if (ev.button !== 0 || isSecondaryPointer(ev)) return
+      const guard = displacedGuards.get(guardKey)
+      if (!guard || !guard.refused || guard.rects.length === 0) return
+      if (isExpired(guard)) {
+        displacedGuards.delete(guardKey)
+        return
+      }
+      if (!hasPointCoords(ev)) return
+      const pt: ScreenPoint = { x: ev.clientX, y: ev.clientY }
+      if (!guard.rects.some((r) => isPointInRect(pt, r, TOUCH_FUZZ_PX))) {
+        displacedGuards.delete(guardKey)
+      }
+    }
+    const onDisplacedScroll = () => {
+      const guard = displacedGuards.get(guardKey)
+      if (!guard || !guard.refused || guard.rects.length === 0) return
+      if (isExpired(guard)) {
+        displacedGuards.delete(guardKey)
+        return
+      }
+      const holdRect = readRect(control.current)
+      if (lastWheel !== null && Date.now() - lastWheel.at <= WHEEL_SCROLL_WINDOW_MS) {
+        const curX = typeof window.scrollX === 'number' ? window.scrollX : 0
+        const curY = typeof window.scrollY === 'number' ? window.scrollY : 0
+        const dyWin = curY - lastWheel.scrollY
+        const dyBtn = holdRect !== null && lastWheel.holdRect !== null
+          ? lastWheel.holdRect.top - holdRect.top
+          : 0
+        const verticalMatch = lastWheel.deltaY !== 0 && (
+          (Math.abs(dyWin) > 0.5 && dyWin * lastWheel.deltaY > 0)
+          || (Math.abs(dyBtn) > 0.5 && dyBtn * lastWheel.deltaY > 0)
+        )
+        const dxWin = curX - lastWheel.scrollX
+        const dxBtn = holdRect !== null && lastWheel.holdRect !== null
+          ? lastWheel.holdRect.left - holdRect.left
+          : 0
+        const horizontalMatch = lastWheel.deltaX !== 0 && (
+          (Math.abs(dxWin) > 0.5 && dxWin * lastWheel.deltaX > 0)
+          || (Math.abs(dxBtn) > 0.5 && dxBtn * lastWheel.deltaX > 0)
+        )
+        if (verticalMatch || horizontalMatch) {
+          lastWheel = null
+          displacedGuards.delete(guardKey)
+          return
+        }
+      }
+      if (holdRect && !guard.rects.some((r) => rectsOverlap(holdRect, r, TOUCH_FUZZ_PX))) {
+        displacedGuards.delete(guardKey)
+      }
+    }
+    const onDisplacedResize = () => {
+      const guard = displacedGuards.get(guardKey)
+      if (!guard || !guard.refused || guard.rects.length === 0) return
+      if (isExpired(guard)) {
+        displacedGuards.delete(guardKey)
+        return
+      }
+      const holdRect = readRect(control.current)
+      if (holdRect && !guard.rects.some((r) => rectsOverlap(holdRect, r, TOUCH_FUZZ_PX))) {
+        displacedGuards.delete(guardKey)
+      }
+    }
+    const onDisplacedWheel = (ev: WheelEvent) => {
+      if (ev.ctrlKey || (ev.deltaX === 0 && ev.deltaY === 0)) return
+      const guard = displacedGuards.get(guardKey)
+      if (!guard || !guard.refused) return
+      lastWheel = {
+        at: Date.now(),
+        deltaX: ev.deltaX,
+        deltaY: ev.deltaY,
+        scrollX: typeof window.scrollX === 'number' ? window.scrollX : 0,
+        scrollY: typeof window.scrollY === 'number' ? window.scrollY : 0,
+        holdRect: readRect(control.current),
+      }
+    }
+    const onDisplacedBlur = () => {
+      lastWheel = null
+      const guard = displacedGuards.get(guardKey)
+      if (guard && guard.refused) displacedGuards.delete(guardKey)
+    }
+    const onDisplacedVisibility = () => {
+      if (!isDocumentHidden()) return
+      lastWheel = null
+      const guard = displacedGuards.get(guardKey)
+      if (guard && guard.refused) displacedGuards.delete(guardKey)
+    }
+    window.addEventListener('pointermove', onDisplacedMove, { passive: true })
+    window.addEventListener('pointerdown', onDisplacedPointerDown, { capture: true, passive: true })
+    window.addEventListener('scroll', onDisplacedScroll, { capture: true, passive: true })
+    window.addEventListener('resize', onDisplacedResize, { passive: true })
+    window.addEventListener('wheel', onDisplacedWheel, { capture: true, passive: true })
+    window.addEventListener('blur', onDisplacedBlur)
+    document.addEventListener('visibilitychange', onDisplacedVisibility)
+    return () => {
+      lastWheel = null
+      window.removeEventListener('pointermove', onDisplacedMove)
+      window.removeEventListener('pointerdown', onDisplacedPointerDown, { capture: true })
+      window.removeEventListener('scroll', onDisplacedScroll, { capture: true })
+      window.removeEventListener('resize', onDisplacedResize)
+      window.removeEventListener('wheel', onDisplacedWheel, { capture: true })
+      window.removeEventListener('blur', onDisplacedBlur)
+      document.removeEventListener('visibilitychange', onDisplacedVisibility)
+    }
+  }, [displacedGuards, guardKey])
+
+  useEffect(() => {
+    if (!ready) {
+      abortHold(false, true, true)
+      if (!busy && !inFlightRef.current) {
+        confirmingRef.current = false
+        staleConfirmRef.current = false
+        resetConfirmGuards()
+        setConfirming(false)
+      } else if (confirmingRef.current) {
+        staleConfirmRef.current = true
+      }
+    }
+  }, [ready, busy, abortHold, resetConfirmGuards])
+
+  useEffect(() => {
+    if (busy) {
+      stop()
+      clearConfirmPointerState()
+    } else if (!inFlightRef.current && staleConfirmRef.current) {
+      confirmingRef.current = false
+      staleConfirmRef.current = false
+      resetConfirmGuards()
+      setConfirming(false)
+    }
+  }, [busy, stop, clearConfirmPointerState, resetConfirmGuards])
+
+  useEffect(() => {
+    if (lastDraft.current !== draftKey) {
+      lastDraft.current = draftKey
+      abortHold(false, true, true)
+      if (!sendingRef.current && !inFlightRef.current) {
+        confirmingRef.current = false
+        staleConfirmRef.current = false
+        resetConfirmGuards()
+        setConfirming(false)
+      } else if (confirmingRef.current) {
+        staleConfirmRef.current = true
+      }
+    }
+  }, [draftKey, abortHold, resetConfirmGuards])
+
+  useEffect(() => {
+    if (lastEffectSettle.current !== settleSignal) {
+      lastEffectSettle.current = settleSignal
+      if (settleSignal > 0) {
+        abortHold(false, true, true)
+        if (!sendingRef.current && !inFlightRef.current) {
+          confirmingRef.current = false
+          staleConfirmRef.current = false
+          resetConfirmGuards()
+          setConfirming(false)
+        } else if (confirmingRef.current) {
+          staleConfirmRef.current = true
+        }
+      }
+    }
+  }, [settleSignal, abortHold, resetConfirmGuards])
+
+  useEffect(() => {
+    if (!confirming) return
+    stepRef.current?.focus()
+    cancelLastRectRef.current = readRect(cancelBtnRef.current)
+    lastReflowBurstAtRef.current = null
+    lastReflowSourceRef.current = null
+    let scrolledSinceResize = false
+    const armSettle = () => {
+      confirmReadyAtRef.current = Math.max(confirmReadyAtRef.current, Date.now() + CANCEL_DRAIN_MS)
+    }
+    const armReflow = (source: 'resize' | 'scroll' = 'resize') => {
+      armSettle()
+      const now = Date.now()
+      pruneCancelPrevRects(now)
+      const freshCancel = readRect(cancelBtnRef.current)
+      const prevCancel = cancelLastRectRef.current
+      if (freshCancel !== null) {
+        if (prevCancel === null || sameRect(prevCancel, freshCancel)) {
+          cancelLastRectRef.current = freshCancel
+          return
+        }
+      }
+      reflowStaleAimRef.current = true
+      reflowAnchorPointRef.current = lastMousePointRef.current
+      if (prevCancel && (!freshCancel || !sameRect(prevCancel, freshCancel))) {
+        const list = cancelPrevRectsRef.current
+        const sameSourceBurst = lastReflowSourceRef.current === source
+          && lastReflowBurstAtRef.current !== null
+          && now - lastReflowBurstAtRef.current <= CANCEL_DRAIN_MS
+          && !scrolledSinceResize
+        if (sameSourceBurst && list.length > 0) {
+          list[0].at = now
+          list[list.length - 1].at = now
+        } else {
+          scrolledSinceResize = false
+          const existingIdx = list.findIndex((e) => sameRect(e.rect, prevCancel))
+          if (existingIdx >= 0) {
+            list[existingIdx].at = now
+          } else {
+            if (list.length >= CANCEL_RECT_CAP) list.splice(1, 1)
+            list.push({ rect: prevCancel, at: now })
+          }
+          if (list.length > 0) list[0].at = now
+        }
+        if (cancelBtnRef.current && document.activeElement === cancelBtnRef.current) {
+          const curPinned = cancelDisplacedNonTouchRef.current
+          const anchor = lastMousePointRef.current || lastParkedMousePointRef.current
+          if (!curPinned) {
+            cancelDisplacedNonTouchRef.current = { rects: [prevCancel], anchor }
+          } else {
+            if (!sameSourceBurst && !curPinned.rects.some((r) => sameRect(r, prevCancel))) {
+              if (curPinned.rects.length >= CANCEL_RECT_CAP) curPinned.rects.splice(1, 1)
+              curPinned.rects.push(prevCancel)
+            }
+            if (!curPinned.anchor && anchor) curPinned.anchor = anchor
+          }
+        }
+        lastReflowSourceRef.current = source
+        lastReflowBurstAtRef.current = now
+      }
+      if (freshCancel) cancelLastRectRef.current = freshCancel
+    }
+    const onResize = () => armReflow('resize')
+    const onScroll = () => {
+      armSettle()
+      if (cancelBtnRef.current && document.activeElement === cancelBtnRef.current) {
+        armReflow('scroll')
+      } else {
+        if (lastReflowBurstAtRef.current !== null) scrolledSinceResize = true
+        const freshCancel = readRect(cancelBtnRef.current)
+        if (freshCancel) cancelLastRectRef.current = freshCancel
+      }
+    }
+    const noteNonTouchMove = (pt: ScreenPoint) => {
+      lastMousePointRef.current = pt
+      if (
+        !parkedMouseMovedRef.current
+        && parkedMouseAtOpenRef.current
+        && !isNearPoint(pt, parkedMouseAtOpenRef.current, PARKED_MOUSE_MOVE_PX)
+      ) {
+        parkedMouseMovedRef.current = true
+        parkedMouseAtOpenRef.current = null
+      }
+      const pinned = cancelDisplacedNonTouchRef.current
+      if (pinned) {
+        const insidePinned = pinned.rects.some((r) => isPointInRect(pt, r, TOUCH_FUZZ_PX))
+        if (!pinned.anchor) {
+          pinned.anchor = pt
+        } else if (!insidePinned && !isNearPoint(pt, pinned.anchor, TOUCH_FUZZ_PX)) {
+          cancelDisplacedNonTouchRef.current = null
+        }
+      }
+    }
+    const onPointerMove = (ev: PointerEvent) => {
+      if (isSecondaryPointer(ev) || !hasPointCoords(ev)) return
+      pruneCancelPrevRects(Date.now())
+      const pt: ScreenPoint = { x: ev.clientX, y: ev.clientY }
+      const isNonTouch = ev.pointerType !== 'touch'
+      if (isNonTouch) noteNonTouchMove(pt)
+      const inFormerCancel = cancelPrevRectsRef.current.some((e) => isPointInRect(pt, e.rect, TOUCH_FUZZ_PX))
+      if (
+        openTapPointRef.current
+        && !isNearPoint(pt, openTapPointRef.current, SAME_POINT_RADIUS_PX)
+        && !inFormerCancel
+      ) {
+        openTapPointRef.current = null
+      }
+      if (reflowStaleAimRef.current && isNonTouch) {
+        if (!reflowAnchorPointRef.current) {
+          reflowAnchorPointRef.current = pt
+        } else if (!isNearPoint(pt, reflowAnchorPointRef.current, REFLOW_MOVE_PX) && !inFormerCancel) {
+          reflowStaleAimRef.current = false
+          reflowAnchorPointRef.current = null
+          cancelPrevRectsRef.current = []
+          cancelDisplacedNonTouchRef.current = null
+          lastReflowBurstAtRef.current = null
+          lastReflowSourceRef.current = null
+        }
+      }
+    }
+    const onMouseMove = (ev: MouseEvent) => {
+      if (Date.now() - lastTouchAtRef.current <= CANCEL_DRAIN_MS || !hasPointCoords(ev)) return
+      noteNonTouchMove({ x: ev.clientX, y: ev.clientY })
+    }
+    const onWindowPointerDown = (ev: PointerEvent) => {
+      if (isNonPrimaryPointer(ev) || ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return
+      if (!hasPointCoords(ev)) return
+      const btn = confirmBtnRef.current
+      if (!btn || btn.disabled) return
+      const targetEl = ev.target instanceof Element
+        ? ev.target
+        : (ev.target instanceof Node ? ev.target.parentElement : null)
+      if (targetEl && targetEl.closest('button, a, input, select, textarea, [role="button"]') !== null) {
+        return
+      }
+      const r = readRect(btn)
+      if (!r) return
+      const pt: ScreenPoint = { x: ev.clientX, y: ev.clientY }
+      if (!isPointInRect(pt, r, TOUCH_FUZZ_PX)) {
+        const now = Date.now()
+        pruneCancelPrevRects(now)
+        if (
+          now >= confirmReadyAtRef.current
+          && !isPointInRect(pt, r, SAME_POINT_RADIUS_PX)
+          && (cancelPrevRectsRef.current.length > 0 || reflowStaleAimRef.current)
+          && !cancelPrevRectsRef.current.some((e) => isPointInRect(pt, e.rect, SAME_POINT_RADIUS_PX))
+        ) {
+          cancelPrevRectsRef.current = []
+          reflowStaleAimRef.current = false
+          reflowAnchorPointRef.current = null
+          lastReflowBurstAtRef.current = null
+          lastReflowSourceRef.current = null
+        }
+        return
+      }
+      if (ev.pointerType !== 'touch') return
+      const blocked = shouldBlockConfirmPointer(ev, 'touch', false)
+      if (blocked) {
+        ev.preventDefault()
+        consumeBlockedConfirmPointer()
+        confirmPointerActRef.current = {
+          pointerId: typeof ev.pointerId === 'number' ? ev.pointerId : null,
+          pointerType: 'touch',
+          blocked: true,
+          endedAt: null,
+        }
+      }
+    }
+    const onWindowPointerUp = (ev: PointerEvent) => {
+      const act = confirmPointerActRef.current
+      if (!act || act.endedAt !== null) return
+      if (!matchesConfirmPointer(ev)) return
+      if (act.blocked) {
+        act.endedAt = Date.now()
+        return
+      }
+      const pad = ev.pointerType === 'touch' ? TOUCH_FUZZ_PX : 0
+      if (!isInsideElement(confirmBtnRef.current, ev, pad)) {
+        clearConfirmPointerState()
+      } else {
+        act.endedAt = Date.now()
+      }
+    }
+    const onWindowPointerCancel = (ev: PointerEvent) => {
+      if (!confirmPointerActRef.current) return
+      if (!matchesConfirmPointer(ev)) return
+      clearConfirmPointerState()
+    }
+    const onWindowMouseUp = (ev: MouseEvent) => {
+      if (ev.button !== 0) return
+      const act = confirmPointerActRef.current
+      if (!act || act.pointerId !== null || act.endedAt !== null) return
+      if (act.blocked) {
+        act.endedAt = Date.now()
+        return
+      }
+      if (!isInsideElement(confirmBtnRef.current, ev)) {
+        clearConfirmPointerState()
+      } else {
+        act.endedAt = Date.now()
+      }
+    }
+    const onWindowBlur = () => clearConfirmPointerState()
+    const onLeavePage = () => {
+      clearConfirmPointerState()
+      closeStep(false)
+    }
+    const onVisibilityChange = () => {
+      if (isDocumentHidden()) onLeavePage()
+    }
+    window.addEventListener('scroll', onScroll, { capture: true, passive: true })
+    window.addEventListener('resize', onResize, { passive: true })
+    window.addEventListener('pointermove', onPointerMove, { passive: true })
+    window.addEventListener('mousemove', onMouseMove, { passive: true })
+    window.addEventListener('pointerdown', onWindowPointerDown, true)
+    window.addEventListener('pointerup', onWindowPointerUp, true)
+    window.addEventListener('pointercancel', onWindowPointerCancel, true)
+    window.addEventListener('mouseup', onWindowMouseUp, true)
+    window.addEventListener('blur', onWindowBlur)
+    window.addEventListener('pagehide', onLeavePage)
+    window.addEventListener('popstate', onLeavePage)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    const vv = validVisualViewport()
+    vv?.addEventListener?.('scroll', onScroll, { passive: true })
+    vv?.addEventListener?.('resize', onResize, { passive: true })
+    let lastSize: { w: number; h: number } | null = null
+    const stepEl = stepRef.current
+    const ro = typeof ResizeObserver !== 'undefined' && stepEl
+      ? new ResizeObserver((entries) => {
+          const rect = entries[0]?.contentRect
+          if (!rect) return
+          const w = Math.round(rect.width)
+          const h = Math.round(rect.height)
+          if (lastSize === null) {
+            lastSize = { w, h }
+            return
+          }
+          if (lastSize.w !== w || lastSize.h !== h) {
+            lastSize = { w, h }
+            armReflow('resize')
+          }
+        })
+      : null
+    if (ro && stepEl) ro.observe(stepEl)
+    return () => {
+      window.removeEventListener('scroll', onScroll, { capture: true })
+      window.removeEventListener('resize', onResize)
+      window.removeEventListener('pointermove', onPointerMove)
+      window.removeEventListener('mousemove', onMouseMove)
+      window.removeEventListener('pointerdown', onWindowPointerDown, true)
+      window.removeEventListener('pointerup', onWindowPointerUp, true)
+      window.removeEventListener('pointercancel', onWindowPointerCancel, true)
+      window.removeEventListener('mouseup', onWindowMouseUp, true)
+      window.removeEventListener('blur', onWindowBlur)
+      window.removeEventListener('pagehide', onLeavePage)
+      window.removeEventListener('popstate', onLeavePage)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      vv?.removeEventListener?.('scroll', onScroll)
+      vv?.removeEventListener?.('resize', onResize)
+      ro?.disconnect()
+    }
+  }, [confirming, clearConfirmPointerState, matchesConfirmPointer, pruneCancelPrevRects, closeStep])
+
+  useEffect(() => {
+    if (!returnFocusRef.current || confirming || busy) return
+    returnFocusRef.current = false
+    focusControlOrRefusal()
+  }, [confirming, busy, focusControlOrRefusal])
+
+  function snapshotDisplacedFields() {
+    if (!displacedGuards || !guardKey) return
+    const rects = snapshotPriorFieldRects(control.current)
+    if (rects.length > 0) {
+      displacedGuards.set(guardKey, {
+        rects,
+        priorHoldRect: readRect(control.current),
+        scrollY: typeof window.scrollY === 'number' ? window.scrollY : 0,
+        refused: false,
+        refusedAt: null,
+        outsideAnchor: null,
+      })
+    }
   }
-  function start() {
-    if (!ready || timer.current !== null) return
+
+  function isBlockedByDisplacedField(ev: { clientX?: number; clientY?: number }): boolean {
+    if (!displacedGuards || !guardKey) return false
+    const guard = displacedGuards.get(guardKey)
+    if (!guard || !guard.refused || guard.rects.length === 0) return false
+    if (guard.refusedAt !== null && Date.now() - guard.refusedAt > DISPLACED_GUARD_TTL_MS) {
+      displacedGuards.delete(guardKey)
+      return false
+    }
+    if (!hasPointCoords(ev)) return false
+    const pt: ScreenPoint = {
+      x: typeof ev.clientX === 'number' ? ev.clientX : 0,
+      y: typeof ev.clientY === 'number' ? ev.clientY : 0,
+    }
+    const holdRect = readRect(control.current)
+    const curScrollY = typeof window.scrollY === 'number' ? window.scrollY : 0
+    const scrolled = Math.abs(curScrollY - guard.scrollY) > 0.5
+    const holdMoved = holdRect !== null
+      && guard.priorHoldRect !== null
+      && Math.abs(holdRect.top - guard.priorHoldRect.top) > 0.5
+    const overlaps = holdRect !== null
+      && guard.rects.some((r) => rectsOverlap(holdRect, r, TOUCH_FUZZ_PX))
+    if (holdRect !== null) {
+      if (!overlaps || (guard.priorHoldRect !== null && !scrolled && !holdMoved)) {
+        displacedGuards.delete(guardKey)
+        return false
+      }
+    } else if (!scrolled) {
+      return false
+    }
+    if (guard.rects.some((r) => isPointInRect(pt, r, TOUCH_FUZZ_PX))) return true
+    displacedGuards.delete(guardKey)
+    return false
+  }
+
+  function shouldBlockConfirmPointer(
+    ev: { clientX?: number; clientY?: number; pointerType?: string },
+    pointerTypeOverride?: string,
+    mutate = true,
+  ): boolean {
+    const now = Date.now()
+    if (now < confirmReadyAtRef.current) return true
+    pruneCancelPrevRects(now)
+    const hasCoords = hasPointCoords(ev)
+    const pt: ScreenPoint = {
+      x: typeof ev.clientX === 'number' ? ev.clientX : 0,
+      y: typeof ev.clientY === 'number' ? ev.clientY : 0,
+    }
+    const pType = pointerTypeOverride || ev.pointerType || ''
+    if (openTapPointRef.current && hasCoords && isNearPoint(pt, openTapPointRef.current, SAME_POINT_RADIUS_PX)) {
+      return true
+    }
+    if (
+      !parkedMouseMovedRef.current
+      && parkedMouseAtOpenRef.current
+      && hasCoords
+      && pType !== 'touch'
+      && isNearPoint(pt, parkedMouseAtOpenRef.current, SAME_POINT_RADIUS_PX)
+    ) {
+      return true
+    }
+    const pinnedCancel = cancelDisplacedNonTouchRef.current
+    if (
+      pinnedCancel
+      && pType !== 'touch'
+      && cancelBtnRef.current
+      && document.activeElement === cancelBtnRef.current
+      && hasCoords
+      && (
+        pinnedCancel.rects.some((r) => isPointInRect(pt, r, TOUCH_FUZZ_PX))
+        || (pinnedCancel.anchor !== null && isNearPoint(pt, pinnedCancel.anchor, TOUCH_FUZZ_PX))
+      )
+    ) {
+      return true
+    }
+    if (hasCoords && cancelPrevRectsRef.current.some((e) => isPointInRect(pt, e.rect, TOUCH_FUZZ_PX))) {
+      return true
+    }
+    if (reflowStaleAimRef.current) {
+      if (pType === 'touch' && hasCoords && cancelPrevRectsRef.current.length > 0) {
+        if (mutate) {
+          reflowStaleAimRef.current = false
+          reflowAnchorPointRef.current = null
+          cancelPrevRectsRef.current = []
+          cancelDisplacedNonTouchRef.current = null
+          lastReflowBurstAtRef.current = null
+          lastReflowSourceRef.current = null
+        }
+        return false
+      }
+      return true
+    }
+    return false
+  }
+
+  function consumeBlockedConfirmPointer() {
+    confirmReadyAtRef.current = Math.max(confirmReadyAtRef.current, Date.now() + CANCEL_DRAIN_MS)
+  }
+
+  const commit = async () => {
+    const wasPointer = pointerHold.current
+    const pointerId = activePointerId.current
+    const holdPoint = activeHoldPointRef.current
+    const holdPointerType = activeHoldPointerTypeRef.current
+    const holdVv = activeHoldVvRef.current
+    const startRect = holdStartRectRef.current
+    lastHoldTapPointRef.current = null
+    stop()
+    if (
+      draftKeyRef.current !== startedDraftKeyRef.current
+      || settleSignalRef.current !== startedSettleSignalRef.current
+      || seatEpochRef.current !== startedSeatEpochRef.current
+      || rectShifted(startRect, readRect(control.current))
+      || !isHoldContactIntact(control.current, wasPointer ? holdPoint : null, holdPointerType, wasPointer ? holdVv : null)
+    ) {
+      const now = Date.now()
+      cancelDrainUntil.current = now + CANCEL_DRAIN_MS
+      cancelClickUntil.current = now + CANCEL_DRAIN_MS
+      if (wasPointer) watchAbortedPointerRelease(pointerId)
+      return
+    }
+    if (!readyRef.current || sendingRef.current || inFlightRef.current) return
+    confirmingRef.current = false
+    staleConfirmRef.current = false
+    resetConfirmGuards()
+    if (mountedRef.current) setConfirming(false)
+    snapshotDisplacedFields()
+    const at = document.activeElement
+    const act = control.current?.closest('.escact')
+    const hadFocus = !at || at === document.body || at === control.current || Boolean(act && act.contains(at))
+    if (wasPointer) {
+      watchPostCommitPointer(pointerId)
+    }
+    const flightId = ++flightIdRef.current
+    const epoch = seatEpochRef.current
+    inFlightRef.current = true
+    if (mountedRef.current) setLocalSending(true)
+    try {
+      await onCommitRef.current()
+    } finally {
+      if (flightIdRef.current === flightId && seatEpochRef.current === epoch) {
+        inFlightRef.current = false
+        if (mountedRef.current) setLocalSending(false)
+        const nowAt = document.activeElement
+        const lostFocus = !nowAt || nowAt === document.body
+        if (hadFocus && lostFocus) {
+          returnFocusRef.current = true
+          if (!sendingRef.current) {
+            returnFocusRef.current = false
+            focusControlOrRefusal()
+          }
+        }
+      }
+    }
+  }
+
+  function start(
+    source: 'pointer' | 'key',
+    pointerId: number | null = null,
+    contactPoint: ScreenPoint | null = null,
+    pointerType = '',
+  ) {
+    if (!readyRef.current || sendingRef.current || inFlightRef.current || timer.current !== null) return
+    const now = Date.now()
+    if (now < cancelDrainUntil.current || (source === 'pointer' && now < settleUntil.current)) {
+      if (source === 'pointer') {
+        clearPostCommitPointerWatcher()
+        suppressClickUntil.current = 0
+        lastHoldTapPointRef.current = null
+        watchAbortedPointerRelease(pointerId)
+      }
+      return
+    }
+    clearPostCommitPointerWatcher()
+    clearAbortPointerWatcher()
+    suppressClickUntil.current = 0
+    if (confirmingRef.current) {
+      confirmingRef.current = false
+      staleConfirmRef.current = false
+      resetConfirmGuards()
+      if (mountedRef.current) setConfirming(false)
+    }
+    pointerHold.current = source === 'pointer'
+    activePointerId.current = source === 'pointer' ? pointerId : null
+    holdStartRectRef.current = readRect(control.current)
+    activeHoldPointRef.current = source === 'pointer' ? contactPoint : null
+    activeHoldPointerTypeRef.current = source === 'pointer' ? pointerType : ''
+    activeHoldVvRef.current = source === 'pointer' ? readVisualViewportSnap() : null
+    holdStartedAt.current = source === 'pointer' ? now : 0
+    startedDraftKeyRef.current = draftKeyRef.current
+    startedSettleSignalRef.current = settleSignalRef.current
+    startedSeatEpochRef.current = seatEpochRef.current
     setHolding(true)
     timer.current = setTimeout(commit, HOLD_MS)
+    const onHoldWindowBlur = () => abortHold(false, true, false)
+    const onHoldHide = () => abortHold(false, true, false)
+    const onHoldVisibilityChange = () => {
+      if (isDocumentHidden()) onHoldHide()
+    }
+    const onHoldPopState = () => abortHold(false, true, true)
+    const onHoldViewportShift = () => {
+      if (timer.current === null) return
+      if (
+        rectShifted(holdStartRectRef.current, readRect(control.current))
+        || !isHoldContactIntact(
+          control.current,
+          pointerHold.current ? activeHoldPointRef.current : null,
+          activeHoldPointerTypeRef.current,
+          pointerHold.current ? activeHoldVvRef.current : null,
+        )
+      ) {
+        abortHold(false, true, true)
+      }
+    }
+    window.addEventListener('blur', onHoldWindowBlur)
+    window.addEventListener('pagehide', onHoldHide)
+    window.addEventListener('popstate', onHoldPopState)
+    document.addEventListener('visibilitychange', onHoldVisibilityChange)
+    window.addEventListener('scroll', onHoldViewportShift, { capture: true, passive: true })
+    window.addEventListener('resize', onHoldViewportShift, { passive: true })
+    const holdVv = validVisualViewport()
+    holdVv?.addEventListener?.('scroll', onHoldViewportShift, { passive: true })
+    holdVv?.addEventListener?.('resize', onHoldViewportShift, { passive: true })
+    if (source === 'pointer') {
+      const onHoldPointerUp = (ev: PointerEvent) => {
+        if (timer.current === null || !pointerHold.current) return
+        if (isSecondaryPointer(ev) || ignorePointerEvent(ev)) return
+        const pad = ev.pointerType === 'touch' ? TOUCH_FUZZ_PX : 0
+        if (!isInsideElement(control.current, ev, pad)) {
+          abortHold(false, true, false)
+        }
+      }
+      const onHoldPointerCancel = (ev: PointerEvent) => {
+        if (timer.current === null || !pointerHold.current) return
+        if (isSecondaryPointer(ev) || ignorePointerEvent(ev)) return
+        abortHold(false, true, false)
+      }
+      const onHoldPointerMove = (ev: PointerEvent) => {
+        if (timer.current === null || !pointerHold.current) return
+        if (isSecondaryPointer(ev) || ignorePointerEvent(ev)) return
+        if (rectShifted(holdStartRectRef.current, readRect(control.current))) {
+          abortHold(false, true, true)
+          return
+        }
+        if (!hasPointCoords(ev)) return
+        const pt: ScreenPoint = { x: ev.clientX, y: ev.clientY }
+        const vvSnap = readVisualViewportSnap()
+        activeHoldPointRef.current = pt
+        activeHoldVvRef.current = vvSnap
+        const pType = ev.pointerType || activeHoldPointerTypeRef.current
+        if (!isHoldContactIntact(control.current, pt, pType, vvSnap)) {
+          abortHold(false, true, true)
+        }
+      }
+      window.addEventListener('pointerup', onHoldPointerUp, true)
+      window.addEventListener('pointercancel', onHoldPointerCancel, true)
+      window.addEventListener('pointermove', onHoldPointerMove, { capture: true, passive: true })
+      activeHoldCleanupRef.current = () => {
+        window.removeEventListener('blur', onHoldWindowBlur)
+        window.removeEventListener('pagehide', onHoldHide)
+        window.removeEventListener('popstate', onHoldPopState)
+        document.removeEventListener('visibilitychange', onHoldVisibilityChange)
+        window.removeEventListener('scroll', onHoldViewportShift, { capture: true })
+        window.removeEventListener('resize', onHoldViewportShift)
+        holdVv?.removeEventListener?.('scroll', onHoldViewportShift)
+        holdVv?.removeEventListener?.('resize', onHoldViewportShift)
+        window.removeEventListener('pointerup', onHoldPointerUp, true)
+        window.removeEventListener('pointercancel', onHoldPointerCancel, true)
+        window.removeEventListener('pointermove', onHoldPointerMove, { capture: true })
+      }
+    } else {
+      activeHoldCleanupRef.current = () => {
+        window.removeEventListener('blur', onHoldWindowBlur)
+        window.removeEventListener('pagehide', onHoldHide)
+        window.removeEventListener('popstate', onHoldPopState)
+        document.removeEventListener('visibilitychange', onHoldVisibilityChange)
+        window.removeEventListener('scroll', onHoldViewportShift, { capture: true })
+        window.removeEventListener('resize', onHoldViewportShift)
+        holdVv?.removeEventListener?.('scroll', onHoldViewportShift)
+        holdVv?.removeEventListener?.('resize', onHoldViewportShift)
+      }
+    }
   }
+
+  function openStep(openPoint: ScreenPoint | null = null) {
+    if (!readyRef.current || confirmingRef.current || sendingRef.current || inFlightRef.current) return
+    const stillDownPointer =
+      (timer.current !== null && pointerHold.current)
+        ? { pointerId: activePointerId.current }
+        : completedPointerPendingRelease.current
+          ? { pointerId: completedPointerId.current }
+          : abortedPointerPendingRelease.current
+            ? { pointerId: abortedPointerId.current }
+            : null
+    if (timer.current !== null) stop()
+    clearPostCommitPointerWatcher()
+    clearAbortPointerWatcher()
+    suppressClickUntil.current = 0
+    if (stillDownPointer !== null) {
+      watchAbortedPointerRelease(stillDownPointer.pointerId)
+    }
+    resetConfirmGuards()
+    confirmReadyAtRef.current = Date.now() + CANCEL_DRAIN_MS
+    openTapPointRef.current = openPoint
+    if (openPoint === null && lastParkedMousePointRef.current !== null) {
+      parkedMouseAtOpenRef.current = lastParkedMousePointRef.current
+      parkedMouseMovedRef.current = false
+    } else {
+      parkedMouseAtOpenRef.current = null
+      parkedMouseMovedRef.current = true
+    }
+    staleConfirmRef.current = false
+    stepDraftKeyRef.current = draftKeyRef.current
+    stepSettleSignalRef.current = settleSignalRef.current
+    stepSeatEpochRef.current = seatEpochRef.current
+    confirmingRef.current = true
+    setConfirming(true)
+  }
+
+  async function confirm() {
+    if (
+      !readyRef.current
+      || sendingRef.current
+      || inFlightRef.current
+      || draftKeyRef.current !== stepDraftKeyRef.current
+      || settleSignalRef.current !== stepSettleSignalRef.current
+      || seatEpochRef.current !== stepSeatEpochRef.current
+    ) {
+      return
+    }
+    snapshotDisplacedFields()
+    const hadFocus = Boolean(stepRef.current?.contains(document.activeElement))
+    const flightId = ++flightIdRef.current
+    const epoch = seatEpochRef.current
+    inFlightRef.current = true
+    if (mountedRef.current) setLocalSending(true)
+    try {
+      await onCommitRef.current()
+    } finally {
+      if (flightIdRef.current === flightId && seatEpochRef.current === epoch) {
+        inFlightRef.current = false
+        if (mountedRef.current) setLocalSending(false)
+        const at = document.activeElement
+        const stillHere = !at || at === document.body || Boolean(stepRef.current?.contains(at))
+        returnFocusRef.current = hadFocus && stillHere
+        confirmingRef.current = false
+        staleConfirmRef.current = false
+        resetConfirmGuards()
+        if (mountedRef.current) setConfirming(false)
+      }
+    }
+  }
+
+  const confirmId = named ? `${named.act}-confirm` : undefined
   return (
     <div className="actrow">
       <button
         type="button"
+        ref={control}
         // a row's hold names its row first (issue 1090); the assign form,
         // which is no row, passes no `named` and stays as it was
         id={named && named.act}
         className={`fill signhold${holding ? ' holding' : ''}`}
-        disabled={!ready}
+        disabled={!ready || busy}
         aria-labelledby={named && `${named.name} ${named.act}`}
         aria-describedby={named ? `${named.description} ${weightId}` : weightId}
-        // POINTER-HOLD OR SPACE-HOLD, NEVER ENTER (§7.5's keyboard law):
-        // an act on the record must not land on a keypress that happens to
-        // be where the focus was. Enter is swallowed.
-        onPointerDown={start}
-        onPointerUp={stop}
-        onPointerLeave={stop}
-        onPointerCancel={stop}
-        onKeyDown={(ev) => {
-          if (ev.key === 'Enter') ev.preventDefault()
-          if (ev.key === ' ' && !ev.repeat) { ev.preventDefault(); start() }
+        // POINTER-HOLD OR SPACE-HOLD, OR TWO SEPARATE PRESSES (issue 961):
+        // Enter or a short click opens `.confirmstep` without committing;
+        // only activating Confirm or completing the 900ms hold commits.
+        onPointerDown={(ev) => {
+          if (isNonPrimaryPointer(ev) || ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return
+          if (isBlockedByDisplacedField(ev)) {
+            ev.preventDefault()
+            return
+          }
+          if (!readyRef.current || sendingRef.current || inFlightRef.current || timer.current !== null) return
+          const pt = hasPointCoords(ev) ? { x: ev.clientX, y: ev.clientY } : null
+          const pid = typeof ev.pointerId === 'number' ? ev.pointerId : null
+          const now = Date.now()
+          if (now < cancelDrainUntil.current || now < settleUntil.current) {
+            clearPostCommitPointerWatcher()
+            suppressClickUntil.current = 0
+            lastHoldTapPointRef.current = null
+            watchAbortedPointerRelease(pid)
+            return
+          }
+          clearPostCommitPointerWatcher()
+          clearAbortPointerWatcher()
+          suppressClickUntil.current = 0
+          if (pt) lastHoldTapPointRef.current = pt
+          start('pointer', pid, pt, ev.pointerType || '')
         }}
-        onKeyUp={(ev) => { if (ev.key === ' ') stop() }}
-        onBlur={stop}
+        onPointerUp={(ev) => {
+          if (ignorePointerEvent(ev)) return
+          if (hasPointCoords(ev)) {
+            lastHoldTapPointRef.current = { x: ev.clientX, y: ev.clientY }
+          }
+          releasePointer()
+        }}
+        onPointerLeave={(ev) => { if (!ignorePointerEvent(ev)) cancelLeave() }}
+        onPointerCancel={(ev) => { if (!ignorePointerEvent(ev)) cancelPointerCancel() }}
+        onTouchMove={() => {
+          if (timer.current === null || !pointerHold.current) return
+          if (rectShifted(holdStartRectRef.current, readRect(control.current))) {
+            abortHold(false, true, true)
+          }
+        }}
+        onTouchCancel={() => cancelPointerCancel()}
+        onContextMenu={cancelInterrupt}
+        onClick={(ev) => {
+          if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return
+          if (hasPointCoords(ev)) {
+            if (isBlockedByDisplacedField(ev)) {
+              lastHoldTapPointRef.current = null
+              return
+            }
+          } else if (displacedGuards && guardKey) {
+            displacedGuards.delete(guardKey)
+          }
+          const now = Date.now()
+          if (completedPointerPendingRelease.current) {
+            const leftBeforeClick = leftWhileCompletedRef.current
+            clearPostCommitPointerWatcher()
+            suppressClickUntil.current = 0
+            if (!leftBeforeClick) {
+              lastHoldTapPointRef.current = null
+              return
+            }
+          }
+          if (abortedPointerPendingRelease.current) {
+            clearAbortPointerWatcher()
+            suppressClickUntil.current = 0
+            lastHoldTapPointRef.current = null
+            return
+          }
+          if (now < suppressClickUntil.current) {
+            suppressClickUntil.current = 0
+            lastHoldTapPointRef.current = null
+            return
+          }
+          if (now < cancelClickUntil.current || now < settleUntil.current) {
+            lastHoldTapPointRef.current = null
+            return
+          }
+          const openPoint = hasPointCoords(ev)
+            ? { x: ev.clientX, y: ev.clientY }
+            : lastHoldTapPointRef.current
+          lastHoldTapPointRef.current = null
+          openStep(openPoint)
+        }}
+        onKeyDown={(ev) => {
+          if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return
+          if (ev.key === 'Enter') {
+            ev.preventDefault()
+            if (!ev.repeat) {
+              if (displacedGuards && guardKey) displacedGuards.delete(guardKey)
+              lastHoldTapPointRef.current = null
+              openStep(null)
+            }
+            return
+          }
+          if (ev.key === ' ') {
+            ev.preventDefault()
+            if (!ev.repeat) {
+              if (displacedGuards && guardKey) displacedGuards.delete(guardKey)
+              start('key')
+            }
+          }
+        }}
+        onKeyUp={(ev) => {
+          if (ev.key === ' ') {
+            ev.preventDefault()
+            if (timer.current !== null && !pointerHold.current) {
+              abortHold(false, true, false)
+            }
+          }
+        }}
+        onBlur={cancelBlur}
       >
         {label}
         {/* the accountability line, never optional — Round 1's unification:
@@ -296,8 +2151,151 @@ function HoldToSign(
       {/* §5.2's law — the consequence beside the button, and what the
           record will and will not say. ⚑ build-authored, per act. */}
       {children}
+      {confirming && (
+        <div
+          role="group"
+          aria-label={named ? undefined : CONFIRM(label)}
+          aria-labelledby={named && confirmId ? `${named.name} ${confirmId}` : undefined}
+          aria-describedby={named ? named.description : weightId}
+          tabIndex={-1}
+          ref={stepRef}
+          className="confirmstep"
+          onKeyDown={(ev) => {
+            clearConfirmPointerState()
+            if (ev.key === 'Escape') {
+              ev.preventDefault()
+              if (!sendingRef.current && !inFlightRef.current) closeStep(true)
+            }
+          }}
+          onBlur={(ev) => {
+            if (sendingRef.current || inFlightRef.current) return
+            const next = ev.relatedTarget
+            if (!(next instanceof Node) || !stepRef.current?.contains(next)) closeStep(false)
+          }}
+        >
+          <small>{small}</small>{' '}
+          <button
+            type="button"
+            ref={confirmBtnRef}
+            className="fill"
+            id={confirmId}
+            aria-labelledby={named && confirmId ? `${named.name} ${confirmId}` : undefined}
+            aria-describedby={named ? named.description : weightId}
+            disabled={!ready || busy}
+            onPointerDown={(ev) => {
+              if (isNonPrimaryPointer(ev) || ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return
+              const blocked = shouldBlockConfirmPointer(ev)
+              if (blocked) {
+                ev.preventDefault()
+                consumeBlockedConfirmPointer()
+              }
+              confirmPointerActRef.current = {
+                pointerId: typeof ev.pointerId === 'number' ? ev.pointerId : null,
+                pointerType: ev.pointerType || '',
+                blocked,
+                endedAt: null,
+              }
+            }}
+            onMouseDown={(ev) => {
+              if (ev.button !== 0 || ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return
+              const now = Date.now()
+              const act = confirmPointerActRef.current
+              if (isConfirmPointerActLive(act, now)) {
+                if (act && act.blocked) ev.preventDefault()
+                return
+              }
+              const blocked = shouldBlockConfirmPointer(ev, 'mouse')
+              if (blocked) {
+                ev.preventDefault()
+                consumeBlockedConfirmPointer()
+              }
+              confirmPointerActRef.current = {
+                pointerId: null,
+                pointerType: 'mouse',
+                blocked,
+                endedAt: null,
+              }
+            }}
+            onPointerCancel={(ev) => {
+              if (!matchesConfirmPointer(ev)) return
+              clearConfirmPointerState()
+            }}
+            onContextMenu={() => clearConfirmPointerState()}
+            onFocus={() => {
+              const now = Date.now()
+              if (isConfirmPointerActLive(confirmPointerActRef.current, now)) return
+              clearConfirmPointerState()
+              openTapPointRef.current = null
+              reflowStaleAimRef.current = false
+              reflowAnchorPointRef.current = null
+              cancelPrevRectsRef.current = []
+              cancelDisplacedNonTouchRef.current = null
+              lastReflowBurstAtRef.current = null
+              lastReflowSourceRef.current = null
+              confirmReadyAtRef.current = 0
+            }}
+            onClick={(ev) => {
+              if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return
+              const now = Date.now()
+              const act = confirmPointerActRef.current
+              const liveAct = isConfirmPointerActLive(act, now) ? act : null
+              clearConfirmPointerState()
+              if (liveAct && liveAct.blocked) return
+              const isPointerClick = liveAct !== null || hasPointCoords(ev)
+              if (isPointerClick && shouldBlockConfirmPointer(ev, liveAct ? liveAct.pointerType : undefined)) {
+                consumeBlockedConfirmPointer()
+                return
+              }
+              void confirm()
+            }}
+          >
+            {CONFIRM(label)}
+          </button>{' '}
+          <button
+            type="button"
+            ref={cancelBtnRef}
+            className="quiet"
+            disabled={busy}
+            onFocus={() => {
+              const r = readRect(cancelBtnRef.current)
+              if (r) cancelLastRectRef.current = r
+            }}
+            onBlur={() => {
+              if (isConfirmPointerActLive(confirmPointerActRef.current, Date.now())) return
+              cancelDisplacedNonTouchRef.current = null
+            }}
+            onPointerEnter={() => {
+              const r = readRect(cancelBtnRef.current)
+              if (r) cancelLastRectRef.current = r
+            }}
+            onClick={() => { if (!sendingRef.current && !inFlightRef.current) closeStep(true) }}
+          >
+            {CANCEL}
+          </button>
+        </div>
+      )}
     </div>
   )
+}
+
+/** §7.3 / DON'T 2 — amber ATTENTION refusal with programmatic focus reachability
+ *  when focus was left on `document.body` or inside this act (never stealing
+ *  focus from another form or sign-in). */
+function RefusalNote({ message }: { message: string | null }) {
+  const ref = useRef<HTMLParagraphElement | null>(null)
+  const prev = useRef<string | null>(null)
+  useEffect(() => {
+    const changed = message !== null && message !== prev.current
+    prev.current = message
+    if (!changed || !ref.current) return
+    const at = document.activeElement
+    const act = ref.current.closest('.escact')
+    if (!at || at === document.body || (act !== null && act.contains(at))) {
+      focusWithoutDisplacing(ref.current)
+    }
+  }, [message])
+  if (!message) return null
+  return <p className="refused" role="status" tabIndex={-1} ref={ref}>{message}</p>
 }
 
 /** One act's POST, the siblings' wire shape: the server's own `detail`
@@ -308,11 +2306,17 @@ async function post(url: string, body: unknown, fallback: string,
   // The act's answer passes through its `useAct` (ruling 213, issue 534): a
   // 401 asks the session seam, and an accepted act empties the drafts it
   // carried. The act still throws its own refusal below.
-  const r = answer(await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  }))
+  let r: Response
+  try {
+    r = answer(await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }))
+  } catch (err) {
+    const raw = err instanceof Error ? err.message : ''
+    throw new Error(visibleOrFallback(raw, fallback))
+  }
   if (!r.ok) {
     const parsed = await r.json().catch(() => null)
     try {
@@ -352,8 +2356,8 @@ function Unsigned({ act }: { act: string }) {
  *  claim an answered page most invites: the breach beneath it is NOT
  *  closed by this — its own row keeps its own act on its own surface. */
 function AckPageAct(
-  { p, seat, onActed }:
-  { p: DispatchPage; seat: Seat | null; onActed: () => void },
+  { p, seat, seatEpoch, onActed }:
+  { p: DispatchPage; seat: Seat | null; seatEpoch: number; onActed: () => void },
 ) {
   const answer = useAct()
   // ONE `url`, the act's own: the key of its mark in flight and the
@@ -364,17 +2368,23 @@ function AckPageAct(
   // in flight is the seat's, not this mount's (issue 941, slice 0)
   const [sending, once] = useInFlight(url)
   const [refused, setRefused] = useRefusal(url)
+  const seatEpochRef = useRef(seatEpoch)
+  seatEpochRef.current = seatEpoch
   const commit = () => once(acknowledge)
   async function acknowledge() {
+    const startedEpoch = seatEpochRef.current
     setRefused(null)
     try {
       // THE BODY IS EMPTY AND THE SERVER FORBIDS MORE (`AckIn`,
       // extra=forbid) — the actor comes from the session or the request
       // is refused.
       await post(url, {}, 'the acknowledgment was refused', answer)
+      if (seatEpochRef.current !== startedEpoch) return
       onActed()
     } catch (err) {
-      setRefused((err as Error).message, authEpochOf(err))
+      if (seatEpochRef.current !== startedEpoch) return
+      const msg = visibleOrFallback(err instanceof Error ? err.message : '', 'the acknowledgment was refused')
+      setRefused(msg, authEpochOf(err))
     }
   }
   if (!seat) return <Unsigned act="acknowledge this page" />
@@ -382,6 +2392,8 @@ function AckPageAct(
     <div className="escact">
       <HoldToSign
         ready={!sending}
+        sending={sending}
+        seatEpoch={seatEpoch}
         label="Hold to acknowledge the page"
         small={`acknowledged by ${seat.display_name} · sealed`}
         weightId={`weight-p-${p.page_id}`}
@@ -396,12 +2408,7 @@ function AckPageAct(
           </span>
         </p>
       </HoldToSign>
-      {refused && (
-        // §7.3 / DON'T 2 — amber ATTENTION carrying the server's sentence,
-        // never alarm, and the row STAYS OPEN: a refused act must leave the
-        // page exactly where it was.
-        <p className="refused" role="status">{refused}</p>
-      )}
+      <RefusalNote message={refused} />
     </div>
   )
 }
@@ -413,35 +2420,78 @@ type ManualOutcome = '' | 'attempted' | 'reached' | 'unreachable'
  *  or claims that a wire receipt reached a person. The server derives actor
  *  from the session and refuses a second record or an answered page. */
 function ManualFallbackAct(
-  { p, seat, onActed }:
-  { p: DispatchPage; seat: Seat | null; onActed: () => void },
+  { p, seat, seatEpoch, keptReachedSlots, displacedGuards, onActed }:
+  { p: DispatchPage; seat: Seat | null; seatEpoch: number; keptReachedSlots: Set<string>; displacedGuards: Map<string, DisplacedFieldGuard>; onActed: () => void },
 ) {
-  // the outcome is kept with the reference: without it the reference's box
-  // is not on screen, and choosing again empties it
+  // the outcome is kept with the reference; once Reached is selected, the
+  // reference slot stays mounted (disabled & cleared) across subsequent
+  // outcome switches — including intermediate empty selections and refreshes —
+  // so the Hold button never collapses upward onto the reference input's
+  // coordinates (issue 3671), resetting only after an accepted submit clears
+  // the form.
   const [chosen, setOutcome] = useDraft(`manual-outcome:${p.page_id}`)
   const outcome = chosen as ManualOutcome
   const [reachedRef, setReachedRef] = useDraft(`manual:${p.page_id}`)
-  const answer = useAct(setOutcome, setReachedRef)
+  const [reachedSlotDraft, setReachedSlotDraft] = useDraft(`manual-slot:${p.page_id}`)
+  const answer = useAct(setOutcome, setReachedRef, setReachedSlotDraft)
   const url = `/api/console/pages/${p.page_id}/manual-fallback`
   // in flight is the seat's, not this mount's (issue 941, slice 0)
   const [sending, once] = useInFlight(url)
   const [refused, setRefused] = useRefusal(url)
+  const keepReachedSlot = reachedSlotDraft === '1' || keptReachedSlots.has(p.page_id)
+  const [settleSignal, setSettleSignal] = useState(0)
+  const prevOutcomeRef = useRef<ManualOutcome>(outcome)
+  const prevSendingRef = useRef(sending)
+  const crossMountSettleRef = useRef(0)
+  if (prevOutcomeRef.current !== outcome) {
+    const prev = prevOutcomeRef.current
+    prevOutcomeRef.current = outcome
+    if ((prev !== '' && outcome !== '') || (keepReachedSlot && outcome !== '' && outcome !== 'reached')) {
+      crossMountSettleRef.current += 1
+    }
+  }
+  const effectiveSettleSignal = settleSignal + crossMountSettleRef.current
+  useEffect(() => {
+    if (outcome === 'reached') {
+      keptReachedSlots.add(p.page_id)
+      if (reachedSlotDraft !== '1') setReachedSlotDraft('1')
+    } else if (outcome === '' && (sending || prevSendingRef.current)) {
+      keptReachedSlots.delete(p.page_id)
+      if (reachedSlotDraft !== '') setReachedSlotDraft('')
+    }
+    prevSendingRef.current = sending
+  }, [outcome, sending, p.page_id, keptReachedSlots, reachedSlotDraft, setReachedSlotDraft])
+  const showReachedSlot = outcome === 'reached' || keepReachedSlot
   const ready = outcome !== '' && !sending &&
     (outcome !== 'reached' || /^[!-~]{1,64}$/.test(reachedRef))
   // issue 1090: each box and the hold are named by this page's row
   const row = pageNamed(p.page_id, `manual-hold-${p.page_id}`)
+  const seatEpochRef = useRef(seatEpoch)
+  seatEpochRef.current = seatEpoch
 
   const commit = () => once(record)
   async function record() {
+    const startedEpoch = seatEpochRef.current
     setRefused(null)
     try {
       const body = outcome === 'reached'
         ? { outcome, reached_ref: reachedRef }
         : { outcome }
       await post(url, body, 'the manual-path record was refused', answer)
+      if (seatEpochRef.current !== startedEpoch) return
+      keptReachedSlots.delete(p.page_id)
+      displacedGuards.delete(p.page_id)
+      if (reachedSlotDraft !== '') setReachedSlotDraft('')
       onActed()
     } catch (err) {
-      setRefused((err as Error).message, authEpochOf(err))
+      if (seatEpochRef.current !== startedEpoch) return
+      const guard = displacedGuards.get(p.page_id)
+      if (guard) {
+        guard.refused = true
+        guard.refusedAt = Date.now()
+      }
+      const msg = visibleOrFallback(err instanceof Error ? err.message : '', 'the manual-path record was refused')
+      setRefused(msg, authEpochOf(err))
     }
   }
 
@@ -471,8 +2521,23 @@ function ManualFallbackAct(
             value={outcome}
             disabled={sending}
             onChange={(ev) => {
+              const next = ev.target.value as ManualOutcome
+              const prev = outcome
+              displacedGuards.delete(p.page_id)
               setRefused(null)
-              setOutcome(ev.target.value as ManualOutcome)
+              const willKeepReached = keepReachedSlot || prev === 'reached' || next === 'reached'
+              if (willKeepReached) {
+                keptReachedSlots.add(p.page_id)
+                if (reachedSlotDraft !== '1') setReachedSlotDraft('1')
+              }
+              if (
+                (prev !== '' && next !== prev)
+                || (willKeepReached && next !== '' && next !== 'reached' && next !== prev)
+              ) {
+                setSettleSignal((n) => n + 1)
+              }
+              prevOutcomeRef.current = next
+              setOutcome(next)
               setReachedRef('')
             }}
           >
@@ -481,7 +2546,7 @@ function ManualFallbackAct(
             <option value="reached">Reached</option>
             <option value="unreachable">Unreachable</option>
           </select>
-          {outcome === 'reached' && (
+          {showReachedSlot && (
             <>
               <label className="reasonlabel" htmlFor={`manual-reached-${p.page_id}`}
                      id={`manual-reached-label-${p.page_id}`}>
@@ -495,22 +2560,32 @@ function ManualFallbackAct(
                 type="text"
                 maxLength={64}
                 autoComplete="off"
-                value={reachedRef}
-                disabled={sending}
-                onChange={(ev) => { setRefused(null); setReachedRef(ev.target.value) }}
+                value={outcome === 'reached' ? reachedRef : ''}
+                disabled={sending || outcome !== 'reached'}
+                onChange={(ev) => {
+                  if (outcome !== 'reached') return
+                  displacedGuards.delete(p.page_id)
+                  setRefused(null)
+                  setReachedRef(ev.target.value)
+                }}
               />
             </>
           )}
           <HoldToSign
-            key={`${outcome}:${reachedRef}`}
             ready={ready}
+            sending={sending}
+            seatEpoch={seatEpoch}
+            draftKey={`${outcome}\u0000${reachedRef}`}
+            settleSignal={effectiveSettleSignal}
+            displacedGuards={displacedGuards}
+            guardKey={p.page_id}
             label="Hold to record manual path"
             small={`Record as ${seat.display_name}`}
             weightId={`manual-weight-${p.page_id}`}
             named={row}
             onCommit={commit}
           >
-            {refused && <p className="refused" role="status">{refused}</p>}
+            <RefusalNote message={refused} />
           </HoldToSign>
         </>
       )}
@@ -527,8 +2602,8 @@ function ManualFallbackAct(
  *  reason. The lead clause keeps the atom's one load-bearing sentence:
  *  the acknowledgment itself stays the assignee's alone. */
 function OnBehalfAct(
-  { a, seat, onActed }:
-  { a: DispatchAssignment; seat: Seat; onActed: () => void },
+  { a, seat, seatEpoch, onActed }:
+  { a: DispatchAssignment; seat: Seat; seatEpoch: number; onActed: () => void },
 ) {
   const [reason, setReason] = useDraft(`on-behalf:${a.assignment_id}`)
   const answer = useAct(setReason)
@@ -540,17 +2615,23 @@ function OnBehalfAct(
   const ready = hasVisibleCharacter(reason) && !sending
   // issue 1090: the box and the hold are named by this assignment's row
   const row = assignmentNamed(a.assignment_id, `behalf-hold-${a.assignment_id}`)
+  const seatEpochRef = useRef(seatEpoch)
+  seatEpochRef.current = seatEpoch
   const commit = () => once(close)
   async function close() {
+    const startedEpoch = seatEpochRef.current
     setRefused(null)
     try {
       // The reason is the body's ONE fact — both names come from the
       // record (`OnBehalfIn`, extra=forbid: `by` is the session's
       // witnessed operator, `for` is the assignee on the row).
       await post(url, { reason }, 'the close was refused', answer)
+      if (seatEpochRef.current !== startedEpoch) return
       onActed()
     } catch (err) {
-      setRefused((err as Error).message, authEpochOf(err))
+      if (seatEpochRef.current !== startedEpoch) return
+      const msg = visibleOrFallback(err instanceof Error ? err.message : '', 'the close was refused')
+      setRefused(msg, authEpochOf(err))
     }
   }
   return (
@@ -578,6 +2659,9 @@ function OnBehalfAct(
       />
       <HoldToSign
         ready={ready}
+        sending={sending}
+        seatEpoch={seatEpoch}
+        draftKey={reason}
         label="Hold to close on their behalf"
         small={`closed on behalf by ${seat.display_name} · reason `
           + 'required · sealed'}
@@ -594,9 +2678,7 @@ function OnBehalfAct(
           </span>
         </p>
       </HoldToSign>
-      {refused && (
-        <p className="refused" role="status">{refused}</p>
-      )}
+      <RefusalNote message={refused} />
     </div>
   )
 }
@@ -613,6 +2695,7 @@ function ReassignAct(
   { a, seat, onActed }:
   { a: DispatchAssignment; seat: Seat; onActed: () => void },
 ) {
+  const seatEpoch = useContext(DispatchSeatEpoch)
   const [reason, setReason] = useDraft(`reassign:${a.assignment_id}`)
   const [assignee, setAssignee] = useDraft(`reassign-to:${a.assignment_id}`)
   const answer = useAct(setReason, setAssignee)
@@ -628,8 +2711,11 @@ function ReassignAct(
     && Number.isInteger(mins) && mins > 0 && !sending
   // issue 1090: the three boxes and the hold are named by this assignment's row
   const row = assignmentNamed(a.assignment_id, `reassign-hold-${a.assignment_id}`)
+  const seatEpochRef = useRef(seatEpoch)
+  seatEpochRef.current = seatEpoch
   const commit = () => once(reassign)
   async function reassign() {
+    const startedEpoch = seatEpochRef.current
     setRefused(null)
     try {
       // Three facts and nothing else — the human is the session's
@@ -638,9 +2724,12 @@ function ReassignAct(
                  { assignee_ref: assignee.trim(), ack_minutes: mins,
                    reason },
                  'the reassignment was refused', answer)
+      if (seatEpochRef.current !== startedEpoch) return
       onActed()
     } catch (err) {
-      setRefused((err as Error).message, authEpochOf(err))
+      if (seatEpochRef.current !== startedEpoch) return
+      const msg = visibleOrFallback(err instanceof Error ? err.message : '', 'the reassignment was refused')
+      setRefused(msg, authEpochOf(err))
     }
   }
   return (
@@ -689,6 +2778,9 @@ function ReassignAct(
       />
       <HoldToSign
         ready={ready}
+        sending={sending}
+        seatEpoch={seatEpoch}
+        draftKey={`${assignee}\u0000${minutes}\u0000${reason}`}
         label="Hold to reassign"
         small={`reassigned by ${seat.display_name} · reason required `
           + '· sealed'}
@@ -705,9 +2797,7 @@ function ReassignAct(
           </span>
         </p>
       </HoldToSign>
-      {refused && (
-        <p className="refused" role="status">{refused}</p>
-      )}
+      <RefusalNote message={refused} />
     </div>
   )
 }
@@ -721,32 +2811,40 @@ function ReassignAct(
  *  witnessed seat gets the ON-BEHALF ceremony instead — the 4AM
  *  council's lawful other-seat path, its own act in its own name. */
 function AckAssignmentAct(
-  { a, seat, onActed }:
-  { a: DispatchAssignment; seat: Seat | null; onActed: () => void },
+  { a, seat, seatEpoch, onActed }:
+  { a: DispatchAssignment; seat: Seat | null; seatEpoch: number; onActed: () => void },
 ) {
   const answer = useAct()
   const url = `/api/console/assignments/${a.assignment_id}/acknowledge`
   // in flight is the seat's, not this mount's (issue 941, slice 0)
   const [sending, once] = useInFlight(url)
   const [refused, setRefused] = useRefusal(url)
+  const seatEpochRef = useRef(seatEpoch)
+  seatEpochRef.current = seatEpoch
   const commit = () => once(acknowledge)
   async function acknowledge() {
+    const startedEpoch = seatEpochRef.current
     setRefused(null)
     try {
       await post(url, {}, 'the acknowledgment was refused', answer)
+      if (seatEpochRef.current !== startedEpoch) return
       onActed()
     } catch (err) {
-      setRefused((err as Error).message, authEpochOf(err))
+      if (seatEpochRef.current !== startedEpoch) return
+      const msg = visibleOrFallback(err instanceof Error ? err.message : '', 'the acknowledgment was refused')
+      setRefused(msg, authEpochOf(err))
     }
   }
   if (!seat) return <Unsigned act="acknowledge this assignment" />
   if (a.assignee_ref !== seat.handle) {
-    return <OnBehalfAct a={a} seat={seat} onActed={onActed} />
+    return <OnBehalfAct a={a} seat={seat} seatEpoch={seatEpoch} onActed={onActed} />
   }
   return (
     <div className="escact">
       <HoldToSign
         ready={!sending}
+        sending={sending}
+        seatEpoch={seatEpoch}
         label="Hold to acknowledge the assignment"
         small={`acknowledged by ${seat.display_name} · sealed`}
         weightId={`weight-a-${a.assignment_id}`}
@@ -762,9 +2860,7 @@ function AckAssignmentAct(
           </span>
         </p>
       </HoldToSign>
-      {refused && (
-        <p className="refused" role="status">{refused}</p>
-      )}
+      <RefusalNote message={refused} />
     </div>
   )
 }
@@ -774,7 +2870,7 @@ function AckAssignmentAct(
  *  disclosed slice), a seat ref, and the ack clock in minutes. The inputs
  *  reuse the reason well's drawn atoms rather than minting a form dialect. */
 function AssignAct(
-  { seat, onActed }: { seat: Seat | null; onActed: () => void },
+  { seat, seatEpoch, onActed }: { seat: Seat | null; seatEpoch: number; onActed: () => void },
 ) {
   const [card, setCard] = useDraft('assign-card')
   const [assignee, setAssignee] = useDraft('assign-to')
@@ -800,8 +2896,11 @@ function AssignAct(
   const ready = hasVisibleCharacter(card) && cardShaped
     && hasVisibleCharacter(assignee)
     && Number.isInteger(mins) && mins > 0 && !sending
+  const seatEpochRef = useRef(seatEpoch)
+  seatEpochRef.current = seatEpoch
   const commit = () => once(assign)
   async function assign() {
+    const startedEpoch = seatEpochRef.current
     setRefused(null)
     try {
       // The body carries the act's two facts and NOTHING else — the
@@ -810,10 +2909,13 @@ function AssignAct(
       await post(url,
                  { assignee_ref: assignee.trim(), ack_minutes: mins },
                  'the assignment was refused', answer)
+      if (seatEpochRef.current !== startedEpoch) return
       setMinutes('30')  // back to the ratified default, not to empty
       onActed()
     } catch (err) {
-      setRefused((err as Error).message, authEpochOf(err))
+      if (seatEpochRef.current !== startedEpoch) return
+      const msg = visibleOrFallback(err instanceof Error ? err.message : '', 'the assignment was refused')
+      setRefused(msg, authEpochOf(err))
     }
   }
   return (
@@ -857,6 +2959,9 @@ function AssignAct(
           />
           <HoldToSign
             ready={ready}
+            sending={sending}
+            seatEpoch={seatEpoch}
+            draftKey={`${card}\u0000${assignee}\u0000${minutes}`}
             label="Hold to assign the case"
             small={`assigned by ${seat.display_name} · sealed`}
             weightId="weight-assign"
@@ -870,9 +2975,7 @@ function AssignAct(
               </span>
             </p>
           </HoldToSign>
-          {refused && (
-            <p className="refused" role="status">{refused}</p>
-          )}
+          <RefusalNote message={refused} />
         </div>
       ) : (
         <Unsigned act="assign a case" />
@@ -887,8 +2990,8 @@ function AssignAct(
  *  nothing broke, an answer is owed). Loud is gated on the record's mark,
  *  never on a client clock. */
 function PageRow(
-  { p, seat, onActed }:
-  { p: DispatchPage; seat: Seat | null; onActed: () => void },
+  { p, seat, seatEpoch, keptReachedSlots, displacedGuards, onActed }:
+  { p: DispatchPage; seat: Seat | null; seatEpoch: number; keptReachedSlots: Set<string>; displacedGuards: Map<string, DisplacedFieldGuard>; onActed: () => void },
 ) {
   const stale = p.stale_sealed_at !== null
   return (
@@ -902,6 +3005,15 @@ function PageRow(
       <div className="escwho" id={pageIds(p.page_id).who}>{p.subject_kind}</div>
       <div className="escmeta" id={pageIds(p.page_id).meta}>
         <span className="mono" id={pageIds(p.page_id).subject}>{p.subject_id}</span>
+        {/* ⚑ build-authored count label (issue 1522 / R12 A, DRAFT unseated). */}
+        {typeof p.item_count === 'number' && (
+          <>
+            {' · '}
+            {p.item_count === 1
+              ? '1 question waiting'
+              : `${p.item_count} questions waiting`}
+          </>
+        )}
         {p.card_id && (
           <> {'·'} card <span className="mono">{p.card_id}</span></>
         )}
@@ -914,17 +3026,43 @@ function PageRow(
         {' · '}
         {ackState(p.ack_deadline)}
       </div>
-      <AckPageAct p={p} seat={seat} onActed={onActed} />
+      {Array.isArray(p.attempts) && (
+        <div className="escmeta" data-page-attempts={p.page_id}>
+          {p.attempts.length === 0 ? (
+            'no delivery attempt recorded — a page row alone sends nothing'
+          ) : (
+            p.attempts.map((a) => {
+              const when = a.observed_at !== null ? age(a.observed_at) : age(a.created_at)
+              return (
+                <div key={`${a.slot}:${a.try_no}`}>
+                  {`${a.slot} try ${a.try_no} → `}
+                  <span className="mono">{a.seat_ref}</span>
+                  {' · '}
+                  <span className="mono">{a.state}</span>
+                  {` — ${attemptStateNote(a.state)}`}
+                  {when !== '' && (
+                    <>
+                      {a.observed_at !== null ? ' · observed ' : ' · started '}
+                      <span className="mono">{when}</span>
+                    </>
+                  )}
+                </div>
+              )
+            })
+          )}
+        </div>
+      )}
+      <AckPageAct p={p} seat={seat} seatEpoch={seatEpoch} onActed={onActed} />
       {typeof p.manual_required_at === 'string' &&
-        <ManualFallbackAct p={p} seat={seat} onActed={onActed} />}
+        <ManualFallbackAct p={p} seat={seat} seatEpoch={seatEpoch} keptReachedSlots={keptReachedSlots} displacedGuards={displacedGuards} onActed={onActed} />}
     </div>
   )
 }
 
 /** One unacknowledged assignment — a card on a seat, the ack clock live. */
 function AssignmentRow(
-  { a, seat, onActed }:
-  { a: DispatchAssignment; seat: Seat | null; onActed: () => void },
+  { a, seat, seatEpoch, onActed }:
+  { a: DispatchAssignment; seat: Seat | null; seatEpoch: number; onActed: () => void },
 ) {
   return (
     <div className="esc">
@@ -939,7 +3077,7 @@ function AssignmentRow(
         {' · '}
         {ackState(a.ack_deadline)}
       </div>
-      <AckAssignmentAct a={a} seat={seat} onActed={onActed} />
+      <AckAssignmentAct a={a} seat={seat} seatEpoch={seatEpoch} onActed={onActed} />
       {/* the redirect, on every row a witnessed seat can see — a
           dispatcher's act, so it is not gated to the assignee. When no
           seat is signed in it renders NOTHING (not a second unsigned
@@ -1012,6 +3150,18 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
   const read = useConsoleRead()
   const [data, setData] = useState<OpenDispatch | null>(null)
   const [refused, setRefused] = useState<string | null>(null)
+  const keptReachedSlotsRef = useRef<Set<string>>(new Set())
+  const displacedGuardsRef = useRef<Map<string, DisplacedFieldGuard>>(new Map())
+  const seatHandle = seat ? seat.handle : null
+  const prevSeatRef = useRef<string | null>(seatHandle)
+  const seatEpochRef = useRef(0)
+  if (prevSeatRef.current !== seatHandle) {
+    prevSeatRef.current = seatHandle
+    seatEpochRef.current += 1
+    keptReachedSlotsRef.current.clear()
+    displacedGuardsRef.current.clear()
+  }
+  const seatEpoch = seatEpochRef.current
   // A RE-READ AFTER EVERY ACT, not a local state patch (the siblings'
   // precedent): what the surface then shows is the RECORD's answer to what
   // still waits, read back from the wire.
@@ -1053,21 +3203,19 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
       // falsy-200 law).
       .then((got) => {
         if (!live) return
-        const o = got as OpenDispatch
-        const pagesCarryManualState = o && Array.isArray(o.pages) &&
-          o.pages.every((p) => p &&
-            (p.manual_required_at === null ||
-             typeof p.manual_required_at === 'string'))
-        if (pagesCarryManualState && Array.isArray(o.assignments) &&
-            Array.isArray(o.follow_ups) &&
-            o.follow_ups.every((f) => followUpState(f) !== null)) {
-          setData(o)
+        if (validDispatch(got)) {
+          setData(got)
         } else {
           // ⚑
           setRefused('the read answered with no record')
         }
       })
-      .catch((err: Error) => { if (live) setRefused(err.message) })
+      .catch((err: unknown) => {
+        if (live) {
+          const raw = err instanceof Error ? err.message : ''
+          setRefused(visibleOrFallback(raw, 'the read failed'))
+        }
+      })
     return () => { live = false }
   }, [acted, read])
 
@@ -1076,74 +3224,76 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
   if (!data && !refused) return null
 
   return (
-    // ⚑ the section's name to a screen-reader user.
-    <section className="dispatch"
-             aria-label="Dispatch — pages, assignments and follow-ups">
-      {refused && (
-        // §7.3 / DON'T 2 — an amber admission with the bold LEAD, NEVER the
-        // calm: an unreadable lane reported as answered would be the false
-        // calm the covenant refuses. ⚑ the lead.
-        <p className="escrefused" role="status">
-          <b>the dispatch lane could not be read</b>
-          {` — ${refused}`}
-        </p>
-      )}
+    <DispatchSeatEpoch.Provider value={seatEpoch}>
+      {/* ⚑ the section's name to a screen-reader user. */}
+      <section className="dispatch"
+               aria-label="Dispatch — pages, assignments and follow-ups">
+        {refused && (
+          // §7.3 / DON'T 2 — an amber admission with the bold LEAD, NEVER the
+          // calm: an unreadable lane reported as answered would be the false
+          // calm the covenant refuses. ⚑ the lead.
+          <p className="escrefused" role="status" tabIndex={-1}>
+            <b>the dispatch lane could not be read</b>
+            {` — ${refused}`}
+          </p>
+        )}
 
-      {data && data.pages.length === 0 && data.assignments.length === 0 &&
-        data.follow_ups.length === 0 && (
-        // §7.1 — THE BEST STATE, only ever on a read that ANSWERED with
-        // all three lists empty: every page answered, every assignment
-        // acknowledged, no follow-up open. ⚑
-        <p className="esccalm">
-          Nothing waits on this lane — every page answered, every
-          assignment acknowledged.
-        </p>
-      )}
+        {data && data.pages.length === 0 && data.assignments.length === 0 &&
+          data.follow_ups.length === 0 && (
+          // §7.1 — THE BEST STATE, only ever on a read that ANSWERED with
+          // all three lists empty: every page answered, every assignment
+          // acknowledged, no follow-up open. ⚑
+          <p className="esccalm">
+            Nothing waits on this lane — every page answered, every
+            assignment acknowledged.
+          </p>
+        )}
 
-      {data && data.pages.length > 0 && (
-        <div className="card esccard">
-          {/* the count carries its basis (DON'T 5). ⚑ */}
-          <div className="escwhat">
-            {`${data.pages.length} page${data.pages.length === 1 ? '' : 's'}`
-              + ' unanswered · a named answer is owed'}
+        {data && data.pages.length > 0 && (
+          <div className="card esccard">
+            {/* the count carries its basis (DON'T 5). ⚑ */}
+            <div className="escwhat">
+              {`${data.pages.length} page${data.pages.length === 1 ? '' : 's'}`
+                + ' unanswered · a named answer is owed'}
+            </div>
+            {data.pages.map((p) => (
+              <PageRow key={p.page_id} p={p} seat={seat} seatEpoch={seatEpoch} keptReachedSlots={keptReachedSlotsRef.current} displacedGuards={displacedGuardsRef.current} onActed={onActed} />
+            ))}
           </div>
-          {data.pages.map((p) => (
-            <PageRow key={p.page_id} p={p} seat={seat} onActed={onActed} />
-          ))}
-        </div>
-      )}
+        )}
 
-      {data && data.assignments.length > 0 && (
-        <div className="card esccard">
-          {/* ⚑ */}
-          <div className="escwhat">
-            {`${data.assignments.length} assigned · awaiting acknowledgment`}
+        {data && data.assignments.length > 0 && (
+          <div className="card esccard">
+            {/* ⚑ */}
+            <div className="escwhat">
+              {`${data.assignments.length} assigned · awaiting acknowledgment`}
+            </div>
+            {data.assignments.map((a) => (
+              <AssignmentRow key={a.assignment_id} a={a} seat={seat}
+                             seatEpoch={seatEpoch} onActed={onActed} />
+            ))}
           </div>
-          {data.assignments.map((a) => (
-            <AssignmentRow key={a.assignment_id} a={a} seat={seat}
-                           onActed={onActed} />
-          ))}
-        </div>
-      )}
+        )}
 
-      {data && data.follow_ups.length > 0 && (
-        <div className="card esccard">
-          {/* ⚑ */}
-          <div className="escwhat">
-            {`${data.follow_ups.length} follow-up`
-              + `${data.follow_ups.length === 1 ? '' : 's'} open`}
+        {data && data.follow_ups.length > 0 && (
+          <div className="card esccard">
+            {/* ⚑ */}
+            <div className="escwhat">
+              {`${data.follow_ups.length} follow-up`
+                + `${data.follow_ups.length === 1 ? '' : 's'} open`}
+            </div>
+            {data.follow_ups.map((f) => {
+              const state = followUpState(f)
+              // the gate admitted only declared states; never guess one
+              return state === null ? null : (
+                <FollowUpRow key={f.task_id} f={f} state={state} seat={seat} />
+              )
+            })}
           </div>
-          {data.follow_ups.map((f) => {
-            const state = followUpState(f)
-            // the gate admitted only declared states; never guess one
-            return state === null ? null : (
-              <FollowUpRow key={f.task_id} f={f} state={state} seat={seat} />
-            )
-          })}
-        </div>
-      )}
+        )}
 
-      {data && <AssignAct seat={seat} onActed={onActed} />}
-    </section>
+        {data && <AssignAct seat={seat} seatEpoch={seatEpoch} onActed={onActed} />}
+      </section>
+    </DispatchSeatEpoch.Provider>
   )
 }

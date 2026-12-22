@@ -171,6 +171,22 @@ def _extract_host_header(raw_http: bytes) -> str | None:
     return None
 
 
+def _build_pinned_https_opener(
+    handler: urllib.request.HTTPSHandler,
+) -> urllib.request.OpenerDirector:
+    """Bare OpenerDirector mirroring `oidc._build_opener()` with no `ProxyHandler`."""
+    opener = urllib.request.OpenerDirector()
+    for h in (
+        urllib.request.UnknownHandler(),
+        handler,
+        urllib.request.HTTPDefaultErrorHandler(),
+        oidc._NoRedirect(),
+        urllib.request.HTTPErrorProcessor(),
+    ):
+        opener.add_handler(h)
+    return opener
+
+
 class _EnvGuardTestCase(unittest.TestCase):
     def setUp(self) -> None:
         saved = os.environ.get("SPINE_OIDC_ALLOW_HTTP_LOOPBACK")
@@ -532,7 +548,7 @@ class OidcDnsPinningAndSsrfTest(_EnvGuardTestCase):
         custom_handler = handler_cls(
             context=fake_ctx, source_address=("0.0.0.0", 0)
         )
-        custom_opener = urllib.request.build_opener(custom_handler)
+        custom_opener = _build_pinned_https_opener(custom_handler)
         req = urllib.request.Request(f"{_ISSUER}/jwks")
 
         # First verify custom context and source_address propagate on 200 OK.
@@ -571,6 +587,112 @@ class OidcDnsPinningAndSsrfTest(_EnvGuardTestCase):
                 oidc._fetch(f"{_ISSUER}/jwks")
         self.assertEqual(ctx.exception.code, 302)
         self.assertEqual(gai_mock.call_count, 1)
+
+    def test_custom_pinned_opener_ignores_ambient_proxy_and_refuses_explicit_proxy(
+        self,
+    ) -> None:
+        proxy_url = "http://127.0.0.1:9999"
+        handler_cls = type(self._get_https_handler())
+        fake_ctx = _FakeTlsContext()
+        ok_bytes = _http_json_response({"keys": []})
+        created_sockets: list[_FakePinnedSocket] = []
+
+        def fake_socket(family, socktype, proto=0):
+            s = _FakePinnedSocket(family, socktype, proto, response_bytes=ok_bytes)
+            created_sockets.append(s)
+            return s
+
+        proxy_env = {
+            "HTTPS_PROXY": proxy_url,
+            "HTTP_PROXY": proxy_url,
+            "ALL_PROXY": proxy_url,
+            "https_proxy": proxy_url,
+            "http_proxy": proxy_url,
+            "all_proxy": proxy_url,
+        }
+        with (
+            mock.patch.dict(os.environ, proxy_env),
+            mock.patch.object(
+                urllib.request,
+                "getproxies",
+                return_value={"http": proxy_url, "https": proxy_url},
+            ) as getproxies_mock,
+        ):
+            custom_handler = handler_cls(
+                context=fake_ctx, source_address=("0.0.0.0", 0)
+            )
+            custom_opener = _build_pinned_https_opener(custom_handler)
+            fresh_prod_opener = oidc._build_opener()
+            for label, opener in (
+                ("custom_opener", custom_opener),
+                ("prod_global_opener", oidc._OPENER),
+                ("prod_fresh_opener", fresh_prod_opener),
+            ):
+                with self.subTest(no_proxy_handler=label):
+                    self.assertFalse(
+                        any(
+                            isinstance(h, urllib.request.ProxyHandler)
+                            for h in opener.handlers
+                        )
+                    )
+            getproxies_mock.assert_not_called()
+
+            req = urllib.request.Request(f"{_ISSUER}/jwks")
+            with (
+                mock.patch.object(
+                    socket,
+                    "getaddrinfo",
+                    return_value=[_addrinfo_v4(_PUBLIC_IPV4_A, 443)],
+                ) as gai_mock,
+                mock.patch.object(socket, "socket", side_effect=fake_socket),
+            ):
+                with custom_opener.open(req, timeout=2.5) as resp:
+                    self.assertEqual(json.loads(resp.read()), {"keys": []})
+
+            self.assertEqual(gai_mock.call_count, 1)
+            self.assertEqual(len(created_sockets), 1)
+            self.assertEqual(
+                created_sockets[0].connected_address, (_PUBLIC_IPV4_A, 443)
+            )
+            self.assertEqual(created_sockets[0].bound_address, ("0.0.0.0", 0))
+            self.assertEqual(created_sockets[0].timeout, 2.5)
+            self.assertEqual(fake_ctx.wrapped[0][1], "idp.example.edu")
+            self.assertEqual(
+                _extract_host_header(bytes(created_sockets[0].sent)),
+                "idp.example.edu",
+            )
+            getproxies_mock.assert_not_called()
+
+            # Production proxy refusal in `_PinnedHTTPSHandler` / `_PinnedHTTPSConnection`
+            # stays intact on both custom bare opener and production `oidc._OPENER`.
+            for opener_label, opener in (
+                ("custom_opener", custom_opener),
+                ("prod_opener", oidc._OPENER),
+            ):
+                for proxy_type in ("https", "http"):
+                    with self.subTest(opener=opener_label, proxy_type=proxy_type):
+                        proxied_req = urllib.request.Request(f"{_ISSUER}/jwks")
+                        proxied_req.set_proxy("127.0.0.1:9999", proxy_type)
+                        with (
+                            mock.patch.object(
+                                socket,
+                                "getaddrinfo",
+                                side_effect=AssertionError(
+                                    "must not resolve DNS for proxied request"
+                                ),
+                            ),
+                            mock.patch.object(
+                                socket,
+                                "socket",
+                                side_effect=AssertionError(
+                                    "must not open socket for proxied request"
+                                ),
+                            ),
+                        ):
+                            with self.assertRaisesRegex(
+                                ValueError, "HTTP proxy tunneling is not supported"
+                            ):
+                                opener.open(proxied_req, timeout=2.5)
 
     def test_tls_handshake_failure_closes_underlying_pinned_socket(self) -> None:
         created_sockets: list[_FakePinnedSocket] = []

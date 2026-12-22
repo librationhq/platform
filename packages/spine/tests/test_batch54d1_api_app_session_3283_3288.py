@@ -587,11 +587,24 @@ class Issue3284ConsoleTenantEnforcementTest(unittest.TestCase):
             campus="Meridian Ridge",
         )
         self._override_operator(matching_op)
-        conn = _TxStateConn(session_tenant=None, autocommit=True)
+        conn = _TxStateConn(
+            session_tenant=None,
+            autocommit=True,
+            handlers=[("FROM spine.operator_roles", (False,))],
+        )
+        shield_conn = _TxStateConn(
+            session_tenant=TENANT_A,
+            autocommit=True,
+            handlers=[("FROM spine.operator_roles", (False,))],
+        )
 
         @contextlib.contextmanager
         def _fake_conn():
             yield conn
+
+        @contextlib.contextmanager
+        def _fake_shield_conn():
+            yield shield_conn
 
         captured_queue = {}
         captured_evid = {}
@@ -621,6 +634,7 @@ class Issue3284ConsoleTenantEnforcementTest(unittest.TestCase):
         with (
             mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_A.upper()}),
             mock.patch.object(api, "_conn", _fake_conn),
+            mock.patch.object(api._console_api, "_shield_conn", _fake_shield_conn),
             mock.patch.object(api, "read_queue", side_effect=_fake_read_queue),
             mock.patch.object(api, "read_evidence", side_effect=_fake_read_evidence),
             mock.patch.object(api.access, "seal", side_effect=_fake_seal),

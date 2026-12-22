@@ -598,6 +598,7 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
     fireEvent.keyDown(takeOverBtn, { key: ' ' })
     await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS - 1) })
     fireEvent.keyUp(takeOverBtn, { key: ' ' })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
     expect(postCount).toBe(0)
 
     fireEvent.keyDown(takeOverBtn, { key: ' ' })
@@ -707,13 +708,13 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
     fireEvent.change(within(articles[0]).getByRole('combobox'), { target: { value: 'covered' } })
     fireEvent.change(within(articles[0]).getByRole('textbox'), { target: { value: 'First answer.' } })
     fireEvent.click(within(articles[0]).getByRole('button', { name: /Hold to record this answer/ }))
-    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
+    fireEvent.click(within(within(articles[0]).getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
     await waitFor(() => expect(deferredPosts).toHaveLength(1))
 
     fireEvent.change(within(articles[1]).getByRole('combobox'), { target: { value: 'covered' } })
     fireEvent.change(within(articles[1]).getByLabelText(/Why this answer/i), { target: { value: 'Second answer.' } })
     fireEvent.click(within(articles[1]).getByRole('button', { name: /Hold to record this answer/ }))
-    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
+    fireEvent.click(within(within(articles[1]).getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
     await waitFor(() => expect(deferredPosts).toHaveLength(2))
 
     // POST 1 resolves -> fires GET #2 (stays pending); POST 2 resolves -> fires GET #3 (stays pending)
@@ -1425,11 +1426,11 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
 
     fireEvent.change(within(takeRow).getByRole('textbox'), { target: { value: 'Take-over draft for Seat B.' } })
     fireEvent.click(within(takeRow).getByRole('button', { name: /Hold to take over/ }))
-    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
+    fireEvent.click(within(within(takeRow).getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
     await waitFor(() => expect(pendingPosts).toHaveLength(5))
 
     fireEvent.click(within(ansRow).getByRole('button', { name: /Hold to record this answer/ }))
-    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
+    fireEvent.click(within(within(ansRow).getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
     await waitFor(() => expect(pendingPosts).toHaveLength(6))
 
     await leaveAndReturn()

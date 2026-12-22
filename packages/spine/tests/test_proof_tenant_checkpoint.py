@@ -435,7 +435,10 @@ class TenantCheckpointRules(unittest.TestCase):
         e["seq"] = 6  # the head page relabelled one seq on, re-derived
         _rederive(moved["events"], 4)
         res, out, said = self._both(moved)
-        self.assertEqual(res.failed_layer, "coverage", said)
+        # Post-#3742: Layer (b) `chain` catches a linked non-contiguous seq
+        # jump (4 -> 6) before later `coverage` runs.
+        self.assertEqual(res.failed_layer, "chain", said)
+        self.assertIn("non-contiguous seq jump from 4 to 6", res.detail, said)
         self.assertNotIn("anchored: tenant", res.detail)
         # and moved inside the chain: the card after it breaks first
         inside = self._campus()

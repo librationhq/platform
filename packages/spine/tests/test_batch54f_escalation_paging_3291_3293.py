@@ -686,8 +686,8 @@ class Issue3291TransactionHygieneTest(unittest.TestCase):
                 return (TENANT_A,)
             if sql in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
                 return ("read committed",)
-            if "SELECT p.page_id FROM spine.pages p" in sql:
-                return ("__rows__", [(PAGE_ID,)])
+            if "SELECT p.page_id, p.subject_kind, p.item_count FROM spine.pages p" in sql:
+                return ("__rows__", [(PAGE_ID, "escalation_task", None)])
             if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
                 return (None, FIXED_NOW)
             if "SELECT s.payload->>'cascade'" in sql:
@@ -713,8 +713,8 @@ class Issue3291TransactionHygieneTest(unittest.TestCase):
         def handler(sql, params):
             if sql == "SELECT spine.current_tenant()":
                 return (TENANT_A,)
-            if "SELECT d.page_id FROM spine.page_deliveries d" in sql:
-                return ("__rows__", [(PAGE_ID,)])
+            if "SELECT d.page_id, p.subject_kind, p.item_count FROM spine.page_deliveries d" in sql:
+                return ("__rows__", [(PAGE_ID, "escalation_task", None)])
             if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
                 return (None, FIXED_NOW)
             if "UPDATE spine.page_deliveries d" in sql:

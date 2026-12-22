@@ -38,6 +38,17 @@ class ConsoleAuthorizeConfessionNoPostCommitRead(unittest.TestCase):
         self.enterContext(
             patch.object(console_api, "_conn", return_value=nullcontext(self.conn))
         )
+        shield_conn = MagicMock()
+        shield_cur = shield_conn.cursor.return_value.__enter__.return_value
+        shield_cur.fetchone.side_effect = lambda: (
+            (False,)
+            if (shield_cur.execute.call_args
+                and "FROM spine.operator_roles" in shield_cur.execute.call_args.args[0])
+            else (TENANT,)
+        )
+        self.enterContext(
+            patch.object(console_api, "_shield_conn", return_value=nullcontext(shield_conn))
+        )
         self.enterContext(
             patch.object(
                 session,
@@ -84,10 +95,12 @@ class ConsoleAuthorizeConfessionNoPostCommitRead(unittest.TestCase):
                 post_commit_queries.append(sql)
 
         self.cur.execute.side_effect = fake_execute
-        # Pre-check cursor: (1) assert_session_tenant -> (TENANT,), (2) SELECT 1 -> (1,).
+        # Pre-check cursor: (1) assert_session_tenant -> (TENANT,),
+        # (2) roles.is_shield_seat tenant + role check -> (TENANT,), (False,),
+        # (3) SELECT 1 -> (1,).
         # If a post-commit read executes, fetchone returns None (simulating a
         # concurrent withdraw clearing approval_id) and causes HTTP 500.
-        self.cur.fetchone.side_effect = [(TENANT,), (1,), None]
+        self.cur.fetchone.side_effect = [(TENANT,), (TENANT,), (False,), (1,), None]
 
         def fake_authorize(*args, **kwargs):
             nonlocal committed
@@ -184,7 +197,7 @@ class ConsoleAuthorizeConfessionNoPostCommitRead(unittest.TestCase):
             ("zwsp-approver", "\u200b", "recorded-ops"),
         ):
             with self.subTest(case=label):
-                self.cur.fetchone.side_effect = [(TENANT,), (1,)]
+                self.cur.fetchone.side_effect = [(TENANT,), (TENANT,), (False,), (1,)]
                 with patch.object(
                     console_api,
                     "authorize_confession_send_record",
@@ -204,7 +217,7 @@ class ConsoleAuthorizeConfessionNoPostCommitRead(unittest.TestCase):
     def test_route_returns_404_when_correction_missing_after_tenant_check(self):
         """A lawful session tenant with no matching folded correction still
         returns flat 404 without calling authorize_confession_send_record."""
-        self.cur.fetchone.side_effect = [(TENANT,), None]
+        self.cur.fetchone.side_effect = [(TENANT,), (TENANT,), (False,), None]
         with patch.object(console_api, "authorize_confession_send_record") as auth_mock:
             response = self._post()
         self.assertEqual(response.status_code, 404, response.text)
@@ -228,6 +241,11 @@ class AuthorizeConfessionInTransactionRead(unittest.TestCase):
         # 5. SELECT literal, actor_type, actor_ref, payload, card_id FROM spine.events
         # 6. double-arm guard fetchall -> []
         # 7. SELECT base, protect FROM spine.cards -> ("active", "guiding")
+        # 7b. #636 pre-mint _read_approver_roles:
+        #     assert_session_tenant -> (TENANT,),
+        #     SELECT o.active -> (True,),
+        #     is_shield_seat: assert_session_tenant -> (TENANT,), shield -> (False,),
+        #     SELECT r.zone fetchall -> [(None,)]
         # 8. C1a + C1b (patched out)
         # 9. Step 6 tx: assert_session_tenant -> (TENANT,)
         # 10. Step 6 tx: UPDATE spine.notices ... RETURNING approval_id -> update_row
@@ -250,11 +268,15 @@ class AuthorizeConfessionInTransactionRead(unittest.TestCase):
             ),
             ("active", "guiding"),
             (TENANT,),
+            (True,),
+            (TENANT,),
+            (False,),
+            (TENANT,),
             update_row,
             recorded_row,
             (True,),
         ]
-        cur.fetchall.return_value = []
+        cur.fetchall.side_effect = [[], [(None,)]]
         return conn, cur
 
     def test_in_transaction_read_excludes_quarantine_orders_deterministically_and_arms_after(self):

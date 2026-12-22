@@ -63,9 +63,12 @@ FREE_CLASSES = ("PROSE", "TOOL")  # need nothing, unless a test of the base name
 UNREADABLE = object()  # --tree was given and its tests could not be scanned
 
 
+_WALLED = {k: any(f in v for f in ASKED) for k, v in NEEDS.items()}
+
+
 def walled(klass):
     """A class that asks for an approval, the founder's or an approver's: a wall."""
-    return any(f in NEEDS[klass] for f in ASKED)
+    return _WALLED[klass]
 
 
 def _any_case(klass):
@@ -249,7 +252,8 @@ def _bytes(text):
 
 def require_writable(path):
     """Refuse a path longer than PATH_BOUND bytes, a name longer than NAME_BOUND bytes (or UTF-16 units once
-    decomposed), or a name git refuses to write (it folds to `.git`, or is `git~1`). The message never holds the name: it may be the founder's."""
+    decomposed), a name git refuses to write (it folds to `.git`, or is `git~1`), or a segment whose folded form
+    is empty, `.`, `..`, or introduces `/`. The message never holds the name: it may be the founder's."""
     require_portable_name(path)
     p = _norm(path) or path
     if _bytes(p) > PATH_BOUND:
@@ -258,8 +262,14 @@ def require_writable(path):
         if (len(seg.encode("utf-8", "surrogateescape")) > NAME_BOUND
                 or len(unicodedata.normalize("NFD", seg).encode("utf-16-le", "surrogatepass")) // 2 > NAME_BOUND):
             raise UnwritablePathError(f"a name longer than {NAME_BOUND} bytes: a machine that clones this repository may not write it")
-        if fold(seg) in (".git", "git~1"):
+    for seg in path.split("/"):
+        folded_seg = fold(seg)
+        if folded_seg in (".git", "git~1"):
             raise UnwritablePathError("a name git refuses to write (.git or git~1 in some form): a clone of it stops")
+        if "/" in folded_seg:
+            raise UnwritablePathError("a name whose folded form contains a path separator: a clone cannot write it safely")
+        if seg not in ("", ".", "..") and (folded_seg in ("", ".", "..") or not folded_seg.rstrip(". ")):
+            raise UnwritablePathError("a name whose folded form is an empty or dot segment: a clone cannot write it safely")
 
 
 def require_writable_target(target):
@@ -274,6 +284,12 @@ _IGNORABLE = re.compile("[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180
                         "\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff]")
 
 
+def _fold_raw(seg):
+    s = "".join(c for c in unicodedata.normalize("NFKD", seg)
+                if not _IGNORABLE.match(c) and unicodedata.category(c) != "Cf")
+    return unicodedata.normalize("NFKD", s.casefold())
+
+
 def fold(path):
     """Return the road's comparison key for supported names, segment by segment.
 
@@ -284,9 +300,7 @@ def fold(path):
     require_portable_name(path)
 
     def one(seg):
-        s = "".join(c for c in unicodedata.normalize("NFKD", seg)
-                    if not _IGNORABLE.match(c) and unicodedata.category(c) != "Cf")
-        s = unicodedata.normalize("NFKD", s.casefold())
+        s = _fold_raw(seg)
         return s.rstrip(". ") or s
     return "/".join(one(seg) for seg in path.split("/"))
 
@@ -312,19 +326,76 @@ def _folders(m):
     return _held[id(rules)][1]
 
 
+def _folded_parts(p):
+    """Split `p` into folded segments, splitting any NFKD-introduced `/` before stripping trailing `. ` per piece."""
+    require_portable_name(p)
+    parts = []
+    for seg in p.split("/"):
+        for piece in _fold_raw(seg).split("/"):
+            parts.append(piece.rstrip(". ") or piece)
+    return parts
+
+
+def _folded_norm(p):
+    """Conservatively normalize folded segments of `p` into a tuple of segments.
+    Drops `""` and `"."` and collapses `".."` (clamping at root if empty rather than returning None)."""
+    out = []
+    for piece in _folded_parts(p):
+        trimmed = piece.rstrip(" ")
+        if trimmed in ("", "."):
+            continue
+        if trimmed == "..":
+            if out:
+                out.pop()
+        else:
+            out.append(piece)
+    return tuple(out)
+
+
 def _through(p, m):
     """The folding rules whose place the path `p` takes where a file system folds names, read through `fold`, in
     order from the root: for each node (each folder on the way, and the path itself) the first rule its folded name
     matches (a folder where a guarded file was, or the guarded path itself); and, for the path itself, each rule whose
     folder its folded name is (a file, link or submodule where that folder was). A twin of a folder ON THE WAY
     takes no place: its files join the folder's, and the path itself says what they become."""
-    segs, found = p.split("/"), []
-    folded = [fold(s) for s in segs]
+    segs, found, seen = p.split("/"), [], set()
+    raw_folded = [fold(s) for s in segs]
     walls = [r for r in m["rules"] if _folds(r)]
+
+    def _add(rule):
+        if id(rule) not in seen:
+            seen.add(id(rule))
+            found.append(rule)
+
+    def _check_name(name):
+        if not name:
+            return
+        for r in walls:
+            if r["re"].fullmatch(name):
+                _add(r)
+                break
+
     for i in range(1, len(segs) + 1):
-        name = "/".join(folded[:i])
-        found += [r for r in walls if r["re"].fullmatch(name)][:1]  # the first, as for any path
-    return found + [r for f, _exact, r in _folders(m) if f.fullmatch("/".join(folded))]
+        _check_name("/".join(raw_folded[:i]))
+    stack = []
+    for piece in _folded_parts(p):
+        trimmed = piece.rstrip(" ")
+        if trimmed in ("", "."):
+            continue
+        if trimmed == "..":
+            if stack:
+                stack.pop()
+        else:
+            stack.append(piece)
+            _check_name("/".join(stack))
+    finals = {"/".join(raw_folded)}
+    if stack:
+        finals.add("/".join(stack))
+    for final in finals:
+        for f, _exact, r in _folders(m):
+            if f.fullmatch(final):
+                _add(r)
+    return found
 
 
 def measure(path, m):
@@ -374,13 +445,41 @@ def classify(path, m):
 def twins(paths):
     """The names a tree holding `paths` (files, links, submodules) cannot hold where a file system folds names:
     -> sorted [[name, name, ...]], one list for each set of two or more distinct nodes whose names `fold` to one
-    (given where they first meet: their folders are the same), and [name, name + "/"] for a name that is both a
+    (given where they first meet, checking collisions per folded parent directory so an NFKD-slash or dot-folded
+    decoy cannot mask sibling or cross-parent collisions), and [name, name + "/"] for a name that is both a
     file and a folder."""
     files, groups = set(paths), {}
     folders = {"/".join(p.split("/")[:i]) for p in files for i in range(1, p.count("/") + 1)}
     for n in files | folders:
-        groups.setdefault(fold(n), set()).add(n)
-    out = [sorted(g) for g in groups.values() if len(g) > 1 and len({n.rpartition("/")[0] for n in g}) == 1]
+        groups.setdefault(_folded_norm(n), set()).add(n)
+    implied_folders = {}
+    for p in files:
+        norm = _folded_norm(p)
+        for i in range(1, len(norm)):
+            implied_folders.setdefault(norm[:i], set()).add(p)
+    colliding_folders = {k for k, g in groups.items() if k and len(g) > 1}
+    out = []
+    for key, g in groups.items():
+        if len(g) < 2:
+            continue
+        by_parent = {}
+        for n in g:
+            by_parent.setdefault(n.rpartition("/")[0], set()).add(n)
+        parent_key = key[:-1]
+        if parent_key in colliding_folders and all(
+            p and _folded_norm(p) == parent_key for p in by_parent
+        ):
+            for sub in by_parent.values():
+                if len(sub) > 1:
+                    out.append(sorted(sub))
+        else:
+            out.append(sorted(g))
+    for f in files:
+        key = _folded_norm(f)
+        if f not in folders and len(groups.get(key, ())) == 1:
+            others = implied_folders.get(key, set()) - {f}
+            if others:
+                out.append(sorted({f} | others))
     return sorted(out + [[n, n + "/"] for n in files & folders])
 
 
@@ -401,22 +500,86 @@ def read_tests(tree, m):
     return dict(sorted(found.items()))
 
 
-_WORD = re.compile(r"[^\s\"'`()\[\]{}<>,;:|*?!\\/]+")  # a run of characters a file name is made of
-_words = {}  # id(tests) -> (tests, every distinct word of its texts joined by newlines, {base name: answer})
+_words = {}  # id(tests) -> (tests, index)
+_MAX_CHAR_BUCKETS = 64
+_MAX_TAIL_BUCKETS = 32
+_MAX_TAIL_TRACKED = 1024
+_TAIL_THRESHOLD = 4
+
+
+def _build_word_index(tests):
+    tokens = set()
+    for text in tests.values():
+        tokens.update(text.split())
+    token_list = list(tokens)
+    present_chars = set("".join(token_list))
+    stride = token_list[::16]
+    freq = {}
+    for w in stride:
+        for ch in set(w):
+            freq[ch] = freq.get(ch, 0) + 1
+    return {
+        "tokens": tokens,
+        "token_list": token_list,
+        "present_chars": present_chars,
+        "freq": freq,
+        "char_limit": max(1, len(stride) // 4),
+        "by_char": {},
+        "by_tail": {},
+        "tail_hits": {},
+        "joined": None,
+        "answers": {},
+    }
+
+
+def _token_contains(name, idx):
+    """True iff whitespace-free `name` is a substring of some token in `idx['tokens']`."""
+    if name in idx["tokens"]:
+        return True
+    if not idx["present_chars"].issuperset(name):
+        return False
+    tail = name[-3:] if len(name) >= 3 else ""
+    if tail:
+        by_tail = idx["by_tail"]
+        if tail in by_tail:
+            return name in by_tail[tail]
+        tail_hits = idx["tail_hits"]
+        if len(by_tail) < _MAX_TAIL_BUCKETS and (tail in tail_hits or len(tail_hits) < _MAX_TAIL_TRACKED):
+            hits = tail_hits.get(tail, 0) + 1
+            tail_hits[tail] = hits
+            if hits >= _TAIL_THRESHOLD:
+                sub = "\n".join(w for w in idx["token_list"] if tail in w)
+                by_tail[tail] = sub
+                if len(by_tail) == _MAX_TAIL_BUCKETS:
+                    tail_hits.clear()
+                return name in sub
+    rch = min(name, key=lambda c: idx["freq"].get(c, 0))
+    by_char = idx["by_char"]
+    if rch in by_char:
+        return name in by_char[rch]
+    if len(by_char) < _MAX_CHAR_BUCKETS and idx["freq"].get(rch, 0) <= idx["char_limit"]:
+        sub = "\n".join(w for w in idx["token_list"] if rch in w)
+        by_char[rch] = sub
+        return name in sub
+    if idx["joined"] is None:
+        idx["joined"] = "\n".join(idx["token_list"])
+    return name in idx["joined"]
 
 
 def named_by(path, tests):
     """The first test file, in order, whose text holds the path or its base name, or None. A text that holds the
-    path holds its base name, so the base name decides. The words of all the tests are collected ONCE; a base name
-    made of word characters that is in none of them is in no text, and no file is searched for it."""
+    path holds its base name, so the base name decides. The whitespace-delimited tokens of all tests are collected
+    ONCE; a whitespace-free base name that is a substring of none of them is in no text, and no file is searched
+    for it."""
     name = path.rstrip("/").rsplit("/", 1)[-1] or _norm(path) or path
     if not name:
         return None
     if id(tests) not in _words or _words[id(tests)][0] is not tests:
-        _words[id(tests)] = (tests, "\n".join({w for text in tests.values() for w in _WORD.findall(text)}), {})
-    _, words, answers = _words[id(tests)]
+        _words[id(tests)] = (tests, _build_word_index(tests))
+    _, idx = _words[id(tests)]
+    answers = idx["answers"]
     if name not in answers:
-        absent = _WORD.fullmatch(name) and name not in words
+        absent = not any(c.isspace() for c in name) and not _token_contains(name, idx)
         answers[name] = None if absent else next((rel for rel, text in tests.items() if name in text), None)
     return answers[name]
 

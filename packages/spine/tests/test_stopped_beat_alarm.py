@@ -53,6 +53,7 @@ import json
 import os
 import pathlib
 import signal
+import subprocess
 import sys
 import time
 import unittest
@@ -68,6 +69,7 @@ from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests.stopped_beat_alarm_fixture import (  # noqa: E402
     DB_DOWN_STATUS, EP, FakeWire, ONCALL, STOPPED_OVER_A_MARK, StoppedBeatAlarmEndToEndFixture,
     StoppedBeatAlarmFixture, UNAVAILABLE_LOCAL_DSN, WIRE, WORKER, tenant_id)
+from packages.spine.tests.worker_sigterm_diag import diagnose_hung_worker as _diagnose_hung_worker  # noqa: E402
 
 
 class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
@@ -164,7 +166,13 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
         worker = self.spawn(WORKER, "--interval", 1)
         self.assertTrue(self.wait(lambda: self.last_beat() is not None, 40), "the worker never beat")
         worker.send_signal(signal.SIGTERM)
-        worker.wait(timeout=30)
+        try:
+            worker.wait(timeout=30)
+        except subprocess.TimeoutExpired as exc:
+            raise self.failureException(
+                "worker did not exit within 30s of SIGTERM\n"
+                + _diagnose_hung_worker(worker, self.conn, timeout_seconds=30)
+            ) from exc
         self.assertIsNotNone(worker.poll(), "the worker is still alive")
         receiver = self.receiver(seconds=25)
         watcher = self.watch(10)

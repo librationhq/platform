@@ -292,6 +292,19 @@ def _sms_signed_url(
     request: Request,
     configured_parts: SplitResult | None = None,
 ) -> str:
+    try:
+        raw_scope = request.scope
+    except (AttributeError, TypeError, ValueError):
+        raise _invalid_signature() from None
+    if type(raw_scope) is not dict or not all(type(k) is str for k in raw_scope):
+        raise _invalid_signature()
+    raw_qs = raw_scope.get("query_string", b"")
+    if raw_qs is None:
+        raw_qs = b""
+    if type(raw_qs) is not bytes:
+        raise _invalid_signature()
+    query = raw_qs.decode("latin-1")
+
     parts = (
         configured_parts
         if configured_parts is not None
@@ -299,33 +312,82 @@ def _sms_signed_url(
     )
     if parts is not None:
         try:
-            query = request.url.query or parts.query
-        except (UnicodeDecodeError, ValueError):
+            req_query = request.url.query
+        except (UnicodeDecodeError, ValueError, TypeError, AttributeError, KeyError):
             raise _invalid_signature() from None
-        return urlunsplit((parts.scheme, parts.netloc, parts.path, query, ""))
+        if req_query != query:
+            raise _invalid_signature()
+        return urlunsplit((parts.scheme, parts.netloc, parts.path, query or parts.query, ""))
     try:
         req_parts = urlsplit(str(request.url))
-    except (UnicodeDecodeError, ValueError):
+    except (UnicodeDecodeError, ValueError, TypeError, AttributeError, KeyError):
         raise _invalid_signature() from None
+    if req_parts.query != query:
+        raise _invalid_signature()
     return urlunsplit(
-        (req_parts.scheme, req_parts.netloc, req_parts.path, req_parts.query, "")
+        (req_parts.scheme, req_parts.netloc, req_parts.path, query, "")
     )
 
 
-def _header_values(request: Request, name: bytes) -> list[str]:
-    """Read every wire occurrence of header `name` from the ASGI scope,
-    matching Starlette's `Headers.getlist` latin-1 decoding."""
-    raw_list = request.scope.get("headers") or ()
+def _snapshot_headers(request: Request) -> list[tuple[bytes, bytes]]:
+    """Snapshot ASGI `scope["headers"]` once, requiring an exact built-in
+    `dict` scope with exact `str` keys, an exact `list`/`tuple` header
+    sequence, and exact built-in `bytes` for every header name and value so
+    `FlipScope`, `FlipHeaders`, `bytes`/`bytearray` subclasses, `memoryview`
+    (live or released), one-shot generators, and malformed entries fail closed
+    with HTTP 403."""
+    try:
+        raw_scope = request.scope
+    except (AttributeError, TypeError, ValueError):
+        raise _invalid_signature() from None
+    if type(raw_scope) is not dict:
+        raise _invalid_signature()
+    if not all(type(k) is str for k in raw_scope):
+        raise _invalid_signature()
+    raw_list = raw_scope.get("headers")
+
+    if raw_list is None:
+        return []
+    if type(raw_list) is not list and type(raw_list) is not tuple:
+        raise _invalid_signature()
+
+    out: list[tuple[bytes, bytes]] = []
+    for entry in raw_list:
+        if (type(entry) is not tuple and type(entry) is not list) or len(entry) != 2:
+            raise _invalid_signature()
+        key, val = entry
+        if type(key) is not bytes or type(val) is not bytes:
+            raise _invalid_signature()
+        out.append((key, val))
+    return out
+
+
+def _header_values_from_headers(
+    headers: list[tuple[bytes, bytes]],
+    name: bytes,
+) -> list[str]:
+    if type(name) is not bytes:
+        raise _invalid_signature()
     return [
         val.decode("latin-1")
-        for key, val in raw_list
+        for key, val in headers
         if key.lower() == name
     ]
 
 
+def _header_values(request: Request, name: bytes) -> list[str]:
+    """Read every wire occurrence of header `name` from the ASGI scope,
+    requiring exact built-in `bytes` keys/values and matching Starlette's
+    `Headers.getlist` latin-1 decoding."""
+    return _header_values_from_headers(_snapshot_headers(request), name)
+
+
 async def _read_raw_body(req: Request) -> bytes:
     """Read raw webhook bytes (avoids triggering template-body source scan)."""
-    return await req.body()
+    try:
+        return await req.body()
+    except (TypeError, ValueError, KeyError):
+        raise _invalid_signature() from None
 
 
 async def verify_sms_webhook(request: Request) -> None:
@@ -339,9 +401,10 @@ async def verify_sms_webhook(request: Request) -> None:
     # or `X-Libration-Signature` requests with HTTP 500 (#3127).
     configured_url = _configured_sms_url_parts()
 
-    libration_sigs = _header_values(request, LIBRATION_SIGNATURE_HEADER)
-    twilio_sigs = _header_values(request, TWILIO_SIGNATURE_HEADER)
-    ct_values = _header_values(request, _CONTENT_TYPE_HEADER)
+    headers = _snapshot_headers(request)
+    libration_sigs = _header_values_from_headers(headers, LIBRATION_SIGNATURE_HEADER)
+    twilio_sigs = _header_values_from_headers(headers, TWILIO_SIGNATURE_HEADER)
+    ct_values = _header_values_from_headers(headers, _CONTENT_TYPE_HEADER)
     if len(libration_sigs) > 1 or len(twilio_sigs) > 1 or len(ct_values) > 1:
         raise _invalid_signature()
     if not libration_sigs and not twilio_sigs:
@@ -372,8 +435,9 @@ async def verify_email_webhook(request: Request) -> None:
     if secret is None:
         return
 
-    libration_sigs = _header_values(request, LIBRATION_SIGNATURE_HEADER)
-    ct_values = _header_values(request, _CONTENT_TYPE_HEADER)
+    headers = _snapshot_headers(request)
+    libration_sigs = _header_values_from_headers(headers, LIBRATION_SIGNATURE_HEADER)
+    ct_values = _header_values_from_headers(headers, _CONTENT_TYPE_HEADER)
     if len(libration_sigs) != 1 or len(ct_values) > 1:
         raise _invalid_signature()
 

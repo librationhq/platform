@@ -13,6 +13,7 @@
 # then the API accepts a SELF-ASSERTED reporter_ref and records the tier
 # it can actually witness — `unverified` — because §5.0's "a tier is
 # provenance, never a verdict" requires that provenance to be TRUE.
+import contextvars
 import html
 import json
 import logging
@@ -20,7 +21,7 @@ import os
 import pathlib
 import re
 import uuid
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import datetime, timezone
 from http import HTTPStatus
 from pathlib import Path
@@ -41,8 +42,9 @@ from fastapi.responses import (
     Response,
 )
 from fastapi.staticfiles import StaticFiles
-from pydantic import (BaseModel, ConfigDict, Field, ValidationError,
-                      field_validator, model_serializer, model_validator)
+from pydantic import (AliasChoices, BaseModel, ConfigDict, Field,
+                      ValidationError, field_validator, model_serializer,
+                      model_validator)
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.routing import Match, Mount
@@ -53,6 +55,7 @@ from packages.spine.api import (
     body_limit, json_strict, receipt_door, session, webhook_auth)
 from packages.spine.console.queue import (
     EvidenceRow, QueuePage, read_evidence, read_queue)
+from packages.spine.intake import carrier_idempotency
 from packages.spine.intake.damper import submit_report
 from packages.spine.intake.intake import engages
 from packages.spine.intake.tripwire import (
@@ -85,6 +88,9 @@ _TX_ACTIVE = psycopg.pq.TransactionStatus.ACTIVE
 _TX_INTRANS = psycopg.pq.TransactionStatus.INTRANS
 _TX_INERROR = psycopg.pq.TransactionStatus.INERROR
 _TX_UNKNOWN = psycopg.pq.TransactionStatus.UNKNOWN
+_BORROWED_HEALTH_CONN: contextvars.ContextVar[object | None] = (
+    contextvars.ContextVar("_api_borrowed_health_conn", default=None)
+)
 
 app = FastAPI(title="Libration spine", version="0.1.0")
 
@@ -531,8 +537,7 @@ def _wants_member_error_page(request: Request, default_media: str) -> bool:
     if root and (path == root or path.startswith(f"{root}/")):
         path = path[len(root):]
     segment = next((piece.casefold() for piece in path.split("/") if piece), "")
-    if segment in (*_MACHINE_PREFIXES, "assets", "console", "docs", "redoc",
-                   "openapi.json", "healthz"):
+    if segment in (*_MACHINE_PREFIXES, "console"):
         return False
     return _prefers_html(request, default_media)
 
@@ -656,9 +661,12 @@ app.openapi = _openapi
 # every console route from here on costs this shared file nothing. Imported
 # late (after `app`) purely for readability; `console_api` does not import
 # this module, so there is no cycle either way.
+from packages.spine.api import console_api as _console_api  # noqa: E402
 from packages.spine.api.console_api import router as console_router  # noqa: E402
 
 app.include_router(console_router)
+from packages.spine.api.operator_commands import router as operator_commands_router  # noqa: E402
+app.include_router(operator_commands_router)
 
 # THE HUMAN'S SEAT — the operator session seam + the acting-plane guard, in its
 # OWN module for the same reason the console read edge is: this shared file
@@ -772,7 +780,13 @@ def _safety_line_elevated() -> bool:
         # the ROUTED provider, the same key `worker.durable_health` writes
         # under. Both the route read and the breaker read share ONE connection
         # (issue #3287: zero nested `psycopg.connect` while holding conn #1).
-        with _conn() as conn:
+        # When an enclosing handler (e.g. `_sms_intake_on_conn`) borrows its
+        # already-open connection via `_BORROWED_HEALTH_CONN`, reuse that
+        # connection inside its own savepoint so no secondary connection opens
+        # while holding transaction or advisory locks.
+        borrowed = _BORROWED_HEALTH_CONN.get()
+        cm = nullcontext(borrowed) if borrowed is not None else _conn()
+        with cm as conn:
             @contextmanager
             def _borrow_conn():
                 yield conn
@@ -949,11 +963,24 @@ class SmsInboundIn(BaseModel):
     sandbox runs stay open so existing fixtures work without credentials.
     The STOP reply remains an anti-oracle, a match never raises the TIER,
     and nothing here sends — the reply is RETURNED text.
+
+    Optional `carrier_message_id` (also accepted under Twilio's `MessageSid`
+    or snake_case `message_sid`, #486) scopes provider retry deduplication
+    per `(tenant_id, channel, carrier_message_id)` within the retention
+    window. Omitting it preserves existing id-less behavior.
     """
 
     model_config = ConfigDict(extra="forbid")
     from_number: str = Field(min_length=5, max_length=32)
     body: str = Field(min_length=1, max_length=20_000)
+    carrier_message_id: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=carrier_idempotency.MAX_CARRIER_MESSAGE_ID_LEN,
+        validation_alias=AliasChoices(
+            "carrier_message_id", "MessageSid", "message_sid"
+        ),
+    )
 
     @field_validator('from_number', 'body')
     @classmethod
@@ -961,6 +988,14 @@ class SmsInboundIn(BaseModel):
         # U2b's text rule, one source: a NUL or a lone surrogate is refused
         # here, before `_conn()` opens, whatever bounds the fields carry.
         return ReportIn.storable_text(value)
+
+    @field_validator('carrier_message_id')
+    @classmethod
+    def valid_carrier_message_id(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        ReportIn.storable_text(value)
+        return carrier_idempotency.validate_carrier_message_id(value)
 
 
 class SmsInboundOut(BaseModel):
@@ -1579,7 +1614,26 @@ def _verified_console_operator(
     return op_tenant, seat
 
 
-@app.get("/api/console/queue", response_model=QueuePage)
+def _require_non_shield_console_operator(
+    operator: session.WitnessedOperator = Depends(session.require_operator),
+) -> session.WitnessedOperator:
+    """Ruling 140 pre-validation shield-seat exclusion for app-level
+    operational console reads (`/api/console/queue`,
+    `/api/console/cards/{card_id}/evidence`): validates campus seat integrity
+    via `_verified_console_operator` before opening any database connection,
+    then refuses `shield_officer` and `shield_backup` with HTTP 403
+    `shield_seat`."""
+    tenant_id, seat = _verified_console_operator(operator)
+    with _console_api._shield_conn() as conn:
+        _console_api._forbid_shield_seat(conn, tenant_id, seat)
+    return seat
+
+
+@app.get(
+    "/api/console/queue",
+    response_model=QueuePage,
+    dependencies=[Depends(_require_non_shield_console_operator)],
+)
 def console_queue(
     operator: session.WitnessedOperator = Depends(session.require_operator),
 ) -> QueuePage:
@@ -1610,6 +1664,10 @@ def console_queue(
     """
     tenant_id, seat = _verified_console_operator(operator)
     with _conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (tenant_id,))
+            _console_api._forbid_shield_seat_on_cursor(cur, tenant_id, seat)
         served = read_queue(conn, tenant_id=tenant_id)
         # E10.2: sealed after `read_queue`'s own transaction has ended (its
         # reduced role cannot write staging), before the page leaves, with the
@@ -1622,8 +1680,11 @@ def console_queue(
         return served
 
 
-@app.get("/api/console/cards/{card_id}/evidence",
-         response_model=list[EvidenceRow])
+@app.get(
+    "/api/console/cards/{card_id}/evidence",
+    response_model=list[EvidenceRow],
+    dependencies=[Depends(_require_non_shield_console_operator)],
+)
 def console_card_evidence(
     card_id: uuid.UUID,
     operator: session.WitnessedOperator = Depends(session.require_operator),
@@ -1657,6 +1718,10 @@ def console_card_evidence(
     tenant_id, seat = _verified_console_operator(operator)
     card_id_str = require_canonical_uuid(card_id, field="card_id")
     with _conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (tenant_id,))
+            _console_api._forbid_shield_seat_on_cursor(cur, tenant_id, seat)
         served = read_evidence(conn, tenant_id=tenant_id,
                                card_id=card_id_str)
         with conn.cursor() as cur:
@@ -2045,6 +2110,134 @@ def _sms_keyword(text: str) -> str:
     return stripped.upper()
 
 
+def _sms_intake_on_conn(
+    conn,
+    *,
+    tenant_id: str,
+    body: SmsInboundIn,
+    keyword: str,
+) -> SmsInboundOut:
+    """Run the damped SMS intake path (HELP or report) on an open connection
+    whose `app.tenant_id` is already set."""
+    with conn.cursor() as cur:
+        # the structural lint's own law, and it caught this line's
+        # first version: a set computed from a tenant-scoped table
+        # without asserting the session tenant reads EMPTY under an
+        # unset GUC, and "no match" would be silently false.
+        assert_session_tenant(cur, tenant_id)
+        # the phone-match FACT — provenance, never a tier. EXISTS
+        # only: the report carries no member_ref, because the match
+        # is a claim about the ENDPOINT and minimization says the
+        # minimum that makes it true.
+        cur.execute(
+            "SELECT EXISTS(SELECT 1 FROM spine.member_contacts "
+            "WHERE tenant_id = %s AND channel = 'sms' AND "
+            "endpoint = %s AND superseded_at IS NULL)",
+            (tenant_id, body.from_number))
+        matched = cur.fetchone()[0]
+        # ponytail: function-local because RP-1 may edit only this
+        # handler; stream L may hoist it to the import block at re-cut.
+        from packages.spine import reply_thread
+        threads = reply_thread.thread(cur, tenant_id=tenant_id,
+                                      endpoint=body.from_number,
+                                      channel="sms")
+    out = submit_report(
+        conn, tenant_id=tenant_id,
+        source_channel=SMS_CHANNEL,
+        reporter_ref=body.from_number,
+        verification_tier=_witnessed_tier(),
+        content_text=body.body,
+        occurred_at=None,
+        provenance={**_server_provenance(),
+                    "source": SMS_CHANNEL,
+                    # a relay channel records its OWN chain: this
+                    # message came carrier→Twilio→webhook, and sealing
+                    # it 'direct' (the typed-web-form word) on the one
+                    # channel where sender identity is unverified would
+                    # be a false provenance.
+                    "chain": "relay",
+                    "endpoint_matched": bool(matched),
+                    **reply_thread.provenance(threads, channel="sms"),
+                    **({"sms_keyword": "HELP"}
+                       if keyword == "HELP" else {})})
+    spanish = False
+    # #1068 (DD-012): a held text with a Spanish cry as its own word
+    # gets the same Spanish DRAFT as a Spanish danger word.
+    if spanish_entry_hit(body.body) or spanish_cry_hit(body.body):
+        try:
+            with conn.transaction(), conn.cursor() as cur:
+                spanish = ride_back._fictional(cur, tenant_id)
+        except psycopg.Error as exc:
+            logging.getLogger(__name__).warning(
+                "sms: the campus flag could not be read (%s); the reply "
+                "stays English", type(exc).__name__)
+    disposition = ("admitted" if out["disposition"] == "admitted"
+                   else "queued")
+    if keyword == "HELP":
+        # Only return after durable intake, and never call queued intent
+        # an admitted card. Storage failures propagate as for any report.
+        # (2026-10-31) its flag is the hold's own answer, as below: a bare
+        # HELP is held, so the reply says the message named an emergency.
+        return SmsInboundOut(reply=SMS_HELP_REPLY, disposition=disposition,
+                             emergency_redirect=engages(body.body,
+                                                        SMS_CHANNEL))
+    token = _BORROWED_HEALTH_CONN.set(conn)
+    try:
+        elevated = _safety_line_elevated()
+    finally:
+        _BORROWED_HEALTH_CONN.reset(token)
+    received = ("Your report was received."
+                if disposition == "admitted" else
+                "Your report was received and is queued — not yet "
+                "processed.")
+    # The REDIRECT (a tripwire hit or a reserved word — a fact about the
+    # message) is distinct from the BREAKER being open (a fact about the
+    # system). Either puts the safety line first; only the message-level
+    # facts set `emergency_redirect`, which the surface reads as "this
+    # message named an emergency", never "our breaker tripped".
+    redirect = engages(body.body, SMS_CHANNEL)
+    if redirect or elevated:
+        reply = SMS_EMERGENCY_REDIRECT + " " + received
+    else:
+        reply = received + " " + SMS_SAFETY_LINE
+    if redirect and spanish:
+        reply += ("\n" + SMS_ES_REDIRECT + " "
+                  + (SMS_ES_RECEIVED if disposition == "admitted"
+                     else SMS_ES_QUEUED) + " " + receipt_door.NOT_SEATED)
+    return SmsInboundOut(reply=reply, disposition=disposition,
+                         emergency_redirect=bool(redirect))
+
+
+def _execute_sms_inbound_on_conn(
+    conn,
+    *,
+    tenant_id: str,
+    body: SmsInboundIn,
+    keyword: str,
+) -> SmsInboundOut:
+    """Execute one inbound SMS delivery (consent, INFO, HELP, or report)
+    inside the caller's open transaction on `conn` (#486)."""
+    if (consent_commands.is_stop_all(body.body)
+            and not engages(body.body, SMS_CHANNEL)):
+        if _sms_stop_all_on_conn(conn, tenant_id, body.from_number):
+            return SmsInboundOut(reply=SMS_STOP_ALL_REPLY,
+                                 disposition="consent")
+        _sms_consent_on_conn(conn, tenant_id, body.from_number, opted_out=True)
+        return SmsInboundOut(reply=SMS_STOP_REPLY, disposition="consent")
+    if keyword in ("STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END",
+                   "QUIT"):
+        _sms_consent_on_conn(conn, tenant_id, body.from_number, opted_out=True)
+        return SmsInboundOut(reply=SMS_STOP_REPLY, disposition="consent")
+    if keyword in ("START", "UNSTOP", "YES"):
+        _sms_consent_on_conn(conn, tenant_id, body.from_number,
+                             opted_out=False)
+        return SmsInboundOut(reply=SMS_START_REPLY, disposition="consent")
+    if keyword == "INFO":
+        return SmsInboundOut(reply=SMS_HELP_REPLY, disposition="help")
+    return _sms_intake_on_conn(conn, tenant_id=tenant_id, body=body,
+                               keyword=keyword)
+
+
 @app.post("/webhooks/sms/inbound", response_model=SmsInboundOut, responses={
     400: {"model": Refusal, "description": "Invalid inbound message."}})
 def sms_inbound(
@@ -2085,6 +2278,15 @@ def sms_inbound(
     paged as a bare reserved word is; the HELP keyword still gets the HELP
     reply, byte for byte, and its `emergency_redirect` reads `engages`.)
 
+    **CARRIER MESSAGE IDEMPOTENCY (#486, DD-050).** When a delivery carries
+    `carrier_message_id` (`MessageSid` / `message_sid`), concurrent retries
+    serialize per `(tenant_id, member_sms, carrier_message_id)` and a repeat
+    within the retention window returns the exact recorded outcome without a
+    second report, consent act, reply side effect, or follow-up. Per DD-050,
+    replay lookup and write each run under their own savepoint so a replay
+    table failure degrades to id-less delivery and never costs a texter her
+    report, her STOP, or her emergency page.
+
     Nothing here SENDS: the reply is returned text; the outbound seam
     carries it at the wire gate.
 
@@ -2106,6 +2308,50 @@ def sms_inbound(
     """
     tenant_id = _env_tenant_id()
     keyword = _sms_keyword(body.body)
+
+    if body.carrier_message_id is not None:
+        with _conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (tenant_id,))
+            with conn.transaction():
+                recorded, store_ok = (
+                    carrier_idempotency.lookup_recorded_outcome(
+                        conn,
+                        tenant_id=tenant_id,
+                        channel=SMS_CHANNEL,
+                        carrier_message_id=body.carrier_message_id,
+                    )
+                )
+                if recorded is not None:
+                    return SmsInboundOut(
+                        reply=recorded.reply,
+                        disposition=recorded.disposition,
+                        emergency_redirect=recorded.emergency_redirect,
+                    )
+                result = _execute_sms_inbound_on_conn(
+                    conn,
+                    tenant_id=tenant_id,
+                    body=body,
+                    keyword=keyword,
+                )
+                if store_ok:
+                    carrier_idempotency.record_delivery_outcome(
+                        conn,
+                        tenant_id=tenant_id,
+                        channel=SMS_CHANNEL,
+                        carrier_message_id=body.carrier_message_id,
+                        outcome=carrier_idempotency.RecordedOutcome(
+                            status_code=200,
+                            disposition=result.disposition,
+                            reply=result.reply,
+                            emergency_redirect=result.emergency_redirect,
+                        ),
+                    )
+                return result
+
+    # Id-less delivery path: unchanged so existing callers and fixtures work
+    # identically with zero extra DB touches.
     # STOP ALL (issue 532, #2322): never when the tripwire or a reserved word
     # engages the text. On a fictional campus (`synthetic = true`), STOP ALL
     # stops routine SMS and email with the unseated DRAFT reply; on a
@@ -2143,88 +2389,8 @@ def sms_inbound(
         with conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (tenant_id,))
-            # the structural lint's own law, and it caught this line's
-            # first version: a set computed from a tenant-scoped table
-            # without asserting the session tenant reads EMPTY under an
-            # unset GUC, and "no match" would be silently false.
-            assert_session_tenant(cur, tenant_id)
-            # the phone-match FACT — provenance, never a tier. EXISTS
-            # only: the report carries no member_ref, because the match
-            # is a claim about the ENDPOINT and minimization says the
-            # minimum that makes it true.
-            cur.execute(
-                "SELECT EXISTS(SELECT 1 FROM spine.member_contacts "
-                "WHERE tenant_id = %s AND channel = 'sms' AND "
-                "endpoint = %s AND superseded_at IS NULL)",
-                (tenant_id, body.from_number))
-            matched = cur.fetchone()[0]
-            # ponytail: function-local because RP-1 may edit only this
-            # handler; stream L may hoist it to the import block at re-cut.
-            from packages.spine import reply_thread
-            threads = reply_thread.thread(cur, tenant_id=tenant_id,
-                                          endpoint=body.from_number,
-                                          channel="sms")
-        out = submit_report(
-            conn, tenant_id=tenant_id,
-            source_channel=SMS_CHANNEL,
-            reporter_ref=body.from_number,
-            verification_tier=_witnessed_tier(),
-            content_text=body.body,
-            occurred_at=None,
-            provenance={**_server_provenance(),
-                        "source": SMS_CHANNEL,
-                        # a relay channel records its OWN chain: this
-                        # message came carrier→Twilio→webhook, and sealing
-                        # it 'direct' (the typed-web-form word) on the one
-                        # channel where sender identity is unverified would
-                        # be a false provenance.
-                        "chain": "relay",
-                        "endpoint_matched": bool(matched),
-                        **reply_thread.provenance(threads, channel="sms"),
-                        **({"sms_keyword": "HELP"}
-                           if keyword == "HELP" else {})})
-        spanish = False
-        # #1068 (DD-012): a held text with a Spanish cry as its own word
-        # gets the same Spanish DRAFT as a Spanish danger word.
-        if spanish_entry_hit(body.body) or spanish_cry_hit(body.body):
-            try:
-                with conn.cursor() as cur:
-                    spanish = ride_back._fictional(cur, tenant_id)
-            except psycopg.Error as exc:
-                logging.getLogger(__name__).warning(
-                    "sms: the campus flag could not be read (%s); the reply "
-                    "stays English", type(exc).__name__)
-    disposition = ("admitted" if out["disposition"] == "admitted"
-                   else "queued")
-    if keyword == "HELP":
-        # Only return after durable intake, and never call queued intent
-        # an admitted card. Storage failures propagate as for any report.
-        # (2026-10-31) its flag is the hold's own answer, as below: a bare
-        # HELP is held, so the reply says the message named an emergency.
-        return SmsInboundOut(reply=SMS_HELP_REPLY, disposition=disposition,
-                             emergency_redirect=engages(body.body,
-                                                        SMS_CHANNEL))
-    elevated = _safety_line_elevated()
-    received = ("Your report was received."
-                if disposition == "admitted" else
-                "Your report was received and is queued — not yet "
-                "processed.")
-    # The REDIRECT (a tripwire hit or a reserved word — a fact about the
-    # message) is distinct from the BREAKER being open (a fact about the
-    # system). Either puts the safety line first; only the message-level
-    # facts set `emergency_redirect`, which the surface reads as "this
-    # message named an emergency", never "our breaker tripped".
-    redirect = engages(body.body, SMS_CHANNEL)
-    if redirect or elevated:
-        reply = SMS_EMERGENCY_REDIRECT + " " + received
-    else:
-        reply = received + " " + SMS_SAFETY_LINE
-    if redirect and spanish:
-        reply += ("\n" + SMS_ES_REDIRECT + " "
-                  + (SMS_ES_RECEIVED if disposition == "admitted"
-                     else SMS_ES_QUEUED) + " " + receipt_door.NOT_SEATED)
-    return SmsInboundOut(reply=reply, disposition=disposition,
-                         emergency_redirect=bool(redirect))
+        return _sms_intake_on_conn(conn, tenant_id=tenant_id, body=body,
+                                   keyword=keyword)
 
 
 @app.post("/webhooks/email/events", response_model=EmailEventOut)
@@ -2335,6 +2501,61 @@ def email_events(
     return EmailEventOut(disposition="accepted")
 
 
+def _sms_consent_on_conn(
+    conn, tenant_id: str, endpoint: str, *, opted_out: bool
+) -> None:
+    """Record a member's SMS consent act inside a transaction or savepoint on
+    `conn`."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with conn.transaction(), conn.cursor() as cur:
+        cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                    (tenant_id,))
+        assert_session_tenant(cur, tenant_id)
+        # IDEMPOTENT: supersede-then-insert ONLY the live rows
+        # whose consent actually changes. member_contacts is
+        # append-only and undeletable (0069/0070), so a repeated STOP
+        # that re-superseded and re-inserted an identical row would
+        # grow an unbounded, unremovable churn from an unauthenticated
+        # port. `opted_out IS DISTINCT FROM %s` writes the member's
+        # act exactly once until it changes.
+        cur.execute(
+            "UPDATE spine.member_contacts SET superseded_at = now() "
+            "WHERE tenant_id = %s AND channel = 'sms' AND "
+            "endpoint = %s AND superseded_at IS NULL "
+            "AND opted_out IS DISTINCT FROM %s "
+            "RETURNING member_ref, endpoint",
+            (tenant_id, endpoint, opted_out))
+        live = cur.fetchall()
+        # the source names the member's OWN act — stop or start, told
+        # apart, because a row reading opted_out=false with source
+        # 'member_sms_stop' would say a stop produced a consent.
+        src = "member_sms_stop" if opted_out else "member_sms_start"
+        for member_ref, ep in live:
+            cur.execute(
+                "INSERT INTO spine.member_contacts (tenant_id, "
+                "member_ref, channel, endpoint, source, as_of, "
+                "mirrored_at, opted_out) VALUES (%s,%s,'sms',%s,"
+                "%s,now(),now(),%s)",
+                (tenant_id, member_ref, ep, src, opted_out))
+        # THE ENDPOINT'S OWN OPT-OUT (Q-37) — recorded whether or not a
+        # member matched, in the SAME transaction as the member belief.
+        # This is the number an UNMATCHED STOP had nowhere to go: a
+        # later roster sync must still find that this endpoint said
+        # STOP. The write idiom — supersede-then-insert, ONLY on a
+        # change, so a repeated STOP from an unauthenticated port
+        # cannot grow unbounded undeletable churn (the lesson
+        # member_contacts learned above) — now lives in
+        # `notify/send.py`, because founder ruling 7 gave the ESP
+        # complaint the same store and two hands spelling one law is
+        # how the two drift apart.
+        record_endpoint_suppression(
+            cur, tenant_id=tenant_id, channel="sms", endpoint=endpoint,
+            suppressed=opted_out,
+            # the source names the ENDPOINT's own act, stop from
+            # start, for the same reason the member row above does.
+            source="sms_stop" if opted_out else "sms_start")
+
+
 def _sms_consent(tenant_id: str, endpoint: str, *, opted_out: bool) -> None:
     """The member's own consent act, recorded on the contact mirror.
 
@@ -2354,53 +2575,23 @@ def _sms_consent(tenant_id: str, endpoint: str, *, opted_out: bool) -> None:
     """
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with _conn() as conn:
-        with conn.transaction(), conn.cursor() as cur:
-            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
-                        (tenant_id,))
-            assert_session_tenant(cur, tenant_id)
-            # IDEMPOTENT: supersede-then-insert ONLY the live rows
-            # whose consent actually changes. member_contacts is
-            # append-only and undeletable (0069/0070), so a repeated STOP
-            # that re-superseded and re-inserted an identical row would
-            # grow an unbounded, unremovable churn from an unauthenticated
-            # port. `opted_out IS DISTINCT FROM %s` writes the member's
-            # act exactly once until it changes.
-            cur.execute(
-                "UPDATE spine.member_contacts SET superseded_at = now() "
-                "WHERE tenant_id = %s AND channel = 'sms' AND "
-                "endpoint = %s AND superseded_at IS NULL "
-                "AND opted_out IS DISTINCT FROM %s "
-                "RETURNING member_ref, endpoint",
-                (tenant_id, endpoint, opted_out))
-            live = cur.fetchall()
-            # the source names the member's OWN act — stop or start, told
-            # apart, because a row reading opted_out=false with source
-            # 'member_sms_stop' would say a stop produced a consent.
-            src = "member_sms_stop" if opted_out else "member_sms_start"
-            for member_ref, ep in live:
-                cur.execute(
-                    "INSERT INTO spine.member_contacts (tenant_id, "
-                    "member_ref, channel, endpoint, source, as_of, "
-                    "mirrored_at, opted_out) VALUES (%s,%s,'sms',%s,"
-                    "%s,now(),now(),%s)",
-                    (tenant_id, member_ref, ep, src, opted_out))
-            # THE ENDPOINT'S OWN OPT-OUT (Q-37) — recorded whether or not a
-            # member matched, in the SAME transaction as the member belief.
-            # This is the number an UNMATCHED STOP had nowhere to go: a
-            # later roster sync must still find that this endpoint said
-            # STOP. The write idiom — supersede-then-insert, ONLY on a
-            # change, so a repeated STOP from an unauthenticated port
-            # cannot grow unbounded undeletable churn (the lesson
-            # member_contacts learned above) — now lives in
-            # `notify/send.py`, because founder ruling 7 gave the ESP
-            # complaint the same store and two hands spelling one law is
-            # how the two drift apart.
-            record_endpoint_suppression(
-                cur, tenant_id=tenant_id, channel="sms", endpoint=endpoint,
-                suppressed=opted_out,
-                # the source names the ENDPOINT's own act, stop from
-                # start, for the same reason the member row above does.
-                source="sms_stop" if opted_out else "sms_start")
+        _sms_consent_on_conn(conn, tenant_id, endpoint, opted_out=opted_out)
+
+
+def _sms_stop_all_on_conn(conn, tenant_id: str, endpoint: str) -> bool:
+    """Record STOP ALL inside a transaction or savepoint on `conn`."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with conn.transaction(), conn.cursor() as cur:
+        cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                    (tenant_id,))
+        assert_session_tenant(cur, tenant_id)
+        cur.execute("SELECT synthetic FROM spine.tenants WHERE "
+                    "tenant_id = %s", (tenant_id,))
+        row = cur.fetchone()
+        if row is None or row[0] is not True:
+            return False
+        consent_commands.stop_all(cur, tenant_id, endpoint)
+    return True
 
 
 def _sms_stop_all(tenant_id: str, endpoint: str) -> bool:
@@ -2411,17 +2602,7 @@ def _sms_stop_all(tenant_id: str, endpoint: str) -> bool:
     falls back to seated SMS STOP (`_sms_consent` + `SMS_STOP_REPLY`, #2322)."""
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with _conn() as conn:
-        with conn.transaction(), conn.cursor() as cur:
-            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
-                        (tenant_id,))
-            assert_session_tenant(cur, tenant_id)
-            cur.execute("SELECT synthetic FROM spine.tenants WHERE "
-                        "tenant_id = %s", (tenant_id,))
-            row = cur.fetchone()
-            if row is None or row[0] is not True:
-                return False
-            consent_commands.stop_all(cur, tenant_id, endpoint)
-    return True
+        return _sms_stop_all_on_conn(conn, tenant_id, endpoint)
 
 
 #: Strict canonical lowercase hyphenated UUID grammar enforced at the HTTP
@@ -3327,12 +3508,18 @@ def healthz() -> LivenessOut:
 CONSOLE_DIST = pathlib.Path(__file__).resolve().parents[3] / "web" / "dist"
 
 #: **THE PREFIXES THE SPA FALLBACK MUST NEVER ANSWER FOR.** Measured, not
-#: assumed: with a catch-all registered and no guard, `GET /api/nope` returns
-#: **200 with the HTML shell** — so a client checking `res.ok` reads a
-#: misspelled or retired endpoint as SUCCESS and then parses `<!doctype html>`
-#: as JSON. These two prefixes are the machine-to-machine surface (the typed
-#: API; Twilio's and SNS's webhooks), and for them a miss must stay the flat
-#: JSON 404 it is today.
+#: assumed: with a catch-all registered and no guard, `GET /api/nope` or
+#: `GET /healthz/` returns **200 with the HTML shell** — so a client or health
+#: checker reading `res.ok` reads a misspelled or retired endpoint as SUCCESS
+#: and then parses `<!doctype html>` as JSON. These prefixes are the
+#: machine-to-machine and framework surfaces (the typed API; Twilio's and SNS's
+#: webhooks; static assets; FastAPI's docs/redoc/openapi.json; and `/healthz`
+#: liveness), aligned with `_wants_member_error_page` (#3749) so a miss on any
+#: of them stays a flat JSON 404. Exact earlier routes (`/healthz`, `/docs`,
+#: `/redoc`, `/openapi.json`, `/assets/...`) match before `console_spa` by
+#: registration order, while `/console` stays a client-routed SPA path here
+#: (and is excluded only from member 911 error pages in
+#: `_wants_member_error_page`).
 #:
 #: **`/n/` IS DELIBERATELY NOT IN THIS LIST, and that is not an oversight.**
 #: `GET /n/{token}` is a real registered route, so it is never shadowed (see
@@ -3340,10 +3527,16 @@ CONSOLE_DIST = pathlib.Path(__file__).resolve().parents[3] / "web" / "dist"
 #: `/n/a/b` — and those are read by a frightened person on a phone, not by a
 #: machine. Handing them the SPA shell means they land on the router's
 #: `Stranded` page, which carries the standing 911 line (§5.1a leg (i)) and a
-#: way back. Handing them a bare JSON 404 would be correct and useless. The
-#: split is by WHO READS THE ANSWER, and it is the reason this is a tuple of
-#: two and not of three.
-_MACHINE_PREFIXES = ("api", "webhooks")
+#: way back. Handing them a bare JSON 404 would be correct and useless.
+_MACHINE_PREFIXES = (
+    "api",
+    "webhooks",
+    "assets",
+    "docs",
+    "redoc",
+    "openapi.json",
+    "healthz",
+)
 
 
 def _prior_partial_methods(

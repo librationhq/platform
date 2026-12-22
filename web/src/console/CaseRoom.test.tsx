@@ -8,13 +8,14 @@
 // reaches the SCREEN as three signals, that a gateway_accepted rung never
 // wears the confirmed style, that the named human is always shown, and that a
 // refusal is quiet rather than alarming.
-import { fireEvent, render, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import axe from 'axe-core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { CaseRoom, HOLD_MS } from './CaseRoom'
 import { SessionEnds } from './session'
 import type { CardNotices, CardNotice, Seat } from './CaseRoom'
+import { DRAFT_MARK, WITHHELD_WHY_LABELS } from './WithheldWhy'
 
 const CARD = '11111111-2222-4333-8444-555555555555'
 const N1 = 'aaaaaaaa-0000-4000-8000-000000000001'
@@ -233,14 +234,14 @@ describe('§7.3 — the fates that did not go carry their reason', () => {
     // carry a paraphrase written inline, which is the second home the one
     // map exists to close. The CHANNEL is his word too (L300/L393/L467).
     // Issue 515: his sentence is said only of the person who texted STOP;
-    // the person with no phone on file reads the raw state word.
+    // the person with no phone on file carries its own non-STOP withheld label.
     const stops = helds.filter((h) => h.textContent!.includes('STOP'))
     expect(stops.length).toBe(1)
     const held = stops[0]
     expect(held.textContent).toBe(
       '◦ 1 SMS · they texted STOP — honored ahead of the roster')
     expect(helds.map((h) => h.textContent)).toContain(
-      '◦ 1 SMS · endpoint_suppressed')
+      `◦ 1 SMS · ${WITHHELD_WHY_LABELS.no_endpoint} · ${DRAFT_MARK}`)
     expect(held.textContent).toContain('SMS')
     expect(held.textContent).not.toContain('sms')
     const gone = container.querySelector('.fate.gone')!
@@ -256,32 +257,37 @@ describe('§7.3 — the fates that did not go carry their reason', () => {
     expect(container.querySelector('.breakage')).toBeNull()
   })
 
-  it('says STOP only of an SMS opt-out; the other reasons fold to one row',
+  it('says STOP only of an SMS opt-out; each other withheld cause gets its own row',
      async () => {
-    // Issue 515: the read serves one rung per reason. Until his words for
-    // the other reasons are seated, a channel's non-STOP rungs read as one
-    // row with the raw state word, and an email opt-out never says "texted".
+    // Issue 515: the read serves one rung per reason, and CaseRoom keeps
+    // distinct withheld causes on separate rows with truthful F5 DRAFT labels
+    // while still summing identical (channel, state, why) rows. An email
+    // opt-out never says "texted" or "STOP".
     const fate = (channel: string, why: string, count: number) => ({
       channel, state: 'endpoint_suppressed', count, why,
       honesty: 'did_not_go' as const, claims_read: false })
     const n = approved()
     n.deliveries = [
       fate('sms', 'opted_out', 1), fate('sms', 'no_endpoint', 1),
-      fate('sms', 'notice_expired', 2), fate('email', 'opted_out', 1),
-      fate('email', 'sibling_delivered', 1),
+      fate('sms', 'notice_expired', 2), fate('sms', 'notice_dispatch_expired', 3),
+      fate('email', 'opted_out', 1), fate('email', 'sibling_delivered', 1),
+      fate('sms', 'no_endpoint', 2),
     ]
     const { container } = await withNotices(notices([n]))
     await waitFor(() =>
       expect(container.querySelector('.fate.held')).toBeTruthy())
     const helds = [...container.querySelectorAll('.fate.held')]
       .map((h) => h.textContent!)
-    expect(new Set(helds)).toEqual(new Set([
+    expect(helds).toEqual([
       '◦ 1 SMS · they texted STOP — honored ahead of the roster',
-      '◦ 3 SMS · endpoint_suppressed',
-      '◦ 2 email · endpoint_suppressed',
-    ]))
-    expect(helds.length).toBe(3)
-    for (const row of helds.filter((h) => h.includes('email'))) {
+      `◦ 3 SMS · ${WITHHELD_WHY_LABELS.no_endpoint} · ${DRAFT_MARK}`,
+      `◦ 2 SMS · ${WITHHELD_WHY_LABELS.notice_expired} · ${DRAFT_MARK}`,
+      `◦ 3 SMS · ${WITHHELD_WHY_LABELS.notice_dispatch_expired} · ${DRAFT_MARK}`,
+      `◦ 1 email · ${WITHHELD_WHY_LABELS.opted_out} · ${DRAFT_MARK}`,
+      `◦ 1 email · ${WITHHELD_WHY_LABELS.sibling_delivered} · ${DRAFT_MARK}`,
+    ])
+    expect(helds.length).toBe(6)
+    for (const row of helds.slice(1)) {
       expect(row).not.toContain('texted')
       expect(row).not.toContain('STOP')
     }
@@ -299,7 +305,9 @@ describe('§7.3 — the fates that did not go carry their reason', () => {
       expect(el).toBeTruthy()
       return el!
     })
-    expect(held.textContent).toBe('◦ 2 SMS · endpoint_suppressed')
+    expect(held.textContent).toBe(
+      `◦ 2 SMS · ${WITHHELD_WHY_LABELS.unclassified} · ${DRAFT_MARK}`)
+    expect(held.textContent).not.toContain('STOP')
   })
 
   it('renders a fate with NO sentence as the wire\'s own word, never prose',
@@ -535,10 +543,11 @@ describe('§7.3 — a refusal is quiet, and it carries its reason', () => {
 // a 900ms hold, that an early release commits NOTHING, and that a notice
 // already in flight is never offered a second ceremony.
 const SEAT: Seat = { handle: 'dean-rivera', display_name: 'Dean Rivera' }
+const DRAFT_DIGEST = 'a'.repeat(64)
 
 function draft(over: Partial<CardNotice> = {}): CardNotice {
   return { ...approved(), state: 'draft', approval: null, deliveries: [],
-           words: UNSIGNED, ...over }
+           words: UNSIGNED, rendering_hash: DRAFT_DIGEST, ...over }
 }
 
 /** The wire, dispatching on URL so the POST is a real, separately-asserted
@@ -672,7 +681,7 @@ describe('§7.5 — the hold IS the ceremony', () => {
     expect(calls.filter((c) => c.url.includes('/approve'))).toHaveLength(0)
   })
 
-  it('a full hold POSTS a reason and NOTHING that names an approver',
+  it('a full hold POSTS a reason and reviewed digest, and NOTHING that names an approver',
      async () => {
     const { container, calls } = await withAct(draft())
     fireEvent.change(container.querySelector('.reasonin')!,
@@ -685,7 +694,10 @@ describe('§7.5 — the hold IS the ceremony', () => {
     }, { timeout: HOLD_MS * 3 })
     expect(post.init!.method).toBe('POST')
     const body = JSON.parse(String(post.init!.body))
-    expect(body).toEqual({ reason: 'the outage affects Cadwell Commons' })
+    expect(body).toEqual({
+      reason: 'the outage affects Cadwell Commons',
+      rendering_hash: DRAFT_DIGEST,
+    })
     // THE LOAD-BEARING NEGATIVE: no approver rides the body. The name is the
     // session's, and the server FORBIDS a body that carries one.
     expect(Object.keys(body)).not.toContain('approver_ref')
@@ -744,6 +756,152 @@ describe('§7.5 — the hold IS the ceremony', () => {
     expect(container.querySelector('.theact .refused')!.textContent)
       .toContain('an approval MOVES a draft')
     expect(container.querySelector('.breakage')).toBeNull()
+  })
+
+  it('on a 409 stale-review refusal (DD-033), shows the sentence and re-reads the updated draft in place',
+     async () => {
+    const FRESH_DIGEST = 'b'.repeat(64)
+    const freshBody = 'Updated campus notice about Cadwell Commons. Use the east stairs until cleared.'
+    let reads = 0
+    const calls: Array<{ url: string; init?: RequestInit }> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(((url: string,
+                                                       init?: RequestInit) => {
+      calls.push({ url: String(url), init })
+      if (String(url).includes('/approve')) {
+        const sent = JSON.parse(String(init?.body))
+        if (sent.rendering_hash !== FRESH_DIGEST) {
+          return Promise.resolve(new Response(
+            JSON.stringify({
+              detail: 'This notice changed or was not reviewed at its current version. Refresh and read the current draft before approving. Nothing was written.',
+            }),
+            { status: 409, headers: { 'Content-Type': 'application/json' } }))
+        }
+        return Promise.resolve(new Response(
+          JSON.stringify({ approval_id: 'ap-2', state: 'approved', approved_by: SEAT.handle }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }
+      reads += 1
+      const current = reads === 1
+        ? draft({ rendering_hash: DRAFT_DIGEST })
+        : draft({
+            rendering_hash: FRESH_DIGEST,
+            words: { ...UNSIGNED, body: freshBody },
+          })
+      return Promise.resolve(new Response(
+        JSON.stringify(notices([current])),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    }) as typeof fetch)
+
+    const { container } = render(
+      <main className="console"><CaseRoom cardId={CARD} seat={SEAT} /></main>,
+    )
+    await waitFor(() =>
+      expect(container.querySelector('.signhold')).toBeTruthy())
+    fireEvent.change(container.querySelector('.reasonin')!,
+                     { target: { value: 'reviewed after edit' } })
+    fireEvent.pointerDown(container.querySelector('.signhold')!)
+    await waitFor(() =>
+      expect(container.querySelector('.theact .refused')).toBeTruthy(),
+                  { timeout: HOLD_MS * 3 })
+    expect(container.querySelector('.theact .refused')!.textContent)
+      .toContain('changed or was not reviewed')
+    // Re-read landed in place, showing the updated draft words while keeping
+    // the refusal sentence visible.
+    await waitFor(() =>
+      expect(container.querySelector('.draftwell')!.textContent)
+        .toContain(freshBody))
+    expect(container.querySelector('.theact .refused')!.textContent)
+      .toContain('changed or was not reviewed')
+    // A second hold now posts the freshly read digest.
+    fireEvent.pointerDown(container.querySelector('.signhold')!)
+    await waitFor(() =>
+      expect(calls.filter((c) => c.url.includes('/approve'))).toHaveLength(2),
+                  { timeout: HOLD_MS * 3 })
+    const secondBody = JSON.parse(
+      String(calls.filter((c) => c.url.includes('/approve'))[1].init!.body))
+    expect(secondBody.rendering_hash).toBe(FRESH_DIGEST)
+  })
+
+  it('ignores an out-of-order older 409 refresh response so a fresher rendering_hash is never overwritten',
+     async () => {
+    const DIGEST_V2 = 'b'.repeat(64)
+    const DIGEST_V3 = 'c'.repeat(64)
+    const bodyV2 = 'Stale intermediate notice about Cadwell Commons.'
+    const bodyV3 = 'Latest current notice about Cadwell Commons.'
+    let reads = 0
+    let resolveSlowRead: ((r: Response) => void) | null = null
+    const calls: Array<{ url: string; init?: RequestInit }> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(((url: string,
+                                                       init?: RequestInit) => {
+      calls.push({ url: String(url), init })
+      if (String(url).includes('/approve')) {
+        const sent = JSON.parse(String(init?.body))
+        if (sent.rendering_hash !== DIGEST_V3) {
+          return Promise.resolve(new Response(
+            JSON.stringify({ detail: 'changed since review' }),
+            { status: 409, headers: { 'Content-Type': 'application/json' } }))
+        }
+        return Promise.resolve(new Response(
+          JSON.stringify({ approval_id: 'ap-3', state: 'approved', approved_by: SEAT.handle }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }
+      reads += 1
+      if (reads === 1) {
+        return Promise.resolve(new Response(
+          JSON.stringify(notices([draft({ rendering_hash: DRAFT_DIGEST })])),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }
+      if (reads === 2) {
+        // First 409 refresh stays in flight until AFTER the second 409 refresh resolves!
+        return new Promise<Response>((resolve) => { resolveSlowRead = resolve })
+      }
+      return Promise.resolve(new Response(
+        JSON.stringify(notices([draft({
+          rendering_hash: DIGEST_V3,
+          words: { ...UNSIGNED, body: bodyV3 },
+        })])),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    }) as typeof fetch)
+
+    const { container } = render(
+      <main className="console"><CaseRoom cardId={CARD} seat={SEAT} /></main>,
+    )
+    await waitFor(() =>
+      expect(container.querySelector('.signhold')).toBeTruthy())
+    fireEvent.change(container.querySelector('.reasonin')!,
+                     { target: { value: 'checking refresh ordering' } })
+
+    // 1st hold -> 409 -> starts slow refresh #1 (reads === 2)
+    fireEvent.pointerDown(container.querySelector('.signhold')!)
+    await waitFor(() => expect(reads).toBe(2), { timeout: HOLD_MS * 3 })
+
+    // 2nd hold while refresh #1 is still in flight -> 409 -> fast refresh #2 (reads === 3, DIGEST_V3)
+    fireEvent.pointerDown(container.querySelector('.signhold')!)
+    await waitFor(() =>
+      expect(container.querySelector('.draftwell')!.textContent)
+        .toContain(bodyV3), { timeout: HOLD_MS * 3 })
+
+    // Now the older slow refresh #1 resolves late with stale bodyV2 / DIGEST_V2.
+    await act(async () => {
+      resolveSlowRead!(new Response(
+        JSON.stringify(notices([draft({
+          rendering_hash: DIGEST_V2,
+          words: { ...UNSIGNED, body: bodyV2 },
+        })])),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    // Fresher bodyV3 and DIGEST_V3 MUST still stand!
+    expect(container.querySelector('.draftwell')!.textContent).toContain(bodyV3)
+    fireEvent.pointerDown(container.querySelector('.signhold')!)
+    await waitFor(() =>
+      expect(calls.filter((c) => c.url.includes('/approve'))).toHaveLength(3),
+                  { timeout: HOLD_MS * 3 })
+    const thirdBody = JSON.parse(
+      String(calls.filter((c) => c.url.includes('/approve'))[2].init!.body))
+    expect(thirdBody.rendering_hash).toBe(DIGEST_V3)
   })
 })
 
@@ -1257,5 +1415,68 @@ describe('an act answered 401 asks the session seam', () => {
     await waitFor(() => expect(asked).toHaveBeenCalledTimes(1),
                   { timeout: HOLD_MS * 3 })
     expect(container.querySelector(`${scope}.refused`)).toBeTruthy()
+  })
+})
+
+describe('issue 636 — seat without approval authority hides Sign and Refuse and shows server status', () => {
+  const DETAIL = 'This seat does not hold notice approval authority for this notice. Nothing was written.'
+
+  it('hides both SignPanel and RefusePanel and renders accessible server approvable_detail', async () => {
+    const n: CardNotice = {
+      ...pending({ state: 'draft' }),
+      approvable: false,
+      unapprovable_reason: 'no_approval_authority',
+      rendering_hash: null,
+      approvable_detail: DETAIL,
+    }
+    const { container } = await withRefuse(n)
+    expect(container.querySelector('.theact:not(.refuseact)')).toBeNull()
+    expect(container.querySelector('.refuseact')).toBeNull()
+    expect(container.textContent).not.toContain('Hold to sign')
+    expect(container.textContent).not.toContain('Hold to refuse')
+    const status = container.querySelector('p.wmeta[role="status"]')
+    expect(status).toBeTruthy()
+    expect(status!.getAttribute('aria-live')).toBe('polite')
+    expect(status!.getAttribute('tabindex')).toBe('0')
+    expect(status!.textContent).toBe(DETAIL)
+    const result = await axe.run(container, {
+      resultTypes: ['violations', 'incomplete'],
+    })
+    expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+  })
+
+  it.each([
+    ['SignPanel', '/approve', () => notices([draft()]), '.theact:not(.refuseact) '],
+    ['RefusePanel', '/reject', () => notices([pending()]), '.refuseact '],
+  ] as const)('%s renders structured detail.message (e.g. shield_seat 403)', async (_label, path, read, scope) => {
+    const msg = 'Shield seats stand outside the notice approval chain.'
+    actRefusedWith(path, read(), { detail: { code: 'shield_seat', message: msg } }, 403)
+    const { container } = render(
+      <main className="console"><CaseRoom cardId={CARD} seat={SEAT} /></main>,
+    )
+    await waitFor(() =>
+      expect(container.querySelector(`${scope}.signhold`)).toBeTruthy())
+    fireEvent.change(container.querySelector(`${scope}.reasonin`)!,
+                     { target: { value: 'attempting act' } })
+    fireEvent.pointerDown(container.querySelector(`${scope}.signhold`)!)
+    await waitFor(() =>
+      expect(container.querySelector(`${scope}.refused`)).toBeTruthy(),
+                  { timeout: HOLD_MS * 3 })
+    expect(container.querySelector(`${scope}.refused`)!.textContent).toBe(msg)
+  })
+
+  it('GET /notices error fallback renders string detail and falls back cleanly on non-string detail', async () => {
+    const { container: c1, unmount: u1 } = await withNotices(
+      { detail: { code: 'shield_seat', message: 'structured payload' } },
+      403,
+    )
+    await waitFor(() => expect(c1.textContent).toContain('the read failed (403)'))
+    expect(c1.textContent).not.toContain('[object Object]')
+    u1()
+
+    const plainMsg = 'notice read refused for a plain string reason'
+    const { container: c2 } = await withNotices({ detail: plainMsg }, 403)
+    await waitFor(() => expect(c2.textContent).toContain(plainMsg))
+    expect(c2.textContent).not.toContain('the read failed (403)')
   })
 })
