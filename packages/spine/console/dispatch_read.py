@@ -360,10 +360,10 @@ def open_dispatch(conn, *, tenant_id: str) -> OpenDispatch:
                 manual_required_at=(
                     None
                     if (subject_kind == RECORD_KIND
-                        and live_counts.get(str(page_id), item_count) == 0)
+                        and live_counts.get(str(page_id).lower(), item_count) == 0)
                     else manual_required_at),
                 attempts=attempts[str(page_id)],
-                item_count=live_counts.get(str(page_id), item_count))
+                item_count=live_counts.get(str(page_id).lower(), item_count))
             for (page_id, subject_kind, subject_id, card_id, contact_ref,
                  channel, sent_at, ack_deadline, stale_sealed_at,
                  manual_required_at, item_count)

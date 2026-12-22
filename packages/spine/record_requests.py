@@ -107,6 +107,7 @@ import psycopg
 
 from packages.spine import roles
 from packages.spine.intake.damper import content_key
+from packages.spine.reasons import require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 
 try:
@@ -867,16 +868,24 @@ def live_counted_page_counts(
     """Compute live unanswered counts for counted `record_request_unanswered`
     pages (#1522, R12 A) in one batched read without opening a transaction.
 
-    Maps each `str(page_id)` in `page_fallbacks` to the number of carried HMAC
-    subject commitments in `spine.record_request_page_items` that are still
-    unanswered in `spine.record_requests` (matching `paging.py`'s shield-seat
-    rule via `anyone_can_read`). Pages with no rows in
+    Validates `tenant_id` as a canonical UUID, enforces
+    `assert_session_tenant(cur, tenant_id)` before any input checks or table
+    reads, and maps each canonical lowercase RFC-4122 `page_id` key from
+    `page_fallbacks` to the number of carried HMAC subject commitments in
+    `spine.record_request_page_items` that are still unanswered in
+    `spine.record_requests` (matching `paging.py`'s shield-seat rule via
+    `anyone_can_read`). Pages with no rows in
     `spine.record_request_page_items` (legacy pre-0166 pages or synthetic
     direct-insert fixtures) keep their caller-supplied fallback count."""
-    if not page_fallbacks:
-        return {}
-    fallbacks = {str(pid): count for pid, count in page_fallbacks.items()}
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        if not page_fallbacks:
+            return {}
+        fallbacks = {
+            require_canonical_uuid(pid, field="page_id"): count
+            for pid, count in page_fallbacks.items()
+        }
         cur.execute(
             "SELECT page_id::text, subject_id::text "
             "FROM spine.record_request_page_items "
@@ -886,7 +895,9 @@ def live_counted_page_counts(
         item_rows = cur.fetchall()
     carried_by_page: dict[str, set[str]] = {}
     for pid, subj in item_rows:
-        carried_by_page.setdefault(str(pid), set()).add(str(subj))
+        carried_by_page.setdefault(
+            require_canonical_uuid(pid, field="page_id"), set()
+        ).add(str(subj))
     result: dict[str, int] = {}
     for pid, fallback in fallbacks.items():
         if pid not in carried_by_page:

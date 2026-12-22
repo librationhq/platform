@@ -400,15 +400,16 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
                 if counted_stale else {}
             )
         for page_id, subject_kind, subject_id, card_id, deadline in overdue:
+            pid_key = str(page_id).lower()
             if (subject_kind == RECORD_KIND
-                    and live_stale.get(str(page_id), 1) == 0):
+                    and live_stale.get(pid_key, 1) == 0):
                 continue
             with conn.transaction():
                 if (subject_kind == RECORD_KIND
                         and live_counted_page_counts(
                             conn, tenant_id=tenant_id,
-                            page_fallbacks={str(page_id): 1},
-                        ).get(str(page_id), 1) == 0):
+                            page_fallbacks={pid_key: 1},
+                        ).get(pid_key, 1) == 0):
                     continue
                 with conn.cursor() as cur:
                     cur.execute(

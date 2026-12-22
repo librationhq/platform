@@ -719,7 +719,7 @@ class Issue2521CanonicalPageIdTest(unittest.TestCase):
                 conn = _ScriptedConn(
                     ones=[
                         (None, FIXED_NOW),                       # _lock_page
-                        ("manual_required", True, card, False),  # SELECT phase
+                        ("manual_required", True, card, False, "escalation_task", None),  # SELECT phase
                         (action_id, canonical),                  # INSERT fallback
                     ],
                 )

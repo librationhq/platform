@@ -1054,7 +1054,7 @@ def escalate_due(conn, *, tenant_id: str, out=None) -> dict:
         )
     for page_id, subject_kind, item_count in due:
         if (subject_kind == RECORD_KIND and item_count is not None
-                and live_due.get(str(page_id), item_count) == 0):
+                and live_due.get(str(page_id).lower(), item_count) == 0):
             continue
         try:
             with conn.transaction(), conn.cursor() as cur:
@@ -1084,10 +1084,11 @@ def _escalate_one(cur, tenant_id, page_id, *, conn=None,
         return None
     if (subject_kind == RECORD_KIND and item_count is not None
             and conn is not None):
+        pid = require_canonical_uuid(page_id, field="page_id")
         if live_counted_page_counts(
             conn, tenant_id=tenant_id,
-            page_fallbacks={str(page_id): item_count},
-        ).get(str(page_id), item_count) == 0:
+            page_fallbacks={pid: item_count},
+        ).get(pid, item_count) == 0:
             return None
     cur.execute(
         "SELECT s.payload->>'cascade' FROM spine.event_staging s "
@@ -1173,7 +1174,10 @@ def _escalate_one(cur, tenant_id, page_id, *, conn=None,
     return "manual" if cur.fetchone() is not None else None
 
 
-def _manual_unroutable_appeal(conn, *, tenant_id: str, page_id) -> bool:
+def _manual_unroutable_appeal(
+    conn, *, tenant_id: str, page_id,
+    subject_kind=None, item_count=None,
+) -> bool:
     """Issue #730: an unanswered-appeal page whose campus has no eligible
     roster seat (primary and any backup are contested, shield seats, or
     inactive) suppresses SMS delivery and transitions directly to
@@ -1184,6 +1188,13 @@ def _manual_unroutable_appeal(conn, *, tenant_id: str, page_id) -> bool:
         page = _lock_page(cur, tenant_id, page_id)
         if page is None or page[0] is not None:
             return False
+        if subject_kind == RECORD_KIND and item_count is not None:
+            pid = require_canonical_uuid(page_id, field="page_id")
+            if live_counted_page_counts(
+                conn, tenant_id=tenant_id,
+                page_fallbacks={pid: item_count},
+            ).get(pid, item_count) == 0:
+                return False
         cur.execute(
             "INSERT INTO spine.page_deliveries (tenant_id, page_id, "
             "sealed_cascade, phase, escalated_at, manual_required_at) "
@@ -1231,7 +1242,7 @@ def expire_backups(conn, *, tenant_id: str, out=None) -> dict:
         )
     for page_id, subject_kind, item_count in due:
         if (subject_kind == RECORD_KIND and item_count is not None
-                and live_due.get(str(page_id), item_count) == 0):
+                and live_due.get(str(page_id).lower(), item_count) == 0):
             continue
         try:
             with conn.transaction(), conn.cursor() as cur:
@@ -1239,10 +1250,11 @@ def expire_backups(conn, *, tenant_id: str, out=None) -> dict:
                 if _lock_page(cur, tenant_id, page_id) is None:
                     continue
                 if subject_kind == RECORD_KIND and item_count is not None:
+                    pid = require_canonical_uuid(page_id, field="page_id")
                     if live_counted_page_counts(
                         conn, tenant_id=tenant_id,
-                        page_fallbacks={str(page_id): item_count},
-                    ).get(str(page_id), item_count) == 0:
+                        page_fallbacks={pid: item_count},
+                    ).get(pid, item_count) == 0:
                         continue
                 cur.execute(
                     "UPDATE spine.page_deliveries d "
@@ -1324,7 +1336,8 @@ def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
                 "this page is not waiting for a manual-path record")
         cur.execute(
             "SELECT d.phase, p.acked_at IS NULL, p.card_id, "
-            "       d.backup_deadline <= clock_timestamp() "
+            "       d.backup_deadline <= clock_timestamp(), "
+            "       p.subject_kind, p.item_count "
             "FROM spine.page_deliveries d "
             "JOIN spine.pages p ON p.tenant_id = d.tenant_id "
             "  AND p.page_id = d.page_id "
@@ -1334,6 +1347,14 @@ def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
         overdue_backup = bool(row is not None and row[0] == "backup" and row[3])
         if (row is None or not row[1] or
                 (row[0] != "manual_required" and not overdue_backup)):
+            raise ManualFallbackRefused(
+                "this page is not waiting for a manual-path record")
+        subject_kind, item_count = row[4], row[5]
+        if (subject_kind == RECORD_KIND and item_count is not None
+                and live_counted_page_counts(
+                    conn, tenant_id=tenant_id,
+                    page_fallbacks={page_id: item_count},
+                ).get(page_id, item_count) == 0):
             raise ManualFallbackRefused(
                 "this page is not waiting for a manual-path record")
         if overdue_backup:
@@ -1485,7 +1506,7 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             continue
         touched.add(page_id)
         if subject_kind == RECORD_KIND and item_count is not None:
-            live_count = resend_live.get(str(page_id), item_count)
+            live_count = resend_live.get(str(page_id).lower(), item_count)
             if live_count == 0:
                 continue
             item_count = live_count
@@ -1536,7 +1557,7 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             continue
         touched.add(page_id)
         if subject_kind == RECORD_KIND and item_count is not None:
-            live_count = backup_live.get(str(page_id), item_count)
+            live_count = backup_live.get(str(page_id).lower(), item_count)
             if live_count == 0:
                 continue
             item_count = live_count
@@ -1549,6 +1570,13 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
                 page = _lock_page(cur, tenant_id, page_id)
                 if page is None or page[0] is not None:
                     continue
+                if subject_kind == RECORD_KIND and item_count is not None:
+                    pid = require_canonical_uuid(page_id, field="page_id")
+                    if live_counted_page_counts(
+                        conn, tenant_id=tenant_id,
+                        page_fallbacks={pid: item_count},
+                    ).get(pid, item_count) == 0:
+                        continue
                 cur.execute(
                     "UPDATE spine.page_deliveries d "
                     "SET phase = 'manual_required', "
@@ -1636,7 +1664,7 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             continue
         touched.add(page_id)
         if subject_kind == RECORD_KIND and item_count is not None:
-            live_count = due_live.get(str(page_id), item_count)
+            live_count = due_live.get(str(page_id).lower(), item_count)
             if live_count == 0:
                 continue
             item_count = live_count
@@ -1655,7 +1683,8 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
                 slot, target_endpoint = "backup", backup_endpoint
             else:
                 if _manual_unroutable_appeal(
-                        conn, tenant_id=tenant_id, page_id=page_id):
+                        conn, tenant_id=tenant_id, page_id=page_id,
+                        subject_kind=subject_kind, item_count=item_count):
                     out["manual"] += 1
                 continue
         else:
@@ -1671,7 +1700,8 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
                 slot, target_endpoint = "backup", backup_endpoint
             else:
                 if _manual_unroutable_appeal(
-                        conn, tenant_id=tenant_id, page_id=page_id):
+                        conn, tenant_id=tenant_id, page_id=page_id,
+                        subject_kind=subject_kind, item_count=item_count):
                     out["manual"] += 1
                 continue
         attempt_id = uuid.uuid4()
@@ -1713,9 +1743,9 @@ def _live_record_request_count(
 ) -> int:
     """Compute how many record requests carried by one counted page are still
     unanswered at send time (#1522, R12 A)."""
-    pid = str(page_id)
     counts = _live_record_request_counts(
-        conn, tenant_id=tenant_id, page_fallbacks={pid: fallback_count})
+        conn, tenant_id=tenant_id, page_fallbacks={page_id: fallback_count})
+    pid = require_canonical_uuid(page_id, field="page_id")
     return counts.get(pid, fallback_count)
 
 
@@ -1778,7 +1808,8 @@ def _attempt(conn, out, *, tenant_id, wire, wire_name, page_id, slot,
         _attempt_open(conn, out, tenant_id=tenant_id, wire_open=wire_open, wire_name=wire_name,
                       page_id=page_id, slot=slot, try_no=try_no, revision=revision, client_ref=client_ref,
                       attempt_id=attempt_id, lease_token=lease_token, judgment=judgment,
-                      opened_for=opened_for, refusal=refusal)
+                      opened_for=opened_for, refusal=refusal,
+                      subject_kind=subject_kind, item_count=item_count)
     except BaseException:
         body_failed = True
         raise
@@ -1792,7 +1823,8 @@ def _attempt(conn, out, *, tenant_id, wire, wire_name, page_id, slot,
 
 
 def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, try_no, revision, client_ref,
-                  attempt_id, lease_token, judgment, opened_for, refusal):
+                  attempt_id, lease_token, judgment, opened_for, refusal,
+                  subject_kind=None, item_count=None):
     """The intent and the send of one open try. `opened_for` is the wire
     time `opened` took; `refusal` is what `opened` raised, if it refused.
     The judgment hears this try once, at its end (#946)."""
@@ -1812,6 +1844,15 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
                 out["held"] += 1
                 closed_unwritten()
                 return  # no row, no wire
+            if subject_kind == RECORD_KIND and item_count is not None:
+                pid = require_canonical_uuid(page_id, field="page_id")
+                live_now = live_counted_page_counts(
+                    conn, tenant_id=tenant_id,
+                    page_fallbacks={pid: item_count},
+                ).get(pid, item_count)
+                if live_now != item_count:
+                    closed_unwritten()
+                    return  # count changed (0 or drifted) while wire opened; no row, no wire
             # #3583: serialize against concurrent operator deactivation and
             # Ruling-140 shield promotion after _lock_page() in canonical
             # acyclic order: spine.pages (FOR UPDATE) -> spine.operators

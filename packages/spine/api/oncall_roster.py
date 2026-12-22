@@ -402,7 +402,7 @@ def manual_required(operator: WitnessedOperator = Depends(require_operator)):
         )
         pages = []
         for page_id, kind, escalated, manual, cascade, item_count in rows:
-            effective_count = live_counts.get(str(page_id), item_count)
+            effective_count = live_counts.get(str(page_id).lower(), item_count)
             if kind == RECORD_KIND and effective_count == 0:
                 continue
             pages.append({
