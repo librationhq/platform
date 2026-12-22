@@ -75,7 +75,7 @@ import re
 import sys
 import tomllib
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest import mock
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
@@ -937,6 +937,165 @@ class EscalationResolveStaleTaskLockOrderTest(unittest.TestCase):
         self.assertFalse(any("escalation.stale_pending:" in q for q in sqls), sqls)
         self.assertFalse(any("FOR NO KEY UPDATE" in q for q in sqls), sqls)
         self.assertFalse(any(q.startswith("UPDATE spine.cards") for q in sqls), sqls)
+
+
+class AppealClockOpenedAtSyncTest(unittest.TestCase):
+    """R6 witness: `open_appeal` forwards post-lock `opened_at` to
+    `escalation.start_appeal_clock`, which clamps future door times against
+    `LEAST(clock_timestamp(), opened_at, received)` so `appeal_clocks.started_at`
+    matches `appeals.created_at` (never backdated to transaction-start `now()`),
+    while preserving legacy 4-tuple SQL when `opened_at is None` and failing
+    closed on invalid `opened_at` before SQL."""
+
+    def test_open_appeal_forwards_exact_opened_at_to_start_appeal_clock(self):
+        ts_anchored = datetime(2026, 12, 22, 16, 59, 56, 150445, tzinfo=timezone.utc)
+        report_id = "20000000-0000-4000-8000-000000000099"
+        prov = {
+            "source": "member_web",
+            "chain": "direct",
+            "time": "2026-12-22T17:59:56+00:00",
+        }
+
+        def fake_route(_cur, _t, _c, *, _snapshot_out=None, **_kw):
+            if _snapshot_out is not None:
+                _snapshot_out["captured"] = True
+                _snapshot_out["row_acts"] = []
+                _snapshot_out["clock_ahead_sids"] = []
+                _snapshot_out["opened_at"] = ts_anchored
+            return "okafor-oncall"
+
+        def open_handler(sql, _p):
+            if sql == "SELECT spine.current_tenant()":
+                return (TENANT,)
+            if sql == "SHOW transaction_isolation":
+                return ("read committed",)
+            if "INSERT INTO spine.appeals" in sql:
+                return (APPEAL_ID,)
+            return ("__rows__", [])
+
+        conn = _FakeConn(open_handler)
+        clock_calls: list[dict] = []
+
+        def capture_clock(_cur, **kwargs):
+            clock_calls.append(kwargs)
+
+        with (
+            mock.patch.object(appeal, "_proved", return_value=(CARD_A, "verified")),
+            mock.patch.object(appeal, "_same_words", return_value=None),
+            mock.patch.object(appeal, "_route", fake_route),
+            mock.patch.object(appeal, "start_appeal_clock", side_effect=capture_clock),
+        ):
+            appeal.open_appeal(
+                conn,
+                tenant_id=TENANT,
+                by=None,
+                words="Fictional: the hallway lights are still out.",
+                report_id=report_id,
+                provenance=prov,
+            )
+
+        self.assertEqual(len(clock_calls), 1)
+        self.assertEqual(
+            clock_calls[0],
+            {
+                "tenant_id": TENANT,
+                "appeal_id": APPEAL_ID,
+                "provenance": prov,
+                "opened_at": ts_anchored,
+            },
+        )
+        appeals_ins = next((q, p) for q, p in conn.calls if "INSERT INTO spine.appeals" in q)
+        self.assertEqual(appeals_ins[1][-1], ts_anchored)
+
+    def test_start_appeal_clock_with_opened_at_clamps_to_clock_timestamp_and_opened_at(self):
+        opened_plus2 = datetime(2026, 12, 22, 18, 59, 56, 150445, tzinfo=timezone(timedelta(hours=2)))
+        expected_utc_opened = datetime(2026, 12, 22, 16, 59, 56, 150445, tzinfo=timezone.utc)
+        future_iso = "2026-12-22T17:59:56+00:00"
+        expected_received = datetime(2026, 12, 22, 17, 59, 56, tzinfo=timezone.utc)
+
+        conn = _FakeConn(lambda _s, _p: None)
+        escalation.start_appeal_clock(
+            conn.cur,
+            tenant_id=TENANT,
+            appeal_id=APPEAL_ID,
+            provenance={"source": "member_web", "time": future_iso},
+            opened_at=opened_plus2,
+        )
+        self.assertEqual(len(conn.calls), 1)
+        sql, params = conn.calls[0]
+        self.assertEqual(
+            sql,
+            "INSERT INTO spine.appeal_clocks (tenant_id, appeal_id, started_at) "
+            "VALUES (%s, %s, GREATEST(LEAST(clock_timestamp(), %s::timestamptz, "
+            "%s::timestamptz), %s::timestamptz))",
+        )
+        self.assertEqual(
+            params,
+            (TENANT, APPEAL_ID, expected_utc_opened, expected_received, escalation.APPEAL_INSTANTS[0]),
+        )
+        self.assertIs(type(params[2]), datetime)
+        self.assertIs(params[2].tzinfo, timezone.utc)
+        PostgresQuery(Transformer()).convert(sql, params)
+
+    def test_start_appeal_clock_with_opened_at_none_preserves_legacy_4_tuple_sql(self):
+        conn = _FakeConn(lambda _s, _p: None)
+        escalation.start_appeal_clock(
+            conn.cur,
+            tenant_id=TENANT,
+            appeal_id=APPEAL_ID,
+            provenance={"time": "2026-12-22T17:59:56+00:00"},
+            opened_at=None,
+        )
+        self.assertEqual(len(conn.calls), 1)
+        sql, params = conn.calls[0]
+        self.assertEqual(
+            sql,
+            "INSERT INTO spine.appeal_clocks (tenant_id, appeal_id, started_at) "
+            "VALUES (%s, %s, GREATEST(LEAST(now(), %s::timestamptz), "
+            "%s::timestamptz))",
+        )
+        self.assertEqual(len(params), 4)
+        self.assertEqual(
+            params,
+            (TENANT, APPEAL_ID, datetime(2026, 12, 22, 17, 59, 56, tzinfo=timezone.utc), escalation.APPEAL_INSTANTS[0]),
+        )
+        PostgresQuery(Transformer()).convert(sql, params)
+
+    def test_start_appeal_clock_rejects_invalid_opened_at_before_sql(self):
+        class _DtSub(datetime):
+            pass
+
+        class _BadOffsetTz(timezone.__base__):
+            def utcoffset(self, dt):
+                return timedelta(hours=20)
+
+            def tzname(self, dt):
+                return "BAD"
+
+            def dst(self, dt):
+                return timedelta(0)
+
+        bad_values = (
+            ("naive", datetime(2026, 12, 22, 16, 59, 56)),
+            ("dt_subclass", _DtSub(2026, 12, 22, 16, 59, 56, tzinfo=timezone.utc)),
+            ("bad_offset", datetime(2026, 12, 22, 16, 59, 56, tzinfo=_BadOffsetTz())),
+            ("str", "2026-12-22T16:59:56+00:00"),
+            ("int", 1700000000),
+        )
+        for label, bad in bad_values:
+            with self.subTest(opened_at=label):
+                conn = _FakeConn(
+                    lambda _s, _p: (_ for _ in ()).throw(AssertionError("SQL must not run on bad opened_at"))
+                )
+                with self.assertRaises(ValueError):
+                    escalation.start_appeal_clock(
+                        conn.cur,
+                        tenant_id=TENANT,
+                        appeal_id=APPEAL_ID,
+                        provenance=None,
+                        opened_at=bad,
+                    )
+                self.assertEqual(conn.calls, [])
 
 
 class RepoWideZeroExpectedFailuresAndTenancyGuardTest(unittest.TestCase):

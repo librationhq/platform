@@ -2345,8 +2345,12 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                  "routed" if held_by else "opened", held_by))
         appeal_id = str(cur.fetchone()[0])
         # issue #634: her clock, from the moment the door received her
-        start_appeal_clock(cur, tenant_id=tenant_id, appeal_id=appeal_id,
-                           provenance=provenance)
+        if opened_at is not None:
+            start_appeal_clock(cur, tenant_id=tenant_id, appeal_id=appeal_id,
+                               provenance=provenance, opened_at=opened_at)
+        else:
+            start_appeal_clock(cur, tenant_id=tenant_id, appeal_id=appeal_id,
+                               provenance=provenance)
         # `tier` is the reporter's tier as witnessed at intake (anchored) or
         # the door's (un-anchored); `via` is the proof this door took.
         _stage(cur, tenant_id, card_id, "appeal.opened",
