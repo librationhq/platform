@@ -150,7 +150,14 @@ function removePresentedStaleRefusals(
   for (const [key, seq] of presented.entries()) {
     const existing = nextEntries[key]
     if (!existing || existing.seq !== seq) continue
-    if (sourceFilter !== undefined && existing.source !== sourceFilter) continue
+    if (
+      sourceFilter !== undefined
+      && (sourceFilter.endsWith(':')
+        ? !existing.source.startsWith(sourceFilter)
+        : existing.source !== sourceFilter)
+    ) {
+      continue
+    }
     delete nextEntries[key]
     changed = true
   }
@@ -1863,7 +1870,7 @@ export function EmergencyHandoff({
     if (sourceFilter === undefined) {
       presentedStaleRef.current.clear()
     } else {
-      const prefix = `${sourceFilter}|`
+      const prefix = sourceFilter.endsWith(':') ? sourceFilter : `${sourceFilter}|`
       for (const k of [...presentedStaleRef.current.keys()]) {
         if (k.startsWith(prefix)) presentedStaleRef.current.delete(k)
       }
@@ -2169,7 +2176,8 @@ export function EmergencyHandoff({
     if (prevInspectTargetRef.current !== inspectedTargetId) {
       const prev = prevInspectTargetRef.current
       prevInspectTargetRef.current = inspectedTargetId
-      if (prev !== '') clearPresentedStale(`artifact:${prev}`)
+      if (prev === '') clearPresentedStale('artifact:')
+      else clearPresentedStale(`artifact:${prev}`)
     }
   }, [inspectedTargetId, clearPresentedStale])
 
@@ -2179,7 +2187,9 @@ export function EmergencyHandoff({
   const inScopeStaleEntries = Object.entries(staleMap.entries).filter(([, entry]) => (
     entry.source === 'list'
     || (cardId !== null && entry.source === `card:${cardId}`)
-    || (inspectedTargetId !== '' && entry.source === `artifact:${inspectedTargetId}`)
+    || (inspectedTargetId !== ''
+      ? entry.source === `artifact:${inspectedTargetId}`
+      : entry.source.startsWith('artifact:'))
   ))
   const unmountedStaleEntries = expanded && !seatChangedInRender
     ? inScopeStaleEntries.filter(([, entry]) => {

@@ -3681,4 +3681,131 @@ describe('EmergencyHandoff — PR 3855 R1 Attack cures (markArtifactActed on sta
     view.rerender(<CardHost cardId={CARD_1} />)
     await waitFor(() => expect(view.container.textContent).not.toContain('Card 1 episode closed before claim.'))
   })
+
+  it('R3 P1: sequential cross-mount artifact revoke 409 surfaces on fresh Mount #2 with empty inspectInput, does not leak onto ART_2, and clears cleanly before Mount #3', async () => {
+    const revokeDeferred = deferred<Response>()
+    let art1Gets = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      const method = init?.method || 'GET'
+      if (method === 'GET' && url.startsWith('/api/console/emergency-handoffs')) {
+        return jsonResponse({ items: [], next_cursor: null })
+      }
+      if (method === 'GET' && url === `/api/console/emergency-handoff/artifacts/${ART_1}`) {
+        art1Gets += 1
+        return jsonResponse(makeArtifact({
+          artifact_id: ART_1,
+          revocation: art1Gets === 1 ? null : { by: 'ops-patel', reason: 'Already revoked', at: '2026-12-20T18:05:00Z', replacement_artifact_id: null },
+        }))
+      }
+      if (method === 'GET' && url === `/api/console/emergency-handoff/artifacts/${ART_2}`) {
+        return jsonResponse(makeArtifact({ artifact_id: ART_2 }))
+      }
+      if (method === 'POST' && url.endsWith(`/artifacts/${ART_1}/revoke`)) {
+        return revokeDeferred.promise
+      }
+      throw new Error(`unexpected ${method} ${url}`)
+    })
+
+    const RouteHost = ({ mounted }: { mounted: boolean }) => (
+      <SeatMemoryScope>
+        <SeatDraftHarness seatHandle={SEAT.handle}>
+          <main className="console">
+            {mounted ? <EmergencyHandoff seat={SEAT} cardId={null} defaultOpen /> : <p>away</p>}
+          </main>
+        </SeatDraftHarness>
+      </SeatMemoryScope>
+    )
+
+    // Mount #1: inspect ART_1, submit RevokeArtifactForm, unmount while POST is in flight
+    const view = render(<RouteHost mounted />)
+    await screen.findByText(/no open emergency handoff episodes/i)
+    fireEvent.change(screen.getByLabelText(/artifact id \(uuid\)/i), { target: { value: ART_1 } })
+    fireEvent.click(screen.getByRole('button', { name: /^inspect artifact$/i }))
+    const revokeInput = await screen.findByLabelText(/why you are revoking/i)
+    fireEvent.change(revokeInput, { target: { value: 'Revoking ART_1 before route away.' } })
+    fireEvent.keyDown(screen.getByRole('button', { name: /hold to revoke/i }), { key: 'Enter' })
+    fireEvent.click(screen.getByRole('button', { name: /confirm: revoke/i }))
+
+    view.rerender(<RouteHost mounted={false} />)
+    await act(async () => {
+      revokeDeferred.resolve(jsonResponse({ detail: 'Artifact 1 was already revoked elsewhere.' }, 409))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    // Fresh Mount #2: empty inspectInput ('') and idle inspectState -> MUST visibly display ART_1 refusal in dedicated .escrefused slot!
+    view.rerender(<RouteHost mounted />)
+    await screen.findByText(/no open emergency handoff episodes/i)
+    const staleEl = view.container.querySelector('details.card.esccard > div > p.escrefused[role="status"]') as HTMLElement
+    expect(staleEl).toBeTruthy()
+    expect(staleEl.textContent).toContain('Artifact 1 was already revoked elsewhere.')
+
+    // Transitioning away from '' to ART_2 MUST NOT leak ART_1 refusal and clears presented artifact: entries
+    fireEvent.change(screen.getByLabelText(/artifact id \(uuid\)/i), { target: { value: ART_2 } })
+    fireEvent.click(screen.getByRole('button', { name: /^inspect artifact$/i }))
+    await waitFor(() => expect(view.container.textContent).toContain(ART_2))
+    expect(view.container.textContent).not.toContain('Artifact 1 was already revoked elsewhere.')
+
+    // Unmount and Mount #3: must NOT replay the already-presented ART_1 refusal
+    view.rerender(<RouteHost mounted={false} />)
+    view.rerender(<RouteHost mounted />)
+    await screen.findByText(/no open emergency handoff episodes/i)
+    expect(view.container.textContent).not.toContain('Artifact 1 was already revoked elsewhere.')
+  })
+
+  it('R3 P1: sequential cross-mount artifact revoke 409 clears on collapse and unmount so Mount #3 does not replay', async () => {
+    const revokeDeferred = deferred<Response>()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      const method = init?.method || 'GET'
+      if (method === 'GET' && url.startsWith('/api/console/emergency-handoffs')) {
+        return jsonResponse({ items: [], next_cursor: null })
+      }
+      if (method === 'GET' && url === `/api/console/emergency-handoff/artifacts/${ART_1}`) {
+        return jsonResponse(makeArtifact({ artifact_id: ART_1 }))
+      }
+      if (method === 'POST' && url.endsWith(`/artifacts/${ART_1}/revoke`)) {
+        return revokeDeferred.promise
+      }
+      throw new Error(`unexpected ${method} ${url}`)
+    })
+
+    const RouteHost = ({ mounted }: { mounted: boolean }) => (
+      <SeatMemoryScope>
+        <SeatDraftHarness seatHandle={SEAT.handle}>
+          <main className="console">
+            {mounted ? <EmergencyHandoff seat={SEAT} cardId={null} defaultOpen /> : <p>away</p>}
+          </main>
+        </SeatDraftHarness>
+      </SeatMemoryScope>
+    )
+
+    const view = render(<RouteHost mounted />)
+    await screen.findByText(/no open emergency handoff episodes/i)
+    fireEvent.change(screen.getByLabelText(/artifact id \(uuid\)/i), { target: { value: ART_1 } })
+    fireEvent.click(screen.getByRole('button', { name: /^inspect artifact$/i }))
+    fireEvent.change(await screen.findByLabelText(/why you are revoking/i), { target: { value: 'Revoking ART_1.' } })
+    fireEvent.keyDown(screen.getByRole('button', { name: /hold to revoke/i }), { key: 'Enter' })
+    fireEvent.click(screen.getByRole('button', { name: /confirm: revoke/i }))
+
+    view.rerender(<RouteHost mounted={false} />)
+    await act(async () => {
+      revokeDeferred.resolve(jsonResponse({ detail: 'Artifact 1 revoked during navigation.' }, 404))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    // Mount #2 shows refusal with empty inspectInput, then collapsing clears it
+    view.rerender(<RouteHost mounted />)
+    await screen.findByText(/no open emergency handoff episodes/i)
+    expect(view.container.querySelector('details.card.esccard > div > p.escrefused[role="status"]')?.textContent)
+      .toContain('Artifact 1 revoked during navigation.')
+
+    fireEvent.click(view.container.querySelector('details.card.esccard > summary') as HTMLElement)
+    view.rerender(<RouteHost mounted={false} />)
+    view.rerender(<RouteHost mounted />)
+    await screen.findByText(/no open emergency handoff episodes/i)
+    expect(view.container.textContent).not.toContain('Artifact 1 revoked during navigation.')
+  })
 })
