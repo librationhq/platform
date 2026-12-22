@@ -143,6 +143,9 @@ button {
 .intake-orientation p { margin: 0 0 0.75rem; }
 .intake-orientation p:last-child { margin-bottom: 0; }
 .intake-orientation small { color: var(--lb-text-dim); }
+main[data-emergency-help] > p:last-child {
+  margin-top: 8rem;
+}
 .intake-emergency-guidance {
   background: var(--lb-danger-bg);
   border: 2px solid var(--lb-danger);
