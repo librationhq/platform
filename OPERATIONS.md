@@ -53,8 +53,9 @@ and replace these two numbers and their date. As an account's limit nears, finis
 ## What reaches the founder
 
 - A wall (the law, section 2), or what its section 9 keeps his: one framed decision, your recommendation first.
-- A change that three rounds did not settle, a reviewer's finding still disputed after one answer, or a mark the law's section 4 does not
-  let stand: the same.
+- A change that three rounds did not settle, a reviewer's finding still disputed after one answer, or a mark the law's section 4 does not let stand: the same.
+- Examination readiness: bring the functionally complete candidate and its evidence to the founder's dedicated GitHub issue. His decision
+  there starts the separate examination in section 8 of the law.
 - A change that would loosen a rule: one weekly docket, giving for each what the rule caught, its measured cost, how to undo the change,
   and a first and second recommendation (his answer 19 of 1 December 2026). No rule is ever changed through a brief or a tool.
 - Changes under `road/` (his answer 9 of 1 December 2026): in batches, each with a one-page sheet, three independent verdicts and a
@@ -90,8 +91,7 @@ the product's buildout and decides its own pace within the founder's order of wo
 ## Your own habits (the measured ones)
 
 - When something goes wrong once, note it on the pull request. Make it a rule only as the law's section 6 says.
-- A memory note is for where things are and what the founder prefers, not for rules. Prune your own notes of this project monthly; never
-  another project's.
+- A memory note is for where things are and what the founder prefers, not for rules. Prune your own notes of this project monthly; never another project's.
 - Before a delegation: is this the best use of the mind, and the best use of the hands? Then stop asking.
 - Report cost as it was: agents, runner minutes, what the account's own meter says, and what you chose not to delegate. A harness's
   per-agent figure is the size of the work, not what the account was charged.
