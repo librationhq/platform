@@ -1,4 +1,7 @@
-import { useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState,
+  useSyncExternalStore,
+} from 'react'
 
 import { hasVisibleCharacter } from './reason'
 import {
@@ -1791,15 +1794,26 @@ export function SeriousEvent(
   const postureHeadingRef = useRef<HTMLDivElement | null>(null)
   const pendingFocusRef = useRef<'activate' | 'status' | 'refusal' | 'heading' | null>(null)
 
-  useEffect(() => {
-    if (!reading || readRefused !== null) return
+  // Record presented refusals synchronously on DOM commit so an immediate
+  // Refresh click (before React flushes passive effects) clears them cleanly,
+  // while skipping seat/store switch commits whose previous posture is still
+  // clearing in the passive read effect below.
+  useLayoutEffect(() => {
+    if (
+      !reading
+      || readRefused !== null
+      || prevSeatHandleRef.current !== seatHandle
+      || prevStoreRef.current !== store
+    ) {
+      return
+    }
     if (activateRefused !== null && (posture !== null || unread)) {
       presentedActivateRef.current = activateRefused
     }
     if (staleRefusalRaw !== null && (posture !== null || unread)) {
       presentedStaleRef.current = staleRefusalRaw
     }
-  }, [reading, readRefused, activateRefused, staleRefusalRaw, posture, unread])
+  }, [reading, readRefused, seatHandle, store, activateRefused, staleRefusalRaw, posture, unread])
 
   useEffect(() => {
     if (!store) return
