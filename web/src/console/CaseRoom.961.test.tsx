@@ -1214,4 +1214,94 @@ describe('issue 961: accessible .confirmstep route on BOTH SignPanel & RefusePan
       expect(posts).toEqual([])
     },
   )
+
+  it.each(PANELS)(
+    '$name: direct SEAT_A -> SEAT_B switch preserves active COMPAT_CLICK_MS window after SEAT_A pointerup (<= 450ms stays suppressed; > 450ms positive control opens .confirmstep)',
+    async ({ panelSelector, reason }) => {
+      const pendingFirst = deferred<Response>()
+      const pendingSecond = deferred<Response>()
+      let call = 0
+      const { container, posts, rerender, tree } = await mountActs(
+        [makeDraftNotice()],
+        () => {
+          call += 1
+          return call === 1 ? pendingFirst.promise : pendingSecond.promise
+        },
+        SEAT_A,
+        true,
+      )
+      const seatA = panelParts(container, panelSelector)
+      fireEvent.change(seatA.input, { target: { value: reason } })
+      expect(seatA.trigger.disabled).toBe(false)
+
+      vi.useFakeTimers()
+
+      // 1. SEAT_A commits via 900ms touch hold -> watchPointerRelease active ->
+      //    SEAT_A lifts finger (pointerup at t=0, arming 450ms COMPAT_CLICK_MS) ->
+      //    direct single-mount SEAT_A -> SEAT_B switch at t=+10ms ->
+      //    SEAT_A's delayed touch compatibility click at t=+50ms (<= 450ms)
+      //    MUST NOT pop SEAT_B's .confirmstep open unasked!
+      fireEvent.pointerDown(seatA.trigger, { button: 0, pointerId: 121, pointerType: 'touch', isPrimary: true })
+      await act(async () => {
+        vi.advanceTimersByTime(HOLD_MS)
+        await flushMicrotasks()
+      })
+      expect(posts).toHaveLength(1)
+      expect(seatA.trigger.disabled).toBe(true)
+
+      fireEvent.pointerUp(seatA.trigger, { button: 0, pointerId: 121, pointerType: 'touch', isPrimary: true })
+      act(() => { vi.advanceTimersByTime(10) })
+
+      rerender(tree(SEAT_B))
+      const seatB = panelParts(container, panelSelector)
+      fireEvent.change(seatB.input, { target: { value: 'Provost Chen independent reason' } })
+      expect(seatB.trigger.disabled).toBe(false)
+
+      act(() => { vi.advanceTimersByTime(40) })
+      fireEvent.click(seatB.trigger)
+      expect(
+        seatB.panel.querySelector('.confirmstep'),
+        'delayed SEAT_A touch compat click (+50ms <= 450ms) popped SEAT_B .confirmstep after seatEpoch switch',
+      ).toBeNull()
+
+      // 2. Positive control (> 450ms): settle SEAT_A's first in-flight POST,
+      //    then SEAT_A commits and lifts finger at t=0 -> direct SEAT_A -> SEAT_B
+      //    switch at t=+10ms -> no trailing click arrives before 450ms expires ->
+      //    SEAT_B's deliberate click at t=+510ms (> 450ms) opens .confirmstep
+      //    cleanly on the first press.
+      await act(async () => {
+        pendingFirst.resolve(jsonResponse({ detail: 'upstream busy' }, 503))
+        await flushMicrotasks()
+      })
+      rerender(tree(SEAT_A))
+      const seatA2 = panelParts(container, panelSelector)
+      fireEvent.change(seatA2.input, { target: { value: `${reason} (second cycle)` } })
+      expect(seatA2.trigger.disabled).toBe(false)
+
+      fireEvent.pointerDown(seatA2.trigger, { button: 0, pointerId: 122, pointerType: 'touch', isPrimary: true })
+      await act(async () => {
+        vi.advanceTimersByTime(HOLD_MS)
+        await flushMicrotasks()
+      })
+      expect(posts).toHaveLength(2)
+
+      fireEvent.pointerUp(seatA2.trigger, { button: 0, pointerId: 122, pointerType: 'touch', isPrimary: true })
+      act(() => { vi.advanceTimersByTime(10) })
+
+      rerender(tree(SEAT_B))
+      const seatB2 = panelParts(container, panelSelector)
+      fireEvent.change(seatB2.input, { target: { value: 'Provost Chen deliberate reason after window' } })
+      expect(seatB2.trigger.disabled).toBe(false)
+
+      act(() => { vi.advanceTimersByTime(500) })
+      fireEvent.click(seatB2.trigger)
+      const stepAfterExpiry = seatB2.panel.querySelector<HTMLElement>('.confirmstep')
+      expect(
+        stepAfterExpiry,
+        'deliberate SEAT_B click (> 450ms after SEAT_A pointerup) failed to open .confirmstep',
+      ).toBeTruthy()
+      fireEvent.keyDown(stepAfterExpiry!, { key: 'Escape' })
+      expect(seatB2.panel.querySelector('.confirmstep')).toBeNull()
+    },
+  )
 })

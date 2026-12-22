@@ -1276,12 +1276,16 @@ function ActCeremony({
     const wasPointerHold = holdActiveRef.current && holdSourceRef.current === 'pointer'
     const hadWatchedPointer = pointerReleasePendingRef.current
     const pid = wasPointerHold ? activePointerIdRef.current : watchedPointerIdRef.current
+    const hadActiveCompatWindow =
+      suppressNextClickRef.current
+      && suppressClickUntilRef.current > 0
+      && clockNow() < suppressClickUntilRef.current
     stopHold()
     if (wasPointerHold || hadWatchedPointer) {
       watchPointerRelease(pid)
     } else {
       clearPointerWatchers()
-      clearTransientClickSuppression()
+      if (!hadActiveCompatWindow) clearTransientClickSuppression()
     }
     inFlightRef.current = false
     flightIdRef.current += 1
