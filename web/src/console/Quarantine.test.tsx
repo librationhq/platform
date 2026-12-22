@@ -618,4 +618,56 @@ describe('PR 3835 R3 — non-Node target and macOS Alt+Space hardening', () => {
     expect(down.defaultPrevented).toBe(true)
     expect(holdBtn.classList.contains('holding')).toBe(false)
   })
+
+  it('dismisses .confirmstep on contextmenu during a step pointer press after blur', async () => {
+    const { container } = await withAct()
+    const input = container.querySelector('.reasonin')!
+    const holdBtn = container.querySelector('.signhold') as HTMLButtonElement
+    fireEvent.change(input, { target: { value: 'contextmenu during step press' } })
+
+    fireEvent.keyDown(holdBtn, { key: 'Enter' })
+    const step = container.querySelector('.confirmstep') as HTMLElement
+    const confirmBtn = container.querySelector('.confirmstep button.fill') as HTMLButtonElement
+    expect(step).toBeTruthy()
+    expect(confirmBtn).toBeTruthy()
+
+    fireEvent.pointerDown(confirmBtn, {
+      button: 0, isPrimary: true, pointerId: 81, pointerType: 'mouse',
+    })
+    fireEvent.blur(step, { relatedTarget: null })
+    expect(container.querySelector('.confirmstep')).toBeTruthy()
+
+    fireEvent.contextMenu(confirmBtn)
+    expect(container.querySelector('.confirmstep')).toBeNull()
+  })
+
+  it('ignores stray pointercancel on document.body when .confirmstep was opened by keyboard', async () => {
+    const { container } = await withAct()
+    const input = container.querySelector('.reasonin')!
+    const holdBtn = container.querySelector('.signhold') as HTMLButtonElement
+    fireEvent.change(input, { target: { value: 'stray pointercancel check' } })
+
+    fireEvent.keyDown(holdBtn, { key: 'Enter' })
+    expect(container.querySelector('.confirmstep')).toBeTruthy()
+
+    act(() => {
+      fireEvent.pointerCancel(document.body, {
+        button: 0, isPrimary: true, pointerId: 82, pointerType: 'touch',
+      })
+    })
+    expect(container.querySelector('.confirmstep')).toBeTruthy()
+  })
+
+  it('prevents modified Enter keyup on hold button symmetrically with Confirm.onKeyUp', async () => {
+    const { container } = await withAct()
+    const input = container.querySelector('.reasonin')!
+    const holdBtn = container.querySelector('.signhold') as HTMLButtonElement
+    fireEvent.change(input, { target: { value: 'modified enter keyup check' } })
+
+    const up = new KeyboardEvent('keyup', {
+      key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true,
+    })
+    act(() => { holdBtn.dispatchEvent(up) })
+    expect(up.defaultPrevented).toBe(true)
+  })
 })

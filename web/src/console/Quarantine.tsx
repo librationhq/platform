@@ -674,6 +674,7 @@ function ReadmitAct(
       }
     }
     const onPointerCancel = (ev: PointerEvent) => {
+      if (!stepPointerDownRef.current) return
       if (!isMatchingStepPointerEnd(stepPointerIdRef.current, ev)) return
       clearStepPointerDown()
       if (confirmingRef.current && !inFlightRef.current && !sendingRef.current) {
@@ -690,6 +691,9 @@ function ReadmitAct(
     const onContextMenu = () => {
       if (!stepPointerDownRef.current) return
       clearStepPointerDown()
+      if (confirmingRef.current && !inFlightRef.current && !sendingRef.current) {
+        closeStep(false)
+      }
     }
     const onWindowBlur = (ev: Event) => {
       if (ev.target instanceof Node) return
@@ -1184,6 +1188,9 @@ function ReadmitAct(
             }
           }}
           onKeyUp={(ev) => {
+            if (isEnterKey(ev) && hasModifier(ev)) {
+              ev.preventDefault()
+            }
             if (isSpaceKey(ev)) {
               ev.preventDefault()
               if (!pointerHold.current) stop()
