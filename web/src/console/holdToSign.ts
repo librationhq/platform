@@ -115,6 +115,8 @@ export type HoldToSignStore = {
   getState: (ceremonyKey: string) => HoldToSignEntryState | null
   dispose: () => void
   /** @internal */
+  _getEntry: (ceremonyKey: string) => InternalEntry | null
+  /** @internal */
   _acquireEntry: (ceremonyKey: string) => InternalEntry
   /** @internal */
   _clearTransientSuppression: (entry: InternalEntry) => void
@@ -137,6 +139,13 @@ export type HoldToSignStore = {
       lastControlRect: BoxRect | null
       startControlRect: BoxRect | null
     },
+  ) => void
+  /** @internal */
+  _migrateEntry: (
+    fromKey: string,
+    toKey: string,
+    clockNow: () => number,
+    compatClickMs: number,
   ) => void
 }
 
@@ -204,6 +213,11 @@ export type HoldToSignCeremonyResult = {
 
 function defaultClockNow(): number {
   return Date.now()
+}
+
+function isDocumentHidden(): boolean {
+  return typeof document !== 'undefined'
+    && (document.visibilityState === 'hidden' || document.hidden === true)
 }
 
 export function readBoxRect(el: HTMLElement | null): BoxRect | null {
@@ -456,6 +470,11 @@ export function createHoldToSignStore(): HoldToSignStore {
   const map = new Map<string, InternalEntry>()
   let disposed = false
 
+  function getEntryIfPresent(ceremonyKey: string): InternalEntry | null {
+    const existing = map.get(ceremonyKey)
+    return existing !== undefined ? existing : null
+  }
+
   function acquireEntry(ceremonyKey: string): InternalEntry {
     const existing = map.get(ceremonyKey)
     if (existing) return existing
@@ -638,17 +657,102 @@ export function createHoldToSignStore(): HoldToSignStore {
     const onWindowTouchEnd = (ev: TouchEvent) => {
       resolveRelease(ev, true)
     }
+    const onWindowAbandon = () => {
+      clearPointerReleaseWatch(entry)
+      clearTransientSuppression(entry)
+    }
+    const onWindowBlur = (ev: Event) => {
+      if (ev.target instanceof Node) return
+      onWindowAbandon()
+    }
+    const onVisibilityChange = () => {
+      if (isDocumentHidden()) {
+        onWindowAbandon()
+      }
+    }
 
     window.addEventListener('pointerup', onWindowPointerEnd, true)
     window.addEventListener('pointercancel', onWindowPointerEnd, true)
     window.addEventListener('touchend', onWindowTouchEnd, true)
     window.addEventListener('touchcancel', onWindowTouchEnd, true)
+    window.addEventListener('blur', onWindowBlur, false)
+    window.addEventListener('pagehide', onWindowAbandon, false)
+    window.addEventListener('popstate', onWindowAbandon, false)
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange, false)
+    }
 
     entry.detachPointerRelease = () => {
       window.removeEventListener('pointerup', onWindowPointerEnd, true)
       window.removeEventListener('pointercancel', onWindowPointerEnd, true)
       window.removeEventListener('touchend', onWindowTouchEnd, true)
       window.removeEventListener('touchcancel', onWindowTouchEnd, true)
+      window.removeEventListener('blur', onWindowBlur, false)
+      window.removeEventListener('pagehide', onWindowAbandon, false)
+      window.removeEventListener('popstate', onWindowAbandon, false)
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange, false)
+      }
+    }
+  }
+
+  function migrateEntry(
+    fromKey: string,
+    toKey: string,
+    clockNow: () => number,
+    compatClickMs: number,
+  ): void {
+    if (disposed || fromKey === toKey) return
+    const prevEntry = map.get(fromKey)
+    if (!prevEntry) return
+
+    const hasWatch = prevEntry.pointerHeldCommitted
+    const prevSuppressNext = prevEntry.suppressNextClick
+    const prevSuppressMode = prevEntry.suppressMode
+    const prevSuppressUntil = prevEntry.suppressClickUntil
+    const hasActiveSuppression = prevSuppressNext
+      && (
+        prevSuppressMode === 'raf'
+        || (
+          prevSuppressMode === 'timed'
+          && (prevSuppressUntil === 0 || clockNow() <= prevSuppressUntil)
+        )
+      )
+
+    if (!hasWatch && !hasActiveSuppression) {
+      if (prevSuppressNext) {
+        clearTransientSuppression(prevEntry)
+      }
+      return
+    }
+
+    const nextEntry = acquireEntry(toKey)
+
+    if (hasWatch) {
+      const watchParams = {
+        pointerId: prevEntry.committedPointerId,
+        touchId: prevEntry.committedTouchId,
+        pointerType: prevEntry.committedPointerType,
+        lastControlRect: prevEntry.lastControlRect,
+        startControlRect: prevEntry.startControlRect,
+      }
+      clearPointerReleaseWatch(prevEntry)
+      watchPointerRelease(nextEntry, watchParams)
+    }
+
+    if (hasActiveSuppression) {
+      clearTransientSuppression(prevEntry)
+      if (prevSuppressMode === 'raf') {
+        armTransientClickSuppression(nextEntry, 'raf', compatClickMs, clockNow)
+      } else {
+        clearTransientSuppression(nextEntry)
+        nextEntry.suppressNextClick = true
+        nextEntry.suppressMode = 'timed'
+        nextEntry.suppressClickUntil = prevSuppressUntil
+        nextEntry.detachTransientClick = null
+      }
+    } else if (prevSuppressNext) {
+      clearTransientSuppression(prevEntry)
     }
   }
 
@@ -681,11 +785,13 @@ export function createHoldToSignStore(): HoldToSignStore {
   return {
     getState,
     dispose,
+    _getEntry: getEntryIfPresent,
     _acquireEntry: acquireEntry,
     _clearTransientSuppression: clearTransientSuppression,
     _armTransientClickSuppression: armTransientClickSuppression,
     _clearPointerReleaseWatch: clearPointerReleaseWatch,
     _watchPointerRelease: watchPointerRelease,
+    _migrateEntry: migrateEntry,
   }
 }
 
@@ -1121,7 +1227,7 @@ export function useHoldToSignCeremony(
       if (wasPointer) armSuppression(wasTouch)
     }
     const onVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') {
+      if (isDocumentHidden()) {
         onPageHideOrPopState()
       }
     }
@@ -1263,6 +1369,9 @@ export function useHoldToSignCeremony(
       return
     }
     if (holdActiveRef.current) {
+      if (holdSourceRef.current === 'pointer') {
+        transferActivePointerToStore()
+      }
       stopHold()
     }
     stepDraftKeyRef.current = draftKeyRef.current
@@ -1272,7 +1381,7 @@ export function useHoldToSignCeremony(
     if (mountedRef.current) {
       setConfirming(true)
     }
-  }, [stopHold])
+  }, [stopHold, transferActivePointerToStore])
 
   // Unmount cleanup:
   // - If a pointer hold is active on unmount (F1b), transfer release tracking
@@ -1319,7 +1428,7 @@ export function useHoldToSignCeremony(
       }
     }
     const onVisibility = () => {
-      if (document.visibilityState === 'hidden') {
+      if (isDocumentHidden()) {
         dismissIfPreFlight()
       }
     }
@@ -1385,7 +1494,14 @@ export function useHoldToSignCeremony(
 
   useEffect(() => {
     if (lastCeremonyKeyRef.current !== ceremonyKey) {
+      const prevKey = lastCeremonyKeyRef.current
       lastCeremonyKeyRef.current = ceremonyKey
+      activeStoreRef.current._migrateEntry(
+        prevKey,
+        ceremonyKey,
+        clockNowRef.current,
+        compatClickMsRef.current,
+      )
       if (holdActiveRef.current) {
         abortHold()
       }
@@ -1600,6 +1716,9 @@ export function useHoldToSignCeremony(
           return
         }
         if (holdActiveRef.current) {
+          if (holdSourceRef.current === 'pointer') {
+            transferActivePointerToStore()
+          }
           stopHold()
         }
         activeStoreRef.current._clearTransientSuppression(getEntry())
@@ -1669,6 +1788,9 @@ export function useHoldToSignCeremony(
         }
       }
       if (holdActiveRef.current) {
+        if (holdSourceRef.current === 'pointer') {
+          transferActivePointerToStore()
+        }
         stopHold()
       }
       openStep()

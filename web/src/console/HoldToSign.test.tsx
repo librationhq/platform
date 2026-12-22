@@ -2002,3 +2002,489 @@ describe('Pre-Attack Cure Regressions F1-F7', () => {
     expect(screen.getByTestId('step-act')).toBeTruthy()
   })
 })
+
+describe('PR 3843 R2 P1 Cure Regressions (#1-#3)', () => {
+  it('P1 #1: dropped pointerup cleans up on window blur/pagehide/popstate and document visibilitychange(hidden) with zero listener leaks and no assistive-click lockout', async () => {
+    vi.useFakeTimers()
+    const activeListeners = new Map<string, number>()
+    const normCapture = (opts?: boolean | AddEventListenerOptions): boolean => {
+      if (typeof opts === 'boolean') return opts
+      if (opts && typeof opts === 'object') return Boolean(opts.capture)
+      return false
+    }
+    const origWinAdd = window.addEventListener.bind(window)
+    const origWinRem = window.removeEventListener.bind(window)
+    const origDocAdd = document.addEventListener.bind(document)
+    const origDocRem = document.removeEventListener.bind(document)
+
+    const bump = (scope: string, type: string, capture: boolean, delta: number) => {
+      const k = `${scope}:${type}:${capture ? 'cap' : 'bub'}`
+      const next = (activeListeners.get(k) !== undefined ? (activeListeners.get(k) as number) : 0) + delta
+      if (next === 0) activeListeners.delete(k)
+      else activeListeners.set(k, next)
+    }
+
+    vi.spyOn(window, 'addEventListener').mockImplementation((type, listener, options) => {
+      bump('win', String(type), normCapture(options), 1)
+      origWinAdd(type, listener, options)
+    })
+    vi.spyOn(window, 'removeEventListener').mockImplementation((type, listener, options) => {
+      bump('win', String(type), normCapture(options), -1)
+      origWinRem(type, listener, options)
+    })
+    vi.spyOn(document, 'addEventListener').mockImplementation((type, listener, options) => {
+      bump('doc', String(type), normCapture(options), 1)
+      origDocAdd(type, listener, options)
+    })
+    vi.spyOn(document, 'removeEventListener').mockImplementation((type, listener, options) => {
+      bump('doc', String(type), normCapture(options), -1)
+      origDocRem(type, listener, options)
+    })
+
+    const store = createHoldToSignStore()
+    const onCommit = vi.fn().mockResolvedValue(undefined)
+    const { unmount } = render(<CeremonyHarness store={store} onCommit={onCommit} />)
+    const holdBtn = screen.getByTestId('hold-act')
+    holdBtn.getBoundingClientRect = () => makeRect(100, 200, 120, 40)
+
+    const scenarios: Array<{ label: string; triggerAbandon: () => void; pointerId: number }> = [
+      {
+        label: 'window blur (Alt-Tab / viewport drop)',
+        pointerId: 201,
+        triggerAbandon: () => {
+          window.dispatchEvent(new Event('blur'))
+        },
+      },
+      {
+        label: 'window pagehide',
+        pointerId: 202,
+        triggerAbandon: () => {
+          window.dispatchEvent(new Event('pagehide'))
+        },
+      },
+      {
+        label: 'window popstate',
+        pointerId: 203,
+        triggerAbandon: () => {
+          window.dispatchEvent(new Event('popstate'))
+        },
+      },
+      {
+        label: 'document visibilitychange hidden',
+        pointerId: 204,
+        triggerAbandon: () => {
+          // Visible state must NOT prematurely abandon the watch
+          Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+          document.dispatchEvent(new Event('visibilitychange'))
+          expect(store.getState('withdraw:notice-1')?.pointerHeldCommitted).toBe(true)
+
+          Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+          document.dispatchEvent(new Event('visibilitychange'))
+          Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+        },
+      },
+    ]
+
+    for (const sc of scenarios) {
+      // Arm watchPointerRelease via pointerdown -> onPointerLeave (pointerup dropped outside viewport)
+      act(() => {
+        dispatchPointerOnElement(holdBtn, 'pointerdown', {
+          pointerId: sc.pointerId,
+          pointerType: 'mouse',
+          isPrimary: true,
+          clientX: 150,
+          clientY: 220,
+        })
+        vi.advanceTimersByTime(300)
+        const leaveEv = new Event('pointerout', { bubbles: true, cancelable: true }) as PointerEvent
+        Object.defineProperty(leaveEv, 'pointerId', { value: sc.pointerId })
+        Object.defineProperty(leaveEv, 'pointerType', { value: 'mouse' })
+        Object.defineProperty(leaveEv, 'isPrimary', { value: true })
+        Object.defineProperty(leaveEv, 'button', { value: 0 })
+        Object.defineProperty(leaveEv, 'clientX', { value: 10 })
+        Object.defineProperty(leaveEv, 'clientY', { value: 10 })
+        holdBtn.dispatchEvent(leaveEv)
+      })
+      expect(store.getState('withdraw:notice-1')?.pointerHeldCommitted).toBe(true)
+
+      // Even after Enter -> Escape, abandon event must clear lockout and detach every listener
+      act(() => {
+        fireEvent.keyDown(holdBtn, { key: 'Enter' })
+      })
+      const step = screen.getByTestId('step-act')
+      act(() => {
+        fireEvent.keyDown(step, { key: 'Escape' })
+      })
+      expect(screen.queryByTestId('step-act')).toBeNull()
+
+      act(() => {
+        sc.triggerAbandon()
+      })
+
+      expect(store.getState('withdraw:notice-1')?.pointerHeldCommitted).toBe(false)
+      expect(store.getState('withdraw:notice-1')?.suppressNextClick).toBe(false)
+      expect(
+        [...activeListeners.entries()].filter(([k]) => !k.startsWith('win:error')),
+      ).toEqual([])
+
+      // Bare assistive click must open .confirmstep immediately (NO permanent issue-961 lockout)
+      act(() => {
+        fireEvent.click(holdBtn)
+      })
+      expect(screen.getByTestId('step-act')).toBeTruthy()
+      act(() => {
+        fireEvent.keyDown(screen.getByTestId('step-act'), { key: 'Escape' })
+      })
+      expect(screen.queryByTestId('step-act')).toBeNull()
+    }
+
+    unmount()
+    store.dispose()
+    expect(
+      [...activeListeners.entries()].filter(([k]) => !k.startsWith('win:error')),
+    ).toEqual([])
+  })
+
+  it('P1 #2: fast 200 OK in-place ceremonyKey advance (notice-1 -> notice-2) migrates active release watch (post-commit) and transient suppression (post-lift timed & rAF) so trailing click never opens notice-2 unasked', async () => {
+    vi.useFakeTimers()
+    const store = createHoldToSignStore()
+
+    // Part A: Post-commit while finger is STILL down -> fast 200 OK advances ceremonyKey notice-1 -> notice-2 in-place
+    const onCommitA = vi.fn().mockResolvedValue(undefined)
+    const { rerender, unmount } = render(
+      <CeremonyHarness
+        ceremonyKey="withdraw:notice-1"
+        draftKey="draft-1"
+        store={store}
+        onCommit={onCommitA}
+      />,
+    )
+    const holdBtn = screen.getByTestId('hold-act')
+    holdBtn.getBoundingClientRect = () => makeRect(100, 200, 120, 40)
+
+    act(() => {
+      dispatchPointerOnElement(holdBtn, 'pointerdown', {
+        pointerId: 301,
+        pointerType: 'touch',
+        isPrimary: true,
+        clientX: 150,
+        clientY: 220,
+      })
+    })
+    await act(async () => {
+      vi.advanceTimersByTime(HOLD_MS)
+      await Promise.resolve()
+    })
+    expect(onCommitA).toHaveBeenCalledTimes(1)
+    expect(store.getState('withdraw:notice-1')?.pointerHeldCommitted).toBe(true)
+
+    // Fast 200 OK advances ceremonyKey in-place on the SAME mounted component while finger is still down
+    rerender(
+      <CeremonyHarness
+        ceremonyKey="withdraw:notice-2"
+        draftKey="draft-2"
+        store={store}
+        onCommit={onCommitA}
+      />,
+    )
+    expect(store.getState('withdraw:notice-1')?.pointerHeldCommitted).toBe(false)
+    expect(store.getState('withdraw:notice-2')?.pointerHeldCommitted).toBe(true)
+
+    // Finger lifts on notice-2 and browser fires trailing touch click -> SWALLOWED!
+    act(() => {
+      dispatchPointerOnElement(holdBtn, 'pointerup', {
+        pointerId: 301,
+        pointerType: 'touch',
+        isPrimary: true,
+        clientX: 150,
+        clientY: 220,
+      })
+      vi.advanceTimersByTime(80)
+      fireEvent.click(holdBtn)
+    })
+    expect(screen.queryByTestId('step-act')).toBeNull()
+
+    // Subsequent genuine click on notice-2 opens .confirmstep cleanly
+    act(() => {
+      fireEvent.click(holdBtn)
+    })
+    expect(screen.getByTestId('step-act')).toBeTruthy()
+    act(() => {
+      fireEvent.keyDown(screen.getByTestId('step-act'), { key: 'Escape' })
+    })
+
+    // Part B: Post-lift during 450ms compat window -> fast 200 OK advances ceremonyKey notice-2 -> notice-3 in-place
+    const commitB = deferred<void>()
+    const onCommitB = vi.fn().mockReturnValueOnce(commitB.promise)
+    rerender(
+      <CeremonyHarness
+        ceremonyKey="withdraw:notice-2"
+        draftKey="draft-2"
+        store={store}
+        onCommit={onCommitB}
+      />,
+    )
+    act(() => {
+      dispatchPointerOnElement(holdBtn, 'pointerdown', {
+        pointerId: 302,
+        pointerType: 'touch',
+        isPrimary: true,
+        clientX: 150,
+        clientY: 220,
+      })
+      vi.advanceTimersByTime(HOLD_MS)
+    })
+    expect(onCommitB).toHaveBeenCalledTimes(1)
+
+    // Finger lifts on notice-2 while commit is in flight -> arms 450ms suppression on notice-2
+    act(() => {
+      dispatchPointerOnElement(holdBtn, 'pointerup', {
+        pointerId: 302,
+        pointerType: 'touch',
+        isPrimary: true,
+        clientX: 150,
+        clientY: 220,
+      })
+    })
+    expect(store.getState('withdraw:notice-2')?.suppressNextClick).toBe(true)
+
+    // Fast 200 OK resolves 50ms later and advances ceremonyKey in-place to notice-3 BEFORE trailing click arrives
+    await act(async () => {
+      vi.advanceTimersByTime(50)
+      commitB.resolve()
+      await Promise.resolve()
+    })
+    rerender(
+      <CeremonyHarness
+        ceremonyKey="withdraw:notice-3"
+        draftKey="draft-3"
+        store={store}
+        onCommit={onCommitB}
+      />,
+    )
+    expect(store.getState('withdraw:notice-2')?.suppressNextClick).toBe(false)
+    expect(store.getState('withdraw:notice-3')?.suppressNextClick).toBe(true)
+
+    // Trailing touch click arrives 50ms later on notice-3 -> SWALLOWED!
+    act(() => {
+      vi.advanceTimersByTime(50)
+      fireEvent.click(holdBtn)
+    })
+    expect(screen.queryByTestId('step-act')).toBeNull()
+
+    // Genuine click after that opens .confirmstep on notice-3
+    act(() => {
+      fireEvent.click(holdBtn)
+    })
+    expect(screen.getByTestId('step-act')).toBeTruthy()
+    act(() => {
+      fireEvent.keyDown(screen.getByTestId('step-act'), { key: 'Escape' })
+    })
+
+    // Part C: Post-lift same-frame mouse rAF suppression migrates notice-3 -> notice-4 with zero leaked rAFs
+    const activeRafs = new Set<number>()
+    let rafSeq = 500
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => {
+      const id = rafSeq
+      rafSeq += 1
+      activeRafs.add(id)
+      return id
+    })
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      activeRafs.delete(id)
+    })
+    const onCommitC = vi.fn().mockResolvedValue(undefined)
+    rerender(
+      <CeremonyHarness
+        ceremonyKey="withdraw:notice-3"
+        draftKey="draft-3"
+        store={store}
+        onCommit={onCommitC}
+      />,
+    )
+    act(() => {
+      dispatchPointerOnElement(holdBtn, 'pointerdown', {
+        pointerId: 303,
+        pointerType: 'mouse',
+        isPrimary: true,
+        clientX: 150,
+        clientY: 220,
+      })
+    })
+    await act(async () => {
+      vi.advanceTimersByTime(HOLD_MS)
+      await Promise.resolve()
+    })
+    act(() => {
+      dispatchPointerOnElement(holdBtn, 'pointerup', {
+        pointerId: 303,
+        pointerType: 'mouse',
+        isPrimary: true,
+        clientX: 150,
+        clientY: 220,
+      })
+    })
+    expect(store.getState('withdraw:notice-3')?.suppressNextClick).toBe(true)
+    expect(activeRafs.size).toBe(1)
+
+    rerender(
+      <CeremonyHarness
+        ceremonyKey="withdraw:notice-4"
+        draftKey="draft-4"
+        store={store}
+        onCommit={onCommitC}
+      />,
+    )
+    expect(store.getState('withdraw:notice-3')?.suppressNextClick).toBe(false)
+    expect(store.getState('withdraw:notice-4')?.suppressNextClick).toBe(true)
+    expect(activeRafs.size).toBe(1)
+
+    act(() => {
+      fireEvent.click(holdBtn)
+    })
+    expect(screen.queryByTestId('step-act')).toBeNull()
+    expect(activeRafs.size).toBe(0)
+
+    unmount()
+    store.dispose()
+  })
+
+  it('P1 #3: live pointerdown -> Enter or bare click mid-hold -> Escape -> pointerup + trailing click never commits and never re-opens .confirmstep unasked', async () => {
+    vi.useFakeTimers()
+    const store = createHoldToSignStore()
+    const onCommit = vi.fn()
+    const { unmount } = render(<CeremonyHarness store={store} onCommit={onCommit} />)
+    const holdBtn = screen.getByTestId('hold-act')
+    holdBtn.getBoundingClientRect = () => makeRect(100, 200, 120, 40)
+
+    // Case 1: live touch pointerdown -> Enter mid-hold -> Escape -> pointerup + trailing click
+    act(() => {
+      dispatchPointerOnElement(holdBtn, 'pointerdown', {
+        pointerId: 401,
+        pointerType: 'touch',
+        isPrimary: true,
+        clientX: 150,
+        clientY: 220,
+      })
+      vi.advanceTimersByTime(400)
+    })
+    expect(holdBtn.getAttribute('data-holding')).toBe('yes')
+
+    act(() => {
+      fireEvent.keyDown(holdBtn, { key: 'Enter' })
+    })
+    expect(holdBtn.getAttribute('data-holding')).toBe('no')
+    expect(store.getState('withdraw:notice-1')?.pointerHeldCommitted).toBe(true)
+    const step1 = screen.getByTestId('step-act')
+
+    act(() => {
+      fireEvent.keyDown(step1, { key: 'Escape' })
+    })
+    expect(screen.queryByTestId('step-act')).toBeNull()
+
+    // Advancing past HOLD_MS never commits (F3 stays intact)
+    await act(async () => {
+      vi.advanceTimersByTime(HOLD_MS)
+      await Promise.resolve()
+    })
+    expect(onCommit).not.toHaveBeenCalled()
+
+    // Later pointerup + trailing click MUST NOT re-open .confirmstep unasked
+    act(() => {
+      dispatchPointerOnElement(holdBtn, 'pointerup', {
+        pointerId: 401,
+        pointerType: 'touch',
+        isPrimary: true,
+        clientX: 150,
+        clientY: 220,
+      })
+      vi.advanceTimersByTime(50)
+      fireEvent.click(holdBtn)
+    })
+    expect(screen.queryByTestId('step-act')).toBeNull()
+    expect(onCommit).not.toHaveBeenCalled()
+
+    // Subsequent genuine click opens .confirmstep cleanly
+    act(() => {
+      fireEvent.click(holdBtn)
+    })
+    expect(screen.getByTestId('step-act')).toBeTruthy()
+    act(() => {
+      fireEvent.keyDown(screen.getByTestId('step-act'), { key: 'Escape' })
+    })
+
+    // Case 2: live touch pointerdown -> bare click mid-hold -> Escape -> pointerup + trailing click
+    act(() => {
+      dispatchPointerOnElement(holdBtn, 'pointerdown', {
+        pointerId: 402,
+        pointerType: 'touch',
+        isPrimary: true,
+        clientX: 150,
+        clientY: 220,
+      })
+      vi.advanceTimersByTime(400)
+    })
+    expect(holdBtn.getAttribute('data-holding')).toBe('yes')
+
+    act(() => {
+      fireEvent.click(holdBtn)
+    })
+    expect(holdBtn.getAttribute('data-holding')).toBe('no')
+    expect(store.getState('withdraw:notice-1')?.pointerHeldCommitted).toBe(true)
+    const step2 = screen.getByTestId('step-act')
+
+    act(() => {
+      fireEvent.keyDown(step2, { key: 'Escape' })
+    })
+    expect(screen.queryByTestId('step-act')).toBeNull()
+
+    await act(async () => {
+      vi.advanceTimersByTime(HOLD_MS)
+      await Promise.resolve()
+    })
+    expect(onCommit).not.toHaveBeenCalled()
+
+    act(() => {
+      dispatchPointerOnElement(holdBtn, 'pointerup', {
+        pointerId: 402,
+        pointerType: 'touch',
+        isPrimary: true,
+        clientX: 150,
+        clientY: 220,
+      })
+      vi.advanceTimersByTime(50)
+      fireEvent.click(holdBtn)
+    })
+    expect(screen.queryByTestId('step-act')).toBeNull()
+    expect(onCommit).not.toHaveBeenCalled()
+
+    // Case 3: mouse pointerdown -> Enter mid-hold -> Escape -> pointerup + same-frame trailing click
+    act(() => {
+      dispatchPointerOnElement(holdBtn, 'pointerdown', {
+        pointerId: 403,
+        pointerType: 'mouse',
+        isPrimary: true,
+        clientX: 150,
+        clientY: 220,
+      })
+      vi.advanceTimersByTime(300)
+      fireEvent.keyDown(holdBtn, { key: 'Enter' })
+    })
+    act(() => {
+      fireEvent.keyDown(screen.getByTestId('step-act'), { key: 'Escape' })
+      dispatchPointerOnElement(holdBtn, 'pointerup', {
+        pointerId: 403,
+        pointerType: 'mouse',
+        isPrimary: true,
+        clientX: 150,
+        clientY: 220,
+      })
+      fireEvent.click(holdBtn)
+    })
+    expect(screen.queryByTestId('step-act')).toBeNull()
+    expect(onCommit).not.toHaveBeenCalled()
+
+    unmount()
+    store.dispose()
+  })
+})
