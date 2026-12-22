@@ -1049,6 +1049,7 @@ const CONSOLE_POPULATED_READS: Record<string, unknown> = {
     clocks: [],
     can_manage_policy: true,
     can_manage_holds: true,
+    can_manage_person_holds: true,
   },
 }
 

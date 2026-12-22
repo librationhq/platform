@@ -622,6 +622,7 @@ function mockJourneyBWire(
         clocks: [],
         can_manage_policy: true,
         can_manage_holds: true,
+        can_manage_person_holds: true,
       })
     }
     if (url === `/api/console/cards/${CARD_ID}/notices`) return json(state.notices)

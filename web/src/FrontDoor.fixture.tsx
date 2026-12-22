@@ -36,6 +36,7 @@ export const calm = {
   '/api/console/retention': {
     active_policy: null, policy_history: [], pending_proposals: [],
     legal_holds: [], clocks: [], can_manage_policy: true, can_manage_holds: true,
+    can_manage_person_holds: true,
   },
   '/api/console/beat-alarm': { page_id: null, raised_at: null, delivery: null, seat_ref: null, hold_scope: null, acknowledged_by: null, acknowledged_at: null, observer_looked_at: null },
 }

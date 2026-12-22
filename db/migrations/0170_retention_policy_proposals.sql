@@ -136,10 +136,10 @@ CREATE TABLE spine.retention_policy_proposals (
             AND spine.is_visible_text(co_sign_reason)
             AND length(co_sign_reason) <= 2000
             AND co_signed_at IS NOT NULL
-            AND decided_by = co_signed_by
-            AND decided_operator_id = co_signed_operator_id
-            AND decision_reason = co_sign_reason
-            AND decided_at = co_signed_at
+            AND decided_by IS NOT NULL AND decided_by = co_signed_by
+            AND decided_operator_id IS NOT NULL AND decided_operator_id = co_signed_operator_id
+            AND decision_reason IS NOT NULL AND decision_reason = co_sign_reason
+            AND decided_at IS NOT NULL AND decided_at = co_signed_at
             AND resulting_policy_id IS NOT NULL)),
     CONSTRAINT retention_policy_proposals_refused_shape CHECK (
         state <> 'refused'
@@ -231,6 +231,17 @@ BEGIN
             MESSAGE = 'a retention policy proposal may transition once from pending to approved, refused, or revoked';
     END IF;
     IF NEW.state = 'approved' THEN
+        IF NEW.co_signed_by IS NULL
+           OR NEW.co_signed_operator_id IS NULL
+           OR NEW.co_sign_reason IS NULL
+           OR NEW.co_signed_at IS NULL
+           OR NEW.decided_by IS DISTINCT FROM NEW.co_signed_by
+           OR NEW.decided_operator_id IS DISTINCT FROM NEW.co_signed_operator_id
+           OR NEW.decision_reason IS DISTINCT FROM NEW.co_sign_reason
+           OR NEW.decided_at IS DISTINCT FROM NEW.co_signed_at THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
+                MESSAGE = 'approved retention policy proposal must record non-null decision fields matching co-sign fields';
+        END IF;
         IF NOT EXISTS (
             SELECT 1 FROM spine.operators o
             WHERE o.tenant_id = NEW.tenant_id

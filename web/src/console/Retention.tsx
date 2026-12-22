@@ -9,7 +9,6 @@ import {
 import { hasVisibleCharacter } from './reason'
 import {
   authEpochOf, Drafts, useAct, useActed, useConsoleRead, useDraft, useInFlight,
-  useRefusal,
 } from './session'
 import { hasGenuinelyVisibleGlyph } from './visibleText'
 
@@ -36,6 +35,141 @@ const MAX_RETENTION_SECONDS = 315_360_000
 const MIN_TTL_SECONDS = 60
 const MAX_TTL_SECONDS = 86400
 const DEFAULT_TTL_SECONDS = 86400
+const CONFIRMED_KEY = 'retention:confirmed'
+const REFUSAL_INDEX_KEY = 'retention:refusal-keys'
+
+function refusalSlotKey(actKey: string): string {
+  return `retention:refusal:${actKey}`
+}
+
+type RefusalStore = {
+  refusal: (key: string) => string | null
+  setRefusal: (key: string, value: string | null, authAtEpoch?: number) => void
+  subscribe: (fn: () => void) => () => void
+  clearSilent?: () => void
+}
+
+function makeLocalRefusalStore(): RefusalStore & { clearSilent: () => void } {
+  const map = new Map<string, string>()
+  const subs = new Set<() => void>()
+  const notify = () => { for (const fn of subs) fn() }
+  return {
+    refusal: (k) => {
+      const v = map.get(k)
+      return v === undefined ? null : v
+    },
+    setRefusal: (k, v) => {
+      if (v === null) map.delete(k)
+      else map.set(k, v)
+      notify()
+    },
+    subscribe: (fn) => {
+      subs.add(fn)
+      return () => { subs.delete(fn) }
+    },
+    clearSilent: () => {
+      map.clear()
+    },
+  }
+}
+
+type RefusalIndex = {
+  nextSeq: number
+  entries: Record<string, number>
+}
+
+function emptyRefusalIndex(): RefusalIndex {
+  return { nextSeq: 0, entries: {} }
+}
+
+function parseRefusalIndex(raw: string | null): RefusalIndex {
+  if (!raw) return emptyRefusalIndex()
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return emptyRefusalIndex()
+    }
+    const o = parsed as Record<string, unknown>
+    const nextSeq = typeof o.nextSeq === 'number' && Number.isFinite(o.nextSeq) && o.nextSeq >= 0
+      ? Math.floor(o.nextSeq)
+      : 0
+    const entries: Record<string, number> = {}
+    if (o.entries !== null && typeof o.entries === 'object' && !Array.isArray(o.entries)) {
+      for (const [k, v] of Object.entries(o.entries as Record<string, unknown>)) {
+        if (typeof v === 'number' && Number.isFinite(v) && v >= 1 && k.length > 0) {
+          entries[k] = Math.floor(v)
+        }
+      }
+    }
+    return { nextSeq, entries }
+  } catch {
+    return emptyRefusalIndex()
+  }
+}
+
+function serializeRefusalIndex(index: RefusalIndex): string | null {
+  if (Object.keys(index.entries).length === 0) return null
+  return JSON.stringify(index)
+}
+
+function recordActRefusal(
+  store: RefusalStore,
+  actKey: string,
+  message: string,
+  authAtEpoch?: number,
+): void {
+  const slot = refusalSlotKey(actKey)
+  store.setRefusal(slot, message, authAtEpoch)
+  if (store.refusal(slot) !== null) {
+    const cur = parseRefusalIndex(store.refusal(REFUSAL_INDEX_KEY))
+    const seq = cur.nextSeq + 1
+    const nextEntries: Record<string, number> = { ...cur.entries }
+    nextEntries[actKey] = seq
+    store.setRefusal(REFUSAL_INDEX_KEY, JSON.stringify({ nextSeq: seq, entries: nextEntries }))
+  }
+}
+
+function clearActRefusal(store: RefusalStore, actKey: string): void {
+  store.setRefusal(refusalSlotKey(actKey), null)
+  const cur = parseRefusalIndex(store.refusal(REFUSAL_INDEX_KEY))
+  if (Object.prototype.hasOwnProperty.call(cur.entries, actKey)) {
+    const nextEntries: Record<string, number> = { ...cur.entries }
+    delete nextEntries[actKey]
+    store.setRefusal(REFUSAL_INDEX_KEY, serializeRefusalIndex({ nextSeq: cur.nextSeq, entries: nextEntries }))
+  }
+}
+
+function clearAllRefusals(store: RefusalStore): void {
+  const cur = parseRefusalIndex(store.refusal(REFUSAL_INDEX_KEY))
+  for (const actKey of Object.keys(cur.entries)) {
+    store.setRefusal(refusalSlotKey(actKey), null)
+  }
+  store.setRefusal(REFUSAL_INDEX_KEY, null)
+}
+
+function clearPresentedRetentionNotices(
+  store: RefusalStore,
+  presentedConfirmed: string | null,
+  presentedRefusals: Map<string, number>,
+): void {
+  if (presentedConfirmed !== null && store.refusal(CONFIRMED_KEY) === presentedConfirmed) {
+    store.setRefusal(CONFIRMED_KEY, null)
+  }
+  if (presentedRefusals.size === 0) return
+  const cur = parseRefusalIndex(store.refusal(REFUSAL_INDEX_KEY))
+  const nextEntries: Record<string, number> = { ...cur.entries }
+  let changed = false
+  for (const [actKey, seq] of presentedRefusals.entries()) {
+    if (nextEntries[actKey] === seq) {
+      store.setRefusal(refusalSlotKey(actKey), null)
+      delete nextEntries[actKey]
+      changed = true
+    }
+  }
+  if (changed) {
+    store.setRefusal(REFUSAL_INDEX_KEY, serializeRefusalIndex({ nextSeq: cur.nextSeq, entries: nextEntries }))
+  }
+}
 
 const CONFIRM = (label: string) => `Confirm: ${label.replace(/^Hold to /, '')}`
 const CANCEL = 'Cancel'
@@ -153,9 +287,11 @@ export type RetentionListing = {
   clocks: RetentionClockItem[]
   can_manage_policy: boolean
   can_manage_holds: boolean
+  can_manage_person_holds: boolean
 }
 
 type ActFn = (
+  actKey: string,
   url: string,
   body: unknown,
   done: string,
@@ -314,6 +450,7 @@ function validListing(v: unknown): v is RetentionListing {
     || !v.clocks.every(isClock)
     || typeof v.can_manage_policy !== 'boolean'
     || typeof v.can_manage_holds !== 'boolean'
+    || typeof v.can_manage_person_holds !== 'boolean'
   ) {
     return false
   }
@@ -466,19 +603,52 @@ function HoldToSign({
   )
 }
 
+function ActRefusal({
+  message,
+  shouldFocus,
+  onFocused,
+}: {
+  message: string | null
+  shouldFocus: boolean
+  onFocused: () => void
+}) {
+  const elRef = useRef<HTMLParagraphElement | null>(null)
+  useEffect(() => {
+    if (!shouldFocus || !message || !elRef.current) return
+    onFocused()
+    const at = document.activeElement
+    if (!at || at === document.body) {
+      elRef.current.focus()
+    }
+  }, [shouldFocus, message, onFocused])
+  if (!message) return null
+  return (
+    <p className="refused" role="status" tabIndex={-1} ref={elRef}>
+      {message}
+    </p>
+  )
+}
+
 function ProposePolicyAct({
   seat,
   seatEpoch,
   store,
   act,
+  refusal,
+  focusRefusal,
+  onRefusalFocused,
   onEdit,
 }: {
   seat: Seat
   seatEpoch: number
   store: HoldToSignStore
   act: ActFn
-  onEdit: () => void
+  refusal: string | null
+  focusRefusal: boolean
+  onRefusalFocused: () => void
+  onEdit: (actKey: string) => void
 }) {
+  const actKey = 'propose'
   const baseId = useId()
   const [policyRef, setPolicyRef] = useDraft('retention:propose:policyRef')
   const [durationRaw, setDurationRaw] = useDraft('retention:propose:duration')
@@ -512,7 +682,7 @@ function ProposePolicyAct({
           value={policyRef}
           disabled={sending}
           placeholder="e.g. meridian-90d-v2"
-          onChange={(e) => { onEdit(); setPolicyRef(e.target.value) }}
+          onChange={(e) => { onEdit(actKey); setPolicyRef(e.target.value) }}
         />
         <label className="reasonlabel" htmlFor={`${baseId}-dur`}>
           Retention duration (seconds, 60..315360000)
@@ -525,7 +695,7 @@ function ProposePolicyAct({
           value={durationRaw}
           disabled={sending}
           placeholder="e.g. 2592000 for 30 days"
-          onChange={(e) => { onEdit(); setDurationRaw(e.target.value) }}
+          onChange={(e) => { onEdit(actKey); setDurationRaw(e.target.value) }}
         />
         <label className="reasonlabel" htmlFor={`${baseId}-ttl`}>
           Proposal window TTL (seconds, 60..86400; blank = 86400)
@@ -538,7 +708,7 @@ function ProposePolicyAct({
           value={ttlRaw}
           disabled={sending}
           placeholder="86400"
-          onChange={(e) => { onEdit(); setTtlRaw(e.target.value) }}
+          onChange={(e) => { onEdit(actKey); setTtlRaw(e.target.value) }}
         />
         <label className="reasonlabel" htmlFor={`${baseId}-reason`}>
           Why this schedule is proposed (required)
@@ -549,7 +719,7 @@ function ProposePolicyAct({
           type="text"
           value={reason}
           disabled={sending}
-          onChange={(e) => { onEdit(); setReason(e.target.value) }}
+          onChange={(e) => { onEdit(actKey); setReason(e.target.value) }}
         />
       </div>
       <HoldToSign
@@ -567,6 +737,7 @@ function ProposePolicyAct({
           let ok = false
           await once(async () => {
             ok = await act(
+              actKey,
               url,
               {
                 policy_ref: policyRef,
@@ -582,6 +753,11 @@ function ProposePolicyAct({
           return ok
         }}
       />
+      <ActRefusal
+        message={refusal}
+        shouldFocus={focusRefusal}
+        onFocused={onRefusalFocused}
+      />
     </div>
   )
 }
@@ -592,6 +768,9 @@ function CoSignProposalAct({
   seatEpoch,
   store,
   act,
+  refusal,
+  focusRefusal,
+  onRefusalFocused,
   onEdit,
   idPrefix,
   nameId,
@@ -602,12 +781,17 @@ function CoSignProposalAct({
   seatEpoch: number
   store: HoldToSignStore
   act: ActFn
-  onEdit: () => void
+  refusal: string | null
+  focusRefusal: boolean
+  onRefusalFocused: () => void
+  onEdit: (actKey: string) => void
   idPrefix: string
   nameId: string
   metaId: string
 }) {
+  const actKey = `cosign:${proposal.proposal_id}`
   const inputId = useId()
+  const labelId = `${inputId}-label`
   const [reason, setReason] = useDraft(`retention:cosign:${proposal.proposal_id}`)
   const answer = useAct(setReason)
   const url = `/api/console/retention/policies/proposals/${encodeURIComponent(proposal.proposal_id)}/co-sign`
@@ -616,7 +800,7 @@ function CoSignProposalAct({
 
   return (
     <div className="escact">
-      <label className="reasonlabel" htmlFor={inputId}>
+      <label className="reasonlabel" htmlFor={inputId} id={labelId}>
         Why you co-sign this proposal (required)
       </label>
       <input
@@ -625,8 +809,9 @@ function CoSignProposalAct({
         type="text"
         value={reason}
         disabled={sending}
+        aria-labelledby={`${nameId} ${labelId}`}
         aria-describedby={metaId}
-        onChange={(e) => { onEdit(); setReason(e.target.value) }}
+        onChange={(e) => { onEdit(actKey); setReason(e.target.value) }}
       />
       <HoldToSign
         ready={ready}
@@ -649,6 +834,7 @@ function CoSignProposalAct({
           let ok = false
           await once(async () => {
             ok = await act(
+              actKey,
               url,
               { expected_commitment: proposal.action_commitment, reason },
               `Co-signed and established retention schedule ${proposal.policy_ref}.`,
@@ -657,6 +843,11 @@ function CoSignProposalAct({
           })
           return ok
         }}
+      />
+      <ActRefusal
+        message={refusal}
+        shouldFocus={focusRefusal}
+        onFocused={onRefusalFocused}
       />
     </div>
   )
@@ -668,6 +859,9 @@ function RefuseProposalAct({
   seatEpoch,
   store,
   act,
+  refusal,
+  focusRefusal,
+  onRefusalFocused,
   onEdit,
   idPrefix,
   nameId,
@@ -678,12 +872,17 @@ function RefuseProposalAct({
   seatEpoch: number
   store: HoldToSignStore
   act: ActFn
-  onEdit: () => void
+  refusal: string | null
+  focusRefusal: boolean
+  onRefusalFocused: () => void
+  onEdit: (actKey: string) => void
   idPrefix: string
   nameId: string
   metaId: string
 }) {
+  const actKey = `refuse:${proposal.proposal_id}`
   const inputId = useId()
+  const labelId = `${inputId}-label`
   const [reason, setReason] = useDraft(`retention:refuse:${proposal.proposal_id}`)
   const answer = useAct(setReason)
   const url = `/api/console/retention/policies/proposals/${encodeURIComponent(proposal.proposal_id)}/refuse`
@@ -692,7 +891,7 @@ function RefuseProposalAct({
 
   return (
     <div className="escact">
-      <label className="reasonlabel" htmlFor={inputId}>
+      <label className="reasonlabel" htmlFor={inputId} id={labelId}>
         Why you refuse this proposal (required)
       </label>
       <input
@@ -701,8 +900,9 @@ function RefuseProposalAct({
         type="text"
         value={reason}
         disabled={sending}
+        aria-labelledby={`${nameId} ${labelId}`}
         aria-describedby={metaId}
-        onChange={(e) => { onEdit(); setReason(e.target.value) }}
+        onChange={(e) => { onEdit(actKey); setReason(e.target.value) }}
       />
       <HoldToSign
         ready={ready}
@@ -719,6 +919,7 @@ function RefuseProposalAct({
           let ok = false
           await once(async () => {
             ok = await act(
+              actKey,
               url,
               { reason },
               `Refused retention schedule proposal ${proposal.policy_ref}.`,
@@ -727,6 +928,11 @@ function RefuseProposalAct({
           })
           return ok
         }}
+      />
+      <ActRefusal
+        message={refusal}
+        shouldFocus={focusRefusal}
+        onFocused={onRefusalFocused}
       />
     </div>
   )
@@ -738,6 +944,9 @@ function RevokeProposalAct({
   seatEpoch,
   store,
   act,
+  refusal,
+  focusRefusal,
+  onRefusalFocused,
   onEdit,
   idPrefix,
   nameId,
@@ -748,12 +957,17 @@ function RevokeProposalAct({
   seatEpoch: number
   store: HoldToSignStore
   act: ActFn
-  onEdit: () => void
+  refusal: string | null
+  focusRefusal: boolean
+  onRefusalFocused: () => void
+  onEdit: (actKey: string) => void
   idPrefix: string
   nameId: string
   metaId: string
 }) {
+  const actKey = `revoke:${proposal.proposal_id}`
   const inputId = useId()
+  const labelId = `${inputId}-label`
   const [reason, setReason] = useDraft(`retention:revoke:${proposal.proposal_id}`)
   const answer = useAct(setReason)
   const url = `/api/console/retention/policies/proposals/${encodeURIComponent(proposal.proposal_id)}/revoke`
@@ -762,7 +976,7 @@ function RevokeProposalAct({
 
   return (
     <div className="escact">
-      <label className="reasonlabel" htmlFor={inputId}>
+      <label className="reasonlabel" htmlFor={inputId} id={labelId}>
         Why you revoke this proposal (required)
       </label>
       <input
@@ -771,8 +985,9 @@ function RevokeProposalAct({
         type="text"
         value={reason}
         disabled={sending}
+        aria-labelledby={`${nameId} ${labelId}`}
         aria-describedby={metaId}
-        onChange={(e) => { onEdit(); setReason(e.target.value) }}
+        onChange={(e) => { onEdit(actKey); setReason(e.target.value) }}
       />
       <HoldToSign
         ready={ready}
@@ -789,6 +1004,7 @@ function RevokeProposalAct({
           let ok = false
           await once(async () => {
             ok = await act(
+              actKey,
               url,
               { reason },
               `Revoked retention schedule proposal ${proposal.policy_ref}.`,
@@ -797,6 +1013,11 @@ function RevokeProposalAct({
           })
           return ok
         }}
+      />
+      <ActRefusal
+        message={refusal}
+        shouldFocus={focusRefusal}
+        onFocused={onRefusalFocused}
       />
     </div>
   )
@@ -807,14 +1028,23 @@ function PlaceLegalHoldAct({
   seatEpoch,
   store,
   act,
+  canManagePersonHolds,
+  refusal,
+  focusRefusal,
+  onRefusalFocused,
   onEdit,
 }: {
   seat: Seat
   seatEpoch: number
   store: HoldToSignStore
   act: ActFn
-  onEdit: () => void
+  canManagePersonHolds: boolean
+  refusal: string | null
+  focusRefusal: boolean
+  onRefusalFocused: () => void
+  onEdit: (actKey: string) => void
 }) {
+  const actKey = 'hold:place'
   const baseId = useId()
   const [scopeKind, setScopeKind] = useDraft('retention:hold:kind')
   const [targetVal, setTargetVal] = useDraft('retention:hold:target')
@@ -823,7 +1053,19 @@ function PlaceLegalHoldAct({
   const url = '/api/console/retention/legal-holds'
   const [sending, once] = useInFlight(url)
 
-  const kind = scopeKind || 'tenant'
+  useEffect(() => {
+    if (!canManagePersonHolds && scopeKind === 'person') {
+      setScopeKind('tenant')
+      setTargetVal('')
+    }
+  }, [canManagePersonHolds, scopeKind, setScopeKind, setTargetVal])
+
+  const allowedKinds = canManagePersonHolds
+    ? HOLD_SCOPE_KINDS
+    : HOLD_SCOPE_KINDS.filter(([v]) => v !== 'person')
+  const kind = (!canManagePersonHolds && scopeKind === 'person')
+    ? 'tenant'
+    : (scopeKind || 'tenant')
   const needsTarget = kind !== 'tenant'
   const targetReady = !needsTarget || hasVisibleCharacter(targetVal)
   const ready = hasVisibleCharacter(reason) && targetReady && !sending
@@ -831,7 +1073,7 @@ function PlaceLegalHoldAct({
   function buildScope(): Record<string, string> {
     if (kind === 'card') return { kind: 'card', card_id: targetVal.trim() }
     if (kind === 'report') return { kind: 'report', report_id: targetVal.trim() }
-    if (kind === 'person') return { kind: 'person', person_ref: targetVal.trim() }
+    if (kind === 'person' && canManagePersonHolds) return { kind: 'person', person_ref: targetVal.trim() }
     return { kind: 'tenant' }
   }
 
@@ -846,9 +1088,9 @@ function PlaceLegalHoldAct({
           className="reasonin"
           value={kind}
           disabled={sending}
-          onChange={(e) => { onEdit(); setScopeKind(e.target.value) }}
+          onChange={(e) => { onEdit(actKey); setScopeKind(e.target.value) }}
         >
-          {HOLD_SCOPE_KINDS.map(([v, l]) => (
+          {allowedKinds.map(([v, l]) => (
             <option key={v} value={v}>{l}</option>
           ))}
         </select>
@@ -867,7 +1109,7 @@ function PlaceLegalHoldAct({
               type="text"
               value={targetVal}
               disabled={sending}
-              onChange={(e) => { onEdit(); setTargetVal(e.target.value) }}
+              onChange={(e) => { onEdit(actKey); setTargetVal(e.target.value) }}
             />
           </>
         )}
@@ -880,7 +1122,7 @@ function PlaceLegalHoldAct({
           type="text"
           value={reason}
           disabled={sending}
-          onChange={(e) => { onEdit(); setReason(e.target.value) }}
+          onChange={(e) => { onEdit(actKey); setReason(e.target.value) }}
         />
       </div>
       <HoldToSign
@@ -897,6 +1139,7 @@ function PlaceLegalHoldAct({
           let ok = false
           await once(async () => {
             ok = await act(
+              actKey,
               url,
               { scope: buildScope(), reason },
               'Legal hold placed.',
@@ -905,6 +1148,11 @@ function PlaceLegalHoldAct({
           })
           return ok
         }}
+      />
+      <ActRefusal
+        message={refusal}
+        shouldFocus={focusRefusal}
+        onFocused={onRefusalFocused}
       />
     </div>
   )
@@ -916,6 +1164,9 @@ function LiftLegalHoldAct({
   seatEpoch,
   store,
   act,
+  refusal,
+  focusRefusal,
+  onRefusalFocused,
   onEdit,
   idPrefix,
   nameId,
@@ -926,12 +1177,17 @@ function LiftLegalHoldAct({
   seatEpoch: number
   store: HoldToSignStore
   act: ActFn
-  onEdit: () => void
+  refusal: string | null
+  focusRefusal: boolean
+  onRefusalFocused: () => void
+  onEdit: (actKey: string) => void
   idPrefix: string
   nameId: string
   metaId: string
 }) {
+  const actKey = `hold:lift:${hold.hold_id}`
   const inputId = useId()
+  const labelId = `${inputId}-label`
   const [reason, setReason] = useDraft(`retention:lift:${hold.hold_id}`)
   const answer = useAct(setReason)
   const url = `/api/console/retention/legal-holds/${encodeURIComponent(hold.hold_id)}/lift`
@@ -940,7 +1196,7 @@ function LiftLegalHoldAct({
 
   return (
     <div className="escact">
-      <label className="reasonlabel" htmlFor={inputId}>
+      <label className="reasonlabel" htmlFor={inputId} id={labelId}>
         Why this legal hold is lifted (required)
       </label>
       <input
@@ -949,8 +1205,9 @@ function LiftLegalHoldAct({
         type="text"
         value={reason}
         disabled={sending}
+        aria-labelledby={`${nameId} ${labelId}`}
         aria-describedby={metaId}
-        onChange={(e) => { onEdit(); setReason(e.target.value) }}
+        onChange={(e) => { onEdit(actKey); setReason(e.target.value) }}
       />
       <HoldToSign
         ready={ready}
@@ -967,6 +1224,7 @@ function LiftLegalHoldAct({
           let ok = false
           await once(async () => {
             ok = await act(
+              actKey,
               url,
               { reason },
               `Lifted legal hold ${hold.hold_id}.`,
@@ -975,6 +1233,11 @@ function LiftLegalHoldAct({
           })
           return ok
         }}
+      />
+      <ActRefusal
+        message={refusal}
+        shouldFocus={focusRefusal}
+        onFocused={onRefusalFocused}
       />
     </div>
   )
@@ -986,6 +1249,9 @@ function PauseClockAct({
   seatEpoch,
   store,
   act,
+  refusal,
+  focusRefusal,
+  onRefusalFocused,
   onEdit,
   idPrefix,
   nameId,
@@ -996,12 +1262,20 @@ function PauseClockAct({
   seatEpoch: number
   store: HoldToSignStore
   act: ActFn
-  onEdit: () => void
+  refusal: string | null
+  focusRefusal: boolean
+  onRefusalFocused: () => void
+  onEdit: (actKey: string) => void
   idPrefix: string
   nameId: string
   metaId: string
 }) {
+  const actKey = `clock:pause:${clock.clock_id}`
   const baseId = useId()
+  const causeId = `${baseId}-cause`
+  const causeLabelId = `${baseId}-cause-label`
+  const reasonId = `${baseId}-reason`
+  const reasonLabelId = `${baseId}-reason-label`
   const [cause, setCause] = useDraft(`retention:pause:cause:${clock.clock_id}`)
   const [reason, setReason] = useDraft(`retention:pause:reason:${clock.clock_id}`)
   const answer = useAct(setCause, setReason)
@@ -1012,32 +1286,34 @@ function PauseClockAct({
 
   return (
     <div className="escact">
-      <label className="reasonlabel" htmlFor={`${baseId}-cause`}>
+      <label className="reasonlabel" htmlFor={causeId} id={causeLabelId}>
         Pause cause
       </label>
       <select
-        id={`${baseId}-cause`}
+        id={causeId}
         className="reasonin"
         value={selectedCause}
         disabled={sending}
+        aria-labelledby={`${nameId} ${causeLabelId}`}
         aria-describedby={metaId}
-        onChange={(e) => { onEdit(); setCause(e.target.value) }}
+        onChange={(e) => { onEdit(actKey); setCause(e.target.value) }}
       >
         {PAUSE_CAUSES.map(([v, l]) => (
           <option key={v} value={v}>{l}</option>
         ))}
       </select>
-      <label className="reasonlabel" htmlFor={`${baseId}-reason`}>
+      <label className="reasonlabel" htmlFor={reasonId} id={reasonLabelId}>
         Why this clock is paused (required)
       </label>
       <input
-        id={`${baseId}-reason`}
+        id={reasonId}
         className="reasonin"
         type="text"
         value={reason}
         disabled={sending}
+        aria-labelledby={`${nameId} ${reasonLabelId}`}
         aria-describedby={metaId}
-        onChange={(e) => { onEdit(); setReason(e.target.value) }}
+        onChange={(e) => { onEdit(actKey); setReason(e.target.value) }}
       />
       <HoldToSign
         ready={ready}
@@ -1054,6 +1330,7 @@ function PauseClockAct({
           let ok = false
           await once(async () => {
             ok = await act(
+              actKey,
               url,
               { cause: selectedCause, reason },
               `Paused retention clock ${clock.clock_id}.`,
@@ -1062,6 +1339,11 @@ function PauseClockAct({
           })
           return ok
         }}
+      />
+      <ActRefusal
+        message={refusal}
+        shouldFocus={focusRefusal}
+        onFocused={onRefusalFocused}
       />
     </div>
   )
@@ -1074,9 +1356,13 @@ function ResumeClockAct({
   seatEpoch,
   store,
   act,
+  refusal,
+  focusRefusal,
+  onRefusalFocused,
   onEdit,
   idPrefix,
   nameId,
+  pauseNameId,
   metaId,
 }: {
   clock: RetentionClockItem
@@ -1085,12 +1371,18 @@ function ResumeClockAct({
   seatEpoch: number
   store: HoldToSignStore
   act: ActFn
-  onEdit: () => void
+  refusal: string | null
+  focusRefusal: boolean
+  onRefusalFocused: () => void
+  onEdit: (actKey: string) => void
   idPrefix: string
   nameId: string
+  pauseNameId: string
   metaId: string
 }) {
+  const actKey = `clock:resume:${clock.clock_id}:${pause.pause_id}`
   const inputId = useId()
+  const labelId = `${inputId}-label`
   const [reason, setReason] = useDraft(`retention:resume:${pause.pause_id}`)
   const answer = useAct(setReason)
   const url = `/api/console/retention/clocks/${encodeURIComponent(clock.clock_id)}/resume`
@@ -1099,7 +1391,7 @@ function ResumeClockAct({
 
   return (
     <div className="escact">
-      <label className="reasonlabel" htmlFor={inputId}>
+      <label className="reasonlabel" htmlFor={inputId} id={labelId}>
         Why this clock is resumed (required)
       </label>
       <input
@@ -1108,8 +1400,9 @@ function ResumeClockAct({
         type="text"
         value={reason}
         disabled={sending}
+        aria-labelledby={`${nameId} ${pauseNameId} ${labelId}`}
         aria-describedby={metaId}
-        onChange={(e) => { onEdit(); setReason(e.target.value) }}
+        onChange={(e) => { onEdit(actKey); setReason(e.target.value) }}
       />
       <HoldToSign
         ready={ready}
@@ -1121,11 +1414,16 @@ function ResumeClockAct({
         label="Hold to resume clock"
         small={`resumed by ${by(seat)} · extends expiry · sealed`}
         weight={WEIGHT.resumeClock}
-        named={{ act: `${idPrefix}-resume-${pause.pause_id}`, name: nameId, description: metaId }}
+        named={{
+          act: `${idPrefix}-resume-${pause.pause_id}`,
+          name: `${nameId} ${pauseNameId}`,
+          description: metaId,
+        }}
         onCommit={async () => {
           let ok = false
           await once(async () => {
             ok = await act(
+              actKey,
               url,
               { reason, pause_id: pause.pause_id },
               `Resumed retention clock ${clock.clock_id}.`,
@@ -1134,6 +1432,11 @@ function ResumeClockAct({
           })
           return ok
         }}
+      />
+      <ActRefusal
+        message={refusal}
+        shouldFocus={focusRefusal}
+        onFocused={onRefusalFocused}
       />
     </div>
   )
@@ -1146,12 +1449,59 @@ type ReadSnapshot = {
   state: RetentionListing | 'hidden' | 'failed'
 }
 
+function isActFormMounted(
+  actKey: string,
+  listing: RetentionListing,
+  seatHandle: string,
+): boolean {
+  if (actKey === 'propose') return listing.can_manage_policy
+  if (actKey === 'hold:place') return listing.can_manage_holds
+  if (actKey.startsWith('cosign:')) {
+    const id = actKey.slice('cosign:'.length)
+    return listing.can_manage_policy
+      && listing.pending_proposals.some((p) => p.proposal_id === id && !isSameSeat(p.proposed_by, seatHandle))
+  }
+  if (actKey.startsWith('refuse:')) {
+    const id = actKey.slice('refuse:'.length)
+    return listing.can_manage_policy
+      && listing.pending_proposals.some((p) => p.proposal_id === id && !isSameSeat(p.proposed_by, seatHandle))
+  }
+  if (actKey.startsWith('revoke:')) {
+    const id = actKey.slice('revoke:'.length)
+    return listing.can_manage_policy
+      && listing.pending_proposals.some((p) => p.proposal_id === id)
+  }
+  if (actKey.startsWith('hold:lift:')) {
+    const id = actKey.slice('hold:lift:'.length)
+    return listing.can_manage_holds
+      && listing.legal_holds.some((h) => h.hold_id === id && h.lifted_at === null)
+  }
+  if (actKey.startsWith('clock:pause:')) {
+    const id = actKey.slice('clock:pause:'.length)
+    return listing.can_manage_holds
+      && listing.clocks.some((c) => c.clock_id === id && c.report_id !== null && !c.shredded)
+  }
+  if (actKey.startsWith('clock:resume:')) {
+    return listing.can_manage_holds
+      && listing.clocks.some(
+        (c) => c.report_id !== null
+          && !c.shredded
+          && c.open_pauses.some((p) => !p.is_worker_pause && `clock:resume:${c.clock_id}:${p.pause_id}` === actKey),
+      )
+  }
+  return false
+}
+
 export function Retention({ seat }: { seat: Seat | null }) {
   const panelId = useId()
   const seatHandle = seat ? seat.handle : null
   const drafts = useContext(Drafts)
+  const [fallbackStore] = useState(makeLocalRefusalStore)
+  const refusalStore: RefusalStore = drafts || fallbackStore
+  const refusalStoreRef = useRef<RefusalStore>(refusalStore)
+  refusalStoreRef.current = refusalStore
+  const [, setRefusalTick] = useState(0)
   const [read, setRead] = useState<ReadSnapshot | null>(null)
-  const [saidState, setSaid] = useRefusal('retention:said')
   const [actedState, markActed] = useActed('retention')
   const [lastSeat, setLastSeat] = useState<string | null>(seatHandle)
   const [lastDrafts, setLastDrafts] = useState(drafts)
@@ -1160,11 +1510,15 @@ export function Retention({ seat }: { seat: Seat | null }) {
   const [ceremonyStore, setCeremonyStore] = useState<HoldToSignStore>(() => createHoldToSignStore())
   const ceremonyStoreDisposedRef = useRef(false)
   const statusRef = useRef<HTMLParagraphElement | null>(null)
+  const panelRefusalRef = useRef<HTMLParagraphElement | null>(null)
   const failedRef = useRef<HTMLParagraphElement | null>(null)
   const refreshBtnRef = useRef<HTMLButtonElement | null>(null)
   const landAfterSuccessEpochRef = useRef<number | null>(null)
+  const landAfterRefusalEpochRef = useRef<number | null>(null)
+  const [focusRefusalActKey, setFocusRefusalActKey] = useState<string | null>(null)
   const landOnRefreshEpochRef = useRef<number | null>(null)
-  const presentedSaidRef = useRef<string | null>(null)
+  const presentedConfirmedRef = useRef<string | null>(null)
+  const presentedRefusalsRef = useRef<Map<string, number>>(new Map())
   const unmountedRef = useRef(false)
   const consoleRead = useConsoleRead()
 
@@ -1176,14 +1530,19 @@ export function Retention({ seat }: { seat: Seat | null }) {
     setLastDrafts(drafts)
     setSeatEpoch(activeSeatEpoch)
     if (read !== null) setRead(null)
-    if (!drafts && saidState !== null) setSaid(null)
+    if (!drafts) fallbackStore.clearSilent()
     landAfterSuccessEpochRef.current = null
+    landAfterRefusalEpochRef.current = null
+    if (focusRefusalActKey !== null) setFocusRefusalActKey(null)
     landOnRefreshEpochRef.current = null
-    presentedSaidRef.current = null
+    presentedConfirmedRef.current = null
+    presentedRefusalsRef.current = new Map()
   } else if (read !== null && (read.seat !== seatHandle || read.epoch !== activeSeatEpoch)) {
     setRead(null)
   }
   seatEpochRef.current = activeSeatEpoch
+
+  useEffect(() => refusalStore.subscribe(() => setRefusalTick((n) => n + 1)), [refusalStore])
 
   useEffect(() => {
     if (ceremonyStoreDisposedRef.current) {
@@ -1196,9 +1555,16 @@ export function Retention({ seat }: { seat: Seat | null }) {
       ceremonyStore.dispose()
     }
   }, [ceremonyStore])
-  const said = drafts
-    ? drafts.refusal('retention:said')
-    : (lastSeat === seatHandle ? saidState : null)
+
+  const confirmed = seatHandle ? refusalStore.refusal(CONFIRMED_KEY) : null
+  const refusalIndex = seatHandle ? parseRefusalIndex(refusalStore.refusal(REFUSAL_INDEX_KEY)) : emptyRefusalIndex()
+  const activeRefusals: Array<{ actKey: string; message: string; seq: number }> = []
+  for (const [actKey, seq] of Object.entries(refusalIndex.entries)) {
+    const msg = refusalStore.refusal(refusalSlotKey(actKey))
+    if (msg) activeRefusals.push({ actKey, message: msg, seq })
+  }
+  activeRefusals.sort((a, b) => a.seq - b.seq)
+
   const acted = drafts ? drafts.acted('retention') : actedState
   const currentRead = read !== null
     && read.seat === seatHandle
@@ -1211,6 +1577,39 @@ export function Retention({ seat }: { seat: Seat | null }) {
     || read.epoch !== activeSeatEpoch
     || read.acted !== acted
 
+  const healthySettled = !reReadPending
+    && currentRead !== null
+    && currentRead !== 'failed'
+    && currentRead !== 'hidden'
+
+  const panelRefusals = activeRefusals.filter(
+    (entry) => !(
+      healthySettled
+      && seatHandle !== null
+      && isActFormMounted(entry.actKey, currentRead, seatHandle)
+    ),
+  )
+  const focusPanelIdx = focusRefusalActKey !== null
+    ? panelRefusals.findIndex((entry) => entry.actKey === focusRefusalActKey)
+    : -1
+  const panelRefusalTargetIdx = focusPanelIdx !== -1 ? focusPanelIdx : panelRefusals.length - 1
+
+  const refusalFor = (actKey: string): string | null => (
+    seatHandle ? refusalStore.refusal(refusalSlotKey(actKey)) : null
+  )
+
+  const handleRefusalFocused = useCallback(() => {
+    landAfterRefusalEpochRef.current = null
+    setFocusRefusalActKey(null)
+  }, [])
+
+  const shouldFocusActRefusal = (actKey: string): boolean => (
+    !reReadPending
+    && focusRefusalActKey === actKey
+    && landAfterRefusalEpochRef.current !== null
+    && acted >= landAfterRefusalEpochRef.current
+  )
+
   useEffect(() => {
     unmountedRef.current = false
     return () => {
@@ -1219,29 +1618,32 @@ export function Retention({ seat }: { seat: Seat | null }) {
   }, [])
 
   useEffect(() => {
-    if (!drafts || !seatHandle || !said) {
-      presentedSaidRef.current = null
+    if (!seatHandle) {
+      presentedConfirmedRef.current = null
+      presentedRefusalsRef.current = new Map()
       return
     }
-    const healthySettled = !reReadPending
-      && currentRead !== null
-      && currentRead !== 'failed'
-      && currentRead !== 'hidden'
     if (healthySettled) {
-      presentedSaidRef.current = said
+      presentedConfirmedRef.current = confirmed
+      const nextRefs = new Map<string, number>()
+      for (const entry of activeRefusals) {
+        nextRefs.set(entry.actKey, entry.seq)
+      }
+      presentedRefusalsRef.current = nextRefs
     }
-  }, [drafts, seatHandle, said, reReadPending, currentRead])
+  }, [seatHandle, confirmed, healthySettled, activeRefusals])
 
   useEffect(() => {
-    if (!drafts || !seatHandle) return
+    if (!seatHandle) return
+    const boundStore = refusalStore
     return () => {
-      const presented = presentedSaidRef.current
-      presentedSaidRef.current = null
-      if (presented !== null && drafts.refusal('retention:said') === presented) {
-        drafts.setRefusal('retention:said', null)
-      }
+      const presentedConf = presentedConfirmedRef.current
+      const presentedRefs = presentedRefusalsRef.current
+      presentedConfirmedRef.current = null
+      presentedRefusalsRef.current = new Map()
+      clearPresentedRetentionNotices(boundStore, presentedConf, presentedRefs)
     }
-  }, [drafts, seatHandle])
+  }, [refusalStore, seatHandle])
 
   useEffect(() => {
     if (!seatHandle) return
@@ -1270,6 +1672,22 @@ export function Retention({ seat }: { seat: Seat | null }) {
     if (reReadPending) return
     const at = document.activeElement
     const lost = !at || at === document.body
+    const refusalTarget = landAfterRefusalEpochRef.current
+    if (refusalTarget !== null && acted >= refusalTarget) {
+      const mountedInline = focusRefusalActKey !== null
+        && healthySettled
+        && seatHandle !== null
+        && isActFormMounted(focusRefusalActKey, currentRead, seatHandle)
+      if (mountedInline) return
+      landAfterRefusalEpochRef.current = null
+      if (focusRefusalActKey !== null) setFocusRefusalActKey(null)
+      if (lost) {
+        if (panelRefusalRef.current) panelRefusalRef.current.focus()
+        else if (failedRef.current) failedRef.current.focus()
+        else refreshBtnRef.current?.focus()
+      }
+      return
+    }
     const successTarget = landAfterSuccessEpochRef.current
     if (successTarget !== null && acted >= successTarget) {
       landAfterSuccessEpochRef.current = null
@@ -1291,58 +1709,70 @@ export function Retention({ seat }: { seat: Seat | null }) {
         refreshBtnRef.current?.focus()
       }
     }
-  }, [currentRead, reReadPending, acted, said])
+  }, [currentRead, healthySettled, seatHandle, reReadPending, acted, confirmed, activeRefusals.length, focusRefusalActKey])
 
-  const clearSaid = useCallback(() => {
-    presentedSaidRef.current = null
-    setSaid(null)
-  }, [setSaid])
+  const handleActEdit = useCallback((actKey: string) => {
+    clearActRefusal(refusalStoreRef.current, actKey)
+    presentedConfirmedRef.current = null
+    refusalStoreRef.current.setRefusal(CONFIRMED_KEY, null)
+  }, [])
 
-  const act: ActFn = async (url, body, done, answer) => {
+  const act: ActFn = async (actKey, url, body, done, answer) => {
     const startEpoch = seatEpochRef.current
     const startActed = acted
-    presentedSaidRef.current = null
-    setSaid(null)
-    let r: Response
+    const startStore = refusalStoreRef.current
+    presentedConfirmedRef.current = null
+    startStore.setRefusal(CONFIRMED_KEY, null)
+    clearActRefusal(startStore, actKey)
+    let raw: Response
     try {
-      r = answer(await fetch(url, {
+      raw = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
-      }))
+      })
     } catch {
       if (seatEpochRef.current !== startEpoch) return false
-      // P1-6: persist refusal into SeatMemoryScope even if unmounted while in flight
-      setSaid('The retention act could not be sent.')
+      // P1-6 / P1-7: persist refusal into per-act SeatMemoryScope slot even if unmounted while in flight
+      recordActRefusal(startStore, actKey, 'The retention act could not be sent.')
       return false
     }
+    // P1-10: pre-guard answer() BEFORE invoking SessionEnds or clearing drafts across a seat switch
     if (seatEpochRef.current !== startEpoch) {
-      return r.ok
+      return raw.ok
     }
+    const r = answer(raw)
     if (!r.ok) {
-      // P1-6 & R3 P1-R2-3: persist refusal BEFORE unmount check, refresh on
-      // 403/404/409, and land focus on statusRef once re-read settles.
-      setSaid(
+      // P1-6 / P1-7 / R3 P1-R2-3: persist refusal BEFORE unmount check, refresh on
+      // 403/404/409, and land focus on refusal banner once re-read settles.
+      recordActRefusal(
+        startStore,
+        actKey,
         REFUSED[r.status] || `The retention act was refused (${r.status}).`,
         authEpochOf(r),
       )
       if (r.status === 403 || r.status === 404 || r.status === 409) {
-        if (!unmountedRef.current) landAfterSuccessEpochRef.current = startActed + 1
+        if (!unmountedRef.current) {
+          setFocusRefusalActKey(actKey)
+          landAfterRefusalEpochRef.current = startActed + 1
+        }
         markActed()
       }
       return false
     }
     // Notify SeatMemoryScope BEFORE checking unmount so remounting re-fetches!
     markActed()
-    setSaid(done)
+    startStore.setRefusal(CONFIRMED_KEY, done)
     if (unmountedRef.current) return true
     landAfterSuccessEpochRef.current = startActed + 1
     return true
   }
 
   // F2: silently hide for unauthorized seats with no active notice, but never
-  // erase an active confirmed 200 OK confirmation or 409 refusal on a failed/403 re-read.
-  if (!seat || (!said && (currentRead === null || currentRead === 'hidden'))) return null
+  // erase an active confirmed 200 OK confirmation or refusal on a failed/403 re-read.
+  if (!seat || (!confirmed && activeRefusals.length === 0 && (currentRead === null || currentRead === 'hidden'))) {
+    return null
+  }
 
   return (
     <section className="holds" aria-label="Retention and legal holds">
@@ -1360,7 +1790,10 @@ export function Retention({ seat }: { seat: Seat | null }) {
             onClick={() => {
               if (reReadPending) return
               landOnRefreshEpochRef.current = acted + 1
-              clearSaid()
+              presentedConfirmedRef.current = null
+              presentedRefusalsRef.current = new Map()
+              refusalStoreRef.current.setRefusal(CONFIRMED_KEY, null)
+              clearAllRefusals(refusalStoreRef.current)
               markActed()
             }}
           >
@@ -1368,11 +1801,22 @@ export function Retention({ seat }: { seat: Seat | null }) {
           </button>
         </div>
       </div>
-      {said && (
+      {confirmed && (
         <p className="exportnote" role="status" tabIndex={-1} ref={statusRef}>
-          {said}
+          {confirmed}
         </p>
       )}
+      {panelRefusals.map((entry, idx) => (
+        <p
+          key={`retention-panel-refusal:${entry.actKey}`}
+          className="escrefused"
+          role="status"
+          tabIndex={-1}
+          ref={idx === panelRefusalTargetIdx ? panelRefusalRef : undefined}
+        >
+          {entry.message}
+        </p>
+      ))}
       {reReadPending ? (
         <p className="exportnote" role="status">
           Refreshing institutional retention schedules, legal holds, and clocks…
@@ -1430,7 +1874,10 @@ export function Retention({ seat }: { seat: Seat | null }) {
                 seatEpoch={activeSeatEpoch}
                 store={ceremonyStore}
                 act={act}
-                onEdit={clearSaid}
+                refusal={refusalFor('propose')}
+                focusRefusal={shouldFocusActRefusal('propose')}
+                onRefusalFocused={handleRefusalFocused}
+                onEdit={handleActEdit}
               />
             )}
           </div>
@@ -1446,6 +1893,9 @@ export function Retention({ seat }: { seat: Seat | null }) {
                 const nameId = `${panelId}-proposal-ref-${p.proposal_id}`
                 const metaId = `${panelId}-proposal-meta-${p.proposal_id}`
                 const ownProposal = isSameSeat(p.proposed_by, seat.handle)
+                const cosignKey = `cosign:${p.proposal_id}`
+                const refuseKey = `refuse:${p.proposal_id}`
+                const revokeKey = `revoke:${p.proposal_id}`
                 return (
                   <article
                     key={p.proposal_id}
@@ -1477,7 +1927,10 @@ export function Retention({ seat }: { seat: Seat | null }) {
                           seatEpoch={activeSeatEpoch}
                           store={ceremonyStore}
                           act={act}
-                          onEdit={clearSaid}
+                          refusal={refusalFor(cosignKey)}
+                          focusRefusal={shouldFocusActRefusal(cosignKey)}
+                          onRefusalFocused={handleRefusalFocused}
+                          onEdit={handleActEdit}
                           idPrefix={panelId}
                           nameId={nameId}
                           metaId={metaId}
@@ -1488,7 +1941,10 @@ export function Retention({ seat }: { seat: Seat | null }) {
                           seatEpoch={activeSeatEpoch}
                           store={ceremonyStore}
                           act={act}
-                          onEdit={clearSaid}
+                          refusal={refusalFor(refuseKey)}
+                          focusRefusal={shouldFocusActRefusal(refuseKey)}
+                          onRefusalFocused={handleRefusalFocused}
+                          onEdit={handleActEdit}
                           idPrefix={panelId}
                           nameId={nameId}
                           metaId={metaId}
@@ -1502,7 +1958,10 @@ export function Retention({ seat }: { seat: Seat | null }) {
                         seatEpoch={activeSeatEpoch}
                         store={ceremonyStore}
                         act={act}
-                        onEdit={clearSaid}
+                        refusal={refusalFor(revokeKey)}
+                        focusRefusal={shouldFocusActRefusal(revokeKey)}
+                        onRefusalFocused={handleRefusalFocused}
+                        onEdit={handleActEdit}
                         idPrefix={panelId}
                         nameId={nameId}
                         metaId={metaId}
@@ -1522,7 +1981,11 @@ export function Retention({ seat }: { seat: Seat | null }) {
                 seatEpoch={activeSeatEpoch}
                 store={ceremonyStore}
                 act={act}
-                onEdit={clearSaid}
+                canManagePersonHolds={currentRead.can_manage_person_holds}
+                refusal={refusalFor('hold:place')}
+                focusRefusal={shouldFocusActRefusal('hold:place')}
+                onRefusalFocused={handleRefusalFocused}
+                onEdit={handleActEdit}
               />
             )}
             {currentRead.legal_holds.length === 0 ? (
@@ -1531,6 +1994,7 @@ export function Retention({ seat }: { seat: Seat | null }) {
               currentRead.legal_holds.map((h) => {
                 const nameId = `${panelId}-hold-ref-${h.hold_id}`
                 const metaId = `${panelId}-hold-meta-${h.hold_id}`
+                const liftKey = `hold:lift:${h.hold_id}`
                 return (
                   <article
                     key={h.hold_id}
@@ -1554,7 +2018,10 @@ export function Retention({ seat }: { seat: Seat | null }) {
                         seatEpoch={activeSeatEpoch}
                         store={ceremonyStore}
                         act={act}
-                        onEdit={clearSaid}
+                        refusal={refusalFor(liftKey)}
+                        focusRefusal={shouldFocusActRefusal(liftKey)}
+                        onRefusalFocused={handleRefusalFocused}
+                        onEdit={handleActEdit}
                         idPrefix={panelId}
                         nameId={nameId}
                         metaId={metaId}
@@ -1574,6 +2041,7 @@ export function Retention({ seat }: { seat: Seat | null }) {
               currentRead.clocks.map((c) => {
                 const nameId = `${panelId}-clock-ref-${c.clock_id}`
                 const metaId = `${panelId}-clock-meta-${c.clock_id}`
+                const pauseKey = `clock:pause:${c.clock_id}`
                 return (
                   <article
                     key={c.clock_id}
@@ -1591,45 +2059,65 @@ export function Retention({ seat }: { seat: Seat | null }) {
                       {' · expires '}
                       <span className="mono">{c.expires_at}</span>
                     </p>
-                    {c.open_pauses.map((pause) => (
-                      <div key={pause.pause_id} className="esc">
-                        <p className="escmeta">
-                          {pause.is_worker_pause
-                            ? 'Worker-managed pause (read-only)'
-                            : 'Manual pause'}
-                          {' · cause: '}
-                          <span className="mono">{pause.cause}</span>
-                          {pause.paused_by && (
-                            <>
-                              {' · by '}
-                              <span className="mono">{pause.paused_by}</span>
-                            </>
+                    {c.open_pauses.map((pause) => {
+                      const pauseNameId = `${panelId}-pause-ref-${c.clock_id}-${pause.pause_id}`
+                      const resumeKey = `clock:resume:${c.clock_id}:${pause.pause_id}`
+                      return (
+                        <div key={pause.pause_id} className="esc">
+                          <p className="escmeta" id={pauseNameId}>
+                            {pause.is_worker_pause
+                              ? 'Worker-managed pause (read-only)'
+                              : 'Manual pause'}
+                            {' '}
+                            <span className="mono">{pause.pause_id}</span>
+                            {' · cause: '}
+                            <span className="mono">{pause.cause}</span>
+                            {' · at '}
+                            <span className="mono">{pause.paused_at}</span>
+                            {pause.paused_by && (
+                              <>
+                                {' · by '}
+                                <span className="mono">{pause.paused_by}</span>
+                              </>
+                            )}
+                          </p>
+                          {currentRead.can_manage_holds && c.report_id !== null && !pause.is_worker_pause && !c.shredded && (
+                            <ResumeClockAct
+                              clock={c}
+                              pause={pause}
+                              seat={seat}
+                              seatEpoch={activeSeatEpoch}
+                              store={ceremonyStore}
+                              act={act}
+                              refusal={refusalFor(resumeKey)}
+                              focusRefusal={shouldFocusActRefusal(resumeKey)}
+                              onRefusalFocused={handleRefusalFocused}
+                              onEdit={handleActEdit}
+                              idPrefix={panelId}
+                              nameId={nameId}
+                              pauseNameId={pauseNameId}
+                              metaId={metaId}
+                            />
                           )}
-                        </p>
-                        {currentRead.can_manage_holds && !pause.is_worker_pause && !c.shredded && (
-                          <ResumeClockAct
-                            clock={c}
-                            pause={pause}
-                            seat={seat}
-                            seatEpoch={activeSeatEpoch}
-                            store={ceremonyStore}
-                            act={act}
-                            onEdit={clearSaid}
-                            idPrefix={panelId}
-                            nameId={nameId}
-                            metaId={metaId}
-                          />
-                        )}
-                      </div>
-                    ))}
-                    {currentRead.can_manage_holds && !c.shredded && (
+                        </div>
+                      )
+                    })}
+                    {c.report_id === null && !c.shredded && (
+                      <p className="escmeta">
+                        Card-level clock — manual pause and resume apply only to report clocks.
+                      </p>
+                    )}
+                    {currentRead.can_manage_holds && c.report_id !== null && !c.shredded && (
                       <PauseClockAct
                         clock={c}
                         seat={seat}
                         seatEpoch={activeSeatEpoch}
                         store={ceremonyStore}
                         act={act}
-                        onEdit={clearSaid}
+                        refusal={refusalFor(pauseKey)}
+                        focusRefusal={shouldFocusActRefusal(pauseKey)}
+                        onRefusalFocused={handleRefusalFocused}
+                        onEdit={handleActEdit}
                         idPrefix={panelId}
                         nameId={nameId}
                         metaId={metaId}

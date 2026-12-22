@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { HOLD_MS, Retention, type RetentionListing } from './Retention'
-import { Drafts, SeatMemoryScope, useSeatMemory } from './session'
+import { Drafts, SeatMemoryScope, SessionEnds, useSeatMemory, useSeatSession } from './session'
 
 const SEAT_DEAN = { handle: 'dean-rivera', display_name: 'Dean Rivera' }
 const SEAT_SHIELD = { handle: 'shield-officer', display_name: 'Shield Officer' }
@@ -114,6 +114,7 @@ function sampleListing(overrides: Partial<RetentionListing> = {}): RetentionList
     ],
     can_manage_policy: true,
     can_manage_holds: true,
+    can_manage_person_holds: true,
     ...overrides,
   }
 }
@@ -1716,5 +1717,428 @@ describe('Retention panel (issue 3743)', () => {
     const failedBanner = await screen.findByText(/could not be read from the server/i)
     expect(failedBanner.getAttribute('tabindex')).toBe('-1')
     await waitFor(() => expect(document.activeElement).toBe(failedBanner))
+  })
+
+  it('[P0-1] gates person-scope hold option on can_manage_person_holds and resets selected scope on downgrade', async () => {
+    let canManagePerson = false
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+      jsonResponse(sampleListing({ can_manage_person_holds: canManagePerson })),
+    )
+
+    // Approver seat (can_manage_person_holds: false) must NOT see "person" scope option
+    const view = renderRetention(SEAT_DEAN)
+    const section = await screen.findByRole('region', { name: 'Retention and legal holds' })
+    const scopeSelect = within(section).getByLabelText(/Hold scope kind/i) as HTMLSelectElement
+    expect(Array.from(scopeSelect.options).map((o) => o.value)).toEqual(['tenant', 'card', 'report'])
+    view.unmount()
+
+    // Shield seat (can_manage_person_holds: true) DOES see "person" scope option
+    canManagePerson = true
+    const view2 = renderRetention(SEAT_SHIELD)
+    const section2 = await screen.findByRole('region', { name: 'Retention and legal holds' })
+    const scopeSelect2 = within(section2).getByLabelText(/Hold scope kind/i) as HTMLSelectElement
+    expect(Array.from(scopeSelect2.options).map((o) => o.value)).toEqual(['tenant', 'card', 'report', 'person'])
+    fireEvent.change(scopeSelect2, { target: { value: 'person' } })
+    expect(within(section2).getByLabelText(/Target person reference/i)).toBeTruthy()
+
+    // Downgrade can_manage_person_holds -> false via Refresh: resets scope cleanly to "tenant"
+    canManagePerson = false
+    fireEvent.click(within(section2).getByRole('button', { name: /Refresh/i }))
+    await waitFor(() => {
+      const refreshedSelect = within(section2).getByLabelText(/Hold scope kind/i) as HTMLSelectElement
+      expect(Array.from(refreshedSelect.options).map((o) => o.value)).toEqual(['tenant', 'card', 'report'])
+      expect(refreshedSelect.value).toBe('tenant')
+    })
+    expect(within(section2).queryByLabelText(/Target person reference/i)).toBeNull()
+    view2.unmount()
+
+    // Missing can_manage_person_holds fails closed in validListing
+    const rawMissing = { ...sampleListing() } as Record<string, unknown>
+    delete rawMissing.can_manage_person_holds
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(jsonResponse(rawMissing))
+    const view3 = renderRetention(SEAT_SHIELD)
+    expect(await screen.findByText(/could not be read from the server/i)).toBeTruthy()
+    view3.unmount()
+  })
+
+  it('[P1-7] isolates per-act refusals from sibling 200/edits, clears only 401 on clearAuthRefusals (live + cross-mount), and never styles refusals as .exportnote', async () => {
+    const HOLD_2 = '00000000-0000-4000-8000-000000000302'
+    const CARD_2 = '00000000-0000-4000-8000-000000000602'
+    let holds = [
+      ...sampleListing().legal_holds,
+      {
+        hold_id: HOLD_2,
+        scope: { kind: 'card' as const, card_id: CARD_2 },
+        placed_by: 'shield-officer',
+        placed_at: '2026-12-16T09:00:00+00:00',
+        lifted_at: null,
+      },
+    ]
+    let proposals = sampleListing().pending_proposals
+    const postHandlers: Record<string, () => Promise<Response>> = {}
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = String(input)
+      if ((init?.method ?? 'GET') === 'POST') {
+        const handler = postHandlers[url]
+        if (handler) return handler()
+        return Promise.resolve(jsonResponse({ ok: true }))
+      }
+      return Promise.resolve(jsonResponse(sampleListing({ legal_holds: holds, pending_proposals: proposals })))
+    })
+
+    let triggerClearAuth: (() => void) | null = null
+    function SessionHost({ mounted }: { mounted: boolean }) {
+      const session = useSeatSession(
+        SEAT_SHIELD.handle,
+        'in',
+        () => {},
+        () => {},
+        () => {},
+        () => {},
+        0,
+      )
+      triggerClearAuth = () => session.clearAuthRefusals(session.sessionGen)
+      return (
+        <Drafts.Provider value={session.drafts}>
+          {mounted ? <Retention seat={SEAT_SHIELD} /> : <p>away</p>}
+        </Drafts.Provider>
+      )
+    }
+
+    const view = render(
+      <SeatMemoryScope>
+        <SessionHost mounted />
+      </SeatMemoryScope>,
+    )
+    const section = await screen.findByRole('region', { name: 'Retention and legal holds' })
+
+    // 1. Trigger 422 refusal on HOLD_1 -> renders in .refused (NEVER .exportnote)
+    postHandlers[`/api/console/retention/legal-holds/${HOLD_1}/lift`] = () =>
+      Promise.resolve(jsonResponse({ detail: 'invalid' }, 422))
+    const liftInputs = within(section).getAllByLabelText(/Why this legal hold is lifted/i)
+    const liftButtons = within(section).getAllByRole('button', { name: /Hold to lift legal hold/i })
+    fireEvent.change(liftInputs[0], { target: { value: 'Hold 1 lift attempt' } })
+    confirmViaKeyboard(liftButtons[0], /Confirm: lift legal hold/i, section)
+    const refused1 = await within(section).findByText(/Check the entered values/i)
+    expect(refused1.className).toContain('refused')
+    expect(refused1.className).not.toContain('exportnote')
+
+    // 2. Sibling field edit on HOLD_2 must NOT clear HOLD_1 refusal
+    fireEvent.change(liftInputs[1], { target: { value: 'Hold 2 sibling edit' } })
+    expect(within(section).getByText(/Check the entered values/i)).toBeTruthy()
+
+    // 3. Sibling 200 OK on HOLD_2 sets .exportnote and must NOT clear HOLD_1 refusal
+    postHandlers[`/api/console/retention/legal-holds/${HOLD_2}/lift`] = () =>
+      Promise.resolve(jsonResponse({ hold_id: HOLD_2 }, 200))
+    confirmViaKeyboard(liftButtons[1], /Confirm: lift legal hold/i, section)
+    const confirmedBanner = await within(section).findByText(new RegExp(`Lifted legal hold ${HOLD_2}`))
+    expect(confirmedBanner.className).toContain('exportnote')
+    const survived1 = await within(section).findByText(/Check the entered values/i)
+    expect(survived1.className).toContain('refused')
+    expect(survived1.className).not.toContain('exportnote')
+
+    // 4. Live 401 -> clearAuthRefusals wipes ONLY the 401 refusal, preserving HOLD_1's 422 refusal
+    postHandlers[`/api/console/retention/clocks/${CLOCK_1}/pause`] = () =>
+      Promise.resolve(jsonResponse({ detail: 'session ended' }, 401))
+    const pauseInputs = within(section).getAllByLabelText(/Why this clock is paused/i)
+    const pauseButtons = within(section).getAllByRole('button', { name: /Hold to pause clock/i })
+    fireEvent.change(pauseInputs[0], { target: { value: 'Pause hitting 401' } })
+    confirmViaKeyboard(pauseButtons[0], /Confirm: pause clock/i, section)
+    const authRefused = await within(section).findByText(/Your operator session ended/i)
+    expect(authRefused.className).toContain('refused')
+    expect(authRefused.className).not.toContain('exportnote')
+
+    act(() => { triggerClearAuth?.() })
+    await waitFor(() => expect(within(section).queryByText(/Your operator session ended/i)).toBeNull())
+    expect(within(section).getByText(/Check the entered values/i)).toBeTruthy()
+
+    // Editing HOLD_1's own field clears HOLD_1's own refusal cleanly
+    const liveLiftInputs = within(section).getAllByLabelText(/Why this legal hold is lifted/i)
+    fireEvent.change(liveLiftInputs[0], { target: { value: 'Corrected lift reason' } })
+    expect(within(section).queryByText(/Check the entered values/i)).toBeNull()
+
+    // 5. Cross-mount / disappeared-row 409 + 401: both surface in .escrefused (never .exportnote);
+    //    clearAuthRefusals clears ONLY the 401 .escrefused while preserving the 409 .escrefused!
+    let resolveUnmounted409!: (r: Response) => void
+    let resolveUnmounted401!: (r: Response) => void
+    postHandlers[`/api/console/retention/legal-holds/${HOLD_1}/lift`] = () =>
+      new Promise<Response>((res) => { resolveUnmounted409 = res })
+    postHandlers[`/api/console/retention/policies/proposals/${PROPOSAL_1}/co-sign`] = () =>
+      new Promise<Response>((res) => { resolveUnmounted401 = res })
+
+    const liveLiftButtons = within(section).getAllByRole('button', { name: /Hold to lift legal hold/i })
+    confirmViaKeyboard(liveLiftButtons[0], /Confirm: lift legal hold/i, section)
+    fireEvent.change(within(section).getByLabelText(/Why you co-sign this proposal/i), {
+      target: { value: 'Co-sign hitting 401 while unmounted' },
+    })
+    confirmViaKeyboard(
+      within(section).getByRole('button', { name: /Hold to co-sign/i }),
+      /Confirm: co-sign/i,
+      section,
+    )
+
+    view.rerender(<SeatMemoryScope><SessionHost mounted={false} /></SeatMemoryScope>)
+    holds = []
+    proposals = []
+    await act(async () => {
+      resolveUnmounted409(jsonResponse({ detail: 'conflict' }, 409))
+      resolveUnmounted401(jsonResponse({ detail: 'unauthorized' }, 401))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    view.rerender(<SeatMemoryScope><SessionHost mounted /></SeatMemoryScope>)
+    const conflictBanner = await screen.findByText(/conflicts with the current state/i)
+    const authBanner = await screen.findByText(/Your operator session ended/i)
+    expect(conflictBanner.className).toContain('escrefused')
+    expect(conflictBanner.className).not.toContain('exportnote')
+    expect(authBanner.className).toContain('escrefused')
+    expect(authBanner.className).not.toContain('exportnote')
+
+    act(() => { triggerClearAuth?.() })
+    await waitFor(() => expect(screen.queryByText(/Your operator session ended/i)).toBeNull())
+    expect(screen.getByText(/conflicts with the current state/i)).toBeTruthy()
+    view.unmount()
+  })
+
+  it('[P1-8] hides pause and resume controls on card-level clocks (report_id: null) and renders read-only note', async () => {
+    const CARD_CLOCK = '00000000-0000-4000-8000-000000000499'
+    const CARD_PAUSE = '00000000-0000-4000-8000-000000000599'
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      jsonResponse(sampleListing({
+        clocks: [
+          {
+            clock_id: CARD_CLOCK,
+            card_id: CARD_1,
+            report_id: null,
+            subject_ref: `card:${CARD_1}`,
+            data_class: 'card_metadata',
+            policy_ref: 'meridian-30d-v1',
+            state: 'paused',
+            expires_at: '2027-01-15T10:00:00+00:00',
+            shredded: false,
+            open_pauses: [
+              {
+                pause_id: CARD_PAUSE,
+                cause: 'hold',
+                paused_by: 'dean-rivera',
+                paused_at: '2026-12-18T11:00:00+00:00',
+                is_worker_pause: false,
+              },
+            ],
+          },
+        ],
+      })),
+    )
+
+    renderRetention(SEAT_SHIELD)
+    const section = await screen.findByRole('region', { name: 'Retention and legal holds' })
+    expect(
+      within(section).getByText('Card-level clock — manual pause and resume apply only to report clocks.'),
+    ).toBeTruthy()
+    expect(within(section).queryByRole('button', { name: /Hold to pause clock/i })).toBeNull()
+    expect(within(section).queryByRole('button', { name: /Hold to resume clock/i })).toBeNull()
+  })
+
+  it('[P1-9] gives every row input, select, and button distinct row-scoped accessible names including two open pauses on the same clock', async () => {
+    const PAUSE_MANUAL_2 = '00000000-0000-4000-8000-000000000503'
+    const base = sampleListing()
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      jsonResponse(sampleListing({
+        clocks: [
+          {
+            ...base.clocks[0],
+            open_pauses: [
+              base.clocks[0].open_pauses[0],
+              {
+                pause_id: PAUSE_MANUAL_2,
+                cause: 'discovery',
+                paused_by: 'dean-rivera',
+                paused_at: '2026-12-18T11:00:00+00:00',
+                is_worker_pause: false,
+              },
+            ],
+          },
+        ],
+      })),
+    )
+
+    renderRetention(SEAT_SHIELD)
+    const section = await screen.findByRole('region', { name: 'Retention and legal holds' })
+
+    // Verify both open manual pauses on CLOCK_1 have distinct accessible names for both input and button
+    const resumeInputs = within(section).getAllByRole('textbox', { name: /Why this clock is resumed/i })
+    expect(resumeInputs).toHaveLength(2)
+    const resumeButtons = within(section).getAllByRole('button', { name: /Hold to resume clock/i })
+    expect(resumeButtons).toHaveLength(2)
+    expect(within(section).getByRole('textbox', { name: new RegExp(PAUSE_MANUAL) })).toBe(resumeInputs[0])
+    expect(within(section).getByRole('textbox', { name: new RegExp(PAUSE_MANUAL_2) })).toBe(resumeInputs[1])
+    expect(within(section).getByRole('button', { name: new RegExp(PAUSE_MANUAL) })).toBe(resumeButtons[0])
+    expect(within(section).getByRole('button', { name: new RegExp(PAUSE_MANUAL_2) })).toBe(resumeButtons[1])
+
+    // Verify all 7 row input/select controls carry row-scoped accessible names
+    expect(within(section).getByRole('textbox', { name: /meridian-90d-v2.*Why you co-sign this proposal/i })).toBeTruthy()
+    expect(within(section).getByRole('textbox', { name: /meridian-90d-v2.*Why you refuse this proposal/i })).toBeTruthy()
+    expect(within(section).getByRole('textbox', { name: /meridian-90d-v2.*Why you revoke this proposal/i })).toBeTruthy()
+    expect(within(section).getByRole('textbox', { name: new RegExp(`${CARD_1}.*Why this legal hold is lifted`, 'i') })).toBeTruthy()
+    expect(within(section).getByRole('combobox', { name: new RegExp(`${base.clocks[0].subject_ref}.*Pause cause`, 'i') })).toBeTruthy()
+    expect(within(section).getByRole('textbox', { name: new RegExp(`${base.clocks[0].subject_ref}.*Why this clock is paused`, 'i') })).toBeTruthy()
+  })
+
+  it('[P1-10] pre-guards answer() across seat switch so stale 401 never triggers SessionEnds and stale 200 never clears new seat drafts', async () => {
+    let resolvePost!: (r: Response) => void
+    const onSessionEnds = vi.fn()
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+      if ((init?.method ?? 'GET') === 'POST') {
+        return new Promise<Response>((res) => { resolvePost = res })
+      }
+      return Promise.resolve(jsonResponse(sampleListing()))
+    })
+
+    // Case A: stale 401 across seat switch must NOT invoke SessionEnds on new seat
+    const viewA = render(
+      <SessionEnds.Provider value={onSessionEnds}>
+        <Retention seat={SEAT_SHIELD} />
+      </SessionEnds.Provider>,
+    )
+    await screen.findByRole('region', { name: 'Retention and legal holds' })
+    fireEvent.change(screen.getByLabelText(/Why this legal hold is lifted/i), {
+      target: { value: 'Old seat lift hitting 401' },
+    })
+    confirmViaKeyboard(
+      screen.getByRole('button', { name: /Hold to lift legal hold/i }),
+      /Confirm: lift legal hold/i,
+    )
+    viewA.rerender(
+      <SessionEnds.Provider value={onSessionEnds}>
+        <Retention seat={SEAT_DEAN} />
+      </SessionEnds.Provider>,
+    )
+    await screen.findByRole('region', { name: 'Retention and legal holds' })
+    await act(async () => {
+      resolvePost(jsonResponse({ detail: 'expired' }, 401))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(onSessionEnds).not.toHaveBeenCalled()
+    viewA.unmount()
+
+    // Case B: stale 200 across seat switch must NOT wipe new seat's in-progress draft
+    const viewB = render(
+      <SessionEnds.Provider value={onSessionEnds}>
+        <Retention seat={SEAT_SHIELD} />
+      </SessionEnds.Provider>,
+    )
+    await screen.findByRole('region', { name: 'Retention and legal holds' })
+    fireEvent.change(screen.getByLabelText(/Why this legal hold is lifted/i), {
+      target: { value: 'Old seat lift hitting 200' },
+    })
+    confirmViaKeyboard(
+      screen.getByRole('button', { name: /Hold to lift legal hold/i }),
+      /Confirm: lift legal hold/i,
+    )
+    viewB.rerender(
+      <SessionEnds.Provider value={onSessionEnds}>
+        <Retention seat={SEAT_DEAN} />
+      </SessionEnds.Provider>,
+    )
+    await screen.findByRole('region', { name: 'Retention and legal holds' })
+    const newSeatInput = screen.getByLabelText(/Why this legal hold is lifted/i) as HTMLInputElement
+    fireEvent.change(newSeatInput, { target: { value: 'New seat active draft' } })
+    await act(async () => {
+      resolvePost(jsonResponse({ hold_id: HOLD_1 }, 200))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect((screen.getByLabelText(/Why this legal hold is lifted/i) as HTMLInputElement).value).toBe(
+      'New seat active draft',
+    )
+    expect(screen.queryByText(new RegExp(`Lifted legal hold ${HOLD_1}`))).toBeNull()
+    viewB.unmount()
+  })
+
+  it('[P2] handles colon-containing clock_id in isActFormMounted without double-rendering and focuses the newly arrived panel refusal', async () => {
+    // Part 1: clock_id containing ':' must match mounted ResumeClockAct without duplicating into .escrefused
+    const COLON_CLOCK = 'clock:colon:1'
+    const COLON_PAUSE = 'pause:colon:1'
+    const base = sampleListing()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      if ((init?.method ?? 'GET') === 'POST') {
+        return jsonResponse({ detail: 'invalid' }, 422)
+      }
+      return jsonResponse(sampleListing({
+        clocks: [
+          {
+            ...base.clocks[0],
+            clock_id: COLON_CLOCK,
+            open_pauses: [{ ...base.clocks[0].open_pauses[0], pause_id: COLON_PAUSE }],
+          },
+        ],
+      }))
+    })
+
+    const view1 = renderRetention(SEAT_SHIELD)
+    const section1 = await screen.findByRole('region', { name: 'Retention and legal holds' })
+    fireEvent.change(within(section1).getByLabelText(/Why this clock is resumed/i), {
+      target: { value: 'Colon ID resume check' },
+    })
+    confirmViaKeyboard(
+      within(section1).getByRole('button', { name: /Hold to resume clock/i }),
+      /Confirm: resume clock/i,
+      section1,
+    )
+    await within(section1).findByText(/Check the entered values/i)
+    expect(section1.querySelectorAll('.refused')).toHaveLength(1)
+    expect(section1.querySelectorAll('.escrefused')).toHaveLength(0)
+    view1.unmount()
+    vi.restoreAllMocks()
+
+    // Part 2: when an older panel refusal is already present, a newer disappeared-row refusal receives focus
+    const HOLD_2 = '00000000-0000-4000-8000-000000000302'
+    const CARD_2 = '00000000-0000-4000-8000-000000000602'
+    let holds = [
+      ...sampleListing().legal_holds,
+      {
+        hold_id: HOLD_2,
+        scope: { kind: 'card' as const, card_id: CARD_2 },
+        placed_by: 'shield-officer',
+        placed_at: '2026-12-16T09:00:00+00:00',
+        lifted_at: null,
+      },
+    ]
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if ((init?.method ?? 'GET') === 'POST') {
+        if (url.includes(HOLD_1)) {
+          holds = holds.filter((h) => h.hold_id !== HOLD_1)
+          return jsonResponse({ detail: 'conflict' }, 409)
+        }
+        holds = holds.filter((h) => h.hold_id !== HOLD_2)
+        return jsonResponse({ detail: 'not found' }, 404)
+      }
+      return jsonResponse(sampleListing({ legal_holds: holds }))
+    })
+
+    const view2 = renderRetention(SEAT_SHIELD)
+    const section2 = await screen.findByRole('region', { name: 'Retention and legal holds' })
+
+    // Older disappeared-row refusal (409 on HOLD_1)
+    const liftInputs1 = within(section2).getAllByLabelText(/Why this legal hold is lifted/i)
+    const liftBtns1 = within(section2).getAllByRole('button', { name: /Hold to lift legal hold/i })
+    fireEvent.change(liftInputs1[0], { target: { value: 'First hold conflict' } })
+    confirmViaKeyboard(liftBtns1[0], /Confirm: lift legal hold/i, section2)
+    const olderRefusal = await within(section2).findByText(/conflicts with the current state/i)
+    await waitFor(() => expect(document.activeElement).toBe(olderRefusal))
+
+    // Newer disappeared-row refusal (404 on HOLD_2) -> focus MUST land on the newer 404 banner, not older 409!
+    const liftInput2 = within(section2).getByLabelText(/Why this legal hold is lifted/i)
+    const liftBtn2 = within(section2).getByRole('button', { name: /Hold to lift legal hold/i })
+    fireEvent.change(liftInput2, { target: { value: 'Second hold vanished' } })
+    confirmViaKeyboard(liftBtn2, /Confirm: lift legal hold/i, section2)
+    const newerRefusal = await within(section2).findByText(/not readable from this seat/i)
+    await waitFor(() => expect(document.activeElement).toBe(newerRefusal))
+    expect(within(section2).getByText(/conflicts with the current state/i)).toBeTruthy()
+    view2.unmount()
   })
 })

@@ -160,6 +160,7 @@ const CONSOLE_READS = [
   answer('/api/console/retention', {
     active_policy: null, policy_history: [], pending_proposals: [],
     legal_holds: [], clocks: [], can_manage_policy: true, can_manage_holds: true,
+    can_manage_person_holds: true,
   }),
 ]
 

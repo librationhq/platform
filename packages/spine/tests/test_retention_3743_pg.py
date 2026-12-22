@@ -390,7 +390,25 @@ class Retention3743LivePgWitness(unittest.TestCase):
             },
         )
         self.assertEqual(r_phold.status_code, 200, r_phold.text)
+        self.assertNotIn("affected_cards", r_phold.json())
         phold_id = r_phold.json()["hold_id"]
+
+        # Non-shield approver is refused 403 placing a person-scoped hold
+        r_dean_phold = dean_client.post(
+            "/api/console/retention/legal-holds",
+            json={
+                "scope": {"kind": "person", "person_ref": "student-vis@example.edu"},
+                "reason": "Unauthorized non-shield person hold",
+            },
+        )
+        self.assertEqual(r_dean_phold.status_code, 403, r_dean_phold.text)
+
+        # Non-shield approver gets flat 404 attempting to lift a shield-placed person hold
+        r_dean_plift = dean_client.post(
+            f"/api/console/retention/legal-holds/{phold_id}/lift",
+            json={"reason": "Unauthorized non-shield person hold lift"},
+        )
+        self.assertEqual(r_dean_plift.status_code, 404, r_dean_plift.text)
 
         r_hhold = shield_client.post(
             "/api/console/retention/legal-holds",
@@ -402,13 +420,14 @@ class Retention3743LivePgWitness(unittest.TestCase):
         self.assertEqual(r_hhold.status_code, 200, r_hhold.text)
         hhold_id = r_hhold.json()["hold_id"]
 
-        # Non-shield implicated approver: hidden card hold & clock omitted AND person_ref redacted!
+        # Non-shield implicated approver: hidden card hold, clock, AND shield-placed person hold omitted!
         ov_dean = dean_client.get("/api/console/retention")
         self.assertEqual(ov_dean.status_code, 200, ov_dean.text)
         dean_body = ov_dean.json()
+        self.assertFalse(dean_body["can_manage_person_holds"])
         self.assertNotIn("student-vis@example.edu", json.dumps(dean_body))
         dean_hold_ids = {h["hold_id"] for h in dean_body["legal_holds"]}
-        self.assertIn(phold_id, dean_hold_ids)
+        self.assertNotIn(phold_id, dean_hold_ids)
         self.assertNotIn(hhold_id, dean_hold_ids)
         dean_clock_cards = {c["card_id"] for c in dean_body["clocks"]}
         self.assertIn(rep_vis["card_id"], dean_clock_cards)
@@ -418,6 +437,7 @@ class Retention3743LivePgWitness(unittest.TestCase):
         ov_shield = shield_client.get("/api/console/retention")
         self.assertEqual(ov_shield.status_code, 200, ov_shield.text)
         shield_body = ov_shield.json()
+        self.assertTrue(shield_body["can_manage_person_holds"])
         shield_holds = {h["hold_id"]: h for h in shield_body["legal_holds"]}
         self.assertIn(hhold_id, shield_holds)
         self.assertEqual(
@@ -447,12 +467,135 @@ class Retention3743LivePgWitness(unittest.TestCase):
         self.assertEqual(r_resume.status_code, 200, r_resume.text)
         self.assertEqual(r_resume.json()["state"], "running")
 
-        # Lift person hold via HTTP
+        # Lift person hold via HTTP (no affected_cards disclosed)
         r_lift = shield_client.post(
             f"/api/console/retention/legal-holds/{phold_id}/lift",
             json={"reason": "Preservation matter closed"},
         )
         self.assertEqual(r_lift.status_code, 200, r_lift.text)
+        self.assertNotIn("affected_cards", r_lift.json())
+
+    def test_p1_1_null_decided_fields_rejected_on_approved_proposal(self):
+        """PG witness for [P1-1]: NULL on any of decided_by, decided_operator_id,
+        decision_reason, decided_at MUST be rejected on state='approved'."""
+        app_main = self._app_conn(T_MAIN)
+        t_now = datetime(2026, 12, 22, 12, 0, 0, tzinfo=timezone.utc)
+        prop = retention.propose_retention_policy(
+            app_main,
+            tenant_id=T_MAIN,
+            policy_ref="meridian-3743-null-check-v1",
+            retention_seconds=3600,
+            proposed_by="dean-3743",
+            reason="Test NULL-decided CHECK enforcement",
+            now=t_now,
+        )
+        pid = prop["proposal_id"]
+        with app_main.cursor() as cur:
+            cur.execute(
+                "SELECT operator_id FROM spine.operators "
+                "WHERE tenant_id = %s AND handle = 'shield-3743'",
+                (T_MAIN,),
+            )
+            shield_op_id = str(cur.fetchone()[0])
+
+        for null_col in ("decided_by", "decided_operator_id", "decision_reason", "decided_at"):
+            with self.subTest(null_col=null_col):
+                with self.assertRaises(psycopg.errors.CheckViolation):
+                    with app_main.transaction():
+                        with app_main.cursor() as cur:
+                            cur.execute(
+                                "INSERT INTO spine.retention_policies "
+                                "(tenant_id, data_class, policy_ref, retention_seconds, "
+                                " established_by, established_at, co_signed_by, proposal_id) "
+                                "VALUES (%s, 'report_content', %s, 3600, 'dean-3743', %s, 'shield-3743', %s::uuid) "
+                                "RETURNING policy_id",
+                                (T_MAIN, prop["policy_ref"], t_now, pid),
+                            )
+                            pol_id = str(cur.fetchone()[0])
+                            vals = {
+                                "decided_by": "shield-3743",
+                                "decided_operator_id": shield_op_id,
+                                "decision_reason": "Approved check",
+                                "decided_at": t_now,
+                            }
+                            vals[null_col] = None
+                            cur.execute(
+                                "UPDATE spine.retention_policy_proposals "
+                                "SET state = 'approved', "
+                                "    co_signed_by = 'shield-3743', "
+                                "    co_signed_operator_id = %s::uuid, "
+                                "    co_sign_reason = 'Approved check', "
+                                "    co_signed_at = %s, "
+                                "    decided_by = %s, "
+                                "    decided_operator_id = %s::uuid, "
+                                "    decision_reason = %s, "
+                                "    decided_at = %s, "
+                                "    resulting_policy_id = %s::uuid "
+                                "WHERE tenant_id = %s AND proposal_id = %s::uuid",
+                                (
+                                    shield_op_id,
+                                    t_now,
+                                    vals["decided_by"],
+                                    vals["decided_operator_id"],
+                                    vals["decision_reason"],
+                                    vals["decided_at"],
+                                    pol_id,
+                                    T_MAIN,
+                                    pid,
+                                ),
+                            )
+
+    def test_p1_3_read_apis_autocommit_and_repeatable_read_enforcement(self):
+        """PG witness for [P1-3]: direct autocommit=True calls succeed without 25P01,
+        autocommit=False leaks no open tx, and REPEATABLE READ is refused."""
+        # 1. autocommit=True succeeds on all three read APIs
+        auto_conn = self._app_conn(T_MAIN)
+        self.assertTrue(auto_conn.autocommit)
+        caps = retention.retention_seat_capabilities(
+            auto_conn, tenant_id=T_MAIN, viewer_ref="shield-3743"
+        )
+        self.assertTrue(caps["can_manage_person_holds"])
+        self.assertIsInstance(
+            retention.list_legal_holds(auto_conn, tenant_id=T_MAIN, viewer_ref="shield-3743"),
+            list,
+        )
+        self.assertIsInstance(
+            retention.list_retention_clocks(auto_conn, tenant_id=T_MAIN, viewer_ref="shield-3743"),
+            list,
+        )
+
+        # 2. autocommit=False commits cleanly and leaks no open transaction
+        manual_conn = psycopg.connect(db_util.DSN, autocommit=False)
+        self.addCleanup(manual_conn.close)
+        with manual_conn.transaction():
+            with manual_conn.cursor() as cur:
+                cur.execute("SET ROLE spine_app")
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T_MAIN,))
+        self.assertEqual(manual_conn.info.transaction_status, psycopg.pq.TransactionStatus.IDLE)
+        retention.retention_seat_capabilities(manual_conn, tenant_id=T_MAIN, viewer_ref="dean-3743")
+        self.assertEqual(manual_conn.info.transaction_status, psycopg.pq.TransactionStatus.IDLE)
+        retention.list_legal_holds(manual_conn, tenant_id=T_MAIN, viewer_ref="dean-3743")
+        self.assertEqual(manual_conn.info.transaction_status, psycopg.pq.TransactionStatus.IDLE)
+        retention.list_retention_clocks(manual_conn, tenant_id=T_MAIN, viewer_ref="dean-3743")
+        self.assertEqual(manual_conn.info.transaction_status, psycopg.pq.TransactionStatus.IDLE)
+
+        # 3. REPEATABLE READ is refused on all three read APIs
+        rr_conn = psycopg.connect(
+            db_util.DSN,
+            autocommit=True,
+            isolation_level=psycopg.IsolationLevel.REPEATABLE_READ,
+        )
+        self.addCleanup(rr_conn.close)
+        with rr_conn.cursor() as cur:
+            cur.execute("SET ROLE spine_app")
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T_MAIN,))
+        for fn in (
+            lambda: retention.retention_seat_capabilities(rr_conn, tenant_id=T_MAIN, viewer_ref="dean-3743"),
+            lambda: retention.list_legal_holds(rr_conn, tenant_id=T_MAIN, viewer_ref="dean-3743"),
+            lambda: retention.list_retention_clocks(rr_conn, tenant_id=T_MAIN, viewer_ref="dean-3743"),
+        ):
+            with self.assertRaisesRegex(ValueError, "READ COMMITTED"):
+                fn()
 
 
 if __name__ == "__main__":

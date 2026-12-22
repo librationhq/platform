@@ -33,9 +33,10 @@ import re
 from typing import Annotated, Any, Literal
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
 import psycopg
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from packages.spine import access, dual_control, retention
 from packages.spine.api import json_strict, session
@@ -47,7 +48,7 @@ from packages.spine.reasons import (
     require_canonical_uuid,
     require_visible_single_line,
 )
-from packages.spine.tenancy import assert_session_tenant
+from packages.spine.tenancy import TenancyContextError, assert_session_tenant
 
 router = APIRouter(prefix="/api/console/retention", tags=["console"])
 
@@ -202,7 +203,10 @@ class CardScopeIn(BaseModel):
     @classmethod
     def _v_card_id(cls, v: object) -> uuid.UUID:
         s = _require_strict_str(v, field="card_id")
-        return uuid.UUID(require_canonical_uuid(s, field="card_id"))
+        try:
+            return uuid.UUID(require_canonical_uuid(s, field="card_id"))
+        except ValueError:
+            raise ValueError("card_id must be a canonical lowercase UUID") from None
 
 
 class ReportScopeIn(BaseModel):
@@ -214,7 +218,10 @@ class ReportScopeIn(BaseModel):
     @classmethod
     def _v_report_id(cls, v: object) -> uuid.UUID:
         s = _require_strict_str(v, field="report_id")
-        return uuid.UUID(require_canonical_uuid(s, field="report_id"))
+        try:
+            return uuid.UUID(require_canonical_uuid(s, field="report_id"))
+        except ValueError:
+            raise ValueError("report_id must be a canonical lowercase UUID") from None
 
 
 class PersonScopeIn(BaseModel):
@@ -278,7 +285,10 @@ class ClockResumeIn(BaseModel):
         if v is None:
             return None
         s = _require_strict_str(v, field="pause_id")
-        return uuid.UUID(require_canonical_uuid(s, field="pause_id"))
+        try:
+            return uuid.UUID(require_canonical_uuid(s, field="pause_id"))
+        except ValueError:
+            raise ValueError("pause_id must be a canonical lowercase UUID") from None
 
 
 # ── Response schemas ──────────────────────────────────────────────────────
@@ -329,14 +339,12 @@ class LegalHoldOut(BaseModel):
     placed_by: str
     placed_at: datetime
     lifted_at: datetime | None = None
-    affected_cards: list[str] | None = None
 
 
 class LegalHoldLiftOut(BaseModel):
     hold_id: str
     lifted_by: str
     lifted_at: datetime
-    affected_cards: list[str]
 
 
 class OpenPauseOut(BaseModel):
@@ -383,6 +391,7 @@ class RetentionOverviewOut(BaseModel):
     clocks: list[RetentionClockOut]
     can_manage_policy: bool
     can_manage_holds: bool
+    can_manage_person_holds: bool
 
 
 # ── Auth & W6-3 session GUC discipline ────────────────────────────────────
@@ -466,6 +475,8 @@ def _set_w63_session_gucs(
 
 
 def _translate_retention_error(exc: Exception) -> HTTPException:
+    if isinstance(exc, TenancyContextError):
+        raise exc
     if isinstance(exc, PermissionError):
         return HTTPException(status_code=403, detail=_NOT_AUTHORIZED)
     if isinstance(exc, LookupError):
@@ -525,8 +536,117 @@ def _proposal_to_out(item: dict[str, Any]) -> ProposalOut:
 def _parse_canonical_uuid_param(raw: str, *, field: str) -> str:
     try:
         return require_canonical_uuid(raw, field=field)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from None
+    except ValueError:
+        raise HTTPException(
+            status_code=422,
+            detail=f"{field} must be a canonical lowercase UUID",
+        ) from None
+
+
+def _authorize_retention_seat(
+    operator: WitnessedOperator,
+    *,
+    require_policy_seat: bool,
+) -> WitnessedOperator:
+    """Pre-validation AuthZ gate: wrong-campus operator -> 403 before DB open;
+    unauthorized seat (`on_call`, or `shield_backup` on policy routes) -> 403
+    before strict-JSON, query, path, or Pydantic 422/415 validation."""
+    tenant_id, clean_operator = _require_campus_operator(operator)
+    with _conn() as conn:
+        try:
+            with conn.transaction():
+                with conn.cursor() as cur:
+                    _set_w63_session_gucs(
+                        cur, tenant_id=tenant_id, operator=clean_operator
+                    )
+                    assert_session_tenant(cur, tenant_id)
+                caps = retention.retention_seat_capabilities(
+                    conn,
+                    tenant_id=tenant_id,
+                    viewer_ref=clean_operator.handle,
+                    viewer_operator_id=clean_operator.operator_id,
+                )
+        except PermissionError:
+            raise HTTPException(status_code=403, detail=_NOT_AUTHORIZED) from None
+    if require_policy_seat and not caps.get("can_manage_policy", False):
+        raise HTTPException(status_code=403, detail=_NOT_AUTHORIZED)
+    return clean_operator
+
+
+def _require_retention_hold_seat(
+    operator: WitnessedOperator = Depends(require_operator),
+) -> WitnessedOperator:
+    return _authorize_retention_seat(operator, require_policy_seat=False)
+
+
+def _require_retention_policy_seat(
+    operator: WitnessedOperator = Depends(require_operator),
+) -> WitnessedOperator:
+    return _authorize_retention_seat(operator, require_policy_seat=True)
+
+
+def _strict_json_body(model_cls: type[BaseModel]):
+    """Parse and validate a strict RFC-8259 JSON request body as a post-AuthZ
+    FastAPI dependency so FastAPI never decodes JSON or raises 422/415 before
+    `_require_retention_*_seat` authorizes the caller."""
+
+    async def _parse_body(req: Request):
+        if not any(
+            json_strict.is_json_content_type(ct)
+            for ct in json_strict._content_type_values(req)
+        ):
+            raise RequestValidationError(
+                [
+                    {
+                        "type": "json_invalid",
+                        "loc": ("body",),
+                        "msg": json_strict.STRICT_JSON_ERROR_DETAIL,
+                    }
+                ]
+            )
+        raw = await req.body()
+        if not raw:
+            raise RequestValidationError(
+                [
+                    {
+                        "type": "missing",
+                        "loc": ("body",),
+                        "msg": json_strict.STRICT_JSON_ERROR_DETAIL,
+                    }
+                ]
+            )
+        try:
+            data = json_strict.loads_strict_json(raw)
+        except (UnicodeDecodeError, ValueError, RecursionError):
+            raise RequestValidationError(
+                [
+                    {
+                        "type": "json_invalid",
+                        "loc": ("body",),
+                        "msg": json_strict.STRICT_JSON_ERROR_DETAIL,
+                    }
+                ]
+            ) from None
+        if type(data) is not dict:
+            raise RequestValidationError(
+                [
+                    {
+                        "type": "model_type",
+                        "loc": ("body",),
+                        "msg": "Invalid input.",
+                    }
+                ]
+            )
+        try:
+            return model_cls.model_validate(data)
+        except ValidationError as exc:
+            body_errors = [
+                {**err, "loc": ("body", *err.get("loc", ()))}
+                for err in exc.errors()
+            ]
+            raise RequestValidationError(body_errors) from None
+
+    return _parse_body
 
 
 # ── Routes (exact 9 routes; zero single-human policy establish route) ────
@@ -534,16 +654,16 @@ def _parse_canonical_uuid_param(raw: str, *, field: str) -> str:
 
 @router.get("", response_model=RetentionOverviewOut)
 def get_retention_overview(
+    operator: WitnessedOperator = Depends(_require_retention_hold_seat),
     include_lifted: bool = Query(default=False),
     card_id: str | None = Query(default=None),
-    operator: WitnessedOperator = Depends(require_operator),
 ) -> RetentionOverviewOut:
+    tenant_id, clean_operator = _require_campus_operator(operator)
     clean_card_id = (
         _parse_canonical_uuid_param(card_id, field="card_id")
         if card_id is not None
         else None
     )
-    tenant_id, clean_operator = _require_campus_operator(operator)
     with _conn() as conn:
         with conn.transaction():
             with conn.cursor() as cur:
@@ -553,7 +673,10 @@ def get_retention_overview(
                 assert_session_tenant(cur, tenant_id)
             try:
                 caps = retention.retention_seat_capabilities(
-                    conn, tenant_id=tenant_id, viewer_ref=clean_operator.handle
+                    conn,
+                    tenant_id=tenant_id,
+                    viewer_ref=clean_operator.handle,
+                    viewer_operator_id=clean_operator.operator_id,
                 )
             except PermissionError:
                 raise HTTPException(status_code=403, detail=_NOT_AUTHORIZED) from None
@@ -621,6 +744,7 @@ def get_retention_overview(
                 ],
                 can_manage_policy=bool(caps["can_manage_policy"]),
                 can_manage_holds=bool(caps["can_manage_holds"]),
+                can_manage_person_holds=bool(caps["can_manage_person_holds"]),
             )
             with conn.cursor() as cur:
                 access.seal(
@@ -635,9 +759,9 @@ def get_retention_overview(
 
 @router.post("/policies/proposals", response_model=ProposalOut)
 def create_policy_proposal(
-    body: PolicyProposalCreateIn,
-    operator: WitnessedOperator = Depends(require_operator),
+    operator: WitnessedOperator = Depends(_require_retention_policy_seat),
     _strict_json: None = Depends(json_strict.require_strict_json),
+    body: PolicyProposalCreateIn = Depends(_strict_json_body(PolicyProposalCreateIn)),
 ) -> ProposalOut:
     tenant_id, clean_operator = _require_campus_operator(operator)
     with _conn() as conn:
@@ -665,12 +789,12 @@ def create_policy_proposal(
 @router.post("/policies/proposals/{proposal_id}/co-sign", response_model=ProposalCoSignOut)
 def co_sign_policy_proposal(
     proposal_id: str,
-    body: PolicyProposalCoSignIn,
-    operator: WitnessedOperator = Depends(require_operator),
+    operator: WitnessedOperator = Depends(_require_retention_policy_seat),
     _strict_json: None = Depends(json_strict.require_strict_json),
+    body: PolicyProposalCoSignIn = Depends(_strict_json_body(PolicyProposalCoSignIn)),
 ) -> ProposalCoSignOut:
-    clean_proposal_id = _parse_canonical_uuid_param(proposal_id, field="proposal_id")
     tenant_id, clean_operator = _require_campus_operator(operator)
+    clean_proposal_id = _parse_canonical_uuid_param(proposal_id, field="proposal_id")
     with _conn() as conn:
         try:
             with conn.transaction():
@@ -697,12 +821,12 @@ def co_sign_policy_proposal(
 @router.post("/policies/proposals/{proposal_id}/refuse", response_model=ProposalOut)
 def refuse_policy_proposal(
     proposal_id: str,
-    body: ReasonIn,
-    operator: WitnessedOperator = Depends(require_operator),
+    operator: WitnessedOperator = Depends(_require_retention_policy_seat),
     _strict_json: None = Depends(json_strict.require_strict_json),
+    body: ReasonIn = Depends(_strict_json_body(ReasonIn)),
 ) -> ProposalOut:
-    clean_proposal_id = _parse_canonical_uuid_param(proposal_id, field="proposal_id")
     tenant_id, clean_operator = _require_campus_operator(operator)
+    clean_proposal_id = _parse_canonical_uuid_param(proposal_id, field="proposal_id")
     with _conn() as conn:
         try:
             with conn.transaction():
@@ -725,12 +849,12 @@ def refuse_policy_proposal(
 @router.post("/policies/proposals/{proposal_id}/revoke", response_model=ProposalOut)
 def revoke_policy_proposal(
     proposal_id: str,
-    body: ReasonIn,
-    operator: WitnessedOperator = Depends(require_operator),
+    operator: WitnessedOperator = Depends(_require_retention_policy_seat),
     _strict_json: None = Depends(json_strict.require_strict_json),
+    body: ReasonIn = Depends(_strict_json_body(ReasonIn)),
 ) -> ProposalOut:
-    clean_proposal_id = _parse_canonical_uuid_param(proposal_id, field="proposal_id")
     tenant_id, clean_operator = _require_campus_operator(operator)
+    clean_proposal_id = _parse_canonical_uuid_param(proposal_id, field="proposal_id")
     with _conn() as conn:
         try:
             with conn.transaction():
@@ -762,9 +886,9 @@ def _scope_model_to_dict(scope: LegalHoldScopeIn) -> dict[str, str]:
 
 @router.post("/legal-holds", response_model=LegalHoldOut)
 def create_legal_hold(
-    body: LegalHoldCreateIn,
-    operator: WitnessedOperator = Depends(require_operator),
+    operator: WitnessedOperator = Depends(_require_retention_hold_seat),
     _strict_json: None = Depends(json_strict.require_strict_json),
+    body: LegalHoldCreateIn = Depends(_strict_json_body(LegalHoldCreateIn)),
 ) -> LegalHoldOut:
     tenant_id, clean_operator = _require_campus_operator(operator)
     scope_dict = _scope_model_to_dict(body.scope)
@@ -781,6 +905,7 @@ def create_legal_hold(
                     scope=scope_dict,
                     placed_by=clean_operator.handle,
                     reason=body.reason,
+                    shield_only_person_holds=True,
                 )
         except Exception as exc:
             raise _translate_retention_error(exc) from None
@@ -793,19 +918,18 @@ def create_legal_hold(
         placed_by=str(res["placed_by"]),
         placed_at=res["placed_at"],
         lifted_at=None,
-        affected_cards=list(res["affected_cards"]),
     )
 
 
 @router.post("/legal-holds/{hold_id}/lift", response_model=LegalHoldLiftOut)
 def lift_legal_hold_route(
     hold_id: str,
-    body: ReasonIn,
-    operator: WitnessedOperator = Depends(require_operator),
+    operator: WitnessedOperator = Depends(_require_retention_hold_seat),
     _strict_json: None = Depends(json_strict.require_strict_json),
+    body: ReasonIn = Depends(_strict_json_body(ReasonIn)),
 ) -> LegalHoldLiftOut:
-    clean_hold_id = _parse_canonical_uuid_param(hold_id, field="hold_id")
     tenant_id, clean_operator = _require_campus_operator(operator)
+    clean_hold_id = _parse_canonical_uuid_param(hold_id, field="hold_id")
     with _conn() as conn:
         try:
             with conn.transaction():
@@ -819,6 +943,7 @@ def lift_legal_hold_route(
                     hold_id=clean_hold_id,
                     lifted_by=clean_operator.handle,
                     reason=body.reason,
+                    shield_only_person_holds=True,
                 )
         except Exception as exc:
             raise _translate_retention_error(exc) from None
@@ -826,19 +951,18 @@ def lift_legal_hold_route(
         hold_id=str(res["hold_id"]),
         lifted_by=str(res["lifted_by"]),
         lifted_at=res["lifted_at"],
-        affected_cards=list(res["affected_cards"]),
     )
 
 
 @router.post("/clocks/{clock_id}/pause", response_model=RetentionPauseOut)
 def pause_clock_route(
     clock_id: str,
-    body: ClockPauseIn,
-    operator: WitnessedOperator = Depends(require_operator),
+    operator: WitnessedOperator = Depends(_require_retention_hold_seat),
     _strict_json: None = Depends(json_strict.require_strict_json),
+    body: ClockPauseIn = Depends(_strict_json_body(ClockPauseIn)),
 ) -> RetentionPauseOut:
-    clean_clock_id = _parse_canonical_uuid_param(clock_id, field="clock_id")
     tenant_id, clean_operator = _require_campus_operator(operator)
+    clean_clock_id = _parse_canonical_uuid_param(clock_id, field="clock_id")
     with _conn() as conn:
         try:
             with conn.transaction():
@@ -868,12 +992,12 @@ def pause_clock_route(
 @router.post("/clocks/{clock_id}/resume", response_model=RetentionClockResumeOut)
 def resume_clock_route(
     clock_id: str,
-    body: ClockResumeIn,
-    operator: WitnessedOperator = Depends(require_operator),
+    operator: WitnessedOperator = Depends(_require_retention_hold_seat),
     _strict_json: None = Depends(json_strict.require_strict_json),
+    body: ClockResumeIn = Depends(_strict_json_body(ClockResumeIn)),
 ) -> RetentionClockResumeOut:
-    clean_clock_id = _parse_canonical_uuid_param(clock_id, field="clock_id")
     tenant_id, clean_operator = _require_campus_operator(operator)
+    clean_clock_id = _parse_canonical_uuid_param(clock_id, field="clock_id")
     with _conn() as conn:
         try:
             with conn.transaction():

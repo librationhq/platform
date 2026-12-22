@@ -125,6 +125,19 @@ const MEMBER_1 = 'a1a1a1a1-0000-4000-8000-000000000011'
 const MEMBER_2 = 'a1a1a1a1-0000-4000-8000-000000000012'
 const FLOOD_1 = 'f1f1f1f1-0000-4000-8000-000000000001'
 const FLOOD_2 = 'f1f1f1f1-0000-4000-8000-000000000002'
+const RET_POL_1 = '00000000-0000-4000-8000-000000000201'
+const RET_PROP_1 = '00000000-0000-4000-8000-000000000101'
+const RET_PROP_2 = '00000000-0000-4000-8000-000000000102'
+const RET_HOLD_1 = '00000000-0000-4000-8000-000000000301'
+const RET_HOLD_2 = '00000000-0000-4000-8000-000000000302'
+const RET_CLOCK_1 = '00000000-0000-4000-8000-000000000401'
+const RET_CLOCK_2 = '00000000-0000-4000-8000-000000000402'
+const RET_REP_1 = '00000000-0000-4000-8000-000000000701'
+const RET_REP_2 = '00000000-0000-4000-8000-000000000702'
+const RET_PAUSE_1 = '00000000-0000-4000-8000-000000000501'
+const RET_PAUSE_2 = '00000000-0000-4000-8000-000000000502'
+const RET_PAUSE_3 = '00000000-0000-4000-8000-000000000503'
+const RET_PAUSE_4 = '00000000-0000-4000-8000-000000000504'
 
 /** Her words (fictional), and the parts of them and of a request's other
  *  lines that no control's name or description may carry. */
@@ -250,6 +263,114 @@ function world(who: typeof SHIELD = SHIELD) {
       requests: listing(),
       notices: [notice(DRAFT_1, 'draft'), notice(DRAFT_2, 'draft'), notice(LIVE_1, 'notice_active')],
       holds: cardHolds(),
+      retention: {
+        active_policy: {
+          policy_id: RET_POL_1,
+          data_class: 'report_content',
+          policy_ref: 'meridian-30d-v1',
+          retention_seconds: 2592000,
+          established_by: DEAN.handle,
+          established_at: AT,
+          superseded_at: null,
+          superseded_by: null,
+          co_signed_by: SHIELD.handle,
+          proposal_id: null,
+        },
+        policy_history: [],
+        pending_proposals: [
+          {
+            proposal_id: RET_PROP_1,
+            data_class: 'report_content',
+            policy_ref: 'meridian-60d-v2',
+            retention_seconds: 5184000,
+            action_commitment: 'a'.repeat(64),
+            state: 'pending',
+            proposed_by: DEAN.handle,
+            proposal_reason: 'Adopt 60-day schedule',
+            proposed_at: AT,
+            ttl_seconds: 86400,
+            expires_at: DUE,
+            co_signed_by: null,
+            co_sign_reason: null,
+            co_signed_at: null,
+            decided_by: null,
+            decision_reason: null,
+            decided_at: null,
+            resulting_policy_id: null,
+          },
+          {
+            proposal_id: RET_PROP_2,
+            data_class: 'report_content',
+            policy_ref: 'meridian-90d-v3',
+            retention_seconds: 7776000,
+            action_commitment: 'b'.repeat(64),
+            state: 'pending',
+            proposed_by: DEAN.handle,
+            proposal_reason: 'Adopt 90-day schedule',
+            proposed_at: AT,
+            ttl_seconds: 86400,
+            expires_at: DUE,
+            co_signed_by: null,
+            co_sign_reason: null,
+            co_signed_at: null,
+            decided_by: null,
+            decision_reason: null,
+            decided_at: null,
+            resulting_policy_id: null,
+          },
+        ],
+        legal_holds: [
+          {
+            hold_id: RET_HOLD_1,
+            scope: { kind: 'card' as const, card_id: CARD },
+            placed_by: SHIELD.handle,
+            placed_at: AT,
+            lifted_at: null,
+          },
+          {
+            hold_id: RET_HOLD_2,
+            scope: { kind: 'card' as const, card_id: CARD_2 },
+            placed_by: SHIELD.handle,
+            placed_at: AT,
+            lifted_at: null,
+          },
+        ],
+        clocks: [
+          {
+            clock_id: RET_CLOCK_1,
+            card_id: CARD,
+            report_id: RET_REP_1,
+            subject_ref: `report:${RET_REP_1}`,
+            data_class: 'report_content',
+            policy_ref: 'meridian-30d-v1',
+            state: 'paused',
+            expires_at: DUE,
+            shredded: false,
+            open_pauses: [
+              { pause_id: RET_PAUSE_1, cause: 'discovery', paused_by: DEAN.handle, paused_at: AT, is_worker_pause: false },
+              { pause_id: RET_PAUSE_2, cause: 'discovery', paused_by: DEAN.handle, paused_at: AT, is_worker_pause: false },
+            ],
+          },
+          {
+            clock_id: RET_CLOCK_2,
+            card_id: CARD_2,
+            report_id: RET_REP_2,
+            subject_ref: `report:${RET_REP_2}`,
+            data_class: 'report_content',
+            policy_ref: 'meridian-30d-v1',
+            state: 'paused',
+            expires_at: DUE,
+            shredded: false,
+            open_pauses: [
+              { pause_id: RET_PAUSE_3, cause: 'hold', paused_by: DEAN.handle, paused_at: AT, is_worker_pause: false },
+              { pause_id: RET_PAUSE_4, cause: 'hold', paused_by: DEAN.handle, paused_at: AT, is_worker_pause: false },
+            ],
+          },
+        ],
+        can_manage_policy: true,
+        can_manage_holds: true,
+        can_manage_person_holds: who.handle === SHIELD.handle,
+      },
     },
     answer: (url: string): Answer => url.endsWith('/end') ? [{ answered: 0 }, 200]
       : url.endsWith('/readmit') ? [{ disposition: 'admitted' }, 200] : [{}, 200],
@@ -268,6 +389,7 @@ function world(who: typeof SHIELD = SHIELD) {
     if (url.endsWith('/dispatch')) return Promise.resolve(json(w.reads.dispatch))
     if (url.endsWith('/oncall/roster')) return Promise.resolve(json({ revision: null, primary: null, backup: null }))
     if (url.endsWith('/pages/manual-required')) return Promise.resolve(json({ pages: [], prompt: 'No manual path needed.' }))
+    if (url.endsWith('/retention')) return Promise.resolve(json(w.reads.retention))
     if (url.endsWith('/record-requests')) {
       return Promise.resolve(w.who.handle === SHIELD.handle ? json(w.reads.requests)
         : json({ detail: 'this seat holds no shield role' }, 403))
@@ -326,6 +448,7 @@ function world(who: typeof SHIELD = SHIELD) {
 }
 
 const RECORD_REQUESTS = 'section[aria-label="Record requests"]'
+const RETENTION = 'section.holds[aria-label="Retention and legal holds"]'
 
 /** Mount the shell over the world, and wait until each screen shows the first
  *  row its read serves (and every request, for a shield seat). */
@@ -344,6 +467,10 @@ async function open(w: ReturnType<typeof world>) {
       expect(document.querySelector(`[id="${id}"]`), id).toBeTruthy()
     }
     expect(document.querySelector('[id$="-cwa-wo-select"]'), 'cwa-wo-select').toBeTruthy()
+    const retentionArticles = r.retention.pending_proposals.length
+      + r.retention.legal_holds.length
+      + r.retention.clocks.length
+    expect(document.querySelectorAll(`${RETENTION} article`)).toHaveLength(retentionArticles)
     if (w.who.handle === SHIELD.handle) {
       expect(document.querySelectorAll(`${RECORD_REQUESTS} article`)).toHaveLength(articles)
     }
@@ -423,7 +550,7 @@ const EXEMPT: Array<[string, (el: Element) => boolean]> = [
     (el) => el.closest('section.holds[aria-label="Open appeals"]') !== null && el.closest('.esc') === null],
   ['the on-call roster panel-level controls',
     (el) => el.closest('section.holds[aria-label="On-call roster and manual-required pages"]') !== null && el.closest('.esc') === null],
-  ['the retention failed-read refresh control',
+  ['the retention panel-level controls',
     (el) => el.closest('section.holds[aria-label="Retention and legal holds"]') !== null && el.closest('article') === null],
   ['the assign form', (el) => el.closest('section.dispatch') !== null && el.closest('.esc') === null
     && el.closest('.card') !== null
@@ -445,7 +572,7 @@ const UNCHANGED = ['the assign form', "the overlay row's two acts (ruling 267)",
 type Kind = {
   kind: string
   rows: (room: Element) => Element[]
-  name: (row: Element) => string
+  name: (row: Element, el?: Element) => string
   description: (row: Element) => string
   /** decision 1: a kind that leads its name with an identifier */
   leads: boolean
@@ -462,6 +589,10 @@ const escRows = (room: Element, section: string, heading: RegExp) =>
   cards(room, section, heading).flatMap((c) => [...c.querySelectorAll(':scope > .esc')])
 const part = (row: Element, selector: string) => text(row.querySelector(`:scope > ${selector}`))
 const HOLDS = 'section[aria-label="What holds this card open"]'
+const retentionArticles = (room: Element, heading: RegExp) =>
+  [...room.querySelectorAll(`${RETENTION} > .card.esccard`)]
+    .filter((c) => heading.test(text(c.querySelector(':scope > .escwho'))))
+    .flatMap((c) => [...c.querySelectorAll(':scope > article')])
 
 const KINDS: Kind[] = [
   { kind: 'Escalations follow-up', leads: false, acts: true,
@@ -501,6 +632,20 @@ const KINDS: Kind[] = [
   { kind: 'Card work action', leads: false, acts: true,
     rows: (room) => escRows(room, 'section[aria-label="Card work actions"]', /^(?:Card work actions|Work-order closure)$/),
     name: (row) => part(row, '.escwho'), description: (row) => part(row, '.escmeta') },
+  { kind: 'Retention proposal', leads: true, acts: true,
+    rows: (room) => retentionArticles(room, /^Pending schedule proposals/),
+    name: (row) => part(row, '.escwho'), description: (row) => part(row, '.escmeta') },
+  { kind: 'Retention legal hold', leads: true, acts: true,
+    rows: (room) => retentionArticles(room, /^Active legal holds$/),
+    name: (row) => part(row, '.escwho'), description: (row) => part(row, '.escmeta') },
+  { kind: 'Retention clock', leads: true, acts: true,
+    rows: (room) => retentionArticles(room, /^Retention clocks/),
+    name: (row, el) => {
+      const pause = el ? el.closest('.esc') : null
+      const pauseRef = pause ? part(pause, '.escmeta') : ''
+      return pauseRef ? flat(`${part(row, '.escwho')} ${pauseRef}`) : part(row, '.escwho')
+    },
+    description: (row) => part(row, '.escmeta') },
 ]
 
 /** `refs`: each id the control references, with the row its element was in
@@ -591,7 +736,7 @@ function judge(all: Entry[], { shield, min = 2 }: { shield: boolean; min?: numbe
     if (e.role !== 'button' && e.role !== 'group' && e.selfNamed) {
       failures.push(`${k.kind}: ${what(e)} is in its own aria-labelledby, so her words would name it`)
     }
-    const name = flat(`${k.name(e.row)} ${e.label}`)
+    const name = flat(`${k.name(e.row, e.el)} ${e.label}`)
     if (e.name !== name) failures.push(`${k.kind}: ${what(e)} is not "${name}"`)
     const weight = e.el.classList.contains('signhold') ? weightOf(e.el) : null
     if (e.el.classList.contains('signhold') && weight === null) {
@@ -709,6 +854,13 @@ describe('issue 1090: every control in a row is named by the row it acts on', ()
     // the table read the acts it claims to: each kind with an act, on two rows
     const kinds = new Set(all.filter((e) => e.kind !== null).map((e) => e.kind!.kind))
     expect([...kinds].sort()).toEqual(KINDS.filter((k) => k.acts).map((k) => k.kind).sort())
+    // every row <input>, <select>, and <button> in Retention (including 2 open pauses on the same clock)
+    // must carry a distinct, row-scoped accessible name
+    const retentionRowControls = all.filter(
+      (e) => e.exempt === null && e.el.closest(`${RETENTION} article`) !== null,
+    )
+    expect(retentionRowControls.length).toBeGreaterThanOrEqual(24)
+    expect(new Set(retentionRowControls.map((e) => e.name)).size).toBe(retentionRowControls.length)
     expect(all.filter((e) => e.role === 'group')).toHaveLength(12)
     expect(w.posts).toEqual([])
   }, 60000)
@@ -765,7 +917,13 @@ describe('issue 1090: every control in a row is named by the row it acts on', ()
       requests: { ...r.requests, requests: r.requests.requests.slice(1),
                   floods: r.requests.floods.slice(1) },
       holds: { ...r.holds, unserved: r.holds.unserved.slice(1),
-               in_flight: r.holds.in_flight.slice(1), open_tasks: r.holds.open_tasks.slice(1) } }
+               in_flight: r.holds.in_flight.slice(1), open_tasks: r.holds.open_tasks.slice(1) },
+      retention: {
+        ...r.retention,
+        pending_proposals: r.retention.pending_proposals.slice(1),
+        legal_holds: r.retention.legal_holds.slice(1),
+        clocks: r.retention.clocks.slice(1).map((c) => ({ ...c, open_pauses: c.open_pauses.slice(1) })),
+      } }
     await open(w)
     ready()
     const after = table({ shield: true, min: 1 })

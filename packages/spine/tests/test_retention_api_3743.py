@@ -331,17 +331,13 @@ class RetentionDualControlEngineTest(unittest.TestCase):
                 None,
             )
 
-        def _make_conn(signer_op, prop_row, prior_policy=None):
+        def _make_conn(signer_op, prop_row, prior_policy=None, signer_handle="shield-officer"):
             return _ScriptedConn([
                 (lambda sql, _p: sql == "SHOW transaction_isolation", [("read committed",)]),
                 (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
                 (
-                    lambda sql, p: "FROM spine.operators o" in sql and p and p[1] == "dean-rivera",
-                    [(True, OP_DEAN)],
-                ),
-                (
-                    lambda sql, p: "FROM spine.operators o" in sql,
-                    [(True, signer_op)],
+                    lambda sql, _p: "FROM spine.operators o" in sql and "ORDER BY o.operator_id ASC" in sql,
+                    [(OP_DEAN, "dean-rivera", True), (signer_op, signer_handle, True)],
                 ),
                 (
                     lambda sql, _p: "FROM spine.retention_policy_proposals" in sql and "FOR UPDATE" in sql,
@@ -358,7 +354,7 @@ class RetentionDualControlEngineTest(unittest.TestCase):
             ])
 
         # 1. Same operator_id refused (PermissionError)
-        conn_self = _make_conn(OP_DEAN, _proposal_row())
+        conn_self = _make_conn(OP_DEAN, _proposal_row(), signer_handle="dean-rivera")
         with mock.patch("packages.spine.retention.holds_role", return_value=True):
             with self.assertRaises(PermissionError):
                 retention.co_sign_retention_policy(
@@ -372,7 +368,11 @@ class RetentionDualControlEngineTest(unittest.TestCase):
                 )
 
         # 2. Same NFKC+casefold handle (different operator_id) STILL refused (PermissionError)
-        conn_case = _make_conn(OP_SHIELD, _proposal_row(proposed_by="dean-rivera", proposed_op=OP_DEAN))
+        conn_case = _make_conn(
+            OP_SHIELD,
+            _proposal_row(proposed_by="dean-rivera", proposed_op=OP_DEAN),
+            signer_handle="DEAN-RIVERA",
+        )
         with mock.patch("packages.spine.retention.holds_role", return_value=True):
             with self.assertRaises(PermissionError):
                 retention.co_sign_retention_policy(
@@ -440,6 +440,7 @@ class RetentionDualControlEngineTest(unittest.TestCase):
 
         def _make_list_conn(*, is_shield: bool):
             return _ScriptedConn([
+                (lambda sql, _p: sql == "SHOW transaction_isolation", [("read committed",)]),
                 (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
                 (lambda sql, _p: "FROM spine.operators o" in sql, [(True, OP_SHIELD if is_shield else OP_DEAN)]),
                 (lambda sql, _p: "current_setting('app.reader_seat'" in sql, [("", "", "", "")]),
@@ -561,11 +562,15 @@ class RetentionHttpApiTest(unittest.TestCase):
                 ])
                 client = self._client_with_operator(op)
                 with (
-                    mock.patch.object(retention_api, "_conn", return_value=_cm(conn)),
+                    mock.patch.object(retention_api, "_conn", side_effect=lambda: _cm(conn)),
                     mock.patch.object(
                         retention,
                         "retention_seat_capabilities",
-                        return_value={"can_manage_policy": True, "can_manage_holds": True},
+                        return_value={
+                            "can_manage_policy": True,
+                            "can_manage_holds": True,
+                            "can_manage_person_holds": op.handle == "shield-officer",
+                        },
                     ),
                     mock.patch.object(retention, "list_retention_policies", return_value=[]),
                     mock.patch.object(retention, "list_retention_policy_proposals", return_value=[]),
@@ -586,8 +591,10 @@ class RetentionHttpApiTest(unittest.TestCase):
                         "clocks",
                         "can_manage_policy",
                         "can_manage_holds",
+                        "can_manage_person_holds",
                     },
                 )
+                self.assertEqual(body["can_manage_person_holds"], op.handle == "shield-officer")
                 seal_mock.assert_called_once()
                 # Verify all 4 W6-3 session GUCs were set transaction-locally
                 guc_calls = [sql for sql, _ in conn.all_sql if "set_config('app.tenant_id'" in sql]
@@ -620,61 +627,83 @@ class RetentionHttpApiTest(unittest.TestCase):
 
     def test_strict_json_extra_forbid_boolean_int_and_invisible_reason_rejected_422(self):
         client = self._client_with_operator(_make_operator())
+        conn = _ScriptedConn([
+            (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
+        ])
+        with (
+            mock.patch.object(retention_api, "_conn", side_effect=lambda: _cm(conn)),
+            mock.patch.object(
+                retention,
+                "retention_seat_capabilities",
+                return_value={
+                    "can_manage_policy": True,
+                    "can_manage_holds": True,
+                    "can_manage_person_holds": False,
+                },
+            ),
+        ):
+            # Duplicate JSON key rejected by require_strict_json
+            r_dup = client.post(
+                "/api/console/retention/policies/proposals",
+                content=b'{"policy_ref":"p1","policy_ref":"p2","retention_seconds":3600,"reason":"valid"}',
+                headers={"Content-Type": "application/json"},
+            )
+            self.assertEqual(r_dup.status_code, 422)
 
-        # Duplicate JSON key rejected by require_strict_json
-        r_dup = client.post(
-            "/api/console/retention/policies/proposals",
-            content=b'{"policy_ref":"p1","policy_ref":"p2","retention_seconds":3600,"reason":"valid"}',
-            headers={"Content-Type": "application/json"},
-        )
-        self.assertEqual(r_dup.status_code, 422)
+            # Extra field rejected (extra="forbid")
+            r_extra = client.post(
+                "/api/console/retention/policies/proposals",
+                json={
+                    "policy_ref": "p1",
+                    "retention_seconds": 3600,
+                    "reason": "valid reason",
+                    "proposed_by": "spoofed-seat",
+                },
+            )
+            self.assertEqual(r_extra.status_code, 422)
 
-        # Extra field rejected (extra="forbid")
-        r_extra = client.post(
-            "/api/console/retention/policies/proposals",
-            json={
-                "policy_ref": "p1",
-                "retention_seconds": 3600,
-                "reason": "valid reason",
-                "proposed_by": "spoofed-seat",
-            },
-        )
-        self.assertEqual(r_extra.status_code, 422)
+            # Boolean for retention_seconds rejected (strict int!)
+            r_bool = client.post(
+                "/api/console/retention/policies/proposals",
+                json={
+                    "policy_ref": "p1",
+                    "retention_seconds": True,
+                    "reason": "valid reason",
+                },
+            )
+            self.assertEqual(r_bool.status_code, 422)
 
-        # Boolean for retention_seconds rejected (strict int!)
-        r_bool = client.post(
-            "/api/console/retention/policies/proposals",
-            json={
-                "policy_ref": "p1",
-                "retention_seconds": True,
-                "reason": "valid reason",
-            },
-        )
-        self.assertEqual(r_bool.status_code, 422)
+            # Invisible-only reason (ZWSP U+200B) rejected
+            r_zwsp = client.post(
+                "/api/console/retention/legal-holds",
+                json={"scope": {"kind": "tenant"}, "reason": "\u200b"},
+            )
+            self.assertEqual(r_zwsp.status_code, 422)
 
-        # Invisible-only reason (ZWSP U+200B) rejected
-        r_zwsp = client.post(
-            "/api/console/retention/legal-holds",
-            json={"scope": {"kind": "tenant"}, "reason": "\u200b"},
-        )
-        self.assertEqual(r_zwsp.status_code, 422)
-
-        # Control char / newline in reason rejected
-        r_nl = client.post(
-            "/api/console/retention/legal-holds",
-            json={"scope": {"kind": "tenant"}, "reason": "line one\nline two"},
-        )
-        self.assertEqual(r_nl.status_code, 422)
+            # Control char / newline in reason rejected
+            r_nl = client.post(
+                "/api/console/retention/legal-holds",
+                json={"scope": {"kind": "tenant"}, "reason": "line one\nline two"},
+            )
+            self.assertEqual(r_nl.status_code, 422)
 
     def test_error_mapping_403_flat_404_and_409_across_mutation_endpoints(self):
         from packages.spine.api import retention_api
 
-        conn = _ScriptedConn([])
+        conn = _ScriptedConn([
+            (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
+        ])
         client = self._client_with_operator(_make_operator())
+        caps_ok = {
+            "can_manage_policy": True,
+            "can_manage_holds": True,
+            "can_manage_person_holds": False,
+        }
 
         # LookupError -> flat 404
         with (
-            mock.patch.object(retention_api, "_conn", return_value=_cm(conn)),
+            mock.patch.object(retention_api, "_conn", side_effect=lambda: _cm(conn)),
+            mock.patch.object(retention, "retention_seat_capabilities", return_value=caps_ok),
             mock.patch.object(retention, "lift_legal_hold", side_effect=LookupError("missing")),
         ):
             r404 = client.post(
@@ -686,7 +715,8 @@ class RetentionHttpApiTest(unittest.TestCase):
 
         # PermissionError -> 403 (e.g. self co-sign)
         with (
-            mock.patch.object(retention_api, "_conn", return_value=_cm(conn)),
+            mock.patch.object(retention_api, "_conn", side_effect=lambda: _cm(conn)),
+            mock.patch.object(retention, "retention_seat_capabilities", return_value=caps_ok),
             mock.patch.object(
                 retention,
                 "co_sign_retention_policy",
@@ -701,7 +731,8 @@ class RetentionHttpApiTest(unittest.TestCase):
 
         # State conflict -> 409 (e.g. worker pause cannot be resumed manually)
         with (
-            mock.patch.object(retention_api, "_conn", return_value=_cm(conn)),
+            mock.patch.object(retention_api, "_conn", side_effect=lambda: _cm(conn)),
+            mock.patch.object(retention, "retention_seat_capabilities", return_value=caps_ok),
             mock.patch.object(
                 retention,
                 "resume_retention_clock",
@@ -731,7 +762,10 @@ class RetentionHttpApiTest(unittest.TestCase):
         conn_self_refuse = _ScriptedConn([
             (lambda sql, _p: sql == "SHOW transaction_isolation", [("read committed",)]),
             (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
-            (lambda sql, _p: "FROM spine.operators o" in sql, [(True, OP_DEAN)]),
+            (
+                lambda sql, _p: "FROM spine.operators o" in sql and "ORDER BY o.operator_id ASC" in sql,
+                [(OP_DEAN, "dean-rivera", True), (OP_SHIELD, "shield-officer", True)],
+            ),
             (lambda sql, _p: "FROM spine.retention_policy_proposals" in sql, [prop_row]),
         ])
         with mock.patch("packages.spine.retention.holds_role", return_value=True):
@@ -749,7 +783,10 @@ class RetentionHttpApiTest(unittest.TestCase):
         conn_peer_refuse = _ScriptedConn([
             (lambda sql, _p: sql == "SHOW transaction_isolation", [("read committed",)]),
             (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
-            (lambda sql, _p: "FROM spine.operators o" in sql, [(True, OP_SHIELD)]),
+            (
+                lambda sql, _p: "FROM spine.operators o" in sql and "ORDER BY o.operator_id ASC" in sql,
+                [(OP_DEAN, "dean-rivera", True), (OP_SHIELD, "shield-officer", True)],
+            ),
             (lambda sql, _p: "FROM spine.retention_policy_proposals" in sql, [prop_row]),
         ])
         with mock.patch("packages.spine.retention.holds_role", return_value=True):
@@ -768,7 +805,10 @@ class RetentionHttpApiTest(unittest.TestCase):
         conn_self_revoke = _ScriptedConn([
             (lambda sql, _p: sql == "SHOW transaction_isolation", [("read committed",)]),
             (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
-            (lambda sql, _p: "FROM spine.operators o" in sql, [(True, OP_DEAN)]),
+            (
+                lambda sql, _p: "FROM spine.operators o" in sql and "ORDER BY o.operator_id ASC" in sql,
+                [(OP_DEAN, "dean-rivera", True), (OP_SHIELD, "shield-officer", True)],
+            ),
             (lambda sql, _p: "FROM spine.retention_policy_proposals" in sql, [prop_row]),
         ])
         with mock.patch("packages.spine.retention.holds_role", return_value=True):
@@ -785,6 +825,7 @@ class RetentionHttpApiTest(unittest.TestCase):
 
         # list_retention_clocks filters W6-3 hidden card AND labels worker pause
         conn_clocks = _ScriptedConn([
+            (lambda sql, _p: sql == "SHOW transaction_isolation", [("read committed",)]),
             (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
             (lambda sql, _p: "FROM spine.operators o" in sql, [(True, OP_DEAN)]),
             (lambda sql, _p: "current_setting('app.reader_seat'" in sql, [("", "", "", "")]),
@@ -832,7 +873,9 @@ class RetentionHttpApiTest(unittest.TestCase):
     def test_all_eight_post_endpoints_happy_paths(self):
         from packages.spine.api import retention_api
 
-        conn = _ScriptedConn([])
+        conn = _ScriptedConn([
+            (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
+        ])
         client = self._client_with_operator(_make_operator(operator_id=OP_SHIELD, handle="shield-officer", display_name="Shield Officer"))
         sample_prop = {
             "proposal_id": PROPOSAL_1,
@@ -870,6 +913,15 @@ class RetentionHttpApiTest(unittest.TestCase):
         }
         with (
             mock.patch.object(retention_api, "_conn", side_effect=lambda: _cm(conn)),
+            mock.patch.object(
+                retention,
+                "retention_seat_capabilities",
+                return_value={
+                    "can_manage_policy": True,
+                    "can_manage_holds": True,
+                    "can_manage_person_holds": True,
+                },
+            ),
             mock.patch.object(retention, "propose_retention_policy", return_value=sample_prop),
             mock.patch.object(
                 retention,
@@ -919,8 +971,10 @@ class RetentionHttpApiTest(unittest.TestCase):
             r5 = client.post("/api/console/retention/legal-holds", json={"scope": {"kind": "person", "person_ref": "student-a@example.edu"}, "reason": "Preservation notice"})
             self.assertEqual(r5.status_code, 200, r5.text)
             self.assertEqual(r5.json()["scope"], {"kind": "person", "person_ref_redacted": True})
+            self.assertNotIn("affected_cards", r5.json())
             r6 = client.post(f"/api/console/retention/legal-holds/{HOLD_1}/lift", json={"reason": "Closed"})
             self.assertEqual(r6.status_code, 200, r6.text)
+            self.assertNotIn("affected_cards", r6.json())
             r7 = client.post(f"/api/console/retention/clocks/{CLOCK_1}/pause", json={"cause": "discovery", "reason": "Audit review"})
             self.assertEqual(r7.status_code, 200, r7.text)
             r8 = client.post(f"/api/console/retention/clocks/{CLOCK_1}/resume", json={"reason": "Audit complete", "pause_id": PAUSE_1})
@@ -949,6 +1003,7 @@ class RetentionR2HardeningTest(unittest.TestCase):
             (HOLD_1, {"kind": "person", "person_ref": "target-a@example.edu"}, "dean-rivera", T0, None),
         ]
         conn_shield_impl = _ScriptedConn([
+            (lambda sql, _p: sql == "SHOW transaction_isolation", [("read committed",)]),
             (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
             (lambda sql, _p: "FROM spine.operators o" in sql, [(True, OP_SHIELD)]),
             (lambda sql, _p: "current_setting('app.reader_seat'" in sql, [("", "", "", "")]),
@@ -979,6 +1034,7 @@ class RetentionR2HardeningTest(unittest.TestCase):
         # Case B (P0-3 World-0 vs World-1 oracle): A person hold with ZERO cards (World 0)
         # placed by another seat must ALSO be omitted, indistinguishable from World 1!
         conn_world0 = _ScriptedConn([
+            (lambda sql, _p: sql == "SHOW transaction_isolation", [("read committed",)]),
             (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
             (lambda sql, _p: "FROM spine.operators o" in sql, [(True, OP_DEAN)]),
             (lambda sql, _p: "current_setting('app.reader_seat'" in sql, [("", "", "", "")]),
@@ -1010,6 +1066,7 @@ class RetentionR2HardeningTest(unittest.TestCase):
         # listed identically to World 0 ([CARD_1]) without flipping person_ref_redacted
         # (which would broadcast the existence of CARD_HIDDEN).
         conn_partial = _ScriptedConn([
+            (lambda sql, _p: sql == "SHOW transaction_isolation", [("read committed",)]),
             (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
             (lambda sql, _p: "FROM spine.operators o" in sql, [(True, OP_SHIELD)]),
             (lambda sql, _p: "current_setting('app.reader_seat'" in sql, [("", "", "", "")]),
@@ -1061,13 +1118,28 @@ class RetentionR2HardeningTest(unittest.TestCase):
         client = TestClient(app_mod.app, raise_server_exceptions=False)
         app_mod.app.dependency_overrides[session_mod.require_operator] = lambda: _make_operator()
         self.addCleanup(app_mod.app.dependency_overrides.clear)
-        for bad_ref in ("student\u2028line@example.edu", "student\u2029para@example.edu", "student\u202ebidi@example.edu"):
-            with self.subTest(bad_ref=repr(bad_ref)):
-                r = client.post(
-                    "/api/console/retention/legal-holds",
-                    json={"scope": {"kind": "person", "person_ref": bad_ref}, "reason": "Preservation"},
-                )
-                self.assertEqual(r.status_code, 422, f"Expected 422 for {bad_ref!r}, got {r.status_code}")
+        conn = _ScriptedConn([
+            (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
+        ])
+        with (
+            mock.patch.object(retention_api, "_conn", side_effect=lambda: _cm(conn)),
+            mock.patch.object(
+                retention,
+                "retention_seat_capabilities",
+                return_value={
+                    "can_manage_policy": True,
+                    "can_manage_holds": True,
+                    "can_manage_person_holds": True,
+                },
+            ),
+        ):
+            for bad_ref in ("student\u2028line@example.edu", "student\u2029para@example.edu", "student\u202ebidi@example.edu"):
+                with self.subTest(bad_ref=repr(bad_ref)):
+                    r = client.post(
+                        "/api/console/retention/legal-holds",
+                        json={"scope": {"kind": "person", "person_ref": bad_ref}, "reason": "Preservation"},
+                    )
+                    self.assertEqual(r.status_code, 422, f"Expected 422 for {bad_ref!r}, got {r.status_code}")
 
     def test_r2_p2_1_w63_session_gucs_bind_reader_operator_id(self):
         from packages.spine.api import retention_api
@@ -1080,7 +1152,15 @@ class RetentionR2HardeningTest(unittest.TestCase):
         self.addCleanup(app_mod.app.dependency_overrides.clear)
         with (
             mock.patch.object(retention_api, "_conn", side_effect=lambda: _cm(conn)),
-            mock.patch.object(retention, "retention_seat_capabilities", return_value={"can_manage_policy": True, "can_manage_holds": True}),
+            mock.patch.object(
+                retention,
+                "retention_seat_capabilities",
+                return_value={
+                    "can_manage_policy": True,
+                    "can_manage_holds": True,
+                    "can_manage_person_holds": False,
+                },
+            ),
             mock.patch.object(retention, "list_retention_policies", return_value=[]),
             mock.patch.object(retention, "list_retention_policy_proposals", return_value=[]),
             mock.patch.object(retention, "list_legal_holds", return_value=[]),
@@ -1095,6 +1175,7 @@ class RetentionR2HardeningTest(unittest.TestCase):
 
     def test_r2_p2_2_list_retention_clocks_filters_card_prefixed_non_report_subject_for_shield(self):
         conn_clocks = _ScriptedConn([
+            (lambda sql, _p: sql == "SHOW transaction_isolation", [("read committed",)]),
             (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
             (lambda sql, _p: "FROM spine.operators o" in sql, [(True, OP_SHIELD)]),
             (lambda sql, _p: "current_setting('app.reader_seat'" in sql, [("", "", "", "")]),
@@ -1144,6 +1225,7 @@ class RetentionR3HardeningTest(unittest.TestCase):
 
     def _run_shield_person_hold(self, *, placed_by: str, person_ref: str, covered_cards: list[str]):
         conn = _ScriptedConn([
+            (lambda sql, _p: sql == "SHOW transaction_isolation", [("read committed",)]),
             (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
             (lambda sql, _p: "FROM spine.operators o" in sql, [(True, OP_SHIELD)]),
             (lambda sql, _p: "current_setting('app.reader_seat'" in sql, [("", "", "", "")]),
@@ -1263,8 +1345,29 @@ class RetentionR3HardeningTest(unittest.TestCase):
         urn_hold = f"urn:uuid:{HOLD_1}"
         urn_clock = f"urn:uuid:{CLOCK_1}"
         comm_hex = "a" * 64
+        auth_conn = _ScriptedConn([
+            (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
+        ])
 
-        with mock.patch.object(retention_api, "_conn", side_effect=AssertionError("DB must not be opened on 422")):
+        with (
+            mock.patch.object(retention_api, "_conn", side_effect=lambda: _cm(auth_conn)),
+            mock.patch.object(
+                retention,
+                "retention_seat_capabilities",
+                return_value={
+                    "can_manage_policy": True,
+                    "can_manage_holds": True,
+                    "can_manage_person_holds": True,
+                },
+            ),
+            mock.patch.object(retention, "list_retention_clocks", side_effect=AssertionError("must not read on 422")),
+            mock.patch.object(retention, "co_sign_retention_policy", side_effect=AssertionError("must not mutate on 422")),
+            mock.patch.object(retention, "refuse_retention_policy_proposal", side_effect=AssertionError("must not mutate on 422")),
+            mock.patch.object(retention, "revoke_retention_policy_proposal", side_effect=AssertionError("must not mutate on 422")),
+            mock.patch.object(retention, "lift_legal_hold", side_effect=AssertionError("must not mutate on 422")),
+            mock.patch.object(retention, "pause_retention_clock", side_effect=AssertionError("must not mutate on 422")),
+            mock.patch.object(retention, "resume_retention_clock", side_effect=AssertionError("must not mutate on 422")),
+        ):
             r_get = client.get(f"/api/console/retention?card_id={urn_card}")
             self.assertEqual(r_get.status_code, 422, r_get.text)
 
@@ -1330,8 +1433,10 @@ class RetentionR3HardeningTest(unittest.TestCase):
         conn_ok = _ScriptedConn([
             (lambda sql, _p: sql == "SHOW transaction_isolation", [("read committed",)]),
             (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
-            (lambda sql, p: "FROM spine.operators o" in sql and p and p[1] == "dean-rivera", [(True, OP_DEAN)]),
-            (lambda sql, _p: "FROM spine.operators o" in sql, [(True, OP_SHIELD)]),
+            (
+                lambda sql, _p: "FROM spine.operators o" in sql and "ORDER BY o.operator_id ASC" in sql,
+                [(OP_DEAN, "dean-rivera", True), (OP_SHIELD, "shield-officer", True)],
+            ),
             (lambda sql, _p: "FROM spine.retention_policy_proposals" in sql and "FOR UPDATE" in sql, [prop_row]),
             (lambda sql, _p: "FROM spine.retention_policies" in sql and "FOR UPDATE" in sql, []),
             (lambda sql, _p: "INSERT INTO spine.retention_policies" in sql, [(POLICY_1, T0 + timedelta(minutes=5))]),
@@ -1355,6 +1460,579 @@ class RetentionR3HardeningTest(unittest.TestCase):
         self.assertEqual(len(lock_keys), 2)
         self.assertIn(PROPOSAL_1, lock_keys[0])
         self.assertIn("report_content", lock_keys[1])
+
+
+class RetentionRound2AttackCureTest(unittest.TestCase):
+    """Red-first witnesses for PR #3858 Round 2 Backend/SQL/API findings."""
+
+    def setUp(self):
+        self.env = mock.patch.dict(
+            os.environ,
+            {
+                "SPINE_TENANT_ID": T1,
+                "SPINE_DATABASE_URL": "postgresql://fictional/db",
+                "SPINE_SESSION_SECRET": "fictional-test-secret",
+            },
+        )
+        self.env.start()
+        self.addCleanup(self.env.stop)
+
+    def _client_with_operator(self, operator: session_mod.WitnessedOperator):
+        client = TestClient(app_mod.app, raise_server_exceptions=False)
+        app_mod.app.dependency_overrides[session_mod.require_operator] = lambda: operator
+        self.addCleanup(app_mod.app.dependency_overrides.clear)
+        return client
+
+    def test_p0_1_person_holds_shield_only_omitted_from_non_shield_and_no_affected_cards(self):
+        # 1. retention_seat_capabilities reports can_manage_person_holds=False for approver, True for shield
+        for handle, op_id, expect_shield in (
+            ("dean-rivera", OP_DEAN, False),
+            ("shield-officer", OP_SHIELD, True),
+            ("shield-backup", OP_BACKUP, True),
+        ):
+            conn_cap = _ScriptedConn([
+                (lambda sql, _p: sql == "SHOW transaction_isolation", [("read committed",)]),
+                (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
+                (lambda sql, _p: "FROM spine.operators o" in sql, [(True, op_id)]),
+                (lambda sql, _p: "current_setting('app.reader_seat'" in sql, [("", "", "", "")]),
+                (
+                    lambda sql, _p: "FROM spine.operator_roles r" in sql and "shield_officer" in sql,
+                    [(OP_SHIELD, "shield-officer"), (OP_BACKUP, "shield-backup")],
+                ),
+            ])
+            with mock.patch(
+                "packages.spine.retention.holds_role",
+                side_effect=lambda _c, *, tenant_id, handle, role, zone: (
+                    (handle == "dean-rivera" and role == "approver")
+                    or (handle == "shield-officer" and role == "shield_officer")
+                    or (handle == "shield-backup" and role == "shield_backup")
+                ),
+            ):
+                caps = retention.retention_seat_capabilities(
+                    conn_cap,
+                    tenant_id=T1,
+                    viewer_ref=handle,
+                    viewer_operator_id=op_id,
+                )
+            self.assertIn("can_manage_person_holds", caps)
+            self.assertEqual(caps["can_manage_person_holds"], expect_shield, handle)
+
+        # 2. list_legal_holds completely omits shield-placed person hold from non-shield approver
+        #    even when visible cards exist (zero existence or identity disclosure).
+        conn_list_dean = _ScriptedConn([
+            (lambda sql, _p: sql == "SHOW transaction_isolation", [("read committed",)]),
+            (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
+            (lambda sql, _p: "FROM spine.operators o" in sql, [(True, OP_DEAN)]),
+            (lambda sql, _p: "current_setting('app.reader_seat'" in sql, [("", "", "", "")]),
+            (
+                lambda sql, _p: "FROM spine.operator_roles r" in sql and "shield_officer" in sql,
+                [(OP_SHIELD, "shield-officer")],
+            ),
+            (
+                lambda sql, _p: "FROM spine.legal_holds" in sql,
+                [
+                    (HOLD_1, {"kind": "person", "person_ref": "student-a@example.edu"}, "shield-officer", T0, None),
+                    (HOLD_2, {"kind": "card", "card_id": CARD_1}, "dean-rivera", T0, None),
+                ],
+            ),
+            (lambda sql, _p: "FROM spine.reports" in sql and "reporter_ref" in sql, [(CARD_1,)]),
+            (lambda sql, _p: "FROM spine.cards c" in sql and "implicated_refs" in sql, []),
+            (
+                lambda sql, _p: "SELECT operator_id, handle FROM spine.operators" in sql,
+                [(OP_DEAN, "dean-rivera"), (OP_SHIELD, "shield-officer")],
+            ),
+        ])
+        with mock.patch("packages.spine.retention.holds_role", return_value=True):
+            out_dean = retention.list_legal_holds(
+                conn_list_dean,
+                tenant_id=T1,
+                viewer_ref="dean-rivera",
+                viewer_operator_id=OP_DEAN,
+            )
+        self.assertEqual([h["hold_id"] for h in out_dean], [HOLD_2])
+
+        # 3. place_legal_hold(..., shield_only_person_holds=True) refuses non-shield approver
+        conn_place_denied = _ScriptedConn([
+            (lambda sql, _p: sql == "SHOW transaction_isolation", [("read committed",)]),
+            (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
+            (lambda sql, _p: "FROM spine.operators o" in sql, [(True, OP_DEAN)]),
+            (lambda sql, _p: "current_setting('app.reader_seat'" in sql, [("", "", "", "")]),
+            (
+                lambda sql, _p: "FROM spine.operator_roles r" in sql and "shield_officer" in sql,
+                [(OP_SHIELD, "shield-officer")],
+            ),
+        ])
+        with mock.patch("packages.spine.retention.holds_role", return_value=True):
+            with self.assertRaises(PermissionError):
+                retention.place_legal_hold(
+                    conn_place_denied,
+                    tenant_id=T1,
+                    scope={"kind": "person", "person_ref": "student-a@example.edu"},
+                    placed_by="dean-rivera",
+                    reason="Non-shield attempt on person hold",
+                    shield_only_person_holds=True,
+                )
+
+        # 4. lift_legal_hold(..., shield_only_person_holds=True) returns flat LookupError
+        #    for non-shield approver even if the person hold is ALREADY lifted (zero state oracle).
+        conn_lift_denied = _ScriptedConn([
+            (lambda sql, _p: sql == "SHOW transaction_isolation", [("read committed",)]),
+            (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
+            (lambda sql, _p: "FROM spine.operators o" in sql, [(True, OP_DEAN)]),
+            (
+                lambda sql, _p: "FROM spine.legal_holds" in sql and "FOR UPDATE" in sql,
+                [({"kind": "person", "person_ref": "student-a@example.edu"}, T0, T0 + timedelta(minutes=5), "shield-officer", None)],
+            ),
+            (lambda sql, _p: "current_setting('app.reader_seat'" in sql, [("", "", "", "")]),
+            (
+                lambda sql, _p: "FROM spine.operator_roles r" in sql and "shield_officer" in sql,
+                [(OP_SHIELD, "shield-officer")],
+            ),
+            (
+                lambda sql, _p: "SELECT operator_id, handle FROM spine.operators" in sql,
+                [(OP_DEAN, "dean-rivera"), (OP_SHIELD, "shield-officer")],
+            ),
+        ])
+        with mock.patch("packages.spine.retention.holds_role", return_value=True):
+            with self.assertRaises(LookupError):
+                retention.lift_legal_hold(
+                    conn_lift_denied,
+                    tenant_id=T1,
+                    hold_id=HOLD_1,
+                    lifted_by="dean-rivera",
+                    reason="Non-shield probe on already-lifted person hold",
+                    shield_only_person_holds=True,
+                )
+
+        # 5. HTTP POST /legal-holds and POST /legal-holds/{id}/lift omit affected_cards
+        self.assertNotIn("affected_cards", retention_api.LegalHoldOut.model_fields)
+        self.assertNotIn("affected_cards", retention_api.LegalHoldLiftOut.model_fields)
+        self.assertIn("can_manage_person_holds", retention_api.RetentionOverviewOut.model_fields)
+
+    def test_p1_1_0170_approved_shape_guards_null_decided_fields_in_check_and_trigger(self):
+        sql = strip_comments(MIG_0170.read_text(encoding="utf-8"))
+        self.assertIn("decided_by IS NOT NULL", sql)
+        self.assertIn("decided_operator_id IS NOT NULL", sql)
+        self.assertIn("decision_reason IS NOT NULL", sql)
+        self.assertIn("decided_at IS NOT NULL", sql)
+        # Verify explicit IS NOT NULL inside approved_shape CHECK specifically
+        chk_start = sql.index("CONSTRAINT retention_policy_proposals_approved_shape")
+        chk_end = sql.index("CONSTRAINT retention_policy_proposals_refused_shape")
+        approved_chk = sql[chk_start:chk_end]
+        for col in ("decided_by", "decided_operator_id", "decision_reason", "decided_at"):
+            self.assertIn(f"{col} IS NOT NULL", approved_chk)
+        # Verify trigger defense-in-depth IS DISTINCT FROM on NEW.state = 'approved'
+        trig_start = sql.index("IF NEW.state = 'approved' THEN")
+        trig_end = sql.index("approved retention policy proposal must link")
+        trig_approved = sql[trig_start:trig_end]
+        for col in ("decided_by", "decided_operator_id", "decision_reason", "decided_at"):
+            self.assertIn(f"NEW.{col} IS DISTINCT FROM", trig_approved)
+
+    def test_p1_2_proposal_lock_order_no_for_share_after_role_lock_and_d8_1_and_proposer_identity(self):
+        comm = retention.compute_policy_proposal_commitment(
+            tenant_id=T1,
+            data_class="report_content",
+            policy_ref="meridian-90d-v2",
+            retention_seconds=7_776_000,
+        )
+        prop_row = (
+            PROPOSAL_1, T1, "report_content", "meridian-90d-v2", 7_776_000, comm,
+            "pending", "dean-rivera", OP_DEAN, "Adopt 90-day schedule",
+            T0, 3600, T0 + timedelta(hours=1),
+            None, None, None, None, None, None, None, None, None,
+        )
+
+        def _assert_canonical_lock_order(sql_list: list[str], *, expect_proposal_lock: bool = True):
+            ops_share_indices = [
+                i for i, s in enumerate(sql_list)
+                if "FROM spine.operators" in s and "FOR SHARE" in s
+            ]
+            roles_lock_indices = [
+                i for i, s in enumerate(sql_list)
+                if "LOCK TABLE spine.operator_roles IN SHARE MODE" in s
+            ]
+            self.assertEqual(len(ops_share_indices), 1, f"Expected single operators FOR SHARE: {sql_list}")
+            self.assertEqual(len(roles_lock_indices), 1, f"Expected single operator_roles lock: {sql_list}")
+            self.assertIn("ORDER BY o.operator_id ASC", sql_list[ops_share_indices[0]])
+            self.assertLess(
+                ops_share_indices[0],
+                roles_lock_indices[0],
+                "operators FOR SHARE must precede LOCK TABLE spine.operator_roles",
+            )
+            if expect_proposal_lock:
+                adv_idx = next(i for i, s in enumerate(sql_list) if "pg_advisory_xact_lock" in s)
+                prop_upd_idx = next(
+                    i for i, s in enumerate(sql_list)
+                    if "FROM spine.retention_policy_proposals" in s and "FOR UPDATE" in s
+                )
+                self.assertLess(adv_idx, prop_upd_idx)
+                self.assertLess(prop_upd_idx, ops_share_indices[0])
+
+        # 1. co_sign canonical lock order + zero extra FOR SHARE inside _establish_retention_policy_locked
+        conn_co = _ScriptedConn([
+            (lambda sql, _p: sql == "SHOW transaction_isolation", [("read committed",)]),
+            (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
+            (lambda sql, _p: "FROM spine.retention_policy_proposals" in sql and "FOR UPDATE" in sql, [prop_row]),
+            (
+                lambda sql, _p: "FROM spine.operators o" in sql and "ORDER BY o.operator_id ASC" in sql,
+                [(OP_DEAN, "dean-rivera", True), (OP_SHIELD, "shield-officer", True)],
+            ),
+            (lambda sql, _p: "FROM spine.retention_policies" in sql and "FOR UPDATE" in sql, []),
+            (lambda sql, _p: "INSERT INTO spine.retention_policies" in sql, [(POLICY_1, T0 + timedelta(minutes=5))]),
+        ])
+        with mock.patch("packages.spine.retention.holds_role", return_value=True):
+            res = retention.co_sign_retention_policy(
+                conn_co,
+                tenant_id=T1,
+                proposal_id=PROPOSAL_1,
+                expected_commitment=comm.hex(),
+                co_signed_by="shield-officer",
+                reason="Verified canonical lock order",
+                now=T0 + timedelta(minutes=5),
+            )
+        self.assertEqual(res["proposal"]["state"], "approved")
+        _assert_canonical_lock_order([s for s, _ in conn_co.all_sql], expect_proposal_lock=True)
+
+        # 2. refuse & revoke canonical lock order
+        for fn, actor_kw, handle in (
+            (retention.refuse_retention_policy_proposal, "refused_by", "shield-officer"),
+            (retention.revoke_retention_policy_proposal, "revoked_by", "dean-rivera"),
+        ):
+            conn_rr = _ScriptedConn([
+                (lambda sql, _p: sql == "SHOW transaction_isolation", [("read committed",)]),
+                (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
+                (lambda sql, _p: "FROM spine.retention_policy_proposals" in sql and "FOR UPDATE" in sql, [prop_row]),
+                (
+                    lambda sql, _p: "FROM spine.operators o" in sql and "ORDER BY o.operator_id ASC" in sql,
+                    [(OP_DEAN, "dean-rivera", True), (OP_SHIELD, "shield-officer", True)],
+                ),
+            ])
+            with mock.patch("packages.spine.retention.holds_role", return_value=True):
+                fn(
+                    conn_rr,
+                    tenant_id=T1,
+                    proposal_id=PROPOSAL_1,
+                    reason="Canonical lock order witness",
+                    now=T0 + timedelta(minutes=5),
+                    **{actor_kw: handle},
+                )
+            _assert_canonical_lock_order([s for s, _ in conn_rr.all_sql], expect_proposal_lock=True)
+
+        # 3. D8(1) zero oracle: unauthorized caller on nonexistent proposal_id gets PermissionError BEFORE LookupError
+        conn_d8 = _ScriptedConn([
+            (lambda sql, _p: sql == "SHOW transaction_isolation", [("read committed",)]),
+            (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
+            (lambda sql, _p: "FROM spine.retention_policy_proposals" in sql and "FOR UPDATE" in sql, []),
+            (
+                lambda sql, _p: "FROM spine.operators o" in sql and "ORDER BY o.operator_id ASC" in sql,
+                [(OP_ONCALL, "r-okafor", True)],
+            ),
+        ])
+        with mock.patch("packages.spine.retention.holds_role", return_value=False):
+            with self.assertRaises(PermissionError):
+                retention.co_sign_retention_policy(
+                    conn_d8,
+                    tenant_id=T1,
+                    proposal_id=PROPOSAL_1,
+                    expected_commitment=comm.hex(),
+                    co_signed_by="r-okafor",
+                    reason="Unauthorized probe on nonexistent proposal",
+                    now=T0 + timedelta(minutes=5),
+                )
+
+        # 4. Mismatched persisted (proposed_operator_id, proposed_by) is refused (PermissionError)
+        conn_mismatch = _ScriptedConn([
+            (lambda sql, _p: sql == "SHOW transaction_isolation", [("read committed",)]),
+            (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
+            (lambda sql, _p: "FROM spine.retention_policy_proposals" in sql and "FOR UPDATE" in sql, [prop_row]),
+            (
+                lambda sql, _p: "FROM spine.operators o" in sql and "ORDER BY o.operator_id ASC" in sql,
+                [(OP_DEAN, "renamed-handle", True), (OP_SHIELD, "shield-officer", True)],
+            ),
+        ])
+        with mock.patch("packages.spine.retention.holds_role", return_value=True):
+            with self.assertRaises(PermissionError):
+                retention.co_sign_retention_policy(
+                    conn_mismatch,
+                    tenant_id=T1,
+                    proposal_id=PROPOSAL_1,
+                    expected_commitment=comm.hex(),
+                    co_signed_by="shield-officer",
+                    reason="Persisted proposer handle mismatch",
+                    now=T0 + timedelta(minutes=5),
+                )
+
+        # 5. establish_retention_policy with distinct superseded_by uses single ORDER BY operator_id ASC FOR SHARE
+        conn_sup = _ScriptedConn([
+            (lambda sql, _p: sql == "SHOW transaction_isolation", [("read committed",)]),
+            (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
+            (
+                lambda sql, _p: "FROM spine.operators o" in sql and "ORDER BY o.operator_id ASC" in sql,
+                [(OP_DEAN, "dean-rivera", True), (OP_SHIELD, "shield-officer", True)],
+            ),
+            (lambda sql, _p: "FROM spine.retention_policies" in sql and "FOR UPDATE" in sql, []),
+            (lambda sql, _p: "INSERT INTO spine.retention_policies" in sql, [(POLICY_1, T0)]),
+        ])
+        with mock.patch("packages.spine.retention.holds_role", return_value=True):
+            retention.establish_retention_policy(
+                conn_sup,
+                tenant_id=T1,
+                policy_ref="meridian-60d-v1",
+                retention_seconds=5_184_000,
+                established_by="dean-rivera",
+                superseded_by="shield-officer",
+                now=T0,
+            )
+        _assert_canonical_lock_order([s for s, _ in conn_sup.all_sql], expect_proposal_lock=False)
+
+    def test_p1_3_read_apis_enforce_transaction_and_read_committed(self):
+        import psycopg
+
+        for name, call in (
+            (
+                "retention_seat_capabilities",
+                lambda c: retention.retention_seat_capabilities(c, tenant_id=T1, viewer_ref="dean-rivera"),
+            ),
+            (
+                "list_legal_holds",
+                lambda c: retention.list_legal_holds(c, tenant_id=T1, viewer_ref="dean-rivera"),
+            ),
+            (
+                "list_retention_clocks",
+                lambda c: retention.list_retention_clocks(c, tenant_id=T1, viewer_ref="dean-rivera"),
+            ),
+        ):
+            with self.subTest(api=name):
+                # 1. Client-side isolation_level != READ_COMMITTED refused BEFORE opening tx
+                conn_rr_attr = _ScriptedConn([])
+                conn_rr_attr.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
+                with self.assertRaisesRegex(ValueError, "READ COMMITTED"):
+                    call(conn_rr_attr)
+                self.assertEqual(conn_rr_attr.tx_count, 0)
+
+                # 2. Server-side SHOW transaction_isolation == 'repeatable read' refused inside tx
+                conn_rr_srv = _ScriptedConn([
+                    (lambda sql, _p: sql == "SHOW transaction_isolation", [("repeatable read",)]),
+                ])
+                with self.assertRaisesRegex(ValueError, "READ COMMITTED"):
+                    call(conn_rr_srv)
+                self.assertEqual(conn_rr_srv.tx_count, 1)
+
+                # 3. Healthy READ COMMITTED opens conn.transaction() and checks SHOW transaction_isolation
+                conn_ok = _ScriptedConn([
+                    (lambda sql, _p: sql == "SHOW transaction_isolation", [("read committed",)]),
+                    (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
+                    (lambda sql, _p: "FROM spine.operators o" in sql, [(True, OP_DEAN)]),
+                    (lambda sql, _p: "current_setting('app.reader_seat'" in sql, [("", "", "", "")]),
+                    (lambda sql, _p: "FROM spine.operator_roles r" in sql, [(OP_SHIELD, "shield-officer")]),
+                    (lambda sql, _p: "FROM spine.legal_holds" in sql, []),
+                    (lambda sql, _p: "FROM spine.retention_clocks" in sql, []),
+                ])
+                with mock.patch("packages.spine.retention.holds_role", return_value=True):
+                    call(conn_ok)
+                self.assertEqual(conn_ok.tx_count, 1)
+                self.assertTrue(any(sql == "SHOW transaction_isolation" for sql, _ in conn_ok.all_sql))
+
+    def test_p1_4_u2f_zero_untrusted_reflection_in_422_across_all_uuid_params_and_fields(self):
+        canary = "CANARY_U2F_NO_ECHO_" + ("X" * 981)
+        self.assertEqual(len(canary), 1000)
+
+        conn = _ScriptedConn([
+            (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
+        ])
+        client = self._client_with_operator(
+            _make_operator(operator_id=OP_SHIELD, handle="shield-officer", display_name="Shield Officer")
+        )
+        comm_hex = "a" * 64
+        with (
+            mock.patch.object(retention_api, "_conn", side_effect=lambda: _cm(conn)),
+            mock.patch.object(
+                retention,
+                "retention_seat_capabilities",
+                return_value={
+                    "can_manage_policy": True,
+                    "can_manage_holds": True,
+                    "can_manage_person_holds": True,
+                },
+            ),
+        ):
+            # All 7 path/query UUID params
+            r_get = client.get(f"/api/console/retention?card_id={canary}")
+            self.assertEqual(r_get.status_code, 422, r_get.text)
+            self.assertNotIn("CANARY_U2F_NO_ECHO_", r_get.text)
+
+            for path, payload in (
+                (f"/api/console/retention/policies/proposals/{canary}/co-sign", {"expected_commitment": comm_hex, "reason": "Valid reason"}),
+                (f"/api/console/retention/policies/proposals/{canary}/refuse", {"reason": "Valid reason"}),
+                (f"/api/console/retention/policies/proposals/{canary}/revoke", {"reason": "Valid reason"}),
+                (f"/api/console/retention/legal-holds/{canary}/lift", {"reason": "Valid reason"}),
+                (f"/api/console/retention/clocks/{canary}/pause", {"cause": "hold", "reason": "Valid reason"}),
+                (f"/api/console/retention/clocks/{canary}/resume", {"reason": "Valid reason"}),
+                # All 3 body UUID fields
+                ("/api/console/retention/legal-holds", {"scope": {"kind": "card", "card_id": canary}, "reason": "Valid reason"}),
+                ("/api/console/retention/legal-holds", {"scope": {"kind": "report", "report_id": canary}, "reason": "Valid reason"}),
+                (f"/api/console/retention/clocks/{CLOCK_1}/resume", {"reason": "Valid reason", "pause_id": canary}),
+            ):
+                with self.subTest(path=path[:72]):
+                    resp = client.post(path, json=payload)
+                    self.assertEqual(resp.status_code, 422, f"{path}: {resp.status_code} {resp.text}")
+                    self.assertNotIn("CANARY_U2F_NO_ECHO_", resp.text)
+
+    def test_p1_5_pre_authz_403_before_422_or_415_across_all_nine_routes(self):
+        all_post_paths = [
+            "/api/console/retention/policies/proposals",
+            "/api/console/retention/policies/proposals/not-a-uuid/co-sign",
+            "/api/console/retention/policies/proposals/not-a-uuid/refuse",
+            "/api/console/retention/policies/proposals/not-a-uuid/revoke",
+            "/api/console/retention/legal-holds",
+            "/api/console/retention/legal-holds/not-a-uuid/lift",
+            "/api/console/retention/clocks/not-a-uuid/pause",
+            "/api/console/retention/clocks/not-a-uuid/resume",
+        ]
+        policy_post_paths = all_post_paths[:4]
+
+        # 1. Wrong-campus operator: 403 BEFORE DB open on all 9 routes + malformed inputs
+        wrong_campus_op = _make_operator(operator_id=OP_SHIELD, handle="shield-officer", tenant_id=T2)
+        client = self._client_with_operator(wrong_campus_op)
+        with mock.patch.object(
+            retention_api, "_conn", side_effect=AssertionError("DB must not be opened for wrong campus")
+        ):
+            r_get = client.get("/api/console/retention?include_lifted=notabool&card_id=not-a-uuid")
+            self.assertEqual(r_get.status_code, 403, r_get.text)
+            for path in all_post_paths:
+                for label, content, ctype in (
+                    ("malformed_json", b"{not valid json", "application/json"),
+                    ("bad_content_type", b"hello", "text/plain"),
+                    ("dup_keys", b'{"a":1,"a":2}', "application/json"),
+                ):
+                    with self.subTest(actor="wrong_campus", path=path, case=label):
+                        r = client.post(path, content=content, headers={"Content-Type": ctype})
+                        self.assertEqual(r.status_code, 403, f"{path} {label}: {r.status_code} {r.text}")
+
+        # 2. on_call seat: 403 on all 9 routes even on malformed JSON/query/path/Content-Type
+        oncall_op = _make_operator(operator_id=OP_ONCALL, handle="r-okafor", display_name="R. Okafor")
+        client_oc = self._client_with_operator(oncall_op)
+        conn_oc = _ScriptedConn([
+            (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
+        ])
+        with (
+            mock.patch.object(retention_api, "_conn", side_effect=lambda: _cm(conn_oc)),
+            mock.patch.object(
+                retention,
+                "retention_seat_capabilities",
+                side_effect=PermissionError("on_call not authorized"),
+            ),
+        ):
+            r_get = client_oc.get("/api/console/retention?include_lifted=notabool&card_id=not-a-uuid")
+            self.assertEqual(r_get.status_code, 403, r_get.text)
+            for path in all_post_paths:
+                for label, content, ctype in (
+                    ("malformed_json", b"{not valid json", "application/json"),
+                    ("bad_content_type", b"hello", "text/plain"),
+                ):
+                    with self.subTest(actor="on_call", path=path, case=label):
+                        r = client_oc.post(path, content=content, headers={"Content-Type": ctype})
+                        self.assertEqual(r.status_code, 403, f"{path} {label}: {r.status_code} {r.text}")
+
+        # 3. shield_backup seat: 403 on all 4 policy routes even on malformed JSON/path/Content-Type
+        backup_op = _make_operator(operator_id=OP_BACKUP, handle="shield-backup", display_name="Shield Backup")
+        client_bk = self._client_with_operator(backup_op)
+        conn_bk = _ScriptedConn([
+            (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
+        ])
+        with (
+            mock.patch.object(retention_api, "_conn", side_effect=lambda: _cm(conn_bk)),
+            mock.patch.object(
+                retention,
+                "retention_seat_capabilities",
+                return_value={
+                    "can_manage_policy": False,
+                    "can_manage_holds": True,
+                    "can_manage_person_holds": True,
+                },
+            ),
+        ):
+            for path in policy_post_paths:
+                for label, content, ctype in (
+                    ("malformed_json", b"{not valid json", "application/json"),
+                    ("bad_content_type", b"hello", "text/plain"),
+                ):
+                    with self.subTest(actor="shield_backup", path=path, case=label):
+                        r = client_bk.post(path, content=content, headers={"Content-Type": ctype})
+                        self.assertEqual(r.status_code, 403, f"{path} {label}: {r.status_code} {r.text}")
+
+    def test_p1_6_translate_retention_error_reraises_tenancy_context_error_never_409(self):
+        from packages.spine.tenancy import TenancyContextError
+
+        err = TenancyContextError("app.tenant_id unset")
+        with self.assertRaises(TenancyContextError):
+            retention_api._translate_retention_error(err)
+
+    def test_p0_extra_json_key_never_reflected_in_422_loc_across_post_routes(self):
+        sentinel_key = "SECRET-SENTINEL-DO-NOT-ECHO"
+        conn = _ScriptedConn([
+            (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
+        ])
+        client = self._client_with_operator(
+            _make_operator(operator_id=OP_SHIELD, handle="shield-officer", display_name="Shield Officer")
+        )
+        comm_hex = "a" * 64
+        post_cases = (
+            (
+                "/api/console/retention/policies/proposals",
+                {"policy_ref": "p1", "retention_seconds": 3600, "reason": "Valid reason", sentinel_key: 1},
+            ),
+            (
+                f"/api/console/retention/policies/proposals/{PROPOSAL_1}/co-sign",
+                {"expected_commitment": comm_hex, "reason": "Valid reason", sentinel_key: 1},
+            ),
+            (
+                f"/api/console/retention/policies/proposals/{PROPOSAL_1}/refuse",
+                {"reason": "Valid reason", sentinel_key: 1},
+            ),
+            (
+                f"/api/console/retention/policies/proposals/{PROPOSAL_1}/revoke",
+                {"reason": "Valid reason", sentinel_key: 1},
+            ),
+            (
+                "/api/console/retention/legal-holds",
+                {"scope": {"kind": "tenant"}, "reason": "Valid reason", sentinel_key: 1},
+            ),
+            (
+                f"/api/console/retention/legal-holds/{HOLD_1}/lift",
+                {"reason": "Valid reason", sentinel_key: 1},
+            ),
+            (
+                f"/api/console/retention/clocks/{CLOCK_1}/pause",
+                {"cause": "hold", "reason": "Valid reason", sentinel_key: 1},
+            ),
+            (
+                f"/api/console/retention/clocks/{CLOCK_1}/resume",
+                {"reason": "Valid reason", sentinel_key: 1},
+            ),
+        )
+        with (
+            mock.patch.object(retention_api, "_conn", side_effect=lambda: _cm(conn)),
+            mock.patch.object(
+                retention,
+                "retention_seat_capabilities",
+                return_value={
+                    "can_manage_policy": True,
+                    "can_manage_holds": True,
+                    "can_manage_person_holds": True,
+                },
+            ),
+        ):
+            for path, payload in post_cases:
+                with self.subTest(path=path):
+                    r = client.post(path, json=payload)
+                    self.assertEqual(r.status_code, 422, r.text)
+                    self.assertNotIn(sentinel_key, r.text)
+                    detail = r.json()["detail"]
+                    self.assertIsInstance(detail, list)
+                    self.assertTrue(detail)
+                    for entry in detail:
+                        self.assertEqual(entry["loc"], ["body"])
 
 
 @contextmanager

@@ -141,6 +141,43 @@ SHIELD_SEAT_ALLOWLIST: dict[str, str] = {
         "admits active shield seats on elevated appeals and refuses shield seats "
         "(403 shield_seat) on non-elevated appeals under locked READ COMMITTED checks"
     ),
+    # ── Retention governance, legal holds, and clock pauses (Ruling 140, Ruling B3)
+    "GET /api/console/retention": (
+        "Ruling 140 + Ruling B3 (#3743): retention overview admits active campus-wide "
+        "shield_officer, shield_backup, and approver seats with W6-3 filtering and E10.2 sealing"
+    ),
+    "POST /api/console/retention/policies/proposals": (
+        "Ruling 140 + Ruling B3 (#3743): shield_officer and campus-wide approver seats "
+        "may propose institutional retention schedules under two-human dual control"
+    ),
+    "POST /api/console/retention/policies/proposals/{proposal_id}/co-sign": (
+        "Ruling 140 + Ruling B3 (#3743): a second distinct shield_officer or campus-wide "
+        "approver seat co-signs and atomically establishes a proposed retention schedule"
+    ),
+    "POST /api/console/retention/policies/proposals/{proposal_id}/refuse": (
+        "Ruling 140 + Ruling B3 (#3743): a second distinct shield_officer or campus-wide "
+        "approver seat may record terminal refusal on a pending retention policy proposal"
+    ),
+    "POST /api/console/retention/policies/proposals/{proposal_id}/revoke": (
+        "Ruling 140 + Ruling B3 (#3743): shield_officer and campus-wide approver seats "
+        "may withdraw a pending retention policy proposal prior to co-signature"
+    ),
+    "POST /api/console/retention/legal-holds": (
+        "Ruling 140 + Ruling B3 (#3743): shield_officer, shield_backup, and campus-wide "
+        "approver seats place legal holds, with person-scoped holds restricted to shield seats"
+    ),
+    "POST /api/console/retention/legal-holds/{hold_id}/lift": (
+        "Ruling 140 + Ruling B3 (#3743): shield_officer, shield_backup, and campus-wide "
+        "approver seats lift legal holds under W6-3 and shield-only person-hold guards"
+    ),
+    "POST /api/console/retention/clocks/{clock_id}/pause": (
+        "Ruling 140 + Ruling B3 (#3743): shield_officer, shield_backup, and campus-wide "
+        "approver seats manually pause visible report retention clocks with sealed reasons"
+    ),
+    "POST /api/console/retention/clocks/{clock_id}/resume": (
+        "Ruling 140 + Ruling B3 (#3743): shield_officer, shield_backup, and campus-wide "
+        "approver seats manually resume human-paused retention clocks while preserving worker holds"
+    ),
 }
 
 
@@ -319,6 +356,7 @@ class Ruling140ConsoleShieldExclusionTotalityTest(unittest.TestCase):
         expected_exact = [
             "GET /api/console/appeals",
             "GET /api/console/record-requests",
+            "GET /api/console/retention",
             "GET /api/console/session/oidc/callback",
             "GET /api/console/session/oidc/start",
             "GET /api/console/session/whoami",
@@ -327,6 +365,14 @@ class Ruling140ConsoleShieldExclusionTotalityTest(unittest.TestCase):
             "POST /api/console/record-requests/floods/{flood_id}/end",
             "POST /api/console/record-requests/{request_id}/answer",
             "POST /api/console/record-requests/{request_id}/pass",
+            "POST /api/console/retention/clocks/{clock_id}/pause",
+            "POST /api/console/retention/clocks/{clock_id}/resume",
+            "POST /api/console/retention/legal-holds",
+            "POST /api/console/retention/legal-holds/{hold_id}/lift",
+            "POST /api/console/retention/policies/proposals",
+            "POST /api/console/retention/policies/proposals/{proposal_id}/co-sign",
+            "POST /api/console/retention/policies/proposals/{proposal_id}/refuse",
+            "POST /api/console/retention/policies/proposals/{proposal_id}/revoke",
             "POST /api/console/session/login",
             "POST /api/console/session/logout",
         ]
