@@ -40,6 +40,7 @@ except ModuleNotFoundError:
 DB_DIR = pathlib.Path(__file__).resolve().parent.parent / "db"
 _APPLY_PROBE_NAME = getattr(tier, "APPLY_PROBE_NAME", re.compile(r"apply_probe_[a-z0-9][a-z0-9_]*\.py\Z"))
 _BINDING_NAME = "INSERT_ONLY_TABLES"
+_CHILD_WAIT_TIMEOUT = 1.0
 _ALLOWED_QUERY_KWARGS = frozenset({"expect_fail", "tenant", "user", "named"})
 _RE_RAISED_TYPES = {
     "AssertionError": AssertionError,
@@ -183,23 +184,34 @@ def _decode_query_request(msg):
     return sql, kwargs
 
 
+def _push_descriptor_attr(stack, owner_cls, instance, attr_name, depth):
+    raw_attr = inspect.getattr_static(owner_cls, attr_name, None)
+    if raw_attr is None or raw_attr is object.__new__ or raw_attr is object.__init__:
+        return
+    if isinstance(raw_attr, (types.MethodWrapperType, types.WrapperDescriptorType)):
+        return
+    if isinstance(raw_attr, functools.partialmethod):
+        stack.append((raw_attr, depth + 1))
+        inner_func = raw_attr.func
+        if not inspect.isfunction(inner_func) and hasattr(inner_func, "__get__"):
+            stack.append((inner_func.__get__(instance, owner_cls), depth + 1))
+        if type(raw_attr) is not functools.partialmethod and hasattr(raw_attr, "__get__"):
+            stack.append((raw_attr.__get__(instance, owner_cls), depth + 1))
+        return
+    if hasattr(raw_attr, "__get__"):
+        stack.append((raw_attr.__get__(instance, owner_cls), depth + 1))
+        return
+    stack.append((raw_attr, depth + 1))
+
+
 def _push_descriptor_call(stack, target, depth):
-    raw_call = inspect.getattr_static(type(target), "__call__", None)
-    if raw_call is not None and not isinstance(
-        raw_call, (types.MethodWrapperType, types.WrapperDescriptorType)
-    ):
-        if isinstance(raw_call, functools.partialmethod):
-            stack.append((raw_call, depth + 1))
-        elif hasattr(raw_call, "__get__"):
-            stack.append((raw_call.__get__(target, type(target)), depth + 1))
-        else:
-            stack.append((raw_call, depth + 1))
+    _push_descriptor_attr(stack, type(target), target, "__call__", depth)
 
 
 def _require_sync_probe(probe, name):
     """Reject async, generator, wrapped non-sync, and non-sync callable probes before execution."""
     stack = [(probe, 0)]
-    seen = set()
+    seen = {}
     while stack:
         target, depth = stack.pop()
         if depth > 32:
@@ -209,7 +221,8 @@ def _require_sync_probe(probe, name):
         obj_id = id(target)
         if obj_id in seen:
             continue
-        seen.add(obj_id)
+        # Retain visited objects for the whole walk so CPython cannot reuse an id().
+        seen[obj_id] = target
 
         wrapped = getattr(target, "__wrapped__", None)
         if wrapped is not None and wrapped is not target:
@@ -227,12 +240,8 @@ def _require_sync_probe(probe, name):
         if isinstance(target, type):
             if type(target) is not type:
                 _push_descriptor_call(stack, target, depth)
-            new_attr = getattr(target, "__new__", None)
-            if new_attr is not None and new_attr is not object.__new__:
-                stack.append((new_attr, depth + 1))
-            init_attr = getattr(target, "__init__", None)
-            if init_attr is not None and init_attr is not object.__init__:
-                stack.append((init_attr, depth + 1))
+            _push_descriptor_attr(stack, target, None, "__new__", depth)
+            _push_descriptor_attr(stack, target, None, "__init__", depth)
             continue
         if inspect.ismethod(target):
             stack.append((target.__func__, depth + 1))
@@ -295,7 +304,10 @@ def _run_probe_in_child(path, query):
         while True:
             line = proc.stdout.readline()
             if not line:
-                rc = proc.wait()
+                try:
+                    rc = proc.wait(timeout=_CHILD_WAIT_TIMEOUT)
+                except subprocess.TimeoutExpired:
+                    raise RuntimeError(f"{path.name} probe exited unexpectedly (timed out)") from None
                 raise RuntimeError(f"{path.name} probe exited unexpectedly (rc={rc})")
             msg = json.loads(line)
             if not isinstance(msg, dict):
@@ -305,7 +317,10 @@ def _run_probe_in_child(path, query):
                 raise RuntimeError(f"{path.name} probe sent unauthenticated RPC message")
             op = msg.get("op")
             if op == "done":
-                rc = proc.wait()
+                try:
+                    rc = proc.wait(timeout=_CHILD_WAIT_TIMEOUT)
+                except subprocess.TimeoutExpired:
+                    raise RuntimeError(f"{path.name} probe did not exit after done (timed out)") from None
                 if rc != 0:
                     raise RuntimeError(f"{path.name} probe exited with status {rc}")
                 return
