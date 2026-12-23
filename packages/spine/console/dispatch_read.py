@@ -75,6 +75,25 @@ from packages.spine.record_requests import (
 )
 from packages.spine.tenancy import assert_session_tenant
 
+def _page_card_ids_sql() -> str:
+    em = _emergency_card_uuid_sql("ap_imp")
+    return (
+        "SELECT p.card_id AS cid WHERE p.card_id IS NOT NULL "
+        "UNION "
+        "SELECT ap_imp.card_id AS cid FROM spine.appeals ap_imp "
+        "WHERE ap_imp.tenant_id = %(t)s "
+        "  AND p.subject_kind = %(appeal_kind)s "
+        "  AND ap_imp.appeal_id = p.subject_id "
+        "  AND ap_imp.card_id IS NOT NULL "
+        "UNION "
+        f"SELECT {em} AS cid FROM spine.appeals ap_imp "
+        "WHERE ap_imp.tenant_id = %(t)s "
+        "  AND p.subject_kind = %(appeal_kind)s "
+        "  AND ap_imp.appeal_id = p.subject_id "
+        f"  AND {em} IS NOT NULL"
+    )
+
+
 # THE OPEN PAGES, STALE FIRST. DRAFT fixed clock: a backup past its stored
 # deadline already owes the human path, even before a worker beat.
 # `stale_sealed_at IS NULL` sorts false-first,
@@ -97,6 +116,9 @@ LEFT JOIN spine.page_deliveries d ON d.tenant_id = p.tenant_id
 LEFT JOIN spine.page_manual_fallbacks f ON f.tenant_id = p.tenant_id
   AND f.page_id = p.page_id
 WHERE p.tenant_id = %(t)s AND p.acked_at IS NULL
+  AND (%(reader_seat)s::pg_catalog.text IS NULL OR NOT """ + _cards_implicate_seat_sql(
+    "%(reader_seat)s", _page_card_ids_sql()
+) + """)
 ORDER BY p.stale_sealed_at IS NULL, p.sent_at ASC, p.page_id
 """
 
@@ -125,6 +147,9 @@ SELECT a.assignment_id, a.card_id, a.assignee_ref, a.assigned_at,
 FROM spine.assignment_states a
 JOIN spine.cards c ON c.tenant_id = a.tenant_id AND c.card_id = a.card_id
 WHERE a.tenant_id = %(t)s AND a.state = 'assigned'
+  AND (%(reader_seat)s::pg_catalog.text IS NULL OR NOT """ + _cards_implicate_seat_sql(
+    "%(reader_seat)s", "SELECT a.card_id AS cid"
+) + """)
   AND c.base NOT IN ('resolved','closed_unverified','closed_not_campus',
                      'merged')
 ORDER BY a.ack_deadline ASC, a.assignment_id
@@ -168,6 +193,9 @@ LEFT JOIN spine.last_inch_holders h
        ON h.tenant_id = t.tenant_id AND h.task_id = t.task_id
       AND h.ended_at IS NULL
 WHERE t.tenant_id = %(t)s AND t.resolved_at IS NULL
+  AND (%(reader_seat)s::pg_catalog.text IS NULL OR NOT """ + _cards_implicate_seat_sql(
+    "%(reader_seat)s", "SELECT n.card_id AS cid WHERE n.card_id IS NOT NULL"
+) + """)
 ORDER BY t.high_need DESC, t.opened_at, t.task_id
 """
 
@@ -309,49 +337,6 @@ class OpenDispatch(BaseModel):
     follow_ups: list[DispatchFollowUp]
 
 
-def _page_card_ids_sql() -> str:
-    em = _emergency_card_uuid_sql("ap_imp")
-    return (
-        "SELECT p.card_id AS cid WHERE p.card_id IS NOT NULL "
-        "UNION "
-        "SELECT ap_imp.card_id AS cid FROM spine.appeals ap_imp "
-        "WHERE ap_imp.tenant_id = %(t)s "
-        "  AND p.subject_kind = %(appeal_kind)s "
-        "  AND ap_imp.appeal_id = p.subject_id "
-        "  AND ap_imp.card_id IS NOT NULL "
-        "UNION "
-        f"SELECT {em} AS cid FROM spine.appeals ap_imp "
-        "WHERE ap_imp.tenant_id = %(t)s "
-        "  AND p.subject_kind = %(appeal_kind)s "
-        "  AND ap_imp.appeal_id = p.subject_id "
-        f"  AND {em} IS NOT NULL"
-    )
-
-
-_PAGES_W63 = _PAGES.replace(
-    "WHERE p.tenant_id = %(t)s AND p.acked_at IS NULL\n",
-    "WHERE p.tenant_id = %(t)s AND p.acked_at IS NULL\n"
-    "  AND NOT " + _cards_implicate_seat_sql("%(reader_seat)s", _page_card_ids_sql()) + "\n",
-    1,
-)
-
-_ASSIGNMENTS_W63 = _ASSIGNMENTS.replace(
-    "  AND c.base NOT IN ('resolved','closed_unverified','closed_not_campus',\n",
-    "  AND NOT " + _cards_implicate_seat_sql("%(reader_seat)s", "SELECT a.card_id AS cid") + "\n"
-    "  AND c.base NOT IN ('resolved','closed_unverified','closed_not_campus',\n",
-    1,
-)
-
-_FOLLOW_UPS_W63 = _FOLLOW_UPS.replace(
-    "WHERE t.tenant_id = %(t)s AND t.resolved_at IS NULL\n",
-    "WHERE t.tenant_id = %(t)s AND t.resolved_at IS NULL\n"
-    "  AND NOT " + _cards_implicate_seat_sql(
-        "%(reader_seat)s", "SELECT n.card_id AS cid WHERE n.card_id IS NOT NULL"
-    ) + "\n",
-    1,
-)
-
-
 def open_dispatch(
     conn,
     *,
@@ -383,21 +368,12 @@ def open_dispatch(
             ) from None
         if reader_seat is not None and type(reader_seat) is not str:
             return OpenDispatch(pages=[], assignments=[], follow_ups=[])
-        if reader_seat is not None:
-            q_params = {
-                "t": tenant_id,
-                "reader_seat": reader_seat,
-                "appeal_kind": APPEAL_KIND,
-            }
-            pages_sql = _PAGES_W63
-            assignments_sql = _ASSIGNMENTS_W63
-            follow_ups_sql = _FOLLOW_UPS_W63
-        else:
-            q_params = {"t": tenant_id}
-            pages_sql = _PAGES
-            assignments_sql = _ASSIGNMENTS
-            follow_ups_sql = _FOLLOW_UPS
-        cur.execute(pages_sql, q_params)
+        q_params = {
+            "t": tenant_id,
+            "reader_seat": reader_seat,
+            "appeal_kind": APPEAL_KIND,
+        }
+        cur.execute(_PAGES, q_params)
         page_rows = cur.fetchall()
         attempts: dict[str, list[DispatchAttempt]] = {
             str(row[0]): [] for row in page_rows}
@@ -409,9 +385,9 @@ def open_dispatch(
                 attempts[str(page_id)].append(DispatchAttempt(
                     slot=slot, try_no=try_no, state=state, seat_ref=seat_ref,
                     created_at=created_at, observed_at=observed_at))
-        cur.execute(assignments_sql, q_params)
+        cur.execute(_ASSIGNMENTS, q_params)
         assignment_rows = cur.fetchall()
-        cur.execute(follow_ups_sql, q_params)
+        cur.execute(_FOLLOW_UPS, q_params)
         follow_up_rows = cur.fetchall()
     counted_fallbacks = {
         str(row[0]): row[10]

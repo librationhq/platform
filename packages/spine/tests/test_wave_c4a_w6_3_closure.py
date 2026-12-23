@@ -627,6 +627,62 @@ class WaveC4AZeroDBTests(unittest.TestCase):
         )
         self.assertEqual(out, dispatch_read.OpenDispatch(pages=[], assignments=[], follow_ups=[]))
 
+    def test_open_dispatch_uses_module_sql_constants_and_supports_patching(self):
+        for name in ("_PAGES_W63", "_ASSIGNMENTS_W63", "_FOLLOW_UPS_W63"):
+            self.assertFalse(hasattr(dispatch_read, name), f"{name} must not exist")
+
+        def _capture(reader_seat):
+            seen: list[tuple[str, object]] = []
+
+            class _RawCursor:
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *exc):
+                    return False
+
+                def execute(self, sql, params=None):
+                    seen.append((sql, params))
+
+                def fetchone(self):
+                    return (TENANT,)
+
+                def fetchall(self):
+                    return []
+
+            class _RawConn:
+                def cursor(self):
+                    return _RawCursor()
+
+            dispatch_read.open_dispatch(_RawConn(), tenant_id=TENANT, reader_seat=reader_seat)
+            return seen
+
+        # 1. Non-None reader_seat executes the exact module constants verbatim.
+        seen_seat = _capture("op-a")
+        self.assertEqual(
+            [sql for sql, _p in seen_seat[1:]],
+            [dispatch_read._PAGES, dispatch_read._ASSIGNMENTS, dispatch_read._FOLLOW_UPS],
+        )
+        for _sql, params in seen_seat[1:]:
+            self.assertEqual(params["reader_seat"], "op-a")
+
+        # 2. reader_seat=None passes reader_seat: None cleanly to the same constants.
+        seen_none = _capture(None)
+        self.assertEqual(
+            [sql for sql, _p in seen_none[1:]],
+            [dispatch_read._PAGES, dispatch_read._ASSIGNMENTS, dispatch_read._FOLLOW_UPS],
+        )
+        for _sql, params in seen_none[1:]:
+            self.assertIsNone(params["reader_seat"])
+
+        # 3. Monkeypatching dispatch_read._FOLLOW_UPS takes effect with reader_seat="op-a".
+        patched = dispatch_read._FOLLOW_UPS.replace("      AND h.ended_at IS NULL\n", "")
+        self.assertNotEqual(patched, dispatch_read._FOLLOW_UPS)
+        self.assertIn("ORDER BY t.high_need DESC, t.opened_at, t.task_id", dispatch_read._FOLLOW_UPS)
+        with mock.patch.object(dispatch_read, "_FOLLOW_UPS", patched):
+            seen_patched = _capture("op-a")
+        self.assertEqual(seen_patched[-1][0], patched)
+
 
 class WaveC4ALivePGTests(unittest.TestCase):
     """Live PostgreSQL 18 witnesses for Wave C4A W6-3 guards."""
