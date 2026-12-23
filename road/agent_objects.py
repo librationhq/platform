@@ -283,6 +283,7 @@ def _is_allowed_objects_file(rel, name):
 def _require_self_contained_objects(objects_dir):
     root_st = _require_local_dir(objects_dir, required=True)
     seen_dirs = {(root_st.st_dev, root_st.st_ino)}
+    pack_entries = {}
     stack = [(os.fspath(objects_dir), ())]
     while stack:
         cur_dir, rel = stack.pop()
@@ -311,23 +312,41 @@ def _require_self_contained_objects(objects_dir):
             elif stat.S_ISREG(st.st_mode):
                 if not _is_allowed_objects_file(rel, entry.name):
                     raise ValueError("local inventory requires a self-contained object store")
+                if rel == ("pack",):
+                    stem, _, ext = entry.name.partition(".")
+                    pack_entries.setdefault(stem, set()).add(ext)
             else:
                 raise ValueError("local inventory requires a self-contained object store")
+    for exts in pack_entries.values():
+        if not {"pack", "idx"} <= exts:
+            raise ValueError("local inventory requires a self-contained object store")
+    return sorted(os.path.join(os.fspath(objects_dir), "pack", f"{stem}.idx") for stem in pack_entries)
 
 
 def inventory(repo):
     # Include unreachable objects. The separate-file lookup is metadata only.
     common = git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    if common.stderr:
+        raise ValueError("local Git operation refused or incomplete")
     common_dir = Path(os.fsdecode(common.stdout.removesuffix(b"\n")))
     objects_dir = common_dir / "objects"
     _require_local_dir(objects_dir, required=True)
     _check_repo_config(repo)
-    _require_self_contained_objects(objects_dir)
-    fmt = git(repo, "rev-parse", "--show-object-format").stdout.decode("ascii", "replace").strip()
+    idx_paths = _require_self_contained_objects(objects_dir)
+    fmt_proc = git(repo, "rev-parse", "--show-object-format")
+    if fmt_proc.stderr:
+        raise ValueError("local Git operation refused or incomplete")
+    fmt = fmt_proc.stdout.decode("ascii", "replace").strip()
     if fmt != "sha1":
         raise ValueError("approved object inventory requires a sha1 object store")
-    ids = git(repo, "cat-file", "--batch-all-objects", "--unordered", "--batch-check=%(objectname)").stdout
-    lines = ids.decode("ascii", "replace").splitlines()
+    for idx_path in idx_paths:
+        vproc = git(repo, "verify-pack", "--", idx_path)
+        if vproc.stderr:
+            raise ValueError("local Git operation refused or incomplete")
+    proc = git(repo, "cat-file", "--batch-all-objects", "--unordered", "--batch-check=%(objectname)")
+    if proc.stderr:
+        raise ValueError("local Git operation refused or incomplete")
+    lines = proc.stdout.decode("ascii", "replace").splitlines()
     if any(not OID.fullmatch(x) for x in lines):
         raise ValueError("unexpected object ID format in local store")
     return set(lines)

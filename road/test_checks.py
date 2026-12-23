@@ -3057,6 +3057,50 @@ class ApprovedAgentObjects(Tmp):
         self.assertEqual(fast.link_targets(str(sup), sup_base, None), {})
         self.assertFalse(sub_marker.exists(), "submodule hook executed on repointed gitlink diff")
 
+    def test_r2_orphan_pack_metadata_and_unreadable_or_corrupt_pack_fail_closed(self):
+        import agent_objects
+
+        pin = self.record_approval()
+        self.assertEqual(self.provision(pin).returncode, 0)
+        pdir = self.destination / ".git" / "objects" / "pack"
+        pack_file = sorted(pdir.glob("pack-*.pack"))[0]
+        orphan_stem = "pack-" + "b" * 40
+        for ext in ("idx", "rev", "bitmap"):
+            with self.subTest(orphan=ext):
+                orphan = pdir / f"{orphan_stem}.{ext}"
+                orphan.write_bytes(b"fictional")
+                try:
+                    with self.assertRaisesRegex(ValueError, "self-contained object store"):
+                        agent_objects.inventory(self.destination)
+                    with self.assertRaisesRegex(ValueError, "self-contained object store"):
+                        agent_objects.sweep(self.destination)
+                finally:
+                    orphan.unlink()
+
+        if not (hasattr(os, "geteuid") and os.geteuid() == 0):
+            os.chmod(pack_file, 0o000)
+            try:
+                with self.assertRaisesRegex(ValueError, "local Git operation refused or incomplete"):
+                    agent_objects.inventory(self.destination)
+                with self.assertRaisesRegex(ValueError, "local Git operation refused or incomplete"):
+                    agent_objects.sweep(self.destination)
+            finally:
+                os.chmod(pack_file, 0o644)
+
+        orig_pack = pack_file.read_bytes()
+        try:
+            pack_file.write_bytes(b"corrupt pack bytes")
+            with self.assertRaisesRegex(ValueError, "local Git operation refused or incomplete"):
+                agent_objects.inventory(self.destination)
+            with self.assertRaisesRegex(ValueError, "local Git operation refused or incomplete"):
+                agent_objects.sweep(self.destination)
+        finally:
+            pack_file.write_bytes(orig_pack)
+
+        commit(self.destination, "fictional local commit", **{"note.txt": "public note\n"})
+        git(self.destination, "gc", "--quiet")
+        self.assertEqual(agent_objects.sweep(self.destination)[0], "ok")
+
 
 class CanonPins(Tmp):
     def test_each_recovered_floor_source_requires_its_exact_bytes(self):
