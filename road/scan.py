@@ -465,11 +465,31 @@ def _collapse_segment_runs(seg):
 
 
 _CSI_LONG_PARAM = re.compile(r"[\x20-\x3f]{16,}")
-_SIMPLE_CLOSED_OSC_ANY = re.compile(r"(?:\x1b\]|\x9d)[^\x07\x1b\x18\x1a\x80-\x9f]*(?:\x07|\x1b\\|\x9c)")
-_SIMPLE_CLOSED_OSC_NO_S = re.compile(r"(?:\x1b\]|\x9d)[^\x07\x1b\x18\x1a\x80-\x9fs]*(?:\x07|\x1b\\|\x9c)")
-_SIMPLE_CLOSED_OSC_ENC_NO_S = re.compile(r"%1[bB]\][^\x07\x1b\x18\x1a\x80-\x9f%s\\]*%07")
+_SIMPLE_CLOSED_OSC_ANY = re.compile(r"(?:\x1b\]|\x9d)([^\x07\x1b\x18\x1a\x80-\x9f]*)(?:\x07|\x1b\\|\x9c)")
+_SIMPLE_CLOSED_OSC_ENC_ANY = re.compile(r"%1[bB]\]([^\x07\x1b\x18\x1a\x80-\x9f%\\]*)%07")
+_SIMPLE_CLOSED_ST_ALL = re.compile(r"(?:\x1b([PX^_])|([\x90\x98\x9e\x9f]))([^\x1b\x18\x1a\x80-\x9f]*)(?:\x1b\\|\x9c)")
+_SIMPLE_CLOSED_ST_ENC_ALL = re.compile(r"%1[bB]([PX^_])([^\x1b\x18\x1a\x80-\x9f%\\]*)%1[bB]\\")
 _FAST_INVIS_RE = re.compile(r"[\u200b\u200c\u200d\u200e\u200f\ufeff\u00ad\u2060-\u2064]+")
 _KEY_EXACT_ANY = re.compile(_KEY_EXACT)
+_C1_REV = {"\x90": "P", "\x98": "X", "\x9e": "^", "\x9f": "_"}
+
+
+def _strip_safe_closed_osc(m):
+    b = m.group(1)
+    return m.group(0) if ("sk" in b or b.endswith("s")) else ""
+
+
+def _sub_closed_osc_keep_body(m):
+    return "]" + m.group(1)
+
+
+def _sub_closed_st_keep_body(m):
+    k = m.group(1) or _C1_REV[m.group(2)]
+    return k + m.group(3)
+
+
+def _sub_closed_st_enc_keep_body(m):
+    return m.group(1) + m.group(2)
 _SIMPLE_CLOSED_OSC_RUN = re.compile(r"(?:\x1b\][^\x07\x1b\x18\x1a\x80-\x9f]*\x07){2,}")
 _CLOSED_OSC_SGR = re.compile(
     r"(\x1b\]|\x9d)((?:[^\x07\x1b\x18\x1a\x80-\x9f]|\x1b\[[0-9;]*m)*?)(\x07|\x1b\\|\x9c)"
@@ -501,12 +521,12 @@ def _compact_closed_strs(buf):
         buf = _SIMPLE_CLOSED_OSC_RUN.sub("\x1b]0;\x07\x1b]0;\x07", buf)
         for k, rx in zip(("P", "X", "^", "_"), _SIMPLE_CLOSED_ST_RUNS):
             if f"\x1b{k}" in buf:
-                buf = rx.sub(f"\x1b{k}\x1b\\\x1b{k}\x1b\\", buf)
+                buf = rx.sub(lambda _, _r=f"\x1b{k}\x1b\\\x1b{k}\x1b\\": _r, buf)
     if "\x1b]" in buf or "\x9d" in buf:
         buf = _SIMPLE_CLOSED_OSC_ANY.sub("\x1b]0;\x07", buf)
     for k, rx in zip(("P", "X", "^", "_"), _SIMPLE_CLOSED_ST_ANY):
         if f"\x1b{k}" in buf:
-            buf = rx.sub(f"\x1b{k}\x1b\\", buf)
+            buf = rx.sub(lambda _, _r=f"\x1b{k}\x1b\\": _r, buf)
     if "\x1b[" in buf and ("\x1b]" in buf or "\x9d" in buf):
         buf = _CLOSED_OSC_SGR.sub(_compact_closed_osc_sgr, buf)
     return buf
@@ -634,7 +654,7 @@ def _dk_update(dk_bufs, d, dk_c):
         and "\x1b[" not in d
         and "\x9b" not in d
     ):
-        d_s = _SIMPLE_CLOSED_OSC_NO_S.sub("", d)
+        d_s = _SIMPLE_CLOSED_OSC_ANY.sub(_strip_safe_closed_osc, d)
         if d_s != d and d_s.isascii() and not CONTROL.search(d_s):
             s = dk_bufs[0] + d_s
             if len(s) > 171 and "%" not in s and "\\" not in s:
@@ -654,10 +674,10 @@ def _dk_update(dk_bufs, d, dk_c):
         hdr = raw[:m0.start()]
         if "s" not in hdr and not _header_has_unclosed(hdr):
             raw = raw[m0.start():]
-    # When all remaining OSCs are simple, closed, and free of 's'/abort triggers, stripping
-    # them is exact across every skip_strs=True mode (while skip_strs=False breaks on ']').
+    # When all remaining OSCs are simple, closed, and free of key prefixes/abort triggers,
+    # stripping them is exact across every skip_strs=True mode (while skip_strs=False breaks on ']').
     if ("\x1b]" in raw or "\x9d" in raw) and not _CSI_NEST.search(raw):
-        stripped_osc = _SIMPLE_CLOSED_OSC_NO_S.sub("", raw)
+        stripped_osc = _SIMPLE_CLOSED_OSC_ANY.sub(_strip_safe_closed_osc, raw)
         if stripped_osc != raw and not _buf_has_ctrl_state(stripped_osc):
             raw = stripped_osc
             if len(dk_bufs) <= 1:
@@ -835,11 +855,17 @@ def _is_vol_cont(line_tail, nx, pos, peek_fn, dclean_fn):
 
 @functools.lru_cache(maxsize=64)
 def _no_key_tail_possible(text):
-    if (
-        len(text) < 512
-        or "\\" in text
-        or ("\x1b]" not in text and "\x9d" not in text and "%1b]" not in text and "%1B]" not in text)
-    ):
+    if len(text) < 512:
+        return False
+    has_osc = "\x1b]" in text or "\x9d" in text
+    has_osc_enc = "%1b]" in text or "%1B]" in text
+    has_st = any(x in text for x in ("\x1bP", "\x1bX", "\x1b^", "\x1b_", "\x90", "\x98", "\x9e", "\x9f"))
+    has_st_enc = any(
+        x in text for x in ("%1bP", "%1bX", "%1b^", "%1b_", "%1BP", "%1BX", "%1B^", "%1B_")
+    )
+    if not (has_osc or has_osc_enc or has_st or has_st_enc):
+        return False
+    if "\\" in text and not (has_st or has_st_enc):
         return False
     m0 = _SK_PFX.search(text)
     if m0 is None:
@@ -848,15 +874,33 @@ def _no_key_tail_possible(text):
     if "s" in hdr or _header_has_unclosed(hdr):
         return False
     body = text[m0.start():]
-    if "\x1b]" in body or "\x9d" in body:
-        body = _SIMPLE_CLOSED_OSC_NO_S.sub("", body)
-    if "%1b]" in body or "%1B]" in body:
-        body = _SIMPLE_CLOSED_OSC_ENC_NO_S.sub("", body)
-    if "%" in body:
+    body_t = body
+    body_f = body
+    if has_osc:
+        body_t = _SIMPLE_CLOSED_OSC_ANY.sub("", body_t)
+        body_f = _SIMPLE_CLOSED_OSC_ANY.sub(_sub_closed_osc_keep_body, body_f)
+    if has_osc_enc:
+        body_t = _SIMPLE_CLOSED_OSC_ENC_ANY.sub("", body_t)
+        body_f = _SIMPLE_CLOSED_OSC_ENC_ANY.sub(_sub_closed_osc_keep_body, body_f)
+    if has_st:
+        body_t = _SIMPLE_CLOSED_ST_ALL.sub("", body_t)
+        body_f = _SIMPLE_CLOSED_ST_ALL.sub(_sub_closed_st_keep_body, body_f)
+    if has_st_enc:
+        body_t = _SIMPLE_CLOSED_ST_ENC_ALL.sub("", body_t)
+        body_f = _SIMPLE_CLOSED_ST_ENC_ALL.sub(_sub_closed_st_enc_keep_body, body_f)
+    if "%" in body_t or "\\" in body_t or "%" in body_f or "\\" in body_f:
         return False
-    if not body.isascii():
-        body = _FAST_INVIS_RE.sub("", body)
-    return body.isascii() and not _NEED_STRIP.search(body) and not _KEY_EXACT_ANY.search(body)
+    if not body_t.isascii():
+        body_t = _FAST_INVIS_RE.sub("", body_t)
+        body_f = _FAST_INVIS_RE.sub("", body_f)
+    return (
+        body_t.isascii()
+        and body_f.isascii()
+        and not _NEED_STRIP.search(body_t)
+        and not _NEED_STRIP.search(body_f)
+        and not _KEY_EXACT_ANY.search(body_t)
+        and not _KEY_EXACT_ANY.search(body_f)
+    )
 
 
 @functools.lru_cache(maxsize=512)
