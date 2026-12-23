@@ -130,7 +130,10 @@ class HarmRiskPagingPgTest(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        cls.admin.close()
+        try:
+            cls.admin.close()
+        finally:
+            db_util.stop_db()
 
     def _app_conn(self, tenant_id: str | None):
         conn = psycopg.connect(db_util.DSN, autocommit=True)

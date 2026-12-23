@@ -51,19 +51,42 @@ import psycopg
 from packages.spine.notify.living_audience import PARK_KIND
 from packages.spine.notify.send import SEND_UNKNOWN_SECONDS
 from packages.spine.pii import addresses_a_person
-from packages.spine.tenancy import _canonical, assert_session_tenant
+from packages.spine.reasons import require_canonical_uuid
+from packages.spine.tenancy import assert_session_tenant
 from packages.spine.understand.pipeline import BREAKER, BUDGETS, NO_INPUT_KIND
 
 log = logging.getLogger(__name__)
 
 
 def _is_fatal_world_error(conn, exc: BaseException) -> bool:
-    """Return True iff `exc` signals a closed/broken DB connection or fatal
-    environment outage (`psycopg.InterfaceError`, `OSError`, `MemoryError`)."""
+    """Return True iff `conn` is closed/broken or `exc` (or any exception in
+    its `__cause__`, `__context__`, or `ExceptionGroup.exceptions` graph) is
+    a fatal outage (`InterfaceError`, `InternalError`, `OSError`, `MemoryError`)."""
     if (getattr(conn, "closed", False) is True
             or getattr(conn, "broken", False) is True):
         return True
-    return isinstance(exc, (psycopg.InterfaceError, OSError, MemoryError))
+    fatal_types = (
+        psycopg.InterfaceError,
+        psycopg.InternalError,
+        OSError,
+        MemoryError,
+    )
+    stack: list[BaseException] = [exc]
+    seen: set[int] = set()
+    while stack:
+        cur = stack.pop()
+        if id(cur) in seen:
+            continue
+        seen.add(id(cur))
+        if isinstance(cur, fatal_types):
+            return True
+        if isinstance(cur, BaseExceptionGroup):
+            stack.extend(cur.exceptions)
+        if cur.__cause__ is not None:
+            stack.append(cur.__cause__)
+        if cur.__context__ is not None:
+            stack.append(cur.__context__)
+    return False
 
 # ── Closed vocabularies (mirrored in migration 0172) ─────────────────────────
 MODEL_SUBJECT_KIND = "harm_risk_model"
@@ -232,27 +255,25 @@ def _require_utc(value: datetime, *, label: str = "now") -> datetime:
 
 
 def _assert_connection_contract(conn) -> None:
-    """Require an open, idle, autocommit connection (same law as
-    `page_delivery.py` and `notify/dispatch.py`): each episode write must
-    commit independently and a failing detector must never leave a caller's
-    transaction in `INERROR`."""
-    if getattr(conn, "closed", False):
+    """Require an open, idle connection (`autocommit=True` or `autocommit=False`,
+    #3291): each episode write commits independently inside `conn.transaction()`,
+    reads outside write transactions use `_read_snapshot(conn)`, and any open
+    caller transaction (`INTRANS`/`INERROR`/`ACTIVE`/`UNKNOWN`) or invalid
+    transaction status fails closed so a failing detector never poisons a
+    caller's transaction or leaves `INTRANS` leaked."""
+    if (getattr(conn, "closed", False) is True
+            or getattr(conn, "broken", False) is True):
         raise RuntimeError(
-            "harm_risk_paging needs an open idle autocommit connection"
-        )
-    if not getattr(conn, "autocommit", False):
-        raise RuntimeError(
-            "harm_risk_paging needs an idle autocommit connection: inside a "
-            "non-autocommit transaction a detector SQL error would poison "
-            "sibling detectors and leave episode writes uncommitted"
+            "harm_risk_paging needs an open idle connection"
         )
     info = getattr(conn, "info", None)
     if info is not None:
         status = getattr(info, "transaction_status", None)
-        if status is not None and status != psycopg.pq.TransactionStatus.IDLE:
+        if (type(status) is not psycopg.pq.TransactionStatus
+                or status is not psycopg.pq.TransactionStatus.IDLE):
             raise RuntimeError(
-                "harm_risk_paging needs an idle autocommit connection "
-                "(an open transaction is active on this connection)"
+                "harm_risk_paging needs an idle connection "
+                "(an open or invalid transaction state is active on this connection)"
             )
 
 
@@ -1144,9 +1165,11 @@ def sweep_harm_risk_pages(
 
     Returns counts and structured status keys only — never person data.
     """
+    from packages.spine.paging import _read_snapshot
+
     now_utc = _require_utc(now, label="now")
     _assert_connection_contract(conn)
-    tenant_id = _canonical(tenant_id)
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     pol = policy if policy is not None else HarmRiskPolicy()
 
     out: dict[str, Any] = {
@@ -1159,18 +1182,19 @@ def sweep_harm_risk_pages(
     }
 
     # Verify session tenancy & read on-call config up front
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        if ack_minutes is None:
-            ack_minutes = _ack_minutes(cur)
-        if contact is None:
-            cur.execute(
-                "SELECT contact_ref, channel FROM spine.oncall_contacts "
-                "WHERE tenant_id = %s",
-                (tenant_id,),
-            )
-            contact = cur.fetchone()
-        roster_configured = _has_primary_roster(cur, tenant_id)
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            if ack_minutes is None:
+                ack_minutes = _ack_minutes(cur)
+            if contact is None:
+                cur.execute(
+                    "SELECT contact_ref, channel FROM spine.oncall_contacts "
+                    "WHERE tenant_id = %s",
+                    (tenant_id,),
+                )
+                contact = cur.fetchone()
+            roster_configured = _has_primary_roster(cur, tenant_id)
 
     if contact is None:
         out["unconfigured"] = "oncall_contact"
@@ -1231,18 +1255,19 @@ def sweep_harm_risk_pages(
         return out
 
     # 2. Load currently open episodes for detectors that succeeded or yielded signals
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute(
-            "SELECT episode_id, signal_class, signal_kind, dedup_key, "
-            "opened_at, page_id, suppression_reason, observation_count "
-            "FROM spine.harm_risk_episodes "
-            "WHERE tenant_id = %(t)s AND resolved_at IS NULL "
-            "  AND signal_kind = ANY(%(kinds)s::text[]) "
-            "ORDER BY opened_at, episode_id",
-            {"t": tenant_id, "kinds": load_kinds},
-        )
-        open_rows = cur.fetchall()
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute(
+                "SELECT episode_id, signal_class, signal_kind, dedup_key, "
+                "opened_at, page_id, suppression_reason, observation_count "
+                "FROM spine.harm_risk_episodes "
+                "WHERE tenant_id = %(t)s AND resolved_at IS NULL "
+                "  AND signal_kind = ANY(%(kinds)s::text[]) "
+                "ORDER BY opened_at, episode_id",
+                {"t": tenant_id, "kinds": load_kinds},
+            )
+            open_rows = cur.fetchall()
 
     open_by_key: dict[tuple[str, str], dict[str, Any]] = {}
     for (ep_id, s_class, s_kind, d_key, opened_at, page_id, supp, obs_cnt) in open_rows:

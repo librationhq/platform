@@ -35,7 +35,7 @@ class WorkerNoticeClock(unittest.TestCase):
             _retention_clock=DEFAULT,
             # Phase 3 [P1]: serious-event TTL expiry organ, the same
             _expire_serious_event_modes=DEFAULT,
-            # issue #656: the page lane runs any-hour harm-risk checks, the same
+            # 3_Engineering.md §8 (harm-risk paging): the page lane runs any-hour harm-risk checks, the same
             _page_lane=DEFAULT,
             # issue #504 slice 1.1: the member's code lane, the same
             _member_code=DEFAULT,

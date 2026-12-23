@@ -1414,24 +1414,92 @@ class HarmRiskPagingEngineTest(unittest.TestCase):
         # notices (withdrawn / rejected).
         self.assertIn("n.state IN ('withdrawn', 'rejected')", src)
 
-    def test_r1_f4_connection_contract_refuses_non_autocommit_and_intrans(self):
-        # F4: sweep_harm_risk_pages enforces idle autocommit contract
-        db_no_ac = _InMemoryHarmRiskDB(session_tenant=T1)
-        db_no_ac.autocommit = False
-        with self.assertRaises(RuntimeError):
-            hrp.sweep_harm_risk_pages(db_no_ac, tenant_id=T1, now=NOW)
+    def test_r1_f4_connection_contract_supports_autocommit_false_idle_and_refuses_open_tx(self):
+        # Round 3 Cure 3 (#3291): autocommit=False, IDLE succeeds and returns IDLE
+        # via _read_snapshot(conn) + per-write conn.transaction().
+        class _TxTrackingFakeDB(_InMemoryHarmRiskDB):
+            def __init__(self, *, session_tenant: str = T1):
+                super().__init__(session_tenant=session_tenant)
+                self.autocommit = False
+                self.in_tx = 0
+                self.commits = 0
 
-        db_intrans = _InMemoryHarmRiskDB(session_tenant=T1)
-        db_intrans.info = SimpleNamespace(
-            transaction_status=psycopg.pq.TransactionStatus.INTRANS
+            def transaction(self):
+                db_self = self
+
+                class _Tx:
+                    def __enter__(self):
+                        db_self.in_tx += 1
+                        db_self.info = SimpleNamespace(
+                            transaction_status=psycopg.pq.TransactionStatus.INTRANS
+                        )
+                        return self
+
+                    def __exit__(self, exc_type, _exc, _tb):
+                        db_self.in_tx -= 1
+                        if db_self.in_tx == 0:
+                            if exc_type is None:
+                                db_self.commits += 1
+                            db_self.info = SimpleNamespace(
+                                transaction_status=psycopg.pq.TransactionStatus.IDLE
+                            )
+                        return False
+
+                return _Tx()
+
+            def cursor(self):
+                cur = super().cursor()
+                orig_execute = cur.execute
+
+                def _exec(sql: str, params=None):
+                    if sql.strip().startswith("SET TRANSACTION ISOLATION LEVEL"):
+                        cur._rows = []
+                        return
+                    return orig_execute(sql, params)
+
+                cur.execute = _exec
+                return cur
+
+        db_no_ac = _TxTrackingFakeDB(session_tenant=T1)
+        db_no_ac.provider_health = [
+            ("anthropic", NOW - timedelta(seconds=15), [[False, 25000]] * 4)
+        ]
+        res = hrp.sweep_harm_risk_pages(db_no_ac, tenant_id=T1, now=NOW)
+        self.assertEqual(res["harm_risk_pages"], 1, res)
+        self.assertEqual(
+            db_no_ac.info.transaction_status, psycopg.pq.TransactionStatus.IDLE
         )
-        with self.assertRaises(RuntimeError):
-            hrp.sweep_harm_risk_pages(db_intrans, tenant_id=T1, now=NOW)
+        self.assertGreaterEqual(db_no_ac.commits, 1)
 
-        db_closed = _InMemoryHarmRiskDB(session_tenant=T1)
-        db_closed.closed = True
-        with self.assertRaises(RuntimeError):
-            hrp.sweep_harm_risk_pages(db_closed, tenant_id=T1, now=NOW)
+        db_pages_no_ac = _TxTrackingFakeDB(session_tenant=T1)
+        out = paging.sweep_pages(
+            db_pages_no_ac, tenant_id=T1, window_at=BUSINESS_HOURS, now=NOW
+        )
+        self.assertEqual(out.get("reason"), "window_open")
+        self.assertEqual(
+            db_pages_no_ac.info.transaction_status, psycopg.pq.TransactionStatus.IDLE
+        )
+
+        # Still fails closed on INTRANS, INERROR, ACTIVE, UNKNOWN, invalid status, closed, broken
+        for bad_status in (
+            psycopg.pq.TransactionStatus.INTRANS,
+            psycopg.pq.TransactionStatus.INERROR,
+            psycopg.pq.TransactionStatus.ACTIVE,
+            psycopg.pq.TransactionStatus.UNKNOWN,
+            "not-a-tx-status",
+        ):
+            with self.subTest(status=bad_status):
+                db_bad = _InMemoryHarmRiskDB(session_tenant=T1)
+                db_bad.info = SimpleNamespace(transaction_status=bad_status)
+                with self.assertRaises(RuntimeError):
+                    hrp.sweep_harm_risk_pages(db_bad, tenant_id=T1, now=NOW)
+
+        for flag in ("closed", "broken"):
+            with self.subTest(flag=flag):
+                db_dead = _InMemoryHarmRiskDB(session_tenant=T1)
+                setattr(db_dead, flag, True)
+                with self.assertRaises(RuntimeError):
+                    hrp.sweep_harm_risk_pages(db_dead, tenant_id=T1, now=NOW)
 
     def test_r1_p2_2_worker_page_lane_redacts_raw_exception_text(self):
         # P2#2: _page_lane must report only exception type name when
@@ -1724,6 +1792,50 @@ class HarmRiskPagingEngineTest(unittest.TestCase):
         for bad in ("harm_risk_model", b"harm_risk_model"):
             with self.subTest(bad=bad), self.assertRaises(TypeError):
                 paging.sweep_stale_pages(db, tenant_id=T1, subject_kinds=bad)
+
+    def test_cross_tenant_str_subclass_refused_by_harm_risk_and_stale_sweeps(self):
+        class _CrossTenantStr(str):
+            pass
+
+        spoofed = _CrossTenantStr(T1)
+        db = _InMemoryHarmRiskDB(session_tenant=T1)
+        with self.assertRaises(ValueError):
+            paging.sweep_stale_pages(db, tenant_id=spoofed)
+        with self.assertRaises(ValueError):
+            hrp.sweep_harm_risk_pages(db, tenant_id=spoofed, now=NOW)
+
+    def test_wrapped_internal_and_exception_group_fatal_errors_escape_with_cause(self):
+        from packages.spine.tenancy import TenancyContextError
+
+        cause_iface = psycopg.InterfaceError("socket reset")
+        wrapped = TenancyContextError("tenancy wrapper")
+        wrapped.__cause__ = cause_iface
+        internal = psycopg.InternalError("internal server error")
+        group = ExceptionGroup("g", [psycopg.InterfaceError("group fatal")])
+
+        for label, exc in (
+            ("wrapped_interface", wrapped),
+            ("internal_error", internal),
+            ("exception_group", group),
+        ):
+            with self.subTest(case=label):
+                db = _InMemoryHarmRiskDB(session_tenant=T1)
+                with patch.object(
+                    hrp, "_collect_breaker_open", side_effect=exc
+                ), patch.object(
+                    hrp,
+                    "_DETECTORS",
+                    ((hrp.BREAKER_OPEN, hrp._collect_breaker_open),),
+                ), self.assertRaises(type(exc)):
+                    hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=NOW)
+
+        # paging._harm_risk_arm must re-raise fatal errors with __cause__ intact
+        db_page = _InMemoryHarmRiskDB(session_tenant=T1)
+        with patch.object(
+            hrp, "sweep_harm_risk_pages", side_effect=wrapped
+        ), self.assertRaises(TenancyContextError) as caught:
+            paging.sweep_pages(db_page, tenant_id=T1, window_at=BUSINESS_HOURS, now=NOW)
+        self.assertIs(caught.exception.__cause__, cause_iface)
 
 
 if __name__ == "__main__":

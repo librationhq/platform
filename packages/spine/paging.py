@@ -91,6 +91,7 @@ from uuid import UUID, uuid5
 
 try:
     from psycopg import InterfaceError as _PgInterfaceError
+    from psycopg import InternalError as _PgInternalError
     from psycopg import IsolationLevel as _PgIsolationLevel
     from psycopg.pq import TransactionStatus as _PgTransactionStatus
     _TX_IDLE = _PgTransactionStatus.IDLE
@@ -104,6 +105,7 @@ try:
     )
 except Exception:  # pragma: no cover
     _PgInterfaceError = None
+    _PgInternalError = None
     _PgIsolationLevel = None
     _PgTransactionStatus = None
     _TX_IDLE = None
@@ -133,14 +135,33 @@ _MAX_PG_TZ_OFFSET = timedelta(hours=15, minutes=59)
 
 
 def _is_fatal_world_error(conn, exc: BaseException) -> bool:
-    """Return True iff `exc` signals a closed/broken DB connection or fatal
-    environment outage (`InterfaceError`, `OSError`, `MemoryError`) (#3471)."""
+    """Return True iff `conn` is closed/broken or `exc` (or any exception in
+    its `__cause__`, `__context__`, or `ExceptionGroup.exceptions` graph) is
+    a fatal outage (`InterfaceError`, `InternalError`, `OSError`, `MemoryError`) (#3471)."""
     if (getattr(conn, "closed", False) is True
             or getattr(conn, "broken", False) is True):
         return True
-    if _PgInterfaceError is not None and isinstance(exc, _PgInterfaceError):
-        return True
-    return isinstance(exc, (OSError, MemoryError))
+    fatal_types: tuple[type[BaseException], ...] = (OSError, MemoryError)
+    if _PgInterfaceError is not None:
+        fatal_types = (*fatal_types, _PgInterfaceError)
+    if _PgInternalError is not None:
+        fatal_types = (*fatal_types, _PgInternalError)
+    stack: list[BaseException] = [exc]
+    seen: set[int] = set()
+    while stack:
+        cur = stack.pop()
+        if id(cur) in seen:
+            continue
+        seen.add(id(cur))
+        if isinstance(cur, fatal_types):
+            return True
+        if isinstance(cur, BaseExceptionGroup):
+            stack.extend(cur.exceptions)
+        if cur.__cause__ is not None:
+            stack.append(cur.__cause__)
+        if cur.__context__ is not None:
+            stack.append(cur.__context__)
+    return False
 
 
 def _normalize_sweep_now(now: object) -> datetime:
@@ -544,6 +565,7 @@ def sweep_stale_pages(conn, *, tenant_id: str,
     pages in that subject set are sealed (used by `worker._page_lane` when
     `calendar_window` is unconfigured so any-hour harm-risk pages still
     escalate on overdue ack)."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     if isinstance(subject_kinds, (str, bytes)):
         raise TypeError(
             "subject_kinds must be a sequence of strings, not str/bytes"
