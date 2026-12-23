@@ -37,12 +37,10 @@ OP_LEAD_HANDLE = "dean-rivera-2252"
 OP_BYSTANDER_ID = "22222222-2222-4222-8222-222222222252"
 OP_BYSTANDER_HANDLE = "seat-grounds-2252"
 OP_T2_ID = "33333333-3333-4333-8333-333333332252"
-OP_SHIELD_ACTIVE_ID = "44444444-4444-4444-8444-444444442252"
-OP_SHIELD_ACTIVE_HANDLE = "shield-officer-2252"
-OP_SHIELD_INACTIVE_ID = "55555555-5555-4555-8555-555555552252"
-OP_SHIELD_INACTIVE_HANDLE = "shield-inactive-2252"
+OP_SHIELD_ACTIVE_HANDLE = "shield-officer"
+OP_SHIELD_BACKUP_HANDLE = "shield-backup"
 OP_SHIELD_CASE_TWIN_ID = "66666666-6666-4666-8666-666666662252"
-OP_SHIELD_CASE_TWIN_HANDLE = "Shield-Officer-2252"
+OP_SHIELD_CASE_TWIN_HANDLE = "Shield-Officer"
 OP_CASE_A_ID = "77777777-7777-4777-8777-777777772252"
 OP_CASE_A_HANDLE = "Dean-Rivera-Case-2252"
 OP_CASE_B_ID = "88888888-8888-4888-8888-888888882252"
@@ -70,8 +68,6 @@ class TriageSignalsW63PgTest(unittest.TestCase):
                 "display_name, password_hash, active) VALUES "
                 "(%s, %s, %s, 'Dean Rivera (Fictional)', %s, true), "
                 "(%s, %s, %s, 'Grounds Night (Fictional)', %s, true), "
-                "(%s, %s, %s, 'Shield Officer Active (Fictional)', %s, true), "
-                "(%s, %s, %s, 'Shield Officer Inactive (Fictional)', %s, false), "
                 "(%s, %s, %s, 'Shield Case Twin Non-Shield (Fictional)', %s, true), "
                 "(%s, %s, %s, 'Dean Case Upper (Fictional)', %s, true), "
                 "(%s, %s, %s, 'Dean Case Lower (Fictional)', %s, true) "
@@ -79,21 +75,31 @@ class TriageSignalsW63PgTest(unittest.TestCase):
                 (
                     OP_LEAD_ID, T1, OP_LEAD_HANDLE, FICTIONAL_BCRYPT,
                     OP_BYSTANDER_ID, T1, OP_BYSTANDER_HANDLE, FICTIONAL_BCRYPT,
-                    OP_SHIELD_ACTIVE_ID, T1, OP_SHIELD_ACTIVE_HANDLE, FICTIONAL_BCRYPT,
-                    OP_SHIELD_INACTIVE_ID, T1, OP_SHIELD_INACTIVE_HANDLE, FICTIONAL_BCRYPT,
                     OP_SHIELD_CASE_TWIN_ID, T1, OP_SHIELD_CASE_TWIN_HANDLE, FICTIONAL_BCRYPT,
                     OP_CASE_A_ID, T1, OP_CASE_A_HANDLE, FICTIONAL_BCRYPT,
                     OP_CASE_B_ID, T1, OP_CASE_B_HANDLE, FICTIONAL_BCRYPT,
                 ),
             )
+            # Verify 0137's standing seeded shield seats exist on T1 and fetch
+            # their exact operator_ids (prevents vacuous shield-role tests).
             cur.execute(
-                "INSERT INTO spine.operator_roles "
-                "(tenant_id, handle, role, granted_by) "
-                "VALUES (%s, %s, 'shield_officer', 'seed-2252'), "
-                "(%s, %s, 'shield_backup', 'seed-2252') "
-                "ON CONFLICT DO NOTHING",
-                (T1, OP_SHIELD_ACTIVE_HANDLE, T1, OP_SHIELD_INACTIVE_HANDLE),
+                "SELECT o.handle, o.operator_id::text, r.role "
+                "FROM spine.operators o "
+                "JOIN spine.operator_roles r "
+                "  ON r.tenant_id = o.tenant_id AND r.handle = o.handle "
+                "WHERE o.tenant_id = %s "
+                "  AND r.role IN ('shield_officer', 'shield_backup')",
+                (T1,),
             )
+            seeded_shields = {h: (oid, role) for h, oid, role in cur.fetchall()}
+            assert OP_SHIELD_ACTIVE_HANDLE in seeded_shields, (
+                f"Expected 0137 seeded {OP_SHIELD_ACTIVE_HANDLE!r} in {seeded_shields!r}"
+            )
+            assert OP_SHIELD_BACKUP_HANDLE in seeded_shields, (
+                f"Expected 0137 seeded {OP_SHIELD_BACKUP_HANDLE!r} in {seeded_shields!r}"
+            )
+            cls.shield_active_id = seeded_shields[OP_SHIELD_ACTIVE_HANDLE][0]
+            cls.shield_backup_id = seeded_shields[OP_SHIELD_BACKUP_HANDLE][0]
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T2,))
             cur.execute(
                 "INSERT INTO spine.operators (operator_id, tenant_id, handle, "
@@ -612,43 +618,62 @@ class TriageSignalsW63PgTest(unittest.TestCase):
         self.assertIn(default_empty, seen_v)
 
         # 2) In triage_order(): BOTH NULL and '{}' pre-routing elevated cards are
-        #    hidden from non-shield, deactivated shield, case-colliding twin
-        #    ('Shield-Officer-2252'), dirty shield spellings, and mixed
-        #    (shield + non-shield) callers.
+        #    hidden from non-shield, deactivated shield ('shield-backup' set
+        #    active=false), case-colliding twin ('Shield-Officer'), dirty/padded
+        #    shield spellings, and mixed (shield + non-shield) callers.
         app = self._app_conn(T1, autocommit=False)
-        for label, kw in (
-            ("non_shield", {"reader_seat": OP_BYSTANDER_HANDLE}),
-            ("deactivated_shield", {"reader_seat": OP_SHIELD_INACTIVE_HANDLE}),
-            ("deactivated_shield_uuid", {"operator_id": OP_SHIELD_INACTIVE_ID}),
-            ("case_twin_non_shield", {"reader_seat": OP_SHIELD_CASE_TWIN_HANDLE}),
-            ("dirty_upper_shield", {"reader_seat": OP_SHIELD_ACTIVE_HANDLE.upper()}),
-            ("dirty_zwsp_shield", {"reader_seat": "shield\u200b-officer-2252"}),
-            (
-                "mixed_shield_and_non_shield",
-                {
-                    "reader_seat": OP_SHIELD_ACTIVE_HANDLE,
-                    "operator_ref": OP_BYSTANDER_HANDLE,
-                },
-            ),
-        ):
-            with self.subTest(blocked_caller=label):
-                seen = {r["card_id"] for r in triage_order(app, tenant_id=T1, **kw)}
-                self.assertNotIn(elev_null, seen)
-                self.assertNotIn(elev_empty, seen)
-                self.assertIn(default_empty, seen)
+        with self.su.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.operators SET active = false "
+                "WHERE tenant_id = %s AND handle = %s",
+                (T1, OP_SHIELD_BACKUP_HANDLE),
+            )
+        try:
+            for label, kw in (
+                ("non_shield", {"reader_seat": OP_BYSTANDER_HANDLE}),
+                ("deactivated_shield", {"reader_seat": OP_SHIELD_BACKUP_HANDLE}),
+                ("deactivated_shield_uuid", {"operator_id": self.shield_backup_id}),
+                ("case_twin_non_shield", {"reader_seat": OP_SHIELD_CASE_TWIN_HANDLE}),
+                ("dirty_upper_shield", {"reader_seat": OP_SHIELD_ACTIVE_HANDLE.upper()}),
+                ("dirty_zwsp_shield", {"reader_seat": "shield\u200b-officer"}),
+                ("padded_shield", {"reader_seat": f"  {OP_SHIELD_ACTIVE_HANDLE}  "}),
+                (
+                    "mixed_shield_and_non_shield",
+                    {
+                        "reader_seat": OP_SHIELD_ACTIVE_HANDLE,
+                        "operator_ref": OP_BYSTANDER_HANDLE,
+                    },
+                ),
+            ):
+                with self.subTest(blocked_caller=label):
+                    seen = {r["card_id"] for r in triage_order(app, tenant_id=T1, **kw)}
+                    self.assertNotIn(elev_null, seen)
+                    self.assertNotIn(elev_empty, seen)
+                    self.assertIn(default_empty, seen)
 
-        # 3) Genuine active exact shield seat (and its operator_id UUID) sees
-        #    pre-routing NULL elevated cards via triage_order() (note '{}' is
-        #    already closed at the 0171 view layer when GUCs are set, and via
-        #    explicit kwarg with World-0 GUCs active shield sees BOTH NULL & '{}').
-        for label, kw in (
-            ("active_shield_exact", {"reader_seat": OP_SHIELD_ACTIVE_HANDLE}),
-            ("active_shield_uuid", {"operator_id": OP_SHIELD_ACTIVE_ID}),
-        ):
-            with self.subTest(allowed_shield=label):
-                seen = {r["card_id"] for r in triage_order(app, tenant_id=T1, **kw)}
-                self.assertIn(elev_null, seen)
-                self.assertIn(elev_empty, seen)
+            # 3) Genuine active exact shield seat (and its operator_id UUID,
+            #    including braced uppercase UUID) sees pre-routing elevated cards
+            #    via triage_order() (with World-0 GUCs, active shield sees BOTH
+            #    NULL & '{}').
+            for label, kw in (
+                ("active_shield_exact", {"reader_seat": OP_SHIELD_ACTIVE_HANDLE}),
+                ("active_shield_uuid", {"operator_id": self.shield_active_id}),
+                (
+                    "active_shield_braced_upper_uuid",
+                    {"operator_id": f"{{{self.shield_active_id.upper()}}}"},
+                ),
+            ):
+                with self.subTest(allowed_shield=label):
+                    seen = {r["card_id"] for r in triage_order(app, tenant_id=T1, **kw)}
+                    self.assertIn(elev_null, seen)
+                    self.assertIn(elev_empty, seen)
+        finally:
+            with self.su.cursor() as cur:
+                cur.execute(
+                    "UPDATE spine.operators SET active = true "
+                    "WHERE tenant_id = %s AND handle = %s",
+                    (T1, OP_SHIELD_BACKUP_HANDLE),
+                )
 
     def test_pg_default_ignorable_cn_and_noncharacters_parity_and_corrupted_closed(self):
         special_chars = [
@@ -707,29 +732,39 @@ class TriageSignalsW63PgTest(unittest.TestCase):
 
     def test_pg_3724_distinct_case_sensitive_operators_no_cross_row_fusion(self):
         # Distinct 0092 rows: (OP_CASE_A_ID, 'Dean-Rivera-Case-2252') and
-        # (OP_CASE_B_ID, 'dean-rivera-case-2252'). Card implicates ONLY OP_CASE_A_ID.
-        elev_only_a = self._seed_card(
+        # (OP_CASE_B_ID, 'dean-rivera-case-2252').
+        elev_only_a_uuid = self._seed_card(
             shield_level="elevated",
             implicated_refs=[OP_CASE_A_ID],
         )
+        elev_only_a_handle = self._seed_card(
+            shield_level="elevated",
+            implicated_refs=[OP_CASE_A_HANDLE],
+        )
+        elev_unmatched_upper = self._seed_card(
+            shield_level="elevated",
+            implicated_refs=[OP_CASE_A_HANDLE.upper()],
+        )
         app = self._app_conn(T1, autocommit=False)
 
-        # Innocent OP_CASE_B_ID (and its exact handle) MUST NOT be fused with OP_CASE_A_ID.
-        seen_b_uuid = {
-            r["card_id"]
-            for r in triage_order(app, tenant_id=T1, operator_id=OP_CASE_B_ID)
-        }
-        self.assertIn(elev_only_a, seen_b_uuid)
-        seen_b_handle = {
-            r["card_id"]
-            for r in triage_order(
-                app, tenant_id=T1, reader_seat=OP_CASE_B_HANDLE
-            )
-        }
-        self.assertIn(elev_only_a, seen_b_handle)
+        # Innocent OP_CASE_B_ID (and its exact handle) MUST NOT be fused with
+        # OP_CASE_A_ID / OP_CASE_A_HANDLE, while an unmatched case-variant
+        # implicated ref ('DEAN-RIVERA-CASE-2252') fails CLOSED for BOTH!
+        for label, kw in (
+            ("innocent_b_uuid", {"operator_id": OP_CASE_B_ID}),
+            ("innocent_b_handle", {"reader_seat": OP_CASE_B_HANDLE}),
+        ):
+            with self.subTest(caller=label):
+                seen = {
+                    r["card_id"]
+                    for r in triage_order(app, tenant_id=T1, **kw)
+                }
+                self.assertIn(elev_only_a_uuid, seen)
+                self.assertIn(elev_only_a_handle, seen)
+                self.assertNotIn(elev_unmatched_upper, seen)
 
         # Implicated OP_CASE_A_ID, its exact handle, AND unmatched case-variant
-        # 'DEAN-RIVERA-CASE-2252' MUST all be blocked.
+        # 'DEAN-RIVERA-CASE-2252' MUST all be blocked on all three cards.
         for label, kw in (
             ("implicated_uuid", {"operator_id": OP_CASE_A_ID}),
             ("implicated_exact_handle", {"reader_seat": OP_CASE_A_HANDLE}),
@@ -743,7 +778,9 @@ class TriageSignalsW63PgTest(unittest.TestCase):
                     r["card_id"]
                     for r in triage_order(app, tenant_id=T1, **kw)
                 }
-                self.assertNotIn(elev_only_a, seen)
+                self.assertNotIn(elev_only_a_uuid, seen)
+                self.assertNotIn(elev_only_a_handle, seen)
+                self.assertNotIn(elev_unmatched_upper, seen)
 
 
 if __name__ == "__main__":
