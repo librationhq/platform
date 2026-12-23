@@ -412,36 +412,7 @@ def _policy_blob(repo, rev, path, entries):
 
 def _is_apply_probe_path(path):
     """Whether `path` (raw, slash-normalized, or case/Unicode-folded) enters `db/apply_probe_*.py`."""
-    def _matches(parts):
-        if len(parts) < 2:
-            return False
-        first, second = parts[0], parts[1]
-        stripped = second.rstrip(". ")
-        return first == "db" and (
-            (second.startswith("apply_probe_") and second.endswith(".py"))
-            or (stripped.startswith("apply_probe_") and stripped.endswith(".py"))
-        )
-
-    slash = path.replace("\\", "/")
-    if _matches(slash.split("/")):
-        return True
-    norm = tier._norm(slash)
-    if norm is not None and _matches(norm.split("/")):
-        return True
-    try:
-        parts = tier._folded_parts(norm if norm is not None else slash)
-        if _matches(parts):
-            return True
-        if _matches(tier._folded_parts("/".join(parts))):
-            return True
-    except (tier.PortableNameError, tier.UnwritablePathError):
-        raw_parts = (norm or slash).split("/")
-        if len(raw_parts) >= 2 and raw_parts[0].lower() == "db":
-            seg = raw_parts[1].lower().rstrip(". ")
-            if seg.startswith("apply_probe_") and seg.endswith(".py"):
-                return True
-        return False
-    return False
+    return tier.is_apply_probe_path(path)
 
 
 def _safe_probe_label(path, m):
@@ -454,7 +425,8 @@ def _safe_probe_label(path, m):
     return shown(path)
 
 
-def _require_probe_enrollment(repo, base, head, start, trust_at=None):
+def _require_probe_enrollment(repo, base, head, start, trust_at=None, *,
+                              bound_head=None, require_bound_head=False):
     """The base owns the first edit through the protected map and owner files."""
     changes = {path: status for status, path in tier.read_changes_git(start, head, repo)}
     probes = [path for path in changes if _is_apply_probe_path(path)]
@@ -483,6 +455,20 @@ def _require_probe_enrollment(repo, base, head, start, trust_at=None):
         policy_base = trust_rev
     else:
         policy_base = base
+
+    if require_bound_head or bound_head is not None:
+        if not isinstance(bound_head, str) or not HEX40.fullmatch(bound_head.lower()):
+            raise ValueError("probe enrollment requires a valid bound commit")
+        bound = subprocess.run(["git", "-C", repo, "rev-parse", "--verify", "--quiet", "--end-of-options",
+                                bound_head + "^{commit}"], capture_output=True, text=True)
+        bound_rev = bound.stdout.strip()
+        if bound.returncode != 0 or not HEX40.fullmatch(bound_rev) or bound_rev != bound_head.lower():
+            raise ValueError("probe enrollment requires a readable bound commit")
+        bound_anc = subprocess.run(["git", "-C", repo, "merge-base", "--is-ancestor", "--end-of-options",
+                                    policy_base, bound_rev], capture_output=True)
+        if bound_anc.returncode != 0:
+            raise ValueError("probe enrollment requires a branch based on current main. Update the branch "
+                             "or replay only its outstanding contribution on current main, then run the checks again.")
 
     map_path, owners_path = "road/path_map.toml", ".github/CODEOWNERS"
     at_head = _tree_entries(repo, head, [map_path, owners_path, *probes])
@@ -544,7 +530,8 @@ def _read_speculative_landings(base, repo, trust_rev):
     return landings[::-1]
 
 
-def tier_flags(repo, base, head, tree=None, trust_at=None, *, require_probe_enrollment=False):
+def tier_flags(repo, base, head, tree=None, trust_at=None, *,
+               require_probe_enrollment=False, bound_head=None, require_bound_head=False):
     """Run road/tier.py on the change from the merge base of base and head to head: two commits' trees are
     compared, nothing is checked out. Trust is read at `trust_at` when given (main's tip), else at `base` itself,
     not at the merge base: a change cut from an old commit must not carry that old commit's trust. tree: a checkout
@@ -555,7 +542,8 @@ def tier_flags(repo, base, head, tree=None, trust_at=None, *, require_probe_enro
         return dict(FULL), {"line": f"the tier could not be computed ({type(e).__name__}: {e}): "
                                     "the change carries the full weight", "reasons": {}}
     if require_probe_enrollment:
-        _require_probe_enrollment(repo, base, head, start, trust_at=trust_at)
+        _require_probe_enrollment(repo, base, head, start, trust_at=trust_at,
+                                  bound_head=bound_head, require_bound_head=require_bound_head)
     try:
         trust_rev = (subprocess.run(["git", "-C", repo, "rev-parse", "--verify", "--quiet", "--end-of-options",
                                      trust_at + "^{commit}"], capture_output=True, text=True, check=True).stdout.strip()
@@ -910,7 +898,9 @@ def _say(text, key="GITHUB_STEP_SUMMARY"):
 def cmd_plan(a):
     plan(a.event, a.mode, FULL, a.for_)  # an event or a mode with no plan is refused before anything runs
     flags, answer = tier_flags(a.repo or ".", a.base, a.head, a.tree or None, a.trust_at,
-                               require_probe_enrollment=(a.event == "pull_request_target" or a.for_ == "road"))
+                               require_probe_enrollment=(a.event == "pull_request_target" or a.for_ == "road"),
+                               bound_head=(a.bound_head if a.event == "merge_group" else None),
+                               require_bound_head=(a.event == "merge_group" and a.for_ == "road"))
     need = plan(a.event, a.mode, flags, a.for_)
     out = {**{f: flags[f] for f in FLAGS}, **{"run_" + j: need[j] for j in JOBS}}
     if os.environ.get("GITHUB_OUTPUT"):

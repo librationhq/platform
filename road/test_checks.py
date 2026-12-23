@@ -2472,6 +2472,97 @@ class ProbeEnrollment(Tmp):
         self.assertIn("(TEST 1)", r_fresh.stdout)
         self.assertIn("founder | no", r_fresh.stdout)
 
+    def _run_merge_group_plan(self, base, head, *, trust_at, bound_head=None):
+        with tempfile.TemporaryDirectory() as out_dir:
+            out_path = os.path.join(out_dir, "github_output")
+            cmd = [sys.executable, "-B", os.path.join(self.road, "decide.py"), "plan",
+                   "--event", "merge_group", "--for", "road",
+                   "--base", base, "--head", head, "--repo", self.dir, "--trust-at", trust_at]
+            if bound_head is not None:
+                cmd += ["--bound-head", bound_head]
+            env = {**own_env(), "GITHUB_OUTPUT": out_path}
+            res = subprocess.run(cmd, capture_output=True, text=True, env=env)
+            output = Path(out_path).read_text(encoding="utf-8") if os.path.exists(out_path) else ""
+            return res, output
+
+    def _merge_candidate(self, base, pr_head, message="merge group candidate"):
+        tree = git(self.dir, "merge-tree", "--write-tree", base, pr_head).split("\n")[0]
+        return git(self.dir, "commit-tree", tree, "-p", base, "-m", message)
+
+    def test_merge_group_checks_bound_head_ancestry_against_policy_base(self):
+        m0 = self.base
+        # Case 1A: stale new probe PR cut from M0 behind advanced main M1.
+        git(self.dir, "checkout", "-q", "--detach", m0)
+        pr_1a = commit(self.dir, "stale probe 1a", **{"db/apply_probe_stale_1a.py": "def probe(q): pass\n"})
+        git(self.dir, "checkout", "-q", "--detach", m0)
+        m1 = commit(self.dir, "advance main m1", **{"docs/m1.md": "m1\n"})
+        cand_1a = self._merge_candidate(m1, pr_1a, "candidate 1a (#1)")
+        r_1a, out_1a = self._run_merge_group_plan(m1, cand_1a, trust_at=m1, bound_head=pr_1a)
+        self.assertEqual(r_1a.returncode, 2, r_1a.stdout + r_1a.stderr)
+        self.assertEqual(out_1a, "")
+        self.assertIn("current main", r_1a.stderr)
+
+        # Case 1B: stale sibling probe PR cut before squash+enroll landed on M2.
+        git(self.dir, "checkout", "-q", "--detach", m0)
+        self.add_probe()
+        enrolled = self.enroll(self.path)
+        sibling = commit(self.dir, "stale sibling", **{self.new_name: "second fictional probe\n"})
+        git(self.dir, "checkout", "-q", "--detach", m1)
+        git(self.dir, "merge", "--squash", enrolled)
+        commit(self.dir, "land first probe and enrollment")
+        other = "db/apply_probe_other.py"
+        put(self.dir, other, "third fictional probe\n")
+        map_file = os.path.join(self.dir, "road/path_map.toml")
+        with open(map_file, encoding="utf-8") as stream:
+            current = stream.read()
+        anchor = '  { glob = "db/apply_harness.py", class = "FLOOR-TEST" },\n'
+        rule = f'  {{ glob = "{other}", class = "FLOOR-TEST" }},\n'
+        self.assertEqual(current.count(anchor), 1)
+        put(self.dir, "road/path_map.toml", current.replace(anchor, anchor + rule))
+        put(self.dir, ".github/CODEOWNERS", codeowners.render(tier.load_map(map_file)))
+        m2 = commit(self.dir, "land separate enrollment m2")
+        sib_cand = self._merge_candidate(m2, sibling, "candidate 1b (#2)")
+        r_1b, out_1b = self._run_merge_group_plan(m2, sib_cand, trust_at=m2, bound_head=sibling)
+        self.assertEqual(r_1b.returncode, 2, r_1b.stdout + r_1b.stderr)
+        self.assertEqual(out_1b, "")
+        self.assertIn("current main", r_1b.stderr)
+
+        # Case 1C: stale probe PR cut from M0 behind valid non-wall speculative predecessor B atop M2.
+        git(self.dir, "checkout", "-q", "--detach", m2)
+        pred_b = commit(self.dir, "non-wall speculative predecessor", **{"docs/spec.md": "speculative\n"})
+        git(self.dir, "checkout", "-q", "--detach", m0)
+        pr_1c = commit(self.dir, "stale probe 1c", **{"db/apply_probe_stale_1c.py": "def probe(q): pass\n"})
+        spec_cand = self._merge_candidate(pred_b, pr_1c, "candidate 1c (#3)")
+        r_1c, out_1c = self._run_merge_group_plan(pred_b, spec_cand, trust_at=m2, bound_head=pr_1c)
+        self.assertEqual(r_1c.returncode, 2, r_1c.stdout + r_1c.stderr)
+        self.assertEqual(out_1c, "")
+        self.assertIn("current main", r_1c.stderr)
+
+        # Positive controls: fresh probe PR cut from M2 passes both directly on M2 and behind B.
+        git(self.dir, "checkout", "-q", "--detach", m2)
+        fresh = commit(self.dir, "fresh probe", **{"db/apply_probe_fresh_ctrl.py": "def probe(q): pass\n"})
+        fresh_cand = self._merge_candidate(m2, fresh, "fresh candidate (#4)")
+        r_ok, out_ok = self._run_merge_group_plan(m2, fresh_cand, trust_at=m2, bound_head=fresh)
+        self.assertEqual(r_ok.returncode, 0, r_ok.stdout + r_ok.stderr)
+        self.assertIn("(TEST 1)", r_ok.stdout)
+        self.assertIn("founder | no", r_ok.stdout)
+        self.assertIn("run_attack=true", out_ok)
+
+        spec_fresh_cand = self._merge_candidate(pred_b, fresh, "speculative fresh candidate (#5)")
+        r_spec_ok, out_spec_ok = self._run_merge_group_plan(pred_b, spec_fresh_cand, trust_at=m2, bound_head=fresh)
+        self.assertEqual(r_spec_ok.returncode, 0, r_spec_ok.stdout + r_spec_ok.stderr)
+        self.assertIn("(TEST 1)", r_spec_ok.stdout)
+        self.assertIn("founder | no", r_spec_ok.stdout)
+        self.assertIn("run_attack=true", out_spec_ok)
+
+        # Missing, empty, invalid, and unreadable --bound-head all fail closed without writing GITHUB_OUTPUT.
+        for label, bad_bound in (("missing", None), ("empty", ""), ("non_hex", "not-a-sha"), ("unreadable", "0" * 40)):
+            with self.subTest(bound_head=label):
+                r_bad, out_bad = self._run_merge_group_plan(m2, fresh_cand, trust_at=m2, bound_head=bad_bound)
+                self.assertEqual(r_bad.returncode, 2, r_bad.stdout + r_bad.stderr)
+                self.assertEqual(out_bad, "")
+                self.assertIn("probe enrollment", r_bad.stderr)
+
 
 class CanonPins(Tmp):
     def test_each_recovered_floor_source_requires_its_exact_bytes(self):
