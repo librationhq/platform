@@ -241,12 +241,15 @@ class OpenAIRefusalAdapterTest(unittest.TestCase):
     def test_empty_null_and_malformed_refusal_fields_never_crash_or_fake_progress(self):
         for frame in (
             {"choices": [{"index": 0, "delta": {"role": "assistant", "refusal": ""}}]},
+            {"choices": [{"index": 0, "delta": {"role": "assistant", "refusal": "   "}}]},
+            {"choices": [{"index": 0, "delta": {"refusal": "\n\t"}}]},
             {"choices": [{"index": 0, "delta": {"role": "assistant", "refusal": None}}]},
             {"choices": [{"index": 0, "delta": {"refusal": 42}}]},
             {"choices": [{"index": 0, "delta": {"refusal": True}}]},
             {"choices": [{"index": 0, "delta": {"refusal": {"reason": "policy"}}}]},
             {"choices": [{"index": 0, "delta": {"refusal": ["nope"]}}]},
             {"choices": [{"index": 0, "message": {"refusal": ""}}]},
+            {"choices": [{"index": 0, "message": {"refusal": "  \n"}}]},
             {"choices": [{"index": 0, "message": {"refusal": None}}]},
             {"choices": [{"index": 0, "message": "not-a-dict"}]},
             {"choices": [{"index": 0, "delta": "not-a-dict"}]},
@@ -263,6 +266,24 @@ class OpenAIRefusalAdapterTest(unittest.TestCase):
         raw = json.dumps({"choices": [{"index": 0, "delta": {},
                                        "finish_reason": "content_filter"}]})
         self.assertIsNone(openai_error_of(raw))
+
+    def test_content_filter_truncated_without_done_raises_stream_truncated(self):
+        """A stream carrying finish_reason='content_filter' that closes without
+        [DONE] must keep its transport meaning (StreamTruncated), never silently
+        classify as a completed refusal."""
+        def respond(peer: socket.socket, _body: bytes):
+            _write_sse_stream(peer, [
+                {"model": "kimi-k3", "choices": [
+                    {"index": 0, "delta": {}, "finish_reason": "content_filter"}]},
+            ])
+
+        call = provider.make_openai_compat_call(
+            model="kimi-k3", api_key="fictional-key",
+            first_progress_seconds=1.0, hard_timeout_seconds=5.0,
+            max_completion_tokens=256, host="127.0.0.1", port=47123, tls=False)
+        with _socketpair_http_server(respond):
+            with self.assertRaises(StreamTruncated):
+                call("u1", "prompt", lambda: None)
 
 
 class OpenAIRefusalWireProviderTest(unittest.TestCase):

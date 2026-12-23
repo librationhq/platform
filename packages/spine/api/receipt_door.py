@@ -255,6 +255,13 @@ WHY_TOO_LONG = ("Your contest was not sent because it is longer than 20,000 "
 WHY_UNKEEPABLE = ("Your contest was not sent because it had a character this "
                   "page cannot keep. It has been taken out below: check your "
                   "words and send it again.")
+WHY_NOT_SENT = ("Your contest was not sent. Check your words below and send "
+                "it again.")
+#: Upper bound (UTF-8 bytes) on the HTML-escaped `words` value echoed into a
+#: 422 textarea (`_keepable`), preventing 6x HTML-entity reflection
+#: amplification (`"` -> `&quot;`) while keeping normal over-limit edits
+#: intact (#3129; shared with `ask_door.py`).
+_KEEPABLE_MAX_ESCAPED_BYTES = 24_576
 #: The states whose page adds D11 (PLAN-V2 §1.4).
 _STILL_OPEN = {"received", "unrouted", "routed", "reopened"}
 
@@ -728,8 +735,22 @@ def _page(*said: str) -> str:
 
 
 def _keepable(words: str) -> str:
-    """Her words, re-shown: what the page cannot keep taken out."""
-    return words.replace("\x00", "").encode("utf-8", "ignore").decode("utf-8")
+    """Her words, re-shown: what the page cannot keep taken out, capped so
+    HTML-entity escaping cannot amplify an oversized submission (#3129)."""
+    cleaned = words.replace("\x00", "").encode("utf-8", "ignore").decode("utf-8")
+    if len(cleaned) * 6 <= _KEEPABLE_MAX_ESCAPED_BYTES:
+        return cleaned
+    prefix = cleaned[:_KEEPABLE_MAX_ESCAPED_BYTES]
+    if len(html.escape(prefix).encode("utf-8")) <= _KEEPABLE_MAX_ESCAPED_BYTES:
+        return prefix
+    lo, hi = 0, len(prefix)
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        if len(html.escape(prefix[:mid]).encode("utf-8")) <= _KEEPABLE_MAX_ESCAPED_BYTES:
+            lo = mid
+        else:
+            hi = mid - 1
+    return prefix[:lo]
 
 
 def _why_refused(words: str) -> str:
@@ -740,7 +761,9 @@ def _why_refused(words: str) -> str:
         return WHY_UNKEEPABLE
     if not has_visible_character(words):
         return WHY_EMPTY
-    return WHY_TOO_LONG
+    if len(words) > 20_000:
+        return WHY_TOO_LONG
+    return WHY_NOT_SENT
 
 
 def _form(words: str = "") -> str:

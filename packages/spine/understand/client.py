@@ -556,16 +556,19 @@ def openai_is_progress(data: str) -> bool:
     first-token-clock question for both.
 
     Progress is THE MODEL ANSWERING on the consumed choice (`choices[0]`):
-    a non-empty `content`, `reasoning_content`, or `refusal` delta (K3's
-    thinking phase and native safety refusals are progress — never silence),
-    a non-empty `message.refusal`, a `finish_reason` of `"content_filter"`
-    or `"refusal"` (a pre-output refusal must not die as `first_progress`
-    before its trailing usage chunk and `[DONE]`), or a `usage` frame
-    (top-level or Moonshot's legacy `choices[0].usage`) carrying at least
-    one valid non-bool non-negative `int` token count (`prompt_tokens` or
+    a non-empty `content` or `reasoning_content` delta (K3's thinking phase
+    is progress — never silence), a non-whitespace `delta.refusal` or
+    `message.refusal` (native safety refusals are progress, whereas
+    whitespace-only refusal chunks cannot hold the `first_progress`
+    watchdog open), a `finish_reason` of `"content_filter"` or `"refusal"`
+    (a pre-output refusal must not die as `first_progress` before its
+    trailing usage chunk and `[DONE]`), or a `usage` frame (top-level or
+    Moonshot's legacy `choices[0].usage`) carrying at least one valid
+    non-bool non-negative `int` token count (`prompt_tokens` or
     `completion_tokens`). NOT progress: `[DONE]`, garbage, `{}`-shaped
-    keep-alives, empty/invalid `usage` dicts, empty deltas, the bare role
-    handshake, `choices[1+]`, and unconsumed `tool_calls` fragments.
+    keep-alives, empty/invalid `usage` dicts, empty deltas, whitespace-only
+    refusal chunks, the bare role handshake, `choices[1+]`, and unconsumed
+    `tool_calls` fragments.
     """
     try:
         frame = _loads_strict(data)
@@ -592,11 +595,11 @@ def openai_is_progress(data: str) -> bool:
         if isinstance(delta.get("reasoning_content"), str) \
                 and delta["reasoning_content"]:
             return True
-        if isinstance(delta.get("refusal"), str) and delta["refusal"]:
+        if isinstance(delta.get("refusal"), str) and delta["refusal"].strip():
             return True
     message = first.get("message")
     if isinstance(message, dict):
-        if isinstance(message.get("refusal"), str) and message["refusal"]:
+        if isinstance(message.get("refusal"), str) and message["refusal"].strip():
             return True
     return False
 

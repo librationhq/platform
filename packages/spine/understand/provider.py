@@ -290,6 +290,10 @@ def _openai_refused(events: list[str]) -> bool:
     - `choices[*].finish_reason` in `{"content_filter", "refusal"}`.
 
     Uses `_loads_strict` matching `_assemble_openai` and `_anthropic_refused`.
+    Unlike `openai_is_progress` (which tracks `choices[0]` only, matching
+    `#2854` token/text consumption), this post-`[DONE]` check intentionally
+    scans all `choices[*]` so any provider refusal fails safe toward bare
+    `Abstained(cause="refusal")`.
     Refusal prose is discarded so untrusted wire text never enters
     unerasable `ai_runs` rows: the caller seals a bare
     `Abstained(cause="refusal")` (`detail=None`, `failure_kind=None`),

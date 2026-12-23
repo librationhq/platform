@@ -664,30 +664,11 @@ def _why(words: str) -> str:
     return WHY_TOO_LONG
 
 
-#: Upper bound (UTF-8 bytes) on the HTML-escaped `words` value echoed into the
-#: `/ask` 422 textarea (`_keepable`), preventing 6x HTML-entity reflection
-#: amplification (`"` -> `&quot;`, 260 KiB -> 1.56 MiB) while keeping normal
-#: over-limit edits intact (#3129).
-_KEEPABLE_MAX_ESCAPED_BYTES = 24_576
-
-
-def _keepable(words: str) -> str:
-    """Her words, re-shown: what the page cannot keep taken out, capped so
-    HTML-entity escaping cannot amplify an oversized submission."""
-    cleaned = words.replace("\x00", "").encode("utf-8", "ignore").decode("utf-8")
-    if len(cleaned) * 6 <= _KEEPABLE_MAX_ESCAPED_BYTES:
-        return cleaned
-    prefix = cleaned[:_KEEPABLE_MAX_ESCAPED_BYTES]
-    if len(html.escape(prefix).encode("utf-8")) <= _KEEPABLE_MAX_ESCAPED_BYTES:
-        return prefix
-    lo, hi = 0, len(prefix)
-    while lo < hi:
-        mid = (lo + hi + 1) // 2
-        if len(html.escape(prefix[:mid]).encode("utf-8")) <= _KEEPABLE_MAX_ESCAPED_BYTES:
-            lo = mid
-        else:
-            hi = mid - 1
-    return prefix[:lo]
+#: Upper bound (UTF-8 bytes) and helper shared from `receipt_door` so both
+#: 422 textareas prevent 6x HTML-entity reflection amplification identically
+#: (#3129).
+_KEEPABLE_MAX_ESCAPED_BYTES = receipt_door._KEEPABLE_MAX_ESCAPED_BYTES
+_keepable = receipt_door._keepable
 
 
 #: Fallback ceiling matching `door.ReportIn.content_text`'s `max_length`

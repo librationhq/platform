@@ -250,13 +250,54 @@ class ReceiptDoorSeam1Test(unittest.TestCase):
                 seal_mock.assert_called_once()
 
     def test_routine_error_sentences_are_short(self):
-        for constant in (door.WHY_EMPTY, door.WHY_TOO_LONG, door.WHY_UNKEEPABLE):
+        for constant in (door.WHY_EMPTY, door.WHY_TOO_LONG,
+                         door.WHY_UNKEEPABLE, door.WHY_NOT_SENT):
             sentences = [s.strip() for s in re.split(r"[.!?]+", constant) if s.strip()]
             self.assertTrue(sentences)
             for sentence in sentences:
                 self.assertLessEqual(
                     len(sentence.split()), 20,
                     f"sentence exceeds 20 words: {sentence!r}")
+
+    def test_why_refused_returns_neutral_fallback_for_short_storable_words(self):
+        self.assertEqual(door._why_refused("fire"), door.WHY_NOT_SENT)
+        self.assertNotEqual(door._why_refused("fire"), door.WHY_TOO_LONG)
+        self.assertEqual(door._why_refused("   "), door.WHY_EMPTY)
+        self.assertEqual(door._why_refused("fire\x00now"), door.WHY_UNKEEPABLE)
+        self.assertEqual(door._why_refused("fire " + "x" * 20_000), door.WHY_TOO_LONG)
+
+    def test_emergency_contest_caps_html_entity_amplification_in_422_textarea(self):
+        from packages.spine.api import ask_door
+        self.assertIs(ask_door._KEEPABLE_MAX_ESCAPED_BYTES, door._KEEPABLE_MAX_ESCAPED_BYTES)
+        self.assertIs(ask_door._keepable, door._keepable)
+
+        # Direct boundary: 262,000 quotes would amplify to >1.57 MiB escaped.
+        import html as _html
+        capped = door._keepable("fire " + '"' * 262_000)
+        self.assertLessEqual(
+            len(_html.escape(capped).encode("utf-8")),
+            door._KEEPABLE_MAX_ESCAPED_BYTES)
+
+        # HTTP boundary: 85,000 quotes URL-encoded (~255 KB, under 262 KiB cap)
+        # would amplify to ~510 KB escaped without `_keepable`'s cap.
+        with mock.patch.object(api, "_conn", _fake_conn), \
+                mock.patch.object(appeal, "submit_appeal") as submit_mock, \
+                mock.patch.object(door, "status", return_value=_status()), \
+                mock.patch.object(access, "seal_page") as seal_mock:
+            r = self.client.post(
+                f"/r/{self.receipt}",
+                data={"why": "fire " + '"' * 85_000})
+        self.assertEqual(r.status_code, 422, r.text[:200])
+        submit_mock.assert_not_called()
+        seal_mock.assert_not_called()
+        self.assertIn(f"<h1>{door.DEFLECTION_HEADING}</h1>", r.text)
+        m = re.search(r"<textarea[^>]*>(.*)</textarea>", r.text, re.DOTALL)
+        self.assertIsNotNone(m)
+        echoed = m.group(1)
+        self.assertTrue(echoed.startswith("fire &quot;"))
+        self.assertLessEqual(
+            len(echoed.encode("utf-8")),
+            door._KEEPABLE_MAX_ESCAPED_BYTES)
 
 
 if __name__ == "__main__":
