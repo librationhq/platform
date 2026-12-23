@@ -5,11 +5,14 @@ Zero network, zero database, fictional data only; standard library only (Python 
 """
 import importlib.util
 import os
+from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import textwrap
 import unittest
+import warnings
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -286,6 +289,97 @@ class MigrationProbeDiscovery(unittest.TestCase):
             apply_probes._decode_query_request({"sql_b64": "U0VMRUNUIDE7"}),
             (b"SELECT 1;", {}),
         )
+
+    def test_apply_harness_preserves_oracle_ref_and_database_ref_stays_closed(self):
+        guest_dir = os.path.join(HERE, "runner", "guest-image")
+        inserted = False
+        if guest_dir not in sys.path:
+            sys.path.insert(0, guest_dir)
+            inserted = True
+        try:
+            db_spec = importlib.util.spec_from_file_location(
+                "_apply_probes_test_db_image", os.path.join(guest_dir, "database_image.py")
+            )
+            database_image = importlib.util.module_from_spec(db_spec)
+            db_spec.loader.exec_module(database_image)
+            prov_spec = importlib.util.spec_from_file_location(
+                "_apply_probes_test_prov_image", os.path.join(guest_dir, "provision_image.py")
+            )
+            provision_image = importlib.util.module_from_spec(prov_spec)
+            prov_spec.loader.exec_module(provision_image)
+        finally:
+            if inserted and guest_dir in sys.path:
+                sys.path.remove(guest_dir)
+
+        shared = database_image.database_ref(Path(ROOT, "packages/spine/tests/db_util.py").read_bytes())
+        harness_bytes = Path(ROOT, "db/apply_harness.py").read_bytes()
+        # Isolate from main's single pre-existing `check.count("::text")` call.
+        isolated = harness_bytes.replace(
+            b'check.count("::text")',
+            b'(len(check.split("::text")) - 1)',
+            1,
+        )
+        self.assertEqual(provision_image.oracle_ref(isolated, shared), shared)
+
+        blocked_db_util = (
+            f"IMAGE = {shared!r}\n"
+            "from road import apply_probes\n"
+            "def start_db():\n"
+            "    return apply_probes.declared_insert_only_tables()\n"
+        )
+        with self.assertRaises(ValueError):
+            database_image.database_ref(blocked_db_util.encode("utf-8"))
+
+    def test_run_migration_probes_refuses_generator_async_and_callable_generator_noops(self):
+        cases = (
+            ("generator", "def probe(query):\n    assert False, 'generator probe never ran'\n    yield\n"),
+            ("async_def", "async def probe(query):\n    assert False, 'async probe never ran'\n"),
+            (
+                "callable_returning_generator",
+                "class Probe:\n"
+                "    def __call__(self, query):\n"
+                "        assert False, 'callable generator probe never ran'\n"
+                "        yield\n"
+                "probe = Probe()\n",
+            ),
+        )
+        for label, source in cases:
+            with self.subTest(kind=label):
+                put(self.dir, "apply_probe_noop.py", source)
+                ran = []
+                with warnings.catch_warnings():
+                    warnings.simplefilter("error", RuntimeWarning)
+                    with self.assertRaisesRegex(ValueError, "synchronous"):
+                        self.harness.run_migration_probes(ran.append, self.dir)
+                self.assertEqual(ran, [])
+
+    def test_apply_harness_never_opens_or_executes_wall_founder_dossier_probes(self):
+        if HERE not in sys.path:
+            sys.path.insert(0, HERE)
+        import tier
+
+        m = tier.load_map(os.path.join(HERE, "path_map.toml"))
+        founder_leaf = "apply_probe_fictional_dossier_secret.py"
+        self.assertEqual(tier.classify(f"db/{founder_leaf}", m)[0], "WALL-FOUNDER")
+        put(
+            self.dir,
+            founder_leaf,
+            'INSERT_ONLY_TABLES = ("spine.fictional_dossier_table",)\n'
+            'def probe(q):\n'
+            '    q("RAN_WALL_FOUNDER_FILE")\n',
+        )
+        tables = set()
+        try:
+            tables = self.harness.declared_insert_only_tables(self.dir)
+        except ValueError as exc:
+            self.assertNotIn("fictional_dossier_secret", str(exc))
+        self.assertNotIn("spine.fictional_dossier_table", tables)
+        called = []
+        try:
+            self.harness.run_migration_probes(called.append, self.dir)
+        except ValueError as exc:
+            self.assertNotIn("fictional_dossier_secret", str(exc))
+        self.assertEqual(called, [])
 
 
 if __name__ == "__main__":
