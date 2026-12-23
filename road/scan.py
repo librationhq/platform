@@ -231,7 +231,15 @@ PATH_START = re.compile(
 # Unicode, escape decoding, and key-tail compaction helpers
 # ---------------------------------------------------------------------------
 
+_FAST_INVIS = frozenset("\u200b\u200c\u200d\u200e\u200f\ufeff\u00ad\u2060\u2061\u2062\u2063\u2064")
+_CSI_SIMPLE = re.compile(r"[\x20-\x3f]*[\x40-\x7e]")
+_CSI_PARAM = re.compile(r"[\x20-\x3f]+")
+_OSC_BEL_FAST = re.compile(r"(?:\x1b\][^\x07\x1b\x18\x1a\x80-\x9f]*\x07)+")
+
+
 def _is_invis(c, o):
+    if c in _FAST_INVIS:
+        return True
     return (
         o < 0x20
         or o == 0x7F
@@ -355,6 +363,7 @@ def _key_chars_possible(cs):
     has_oai = (
         "T" in cs and "3" in cs and "B" in cs and "l" in cs
         and "b" in cs and "k" in cs and "F" in cs and "J" in cs
+        and cs.rfind("J") - cs.find("s") >= 73
     )
     return has_ant or has_oai
 
@@ -454,10 +463,9 @@ def _dk_update(dk_bufs, d, dk_c):
     if (
         len(dk_bufs) == 1
         and dk_bufs[0].endswith(_KEY_SENTINEL)
-        and (
-            (len(d) == 1 and " " <= d <= "~" and d not in "s\\")
-            or (len(d) == 2 and d[0] == "\\" and " " <= d[1] <= "~" and d[1] not in "sxuUN\\")
-        )
+        and "s" not in d
+        and d.isascii()
+        and not CONTROL.search(d)
     ):
         return (dk_bufs, dk_c)
     if dk_c and not _esc_open(d) and not _OSC_AB.search(d) and _NEED_STRIP.search(d):
@@ -575,6 +583,22 @@ def _kt_hit(cs):
     # trimming earlier decoy controls avoids multiplying strip modes in key_tail().
     if (m := _SK_PFX.search(cs)) and m.start() > 0 and "s" not in cs[:m.start()]:
         cs = cs[m.start():]
+    if (
+        cs
+        and "\x1b[" not in cs
+        and "\x9b" not in cs
+        and cs[-1].isascii()
+        and " " <= cs[-1] <= "~"
+        and cs[-1] != "A"
+        and not _OSC_END.search(cs)
+        and cs[-2:-1] != "\x1b"
+        and cs[-3:-2] != "\x1b"
+        and not (
+            "T" in cs and "3" in cs and "B" in cs and "l" in cs
+            and "b" in cs and "k" in cs and "F" in cs and "J" in cs
+        )
+    ):
+        return False
     sig = _ansi_sig(cs)
     for m in _strip_modes(cs, sig, False):
         if _KEY_TAIL.search(
@@ -640,6 +664,9 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
     tok_o = 0
     line_s = 0
     line_o = 0
+    line_has_v = False
+    only_bel_osc = "\x9c" not in text and "\x18" not in text and "\x1a" not in text and "\x1b\\" not in text
+    is_ascii_text = text.isascii()
     ns = nm.start()
     sc = [(n, -1), (n, (n, -1)), (n, (n, -1))]
     last_str = (
@@ -686,6 +713,24 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
             use_end = kind == str_ab
         if not use_end and pos + 1 < n and text[pos] == "\x1b" and text[pos + 1] != "\\":
             return pos
+        if osc and only_bel_osc and str_ab != "3":
+            if use_end:
+                q = text.find("\x07", pos)
+                if q != -1:
+                    return q + 1
+                if upd:
+                    no_osc = min(no_osc, pos)
+                return pos
+            if is_ascii_text:
+                q_bel = text.find("\x07", pos)
+                q_esc = text.find("\x1b", pos)
+                if q_esc != -1 and (q_bel == -1 or q_esc < q_bel):
+                    return q_esc
+                if q_bel != -1:
+                    return q_bel + 1
+                if upd:
+                    no_osc = min(no_osc, pos)
+                return pos
         pat = (_OSC_END if osc else _STR_END) if use_end else (_OSC_AB if osc else _STR_AB)
         m = pat.search(text, pos)
         if m:
@@ -716,7 +761,9 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
                 return pos + 1, d - 1
             if not nested and 0x80 <= o <= 0x9F and c not in "\x90\x98\x9b\x9d\x9e\x9f":
                 return pos + 1, 0
-            if 0x20 <= o <= 0x3F or (c not in "\x1b\x9b\n" and (nested or not (0x80 <= o <= 0x9F)) and _is_invis(c, o)):
+            if 0x20 <= o <= 0x3F:
+                return _CSI_PARAM.match(text, pos).end(), d
+            if c not in "\x1b\x9b\n" and (nested or not (0x80 <= o <= 0x9F)) and _is_invis(c, o):
                 return pos + 1, d
             return pos, 0
         if c == "\x1b":
@@ -860,7 +907,34 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
         return "".join(buf[-256:])[-256:]
 
     def _is_cont(buf, nx, pos):
-        tok = _cur_tok(buf)
+        if not line_has_v and olen - tok_o <= 3:
+            tok = "".join(buf[tok_s:])
+            if not tok:
+                return False
+            if "/" not in tok and "\\" not in tok and ":" not in tok and "|" not in tok and "%" not in tok:
+                return False
+            if (
+                len(tok) >= 2
+                and tok[0] in "/\\"
+                and tok[1] not in "/\\?.xuUN%|:"
+                and "%" not in tok
+                and ":" not in tok
+                and "|" not in tok
+                and tok.isascii()
+            ):
+                return False
+        else:
+            tok = _cur_tok(buf)
+        if not any(ch in tok for ch in "/\\:%|"):
+            if line_has_v and olen > line_o and tok_o > line_o:
+                lt = _cur_line_tail(buf)
+                if "volumes/" in lt.lower() or "volumes\\" in lt.lower():
+                    lt_c = _clean(_dec(lt.replace("\\/", "/"), 2, False, False)) if ("%" in lt or "\\" in lt) else lt
+                    if _NEED_STRIP.search(lt_c):
+                        lt_c = _strip_ansi(lt_c, sep=False, kt=False)
+                    if _is_vol_cont(lt_c, nx, pos, peek_vis, _dclean):
+                        return True
+            return False
         if "%" in tok or "\\x" in tok or "\\u" in tok or "\\U" in tok or "\\N" in tok or "\\\\" in tok or "\\/" in tok:
             td = _clean(_dec(tok.replace("\\/", "/"), 2, False, False))
         else:
@@ -876,6 +950,8 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
                 if tl[0] == "/":
                     return nx == "/" and not (tl == "//" and peek_vis(pos).startswith("//"))
                 return nx == "\\" and not peek_vis(pos).startswith("\\\\")
+            if len(tl) <= 3 and tl[0] in "/\\" and tl[1] not in "/\\?." and ":" not in tl and "|" not in tl:
+                return False
             if _CONT_DONE.search(tl):
                 if (
                     tl.rstrip("/\\").endswith(("users", "home"))
@@ -947,7 +1023,7 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
             return True
         if "\\\\" in tok and chk(_clean(_dec(tok.replace("\\/", "/"), 2, False, True))):
             return True
-        if olen > line_o and tok_o > line_o:
+        if line_has_v and olen > line_o and tok_o > line_o:
             lt = _cur_line_tail(buf)
             if "volumes/" in lt.lower() or "volumes\\" in lt.lower():
                 lt_c = _clean(_dec(lt.replace("\\/", "/"), 2, False, False)) if ("%" in lt or "\\" in lt) else lt
@@ -982,9 +1058,9 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
                 )
             )
         ):
-            if c.isascii() and c.isalpha() and c not in "fF" and pos + 1 < n and text[pos + 1] in "\u200b\u200c\u200d\ufeff":
+            if c.isascii() and c.isalpha() and c not in "fF" and pos + 1 < n and text[pos + 1] in _FAST_INVIS:
                 j = pos + 1
-                while j < n and text[j] in "\u200b\u200c\u200d\ufeff":
+                while j < n and text[j] in _FAST_INVIS:
                     j += 1
                 if j < n:
                     tj = text[j]
@@ -992,7 +1068,7 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
                         return False
                     if tj == "\\":
                         k = j + 1
-                        while k < n and text[k] in "\u200b\u200c\u200d\ufeff":
+                        while k < n and text[k] in _FAST_INVIS:
                             k += 1
                         if k < n and " " <= text[k] <= "~" and text[k] not in "xuUN\\:|%":
                             return False
@@ -1063,20 +1139,23 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
                 ch = ch[-4096:]
                 dk_bufs = ()
                 dk_c = False
-            d = _dec(ch, 3, True)
-            if _tail_pending(d):
-                pct = d[-1] in "%\ufffd" or d[-2:-1] == "%"
-                if (pct and len(ch) > 48) or len(ch) > 160:
-                    if pct:
-                        rel = _pct_cut(ch)
-                    else:
-                        p = ch.rfind("\\", max(0, len(ch) - 95))
-                        rel = len(ch[:p].rstrip("\\")) if p > 0 else 0
-                    if rel > 0:
-                        dk_bufs, dk_c = _dk_update(dk_bufs, _dec(ch[:rel], 3, True), dk_c)
-                        dk_r = ch[rel:]
-                        dk_i = len(buf)
-                return False
+            if "%" not in ch and "\\" not in ch:
+                d = ch
+            else:
+                d = _dec(ch, 3, True)
+                if _tail_pending(d):
+                    pct = d[-1] in "%\ufffd" or d[-2:-1] == "%"
+                    if (pct and len(ch) > 48) or len(ch) > 160:
+                        if pct:
+                            rel = _pct_cut(ch)
+                        else:
+                            p = ch.rfind("\\", max(0, len(ch) - 95))
+                            rel = len(ch[:p].rstrip("\\")) if p > 0 else 0
+                        if rel > 0:
+                            dk_bufs, dk_c = _dk_update(dk_bufs, _dec(ch[:rel], 3, True), dk_c)
+                            dk_r = ch[rel:]
+                            dk_i = len(buf)
+                    return False
             dk_bufs, dk_c = _dk_update(dk_bufs, d, dk_c)
             dk_i = len(buf)
             dk_r = ""
@@ -1107,11 +1186,17 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
 
     while i < n:
         if not csi and i >= ns:
-            nm = _NEED_STRIP.search(text, i)
-            if nm is None:
-                out.append(text[i:])
-                break
-            ns = nm.start()
+            ch0 = text[i]
+            if not (ch0 == "\n" or " " <= ch0 <= "~"):
+                ns = i
+            elif i + 1 < n and not (text[i + 1] == "\n" or " " <= text[i + 1] <= "~"):
+                ns = i + 1
+            else:
+                nm = _NEED_STRIP.search(text, i)
+                if nm is None:
+                    out.append(text[i:])
+                    break
+                ns = nm.start()
         if not csi and i < ns:
             ch = text[i:min(ns, i + 64)]
             lc = len(ch)
@@ -1136,49 +1221,191 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
                 out.append(ch[:sp + 1])
                 olen += sp + 1
                 tok_s, tok_o = len(out), olen
-                if nl != -1 and nl == sp:
-                    line_s, line_o = len(out), olen
-                elif nl != -1:
-                    # Handle newline earlier than space in this chunk.
-                    line_s, line_o = len(out) - 1, olen - (sp + 1 - (nl + 1))
+                if nl != -1:
+                    if nl == sp:
+                        line_s, line_o = len(out), olen
+                    else:
+                        # Handle newline earlier than space in this chunk.
+                        line_s, line_o = len(out) - 1, olen - (sp + 1 - (nl + 1))
+                    tail_after_nl = ch[nl + 1:]
+                    line_has_v = "v" in tail_after_nl or "V" in tail_after_nl
+                elif not line_has_v and ("v" in ch or "V" in ch):
+                    line_has_v = True
                 if sp + 1 < lc:
                     out.append(ch[sp + 1:])
                     olen += lc - sp - 1
             else:
+                if not line_has_v and ("v" in ch or "V" in ch):
+                    line_has_v = True
                 out.append(ch)
                 olen += lc
             continue
-        if not csi and text[i] in _WS_CTRL:
-            out.append(" ")
-            olen += 1
-            prev_out = " "
-            tok_s, tok_o = len(out), olen
-            if text[i] in "\r\x0b\x0c\x85":
-                line_s, line_o = len(out), olen
-            i += 1
-            continue
-        res = step_ctrl(i, csi, True)
-        if res is None:
-            ch_i = text[i]
-            out.append(ch_i)
-            if kt:
-                if ch_i == "J":
-                    last_j = olen
-                elif ch_i == "A" and prev_out == "A":
-                    last_aa = olen
-                prev_out = ch_i
-            olen += 1
-            i += 1
-            continue
-        if res == (i, 0):
-            csi = 0
-            continue
-        i, csi = res
-        if not csi and ((sep and needs_sep(out, i)) or (kt and olen >= 108 and key_tail(out, i))):
-            out.append(" ")
-            olen += 1
-            prev_out = " "
-            tok_s, tok_o = len(out), olen
+        if not csi:
+            cur_c = text[i]
+            if cur_c in _FAST_INVIS:
+                i += 1
+                while i < n and text[i] in _FAST_INVIS:
+                    i += 1
+            elif skip_strs and cur_c == "\x1b" and i + 1 < n and text[i + 1] == "]":
+                if m_osc := _OSC_BEL_FAST.match(text, i):
+                    i = m_osc.end()
+                else:
+                    i = skip_str(i + 2, "]", True)
+            elif cur_c == "\x1b" and i + 1 < n and text[i + 1] == "[":
+                if m_csi := _CSI_SIMPLE.match(text, i + 2):
+                    i = m_csi.end()
+                else:
+                    i += 2
+                    csi = 1
+            elif (
+                cur_c == "\x9b"
+                and (bare_csi or (i + 1 < n and 0x30 <= ord(text[i + 1]) <= 0x3F))
+                and (m_csi := _CSI_SIMPLE.match(text, i + 1))
+            ):
+                i = m_csi.end()
+            elif cur_c in _WS_CTRL:
+                out.append(" ")
+                olen += 1
+                prev_out = " "
+                tok_s, tok_o = len(out), olen
+                if cur_c in "\r\x0b\x0c\x85":
+                    line_s, line_o = len(out), olen
+                    line_has_v = False
+                i += 1
+                continue
+            else:
+                res = step_ctrl(i, csi, True)
+                if res is None:
+                    out.append(cur_c)
+                    if not line_has_v and (cur_c in "vV" or not cur_c.isascii()):
+                        line_has_v = True
+                    if kt:
+                        if cur_c == "J":
+                            last_j = olen
+                        elif cur_c == "A" and prev_out == "A":
+                            last_aa = olen
+                        prev_out = cur_c
+                    olen += 1
+                    i += 1
+                    continue
+                if res == (i, 0):
+                    csi = 0
+                    continue
+                i, csi = res
+        else:
+            while csi and i < n:
+                c_csi = text[i]
+                if "@" <= c_csi <= "~":
+                    i += 1
+                    csi -= 1
+                    continue
+                if " " <= c_csi <= "?":
+                    i += 1
+                    while i < n and " " <= text[i] <= "?":
+                        i += 1
+                    continue
+                if c_csi == "\x1b" and i + 1 < n:
+                    nx_csi = text[i + 1]
+                    if nx_csi == "[":
+                        i += 2
+                        csi = csi + 1 if nested else 1
+                        continue
+                    if nested and skip_strs and (nx_csi == "]" or nx_csi in _ESC_STR):
+                        if nx_csi == "]" and only_bel_osc and str_ab in ("", "*"):
+                            if i + 2 >= no_osc:
+                                i += 2
+                                continue
+                            q = text.find("\x07", i + 2)
+                            if q != -1:
+                                i = q + 1
+                            else:
+                                no_osc = min(no_osc, i + 2)
+                                i += 2
+                            continue
+                        i = skip_str(i + 2, nx_csi, True)
+                        continue
+                res = step_ctrl(i, csi, True)
+                if res is None:
+                    out.append(c_csi)
+                    if not line_has_v and (c_csi in "vV" or not c_csi.isascii()):
+                        line_has_v = True
+                    if kt:
+                        if c_csi == "J":
+                            last_j = olen
+                        elif c_csi == "A" and prev_out == "A":
+                            last_aa = olen
+                        prev_out = c_csi
+                    olen += 1
+                    i += 1
+                    continue
+                if res == (i, 0):
+                    csi = 0
+                    break
+                i, csi = res
+        if not csi and out and i < n:
+            nxt_c = text[i]
+            if nxt_c == "\x1b" or nxt_c == "\x9b" or nxt_c == "\n" or nxt_c in _FAST_INVIS or nxt_c in _WS_CTRL:
+                continue
+            need_s = False
+            if sep:
+                if nxt_c in "/\\%" or not nxt_c.isascii():
+                    need_s = needs_sep(out, i)
+                elif nxt_c.isalpha() and nxt_c not in "fF" and i + 1 < n:
+                    nx1 = text[i + 1]
+                    if nx1 in ":|%\\":
+                        need_s = needs_sep(out, i)
+                    elif nx1 in _FAST_INVIS:
+                        if not (i + 2 < n and text[i + 2].isascii() and text[i + 2].isalnum()):
+                            need_s = needs_sep(out, i)
+                    elif not (" " <= nx1 <= "~"):
+                        need_s = needs_sep(out, i)
+                elif nxt_c in "fF":
+                    need_s = needs_sep(out, i)
+            if not need_s and kt and olen >= 108:
+                if (
+                    not ((last_j >= 0 and olen - last_j <= 90) or (last_aa >= 0 and olen - last_aa <= 4))
+                    and not dk_r
+                    and len(dk_bufs) == 1
+                    and dk_bufs[0].endswith(_KEY_SENTINEL)
+                    and dk_bufs == dk_last_checked
+                    and not dk_last_hit
+                ):
+                    nd = len(out) - dk_i
+                    if nd == 1 and len(out[dk_i]) == 1 and " " <= out[dk_i] <= "~" and out[dk_i] not in "s%\\":
+                        dk_i = len(out)
+                        continue
+                    if 1 <= nd <= 3:
+                        seg = "".join(out[dk_i:])
+                        if (
+                            len(seg) <= 4
+                            and seg.isascii()
+                            and "s" not in seg
+                            and "%" not in seg
+                            and "\\\\" not in seg
+                            and not seg.endswith("\\")
+                            and all(" " <= ch_s <= "~" for ch_s in seg)
+                        ):
+                            ok_bs = True
+                            bi = seg.find("\\")
+                            while bi != -1:
+                                if seg[bi + 1] in "xuUN\\":
+                                    ok_bs = False
+                                    break
+                                bi = seg.find("\\", bi + 1)
+                            if ok_bs:
+                                dk_i = len(out)
+                                continue
+                if key_tail(out, i):
+                    out.append(" ")
+                    olen += 1
+                    prev_out = " "
+                    tok_s, tok_o = len(out), olen
+                continue
+            if need_s:
+                out.append(" ")
+                olen += 1
+                prev_out = " "
+                tok_s, tok_o = len(out), olen
     return "".join(out)
 
 
