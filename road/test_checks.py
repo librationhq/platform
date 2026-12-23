@@ -165,6 +165,10 @@ class Suite(Tmp):
         loads = [sum(weights.get(m, 0) for m in g) for g in groups]
         self.assertAlmostEqual(max(loads), max(max(weights.values()), sum(weights[m] for m in modules if m in weights) / 8),
                                delta=5)
+        lanes = suite.deal(modules, weights, 32)
+        self.assertEqual(sorted(m for g in lanes for m in g), modules)
+        lane_loads = [sum(weights.get(m, 0) for m in g) for g in lanes]
+        self.assertAlmostEqual(max(lane_loads), max(weights.values()), delta=5)
         # test_pii starts a database in one class; test_fictional_register is the fictional-data scanner
         self.assertEqual(suite.no_database(ROOT, ["test_pii", "test_fictional_register"]), ["test_fictional_register"])
 
@@ -3099,6 +3103,7 @@ class Sample(unittest.TestCase):
                      "packages/spine/pyproject.toml", "Packages/Spine/PyProject.toml",
                      "tools/runner_shadow_test.py", "tools/runner_observation_test.py",
                      "tools/runner_observation.py", "tools/runner_shadow.py",
+                     "tools/suite_weights.tsv",
                      "db/apply_harness.py", "packages/spine/tests/db_util.py",
                      "packages/spine/tests/test_pii.py", "packages/spine/tests/test_fictional_register.py",
                      # Wall-9 (WALL-RULE / WALL-CHECKS / WALL-LAW) + all WALL-* & UNKNOWN from road/path_map.toml
@@ -3107,7 +3112,6 @@ class Sample(unittest.TestCase):
                      ".gitattributes", ".gitignore", ".mcp.json", ".codex/config.toml", ".lfsconfig",
                      "session/harness/cfg.toml",
                      "sheets/x.md", "exchange/founder-lane/x.md",
-                     "PRODUCT_RULINGS.md", "packages/spine/tests/test_prompts.py",
                      "Makefile"):
             with self.subTest(needs=path):
                 self.assertTrue(fast.needs_road_tests([("M", path)], event_name="pull_request"), path)
@@ -3134,9 +3138,27 @@ class Sample(unittest.TestCase):
         self.assertTrue(fast.needs_road_tests([("M", "docs/note.md")], event_name="pull_request",
                                               tree=os.path.join(self.dir, "missing-map")))
         for skipped in ("packages/spine/walk.py", "packages/spine/tests/test_plain.py",
-                        "docs/roadmap.md", "roadmap.md", "web/src/App.tsx"):
+                        "docs/roadmap.md", "roadmap.md", "web/src/App.tsx",
+                        "PRODUCT_RULINGS.md", "packages/spine/tests/test_prompts.py"):
             with self.subTest(skipped=skipped):
                 self.assertFalse(fast.needs_road_tests([("M", skipped)], event_name="pull_request"), skipped)
+        for wall_words in ("PRODUCT_RULINGS.md", "packages/spine/tests/test_prompts.py"):
+            for event in ("merge_group", "push"):
+                with self.subTest(wall_words=wall_words, event=event):
+                    self.assertTrue(fast.needs_road_tests([("M", wall_words)], event_name=event))
+            self.assertTrue(fast.needs_road_tests([("M", wall_words)], event_name="pull_request", force=True))
+        for compound in (
+            "PRODUCT_RULINGS.md/road/tier.py",
+            "PRODUCT_RULINGS.md/PLATFORM_UPDATE_FORMAT.md",
+            "packages/spine/tests/test_prompts.py/road/tier.py",
+            "design/console/DESIGN.md/road/tier.py",
+        ):
+            with self.subTest(compound=compound):
+                self.assertTrue(fast.needs_road_tests([("A", compound)], event_name="pull_request"), compound)
+        self.assertTrue(fast.needs_road_tests(
+            [("D", "PRODUCT_RULINGS.md"), ("A", "PRODUCT_RULINGS.md/road/tier.py")],
+            event_name="pull_request",
+        ))
 
         passing_test = "import unittest\nclass T(unittest.TestCase):\n    def test_ok(self): pass\n"
         for label, edits in (
@@ -4291,9 +4313,11 @@ class Workflows(Tmp):
         text = workflow("checks.yml")
         self.assertNotIn("actions/cache", text)
         self.assertIn("no cache.", text)
+        self.assertIn("sixteen jobs", text)
         self.assertIn("two processes each", text)
         suite_lines = jobs_of(text)["suite"]
-        self.assertIn("        group: [1, 2, 3, 4, 5, 6, 7, 8]", suite_lines)
+        self.assertIn("    name: suite ${{ matrix.group }} of 16", suite_lines)
+        self.assertIn("        group: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]", suite_lines)
         suite_steps = {step[0].split("name:", 1)[-1].strip(): step for step in steps("\n".join(suite_lines))}
         self.assertNotIn("Does this job need the console syntax toolchain?", suite_steps)
         npm_step = suite_steps["Install the console syntax toolchain"]
@@ -4302,6 +4326,43 @@ class Workflows(Tmp):
         run_step = suite_steps["One job of the suite"]
         self.assertEqual(run_of(run_step), 'python3 road/suite.py run --tree . --job "$GROUP" --workers 2')
         self.assertIn("Two processes in each job", "\n".join(suite_lines))
+
+    def test_soak_full_ci_workflow_is_main_only_dispatch_walled_and_pinned(self):
+        text = workflow("soak-full-ci.yml")
+        parsed = load_workflow(text)
+        self.assertEqual(list(parsed["on"]), ["workflow_dispatch"])
+        self.assertEqual(parsed["permissions"], {})
+        self.assertNotIn("statuses:", text)
+        self.assertNotIn("checks:", text)
+        self.assertNotIn("secrets.", text)
+        self.assertNotIn("actions/cache", text)
+        found = jobs_of(text)
+        self.assertEqual(list(found), ["fast", "suite", "fixed", "soak"])
+        guard = "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'"
+        for job_id, lines in found.items():
+            self.assertEqual(job_block(lines, "permissions"), ["contents: read"], job_id)
+            expected_if = f"always() && {guard}" if job_id == "soak" else guard
+            self.assertEqual(job_key(lines, "if"), expected_if, job_id)
+        self.assertIn("    name: suite ${{ matrix.group }} of 16", found["suite"])
+        self.assertIn("        group: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]", found["suite"])
+        self.assertEqual(job_key(found["soak"], "needs"), "[fast, suite, fixed]")
+        used = [line.split("uses:", 1)[1].strip() for line in text.split("\n") if re.match(r"\s*(- )?uses:", line)]
+        self.assertTrue(used)
+        for use in used:
+            match = re.fullmatch(r"([\w./-]+)@([0-9a-f]{40})  # v\d+\.\d+\.\d+", use)
+            self.assertTrue(match, use)
+            self.assertEqual(ACTIONS.get(match.group(1)), match.group(2), use)
+        checkouts = [step for step in steps(text) if any("uses: actions/checkout@" in line for line in step)]
+        self.assertEqual(len(checkouts), 6)
+        for step in checkouts:
+            patterns = block(step, "sparse-checkout")
+            self.assertTrue(patterns, step[0])
+            self.assertIn("sparse-checkout-cone-mode: false", [line.strip() for line in step], step[0])
+            self.assertIn("persist-credentials: false", [line.strip() for line in step], step[0])
+            for exclusion in WALLS_OUT:
+                self.assertIn(exclusion, patterns, (step[0], exclusion))
+        runs = [run_of(step) for step in steps(text)]
+        self.assertEqual([r for r in runs if "${{" in r], [])
 
     def test_the_fast_job_checks_out_only_eligible_test_sources_at_its_exact_base(self):
         named = {step[0].split("name:", 1)[-1].strip(): step for step in steps(workflow("checks.yml"))}

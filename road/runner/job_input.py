@@ -242,7 +242,7 @@ def write_archive(raw, root, selected, args):
     manifest = json.dumps({"schema": "libration-job-input-1", "sha": args.sha, "job": args.job, "group": args.group},
                           separators=(",", ":")).encode("ascii") + b"\n"
     total = 0
-    with tarfile.open(fileobj=raw, mode="w", format=tarfile.USTAR_FORMAT) as archive:
+    with tarfile.open(fileobj=raw, mode="w", format=tarfile.PAX_FORMAT) as archive:
         add(archive, "manifest.json", manifest, 0o444)
         for path, (mode, oid) in sorted(selected.items()):
             require(not scan.KEYS.search(path), "credential shape in checkout path")

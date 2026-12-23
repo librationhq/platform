@@ -2986,24 +2986,35 @@ class TestLiveRepoSmoke(unittest.TestCase):
         # Run one full live-repo CLI subprocess scan per mode (2 scans instead of 4)
         # so 2-vCPU CI contention stays well within timeout while keeping all 4
         # (mode, format) outputs and every sanitization/gate assertion verified.
-        for mode in ("go-live", "technical"):
+        for mode, expected_rc, expected_overall, expected_verdict in (
+            ("go-live", 1, False, "not_ready"),
+            ("technical", 0, True, "ready"),
+        ):
             data = None
             with self.subTest(mode=mode, fmt="json"):
                 proc = self._run_cli_subprocess(REPO_ROOT, mode, "json")
-                # Live repo today has standing expected-failure marks > 0 and Wall 1 closed.
-                self.assertEqual(proc.returncode, 1, f"stderr={proc.stderr}\nstdout={proc.stdout[:500]}")
+                # Live repo has 0 standing expected-failure marks (Gates 1-6 pass -> technical_ready)
+                # while Wall 1 remains closed (go_live_ready is always False).
+                self.assertEqual(
+                    proc.returncode,
+                    expected_rc,
+                    f"stderr={proc.stderr}\nstdout={proc.stdout[:500]}",
+                )
                 self.assertEqual(proc.stderr, "")
                 self._assert_live_output_clean(proc.stdout)
                 data = json.loads(proc.stdout)
                 self.assertEqual(data["mode"], mode)
-                self.assertFalse(data["overall_ready"])
+                self.assertEqual(data["verdict"], expected_verdict)
+                self.assertEqual(data["overall_ready"], expected_overall)
+                self.assertTrue(data["technical_ready"])
                 self.assertFalse(data["go_live_ready"])
                 self.assertEqual(data["wall_1_go_live"], EXPECTED_WALL_1_MSG)
                 g1 = _gate_by_id(data, "standing_expected_failures")
-                self.assertEqual(g1["status"], "fail")
-                self.assertGreater(g1["details"]["total_marks"], 0)
-                self.assertIn("road/runner/test_job_input_attack.py", g1["details"]["files"])
+                self.assertEqual(g1["status"], "pass")
+                self.assertEqual(g1["details"]["total_marks"], 0)
+                self.assertEqual(g1["details"]["files"], [])
                 for ok_gate in (
+                    "standing_expected_failures",
                     "migrations_and_ledgers",
                     "wall_and_entry_integrity",
                     "fictional_posture_and_no_leaks",
@@ -3022,9 +3033,9 @@ class TestLiveRepoSmoke(unittest.TestCase):
                     self._assert_live_output_clean(md_out)
                     self.assertIn("# Pre-Live Readiness Report", md_out)
                     self.assertIn(f"- **Mode:** `{mode}`", md_out)
-                    self.assertIn("- **Verdict:** `not_ready`", md_out)
+                    self.assertIn(f"- **Verdict:** `{expected_verdict}`", md_out)
+                    self.assertIn("- **Technical Readiness (Gates 1-6):** `ready`", md_out)
                     self.assertIn(prelive_readiness.md_escape_prose(EXPECTED_WALL_1_MSG), md_out)
-                    self.assertIn("road/runner/test_job_input_attack.py", md_out)
 
         # Also prove `--format markdown --exit-code` end-to-end through the real CLI
         # subprocess and confirm byte-exact parity with render_markdown(json_report)

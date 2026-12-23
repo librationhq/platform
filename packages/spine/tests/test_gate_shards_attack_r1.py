@@ -1,7 +1,7 @@
 # THE ATTACK ON #857, ROUND ONE: the oracle's shards dealt by measured seconds (#856).
 #
 # The runner now deals each module to the lightest shard so far, by the seconds in
-# `road/suite_weights.tsv`. A module of 0.0 s leaves its shard's load at zero, so
+# `tools/suite_weights.tsv`. A module of 0.0 s leaves its shard's load at zero, so
 # the next module goes to that same shard again; when fewer of the tree's modules
 # weigh more than zero than there are shards, at least one shard is dealt NOTHING.
 # `check_complete` still passes (every module is in exactly one shard of the
@@ -56,9 +56,9 @@ def _tree(weights: dict) -> pathlib.Path:
         (tests / f"{module}.py").write_text(RAN)
     (root / "evals").mkdir()
     shutil.copy(RUNNER, root / "evals" / RUNNER.name)
-    (root / "road").mkdir()
-    (root / "road" / "suite_weights.tsv").write_text(
-        "# road/suite_weights.tsv: module, seconds. A scratch copy.\n"
+    (root / "tools").mkdir()
+    (root / "tools" / "suite_weights.tsv").write_text(
+        "# tools/suite_weights.tsv: module, seconds. A scratch copy.\n"
         + "".join(f"{m}\t{s}\n" for m, s in weights.items()))
     decoy = root / "decoy-bin"
     decoy.mkdir()
@@ -90,7 +90,7 @@ class EmptyShardTest(unittest.TestCase):
         green leg that ran nothing of its own.
         OPEN, not blocking: no weights file that `road/suite.py weights` writes
         from a run of today's suite has fewer measured modules above zero than
-        shards, and only a change to road/suite_weights.tsv (WALL-CHECKS) can
+        shards, and only a change to tools/suite_weights.tsv (INSTRUMENT) can
         bring one; on the real suite the empty leg runs the whole suite in one
         process and ends as TIMEOUT, red.
         """

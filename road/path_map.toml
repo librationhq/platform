@@ -206,6 +206,9 @@ rules = [
   # Reserve the root routine name as a file or directory on case-folding checkouts.
   { glob = "ROUTINE_OPERATIONS.md", class = "INSTRUMENT" },
   { glob = "ROUTINE_OPERATIONS.md/**", class = "INSTRUMENT" },
+  # Keep CI sharding weights folded (case/Unicode twins) and off trust's widening ladder.
+  { glob = "tools/suite_weights.tsv", class = "INSTRUMENT" },
+  { glob = "tools/suite_weights.tsv/**", class = "INSTRUMENT" },
 
   # INSTRUMENT: what exists to run, land and record the campaign, and its tests. The reform retires it. A change
   # at one of these names needs the suite and attack (twelve are names in the tests folder: a new module there
