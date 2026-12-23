@@ -180,7 +180,13 @@ _VOL_CONT_PART = re.compile(
 
 _WIN_USERS = rf"(?i:Users){_S}++{_ACCT}"
 _POSIX_HOME = rf"(?:Users/++{_U_ACCT}|Users\\++{_U_ACCT}|home/++{_ACCT}|home\\++{_H_ACCT})"
-_URL_HARD_HEX_ESC_PFX = r"(?<!\\)\\++(?i:u00(?:0[9ad]|2[027]|3[ce])|x(?:0[9ad]|2[027]|3[ce]))"
+_URL_HARD_HEX_BODY = (
+    r"(?i:u00(?:0[9ad]|2[027]|3[ce])"
+    r"|x(?:0[9ad]|2[027]|3[ce])"
+    r"|u\{0*(?:[9ad]|2[027]|3[ce])\}"
+    r"|U000000(?:0[9ad]|2[027]|3[ce]))"
+)
+_URL_HARD_HEX_ESC_PFX = rf"(?<!\\)\\++{_URL_HARD_HEX_BODY}"
 _URL_PREFIX = (
     r"(?:(?:\x1b\[|\x9b)[\x20-\x3f]*+[\x40-\x7e]"
     r"|(?:\x1b\\|\x9c|\x07)"
@@ -196,11 +202,13 @@ _URL_SKIP = (
 )
 _URL_BOUNDARY_CHARS = frozenset("nrtfv\"',)]}; \t`<>|")
 _URL_CONT_ESC = re.compile(r"(?i:u00(?:2[356bf]|3[abdf])|x(?:2[356bf]|3[abdf]))")
-_URL_HARD_HEX_ESC = re.compile(r"(?i:u00(?:0[9ad]|2[027]|3[ce])|x(?:0[9ad]|2[027]|3[ce]))")
-_URL_HARD_ESC_TRAIL = re.compile(
-    r"(?<!\\)\\++(?:[nrtfv\"']|(?i:u00(?:0[9ad]|2[027]|3[ce])|x(?:0[9ad]|2[027]|3[ce])))\Z"
+_URL_HARD_HEX_ESC = re.compile(_URL_HARD_HEX_BODY)
+_SCHEME_BODY = r"(?i:(?!file://)[A-Za-z][A-Za-z0-9+.-]++(?<!(?i:[^A-Za-z0-9]file))://)"
+_SCHEME_AT = re.compile(_SCHEME_BODY)
+_NEXT_SCHEME = re.compile(
+    rf"(?:(?P<esc>{_URL_HARD_HEX_ESC_PFX}|(?<!\\)\\++[nrtfv\"'])|(?<![A-Za-z0-9+.-]))"
+    rf"(?P<sc>{_SCHEME_BODY})"
 )
-_SCHEME_AT = re.compile(r"(?i:(?!file://)[A-Za-z][A-Za-z0-9+.-]++(?<!(?i:[^A-Za-z0-9]file))://)")
 _MNT_HOME = (
     rf"(?:(?:(?i:private|System/++Volumes/++Data|var|Volumes/++[^/\r\n\"'`<>\\]++))/++{_POSIX_HOME}"
     rf"|(?i:mnt|cygdrive)/++[A-Za-z]{_S}++(?:{_POSIX_HOME}|{_WIN_USERS}))"
@@ -1755,22 +1763,23 @@ def _path_hit(t):
             if _SCHEME_AT.match(t, pos):
                 cur = esc_start if esc_start >= 0 else pos
                 continue
-            nxt_sc = _SCHEME_AT.search(t, pos, tail_end)
-            u_bound = nxt_sc.start() if nxt_sc else tail_end
-            if pos < u_bound:
-                if _MIXED_HOME.search(t, pos, u_bound):
+            nxt_sc = _NEXT_SCHEME.search(t, pos, tail_end)
+            esc_pos = nxt_sc.start("esc") if (nxt_sc and nxt_sc.group("esc") is not None) else -1
+            check_end = esc_pos if esc_pos >= 0 else (nxt_sc.start("sc") if nxt_sc else tail_end)
+            if pos < check_end:
+                if _MIXED_HOME.search(t, pos, check_end):
                     return True
-                for pm in PATH_START.finditer(t, pos, u_bound):
+                for pm in PATH_START.finditer(t, pos, check_end):
                     if pm.group("home") is not None:
                         return True
-            if nxt_sc and u_bound > pos and t[u_bound - 1] in "nrtfv\"'9ad027ceADCE":
-                em = _URL_HARD_ESC_TRAIL.search(t, pos, u_bound)
-                cur = em.start() if em else u_bound
-            else:
-                cur = max(pos, u_bound)
+            cur = esc_pos if esc_pos >= 0 else (nxt_sc.start("sc") if nxt_sc else max(pos, tail_end))
             continue
-        nxt_sc = _SCHEME_AT.search(t, pos, tail_end)
-        u_bound = nxt_sc.start() if nxt_sc else tail_end
+        nxt_sc = _NEXT_SCHEME.search(t, pos, tail_end)
+        u_bound = (
+            nxt_sc.start("esc")
+            if (nxt_sc and nxt_sc.group("esc") is not None)
+            else (nxt_sc.start("sc") if nxt_sc else tail_end)
+        )
         g0 = m.group(0)
         sl = g0.find("/", g0.find("://") + 3)
         start = m.start() + sl if sl != -1 else m.end()
