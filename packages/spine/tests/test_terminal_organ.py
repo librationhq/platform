@@ -371,7 +371,7 @@ class TheTerminalHolds(unittest.TestCase):
                 belt=mock.ANY)
             belt = commit.call_args.kwargs["belt"]
             self.assertIsInstance(belt, functools.partial)
-            self.assertIs(belt.func, worker._active_correction_belt)
+            self.assertIs(belt.func, worker._rest_belt)
             return result
 
         other = beat_with(RuntimeError("fictional transition failure"))

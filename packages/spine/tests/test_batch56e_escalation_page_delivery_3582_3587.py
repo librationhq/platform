@@ -539,9 +539,9 @@ class Issue3583SeatEligibilityLockingTest(unittest.TestCase):
         )
         elig_idx = next(i for i, s in enumerate(sqls) if "max(m.revision)" in s)
         ins_idx = next(i for i, s in enumerate(sqls) if "INSERT INTO spine.page_deliveries" in s)
-        self.assertGreater(op_idx, page_idx, f"operators FOR SHARE must follow _lock_page: {sqls}")
         self.assertGreater(role_idx, op_idx, f"operator_roles SHARE must follow operators FOR SHARE: {sqls}")
-        self.assertGreater(elig_idx, role_idx, f"eligibility SELECT must follow operator_roles SHARE: {sqls}")
+        self.assertGreater(page_idx, role_idx, f"_lock_page must follow operator_roles SHARE (global acyclic lock order): {sqls}")
+        self.assertGreater(elig_idx, page_idx, f"eligibility SELECT must follow _lock_page: {sqls}")
         self.assertGreater(ins_idx, elig_idx)
 
     def test_attempt_open_locks_page_then_operators_for_share_then_operator_roles_share(self):
@@ -600,9 +600,9 @@ class Issue3583SeatEligibilityLockingTest(unittest.TestCase):
             -1,
         )
         ins_idx = next(i for i, s in enumerate(sqls) if "INSERT INTO spine.page_delivery_attempts" in s)
-        self.assertGreater(op_idx, page_idx, f"operators FOR SHARE must follow _lock_page: {sqls}")
         self.assertGreater(role_idx, op_idx, f"operator_roles SHARE must follow operators FOR SHARE: {sqls}")
-        self.assertGreater(ins_idx, role_idx, f"attempt INSERT must follow operator_roles SHARE: {sqls}")
+        self.assertGreater(page_idx, role_idx, f"_lock_page must follow operator_roles SHARE (global acyclic lock order): {sqls}")
+        self.assertGreater(ins_idx, page_idx, f"attempt INSERT must follow _lock_page: {sqls}")
         self.assertEqual(out["sent"], 0)
 
 

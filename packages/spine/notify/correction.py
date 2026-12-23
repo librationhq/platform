@@ -119,6 +119,15 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
         canonical_notice_id = (
             _require_uuid(corrects_notice_id, field="corrects_notice_id")
             if corrects_notice_id is not None else None)
+        # Lock the parent card row first (the universal card-lock-first order)
+        # so a concurrent `reterminalize` cannot commit under a staged harm
+        # correction without seeing it in its locked `correction_holds` belt,
+        # and so `retention.sweep_retention()`'s `FOR SHARE SKIP LOCKED`
+        # serializes cleanly (#854 R2-1, #2118).
+        cur.execute(
+            "SELECT 1 FROM spine.cards WHERE tenant_id = %s "
+            "AND card_id = %s FOR NO KEY UPDATE",
+            (tenant_id, canonical_card_id))
         cur.execute(
             "SELECT event_id, card_id FROM spine.events WHERE event_id = %s "
             "AND tenant_id = %s AND card_id = %s",
@@ -141,15 +150,6 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
                     "corrects_notice_id names a notice that does not "
                     "exist on this card")
             canonical_notice_id = normalize_db_uuid(notice_row[0])
-        if harmed:
-            # Serialize with `retention.sweep_retention()`'s `spine.cards
-            # FOR SHARE SKIP LOCKED` so a due non-reopened card cannot be
-            # shredded while a harm correction is in flight uncommitted
-            # (#854 R2-1).
-            cur.execute(
-                "SELECT 1 FROM spine.cards WHERE tenant_id = %s "
-                "AND card_id = %s FOR NO KEY UPDATE",
-                (tenant_id, canonical_card_id))
         payload = {
             "corrects_event_id": canonical_event_id,
             "reason": reason,
@@ -160,7 +160,8 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
             payload["corrects_notice_id"] = canonical_notice_id
         cur.execute(
             "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
-            "payload) VALUES (%s, %s, 'correction.issued', %s)",
+            "payload, created_at) "
+            "VALUES (%s, %s, 'correction.issued', %s, clock_timestamp())",
             (tenant_id, canonical_card_id, json.dumps(payload)))
     return bool(harmed)
 

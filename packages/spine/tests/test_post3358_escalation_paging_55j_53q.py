@@ -1291,6 +1291,10 @@ class Issue3471DeadConnAndJudgmentHardeningTest(unittest.TestCase):
                         return (TENANT_A,)
                     if sql in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
                         return ("read committed",)
+                    if "FROM spine.operators o" in sql and "FOR SHARE" in sql:
+                        return []
+                    if sql == "LOCK TABLE spine.operator_roles IN SHARE MODE":
+                        return None
                     if "SELECT p.page_id, p.subject_kind, p.item_count FROM spine.pages p" in sql:
                         return [(PAGE_ID, "escalation_task", None), (PAGE_ID_2, "escalation_task", None)]
                     if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
@@ -1337,6 +1341,10 @@ class Issue3471DeadConnAndJudgmentHardeningTest(unittest.TestCase):
                 return (TENANT_A,)
             if sql in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
                 return ("read committed",)
+            if "FROM spine.operators o" in sql and "FOR SHARE" in sql:
+                return []
+            if sql == "LOCK TABLE spine.operator_roles IN SHARE MODE":
+                return None
             if "SELECT p.page_id, p.subject_kind, p.item_count FROM spine.pages p" in sql:
                 return [(PAGE_ID, "escalation_task", None), (PAGE_ID_2, "escalation_task", None)]
             if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
