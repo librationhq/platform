@@ -3449,10 +3449,31 @@ class RideBack(unittest.TestCase):
             refused(plain["card"], "a live emergency overlay")
         finally:
             self._overlay(plain["card"], "none")
+        # Pre-routing elevated card (implicated_refs IS NULL): W6-3 fails
+        # closed with flat 404 (no 409 elevated existence oracle).
+        from packages.spine.api import console_api
         self._q("UPDATE spine.reports SET shield_level = %s WHERE "
                 "tenant_id = %s AND card_id = %s", "elevated", T,
                 plain["card"])
-        refused(plain["card"], "an elevated report")
+        pre_approvals, pre_staged = (
+            self._approvals(plain["card"]), self._staged(plain["card"]))
+        r_pre = self._approve(plain["card"])
+        self.assertEqual(r_pre.status_code, 404,
+                         f"pre-routing elevated card: {r_pre.text}")
+        self.assertEqual(r_pre.json(), {"detail": console_api._FLAT_MISS})
+        self.assertEqual((self._asks(plain["card"]),
+                          self._approvals(plain["card"]),
+                          self._staged(plain["card"])),
+                         ([], pre_approvals, pre_staged),
+                         "a refused pre-routing approval wrote something")
+        # Routed elevated card with disjoint implicated_refs: non-implicated
+        # approver reaches askable()'s 409 elevated refusal.
+        self._q("UPDATE spine.cards SET implicated_refs = %s WHERE "
+                "tenant_id = %s AND card_id = %s", ["other-operator"], T,
+                plain["card"])
+        refused(plain["card"], "an elevated report", term="elevated")
+        # `spine.cards.implicated_refs` is monotonic (#2176), so the restored
+        # default-shield control keeps disjoint `["other-operator"]`.
         self._q("UPDATE spine.reports SET shield_level = %s WHERE "
                 "tenant_id = %s AND card_id = %s", "default", T,
                 plain["card"])
