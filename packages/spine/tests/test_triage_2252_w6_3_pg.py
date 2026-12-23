@@ -3,11 +3,11 @@
 0171, issue #2252).
 
 Exercises restricted `spine_app` + `FORCE RLS`, `spine_console_reader`,
-`security_barrier = true` leaky-qual immunity, hostile `pg_temp.=` /
-`pg_temp.text` / `pg_temp.uuid` hijack immunity, `standard_conforming_strings =
-off` immunity, full Unicode 16.0 canonicalization parity, corrupted
-`implicated_refs` fail-closed handling, and `spine.operators` `handle` <->
-`operator_id` alias expansion across IDLE and INTRANS connections.
+`security_barrier = true` leaky-qual immunity, hostile `pg_temp.=` hijack
+immunity, `standard_conforming_strings = off` immunity, full Unicode 16.0
+canonicalization parity, corrupted `implicated_refs` fail-closed handling,
+and `spine.operators` `handle` <-> `operator_id` alias expansion across IDLE
+and INTRANS connections.
 All fixtures use fictional data only (`@example.edu`, synthetic UUIDs).
 """
 from __future__ import annotations
@@ -37,6 +37,9 @@ OP_LEAD_HANDLE = "dean-rivera-2252"
 OP_BYSTANDER_ID = "22222222-2222-4222-8222-222222222252"
 OP_BYSTANDER_HANDLE = "seat-grounds-2252"
 OP_T2_ID = "33333333-3333-4333-8333-333333332252"
+FICTIONAL_BCRYPT = (
+    "$2b$12$fictional2252hashplaceholder00000000000000000000000000"
+)
 
 
 class TriageSignalsW63PgTest(unittest.TestCase):
@@ -54,22 +57,22 @@ class TriageSignalsW63PgTest(unittest.TestCase):
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
             cur.execute(
                 "INSERT INTO spine.operators (operator_id, tenant_id, handle, "
-                "display_name, active) VALUES "
-                "(%s, %s, %s, 'Dean Rivera (Fictional)', true), "
-                "(%s, %s, %s, 'Grounds Night (Fictional)', true) "
+                "display_name, password_hash, active) VALUES "
+                "(%s, %s, %s, 'Dean Rivera (Fictional)', %s, true), "
+                "(%s, %s, %s, 'Grounds Night (Fictional)', %s, true) "
                 "ON CONFLICT (tenant_id, handle) DO NOTHING",
                 (
-                    OP_LEAD_ID, T1, OP_LEAD_HANDLE,
-                    OP_BYSTANDER_ID, T1, OP_BYSTANDER_HANDLE,
+                    OP_LEAD_ID, T1, OP_LEAD_HANDLE, FICTIONAL_BCRYPT,
+                    OP_BYSTANDER_ID, T1, OP_BYSTANDER_HANDLE, FICTIONAL_BCRYPT,
                 ),
             )
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T2,))
             cur.execute(
                 "INSERT INTO spine.operators (operator_id, tenant_id, handle, "
-                "display_name, active) VALUES "
-                "(%s, %s, %s, 'Other Campus Lead (Fictional)', true) "
+                "display_name, password_hash, active) VALUES "
+                "(%s, %s, %s, 'Other Campus Lead (Fictional)', %s, true) "
                 "ON CONFLICT (tenant_id, handle) DO NOTHING",
-                (OP_T2_ID, T2, OP_LEAD_HANDLE),
+                (OP_T2_ID, T2, OP_LEAD_HANDLE, FICTIONAL_BCRYPT),
             )
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
 
@@ -262,9 +265,33 @@ class TriageSignalsW63PgTest(unittest.TestCase):
                 "FROM pg_class WHERE oid = 'spine.card_triage_signals'::regclass"
             )
             owner, reloptions = cur.fetchone()
+            cur.execute(
+                "SELECT attname FROM pg_attribute "
+                "WHERE attrelid = 'spine.card_triage_signals'::regclass "
+                "AND attnum > 0 AND NOT attisdropped ORDER BY attnum"
+            )
+            cols = [row[0] for row in cur.fetchall()]
+            cur.execute(
+                "SELECT has_table_privilege("
+                "'spine_console_reader', 'spine.card_triage_signals', 'SELECT')"
+            )
+            reader_can_select = cur.fetchone()[0]
         self.assertEqual(owner, "spine_console_owner")
         self.assertIn("security_invoker=false", reloptions or [])
         self.assertIn("security_barrier=true", reloptions or [])
+        self.assertEqual(
+            cols,
+            [
+                "tenant_id",
+                "card_id",
+                "base",
+                "created_at",
+                "tier_rank",
+                "degraded",
+                "refused",
+            ],
+        )
+        self.assertFalse(reader_can_select)
 
     def test_pg_triage_order_alias_expansion_cross_tenant_and_tx_hygiene(self):
         elev_by_handle = self._seed_card(
@@ -383,8 +410,9 @@ class TriageSignalsW63PgTest(unittest.TestCase):
         self.assertNotIn(f"LEAK2252:{elev_secret}", joined)
         self.assertNotIn(f"LEAK2252:{foreign_card}", joined)
 
-        # 2) Hostile pg_temp.= and pg_temp.text / pg_temp.uuid under search_path =
-        #    pg_temp, pg_catalog cannot hijack canonical_operator_ref or triage_order.
+        # 2) Hostile pg_temp.= under search_path = pg_temp, pg_catalog cannot
+        #    hijack canonical_operator_ref, card_triage_signals, or triage_order
+        #    (including _ORDER_SQL's caller_claims / op_aliases alias expansion).
         hijack = psycopg.connect(db_util.DSN, autocommit=True)
         try:
             with hijack.cursor() as cur:
@@ -413,6 +441,21 @@ class TriageSignalsW63PgTest(unittest.TestCase):
             seen = {r["card_id"] for r in got}
             self.assertNotIn(elev_secret, seen)
             self.assertIn(visible_card, seen)
+
+            # Reset app.reader_seat so spine.card_triage_signals alone admits
+            # elev_secret, and verify _ORDER_SQL's caller_claims / op_aliases
+            # handle <-> operator_id alias expansion still hides elev_secret
+            # under hostile pg_temp.=.
+            hijack.autocommit = True
+            with hijack.cursor() as cur:
+                cur.execute("SELECT set_config('app.reader_seat', '', false)")
+            hijack.autocommit = False
+            got_alias = triage_order(
+                hijack, tenant_id=T1, operator_id=OP_LEAD_ID
+            )
+            seen_alias = {r["card_id"] for r in got_alias}
+            self.assertNotIn(elev_secret, seen_alias)
+            self.assertIn(visible_card, seen_alias)
         finally:
             hijack.close()
 
@@ -424,6 +467,10 @@ class TriageSignalsW63PgTest(unittest.TestCase):
         elev_corrupt = self._seed_card(
             shield_level="elevated",
             implicated_refs=[None],
+        )
+        visible_card = self._seed_card(
+            shield_level="default",
+            implicated_refs=None,
         )
         conn = psycopg.connect(db_util.DSN, autocommit=True)
         try:
@@ -439,6 +486,7 @@ class TriageSignalsW63PgTest(unittest.TestCase):
                     )
                     cur.execute("SELECT card_id::text FROM console.queue")
                     seen = {r[0] for r in cur.fetchall()}
+            self.assertIn(visible_card, seen)
             self.assertNotIn(elev_card, seen)
             self.assertNotIn(elev_corrupt, seen)
         finally:
