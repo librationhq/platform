@@ -1245,6 +1245,8 @@ def _normalize_views(text):
                     sg_d = _ansi_sig(cd0)
                     if len(sg_d[3]) <= 2:
                         d_modes = _strip_modes(cd0, sg_d, use_sep=False)
+                    elif hi0 and len(sg_d[3]) > 12:
+                        d_modes = [(True, False, False, True, "")]
                     else:
                         # Avoid combinatorial explosion on decoded 3+ kind payloads while still
                         # covering nested/non-nested, bare C1 CSI, and skip_strs toggles.
@@ -1292,10 +1294,12 @@ def _normalize_views(text):
                 r1_seen.add(c)
                 r1.append((c, None))
             if mode is None:
-                if (idx == 0 or sg != sg0) and not (only_invis0 and smap):
+                if (idx == 0 or sg != sg0) and not (only_invis0 and smap) and not (hi0 and len(sg[3]) > 12):
                     ms = [m for m in _strip_modes(cn, sg) if not (smap and m[4] and hi0 and len(sg[3]) > 7)]
                 else:
                     ms = [(True, False, True, True, ""), (True, False, False, True, "")]
+            elif hi0 and len(sg[3]) > 12 and not std_m:
+                ms = [mode]
             elif idx == 0 or sg != sg0:
                 small_sg = len(sg[3]) <= 4
                 ms = [
