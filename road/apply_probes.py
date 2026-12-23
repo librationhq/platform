@@ -45,7 +45,6 @@ _RE_RAISED_TYPES = {
     "AssertionError": AssertionError,
     "KeyError": KeyError,
     "RuntimeError": RuntimeError,
-    "SystemExit": SystemExit,
     "TypeError": TypeError,
     "ValueError": ValueError,
 }
@@ -184,6 +183,19 @@ def _decode_query_request(msg):
     return sql, kwargs
 
 
+def _push_descriptor_call(stack, target, depth):
+    raw_call = inspect.getattr_static(type(target), "__call__", None)
+    if raw_call is not None and not isinstance(
+        raw_call, (types.MethodWrapperType, types.WrapperDescriptorType)
+    ):
+        if isinstance(raw_call, functools.partialmethod):
+            stack.append((raw_call, depth + 1))
+        elif hasattr(raw_call, "__get__"):
+            stack.append((raw_call.__get__(target, type(target)), depth + 1))
+        else:
+            stack.append((raw_call, depth + 1))
+
+
 def _require_sync_probe(probe, name):
     """Reject async, generator, wrapped non-sync, and non-sync callable probes before execution."""
     stack = [(probe, 0)]
@@ -205,16 +217,16 @@ def _require_sync_probe(probe, name):
 
         if isinstance(target, functools.partial):
             stack.append((target.func, depth + 1))
+            if type(target) is functools.partial:
+                continue
+        if isinstance(target, functools.partialmethod):
+            stack.append((target.func, depth + 1))
             continue
         if inspect.isfunction(target) or inspect.isbuiltin(target):
             continue
         if isinstance(target, type):
             if type(target) is not type:
-                meta_call = getattr(type(target), "__call__", None)
-                if meta_call is not None and not isinstance(
-                    meta_call, (types.MethodWrapperType, types.WrapperDescriptorType)
-                ):
-                    stack.append((meta_call, depth + 1))
+                _push_descriptor_call(stack, target, depth)
             new_attr = getattr(target, "__new__", None)
             if new_attr is not None and new_attr is not object.__new__:
                 stack.append((new_attr, depth + 1))
@@ -225,11 +237,7 @@ def _require_sync_probe(probe, name):
         if inspect.ismethod(target):
             stack.append((target.__func__, depth + 1))
             continue
-        cls_call = getattr(type(target), "__call__", None)
-        if cls_call is not None and not isinstance(
-            cls_call, (types.MethodWrapperType, types.WrapperDescriptorType)
-        ):
-            stack.append((cls_call, depth + 1))
+        _push_descriptor_call(stack, target, depth)
 
 
 def _reject_deferred_result(result, name):
@@ -264,6 +272,8 @@ def _reject_deferred_result(result, name):
 
 
 def _raise_remote_error(error_type, message):
+    if not isinstance(error_type, str) or not isinstance(message, str):
+        raise RuntimeError("invalid probe error RPC payload")
     exc_cls = _RE_RAISED_TYPES.get(error_type, RuntimeError)
     if exc_cls is RuntimeError and error_type and error_type != "RuntimeError":
         raise RuntimeError(f"{error_type}: {message}")
@@ -300,7 +310,6 @@ def _run_probe_in_child(path, query):
                     raise RuntimeError(f"{path.name} probe exited with status {rc}")
                 return
             if op == "error":
-                proc.wait()
                 _raise_remote_error(msg.get("type", "RuntimeError"), msg.get("msg", ""))
             if op == "query":
                 sql, kwargs = _decode_query_request(msg)
