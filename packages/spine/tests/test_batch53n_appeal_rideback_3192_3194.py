@@ -1272,6 +1272,10 @@ class Issue3194RideBackReportsForShareOfflineTest(unittest.TestCase):
                 else:
                     order.append("reports_select_id")
                 return (REPORT_ID,)
+            if sql.startswith("SELECT EXISTS (SELECT 1 FROM spine.reports"):
+                return (False,)
+            if sql.startswith("SELECT implicated_refs FROM spine.cards"):
+                return (None,)
             if sql == "SELECT clock_timestamp()":
                 return (POST_LOCK,)
             if sql.startswith("INSERT INTO spine.approvals"):

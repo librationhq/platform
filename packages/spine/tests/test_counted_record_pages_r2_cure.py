@@ -65,7 +65,7 @@ class _ManualRequiredCursor:
             "SELECT d.page_id::text, p.subject_kind, d.escalated_at,"
         ):
             st = self.conn.state
-            tid = params[0]
+            tid = params["t"] if isinstance(params, dict) else params[0]
             rows = []
             for pid, d in st.page_deliveries.items():
                 p = st.pages[pid]

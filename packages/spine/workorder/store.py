@@ -26,6 +26,7 @@ except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
     _TX_IDLE = None
     _TX_INTRANS = None
 
+from packages.spine.console.ledger import actor_is_implicated_cur
 from packages.spine.reasons import (
     has_visible_character,
     require_canonical_uuid,
@@ -866,6 +867,33 @@ def abandon_draft(conn, *, tenant_id: str, wo_id: str, reason: str) -> None:
 CLOSE_CAUSES = ("done", "released", "cancelled")
 
 
+class WorkOrderImplicatedRefused(LookupError):
+    """W6-3 existence-scoping refusal for an implicated seat acting on a
+    work order belonging to an elevated card.
+
+    Subclasses ``LookupError`` so callers mapping unreadable resources to
+    flat 404 collapse an implicated refusal onto the exact same answer as
+    a missing or cross-campus work order (no 403/409 oracle)."""
+
+
+def _actor_is_implicated_cur(
+    cur,
+    *,
+    tenant_id: str,
+    actor_ref: object,
+    implicated_refs,
+) -> bool:
+    """Thin wrapper over ``console.ledger.actor_is_implicated_cur`` failing
+    closed on empty/NULL ``implicated_refs`` for elevated cards."""
+    return actor_is_implicated_cur(
+        cur,
+        tenant_id=tenant_id,
+        actor_ref=actor_ref,
+        implicated_refs=implicated_refs,
+        fail_closed_on_empty=True,
+    )
+
+
 def close_work_order(conn, *, tenant_id: str, wo_id: str, cause: str,
                      reason: str | None = None,
                      actor_ref: str | None = None) -> None:
@@ -978,6 +1006,37 @@ def close_work_order(conn, *, tenant_id: str, wo_id: str, cause: str,
                         "tenant_id = %s AND card_id = %s FOR UPDATE",
                         (tenant_id, card_id))
             tracks = cur.fetchone()
+            if tracks is None:
+                raise WorkOrderImplicatedRefused(
+                    f"no readable work order {wo_id}")
+            # W6-3 existence-scoping (0038 belt): lock `spine.reports` under
+            # `cards FOR UPDATE` (canonical order `cards -> reports`), derive
+            # elevation from the locked rows (no unlocked nested-cursor read),
+            # and refuse an implicated seat — or an unrouted/empty/corrupted
+            # elevated card (#3167) — BEFORE `_move` and `_walk_to_work_done`.
+            if actor_ref is not None:
+                cur.execute(
+                    "SELECT report_id, shield_level FROM spine.reports "
+                    "WHERE tenant_id = %s AND card_id = %s "
+                    "ORDER BY report_id FOR SHARE",
+                    (tenant_id, card_id),
+                )
+                report_rows = cur.fetchall()
+                if any(r[1] == "elevated" for r in report_rows):
+                    cur.execute(
+                        "SELECT implicated_refs FROM spine.cards "
+                        "WHERE tenant_id = %s AND card_id = %s",
+                        (tenant_id, card_id),
+                    )
+                    imp_row = cur.fetchone()
+                    if imp_row is None or _actor_is_implicated_cur(
+                        cur,
+                        tenant_id=tenant_id,
+                        actor_ref=actor_ref,
+                        implicated_refs=imp_row[0],
+                    ):
+                        raise WorkOrderImplicatedRefused(
+                            f"no readable work order {wo_id}")
         # **`status_synced` WAS A ONE-WAY STREET** — the third time this
         # module built one, after `draft` and `push_failed`. A door
         # measured it: `close_work_order` wanted `linked`, `abandon_draft`
