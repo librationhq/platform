@@ -66,7 +66,10 @@ from packages.spine.api.console_api import _FLAT_MISS_PAGE
 from packages.spine.api.session import (
     WitnessedOperator, _conn, require_operator, storable_text)
 from packages.spine.page_delivery import (
-    ManualFallbackRefused, record_manual_fallback as record)
+    ManualFallbackImplicatedRefused,
+    ManualFallbackRefused,
+    record_manual_fallback as record,
+)
 from packages.spine.paging import (
     APPEAL_KIND,
     _cards_implicate_seat_sql,
@@ -560,6 +563,9 @@ def record_manual_fallback(
                         record(conn, tenant_id=tenant_id, page_id=page_id_str,
                                actor_ref=clean_operator.handle, outcome=body.outcome,
                                reached_ref=body.reached_ref)
+                    except ManualFallbackImplicatedRefused:
+                        raise HTTPException(404, detail=_FLAT_MISS_PAGE) \
+                            from None
                     except ManualFallbackRefused:
                         raise HTTPException(409, detail=MANUAL_FALLBACK_NOT_WAITING) \
                             from None

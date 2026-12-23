@@ -692,6 +692,10 @@ class Issue3291TransactionHygieneTest(unittest.TestCase):
                 return None
             if "SELECT p.page_id, p.subject_kind, p.item_count FROM spine.pages p" in sql:
                 return ("__rows__", [(PAGE_ID, "escalation_task", None)])
+            if sql.startswith("SELECT p.subject_kind, p.subject_id, p.card_id, ap.card_id,"):
+                return ("escalation_task", SUBJECT_ID, None, None, None)
+            if "FROM spine.page_deliveries d" in sql and "r.slot = d.backup_slot" in sql:
+                return ("__rows__", [])
             if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
                 return (None, FIXED_NOW)
             if "SELECT s.payload->>'cascade'" in sql:
@@ -703,9 +707,9 @@ class Issue3291TransactionHygieneTest(unittest.TestCase):
         conn = _TxTrackingConn(handler, autocommit=False)
         out = page_delivery.escalate_due(conn, tenant_id=TENANT_A)
         self.assertEqual(out["manual"], 1)
-        # No savepoint downgrades: pre-loop read + 1 per-page tx = 2 top-level committed txs.
+        # No savepoint downgrades: pre-loop read + 1 per-page tx + implicated-backup read = 3 top-level committed txs.
         self.assertEqual(conn.savepoints, 0)
-        self.assertEqual(len(conn.top_level_txs), 2)
+        self.assertEqual(len(conn.top_level_txs), 3)
         self.assertTrue(all(t["committed"] for t in conn.top_level_txs))
         self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
         self.assertEqual(
@@ -979,6 +983,8 @@ class Issue3291TransactionHygieneTest(unittest.TestCase):
                 return ("oncall-54f", "seam")
             if "FROM spine.escalation_tasks t" in sql:
                 return ("__rows__", [(TASK_ID, CARD_ID, "notice_draft")])
+            if sql.startswith("SELECT NOT (EXISTS (SELECT 1 FROM spine.cards c_imp"):
+                return (True,)
             if "INSERT INTO spine.pages" in sql:
                 return (PAGE_ID, FIXED_NOW)
             if "INSERT INTO spine.event_staging" in sql:

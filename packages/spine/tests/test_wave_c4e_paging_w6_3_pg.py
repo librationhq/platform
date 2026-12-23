@@ -1,0 +1,1147 @@
+"""Wave C4E Paging & Page Delivery W6-3 Closure live PostgreSQL 18 tests.
+
+Covers all six Wave C4E W6-3 closure guarantees on live PostgreSQL 18 under
+restricted `spine_app` + FastAPI HTTP routes:
+  1. Non-appeal elevated cards (`escalation_task` & `restore_reach_high_need`):
+     - Implicated primary skipped in `paging._page` to non-implicated backup;
+     - All-implicated campus writes `MANUAL_REQUIRED_CONTACT` and enters
+       `phase = 'manual_required'` directly;
+     - Zero SMS sent to any implicated primary or backup.
+  2. Non-appeal elevated cards in `page_delivery`:
+     - Implicated primary -> direct-to-backup Try 1;
+     - Both roster slots implicated -> direct `manual_required` (zero SMS);
+     - Unknown Try 1 on a seat that becomes implicated -> Try 2 suppressed;
+     - Bound `phase = 'backup'` whose backup becomes implicated -> promoted
+       immediately to `manual_required` via `escalate_due` AND via
+       `deliver_due` (zero SMS), while non-W6-3 deactivated/shield backup rows
+       are NOT promoted;
+     - `_cascade` & `_escalate_one` report `none_configured` / `manual_required`
+       when backup is implicated or already received the initial page after an
+       implicated primary (§8.4 honesty parity), without breaking ordinary
+       non-implicated pages.
+  3. Direct-Python `page_delivery.record_manual_fallback` W6-3 refusal:
+     - Raises `ManualFallbackImplicatedRefused` (subclass of
+       `ManualFallbackRefused` / `ValueError`) for implicated `actor_ref`
+       (handle, NFKC/PG18 `casefold` `groß-ops` ↔ `gross-ops`, `operator_id`
+       UUID variants, pre-routing `NULL`/`{}`, corrupted elements, and appeal
+       `#1063` born emergency card), even when the page is NOT waiting (no 409
+       existence oracle!), writing zero rows/events;
+     - HTTP `POST /api/console/pages/{page_id}/manual-fallback` returns flat
+       `404 _FLAT_MISS_PAGE`;
+     - Non-implicated `actor_ref` succeeds and `reached_ref` naming an
+       implicated operator does NOT leak an oracle (`200` recorded, while the
+       implicated operator still cannot acknowledge).
+  4. Leg 4 `page_manual_fallbacks` acknowledgement:
+     - After `outcome = 'reached'`, non-implicated active non-shield
+       `reached_ref` and `actor_ref` CAN acknowledge (`page_addressed_to == True`
+       and HTTP `POST /acknowledge` `200`) on both `MANUAL_REQUIRED_CONTACT`
+       non-appeal pages and unroutable appeal pages;
+     - `outcome = 'attempted'` and `outcome = 'unreachable'` do NOT grant ack;
+     - Ruling 140 shield seat, inactive operator, W6-3 implicated seat (even
+       when named in `reached_ref`), contested appeal seat, and unrelated
+       operator (DD-006 `#547`) are ALL refused.
+  5. `emergency_handoff` on elevated cards:
+     - Migration `0127` `eh_page_guard` remains intact (`contact_ref` matches
+       `oncall_contacts.contact_ref`);
+     - Implicated primary NEVER receives SMS (direct to non-implicated backup
+       or `manual_required`);
+     - Implicated primary receives flat `404 _FLAT_MISS_PAGE` on ack and
+       manual-fallback.
+  6. Card-free (`fold_quarantine`) and ordinary non-elevated cards remain
+     100% unaffected.
+
+Fictional data only (`example.edu`, `555-01xx`, fictional seat handles).
+"""
+from __future__ import annotations
+
+import json
+import os
+import pathlib
+import sys
+import unittest
+import uuid
+from datetime import datetime, timezone
+from unittest import mock
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from psycopg.conninfo import make_conninfo  # noqa: E402
+
+from packages.spine import page_delivery, paging  # noqa: E402
+from packages.spine.api import console_api  # noqa: E402
+from packages.spine.api.app import app  # noqa: E402
+from packages.spine.escalation import APPEAL_KIND  # noqa: E402
+from packages.spine.tests import db_util  # noqa: E402
+
+PW = "meridian-sandbox"
+APP_DSN = make_conninfo(db_util.DSN, options="-c role=spine_app")
+AFTER_HOURS = lambda now: "after_hours"  # noqa: E731
+BUSINESS_HOURS = lambda now: "business_hours"  # noqa: E731
+FIXED_NOW = datetime(2026, 12, 23, 3, 0, tzinfo=timezone.utc)
+
+SEAT_PRIMARY = "c4e-primary"
+SEAT_BACKUP = "c4e-backup"
+SEAT_DESK = "c4e-desk"
+SEAT_OTHER = "c4e-other"
+SEAT_SHARP = "gross-ops"
+SEAT_SHIELD = "c4e-shield"
+SEAT_INACTIVE = "c4e-inactive"
+
+EP_PRIMARY = "+12015550181"
+EP_BACKUP = "+12015550182"
+
+
+class _FakeWire:
+    wire = "fake_c4e"
+
+    def __init__(self, *, ambiguous: bool = False):
+        self.ambiguous = ambiguous
+        self.sent: list[tuple[str, str, str]] = []
+
+    def send(self, *, endpoint, body, client_ref):
+        self.sent.append((endpoint, body, client_ref))
+        if self.ambiguous:
+            from packages.spine.notify.provider import SendAmbiguous
+            raise SendAmbiguous("fictional transport timeout")
+        return f"SM-{client_ref[:8]}"
+
+
+class WaveC4EPagingW63LivePGTest(unittest.TestCase):
+    """Live PostgreSQL 18 + FastAPI HTTP witnesses for Wave C4E W6-3 closure."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        cls.owner = psycopg.connect(db_util.DSN, autocommit=True)
+        cls.addClassCleanup(cls.owner.close)
+        cls.client = TestClient(app)
+        cls.addClassCleanup(cls.client.close)
+
+    def setUp(self):
+        from packages.spine.intake import damper
+        self.enterContext(mock.patch.dict(
+            damper.ADMISSION, {"unverified_per_window": 500}))
+
+    # ── campus, session, and fixture helpers ────────────────────────────
+
+    def _campus(
+        self,
+        seats: tuple[str, ...],
+        *,
+        shield_seats: tuple[str, ...] = (),
+        inactive_seats: tuple[str, ...] = (),
+    ) -> tuple[str, dict[str, str]]:
+        t = str(uuid.uuid4())
+        self.owner.execute(
+            "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
+            "synthetic) VALUES (%s, %s, 'Fictional C4E College', true)",
+            (t, "c4e-" + t[:8]),
+        )
+        self.owner.execute(
+            "SELECT set_config('app.tenant_id', %s, false)", (t,)
+        )
+        op_ids: dict[str, str] = {}
+        for handle in seats:
+            active = handle not in inactive_seats
+            row = self.owner.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, "
+                "display_name, password_hash, active) "
+                "VALUES (%s, %s, %s, crypt(%s, gen_salt('bf')), %s) "
+                "RETURNING operator_id::text",
+                (t, handle, f"Seat {handle}", PW, active),
+            ).fetchone()
+            op_ids[handle] = row[0]
+        for handle in shield_seats:
+            self.owner.execute(
+                "INSERT INTO spine.operator_roles (tenant_id, handle, role, "
+                "zone, granted_by) VALUES (%s, %s, 'shield_officer', NULL, "
+                "'fixture-c4e')",
+                (t, handle),
+            )
+        return t, op_ids
+
+    def _app_conn(self, tenant: str):
+        conn = psycopg.connect(APP_DSN, autocommit=True)
+        self.addCleanup(conn.close)
+        conn.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant,))
+        return conn
+
+    def _at(self, tenant: str):
+        return mock.patch.dict(os.environ, {
+            "SPINE_DATABASE_URL": APP_DSN,
+            "SPINE_TENANT_ID": tenant,
+            "SPINE_SESSION_SECRET": "fictional-c4e-secret",
+        })
+
+    def _as(self, tenant: str, handle: str, method: str, path: str, body=None):
+        with self._at(tenant):
+            self.client.cookies.clear()
+            login = self.client.post(
+                "/api/console/session/login",
+                json={"handle": handle, "password": PW},
+            )
+            self.assertEqual(login.status_code, 200, login.text)
+            r = self.client.request(method, path, json=body)
+            self.client.cookies.clear()
+            return r
+
+    def _set_roster(
+        self,
+        tenant: str,
+        desk: str,
+        primary: str,
+        backup: str | None = None,
+    ) -> None:
+        body: dict[str, str] = {
+            "primary_ref": primary,
+            "primary_endpoint": EP_PRIMARY,
+        }
+        if backup is not None:
+            body["backup_ref"] = backup
+            body["backup_endpoint"] = EP_BACKUP
+        r = self._as(tenant, desk, "PUT", "/api/console/oncall/roster", body)
+        self.assertEqual(r.status_code, 200, r.text)
+
+    def _seed_card(
+        self,
+        tenant: str,
+        *,
+        shield_level: str = "elevated",
+        implicated_refs=None,
+        base: str = "received",
+    ) -> str:
+        self.owner.execute(
+            "SELECT set_config('app.tenant_id', %s, false)", (tenant,)
+        )
+        card_id = str(
+            self.owner.execute(
+                "INSERT INTO spine.cards (tenant_id, base, implicated_refs) "
+                "VALUES (%s, %s, %s) RETURNING card_id::text",
+                (tenant, base, implicated_refs),
+            ).fetchone()[0]
+        )
+        self.owner.execute(
+            "INSERT INTO spine.reports (tenant_id, card_id, source_channel, "
+            "verification_tier, shield_level, content_text, provenance, "
+            "intake_priority) VALUES (%s, %s, 'member_web', 'unverified', %s, "
+            "'Fictional C4E report.', '{}'::jsonb, 'normal')",
+            (tenant, card_id, shield_level),
+        )
+        return card_id
+
+    def _seed_escalation_task(self, tenant: str, card_id: str) -> str:
+        self.owner.execute(
+            "SELECT set_config('app.tenant_id', %s, false)", (tenant,)
+        )
+        return str(
+            self.owner.execute(
+                "INSERT INTO spine.escalation_tasks (tenant_id, card_id, kind) "
+                "VALUES (%s, %s, 'card_waiting_received') "
+                "RETURNING task_id::text",
+                (tenant, card_id),
+            ).fetchone()[0]
+        )
+
+    def _seed_high_need_task(self, tenant: str, card_id: str) -> str:
+        self.owner.execute(
+            "SELECT set_config('app.tenant_id', %s, false)", (tenant,)
+        )
+        self.owner.execute(
+            "INSERT INTO spine.audiences (tenant_id, card_id, "
+            "audience_idx) VALUES (%s, %s, 0) ON CONFLICT DO NOTHING",
+            (tenant, card_id),
+        )
+        notice_id = str(
+            self.owner.execute(
+                "INSERT INTO spine.notices (tenant_id, card_id, audience_idx, "
+                "owner_ref) VALUES (%s, %s, 0, %s) RETURNING notice_id::text",
+                (tenant, card_id, SEAT_DESK),
+            ).fetchone()[0]
+        )
+        return str(
+            self.owner.execute(
+                "INSERT INTO spine.restore_reach_tasks (tenant_id, member_ref, "
+                "notice_id, reason, high_need) VALUES (%s, 'member-c4e', %s, "
+                "'unreached_timeout', true) RETURNING task_id::text",
+                (tenant, notice_id),
+            ).fetchone()[0]
+        )
+
+    def _seed_page_row(
+        self,
+        tenant: str,
+        *,
+        card_id: str | None,
+        contact_ref: str,
+        subject_kind: str = "escalation_task",
+        subject_id: str | None = None,
+        manual_required: bool = False,
+        overdue: bool = False,
+    ) -> str:
+        self.owner.execute(
+            "SELECT set_config('app.tenant_id', %s, false)", (tenant,)
+        )
+        sid = subject_id or str(uuid.uuid4())
+        deadline_expr = (
+            "now() - interval '5 minutes'"
+            if overdue else "now() + interval '15 minutes'"
+        )
+        page_id = str(
+            self.owner.execute(
+                "INSERT INTO spine.pages (tenant_id, subject_kind, subject_id, "
+                "card_id, contact_ref, channel, ack_deadline) "
+                f"VALUES (%s, %s, %s, %s, %s, 'seam', {deadline_expr}) "
+                "RETURNING page_id::text",
+                (tenant, subject_kind, sid, card_id, contact_ref),
+            ).fetchone()[0]
+        )
+        if manual_required:
+            self.owner.execute(
+                "INSERT INTO spine.page_deliveries (tenant_id, page_id, "
+                "sealed_cascade, phase, escalated_at, manual_required_at) "
+                "VALUES (%s, %s, 'none_configured', 'manual_required', "
+                "now(), now())",
+                (tenant, page_id),
+            )
+        return page_id
+
+    def _beat(self, conn, tenant: str, wire=None) -> dict:
+        return page_delivery.beat(
+            conn,
+            tenant_id=tenant,
+            wire=wire,
+            judgment=page_delivery.Judgment(clock=lambda: 0.0),
+        )
+
+    # ── 1. Non-appeal elevated card (`escalation_task` & `restore_reach_high_need`)
+
+    def test_1_non_appeal_elevated_skips_implicated_primary_and_all_implicated_direct_manual(self):  # noqa: E501
+        # (a) Escalation task + restore_reach_high_need: implicated primary is
+        # skipped in `_page` to non-implicated backup; zero SMS to implicated primary.
+        t, _ops = self._campus((SEAT_PRIMARY, SEAT_BACKUP, SEAT_DESK))
+        self._set_roster(t, SEAT_DESK, SEAT_PRIMARY, SEAT_BACKUP)
+        machine = self._app_conn(t)
+
+        card_esc = self._seed_card(
+            t, shield_level="elevated",
+            implicated_refs=[f"\u3000{SEAT_PRIMARY.upper()}\u200b"],
+        )
+        task_esc = self._seed_escalation_task(t, card_esc)
+
+        card_hn = self._seed_card(
+            t, shield_level="elevated",
+            implicated_refs=[SEAT_PRIMARY],
+        )
+        task_hn = self._seed_high_need_task(t, card_hn)
+
+        # High-need runs at business hours; escalation_task runs after hours.
+        out_bh = paging.sweep_pages(
+            machine, tenant_id=t, window_at=BUSINESS_HOURS, now=FIXED_NOW)
+        self.assertEqual(out_bh["high_need_pages"], 1, out_bh)
+        self.assertEqual(out_bh["pages_sent"], 0, out_bh)
+
+        out_ah = paging.sweep_pages(
+            machine, tenant_id=t, window_at=AFTER_HOURS, now=FIXED_NOW)
+        self.assertEqual(out_ah["pages_sent"], 1, out_ah)
+
+        rows = self.owner.execute(
+            "SELECT subject_kind, subject_id::text, contact_ref, page_id::text "
+            "FROM spine.pages WHERE tenant_id = %s ORDER BY subject_kind",
+            (t,),
+        ).fetchall()
+        by_kind = {r[0]: r for r in rows}
+        self.assertEqual(by_kind["escalation_task"][1], task_esc)
+        self.assertEqual(by_kind["escalation_task"][2], SEAT_BACKUP)
+        self.assertEqual(by_kind["restore_reach_high_need"][1], task_hn)
+        self.assertEqual(by_kind["restore_reach_high_need"][2], SEAT_BACKUP)
+
+        wire = _FakeWire()
+        beat_out = self._beat(machine, t, wire=wire)
+        self.assertEqual(beat_out["sent"], 2, beat_out)
+        self.assertEqual(beat_out["accepted"], 2, beat_out)
+        self.assertEqual([ep for ep, _b, _r in wire.sent], [EP_BACKUP, EP_BACKUP])
+        self.assertNotIn(EP_PRIMARY, [ep for ep, _b, _r in wire.sent])
+
+        # (b) All-implicated campus: `_page` writes MANUAL_REQUIRED_CONTACT and
+        # inserts `page_deliveries` (`phase = 'manual_required'`) directly;
+        # zero SMS sent on beat.
+        t_all, _ = self._campus((SEAT_PRIMARY, SEAT_BACKUP))
+        self._set_roster(t_all, SEAT_PRIMARY, SEAT_PRIMARY, SEAT_BACKUP)
+        m_all = self._app_conn(t_all)
+
+        c_esc_all = self._seed_card(
+            t_all, shield_level="elevated",
+            implicated_refs=[SEAT_PRIMARY, SEAT_BACKUP],
+        )
+        t_esc_all = self._seed_escalation_task(t_all, c_esc_all)
+        c_hn_all = self._seed_card(
+            t_all, shield_level="elevated", implicated_refs=None,  # pre-routing
+        )
+        t_hn_all = self._seed_high_need_task(t_all, c_hn_all)
+
+        out_all = paging.sweep_pages(
+            m_all, tenant_id=t_all, window_at=AFTER_HOURS, now=FIXED_NOW)
+        self.assertEqual(out_all["pages_sent"], 1, out_all)
+        self.assertEqual(out_all["high_need_pages"], 1, out_all)
+
+        all_pages = self.owner.execute(
+            "SELECT p.subject_kind, p.subject_id::text, p.contact_ref, "
+            "       d.phase, d.sealed_cascade "
+            "FROM spine.pages p "
+            "JOIN spine.page_deliveries d ON d.tenant_id = p.tenant_id "
+            "  AND d.page_id = p.page_id "
+            "WHERE p.tenant_id = %s ORDER BY p.subject_kind",
+            (t_all,),
+        ).fetchall()
+        self.assertEqual(len(all_pages), 2, all_pages)
+        for kind, sid, contact, phase, cascade in all_pages:
+            self.assertEqual(contact, paging.MANUAL_REQUIRED_CONTACT, kind)
+            self.assertEqual(phase, "manual_required", kind)
+            self.assertEqual(cascade, "none_configured", kind)
+            self.assertIn(sid, (t_esc_all, t_hn_all))
+
+        wire_all = _FakeWire()
+        beat_all = self._beat(m_all, t_all, wire=wire_all)
+        self.assertEqual(wire_all.sent, [])
+        self.assertEqual(beat_all["sent"], 0, beat_all)
+
+    # ── 2. Non-appeal elevated card in `page_delivery` ──────────────────
+
+    def test_2_page_delivery_w63_routing_retry_suppression_backup_promotion_and_cascade(self):  # noqa: E501
+        t, _ops = self._campus(
+            (SEAT_PRIMARY, SEAT_BACKUP, SEAT_DESK, SEAT_INACTIVE, SEAT_SHIELD),
+            shield_seats=(SEAT_SHIELD,),
+            inactive_seats=(SEAT_INACTIVE,),
+        )
+        self._set_roster(t, SEAT_DESK, SEAT_PRIMARY, SEAT_BACKUP)
+        machine = self._app_conn(t)
+
+        # (a) Implicated primary -> direct-to-backup Try 1 (zero SMS to primary).
+        c_p = self._seed_card(
+            t, shield_level="elevated", implicated_refs=[SEAT_PRIMARY])
+        p_direct = self._seed_page_row(
+            t, card_id=c_p, contact_ref=SEAT_PRIMARY)
+        wire_a = _FakeWire()
+        out_a = self._beat(machine, t, wire=wire_a)
+        self.assertEqual(out_a["accepted"], 1, out_a)
+        self.assertEqual([ep for ep, _b, _r in wire_a.sent], [EP_BACKUP])
+        attempts_a = self.owner.execute(
+            "SELECT slot, try_no, state FROM spine.page_delivery_attempts "
+            "WHERE tenant_id = %s AND page_id = %s",
+            (t, p_direct),
+        ).fetchall()
+        self.assertEqual(attempts_a, [("backup", 1, "accepted")])
+        paging.acknowledge_page(
+            machine, tenant_id=t, page_id=p_direct, actor_ref=SEAT_BACKUP)
+
+        # (b) Both primary and backup implicated -> direct manual_required (zero SMS).
+        c_both = self._seed_card(
+            t, shield_level="elevated",
+            implicated_refs=[SEAT_PRIMARY, SEAT_BACKUP],
+        )
+        p_both = self._seed_page_row(
+            t, card_id=c_both, contact_ref=SEAT_DESK)
+        wire_b = _FakeWire()
+        out_b = self._beat(machine, t, wire=wire_b)
+        self.assertEqual(wire_b.sent, [])
+        self.assertEqual(out_b["manual"], 1, out_b)
+        phase_b = self.owner.execute(
+            "SELECT phase, sealed_cascade FROM spine.page_deliveries "
+            "WHERE tenant_id = %s AND page_id = %s",
+            (t, p_both),
+        ).fetchone()
+        self.assertEqual(phase_b, ("manual_required", "none_configured"))
+
+        # (c) Unknown Try 1 on primary -> card elevates implicating primary ->
+        # Try 2 is suppressed (zero SMS on next beat).
+        c_unk = self._seed_card(t, shield_level="default", implicated_refs=None)
+        p_unk = self._seed_page_row(
+            t, card_id=c_unk, contact_ref=SEAT_PRIMARY)
+        wire_unk = _FakeWire(ambiguous=True)
+        out_unk1 = self._beat(machine, t, wire=wire_unk)
+        self.assertEqual(out_unk1["unknown"], 1, out_unk1)
+        self.assertEqual([ep for ep, _b, _r in wire_unk.sent], [EP_PRIMARY])
+        # Card now elevates and implicates SEAT_PRIMARY.
+        self.owner.execute(
+            "SELECT set_config('app.tenant_id', %s, false)", (t,))
+        self.owner.execute(
+            "UPDATE spine.reports SET shield_level = 'elevated' "
+            "WHERE tenant_id = %s AND card_id = %s", (t, c_unk))
+        self.owner.execute(
+            "UPDATE spine.cards SET implicated_refs = %s "
+            "WHERE tenant_id = %s AND card_id = %s",
+            ([SEAT_PRIMARY], t, c_unk))
+        wire_unk2 = _FakeWire()
+        out_unk2 = self._beat(machine, t, wire=wire_unk2)
+        self.assertEqual(wire_unk2.sent, [])
+        self.assertEqual(out_unk2["sent"], 0, out_unk2)
+        try2 = self.owner.execute(
+            "SELECT count(*) FROM spine.page_delivery_attempts "
+            "WHERE tenant_id = %s AND page_id = %s AND try_no = 2",
+            (t, p_unk),
+        ).fetchone()[0]
+        self.assertEqual(try2, 0)
+        paging.acknowledge_page(
+            machine, tenant_id=t, page_id=p_unk, actor_ref=SEAT_DESK)
+
+        # (d) Bound `phase = 'backup'` whose backup becomes W6-3 implicated ->
+        # promoted immediately to `manual_required` via `escalate_due` AND via
+        # `deliver_due` (zero SMS).
+        c_bk1 = self._seed_card(t, shield_level="default", implicated_refs=None)
+        p_bk1 = self._seed_page_row(
+            t, card_id=c_bk1, contact_ref=SEAT_PRIMARY, overdue=True)
+        c_bk2 = self._seed_card(t, shield_level="default", implicated_refs=None)
+        p_bk2 = self._seed_page_row(
+            t, card_id=c_bk2, contact_ref=SEAT_PRIMARY, overdue=True)
+        self.assertEqual(paging.sweep_stale_pages(machine, tenant_id=t), 2)
+        # Escalate both to `phase = 'backup'` (without wire so backup Try 1 is still pending).
+        esc_out = page_delivery.escalate_due(machine, tenant_id=t)
+        self.assertEqual(esc_out["escalated"], 2, esc_out)
+
+        # Elevate c_bk1 implicating SEAT_BACKUP -> promote via escalate_due.
+        self.owner.execute(
+            "SELECT set_config('app.tenant_id', %s, false)", (t,))
+        self.owner.execute(
+            "UPDATE spine.reports SET shield_level = 'elevated' "
+            "WHERE tenant_id = %s AND card_id = %s", (t, c_bk1))
+        self.owner.execute(
+            "UPDATE spine.cards SET implicated_refs = %s "
+            "WHERE tenant_id = %s AND card_id = %s",
+            ([SEAT_BACKUP], t, c_bk1))
+        promo_esc = page_delivery.escalate_due(machine, tenant_id=t)
+        self.assertEqual(promo_esc["manual"], 1, promo_esc)
+        self.assertEqual(
+            self.owner.execute(
+                "SELECT phase FROM spine.page_deliveries "
+                "WHERE tenant_id = %s AND page_id = %s", (t, p_bk1),
+            ).fetchone()[0],
+            "manual_required",
+        )
+
+        # Elevate c_bk2 implicating SEAT_BACKUP -> promote via deliver_due (zero SMS!).
+        self.owner.execute(
+            "UPDATE spine.reports SET shield_level = 'elevated' "
+            "WHERE tenant_id = %s AND card_id = %s", (t, c_bk2))
+        self.owner.execute(
+            "UPDATE spine.cards SET implicated_refs = %s "
+            "WHERE tenant_id = %s AND card_id = %s",
+            ([SEAT_BACKUP], t, c_bk2))
+        wire_promo = _FakeWire()
+        promo_del = page_delivery.deliver_due(
+            machine, tenant_id=t, wire=wire_promo,
+            judgment=page_delivery.Judgment(clock=lambda: 0.0),
+        )
+        self.assertEqual(promo_del["manual"], 1, promo_del)
+        self.assertEqual(wire_promo.sent, [])
+        self.assertEqual(
+            self.owner.execute(
+                "SELECT phase FROM spine.page_deliveries "
+                "WHERE tenant_id = %s AND page_id = %s", (t, p_bk2),
+            ).fetchone()[0],
+            "manual_required",
+        )
+
+        # Non-W6-3 control: bound `phase = 'backup'` whose backup is deactivated
+        # (NOT W6-3 implicated) is NOT promoted by `_promote_implicated_backups`.
+        t_ctrl, _ = self._campus((SEAT_PRIMARY, SEAT_BACKUP, SEAT_DESK))
+        self._set_roster(t_ctrl, SEAT_DESK, SEAT_PRIMARY, SEAT_BACKUP)
+        m_ctrl = self._app_conn(t_ctrl)
+        c_ctrl = self._seed_card(t_ctrl, shield_level="default")
+        p_ctrl = self._seed_page_row(
+            t_ctrl, card_id=c_ctrl, contact_ref=SEAT_PRIMARY, overdue=True)
+        self.assertEqual(paging.sweep_stale_pages(m_ctrl, tenant_id=t_ctrl), 1)
+        self.assertEqual(
+            page_delivery.escalate_due(m_ctrl, tenant_id=t_ctrl)["escalated"], 1)
+        self.owner.execute(
+            "SELECT set_config('app.tenant_id', %s, false)", (t_ctrl,))
+        self.owner.execute(
+            "UPDATE spine.operators SET active = false "
+            "WHERE tenant_id = %s AND handle = %s", (t_ctrl, SEAT_BACKUP))
+        ctrl_out = page_delivery.escalate_due(m_ctrl, tenant_id=t_ctrl)
+        self.assertEqual(ctrl_out["manual"], 0, ctrl_out)
+        self.assertEqual(
+            self.owner.execute(
+                "SELECT phase FROM spine.page_deliveries "
+                "WHERE tenant_id = %s AND page_id = %s", (t_ctrl, p_ctrl),
+            ).fetchone()[0],
+            "backup",
+        )
+
+        # (e) `_cascade` and `_escalate_one` §8.4 honesty parity:
+        # 1) Backup implicated on elevated card -> _cascade returns
+        #    none_configured; AND if a card elevates implicating backup AFTER
+        #    stale sealing wrote cascade='backup', _escalate_one refuses the
+        #    implicated backup and moves to manual_required.
+        c_cas_imp = self._seed_card(
+            t, shield_level="elevated", implicated_refs=[SEAT_BACKUP])
+        p_cas_imp = self._seed_page_row(
+            t, card_id=c_cas_imp, contact_ref=SEAT_PRIMARY, overdue=True)
+        with machine.cursor() as cur:
+            self.assertEqual(
+                paging._cascade(cur, t, subject_kind="escalation_task",
+                                page_id=p_cas_imp, card_id=c_cas_imp),
+                "none_configured",
+            )
+            self.assertEqual(
+                paging._cascade(cur, t, subject_kind="escalation_task",
+                                card_id=c_cas_imp),
+                "none_configured",
+            )
+        self.assertEqual(paging.sweep_stale_pages(machine, tenant_id=t), 1)
+        esc_imp = page_delivery.escalate_due(machine, tenant_id=t)
+        self.assertEqual(esc_imp["manual"], 1, esc_imp)
+        self.assertEqual(esc_imp["escalated"], 0, esc_imp)
+
+        # TOCTOU elevation after stale seal wrote cascade='backup':
+        c_cas_toctou = self._seed_card(
+            t, shield_level="default", implicated_refs=None)
+        p_cas_toctou = self._seed_page_row(
+            t, card_id=c_cas_toctou, contact_ref=SEAT_PRIMARY, overdue=True)
+        self.assertEqual(paging.sweep_stale_pages(machine, tenant_id=t), 1)
+        self.owner.execute(
+            "SELECT set_config('app.tenant_id', %s, false)", (t,))
+        self.owner.execute(
+            "UPDATE spine.reports SET shield_level = 'elevated' "
+            "WHERE tenant_id = %s AND card_id = %s", (t, c_cas_toctou))
+        self.owner.execute(
+            "UPDATE spine.cards SET implicated_refs = %s "
+            "WHERE tenant_id = %s AND card_id = %s",
+            ([SEAT_BACKUP], t, c_cas_toctou))
+        esc_toctou = page_delivery.escalate_due(machine, tenant_id=t)
+        self.assertEqual(esc_toctou["manual"], 1, esc_toctou)
+        self.assertEqual(esc_toctou["escalated"], 0, esc_toctou)
+
+        # 2) Backup already received initial page after implicated primary
+        #    (`p.contact_ref == backup` while primary is implicated on elevated
+        #    `p.card_id`) -> _cascade returns none_configured, AND even if a
+        #    stale seal wrote cascade='backup' prior to elevation, _escalate_one
+        #    moves to manual_required.
+        c_init_bk = self._seed_card(
+            t, shield_level="default", implicated_refs=[SEAT_PRIMARY])
+        p_init_bk = self._seed_page_row(
+            t, card_id=c_init_bk, contact_ref=SEAT_BACKUP, overdue=True)
+        # Ordinary non-elevated page with `p.contact_ref == backup` (no backup
+        # attempt yet) is NOT broken -> _cascade still returns 'backup'!
+        with machine.cursor() as cur:
+            self.assertEqual(
+                paging._cascade(cur, t, subject_kind="escalation_task",
+                                page_id=p_init_bk, card_id=c_init_bk),
+                "backup",
+            )
+        self.assertEqual(paging.sweep_stale_pages(machine, tenant_id=t), 1)
+        # Now elevate `c_init_bk` implicating `SEAT_PRIMARY`:
+        self.owner.execute(
+            "SELECT set_config('app.tenant_id', %s, false)", (t,))
+        self.owner.execute(
+            "UPDATE spine.reports SET shield_level = 'elevated' "
+            "WHERE tenant_id = %s AND card_id = %s", (t, c_init_bk))
+        with machine.cursor() as cur:
+            self.assertEqual(
+                paging._cascade(cur, t, subject_kind="escalation_task",
+                                page_id=p_init_bk, card_id=c_init_bk),
+                "none_configured",
+            )
+        esc_init_bk = page_delivery.escalate_due(machine, tenant_id=t)
+        self.assertEqual(esc_init_bk["manual"], 1, esc_init_bk)
+        self.assertEqual(esc_init_bk["escalated"], 0, esc_init_bk)
+
+        # 3) MANUAL_REQUIRED_CONTACT page -> _cascade returns none_configured.
+        p_man_c = self._seed_page_row(
+            t, card_id=c_init_bk, contact_ref=paging.MANUAL_REQUIRED_CONTACT,
+            manual_required=True)
+        with machine.cursor() as cur:
+            self.assertEqual(
+                paging._cascade(cur, t, subject_kind="escalation_task",
+                                page_id=p_man_c, card_id=c_init_bk),
+                "none_configured",
+            )
+
+    # ── 3. Direct-Python `record_manual_fallback` W6-3 refusal & no oracle
+
+    def test_3_record_manual_fallback_direct_python_and_http_w63_and_reached_ref_no_oracle(self):  # noqa: E501
+        t, op_ids = self._campus((SEAT_PRIMARY, SEAT_BACKUP, SEAT_DESK, SEAT_SHARP))
+        self._set_roster(t, SEAT_DESK, SEAT_PRIMARY, SEAT_BACKUP)
+        machine = self._app_conn(t)
+
+        # Build pages covering every W6-3 implication vector:
+        # (a) exact handle (on a page NOT waiting for manual fallback -> no 409 oracle!)
+        c_handle = self._seed_card(
+            t, shield_level="elevated", implicated_refs=[SEAT_PRIMARY])
+        p_not_waiting = self._seed_page_row(
+            t, card_id=c_handle, contact_ref=SEAT_DESK, manual_required=False)
+        # (b) waiting page with NFKC/PG18 casefold (`groß-ops` ↔ `gross-ops`)
+        c_sharp = self._seed_card(
+            t, shield_level="elevated", implicated_refs=["\u3000gro\u00df-ops\u200b"])
+        p_sharp = self._seed_page_row(
+            t, card_id=c_sharp, contact_ref=SEAT_DESK, manual_required=True)
+        # (c) waiting page with operator_id UUID alias (braced + URN)
+        c_uuid = self._seed_card(
+            t, shield_level="elevated",
+            implicated_refs=[f"urn:uuid:{{{op_ids[SEAT_PRIMARY].upper()}}}"])
+        p_uuid = self._seed_page_row(
+            t, card_id=c_uuid, contact_ref=SEAT_DESK, manual_required=True)
+        # (d) pre-routing NULL and empty '{}'
+        c_null = self._seed_card(t, shield_level="elevated", implicated_refs=None)
+        p_null = self._seed_page_row(
+            t, card_id=c_null, contact_ref=SEAT_DESK, manual_required=True)
+        c_empty = self._seed_card(t, shield_level="elevated", implicated_refs=[])
+        p_empty = self._seed_page_row(
+            t, card_id=c_empty, contact_ref=SEAT_DESK, manual_required=True)
+        # (e) corrupted non-empty implicated_refs
+        c_bad = self._seed_card(
+            t, shield_level="elevated", implicated_refs=[SEAT_BACKUP, None])
+        p_bad = self._seed_page_row(
+            t, card_id=c_bad, contact_ref=SEAT_DESK, manual_required=True)
+        # (f) appeal page with card_id=NULL whose #1063 born emergency card implicates SEAT_PRIMARY
+        self.owner.execute(
+            "SELECT set_config('app.tenant_id', %s, false)", (t,))
+        appeal_em_id = str(
+            self.owner.execute(
+                "INSERT INTO spine.appeals (tenant_id, card_id, opened_by, concerns) "
+                "VALUES (%s, NULL, 'member-c4e-em', %s::jsonb) "
+                "RETURNING appeal_id::text",
+                (t, json.dumps({"emergency": {"card_id": c_handle}})),
+            ).fetchone()[0]
+        )
+        p_em_appeal = self._seed_page_row(
+            t, card_id=None, contact_ref=SEAT_DESK,
+            subject_kind=APPEAL_KIND, subject_id=appeal_em_id,
+            manual_required=True,
+        )
+
+        missing_page = str(uuid.uuid4())
+        r_miss = self._as(
+            t, SEAT_PRIMARY, "POST",
+            f"/api/console/pages/{missing_page}/manual-fallback",
+            {"outcome": "attempted"},
+        )
+        self.assertEqual(
+            (r_miss.status_code, r_miss.json()),
+            (404, {"detail": console_api._FLAT_MISS_PAGE}),
+        )
+
+        cases = (
+            ("not_waiting_no_409_oracle", p_not_waiting, SEAT_PRIMARY),
+            ("casefold_nfkc_sharp_s", p_sharp, SEAT_SHARP),
+            ("operator_id_uuid_urn", p_uuid, SEAT_PRIMARY),
+            ("pre_routing_null", p_null, SEAT_DESK),
+            ("pre_routing_empty", p_empty, SEAT_DESK),
+            ("corrupted_null_element", p_bad, SEAT_DESK),
+            ("appeal_1063_born_emergency", p_em_appeal, SEAT_PRIMARY),
+        )
+        for label, pid, actor in cases:
+            with self.subTest(case=label):
+                with self.assertRaises(
+                    page_delivery.ManualFallbackImplicatedRefused
+                ) as ctx:
+                    page_delivery.record_manual_fallback(
+                        machine, tenant_id=t, page_id=pid,
+                        actor_ref=actor, outcome="attempted",
+                    )
+                self.assertIsInstance(
+                    ctx.exception, page_delivery.ManualFallbackRefused)
+                self.assertIsInstance(ctx.exception, ValueError)
+
+                # Zero rows written in page_manual_fallbacks and event_staging
+                fb_cnt = self.owner.execute(
+                    "SELECT count(*) FROM spine.page_manual_fallbacks "
+                    "WHERE tenant_id = %s AND page_id = %s",
+                    (t, pid),
+                ).fetchone()[0]
+                ev_cnt = self.owner.execute(
+                    "SELECT count(*) FROM spine.event_staging "
+                    "WHERE tenant_id = %s "
+                    "  AND literal = 'page.manual_fallback_recorded' "
+                    "  AND payload->>'page_id' = %s",
+                    (t, pid),
+                ).fetchone()[0]
+                self.assertEqual((fb_cnt, ev_cnt), (0, 0), label)
+
+                # HTTP route returns byte-identical flat 404 _FLAT_MISS_PAGE
+                r_http = self._as(
+                    t, actor, "POST",
+                    f"/api/console/pages/{pid}/manual-fallback",
+                    {"outcome": "attempted"},
+                )
+                self.assertEqual(
+                    (r_http.status_code, r_http.json()),
+                    (r_miss.status_code, r_miss.json()),
+                    label,
+                )
+
+        # Non-implicated actor succeeds AND naming an implicated operator in
+        # `reached_ref` MUST NOT leak an oracle (200 recorded!), while the
+        # implicated operator STILL cannot acknowledge (Leg 4 refuses).
+        c_oracle = self._seed_card(
+            t, shield_level="elevated", implicated_refs=[SEAT_PRIMARY])
+        p_oracle = self._seed_page_row(
+            t, card_id=c_oracle, contact_ref=paging.MANUAL_REQUIRED_CONTACT,
+            manual_required=True,
+        )
+        r_ok = self._as(
+            t, SEAT_DESK, "POST",
+            f"/api/console/pages/{p_oracle}/manual-fallback",
+            {"outcome": "reached", "reached_ref": SEAT_PRIMARY},
+        )
+        self.assertEqual(r_ok.status_code, 200, r_ok.text)
+        self.assertEqual(r_ok.json()["reached_ref"], SEAT_PRIMARY)
+
+        # Implicated reached_ref STILL cannot ack!
+        self.assertFalse(
+            paging.page_addressed_to(
+                machine, tenant_id=t, page_id=p_oracle, seat=SEAT_PRIMARY))
+        r_imp_ack = self._as(
+            t, SEAT_PRIMARY, "POST",
+            f"/api/console/pages/{p_oracle}/acknowledge", {},
+        )
+        self.assertEqual(
+            (r_imp_ack.status_code, r_imp_ack.json()),
+            (404, {"detail": console_api._FLAT_MISS_PAGE}),
+        )
+        with self.assertRaises(paging.AppealPageSeatImplicatedError):
+            paging.acknowledge_page(
+                machine, tenant_id=t, page_id=p_oracle, actor_ref=SEAT_PRIMARY)
+
+    # ── 4. Leg 4 `page_manual_fallbacks` acknowledgement ────────────────
+
+    def test_4_leg4_manual_fallback_ack_grants_and_refusals(self):
+        t, _ops = self._campus(
+            (SEAT_PRIMARY, SEAT_BACKUP, SEAT_DESK, SEAT_OTHER,
+             SEAT_SHIELD, SEAT_INACTIVE),
+            shield_seats=(SEAT_SHIELD,),
+            inactive_seats=(SEAT_INACTIVE,),
+        )
+        self._set_roster(t, SEAT_DESK, SEAT_PRIMARY, SEAT_BACKUP)
+        machine = self._app_conn(t)
+
+        # (a) Non-appeal MANUAL_REQUIRED_CONTACT page: `outcome = 'reached'`
+        # lets non-implicated `reached_ref` ack via HTTP 200, while unrelated
+        # seat (DD-006 #547) gets 403.
+        c1 = self._seed_card(
+            t, shield_level="elevated", implicated_refs=[SEAT_PRIMARY])
+        p1 = self._seed_page_row(
+            t, card_id=c1, contact_ref=paging.MANUAL_REQUIRED_CONTACT,
+            manual_required=True,
+        )
+        r_fb1 = self._as(
+            t, SEAT_DESK, "POST", f"/api/console/pages/{p1}/manual-fallback",
+            {"outcome": "reached", "reached_ref": SEAT_BACKUP},
+        )
+        self.assertEqual(r_fb1.status_code, 200, r_fb1.text)
+        self.assertTrue(paging.page_addressed_to(
+            machine, tenant_id=t, page_id=p1, seat=SEAT_BACKUP))
+        self.assertTrue(paging.page_addressed_to(
+            machine, tenant_id=t, page_id=p1, seat=SEAT_DESK))
+        # Unrelated active operator is refused (DD-006 #547).
+        self.assertFalse(paging.page_addressed_to(
+            machine, tenant_id=t, page_id=p1, seat=SEAT_OTHER))
+        r_unrel = self._as(
+            t, SEAT_OTHER, "POST", f"/api/console/pages/{p1}/acknowledge", {})
+        self.assertEqual(r_unrel.status_code, 403, r_unrel.text)
+        # `reached_ref` acknowledges -> 200!
+        r_ack1 = self._as(
+            t, SEAT_BACKUP, "POST", f"/api/console/pages/{p1}/acknowledge", {})
+        self.assertEqual(r_ack1.status_code, 200, r_ack1.text)
+
+        # (b) `actor_ref` also allowed to ack after `outcome = 'reached'`.
+        p1b = self._seed_page_row(
+            t, card_id=c1, contact_ref=paging.MANUAL_REQUIRED_CONTACT,
+            manual_required=True,
+        )
+        self.assertEqual(
+            self._as(
+                t, SEAT_DESK, "POST",
+                f"/api/console/pages/{p1b}/manual-fallback",
+                {"outcome": "reached", "reached_ref": SEAT_BACKUP},
+            ).status_code,
+            200,
+        )
+        r_ack1b = self._as(
+            t, SEAT_DESK, "POST", f"/api/console/pages/{p1b}/acknowledge", {})
+        self.assertEqual(r_ack1b.status_code, 200, r_ack1b.text)
+
+        # (c) `outcome = 'attempted'` and `'unreachable'` do NOT grant ack.
+        for outcome in ("attempted", "unreachable"):
+            with self.subTest(outcome=outcome):
+                p_no = self._seed_page_row(
+                    t, card_id=c1, contact_ref=paging.MANUAL_REQUIRED_CONTACT,
+                    manual_required=True,
+                )
+                r_fb = self._as(
+                    t, SEAT_DESK, "POST",
+                    f"/api/console/pages/{p_no}/manual-fallback",
+                    {"outcome": outcome},
+                )
+                self.assertEqual(r_fb.status_code, 200, r_fb.text)
+                self.assertFalse(paging.page_addressed_to(
+                    machine, tenant_id=t, page_id=p_no, seat=SEAT_DESK))
+                r_ack = self._as(
+                    t, SEAT_DESK, "POST",
+                    f"/api/console/pages/{p_no}/acknowledge", {},
+                )
+                self.assertEqual(r_ack.status_code, 403, r_ack.text)
+
+        # (d) Shield seat and inactive operator named in `reached_ref` -> refused!
+        p_sh = self._seed_page_row(
+            t, card_id=c1, contact_ref=paging.MANUAL_REQUIRED_CONTACT,
+            manual_required=True,
+        )
+        self.assertEqual(
+            self._as(
+                t, SEAT_DESK, "POST",
+                f"/api/console/pages/{p_sh}/manual-fallback",
+                {"outcome": "reached", "reached_ref": SEAT_SHIELD},
+            ).status_code,
+            200,
+        )
+        self.assertFalse(paging.page_addressed_to(
+            machine, tenant_id=t, page_id=p_sh, seat=SEAT_SHIELD))
+        r_sh_ack = self._as(
+            t, SEAT_SHIELD, "POST", f"/api/console/pages/{p_sh}/acknowledge", {})
+        self.assertEqual(r_sh_ack.status_code, 403, r_sh_ack.text)
+
+        p_in = self._seed_page_row(
+            t, card_id=c1, contact_ref=paging.MANUAL_REQUIRED_CONTACT,
+            manual_required=True,
+        )
+        self.assertEqual(
+            self._as(
+                t, SEAT_DESK, "POST",
+                f"/api/console/pages/{p_in}/manual-fallback",
+                {"outcome": "reached", "reached_ref": SEAT_INACTIVE},
+            ).status_code,
+            200,
+        )
+        self.assertFalse(paging.page_addressed_to(
+            machine, tenant_id=t, page_id=p_in, seat=SEAT_INACTIVE))
+
+        # (e) Unroutable appeal page (`APPEAL_KIND` in `manual_required`):
+        # contested seat named in `reached_ref` is STILL refused, while
+        # uncontested non-implicated `reached_ref` / `actor_ref` CAN ack (200).
+        with self._at(t):
+            self.client.cookies.clear()
+            rep = self.client.post("/api/reports", json={
+                "reporter_ref": "c4e-appeal@example.edu",
+                "content_text": "Fictional C4E appeal fixture report.",
+            })
+            self.assertEqual(rep.status_code, 200, rep.text)
+            mine = rep.json()
+        appeal_card = mine["card_id"]
+        # SEAT_PRIMARY handles the card before the appeal -> contested!
+        r_nc = self._as(
+            t, SEAT_PRIMARY, "POST",
+            f"/api/console/cards/{appeal_card}/not-campus",
+            {"reason": "Fictional: handled before contest."},
+        )
+        self.assertEqual(r_nc.status_code, 200, r_nc.text)
+        with self._at(t):
+            self.client.cookies.clear()
+            ap = self.client.post("/api/reports", json={
+                "content_text": "Fictional C4E contest.",
+                "appeal": {"receipt": mine["receipt"]},
+            })
+            self.assertEqual(ap.status_code, 200, ap.text)
+            appeal_id = ap.json()["appeal_id"]
+
+        # Appeal page 1: contested SEAT_PRIMARY named in reached_ref -> refused!
+        p_ap1 = self._seed_page_row(
+            t, card_id=appeal_card, contact_ref=SEAT_PRIMARY,
+            subject_kind=APPEAL_KIND, subject_id=appeal_id,
+            manual_required=True,
+        )
+        self.assertEqual(
+            self._as(
+                t, SEAT_DESK, "POST",
+                f"/api/console/pages/{p_ap1}/manual-fallback",
+                {"outcome": "reached", "reached_ref": SEAT_PRIMARY},
+            ).status_code,
+            200,
+        )
+        self.assertFalse(paging.page_addressed_to(
+            machine, tenant_id=t, page_id=p_ap1, seat=SEAT_PRIMARY))
+        r_cont_ack = self._as(
+            t, SEAT_PRIMARY, "POST",
+            f"/api/console/pages/{p_ap1}/acknowledge", {},
+        )
+        self.assertEqual(r_cont_ack.status_code, 403, r_cont_ack.text)
+        with self.assertRaises(paging.AppealPageSeatIneligibleError):
+            paging.acknowledge_page(
+                machine, tenant_id=t, page_id=p_ap1, actor_ref=SEAT_PRIMARY)
+
+        # Uncontested actor_ref (`SEAT_DESK`) CAN acknowledge this appeal page (200)!
+        self.assertTrue(paging.page_addressed_to(
+            machine, tenant_id=t, page_id=p_ap1, seat=SEAT_DESK))
+        r_ap_ack = self._as(
+            t, SEAT_DESK, "POST",
+            f"/api/console/pages/{p_ap1}/acknowledge", {},
+        )
+        self.assertEqual(r_ap_ack.status_code, 200, r_ap_ack.text)
+
+    # ── 5. `emergency_handoff` on elevated card ─────────────────────────
+
+    def test_5_emergency_handoff_preserves_0127_guard_and_enforces_w63(self):
+        # (a) Primary implicated, backup eligible -> eh_page_guard intact
+        # (contact_ref == primary), SMS skips primary to backup, implicated
+        # primary gets flat 404 on ack & manual-fallback.
+        t, _ops = self._campus((SEAT_PRIMARY, SEAT_BACKUP, SEAT_DESK))
+        self._set_roster(t, SEAT_DESK, SEAT_PRIMARY, SEAT_BACKUP)
+        machine = self._app_conn(t)
+
+        card_eh = self._seed_card(
+            t, shield_level="elevated", implicated_refs=[SEAT_PRIMARY])
+        episode_id = str(
+            machine.execute(
+                "INSERT INTO spine.emergency_handoffs (tenant_id, card_id) "
+                "VALUES (%s, %s) RETURNING episode_id::text",
+                (t, card_eh),
+            ).fetchone()[0]
+        )
+        ack_minutes = self.owner.execute(
+            "SELECT (value->>'minutes')::integer FROM spine.send_policy "
+            "WHERE policy_key = 'oncall_page_ack' ORDER BY version DESC LIMIT 1"
+        ).fetchone()[0]
+        created = paging._page(
+            machine, tenant_id=t, subject_kind="emergency_handoff",
+            subject_id=episode_id, card_id=card_eh,
+            contact_ref=SEAT_PRIMARY, channel="seam",
+            ack_minutes=ack_minutes, extra={},
+        )
+        self.assertEqual(created, 1)
+        eh_page_id, eh_contact = self.owner.execute(
+            "SELECT page_id::text, contact_ref FROM spine.pages "
+            "WHERE tenant_id = %s AND subject_kind = 'emergency_handoff' "
+            "  AND subject_id = %s",
+            (t, episode_id),
+        ).fetchone()
+        self.assertEqual(eh_contact, SEAT_PRIMARY)  # 0127 eh_page_guard intact!
+
+        wire_eh = _FakeWire()
+        out_eh = self._beat(machine, t, wire=wire_eh)
+        self.assertEqual(out_eh["accepted"], 1, out_eh)
+        self.assertEqual([ep for ep, _b, _r in wire_eh.sent], [EP_BACKUP])
+
+        # Implicated primary gets flat 404 on ack & manual-fallback.
+        self.assertFalse(paging.page_addressed_to(
+            machine, tenant_id=t, page_id=eh_page_id, seat=SEAT_PRIMARY))
+        r_eh_ack = self._as(
+            t, SEAT_PRIMARY, "POST",
+            f"/api/console/pages/{eh_page_id}/acknowledge", {},
+        )
+        self.assertEqual(
+            (r_eh_ack.status_code, r_eh_ack.json()),
+            (404, {"detail": console_api._FLAT_MISS_PAGE}),
+        )
+        r_eh_fb = self._as(
+            t, SEAT_PRIMARY, "POST",
+            f"/api/console/pages/{eh_page_id}/manual-fallback",
+            {"outcome": "attempted"},
+        )
+        self.assertEqual(
+            (r_eh_fb.status_code, r_eh_fb.json()),
+            (404, {"detail": console_api._FLAT_MISS_PAGE}),
+        )
+        with self.assertRaises(page_delivery.ManualFallbackImplicatedRefused):
+            page_delivery.record_manual_fallback(
+                machine, tenant_id=t, page_id=eh_page_id,
+                actor_ref=SEAT_PRIMARY, outcome="attempted",
+            )
+
+        # (b) Both primary and backup implicated on emergency_handoff ->
+        # page still created under 0127, beat sends ZERO SMS and enters manual_required.
+        card_eh2 = self._seed_card(
+            t, shield_level="elevated",
+            implicated_refs=[SEAT_PRIMARY, SEAT_BACKUP],
+        )
+        episode_id2 = str(
+            machine.execute(
+                "INSERT INTO spine.emergency_handoffs (tenant_id, card_id) "
+                "VALUES (%s, %s) RETURNING episode_id::text",
+                (t, card_eh2),
+            ).fetchone()[0]
+        )
+        self.assertEqual(
+            paging._page(
+                machine, tenant_id=t, subject_kind="emergency_handoff",
+                subject_id=episode_id2, card_id=card_eh2,
+                contact_ref=SEAT_PRIMARY, channel="seam",
+                ack_minutes=ack_minutes, extra={},
+            ),
+            1,
+        )
+        eh_page_id2 = self.owner.execute(
+            "SELECT page_id::text FROM spine.pages "
+            "WHERE tenant_id = %s AND subject_kind = 'emergency_handoff' "
+            "  AND subject_id = %s",
+            (t, episode_id2),
+        ).fetchone()[0]
+        wire_eh2 = _FakeWire()
+        out_eh2 = self._beat(machine, t, wire=wire_eh2)
+        self.assertEqual(wire_eh2.sent, [])
+        self.assertEqual(out_eh2["manual"], 1, out_eh2)
+        self.assertEqual(
+            self.owner.execute(
+                "SELECT phase FROM spine.page_deliveries "
+                "WHERE tenant_id = %s AND page_id = %s",
+                (t, eh_page_id2),
+            ).fetchone()[0],
+            "manual_required",
+        )
+
+    # ── 6. Card-free (`fold_quarantine`) & ordinary non-elevated cards ──
+
+    def test_6_card_free_and_ordinary_non_elevated_cards_remain_unaffected(self):
+        t, _ops = self._campus((SEAT_PRIMARY, SEAT_BACKUP, SEAT_DESK))
+        self._set_roster(t, SEAT_DESK, SEAT_PRIMARY, SEAT_BACKUP)
+        machine = self._app_conn(t)
+
+        # Ordinary non-elevated card even with primary in `implicated_refs`
+        # (re-checks `shield_level = 'elevated'`) + card-free `fold_quarantine`.
+        c_ord = self._seed_card(
+            t, shield_level="default", implicated_refs=[SEAT_PRIMARY])
+        self._seed_escalation_task(t, c_ord)
+        self.owner.execute(
+            "SELECT set_config('app.tenant_id', %s, false)", (t,))
+        self.owner.execute(
+            "INSERT INTO spine.staging_quarantine (tenant_id, staging_row, "
+            "reason) VALUES (%s, %s::jsonb, 'fictional quarantine')",
+            (t, json.dumps({"literal": "claim.ratified"})),
+        )
+
+        out_sw = paging.sweep_pages(
+            machine, tenant_id=t, window_at=AFTER_HOURS, now=FIXED_NOW)
+        self.assertEqual(out_sw["pages_sent"], 1, out_sw)
+        self.assertEqual(out_sw["quarantine_pages"], 1, out_sw)
+
+        rows = self.owner.execute(
+            "SELECT subject_kind, page_id::text, contact_ref FROM spine.pages "
+            "WHERE tenant_id = %s ORDER BY subject_kind",
+            (t,),
+        ).fetchall()
+        self.assertEqual(len(rows), 2, rows)
+        for kind, _pid, contact in rows:
+            self.assertEqual(contact, SEAT_PRIMARY, kind)
+
+        wire = _FakeWire()
+        out_b = self._beat(machine, t, wire=wire)
+        self.assertEqual(out_b["accepted"], 2, out_b)
+        self.assertEqual(
+            [ep for ep, _b, _r in wire.sent], [EP_PRIMARY, EP_PRIMARY])
+
+        for kind, pid, _contact in rows:
+            self.assertTrue(
+                paging.page_addressed_to(
+                    machine, tenant_id=t, page_id=pid, seat=SEAT_PRIMARY),
+                kind,
+            )
+            r_ack = self._as(
+                t, SEAT_PRIMARY, "POST",
+                f"/api/console/pages/{pid}/acknowledge", {},
+            )
+            self.assertEqual(r_ack.status_code, 200, f"{kind}: {r_ack.text}")
+
+
+if __name__ == "__main__":
+    unittest.main()

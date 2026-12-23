@@ -133,6 +133,12 @@ from packages.spine.tenancy import assert_session_tenant
 
 _MAX_PG_TZ_OFFSET = timedelta(hours=15, minutes=59)
 
+#: Sentinel `spine.pages.contact_ref` written when a non-appeal elevated card
+#: has zero W6-3-eligible active non-shield seats on the campus. Contains a
+#: space so it can never match a valid `spine.operators.handle`
+#: (`^[!-~]{1,64}$`) and never names an implicated seat.
+MANUAL_REQUIRED_CONTACT = "manual required"
+
 
 def _is_fatal_world_error(conn, exc: BaseException) -> bool:
     """Return True iff `conn` is closed/broken or `exc` (or any exception in
@@ -263,6 +269,24 @@ def _operational_seat_eligible_sql(seat_expr: str) -> str:
         "EXISTS (SELECT 1 FROM spine.operators o "
         f"WHERE o.tenant_id = %(t)s AND o.handle = {seat_expr} AND o.active) "
         f"AND {seat_expr} NOT IN (" + SHIELD_SEATS + ")"
+    )
+
+
+def _non_appeal_seat_eligible_sql(seat_expr: str,
+                                  card_id_expr: str | None = None) -> str:
+    """SQL boolean predicate over `%(t)s`: True iff `seat_expr` is an active,
+    non-shield campus operator and (when `card_id_expr` is supplied) is not
+    W6-3 implicated on elevated `card_id_expr`."""
+    if card_id_expr is None:
+        return _operational_seat_eligible_sql(seat_expr)
+    return (
+        _operational_seat_eligible_sql(seat_expr)
+        + " AND NOT "
+        + _cards_implicate_seat_sql(
+            seat_expr,
+            f"SELECT ({card_id_expr})::pg_catalog.uuid AS cid "
+            f"WHERE ({card_id_expr}) IS NOT NULL",
+        )
     )
 
 
@@ -469,16 +493,15 @@ def _appeal_seat_eligible_sql(seat_expr: str, appeal_id_expr: str, *,
 
 
 def _cascade(cur, tenant_id: str, *, subject_kind: str | None = None,
-             subject_id=None, page_id=None) -> str:
+             subject_id=None, page_id=None, card_id=None) -> str:
     """What the stale seal may truthfully say: `backup` when the campus's
     newest on-call roster revision names an eligible backup seat, else
     `none_configured`. Every subject requires the backup seat to resolve to
-    an active non-shield operator (issue #3159) and not already have been
-    targeted via a backup delivery attempt. For `APPEAL_KIND`, the backup
-    seat must also be non-contested on that appeal (issue #730, evaluated
-    strictly inside SQL), not W6-3 implicated on an elevated card (#2230),
-    and not already named in `pages.contact_ref`. A pure read on the sweep's
-    own cursor."""
+    an active non-shield operator (issue #3159), not be W6-3 implicated on an
+    elevated card, and not already have been targeted via a backup delivery
+    attempt. For `APPEAL_KIND`, the backup seat must also be non-contested on
+    that appeal (issue #730, evaluated strictly inside SQL) and not already
+    named in `pages.contact_ref`. A pure read on the sweep's own cursor."""
     if subject_kind == APPEAL_KIND and subject_id is not None:
         from packages.spine.appeal import _NON_CONTESTED_ACTS
 
@@ -492,7 +515,11 @@ def _cascade(cur, tenant_id: str, *, subject_kind: str | None = None,
                 "  ON p.tenant_id = %(t)s AND p.page_id = %(page_id)s "
                 "WHERE r.tenant_id = %(t)s "
             )
-            card_id_expr = "p.card_id"
+            if card_id is not None:
+                params["card_id"] = str(card_id)
+                card_id_expr = "COALESCE(p.card_id, %(card_id)s::pg_catalog.uuid)"
+            else:
+                card_id_expr = "p.card_id"
             already_backup_sql = (
                 "  AND NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
                 "    WHERE a.tenant_id = %(t)s AND a.page_id = %(page_id)s "
@@ -506,7 +533,11 @@ def _cascade(cur, tenant_id: str, *, subject_kind: str | None = None,
                 "SELECT 1 FROM spine.oncall_roster r "
                 "WHERE r.tenant_id = %(t)s "
             )
-            card_id_expr = None
+            if card_id is not None:
+                params["card_id"] = str(card_id)
+                card_id_expr = "%(card_id)s::pg_catalog.uuid"
+            else:
+                card_id_expr = None
             already_backup_sql = ""
         cur.execute(
             from_clause
@@ -517,21 +548,53 @@ def _cascade(cur, tenant_id: str, *, subject_kind: str | None = None,
             + already_backup_sql,
             params)
         return "backup" if cur.fetchone() is not None else "none_configured"
-    already_backup_sql = ""
     params = {"t": tenant_id}
     if page_id is not None:
         params["page_id"] = page_id
-        already_backup_sql = (
+        params["manual_contact"] = MANUAL_REQUIRED_CONTACT
+        if card_id is not None:
+            params["card_id"] = str(card_id)
+            card_id_expr = "COALESCE(p.card_id, %(card_id)s::pg_catalog.uuid)"
+        else:
+            card_id_expr = "p.card_id"
+        cur.execute(
+            "SELECT 1 FROM spine.oncall_roster r "
+            "LEFT JOIN spine.pages p "
+            "  ON p.tenant_id = %(t)s AND p.page_id = %(page_id)s "
+            "WHERE r.tenant_id = %(t)s "
+            "  AND r.slot = 'backup' AND r.revision = (SELECT max(m.revision) "
+            "    FROM spine.oncall_roster m WHERE m.tenant_id = %(t)s) "
+            "  AND " + _non_appeal_seat_eligible_sql(
+                "r.seat_ref", card_id_expr=card_id_expr)
+            + "  AND p.contact_ref IS DISTINCT FROM %(manual_contact)s "
             "  AND NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
             "    WHERE a.tenant_id = %(t)s AND a.page_id = %(page_id)s "
-            "      AND a.slot = 'backup')"
-        )
+            "      AND a.slot = 'backup') "
+            "  AND NOT EXISTS (SELECT 1 FROM spine.page_deliveries d "
+            "    WHERE d.tenant_id = %(t)s AND d.page_id = %(page_id)s "
+            "      AND d.phase = 'manual_required') "
+            "  AND NOT ("
+            "    p.card_id IS NOT NULL AND p.contact_ref = r.seat_ref "
+            "    AND EXISTS (SELECT 1 FROM spine.oncall_roster rp "
+            "      WHERE rp.tenant_id = %(t)s AND rp.revision = r.revision "
+            "        AND rp.slot = 'primary' "
+            "        AND " + _cards_implicate_seat_sql(
+                "rp.seat_ref",
+                "SELECT p.card_id AS cid WHERE p.card_id IS NOT NULL")
+            + "))",
+            params)
+        return "backup" if cur.fetchone() is not None else "none_configured"
+    if card_id is not None:
+        params["card_id"] = str(card_id)
+        card_id_expr = "%(card_id)s::pg_catalog.uuid"
+    else:
+        card_id_expr = None
     cur.execute(
         "SELECT 1 FROM spine.oncall_roster r WHERE r.tenant_id = %(t)s "
         "  AND r.slot = 'backup' AND r.revision = (SELECT max(m.revision) "
         "    FROM spine.oncall_roster m WHERE m.tenant_id = %(t)s) "
-        "  AND " + _operational_seat_eligible_sql("r.seat_ref")
-        + already_backup_sql,
+        "  AND " + _non_appeal_seat_eligible_sql(
+            "r.seat_ref", card_id_expr=card_id_expr),
         params)
     return "backup" if cur.fetchone() is not None else "none_configured"
 
@@ -635,7 +698,8 @@ def sweep_stale_pages(conn, *, tenant_id: str,
                     "cascade": _cascade(cur, tenant_id,
                                         subject_kind=subject_kind,
                                         subject_id=subject_id,
-                                        page_id=page_id),
+                                        page_id=page_id,
+                                        card_id=card_id),
                     "_actor": {"type": "system_job",
                                "ref": "paging.sweep"}}
                 if card_id is None:
@@ -1162,6 +1226,73 @@ def page_stopped_beat(conn, *, tenant_id: str, episode_id: str,
         actor_ref="beat_watch.observer")}
 
 
+def _non_appeal_page_recipient(cur, *, tenant_id: str, card_id: str,
+                               fallback: str) -> str | None:
+    """Select the initial `contact_ref` for a non-appeal card-linked page
+    under W6-3.
+
+    Step 1 checks whether `fallback` is NOT W6-3 implicated on elevated
+    `card_id`. When clear (including all non-elevated cards and legacy
+    `oncall_contacts` handles not in `spine.operators`), returns `fallback`
+    unchanged.
+
+    Step 2 runs only when `fallback` IS W6-3 implicated on elevated `card_id`:
+    returns the first seat satisfying `_non_appeal_seat_eligible_sql` in
+    priority order:
+      0. latest `oncall_roster` `primary`
+      1. latest `oncall_roster` `backup`
+      2. `roles.CAMPUS_WIDE_SEATS` (by `rank`)
+      3. any active non-shield operator in `spine.operators` (by `handle`)
+    Returns `None` when no eligible seat exists so `_page` writes
+    `MANUAL_REQUIRED_CONTACT` and transitions directly to `manual_required`."""
+    from packages.spine.roles import CAMPUS_WIDE_SEATS
+
+    params = {
+        "t": tenant_id,
+        "card_id": str(card_id),
+        "fallback": fallback,
+    }
+    cur.execute(
+        "SELECT NOT ("
+        + _cards_implicate_seat_sql(
+            "%(fallback)s::pg_catalog.text",
+            "SELECT %(card_id)s::pg_catalog.uuid AS cid",
+        )
+        + ")",
+        params,
+    )
+    row = cur.fetchone()
+    if row is not None and row[0] is True:
+        return fallback
+    cur.execute(
+        "WITH candidate AS ("
+        "  SELECT 0 AS step, 0 AS rank, rp.seat_ref AS ref "
+        "  FROM spine.oncall_roster rp "
+        "  WHERE rp.tenant_id = %(t)s AND rp.slot = 'primary' "
+        "    AND rp.revision = (SELECT max(m.revision) "
+        "      FROM spine.oncall_roster m WHERE m.tenant_id = %(t)s) "
+        "  UNION ALL SELECT 1, 0, rb.seat_ref "
+        "  FROM spine.oncall_roster rb "
+        "  WHERE rb.tenant_id = %(t)s AND rb.slot = 'backup' "
+        "    AND rb.revision = (SELECT max(m.revision) "
+        "      FROM spine.oncall_roster m WHERE m.tenant_id = %(t)s) "
+        "  UNION ALL SELECT 2, w.rank, w.handle FROM ("
+        + CAMPUS_WIDE_SEATS + ") w "
+        "  UNION ALL SELECT 3, 0, op.handle FROM spine.operators op "
+        "  WHERE op.tenant_id = %(t)s AND op.active"
+        ") SELECT op_c.handle FROM candidate "
+        "JOIN spine.operators op_c "
+        "  ON op_c.tenant_id = %(t)s AND op_c.handle = candidate.ref "
+        "WHERE "
+        + _non_appeal_seat_eligible_sql(
+            "op_c.handle", "%(card_id)s::pg_catalog.uuid")
+        + " ORDER BY candidate.step, candidate.rank, op_c.handle LIMIT 1",
+        params,
+    )
+    row = cur.fetchone()
+    return row[0] if row is not None else None
+
+
 def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
           contact_ref, channel, ack_minutes, extra,
           mark_quarantine=False, request_id=None,
@@ -1194,6 +1325,7 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
     Other subjects are untouched.)"""
     item_count = None
     surviving_subjects: list[str] = []
+    direct_manual = False
     with conn.transaction():
         with conn.cursor() as cur:
             if subject_kind == APPEAL_KIND:
@@ -1277,6 +1409,35 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
                     (tenant_id, request_id))
                 if cur.fetchone() is None:
                     return 0
+            elif subject_kind != "emergency_handoff" and card_id is not None:
+                # Canonical global acyclic lock order before reading/inserting
+                # `spine.pages`: operators -> operator_roles -> cards ->
+                # reports -> pages. Never alters `contact_ref` on
+                # `emergency_handoff` (migration 0127 `eh_page_guard`).
+                cur.execute(
+                    "SELECT o.operator_id FROM spine.operators o "
+                    "WHERE o.tenant_id = %s "
+                    "ORDER BY o.operator_id ASC FOR SHARE",
+                    (tenant_id,))
+                cur.fetchall()
+                cur.execute("LOCK TABLE spine.operator_roles IN SHARE MODE")
+                cur.execute(
+                    "SELECT 1 FROM spine.cards "
+                    "WHERE tenant_id = %s AND card_id = %s FOR SHARE",
+                    (tenant_id, card_id))
+                cur.execute(
+                    "SELECT 1 FROM spine.reports "
+                    "WHERE tenant_id = %s AND card_id = %s "
+                    "ORDER BY report_id FOR SHARE",
+                    (tenant_id, card_id))
+                chosen = _non_appeal_page_recipient(
+                    cur, tenant_id=tenant_id, card_id=str(card_id),
+                    fallback=contact_ref)
+                if chosen is None:
+                    contact_ref = MANUAL_REQUIRED_CONTACT
+                    direct_manual = True
+                else:
+                    contact_ref = chosen
             cur.execute(
                 "INSERT INTO spine.pages (tenant_id, subject_kind, "
                 "subject_id, card_id, contact_ref, channel, ack_deadline, "
@@ -1315,6 +1476,15 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
                 "literal, payload) VALUES (%s, %s, %s, %s)",
                 (tenant_id, card_id, "page.sent", json.dumps(payload)))
+            if direct_manual:
+                cur.execute(
+                    "INSERT INTO spine.page_deliveries ("
+                    "  tenant_id, page_id, sealed_cascade, phase, "
+                    "  escalated_at, manual_required_at"
+                    ") VALUES (%s, %s, 'none_configured', 'manual_required', "
+                    "          now(), now()) "
+                    "ON CONFLICT (tenant_id, page_id) DO NOTHING",
+                    (tenant_id, page_id))
             if mark_quarantine:
                 cur.execute(
                     "UPDATE spine.staging_quarantine SET paged_at = now() "
@@ -1382,16 +1552,19 @@ def _page_addressed_to_cur(cur, *, tenant_id: str, page_id: str,
     """Cursor-level implementation of `page_addressed_to` (caller must have
     verified `assert_session_tenant(cur, tenant_id)`).
 
-    Issue #3467: requires an active campus operator across all three legs.
+    Issue #3467: requires an active campus operator across all four legs.
     Issue #730 / #2230: for an unanswered-appeal page (`APPEAL_KIND`), ALL
-    three legs — Leg 1 (`p.contact_ref`), Leg 2 (`page_delivery_attempts`),
-    and Leg 3 (`page_deliveries` backup slot) — require the seat to satisfy
-    `_appeal_seat_eligible_sql` (active campus operator, non-shield,
-    non-contested on the appeal, and not W6-3 implicated on an elevated
-    card). Non-appeal pages also refuse W6-3 implicated seats on elevated
-    cards (`p.card_id`). There is no `p.contact_ref` exemption, so a
-    contested, shield, or implicated fallback seat written into
-    `spine.pages.contact_ref` can never acknowledge and silence the page."""
+    four legs — Leg 1 (`p.contact_ref`), Leg 2 (`page_delivery_attempts`),
+    Leg 3 (`page_deliveries` backup slot), and Leg 4 (`page_manual_fallbacks`
+    with `outcome = 'reached'` naming `seat` as `reached_ref` or `actor_ref`)
+    — require the seat to satisfy `_appeal_seat_eligible_sql` (active campus
+    operator, non-shield, non-contested on the appeal, and not W6-3 implicated
+    on an elevated card). Non-appeal pages also refuse W6-3 implicated seats
+    on elevated cards (`p.card_id`), and Leg 4 additionally requires
+    `_non_appeal_seat_eligible_sql` (active, non-shield, not W6-3 implicated).
+    There is no `p.contact_ref` exemption, so a contested, shield, or
+    implicated fallback seat written into `spine.pages.contact_ref` can never
+    acknowledge and silence the page."""
     from packages.spine.appeal import _NON_CONTESTED_ACTS
 
     not_blocked_appeal_seat = (
@@ -1429,7 +1602,20 @@ def _page_addressed_to_cur(cur, *, tenant_id: str, page_id: str,
         "    WHERE d.tenant_id = %(t)s AND p.tenant_id = %(t)s "
         "      AND r.tenant_id = %(t)s "
         "      AND d.page_id = %(page_id)s AND r.seat_ref = %(seat)s "
-        "      AND " + not_blocked_appeal_seat + ")"
+        "      AND " + not_blocked_appeal_seat + ") "
+        "  OR EXISTS (SELECT 1 FROM spine.page_manual_fallbacks mf "
+        "    JOIN spine.pages p ON p.tenant_id = mf.tenant_id "
+        "      AND p.page_id = mf.page_id "
+        "    WHERE mf.tenant_id = %(t)s AND p.tenant_id = %(t)s "
+        "      AND mf.page_id = %(page_id)s "
+        "      AND mf.outcome = 'reached' "
+        "      AND (mf.reached_ref = %(seat)s OR mf.actor_ref = %(seat)s) "
+        "      AND CASE WHEN p.subject_kind = %(appeal_kind)s THEN ("
+        + _appeal_seat_eligible_sql("%(seat)s", "p.subject_id",
+                                    card_id_expr="p.card_id")
+        + ") ELSE ("
+        + _non_appeal_seat_eligible_sql("%(seat)s", card_id_expr="p.card_id")
+        + ") END)"
         ")",
         {"t": tenant_id, "page_id": page_id, "seat": seat,
          "appeal_kind": APPEAL_KIND,
@@ -1444,18 +1630,22 @@ def page_addressed_to(conn, *, tenant_id: str, page_id: str,
 
     A page addresses: the seat its row names (`contact_ref`); the seat of
     each delivery attempt of it, read from the roster revision and slot
-    the attempt was bound to; and the backup seat of the roster revision
+    the attempt was bound to; the backup seat of the roster revision
     its escalation was bound to, with or without an attempt (no SMS seam
-    configured still escalates). A later roster revision addresses
-    nothing already sent. The seat is compared exactly, letter case
-    included. No code in this tree removes these rows or rewrites the
-    columns compared here, so a seat addressed stays addressed.
+    configured still escalates); and (Leg 4) an eligible active non-shield
+    seat named as `reached_ref` or `actor_ref` in a `spine.page_manual_fallbacks`
+    record with `outcome = 'reached'` so manual-required pages (including
+    `MANUAL_REQUIRED_CONTACT` and unroutable appeal pages) can be acknowledged
+    once reached. A later roster revision addresses nothing already sent. The
+    seat is compared exactly, letter case included. No code in this tree
+    removes these rows or rewrites the columns compared here, so a seat
+    addressed stays addressed.
 
     Issue #730 / #2230: for an unanswered-appeal page (`APPEAL_KIND`), ALL
-    three legs (including `p.contact_ref`) require the seat to be an active,
-    non-shield operator of this campus who is neither contested on that
-    appeal nor W6-3 implicated on an elevated card, so a contested or shield
-    fallback seat written into `contact_ref` cannot acknowledge and silence
+    four legs (including `p.contact_ref` and Leg 4) require the seat to be an
+    active, non-shield operator of this campus who is neither contested on
+    that appeal nor W6-3 implicated on an elevated card, so a contested,
+    shield, or implicated fallback seat can never acknowledge and silence
     the page."""
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with _read_snapshot(conn):
