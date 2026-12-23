@@ -524,8 +524,8 @@ def _ansi_sig(text):
         if any(cnt >= 2 for _, cnt in kc):
             # "3": closed if terminator precedes next opener;
             # "L": last of each kind closed, earlier aborted;
-            # "F": earlier of each kind closed, last aborted.
-            sas = sas + ("3", "L", "F")
+            # "F": earlier of each kind closed, last aborted (<=2 families per F1).
+            sas = sas + (("3", "L", "F") if len(ks) <= 2 else ("3", "L"))
     return (e, c1, bool(ks), sas)
 
 
@@ -552,7 +552,7 @@ def _strip_modes(text, sig=None, use_sep=True):
 
     for sa in sas:
         if sa in ("L", "F"):
-            ns = (True, False) if e else (True,)
+            ns = (True, False) if (e and len(sas) <= 7) else (True,)
         elif sa == "A":
             ns = (True,)
         elif sa == "*":
