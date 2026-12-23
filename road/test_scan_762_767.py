@@ -135,6 +135,13 @@ class HomePaths762(unittest.TestCase):
             ("ci_user_file_uri", _FILE + _U + _CI_USER),
             ("ci_user_volumes", _VOL + "Disk" + _U + _CI_USER),
             ("ci_user_sys_vol", _SV + _U + _CI_USER),
+            ("ci_user_dotdot_escape", _U + _CI_USER + "/../" + _ALICE),
+            ("ci_user_dotdot_end", _U + _CI_USER + "/.."),
+            ("posix_upper_users", "/USERS/" + _ALICE),
+            ("posix_upper_home", "/HOME/" + _BOB),
+            ("volumes_lower_case", "/volumes/Disk/users/" + _ALICE),
+            ("sys_vol_lower_case", "/system/volumes/data/users/" + _ALICE),
+            ("private_lower_case", "/private/users/" + _ALICE),
             ("diff_del_line", "-" + _U + _ALICE + "/f"),
             ("diff_del_ansi", "\x1b[31m-" + _U + _ALICE + "/f\x1b[0m"),
             ("private_users", "/private" + _U + _ALICE + "/f"),
@@ -145,8 +152,19 @@ class HomePaths762(unittest.TestCase):
             ("file_mnt", _FILE + "/mnt/c" + _U + _ALICE + "/f"),
             ("file_wsl_dollar", _FILE + "wsl$/Ubuntu" + _H + _ALICE + "/f"),
             ("file_wsl_localhost", _FILE + "wsl.localhost/Ubuntu" + _H + _ALICE + "/f"),
+            ("file_bs_server", _FILE + "server" + _WU + _ALICE),
+            ("file_bs_admin", _FILE + "server\\c$" + _WU + _ALICE),
+            ("file_bs_wsl_dollar", _FILE + "wsl$\\Ubuntu" + _WH + _ALICE),
+            ("file_bs_wsl_localhost", _FILE + "wsl.localhost\\Ubuntu" + _WH + _ALICE),
             ("volumes_long_name", _VOL + ("V" * 120) + _U + _ALICE),
             ("fwd_slash_unc", "//server" + _U + _ALICE + "/f"),
+            ("fwd_wsl_dollar", "//wsl$/Ubuntu" + _H + _ALICE + "/f"),
+            ("fwd_wsl_localhost", "//wsl.localhost/Ubuntu" + _U + _ALICE + "/f"),
+            ("fwd_nt_unc", "//?/UNC/server" + _U + _ALICE + "/f"),
+            ("fwd_dot_unc_admin", "//./UNC/server/c$" + _U + _ALICE + "/f"),
+            ("fwd_globalroot_unc", "//./GLOBALROOT/??/UNC/server" + _U + _ALICE + "/f"),
+            ("fwd_q_globalroot_unc", "//?/GLOBALROOT/??/UNC/server" + _H + _ALICE + "/f"),
+            ("fwd_device_unc", "//./Device/server" + _U + _ALICE + "/f"),
             ("nt_globalroot_unc", "\\\\.\\GLOBALROOT\\??\\UNC\\server" + _WU + _ALICE + "\\f"),
             ("nt_device_unc", "\\\\.\\Device\\server" + _WU + _ALICE + "\\f"),
             ("win_drive_dot", "C:." + _WU + _ALICE + "\\f"),
@@ -154,6 +172,15 @@ class HomePaths762(unittest.TestCase):
             ("dot_user_posix", _U + "." + _ALICE + "/f"),
             ("dot_user_win", "C:" + _WU + "." + _ALICE),
             ("dash_user_posix", _U + "-" + _ALICE + "/f"),
+            ("url_query_win_bs", "https://example.edu/upload?local=C:" + _WU + _ALICE),
+            ("url_paren_win_bs", "https://example.edu(C:" + _WU + _ALICE + ")"),
+            ("mailto_paren_win_bs", "mailto:ops@example.edu(C:" + _WU + _ALICE + ")"),
+            ("url_open_paren", "https://example.edu(" + _U + _ALICE + ")"),
+            ("url_open_bracket", "https://example.edu[" + _U + _ALICE + "]"),
+            ("url_open_brace", "https://example.edu{" + _U + _ALICE + "}"),
+            ("json_formfeed", json.dumps("\f" + _U + _ALICE)),
+            ("json_backspace", json.dumps("\b" + _U + _ALICE)),
+            ("json_url_formfeed", json.dumps("https://example.edu\f" + _U + _ALICE)),
             ("wsl_dollar", "\\\\wsl$\\Ubuntu" + _WH + _BOB),
             ("wsl_localhost", "\\\\wsl.localhost\\Ubuntu" + _WH + _BOB),
             ("wsl_localhost_upper", "\\\\WSL.LOCALHOST\\Debian\\USERS\\" + _ALICE),
@@ -207,6 +234,11 @@ class HomePaths762(unittest.TestCase):
             ("rel_home", "a" + _H + _BOB),
             ("rel_src_home", "src" + _H + "index.tsx"),
             ("rel_app_users", "app/" + "users/" + "profile"),
+            ("rest_lower_users", "/" + "users/" + "profile"),
+            ("ansi_url_home_query", "\x1b[34mhttps://example.edu/login?redirect=" + _H + "dashboard\x1b[0m"),
+            ("ansi_url_users_query", "\x1b[34mhttps://example.edu/docs?path=" + _U + _ALICE + "\x1b[0m"),
+            ("ansi_url_dash_users", "\x1b[34mhttps://example.edu/v1-" + _U + _ALICE + "\x1b[0m"),
+            ("ansi_mailto_home_query", "\x1b[34mmailto:ops@example.edu?subject=" + _H + "help\x1b[0m"),
             ("dot_rel", "." + _U + _ALICE),
             ("tilde_rel", "~" + _U + _ALICE),
             ("shell_var", _U + "$USER/repo"),
@@ -282,6 +314,15 @@ class Shown959AndDecide(unittest.TestCase):
         self.assertEqual(scan.shown("<a href=x>hi</a>"), "\\x3ca href=x\\x3ehi\\x3c/a\\x3e")
         self.assertNotIn("##[", scan.shown("x##[error]y"))
         self.assertEqual(scan.shown("a|b`c\\d\ne"), "a\\x7cb\\x60c\\x5cd\\x0ae")
+        # ANSI SGR-colored benign URLs are escaped, NOT destructively redacted as home paths.
+        for colored in (
+            "\x1b[34mhttps://example.edu/login?redirect=" + _H + "dashboard\x1b[0m",
+            "\x1b[34mhttps://example.edu/docs?path=" + _U + _ALICE + "\x1b[0m",
+            "\x1b[34mhttps://example.edu/v1-" + _U + _ALICE + "\x1b[0m",
+            "\x1b[34mmailto:ops@example.edu?subject=" + _H + "help\x1b[0m",
+        ):
+            self.assertNotEqual(scan.shown(colored), "[redacted home-directory path]")
+            self.assertIn("example.edu", scan.shown(colored))
 
     def test_decide_attack_redacts_secrets_and_home_paths_in_status_description(self):
         sha = "0" * 40
@@ -361,11 +402,81 @@ class ScanChangeSafety(unittest.TestCase):
                 ["could not read file contents (changed path 1 of 1)"],
             )
         # Also exercise via mocked OSError so it is covered regardless of uid.
-        with patch("builtins.open", side_effect=PermissionError("denied")):
+        real_open = os.open
+
+        def deny_leaf(path, *args, **kwargs):
+            if path == "locked.txt":
+                raise PermissionError("denied")
+            return real_open(path, *args, **kwargs)
+
+        with patch("os.open", side_effect=deny_leaf):
             self.assertEqual(
                 scan.scan_change(self.dir, [("A", "locked.txt")]),
                 ["could not read file contents (changed path 1 of 1)"],
             )
+
+    def test_component_nofollow_blocks_dir_symlinks_traversal_unreadable_parent_and_loops(self):
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        outside_secret = os.path.join(outside.name, "secret.txt")
+        with open(outside_secret, "w", encoding="utf-8") as fh:
+            fh.write(_AWS + "\n")
+
+        # 1. Intermediate directory symlink into WALL-FOUNDER his dir (regular file & inner symlink).
+        self._put("his_dir/private.md", _AWS + "\n")
+        os.symlink(_U + _ALICE + "/target", os.path.join(self.dir, "his_dir", "inner_link"))
+        os.symlink("his_dir", os.path.join(self.dir, "alias_dir"))
+        his = lambda p: p == "his_dir" or p.startswith("his_dir/")  # noqa: E731
+        with patch("os.readlink", side_effect=AssertionError("must not readlink inside his")):
+            for rel in ("alias_dir/private.md", "alias_dir/inner_link"):
+                self.assertEqual(
+                    scan.scan_change(self.dir, [("A", rel)], his=his),
+                    ["could not read file contents (changed path 1 of 1)"],
+                )
+
+        # 2. Intermediate directory symlink escaping tree.
+        os.symlink(outside.name, os.path.join(self.dir, "escape_dir"))
+        self.assertEqual(
+            scan.scan_change(self.dir, [("A", "escape_dir/secret.txt")]),
+            ["could not read file contents (changed path 1 of 1)"],
+        )
+
+        # 3. Relative '..' and absolute path traversal rejected without touching disk.
+        self._put("sub/clean.txt", "ok\n")
+        for bad in ("sub/../his_dir/private.md", "../outside/secret.txt", outside_secret):
+            with patch("os.open", side_effect=AssertionError("must not open traversal path")):
+                self.assertEqual(
+                    scan.scan_change(self.dir, [("A", bad)], his=his),
+                    ["could not read file contents (changed path 1 of 1)"],
+                )
+
+        # 4. Unreadable parent directory and intermediate symlink loop.
+        locked_dir = os.path.join(self.dir, "locked_dir")
+        self._put("locked_dir/secret.txt", _AWS + "\n")
+        os.chmod(locked_dir, 0o000)
+        self.addCleanup(os.chmod, locked_dir, 0o700)
+        if os.geteuid() != 0:
+            self.assertEqual(
+                scan.scan_change(self.dir, [("A", "locked_dir/secret.txt")]),
+                ["could not read file contents (changed path 1 of 1)"],
+            )
+        real_open = os.open
+
+        def deny_parent(path, *args, **kwargs):
+            if path == "locked_dir":
+                raise PermissionError("denied")
+            return real_open(path, *args, **kwargs)
+
+        with patch("os.open", side_effect=deny_parent):
+            self.assertEqual(
+                scan.scan_change(self.dir, [("A", "locked_dir/secret.txt")]),
+                ["could not read file contents (changed path 1 of 1)"],
+            )
+        os.symlink("loop_dir", os.path.join(self.dir, "loop_dir"))
+        self.assertEqual(
+            scan.scan_change(self.dir, [("A", "loop_dir/secret.txt")]),
+            ["could not read file contents (changed path 1 of 1)"],
+        )
 
     def test_symlink_readlink_only_never_follows_and_flags_bad_targets(self):
         outside = tempfile.TemporaryDirectory()
@@ -400,8 +511,9 @@ class ScanChangeSafety(unittest.TestCase):
         self.assertFalse(hasattr(scan, "walled") or hasattr(scan, "WALLED"))
         self._put("sheets/private.md", f"{_AWS}\n{_U}{_ALICE}\n")
         with (patch("builtins.open", side_effect=AssertionError("must not open his path")),
-              patch("os.readlink", side_effect=AssertionError("must not readlink his path")),
-              patch("os.path.islink", side_effect=AssertionError("must not stat his path"))):
+              patch("os.open", side_effect=AssertionError("must not os.open his path")),
+              patch("os.lstat", side_effect=AssertionError("must not lstat his path")),
+              patch("os.readlink", side_effect=AssertionError("must not readlink his path"))):
             self.assertEqual(
                 scan.scan_change(self.dir, [("M", "sheets/private.md")], his=lambda p: p.startswith("sheets/")),
                 [],
@@ -451,6 +563,7 @@ class WholeRepoAndScaling(unittest.TestCase):
             "percent": (("%2f" + "Users" + "%20") * 6000)[:65536],
             "json_esc": ((r"\\" + "Users" + r"\\" + _ALICE + r"\n") * 4096)[:65536],
             "file_slashes": _FILE + "/" * 65529,
+            "csi_url_flood": ("\x1b[34m" * 10000) + "https://example.edu" + _U + _ALICE,
         }
         for name, payload in payloads.items():
             with self.subTest(name=name):
