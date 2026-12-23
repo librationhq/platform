@@ -1,5 +1,4 @@
 """Check Python wheel hashes, Dockerfile base images and the test database image."""
-import csv
 from pathlib import Path
 import re
 
@@ -9,23 +8,51 @@ else:
     import suite  # road/check-fast runs as a script
 
 
-CI_LOCK = "road/requirements.txt"
+LOCKS = ("road/requirements.txt", "packages/spine/requirements-runtime.txt")
+CI_LOCK = LOCKS[0]
 OPTIONS = {"--require-hashes", "--only-binary=:all:"}
-PIN = re.compile(r"([A-Za-z0-9_.-]+)(?:\[[A-Za-z0-9_,.-]+\])?==([0-9][A-Za-z0-9_.!+-]*)")
+_PEP508_NAME = r"(?:[A-Za-z0-9]|[A-Za-z0-9][A-Za-z0-9._-]*[A-Za-z0-9])"
+_PEP440_PUBLIC = (
+    r"(?:[1-9][0-9]*!)?"
+    r"[0-9]+(?:\.[0-9]+)*"
+    r"(?:(?:a|b|rc)[0-9]+)?"
+    r"(?:\.post[0-9]+)?"
+    r"(?:\.dev[0-9]+)?"
+)
+PIN = re.compile(rf"({_PEP508_NAME})(?:\[{_PEP508_NAME}(?:,{_PEP508_NAME})*\])?==({_PEP440_PUBLIC})")
 HASH = re.compile(r"--hash=sha256:[0-9a-f]{64}")
-IMAGE = re.compile(r"[^@\s$]+@sha256:[0-9a-f]{64}")
+IMAGE = re.compile(r"[^@\s$'\"]+@sha256:[0-9a-f]{64}")
+_BOMS = (b"\xef\xbb\xbf", b"\xff\xfe", b"\xfe\xff", b"\x00\x00\xfe\xff")
+_PEP263_COOKIE = re.compile(r"coding\s*[:=]", re.I)
 _STAGE_INDEX = re.compile(r"0|[1-9][0-9]*")
-_HWS = " \t\v\f"
-_HWS_CLASS = r"[ \t\v\f]"
+_HWS = " \t\v\f\r"
+_FLAG_WHITESPACE = _HWS
+DOCKERFILE_VERBS = frozenset({
+    "from", "run", "cmd", "label", "maintainer", "expose", "env",
+    "add", "copy", "entrypoint", "volume", "user", "workdir", "arg",
+    "onbuild", "stopsignal", "healthcheck", "shell",
+})
 
 
-def locked_packages(path):
+def locked_wheels(path):
+    path = Path(path)
+    raw = path.read_bytes()
+    if raw.startswith(_BOMS):
+        raise ValueError(f"{path.name} must not contain a byte order mark")
+    if any(not (0x20 <= b <= 0x7E or b in (0x09, 0x0A)) for b in raw):
+        raise ValueError(f"{path.name} must contain only printable ASCII, tab, and LF bytes")
+    decoded = raw.decode("ascii")
+    if _PEP263_COOKIE.search(decoded):
+        raise ValueError(f"{path.name} must not declare a PEP-263 encoding cookie")
+    lines = decoded.split("\n")
+    for line in lines:
+        if line.lstrip(" \t").startswith("#") and (line.endswith("\\") or line.rstrip(" \t").endswith("\\")):
+            raise ValueError(f"{path.name} comment line must not end with a line continuation")
     options = set()
     pins = {}
     # pip joins continued lines before stripping whitespace-delimited inline comments.
-    lines = path.read_text(encoding="utf-8").splitlines()
-    text = "\n".join("" if line.lstrip().startswith("#") else line for line in lines).replace("\\\n", "")
-    for number, line in enumerate(text.splitlines(), 1):
+    text = "\n".join("" if line.lstrip(" \t").startswith("#") else line for line in lines).replace("\\\n", "")
+    for number, line in enumerate(text.split("\n"), 1):
         words = re.sub(r"(?:^|\s+)#.*$", "", line).split()
         if not words:
             continue
@@ -38,10 +65,22 @@ def locked_packages(path):
         name = re.sub(r"[-_.]+", "-", pin[1]).lower()
         if name in pins:
             raise ValueError(f"{path.name} repeats {name}")
-        pins[name] = pin[2]
+        pins[name] = (pin[2], {word.removeprefix("--hash=sha256:") for word in words[1:]})
     if options != OPTIONS or not pins:
         raise ValueError(f"{path.name} needs pinned wheels and hash-required installation")
     return pins
+
+
+def locked_packages(path):
+    return {name: version for name, (version, _) in locked_wheels(path).items()}
+
+
+def _is_prior_stage(ref, prior_stages, prior_stage_count):
+    if ref.lower() in prior_stages:
+        return True
+    if _STAGE_INDEX.fullmatch(ref):
+        return int(ref) < prior_stage_count
+    return False
 
 
 def _unquote(value):
@@ -54,7 +93,7 @@ def _unquote(value):
 def _leading_options(rest):
     """Parse leading `--flag` / `--flag=value` tokens before the first non-option argument.
 
-    Matches BuildKit's horizontal whitespace (`[ \\t\\v\\f]`) and never treats `'` as a quote delimiter.
+    Matches BuildKit's horizontal whitespace (`[ \\t\\v\\f\\r]`) and never treats `'` as a quote delimiter.
     Double quotes stay bounded within a single option; any unclosed `"` or quoted span containing
     whitespace followed by `--` fails closed.
     """
@@ -91,85 +130,174 @@ def _leading_options(rest):
     return options
 
 
-def _mount_from_refs(spec):
-    """Extract any `from=<ref>` values from a Dockerfile `RUN --mount=<spec>` option."""
-    raw = spec.strip(_HWS)
-    if not raw:
-        raise ValueError("Dockerfile RUN --mount requires mount options")
-    try:
-        fields = next(csv.reader([raw], strict=True))
-        if len(fields) == 1 and "," in fields[0] and raw.startswith('"') and raw.endswith('"'):
-            fields = next(csv.reader([fields[0]], strict=True))
-    except csv.Error as exc:
-        raise ValueError(f"Dockerfile RUN --mount options could not be parsed: {exc}") from None
-    if not fields or not any(field.strip(_HWS) for field in fields):
-        raise ValueError("Dockerfile RUN --mount requires mount options")
-    refs = []
+_leading_flags = _leading_options
+
+
+def _parse_csv_fields(spec):
+    """Parse a single strict CSV record for `--mount=`; reject bare, internal, or unbalanced double quotes.
+
+    Allows either a whole RFC-4180 double-quoted field (`"type=bind"`) or an unquoted key with a
+    clean double-quoted value (`from="console"`, `target="/tmp/a b"`).
+    """
+    if not spec:
+        raise ValueError("unrecognized Dockerfile --mount option")
+    fields = []
+    i, n = 0, len(spec)
+    while True:
+        if i >= n:
+            raise ValueError("unrecognized Dockerfile --mount option")
+        buf = []
+        if spec[i] == '"':
+            i += 1
+            closed = False
+            while i < n:
+                ch = spec[i]
+                if ch == '"':
+                    if i + 1 < n and spec[i + 1] == '"':
+                        buf.append('"')
+                        i += 2
+                    else:
+                        i += 1
+                        closed = True
+                        break
+                else:
+                    buf.append(ch)
+                    i += 1
+            if not closed or (i < n and spec[i] != ","):
+                raise ValueError("unrecognized Dockerfile --mount option")
+        else:
+            seen_eq = False
+            while i < n and spec[i] != ",":
+                ch = spec[i]
+                if ch == "=" and not seen_eq:
+                    seen_eq = True
+                    buf.append(ch)
+                    i += 1
+                    if i < n and spec[i] == '"':
+                        i += 1
+                        closed = False
+                        while i < n:
+                            if spec[i] == '"':
+                                i += 1
+                                closed = True
+                                break
+                            buf.append(spec[i])
+                            i += 1
+                        if not closed or (i < n and spec[i] != ","):
+                            raise ValueError("unrecognized Dockerfile --mount option")
+                        break
+                elif ch == '"':
+                    raise ValueError("unrecognized Dockerfile --mount option")
+                else:
+                    buf.append(ch)
+                    i += 1
+        fields.append("".join(buf))
+        if i == n:
+            break
+        i += 1
+    return fields
+
+
+def _mount_from_sources(mount_value):
+    spec = mount_value.strip(_HWS)
+    if not spec:
+        raise ValueError("unrecognized Dockerfile --mount option")
+    fields = _parse_csv_fields(spec)
+    if len(fields) == 1 and len(spec) >= 2 and spec[0] == spec[-1] == '"':
+        inner = spec[1:-1]
+        if not inner or '"' in inner:
+            raise ValueError("unrecognized Dockerfile --mount option")
+        fields = _parse_csv_fields(inner)
+    elif len(spec) >= 2 and spec[0] == spec[-1] == "'" and "'" not in spec[1:-1]:
+        inner = spec[1:-1]
+        if not inner or '"' in inner:
+            raise ValueError("unrecognized Dockerfile --mount option")
+        fields = _parse_csv_fields(inner)
+    sources = []
     for field in fields:
+        if '"' in field:
+            raise ValueError("unrecognized Dockerfile --mount option")
+        field = field.strip()
+        if not field:
+            raise ValueError("unrecognized Dockerfile --mount option")
         key, sep, value = field.partition("=")
-        if _unquote(key.strip(_HWS)).lower() == "from":
-            ref = _unquote(value.strip(_HWS))
-            if not sep or not ref:
-                raise ValueError("Dockerfile RUN --mount from= requires an image or stage reference")
-            refs.append(ref)
-    return refs
+        key = key.strip()
+        if not key or any(q in key for q in ('"', "'")):
+            raise ValueError("unrecognized Dockerfile --mount option")
+        if key.lower() == "from":
+            src = value.strip()
+            if not sep or not src:
+                raise ValueError("unrecognized Dockerfile --mount from option")
+            sources.append(src)
+    return sources
 
 
 def external_images(dockerfile):
-    """External image references in Dockerfile `# syntax=`, `FROM`, `COPY --from=`, and `RUN --mount=...from=`."""
+    """External OCI image references in a Dockerfile, excluding earlier build stages."""
     # Accept Docker's LF and CRLF physical lines and first-line BOM.
     text = dockerfile.removeprefix("\ufeff").replace("\r\n", "\n")
     if "\r" in text:
         raise ValueError("Dockerfile dependency checks require LF or CRLF line endings")
+    if any((ord(ch) < 0x20 and ch not in ("\t", "\n")) or ord(ch) == 0x7F for ch in text):
+        raise ValueError("Dockerfile dependency checks forbid ASCII control characters")
     if any(ch.isspace() and not ch.isascii() for ch in text):
-        raise ValueError("Dockerfile dependency checks require ASCII whitespace")
+        raise ValueError("Dockerfile dependency checks require ASCII whitespace (spaces or tabs) for indentation")
     lines = text.split("\n")
-    escape = "\\"
-    images = []
-    seen_directives = set()
-    ambiguous_prefix = False
     for line in lines:
-        directive = re.fullmatch(r"(\s*)#(\s*)([A-Za-z][A-Za-z0-9]*)(\s*)=(\s*)(.*)", line)
-        if not directive:
+        stripped = line.lstrip(" \t")
+        if stripped.startswith("#!"):
+            raise ValueError("Dockerfile dependency checks forbid shebang lines")
+        if stripped.startswith("//"):
+            raise ValueError("Dockerfile dependency checks forbid C-style comment directives")
+    escape = "\\"
+    seen_directives = set()
+    images = []
+    directive_re = re.compile(r"([ \t]*)#([ \t]*)([A-Za-z][A-Za-z0-9]*)([ \t]*)=([ \t]*)(.*)")
+    directive_like = re.compile(r"(?a)(?:syntax|escape|check)[ \t]*=", re.I)
+    in_directives = True
+    for line in lines:
+        stripped = line.lstrip(" \t")
+        if not stripped:
+            in_directives = False
+            continue
+        if not stripped.startswith("#"):
             break
-        if directive[1]:
-            raise ValueError("Dockerfile parser directive cannot have leading whitespace")
-        raw_val = directive[6]
-        value = raw_val.rstrip()
-        trailing_ws = raw_val[len(value):]
-        ws = directive[2] + directive[4] + directive[5] + trailing_ws
-        if any(ch not in " \t\f" for ch in ws):
-            raise ValueError("Dockerfile parser directive whitespace must be space, tab, or form feed")
-        kind = directive[3].lower()
-        if kind in ("syntax", "escape", "check"):
-            if ambiguous_prefix:
-                raise ValueError(f"Dockerfile #{kind} directive cannot follow an unknown or empty parser directive")
-            if kind in seen_directives:
-                raise ValueError(f"Dockerfile repeats the #{kind} parser directive")
-            seen_directives.add(kind)
-            if kind == "escape":
-                if not line.isascii() or value not in ("\\", "`"):
-                    raise ValueError("Dockerfile escape directive must be \\ or `")
-                escape = value
-            elif kind == "syntax":
-                if not value:
-                    raise ValueError("Dockerfile syntax directive needs a pinned image reference")
-                images.append(value)
-            elif not value:
-                raise ValueError("Dockerfile check directive requires a value")
+        directive = directive_re.fullmatch(line)
+        if directive is not None:
+            leading_ws, kind, raw_val = directive[1], directive[3].lower(), directive[6]
+            value = raw_val.rstrip(" \t")
+            if kind in ("syntax", "escape", "check"):
+                if not in_directives:
+                    raise ValueError("Dockerfile parser directive must appear contiguously at the top of the file")
+                if leading_ws:
+                    raise ValueError("Dockerfile parser directive cannot have leading whitespace")
+                if kind in seen_directives:
+                    raise ValueError(f"Dockerfile repeats the #{kind} parser directive")
+                seen_directives.add(kind)
+                if kind == "escape":
+                    if not line.isascii() or value not in ("\\", "`"):
+                        raise ValueError("Dockerfile escape directive must be \\ or `")
+                    escape = value
+                elif kind == "syntax":
+                    if not value or any(ch.isspace() for ch in value):
+                        raise ValueError("Dockerfile syntax directive needs a pinned image reference")
+                    images.append(value)
+                elif not value:
+                    raise ValueError("Dockerfile check directive requires a value")
+                continue
+            in_directives = False
         else:
-            ambiguous_prefix = True
-            seen_directives.add(kind)
+            in_directives = False
+        if directive_like.search(stripped):
+            raise ValueError("Dockerfile parser directive must appear contiguously at the top of the file")
     # Docker drops full-line comments and blank continuations, then joins without an added space.
-    inst_lines = [line for line in lines if line.strip(_HWS) and not line.lstrip(_HWS).startswith("#")]
+    inst_lines = [line for line in lines if line.strip(" \t") and not line.lstrip(" \t").startswith("#")]
     logical_parts = []
     last_idx = len(inst_lines) - 1
     for idx, inst_line in enumerate(inst_lines):
-        trimmed = inst_line.rstrip(_HWS)
+        trimmed = inst_line.rstrip(" \t")
         if trimmed.endswith(escape * 2):
             raise ValueError("Dockerfile dependency checks cannot read a repeated escape at the end of a line")
-        if trimmed.endswith(escape) and any(ch in "\v\f" for ch in inst_line[len(trimmed):]):
-            raise ValueError("Dockerfile dependency checks cannot read vertical whitespace after a line-continuation escape")
         if idx < last_idx and trimmed.endswith(escape):
             logical_parts.append(trimmed[:-1])
         else:
@@ -177,70 +305,68 @@ def external_images(dockerfile):
     logical = "".join(logical_parts)
     if "<<" in logical:
         raise ValueError("Dockerfile dependency checks require instructions without here-documents or << tokens")
-    logical_lines = logical.split("\n")
-    declarations = []
-    for line in logical_lines:
-        from_match = re.fullmatch(rf"{_HWS_CLASS}*FROM{_HWS_CLASS}+(.*)", line, re.I | re.ASCII)
-        if from_match:
-            declarations.append(from_match[1])
-    if not declarations:
-        raise ValueError("Dockerfile has no base image declaration")
-    stages = {"scratch"}
-    named_stages = set()
-    for declaration in declarations:
-        source = re.fullmatch(
-            rf"(?:--platform=[^{_HWS}]+{_HWS_CLASS}+)?([^{_HWS}]+)(?:{_HWS_CLASS}+AS{_HWS_CLASS}+([a-z][a-z0-9_.-]*))?",
-            declaration.strip(_HWS),
-            re.I | re.ASCII,
-        )
-        if not source:
-            raise ValueError("unrecognized Dockerfile base image declaration")
-        if source[1].lower() not in stages:
-            images.append(source[1])
-        if source[2]:
-            stage_name = source[2].lower()
-            stages.add(stage_name)
-            named_stages.add(stage_name)
-    stage_count = len(declarations)
-
-    def _is_defined_stage(ref):
-        if ref.lower() in named_stages:
-            return True
-        return bool(_STAGE_INDEX.fullmatch(ref)) and int(ref) < stage_count
-
-    for line in logical_lines:
-        match = re.fullmatch(
-            rf"{_HWS_CLASS}*((?:ONBUILD{_HWS_CLASS}+)+)?(COPY|RUN){_HWS_CLASS}+(.*)",
-            line,
-            re.I | re.ASCII,
-        )
-        if not match:
+    prior_stages = set()
+    prior_stage_count = 0
+    current_stage_name = None
+    declared = False
+    for line in logical.split("\n"):
+        words = line.split(None, 1)
+        if not words:
             continue
-        is_onbuild, verb, rest = bool(match[1]), match[2].upper(), match[3]
-        for option in _leading_options(rest):
-            opt_name, sep, opt_value = option.partition("=")
-            opt_lower = opt_name.lower()
-            if verb == "COPY" and opt_lower == "--from":
-                ref = _unquote(opt_value.strip(_HWS))
-                if not sep or not ref:
-                    raise ValueError("Dockerfile COPY --from requires an image or stage reference")
-                if is_onbuild or not _is_defined_stage(ref):
-                    images.append(ref)
-            elif verb == "RUN" and opt_lower == "--mount":
-                if not sep:
-                    raise ValueError("Dockerfile RUN --mount requires mount options")
-                for ref in _mount_from_refs(opt_value):
-                    if is_onbuild or not _is_defined_stage(ref):
+        verb = words[0].lower()
+        rest = words[1] if len(words) > 1 else ""
+        if verb == "onbuild":
+            raise ValueError("Dockerfile dependency checks require instructions without ONBUILD")
+        if verb not in DOCKERFILE_VERBS:
+            raise ValueError(f"unrecognized Dockerfile instruction: {words[0]}")
+        if verb == "from":
+            if declared:
+                prior_stage_count += 1
+                if current_stage_name is not None:
+                    prior_stages.add(current_stage_name)
+            declared = True
+            source = re.fullmatch(
+                r"[ \t]*FROM[ \t]+(?:--platform=\S+[ \t]+)?(\S+)"
+                r"(?:[ \t]+AS[ \t]+((?a:[a-z][a-z0-9_.-]*)))?[ \t]*",
+                line,
+                re.I | re.ASCII,
+            )
+            if not source:
+                raise ValueError("unrecognized Dockerfile base image declaration")
+            ref = source[1]
+            if ref.lower() != "scratch" and ref.lower() not in prior_stages:
+                images.append(ref)
+            current_stage_name = source[2].lower() if source[2] else None
+        elif verb in ("copy", "add"):
+            for option in _leading_options(rest):
+                opt_name, sep, opt_value = option.partition("=")
+                if opt_name.lower() == "--from":
+                    ref = _unquote(opt_value.strip(_HWS))
+                    if not sep or not ref:
+                        raise ValueError("Dockerfile COPY --from requires an image or stage reference")
+                    if not _is_prior_stage(ref, prior_stages, prior_stage_count):
                         images.append(ref)
+        elif verb == "run":
+            for option in _leading_options(rest):
+                opt_name, sep, opt_value = option.partition("=")
+                if opt_name.lower() == "--mount":
+                    if not sep or not opt_value.strip(_HWS):
+                        raise ValueError("Dockerfile RUN --mount requires mount options")
+                    for src in _mount_from_sources(opt_value):
+                        if not _is_prior_stage(src, prior_stages, prior_stage_count):
+                            images.append(src)
+    if not declared:
+        raise ValueError("Dockerfile has no base image declaration")
     return images
 
 
 def check_locks(tree):
     tree = Path(tree)
-    try:
-        locked_packages(tree / CI_LOCK)
-    except (OSError, ValueError) as exc:
-        return "FAIL", f"{CI_LOCK}: {exc}"
+    for name in LOCKS:
+        try:
+            locked_packages(tree / name)
+        except (OSError, ValueError) as exc:
+            return "FAIL", f"{name}: {exc}"
     try:
         images = external_images((tree / "Dockerfile").read_bytes().decode("utf-8"))
     except (OSError, ValueError) as exc:
@@ -253,4 +379,4 @@ def check_locks(tree):
         return "FAIL", "the test database image must be a static image reference with a SHA-256 digest"
     if not IMAGE.fullmatch(database):
         return "FAIL", "the test database image needs a SHA-256 digest"
-    return "ok", "the CI lock requires wheel hashes and the base and test database images carry digests"
+    return "ok", "both Python locks require wheel hashes and the base and test database images carry digests"

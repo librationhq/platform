@@ -65,23 +65,16 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
-# THE FOUR PINNED DEPS. `packages/spine/pyproject.toml` is the human-readable
-# declaration (D-081.4) and these pins MIRROR it — the same duplication, with
-# the same comment, that `.github/workflows/ai-code-gates.yml` already
-# carries. The duplication is not left on trust:
-# `packages/spine/tests/test_health_seam.py::test_the_Dockerfiles_pins_MATCH_
-# the_declared_dependencies` parses both files and fails RED the day one moves
-# without the other.
+# The runtime lock holds the declared dependencies and their transitive wheels.
 #
 # The test-only dep (`httpx==0.28.1`) is deliberately NOT installed: it is
 # `[project.optional-dependencies].test`, nothing in `packages/` imports it at
 # runtime, and a production image carrying its test tooling is a bigger
 # attack surface pretending to be convenience.
-RUN pip install --no-cache-dir \
-      "psycopg[binary]==3.3.4" \
-      "fastapi==0.141.1" \
-      "uvicorn==0.52.0" \
-      "procrastinate==3.9.0"
+COPY packages/spine/requirements-runtime.txt /tmp/spine-requirements.txt
+# Keep pip's artifact receipt for the image check. The hosted probe reads package names, versions and hashes.
+RUN pip install --no-cache-dir --require-hashes --report /usr/local/share/spine-runtime-install.json \
+      -r /tmp/spine-requirements.txt
 
 # The spine itself. `packages/` is copied whole and WORKDIR is its parent, so
 # `packages.spine.api.app` resolves exactly as it does for every witness
