@@ -89,7 +89,9 @@ class _FakeCursor:
 
     def execute(self, sql, params=None):
         self._conn.executed.append((sql, params))
-        overdue_sql = getattr(damper, "_CLAIM_OVERDUE_SQL", None)
+        distress_sql = getattr(damper, "_CLAIM_DISTRESS_SQL", None)
+        lane_sql = getattr(damper, "_CLAIM_OVERDUE_LANE_SQL", None)
+        by_id_sql = getattr(damper, "_CLAIM_BY_ID_SQL", None)
         if sql == damper._CLAIM_SQL:
             tenant_id, source_channel = params
             now = self._conn.now
@@ -110,8 +112,26 @@ class _FakeCursor:
                 r = candidates[0]
                 self._result = (r.overflow_id, copy.deepcopy(r.payload),
                                 r.priority, r.enqueued_at)
-        elif overdue_sql is not None and sql == overdue_sql:
-            tenant_id, source_channel, overdue_secs = params
+        elif distress_sql is not None and sql == distress_sql:
+            tenant_id, source_channel = params
+            now = self._conn.now
+            candidates = [
+                r for r in self._conn.rows
+                if r.tenant_id == tenant_id
+                and r.source_channel == source_channel
+                and r.drained_at is None
+                and (r.not_before is None or r.not_before <= now)
+                and r.priority == "tripwire_lexicon"
+            ]
+            candidates.sort(key=lambda r: (r.enqueued_at, str(r.overflow_id)))
+            if not candidates:
+                self._result = None
+            else:
+                r = candidates[0]
+                self._result = (r.overflow_id, copy.deepcopy(r.payload),
+                                r.priority, r.enqueued_at)
+        elif lane_sql is not None and sql == lane_sql:
+            tenant_id, source_channel, lane_rank, overdue_secs = params
             now = self._conn.now
             cutoff = now - timedelta(seconds=overdue_secs)
             candidates = [
@@ -120,19 +140,29 @@ class _FakeCursor:
                 and r.source_channel == source_channel
                 and r.drained_at is None
                 and (r.not_before is None or r.not_before <= now)
-                and (r.priority == "tripwire_lexicon"
-                     or r.enqueued_at <= cutoff)
+                and (PRIORITY_ORDER.index(r.priority) + 1) == lane_rank
+                and r.enqueued_at <= cutoff
             ]
-            candidates.sort(
-                key=lambda r: (0 if r.priority == "tripwire_lexicon" else 1,
-                               r.enqueued_at, str(r.overflow_id))
-            )
+            candidates.sort(key=lambda r: (r.enqueued_at, str(r.overflow_id)))
             if not candidates:
                 self._result = None
             else:
                 r = candidates[0]
-                self._result = (r.overflow_id, copy.deepcopy(r.payload),
-                                r.priority, r.enqueued_at)
+                self._result = (r.overflow_id, r.enqueued_at)
+        elif by_id_sql is not None and sql == by_id_sql:
+            tenant_id, source_channel, overflow_id = params
+            now = self._conn.now
+            matched = None
+            for r in self._conn.rows:
+                if (r.tenant_id == tenant_id
+                        and r.source_channel == source_channel
+                        and r.drained_at is None
+                        and (r.not_before is None or r.not_before <= now)
+                        and r.overflow_id == overflow_id):
+                    matched = (r.overflow_id, copy.deepcopy(r.payload),
+                               r.priority, r.enqueued_at)
+                    break
+            self._result = matched
         elif sql == damper._FINISH_SQL:
             tenant_id, overflow_id = params
             matched = None
@@ -339,7 +369,7 @@ class DamperClaimOrderOfflineTest(unittest.TestCase):
 
     def test_overdue_turn_skips_deferred_rows_until_not_before(self):
         """Burst-deferred rows (`not_before > now`) are never prematurely
-        claimed by `_CLAIM_OVERDUE_SQL` even if their `enqueued_at` is old."""
+        claimed by overdue-turn probes even if their `enqueued_at` is old."""
         conn = _FakeConn(now=BASE_CLOCK)
         conn.add_row(priority="lep_low_confidence", text="L1", age_seconds=10)
         conn.add_row(priority="lep_low_confidence", text="L2", age_seconds=5)
@@ -450,25 +480,48 @@ class DamperClaimOrderOfflineTest(unittest.TestCase):
             "a quarantined poison row must not consume the overdue turn")
 
     def test_overdue_claim_sql_and_constants_contract(self):
-        """Static SQL & tenancy-guard contracts for Ruling 212 + Ruling 378."""
+        """Static SQL, eviction, & tenancy-guard contracts for Ruling 212 + 378.
+
+        Note: `OVERDUE_SECONDS` is captured at import time from
+        `ADMISSION["window_seconds"]`.
+        """
         self.assertEqual(damper.OVERDUE_SECONDS,
                          damper.ADMISSION["window_seconds"])
         self.assertEqual(damper.OVERDUE_SECONDS, 60)
 
-        sql = damper._CLAIM_OVERDUE_SQL
-        for required in (
-            "tenant_id = %s",
-            "source_channel = %s",
-            damper.ACTIVE,
-            "not_before IS NULL OR not_before <= now()",
-            "priority = 'tripwire_lexicon'",
-            "make_interval(secs => %s)",
-            "CASE WHEN priority = 'tripwire_lexicon' THEN 0 ELSE 1 END",
-            "enqueued_at",
-            "LIMIT 1 FOR UPDATE SKIP LOCKED",
+        # Idle False entries must be evicted from `_OVERDUE_TURN` so retired
+        # tenant/channel keys do not accumulate in process memory.
+        damper._set_overdue_turn(T1, "member_web", True)
+        self.assertIn((T1, "member_web"), damper._OVERDUE_TURN)
+        damper._set_overdue_turn(T1, "member_web", False)
+        self.assertNotIn((T1, "member_web"), damper._OVERDUE_TURN)
+
+        law_expr = (
+            "array_position("
+            "ARRAY['tripwire_lexicon','lep_low_confidence','normal']::text[], "
+            "priority)"
+        )
+        for name, sql, extra in (
+            ("_CLAIM_DISTRESS_SQL", damper._CLAIM_DISTRESS_SQL,
+             (f"{law_expr} = 1", f"ORDER BY {law_expr}, enqueued_at")),
+            ("_CLAIM_OVERDUE_LANE_SQL", damper._CLAIM_OVERDUE_LANE_SQL,
+             (f"{law_expr} = %s", "make_interval(secs => %s)",
+              f"ORDER BY {law_expr}, enqueued_at")),
+            ("_CLAIM_BY_ID_SQL", damper._CLAIM_BY_ID_SQL,
+             ("overflow_id = %s",)),
         ):
-            self.assertIn(required, sql,
-                          f"_CLAIM_OVERDUE_SQL missing required clause: {required}")
+            for required in (
+                "tenant_id = %s",
+                "source_channel = %s",
+                damper.ACTIVE,
+                "not_before IS NULL OR not_before <= now()",
+                "LIMIT 1 FOR UPDATE SKIP LOCKED",
+                *extra,
+            ):
+                self.assertIn(required, sql,
+                              f"{name} missing required clause: {required}")
+            self.assertNotIn("CASE WHEN", sql,
+                             f"{name} must not use unindexed CASE ordering")
 
         # _CLAIM_SQL remains untouched so test_claim_order_matches_the_law holds
         self.assertIn(
@@ -816,6 +869,107 @@ class DamperClaimOrderLivePgTest(unittest.TestCase):
             "SELECT content_text, count(*) FROM spine.reports "
             "GROUP BY content_text HAVING count(*) > 1")
         self.assertEqual(dupes, [])
+
+    def test_overdue_claim_probes_are_indexed_at_flood_scale(self):
+        """Flood-scale PG18 `EXPLAIN (ANALYZE, FORMAT JSON)` witness: every
+        overdue-turn probe rides 0141's `intake_overflow_waiting_claim_by_channel`
+        (or PK for `_CLAIM_BY_ID_SQL`) with zero Seq Scan, zero Sort, and zero
+        filter removals over done rows."""
+        import json
+
+        def _walk_nodes(node):
+            yield node
+            for child in node.get("Plans") or ():
+                yield from _walk_nodes(child)
+
+        def _explain(sql, params):
+            with self.conn.cursor() as cur:
+                cur.execute("EXPLAIN (ANALYZE, FORMAT JSON) " + sql, params)
+                return cur.fetchone()[0][0]
+
+        with self.conn.cursor() as cur:
+            # 5,000 active fresh LEP + normal rows (2,500 each)
+            cur.execute(
+                "INSERT INTO spine.intake_overflow "
+                "(tenant_id, payload, priority, enqueued_at) "
+                "SELECT %s, jsonb_build_object("
+                "  'source_channel', 'member_web',"
+                "  'reporter_ref', 'flood-' || g || '@example.edu',"
+                "  'verification_tier', 'unverified',"
+                "  'content_text', 'Fresh flood report ' || g,"
+                "  'provenance', jsonb_build_object("
+                "    'source', 'member_web', 'chain', 'direct')), "
+                "CASE WHEN g %% 2 = 0 THEN 'lep_low_confidence' ELSE 'normal' END, "
+                "now() - make_interval(secs => (g %% 30)) "
+                "FROM generate_series(1, 5000) g",
+                (T1,))
+            # 5,000 done rows (marked & scrubbed per Ruling 160)
+            cur.execute(
+                "INSERT INTO spine.intake_overflow "
+                "(tenant_id, payload, priority, enqueued_at, drained_at) "
+                "SELECT %s, jsonb_build_object('source_channel', 'member_web'), "
+                "CASE WHEN g %% 2 = 0 THEN 'lep_low_confidence' ELSE 'normal' END, "
+                "now() - interval '2 hours', now() - interval '1 hour' "
+                "FROM generate_series(1, 5000) g",
+                (T1,))
+            # One overdue normal row so we also verify the hit path + PK lock
+            cur.execute(
+                "INSERT INTO spine.intake_overflow "
+                "(tenant_id, payload, priority, enqueued_at) "
+                "VALUES (%s, jsonb_build_object("
+                "  'source_channel', 'member_web',"
+                "  'reporter_ref', 'overdue@example.edu',"
+                "  'verification_tier', 'unverified',"
+                "  'content_text', 'Overdue ordinary report.',"
+                "  'provenance', jsonb_build_object("
+                "    'source', 'member_web', 'chain', 'direct')), "
+                "'normal', now() - interval '10 minutes') "
+                "RETURNING overflow_id",
+                (T1,))
+            overdue_id = cur.fetchone()[0]
+            cur.execute("ANALYZE spine.intake_overflow")
+
+        checks = (
+            ("distress", damper._CLAIM_DISTRESS_SQL, (T1, "member_web"),
+             "intake_overflow_waiting_claim_by_channel"),
+            ("lane2_miss", damper._CLAIM_OVERDUE_LANE_SQL,
+             (T1, "member_web", 2, damper.OVERDUE_SECONDS),
+             "intake_overflow_waiting_claim_by_channel"),
+            ("lane3_hit", damper._CLAIM_OVERDUE_LANE_SQL,
+             (T1, "member_web", 3, damper.OVERDUE_SECONDS),
+             "intake_overflow_waiting_claim_by_channel"),
+            ("by_id", damper._CLAIM_BY_ID_SQL,
+             (T1, "member_web", overdue_id),
+             "intake_overflow_pkey"),
+        )
+        summaries = []
+        for label, sql, params, expected_idx in checks:
+            doc = _explain(sql, params)
+            nodes = list(_walk_nodes(doc["Plan"]))
+            node_types = [n.get("Node Type") for n in nodes]
+            indexes = [n.get("Index Name") for n in nodes if n.get("Index Name")]
+            removed = sum(n.get("Rows Removed by Filter", 0) for n in nodes)
+            exec_ms = doc.get("Execution Time", -1.0)
+            summaries.append(
+                f"{label}: idx={indexes} types={node_types} "
+                f"removed={removed} exec_ms={exec_ms:.3f}"
+            )
+            self.assertNotIn(
+                "Seq Scan", node_types,
+                f"{label} fell back to Seq Scan:\n{json.dumps(doc, indent=2)}")
+            self.assertNotIn(
+                "Sort", node_types,
+                f"{label} sorted queue rows:\n{json.dumps(doc, indent=2)}")
+            self.assertIn(
+                expected_idx, indexes,
+                f"{label} did not use {expected_idx}:\n"
+                f"{json.dumps(doc, indent=2)}")
+            self.assertEqual(
+                removed, 0,
+                f"{label} filtered rows instead of using index cond:\n"
+                f"{json.dumps(doc, indent=2)}")
+        # Make plan summary visible in test output when run verbosely / logged.
+        print("EXPLAIN_SUMMARY:", " | ".join(summaries))
 
 
 if __name__ == "__main__":
