@@ -1403,9 +1403,11 @@ async def report_contest(receipt: str, request: Request) -> HTMLResponse:
     deflection page: the appeal stays filed, nothing is sealed, and the
     card stays `engaged`, unsealed. That is the state of a member page
     whose render never confirmed (ruling 246's lane), which J6's unlanded
-    pass 1c closes (door 5063's round-7 A1). The lesser case, a fault
-    during `status` after the contest committed, answers MB-1's outage
-    page, whose safety line leads, and leaves the card the same way.
+    pass 1c closes (door 5063's round-7 A1). A database fault before
+    `status` completes answers 503 with `deflection_unavailable_page()`
+    when the contest words tripped the wire (#1712: 911 guidance plus
+    `UNAVAILABLE`, never claiming the contest was saved) and MB-1's
+    `unavailable_page()` otherwise.
     (2026-11-30, issue 1063: where her card could not be held, the seal is
     made on the emergency card her contest was born on, and a refused seal
     is said at ERROR, never passed silently.)"""
@@ -1450,6 +1452,12 @@ def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
     report_id = receipt_door.read(receipt, tenant_id)
     if report_id is None:
         return refused
+    # Normalize browser form CRLF (and lone CR) to LF before length validation
+    # so `<textarea maxlength=20000>` agrees with `ReportIn.content_text`.
+    why = why.replace("\r\n", "\n").replace("\r", "\n")
+    # Compute emergency deflection BEFORE validation or DB access so neither a
+    # 422 refusal nor a 503 database outage can drop the 911 deflection page.
+    hit = tripwire_hit(why)
     try:
         body = ReportIn(content_text=why, appeal=AppealIn(receipt=receipt))
     except (ValidationError, ValueError):
@@ -1483,14 +1491,20 @@ def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
         if not status_read:
             logging.getLogger(__name__).warning(
                 "receipt door: the contest failed (%s)", type(exc).__name__)
-            return HTMLResponse(receipt_door.unavailable_page(), status_code=503,
+            page = (receipt_door.deflection_unavailable_page()
+                    if hit else receipt_door.unavailable_page())
+            return HTMLResponse(page, status_code=503,
                                 headers=dict(_PAGE_HEADERS))
         logging.getLogger(__name__).warning(
             "receipt door: connection cleanup failed after contest (%s)",
             type(exc).__name__)
     if st is None:
         return refused
-    if out is not None and tripwire_hit(body.content_text):
+    if hit:
+        if out is None:
+            return HTMLResponse(
+                receipt_door.deflection_refused_page(why),
+                status_code=422, headers=dict(_PAGE_HEADERS))
         queued = out["disposition"] == "queued"
         page = receipt_door.deflection_page(queued=queued)
         if not queued:
@@ -1526,9 +1540,11 @@ def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
                     "receipt door: the seal failed (%s) on card %s",
                     type(exc).__name__, born["card_id"] if born else st.card_id)
         return HTMLResponse(page, headers=dict(_PAGE_HEADERS))
-    return _served_receipt_page(receipt_door.render(st), route="POST /r/{receipt}",
-                                tenant_id=tenant_id, subjects={"report": [report_id]},
-                                status_code=200 if out is not None else 422)
+    queued = out is not None and out["disposition"] == "queued"
+    return _served_receipt_page(
+        receipt_door.render(st, queued=queued), route="POST /r/{receipt}",
+        tenant_id=tenant_id, subjects={"report": [report_id]},
+        status_code=200 if out is not None else 422)
 
 
 def _verified_console_operator(
