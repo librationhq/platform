@@ -63,7 +63,28 @@ describe('#1725 — route title and focus handoff', () => {
     })
     await waitFor(() => {
       expect(document.title).toBe('Page not found · Libration (dev)')
+      const fallbackHeading = document.querySelector('main[data-standing-safety-fallback] h1')
+      expect(fallbackHeading).toBeTruthy()
+      expect(document.activeElement).toBe(fallbackHeading)
+      expect(fallbackHeading!.getAttribute('tabindex')).toBe('-1')
     })
+
+    // Navigating back from 404 to /console must restore title AND hand focus to main.console.
+    await act(async () => {
+      await router.navigate({ to: '/console' })
+    })
+    await waitFor(() => {
+      expect(document.title).toBe('Operator console · Libration (dev)')
+      const main = document.querySelector('main.console')
+      expect(main).toBeTruthy()
+      expect(document.activeElement).toBe(main)
+      expect(main!.getAttribute('tabindex')).toBe('-1')
+    })
+
+    // Synthetic tabindex="-1" is cleaned up on blur.
+    const consoleMain = document.querySelector<HTMLElement>('main.console')!
+    consoleMain.blur()
+    expect(consoleMain.hasAttribute('tabindex')).toBe(false)
   })
 
   it('never steals focus from a control inside the standing emergency banner', async () => {

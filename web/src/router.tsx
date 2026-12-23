@@ -3,12 +3,13 @@
 // have rebuilt an equivalent router — a copy that happens to
 // agree, which is exactly what §IX.10 forbids. The artifact is
 // here; the mount stays there.
-import { createContext, useContext, useEffect, useRef, type MutableRefObject, type ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import {
   Outlet,
   createRootRoute,
   createRoute,
   createRouter,
+  useRouter,
 } from '@tanstack/react-router'
 import './tokens.css'
 import { ReportPage } from './ReportPage'
@@ -23,18 +24,66 @@ const ROUTE_TITLES = {
   '/console': 'Operator console · Libration (dev)',
 } as const
 
-// Tracks the last committed pathname per RouterProvider mount (never module-global)
-// so initial load (including StrictMode remount) preserves starting focus, while
-// subsequent pathname transitions hand focus after the new route's DOM commits.
-const RouteTransitionContext = createContext<MutableRefObject<string | null> | null>(null)
+// Tracks the last committed route key per router.history instance so state
+// survives root 404/error unmounts within one session while staying isolated
+// across tests that install a fresh memory history (and StrictMode remounts).
+const transitionByHistory = new WeakMap<object, { key: string | null }>()
+
+function applyRouteEffects(
+  historyKey: object,
+  routeKey: string,
+  title: string,
+  fallback = false,
+) {
+  document.title = title
+  let state = transitionByHistory.get(historyKey)
+  if (!state) {
+    state = { key: null }
+    transitionByHistory.set(historyKey, state)
+  }
+  if (state.key === null) {
+    state.key = routeKey
+    return
+  }
+  if (state.key === routeKey) return
+  state.key = routeKey
+
+  const active = document.activeElement
+  // Never pull focus away from the standing emergency banner (911, Campus Safety,
+  // or the standing "Is this an emergency?" link).
+  if (
+    active instanceof Element
+    && active.closest('#standing-safety, [role="note"][aria-label="Emergency guidance"]')
+  ) {
+    return
+  }
+
+  const scope = document.getElementById('root') ?? document.body
+  const target = fallback
+    ? (scope.querySelector<HTMLElement>('main[data-standing-safety-fallback] h1')
+      ?? scope.querySelector<HTMLElement>('main[data-standing-safety-fallback]'))
+    : (scope.querySelector<HTMLElement>('main h1')
+      ?? scope.querySelector<HTMLElement>('main'))
+  if (!target) return
+  if (!target.hasAttribute('tabindex')) {
+    target.setAttribute('tabindex', '-1')
+    target.addEventListener(
+      'blur',
+      () => {
+        if (target.getAttribute('tabindex') === '-1') {
+          target.removeAttribute('tabindex')
+        }
+      },
+      { once: true },
+    )
+  }
+  target.focus({ preventScroll: false })
+}
 
 function RootLayout() {
-  const committedPathRef = useRef<string | null>(null)
   return (
     <SafetyFrame>
-      <RouteTransitionContext.Provider value={committedPathRef}>
-        <SeatMemoryScope><Outlet /></SeatMemoryScope>
-      </RouteTransitionContext.Provider>
+      <SeatMemoryScope><Outlet /></SeatMemoryScope>
     </SafetyFrame>
   )
 }
@@ -42,47 +91,33 @@ function RootLayout() {
 function RouteBoundary(
   { pathname, title, children }: { pathname: string; title: string; children: ReactNode },
 ) {
-  const committedPathRef = useContext(RouteTransitionContext)
+  const appRouter = useRouter()
   useEffect(() => {
-    document.title = title
-    if (!committedPathRef) return
-    if (committedPathRef.current === null) {
-      committedPathRef.current = pathname
-      return
-    }
-    if (committedPathRef.current === pathname) return
-    committedPathRef.current = pathname
-
-    const active = document.activeElement
-    // Never pull focus away from the standing emergency banner (911, Campus Safety,
-    // or the standing "Is this an emergency?" link).
-    if (
-      active instanceof Element
-      && active.closest('#standing-safety, [role="note"][aria-label="Emergency guidance"]')
-    ) {
-      return
-    }
-
-    const target =
-      document.querySelector<HTMLElement>('main h1')
-      ?? document.querySelector<HTMLElement>('main')
-    if (!target) return
-    if (!target.hasAttribute('tabindex')) {
-      target.setAttribute('tabindex', '-1')
-    }
-    target.focus({ preventScroll: false })
-  }, [committedPathRef, pathname, title])
+    applyRouteEffects(appRouter.history, pathname, title)
+  }, [appRouter.history, pathname, title])
   return <>{children}</>
 }
 
 // The permanent document banner survives startup and route failures. A frame
 // supplies one native banner when this actual router is rendered standalone.
 function Stranded({ missing = false }: { missing?: boolean }) {
+  // Default error/not-found components can be rendered standalone without a RouterProvider.
+  const appRouter = useRouter({ warn: false })
   useEffect(() => {
-    document.title = missing
+    const title = missing
       ? 'Page not found · Libration (dev)'
       : 'Something went wrong · Libration (dev)'
-  }, [missing])
+    if (!appRouter) {
+      document.title = title
+      return
+    }
+    applyRouteEffects(
+      appRouter.history,
+      missing ? '__not_found__' : '__error__',
+      title,
+      true,
+    )
+  }, [appRouter, missing])
   return (
     <SafetyFrame>
       {/* PR284: render failure need not change a loader match's status. */}
