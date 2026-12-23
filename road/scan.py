@@ -557,11 +557,11 @@ def _strip_modes(text, sig=None, use_sep=True):
             ns = (True,)
         elif sa == "*":
             ns = (False,)
-        elif not e or (sa[0] == "!" and len(sas) <= 3):
+        elif not e or (sa[0] == "!" and len(sas) <= 3) or len(sas) > 12:
             ns = (True,)
         else:
             ns = (True, False)
-        bs = (False, True) if c1 else (False,)
+        bs = (False, True) if (c1 and len(sas) <= 12) else (False,)
         for n in ns:
             for b in bs:
                 for s in seps:
