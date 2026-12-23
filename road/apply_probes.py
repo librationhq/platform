@@ -11,8 +11,12 @@ import inspect
 import pathlib
 import re
 import runpy
+import types
 
-from road import tier
+try:
+    from road import scan, tier
+except ModuleNotFoundError:
+    import scan, tier
 
 DB_DIR = pathlib.Path(__file__).resolve().parent.parent / "db"
 
@@ -27,7 +31,7 @@ def _migration_probe_files(folder):
         if klass == "WALL-FOUNDER":
             continue
         if not tier.APPLY_PROBE_NAME.fullmatch(path.name) or path.is_symlink() or not path.is_file():
-            raise ValueError(f"invalid migration probe file {path.name}")
+            raise ValueError(f"invalid migration probe file {scan.shown(path.name)}")
         yield path
 
 
@@ -60,23 +64,35 @@ def _declared_tables(path):
 
 
 def _is_non_sync_function(obj):
-    target = obj
-    while isinstance(target, functools.partial):
-        target = target.func
     return (
-        inspect.isgeneratorfunction(target)
-        or inspect.iscoroutinefunction(target)
-        or inspect.isasyncgenfunction(target)
+        inspect.isgeneratorfunction(obj)
+        or inspect.iscoroutinefunction(obj)
+        or inspect.isasyncgenfunction(obj)
     )
 
 
 def _require_sync_probe(probe, name):
-    if _is_non_sync_function(probe):
-        raise ValueError(f"{name} probe must be a synchronous function")
-    if not inspect.isfunction(probe):
-        call_attr = getattr(probe, "__call__", None)
-        if call_attr is not None and _is_non_sync_function(call_attr):
+    target = probe
+    seen = set()
+    for _ in range(32):
+        while isinstance(target, functools.partial):
+            target = target.func
+        if _is_non_sync_function(target):
             raise ValueError(f"{name} probe must be a synchronous callable")
+        if inspect.isfunction(target) or inspect.isbuiltin(target):
+            return
+        if inspect.ismethod(target):
+            target = target.__func__
+            continue
+        obj_id = id(target)
+        if obj_id in seen:
+            return
+        seen.add(obj_id)
+        call_attr = getattr(target, "__call__", None)
+        if call_attr is None or isinstance(call_attr, (types.MethodWrapperType, types.WrapperDescriptorType)):
+            return
+        target = call_attr
+    raise ValueError(f"{name} probe callable wrapper nesting is too deep")
 
 
 def run_migration_probes(query, folder=DB_DIR):
@@ -100,6 +116,11 @@ def run_migration_probes(query, folder=DB_DIR):
                 raise ValueError(f"{path.name} probe must be synchronous, not a generator")
             if inspect.isasyncgen(result):
                 raise ValueError(f"{path.name} probe must be synchronous, not an async generator")
+            if inspect.isawaitable(result):
+                closer = getattr(result, "close", None)
+                if callable(closer):
+                    closer()
+                raise ValueError(f"{path.name} probe must be synchronous, not awaitable")
 
 
 def declared_insert_only_tables(folder=DB_DIR):

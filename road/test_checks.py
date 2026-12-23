@@ -2349,6 +2349,55 @@ class MigrationProbeDiscovery(Tmp):
             """))
         self.assertEqual(self.harness.declared_insert_only_tables(self.dir), {"spine.example_events"})
 
+    def test_custom_awaitable_and_partial_callable_probes_are_rejected(self):
+        cases = (
+            ("custom_awaitable", textwrap.dedent("""\
+                class CustomAwaitable:
+                    def __await__(self):
+                        return iter(())
+                def probe(query):
+                    return CustomAwaitable()
+                """)),
+            ("partial_async_callable", textwrap.dedent("""\
+                import functools
+                class AsyncCallableObj:
+                    async def __call__(self, query):
+                        query("SIDE_EFFECT")
+                probe = functools.partial(AsyncCallableObj())
+                """)),
+            ("partial_gen_callable", textwrap.dedent("""\
+                import functools
+                class GenCallableObj:
+                    def __call__(self, query):
+                        query("SIDE_EFFECT")
+                        yield
+                probe = functools.partial(GenCallableObj())
+                """)),
+            ("partial_custom_awaitable", textwrap.dedent("""\
+                import functools
+                class CustomAwaitable:
+                    def __await__(self):
+                        return iter(())
+                def _make(query):
+                    return CustomAwaitable()
+                probe = functools.partial(_make)
+                """)),
+        )
+        for label, source in cases:
+            with self.subTest(kind=label):
+                put(self.dir, "apply_probe_example.py", source)
+                seen = []
+                with self.assertRaisesRegex(ValueError, "synchronous"):
+                    self.harness.run_migration_probes(seen.append, self.dir)
+                self.assertEqual(seen, [])
+
+    def test_control_character_probe_filename_is_sanitized_in_errors(self):
+        put(self.dir, "apply_probe_\x1b[31mBAD.py", "def probe(query):\n    pass\n")
+        with self.assertRaises(ValueError) as ctx:
+            self.harness.declared_insert_only_tables(self.dir)
+        self.assertNotIn("\x1b", str(ctx.exception))
+        self.assertIn("invalid migration probe file", str(ctx.exception))
+
 
 class CanonPins(Tmp):
     def test_each_recovered_floor_source_requires_its_exact_bytes(self):
