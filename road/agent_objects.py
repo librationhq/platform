@@ -13,11 +13,14 @@ import re
 import stat
 import subprocess
 import tempfile
+import zlib
 
 OID = re.compile(r"[0-9a-f]{40}\Z")
 SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 FANOUT_DIR = re.compile(r"[0-9a-f]{2}\Z")
 LOOSE_OBJECT = re.compile(r"[0-9a-f]{38}\Z")
+LOOSE_OBJECT_TYPES = frozenset({b"blob", b"tree", b"commit", b"tag"})
+LOOSE_READ_CHUNK = 65536
 PACK_FILE = re.compile(r"pack-[0-9a-f]{40}\.(?:pack|idx|rev|bitmap|keep|mtimes)\Z")
 COMMIT_GRAPH_FILE = re.compile(r"(?:commit-graph-chain|graph-[0-9a-f]{40}\.graph)\Z")
 ALLOWED_EXTENSIONS = frozenset({b"objectformat", b"worktreeconfig", b"relativeworktrees", b"refstorage"})
@@ -46,6 +49,7 @@ SAFE_GIT_FLAGS = (
     "-c", "core.alternateRefsCommand=false",
     "-c", "protocol.allow=never",
     "-c", "core.multiPackIndex=true",
+    "-c", "core.commitGraph=false",
     "-c", "submodule.recurse=false",
     "-c", "diff.autoRefreshIndex=false",
     "-c", "diff.ignoreSubmodules=dirty",
@@ -284,6 +288,7 @@ def _require_self_contained_objects(objects_dir):
     root_st = _require_local_dir(objects_dir, required=True)
     seen_dirs = {(root_st.st_dev, root_st.st_ino)}
     pack_entries = {}
+    loose_objects = []
     stack = [(os.fspath(objects_dir), ())]
     while stack:
         cur_dir, rel = stack.pop()
@@ -315,12 +320,80 @@ def _require_self_contained_objects(objects_dir):
                 if rel == ("pack",):
                     stem, _, ext = entry.name.partition(".")
                     pack_entries.setdefault(stem, set()).add(ext)
+                elif len(rel) == 1 and FANOUT_DIR.fullmatch(rel[0]):
+                    loose_objects.append((rel[0] + entry.name, entry.path))
             else:
                 raise ValueError("local inventory requires a self-contained object store")
     for exts in pack_entries.values():
         if not {"pack", "idx"} <= exts:
             raise ValueError("local inventory requires a self-contained object store")
-    return sorted(os.path.join(os.fspath(objects_dir), "pack", f"{stem}.idx") for stem in pack_entries)
+    idx_paths = sorted(os.path.join(os.fspath(objects_dir), "pack", f"{stem}.idx") for stem in pack_entries)
+    return idx_paths, sorted(loose_objects)
+
+
+def _verify_loose_object(expected_oid, path):
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(path, flags)
+    except OSError:
+        raise ValueError("local Git operation refused or incomplete")
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError("local Git operation refused or incomplete")
+        decomp = zlib.decompressobj()
+        digest = hashlib.sha1()
+        header = bytearray()
+        header_done = False
+        expected_size = None
+        body_len = 0
+        saw_eof = False
+        while True:
+            chunk = os.read(fd, LOOSE_READ_CHUNK)
+            if not chunk:
+                break
+            if saw_eof:
+                raise ValueError("local Git operation refused or incomplete")
+            data = decomp.decompress(chunk)
+            if decomp.unused_data:
+                raise ValueError("local Git operation refused or incomplete")
+            if decomp.eof:
+                saw_eof = True
+            if data:
+                digest.update(data)
+                if not header_done:
+                    nul = data.find(b"\0")
+                    if nul == -1:
+                        header.extend(data)
+                        if len(header) > 64:
+                            raise ValueError("local Git operation refused or incomplete")
+                        continue
+                    header.extend(data[:nul])
+                    obj_type, sep, size_bytes = bytes(header).partition(b" ")
+                    if (
+                        not sep
+                        or obj_type not in LOOSE_OBJECT_TYPES
+                        or not size_bytes
+                        or not all(48 <= b <= 57 for b in size_bytes)
+                        or (len(size_bytes) > 1 and size_bytes[0] == 48)
+                    ):
+                        raise ValueError("local Git operation refused or incomplete")
+                    expected_size = int(size_bytes.decode("ascii"))
+                    header_done = True
+                    body_len += len(data) - nul - 1
+                else:
+                    body_len += len(data)
+                if expected_size is not None and body_len > expected_size:
+                    raise ValueError("local Git operation refused or incomplete")
+        if decomp.flush():
+            raise ValueError("local Git operation refused or incomplete")
+    except (OSError, zlib.error):
+        raise ValueError("local Git operation refused or incomplete")
+    finally:
+        os.close(fd)
+    if not saw_eof or not decomp.eof or decomp.unused_data or not header_done or body_len != expected_size:
+        raise ValueError("local Git operation refused or incomplete")
+    if digest.hexdigest() != expected_oid:
+        raise ValueError("local Git operation refused or incomplete")
 
 
 def inventory(repo):
@@ -332,7 +405,7 @@ def inventory(repo):
     objects_dir = common_dir / "objects"
     _require_local_dir(objects_dir, required=True)
     _check_repo_config(repo)
-    idx_paths = _require_self_contained_objects(objects_dir)
+    idx_paths, loose_objects = _require_self_contained_objects(objects_dir)
     fmt_proc = git(repo, "rev-parse", "--show-object-format")
     if fmt_proc.stderr:
         raise ValueError("local Git operation refused or incomplete")
@@ -343,6 +416,8 @@ def inventory(repo):
         vproc = git(repo, "verify-pack", "--", idx_path)
         if vproc.stderr:
             raise ValueError("local Git operation refused or incomplete")
+    for expected_oid, loose_path in loose_objects:
+        _verify_loose_object(expected_oid, loose_path)
     proc = git(repo, "cat-file", "--batch-all-objects", "--unordered", "--batch-check=%(objectname)")
     if proc.stderr:
         raise ValueError("local Git operation refused or incomplete")

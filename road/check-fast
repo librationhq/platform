@@ -752,15 +752,14 @@ def check_objects(tree, history=None, base_tests=None):
         if any(_is_blocked_git_env(name, value) for name, value in os.environ.items()):
             raise ValueError("blocked ambient GIT_* variable present (environment redirects Git object store)")
         repos = []
-        seen_git_dirs = set()
+        seen_repos = set()
         store_by_common = {}
         symlinked_stores = False
         for candidate in (tree, history, base_tests):
             if not _is_git_repo(candidate):
                 continue
             resolved = os.path.abspath(candidate)
-            git_dir_out = agent_objects.git(resolved, "rev-parse", "--path-format=absolute", "--git-dir")
-            git_dir = os.path.normpath(os.fsdecode(git_dir_out.stdout.removesuffix(b"\n")))
+            agent_objects.git(resolved, "rev-parse", "--path-format=absolute", "--git-dir")
             common_out = agent_objects.git(resolved, "rev-parse", "--path-format=absolute", "--git-common-dir")
             common_dir = os.path.normpath(os.fsdecode(common_out.stdout.removesuffix(b"\n")))
             try:
@@ -777,8 +776,8 @@ def check_objects(tree, history=None, base_tests=None):
                         raise ValueError("local inventory requires a self-contained object store")
                 store_by_common[common_key] = store_info
                 symlinked_stores = symlinked_stores or has_symlink
-            if git_dir not in seen_git_dirs:
-                seen_git_dirs.add(git_dir)
+            if resolved not in seen_repos:
+                seen_repos.add(resolved)
                 repos.append(resolved)
         if not repos:
             return "note", "no local Git object store; object inventory unavailable"
