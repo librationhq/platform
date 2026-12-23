@@ -278,7 +278,7 @@ def image_advisories(tree):
         notes.append("UNKNOWN OCI Dockerfile: external base declarations unavailable")
     try:
         bases.append((service_image(tree), "packages/spine/tests/db_util.py"))
-    except (*FAILURES, SystemExit):
+    except (*FAILURES, SyntaxError, SystemExit):
         notes.append("UNKNOWN OCI packages/spine/tests/db_util.py: service declaration unavailable")
     for ref, path in dict.fromkeys(bases):
         match = re.fullmatch(r"(node:26-slim|python:3\.14-slim|pgvector/pgvector:pg18)@(sha256:[a-f0-9]{64})", ref)
@@ -329,7 +329,7 @@ def watch_offline(tree):
         notes.append("UNKNOWN OCI Dockerfile: external base declarations unavailable")
     try:
         bases.append((service_image(tree), "packages/spine/tests/db_util.py"))
-    except (*FAILURES, SystemExit):
+    except (*FAILURES, SyntaxError, SystemExit):
         notes.append("UNKNOWN OCI packages/spine/tests/db_util.py: service declaration unavailable")
     qualified_oci = 0
     for ref, path in dict.fromkeys(bases):

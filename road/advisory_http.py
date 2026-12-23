@@ -1,5 +1,6 @@
 """Anonymous, bounded reads of the dependency watch's public sources."""
 import os
+from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import (
     HTTPDefaultErrorHandler,
@@ -120,11 +121,16 @@ def read_public(request, limit):
     )
     proxies = {"https": https_proxy} if https_proxy else {}
     opener = _public_opener(proxies)
-    with opener.open(request, timeout=8) as response:
-        status = getattr(response, "status", None)
-        if status != 200:
-            raise ValueError(f"public metadata unexpected HTTP status {status}")
-        data = response.read(limit + 1)
+    try:
+        with opener.open(request, timeout=8) as response:
+            status = getattr(response, "status", None)
+            if status != 200:
+                raise ValueError(f"public metadata unexpected HTTP status {status}")
+            data = response.read(limit + 1)
+    except HTTPError as exc:
+        if exc.fp is not None:
+            exc.fp.close()
+        raise ValueError(f"public metadata HTTP error {exc.code}") from None
     if len(data) > limit:
         raise ValueError("public metadata exceeds observation limit")
     return data

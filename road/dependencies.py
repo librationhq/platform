@@ -190,6 +190,8 @@ def _parse_csv_fields(spec):
                                 i += 1
                                 closed = True
                                 break
+                            if spec[i] == ",":
+                                raise ValueError("unrecognized Dockerfile --mount option")
                             buf.append(spec[i])
                             i += 1
                         if not closed or (i < n and spec[i] != ","):

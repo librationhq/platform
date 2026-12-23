@@ -371,6 +371,38 @@ class DockerfileDependencyHardeningTests(unittest.TestCase):
                     "ok",
                 )
 
+    def test_quoted_mount_value_rejects_embedded_comma_smuggling(self):
+        base = f"FROM {NODE_PINNED} AS console\nFROM {PYTHON_PINNED}\n"
+        for mount_spec in (
+            'type=cache,id="a,from=alpine:3.20,target=/tmp/b"',
+            'type=cache,target=/mnt,id="a,from=alpine:3.20,id=b"',
+            'type=bind,target="/tmp/a,from=alpine:3.20,source=/etc"',
+        ):
+            run_line = f"RUN --mount={mount_spec} ls\n"
+            with self.subTest(mount_spec=mount_spec):
+                with self.assertRaisesRegex(ValueError, "unrecognized Dockerfile --mount option"):
+                    dependencies._parse_csv_fields(mount_spec)
+                with self.assertRaisesRegex(ValueError, "unrecognized Dockerfile --mount option"):
+                    dependencies._mount_from_sources(mount_spec)
+                with self.assertRaisesRegex(ValueError, "unrecognized Dockerfile --mount option"):
+                    dependencies.external_images(base + run_line)
+                self.assertEqual(
+                    dependencies.check_locks(self._write_lock_tree(base + run_line))[0],
+                    "FAIL",
+                )
+
+        # Comma-free quoted values remain valid.
+        for good_spec, expected_sources in (
+            ('type=bind,from="console",target="/tmp/a b"', ["console"]),
+            ('type=cache,target="/tmp/a b",from=console', ["console"]),
+        ):
+            with self.subTest(good_spec=good_spec):
+                self.assertEqual(dependencies._mount_from_sources(good_spec), expected_sources)
+                self.assertEqual(
+                    dependencies.check_locks(self._write_lock_tree(base + f"RUN --mount={good_spec} ls\n"))[0],
+                    "ok",
+                )
+
 
 if __name__ == "__main__":
     unittest.main()
