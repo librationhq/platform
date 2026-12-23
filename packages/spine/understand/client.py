@@ -556,10 +556,13 @@ def openai_is_progress(data: str) -> bool:
     first-token-clock question for both.
 
     Progress is THE MODEL ANSWERING on the consumed choice (`choices[0]`):
-    a non-empty `content` or `reasoning_content` delta (K3's thinking
-    phase is progress — never silence), or a `usage` frame (top-level or
-    Moonshot's legacy `choices[0].usage`) carrying at least one valid
-    non-bool non-negative `int` token count (`prompt_tokens` or
+    a non-empty `content`, `reasoning_content`, or `refusal` delta (K3's
+    thinking phase and native safety refusals are progress — never silence),
+    a non-empty `message.refusal`, a `finish_reason` of `"content_filter"`
+    or `"refusal"` (a pre-output refusal must not die as `first_progress`
+    before its trailing usage chunk and `[DONE]`), or a `usage` frame
+    (top-level or Moonshot's legacy `choices[0].usage`) carrying at least
+    one valid non-bool non-negative `int` token count (`prompt_tokens` or
     `completion_tokens`). NOT progress: `[DONE]`, garbage, `{}`-shaped
     keep-alives, empty/invalid `usage` dicts, empty deltas, the bare role
     handshake, `choices[1+]`, and unconsumed `tool_calls` fragments.
@@ -580,14 +583,21 @@ def openai_is_progress(data: str) -> bool:
         return False
     if _has_valid_openai_usage(first.get("usage")):
         return True
+    if first.get("finish_reason") in ("content_filter", "refusal"):
+        return True
     delta = first.get("delta")
-    if not isinstance(delta, dict):
-        return False
-    if isinstance(delta.get("content"), str) and delta["content"]:
-        return True
-    if isinstance(delta.get("reasoning_content"), str) \
-            and delta["reasoning_content"]:
-        return True
+    if isinstance(delta, dict):
+        if isinstance(delta.get("content"), str) and delta["content"]:
+            return True
+        if isinstance(delta.get("reasoning_content"), str) \
+                and delta["reasoning_content"]:
+            return True
+        if isinstance(delta.get("refusal"), str) and delta["refusal"]:
+            return True
+    message = first.get("message")
+    if isinstance(message, dict):
+        if isinstance(message.get("refusal"), str) and message["refusal"]:
+            return True
     return False
 
 
@@ -606,15 +616,20 @@ def openai_is_terminal(data: str) -> bool:
 def openai_error_of(data: str):
     """`(kind, message)` when the frame IS the provider reporting failure.
 
-    Two shapes: a top-level `error` object (the HTTP-error envelope some
+    Checks a top-level `error` object (the HTTP-error envelope some
     OpenAI-compatible hosts also emit mid-stream — under-documented, so
     checked on every frame; the cost is one key lookup, the cost of not
-    checking is a silent truncation), and `finish_reason ==
-    "content_filter"` — an in-band policy refusal that must never read
-    as a completion. `finish_reason == "length"` is NOT an error here:
-    the stream still ends with `[DONE]` and the truncation is the
-    FACTORY's concern (broken JSON must fail validation there), not the
-    transport's.
+    checking is a silent truncation).
+
+    `finish_reason` values — including `"content_filter"`, `"refusal"`,
+    and `"length"` — are NOT transport errors here: the stream still ends
+    with `[DONE]` (and may carry a trailing `usage` chunk). Safety
+    refusals (`delta.refusal`, `message.refusal`, and `finish_reason` of
+    `"content_filter"` or `"refusal"`) are classified by the provider
+    factory (`provider._openai_refused`) after transport completes so
+    usage survives and the refusal engages §5.1a(iii) without tripping
+    the circuit breaker; truncation on `"length"` fails validation there
+    too.
     """
     try:
         frame = _loads_strict(data)
@@ -632,13 +647,6 @@ def openai_error_of(data: str):
         # directions door-measured on this build.
         err = err if isinstance(err, dict) else {}
         return (str(err.get("type", "error")), str(err.get("message", "")))
-    choices = frame.get("choices")
-    if isinstance(choices, list):
-        for choice in choices:
-            if isinstance(choice, dict) and \
-                    choice.get("finish_reason") == "content_filter":
-                return ("content_filter",
-                        "the provider filtered the completion")
     return None
 
 
