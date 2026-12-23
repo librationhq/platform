@@ -85,6 +85,8 @@ import socket
 import threading
 import time
 
+from packages.spine.reasons import has_visible_character
+
 #: The socket's own per-operation timeout. NOT the deadline — see the
 #: module docstring.
 #:
@@ -557,18 +559,19 @@ def openai_is_progress(data: str) -> bool:
 
     Progress is THE MODEL ANSWERING on the consumed choice (`choices[0]`):
     a non-empty `content` or `reasoning_content` delta (K3's thinking phase
-    is progress — never silence), a non-whitespace `delta.refusal` or
-    `message.refusal` (native safety refusals are progress, whereas
-    whitespace-only refusal chunks cannot hold the `first_progress`
-    watchdog open), a `finish_reason` of `"content_filter"` or `"refusal"`
-    (a pre-output refusal must not die as `first_progress` before its
-    trailing usage chunk and `[DONE]`), or a `usage` frame (top-level or
-    Moonshot's legacy `choices[0].usage`) carrying at least one valid
-    non-bool non-negative `int` token count (`prompt_tokens` or
-    `completion_tokens`). NOT progress: `[DONE]`, garbage, `{}`-shaped
-    keep-alives, empty/invalid `usage` dicts, empty deltas, whitespace-only
-    refusal chunks, the bare role handshake, `choices[1+]`, and unconsumed
-    `tool_calls` fragments.
+    is progress — never silence), a `delta.refusal` or `message.refusal`
+    carrying a visible character (`has_visible_character`: native safety
+    refusals are progress, whereas whitespace-only or invisible-filler
+    refusal chunks cannot hold the `first_progress` watchdog open), a
+    `finish_reason` of `"content_filter"` or `"refusal"` (a pre-output
+    refusal must not die as `first_progress` before its trailing usage
+    chunk and `[DONE]`), or a `usage` frame (top-level or Moonshot's legacy
+    `choices[0].usage`) carrying at least one valid non-bool non-negative
+    `int` token count (`prompt_tokens` or `completion_tokens`). NOT
+    progress: `[DONE]`, garbage, `{}`-shaped keep-alives, empty/invalid
+    `usage` dicts, empty deltas, whitespace-only/invisible refusal chunks,
+    the bare role handshake, `choices[1+]`, and unconsumed `tool_calls`
+    fragments.
     """
     try:
         frame = _loads_strict(data)
@@ -595,11 +598,13 @@ def openai_is_progress(data: str) -> bool:
         if isinstance(delta.get("reasoning_content"), str) \
                 and delta["reasoning_content"]:
             return True
-        if isinstance(delta.get("refusal"), str) and delta["refusal"].strip():
+        if isinstance(delta.get("refusal"), str) \
+                and has_visible_character(delta["refusal"]):
             return True
     message = first.get("message")
     if isinstance(message, dict):
-        if isinstance(message.get("refusal"), str) and message["refusal"].strip():
+        if isinstance(message.get("refusal"), str) \
+                and has_visible_character(message["refusal"]):
             return True
     return False
 

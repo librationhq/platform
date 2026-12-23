@@ -1403,9 +1403,11 @@ async def report_contest(receipt: str, request: Request) -> HTMLResponse:
     deflection page: the appeal stays filed, nothing is sealed, and the
     card stays `engaged`, unsealed. That is the state of a member page
     whose render never confirmed (ruling 246's lane), which J6's unlanded
-    pass 1c closes (door 5063's round-7 A1). The lesser case, a fault
-    during `status` after the contest committed, answers MB-1's outage
-    page, whose safety line leads, and leaves the card the same way.
+    pass 1c closes (door 5063's round-7 A1). A database fault before
+    `status` completes answers 503 with `deflection_unavailable_page()`
+    when the contest words tripped the wire (#1712: 911 guidance plus
+    `UNAVAILABLE`, never claiming the contest was saved) and MB-1's
+    `unavailable_page()` otherwise.
     (2026-11-30, issue 1063: where her card could not be held, the seal is
     made on the emergency card her contest was born on, and a refused seal
     is said at ERROR, never passed silently.)"""

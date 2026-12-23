@@ -26,6 +26,7 @@ from __future__ import annotations
 import json
 from typing import Callable
 
+from packages.spine.reasons import has_visible_character
 from packages.spine.understand.client import (ANTHROPIC, OPENAI_COMPAT,
                                                CallResult,
                                                ProviderStreamError,
@@ -325,7 +326,7 @@ def _openai_refused(events: list[str]) -> bool:
                 piece = container.get("refusal")
                 if isinstance(piece, str):
                     refusal_parts.append(piece)
-    return bool("".join(refusal_parts).strip())
+    return has_visible_character("".join(refusal_parts))
 
 
 def make_openai_compat_call(*, model: str, api_key: str,
