@@ -1332,6 +1332,7 @@ class ExportDualControlWiringTests(unittest.TestCase):
                 return False
 
         directory = MagicMock()
+        directory.info = None
         dir_cur = directory.cursor.return_value.__enter__.return_value
         dir_cur.fetchone.side_effect = lambda: (
             (op_id, "dc-dean", "Dean Rivera", "Fictional Campus")

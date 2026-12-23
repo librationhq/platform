@@ -38,10 +38,12 @@ class EveryStepAnotherBreakThirdRun(Breaks, unittest.TestCase):
                 "contest gave",
     }
     SPREAD = {
-        # (#636: R2's cross-campus seat has no approval role in T1, so R2 is
-        # refused 403 instead of 401 — breaking R2 without approving card A's
-        # notice; 1.5 / 5.1 and 5.3 therefore walk cleanly.)
-        # 1.4's break: the step fails before the assignee acknowledges
+        # R2's break: console_api binds app.tenant_id from the witnessed
+        # operator (#3290/#3329), and cross-campus seats lack an approval role
+        # in T1 (#636), so R2 fails without approving card A's notice; 1.5 /
+        # 5.1 and 5.3 therefore stay clean.
+        # 1.4's break: the step fails before the assignee acknowledges, so
+        # 1.6 cannot attest the fix and 3 never sees "The fix held."
         "1.6": "1.4's break: card A's work was never acknowledged, so the "
                "fix cannot be attested",
         "3": "1.4's break, through 1.6: her page never says the fix held",

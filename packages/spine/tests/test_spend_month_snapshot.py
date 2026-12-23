@@ -294,6 +294,7 @@ class SpendMonthSnapshotTest(unittest.TestCase):
         from fastapi import HTTPException
         import psycopg
         from packages.spine.api import console_api
+        from packages.spine.api.session import WitnessedOperator
 
         def _make_fake_conn(executed: list[str], *, is_shield: bool = False,
                             shield_error: Exception | None = None):
@@ -348,9 +349,16 @@ class SpendMonthSnapshotTest(unittest.TestCase):
 
         class _FakeBreaker:
             def __init__(self, *args, **kwargs):
+                self.provider = kwargs.get("provider", "anthropic")
                 self.is_open = False
 
-        op = SimpleNamespace(tenant_id=TENANT, handle="fictional-health-op")
+        op = WitnessedOperator(
+            operator_id="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa13",
+            handle="fictional-health-op",
+            display_name="Fictional Health Op",
+            tenant_id=TENANT,
+            campus="meridian-ridge",
+        )
 
         # 1. Operational seat: Ruling-140 shield check runs before the single
         #    REPEATABLE READ, READ ONLY month_spend() snapshot.

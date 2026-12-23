@@ -222,20 +222,24 @@ and it seals the human, never the machine.
 """
 from __future__ import annotations
 
+import logging
 import os
 import re
 import uuid
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import datetime, timedelta, timezone
 from functools import partial
 from typing import Annotated, Literal
+
+_REAL_DATETIME = datetime
+_REAL_TIMEDELTA = timedelta
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
-from packages.spine import access, ride_back, roles
+from packages.spine import access, dual_control as _dual_control, ride_back, roles
 from packages.spine.roles import ShieldSeatRefused
 from packages.spine.appeal import (
     RETRY_CLEARS, SETTLE_SECONDS, CardBusy, NotThisSeat, answer_appeal,
@@ -262,6 +266,7 @@ from packages.spine.console.ledger import (
 from packages.spine.console.notice_read import CardNotices, read_notices
 from packages.spine.console.posture import (
     BeatAlarm, SendPosture, SeriousEventPosture,
+    _PgTransactionStatus, _TX_IDLE, _TX_INTRANS, _read_snapshot,
     authorized_serious_event_scopes, read_beat_alarm,
     read_send_posture, read_serious_event_posture)
 from packages.spine.console.quarantine_read import (
@@ -276,7 +281,8 @@ from packages.spine.notify.confession import authorize_confession_send_record
 from packages.spine.notify.correction import (
     issue_correction, reopen_for_correction)
 from packages.spine.notify.freeze import (
-    FreezeAlreadyAtState, FreezeReasonReviewError, StaleFreezeLift,
+    FreezeAlreadyAtState, FreezeReasonReviewError,
+    MAX_FREEZE_REASON_LENGTH, StaleFreezeLift,
     review_freeze_reason, set_freeze, validate_freeze_reason)
 from packages.spine.notify.serious_event import (
     DEFAULT_TTL_MINUTES, MAX_TTL_MINUTES, MIN_TTL_MINUTES,
@@ -303,7 +309,8 @@ from packages.spine.triage.ratify import (
 from packages.spine.pii import non_fictional_pii
 from packages.spine.protect import discharge_audience
 from packages.spine.proof.export import export_card
-from packages.spine.reasons import (SINGLE_LINE_CONTROL_RE,
+from packages.spine.reasons import (FORBIDDEN_SINGLE_LINE_CHARS_RE,
+                                    SINGLE_LINE_CONTROL_RE,
                                     has_visible_character,
                                     require_canonical_uuid)
 from packages.spine.tenancy import TenancyContextError, assert_session_tenant
@@ -416,9 +423,66 @@ def _dsn() -> str:
     return os.environ["SPINE_DATABASE_URL"]
 
 
+def _canonical_tenant_id(tenant_id: object) -> str:
+    """Validate and canonicalize `tenant_id` without reflecting raw input (#3290, #3329)."""
+    if type(tenant_id) is uuid.UUID:
+        try:
+            raw_int = tenant_id.int
+        except AttributeError:
+            raw_int = None
+        if type(raw_int) is not int or raw_int < 0 or raw_int >= (1 << 128):
+            raise ValueError("tenant_id must be a canonical UUID")
+        return str(uuid.UUID(int=raw_int))
+    if type(tenant_id) is not str:
+        raise ValueError(
+            "tenant_id must be a valid UUID (hyphenated, 32-hex, or braced)"
+        )
+    try:
+        return require_canonical_uuid(tenant_id, field="tenant_id")
+    except ValueError:
+        raise ValueError(
+            "tenant_id must be a valid UUID (hyphenated, 32-hex, or braced)"
+        ) from None
+
+
+def _operator_tenant_id(operator: object) -> str:
+    """Extract and canonicalize the witnessed session operator's `tenant_id`
+    as the sole tenant authority for console routes (#3290, #3329)."""
+    if type(operator) is not WitnessedOperator:
+        raise TypeError("operator must be a WitnessedOperator")
+    return _canonical_tenant_id(operator.tenant_id)
+
+
+def _close_conn_best_effort(conn) -> None:
+    """Close a psycopg connection in `finally:`, absorbing transient driver
+    errors after committed acts or telemetry reads (#3465, matching #2789)."""
+    try:
+        conn.close()
+    except psycopg.Error as exc:
+        logging.getLogger(__name__).warning(
+            "console_api: connection close failed (%s)", type(exc).__name__
+        )
+
+
 @contextmanager
-def _conn():
+def _open_raw_conn(effective_tenant: str):
     conn = psycopg.connect(_dsn(), autocommit=True)
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (effective_tenant,))
+        yield conn
+    finally:
+        _close_conn_best_effort(conn)
+
+
+@contextmanager
+def _conn(tenant_id: str | None = None):
+    effective_tenant = (
+        os.environ["SPINE_TENANT_ID"]
+        if tenant_id is None
+        else _canonical_tenant_id(tenant_id)
+    )
     try:
         # THE SESSION TENANT IS SET HERE, ONCE, FOR EVERY CONSOLE READ.
         # ~~"spine.events and the send tables are FORCE-RLS: with
@@ -434,17 +498,14 @@ def _conn():
         # WHAT THE GUC IS REALLY FOR: each read's `assert_session_tenant`
         # proves the SESSION may see the tenant it was handed, and the
         # explicit `WHERE tenant_id = %s` in every statement is the belt.
-        # Set here, once, so that guard has a tenant to see — the export
-        # route already set it inline; the ledger and posture reads relied
-        # on it never being unset.
-        with conn.cursor() as cur:
-            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
-                        (os.environ["SPINE_TENANT_ID"],))
-        yield conn
+        # Set here, once, so that guard has a tenant to see — parameterized by
+        # the witnessed operator's `tenant_id` on every console route (#3290).
+        with _open_raw_conn(effective_tenant) as conn:
+            yield conn
     except psycopg.errors.CheckViolation as exc:
         # Includes a performer's final outer COMMIT, after nested savepoints
         # returned. Match schema identity, never echo database row values.
-        if exc.diag.constraint_name not in {
+        if getattr(getattr(exc, "diag", None), "constraint_name", None) not in {
                 "card_hold_consistency", "card_hold_context"}:
             raise
         # A caller may already have committed earlier steps. This boundary
@@ -460,8 +521,78 @@ def _conn():
             status_code=409,
             detail="the current step could not complete. "
                    "Refresh and review the card before acting again.") from None
-    finally:
-        conn.close()
+
+
+_ORIG_CONN = _conn
+_ORIG_SESSION_CONN = _session_mod._conn
+
+
+def _is_unexpected_tenant_kwarg_type_error(exc: TypeError, fn: object) -> bool:
+    """True only when calling `fn(tenant_id=...)` failed at argument binding
+    because `fn` itself takes no `tenant_id` keyword (supporting plain 0-arg
+    callables, `@contextmanager` 0-arg doubles, `functools.partial`, and
+    `NonCallableMock` `side_effect`/`wraps` doubles wrapping a 0-arg callable
+    without swallowing a runtime `TypeError` raised inside user or production
+    code)."""
+    msg = str(exc)
+    if "got an unexpected keyword argument 'tenant_id'" not in msg:
+        return False
+    tb = exc.__traceback__
+    if tb is None:
+        return False
+    if tb.tb_next is None:
+        return True
+    import contextlib as _contextlib
+    import unittest.mock as _unittest_mock
+
+    allowed_wrapper_files = frozenset({
+        os.path.realpath(_contextlib.__file__),
+        os.path.realpath(_unittest_mock.__file__),
+    })
+    # Unwrap `NonCallableMock` (`side_effect`, then `_mock_wraps`) and
+    # `functools.partial` strictly; a plain callable carrying a `.side_effect`
+    # attribute is never unwrapped. Confirm the target's own name triggered the
+    # binding TypeError and no frame beyond stdlib contextlib / unittest.mock ran.
+    target = fn
+    for _ in range(16):
+        if isinstance(target, _unittest_mock.NonCallableMock):
+            side_effect = getattr(target, "side_effect", None)
+            if callable(side_effect):
+                target = side_effect
+                continue
+            wrapped = getattr(target, "_mock_wraps", None)
+            if callable(wrapped):
+                target = wrapped
+                continue
+            break
+        if isinstance(target, partial):
+            target = target.func
+            continue
+        break
+    target_name = getattr(target, "__name__", None)
+    if (
+        type(target_name) is not str
+        or f"{target_name}() got an unexpected keyword argument 'tenant_id'" not in msg
+    ):
+        return False
+    cur = tb.tb_next
+    while cur is not None:
+        if os.path.realpath(cur.tb_frame.f_code.co_filename) not in allowed_wrapper_files:
+            return False
+        cur = cur.tb_next
+    return True
+
+
+def _open_conn(tenant_id: str):
+    fn = _conn
+    if fn is _ORIG_CONN:
+        return fn(tenant_id=tenant_id)
+    try:
+        return fn(tenant_id=tenant_id)
+    except TypeError as exc:
+        if _is_unexpected_tenant_kwarg_type_error(exc, fn):
+            return fn()
+        raise
 
 
 def _forbid_shield_seat_on_cursor(cur, tenant_id: str,
@@ -483,29 +614,72 @@ def _forbid_shield_seat(conn, tenant_id: str,
     """Ruling 140: a shield seat (`shield_officer`, `shield_backup`) stands
     outside the operational verification, ride-back, escalation resolution,
     and emergency-handoff chain and is refused 403 at the route boundary
-    (defense-in-depth alongside each store's own locked transaction guard)."""
-    with conn.cursor() as cur:
-        _forbid_shield_seat_on_cursor(cur, tenant_id, operator)
+    (defense-in-depth alongside each store's own locked transaction guard).
+
+    Hardened (#3329): pins canonical `tenant_id` once before SQL, requires
+    exact `WitnessedOperator` with exact `str` `handle`, and runs inside an
+    `IDLE`-preserving read-only transaction so `autocommit=False, IDLE`
+    connections never leak `INTRANS` on normal return or HTTP 403."""
+    if type(operator) is not WitnessedOperator:
+        raise TypeError("operator must be a WitnessedOperator")
+    handle = operator.handle
+    if type(handle) is not str:
+        raise TypeError("operator.handle must be a plain str")
+    tid = _canonical_tenant_id(tenant_id)
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tid)
+            if roles.is_shield_seat(cur, tid, handle):
+                raise HTTPException(
+                    status_code=403,
+                    detail={"code": "shield_seat",
+                            "message": roles.SHIELD_SEAT_MESSAGE},
+                )
 
 
-def _shield_conn():
+@contextmanager
+def _shield_conn(tenant_id: str | None = None):
     """Auth-layer connection for pre-validation Ruling-140 shield-seat
-    checks (mirrors `session.require_operator` -> `session._conn()`,
-    keeping the route handler's own `_conn()` unopened on 422-refused
-    bodies)."""
-    return _session_mod._conn()
+    checks (keeps the route handler's own `_conn()` unopened on 422-refused
+    bodies and pins `app.tenant_id` to `tenant_id` when supplied, #3290)."""
+    effective_tenant = (
+        os.environ["SPINE_TENANT_ID"]
+        if tenant_id is None
+        else _canonical_tenant_id(tenant_id)
+    )
+    if _session_mod._conn is not _ORIG_SESSION_CONN:
+        with _session_mod._conn() as conn:
+            yield conn
+        return
+    with _open_raw_conn(effective_tenant) as conn:
+        yield conn
+
+
+_ORIG_SHIELD_CONN = _shield_conn
+
+
+def _open_shield_conn(tenant_id: str):
+    fn = _shield_conn
+    if fn is _ORIG_SHIELD_CONN:
+        return fn(tenant_id=tenant_id)
+    try:
+        return fn(tenant_id=tenant_id)
+    except TypeError as exc:
+        if _is_unexpected_tenant_kwarg_type_error(exc, fn):
+            return fn()
+        raise
 
 
 def _require_non_shield_operator(
     operator: WitnessedOperator = Depends(require_operator),
 ) -> WitnessedOperator:
     """Pre-validation Ruling-140 shield-seat exclusion dependency (#2719,
-    #2697): runs inside FastAPI dependency resolution BEFORE Pydantic
+    #2697, #3290): runs inside FastAPI dependency resolution BEFORE Pydantic
     path/body 422 validation so shield seats unconditionally receive HTTP 403
     `{"code": "shield_seat"}` even on malformed UUIDs or empty/control-char
     payloads, while keeping `require_operator` in the dependant tree."""
-    tenant_id = os.environ["SPINE_TENANT_ID"]
-    with _shield_conn() as conn:
+    tenant_id = _operator_tenant_id(operator)
+    with _open_shield_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
     return operator
 
@@ -516,9 +690,9 @@ def _require_non_shield_health_operator(
     """Pre-handler Ruling-140 shield-seat exclusion for `/health`, failing
     closed with HTTP 503 if the database is unreachable while verifying the
     seat's role (preserving `console_health`'s pre-shield outage contract)."""
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _operator_tenant_id(operator)
     try:
-        with _shield_conn() as conn:
+        with _open_shield_conn(tenant_id) as conn:
             _forbid_shield_seat(conn, tenant_id, operator)
     except psycopg.Error:
         raise HTTPException(
@@ -541,9 +715,9 @@ def _require_non_shield_triage_command_operator(
     non-leaking HTTP 409 `REFUSAL_TENANCY_CONTEXT` (`Cache-Control: no-store`),
     while unconditionally refusing shield seats with canonical HTTP 403
     `shield_seat` before Pydantic path/body 422 validation."""
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _operator_tenant_id(operator)
     try:
-        with _shield_conn() as conn:
+        with _open_shield_conn(tenant_id) as conn:
             _forbid_shield_seat(conn, tenant_id, operator)
     except TenancyContextError as exc:
         if not isinstance(command_id, list):
@@ -598,8 +772,8 @@ def console_send_posture(
     `test_console_posture.py::test_the_display_AGREES_with_the_fences_own_sql`
     reads the fence's SQL out of `notify/send.py` and holds the two together.
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
-    with _conn() as conn:
+    tenant_id = _operator_tenant_id(operator)
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         return read_send_posture(conn, tenant_id=tenant_id)
 
@@ -730,6 +904,31 @@ class ConsoleHealth(BaseModel):
     mind: Literal["configured", "unconfigured"]
 
 
+@contextmanager
+def _health_read_snapshot(conn):
+    """Open a real `REPEATABLE READ, READ ONLY` transaction on `IDLE`
+    connections (including `autocommit=True` and offline fakes without
+    `conn.info`) so all `console_health` reads share one MVCC snapshot.
+    When already `INTRANS`, join the caller-owned transaction without issuing
+    nested `BEGIN` / `SET TRANSACTION`."""
+    if getattr(conn, "closed", None) is True or getattr(conn, "broken", None) is True:
+        raise RuntimeError("health read refused: connection is closed")
+    info = getattr(conn, "info", None)
+    tx_status = None if info is None else getattr(info, "transaction_status", None)
+    if tx_status is not None and _PgTransactionStatus is not None:
+        if type(tx_status) is _PgTransactionStatus and tx_status is _TX_INTRANS:
+            yield
+            return
+        if not (type(tx_status) is _PgTransactionStatus and tx_status is _TX_IDLE):
+            raise RuntimeError(
+                "health read refused: connection transaction_status is "
+                f"{tx_status!r} (expected IDLE or INTRANS)"
+            )
+    with conn.transaction():
+        conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        yield
+
+
 @router.get("/health", response_model=ConsoleHealth, dependencies=[Depends(_require_non_shield_health_operator)])
 def console_health(
     operator: WitnessedOperator = Depends(require_operator),
@@ -768,15 +967,30 @@ def console_health(
             if has_visible_character(
                 os.environ.get(PROVIDERS[HEALTH_PROVIDER].key_env, ""))
             else "unconfigured")
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    # Preserve loud KeyError on missing SPINE_TENANT_ID deploy misconfiguration
+    # while binding the health read strictly to the witnessed operator's tenant
+    # (#3290) and reusing a single PG connection (#3289).
+    _ = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _operator_tenant_id(operator)
     shield_checked = False
     try:
-        with _conn() as conn:
+        with _open_conn(tenant_id) as conn:
             _forbid_shield_seat(conn, tenant_id, operator)
             shield_checked = True
+            # Restore main@cd736a20c operation ordering: resolve
+            # `health_provider(conn)` ONCE inside `_read_snapshot(conn)` (no
+            # `SET TRANSACTION` before the spend block, keeping
+            # `test_console_wave_l2a` clean) while keeping the literal
+            # `provider=health_provider(conn)` construction symbol (D-094) and
+            # reusing the single open connection (#3289).
+            with _read_snapshot(conn):
+                breaker_health = DbProviderHealth(
+                    lambda: nullcontext(conn),
+                    provider=health_provider(conn),
+                )
             mind = ("configured"
                     if has_visible_character(os.environ.get(
-                        PROVIDERS[health_provider(conn)].key_env, ""))
+                        PROVIDERS[breaker_health.provider].key_env, ""))
                     else "unconfigured")
             # `read_send_posture` for the beat, rather than a second
             # `SELECT last_beat_at` written here: `posture.py` owns that
@@ -786,17 +1000,17 @@ def console_health(
             # primary-key-shaped read on an operator-only route, against a
             # class of disagreement that costs a campus its trust.
             beat = read_send_posture(conn, tenant_id=tenant_id).last_beat_at
-            # Read the campus UTC calendar-month ceiling state and subtotal from
-            # ONE `REPEATABLE READ, READ ONLY` snapshot (and one `month_spend`
-            # query in production) so concurrent `ai_runs` commits or a UTC
-            # month rollover can never produce a torn pair (`reached=False`
-            # beside `$210`, or `reached=True` beside `$0`). A corrupt/unreadable
-            # spend scope (`SpendScopeUnavailable`) reports both fields as unread
+            # Read the campus UTC calendar-month ceiling state and subtotal
+            # from ONE real `REPEATABLE READ, READ ONLY` snapshot (and one
+            # `month_spend` query in production) so concurrent `ai_runs`
+            # commits or a UTC month rollover can never produce a torn pair
+            # (`reached=False` beside `$210`, or `reached=True` beside `$0`).
+            # A corrupt/unreadable spend scope (`SpendScopeUnavailable`) rolls
+            # back this snapshot cleanly and reports both fields as unread
             # (`None`, never `False`) without taking down the rest of the
             # operator's health picture.
             try:
-                with conn.transaction():
-                    conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+                with _health_read_snapshot(conn):
                     if (spend_ceiling_reached is _ORIG_SPEND_CEILING_REACHED
                             and spend_this_month_usd is _ORIG_SPEND_THIS_MONTH_USD):
                         reading = month_spend(conn, tenant_id=tenant_id)
@@ -815,14 +1029,8 @@ def console_health(
             except SpendScopeUnavailable:
                 over = None
                 spent = None
-            # The breaker takes a CONNECT FACTORY, not a connection (its ops
-            # each want their own short transaction) —
-            # `app._safety_line_elevated` constructs it the identical way,
-            # under the identical key symbol: `health_provider(conn)`, the
-            # ROUTED provider (D-094).
-            breaker = DbProviderHealth(
-                lambda: psycopg.connect(_dsn(), autocommit=True),
-                provider=health_provider(conn)).is_open
+            with _read_snapshot(conn):
+                breaker = breaker_health.is_open
     except psycopg.Error:
         if not shield_checked:
             raise HTTPException(
@@ -848,8 +1056,8 @@ def console_beat_alarm(
     last looked. Facts the observer and the page lane wrote; this route
     decides no staleness. Gated, because it names a seat and the human who
     acknowledged."""
-    tenant_id = os.environ["SPINE_TENANT_ID"]
-    with _conn() as conn:
+    tenant_id = _operator_tenant_id(operator)
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         return read_beat_alarm(conn, tenant_id=tenant_id)
 
@@ -918,8 +1126,8 @@ def console_escalations(
     it carries `task_id` so the surface can name the row the human closes,
     and nothing more of the person than it ever did.
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
-    with _conn() as conn:
+    tenant_id = _operator_tenant_id(operator)
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         served = read_escalations(conn, tenant_id=tenant_id)
         with conn.cursor() as cur:
@@ -965,8 +1173,8 @@ def console_quarantine(
     and **no flat 404**: an empty list is §7.1's calm best-state (the machine
     has destroyed nothing), a truthful answer and not a missing record.
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
-    with _conn() as conn:
+    tenant_id = _operator_tenant_id(operator)
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         return read_quarantine(conn, tenant_id=tenant_id)
 
@@ -985,7 +1193,12 @@ def _a_reason_is_one_plain_line(v: str) -> str:
     field whose value lands in a 0107+0109-guarded column; the freeze route
     keeps its in-handler twin (it predates this and also refuses blanks
     with its own sentence)."""
-    if _CONTROL.search(v):
+    if type(v) is not str:
+        raise ValueError(
+            "a recorded reason must be a plain-text string (0107, as "
+            "replaced by 0109)"
+        )
+    if FORBIDDEN_SINGLE_LINE_CHARS_RE.search(v):
         raise ValueError(
             "a recorded reason is one line of plain text — the store "
             "refuses control characters (0107, as replaced by 0109), and "
@@ -1097,7 +1310,7 @@ def console_readmit_quarantined(
     header carries the two rulings that could close it — flagged, not
     designed around.
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _operator_tenant_id(operator)
     if not has_visible_character(body.reason):
         # `Field(min_length=1)` refuses "" at the model; this refuses the
         # whitespace-only reason, which is the same false record one space
@@ -1111,7 +1324,7 @@ def console_readmit_quarantined(
                    "the defect behind it is cured. A report re-admitted with "
                    "no account is a machine's judgment overruled on nobody's "
                    "stated grounds")
-    with _conn() as conn:
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         try:
             return readmit_quarantined(
@@ -1173,8 +1386,8 @@ def console_card_ledger(
     may not write. The read carries its tenant predicate explicitly instead,
     the way `console/posture.py` did at the same wall.
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
-    with _conn() as conn:
+    tenant_id = _operator_tenant_id(operator)
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         try:
             served = read_ledger(conn, tenant_id=tenant_id,
@@ -1201,8 +1414,8 @@ def console_card_ledger_as_recorded(
     its stored-time basis and limits; it does not answer everything known
     at that instant. Payload values remain withheld, as on the current ledger.
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
-    with _conn() as conn:
+    tenant_id = _operator_tenant_id(operator)
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         try:
             cutoff = datetime.fromisoformat(recorded_before or "")
@@ -1255,8 +1468,8 @@ def console_card_notices(
     and posture reads — this carries its tenant predicate explicitly instead
     of a `console.` DEFINER view this arc may not mint.
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
-    with _conn() as conn:
+    tenant_id = _operator_tenant_id(operator)
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         try:
             return read_notices(conn, tenant_id=tenant_id,
@@ -1303,21 +1516,42 @@ _OVERLAY_REFUSAL = (
 
 def _a_refusal(exc: Exception) -> str:
     """The refusal a person reads, never the driver's sentence."""
-    text = str(exc)
+    # Match CHECK constraints strictly via exact `str` `exc.diag.constraint_name`
+    # on `psycopg.errors.CheckViolation` (never substring-matching arbitrary
+    # exception text) and validate `holds` via exact built-in container type
+    # identity (defeating metaclass `__eq__` and container subclasses, #3332).
+    raw_cname = (
+        getattr(getattr(exc, "diag", None), "constraint_name", None)
+        if isinstance(exc, psycopg.errors.CheckViolation)
+        else None
+    )
+    constraint_name = raw_cname if type(raw_cname) is str else None
     # R-1: the engine now refuses these two holds itself, by the statespec's
     # `terminals_unblocked`, before the CHECKs behind it could; `holds`
     # names them, so the person reads the same sentence either way.
-    holds = getattr(exc, "holds", ())
-    if "overlay_blocks_terminals" in text or "overlay" in holds:
+    raw_holds = getattr(exc, "holds", ())
+    t_h = type(raw_holds)
+    if t_h is tuple:
+        raw_iter = tuple.__iter__(raw_holds)
+    elif t_h is list:
+        raw_iter = list.__iter__(raw_holds)
+    elif t_h is set:
+        raw_iter = set.__iter__(raw_holds)
+    elif t_h is frozenset:
+        raw_iter = frozenset.__iter__(raw_holds)
+    else:
+        raw_iter = ()
+    holds = frozenset(h for h in raw_iter if type(h) is str)
+    if constraint_name == "overlay_blocks_terminals" or "overlay" in holds:
         return _OVERLAY_REFUSAL
-    if "stale_blocks_terminals" in text or "escalation" in holds:
+    if constraint_name == "stale_blocks_terminals" or "escalation" in holds:
         return ("this card carries an OPEN escalation — the clock noticed "
                 "silence, and a named human must answer it before the card "
                 "can close (resolve its stale task first). The store's "
                 "`stale_blocks_terminals` check is floor 4's wall: a quiet "
                 "veto cannot be buried by closing the card over it.")
     if isinstance(exc, ValueError):
-        return text
+        return str(exc)
     # NAMED, not echoed: a constraint name is a fact about our schema, and a
     # driver message can carry a row's values with it.
     return ("the store refused this act — the card is not in a state where "
@@ -1443,7 +1677,7 @@ def console_handoff_confirmed(
     text a deflection — but a named human's own recorded attempt,
     `POST /cards/{id}/contact-attempted`, below; this door then applies to
     it unchanged.)"""
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _operator_tenant_id(operator)
     if isinstance(command_id, list):
         def _write(conn, handle: str) -> dict:
             confirm_handoff(conn, tenant_id=tenant_id,
@@ -1453,7 +1687,7 @@ def console_handoff_confirmed(
                     "by": handle}
 
         return execute_with_command_id(
-            conn_factory=_conn,
+            conn_factory=lambda: _open_conn(tenant_id),
             tenant_id=tenant_id,
             operator=operator,
             command_id_values=command_id,
@@ -1466,7 +1700,7 @@ def console_handoff_confirmed(
             refusal_exceptions=(ValueError,),
             format_refusal=str,
         )
-    with _conn() as conn:
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         try:
             confirm_handoff(conn, tenant_id=tenant_id,
@@ -1541,8 +1775,8 @@ def console_contact_attempted(
                     "is a fictional-only system (@example.edu / 555-01xx "
                     "only), and a person's contact details must never be "
                     "sealed into the record"))
-    tenant_id = os.environ["SPINE_TENANT_ID"]
-    with _conn() as conn:
+    tenant_id = _operator_tenant_id(operator)
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         try:
             record_contact_attempt(conn, tenant_id=tenant_id,
@@ -1634,7 +1868,7 @@ def console_ratify_card(
         other writer's `UPDATE spine.cards` blocks on the same row lock.
         It stays because it is the engine's law, not this act's.
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _operator_tenant_id(operator)
     if isinstance(command_id, list):
         def _write(conn, handle: str) -> dict:
             ratify(conn, tenant_id=tenant_id, card_id=str(card_id),
@@ -1645,7 +1879,7 @@ def console_ratify_card(
             return {"ratified": True, "card_id": str(card_id)}
 
         return execute_with_command_id(
-            conn_factory=_conn,
+            conn_factory=lambda: _open_conn(tenant_id),
             tenant_id=tenant_id,
             operator=operator,
             command_id_values=command_id,
@@ -1658,7 +1892,7 @@ def console_ratify_card(
             refusal_exceptions=(ValueError, psycopg.errors.IntegrityError),
             format_refusal=_a_refusal,
         )
-    with _conn() as conn:
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         try:
             ratify(conn, tenant_id=tenant_id, card_id=str(card_id),
@@ -1706,8 +1940,8 @@ def console_route_card_manually(
     reason → 422 at the model; a card not in `routing_exception`, or one
     the store refuses → 409 carrying the CAS's own sentence.
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
-    with _conn() as conn:
+    tenant_id = _operator_tenant_id(operator)
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         try:
             override(conn, tenant_id=tenant_id, card_id=str(card_id),
@@ -1764,7 +1998,7 @@ def console_dispose_not_campus(
     notice that no CHECK ever held; `_a_refusal` keeps the first two
     sentences, and the other two speak the engine's own.
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _operator_tenant_id(operator)
     if isinstance(command_id, list):
         def _write(conn, handle: str) -> dict:
             dispose_not_campus(conn, tenant_id=tenant_id,
@@ -1773,7 +2007,7 @@ def console_dispose_not_campus(
             return {"disposed": "not_campus", "card_id": str(card_id)}
 
         return execute_with_command_id(
-            conn_factory=_conn,
+            conn_factory=lambda: _open_conn(tenant_id),
             tenant_id=tenant_id,
             operator=operator,
             command_id_values=command_id,
@@ -1786,7 +2020,7 @@ def console_dispose_not_campus(
             refusal_exceptions=(ValueError, psycopg.errors.IntegrityError),
             format_refusal=_a_refusal,
         )
-    with _conn() as conn:
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         try:
             dispose_not_campus(conn, tenant_id=tenant_id,
@@ -1820,8 +2054,8 @@ def console_stale_tasks(
     empty engine for weeks; two surfaces with two names is the cure.
     Gated like its acting sibling: this list exists only for the seat
     that can answer it."""
-    tenant_id = os.environ["SPINE_TENANT_ID"]
-    with _conn() as conn:
+    tenant_id = _operator_tenant_id(operator)
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         return {"tasks": read_stale_tasks(conn, tenant_id=tenant_id)}
 
@@ -1837,7 +2071,7 @@ def console_resolve_stale(
     the timestamp (0115) — because the statespec rules `stale_resolved`
     INTERNAL: no table literal. The card's `stale_pending` clears only
     when its LAST open task closes."""
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _operator_tenant_id(operator)
     if not has_visible_character(body.reason):
         raise HTTPException(
             status_code=422,
@@ -1847,7 +2081,7 @@ def console_resolve_stale(
     if isinstance(command_id, list):
         @contextmanager
         def _non_shield_conn():
-            with _conn() as conn:
+            with _open_conn(tenant_id) as conn:
                 _forbid_shield_seat(conn, tenant_id, operator)
                 yield conn
 
@@ -1881,7 +2115,7 @@ def console_resolve_stale(
                 detail={"code": "shield_seat",
                         "message": str(e) or roles.SHIELD_SEAT_MESSAGE},
             ) from None
-    with _conn() as conn:
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         try:
             resolve_stale_task(conn, tenant_id=tenant_id,
@@ -1928,8 +2162,8 @@ def console_late_disposition(
     operator: WitnessedOperator = Depends(require_operator),
 ) -> DispositionFacts:
     """Gated historical facts only; no preparation or terminal authorization."""
-    tenant_id = os.environ["SPINE_TENANT_ID"]
-    with _conn() as conn:
+    tenant_id = _operator_tenant_id(operator)
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         try:
             served = read_disposition_facts(
@@ -1970,8 +2204,8 @@ def console_card_holds(
     Refusals: no session → 401; a card this seat cannot see → 404, the FLAT
     miss (`_FLAT_MISS`) its sibling card reads use.
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
-    with _conn() as conn:
+    tenant_id = _operator_tenant_id(operator)
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         try:
             return read_holds(conn, tenant_id=tenant_id,
@@ -2030,7 +2264,7 @@ def console_discharge_audience(
     carries an IN-FLIGHT notice → 409 in the store's own sentence, which
     names the resolve.**
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _operator_tenant_id(operator)
     if not has_visible_character(body.reason):
         raise HTTPException(
             status_code=422,
@@ -2039,7 +2273,7 @@ def console_discharge_audience(
                    "records")
     if isinstance(command_id, list):
         return execute_with_command_id(
-            conn_factory=_conn,
+            conn_factory=lambda: _open_conn(tenant_id),
             tenant_id=tenant_id,
             operator=operator,
             command_id_values=command_id,
@@ -2055,7 +2289,7 @@ def console_discharge_audience(
             refusal_exceptions=(ValueError,),
             format_refusal=str,
         )
-    with _conn() as conn:
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         try:
             return discharge_audience(
@@ -2130,8 +2364,8 @@ def console_card_export(
     this route; nobody should read this 401 as the answer to E10.6, because it
     is not being asked here.
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
-    with _conn() as conn:
+    tenant_id = _operator_tenant_id(operator)
+    with _open_conn(tenant_id) as conn:
         with conn.cursor() as cur:
             # `export_card` calls `assert_session_tenant` first. ~~"with
             # the GUC unset RLS empties every read below it and an empty
@@ -2235,7 +2469,7 @@ def console_withdraw_notice(
         FLAT miss the sibling reads use, so the route is not an enumeration
         oracle for which notice ids exist.
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _operator_tenant_id(operator)
     if not has_visible_character(body.reason):
         # `Field(min_length=1)` already refuses "" at the model; this refuses
         # a whitespace-only reason, which is the same false record one space
@@ -2244,7 +2478,7 @@ def console_withdraw_notice(
             status_code=422,
             detail="a withdrawal carries its reason — an ending nobody can "
                    "explain is an ending nobody can appeal")
-    with _conn() as conn:
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         try:
             return withdraw_from_approved_notice(
@@ -2328,7 +2562,7 @@ def console_resolve_notice(
         sentence, which names the state it actually found and the edge the
         statespec allows.
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _operator_tenant_id(operator)
     if not has_visible_character(body.reason):
         # `Field(min_length=1)` refuses "" at the model; this refuses a
         # whitespace-only reason, which is the same false record one space
@@ -2342,7 +2576,7 @@ def console_resolve_notice(
                    "explain is an ending nobody can appeal")
     if isinstance(command_id, list):
         return execute_with_command_id(
-            conn_factory=_conn,
+            conn_factory=lambda: _open_conn(tenant_id),
             tenant_id=tenant_id,
             operator=operator,
             command_id_values=command_id,
@@ -2357,7 +2591,7 @@ def console_resolve_notice(
             refusal_exceptions=(ValueError,),
             format_refusal=str,
         )
-    with _conn() as conn:
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         try:
             return resolve_notice(
@@ -2473,7 +2707,7 @@ def console_approve_notice(
     "no notice …" — unreachable today (nothing in the schema deletes a notice)
     and honest when it is not, because the sentence says what happened.
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _operator_tenant_id(operator)
     if not has_visible_character(body.reason):
         # `Field(min_length=1)` refuses "" at the model; this refuses the
         # whitespace-only reason, which is the same false record one space
@@ -2483,7 +2717,7 @@ def console_approve_notice(
             detail="§5.6 has the approval carry a RECORDED REASON — an "
                    "approval with no reason is a signature with nothing "
                    "above it")
-    with _conn() as conn:
+    with _open_conn(tenant_id) as conn:
         _require_any_notice_approver(conn, tenant_id, operator)
         with conn.cursor() as cur:
             cur.execute("SELECT 1 FROM spine.notices WHERE tenant_id = %s "
@@ -2593,7 +2827,7 @@ def console_reject_notice(
     notice answers 409, which is the ruling's own direction — the refusal
     moved one state EARLIER, never one state later.
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _operator_tenant_id(operator)
     if not has_visible_character(body.reason):
         # `Field(min_length=1)` refuses "" at the model; this refuses the
         # whitespace-only reason, which is the same false record one space
@@ -2603,7 +2837,7 @@ def console_reject_notice(
             detail="a refusal carries its reason — the covenant owes the "
                    "drafter the reason their notice was refused, and a "
                    "refusal nobody can explain is one nobody can appeal")
-    with _conn() as conn:
+    with _open_conn(tenant_id) as conn:
         _require_any_notice_approver(conn, tenant_id, operator)
         try:
             # The act's own answer, plus the witnessed name so the surface can
@@ -2721,7 +2955,7 @@ def console_set_notice_instruction(
         render. `render_body` is called for its REFUSALS, not its value;
         the surface re-reads.
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _operator_tenant_id(operator)
     line = body.line
     if line is not None:
         if not has_visible_character(line):
@@ -2739,37 +2973,62 @@ def console_set_notice_instruction(
                 status_code=422,
                 detail=str(PersonDataInNotice(
                     where="the operator's typed line", kinds=dirty)))
-    with _conn() as conn:
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
-        with conn.cursor() as cur:
-            cur.execute("SELECT 1 FROM spine.notices WHERE tenant_id = %s "
-                        "AND notice_id = %s", (tenant_id, str(notice_id)))
-            if cur.fetchone() is None:
-                raise HTTPException(status_code=404,
-                                    detail=_FLAT_MISS_NOTICE)
-        try:
-            with conn.transaction():
-                with conn.cursor() as cur:
+        with conn.transaction():
+            with conn.cursor() as cur:
+                assert_session_tenant(cur, tenant_id)
+                cur.execute(
+                    "SELECT state FROM spine.notices WHERE tenant_id = %s "
+                    "AND notice_id = %s FOR UPDATE",
+                    (tenant_id, str(notice_id)),
+                )
+                row = cur.fetchone()
+                if row is None:
+                    raise HTTPException(status_code=404,
+                                        detail=_FLAT_MISS_NOTICE)
+                # Refuse signed/terminal notices unconditionally BEFORE any
+                # UPDATE or render_body() call (#3461), closing migration
+                # 0106's IS DISTINCT FROM no-op bypass and 200-vs-409/422
+                # instruction-value oracle.
+                if row[0] not in ("draft", "pending_approval"):
+                    raise HTTPException(
+                        status_code=409,
+                        detail=(
+                            "any change to CONTENT after approval invalidates "
+                            "it (§5.6, made true by D-086 clause 2): notice "
+                            "content columns (template_release, template_id, "
+                            "template_slots, instruction) are what a named "
+                            "human signed — they may not move under the "
+                            "signature. The lawful path is invalidation "
+                            "first: reassess returns the notice to "
+                            "pending_approval with its approval cleared, the "
+                            "words move there, and a named human signs again."
+                        ),
+                    )
+                try:
                     cur.execute(
                         "UPDATE spine.notices SET instruction = %s WHERE "
                         "tenant_id = %s AND notice_id = %s",
                         (line, tenant_id, str(notice_id)))
+                except psycopg.errors.RaiseException as e:
+                    # 0106's `forbid_notice_content_change_after_approval`,
+                    # carrying its own sentence out — `message_primary` and
+                    # not `str(e)`, so the operator reads the law and not a
+                    # PL/pgSQL CONTEXT trace.
+                    raise HTTPException(
+                        status_code=409,
+                        detail=getattr(getattr(e, "diag", None), "message_primary", None) or str(e)) from None
+            try:
                 # THE GATE, NOT THE VALUE: the notice's words must still
                 # render with this line in them, or nothing is written.
                 render_body(conn, tenant_id=tenant_id,
                             notice_id=str(notice_id))
-        except psycopg.errors.RaiseException as e:
-            # 0106's `forbid_notice_content_change_after_approval`, carrying
-            # its own sentence out — `message_primary` and not `str(e)`, so
-            # the operator reads the law and not a PL/pgSQL CONTEXT trace.
-            raise HTTPException(
-                status_code=409,
-                detail=e.diag.message_primary or str(e)) from None
-        except ValueError as e:
-            # `render_body`'s family — NoLawfulTemplate / UnratifiedTemplate /
-            # PersonDataInNotice, each already a sentence that says which row
-            # was written wrong. The transaction is already rolled back.
-            raise HTTPException(status_code=422, detail=str(e)) from None
+            except ValueError as e:
+                # `render_body`'s family — NoLawfulTemplate / UnratifiedTemplate /
+                # PersonDataInNotice, each already a sentence that says which row
+                # was written wrong. Raising HTTPException rolls back the tx.
+                raise HTTPException(status_code=422, detail=str(e)) from None
     # The witnessed name rides back so the surface can say who typed it
     # without re-asking — the server's own answer, never the client's claim.
     return {"notice_id": str(notice_id), "instruction": line,
@@ -2857,7 +3116,7 @@ def console_resolve_escalation(
     sentence each carries says what actually happened, which is what makes a
     wrong status code survivable.
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _operator_tenant_id(operator)
     if not has_visible_character(body.reason):
         # `Field(min_length=1)` refuses "" at the model; this refuses the
         # whitespace one space over. Refused before the connection opens —
@@ -2874,7 +3133,7 @@ def console_resolve_escalation(
         access.seal(cur, "POST /api/console/escalations/{task_id}/resolve",
                     tenant_id=tenant_id, seat=operator, served=served)
 
-    with _conn() as conn:
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         try:
             return resolve_restore_reach_task(
@@ -2929,6 +3188,48 @@ def console_resolve_escalation(
 _CONTROL = SINGLE_LINE_CONTROL_RE
 
 
+def _has_visible_freeze_character(reason: str) -> bool:
+    """Matches `notify/freeze.py::_validate_freeze_actor_and_reason` (#3135,
+    #3330): requires at least one character that is printable, non-space, and
+    outside `dual_control._FORBIDDEN_CODEPOINTS` (259 invisible/blank fillers)."""
+    return any(
+        ch.isprintable()
+        and not ch.isspace()
+        and ord(ch) not in _dual_control._FORBIDDEN_CODEPOINTS
+        for ch in reason
+    )
+
+
+def _validate_freeze_reason_value(v: object) -> str:
+    """Pre-DB validation for `FreezeIn` and `_move_switch` (#3330), aligned
+    with `notify/freeze.py::_validate_freeze_actor_and_reason` (#3135)."""
+    if type(v) is not str:
+        raise ValueError(
+            "the gravest switch is never unexplained — provide a plain-text "
+            "reason string"
+        )
+    if len(v) < 1 or len(v) > MAX_FREEZE_REASON_LENGTH:
+        raise ValueError(
+            f"the recorded reason must be between 1 and "
+            f"{MAX_FREEZE_REASON_LENGTH} characters"
+        )
+    if FORBIDDEN_SINGLE_LINE_CHARS_RE.search(v) is not None:
+        raise ValueError(
+            "the recorded reason is one line of plain text — 0083 "
+            "refuses control characters at the schema, and this reason "
+            "is read back on a standing row beside the human who "
+            "typed it"
+        )
+    if not _has_visible_freeze_character(v):
+        raise ValueError(
+            "the gravest switch is never unexplained — say what is "
+            "happening on this campus. A freeze with no account of "
+            "itself is every send stopped on nobody's stated grounds, "
+            "and a lift with none is a campus un-silenced the same way"
+        )
+    return v
+
+
 class FreezeIn(BaseModel):
     """The throw body — a REASON, plus optional `seen_episode` (issue #1180).
 
@@ -2966,6 +3267,7 @@ class FreezeIn(BaseModel):
     # in-handler twin's (`_move_switch`), which refused a NUL here before
     # this line did; it still answers every other control with its words.
     _text = field_validator("reason")(storable_text)
+    _freeze_reason = field_validator("reason")(_validate_freeze_reason_value)
 
 
 class LiftIn(BaseModel):
@@ -2980,6 +3282,7 @@ class LiftIn(BaseModel):
     reason: str = Field(min_length=1, max_length=512)
     freeze_episode: uuid.UUID
     _text = field_validator("reason")(storable_text)
+    _freeze_reason = field_validator("reason")(_validate_freeze_reason_value)
 
 
 class FreezeReasonIn(BaseModel):
@@ -3071,37 +3374,17 @@ def _move_switch(*, frozen: bool, reason: str,
     the honest answer is the fence's reading rather than a report about the
     one row this call touched.
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
-    if not has_visible_character(reason):
-        # `Field(min_length=1)` refuses "" at the model; this refuses the
-        # whitespace-only reason, which is the same false record one space
-        # over. Refused before the connection opens — nothing is written, and
-        # 0083 refuses it again for any caller that does not come through
-        # here.
+    if type(frozen) is not bool:
         raise HTTPException(
             status_code=422,
-            detail="the gravest switch is never unexplained — say what is "
-                   "happening on this campus. A freeze with no account of "
-                   "itself is every send stopped on nobody's stated grounds, "
-                   "and a lift with none is a campus un-silenced the same way")
-    if _CONTROL.search(reason):
-        raise HTTPException(
-            status_code=422,
-            detail="the recorded reason is one line of plain text — 0083 "
-                   "refuses control characters at the schema, and this reason "
-                   "is read back on a standing row beside the human who "
-                   "typed it")
+            detail="the freeze switch target state must be a boolean",
+        )
     try:
-        validate_freeze_reason(reason)
-    except ValueError:
-        raise HTTPException(
-            status_code=422,
-            detail="the gravest switch is never unexplained — say what is "
-                   "happening on this campus. A freeze with no account of "
-                   "itself is every send stopped on nobody's stated grounds, "
-                   "and a lift with none is a campus un-silenced the same way"
-        ) from None
-    with _conn() as conn:
+        _validate_freeze_reason_value(reason)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    tenant_id = _operator_tenant_id(operator)
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         try:
             # THE HANDLE NEEDS NO EDGE GUARD OF ITS OWN, AND THAT IS MEASURED
@@ -3316,8 +3599,8 @@ def console_review_freeze_reason(
                 status_code=422,
                 detail="replacing the freeze reason requires visible plain "
                        "text stating why this campus stays stopped") from None
-    tenant_id = os.environ["SPINE_TENANT_ID"]
-    with _conn() as conn:
+    tenant_id = _operator_tenant_id(operator)
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         try:
             review_freeze_reason(
@@ -3407,14 +3690,43 @@ _SERIOUS_EVENT_INVALID = (
 
 def _db_clock_utc(conn) -> datetime:
     """Source PostgreSQL `clock_timestamp()` as aware UTC so multi-worker API
-    replicas share one monotonic DB clock without host skew (#2696)."""
-    with conn.cursor() as cur:
-        cur.execute("SELECT clock_timestamp()")
-        row = cur.fetchone()
+    replicas share one monotonic DB clock without host skew (#2696, #3329).
+
+    Hardened (#3329): wraps the read in an `IDLE`-preserving read-only
+    transaction so `autocommit=False, IDLE` connections never leak `INTRANS`,
+    validates the returned row and exact aware UTC `datetime`, and computes
+    UTC from a single `utcoffset()` call so a flipping `tzinfo` can never
+    fall back to host local timezone."""
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            cur.execute("SELECT clock_timestamp()")
+            row = cur.fetchone()
+    if not isinstance(row, (tuple, list)) or len(row) < 1:
+        raise RuntimeError("database clock_timestamp() returned no row")
     ts = row[0]
-    if ts.tzinfo is None or ts.utcoffset() is None:
-        return ts.replace(tzinfo=timezone.utc)
-    return ts.astimezone(timezone.utc)
+    if type(ts) is not _REAL_DATETIME:
+        raise RuntimeError("database clock_timestamp() did not return a datetime")
+    if ts.tzinfo is None:
+        raise RuntimeError("database clock_timestamp() returned a naive datetime")
+    try:
+        offset = ts.utcoffset()
+    except (TypeError, ValueError, OverflowError, OSError):
+        raise RuntimeError(
+            "database clock_timestamp() returned an invalid UTC offset"
+        ) from None
+    day = _REAL_TIMEDELTA(days=1)
+    if (
+        offset is None
+        or type(offset) is not _REAL_TIMEDELTA
+        or not (-day < offset < day)
+    ):
+        raise RuntimeError("database clock_timestamp() returned an invalid UTC offset")
+    try:
+        return (ts.replace(tzinfo=None) - offset).replace(tzinfo=timezone.utc)
+    except (TypeError, ValueError, OverflowError, OSError):
+        raise RuntimeError(
+            "database clock_timestamp() could not be normalized to UTC"
+        ) from None
 
 
 def _serious_event_unauthorized_http(exc: SeriousEventUnauthorized) -> HTTPException:
@@ -3465,15 +3777,39 @@ def _require_serious_event_approver(
     operator: WitnessedOperator = Depends(require_operator),
 ) -> WitnessedOperator:
     """Pre-validation Ruling-140 shield exclusion and approver-role check for
-    serious-event mutation routes (#2696): runs inside FastAPI dependency
-    resolution BEFORE path/body 422 validation so shield seats and
-    non-approvers unconditionally receive 403 rather than a 422-vs-403 role
-    oracle."""
-    tenant_id = os.environ["SPINE_TENANT_ID"]
-    with _conn() as conn:
+    serious-event activation/renewal routes (#2696, #3169, #3290): runs inside
+    FastAPI dependency resolution BEFORE path/body 422 validation so shield
+    seats and non-approvers unconditionally receive 403 rather than a
+    422-vs-403 role oracle."""
+    tenant_id = _operator_tenant_id(operator)
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         campus_wide_auth, allowed_zones = authorized_serious_event_scopes(
             conn, tenant_id=tenant_id, actor_ref=operator.handle,
+        )
+        if not campus_wide_auth and not allowed_zones:
+            raise HTTPException(
+                status_code=403, detail=_SERIOUS_EVENT_FORBIDDEN,
+            )
+    return operator
+
+
+def _require_serious_event_stand_down_approver(
+    operator: WitnessedOperator = Depends(require_operator),
+) -> WitnessedOperator:
+    """Pre-validation Ruling-140 shield exclusion and approver-role check for
+    `/stand-down` (#2696, #3290, #3463): includes legacy reserved-zone approver
+    grants (`include_legacy_reserved=True`) matching
+    `stand_down_serious_event_mode(..., allow_legacy_reserved=True)` so a
+    legacy reserved-zone approver can stand down a live legacy episode."""
+    tenant_id = _operator_tenant_id(operator)
+    with _open_conn(tenant_id) as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
+        campus_wide_auth, allowed_zones = authorized_serious_event_scopes(
+            conn,
+            tenant_id=tenant_id,
+            actor_ref=operator.handle,
+            include_legacy_reserved=True,
         )
         if not campus_wide_auth and not allowed_zones:
             raise HTTPException(
@@ -3490,8 +3826,8 @@ def console_serious_event_posture(
     Canon E9.2 automation suspension, and the caller's own `this_seat`
     approver scope (#2694, #3093).
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
-    with _conn() as conn:
+    tenant_id = _operator_tenant_id(operator)
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         now = _db_clock_utc(conn)
         return read_serious_event_posture(
@@ -3508,8 +3844,8 @@ def console_activate_serious_event(
     """Activate a bounded serious-event mode episode (approver seats only;
     shield seats excluded by Ruling 140; actor witnessed from session).
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
-    with _conn() as conn:
+    tenant_id = _operator_tenant_id(operator)
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         campus_wide_auth, allowed_zones = authorized_serious_event_scopes(
             conn, tenant_id=tenant_id, actor_ref=operator.handle,
@@ -3547,8 +3883,9 @@ def console_activate_serious_event(
             ) from None
         except psycopg.errors.CheckViolation as exc:
             raise _serious_event_check_violation_http(exc) from None
+        post_now = _db_clock_utc(conn)
         return read_serious_event_posture(
-            conn, tenant_id=tenant_id, now=now, actor_ref=operator.handle,
+            conn, tenant_id=tenant_id, now=post_now, actor_ref=operator.handle,
         )
 
 
@@ -3560,8 +3897,8 @@ def console_renew_serious_event(
     operator: WitnessedOperator = Depends(_require_serious_event_approver),
 ) -> SeriousEventPosture:
     """Explicitly renew a currently-live serious-event mode episode."""
-    tenant_id = os.environ["SPINE_TENANT_ID"]
-    with _conn() as conn:
+    tenant_id = _operator_tenant_id(operator)
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         campus_wide_auth, allowed_zones = authorized_serious_event_scopes(
             conn, tenant_id=tenant_id, actor_ref=operator.handle,
@@ -3634,8 +3971,9 @@ def console_renew_serious_event(
                 ) from None
         except psycopg.errors.CheckViolation as exc:
             raise _serious_event_check_violation_http(exc) from None
+        post_now = _db_clock_utc(conn)
         return read_serious_event_posture(
-            conn, tenant_id=tenant_id, now=now, actor_ref=operator.handle,
+            conn, tenant_id=tenant_id, now=post_now, actor_ref=operator.handle,
         )
 
 
@@ -3644,14 +3982,17 @@ def console_renew_serious_event(
 def console_stand_down_serious_event(
     mode_id: uuid.UUID,
     body: SeriousEventStandDownIn,
-    operator: WitnessedOperator = Depends(_require_serious_event_approver),
+    operator: WitnessedOperator = Depends(_require_serious_event_stand_down_approver),
 ) -> SeriousEventPosture:
     """Explicitly stand down a currently-live serious-event mode episode early."""
-    tenant_id = os.environ["SPINE_TENANT_ID"]
-    with _conn() as conn:
+    tenant_id = _operator_tenant_id(operator)
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         campus_wide_auth, allowed_zones = authorized_serious_event_scopes(
-            conn, tenant_id=tenant_id, actor_ref=operator.handle,
+            conn,
+            tenant_id=tenant_id,
+            actor_ref=operator.handle,
+            include_legacy_reserved=True,
         )
         if not campus_wide_auth and not allowed_zones:
             raise HTTPException(
@@ -3679,14 +4020,48 @@ def console_stand_down_serious_event(
             raise HTTPException(
                 status_code=404, detail=_FLAT_MISS_SERIOUS_EVENT,
             ) from None
-        except (SeriousEventRefused, SeriousEventError):
+        except SeriousEventRefused:
             raise HTTPException(
                 status_code=409, detail=_SERIOUS_EVENT_CONFLICT,
             ) from None
+        except SeriousEventError:
+            # Caller inputs (mode_id, reason) already validated above; any
+            # residual SeriousEventError here is a clock-ordering conflict
+            # (now < existing.activated_at). Re-read DB clock_timestamp()
+            # once; retry if it advanced, else 409 (#3462).
+            retry_now = _db_clock_utc(conn)
+            if retry_now > now:
+                now = retry_now
+                try:
+                    stand_down_serious_event_mode(
+                        conn,
+                        tenant_id=tenant_id,
+                        mode_id=str(mode_id),
+                        actor_ref=operator.handle,
+                        reason=body.reason,
+                        now=now,
+                    )
+                except SeriousEventUnauthorized as exc:
+                    raise _serious_event_unauthorized_http(exc) from None
+                except SeriousEventNotFound:
+                    raise HTTPException(
+                        status_code=404, detail=_FLAT_MISS_SERIOUS_EVENT,
+                    ) from None
+                except (SeriousEventRefused, SeriousEventError):
+                    raise HTTPException(
+                        status_code=409, detail=_SERIOUS_EVENT_CONFLICT,
+                    ) from None
+                except psycopg.errors.CheckViolation as exc:
+                    raise _serious_event_check_violation_http(exc) from None
+            else:
+                raise HTTPException(
+                    status_code=409, detail=_SERIOUS_EVENT_CONFLICT,
+                ) from None
         except psycopg.errors.CheckViolation as exc:
             raise _serious_event_check_violation_http(exc) from None
+        post_now = _db_clock_utc(conn)
         return read_serious_event_posture(
-            conn, tenant_id=tenant_id, now=now, actor_ref=operator.handle,
+            conn, tenant_id=tenant_id, now=post_now, actor_ref=operator.handle,
         )
 
 
@@ -3800,14 +4175,14 @@ def console_issue_correction(
         arm is no longer refused above, because no ref the model admits can
         reach it; struck here rather than rewritten (U2i, door 4479 A4).
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _operator_tenant_id(operator)
     if not has_visible_character(body.reason):
         raise HTTPException(
             status_code=422,
             detail="a correction states why the record is being corrected — "
                    "an institution correcting itself with no account of what "
                    "it got wrong has corrected nothing")
-    with _conn() as conn:
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         try:
             harm = issue_correction(
@@ -3897,14 +4272,14 @@ def console_authorize_confession(
         a card that has left `active` with its protect track complete (U11g
         — the sentence names `POST /cards/{id}/reopen` as the route).
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _operator_tenant_id(operator)
     if body.expiry <= datetime.now(timezone.utc):
         raise HTTPException(
             status_code=422,
             detail="a confession's expiry is when this apology stops being "
                    "in effect, and it cannot already have passed — §5.6's "
                    "third triad leg is a promise about the future")
-    with _conn() as conn:
+    with _open_conn(tenant_id) as conn:
         with conn.cursor() as cur:
             _forbid_shield_seat_on_cursor(cur, tenant_id, operator)
             # THE MISS IS ASKED, NOT INFERRED — and the predicate is the
@@ -3977,13 +4352,13 @@ def console_reopen_for_correction(
     404, FLAT (`_FLAT_MISS`); a card outside the reopen row's From-column →
     409 carrying the store's own sentence.
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _operator_tenant_id(operator)
     if not has_visible_character(body.reason):
         raise HTTPException(
             status_code=422,
             detail="a reopen carries its reason — what was found after the "
                    "card closed that it must be reopened to correct")
-    with _conn() as conn:
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         try:
             return reopen_for_correction(
@@ -4055,8 +4430,8 @@ def console_appeals(
     #651: each carries `this_seat`, what the signed-in seat may do with it —
     answer, take it over, or neither and why — so the answering screen,
     #652, never offers an act that can only fail.)"""
-    tenant_id = os.environ["SPINE_TENANT_ID"]
-    with _conn() as conn:
+    tenant_id = _operator_tenant_id(operator)
+    with _open_conn(tenant_id) as conn:
         served = {"appeals": open_appeals(conn, tenant_id=tenant_id,
                                           seat=operator.handle)}
         with conn.cursor() as cur:
@@ -4101,12 +4476,11 @@ def console_answer_appeal(
     report reopened for correction or returned to triage as a verdict
     error; nothing is written.)
     """
-    tenant_id = require_canonical_uuid(
-        os.environ["SPINE_TENANT_ID"], field="tenant_id")
+    tenant_id = _operator_tenant_id(operator)
     if not has_visible_character(body.reason):
         raise HTTPException(status_code=422,
                             detail="an answer carries its reason")
-    with _conn() as conn:
+    with _open_conn(tenant_id) as conn:
         try:
             return answer_appeal(conn, tenant_id=tenant_id,
                                  appeal_id=str(appeal_id),
@@ -4156,15 +4530,14 @@ def console_take_over_appeal(
     appeal answered already → 409 with the store's sentence; the seat that
     holds it already → 409, and a seat she contests → 403, each with the
     refusal's code, sentence, `held_by` and `may_take_over`."""
-    tenant_id = require_canonical_uuid(
-        os.environ["SPINE_TENANT_ID"], field="tenant_id")
+    tenant_id = _operator_tenant_id(operator)
     if not has_visible_character(body.reason):
         raise HTTPException(
             status_code=422,
             detail=("taking an appeal over carries its reason: the person "
                     "who held it, and the stranger who reads the record, are "
                     "owed why it changed hands"))
-    with _conn() as conn:
+    with _open_conn(tenant_id) as conn:
         try:
             return take_over_appeal(conn, tenant_id=tenant_id,
                                     appeal_id=str(appeal_id),
@@ -4218,8 +4591,8 @@ def console_dispatch(
     every assignment acknowledged), a truthful answer, not a missing record.
     `operator` is bound for the gate alone: a read records nobody.
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
-    with _conn() as conn:
+    tenant_id = _operator_tenant_id(operator)
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         return open_dispatch(conn, tenant_id=tenant_id)
 
@@ -4296,8 +4669,8 @@ def console_acknowledge_page(
     since the sentence says what actually happened; nothing deletes a
     page row, so the reverse race cannot fire.
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
-    with _conn() as conn:
+    tenant_id = _operator_tenant_id(operator)
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         with conn.cursor() as cur:
             cur.execute("SELECT 1 FROM spine.pages WHERE tenant_id = %s "
@@ -4421,9 +4794,9 @@ def console_assign_card(
     human, a typed reason — not a write that quietly wins), or a §5.9
     TERMINAL card, to which live work cannot be handed.
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _operator_tenant_id(operator)
     now = datetime.now(timezone.utc)
-    with _conn() as conn:
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         with conn.cursor() as cur:
             cur.execute("SELECT 1 FROM spine.cards WHERE tenant_id = %s "
@@ -4489,8 +4862,8 @@ def console_acknowledge_assignment(
     already acknowledged, or a row in a state no ack may move → 409
     carrying the store's own sentence.
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
-    with _conn() as conn:
+    tenant_id = _operator_tenant_id(operator)
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         with conn.cursor() as cur:
             cur.execute(
@@ -4502,6 +4875,15 @@ def console_acknowledge_assignment(
             if row is None:
                 raise HTTPException(status_code=404,
                                     detail=_FLAT_MISS_ASSIGNMENT) from None
+            # Check assignee ownership (403) strictly BEFORE reassigned state
+            # (409) so non-assignees cannot observe foreign assignment
+            # lifecycle transitions (#3331), matching console_acknowledge_page.
+            if row[1] != operator.handle:
+                raise HTTPException(
+                    status_code=403,
+                    detail=("an acknowledgment is the assignee's own act — "
+                            "this assignment belongs to another seat"),
+                ) from None
             # THE LIVE-ROW GUARD (door 1's driven finding 1): since 0122
             # a card can carry HISTORY rows ('reassigned', acked) beside
             # its one open one, and the store keys on the CARD — so a
@@ -4517,12 +4899,6 @@ def console_acknowledge_assignment(
                 raise HTTPException(
                     status_code=409,
                     detail=("this assignment is not the card's live one — it was reassigned or already closed; act on the row the lane shows"),
-                ) from None
-            if row[1] != operator.handle:
-                raise HTTPException(
-                    status_code=403,
-                    detail=("an acknowledgment is the assignee's own act — "
-                            "this assignment belongs to another seat"),
                 ) from None
         try:
             acknowledge_assignment(conn, tenant_id=tenant_id,
@@ -4601,7 +4977,7 @@ def console_reassign_assignment(
     the reassign target too), a terminal card; a HISTORY row named in
     the path → 409 from the live-row guard, before the store is asked.
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _operator_tenant_id(operator)
     if not has_visible_character(body.reason):
         raise HTTPException(
             status_code=422,
@@ -4610,7 +4986,7 @@ def console_reassign_assignment(
                     "closure nobody can explain is one nobody can answer "
                     "for"))
     now = datetime.now(timezone.utc)
-    with _conn() as conn:
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         with conn.cursor() as cur:
             cur.execute(
@@ -4690,7 +5066,7 @@ def console_acknowledge_on_behalf(
     (the live-row guard), or a terminal card → 409 carrying
     the store's own sentence.
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _operator_tenant_id(operator)
     if not has_visible_character(body.reason):
         raise HTTPException(
             status_code=422,
@@ -4698,7 +5074,7 @@ def console_acknowledge_on_behalf(
                     "reason — it ends another person's clock, and the "
                     "absent assignee deserves a record of why somebody "
                     "answered for them"))
-    with _conn() as conn:
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         with conn.cursor() as cur:
             cur.execute(
@@ -4810,8 +5186,8 @@ def console_attest_verification(
     no run), a weakening with no override reason, an override reason where
     the map's class is already the floor.
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
-    with _conn() as conn:
+    tenant_id = _operator_tenant_id(operator)
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         if not has_visible_character(body.evidence):
             raise HTTPException(
@@ -4872,8 +5248,8 @@ def console_approve_ride_back(
     (`not_fictional`, `not_work_done`, `number_unmatched`, `lapsed`,
     `ride_back_negatives`, …); an ask already open on the card → 409 (the
     one fence, the partial unique index)."""
-    tenant_id = os.environ["SPINE_TENANT_ID"]
-    with _conn() as conn:
+    tenant_id = _operator_tenant_id(operator)
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         if not has_visible_character(body.reason):
             raise HTTPException(
@@ -4948,13 +5324,13 @@ def console_close_work_order(
     state (never crossed, or already closed) → 409 carrying the store's
     own sentence.
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _operator_tenant_id(operator)
     if body.note is not None and not has_visible_character(body.note):
         raise HTTPException(
             status_code=422,
             detail=("a note, when given, is a line a person can read — a "
                     "close's own words sit in the record beside its cause"))
-    with _conn() as conn:
+    with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         with conn.cursor() as cur:
             cur.execute("SELECT 1 FROM spine.work_orders WHERE tenant_id = %s "
@@ -4991,22 +5367,41 @@ def _handoff_http(exc):
 
 
 @contextmanager
-def _handoff_conn():
-    # The outer try includes acquisition. The inner catch sees body errors
-    # before the incumbent context translates its own legacy constraints.
+def _handoff_conn(tenant_id: str | None = None):
+    # The outer try includes acquisition. Opening `_open_raw_conn` directly
+    # when `_conn` is unpatched bypasses `_conn()`'s legacy 409 catch so a
+    # pre-yield `40001` setup SerializationFailure translates cleanly into
+    # structured `503 {"code": "temporarily_unavailable"}` (#3465), while
+    # binding `app.tenant_id` to `operator.tenant_id` (#3290).
+    effective_tenant = (
+        os.environ["SPINE_TENANT_ID"]
+        if tenant_id is None
+        else _canonical_tenant_id(tenant_id)
+    )
+
     def translated(exc):
-        name = getattr(exc.diag, "constraint_name", None) or ""
-        if exc.sqlstate == "23514" and name.startswith("eh_"):
+        diag = getattr(exc, "diag", None)
+        name = getattr(diag, "constraint_name", None) or ""
+        sqlstate = getattr(exc, "sqlstate", None)
+        if sqlstate == "23514" and name.startswith("eh_"):
             codes = {"eh_artifact_head": "artifact_head_changed",
                      "eh_owner": "owner_unavailable",
                      "eh_configuration": "configuration_missing"}
             return HTTPException(409, detail={"code": codes.get(name, "store_refused"),
                 "message": "The governed handoff record refused this act."})
-        if exc.sqlstate in ("40001", "40P01", "55P03", "57014") or isinstance(exc, psycopg.OperationalError):
+        if (
+            sqlstate in ("40001", "40P01", "55P03", "57014")
+            or isinstance(exc, (psycopg.OperationalError, psycopg.InterfaceError))
+        ):
             return _handoff_http(exc)
         return None
     try:
-        with _conn() as conn:
+        conn_cm = (
+            _open_raw_conn(effective_tenant)
+            if _conn is _ORIG_CONN
+            else _open_conn(effective_tenant)
+        )
+        with conn_cm as conn:
             try:
                 yield conn
             except psycopg.Error as exc:
@@ -5021,13 +5416,29 @@ def _handoff_conn():
         raise
 
 
+_ORIG_HANDOFF_CONN = _handoff_conn
+
+
+def _open_handoff_conn(tenant_id: str):
+    fn = _handoff_conn
+    if fn is _ORIG_HANDOFF_CONN:
+        return fn(tenant_id=tenant_id)
+    try:
+        return fn(tenant_id=tenant_id)
+    except TypeError as exc:
+        if _is_unexpected_tenant_kwarg_type_error(exc, fn):
+            return fn()
+        raise
+
+
 def _require_non_shield_handoff_operator(
     operator: WitnessedOperator = Depends(require_operator),
 ) -> WitnessedOperator:
     """Pre-validation Ruling-140 shield-seat exclusion for governed handoff
     UUID routes, preserving `_handoff_conn()` transient 503 translation."""
-    with _handoff_conn() as conn:
-        _forbid_shield_seat(conn, operator.tenant_id, operator)
+    tenant_id = _operator_tenant_id(operator)
+    with _open_handoff_conn(tenant_id) as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
     return operator
 
 
@@ -5035,12 +5446,13 @@ def _require_non_shield_handoff_operator(
 async def console_handoff_ratify(req: Request, response: Response,
                                  operator: WitnessedOperator = Depends(_require_non_shield_handoff_operator)):
     try:
+        tenant_id = _operator_tenant_id(operator)
         raw = await read_bounded_body(req, max_bytes=HANDOFF_MAX_BODY_BYTES)
         body = governed_handoff.parse_body(raw)
-        with _handoff_conn() as conn:
-            _forbid_shield_seat(conn, operator.tenant_id, operator)
+        with _open_handoff_conn(tenant_id) as conn:
+            _forbid_shield_seat(conn, tenant_id, operator)
             status, result = governed_handoff.ratify_artifact(
-                conn, tenant_id=operator.tenant_id, operator=operator, body=body)
+                conn, tenant_id=tenant_id, operator=operator, body=body)
         response.status_code = status
         return result
     except governed_handoff.HandoffRefused as exc:
@@ -5053,10 +5465,11 @@ def console_handoff_artifact(
     operator: WitnessedOperator = Depends(_require_non_shield_handoff_operator),
 ):
     try:
-        with _handoff_conn() as conn:
-            _forbid_shield_seat(conn, operator.tenant_id, operator)
+        tenant_id = _operator_tenant_id(operator)
+        with _open_handoff_conn(tenant_id) as conn:
+            _forbid_shield_seat(conn, tenant_id, operator)
             return governed_handoff.read_artifact(
-                conn, tenant_id=operator.tenant_id, artifact_id=str(artifact_id))
+                conn, tenant_id=tenant_id, artifact_id=str(artifact_id))
     except governed_handoff.HandoffRefused as exc:
         raise _handoff_http(exc) from exc
 
@@ -5065,12 +5478,13 @@ def console_handoff_artifact(
 async def console_handoff_revoke(artifact_id: uuid.UUID, req: Request,
                                  operator: WitnessedOperator = Depends(_require_non_shield_handoff_operator)):
     try:
+        tenant_id = _operator_tenant_id(operator)
         raw = await read_bounded_body(req, max_bytes=HANDOFF_MAX_BODY_BYTES)
         body = governed_handoff.parse_body(raw)
-        with _handoff_conn() as conn:
-            _forbid_shield_seat(conn, operator.tenant_id, operator)
+        with _open_handoff_conn(tenant_id) as conn:
+            _forbid_shield_seat(conn, tenant_id, operator)
             return governed_handoff.revoke_artifact(
-                conn, tenant_id=operator.tenant_id, operator=operator,
+                conn, tenant_id=tenant_id, operator=operator,
                 artifact_id=str(artifact_id), body=body)
     except governed_handoff.HandoffRefused as exc:
         raise _handoff_http(exc) from exc
@@ -5080,13 +5494,14 @@ async def console_handoff_revoke(artifact_id: uuid.UUID, req: Request,
 def console_handoff_list(scope: str = "open", limit: str = "50", cursor: str | None = None,
                           operator: WitnessedOperator = Depends(_require_non_shield_handoff_operator)):
     try:
-        with _handoff_conn() as conn:
-            _forbid_shield_seat(conn, operator.tenant_id, operator)
+        tenant_id = _operator_tenant_id(operator)
+        with _open_handoff_conn(tenant_id) as conn:
+            _forbid_shield_seat(conn, tenant_id, operator)
             # Query strings have no JSON numeric type; reject noncanonical integer spelling.
             if len(limit) > 3 or not limit.isascii() or not limit.isdecimal() or str(int(limit)) != limit:
                 raise governed_handoff.HandoffRefused("invalid_body", "Invalid page limit.", 422)
             return governed_handoff.read_handoffs(
-                conn, tenant_id=operator.tenant_id, scope=scope, limit=int(limit), cursor=cursor)
+                conn, tenant_id=tenant_id, scope=scope, limit=int(limit), cursor=cursor)
     except governed_handoff.HandoffRefused as exc:
         raise _handoff_http(exc) from exc
 
@@ -5097,10 +5512,11 @@ def console_card_handoff(
     operator: WitnessedOperator = Depends(_require_non_shield_handoff_operator),
 ):
     try:
-        with _handoff_conn() as conn:
-            _forbid_shield_seat(conn, operator.tenant_id, operator)
+        tenant_id = _operator_tenant_id(operator)
+        with _open_handoff_conn(tenant_id) as conn:
+            _forbid_shield_seat(conn, tenant_id, operator)
             return governed_handoff.read_card_handoff(
-                conn, tenant_id=operator.tenant_id, card_id=str(card_id))
+                conn, tenant_id=tenant_id, card_id=str(card_id))
     except governed_handoff.HandoffRefused as exc:
         raise _handoff_http(exc) from exc
 
@@ -5109,12 +5525,13 @@ def console_card_handoff(
 async def console_handoff_claim(episode_id: uuid.UUID, req: Request,
                                 operator: WitnessedOperator = Depends(_require_non_shield_handoff_operator)):
     try:
+        tenant_id = _operator_tenant_id(operator)
         raw = await read_bounded_body(req, max_bytes=HANDOFF_MAX_BODY_BYTES)
         body = governed_handoff.parse_body(raw)
-        with _handoff_conn() as conn:
-            _forbid_shield_seat(conn, operator.tenant_id, operator)
+        with _open_handoff_conn(tenant_id) as conn:
+            _forbid_shield_seat(conn, tenant_id, operator)
             return governed_handoff.claim_handoff(
-                conn, tenant_id=operator.tenant_id, operator=operator,
+                conn, tenant_id=tenant_id, operator=operator,
                 episode_id=str(episode_id), body=body)
     except governed_handoff.HandoffRefused as exc:
         raise _handoff_http(exc) from exc

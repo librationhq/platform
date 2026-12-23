@@ -420,10 +420,20 @@ class Issue3169ReservedZonesCanonicalUuidAndModelInvariantsTests(unittest.TestCa
                         allowed_zones=[],
                     ),
                 )
-                self.assertFalse(posture.active)
+                # #3169 + #3463: reserved-only seats never get activatable
+                # allowed_zones (posture_scope='none'), but retain live-episode
+                # visibility strictly for exact legacy reserved zone grants so
+                # stand-down remains reachable (never leaking campus-wide or
+                # foreign-zone episodes).
+                expected_ids = (
+                    [MODE_LEGACY_DAMPER_ID]
+                    if "intake.damper" in reserved_zones
+                    else []
+                )
+                self.assertEqual(posture.active, bool(expected_ids))
                 self.assertFalse(posture.campus_wide_active)
                 self.assertFalse(posture.automation_suspended)
-                self.assertEqual(posture.episodes, [])
+                self.assertEqual([ep.mode_id for ep in posture.episodes], expected_ids)
 
     def test_3169a_mixed_seat_filters_reserved_zones_and_never_auto_selects_campus(self):
         conn = _TxTrackingConn(
@@ -460,7 +470,13 @@ class Issue3169ReservedZonesCanonicalUuidAndModelInvariantsTests(unittest.TestCa
             ),
         )
         self.assertNotEqual(posture.this_seat.allowed_zones[0].casefold(), "campus")
-        self.assertEqual([ep.mode_id for ep in posture.episodes], [MODE_NORTH_ID])
+        # #3169 + #3463: mixed seat sees its activatable zone-north episode AND
+        # its exact legacy 'intake.damper' episode for stand-down (never
+        # campus-wide or foreign zone-south).
+        self.assertEqual(
+            {ep.mode_id for ep in posture.episodes},
+            {MODE_NORTH_ID, MODE_LEGACY_DAMPER_ID},
+        )
 
     def test_3169a_campus_wide_seat_preserves_legacy_reserved_episode_stand_down_visibility(self):
         conn = _TxTrackingConn(

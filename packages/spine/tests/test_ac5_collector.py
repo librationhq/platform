@@ -16,6 +16,7 @@ from threading import Event, Lock, Thread
 from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
+from psycopg import pq
 
 from packages.spine import roles
 from packages.spine.console.queue import QueuePage
@@ -76,7 +77,8 @@ def _fake_conn(*, default_row=None, rows=None, tenant=None):
         def fetchone(self):
             return state["next_row"]
 
-    conn = MagicMock()
+    conn = MagicMock(autocommit=True, closed=False, broken=False)
+    conn.info.transaction_status = pq.TransactionStatus.IDLE
     conn.cursor.side_effect = lambda *a, **kw: _Cur()
     return conn
 
