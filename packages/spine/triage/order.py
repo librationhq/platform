@@ -65,6 +65,7 @@ reports (`min` over the law-order position). That is not de-duplication
 from __future__ import annotations
 
 from contextlib import contextmanager
+import uuid
 
 try:
     from psycopg.pq import TransactionStatus as _PgTransactionStatus
@@ -75,11 +76,47 @@ except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
     _PG_TX_IDLE = None
     _PG_TX_INTRANS = None
 
+from packages.spine.console.ledger import _canonical_seat_ref_parts
 from packages.spine.intake.intake import PRIORITY_ORDER
 from packages.spine.reasons import require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 
 _INT8_MAX = (1 << 63) - 1
+
+
+def canonical_operator_ref(raw: object) -> str | None:
+    """Canonicalize an operator handle, seat ref, or UUID for W6-3 comparison
+    with 100% Unicode 16.0 parity to `spine.canonical_operator_ref` (0171,
+    issue #2252) and `console.ledger._canonical_seat_ref_parts`.
+
+    Strips all C*, Z*, `str.isspace()`, and non-Cf `Default_Ignorable` /
+    blank-filler code points before and after NFKC, applies Unicode casefold,
+    peels outer `{}` / `urn:uuid:` / `uuid:` / `urn:` wrappers without
+    collapsing interior braces, and canonicalizes dashed or compact 32-hex
+    UUIDs to lowercase `8-4-4-4-12` while leaving non-UUID handles intact.
+    """
+    parts = _canonical_seat_ref_parts(raw)
+    return parts[0] if parts is not None else None
+
+
+def _validate_explicit_ref(
+    value: object,
+    *,
+    field: str,
+    allow_uuid: bool = False,
+) -> str | None:
+    """Validate an optional explicit caller identity argument (`reader_seat`,
+    `operator_ref`, `operator_id`) using exact type checks (rejecting
+    adversarial `str` / `uuid.UUID` subclasses) and return its canonical
+    NUL-free W6-3 form (or `None` when omitted / blank / invisible-only)."""
+    if value is None:
+        return None
+    if allow_uuid and type(value) is uuid.UUID:
+        return canonical_operator_ref(value)
+    if type(value) is not str:
+        expected = "an exact str, uuid.UUID, or None" if allow_uuid else "an exact str or None"
+        raise ValueError(f"triage_order {field} must be {expected}")
+    return canonical_operator_ref(value)
 
 
 @contextmanager
@@ -134,17 +171,105 @@ def _read_snapshot(conn, *, action: str):
 #: written against the behaviour, they are not touched by this change,
 #: and they must stay green.
 _ORDER_SQL = """
+WITH RECURSIVE
+params(tenant_id, row_limit, explicit_seat, explicit_ref, explicit_op_id) AS (
+    VALUES (
+        %s::pg_catalog.uuid,
+        %s::pg_catalog.int8,
+        %s::pg_catalog.text,
+        %s::pg_catalog.text,
+        %s::pg_catalog.text
+    )
+),
+op_aliases(op_id_canon, handle_canon) AS MATERIALIZED (
+    SELECT
+        spine.canonical_operator_ref(o.operator_id::pg_catalog.text),
+        spine.canonical_operator_ref(o.handle)
+    FROM spine.operators o
+    JOIN params p
+      ON o.tenant_id OPERATOR(pg_catalog.=) p.tenant_id
+),
+caller_claims(claim) AS (
+    SELECT v.claim
+    FROM params p
+    CROSS JOIN LATERAL (
+        VALUES
+            (spine.canonical_operator_ref(
+                pg_catalog.current_setting('app.reader_seat'::pg_catalog.text, true))),
+            (spine.canonical_operator_ref(
+                pg_catalog.current_setting('app.operator_ref'::pg_catalog.text, true))),
+            (spine.canonical_operator_ref(
+                pg_catalog.current_setting('app.reader_operator_id'::pg_catalog.text, true))),
+            (spine.canonical_operator_ref(
+                pg_catalog.current_setting('app.operator_id'::pg_catalog.text, true))),
+            (spine.canonical_operator_ref(p.explicit_seat)),
+            (spine.canonical_operator_ref(p.explicit_ref)),
+            (spine.canonical_operator_ref(p.explicit_op_id))
+    ) AS v(claim)
+    WHERE v.claim IS NOT NULL
+    UNION
+    SELECT CASE
+        WHEN a.op_id_canon OPERATOR(pg_catalog.=) cc.claim THEN a.handle_canon
+        ELSE a.op_id_canon
+    END
+    FROM caller_claims cc
+    JOIN op_aliases a
+      ON a.op_id_canon OPERATOR(pg_catalog.=) cc.claim
+      OR a.handle_canon OPERATOR(pg_catalog.=) cc.claim
+    WHERE (CASE
+        WHEN a.op_id_canon OPERATOR(pg_catalog.=) cc.claim THEN a.handle_canon
+        ELSE a.op_id_canon
+    END) IS NOT NULL
+)
 SELECT g.card_id, g.tier_rank, g.degraded, g.refused
 FROM spine.card_triage_signals g
-WHERE g.tenant_id = %s AND g.base = 'triage_review'
+WHERE g.tenant_id OPERATOR(pg_catalog.=) %s
+  AND g.base OPERATOR(pg_catalog.=) 'triage_review'::pg_catalog.text
+  AND NOT EXISTS (
+      SELECT 1
+      FROM spine.cards c
+      WHERE c.tenant_id OPERATOR(pg_catalog.=) g.tenant_id
+        AND c.card_id OPERATOR(pg_catalog.=) g.card_id
+        AND c.implicated_refs IS NOT NULL
+        AND EXISTS (SELECT 1 FROM caller_claims)
+        AND EXISTS (
+            SELECT 1
+            FROM spine.reports e
+            WHERE e.tenant_id OPERATOR(pg_catalog.=) c.tenant_id
+              AND e.card_id OPERATOR(pg_catalog.=) c.card_id
+              AND e.shield_level OPERATOR(pg_catalog.=) 'elevated'::pg_catalog.text
+        )
+        AND EXISTS (
+            SELECT 1
+            FROM pg_catalog.unnest(c.implicated_refs) AS imp(ref)
+            WHERE imp.ref IS NULL
+               OR spine.canonical_operator_ref(imp.ref) IS NULL
+               OR EXISTS (
+                   SELECT 1
+                   FROM caller_claims cc
+                   WHERE cc.claim OPERATOR(pg_catalog.=) spine.canonical_operator_ref(imp.ref)
+               )
+        )
+  )
 ORDER BY spine.triage_rank(g.tier_rank, g.degraded, g.refused),
          created_at, card_id
-LIMIT %s
+LIMIT (SELECT p.row_limit FROM params p)
 """
 
 
-def triage_order(conn, *, tenant_id: str, limit: int = 100) -> list[dict]:
-    """Cards in `triage_review`, in §5.1a(iv)'s order.
+def triage_order(
+    conn,
+    *,
+    tenant_id: str,
+    limit: int = 100,
+    reader_seat: str | None = None,
+    operator_ref: str | None = None,
+    operator_id: str | uuid.UUID | None = None,
+) -> list[dict]:
+    """Cards in `triage_review`, in §5.1a(iv)'s order, enforcing Floor-2 W6-3
+    existence-scoping across both the view layer (`spine.card_triage_signals`)
+    and tenant-scoped `spine.operators` `handle` <-> `operator_id` alias
+    expansion (#2252).
 
     Returns dicts carrying the tier and whether the floor applied, so a
     caller (and an operator) can see WHY a card sits where it does. A
@@ -191,7 +316,26 @@ def triage_order(conn, *, tenant_id: str, limit: int = 100) -> list[dict]:
                     "triage_order limit must be an integer between 1 and "
                     "2**63 - 1"
                 )
-            cur.execute(_ORDER_SQL, (tenant_id, limit))
+            explicit_seat = _validate_explicit_ref(
+                reader_seat, field="reader_seat"
+            )
+            explicit_ref = _validate_explicit_ref(
+                operator_ref, field="operator_ref"
+            )
+            explicit_op_id = _validate_explicit_ref(
+                operator_id, field="operator_id", allow_uuid=True
+            )
+            cur.execute(
+                _ORDER_SQL,
+                (
+                    tenant_id,
+                    limit,
+                    explicit_seat,
+                    explicit_ref,
+                    explicit_op_id,
+                    tenant_id,
+                ),
+            )
             return [{"card_id": str(card_id),
                      "tier": PRIORITY_ORDER[rank - 1],   # array_position is 1-based
                      # BOTH clauses, and reported so the operator can see
