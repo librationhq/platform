@@ -67,6 +67,12 @@ from packages.spine.api.session import (
     WitnessedOperator, _conn, require_operator, storable_text)
 from packages.spine.page_delivery import (
     ManualFallbackRefused, record_manual_fallback as record)
+from packages.spine.paging import (
+    APPEAL_KIND,
+    _cards_implicate_seat_sql,
+    _emergency_card_uuid_sql,
+    _page_implicates_seat_cur,
+)
 from packages.spine.notify.twilio_shape import is_dialable_fictional_number
 from packages.spine.pii import (
     ALLOWED_PHONE, addresses_a_person, non_fictional_pii)
@@ -366,12 +372,30 @@ class ManualFallbackIn(BaseModel):
 @pages_router.get("/manual-required", dependencies=[Depends(_require_non_shield_roster_operator)])
 def manual_required(operator: WitnessedOperator = Depends(require_operator)):
     tenant_id, clean_operator = _require_campus_operator(operator)
+    em = _emergency_card_uuid_sql("ap_imp")
+    page_card_ids_sql = (
+        "SELECT p.card_id AS cid WHERE p.card_id IS NOT NULL "
+        "UNION "
+        "SELECT ap_imp.card_id AS cid FROM spine.appeals ap_imp "
+        "WHERE ap_imp.tenant_id = %(t)s "
+        "  AND p.subject_kind = %(appeal_kind)s "
+        "  AND ap_imp.appeal_id = p.subject_id "
+        "  AND ap_imp.card_id IS NOT NULL "
+        "UNION "
+        f"SELECT {em} AS cid FROM spine.appeals ap_imp "
+        "WHERE ap_imp.tenant_id = %(t)s "
+        "  AND p.subject_kind = %(appeal_kind)s "
+        "  AND ap_imp.appeal_id = p.subject_id "
+        f"  AND {em} IS NOT NULL"
+    )
     with _conn() as conn:
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             console_api._forbid_shield_seat_on_cursor(cur, tenant_id, clean_operator)
             # DRAFT fixed clock: a missed worker beat cannot hide an already
             # owed human path; the stored backup deadline is its due time.
+            # Floor-2 W6-3: withhold elevated pages blocked for this seat in
+            # the same atomic SQL statement (`paging._cards_implicate_seat_sql`).
             cur.execute(
                 "SELECT d.page_id::text, p.subject_kind, d.escalated_at, "
                 "       COALESCE(d.manual_required_at, d.backup_deadline), "
@@ -379,16 +403,19 @@ def manual_required(operator: WitnessedOperator = Depends(require_operator)):
                 "FROM spine.page_deliveries d "
                 "JOIN spine.pages p ON p.tenant_id = d.tenant_id "
                 "  AND p.page_id = d.page_id "
-                "WHERE d.tenant_id = %s AND p.tenant_id = %s "
+                "WHERE d.tenant_id = %(t)s AND p.tenant_id = %(t)s "
                 "  AND (d.phase = 'manual_required' OR "
                 "       (d.phase = 'backup' "
                 "        AND d.backup_deadline <= clock_timestamp())) "
                 "  AND p.acked_at IS NULL "
                 "  AND NOT EXISTS (SELECT 1 FROM spine.page_manual_fallbacks f "
-                "    WHERE f.tenant_id = %s AND f.page_id = d.page_id) "
+                "    WHERE f.tenant_id = %(t)s AND f.page_id = d.page_id) "
+                "  AND NOT " + _cards_implicate_seat_sql(
+                    "%(reader_seat)s", page_card_ids_sql) + " "
                 "ORDER BY COALESCE(d.manual_required_at, d.backup_deadline), "
                 "d.page_id",
-                (tenant_id, tenant_id, tenant_id))
+                {"t": tenant_id, "reader_seat": clean_operator.handle,
+                 "appeal_kind": APPEAL_KIND})
             rows = cur.fetchall()
         counted_fallbacks = {
             str(page_id): item_count
@@ -420,22 +447,72 @@ def record_manual_fallback(
         page_id: uuid.UUID, body: ManualFallbackIn,
         operator: WitnessedOperator = Depends(require_operator)):
     tenant_id, clean_operator = _require_campus_operator(operator)
+    page_id_str = str(page_id)
     with _conn() as conn:
-        with conn.cursor() as cur:
-            assert_session_tenant(cur, tenant_id)
-            console_api._forbid_shield_seat_on_cursor(cur, tenant_id, clean_operator)
-            cur.execute("SELECT 1 FROM spine.pages WHERE tenant_id = %s "
-                        "AND page_id = %s", (tenant_id, str(page_id)))
-            if cur.fetchone() is None:
-                raise HTTPException(404, detail=_FLAT_MISS_PAGE)
-        try:
-            record(conn, tenant_id=tenant_id, page_id=str(page_id),
-                   actor_ref=clean_operator.handle, outcome=body.outcome,
-                   reached_ref=body.reached_ref)
-        except ManualFallbackRefused:
-            raise HTTPException(409, detail=MANUAL_FALLBACK_NOT_WAITING) \
-                from None
-    out = {"page_id": str(page_id), "outcome": body.outcome,
+        with conn.transaction():
+            with conn.cursor() as cur:
+                assert_session_tenant(cur, tenant_id)
+                console_api._forbid_shield_seat_on_cursor(
+                    cur, tenant_id, clean_operator)
+                # Canonical lock order before `record(...)` acquires `pages FOR
+                # UPDATE`: `operators -> operator_roles -> cards (sorted FOR
+                # SHARE) -> reports (sorted FOR SHARE) -> appeals (FOR SHARE) ->
+                # pages`. Prevents concurrent retro-elevation or implication
+                # TOCTOU between the W6-3 gate and `page_manual_fallbacks` INSERT.
+                cur.execute(
+                    "SELECT p.subject_kind, p.subject_id, p.card_id, ap.card_id, "
+                    + _emergency_card_uuid_sql("ap") + " "
+                    "FROM spine.pages p "
+                    "LEFT JOIN spine.appeals ap "
+                    "  ON ap.tenant_id = p.tenant_id "
+                    "  AND p.subject_kind = %s "
+                    "  AND ap.appeal_id = p.subject_id "
+                    "WHERE p.tenant_id = %s AND p.page_id = %s",
+                    (APPEAL_KIND, tenant_id, page_id_str))
+                meta = cur.fetchone()
+                if meta is None:
+                    raise HTTPException(404, detail=_FLAT_MISS_PAGE)
+                (meta_kind, meta_subject_id, page_card_id,
+                 appeal_card_id, emergency_card_id) = meta
+                card_ids = sorted({
+                    str(cid) for cid in (
+                        (page_card_id, appeal_card_id, emergency_card_id)
+                        if meta_kind == APPEAL_KIND
+                        else (page_card_id,)
+                    )
+                    if cid is not None
+                })
+                if card_ids:
+                    cur.execute(
+                        "SELECT 1 FROM spine.cards "
+                        "WHERE tenant_id = %s AND card_id = ANY(%s::uuid[]) "
+                        "ORDER BY card_id FOR SHARE",
+                        (tenant_id, card_ids))
+                    cur.execute(
+                        "SELECT 1 FROM spine.reports "
+                        "WHERE tenant_id = %s AND card_id = ANY(%s::uuid[]) "
+                        "ORDER BY card_id, report_id FOR SHARE",
+                        (tenant_id, card_ids))
+                if meta_kind == APPEAL_KIND:
+                    cur.execute(
+                        "SELECT 1 FROM spine.appeals "
+                        "WHERE tenant_id = %s AND appeal_id = %s FOR SHARE",
+                        (tenant_id, meta_subject_id))
+                if _page_implicates_seat_cur(
+                    cur,
+                    tenant_id=tenant_id,
+                    page_id=page_id_str,
+                    seat=clean_operator.handle,
+                ):
+                    raise HTTPException(404, detail=_FLAT_MISS_PAGE)
+            try:
+                record(conn, tenant_id=tenant_id, page_id=page_id_str,
+                       actor_ref=clean_operator.handle, outcome=body.outcome,
+                       reached_ref=body.reached_ref)
+            except ManualFallbackRefused:
+                raise HTTPException(409, detail=MANUAL_FALLBACK_NOT_WAITING) \
+                    from None
+    out = {"page_id": page_id_str, "outcome": body.outcome,
            "recorded_by": clean_operator.handle}
     if body.reached_ref is not None:
         out["reached_ref"] = body.reached_ref

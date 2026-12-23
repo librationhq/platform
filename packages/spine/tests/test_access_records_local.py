@@ -38,7 +38,11 @@ class AccessRecords(unittest.TestCase):
         self.cursor.fetchone.side_effect = lambda: (
             (False,)
             if (self.cursor.execute.call_args
-                and "FROM spine.operator_roles" in self.cursor.execute.call_args.args[0])
+                and ("FROM spine.operator_roles" in self.cursor.execute.call_args.args[0]
+                     or self.cursor.execute.call_args.args[0].startswith("SELECT EXISTS (SELECT 1 FROM spine.pages p")))
+            else ("escalation_task", PAGE, None, None, None)
+            if (self.cursor.execute.call_args
+                and self.cursor.execute.call_args.args[0].startswith("SELECT p.subject_kind, p.subject_id, p.card_id"))
             else (TENANT,)
         )
         self.store = self.enterContext(patch.object(console_api, "_conn"))

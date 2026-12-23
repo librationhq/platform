@@ -63,6 +63,11 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict
 
 from packages.spine.notify.owed import SEAT_HOLDS
+from packages.spine.paging import (
+    APPEAL_KIND,
+    _cards_implicate_seat_sql,
+    _emergency_card_uuid_sql,
+)
 from packages.spine.reasons import require_canonical_uuid
 from packages.spine.record_requests import (
     UNANSWERED_KIND as RECORD_KIND,
@@ -304,13 +309,65 @@ class OpenDispatch(BaseModel):
     follow_ups: list[DispatchFollowUp]
 
 
-def open_dispatch(conn, *, tenant_id: str) -> OpenDispatch:
+def _page_card_ids_sql() -> str:
+    em = _emergency_card_uuid_sql("ap_imp")
+    return (
+        "SELECT p.card_id AS cid WHERE p.card_id IS NOT NULL "
+        "UNION "
+        "SELECT ap_imp.card_id AS cid FROM spine.appeals ap_imp "
+        "WHERE ap_imp.tenant_id = %(t)s "
+        "  AND p.subject_kind = %(appeal_kind)s "
+        "  AND ap_imp.appeal_id = p.subject_id "
+        "  AND ap_imp.card_id IS NOT NULL "
+        "UNION "
+        f"SELECT {em} AS cid FROM spine.appeals ap_imp "
+        "WHERE ap_imp.tenant_id = %(t)s "
+        "  AND p.subject_kind = %(appeal_kind)s "
+        "  AND ap_imp.appeal_id = p.subject_id "
+        f"  AND {em} IS NOT NULL"
+    )
+
+
+_PAGES_W63 = _PAGES.replace(
+    "WHERE p.tenant_id = %(t)s AND p.acked_at IS NULL\n",
+    "WHERE p.tenant_id = %(t)s AND p.acked_at IS NULL\n"
+    "  AND NOT " + _cards_implicate_seat_sql("%(reader_seat)s", _page_card_ids_sql()) + "\n",
+    1,
+)
+
+_ASSIGNMENTS_W63 = _ASSIGNMENTS.replace(
+    "  AND c.base NOT IN ('resolved','closed_unverified','closed_not_campus',\n",
+    "  AND NOT " + _cards_implicate_seat_sql("%(reader_seat)s", "SELECT a.card_id AS cid") + "\n"
+    "  AND c.base NOT IN ('resolved','closed_unverified','closed_not_campus',\n",
+    1,
+)
+
+_FOLLOW_UPS_W63 = _FOLLOW_UPS.replace(
+    "WHERE t.tenant_id = %(t)s AND t.resolved_at IS NULL\n",
+    "WHERE t.tenant_id = %(t)s AND t.resolved_at IS NULL\n"
+    "  AND NOT " + _cards_implicate_seat_sql(
+        "%(reader_seat)s", "SELECT n.card_id AS cid WHERE n.card_id IS NOT NULL"
+    ) + "\n",
+    1,
+)
+
+
+def open_dispatch(
+    conn,
+    *,
+    tenant_id: str,
+    reader_seat: str | None = None,
+) -> OpenDispatch:
     """The unanswered pages, unacknowledged assignments and open
     follow-ups, together.
 
     Read-only; opens no transaction; never raises `LookupError` — this is a
     seat-scoped read like `read_escalations`, and its empty answer is a
-    truthful calm, not a missing record.
+    truthful calm, not a missing record. When `reader_seat` is provided,
+    rows riding on elevated cards blocked under Floor-2 W6-3
+    (`paging._cards_implicate_seat_sql`, covering direct `p.card_id`,
+    `APPEAL_KIND` `ap.card_id`, and `#1063` born emergency cards) are
+    withheld.
     """
     with conn.cursor() as cur:
         # PROVE THE SESSION MAY SEE THIS TENANT BEFORE READING A ROW — the
@@ -323,7 +380,23 @@ def open_dispatch(conn, *, tenant_id: str) -> OpenDispatch:
                 "tenant_id must be a valid UUID "
                 "(hyphenated, 32-hex, or braced)"
             ) from None
-        cur.execute(_PAGES, {"t": tenant_id})
+        if reader_seat is not None and type(reader_seat) is not str:
+            return OpenDispatch(pages=[], assignments=[], follow_ups=[])
+        if reader_seat is not None:
+            q_params = {
+                "t": tenant_id,
+                "reader_seat": reader_seat,
+                "appeal_kind": APPEAL_KIND,
+            }
+            pages_sql = _PAGES_W63
+            assignments_sql = _ASSIGNMENTS_W63
+            follow_ups_sql = _FOLLOW_UPS_W63
+        else:
+            q_params = {"t": tenant_id}
+            pages_sql = _PAGES
+            assignments_sql = _ASSIGNMENTS
+            follow_ups_sql = _FOLLOW_UPS
+        cur.execute(pages_sql, q_params)
         page_rows = cur.fetchall()
         attempts: dict[str, list[DispatchAttempt]] = {
             str(row[0]): [] for row in page_rows}
@@ -335,9 +408,9 @@ def open_dispatch(conn, *, tenant_id: str) -> OpenDispatch:
                 attempts[str(page_id)].append(DispatchAttempt(
                     slot=slot, try_no=try_no, state=state, seat_ref=seat_ref,
                     created_at=created_at, observed_at=observed_at))
-        cur.execute(_ASSIGNMENTS, {"t": tenant_id})
+        cur.execute(assignments_sql, q_params)
         assignment_rows = cur.fetchall()
-        cur.execute(_FOLLOW_UPS, {"t": tenant_id})
+        cur.execute(follow_ups_sql, q_params)
         follow_up_rows = cur.fetchall()
     counted_fallbacks = {
         str(row[0]): row[10]

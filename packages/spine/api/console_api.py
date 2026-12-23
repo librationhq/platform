@@ -4594,7 +4594,8 @@ def console_dispatch(
     tenant_id = _operator_tenant_id(operator)
     with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
-        return open_dispatch(conn, tenant_id=tenant_id)
+        return open_dispatch(conn, tenant_id=tenant_id,
+                             reader_seat=operator.handle)
 
 
 class AckIn(BaseModel):
@@ -5330,18 +5331,39 @@ def console_close_work_order(
             status_code=422,
             detail=("a note, when given, is a line a person can read — a "
                     "close's own words sit in the record beside its cause"))
+    from packages.spine.workorder.store import _actor_is_implicated_cur
     with _open_conn(tenant_id) as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
         with conn.cursor() as cur:
-            cur.execute("SELECT 1 FROM spine.work_orders WHERE tenant_id = %s "
-                        "AND wo_id = %s", (tenant_id, str(wo_id)))
-            if cur.fetchone() is None:
+            cur.execute(
+                "SELECT c.implicated_refs, "
+                "EXISTS (SELECT 1 FROM spine.reports r "
+                "WHERE r.tenant_id = c.tenant_id AND r.card_id = c.card_id "
+                "AND r.shield_level = 'elevated') "
+                "FROM spine.work_orders w "
+                "JOIN spine.cards c "
+                "ON c.tenant_id = w.tenant_id AND c.card_id = w.card_id "
+                "WHERE w.tenant_id = %s AND w.wo_id = %s",
+                (tenant_id, str(wo_id)))
+            row = cur.fetchone()
+            if row is None or (
+                row[1]
+                and _actor_is_implicated_cur(
+                    cur,
+                    tenant_id=tenant_id,
+                    actor_ref=operator.handle,
+                    implicated_refs=row[0],
+                )
+            ):
                 raise HTTPException(status_code=404,
                                     detail=_FLAT_MISS_WORK_ORDER) from None
         try:
             close_work_order(conn, tenant_id=tenant_id, wo_id=str(wo_id),
                              cause=body.cause, reason=body.note,
                              actor_ref=operator.handle)
+        except LookupError:
+            raise HTTPException(status_code=404,
+                                detail=_FLAT_MISS_WORK_ORDER) from None
         except ValueError as e:
             # ponytail: a wrong-state 409 is `_move`'s CAS sentence ("was
             # not in ('linked', 'status_synced') …"), true but generic for

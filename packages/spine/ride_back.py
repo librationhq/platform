@@ -84,6 +84,10 @@ from packages.spine.roles import (is_canonical_operator_handle,
                                   require_active_non_shield_operator)
 from packages.spine.route.apply import ActionRefused, _an_alarm_waits, commit_action
 from packages.spine.statespec.model import OVERLAY_LIVE
+from packages.spine.console.ledger import (
+    _canonical_seat_ref_parts,
+    _check_implicated_claims,
+)
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.verification import (RIDE_BACK_CLASS, leaf_and_class,
                                          leaf_class_and_source,
@@ -1007,15 +1011,68 @@ def terminal_close_candidates(cur, tenant_id: str) -> dict[str, str] | None:
     return dict(cur.fetchall())
 
 
+def _approver_is_implicated_cur(
+    cur,
+    *,
+    tenant_id: str,
+    approver_ref: object,
+    implicated_refs,
+) -> bool:
+    """Canonical W6-3 reporter-shield check reusing ``console/ledger.py``.
+
+    - Returns ``False`` when ``implicated_refs`` is ``None`` or empty
+      (preserving non-implicated operator paths such as ``409 elevated``).
+    - Fails CLOSED (returns ``True``) if ``approver_ref`` fails canonicalization,
+      if ``implicated_refs`` is a non-sequence (e.g. scalar ``str`` or ``int``),
+      or if ANY element of non-empty ``implicated_refs`` is ``None`` or fails
+      ``_canonical_seat_ref_parts`` (parity with ``#3167`` and
+      ``paging._cards_implicate_seat_sql``).
+    - Uses ``_check_implicated_claims`` for Unicode 16.0 NFKC + casefold +
+      invisible stripping, tenant-scoped ``spine.operators`` UUID alias
+      matching, and distinct case-sensitive operator row non-fusion."""
+    if implicated_refs is None:
+        return False
+    if not isinstance(implicated_refs, (list, tuple, set, frozenset)):
+        return True
+    if not implicated_refs:
+        return False
+    approver_parts = _canonical_seat_ref_parts(approver_ref)
+    if approver_parts is None:
+        return True
+    for ref in implicated_refs:
+        if _canonical_seat_ref_parts(ref) is None:
+            return True
+
+    def _fetch_ops():
+        cur.execute(
+            "SELECT operator_id::text, handle FROM spine.operators "
+            "WHERE tenant_id = %s",
+            (tenant_id,),
+        )
+        return cur.fetchall()
+
+    try:
+        _check_implicated_claims(
+            caller_parts=[approver_parts],
+            has_unparseable_caller=False,
+            implicated_refs=implicated_refs,
+            operators_iter=_fetch_ops,
+        )
+    except LookupError:
+        return True
+    return False
+
+
 # ── THE ACTS ─────────────────────────────────────────────────────────────
 def approve(conn, *, tenant_id: str, card_id: str, approver_ref: str,
             reason: str) -> dict:
     """A NAMED OPERATOR approves ONE ask (ruling 136) — one transaction.
-    Raises `LookupError` for a card this campus cannot read, `ShieldSeatRefused`
-    (`PermissionError`) for a shield seat (ruling 140), `ValueError` naming
-    the refusing term or invalid/inactive operator, and the index's
-    `UniqueViolation` when an ask is already open on the card (the one fence,
-    the errata's A3)."""
+    Raises `LookupError` for a card this campus cannot read or where
+    `approver_ref` is implicated in `spine.cards.implicated_refs` (W6-3
+    reporter shield), `ShieldSeatRefused` (`PermissionError`) for a shield
+    seat (ruling 140), `ValueError` naming the refusing term or
+    invalid/inactive operator, and the index's `UniqueViolation` when an ask
+    is already open on the card (the one fence, the errata's A3)."""
     tenant_id = _canonical_uuid(tenant_id, field="tenant_id")
     with conn.transaction():
         with conn.cursor() as cur:
@@ -1051,6 +1108,23 @@ def approve(conn, *, tenant_id: str, card_id: str, approver_ref: str,
                         "ORDER BY report_id FOR SHARE",
                         (tenant_id, card_id))
             cur.fetchall()
+            # W6-3 reporter shield (#1920): refuse an implicated approver (or
+            # corrupted non-empty `implicated_refs`, #3167) with `LookupError`
+            # BEFORE `askable()`, collapsing onto the flat 404 miss so no
+            # `409 elevated` / state oracle leaks.
+            cur.execute(
+                "SELECT implicated_refs FROM spine.cards "
+                "WHERE tenant_id = %s AND card_id = %s",
+                (tenant_id, card_id),
+            )
+            imp_row = cur.fetchone()
+            if imp_row is not None and _approver_is_implicated_cur(
+                cur,
+                tenant_id=tenant_id,
+                approver_ref=approver_ref,
+                implicated_refs=imp_row[0],
+            ):
+                raise LookupError(card_id)
             ok, term = askable(cur, tenant_id, card_id, at="approve")
             if not ok:
                 raise ValueError(_refusal(term))
