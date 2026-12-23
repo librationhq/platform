@@ -28,6 +28,23 @@
 # history (reports + still-queued overflow). A counter table would be a
 # second source of truth that could disagree with the record.
 #
+# LIMIT ON "NO NEW STATE" — RULING 212 (2026-10-01, FD-1) & RULING 378
+# (2026-11-12): the alternating guaranteed-share claim turn (`_OVERDUE_TURN`)
+# IS process-local memory keyed by `(tenant_id, source_channel)`. Its limits
+# are declared here rather than hidden:
+#   · each process tracks its own turn independently (starting on the priority
+#     turn on boot), so several processes draining one channel can align or
+#     drift across restarts;
+#   · when `_drain_locked` runs inside `submit_report`'s outer transaction,
+#     an outer rollback after the opportunistic drain can leave this
+#     process-local turn one step ahead until the next claim;
+#   · FD-1b (a migration storing the per-channel turn in PostgreSQL) is
+#     required before the Phase 1 claim;
+#   · Ruling 378 narrows Ruling 212: distress never yields — whenever a
+#     `tripwire_lexicon` row is waiting on the channel, an overdue turn claims
+#     the distress row instead and keeps the overdue turn armed for the next
+#     claim once distress clears.
+#
 # SCOPE, DECLARED HONESTLY — the law has FIVE legs, and one of them is
 # NOT closed here:
 #
@@ -72,6 +89,7 @@ import hashlib
 import json
 import logging
 import re
+import threading
 import unicodedata
 from unittest.mock import Base as _MockBase
 import uuid
@@ -415,6 +433,43 @@ BURST = {
     # key lives exactly as long as the burst continues and no longer.
     "window_seconds": 60,
 }
+
+# Ruling 212 (2026-10-01, FD-1): how long a queued report waits before it
+# counts as overdue for the guaranteed-share alternating claim. Seeded from
+# the admission window (60 s); founder-ratifiable like ADMISSION and BURST.
+OVERDUE_SECONDS = ADMISSION["window_seconds"]
+
+# Ruling 212 (FD-1): process-local alternation keyed on
+# `(tenant_id, source_channel)`. False = priority order (`_CLAIM_SQL`);
+# True = overdue turn (`_CLAIM_OVERDUE_SQL`, yielding to waiting distress
+# under Ruling 378). Replaced by FD-1b's stored per-channel turn before
+# Phase 1.
+_TURN_LOCK = threading.Lock()
+_OVERDUE_TURN: dict[tuple[str, str], bool] = {}
+
+
+def _turn_key(tenant_id: str, source_channel: str) -> tuple[str, str]:
+    return (_require_canonical_uuid(tenant_id, field="tenant_id"),
+            source_channel)
+
+
+def _is_overdue_turn(tenant_id: str, source_channel: str) -> bool:
+    key = _turn_key(tenant_id, source_channel)
+    with _TURN_LOCK:
+        return _OVERDUE_TURN.get(key, False)
+
+
+def _set_overdue_turn(tenant_id: str, source_channel: str,
+                      overdue: bool) -> None:
+    key = _turn_key(tenant_id, source_channel)
+    with _TURN_LOCK:
+        _OVERDUE_TURN[key] = overdue
+
+
+def _reset_claim_turns() -> None:
+    """Clear process-local claim alternation state (test isolation)."""
+    with _TURN_LOCK:
+        _OVERDUE_TURN.clear()
 
 #: Durable throttle log constants (founder ruling 165, 2026-09-30 — "every
 #: throttling is logged"; issue #2368). Rides the registered card-free system
@@ -1298,6 +1353,27 @@ _CLAIM_SQL = (
     "ORDER BY array_position("
     "ARRAY['tripwire_lexicon','lep_low_confidence','normal']::text[], "
     "priority), enqueued_at LIMIT 1 FOR UPDATE SKIP LOCKED")
+
+# Ruling 212 (2026-10-01, FD-1) + Ruling 378 (2026-11-12): the overdue-turn
+# claim. One atomic `FOR UPDATE SKIP LOCKED` query:
+#   · Ruling 378 ("distress never yields"): any waiting `tripwire_lexicon`
+#     row on this tenant × channel ranks strictly ahead (`CASE ... THEN 0`)
+#     of every non-distress overdue row, regardless of age;
+#   · Ruling 212 ("guaranteed share"): when no distress row is waiting, the
+#     longest-waiting overdue row (`enqueued_at <= now() - OVERDUE_SECONDS`)
+#     is claimed regardless of whether it is `normal` or `lep_low_confidence`,
+#     tie-broken by `overflow_id`.
+# Respects `ACTIVE` (ruling 160) and `not_before` (burst deferral).
+_CLAIM_OVERDUE_SQL = (
+    "SELECT overflow_id, payload, priority, enqueued_at "
+    "FROM spine.intake_overflow "
+    "WHERE tenant_id = %s AND source_channel = %s AND " + ACTIVE + " "
+    "AND (not_before IS NULL OR not_before <= now()) "
+    "AND (priority = 'tripwire_lexicon' "
+    "OR enqueued_at <= now() - make_interval(secs => %s)) "
+    "ORDER BY CASE WHEN priority = 'tripwire_lexicon' THEN 0 ELSE 1 END, "
+    "enqueued_at, overflow_id "
+    "LIMIT 1 FOR UPDATE SKIP LOCKED")
 
 
 # The backlog read, BOUNDED (door P2-1). The first version of this
@@ -2183,18 +2259,33 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
     drained = []
     for _ in range(limit):
         claimed: dict = {}
+        overdue_turn = _is_overdue_turn(tenant_id, source_channel)
+        used_overdue_sql = False
         try:
             with conn.transaction():
                 with conn.cursor() as cur:
-                    cur.execute(_CLAIM_SQL,
-                                (tenant_id, source_channel))
-                    row = cur.fetchone()
+                    if overdue_turn:
+                        cur.execute(_CLAIM_OVERDUE_SQL,
+                                    (tenant_id, source_channel,
+                                     OVERDUE_SECONDS))
+                        row = cur.fetchone()
+                        if row is not None:
+                            used_overdue_sql = True
+                        else:
+                            cur.execute(_CLAIM_SQL,
+                                        (tenant_id, source_channel))
+                            row = cur.fetchone()
+                    else:
+                        cur.execute(_CLAIM_SQL,
+                                    (tenant_id, source_channel))
+                        row = cur.fetchone()
                 if row is None:
                     claimed["empty"] = True
                 else:
                     overflow_id, payload, priority, queued_at = row
                     claimed["id"] = overflow_id
                     claimed["payload"] = payload
+                    claimed["priority"] = priority
                     if "appeal" in payload:
                         # ruling 252 (door 5050's B1): an un-anchored appeal
                         # queued past the web cap opens when it drains.
@@ -2299,6 +2390,18 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
             continue
         if claimed.get("empty"):
             break
+        # Advance the process-local turn ONLY after the claim transaction
+        # exits cleanly (never on empty queue, rolled-back WORLD /
+        # MISSING_RIGHT / tenancy errors, or quarantined poison rows).
+        if not overdue_turn:
+            _set_overdue_turn(tenant_id, source_channel, True)
+        elif used_overdue_sql and claimed["priority"] != "tripwire_lexicon":
+            _set_overdue_turn(tenant_id, source_channel, False)
+        else:
+            # Ruling 378 (distress never yields) or no overdue row waiting:
+            # keep the overdue turn armed so the skipped overdue turn is
+            # honored immediately once distress clears or a row ages out.
+            _set_overdue_turn(tenant_id, source_channel, True)
     return drained
 
 

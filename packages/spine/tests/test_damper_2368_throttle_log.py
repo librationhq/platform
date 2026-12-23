@@ -305,7 +305,13 @@ class _FakeCursor:
             return
 
         if "from spine.intake_overflow" in ql and "for update skip locked" in ql:
-            tenant_id, source_channel = params
+            is_overdue = "make_interval(secs => %s)" in ql
+            if is_overdue:
+                tenant_id, source_channel, overdue_secs = params
+                cutoff = self.store.now - timedelta(seconds=overdue_secs)
+            else:
+                tenant_id, source_channel = params
+                cutoff = None
             eligible = [
                 r for r in self.store.overflow
                 if self._tid_eq(r["tenant_id"], tenant_id)
@@ -313,10 +319,24 @@ class _FakeCursor:
                 and r["source_channel"] == source_channel
                 and r["drained_at"] is None
                 and (r["not_before"] is None or r["not_before"] <= self.store.now)
+                and (
+                    not is_overdue
+                    or r["priority"] == "tripwire_lexicon"
+                    or r["enqueued_at"] <= cutoff
+                )
             ]
-            eligible.sort(
-                key=lambda r: (PRIORITY_RANK.get(r["priority"], 99), r["enqueued_at"])
-            )
+            if is_overdue:
+                eligible.sort(
+                    key=lambda r: (
+                        0 if r["priority"] == "tripwire_lexicon" else 1,
+                        r["enqueued_at"],
+                        str(r["overflow_id"]),
+                    )
+                )
+            else:
+                eligible.sort(
+                    key=lambda r: (PRIORITY_RANK.get(r["priority"], 99), r["enqueued_at"])
+                )
             if eligible:
                 r = eligible[0]
                 if "enqueued_at, not_before" in ql:
@@ -458,6 +478,8 @@ class _FakeConn:
 
 class DamperThrottleLogUnitTest(unittest.TestCase):
     def setUp(self):
+        damper._reset_claim_turns()
+        self.addCleanup(damper._reset_claim_turns)
         self.t0 = datetime(2026, 12, 7, 12, 0, 0, tzinfo=timezone.utc)
         self.store = _FakeStore(now=self.t0)
         self.conn = _FakeConn(self.store)
