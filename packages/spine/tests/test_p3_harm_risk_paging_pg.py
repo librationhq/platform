@@ -886,14 +886,21 @@ class HarmRiskPagingPgTest(unittest.TestCase):
         self._reset_global_signals()
         self.addCleanup(self._reset_global_signals)
 
-        # F4 (a): autocommit=False refused loudly before running detectors
+        # F4 (a): autocommit=False, IDLE succeeds (#3291) and leaves conn IDLE;
+        # an open transaction (INTRANS) on autocommit=False is refused loudly.
         no_ac = psycopg.connect(db_util.DSN, autocommit=False)
         self.addCleanup(no_ac.close)
         no_ac.execute("SELECT set_config('app.tenant_id', %s, false)", (T3,))
         no_ac.execute("SET ROLE spine_app")
         no_ac.commit()
+        self.assertEqual(no_ac.info.transaction_status, psycopg.pq.TransactionStatus.IDLE)
+        hrp.sweep_harm_risk_pages(no_ac, tenant_id=T3, now=self._db_now())
+        self.assertEqual(no_ac.info.transaction_status, psycopg.pq.TransactionStatus.IDLE)
+        no_ac.execute("SELECT 1")
+        self.assertEqual(no_ac.info.transaction_status, psycopg.pq.TransactionStatus.INTRANS)
         with self.assertRaises(RuntimeError):
             hrp.sweep_harm_risk_pages(no_ac, tenant_id=T3, now=self._db_now())
+        no_ac.rollback()
 
         # F4 (b): autocommit=True inside an open transaction (INTRANS) refused
         app3 = self._app_conn(T3)
