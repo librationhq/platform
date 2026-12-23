@@ -83,6 +83,45 @@ from packages.spine.tenancy import assert_session_tenant
 
 _INT8_MAX = (1 << 63) - 1
 
+#: Exact PG18 Unicode 16.0 strip regex shared with migration 0171
+#: (`spine.canonical_operator_ref`): all 137,994 assigned non-Cn stripped code
+#: points, all official Unicode 16.0 Default_Ignorable_Code_Point Cn ranges
+#: (U+2065, U+FFF0..U+FFF8, U+E0000..U+E0FFF), and all 66 Unicode noncharacters
+#: (U+FDD0..U+FDEF and U+nFFFE..U+nFFFF across Planes 0..16, leaving visible
+#: U+FFFC and U+FFFD untouched).
+_SQL_STRIP_SEAT_RE = (
+    r"E'[\u0001-\u0020\u007F-\u00A0\u00AD\u0600-\u0605\u061C\u06DD\u070F"
+    r"\u0890-\u0891\u08E2\u1680\u180E\u2000-\u200F\u2028-\u202F\u205F-\u206F"
+    r"\u3000\uE000-\uF8FF\uFEFF\uFFF9-\uFFFB\U000110BD\U000110CD"
+    r"\U00013430-\U0001343F\U0001BCA0-\U0001BCA3\U0001D173-\U0001D17A"
+    r"\U000E0001\U000E0020-\U000E007F\U000F0000-\U000FFFFF"
+    r"\U00100000-\U0010FFFF\u034F\u115F\u1160\u17B4\u17B5\u180B-\u180D"
+    r"\u180F\u3164\uFE00-\uFE0F\uFFA0\U000E0100-\U000E01EF\u2800"
+    r"\U00013441\U00013442\U00016FE4\U0001BC9D\U0001D159\uFDD0-\uFDEF"
+    r"\uFFF0-\uFFF8\uFFFE-\uFFFF\U0001FFFE-\U0001FFFF\U0002FFFE-\U0002FFFF"
+    r"\U0003FFFE-\U0003FFFF\U0004FFFE-\U0004FFFF\U0005FFFE-\U0005FFFF"
+    r"\U0006FFFE-\U0006FFFF\U0007FFFE-\U0007FFFF\U0008FFFE-\U0008FFFF"
+    r"\U0009FFFE-\U0009FFFF\U000AFFFE-\U000AFFFF\U000BFFFE-\U000BFFFF"
+    r"\U000CFFFE-\U000CFFFF\U000DFFFE-\U000DFFFF\U000E0000-\U000E0FFF"
+    r"\U000EFFFE-\U000EFFFF]+'"
+)
+
+
+def _safe_uuid_str(value: uuid.UUID, *, field: str) -> str:
+    """Validate an exact `uuid.UUID` instance without crashing on synthetic
+    uninitialized `uuid.UUID.__new__(uuid.UUID)` objects (#3496, #3641)."""
+    try:
+        v_int = uuid.UUID.int.__get__(value, uuid.UUID)
+    except AttributeError:
+        raise ValueError(
+            f"{field} must be a valid UUID, got malformed UUID"
+        ) from None
+    if type(v_int) is not int or not (0 <= v_int < (1 << 128)):
+        raise ValueError(
+            f"{field} must be a valid UUID, got malformed UUID"
+        )
+    return str(uuid.UUID(int=v_int))
+
 
 def canonical_operator_ref(raw: object) -> str | None:
     """Canonicalize an operator handle, seat ref, or UUID for W6-3 comparison
@@ -95,6 +134,11 @@ def canonical_operator_ref(raw: object) -> str | None:
     collapsing interior braces, and canonicalizes dashed or compact 32-hex
     UUIDs to lowercase `8-4-4-4-12` while leaving non-UUID handles intact.
     """
+    if type(raw) is uuid.UUID:
+        try:
+            return _safe_uuid_str(raw, field="raw")
+        except ValueError:
+            return None
     parts = _canonical_seat_ref_parts(raw)
     return parts[0] if parts is not None else None
 
@@ -104,19 +148,35 @@ def _validate_explicit_ref(
     *,
     field: str,
     allow_uuid: bool = False,
-) -> str | None:
+) -> tuple[str | None, bool]:
     """Validate an optional explicit caller identity argument (`reader_seat`,
     `operator_ref`, `operator_id`) using exact type checks (rejecting
-    adversarial `str` / `uuid.UUID` subclasses) and return its canonical
-    NUL-free W6-3 form (or `None` when omitted / blank / invisible-only)."""
+    adversarial `str` / `uuid.UUID` subclasses and uninitialized `UUID`s).
+
+    Returns ``(sql_raw_val, is_unparseable)``:
+      - ``value is None`` -> ``(None, False)`` (omitted / World-0 unset).
+      - Valid ``uuid.UUID`` -> ``(canonical_uuid_str, False)``.
+      - Valid non-empty NUL-free ``str`` that canonicalizes -> ``(value, False)``
+        (raw string preserved so SQL checks exact raw handle on active-shield
+        exemption and exact-case cleaned handle on `#3724` per-operator matching).
+      - Any non-``None`` ``str`` containing NUL or canonicalizing to ``None``
+        (e.g. ``''``, ``'   '``, ``'\\u2800'``, ``'\\u200b'``) -> ``(None, True)``
+        so elevated cards fail CLOSED without passing NUL to PostgreSQL.
+    """
     if value is None:
-        return None
+        return (None, False)
     if allow_uuid and type(value) is uuid.UUID:
-        return canonical_operator_ref(value)
+        return (_safe_uuid_str(value, field=f"triage_order {field}"), False)
     if type(value) is not str:
-        expected = "an exact str, uuid.UUID, or None" if allow_uuid else "an exact str or None"
+        expected = (
+            "an exact str, uuid.UUID, or None"
+            if allow_uuid
+            else "an exact str or None"
+        )
         raise ValueError(f"triage_order {field} must be {expected}")
-    return canonical_operator_ref(value)
+    if "\x00" in value or _canonical_seat_ref_parts(value) is None:
+        return (None, True)
+    return (value, False)
 
 
 @contextmanager
@@ -170,59 +230,154 @@ def _read_snapshot(conn, *, action: str):
 #: `test_triage.py` ARE THE PROOF THE MOVE WAS FAITHFUL: they were
 #: written against the behaviour, they are not touched by this change,
 #: and they must stay green.
-_ORDER_SQL = """
-WITH RECURSIVE
-params(tenant_id, row_limit, explicit_seat, explicit_ref, explicit_op_id) AS (
+_ORDER_SQL = f"""
+WITH
+params(
+    tenant_id,
+    row_limit,
+    explicit_seat,
+    explicit_ref,
+    explicit_op_id,
+    explicit_unparseable,
+    strip_re
+) AS (
     VALUES (
         %s::pg_catalog.uuid,
         %s::pg_catalog.int8,
         %s::pg_catalog.text,
         %s::pg_catalog.text,
-        %s::pg_catalog.text
+        %s::pg_catalog.text,
+        %s::pg_catalog.bool,
+        {_SQL_STRIP_SEAT_RE}::pg_catalog.text
     )
 ),
-op_aliases(op_id_canon, handle_canon) AS MATERIALIZED (
-    SELECT
-        spine.canonical_operator_ref(o.operator_id::pg_catalog.text),
-        spine.canonical_operator_ref(o.handle)
-    FROM spine.operators o
-    JOIN params p
-      ON o.tenant_id OPERATOR(pg_catalog.=) p.tenant_id
-),
-caller_claims(claim) AS (
-    SELECT v.claim
+raw_claims(raw_val, is_guc) AS (
+    SELECT v.raw_val, v.is_guc
     FROM params p
     CROSS JOIN LATERAL (
         VALUES
-            (spine.canonical_operator_ref(
-                pg_catalog.current_setting('app.reader_seat'::pg_catalog.text, true))),
-            (spine.canonical_operator_ref(
-                pg_catalog.current_setting('app.operator_ref'::pg_catalog.text, true))),
-            (spine.canonical_operator_ref(
-                pg_catalog.current_setting('app.reader_operator_id'::pg_catalog.text, true))),
-            (spine.canonical_operator_ref(
-                pg_catalog.current_setting('app.operator_id'::pg_catalog.text, true))),
-            (spine.canonical_operator_ref(p.explicit_seat)),
-            (spine.canonical_operator_ref(p.explicit_ref)),
-            (spine.canonical_operator_ref(p.explicit_op_id))
-    ) AS v(claim)
-    WHERE v.claim IS NOT NULL
-    UNION
-    SELECT CASE
-        WHEN a.op_id_canon OPERATOR(pg_catalog.=) cc.claim THEN a.handle_canon
-        ELSE a.op_id_canon
-    END
-    FROM caller_claims cc
-    JOIN op_aliases a
-      ON a.op_id_canon OPERATOR(pg_catalog.=) cc.claim
-      OR a.handle_canon OPERATOR(pg_catalog.=) cc.claim
-    WHERE (CASE
-        WHEN a.op_id_canon OPERATOR(pg_catalog.=) cc.claim THEN a.handle_canon
-        ELSE a.op_id_canon
-    END) IS NOT NULL
+            (pg_catalog.current_setting('app.reader_seat'::pg_catalog.text, true), true),
+            (pg_catalog.current_setting('app.operator_ref'::pg_catalog.text, true), true),
+            (pg_catalog.current_setting('app.reader_operator_id'::pg_catalog.text, true), true),
+            (pg_catalog.current_setting('app.operator_id'::pg_catalog.text, true), true),
+            (p.explicit_seat, false),
+            (p.explicit_ref, false),
+            (p.explicit_op_id, false)
+    ) AS v(raw_val, is_guc)
+),
+parsed_claims(raw_val, is_guc, exact_clean, canon_val, is_uuid) AS MATERIALIZED (
+    SELECT
+        rc.raw_val,
+        rc.is_guc,
+        CASE
+            WHEN rc.raw_val IS NULL THEN NULL::pg_catalog.text
+            ELSE NULLIF(
+                pg_catalog.regexp_replace(
+                    pg_catalog.normalize(
+                        pg_catalog.regexp_replace(
+                            rc.raw_val,
+                            p.strip_re,
+                            ''::pg_catalog.text,
+                            'g'::pg_catalog.text
+                        ),
+                        'NFKC'::pg_catalog.text
+                    ),
+                    p.strip_re,
+                    ''::pg_catalog.text,
+                    'g'::pg_catalog.text
+                ),
+                ''::pg_catalog.text
+            )
+        END AS exact_clean,
+        cn.canon_val,
+        (
+            cn.canon_val IS NOT NULL
+            AND cn.canon_val OPERATOR(pg_catalog.~)
+                '^[0-9a-f]{{8}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{12}}$'::pg_catalog.text
+        ) AS is_uuid
+    FROM raw_claims rc
+    CROSS JOIN params p
+    CROSS JOIN LATERAL (
+        SELECT spine.canonical_operator_ref(rc.raw_val) AS canon_val
+    ) AS cn
+),
+valid_claims(raw_val, exact_clean, canon_val, is_uuid) AS MATERIALIZED (
+    SELECT pc.raw_val, pc.exact_clean, pc.canon_val, pc.is_uuid
+    FROM parsed_claims pc
+    WHERE pc.canon_val IS NOT NULL
+),
+caller_state(has_claim, has_unparseable) AS MATERIALIZED (
+    SELECT
+        EXISTS (SELECT 1 FROM valid_claims),
+        (
+            (SELECT p.explicit_unparseable FROM params p)
+            OR EXISTS (
+                SELECT 1
+                FROM parsed_claims pc
+                WHERE pc.is_guc
+                  AND pc.raw_val IS NOT NULL
+                  AND pc.raw_val OPERATOR(pg_catalog.<>) ''::pg_catalog.text
+                  AND pc.canon_val IS NULL
+            )
+        )
+),
+exact_ops(
+    op_id_text,
+    handle,
+    handle_exact,
+    handle_canon,
+    handle_is_uuid,
+    active,
+    is_shield
+) AS MATERIALIZED (
+    SELECT
+        pg_catalog.lower(o.operator_id::pg_catalog.text),
+        o.handle,
+        NULLIF(
+            pg_catalog.regexp_replace(
+                pg_catalog.normalize(
+                    pg_catalog.regexp_replace(
+                        o.handle,
+                        p.strip_re,
+                        ''::pg_catalog.text,
+                        'g'::pg_catalog.text
+                    ),
+                    'NFKC'::pg_catalog.text
+                ),
+                p.strip_re,
+                ''::pg_catalog.text,
+                'g'::pg_catalog.text
+            ),
+            ''::pg_catalog.text
+        ),
+        hc.handle_canon,
+        (
+            hc.handle_canon IS NOT NULL
+            AND hc.handle_canon OPERATOR(pg_catalog.~)
+                '^[0-9a-f]{{8}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{12}}$'::pg_catalog.text
+        ),
+        o.active,
+        EXISTS (
+            SELECT 1
+            FROM spine.operator_roles r
+            WHERE r.tenant_id OPERATOR(pg_catalog.=) o.tenant_id
+              AND r.handle OPERATOR(pg_catalog.=) o.handle
+              AND r.role OPERATOR(pg_catalog.=) ANY (
+                  ARRAY['shield_officer'::pg_catalog.text,
+                        'shield_backup'::pg_catalog.text]
+              )
+        )
+    FROM spine.operators o
+    JOIN params p
+      ON o.tenant_id OPERATOR(pg_catalog.=) p.tenant_id
+    CROSS JOIN LATERAL (
+        SELECT spine.canonical_operator_ref(o.handle) AS handle_canon
+    ) AS hc
 )
 SELECT g.card_id, g.tier_rank, g.degraded, g.refused
 FROM spine.card_triage_signals g
+CROSS JOIN caller_state cs
+CROSS JOIN params p
 WHERE g.tenant_id OPERATOR(pg_catalog.=) %s
   AND g.base OPERATOR(pg_catalog.=) 'triage_review'::pg_catalog.text
   AND NOT EXISTS (
@@ -230,8 +385,7 @@ WHERE g.tenant_id OPERATOR(pg_catalog.=) %s
       FROM spine.cards c
       WHERE c.tenant_id OPERATOR(pg_catalog.=) g.tenant_id
         AND c.card_id OPERATOR(pg_catalog.=) g.card_id
-        AND c.implicated_refs IS NOT NULL
-        AND EXISTS (SELECT 1 FROM caller_claims)
+        AND (cs.has_unparseable OR cs.has_claim)
         AND EXISTS (
             SELECT 1
             FROM spine.reports e
@@ -239,16 +393,143 @@ WHERE g.tenant_id OPERATOR(pg_catalog.=) %s
               AND e.card_id OPERATOR(pg_catalog.=) c.card_id
               AND e.shield_level OPERATOR(pg_catalog.=) 'elevated'::pg_catalog.text
         )
-        AND EXISTS (
-            SELECT 1
-            FROM pg_catalog.unnest(c.implicated_refs) AS imp(ref)
-            WHERE imp.ref IS NULL
-               OR spine.canonical_operator_ref(imp.ref) IS NULL
-               OR EXISTS (
-                   SELECT 1
-                   FROM caller_claims cc
-                   WHERE cc.claim OPERATOR(pg_catalog.=) spine.canonical_operator_ref(imp.ref)
-               )
+        AND (
+            -- Arm A: any unparseable caller claim fails CLOSED on ALL elevated cards.
+            cs.has_unparseable
+            -- Arm B: pre-routing elevated cards (implicated_refs IS NULL or '{{}}')
+            -- are visible ONLY when EVERY valid caller claim resolves to an active
+            -- shield operator via exact raw handle or exact operator_id UUID (#3724).
+            OR (
+                (
+                    c.implicated_refs IS NULL
+                    OR pg_catalog.cardinality(c.implicated_refs) OPERATOR(pg_catalog.=) 0
+                )
+                AND EXISTS (
+                    SELECT 1
+                    FROM valid_claims vc
+                    WHERE NOT EXISTS (
+                        SELECT 1
+                        FROM exact_ops eo
+                        WHERE eo.active
+                          AND eo.is_shield
+                          AND (
+                              eo.handle OPERATOR(pg_catalog.=) vc.raw_val
+                              OR (vc.is_uuid AND eo.op_id_text OPERATOR(pg_catalog.=) vc.canon_val)
+                          )
+                    )
+                )
+            )
+            -- Arm C: post-routing populated implicated_refs — fail closed on corrupted
+            -- NULL/blank elements, direct match, or per-operator-row match (#3724 /
+            -- console/ledger.py:606-644, zero cross-row handle fusion).
+            OR (
+                c.implicated_refs IS NOT NULL
+                AND pg_catalog.cardinality(c.implicated_refs) OPERATOR(pg_catalog.<>) 0
+                AND EXISTS (
+                    SELECT 1
+                    FROM pg_catalog.unnest(c.implicated_refs) AS raw_imp(ref)
+                    CROSS JOIN LATERAL (
+                        SELECT
+                            raw_imp.ref,
+                            CASE
+                                WHEN raw_imp.ref IS NULL THEN NULL::pg_catalog.text
+                                ELSE NULLIF(
+                                    pg_catalog.regexp_replace(
+                                        pg_catalog.normalize(
+                                            pg_catalog.regexp_replace(
+                                                raw_imp.ref,
+                                                p.strip_re,
+                                                ''::pg_catalog.text,
+                                                'g'::pg_catalog.text
+                                            ),
+                                            'NFKC'::pg_catalog.text
+                                        ),
+                                        p.strip_re,
+                                        ''::pg_catalog.text,
+                                        'g'::pg_catalog.text
+                                    ),
+                                    ''::pg_catalog.text
+                                )
+                            END AS exact_clean,
+                            spine.canonical_operator_ref(raw_imp.ref) AS canon_val
+                    ) AS imp
+                    CROSS JOIN LATERAL (
+                        SELECT (
+                            imp.canon_val IS NOT NULL
+                            AND imp.canon_val OPERATOR(pg_catalog.~)
+                                '^[0-9a-f]{{8}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{12}}$'::pg_catalog.text
+                        ) AS is_uuid
+                    ) AS imp_u
+                    WHERE imp.ref IS NULL
+                       OR imp.canon_val IS NULL
+                       OR EXISTS (
+                           SELECT 1
+                           FROM valid_claims vc
+                           WHERE
+                               (vc.is_uuid AND imp_u.is_uuid
+                                AND vc.canon_val OPERATOR(pg_catalog.=) imp.canon_val)
+                               OR (
+                                   NOT vc.is_uuid AND NOT imp_u.is_uuid
+                                   AND (
+                                       vc.exact_clean OPERATOR(pg_catalog.=) imp.exact_clean
+                                       OR (
+                                           vc.canon_val OPERATOR(pg_catalog.=) imp.canon_val
+                                           AND NOT (
+                                               EXISTS (
+                                                   SELECT 1 FROM exact_ops e1
+                                                   WHERE NOT e1.handle_is_uuid
+                                                     AND e1.handle_exact OPERATOR(pg_catalog.=) vc.exact_clean
+                                               )
+                                               AND EXISTS (
+                                                   SELECT 1 FROM exact_ops e2
+                                                   WHERE NOT e2.handle_is_uuid
+                                                     AND e2.handle_exact OPERATOR(pg_catalog.=) imp.exact_clean
+                                               )
+                                           )
+                                       )
+                                   )
+                               )
+                               OR EXISTS (
+                                   SELECT 1
+                                   FROM exact_ops eo
+                                   WHERE (
+                                       (vc.is_uuid AND (
+                                           eo.op_id_text OPERATOR(pg_catalog.=) vc.canon_val
+                                           OR (eo.handle_is_uuid AND eo.handle_canon OPERATOR(pg_catalog.=) vc.canon_val)
+                                       ))
+                                       OR (NOT vc.is_uuid AND NOT eo.handle_is_uuid AND (
+                                           eo.handle_exact OPERATOR(pg_catalog.=) vc.exact_clean
+                                           OR (
+                                               eo.handle_canon OPERATOR(pg_catalog.=) vc.canon_val
+                                               AND NOT EXISTS (
+                                                   SELECT 1 FROM exact_ops e_vc
+                                                   WHERE NOT e_vc.handle_is_uuid
+                                                     AND e_vc.handle_exact OPERATOR(pg_catalog.=) vc.exact_clean
+                                               )
+                                           )
+                                       ))
+                                   )
+                                   AND (
+                                       (imp_u.is_uuid AND (
+                                           eo.op_id_text OPERATOR(pg_catalog.=) imp.canon_val
+                                           OR (eo.handle_is_uuid AND eo.handle_canon OPERATOR(pg_catalog.=) imp.canon_val)
+                                       ))
+                                       OR (NOT imp_u.is_uuid AND NOT eo.handle_is_uuid AND (
+                                           eo.handle_exact OPERATOR(pg_catalog.=) imp.exact_clean
+                                           OR (
+                                               eo.handle_canon OPERATOR(pg_catalog.=) imp.canon_val
+                                               AND NOT EXISTS (
+                                                   SELECT 1 FROM exact_ops e_imp
+                                                   WHERE NOT e_imp.handle_is_uuid
+                                                     AND e_imp.handle_exact OPERATOR(pg_catalog.=) imp.exact_clean
+                                               )
+                                           )
+                                       ))
+                                   )
+                               )
+                       )
+                )
+            )
         )
   )
 ORDER BY spine.triage_rank(g.tier_rank, g.degraded, g.refused),
@@ -307,6 +588,8 @@ def triage_order(
     # operator which SETTING to fix. The reasoning above is unchanged
     # and still right; only the refusal is shared now, so there is ONE
     # of it. An empty triage queue still reads as a quiet morning.
+    if type(tenant_id) is uuid.UUID:
+        tenant_id = _safe_uuid_str(tenant_id, field="tenant_id")
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with _read_snapshot(conn, action="triage.order.triage_order"):
         with conn.cursor() as cur:
@@ -316,15 +599,16 @@ def triage_order(
                     "triage_order limit must be an integer between 1 and "
                     "2**63 - 1"
                 )
-            explicit_seat = _validate_explicit_ref(
+            explicit_seat, seat_unp = _validate_explicit_ref(
                 reader_seat, field="reader_seat"
             )
-            explicit_ref = _validate_explicit_ref(
+            explicit_ref, ref_unp = _validate_explicit_ref(
                 operator_ref, field="operator_ref"
             )
-            explicit_op_id = _validate_explicit_ref(
+            explicit_op_id, op_id_unp = _validate_explicit_ref(
                 operator_id, field="operator_id", allow_uuid=True
             )
+            explicit_unparseable = bool(seat_unp or ref_unp or op_id_unp)
             cur.execute(
                 _ORDER_SQL,
                 (
@@ -333,6 +617,7 @@ def triage_order(
                     explicit_seat,
                     explicit_ref,
                     explicit_op_id,
+                    explicit_unparseable,
                     tenant_id,
                 ),
             )

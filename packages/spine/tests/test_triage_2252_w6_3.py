@@ -21,7 +21,6 @@ from psycopg.pq import TransactionStatus
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
-from packages.spine import appeal  # noqa: E402
 from packages.spine.console import ledger  # noqa: E402
 from packages.spine.tests.sqltext import strip_comments  # noqa: E402
 from packages.spine.triage import order as order_mod  # noqa: E402
@@ -109,6 +108,13 @@ class _StubConn:
             self.info.transaction_status = prev
 
 
+def _extract_0171_strip_re(sql: str) -> str:
+    m = re.search(r"E'(\[[^\n']+\]\+)'::pg_catalog\.text", sql)
+    if m is None:
+        raise AssertionError("strip_re literal not found in 0171 SQL")
+    return m.group(1)
+
+
 class Migration0171ContractTest(unittest.TestCase):
     """Static contract and Invariant 3 checks on migration 0171 + ledger."""
 
@@ -149,17 +155,18 @@ class Migration0171ContractTest(unittest.TestCase):
         )
         self.assertNotIn("WITH RECURSIVE", sql.upper())
 
-        # Exact Unicode 16.0 strip regex parity with appeal._SQL_STRIP_SEAT_RE
+        # Exact Unicode 16.0 strip regex parity with order._SQL_STRIP_SEAT_RE
         # applied both pre-NFKC and post-NFKC, plus PG18 native casefold and
         # non-recursive outer brace/urn/uuid peel.
-        self.assertIn(appeal._SQL_STRIP_SEAT_RE, sql)
-        self.assertIn('pg_catalog.casefold(', sql)
+        self.assertIn(order_mod._SQL_STRIP_SEAT_RE, sql)
+        self.assertIn("pg_catalog.casefold(", sql)
         self.assertIn('pg_catalog."pg_unicode_fast"', sql)
         self.assertIn("^(?:[{}]|urn:uuid:|uuid:|urn:)+", sql)
         self.assertIn("[{}]+$", sql)
 
         # spine.card_triage_signals view contract: all 4 GUCs, tenant belt,
-        # elevation re-check, fail-closed corrupted implicated_refs,
+        # elevation re-check, unparseable non-empty GUC fail-closed, empty
+        # non-NULL implicated_refs fail-closed, corrupted element fail-closed,
         # owner + security_invoker=false + security_barrier=true.
         for guc in (
             "app.reader_seat",
@@ -170,6 +177,11 @@ class Migration0171ContractTest(unittest.TestCase):
             self.assertIn(f"'{guc}'", sql)
         self.assertIn(
             "c.tenant_id OPERATOR(pg_catalog.=) spine.current_tenant()", sql
+        )
+        self.assertIn("has_unparseable", sql)
+        self.assertIn(
+            "pg_catalog.cardinality(c.implicated_refs) OPERATOR(pg_catalog.=) 0",
+            sql,
         )
         self.assertIn("imp.ref IS NULL", sql)
         self.assertIn("spine.canonical_operator_ref(imp.ref) IS NULL", sql)
@@ -219,7 +231,6 @@ class TenancyGuardOperatorRecognitionTest(unittest.TestCase):
             rf"|\w+\.tenant_id\s*{eq}\s*\w+\.tenant_id",
             re.IGNORECASE,
         )
-        # Positive: qualified operators accepted across all three scoping shapes.
         self.assertTrue(
             tenant_filter.search("WHERE g.tenant_id OPERATOR(pg_catalog.=) %s")
         )
@@ -236,7 +247,6 @@ class TenancyGuardOperatorRecognitionTest(unittest.TestCase):
                 "ON c.tenant_id OPERATOR(pg_catalog.=) g.tenant_id"
             )
         )
-        # Negative: UPDATE SET assignment counterexample still rejected.
         self.assertIsNone(
             scoping.search(
                 "UPDATE spine.cards SET tenant_id OPERATOR(pg_catalog.=) %s "
@@ -247,13 +257,14 @@ class TenancyGuardOperatorRecognitionTest(unittest.TestCase):
 
 class CanonicalOperatorRefParityTest(unittest.TestCase):
     """Zero-DB Unicode 16.0 canonicalization parity between order.py,
-    console/ledger.py, and appeal._SQL_STRIP_SEAT_RE."""
+    console/ledger.py, and migration 0171's `strip_re`."""
 
     def test_canonical_operator_ref_exists_and_matches_all_170_cf_and_29_isspace(self):
         fn = order_mod.canonical_operator_ref
         self.assertIsNone(fn(None))
         self.assertIsNone(fn(""))
         self.assertIsNone(fn("   \t\r\n  "))
+        self.assertIsNone(fn(uuid.UUID.__new__(uuid.UUID)))
 
         cf_chars = [
             chr(cp)
@@ -274,7 +285,7 @@ class CanonicalOperatorRefParityTest(unittest.TestCase):
             self.assertEqual(fn(f"{ch}Dean-Rivera{ch}"), "dean-rivera")
             self.assertIsNone(fn(ch * 2))
 
-    def test_canonical_operator_ref_strips_extra_fillers_and_post_nfkc_spaces(self):
+    def test_canonical_operator_ref_strips_extra_fillers_nonchars_and_post_nfkc(self):
         fn = order_mod.canonical_operator_ref
         for extra in (
             "\u2800",     # Braille Pattern Blank
@@ -285,11 +296,21 @@ class CanonicalOperatorRefParityTest(unittest.TestCase):
             "\x1b",       # ESC
             "\x7f",       # DEL
             "\U00013441", # Egyptian Hieroglyph Blank
+            "\U000E0000", # Default_Ignorable Cn
             "\U000E0100", # Variation Selector Supplement
+            "\uFFF0",     # Default_Ignorable Cn
+            "\uFDD0",     # BMP noncharacter
+            "\uFFFE",     # BMP noncharacter
+            "\U0001FFFF", # Plane 1 noncharacter
+            "\U0010FFFF", # Plane 16 noncharacter
         ):
             with self.subTest(cp=hex(ord(extra))):
                 self.assertEqual(fn(f"dean{extra}-rivera"), "dean-rivera")
                 self.assertIsNone(fn(extra * 2))
+
+        # U+FFFC and U+FFFD are visible replacement/object chars — never stripped.
+        self.assertEqual(fn("dean\ufffc-rivera"), "dean\ufffc-rivera")
+        self.assertEqual(fn("dean\ufffd-rivera"), "dean\ufffd-rivera")
 
         # NFKC + casefold + post-NFKC space stripping (U+00A8 -> space + U+0308).
         self.assertEqual(fn("Ｄｅａｎ－Ｒｉｖｅｒａ"), "dean-rivera")
@@ -322,15 +343,18 @@ class CanonicalOperatorRefParityTest(unittest.TestCase):
         self.assertEqual(fn(interior), interior)
         self.assertNotEqual(fn(interior), OP_DEAN_ID)
 
-    def test_sql_strip_seat_re_matches_python_stripped_non_cn_set_exactly(self):
-        raw_re = appeal._SQL_STRIP_SEAT_RE[2:-1]
+    def test_0171_strip_re_matches_python_assigned_default_ignorable_cn_and_66_nonchars(self):
+        raw_sql = MIG_0171.read_text(encoding="utf-8")
+        sql_re = _extract_0171_strip_re(raw_sql)
         decoded = re.sub(
             r"\\U([0-9A-Fa-f]{8})|\\u([0-9A-Fa-f]{4})",
             lambda m: chr(int(m.group(1) or m.group(2), 16)),
-            raw_re,
+            sql_re,
         )
         pat = re.compile(decoded)
-        mismatches = []
+
+        # 1) All assigned non-Cn code points: 0 mismatches vs ledger._is_stripped_seat_char.
+        mismatches_assigned = []
         for cp in range(1, 0x110000):
             if 0xD800 <= cp <= 0xDFFF:
                 continue
@@ -338,22 +362,66 @@ class CanonicalOperatorRefParityTest(unittest.TestCase):
             if unicodedata.category(ch) == "Cn":
                 continue
             if ledger._is_stripped_seat_char(ch) != bool(pat.fullmatch(ch)):
-                mismatches.append(hex(cp))
-        self.assertEqual(mismatches, [])
+                mismatches_assigned.append(hex(cp))
+        self.assertEqual(mismatches_assigned, [])
+
+        # 2) U+FFFC and U+FFFD MUST NOT be stripped.
+        self.assertIsNone(pat.fullmatch("\uFFFC"))
+        self.assertIsNone(pat.fullmatch("\uFFFD"))
+
+        # 3) All 66 Unicode noncharacters MUST be stripped in both SQL and Python.
+        nonchars = list(range(0xFDD0, 0xFDF0)) + [
+            (plane << 16) + off
+            for plane in range(17)
+            for off in (0xFFFE, 0xFFFF)
+        ]
+        self.assertEqual(len(nonchars), 66)
+        nonchar_misses = [
+            hex(cp)
+            for cp in nonchars
+            if not pat.fullmatch(chr(cp))
+            or not ledger._is_stripped_seat_char(chr(cp))
+        ]
+        self.assertEqual(nonchar_misses, [])
+
+        # 4) Official Unicode 16.0 Default_Ignorable_Code_Point Cn code points
+        #    (U+2065, U+FFF0..U+FFF8, and unassigned Cn slots in U+E0000..U+E0FFF).
+        di_cn_cps = [
+            cp
+            for lo, hi in ((0x2065, 0x2065), (0xFFF0, 0xFFF8), (0xE0000, 0xE0FFF))
+            for cp in range(lo, hi + 1)
+            if unicodedata.category(chr(cp)) == "Cn"
+        ]
+        self.assertGreaterEqual(len(di_cn_cps), 3768)
+        di_cn_misses = [
+            hex(cp)
+            for cp in di_cn_cps
+            if not pat.fullmatch(chr(cp))
+            or not ledger._is_stripped_seat_char(chr(cp))
+        ]
+        self.assertEqual(di_cn_misses, [])
 
 
 class TriageOrderW63UnitTest(unittest.TestCase):
     """Zero-DB unit tests for hardened `triage_order()` SQL and kwargs."""
 
-    def test_order_sql_has_w6_3_alias_expansion_and_zero_unqualified_equals(self):
+    def test_order_sql_has_per_operator_matching_prerouting_gate_and_qualified_ops(self):
         sql = strip_comments(order_mod._ORDER_SQL)
-        # Every equality operator in _ORDER_SQL must be schema-qualified.
+        # Every equality / inequality operator in _ORDER_SQL must be schema-qualified.
         bare_eq = re.findall(r"(?<!pg_catalog\.)(?<![<>!:~])=(?!=)", sql)
         self.assertEqual(
             bare_eq,
             [],
             f"Unqualified '=' found in _ORDER_SQL (vulnerable to pg_temp.=): {sql}",
         )
+        bare_ne = re.findall(r"(?<!pg_catalog\.)<>", sql)
+        self.assertEqual(
+            bare_ne,
+            [],
+            f"Unqualified '<>' found in _ORDER_SQL (vulnerable to pg_temp.<>): {sql}",
+        )
+        # Must NOT use WITH RECURSIVE cross-row handle fusion.
+        self.assertNotIn("WITH RECURSIVE", sql.upper())
         for guc in (
             "app.reader_seat",
             "app.operator_ref",
@@ -362,13 +430,23 @@ class TriageOrderW63UnitTest(unittest.TestCase):
         ):
             self.assertIn(f"'{guc}'", sql)
         self.assertIn("FROM spine.operators", sql)
+        self.assertIn("FROM spine.operator_roles", sql)
         self.assertIn("FROM spine.card_triage_signals", sql)
         self.assertIn("spine.canonical_operator_ref", sql)
+        self.assertIn("has_unparseable", sql)
+        self.assertIn("shield_officer", sql)
+        self.assertIn("shield_backup", sql)
+        self.assertIn(
+            "pg_catalog.cardinality(c.implicated_refs) OPERATOR(pg_catalog.=) 0",
+            sql,
+        )
         self.assertIn("imp.ref IS NULL", sql)
-        self.assertIn("spine.canonical_operator_ref(imp.ref) IS NULL", sql)
+        self.assertIn("imp.canon_val IS NULL", sql)
         self.assertRegex(sql, r"(?s)ORDER BY .*created_at,\s*card_id")
 
-    def test_triage_order_accepts_explicit_identity_kwargs_and_validates_types(self):
+    def test_triage_order_explicit_identity_kwargs_unparseable_fail_closed_and_types(self):
+        # 1) Valid explicit kwargs bind exact raw strings (and canonical UUID)
+        #    with explicit_unparseable = False.
         conn = _StubConn(
             session_tenant=T1,
             autocommit=False,
@@ -396,27 +474,80 @@ class TriageOrderW63UnitTest(unittest.TestCase):
         self.assertIs(type(params[0]), str)
         self.assertEqual(params[1], 15)
         self.assertIs(type(params[1]), int)
-        self.assertEqual(params[2], "dean-rivera")
-        self.assertEqual(params[3], "ops-backup")
+        self.assertEqual(params[2], "  Dean\u200b-Rivera ")
+        self.assertEqual(params[3], "ops\u2800-backup")
         self.assertEqual(params[4], OP_DEAN_ID)
+        self.assertIs(params[5], False)
+        self.assertEqual(params[6], T1)
 
-        # Blank / invisible-only kwargs canonicalize cleanly to None (no NUL bytes).
-        conn_blank = _StubConn(session_tenant=T1, autocommit=False, order_rows=[])
-        order_mod.triage_order(
-            conn_blank,
-            tenant_id=T1,
-            reader_seat="  \u200b\x00  ",
-            operator_ref="\u2800",
-            operator_id="",
-        )
-        blank_params = [
+        # 2) Omitted (None) kwargs keep explicit_unparseable = False (World-0 unset).
+        conn_unset = _StubConn(session_tenant=T1, autocommit=False, order_rows=[])
+        order_mod.triage_order(conn_unset, tenant_id=T1)
+        unset_params = [
             params
-            for q, params in conn_blank.executed
+            for q, params in conn_unset.executed
             if "card_triage_signals" in q
         ][0]
-        self.assertEqual(blank_params[2:5], (None, None, None))
+        self.assertEqual(unset_params[2:6], (None, None, None, False))
 
-        # Adversarial subclasses & wrong types refused with ValueError, zero tx leak.
+        # 3) Explicit blank / invisible / NUL kwargs fail CLOSED with
+        #    explicit_unparseable = True (and zero NUL bytes ever bound to PG).
+        for kw in (
+            {"reader_seat": ""},
+            {"reader_seat": "   "},
+            {"reader_seat": "\u2800"},
+            {"reader_seat": "\u200b"},
+            {"reader_seat": "  \u200b\x00  "},
+            {"reader_seat": "shield\x00-officer"},
+            {"operator_ref": "   "},
+            {"operator_ref": "\U000E0000"},
+            {"operator_id": ""},
+            {"operator_id": "\u2800"},
+            {"reader_seat": "bystander-seat", "operator_ref": "\u2800"},
+        ):
+            with self.subTest(unparseable_kw=kw):
+                c_unp = _StubConn(
+                    session_tenant=T1, autocommit=False, order_rows=[]
+                )
+                order_mod.triage_order(c_unp, tenant_id=T1, **kw)
+                p_unp = [
+                    params
+                    for q, params in c_unp.executed
+                    if "card_triage_signals" in q
+                ][0]
+                self.assertIs(
+                    p_unp[5],
+                    True,
+                    f"Expected explicit_unparseable=True for {kw!r}, got {p_unp!r}",
+                )
+                for bound in p_unp:
+                    if isinstance(bound, str):
+                        self.assertNotIn("\x00", bound)
+
+        # 4) Uninitialized uuid.UUID.__new__(uuid.UUID) raises ValueError (never
+        #    AttributeError) on both tenant_id and operator_id, with zero tx leak.
+        uninit_uuid = uuid.UUID.__new__(uuid.UUID)
+        c_uninit_tid = _StubConn(session_tenant=T1, autocommit=False)
+        with self.assertRaises(ValueError):
+            order_mod.triage_order(c_uninit_tid, tenant_id=uninit_uuid)
+        self.assertEqual(c_uninit_tid.executed, [])
+        self.assertEqual(
+            c_uninit_tid.info.transaction_status, TransactionStatus.IDLE
+        )
+
+        c_uninit_op = _StubConn(session_tenant=T1, autocommit=False)
+        with self.assertRaises(ValueError):
+            order_mod.triage_order(
+                c_uninit_op, tenant_id=T1, operator_id=uninit_uuid
+            )
+        self.assertEqual(
+            c_uninit_op.info.transaction_status, TransactionStatus.IDLE
+        )
+        self.assertFalse(
+            any("card_triage_signals" in q for q, _ in c_uninit_op.executed)
+        )
+
+        # 5) Adversarial subclasses & wrong types refused with ValueError, zero tx leak.
         for kw in (
             {"reader_seat": _EvilStrSub("dean-rivera")},
             {"reader_seat": 123},

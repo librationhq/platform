@@ -37,6 +37,16 @@ OP_LEAD_HANDLE = "dean-rivera-2252"
 OP_BYSTANDER_ID = "22222222-2222-4222-8222-222222222252"
 OP_BYSTANDER_HANDLE = "seat-grounds-2252"
 OP_T2_ID = "33333333-3333-4333-8333-333333332252"
+OP_SHIELD_ACTIVE_ID = "44444444-4444-4444-8444-444444442252"
+OP_SHIELD_ACTIVE_HANDLE = "shield-officer-2252"
+OP_SHIELD_INACTIVE_ID = "55555555-5555-4555-8555-555555552252"
+OP_SHIELD_INACTIVE_HANDLE = "shield-inactive-2252"
+OP_SHIELD_CASE_TWIN_ID = "66666666-6666-4666-8666-666666662252"
+OP_SHIELD_CASE_TWIN_HANDLE = "Shield-Officer-2252"
+OP_CASE_A_ID = "77777777-7777-4777-8777-777777772252"
+OP_CASE_A_HANDLE = "Dean-Rivera-Case-2252"
+OP_CASE_B_ID = "88888888-8888-4888-8888-888888882252"
+OP_CASE_B_HANDLE = "dean-rivera-case-2252"
 FICTIONAL_BCRYPT = (
     "$2b$12$fictional2252hashplaceholder00000000000000000000000000"
 )
@@ -59,12 +69,30 @@ class TriageSignalsW63PgTest(unittest.TestCase):
                 "INSERT INTO spine.operators (operator_id, tenant_id, handle, "
                 "display_name, password_hash, active) VALUES "
                 "(%s, %s, %s, 'Dean Rivera (Fictional)', %s, true), "
-                "(%s, %s, %s, 'Grounds Night (Fictional)', %s, true) "
+                "(%s, %s, %s, 'Grounds Night (Fictional)', %s, true), "
+                "(%s, %s, %s, 'Shield Officer Active (Fictional)', %s, true), "
+                "(%s, %s, %s, 'Shield Officer Inactive (Fictional)', %s, false), "
+                "(%s, %s, %s, 'Shield Case Twin Non-Shield (Fictional)', %s, true), "
+                "(%s, %s, %s, 'Dean Case Upper (Fictional)', %s, true), "
+                "(%s, %s, %s, 'Dean Case Lower (Fictional)', %s, true) "
                 "ON CONFLICT (tenant_id, handle) DO NOTHING",
                 (
                     OP_LEAD_ID, T1, OP_LEAD_HANDLE, FICTIONAL_BCRYPT,
                     OP_BYSTANDER_ID, T1, OP_BYSTANDER_HANDLE, FICTIONAL_BCRYPT,
+                    OP_SHIELD_ACTIVE_ID, T1, OP_SHIELD_ACTIVE_HANDLE, FICTIONAL_BCRYPT,
+                    OP_SHIELD_INACTIVE_ID, T1, OP_SHIELD_INACTIVE_HANDLE, FICTIONAL_BCRYPT,
+                    OP_SHIELD_CASE_TWIN_ID, T1, OP_SHIELD_CASE_TWIN_HANDLE, FICTIONAL_BCRYPT,
+                    OP_CASE_A_ID, T1, OP_CASE_A_HANDLE, FICTIONAL_BCRYPT,
+                    OP_CASE_B_ID, T1, OP_CASE_B_HANDLE, FICTIONAL_BCRYPT,
                 ),
+            )
+            cur.execute(
+                "INSERT INTO spine.operator_roles "
+                "(tenant_id, handle, role, granted_by) "
+                "VALUES (%s, %s, 'shield_officer', 'seed-2252'), "
+                "(%s, %s, 'shield_backup', 'seed-2252') "
+                "ON CONFLICT DO NOTHING",
+                (T1, OP_SHIELD_ACTIVE_HANDLE, T1, OP_SHIELD_INACTIVE_HANDLE),
             )
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T2,))
             cur.execute(
@@ -491,6 +519,231 @@ class TriageSignalsW63PgTest(unittest.TestCase):
             self.assertNotIn(elev_corrupt, seen)
         finally:
             conn.close()
+
+    def test_pg_unparseable_gucs_and_explicit_kwargs_fail_closed(self):
+        elev_populated = self._seed_card(
+            shield_level="elevated",
+            implicated_refs=[OP_LEAD_HANDLE],
+        )
+        elev_null = self._seed_card(
+            shield_level="elevated",
+            implicated_refs=None,
+        )
+        default_card = self._seed_card(
+            shield_level="default",
+            implicated_refs=[OP_LEAD_HANDLE],
+        )
+
+        # 1) Non-empty unparseable GUCs (whitespace / invisible / filler / control)
+        #    hide ALL elevated cards in BOTH 0171 view and triage_order(), even when
+        #    paired with a valid bystander seat, while default-shield stays visible.
+        for guc_pairs in (
+            [("app.reader_seat", "   ")],
+            [("app.reader_seat", "\u2800")],
+            [("app.operator_ref", "\u200b")],
+            [("app.reader_operator_id", "\u3164")],
+            [("app.operator_id", "\x1b")],
+            [("app.reader_seat", OP_BYSTANDER_HANDLE), ("app.operator_ref", "\u2800")],
+        ):
+            with self.subTest(gucs=guc_pairs):
+                conn = self._app_conn(T1, autocommit=False)
+                with conn.transaction():
+                    with conn.cursor() as cur:
+                        for k, v in guc_pairs:
+                            cur.execute("SELECT set_config(%s, %s, true)", (k, v))
+                        cur.execute("SELECT card_id::text FROM spine.card_triage_signals")
+                        view_seen = {r[0] for r in cur.fetchall()}
+                    order_seen = {r["card_id"] for r in triage_order(conn, tenant_id=T1)}
+                for seen in (view_seen, order_seen):
+                    self.assertNotIn(elev_populated, seen)
+                    self.assertNotIn(elev_null, seen)
+                    self.assertIn(default_card, seen)
+
+        # 2) Explicit blank / invisible kwargs hide ALL elevated cards in triage_order().
+        app_idle = self._app_conn(T1, autocommit=False)
+        for kw in (
+            {"reader_seat": "\u2800"},
+            {"operator_ref": "   "},
+            {"operator_id": ""},
+            {"reader_seat": OP_BYSTANDER_HANDLE, "operator_ref": "\u200b"},
+        ):
+            with self.subTest(explicit_kw=kw):
+                seen = {r["card_id"] for r in triage_order(app_idle, tenant_id=T1, **kw)}
+                self.assertNotIn(elev_populated, seen)
+                self.assertNotIn(elev_null, seen)
+                self.assertIn(default_card, seen)
+
+        # 3) World-0 unset (NULL / '' GUCs + None kwargs) retains aging visibility.
+        fresh = self._app_conn(T1, autocommit=False)
+        with fresh.transaction():
+            with fresh.cursor() as cur:
+                cur.execute("SELECT set_config('app.reader_seat', '', true)")
+            seen_unset = {r["card_id"] for r in triage_order(fresh, tenant_id=T1)}
+        self.assertIn(elev_populated, seen_unset)
+        self.assertIn(elev_null, seen_unset)
+        self.assertIn(default_card, seen_unset)
+
+    def test_pg_prerouting_elevated_cards_shield_only_and_empty_array_closed(self):
+        elev_null = self._seed_card(
+            shield_level="elevated",
+            implicated_refs=None,
+        )
+        elev_empty = self._seed_card(
+            shield_level="elevated",
+            implicated_refs=[],
+        )
+        default_empty = self._seed_card(
+            shield_level="default",
+            implicated_refs=[],
+        )
+
+        # 1) In 0171 view directly: empty non-NULL '{}' is hidden for any reader
+        #    claim or unparseable GUC, while World-0 unset retains visibility.
+        conn_v = self._app_conn(T1, autocommit=False)
+        with conn_v.transaction():
+            with conn_v.cursor() as cur:
+                cur.execute(
+                    "SELECT set_config('app.reader_seat', %s, true)",
+                    (OP_BYSTANDER_HANDLE,),
+                )
+                cur.execute("SELECT card_id::text FROM spine.card_triage_signals")
+                seen_v = {r[0] for r in cur.fetchall()}
+        self.assertNotIn(elev_empty, seen_v)
+        self.assertIn(default_empty, seen_v)
+
+        # 2) In triage_order(): BOTH NULL and '{}' pre-routing elevated cards are
+        #    hidden from non-shield, deactivated shield, case-colliding twin
+        #    ('Shield-Officer-2252'), dirty shield spellings, and mixed
+        #    (shield + non-shield) callers.
+        app = self._app_conn(T1, autocommit=False)
+        for label, kw in (
+            ("non_shield", {"reader_seat": OP_BYSTANDER_HANDLE}),
+            ("deactivated_shield", {"reader_seat": OP_SHIELD_INACTIVE_HANDLE}),
+            ("deactivated_shield_uuid", {"operator_id": OP_SHIELD_INACTIVE_ID}),
+            ("case_twin_non_shield", {"reader_seat": OP_SHIELD_CASE_TWIN_HANDLE}),
+            ("dirty_upper_shield", {"reader_seat": OP_SHIELD_ACTIVE_HANDLE.upper()}),
+            ("dirty_zwsp_shield", {"reader_seat": "shield\u200b-officer-2252"}),
+            (
+                "mixed_shield_and_non_shield",
+                {
+                    "reader_seat": OP_SHIELD_ACTIVE_HANDLE,
+                    "operator_ref": OP_BYSTANDER_HANDLE,
+                },
+            ),
+        ):
+            with self.subTest(blocked_caller=label):
+                seen = {r["card_id"] for r in triage_order(app, tenant_id=T1, **kw)}
+                self.assertNotIn(elev_null, seen)
+                self.assertNotIn(elev_empty, seen)
+                self.assertIn(default_empty, seen)
+
+        # 3) Genuine active exact shield seat (and its operator_id UUID) sees
+        #    pre-routing NULL elevated cards via triage_order() (note '{}' is
+        #    already closed at the 0171 view layer when GUCs are set, and via
+        #    explicit kwarg with World-0 GUCs active shield sees BOTH NULL & '{}').
+        for label, kw in (
+            ("active_shield_exact", {"reader_seat": OP_SHIELD_ACTIVE_HANDLE}),
+            ("active_shield_uuid", {"operator_id": OP_SHIELD_ACTIVE_ID}),
+        ):
+            with self.subTest(allowed_shield=label):
+                seen = {r["card_id"] for r in triage_order(app, tenant_id=T1, **kw)}
+                self.assertIn(elev_null, seen)
+                self.assertIn(elev_empty, seen)
+
+    def test_pg_default_ignorable_cn_and_noncharacters_parity_and_corrupted_closed(self):
+        special_chars = [
+            "\U000E0000",  # Default_Ignorable Cn
+            "\uFFF0",      # Default_Ignorable Cn
+            "\uFDD0",      # BMP noncharacter
+            "\uFFFE",      # BMP noncharacter
+            "\U0001FFFF",  # Plane 1 noncharacter
+            "\U0010FFFF",  # Plane 16 noncharacter
+        ]
+        app = self._app_conn(T1, autocommit=False)
+        with app.transaction():
+            with app.cursor() as cur:
+                for ch in special_chars:
+                    probe = f"dean{ch}-rivera-2252"
+                    cur.execute(
+                        "SELECT spine.canonical_operator_ref(%s), "
+                        "spine.canonical_operator_ref(%s)",
+                        (probe, ch),
+                    )
+                    got_probe, got_only = cur.fetchone()
+                    self.assertEqual(got_probe, canonical_operator_ref(probe))
+                    self.assertEqual(got_probe, "dean-rivera-2252")
+                    self.assertIsNone(got_only)
+                    self.assertIsNone(canonical_operator_ref(ch))
+
+        # Corrupted implicated_refs carrying only U+E0000 fails CLOSED in SQL!
+        elev_e0000 = self._seed_card(
+            shield_level="elevated",
+            implicated_refs=["\U000E0000"],
+        )
+        elev_bypass = self._seed_card(
+            shield_level="elevated",
+            implicated_refs=[f"dean\U000E0000-rivera-2252"],
+        )
+        with app.transaction():
+            with app.cursor() as cur:
+                cur.execute(
+                    "SELECT set_config('app.reader_seat', %s, true)",
+                    (OP_LEAD_HANDLE,),
+                )
+                cur.execute("SELECT card_id::text FROM spine.card_triage_signals")
+                seen_lead = {r[0] for r in cur.fetchall()}
+        self.assertNotIn(elev_e0000, seen_lead)
+        self.assertNotIn(elev_bypass, seen_lead)
+
+        # Even bystander cannot see corrupted ARRAY[E'\U000E0000'].
+        seen_byst = {
+            r["card_id"]
+            for r in triage_order(
+                app, tenant_id=T1, reader_seat=OP_BYSTANDER_HANDLE
+            )
+        }
+        self.assertNotIn(elev_e0000, seen_byst)
+        self.assertIn(elev_bypass, seen_byst)
+
+    def test_pg_3724_distinct_case_sensitive_operators_no_cross_row_fusion(self):
+        # Distinct 0092 rows: (OP_CASE_A_ID, 'Dean-Rivera-Case-2252') and
+        # (OP_CASE_B_ID, 'dean-rivera-case-2252'). Card implicates ONLY OP_CASE_A_ID.
+        elev_only_a = self._seed_card(
+            shield_level="elevated",
+            implicated_refs=[OP_CASE_A_ID],
+        )
+        app = self._app_conn(T1, autocommit=False)
+
+        # Innocent OP_CASE_B_ID (and its exact handle) MUST NOT be fused with OP_CASE_A_ID.
+        seen_b_uuid = {
+            r["card_id"]
+            for r in triage_order(app, tenant_id=T1, operator_id=OP_CASE_B_ID)
+        }
+        self.assertIn(elev_only_a, seen_b_uuid)
+        seen_b_handle = {
+            r["card_id"]
+            for r in triage_order(
+                app, tenant_id=T1, reader_seat=OP_CASE_B_HANDLE
+            )
+        }
+        self.assertIn(elev_only_a, seen_b_handle)
+
+        # Implicated OP_CASE_A_ID, its exact handle, AND unmatched case-variant
+        # 'DEAN-RIVERA-CASE-2252' MUST all be blocked.
+        for label, kw in (
+            ("implicated_uuid", {"operator_id": OP_CASE_A_ID}),
+            ("implicated_exact_handle", {"reader_seat": OP_CASE_A_HANDLE}),
+            (
+                "unmatched_case_variant",
+                {"reader_seat": OP_CASE_A_HANDLE.upper()},
+            ),
+        ):
+            with self.subTest(caller=label):
+                seen = {
+                    r["card_id"]
+                    for r in triage_order(app, tenant_id=T1, **kw)
+                }
+                self.assertNotIn(elev_only_a, seen)
 
 
 if __name__ == "__main__":

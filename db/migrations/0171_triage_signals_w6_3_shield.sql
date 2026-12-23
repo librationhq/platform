@@ -17,11 +17,14 @@
 --      pg_catalog, pg_temp`, invoker-security, zero `SECURITY DEFINER`, every
 --      type/function/operator explicitly qualified against `pg_catalog`).
 --      Strips all 137,994 assigned non-Cn invisible/control/whitespace/filler
---      Unicode 16.0 code points (`appeal._SQL_STRIP_SEAT_RE` parity) BOTH
---      BEFORE and AFTER `pg_catalog.normalize(..., 'NFKC')`, applies PG18
---      native Unicode casefold via `pg_catalog.casefold(... COLLATE
---      pg_catalog."pg_unicode_fast") COLLATE pg_catalog."default"`, performs
---      non-recursive arbitrary-depth outer wrapper peeling (`{`, `}`,
+--      Unicode 16.0 code points, all official Unicode 16.0
+--      `Default_Ignorable` Cn ranges (`U+2065`, `U+FFF0..U+FFF8`,
+--      `U+E0000..U+E0FFF`), and all 66 Unicode noncharacters (`U+FDD0..U+FDEF`
+--      and `U+nFFFE..U+nFFFF` across Planes 0..16, preserving visible `U+FFFC`
+--      and `U+FFFD`) BOTH BEFORE and AFTER `pg_catalog.normalize(..., 'NFKC')`,
+--      applies PG18 native Unicode casefold via `pg_catalog.casefold(...
+--      COLLATE pg_catalog."pg_unicode_fast") COLLATE pg_catalog."default"`,
+--      performs non-recursive arbitrary-depth outer wrapper peeling (`{`, `}`,
 --      `urn:uuid:`, `uuid:`, `urn:`) without collapsing interior braces, and
 --      canonicalizes dashed or compact 32-hex UUIDs to lowercase `8-4-4-4-12`
 --      while leaving non-UUID handles intact. Exact parity with
@@ -35,18 +38,24 @@
 --        - folding the three correlated `spine.reports` scans (`tier_rank`,
 --          `0022` report-presence, and `0038` elevation re-check) into a single
 --          tenant-scoped `GROUP BY` INNER JOIN (`r_agg`) and hoisting the four
---          GUC canonicalizations into materialized `caller_raw` / `caller` CTEs;
+--          GUC canonicalizations into materialized `caller_gucs` / `caller` CTEs;
 --        - adding explicit tenant belt `c.tenant_id OPERATOR(pg_catalog.=)
 --          spine.current_tenant()`;
 --        - adding W6-3 existence-scoping re-checking elevation itself
---          (`r_agg.has_elevated`, 0038 belt) and matching canonicalized caller
---          claims across all four standing GUC slots (`app.reader_seat`,
---          `app.operator_ref`, `app.reader_operator_id`, `app.operator_id`)
---          against canonicalized `c.implicated_refs`, failing CLOSED whenever
---          a reader claim is set and `c.implicated_refs` contains any NULL or
---          invisible-only element;
---        - preserving 0038's `COALESCE(..., false)` fail direction so
---          unset/blank/invisible-only system callers retain aging visibility;
+--          (`r_agg.has_elevated`, 0038 belt) and:
+--            * failing CLOSED on ALL elevated cards whenever any of the four
+--              standing W6-3 session GUCs is non-empty (`<> ''`) yet
+--              canonicalizes to NULL (`has_unparseable`, e.g. whitespace or
+--              invisible/filler-only spoofing, even when paired with a valid
+--              bystander claim);
+--            * failing CLOSED when a valid reader claim is present and
+--              `c.implicated_refs` is empty non-NULL (`'{}'::text[]`) or
+--              contains any NULL / invisible-only element or matches any
+--              canonicalized caller GUC across all four slots (`app.reader_seat`,
+--              `app.operator_ref`, `app.reader_operator_id`, `app.operator_id`);
+--        - preserving 0038's `COALESCE(..., false)` fail direction for World-0
+--          unset / empty (`NULL` or `''`) system callers so aging visibility
+--          stands untouched;
 --        - re-issuing `OWNER TO spine_console_owner`, `security_invoker =
 --          false`, and `security_barrier = true` (`CREATE OR REPLACE VIEW`
 --          erases reloptions, and `security_barrier` keeps leaky caller quals
@@ -74,13 +83,13 @@ SET search_path = pg_catalog, pg_temp AS $fn$
     WITH
     consts(strip_re) AS (
         VALUES (
-            -- Full Unicode 16.0 parity with `appeal._SQL_STRIP_SEAT_RE` and
-            -- `console.ledger._is_stripped_seat_char` (all 137,994 assigned
-            -- non-Cn code points: C0/C1/DEL/whitespace/Cf/Co/Z*/Default_Ignorable
-            -- + Braille Blank U+2800, Hangul Fillers U+3164/U+FFA0, CGJ U+034F,
-            -- variation selectors U+FE00..U+FE0F & U+E0100..U+E01EF, and blank
-            -- fillers U+13441/U+13442/U+16FE4/U+1BC9D/U+1D159).
-            E'[\u0001-\u0020\u007F-\u00A0\u00AD\u0600-\u0605\u061C\u06DD\u070F\u0890-\u0891\u08E2\u1680\u180E\u2000-\u200F\u2028-\u202F\u205F-\u206F\u3000\uE000-\uF8FF\uFEFF\uFFF9-\uFFFB\U000110BD\U000110CD\U00013430-\U0001343F\U0001BCA0-\U0001BCA3\U0001D173-\U0001D17A\U000E0001\U000E0020-\U000E007F\U000F0000-\U000FFFFD\U00100000-\U0010FFFD\u034F\u115F\u1160\u17B4\u17B5\u180B-\u180D\u180F\u3164\uFE00-\uFE0F\uFFA0\U000E0100-\U000E01EF\u2800\U00013441\U00013442\U00016FE4\U0001BC9D\U0001D159]+'::pg_catalog.text
+            -- Full Unicode 16.0 parity with `console.ledger._is_stripped_seat_char`
+            -- across all 137,994 assigned non-Cn stripped code points, all official
+            -- Unicode 16.0 Default_Ignorable Cn ranges (U+2065,
+            -- U+FFF0..U+FFF8, U+E0000..U+E0FFF), and all 66 Unicode noncharacters
+            -- (U+FDD0..U+FDEF and U+nFFFE..U+nFFFF across Planes 0..16, leaving
+            -- visible U+FFFC and U+FFFD untouched).
+            E'[\u0001-\u0020\u007F-\u00A0\u00AD\u0600-\u0605\u061C\u06DD\u070F\u0890-\u0891\u08E2\u1680\u180E\u2000-\u200F\u2028-\u202F\u205F-\u206F\u3000\uE000-\uF8FF\uFEFF\uFFF9-\uFFFB\U000110BD\U000110CD\U00013430-\U0001343F\U0001BCA0-\U0001BCA3\U0001D173-\U0001D17A\U000E0001\U000E0020-\U000E007F\U000F0000-\U000FFFFF\U00100000-\U0010FFFF\u034F\u115F\u1160\u17B4\u17B5\u180B-\u180D\u180F\u3164\uFE00-\uFE0F\uFFA0\U000E0100-\U000E01EF\u2800\U00013441\U00013442\U00016FE4\U0001BC9D\U0001D159\uFDD0-\uFDEF\uFFF0-\uFFF8\uFFFE-\uFFFF\U0001FFFE-\U0001FFFF\U0002FFFE-\U0002FFFF\U0003FFFE-\U0003FFFF\U0004FFFE-\U0004FFFF\U0005FFFE-\U0005FFFF\U0006FFFE-\U0006FFFF\U0007FFFE-\U0007FFFF\U0008FFFE-\U0008FFFF\U0009FFFE-\U0009FFFF\U000AFFFE-\U000AFFFF\U000BFFFE-\U000BFFFF\U000CFFFE-\U000CFFFF\U000DFFFE-\U000DFFFF\U000E0000-\U000E0FFF\U000EFFFE-\U000EFFFF]+'::pg_catalog.text
         )
     ),
     cleaned(s) AS (
@@ -148,36 +157,37 @@ COMMENT ON FUNCTION spine.canonical_operator_ref(pg_catalog.text) IS
     'Canonicalize an operator handle, seat ref, or UUID for W6-3 '
     'implicated_refs comparison (0171, issue #2252). Strips all 137,994 '
     'assigned non-Cn invisible, control, whitespace, and blank-filler '
-    'Unicode 16.0 code points (appeal._SQL_STRIP_SEAT_RE parity) both BEFORE '
-    'and AFTER NFKC normalization, applies PG18 Unicode casefold via '
-    'pg_catalog.casefold(... COLLATE pg_catalog."pg_unicode_fast"), runs '
-    'non-recursive outer wrapper peeling (braces and urn:uuid:/uuid:/urn: '
-    'prefixes without collapsing interior braces), and canonicalizes dashed '
-    'or 32-hex UUIDs to lowercase 8-4-4-4-12 while leaving non-UUID handles '
-    'intact. IMMUTABLE, PARALLEL SAFE, pinned pg_catalog-first resolution, '
-    'invoker-security.';
+    'Unicode 16.0 code points plus Default_Ignorable Cn ranges and all 66 '
+    'noncharacters both BEFORE and AFTER NFKC normalization, applies PG18 '
+    'Unicode casefold via pg_catalog.casefold(... COLLATE '
+    'pg_catalog."pg_unicode_fast"), runs non-recursive outer wrapper peeling '
+    '(braces and urn:uuid:/uuid:/urn: prefixes without collapsing interior '
+    'braces), and canonicalizes dashed or 32-hex UUIDs to lowercase '
+    '8-4-4-4-12 while leaving non-UUID handles intact. IMMUTABLE, PARALLEL '
+    'SAFE, pinned pg_catalog-first resolution, invoker-security.';
 
 CREATE OR REPLACE VIEW spine.card_triage_signals AS
-WITH caller_raw(claims) AS MATERIALIZED (
-    SELECT ARRAY[
-        spine.canonical_operator_ref(
-            pg_catalog.current_setting('app.reader_seat'::pg_catalog.text, true)),
-        spine.canonical_operator_ref(
-            pg_catalog.current_setting('app.operator_ref'::pg_catalog.text, true)),
-        spine.canonical_operator_ref(
-            pg_catalog.current_setting('app.reader_operator_id'::pg_catalog.text, true)),
-        spine.canonical_operator_ref(
-            pg_catalog.current_setting('app.operator_id'::pg_catalog.text, true))
-    ]::pg_catalog.text[]
-),
-caller(claims, has_claim) AS MATERIALIZED (
+WITH caller_gucs(raw_val, canon_val) AS MATERIALIZED (
     SELECT
-        cr.claims,
-        (cr.claims[1] IS NOT NULL
-         OR cr.claims[2] IS NOT NULL
-         OR cr.claims[3] IS NOT NULL
-         OR cr.claims[4] IS NOT NULL)
-    FROM caller_raw cr
+        v.raw_val,
+        spine.canonical_operator_ref(v.raw_val) AS canon_val
+    FROM (
+        VALUES
+            (pg_catalog.current_setting('app.reader_seat'::pg_catalog.text, true)),
+            (pg_catalog.current_setting('app.operator_ref'::pg_catalog.text, true)),
+            (pg_catalog.current_setting('app.reader_operator_id'::pg_catalog.text, true)),
+            (pg_catalog.current_setting('app.operator_id'::pg_catalog.text, true))
+    ) AS v(raw_val)
+),
+caller(has_claim, has_unparseable) AS MATERIALIZED (
+    SELECT
+        pg_catalog.bool_or(cg.canon_val IS NOT NULL),
+        pg_catalog.bool_or(
+            cg.raw_val IS NOT NULL
+            AND cg.raw_val OPERATOR(pg_catalog.<>) ''::pg_catalog.text
+            AND cg.canon_val IS NULL
+        )
+    FROM caller_gucs cg
 )
 SELECT
     c.tenant_id,
@@ -237,24 +247,35 @@ JOIN (
 CROSS JOIN caller
 WHERE c.tenant_id OPERATOR(pg_catalog.=) spine.current_tenant()
   -- W6-3 existence-scoping (0038 parity, issue #2252).
-  -- Re-checks elevation itself (`r_agg.has_elevated`, 0038 belt) and matches
-  -- canonicalized caller claims across all four standing W6-3 GUC slots
-  -- against canonicalized entries of `spine.cards.implicated_refs`, failing
-  -- CLOSED if any entry in `implicated_refs` is NULL or canonicalizes to NULL
-  -- while a reader claim is active. With no claim set (or blank / invisible-
-  -- only), `caller.has_claim` is false and COALESCE(..., false) preserves
-  -- 0038's aging-visibility fail direction.
+  -- Re-checks elevation itself (`r_agg.has_elevated`, 0038 belt). Fails
+  -- CLOSED on ALL elevated cards when any standing W6-3 session GUC is
+  -- non-empty yet unparseable (`caller.has_unparseable`). When a valid reader
+  -- claim is active (`caller.has_claim`), fails CLOSED on empty non-NULL
+  -- `implicated_refs` (`'{}'`), any NULL / invisible-only element, or any
+  -- canonicalized match across all four GUC slots. With no claim set (NULL or
+  -- empty '' GUCs), COALESCE(..., false) preserves 0038's aging visibility.
   AND NOT COALESCE(
-        c.implicated_refs IS NOT NULL
-        AND COALESCE(r_agg.has_elevated, false)
-        AND caller.has_claim
-        AND EXISTS (
-            SELECT 1
-            FROM pg_catalog.unnest(c.implicated_refs) AS imp(ref)
-            WHERE imp.ref IS NULL
-               OR spine.canonical_operator_ref(imp.ref) IS NULL
-               OR spine.canonical_operator_ref(imp.ref)
-                  OPERATOR(pg_catalog.=) ANY (caller.claims)
+        COALESCE(r_agg.has_elevated, false)
+        AND (
+            COALESCE(caller.has_unparseable, false)
+            OR (
+                COALESCE(caller.has_claim, false)
+                AND c.implicated_refs IS NOT NULL
+                AND (
+                    pg_catalog.cardinality(c.implicated_refs) OPERATOR(pg_catalog.=) 0
+                    OR EXISTS (
+                        SELECT 1
+                        FROM pg_catalog.unnest(c.implicated_refs) AS imp(ref)
+                        WHERE imp.ref IS NULL
+                           OR spine.canonical_operator_ref(imp.ref) IS NULL
+                           OR EXISTS (
+                               SELECT 1
+                               FROM caller_gucs cg
+                               WHERE cg.canon_val OPERATOR(pg_catalog.=) spine.canonical_operator_ref(imp.ref)
+                           )
+                    )
+                )
+            )
         ),
         false);
 
@@ -267,13 +288,15 @@ COMMENT ON VIEW spine.card_triage_signals IS
     'The shared triage signal projection. Existing 0022 report-presence, '
     '0113 outage, and 0133 native-refusal floors remain intact. Since 0171 '
     '(issue #2252), elevated cards are also existence-scoped away from any '
-    'reader whose canonicalized app.reader_seat, app.operator_ref, '
+    'reader with an unparseable non-empty W6-3 session GUC or whose '
+    'canonicalized app.reader_seat, app.operator_ref, '
     'app.reader_operator_id, or app.operator_id matches implicated_refs '
-    '(W6-3, 0038 parity, failing closed on corrupted NULL/blank implicated '
-    'entries when a reader claim is set), with elevation re-checked, '
-    'COALESCE(..., false) preserving unset system-caller visibility, and '
-    'security_barrier keeping caller quals above both the tenant belt and '
-    'the W6-3 shield. No new disclosure or privilege.';
+    '(W6-3, 0038 parity, failing closed on empty non-NULL or corrupted '
+    'NULL/blank implicated entries when a reader claim is set), with '
+    'elevation re-checked, COALESCE(..., false) preserving unset '
+    'system-caller visibility, and security_barrier keeping caller quals '
+    'above both the tenant belt and the W6-3 shield. No new disclosure or '
+    'privilege.';
 
 -- Re-issue `console.queue` preserving every column, type, order, DISTINCT ON,
 -- ORDER BY, 0038 W6-3 predicate, owner, reloption, and comment verbatim while
