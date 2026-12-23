@@ -52,10 +52,12 @@ _MAYBE_HOME = re.compile(r"users|home", re.IGNORECASE)
 # Single-pass O(N) home-directory path matcher (#762): strip non-file URLs/mailto/IPv6 first, then match home paths.
 _MAYBE_URL = re.compile(r"://|//\[|mailto:", re.IGNORECASE)
 _URL_TAIL = r"[^\s\"'<>|`\\,;()[\]{}\x1b\x9b]"
+_IPV6 = r"\[[0-9A-Fa-f:.%]+\](?::\d+)?"
 _URL = re.compile(
     r"(?:(?<![A-Za-z0-9])|" + _CSI + r")(?:"
-    r"(?!(?i:file):)[A-Za-z][A-Za-z0-9+.-]{1,15}://" + _URL_TAIL + r"+"
-    r"|(?i:mailto):" + _URL_TAIL + r"+|(?<!:)(?<!/)//\[[0-9A-Fa-f:.%]+\](?::\d+)?" + _URL_TAIL + r"*)"
+    r"(?!(?i:file):)[A-Za-z][A-Za-z0-9+.-]{1,15}://(?:" + _IPV6 + _URL_TAIL + r"*|"
+    + _URL_TAIL + r"+(?:(?<=@)" + _IPV6 + _URL_TAIL + r"*)?)"
+    r"|(?i:mailto):" + _URL_TAIL + r"+|(?<!:)(?<!/)//" + _IPV6 + _URL_TAIL + r"*)"
 )
 _HOME_POSIX = re.compile(
     r"(?<![A-Za-z0-9])(?i:file)://(?:"

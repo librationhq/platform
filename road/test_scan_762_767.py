@@ -177,6 +177,8 @@ class HomePaths762(unittest.TestCase):
             ("mailto_paren_win_bs", "mailto:ops@example.edu(C:" + _WU + _ALICE + ")"),
             ("url_open_paren", "https://example.edu(" + _U + _ALICE + ")"),
             ("url_open_bracket", "https://example.edu[" + _U + _ALICE + "]"),
+            ("url_ipv6_open_bracket", "https://[::1][" + _U + _ALICE + "]"),
+            ("url_userinfo_open_bracket", "https://git@[" + _U + _ALICE + "]"),
             ("url_open_brace", "https://example.edu{" + _U + _ALICE + "}"),
             ("json_formfeed", json.dumps("\f" + _U + _ALICE)),
             ("json_backspace", json.dumps("\b" + _U + _ALICE)),
@@ -227,6 +229,12 @@ class HomePaths762(unittest.TestCase):
             ("mailto", "mailto:person@example.edu" + _U + _ALICE),
             ("ipv6_proto_rel", "//[2001:db8::1]" + _U + _ALICE),
             ("ipv6_port", "//[::1]:8080" + _H + _BOB),
+            ("ipv6_https", "https://[2001:db8::1]" + _U + _ALICE),
+            ("ipv6_http", "http://[::1]" + _H + _BOB),
+            ("ipv6_http_query", "http://[::1]:8080/login?next=" + _H + _BOB),
+            ("ipv6_ws_query", "ws://[::1]:8080/api?path=" + _U + _ALICE),
+            ("ipv6_ssh_userinfo", "ssh://git@[2001:db8::1]" + _H + _BOB),
+            ("ipv6_ansi_https", "\x1b[34mhttps://[::1]" + _U + _ALICE + "\x1b[0m"),
             ("json_two_urls", json.dumps("https://example.edu" + _U + _ALICE + "\nhttps://example.org" + _H + _BOB)),
             ("json_dash_url", json.dumps("https://example.edu" + _U + _ALICE + "\n-https://example.org" + _H + _BOB)),
             ("json_escaped_https", "https:" + r"\/\/" + "example.edu" + r"\/" + "Users" + r"\/" + _ALICE),
@@ -314,15 +322,20 @@ class Shown959AndDecide(unittest.TestCase):
         self.assertEqual(scan.shown("<a href=x>hi</a>"), "\\x3ca href=x\\x3ehi\\x3c/a\\x3e")
         self.assertNotIn("##[", scan.shown("x##[error]y"))
         self.assertEqual(scan.shown("a|b`c\\d\ne"), "a\\x7cb\\x60c\\x5cd\\x0ae")
-        # ANSI SGR-colored benign URLs are escaped, NOT destructively redacted as home paths.
-        for colored in (
+        # ANSI SGR-colored benign URLs and RFC 3986 IPv6 URLs are escaped, NOT destructively redacted.
+        for benign in (
             "\x1b[34mhttps://example.edu/login?redirect=" + _H + "dashboard\x1b[0m",
             "\x1b[34mhttps://example.edu/docs?path=" + _U + _ALICE + "\x1b[0m",
             "\x1b[34mhttps://example.edu/v1-" + _U + _ALICE + "\x1b[0m",
             "\x1b[34mmailto:ops@example.edu?subject=" + _H + "help\x1b[0m",
+            "https://[2001:db8::1]" + _U + _ALICE,
+            "http://[::1]" + _H + _BOB,
+            "http://[::1]:8080/login?next=" + _H + _BOB,
+            "ws://[::1]:8080/api?path=" + _U + _ALICE,
+            "ssh://git@[2001:db8::1]" + _H + _BOB,
+            "\x1b[34mhttps://[::1]" + _U + _ALICE + "\x1b[0m",
         ):
-            self.assertNotEqual(scan.shown(colored), "[redacted home-directory path]")
-            self.assertIn("example.edu", scan.shown(colored))
+            self.assertNotEqual(scan.shown(benign), "[redacted home-directory path]", benign)
 
     def test_decide_attack_redacts_secrets_and_home_paths_in_status_description(self):
         sha = "0" * 40
@@ -564,6 +577,8 @@ class WholeRepoAndScaling(unittest.TestCase):
             "json_esc": ((r"\\" + "Users" + r"\\" + _ALICE + r"\n") * 4096)[:65536],
             "file_slashes": _FILE + "/" * 65529,
             "csi_url_flood": ("\x1b[34m" * 10000) + "https://example.edu" + _U + _ALICE,
+            "ipv6_url_flood": (("https://a@[2001:db8::1]" + _U + _ALICE + " ") * 2048)[:65536],
+            "userinfo_at_flood": ("https://a@" * 6600)[:65536],
         }
         for name, payload in payloads.items():
             with self.subTest(name=name):
