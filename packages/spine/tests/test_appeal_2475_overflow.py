@@ -465,7 +465,33 @@ class _FakeCursor:
             return
 
         if "from spine.intake_overflow" in ql and "for update skip locked" in ql:
-            tenant_id, source_channel = params
+            is_lane_probe = "make_interval(secs => %s)" in ql
+            is_distress_probe = "priority) = 1" in ql
+            is_by_id = "and overflow_id = %s" in ql
+            if is_by_id:
+                tenant_id, source_channel, overflow_id = params
+                for r in self.store.overflow:
+                    if (
+                        self._tid_eq(r["tenant_id"], tenant_id)
+                        and self._rls_ok(r["tenant_id"])
+                        and r["source_channel"] == source_channel
+                        and r["drained_at"] is None
+                        and (r["not_before"] is None or r["not_before"] <= self.store.now)
+                        and str(r["overflow_id"]) == str(overflow_id)
+                    ):
+                        self._rows = [(
+                            r["overflow_id"], dict(r["payload"]), r["priority"],
+                            r["enqueued_at"],
+                        )]
+                        break
+                return
+            if is_lane_probe:
+                tenant_id, source_channel, lane_rank, overdue_secs = params
+                cutoff = self.store.now - timedelta(seconds=overdue_secs)
+            else:
+                tenant_id, source_channel = params
+                lane_rank = None
+                cutoff = None
             eligible = [
                 r for r in self.store.overflow
                 if self._tid_eq(r["tenant_id"], tenant_id)
@@ -473,16 +499,30 @@ class _FakeCursor:
                 and r["source_channel"] == source_channel
                 and r["drained_at"] is None
                 and (r["not_before"] is None or r["not_before"] <= self.store.now)
+                and (not is_distress_probe or r["priority"] == "tripwire_lexicon")
+                and (
+                    not is_lane_probe
+                    or (
+                        (PRIORITY_RANK.get(r["priority"], 99) + 1) == lane_rank
+                        and r["enqueued_at"] <= cutoff
+                    )
+                )
             ]
-            eligible.sort(
-                key=lambda r: (PRIORITY_RANK.get(r["priority"], 99), r["enqueued_at"])
-            )
+            if is_lane_probe or is_distress_probe:
+                eligible.sort(key=lambda r: (r["enqueued_at"], str(r["overflow_id"])))
+            else:
+                eligible.sort(
+                    key=lambda r: (PRIORITY_RANK.get(r["priority"], 99), r["enqueued_at"])
+                )
             if eligible:
                 r = eligible[0]
-                self._rows = [(
-                    r["overflow_id"], dict(r["payload"]), r["priority"],
-                    r["enqueued_at"],
-                )]
+                if is_lane_probe:
+                    self._rows = [(r["overflow_id"], r["enqueued_at"])]
+                else:
+                    self._rows = [(
+                        r["overflow_id"], dict(r["payload"]), r["priority"],
+                        r["enqueued_at"],
+                    )]
             return
 
         if ql.startswith("update spine.intake_overflow set drained_at = now()"):
@@ -623,6 +663,8 @@ class AppealOverflowThrottleLogUnitTest(unittest.TestCase):
     """Zero-DB unit tests for #2475 with injected clock."""
 
     def setUp(self):
+        damper._reset_claim_turns()
+        self.addCleanup(damper._reset_claim_turns)
         self.store = _FakeStore(now=datetime(2026, 12, 13, 18, 0, 0, tzinfo=timezone.utc))
         self.conn = _FakeConn(self.store)
         self.enterContext(mock.patch.dict(os.environ, {"SPINE_SESSION_SECRET": TEST_SECRET}))
