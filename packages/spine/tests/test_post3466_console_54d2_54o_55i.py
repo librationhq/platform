@@ -1289,6 +1289,19 @@ class AttackerRound1HardeningTests(unittest.TestCase):
                     with self.assertRaises(TypeError):
                         opener(TENANT_A)
 
+            with self.subTest(attr=attr, bad="non_mock_with_side_effect_attr"):
+                class _NonMockWithSideEffect:
+                    def __init__(self, target):
+                        self.side_effect = target
+
+                    def __call__(self, tenant_id=None):
+                        return self.side_effect(tenant_id=tenant_id)
+
+                non_mock = _NonMockWithSideEffect(_boom_inner_kwarg)
+                with mock.patch.object(console_api, attr, non_mock):
+                    with self.assertRaises(TypeError):
+                        opener(TENANT_A)
+
         # 2. OperationalError & InterfaceError inside breaker.is_open -> db_reachable=False & IDLE!
         for exc_cls in (psycopg.OperationalError, psycopg.InterfaceError):
             with self.subTest(exc=exc_cls.__name__):

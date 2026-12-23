@@ -530,9 +530,9 @@ _ORIG_SESSION_CONN = _session_mod._conn
 def _is_unexpected_tenant_kwarg_type_error(exc: TypeError, fn: object) -> bool:
     """True only when calling `fn(tenant_id=...)` failed at argument binding
     because `fn` itself takes no `tenant_id` keyword (supporting plain 0-arg
-    callables, `@contextmanager` 0-arg doubles, and `MagicMock(side_effect=...)`
-    wrapping a 0-arg callable without swallowing a runtime `TypeError` raised
-    inside user or production code)."""
+    callables, `@contextmanager` 0-arg doubles, and `NonCallableMock`
+    `side_effect` doubles wrapping a 0-arg callable without swallowing a
+    runtime `TypeError` raised inside user or production code)."""
     msg = str(exc)
     if "got an unexpected keyword argument 'tenant_id'" not in msg:
         return False
@@ -541,11 +541,22 @@ def _is_unexpected_tenant_kwarg_type_error(exc: TypeError, fn: object) -> bool:
         return False
     if tb.tb_next is None:
         return True
-    # Unwrap `MagicMock(side_effect=<callable>)` and `@contextmanager` doubles.
+    import contextlib as _contextlib
+    import unittest.mock as _unittest_mock
+
+    allowed_wrapper_files = frozenset({
+        os.path.realpath(_contextlib.__file__),
+        os.path.realpath(_unittest_mock.__file__),
+    })
+    # Unwrap `side_effect` strictly on `unittest.mock.NonCallableMock` so a
+    # plain callable carrying a `.side_effect` attribute is never unwrapped.
     # Confirm the target's own name triggered the binding TypeError and no
-    # frame beyond contextlib.py / mock.py ran.
-    side_effect = getattr(fn, "side_effect", None)
-    target = side_effect if callable(side_effect) else fn
+    # frame beyond stdlib contextlib / unittest.mock ran.
+    target = fn
+    if isinstance(fn, _unittest_mock.NonCallableMock):
+        side_effect = getattr(fn, "side_effect", None)
+        if callable(side_effect):
+            target = side_effect
     target_name = getattr(target, "__name__", None)
     if (
         type(target_name) is not str
@@ -554,7 +565,7 @@ def _is_unexpected_tenant_kwarg_type_error(exc: TypeError, fn: object) -> bool:
         return False
     cur = tb.tb_next
     while cur is not None:
-        if not cur.tb_frame.f_code.co_filename.endswith(("contextlib.py", "mock.py")):
+        if os.path.realpath(cur.tb_frame.f_code.co_filename) not in allowed_wrapper_files:
             return False
         cur = cur.tb_next
     return True
