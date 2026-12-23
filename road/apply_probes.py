@@ -1,0 +1,425 @@
+"""road/apply_probes.py: standalone migration probe discovery and isolated execution (#701).
+
+Imported only by db/apply_harness.py so the guest-image oracle_ref() AST allowlist
+stays closed (and database_ref() never admits road.apply_probes). Standalone probes
+execute inside an isolated `python -I -B` child process communicating with the
+parent harness via JSON-lines RPC so probe code cannot inspect or mutate parent
+globals or load modules into the parent process.
+
+Standard library only; runs on Python 3.12+.
+"""
+from __future__ import annotations
+
+import ast
+import base64
+import collections.abc
+import concurrent.futures
+import functools
+import inspect
+import json
+import os
+import pathlib
+import re
+import runpy
+import secrets
+import subprocess
+import sys
+import types
+
+if __name__ == "__main__":
+    _here = pathlib.Path(__file__).resolve().parent
+    for _entry in (str(_here), str(_here.parent)):
+        if _entry not in sys.path:
+            sys.path.insert(0, _entry)
+
+try:
+    from road import scan, tier
+except ModuleNotFoundError:
+    import scan, tier
+
+DB_DIR = pathlib.Path(__file__).resolve().parent.parent / "db"
+_APPLY_PROBE_NAME = getattr(tier, "APPLY_PROBE_NAME", re.compile(r"apply_probe_[a-z0-9][a-z0-9_]*\.py\Z"))
+_BINDING_NAME = "INSERT_ONLY_TABLES"
+_ALLOWED_QUERY_KWARGS = frozenset({"expect_fail", "tenant", "user", "named"})
+_RE_RAISED_TYPES = {
+    "AssertionError": AssertionError,
+    "KeyError": KeyError,
+    "RuntimeError": RuntimeError,
+    "SystemExit": SystemExit,
+    "TypeError": TypeError,
+    "ValueError": ValueError,
+}
+_NAMED_BINDINGS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.ExceptHandler)
+_MATCH_NAMED = tuple(getattr(ast, attr) for attr in ("MatchAs", "MatchStar") if hasattr(ast, attr))
+_MATCH_MAPPING = (ast.MatchMapping,) if hasattr(ast, "MatchMapping") else ()
+
+
+def _migration_probe_files(folder):
+    m = tier.load_map()
+    for path in sorted(pathlib.Path(folder).glob("apply_probe_*.py")):
+        try:
+            klass, _rule, _wants = tier.measure(f"db/{path.name}", m)
+        except (tier.PortableNameError, tier.UnwritablePathError):
+            raise ValueError("invalid migration probe file <unreadable path>") from None
+        if klass == "WALL-FOUNDER":
+            continue
+        if not _APPLY_PROBE_NAME.fullmatch(path.name) or path.is_symlink() or not path.is_file():
+            raise ValueError(f"invalid migration probe file {scan.shown(path.name)}")
+        yield path
+
+
+def _declared_tables(path):
+    """Read at most one unconditional top-level simple literal INSERT_ONLY_TABLES binding."""
+    tree = ast.parse(path.read_bytes(), filename=str(path))
+    declarations = []
+    allowed_targets = set()
+    for statement in tree.body:
+        if isinstance(statement, ast.Assign):
+            if (
+                len(statement.targets) == 1
+                and isinstance(statement.targets[0], ast.Name)
+                and statement.targets[0].id == _BINDING_NAME
+            ):
+                declarations.append(statement.value)
+                allowed_targets.add(id(statement.targets[0]))
+        elif isinstance(statement, ast.AnnAssign):
+            if (
+                statement.simple == 1
+                and isinstance(statement.target, ast.Name)
+                and statement.target.id == _BINDING_NAME
+                and statement.value is not None
+            ):
+                declarations.append(statement.value)
+                allowed_targets.add(id(statement.target))
+
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Global, ast.Nonlocal)) and _BINDING_NAME in node.names:
+            raise ValueError(f"{path.name} cannot declare global or nonlocal {_BINDING_NAME}")
+        if isinstance(node, ast.NamedExpr) and node.target.id == _BINDING_NAME:
+            raise ValueError(f"{path.name} cannot bind {_BINDING_NAME} in an expression")
+        if isinstance(node, ast.Name) and node.id == _BINDING_NAME:
+            if isinstance(node.ctx, (ast.Store, ast.Del)) and id(node) not in allowed_targets:
+                raise ValueError(f"{path.name} must bind {_BINDING_NAME} only once as a top-level literal")
+        if isinstance(node, ast.alias) and (node.asname or node.name.split(".")[0]) == _BINDING_NAME:
+            raise ValueError(f"{path.name} cannot import into {_BINDING_NAME}")
+        if isinstance(node, _NAMED_BINDINGS) and node.name == _BINDING_NAME:
+            raise ValueError(f"{path.name} cannot redefine {_BINDING_NAME}")
+        if isinstance(node, ast.arg) and node.arg == _BINDING_NAME:
+            raise ValueError(f"{path.name} cannot shadow {_BINDING_NAME}")
+        if _MATCH_NAMED and isinstance(node, _MATCH_NAMED) and node.name == _BINDING_NAME:
+            raise ValueError(f"{path.name} cannot bind {_BINDING_NAME} in a pattern")
+        if _MATCH_MAPPING and isinstance(node, _MATCH_MAPPING) and node.rest == _BINDING_NAME:
+            raise ValueError(f"{path.name} cannot bind {_BINDING_NAME} in a pattern")
+
+    if not declarations:
+        return ()
+    if len(declarations) != 1:
+        raise ValueError(f"{path.name} needs a single {_BINDING_NAME} assignment")
+    tables = ast.literal_eval(declarations[0])
+    if not isinstance(tables, tuple) or any(
+        not isinstance(table, str) or not re.fullmatch(r"spine\.[a-z_][a-z0-9_]*", table)
+        for table in tables
+    ):
+        raise ValueError(f"{path.name} needs a tuple of schema-qualified {_BINDING_NAME}")
+    return tables
+
+
+def _is_non_sync_function(obj):
+    return (
+        inspect.isgeneratorfunction(obj)
+        or inspect.iscoroutinefunction(obj)
+        or inspect.isasyncgenfunction(obj)
+    )
+
+
+def _validate_query_kwargs(kwargs):
+    if not isinstance(kwargs, dict):
+        raise TypeError("query kwargs must be a dict")
+    for key, value in kwargs.items():
+        if key not in _ALLOWED_QUERY_KWARGS:
+            raise TypeError(f"unsupported psql keyword argument: {key}")
+        if key == "expect_fail":
+            if type(value) is not bool:
+                raise TypeError("expect_fail must be a bool")
+        elif key == "user":
+            if not isinstance(value, str):
+                raise TypeError("user must be a str")
+        elif value is not None and not isinstance(value, str):
+            raise TypeError(f"{key} must be a str or None")
+
+
+def _encode_query_request(sql, kwargs):
+    if not isinstance(sql, (str, bytes)):
+        raise TypeError("sql must be a str or bytes")
+    _validate_query_kwargs(kwargs)
+    payload = {"op": "query"}
+    if isinstance(sql, bytes):
+        payload["sql_b64"] = base64.b64encode(sql).decode("ascii")
+    else:
+        payload["sql"] = sql
+    if kwargs:
+        payload["kwargs"] = kwargs
+    return payload
+
+
+def _decode_query_request(msg):
+    has_sql = "sql" in msg
+    has_b64 = "sql_b64" in msg
+    if has_sql == has_b64:
+        raise TypeError("query RPC requires exactly one of sql or sql_b64")
+    if has_sql:
+        sql = msg["sql"]
+        if not isinstance(sql, str):
+            raise TypeError("sql must be a str")
+    else:
+        raw_b64 = msg["sql_b64"]
+        if not isinstance(raw_b64, str):
+            raise TypeError("sql_b64 must be a str")
+        try:
+            sql = base64.b64decode(raw_b64, validate=True)
+        except ValueError as exc:
+            raise TypeError(f"invalid base64 sql payload: {exc}") from None
+    kwargs = msg.get("kwargs", {})
+    _validate_query_kwargs(kwargs)
+    return sql, kwargs
+
+
+def _require_sync_probe(probe, name):
+    """Reject async, generator, wrapped non-sync, and non-sync callable probes before execution."""
+    stack = [(probe, 0)]
+    seen = set()
+    while stack:
+        target, depth = stack.pop()
+        if depth > 32:
+            raise ValueError(f"{name} probe callable wrapper nesting is too deep")
+        if _is_non_sync_function(target):
+            raise ValueError(f"{name} probe must be a synchronous callable")
+        obj_id = id(target)
+        if obj_id in seen:
+            continue
+        seen.add(obj_id)
+
+        wrapped = getattr(target, "__wrapped__", None)
+        if wrapped is not None and wrapped is not target:
+            stack.append((wrapped, depth + 1))
+
+        if isinstance(target, functools.partial):
+            stack.append((target.func, depth + 1))
+            continue
+        if inspect.isfunction(target) or inspect.isbuiltin(target):
+            continue
+        if isinstance(target, type):
+            if type(target) is not type:
+                meta_call = getattr(type(target), "__call__", None)
+                if meta_call is not None and not isinstance(
+                    meta_call, (types.MethodWrapperType, types.WrapperDescriptorType)
+                ):
+                    stack.append((meta_call, depth + 1))
+            new_attr = getattr(target, "__new__", None)
+            if new_attr is not None and new_attr is not object.__new__:
+                stack.append((new_attr, depth + 1))
+            init_attr = getattr(target, "__init__", None)
+            if init_attr is not None and init_attr is not object.__init__:
+                stack.append((init_attr, depth + 1))
+            continue
+        if inspect.ismethod(target):
+            stack.append((target.__func__, depth + 1))
+            continue
+        cls_call = getattr(type(target), "__call__", None)
+        if cls_call is not None and not isinstance(
+            cls_call, (types.MethodWrapperType, types.WrapperDescriptorType)
+        ):
+            stack.append((cls_call, depth + 1))
+
+
+def _reject_deferred_result(result, name):
+    if inspect.iscoroutine(result):
+        result.close()
+        raise ValueError(f"{name} probe must be synchronous, not a coroutine")
+    if inspect.isgenerator(result):
+        result.close()
+        raise ValueError(f"{name} probe must be synchronous, not a generator")
+    if inspect.isasyncgen(result):
+        raise ValueError(f"{name} probe must be synchronous, not an async generator")
+    if isinstance(result, collections.abc.AsyncIterable):
+        kind = "async iterator" if isinstance(result, collections.abc.AsyncIterator) else "async iterable"
+        raise ValueError(f"{name} probe must be synchronous, not an {kind}")
+    if inspect.isawaitable(result):
+        closer = getattr(result, "close", None)
+        if callable(closer):
+            closer()
+        raise ValueError(f"{name} probe must be synchronous, not awaitable")
+    res_type = type(result)
+    if (hasattr(res_type, "__enter__") and hasattr(res_type, "__exit__")) or (
+        hasattr(res_type, "__aenter__") and hasattr(res_type, "__aexit__")
+    ):
+        raise ValueError(f"{name} probe must be synchronous, not a context manager")
+    if isinstance(result, concurrent.futures.Future):
+        raise ValueError(f"{name} probe must be synchronous, not a Future")
+    if isinstance(result, collections.abc.Iterator):
+        closer = getattr(result, "close", None)
+        if callable(closer):
+            closer()
+        raise ValueError(f"{name} probe must be synchronous, not an iterator")
+
+
+def _raise_remote_error(error_type, message):
+    exc_cls = _RE_RAISED_TYPES.get(error_type, RuntimeError)
+    if exc_cls is RuntimeError and error_type and error_type != "RuntimeError":
+        raise RuntimeError(f"{error_type}: {message}")
+    raise exc_cls(message)
+
+
+def _run_probe_in_child(path, query):
+    nonce = secrets.token_hex(32)
+    proc = subprocess.Popen(
+        [sys.executable, "-I", "-B", str(pathlib.Path(__file__).resolve()), "--run-probe", str(path)],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+    )
+    try:
+        proc.stdin.write(json.dumps({"nonce": nonce}) + "\n")
+        proc.stdin.flush()
+        while True:
+            line = proc.stdout.readline()
+            if not line:
+                rc = proc.wait()
+                raise RuntimeError(f"{path.name} probe exited unexpectedly (rc={rc})")
+            msg = json.loads(line)
+            if not isinstance(msg, dict):
+                raise RuntimeError(f"{path.name} probe sent invalid RPC message")
+            got_nonce = msg.get("nonce")
+            if not isinstance(got_nonce, str) or not secrets.compare_digest(got_nonce, nonce):
+                raise RuntimeError(f"{path.name} probe sent unauthenticated RPC message")
+            op = msg.get("op")
+            if op == "done":
+                rc = proc.wait()
+                if rc != 0:
+                    raise RuntimeError(f"{path.name} probe exited with status {rc}")
+                return
+            if op == "error":
+                proc.wait()
+                _raise_remote_error(msg.get("type", "RuntimeError"), msg.get("msg", ""))
+            if op == "query":
+                sql, kwargs = _decode_query_request(msg)
+                try:
+                    value = query(sql, **kwargs) if kwargs else query(sql)
+                except SystemExit:
+                    raise
+                except Exception as exc:
+                    reply = {"ok": False, "type": type(exc).__name__, "msg": str(exc)}
+                else:
+                    reply = {"ok": True, "value": value}
+                proc.stdin.write(json.dumps(reply) + "\n")
+                proc.stdin.flush()
+            else:
+                raise RuntimeError(f"{path.name} probe sent invalid RPC op")
+    finally:
+        if proc.stdin is not None:
+            try:
+                proc.stdin.close()
+            except OSError:
+                pass
+        if proc.stdout is not None:
+            try:
+                proc.stdout.close()
+            except OSError:
+                pass
+        if proc.poll() is None:
+            try:
+                proc.kill()
+            except OSError:
+                pass
+        try:
+            proc.wait()
+        except OSError:
+            pass
+
+
+def run_migration_probes(query, folder=DB_DIR):
+    """Run standalone probe(psql) callbacks in isolated `-I -B` child processes."""
+    for path in _migration_probe_files(folder):
+        _declared_tables(path)
+        _run_probe_in_child(path, query)
+
+
+def declared_insert_only_tables(folder=DB_DIR):
+    return {table for path in _migration_probe_files(folder) for table in _declared_tables(path)}
+
+
+def _child_send(rpc_out, nonce, payload):
+    rpc_out.write(json.dumps({**payload, "nonce": nonce}) + "\n")
+    rpc_out.flush()
+
+
+def _child_main(probe_path_text):
+    rpc_in_fd = os.dup(0)
+    rpc_out_fd = os.dup(1)
+    devnull_fd = os.open(os.devnull, os.O_RDONLY)
+    try:
+        os.dup2(devnull_fd, 0)
+        os.dup2(2, 1)
+    finally:
+        os.close(devnull_fd)
+    rpc_in = os.fdopen(rpc_in_fd, "r", encoding="utf-8")
+    rpc_out = os.fdopen(rpc_out_fd, "w", encoding="utf-8", buffering=1)
+    old_stdin, old_stdout = sys.stdin, sys.stdout
+    devnull_stream = open(os.devnull, "r", encoding="utf-8")
+    sys.stdin = devnull_stream
+    sys.stdout = sys.stderr
+
+    nonce = ""
+    try:
+        handshake_line = rpc_in.readline()
+        if not handshake_line:
+            return 2
+        handshake = json.loads(handshake_line)
+        if not isinstance(handshake, dict) or not isinstance(handshake.get("nonce"), str) or not handshake["nonce"]:
+            return 2
+        nonce = handshake["nonce"]
+
+        def _rpc_query(sql, **kwargs):
+            _child_send(rpc_out, nonce, _encode_query_request(sql, kwargs))
+            reply_line = rpc_in.readline()
+            if not reply_line:
+                raise RuntimeError("parent harness closed RPC channel")
+            reply = json.loads(reply_line)
+            if not reply.get("ok"):
+                _raise_remote_error(reply.get("type", "RuntimeError"), reply.get("msg", ""))
+            return reply.get("value")
+
+        exit_code = 0
+        try:
+            path = pathlib.Path(probe_path_text)
+            tables = _declared_tables(path)
+            module = runpy.run_path(str(path), run_name=f"db.{path.stem}")
+            probe = module.get("probe")
+            if module.get(_BINDING_NAME, ()) != tables:
+                raise ValueError(f"{path.name} needs a literal {_BINDING_NAME} assignment")
+            if (probe is None and not tables) or (probe is not None and not callable(probe)):
+                raise ValueError(f"{path.name} needs a callable probe or an insert-only table declaration")
+            if probe is not None:
+                _require_sync_probe(probe, path.name)
+                result = probe(_rpc_query)
+                _reject_deferred_result(result, path.name)
+            _child_send(rpc_out, nonce, {"op": "done"})
+        except KeyboardInterrupt:
+            exit_code = 130
+        except BaseException as exc:
+            _child_send(rpc_out, nonce, {"op": "error", "type": type(exc).__name__, "msg": str(exc)})
+            exit_code = 1
+        return exit_code
+    finally:
+        sys.stdin = old_stdin
+        sys.stdout = old_stdout
+        devnull_stream.close()
+        rpc_in.close()
+        rpc_out.close()
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "--run-probe":
+        raise SystemExit(_child_main(sys.argv[2]))
+    raise SystemExit(2)

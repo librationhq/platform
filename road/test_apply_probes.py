@@ -1,0 +1,292 @@
+#!/usr/bin/env python3
+"""road/test_apply_probes.py: standalone tests for isolated migration probe discovery and execution (#701).
+
+Zero network, zero database, fictional data only; standard library only (Python 3.12+).
+"""
+import importlib.util
+import os
+import shutil
+import subprocess
+import tempfile
+import textwrap
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+
+
+def put(root, rel, text=""):
+    path = os.path.join(root, rel)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    return path
+
+
+class MigrationProbeDiscovery(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix="apply-probes-")
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        spec = importlib.util.spec_from_file_location("apply_harness", os.path.join(ROOT, "db", "apply_harness.py"))
+        self.harness = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.harness)
+
+    def test_runs_a_fresh_probe_in_order_and_reads_its_membership(self):
+        put(self.dir, "apply_probe_0002.py", textwrap.dedent("""\
+            INSERT_ONLY_TABLES = ("spine.example_events",)
+            def probe(query):
+                query("SELECT 'second fictional probe'")
+            """))
+        put(self.dir, "apply_probe_0001.py", textwrap.dedent("""\
+            def probe(query):
+                query("SELECT 'first fictional probe'")
+            """))
+        put(self.dir, "nested/apply_probe_hidden.py", "raise AssertionError('unexpected nested module')\n")
+        put(self.dir, "apply_probe_other.txt", "raise AssertionError('unexpected text file')\n")
+        received = []
+        self.harness.run_migration_probes(received.append, self.dir)
+        self.assertEqual(received, ["SELECT 'first fictional probe'", "SELECT 'second fictional probe'"])
+        self.assertEqual(self.harness.declared_insert_only_tables(self.dir), {"spine.example_events"})
+
+    def test_annotated_table_declaration_is_available_to_both_entries(self):
+        put(self.dir, "apply_probe_example.py",
+            'INSERT_ONLY_TABLES: tuple[str, ...] = ("spine.example_events",)\n')
+        self.assertEqual(self.harness.declared_insert_only_tables(self.dir), {"spine.example_events"})
+        self.harness.run_migration_probes(self.fail, self.dir)
+
+    def test_invalid_annotated_declarations_are_refused(self):
+        for source in (
+            'INSERT_ONLY_TABLES: tuple[str, ...] = ["spine.example_events"]',
+            'INSERT_ONLY_TABLES: tuple[str, ...] = ("example_events",)',
+            'INSERT_ONLY_TABLES: tuple[str, ...] = tuple()',
+            'INSERT_ONLY_TABLES = ()\nINSERT_ONLY_TABLES: tuple[str, ...] = ()',
+        ):
+            with self.subTest(declaration=source):
+                put(self.dir, "apply_probe_example.py", source + "\n")
+                with self.assertRaises(ValueError):
+                    self.harness.declared_insert_only_tables(self.dir)
+                with self.assertRaises(ValueError):
+                    self.harness.run_migration_probes(self.fail, self.dir)
+
+    def test_probe_assertions_and_empty_modules_fail_the_gate(self):
+        put(self.dir, "apply_probe_example.py", "def probe(query):\n    raise AssertionError('fictional refusal failed')\n")
+        with self.assertRaisesRegex(AssertionError, "fictional refusal failed"):
+            self.harness.run_migration_probes(lambda _query: None, self.dir)
+        put(self.dir, "apply_probe_example.py", "# a module with no declaration or probe\n")
+        with self.assertRaisesRegex(ValueError, "apply_probe_example.py"):
+            self.harness.run_migration_probes(lambda _query: None, self.dir)
+
+    def test_reading_membership_uses_the_literal_without_running_the_module(self):
+        put(self.dir, "apply_probe_example.py", textwrap.dedent("""\
+            INSERT_ONLY_TABLES = ("spine.example_events",)
+            raise AssertionError("membership reading ran the module")
+            """))
+        self.assertEqual(self.harness.declared_insert_only_tables(self.dir), {"spine.example_events"})
+
+    def test_custom_awaitable_and_partial_callable_probes_are_rejected(self):
+        cases = (
+            ("custom_awaitable", textwrap.dedent("""\
+                class CustomAwaitable:
+                    def __await__(self):
+                        return iter(())
+                def probe(query):
+                    return CustomAwaitable()
+                """)),
+            ("partial_async_callable", textwrap.dedent("""\
+                import functools
+                class AsyncCallableObj:
+                    async def __call__(self, query):
+                        query("SIDE_EFFECT")
+                probe = functools.partial(AsyncCallableObj())
+                """)),
+            ("partial_gen_callable", textwrap.dedent("""\
+                import functools
+                class GenCallableObj:
+                    def __call__(self, query):
+                        query("SIDE_EFFECT")
+                        yield
+                probe = functools.partial(GenCallableObj())
+                """)),
+            ("partial_custom_awaitable", textwrap.dedent("""\
+                import functools
+                class CustomAwaitable:
+                    def __await__(self):
+                        return iter(())
+                def _make(query):
+                    return CustomAwaitable()
+                probe = functools.partial(_make)
+                """)),
+        )
+        for label, source in cases:
+            with self.subTest(kind=label):
+                put(self.dir, "apply_probe_example.py", source)
+                seen = []
+                with self.assertRaisesRegex(ValueError, "synchronous"):
+                    self.harness.run_migration_probes(seen.append, self.dir)
+                self.assertEqual(seen, [])
+
+    def test_control_character_probe_filename_is_sanitized_in_errors(self):
+        put(self.dir, "apply_probe_\x1b[31mBAD.py", "def probe(query):\n    pass\n")
+        with self.assertRaises(ValueError) as ctx:
+            self.harness.declared_insert_only_tables(self.dir)
+        self.assertNotIn("\x1b", str(ctx.exception))
+        self.assertIn("invalid migration probe file", str(ctx.exception))
+
+    def test_child_process_isolates_stdio_and_early_exit_and_propagates_query_errors(self):
+        put(self.dir, "apply_probe_stdio.py", textwrap.dedent("""\
+            import os
+            import sys
+            def probe(query):
+                assert sys.stdin.read() == ""
+                os.write(1, b"")
+                print("", end="", flush=True)
+                query("SELECT 'stdio-ok'")
+            """))
+        seen = []
+        self.harness.run_migration_probes(seen.append, self.dir)
+        self.assertEqual(seen, ["SELECT 'stdio-ok'"])
+
+        put(self.dir, "apply_probe_stdio.py", textwrap.dedent("""\
+            def probe(query):
+                try:
+                    query("SELECT 'boom'")
+                except RuntimeError as exc:
+                    assert str(exc) == "query failed"
+                    return
+                raise AssertionError("query error did not propagate")
+            """))
+
+        def failing_query(_sql):
+            raise RuntimeError("query failed")
+
+        self.harness.run_migration_probes(failing_query, self.dir)
+
+        put(self.dir, "apply_probe_stdio.py", textwrap.dedent("""\
+            import os
+            def probe(query):
+                os._exit(0)
+            """))
+        with self.assertRaisesRegex(RuntimeError, "exited unexpectedly"):
+            self.harness.run_migration_probes(lambda _sql: None, self.dir)
+
+    def test_declared_tables_rejects_shadowing_and_bare_annotation(self):
+        for label, source in (
+            ("bare_ann", 'INSERT_ONLY_TABLES: tuple[str, ...]\n'),
+            ("def_shadow", 'def INSERT_ONLY_TABLES():\n    pass\n'),
+            ("import_shadow", 'import os as INSERT_ONLY_TABLES\n'),
+            ("walrus_bind", 'x = (INSERT_ONLY_TABLES := ("spine.example_events",))\n'),
+            ("param_shadow", 'def probe(INSERT_ONLY_TABLES):\n    pass\n'),
+        ):
+            with self.subTest(kind=label):
+                put(self.dir, "apply_probe_example.py", source)
+                with self.assertRaises(ValueError):
+                    self.harness.declared_insert_only_tables(self.dir)
+
+    def test_forged_fd_rpc_and_fake_async_iterator_and_metaclass_are_rejected(self):
+        put(self.dir, "apply_probe_spoof.py", textwrap.dedent("""\
+            import os
+            def probe(query):
+                for fd in range(3, 65):
+                    try:
+                        os.write(fd, b'{"op": "done"}\\n')
+                    except OSError:
+                        pass
+                os._exit(0)
+            """))
+        with self.assertRaisesRegex(RuntimeError, "unauthenticated|exited unexpectedly"):
+            self.harness.run_migration_probes(lambda _sql: None, self.dir)
+        os.unlink(os.path.join(self.dir, "apply_probe_spoof.py"))
+
+        put(self.dir, "apply_probe_asynciter.py", textwrap.dedent("""\
+            class FakeAsyncIter:
+                def __aiter__(self):
+                    return self
+                async def __anext__(self):
+                    raise StopAsyncIteration
+            def probe(query):
+                return FakeAsyncIter()
+            """))
+        with self.assertRaisesRegex(ValueError, "async iterator"):
+            self.harness.run_migration_probes(lambda _sql: None, self.dir)
+        os.unlink(os.path.join(self.dir, "apply_probe_asynciter.py"))
+
+        put(self.dir, "apply_probe_meta.py", textwrap.dedent("""\
+            class Meta(type):
+                async def __call__(cls, query):
+                    query("SIDE_EFFECT")
+            class probe(metaclass=Meta):
+                pass
+            """))
+        seen = []
+        with self.assertRaisesRegex(ValueError, "synchronous"):
+            self.harness.run_migration_probes(seen.append, self.dir)
+        self.assertEqual(seen, [])
+
+    def test_psql_kwargs_bytes_and_system_exit_cannot_be_swallowed(self):
+        orig_run = self.harness.run
+        recorded = []
+
+        def fake_run(*args, stdin=None, check=True, timeout=60):
+            recorded.append((args, stdin))
+            if b"FAIL_NOW" in stdin:
+                return subprocess.CompletedProcess(args, 0, b"unexpected\n", b"")
+            return subprocess.CompletedProcess(args, 0, b"ok\n", b"")
+
+        self.harness.run = fake_run
+        try:
+            put(self.dir, "apply_probe_kw.py", textwrap.dedent("""\
+                def probe(psql):
+                    assert psql(b"SELECT 'bytes';", user="spine_app") == "ok"
+                    assert psql("SELECT 'named';", tenant="00000000-0000-4000-8000-000000000001") == "ok"
+                """))
+            self.harness.run_migration_probes(self.harness.psql, self.dir)
+            self.assertEqual(len(recorded), 2)
+            self.assertEqual(recorded[0][1], b"SELECT 'bytes';")
+            self.assertIn("spine_app", recorded[0][0])
+            self.assertIn(b"SET app.tenant_id = '00000000-0000-4000-8000-000000000001';", recorded[1][1])
+            os.unlink(os.path.join(self.dir, "apply_probe_kw.py"))
+
+            # Probe cannot catch SystemExit raised by parent's psql(expect_fail=True).
+            put(self.dir, "apply_probe_swallow.py", textwrap.dedent("""\
+                def probe(psql):
+                    try:
+                        psql("SELECT 'FAIL_NOW';", expect_fail=True, named="guard_name")
+                    except BaseException:
+                        return
+                """))
+            with self.assertRaisesRegex(SystemExit, "expected refusal"):
+                self.harness.run_migration_probes(self.harness.psql, self.dir)
+            os.unlink(os.path.join(self.dir, "apply_probe_swallow.py"))
+
+            # Bad sql type or disallowed kwargs fail cleanly with TypeError.
+            for label, call_expr in (
+                ("bad_sql", 'psql(123)'),
+                ("bridge", 'psql("SELECT 1;", bridge="x")'),
+                ("named_type", 'psql("SELECT 1;", named=42)'),
+                ("tenant_type", 'psql("SELECT 1;", tenant=42)'),
+            ):
+                with self.subTest(case=label):
+                    put(self.dir, "apply_probe_bad.py", f"def probe(psql):\n    {call_expr}\n")
+                    with self.assertRaises(TypeError):
+                        self.harness.run_migration_probes(self.harness.psql, self.dir)
+        finally:
+            self.harness.run = orig_run
+
+    def test_parent_rejects_malformed_query_rpc_kwargs_and_base64(self):
+        from road import apply_probes
+        with self.assertRaises(TypeError):
+            apply_probes._decode_query_request({"sql": "SELECT 1;", "sql_b64": "QQ=="})
+        with self.assertRaises(TypeError):
+            apply_probes._decode_query_request({"sql_b64": "not-base64!"})
+        with self.assertRaises(TypeError):
+            apply_probes._decode_query_request({"sql": "SELECT 1;", "kwargs": {"bridge": "forged"}})
+        with self.assertRaises(TypeError):
+            apply_probes._decode_query_request({"sql": "SELECT 1;", "kwargs": {"expect_fail": 1}})
+        self.assertEqual(
+            apply_probes._decode_query_request({"sql_b64": "U0VMRUNUIDE7"}),
+            (b"SELECT 1;", {}),
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
