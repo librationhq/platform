@@ -28,6 +28,7 @@ from packages.spine.notify.freeze import set_freeze  # noqa: E402
 from packages.spine.notify.living_audience import PARK_KIND  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests._approver_seed import _DUMMY_BCRYPT  # noqa: E402
 from packages.spine.understand.health_store import DbProviderHealth  # noqa: E402
 
 T1 = "00000000-0000-4000-8000-0000000008e1"
@@ -88,6 +89,13 @@ class HarmRiskPagingPgTest(unittest.TestCase):
                 )
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
                 cur.execute(
+                    "INSERT INTO spine.operators "
+                    "(tenant_id, handle, display_name, password_hash, active) "
+                    "VALUES (%s, %s, %s, %s, TRUE) "
+                    "ON CONFLICT (tenant_id, handle) DO NOTHING",
+                    (tid, seat, f"Seat {seat}", _DUMMY_BCRYPT),
+                )
+                cur.execute(
                     "INSERT INTO spine.oncall_contacts (tenant_id, contact_ref) "
                     "VALUES (%s, %s) ON CONFLICT DO NOTHING",
                     (tid, seat),
@@ -100,6 +108,13 @@ class HarmRiskPagingPgTest(unittest.TestCase):
                 )
             # Backup slot on T5 for R2-F1 overdue escalation witness
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T5,))
+            cur.execute(
+                "INSERT INTO spine.operators "
+                "(tenant_id, handle, display_name, password_hash, active) "
+                "VALUES (%s, %s, %s, %s, TRUE) "
+                "ON CONFLICT (tenant_id, handle) DO NOTHING",
+                (T5, BACKUP_T5, f"Seat {BACKUP_T5}", _DUMMY_BCRYPT),
+            )
             cur.execute(
                 "INSERT INTO spine.oncall_roster (tenant_id, revision, slot, "
                 "seat_ref, endpoint, set_by) VALUES (%s, 1, 'backup', %s, "
@@ -146,6 +161,16 @@ class HarmRiskPagingPgTest(unittest.TestCase):
                     frozen=False,
                     tenant_id=None,
                 )
+
+    def _resolve_open_episodes(self, tenant_id: str) -> None:
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant_id,))
+            cur.execute(
+                "UPDATE spine.harm_risk_episodes "
+                "SET resolved_at = GREATEST(opened_at, last_observed_at, now()) "
+                "WHERE tenant_id = %s AND resolved_at IS NULL",
+                (tenant_id,),
+            )
 
     def _new_card(self, tenant_id: str) -> str:
         with self.admin.cursor() as cur:
@@ -601,6 +626,7 @@ class HarmRiskPagingPgTest(unittest.TestCase):
     def test_06_r1_f1_window_at_none_pages_and_delivers_harm_risk(self):
         self._reset_global_signals()
         self.addCleanup(self._reset_global_signals)
+        self.addCleanup(self._resolve_open_episodes, T3)
 
         health = DbProviderHealth(
             lambda: psycopg.connect(db_util.DSN, autocommit=True),

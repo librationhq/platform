@@ -56,6 +56,15 @@ from packages.spine.understand.pipeline import BREAKER, BUDGETS, NO_INPUT_KIND
 
 log = logging.getLogger(__name__)
 
+
+def _is_fatal_world_error(conn, exc: BaseException) -> bool:
+    """Return True iff `exc` signals a closed/broken DB connection or fatal
+    environment outage (`psycopg.InterfaceError`, `OSError`, `MemoryError`)."""
+    if (getattr(conn, "closed", False) is True
+            or getattr(conn, "broken", False) is True):
+        return True
+    return isinstance(exc, (psycopg.InterfaceError, OSError, MemoryError))
+
 # ── Closed vocabularies (mirrored in migration 0172) ─────────────────────────
 MODEL_SUBJECT_KIND = "harm_risk_model"
 NOTIFY_SUBJECT_KIND = "harm_risk_notify"
@@ -651,6 +660,8 @@ def _collect_breaker_open(
                 policy=policy,
             )
         except Exception as exc:  # noqa: BLE001 — per-row isolation
+            if _is_fatal_world_error(conn, exc):
+                raise
             err_name = type(exc).__name__
             err_msg = (
                 f"{err_name}: {exc}"
@@ -1185,6 +1196,8 @@ def sweep_harm_risk_pages(
                         conn, tenant_id=tenant_id, now=now_utc, policy=pol
                     )
         except Exception as exc:  # noqa: BLE001 — per-detector isolation
+            if _is_fatal_world_error(conn, exc):
+                raise
             err_name = type(exc).__name__
             log.warning(
                 "harm_risk_paging detector failed: signal_kind=%s error_type=%s",

@@ -1670,6 +1670,61 @@ class HarmRiskPagingEngineTest(unittest.TestCase):
             rep["page"].get("harm_risk_unconfigured"), "oncall_contact", rep["page"]
         )
 
+    def test_fatal_world_errors_escape_breaker_row_and_detector_isolation(self):
+        for exc_cls in (psycopg.InterfaceError, OSError, MemoryError):
+            with self.subTest(scope="breaker_row", exc=exc_cls.__name__):
+                db = _InMemoryHarmRiskDB(session_tenant=T1)
+                db.provider_health = [
+                    ("anthropic", NOW - timedelta(seconds=15), [[False, 25000]] * 4)
+                ]
+                row_errors: list[str] = []
+                with patch.object(
+                    hrp, "evaluate_breaker_open", side_effect=exc_cls("fatal outage")
+                ), self.assertRaises(exc_cls):
+                    hrp._collect_breaker_open(
+                        db,
+                        tenant_id=T1,
+                        now=NOW,
+                        policy=hrp.HarmRiskPolicy(),
+                        row_errors=row_errors,
+                    )
+                self.assertEqual(row_errors, [])
+
+            with self.subTest(scope="sweep_detector", exc=exc_cls.__name__):
+                db = _InMemoryHarmRiskDB(session_tenant=T1)
+                with patch.object(
+                    hrp,
+                    "_collect_breaker_open",
+                    side_effect=exc_cls("fatal outage"),
+                ), patch.object(
+                    hrp,
+                    "_DETECTORS",
+                    ((hrp.BREAKER_OPEN, hrp._collect_breaker_open),),
+                ), self.assertRaises(exc_cls):
+                    hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=NOW)
+
+        with self.subTest(scope="dead_conn_broken"):
+            db = _InMemoryHarmRiskDB(session_tenant=T1)
+
+            def _break_conn(*_args, **_kwargs):
+                db.broken = True
+                raise RuntimeError("socket dropped")
+
+            with patch.object(
+                hrp, "_collect_breaker_open", side_effect=_break_conn
+            ), patch.object(
+                hrp,
+                "_DETECTORS",
+                ((hrp.BREAKER_OPEN, hrp._collect_breaker_open),),
+            ), self.assertRaises(RuntimeError):
+                hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=NOW)
+
+    def test_sweep_stale_pages_refuses_bare_str_or_bytes_subject_kinds(self):
+        db = _InMemoryHarmRiskDB(session_tenant=T1)
+        for bad in ("harm_risk_model", b"harm_risk_model"):
+            with self.subTest(bad=bad), self.assertRaises(TypeError):
+                paging.sweep_stale_pages(db, tenant_id=T1, subject_kinds=bad)
+
 
 if __name__ == "__main__":
     unittest.main()

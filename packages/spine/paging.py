@@ -544,6 +544,10 @@ def sweep_stale_pages(conn, *, tenant_id: str,
     pages in that subject set are sealed (used by `worker._page_lane` when
     `calendar_window` is unconfigured so any-hour harm-risk pages still
     escalate on overdue ack)."""
+    if isinstance(subject_kinds, (str, bytes)):
+        raise TypeError(
+            "subject_kinds must be a sequence of strings, not str/bytes"
+        )
     with _read_snapshot(conn):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
