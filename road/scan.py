@@ -13,7 +13,7 @@ _FILE_USERINFO, _HEX_ESC = re.compile(r"(?i:(file:[\\/]{2,}+))(?:[^/\r\n\"'`<>\\
 _BOUNDARY_ESC, _TOKEN_TAIL = re.compile(r"\\[nrtfv](?=(?:[/\\]|(?i:file:)|[A-Za-z][:|]))"), re.compile(r"[^\s\"'`<>,;|()\[\]{}]*+")
 _HOMOGLYPHS = str.maketrans({"\u2044": "/", "\u2215": "/", "\uff0f": "/", "\u29f8": "/", "\u2216": "\\", "\u29f9": "\\", "\uff3c": "\\", "\uff1a": ":"})
 _ESC_STR, _C1_STR, _WS_CTRL, _HEX = {"P", "X", "^", "_"}, {"\x90", "\x98", "\x9e", "\x9f"}, "\t\r\x0b\x0c\x85", frozenset("0123456789abcdefABCDEF")
-_STR_INTRO, _BS_RUN, _CSI_OPEN = ("\x1b]", "\x1bP", "\x1bX", "\x1b^", "\x1b_", "\x90", "\x98", "\x9d", "\x9e", "\x9f"), re.compile(r"\\{2,}"), re.compile(r"(?:\x1b\[|\x9b)[\x20-\x3f]*+(?![\x40-\x7e])")
+_STR_INTRO, _BS_RUN, _CSI_OPEN, _PCT_HEX = ("\x1b]", "\x1bP", "\x1bX", "\x1b^", "\x1b_", "\x90", "\x98", "\x9d", "\x9e", "\x9f"), re.compile(r"\\{2,}"), re.compile(r"(?:\x1b\[|\x9b)[\x20-\x3f]*+(?![\x40-\x7e])"), re.compile(r"%[0-9A-Fa-f]{2}")
 _OSC_END, _STR_END, _DCS_HDR, _OSC_AB, _STR_AB = re.compile(r"[\x07\x9c\x18\x1a]|\x1b\\"), re.compile(r"[\x9c\x18\x1a]|\x1b\\"), re.compile(r"[\x30-\x3f]*+[\x20-\x2f]*+[\x40-\x5b\x5d-\x7e]"), re.compile(r"[\x07\x9c\x18\x1a]|\x1b\\|(?=\x1b(?!\\)|[\x80-\x9f])"), re.compile(r"[\x9c\x18\x1a]|\x1b\\|(?=\x1b(?!\\)|[\x80-\x9f])")
 _S, _ACCT, _U_ACCT, _H_ACCT = r"[\\/]", r"\.*+[\w-]", r"(?!libration-ci(?![\w.-]))\.*+[\w-]", r"(?![nrt](?![\w.-]))\.*+[\w-]"
 _CONT_WORDS = ("users", "home", "private", "var", "mnt", "cygdrive", "system", "volumes", "wsl", "unc", "device", "file:", ":", "|")
@@ -77,7 +77,8 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
                     if len(v) == 6 or (len(v) > 2 and v[-1] in "/\\"): break
                 elif len(v) == 5 or (len(v) == 2 and (v[1] in ":|" or (v[1] not in "iI" if v[0] in "fF" else True))): break
             elif v[0] == "%" and ((lv := len(v)) in (2, 3, 4, 6, 9)):
-                if (lv == 2 and v[1] not in _HEX) or (lv == 3 and (v[2] not in _HEX or (v[1] + v[2]).lower() in ("2f", "5c"))): break
+                if (lv == 2 and v[1] not in _HEX) or (lv == 3 and v[2] not in _HEX): return ""
+                if lv == 3 and (v[1] + v[2]).lower() in ("2f", "5c"): break
                 if (lv == 4 and v[1] in "4567" and (v[1] + v[2]).lower() not in ("46", "66") and v[3] not in ":|%\\") or (lv == 6 and v[1] in "4567" and (v[1] + v[2]).lower() not in ("46", "66") and v[3] == "%" and v[4] in "01234567" and (v[4] + v[5]).lower() not in ("25", "3a", "7c", "5c")) or (lv == 9 and "".join(v) == "%25%25%25"): return ""
         return "".join(v)
     def _is_cont(buf, nx):
@@ -128,7 +129,7 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
     while i < n:
         c = text[i]
         if not csi and " " <= c <= "~":
-            if c in "%\\": last_esc = len(out)
+            if c == "\\" or (c in _HEX and len(out) >= 2 and out[-2] == "%" and out[-1] in _HEX): last_esc = len(out)
             out.append(c); i += 1; continue
         if not csi and (c in _WS_CTRL or c == "\n"): out.append(" " if c != "\n" else c); i += 1; continue
         if (res := step_ctrl(i, csi, True)) is not None:
@@ -158,11 +159,11 @@ def _pct_cut(ch):
         k = q
         if ch[q + 1:q + 2] not in "289abAB": break
     return k if k < len(ch) else max(0, len(ch) - 24)
-def _tail_pending(d): return bool(d) and (d[-1] in "%\\\ufffd" or d[-2:-1] == "%" or ((p := d.rfind("\\", max(0, len(d) - 131))) != -1 and (((t := d[p + 1:])[0] == "x" and len(t) < 3) or (t[0] == "u" and (len(t) < 5 or (t[:2] == "u{" and "}" not in t and len(t) < 9))) or (t[0] == "U" and len(t) < 9) or (t[0] == "N" and (len(t) == 1 or (t[:2] == "N{" and "}" not in t and "{" not in t[2:]))))))
+def _tail_pending(d): return bool(d) and (d[-1] in "%\\\ufffd" or (d[-2:-1] == "%" and d[-1] in _HEX) or ((p := d.rfind("\\", max(0, len(d) - 131))) != -1 and (((t := d[p + 1:])[0] == "x" and len(t) < 3) or (t[0] == "u" and (len(t) < 5 or (t[:2] == "u{" and "}" not in t and len(t) < 9))) or (t[0] == "U" and len(t) < 9) or (t[0] == "N" and (len(t) == 1 or (t[:2] == "N{" and "}" not in t and "{" not in t[2:]))))))
 def _dec(s, r=2, flat=False):
     if len(s) == 3 and s[0] == "%" and s[1] in _HEX and s[2] in _HEX and (b := int(s[1:], 16)) < 0x80: return chr(b)
     for _ in range(r):
-        t = unquote(s) if "%" in s else s
+        t = unquote(s) if ("%" in s and _PCT_HEX.search(s)) else s
         if "\\\\" in t: t = _BS_RUN.sub(r"\\", t) if flat else t.replace("\\\\", "\\")
         if "\\" in t: t = _HEX_ESC.sub(_decode_hex, t)
         if t == s: break
@@ -189,7 +190,7 @@ def _normalize_views(text):
             nxt_front = []
             for v in frontier:
                 if v in expanded or ("%" not in v and "\\" not in v): continue
-                expanded.add(v); raw = unquote(v) if "%" in v else v
+                expanded.add(v); raw = unquote(v) if ("%" in v and _PCT_HEX.search(v)) else v
                 u1 = _HEX_ESC.sub(_decode_hex, raw) if "\\" in raw else raw
                 u2 = _HEX_ESC.sub(_decode_hex, raw.replace("\\\\", "\\")) if "\\\\" in raw else u1
                 outs = tuple(dict.fromkeys((u1, u2, *([_dec(raw, 1, True)] if "\\\\\\" in raw else ()))))
