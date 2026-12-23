@@ -644,6 +644,64 @@ def _check_implicated_claims(
             raise LookupError("card_not_found")
 
 
+def actor_is_implicated_cur(
+    cur,
+    *,
+    tenant_id: str,
+    actor_ref: object,
+    implicated_refs,
+    fail_closed_on_empty: bool = False,
+) -> bool:
+    """Shared Floor-2 W6-3 implication check for store & route callers.
+
+    - Uses exact ``type(implicated_refs) in (list, tuple, set, frozenset)``
+      (defeats ``FalsyList`` / custom container subclasses) and materializes
+      ``refs = tuple(implicated_refs)`` once (defeats ``FlipList`` double
+      iteration).
+    - When ``fail_closed_on_empty=True`` (elevated cards), ``None`` or empty
+      ``implicated_refs`` fails closed (returns ``True``), matching
+      ``paging._cards_implicate_seat_sql``, ``appeal.py``, and ``retention.py``.
+    - Fails closed if ``actor_ref`` fails canonicalization or if ANY element of
+      non-empty ``refs`` is ``None`` or fails ``_canonical_seat_ref_parts``.
+    - Delegates to ``_check_implicated_claims`` for Unicode 16.0 NFKC +
+      casefold + invisible-character stripping, tenant-scoped
+      ``spine.operators`` UUID alias matching, and distinct case-sensitive
+      operator row non-fusion.
+    """
+    actor_parts = _canonical_seat_ref_parts(actor_ref)
+    if actor_parts is None:
+        return True
+    if implicated_refs is None:
+        return fail_closed_on_empty
+    if type(implicated_refs) not in (list, tuple, set, frozenset):
+        return True
+    refs = tuple(implicated_refs)
+    if not refs:
+        return fail_closed_on_empty
+    for ref in refs:
+        if _canonical_seat_ref_parts(ref) is None:
+            return True
+
+    def _fetch_ops():
+        cur.execute(
+            "SELECT operator_id::text, handle FROM spine.operators "
+            "WHERE tenant_id = %s",
+            (tenant_id,),
+        )
+        return cur.fetchall()
+
+    try:
+        _check_implicated_claims(
+            caller_parts=[actor_parts],
+            has_unparseable_caller=False,
+            implicated_refs=refs,
+            operators_iter=_fetch_ops,
+        )
+    except LookupError:
+        return True
+    return False
+
+
 def _assert_not_implicated_elevated(
     cur,
     *,

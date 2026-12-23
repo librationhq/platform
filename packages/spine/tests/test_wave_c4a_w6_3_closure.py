@@ -171,6 +171,8 @@ class WaveC4AZeroDBTests(unittest.TestCase):
                 return (implicated_refs,)
             if q.startswith("SELECT c.implicated_refs, EXISTS"):
                 return (implicated_refs, elevated)
+            if q.startswith("SELECT report_id, shield_level FROM spine.reports"):
+                return ("__rows__", [(REPORT_1, "elevated" if elevated else "default")])
             if q.startswith("SELECT EXISTS (SELECT 1 FROM spine.reports") or "shield_level = 'elevated'" in q:
                 return (elevated,)
             if q.startswith("SELECT bool_or(shield_level = 'elevated')"):
@@ -200,6 +202,7 @@ class WaveC4AZeroDBTests(unittest.TestCase):
         self,
         *,
         implicated_refs=None,
+        elevated: bool = False,
         fictional: bool = True,
         operators: list[tuple[str, str]] | None = None,
     ) -> _FakeConn:
@@ -228,6 +231,8 @@ class WaveC4AZeroDBTests(unittest.TestCase):
                 if "FOR SHARE" in q:
                     return ("__rows__", [(REPORT_1,)])
                 return (REPORT_1,)
+            if q.startswith("SELECT EXISTS (SELECT 1 FROM spine.reports"):
+                return (elevated,)
             if q.startswith("SELECT operator_id::text, handle FROM spine.operators"):
                 return ("__rows__", ops)
             if q.startswith("SELECT operator_id, handle FROM spine.operators"):
@@ -295,7 +300,6 @@ class WaveC4AZeroDBTests(unittest.TestCase):
             ("default_shield_implicated", False, [IMP_SEAT], IMP_SEAT),
             ("elevated_machine", True, [IMP_SEAT], None),
             ("elevated_clean_human", True, [IMP_SEAT], CLEAN_SEAT),
-            ("elevated_empty_refs_clean_human", True, None, CLEAN_SEAT),
         ):
             with self.subTest(case=label):
                 conn = self._wo_conn(implicated_refs=refs, elevated=elevated)
@@ -304,6 +308,173 @@ class WaveC4AZeroDBTests(unittest.TestCase):
                     cause="released", actor_ref=actor,
                 )
                 self.assertEqual(len(conn.writes), 2)
+
+    def test_workorder_close_elevated_empty_or_null_refs_fails_closed(self):
+        for refs in (None, []):
+            with self.subTest(refs=refs):
+                conn = self._wo_conn(implicated_refs=refs, elevated=True)
+                with self.assertRaises(wo_store.WorkOrderImplicatedRefused):
+                    wo_store.close_work_order(
+                        conn, tenant_id=TENANT, wo_id=WO_1,
+                        cause="released", actor_ref=CLEAN_SEAT,
+                    )
+                self.assertEqual(conn.writes, [])
+
+    def test_shared_helper_defeats_falsy_and_flip_list_subclasses(self):
+        from packages.spine.console.ledger import actor_is_implicated_cur
+
+        class _FalsyList(list):
+            def __bool__(self):
+                return False
+
+        class _FlipList:
+            def __init__(self):
+                self._n = 0
+
+            def __iter__(self):
+                self._n += 1
+                if self._n == 1:
+                    return iter(["other-seat"])
+                return iter([IMP_SEAT])
+
+        # Real FlipList subclass of list (double-iteration spoof)
+        class _FlipListSub(list):
+            def __init__(self):
+                super().__init__(["other-seat"])
+                self._n = 0
+
+            def __iter__(self):
+                self._n += 1
+                if self._n == 1:
+                    return iter(["other-seat"])
+                return iter([IMP_SEAT])
+
+        conn = self._wo_conn(implicated_refs=["other-seat"], elevated=True)
+        with conn.cursor() as cur:
+            self.assertTrue(
+                actor_is_implicated_cur(
+                    cur, tenant_id=TENANT, actor_ref=CLEAN_SEAT,
+                    implicated_refs=_FalsyList([IMP_SEAT]),
+                )
+            )
+            self.assertTrue(
+                actor_is_implicated_cur(
+                    cur, tenant_id=TENANT, actor_ref=CLEAN_SEAT,
+                    implicated_refs=_FlipList(),
+                )
+            )
+            # Exact-type check defeats list subclasses before __iter__ is ever called!
+            flip_sub = _FlipListSub()
+            self.assertTrue(
+                actor_is_implicated_cur(
+                    cur, tenant_id=TENANT, actor_ref=CLEAN_SEAT,
+                    implicated_refs=flip_sub,
+                )
+            )
+            self.assertEqual(flip_sub._n, 0)
+
+    def test_manual_fallback_enforces_locked_active_non_shield_and_appeal_reread(self):
+        from packages.spine.paging import APPEAL_KIND
+
+        events: list[str] = []
+        appeal_reads = {"n": 0}
+        card_a = str(uuid.uuid4())
+        card_b = str(uuid.uuid4())
+        appeal_id = str(uuid.uuid4())
+        op = _op(DESK_SEAT, OP_DESK_ID)
+
+        def _make_conn(*, active: bool = True, flip_appeal: bool = False):
+            def handler(q, params, cur):
+                if q == "SELECT spine.current_tenant()":
+                    return (TENANT,)
+                if q == "SHOW transaction_isolation":
+                    events.append("show_iso")
+                    return ("read committed",)
+                if q.startswith("SELECT o.operator_id FROM spine.operators o"):
+                    events.append("operators_for_share")
+                    return ("__rows__", [(OP_DESK_ID,)])
+                if "LOCK TABLE spine.operator_roles IN SHARE MODE" in q:
+                    events.append("operator_roles_share")
+                    return None
+                if q.startswith("SELECT o.active FROM spine.operators o"):
+                    events.append("check_active")
+                    return (active,)
+                if "FROM spine.operator_roles" in q:
+                    events.append("check_shield")
+                    return (False,)
+                if q.startswith("SELECT p.subject_kind, p.subject_id, p.card_id"):
+                    events.append("read_meta")
+                    return (APPEAL_KIND, appeal_id, card_a, None, None)
+                if q.startswith("SELECT 1 FROM spine.cards"):
+                    events.append(f"lock_cards:{params[1]}")
+                    return (1,)
+                if q.startswith("SELECT 1 FROM spine.reports"):
+                    events.append(f"lock_reports:{params[1]}")
+                    return (1,)
+                if q.startswith("SELECT ap.card_id,"):
+                    appeal_reads["n"] += 1
+                    events.append(f"lock_appeal:{appeal_reads['n']}")
+                    if flip_appeal and appeal_reads["n"] == 1:
+                        return (card_b, None)
+                    return (None, None)
+                if q.startswith("SELECT EXISTS (SELECT 1 FROM spine.pages p"):
+                    events.append("check_implicated")
+                    return (False,)
+                raise AssertionError(f"Unexpected manual-fallback SQL: {q}")
+
+            return _FakeConn(handler)
+
+        prev = app.dependency_overrides.get(require_operator)
+        prev_ns = app.dependency_overrides.get(oncall_roster._require_non_shield_roster_operator)
+        app.dependency_overrides[require_operator] = lambda: op
+        app.dependency_overrides[oncall_roster._require_non_shield_roster_operator] = lambda: op
+        try:
+            # 1. Deactivated operator refused with 403 after lock, zero record() write
+            with (
+                mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT}),
+                mock.patch.object(oncall_roster, "_conn", return_value=_make_conn(active=False)),
+                mock.patch.object(oncall_roster, "record") as rec,
+            ):
+                r_inactive = TestClient(app).post(
+                    f"/api/console/pages/{PAGE_1}/manual-fallback",
+                    json={"outcome": "attempted"},
+                )
+            self.assertEqual(r_inactive.status_code, 403, r_inactive.text)
+            rec.assert_not_called()
+
+            # 2. Appeal card set changed after initial meta read -> aborts & retries cleanly
+            events.clear()
+            appeal_reads["n"] = 0
+            with (
+                mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT}),
+                mock.patch.object(oncall_roster, "_conn", return_value=_make_conn(active=True, flip_appeal=True)),
+                mock.patch.object(oncall_roster, "record") as rec,
+            ):
+                r_retry = TestClient(app).post(
+                    f"/api/console/pages/{PAGE_1}/manual-fallback",
+                    json={"outcome": "attempted"},
+                )
+            self.assertEqual(r_retry.status_code, 200, r_retry.text)
+            self.assertEqual(appeal_reads["n"], 2)
+            self.assertEqual(events[:7], [
+                "check_shield",
+                "show_iso",
+                "operators_for_share",
+                "operator_roles_share",
+                "check_active",
+                "check_shield",
+                "read_meta",
+            ])
+            rec.assert_called_once()
+        finally:
+            if prev is None:
+                app.dependency_overrides.pop(require_operator, None)
+            else:
+                app.dependency_overrides[require_operator] = prev
+            if prev_ns is None:
+                app.dependency_overrides.pop(oncall_roster._require_non_shield_roster_operator, None)
+            else:
+                app.dependency_overrides[oncall_roster._require_non_shield_roster_operator] = prev_ns
 
     def test_console_close_work_order_flat_404_and_race_mapping(self):
         env = {"SPINE_TENANT_ID": TENANT}
@@ -327,8 +498,8 @@ class WaveC4AZeroDBTests(unittest.TestCase):
             self.assertEqual(r.status_code, 404, r.text)
             self.assertEqual(r.json(), {"detail": console_api._FLAT_MISS_WORK_ORDER})
 
-            # Race: pre-check saw None, store raises LookupError.
-            race_conn = self._wo_conn(implicated_refs=None, elevated=True)
+            # Race: pre-check saw disjoint refs, store raises LookupError.
+            race_conn = self._wo_conn(implicated_refs=["other-seat"], elevated=True)
             with (
                 mock.patch.dict(os.environ, env),
                 mock.patch.object(console_api, "_open_conn", return_value=race_conn),
@@ -384,10 +555,27 @@ class WaveC4AZeroDBTests(unittest.TestCase):
                 askable_mock.assert_not_called()
                 self.assertEqual(conn.writes, [])
 
-    def test_ride_back_approve_allows_clean_operator_on_empty_or_disjoint_refs(self):
-        for refs in (None, [], [IMP_SEAT]):
+    def test_ride_back_approve_elevated_empty_or_null_refs_fails_closed(self):
+        for refs in (None, []):
             with self.subTest(refs=refs):
-                conn = self._rb_conn(implicated_refs=refs)
+                conn = self._rb_conn(implicated_refs=refs, elevated=True)
+                askable_mock = mock.Mock(return_value=(False, "elevated"))
+                with (
+                    mock.patch.object(ride_back, "require_active_non_shield_operator"),
+                    mock.patch.object(ride_back, "askable", askable_mock),
+                ):
+                    with self.assertRaises(LookupError):
+                        ride_back.approve(
+                            conn, tenant_id=TENANT, card_id=CARD_1,
+                            approver_ref=CLEAN_SEAT, reason=REASON,
+                        )
+                askable_mock.assert_not_called()
+                self.assertEqual(conn.writes, [])
+
+    def test_ride_back_approve_allows_clean_operator_on_empty_or_disjoint_refs(self):
+        for elevated, refs in ((False, None), (False, []), (True, [IMP_SEAT])):
+            with self.subTest(elevated=elevated, refs=refs):
+                conn = self._rb_conn(implicated_refs=refs, elevated=elevated)
                 askable_mock = mock.Mock(return_value=(False, "elevated"))
                 with (
                     mock.patch.object(ride_back, "require_active_non_shield_operator"),
@@ -575,8 +763,8 @@ class WaveC4ALivePGTests(unittest.TestCase):
             ).fetchone()[0]
             self.assertEqual(cur_state, state)
 
-        # UUID alias + corrupted non-empty refs fail closed
-        for bad_refs in ([f"{{{self.op_imp_id.upper()}}}"], ["\u200b"], [CLEAN_SEAT, None]):
+        # UUID alias + corrupted non-empty refs + pre-routing elevated empty/NULL fail closed
+        for bad_refs in ([f"{{{self.op_imp_id.upper()}}}"], ["\u200b"], [CLEAN_SEAT, None], None, []):
             c = self._seed_card(implicated_refs=bad_refs)
             w = self._seed_wo(c, state="linked")
             r = self.client.post(f"/api/console/work-orders/{w}/close", json={"cause": "done"})
@@ -619,11 +807,19 @@ class WaveC4ALivePGTests(unittest.TestCase):
             self.assertEqual((r.status_code, r.json()), (404, {"detail": console_api._FLAT_MISS}), label)
             self.assertEqual((r.status_code, r.json()), (miss.status_code, miss.json()), label)
 
-        # Clean operator passes W6-3 on elevated card with empty implicated_refs and reaches askable()'s 409 refusal
+        # Clean operator on elevated card with empty implicated_refs fails closed (404, no 409 oracle!)
         self._sign_in(CLEAN_SEAT)
         el = self.client.post(f"/api/console/cards/{elevated_empty}/ride-back", json={"reason": REASON})
-        self.assertEqual(el.status_code, 409, el.text)
-        self.assertIn("the ride-back ask is refused:", el.json()["detail"])
+        self.assertEqual((el.status_code, el.json()), (404, {"detail": console_api._FLAT_MISS}))
+
+        # Clean operator on default-shield card with empty implicated_refs reaches askable()'s 409 refusal
+        default_empty = self._seed_card(
+            implicated_refs=None,
+            shield_level="default", base="active", resolve="work_done",
+        )
+        ok_default = self.client.post(f"/api/console/cards/{default_empty}/ride-back", json={"reason": REASON})
+        self.assertEqual(ok_default.status_code, 409, ok_default.text)
+        self.assertIn("the ride-back ask is refused:", ok_default.json()["detail"])
 
     def test_dispatch_manual_required_fallback_and_ack_w6_3_live_pg(self):
         # 1. Direct elevated card implicating IMP_SEAT with Unicode wrapper

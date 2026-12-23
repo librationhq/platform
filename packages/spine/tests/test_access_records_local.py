@@ -32,11 +32,17 @@ BUNDLE = {"events": [{"card_id": CARD, "payload": {"words": "fictional proof tex
 
 class AccessRecords(unittest.TestCase):
     def setUp(self):
-        self.conn = MagicMock(autocommit=True, closed=False, broken=False)
+        self.conn = MagicMock(autocommit=True, closed=False, broken=False, isolation_level=None)
         self.conn.info.transaction_status = TransactionStatus.IDLE
         self.cursor = self.conn.cursor.return_value.__enter__.return_value
         self.cursor.fetchone.side_effect = lambda: (
-            (False,)
+            ("read committed",)
+            if (self.cursor.execute.call_args
+                and self.cursor.execute.call_args.args[0] == "SHOW transaction_isolation")
+            else (True,)
+            if (self.cursor.execute.call_args
+                and self.cursor.execute.call_args.args[0].startswith("SELECT o.active FROM spine.operators"))
+            else (False,)
             if (self.cursor.execute.call_args
                 and ("FROM spine.operator_roles" in self.cursor.execute.call_args.args[0]
                      or self.cursor.execute.call_args.args[0].startswith("SELECT EXISTS (SELECT 1 FROM spine.pages p")))

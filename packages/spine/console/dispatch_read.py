@@ -367,7 +367,8 @@ def open_dispatch(
     rows riding on elevated cards blocked under Floor-2 W6-3
     (`paging._cards_implicate_seat_sql`, covering direct `p.card_id`,
     `APPEAL_KIND` `ap.card_id`, and `#1063` born emergency cards) are
-    withheld.
+    withheld. `reader_seat=None` exists solely for legacy zero-DB callers;
+    every HTTP/route caller MUST pass `operator.handle`.
     """
     with conn.cursor() as cur:
         # PROVE THE SESSION MAY SEE THIS TENANT BEFORE READING A ROW — the

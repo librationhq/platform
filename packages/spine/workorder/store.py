@@ -26,10 +26,7 @@ except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
     _TX_IDLE = None
     _TX_INTRANS = None
 
-from packages.spine.console.ledger import (
-    _canonical_seat_ref_parts,
-    _check_implicated_claims,
-)
+from packages.spine.console.ledger import actor_is_implicated_cur
 from packages.spine.reasons import (
     has_visible_character,
     require_canonical_uuid,
@@ -886,49 +883,15 @@ def _actor_is_implicated_cur(
     actor_ref: object,
     implicated_refs,
 ) -> bool:
-    """Canonical W6-3 implication check reusing ``console/ledger.py``.
-
-    - Fails CLOSED (returns ``True``) if ``actor_ref`` fails canonicalization.
-    - Returns ``False`` when ``implicated_refs`` is ``None`` or an empty
-      sequence (preserving the non-implicated control on elevated cards).
-    - Fails CLOSED (returns ``True``) if ``implicated_refs`` is a non-sequence
-      (e.g. scalar ``str`` or ``int``) or contains ANY element that is ``None``
-      or fails ``_canonical_seat_ref_parts`` (parity with ``#3167`` and
-      ``paging._cards_implicate_seat_sql``).
-    - Uses ``_check_implicated_claims`` for Unicode 16.0 NFKC + casefold +
-      invisible-character stripping, tenant-scoped ``spine.operators`` UUID
-      alias matching, and distinct case-sensitive operator row non-fusion."""
-    if implicated_refs is None:
-        return False
-    if not isinstance(implicated_refs, (list, tuple, set, frozenset)):
-        return True
-    if not implicated_refs:
-        return False
-    actor_parts = _canonical_seat_ref_parts(actor_ref)
-    if actor_parts is None:
-        return True
-    for ref in implicated_refs:
-        if _canonical_seat_ref_parts(ref) is None:
-            return True
-
-    def _fetch_ops():
-        cur.execute(
-            "SELECT operator_id::text, handle FROM spine.operators "
-            "WHERE tenant_id = %s",
-            (tenant_id,),
-        )
-        return cur.fetchall()
-
-    try:
-        _check_implicated_claims(
-            caller_parts=[actor_parts],
-            has_unparseable_caller=False,
-            implicated_refs=implicated_refs,
-            operators_iter=_fetch_ops,
-        )
-    except LookupError:
-        return True
-    return False
+    """Thin wrapper over ``console.ledger.actor_is_implicated_cur`` failing
+    closed on empty/NULL ``implicated_refs`` for elevated cards."""
+    return actor_is_implicated_cur(
+        cur,
+        tenant_id=tenant_id,
+        actor_ref=actor_ref,
+        implicated_refs=implicated_refs,
+        fail_closed_on_empty=True,
+    )
 
 
 def close_work_order(conn, *, tenant_id: str, wo_id: str, cause: str,
@@ -1046,27 +1009,34 @@ def close_work_order(conn, *, tenant_id: str, wo_id: str, cause: str,
             if tracks is None:
                 raise WorkOrderImplicatedRefused(
                     f"no readable work order {wo_id}")
-            # W6-3 existence-scoping (0038 belt): refuse an implicated seat on
-            # an elevated card BEFORE `_move` and BEFORE `_walk_to_work_done`,
-            # so wrong-state `ValueError`s cannot act as a state oracle and
-            # neither `spine.work_orders` nor `spine.cards.resolve` moves.
-            if actor_ref is not None and _card_is_elevated(
-                conn, tenant_id, card_id
-            ):
+            # W6-3 existence-scoping (0038 belt): lock `spine.reports` under
+            # `cards FOR UPDATE` (canonical order `cards -> reports`), derive
+            # elevation from the locked rows (no unlocked nested-cursor read),
+            # and refuse an implicated seat — or an unrouted/empty/corrupted
+            # elevated card (#3167) — BEFORE `_move` and `_walk_to_work_done`.
+            if actor_ref is not None:
                 cur.execute(
-                    "SELECT implicated_refs FROM spine.cards "
-                    "WHERE tenant_id = %s AND card_id = %s",
+                    "SELECT report_id, shield_level FROM spine.reports "
+                    "WHERE tenant_id = %s AND card_id = %s "
+                    "ORDER BY report_id FOR SHARE",
                     (tenant_id, card_id),
                 )
-                imp_row = cur.fetchone()
-                if imp_row is not None and _actor_is_implicated_cur(
-                    cur,
-                    tenant_id=tenant_id,
-                    actor_ref=actor_ref,
-                    implicated_refs=imp_row[0],
-                ):
-                    raise WorkOrderImplicatedRefused(
-                        f"no readable work order {wo_id}")
+                report_rows = cur.fetchall()
+                if any(r[1] == "elevated" for r in report_rows):
+                    cur.execute(
+                        "SELECT implicated_refs FROM spine.cards "
+                        "WHERE tenant_id = %s AND card_id = %s",
+                        (tenant_id, card_id),
+                    )
+                    imp_row = cur.fetchone()
+                    if imp_row is None or _actor_is_implicated_cur(
+                        cur,
+                        tenant_id=tenant_id,
+                        actor_ref=actor_ref,
+                        implicated_refs=imp_row[0],
+                    ):
+                        raise WorkOrderImplicatedRefused(
+                            f"no readable work order {wo_id}")
         # **`status_synced` WAS A ONE-WAY STREET** — the third time this
         # module built one, after `draft` and `push_failed`. A door
         # measured it: `close_work_order` wanted `linked`, `abandon_draft`

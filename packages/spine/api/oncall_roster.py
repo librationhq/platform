@@ -72,6 +72,7 @@ from packages.spine.paging import (
     _cards_implicate_seat_sql,
     _emergency_card_uuid_sql,
     _page_implicates_seat_cur,
+    _require_read_committed,
 )
 from packages.spine.notify.twilio_shape import is_dialable_fictional_number
 from packages.spine.pii import (
@@ -442,6 +443,10 @@ def manual_required(operator: WitnessedOperator = Depends(require_operator)):
     return {"pages": pages, "prompt": MANUAL_PATH_PROMPT}
 
 
+class _AppealCardSetChanged(Exception):
+    """Internal sentinel when an appeal's linked card set changed before lock."""
+
+
 @pages_router.post("/{page_id}/manual-fallback", dependencies=[Depends(_require_non_shield_roster_operator)])
 def record_manual_fallback(
         page_id: uuid.UUID, body: ManualFallbackIn,
@@ -449,69 +454,123 @@ def record_manual_fallback(
     tenant_id, clean_operator = _require_campus_operator(operator)
     page_id_str = str(page_id)
     with _conn() as conn:
-        with conn.transaction():
-            with conn.cursor() as cur:
-                assert_session_tenant(cur, tenant_id)
-                console_api._forbid_shield_seat_on_cursor(
-                    cur, tenant_id, clean_operator)
-                # Canonical lock order before `record(...)` acquires `pages FOR
-                # UPDATE`: `operators -> operator_roles -> cards (sorted FOR
-                # SHARE) -> reports (sorted FOR SHARE) -> appeals (FOR SHARE) ->
-                # pages`. Prevents concurrent retro-elevation or implication
-                # TOCTOU between the W6-3 gate and `page_manual_fallbacks` INSERT.
-                cur.execute(
-                    "SELECT p.subject_kind, p.subject_id, p.card_id, ap.card_id, "
-                    + _emergency_card_uuid_sql("ap") + " "
-                    "FROM spine.pages p "
-                    "LEFT JOIN spine.appeals ap "
-                    "  ON ap.tenant_id = p.tenant_id "
-                    "  AND p.subject_kind = %s "
-                    "  AND ap.appeal_id = p.subject_id "
-                    "WHERE p.tenant_id = %s AND p.page_id = %s",
-                    (APPEAL_KIND, tenant_id, page_id_str))
-                meta = cur.fetchone()
-                if meta is None:
-                    raise HTTPException(404, detail=_FLAT_MISS_PAGE)
-                (meta_kind, meta_subject_id, page_card_id,
-                 appeal_card_id, emergency_card_id) = meta
-                card_ids = sorted({
-                    str(cid) for cid in (
-                        (page_card_id, appeal_card_id, emergency_card_id)
-                        if meta_kind == APPEAL_KIND
-                        else (page_card_id,)
-                    )
-                    if cid is not None
-                })
-                if card_ids:
-                    cur.execute(
-                        "SELECT 1 FROM spine.cards "
-                        "WHERE tenant_id = %s AND card_id = ANY(%s::uuid[]) "
-                        "ORDER BY card_id FOR SHARE",
-                        (tenant_id, card_ids))
-                    cur.execute(
-                        "SELECT 1 FROM spine.reports "
-                        "WHERE tenant_id = %s AND card_id = ANY(%s::uuid[]) "
-                        "ORDER BY card_id, report_id FOR SHARE",
-                        (tenant_id, card_ids))
-                if meta_kind == APPEAL_KIND:
-                    cur.execute(
-                        "SELECT 1 FROM spine.appeals "
-                        "WHERE tenant_id = %s AND appeal_id = %s FOR SHARE",
-                        (tenant_id, meta_subject_id))
-                if _page_implicates_seat_cur(
-                    cur,
-                    tenant_id=tenant_id,
-                    page_id=page_id_str,
-                    seat=clean_operator.handle,
-                ):
-                    raise HTTPException(404, detail=_FLAT_MISS_PAGE)
+        for _attempt in range(3):
             try:
-                record(conn, tenant_id=tenant_id, page_id=page_id_str,
-                       actor_ref=clean_operator.handle, outcome=body.outcome,
-                       reached_ref=body.reached_ref)
-            except ManualFallbackRefused:
-                raise HTTPException(409, detail=MANUAL_FALLBACK_NOT_WAITING) \
-                    from None
+                with conn.transaction():
+                    with conn.cursor() as cur:
+                        assert_session_tenant(cur, tenant_id)
+                        # Ruling 140 fast-refusal before any operational query
+                        # (including `SHOW transaction_isolation`), then re-check
+                        # under `READ COMMITTED` + locked `operators` /
+                        # `operator_roles` below to close concurrent grants.
+                        console_api._forbid_shield_seat_on_cursor(
+                            cur, tenant_id, clean_operator)
+                        _require_read_committed(
+                            cur, conn=conn, action="record_manual_fallback")
+                        # Canonical global acyclic lock order BEFORE `record(...)`
+                        # acquires `pages FOR UPDATE`:
+                        #   operators (ORDER BY operator_id ASC FOR SHARE)
+                        #   -> operator_roles (SHARE)
+                        #   -> cards (sorted FOR SHARE)
+                        #   -> reports (sorted FOR SHARE)
+                        #   -> appeals (FOR SHARE)
+                        #   -> pages (FOR UPDATE inside `record(...)`).
+                        cur.execute(
+                            "SELECT o.operator_id FROM spine.operators o "
+                            "WHERE o.tenant_id = %s "
+                            "ORDER BY o.operator_id ASC FOR SHARE",
+                            (tenant_id,))
+                        cur.fetchall()
+                        cur.execute(
+                            "LOCK TABLE spine.operator_roles IN SHARE MODE")
+                        cur.execute(
+                            "SELECT o.active FROM spine.operators o "
+                            "WHERE o.tenant_id = %s AND o.handle = %s",
+                            (tenant_id, clean_operator.handle))
+                        op_row = cur.fetchone()
+                        if op_row is None or op_row[0] is not True:
+                            raise HTTPException(
+                                status_code=403,
+                                detail="this seat does not belong to this campus",
+                            )
+                        console_api._forbid_shield_seat_on_cursor(
+                            cur, tenant_id, clean_operator)
+                        cur.execute(
+                            "SELECT p.subject_kind, p.subject_id, p.card_id, ap.card_id, "
+                            + _emergency_card_uuid_sql("ap") + " "
+                            "FROM spine.pages p "
+                            "LEFT JOIN spine.appeals ap "
+                            "  ON ap.tenant_id = p.tenant_id "
+                            "  AND p.subject_kind = %s "
+                            "  AND ap.appeal_id = p.subject_id "
+                            "WHERE p.tenant_id = %s AND p.page_id = %s",
+                            (APPEAL_KIND, tenant_id, page_id_str))
+                        meta = cur.fetchone()
+                        if meta is None:
+                            raise HTTPException(404, detail=_FLAT_MISS_PAGE)
+                        (meta_kind, meta_subject_id, page_card_id,
+                         appeal_card_id, emergency_card_id) = meta
+                        card_ids = sorted({
+                            str(cid) for cid in (
+                                (page_card_id, appeal_card_id, emergency_card_id)
+                                if meta_kind == APPEAL_KIND
+                                else (page_card_id,)
+                            )
+                            if cid is not None
+                        })
+                        if card_ids:
+                            cur.execute(
+                                "SELECT 1 FROM spine.cards "
+                                "WHERE tenant_id = %s AND card_id = ANY(%s::uuid[]) "
+                                "ORDER BY card_id FOR SHARE",
+                                (tenant_id, card_ids))
+                            cur.execute(
+                                "SELECT 1 FROM spine.reports "
+                                "WHERE tenant_id = %s AND card_id = ANY(%s::uuid[]) "
+                                "ORDER BY card_id, report_id FOR SHARE",
+                                (tenant_id, card_ids))
+                        if meta_kind == APPEAL_KIND:
+                            cur.execute(
+                                "SELECT ap.card_id, "
+                                + _emergency_card_uuid_sql("ap") + " "
+                                "FROM spine.appeals ap "
+                                "WHERE ap.tenant_id = %s AND ap.appeal_id = %s "
+                                "FOR SHARE",
+                                (tenant_id, meta_subject_id))
+                            locked_ap = cur.fetchone()
+                            if locked_ap is not None:
+                                locked_card_ids = {
+                                    str(cid) for cid in (
+                                        page_card_id, locked_ap[0], locked_ap[1]
+                                    )
+                                    if cid is not None
+                                }
+                                if locked_card_ids - set(card_ids):
+                                    # Roll back cleanly so all locks release
+                                    # before re-locking in sorted global order.
+                                    raise _AppealCardSetChanged()
+                        if _page_implicates_seat_cur(
+                            cur,
+                            tenant_id=tenant_id,
+                            page_id=page_id_str,
+                            seat=clean_operator.handle,
+                        ):
+                            raise HTTPException(404, detail=_FLAT_MISS_PAGE)
+                    try:
+                        record(conn, tenant_id=tenant_id, page_id=page_id_str,
+                               actor_ref=clean_operator.handle, outcome=body.outcome,
+                               reached_ref=body.reached_ref)
+                    except ManualFallbackRefused:
+                        raise HTTPException(409, detail=MANUAL_FALLBACK_NOT_WAITING) \
+                            from None
+                break
+            except _AppealCardSetChanged:
+                continue
+        else:
+            raise HTTPException(
+                status_code=503,
+                detail="The page state changed concurrently. Please retry.",
+            ) from None
     out = {"page_id": page_id_str, "outcome": body.outcome,
            "recorded_by": clean_operator.handle}
     if body.reached_ref is not None:
