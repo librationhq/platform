@@ -2768,7 +2768,8 @@ export function CaseRoom(
   if (!data && !refused) return null
 
   return (
-    <section className="caseroom">
+    <section className="caseroom" data-card-id={cardId}>
+      <p className="caseroom-card mono">{cardId}</p>
       {refused && (
         // A QUIET MARK AND A REASON — never alarm (§7.3). A refused read is
         // the system behaving; the alarm register belongs to breakage alone.
