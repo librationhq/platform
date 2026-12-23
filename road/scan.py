@@ -179,8 +179,8 @@ _POSIX_HOME = rf"(?:Users/++{_U_ACCT}|Users\\++{_U_ACCT}|home/++{_ACCT}|home\\++
 _URL_PREFIX = (
     r"(?:(?:\x1b\[|\x9b)[\x20-\x3f]*+[\x40-\x7e]"
     r"|(?:\x1b\\|\x9c|\x07)"
-    r"|(?<!\\)\\[nrtfv\"]"
-    r"|(?<![A-Za-z/\\])(?=(?i:(?:https?|ftp)://))"
+    r"|(?<!\\)\\++[nrtfv\"]"
+    r"|(?<![A-Za-z/])(?=(?i:(?:https?|ftp)://))"
     r"|(?<![/\\\w.]))"
 )
 _URL_SKIP = (
@@ -188,7 +188,7 @@ _URL_SKIP = (
     rf"[A-Za-z][A-Za-z0-9+.-]++(?<!(?i:[^A-Za-z0-9]file))://"
     rf"[^\x00-\x1f\x7f\x9c\s\"'`<>\\,;|()\[\]{{}}]++"
 )
-_URL_BOUNDARY_ESC = ("\\n", "\\r", "\\t", '\\"')
+_URL_BOUNDARY_CHARS = frozenset('nrt"')
 _MNT_HOME = (
     rf"(?:(?:(?i:private|System/++Volumes/++Data|var|Volumes/++[^/\r\n\"'`<>\\]++))/++{_POSIX_HOME}"
     rf"|(?i:mnt|cygdrive)/++[A-Za-z]{_S}++(?:{_POSIX_HOME}|{_WIN_USERS}))"
@@ -215,7 +215,7 @@ PATH_START = re.compile(
     rf"(?P<url>{_URL_SKIP})"
     rf"|(?P<home>(?<!\w){_FILE_URI}"
     rf"|(?<![\w.~-]){_WIN_DRIVE}"
-    rf"|(?<![\w./\\~-])(?:/++(?:{_MNT_HOME}|{_POSIX_HOME})|{_S}{{1,2}}{_NT_BODY}|{_S}{{2}}(?:{_WSL_BODY}|{_UNC_BODY}))"
+    rf"|(?<![\w./\\~])(?:/++(?:{_MNT_HOME}|{_POSIX_HOME})|{_S}{{1,2}}{_NT_BODY}|{_S}{{2}}(?:{_WSL_BODY}|{_UNC_BODY}))"
     rf"|{_S}(?:Users/++{_U_ACCT}|home/++{_ACCT})[^\s/\"'`<>\\]*+\\"
     rf"|\\(?:(?i:Users)\\++{_U_ACCT}|(?i:home)\\++{_H_ACCT}))"
 )
@@ -1254,12 +1254,15 @@ def _path_hit(t):
             return True
         if m.end() < n and t[m.end()] == "\\":
             tail_end = _TOKEN_TAIL.match(t, m.end(), ms[idx + 1].start() if idx + 1 < len(ms) else n).end()
-            # Benign JSON/log escape (\n, \r, \t, \") or lone trailing backslash after a URL
+            # Benign JSON/log escape (\n, \\n, \r, \t, \") or lone trailing backslash(es) after a URL
             # must not pull the URL's own home-path segment into _MIXED_HOME.
-            if m.end() + 1 == n:
+            bs_end = m.end()
+            while bs_end < n and t[bs_end] == "\\":
+                bs_end += 1
+            if bs_end == n:
                 continue
-            if t[m.end():m.end() + 2] in _URL_BOUNDARY_ESC:
-                if _MIXED_HOME.search(t, m.end() + 2, tail_end):
+            if t[bs_end] in _URL_BOUNDARY_CHARS:
+                if bs_end + 1 < tail_end and _MIXED_HOME.search(t, bs_end + 1, tail_end):
                     return True
                 continue
             g0 = m.group(0)

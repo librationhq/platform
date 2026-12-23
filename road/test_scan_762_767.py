@@ -433,6 +433,43 @@ class ScanAdversarialWitnessesTests(unittest.TestCase):
             self.assertEqual(got_link, ["unreadable changed path 1 of 2", "key shape at second.txt:1"])
             self.assertNotIn("bad_link", " ".join(got_link))
 
+    def test_p1_doubly_escaped_json_urls_and_diff_deletion_home_paths(self):
+        bs2 = "\\" * 2
+        benign_urls = [
+            f'{{"msg": "line1{bs2}nhttps://example.com/{_U}/alice"}}',
+            f"msg{bs2}nhttps://example.com/{_U}/alice",
+            f"a{bs2}thttps://example.com/{_U}/alice",
+            f"a{bs2}rhttps://example.com/{_U}/alice",
+            f"a{bs2}https://example.com/{_U}/alice",
+            f'{{"u": "https://example.com/{_U}/alice{bs2}n"}}',
+        ]
+        for sample in benign_urls:
+            with self.subTest(benign_url=sample):
+                self.assertEqual(scan.scan_text("payload.json", sample), [], sample)
+                self.assertFalse(scan.has_home_path(sample), sample)
+
+        real_homes = [
+            f"msg{bs2}nfile:///{_U}/alice",
+            f"a{bs2}n/{_U}/alice",
+            f"-/{_U}/alice/foo",
+            f"{_ESC}[31m-/{_U}/alice/foo{_ESC}[0m",
+            f"-/{_H}/alice/foo",
+            f"-/mnt/c/{_U}/alice/foo",
+            f"-/private/{_U}/alice/foo",
+            f"-/Volumes/Disk/{_U}/alice/foo",
+            f"-//server/{_U}/alice/foo",
+        ]
+        for sample in real_homes:
+            with self.subTest(real_home=repr(sample)):
+                self.assertTrue(scan.has_home_path(sample), repr(sample))
+                got = scan.scan_text("diff.patch", sample)
+                self.assertEqual(len(got), 1, got)
+                self.assertIn("home-directory path at diff.patch:1", got[0])
+                self.assertNotIn("alice", " ".join(got))
+
+        self.assertEqual(scan.scan_text("diff.patch", f"my-dir/{_U}/alice"), [])
+        self.assertFalse(scan.has_home_path(f"my-dir/{_U}/alice"))
+
     def test_line_budget_and_whole_repo_zero_false_positives(self):
         path_map = tier.load_map()
         raw = subprocess.check_output(["git", "-C", str(ROOT), "ls-files", "-z"])
