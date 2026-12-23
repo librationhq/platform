@@ -119,6 +119,7 @@ PINNED_MIGRATIONS: dict[str, tuple[str, str]] = {
     "0133_native_refusal_reaches_triage.sql": ("2c073d89dec9578b4665e60911e0f852f6c3df789998deb9ffaba1fee587ff8b", "D"),
     "0135_the_hardener_rechecks_each_pending_trigger.sql": ("8ce5ae87d6fb91592fd434aa3af41a58a9c258c6889423dff0aaca4834968c61", "E"),
     "0158_spine_app_can_assume_console_reader.sql": ("997daf5135346760708c96d02ff33aaa9be684aa3b02a5c1478658cebaf187be", "D"),
+    "0171_triage_signals_w6_3_shield.sql": ("5f7d70460b1e7ad5d07418a6809b192c61fddad92059959d5caf567222595a7d", "D"),
 }
 
 
@@ -138,13 +139,15 @@ ALLOWED_SEARCH_PATH_SCHEMAS: frozenset[str] = frozenset({
     "public",
 })
 
-ALLOWED_PG_CATALOG_OPS: frozenset[str] = frozenset({"-", "->", "?", "~"})
+ALLOWED_PG_CATALOG_OPS: frozenset[str] = frozenset({"-", "->", "<>", "=", "?", "~"})
 ALLOWED_PG_CATALOG_REFS: frozenset[str] = frozenset(
-    "bool clock_timestamp current_setting format isfinite jsonb "
-    "jsonb_array_elements_text jsonb_build_object jsonb_each jsonb_typeof "
-    "lower make_interval now octet_length pg_attribute pg_class "
-    "pg_current_xact_id pg_namespace pg_roles pg_trigger regclass "
-    "row_security_active substr text to_jsonb unnest uuid xid8".split()
+    "array_position bool bool_or cardinality casefold clock_timestamp "
+    "current_setting default format isfinite jsonb jsonb_array_elements_text "
+    "jsonb_build_object jsonb_each jsonb_typeof lower make_interval min "
+    "normalize now octet_length pg_attribute pg_class pg_current_xact_id "
+    "pg_namespace pg_roles pg_trigger pg_unicode_fast regclass "
+    "regexp_replace row_security_active substr text to_jsonb unnest uuid "
+    "xid8".split()
 )
 
 _FORBIDDEN_REG_TYPES: frozenset[str] = frozenset(
