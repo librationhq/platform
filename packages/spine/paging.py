@@ -524,6 +524,9 @@ def _cascade(cur, tenant_id: str, *, subject_kind: str | None = None,
                 "  AND NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
                 "    WHERE a.tenant_id = %(t)s AND a.page_id = %(page_id)s "
                 "      AND a.slot = 'backup') "
+                "  AND NOT EXISTS (SELECT 1 FROM spine.page_deliveries d "
+                "    WHERE d.tenant_id = %(t)s AND d.page_id = %(page_id)s "
+                "      AND d.phase = 'manual_required') "
                 "  AND NOT EXISTS (SELECT 1 FROM spine.pages p "
                 "    WHERE p.tenant_id = %(t)s AND p.page_id = %(page_id)s "
                 "      AND p.contact_ref = r.seat_ref)"
@@ -575,13 +578,10 @@ def _cascade(cur, tenant_id: str, *, subject_kind: str | None = None,
             "      AND d.phase = 'manual_required') "
             "  AND NOT ("
             "    p.card_id IS NOT NULL AND p.contact_ref = r.seat_ref "
-            "    AND EXISTS (SELECT 1 FROM spine.oncall_roster rp "
-            "      WHERE rp.tenant_id = %(t)s AND rp.revision = r.revision "
-            "        AND rp.slot = 'primary' "
-            "        AND " + _cards_implicate_seat_sql(
-                "rp.seat_ref",
-                "SELECT p.card_id AS cid WHERE p.card_id IS NOT NULL")
-            + "))",
+            "    AND EXISTS (SELECT 1 FROM spine.reports e_el "
+            "      WHERE e_el.tenant_id = %(t)s "
+            "        AND e_el.card_id = p.card_id "
+            "        AND e_el.shield_level = 'elevated'))",
             params)
         return "backup" if cur.fetchone() is not None else "none_configured"
     if card_id is not None:
@@ -1565,7 +1565,10 @@ def _page_addressed_to_cur(cur, *, tenant_id: str, page_id: str,
     Issue #730 / #2230: for an unanswered-appeal page (`APPEAL_KIND`), ALL
     four legs — Leg 1 (`p.contact_ref`), Leg 2 (`page_delivery_attempts`),
     Leg 3 (`page_deliveries` backup slot), and Leg 4 (`page_manual_fallbacks`
-    with `outcome = 'reached'` naming `seat` as `reached_ref` or `actor_ref`)
+    with `outcome = 'reached'` naming `seat` as `reached_ref` only; an
+    unaddressed `actor_ref` who names someone else cannot hijack or silence
+    the page per DD-006 `#547` & Ruling 339, while an eligible responder who
+    handles the page personally records their own handle in `reached_ref`)
     — require the seat to satisfy `_appeal_seat_eligible_sql` (active campus
     operator, non-shield, non-contested on the appeal, and not W6-3 implicated
     on an elevated card). Non-appeal pages also refuse W6-3 implicated seats
@@ -1618,7 +1621,7 @@ def _page_addressed_to_cur(cur, *, tenant_id: str, page_id: str,
         "    WHERE mf.tenant_id = %(t)s AND p.tenant_id = %(t)s "
         "      AND mf.page_id = %(page_id)s "
         "      AND mf.outcome = 'reached' "
-        "      AND (mf.reached_ref = %(seat)s OR mf.actor_ref = %(seat)s) "
+        "      AND mf.reached_ref = %(seat)s "
         "      AND CASE WHEN p.subject_kind = %(appeal_kind)s THEN ("
         + _appeal_seat_eligible_sql("%(seat)s", "p.subject_id",
                                     card_id_expr="p.card_id")
@@ -1642,13 +1645,15 @@ def page_addressed_to(conn, *, tenant_id: str, page_id: str,
     the attempt was bound to; the backup seat of the roster revision
     its escalation was bound to, with or without an attempt (no SMS seam
     configured still escalates); and (Leg 4) an eligible active non-shield
-    seat named as `reached_ref` or `actor_ref` in a `spine.page_manual_fallbacks`
-    record with `outcome = 'reached'` so manual-required pages (including
-    `MANUAL_REQUIRED_CONTACT` and unroutable appeal pages) can be acknowledged
-    once reached. A later roster revision addresses nothing already sent. The
-    seat is compared exactly, letter case included. No code in this tree
-    removes these rows or rewrites the columns compared here, so a seat
-    addressed stays addressed.
+    seat named as `reached_ref` (only `reached_ref`, never an unaddressed
+    `actor_ref` who named someone else — an eligible responder handling the
+    page personally records their own handle in `reached_ref`) in a
+    `spine.page_manual_fallbacks` record with `outcome = 'reached'` so
+    manual-required pages (including `MANUAL_REQUIRED_CONTACT` and unroutable
+    appeal pages) can be acknowledged once reached. A later roster revision
+    addresses nothing already sent. The seat is compared exactly, letter case
+    included. No code in this tree removes these rows or rewrites the columns
+    compared here, so a seat addressed stays addressed.
 
     Issue #730 / #2230: for an unanswered-appeal page (`APPEAL_KIND`), ALL
     four legs (including `p.contact_ref` and Leg 4) require the seat to be an

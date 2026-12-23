@@ -1227,7 +1227,9 @@ def _promote_implicated_backups(conn, *, tenant_id: str, out: dict,
                         "UPDATE spine.page_deliveries d "
                         "SET phase = 'manual_required', "
                         "    manual_required_at = GREATEST("
-                        "        clock_timestamp(), d.escalated_at) "
+                        "        LEAST(clock_timestamp(), "
+                        "              COALESCE(d.backup_deadline, clock_timestamp())), "
+                        "        d.escalated_at) "
                         "FROM spine.pages p "
                         "JOIN spine.oncall_roster r "
                         "  ON r.tenant_id = p.tenant_id "
@@ -1402,13 +1404,10 @@ def _escalate_one(cur, tenant_id, page_id, *, conn=None,
             "  AND NOT (p.subject_kind <> %(appeal_kind)s "
             "    AND p.card_id IS NOT NULL "
             "    AND p.contact_ref = r.seat_ref "
-            "    AND EXISTS (SELECT 1 FROM spine.oncall_roster rp "
-            "      WHERE rp.tenant_id = %(t)s AND rp.revision = r.revision "
-            "        AND rp.slot = 'primary' "
-            "        AND " + _cards_implicate_seat_sql(
-                "rp.seat_ref",
-                "SELECT p.card_id AS cid WHERE p.card_id IS NOT NULL")
-            + ")) "
+            "    AND EXISTS (SELECT 1 FROM spine.reports e_el "
+            "      WHERE e_el.tenant_id = %(t)s "
+            "        AND e_el.card_id = p.card_id "
+            "        AND e_el.shield_level = 'elevated')) "
             "  AND CASE WHEN p.subject_kind = %(appeal_kind)s THEN ("
             + _appeal_seat_eligible_sql("r.seat_ref", "p.subject_id",
                                         card_id_expr="p.card_id")
