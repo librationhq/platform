@@ -313,6 +313,21 @@ class _FakeCursor:
             return
         if q.startswith("SELECT o.operator_id FROM spine.operators o"):
             return
+        if ("FROM spine.cards" in q and "FOR SHARE" in q) or (
+                "FROM spine.reports" in q and "FOR SHARE" in q):
+            return
+        if q.startswith("SELECT p.subject_kind, p.subject_id, p.card_id, ap.card_id,") and "FROM spine.pages p LEFT JOIN spine.appeals ap" in q:
+            _kind, tid, pid = params
+            p = st.pages.get(pid)
+            if p and p["tenant_id"] == tid:
+                self._rows = [(p["subject_kind"], p["subject_id"], p["card_id"], None, None)]
+            return
+        if q.startswith("SELECT EXISTS (SELECT 1 FROM spine.pages p") and "implicated_refs" in q:
+            self._rows = [(False,)]
+            return
+        if q.startswith("SELECT NOT (EXISTS (SELECT 1 FROM spine.cards c_imp"):
+            self._rows = [(True,)]
+            return
         if "FROM spine.oncall_roster r WHERE r.tenant_id = %s AND r.slot = 'primary'" in q:
             cands = [r for r in st.roster if r[0] == params[0] and r[2] == "primary"]
             if cands:
@@ -325,7 +340,7 @@ class _FakeCursor:
             if cands:
                 self._rows = [(cands[0][3], cands[0][4])]
             return
-        if "SELECT 1 FROM spine.oncall_roster r WHERE r.tenant_id = %(t)s AND r.slot = 'backup'" in q:
+        if q.startswith("SELECT 1 FROM spine.oncall_roster r") and "r.slot = 'backup'" in q:
             tid = params["t"]
             cands = [r for r in st.roster if r[0] == tid and r[2] == "backup"]
             if cands:
@@ -545,6 +560,8 @@ class _FakeCursor:
             return
 
         if "FROM spine.page_deliveries d JOIN spine.pages p" in q and "d.phase = 'backup'" in q:
+            if "r.slot = d.backup_slot" in q or isinstance(params, dict):
+                return
             tid = params[0]
             with_meta = "subject_kind" in q.split("FROM")[0]
             for d in st.page_deliveries.values():

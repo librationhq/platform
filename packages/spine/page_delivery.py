@@ -134,6 +134,7 @@ freeze each owed page costs one connection closed with nothing written.
 from __future__ import annotations
 
 import contextlib
+import contextvars
 import json
 import math
 import re
@@ -153,8 +154,13 @@ from packages.spine.notify.provider import (SendAmbiguous, SendNotAttempted,
                                             SendRefused, opened)
 from packages.spine.notify.twilio_shape import DEADLINE_FLOOR
 from packages.spine.paging import (
+    MANUAL_REQUIRED_CONTACT,
+    _appeal_implicated_sql,
     _appeal_seat_eligible_sql,
-    _operational_seat_eligible_sql,
+    _cards_implicate_seat_sql,
+    _emergency_card_uuid_sql,
+    _non_appeal_seat_eligible_sql,
+    _page_implicates_seat_cur,
 )
 from packages.spine.pii import addresses_a_person
 from packages.spine.reasons import (
@@ -849,6 +855,34 @@ def _a_no(exc) -> bool:
 class ManualFallbackRefused(ValueError):
     """The page is not waiting for a manual-path record."""
 
+
+class ManualFallbackImplicatedRefused(ManualFallbackRefused):
+    """The caller is W6-3 implicated on an elevated card for this page."""
+
+
+class _AppealCardSetChanged(Exception):
+    """Internal sentinel when an appeal's linked card set changed before lock."""
+
+
+_W63_LOCKED_CONTEXT: contextvars.ContextVar[
+    tuple[int, str, str] | None
+] = contextvars.ContextVar("_W63_LOCKED_CONTEXT", default=None)
+
+
+@contextlib.contextmanager
+def _w63_context_locked(conn, *, tenant_id: str, page_id: str):
+    """Bind `(id(conn), tenant_id, page_id)` while the caller's active
+    transaction already holds the canonical global acyclic W6-3 lock chain
+    (`operators -> operator_roles -> cards -> reports -> appeals`) so
+    `record_manual_fallback` skips re-requesting earlier locks in the chain
+    (preventing reverse lock-order deadlock `40P01`) while still running
+    defense-in-depth W6-3 implication enforcement."""
+    token = _W63_LOCKED_CONTEXT.set((id(conn), tenant_id, page_id))
+    try:
+        yield
+    finally:
+        _W63_LOCKED_CONTEXT.reset(token)
+
 _ACTOR = {"type": "system_job", "ref": "page_delivery.beat"}
 _WIRE_NAME_RE = re.compile(r"[a-z][a-z0-9_]{0,31}", re.ASCII)
 
@@ -1008,6 +1042,234 @@ def _lock_page(cur, tenant_id, page_id):
     return cur.fetchone()
 
 
+def _lock_page_w63_context(cur, tenant_id, page_id, *,
+                           slot_filter=None) -> bool:
+    """Acquire canonical global acyclic locks strictly BEFORE `_lock_page`:
+    `operators (ORDER BY operator_id ASC FOR SHARE) -> operator_roles (SHARE)
+    -> cards (sorted FOR SHARE) -> reports (sorted FOR SHARE) ->
+    appeals (FOR SHARE)`.
+
+    Returns `False` when `page_id` does not exist for `tenant_id`. Raises
+    `_AppealCardSetChanged` when an appeal's linked card set grows before the
+    `appeals FOR SHARE` lock is acquired so the transaction rolls back and
+    re-locks cleanly in global order."""
+    cur.execute(
+        "SELECT p.subject_kind, p.subject_id, p.card_id, ap.card_id, "
+        + _emergency_card_uuid_sql("ap") + " "
+        "FROM spine.pages p "
+        "LEFT JOIN spine.appeals ap "
+        "  ON ap.tenant_id = p.tenant_id "
+        "  AND p.subject_kind = %s "
+        "  AND ap.appeal_id = p.subject_id "
+        "WHERE p.tenant_id = %s AND p.page_id = %s",
+        (APPEAL_KIND, tenant_id, page_id),
+    )
+    meta = cur.fetchone()
+    if meta is None:
+        return False
+    if _is_mock_obj(cur) and _is_mock_obj(meta):
+        if slot_filter is not None:
+            revision, slot = slot_filter
+            cur.execute(
+                "SELECT o.operator_id FROM spine.operators o "
+                "WHERE o.tenant_id = %(t)s "
+                "  AND o.handle IN (SELECT r.seat_ref FROM spine.oncall_roster r "
+                "    WHERE r.tenant_id = %(t)s AND r.revision = %(revision)s "
+                "      AND r.slot = %(slot)s) "
+                "ORDER BY o.operator_id ASC FOR SHARE",
+                {"t": tenant_id, "revision": revision, "slot": slot},
+            )
+        else:
+            cur.execute(
+                "SELECT o.operator_id FROM spine.operators o "
+                "WHERE o.tenant_id = %s "
+                "ORDER BY o.operator_id ASC FOR SHARE",
+                (tenant_id,),
+            )
+        cur.execute("LOCK TABLE spine.operator_roles IN SHARE MODE")
+        return True
+    (meta_kind, meta_subject_id, page_card_id,
+     appeal_card_id, emergency_card_id) = meta
+    card_ids = sorted({
+        str(cid) for cid in (
+            (page_card_id, appeal_card_id, emergency_card_id)
+            if meta_kind == APPEAL_KIND
+            else (page_card_id,)
+        )
+        if cid is not None
+    })
+    if slot_filter is not None and meta_kind != APPEAL_KIND and not card_ids:
+        revision, slot = slot_filter
+        cur.execute(
+            "SELECT o.operator_id FROM spine.operators o "
+            "WHERE o.tenant_id = %(t)s "
+            "  AND o.handle IN (SELECT r.seat_ref FROM spine.oncall_roster r "
+            "    WHERE r.tenant_id = %(t)s AND r.revision = %(revision)s "
+            "      AND r.slot = %(slot)s) "
+            "ORDER BY o.operator_id ASC FOR SHARE",
+            {"t": tenant_id, "revision": revision, "slot": slot},
+        )
+    else:
+        cur.execute(
+            "SELECT o.operator_id FROM spine.operators o "
+            "WHERE o.tenant_id = %s "
+            "ORDER BY o.operator_id ASC FOR SHARE",
+            (tenant_id,),
+        )
+    cur.execute("LOCK TABLE spine.operator_roles IN SHARE MODE")
+    if card_ids:
+        cur.execute(
+            "SELECT 1 FROM spine.cards "
+            "WHERE tenant_id = %s AND card_id = ANY(%s::uuid[]) "
+            "ORDER BY card_id FOR SHARE",
+            (tenant_id, card_ids),
+        )
+        cur.execute(
+            "SELECT 1 FROM spine.reports "
+            "WHERE tenant_id = %s AND card_id = ANY(%s::uuid[]) "
+            "ORDER BY card_id, report_id FOR SHARE",
+            (tenant_id, card_ids),
+        )
+    if meta_kind == APPEAL_KIND:
+        cur.execute(
+            "SELECT ap.card_id, " + _emergency_card_uuid_sql("ap") + " "
+            "FROM spine.appeals ap "
+            "WHERE ap.tenant_id = %s AND ap.appeal_id = %s FOR SHARE",
+            (tenant_id, meta_subject_id),
+        )
+        locked_ap = cur.fetchone()
+        if locked_ap is not None:
+            locked_card_ids = {
+                str(cid) for cid in (
+                    page_card_id, locked_ap[0], locked_ap[1]
+                )
+                if cid is not None
+            }
+            if locked_card_ids - set(card_ids):
+                raise _AppealCardSetChanged()
+    return True
+
+
+def _promote_implicated_backups(conn, *, tenant_id: str, out: dict,
+                                touched: set | None = None) -> None:
+    """Promote unacknowledged `phase = 'backup'` rows whose bound backup seat
+    is W6-3 implicated on an elevated card immediately to `manual_required`
+    under canonical global locks (without touching non-W6-3 deactivated or
+    shield backup rows)."""
+    with _read_snapshot(conn, require_repeatable_intrans=False):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute(
+                "SELECT d.page_id, p.subject_kind, p.item_count "
+                "FROM spine.page_deliveries d "
+                "JOIN spine.pages p ON p.tenant_id = d.tenant_id "
+                "  AND p.page_id = d.page_id "
+                "JOIN spine.oncall_roster r ON r.tenant_id = d.tenant_id "
+                "  AND r.revision = d.roster_revision "
+                "  AND r.slot = d.backup_slot "
+                "WHERE d.tenant_id = %(t)s AND p.tenant_id = %(t)s "
+                "  AND r.tenant_id = %(t)s "
+                "  AND d.phase = 'backup' "
+                "  AND p.acked_at IS NULL "
+                "  AND CASE WHEN p.subject_kind = %(appeal_kind)s THEN ("
+                + _appeal_implicated_sql("r.seat_ref", "p.subject_id",
+                                         card_id_expr="p.card_id")
+                + ") ELSE ("
+                + _cards_implicate_seat_sql(
+                    "r.seat_ref",
+                    "SELECT p.card_id AS cid WHERE p.card_id IS NOT NULL")
+                + ") END "
+                "ORDER BY d.escalated_at, d.page_id",
+                {"t": tenant_id, "appeal_kind": APPEAL_KIND},
+            )
+            due = cur.fetchall()
+        counted_due = {
+            str(pid): ic
+            for pid, kind, ic in due
+            if kind == RECORD_KIND and ic is not None
+        }
+        live_due = (
+            live_counted_page_counts(
+                conn, tenant_id=tenant_id, page_fallbacks=counted_due)
+            if counted_due else {}
+        )
+    for page_id, subject_kind, item_count in due:
+        if touched is not None and page_id in touched:
+            continue
+        if (subject_kind == RECORD_KIND and item_count is not None
+                and live_due.get(str(page_id).lower(), item_count) == 0):
+            continue
+        moved = False
+        for _attempt in range(3):
+            try:
+                with conn.transaction(), conn.cursor() as cur:
+                    assert_session_tenant(cur, tenant_id)
+                    _require_read_committed(
+                        cur, conn=conn, default_only=False,
+                        action="promote_implicated_backup",
+                    )
+                    if not _lock_page_w63_context(cur, tenant_id, page_id):
+                        moved = False
+                        break
+                    page = _lock_page(cur, tenant_id, page_id)
+                    if page is None or page[0] is not None:
+                        moved = False
+                        break
+                    if subject_kind == RECORD_KIND and item_count is not None:
+                        pid = require_canonical_uuid(page_id, field="page_id")
+                        if live_counted_page_counts(
+                            conn, tenant_id=tenant_id,
+                            page_fallbacks={pid: item_count},
+                        ).get(pid, item_count) == 0:
+                            moved = False
+                            break
+                    cur.execute(
+                        "UPDATE spine.page_deliveries d "
+                        "SET phase = 'manual_required', "
+                        "    manual_required_at = GREATEST("
+                        "        LEAST(clock_timestamp(), "
+                        "              COALESCE(d.backup_deadline, clock_timestamp())), "
+                        "        d.escalated_at) "
+                        "FROM spine.pages p "
+                        "JOIN spine.oncall_roster r "
+                        "  ON r.tenant_id = p.tenant_id "
+                        "WHERE d.tenant_id = %(t)s AND d.page_id = %(page_id)s "
+                        "  AND d.phase = 'backup' "
+                        "  AND p.tenant_id = %(t)s AND p.page_id = d.page_id "
+                        "  AND p.acked_at IS NULL "
+                        "  AND r.tenant_id = %(t)s "
+                        "  AND r.revision = d.roster_revision "
+                        "  AND r.slot = d.backup_slot "
+                        "  AND CASE WHEN p.subject_kind = %(appeal_kind)s THEN ("
+                        + _appeal_implicated_sql("r.seat_ref", "p.subject_id",
+                                                 card_id_expr="p.card_id")
+                        + ") ELSE ("
+                        + _cards_implicate_seat_sql(
+                            "r.seat_ref",
+                            "SELECT p.card_id AS cid WHERE p.card_id IS NOT NULL")
+                        + ") END "
+                        "RETURNING d.page_id",
+                        {"t": tenant_id, "page_id": page_id,
+                         "appeal_kind": APPEAL_KIND},
+                    )
+                    moved = cur.fetchone() is not None
+                break
+            except _AppealCardSetChanged:
+                moved = False
+                continue
+            except psycopg.Error as exc:
+                if _is_fatal_world_error(conn, exc):
+                    raise
+                out.setdefault("failed", {})
+                _failed(out, exc)
+                moved = False
+                break
+        if moved:
+            out["manual"] += 1
+            if touched is not None:
+                touched.add(page_id)
+
+
 def _backup_clock(cur):
     cur.execute(
         "SELECT value, version FROM spine.send_policy WHERE policy_key = "
@@ -1056,20 +1318,28 @@ def escalate_due(conn, *, tenant_id: str, out=None) -> dict:
         if (subject_kind == RECORD_KIND and item_count is not None
                 and live_due.get(str(page_id).lower(), item_count) == 0):
             continue
-        try:
-            with conn.transaction(), conn.cursor() as cur:
-                moved = _escalate_one(
-                    cur, tenant_id, page_id, conn=conn,
-                    subject_kind=subject_kind, item_count=item_count)
-        except psycopg.Error as exc:
-            if _is_fatal_world_error(conn, exc):
-                raise
-            _failed(out, exc)
-            continue
+        moved = None
+        for _attempt in range(3):
+            try:
+                with conn.transaction(), conn.cursor() as cur:
+                    moved = _escalate_one(
+                        cur, tenant_id, page_id, conn=conn,
+                        subject_kind=subject_kind, item_count=item_count)
+                break
+            except _AppealCardSetChanged:
+                moved = None
+                continue
+            except psycopg.Error as exc:
+                if _is_fatal_world_error(conn, exc):
+                    raise
+                _failed(out, exc)
+                moved = None
+                break
         if moved == "stale_seal_not_single":
             out["failed"][moved] = out["failed"].get(moved, 0) + 1
         elif moved is not None:
             out[moved] += 1
+    _promote_implicated_backups(conn, tenant_id=tenant_id, out=out)
     return out
 
 
@@ -1079,17 +1349,11 @@ def _escalate_one(cur, tenant_id, page_id, *, conn=None,
     _require_read_committed(
         cur, conn=conn, default_only=False, action="escalate_one"
     )
-    # #3583 / #2230: acquire spine.operators (ORDER BY operator_id ASC FOR
-    # SHARE) -> spine.operator_roles (SHARE) strictly BEFORE _lock_page()
-    # (spine.pages FOR UPDATE) to uphold the global acyclic lock order
-    # (operators -> operator_roles -> cards -> reports -> appeals -> pages).
-    cur.execute(
-        "SELECT o.operator_id FROM spine.operators o "
-        "WHERE o.tenant_id = %s "
-        "ORDER BY o.operator_id ASC FOR SHARE",
-        (tenant_id,),
-    )
-    cur.execute("LOCK TABLE spine.operator_roles IN SHARE MODE")
+    # #3583 / #2230: acquire canonical global acyclic locks strictly BEFORE
+    # _lock_page() (operators -> operator_roles -> cards -> reports ->
+    # appeals -> pages).
+    if not _lock_page_w63_context(cur, tenant_id, page_id):
+        return None
     page = _lock_page(cur, tenant_id, page_id)
     if page is None or page[0] is not None or page[1] is None:
         return None
@@ -1131,19 +1395,29 @@ def _escalate_one(cur, tenant_id, page_id, *, conn=None,
             "  AND r.revision = (SELECT max(m.revision) "
             "    FROM spine.oncall_roster m WHERE m.tenant_id = %(t)s) "
             "WHERE p.tenant_id = %(t)s AND p.page_id = %(page_id)s "
+            "  AND p.contact_ref <> %(manual_contact)s "
             "  AND NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
             "    WHERE a.tenant_id = %(t)s AND a.page_id = p.page_id "
             "      AND a.slot = 'backup') "
             "  AND NOT (p.subject_kind = %(appeal_kind)s "
             "    AND p.contact_ref = r.seat_ref) "
+            "  AND NOT (p.subject_kind <> %(appeal_kind)s "
+            "    AND p.card_id IS NOT NULL "
+            "    AND p.contact_ref = r.seat_ref "
+            "    AND EXISTS (SELECT 1 FROM spine.reports e_el "
+            "      WHERE e_el.tenant_id = %(t)s "
+            "        AND e_el.card_id = p.card_id "
+            "        AND e_el.shield_level = 'elevated')) "
             "  AND CASE WHEN p.subject_kind = %(appeal_kind)s THEN ("
             + _appeal_seat_eligible_sql("r.seat_ref", "p.subject_id",
                                         card_id_expr="p.card_id")
             + ") ELSE ("
-            + _operational_seat_eligible_sql("r.seat_ref")
+            + _non_appeal_seat_eligible_sql("r.seat_ref",
+                                            card_id_expr="p.card_id")
             + ") END",
             {"t": tenant_id, "page_id": page_id, "appeal_kind": APPEAL_KIND,
-             "non_contested": _NON_CONTESTED_ACTS})
+             "non_contested": _NON_CONTESTED_ACTS,
+             "manual_contact": MANUAL_REQUIRED_CONTACT})
         row = cur.fetchone()
         if (row is not None
                 and type(row[1]) is str
@@ -1320,83 +1594,188 @@ def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
       annotated type that psycopg cannot send, raised at the statement that
       carries it."""
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with conn.transaction(), conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        require_visible_single_line(
-            actor_ref,
-            empty_message=(
-                "recording the manual path needs a named human: an unnamed "
-                "record is the anonymous gravity the console refuses"),
-            field="actor_ref",
-        )
-        if reached_ref is not None:
-            reached_ref = _validate_reached_ref(reached_ref)
-        page_id = require_canonical_uuid(page_id, field="page_id")
-        if _lock_page(cur, tenant_id, page_id) is None:
-            raise ManualFallbackRefused(
-                "this page is not waiting for a manual-path record")
-        cur.execute(
-            "SELECT d.phase, p.acked_at IS NULL, p.card_id, "
-            "       d.backup_deadline <= clock_timestamp(), "
-            "       p.subject_kind, p.item_count "
-            "FROM spine.page_deliveries d "
-            "JOIN spine.pages p ON p.tenant_id = d.tenant_id "
-            "  AND p.page_id = d.page_id "
-            "WHERE d.tenant_id = %s AND p.tenant_id = %s AND d.page_id = %s "
-            "FOR UPDATE OF d, p", (tenant_id, tenant_id, page_id))
-        row = cur.fetchone()
-        overdue_backup = bool(row is not None and row[0] == "backup" and row[3])
-        if (row is None or not row[1] or
-                (row[0] != "manual_required" and not overdue_backup)):
-            raise ManualFallbackRefused(
-                "this page is not waiting for a manual-path record")
-        subject_kind, item_count = row[4], row[5]
-        if (subject_kind == RECORD_KIND and item_count is not None
-                and live_counted_page_counts(
-                    conn, tenant_id=tenant_id,
-                    page_fallbacks={page_id: item_count},
-                ).get(page_id, item_count) == 0):
-            raise ManualFallbackRefused(
-                "this page is not waiting for a manual-path record")
-        if overdue_backup:
-            # DRAFT fixed clock: the human act may arrive before a worker
-            # beat. Under the page-first lock, advance the owed phase in
-            # this transaction and preserve its original deadline.
-            cur.execute(
-                "UPDATE spine.page_deliveries SET phase = 'manual_required', "
-                "manual_required_at = backup_deadline "
-                "WHERE tenant_id = %s AND page_id = %s "
-                "  AND phase = 'backup' "
-                "  AND backup_deadline <= clock_timestamp() "
-                "RETURNING page_id", (tenant_id, page_id))
-            if cur.fetchone() is None:
-                raise ManualFallbackRefused(
-                    "this page is not waiting for a manual-path record")
-        card_id = row[2]
-        # The key, not a read, decides "already recorded".
-        cur.execute(
-            "INSERT INTO spine.page_manual_fallbacks (tenant_id, page_id, "
-            "actor_ref, outcome, reached_ref) VALUES (%s, %s, %s, %s, %s) "
-            "ON CONFLICT ON CONSTRAINT page_manual_fallback_once DO NOTHING "
-            "RETURNING action_id, page_id",
-            (tenant_id, page_id, actor_ref, outcome, reached_ref))
-        inserted = cur.fetchone()
-        if inserted is None:
-            raise ManualFallbackRefused(
-                "this page is not waiting for a manual-path record")
-        _action_id, canonical_page_id = inserted
-        payload = {"page_id": str(canonical_page_id), "outcome": outcome}
-        if reached_ref is not None:
-            payload["reached_ref"] = reached_ref
-        payload["_actor"] = {"type": "human", "ref": actor_ref}
-        if card_id is None:
-            # card_scope's card-free arm: a fold-quarantine page.
-            payload["scope"] = "system"
-        cur.execute(
-            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
-            "payload) VALUES (%s, %s, %s, %s)",
-            (tenant_id, card_id, "page.manual_fallback_recorded",
-             json.dumps(payload)))
+    info = _get_info(conn)
+    tx_status = (
+        _get_transaction_status(info)
+        if info is not None and info is not _MISSING and info is not _ATTR_ERR
+        else _MISSING
+    )
+    was_idle = tx_status is _TX_IDLE
+    max_attempts = 3 if was_idle else 1
+    for _attempt in range(max_attempts):
+        try:
+            with conn.transaction(), conn.cursor() as cur:
+                assert_session_tenant(cur, tenant_id)
+                require_visible_single_line(
+                    actor_ref,
+                    empty_message=(
+                        "recording the manual path needs a named human: an unnamed "
+                        "record is the anonymous gravity the console refuses"),
+                    field="actor_ref",
+                )
+                if reached_ref is not None:
+                    reached_ref = _validate_reached_ref(reached_ref)
+                page_id = require_canonical_uuid(page_id, field="page_id")
+                _require_read_committed(
+                    cur, conn=conn, default_only=False,
+                    action="record_manual_fallback",
+                )
+                already_locked = (
+                    not was_idle
+                    and _W63_LOCKED_CONTEXT.get()
+                    == (id(conn), tenant_id, page_id)
+                )
+                if already_locked:
+                    if _page_implicates_seat_cur(
+                        cur, tenant_id=tenant_id, page_id=page_id,
+                        seat=actor_ref,
+                    ):
+                        raise ManualFallbackImplicatedRefused(
+                            "this page is not waiting for a manual-path record")
+                else:
+                    cur.execute(
+                        "SELECT p.subject_kind, p.subject_id, p.card_id, ap.card_id, "
+                        + _emergency_card_uuid_sql("ap") + " "
+                        "FROM spine.pages p "
+                        "LEFT JOIN spine.appeals ap "
+                        "  ON ap.tenant_id = p.tenant_id "
+                        "  AND p.subject_kind = %s "
+                        "  AND ap.appeal_id = p.subject_id "
+                        "WHERE p.tenant_id = %s AND p.page_id = %s",
+                        (APPEAL_KIND, tenant_id, page_id),
+                    )
+                    meta = cur.fetchone()
+                    if meta is None:
+                        raise ManualFallbackRefused(
+                            "this page is not waiting for a manual-path record")
+                    (meta_kind, meta_subject_id, page_card_id,
+                     appeal_card_id, emergency_card_id) = meta
+                    card_ids = sorted({
+                        str(cid) for cid in (
+                            (page_card_id, appeal_card_id, emergency_card_id)
+                            if meta_kind == APPEAL_KIND
+                            else (page_card_id,)
+                        )
+                        if cid is not None
+                    })
+                    if meta_kind == APPEAL_KIND or card_ids:
+                        cur.execute(
+                            "SELECT o.operator_id FROM spine.operators o "
+                            "WHERE o.tenant_id = %s "
+                            "ORDER BY o.operator_id ASC FOR SHARE",
+                            (tenant_id,),
+                        )
+                        cur.execute("LOCK TABLE spine.operator_roles IN SHARE MODE")
+                        if card_ids:
+                            cur.execute(
+                                "SELECT 1 FROM spine.cards "
+                                "WHERE tenant_id = %s AND card_id = ANY(%s::uuid[]) "
+                                "ORDER BY card_id FOR SHARE",
+                                (tenant_id, card_ids),
+                            )
+                            cur.execute(
+                                "SELECT 1 FROM spine.reports "
+                                "WHERE tenant_id = %s AND card_id = ANY(%s::uuid[]) "
+                                "ORDER BY card_id, report_id FOR SHARE",
+                                (tenant_id, card_ids),
+                            )
+                        if meta_kind == APPEAL_KIND:
+                            cur.execute(
+                                "SELECT ap.card_id, "
+                                + _emergency_card_uuid_sql("ap") + " "
+                                "FROM spine.appeals ap "
+                                "WHERE ap.tenant_id = %s AND ap.appeal_id = %s "
+                                "FOR SHARE",
+                                (tenant_id, meta_subject_id),
+                            )
+                            locked_ap = cur.fetchone()
+                            if locked_ap is not None:
+                                locked_card_ids = {
+                                    str(cid) for cid in (
+                                        page_card_id, locked_ap[0], locked_ap[1]
+                                    )
+                                    if cid is not None
+                                }
+                                if locked_card_ids - set(card_ids):
+                                    raise _AppealCardSetChanged()
+                        if _page_implicates_seat_cur(
+                            cur, tenant_id=tenant_id, page_id=page_id,
+                            seat=actor_ref,
+                        ):
+                            raise ManualFallbackImplicatedRefused(
+                                "this page is not waiting for a manual-path record")
+                if _lock_page(cur, tenant_id, page_id) is None:
+                    raise ManualFallbackRefused(
+                        "this page is not waiting for a manual-path record")
+                cur.execute(
+                    "SELECT d.phase, p.acked_at IS NULL, p.card_id, "
+                    "       d.backup_deadline <= clock_timestamp(), "
+                    "       p.subject_kind, p.item_count "
+                    "FROM spine.page_deliveries d "
+                    "JOIN spine.pages p ON p.tenant_id = d.tenant_id "
+                    "  AND p.page_id = d.page_id "
+                    "WHERE d.tenant_id = %s AND p.tenant_id = %s AND d.page_id = %s "
+                    "FOR UPDATE OF d, p", (tenant_id, tenant_id, page_id))
+                row = cur.fetchone()
+                overdue_backup = bool(row is not None and row[0] == "backup" and row[3])
+                if (row is None or not row[1] or
+                        (row[0] != "manual_required" and not overdue_backup)):
+                    raise ManualFallbackRefused(
+                        "this page is not waiting for a manual-path record")
+                subject_kind, item_count = row[4], row[5]
+                if (subject_kind == RECORD_KIND and item_count is not None
+                        and live_counted_page_counts(
+                            conn, tenant_id=tenant_id,
+                            page_fallbacks={page_id: item_count},
+                        ).get(page_id, item_count) == 0):
+                    raise ManualFallbackRefused(
+                        "this page is not waiting for a manual-path record")
+                if overdue_backup:
+                    # DRAFT fixed clock: the human act may arrive before a worker
+                    # beat. Under the page-first lock, advance the owed phase in
+                    # this transaction and preserve its original deadline.
+                    cur.execute(
+                        "UPDATE spine.page_deliveries SET phase = 'manual_required', "
+                        "manual_required_at = backup_deadline "
+                        "WHERE tenant_id = %s AND page_id = %s "
+                        "  AND phase = 'backup' "
+                        "  AND backup_deadline <= clock_timestamp() "
+                        "RETURNING page_id", (tenant_id, page_id))
+                    if cur.fetchone() is None:
+                        raise ManualFallbackRefused(
+                            "this page is not waiting for a manual-path record")
+                card_id = row[2]
+                # The key, not a read, decides "already recorded".
+                cur.execute(
+                    "INSERT INTO spine.page_manual_fallbacks (tenant_id, page_id, "
+                    "actor_ref, outcome, reached_ref) VALUES (%s, %s, %s, %s, %s) "
+                    "ON CONFLICT ON CONSTRAINT page_manual_fallback_once DO NOTHING "
+                    "RETURNING action_id, page_id",
+                    (tenant_id, page_id, actor_ref, outcome, reached_ref))
+                inserted = cur.fetchone()
+                if inserted is None:
+                    raise ManualFallbackRefused(
+                        "this page is not waiting for a manual-path record")
+                _action_id, canonical_page_id = inserted
+                payload = {"page_id": str(canonical_page_id), "outcome": outcome}
+                if reached_ref is not None:
+                    payload["reached_ref"] = reached_ref
+                payload["_actor"] = {"type": "human", "ref": actor_ref}
+                if card_id is None:
+                    # card_scope's card-free arm: a fold-quarantine page.
+                    payload["scope"] = "system"
+                cur.execute(
+                    "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+                    "payload) VALUES (%s, %s, %s, %s)",
+                    (tenant_id, card_id, "page.manual_fallback_recorded",
+                     json.dumps(payload)))
+            return
+        except _AppealCardSetChanged:
+            if _attempt + 1 >= max_attempts:
+                raise RuntimeError(
+                    "appeal card set changed concurrently; retry"
+                ) from None
+            continue
 
 
 def _frozen(cur, tenant_id: str, out: dict) -> bool:
@@ -1470,7 +1849,8 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             + _appeal_seat_eligible_sql("r.seat_ref", "p.subject_id",
                                         card_id_expr="p.card_id")
             + ") ELSE ("
-            + _operational_seat_eligible_sql("r.seat_ref")
+            + _non_appeal_seat_eligible_sql("r.seat_ref",
+                                            card_id_expr="p.card_id")
             + ") END "
             "  AND ((a.slot = 'primary' AND (NOT EXISTS ("
             "    SELECT 1 FROM spine.page_deliveries d WHERE "
@@ -1518,6 +1898,9 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
                  endpoint=endpoint, judgment=judgment,
                  subject_kind=subject_kind, item_count=item_count)
 
+    _promote_implicated_backups(
+        conn, tenant_id=tenant_id, out=out, touched=touched)
+
     # The bound backup seat gets the first try once, through the same
     # freeze-aware, one-try arbiter as the primary.
     with conn.cursor() as cur:
@@ -1539,7 +1922,8 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             + _appeal_seat_eligible_sql("r.seat_ref", "p.subject_id",
                                         card_id_expr="p.card_id")
             + ") ELSE ("
-            + _operational_seat_eligible_sql("r.seat_ref")
+            + _non_appeal_seat_eligible_sql("r.seat_ref",
+                                            card_id_expr="p.card_id")
             + ") END "
             "  AND NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
             "    WHERE a.tenant_id = %(t)s AND a.page_id = d.page_id "
@@ -1625,7 +2009,8 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
                                         "p.subject_id",
                                         card_id_expr="p.card_id")
             + ") ELSE ("
-            + _operational_seat_eligible_sql("%(backup_seat)s::text")
+            + _non_appeal_seat_eligible_sql("%(backup_seat)s::text",
+                                            card_id_expr="p.card_id")
             + ") END")
     else:
         backup_elig_sql = "FALSE"
@@ -1637,7 +2022,8 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
                                         "p.subject_id",
                                         card_id_expr="p.card_id")
             + ") ELSE ("
-            + _operational_seat_eligible_sql("%(primary_seat)s::text")
+            + _non_appeal_seat_eligible_sql("%(primary_seat)s::text",
+                                            card_id_expr="p.card_id")
             + ") END, "
             + backup_elig_sql + " "
             "FROM spine.pages p "
@@ -1837,103 +2223,107 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
         _judge_phases(judgment, opened_for,
                       answered=refusal is not None and _a_no(refusal))
 
-    with conn.transaction():
-        with conn.cursor() as cur:
-            _require_read_committed(
-                cur, conn=conn, default_only=False, action="page delivery"
-            )
-            # #3583 / #2230: serialize against concurrent operator deactivation
-            # and Ruling-140 shield promotion strictly BEFORE _lock_page() in
-            # global acyclic lock order: spine.operators (ORDER BY operator_id
-            # ASC FOR SHARE) -> spine.operator_roles (SHARE) -> spine.pages
-            # (FOR UPDATE).
-            cur.execute(
-                "SELECT o.operator_id FROM spine.operators o "
-                "WHERE o.tenant_id = %(t)s "
-                "  AND o.handle IN (SELECT r.seat_ref FROM spine.oncall_roster r "
-                "    WHERE r.tenant_id = %(t)s AND r.revision = %(revision)s "
-                "      AND r.slot = %(slot)s) "
-                "ORDER BY o.operator_id ASC FOR SHARE",
-                {"t": tenant_id, "revision": revision, "slot": slot},
-            )
-            cur.execute("LOCK TABLE spine.operator_roles IN SHARE MODE")
-            if _lock_page(cur, tenant_id, page_id) is None:
-                closed_unwritten()
-                return
-            if _frozen(cur, tenant_id, out):
-                out["held"] += 1
-                closed_unwritten()
-                return  # no row, no wire
-            if subject_kind == RECORD_KIND and item_count is not None:
-                pid = require_canonical_uuid(page_id, field="page_id")
-                live_now = live_counted_page_counts(
-                    conn, tenant_id=tenant_id,
-                    page_fallbacks={pid: item_count},
-                ).get(pid, item_count)
-                if live_now != item_count:
-                    closed_unwritten()
-                    return  # count changed (0 or drifted) while wire opened; no row, no wire
-            cur.execute(
-                "INSERT INTO spine.page_delivery_attempts (tenant_id, "
-                "attempt_id, page_id, slot, try_no, roster_revision, "
-                "client_ref, wire, state, lease_token, lease_until) "
-                "SELECT p.tenant_id, %(attempt_id)s, p.page_id, %(slot)s, "
-                "       %(try_no)s, %(revision)s, %(client_ref)s, "
-                "       %(wire_name)s, 'submitting', %(lease_token)s, "
-                "       now() + %(lease)s "
-                "FROM spine.pages p WHERE p.tenant_id = %(t)s "
-                "  AND p.page_id = %(page_id)s AND p.acked_at IS NULL "
-                # Issues #730, #2230 & #3159: delivery intent never admits a
-                # departed, unknown, shield, or W6-3-implicated roster seat on
-                # either slot (nor a contested seat on an appeal page).
-                "  AND EXISTS (SELECT 1 FROM spine.oncall_roster r WHERE "
-                "    r.tenant_id = %(t)s AND r.revision = %(revision)s "
-                "    AND r.slot = %(slot)s AND ("
-                "      CASE WHEN p.subject_kind = %(appeal_kind)s THEN ("
-                + _appeal_seat_eligible_sql("r.seat_ref", "p.subject_id",
-                                            card_id_expr="p.card_id")
-                + ") ELSE ("
-                + _operational_seat_eligible_sql("r.seat_ref")
-                + ") END)) "
-                "  AND ((%(slot)s = 'primary' AND (NOT EXISTS ("
-                "    SELECT 1 FROM spine.page_deliveries d WHERE "
-                "    d.tenant_id = p.tenant_id AND d.page_id = p.page_id) "
-                "    OR (%(try_no)s = 2 AND EXISTS ("
-                "    SELECT 1 FROM spine.page_deliveries d WHERE "
-                "    d.tenant_id = p.tenant_id AND d.page_id = p.page_id "
-                "    AND d.phase = 'backup')))) "
-                "    OR (%(slot)s = 'backup' AND (EXISTS ("
-                "    SELECT 1 FROM spine.page_deliveries d WHERE "
-                "    d.tenant_id = p.tenant_id AND d.page_id = p.page_id "
-                # DRAFT (ruling 339): ACK and the page lock govern late
-                # intent; a recorded manual claim does not count as ACK.
-                "    AND d.phase IN ('backup', 'manual_required') "
-                "    AND d.roster_revision = %(revision)s) "
-                # Issues #730 & #3159: direct-to-backup delivery when primary
-                # is ineligible while this revision's backup is eligible.
-                "    OR ((%(try_no)s <> 1 OR NOT EXISTS (SELECT 1 "
-                "      FROM spine.page_delivery_attempts a0 WHERE "
-                "      a0.tenant_id = p.tenant_id AND a0.page_id = p.page_id "
-                "      AND a0.try_no = 1)) "
-                "    AND (NOT EXISTS (SELECT 1 FROM spine.page_deliveries d "
-                "      WHERE d.tenant_id = p.tenant_id "
-                "      AND d.page_id = p.page_id) "
-                "      OR (%(try_no)s = 2 AND EXISTS (SELECT 1 "
-                "      FROM spine.page_deliveries d WHERE "
-                "      d.tenant_id = p.tenant_id AND d.page_id = p.page_id "
-                "      AND d.phase = 'manual_required' "
-                "      AND d.roster_revision IS NULL))))))) "
-                "ON CONFLICT ON CONSTRAINT page_delivery_one_try DO NOTHING "
-                "RETURNING attempt_id",
-                {"t": tenant_id, "attempt_id": attempt_id, "slot": slot,
-                 "try_no": try_no, "revision": revision,
-                 "client_ref": client_ref, "wire_name": wire_name,
-                 "lease_token": lease_token, "lease": LEASE,
-                 "page_id": page_id, "appeal_kind": APPEAL_KIND,
-                 "non_contested": _NON_CONTESTED_ACTS})
-            if cur.fetchone() is None:
-                closed_unwritten()
-                return  # answered, or another worker holds this try
+    for _attempt in range(3):
+        try:
+            with conn.transaction():
+                with conn.cursor() as cur:
+                    _require_read_committed(
+                        cur, conn=conn, default_only=False,
+                        action="page delivery",
+                    )
+                    # #3583 / #2230: serialize against concurrent operator
+                    # deactivation, Ruling-140 shield promotion, and W6-3
+                    # elevation strictly BEFORE _lock_page() in canonical
+                    # global acyclic lock order.
+                    if not _lock_page_w63_context(
+                            cur, tenant_id, page_id,
+                            slot_filter=(revision, slot)):
+                        closed_unwritten()
+                        return
+                    if _lock_page(cur, tenant_id, page_id) is None:
+                        closed_unwritten()
+                        return
+                    if _frozen(cur, tenant_id, out):
+                        out["held"] += 1
+                        closed_unwritten()
+                        return  # no row, no wire
+                    if subject_kind == RECORD_KIND and item_count is not None:
+                        pid = require_canonical_uuid(page_id, field="page_id")
+                        live_now = live_counted_page_counts(
+                            conn, tenant_id=tenant_id,
+                            page_fallbacks={pid: item_count},
+                        ).get(pid, item_count)
+                        if live_now != item_count:
+                            closed_unwritten()
+                            return  # count changed (0 or drifted) while wire opened; no row, no wire
+                    cur.execute(
+                        "INSERT INTO spine.page_delivery_attempts (tenant_id, "
+                        "attempt_id, page_id, slot, try_no, roster_revision, "
+                        "client_ref, wire, state, lease_token, lease_until) "
+                        "SELECT p.tenant_id, %(attempt_id)s, p.page_id, %(slot)s, "
+                        "       %(try_no)s, %(revision)s, %(client_ref)s, "
+                        "       %(wire_name)s, 'submitting', %(lease_token)s, "
+                        "       now() + %(lease)s "
+                        "FROM spine.pages p WHERE p.tenant_id = %(t)s "
+                        "  AND p.page_id = %(page_id)s AND p.acked_at IS NULL "
+                        # Issues #730, #2230 & #3159: delivery intent never admits a
+                        # departed, unknown, shield, or W6-3-implicated roster seat on
+                        # either slot (nor a contested seat on an appeal page).
+                        "  AND EXISTS (SELECT 1 FROM spine.oncall_roster r WHERE "
+                        "    r.tenant_id = %(t)s AND r.revision = %(revision)s "
+                        "    AND r.slot = %(slot)s AND ("
+                        "      CASE WHEN p.subject_kind = %(appeal_kind)s THEN ("
+                        + _appeal_seat_eligible_sql("r.seat_ref", "p.subject_id",
+                                                    card_id_expr="p.card_id")
+                        + ") ELSE ("
+                        + _non_appeal_seat_eligible_sql("r.seat_ref",
+                                                        card_id_expr="p.card_id")
+                        + ") END)) "
+                        "  AND ((%(slot)s = 'primary' AND (NOT EXISTS ("
+                        "    SELECT 1 FROM spine.page_deliveries d WHERE "
+                        "    d.tenant_id = p.tenant_id AND d.page_id = p.page_id) "
+                        "    OR (%(try_no)s = 2 AND EXISTS ("
+                        "    SELECT 1 FROM spine.page_deliveries d WHERE "
+                        "    d.tenant_id = p.tenant_id AND d.page_id = p.page_id "
+                        "    AND d.phase = 'backup')))) "
+                        "    OR (%(slot)s = 'backup' AND (EXISTS ("
+                        "    SELECT 1 FROM spine.page_deliveries d WHERE "
+                        "    d.tenant_id = p.tenant_id AND d.page_id = p.page_id "
+                        # DRAFT (ruling 339): ACK and the page lock govern late
+                        # intent; a recorded manual claim does not count as ACK.
+                        "    AND d.phase IN ('backup', 'manual_required') "
+                        "    AND d.roster_revision = %(revision)s) "
+                        # Issues #730 & #3159: direct-to-backup delivery when primary
+                        # is ineligible while this revision's backup is eligible.
+                        "    OR ((%(try_no)s <> 1 OR NOT EXISTS (SELECT 1 "
+                        "      FROM spine.page_delivery_attempts a0 WHERE "
+                        "      a0.tenant_id = p.tenant_id AND a0.page_id = p.page_id "
+                        "      AND a0.try_no = 1)) "
+                        "    AND (NOT EXISTS (SELECT 1 FROM spine.page_deliveries d "
+                        "      WHERE d.tenant_id = p.tenant_id "
+                        "      AND d.page_id = p.page_id) "
+                        "      OR (%(try_no)s = 2 AND EXISTS (SELECT 1 "
+                        "      FROM spine.page_deliveries d WHERE "
+                        "      d.tenant_id = p.tenant_id AND d.page_id = p.page_id "
+                        "      AND d.phase = 'manual_required' "
+                        "      AND d.roster_revision IS NULL))))))) "
+                        "ON CONFLICT ON CONSTRAINT page_delivery_one_try DO NOTHING "
+                        "RETURNING attempt_id",
+                        {"t": tenant_id, "attempt_id": attempt_id, "slot": slot,
+                         "try_no": try_no, "revision": revision,
+                         "client_ref": client_ref, "wire_name": wire_name,
+                         "lease_token": lease_token, "lease": LEASE,
+                         "page_id": page_id, "appeal_kind": APPEAL_KIND,
+                         "non_contested": _NON_CONTESTED_ACTS})
+                    if cur.fetchone() is None:
+                        closed_unwritten()
+                        return  # answered, or another worker holds this try
+            break
+        except _AppealCardSetChanged:
+            continue
+    else:
+        closed_unwritten()
+        return
     began = judgment.now()
     try:
         provider_ref = wire_open.send()

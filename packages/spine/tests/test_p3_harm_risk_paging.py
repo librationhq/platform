@@ -141,13 +141,6 @@ class _FakeCursor:
             self._rows = [c] if c is not None else []
             return
 
-        if "FROM spine.oncall_roster" in sql_norm and "slot = 'primary'" in sql_norm:
-            tid = str(params[0]).lower()
-            rows = [r for r in self.db.oncall_roster.get(tid, []) if r[1] == "primary"]
-            rows.sort(key=lambda r: r[0], reverse=True)
-            self._rows = [(rows[0][0],)] if rows else []
-            return
-
         if "FROM spine.oncall_roster" in sql_norm and "slot = 'backup'" in sql_norm:
             tid = str(params["t"] if isinstance(params, dict) else params[0]).lower()
             all_rows = self.db.oncall_roster.get(tid, [])
@@ -157,6 +150,13 @@ class _FakeCursor:
             max_rev = max(r[0] for r in all_rows)
             backups = [r for r in all_rows if r[0] == max_rev and r[1] == "backup"]
             self._rows = [(1,)] if backups else []
+            return
+
+        if "FROM spine.oncall_roster" in sql_norm and "slot = 'primary'" in sql_norm:
+            tid = str(params[0]).lower()
+            rows = [r for r in self.db.oncall_roster.get(tid, []) if r[1] == "primary"]
+            rows.sort(key=lambda r: r[0], reverse=True)
+            self._rows = [(rows[0][0],)] if rows else []
             return
 
         if "FROM spine.provider_health" in sql_norm:

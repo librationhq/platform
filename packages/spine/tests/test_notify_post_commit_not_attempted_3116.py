@@ -137,6 +137,9 @@ class _PageDeliveryFakeCursor:
         if sql in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
             self._rows = [("read committed",)]
             return
+        if sql.startswith("SELECT p.subject_kind, p.subject_id, p.card_id, ap.card_id,"):
+            self._rows = [("escalation_task", PAGE_ID_1, CARD_ID, None, None)]
+            return
         if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
             self._rows = [(None, None)]
             return
@@ -144,7 +147,9 @@ class _PageDeliveryFakeCursor:
             self._rows = [(False, False)]
             return
         if ("SELECT o.operator_id FROM spine.operators o" in sql
-                or sql == "LOCK TABLE spine.operator_roles IN SHARE MODE"):
+                or sql == "LOCK TABLE spine.operator_roles IN SHARE MODE"
+                or ("FROM spine.cards" in sql and "FOR SHARE" in sql)
+                or ("FROM spine.reports" in sql and "FOR SHARE" in sql)):
             return
         if "INSERT INTO spine.page_delivery_attempts" in sql:
             aid = params["attempt_id"]

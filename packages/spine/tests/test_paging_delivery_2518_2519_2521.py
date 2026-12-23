@@ -256,6 +256,7 @@ class Issue2518WindowRegimeTest(unittest.TestCase):
                 (stale_pid,),               # _stale_arm UPDATE RETURNING
                 None,                       # _cascade -> none_configured
                 (ONCALL, "seam"),           # oncall_contacts
+                (True,),                    # _high_need_arm _non_appeal_page_recipient
                 (hn_page, FIXED_NOW),       # _high_need_arm _page INSERT
                 (req_page, FIXED_NOW),      # _no_seat_arm _page INSERT
                 None,                       # _observer_silent_arm
@@ -264,6 +265,7 @@ class Issue2518WindowRegimeTest(unittest.TestCase):
                 [(stale_pid, "escalation_task", stale_subject,
                   stale_card, FIXED_NOW)],  # _stale_arm SELECT
                 [(hn_task, hn_card, hn_notice)],  # _high_need_arm SELECT
+                [],                         # _high_need_arm _page operators FOR SHARE
                 [(req_id, req_salt)],       # _no_seat_arm RECORD_KIND SELECT
                 [],                         # _no_seat_arm already paged
                 [(str(req_id),)],           # _no_seat_arm _page FOR SHARE live_ids
@@ -537,14 +539,17 @@ class Issue2519WireAndProviderRefTest(unittest.TestCase):
                 (1, ONCALL, EP_ONCALL),    # beat _roster
                 (1, ONCALL, EP_ONCALL),    # _deliver_due _roster
                 None,                      # _deliver_due _roster_backup
+                ("escalation_task", uuid.uuid4(), None, None, None),  # _lock_page_w63_context
                 (None, None),              # _lock_page
                 (attempt_id,),             # INSERT attempt RETURNING
             ],
             alls=[
                 [],                        # escalate_due
+                [],                        # escalate_due _promote_implicated_backups
                 [],                        # expire_backups
                 [],                        # expired leases
                 [],                        # resends
+                [],                        # _deliver_due _promote_implicated_backups
                 [],                        # backups
                 [(page_id, "escalation_task", ONCALL, None, True, False)],  # due
             ],
@@ -571,8 +576,11 @@ class Issue2519WireAndProviderRefTest(unittest.TestCase):
         for good in ("a", "fake", "a" + "0" * 31, "twilio_fake_1"):
             with self.subTest(wire=good):
                 conn = _ScriptedConn(
-                    ones=[None],  # _roster -> None (stop cleanly)
-                    alls=[[], [], []],  # expired, resends, backups
+                    ones=[
+                        (TENANT,),  # _promote_implicated_backups assert_session_tenant
+                        None,       # _roster -> None (stop cleanly)
+                    ],
+                    alls=[[], [], [], []],  # expired, resends, _promote_implicated_backups, backups
                 )
                 wire = _BadWire(good)
                 with mock.patch.object(page_delivery, "send_frozen",
@@ -587,7 +595,7 @@ class Issue2519WireAndProviderRefTest(unittest.TestCase):
                 (True,),                   # synthetic tenant
                 (1, ONCALL, EP_ONCALL),    # _roster
             ],
-            alls=[[], []],                 # escalate_due, expire_backups
+            alls=[[], [], []],             # escalate_due, _promote_implicated_backups, expire_backups
         )
         with mock.patch.object(page_delivery, "assert_session_tenant"):
             out_none = page_delivery.beat(
@@ -604,6 +612,7 @@ class Issue2519WireAndProviderRefTest(unittest.TestCase):
         out = page_delivery._counts()
         conn = _ScriptedConn(
             ones=[
+                ("escalation_task", uuid.uuid4(), None, None, None),  # _lock_page_w63_context
                 (None, None),   # _lock_page -> unacked, not stale
                 (attempt_id,),  # INSERT page_delivery_attempts RETURNING
             ],
@@ -685,7 +694,11 @@ class Issue2519WireAndProviderRefTest(unittest.TestCase):
         page_id = uuid.uuid4()
         attempt_id = uuid.uuid4()
         out = page_delivery._counts()
-        conn = _ScriptedConn(ones=[(None, None), (attempt_id,)])
+        conn = _ScriptedConn(ones=[
+            ("escalation_task", uuid.uuid4(), None, None, None),
+            (None, None),
+            (attempt_id,),
+        ])
         with mock.patch.object(page_delivery, "send_frozen",
                                return_value=(False, False)), \
                 mock.patch.object(page_delivery, "_settle",
@@ -758,9 +771,11 @@ class Issue2521CanonicalPageIdTest(unittest.TestCase):
             with self.subTest(variant=label):
                 conn = _ScriptedConn(
                     ones=[
-                        (None, FIXED_NOW),                       # _lock_page
+                        ("escalation_task", uuid.uuid4(), card, None, None),     # meta SELECT
+                        (False,),                                                # _page_implicates_seat_cur
+                        (None, FIXED_NOW),                                       # _lock_page
                         ("manual_required", True, card, False, "escalation_task", None),  # SELECT phase
-                        (action_id, canonical),                  # INSERT fallback
+                        (action_id, canonical),                                  # INSERT fallback
                     ],
                 )
                 with mock.patch.object(page_delivery, "assert_session_tenant"):
@@ -768,10 +783,16 @@ class Issue2521CanonicalPageIdTest(unittest.TestCase):
                         conn, tenant_id=TENANT, page_id=supplied,
                         actor_ref=ONCALL, outcome="reached",
                         reached_ref="desk-2521")
-                insert_fallback_sql, _ = conn.cur.calls[2]
+                insert_fallback_sql, _ = next(
+                    (s, p) for s, p in conn.cur.calls
+                    if "INSERT INTO spine.page_manual_fallbacks" in s
+                )
                 self.assertIn("RETURNING action_id, page_id",
                               insert_fallback_sql)
-                stage_sql, stage_params = conn.cur.calls[3]
+                stage_sql, stage_params = next(
+                    (s, p) for s, p in conn.cur.calls
+                    if "spine.event_staging" in s
+                )
                 self.assertIn("spine.event_staging", stage_sql)
                 payload = json.loads(stage_params[3])
                 self.assertEqual(payload["page_id"], str(canonical))

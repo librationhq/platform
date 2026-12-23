@@ -552,10 +552,14 @@ class RecordManualFallbackVisibilityTest(unittest.TestCase):
         for label, actor, outcome, reached_ref in cases:
             with self.subTest(case=label):
                 conn = _ScriptedConn(ones=[
-                    (None, FIXED_NOW),                         # _lock_page
+                    ("read committed",),                         # SHOW transaction_isolation
+                    ("escalation_task", uuid.UUID(SUBJECT_ID),
+                     uuid.UUID(CARD_ID), None, None),            # meta SELECT
+                    (False,),                                    # _page_implicates_seat_cur
+                    (None, FIXED_NOW),                           # _lock_page
                     ("manual_required", True,
                      uuid.UUID(CARD_ID), False,
-                     "escalation_task", None),                 # SELECT phase
+                     "escalation_task", None),                   # SELECT phase
                     (uuid.UUID(ACTION_ID), uuid.UUID(PAGE_ID)),  # INSERT
                 ])
                 with mock.patch.object(page_delivery, "assert_session_tenant"):
@@ -563,12 +567,18 @@ class RecordManualFallbackVisibilityTest(unittest.TestCase):
                         conn, tenant_id=TENANT, page_id=PAGE_ID,
                         actor_ref=actor, outcome=outcome,
                         reached_ref=reached_ref)
-                insert_sql, insert_params = conn.cur.calls[2]
+                insert_sql, insert_params = next(
+                    (s, p) for s, p in conn.cur.calls
+                    if "INSERT INTO spine.page_manual_fallbacks" in s
+                )
                 self.assertIn("INSERT INTO spine.page_manual_fallbacks",
                               insert_sql)
                 self.assertEqual(insert_params[2], actor)
                 self.assertEqual(insert_params[4], reached_ref)
-                stage_sql, stage_params = conn.cur.calls[3]
+                stage_sql, stage_params = next(
+                    (s, p) for s, p in conn.cur.calls
+                    if "spine.event_staging" in s
+                )
                 self.assertIn("INSERT INTO spine.event_staging", stage_sql)
                 payload = json.loads(stage_params[3])
                 self.assertEqual(payload["_actor"],

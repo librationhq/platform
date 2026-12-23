@@ -458,6 +458,8 @@ class Issue3582JudgmentPreCommitAndRefusedTest(unittest.TestCase):
                 def handler(sql, _p):
                     if sql in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
                         return ("read committed",)
+                    if sql.startswith("SELECT p.subject_kind, p.subject_id, p.card_id, ap.card_id,"):
+                        return ("escalation_task", TASK_ID, None, None, None)
                     if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
                         return (None, None)
                     if sql.startswith("SELECT o.operator_id FROM spine.operators o") or sql == "LOCK TABLE spine.operator_roles IN SHARE MODE":
@@ -507,6 +509,8 @@ class Issue3583SeatEligibilityLockingTest(unittest.TestCase):
                 return (TENANT_A,)
             if sql in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
                 return ("read committed",)
+            if sql.startswith("SELECT p.subject_kind, p.subject_id, p.card_id, ap.card_id,"):
+                return ("escalation_task", TASK_ID, None, None, None)
             if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
                 return (None, FIXED_NOW)
             if "SELECT s.payload->>'cascade'" in sql:
@@ -550,6 +554,8 @@ class Issue3583SeatEligibilityLockingTest(unittest.TestCase):
         def handler(sql, _p):
             if sql in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
                 return ("read committed",)
+            if sql.startswith("SELECT p.subject_kind, p.subject_id, p.card_id, ap.card_id,"):
+                return ("escalation_task", TASK_ID, None, None, None)
             if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
                 return (None, None)
             if "FROM spine.operators o" in sql and "FOR SHARE" in sql:
@@ -965,8 +971,8 @@ class Issue3585ReadSnapshotHardeningTest(unittest.TestCase):
 
         conn_pd = _ScriptedConn(esc_handler, autocommit=True, tx_status=TransactionStatus.IDLE)
         page_delivery.escalate_due(conn_pd, tenant_id=TENANT_A)
-        self.assertEqual(conn_pd.transactions, 1)
-        self.assertEqual(conn_pd.committed_txs, 1)
+        self.assertEqual(conn_pd.transactions, 2)
+        self.assertEqual(conn_pd.committed_txs, 2)
         self.assertEqual(
             conn_pd.calls[0][0],
             "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY",
@@ -1099,6 +1105,20 @@ class Issue3586RecordManualFallbackPiiScreenTest(unittest.TestCase):
                 def handler(sql, _p):
                     if sql == "SELECT spine.current_tenant()":
                         return (TENANT_A,)
+                    if sql in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
+                        return ("read committed",)
+                    if sql.startswith("SELECT p.subject_kind, p.subject_id, p.card_id, ap.card_id,"):
+                        return ("escalation_task", TASK_ID, uuid.UUID(CARD_ID), None, None)
+                    if "FROM spine.operators o" in sql and "FOR SHARE" in sql:
+                        return ("__rows__", [])
+                    if sql == "LOCK TABLE spine.operator_roles IN SHARE MODE":
+                        return None
+                    if "FROM spine.cards" in sql and "FOR SHARE" in sql:
+                        return ("__rows__", [])
+                    if "FROM spine.reports" in sql and "FOR SHARE" in sql:
+                        return ("__rows__", [])
+                    if sql.startswith("SELECT EXISTS (SELECT 1 FROM spine.pages p"):
+                        return (False,)
                     if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
                         return (None, FIXED_NOW)
                     if "FROM spine.page_deliveries d" in sql:

@@ -773,8 +773,12 @@ class Issue3468PrimaryEndpointAndAtomicEscalateTest(unittest.TestCase):
                     attempted = []
 
                     def handler(sql, _p, ep=blank_ep, kind=subject_kind):
+                        if sql == "SELECT spine.current_tenant()":
+                            return (TENANT_A,)
                         if sql in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
                             return ("read committed",)
+                        if "r.slot = d.backup_slot" in sql:
+                            return []
                         if "FROM spine.oncall_roster r" in sql and "slot = 'primary'" in sql:
                             return (1, "primary-seat", ep)
                         if "FROM spine.oncall_roster r" in sql and "slot = 'backup'" in sql:
@@ -806,8 +810,12 @@ class Issue3468PrimaryEndpointAndAtomicEscalateTest(unittest.TestCase):
         for subject_kind in ("restore_reach_high_need", escalation.APPEAL_KIND):
             with self.subTest(kind=subject_kind):
                 def handler(sql, _p, kind=subject_kind):
+                    if sql == "SELECT spine.current_tenant()":
+                        return (TENANT_A,)
                     if sql in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
                         return ("read committed",)
+                    if "r.slot = d.backup_slot" in sql:
+                        return []
                     if "FROM spine.oncall_roster r" in sql and "slot = 'primary'" in sql:
                         return (1, "primary-seat", "\u200b")
                     if "FROM spine.oncall_roster r" in sql and "slot = 'backup'" in sql:
@@ -841,6 +849,8 @@ class Issue3468PrimaryEndpointAndAtomicEscalateTest(unittest.TestCase):
                 return (TENANT_A,)
             if sql in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
                 return ("read committed",)
+            if sql.startswith("SELECT p.subject_kind, p.subject_id, p.card_id, ap.card_id,"):
+                return ("escalation_task", TASK_ID, None, None, None)
             if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
                 return (None, FIXED_NOW)
             if "SELECT s.payload->>'cascade'" in sql:
@@ -880,6 +890,8 @@ class Issue3468PrimaryEndpointAndAtomicEscalateTest(unittest.TestCase):
                         return (TENANT_A,)
                     if sql in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
                         return ("read committed",)
+                    if sql.startswith("SELECT p.subject_kind, p.subject_id, p.card_id, ap.card_id,"):
+                        return ("escalation_task", TASK_ID, None, None, None)
                     if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
                         return (None, FIXED_NOW)
                     if "SELECT s.payload->>'cascade'" in sql:
@@ -903,8 +915,12 @@ class Issue3468PrimaryEndpointAndAtomicEscalateTest(unittest.TestCase):
         for blank_ep in ("", "   ", "\u200b", None):
             with self.subTest(where="deliver_due_bound_backup", blank=repr(blank_ep)):
                 def handler_due(sql, _p, ep=blank_ep):
+                    if sql == "SELECT spine.current_tenant()":
+                        return (TENANT_A,)
                     if sql in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
                         return ("read committed",)
+                    if "r.slot = d.backup_slot" in sql:
+                        return []
                     if "FROM spine.page_deliveries d" in sql and "r.slot = 'backup'" in sql:
                         return [(PAGE_ID, 2, ep, "escalation_task", None)]
                     if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
@@ -942,8 +958,12 @@ class Issue3468PrimaryEndpointAndAtomicEscalateTest(unittest.TestCase):
         #     _deliver_due() must NOT update page_deliveries to manual_required
         #     and must leave out["manual"] == 0.
         def handler_acked(sql, _p):
+            if sql == "SELECT spine.current_tenant()":
+                return (TENANT_A,)
             if sql in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
                 return ("read committed",)
+            if "r.slot = d.backup_slot" in sql:
+                return []
             if "FROM spine.page_deliveries d" in sql and "r.slot = 'backup'" in sql:
                 return [(PAGE_ID, 2, "", "escalation_task", None)]
             if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
@@ -1318,6 +1338,8 @@ class Issue3471DeadConnAndJudgmentHardeningTest(unittest.TestCase):
                         return None
                     if "SELECT p.page_id, p.subject_kind, p.item_count FROM spine.pages p" in sql:
                         return [(PAGE_ID, "escalation_task", None), (PAGE_ID_2, "escalation_task", None)]
+                    if sql.startswith("SELECT p.subject_kind, p.subject_id, p.card_id, ap.card_id,"):
+                        return ("escalation_task", TASK_ID, None, None, None)
                     if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
                         page_attempts[0] += 1
                         if f == "closed":
@@ -1368,6 +1390,10 @@ class Issue3471DeadConnAndJudgmentHardeningTest(unittest.TestCase):
                 return None
             if "SELECT p.page_id, p.subject_kind, p.item_count FROM spine.pages p" in sql:
                 return [(PAGE_ID, "escalation_task", None), (PAGE_ID_2, "escalation_task", None)]
+            if sql.startswith("SELECT p.subject_kind, p.subject_id, p.card_id, ap.card_id,"):
+                return ("escalation_task", TASK_ID, None, None, None)
+            if "FROM spine.page_deliveries d" in sql and "r.slot = d.backup_slot" in sql:
+                return []
             if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
                 raise psycopg.errors.DeadlockDetected("row contention")
             raise AssertionError(f"Unexpected SQL: {sql}")
@@ -1416,7 +1442,11 @@ class Issue3471DeadConnAndJudgmentHardeningTest(unittest.TestCase):
         conn = _ScriptedConn(
             lambda sql, _p: ("read committed",)
             if "transaction_isolation" in sql
-            else ((None, None) if "SELECT acked_at" in sql else (attempt_id,))
+            else (
+                ("escalation_task", TASK_ID, None, None, None)
+                if sql.startswith("SELECT p.subject_kind, p.subject_id, p.card_id, ap.card_id,")
+                else ((None, None) if "SELECT acked_at" in sql else (attempt_id,))
+            )
         )
 
         class _CrashingSend:
@@ -1473,7 +1503,11 @@ class Issue3471DeadConnAndJudgmentHardeningTest(unittest.TestCase):
                 conn = _ScriptedConn(
                     lambda sql, _p: ("read committed",)
                     if "transaction_isolation" in sql
-                    else ((None, None) if "SELECT acked_at" in sql else (attempt_id,))
+                    else (
+                        ("escalation_task", TASK_ID, None, None, None)
+                        if sql.startswith("SELECT p.subject_kind, p.subject_id, p.card_id, ap.card_id,")
+                        else ((None, None) if "SELECT acked_at" in sql else (attempt_id,))
+                    )
                 )
 
                 class _AmbiguousSend:
@@ -1576,7 +1610,11 @@ class Issue3471DeadConnAndJudgmentHardeningTest(unittest.TestCase):
         conn = _ScriptedConn(
             lambda sql, _p: ("read committed",)
             if "transaction_isolation" in sql
-            else ((None, None) if "SELECT acked_at" in sql else (attempt_id,))
+            else (
+                ("escalation_task", TASK_ID, None, None, None)
+                if sql.startswith("SELECT p.subject_kind, p.subject_id, p.card_id, ap.card_id,")
+                else ((None, None) if "SELECT acked_at" in sql else (attempt_id,))
+            )
         )
 
         class _OkSend:
@@ -1620,7 +1658,11 @@ class Issue3471DeadConnAndJudgmentHardeningTest(unittest.TestCase):
         conn = _ScriptedConn(
             lambda sql, _p: ("read committed",)
             if "transaction_isolation" in sql
-            else ((None, None) if "SELECT acked_at" in sql else (attempt_id,))
+            else (
+                ("escalation_task", TASK_ID, None, None, None)
+                if sql.startswith("SELECT p.subject_kind, p.subject_id, p.card_id, ap.card_id,")
+                else ((None, None) if "SELECT acked_at" in sql else (attempt_id,))
+            )
         )
 
         class _ExplodingCloseHandle:
