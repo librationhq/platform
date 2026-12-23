@@ -843,6 +843,9 @@ class Anchor2595WorkerRecoveryTests(unittest.TestCase):
             sweep_stale=DEFAULT,
             _appeal_clock=DEFAULT,
             _record_request_clock=DEFAULT,
+            _page_lane=lambda *_a, **_kw: {
+                "unconfigured": "calendar_window (the page fires after hours)"
+            },
             _member_code=DEFAULT,
             _mark_beat=DEFAULT,
             complete_recalls=DEFAULT,

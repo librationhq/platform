@@ -307,7 +307,18 @@ class Issue2518WindowRegimeTest(unittest.TestCase):
 
                 with mock.patch.object(paging, "assert_session_tenant"), \
                         mock.patch.object(paging, "anyone_can_read",
-                                          return_value=False):
+                                          return_value=False), \
+                        mock.patch(
+                            "packages.spine.harm_risk_paging.sweep_harm_risk_pages",
+                            return_value={
+                                "harm_risk_pages": 0,
+                                "harm_risk_resolved": 0,
+                                "harm_risk_unpaged": 0,
+                                "harm_risk_suppressed": 0,
+                                "harm_risk_roster_unconfigured": False,
+                                "detector_errors": {},
+                            },
+                        ):
                     with self.assertRaises(ValueError):
                         paging.sweep_pages(
                             conn, tenant_id=TENANT, window_at=window_at,
@@ -367,7 +378,18 @@ class Issue2518WindowRegimeTest(unittest.TestCase):
         )
         with mock.patch.object(paging, "assert_session_tenant"), \
                 mock.patch.object(paging, "anyone_can_read",
-                                  return_value=True):
+                                  return_value=True), \
+                mock.patch(
+                    "packages.spine.harm_risk_paging.sweep_harm_risk_pages",
+                    return_value={
+                        "harm_risk_pages": 0,
+                        "harm_risk_resolved": 0,
+                        "harm_risk_unpaged": 0,
+                        "harm_risk_suppressed": 0,
+                        "harm_risk_roster_unconfigured": False,
+                        "detector_errors": {},
+                    },
+                ):
             out = paging.sweep_pages(
                 conn_bh, tenant_id=TENANT,
                 window_at=lambda m: (seen_bh.append(m), "business_hours")[1],
@@ -401,7 +423,18 @@ class Issue2518WindowRegimeTest(unittest.TestCase):
         )
         with mock.patch.object(paging, "assert_session_tenant"), \
                 mock.patch.object(paging, "anyone_can_read",
-                                  return_value=True):
+                                  return_value=True), \
+                mock.patch(
+                    "packages.spine.harm_risk_paging.sweep_harm_risk_pages",
+                    return_value={
+                        "harm_risk_pages": 0,
+                        "harm_risk_resolved": 0,
+                        "harm_risk_unpaged": 0,
+                        "harm_risk_suppressed": 0,
+                        "harm_risk_roster_unconfigured": False,
+                        "detector_errors": {},
+                    },
+                ):
             out_ah = paging.sweep_pages(
                 conn_ah, tenant_id=TENANT,
                 window_at=lambda m: (seen_ah.append(m), "after_hours")[1],

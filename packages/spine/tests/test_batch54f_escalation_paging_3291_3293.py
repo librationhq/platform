@@ -985,29 +985,41 @@ class Issue3291TransactionHygieneTest(unittest.TestCase):
                 return None
             return ("__rows__", [])
 
+        quiet_hr = {
+            "harm_risk_pages": 0,
+            "harm_risk_resolved": 0,
+            "harm_risk_unpaged": 0,
+            "harm_risk_suppressed": 0,
+            "harm_risk_roster_unconfigured": False,
+            "detector_errors": {},
+        }
         conn_p = _TxTrackingConn(pages_handler, autocommit=False)
-        out_p = paging.sweep_pages(
-            conn_p,
-            tenant_id=TENANT_A,
-            window_at=lambda _m: "after_hours",
-            now=FIXED_NOW,
-        )
-        self.assertEqual(out_p["pages_sent"], 1)
-        self.assertEqual(conn_p.savepoints, 0)
-        self.assertGreaterEqual(len(conn_p.top_level_txs), 6)
-        self.assertTrue(all(t["committed"] for t in conn_p.top_level_txs))
-        self.assertEqual(conn_p.info.transaction_status, TransactionStatus.IDLE)
+        with mock.patch(
+            "packages.spine.harm_risk_paging.sweep_harm_risk_pages",
+            return_value=quiet_hr,
+        ):
+            out_p = paging.sweep_pages(
+                conn_p,
+                tenant_id=TENANT_A,
+                window_at=lambda _m: "after_hours",
+                now=FIXED_NOW,
+            )
+            self.assertEqual(out_p["pages_sent"], 1)
+            self.assertEqual(conn_p.savepoints, 0)
+            self.assertGreaterEqual(len(conn_p.top_level_txs), 6)
+            self.assertTrue(all(t["committed"] for t in conn_p.top_level_txs))
+            self.assertEqual(conn_p.info.transaction_status, TransactionStatus.IDLE)
 
-        # Caller-owned INTRANS preserved by sweep_pages
-        conn_p_in = _TxTrackingConn(
-            pages_handler, autocommit=False, tx_status=TransactionStatus.INTRANS
-        )
-        paging.sweep_pages(
-            conn_p_in,
-            tenant_id=TENANT_A,
-            window_at=lambda _m: "after_hours",
-            now=FIXED_NOW,
-        )
+            # Caller-owned INTRANS preserved by sweep_pages
+            conn_p_in = _TxTrackingConn(
+                pages_handler, autocommit=False, tx_status=TransactionStatus.INTRANS
+            )
+            paging.sweep_pages(
+                conn_p_in,
+                tenant_id=TENANT_A,
+                window_at=lambda _m: "after_hours",
+                now=FIXED_NOW,
+            )
         self.assertEqual(
             conn_p_in.info.transaction_status, TransactionStatus.INTRANS
         )
@@ -1217,6 +1229,16 @@ class Issue3293OrderingDatetimeRegimeJudgmentTest(unittest.TestCase):
                 conn = _TxTrackingConn(handler, autocommit=True)
                 with mock.patch.object(
                     paging, "anyone_can_read", return_value=True
+                ), mock.patch(
+                    "packages.spine.harm_risk_paging.sweep_harm_risk_pages",
+                    return_value={
+                        "harm_risk_pages": 0,
+                        "harm_risk_resolved": 0,
+                        "harm_risk_unpaged": 0,
+                        "harm_risk_suppressed": 0,
+                        "harm_risk_roster_unconfigured": False,
+                        "detector_errors": {},
+                    },
                 ):
                     with self.assertRaises(ValueError):
                         paging.sweep_pages(

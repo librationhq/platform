@@ -41,6 +41,7 @@ import os
 import pathlib
 import sys
 import unittest
+from unittest import mock
 import uuid
 
 _REPO_ROOT = os.environ.get("SPINE_REPO_ROOT")
@@ -202,15 +203,29 @@ class _OpenSendHookWire:
         return _Handle()
 
 
+_QUIET_HARM_RISK = {
+    "harm_risk_pages": 0,
+    "harm_risk_resolved": 0,
+    "harm_risk_unpaged": 0,
+    "harm_risk_suppressed": 0,
+    "harm_risk_roster_unconfigured": False,
+    "detector_errors": {},
+}
+
+
 def _seed_counted_backup_page():
     st = _SpineState()
     conn = _R2AttackConn(st)
     rids = [st.add_overdue_request() for _ in range(4)]
-    assert paging.sweep_pages(conn, tenant_id=TENANT, window_at=AFTER_HOURS)["pages_sent"] == 1
-    wire = _FakeWire()
-    assert page_delivery.beat(conn, tenant_id=TENANT, wire=wire)["sent"] == 1
-    st.now += timedelta(minutes=31)
-    assert paging.sweep_pages(conn, tenant_id=TENANT, window_at=AFTER_HOURS)["stale_pages"] == 1
+    with mock.patch(
+        "packages.spine.harm_risk_paging.sweep_harm_risk_pages",
+        return_value=_QUIET_HARM_RISK,
+    ):
+        assert paging.sweep_pages(conn, tenant_id=TENANT, window_at=AFTER_HOURS)["pages_sent"] == 1
+        wire = _FakeWire()
+        assert page_delivery.beat(conn, tenant_id=TENANT, wire=wire)["sent"] == 1
+        st.now += timedelta(minutes=31)
+        assert paging.sweep_pages(conn, tenant_id=TENANT, window_at=AFTER_HOURS)["stale_pages"] == 1
     assert page_delivery.escalate_due(conn, tenant_id=TENANT)["escalated"] == 1
     [page_id] = list(st.pages)
     return st, conn, rids, page_id
@@ -292,10 +307,14 @@ class CountedRecordPagesAttackR2(unittest.TestCase):
         st = _SpineState()
         conn = _R2AttackConn(st)
         rids = [st.add_overdue_request() for _ in range(4)]
-        self.assertEqual(
-            paging.sweep_pages(conn, tenant_id=TENANT, window_at=AFTER_HOURS)["pages_sent"],
-            1,
-        )
+        with mock.patch(
+            "packages.spine.harm_risk_paging.sweep_harm_risk_pages",
+            return_value=_QUIET_HARM_RISK,
+        ):
+            self.assertEqual(
+                paging.sweep_pages(conn, tenant_id=TENANT, window_at=AFTER_HOURS)["pages_sent"],
+                1,
+            )
 
         def answer_all(_ep, _body, _ref):
             for rid in rids:
@@ -316,10 +335,14 @@ class CountedRecordPagesAttackR2(unittest.TestCase):
         st2 = _SpineState()
         conn2 = _R2AttackConn(st2)
         rids2 = [st2.add_overdue_request() for _ in range(4)]
-        self.assertEqual(
-            paging.sweep_pages(conn2, tenant_id=TENANT, window_at=AFTER_HOURS)["pages_sent"],
-            1,
-        )
+        with mock.patch(
+            "packages.spine.harm_risk_paging.sweep_harm_risk_pages",
+            return_value=_QUIET_HARM_RISK,
+        ):
+            self.assertEqual(
+                paging.sweep_pages(conn2, tenant_id=TENANT, window_at=AFTER_HOURS)["pages_sent"],
+                1,
+            )
 
         def answer_two(_ep, _body, _ref):
             st2.answer(rids2[0])
@@ -368,10 +391,14 @@ class CountedRecordPagesAttackR2(unittest.TestCase):
             "manual_required_at": None,
         }
         rids = [st.add_overdue_request() for _ in range(4)]
-        self.assertEqual(
-            paging.sweep_pages(conn, tenant_id=TENANT, window_at=AFTER_HOURS)["pages_sent"],
-            1,
-        )
+        with mock.patch(
+            "packages.spine.harm_risk_paging.sweep_harm_risk_pages",
+            return_value=_QUIET_HARM_RISK,
+        ):
+            self.assertEqual(
+                paging.sweep_pages(conn, tenant_id=TENANT, window_at=AFTER_HOURS)["pages_sent"],
+                1,
+            )
         p2 = next(pid for pid in st.pages if pid != p1)
         st.pages[p2]["stale_sealed_at"] = st.now - timedelta(minutes=1)
         st.roster.append((TENANT, 2, "primary", ONCALL, EP_PRIMARY))
@@ -403,10 +430,14 @@ class CountedRecordPagesAttackR2(unittest.TestCase):
         st2.roster = [(TENANT, 1, "primary", ONCALL, "   ")]
         rids2 = [st2.add_overdue_request() for _ in range(4)]
         setup_conn = _R2AttackConn(st2)
-        self.assertEqual(
-            paging.sweep_pages(setup_conn, tenant_id=TENANT, window_at=AFTER_HOURS)["pages_sent"],
-            1,
-        )
+        with mock.patch(
+            "packages.spine.harm_risk_paging.sweep_harm_risk_pages",
+            return_value=_QUIET_HARM_RISK,
+        ):
+            self.assertEqual(
+                paging.sweep_pages(setup_conn, tenant_id=TENANT, window_at=AFTER_HOURS)["pages_sent"],
+                1,
+            )
         answered_once = [False]
 
         def answer_after_due_live_snapshot(q, _params):
@@ -454,10 +485,14 @@ class CountedRecordPagesAttackR2(unittest.TestCase):
         st2 = _SpineState()
         setup_conn = _R2AttackConn(st2)
         rids = [st2.add_overdue_request() for _ in range(2)]
-        self.assertEqual(
-            paging.sweep_pages(setup_conn, tenant_id=TENANT, window_at=AFTER_HOURS)["pages_sent"],
-            1,
-        )
+        with mock.patch(
+            "packages.spine.harm_risk_paging.sweep_harm_risk_pages",
+            return_value=_QUIET_HARM_RISK,
+        ):
+            self.assertEqual(
+                paging.sweep_pages(setup_conn, tenant_id=TENANT, window_at=AFTER_HOURS)["pages_sent"],
+                1,
+            )
         [page_id] = list(st2.pages)
         st2.tenant = TENANT_B
         conn2 = _R2AttackConn(st2)

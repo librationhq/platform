@@ -96,25 +96,37 @@ class CountedRecordPagesR2CureTest(unittest.TestCase):
         st = _SpineState()
         conn = _ManualRequiredConn(st)
         rids = [st.add_overdue_request() for _ in range(4)]
-        self.assertEqual(
-            paging.sweep_pages(conn, tenant_id=TENANT, window_at=AFTER_HOURS)[
-                "pages_sent"
-            ],
-            1,
-        )
-        wire = _FakeWire()
-        self.assertEqual(
-            page_delivery.beat(conn, tenant_id=TENANT, wire=wire)["sent"], 1
-        )
-        # Advance past ack_deadline -> lawfully stale-seal & escalate to backup
-        # while all 4 questions are still unanswered.
-        st.now += timedelta(minutes=31)
-        self.assertEqual(
-            paging.sweep_pages(conn, tenant_id=TENANT, window_at=AFTER_HOURS)[
-                "stale_pages"
-            ],
-            1,
-        )
+        quiet_hr = {
+            "harm_risk_pages": 0,
+            "harm_risk_resolved": 0,
+            "harm_risk_unpaged": 0,
+            "harm_risk_suppressed": 0,
+            "harm_risk_roster_unconfigured": False,
+            "detector_errors": {},
+        }
+        with mock.patch(
+            "packages.spine.harm_risk_paging.sweep_harm_risk_pages",
+            return_value=quiet_hr,
+        ):
+            self.assertEqual(
+                paging.sweep_pages(conn, tenant_id=TENANT, window_at=AFTER_HOURS)[
+                    "pages_sent"
+                ],
+                1,
+            )
+            wire = _FakeWire()
+            self.assertEqual(
+                page_delivery.beat(conn, tenant_id=TENANT, wire=wire)["sent"], 1
+            )
+            # Advance past ack_deadline -> lawfully stale-seal & escalate to backup
+            # while all 4 questions are still unanswered.
+            st.now += timedelta(minutes=31)
+            self.assertEqual(
+                paging.sweep_pages(conn, tenant_id=TENANT, window_at=AFTER_HOURS)[
+                    "stale_pages"
+                ],
+                1,
+            )
         self.assertEqual(
             page_delivery.escalate_due(conn, tenant_id=TENANT)["escalated"], 1
         )
