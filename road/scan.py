@@ -1337,15 +1337,16 @@ def _normalize_views(text):
                                 cd1 = _clean(d1)
                                 sg1 = _ansi_sig(cd1)
                                 d1_modes = [(True, False, m[2], True, "")]
-                                if sg1[0] or sg1[2]:
-                                    d1_modes.append((False, False, m[2], True, ""))
-                                if sg1[2]:
-                                    d1_modes.append((True, False, m[2], False, ""))
-                                    d1_modes.append((False, False, m[2], False, ""))
-                                if sg1[1]:
-                                    d1_modes.append((True, True, m[2], True, ""))
+                                if len(sg1[3]) <= 7 and not (hi0 and len(sg[3]) > 7):
                                     if sg1[0] or sg1[2]:
-                                        d1_modes.append((False, True, m[2], True, ""))
+                                        d1_modes.append((False, False, m[2], True, ""))
+                                    if sg1[2]:
+                                        d1_modes.append((True, False, m[2], False, ""))
+                                        d1_modes.append((False, False, m[2], False, ""))
+                                    if sg1[1]:
+                                        d1_modes.append((True, True, m[2], True, ""))
+                                        if sg1[0] or sg1[2]:
+                                            d1_modes.append((False, True, m[2], True, ""))
                                 for dm in d1_modes:
                                     yield from emit(_norm(_strip_ansi(cd1, nested=dm[0], bare_csi=dm[1], sep=dm[2], skip_strs=dm[3], str_ab=dm[4])))
                     elif ((mode is None and (not smap or is_std)) or m == mode or (is_std and not mode[1] and mode[3])) and sc not in r1_seen:
@@ -1378,20 +1379,23 @@ def _normalize_views(text):
             elif tag[3]:
                 ms = [tag[2]]
             else:
+                allow_nested_f = len(sg[3]) <= 7 and not (hi0 and len(sg[3]) > 7)
                 base_ms = [tag[2], (True, False, tag[0], True, "")]
-                if sg[0] or sg[2]:
+                if allow_nested_f and (sg[0] or sg[2]):
                     base_ms.append((False, False, tag[0], True, ""))
                 if not tag[4]:
                     if sg[1]:
                         base_ms.append((True, True, tag[0], True, ""))
-                        if sg[0] or sg[2]:
+                        if allow_nested_f and (sg[0] or sg[2]):
                             base_ms.append((False, True, tag[0], True, ""))
                     if sg[2]:
                         base_ms.append((True, False, tag[0], False, ""))
-                        base_ms.append((False, False, tag[0], False, ""))
+                        if allow_nested_f:
+                            base_ms.append((False, False, tag[0], False, ""))
                     if sg[1] and sg[2]:
                         base_ms.append((True, True, tag[0], False, ""))
-                        base_ms.append((False, True, tag[0], False, ""))
+                        if allow_nested_f:
+                            base_ms.append((False, True, tag[0], False, ""))
                 ms = list(dict.fromkeys(base_ms))
             for m in ms:
                 yield from emit(_norm(_strip_ansi(cn, nested=m[0], bare_csi=m[1], sep=m[2], skip_strs=m[3], str_ab=m[4])))
