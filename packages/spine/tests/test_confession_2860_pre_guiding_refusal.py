@@ -252,6 +252,7 @@ class Confession2860PreGuidingRefusalTests(unittest.TestCase):
         cur.fetchall.return_value = []
 
         shield_conn = MagicMock()
+        shield_conn.info = None
         shield_cur = shield_conn.cursor.return_value.__enter__.return_value
         shield_cur.fetchone.side_effect = lambda: (
             (False,)

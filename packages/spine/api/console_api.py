@@ -529,9 +529,10 @@ _ORIG_SESSION_CONN = _session_mod._conn
 
 def _is_unexpected_tenant_kwarg_type_error(exc: TypeError, fn: object) -> bool:
     """True only when calling `fn(tenant_id=...)` failed at argument binding
-    because `fn` itself takes no `tenant_id` keyword (supporting both plain
-    0-arg callables and `@contextmanager` 0-arg doubles without swallowing a
-    runtime `TypeError` raised inside `fn`)."""
+    because `fn` itself takes no `tenant_id` keyword (supporting plain 0-arg
+    callables, `@contextmanager` 0-arg doubles, and `MagicMock(side_effect=...)`
+    wrapping a 0-arg callable without swallowing a runtime `TypeError` raised
+    inside user or production code)."""
     msg = str(exc)
     if "got an unexpected keyword argument 'tenant_id'" not in msg:
         return False
@@ -540,18 +541,20 @@ def _is_unexpected_tenant_kwarg_type_error(exc: TypeError, fn: object) -> bool:
         return False
     if tb.tb_next is None:
         return True
-    # `@contextmanager` wraps `fn` via `contextlib.helper` ->
-    # `_GeneratorContextManager.__init__`. Confirm the target's own name
-    # triggered the binding TypeError and no frame beyond contextlib ran.
-    fn_name = getattr(fn, "__name__", None)
+    # Unwrap `MagicMock(side_effect=<callable>)` and `@contextmanager` doubles.
+    # Confirm the target's own name triggered the binding TypeError and no
+    # frame beyond contextlib.py / mock.py ran.
+    side_effect = getattr(fn, "side_effect", None)
+    target = side_effect if callable(side_effect) else fn
+    target_name = getattr(target, "__name__", None)
     if (
-        type(fn_name) is not str
-        or f"{fn_name}() got an unexpected keyword argument 'tenant_id'" not in msg
+        type(target_name) is not str
+        or f"{target_name}() got an unexpected keyword argument 'tenant_id'" not in msg
     ):
         return False
     cur = tb.tb_next
     while cur is not None:
-        if not cur.tb_frame.f_code.co_filename.endswith("contextlib.py"):
+        if not cur.tb_frame.f_code.co_filename.endswith(("contextlib.py", "mock.py")):
             return False
         cur = cur.tb_next
     return True
@@ -951,40 +954,40 @@ def console_health(
         with _open_conn(tenant_id) as conn:
             _forbid_shield_seat(conn, tenant_id, operator)
             shield_checked = True
-            breaker_health = None
+            # Restore main@cd736a20c operation ordering: resolve
+            # `health_provider(conn)` ONCE inside `_read_snapshot(conn)` (no
+            # `SET TRANSACTION` before the spend block, keeping
+            # `test_console_wave_l2a` clean) while keeping the literal
+            # `provider=health_provider(conn)` construction symbol (D-094) and
+            # reusing the single open connection (#3289).
+            with _read_snapshot(conn):
+                breaker_health = DbProviderHealth(
+                    lambda: nullcontext(conn),
+                    provider=health_provider(conn),
+                )
+            mind = ("configured"
+                    if has_visible_character(os.environ.get(
+                        PROVIDERS[breaker_health.provider].key_env, ""))
+                    else "unconfigured")
+            # `read_send_posture` for the beat, rather than a second
+            # `SELECT last_beat_at` written here: `posture.py` owns that
+            # statement, and two hand-written reads of one column is how the
+            # rail and this page start telling one operator two things. The
+            # fence legs it also computes are discarded — one extra
+            # primary-key-shaped read on an operator-only route, against a
+            # class of disagreement that costs a campus its trust.
+            beat = read_send_posture(conn, tenant_id=tenant_id).last_beat_at
+            # Read the campus UTC calendar-month ceiling state and subtotal
+            # from ONE real `REPEATABLE READ, READ ONLY` snapshot (and one
+            # `month_spend` query in production) so concurrent `ai_runs`
+            # commits or a UTC month rollover can never produce a torn pair
+            # (`reached=False` beside `$210`, or `reached=True` beside `$0`).
+            # A corrupt/unreadable spend scope (`SpendScopeUnavailable`) rolls
+            # back this snapshot cleanly and reports both fields as unread
+            # (`None`, never `False`) without taking down the rest of the
+            # operator's health picture.
             try:
                 with _health_read_snapshot(conn):
-                    # Resolve `health_provider(conn)` ONCE and reuse it for both
-                    # `mind` and the breaker read, while keeping the literal
-                    # `provider=health_provider(conn)` construction symbol (D-094)
-                    # and reusing the single open connection (#3289) inside one
-                    # real `REPEATABLE READ, READ ONLY` snapshot (even on
-                    # `autocommit=True`).
-                    breaker_health = DbProviderHealth(
-                        lambda: nullcontext(conn),
-                        provider=health_provider(conn),
-                    )
-                    mind = ("configured"
-                            if has_visible_character(os.environ.get(
-                                PROVIDERS[breaker_health.provider].key_env, ""))
-                            else "unconfigured")
-                    # `read_send_posture` for the beat, rather than a second
-                    # `SELECT last_beat_at` written here: `posture.py` owns that
-                    # statement, and two hand-written reads of one column is how the
-                    # rail and this page start telling one operator two things. The
-                    # fence legs it also computes are discarded — one extra
-                    # primary-key-shaped read on an operator-only route, against a
-                    # class of disagreement that costs a campus its trust.
-                    beat = read_send_posture(conn, tenant_id=tenant_id).last_beat_at
-                    # Read the campus UTC calendar-month ceiling state and subtotal
-                    # inside the same `REPEATABLE READ, READ ONLY` snapshot (and one
-                    # `month_spend` query in production) so concurrent `ai_runs`
-                    # commits or a UTC month rollover can never produce a torn pair
-                    # (`reached=False` beside `$210`, or `reached=True` beside `$0`).
-                    # A corrupt/unreadable spend scope (`SpendScopeUnavailable`)
-                    # rolls back this snapshot cleanly and reports both fields as
-                    # unread (`None`, never `False`) without taking down the rest
-                    # of the operator's health picture.
                     if (spend_ceiling_reached is _ORIG_SPEND_CEILING_REACHED
                             and spend_this_month_usd is _ORIG_SPEND_THIS_MONTH_USD):
                         reading = month_spend(conn, tenant_id=tenant_id)
@@ -1000,15 +1003,11 @@ def console_health(
                                  if isinstance(spend_this_month_usd, partial)
                                  and "now" in (spend_this_month_usd.keywords or {})
                                  else spend_this_month_usd(conn, tenant_id=tenant_id, now=snap_now))
-                    breaker = breaker_health.is_open
             except SpendScopeUnavailable:
                 over = None
                 spent = None
-                if breaker_health is None:
-                    breaker = None
-                else:
-                    with _read_snapshot(conn):
-                        breaker = breaker_health.is_open
+            with _read_snapshot(conn):
+                breaker = breaker_health.is_open
     except psycopg.Error:
         if not shield_checked:
             raise HTTPException(

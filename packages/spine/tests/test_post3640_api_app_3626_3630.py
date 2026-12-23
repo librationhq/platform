@@ -1527,6 +1527,7 @@ class Issue3630ValidationRefusedAndSafetyLineTest(unittest.TestCase):
             ("primary_nul", b'{"primary_ref":"nr-oncall","primary_endpoint":"+12015550161\\u0000"}'),
         )
         shield_conn = mock.MagicMock()
+        shield_conn.info = None
         shield_cur = shield_conn.cursor.return_value.__enter__.return_value
         shield_cur.fetchone.side_effect = lambda: (
             (False,)

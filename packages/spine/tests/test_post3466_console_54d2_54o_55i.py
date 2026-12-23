@@ -48,7 +48,7 @@ Fictional data only (``example.edu``, ``555-01xx``).
 """
 from __future__ import annotations
 
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import datetime, timedelta, timezone, tzinfo
 import os
 from types import SimpleNamespace
@@ -1221,8 +1221,9 @@ class AttackerRound1HardeningTests(unittest.TestCase):
         self.assertEqual(res.mind, "configured")
         self.assertEqual(hp_mock.call_count, 1)
         self.assertEqual(conn_ok.info.transaction_status, TransactionStatus.IDLE)
-        # Shield check + telemetry snapshot = two clean begin/commit transactions.
-        self.assertEqual(conn_ok.tx_events, ["begin", "commit", "begin", "commit"])
+        # Shield check + provider read + spend snapshot + breaker read =
+        # four clean begin/commit transactions returning conn to IDLE.
+        self.assertEqual(conn_ok.tx_events, ["begin", "commit"] * 4)
 
         # P1-2b: _open_conn / _open_shield_conn / _open_handoff_conn must NOT
         # swallow a runtime TypeError raised inside a tenant_id-accepting helper
@@ -1270,6 +1271,24 @@ class AttackerRound1HardeningTests(unittest.TestCase):
                     with opener(TENANT_A) as val:
                         self.assertEqual(val, "ok-cm")
 
+            with self.subTest(attr=attr, ok="mock_lambda_zero"):
+                mock_zero = mock.MagicMock(side_effect=lambda: nullcontext("ok-mock-zero"))
+                with mock.patch.object(console_api, attr, mock_zero):
+                    with opener(TENANT_A) as val:
+                        self.assertEqual(val, "ok-mock-zero")
+
+            with self.subTest(attr=attr, bad="mock_internal_type_error"):
+                mock_boom = mock.MagicMock(side_effect=_boom_plain)
+                with mock.patch.object(console_api, attr, mock_boom):
+                    with self.assertRaises(TypeError):
+                        opener(TENANT_A)
+
+            with self.subTest(attr=attr, bad="mock_inner_kwarg"):
+                mock_inner = mock.MagicMock(side_effect=_boom_inner_kwarg)
+                with mock.patch.object(console_api, attr, mock_inner):
+                    with self.assertRaises(TypeError):
+                        opener(TENANT_A)
+
         # 2. OperationalError & InterfaceError inside breaker.is_open -> db_reachable=False & IDLE!
         for exc_cls in (psycopg.OperationalError, psycopg.InterfaceError):
             with self.subTest(exc=exc_cls.__name__):
@@ -1315,7 +1334,8 @@ class AttackerRound1HardeningTests(unittest.TestCase):
                 self.assertFalse(res_err.db_reachable)
                 self.assertEqual(conn_err.info.transaction_status, TransactionStatus.IDLE)
                 self.assertEqual(
-                    conn_err.tx_events, ["begin", "commit", "begin", "rollback"]
+                    conn_err.tx_events,
+                    ["begin", "commit", "begin", "commit", "begin", "commit", "begin", "rollback"],
                 )
 
     def test_p2_1_a_refusal_defeats_metaclass_subclass_and_hostile_eq_spoofing(self):

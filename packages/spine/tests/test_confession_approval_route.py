@@ -33,10 +33,12 @@ class ConfessionApprovalRoute(unittest.TestCase):
         self.enterContext(patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT}))
         self.client = self.enterContext(TestClient(app, raise_server_exceptions=False))
         self.conn = MagicMock()
+        self.conn.info = None
         self.cur = self.conn.cursor.return_value.__enter__.return_value
         self.open_conn = self.enterContext(
             patch.object(console_api, "_conn", return_value=nullcontext(self.conn)))
         shield_conn = MagicMock()
+        shield_conn.info = None
         shield_cur = shield_conn.cursor.return_value.__enter__.return_value
         shield_cur.fetchone.side_effect = lambda: (
             (False,)

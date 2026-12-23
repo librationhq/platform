@@ -32,7 +32,8 @@ BUNDLE = {"events": [{"card_id": CARD, "payload": {"words": "fictional proof tex
 
 class AccessRecords(unittest.TestCase):
     def setUp(self):
-        self.conn = MagicMock()
+        self.conn = MagicMock(autocommit=True, closed=False, broken=False)
+        self.conn.info.transaction_status = TransactionStatus.IDLE
         self.cursor = self.conn.cursor.return_value.__enter__.return_value
         self.cursor.fetchone.side_effect = lambda: (
             (False,)
@@ -44,6 +45,7 @@ class AccessRecords(unittest.TestCase):
         self.store.return_value.__enter__.return_value = self.conn
         self.export = self.enterContext(patch.object(console_api, "export_card", return_value=BUNDLE))
         directory = MagicMock()
+        directory.info = None
         cur = directory.cursor.return_value.__enter__.return_value
         cur.fetchone.side_effect = lambda: (
             (OPERATOR, HANDLE, "Fictional Operator", "Fictional Campus")
