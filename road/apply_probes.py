@@ -20,6 +20,7 @@ import os
 import pathlib
 import re
 import runpy
+import secrets
 import subprocess
 import sys
 import types
@@ -151,7 +152,18 @@ def _require_sync_probe(probe, name):
         if wrapped is not None and wrapped is not target:
             stack.append((wrapped, depth + 1))
 
-        if inspect.isfunction(target) or inspect.isbuiltin(target) or isinstance(target, type):
+        if inspect.isfunction(target) or inspect.isbuiltin(target):
+            continue
+        if isinstance(target, type):
+            if type(target) is not type:
+                meta_call = getattr(type(target), "__call__", None)
+                if meta_call is not None and not isinstance(
+                    meta_call, (types.MethodWrapperType, types.WrapperDescriptorType)
+                ):
+                    stack.append((meta_call, depth + 1))
+            new_attr = getattr(target, "__new__", None)
+            if new_attr is not None and new_attr is not object.__new__:
+                stack.append((new_attr, depth + 1))
             continue
         if inspect.ismethod(target):
             stack.append((target.__func__, depth + 1))
@@ -172,6 +184,8 @@ def _reject_deferred_result(result, name):
         raise ValueError(f"{name} probe must be synchronous, not a generator")
     if inspect.isasyncgen(result):
         raise ValueError(f"{name} probe must be synchronous, not an async generator")
+    if isinstance(result, collections.abc.AsyncIterator):
+        raise ValueError(f"{name} probe must be synchronous, not an async iterator")
     if inspect.isawaitable(result):
         closer = getattr(result, "close", None)
         if callable(closer):
@@ -199,6 +213,7 @@ def _raise_remote_error(error_type, message):
 
 
 def _run_probe_in_child(path, query):
+    nonce = secrets.token_hex(32)
     proc = subprocess.Popen(
         [sys.executable, "-I", "-B", str(pathlib.Path(__file__).resolve()), "--run-probe", str(path)],
         stdin=subprocess.PIPE,
@@ -207,12 +222,19 @@ def _run_probe_in_child(path, query):
         encoding="utf-8",
     )
     try:
+        proc.stdin.write(json.dumps({"nonce": nonce}) + "\n")
+        proc.stdin.flush()
         while True:
             line = proc.stdout.readline()
             if not line:
                 rc = proc.wait()
                 raise RuntimeError(f"{path.name} probe exited unexpectedly (rc={rc})")
             msg = json.loads(line)
+            if not isinstance(msg, dict):
+                raise RuntimeError(f"{path.name} probe sent invalid RPC message")
+            got_nonce = msg.get("nonce")
+            if not isinstance(got_nonce, str) or not secrets.compare_digest(got_nonce, nonce):
+                raise RuntimeError(f"{path.name} probe sent unauthenticated RPC message")
             op = msg.get("op")
             if op == "done":
                 rc = proc.wait()
@@ -254,8 +276,8 @@ def declared_insert_only_tables(folder=DB_DIR):
     return {table for path in _migration_probe_files(folder) for table in _declared_tables(path)}
 
 
-def _child_send(rpc_out, payload):
-    rpc_out.write(json.dumps(payload) + "\n")
+def _child_send(rpc_out, nonce, payload):
+    rpc_out.write(json.dumps({**payload, "nonce": nonce}) + "\n")
     rpc_out.flush()
 
 
@@ -275,43 +297,53 @@ def _child_main(probe_path_text):
     sys.stdin = devnull_stream
     sys.stdout = sys.stderr
 
-    def _rpc_query(sql):
-        _child_send(rpc_out, {"op": "query", "sql": sql})
-        reply_line = rpc_in.readline()
-        if not reply_line:
-            raise RuntimeError("parent harness closed RPC channel")
-        reply = json.loads(reply_line)
-        if not reply.get("ok"):
-            _raise_remote_error(reply.get("type", "RuntimeError"), reply.get("msg", ""))
-        return reply.get("value")
-
-    exit_code = 0
+    nonce = ""
     try:
-        path = pathlib.Path(probe_path_text)
-        tables = _declared_tables(path)
-        module = runpy.run_path(str(path), run_name=f"db.{path.stem}")
-        probe = module.get("probe")
-        if module.get(_BINDING_NAME, ()) != tables:
-            raise ValueError(f"{path.name} needs a literal {_BINDING_NAME} assignment")
-        if (probe is None and not tables) or (probe is not None and not callable(probe)):
-            raise ValueError(f"{path.name} needs a callable probe or an insert-only table declaration")
-        if probe is not None:
-            _require_sync_probe(probe, path.name)
-            result = probe(_rpc_query)
-            _reject_deferred_result(result, path.name)
-        _child_send(rpc_out, {"op": "done"})
-    except KeyboardInterrupt:
-        exit_code = 130
-    except BaseException as exc:
-        _child_send(rpc_out, {"op": "error", "type": type(exc).__name__, "msg": str(exc)})
-        exit_code = 1
+        handshake_line = rpc_in.readline()
+        if not handshake_line:
+            return 2
+        handshake = json.loads(handshake_line)
+        if not isinstance(handshake, dict) or not isinstance(handshake.get("nonce"), str) or not handshake["nonce"]:
+            return 2
+        nonce = handshake["nonce"]
+
+        def _rpc_query(sql):
+            _child_send(rpc_out, nonce, {"op": "query", "sql": sql})
+            reply_line = rpc_in.readline()
+            if not reply_line:
+                raise RuntimeError("parent harness closed RPC channel")
+            reply = json.loads(reply_line)
+            if not reply.get("ok"):
+                _raise_remote_error(reply.get("type", "RuntimeError"), reply.get("msg", ""))
+            return reply.get("value")
+
+        exit_code = 0
+        try:
+            path = pathlib.Path(probe_path_text)
+            tables = _declared_tables(path)
+            module = runpy.run_path(str(path), run_name=f"db.{path.stem}")
+            probe = module.get("probe")
+            if module.get(_BINDING_NAME, ()) != tables:
+                raise ValueError(f"{path.name} needs a literal {_BINDING_NAME} assignment")
+            if (probe is None and not tables) or (probe is not None and not callable(probe)):
+                raise ValueError(f"{path.name} needs a callable probe or an insert-only table declaration")
+            if probe is not None:
+                _require_sync_probe(probe, path.name)
+                result = probe(_rpc_query)
+                _reject_deferred_result(result, path.name)
+            _child_send(rpc_out, nonce, {"op": "done"})
+        except KeyboardInterrupt:
+            exit_code = 130
+        except BaseException as exc:
+            _child_send(rpc_out, nonce, {"op": "error", "type": type(exc).__name__, "msg": str(exc)})
+            exit_code = 1
+        return exit_code
     finally:
         sys.stdin = old_stdin
         sys.stdout = old_stdout
         devnull_stream.close()
         rpc_in.close()
         rpc_out.close()
-    return exit_code
 
 
 if __name__ == "__main__":

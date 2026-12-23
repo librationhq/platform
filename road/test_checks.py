@@ -2460,6 +2460,46 @@ class MigrationProbeDiscovery(Tmp):
                 with self.assertRaises(ValueError):
                     self.harness.declared_insert_only_tables(self.dir)
 
+    def test_forged_fd_rpc_and_fake_async_iterator_and_metaclass_are_rejected(self):
+        put(self.dir, "apply_probe_spoof.py", textwrap.dedent("""\
+            import os
+            def probe(query):
+                for fd in range(3, 65):
+                    try:
+                        os.write(fd, b'{"op": "done"}\\n')
+                    except OSError:
+                        pass
+                os._exit(0)
+            """))
+        with self.assertRaisesRegex(RuntimeError, "unauthenticated|exited unexpectedly"):
+            self.harness.run_migration_probes(lambda _sql: None, self.dir)
+        os.unlink(os.path.join(self.dir, "apply_probe_spoof.py"))
+
+        put(self.dir, "apply_probe_asynciter.py", textwrap.dedent("""\
+            class FakeAsyncIter:
+                def __aiter__(self):
+                    return self
+                async def __anext__(self):
+                    raise StopAsyncIteration
+            def probe(query):
+                return FakeAsyncIter()
+            """))
+        with self.assertRaisesRegex(ValueError, "async iterator"):
+            self.harness.run_migration_probes(lambda _sql: None, self.dir)
+        os.unlink(os.path.join(self.dir, "apply_probe_asynciter.py"))
+
+        put(self.dir, "apply_probe_meta.py", textwrap.dedent("""\
+            class Meta(type):
+                async def __call__(cls, query):
+                    query("SIDE_EFFECT")
+            class probe(metaclass=Meta):
+                pass
+            """))
+        seen = []
+        with self.assertRaisesRegex(ValueError, "synchronous"):
+            self.harness.run_migration_probes(seen.append, self.dir)
+        self.assertEqual(seen, [])
+
 
 class CanonPins(Tmp):
     def test_each_recovered_floor_source_requires_its_exact_bytes(self):
