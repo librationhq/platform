@@ -34,6 +34,7 @@ import pathlib
 import sys
 import types
 import unittest
+from unittest import mock
 import uuid
 
 
@@ -682,23 +683,35 @@ class CountedRecordPagesAttackR1(unittest.TestCase):
         conn = _FakeConn(st)
         rids = [st.add_overdue_request() for _ in range(4)]
 
-        sweep1 = paging.sweep_pages(conn, tenant_id=TENANT, window_at=AFTER_HOURS)
-        self.assertEqual(sweep1["pages_sent"], 1)
-        for rid in rids:
-            st.answer(rid)
-        st.frozen_campus = False
+        quiet_hr = {
+            "harm_risk_pages": 0,
+            "harm_risk_resolved": 0,
+            "harm_risk_unpaged": 0,
+            "harm_risk_suppressed": 0,
+            "harm_risk_roster_unconfigured": False,
+            "detector_errors": {},
+        }
+        with mock.patch(
+            "packages.spine.harm_risk_paging.sweep_harm_risk_pages",
+            return_value=quiet_hr,
+        ):
+            sweep1 = paging.sweep_pages(conn, tenant_id=TENANT, window_at=AFTER_HOURS)
+            self.assertEqual(sweep1["pages_sent"], 1)
+            for rid in rids:
+                st.answer(rid)
+            st.frozen_campus = False
 
-        wire = _FakeWire()
-        beat1 = page_delivery.beat(conn, tenant_id=TENANT, wire=wire)
-        self.assertEqual(wire.sent, [])
-        self.assertEqual(beat1["sent"], 0)
-        self.assertEqual(st.page_delivery_attempts, [])
+            wire = _FakeWire()
+            beat1 = page_delivery.beat(conn, tenant_id=TENANT, wire=wire)
+            self.assertEqual(wire.sent, [])
+            self.assertEqual(beat1["sent"], 0)
+            self.assertEqual(st.page_delivery_attempts, [])
 
-        # Advance past ack_deadline (31m) and backup_deadline (+16m):
-        # a page suppressed with zero waiting questions must never stale-seal
-        # or escalate to backup/manual_required.
-        st.now += timedelta(minutes=31)
-        sweep2 = paging.sweep_pages(conn, tenant_id=TENANT, window_at=AFTER_HOURS)
+            # Advance past ack_deadline (31m) and backup_deadline (+16m):
+            # a page suppressed with zero waiting questions must never stale-seal
+            # or escalate to backup/manual_required.
+            st.now += timedelta(minutes=31)
+            sweep2 = paging.sweep_pages(conn, tenant_id=TENANT, window_at=AFTER_HOURS)
         beat2 = page_delivery.beat(conn, tenant_id=TENANT, wire=wire)
         st.now += timedelta(minutes=16)
         beat3 = page_delivery.beat(conn, tenant_id=TENANT, wire=wire)
@@ -735,10 +748,21 @@ class CountedRecordPagesAttackR1(unittest.TestCase):
         conn = _FakeConn(st)
         rids = [st.add_overdue_request() for _ in range(4)]
 
-        self.assertEqual(
-            paging.sweep_pages(conn, tenant_id=TENANT, window_at=AFTER_HOURS)["pages_sent"],
-            1,
-        )
+        with mock.patch(
+            "packages.spine.harm_risk_paging.sweep_harm_risk_pages",
+            return_value={
+                "harm_risk_pages": 0,
+                "harm_risk_resolved": 0,
+                "harm_risk_unpaged": 0,
+                "harm_risk_suppressed": 0,
+                "harm_risk_roster_unconfigured": False,
+                "detector_errors": {},
+            },
+        ):
+            self.assertEqual(
+                paging.sweep_pages(conn, tenant_id=TENANT, window_at=AFTER_HOURS)["pages_sent"],
+                1,
+            )
         for rid in rids:
             st.answer(rid)
 
@@ -762,10 +786,21 @@ class CountedRecordPagesAttackR1(unittest.TestCase):
         conn = _FakeConn(st)
         rids = [st.add_overdue_request() for _ in range(4)]
 
-        self.assertEqual(
-            paging.sweep_pages(conn, tenant_id=TENANT, window_at=AFTER_HOURS)["pages_sent"],
-            1,
-        )
+        with mock.patch(
+            "packages.spine.harm_risk_paging.sweep_harm_risk_pages",
+            return_value={
+                "harm_risk_pages": 0,
+                "harm_risk_resolved": 0,
+                "harm_risk_unpaged": 0,
+                "harm_risk_suppressed": 0,
+                "harm_risk_roster_unconfigured": False,
+                "detector_errors": {},
+            },
+        ):
+            self.assertEqual(
+                paging.sweep_pages(conn, tenant_id=TENANT, window_at=AFTER_HOURS)["pages_sent"],
+                1,
+            )
         st.answer(rids[0])
         st.answer(rids[1])
         st.frozen_campus = False

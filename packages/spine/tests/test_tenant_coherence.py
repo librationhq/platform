@@ -282,8 +282,13 @@ class TenantCoherenceTest(unittest.TestCase):
         # Pinned exactly, like the access matrix's totals: a lawful
         # migration moves this number and says so in the same commit.
         self.assertEqual(
-            governed, 88,
-            f"the governed foreign-key count moved to {governed} (79 → 88 "
+            governed, 89,
+            f"the governed foreign-key count moved to {governed} (88 → 89 "
+            "on 2026-12-23, for Phase 3 [P1] harm-risk paging triggers "
+            "(0172): spine.harm_risk_episodes adds one tenancy-carrying "
+            "composite edge (tenant_id, page_id) into spine.pages; its "
+            "tenant_id→tenants edge is the registry's own and is not counted "
+            "here. Before: 79 → 88 "
             "on 2026-12-22, for issue #3743 (Founder Ruling B3) "
             "0170_retention_policy_proposals: spine.retention_policy_proposals "
             "adds seven tenancy-carrying composite edges — six into "
@@ -509,9 +514,13 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 668,
+            len(triggers), 676,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(628 → 668 on 2026-12-22 for issue #3743 (Founder Ruling B3) "
+            "(668 → 676 on 2026-12-23 for Phase 3 [P1] harm-risk paging "
+            "triggers (0172): two FKs ×4 = +8 — harm_risk_episodes→tenants "
+            "and its composite (tenant_id, page_id) edge into pages, each RI "
+            "ENABLE ALWAYS like all. Before: 628 → 668 on 2026-12-22 for "
+            "issue #3743 (Founder Ruling B3) "
             "0170_retention_policy_proposals: ten FKs ×4 = +40 — "
             "retention_policy_proposals→tenants, six composite edges into "
             "spine.operators, one composite edge into retention_policies, and "

@@ -678,7 +678,18 @@ class SealedAppealAnswerContract(unittest.TestCase):
         )
         arm_conn = _RecordingConn(arm_cur)
         with mock.patch.object(paging, "assert_session_tenant"), \
-                mock.patch.object(paging, "anyone_can_read", return_value=[]):
+                mock.patch.object(paging, "anyone_can_read", return_value=[]), \
+                mock.patch(
+                    "packages.spine.harm_risk_paging.sweep_harm_risk_pages",
+                    return_value={
+                        "harm_risk_pages": 0,
+                        "harm_risk_resolved": 0,
+                        "harm_risk_unpaged": 0,
+                        "harm_risk_suppressed": 0,
+                        "harm_risk_roster_unconfigured": False,
+                        "detector_errors": {},
+                    },
+                ):
             paging.sweep_pages(
                 arm_conn, tenant_id=T1,
                 window_at=lambda _now: "after_hours")

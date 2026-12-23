@@ -690,7 +690,18 @@ class Issue3470SweepPagesPreArmValidationTest(unittest.TestCase):
             return []
 
         conn = _ScriptedConn(handler)
-        with mock.patch.object(paging, "anyone_can_read", return_value=True):
+        with mock.patch.object(paging, "anyone_can_read", return_value=True), \
+                mock.patch(
+                    "packages.spine.harm_risk_paging.sweep_harm_risk_pages",
+                    return_value={
+                        "harm_risk_pages": 0,
+                        "harm_risk_resolved": 0,
+                        "harm_risk_unpaged": 0,
+                        "harm_risk_suppressed": 0,
+                        "harm_risk_roster_unconfigured": False,
+                        "detector_errors": {},
+                    },
+                ):
             out = paging.sweep_pages(
                 conn,
                 tenant_id=TENANT_A,
@@ -723,6 +734,16 @@ class Issue3470SweepPagesPreArmValidationTest(unittest.TestCase):
                 conn = _ScriptedConn(handler)
                 with mock.patch.object(
                     paging, "anyone_can_read", return_value=True
+                ), mock.patch(
+                    "packages.spine.harm_risk_paging.sweep_harm_risk_pages",
+                    return_value={
+                        "harm_risk_pages": 0,
+                        "harm_risk_resolved": 0,
+                        "harm_risk_unpaged": 0,
+                        "harm_risk_suppressed": 0,
+                        "harm_risk_roster_unconfigured": False,
+                        "detector_errors": {},
+                    },
                 ):
                     with self.assertRaises(ValueError) as ctx:
                         paging.sweep_pages(

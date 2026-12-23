@@ -2138,6 +2138,72 @@ purpose = "Structured provenance listing the source datasets compiled into this 
 data_class = "audit_proof"
 retention_basis = "campus_configuration"
 
+# ── spine.harm_risk_episodes ─────────────────────────────────────────
+[spine.harm_risk_episodes.episode_id]
+purpose = "Primary key identifying a detected harm-risk paging episode."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.harm_risk_episodes.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on harm-risk paging episodes."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.harm_risk_episodes.signal_class]
+purpose = "Closed signal class ('model' or 'notify') grouping this harm-risk trigger."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.harm_risk_episodes.signal_kind]
+purpose = "Closed signal kind naming which harm-risk detector opened this episode."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.harm_risk_episodes.dedup_key]
+purpose = "Structured PII-free deduplication key holding one open episode per active condition."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.harm_risk_episodes.opened_at]
+purpose = "Timestamp when the harm-risk episode was first observed and opened."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.harm_risk_episodes.last_observed_at]
+purpose = "Timestamp of the most recent worker observation confirming this open episode."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.harm_risk_episodes.resolved_at]
+purpose = "Timestamp when the harm-risk condition cleared and closed the episode."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.harm_risk_episodes.observation_count]
+purpose = "Monotonic count of worker beats observing this harm-risk episode while open."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.harm_risk_episodes.page_id]
+purpose = "On-call page identifier written once when this episode raised a page."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.harm_risk_episodes.paged_at]
+purpose = "Timestamp written once when this episode raised an on-call page."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.harm_risk_episodes.suppression_reason]
+purpose = "Closed token explaining why paging was deferred, suppressed, or unconfigured."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.harm_risk_episodes.metrics]
+purpose = "Structured PII-free telemetry object (counts, rates, window bounds, tokens)."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
 # ── spine.impact_deltas ─────────────────────────────────────────
 [spine.impact_deltas.delta_id]
 purpose = "Primary key identifying a detected change in a card's affected audience."

@@ -195,6 +195,7 @@ class WorkerTerminalToctouTest(unittest.TestCase):
             ("_draft_work_orders", {}), ("sweep_stale", {}), ("_mark_beat", None),
             ("_appeal_clock", {}), ("_record_request_clock", {}),
             ("_retention_clock", {}), ("_expire_serious_event_modes", []),
+            ("_page_lane", {"unconfigured": "calendar_window (the page fires after hours)"}),
             ("complete_recalls", 0), ("active_correction_holds", []),
             ("_stop_requested", False),
         ):
