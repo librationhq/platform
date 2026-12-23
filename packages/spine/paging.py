@@ -536,6 +536,96 @@ class AppealPageSeatImplicatedError(AppealPageSeatIneligibleError):
     without a 403/404 existence oracle (issue #2230, Side-Kick R1 [P0-1])."""
 
 
+def sweep_stale_pages(conn, *, tenant_id: str,
+                      subject_kinds: tuple[str, ...] | None = None) -> int:
+    """Window-blind stale sealing: overdue unacknowledged pages seal
+    `page.stale_escalated` exactly once so `page_delivery` can escalate to
+    backup / manual_required. When `subject_kinds` is given, only overdue
+    pages in that subject set are sealed (used by `worker._page_lane` when
+    `calendar_window` is unconfigured so any-hour harm-risk pages still
+    escalate on overdue ack)."""
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            if subject_kinds is None:
+                cur.execute(
+                    "SELECT page_id, subject_kind, subject_id, card_id, "
+                    "       ack_deadline "
+                    "FROM spine.pages WHERE tenant_id = %s "
+                    "  AND acked_at IS NULL AND stale_sealed_at IS NULL "
+                    "  AND ack_deadline < now()",
+                    (tenant_id,))
+            else:
+                cur.execute(
+                    "SELECT page_id, subject_kind, subject_id, card_id, "
+                    "       ack_deadline "
+                    "FROM spine.pages WHERE tenant_id = %s "
+                    "  AND acked_at IS NULL AND stale_sealed_at IS NULL "
+                    "  AND ack_deadline < now() "
+                    "  AND subject_kind = ANY(%s::text[])",
+                    (tenant_id, list(subject_kinds)))
+            overdue = cur.fetchall()
+        counted_stale = {
+            str(pid): 1
+            for pid, kind, _s, _c, _d in overdue
+            if kind == RECORD_KIND
+        }
+        live_stale = (
+            live_counted_page_counts(
+                conn, tenant_id=tenant_id, page_fallbacks=counted_stale)
+            if counted_stale else {}
+        )
+    sealed = 0
+    for page_id, subject_kind, subject_id, card_id, deadline in overdue:
+        pid_key = str(page_id).lower()
+        if (subject_kind == RECORD_KIND
+                and live_stale.get(pid_key, 1) == 0):
+            continue
+        with conn.transaction():
+            if (subject_kind == RECORD_KIND
+                    and live_counted_page_counts(
+                        conn, tenant_id=tenant_id,
+                        page_fallbacks={pid_key: 1},
+                    ).get(pid_key, 1) == 0):
+                continue
+            with conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE spine.pages SET stale_sealed_at = now() "
+                    "WHERE tenant_id = %s AND page_id = %s "
+                    "  AND stale_sealed_at IS NULL "
+                    "RETURNING page_id",
+                    (tenant_id, page_id))
+                if cur.fetchone() is None:
+                    continue
+                payload = {
+                    "page_id": str(page_id),
+                    "subject_kind": subject_kind,
+                    "subject_id": str(subject_id),
+                    "ack_deadline": deadline.isoformat(),
+                    # §8.4's honesty: the seal names the backup only
+                    # when the current roster names one (and for an
+                    # appeal page, one that is eligible on that appeal),
+                    # and says `none_configured` otherwise.
+                    "cascade": _cascade(cur, tenant_id,
+                                        subject_kind=subject_kind,
+                                        subject_id=subject_id,
+                                        page_id=page_id),
+                    "_actor": {"type": "system_job",
+                               "ref": "paging.sweep"}}
+                if card_id is None:
+                    # card_scope's card-free arm (0120): a quarantine or
+                    # harm-risk page is the record's own machinery —
+                    # system-scoped.
+                    payload["scope"] = "system"
+                cur.execute(
+                    "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                    "literal, payload) VALUES (%s, %s, %s, %s)",
+                    (tenant_id, card_id, "page.stale_escalated",
+                     json.dumps(payload)))
+        sealed += 1
+    return sealed
+
+
 def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
     """One pass of the page lane. Returns counts:
     `{"stale_pages": s, "pages_sent": n, "quarantine_pages": q,
@@ -591,72 +681,7 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
 
     def _stale_arm():
         # ── the STALE arm, window-blind: overdue pages seal exactly once ──
-        with _read_snapshot(conn):
-            with conn.cursor() as cur:
-                cur.execute(
-                    "SELECT page_id, subject_kind, subject_id, card_id, "
-                    "       ack_deadline "
-                    "FROM spine.pages WHERE tenant_id = %s "
-                    "  AND acked_at IS NULL AND stale_sealed_at IS NULL "
-                    "  AND ack_deadline < now()",
-                    (tenant_id,))
-                overdue = cur.fetchall()
-            counted_stale = {
-                str(pid): 1
-                for pid, kind, _s, _c, _d in overdue
-                if kind == RECORD_KIND
-            }
-            live_stale = (
-                live_counted_page_counts(
-                    conn, tenant_id=tenant_id, page_fallbacks=counted_stale)
-                if counted_stale else {}
-            )
-        for page_id, subject_kind, subject_id, card_id, deadline in overdue:
-            pid_key = str(page_id).lower()
-            if (subject_kind == RECORD_KIND
-                    and live_stale.get(pid_key, 1) == 0):
-                continue
-            with conn.transaction():
-                if (subject_kind == RECORD_KIND
-                        and live_counted_page_counts(
-                            conn, tenant_id=tenant_id,
-                            page_fallbacks={pid_key: 1},
-                        ).get(pid_key, 1) == 0):
-                    continue
-                with conn.cursor() as cur:
-                    cur.execute(
-                        "UPDATE spine.pages SET stale_sealed_at = now() "
-                        "WHERE tenant_id = %s AND page_id = %s "
-                        "  AND stale_sealed_at IS NULL "
-                        "RETURNING page_id",
-                        (tenant_id, page_id))
-                    if cur.fetchone() is None:
-                        continue
-                    payload = {
-                        "page_id": str(page_id),
-                        "subject_kind": subject_kind,
-                        "subject_id": str(subject_id),
-                        "ack_deadline": deadline.isoformat(),
-                        # §8.4's honesty: the seal names the backup only
-                        # when the current roster names one (and for an
-                        # appeal page, one that is eligible on that appeal),
-                        # and says `none_configured` otherwise.
-                        "cascade": _cascade(cur, tenant_id,
-                                            subject_kind=subject_kind,
-                                            subject_id=subject_id,
-                                            page_id=page_id),
-                        "_actor": {"type": "system_job",
-                                   "ref": "paging.sweep"}}
-                    if card_id is None:
-                        # card_scope's card-free arm (0120): a quarantine
-                        # page is the record's own machinery — system-scoped.
-                        payload["scope"] = "system"
-                    cur.execute(
-                        "INSERT INTO spine.event_staging (tenant_id, card_id, "
-                        "literal, payload) VALUES (%s, %s, %s, %s)",
-                        (tenant_id, card_id, "page.stale_escalated",
-                         json.dumps(payload)))
-            out["stale_pages"] += 1
+        out["stale_pages"] += sweep_stale_pages(conn, tenant_id=tenant_id)
 
 
     _guarded('stale', _stale_arm)
@@ -865,10 +890,37 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
                     out["observer_silent_pages"] = n
     _guarded('observer silent', _observer_silent_arm)
 
-    # ── the WINDOW gate: arms 1–2 run after hours only (arm 3 above is
-    # ANY-HOUR by his ruling) ─────────────────────────────────────────
+    # ── the WINDOW gate: arms 1–2 run after hours only (arm 3, observer
+    # silent, and harm-risk triggers above/here are ANY-HOUR) ──────────────
     moment = (normalized_now if normalized_now is not None
               else datetime.now(timezone.utc))
+
+    def _harm_risk_arm():
+        from packages.spine.harm_risk_paging import sweep_harm_risk_pages
+        try:
+            hr = sweep_harm_risk_pages(
+                conn, tenant_id=tenant_id, now=moment,
+                contact=(contact_ref, channel), ack_minutes=ack_minutes)
+        except Exception as exc:  # noqa: BLE001 — never leak raw DB DETAIL/PII
+            if _is_fatal_world_error(conn, exc):
+                raise
+            raise RuntimeError(type(exc).__name__) from None
+        if hr["harm_risk_pages"]:
+            out["harm_risk_pages"] = hr["harm_risk_pages"]
+        if hr["harm_risk_resolved"]:
+            out["harm_risk_resolved"] = hr["harm_risk_resolved"]
+        if hr["harm_risk_unpaged"]:
+            out["harm_risk_unpaged"] = hr["harm_risk_unpaged"]
+        if hr["harm_risk_suppressed"]:
+            out["harm_risk_suppressed"] = hr["harm_risk_suppressed"]
+        if hr["harm_risk_roster_unconfigured"]:
+            out["harm_risk_roster_unconfigured"] = True
+        if hr["detector_errors"]:
+            raise RuntimeError("; ".join(
+                f"{k}: {v}" for k, v in sorted(hr["detector_errors"].items())))
+
+    _guarded('harm risk', _harm_risk_arm)
+
     regime = window_at(moment)
     if type(regime) is not str or regime not in (
             "business_hours", "after_hours"):

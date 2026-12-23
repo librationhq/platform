@@ -251,9 +251,16 @@ class AccessMatrixTest(unittest.TestCase):
         printing a diff, because the rubber-stamp failure mode is the
         one this file most has to survive."""
         self.assertEqual(
-            len(self.surfaces), 104,
+            len(self.surfaces), 105,
             f"the surface count moved to {len(self.surfaces)}. A table or "
-            "view entered or left the system. (103→104 on 2026-12-22, for "
+            "view entered or left the system. (104→105 on 2026-12-23, for "
+            "Phase 3 [P1] harm-risk paging triggers (0172): "
+            "spine.harm_risk_episodes, detected model and notify harm-risk "
+            "episodes, tenant-scoped, RLS-ENABLED and RLS-FORCED, no grant "
+            "to any matrix role: 0172 writes no GRANT, and spine_app's reach "
+            "rides 0116's DEFAULT PRIVILEGES. Structured PII-free telemetry "
+            "and episode/page ids only, never a member or a contact. Before: "
+            "103→104 on 2026-12-22, for "
             "issue #3743 (Founder Ruling B3) 0170_retention_policy_proposals: "
             "spine.retention_policy_proposals, two-human dual-control "
             "retention schedule proposals, tenant-scoped, RLS-ENABLED and "
