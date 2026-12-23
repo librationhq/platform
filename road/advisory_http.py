@@ -128,8 +128,7 @@ def read_public(request, limit):
                 raise ValueError(f"public metadata unexpected HTTP status {status}")
             data = response.read(limit + 1)
     except HTTPError as exc:
-        if exc.fp is not None:
-            exc.fp.close()
+        exc.close()
         raise ValueError(f"public metadata HTTP error {exc.code}") from None
     if len(data) > limit:
         raise ValueError("public metadata exceeds observation limit")

@@ -2791,6 +2791,32 @@ class AdvisoryWatch(Tmp):
         self.assertIn("UNKNOWN PyPI: baseline qualification unavailable", detail)
         self.assertIn("UNKNOWN npm web/package-lock.json: lock unavailable", detail)
 
+    def test_public_http_closes_http_error_without_leaking_reason_or_warning(self):
+        import email.message, gc, urllib.error, urllib.request, warnings
+        import advisory_http
+
+        url = "https://pypi.org/pypi/example/json"
+        raw_reason = "Upstream-Sensitive-Reason-Token"
+        for label, make_fp in (("bytesio", lambda: io.BytesIO(b"body")), ("none", lambda: None)):
+            with self.subTest(fp=label):
+                fp = make_fp()
+                err = urllib.error.HTTPError(url, 502, raw_reason, email.message.Message(), fp)
+                fake_opener = type("FakeOpener", (), {"open": lambda self, req, timeout=8: (_ for _ in ()).throw(err)})()
+                with (warnings.catch_warnings(record=True) as caught,
+                      patch.object(advisory_http, "_public_opener", return_value=fake_opener)):
+                    warnings.simplefilter("error", ResourceWarning)
+                    with self.assertRaises(ValueError) as ctx:
+                        advisory_http.read_public(urllib.request.Request(url), 1024)
+                    del err, fake_opener
+                    gc.collect()
+                self.assertEqual(str(ctx.exception), "public metadata HTTP error 502")
+                self.assertNotIn(raw_reason, str(ctx.exception))
+                self.assertIsNone(ctx.exception.__cause__)
+                self.assertTrue(ctx.exception.__suppress_context__)
+                if fp is not None:
+                    self.assertTrue(fp.closed)
+                self.assertEqual(caught, [])
+
 
 class PortablePathAdoption(Tmp):
     def new_notes_tree(self):
