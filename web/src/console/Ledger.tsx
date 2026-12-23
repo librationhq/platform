@@ -279,7 +279,7 @@ function ChainHead({ chain, exportBelow = true }: { chain: ChainCondition; expor
           is "truth-of-breakage ONLY". DON'T 5 — the count never stands
           alone: the first break is named in its own words. */}
       {broken && (
-        <div className="breakage">
+        <div className="breakage" role="alert">
           <b>The chain does not verify.</b>{' '}
           {chain.first_break}
           {' — the record cannot prove itself here.'}
@@ -421,7 +421,7 @@ function LedgerView({ cardId, seat }: { cardId: string; seat: Seat | null }) {
         // A QUIET MARK AND A REASON — never alarm. A read that was refused
         // is the system behaving (§7.3); the alarm register belongs to the
         // chain having broken, which is a different fact entirely.
-        <div className="who">
+        <div className="who" role="status">
           <b>✕ no ledger</b>
           {` — ${refused}`}
         </div>
@@ -440,7 +440,10 @@ function LedgerView({ cardId, seat }: { cardId: string; seat: Seat | null }) {
 
           {led.entries.map((e) => (
             <article className="lentry" key={e.event_id}>
-              <time className="when" dateTime={e.recorded_at} aria-label={e.recorded_at}>{clock(e.recorded_at)}</time>
+              <time className="when" dateTime={e.recorded_at} title={e.recorded_at}>
+                <span aria-hidden="true">{clock(e.recorded_at)}</span>
+                <span className="sr-only">{e.recorded_at}</span>
+              </time>
               <div>
                 {/* HIS SENTENCE WHERE HE DREW ONE, THE MACHINE'S OWN TERM
                     WHERE HE DID NOT — and the VOICE moves with it (§3.1/§5.7).

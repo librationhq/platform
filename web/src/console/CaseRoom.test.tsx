@@ -136,6 +136,11 @@ describe('§5.6 — the triad, and the named human (DON\'T 11)', () => {
       (r) => r.querySelector('.k')!.textContent === 'Approved by')!
     expect(approver.querySelector('.v')!.className).not.toContain('mono')
     expect(approver.querySelector('.v')!.textContent).toBe('dean-okonkwo')
+    // issue 1716 residual: the selected cardId is visibly rendered in mono inside CaseRoom.
+    const caseroom = container.querySelector('section.caseroom')!
+    expect(caseroom.getAttribute('data-card-id')).toBe(CARD)
+    const cardLabel = caseroom.querySelector('.caseroom-card.mono')
+    expect(cardLabel?.textContent).toBe(CARD)
   })
 
   it('a DRAFT says no human has signed — never an anonymous gravity',

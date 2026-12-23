@@ -168,9 +168,21 @@ main.console {
   border-bottom: 1px solid var(--hair2);
 }
 .console .lentry .when {
+  position: relative;
   text-align: right;
   font: 500 var(--fs-kicker) / 1.7 var(--mono);
   color: var(--ink-muted);
+}
+.console .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 /* L193's rule, on `h4` rather than his `h5` — the level moved so the outline
    has no hole once §7.6's `.screenhead h2` is (correctly) not built; the font
@@ -271,6 +283,12 @@ main.console {
 /* the read column — the evidence side (L154); it reads at the ledger
    column's width until its act half arrives to make the room a grid. */
 .console .caseroom { max-width: 760px; }
+.console .caseroom-card {
+  font: 500 var(--fs-meta) / 1.7 var(--mono);
+  color: var(--ink-muted);
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}
 
 /* a notice — a raised thing (L76-77) at the act rung's body padding (L94). */
 .console .casenote { padding: 20px 22px; margin-bottom: 16px; }

@@ -3,6 +3,7 @@
 // have rebuilt an equivalent router — a copy that happens to
 // agree, which is exactly what §IX.10 forbids. The artifact is
 // here; the mount stays there.
+import { createContext, useContext, useEffect, useRef, type MutableRefObject, type ReactNode } from 'react'
 import {
   Outlet,
   createRootRoute,
@@ -16,9 +17,72 @@ import { SafetyFrame } from './SafetyLine'
 import { ConsoleShell } from './console/ConsoleShell'
 import { SeatMemoryScope } from './console/session'
 
+const ROUTE_TITLES = {
+  '/': 'Report a campus issue · Libration (dev)',
+  '/emergency-help': 'Emergency help · Libration (dev)',
+  '/console': 'Operator console · Libration (dev)',
+} as const
+
+// Tracks the last committed pathname per RouterProvider mount (never module-global)
+// so initial load (including StrictMode remount) preserves starting focus, while
+// subsequent pathname transitions hand focus after the new route's DOM commits.
+const RouteTransitionContext = createContext<MutableRefObject<string | null> | null>(null)
+
+function RootLayout() {
+  const committedPathRef = useRef<string | null>(null)
+  return (
+    <SafetyFrame>
+      <RouteTransitionContext.Provider value={committedPathRef}>
+        <SeatMemoryScope><Outlet /></SeatMemoryScope>
+      </RouteTransitionContext.Provider>
+    </SafetyFrame>
+  )
+}
+
+function RouteBoundary(
+  { pathname, title, children }: { pathname: string; title: string; children: ReactNode },
+) {
+  const committedPathRef = useContext(RouteTransitionContext)
+  useEffect(() => {
+    document.title = title
+    if (!committedPathRef) return
+    if (committedPathRef.current === null) {
+      committedPathRef.current = pathname
+      return
+    }
+    if (committedPathRef.current === pathname) return
+    committedPathRef.current = pathname
+
+    const active = document.activeElement
+    // Never pull focus away from the standing emergency banner (911, Campus Safety,
+    // or the standing "Is this an emergency?" link).
+    if (
+      active instanceof Element
+      && active.closest('#standing-safety, [role="note"][aria-label="Emergency guidance"]')
+    ) {
+      return
+    }
+
+    const target =
+      document.querySelector<HTMLElement>('main h1')
+      ?? document.querySelector<HTMLElement>('main')
+    if (!target) return
+    if (!target.hasAttribute('tabindex')) {
+      target.setAttribute('tabindex', '-1')
+    }
+    target.focus({ preventScroll: false })
+  }, [committedPathRef, pathname, title])
+  return <>{children}</>
+}
+
 // The permanent document banner survives startup and route failures. A frame
 // supplies one native banner when this actual router is rendered standalone.
 function Stranded({ missing = false }: { missing?: boolean }) {
+  useEffect(() => {
+    document.title = missing
+      ? 'Page not found · Libration (dev)'
+      : 'Something went wrong · Libration (dev)'
+  }, [missing])
   return (
     <SafetyFrame>
       {/* PR284: render failure need not change a loader match's status. */}
@@ -37,7 +101,7 @@ function Stranded({ missing = false }: { missing?: boolean }) {
 }
 
 const rootRoute = createRootRoute({
-  component: () => <SafetyFrame><SeatMemoryScope><Outlet /></SeatMemoryScope></SafetyFrame>,
+  component: RootLayout,
   notFoundComponent: () => <Stranded missing />,
   errorComponent: () => <Stranded />,
 })
@@ -45,13 +109,21 @@ const rootRoute = createRootRoute({
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
-  component: ReportPage,
+  component: () => (
+    <RouteBoundary pathname="/" title={ROUTE_TITLES['/']}>
+      <ReportPage />
+    </RouteBoundary>
+  ),
 })
 
 const emergencyRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/emergency-help',
-  component: EmergencyHelp,
+  component: () => (
+    <RouteBoundary pathname="/emergency-help" title={ROUTE_TITLES['/emergency-help']}>
+      <EmergencyHelp />
+    </RouteBoundary>
+  ),
 })
 
 // PILOT ARC A · phase 1B — the operator console's shell. A CHILD of the
@@ -63,7 +135,11 @@ const emergencyRoute = createRoute({
 const consoleRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/console',
-  component: ConsoleShell,
+  component: () => (
+    <RouteBoundary pathname="/console" title={ROUTE_TITLES['/console']}>
+      <ConsoleShell />
+    </RouteBoundary>
+  ),
 })
 
 const router = createRouter({
