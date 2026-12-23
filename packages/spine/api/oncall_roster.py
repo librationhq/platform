@@ -68,6 +68,8 @@ from packages.spine.api.session import (
 from packages.spine.page_delivery import (
     ManualFallbackImplicatedRefused,
     ManualFallbackRefused,
+    _AppealCardSetChanged,
+    _w63_context_locked,
     record_manual_fallback as record,
 )
 from packages.spine.paging import (
@@ -446,10 +448,6 @@ def manual_required(operator: WitnessedOperator = Depends(require_operator)):
     return {"pages": pages, "prompt": MANUAL_PATH_PROMPT}
 
 
-class _AppealCardSetChanged(Exception):
-    """Internal sentinel when an appeal's linked card set changed before lock."""
-
-
 @pages_router.post("/{page_id}/manual-fallback", dependencies=[Depends(_require_non_shield_roster_operator)])
 def record_manual_fallback(
         page_id: uuid.UUID, body: ManualFallbackIn,
@@ -560,9 +558,12 @@ def record_manual_fallback(
                         ):
                             raise HTTPException(404, detail=_FLAT_MISS_PAGE)
                     try:
-                        record(conn, tenant_id=tenant_id, page_id=page_id_str,
-                               actor_ref=clean_operator.handle, outcome=body.outcome,
-                               reached_ref=body.reached_ref)
+                        with _w63_context_locked(
+                            conn, tenant_id=tenant_id, page_id=page_id_str
+                        ):
+                            record(conn, tenant_id=tenant_id, page_id=page_id_str,
+                                   actor_ref=clean_operator.handle, outcome=body.outcome,
+                                   reached_ref=body.reached_ref)
                     except ManualFallbackImplicatedRefused:
                         raise HTTPException(404, detail=_FLAT_MISS_PAGE) \
                             from None

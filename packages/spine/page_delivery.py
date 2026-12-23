@@ -134,6 +134,7 @@ freeze each owed page costs one connection closed with nothing written.
 from __future__ import annotations
 
 import contextlib
+import contextvars
 import json
 import math
 import re
@@ -861,6 +862,26 @@ class ManualFallbackImplicatedRefused(ManualFallbackRefused):
 
 class _AppealCardSetChanged(Exception):
     """Internal sentinel when an appeal's linked card set changed before lock."""
+
+
+_W63_LOCKED_CONTEXT: contextvars.ContextVar[
+    tuple[int, str, str] | None
+] = contextvars.ContextVar("_W63_LOCKED_CONTEXT", default=None)
+
+
+@contextlib.contextmanager
+def _w63_context_locked(conn, *, tenant_id: str, page_id: str):
+    """Bind `(id(conn), tenant_id, page_id)` while the caller's active
+    transaction already holds the canonical global acyclic W6-3 lock chain
+    (`operators -> operator_roles -> cards -> reports -> appeals`) so
+    `record_manual_fallback` skips re-requesting earlier locks in the chain
+    (preventing reverse lock-order deadlock `40P01`) while still running
+    defense-in-depth W6-3 implication enforcement."""
+    token = _W63_LOCKED_CONTEXT.set((id(conn), tenant_id, page_id))
+    try:
+        yield
+    finally:
+        _W63_LOCKED_CONTEXT.reset(token)
 
 _ACTOR = {"type": "system_job", "ref": "page_delivery.beat"}
 _WIRE_NAME_RE = re.compile(r"[a-z][a-z0-9_]{0,31}", re.ASCII)
@@ -1600,77 +1621,90 @@ def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
                     cur, conn=conn, default_only=False,
                     action="record_manual_fallback",
                 )
-                cur.execute(
-                    "SELECT p.subject_kind, p.subject_id, p.card_id, ap.card_id, "
-                    + _emergency_card_uuid_sql("ap") + " "
-                    "FROM spine.pages p "
-                    "LEFT JOIN spine.appeals ap "
-                    "  ON ap.tenant_id = p.tenant_id "
-                    "  AND p.subject_kind = %s "
-                    "  AND ap.appeal_id = p.subject_id "
-                    "WHERE p.tenant_id = %s AND p.page_id = %s",
-                    (APPEAL_KIND, tenant_id, page_id),
+                already_locked = (
+                    not was_idle
+                    and _W63_LOCKED_CONTEXT.get()
+                    == (id(conn), tenant_id, page_id)
                 )
-                meta = cur.fetchone()
-                if meta is None:
-                    raise ManualFallbackRefused(
-                        "this page is not waiting for a manual-path record")
-                (meta_kind, meta_subject_id, page_card_id,
-                 appeal_card_id, emergency_card_id) = meta
-                card_ids = sorted({
-                    str(cid) for cid in (
-                        (page_card_id, appeal_card_id, emergency_card_id)
-                        if meta_kind == APPEAL_KIND
-                        else (page_card_id,)
-                    )
-                    if cid is not None
-                })
-                if meta_kind == APPEAL_KIND or card_ids:
-                    cur.execute(
-                        "SELECT o.operator_id FROM spine.operators o "
-                        "WHERE o.tenant_id = %s "
-                        "ORDER BY o.operator_id ASC FOR SHARE",
-                        (tenant_id,),
-                    )
-                    cur.execute("LOCK TABLE spine.operator_roles IN SHARE MODE")
-                    if card_ids:
-                        cur.execute(
-                            "SELECT 1 FROM spine.cards "
-                            "WHERE tenant_id = %s AND card_id = ANY(%s::uuid[]) "
-                            "ORDER BY card_id FOR SHARE",
-                            (tenant_id, card_ids),
-                        )
-                        cur.execute(
-                            "SELECT 1 FROM spine.reports "
-                            "WHERE tenant_id = %s AND card_id = ANY(%s::uuid[]) "
-                            "ORDER BY card_id, report_id FOR SHARE",
-                            (tenant_id, card_ids),
-                        )
-                    if meta_kind == APPEAL_KIND:
-                        cur.execute(
-                            "SELECT ap.card_id, "
-                            + _emergency_card_uuid_sql("ap") + " "
-                            "FROM spine.appeals ap "
-                            "WHERE ap.tenant_id = %s AND ap.appeal_id = %s "
-                            "FOR SHARE",
-                            (tenant_id, meta_subject_id),
-                        )
-                        locked_ap = cur.fetchone()
-                        if locked_ap is not None:
-                            locked_card_ids = {
-                                str(cid) for cid in (
-                                    page_card_id, locked_ap[0], locked_ap[1]
-                                )
-                                if cid is not None
-                            }
-                            if locked_card_ids - set(card_ids):
-                                raise _AppealCardSetChanged()
+                if already_locked:
                     if _page_implicates_seat_cur(
                         cur, tenant_id=tenant_id, page_id=page_id,
                         seat=actor_ref,
                     ):
                         raise ManualFallbackImplicatedRefused(
                             "this page is not waiting for a manual-path record")
+                else:
+                    cur.execute(
+                        "SELECT p.subject_kind, p.subject_id, p.card_id, ap.card_id, "
+                        + _emergency_card_uuid_sql("ap") + " "
+                        "FROM spine.pages p "
+                        "LEFT JOIN spine.appeals ap "
+                        "  ON ap.tenant_id = p.tenant_id "
+                        "  AND p.subject_kind = %s "
+                        "  AND ap.appeal_id = p.subject_id "
+                        "WHERE p.tenant_id = %s AND p.page_id = %s",
+                        (APPEAL_KIND, tenant_id, page_id),
+                    )
+                    meta = cur.fetchone()
+                    if meta is None:
+                        raise ManualFallbackRefused(
+                            "this page is not waiting for a manual-path record")
+                    (meta_kind, meta_subject_id, page_card_id,
+                     appeal_card_id, emergency_card_id) = meta
+                    card_ids = sorted({
+                        str(cid) for cid in (
+                            (page_card_id, appeal_card_id, emergency_card_id)
+                            if meta_kind == APPEAL_KIND
+                            else (page_card_id,)
+                        )
+                        if cid is not None
+                    })
+                    if meta_kind == APPEAL_KIND or card_ids:
+                        cur.execute(
+                            "SELECT o.operator_id FROM spine.operators o "
+                            "WHERE o.tenant_id = %s "
+                            "ORDER BY o.operator_id ASC FOR SHARE",
+                            (tenant_id,),
+                        )
+                        cur.execute("LOCK TABLE spine.operator_roles IN SHARE MODE")
+                        if card_ids:
+                            cur.execute(
+                                "SELECT 1 FROM spine.cards "
+                                "WHERE tenant_id = %s AND card_id = ANY(%s::uuid[]) "
+                                "ORDER BY card_id FOR SHARE",
+                                (tenant_id, card_ids),
+                            )
+                            cur.execute(
+                                "SELECT 1 FROM spine.reports "
+                                "WHERE tenant_id = %s AND card_id = ANY(%s::uuid[]) "
+                                "ORDER BY card_id, report_id FOR SHARE",
+                                (tenant_id, card_ids),
+                            )
+                        if meta_kind == APPEAL_KIND:
+                            cur.execute(
+                                "SELECT ap.card_id, "
+                                + _emergency_card_uuid_sql("ap") + " "
+                                "FROM spine.appeals ap "
+                                "WHERE ap.tenant_id = %s AND ap.appeal_id = %s "
+                                "FOR SHARE",
+                                (tenant_id, meta_subject_id),
+                            )
+                            locked_ap = cur.fetchone()
+                            if locked_ap is not None:
+                                locked_card_ids = {
+                                    str(cid) for cid in (
+                                        page_card_id, locked_ap[0], locked_ap[1]
+                                    )
+                                    if cid is not None
+                                }
+                                if locked_card_ids - set(card_ids):
+                                    raise _AppealCardSetChanged()
+                        if _page_implicates_seat_cur(
+                            cur, tenant_id=tenant_id, page_id=page_id,
+                            seat=actor_ref,
+                        ):
+                            raise ManualFallbackImplicatedRefused(
+                                "this page is not waiting for a manual-path record")
                 if _lock_page(cur, tenant_id, page_id) is None:
                     raise ManualFallbackRefused(
                         "this page is not waiting for a manual-path record")
@@ -1739,7 +1773,9 @@ def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
             return
         except _AppealCardSetChanged:
             if _attempt + 1 >= max_attempts:
-                raise
+                raise RuntimeError(
+                    "appeal card set changed concurrently; retry"
+                ) from None
             continue
 
 

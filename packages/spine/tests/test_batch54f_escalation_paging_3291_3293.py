@@ -977,6 +977,8 @@ class Issue3291TransactionHygieneTest(unittest.TestCase):
         def pages_handler(sql, _p):
             if sql == "SELECT spine.current_tenant()":
                 return (TENANT_A,)
+            if "transaction_isolation" in sql:
+                return ("read committed",)
             if "FROM spine.send_policy" in sql:
                 return ({"minutes": 15},)
             if "FROM spine.oncall_contacts" in sql:

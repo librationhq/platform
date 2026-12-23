@@ -1142,6 +1142,282 @@ class WaveC4EPagingW63LivePGTest(unittest.TestCase):
             )
             self.assertEqual(r_ack.status_code, 200, f"{kind}: {r_ack.text}")
 
+    # ── 7. Pre-Attacker [P0-1] — No duplicate W6-3 lock re-acquisition ──
+
+    def test_7_p0_1_http_manual_fallback_uses_w63_context_locked_without_duplicate_locks(self):  # noqa: E501
+        from contextlib import contextmanager
+        from packages.spine.api import oncall_roster
+
+        t, _ops = self._campus((SEAT_PRIMARY, SEAT_BACKUP, SEAT_DESK))
+        self._set_roster(t, SEAT_DESK, SEAT_PRIMARY, SEAT_BACKUP)
+        machine = self._app_conn(t)
+
+        # (a) Non-appeal elevated card page in manual_required
+        c_non_ap = self._seed_card(
+            t, shield_level="elevated", implicated_refs=[SEAT_PRIMARY])
+        p_non_ap = self._seed_page_row(
+            t, card_id=c_non_ap, contact_ref=paging.MANUAL_REQUIRED_CONTACT,
+            manual_required=True,
+        )
+
+        # (b) Appeal elevated card page in manual_required
+        c_ap = self._seed_card(
+            t, shield_level="elevated", implicated_refs=[SEAT_PRIMARY])
+        self.owner.execute(
+            "SELECT set_config('app.tenant_id', %s, false)", (t,))
+        ap_id = str(
+            self.owner.execute(
+                "INSERT INTO spine.appeals (tenant_id, card_id, opened_by, concerns) "
+                "VALUES (%s, %s, 'member-c4e-p01', '{}'::jsonb) "
+                "RETURNING appeal_id::text",
+                (t, c_ap),
+            ).fetchone()[0]
+        )
+        p_ap = self._seed_page_row(
+            t, card_id=c_ap, contact_ref=SEAT_DESK,
+            subject_kind=APPEAL_KIND, subject_id=ap_id,
+            manual_required=True,
+        )
+
+        def _make_recording_conn(real_conn, log):
+            class _RecCursor:
+                def __init__(self, inner):
+                    self._inner = inner
+
+                def __enter__(self):
+                    self._inner.__enter__()
+                    return self
+
+                def __exit__(self, *exc):
+                    return self._inner.__exit__(*exc)
+
+                def execute(self, sql, params=None):
+                    log.append(" ".join(str(sql).split()))
+                    return self._inner.execute(sql, params)
+
+                def __getattr__(self, name):
+                    return getattr(self._inner, name)
+
+            class _RecConn:
+                def __init__(self, inner):
+                    self._inner = inner
+
+                def cursor(self, *args, **kwargs):
+                    return _RecCursor(self._inner.cursor(*args, **kwargs))
+
+                def transaction(self, *args, **kwargs):
+                    return self._inner.transaction(*args, **kwargs)
+
+                def __getattr__(self, name):
+                    return getattr(self._inner, name)
+
+            return _RecConn(real_conn)
+
+        orig_conn_cm = oncall_roster._conn
+        for label, pid, is_appeal in (
+            ("non_appeal_elevated", p_non_ap, False),
+            ("appeal_elevated", p_ap, True),
+        ):
+            with self.subTest(case=label):
+                sql_log: list[str] = []
+
+                @contextmanager
+                def _tracked_conn():
+                    with orig_conn_cm() as real_conn:
+                        yield _make_recording_conn(real_conn, sql_log)
+
+                with mock.patch.object(oncall_roster, "_conn", _tracked_conn):
+                    r = self._as(
+                        t, SEAT_DESK, "POST",
+                        f"/api/console/pages/{pid}/manual-fallback",
+                        {"outcome": "reached", "reached_ref": SEAT_BACKUP},
+                    )
+                self.assertEqual(r.status_code, 200, f"{label}: {r.text}")
+                # Canonical locks acquired ONCE by oncall_roster.py, NEVER
+                # re-acquired inside nested page_delivery.record_manual_fallback!
+                self.assertEqual(
+                    sum("FROM spine.operators o" in s and "FOR SHARE" in s for s in sql_log),
+                    1,
+                    f"{label}: duplicate operators FOR SHARE lock: {sql_log}",
+                )
+                self.assertEqual(
+                    sum(s == "LOCK TABLE spine.operator_roles IN SHARE MODE" for s in sql_log),
+                    1,
+                    f"{label}: duplicate operator_roles SHARE lock: {sql_log}",
+                )
+                self.assertEqual(
+                    sum("FROM spine.cards" in s and "FOR SHARE" in s for s in sql_log),
+                    1,
+                    f"{label}: duplicate cards FOR SHARE lock: {sql_log}",
+                )
+                self.assertEqual(
+                    sum("FROM spine.reports" in s and "FOR SHARE" in s for s in sql_log),
+                    1,
+                    f"{label}: duplicate reports FOR SHARE lock: {sql_log}",
+                )
+                if is_appeal:
+                    self.assertEqual(
+                        sum("FROM spine.appeals ap" in s and "FOR SHARE" in s for s in sql_log),
+                        1,
+                        f"{label}: duplicate appeals FOR SHARE lock: {sql_log}",
+                    )
+                # Defense-in-depth W6-3 implication check STILL ran inside record_manual_fallback.
+                self.assertGreaterEqual(
+                    sum("SELECT EXISTS (SELECT 1 FROM spine.pages p" in s
+                        and "implicated_refs" in s for s in sql_log),
+                    2,
+                    f"{label}: defense-in-depth implication check missing: {sql_log}",
+                )
+
+        # Direct-Python caller (outside _w63_context_locked) STILL acquires
+        # the full canonical lock chain and refuses implicated seats!
+        p_direct = self._seed_page_row(
+            t, card_id=c_non_ap, contact_ref=paging.MANUAL_REQUIRED_CONTACT,
+            manual_required=True,
+        )
+        direct_log: list[str] = []
+        rec_machine = _make_recording_conn(machine, direct_log)
+        with self.assertRaises(page_delivery.ManualFallbackImplicatedRefused):
+            page_delivery.record_manual_fallback(
+                rec_machine, tenant_id=t, page_id=p_direct,
+                actor_ref=SEAT_PRIMARY, outcome="attempted",
+            )
+        self.assertEqual(
+            sum("FROM spine.operators o" in s and "FOR SHARE" in s for s in direct_log),
+            1,
+            direct_log,
+        )
+        self.assertEqual(
+            sum("FROM spine.reports" in s and "FOR SHARE" in s for s in direct_log),
+            1,
+            direct_log,
+        )
+
+    # ── 8. Pre-Attacker [P1-1] — `_page` refuses REPEATABLE READ ────────
+
+    def test_8_p1_1_page_refuses_repeatable_read_on_non_appeal_card_page(self):
+        t, _ops = self._campus((SEAT_PRIMARY, SEAT_BACKUP, SEAT_DESK))
+        self._set_roster(t, SEAT_DESK, SEAT_PRIMARY, SEAT_BACKUP)
+        card_id = self._seed_card(
+            t, shield_level="elevated", implicated_refs=[SEAT_PRIMARY])
+        task_id = self._seed_escalation_task(t, card_id)
+
+        rr_conn = psycopg.connect(APP_DSN, autocommit=False)
+        self.addCleanup(rr_conn.close)
+        rr_conn.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
+        rr_conn.execute("SELECT set_config('app.tenant_id', %s, false)", (t,))
+        rr_conn.commit()
+
+        with self.assertRaisesRegex(ValueError, "READ COMMITTED"):
+            paging._page(
+                rr_conn, tenant_id=t, subject_kind="escalation_task",
+                subject_id=task_id, card_id=card_id,
+                contact_ref=SEAT_PRIMARY, channel="seam",
+                ack_minutes=15, extra={"kind": "card_waiting_received"},
+            )
+        rr_conn.rollback()
+
+        # Also prove server-side REPEATABLE READ (isolation_level=None, SET TRANSACTION)
+        srv_rr = psycopg.connect(APP_DSN, autocommit=False)
+        self.addCleanup(srv_rr.close)
+        srv_rr.execute("SELECT set_config('app.tenant_id', %s, false)", (t,))
+        srv_rr.commit()
+        srv_rr.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+        with self.assertRaisesRegex(ValueError, "READ COMMITTED"):
+            paging._page(
+                srv_rr, tenant_id=t, subject_kind="escalation_task",
+                subject_id=task_id, card_id=card_id,
+                contact_ref=SEAT_PRIMARY, channel="seam",
+                ack_minutes=15, extra={"kind": "card_waiting_received"},
+            )
+        srv_rr.rollback()
+
+        self.owner.execute(
+            "SELECT set_config('app.tenant_id', %s, false)", (t,))
+        page_cnt = self.owner.execute(
+            "SELECT count(*) FROM spine.pages "
+            "WHERE tenant_id = %s AND subject_id = %s",
+            (t, task_id),
+        ).fetchone()[0]
+        ev_cnt = self.owner.execute(
+            "SELECT count(*) FROM spine.event_staging "
+            "WHERE tenant_id = %s AND literal = 'page.sent' "
+            "  AND payload->>'subject_id' = %s",
+            (t, task_id),
+        ).fetchone()[0]
+        self.assertEqual((page_cnt, ev_cnt), (0, 0))
+
+    # ── 9. Pre-Attacker [P1-2] — Shield `oncall_contacts` blocked on elevated cards
+
+    def test_9_p1_2_shield_oncall_contact_blocked_on_elevated_pre_routing_and_routed_cards(self):  # noqa: E501
+        t, _ops = self._campus(
+            (SEAT_PRIMARY, SEAT_BACKUP, SEAT_SHIELD),
+            shield_seats=(SEAT_SHIELD,),
+        )
+        self.owner.execute(
+            "SELECT set_config('app.tenant_id', %s, false)", (t,))
+        self.owner.execute(
+            "INSERT INTO spine.oncall_contacts (tenant_id, contact_ref) "
+            "VALUES (%s, %s)",
+            (t, SEAT_SHIELD),
+        )
+        machine = self._app_conn(t)
+
+        # (a) Pre-routing elevated card (`implicated_refs IS NULL`) with
+        # `oncall_contacts.contact_ref = SEAT_SHIELD` -> MUST write
+        # MANUAL_REQUIRED_CONTACT + direct_manual `phase = 'manual_required'`
+        # (never naming `SEAT_SHIELD` in `pages.contact_ref` or `page.sent`).
+        c_pre = self._seed_card(t, shield_level="elevated", implicated_refs=None)
+        t_pre = self._seed_escalation_task(t, c_pre)
+
+        # (b) Routed elevated card (`implicated_refs = [SEAT_PRIMARY]`) ->
+        # fails over from `SEAT_SHIELD` to eligible active non-shield `SEAT_BACKUP`.
+        c_routed = self._seed_card(
+            t, shield_level="elevated", implicated_refs=[SEAT_PRIMARY])
+        t_routed = self._seed_escalation_task(t, c_routed)
+
+        # (c) Ordinary non-elevated card (`shield_level = 'default'`) ->
+        # Step 1 remains untouched (`contact_ref == SEAT_SHIELD`).
+        c_ord = self._seed_card(t, shield_level="default", implicated_refs=None)
+        t_ord = self._seed_escalation_task(t, c_ord)
+
+        out = paging.sweep_pages(
+            machine, tenant_id=t, window_at=AFTER_HOURS, now=FIXED_NOW)
+        self.assertEqual(out["pages_sent"], 3, out)
+
+        rows = {
+            sid: (pid, contact)
+            for pid, sid, contact in self.owner.execute(
+                "SELECT page_id::text, subject_id::text, contact_ref "
+                "FROM spine.pages WHERE tenant_id = %s",
+                (t,),
+            ).fetchall()
+        }
+        # Pre-routing elevated -> MANUAL_REQUIRED_CONTACT + direct manual_required
+        pre_pid, pre_contact = rows[t_pre]
+        self.assertEqual(pre_contact, paging.MANUAL_REQUIRED_CONTACT)
+        pre_deliv = self.owner.execute(
+            "SELECT phase, sealed_cascade FROM spine.page_deliveries "
+            "WHERE tenant_id = %s AND page_id = %s",
+            (t, pre_pid),
+        ).fetchone()
+        self.assertEqual(pre_deliv, ("manual_required", "none_configured"))
+        pre_sent_contact = self.owner.execute(
+            "SELECT payload->>'contact' FROM spine.event_staging "
+            "WHERE tenant_id = %s AND literal = 'page.sent' "
+            "  AND payload->>'page_id' = %s",
+            (t, pre_pid),
+        ).fetchone()[0]
+        self.assertEqual(pre_sent_contact, paging.MANUAL_REQUIRED_CONTACT)
+
+        # Routed elevated -> fails over from SEAT_SHIELD to SEAT_BACKUP (never SEAT_SHIELD or SEAT_PRIMARY)
+        _routed_pid, routed_contact = rows[t_routed]
+        self.assertEqual(routed_contact, SEAT_BACKUP)
+
+        # Ordinary non-elevated control -> untouched
+        _ord_pid, ord_contact = rows[t_ord]
+        self.assertEqual(ord_contact, SEAT_SHIELD)
+
 
 if __name__ == "__main__":
     unittest.main()

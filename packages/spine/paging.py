@@ -1232,20 +1232,21 @@ def _non_appeal_page_recipient(cur, *, tenant_id: str, card_id: str,
     under W6-3.
 
     Step 1 checks whether `fallback` is NOT W6-3 implicated on elevated
-    `card_id`. When clear (including all non-elevated cards and legacy
-    `oncall_contacts` handles not in `spine.operators`), returns `fallback`
-    unchanged.
+    `card_id` AND (when `card_id` is elevated) is NOT a Ruling-140 shield seat
+    (`roles.SHIELD_SEATS`). When clear (including all non-elevated cards and
+    legacy `oncall_contacts` handles not in `spine.operators`), returns
+    `fallback` unchanged.
 
-    Step 2 runs only when `fallback` IS W6-3 implicated on elevated `card_id`:
-    returns the first seat satisfying `_non_appeal_seat_eligible_sql` in
-    priority order:
+    Step 2 runs only when `fallback` IS W6-3 implicated or a Ruling-140 shield
+    seat on elevated `card_id`: returns the first seat satisfying
+    `_non_appeal_seat_eligible_sql` in priority order:
       0. latest `oncall_roster` `primary`
       1. latest `oncall_roster` `backup`
       2. `roles.CAMPUS_WIDE_SEATS` (by `rank`)
       3. any active non-shield operator in `spine.operators` (by `handle`)
     Returns `None` when no eligible seat exists so `_page` writes
     `MANUAL_REQUIRED_CONTACT` and transitions directly to `manual_required`."""
-    from packages.spine.roles import CAMPUS_WIDE_SEATS
+    from packages.spine.roles import CAMPUS_WIDE_SEATS, SHIELD_SEATS
 
     params = {
         "t": tenant_id,
@@ -1258,7 +1259,13 @@ def _non_appeal_page_recipient(cur, *, tenant_id: str, card_id: str,
             "%(fallback)s::pg_catalog.text",
             "SELECT %(card_id)s::pg_catalog.uuid AS cid",
         )
-        + ")",
+        + ") AND NOT ("
+        "  EXISTS (SELECT 1 FROM spine.reports e_sh "
+        "    WHERE e_sh.tenant_id = %(t)s "
+        "      AND e_sh.card_id = %(card_id)s::pg_catalog.uuid "
+        "      AND e_sh.shield_level = 'elevated') "
+        "  AND %(fallback)s::pg_catalog.text IN (" + SHIELD_SEATS + ")"
+        ")",
         params,
     )
     row = cur.fetchone()
@@ -1410,10 +1417,12 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
                 if cur.fetchone() is None:
                     return 0
             elif subject_kind != "emergency_handoff" and card_id is not None:
-                # Canonical global acyclic lock order before reading/inserting
-                # `spine.pages`: operators -> operator_roles -> cards ->
-                # reports -> pages. Never alters `contact_ref` on
-                # `emergency_handoff` (migration 0127 `eh_page_guard`).
+                # Enforce READ COMMITTED and canonical global acyclic lock
+                # order before reading/inserting `spine.pages`:
+                # operators -> operator_roles -> cards -> reports -> pages.
+                # Never alters `contact_ref` on `emergency_handoff`
+                # (migration 0127 `eh_page_guard`).
+                _require_read_committed(cur, conn=conn, action="page")
                 cur.execute(
                     "SELECT o.operator_id FROM spine.operators o "
                     "WHERE o.tenant_id = %s "
