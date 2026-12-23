@@ -115,6 +115,7 @@ def oracle_ref(contents, shared):
         allow_caller_frame=False,
         allow_oracle_call=True,
         allow_main_guard=True,
+        allow_apply_probes=True,
     )
     sys_path_index = next(
         (i for i, stmt in enumerate(tree.body)

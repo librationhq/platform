@@ -64,6 +64,7 @@ import time
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT.parent))
 from db import bootstrap  # one captured closed boundary, also used by release/fixtures
+from road import apply_probes
 from road.suite import image as test_database_image
 MIGRATIONS = sorted((ROOT / "migrations").glob("*.sql"))
 #: schema-qualified (slice-4 door O-4): a same-named table in another schema
@@ -884,6 +885,15 @@ def probe_0158_app_assumes_console_reader():
         "spine_console_owner, base tables, foreign campus, no-context and "
         "ADMIN re-grant all strictly refused"
     )
+
+
+def run_migration_probes(query, folder=ROOT):
+    """Run standalone probe(psql) callbacks against the harness's scratch database."""
+    apply_probes.run_migration_probes(query, folder)
+
+
+def declared_insert_only_tables(folder=ROOT):
+    return apply_probes.declared_insert_only_tables(folder)
 
 
 def wait_for_spine(runner=run, pause=time.sleep) -> bool:
@@ -3416,6 +3426,7 @@ def main() -> int:
         probe_0138_role_zone_name()
         probe_0158_app_assumes_console_reader()
         probe_stopped_beat_pages()
+        run_migration_probes(psql)
 
         print("db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL")
         return 0
