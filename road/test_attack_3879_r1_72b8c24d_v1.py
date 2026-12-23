@@ -308,9 +308,11 @@ class TestPreCallSyncInspectionPartialSubclassAndDescriptors(unittest.TestCase):
     def test_partial_subclass_partialmethod_and_descriptor_wrappers_never_leak_side_effects(self):
         harness = _load_harness()
 
-        # Positive controls: synchronous partial subclass and synchronous partialmethod pass.
-        with tempfile.TemporaryDirectory() as folder:
-            (Path(folder) / "apply_probe_0001_sync_sub.py").write_text(
+        # Under Founder Ruling F5 (plain synchronous functions / exact functools.partial only),
+        # partial subclasses and partialmethod callables are refused pre-call.
+        for label, source in (
+            (
+                "sync_partial_subclass",
                 textwrap.dedent("""\
                     import functools
 
@@ -320,9 +322,9 @@ class TestPreCallSyncInspectionPartialSubclassAndDescriptors(unittest.TestCase):
 
                     probe = SyncPartial(lambda q: q("SELECT 'sync-partial-sub';"))
                 """),
-                encoding="utf-8",
-            )
-            (Path(folder) / "apply_probe_0002_sync_pm.py").write_text(
+            ),
+            (
+                "sync_partialmethod",
                 textwrap.dedent("""\
                     import functools
 
@@ -333,11 +335,15 @@ class TestPreCallSyncInspectionPartialSubclassAndDescriptors(unittest.TestCase):
 
                     probe = SyncPM()
                 """),
-                encoding="utf-8",
-            )
-            seen = []
-            harness.run_migration_probes(seen.append, folder)
-            self.assertEqual(seen, ["SELECT 'sync-partial-sub';", "SELECT 'sync-pm';"])
+            ),
+        ):
+            with self.subTest(f5_refused=label):
+                with tempfile.TemporaryDirectory() as folder:
+                    (Path(folder) / "apply_probe_f5_refused.py").write_text(source, encoding="utf-8")
+                    seen = []
+                    with self.assertRaisesRegex(ValueError, "synchronous callable"):
+                        harness.run_migration_probes(seen.append, folder)
+                    self.assertEqual(seen, [])
 
         # Attack 3a: non-sync partial subclass, partialmethod, and custom __call__ descriptor
         # wrapping async/generator probes must never execute query(...) side effects before refusal.

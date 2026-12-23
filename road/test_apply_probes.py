@@ -381,6 +381,117 @@ class MigrationProbeDiscovery(unittest.TestCase):
             self.assertNotIn("fictional_dossier_secret", str(exc))
         self.assertEqual(called, [])
 
+    def test_founder_ruling_f5_plain_sync_function_contract_refuses_metaprogramming(self):
+        # Positive controls: plain def, lambda, partial, nested partial, wraps of sync fn,
+        # and circular __wrapped__ on plain sync functions all execute cleanly.
+        allowed = (
+            ("plain_def", "def probe(q):\n    q('def')\n", ["def"]),
+            ("lambda", "probe = lambda q: q('lam')\n", ["lam"]),
+            (
+                "partial",
+                "import functools\ndef _f(t, q):\n    q(t)\nprobe = functools.partial(_f, 'p1')\n",
+                ["p1"],
+            ),
+            (
+                "nested_partial",
+                "import functools\ndef _f(a, b, q):\n    q(a + b)\n"
+                "probe = functools.partial(functools.partial(_f, 'p'), '2')\n",
+                ["p2"],
+            ),
+            (
+                "wraps_plain_sync",
+                "import functools\ndef _base(q):\n    q('w')\n"
+                "@functools.wraps(_base)\ndef probe(q):\n    _base(q)\n",
+                ["w"],
+            ),
+            (
+                "wrapped_cycle_sync",
+                "def _a(q):\n    q('c')\ndef _b(q):\n    _a(q)\n"
+                "_a.__wrapped__ = _b\n_b.__wrapped__ = _a\nprobe = _a\n",
+                ["c"],
+            ),
+        )
+        for label, source, want in allowed:
+            with self.subTest(allowed=label):
+                with tempfile.TemporaryDirectory() as folder:
+                    put(folder, "apply_probe_ok.py", source)
+                    seen = []
+                    with warnings.catch_warnings():
+                        warnings.simplefilter("error", RuntimeWarning)
+                        self.harness.run_migration_probes(seen.append, folder)
+                    self.assertEqual(seen, want)
+
+        # Refused pre-call with ValueError("synchronous callable") and zero side effects.
+        refused = (
+            ("method_wrapper_fn_call", "def _f(q):\n    q('BAD')\nprobe = _f.__call__\n"),
+            (
+                "method_wrapper_partial_call",
+                "import functools\ndef _f(q):\n    q('BAD')\nprobe = functools.partial(_f).__call__\n",
+            ),
+            (
+                "class_property_init",
+                "class P:\n    @property\n    def __init__(self):\n        return lambda q: q('BAD')\nprobe = P\n",
+            ),
+            (
+                "class_cached_property_init",
+                "import functools\nclass P:\n    @functools.cached_property\n"
+                "    def __init__(self):\n        return lambda q: q('BAD')\nprobe = P\n",
+            ),
+            (
+                "class_partialmethod_new",
+                "import functools\nclass P:\n    def _n(cls, q):\n        q('BAD')\n"
+                "    __new__ = functools.partialmethod(_n)\nprobe = P\n",
+            ),
+            (
+                "class_custom_descriptor_init",
+                "class D:\n    def __get__(self, o, c=None):\n        return lambda q: q('BAD')\n"
+                "class P:\n    __init__ = D()\nprobe = P\n",
+            ),
+            (
+                "singledispatch",
+                "import functools\n@functools.singledispatch\ndef probe(q):\n    q('BAD')\n",
+            ),
+            (
+                "singledispatchmethod",
+                "import functools\nclass P:\n    @functools.singledispatchmethod\n"
+                "    def run(self, q):\n        q('BAD')\nprobe = P().run\n",
+            ),
+            (
+                "partial_subclass_slot_shadow",
+                "import functools\nclass S(functools.partial):\n    func = lambda self, q: q('BAD')\n"
+                "probe = S(lambda q: q('BAD'))\n",
+            ),
+            (
+                "staticmethod_subclass",
+                "class S(staticmethod):\n    def __call__(self, q):\n        q('BAD')\n"
+                "probe = S(lambda q: q('BAD'))\n",
+            ),
+            (
+                "callable_instance",
+                "class C:\n    def __call__(self, q):\n        q('BAD')\nprobe = C()\n",
+            ),
+            (
+                "bound_method",
+                "class C:\n    def m(self, q):\n        q('BAD')\nprobe = C().m\n",
+            ),
+            ("plain_class", "class C:\n    def __init__(self, q):\n        q('BAD')\nprobe = C\n"),
+            (
+                "metaclass",
+                "class M(type):\n    def __call__(cls, q):\n        q('BAD')\n"
+                "class C(metaclass=M):\n    pass\nprobe = C\n",
+            ),
+        )
+        for label, source in refused:
+            with self.subTest(refused=label):
+                with tempfile.TemporaryDirectory() as folder:
+                    put(folder, "apply_probe_bad.py", source)
+                    seen = []
+                    with warnings.catch_warnings():
+                        warnings.simplefilter("error", RuntimeWarning)
+                        with self.assertRaisesRegex(ValueError, "synchronous callable"):
+                            self.harness.run_migration_probes(seen.append, folder)
+                    self.assertEqual(seen, [])
+
 
 if __name__ == "__main__":
     unittest.main()

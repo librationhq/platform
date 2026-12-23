@@ -216,8 +216,8 @@ class TestRequireSyncProbeIdReuseEscape(unittest.TestCase):
     def test_ephemeral_descriptor_chain_id_reuse_never_skips_precall_inspection(self):
         harness = _load_harness()
 
-        # Positive controls: a 6-hop synchronous descriptor chain and a circular __wrapped__ cycle
-        # on synchronous callables both execute cleanly.
+        # Under Founder Ruling F5 (plain synchronous functions / exact functools.partial only),
+        # descriptor-chain instances are refused pre-call; plain-function __wrapped__ cycles pass.
         with tempfile.TemporaryDirectory() as folder:
             (Path(folder) / "apply_probe_0001_sync_chain.py").write_text(
                 textwrap.dedent("""\
@@ -245,6 +245,11 @@ class TestRequireSyncProbeIdReuseEscape(unittest.TestCase):
                 """),
                 encoding="utf-8",
             )
+            seen = []
+            with self.assertRaisesRegex(ValueError, "synchronous callable"):
+                harness.run_migration_probes(seen.append, folder)
+            self.assertEqual(seen, [])
+        with tempfile.TemporaryDirectory() as folder:
             (Path(folder) / "apply_probe_0002_sync_cycle.py").write_text(
                 textwrap.dedent("""\
                     def _a(query):
@@ -259,7 +264,7 @@ class TestRequireSyncProbeIdReuseEscape(unittest.TestCase):
             )
             seen = []
             harness.run_migration_probes(seen.append, folder)
-            self.assertEqual(seen, ["SELECT 'sync-chain-ok';", "SELECT 'sync-cycle-ok';"])
+            self.assertEqual(seen, ["SELECT 'sync-cycle-ok';"])
 
         # Attack 2a: 6-hop __slots__ descriptor chain ending in @functools.wraps(async_fn) must
         # refuse pre-call without executing query("PRE_CALL_SIDE_EFFECT").
@@ -349,9 +354,11 @@ class TestPreCallSyncInspectionPartialmethodClassAndDescriptors(unittest.TestCas
     def test_partialmethod_on_class_new_init_and_descriptors_never_leak_side_effects(self):
         harness = _load_harness()
 
-        # Positive controls: synchronous partialmethod on __init__, __new__, and __call__ descriptor.
-        with tempfile.TemporaryDirectory() as folder:
-            (Path(folder) / "apply_probe_0001_sync_init_pm.py").write_text(
+        # Under Founder Ruling F5 (plain synchronous functions / exact functools.partial only),
+        # class probes and partialmethod descriptors are refused pre-call.
+        for label, source in (
+            (
+                "sync_init_pm",
                 textwrap.dedent("""\
                     import functools
 
@@ -362,9 +369,9 @@ class TestPreCallSyncInspectionPartialmethodClassAndDescriptors(unittest.TestCas
 
                     probe = SyncInitPM
                 """),
-                encoding="utf-8",
-            )
-            (Path(folder) / "apply_probe_0002_sync_new_pm.py").write_text(
+            ),
+            (
+                "sync_new_pm",
                 textwrap.dedent("""\
                     import functools
 
@@ -376,9 +383,9 @@ class TestPreCallSyncInspectionPartialmethodClassAndDescriptors(unittest.TestCas
 
                     probe = SyncNewPM
                 """),
-                encoding="utf-8",
-            )
-            (Path(folder) / "apply_probe_0003_sync_pm_desc.py").write_text(
+            ),
+            (
+                "sync_pm_desc",
                 textwrap.dedent("""\
                     import functools
 
@@ -395,14 +402,15 @@ class TestPreCallSyncInspectionPartialmethodClassAndDescriptors(unittest.TestCas
 
                     probe = SyncPMDesc()
                 """),
-                encoding="utf-8",
-            )
-            seen = []
-            harness.run_migration_probes(seen.append, folder)
-            self.assertEqual(
-                seen,
-                ["SELECT 'sync-init-pm';", "SELECT 'sync-new-pm';", "SELECT 'sync-pm-desc';"],
-            )
+            ),
+        ):
+            with self.subTest(f5_refused=label):
+                with tempfile.TemporaryDirectory() as folder:
+                    (Path(folder) / "apply_probe_f5_refused.py").write_text(source, encoding="utf-8")
+                    seen = []
+                    with self.assertRaisesRegex(ValueError, "synchronous callable"):
+                        harness.run_migration_probes(seen.append, folder)
+                    self.assertEqual(seen, [])
 
         # Attack 3a: wrapped async/generator probes via partialmethod on __init__/__new__,
         # partialmethod(descriptor), partialmethod subclass, and metaclass partialmethod must

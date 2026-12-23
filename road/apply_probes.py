@@ -41,6 +41,15 @@ DB_DIR = pathlib.Path(__file__).resolve().parent.parent / "db"
 _APPLY_PROBE_NAME = getattr(tier, "APPLY_PROBE_NAME", re.compile(r"apply_probe_[a-z0-9][a-z0-9_]*\.py\Z"))
 _BINDING_NAME = "INSERT_ONLY_TABLES"
 _CHILD_WAIT_TIMEOUT = 1.0
+_SD_METHOD_PROBE = functools.singledispatchmethod(lambda self, _x: None).__get__(object(), object)
+_DISPATCH_CODES = frozenset(
+    code
+    for code in (
+        functools.singledispatch(lambda _x: None).__code__,
+        _SD_METHOD_PROBE.__code__ if type(_SD_METHOD_PROBE) is types.FunctionType else None,
+    )
+    if code is not None
+)
 _ALLOWED_QUERY_KWARGS = frozenset({"expect_fail", "tenant", "user", "named"})
 _RE_RAISED_TYPES = {
     "AssertionError": AssertionError,
@@ -184,32 +193,8 @@ def _decode_query_request(msg):
     return sql, kwargs
 
 
-def _push_descriptor_attr(stack, owner_cls, instance, attr_name, depth):
-    raw_attr = inspect.getattr_static(owner_cls, attr_name, None)
-    if raw_attr is None or raw_attr is object.__new__ or raw_attr is object.__init__:
-        return
-    if isinstance(raw_attr, (types.MethodWrapperType, types.WrapperDescriptorType)):
-        return
-    if isinstance(raw_attr, functools.partialmethod):
-        stack.append((raw_attr, depth + 1))
-        inner_func = raw_attr.func
-        if not inspect.isfunction(inner_func) and hasattr(inner_func, "__get__"):
-            stack.append((inner_func.__get__(instance, owner_cls), depth + 1))
-        if type(raw_attr) is not functools.partialmethod and hasattr(raw_attr, "__get__"):
-            stack.append((raw_attr.__get__(instance, owner_cls), depth + 1))
-        return
-    if hasattr(raw_attr, "__get__"):
-        stack.append((raw_attr.__get__(instance, owner_cls), depth + 1))
-        return
-    stack.append((raw_attr, depth + 1))
-
-
-def _push_descriptor_call(stack, target, depth):
-    _push_descriptor_attr(stack, type(target), target, "__call__", depth)
-
-
 def _require_sync_probe(probe, name):
-    """Reject async, generator, wrapped non-sync, and non-sync callable probes before execution."""
+    """Enforce the strict plain synchronous function contract (Founder Ruling F5)."""
     stack = [(probe, 0)]
     seen = {}
     while stack:
@@ -217,36 +202,30 @@ def _require_sync_probe(probe, name):
         if depth > 32:
             raise ValueError(f"{name} probe callable wrapper nesting is too deep")
         if _is_non_sync_function(target):
-            raise ValueError(f"{name} probe must be a synchronous callable")
+            raise ValueError(f"{name} probe must be a plain synchronous callable function")
         obj_id = id(target)
         if obj_id in seen:
             continue
         # Retain visited objects for the whole walk so CPython cannot reuse an id().
         seen[obj_id] = target
 
-        wrapped = getattr(target, "__wrapped__", None)
-        if wrapped is not None and wrapped is not target:
-            stack.append((wrapped, depth + 1))
-
-        if isinstance(target, functools.partial):
-            stack.append((target.func, depth + 1))
-            if type(target) is functools.partial:
-                continue
-        if isinstance(target, functools.partialmethod):
-            stack.append((target.func, depth + 1))
-            continue
-        if inspect.isfunction(target) or inspect.isbuiltin(target):
-            continue
-        if isinstance(target, type):
-            if type(target) is not type:
-                _push_descriptor_call(stack, target, depth)
-            _push_descriptor_attr(stack, target, None, "__new__", depth)
-            _push_descriptor_attr(stack, target, None, "__init__", depth)
-            continue
-        if inspect.ismethod(target):
-            stack.append((target.__func__, depth + 1))
-            continue
-        _push_descriptor_call(stack, target, depth)
+        if type(target) is types.FunctionType:
+            if (
+                target.__code__ in _DISPATCH_CODES
+                or isinstance(getattr(target, "registry", None), collections.abc.Mapping)
+            ):
+                raise ValueError(f"{name} probe must be a plain synchronous callable function")
+            wrapped = target.__dict__.get("__wrapped__")
+            if wrapped is not None and wrapped is not target:
+                stack.append((wrapped, depth + 1))
+        elif type(target) is functools.partial:
+            inner = functools.partial.func.__get__(target)
+            stack.append((inner, depth + 1))
+            wrapped = (getattr(target, "__dict__", None) or {}).get("__wrapped__")
+            if wrapped is not None and wrapped is not target:
+                stack.append((wrapped, depth + 1))
+        else:
+            raise ValueError(f"{name} probe must be a plain synchronous callable function")
 
 
 def _reject_deferred_result(result, name):
