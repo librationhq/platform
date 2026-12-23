@@ -490,6 +490,47 @@ class ScanAdversarialWitnessesTests(unittest.TestCase):
         self.assertEqual(scan.scan_text("u.json", rf'{{"u":"https://example.com/{_U}/alice{bs}u0026a=1"}}'), [])
         self.assertTrue(scan.has_home_path(rf"https://example.com/{_U}/alice{bs}u0026{bs}{_U}{bs}bob"))
 
+    def test_r17_e2_url_continuation_escapes_and_linear_bs_and_zwsp_fast_reject(self):
+        bs = "\\"
+        benign_urls = [
+            rf"https://example.com/a?x=1{bs}u0026next=/{_U}/bob",
+            rf"https://example.com/{_U}/alice{bs}u0026/{_U}/bob",
+            rf"https://example.com/{_U}/alice{bs}u002fsub",
+            rf"https://example.com/{_U}/alice{bs}x2fsub",
+            rf"https://example.com/{_U}/alice{bs}u003d1",
+            rf"https://example.com/{_U}/alice{bs}u003f1",
+            rf"https://example.com/{_U}/alice{bs}u0023x",
+            rf"https://example.com/a{bs}u003d/{_U}/bob",
+            rf"https://example.com/a?k{bs}u003dv{bs}u0026p{bs}u003d/{_U}/bob",
+        ]
+        for sample in benign_urls:
+            with self.subTest(benign_url=sample):
+                self.assertEqual(scan.scan_text("u.json", sample), [], sample)
+                self.assertFalse(scan.has_home_path(sample), sample)
+
+        real_homes = [
+            rf"https://example.com{bs}{_U}{bs}alice",
+            rf"https://example.com{bs}nC:{bs}{_U}{bs}alice",
+            rf"https://example.com{bs}u000aC:{bs}{_U}{bs}alice",
+            rf"https://example.com{bs}u0020/{_U}/alice",
+            rf"https://example.com{bs}x5c{_U}{bs}x5calice",
+            rf"https://example.com{bs}u005c{_U}{bs}u005calice",
+        ]
+        for sample in real_homes:
+            with self.subTest(real_home=sample):
+                self.assertTrue(scan.has_home_path(sample), sample)
+                self.assertEqual(scan.shown(sample), "[redacted home-directory path]", sample)
+
+        bs_24k = bs * 24000 + "x"
+        t0 = time.process_time()
+        self.assertEqual(scan.scan_text("bs.txt", bs_24k), [])
+        self.assertLess(time.process_time() - t0, 0.05)
+
+        dos_bs = f"{_ANT_PFX}AA%1b]0;" + ("\u200b\\\u200ba" * 3500) + "%07"
+        t1 = time.process_time()
+        self.assertEqual(scan.scan_text("zw.txt", dos_bs), [])
+        self.assertLess(time.process_time() - t1, 0.05)
+
     def test_line_budget_and_whole_repo_zero_false_positives(self):
         path_map = tier.load_map()
         raw = subprocess.check_output(["git", "-C", str(ROOT), "ls-files", "-z"])

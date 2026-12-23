@@ -65,16 +65,16 @@ _HE_B = (
 )
 _PCT = r"%(?:25){0,2}"
 _AT_P = (
-    rf"(?:{_PCT}|\\++(?:x25|u0025|u\{{0*25\}}|U00000025|N\{{(?i:percent sign)\}}))"
-    rf"(?:4|{_PCT}34|\\++(?:x34|u0034|u\{{0*34\}}|U00000034|N\{{(?i:digit four)\}}))"
-    rf"(?:0|{_PCT}30|\\++(?:x30|u0030|u\{{0*30\}}|U00000030|N\{{(?i:digit zero)\}}))"
+    rf"(?:{_PCT}|(?<!\\)\\++(?:x25|u0025|u\{{0*25\}}|U00000025|N\{{(?i:percent sign)\}}))"
+    rf"(?:4|{_PCT}34|(?<!\\)\\++(?:x34|u0034|u\{{0*34\}}|U00000034|N\{{(?i:digit four)\}}))"
+    rf"(?:0|{_PCT}30|(?<!\\)\\++(?:x30|u0030|u\{{0*30\}}|U00000030|N\{{(?i:digit zero)\}}))"
 )
 _AT_T = (
-    rf"(?:@|\\++(?:x40|u0040|u\{{0*40\}}|U00000040|N\{{(?i:commercial at)\}})|{_AT_P})"
+    rf"(?:@|(?<!\\)\\++(?:x40|u0040|u\{{0*40\}}|U00000040|N\{{(?i:commercial at)\}})|{_AT_P})"
 )
 _FILE_ENC_SLASH = (
     rf"(?:\\/|{_PCT}(?:2[fF]|5[cC])"
-    r"|\\++(?:x2[fF]|u002[fF]|u\{0*2[fF]\}|U0000002[fF]|N\{(?i:solidus)\}"
+    r"|(?<!\\)\\++(?:x2[fF]|u002[fF]|u\{0*2[fF]\}|U0000002[fF]|N\{(?i:solidus)\}"
     r"|x5[cC]|u005[cC]|u\{0*5[cC]\}|U0000005[cC]|N\{(?i:reverse solidus)\}))"
 )
 _FILE_SCHEME_SLASH = (
@@ -84,14 +84,14 @@ _FILE_SCHEME_SLASH = (
 )
 _FILE_USERINFO = re.compile(
     rf"((?i:file:){_FILE_SCHEME_SLASH})"
-    rf"(?:(?:[^/\r\n\"'`<>\\\s@%]|(?!{_AT_P})%|(?!{_AT_T})\\++{_HE_B})*+{_AT_T})++"
+    rf"(?:(?:[^/\r\n\"'`<>\\\s@%]|(?!{_AT_P})%|(?!{_AT_T})(?<!\\)\\++{_HE_B})*+{_AT_T})++"
 )
 _HEX_ESC = re.compile(
     r"\\(?:x([0-9A-Fa-f]{2})|u([0-9A-Fa-f]{4})|u\{([0-9A-Fa-f]{1,6})\}"
     r"|U([0-9A-Fa-f]{8})|N\{([^{}\r\n]{1,88})\})"
 )
 _HEX_12 = re.compile(
-    r"\\++(?:x([0-9A-Fa-f]{2})|u([0-9A-Fa-f]{4})|u\{([0-9A-Fa-f]{1,6})\}"
+    r"(?<!\\)\\++(?:x([0-9A-Fa-f]{2})|u([0-9A-Fa-f]{4})|u\{([0-9A-Fa-f]{1,6})\}"
     r"|U([0-9A-Fa-f]{8})|N\{([^{}\r\n]{1,88})\})"
 )
 _BOUNDARY_ESC = re.compile(r"\\[nrtfv](?=(?:[/\\]|(?i:file:)|[A-Za-z][:|]))")
@@ -192,8 +192,9 @@ _URL_SKIP = (
     rf"[A-Za-z][A-Za-z0-9+.-]++(?<!(?i:[^A-Za-z0-9]file))://"
     rf"[^\x00-\x1f\x7f\x9c\s\"'`<>\\,;|()\[\]{{}}]++"
 )
-_URL_BOUNDARY_CHARS = frozenset("nrtfv\"'/,)]}; \t")
-_URL_HEX_ESC = re.compile(r"(?i:u00(?:0[9ad]|2[0267]|3[ce])|x(?:0[9ad]|2[0267]|3[ce]))")
+_URL_BOUNDARY_CHARS = frozenset("nrtfv\"',)]}; \t")
+_URL_CONT_ESC = re.compile(r"(?i:u00(?:2[36f]|3[df])|x(?:2[36f]|3[df]))")
+_URL_HARD_HEX_ESC = re.compile(r"(?i:u00(?:0[9ad]|2[027]|3[ce])|x(?:0[9ad]|2[027]|3[ce]))")
 _MNT_HOME = (
     rf"(?:(?:(?i:private|System/++Volumes/++Data|var|Volumes/++[^/\r\n\"'`<>\\]++))/++{_POSIX_HOME}"
     rf"|(?i:mnt|cygdrive)/++[A-Za-z]{_S}++(?:{_POSIX_HOME}|{_WIN_USERS}))"
@@ -451,11 +452,12 @@ def _dk_update(dk_bufs, d, dk_c):
     # O(1) fast path: appending a plain non-'s' char onto a single buffer that already ends
     # with the canonical collapse sentinel cannot change the collapsed buffer or key state.
     if (
-        len(d) == 1
-        and " " <= d <= "~"
-        and d not in "s\\"
-        and len(dk_bufs) == 1
+        len(dk_bufs) == 1
         and dk_bufs[0].endswith(_KEY_SENTINEL)
+        and (
+            (len(d) == 1 and " " <= d <= "~" and d not in "s\\")
+            or (len(d) == 2 and d[0] == "\\" and " " <= d[1] <= "~" and d[1] not in "sxuUN\\")
+        )
     ):
         return (dk_bufs, dk_c)
     if dk_c and not _esc_open(d) and not _OSC_AB.search(d) and _NEED_STRIP.search(d):
@@ -859,7 +861,10 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
 
     def _is_cont(buf, nx, pos):
         tok = _cur_tok(buf)
-        td = _clean(_dec(tok.replace("\\/", "/"), 2, False, False)) if ("%" in tok or "\\" in tok) else tok
+        if "%" in tok or "\\x" in tok or "\\u" in tok or "\\U" in tok or "\\N" in tok or "\\\\" in tok or "\\/" in tok:
+            td = _clean(_dec(tok.replace("\\/", "/"), 2, False, False))
+        else:
+            td = _clean(tok)
         if _NEED_STRIP.search(td):
             td = _strip_ansi(td, sep=False, kt=False)
 
@@ -981,8 +986,16 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
                 j = pos + 1
                 while j < n and text[j] in "\u200b\u200c\u200d\ufeff":
                     j += 1
-                if j < n and text[j].isascii() and text[j].isalnum():
-                    return False
+                if j < n:
+                    tj = text[j]
+                    if tj.isascii() and tj.isalnum():
+                        return False
+                    if tj == "\\":
+                        k = j + 1
+                        while k < n and text[k] in "\u200b\u200c\u200d\ufeff":
+                            k += 1
+                        if k < n and " " <= text[k] <= "~" and text[k] not in "xuUN\\:|%":
+                            return False
             v = peek_vis(pos)
             if not v:
                 return False
@@ -1391,33 +1404,64 @@ def _normalize_views(text):
 def _path_hit(t):
     ms = list(PATH_START.finditer(t))
     n = len(t)
-    for idx, m in enumerate(ms):
+    skip_until = -1
+    for m in ms:
+        if m.start() < skip_until:
+            continue
         if m.group("home") is not None:
             return True
         if m.end() < n and t[m.end()] == "\\":
-            tail_end = _TOKEN_TAIL.match(t, m.end(), ms[idx + 1].start() if idx + 1 < len(ms) else n).end()
-            # Benign JSON/log/Go HTML-safe escapes (\n, \\n, \r, \t, \f, \v, \", \', \/,
-            # \u0026, \u003c, \u003e, \u0022, \u0020, \u000a, \u000d, \x0a, etc.), trailing \\
-            # before punctuation, or lone trailing backslash(es) after a URL must not pull the
-            # URL's own home-path segment into _MIXED_HOME.
-            bs_end = m.end()
-            while bs_end < n and t[bs_end] == "\\":
-                bs_end += 1
-            if bs_end == n:
+            full_tail_end = _TOKEN_TAIL.match(t, m.end(), n).end()
+            # Keep advancing across URL-continuation escapes (\/, \u0026/\x26, \u002f/\x2f,
+            # \u003d/\x3d, \u003f/\x3f, \u0023/\x23) within the same URL token; stop on hard
+            # boundary escapes (\n, \r, \t, \f, \v, \", \', \u0009/0a/0d/20/22/27/3c/3e, \x..),
+            # trailing backslashes before punctuation, or real backslash paths.
+            pos = m.end()
+            hard_break = False
+            while pos < full_tail_end:
+                if t[pos] != "\\":
+                    nxt_bs = t.find("\\", pos, full_tail_end)
+                    if nxt_bs == -1:
+                        pos = full_tail_end
+                        break
+                    pos = nxt_bs
+                bs_end = pos
+                while bs_end < n and t[bs_end] == "\\":
+                    bs_end += 1
+                if bs_end == n:
+                    pos = n
+                    hard_break = True
+                    break
+                if bs_end == pos + 1 and t[bs_end] == "/":
+                    pos = bs_end + 1
+                    continue
+                if bs_end == pos + 1 and (cm := _URL_CONT_ESC.match(t, bs_end)):
+                    pos = cm.end()
+                    continue
+                if t[bs_end] in _URL_BOUNDARY_CHARS:
+                    pos = bs_end + 1
+                    hard_break = True
+                    break
+                if hm := _URL_HARD_HEX_ESC.match(t, bs_end):
+                    pos = hm.end()
+                    hard_break = True
+                    break
+                break
+            if pos >= full_tail_end:
+                skip_until = pos
                 continue
-            skip_end = None
-            if t[bs_end] in _URL_BOUNDARY_CHARS:
-                skip_end = bs_end + 1
-            elif em := _URL_HEX_ESC.match(t, bs_end):
-                skip_end = em.end()
-            if skip_end is not None:
-                if skip_end < tail_end and _MIXED_HOME.search(t, skip_end, tail_end):
+            if hard_break:
+                skip_until = pos
+                if _MIXED_HOME.search(t, pos, full_tail_end):
                     return True
+                for pm in PATH_START.finditer(t, pos, full_tail_end):
+                    if pm.group("home") is not None:
+                        return True
                 continue
             g0 = m.group(0)
             sl = g0.find("/", g0.find("://") + 3)
             start = m.start() + sl if sl != -1 else m.end()
-            if _MIXED_HOME.search(t, start, tail_end):
+            if _MIXED_HOME.search(t, start, full_tail_end):
                 return True
     return False
 
