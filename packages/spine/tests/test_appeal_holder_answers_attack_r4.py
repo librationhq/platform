@@ -529,7 +529,8 @@ class AppealPageClockSafety(unittest.TestCase):
         self.assertIn(") SELECT o.handle FROM candidate ", recipient_sql)
         self.assertIn("ap.created_at", recipient_sql)
         self.assertEqual(set(recipient_params),
-                         {"t", "appeal", "non_contested"})
+                         {"t", "appeal", "non_contested", "page_card_id"})
+        self.assertNotIn("created_at", recipient_params)
         self.assertEqual(conn.queries[2][1][4], SECOND)
 
     def test_repeat_alarm_fold_and_non_adverse_acts_contract(self):
