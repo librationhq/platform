@@ -19,12 +19,16 @@ own options (#435).
         a merge group (#435): the pull request its queue branch names, `[refs/heads/]gh-readonly-queue/main/pr-N-<40
         hex>`, N with no leading zero; written to $GITHUB_OUTPUT as `number`. Any other text: refused, exit 1.
     decide.py group --ref R --pull FILE --base B --head C
-        a merge group (#435), run where its programs were checked out: it passes only when R names pull request N;
+        a merge group (#435), run where main's programs were checked out: it passes only when R names pull request N;
         FILE (GitHub's record of N) is open into main, `draft` is false, with a 40-hex head H and a readable author;
-        B is HEAD (the commit the programs were read at) and main's tip as this job fetched it (refs/remotes/origin/main);
-        the candidate C has exactly one parent, B; H, fetched by id, merges onto B via `merged_tree` to C's tree; and
-        rule 1 (`what_lands(repo, B, H)`, #1114) holds on the bound pull request head H. Then `head` and `author` go to
-        $GITHUB_OUTPUT. Otherwise exit 1 with one routine line.
+        HEAD (the commit the programs were read at) is main's tip as this job fetched it (refs/remotes/origin/main);
+        B is main's tip or descends linearly from main's tip within MAX_SPECULATIVE_DEPTH single-parent speculative
+        commits whose diffs from main's tip (net and per-hop) touch neither `road/`, `.github/`, nor any walled,
+        floor-test, or unknown path in road/path_map.toml (while trust narrows monotonically on defect signals in
+        main's tip..B); the candidate C has exactly one
+        parent, B; H, fetched by id, merges onto B via `merged_tree` to C's tree; and rule 1 (`what_lands(repo, B, H)`,
+        #1114) holds on the bound pull request head H. Then `head` and `author` go to $GITHUB_OUTPUT. Otherwise exit 1
+        with one routine line.
     decide.py verdict --jobs a,b,c
         a result job (`road`, `checks`): reads the named jobs' results from $NEEDS (JSON)
 
@@ -149,6 +153,7 @@ PR_WORDS = {"lands": LANDS, "outside": OUTSIDE, "conflict": CONFLICT, "two_bases
 QUEUE_REF = re.compile(r"(?:refs/heads/)?gh-readonly-queue/main/pr-([1-9][0-9]*)-([0-9a-f]{40})")
 LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\[bot\])?")
 HEX40 = re.compile(r"[0-9a-f]{40}")
+MAX_SPECULATIVE_DEPTH = 5
 LEFT = "This pull request has left the merge queue: "
 NONE_COUNTS = ("No status on its head can count while this holds, so it cannot pass a group: do not enqueue it again until "
                "that changes.")
@@ -159,7 +164,7 @@ _BINDING = ("This refusal is the road's binding, not a fault found in the change
             "with this run.")
 SAY = {
     "names": "The merge group names pull request #{n}.",
-    "read_at": "Main's programs were read at {b}, the group's base.",
+    "read_at": "Main's programs were read at {b}, main's tip.",
     "branch": "Refused: the merge group's branch name does not name one pull request into main. The queue's branch "
               "names are GitHub's: report it on #435 with this run.",
     "other": "Refused: the merge group names pull request #{n} but GitHub's record is of #{m}. Report it on #435 with "
@@ -175,12 +180,19 @@ SAY = {
             "with this run.",
     "author": "Refused: pull request #{n}'s author is not a GitHub login the road can read. Report it on #435 with this "
               "run.",
-    "programs": "Refused: the road's programs were read at {p}, not at the merge group's base {b}. The workflow is not "
-                "what the road expects: report it on #435 with this run; do not enqueue again.",
-    "base": "Refused: the merge group's base {b} is not main's tip {m} as this job fetched it. If main moved after the "
-            "group was built, GitHub is expected to build the group again on the new tip; if the entry does not reappear "
-            "in the queue, enqueue it again. If main did not move, a group is built only on main's tip, one pull request "
-            "at a time: " + _SETTINGS[0].lower() + _SETTINGS[1:],
+    "programs": "Refused: the road's programs were read at {p}, not at main's tip {b}. If main moved between "
+                "checkout and fetch, GitHub may rebuild the group on the new tip; if the entry does not reappear in "
+                "the queue, enqueue it again. If main did not move, the workflow is not what the road expects: "
+                "report it on #435 with this run; do not enqueue again.",
+    "base": "Refused: the merge group's base {b} does not descend linearly from main's tip {m} within "
+            f"{MAX_SPECULATIVE_DEPTH} speculative commits. If main moved after the group was built, GitHub is "
+            "expected to build the group again on the new tip; if the entry does not reappear in the queue, "
+            "enqueue it again. If main did not move, " + _SETTINGS[0].lower() + _SETTINGS[1:],
+    "predecessor_wall": "Refused: the merge group's base {b} has an unmerged speculative predecessor ahead of "
+                        "main's tip {m} that touches a protected wall, floor-test, or unknown path. Speculative "
+                        "queue entries behind such an unmerged predecessor must wait for main to advance; once main "
+                        "moves, GitHub is expected to rebuild this entry on the new tip (or enqueue it again if it "
+                        "does not reappear).",
     "nomain": "Refused: this job's fetch of main gave no main, so the merge group's base {b} was not compared with main's "
               "tip: nothing about the change was judged. Report it on #435 with this run.",
     "parents": "Refused: the candidate has {p} parents; a group holds one pull request, squashed onto its base. "
@@ -583,6 +595,63 @@ def cmd_number(a):
     return 0
 
 
+_SPECULATIVE_WALL_CLASSES = frozenset({
+    "WALL-RULE", "WALL-CHECKS", "WALL-LAW", "WALL-FOUNDER", "WALL-WORDS",
+    "FLOOR-TEST", "UNKNOWN",
+})
+
+
+def _touches_wall_9(path, m=None):
+    """Whether `path` touches `road/`, `.github/`, or any speculative-disallowed wall, floor-test, or unknown path
+    in `road/path_map.toml` (raw, slash-normalized, or case/Unicode-folded). Raises `tier.PortableNameError` /
+    `tier.UnwritablePathError` on non-portable or unwritable names so callers fail closed."""
+    if m is None:
+        m = tier.load_map()
+    tier.require_writable(path)
+    slash = path.replace("\\", "/")
+    tier.require_writable(slash)
+    for raw_seg in slash.split("/"):
+        decomposed = tier._fold_raw(raw_seg)
+        if "\\" in decomposed or "/" in decomposed:
+            raise tier.UnwritablePathError(
+                "a name whose folded form contains a path separator: a clone cannot write it safely"
+            )
+        stripped = decomposed.rstrip(". ")
+        if decomposed in (".git", "git~1") or stripped in (".git", "git~1"):
+            raise tier.UnwritablePathError(
+                "a name git refuses to write (.git or git~1 in some form): a clone of it stops"
+            )
+        if raw_seg not in ("", ".", "..") and (decomposed in ("", ".", "..") or not stripped or not stripped.strip()):
+            raise tier.UnwritablePathError(
+                "a name whose folded form is an empty or dot segment: a clone cannot write it safely"
+            )
+    norm = tier._norm(slash)
+    if norm is None:
+        return True
+    folded = tier.fold(norm).replace("\\", "/")
+    tier.require_writable(folded)
+    folded_norm = tier._norm(folded)
+    if folded_norm is None:
+        return True
+    folded_again = tier.fold(folded_norm).replace("\\", "/")
+    tier.require_writable(folded_again)
+    folded_again_norm = tier._norm(folded_again)
+    if folded_again_norm is None:
+        return True
+    folded_wall_classes = _SPECULATIVE_WALL_CLASSES - {"UNKNOWN"}
+    for candidate in (path, slash, norm):
+        if candidate in ("road", ".github") or candidate.startswith(("road/", ".github/")):
+            return True
+        if candidate and tier.measure(candidate, m)[0] in _SPECULATIVE_WALL_CLASSES:
+            return True
+    for candidate in (folded, folded_norm, folded_again, folded_again_norm):
+        if candidate in ("road", ".github") or candidate.startswith(("road/", ".github/")):
+            return True
+        if candidate and tier.measure(candidate, m)[0] in folded_wall_classes:
+            return True
+    return False
+
+
 def bind(ref, pull, base, cand):
     """#435: -> (the routine line's key, its values) of the first condition the merge group fails ("said": rule 1's own
     text), or (None, the bound pull request's head, author, number and landing line). Run in the checkout of the
@@ -612,13 +681,41 @@ def bind(ref, pull, base, cand):
     if not HEX40.fullmatch(base) or not HEX40.fullmatch(cand):
         raise ValueError("--base and --head are commit ids, forty hex digits")
     here = _ask("rev-parse", "--verify", "HEAD^{commit}").stdout.strip()
-    if here != base:
-        return "programs", {"p": shown(here), "b": base}
     tip = _ask("rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}").stdout.strip()
     if not tip:
         return "nomain", {"b": base}
-    if tip != base:
-        return "base", {"b": base, "m": tip}
+    if here != tip:
+        return "programs", {"p": shown(here), "b": tip}
+    if base != tip:
+        chain = [base]
+        cur = base
+        for _ in range(MAX_SPECULATIVE_DEPTH):
+            ps = _parents(cur)
+            if ps is None or len(ps) != 1:
+                return "base", {"b": base, "m": tip}
+            cur = ps[0]
+            chain.append(cur)
+            if cur == tip:
+                break
+        else:
+            return "base", {"b": base, "m": tip}
+        try:
+            m = tier.load_map()
+            spans = [(tip, base)] + [(chain[i + 1], chain[i]) for i in range(len(chain) - 1)]
+            wall_hit = False
+            for old_rev, new_rev in spans:
+                for _status, path in tier.read_changes_git(old_rev, new_rev, "."):
+                    if _touches_wall_9(path, m):
+                        wall_hit = True
+                        break
+                if wall_hit:
+                    break
+        except subprocess.CalledProcessError as e:
+            return "uncomputed", {"n": n, "why": f"`{e.cmd[3] if len(e.cmd) > 3 else 'git'}` exited `{e.returncode}`"}
+        except Exception as e:
+            return "uncomputed", {"n": n, "why": f"`{type(e).__name__}`"}
+        if wall_hit:
+            return "predecessor_wall", {"b": base, "m": tip}
     parents = _parents(cand)
     if parents is None:
         raise RuntimeError("the candidate commit is not in this checkout")
@@ -640,7 +737,7 @@ def bind(ref, pull, base, cand):
     holds, said = what_lands(".", base, head, GROUP_WORDS, merged=merged, n=n, h=head, c=cand)  # #1114 rule 1 on bound PR head H
     if not holds:
         return "said", {"text": said}
-    return None, {"head": head, "author": login, "n": n, "landing": said}
+    return None, {"head": head, "author": login, "n": n, "tip": tip, "landing": said}
 
 
 def cmd_group(a):
@@ -654,7 +751,7 @@ def cmd_group(a):
         _say(values["text"] if key == "said" else SAY[key].format(**values))
         return 1
     _out(head=values["head"], author=values["author"])
-    _say("\n".join((SAY["names"].format(n=values["n"]), SAY["read_at"].format(b=a.base),
+    _say("\n".join((SAY["names"].format(n=values["n"]), SAY["read_at"].format(b=values["tip"]),
                     SAY["bound"].format(n=values["n"], h=values["head"], b=a.base), values["landing"])))
     return 0
 
