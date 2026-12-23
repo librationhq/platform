@@ -255,9 +255,10 @@ def change(tree, base, history=None):
         if untracked.returncode:
             raise RuntimeError("Git could not list the untracked files")
         changes += [("A", os.fsdecode(p)) for p in untracked.stdout.split(b"\0") if p]
-    messages = _git(repo, "log", "--no-show-signature", "--format=%B%x00", f"{start}..HEAD").stdout.decode(
-        "utf-8", "replace"
-    ).split("\0")
+    log = _git(repo, "log", "--no-show-signature", "--format=%B%x00", f"{start}..HEAD")
+    if log.returncode:
+        raise RuntimeError("Git could not read the commit messages")
+    messages = log.stdout.decode("utf-8", "replace").split("\0")
     return start, changes, [m for m in messages if m.strip()]
 
 
@@ -276,8 +277,22 @@ def on_main(repo, start, name, *, local_only=False):
     # for the caller in check_expected_failures.
     if not start:
         return None
-    done = _git(repo, "show", "--no-textconv", "--no-ext-diff", "--no-show-signature", f"{start}:{name}")
-    return done.stdout if done.returncode == 0 else None
+    spec = f"{start}:{name}"
+    done = _git(repo, "cat-file", "blob", spec)
+    if done.returncode == 0:
+        return done.stdout
+    err = done.stderr
+    absent = tuple(
+        s.encode("utf-8", "surrogateescape")
+        for s in (
+            f"fatal: path '{name}' does not exist in '{start}'",
+            f"fatal: path '{name}' exists on disk, but not in '{start}'",
+            f"fatal: git cat-file {spec}: bad file",
+        )
+    )
+    if err.strip() in absent:
+        return None
+    raise RuntimeError("Git could not read the file at the base commit")
 
 
 def _lines(data):
@@ -694,12 +709,7 @@ def _inspect_object_store(objects_dir):
         except OSError:
             raise ValueError("local inventory requires a self-contained object store")
         if target_st is not None:
-            target_id = (target_st.st_dev, target_st.st_ino)
-            members.add(target_id)
-            if stat.S_ISDIR(target_st.st_mode):
-                walk_dev = target_st.st_dev
-                visited_dirs.add(target_id)
-                stack.append(os.path.realpath(objects_dir))
+            members.add((target_st.st_dev, target_st.st_ino))
     elif stat.S_ISDIR(root_st.st_mode):
         ancestors.update(_ancestor_inodes(objects_dir))
         root_id = (root_st.st_dev, root_st.st_ino)

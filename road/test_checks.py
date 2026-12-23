@@ -5562,6 +5562,28 @@ class Fast(Tmp):
         git(tree, "checkout", "-q", "--", f"{suite.TESTS}/test_plain.py")
         self.assertEqual(self.run_fast(tree)[0], 0)                # and the tree as it was passes again
 
+    def test_on_main_refuses_corrupt_include_even_when_path_echoes_missing_message(self):
+        tree = self.made_tree()
+        start = git(tree, "rev-parse", "HEAD")
+        cfg_path = os.path.join(tree, ".git", "config")
+        with open(cfg_path, "r", encoding="utf-8") as fh:
+            orig_cfg = fh.read()
+        for phrase in ("does not exist in", "exists on disk, but not in"):
+            with self.subTest(phrase=phrase):
+                bad_dir = os.path.join(self.dir, phrase)
+                os.makedirs(bad_dir, exist_ok=True)
+                bad_cfg = os.path.join(bad_dir, "bad.cfg")
+                with open(bad_cfg, "w", encoding="utf-8") as fh:
+                    fh.write("not a valid config line\n")
+                try:
+                    with open(cfg_path, "w", encoding="utf-8") as fh:
+                        fh.write(orig_cfg + f'\n[include]\n\tpath = {bad_cfg}\n')
+                    with self.assertRaisesRegex(RuntimeError, "Git could not read the file at the base commit"):
+                        fast.on_main(tree, start, "kept.md")
+                finally:
+                    with open(cfg_path, "w", encoding="utf-8") as fh:
+                        fh.write(orig_cfg)
+
     def test_check_fast_names_only_affected_marks_including_one_removed_with_its_path(self):
         tree = self.made_tree()
         changed = f"{suite.TESTS}/test_marks.py"
