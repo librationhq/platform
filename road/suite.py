@@ -30,8 +30,8 @@ Raw test output stays out of the receipt and log.
 
 The programs are main's; the tree under check is data to `list` and code only to the test processes `run` and
 `fixed` start. Standard library only. The required suite and fixed jobs use the shipping runtimes."""
-import argparse, ast, concurrent.futures, hashlib, json, math, os, re, runpy, shlex, statistics, subprocess, sys, time
-from contextlib import ExitStack
+import argparse, ast, concurrent.futures, hashlib, json, os, re, runpy, shlex, statistics, subprocess, sys, time
+from contextlib import ExitStack, nullcontext
 from pathlib import Path
 from tempfile import TemporaryFile
 
@@ -49,6 +49,8 @@ WEIGHTS = os.path.join(HERE, "suite_weights.tsv")
 MARK = "ROAD-SECONDS"
 SUITE_ROW = "spine-statespec"  # the oracle's row the suite's jobs replace
 FAST_ROWS = ("canon-pins",)    # the oracle's rows road/check-fast runs
+_NAMED = re.compile(r"\(" + re.escape(PKG) + r"\.(test\w*)[.)]")
+_STARTS = re.compile(r"\w+ \(")  # the line unittest -v begins for each test
 _RAN = re.compile(r"^Ran (\d+) tests? in ")
 
 # C-W2 waits on two successive one-minute entries. The unchanged case took 120.880 seconds
@@ -168,34 +170,20 @@ def _selection_module(selection):
     return HANDOFF if selection in (LADDER, REMAINDER) else selection
 
 
-def _clean_worker_sys_path():
-    """Keep the checkout under test at sys.path[0] (as python -m unittest does) without exposing road/."""
-    cwd = os.getcwd()
-    cwd_real, here_real = os.path.realpath(cwd), os.path.realpath(HERE)
-    if cwd_real != here_real:
-        sys.path[:] = [p for p in sys.path if os.path.realpath(p) != here_real]
-    if not sys.path or os.path.realpath(sys.path[0]) != cwd_real:
-        sys.path.insert(0, cwd)
-
-
-def _run_worker(names, *, remainder=False):
-    """Run selected unittest targets in a worker process with optional receipt and per-target timing FD."""
+def run_remaining(names):
+    """Use unittest's full discovery in the test process, with only the separately scheduled case removed."""
     import unittest
-
     receipt_path = None
-    active_fd = timing_fd = None
+    active_fd = None
     args = list(names)
-    while len(args) >= 2 and args[0] in ("--receipt", "--active-test-fd", "--timing-fd"):
-        flag, val = args[0], args[1]
+    if args[:1] == ["--receipt"]:
+        receipt_path = args[1]
         args = args[2:]
-        if flag == "--receipt":
-            receipt_path = val
-        elif flag == "--active-test-fd":
-            active_fd = int(val)
-        else:
-            timing_fd = int(val)
+        if args[:1] == ["--active-test-fd"]:
+            active_fd = int(args[1])
+            args = args[2:]
 
-    class RemainderLoader(unittest.TestLoader):
+    class Loader(unittest.TestLoader):
         def _receipt_name(self, name):
             return f"{PKG}.{HANDOFF}" if name == f"{PKG}.{REMAINDER}" else name
 
@@ -222,56 +210,31 @@ def _run_worker(names, *, remainder=False):
                 raise ValueError("the ladder partition requires one matching case and a nonempty remainder")
             return self.suiteClass(keep)
 
-    loader_base = RemainderLoader if remainder else unittest.TestLoader
-    _clean_worker_sys_path()
-    with ExitStack() as resources:
-        active = timing = None
+    if receipt_path is not None:
+        activity = nullcontext()
         if active_fd is not None:
             os.set_inheritable(active_fd, False)
-            active = resources.enter_context(os.fdopen(active_fd, "wb"))
-        if timing_fd is not None:
-            os.set_inheritable(timing_fd, False)
-            timing = resources.enter_context(os.fdopen(timing_fd, "w", encoding="utf-8"))
-        if receipt_path is not None:
-            unittest_receipt.run(receipt_path, args, active=active, loader_base=loader_base, timing=timing)
-            return 0
-        if not args:
-            return 5
-        if timing is not None:
-            GroupSuite = unittest_receipt.timed_group_suite(unittest.TestSuite)
-
-            class Loader(loader_base):
-                def loadTestsFromNames(self, target_names, module=None):
-                    if module is None:
-                        return GroupSuite(target_names, self, timing)
-                    return super().loadTestsFromNames(target_names, module)
-
-            loader = Loader()
-        else:
-            loader = loader_base()
-        sys.argv = ["unittest", "-v", *args]
-        unittest.main(module=None, argv=sys.argv, testLoader=loader)
-    return 0
-
-
-def run_remaining(names):
-    """Use unittest's full discovery in the test process, with only the separately scheduled case removed."""
-    return _run_worker(names, remainder=True)
+            activity = os.fdopen(active_fd, "wb")
+        with activity as active:
+            unittest_receipt.run(receipt_path, args, active=active, loader_base=Loader)
+        return
+    sys.path.insert(0, os.getcwd())  # the checkout under test, as for python -m unittest
+    unittest.main(module=None, argv=["unittest", "-v", *args], testLoader=Loader())
 
 
 def run_group(tree, modules, worker=1, echo="", receipt_dir=None):
     """One process runs the group. -> (exit code, tests run, {module: [seconds, tests]}, the lines that matter).
-    Seconds: each module's own wall-clock duration (import, module/class fixtures, tests, and teardowns).
+    Seconds: the time before a line that names a module is that module's (its class set-up and its test).
     echo: what to print before each human log line, or None to print none.
     receipt_dir: a Path to the job's receipt directory."""
     env = dict(os.environ, SPINE_TEST_WORKER=str(worker), PYTHONUNBUFFERED="1")
     names = [f"{PKG}.{m}" for m in modules]
     receipt_modules = [f"{PKG}.{_selection_module(m)}" for m in modules]
     args = ["-v", *names]
+    runner = [os.path.abspath(__file__), "_remaining"] if REMAINDER in modules else ["-m", "unittest", "-v"]
+    command = [sys.executable, *runner, *names]
     receipt = None
     with ExitStack() as resources:
-        timing = resources.enter_context(TemporaryFile(mode="w+b"))
-        timing_fd = timing.fileno()
         progress = active = None
         active_fd = None
         pinned = None
@@ -302,19 +265,22 @@ def run_group(tree, modules, worker=1, echo="", receipt_dir=None):
             if REMAINDER in modules:
                 activity = [] if active_fd is None else ["--active-test-fd", str(active_fd)]
                 command = [sys.executable, "-c", unittest_receipt._BOOTSTRAP, os.path.abspath(__file__),
-                           "_remaining", "--receipt", str(receipt), *activity, "--timing-fd", str(timing_fd), *args]
+                           "_remaining", "--receipt", str(receipt), *activity, *args]
             else:
-                command = unittest_receipt.command(receipt, args, active_fd=active_fd, timing_fd=timing_fd)
-        else:
-            mode = "_remaining" if REMAINDER in modules else "_run"
-            command = [sys.executable, os.path.abspath(__file__), mode, "--timing-fd", str(timing_fd), *names]
-        pass_fds = (timing_fd,) if active_fd is None else (active_fd, timing_fd)
+                command = unittest_receipt.command(receipt, args, active_fd=active_fd)
         proc = subprocess.Popen(command, cwd=tree, env=env, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True, errors="replace",
-                                pass_fds=pass_fds)
-        per, ran, kept = {m: [0.0, 0] for m in modules}, 0, []
-        by_name = {f"{PKG}.{m}": m for m in modules}
+                                pass_fds=() if active_fd is None else (active_fd,))
+        per, current, last, ran, kept = {m: [0.0, 0] for m in modules}, None, time.monotonic(), 0, []
+        labels = {_selection_module(m): m for m in modules}
         for line in (stream := proc.stdout):
+            now = time.monotonic()
+            if (named := _NAMED.search(line)) and named.group(1) in labels:
+                current = labels[named.group(1)]
+                per[current][1] += bool(_STARTS.match(line))
+            if current:
+                per[current][0] += now - last
+            last = now
             if found := _RAN.match(line):
                 ran = int(found.group(1))
             if echo is not None:
@@ -327,33 +293,6 @@ def run_group(tree, modules, worker=1, echo="", receipt_dir=None):
                 kept.append(line.rstrip("\n"))
         stream.close()
         code = proc.wait()
-        timing.seek(0)
-        seen_bytes = 0
-        while seen_bytes < unittest_receipt.MAX_SPOOL:
-            raw = timing.readline(unittest_receipt.MAX_EVENT + 1)
-            if not raw:
-                break
-            seen_bytes += len(raw)
-            if len(raw) > unittest_receipt.MAX_EVENT:
-                if not raw.endswith(b"\n"):
-                    while chunk := timing.readline(unittest_receipt.MAX_EVENT):
-                        seen_bytes += len(chunk)
-                        if chunk.endswith(b"\n") or seen_bytes >= unittest_receipt.MAX_SPOOL:
-                            break
-                continue
-            try:
-                entry = json.loads(raw.decode("utf-8"))
-                if not (isinstance(entry, list) and len(entry) == 3
-                        and isinstance(entry[0], str)
-                        and (label := by_name.get(entry[0], entry[0])) in per
-                        and isinstance(entry[1], (int, float)) and not isinstance(entry[1], bool)
-                        and type(entry[2]) is int and entry[2] >= 0):
-                    continue
-                dur = float(entry[1])
-            except (UnicodeDecodeError, json.JSONDecodeError, ValueError, RecursionError, OverflowError):
-                continue
-            if math.isfinite(dur) and dur >= 0:
-                per[label] = [0.0 if dur == 0 else dur, entry[2]]
         if progress is not None:
             for observed in unittest_receipt.log_lines(progress):
                 print(echo + observed, flush=True)
@@ -520,9 +459,7 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["_run"]:
-        sys.exit(_run_worker(sys.argv[2:], remainder=False))
     if sys.argv[1:2] == ["_remaining"]:
-        sys.exit(run_remaining(sys.argv[2:]))
+        run_remaining(sys.argv[2:])
     else:
         sys.exit(main())

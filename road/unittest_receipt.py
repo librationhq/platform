@@ -8,7 +8,7 @@ a module start may enclose teardown of the preceding module. A module_end
 closes its matching start. A result or exit closes all activity.
 """
 from collections import deque
-from contextlib import ExitStack, contextmanager
+from contextlib import contextmanager, nullcontext
 import errno
 import json
 import os
@@ -16,7 +16,6 @@ from pathlib import Path
 import re
 import stat
 import sys
-import time
 from typing import NamedTuple
 import unittest
 
@@ -244,45 +243,10 @@ def log_lines(stream, *, failures_only=False):
                 yield f"{name.rsplit('.', 1)[-1]} ({name}) ... {outcome}"
 
 
-def command(path, unittest_args, *, active_fd=None, timing_fd=None):
+def command(path, unittest_args, *, active_fd=None):
     # Keep the worker's tree on the import path as python -m unittest does.
-    opts = []
-    if active_fd is not None:
-        opts.extend(["--active-test-fd", str(active_fd)])
-    if timing_fd is not None:
-        opts.extend(["--timing-fd", str(timing_fd)])
-    return [sys.executable, "-c", _BOOTSTRAP, str(Path(__file__).resolve()), str(path), *opts, *unittest_args]
-
-
-def timed_group_suite(suite_base=unittest.TestSuite):
-    """Build a TestSuite subclass that loads, runs, tears down, and times each target independently."""
-    class GroupSuite(suite_base):
-        def __init__(self, names, loader, stream):
-            super().__init__()
-            self._names = list(names)
-            self._loader = loader
-            self._stream = stream
-
-        def run(self, result, debug=False):
-            for name in self._names:
-                if result.shouldStop:
-                    break
-                started = time.monotonic()
-                tests_before = result.testsRun
-                try:
-                    loaded = self._loader.loadTestsFromName(name)
-                    suite_base([loaded]).run(result, debug=debug)
-                finally:
-                    result._testRunEntered = False
-                    result._previousTestClass = None
-                    result._moduleSetUpFailed = False
-                    self._stream.write(
-                        json.dumps([name, time.monotonic() - started, result.testsRun - tests_before]) + "\n"
-                    )
-                    self._stream.flush()
-            return result
-
-    return GroupSuite
+    activity = [] if active_fd is None else ["--active-test-fd", str(active_fd)]
+    return [sys.executable, "-c", _BOOTSTRAP, str(Path(__file__).resolve()), str(path), *activity, *unittest_args]
 
 
 def _write(stream, event, **fields):
@@ -560,7 +524,7 @@ def finish(path, code, *, active=None, report_interruption=None, report_error=No
     ).tests
 
 
-def run(path, args, *, active=None, loader_base=unittest.TestLoader, dir_fd=None, timing=None):
+def run(path, args, *, active=None, loader_base=unittest.TestLoader, dir_fd=None):
     tree = Path.cwd().resolve()
     if dir_fd is None:
         resolved = Path(os.path.abspath(os.fspath(path)))
@@ -617,15 +581,8 @@ def run(path, args, *, active=None, loader_base=unittest.TestLoader, dir_fd=None
                 with activity(cls.__module__, "class_teardown"):
                     return super()._tearDownPreviousClass(test, result)
 
-        GroupSuite = timed_group_suite(Suite) if timing is not None else None
-
         class Loader(loader_base):
             suiteClass = Suite
-
-            def loadTestsFromNames(self, names, module=None):
-                if GroupSuite is not None and module is None:
-                    return GroupSuite(names, self, timing)
-                return super().loadTestsFromNames(names, module)
 
             def loadTestsFromName(self, name, module=None):
                 target = getattr(self, "_receipt_name", lambda value: value)(name)
@@ -753,20 +710,11 @@ def run(path, args, *, active=None, loader_base=unittest.TestLoader, dir_fd=None
 
 if __name__ == "__main__":
     path, *args = sys.argv[1:]
-    active_fd = timing_fd = None
-    while len(args) >= 2 and args[0] in ("--active-test-fd", "--timing-fd"):
-        flag, val = args[0], int(args[1])
+    activity = nullcontext()
+    if args[:1] == ["--active-test-fd"]:
+        fd = int(args[1])
+        os.set_inheritable(fd, False)
+        activity = os.fdopen(fd, "wb")
         args = args[2:]
-        if flag == "--active-test-fd":
-            active_fd = val
-        else:
-            timing_fd = val
-    with ExitStack() as resources:
-        active = timing = None
-        if active_fd is not None:
-            os.set_inheritable(active_fd, False)
-            active = resources.enter_context(os.fdopen(active_fd, "wb"))
-        if timing_fd is not None:
-            os.set_inheritable(timing_fd, False)
-            timing = resources.enter_context(os.fdopen(timing_fd, "w", encoding="utf-8"))
-        run(path, args, active=active, timing=timing)
+    with activity as active:
+        run(path, args, active=active)
