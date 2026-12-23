@@ -162,13 +162,13 @@ class Suite(Tmp):
         modules, weights = suite.discover(ROOT), suite.read_weights()
         groups = suite.deal(modules, weights, 8)
         self.assertEqual(sorted(m for g in groups for m in g), modules)
+        present = [weights[m] for m in modules if m in weights]
         loads = [sum(weights.get(m, 0) for m in g) for g in groups]
-        self.assertAlmostEqual(max(loads), max(max(weights.values()), sum(weights[m] for m in modules if m in weights) / 8),
-                               delta=5)
+        self.assertAlmostEqual(max(loads), max(max(present, default=0), sum(present) / 8), delta=5)
         lanes = suite.deal(modules, weights, 32)
         self.assertEqual(sorted(m for g in lanes for m in g), modules)
         lane_loads = [sum(weights.get(m, 0) for m in g) for g in lanes]
-        self.assertAlmostEqual(max(lane_loads), max(weights.values()), delta=5)
+        self.assertAlmostEqual(max(lane_loads), max(max(present, default=0), sum(present) / 32), delta=5)
         # test_pii starts a database in one class; test_fictional_register is the fictional-data scanner
         self.assertEqual(suite.no_database(ROOT, ["test_pii", "test_fictional_register"]), ["test_fictional_register"])
 

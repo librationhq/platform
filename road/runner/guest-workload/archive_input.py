@@ -55,7 +55,8 @@ def member(header):
 def _parse_pax_path(payload):
     require(payload.endswith(b"\n"), "archive PAX header is invalid")
     length_bytes, sep, rest = payload.partition(b" ")
-    require(sep == b" " and length_bytes.isdigit() and not length_bytes.startswith(b"0"),
+    require(sep == b" " and 1 <= len(length_bytes) <= len(str(MAX_PAX)) and length_bytes.isdigit()
+            and not length_bytes.startswith(b"0"),
             "archive PAX header is invalid")
     require(int(length_bytes) == len(payload), "archive PAX header is invalid")
     key, eq, value = rest[:-1].partition(b"=")
