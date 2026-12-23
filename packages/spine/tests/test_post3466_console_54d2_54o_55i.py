@@ -1302,6 +1302,65 @@ class AttackerRound1HardeningTests(unittest.TestCase):
                     with self.assertRaises(TypeError):
                         opener(TENANT_A)
 
+            from functools import partial as _partial
+
+            @contextmanager
+            def _cm_with_pos(label):
+                yield label
+
+            @contextmanager
+            def _cm_with_pos_boom(label, tenant_id=None):
+                raise TypeError("boom-in-partial")
+                yield  # pragma: no cover
+
+            with self.subTest(attr=attr, ok="partial_cm_zero"):
+                with mock.patch.object(console_api, attr, _partial(_cm_with_pos, "ok-partial")):
+                    with opener(TENANT_A) as val:
+                        self.assertEqual(val, "ok-partial")
+
+            with self.subTest(attr=attr, ok="mock_wraps_cm_zero"):
+                with mock.patch.object(console_api, attr, mock.MagicMock(wraps=_zero_cm)):
+                    with opener(TENANT_A) as val:
+                        self.assertEqual(val, "ok-cm")
+
+            with self.subTest(attr=attr, ok="mock_wraps_partial_cm"):
+                with mock.patch.object(
+                    console_api,
+                    attr,
+                    mock.MagicMock(wraps=_partial(_cm_with_pos, "ok-wraps-partial")),
+                ):
+                    with opener(TENANT_A) as val:
+                        self.assertEqual(val, "ok-wraps-partial")
+
+            with self.subTest(attr=attr, ok="mock_side_effect_partial_cm"):
+                with mock.patch.object(
+                    console_api,
+                    attr,
+                    mock.MagicMock(side_effect=_partial(_cm_with_pos, "ok-se-partial")),
+                ):
+                    with opener(TENANT_A) as val:
+                        self.assertEqual(val, "ok-se-partial")
+
+            with self.subTest(attr=attr, bad="partial_cm_internal_type_error"):
+                with mock.patch.object(
+                    console_api,
+                    attr,
+                    _partial(_cm_with_pos_boom, "boom"),
+                ):
+                    with self.assertRaises(TypeError):
+                        with opener(TENANT_A):
+                            pass
+
+            with self.subTest(attr=attr, bad="mock_wraps_internal_type_error"):
+                with mock.patch.object(
+                    console_api,
+                    attr,
+                    mock.MagicMock(wraps=_boom_cm),
+                ):
+                    with self.assertRaises(TypeError):
+                        with opener(TENANT_A):
+                            pass
+
         # 2. OperationalError & InterfaceError inside breaker.is_open -> db_reachable=False & IDLE!
         for exc_cls in (psycopg.OperationalError, psycopg.InterfaceError):
             with self.subTest(exc=exc_cls.__name__):

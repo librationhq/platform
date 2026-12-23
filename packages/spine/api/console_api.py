@@ -530,9 +530,10 @@ _ORIG_SESSION_CONN = _session_mod._conn
 def _is_unexpected_tenant_kwarg_type_error(exc: TypeError, fn: object) -> bool:
     """True only when calling `fn(tenant_id=...)` failed at argument binding
     because `fn` itself takes no `tenant_id` keyword (supporting plain 0-arg
-    callables, `@contextmanager` 0-arg doubles, and `NonCallableMock`
-    `side_effect` doubles wrapping a 0-arg callable without swallowing a
-    runtime `TypeError` raised inside user or production code)."""
+    callables, `@contextmanager` 0-arg doubles, `functools.partial`, and
+    `NonCallableMock` `side_effect`/`wraps` doubles wrapping a 0-arg callable
+    without swallowing a runtime `TypeError` raised inside user or production
+    code)."""
     msg = str(exc)
     if "got an unexpected keyword argument 'tenant_id'" not in msg:
         return False
@@ -548,15 +549,26 @@ def _is_unexpected_tenant_kwarg_type_error(exc: TypeError, fn: object) -> bool:
         os.path.realpath(_contextlib.__file__),
         os.path.realpath(_unittest_mock.__file__),
     })
-    # Unwrap `side_effect` strictly on `unittest.mock.NonCallableMock` so a
-    # plain callable carrying a `.side_effect` attribute is never unwrapped.
-    # Confirm the target's own name triggered the binding TypeError and no
-    # frame beyond stdlib contextlib / unittest.mock ran.
+    # Unwrap `NonCallableMock` (`side_effect`, then `_mock_wraps`) and
+    # `functools.partial` strictly; a plain callable carrying a `.side_effect`
+    # attribute is never unwrapped. Confirm the target's own name triggered the
+    # binding TypeError and no frame beyond stdlib contextlib / unittest.mock ran.
     target = fn
-    if isinstance(fn, _unittest_mock.NonCallableMock):
-        side_effect = getattr(fn, "side_effect", None)
-        if callable(side_effect):
-            target = side_effect
+    for _ in range(16):
+        if isinstance(target, _unittest_mock.NonCallableMock):
+            side_effect = getattr(target, "side_effect", None)
+            if callable(side_effect):
+                target = side_effect
+                continue
+            wrapped = getattr(target, "_mock_wraps", None)
+            if callable(wrapped):
+                target = wrapped
+                continue
+            break
+        if isinstance(target, partial):
+            target = target.func
+            continue
+        break
     target_name = getattr(target, "__name__", None)
     if (
         type(target_name) is not str
@@ -3270,6 +3282,7 @@ class LiftIn(BaseModel):
     reason: str = Field(min_length=1, max_length=512)
     freeze_episode: uuid.UUID
     _text = field_validator("reason")(storable_text)
+    _freeze_reason = field_validator("reason")(_validate_freeze_reason_value)
 
 
 class FreezeReasonIn(BaseModel):

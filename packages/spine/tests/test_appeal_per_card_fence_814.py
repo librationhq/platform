@@ -691,20 +691,32 @@ class AppealSettleAndPerCardFenceUnitTest(unittest.TestCase):
                 )
         self.assertEqual(seen_tenants, [TENANT, TENANT])
 
-        # console_api.py canonicalizes SPINE_TENANT_ID in both appeal endpoints
+        # console_api.py binds and canonicalizes tenant_id from the witnessed
+        # operator (#3290) in both appeal endpoints; _operator_tenant_id
+        # delegates to _canonical_tenant_id -> require_canonical_uuid.
         console_src = (REPO / "packages" / "spine" / "api" / "console_api.py").read_text(encoding="utf-8")
         tree = ast.parse(console_src, filename="packages/spine/api/console_api.py")
+        defs = {
+            n.name: ast.unparse(n)
+            for n in tree.body
+            if isinstance(n, ast.FunctionDef)
+        }
         for fn_name in ("console_answer_appeal", "console_take_over_appeal"):
-            fn_node = next(
-                n for n in tree.body
-                if isinstance(n, ast.FunctionDef) and n.name == fn_name
-            )
-            fn_text = ast.unparse(fn_node)
             self.assertIn(
-                "require_canonical_uuid(os.environ['SPINE_TENANT_ID'], field='tenant_id')",
-                fn_text,
-                f"{fn_name} must canonicalize SPINE_TENANT_ID",
+                "tenant_id = _operator_tenant_id(operator)",
+                defs[fn_name],
+                f"{fn_name} must derive canonical tenant_id from the witnessed operator",
             )
+        self.assertIn(
+            "_canonical_tenant_id(",
+            defs["_operator_tenant_id"],
+            "_operator_tenant_id must delegate to _canonical_tenant_id",
+        )
+        self.assertIn(
+            "require_canonical_uuid(",
+            defs["_canonical_tenant_id"],
+            "_canonical_tenant_id must delegate to require_canonical_uuid",
+        )
 
     def test_post_lock_clock_timestamp_in_route_snapshot_and_open_appeal(self):
         """[P0-2] `_route` and `_capture_open_snapshot` pass `(SELECT ts FROM _clk)`
