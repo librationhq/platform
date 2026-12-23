@@ -37,6 +37,8 @@ WHAT A RUN NEEDS (`plan`), from the event, the one mode line and the tier's flag
   group (main's programs at the group's base; the change is the candidate's own diff, trust is read at the base):
       attack, when the tier asks for it or says it is owed after the merge; approval, when the tier asks for it.
       The mode does not bear on either.
+      standalone migration probe changes require current main in the PR's history. An existing probe
+      needs an exact FLOOR-TEST rule and matching generated ownership before it changes.
   checks.yml, where the change's code runs:
       a pull request      the fast checks; the suite when the tier asks for it AND the mode is NO-QUEUE
       a merge group       the fast checks; the suite when the tier asks for it (the exact candidate)
@@ -105,7 +107,7 @@ say that the separation of approver from maker rests on the record.
 
 WHAT IS PRINTED: every text an author chose (a file name, a status's words) goes through road/scan.py's `shown`.
 Standard library only; runs on Python 3.12."""
-import argparse, json, os, re, subprocess, sys
+import argparse, json, os, re, subprocess, sys, tomllib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -392,6 +394,129 @@ def unseen(repo, base, head):
     return out
 
 
+def _tree_entries(repo, rev, paths):
+    records = subprocess.run(["git", "-C", repo, "--literal-pathspecs", "ls-tree", "--full-tree", "-z",
+                              rev, "--", *paths], capture_output=True, check=True).stdout.split(b"\0")
+    entries = {}
+    for record in filter(None, records):
+        mode, name = record.split(b"\t", 1)
+        entries[os.fsdecode(name)] = mode.split(b" ", 1)[0]
+    return entries
+
+
+def _policy_blob(repo, rev, path, entries):
+    if entries.get(path) not in (b"100644", b"100755"):
+        raise ValueError(f"probe enrollment requires a regular file at {path}")
+    return subprocess.run(["git", "-C", repo, "show", f"{rev}:{path}"], capture_output=True, check=True).stdout
+
+
+def _is_apply_probe_path(path):
+    """Whether `path` (raw, slash-normalized, or case/Unicode-folded) enters `db/apply_probe_*.py`."""
+    def _matches(parts):
+        if len(parts) < 2:
+            return False
+        first, second = parts[0], parts[1]
+        stripped = second.rstrip(". ")
+        return first == "db" and (
+            (second.startswith("apply_probe_") and second.endswith(".py"))
+            or (stripped.startswith("apply_probe_") and stripped.endswith(".py"))
+        )
+
+    slash = path.replace("\\", "/")
+    if _matches(slash.split("/")):
+        return True
+    norm = tier._norm(slash)
+    if norm is not None and _matches(norm.split("/")):
+        return True
+    try:
+        parts = tier._folded_parts(norm if norm is not None else slash)
+        if _matches(parts):
+            return True
+        if _matches(tier._folded_parts("/".join(parts))):
+            return True
+    except (tier.PortableNameError, tier.UnwritablePathError):
+        raw_parts = (norm or slash).split("/")
+        if len(raw_parts) >= 2 and raw_parts[0].lower() == "db":
+            seg = raw_parts[1].lower().rstrip(". ")
+            if seg.startswith("apply_probe_") and seg.endswith(".py"):
+                return True
+        return False
+    return False
+
+
+def _safe_probe_label(path, m):
+    try:
+        klass, rule, _wants = tier.measure(path, m)
+    except (tier.PortableNameError, tier.UnwritablePathError):
+        return "<unreadable path>"
+    if klass == "WALL-FOUNDER":
+        return f"<founder's path: {rule['glob']}>"
+    return shown(path)
+
+
+def _require_probe_enrollment(repo, base, head, start, trust_at=None):
+    """The base owns the first edit through the protected map and owner files."""
+    changes = {path: status for status, path in tier.read_changes_git(start, head, repo)}
+    probes = [path for path in changes if _is_apply_probe_path(path)]
+    if not probes:
+        return
+    if start != base:
+        raise ValueError("probe enrollment requires a branch based on current main. Update the branch "
+                         "or replay only its outstanding contribution on current main, then run the checks again.")
+    m = tier.load_map()
+    for path in probes:
+        parts = path.split("/")
+        if len(parts) != 2 or parts[0] != "db" or not tier.APPLY_PROBE_NAME.fullmatch(parts[1]):
+            raise ValueError(f"probe enrollment requires a valid probe filename for {_safe_probe_label(path, m)}")
+
+    if trust_at is not None:
+        rev = subprocess.run(["git", "-C", repo, "rev-parse", "--verify", "--quiet", "--end-of-options",
+                              trust_at + "^{commit}"], capture_output=True, text=True)
+        trust_rev = rev.stdout.strip()
+        if rev.returncode != 0 or not trust_rev:
+            raise ValueError("probe enrollment requires a readable trust commit")
+        anc = subprocess.run(["git", "-C", repo, "merge-base", "--is-ancestor", "--end-of-options",
+                              trust_rev, base], capture_output=True)
+        if anc.returncode != 0:
+            raise ValueError("probe enrollment requires a branch based on current main. Update the branch "
+                             "or replay only its outstanding contribution on current main, then run the checks again.")
+        policy_base = trust_rev
+    else:
+        policy_base = base
+
+    map_path, owners_path = "road/path_map.toml", ".github/CODEOWNERS"
+    at_head = _tree_entries(repo, head, [map_path, owners_path, *probes])
+    for path in probes:
+        if changes[path] != "D" and at_head.get(path) not in (b"100644", b"100755"):
+            raise ValueError(f"probe enrollment requires a regular file at {_safe_probe_label(path, m)}")
+    at_base = _tree_entries(repo, policy_base, [map_path, *probes])
+    existing = [path for path in probes if changes[path] != "A" or path in at_base]
+    if not existing:
+        return
+
+    baseline = tier.parse_map(tomllib.loads(_policy_blob(repo, policy_base, map_path, at_base).decode("utf-8")))
+    pending = [path for path in existing if not _explicit_floor_probe(path, baseline)]
+    if not pending:
+        return
+    labels = [_safe_probe_label(path, m) for path in pending]
+    if changes.get(map_path) != "M":
+        raise ValueError(f"probe enrollment requires changes to {map_path} for {labels}")
+    candidate = tier.parse_map(tomllib.loads(_policy_blob(repo, head, map_path, at_head).decode("utf-8")))
+    if any(not _explicit_floor_probe(path, candidate) for path in pending):
+        raise ValueError(f"probe enrollment requires an exact effective FLOOR-TEST entry for {labels}")
+    expected_owners = codeowners.render(candidate).encode("utf-8")
+    if expected_owners != codeowners.render(baseline).encode("utf-8") and changes.get(owners_path) != "M":
+        raise ValueError(f"probe enrollment requires changes to {owners_path} for {labels}")
+    owners = _policy_blob(repo, head, owners_path, at_head)
+    if owners != expected_owners:
+        raise ValueError("probe enrollment requires the generated CODEOWNERS for the candidate map")
+
+
+def _explicit_floor_probe(path, m):
+    klass, rule = tier.classify(path, m)
+    return klass == "FLOOR-TEST" and rule["glob"] == path and not rule["retired"]
+
+
 def _read_speculative_landings(base, repo, trust_rev):
     """Read every first-parent speculative commit in trust_rev..base without pathspec TREESAME pruning,
     attaching non-walled paths from trust.read_history() so empty-diff Defect-in:/Revert commits are kept."""
@@ -419,13 +544,19 @@ def _read_speculative_landings(base, repo, trust_rev):
     return landings[::-1]
 
 
-def tier_flags(repo, base, head, tree=None, trust_at=None):
+def tier_flags(repo, base, head, tree=None, trust_at=None, *, require_probe_enrollment=False):
     """Run road/tier.py on the change from the merge base of base and head to head: two commits' trees are
     compared, nothing is checked out. Trust is read at `trust_at` when given (main's tip), else at `base` itself,
     not at the merge base: a change cut from an old commit must not carry that old commit's trust. tree: a checkout
     whose test files tier.py reads. -> (flags, tier's answer). Any failure gives the full weight, and says why."""
     try:
         base, head, start = _span(repo, base, head)
+    except Exception as e:  # could not compute: the full weight
+        return dict(FULL), {"line": f"the tier could not be computed ({type(e).__name__}: {e}): "
+                                    "the change carries the full weight", "reasons": {}}
+    if require_probe_enrollment:
+        _require_probe_enrollment(repo, base, head, start, trust_at=trust_at)
+    try:
         trust_rev = (subprocess.run(["git", "-C", repo, "rev-parse", "--verify", "--quiet", "--end-of-options",
                                      trust_at + "^{commit}"], capture_output=True, text=True, check=True).stdout.strip()
                      if trust_at is not None else base)
@@ -642,10 +773,14 @@ def _touches_wall_9(path, m=None):
     for candidate in (path, slash, norm):
         if candidate in ("road", ".github") or candidate.startswith(("road/", ".github/")):
             return True
+        if _is_apply_probe_path(candidate):
+            return True
         if candidate and tier.measure(candidate, m)[0] in _SPECULATIVE_WALL_CLASSES:
             return True
     for candidate in (folded, folded_norm, folded_again, folded_again_norm):
         if candidate in ("road", ".github") or candidate.startswith(("road/", ".github/")):
+            return True
+        if _is_apply_probe_path(candidate):
             return True
         if candidate and tier.measure(candidate, m)[0] in folded_wall_classes:
             return True
@@ -774,7 +909,8 @@ def _say(text, key="GITHUB_STEP_SUMMARY"):
 
 def cmd_plan(a):
     plan(a.event, a.mode, FULL, a.for_)  # an event or a mode with no plan is refused before anything runs
-    flags, answer = tier_flags(a.repo or ".", a.base, a.head, a.tree or None, a.trust_at)
+    flags, answer = tier_flags(a.repo or ".", a.base, a.head, a.tree or None, a.trust_at,
+                               require_probe_enrollment=(a.event == "pull_request_target" or a.for_ == "road"))
     need = plan(a.event, a.mode, flags, a.for_)
     out = {**{f: flags[f] for f in FLAGS}, **{"run_" + j: need[j] for j in JOBS}}
     if os.environ.get("GITHUB_OUTPUT"):
