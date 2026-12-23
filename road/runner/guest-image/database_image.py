@@ -50,12 +50,14 @@ ALLOWED_FROM_IMPORTS = frozenset({
     ("db", "bootstrap"),
     ("pathlib", "Path"),
     ("psycopg", "sql"),
+    ("road", "apply_probes"),
     ("road.suite", "image"),
     ("uuid", "uuid4"),
 })
 FROM_IMPORT_MODULES = frozenset({
     ("db", "bootstrap"),
     ("psycopg", "sql"),
+    ("road", "apply_probes"),
 })
 ALLOWED_MODULE_ATTRS = {
     "atexit": frozenset({"register"}),
@@ -69,6 +71,7 @@ ALLOWED_MODULE_ATTRS = {
     "sys": frozenset({"_getframe", "stderr", "path"}),
     "time": frozenset({"monotonic", "sleep"}),
     "bootstrap": frozenset({"ledger_guard", "capture", "PRE47", "Bridge"}),
+    "apply_probes": frozenset({"run_migration_probes", "declared_insert_only_tables"}),
     "sql": frozenset({"Literal", "SQL", "Identifier"}),
 }
 LOCK_IO_MODULE_ATTRS = {

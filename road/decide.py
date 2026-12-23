@@ -410,19 +410,64 @@ def _policy_blob(repo, rev, path, entries):
     return subprocess.run(["git", "-C", repo, "show", f"{rev}:{path}"], capture_output=True, check=True).stdout
 
 
+def _is_apply_probe_path(path):
+    """Whether `path` (raw, slash-normalized, or case/Unicode-folded) enters `db/apply_probe_*.py`."""
+    def _matches(parts):
+        if len(parts) < 2:
+            return False
+        first, second = parts[0], parts[1]
+        stripped = second.rstrip(". ")
+        return first == "db" and (
+            (second.startswith("apply_probe_") and second.endswith(".py"))
+            or (stripped.startswith("apply_probe_") and stripped.endswith(".py"))
+        )
+
+    slash = path.replace("\\", "/")
+    if _matches(slash.split("/")):
+        return True
+    norm = tier._norm(slash)
+    if norm is not None and _matches(norm.split("/")):
+        return True
+    try:
+        parts = tier._folded_parts(norm if norm is not None else slash)
+        if _matches(parts):
+            return True
+        if _matches(tier._folded_parts("/".join(parts))):
+            return True
+    except (tier.PortableNameError, tier.UnwritablePathError):
+        raw_parts = (norm or slash).split("/")
+        if len(raw_parts) >= 2 and raw_parts[0].lower() == "db":
+            seg = raw_parts[1].lower().rstrip(". ")
+            if seg.startswith("apply_probe_") and seg.endswith(".py"):
+                return True
+        return False
+    return False
+
+
+def _safe_probe_label(path, m):
+    try:
+        klass, rule, _wants = tier.measure(path, m)
+    except (tier.PortableNameError, tier.UnwritablePathError):
+        return "<unreadable path>"
+    if klass == "WALL-FOUNDER":
+        return f"<founder's path: {rule['glob']}>"
+    return shown(path)
+
+
 def _require_probe_enrollment(repo, base, head, start, trust_at=None):
     """The base owns the first edit through the protected map and owner files."""
     changes = {path: status for status, path in tier.read_changes_git(start, head, repo)}
-    probes = [path for path in changes if os.path.dirname(path) == "db"
-              and path.startswith("db/apply_probe_") and path.endswith(".py")]
+    probes = [path for path in changes if _is_apply_probe_path(path)]
     if not probes:
         return
     if start != base:
         raise ValueError("probe enrollment requires a branch based on current main. Update the branch "
                          "or replay only its outstanding contribution on current main, then run the checks again.")
+    m = tier.load_map()
     for path in probes:
-        if not tier.APPLY_PROBE_NAME.fullmatch(os.path.basename(path)):
-            raise ValueError(f"probe enrollment requires a valid probe filename for {path}")
+        parts = path.split("/")
+        if len(parts) != 2 or parts[0] != "db" or not tier.APPLY_PROBE_NAME.fullmatch(parts[1]):
+            raise ValueError(f"probe enrollment requires a valid probe filename for {_safe_probe_label(path, m)}")
 
     if trust_at is not None:
         rev = subprocess.run(["git", "-C", repo, "rev-parse", "--verify", "--quiet", "--end-of-options",
@@ -443,24 +488,25 @@ def _require_probe_enrollment(repo, base, head, start, trust_at=None):
     at_head = _tree_entries(repo, head, [map_path, owners_path, *probes])
     for path in probes:
         if changes[path] != "D" and at_head.get(path) not in (b"100644", b"100755"):
-            raise ValueError(f"probe enrollment requires a regular file at {path}")
-    existing = [path for path in probes if changes[path] != "A"]
+            raise ValueError(f"probe enrollment requires a regular file at {_safe_probe_label(path, m)}")
+    at_base = _tree_entries(repo, policy_base, [map_path, *probes])
+    existing = [path for path in probes if changes[path] != "A" or path in at_base]
     if not existing:
         return
 
-    at_base = _tree_entries(repo, policy_base, [map_path])
     baseline = tier.parse_map(tomllib.loads(_policy_blob(repo, policy_base, map_path, at_base).decode("utf-8")))
     pending = [path for path in existing if not _explicit_floor_probe(path, baseline)]
     if not pending:
         return
+    labels = [_safe_probe_label(path, m) for path in pending]
     if changes.get(map_path) != "M":
-        raise ValueError(f"probe enrollment requires changes to {map_path} for {pending}")
+        raise ValueError(f"probe enrollment requires changes to {map_path} for {labels}")
     candidate = tier.parse_map(tomllib.loads(_policy_blob(repo, head, map_path, at_head).decode("utf-8")))
     if any(not _explicit_floor_probe(path, candidate) for path in pending):
-        raise ValueError(f"probe enrollment requires an exact effective FLOOR-TEST entry for {pending}")
+        raise ValueError(f"probe enrollment requires an exact effective FLOOR-TEST entry for {labels}")
     expected_owners = codeowners.render(candidate).encode("utf-8")
     if expected_owners != codeowners.render(baseline).encode("utf-8") and changes.get(owners_path) != "M":
-        raise ValueError(f"probe enrollment requires changes to {owners_path} for {pending}")
+        raise ValueError(f"probe enrollment requires changes to {owners_path} for {labels}")
     owners = _policy_blob(repo, head, owners_path, at_head)
     if owners != expected_owners:
         raise ValueError("probe enrollment requires the generated CODEOWNERS for the candidate map")
@@ -723,20 +769,18 @@ def _touches_wall_9(path, m=None):
     folded_again_norm = tier._norm(folded_again)
     if folded_again_norm is None:
         return True
-    def _is_apply_probe(candidate):
-        return candidate.startswith("db/apply_probe_") and "/" not in candidate[3:] and candidate.endswith(".py")
     folded_wall_classes = _SPECULATIVE_WALL_CLASSES - {"UNKNOWN"}
     for candidate in (path, slash, norm):
         if candidate in ("road", ".github") or candidate.startswith(("road/", ".github/")):
             return True
-        if _is_apply_probe(candidate):
+        if _is_apply_probe_path(candidate):
             return True
         if candidate and tier.measure(candidate, m)[0] in _SPECULATIVE_WALL_CLASSES:
             return True
     for candidate in (folded, folded_norm, folded_again, folded_again_norm):
         if candidate in ("road", ".github") or candidate.startswith(("road/", ".github/")):
             return True
-        if _is_apply_probe(candidate):
+        if _is_apply_probe_path(candidate):
             return True
         if candidate and tier.measure(candidate, m)[0] in folded_wall_classes:
             return True

@@ -588,6 +588,40 @@ def named_by(path, tests):
     return answers[name]
 
 
+def is_apply_probe_path(path):
+    """Whether `path` (raw, slash-normalized, or case/Unicode-folded) enters `db/apply_probe_*.py`."""
+    def _matches(parts):
+        if len(parts) < 2:
+            return False
+        first, second = parts[0], parts[1]
+        stripped = second.rstrip(". ")
+        return first == "db" and (
+            (second.startswith("apply_probe_") and second.endswith(".py"))
+            or (stripped.startswith("apply_probe_") and stripped.endswith(".py"))
+        )
+
+    slash = path.replace("\\", "/")
+    if _matches(slash.split("/")):
+        return True
+    norm = _norm(slash)
+    if norm is not None and _matches(norm.split("/")):
+        return True
+    try:
+        parts = _folded_parts(norm if norm is not None else slash)
+        if _matches(parts):
+            return True
+        if _matches(_folded_parts("/".join(parts))):
+            return True
+    except (PortableNameError, UnwritablePathError):
+        raw_parts = (norm or slash).split("/")
+        if len(raw_parts) >= 2 and raw_parts[0].lower() == "db":
+            seg = raw_parts[1].lower().rstrip(". ")
+            if seg.startswith("apply_probe_") and seg.endswith(".py"):
+                return True
+        return False
+    return False
+
+
 def compute(changes, m, trust_states=None, tests=None):
     """changes: (status, path). trust_states: class -> "EVERY" or "AFTER" (None: every class EVERY).
     tests: None (no --tree), read_tests()'s result, or UNREADABLE."""
@@ -614,7 +648,10 @@ def compute(changes, m, trust_states=None, tests=None):
         for flag in wants:
             reasons[flag].append(shown)
         widened = klass in LADDER_CLASSES and (trust_states or {}).get(klass) == "AFTER"
-        standalone_probe = klass == "TEST" and rule is not None and rule["glob"] == "db/apply_probe_*.py"
+        standalone_probe = (
+            (klass == "TEST" and rule is not None and rule["glob"] == "db/apply_probe_*.py")
+            or is_apply_probe_path(path)
+        )
         if "attack" in wants and (standalone_probe or not widened):
             held = True
         if klass in FREE_CLASSES and tests is not None:
