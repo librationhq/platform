@@ -400,8 +400,14 @@ class MigrationProbeDiscovery(unittest.TestCase):
             ),
             (
                 "wraps_plain_sync",
-                "import functools\ndef _base(q):\n    q('w')\n"
-                "@functools.wraps(_base)\ndef probe(q):\n    _base(q)\n",
+                textwrap.dedent("""\
+                    import functools
+                    def _base(q):
+                        q('w')
+                    @functools.wraps(_base)
+                    def probe(q):
+                        _base(q)
+                    """),
                 ["w"],
             ),
             (
@@ -430,12 +436,24 @@ class MigrationProbeDiscovery(unittest.TestCase):
             ),
             (
                 "class_property_init",
-                "class P:\n    @property\n    def __init__(self):\n        return lambda q: q('BAD')\nprobe = P\n",
+                textwrap.dedent("""\
+                    class P:
+                        @property
+                        def __init__(self):
+                            return lambda q: q('BAD')
+                    probe = P
+                    """),
             ),
             (
                 "class_cached_property_init",
-                "import functools\nclass P:\n    @functools.cached_property\n"
-                "    def __init__(self):\n        return lambda q: q('BAD')\nprobe = P\n",
+                textwrap.dedent("""\
+                    import functools
+                    class P:
+                        @functools.cached_property
+                        def __init__(self):
+                            return lambda q: q('BAD')
+                    probe = P
+                    """),
             ),
             (
                 "class_partialmethod_new",
@@ -449,12 +467,23 @@ class MigrationProbeDiscovery(unittest.TestCase):
             ),
             (
                 "singledispatch",
-                "import functools\n@functools.singledispatch\ndef probe(q):\n    q('BAD')\n",
+                textwrap.dedent("""\
+                    import functools
+                    @functools.singledispatch
+                    def probe(q):
+                        q('BAD')
+                    """),
             ),
             (
                 "singledispatchmethod",
-                "import functools\nclass P:\n    @functools.singledispatchmethod\n"
-                "    def run(self, q):\n        q('BAD')\nprobe = P().run\n",
+                textwrap.dedent("""\
+                    import functools
+                    class P:
+                        @functools.singledispatchmethod
+                        def run(self, q):
+                            q('BAD')
+                    probe = P().run
+                    """),
             ),
             (
                 "partial_subclass_slot_shadow",
