@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
-"""road/scan.py: O(N) scan for key shapes (#767), personal home paths (#762), and safe printing (#959).
-Scans changed path names and plain file/symlink targets (never followed); control chars fail without opening; findings never echo secrets or home paths; caller-named `his` (WALL-FOUNDER) paths are never opened, readlinked, stated, or tested. Stdlib only; Python 3.12+."""
-import functools, os, re, stat, unicodedata
-from urllib.parse import unquote
+"""road/scan.py: O(N) scan for key shapes (#767), home paths (#762), safe printing (#959); symlinks never followed; control chars fail closed; caller `his` (WALL-FOUNDER) untouched; stdlib only; Py 3.12+."""
+import functools, os, re, stat, unicodedata; from urllib.parse import unquote
 _KEY_EXACT = r"sk-(?:proj|svcacct|service|admin)-(?:[A-Za-z0-9_-]{74}|[A-Za-z0-9_-]{58})T3BlbkFJ(?:[A-Za-z0-9_-]{74}|[A-Za-z0-9_-]{58})|sk-ant-(?:api03|admin01)-[A-Za-z0-9_-]{93}AA"
 KEYS = re.compile(rf"AKIA[0-9A-Z]{{16}}|-----BEGIN [A-Z ]*PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{{30,}}|xox[abpr]-[A-Za-z0-9-]{{10,}}|sk-[A-Za-z0-9]{{32,}}|AIza[0-9A-Za-z_-]{{35}}|(?:{_KEY_EXACT})(?![A-Za-z0-9_-])|sk-ant-oat01-[A-Za-z0-9_-]{{67,}}")  # OpenAI + Anthropic
 _KEY_TAIL, _SK_PFX, CONTROL, _HOME_HINT, _N_BAD = re.compile(rf"(?:{_KEY_EXACT})\Z"), re.compile(r"sk-(?:proj|svcacct|service|admin|ant)-"), re.compile(r"[\x00-\x1f\x7f]"), re.compile(r"(?i:users|home)[\\/]+[\w.-]"), re.compile(r"[^A-Z0-9 -]")
-_NEED_STRIP, _HOMO_RE = re.compile(r"[^\x0a\x20-\x7e]"), re.compile(r"[\u2044\u2215\u29f8\u2216\u29f9]")
-_FILE_USERINFO, _HEX_ESC, _HEX_12 = re.compile(r"((?i:file:)(?:/|(?<=\\)\\|\\(?!(?:x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|u\{[0-9A-Fa-f]{1,6}\}|U[0-9A-Fa-f]{8}|N\{))){2,}+)(?:(?:[^/\r\n\"'`<>\\\s@%]|%(?!40)|\\{1,2}+(?!(?:x40|u0040|u\{0*40\}|U00000040|N\{(?i:commercial at)\}))(?:x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|u\{[0-9A-Fa-f]{1,6}\}|U[0-9A-Fa-f]{8}|N\{[^{}\r\n]{1,88}\}))*+(?:@|(?i:%40)|\\{1,2}+(?:x40|u0040|u\{0*40\}|U00000040|N\{(?i:commercial at)\})))++"), re.compile(r"\\(?:x([0-9A-Fa-f]{2})|u([0-9A-Fa-f]{4})|u\{([0-9A-Fa-f]{1,6})\}|U([0-9A-Fa-f]{8})|N\{([^{}\r\n]{1,88})\})"), re.compile(r"\\++(?:x([0-9A-Fa-f]{2})|u([0-9A-Fa-f]{4})|u\{([0-9A-Fa-f]{1,6})\}|U([0-9A-Fa-f]{8})|N\{([^{}\r\n]{1,88})\})")
+_NEED_STRIP, _HOMO_RE, _CSI_SP, _VOL_HINT = re.compile(r"[^\x0a\x20-\x7e]"), re.compile(r"[\u2044\u2215\u29f8\u2216\u29f9]"), re.compile(r"(?:\x1b\[|\x9b)[\x21-\x3f]*+ "), re.compile(r"(?i:volumes)[\\/]+[^/\\\r\n\"'`<> ]*+ [^/\\\r\n\"'`<>]*+[\\/]+(?:(?i:users)[\\/]+(?!libration-ci(?![\w.-]))\.*+[\w-]|(?i:home)[\\/]+(?:(?<=/)|(?![nrt](?![\w.-])))\.*+[\w-])")
+_HE_B = r"(?:x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|u\{[0-9A-Fa-f]{1,6}\}|U[0-9A-Fa-f]{8}|N\{[^{}\r\n]{1,88}\})"; _AT_P = r"(?:%(?:25){0,2}|\\++(?:x25|u0025|u\{0*25\}|U00000025|N\{(?i:percent sign)\}))(?:4|%34|\\++(?:x34|u0034|u\{0*34\}|U00000034|N\{(?i:digit four)\}))(?:0|%30|\\++(?:x30|u0030|u\{0*30\}|U00000030|N\{(?i:digit zero)\}))"; _AT_T = rf"(?:@|\\++(?:x40|u0040|u\{{0*40\}}|U00000040|N\{{(?i:commercial at)\}})|{_AT_P})"; _FILE_USERINFO, _HEX_ESC, _HEX_12 = re.compile(rf"((?i:file:)(?:/{{2,}}+|[/\\]{{2}}))(?:(?:[^/\r\n\"'`<>\\\s@%]|(?!{_AT_P})%|(?!{_AT_T})\\++{_HE_B})*+{_AT_T})++"), re.compile(r"\\(?:x([0-9A-Fa-f]{2})|u([0-9A-Fa-f]{4})|u\{([0-9A-Fa-f]{1,6})\}|U([0-9A-Fa-f]{8})|N\{([^{}\r\n]{1,88})\})"), re.compile(r"\\++(?:x([0-9A-Fa-f]{2})|u([0-9A-Fa-f]{4})|u\{([0-9A-Fa-f]{1,6})\}|U([0-9A-Fa-f]{8})|N\{([^{}\r\n]{1,88})\})")
 _BOUNDARY_ESC, _TOKEN_TAIL = re.compile(r"\\[nrtfv](?=(?:[/\\]|(?i:file:)|[A-Za-z][:|]))"), re.compile(r"[^\s\"'`<>,;|()\[\]{}]*+")
 _HOMOGLYPHS = str.maketrans({"\u2044": "/", "\u2215": "/", "\u29f8": "/", "\u2216": "\\", "\u29f9": "\\"})
 _ESC_STR, _C1_MAP, _WS_CTRL, _HEX = {"P", "X", "^", "_"}, {"\x90": "P", "\x98": "X", "\x9d": "]", "\x9e": "^", "\x9f": "_"}, "\t\r\x0b\x0c\x85", frozenset("0123456789abcdefABCDEF")
@@ -18,7 +16,7 @@ _FH, _FHOST_SEG, _WSL_BAD = rf"(?:file:(?:{_S}{{2}}(?:(?:[a-z0-9._-]++|\[[0-9a-f
 _CONT_DONE = re.compile(rf"(?i:\A(?:(?:{_FH}{_S}*+)?(?:{_S}{{2}}[?.]{_S}++)?[a-z][:|](?:\.?+{_S}*+)?users{_S}*+|{_FH}?{_S}++(?:(?:private|var|mnt{_S}++[a-z]|cygdrive{_S}++[a-z]|system{_S}++volumes{_S}++data|volumes{_S}++[^/\s\\]++){_S}++)?(?:users|home){_S}*+|(?:file:)?{_S}{{2}}(?:(?:(?:\?\?|[?.]){_S}++)?(?:globalroot{_S}++(?:\?\?{_S}++)?)?(?:unc|device){_S}++[^/\s\\]++{_S}++users|wsl(?:\.localhost|\$){_S}++[^/\s\\]++{_S}++home|[^/\s\\]++{_S}++(?:users|home)){_S}*+|{_S}(?:(?:\?\?|[?.]){_S}++)?(?:globalroot{_S}++(?:\?\?{_S}++)?)?(?:unc|device){_S}++[^/\s\\]++{_S}++users{_S}*+|file:{_S}{{0,3}})\Z)")
 _CONT_PART = re.compile(rf"(?i:\A(?:(?P<drv>(?:{_FH}{_S}*+)?(?:{_S}{{2}}[?.]{_S}++)?[a-z][:|](?:\.?+{_S}*+)?)|(?P<uh>{_FH}?{_S}++(?:private|var|mnt{_S}++[a-z]|cygdrive{_S}++[a-z]|system{_S}++volumes{_S}++data|volumes{_S}++[^/\s\\]++){_S}*+)|(?P<mnt>{_FH}?{_S}++(?:mnt|cygdrive){_S}*+)|(?P<sys>{_FH}?{_S}++system{_S}*+)|(?P<sv>{_FH}?{_S}++system{_S}++volumes{_S}*+)|(?P<vol>{_FH}?{_S}++volumes{_S}*+)|(?P<wsl>{_FH}?{_S}{{2}}wsl(?:\.localhost|\$){_S}*+)|(?P<wsld>{_FH}?{_S}{{2}}wsl(?:\.localhost|\$){_S}++[^/\s\\]++{_S}*+)|(?P<fhost>file:{_S}{{2}}(?:[a-z0-9._-]++|\[[0-9a-f:.]++\])(?::[0-9]++)?{_S}*+)|(?P<ntq>{_FH}?{_S}{{1,2}}(?:\?\?|[?.]){_S}*+)|(?P<ntg>{_FH}?{_S}{{1,2}}(?:(?:\?\?|[?.]){_S}++)?globalroot{_S}*+)|(?P<ntd>{_FH}?{_S}{{1,2}}(?:(?:\?\?|[?.]){_S}++)?(?:globalroot{_S}++(?:\?\?{_S}++)?)?(?:unc|device){_S}*+)|(?P<nts>{_FH}?{_S}{{1,2}}(?:(?:\?\?|[?.]){_S}++)?(?:globalroot{_S}++(?:\?\?{_S}++)?)?(?:unc|device){_S}++[^/\s\\]++{_S}*+)|(?P<unc>(?:file:)?{_S}{{2}}[^/\s\\]++{_S}*+))\Z)")
 _WIN_USERS, _POSIX_HOME = rf"(?i:Users){_S}++{_ACCT}", rf"(?:Users/++{_U_ACCT}|Users\\++{_U_ACCT}|home/++{_ACCT}|home\\++{_H_ACCT})"
-_URL_SKIP = r"(?:(?:\x1b\[|\x9b)[\x20-\x3f]*+[\x40-\x7e]|(?<![/\w.+-]))(?!(?i:file)://)[A-Za-z][A-Za-z0-9+.-]*+(?<!(?i:[^A-Za-z0-9]file))://[^\s\"'`<>\\,;|()\[\]{}]++"
+_URL_SKIP = r"(?:(?:\x1b\[|\x9b)[\x20-\x3f]*+[\x40-\x7e]|(?<![A-Za-z/\\])(?=(?i:https?://))|(?<![/\\\w.]))(?!(?i:file)://)[A-Za-z][A-Za-z0-9+.-]++(?<!(?i:[^A-Za-z0-9]file))://[^\s\"'`<>\\,;|()\[\]{}]++"
 _MNT_HOME = rf"(?:(?:(?i:private|System/++Volumes/++Data|var|Volumes/++[^/\r\n\"'`<>\\]++))/++{_POSIX_HOME}|(?i:mnt|cygdrive)/++[A-Za-z]{_S}++(?:{_POSIX_HOME}|{_WIN_USERS}))"
 _NT_BODY = rf"(?:(?:\?\?|[?.]){_S}++)?(?:(?i:GLOBALROOT){_S}++(?:\?\?{_S}++)?)?(?:(?i:UNC)|(?i:Device)){_S}++[^/\s\"'`<>\\]++{_S}++{_WIN_USERS}"
 _WSL_BODY, _UNC_BODY = rf"(?i:wsl(?:\.localhost|\$)){_S}++[^/\s\"'`<>\\]++{_S}++(?i:home)(?:/++{_ACCT}|\\++{_H_ACCT})", rf"[^/\s\"'`<>\\]++{_S}++(?:(?i:Users){_S}++{_U_ACCT}|(?i:home)(?:/++{_ACCT}|\\++{_H_ACCT}))"
@@ -40,7 +38,7 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
             if not (sc[0][0] <= pos <= sc[0][1]): sc[0] = (pos, m.start() if (m := _SI_RE.search(text, pos)) else n)
             if not (sc[idx := 1 if osc else 2][0] <= pos <= sc[idx][1][0]): sc[idx] = (pos, m.span() if (m := (_OSC_END if osc else _STR_END).search(text, pos)) else (n, n))
             if (ep := sc[idx][1])[0] < n and sc[0][1] >= ep[0]: return ep[1]
-        use_end = nested if not str_ab else (False if str_ab == "3" else (kind != str_ab[1] if str_ab[0] == "!" else kind == str_ab))
+        use_end = nested if not str_ab else (False if str_ab == "3" else (True if str_ab == "*" else (kind != str_ab[1] if str_ab[0] == "!" else kind == str_ab)))
         if not use_end and pos + 1 < n and text[pos] == "\x1b" and text[pos + 1] != "\\": return pos
         if m := ((_OSC_END if osc else _STR_END) if use_end else (_OSC_AB if osc else _STR_AB)).search(text, pos): return m.end()
         if upd: no_osc, no_str = (min(no_osc, pos), no_str) if osc else (no_osc, min(no_str, pos))
@@ -58,21 +56,21 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
         if c == "\x1b":
             if (nx := text[pos + 1] if pos + 1 < n else "") == "[": return pos + 2, 1
             if nx == "]" or nx in _ESC_STR: return (skip_str(pos + 2, nx, hdr) if skip_strs else (str_hdr(pos + 2, nx == "P") if hdr else pos + 2)), 0
-            if nx in "\\78cDEHM=>": return pos + 2, 0
-            if pos + 2 < n and ((nx in "()*+-." and 0x30 <= ord(text[pos + 2]) <= 0x7E) or (nx == "/" and 0x40 <= ord(text[pos + 2]) <= 0x5F and (text[pos + 2] not in "USVPMC" or (pos + 3 < n and text[pos + 3] in "/\\"))) or (nx == "%" and text[pos + 2] in "@G") or (nx == "#" and text[pos + 2] in "34568") or (nx == "$" and text[pos + 2] in "@AB")): return pos + 3, 0
+            if nx in "\\78cDEHM=>" or (nx == "/" and pos + 2 < n and text[pos + 2] == "\\"): return pos + 2, 0
+            if pos + 2 < n and ((nx in "()*+-." and 0x30 <= ord(text[pos + 2]) <= 0x7E) or (nx == "/" and 0x40 <= ord(text[pos + 2]) <= 0x5F and not (pos + 3 < n and (text[pos + 3] in ":|" or _is_invis(text[pos + 3], ord(text[pos + 3])))) and (text[pos + 2] not in "USVPMCGDH" or (pos + 3 < n and text[pos + 3] in "/\\"))) or (nx == "%" and text[pos + 2] in "@G") or (nx == "#" and text[pos + 2] in "34568") or (nx == "$" and text[pos + 2] in "@AB")): return pos + 3, 0
             return (pos + 4, 0) if pos + 3 < n and ((nx == "$" and text[pos + 2] in "()*+") or (nx == "%" and text[pos + 2] == "/")) and 0x30 <= ord(text[pos + 3]) <= 0x7E else (pos + 1, 0)
         if c == "\x9b": return (pos + 1, int(bare_csi or (pos + 1 < n and 0x30 <= ord(text[pos + 1]) <= 0x3F)))
         return ((skip_str(pos + 1, _C1_MAP[c], hdr) if skip_strs else (str_hdr(pos + 1, c == "\x90") if hdr else pos + 1)), 0) if c in _C1_MAP else ((pos + 1, 0) if (c not in _WS_CTRL and c != "\n" and _is_invis(c, o)) else None)
     def peek_vis(pos):
-        v, j, d, esc = [], pos, 0, False
+        v, j, d, esc, sl = [], pos, 0, False, 0
         while j < n and len(v) < 48:
             if not d and " " <= text[j] <= "~": ch = text[j]; j += 1
             elif (res := step_ctrl(j, d, False)) is not None: j, d = res; continue
             else: ch = text[j]; j += 1
             if ch in "%\\": esc = True
-            if v and (ch in " \n\r\t" or ((ch == "/" or (ch == "\\" and v[0] in "/\\" and not (j < n and (text[j] in "xuUN" or _is_invis(text[j], ord(text[j])))))) and not all(x in "/\\" for x in v))) and not (esc and "{" in v and "}" not in v): break
-            v.append(ch)
-            if not esc and ((len(v) == 14) if v[0] in "/\\" else (len(v) == 5 or (len(v) == 2 and (v[1] in ":|" or (v[1] not in "iI" if v[0] in "fF" else True))))): break
+            if v and (ch in " \n\r\t" or ((ch == "/" or (ch == "\\" and v[0] in "/\\" and not (j < n and (text[j] in "xuUN" or _is_invis(text[j], ord(text[j])))))) and len(v) > sl)) and not (esc and "{" in v and "}" not in v): break
+            sl += (len(v) == sl and ch in "/\\"); v.append(ch)
+            if not esc and ((len(v) - sl == 14) if v[0] in "/\\" else (len(v) == 5 or (len(v) == 2 and (v[1] in ":|" or (v[1] not in "iI" if v[0] in "fF" else True))))): break
             elif esc and v[0] == "%" and ((lv := len(v)) in (2, 3, 4, 6, 9)):
                 if (lv == 2 and v[1] not in _HEX) or (lv == 3 and v[2] not in _HEX): return ""
                 if lv == 3 and (v[1] + v[2]).lower() in ("2f", "5c"): break
@@ -85,10 +83,10 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
         def chk(td):
             tl = _FILE_USERINFO.sub(r"\1", td.lower()) if ("@" in td and "file:" in td.lower()) else td.lower()
             if tl in ("/", "//", "\\", "\\\\"): return False if tl == "\\\\" else (nx == "/" and not (tl == "//" and peek_vis(pos).startswith("//"))) if tl[0] == "/" else (nx == "\\" and not peek_vis(pos).startswith("\\\\"))
-            if _CONT_DONE.search(tl): return not (tl.rstrip("/\\").endswith(("users", "home")) and not td.rstrip("/\\").endswith(("Users", "home")) and not (len(tl) > 1 and tl[1] in ":|") and not (tl.startswith(("file://", "file:\\\\")) or (tl.startswith(("//", "\\\\")) and tl[2:3] not in "/\\") or tl.lstrip("/").startswith(("mnt/", "cygdrive/")) or (tl.startswith("file:") and len(tl) > 7 and tl[5] in "/\\" and tl[7] in ":|") or (tl.startswith("\\") and nx == "\\")))
+            if _CONT_DONE.search(tl): return not (tl.rstrip("/\\").endswith(("users", "home")) and not td.rstrip("/\\").endswith(("Users", "home")) and not (len(tl) > 1 and tl[1] in ":|") and not (tl.startswith(("file://", "file:\\\\")) or (tl.startswith(("//", "\\\\")) and tl[2:3] not in "/\\") or tl.lstrip("/").split("/", 1)[0].split("\\", 1)[0] in ("mnt", "cygdrive", "??", "?", ".", "globalroot", "unc", "device") or (tl.startswith("file:") and len(tl) > 7 and tl[5] in "/\\" and tl[7] in ":|") or (tl.startswith("\\") and nx == "\\")))
             if not (m := _CONT_PART.search(tl)) or not (sr := (pv := _dclean(peek_vis(pos), False)).lstrip("/\\").split("/", 1)[0].split("\\", 1)[0]): return False
             seg, g = sr.lower(), m.lastgroup
-            if g != "drv" and pv.startswith(("//", "\\\\")): return False
+            if g not in ("drv", "uh") and pv.startswith(("//", "\\\\")) or (g == "uh" and pv.startswith("\\\\") and "mnt" not in tl and "cygdrive" not in tl): return False
             if g in ("drv", "nts", "sys", "sv", "wsld"): return seg == ("users" if g in ("drv", "nts") else "volumes" if g == "sys" else "data" if g == "sv" else "home")
             if g in ("mnt", "vol", "wsl", "ntd"): return (len(seg) == 1 and seg.isalpha()) if g == "mnt" else (seg not in _WSL_BAD and (not (sr in ("Users", "home") or (nx == "\\" and seg in ("users", "home"))) if g == "vol" else seg not in ("users", "home")))
             return (seg in (_FHOST_SEG if g == "fhost" else ("globalroot", "unc", "device")) or (len(seg) == 2 and seg[0].isalpha() and seg[1] in ":|")) if g in ("fhost", "ntq") else (seg in ("??", "unc", "device") if g == "ntg" else seg in ("users", "home"))
@@ -103,7 +101,7 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
             if not (v := peek_vis(pos)): return False
             if (d := _dclean(v, True).lower()) and d[0] in "/\\": return not _is_cont(buf, d[0], pos)
             if d.startswith("file:"): return True
-            if len(d) > 1 and d[0].isalpha() and d[1] in ":|": return not ((d[0] == "e" and (pre := _dclean("".join(buf[-160:])[-160:], True).lower()).endswith("fil") and (len(pre) == 3 or not pre[-4].isalpha())) or (d[1] == ":" and (ct := _dclean(_cur_tok(buf)).lower()).startswith(("file://", "file:\\\\")) and not any(ch in ct[7:].rsplit("@", 1)[-1] for ch in "/\\:")))
+            if len(d) > 1 and d[0].isalpha() and d[1] in ":|": return not ((d[0] == "e" and (pre := _dclean("".join(buf[-160:])[-160:], True).lower()).endswith("fil") and (len(pre) == 3 or not pre[-4].isalpha())) or ((ct := _dclean(_cur_tok(buf)).lower()) and ((p := max(ct.rfind("file://"), ct.rfind("file:\\\\"))) != -1 and not any(ch in ct[p + 7:] for ch in "/\\") or (d[1] == ":" and (p := max(ct.rfind("//"), ct.rfind("\\\\"))) != -1 and not any(ch in ct[p + 2:] for ch in "/\\:")))))
         return False
     def key_tail(buf, pos):
         nonlocal dk_i, dk_r, dk_s, dk_c
@@ -149,11 +147,13 @@ def _dk_push(dk_s, d, dk_c):
         if not _esc_open(raw) and not (any(x in raw for x in _STR_INTRO) or "\x9b" in raw or _CSI_NEST.search(raw)): return _strip_ansi(_clean(raw), sep=False, skip_strs=True, kt=False)[-384:], False
         if len(raw) > 384:
             if ms := [m.start() for m in _SK_PFX.finditer(raw)]:
-                s0, sl = ms[0], ms[-1]
-                if sl > 0 and len(raw) - sl <= 384 and (sl == s0 or not _esc_open(raw[s0:sl])): return raw[sl:], True
-                if (op := max(((q + len(x)) for x in _STR_INTRO if (q := raw.rfind(x)) > s0 and not (_OSC_AB if x in ("\x1b]", "\x9d") else _STR_AB).search(raw, q + len(x))), default=0)) and op - s0 <= 384: return raw[s0:op], True
+                s0, sl = ms[0], ms[-1]; op, ix = max(((q + len(x), x) for x in _STR_INTRO if (q := raw.rfind(x)) > s0 and not (_OSC_AB if x in ("\x1b]", "\x9d") else _STR_AB).search(raw, q + len(x))), default=(0, ""))
+                if op and (cp := (_strip_ansi(_clean(raw[s0:op]), nested=False, bare_csi="\x9b" in raw, sep=False, skip_strs=True, kt=False) + ix) if op - s0 > 180 else raw[s0:op]):
+                    if (op > sl or len(_strip_ansi(_clean(raw[sl:]), nested=False, bare_csi="\x9b" in raw, sep=False, skip_strs=True, kt=False)) > 170) and len(cp) <= 384: return cp, True
+                    if op <= sl and len(raw) - sl <= 384: return (cp + raw[sl:] if len(cp) + (len(raw) - sl) <= 384 else raw[sl:]), True
+                elif sl > 0 and len(raw) - sl <= 384 and (sl == s0 or not _esc_open(raw[s0:sl])): return raw[sl:], True
             cl = _clean(raw); cands = [_strip_ansi(cl, nested=m[0], bare_csi=m[1], sep=False, skip_strs=True, kt=False, str_ab=m[4])[-384:] for m in _strip_modes(cl, _ansi_sig(cl), False) if m[3]]
-            return next((c for c in cands if _KEY_TAIL.search(c)), next((c for c in cands if "sk-" in c), cands[-1])), False
+            return next((c for c in cands if _KEY_TAIL.search(c)), min((c for c in cands if "sk-" in c), key=len, default=cands[-1])), False
         return raw, True
     return (dk_s + d)[-384:], False
 def _esc_open(s): return bool(_CSI_OPEN.search(s)) or any((q := s.rfind(x)) != -1 and not (_OSC_END if x in ("\x1b]", "\x9d") else _STR_END).search(s, q + len(x)) for x in _STR_INTRO) or ((p := s.rfind("\x1b")) != -1 and (p == len(s) - 1 or (s[p + 1] in "()*+-./%$#" and (p == len(s) - 2 or (s[p + 1] in "$%" and p == len(s) - 3 and s[p + 2] in "()*+/")))))
@@ -172,20 +172,20 @@ def _dec(s, r=2, flat=False, bs=True):
         if s == (s := _HEX_ESC.sub(_decode_hex, t) if "\\" in t else t): break
     return s
 def _ansi_sig(text):
-    e, c1, kc = bool(_CSI_NEST.search(text)), "\x9b" in text, tuple((k, text.count("\x1b" + k) + text.count(c)) for k, c in _STR_KINDS)
-    ks = tuple(k for k, cnt in kc if cnt); dup = any(cnt >= 2 for _, cnt in kc)
-    return (e, c1, bool(ks), (((f"!{ks[0]}",) * e if len(ks) == 1 else ks if len(ks) == 2 else ks + tuple(f"!{k}" for k in ks)) + ("3",) * dup) if (ks and _OSC_END.search(text)) else ())
+    e, c1, kc = bool(_CSI_NEST.search(text)), "\x9b" in text, tuple((k, text.count("\x1b" + k) + text.count(c)) for k, c in _STR_KINDS); ks = tuple(k for k, cnt in kc if cnt)
+    return (e, c1, bool(ks), (((f"!{ks[0]}", "*") * e if len(ks) == 1 else ks + ("*",) * e if len(ks) == 2 else ks + tuple(f"!{k}" for k in ks) + ("*",) * e) + ("3",) * any(cnt >= 2 for _, cnt in kc)) if (ks and _OSC_END.search(text)) else ())
 def _strip_modes(text, sig=None, use_sep=True):
     e, c1, hs, sas = sig or _ansi_sig(text); seps = ((True, False) if any(ch in (text.replace("\x1b\\", "") if "\x1b\\" in text else text) for ch in "/\\%:|") else (False,)) if use_sep else (False,)
-    return [(n, b, s, k, "") for k in ((True, False) if hs else (True,)) for n, b in [(True, False)] + [(False, False)] * (e or (k and hs)) + [(True, True)] * c1 + [(False, True)] * (c1 and (e or (k and hs))) for s in seps] + [(n, b, s, True, sa) for sa in sas for n in ((True, False) if (e and sa[0] != "!") else (True,)) for b in ((False, True) if c1 else (False,)) for s in seps]
+    return [(n, b, s, k, "") for k in ((True, False) if hs else (True,)) for n, b in [(True, False)] + [(False, False)] * (e or (k and hs)) + [(True, True)] * c1 + [(False, True)] * (c1 and (e or (k and hs))) for s in seps] + [(n, b, s, True, sa) for sa in sas for n in ((False,) if sa == "*" else (True,) if (not e or (sa[0] == "!" and len(sas) <= 3)) else (True, False)) for b in ((False, True) if c1 and ((not e) or len(sas) <= 7 or sa in ("*", "3")) else (False,)) for s in seps]
 def _normalize_views(text):
     seen, smap, both_sep, r1, r1_seen = {text}, {}, set(), [], set()
     def emit(s):
         if s not in seen: seen.add(s); yield s
-    cleaned = _clean(text); yield from emit(cleaned); v0 = _norm(cleaned); yield from emit(v0)
-    for m in (_strip_modes(cleaned, _ansi_sig(cleaned)) if _NEED_STRIP.search(cleaned) else ()):
+    cleaned = _clean(text); yield from emit(cleaned); v0 = _norm(cleaned); yield from emit(v0); sig0 = _ansi_sig(cleaned) if _NEED_STRIP.search(cleaned) else None; hi0 = bool(sig0 and len(sig0[3]) > 7)
+    for m in (_strip_modes(cleaned, sig0) if sig0 else ()):
         s = _strip_ansi(cleaned, nested=m[0], bare_csi=m[1], sep=m[2], skip_strs=m[3], str_ab=m[4]); yield from emit(s); vs = _norm(s); yield from emit(vs)
-        if ("%" in vs or "\\" in vs) and smap.setdefault(vs, m)[2] != m[2]: both_sep.add(vs)
+        if (not m[4] or len(sig0[3]) <= 4) and ("%" in vs or "\\" in vs) and smap.setdefault(vs, m)[2] != m[2]: both_sep.add(vs)
+        elif m[4] and len(sig0[3]) > 4 and (m[2] or not hi0) and ("%" in vs or "\\" in vs) and vs not in smap and (nd := _norm(d0 := _dec(vs, 2, False))) not in seen: yield from emit(nd); yield from (emit(_norm(_strip_ansi(_clean(d0), bare_csi="\x9b" in d0, sep=m[2]))) if (not hi0 or "\x9b" in d0) and _NEED_STRIP.search(d0) else ())
     def dec_outs(v):
         raw = _norm(raw) if ("@" in (raw := unquote(v) if ("%" in v and _PCT_HEX.search(v)) else v) or (":" in raw and ("%" in raw or "\\" in raw) and "file:" in raw.lower())) else raw; u1 = _HEX_12.sub(_decode_hex, raw) if "\\" in raw else raw
         return [u1] + ([u2] if "\\\\" in raw and (u2 := _HEX_ESC.sub(_decode_hex, raw.replace("\\\\", "\\"))) != u1 else []) + ([u3] if "\\\\\\" in raw and (u3 := _HEX_ESC.sub(_decode_hex, _BS_RUN.sub(r"\\", raw))) not in (u1, u2 if "\\\\" in raw else u1) else [])
@@ -198,13 +198,14 @@ def _normalize_views(text):
                 continue
             sg = _ansi_sig(cn); sg0 = sg if idx == 0 else sg0
             if mode is None and idx == 0 and c != v and ("%" in c or "\\" in c) and c not in r1_seen: r1_seen.add(c); r1.append((c, None))
-            ms = (_strip_modes(cn, sg) if (idx == 0 or sg != sg0) else [(True, False, True, True, ""), (True, False, False, True, "")]) if mode is None else ([m for m in _strip_modes(cn, sg) if (m[2] == mode[2] or (add_f and not m[2])) and (not m[4] or (std_m and len(sg[3]) <= 3) or ((m[0] or m[0] == mode[0]) and (not m[1] or m[1] == mode[1]) and ((not mode[4] and len(sg[3]) <= 3) or m[4] == mode[4] or m[4] == "3")))] or [mode]) if (idx == 0 or sg != sg0) else [mode]
+            ms = ([m for m in _strip_modes(cn, sg) if not (smap and m[4] and hi0 and len(sg[3]) > 7)] if (idx == 0 or sg != sg0) else [(True, False, True, True, ""), (True, False, False, True, "")]) if mode is None else ([m for m in _strip_modes(cn, sg) if (m[2] == mode[2] or (add_f and not m[2]) or (not mode[2] and m == (True, False, True, True, ""))) and ((not m[4] and (std_m or (m[0] and m[3]) or (m[0] != mode[0]) + (m[1] != mode[1]) + (m[3] != mode[3]) <= 1)) or (m[4] and ((std_m and (not hi0 or len(sg[3]) <= 7)) or (len(sg[3]) <= 4 and (m[0] or m[0] == mode[0]) and (not m[1] or m[1] == mode[1])))))] or [mode]) if (idx == 0 or sg != sg0) else [mode]
             for m in ms:
                 sc = _norm(_strip_ansi(cn, nested=m[0], bare_csi=m[1], sep=m[2], skip_strs=m[3], str_ab=m[4])); yield from emit(sc)
                 if sc != v and ("%" in sc or "\\" in sc):
                     is_std = m[0] and not m[1] and m[3] and not m[4]
-                    if (idx and sg == sg0) or (mode is not None and m != mode and not (is_std and not mode[4])): yield from emit(_norm(_dec(sc, 1, True)))
-                    elif ((mode is None and (not smap or is_std)) or m == mode or (is_std and not mode[4])) and sc not in r1_seen: r1_seen.add(sc); r1.append((sc, (m[2], add_f, m, mode is None)))
+                    if (idx and sg == sg0) or (mode is not None and m != mode and not (is_std and not mode[1] and mode[3])):
+                        if (nd := _norm(d1 := _dec(sc, 1, False))) not in seen: yield from emit(nd); yield from (emit(_norm(_strip_ansi(_clean(d1), sep=m[2]))) if _NEED_STRIP.search(d1) else ())
+                    elif ((mode is None and (not smap or is_std)) or m == mode or (is_std and not mode[1] and mode[3])) and sc not in r1_seen: r1_seen.add(sc); r1.append((sc, (m[2], add_f, m, mode is None and bool(smap), not is_std)))
     for v, tag in r1:
         sg0 = None
         for idx, nxt in enumerate(dec_outs(v)):
@@ -212,20 +213,20 @@ def _normalize_views(text):
             if "%" in c or "\\" in c: yield from emit(_norm(_dec(c, 1, True)))
             if not _NEED_STRIP.search(nxt) or ((sg := _ansi_sig(cn)) == sg0 and idx): continue
             if not idx: sg0 = sg
-            for m in (_strip_modes(cn, sg) if tag is None else ([m for m in _strip_modes(cn, sg) if m[2] == tag[0] or (tag[1] and not m[2])] if tag[2] is None else ([tag[2]] if tag[3] else list(dict.fromkeys([tag[2], (True, False, tag[0], True, "")] + ([(True, True, tag[0], True, "")] if sg[1] else []) + ([(True, False, tag[0], False, "")] if sg[2] else [])))))): yield from emit(_norm(_strip_ansi(cn, nested=m[0], bare_csi=m[1], sep=m[2], skip_strs=m[3], str_ab=m[4])))
+            for m in ([m for m in _strip_modes(cn, sg) if not (hi0 and m[4] and len(sg[3]) > 7)] if tag is None else ([m for m in _strip_modes(cn, sg) if (m[2] == tag[0] or (tag[1] and not m[2])) and not (hi0 and m[4] and len(sg[3]) > 7)] if tag[2] is None else ([tag[2]] if tag[3] else list(dict.fromkeys([tag[2], (True, False, tag[0], True, "")] + ([] if tag[4] else ([(True, True, tag[0], True, "")] if sg[1] else []) + ([(True, False, tag[0], False, "")] if sg[2] else []) + ([(True, True, tag[0], False, "")] if sg[1] and sg[2] else []))))))): yield from emit(_norm(_strip_ansi(cn, nested=m[0], bare_csi=m[1], sep=m[2], skip_strs=m[3], str_ab=m[4])))
 def _path_hit(t): return any(m.group("home") is not None or (m.end() < len(t) and t[m.end()] == "\\" and _MIXED_HOME.search(t[m.start() + sl if (sl := m.group(0).find("/", m.group(0).find("://") + 3)) != -1 else m.end():_TOKEN_TAIL.match(t, m.end(), ms[idx + 1].start() if idx + 1 < len(ms) else len(t)).end()])) for ms in (list(PATH_START.finditer(t)),) for idx, m in enumerate(ms))
 @functools.lru_cache(maxsize=512)
 def _match_chunk(t): return _path_hit(t) or ("\\" in t and (b := _BOUNDARY_ESC.sub(" ", _FILE_USERINFO.sub(r"\1", sv) if ((sv := t.replace("\\/", "/") if "\\/" in t else t) != t and "@" in sv) else sv)) != t and _path_hit(b))
-def _match_home(text):
+def _match_home(text, ok=None):
     if ("users/" not in (tl := text.lower() if text.isascii() else text.casefold()) and "users\\" not in tl and "home/" not in tl and "home\\" not in tl) or not _HOME_HINT.search(text): return False
-    if "volumes" in text.lower() or " " not in text: return _match_chunk(text)
-    for hm in _HOME_HINT.finditer(text):
-        lo = text.rfind(" ", 0, hm.start()) + 1
-        if lo and ("\x1b" in text[max(0, lo - 16):lo] or "\x9b" in text[max(0, lo - 16):lo]): lo = max(0, text.rfind("\x1b", 0, lo), text.rfind("\x9b", 0, lo))
-        if _match_chunk(text[lo:None if (hi := text.find(" ", hm.end())) == -1 else hi]): return True
-    return False
+    if " " not in text: return _match_chunk(text)
+    chk = lambda rx: any(_match_chunk(ch) or (ok is not None and ok.add(ch)) for hm in rx.finditer(text) for lo, hi in ((text.rfind(" ", 0, hm.start()) + 1, text.find(" ", hm.end())),) for ch in (text[(max(0, text.rfind("\x1b", 0, lo), text.rfind("\x9b", 0, lo)) if lo and ("\x1b" in text[max(0, lo - 16):lo] or "\x9b" in text[max(0, lo - 16):lo]) else lo):None if hi == -1 else hi],) if ok is None or ch not in ok)
+    if ("volumes/" in tl or "volumes\\" in tl) and chk(_VOL_HINT): return True
+    if ("\x1b" in text or "\x9b" in text) and _CSI_SP.search(text): return chk(_HOME_HINT)
+    ts = set(text.split(" ")) - ok if ok is not None else set(text.split(" "))
+    return True if any(_HOME_HINT.search(tok) and _match_chunk(tok) for tok in ts) else (bool(ok.update(ts)) if ok is not None else False)
 def _kmatch(t): return ("sk-" in t or "AKIA" in t or "gh" in t or "xox" in t or "AIza" in t or "-----BEGIN " in t) and bool(KEYS.search(t))
-def has_home_path(text): return _match_home(text) or (not (text.isascii() and "%" not in text and "\\" not in text and not CONTROL.search(text) and not ("@" in text and "file:" in text.lower())) and any(_match_home(v) for v in _normalize_views(text)))
+def has_home_path(text): return _match_home(text, ok := set()) or (not (text.isascii() and "%" not in text and "\\" not in text and not CONTROL.search(text) and not ("@" in text and "file:" in text.lower())) and any(_match_home(v, ok) for v in _normalize_views(text)))
 def _has_key(text): return _kmatch(text) or (not (text.isascii() and "%" not in text and "\\" not in text and not CONTROL.search(text)) and any(_kmatch(v) for v in _normalize_views(text)))
 def shown(text, also="\\|`"):
     sub, hk = (KEYS.sub("[redacted]", t) if _kmatch(t := str(text)) else t), False
@@ -234,10 +235,10 @@ def shown(text, also="\\|`"):
         if h: return "[redacted home-directory path]"
     return "[redacted]" if hk else "".join(c if c.isprintable() and c not in also and c not in "<>" else f"\\x{ord(c):02x}" if ord(c) < 256 else f"\\u{ord(c):04x}" if ord(c) < 65536 else f"\\U{ord(c):08x}" for c in sub).replace("##[", "#\\x23[")
 def _scan_line(line):
-    hk, hh = _kmatch(line), _match_home(line)
+    ok = set(); hk, hh = _kmatch(line), _match_home(line, ok)
     if (hk and hh) or (line.isascii() and "%" not in line and "\\" not in line and not CONTROL.search(line) and not ("@" in line and "file:" in line.lower())): return hk, hh
     for v in _normalize_views(line):
-        hk, hh = hk or _kmatch(v), hh or _match_home(v)
+        hk, hh = hk or _kmatch(v), hh or _match_home(v, ok)
         if hk and hh: break
     return hk, hh
 def scan_text(label, text): return [m for i, ln in enumerate(text.split("\n"), 1) for hk, hh in (_scan_line(ln),) for m in (([f"key shape at {label}:{i}"] if hk else []) + ([f"home-directory path at {label}:{i} (use a relative path or an environment variable)"] if hh else []))]
