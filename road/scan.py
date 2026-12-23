@@ -496,10 +496,10 @@ _CLOSED_OSC_SGR = re.compile(
 )
 _SGR_SEQ = re.compile(r"\x1b\[[0-9;]*m")
 _SIMPLE_CLOSED_ST_RUNS = tuple(
-    re.compile(rf"(?:\x1b{k}[^\x1b\x18\x1a\x80-\x9f]*\x1b\\){{2,}}") for k in ("P", "X", "^", "_")
+    re.compile(rf"(?:\x1b{re.escape(k)}[^\x1b\x18\x1a\x80-\x9f]*\x1b\\){{2,}}") for k in ("P", "X", "^", "_")
 )
 _SIMPLE_CLOSED_ST_ANY = tuple(
-    re.compile(rf"\x1b{k}[^\x1b\x18\x1a\x80-\x9f]*\x1b\\") for k in ("P", "X", "^", "_")
+    re.compile(rf"\x1b{re.escape(k)}[^\x1b\x18\x1a\x80-\x9f]*\x1b\\") for k in ("P", "X", "^", "_")
 )
 _HDR_OPEN_TAIL = re.compile(r"(?:\x1b(?:\[[\x20-\x3f]*|[\x20-\x2f]+|[\$%()\-*+./])?|\x9b[\x20-\x3f]*)\Z")
 
@@ -1803,6 +1803,7 @@ def _normalize_views(text):
     smap = {}
     both_sep = set()
     seen_d0 = set()
+    seen_d1 = set()
     r1 = []
     r1_seen = set()
 
@@ -1868,6 +1869,7 @@ def _normalize_views(text):
     pass1_items = list(smap.items())
     if ("%" in v0 or "\\" in v0) and v0 not in smap:
         pass1_items.append((v0, None))
+    heavy0 = bool(sig0 and sig0[0] and sig0[1] and sig0[2] and len(smap) > 8)
 
     for v, mode in pass1_items:
         sg0 = None
@@ -1896,7 +1898,7 @@ def _normalize_views(text):
             elif hi0 and len(sg[3]) > 12 and not std_m:
                 ms = [mode]
             elif idx == 0 or sg != sg0:
-                small_sg = len(sg[3]) <= 7 and not hi0
+                small_sg = len(sg[3]) <= 7 and not hi0 and not heavy0
                 ms = [
                     m for m in _strip_modes(cn, sg)
                     if (m[2] == mode[2] or (add_f and not m[2]) or (not mode[2] and m == (True, False, True, True, "")))
@@ -1934,24 +1936,27 @@ def _normalize_views(text):
                             yield from emit(nd)
                             if _NEED_STRIP.search(d1):
                                 cd1 = _clean(d1)
-                                sg1 = _ansi_sig(cd1)
-                                d1_modes = [(True, False, m[2], True, "")]
-                                if len(sg1[3]) <= 7 and not (hi0 and len(sg[3]) > 7):
-                                    if sg1[0] or sg1[2]:
-                                        d1_modes.append((False, False, m[2], True, ""))
-                                    if sg1[2]:
-                                        d1_modes.append((True, False, m[2], False, ""))
-                                        d1_modes.append((False, False, m[2], False, ""))
-                                    if sg1[1]:
-                                        d1_modes.append((True, True, m[2], True, ""))
+                                key1 = (cd1, m[2])
+                                if key1 not in seen_d1:
+                                    seen_d1.add(key1)
+                                    sg1 = _ansi_sig(cd1)
+                                    d1_modes = [(True, False, m[2], True, "")]
+                                    if len(sg1[3]) <= 7 and not (hi0 and len(sg[3]) > 7) and not heavy0:
                                         if sg1[0] or sg1[2]:
-                                            d1_modes.append((False, True, m[2], True, ""))
-                                    if sg1[3]:
-                                        for sm in _strip_modes(cd1, sg1, False):
-                                            if sm[4]:
-                                                d1_modes.append((sm[0], sm[1], m[2], sm[3], sm[4]))
-                                for dm in dict.fromkeys(d1_modes):
-                                    yield from emit(_norm(_strip_ansi(cd1, nested=dm[0], bare_csi=dm[1], sep=dm[2], skip_strs=dm[3], str_ab=dm[4])))
+                                            d1_modes.append((False, False, m[2], True, ""))
+                                        if sg1[2]:
+                                            d1_modes.append((True, False, m[2], False, ""))
+                                            d1_modes.append((False, False, m[2], False, ""))
+                                        if sg1[1]:
+                                            d1_modes.append((True, True, m[2], True, ""))
+                                            if sg1[0] or sg1[2]:
+                                                d1_modes.append((False, True, m[2], True, ""))
+                                        if sg1[3]:
+                                            for sm in _strip_modes(cd1, sg1, False):
+                                                if sm[4]:
+                                                    d1_modes.append((sm[0], sm[1], m[2], sm[3], sm[4]))
+                                    for dm in dict.fromkeys(d1_modes):
+                                        yield from emit(_norm(_strip_ansi(cd1, nested=dm[0], bare_csi=dm[1], sep=dm[2], skip_strs=dm[3], str_ab=dm[4])))
                     elif ((mode is None and (not smap or is_std)) or m == mode or (is_std and not mode[1] and mode[3])) and sc not in r1_seen:
                         r1_seen.add(sc)
                         r1.append((sc, (m[2], add_f, m, mode is None and bool(smap) and len(sg[3]) > 4, not is_std)))
@@ -1986,7 +1991,7 @@ def _normalize_views(text):
                 base_ms = [tag[2], (True, False, tag[0], True, "")]
                 if allow_nested_f and (sg[0] or sg[2]):
                     base_ms.append((False, False, tag[0], True, ""))
-                if not tag[4] or (allow_nested_f and not hi0):
+                if not tag[4] or (allow_nested_f and not hi0 and not (heavy0 and len(r1) > 12)):
                     if sg[1]:
                         base_ms.append((True, True, tag[0], True, ""))
                         if allow_nested_f and (sg[0] or sg[2]):
