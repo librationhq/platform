@@ -120,6 +120,7 @@ class Post3466ConsolePgTests(unittest.TestCase):
                 (T1,),
             )
             cls.dean_id = str(cur.fetchone()[0])
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T2,))
             cur.execute(
                 "INSERT INTO spine.operators (tenant_id, handle, display_name, password_hash, active) "
                 "VALUES (%s, 't2-operator', 'Fictional T2 Seat', "
@@ -129,6 +130,16 @@ class Post3466ConsolePgTests(unittest.TestCase):
                 (T2,),
             )
             cls.t2_op_id = str(cur.fetchone()[0])
+            # #636 requires an active approver grant on the caller's own tenant
+            # before probing spine.notices; keep the cross-tenant 404 isolation
+            # check strict rather than weakening notice approval authority.
+            cur.execute(
+                "INSERT INTO spine.operator_roles (tenant_id, handle, role, zone, granted_by) "
+                "VALUES (%s, 't2-operator', 'approver', NULL, 'post3466-setup') "
+                "ON CONFLICT DO NOTHING",
+                (T2,),
+            )
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
 
     def _db_now(self) -> datetime:
         with self.conn.cursor() as cur:

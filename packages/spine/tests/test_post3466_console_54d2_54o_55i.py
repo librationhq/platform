@@ -163,6 +163,10 @@ class _TxConn:
     def cursor(self):
         return _TxCursor(self)
 
+    def execute(self, sql: str, params=None):
+        with self.cursor() as cur:
+            return cur.execute(sql, params)
+
     @contextmanager
     def transaction(self):
         self.tx_events.append("begin")
@@ -1219,6 +1223,52 @@ class AttackerRound1HardeningTests(unittest.TestCase):
         self.assertEqual(conn_ok.info.transaction_status, TransactionStatus.IDLE)
         # Shield check + telemetry snapshot = two clean begin/commit transactions.
         self.assertEqual(conn_ok.tx_events, ["begin", "commit", "begin", "commit"])
+
+        # P1-2b: _open_conn / _open_shield_conn / _open_handoff_conn must NOT
+        # swallow a runtime TypeError raised inside a tenant_id-accepting helper
+        # and retry zero-arg, while still supporting plain and @contextmanager
+        # 0-arg test doubles.
+        for attr, opener in (
+            ("_conn", console_api._open_conn),
+            ("_shield_conn", console_api._open_shield_conn),
+            ("_handoff_conn", console_api._open_handoff_conn),
+        ):
+            def _boom_plain(tenant_id=None):
+                raise TypeError("boom")
+
+            @contextmanager
+            def _boom_cm(tenant_id=None):
+                raise TypeError("boom")
+                yield  # pragma: no cover
+
+            def _boom_inner_kwarg(tenant_id=None):
+                def _inner():
+                    pass
+                _inner(tenant_id=tenant_id)  # type: ignore[call-arg]
+
+            @contextmanager
+            def _zero_cm():
+                yield "ok-cm"
+
+            def _zero_plain():
+                return "ok-plain"
+
+            for bad in (_boom_plain, _boom_cm, _boom_inner_kwarg):
+                with self.subTest(attr=attr, bad=bad.__name__):
+                    with mock.patch.object(console_api, attr, bad):
+                        with self.assertRaises(TypeError):
+                            cm = opener(TENANT_A)
+                            if hasattr(cm, "__enter__"):
+                                with cm:
+                                    pass
+
+            with self.subTest(attr=attr, ok="zero_plain"):
+                with mock.patch.object(console_api, attr, _zero_plain):
+                    self.assertEqual(opener(TENANT_A), "ok-plain")
+            with self.subTest(attr=attr, ok="zero_cm"):
+                with mock.patch.object(console_api, attr, _zero_cm):
+                    with opener(TENANT_A) as val:
+                        self.assertEqual(val, "ok-cm")
 
         # 2. OperationalError & InterfaceError inside breaker.is_open -> db_reachable=False & IDLE!
         for exc_cls in (psycopg.OperationalError, psycopg.InterfaceError):
