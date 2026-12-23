@@ -26,7 +26,7 @@ stays only in a session's scratch folder. (Where hold-close material is open to 
 ## How many at once
 
 As many as the machine and the account carry, measured, not guessed: agents write code in their own clones and leave the heavy suite to CI.
-Measured in November 2026 on a 16 GB laptop: five agents at once, two of them with a database container. Measure again on a new machine
+Measured in December 2026 on a 24 GB / 10-CPU machine: five agents at once, four of them with a database container. Measure again on a new machine
 and replace these two numbers and their date. As an account's limit nears, finish reviews and merges in flight first and start no new maker.
 
 ## Your standing acts

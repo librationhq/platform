@@ -50,7 +50,6 @@ ROAD_TEST_WALL_CLASSES = frozenset({
     "WALL-CHECKS",
     "WALL-LAW",
     "WALL-FOUNDER",
-    "WALL-WORDS",
     "FLOOR-TEST",
     "UNKNOWN",
 })
@@ -71,6 +70,7 @@ ROAD_TEST_EXTRA_FILES = frozenset({
     "tools/runner_observation_test.py",
     "tools/runner_observation.py",
     "tools/runner_shadow.py",
+    "tools/suite_weights.tsv",
     "db/apply_harness.py",
     "db/bootstrap.py",
     "db/__init__.py",
@@ -134,14 +134,19 @@ def needs_road_tests(changes, *, event_name=None, force=False, tree=None):
         if not norm or not norm.strip():
             return True
         try:
-            folded = "/".join(tier._folded_norm(norm))
+            folded_parts = tier._folded_norm(norm)
+            folded = "/".join(folded_parts)
             if not folded:
                 return True
-            klass = tier.measure(cleaned, path_map)[0]
+            if folded_parts != tuple(part.casefold() for part in norm.split("/")):
+                return True
+            klass, rule, needs = tier.measure(cleaned, path_map)
         except Exception:
             return True
         if klass in ROAD_TEST_WALL_CLASSES or klass.startswith("WALL-"):
-            return True
+            if (klass != "WALL-WORDS" or rule is None or not rule["re"].fullmatch(folded)
+                    or "attack" in needs or "founder" in needs):
+                return True
         if folded.startswith("packages/spine/tests/") and status.strip()[:1].upper() in {"D", "R"}:
             return True
         if folded in ROAD_TEST_FILES or folded in ROAD_TEST_EXTRA_FILES:

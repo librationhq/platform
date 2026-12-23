@@ -187,7 +187,7 @@ SCRATCH_WEIGHTS = {"test_scratch": 1.0, "test_weighed_1": 5.0,
 
 
 def _weights_text(weights: dict) -> str:
-    return ("# road/suite_weights.tsv: module, seconds. A scratch copy.\n"
+    return ("# tools/suite_weights.tsv: module, seconds. A scratch copy.\n"
             + "".join(f"{m}\t{s:.1f}\n" for m, s in weights.items()))
 
 
@@ -218,8 +218,8 @@ def _scratch(verdict: str = "self.assertTrue(True)", *,
         for module in SCRATCH_WEIGHTS:
             if module != "test_scratch":
                 (tests / f"{module}.py").write_text(PASSING_MODULE)
-        (root / "road").mkdir()
-        (root / "road" / "suite_weights.tsv").write_text(
+        (root / "tools").mkdir()
+        (root / "tools" / "suite_weights.tsv").write_text(
             _weights_text(SCRATCH_WEIGHTS))
     return root
 
@@ -1337,7 +1337,7 @@ class GuardWitnessTest(unittest.TestCase):
         real gate only); restored → GREEN, and the deal is announced.
         """
         root = _scratch(its_own_repo=True)
-        weights = root / "road" / "suite_weights.tsv"
+        weights = root / "tools" / "suite_weights.tsv"
         bin_dir, _log = _decoy_docker(root)
         runner = root / "evals" / RUNNER.name
         lock = str(root / "lock")

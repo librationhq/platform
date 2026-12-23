@@ -420,6 +420,34 @@ class Supplement(unittest.TestCase):
         self.edit("deciding", "jobs.json", lambda v: v["jobs"][0].update(run_attempt=True))
         self.reject("attempt")
 
+    def test_unscheduled_sixteen_shard_suite_and_fixed_pair_is_accepted(self):
+        self.edit(
+            "deciding",
+            "jobs.json",
+            lambda v: v["jobs"][0].update(name="suite ${{ matrix.group }} of 16"),
+        )
+        got = self.run_cli()
+        self.assertEqual(got.returncode, 0, got.stderr)
+        self.observer_accepts(got.stdout)
+
+    def test_mixed_unscheduled_eight_and_sixteen_shard_suite_jobs_are_refused(self):
+        # Mixed "of 8" + "of 16" without "fixed"
+        self.edit(
+            "deciding",
+            "jobs.json",
+            lambda v: v["jobs"][1].update(name="suite ${{ matrix.group }} of 16"),
+        )
+        self.reject("unscheduled")
+        # Restore "fixed" and add a third skipped job ("of 8" + "of 16" + "fixed")
+        def add_third(v):
+            v["jobs"][1]["name"] = "fixed"
+            extra = dict(v["jobs"][0], id=198, name="suite ${{ matrix.group }} of 16")
+            v["jobs"].insert(1, extra)
+            v["total_count"] = len(v["jobs"])
+
+        self.edit("deciding", "jobs.json", add_third)
+        self.reject("unscheduled")
+
 
 if __name__ == "__main__":
     unittest.main()

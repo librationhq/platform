@@ -5,13 +5,13 @@
     suite.py run     --tree T --job K/N [--workers W] [--receipt-dir DIR]   time every module, optionally record outer test failures
     suite.py fixed   --tree T                               the oracle's own rows that need a database, once
     suite.py image   --tree T                               the test database's image, as the test helper names it
-    suite.py weights [--tree T] FILE...                     rewrite road/suite_weights.tsv from runs' output
+    suite.py weights [--tree T] FILE...                     rewrite tools/suite_weights.tsv from runs' output
 
 The modules are `packages/spine/tests/test*.py` of the tree under check (the flat glob the oracle's own runner
 uses). A module has NO DATABASE when neither it nor any module of that folder it imports, at any remove, imports
 `db_util`, the one helper that starts the test database. Nothing is listed by hand.
 
-The deal: longest module first, each to the lightest group so far, by `road/suite_weights.tsv` (module, seconds
+The deal: longest module first, each to the lightest group so far, by `tools/suite_weights.tsv` (module, seconds
 on GitHub's 2-CPU runner). A module the file does not know is dealt after the others, to the lightest group.
 `run` deals N x W groups and job K takes the K-th W of them, one process each, each with its own database
 (SPINE_TEST_WORKER 1..W): the heaviest groups share a job, since a job lasts as long as its heaviest group.
@@ -45,7 +45,7 @@ else:
 TESTS, PKG = "packages/spine/tests", "packages.spine.tests"
 MAX_WORKERS = unittest_receipt.MAX_WORKERS
 HELPER = "db_util"
-WEIGHTS = os.path.join(HERE, "suite_weights.tsv")
+WEIGHTS = os.path.join(os.path.dirname(HERE), "tools", "suite_weights.tsv")
 MARK = "ROAD-SECONDS"
 SUITE_ROW = "spine-statespec"  # the oracle's row the suite's jobs replace
 FAST_ROWS = ("canon-pins",)    # the oracle's rows road/check-fast runs
@@ -418,7 +418,7 @@ def cmd_weights(tree, files):
     if tree:
         weights = {m: s for m, s in weights.items() if m in set(discover(tree))}
     with open(WEIGHTS + ".new", "w", encoding="utf-8") as fh:
-        fh.write("# road/suite_weights.tsv: module, seconds on GitHub's 2-CPU runner. Written by `road/suite.py weights`\n"
+        fh.write("# tools/suite_weights.tsv: module, seconds on GitHub's 2-CPU runner. Written by `road/suite.py weights`\n"
                  "# from the ROAD-SECONDS lines of suite runs; never edited by hand. Read by road/suite.py's deal.\n")
         for m in sorted(weights, key=lambda m: (-weights[m], m)):
             fh.write(f"{m}\t{weights[m]:.1f}\n")

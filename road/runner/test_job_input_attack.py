@@ -90,11 +90,7 @@ class JobInputCarriesTheCheckedOutTree(unittest.TestCase):
         self.assertEqual(members.get("tree/packages/spine/tests/golden/fictional_ca.pem"), CERTIFICATE,
                          "the packer exited 0 but withheld a tracked file the suite checkout carries")
 
-    @unittest.expectedFailure
     def test_a_tracked_name_longer_than_a_ustar_name_field_is_packed(self):
-        """EXPECTED_FAILURE: A tracked file name longer than USTAR's 100-byte name field (none today: the longest tracked path is 77 bytes); the packer then refuses the whole input as unsafe.
-        EXPECTED_FAILURE_PATH: road/runner/job_input.py
-        """
         name = "docs/" + "fictional-long-name-" * 6 + ".md"
         sha = self.commit({"src/example.txt": b"fictional@example.edu\n", name: b"fictional\n"})
         members = self.pack(self.protected_checkout(sha), sha)

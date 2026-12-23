@@ -359,7 +359,9 @@ class TheMap(unittest.TestCase):
                                       "since": "26aeddcf171f41c6f088bbb0d23c2dc4167eae81"})
         self.assertEqual(tier.LADDER_CLASSES, ("PRODUCT", "TEST"))  # FLOOR and the probes are never on the ladder
         active = [r for r in M["rules"] if r["class"] == "INSTRUMENT" and not r["retired"]]
-        self.assertEqual([r["glob"] for r in active], ["ROUTINE_OPERATIONS.md", "ROUTINE_OPERATIONS.md/**"])
+        self.assertEqual([r["glob"] for r in active],
+                         ["ROUTINE_OPERATIONS.md", "ROUTINE_OPERATIONS.md/**",
+                          "tools/suite_weights.tsv", "tools/suite_weights.tsv/**"])
         for rule in active:
             self.assertTrue(rule["fold"], rule["glob"])
             self.assertTrue(rule["re"].flags & re.IGNORECASE, rule["glob"])
@@ -402,6 +404,23 @@ class TheMap(unittest.TestCase):
         mixed = [("M", routine), ("M", "OPERATIONS.md")]
         self.assertEqual(needs_of(mixed, trust_states=widened), SAF)
         self.assertEqual(tier.classify("docs/ROUTINE_OPERATIONS.md", M)[0], "PROSE")
+
+    def test_suite_weights_always_uses_exact_head_review_and_suite(self):
+        widened = {"PRODUCT": "AFTER", "TEST": "AFTER"}
+        for path in (
+            "tools/suite_weights.tsv",
+            "tools/Suite_Weights.tsv",
+            "TOOLS/SUITE_WEIGHTS.TSV",
+            "tools/suite_weights.tsv/x",
+            "tools/suite_weights.ts\u200bv",
+            "tools/suite_weights.ts\u200bv/x",
+        ):
+            with self.subTest(path=path):
+                klass, _rule, needs = tier.measure(path, M)
+                self.assertEqual(klass, "INSTRUMENT")
+                self.assertEqual(needs, SA)
+                for status in ("A", "M", "D"):
+                    self.assertEqual(needs_of([(status, path)], trust_states=widened), SA)
 
     def test_the_widening_of_trust_is_switched_off_as_the_road_lands(self):
         """Locked, like the wall list: the switch of the law's section 5 is OFF in the map as it lands, and a
