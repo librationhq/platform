@@ -876,6 +876,9 @@ class ChannelDownDegradedDrill(unittest.TestCase):
             self.app_conn, tenant_id=CHANNEL_DOWN_TENANT,
             window_at=BUSINESS_HOURS, now=now)
         self.assertEqual(paged["high_need_pages"], 1, paged)
+        # Migration 0172: the 3-recipient SMS outage (2 failed + 1 ambiguous)
+        # also lawfully triggers one harm_risk_notify page.
+        self.assertEqual(paged["harm_risk_pages"], 1, paged)
 
         # 4. A named human resolves the high-need last-inch task and
         #    acknowledges the high-need page; ordinary task remains open.
@@ -900,6 +903,25 @@ class ChannelDownDegradedDrill(unittest.TestCase):
             hn_page_id = cur.fetchone()[0]
         acknowledge_page(
             self.app_conn, tenant_id=CHANNEL_DOWN_TENANT, page_id=hn_page_id,
+            actor_ref=self.ONCALL_PRIMARY)
+
+        # Acknowledge the lawfully triggered harm_risk_notify page
+        # (notify_dead_letter_surge) so test_b only exercises the stale-card page.
+        with self.app_conn.cursor() as cur:
+            cur.execute(
+                "SELECT p.page_id::text, e.signal_kind "
+                "FROM spine.pages p "
+                "JOIN spine.harm_risk_episodes e "
+                "  ON e.tenant_id = p.tenant_id AND e.page_id = p.page_id "
+                "WHERE p.tenant_id = %s AND p.subject_kind = 'harm_risk_notify' "
+                "  AND p.acked_at IS NULL",
+                (CHANNEL_DOWN_TENANT,))
+            hr_rows = cur.fetchall()
+        self.assertEqual(len(hr_rows), 1, hr_rows)
+        hr_page_id, hr_signal_kind = hr_rows[0]
+        self.assertEqual(hr_signal_kind, "notify_dead_letter_surge")
+        acknowledge_page(
+            self.app_conn, tenant_id=CHANNEL_DOWN_TENANT, page_id=hr_page_id,
             actor_ref=self.ONCALL_PRIMARY)
 
         # 5. Past RECONCILIATION_WINDOW, reconcile_ambiguous queues the one
@@ -987,6 +1009,9 @@ class ChannelDownDegradedDrill(unittest.TestCase):
             self.app_conn, tenant_id=CHANNEL_DOWN_TENANT,
             window_at=AFTER_HOURS, now=now)
         self.assertEqual(page_out["pages_sent"], 1, page_out)
+        # Still-open notify_dead_letter_surge episode from test_a deduplicates
+        # (and standalone runs have no outage), so zero new harm-risk pages fire.
+        self.assertEqual(page_out.get("harm_risk_pages", 0), 0, page_out)
 
         with self.app_conn.cursor() as cur:
             cur.execute(
