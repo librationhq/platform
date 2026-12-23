@@ -1,4 +1,5 @@
 """Check Python wheel hashes, Dockerfile base images and the test database image."""
+import os
 from pathlib import Path
 import re
 
@@ -35,19 +36,27 @@ DOCKERFILE_VERBS = frozenset({
 
 
 def locked_wheels(path):
-    path = Path(path)
-    raw = path.read_bytes()
+    if isinstance(path, (str, os.PathLike)):
+        path = Path(path)
+        raw = path.read_bytes()
+    elif hasattr(path, "read_bytes"):
+        raw = path.read_bytes()
+    elif hasattr(path, "read_text"):
+        raw = path.read_text(encoding="utf-8").encode("utf-8")
+    else:
+        raise TypeError(f"unsupported lock path object: {type(path).__name__}")
+    label = getattr(path, "name", str(path))
     if raw.startswith(_BOMS):
-        raise ValueError(f"{path.name} must not contain a byte order mark")
+        raise ValueError(f"{label} must not contain a byte order mark")
     if any(not (0x20 <= b <= 0x7E or b in (0x09, 0x0A)) for b in raw):
-        raise ValueError(f"{path.name} must contain only printable ASCII, tab, and LF bytes")
+        raise ValueError(f"{label} must contain only printable ASCII, tab, and LF bytes")
     decoded = raw.decode("ascii")
     if _PEP263_COOKIE.search(decoded):
-        raise ValueError(f"{path.name} must not declare a PEP-263 encoding cookie")
+        raise ValueError(f"{label} must not declare a PEP-263 encoding cookie")
     lines = decoded.split("\n")
     for line in lines:
         if line.lstrip(" \t").startswith("#") and (line.endswith("\\") or line.rstrip(" \t").endswith("\\")):
-            raise ValueError(f"{path.name} comment line must not end with a line continuation")
+            raise ValueError(f"{label} comment line must not end with a line continuation")
     options = set()
     pins = {}
     # pip joins continued lines before stripping whitespace-delimited inline comments.
@@ -61,13 +70,13 @@ def locked_wheels(path):
             continue
         pin = PIN.fullmatch(words[0])
         if not pin or len(words) < 2 or any(not HASH.fullmatch(word) for word in words[1:]):
-            raise ValueError(f"{path.name} logical line {number} needs an exact version and SHA-256 hashes")
+            raise ValueError(f"{label} logical line {number} needs an exact version and SHA-256 hashes")
         name = re.sub(r"[-_.]+", "-", pin[1]).lower()
         if name in pins:
-            raise ValueError(f"{path.name} repeats {name}")
+            raise ValueError(f"{label} repeats {name}")
         pins[name] = (pin[2], {word.removeprefix("--hash=sha256:") for word in words[1:]})
     if options != OPTIONS or not pins:
-        raise ValueError(f"{path.name} needs pinned wheels and hash-required installation")
+        raise ValueError(f"{label} needs pinned wheels and hash-required installation")
     return pins
 
 

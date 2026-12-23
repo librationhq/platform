@@ -2339,6 +2339,27 @@ class DependencyLocks(Tmp):
         self.assertEqual(verdict, "note")
         self.assertIn("UNKNOWN OCI Dockerfile", detail)
 
+    def test_locked_packages_accepts_in_memory_text_adapter_with_strict_byte_checks(self):
+        class InMemoryLock:
+            def __init__(self, name, text):
+                self.name = name
+                self._text = text
+
+            def read_text(self, encoding="utf-8"):
+                return self._text
+
+        good = InMemoryLock("requirements.txt", self.options + self.pin)
+        self.assertEqual(self.dependencies.locked_packages(good), {"example": "1.0"})
+        for label, bad in (
+            ("utf8 bom", "\ufeff" + self.options + self.pin),
+            ("crlf", (self.options + self.pin).replace("\n", "\r\n")),
+            ("non-ascii", self.options + "# caf\u00e9\n" + self.pin),
+        ):
+            with self.subTest(label=label), self.assertRaises(ValueError):
+                self.dependencies.locked_packages(InMemoryLock("requirements.txt", bad))
+        with self.assertRaises(TypeError):
+            self.dependencies.locked_packages(object())
+
 
 class AdvisoryWatch(Tmp):
     def test_debian_image_watch_reports_only_matched_configuration_platform_and_packages(self):
