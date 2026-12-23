@@ -189,6 +189,7 @@ def _shield_guard_dependencies() -> frozenset[object]:
         console_api._require_non_shield_handoff_operator,
         console_api._require_non_shield_triage_command_operator,
         console_api._require_serious_event_approver,
+        console_api._require_serious_event_stand_down_approver,
         api_operator_commands._require_non_shield_command_lookup_operator,
         app_mod._require_non_shield_console_operator,
         oncall_roster._require_non_shield_roster_operator,

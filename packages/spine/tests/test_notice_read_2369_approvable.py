@@ -24,6 +24,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 from fastapi import HTTPException  # noqa: E402
 
 from packages.spine.api import console_api  # noqa: E402
+from packages.spine.api.session import WitnessedOperator  # noqa: E402
 from packages.spine.console.notice_read import (  # noqa: E402
     CardNotice, _NOTICES, console_approvability, read_notices)
 from packages.spine.notify.compose import OFF_SPAN, record_approval  # noqa: E402
@@ -37,6 +38,7 @@ _NOTICE = "aaaaaaaa-0000-4000-8000-000000002369"
 _SNAP = "bbbbbbbb-0000-4000-8000-000000002369"
 _APPR = "cccccccc-0000-4000-8000-000000002369"
 _NEW_APPR = "dddddddd-0000-4000-8000-000000002369"
+_OPERATOR_ID = "eeeeeeee-0000-4000-8000-000000002369"
 _APPROVED_AT = datetime(2026, 8, 14, 14, 0, tzinfo=timezone.utc)
 
 
@@ -386,7 +388,13 @@ class NoticeReadApprovabilityUnitTest(unittest.TestCase):
                 raise ValueError("template BUILD_AUTHORED refused")
             return "Campus notice about Cadwell Commons."
 
-        operator = SimpleNamespace(handle="dean-okonkwo")
+        operator = WitnessedOperator(
+            operator_id=_OPERATOR_ID,
+            handle="dean-okonkwo",
+            display_name="Dean Okonkwo",
+            tenant_id=_T,
+            campus="meridian-ridge",
+        )
         digest = None
         if renderable:
             with mock.patch("packages.spine.console.notice_read.render_body",
@@ -560,7 +568,13 @@ class NoticeReadApprovabilityUnitTest(unittest.TestCase):
         / `console_approvability` and `POST /api/console/notices/{id}/approve`."""
         mismatches: list[tuple] = []
         render_ok = "Campus notice about Cadwell Commons."
-        operator = SimpleNamespace(handle="dean-okonkwo")
+        operator = WitnessedOperator(
+            operator_id=_OPERATOR_ID,
+            handle="dean-okonkwo",
+            display_name="Dean Okonkwo",
+            tenant_id=_T,
+            campus="meridian-ridge",
+        )
 
         def _fake_render_factory(ok: bool):
             def _fn(_conn, *, tenant_id: str, notice_id: str) -> str:
