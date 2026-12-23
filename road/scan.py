@@ -13,7 +13,7 @@ _FILE_USERINFO, _HEX_ESC, _HEX_U1 = re.compile(r"(?i:(file:(?:/|\\(?!(?:x[0-9a-f
 _BOUNDARY_ESC, _TOKEN_TAIL = re.compile(r"\\[nrtfv](?=(?:[/\\]|(?i:file:)|[A-Za-z][:|]))"), re.compile(r"[^\s\"'`<>,;|()\[\]{}]*+")
 _HOMOGLYPHS = str.maketrans({"\u2044": "/", "\u2215": "/", "\uff0f": "/", "\u29f8": "/", "\u2216": "\\", "\u29f9": "\\", "\uff3c": "\\", "\uff1a": ":"})
 _ESC_STR, _C1_STR, _WS_CTRL, _HEX = {"P", "X", "^", "_"}, {"\x90", "\x98", "\x9e", "\x9f"}, "\t\r\x0b\x0c\x85", frozenset("0123456789abcdefABCDEF")
-_STR_INTRO, _SI_RE, _BS_RUN, _CSI_OPEN, _PCT_HEX = ("\x1b]", "\x1bP", "\x1bX", "\x1b^", "\x1b_", "\x90", "\x98", "\x9d", "\x9e", "\x9f"), re.compile(r"\x1b[\]PX^_]|[\x90\x98\x9d-\x9f]"), re.compile(r"\\{2,}"), re.compile(r"(?:\x1b\[|\x9b)[\x20-\x3f]*+(?![\x40-\x7e])|\x9b[\x40-\x7e]"), re.compile(r"%[0-9A-Fa-f]{2}")
+_STR_INTRO, _SI_RE, _BS_RUN, _CSI_OPEN, _CSI_NEST, _PCT_HEX = ("\x1b]", "\x1bP", "\x1bX", "\x1b^", "\x1b_", "\x90", "\x98", "\x9d", "\x9e", "\x9f"), re.compile(r"\x1b[\]PX^_]|[\x90\x98\x9d-\x9f]"), re.compile(r"\\{2,}"), re.compile(r"(?:\x1b\[|\x9b)[\x20-\x3f]*+(?![\x40-\x7e])|\x9b[\x40-\x7e]"), re.compile(r"(?:\x1b\[|\x9b)[\x20-\x3f]*+(?:[\x00-\x1f\x7f-\x9f]|[^\x00-\x7f])"), re.compile(r"%[0-9A-Fa-f]{2}")
 _OSC_HDR, _OSC_END, _STR_END, _DCS_HDR, _OSC_AB, _STR_AB = re.compile(r"[0-9;]++"), re.compile(r"[\x07\x9c\x18\x1a]|\x1b\\"), re.compile(r"[\x9c\x18\x1a]|\x1b\\"), re.compile(r"[\x30-\x3f]*+[\x20-\x2f]*+[\x40-\x5b\x5d-\x7e]"), re.compile(r"[\x07\x9c\x18\x1a]|\x1b\\|(?=\x1b(?!\\)|[\x80-\x9f])"), re.compile(r"[\x9c\x18\x1a]|\x1b\\|(?=\x1b(?!\\)|[\x80-\x9f])")
 _S, _ACCT, _U_ACCT, _H_ACCT, _PLAIN = r"[\\/]", r"\.*+[\w-]", r"(?!libration-ci(?![\w.-]))\.*+[\w-]", r"(?![nrt](?![\w.-]))\.*+[\w-]", re.compile(r"[\x21-\x24\x26-\x5b\x5d-\x7e]{8,}+")
 _FH, _FHOST_SEG, _WSL_BAD = rf"(?:file:(?:{_S}{{2}}(?:(?:[a-z0-9._-]++|\[[0-9a-f:.]++\])(?::[0-9]++)?)?)?)", frozenset(("users", "home", "private", "var", "mnt", "cygdrive", "system", "volumes", "wsl.localhost", "wsl$", "?", ".", "??", "globalroot", "unc", "device")), frozenset(("private", "var", "mnt", "cygdrive", "system", "volumes"))
@@ -37,6 +37,7 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
     def skip_str(pos, osc, upd=True):
         nonlocal no_osc, no_str
         if pos >= (no_osc if osc else no_str): return pos
+        if (not nested or str_ab) and pos + 1 < n and text[pos] == "\x1b" and (text[pos + 1] in "]PX^_" if str_ab else text[pos + 1] != "\\"): return pos
         if str_ab:
             if not (sc[0][0] <= pos <= sc[0][1]): sc[0] = (pos, m.start() if (m := _SI_RE.search(text, pos)) else n)
             idx = 1 if osc else 2
@@ -134,7 +135,7 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
         if (res := step_ctrl(i, csi, True)) is None: out.append(c); i += 1; continue
         if res == (i, 0): csi = 0; continue
         i, csi = res
-        if not csi and ((sep and needs_sep(out, i)) or key_tail(out, i)): out.append(" "); tok_s = len(out)
+        if not csi and ((sep and needs_sep(out, i)) or (kt and len(out) >= 108 and key_tail(out, i))): out.append(" "); tok_s = len(out)
     return "".join(out)
 def _clean(text): return text if text.isascii() else unicodedata.normalize("NFKC", text).translate(_HOMOGLYPHS)
 def _norm(s): return _FILE_USERINFO.sub(r"\1", s) if "@" in (s := _clean(s)) else s
@@ -171,10 +172,10 @@ def _dec(s, r=2, flat=False, bs=True):
         if (t := _HEX_ESC.sub(_decode_hex, t) if "\\" in t else t) == s: break
         s = t
     return s
-def _ansi_sig(text): return ("\x1b[" in text, "\x9b" in text, hs := any(x in text for x in _STR_INTRO), bool(hs and (m1 := _SI_RE.search(text)) and _SI_RE.search(text, m1.end())))
+def _ansi_sig(text): return (bool(_CSI_NEST.search(text)), "\x9b" in text, hs := any(x in text for x in _STR_INTRO), bool(hs and _OSC_END.search(text) and (m1 := _SI_RE.search(text)) and _SI_RE.search(text, m1.end())))
 def _strip_modes(text, sig=None):
-    e, c1, hs, sa = sig or _ansi_sig(text); seps = (True, False) if any(ch in text for ch in "/\\%:|") else (True,)
-    return [(n, b, s, k, 0) for k in ((True, False) if hs else (True,)) for n, b in [(True, False)] + [(False, False)] * (e or c1 or hs) + [(True, True), (False, True)] * c1 for s in seps] + [(n, b, s, True, 1) for n in (True, False) for b in ((False, True) if c1 else (False,)) for s in seps] * sa
+    e, c1, hs, sa = sig or _ansi_sig(text); seps = (True, False) if any(ch in (text.replace("\x1b\\", "") if "\x1b\\" in text else text) for ch in "/\\%:|") else (False,)
+    return [(n, b, s, k, 0) for k in ((True, False) if hs else (True,)) for n, b in [(True, False)] + [(False, False)] * (e or (k and hs)) + [(True, True)] * c1 + [(False, True)] * (c1 and (e or (k and hs))) for s in seps] + [(n, b, s, True, 1) for n in ((True, False) if e else (True,)) for b in ((False, True) if c1 else (False,)) for s in seps] * sa
 def _normalize_views(text):
     seen, expanded, smap = {text}, set(), {}
     def emit(s):
@@ -190,7 +191,7 @@ def _normalize_views(text):
         s = _strip_ansi(cleaned, nested=m[0], bare_csi=m[1], sep=m[2], skip_strs=m[3], str_ab=m[4]); yield from emit(s); vs = _norm(s); yield from emit(vs)
         if ("%" in vs or "\\" in vs) and vs not in smap: smap[vs] = m; frontier.append((vs, m, -1))
     lost = set(m0) - set(smap.values()); seen_sigs = {(False, sig0)} if not lost else set()
-    lc1, ln0, lks, lsa, lsp = not sig0[1] or any(x[1] for x in lost), not any(sig0[:3]) or any(not x[0] for x in lost), not sig0[2] or any(not x[3] for x in lost), not sig0[3] or any(x[4] for x in lost), any(not x[2] for x in lost)
+    lc1, ln0, lks, lsa, lsp = not sig0[1] or any(x[1] for x in lost), not sig0[0] or any(not x[0] for x in lost), not sig0[2] or any(not x[3] for x in lost), not sig0[3] or any(x[4] for x in lost), any(not x[2] for x in lost)
     for r in range(2):
         nxt_front = []
         for v, mode, lane in frontier:
