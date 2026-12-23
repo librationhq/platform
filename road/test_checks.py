@@ -2289,6 +2289,18 @@ class ProbeEnrollment(Tmp):
         self.assertEqual(key, "predecessor_wall")
         self.assertEqual(values, {"b": pred, "m": self.base})
 
+    def test_retired_floor_test_rule_does_not_enroll_probe(self):
+        first = self.add_probe()
+        put(self.dir, self.path, "updated fictional probe\n")
+        edit = commit(self.dir, "edit probe")
+        rule = f'  {{ glob = "{self.path}", class = "FLOOR-TEST", retired = true }},\n'
+        current = self.map_text.replace("rules = [\n", "rules = [\n" + rule, 1)
+        map_path = put(self.dir, "road/path_map.toml", current)
+        put(self.dir, ".github/CODEOWNERS", codeowners.render(tier.load_map(map_path)))
+        retired_commit = commit(self.dir, "attempt retired enrollment")
+        self.decide_probe_change(first, retired_commit, 2)
+        self.assertNotIn("suite | YES", self.decide_probe_change(first, edit, 2).stdout)
+
 
 class MigrationProbeDiscovery(Tmp):
     def setUp(self):
@@ -2397,6 +2409,56 @@ class MigrationProbeDiscovery(Tmp):
             self.harness.declared_insert_only_tables(self.dir)
         self.assertNotIn("\x1b", str(ctx.exception))
         self.assertIn("invalid migration probe file", str(ctx.exception))
+
+    def test_child_process_isolates_stdio_and_early_exit_and_propagates_query_errors(self):
+        put(self.dir, "apply_probe_stdio.py", textwrap.dedent("""\
+            import os
+            import sys
+            def probe(query):
+                assert sys.stdin.read() == ""
+                os.write(1, b"")
+                print("", end="", flush=True)
+                query("SELECT 'stdio-ok'")
+            """))
+        seen = []
+        self.harness.run_migration_probes(seen.append, self.dir)
+        self.assertEqual(seen, ["SELECT 'stdio-ok'"])
+
+        put(self.dir, "apply_probe_stdio.py", textwrap.dedent("""\
+            def probe(query):
+                try:
+                    query("SELECT 'boom'")
+                except RuntimeError as exc:
+                    assert str(exc) == "query failed"
+                    return
+                raise AssertionError("query error did not propagate")
+            """))
+
+        def failing_query(_sql):
+            raise RuntimeError("query failed")
+
+        self.harness.run_migration_probes(failing_query, self.dir)
+
+        put(self.dir, "apply_probe_stdio.py", textwrap.dedent("""\
+            import os
+            def probe(query):
+                os._exit(0)
+            """))
+        with self.assertRaisesRegex(RuntimeError, "exited unexpectedly"):
+            self.harness.run_migration_probes(lambda _sql: None, self.dir)
+
+    def test_declared_tables_rejects_shadowing_and_bare_annotation(self):
+        for label, source in (
+            ("bare_ann", 'INSERT_ONLY_TABLES: tuple[str, ...]\n'),
+            ("def_shadow", 'def INSERT_ONLY_TABLES():\n    pass\n'),
+            ("import_shadow", 'import os as INSERT_ONLY_TABLES\n'),
+            ("walrus_bind", 'x = (INSERT_ONLY_TABLES := ("spine.example_events",))\n'),
+            ("param_shadow", 'def probe(INSERT_ONLY_TABLES):\n    pass\n'),
+        ):
+            with self.subTest(kind=label):
+                put(self.dir, "apply_probe_example.py", source)
+                with self.assertRaises(ValueError):
+                    self.harness.declared_insert_only_tables(self.dir)
 
 
 class CanonPins(Tmp):

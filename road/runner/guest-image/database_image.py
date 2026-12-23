@@ -50,13 +50,14 @@ ALLOWED_FROM_IMPORTS = frozenset({
     ("db", "bootstrap"),
     ("pathlib", "Path"),
     ("psycopg", "sql"),
-    ("road", "apply_probes"),
     ("road.suite", "image"),
     ("uuid", "uuid4"),
 })
 FROM_IMPORT_MODULES = frozenset({
     ("db", "bootstrap"),
     ("psycopg", "sql"),
+})
+APPLY_PROBES_FROM_IMPORTS = frozenset({
     ("road", "apply_probes"),
 })
 ALLOWED_MODULE_ATTRS = {
@@ -71,8 +72,10 @@ ALLOWED_MODULE_ATTRS = {
     "sys": frozenset({"_getframe", "stderr", "path"}),
     "time": frozenset({"monotonic", "sleep"}),
     "bootstrap": frozenset({"ledger_guard", "capture", "PRE47", "Bridge"}),
-    "apply_probes": frozenset({"run_migration_probes", "declared_insert_only_tables"}),
     "sql": frozenset({"Literal", "SQL", "Identifier"}),
+}
+APPLY_PROBES_MODULE_ATTRS = {
+    "apply_probes": frozenset({"run_migration_probes", "declared_insert_only_tables"}),
 }
 LOCK_IO_MODULE_ATTRS = {
     "fcntl": frozenset({"LOCK_EX", "LOCK_NB", "flock"}),
@@ -580,11 +583,17 @@ def _allowed_os_open_attr(node, parent):
 
 
 def reject_dynamic_bindings(tree, *, allow_sys_path_insert=False, allow_caller_frame=True,
-                            allow_oracle_call=False, allow_main_guard=False, allow_lock_io=False, name="IMAGE"):
+                            allow_oracle_call=False, allow_main_guard=False, allow_lock_io=False,
+                            allow_apply_probes=False, name="IMAGE"):
     allowed_imports = ALLOWED_IMPORTS | (LOCK_IO_IMPORTS if allow_lock_io else frozenset())
+    allowed_from_imports = ALLOWED_FROM_IMPORTS | (APPLY_PROBES_FROM_IMPORTS if allow_apply_probes else frozenset())
+    from_import_modules = FROM_IMPORT_MODULES | (APPLY_PROBES_FROM_IMPORTS if allow_apply_probes else frozenset())
     allowed_module_attrs = {k: v for k, v in ALLOWED_MODULE_ATTRS.items()}
     if allow_lock_io:
         for mod_name, extra in LOCK_IO_MODULE_ATTRS.items():
+            allowed_module_attrs[mod_name] = allowed_module_attrs.get(mod_name, frozenset()) | extra
+    if allow_apply_probes:
+        for mod_name, extra in APPLY_PROBES_MODULE_ATTRS.items():
             allowed_module_attrs[mod_name] = allowed_module_attrs.get(mod_name, frozenset()) | extra
     allowed_value_attrs = ALLOWED_VALUE_ATTRS | (LOCK_IO_VALUE_ATTRS if allow_lock_io else frozenset())
     allowed_attr_names = (
@@ -707,12 +716,12 @@ def reject_dynamic_bindings(tree, *, allow_sys_path_insert=False, allow_caller_f
                 raise ValueError("relative imports are forbidden")
             for alias in node.names:
                 pair = (node.module, alias.name)
-                if pair not in ALLOWED_FROM_IMPORTS:
+                if pair not in allowed_from_imports:
                     raise ValueError(f"disallowed from-import: {node.module}.{alias.name}")
                 expected_asname = "test_database_image" if pair == ("road.suite", "image") else None
                 if alias.asname != expected_asname:
                     raise ValueError(f"disallowed import alias: {node.module}.{alias.name} as {alias.asname}")
-                if pair in FROM_IMPORT_MODULES:
+                if pair in from_import_modules:
                     imported_module_names.add(alias.name)
 
     def _forbidden_binding_name(ident):
@@ -874,7 +883,8 @@ def reject_dynamic_bindings(tree, *, allow_sys_path_insert=False, allow_caller_f
 
 
 def image_assignment(contents, name="IMAGE", *, allow_sys_path_insert=False, allow_caller_frame=True,
-                     allow_oracle_call=False, allow_main_guard=False, allow_lock_io=False):
+                     allow_oracle_call=False, allow_main_guard=False, allow_lock_io=False,
+                     allow_apply_probes=False):
     """Read one direct binding, allowing ordinary names local to functions."""
     tree = ast.parse(contents)
     reject_dynamic_bindings(
@@ -884,6 +894,7 @@ def image_assignment(contents, name="IMAGE", *, allow_sys_path_insert=False, all
         allow_oracle_call=allow_oracle_call,
         allow_main_guard=allow_main_guard,
         allow_lock_io=allow_lock_io,
+        allow_apply_probes=allow_apply_probes,
         name=name,
     )
     bindings, globals_ = module_bindings(tree, name)
