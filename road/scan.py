@@ -35,7 +35,6 @@ KEYS = re.compile(
 )
 _KEY_TAIL = re.compile(rf"(?:{_KEY_EXACT})\Z")
 _SK_PFX = re.compile(r"sk-(?:proj|svcacct|service|admin|ant)-")
-_LONG_KEY_RUN = re.compile(r"[A-Za-z0-9_-]{171,}")
 
 # ---------------------------------------------------------------------------
 # Character, escape, and ANSI / VT500 patterns
@@ -73,12 +72,14 @@ _AT_P = (
 _AT_T = (
     rf"(?:@|\\++(?:x40|u0040|u\{{0*40\}}|U00000040|N\{{(?i:commercial at)\}})|{_AT_P})"
 )
+_FILE_ENC_SLASH = (
+    rf"(?:\\/|{_PCT}(?:2[fF]|5[cC])"
+    r"|\\++(?:x2[fF]|u002[fF]|u\{0*2[fF]\}|U0000002[fF]|N\{(?i:solidus)\}"
+    r"|x5[cC]|u005[cC]|u\{0*5[cC]\}|U0000005[cC]|N\{(?i:reverse solidus)\}))"
+)
 _FILE_SCHEME_SLASH = (
-    r"(?:/{2,}+"
-    r"|(?:\\/){2,}+"
-    r"|(?:%2[fF]|%5[cC]){2,}+"
-    r"|(?:\\++(?:x2[fF]|u002[fF]|u\{0*2[fF]\}|U0000002[fF]|N\{(?i:solidus)\}"
-    r"|x5[cC]|u005[cC]|u\{0*5[cC]\}|U0000005[cC]|N\{(?i:reverse solidus)\})){2,}+"
+    rf"(?:/{{2,}}+"
+    rf"|(?:{_FILE_ENC_SLASH}|/){{2,}}+"
     r"|[/\\]{2})"
 )
 _FILE_USERINFO = re.compile(
@@ -130,41 +131,44 @@ _FHOST_SEG = frozenset((
     "volumes", "wsl.localhost", "wsl$", "?", ".", "??", "globalroot",
     "unc", "device",
 ))
-_WSL_BAD = frozenset(("private", "var", "mnt", "cygdrive", "system", "volumes"))
+_WSL_BAD = frozenset((
+    "private", "var", "mnt", "cygdrive", "system", "volumes",
+    "device", "unc", "globalroot", "??",
+))
 
 _CONT_DONE = re.compile(
     rf"(?i:\A(?:"
-    rf"(?:{_FH}{_S}*+)?(?:{_S}{{2}}[?.]{_S}++)?[a-z][:|](?:\.?+{_S}*+)?users{_S}*+"
+    rf"(?:{_FH}{_S}{{0,2}})?(?:{_S}{{1,2}}[?.]{_S}++)?[a-z][:|](?:\.?+{_S}*+)?users{_S}*+"
     rf"|{_FH}?{_S}++(?:(?:private|var|mnt{_S}++[a-z]|cygdrive{_S}++[a-z]"
     rf"|system{_S}++volumes{_S}++data|volumes{_S}++[^/\s\\]++){_S}++)?(?:users|home){_S}*+"
-    rf"|(?:file:)?{_S}{{2}}(?:(?:(?:\?\?|[?.]){_S}++)?(?:globalroot{_S}++(?:\?\?{_S}++)?)?"
+    rf"|(?:file:)?{_S}{{2,4}}(?:(?:(?:\?\?|[?.]){_S}++)?(?:globalroot{_S}++(?:\?\?{_S}++)?)?"
     rf"(?:unc|device){_S}++[^/\s\\]++{_S}++users"
     rf"|wsl(?:\.localhost|\$){_S}++[^/\s\\]++{_S}++home"
     rf"|[^/\s\\]++{_S}++(?:users|home)){_S}*+"
-    rf"|{_S}(?:(?:\?\?|[?.]){_S}++)?(?:globalroot{_S}++(?:\?\?{_S}++)?)?"
+    rf"|{_FH}?{_S}{{1,2}}(?:(?:\?\?|[?.]){_S}++)?(?:globalroot{_S}++(?:\?\?{_S}++)?)?"
     rf"(?:unc|device){_S}++[^/\s\\]++{_S}++users{_S}*+"
-    rf"|file:{_S}{{0,3}}"
+    rf"|file:{_S}{{0,4}}"
     rf")\Z)"
 )
 _CONT_PART = re.compile(
     rf"(?i:\A(?:"
-    rf"(?P<drv>(?:{_FH}{_S}*+)?(?:{_S}{{2}}[?.]{_S}++)?[a-z][:|](?:\.?+{_S}*+)?)"
+    rf"(?P<drv>(?:{_FH}{_S}{{0,2}})?(?:{_S}{{1,2}}[?.]{_S}++)?[a-z][:|](?:\.?+{_S}*+)?)"
     rf"|(?P<uh>{_FH}?{_S}++(?:private|var|mnt{_S}++[a-z]|cygdrive{_S}++[a-z]"
     rf"|system{_S}++volumes{_S}++data|volumes{_S}++[^/\s\\]++){_S}*+)"
     rf"|(?P<mnt>{_FH}?{_S}++(?:mnt|cygdrive){_S}*+)"
     rf"|(?P<sys>{_FH}?{_S}++system{_S}*+)"
     rf"|(?P<sv>{_FH}?{_S}++system{_S}++volumes{_S}*+)"
     rf"|(?P<vol>{_FH}?{_S}++volumes{_S}*+)"
-    rf"|(?P<wsl>{_FH}?{_S}{{2}}wsl(?:\.localhost|\$){_S}*+)"
-    rf"|(?P<wsld>{_FH}?{_S}{{2}}wsl(?:\.localhost|\$){_S}++[^/\s\\]++{_S}*+)"
+    rf"|(?P<wsl>{_FH}?{_S}{{2,4}}wsl(?:\.localhost|\$){_S}*+)"
+    rf"|(?P<wsld>{_FH}?{_S}{{2,4}}wsl(?:\.localhost|\$){_S}++[^/\s\\]++{_S}*+)"
     rf"|(?P<fhost>file:{_S}{{2}}(?:[a-z0-9._-]++|\[[0-9a-f:.]++\])(?::[0-9]++)?{_S}*+)"
-    rf"|(?P<ntq>{_FH}?{_S}{{1,2}}(?:\?\?|[?.]){_S}*+)"
-    rf"|(?P<ntg>{_FH}?{_S}{{1,2}}(?:(?:\?\?|[?.]){_S}++)?globalroot{_S}*+)"
-    rf"|(?P<ntd>{_FH}?{_S}{{1,2}}(?:(?:\?\?|[?.]){_S}++)?"
+    rf"|(?P<ntq>{_FH}?{_S}{{1,4}}(?:\?\?|[?.]){_S}*+)"
+    rf"|(?P<ntg>{_FH}?{_S}{{1,4}}(?:(?:\?\?|[?.]){_S}++)?globalroot{_S}*+)"
+    rf"|(?P<ntd>{_FH}?{_S}{{1,4}}(?:(?:\?\?|[?.]){_S}++)?"
     rf"(?:globalroot{_S}++(?:\?\?{_S}++)?)?(?:unc|device){_S}*+)"
-    rf"|(?P<nts>{_FH}?{_S}{{1,2}}(?:(?:\?\?|[?.]){_S}++)?"
+    rf"|(?P<nts>{_FH}?{_S}{{1,4}}(?:(?:\?\?|[?.]){_S}++)?"
     rf"(?:globalroot{_S}++(?:\?\?{_S}++)?)?(?:unc|device){_S}++[^/\s\\]++{_S}*+)"
-    rf"|(?P<unc>(?:file:)?{_S}{{2}}[^/\s\\]++{_S}*+)"
+    rf"|(?P<unc>(?:file:)?{_S}{{2,4}}[^/\s\\]++{_S}*+)"
     rf")\Z)"
 )
 _VOL_CONT_DONE = re.compile(
@@ -179,7 +183,7 @@ _POSIX_HOME = rf"(?:Users/++{_U_ACCT}|Users\\++{_U_ACCT}|home/++{_ACCT}|home\\++
 _URL_PREFIX = (
     r"(?:(?:\x1b\[|\x9b)[\x20-\x3f]*+[\x40-\x7e]"
     r"|(?:\x1b\\|\x9c|\x07)"
-    r"|(?<!\\)\\++[nrtfv\"]"
+    r"|(?<!\\)\\++[nrtfv\"']"
     r"|(?<![A-Za-z/])(?=(?i:(?:https?|ftp)://))"
     r"|(?<![/\\\w.]))"
 )
@@ -188,7 +192,8 @@ _URL_SKIP = (
     rf"[A-Za-z][A-Za-z0-9+.-]++(?<!(?i:[^A-Za-z0-9]file))://"
     rf"[^\x00-\x1f\x7f\x9c\s\"'`<>\\,;|()\[\]{{}}]++"
 )
-_URL_BOUNDARY_CHARS = frozenset('nrt"')
+_URL_BOUNDARY_CHARS = frozenset("nrtfv\"'/,)]}; \t")
+_URL_HEX_ESC = re.compile(r"(?i:u00(?:0[9ad]|2[0267]|3[ce])|x(?:0[9ad]|2[0267]|3[ce]))")
 _MNT_HOME = (
     rf"(?:(?:(?i:private|System/++Volumes/++Data|var|Volumes/++[^/\r\n\"'`<>\\]++))/++{_POSIX_HOME}"
     rf"|(?i:mnt|cygdrive)/++[A-Za-z]{_S}++(?:{_POSIX_HOME}|{_WIN_USERS}))"
@@ -205,7 +210,7 @@ _MIXED_HOME = re.compile(
     rf"|(?<![/\\]){_S}{{2}}(?:{_NT_BODY}|{_WSL_BODY}|{_UNC_BODY})"
     rf"|{_S}{_WIN_DRIVE}"
 )
-_FILE_TAIL = rf"(?:{_MNT_HOME}|{_POSIX_HOME}|{_WIN_DRIVE}|{_NT_BODY}|{_WSL_BODY})"
+_FILE_TAIL = rf"(?:{_MNT_HOME}|{_POSIX_HOME}|(?:(?:\?\?|[?.]){_S}++)?{_WIN_DRIVE}|{_NT_BODY}|{_WSL_BODY})"
 _FILE_URI = (
     rf"(?i:file:)(?:{_S}{{3,}}+(?:{_FILE_TAIL}|{_UNC_BODY})"
     rf"|{_S}{{2}}(?!{_S})(?:(?:(?:[A-Za-z0-9._-]++|\[[0-9A-Fa-f:.]++\])(?::[0-9]++)?{_S}++)?{_FILE_TAIL}|{_UNC_BODY})"
@@ -353,12 +358,75 @@ def _key_chars_possible(cs):
     return has_ant or has_oai
 
 
-def _compact_one_key_buf(buf):
-    if len(buf) <= 384:
+_SK_PREFIXES = ("sk-proj-", "sk-svcacct-", "sk-service-", "sk-admin-", "sk-ant-")
+_KEY_SENTINEL = "\ufffc"
+# Preserve ANSI/VT500 openers (\x1b], \x1b_, \x1bP, \x1b^, \x1bX, C1), ST (\x1b\\), ESC+char,
+# and C0/C1 control runs intact so collapsing string bodies never corrupts escape framing.
+_CTRL_RUN_RE = re.compile(
+    r"(?:\x1b[\]PX^_\[\\]|[\x00-\x1f\x7f-\x9f])+"
+)
+
+
+def _partial_sk_tail(s):
+    if not s:
+        return ""
+    limit = min(len(s), 10)
+    for k in range(limit, 0, -1):
+        suf = s[-k:]
+        if suf[0] == "s" and any(p.startswith(suf) for p in _SK_PREFIXES):
+            return suf
+    return ""
+
+
+def _collapse_segment_runs(seg):
+    # Collapse >=171-char plain runs (exceeding max exact key length 167) and extend any
+    # existing canonical sentinel, while preserving every _SK_PFX anchor and trailing partial prefix.
+    if len(seg) < 171 and _KEY_SENTINEL not in seg:
+        return seg
+    parts = []
+    pos = 0
+    for m in _SK_PFX.finditer(seg):
+        gap = seg[pos:m.start()]
+        if len(gap) >= 171 or _KEY_SENTINEL in gap:
+            if _KEY_SENTINEL in gap:
+                parts.append(gap[:gap.find(_KEY_SENTINEL)] + _KEY_SENTINEL)
+            else:
+                parts.append(_KEY_SENTINEL)
+        else:
+            parts.append(gap)
+        parts.append(m.group(0))
+        pos = m.end()
+    tail = seg[pos:]
+    if len(tail) >= 171 or _KEY_SENTINEL in tail:
+        suf = _partial_sk_tail(tail)
+        if _KEY_SENTINEL in tail:
+            parts.append(tail[:tail.find(_KEY_SENTINEL)] + _KEY_SENTINEL + suf)
+        else:
+            parts.append(_KEY_SENTINEL + suf)
+    else:
+        parts.append(tail)
+    return "".join(parts)
+
+
+def _collapse_key_buf(buf):
+    if len(buf) < 171 and _KEY_SENTINEL not in buf:
         return buf
-    # Any plain [A-Za-z0-9_-] run longer than 170 chars exceeds max exact key length (167);
-    # replacing it with a non-key sentinel preserves surrounding ANSI/ST structure safely.
-    compacted = _LONG_KEY_RUN.sub("!", buf)
+    # Split on control runs (ESC, C0/C1, ST/BEL) so closed and unclosed string-control
+    # bodies are collapsed independently without swallowing ANSI/VT500 boundaries.
+    if not _CTRL_RUN_RE.search(buf):
+        return _collapse_segment_runs(buf)
+    out = []
+    pos = 0
+    for m in _CTRL_RUN_RE.finditer(buf):
+        out.append(_collapse_segment_runs(buf[pos:m.start()]))
+        out.append(m.group(0))
+        pos = m.end()
+    out.append(_collapse_segment_runs(buf[pos:]))
+    return "".join(out)
+
+
+def _compact_one_key_buf(buf):
+    compacted = _collapse_key_buf(buf)
     if len(compacted) <= 384:
         return compacted
     op = max(
@@ -375,19 +443,35 @@ def _compact_one_key_buf(buf):
     return compacted[-384:]
 
 
+def _buf_has_ctrl_state(s):
+    return _esc_open(s) or any(x in s for x in _STR_INTRO) or "\x9b" in s or bool(_CSI_NEST.search(s))
+
+
 def _dk_update(dk_bufs, d, dk_c):
+    # O(1) fast path: appending a plain non-'s' char onto a single buffer that already ends
+    # with the canonical collapse sentinel cannot change the collapsed buffer or key state.
+    if (
+        len(d) == 1
+        and " " <= d <= "~"
+        and d not in "s\\"
+        and len(dk_bufs) == 1
+        and dk_bufs[0].endswith(_KEY_SENTINEL)
+    ):
+        return (dk_bufs, dk_c)
     if dk_c and not _esc_open(d) and not _OSC_AB.search(d) and _NEED_STRIP.search(d):
         d = _strip_ansi(_clean(d), sep=False, skip_strs=True, kt=False)
     base = dk_bufs[-1] if dk_bufs else ""
-    raw = base + d
-    if not (dk_c or not (len(d) == 1 and " " <= d <= "~")) or not _NEED_STRIP.search(raw):
-        return ((raw[-384:],), False)
-    if not _esc_open(raw) and not (any(x in raw for x in _STR_INTRO) or "\x9b" in raw or _CSI_NEST.search(raw)):
-        return ((_strip_ansi(_clean(raw), sep=False, skip_strs=True, kt=False)[-384:],), False)
+    raw = _collapse_key_buf(base + d)
+    if len(dk_bufs) <= 1:
+        if not (dk_c or not (len(d) == 1 and " " <= d <= "~")) or not _NEED_STRIP.search(raw):
+            return ((raw[-384:],), False)
+        if not _buf_has_ctrl_state(raw):
+            return ((_strip_ansi(_clean(raw), sep=False, skip_strs=True, kt=False)[-384:],), False)
+        if len(raw) <= 384:
+            return ((raw,), True)
 
-    # Maintain at most two bounded candidate buffers when raw grows past 384 bytes:
-    # one anchored at the earliest _SK_PFX (in case later prefixes are decoys inside a string),
-    # and one anchored at the latest _SK_PFX (in case an earlier prefix/string is a decoy).
+    # Maintain up to 4 bounded candidate buffers anchored at distinct _SK_PFX matches
+    # (preserving earliest, intermediate, and latest prefixes when decoy keys appear).
     new_bufs = []
     for prev in (dk_bufs[:-1] if len(dk_bufs) > 1 else ()):
         cand = _compact_one_key_buf(prev + d)
@@ -395,32 +479,26 @@ def _dk_update(dk_bufs, d, dk_c):
             new_bufs.append(cand)
 
     if len(raw) <= 384:
-        new_bufs.append(raw)
-        return (tuple(new_bufs[-2:]), True)
+        if raw not in new_bufs:
+            new_bufs.append(raw)
+        has_ctrl = any(_buf_has_ctrl_state(b) for b in new_bufs)
+        return (tuple(new_bufs[-4:]), has_ctrl)
 
     ms = [m.start() for m in _SK_PFX.finditer(raw)]
     if not ms:
-        new_bufs.append(_compact_one_key_buf(raw))
-        return (tuple(new_bufs[-2:]), True)
+        cand = _compact_one_key_buf(raw)
+        if cand not in new_bufs:
+            new_bufs.append(cand)
+        has_ctrl = any(_buf_has_ctrl_state(b) for b in new_bufs)
+        return (tuple(new_bufs[-4:]), has_ctrl)
 
-    s0, sl = ms[0], ms[-1]
-    trimmed = raw[s0:]
-    if len(trimmed) <= 384:
-        new_bufs.append(trimmed)
-        return (tuple(new_bufs[-2:]), True)
-
-    # Keep earliest prefix (compacted) if distinct from latest, and latest prefix tail.
-    if s0 < sl:
-        head = _compact_one_key_buf(trimmed)
-        tail = _compact_one_key_buf(raw[sl:])
-        if head and head not in new_bufs:
-            new_bufs.append(head)
-        if tail and tail not in new_bufs:
-            new_bufs.append(tail)
-        return (tuple(new_bufs[-2:]), True)
-
-    new_bufs.append(_compact_one_key_buf(trimmed))
-    return (tuple(new_bufs[-2:]), True)
+    anchors = ms if len(ms) <= 4 else [ms[0]] + ms[-3:]
+    for pos in anchors:
+        cand = _compact_one_key_buf(raw[pos:])
+        if cand and cand not in new_bufs:
+            new_bufs.append(cand)
+    has_ctrl = any(_buf_has_ctrl_state(b) for b in new_bufs)
+    return (tuple(new_bufs[-4:]), has_ctrl)
 
 
 # ---------------------------------------------------------------------------
@@ -442,8 +520,10 @@ def _ansi_sig(text):
         else:
             sas = ks + tuple(f"!{k}" for k in ks) + ("*", "A") * e
         if any(cnt >= 2 for _, cnt in kc):
-            # "3": closed if terminator precedes next opener; "L": last of each kind closed, earlier aborted.
-            sas = sas + ("3", "L")
+            # "3": closed if terminator precedes next opener;
+            # "L": last of each kind closed, earlier aborted;
+            # "F": earlier of each kind closed, last aborted.
+            sas = sas + ("3", "L", "F")
     return (e, c1, bool(ks), sas)
 
 
@@ -469,7 +549,9 @@ def _strip_modes(text, sig=None, use_sep=True):
                 modes.append((n, b, s, k, ""))
 
     for sa in sas:
-        if sa in ("L", "A"):
+        if sa in ("L", "F"):
+            ns = (True, False) if e else (True,)
+        elif sa == "A":
             ns = (True,)
         elif sa == "*":
             ns = (False,)
@@ -483,6 +565,29 @@ def _strip_modes(text, sig=None, use_sep=True):
                 for s in seps:
                     modes.append((n, b, s, True, sa))
     return modes
+
+
+@functools.lru_cache(maxsize=512)
+def _kt_hit(cs):
+    # No exact-length key can start before the first _SK_PFX when no 's' precedes it;
+    # trimming earlier decoy controls avoids multiplying strip modes in key_tail().
+    if (m := _SK_PFX.search(cs)) and m.start() > 0 and "s" not in cs[:m.start()]:
+        cs = cs[m.start():]
+    sig = _ansi_sig(cs)
+    for m in _strip_modes(cs, sig, False):
+        if _KEY_TAIL.search(
+            _strip_ansi(
+                cs,
+                nested=m[0],
+                bare_csi=m[1],
+                sep=False,
+                skip_strs=m[3],
+                kt=False,
+                str_ab=m[4],
+            )
+        ):
+            return True
+    return False
 
 
 def _is_vol_cont(line_tail, nx, pos, peek_fn, dclean_fn):
@@ -501,7 +606,7 @@ def _is_vol_cont(line_tail, nx, pos, peek_fn, dclean_fn):
         if not sr:
             return False
         seg = sr.lower()
-        return seg not in _WSL_BAD and not (sr in ("Users", "home") or (nx == "\\" and seg in ("users", "home")))
+        return seg not in _WSL_BAD and seg not in ("users", "home")
     return False
 
 
@@ -537,7 +642,7 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
     sc = [(n, -1), (n, (n, -1)), (n, (n, -1))]
     last_str = (
         {k: max(text.rfind("\x1b" + k), text.rfind(c1)) for k, c1 in _STR_KINDS}
-        if str_ab == "L"
+        if str_ab in ("L", "F")
         else None
     )
 
@@ -566,6 +671,9 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
         elif str_ab == "L":
             opener = pos - 2 if (pos >= 2 and text[pos - 2] == "\x1b") else pos - 1
             use_end = opener == last_str[kind]
+        elif str_ab == "F":
+            opener = pos - 2 if (pos >= 2 and text[pos - 2] == "\x1b") else pos - 1
+            use_end = opener != last_str[kind]
         elif str_ab == "A":
             use_end = False
         elif str_ab == "*":
@@ -792,13 +900,35 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
                 g == "uh" and pv.startswith("\\\\") and "mnt" not in tl and "cygdrive" not in tl
             ):
                 return False
-            if g in ("drv", "nts", "sys", "sv", "wsld"):
-                want = "users" if g in ("drv", "nts") else "volumes" if g == "sys" else "data" if g == "sv" else "home"
+            if g == "sys":
+                if seg != "volumes":
+                    return False
+                # Only continue /System -> /Volumes when the next segment is Data (macOS firmlink).
+                j = pos
+                d = 0
+                vis = []
+                while j < n and len(vis) < 48:
+                    if not d and " " <= text[j] <= "~":
+                        vis.append(text[j])
+                        j += 1
+                    elif (res := step_ctrl(j, d, False)) is not None:
+                        j, d = res
+                        continue
+                    else:
+                        vis.append(text[j])
+                        j += 1
+                    if len(vis) > 12 and vis[-1] in " \n\r\t":
+                        break
+                vd = _dclean("".join(vis), False).lower()
+                parts = [p for p in re.split(r"[\\/]+", vd) if p]
+                return len(parts) >= 2 and parts[0] == "volumes" and parts[1] == "data"
+            if g in ("drv", "nts", "sv", "wsld"):
+                want = "users" if g in ("drv", "nts") else "data" if g == "sv" else "home"
                 return seg == want
             if g == "mnt":
                 return len(seg) == 1 and seg.isalpha()
             if g == "vol":
-                return seg not in _WSL_BAD and not (sr in ("Users", "home") or (nx == "\\" and seg in ("users", "home")))
+                return seg not in _WSL_BAD and seg not in ("users", "home")
             if g in ("wsl", "ntd"):
                 return seg not in _WSL_BAD and seg not in ("users", "home")
             if g in ("fhost", "ntq"):
@@ -847,6 +977,12 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
                 )
             )
         ):
+            if c.isascii() and c.isalpha() and c not in "fF" and pos + 1 < n and text[pos + 1] in "\u200b\u200c\u200d\ufeff":
+                j = pos + 1
+                while j < n and text[j] in "\u200b\u200c\u200d\ufeff":
+                    j += 1
+                if j < n and text[j].isascii() and text[j].isalnum():
+                    return False
             v = peek_vis(pos)
             if not v:
                 return False
@@ -942,24 +1078,9 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
                         break
                 else:
                     cs = _clean(s)
-                    if _key_chars_possible(cs):
-                        sig = _ansi_sig(cs)
-                        for m in _strip_modes(cs, sig, False):
-                            if _KEY_TAIL.search(
-                                _strip_ansi(
-                                    cs,
-                                    nested=m[0],
-                                    bare_csi=m[1],
-                                    sep=False,
-                                    skip_strs=m[3],
-                                    kt=False,
-                                    str_ab=m[4],
-                                )
-                            ):
-                                hit = True
-                                break
-                        if hit:
-                            break
+                    if _key_chars_possible(cs) and _kt_hit(cs):
+                        hit = True
+                        break
             dk_last_hit = hit
             return hit
         return False
@@ -1163,6 +1284,7 @@ def _normalize_views(text):
                 else:
                     ms = [(True, False, True, True, ""), (True, False, False, True, "")]
             elif idx == 0 or sg != sg0:
+                small_sg = len(sg[3]) <= 4
                 ms = [
                     m for m in _strip_modes(cn, sg)
                     if (m[2] == mode[2] or (add_f and not m[2]) or (not mode[2] and m == (True, False, True, True, "")))
@@ -1170,7 +1292,8 @@ def _normalize_views(text):
                         (
                             not m[4]
                             and (
-                                std_m
+                                small_sg
+                                or std_m
                                 or (m[0] and m[3])
                                 or (m[0] != mode[0]) + (m[1] != mode[1]) + (m[3] != mode[3]) <= 1
                             )
@@ -1179,7 +1302,7 @@ def _normalize_views(text):
                             m[4]
                             and (
                                 (std_m and (not hi0 or len(sg[3]) <= 7))
-                                or (len(sg[3]) <= 4 and (m[0] or m[0] == mode[0]) and (not m[1] or m[1] == mode[1]))
+                                or (small_sg and (m[0] or m[0] == mode[0] or sg[0]) and (not m[1] or m[1] == mode[1]))
                             )
                         )
                     )
@@ -1198,10 +1321,23 @@ def _normalize_views(text):
                         if nd not in seen:
                             yield from emit(nd)
                             if _NEED_STRIP.search(d1):
-                                yield from emit(_norm(_strip_ansi(_clean(d1), sep=m[2])))
+                                cd1 = _clean(d1)
+                                sg1 = _ansi_sig(cd1)
+                                d1_modes = [(True, False, m[2], True, "")]
+                                if sg1[0] or sg1[2]:
+                                    d1_modes.append((False, False, m[2], True, ""))
+                                if sg1[2]:
+                                    d1_modes.append((True, False, m[2], False, ""))
+                                    d1_modes.append((False, False, m[2], False, ""))
+                                if sg1[1]:
+                                    d1_modes.append((True, True, m[2], True, ""))
+                                    if sg1[0] or sg1[2]:
+                                        d1_modes.append((False, True, m[2], True, ""))
+                                for dm in d1_modes:
+                                    yield from emit(_norm(_strip_ansi(cd1, nested=dm[0], bare_csi=dm[1], sep=dm[2], skip_strs=dm[3], str_ab=dm[4])))
                     elif ((mode is None and (not smap or is_std)) or m == mode or (is_std and not mode[1] and mode[3])) and sc not in r1_seen:
                         r1_seen.add(sc)
-                        r1.append((sc, (m[2], add_f, m, mode is None and bool(smap), not is_std)))
+                        r1.append((sc, (m[2], add_f, m, mode is None and bool(smap) and len(sg[3]) > 4, not is_std)))
 
     # Round 2: second decoding layer for double-encoded payloads.
     for v, tag in r1:
@@ -1230,13 +1366,19 @@ def _normalize_views(text):
                 ms = [tag[2]]
             else:
                 base_ms = [tag[2], (True, False, tag[0], True, "")]
+                if sg[0] or sg[2]:
+                    base_ms.append((False, False, tag[0], True, ""))
                 if not tag[4]:
                     if sg[1]:
                         base_ms.append((True, True, tag[0], True, ""))
+                        if sg[0] or sg[2]:
+                            base_ms.append((False, True, tag[0], True, ""))
                     if sg[2]:
                         base_ms.append((True, False, tag[0], False, ""))
+                        base_ms.append((False, False, tag[0], False, ""))
                     if sg[1] and sg[2]:
                         base_ms.append((True, True, tag[0], False, ""))
+                        base_ms.append((False, True, tag[0], False, ""))
                 ms = list(dict.fromkeys(base_ms))
             for m in ms:
                 yield from emit(_norm(_strip_ansi(cn, nested=m[0], bare_csi=m[1], sep=m[2], skip_strs=m[3], str_ab=m[4])))
@@ -1254,15 +1396,22 @@ def _path_hit(t):
             return True
         if m.end() < n and t[m.end()] == "\\":
             tail_end = _TOKEN_TAIL.match(t, m.end(), ms[idx + 1].start() if idx + 1 < len(ms) else n).end()
-            # Benign JSON/log escape (\n, \\n, \r, \t, \") or lone trailing backslash(es) after a URL
-            # must not pull the URL's own home-path segment into _MIXED_HOME.
+            # Benign JSON/log/Go HTML-safe escapes (\n, \\n, \r, \t, \f, \v, \", \', \/,
+            # \u0026, \u003c, \u003e, \u0022, \u0020, \u000a, \u000d, \x0a, etc.), trailing \\
+            # before punctuation, or lone trailing backslash(es) after a URL must not pull the
+            # URL's own home-path segment into _MIXED_HOME.
             bs_end = m.end()
             while bs_end < n and t[bs_end] == "\\":
                 bs_end += 1
             if bs_end == n:
                 continue
+            skip_end = None
             if t[bs_end] in _URL_BOUNDARY_CHARS:
-                if bs_end + 1 < tail_end and _MIXED_HOME.search(t, bs_end + 1, tail_end):
+                skip_end = bs_end + 1
+            elif em := _URL_HEX_ESC.match(t, bs_end):
+                skip_end = em.end()
+            if skip_end is not None:
+                if skip_end < tail_end and _MIXED_HOME.search(t, skip_end, tail_end):
                     return True
                 continue
             g0 = m.group(0)
@@ -1296,18 +1445,26 @@ def _match_home(text, ok=None):
         return _match_chunk(text)
 
     def chk(rx):
+        last_hi = -1
         for hm in rx.finditer(text):
+            if hm.start() < last_hi:
+                continue
             lo = text.rfind(" ", 0, hm.start()) + 1
             hi = text.find(" ", hm.end())
+            last_hi = len(text) if hi == -1 else hi
             if lo and ("\x1b" in text[max(0, lo - 16):lo] or "\x9b" in text[max(0, lo - 16):lo]):
                 lo = max(0, text.rfind("\x1b", 0, lo), text.rfind("\x9b", 0, lo))
             ch = text[lo:None if hi == -1 else hi]
             if ok is not None and ch in ok:
+                if hi == -1:
+                    break
                 continue
             if _match_chunk(ch):
                 return True
             if ok is not None:
                 ok.add(ch)
+            if hi == -1:
+                break
         return False
 
     if ("volumes/" in tl or "volumes\\" in tl) and chk(_VOL_HINT):

@@ -470,6 +470,26 @@ class ScanAdversarialWitnessesTests(unittest.TestCase):
         self.assertEqual(scan.scan_text("diff.patch", f"my-dir/{_U}/alice"), [])
         self.assertFalse(scan.has_home_path(f"my-dir/{_U}/alice"))
 
+    def test_r17_sentinel_partial_prefix_go_escapes_and_system_firmlink(self):
+        # Long plain padding before a split exact-length key preserves trailing partial sk- prefix.
+        pad = "a" * 220
+        split_key = f"{pad}{_ANT_PFX}api03-" + ("c" * 93) + f"A%4\u200b1{_ESC}[0mnext"
+        self.assertEqual(scan.scan_text("k.log", split_key), ["key shape at k.log:1"])
+        self.assertEqual(scan.shown(split_key), "[redacted]")
+
+        # Literal object-replacement sentinel before a plain AWS key does not suppress scanning.
+        self.assertEqual(scan.scan_text("k.log", f"\ufffc{_AWS}"), ["key shape at k.log:1"])
+
+        # /System continues only into /Volumes/Data; other /Volumes/<name> splits cleanly.
+        self.assertTrue(scan.has_home_path(f"/System{_ESC}[31m/Volumes/Data/{_U}/alice"))
+        self.assertTrue(scan.has_home_path(f"/System{_ESC}[31m/Volumes/Other/{_U}/alice"))
+        self.assertFalse(scan.has_home_path(f"/System/Volumes/Other/{_U}/alice"))
+
+        # Go HTML-safe \u0026 after benign URL stays clean; \u0026 before home path stays caught.
+        bs = "\\"
+        self.assertEqual(scan.scan_text("u.json", rf'{{"u":"https://example.com/{_U}/alice{bs}u0026a=1"}}'), [])
+        self.assertTrue(scan.has_home_path(rf"https://example.com/{_U}/alice{bs}u0026{bs}{_U}{bs}bob"))
+
     def test_line_budget_and_whole_repo_zero_false_positives(self):
         path_map = tier.load_map()
         raw = subprocess.check_output(["git", "-C", str(ROOT), "ls-files", "-z"])
