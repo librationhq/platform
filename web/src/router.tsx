@@ -88,6 +88,7 @@ function RouteEffects() {
   const appRouter = useRouter({ warn: false })
   useEffect(() => {
     if (!appRouter) return
+    let active = true
     // Record the initial route immediately on mount so the first client-side
     // navigation is never mistaken for the initial load if initial load settles
     // without emitting onRendered.
@@ -97,39 +98,43 @@ function RouteEffects() {
       transitionByHistory.set(appRouter.history, tracker)
     }
     const initScope = document.getElementById('root') ?? document.body
-    const initFallback = appRouter.state.matches.some((m) => m.globalNotFound)
-      || initScope.querySelector('main[data-standing-safety-fallback]') !== null
-    if (tracker.key === null) {
-      tracker.key = initFallback ? '__not_found__' : appRouter.state.location.pathname
-      document.title = initFallback
+    const initNotFound = appRouter.state.matches.some((m) => m.globalNotFound)
+    const initHasFallback = initScope.querySelector('main[data-standing-safety-fallback]') !== null
+    if (tracker.key === null && !(initHasFallback && !initNotFound)) {
+      tracker.key = initNotFound ? '__not_found__' : appRouter.state.location.pathname
+      document.title = initNotFound
         ? 'Page not found · Libration (dev)'
         : titleForPath(appRouter.state.location.pathname)
     }
     const sync = () => {
+      if (!active) return
       const state = appRouter.state
       const scope = document.getElementById('root') ?? document.body
       const ready = state.status === 'idle'
         && !state.isLoading
         && (!state.resolvedLocation || state.resolvedLocation.pathname === state.location.pathname)
+      const globalNotFound = state.matches.some((m) => m.globalNotFound)
+      const hasFallbackDom = scope.querySelector('main[data-standing-safety-fallback]') !== null
+      // A render error draws Stranded without globalNotFound; yield entirely to Stranded's effect.
+      if (hasFallbackDom && !globalNotFound) return
       if (!ready) {
         document.title = titleForPath(state.location.pathname)
         return
       }
       const pathname = (state.resolvedLocation ?? state.location).pathname
-      const fallback = state.matches.some((m) => m.globalNotFound)
-        || scope.querySelector('main[data-standing-safety-fallback]') !== null
-      const routeKey = fallback ? '__not_found__' : pathname
-      const title = fallback ? 'Page not found · Libration (dev)' : titleForPath(pathname)
-      applyRouteEffects(appRouter.history, routeKey, title, fallback)
+      const routeKey = globalNotFound ? '__not_found__' : pathname
+      const title = globalNotFound ? 'Page not found · Libration (dev)' : titleForPath(pathname)
+      applyRouteEffects(appRouter.history, routeKey, title, globalNotFound)
     }
     sync()
     // onRendered fires in Match's own useLayoutEffect after the new route DOM commits.
     const offRendered = appRouter.subscribe('onRendered', sync)
     // onResolved precedes TanStack's idle/resolvedLocation store batch; re-check next microtask.
     const offResolved = appRouter.subscribe('onResolved', () => {
-      queueMicrotask(sync)
+      queueMicrotask(() => { if (active) sync() })
     })
     return () => {
+      active = false
       offRendered()
       offResolved()
     }

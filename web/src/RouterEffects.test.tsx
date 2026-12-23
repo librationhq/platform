@@ -120,4 +120,44 @@ describe('#1725 — route title and focus handoff', () => {
     })
     expect(document.activeElement).toBe(call911)
   })
+
+  it('keeps error title and focuses fallback heading when a child route throws during render', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.includes('/api/intake/safety-posture')) {
+        return new Response(JSON.stringify({ elevate_safety_line: false }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      return new Response('{}', { status: 401, headers: { 'Content-Type': 'application/json' } })
+    })
+    const consoleRoute = router.routesById['/console']
+    const saved = consoleRoute.options.component
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const history = createMemoryHistory({ initialEntries: ['/'] })
+      router.update({ history })
+      render(<RouterProvider router={router} />)
+      await waitFor(() => {
+        expect(document.querySelector('main h1')?.textContent).toBe('Report a campus issue')
+      })
+
+      consoleRoute.update({
+        component: () => { throw new Error('fictional child route render error') },
+      })
+      await act(async () => {
+        await router.navigate({ to: '/console' })
+      })
+      await waitFor(() => {
+        const heading = document.querySelector('main[data-standing-safety-fallback] h1')
+        expect(heading?.textContent).toBe('Something went wrong here')
+        expect(document.title).toBe('Something went wrong · Libration (dev)')
+        expect(document.activeElement).toBe(heading)
+      })
+    } finally {
+      consoleRoute.update({ component: saved })
+      errSpy.mockRestore()
+    }
+  })
 })
