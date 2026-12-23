@@ -133,7 +133,7 @@ _FHOST_SEG = frozenset((
 ))
 _WSL_BAD = frozenset((
     "private", "var", "mnt", "cygdrive", "system", "volumes",
-    "device", "unc", "globalroot", "??",
+    "device", "unc", "globalroot", "??", ".", "?",
 ))
 
 _CONT_DONE = re.compile(
@@ -180,9 +180,11 @@ _VOL_CONT_PART = re.compile(
 
 _WIN_USERS = rf"(?i:Users){_S}++{_ACCT}"
 _POSIX_HOME = rf"(?:Users/++{_U_ACCT}|Users\\++{_U_ACCT}|home/++{_ACCT}|home\\++{_H_ACCT})"
+_URL_HARD_HEX_ESC_PFX = r"(?<!\\)\\++(?i:u00(?:0[9ad]|2[027]|3[ce])|x(?:0[9ad]|2[027]|3[ce]))"
 _URL_PREFIX = (
     r"(?:(?:\x1b\[|\x9b)[\x20-\x3f]*+[\x40-\x7e]"
     r"|(?:\x1b\\|\x9c|\x07)"
+    rf"|{_URL_HARD_HEX_ESC_PFX}"
     r"|(?<!\\)\\++[nrtfv\"']"
     r"|(?<![A-Za-z/])(?=(?i:(?:https?|ftp)://))"
     r"|(?<![/\\\w.]))"
@@ -192,9 +194,13 @@ _URL_SKIP = (
     rf"[A-Za-z][A-Za-z0-9+.-]++(?<!(?i:[^A-Za-z0-9]file))://"
     rf"[^\x00-\x1f\x7f\x9c\s\"'`<>\\,;|()\[\]{{}}]++"
 )
-_URL_BOUNDARY_CHARS = frozenset("nrtfv\"',)]}; \t")
-_URL_CONT_ESC = re.compile(r"(?i:u00(?:2[36f]|3[df])|x(?:2[36f]|3[df]))")
+_URL_BOUNDARY_CHARS = frozenset("nrtfv\"',)]}; \t`<>|")
+_URL_CONT_ESC = re.compile(r"(?i:u00(?:2[356bf]|3[abdf])|x(?:2[356bf]|3[abdf]))")
 _URL_HARD_HEX_ESC = re.compile(r"(?i:u00(?:0[9ad]|2[027]|3[ce])|x(?:0[9ad]|2[027]|3[ce]))")
+_URL_HARD_ESC_TRAIL = re.compile(
+    r"(?<!\\)\\++(?:[nrtfv\"']|(?i:u00(?:0[9ad]|2[027]|3[ce])|x(?:0[9ad]|2[027]|3[ce])))\Z"
+)
+_SCHEME_AT = re.compile(r"(?i:(?!file://)[A-Za-z][A-Za-z0-9+.-]++(?<!(?i:[^A-Za-z0-9]file))://)")
 _MNT_HOME = (
     rf"(?:(?:(?i:private|System/++Volumes/++Data|var|Volumes/++[^/\r\n\"'`<>\\]++))/++{_POSIX_HOME}"
     rf"|(?i:mnt|cygdrive)/++[A-Za-z]{_S}++(?:{_POSIX_HOME}|{_WIN_USERS}))"
@@ -216,6 +222,9 @@ _FILE_URI = (
     rf"(?i:file:)(?:{_S}{{3,}}+(?:{_FILE_TAIL}|{_UNC_BODY})"
     rf"|{_S}{{2}}(?!{_S})(?:(?:(?:[A-Za-z0-9._-]++|\[[0-9A-Fa-f:.]++\])(?::[0-9]++)?{_S}++)?{_FILE_TAIL}|{_UNC_BODY})"
     rf"|{_S}(?!{_S}){_FILE_TAIL}|{_WIN_DRIVE})"
+)
+_PATH_SLASH_FAST = re.compile(
+    r"(?<![\w./\\~])/(?:/|[.?]|Users/|home/|(?i:private|system|var|volumes|mnt|cygdrive|globalroot|unc|device))"
 )
 PATH_START = re.compile(
     rf"(?P<url>{_URL_SKIP})"
@@ -418,6 +427,9 @@ def _collapse_segment_runs(seg):
     return "".join(parts)
 
 
+_CSI_LONG_PARAM = re.compile(r"[\x20-\x3f]{16,}")
+
+
 def _collapse_key_buf(buf):
     if len(buf) < 171 and _KEY_SENTINEL not in buf:
         return buf
@@ -427,11 +439,19 @@ def _collapse_key_buf(buf):
         return _collapse_segment_runs(buf)
     out = []
     pos = 0
+    prev_ctrl = ""
     for m in _CTRL_RUN_RE.finditer(buf):
-        out.append(_collapse_segment_runs(buf[pos:m.start()]))
-        out.append(m.group(0))
+        seg = buf[pos:m.start()]
+        if prev_ctrl.endswith(("\x1b[", "\x9b")) and (mp := _CSI_LONG_PARAM.match(seg)):
+            seg = "0" + seg[mp.end():]
+        out.append(_collapse_segment_runs(seg))
+        prev_ctrl = m.group(0)
+        out.append(prev_ctrl)
         pos = m.end()
-    out.append(_collapse_segment_runs(buf[pos:]))
+    seg = buf[pos:]
+    if prev_ctrl.endswith(("\x1b[", "\x9b")) and (mp := _CSI_LONG_PARAM.match(seg)):
+        seg = "0" + seg[mp.end():]
+    out.append(_collapse_segment_runs(seg))
     return "".join(out)
 
 
@@ -468,8 +488,10 @@ def _dk_update(dk_bufs, d, dk_c):
         and not CONTROL.search(d)
     ):
         return (dk_bufs, dk_c)
-    if dk_c and not _esc_open(d) and not _OSC_AB.search(d) and _NEED_STRIP.search(d):
+    if not _esc_open(d) and not _OSC_AB.search(d) and _NEED_STRIP.search(d):
         d = _strip_ansi(_clean(d), sep=False, skip_strs=True, kt=False)
+    elif not d.isascii():
+        d = _clean(d)
     base = dk_bufs[-1] if dk_bufs else ""
     raw = _collapse_key_buf(base + d)
     if len(dk_bufs) <= 1:
@@ -593,6 +615,7 @@ def _kt_hit(cs):
         and not _OSC_END.search(cs)
         and cs[-2:-1] != "\x1b"
         and cs[-3:-2] != "\x1b"
+        and cs[-4:-3] != "\x1b"
         and not (
             "T" in cs and "3" in cs and "B" in cs and "l" in cs
             and "b" in cs and "k" in cs and "F" in cs and "J" in cs
@@ -632,7 +655,7 @@ def _is_vol_cont(line_tail, nx, pos, peek_fn, dclean_fn):
         if not sr:
             return False
         seg = sr.lower()
-        return seg not in _WSL_BAD and seg not in ("users", "home")
+        return seg in ("users", "home")
     return False
 
 
@@ -891,11 +914,17 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
         s = _clean(_dec(s, 3, True, bs)) if ("%" in s or "\\" in s) else _clean(s)
         return _strip_ansi(s, sep=False, kt=False) if _NEED_STRIP.search(s) else s
 
+    tok_head_o = -1
+    tok_head_file = False
+
     def _cur_tok(buf):
+        nonlocal tok_head_o, tok_head_file
         if olen - tok_o <= 256:
             return "".join(buf[tok_s:])
-        head = _dclean("".join(buf[tok_s:tok_s + 48])[:48]).lower()
-        if head.startswith(("file://", "file:\\\\")):
+        if tok_head_o != tok_o:
+            tok_head_o = tok_o
+            tok_head_file = _dclean("".join(buf[tok_s:tok_s + 48])[:48]).lower().startswith(("file://", "file:\\\\"))
+        if tok_head_file:
             td = _dclean("".join(buf[-256:])[-256:].replace("\\/", "/"))
             if "@" in td:
                 return "file://" + td[td.rfind("@") + 1:]
@@ -905,6 +934,19 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
         if olen - line_o <= 256:
             return "".join(buf[line_s:])
         return "".join(buf[-256:])[-256:]
+
+    def _check_vol_tail(buf, nx, pos):
+        lt = _cur_line_tail(buf)
+        lt_l = lt.lower()
+        has_enc = "%" in lt or "\\" in lt
+        if "volumes/" not in lt_l and "volumes\\" not in lt_l and not (has_enc and "olumes" in lt_l):
+            return False
+        lt_c = _clean(_dec(lt.replace("\\/", "/"), 2, False, False)) if has_enc else lt
+        if "volumes/" not in lt_c.lower() and "volumes\\" not in lt_c.lower():
+            return False
+        if _NEED_STRIP.search(lt_c):
+            lt_c = _strip_ansi(lt_c, sep=False, kt=False)
+        return _is_vol_cont(lt_c, nx, pos, peek_vis, _dclean)
 
     def _is_cont(buf, nx, pos):
         if not line_has_v and olen - tok_o <= 3:
@@ -926,14 +968,8 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
         else:
             tok = _cur_tok(buf)
         if not any(ch in tok for ch in "/\\:%|"):
-            if line_has_v and olen > line_o and tok_o > line_o:
-                lt = _cur_line_tail(buf)
-                if "volumes/" in lt.lower() or "volumes\\" in lt.lower():
-                    lt_c = _clean(_dec(lt.replace("\\/", "/"), 2, False, False)) if ("%" in lt or "\\" in lt) else lt
-                    if _NEED_STRIP.search(lt_c):
-                        lt_c = _strip_ansi(lt_c, sep=False, kt=False)
-                    if _is_vol_cont(lt_c, nx, pos, peek_vis, _dclean):
-                        return True
+            if line_has_v and olen > line_o and tok_o > line_o and _check_vol_tail(buf, nx, pos):
+                return True
             return False
         if "%" in tok or "\\x" in tok or "\\u" in tok or "\\U" in tok or "\\N" in tok or "\\\\" in tok or "\\/" in tok:
             td = _clean(_dec(tok.replace("\\/", "/"), 2, False, False))
@@ -944,13 +980,15 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
 
         def chk(val):
             tl = _FILE_USERINFO.sub(r"\1", val.lower()) if ("@" in val and "file:" in val.lower()) else val.lower()
+            if not tl:
+                return False
             if tl in ("/", "//", "\\", "\\\\"):
                 if tl == "\\\\":
                     return False
                 if tl[0] == "/":
                     return nx == "/" and not (tl == "//" and peek_vis(pos).startswith("//"))
                 return nx == "\\" and not peek_vis(pos).startswith("\\\\")
-            if len(tl) <= 3 and tl[0] in "/\\" and tl[1] not in "/\\?." and ":" not in tl and "|" not in tl:
+            if 2 <= len(tl) <= 3 and tl[0] in "/\\" and tl[1] not in "/\\?." and ":" not in tl and "|" not in tl:
                 return False
             if _CONT_DONE.search(tl):
                 if (
@@ -1023,14 +1061,8 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
             return True
         if "\\\\" in tok and chk(_clean(_dec(tok.replace("\\/", "/"), 2, False, True))):
             return True
-        if line_has_v and olen > line_o and tok_o > line_o:
-            lt = _cur_line_tail(buf)
-            if "volumes/" in lt.lower() or "volumes\\" in lt.lower():
-                lt_c = _clean(_dec(lt.replace("\\/", "/"), 2, False, False)) if ("%" in lt or "\\" in lt) else lt
-                if _NEED_STRIP.search(lt_c):
-                    lt_c = _strip_ansi(lt_c, sep=False, kt=False)
-                if _is_vol_cont(lt_c, nx, pos, peek_vis, _dclean):
-                    return True
+        if line_has_v and olen > line_o and tok_o > line_o and _check_vol_tail(buf, nx, pos):
+            return True
         return False
 
     def needs_sep(buf, pos):
@@ -1113,7 +1145,7 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
         if not (c.isalnum() or c in "_-%\\"):
             return False
         has_tl = (last_j >= 0 and olen - last_j <= 90) or (last_aa >= 0 and olen - last_aa <= 4)
-        has_esc = last_esc >= 0 and last_esc >= olen - 4096
+        has_esc = (last_esc >= 0 and last_esc >= olen - 4096) or dk_c
         if not (has_tl or has_esc):
             return False
         if has_tl:
@@ -1136,9 +1168,21 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
                 return False
             ch = dk_r + "".join(buf[dk_i:])
             if len(ch) > 4096:
-                ch = ch[-4096:]
-                dk_bufs = ()
-                dk_c = False
+                # Stream-compact oversized buffers in bounded chunks without wiping active dk_bufs.
+                while len(ch) > 4096:
+                    cut = 2048
+                    if (qp := ch.rfind("%", cut - 9, cut)) != -1:
+                        cut = qp
+                    if (qb := ch.rfind("\\", max(0, cut - 95), cut)) != -1:
+                        cut = qb
+                    if cut <= 0:
+                        cut = 2048
+                    chunk = ch[:cut]
+                    d_chunk = chunk if ("%" not in chunk and "\\" not in chunk) else _dec(chunk, 3, True)
+                    dk_bufs, dk_c = _dk_update(dk_bufs, d_chunk, dk_c)
+                    ch = ch[cut:]
+                    dk_r = ch
+                    dk_i = len(buf)
             if "%" not in ch and "\\" not in ch:
                 d = ch
             else:
@@ -1228,14 +1272,19 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
                         # Handle newline earlier than space in this chunk.
                         line_s, line_o = len(out) - 1, olen - (sp + 1 - (nl + 1))
                     tail_after_nl = ch[nl + 1:]
-                    line_has_v = "v" in tail_after_nl or "V" in tail_after_nl
-                elif not line_has_v and ("v" in ch or "V" in ch):
+                    line_has_v = (
+                        "v" in tail_after_nl
+                        or "V" in tail_after_nl
+                        or "l" in tail_after_nl
+                        or "L" in tail_after_nl
+                    )
+                elif not line_has_v and ("v" in ch or "V" in ch or "l" in ch or "L" in ch):
                     line_has_v = True
                 if sp + 1 < lc:
                     out.append(ch[sp + 1:])
                     olen += lc - sp - 1
             else:
-                if not line_has_v and ("v" in ch or "V" in ch):
+                if not line_has_v and ("v" in ch or "V" in ch or "l" in ch or "L" in ch):
                     line_has_v = True
                 out.append(ch)
                 olen += lc
@@ -1277,7 +1326,7 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
                 res = step_ctrl(i, csi, True)
                 if res is None:
                     out.append(cur_c)
-                    if not line_has_v and (cur_c in "vV" or not cur_c.isascii()):
+                    if not line_has_v and (cur_c in "vVlL" or not cur_c.isascii()):
                         line_has_v = True
                     if kt:
                         if cur_c == "J":
@@ -1327,7 +1376,7 @@ def _strip_ansi(text, *, nested=True, bare_csi=False, sep=True, skip_strs=True, 
                 res = step_ctrl(i, csi, True)
                 if res is None:
                     out.append(c_csi)
-                    if not line_has_v and (c_csi in "vV" or not c_csi.isascii()):
+                    if not line_has_v and (c_csi in "vVlL" or not c_csi.isascii()):
                         line_has_v = True
                     if kt:
                         if c_csi == "J":
@@ -1457,10 +1506,10 @@ def _normalize_views(text):
         yield from emit(s)
         vs = _norm(s)
         yield from emit(vs)
-        if (not m[4] or len(sig0[3]) <= 4) and ("%" in vs or "\\" in vs):
+        if (not m[4] or not hi0) and ("%" in vs or "\\" in vs):
             if smap.setdefault(vs, m)[2] != m[2]:
                 both_sep.add(vs)
-        elif m[4] and len(sig0[3]) > 4 and (m[2] or not hi0) and ("%" in vs or "\\" in vs) and vs not in smap:
+        elif m[4] and hi0 and m[2] and ("%" in vs or "\\" in vs) and vs not in smap:
             d0 = _dec(vs, 2, False)
             nd = _norm(d0)
             yield from emit(nd)
@@ -1470,7 +1519,7 @@ def _normalize_views(text):
                 if key0 not in seen_d0:
                     seen_d0.add(key0)
                     sg_d = _ansi_sig(cd0)
-                    if len(sg_d[3]) <= 2:
+                    if len(sg_d[3]) <= 7:
                         d_modes = _strip_modes(cd0, sg_d, use_sep=False)
                     elif hi0 and len(sg_d[3]) > 12:
                         d_modes = [(True, False, False, True, "")]
@@ -1528,7 +1577,7 @@ def _normalize_views(text):
             elif hi0 and len(sg[3]) > 12 and not std_m:
                 ms = [mode]
             elif idx == 0 or sg != sg0:
-                small_sg = len(sg[3]) <= 4
+                small_sg = len(sg[3]) <= 7 and not hi0
                 ms = [
                     m for m in _strip_modes(cn, sg)
                     if (m[2] == mode[2] or (add_f and not m[2]) or (not mode[2] and m == (True, False, True, True, "")))
@@ -1627,6 +1676,10 @@ def _normalize_views(text):
                         base_ms.append((True, True, tag[0], False, ""))
                         if allow_nested_f:
                             base_ms.append((False, True, tag[0], False, ""))
+                    if allow_nested_f and sg[3]:
+                        for sm in _strip_modes(cn, sg):
+                            if sm[4] and (sm[2] == tag[0] or (tag[1] and not sm[2])):
+                                base_ms.append(sm)
                 ms = list(dict.fromkeys(base_ms))
             for m in ms:
                 yield from emit(_norm(_strip_ansi(cn, nested=m[0], bare_csi=m[1], sep=m[2], skip_strs=m[3], str_ab=m[4])))
@@ -1637,67 +1690,93 @@ def _normalize_views(text):
 # ---------------------------------------------------------------------------
 
 def _path_hit(t):
-    ms = list(PATH_START.finditer(t))
+    if ":" not in t and "\\" not in t and "|" not in t and not _PATH_SLASH_FAST.search(t):
+        return False
     n = len(t)
-    skip_until = -1
-    for m in ms:
-        if m.start() < skip_until:
-            continue
+    cur = 0
+    tail_end = -1
+    while cur < n:
+        m = PATH_START.search(t, cur)
+        if m is None:
+            return False
         if m.group("home") is not None:
             return True
-        if m.end() < n and t[m.end()] == "\\":
-            full_tail_end = _TOKEN_TAIL.match(t, m.end(), n).end()
-            # Keep advancing across URL-continuation escapes (\/, \u0026/\x26, \u002f/\x2f,
-            # \u003d/\x3d, \u003f/\x3f, \u0023/\x23) within the same URL token; stop on hard
-            # boundary escapes (\n, \r, \t, \f, \v, \", \', \u0009/0a/0d/20/22/27/3c/3e, \x..),
-            # trailing backslashes before punctuation, or real backslash paths.
-            pos = m.end()
-            hard_break = False
-            while pos < full_tail_end:
-                if t[pos] != "\\":
-                    nxt_bs = t.find("\\", pos, full_tail_end)
-                    if nxt_bs == -1:
-                        pos = full_tail_end
-                        break
-                    pos = nxt_bs
-                bs_end = pos
-                while bs_end < n and t[bs_end] == "\\":
-                    bs_end += 1
-                if bs_end == n:
-                    pos = n
-                    hard_break = True
+        cur = m.end()
+        if cur >= n or t[cur] != "\\":
+            continue
+        if cur >= tail_end:
+            tail_end = _TOKEN_TAIL.match(t, cur, n).end()
+        pos = cur
+        hard_break = False
+        esc_start = -1
+        while pos < tail_end:
+            if t[pos] != "\\":
+                nxt_bs = t.find("\\", pos, tail_end)
+                if nxt_bs == -1:
+                    pos = tail_end
                     break
-                if bs_end == pos + 1 and t[bs_end] == "/":
-                    pos = bs_end + 1
-                    continue
-                if bs_end == pos + 1 and (cm := _URL_CONT_ESC.match(t, bs_end)):
-                    pos = cm.end()
-                    continue
-                if t[bs_end] in _URL_BOUNDARY_CHARS:
-                    pos = bs_end + 1
-                    hard_break = True
-                    break
-                if hm := _URL_HARD_HEX_ESC.match(t, bs_end):
-                    pos = hm.end()
-                    hard_break = True
-                    break
+                pos = nxt_bs
+            bs_start = pos
+            bs_end = pos
+            while bs_end < n and t[bs_end] == "\\":
+                bs_end += 1
+            if bs_end == n:
+                pos = n
+                hard_break = True
                 break
-            if pos >= full_tail_end:
-                skip_until = pos
+            if bs_end <= pos + 2 and t[bs_end] == "/":
+                pos = bs_end + 1
                 continue
-            if hard_break:
-                skip_until = pos
-                if _MIXED_HOME.search(t, pos, full_tail_end):
+            if bs_end <= pos + 2 and (cm := _URL_CONT_ESC.match(t, bs_end)):
+                pos = cm.end()
+                continue
+            if t[bs_end] in _URL_BOUNDARY_CHARS:
+                if t[bs_end] in "nrtfv" and bs_end + 1 < n and t[bs_end + 1] in ":|":
+                    if t[bs_end + 1] == "|":
+                        win_end = _TOKEN_TAIL.match(t, bs_end + 2, n).end()
+                        if _MIXED_HOME.search(t, bs_start, win_end):
+                            return True
+                    break
+                pos = bs_end + 1
+                hard_break = True
+                if t[bs_end] in "nrtfv\"'":
+                    esc_start = bs_start
+                break
+            if hm := _URL_HARD_HEX_ESC.match(t, bs_end):
+                pos = hm.end()
+                hard_break = True
+                esc_start = bs_start
+                break
+            break
+        if pos >= tail_end:
+            cur = pos
+            continue
+        if hard_break:
+            if _SCHEME_AT.match(t, pos):
+                cur = esc_start if esc_start >= 0 else pos
+                continue
+            nxt_sc = _SCHEME_AT.search(t, pos, tail_end)
+            u_bound = nxt_sc.start() if nxt_sc else tail_end
+            if pos < u_bound:
+                if _MIXED_HOME.search(t, pos, u_bound):
                     return True
-                for pm in PATH_START.finditer(t, pos, full_tail_end):
+                for pm in PATH_START.finditer(t, pos, u_bound):
                     if pm.group("home") is not None:
                         return True
-                continue
-            g0 = m.group(0)
-            sl = g0.find("/", g0.find("://") + 3)
-            start = m.start() + sl if sl != -1 else m.end()
-            if _MIXED_HOME.search(t, start, full_tail_end):
-                return True
+            if nxt_sc and u_bound > pos and t[u_bound - 1] in "nrtfv\"'9ad027ceADCE":
+                em = _URL_HARD_ESC_TRAIL.search(t, pos, u_bound)
+                cur = em.start() if em else u_bound
+            else:
+                cur = max(pos, u_bound)
+            continue
+        nxt_sc = _SCHEME_AT.search(t, pos, tail_end)
+        u_bound = nxt_sc.start() if nxt_sc else tail_end
+        g0 = m.group(0)
+        sl = g0.find("/", g0.find("://") + 3)
+        start = m.start() + sl if sl != -1 else m.end()
+        if _MIXED_HOME.search(t, start, u_bound):
+            return True
+        cur = max(cur + 1, u_bound)
     return False
 
 
@@ -1795,16 +1874,49 @@ def _has_key(text):
     return any(_kmatch(v) for v in _normalize_views(text))
 
 
+def _has_obfuscated_key(text):
+    if text.isascii() and "%" not in text and "\\" not in text and not CONTROL.search(text):
+        return False
+    raw_keys = [m.group(0) for m in KEYS.finditer(text)]
+    if not raw_keys:
+        return _has_key(text)
+    for v in _normalize_views(text):
+        if _kmatch(v) and [m.group(0) for m in KEYS.finditer(v)] != raw_keys:
+            return True
+    return False
+
+
 def shown(text, also="\\|`"):
     t = str(text)
-    sub = KEYS.sub("[redacted]", t) if _kmatch(t) else t
+    has_raw_k = _kmatch(t)
+    sub = KEYS.sub("[redacted]", t) if has_raw_k else t
     hk = False
-    for ln in sub.split("\n"):
-        k, h = _scan_line(ln)
-        hk |= k
-        if h:
+    obf_k = False
+    for ln in t.split("\n"):
+        ok = set()
+        raw_ln_keys = [m.group(0) for m in KEYS.finditer(ln)] if has_raw_k else []
+        ln_hk = bool(raw_ln_keys)
+        ln_hh = _match_home(ln, ok)
+        if ln_hh:
             return "[redacted home-directory path]"
-    if hk:
+        if not (ln.isascii() and "%" not in ln and "\\" not in ln and not CONTROL.search(ln) and not ("@" in ln and "file:" in ln.lower())):
+            for v in _normalize_views(ln):
+                if _match_home(v, ok):
+                    return "[redacted home-directory path]"
+                if _kmatch(v):
+                    ln_hk = True
+                    if raw_ln_keys and [m.group(0) for m in KEYS.finditer(v)] != raw_ln_keys:
+                        obf_k = True
+                    elif not raw_ln_keys:
+                        obf_k = True
+        hk |= ln_hk
+    if sub != t:
+        for ln in sub.split("\n"):
+            if _match_home(ln, set()):
+                return "[redacted home-directory path]"
+    if obf_k:
+        return "[redacted]"
+    if hk and not has_raw_k:
         return "[redacted]"
     out = []
     for c in sub:
@@ -1851,7 +1963,7 @@ def scan_change(tree, changes, messages=(), his=lambda path: False):
             found.append(f"control character in a path name (changed path {k} of {len(changes)})")
             continue
         safe = KEYS.sub("[redacted]", path)
-        redacted = has_home_path(path) or _has_key(safe)
+        redacted = has_home_path(path) or _has_key(safe) or _has_obfuscated_key(path)
         label = f"changed path {k} of {len(changes)}" if redacted else safe
         found += scan_text(label if redacted else f"the name of {label!r}", path)
         if status[:1] == "D":
