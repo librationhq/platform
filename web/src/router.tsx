@@ -3,7 +3,7 @@
 // have rebuilt an equivalent router — a copy that happens to
 // agree, which is exactly what §IX.10 forbids. The artifact is
 // here; the mount stays there.
-import { useEffect, type ReactNode } from 'react'
+import { useEffect } from 'react'
 import {
   Outlet,
   createRootRoute,
@@ -18,11 +18,15 @@ import { SafetyFrame } from './SafetyLine'
 import { ConsoleShell } from './console/ConsoleShell'
 import { SeatMemoryScope } from './console/session'
 
-const ROUTE_TITLES = {
+const ROUTE_TITLES: Record<string, string> = {
   '/': 'Report a campus issue · Libration (dev)',
   '/emergency-help': 'Emergency help · Libration (dev)',
   '/console': 'Operator console · Libration (dev)',
-} as const
+}
+
+function titleForPath(pathname: string): string {
+  return ROUTE_TITLES[pathname] ?? 'Page not found · Libration (dev)'
+}
 
 // Tracks the last committed route key per router.history instance so state
 // survives root 404/error unmounts within one session while staying isolated
@@ -80,22 +84,57 @@ function applyRouteEffects(
   target.focus({ preventScroll: false })
 }
 
-function RootLayout() {
-  return (
-    <SafetyFrame>
-      <SeatMemoryScope><Outlet /></SeatMemoryScope>
-    </SafetyFrame>
-  )
-}
-
-function RouteBoundary(
-  { pathname, title, children }: { pathname: string; title: string; children: ReactNode },
-) {
-  const appRouter = useRouter()
+function RouteEffects() {
+  const appRouter = useRouter({ warn: false })
   useEffect(() => {
-    applyRouteEffects(appRouter.history, pathname, title)
-  }, [appRouter.history, pathname, title])
-  return <>{children}</>
+    if (!appRouter) return
+    // Record the initial route immediately on mount so the first client-side
+    // navigation is never mistaken for the initial load if initial load settles
+    // without emitting onRendered.
+    let tracker = transitionByHistory.get(appRouter.history)
+    if (!tracker) {
+      tracker = { key: null }
+      transitionByHistory.set(appRouter.history, tracker)
+    }
+    const initScope = document.getElementById('root') ?? document.body
+    const initFallback = appRouter.state.matches.some((m) => m.globalNotFound)
+      || initScope.querySelector('main[data-standing-safety-fallback]') !== null
+    if (tracker.key === null) {
+      tracker.key = initFallback ? '__not_found__' : appRouter.state.location.pathname
+      document.title = initFallback
+        ? 'Page not found · Libration (dev)'
+        : titleForPath(appRouter.state.location.pathname)
+    }
+    const sync = () => {
+      const state = appRouter.state
+      const scope = document.getElementById('root') ?? document.body
+      const ready = state.status === 'idle'
+        && !state.isLoading
+        && (!state.resolvedLocation || state.resolvedLocation.pathname === state.location.pathname)
+      if (!ready) {
+        document.title = titleForPath(state.location.pathname)
+        return
+      }
+      const pathname = (state.resolvedLocation ?? state.location).pathname
+      const fallback = state.matches.some((m) => m.globalNotFound)
+        || scope.querySelector('main[data-standing-safety-fallback]') !== null
+      const routeKey = fallback ? '__not_found__' : pathname
+      const title = fallback ? 'Page not found · Libration (dev)' : titleForPath(pathname)
+      applyRouteEffects(appRouter.history, routeKey, title, fallback)
+    }
+    sync()
+    // onRendered fires in Match's own useLayoutEffect after the new route DOM commits.
+    const offRendered = appRouter.subscribe('onRendered', sync)
+    // onResolved precedes TanStack's idle/resolvedLocation store batch; re-check next microtask.
+    const offResolved = appRouter.subscribe('onResolved', () => {
+      queueMicrotask(sync)
+    })
+    return () => {
+      offRendered()
+      offResolved()
+    }
+  }, [appRouter])
+  return null
 }
 
 // The permanent document banner survives startup and route failures. A frame
@@ -136,7 +175,7 @@ function Stranded({ missing = false }: { missing?: boolean }) {
 }
 
 const rootRoute = createRootRoute({
-  component: RootLayout,
+  component: () => <SafetyFrame><RouteEffects /><SeatMemoryScope><Outlet /></SeatMemoryScope></SafetyFrame>,
   notFoundComponent: () => <Stranded missing />,
   errorComponent: () => <Stranded />,
 })
@@ -144,21 +183,13 @@ const rootRoute = createRootRoute({
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
-  component: () => (
-    <RouteBoundary pathname="/" title={ROUTE_TITLES['/']}>
-      <ReportPage />
-    </RouteBoundary>
-  ),
+  component: ReportPage,
 })
 
 const emergencyRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/emergency-help',
-  component: () => (
-    <RouteBoundary pathname="/emergency-help" title={ROUTE_TITLES['/emergency-help']}>
-      <EmergencyHelp />
-    </RouteBoundary>
-  ),
+  component: EmergencyHelp,
 })
 
 // PILOT ARC A · phase 1B — the operator console's shell. A CHILD of the
@@ -170,11 +201,7 @@ const emergencyRoute = createRoute({
 const consoleRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/console',
-  component: () => (
-    <RouteBoundary pathname="/console" title={ROUTE_TITLES['/console']}>
-      <ConsoleShell />
-    </RouteBoundary>
-  ),
+  component: ConsoleShell,
 })
 
 const router = createRouter({
