@@ -127,6 +127,13 @@ class _FakeCursor:
     def fetchone(self):
         return self._next_row
 
+    def fetchall(self):
+        if self._next_row is None:
+            return []
+        if isinstance(self._next_row, list):
+            return list(self._next_row)
+        return [self._next_row]
+
 
 class _FakeTx:
     def __init__(self, state):
@@ -1077,6 +1084,8 @@ class StoreZeroDbContractBoundaryTest(unittest.TestCase):
                     return (CARD_ID,)
                 if "FROM spine.cards" in sql:
                     return ("active", "acknowledged")
+                if "FROM spine.reports" in sql:
+                    return [("report-1", "default")]
                 if "UPDATE spine.work_orders" in sql:
                     return ("__rowcount__", update_rowcount)
                 return None
