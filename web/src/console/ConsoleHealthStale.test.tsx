@@ -2435,7 +2435,8 @@ describe('ConsoleHealth Refresh focus ownership', () => {
     const later = status === 200 ? json(HEALTH_OK) : json({ detail: 'later refusal' }, 403)
     function checkLaterRead() {
       expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Refresh' }).disabled).toBe(false)
-      expect(container.textContent).toContain(status === 200 ? 'reachable' : 'later refusal')
+      if (status === 200) expect(screen.getByText('reachable')).toBeTruthy()
+      else expect(container.querySelector('p.escrefused')?.textContent).toContain('later refusal')
       expect(container.textContent).not.toContain('Console health refreshed.')
       expect(document.activeElement).toBe(before)
     }

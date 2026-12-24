@@ -26,10 +26,8 @@ export type ConsoleHealthSnapshot = {
 
 type HealthState =
   | { kind: 'idle'; seat: string | null }
-  | { kind: 'ready'; seat: string | null; openEpoch: number; data: ConsoleHealthSnapshot }
-  | { kind: 'failed'; seat: string | null; openEpoch: number; message: string }
-
-type StatusNotice = { seat: string | null; text: string }
+  | { kind: 'ready'; seat: string | null; openEpoch: number; refresh: symbol | null; data: ConsoleHealthSnapshot }
+  | { kind: 'failed'; seat: string | null; openEpoch: number; refresh: symbol | null; message: string }
 
 const REQUIRED_KEYS = [
   'db_reachable',
@@ -117,14 +115,13 @@ export function ConsoleHealth({ seat = null }: { seat?: Seat | null } = {}) {
   const [openEpoch, setOpenEpoch] = useState(0)
   const [state, setState] = useState<HealthState>({ kind: 'idle', seat: seatKey })
   const [loading, setLoading] = useState(false)
-  const [refreshSeq, setRefreshSeq] = useState(0)
-  const [statusNotice, setStatusNotice] = useState<StatusNotice | null>(null)
+  const [refresh, setRefresh] = useState<symbol | null>(null)
+  const pendingRefresh = useRef<symbol | null>(null)
   const reqSeq = useRef(0)
   const unmounted = useRef(false)
   const prevSeatRef = useRef<string | null>(seatKey)
   const activeSeatRef = useRef<string | null>(seatKey)
   activeSeatRef.current = seatKey
-  const refreshedByUser = useRef(false)
   const statusRef = useRef<HTMLParagraphElement | null>(null)
   const failedRef = useRef<HTMLParagraphElement | null>(null)
   const refreshBtnRef = useRef<HTMLButtonElement | null>(null)
@@ -141,8 +138,7 @@ export function ConsoleHealth({ seat = null }: { seat?: Seat | null } = {}) {
     if (prevSeatRef.current !== seatKey) {
       prevSeatRef.current = seatKey
       reqSeq.current += 1
-      refreshedByUser.current = false
-      setStatusNotice(null)
+      pendingRefresh.current = null
       setState({ kind: 'idle', seat: seatKey })
       setLoading(false)
     }
@@ -154,6 +150,9 @@ export function ConsoleHealth({ seat = null }: { seat?: Seat | null } = {}) {
     const forSeat = seatKey
     const forOpenEpoch = openEpoch
     const seq = ++reqSeq.current
+    // Only this read can carry the click to a result. A replacement read
+    // runs after cleanup and cannot inherit that click, even on the same seat.
+    const forRefresh = pendingRefresh.current === refresh ? refresh : null
     setLoading(true)
     read('/api/console/health')
       .then(async (r) => {
@@ -169,38 +168,36 @@ export function ConsoleHealth({ seat = null }: { seat?: Seat | null } = {}) {
         const body: unknown = await r.json().catch(() => null)
         if (unmounted.current || seq !== reqSeq.current || activeSeatRef.current !== forSeat) return
         if (!isConsoleHealth(body)) {
-          setStatusNotice(null)
           setState({
             kind: 'failed',
             seat: forSeat,
             openEpoch: forOpenEpoch,
+            refresh: forRefresh,
             message: 'the console health read answered with an incomplete record',
           })
           setLoading(false)
           return
         }
-        if (refreshedByUser.current) {
-          setStatusNotice({ seat: forSeat, text: 'Console health refreshed.' })
-        }
-        setState({ kind: 'ready', seat: forSeat, openEpoch: forOpenEpoch, data: body })
+        setState({ kind: 'ready', seat: forSeat, openEpoch: forOpenEpoch, refresh: forRefresh, data: body })
         setLoading(false)
       })
       .catch((err: unknown) => {
         if (unmounted.current || seq !== reqSeq.current || activeSeatRef.current !== forSeat) return
         const raw = err instanceof Error ? err.message : ''
-        setStatusNotice(null)
         setState({
           kind: 'failed',
           seat: forSeat,
           openEpoch: forOpenEpoch,
+          refresh: forRefresh,
           message: visibleOrFallback(raw, 'the console health read failed'),
         })
         setLoading(false)
       })
     return () => {
       if (reqSeq.current === seq) reqSeq.current += 1
+      if (pendingRefresh.current === forRefresh) pendingRefresh.current = null
     }
-  }, [open, openEpoch, seatKey, refreshSeq, read])
+  }, [open, openEpoch, seatKey, refresh, read])
 
   const matchedState: HealthState = state.seat === seatKey
     ? state
@@ -209,9 +206,10 @@ export function ConsoleHealth({ seat = null }: { seat?: Seat | null } = {}) {
     && matchedState.openEpoch === openEpoch
 
   useEffect(() => {
-    if (!refreshedByUser.current || loading || !settledForOpen) return
-    if (matchedState.kind !== 'ready' && matchedState.kind !== 'failed') return
-    refreshedByUser.current = false
+    if (loading || matchedState.kind === 'idle' || !settledForOpen) return
+    // A previous result's passive effect may run after the next click.
+    if (matchedState.refresh === null || matchedState.refresh !== pendingRefresh.current) return
+    pendingRefresh.current = null
     const at = document.activeElement
     if (at && at !== document.body && at !== refreshBtnRef.current) return
     if (matchedState.kind === 'failed') {
@@ -225,14 +223,15 @@ export function ConsoleHealth({ seat = null }: { seat?: Seat | null } = {}) {
   }, [matchedState, loading, settledForOpen])
 
   const handleRefresh = useCallback(() => {
-    setStatusNotice(null)
-    refreshedByUser.current = true
-    setRefreshSeq((n) => n + 1)
+    const click = Symbol()
+    pendingRefresh.current = click
+    setRefresh(click)
   }, [])
 
   const data = settledForOpen && matchedState.kind === 'ready' ? matchedState.data : null
-  const shownStatusNotice = statusNotice !== null && statusNotice.seat === seatKey
-    ? statusNotice.text
+  const shownStatusNotice = !loading && settledForOpen && matchedState.kind === 'ready'
+    && matchedState.refresh !== null && matchedState.refresh === refresh
+    ? 'Console health refreshed.'
     : ''
   const spendNotRead = data !== null
     && data.spend_this_month_usd === null
@@ -254,8 +253,7 @@ export function ConsoleHealth({ seat = null }: { seat?: Seat | null } = {}) {
           if (nextOpen === openRef.current) return
           openRef.current = nextOpen
           reqSeq.current += 1
-          refreshedByUser.current = false
-          setStatusNotice(null)
+          pendingRefresh.current = null
           setState({ kind: 'idle', seat: seatKey })
           setLoading(nextOpen)
           if (nextOpen) {
