@@ -847,6 +847,51 @@ def _synthetic_profile_tap(leaf_title, *, failure_type="testCodeFailure", code="
 
 
 class ProfileFailureDiagnosticClassification(unittest.TestCase):
+    def test_short_cdp_deadline_distinguishes_observed_outcomes_in_real_node_tap(self):
+        # Inject settled promises in a temporary copy, preserving source positions, the real
+        # validator and Promise.all. No browser, clock race or external packages are needed.
+        title = "command deadline accommodates slow CDP replies when budgeted and fails fast when exceeded"
+        source = (fixtures.WEB / "src/a11y.profile.test.mjs").read_text(encoding="utf-8")
+        for unused in ("import axe from 'axe-core'", "import { JSDOM } from 'jsdom'", "import ts from 'typescript'"):
+            source = source.replace(unused, "")
+        call = "runChromium(command, '<title>Fictional slow</title>', 320, false, { commandTimeoutMs: %d })"
+        self.assertEqual(source.count(call % 2500), 1)
+        self.assertEqual(source.count(call % 600), 1)
+        source = source.replace(call % 2500, "Promise.resolve({ slowOk: true })")
+        attach = "Chromium did not answer Target.attachToTarget within 600 ms"
+        listing = "Chromium did not answer Target.getTargets within 600 ms"
+        closed = " (DevTools pipe closed before the process exited)."
+        cases = (
+            (f"Promise.reject(new BrowserDiagnostic('{attach}.'))", None),
+            (f"Promise.reject(new BrowserDiagnostic('{listing} (unclassified startup failure).'))",
+             "cdp_deadline_listing_timeout"),
+            (f"Promise.reject(new BrowserDiagnostic('{listing}{closed}'))", "cdp_deadline_listing_timeout"),
+            (f"Promise.reject(new BrowserDiagnostic('{attach}{closed}'))", "cdp_deadline_attach_pipe_closed"),
+            (f"Promise.reject(new BrowserDiagnostic('{listing}. FICTIONAL_RAW'))", "cdp_deadline_wrong_diagnostic"),
+            (f"Promise.reject(new Error('{attach}.'))", "cdp_deadline_other_rejection"),
+            ("Promise.reject(undefined)", "cdp_deadline_other_rejection"),
+            ("Promise.resolve('FICTIONAL_RAW')", "cdp_deadline_unexpected_fulfillment"),
+        )
+        with tempfile.TemporaryDirectory(prefix="libration-short-cdp-") as directory:
+            web = pathlib.Path(directory) / "web"
+            (web / "src").mkdir(parents=True)
+            shutil.copy2(fixtures.WEB / "src/a11y.chromium.mjs", web / "src")
+            for outcome, expected in cases:
+                with self.subTest(expected=expected):
+                    (web / "src/a11y.profile.test.mjs").write_text(
+                        source.replace(call % 600, outcome), encoding="utf-8",
+                    )
+                    result = subprocess.run(
+                        ["node", "--test", "--test-reporter=tap", "--test-name-pattern", title,
+                         "src/a11y.profile.test.mjs"],
+                        cwd=web, capture_output=True, timeout=15,
+                    )
+                    self.assertEqual(result.returncode, int(expected is not None))
+                    tap = result.stdout.decode("utf-8", errors="replace")
+                    wanted = (("in_process_cdp_command_deadline", "assertion_failure", expected),) if expected else ()
+                    self.assertEqual(_classify_profile_tap_failure(tap, result.returncode), wanted)
+                    self.assertFalse(b"FICTIONAL_RAW" in result.stdout + result.stderr)
+
     def test_allowlist_uses_unique_safe_ascii_identifiers(self):
         self.assertEqual(len(_PROFILE_SUBTEST_IDS), 56)
         self.assertEqual(len(set(_PROFILE_SUBTEST_IDS.values())), len(_PROFILE_SUBTEST_IDS))
