@@ -411,7 +411,12 @@ def inventory(repo):
     if git_dir_proc.stderr:
         raise ValueError("local Git operation refused or incomplete")
     git_dir = Path(os.fsdecode(git_dir_proc.stdout.removesuffix(b"\n")))
-    if os.path.lexists(common_dir / "info" / "grafts") or os.path.lexists(git_dir / "info" / "grafts"):
+    if (
+        os.path.lexists(common_dir / "info" / "grafts")
+        or os.path.lexists(git_dir / "info" / "grafts")
+        or os.path.lexists(common_dir / "shallow")
+        or os.path.lexists(git_dir / "shallow")
+    ):
         raise ValueError("local inventory requires a self-contained object store")
     objects_dir = common_dir / "objects"
     _require_local_dir(objects_dir, required=True)
