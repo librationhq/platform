@@ -644,6 +644,9 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
   const bannerStoreRef = useRef(bannerStore)
   bannerStoreRef.current = bannerStore
   const [, setBannerTick] = useState(0)
+  const shownBanner = bannerStore.refusal(STALE_BANNER_KEY)
+  const shownBannerRef = useRef(shownBanner)
+  shownBannerRef.current = shownBanner
   const seatKey = seat ? seat.handle : null
   const seatEpochRef = useRef<{ seat: string | null; epoch: number }>({ seat: seatKey, epoch: 0 })
   if (seatEpochRef.current.seat !== seatKey) {
@@ -688,7 +691,15 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
   const panelRefusalRef = useRef<HTMLParagraphElement | null>(null)
   const refreshBtnRef = useRef<HTMLButtonElement | null>(null)
 
-  useEffect(() => bannerStore.subscribe(() => setBannerTick((n) => n + 1)), [bannerStore])
+  // The store tells its subscribers of every keystroke in every console box: draw the
+  // rows again only when the one value this panel reads from it has changed.
+  useEffect(() => {
+    const follow = () => {
+      if (bannerStore.refusal(STALE_BANNER_KEY) !== shownBannerRef.current) setBannerTick((n) => n + 1)
+    }
+    follow()
+    return bannerStore.subscribe(follow)
+  }, [bannerStore])
 
   useEffect(() => {
     if (holdStoreDisposedRef.current) {
@@ -824,7 +835,7 @@ export function StaleTasks({ seat = null }: { seat?: Seat | null }) {
     ? state
     : { kind: 'idle', seat: seatKey }
 
-  const bannerMap = parseStoredBannerMap(bannerStore.refusal(STALE_BANNER_KEY))
+  const bannerMap = parseStoredBannerMap(shownBanner)
   const matchedActed = bannerMap.acted !== null && bannerMap.acted.seat === seatKey
     ? bannerMap.acted
     : null

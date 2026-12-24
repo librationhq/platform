@@ -1501,6 +1501,17 @@ export function Retention({ seat }: { seat: Seat | null }) {
   const refusalStoreRef = useRef<RefusalStore>(refusalStore)
   refusalStoreRef.current = refusalStore
   const [, setRefusalTick] = useState(0)
+  // Every value this render reads from the store, by key. The store tells its
+  // subscribers of every keystroke in every console box, and this panel draws a form
+  // for every clock the campus keeps, so it draws again only when one of these changed.
+  const shownNotices = new Map<string, string | null>()
+  const shownNoticesRef = useRef(shownNotices)
+  shownNoticesRef.current = shownNotices
+  const readNotice = (key: string): string | null => {
+    const value = refusalStore.refusal(key)
+    shownNotices.set(key, value)
+    return value
+  }
   const [read, setRead] = useState<ReadSnapshot | null>(null)
   const [actedState, markActed] = useActed('retention')
   const [lastSeat, setLastSeat] = useState<string | null>(seatHandle)
@@ -1542,7 +1553,18 @@ export function Retention({ seat }: { seat: Seat | null }) {
   }
   seatEpochRef.current = activeSeatEpoch
 
-  useEffect(() => refusalStore.subscribe(() => setRefusalTick((n) => n + 1)), [refusalStore])
+  useEffect(() => {
+    const follow = () => {
+      for (const [key, value] of shownNoticesRef.current) {
+        if (refusalStore.refusal(key) !== value) {
+          setRefusalTick((n) => n + 1)
+          return
+        }
+      }
+    }
+    follow()
+    return refusalStore.subscribe(follow)
+  }, [refusalStore])
 
   useEffect(() => {
     if (ceremonyStoreDisposedRef.current) {
@@ -1556,11 +1578,11 @@ export function Retention({ seat }: { seat: Seat | null }) {
     }
   }, [ceremonyStore])
 
-  const confirmed = seatHandle ? refusalStore.refusal(CONFIRMED_KEY) : null
-  const refusalIndex = seatHandle ? parseRefusalIndex(refusalStore.refusal(REFUSAL_INDEX_KEY)) : emptyRefusalIndex()
+  const confirmed = seatHandle ? readNotice(CONFIRMED_KEY) : null
+  const refusalIndex = seatHandle ? parseRefusalIndex(readNotice(REFUSAL_INDEX_KEY)) : emptyRefusalIndex()
   const activeRefusals: Array<{ actKey: string; message: string; seq: number }> = []
   for (const [actKey, seq] of Object.entries(refusalIndex.entries)) {
-    const msg = refusalStore.refusal(refusalSlotKey(actKey))
+    const msg = readNotice(refusalSlotKey(actKey))
     if (msg) activeRefusals.push({ actKey, message: msg, seq })
   }
   activeRefusals.sort((a, b) => a.seq - b.seq)
@@ -1595,7 +1617,7 @@ export function Retention({ seat }: { seat: Seat | null }) {
   const panelRefusalTargetIdx = focusPanelIdx !== -1 ? focusPanelIdx : panelRefusals.length - 1
 
   const refusalFor = (actKey: string): string | null => (
-    seatHandle ? refusalStore.refusal(refusalSlotKey(actKey)) : null
+    seatHandle ? readNotice(refusalSlotKey(actKey)) : null
   )
 
   const handleRefusalFocused = useCallback(() => {
