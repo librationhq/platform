@@ -885,6 +885,16 @@ export function ReportPage() {
   useEffect(() => {
     if (state === 'sending') placeFocus(null, lastCall.current, null, lastWarningControl.current)
   }, [state])
+  // A reply can replace the in-form guidance with a status or an emergency
+  // direction. Restore her number during layout, before the next paint.
+  // Leave the status and warning rules below.
+  useLayoutEffect(() => {
+    const call = lastCall.current
+    if (state === 'done' && call && !call.el.isConnected
+      && call.trail.some(({ el }) => el.classList.contains('intake-emergency-guidance'))) {
+      placeFocus(null, call)
+    }
+  }, [completion, state])
   useEffect(() => {
     if (completion > 0 && (state === 'done' || state === 'failed')) {
       const status = statusRef.current
