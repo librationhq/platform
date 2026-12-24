@@ -53,12 +53,15 @@ class DockerfileDependencyHardeningTests(unittest.TestCase):
         root = tmp.name
         os.makedirs(os.path.join(root, "road"), exist_ok=True)
         os.makedirs(os.path.join(root, "packages", "spine", "tests"), exist_ok=True)
-        with open(os.path.join(root, "road", "requirements.txt"), "w", encoding="utf-8") as fh:
-            fh.write(
-                "--require-hashes\n"
-                "--only-binary=:all:\n"
-                f"fictional-pkg==1.0.0 --hash=sha256:{DIGEST_A}\n"
-            )
+        for lock_rel in dependencies.LOCKS:
+            lock_path = os.path.join(root, lock_rel)
+            os.makedirs(os.path.dirname(lock_path), exist_ok=True)
+            with open(lock_path, "w", encoding="utf-8") as fh:
+                fh.write(
+                    "--require-hashes\n"
+                    "--only-binary=:all:\n"
+                    f"fictional-pkg==1.0.0 --hash=sha256:{DIGEST_A}\n"
+                )
         with open(os.path.join(root, "packages", "spine", "tests", "db_util.py"), "w", encoding="utf-8") as fh:
             fh.write(f'IMAGE = "postgres:17@sha256:{DIGEST_B}"\n')
         with open(os.path.join(root, "Dockerfile"), "w", encoding="utf-8") as fh:
@@ -82,9 +85,9 @@ class DockerfileDependencyHardeningTests(unittest.TestCase):
         good_syntax = f"# syntax=docker/dockerfile:1@sha256:{DIGEST_C}\nFROM {PYTHON_PINNED}\n"
         self.assertEqual(dependencies.check_locks(self._write_lock_tree(good_syntax))[0], "ok")
 
-        # Negative control: `# syntax=` after a blank line is an ordinary comment, not a parser directive.
+        # Strict DetectSyntax defense: `# syntax=` after a blank line fails closed.
         comment_only = f"\n# syntax=docker/dockerfile:1\nFROM {PYTHON_PINNED}\n"
-        self.assertEqual(dependencies.check_locks(self._write_lock_tree(comment_only))[0], "ok")
+        self.assertEqual(dependencies.check_locks(self._write_lock_tree(comment_only))[0], "FAIL")
 
     def test_copy_from_enforces_digests_and_respects_defined_stages(self):
         base = f"FROM {NODE_PINNED} AS Console\nFROM {PYTHON_PINNED}\n"
@@ -92,6 +95,7 @@ class DockerfileDependencyHardeningTests(unittest.TestCase):
             "COPY --from=alpine:3.20 /bin/sh /tmp/sh\n",
             'COPY --from="alpine:3.20" /bin/sh /tmp/sh\n',
             'COPY --chown="1000 1000" --from=alpine:3.20 /bin/sh /tmp/sh\n',
+            "COPY --from=1 /app ./app\n",
             "COPY --from=2 /bin/sh /tmp/sh\n",
             "COPY --from=99 /bin/sh /tmp/sh\n",
             "COPY --from= /bin/sh /tmp/sh\n",
@@ -108,7 +112,6 @@ class DockerfileDependencyHardeningTests(unittest.TestCase):
             "COPY --from=console /web/dist ./web/dist\n",
             "COPY --from=CONSOLE /web/dist ./web/dist\n",
             "COPY --from=0 /web/dist ./web/dist\n",
-            "COPY --from=1 /app ./app\n",
             f"COPY --from={ALPINE_PINNED} /bin/sh /tmp/sh\n",
             "COPY packages/ ./packages/\n",
         ):
@@ -175,9 +178,9 @@ class DockerfileDependencyHardeningTests(unittest.TestCase):
             with self.subTest(hws=ascii(bad_line)):
                 self.assertEqual(dependencies.check_locks(self._write_lock_tree(base + bad_line))[0], "FAIL")
 
-        # False-positive control: literal \x0b inside a RUN shell argument is not a line split.
+        # Strict control-char ban: literal \x0b anywhere in a Dockerfile fails closed.
         fp_control = base + "RUN printf 'fictional\x0bCOPY --from=alpine:3.20 /a /b'\n"
-        self.assertEqual(dependencies.check_locks(self._write_lock_tree(fp_control))[0], "ok")
+        self.assertEqual(dependencies.check_locks(self._write_lock_tree(fp_control))[0], "FAIL")
 
         # Duplicate parser directives and invalid # escape= values must fail closed.
         for bad_dockerfile in (
@@ -260,12 +263,10 @@ class DockerfileDependencyHardeningTests(unittest.TestCase):
             with self.subTest(benign_lookalike=ascii(benign_lookalike[:36])):
                 self.assertEqual(dependencies.check_locks(self._write_lock_tree(benign_lookalike))[0], "ok")
 
-        self.assertEqual(
-            dependencies.external_images(base + "f\u017fom alpine:3.20\ncopy\u017f --from=alpine:3.20 /a /b\n"),
-            [NODE_PINNED, PYTHON_PINNED],
-        )
+        with self.assertRaises(ValueError):
+            dependencies.external_images(base + "f\u017fom alpine:3.20\ncopy\u017f --from=alpine:3.20 /a /b\n")
 
-        # ONBUILD COPY/RUN must NOT exempt local stage names, while digest-pinned ONBUILD refs pass.
+        # ONBUILD is forbidden completely, and quoted/unpinned --mount options fail closed.
         onbuild_stage_base = f"FROM scratch AS alpine\nFROM {NODE_PINNED} AS console\nFROM {PYTHON_PINNED}\n"
         for bad_onbuild in (
             "ONBUILD COPY --from=alpine:3.20 /bin/sh /tmp/sh\n",
@@ -275,6 +276,8 @@ class DockerfileDependencyHardeningTests(unittest.TestCase):
             "ONBUILD COPY --from=console /web/dist ./web/dist\n",
             "ONBUILD COPY --from=0 /web/dist ./web/dist\n",
             "ONBUILD ONBUILD COPY --from=alpine /bin/sh /tmp/sh\n",
+            f"ONBUILD COPY --from={ALPINE_PINNED} /web/dist ./web/dist\n",
+            f"ONBUILD RUN --mount=type=bind,from={ALPINE_PINNED},target=/mnt ls\n",
             'RUN --mount="type=bind",from="alpine:3.20" ls\n',
             'RUN --mount=type=bind,"from"=alpine:3.20,target=/mnt ls\n',
         ):
@@ -286,8 +289,6 @@ class DockerfileDependencyHardeningTests(unittest.TestCase):
 
         for good_onbuild in (
             'RUN --mount="type=bind",from="console" ls\n',
-            f"ONBUILD COPY --from={ALPINE_PINNED} /web/dist ./web/dist\n",
-            f"ONBUILD RUN --mount=type=bind,from={ALPINE_PINNED},target=/mnt ls\n",
             'RUN --mount=type=cache,target="/tmp/a b" --mount=type=bind,from=console,target=/mnt ls\n',
         ):
             with self.subTest(onbuild_good=good_onbuild):
@@ -325,7 +326,7 @@ class DockerfileDependencyHardeningTests(unittest.TestCase):
         self.assertLess(time.monotonic() - started, 0.5)
         self.assertEqual(parsed, ['--flag="' + (" " * 8000) + 'x"'])
 
-        long_cont = f"FROM {PYTHON_PINNED}\nRUN echo \\" + ("\x0b" * 8000) + "x\n"
+        long_cont = f"FROM {PYTHON_PINNED}\nRUN echo \\" + (" " * 8000) + "x\n"
         started = time.monotonic()
         images = dependencies.external_images(long_cont)
         self.assertLess(time.monotonic() - started, 0.5)
@@ -367,6 +368,38 @@ class DockerfileDependencyHardeningTests(unittest.TestCase):
             with self.subTest(good_line=good_line):
                 self.assertEqual(
                     dependencies.check_locks(self._write_lock_tree(base + good_line))[0],
+                    "ok",
+                )
+
+    def test_quoted_mount_value_rejects_embedded_comma_smuggling(self):
+        base = f"FROM {NODE_PINNED} AS console\nFROM {PYTHON_PINNED}\n"
+        for mount_spec in (
+            'type=cache,id="a,from=alpine:3.20,target=/tmp/b"',
+            'type=cache,target=/mnt,id="a,from=alpine:3.20,id=b"',
+            'type=bind,target="/tmp/a,from=alpine:3.20,source=/etc"',
+        ):
+            run_line = f"RUN --mount={mount_spec} ls\n"
+            with self.subTest(mount_spec=mount_spec):
+                with self.assertRaisesRegex(ValueError, "unrecognized Dockerfile --mount option"):
+                    dependencies._parse_csv_fields(mount_spec)
+                with self.assertRaisesRegex(ValueError, "unrecognized Dockerfile --mount option"):
+                    dependencies._mount_from_sources(mount_spec)
+                with self.assertRaisesRegex(ValueError, "unrecognized Dockerfile --mount option"):
+                    dependencies.external_images(base + run_line)
+                self.assertEqual(
+                    dependencies.check_locks(self._write_lock_tree(base + run_line))[0],
+                    "FAIL",
+                )
+
+        # Comma-free quoted values remain valid.
+        for good_spec, expected_sources in (
+            ('type=bind,from="console",target="/tmp/a b"', ["console"]),
+            ('type=cache,target="/tmp/a b",from=console', ["console"]),
+        ):
+            with self.subTest(good_spec=good_spec):
+                self.assertEqual(dependencies._mount_from_sources(good_spec), expected_sources)
+                self.assertEqual(
+                    dependencies.check_locks(self._write_lock_tree(base + f"RUN --mount={good_spec} ls\n"))[0],
                     "ok",
                 )
 

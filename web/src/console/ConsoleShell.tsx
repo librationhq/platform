@@ -5,15 +5,23 @@ import {
 import './console-tokens.css'
 import './console-shell.css'
 import { Appeals } from './Appeals'
+import { CardNoticeActions } from './CardNoticeActions'
+import { CardWorkActions } from './CardWorkActions'
 import { CaseRoom } from './CaseRoom'
+import { ConsoleHealth } from './ConsoleHealth'
 import { Dispatch } from './Dispatch'
+import { EmergencyHandoff } from './EmergencyHandoff'
 import { Escalations } from './Escalations'
+import { createHoldToSignStore, type HoldToSignStore } from './holdToSign'
 import { Holds } from './Holds'
 import { LateDisposition } from './LateDisposition'
 import { Ledger } from './Ledger'
+import { OnCallRoster } from './OnCallRoster'
 import { Quarantine } from './Quarantine'
 import { RecordRequests } from './RecordRequests'
+import { Retention } from './Retention'
 import { SeriousEvent } from './SeriousEvent'
+import { StaleTasks } from './StaleTasks'
 import { Storm } from './Storm'
 import { hasVisibleCharacter } from './reason'
 import {
@@ -1556,6 +1564,23 @@ function askedCard(): string | null {
 
 export function ConsoleShell() {
   const [card, setCard] = useState<string | null>(() => askedCard())
+  const [cardNoticeHoldStore, setCardNoticeHoldStore] = useState<HoldToSignStore>(
+    () => createHoldToSignStore(),
+  )
+  const cardNoticeHoldStoreRef = useRef<HoldToSignStore | null>(cardNoticeHoldStore)
+  useEffect(() => {
+    if (cardNoticeHoldStoreRef.current === null) {
+      const fresh = createHoldToSignStore()
+      cardNoticeHoldStoreRef.current = fresh
+      setCardNoticeHoldStore(fresh)
+    }
+    return () => {
+      if (cardNoticeHoldStoreRef.current !== null) {
+        cardNoticeHoldStoreRef.current.dispose()
+        cardNoticeHoldStoreRef.current = null
+      }
+    }
+  }, [])
   useEffect(() => {
     const syncCard = () => setCard(askedCard())
     window.addEventListener('popstate', syncCard)
@@ -1882,6 +1907,9 @@ export function ConsoleShell() {
           {reading && <SessionRead session={seat}>
             <Dispatch seat={who} />
           </SessionRead>}
+          {reading && <SessionRead session={seat}>
+            <OnCallRoster seat={who} />
+          </SessionRead>}
           {/* Issue 528: the shield seats' record requests; any other seat's
               read answers 403 and the panel renders nothing. */}
           {reading && <SessionRead session={seat}>
@@ -1891,6 +1919,14 @@ export function ConsoleShell() {
               this seat may do (answer, take over, or why neither). */}
           {reading && <SessionRead session={seat}>
             <Appeals seat={who} />
+          </SessionRead>}
+          {reading && <SessionRead session={seat}>
+            <Retention seat={who} />
+          </SessionRead>}
+          {reading && <SessionRead session={seat}><EmergencyHandoff seat={who} cardId={card} /></SessionRead>}
+          {reading && <SessionRead session={seat}>
+            <ConsoleHealth seat={who} />
+            <StaleTasks seat={who} />
           </SessionRead>}
           {seat.at === 'out' && <SignIn onSignedIn={onSignedIn} ended={seat.ended} />}
           {/* THE SEAT TRAVELS INTO THE CASE-ROOM, because the act there names
@@ -1905,6 +1941,9 @@ export function ConsoleShell() {
               seat={who}
             />
           )}
+          {reading && card && <SessionRead session={seat} cardId={card}>
+            <CardNoticeActions cardId={card} seat={who} holdToSignStore={cardNoticeHoldStore} collapsed />
+          </SessionRead>}
           {/* THE SEAT TRAVELS INTO THE LEDGER SINCE C2-3, and for a reason
               one over from the case-room's: the export takes NO name (asking
               is free), but since 2026-08-13 the route behind it carries
@@ -1943,6 +1982,7 @@ export function ConsoleShell() {
             <Holds cardId={card} seat={who} />
           </SessionRead>}
           {reading && card && <LateDisposition key={`late-disposition:${card}`} cardId={card} session={seat} />}
+          {reading && card && <SessionRead session={seat} cardId={card}><CardWorkActions key={`card-work-actions:${card}`} cardId={card} seat={who} /></SessionRead>}
           {reading && card && <SessionRead session={seat} cardId={card}>
             <Ledger cardId={card} seat={who} />
           </SessionRead>}

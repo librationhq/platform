@@ -560,6 +560,8 @@ class Issue3159OperationalSeatEligibilityTest(unittest.TestCase):
                 return (TENANT,)
             if compact in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
                 return ("read committed",)
+            if compact.startswith("SELECT p.subject_kind, p.subject_id, p.card_id, ap.card_id,"):
+                return ("escalation_task", TASK_ID, None, None, None)
             if compact.startswith("SELECT acked_at, stale_sealed_at FROM spine.pages"):
                 return (None, "2026-12-15T00:00:00+00:00")
             if compact.startswith("SELECT o.operator_id FROM spine.operators o") or compact == "LOCK TABLE spine.operator_roles IN SHARE MODE":
@@ -610,8 +612,12 @@ class Issue3159OperationalSeatEligibilityTest(unittest.TestCase):
             seen_sqls.append(compact)
             if compact.upper().startswith("SET TRANSACTION "):
                 return None
+            if compact == "SELECT spine.current_tenant()":
+                return (TENANT,)
             if compact in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
                 return ("read committed",)
+            if "r.slot = d.backup_slot" in compact:
+                return ("__rows__", [])
             if compact.startswith("SELECT a.attempt_id FROM spine.page_delivery_attempts"):
                 return ("__rows__", [])
             if compact.startswith("SELECT a.page_id, a.slot, a.roster_revision"):
@@ -623,7 +629,7 @@ class Issue3159OperationalSeatEligibilityTest(unittest.TestCase):
             if compact.startswith("SELECT r.seat_ref, r.endpoint"):
                 return ("active-backup", EP_BACKUP)
             if compact.startswith("SELECT p.page_id, p.subject_kind, p.contact_ref"):
-                return ("__rows__", [(PAGE_ID, "escalation_task", "departed-primary", False, True)])
+                return ("__rows__", [(PAGE_ID, "escalation_task", "departed-primary", None, False, True)])
             raise AssertionError(f"Unexpected SQL: {compact}")
 
         conn1 = _FakeConn(handler_backup_failover)
@@ -662,6 +668,8 @@ class Issue3159OperationalSeatEligibilityTest(unittest.TestCase):
             compact = " ".join(sql.split())
             if compact.upper().startswith("SET TRANSACTION "):
                 return None
+            if "r.slot = d.backup_slot" in compact:
+                return ("__rows__", [])
             if compact.startswith("SELECT a.attempt_id FROM spine.page_delivery_attempts"):
                 return ("__rows__", [])
             if compact.startswith("SELECT a.page_id, a.slot, a.roster_revision"):
@@ -673,7 +681,7 @@ class Issue3159OperationalSeatEligibilityTest(unittest.TestCase):
             if compact.startswith("SELECT r.seat_ref, r.endpoint"):
                 return ("departed-backup", EP_BACKUP)
             if compact.startswith("SELECT p.page_id, p.subject_kind, p.contact_ref"):
-                return ("__rows__", [(PAGE_ID, "escalation_task", "shield-officer", False, False)])
+                return ("__rows__", [(PAGE_ID, "escalation_task", "shield-officer", None, False, False)])
             if compact == "SELECT spine.current_tenant()":
                 return (TENANT,)
             if compact in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
@@ -710,6 +718,8 @@ class Issue3159OperationalSeatEligibilityTest(unittest.TestCase):
             compact = " ".join(sql.split())
             if compact in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
                 return ("read committed",)
+            if compact.startswith("SELECT p.subject_kind, p.subject_id, p.card_id, ap.card_id,"):
+                return ("escalation_task", TASK_ID, None, None, None)
             if compact.startswith("SELECT acked_at, stale_sealed_at FROM spine.pages"):
                 return (None, None)
             if compact.startswith("SELECT o.operator_id FROM spine.operators o") or compact == "LOCK TABLE spine.operator_roles IN SHARE MODE":

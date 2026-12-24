@@ -1402,6 +1402,8 @@ function openReadBody(url: string) {
   if (url.endsWith('/beat-alarm')) return { page_id: null, raised_at: null, delivery: null,
     seat_ref: null, hold_scope: null, acknowledged_by: null, acknowledged_at: null,
     observer_looked_at: null }
+  if (url.endsWith('/oncall/roster')) return { revision: null, primary: null, backup: null }
+  if (url.endsWith('/pages/manual-required')) return { pages: [], prompt: 'No manual path needed.' }
   return OPEN_POSTURE
 }
 

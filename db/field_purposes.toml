@@ -11,6 +11,57 @@
 #   - packages/spine/tests/test_field_purpose_manifest.py (zero-DB, runs in check-fast)
 #   - packages/spine/tests/test_field_purpose_manifest_live.py (live PostgreSQL pg_catalog)
 
+# ── intake_meta.carrier_message_receipts ─────────────────────────────────────────
+[intake_meta.carrier_message_receipts.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS isolation for carrier delivery idempotency receipts."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[intake_meta.carrier_message_receipts.channel]
+purpose = "Inbound intake channel scoping carrier delivery identifier deduplication."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[intake_meta.carrier_message_receipts.carrier_message_id]
+purpose = "Opaque provider delivery identifier used to recognize carrier retries without storing phone numbers or report text."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[intake_meta.carrier_message_receipts.status_code]
+purpose = "Recorded HTTP status code replayed verbatim to carrier retries within the retention window."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[intake_meta.carrier_message_receipts.disposition]
+purpose = "Recorded inbound SMS webhook disposition replayed verbatim on duplicate carrier delivery retries."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[intake_meta.carrier_message_receipts.reply_text]
+purpose = "Recorded fixed product reply text replayed verbatim on duplicate carrier delivery retries."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[intake_meta.carrier_message_receipts.emergency_redirect]
+purpose = "Recorded emergency redirect indicator replayed verbatim on duplicate carrier delivery retries."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[intake_meta.carrier_message_receipts.received_at]
+purpose = "Server clock timestamp when the inbound carrier delivery outcome was first recorded."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[intake_meta.carrier_message_receipts.expires_at]
+purpose = "Retention deadline after which the carrier delivery idempotency receipt expires and may be purged or replaced."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[intake_meta.carrier_message_receipts.policy_ref]
+purpose = "Optional reference to the campus approved retention schedule that governed this receipt's expiry window."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
 # ── intake_meta.content_keys ─────────────────────────────────────────
 [intake_meta.content_keys.tenant_id]
 purpose = "Campus tenant boundary for FORCE-RLS isolation of burst-throttle keys."
@@ -1858,6 +1909,11 @@ purpose = "Monotonic sequence number giving deterministic FIFO fold ordering whe
 data_class = "structural"
 retention_basis = "permanent_proof"
 
+[spine.event_staging.public_door_seal_key]
+purpose = "CHECK-constrained MD5 lookup key over (route, subjects) for unwitnessed public-door access.member_view rows so rolling-window restraint uses a leakproof partial index under FORCE-RLS."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
 # ── spine.events ─────────────────────────────────────────
 [spine.events.event_id]
 purpose = "Primary key identifying one immutable, hash-chained audit event."
@@ -2081,6 +2137,72 @@ retention_basis = "campus_configuration"
 purpose = "Structured provenance listing the source datasets compiled into this graph release."
 data_class = "audit_proof"
 retention_basis = "campus_configuration"
+
+# ── spine.harm_risk_episodes ─────────────────────────────────────────
+[spine.harm_risk_episodes.episode_id]
+purpose = "Primary key identifying a detected harm-risk paging episode."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.harm_risk_episodes.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on harm-risk paging episodes."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.harm_risk_episodes.signal_class]
+purpose = "Closed signal class ('model' or 'notify') grouping this harm-risk trigger."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.harm_risk_episodes.signal_kind]
+purpose = "Closed signal kind naming which harm-risk detector opened this episode."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.harm_risk_episodes.dedup_key]
+purpose = "Structured PII-free deduplication key holding one open episode per active condition."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.harm_risk_episodes.opened_at]
+purpose = "Timestamp when the harm-risk episode was first observed and opened."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.harm_risk_episodes.last_observed_at]
+purpose = "Timestamp of the most recent worker observation confirming this open episode."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.harm_risk_episodes.resolved_at]
+purpose = "Timestamp when the harm-risk condition cleared and closed the episode."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.harm_risk_episodes.observation_count]
+purpose = "Monotonic count of worker beats observing this harm-risk episode while open."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.harm_risk_episodes.page_id]
+purpose = "On-call page identifier written once when this episode raised a page."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.harm_risk_episodes.paged_at]
+purpose = "Timestamp written once when this episode raised an on-call page."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.harm_risk_episodes.suppression_reason]
+purpose = "Closed token explaining why paging was deferred, suppressed, or unconfigured."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.harm_risk_episodes.metrics]
+purpose = "Structured PII-free telemetry object (counts, rates, window bounds, tokens)."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
 
 # ── spine.impact_deltas ─────────────────────────────────────────
 [spine.impact_deltas.delta_id]
@@ -3250,6 +3372,11 @@ purpose = "Timestamp when an unacknowledged page was sealed as stale and escalat
 data_class = "audit_proof"
 retention_basis = "case_lifecycle"
 
+[spine.pages.item_count]
+purpose = "Count of unanswered record-request questions carried by a counted record_request_unanswered page (issue #1522, R12 A); NULL for single-subject pages."
+data_class = "structural"
+retention_basis = "case_lifecycle"
+
 # ── spine.pipeline_claims ─────────────────────────────────────────
 [spine.pipeline_claims.claim_id]
 purpose = "Primary key identifying one epistemic claim emitted by an intake or understanding step."
@@ -3311,6 +3438,27 @@ retention_basis = "ephemeral_operational"
 purpose = "Timestamp when provider health state was last updated."
 data_class = "structural"
 retention_basis = "ephemeral_operational"
+
+# ── spine.record_request_page_items ─────────────────────────────────────────
+[spine.record_request_page_items.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on counted record-request page memberships."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.record_request_page_items.page_id]
+purpose = "Counted record_request_unanswered page row that carried this question commitment (issue #1522, R12 A)."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.record_request_page_items.subject_id]
+purpose = "Salted HMAC commitment (record_requests.page_subject, zero raw request_id) preventing re-paging of a carried question while preserving 0147 post-scrub unlinkability."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.record_request_page_items.created_at]
+purpose = "Timestamp when this question commitment was recorded on the counted page."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
 
 # ── spine.record_requests ─────────────────────────────────────────
 [spine.record_requests.tenant_id]
@@ -3734,6 +3882,127 @@ retention_basis = "campus_configuration"
 purpose = "Named campus seat that superseded this retention schedule (NULL while active)."
 data_class = "campus_staff"
 retention_basis = "campus_configuration"
+
+[spine.retention_policies.co_signed_by]
+purpose = "Distinct campus staff handle that co-signed this retention schedule under two-human dual control."
+data_class = "campus_staff"
+retention_basis = "campus_configuration"
+
+[spine.retention_policies.proposal_id]
+purpose = "Foreign key linking an established retention schedule to its approved two-human dual-control proposal."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+# ── spine.retention_policy_proposals ─────────────────────────────────────
+[spine.retention_policy_proposals.proposal_id]
+purpose = "Primary key identifying one two-human dual-control proposal for an institutional retention schedule."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS isolation on retention schedule proposals."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.data_class]
+purpose = "Shreddable content class (report_content) targeted by this retention schedule proposal."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.policy_ref]
+purpose = "Proposed institutional retention policy reference to establish upon second-human co-signature."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.retention_seconds]
+purpose = "Proposed whole-second retention duration (60 seconds to 10 years) for the schedule."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.action_commitment]
+purpose = "Deterministic 32-byte SHA-256 commitment binding proposed schedule parameters against bait-and-switch."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.state]
+purpose = "Monotonic proposal lifecycle state (pending, approved, refused, or revoked)."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.proposed_by]
+purpose = "Campus staff handle of the authorized operator who proposed the retention schedule."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.proposed_operator_id]
+purpose = "Immutable operator UUID binding proposed_by to a distinct directory seat against self-co-signing."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.proposal_reason]
+purpose = "Visible justification recorded by the proposing staff member explaining the retention schedule change."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.proposed_at]
+purpose = "Timestamp when the retention schedule proposal was created."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.ttl_seconds]
+purpose = "Bounded validity window in seconds (60 to 86400) before an unacted proposal expires."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.expires_at]
+purpose = "Hard expiry timestamp (proposed_at plus ttl_seconds) after which the proposal cannot be co-signed."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.co_signed_by]
+purpose = "Campus staff handle of the distinct second authorized operator who co-signed the schedule proposal."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.co_signed_operator_id]
+purpose = "Immutable operator UUID binding co_signed_by to a second distinct directory seat."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.co_sign_reason]
+purpose = "Visible justification recorded by the co-signing operator attesting independent schedule review."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.co_signed_at]
+purpose = "Timestamp when the distinct second operator co-signed and enacted the retention schedule."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.decided_by]
+purpose = "Campus staff handle of the operator who finalized the proposal via approval, refusal, or revocation."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.decided_operator_id]
+purpose = "Immutable operator UUID binding decided_by to the deciding directory seat."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.decision_reason]
+purpose = "Visible explanation recorded when approving, refusing, or revoking the retention schedule proposal."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.decided_at]
+purpose = "Timestamp when the retention schedule proposal transitioned out of pending state."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.retention_policy_proposals.resulting_policy_id]
+purpose = "Foreign key to the spine.retention_policies row atomically established upon proposal approval."
+data_class = "structural"
+retention_basis = "permanent_proof"
 
 # ── spine.ride_back_asks ─────────────────────────────────────────
 [spine.ride_back_asks.ask_id]

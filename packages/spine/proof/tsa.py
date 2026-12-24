@@ -66,6 +66,28 @@ _MAX_TSR_BYTES = 131072
 #: (matches `store/anchor.py`'s `_MAX_CA_PEM_BYTES`).
 _MAX_CA_PEM_BYTES = 1024 * 1024
 _EXACT_PATH_TYPE = type(Path())
+_SHA256_HEX_RE = re.compile(r"[0-9a-fA-F]{64}")
+
+
+def _safe_ca_label(ca: str) -> str:
+    """Escape non-printable/control characters (CR/LF, ANSI, NUL, Unicode line
+    separators) in a CA path before logging or embedding in stderr (#3498)."""
+    if "\r" in ca or "\n" in ca or not ca.isprintable():
+        return ascii(ca)
+    return ca
+
+
+def _require_sha256_hex(digest_hex: object, *, cmd: str) -> str:
+    """Require an exact 64-character ASCII hexadecimal SHA-256 digest before
+    passing it to OpenSSL CLI argv (#3498)."""
+    if (
+        type(digest_hex) is not str
+        or _SHA256_HEX_RE.fullmatch(digest_hex) is None
+    ):
+        raise subprocess.CalledProcessError(
+            1, cmd, stderr="digest_hex must be a 64-character ASCII hex string"
+        )
+    return digest_hex
 
 
 def _read_bounded_regular_file(
@@ -139,27 +161,43 @@ def pinned_ca() -> str | None:
     return ca or None
 
 
-def _anchor() -> str:
-    """The CA this module verifies against: `CA_BUNDLE` (an override,
-    logged) or `pinned_ca()`, and a readable file, or an `anchor` refusal
-    before any openssl runs. The chartered act asks it BEFORE its egress
-    (P-2d, door 4506 A1): it POSTed to DigiCert and wrote the reply, and
-    only then found it had no CA to verify against."""
+def _load_anchor() -> tuple[str, bytes]:
+    """Resolve and read the CA trust anchor ONCE as a bounded regular file:
+    `CA_BUNDLE` (an override, logged sanitized) or `pinned_ca()`, or an
+    `anchor` refusal before any openssl runs (#3498)."""
     if CA_BUNDLE is not None and type(CA_BUNDLE) is not str:
         raise subprocess.CalledProcessError(
             1, "anchor", stderr="CA must be an exact str")
     ca = CA_BUNDLE or pinned_ca()
     if CA_BUNDLE:
         log.warning("tsa: CA OVERRIDE — verifying against %s, not the pin "
-                    "(SPINE_TSA_CA / SPINE_LOCAL_TSA_DIR)", CA_BUNDLE)
+                    "(SPINE_TSA_CA / SPINE_LOCAL_TSA_DIR)",
+                    _safe_ca_label(CA_BUNDLE))
     if not ca:
         raise subprocess.CalledProcessError(
             1, "anchor", stderr="no pinned CA: set SPINE_TSA_CA or "
             "SPINE_LOCAL_TSA_DIR, or override with --ca")
-    if (type(ca) is not str or "\x00" in ca
-            or not (os.path.isfile(ca) and os.access(ca, os.R_OK))):
+    if type(ca) is not str:
         raise subprocess.CalledProcessError(
-            1, "anchor", stderr=f"CA {ca} is not a readable file")
+            1, "anchor", stderr="CA must be an exact str")
+    safe_ca = _safe_ca_label(ca)
+    ca_bytes = _read_bounded_regular_file(
+        ca,
+        max_bytes=_MAX_CA_PEM_BYTES,
+        nofollow=False,
+        cmd="anchor",
+        label=f"CA {safe_ca}",
+    )
+    return ca, ca_bytes
+
+
+def _anchor() -> str:
+    """The CA this module verifies against: `CA_BUNDLE` (an override,
+    logged) or `pinned_ca()`, and a readable file, or an `anchor` refusal
+    before any openssl runs. The chartered act asks it BEFORE its egress
+    (P-2d, door 4506 A1): it POSTed to DigiCert and wrote the reply, and
+    only then found it had no CA to verify against."""
+    ca, _ = _load_anchor()
     return ca
 
 
@@ -191,6 +229,7 @@ def _signed_imprint(*source: str) -> tuple[bool, str]:
 def make_query(digest_hex: str, out_tsq: Path) -> None:
     """A DER TimeStampReq for a SHA-256 digest: certReq set (the reply
     carries the signing chain), nonce set by openssl (replay-binding)."""
+    digest_hex = _require_sha256_hex(digest_hex, cmd="ts-query")
     subprocess.run(
         [OPENSSL, "ts", "-query", "-digest", digest_hex, "-sha256",
          "-cert", "-out", str(out_tsq)],
@@ -237,21 +276,13 @@ def verify(tsr: Path, digest_hex: str) -> str:
     raises. Either path returns a transcript naming itself — a tampered
     token, a wrong digest, a broken chain, an algorithm other than sha256
     all refuse loudly on both paths (witnessed RED-first)."""
-    ca = _anchor()
-    if type(digest_hex) is not str or "\x00" in digest_hex:
-        raise subprocess.CalledProcessError(
-            1, "ts-verify", stderr="digest_hex must be exact str without NUL")
-    # Snapshot both `ca` and `tsr` ONCE as bounded regular files into a private
-    # TemporaryDirectory before any OpenSSL subprocess runs, so swapping either
-    # caller path between `ts -verify` and `_signed_imprint` (or between Path 1
-    # and Path 2) can never bypass the P-2c `Hash Algorithm: sha256` guard.
-    ca_bytes = _read_bounded_regular_file(
-        ca,
-        max_bytes=_MAX_CA_PEM_BYTES,
-        nofollow=False,
-        cmd="anchor",
-        label=f"CA {ca}",
-    )
+    _, ca_bytes = _load_anchor()
+    digest_hex = _require_sha256_hex(digest_hex, cmd="ts-verify")
+    # Snapshot both `ca` (already read once by `_load_anchor()`) and `tsr` ONCE
+    # as bounded regular files into a private TemporaryDirectory before any
+    # OpenSSL subprocess runs, so swapping either caller path between
+    # `ts -verify` and `_signed_imprint` (or between Path 1 and Path 2) can
+    # never bypass the P-2c `Hash Algorithm: sha256` guard.
     tsr_bytes = _read_bounded_regular_file(
         tsr,
         max_bytes=_MAX_TSR_BYTES,

@@ -393,6 +393,10 @@ class Issue3301LockOrderAndReportsShareOfflineTest(unittest.TestCase):
             if sql.startswith("SELECT 1 FROM spine.cards") and "FOR UPDATE" in upper:
                 events.append("cards_for_update")
                 return (1,)
+            if sql.startswith("SELECT implicated_refs FROM spine.cards"):
+                return (None,)
+            if sql.startswith("SELECT EXISTS (SELECT 1 FROM spine.reports"):
+                return (False,)
             if sql.startswith("SELECT report_id FROM spine.reports"):
                 if "ORDER BY report_id FOR SHARE" in sql:
                     events.append("reports_for_share")
@@ -742,6 +746,10 @@ class Issue3446PostLockClockTimestampOfflineTest(unittest.TestCase):
             if sql.startswith("SELECT 1 FROM spine.cards") and "FOR UPDATE" in upper:
                 order.append("lock_card")
                 return (1,)
+            if sql.startswith("SELECT implicated_refs FROM spine.cards"):
+                return (None,)
+            if sql.startswith("SELECT EXISTS (SELECT 1 FROM spine.reports"):
+                return (False,)
             if sql.startswith("SELECT report_id FROM spine.reports"):
                 if "FOR SHARE" in upper:
                     order.append("lock_reports")
@@ -1490,6 +1498,10 @@ class Round2CureAndIssue3662OfflineTest(unittest.TestCase):
                         return (True,)
                     if sql.startswith("SELECT 1 FROM spine.cards"):
                         return (1,)
+                    if sql.startswith("SELECT implicated_refs FROM spine.cards"):
+                        return (None,)
+                    if sql.startswith("SELECT EXISTS (SELECT 1 FROM spine.reports"):
+                        return (False,)
                     if sql.startswith("SELECT report_id FROM spine.reports"):
                         return ("__rows__", [(REPORT_A,)]) if "FOR SHARE" in upper else (REPORT_A,)
                     if sql == "SELECT clock_timestamp()":

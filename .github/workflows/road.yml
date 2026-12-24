@@ -56,25 +56,32 @@ jobs:
       head: ${{ steps.group.outputs.head || github.event.pull_request.head.sha }}
       author: ${{ steps.group.outputs.author || github.event.pull_request.user.login }}
     steps:
-      # A pull request: the ref is empty, which under this trigger is main at its tip. Trust is read from main's history, so the history
-      # is fetched whole (a shallow one would read as "attack on every change"), and without file contents.
+      # Always check out protected main at its tip, never an unmerged speculative merge_group.base_sha. Trust is read
+      # from main's history, so the history is fetched whole (a shallow one would read as "attack on every change"),
+      # and without file contents.
       - name: Main's programs and main's history, names only
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
-          ref: ${{ github.event.merge_group.base_sha }}
+          ref: refs/heads/main
           fetch-depth: 0
           filter: blob:none
           sparse-checkout: road
       - name: The change's commits and main's tip, as objects (nothing of them is checked out)
         env:
           CHANGE_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
-        run: git fetch --no-tags --filter=blob:none origin +refs/heads/main:refs/remotes/origin/main "$CHANGE_SHA"
+          BASE_SHA: ${{ github.event.merge_group.base_sha }}
+        run: |
+          if [ -n "$BASE_SHA" ]; then
+            git fetch --no-tags --filter=blob:none origin +refs/heads/main:refs/remotes/origin/main "$CHANGE_SHA" "$BASE_SHA"
+          else
+            git fetch --no-tags --filter=blob:none origin +refs/heads/main:refs/remotes/origin/main "$CHANGE_SHA"
+          fi
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
         with:
           python-version: "3.12"
-      # The base is HEAD, the checkout itself: main's tip as GitHub gave it to this run. The change is read from
-      # where the pull request left main; trust is read at the tip, so a change cut from an old commit of main
-      # does not carry that old commit's trust.
+      # The checkout is HEAD: protected main's tip. On merge_group the diff base is merge_group.base_sha (so only
+      # this pull request's own change is tiered), while trust is always read at HEAD (protected main's tip, so
+      # neither an old cut nor an unmerged speculative predecessor affects trust).
       - name: The merge group's pull request, from the queue's branch name
         id: number
         if: github.event_name == 'merge_group'
@@ -102,9 +109,10 @@ jobs:
         id: plan
         env:
           EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.merge_group.base_sha || 'HEAD' }}
           CHANGE_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
           BOUND_HEAD: ${{ steps.group.outputs.head }}
-        run: python3 road/decide.py plan --event "$EVENT" --for road --base HEAD --head "$CHANGE_SHA" --bound-head "$BOUND_HEAD"
+        run: python3 road/decide.py plan --event "$EVENT" --for road --base "$BASE_SHA" --head "$CHANGE_SHA" --bound-head "$BOUND_HEAD" --trust-at HEAD
 
   attack:
     name: attack
@@ -119,7 +127,7 @@ jobs:
       - name: Main's programs
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
-          ref: ${{ github.event.merge_group.base_sha }}
+          ref: refs/heads/main
           sparse-checkout: road
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
@@ -155,7 +163,7 @@ jobs:
       - name: Main's programs
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
-          ref: ${{ github.event.merge_group.base_sha }}
+          ref: refs/heads/main
           sparse-checkout: road
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
@@ -189,7 +197,7 @@ jobs:
       - name: Main's programs
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
-          ref: ${{ github.event.merge_group.base_sha }}
+          ref: refs/heads/main
           sparse-checkout: road
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0

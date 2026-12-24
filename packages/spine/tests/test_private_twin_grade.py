@@ -485,9 +485,10 @@ class PrivateTwinGrade(unittest.TestCase):
         }
         real_reconcile = pipeline_observation.reconcile_observation
         with patch.object(pipeline_observation, "reconcile_observation", wraps=real_reconcile) as spy:
-            started = time.perf_counter()
+            # process_time() measures CPU work without wall-clock scheduler jitter.
+            started = time.process_time()
             paired = grade_private_twin.recorded_pair(non_distinguishing, corpus_harness, grade_case_model)
-            elapsed_ms = (time.perf_counter() - started) * 1000.0
+            elapsed_ms = (time.process_time() - started) * 1000.0
         self.assertFalse(paired)
         # Memoization keeps reconciliation strictly O(K) instead of O(K^2 * trials).
         self.assertLessEqual(spy.call_count, 2 * k)

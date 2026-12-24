@@ -29,6 +29,15 @@ export const calm = {
   '/api/console/record-requests': { requests: [], floods: [], reference_is: 'a reference for finding the request, never proof of identity' },
   // issue 652: open appeals on this campus, none waiting
   '/api/console/appeals': { appeals: [] },
+  // Wave N (#3748 Group 2): PG-1 on-call roster & live manual-required pages
+  '/api/console/oncall/roster': { revision: null, primary: null, backup: null },
+  '/api/console/pages/manual-required': { pages: [], prompt: 'No manual path needed.' },
+  // issue 3743: institutional retention schedules, holds, and clocks (empty)
+  '/api/console/retention': {
+    active_policy: null, policy_history: [], pending_proposals: [],
+    legal_holds: [], clocks: [], can_manage_policy: true, can_manage_holds: true,
+    can_manage_person_holds: true,
+  },
   '/api/console/beat-alarm': { page_id: null, raised_at: null, delivery: null, seat_ref: null, hold_scope: null, acknowledged_by: null, acknowledged_at: null, observer_looked_at: null },
 }
 export const admitted = (extra: Record<string, unknown> = {}) => ({ disposition: 'admitted', card_id: CARD, report_id: REPORT, emergency_redirect: false, ...extra })

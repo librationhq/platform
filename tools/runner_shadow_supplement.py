@@ -15,7 +15,8 @@ import sys
 import zipfile
 
 import runner_shadow as base
-from runner_observation import CHECKS_ID, REPO_ID, SHADOW, SUPPLEMENT, SUPPLEMENT_ADMISSION, UNSCHEDULED
+from runner_observation import (CHECKS_ID, REPO_ID, SHADOW, SUPPLEMENT, SUPPLEMENT_ADMISSION,
+                                UNSCHEDULED_ALL, UNSCHEDULED_SETS)
 
 require = base.require
 MiB = 1024**2
@@ -286,10 +287,10 @@ def begins(job):
 def deciding_controls(folder, decisions):
     # GitHub's exact normal push/attempt and its successful named control steps establish its verdict.
     # Log bodies are required for the supplemental admission and the heavy comparisons below.
-    skipped = [j for j in decisions if j["name"] in UNSCHEDULED]
+    skipped = [j for j in decisions if j["name"] in UNSCHEDULED_ALL]
     require(
         len(skipped) == 2
-        and {j["name"] for j in skipped} == UNSCHEDULED
+        and frozenset(j["name"] for j in skipped) in UNSCHEDULED_SETS
         and all(
             j["conclusion"] == "skipped"
             and j["labels"] == ["ubuntu-latest"]
@@ -303,7 +304,7 @@ def deciding_controls(folder, decisions):
     )
     controls = base.select_jobs(
         folder,
-        [j for j in decisions if j["name"] not in UNSCHEDULED],
+        [j for j in decisions if j["name"] not in UNSCHEDULED_ALL],
         {k: k for k in base.CHECK_JOBS},
         base.hosted_identity,
     )

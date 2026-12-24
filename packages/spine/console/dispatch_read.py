@@ -63,8 +63,36 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict
 
 from packages.spine.notify.owed import SEAT_HOLDS
+from packages.spine.paging import (
+    APPEAL_KIND,
+    _cards_implicate_seat_sql,
+    _emergency_card_uuid_sql,
+)
 from packages.spine.reasons import require_canonical_uuid
+from packages.spine.record_requests import (
+    UNANSWERED_KIND as RECORD_KIND,
+    live_counted_page_counts,
+)
 from packages.spine.tenancy import assert_session_tenant
+
+def _page_card_ids_sql() -> str:
+    em = _emergency_card_uuid_sql("ap_imp")
+    return (
+        "SELECT p.card_id AS cid WHERE p.card_id IS NOT NULL "
+        "UNION "
+        "SELECT ap_imp.card_id AS cid FROM spine.appeals ap_imp "
+        "WHERE ap_imp.tenant_id = %(t)s "
+        "  AND p.subject_kind = %(appeal_kind)s "
+        "  AND ap_imp.appeal_id = p.subject_id "
+        "  AND ap_imp.card_id IS NOT NULL "
+        "UNION "
+        f"SELECT {em} AS cid FROM spine.appeals ap_imp "
+        "WHERE ap_imp.tenant_id = %(t)s "
+        "  AND p.subject_kind = %(appeal_kind)s "
+        "  AND ap_imp.appeal_id = p.subject_id "
+        f"  AND {em} IS NOT NULL"
+    )
+
 
 # THE OPEN PAGES, STALE FIRST. DRAFT fixed clock: a backup past its stored
 # deadline already owes the human path, even before a worker beat.
@@ -80,13 +108,17 @@ SELECT p.page_id, p.subject_kind, p.subject_id, p.card_id, p.contact_ref,
                   (d.phase = 'backup' AND
                    d.backup_deadline <= clock_timestamp()))
             THEN COALESCE(d.manual_required_at, d.backup_deadline)
-       END AS manual_required_at
+       END AS manual_required_at,
+       p.item_count
 FROM spine.pages p
 LEFT JOIN spine.page_deliveries d ON d.tenant_id = p.tenant_id
   AND d.page_id = p.page_id
 LEFT JOIN spine.page_manual_fallbacks f ON f.tenant_id = p.tenant_id
   AND f.page_id = p.page_id
 WHERE p.tenant_id = %(t)s AND p.acked_at IS NULL
+  AND (%(reader_seat)s::pg_catalog.text IS NULL OR NOT """ + _cards_implicate_seat_sql(
+    "%(reader_seat)s", _page_card_ids_sql()
+) + """)
 ORDER BY p.stale_sealed_at IS NULL, p.sent_at ASC, p.page_id
 """
 
@@ -115,6 +147,9 @@ SELECT a.assignment_id, a.card_id, a.assignee_ref, a.assigned_at,
 FROM spine.assignment_states a
 JOIN spine.cards c ON c.tenant_id = a.tenant_id AND c.card_id = a.card_id
 WHERE a.tenant_id = %(t)s AND a.state = 'assigned'
+  AND (%(reader_seat)s::pg_catalog.text IS NULL OR NOT """ + _cards_implicate_seat_sql(
+    "%(reader_seat)s", "SELECT a.card_id AS cid"
+) + """)
   AND c.base NOT IN ('resolved','closed_unverified','closed_not_campus',
                      'merged')
 ORDER BY a.ack_deadline ASC, a.assignment_id
@@ -158,6 +193,9 @@ LEFT JOIN spine.last_inch_holders h
        ON h.tenant_id = t.tenant_id AND h.task_id = t.task_id
       AND h.ended_at IS NULL
 WHERE t.tenant_id = %(t)s AND t.resolved_at IS NULL
+  AND (%(reader_seat)s::pg_catalog.text IS NULL OR NOT """ + _cards_implicate_seat_sql(
+    "%(reader_seat)s", "SELECT n.card_id AS cid WHERE n.card_id IS NOT NULL"
+) + """)
 ORDER BY t.high_need DESC, t.opened_at, t.task_id
 """
 
@@ -232,6 +270,10 @@ class DispatchPage(BaseModel):
     #: Every recorded delivery attempt for this page, oldest first; empty
     #: when none was made (no roster, no SMS seam, a freeze, or not yet).
     attempts: list[DispatchAttempt]
+    #: How many waiting items a counted `record_request_unanswered` page
+    #: carries (0166, issue #1522 / founder R12 A); None for single-subject
+    #: pages. Zero person data.
+    item_count: int | None = None
 
 
 class DispatchAssignment(BaseModel):
@@ -295,13 +337,23 @@ class OpenDispatch(BaseModel):
     follow_ups: list[DispatchFollowUp]
 
 
-def open_dispatch(conn, *, tenant_id: str) -> OpenDispatch:
+def open_dispatch(
+    conn,
+    *,
+    tenant_id: str,
+    reader_seat: str | None = None,
+) -> OpenDispatch:
     """The unanswered pages, unacknowledged assignments and open
     follow-ups, together.
 
     Read-only; opens no transaction; never raises `LookupError` — this is a
     seat-scoped read like `read_escalations`, and its empty answer is a
-    truthful calm, not a missing record.
+    truthful calm, not a missing record. When `reader_seat` is provided,
+    rows riding on elevated cards blocked under Floor-2 W6-3
+    (`paging._cards_implicate_seat_sql`, covering direct `p.card_id`,
+    `APPEAL_KIND` `ap.card_id`, and `#1063` born emergency cards) are
+    withheld. `reader_seat=None` exists solely for legacy zero-DB callers;
+    every HTTP/route caller MUST pass `operator.handle`.
     """
     with conn.cursor() as cur:
         # PROVE THE SESSION MAY SEE THIS TENANT BEFORE READING A ROW — the
@@ -314,7 +366,14 @@ def open_dispatch(conn, *, tenant_id: str) -> OpenDispatch:
                 "tenant_id must be a valid UUID "
                 "(hyphenated, 32-hex, or braced)"
             ) from None
-        cur.execute(_PAGES, {"t": tenant_id})
+        if reader_seat is not None and type(reader_seat) is not str:
+            return OpenDispatch(pages=[], assignments=[], follow_ups=[])
+        q_params = {
+            "t": tenant_id,
+            "reader_seat": reader_seat,
+            "appeal_kind": APPEAL_KIND,
+        }
+        cur.execute(_PAGES, q_params)
         page_rows = cur.fetchall()
         attempts: dict[str, list[DispatchAttempt]] = {
             str(row[0]): [] for row in page_rows}
@@ -326,10 +385,20 @@ def open_dispatch(conn, *, tenant_id: str) -> OpenDispatch:
                 attempts[str(page_id)].append(DispatchAttempt(
                     slot=slot, try_no=try_no, state=state, seat_ref=seat_ref,
                     created_at=created_at, observed_at=observed_at))
-        cur.execute(_ASSIGNMENTS, {"t": tenant_id})
+        cur.execute(_ASSIGNMENTS, q_params)
         assignment_rows = cur.fetchall()
-        cur.execute(_FOLLOW_UPS, {"t": tenant_id})
+        cur.execute(_FOLLOW_UPS, q_params)
         follow_up_rows = cur.fetchall()
+    counted_fallbacks = {
+        str(row[0]): row[10]
+        for row in page_rows
+        if row[1] == RECORD_KIND and row[10] is not None
+    }
+    live_counts = (
+        live_counted_page_counts(
+            conn, tenant_id=tenant_id, page_fallbacks=counted_fallbacks)
+        if counted_fallbacks else {}
+    )
     return OpenDispatch(
         pages=[
             DispatchPage(
@@ -338,11 +407,16 @@ def open_dispatch(conn, *, tenant_id: str) -> OpenDispatch:
                 card_id=None if card_id is None else str(card_id),
                 contact_ref=contact_ref, channel=channel, sent_at=sent_at,
                 ack_deadline=ack_deadline, stale_sealed_at=stale_sealed_at,
-                manual_required_at=manual_required_at,
-                attempts=attempts[str(page_id)])
+                manual_required_at=(
+                    None
+                    if (subject_kind == RECORD_KIND
+                        and live_counts.get(str(page_id).lower(), item_count) == 0)
+                    else manual_required_at),
+                attempts=attempts[str(page_id)],
+                item_count=live_counts.get(str(page_id).lower(), item_count))
             for (page_id, subject_kind, subject_id, card_id, contact_ref,
                  channel, sent_at, ack_deadline, stale_sealed_at,
-                 manual_required_at)
+                 manual_required_at, item_count)
             in page_rows],
         assignments=[
             DispatchAssignment(

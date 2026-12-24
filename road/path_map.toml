@@ -206,6 +206,9 @@ rules = [
   # Reserve the root routine name as a file or directory on case-folding checkouts.
   { glob = "ROUTINE_OPERATIONS.md", class = "INSTRUMENT" },
   { glob = "ROUTINE_OPERATIONS.md/**", class = "INSTRUMENT" },
+  # Keep CI sharding weights folded (case/Unicode twins) and off trust's widening ladder.
+  { glob = "tools/suite_weights.tsv", class = "INSTRUMENT" },
+  { glob = "tools/suite_weights.tsv/**", class = "INSTRUMENT" },
 
   # INSTRUMENT: what exists to run, land and record the campaign, and its tests. The reform retires it. A change
   # at one of these names needs the suite and attack (twelve are names in the tests folder: a new module there
@@ -238,6 +241,9 @@ rules = [
   { glob = "packages/*/tests/**/test_*.py", class = "TEST" },
   { glob = "packages/*/tests/**", class = "PRODUCT" },
   { glob = "web/src/**/*.test.*", class = "TEST" },
+  # A new standalone migration probe receives independent review on a branch based on current main.
+  # Before an existing probe changes, its exact FLOOR-TEST entry and generated ownership must be in place.
+  { glob = "db/apply_probe_*.py", class = "TEST" },
 
   # PRODUCT: product code, migrations, the web app, the image, manifests and lock files.
   # The architecture and its decisions, at the root, change like product code: the suite and attack.
@@ -252,8 +258,9 @@ rules = [
   { glob = "Dockerfile", class = "PRODUCT" },
   { glob = ".dockerignore", class = "PRODUCT" },
 
-  # TOOL: a script off the check path (the product's examination, the leave-and-rebuild rehearsal, the map drawer).
-  { glob = "crucible/boot.sh", class = "TOOL" },
+  # TOOL: scripts off the check path. The old examination scripts are retired under #477.
+  { glob = "crucible/boot.sh", class = "TOOL", retired = true },
+  { glob = "crucible/check_census.py", class = "TOOL", retired = true },
   { glob = "crucible/check_*.py", class = "TOOL" },
   { glob = "tools/**", class = "TOOL" },
   { glob = "scripts/**", class = "TOOL" },

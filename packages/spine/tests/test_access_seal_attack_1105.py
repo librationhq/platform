@@ -10,10 +10,10 @@ scrub; whether each console read is withheld when its seal cannot be written;
 whether the reading seat, not another, is named; and whether the deploy's
 restricted role can write the seals the doors stage.
 
-Two defects are witnessed here. BLOCKING: `AnExportIsNotAnActOnHerCard`
+Two defects were witnessed here. BLOCKING: `AnExportIsNotAnActOnHerCard`
 (a seat that only exported her case's proof is read as a seat she contests,
-so on a campus one human deep her contest is held by nobody). OPEN, marked:
-`test_7_...` (one permanent row per fetch of a public link).
+so on a campus one human deep her contest is held by nobody). CURED (#1433):
+`test_7_...` (public-door per-read seals are bounded per link window).
 """
 import hashlib
 import itertools
@@ -158,7 +158,7 @@ class AccessSealAttack(unittest.TestCase):
         record-request list (403) and stages nothing."""
         card = self._report()["card_id"]
         routes = self._console_routes(card)
-        self.assertEqual(len(routes), 10, [r[0] for r in routes])
+        self.assertEqual(len(routes), 11, [r[0] for r in routes])
         before = self._access()
         for route, method, path, kwargs in routes:
             with self.subTest(route=route, seat="none"):
@@ -504,7 +504,6 @@ class AccessSealAttack(unittest.TestCase):
                       {e["literal"] for e in r.json()["events"]})
 
     # ── 7 · a public link is not an unbounded chain-append ──────────────
-    @unittest.expectedFailure
     def test_7_a_fetch_loop_on_one_public_link_does_not_add_a_permanent_row_per_fetch(self):
         """`/n/{token}` seals only its first counted fetch "because a
         per-fetch seal would hand any stranger holding the URL an unbounded
@@ -513,10 +512,6 @@ class AccessSealAttack(unittest.TestCase):
         report returns one) and a question link (any question returns one).
         Fifty fetches of each stage fifty rows each, which fold into the
         append-only chain that every card's export carries whole.
-        EXPECTED_FAILURE: #1433, a restraint on per-read seals at the public doors (a window or a count, as `/n/{token}`'s first counted fetch, or a throttle), under a client that fetches one public link in a loop; no such client is a supported condition today.
-        EXPECTED_FAILURE_PATH: packages/spine/access.py
-        EXPECTED_FAILURE_PATH: packages/spine/api/app.py
-        EXPECTED_FAILURE_PATH: packages/spine/api/ask_door.py
         """
         rep = self._report()
         token, _rid = self._ask()

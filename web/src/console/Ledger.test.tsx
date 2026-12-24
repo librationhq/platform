@@ -176,6 +176,7 @@ describe('§2.3 — alarm-red is truth-of-breakage, and here it is true',
       expect(el).toBeTruthy()
       return el!
     })
+    expect(panel.getAttribute('role')).toBe('alert')
     expect(panel.textContent).toContain('The chain does not verify')
     // DON'T 5 — the count never stands alone; the first break is named.
     expect(panel.textContent).toContain('seq 7')
@@ -425,6 +426,9 @@ describe('§7.3 — a refusal is quiet, and it carries its reason', () => {
     // register, which belongs to breakage alone.
     expect(container.querySelector('.breakage')).toBeNull()
     expect(container.textContent).toContain('✕ no ledger')
+    const status = container.querySelector('.ledgrid > .who')
+    expect(status?.getAttribute('role')).toBe('status')
+    expect(container.querySelector('[role="alert"]')).toBeNull()
   })
 
   it('admits a 200 that PARSES TO A FALSY BODY rather than sitting blank',
@@ -838,7 +842,13 @@ describe('PR77 bounded as-recorded Ledger', () => {
     expect(container.textContent).not.toContain(E2)
     expect(container.querySelector('.lhead')!.textContent).toContain('41 entries')
     expect(container.querySelector('a.sealbtn')).toBeNull()
-    expect(screen.getByLabelText(cleanLedger().entries[0].recorded_at)).toBeTruthy()
+    const time = container.querySelector('.lentry time.when')!
+    const expectedAt = cleanLedger().entries[0].recorded_at
+    expect(time.getAttribute('dateTime')).toBe(expectedAt)
+    expect(time.getAttribute('title')).toBe(expectedAt)
+    expect(time.hasAttribute('aria-label')).toBe(false)
+    expect(time.querySelector('.sr-only')?.textContent).toBe(expectedAt)
+    expect(time.querySelector('[aria-hidden="true"]')).toBeTruthy()
   })
 
   it('shows a cutoff-empty selection without saying nothing was ever sealed', async () => {

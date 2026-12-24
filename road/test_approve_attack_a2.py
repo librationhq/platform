@@ -51,6 +51,10 @@ def on_a_pull_request(step, head):
     for name, expr in re.findall(r"(?m)^ +([A-Z_]+): *\$\{\{ *(.*?) *\}\}$", step):
         value = ""
         for operand in (o.strip() for o in expr.split("||")):
+            lit = re.fullmatch(r"'([^']*)'", operand)
+            if lit:
+                value = lit.group(1)
+                break
             if not re.fullmatch(r"(?:github|steps)(?:\.[\w-]+)+", operand):
                 raise AssertionError(f"an expression this test cannot read: {expr!r}")
             found = ctx

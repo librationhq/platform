@@ -272,6 +272,7 @@ from datetime import datetime, timezone
 from functools import partial
 
 import psycopg
+from psycopg.pq import TransactionStatus
 
 from packages.spine import ride_back
 from packages.spine.reasons import SQL_INVISIBLE_CHARS_REGEX
@@ -2407,18 +2408,86 @@ def _appeal_clock(conn, *, tenant_id: str) -> dict:
 
 def _page_lane(conn, *, tenant_id: str, window_at, now=None) -> dict:
     """The page organ: `sweep_pages`, whose arms are each guarded (round two
-    of #528), with its partial report kept beside the arms' errors."""
-    from packages.spine.paging import PageLanePartial  # ponytail: local; the import block is a hot file
+    of #528), with its partial report kept beside the arms' errors. When the
+    campus has no `calendar_window` (`window_at is None`) or no
+    `oncall_contacts` row, any-hour harm-risk triggers (and overdue harm-risk
+    stale sealing when `window_at is None`) still evaluate so harm-risk
+    episodes are recorded, paged, and escalated rather than silently dropped,
+    while the honest `unconfigured` disclosure for skipped arms is preserved."""
+    from packages.spine.paging import PageLanePartial, sweep_stale_pages  # ponytail: local; the import block is a hot file
+    from packages.spine.harm_risk_paging import (
+        HARM_RISK_SUBJECT_KINDS,
+        sweep_harm_risk_pages,
+    )
+
+    def _run_harm_risk(report: dict, lane_error: str | None) -> str | None:
+        moment = now if now is not None else datetime.now(timezone.utc)
+        try:
+            hr = sweep_harm_risk_pages(conn, tenant_id=tenant_id, now=moment)
+            if hr["harm_risk_pages"]:
+                report["harm_risk_pages"] = hr["harm_risk_pages"]
+            if hr["harm_risk_resolved"]:
+                report["harm_risk_resolved"] = hr["harm_risk_resolved"]
+            if hr["harm_risk_unpaged"]:
+                report["harm_risk_unpaged"] = hr["harm_risk_unpaged"]
+                if hr.get("unconfigured"):
+                    report["harm_risk_unconfigured"] = hr["unconfigured"]
+            if hr["harm_risk_suppressed"]:
+                report["harm_risk_suppressed"] = hr["harm_risk_suppressed"]
+            if hr["harm_risk_roster_unconfigured"]:
+                report["harm_risk_roster_unconfigured"] = True
+            if hr["detector_errors"]:
+                hr_err = "harm risk: " + "; ".join(
+                    f"{k}: {v}" for k, v in sorted(hr["detector_errors"].items()))
+                lane_error = hr_err if lane_error is None else f"{lane_error}; {hr_err}"
+        except Exception as exc:  # noqa: BLE001 — isolated harm-risk sweep
+            if _is_fatal_world(conn, exc):
+                raise
+            # Type name only (never raw DB DETAIL/PII text)
+            hr_err = f"harm risk: {type(exc).__name__}"
+            lane_error = hr_err if lane_error is None else f"{lane_error}; {hr_err}"
+        return lane_error
+
+    if window_at is None:
+        report: dict = {
+            "unconfigured": "calendar_window (the page fires after hours)"
+        }
+        lane_error: str | None = None
+        try:
+            stale_pages = sweep_stale_pages(
+                conn,
+                tenant_id=tenant_id,
+                subject_kinds=tuple(sorted(HARM_RISK_SUBJECT_KINDS)),
+            )
+            if stale_pages:
+                report["stale_pages"] = stale_pages
+        except Exception as exc:  # noqa: BLE001 — isolated stale sealing
+            if _is_fatal_world(conn, exc):
+                raise
+            lane_error = f"stale: {type(exc).__name__}"
+        lane_error = _run_harm_risk(report, lane_error)
+        if lane_error is not None:
+            raise _Partial(report, lane_error) from None
+        return report
+
+    report, lane_error = None, None
     try:
-        return sweep_pages(conn, tenant_id=tenant_id, window_at=window_at,
-                           now=now)
+        report = sweep_pages(conn, tenant_id=tenant_id, window_at=window_at,
+                             now=now)
     except PageLanePartial as exc:
         if _is_fatal_world(conn, exc):
             fatal = _find_fatal_world_error(exc)
             if fatal is not None:
                 raise fatal from exc
             raise
-        raise _Partial(exc.report, str(exc)) from exc
+        report, lane_error = exc.report, str(exc)
+    if report is not None and report.get("unconfigured") == "oncall_contact":
+        # Keep report["unconfigured"] = "oncall_contact" intact because
+        # sweep_pages already skipped arms 1-3, while still running harm-risk.
+        lane_error = _run_harm_risk(report, lane_error)
+    if lane_error is not None:
+        raise _Partial(report, lane_error) from None
+    return report
 
 
 def _record_request_clock(conn, *, tenant_id: str) -> dict:
@@ -2686,6 +2755,23 @@ def _current_machine_selection(conn, tenant_id: str, card_id: str) -> str | None
         return row[0] if row is not None else None
 
 
+class _RestHeld(Exception):
+    """A zero-audience card's rest hold found under the committing card lock."""
+
+    def __init__(self, waits: list[dict]):
+        super().__init__("rest hold")
+        self.waits = waits
+
+
+class _SourceUnproved(Exception):
+    """A card's current machine verification selection lacks a proved source in this export."""
+
+
+def _require_in_transaction(conn, what: str) -> None:
+    if conn.info.transaction_status != TransactionStatus.INTRANS:
+        raise RuntimeError(f"{what} requires the committing transaction")
+
+
 class _CorrectionHoldRefused(Exception):
     """An active or `resolved_pending_proof` card carries an unconfessed harm
     correction or an ended confession with unreached harmed people (#2849)."""
@@ -2707,16 +2793,76 @@ def _active_correction_belt(conn, tenant_id: str, card_id: str, _card) -> bool:
     or `resolved_pending_proof` card while any harm correction is unconfessed
     (sealed, staged, or quarantined) or any ended confession still holds
     unreached harmed people under HR-2 (`confession_told_first`)."""
+    _require_in_transaction(conn, "active_correction belt")
     holds = active_correction_holds(conn, tenant_id=tenant_id, card_id=card_id)
     if holds:
         raise _CorrectionHoldRefused(holds)
     return True
 
 
-def _close_unverified_belt(conn, tenant_id: str, card_id: str, card) -> bool:
-    """Under the card's lock: enforce both the fictional ride-back enclosure
-    and active harm-correction / HR-2 reach holds before `close_unverified`."""
+def _rest_belt(conn, tenant_id: str, card_id: str, _card) -> bool:
+    """Re-verify ruling 118's zero-audience rest hold and active harm-correction
+    holds under `commit_action`'s card lock."""
+    _require_in_transaction(conn, "resolve_pending_proof belt")
+    with conn.cursor() as cur:
+        waits = rest_holds(cur, tenant_id=tenant_id, card_id=card_id)
+    if waits:
+        raise _RestHeld(waits)
+    return _active_correction_belt(conn, tenant_id, card_id, _card)
+
+
+def _source_belt(conn, tenant_id: str, card_id: str,
+                 proved_selections: set[tuple[str, str]], _card) -> bool:
+    """Re-verify the card's current machine verification selection and active
+    harm-correction holds under `commit_action`'s card lock."""
+    _require_in_transaction(conn, "seal_proof belt")
+    selection = _current_machine_selection(conn, tenant_id, card_id)
+    if selection is not None and (card_id, selection) not in proved_selections:
+        raise _SourceUnproved
+    return _active_correction_belt(conn, tenant_id, card_id, _card)
+
+
+def _reterminalize_belt(conn, tenant_id: str, card_id: str,
+                        locked_ids: list[str], _card) -> bool:
+    """Re-verify `correction_holds` under `commit_action`'s card lock before `reterminalize`."""
+    _require_in_transaction(conn, "reterminalize belt")
+    corrections, holds = correction_holds(conn, tenant_id=tenant_id,
+                                          card_id=card_id)
+    if holds:
+        return False
+    locked_ids[:] = corrections
+    return True
+
+
+def _verdict_error_belt(conn, tenant_id: str, card_id: str, _card) -> bool:
+    """Re-verify `BACK_TO_TRIAGE` under `commit_action`'s card lock before `reopen_verdict_error`."""
+    _require_in_transaction(conn, "reopen_verdict_error belt")
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT 1 FROM spine.cards c WHERE c.tenant_id = %s "
+            "AND c.card_id = %s AND c.base = 'reopened_for_correction' "
+            "AND " + BACK_TO_TRIAGE,
+            (tenant_id, card_id, DISPATCHED))
+        return cur.fetchone() is not None
+
+
+def _close_unverified_belt(conn, tenant_id: str, card_id: str, ask: str,
+                           proved_selections: set[tuple[str, str]],
+                           card) -> bool:
+    """Under the card's lock: enforce fictional ride-back enclosure, newest
+    lapsed ask, machine selection source proof, and active harm-correction /
+    HR-2 reach holds before `close_unverified`."""
+    _require_in_transaction(conn, "close_unverified belt")
     ride_back.terminal_close_belt(conn, tenant_id, card)
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        latest = ride_back.newest_ask(cur, tenant_id, card_id)
+    if latest is None or latest["ask_id"] != ask or latest["state"] != "lapsed":
+        return False
+    selection = _current_machine_selection(conn, tenant_id, card_id)
+    if selection is not None and (card_id, selection) not in proved_selections:
+        raise _SourceUnproved
     return _active_correction_belt(conn, tenant_id, card_id, card)
 
 
@@ -2857,27 +3003,22 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
         if base == "active":
             # RULING 118: a card whose protection reached nobody rests only
             # when nothing it armed is still on the rail — otherwise it
-            # stays `active` and the hold says which (`rest_holds`, the read
-            # the card's holds show). ponytail: read before the engine's
-            # lock, sound because at this gate a hold can only clear —
-            # nothing arms a notice that is not `approved`, and nothing
-            # approves on a completed track; re-read it under the lock (a
-            # `belt=` over a cursor) if a writer ever arms another state.
-            with conn.cursor() as cur:
-                waits = rest_holds(cur, tenant_id=tenant_id, card_id=card_id)
-            if waits:
-                held.append({"card_id": card_id, "layer": "rest",
-                             "detail": "; ".join(
-                                 f"{w['reason']} {w['notice_id']}"
-                                 for w in waits)})
-                continue
+            # stays `active` and the hold says which (`rest_holds`, checked
+            # inside `commit_action`'s transaction under the card row lock
+            # alongside active harm-correction holds).
             try:
                 commit_action(conn, tenant_id, card_id,
                               "resolve_pending_proof", None,
                               expect_base="active",
                               expect_resolve="verified_resolved",
-                              belt=partial(_active_correction_belt, conn,
-                                           tenant_id, card_id))
+                              belt=partial(_rest_belt, conn, tenant_id,
+                                           card_id))
+            except _RestHeld as exc:
+                held.append({"card_id": card_id, "layer": "rest",
+                             "detail": "; ".join(
+                                 f"{w['reason']} {w['notice_id']}"
+                                 for w in exc.waits)})
+                continue
             except _CorrectionHoldRefused as exc:
                 held.append({"card_id": card_id, "layer": "correction",
                              "detail": _format_correction_holds(exc.holds)})
@@ -2921,28 +3062,38 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
         if _is_fatal_world(conn, exc):
             raise
         verdict = VerifyResult(False, "export", f"{type(exc).__name__}: {exc}")
+    reterminalize_moves = []
+    for card_id, ids in returning.items():
+        locked_ids = list(ids)
+        reterminalize_moves.append((
+            card_id, "reterminalize",
+            lambda card, locked=locked_ids: {
+                "from_correction": list(locked),
+                "prior_terminal": card.prior_terminal.value},
+            {"expect_base": "reopened_for_correction",
+             "belt": partial(_reterminalize_belt, conn, tenant_id, card_id,
+                             locked_ids)},
+        ))
     moves = ([(card_id, "seal_proof", lambda _card: {},
                {"expect_base": "resolved_pending_proof",
                 "expect_resolve": "verified_resolved",
-                "belt": partial(_active_correction_belt, conn,
-                                tenant_id, card_id)})
+                "belt": partial(_source_belt, conn, tenant_id, card_id,
+                                proved_selections)})
               for card_id in pending]
-             + [(card_id, "reterminalize",
-                 lambda card, ids=ids: {
-                     "from_correction": ids,
-                     "prior_terminal": card.prior_terminal.value},
-                 {"expect_base": "reopened_for_correction"})
-                for card_id, ids in returning.items()]
+             + reterminalize_moves
              + [(card_id, "reopen_verdict_error",
                  lambda card: {"verdict_error": True,
                                "prior_terminal": card.prior_terminal.value},
-                 {"expect_base": "reopened_for_correction"})
+                 {"expect_base": "reopened_for_correction",
+                  "belt": partial(_verdict_error_belt, conn, tenant_id,
+                                  card_id)})
                 for card_id in reentering]
              + [(card_id, "close_unverified",
                  lambda _card, ask=ask: {"ask_id": ask},
                  {"expect_base": "active", "expect_resolve": "work_done",
                   "belt": partial(_close_unverified_belt, conn,
-                                  tenant_id, card_id)})
+                                  tenant_id, card_id, ask,
+                                  proved_selections)})
                 for card_id, ask in closing.items()])
     done = {"seal_proof": 0, "reterminalize": 0, "reopen_verdict_error": 0,
             "close_unverified": 0}
@@ -2954,15 +3105,10 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                              [first, *(ln for ln in lines if card_id in ln)])})
             continue
         try:
-            if action in ("seal_proof", "close_unverified"):
-                selection = _current_machine_selection(conn, tenant_id, card_id)
-                if selection is not None and (card_id, selection) not in proved_selections:
-                    held.append({"card_id": card_id, "layer": "source",
-                                 "detail": "the verification selection has no source proof in this export"})
-                    continue
-            # the checkpoint is named only for a card the guard admits
-            # (a payload function runs after it): a held card holds at
-            # `guard`, never at `seal`.
+            # the checkpoint is named only for a card the guard and locked
+            # belt admit (a payload function runs after both): a held card
+            # holds at `guard`/`enclosure`/`source`/`correction`, never at
+            # `seal`.
             commit_action(conn, tenant_id, card_id, action,
                           lambda card: {
                               **words(card),
@@ -2973,6 +3119,9 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                               **_actor("worker.terminal")},
                           **expect)
             done[action] += 1
+        except _SourceUnproved:
+            held.append({"card_id": card_id, "layer": "source",
+                         "detail": "the verification selection has no source proof in this export"})
         except ride_back.TerminalCloseRefused:
             held.append({"card_id": card_id, "layer": "enclosure",
                          "detail": "not_fictional"})
@@ -3350,14 +3499,12 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # AFTER the stale organ, deliberately: the breaches it pages are the
     # tasks that organ just opened, so paging before sweeping would
     # always run one beat behind the clock it serves. The window seam
-    # gates only the SENDING arms (after hours); the stale-page arm
-    # inside runs window-blind. An unconfigured window skips the organ
-    # whole — a campus that cannot say "after hours" cannot lawfully
-    # page on it.
+    # gates only the after-hours arms inside `_page_lane`; any-hour
+    # harm-risk triggers still run when `window_at is None` while keeping
+    # the honest `unconfigured` disclosure for after-hours paging.
     organ("page",
           lambda: _page_lane(conn, tenant_id=tenant_id,
-                             window_at=window_at, now=now),
-          window_at, "calendar_window (the page fires after hours)")
+                             window_at=window_at, now=now))
     # ── organ 11: page delivery (PG-1) ── AFTER the page lane, so a page
     # organ 8 wrote on this beat is delivered on this beat. No seam gate at
     # the organ: `page_delivery.beat` reports the missing SMS seam itself.
@@ -4007,6 +4154,8 @@ def _install_signal_handlers() -> None:  # pragma: no cover
         log.info("beat: stop requested — finishing the current organ")
     signal.signal(signal.SIGTERM, _handler)
     signal.signal(signal.SIGINT, _handler)
+    if hasattr(signal, "pthread_sigmask"):
+        signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGTERM, signal.SIGINT})
 
 
 def main(argv=None) -> int:  # pragma: no cover

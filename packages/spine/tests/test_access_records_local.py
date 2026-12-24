@@ -32,18 +32,30 @@ BUNDLE = {"events": [{"card_id": CARD, "payload": {"words": "fictional proof tex
 
 class AccessRecords(unittest.TestCase):
     def setUp(self):
-        self.conn = MagicMock()
+        self.conn = MagicMock(autocommit=True, closed=False, broken=False, isolation_level=None)
+        self.conn.info.transaction_status = TransactionStatus.IDLE
         self.cursor = self.conn.cursor.return_value.__enter__.return_value
         self.cursor.fetchone.side_effect = lambda: (
-            (False,)
+            ("read committed",)
             if (self.cursor.execute.call_args
-                and "FROM spine.operator_roles" in self.cursor.execute.call_args.args[0])
+                and self.cursor.execute.call_args.args[0] == "SHOW transaction_isolation")
+            else (True,)
+            if (self.cursor.execute.call_args
+                and self.cursor.execute.call_args.args[0].startswith("SELECT o.active FROM spine.operators"))
+            else (False,)
+            if (self.cursor.execute.call_args
+                and ("FROM spine.operator_roles" in self.cursor.execute.call_args.args[0]
+                     or self.cursor.execute.call_args.args[0].startswith("SELECT EXISTS (SELECT 1 FROM spine.pages p")))
+            else ("escalation_task", PAGE, None, None, None)
+            if (self.cursor.execute.call_args
+                and self.cursor.execute.call_args.args[0].startswith("SELECT p.subject_kind, p.subject_id, p.card_id"))
             else (TENANT,)
         )
         self.store = self.enterContext(patch.object(console_api, "_conn"))
         self.store.return_value.__enter__.return_value = self.conn
         self.export = self.enterContext(patch.object(console_api, "export_card", return_value=BUNDLE))
         directory = MagicMock()
+        directory.info = None
         cur = directory.cursor.return_value.__enter__.return_value
         cur.fetchone.side_effect = lambda: (
             (OPERATOR, HANDLE, "Fictional Operator", "Fictional Campus")
@@ -186,14 +198,15 @@ class AccessRecords(unittest.TestCase):
 
     def test_manual_queue_serves_only_page_metadata(self):
         now = datetime(2026, 11, 21, tzinfo=timezone.utc)
-        self.cursor.fetchall.return_value = [(PAGE, "escalation_task", now, now, "backup")]
+        self.cursor.fetchall.return_value = [(PAGE, "escalation_task", now, now, "backup", None)]
         with patch.object(oncall_roster, "_conn") as conn:
             conn.return_value.__enter__.return_value = self.conn
             result = self.client.get("/api/console/pages/manual-required")
         self.assertEqual(result.status_code, 200)
         [page] = result.json()["pages"]
         self.assertEqual(set(page), {"page_id", "subject_kind", "escalated_at",
-                                     "manual_required_at", "cascade"})
+                                     "manual_required_at", "cascade", "item_count"})
+        self.assertIsNone(page["item_count"])
         self.assertEqual(page["page_id"], PAGE)
         self.assertEqual(access.ROUTES["GET /api/console/pages/manual-required"],
                          access.NO_PERSON_DATA)
@@ -228,8 +241,10 @@ class AccessRecords(unittest.TestCase):
                 outage = self.client.get(f"/r/{receipt}")
         self.assertEqual(success.status_code, 200)
         self.assertEqual((outage.status_code, outage.content), (200, success.content))
-        [(tenant, card, literal, body)] = self.staged(self.cursor)
+        [(tenant, card, literal, body, seal_key)] = self.staged(self.cursor)
         self.assertEqual((tenant, card, literal), (TENANT, None, "access.member_view"))
+        self.assertIsInstance(seal_key, str)
+        self.assertTrue(seal_key)
         event = json.loads(body)
         self.assertEqual(event["subjects"], {"report": [REPORT]})
         self.assertEqual(event["_actor"], {"type": "system_job", "ref": "receipt_door"})

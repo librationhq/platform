@@ -149,7 +149,7 @@ GLOB = "test*.py"
 #: Read here, in a few lines, rather than imported from `road/suite.py`: the
 #: oracle stays a standard-library program that loads none of the road's
 #: code, and it reads the file STRICTLY (see `read_weights`).
-WEIGHTS = REPO / "road" / "suite_weights.tsv"
+WEIGHTS = REPO / "tools" / "suite_weights.tsv"
 
 _RAN = re.compile(r"^Ran (\d+) tests? in ", re.M)
 

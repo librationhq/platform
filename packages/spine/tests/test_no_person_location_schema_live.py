@@ -513,10 +513,10 @@ ALLOWED_DYNAMIC_EXCLUDED_ROWS: frozenset[
     ("family", "f", "internal", "network_family", ("inet",)),
 })
 
-# Exact ratchet of landed json/jsonb columns across migrations 0001..0165:
-# 52 active base-table columns + 7 active view columns = 59 entries.
+# Exact ratchet of landed json/jsonb columns across migrations 0001..0172:
+# 53 active base-table columns + 7 active view columns = 60 entries.
 ALLOWED_JSON_COLUMNS: frozenset[tuple[str, str, str]] = frozenset({
-    # Base tables (52)
+    # Base tables (53)
     ("intake_meta", "report_meta", "device_meta"),                 # 0004
     ("spine", "ai_prose", "prose"),                                # 0124
     ("spine", "ai_runs", "input_refs"),                            # 0004
@@ -552,6 +552,7 @@ ALLOWED_JSON_COLUMNS: frozenset[tuple[str, str, str]] = frozenset({
     ("spine", "graph_nodes", "attrs"),                             # 0031
     ("spine", "graph_nodes", "provenance"),                        # 0031
     ("spine", "graph_releases", "compiled_from"),                  # 0031
+    ("spine", "harm_risk_episodes", "metrics"),                      # 0172
     ("spine", "impact_deltas", "delta"),                           # 0007
     ("spine", "impact_snapshots", "inclusion_traces"),             # 0006
     ("spine", "impact_snapshots", "threshold_versions"),           # 0006

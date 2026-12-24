@@ -219,6 +219,7 @@ class SealedAppealAnswerContract(unittest.TestCase):
             ("1s",),                # _hold_cards: current_setting lock_timeout
             ("routed", SEAT, CARD_ID, True, now),  # _locked: short FOR UPDATE
             (SEAT, False, None),                   # _locked: post-lock meta
+            (3,),                   # _fence_cards: _assert_card_fence_kept (0169)
             (False,),               # _shield
             (False,),               # _contests
             (now,),                 # _stage_under_the_lock: clock_timestamp()
@@ -389,6 +390,7 @@ class SealedAppealAnswerContract(unittest.TestCase):
                 ("1s",),                               # current_setting
                 ("routed", SEAT, CARD_ID, True, now),  # _locked: FOR UPDATE
                 (SEAT, False, None),                   # _locked: meta
+                (3,),                                  # _fence_cards: _assert_card_fence_kept (0169)
                 (False,),                              # _shield
                 (False,),                              # _contests
                 (now,),                                # clock_timestamp()
@@ -443,6 +445,7 @@ class SealedAppealAnswerContract(unittest.TestCase):
                     ("1s",),
                     ("routed", SEAT, CARD_ID, True, now),
                     (SEAT, False, None),
+                    (3,),
                     (False,),
                     (False,),
                 ])
@@ -480,6 +483,7 @@ class SealedAppealAnswerContract(unittest.TestCase):
             ("1s",),
             ("routed", SEAT, CARD_ID, True, now),
             (SEAT, False, None),
+            (3,),
             (False,),
             (False,),
             (now,),
@@ -512,6 +516,7 @@ class SealedAppealAnswerContract(unittest.TestCase):
             ("1s",),
             ("routed", "other-seat", CARD_ID, True, now),
             ("other-seat", False, None),
+            (3,),
             (False,),
             (False,),
             (now,),
@@ -556,6 +561,7 @@ class SealedAppealAnswerContract(unittest.TestCase):
             ("1s",),
             ("routed", SEAT, CARD_ID, True, now),
             (SEAT, False, None),
+            (3,),
             (False,),
             (False,),
             (now,),
@@ -672,7 +678,18 @@ class SealedAppealAnswerContract(unittest.TestCase):
         )
         arm_conn = _RecordingConn(arm_cur)
         with mock.patch.object(paging, "assert_session_tenant"), \
-                mock.patch.object(paging, "anyone_can_read", return_value=[]):
+                mock.patch.object(paging, "anyone_can_read", return_value=[]), \
+                mock.patch(
+                    "packages.spine.harm_risk_paging.sweep_harm_risk_pages",
+                    return_value={
+                        "harm_risk_pages": 0,
+                        "harm_risk_resolved": 0,
+                        "harm_risk_unpaged": 0,
+                        "harm_risk_suppressed": 0,
+                        "harm_risk_roster_unconfigured": False,
+                        "detector_errors": {},
+                    },
+                ):
             paging.sweep_pages(
                 arm_conn, tenant_id=T1,
                 window_at=lambda _now: "after_hours")

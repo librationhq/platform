@@ -3,9 +3,9 @@
 tabled without GitHub. The workflows call these six verbs and decide nothing themselves; each verb takes only its
 own options (#435).
 
-    decide.py plan --event E [--mode QUEUE|NO-QUEUE] [--for road] --base COMMIT --head COMMIT [--bound-head COMMIT] [--repo DIR] [--tree DIR]
+    decide.py plan --event E [--mode QUEUE|NO-QUEUE] [--for road] --base COMMIT --head COMMIT [--bound-head COMMIT] [--trust-at COMMIT] [--repo DIR] [--tree DIR]
         runs road/tier.py (beside this file) on the change in DIR and says which jobs this run needs.
-        Trust is read at COMMIT, the base as given (main's tip), never at the point the change was cut from.
+        Trust is read at --trust-at when given (main's tip), else at --base, never at the point the change was cut from.
         --tree: a checkout whose tests are read, so that a prose or tool file a test names gets the suite.
         --for road: road.yml's plan, for a pull request or a merge group alike (#435).
         --bound-head: on a merge group under --for road, the bound pull request's head H for rule 1 (#1114).
@@ -19,12 +19,16 @@ own options (#435).
         a merge group (#435): the pull request its queue branch names, `[refs/heads/]gh-readonly-queue/main/pr-N-<40
         hex>`, N with no leading zero; written to $GITHUB_OUTPUT as `number`. Any other text: refused, exit 1.
     decide.py group --ref R --pull FILE --base B --head C
-        a merge group (#435), run where its programs were checked out: it passes only when R names pull request N;
+        a merge group (#435), run where main's programs were checked out: it passes only when R names pull request N;
         FILE (GitHub's record of N) is open into main, `draft` is false, with a 40-hex head H and a readable author;
-        B is HEAD (the commit the programs were read at) and main's tip as this job fetched it (refs/remotes/origin/main);
-        the candidate C has exactly one parent, B; H, fetched by id, merges onto B via `merged_tree` to C's tree; and
-        rule 1 (`what_lands(repo, B, H)`, #1114) holds on the bound pull request head H. Then `head` and `author` go to
-        $GITHUB_OUTPUT. Otherwise exit 1 with one routine line.
+        HEAD (the commit the programs were read at) is main's tip as this job fetched it (refs/remotes/origin/main);
+        B is main's tip or descends linearly from main's tip within MAX_SPECULATIVE_DEPTH single-parent speculative
+        commits whose diffs from main's tip (net and per-hop) touch neither `road/`, `.github/`, nor any walled,
+        floor-test, or unknown path in road/path_map.toml (while trust narrows monotonically on defect signals in
+        main's tip..B); the candidate C has exactly one
+        parent, B; H, fetched by id, merges onto B via `merged_tree` to C's tree; and rule 1 (`what_lands(repo, B, H)`,
+        #1114) holds on the bound pull request head H. Then `head` and `author` go to $GITHUB_OUTPUT. Otherwise exit 1
+        with one routine line.
     decide.py verdict --jobs a,b,c
         a result job (`road`, `checks`): reads the named jobs' results from $NEEDS (JSON)
 
@@ -33,6 +37,8 @@ WHAT A RUN NEEDS (`plan`), from the event, the one mode line and the tier's flag
   group (main's programs at the group's base; the change is the candidate's own diff, trust is read at the base):
       attack, when the tier asks for it or says it is owed after the merge; approval, when the tier asks for it.
       The mode does not bear on either.
+      standalone migration probe changes require current main in the PR's history. An existing probe
+      needs an exact FLOOR-TEST rule and matching generated ownership before it changes.
   checks.yml, where the change's code runs:
       a pull request      the fast checks; the suite when the tier asks for it AND the mode is NO-QUEUE
       a merge group       the fast checks; the suite when the tier asks for it (the exact candidate)
@@ -101,7 +107,7 @@ say that the separation of approver from maker rests on the record.
 
 WHAT IS PRINTED: every text an author chose (a file name, a status's words) goes through road/scan.py's `shown`.
 Standard library only; runs on Python 3.12."""
-import argparse, json, os, re, subprocess, sys
+import argparse, json, os, re, subprocess, sys, tomllib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -110,6 +116,7 @@ import attack_status  # noqa: E402  (the status's name, whose counts, and which 
 import codeowners  # noqa: E402  (which changed paths the code-owner file cannot see)
 from codeowners import tier  # noqa: E402  (the map, and how a changed path is read)
 from scan import shown  # noqa: E402  (how an author-chosen text is printed)
+import trust  # noqa: E402  (monotone speculative defect narrowing across trust_rev..base)
 
 FLAGS = ("suite", "attack", "founder", "approval", "attack_after_merge")
 FULL = {"suite": True, "attack": True, "founder": True, "approval": True, "attack_after_merge": False}
@@ -148,6 +155,7 @@ PR_WORDS = {"lands": LANDS, "outside": OUTSIDE, "conflict": CONFLICT, "two_bases
 QUEUE_REF = re.compile(r"(?:refs/heads/)?gh-readonly-queue/main/pr-([1-9][0-9]*)-([0-9a-f]{40})")
 LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\[bot\])?")
 HEX40 = re.compile(r"[0-9a-f]{40}")
+MAX_SPECULATIVE_DEPTH = 5
 LEFT = "This pull request has left the merge queue: "
 NONE_COUNTS = ("No status on its head can count while this holds, so it cannot pass a group: do not enqueue it again until "
                "that changes.")
@@ -158,7 +166,7 @@ _BINDING = ("This refusal is the road's binding, not a fault found in the change
             "with this run.")
 SAY = {
     "names": "The merge group names pull request #{n}.",
-    "read_at": "Main's programs were read at {b}, the group's base.",
+    "read_at": "Main's programs were read at {b}, main's tip.",
     "branch": "Refused: the merge group's branch name does not name one pull request into main. The queue's branch "
               "names are GitHub's: report it on #435 with this run.",
     "other": "Refused: the merge group names pull request #{n} but GitHub's record is of #{m}. Report it on #435 with "
@@ -174,12 +182,19 @@ SAY = {
             "with this run.",
     "author": "Refused: pull request #{n}'s author is not a GitHub login the road can read. Report it on #435 with this "
               "run.",
-    "programs": "Refused: the road's programs were read at {p}, not at the merge group's base {b}. The workflow is not "
-                "what the road expects: report it on #435 with this run; do not enqueue again.",
-    "base": "Refused: the merge group's base {b} is not main's tip {m} as this job fetched it. If main moved after the "
-            "group was built, GitHub is expected to build the group again on the new tip; if the entry does not reappear "
-            "in the queue, enqueue it again. If main did not move, a group is built only on main's tip, one pull request "
-            "at a time: " + _SETTINGS[0].lower() + _SETTINGS[1:],
+    "programs": "Refused: the road's programs were read at {p}, not at main's tip {b}. If main moved between "
+                "checkout and fetch, GitHub may rebuild the group on the new tip; if the entry does not reappear in "
+                "the queue, enqueue it again. If main did not move, the workflow is not what the road expects: "
+                "report it on #435 with this run; do not enqueue again.",
+    "base": "Refused: the merge group's base {b} does not descend linearly from main's tip {m} within "
+            f"{MAX_SPECULATIVE_DEPTH} speculative commits. If main moved after the group was built, GitHub is "
+            "expected to build the group again on the new tip; if the entry does not reappear in the queue, "
+            "enqueue it again. If main did not move, " + _SETTINGS[0].lower() + _SETTINGS[1:],
+    "predecessor_wall": "Refused: the merge group's base {b} has an unmerged speculative predecessor ahead of "
+                        "main's tip {m} that touches a protected wall, floor-test, or unknown path. Speculative "
+                        "queue entries behind such an unmerged predecessor must wait for main to advance; once main "
+                        "moves, GitHub is expected to rebuild this entry on the new tip (or enqueue it again if it "
+                        "does not reappear).",
     "nomain": "Refused: this job's fetch of main gave no main, so the merge group's base {b} was not compared with main's "
               "tip: nothing about the change was judged. Report it on #435 with this run.",
     "parents": "Refused: the candidate has {p} parents; a group holds one pull request, squashed onto its base. "
@@ -379,19 +394,206 @@ def unseen(repo, base, head):
     return out
 
 
-def tier_flags(repo, base, head, tree=None):
+def _tree_entries(repo, rev, paths):
+    records = subprocess.run(["git", "-C", repo, "--literal-pathspecs", "ls-tree", "--full-tree", "-z",
+                              rev, "--", *paths], capture_output=True, check=True).stdout.split(b"\0")
+    entries = {}
+    for record in filter(None, records):
+        mode, name = record.split(b"\t", 1)
+        entries[os.fsdecode(name)] = mode.split(b" ", 1)[0]
+    return entries
+
+
+def _policy_blob(repo, rev, path, entries):
+    if entries.get(path) not in (b"100644", b"100755"):
+        raise ValueError(f"probe enrollment requires a regular file at {path}")
+    return subprocess.run(["git", "-C", repo, "show", f"{rev}:{path}"], capture_output=True, check=True).stdout
+
+
+def _is_apply_probe_path(path):
+    """Whether `path` (raw, slash-normalized, or case/Unicode-folded) enters `db/apply_probe_*.py`."""
+    return tier.is_apply_probe_path(path)
+
+
+def _safe_probe_label(path, m):
+    try:
+        klass, rule, _wants = tier.measure(path, m)
+    except (tier.PortableNameError, tier.UnwritablePathError):
+        return "<unreadable path>"
+    if klass == "WALL-FOUNDER":
+        return f"<founder's path: {rule['glob']}>"
+    return shown(path)
+
+
+def _require_probe_enrollment(repo, base, head, start, trust_at=None, *,
+                              bound_head=None, require_bound_head=False):
+    """The base owns the first edit through the protected map and owner files."""
+    changes = {path: status for status, path in tier.read_changes_git(start, head, repo)}
+    probes = [path for path in changes if _is_apply_probe_path(path)]
+    if not probes:
+        return
+    if start != base:
+        raise ValueError("probe enrollment requires a branch based on current main. Update the branch "
+                         "or replay only its outstanding contribution on current main, then run the checks again.")
+    m = tier.load_map()
+    for path in probes:
+        parts = path.split("/")
+        if len(parts) != 2 or parts[0] != "db" or not tier.APPLY_PROBE_NAME.fullmatch(parts[1]):
+            raise ValueError(f"probe enrollment requires a valid probe filename for {_safe_probe_label(path, m)}")
+
+    if trust_at is not None:
+        rev = subprocess.run(["git", "-C", repo, "rev-parse", "--verify", "--quiet", "--end-of-options",
+                              trust_at + "^{commit}"], capture_output=True, text=True)
+        trust_rev = rev.stdout.strip()
+        if rev.returncode != 0 or not trust_rev:
+            raise ValueError("probe enrollment requires a readable trust commit")
+        anc = subprocess.run(["git", "-C", repo, "merge-base", "--is-ancestor", "--end-of-options",
+                              trust_rev, base], capture_output=True)
+        if anc.returncode != 0:
+            raise ValueError("probe enrollment requires a branch based on current main. Update the branch "
+                             "or replay only its outstanding contribution on current main, then run the checks again.")
+        policy_base = trust_rev
+    else:
+        policy_base = base
+
+    if require_bound_head or bound_head is not None:
+        if not isinstance(bound_head, str) or not HEX40.fullmatch(bound_head.lower()):
+            raise ValueError("probe enrollment requires a valid bound commit")
+        bound = subprocess.run(["git", "-C", repo, "rev-parse", "--verify", "--quiet", "--end-of-options",
+                                bound_head + "^{commit}"], capture_output=True, text=True)
+        bound_rev = bound.stdout.strip()
+        if bound.returncode != 0 or not HEX40.fullmatch(bound_rev) or bound_rev != bound_head.lower():
+            raise ValueError("probe enrollment requires a readable bound commit")
+        bound_anc = subprocess.run(["git", "-C", repo, "merge-base", "--is-ancestor", "--end-of-options",
+                                    policy_base, bound_rev], capture_output=True)
+        if bound_anc.returncode != 0:
+            raise ValueError("probe enrollment requires a branch based on current main. Update the branch "
+                             "or replay only its outstanding contribution on current main, then run the checks again.")
+
+    map_path, owners_path = "road/path_map.toml", ".github/CODEOWNERS"
+    at_head = _tree_entries(repo, head, [map_path, owners_path, *probes])
+    for path in probes:
+        if changes[path] != "D" and at_head.get(path) not in (b"100644", b"100755"):
+            raise ValueError(f"probe enrollment requires a regular file at {_safe_probe_label(path, m)}")
+    at_base = _tree_entries(repo, policy_base, [map_path, *probes])
+    existing = [path for path in probes if changes[path] != "A" or path in at_base]
+    if not existing:
+        return
+
+    baseline = tier.parse_map(tomllib.loads(_policy_blob(repo, policy_base, map_path, at_base).decode("utf-8")))
+    pending = [path for path in existing if not _explicit_floor_probe(path, baseline)]
+    if not pending:
+        return
+    labels = [_safe_probe_label(path, m) for path in pending]
+    if changes.get(map_path) != "M":
+        raise ValueError(f"probe enrollment requires changes to {map_path} for {labels}")
+    candidate = tier.parse_map(tomllib.loads(_policy_blob(repo, head, map_path, at_head).decode("utf-8")))
+    if any(not _explicit_floor_probe(path, candidate) for path in pending):
+        raise ValueError(f"probe enrollment requires an exact effective FLOOR-TEST entry for {labels}")
+    expected_owners = codeowners.render(candidate).encode("utf-8")
+    if expected_owners != codeowners.render(baseline).encode("utf-8") and changes.get(owners_path) != "M":
+        raise ValueError(f"probe enrollment requires changes to {owners_path} for {labels}")
+    owners = _policy_blob(repo, head, owners_path, at_head)
+    if owners != expected_owners:
+        raise ValueError("probe enrollment requires the generated CODEOWNERS for the candidate map")
+
+
+def _explicit_floor_probe(path, m):
+    klass, rule = tier.classify(path, m)
+    return klass == "FLOOR-TEST" and rule["glob"] == path and not rule["retired"]
+
+
+def _read_speculative_landings(base, repo, trust_rev):
+    """Read every first-parent speculative commit in trust_rev..base without pathspec TREESAME pruning,
+    attaching non-walled paths from trust.read_history() so empty-diff Defect-in:/Revert commits are kept."""
+    by_commit = {l["commit"]: l["paths"] for l in trust.read_history(base, repo, trust_rev)}
+    out = subprocess.run(
+        ["git", "-C", repo, "log", "--first-parent", "-z", "--format=" + trust._FORMAT,
+         "--end-of-options", f"{trust_rev}..{base}"],
+        capture_output=True, check=True,
+    ).stdout
+    tok = [os.fsdecode(t) for t in out.split(b"\0")]
+    landings, i = [], 0
+    while i < len(tok) and tok[i].lstrip("\n"):
+        commit, subject, trailers = tok[i].lstrip("\n"), tok[i + 1], tok[i + 2]
+        if not HEX40.fullmatch(commit) or tok[i + 3] != "":
+            raise ValueError(f"speculative history: unreadable record at token {i}")
+        i += 4
+        pr = trust._PR.search(subject)
+        landings.append({
+            "commit": commit,
+            "subject": subject,
+            "pr": int(pr.group(1)) if pr else None,
+            "defect_in": [v.strip() for v in trailers.split("\x1f") if v.strip()],
+            "paths": by_commit.get(commit, []),
+        })
+    return landings[::-1]
+
+
+def tier_flags(repo, base, head, tree=None, trust_at=None, *,
+               require_probe_enrollment=False, bound_head=None, require_bound_head=False):
     """Run road/tier.py on the change from the merge base of base and head to head: two commits' trees are
-    compared, nothing is checked out. Trust is read at `base` itself (the caller names main's tip), not at the
-    merge base: a change cut from an old commit must not carry that old commit's trust. tree: a checkout whose
-    test files tier.py reads. -> (flags, tier's answer). Any failure gives the full weight, and says why."""
+    compared, nothing is checked out. Trust is read at `trust_at` when given (main's tip), else at `base` itself,
+    not at the merge base: a change cut from an old commit must not carry that old commit's trust. tree: a checkout
+    whose test files tier.py reads. -> (flags, tier's answer). Any failure gives the full weight, and says why."""
     try:
         base, head, start = _span(repo, base, head)
+    except Exception as e:  # could not compute: the full weight
+        return dict(FULL), {"line": f"the tier could not be computed ({type(e).__name__}: {e}): "
+                                    "the change carries the full weight", "reasons": {}}
+    if require_probe_enrollment:
+        _require_probe_enrollment(repo, base, head, start, trust_at=trust_at,
+                                  bound_head=bound_head, require_bound_head=require_bound_head)
+    try:
+        trust_rev = (subprocess.run(["git", "-C", repo, "rev-parse", "--verify", "--quiet", "--end-of-options",
+                                     trust_at + "^{commit}"], capture_output=True, text=True, check=True).stdout.strip()
+                     if trust_at is not None else base)
         done = subprocess.run([sys.executable, os.path.join(HERE, "tier.py"), "--base", start, "--head", head,
-                               "--trust-at", base, *(["--tree", os.path.abspath(tree)] if tree else [])],
+                               "--trust-at", trust_rev, *(["--tree", os.path.abspath(tree)] if tree else [])],
                               cwd=repo, capture_output=True, text=True)
         if done.returncode != 0:
             raise RuntimeError(done.stderr.strip()[-300:] or f"tier.py exit {done.returncode}")
         answer = json.loads(done.stdout)
+        if answer["needs"].get("attack_after_merge") is True and base != trust_rev:
+            anc = subprocess.run(["git", "-C", repo, "merge-base", "--is-ancestor", "--end-of-options",
+                                  trust_rev, base], capture_output=True)
+            if anc.returncode not in (0, 1):
+                raise RuntimeError(f"merge-base exited {anc.returncode}")
+            if anc.returncode == 1:
+                rev_anc = subprocess.run(["git", "-C", repo, "merge-base", "--is-ancestor", "--end-of-options",
+                                          base, trust_rev], capture_output=True)
+                if rev_anc.returncode != 0:
+                    raise RuntimeError(f"trust-at {trust_rev[:12]} is not comparable with base {base[:12]}")
+            if anc.returncode == 0:
+                m = tier.load_map()
+                earlier = trust.read_history(trust_rev, repo, m["trust"]["since"])
+                spec_landings = _read_speculative_landings(base, repo, trust_rev)
+                narrowed = set()
+                history = list(earlier)
+                for landing in spec_landings:
+                    hit = trust.narrowed_by(landing, history, m)
+                    if landing["subject"].startswith('Revert "') and not landing["paths"]:
+                        hit |= set(tier.LADDER_CLASSES)
+                    narrowed |= hit
+                    history.append(landing)
+                touched_ladder = {c for c in tier.LADDER_CLASSES if answer.get("classes", {}).get(c)}
+                if narrowed & touched_ladder:
+                    answer["needs"]["attack"] = True
+                    answer["needs"]["attack_after_merge"] = False
+                    reasons = answer.setdefault("reasons", {})
+                    if "attack_after_merge" in reasons:
+                        reasons["attack"] = reasons.pop("attack_after_merge")
+                    needs = answer["needs"]
+                    asked = [f for f in tier.FLAGS if f != "attack_after_merge" and needs[f]]
+                    classes = answer.get("classes") or {}
+                    total = sum(classes.values())
+                    unknown = answer.get("unknown_paths") or []
+                    answer["line"] = (
+                        f"{total} changed paths ({', '.join(f'{k} {v}' for k, v in sorted(classes.items())) or 'none'}): "
+                        + ("needs the fast checks and " + ", ".join(asked) if asked else "needs only the fast checks")
+                        + (f"; {len(unknown)} paths match no rule" if unknown else "")
+                        + "; narrowed by speculative defect signal"
+                    )
         return {f: answer["needs"][f] is True for f in FLAGS}, answer
     except Exception as e:  # could not compute: the full weight
         return dict(FULL), {"line": f"the tier could not be computed ({type(e).__name__}: {e}): "
@@ -512,6 +714,67 @@ def cmd_number(a):
     return 0
 
 
+_SPECULATIVE_WALL_CLASSES = frozenset({
+    "WALL-RULE", "WALL-CHECKS", "WALL-LAW", "WALL-FOUNDER", "WALL-WORDS",
+    "FLOOR-TEST", "UNKNOWN",
+})
+
+
+def _touches_wall_9(path, m=None):
+    """Whether `path` touches `road/`, `.github/`, or any speculative-disallowed wall, floor-test, or unknown path
+    in `road/path_map.toml` (raw, slash-normalized, or case/Unicode-folded). Raises `tier.PortableNameError` /
+    `tier.UnwritablePathError` on non-portable or unwritable names so callers fail closed."""
+    if m is None:
+        m = tier.load_map()
+    tier.require_writable(path)
+    slash = path.replace("\\", "/")
+    tier.require_writable(slash)
+    for raw_seg in slash.split("/"):
+        decomposed = tier._fold_raw(raw_seg)
+        if "\\" in decomposed or "/" in decomposed:
+            raise tier.UnwritablePathError(
+                "a name whose folded form contains a path separator: a clone cannot write it safely"
+            )
+        stripped = decomposed.rstrip(". ")
+        if decomposed in (".git", "git~1") or stripped in (".git", "git~1"):
+            raise tier.UnwritablePathError(
+                "a name git refuses to write (.git or git~1 in some form): a clone of it stops"
+            )
+        if raw_seg not in ("", ".", "..") and (decomposed in ("", ".", "..") or not stripped or not stripped.strip()):
+            raise tier.UnwritablePathError(
+                "a name whose folded form is an empty or dot segment: a clone cannot write it safely"
+            )
+    norm = tier._norm(slash)
+    if norm is None:
+        return True
+    folded = tier.fold(norm).replace("\\", "/")
+    tier.require_writable(folded)
+    folded_norm = tier._norm(folded)
+    if folded_norm is None:
+        return True
+    folded_again = tier.fold(folded_norm).replace("\\", "/")
+    tier.require_writable(folded_again)
+    folded_again_norm = tier._norm(folded_again)
+    if folded_again_norm is None:
+        return True
+    folded_wall_classes = _SPECULATIVE_WALL_CLASSES - {"UNKNOWN"}
+    for candidate in (path, slash, norm):
+        if candidate in ("road", ".github") or candidate.startswith(("road/", ".github/")):
+            return True
+        if _is_apply_probe_path(candidate):
+            return True
+        if candidate and tier.measure(candidate, m)[0] in _SPECULATIVE_WALL_CLASSES:
+            return True
+    for candidate in (folded, folded_norm, folded_again, folded_again_norm):
+        if candidate in ("road", ".github") or candidate.startswith(("road/", ".github/")):
+            return True
+        if _is_apply_probe_path(candidate):
+            return True
+        if candidate and tier.measure(candidate, m)[0] in folded_wall_classes:
+            return True
+    return False
+
+
 def bind(ref, pull, base, cand):
     """#435: -> (the routine line's key, its values) of the first condition the merge group fails ("said": rule 1's own
     text), or (None, the bound pull request's head, author, number and landing line). Run in the checkout of the
@@ -541,13 +804,41 @@ def bind(ref, pull, base, cand):
     if not HEX40.fullmatch(base) or not HEX40.fullmatch(cand):
         raise ValueError("--base and --head are commit ids, forty hex digits")
     here = _ask("rev-parse", "--verify", "HEAD^{commit}").stdout.strip()
-    if here != base:
-        return "programs", {"p": shown(here), "b": base}
     tip = _ask("rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}").stdout.strip()
     if not tip:
         return "nomain", {"b": base}
-    if tip != base:
-        return "base", {"b": base, "m": tip}
+    if here != tip:
+        return "programs", {"p": shown(here), "b": tip}
+    if base != tip:
+        chain = [base]
+        cur = base
+        for _ in range(MAX_SPECULATIVE_DEPTH):
+            ps = _parents(cur)
+            if ps is None or len(ps) != 1:
+                return "base", {"b": base, "m": tip}
+            cur = ps[0]
+            chain.append(cur)
+            if cur == tip:
+                break
+        else:
+            return "base", {"b": base, "m": tip}
+        try:
+            m = tier.load_map()
+            spans = [(tip, base)] + [(chain[i + 1], chain[i]) for i in range(len(chain) - 1)]
+            wall_hit = False
+            for old_rev, new_rev in spans:
+                for _status, path in tier.read_changes_git(old_rev, new_rev, "."):
+                    if _touches_wall_9(path, m):
+                        wall_hit = True
+                        break
+                if wall_hit:
+                    break
+        except subprocess.CalledProcessError as e:
+            return "uncomputed", {"n": n, "why": f"`{e.cmd[3] if len(e.cmd) > 3 else 'git'}` exited `{e.returncode}`"}
+        except Exception as e:
+            return "uncomputed", {"n": n, "why": f"`{type(e).__name__}`"}
+        if wall_hit:
+            return "predecessor_wall", {"b": base, "m": tip}
     parents = _parents(cand)
     if parents is None:
         raise RuntimeError("the candidate commit is not in this checkout")
@@ -569,7 +860,7 @@ def bind(ref, pull, base, cand):
     holds, said = what_lands(".", base, head, GROUP_WORDS, merged=merged, n=n, h=head, c=cand)  # #1114 rule 1 on bound PR head H
     if not holds:
         return "said", {"text": said}
-    return None, {"head": head, "author": login, "n": n, "landing": said}
+    return None, {"head": head, "author": login, "n": n, "tip": tip, "landing": said}
 
 
 def cmd_group(a):
@@ -583,7 +874,7 @@ def cmd_group(a):
         _say(values["text"] if key == "said" else SAY[key].format(**values))
         return 1
     _out(head=values["head"], author=values["author"])
-    _say("\n".join((SAY["names"].format(n=values["n"]), SAY["read_at"].format(b=a.base),
+    _say("\n".join((SAY["names"].format(n=values["n"]), SAY["read_at"].format(b=values["tip"]),
                     SAY["bound"].format(n=values["n"], h=values["head"], b=a.base), values["landing"])))
     return 0
 
@@ -606,7 +897,10 @@ def _say(text, key="GITHUB_STEP_SUMMARY"):
 
 def cmd_plan(a):
     plan(a.event, a.mode, FULL, a.for_)  # an event or a mode with no plan is refused before anything runs
-    flags, answer = tier_flags(a.repo or ".", a.base, a.head, a.tree or None)
+    flags, answer = tier_flags(a.repo or ".", a.base, a.head, a.tree or None, a.trust_at,
+                               require_probe_enrollment=(a.event == "pull_request_target" or a.for_ == "road"),
+                               bound_head=(a.bound_head if a.event == "merge_group" else None),
+                               require_bound_head=(a.event == "merge_group" and a.for_ == "road"))
     need = plan(a.event, a.mode, flags, a.for_)
     out = {**{f: flags[f] for f in FLAGS}, **{"run_" + j: need[j] for j in JOBS}}
     if os.environ.get("GITHUB_OUTPUT"):
@@ -723,6 +1017,7 @@ def main(argv=None):
         if verb == "plan":
             sub.add_argument("--for", dest="for_", choices=("road",), default=None)
             sub.add_argument("--bound-head", dest="bound_head", default=None)
+            sub.add_argument("--trust-at", dest="trust_at", default=None)
     a = ap.parse_args(argv)
     try:
         return {"plan": cmd_plan, "attack": cmd_attack, "approval": cmd_approval, "verdict": cmd_verdict,

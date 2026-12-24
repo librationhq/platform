@@ -617,7 +617,9 @@ class Issue2789PostCommitDoorErrorTests(unittest.TestCase):
                 self.assertEqual(resp.status_code, 200, resp.text)
                 self.assertEqual(resp.text, "<html>contest-ok</html>")
 
-            # 5) Pre-commit `submit_appeal` OperationalError STILL returns 503 unavailable_page!
+            # 5) Pre-commit `submit_appeal` OperationalError returns 503
+            #    deflection_unavailable_page() for emergency words (#1712)
+            #    and unavailable_page() for calm words.
             with self.subTest(mode="pre_commit_submit_appeal_503"):
                 @contextlib.contextmanager
                 def _ok_conn():
@@ -632,11 +634,19 @@ class Issue2789PostCommitDoorErrorTests(unittest.TestCase):
                     ),
                 ):
                     resp = self.client.post(f"/r/{receipt}", data={"why": EMERGENCY_WORDS})
+                    calm = self.client.post(f"/r/{receipt}", data={"why": CALM_WORDS})
                 self.assertEqual(resp.status_code, 503, resp.text)
-                self.assertEqual(resp.text, receipt_door.unavailable_page())
+                self.assertEqual(resp.text, receipt_door.deflection_unavailable_page())
+                self.assertIn(receipt_door.DEFLECTION_HEADING, resp.text)
+                self.assertIn(receipt_door.UNAVAILABLE, resp.text)
+                self.assertNotIn(receipt_door.CONTEST_RECEIVED, resp.text)
+                self.assertNotIn(receipt_door.CONTEST_QUEUED, resp.text)
+                self.assertEqual(calm.status_code, 503, calm.text)
+                self.assertEqual(calm.text, receipt_door.unavailable_page())
 
-            # 6) Fault during `receipt_door.status()` STILL returns 503 unavailable_page
-            #    (preserving `app.py` docstring contract).
+            # 6) Fault during `receipt_door.status()` returns 503
+            #    deflection_unavailable_page() for emergency words (#1712)
+            #    and unavailable_page() for calm words.
             with self.subTest(mode="status_read_fault_503"):
                 @contextlib.contextmanager
                 def _ok_conn():
@@ -652,8 +662,15 @@ class Issue2789PostCommitDoorErrorTests(unittest.TestCase):
                     ),
                 ):
                     resp = self.client.post(f"/r/{receipt}", data={"why": EMERGENCY_WORDS})
+                    calm = self.client.post(f"/r/{receipt}", data={"why": CALM_WORDS})
                 self.assertEqual(resp.status_code, 503, resp.text)
-                self.assertEqual(resp.text, receipt_door.unavailable_page())
+                self.assertEqual(resp.text, receipt_door.deflection_unavailable_page())
+                self.assertIn(receipt_door.DEFLECTION_HEADING, resp.text)
+                self.assertIn(receipt_door.UNAVAILABLE, resp.text)
+                self.assertNotIn(receipt_door.CONTEST_RECEIVED, resp.text)
+                self.assertNotIn(receipt_door.CONTEST_QUEUED, resp.text)
+                self.assertEqual(calm.status_code, 503, calm.text)
+                self.assertEqual(calm.text, receipt_door.unavailable_page())
 
 
 class Issue2815AckDeadlineDstTests(unittest.TestCase):

@@ -411,40 +411,72 @@ def lifetime_lock(config, initializing=False):
 def _defer_sigint():
     """Defer SIGINT and SIGTERM across a short atomic SQLite write/commit so a
     signal cannot abort DELETE-mode commit/rollback and leave a hot journal
-    behind. Only active on the main thread; SIGKILL is never intercepted and
-    each signal's own handler or default disposition runs immediately on exit
-    (so SIGTERM still ends the process without calling end_mark())."""
+    behind. Only active on the main thread; uses process-wide Python signal
+    handlers without mutating the thread signal mask (SigBlk), never intercepts
+    SIG_IGN or None, and replays every deferred signal's prior handler or
+    default disposition immediately on exit (so SIGTERM still ends the process
+    without calling end_mark())."""
     if threading.current_thread() is not threading.main_thread():
         yield
         return
     signals = (signal.SIGINT, signal.SIGTERM)
     previous = {sig: signal.getsignal(sig) for sig in signals}
-    to_capture = [sig for sig, handler in previous.items() if callable(handler)]
-    to_block = {sig for sig, handler in previous.items() if handler != signal.SIG_IGN}
-    if not to_capture and not (to_block and hasattr(signal, 'pthread_sigmask')):
+    to_capture = [
+        sig for sig, handler in previous.items()
+        if callable(handler) or handler == signal.SIG_DFL
+    ]
+    if not to_capture:
         yield
         return
-    deferred = []
+    deferred = {}
+    _capture = deferred.setdefault
 
-    def _capture(signum, frame):
-        deferred.append((signum, frame))
+    def _restore():
+        if len(to_capture) == 2:
+            try:
+                if signal.getsignal(to_capture[1]) is _capture:
+                    signal.signal(to_capture[1], previous[to_capture[1]])
+            finally:
+                if signal.getsignal(to_capture[0]) is _capture:
+                    signal.signal(to_capture[0], previous[to_capture[0]])
+        else:
+            if signal.getsignal(to_capture[0]) is _capture:
+                signal.signal(to_capture[0], previous[to_capture[0]])
 
-    for sig in to_capture:
-        signal.signal(sig, _capture)
-    to_unblock = set()
-    if to_block and hasattr(signal, 'pthread_sigmask'):
-        prev_mask = signal.pthread_sigmask(signal.SIG_BLOCK, to_block)
-        to_unblock = to_block - prev_mask
+    def _deliver(signum, frame):
+        handler = previous[signum]
+        if callable(handler):
+            handler(signum, frame)
+        elif handler == signal.SIG_DFL:
+            signal.raise_signal(signum)
+
+    def _replay():
+        pending = list(deferred.items())
+        deferred.clear()
+        if len(pending) == 2:
+            try:
+                _deliver(*pending[0])
+            finally:
+                _deliver(*pending[1])
+        elif pending:
+            _deliver(*pending[0])
+
+    try:
+        for sig in to_capture:
+            signal.signal(sig, _capture)
+    except BaseException:
+        try:
+            _restore()
+        finally:
+            _replay()
+        raise
     try:
         yield
     finally:
-        for sig in to_capture:
-            signal.signal(sig, previous[sig])
-        if to_unblock:
-            signal.pthread_sigmask(signal.SIG_UNBLOCK, to_unblock)
-        if deferred:
-            signum, frame = deferred[-1]
-            previous[signum](signum, frame)
+        try:
+            _restore()
+        finally:
+            _replay()
 
 
 class Journal:

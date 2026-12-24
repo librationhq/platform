@@ -686,8 +686,16 @@ class Issue3291TransactionHygieneTest(unittest.TestCase):
                 return (TENANT_A,)
             if sql in ("SHOW transaction_isolation", "SHOW default_transaction_isolation"):
                 return ("read committed",)
-            if "SELECT p.page_id FROM spine.pages p" in sql:
-                return ("__rows__", [(PAGE_ID,)])
+            if "FROM spine.operators o" in sql and "FOR SHARE" in sql:
+                return ("__rows__", [])
+            if sql == "LOCK TABLE spine.operator_roles IN SHARE MODE":
+                return None
+            if "SELECT p.page_id, p.subject_kind, p.item_count FROM spine.pages p" in sql:
+                return ("__rows__", [(PAGE_ID, "escalation_task", None)])
+            if sql.startswith("SELECT p.subject_kind, p.subject_id, p.card_id, ap.card_id,"):
+                return ("escalation_task", SUBJECT_ID, None, None, None)
+            if "FROM spine.page_deliveries d" in sql and "r.slot = d.backup_slot" in sql:
+                return ("__rows__", [])
             if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
                 return (None, FIXED_NOW)
             if "SELECT s.payload->>'cascade'" in sql:
@@ -699,9 +707,9 @@ class Issue3291TransactionHygieneTest(unittest.TestCase):
         conn = _TxTrackingConn(handler, autocommit=False)
         out = page_delivery.escalate_due(conn, tenant_id=TENANT_A)
         self.assertEqual(out["manual"], 1)
-        # No savepoint downgrades: pre-loop read + 1 per-page tx = 2 top-level committed txs.
+        # No savepoint downgrades: pre-loop read + 1 per-page tx + implicated-backup read = 3 top-level committed txs.
         self.assertEqual(conn.savepoints, 0)
-        self.assertEqual(len(conn.top_level_txs), 2)
+        self.assertEqual(len(conn.top_level_txs), 3)
         self.assertTrue(all(t["committed"] for t in conn.top_level_txs))
         self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
         self.assertEqual(
@@ -713,8 +721,8 @@ class Issue3291TransactionHygieneTest(unittest.TestCase):
         def handler(sql, params):
             if sql == "SELECT spine.current_tenant()":
                 return (TENANT_A,)
-            if "SELECT d.page_id FROM spine.page_deliveries d" in sql:
-                return ("__rows__", [(PAGE_ID,)])
+            if "SELECT d.page_id, p.subject_kind, p.item_count FROM spine.page_deliveries d" in sql:
+                return ("__rows__", [(PAGE_ID, "escalation_task", None)])
             if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
                 return (None, FIXED_NOW)
             if "UPDATE spine.page_deliveries d" in sql:
@@ -969,41 +977,57 @@ class Issue3291TransactionHygieneTest(unittest.TestCase):
         def pages_handler(sql, _p):
             if sql == "SELECT spine.current_tenant()":
                 return (TENANT_A,)
+            if "transaction_isolation" in sql:
+                return ("read committed",)
             if "FROM spine.send_policy" in sql:
                 return ({"minutes": 15},)
             if "FROM spine.oncall_contacts" in sql:
                 return ("oncall-54f", "seam")
             if "FROM spine.escalation_tasks t" in sql:
                 return ("__rows__", [(TASK_ID, CARD_ID, "notice_draft")])
+            if sql.startswith("SELECT NOT (EXISTS (SELECT 1 FROM spine.cards c_imp"):
+                return (True,)
             if "INSERT INTO spine.pages" in sql:
                 return (PAGE_ID, FIXED_NOW)
             if "INSERT INTO spine.event_staging" in sql:
                 return None
             return ("__rows__", [])
 
+        quiet_hr = {
+            "harm_risk_pages": 0,
+            "harm_risk_resolved": 0,
+            "harm_risk_unpaged": 0,
+            "harm_risk_suppressed": 0,
+            "harm_risk_roster_unconfigured": False,
+            "detector_errors": {},
+        }
         conn_p = _TxTrackingConn(pages_handler, autocommit=False)
-        out_p = paging.sweep_pages(
-            conn_p,
-            tenant_id=TENANT_A,
-            window_at=lambda _m: "after_hours",
-            now=FIXED_NOW,
-        )
-        self.assertEqual(out_p["pages_sent"], 1)
-        self.assertEqual(conn_p.savepoints, 0)
-        self.assertGreaterEqual(len(conn_p.top_level_txs), 6)
-        self.assertTrue(all(t["committed"] for t in conn_p.top_level_txs))
-        self.assertEqual(conn_p.info.transaction_status, TransactionStatus.IDLE)
+        with mock.patch(
+            "packages.spine.harm_risk_paging.sweep_harm_risk_pages",
+            return_value=quiet_hr,
+        ):
+            out_p = paging.sweep_pages(
+                conn_p,
+                tenant_id=TENANT_A,
+                window_at=lambda _m: "after_hours",
+                now=FIXED_NOW,
+            )
+            self.assertEqual(out_p["pages_sent"], 1)
+            self.assertEqual(conn_p.savepoints, 0)
+            self.assertGreaterEqual(len(conn_p.top_level_txs), 6)
+            self.assertTrue(all(t["committed"] for t in conn_p.top_level_txs))
+            self.assertEqual(conn_p.info.transaction_status, TransactionStatus.IDLE)
 
-        # Caller-owned INTRANS preserved by sweep_pages
-        conn_p_in = _TxTrackingConn(
-            pages_handler, autocommit=False, tx_status=TransactionStatus.INTRANS
-        )
-        paging.sweep_pages(
-            conn_p_in,
-            tenant_id=TENANT_A,
-            window_at=lambda _m: "after_hours",
-            now=FIXED_NOW,
-        )
+            # Caller-owned INTRANS preserved by sweep_pages
+            conn_p_in = _TxTrackingConn(
+                pages_handler, autocommit=False, tx_status=TransactionStatus.INTRANS
+            )
+            paging.sweep_pages(
+                conn_p_in,
+                tenant_id=TENANT_A,
+                window_at=lambda _m: "after_hours",
+                now=FIXED_NOW,
+            )
         self.assertEqual(
             conn_p_in.info.transaction_status, TransactionStatus.INTRANS
         )
@@ -1213,6 +1237,16 @@ class Issue3293OrderingDatetimeRegimeJudgmentTest(unittest.TestCase):
                 conn = _TxTrackingConn(handler, autocommit=True)
                 with mock.patch.object(
                     paging, "anyone_can_read", return_value=True
+                ), mock.patch(
+                    "packages.spine.harm_risk_paging.sweep_harm_risk_pages",
+                    return_value={
+                        "harm_risk_pages": 0,
+                        "harm_risk_resolved": 0,
+                        "harm_risk_unpaged": 0,
+                        "harm_risk_suppressed": 0,
+                        "harm_risk_roster_unconfigured": False,
+                        "detector_errors": {},
+                    },
                 ):
                     with self.assertRaises(ValueError):
                         paging.sweep_pages(

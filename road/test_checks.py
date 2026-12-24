@@ -162,9 +162,13 @@ class Suite(Tmp):
         modules, weights = suite.discover(ROOT), suite.read_weights()
         groups = suite.deal(modules, weights, 8)
         self.assertEqual(sorted(m for g in groups for m in g), modules)
+        present = [weights[m] for m in modules if m in weights]
         loads = [sum(weights.get(m, 0) for m in g) for g in groups]
-        self.assertAlmostEqual(max(loads), max(max(weights.values()), sum(weights[m] for m in modules if m in weights) / 8),
-                               delta=5)
+        self.assertAlmostEqual(max(loads), max(max(present, default=0), sum(present) / 8), delta=5)
+        lanes = suite.deal(modules, weights, 32)
+        self.assertEqual(sorted(m for g in lanes for m in g), modules)
+        lane_loads = [sum(weights.get(m, 0) for m in g) for g in lanes]
+        self.assertAlmostEqual(max(lane_loads), max(max(present, default=0), sum(present) / 32), delta=5)
         # test_pii starts a database in one class; test_fictional_register is the fictional-data scanner
         self.assertEqual(suite.no_database(ROOT, ["test_pii", "test_fictional_register"]), ["test_fictional_register"])
 
@@ -233,6 +237,191 @@ class Suite(Tmp):
         self.assertRaises(SystemExit, suite.cmd_run, tree, "4/4", 1)          # four groups, three modules: nothing to run
         self.assertRaises(SystemExit, suite.job, "9/8")
         self.assertRaises(SystemExit, suite.job, "0/8")
+
+    def test_noisy_setup_and_teardown_are_attributed_to_their_own_module_and_weights(self):
+        # Reproduces the db_util startup-before-first-test-line bleed (#564 on #1186), plus
+        # tearDownClass attribution, fake module-name stdout lines, single-shot fixtures, and weights refresh.
+        lifecycle = os.path.join(self.dir, "lifecycle.log")
+        tree = self.make(
+            test_first=f"""
+                import os, pathlib, sys, unittest
+                LOG = pathlib.Path({lifecycle!r})
+                def _log(msg):
+                    with LOG.open("a", encoding="utf-8") as fh:
+                        fh.write(msg + "\\n")
+                def setUpModule(): _log("m1:setUpModule")
+                def tearDownModule(): _log("m1:tearDownModule")
+                class A(unittest.TestCase):
+                    @classmethod
+                    def setUpClass(cls): _log("m1:setUpClass")
+                    @classmethod
+                    def tearDownClass(cls): _log("m1:tearDownClass")
+                    def test_fast_with_deceptive_output(self):
+                        print("fake (packages.spine.tests.test_second.B.test_db) ... ok", flush=True)
+                        self.assertNotIn({HERE!r}, [os.path.abspath(p) for p in sys.path])
+                """,
+            test_second=f"""
+                import pathlib, sys, time, unittest
+                LOG = pathlib.Path({lifecycle!r})
+                def _log(msg):
+                    with LOG.open("a", encoding="utf-8") as fh:
+                        fh.write(msg + "\\n")
+                def setUpModule(): _log("m2:setUpModule")
+                def tearDownModule(): _log("m2:tearDownModule")
+                class B(unittest.TestCase):
+                    @classmethod
+                    def setUpClass(cls):
+                        _log("m2:setUpClass")
+                        print("db_util: starting test postgres container", flush=True)
+                        time.sleep(0.20)
+                        print("db_util: applying migrations to template", file=sys.stderr, flush=True)
+                        time.sleep(0.15)
+                        print("db_util: database ready", flush=True)
+                    @classmethod
+                    def tearDownClass(cls): _log("m2:tearDownClass")
+                    def test_db(self): pass
+                """,
+            test_third="""
+                import time, unittest
+                class C(unittest.TestCase):
+                    @classmethod
+                    def tearDownClass(cls):
+                        print("cleaning up fixture", flush=True)
+                        time.sleep(0.30)
+                    def test_fast_body(self): pass
+                """,
+            test_fourth="""
+                import unittest
+                class D(unittest.TestCase):
+                    def test_instant(self): pass
+                """)
+        order = ["test_first", "test_second", "test_third", "test_fourth"]
+        code, ran, per, _kept = suite.run_group(tree, order, worker=3, echo=None)
+        self.assertEqual((code, ran), (0, 4))
+        self.assertEqual([per[m][1] for m in order], [1, 1, 1, 1])
+        self.assertLess(per["test_first"][0], 0.15, per)
+        self.assertGreaterEqual(per["test_second"][0], 0.30, per)
+        self.assertGreaterEqual(per["test_third"][0], 0.25, per)
+        self.assertLess(per["test_fourth"][0], 0.15, per)
+        with open(lifecycle, encoding="utf-8") as fh:
+            events = fh.read().splitlines()
+        self.assertEqual(events, [
+            "m1:setUpModule", "m1:setUpClass", "m1:tearDownClass", "m1:tearDownModule",
+            "m2:setUpModule", "m2:setUpClass", "m2:tearDownClass", "m2:tearDownModule",
+        ])
+
+        real, suite.WEIGHTS = suite.WEIGHTS, put(self.dir, "weights.tsv",
+            "test_first\t10.0\ntest_second\t9.0\ntest_third\t8.0\ntest_fourth\t7.0\n")
+        self.addCleanup(setattr, suite, "WEIGHTS", real)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(suite.cmd_run(tree, "1/1", workers=1), 0)
+        log = put(self.dir, "suite.log", out.getvalue())
+        with contextlib.redirect_stdout(io.StringIO()):
+            suite.cmd_weights(None, [log])
+        measured = suite.read_weights()
+        self.assertLessEqual(measured["test_first"], 0.2, measured)
+        self.assertGreaterEqual(measured["test_second"], 0.3, measured)
+        self.assertGreaterEqual(measured["test_third"], 0.2, measured)
+        self.assertLessEqual(measured["test_fourth"], 0.2, measured)
+
+    def test_first_module_noisy_setup_and_setup_class_error_keep_their_own_duration(self):
+        tree = self.make(
+            test_noisy_first="""
+                import time, unittest
+                class First(unittest.TestCase):
+                    @classmethod
+                    def setUpClass(cls):
+                        print("db_util: booting container before first test line", flush=True)
+                        time.sleep(0.30)
+                        print("db_util: ready", flush=True)
+                    def test_ok(self): pass
+                """,
+            test_broken_setup="""
+                import time, unittest
+                class Broken(unittest.TestCase):
+                    @classmethod
+                    def setUpClass(cls):
+                        print("db_util: starting before failure", flush=True)
+                        time.sleep(0.30)
+                        raise RuntimeError("fictional db boot failure")
+                    def test_never_runs(self): pass
+                """,
+            test_after_broken="""
+                import unittest
+                class After(unittest.TestCase):
+                    def test_ok(self): pass
+                """)
+        order = ["test_noisy_first", "test_broken_setup", "test_after_broken"]
+        code, ran, per, kept = suite.run_group(tree, order, worker=4, echo=None)
+        self.assertEqual((code, ran), (1, 2))
+        self.assertEqual([per[m][1] for m in order], [1, 0, 1])
+        self.assertGreaterEqual(per["test_noisy_first"][0], 0.25, per)
+        self.assertGreaterEqual(per["test_broken_setup"][0], 0.25, per)
+        self.assertLess(per["test_after_broken"][0], 0.15, per)
+        self.assertTrue(any("ERROR: setUpClass" in line for line in kept), kept)
+
+    def test_per_module_timing_works_with_receipt_dir_and_split_remainder(self):
+        import unittest_receipt
+        tree = self.make(
+            test_fast="""
+                import unittest
+                class Fast(unittest.TestCase):
+                    def test_one(self): pass
+                """,
+            test_slow_setup="""
+                import time, unittest
+                class Slow(unittest.TestCase):
+                    @classmethod
+                    def setUpClass(cls):
+                        time.sleep(0.30)
+                        print("db_util: warm template reuse 0000", flush=True)
+                    def test_two(self): pass
+                """,
+            **{
+                suite.HANDOFF: f"""
+                    import time, unittest
+                    class {suite.LADDER_CLASS}(unittest.TestCase):
+                        @classmethod
+                        def setUpClass(cls):
+                            time.sleep(0.25)
+                            print("db_util: remainder setup", flush=True)
+                        def {suite.LADDER_METHOD}(self): pass
+                        def test_other(self): pass
+                    """
+            },
+        )
+        # Path 3: receipt_dir without REMAINDER
+        rdir1 = Path(self.dir) / "r_plain"
+        with unittest_receipt.prepare(
+            rdir1, [(1, [f"{suite.PKG}.test_fast", f"{suite.PKG}.test_slow_setup"])], 1000
+        ) as pinned:
+            code, ran, per, _kept = suite.run_group(
+                tree, ["test_fast", "test_slow_setup"], worker=1, echo=None, receipt_dir=pinned
+            )
+        self.assertEqual((code, ran), (0, 2))
+        self.assertEqual((per["test_fast"][1], per["test_slow_setup"][1]), (1, 1))
+        self.assertLess(per["test_fast"][0], 0.15, per)
+        self.assertGreaterEqual(per["test_slow_setup"][0], 0.25, per)
+
+        # Path 2: REMAINDER without receipt_dir
+        code, ran, per, _kept = suite.run_group(tree, ["test_fast", suite.REMAINDER], worker=1, echo=None)
+        self.assertEqual((code, ran), (0, 2))
+        self.assertEqual((per["test_fast"][1], per[suite.REMAINDER][1]), (1, 1))
+        self.assertLess(per["test_fast"][0], 0.15, per)
+        self.assertGreaterEqual(per[suite.REMAINDER][0], 0.20, per)
+
+        # Path 4: REMAINDER with receipt_dir
+        rdir2 = Path(self.dir) / "r_rem"
+        with unittest_receipt.prepare(
+            rdir2, [(1, [f"{suite.PKG}.test_fast", f"{suite.PKG}.{suite.HANDOFF}"])], 1001
+        ) as pinned:
+            code, ran, per, _kept = suite.run_group(
+                tree, ["test_fast", suite.REMAINDER], worker=1, echo=None, receipt_dir=pinned
+            )
+        self.assertEqual((code, ran), (0, 2))
+        self.assertEqual((per["test_fast"][1], per[suite.REMAINDER][1]), (1, 1))
+        self.assertLess(per["test_fast"][0], 0.15, per)
+        self.assertGreaterEqual(per[suite.REMAINDER][0], 0.20, per)
 
     def test_the_suite_receipt_names_outer_tests_without_copying_test_output(self):
         tree = self.make(
@@ -1874,18 +2063,131 @@ class DependencyLocks(Tmp):
         put(self.dir, f"{suite.TESTS}/db_util.py", self.service)
         import dependencies
         self.dependencies = dependencies
-        put(self.dir, "road/requirements.txt", self.options + self.pin)
+        for name in dependencies.LOCKS:
+            put(self.dir, name, self.options + self.pin)
         self.images = "FROM node:26-slim@sha256:" + "a" * 64 + " AS console\nFROM python:3.14-slim@sha256:" + "b" * 64 + "\n"
         put(self.dir, "Dockerfile", self.images)
 
     def test_every_python_pin_requires_a_hash(self):
         self.assertEqual(self.dependencies.check_locks(self.dir)[0], "ok")
-        path = "road/requirements.txt"
-        put(self.dir, path, self.options + self.pin + "another-example==2.0\n")
-        verdict, message = self.dependencies.check_locks(self.dir)
-        self.assertEqual(verdict, "FAIL")
-        self.assertIn(path, message)
-        self.assertIn("hash", message)
+        for path in self.dependencies.LOCKS:
+            with self.subTest(path=path):
+                put(self.dir, path, self.options + self.pin + "another-example==2.0\n")
+                verdict, message = self.dependencies.check_locks(self.dir)
+                put(self.dir, path, self.options + self.pin)
+                self.assertEqual(verdict, "FAIL")
+                self.assertIn(path, message)
+                self.assertIn("hash", message)
+
+    def test_actual_image_inventory_must_match_the_runtime_lock(self):
+        import shipping_image
+        expected = {"example": "1.0", "test-pkg": "2"}
+        installed = [["Example", "1.0"], ["Test_Pkg", "2"], ["pip", "26"]]
+        shipping_image.check_inventory(expected, installed)
+        for wrong in (installed[1:], installed + [["httpx", "1"]], [["Example", "9"], *installed[1:]],
+                      [*installed, ["example", "1.0"]]):
+            with self.subTest(wrong=wrong), self.assertRaises(shipping_image.PackageMismatch):
+                shipping_image.check_inventory(expected, wrong)
+
+    def test_image_wheel_receipts_require_each_exact_locked_artifact(self):
+        import shipping_image
+        wheel = "a" * 64
+        expected = {"example": ("1", {wheel})}
+        shipping_image.check_receipt(expected, [["Example", "1", wheel]])
+        for receipt in (None, [], [["example", "2", wheel]], [["example", "1", "b" * 64]],
+                        [["example", "1", wheel], ["example", "1", wheel]]):
+            with self.subTest(receipt=receipt), self.assertRaises(ValueError):
+                shipping_image.check_receipt(expected, receipt)
+
+    def test_exported_image_and_external_bases_are_bound_by_build_provenance(self):
+        import shipping_image
+
+        image = "sha256:" + "d" * 64
+        sources = self.dependencies.external_images(self.images)
+        materials = [
+            {"uri": "pkg:docker/node@26-slim?platform=linux%2Famd64", "digest": {"sha256": "a" * 64}},
+            {"uri": "pkg:docker/docker.io/library/python@3.14-slim", "digest": {"sha256": "b" * 64}},
+        ]
+        predicate = {"buildType": "https://mobyproject.org/buildkit@v1", "materials": materials}
+        metadata = {"containerimage.config.digest": image, "buildx.build.provenance": predicate}
+        shipping_image.check_build_bases(sources, image, metadata)
+        definition = {
+            "buildType": "https://github.com/moby/buildkit/blob/master/docs/attestations/slsa-definitions.md",
+            "resolvedDependencies": materials,
+        }
+        shipping_image.check_build_bases(sources, image, {
+            "containerimage.config.digest": image,
+            "buildx.build.provenance/linux/amd64": {"buildDefinition": definition},
+        })
+        mismatched = {**materials[1], "digest": {"sha256": "e" * 64}}
+        for reason, wrong in (
+            ("provenance", {"containerimage.config.digest": image}),
+            ("provenance", {**metadata, "buildx.build.provenance": {}}),
+            ("base", {**metadata, "buildx.build.provenance": {**predicate, "materials": materials[:1]}}),
+            ("base", {**metadata, "buildx.build.provenance": {**predicate, "materials": [materials[0], mismatched]}}),
+            ("image ID", {**metadata, "containerimage.config.digest": "sha256:" + "e" * 64}),
+        ):
+            with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, reason):
+                shipping_image.check_build_bases(sources, image, wrong)
+
+    def test_manifest_export_requires_an_immutable_local_image_before_runtime_proof(self):
+        import shipping_image
+
+        export = "sha256:" + "d" * 64
+        loaded = "sha256:" + "e" * 64
+        control = "sha256:" + "f" * 64
+        materials = [
+            {"uri": "pkg:docker/node@26-slim?platform=linux%2Famd64", "digest": {"sha256": "a" * 64}},
+            {"uri": "pkg:docker/python@3.14-slim?platform=linux%2Famd64", "digest": {"sha256": "b" * 64}},
+        ]
+        receipt = {
+            "containerimage.digest": export,
+            "containerimage.descriptor": {"digest": export},
+            "buildx.build.provenance": {"buildType": shipping_image.BUILDKIT_V02, "materials": materials},
+        }
+        installed = ([("example", "1.0")], [("example", "1.0", "a" * 64)])
+        for link in ("descriptor", "digest reference", "unresolved"):
+            release_tag = None
+
+            def docker(*args, **kwargs):
+                nonlocal release_tag
+                if args[:2] == ("buildx", "build"):
+                    self.assertIn("--load", args)
+                    release_tag = args[args.index("-t") + 1]
+                    put(self.dir, args[args.index("--iidfile") + 1], export + "\n")
+                    put(self.dir, args[args.index("--metadata-file") + 1], json.dumps(receipt))
+                elif args[0] == "build":
+                    put(self.dir, args[args.index("--iidfile") + 1], control + "\n")
+                elif args[:2] == ("image", "inspect"):
+                    fmt, ref = args[3:]
+                    if (fmt, ref) == ("{{.Id}}", release_tag):
+                        return subprocess.CompletedProcess(args, 0, loaded + "\n")
+                    if link == "descriptor" and (fmt, ref) == ("{{.Descriptor.Digest}}", loaded):
+                        return subprocess.CompletedProcess(args, 0, export + "\n")
+                    qualified = release_tag.rsplit(":", 1)[0] + "@" + export
+                    if link == "digest reference" and (fmt, ref) == ("{{.Id}}", qualified):
+                        return subprocess.CompletedProcess(args, 0, loaded + "\n")
+                    raise subprocess.CalledProcessError(1, args)
+                else:
+                    self.assertIn(args[:2], (("image", "rm"), ("network", "create"), ("network", "rm")))
+                return subprocess.CompletedProcess(args, 0)
+
+            with (self.subTest(link=link), patch.object(shipping_image, "docker", side_effect=docker),
+                  patch.object(shipping_image, "installed", side_effect=[([], None)] + [installed] * 4) as inventory,
+                  patch.object(shipping_image, "serves", side_effect=[(False, "exited", 0)] * 2
+                               + [(True, "running", 0)] * 2) as health,
+                  contextlib.redirect_stdout(io.StringIO()) as transcript):
+                if link == "unresolved":
+                    with self.assertRaisesRegex(ValueError, "not bound to the locally loaded image"):
+                        shipping_image.verify(self.dir)
+                    inventory.assert_not_called()
+                    health.assert_not_called()
+                    self.assertNotIn("PASS release base provenance", transcript.getvalue())
+                else:
+                    shipping_image.verify(self.dir)
+                    inventory.assert_called_with(loaded)
+                    self.assertEqual(health.call_args.args[:2], (loaded, loaded))
+                    self.assertIn("PASS release base provenance " + export, transcript.getvalue())
 
     def test_each_base_image_needs_a_digest(self):
         for digest in ("a" * 64, "b" * 64):
@@ -1912,23 +2214,797 @@ class DependencyLocks(Tmp):
                       f"FROM {python} `  \r\n"
                       "# Keep the stage name on its own physical line.\r\n"
                       "    AS build\r\n"
-                      f"RUN printf 'fictional\vFROM {python}'\r\n"
+                      f"RUN printf 'fictional FROM {python}'\r\n"
                       "FROM build\r\n")
         with open(os.path.join(self.dir, "Dockerfile"), "wb") as fh:
             fh.write(dockerfile.encode())
         self.assertEqual(self.dependencies.external_images(dockerfile), [python])
         self.assertEqual(self.dependencies.check_locks(self.dir)[0], "ok")
+        for forbidden in ("\v", "\u2028"):
+            with self.subTest(forbidden=ascii(forbidden)), self.assertRaises(ValueError):
+                self.dependencies.external_images(f"FROM {python}\nRUN printf 'a{forbidden}b'\n")
+
+    def test_declared_bases_support_spacing_and_stage_names(self):
+        node, python = self.dependencies.external_images(self.images)
+        dockerfile = f"  FrOm\t{node} AS console\n\tFROM {python}\nFROM console AS final\n"
+        self.assertEqual(self.dependencies.external_images(dockerfile), [node, python])
+        put(self.dir, "Dockerfile", dockerfile)
+        self.assertEqual(self.dependencies.check_locks(self.dir)[0], "ok")
+
+    def test_dockerfile_requires_ordinary_indentation(self):
+        put(self.dir, "Dockerfile", self.images + "\N{EM SPACE}RUN echo example\n")
+        status, detail = self.dependencies.check_locks(self.dir)
+        self.assertEqual(status, "FAIL")
+        self.assertIn("indentation", detail)
 
     def test_dockerfile_refuses_unsupported_instruction_forms(self):
         for instruction, expected in (
             ("RUN <<EOF\nprintf 'fixture text'\nEOF\n", "here-documents"),
             ("COPY fixture.txt c:" + "\\" * 2 + "\n", "repeated escape"),
+            ("ONBUILD COPY --from=example/base:latest /a /b\n", "ONBUILD"),
         ):
             with self.subTest(expected=expected):
                 put(self.dir, "Dockerfile", self.images + instruction)
                 status, detail = self.dependencies.check_locks(self.dir)
                 self.assertEqual(status, "FAIL")
                 self.assertIn(expected, detail)
+
+    def test_dockerfile_catches_all_external_oci_vectors_and_variable_expansion(self):
+        pin = "a" * 64
+        pin2 = "b" * 64
+        pin3 = "d" * 64
+        syntax_pin = f"docker/dockerfile:1@sha256:{pin3}"
+        ext_pin = f"example/tool:1@sha256:{pin3}"
+
+        # All 5 unpinned / variable-expanded external OCI bypass vectors must fail closed.
+        for label, dockerfile in (
+            ("unpinned syntax directive", f"# syntax=docker/dockerfile:1\n{self.images}"),
+            ("variable syntax directive", f"# syntax=${{SYNTAX}}@sha256:{pin3}\n{self.images}"),
+            ("unpinned COPY --from", f"{self.images}COPY --from=example/tool:1 /bin/tool /usr/local/bin/tool\n"),
+            ("unpinned ADD --from", f"{self.images}ADD --from=example/tool:1 /bin/tool /usr/local/bin/tool\n"),
+            ("out-of-range stage index COPY --from", f"{self.images}COPY --from=1 /a /b\n"),
+            ("variable COPY --from", f"ARG TOOL=example/tool:1\n{self.images}COPY --from=${{TOOL}}@sha256:{pin3} /a /b\n"),
+            ("unpinned RUN --mount bind",
+             f"{self.images}RUN --mount=type=bind,from=example/tool:1,source=/a,target=/b echo ok\n"),
+            ("unpinned RUN --mount bind continued",
+             f"{self.images}RUN \\\n    --mount=type=bind,from=example/tool:1,source=/a,target=/b \\\n    echo ok\n"),
+            ("unpinned RUN --mount bind quoted",
+             f'{self.images}RUN --mount="type=bind,from=example/tool:1,target=/b" echo ok\n'),
+            ("unpinned RUN --mount cache",
+             f"{self.images}RUN --mount=type=cache,from=example/cache:1,target=/cache echo ok\n"),
+            ("variable RUN --mount from",
+             f"ARG TOOL=example/tool:1\n{self.images}RUN --mount=type=bind,from=${{TOOL}}@sha256:{pin3},target=/b echo ok\n"),
+            ("ARG braced variable FROM",
+             f"ARG BASE=example/base:1\nFROM ${{BASE}}@sha256:{pin}\n"),
+            ("ARG bare variable FROM",
+             f"ARG BASE=example/base:1\nFROM $BASE@sha256:{pin}\n"),
+        ):
+            with self.subTest(label=label):
+                put(self.dir, "Dockerfile", dockerfile)
+                verdict, detail = self.dependencies.check_locks(self.dir)
+                self.assertEqual(verdict, "FAIL", f"{label} unexpectedly passed: {detail}")
+
+        # Valid multi-stage COPY/RUN mounts (named case-insensitively or by prior index) and digest-pinned externals pass.
+        valid_dockerfile = (
+            f"# syntax={syntax_pin}\n"
+            f"FROM node:26-slim@sha256:{pin} AS builder\n"
+            f"FROM python:3.14-slim@sha256:{pin2}\n"
+            "COPY --from=builder /web/dist ./web/dist\n"
+            "COPY --from=BUILDER /web/dist ./web/dist2\n"
+            "COPY --from=0 /web/dist ./web/dist3\n"
+            f"COPY --from={ext_pin} /bin/tool /usr/local/bin/tool\n"
+            "RUN --mount=type=bind,from=builder,source=/web,target=/mnt echo ok\n"
+            "RUN --mount=type=cache,from=0,target=/cache echo ok\n"
+            f"RUN --mount=type=bind,from={ext_pin},source=/a,target=/b echo ok\n"
+        )
+        put(self.dir, "Dockerfile", valid_dockerfile)
+        self.assertEqual(self.dependencies.check_locks(self.dir)[0], "ok")
+        self.assertEqual(
+            self.dependencies.external_images(valid_dockerfile),
+            [
+                syntax_pin,
+                f"node:26-slim@sha256:{pin}",
+                f"python:3.14-slim@sha256:{pin2}",
+                ext_pin,
+                ext_pin,
+            ],
+        )
+
+    def test_dockerfile_rejects_buildkit_flag_tokenizer_differentials_and_control_chars(self):
+        pin = "a" * 64
+        pin2 = "b" * 64
+        pin3 = "d" * 64
+        ext_pin = f"example/tool:1@sha256:{pin3}"
+
+        # All four BuildKit flag-tokenizer differential attack payloads must fail closed.
+        quote_smuggle_run = (
+            self.images
+            + "RUN --mount=type=tmpfs,target=/var/cache/a' "
+            + "--mount=from=evil/unpinned:latest,type=bind,target=/mnt echo ok # '\n"
+        )
+        quote_smuggle_copy = (
+            self.images
+            + "COPY --exclude=a' --from=evil/unpinned:latest /src /dst/'\n"
+        )
+        for label, dockerfile in (
+            ("RUN --mount single-quote flag smuggling", quote_smuggle_run),
+            ("COPY --exclude single-quote flag smuggling", quote_smuggle_copy),
+        ):
+            with self.subTest(label=label):
+                self.assertIn("evil/unpinned:latest", self.dependencies.external_images(dockerfile))
+                put(self.dir, "Dockerfile", dockerfile)
+                verdict, detail = self.dependencies.check_locks(self.dir)
+                self.assertEqual(verdict, "FAIL", f"{label} unexpectedly passed: {detail}")
+
+        ff_copy = self.images + "COPY --link\x0c--from=evil/unpinned:latest /a /b\n"
+        vt_run = (
+            self.images
+            + "RUN --network=default\x0b--mount=type=bind,from=evil/unpinned:latest,target=/mnt echo ok\n"
+        )
+        for label, dockerfile in (
+            ("COPY form-feed flag separator", ff_copy),
+            ("RUN vertical-tab flag separator", vt_run),
+            ("NUL control character", self.images + "RUN echo \x00ok\n"),
+            ("ESC control character", self.images + "RUN echo \x1bok\n"),
+            ("DEL control character", self.images + "RUN echo \x7fok\n"),
+            ("bare CR control character", self.images + "RUN echo ok\r\n"[:-1]),
+        ):
+            with self.subTest(label=label):
+                with self.assertRaises(ValueError):
+                    self.dependencies.external_images(dockerfile)
+                put(self.dir, "Dockerfile", dockerfile)
+                verdict, detail = self.dependencies.check_locks(self.dir)
+                self.assertEqual(verdict, "FAIL", f"{label} unexpectedly passed: {detail}")
+
+        # Defense in depth: _leading_flags itself splits on BuildKit's tokenWhitespace (\t\v\f\r ).
+        self.assertEqual(
+            self.dependencies._leading_flags("--link\x0c--from=evil/unpinned:latest /a /b"),
+            ["--link", "--from=evil/unpinned:latest"],
+        )
+        self.assertEqual(
+            self.dependencies._leading_flags(
+                "--network=default\x0b--mount=type=bind,from=evil/unpinned:latest,target=/mnt echo ok"
+            ),
+            ["--network=default", "--mount=type=bind,from=evil/unpinned:latest,target=/mnt"],
+        )
+
+        # Strict CSV quote handling inside --mount=: malformed/unbalanced quotes and quoted unpinned from= fail closed.
+        for label, instruction in (
+            ("unbalanced outer CSV quote", 'RUN --mount="type=bind,from=evil/unpinned:latest echo ok\n'),
+            ("unbalanced field CSV quote", 'RUN --mount=type=bind,"from=evil/unpinned:latest echo ok\n'),
+            ("trailing chars after CSV quote", 'RUN --mount="type=bind"x,from=evil/unpinned:latest echo ok\n'),
+            ("per-field CSV-quoted unpinned from", 'RUN --mount="type=bind","from=evil/unpinned:latest" echo ok\n'),
+            ("value-quoted unpinned from", 'RUN --mount=type=bind,from="evil/unpinned:latest",target=/mnt echo ok\n'),
+            ("single-quoted outer unpinned from", "RUN --mount='from=evil/unpinned:latest,type=bind,target=/mnt' echo ok\n"),
+        ):
+            with self.subTest(label=label):
+                put(self.dir, "Dockerfile", self.images + instruction)
+                verdict, detail = self.dependencies.check_locks(self.dir)
+                self.assertEqual(verdict, "FAIL", f"{label} unexpectedly passed: {detail}")
+
+        # Strict CSV quote handling: unbalanced quotes in values and double-wrapped triple quotes fail closed.
+        for label, mount_spec, instruction in (
+            ("unbalanced quote in target value", 'target="/a',
+             'RUN --mount=target="/a echo ok\n'),
+            ("unbalanced quote in middle field", 'type=bind,target="/a',
+             'RUN --mount=type=bind,target="/a echo ok\n'),
+            ("triple-quoted double unwrap", '"""type=bind,from=evil:latest"""',
+             'RUN --mount="""type=bind,from=evil:latest""" echo ok\n'),
+            ("single-wrapped double-quoted mount", '\'"type=bind,from=evil:latest"\'',
+             'RUN --mount=\'"type=bind,from=evil:latest"\' echo ok\n'),
+        ):
+            with self.subTest(label=label):
+                with self.assertRaises(ValueError):
+                    self.dependencies._mount_from_sources(mount_spec)
+                with self.assertRaises(ValueError):
+                    self.dependencies.external_images(self.images + instruction)
+                put(self.dir, "Dockerfile", self.images + instruction)
+                verdict, detail = self.dependencies.check_locks(self.dir)
+                self.assertEqual(verdict, "FAIL", f"{label} unexpectedly passed: {detail}")
+
+        # Valid CSV-quoted prior stage and digest-pinned external mount still pass.
+        valid_csv_mounts = (
+            f"FROM node:26-slim@sha256:{pin} AS builder\n"
+            f"FROM python:3.14-slim@sha256:{pin2}\n"
+            'RUN --mount=type=bind,"from=builder",target=/mnt echo ok\n'
+            f'RUN --mount=type=bind,"from={ext_pin}",target=/mnt2 echo ok\n'
+        )
+        put(self.dir, "Dockerfile", valid_csv_mounts)
+        self.assertEqual(self.dependencies.check_locks(self.dir)[0], "ok")
+        self.assertEqual(
+            self.dependencies.external_images(valid_csv_mounts),
+            [f"node:26-slim@sha256:{pin}", f"python:3.14-slim@sha256:{pin2}", ext_pin],
+        )
+
+    def test_locked_wheels_rejects_pep263_cookies_non_ascii_boms_controls_and_continued_comments(self):
+        from pathlib import Path
+
+        valid_bytes = (self.options + self.pin).encode("ascii")
+        cases = (
+            ("PEP-263 line 1 utf-7", b"# coding: utf-7\n" + valid_bytes),
+            ("PEP-263 line 2 utf-7", b"# lock header\n# coding: utf-7\n" + valid_bytes),
+            ("PEP-263 fileencoding=utf-7", b"# vim: set fileencoding=utf-7 :\n" + valid_bytes),
+            ("PEP-263 unicode_escape", b"# -*- coding: unicode_escape -*-\n" + valid_bytes),
+            ("UTF-8 BOM", b"\xef\xbb\xbf" + valid_bytes),
+            ("UTF-16-LE BOM", b"\xff\xfe" + valid_bytes),
+            ("bare CR", b"# header\r" + valid_bytes),
+            ("CRLF", valid_bytes.replace(b"\n", b"\r\n")),
+            ("non-ASCII byte", b"# note \xc3\xa9\n" + valid_bytes),
+            ("ASCII control char", b"# note \x00\n" + valid_bytes),
+            ("comment ending with backslash", b"# comment \\\n" + valid_bytes),
+            ("comment ending with backslash and spaces", b"# comment \\  \n" + valid_bytes),
+        )
+        lock_rel = self.dependencies.LOCKS[0]
+        lock_path = Path(self.dir) / lock_rel
+        for label, payload in cases:
+            with self.subTest(label=label):
+                lock_path.write_bytes(payload)
+                with self.assertRaises(ValueError):
+                    self.dependencies.locked_wheels(lock_path)
+                verdict, detail = self.dependencies.check_locks(self.dir)
+                self.assertEqual(verdict, "FAIL", f"{label} unexpectedly passed: {detail}")
+        lock_path.write_bytes(valid_bytes)
+        self.assertEqual(self.dependencies.check_locks(self.dir)[0], "ok")
+
+    def test_dockerfile_rejects_buildkit_detectsyntax_bypasses_and_unknown_verbs(self):
+        cases = (
+            ("shebang + # syntax=", f"#!/usr/bin/env sh\n# syntax=evil/frontend:latest\n{self.images}"),
+            ("bare #! + # syntax=", f"#!\n# syntax=evil/frontend:latest\n{self.images}"),
+            ("C-style // syntax=", f"// syntax=evil/frontend:latest\n{self.images}"),
+            ("shebang + // syntax=", f"#!/usr/bin/env sh\n// syntax=evil/frontend:latest\n{self.images}"),
+            ("# syntax= after blank line", f"\n# syntax=evil/frontend:latest\n{self.images}"),
+            ("# syntax= after comment line", f"# header comment\n# syntax=evil/frontend:latest\n{self.images}"),
+            ("# escape= after comment line", f"# header comment\n# escape=`\n{self.images}"),
+            ("unknown instruction verb", f"{self.images}CUSTOMVERB arg1 arg2\n"),
+        )
+        for label, dockerfile in cases:
+            with self.subTest(label=label):
+                with self.assertRaises(ValueError):
+                    self.dependencies.external_images(dockerfile)
+                put(self.dir, "Dockerfile", dockerfile)
+                verdict, detail = self.dependencies.check_locks(self.dir)
+                self.assertEqual(verdict, "FAIL", f"{label} unexpectedly passed: {detail}")
+
+    def test_locked_wheels_enforces_pep508_distribution_and_extra_names(self):
+        from pathlib import Path
+        h = "--hash=sha256:" + "a" * 64
+        lock_path = Path(self.dir) / self.dependencies.LOCKS[0]
+        for label, bad in (
+            ("empty extras", f"example[]==1.0 {h}\n"),
+            ("leading-dash extra", f"example[-bad]==1.0 {h}\n"),
+            ("trailing-dot extra", f"example[bad.]==1.0 {h}\n"),
+            ("empty comma extra", f"example[a,,b]==1.0 {h}\n"),
+            ("trailing-underscore name", f"bad_==1.0 {h}\n"),
+        ):
+            with self.subTest(label=label):
+                lock_path.write_text(self.options + self.pin + bad, encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    self.dependencies.locked_wheels(lock_path)
+        lock_path.write_text(self.options + self.pin + f"pkg[extra-1,extra_2]==1.0 {h}\n", encoding="utf-8")
+        self.assertIn("pkg", self.dependencies.locked_wheels(lock_path))
+
+    def test_locked_wheels_enforces_strict_pep440_public_versions(self):
+        from pathlib import Path
+        h = "--hash=sha256:" + "a" * 64
+        lock_path = Path(self.dir) / self.dependencies.LOCKS[0]
+        for label, bad in (
+            ("zip archive", f"evil==0.zip {h}\n"),
+            ("tar.gz archive", f"evil==0.tar.gz {h}\n"),
+            ("whl archive", f"evil==0.whl {h}\n"),
+            ("PEP 440 local version", f"evil==1.0+local {h}\n"),
+            ("zero epoch", f"evil==0!1.0 {h}\n"),
+            ("double epoch", f"evil==1!!2 {h}\n"),
+            ("double dash", f"evil==1--2 {h}\n"),
+            ("arbitrary text suffix", f"evil==1.0.invalid {h}\n"),
+            ("bare pre-release tag", f"evil==1.0rc {h}\n"),
+            ("dev before post", f"evil==1.0.dev1.post1 {h}\n"),
+        ):
+            with self.subTest(label=label):
+                lock_path.write_text(self.options + self.pin + bad, encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    self.dependencies.locked_wheels(lock_path)
+        lock_path.write_text(
+            self.options + self.pin
+            + f"pkg-a==2.3.4rc1 {h}\n"
+            + f"pkg-b==1!2.0.post1.dev2 {h}\n"
+            + f"pkg-c==0.1.0a0 {h}\n",
+            encoding="utf-8",
+        )
+        wheels = self.dependencies.locked_wheels(lock_path)
+        self.assertEqual(wheels["pkg-a"][0], "2.3.4rc1")
+        self.assertEqual(wheels["pkg-b"][0], "1!2.0.post1.dev2")
+        self.assertEqual(wheels["pkg-c"][0], "0.1.0a0")
+
+    def test_dockerfile_bare_cr_rejected_by_shipping_image_and_advisories(self):
+        from pathlib import Path
+        import advisories, shipping_image
+        bare_cr = self.images.replace("\n", "\r").encode("utf-8")
+        (Path(self.dir) / "Dockerfile").write_bytes(bare_cr)
+        with self.assertRaisesRegex(ValueError, "LF or CRLF"):
+            shipping_image.verify(self.dir)
+        notes = advisories.image_advisories(Path(self.dir))
+        self.assertTrue(any("UNKNOWN OCI Dockerfile" in n for n in notes), notes)
+        verdict, detail = advisories.watch_offline(self.dir)
+        self.assertEqual(verdict, "note")
+        self.assertIn("UNKNOWN OCI Dockerfile", detail)
+
+    def test_locked_packages_accepts_in_memory_text_adapter_with_strict_byte_checks(self):
+        class InMemoryLock:
+            def __init__(self, name, text):
+                self.name = name
+                self._text = text
+
+            def read_text(self, encoding="utf-8"):
+                return self._text
+
+        good = InMemoryLock("requirements.txt", self.options + self.pin)
+        self.assertEqual(self.dependencies.locked_packages(good), {"example": "1.0"})
+        for label, bad in (
+            ("utf8 bom", "\ufeff" + self.options + self.pin),
+            ("crlf", (self.options + self.pin).replace("\n", "\r\n")),
+            ("non-ascii", self.options + "# caf\u00e9\n" + self.pin),
+        ):
+            with self.subTest(label=label), self.assertRaises(ValueError):
+                self.dependencies.locked_packages(InMemoryLock("requirements.txt", bad))
+        with self.assertRaises(TypeError):
+            self.dependencies.locked_packages(object())
+
+
+class AdvisoryWatch(Tmp):
+    def test_debian_image_watch_reports_only_matched_configuration_platform_and_packages(self):
+        from pathlib import Path
+        import advisories as dep
+        digest, config = "sha256:" + "a" * 64, "sha256:" + "b" * 64
+        reference = "node:26-slim@" + digest
+        put(self.dir, "Dockerfile", "FROM " + reference + "\n")
+        remote = (
+            f"$ docker pull node@{digest}\n### `node:26-slim` - linux; amd64\n"
+            f"-\tImage ID: `{config}`\nRUN # debian.sh --arch 'amd64' out/ 'trixie' '@123'\n"
+        )
+        local = (
+            f"- Image ID: `{config}`\n- Arch: `linux`/`amd64`\n"
+            "## `dpkg` (`.deb`-based packages)\n### `dpkg` source package: `example=1:2.0-1`\n"
+        )
+        hit = {"vulns": [{"id": "DEBIAN-CVE-2026-12345"}]}
+        for change, record, status in (
+            ("matched", hit, "WARN OSV"), ("no matches", {}, "0 OSV matches"),
+            ("wrong index", hit, "UNKNOWN OCI"), ("wrong config", hit, "UNKNOWN OCI"),
+            ("other architecture", hit, "UNKNOWN OCI"), ("missing package heading", hit, "UNKNOWN OCI"),
+            ("missing result", None, "UNKNOWN OCI"), ("unrecognized row", {"error": "busy"}, "UNKNOWN OCI"),
+            ("more pages", {**hit, "next_page_token": "more"}, "UNKNOWN OCI"),
+        ):
+            calls = []
+            def read(request):
+                url = request.full_url
+                if "/remote/" in url:
+                    return (remote.replace(digest, config) if change == "wrong index" else remote).encode()
+                if "/local/" in url:
+                    text = (local.replace(config, digest) if change == "wrong config" else local)
+                    if change == "other architecture":
+                        text = text.replace("amd64", "arm64")
+                    if change == "missing package heading":
+                        text += "### unrecognized package syntax\n"
+                    return text.encode()
+                self.assertEqual(url, "https://api.osv.dev/v1/querybatch")
+                calls.extend(json.loads(request.data)["queries"])
+                return json.dumps({"results": [record] if record is not None else []}).encode()
+            with self.subTest(change=change), patch.object(dep.debian_images, "read", side_effect=read):
+                report = "\n".join(dep.image_advisories(Path(self.dir)))
+                self.assertIn(status, report)
+                self.assertIn("linux/arm64", report)
+                if change != "no matches":
+                    self.assertNotIn("0 OSV matches", report)
+                if change in {"matched", "more pages"}:
+                    self.assertIn("DEBIAN-CVE-2026-12345", report)
+                    self.assertIn("example==1:2.0-1", report)
+                if change in {"wrong index", "wrong config", "other architecture", "missing package heading"}:
+                    self.assertEqual(calls, [])
+                else:
+                    self.assertEqual(calls, [{"package": {"ecosystem": "Debian:13", "name": "example"},
+                                              "version": "1:2.0-1"}])
+
+    def test_npm_subprocess_only_receives_public_coordinates_and_anonymous_routing(self):
+        import advisories as a
+        from pathlib import Path
+        route = {"HTTPS_PROXY": "http://127.0.0.1:9", "http_proxy": "http://fixture@example.edu",
+                 "NPM_CONFIG_REGISTRY": "https://example.edu", "PRIVATE_FIXTURE": "discard"}
+        pairs = {"public-example": "1.0.0"}
+        with (patch.dict(os.environ, route), patch.object(a.subprocess, "run") as call,
+              tempfile.TemporaryDirectory() as folder):
+            report = {"metadata": {"dependencies": {"total": 1}, "vulnerabilities": {"total": 0}}, "vulnerabilities": {}}
+            call.return_value = subprocess.CompletedProcess([], 0, json.dumps(report).encode(), b"")
+            self.assertEqual(a.npm_audit(pairs, Path(folder)), report)
+            arguments, kwargs = call.call_args
+            self.assertIn("--ignore-scripts", arguments[0])
+            self.assertIn("--registry=https://registry.npmjs.org", arguments[0])
+            self.assertEqual(kwargs["env"]["HTTPS_PROXY"], route["HTTPS_PROXY"])
+            self.assertFalse({"PRIVATE_FIXTURE", "NPM_CONFIG_REGISTRY", "http_proxy"} & kwargs["env"].keys())
+            snapshot = json.loads((Path(folder) / "package-lock.json").read_text())["packages"]
+            self.assertEqual(snapshot[""]["dependencies"], pairs)
+            self.assertEqual(snapshot["node_modules/public-example"], {"version": "1.0.0"})
+
+    def test_unknown_dependencies_remain_local(self):
+        import advisories
+        known = {("published-example", "1.0")}
+        requested = known | {("local-only", "2.0"), ("published-example", "1.0.0-preview")}
+        with patch.object(advisories, "public_json", return_value={"info": {"name": "published-example"}, "releases": {"1.0": []}}) as read:
+            self.assertEqual(advisories.qualified("PyPI", requested, known), known)
+        self.assertEqual([call.args[0] for call in read.call_args_list], ["https://pypi.org/pypi/published-example/json"])
+
+    def test_npm_audit_accepts_only_exact_public_pairs_and_maps_findings_to_nodes(self):
+        import advisories
+        from pathlib import Path
+        lock = {"name": "fictional-private-project", "lockfileVersion": 3, "packages": {"": {},
+            "node_modules/public-example": {"version": "1.0.0",
+                "resolved": "https://registry.npmjs.org/public-example/-/public-example-1.0.0.tgz"},
+            "node_modules/local-only": {"version": "2.0.0", "resolved": "file:fictional-only"}}}
+        put(self.dir, "web/package-lock.json", json.dumps(lock))
+        def audit(pairs, folder):
+            self.assertEqual(pairs, {"public-example": "1.0.0"})
+            return {"metadata": {"dependencies": {"total": 1}, "vulnerabilities": {"total": 1}},
+                    "vulnerabilities": {"public-example": {"name": "public-example", "nodes": ["node_modules/public-example"],
+                                            "via": [{"source": 12345}]}}}
+        with (patch.object(advisories, "public_pairs", return_value={("public-example", "1.0.0")}),
+              patch.object(advisories, "npm_audit", side_effect=audit)):
+            notes = "\n".join(advisories.node_advisories(Path(self.dir)))
+        self.assertIn("public-example==1.0.0", notes)
+        self.assertIn("node_modules/public-example", notes)
+        self.assertIn("12345", notes)
+        self.assertIn("UNKNOWN", notes)
+        self.assertNotIn("local-only", notes)
+        self.assertNotIn("fictional-private-project", notes)
+    def test_incomplete_npm_count_retains_mapped_findings_without_a_clean_total(self):
+        import advisories as a
+        from pathlib import Path
+        data = {"metadata": {"dependencies": {"total": 0}, "vulnerabilities": {"total": 1}},
+                "vulnerabilities": {"public-example": {"name": "public-example", "nodes": ["node_modules/public-example"],
+                                                       "via": [{"source": 12345}]}}}
+        dep = {"version": "1.0.0", "resolved": "https://registry.npmjs.org/public-example/-/public-example-1.0.0.tgz"}
+        put(self.dir, "web/package-lock.json", json.dumps({"lockfileVersion": 3, "packages": {"": {}, "node_modules/public-example": dep}}))
+        with (patch.object(a, "public_pairs", return_value={("public-example", "1.0.0")}),
+              patch.object(a, "npm_audit", return_value=data)):
+            result = "\n".join(a.node_advisories(Path(self.dir)))
+        self.assertIn("WARN npm public-example==1.0.0", result)
+        self.assertIn("UNKNOWN npm", result)
+        self.assertNotIn("0 affected", result)
+
+    def test_public_http_refuses_all_redirects_fail_closed(self):
+        import email.message
+        import urllib.request
+        import urllib.response
+        import advisory_http
+
+        for code in (301, 302, 303, 307, 308):
+            calls = []
+
+            def fake_https_open(handler_self, req):
+                calls.append(req.full_url)
+                headers = email.message.Message()
+                headers["Location"] = "https://example.edu/redirected"
+                resp = urllib.response.addinfourl(io.BytesIO(b""), headers, req.full_url, code=code)
+                resp.msg = "Redirect"
+                return resp
+
+            req = urllib.request.Request("https://pypi.org/pypi/example/json")
+            with self.subTest(code=code), patch.object(urllib.request.HTTPSHandler, "https_open", fake_https_open):
+                with self.assertRaisesRegex(ValueError, f"redirect refused \\(HTTP {code}\\)"):
+                    advisory_http.read_public(req, 1024)
+            self.assertEqual(calls, ["https://pypi.org/pypi/example/json"])
+
+    def test_public_http_enforces_url_allowlist_minimal_opener_and_200_status(self):
+        import email.message
+        import urllib.request
+        import urllib.response
+        import advisory_http
+
+        opener = advisory_http._public_opener({})
+        handler_types = {type(h) for h in opener.handlers}
+        proxied_types = {type(h) for h in advisory_http._public_opener({"https": "http://127.0.0.1:9"}).handlers}
+        for forbidden in (
+            urllib.request.FileHandler,
+            urllib.request.DataHandler,
+            urllib.request.FTPHandler,
+            urllib.request.HTTPHandler,
+            urllib.request.UnknownHandler,
+        ):
+            self.assertNotIn(forbidden, handler_types)
+            self.assertNotIn(forbidden, proxied_types)
+        self.assertEqual(
+            handler_types,
+            {
+                urllib.request.HTTPSHandler,
+                advisory_http.NoRedirectHandler,
+                urllib.request.HTTPDefaultErrorHandler,
+                urllib.request.HTTPErrorProcessor,
+            },
+        )
+        self.assertIn(urllib.request.ProxyHandler, proxied_types)
+
+        bad_urls = (
+            "file:///etc/hosts",
+            "data:text/plain,hello",
+            "http://127.0.0.1/status",
+            "ftp://api.osv.dev/v1/querybatch",
+            "HTTPS://api.osv.dev/v1/querybatch",
+            "https://evil.example/v1/querybatch",
+            "https://u:p" + "@api.osv.dev/v1/querybatch",
+            "https://" + "@api.osv.dev/v1/querybatch",
+            "https://api.osv.dev:8443/v1/querybatch",
+            "https://api.osv.dev/v1/querybatch#frag",
+            "https://api.osv.dev/v1/querybatch#",
+            "https://api.osv.dev/v1/querybatch\nfoo",
+            "https://api.osv.dev/v1/query batch",
+        )
+        with patch.object(advisory_http, "_public_opener", side_effect=AssertionError("must refuse before opening")):
+            for url in bad_urls:
+                with self.subTest(url=url), self.assertRaises(ValueError):
+                    advisory_http.read_public(urllib.request.Request(url), 1024)
+            with self.subTest(url="raw-trailing-newline"), self.assertRaises(ValueError):
+                advisory_http.read_public("https://api.osv.dev/v1/querybatch\n", 1024)
+
+        for status_code in (204, 206):
+            def fake_non_200(handler_self, req, _code=status_code):
+                resp = urllib.response.addinfourl(io.BytesIO(b"partial"), email.message.Message(), req.full_url, code=_code)
+                resp.msg = "Non-200"
+                return resp
+
+            req = urllib.request.Request("https://api.osv.dev/v1/querybatch")
+            with self.subTest(status_code=status_code), patch.object(urllib.request.HTTPSHandler, "https_open", fake_non_200):
+                with self.assertRaisesRegex(ValueError, f"unexpected HTTP status {status_code}"):
+                    advisory_http.read_public(req, 1024)
+
+        for valid_url in (
+            "https://pypi.org/pypi/example/json",
+            "https://registry.npmjs.org/example",
+            "https://api.github.com/repos/docker-library/repo-info/contents/repos",
+            "https://api.osv.dev/v1/querybatch",
+            "https://api.osv.dev:443/v1/querybatch",
+        ):
+            def fake_ok(handler_self, req):
+                resp = urllib.response.addinfourl(io.BytesIO(b'{"ok":true}'), email.message.Message(), req.full_url, code=200)
+                resp.msg = "OK"
+                return resp
+
+            req = urllib.request.Request(valid_url)
+            with self.subTest(valid_url=valid_url), patch.object(urllib.request.HTTPSHandler, "https_open", fake_ok):
+                self.assertEqual(advisory_http.read_public(req, 1024), b'{"ok":true}')
+
+    def test_public_routing_and_request_object_tampering_fail_closed(self):
+        import urllib.request
+        import advisory_http
+
+        bad_proxies = (
+            "http://127.0.0.1:9\r\nX-Injected: 1",
+            "http://127.0.0.1:9\nfoo",
+            "http://127.0.0.1:9 ",
+            " http://127.0.0.1:9",
+            "http://127.0.0.1:9\x1b",
+            "http://127.0.0.1:9\x7f",
+            "http://127.0.0.1:99999",
+            "http://127.0.0.1:abc",
+            "http://127.0.0.1:-1",
+            "http://127.0.0.1:0",
+            "http://127.0.0.1:9#",
+            "http://127.0.0.1:9?",
+        )
+        for bad in bad_proxies:
+            with self.subTest(bad_proxy=bad), patch.dict(os.environ, {"HTTPS_PROXY": bad}, clear=True):
+                self.assertEqual(advisory_http.public_routing(), {})
+
+        for bad_np in ("localhost\r\nfoo", "localhost\nfoo", "localhost\x1b", "localhost\x7f"):
+            with self.subTest(bad_no_proxy=bad_np), patch.dict(os.environ, {"NO_PROXY": bad_np}, clear=True):
+                self.assertEqual(advisory_http.public_routing(), {})
+
+        clean_env = {"HTTPS_PROXY": "http://127.0.0.1:9", "NO_PROXY": "localhost, 127.0.0.1"}
+        with patch.dict(os.environ, clean_env, clear=True):
+            self.assertEqual(advisory_http.public_routing(), clean_env)
+
+        dual_case_env = {
+            "HTTPS_PROXY": "http://127.0.0.1:9999",
+            "https_proxy": "http://127.0.0.1:8888",
+            "ALL_PROXY": "http://127.0.0.1:7777",
+            "all_proxy": "http://127.0.0.1:6666",
+            "HTTP_PROXY": "http://127.0.0.1:5555",
+            "http_proxy": "http://127.0.0.1:4444",
+            "NO_PROXY": "upper.example",
+            "no_proxy": "lower.example",
+        }
+        with patch.dict(os.environ, dual_case_env, clear=True):
+            folded = {k.lower(): v for k, v in advisory_http.public_routing().items()}
+            self.assertEqual(folded["https_proxy"], "http://127.0.0.1:8888")
+            self.assertEqual(folded["all_proxy"], "http://127.0.0.1:6666")
+            self.assertEqual(folded["http_proxy"], "http://127.0.0.1:4444")
+            self.assertEqual(folded["no_proxy"], "lower.example")
+
+            seen_proxies = []
+
+            class FakeResponse:
+                status = 200
+
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *args):
+                    return False
+
+                def read(self, n):
+                    return b'{"ok":true}'
+
+            class FakeOpener:
+                def open(self, req, timeout=8):
+                    return FakeResponse()
+
+            def capture_opener(proxies):
+                seen_proxies.append(proxies)
+                return FakeOpener()
+
+            with patch.object(advisory_http, "_public_opener", side_effect=capture_opener):
+                self.assertEqual(
+                    advisory_http.read_public("https://pypi.org/pypi/example/json", 1024),
+                    b'{"ok":true}',
+                )
+            self.assertEqual(seen_proxies, [{"https": "http://127.0.0.1:8888"}])
+
+        with patch.dict(
+            os.environ,
+            {"ALL_PROXY": "http://127.0.0.1:7777", "all_proxy": "http://127.0.0.1:6666"},
+            clear=True,
+        ):
+            seen_proxies = []
+            with patch.object(advisory_http, "_public_opener", side_effect=capture_opener):
+                advisory_http.read_public("https://pypi.org/pypi/example/json", 1024)
+            self.assertEqual(seen_proxies, [{"https": "http://127.0.0.1:6666"}])
+
+        with patch.object(advisory_http, "_public_opener", side_effect=AssertionError("must refuse before opening")):
+            pre_proxied = urllib.request.Request("https://pypi.org/pypi/example/json")
+            pre_proxied.set_proxy("evil.example:443", "https")
+            with self.subTest(case="set_proxy"), self.assertRaises(ValueError):
+                advisory_http.read_public(pre_proxied, 1024)
+
+            tunnel_only = urllib.request.Request("https://pypi.org/pypi/example/json")
+            tunnel_only._tunnel_host = "evil.example"
+            with self.subTest(case="_tunnel_host"), self.assertRaises(ValueError):
+                advisory_http.read_public(tunnel_only, 1024)
+
+            host_override = urllib.request.Request("https://pypi.org/pypi/example/json")
+            host_override.host = "evil.example"
+            with self.subTest(case="host_override"), self.assertRaises(ValueError):
+                advisory_http.read_public(host_override, 1024)
+
+            scheme_override = urllib.request.Request("https://pypi.org/pypi/example/json")
+            scheme_override.type = "http"
+            with self.subTest(case="scheme_override"), self.assertRaises(ValueError):
+                advisory_http.read_public(scheme_override, 1024)
+
+    def test_public_names_and_baselines_match_repo_locks(self):
+        import hashlib
+        from pathlib import Path
+        import advisories as a
+        import advisory_names
+        import dependencies
+
+        root = Path(ROOT)
+        self.assertIn("bcrypt", advisory_names.PUBLIC_NAMES["PyPI"])
+        pypi_locked = set()
+        for lock_path in dependencies.LOCKS:
+            pypi_locked.update(dependencies.locked_packages(root / lock_path))
+        self.assertEqual(pypi_locked - advisory_names.PUBLIC_NAMES["PyPI"], set())
+
+        nodes, unknown = a.npm_nodes((root / a.NPM_LOCK).read_bytes())
+        self.assertEqual(unknown, 0)
+        self.assertEqual({name for name, _ in nodes} - advisory_names.PUBLIC_NAMES["npm"], set())
+
+        for ecosystem, (rel_path, _blob, digest) in a.BASELINES.items():
+            with self.subTest(ecosystem=ecosystem):
+                self.assertEqual(hashlib.sha256((root / rel_path).read_bytes()).hexdigest(), digest)
+
+        pypi_pairs = a.public_pairs(root, "PyPI")
+        self.assertIn(("bcrypt", "5.0.0"), pypi_pairs)
+        self.assertEqual(pypi_pairs, set(dependencies.locked_packages(root / dependencies.LOCKS[0]).items()))
+        self.assertEqual(a.public_pairs(root, "npm"), set(nodes))
+
+        with (patch.object(a, "read_public", side_effect=AssertionError("offline watch must not make HTTP calls")),
+              patch.object(a, "npm_audit", side_effect=AssertionError("offline watch must not run npm"))):
+            verdict, detail = a.watch_offline(root)
+        self.assertEqual(verdict, "note")
+        self.assertIn("offline mode", detail)
+        self.assertIn("PyPI offline:", detail)
+        self.assertIn("locked package names qualified", detail)
+        self.assertIn("npm offline:", detail)
+        self.assertIn("locked node names qualified", detail)
+        self.assertIn("OCI offline:", detail)
+        self.assertIn("base declarations match qualified repositories (digests/advisories not checked offline)", detail)
+        self.assertNotIn("UNKNOWN", detail)
+
+
+    def test_baseline_cat_file_failures_degrade_to_notes_without_dropping_other_notes(self):
+        from pathlib import Path
+        import advisories as a
+
+        root = Path(self.dir)
+        put(self.dir, "road/requirements.txt", DependencyLocks.options + DependencyLocks.pin)
+        put(self.dir, "packages/spine/requirements-runtime.txt", DependencyLocks.options + DependencyLocks.pin)
+        lock = {
+            "lockfileVersion": 3,
+            "packages": {
+                "": {"name": "fixture", "version": "0.0.0"},
+                "node_modules/fictional-pkg": {
+                    "version": "1.0.0",
+                    "resolved": "https://registry.npmjs.org/fictional-pkg/-/fictional-pkg-1.0.0.tgz",
+                },
+            },
+        }
+        put(self.dir, a.NPM_LOCK, json.dumps(lock))
+        put(self.dir, "Dockerfile", "FROM node:26-slim@sha256:" + "a" * 64 + "\n")
+        put(self.dir, f"{suite.TESTS}/db_util.py", DependencyLocks.service)
+
+        # git cat-file TimeoutExpired -> watch_offline degrades to note (never raises).
+        with patch.object(a.subprocess, "run", side_effect=subprocess.TimeoutExpired("git", 3)):
+            verdict, detail = a.watch_offline(root)
+        self.assertEqual(verdict, "note")
+        self.assertIn("UNKNOWN PyPI: baseline qualification unavailable", detail)
+        self.assertIn("UNKNOWN npm web/package-lock.json: lock unavailable", detail)
+        self.assertIn("OCI offline:", detail)
+
+        # Live python_advisories and node_advisories retain their other notes on cat-file failure.
+        with (patch.object(a.subprocess, "run", side_effect=subprocess.TimeoutExpired("git", 3)),
+              patch.object(a, "public_json", side_effect=AssertionError("unqualified pkg must not be queried"))):
+            py_notes = a.python_advisories(root)
+            npm_notes = a.node_advisories(root)
+        self.assertIn("UNKNOWN PyPI: baseline qualification unavailable", py_notes)
+        self.assertTrue(any("lack public qualification" in n for n in py_notes), py_notes)
+        self.assertIn("UNKNOWN npm: baseline qualification unavailable", npm_notes)
+        self.assertTrue(any("lack public registry qualification" in n for n in npm_notes), npm_notes)
+
+        # git cat-file returning corrupt npm bytes -> watch_offline degrades to note (never raises).
+        corrupt = subprocess.CompletedProcess(["git", "cat-file", "blob", "x"], 0, stdout=b"\xff{not-json", stderr=b"")
+        with patch.object(a.subprocess, "run", return_value=corrupt):
+            verdict, detail = a.watch_offline(root)
+        self.assertEqual(verdict, "note")
+        self.assertIn("UNKNOWN PyPI:", detail)
+        self.assertIn("UNKNOWN npm web/package-lock.json:", detail)
+
+        # Digest-matched corrupt baseline bytes raising ValueError/UnicodeDecodeError inside public_pairs.
+        corrupt_bytes = b"\xff{not-json"
+        corrupt_digest = hashlib.sha256(corrupt_bytes).hexdigest()
+        patched_baselines = {
+            "PyPI": ("road/requirements.txt", "0" * 40, corrupt_digest),
+            "npm": (a.NPM_LOCK, "0" * 40, corrupt_digest),
+        }
+        corrupt_proc = subprocess.CompletedProcess(["git", "cat-file", "blob", "0" * 40], 0,
+                                                   stdout=corrupt_bytes, stderr=b"")
+        with (patch.dict(a.BASELINES, patched_baselines, clear=True),
+              patch.object(a.subprocess, "run", return_value=corrupt_proc)):
+            verdict, detail = a.watch_offline(root)
+        self.assertEqual(verdict, "note")
+        self.assertIn("UNKNOWN PyPI: baseline qualification unavailable", detail)
+        self.assertIn("UNKNOWN npm web/package-lock.json: lock unavailable", detail)
+
+    def test_public_http_closes_http_error_without_leaking_reason_or_warning(self):
+        import email.message, gc, urllib.error, urllib.request, warnings
+        import advisory_http
+
+        url = "https://pypi.org/pypi/example/json"
+        raw_reason = "Upstream-Sensitive-Reason-Token"
+        for label, make_fp in (("bytesio", lambda: io.BytesIO(b"body")), ("none", lambda: None)):
+            with self.subTest(fp=label):
+                fp = make_fp()
+                err = urllib.error.HTTPError(url, 502, raw_reason, email.message.Message(), fp)
+                fake_opener = type("FakeOpener", (), {"open": lambda self, req, timeout=8: (_ for _ in ()).throw(err)})()
+                with (warnings.catch_warnings(record=True) as caught,
+                      patch.object(advisory_http, "_public_opener", return_value=fake_opener)):
+                    warnings.simplefilter("error", ResourceWarning)
+                    with self.assertRaises(ValueError) as ctx:
+                        advisory_http.read_public(urllib.request.Request(url), 1024)
+                    del err, fake_opener
+                    gc.collect()
+                self.assertEqual(str(ctx.exception), "public metadata HTTP error 502")
+                self.assertNotIn(raw_reason, str(ctx.exception))
+                self.assertIsNone(ctx.exception.__cause__)
+                self.assertTrue(ctx.exception.__suppress_context__)
+                if fp is not None:
+                    self.assertTrue(fp.closed)
+                self.assertEqual(caught, [])
 
 
 class PortablePathAdoption(Tmp):
@@ -2091,6 +3167,1490 @@ class PortablePathAdoption(Tmp):
                 self.assertEqual(codeowners.unseen([exact_path, path], mapping), [path])
 
 
+class ApprovedAgentObjects(Tmp):
+    """Every byte of the source and every sentinel in this test is public fictional data."""
+
+    def setUp(self):
+        super().setUp()
+        from pathlib import Path
+        self.root = Path(self.dir)
+        self.source = self.root / "fictional-source"
+        self.source.mkdir()
+        git(self.source, "init", "--quiet", "--template=", "-b", "main")
+        self.base = commit(self.source, "fictional baseline", **{"guide.txt": "first public guide\n"})
+        self.main = commit(self.source, "public main", **{"guide.txt": "published guide\n"})
+        git(self.source, "checkout", "-qb", "candidate")
+        self.candidate = commit(self.source, "public candidate", **{"candidate.txt": "fictional addition\n"})
+        self.bundle = self.root / "approved.bundle"
+        git(self.source, "bundle", "create", str(self.bundle), "--branches")
+        objects = git(self.source, "cat-file", "--batch-all-objects", "--batch-check=%(objectname)").splitlines()
+        self.manifest = {"version": 1, "bundle_sha256": self.digest(self.bundle.read_bytes()),
+                         "objects": sorted(objects), "restricted": ["a" * 40],
+                         "refs": {"main": self.main, "base": self.base, "candidate": self.candidate}}
+        self.record = self.root / "approval.json"
+        self.destination = self.root / "agent-clone"
+
+    @staticmethod
+    def digest(data):
+        import hashlib
+        return hashlib.sha256(data).hexdigest()
+
+    def record_approval(self):
+        self.record.write_text(json.dumps(self.manifest), encoding="ascii")
+        return self.digest(self.record.read_bytes())
+
+    def provision(self, pin):
+        return subprocess.run(["sh", os.path.join(HERE, "clone-for-agents"), "--approved",
+                               str(self.bundle), str(self.record), pin, str(self.destination)],
+                              capture_output=True, text=True)
+
+    def test_an_approved_offline_source_supports_normal_work(self):
+        done = self.provision(self.record_approval())
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(git(self.destination, "remote"), "")
+        self.assertEqual(git(self.destination, "rev-parse", "origin/main"), self.main)
+        self.assertEqual(git(self.destination, "rev-parse", "main"), self.main)
+        self.assertEqual(git(self.destination, "show", "qualified/base:guide.txt"), "first public guide")
+        self.assertEqual(git(self.destination, "show", "qualified/candidate:candidate.txt"), "fictional addition")
+        self.assertEqual(git(self.destination, "log", "--format=%s", "main").splitlines(),
+                         ["public main", "fictional baseline"])
+        self.assertEqual(git(self.destination, "diff", "--name-only", "main", "qualified/candidate"), "candidate.txt")
+        git(self.destination, "checkout", "-qb", "fictional-work")
+        commit(self.destination, "own public work", **{"local.txt": "public work\n"})
+        git(self.destination, "merge", "--no-edit", "qualified/candidate")
+        self.assertEqual(git(self.destination, "show", "HEAD:local.txt"), "public work")
+        self.assertEqual(git(self.destination, "show", "HEAD:candidate.txt"), "fictional addition")
+        self.assertEqual(git(self.destination, "config", "--get", "protocol.allow"), "never")
+        self.assertIn(".venv/", (self.destination / ".git" / "info" / "exclude").read_text(encoding="utf-8").splitlines())
+        sweep = subprocess.run([sys.executable, os.path.join(HERE, "agent_objects.py"), "sweep", str(self.destination)],
+                               capture_output=True, text=True)
+        self.assertEqual(sweep.returncode, 0, sweep.stderr)
+        self.assertIn("0 restricted objects", sweep.stdout)
+
+    def test_relative_destination_provisions_and_excludes_local_venv(self):
+        pin = self.record_approval()
+        (self.root / "nested").mkdir()
+        for rel_dest in ("rel-clone", os.path.join("nested", "agent-clone")):
+            with self.subTest(dest=rel_dest):
+                done = subprocess.run(
+                    ["sh", os.path.join(HERE, "clone-for-agents"), "--approved",
+                     "approved.bundle", "approval.json", pin, rel_dest],
+                    cwd=str(self.root), capture_output=True, text=True,
+                )
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+                clone = self.root / rel_dest
+                self.assertEqual(git(clone, "rev-parse", "origin/main"), self.main)
+                self.assertEqual(git(clone, "show", "qualified/candidate:candidate.txt"), "fictional addition")
+                exclude = (clone / ".git" / "info" / "exclude").read_text(encoding="utf-8").splitlines()
+                self.assertIn(".venv/", exclude)
+                put(str(clone), ".venv/pyvenv.cfg", "home = /usr/bin\n")
+                self.assertEqual(git(clone, "status", "--porcelain"), "")
+
+    def test_incomplete_or_unpinned_approval_refuses_before_publishing(self):
+        pin = self.record_approval()
+        wrong_pin = self.provision("b" * 64)
+        self.assertNotEqual(wrong_pin.returncode, 0)
+        self.assertIn("unverified object approval", wrong_pin.stdout)
+        self.assertFalse(self.destination.exists())
+        self.manifest["objects"].remove(git(self.source, "rev-parse", "main:guide.txt"))
+        incomplete = self.provision(self.record_approval())
+        self.assertNotEqual(incomplete.returncode, 0)
+        self.assertIn("differ from the positive inventory", incomplete.stdout)
+        self.assertFalse(self.destination.exists())
+        self.assertNotEqual(pin, self.digest(self.record.read_bytes()))
+        self.manifest["bundle_sha256"] = "c" * 64
+        wrong_bundle = self.provision(self.record_approval())
+        self.assertNotEqual(wrong_bundle.returncode, 0)
+        self.assertIn("does not match the approved digest", wrong_bundle.stdout)
+        self.assertFalse(self.destination.exists())
+
+    def test_metadata_sweep_counts_a_harmless_sentinel_without_naming_it(self):
+        # Pre-existing public fixture object used only to verify the monitor.
+        self.manifest["objects"].remove(self.main)
+        self.manifest["restricted"] = [self.main]
+        pin = self.record_approval()
+        done = subprocess.run([sys.executable, os.path.join(HERE, "agent_objects.py"), "sweep",
+                               str(self.source), str(self.record), pin], capture_output=True, text=True)
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("1 restricted object", done.stdout + done.stderr)
+        self.assertNotIn(self.main, done.stdout + done.stderr)
+
+    def test_fast_stops_at_the_sweep_before_reading_the_worktree(self):
+        # Both entries are known public fixture values. Only their metadata is used.
+        self.manifest["restricted"] = [self.base]
+        self.manifest["objects"].remove(self.base)
+        pin = self.record_approval()
+        shutil.copyfile(self.record, self.source / ".git" / "agent-object-approval.json")
+        git(self.source, "config", "agentObjects.approvalSHA256", pin)
+        stdout = io.StringIO()
+        with patch.object(fast, "change", side_effect=AssertionError("read worktree after sweep failure")) as read, \
+                contextlib.redirect_stdout(stdout):
+            self.assertEqual(fast.main(["--tree", str(self.source)]), 1)
+        read.assert_not_called()
+        output = stdout.getvalue()
+        self.assertIn("1 restricted object", output)
+        self.assertIn("check-fast: FAIL", output)
+        self.assertNotIn(self.base, output)
+
+    def test_fast_sweeps_history_for_non_git_tree_and_redacts_unreadable_approval(self):
+        exported = self.root / "exported-tree"
+        exported.mkdir()
+        put(str(exported), "guide.txt", "published guide\n")
+        # Non-git --tree with an unconfigured --history repo reports a note, not a failure.
+        self.assertEqual(fast.check_objects(str(exported), str(self.source))[0], "note")
+        # Non-git --tree with a configured --history repo sweeps --history and stops on restricted objects.
+        self.manifest["restricted"] = [self.base]
+        self.manifest["objects"].remove(self.base)
+        pin = self.record_approval()
+        shutil.copyfile(self.record, self.source / ".git" / "agent-object-approval.json")
+        git(self.source, "config", "agentObjects.approvalSHA256", pin)
+        stdout = io.StringIO()
+        with patch.object(fast, "change", side_effect=AssertionError("read worktree after history sweep")) as read, \
+                contextlib.redirect_stdout(stdout):
+            self.assertEqual(fast.main(["--tree", str(exported), "--history", str(self.source)]), 1)
+        read.assert_not_called()
+        output = stdout.getvalue()
+        self.assertIn("1 restricted object", output)
+        self.assertIn("check-fast: FAIL", output)
+        self.assertNotIn(self.base, output)
+        # Missing or unreadable approval manifest is redacted in check-fast diagnostics.
+        (self.source / ".git" / "agent-object-approval.json").unlink()
+        stdout = io.StringIO()
+        with patch.object(fast, "change", side_effect=AssertionError("read worktree after unreadable approval")) as read, \
+                contextlib.redirect_stdout(stdout):
+            self.assertEqual(fast.main(["--tree", str(self.source)]), 1)
+        read.assert_not_called()
+        output = stdout.getvalue()
+        self.assertIn("object wall refused the operation: unreadable input", output)
+        self.assertIn("check-fast: FAIL", output)
+        self.assertNotIn("agent-object-approval.json", output)
+
+    def test_fast_sweeps_distinct_relative_bare_history_even_when_tree_is_a_git_repo(self):
+        bare = self.root / "bare-history.git"
+        subprocess.run(["git", "clone", "--quiet", "--bare", str(self.source), str(bare)], check=True)
+        ordinary_tree = self.root / "ordinary-tree"
+        ordinary_tree.mkdir()
+        git(ordinary_tree, "init", "--quiet", "--template=", "-b", "main")
+        commit(ordinary_tree, "ordinary checkout", **{"guide.txt": "published guide\n"})
+
+        # Relative bare repo detection must work with cwd != repo parent/self.
+        saved_cwd = os.getcwd()
+        self.addCleanup(os.chdir, saved_cwd)
+        os.chdir(self.root)
+        self.assertTrue(fast._is_git_repo("bare-history.git"))
+        self.assertFalse(fast._is_git_repo(str(self.root / "missing-folder")))
+
+        # Configure a clean approved store on bare-history.git while ordinary-tree is unconfigured.
+        # Mixing a provisioned store and an unconfigured store must surface the coverage gap as a note.
+        clean_pin = self.record_approval()
+        shutil.copyfile(self.record, bare / "agent-object-approval.json")
+        git(bare, "config", "agentObjects.approvalSHA256", clean_pin)
+        verdict, words = fast.check_objects(str(ordinary_tree), "bare-history.git")
+        self.assertEqual(verdict, "note", words)
+        self.assertIn("0 restricted objects", words)
+        self.assertIn("coverage unavailable", words)
+        # Sweeping only provisioned store(s) returns ok with no coverage gap.
+        verdict, words = fast.check_objects("bare-history.git")
+        self.assertEqual(verdict, "ok", words)
+        self.assertIn("0 restricted objects", words)
+        self.assertNotIn("coverage unavailable", words)
+
+        # Contaminate bare-history.git's restricted inventory: check-fast MUST sweep --history
+        # even though --tree is also a Git repo, and stop before change().
+        self.manifest["restricted"] = [self.base]
+        self.manifest["objects"].remove(self.base)
+        bad_pin = self.record_approval()
+        shutil.copyfile(self.record, bare / "agent-object-approval.json")
+        git(bare, "config", "agentObjects.approvalSHA256", bad_pin)
+        stdout = io.StringIO()
+        with patch.object(fast, "change", side_effect=AssertionError("read worktree after bare history failure")) as read, \
+                contextlib.redirect_stdout(stdout):
+            self.assertEqual(fast.main(["--tree", str(ordinary_tree), "--history", "bare-history.git"]), 1)
+        read.assert_not_called()
+        output = stdout.getvalue()
+        self.assertIn("1 restricted object", output)
+        self.assertIn("check-fast: FAIL", output)
+        self.assertNotIn(self.base, output)
+
+        # A broken .git pointer inside --tree fails closed and redacts through refusal().
+        broken = self.root / "broken-tree"
+        broken.mkdir()
+        (broken / ".git").write_text("gitdir: /nonexistent/secret-path\n", encoding="utf-8")
+        verdict, words = fast.check_objects(str(broken))
+        self.assertEqual(verdict, "FAIL")
+        self.assertIn("object wall refused the operation:", words)
+        self.assertNotIn("secret-path", words)
+
+        # Subdirectory of a contaminated Git worktree passed as --history, --tree, or --base-tests
+        # MUST still be detected as a Git repo and fail closed before change().
+        contaminated = self.root / "contaminated-worktree"
+        subprocess.run(["git", "clone", "--quiet", str(self.source), str(contaminated)], check=True)
+        sub_road = contaminated / "road"
+        sub_road.mkdir()
+        shutil.copyfile(self.record, contaminated / ".git" / "agent-object-approval.json")
+        git(contaminated, "config", "agentObjects.approvalSHA256", bad_pin)
+        self.assertTrue(fast._is_git_repo(str(sub_road)))
+
+        for argv in (
+            ["--tree", str(ordinary_tree), "--history", str(sub_road)],
+            ["--tree", str(sub_road)],
+            ["--tree", str(ordinary_tree), "--history", str(ordinary_tree), "--base-tests", str(contaminated)],
+            ["--tree", str(ordinary_tree), "--history", str(ordinary_tree), "--base-tests", str(sub_road)],
+        ):
+            with self.subTest(argv=argv):
+                stdout = io.StringIO()
+                with patch.object(fast, "change", side_effect=AssertionError("read worktree after store failure")) as read, \
+                        contextlib.redirect_stdout(stdout):
+                    self.assertEqual(fast.main(argv), 1)
+                read.assert_not_called()
+                output = stdout.getvalue()
+                self.assertIn("1 restricted object", output)
+                self.assertIn("check-fast: FAIL", output)
+                self.assertNotIn(self.base, output)
+
+    def test_alternates_missing_pin_env_isolation_and_manifest_invariants_fail_closed(self):
+        import agent_objects
+
+        pin = self.record_approval()
+        done = self.provision(pin)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+        # 1. objects/info/alternates (regular file and dangling symlink) is refused.
+        alt = self.destination / ".git" / "objects" / "info" / "alternates"
+        alt.parent.mkdir(parents=True, exist_ok=True)
+        alt.write_text(str(self.source / ".git" / "objects") + "\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "self-contained object store"):
+            agent_objects.inventory(self.destination)
+        self.assertEqual(fast.check_objects(str(self.destination))[0], "FAIL")
+        alt.unlink()
+        os.symlink("/nonexistent/secret-alternates", alt)
+        with self.assertRaisesRegex(ValueError, "self-contained object store"):
+            agent_objects.inventory(self.destination)
+        verdict, words = fast.check_objects(str(self.destination))
+        self.assertEqual(verdict, "FAIL")
+        self.assertIn("self-contained object store", words)
+        self.assertNotIn("secret-alternates", words)
+        alt.unlink()
+
+        # 2. sweep() fails closed when agent-object-approval.json exists without agentObjects.approvalSHA256.
+        git(self.destination, "config", "--local", "--unset", "agentObjects.approvalSHA256")
+        with self.assertRaisesRegex(ValueError, "missing local object approval pin"):
+            agent_objects.sweep(self.destination)
+        verdict, words = fast.check_objects(str(self.destination))
+        self.assertEqual(verdict, "FAIL")
+        self.assertIn("missing local object approval pin", words)
+        git(self.destination, "config", "--local", "agentObjects.approvalSHA256", pin)
+
+        # 3. GIT_* env stripping, --no-replace-objects, and GIT_ALLOW_PROTOCOL="".
+        fake_blob = subprocess.run(
+            ["git", "-C", str(self.destination), "hash-object", "-w", "--stdin"],
+            input=b"replacement content\n", capture_output=True, check=True,
+        ).stdout.decode("ascii").strip()
+        real_blob = git(self.destination, "rev-parse", "main:guide.txt")
+        git(self.destination, "replace", real_blob, fake_blob)
+        self.assertEqual(
+            agent_objects.git(self.destination, "cat-file", "-p", real_blob).stdout,
+            b"published guide\n",
+        )
+        hostile_cfg = self.root / "hostile.gitconfig"
+        hostile_cfg.write_text("[protocol]\n\tallow = always\n", encoding="utf-8")
+        fake_home = self.root / "fake-home"
+        fake_xdg = self.root / "fake-xdg"
+        (fake_home).mkdir()
+        (fake_xdg / "git").mkdir(parents=True)
+        (fake_home / ".gitconfig").write_text("[testprobe]\n\tleaked = home\n[protocol]\n\tallow = always\n", encoding="utf-8")
+        (fake_xdg / "git" / "config").write_text("[testprobe]\n\tleaked = xdg\n[protocol]\n\tallow = always\n", encoding="utf-8")
+        hostile_env = {
+            "GIT_OBJECT_DIRECTORY": str(self.source / ".git" / "objects"),
+            "GIT_ALTERNATE_OBJECT_DIRECTORIES": str(self.source / ".git" / "objects"),
+            "GIT_CONFIG_GLOBAL": str(hostile_cfg),
+            "GIT_ALLOW_PROTOCOL": "file:http:https",
+            "HOME": str(fake_home),
+            "XDG_CONFIG_HOME": str(fake_xdg),
+        }
+        with patch.dict(os.environ, hostile_env):
+            # Local transport remains blocked despite hostile env/config.
+            self.assertNotEqual(
+                agent_objects.git(self.destination, "ls-remote", str(self.source), check=False).returncode,
+                0,
+            )
+            # Kills deletion of GIT_ALLOW_PROTOCOL="" even when repo local config sets protocol.allow = always.
+            git(self.source, "config", "--local", "protocol.allow", "always")
+            try:
+                self.assertNotEqual(
+                    agent_objects.git(self.source, "ls-remote", str(self.destination), check=False).returncode,
+                    0,
+                )
+            finally:
+                git(self.source, "config", "--local", "--unset", "protocol.allow")
+            # Kills deletion of GIT_CONFIG_GLOBAL=os.devnull by placing hostile configs under HOME and XDG_CONFIG_HOME.
+            self.assertNotEqual(
+                agent_objects.git(self.destination, "config", "--get", "testprobe.leaked", check=False).returncode,
+                0,
+            )
+            # Inventory reads only the destination's own store (contains fake_blob, ignores hostile GIT_OBJECT_DIRECTORY).
+            self.assertIn(fake_blob, agent_objects.inventory(self.destination))
+
+        # 4. Overlapping objects & restricted inventories are refused.
+        overlap_dest = self.root / "overlap-clone"
+        self.destination = overlap_dest
+        self.manifest["restricted"] = [self.main]
+        overlap = self.provision(self.record_approval())
+        self.assertNotEqual(overlap.returncode, 0)
+        self.assertIn("approved and restricted inventories overlap", overlap.stdout)
+        self.assertFalse(overlap_dest.exists())
+
+        # 5. Non-commit revision in refs is refused.
+        self.manifest["restricted"] = ["a" * 40]
+        self.manifest["refs"]["candidate"] = real_blob
+        non_commit = self.provision(self.record_approval())
+        self.assertNotEqual(non_commit.returncode, 0)
+        self.assertIn("a required revision is not a commit", non_commit.stdout)
+        self.assertFalse(overlap_dest.exists())
+
+        # 6. fsck --connectivity-only failure aborts provisioning before publishing destination.
+        self.manifest["refs"]["candidate"] = self.candidate
+        valid_pin = self.record_approval()
+        real_git = agent_objects.git
+
+        def fail_on_fsck(repo, *args, **kwargs):
+            if "fsck" in args and "--connectivity-only" in args:
+                raise ValueError("local Git operation refused or incomplete")
+            return real_git(repo, *args, **kwargs)
+
+        with patch.object(agent_objects, "git", side_effect=fail_on_fsck):
+            with self.assertRaisesRegex(ValueError, "local Git operation refused or incomplete"):
+                agent_objects.provision(self.bundle, self.record, valid_pin, overlap_dest)
+        self.assertFalse(overlap_dest.exists())
+
+    def test_clone_for_agents_approved_blocks_option_injection_and_help_exit_zero(self):
+        pin = self.record_approval()
+        for bad_args in (
+            ["--help", str(self.record), pin, str(self.destination)],
+            [str(self.bundle), "--help", pin, str(self.destination)],
+            ["-secret-bundle-name", str(self.record), pin, str(self.destination)],
+            [str(self.bundle), str(self.record), "-h", str(self.destination)],
+        ):
+            with self.subTest(bad_args=bad_args):
+                done = subprocess.run(
+                    ["sh", os.path.join(HERE, "clone-for-agents"), "--approved", *bad_args],
+                    capture_output=True, text=True,
+                )
+                self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+                self.assertIn("object wall refused the operation:", done.stdout)
+                self.assertEqual(done.stderr, "")
+                self.assertNotIn("-secret-bundle-name", done.stdout + done.stderr)
+                self.assertFalse(self.destination.exists())
+
+    def test_is_git_repo_fails_closed_on_broken_parent_corrupt_bare_and_refused_git(self):
+        import agent_objects
+
+        exported = self.root / "exported-plain"
+        exported.mkdir()
+        self.assertFalse(fast._is_git_repo(str(exported)))
+        self.assertEqual(fast.check_objects(str(exported))[0], "note")
+
+        # 1. Subdirectory of a broken parent .git pointer fails closed and redacts the target path.
+        broken_parent = self.root / "broken-parent"
+        broken_sub = broken_parent / "nested"
+        broken_sub.mkdir(parents=True)
+        (broken_parent / ".git").write_text("gitdir: /nonexistent/secret-parent-gitdir\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "local Git operation refused or incomplete"):
+            fast._is_git_repo(str(broken_sub))
+        stdout = io.StringIO()
+        with patch.object(fast, "change", side_effect=AssertionError("read worktree after broken parent")) as read, \
+                contextlib.redirect_stdout(stdout):
+            self.assertEqual(fast.main(["--tree", str(exported), "--history", str(broken_sub)]), 1)
+        read.assert_not_called()
+        output = stdout.getvalue()
+        self.assertIn("object wall refused the operation: local Git operation refused or incomplete", output)
+        self.assertNotIn("secret-parent-gitdir", output)
+
+        # 2. Bare repo with corrupt config fails closed before change().
+        bad_bare = self.root / "bad-bare.git"
+        subprocess.run(["git", "init", "--bare", "--quiet", str(bad_bare)], check=True)
+        (bad_bare / "config").write_text("[core\n\tcorrupt\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "local Git operation refused or incomplete"):
+            fast._is_git_repo(str(bad_bare))
+        stdout = io.StringIO()
+        with patch.object(fast, "change", side_effect=AssertionError("read worktree after corrupt bare")) as read, \
+                contextlib.redirect_stdout(stdout):
+            self.assertEqual(fast.main(["--tree", str(exported), "--history", str(bad_bare)]), 1)
+        read.assert_not_called()
+        self.assertIn("local Git operation refused or incomplete", stdout.getvalue())
+
+        # 3. Non-128 exit (e.g. Git < 2.44 lacking --no-lazy-fetch) or 128 without "not a git repository (or any"
+        # (e.g. cross-owner dubious ownership) fails closed instead of emitting a note.
+        for code, stderr in (
+            (129, b"error: unknown option `no-lazy-fetch'\n"),
+            (128, b"fatal: detected dubious ownership in repository at '/secret/owner-repo'\n"),
+            (128, b"fatal: not a git repository: '/secret/bare-repo'\n"),
+        ):
+            with self.subTest(code=code, stderr=stderr):
+                fake = subprocess.CompletedProcess(["git"], code, stdout=b"", stderr=stderr)
+                with patch.object(agent_objects, "git", return_value=fake):
+                    with self.assertRaisesRegex(ValueError, "local Git operation refused or incomplete"):
+                        fast._is_git_repo(str(exported))
+                    verdict, words = fast.check_objects(str(exported))
+                self.assertEqual(verdict, "FAIL")
+                self.assertEqual(words, "object wall refused the operation: local Git operation refused or incomplete")
+                self.assertNotIn("secret", words)
+
+    def test_check_fast_refuses_store_redirecting_git_env_and_strips_it_in_git_helpers(self):
+        pin = self.record_approval()
+        done = self.provision(pin)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+        other = self.root / "other-secret-store"
+        other.mkdir()
+        git(other, "init", "--quiet", "--template=", "-b", "main")
+        other_head = commit(other, "other commit", **{"other_only.txt": "other store content\n"})
+        os.symlink("other_only.txt", other / "other_link")
+        git(other, "add", "other_link")
+        git(other, "commit", "-qm", "other link")
+
+        env_cases = {
+            "GIT_DIR": str(other / ".git"),
+            "GIT_COMMON_DIR": str(other / ".git"),
+            "GIT_OBJECT_DIRECTORY": str(other / ".git" / "objects"),
+            "GIT_ALTERNATE_OBJECT_DIRECTORIES": str(other / ".git" / "objects"),
+            "GIT_WORK_TREE": str(other),
+            "GIT_REPLACE_REF_BASE": "refs/hostile-secret/",
+        }
+        for var, val in env_cases.items():
+            with self.subTest(var=var), patch.dict(os.environ, {var: val}):
+                verdict, words = fast.check_objects(str(self.destination))
+                self.assertEqual(verdict, "FAIL")
+                self.assertIn("environment redirects Git object store", words)
+                self.assertNotIn("other-secret-store", words)
+                self.assertNotIn("hostile-secret", words)
+                stdout = io.StringIO()
+                with patch.object(fast, "change", side_effect=AssertionError("read worktree under hostile env")) as read, \
+                        contextlib.redirect_stdout(stdout):
+                    self.assertEqual(fast.main(["--tree", str(self.destination)]), 1)
+                read.assert_not_called()
+                self.assertIn("environment redirects Git object store", stdout.getvalue())
+
+        # Direct calls to check-fast's own Git helpers also strip store-redirecting env variables.
+        os.symlink("guide.txt", self.destination / "local_link")
+        git(self.destination, "add", "local_link")
+        with patch.dict(os.environ, env_cases):
+            self.assertEqual(fast._git(str(self.destination), "rev-parse", "HEAD").stdout.decode().strip(), self.main)
+            self.assertNotEqual(self.main, other_head)
+            self.assertEqual(fast.on_main(str(self.destination), self.main, "guide.txt"), b"published guide\n")
+            self.assertIsNone(fast.on_main(str(self.destination), self.main, "other_only.txt"))
+            self.assertEqual(fast.tree_after(str(self.destination), self.main, []), {"guide.txt"})
+            self.assertEqual(fast.link_targets(str(self.destination), self.main, None), {"local_link": len("guide.txt")})
+
+    def test_approval_rejects_duplicate_json_keys(self):
+        import agent_objects
+
+        base_json = json.dumps(self.manifest)
+        top_dup = '{"version": 1, ' + base_json[1:]
+        refs_dup = base_json.replace(
+            f'"main": "{self.main}"',
+            f'"main": "{self.main}", "main": "{self.base}"',
+            1,
+        )
+        for label, payload in (("top-level", top_dup), ("nested-refs", refs_dup)):
+            with self.subTest(label=label):
+                self.record.write_text(payload, encoding="ascii")
+                pin = self.digest(self.record.read_bytes())
+                with self.assertRaisesRegex(ValueError, "duplicate key in object approval"):
+                    agent_objects.approval(self.record, pin)
+                done = self.provision(pin)
+                self.assertNotEqual(done.returncode, 0)
+                self.assertIn("duplicate key in object approval", done.stdout)
+                self.assertFalse(self.destination.exists())
+
+    def test_hardened_edges_http_alternates_config_key_env_promisor_pack_oid_and_c_locale(self):
+        import agent_objects
+
+        pin = self.record_approval()
+        done = self.provision(pin)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+        # 1. objects/info/http-alternates (regular file and dangling symlink) is refused and redacted.
+        http_alt = self.destination / ".git" / "objects" / "info" / "http-alternates"
+        http_alt.parent.mkdir(parents=True, exist_ok=True)
+        http_alt.write_text("https://example.invalid/secret-http-alt\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "self-contained object store"):
+            agent_objects.inventory(self.destination)
+        verdict, words = fast.check_objects(str(self.destination))
+        self.assertEqual(verdict, "FAIL")
+        self.assertIn("self-contained object store", words)
+        self.assertNotIn("secret-http-alt", words)
+        http_alt.unlink()
+        os.symlink("/nonexistent/secret-http-link", http_alt)
+        with self.assertRaisesRegex(ValueError, "self-contained object store"):
+            agent_objects.inventory(self.destination)
+        verdict, words = fast.check_objects(str(self.destination))
+        self.assertEqual(verdict, "FAIL")
+        self.assertNotIn("secret-http-link", words)
+        http_alt.unlink()
+
+        # 2. A standalone *.promisor entry (file or dangling symlink) in objects/pack is refused.
+        pack_dir = self.destination / ".git" / "objects" / "pack"
+        pack_dir.mkdir(parents=True, exist_ok=True)
+        promisor_file = pack_dir / "pack-fictional.promisor"
+        promisor_file.write_text("", encoding="ascii")
+        with self.assertRaisesRegex(ValueError, "non-promisor object store"):
+            agent_objects.inventory(self.destination)
+        promisor_file.unlink()
+        os.symlink("/nonexistent/secret-promisor", promisor_file)
+        with self.assertRaisesRegex(ValueError, "non-promisor object store"):
+            agent_objects.inventory(self.destination)
+        promisor_file.unlink()
+
+        # 3. Non-SHA-1 OID lines from cat-file are rejected even if object format reports sha1.
+        real_git = agent_objects.git
+
+        def bad_oid_git(repo, *args, **kwargs):
+            if "cat-file" in args and "--batch-all-objects" in args:
+                return subprocess.CompletedProcess(["git"], 0, stdout=b"a" * 64 + b"\n", stderr=b"")
+            return real_git(repo, *args, **kwargs)
+
+        with patch.object(agent_objects, "git", side_effect=bad_oid_git):
+            with self.assertRaisesRegex(ValueError, "unexpected object ID format in local store"):
+                agent_objects.inventory(self.destination)
+
+        # 4. GIT_CONFIG_KEY_* / GIT_CONFIG_VALUE_* are refused by check_objects() and stripped by _git_env(),
+        #    while GIT_NO_LAZY_FETCH remains permitted.
+        for var, val in (
+            ("GIT_CONFIG_KEY_0", "protocol.allow"),
+            ("GIT_CONFIG_VALUE_0", "always"),
+            ("GIT_QUARANTINE_PATH", str(self.root / "quarantine")),
+            ("GIT_GRAFT_FILE", str(self.root / "grafts")),
+        ):
+            with self.subTest(var=var), patch.dict(os.environ, {var: val}):
+                verdict, words = fast.check_objects(str(self.destination))
+                self.assertEqual(verdict, "FAIL")
+                self.assertIn("environment redirects Git object store", words)
+                self.assertNotIn(var, fast._git_env())
+        with patch.dict(os.environ, {"GIT_NO_LAZY_FETCH": "1"}):
+            self.assertEqual(fast.check_objects(str(self.destination))[0], "ok")
+            self.assertEqual(fast._git_env()["GIT_NO_LAZY_FETCH"], "1")
+
+        # 5. LC_ALL=C and LANGUAGE="" are pinned in both agent_objects.git() and check-fast._git_env(),
+        #    and _git_env() pins GIT_CONFIG_GLOBAL=os.devnull and GIT_CONFIG_NOSYSTEM="1".
+        captured = {}
+        real_run = subprocess.run
+
+        def spy_run(cmd, *args, **kwargs):
+            captured["env"] = kwargs.get("env")
+            return real_run(cmd, *args, **kwargs)
+
+        with patch.dict(os.environ, {"LC_ALL": "fr_FR.UTF-8", "LANGUAGE": "fr:de", "GIT_CONFIG_KEY_0": "x"}):
+            env = fast._git_env()
+            self.assertEqual(env["LC_ALL"], "C")
+            self.assertEqual(env["LANGUAGE"], "")
+            self.assertEqual(env["GIT_CONFIG_GLOBAL"], os.devnull)
+            self.assertEqual(env["GIT_CONFIG_NOSYSTEM"], "1")
+            self.assertNotIn("GIT_CONFIG_KEY_0", env)
+            with patch.object(agent_objects.subprocess, "run", side_effect=spy_run):
+                agent_objects.git(self.destination, "rev-parse", "--git-dir")
+            self.assertEqual(captured["env"]["LC_ALL"], "C")
+            self.assertEqual(captured["env"]["LANGUAGE"], "")
+
+    def test_symlinked_store_subdirs_pack_aliasing_and_clean_linked_worktree(self):
+        import agent_objects
+
+        pin = self.record_approval()
+        done = self.provision(pin)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+        # 1. Clean main + clean linked worktree both sweep cleanly and report ok once.
+        linked = self.root / "clean-linked-wt"
+        git(self.destination, "worktree", "add", "--quiet", "--detach", str(linked), "main")
+        verdict, words = fast.check_objects(str(self.destination), str(linked))
+        self.assertEqual(verdict, "ok", words)
+        self.assertEqual(words.count("restricted objects present"), 1, words)
+
+        # 2. Symlinked objects/info and objects/pack directories (valid or dangling) fail closed.
+        objects_dir = self.destination / ".git" / "objects"
+        external = self.root / "external-dir"
+        external.mkdir()
+        for sub in ("info", "pack"):
+            target = objects_dir / sub
+            backup = objects_dir / f"{sub}.bak"
+            if target.exists():
+                target.rename(backup)
+            try:
+                for link_dest in (str(external), "/nonexistent/secret-store-dir"):
+                    os.symlink(link_dest, target)
+                    try:
+                        with self.assertRaisesRegex(ValueError, "self-contained object store"):
+                            agent_objects.inventory(self.destination)
+                        verdict, words = fast.check_objects(str(self.destination))
+                        self.assertEqual(verdict, "FAIL", words)
+                        self.assertNotIn("secret-store-dir", words)
+                    finally:
+                        target.unlink()
+            finally:
+                if backup.exists():
+                    backup.rename(target)
+
+        # 3. A symlinked non-promisor entry inside objects/pack fails closed as non-self-contained.
+        pack_dir = objects_dir / "pack"
+        pack_dir.mkdir(parents=True, exist_ok=True)
+        pack_link = pack_dir / "pack-fictional.pack"
+        os.symlink("/nonexistent/secret-pack-target", pack_link)
+        try:
+            with self.assertRaisesRegex(ValueError, "self-contained object store"):
+                agent_objects.inventory(self.destination)
+            verdict, words = fast.check_objects(str(self.destination))
+            self.assertEqual(verdict, "FAIL", words)
+            self.assertNotIn("secret-pack-target", words)
+        finally:
+            pack_link.unlink()
+
+        # 4. An unconfigured repo whose objects/pack symlinks into the approved clone's objects/pack fails closed.
+        aliased = self.root / "aliased-pack-repo"
+        aliased.mkdir()
+        git(aliased, "init", "--quiet", "--template=", "-b", "main")
+        aliased_pack = aliased / ".git" / "objects" / "pack"
+        shutil.rmtree(aliased_pack)
+        os.symlink(str(pack_dir), str(aliased_pack))
+        verdict, words = fast.check_objects(str(self.destination), str(aliased))
+        self.assertEqual(verdict, "FAIL", words)
+        self.assertIn("self-contained object store", words)
+
+    def test_closed_git_env_allowlist_recursive_lstat_and_inode_ancestry_overlap(self):
+        import agent_objects
+
+        pin = self.record_approval()
+        done = self.provision(pin)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+        # 1. Closed ambient GIT_* allowlist rejects unknown vars and unsafe values, while _git_env() strips all GIT_*.
+        for var, val in (
+            ("GIT_TEST_FSMONITOR", "sh -c true"),
+            ("GIT_REFERENCE_BACKEND", "reftable"),
+            ("GIT_NO_LAZY_FETCH", "0"),
+            ("GIT_TERMINAL_PROMPT", "1"),
+            ("GIT_EDITOR", "sh -c true"),
+            ("GIT_PAGER", "sh -c true"),
+            ("GIT_UNKNOWN_FUTURE_FLAG", "1"),
+        ):
+            with self.subTest(blocked_env=var), patch.dict(os.environ, {var: val}, clear=False):
+                verdict, words = fast.check_objects(str(self.destination))
+                self.assertEqual(verdict, "FAIL", words)
+                self.assertIn("environment redirects Git object store", words)
+                env = fast._git_env()
+                if var not in ("GIT_NO_LAZY_FETCH", "GIT_TERMINAL_PROMPT"):
+                    self.assertNotIn(var, env)
+                self.assertEqual(env["GIT_NO_LAZY_FETCH"], "1")
+                self.assertEqual(env["GIT_TERMINAL_PROMPT"], "0")
+                self.assertEqual(env["GIT_ALLOW_PROTOCOL"], "")
+
+        with patch.dict(os.environ, {"GIT_EDITOR": "false", "GIT_PAGER": "cat", "GIT_TERMINAL_PROMPT": "0",
+                                     "GIT_NO_LAZY_FETCH": "1"}, clear=False):
+            self.assertEqual(fast.check_objects(str(self.destination))[0], "ok")
+            env = fast._git_env()
+            self.assertNotIn("GIT_EDITOR", env)
+            self.assertNotIn("GIT_PAGER", env)
+
+        # 2. Deeply nested symlink and unreadable directory inside objects/ fail closed in both inventory() and check_objects().
+        objects_dir = self.destination / ".git" / "objects"
+        nested_dir = objects_dir / "info" / "commit-graphs"
+        nested_dir.mkdir(parents=True, exist_ok=True)
+        nested_link = nested_dir / "commit-graph-chain"
+        os.symlink("/nonexistent/secret-nested-graph", nested_link)
+        try:
+            with self.assertRaisesRegex(ValueError, "self-contained object store"):
+                agent_objects.inventory(self.destination)
+            verdict, words = fast.check_objects(str(self.destination))
+            self.assertEqual(verdict, "FAIL", words)
+            self.assertNotIn("secret-nested-graph", words)
+        finally:
+            nested_link.unlink()
+
+        if not (hasattr(os, "geteuid") and os.geteuid() == 0):
+            locked_dir = objects_dir / "fe"
+            locked_dir.mkdir(exist_ok=True)
+            os.chmod(locked_dir, 0o000)
+            try:
+                with self.assertRaisesRegex(ValueError, "self-contained object store"):
+                    agent_objects.inventory(self.destination)
+                verdict, words = fast.check_objects(str(self.destination))
+                self.assertEqual(verdict, "FAIL", words)
+                self.assertIn("self-contained object store", words)
+            finally:
+                os.chmod(locked_dir, 0o755)
+                locked_dir.rmdir()
+
+        # 3. Inode-ancestry overlap detects both hardlinked loose object files and dangling symlinks targeting inside objects/.
+        local_head = commit(self.destination, "local loose", **{"loose.txt": "public loose\n"})
+        fan, leaf = local_head[:2], local_head[2:]
+        approved_loose = objects_dir / fan / leaf
+        self.assertTrue(approved_loose.is_file())
+
+        hardlinked = self.root / "hardlinked-sibling"
+        hardlinked.mkdir()
+        git(hardlinked, "init", "--quiet", "--template=", "-b", "main")
+        hl_fan = hardlinked / ".git" / "objects" / fan
+        hl_fan.mkdir(parents=True, exist_ok=True)
+        os.link(str(approved_loose), str(hl_fan / leaf))
+        verdict, words = fast.check_objects(str(self.destination), str(hardlinked))
+        self.assertEqual(verdict, "FAIL", words)
+        self.assertIn("self-contained object store", words)
+
+        dangling_alias = self.root / "dangling-alias-sibling"
+        dangling_alias.mkdir()
+        git(dangling_alias, "init", "--quiet", "--template=", "-b", "main")
+        os.symlink(str(objects_dir / fan / "future-object"), str(dangling_alias / ".git" / "objects" / "pack" / "future"))
+        verdict, words = fast.check_objects(str(self.destination), str(dangling_alias))
+        self.assertEqual(verdict, "FAIL", words)
+        self.assertIn("self-contained object store", words)
+
+    def test_r9_unified_config_overrides_repo_config_and_closed_objects_allowlist(self):
+        import agent_objects
+
+        pin = self.record_approval()
+        done = self.provision(pin)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+        # 1. Unified GIT_CONFIG_COUNT overrides neutralize all subsection/pager hooks including '=' in subsection names.
+        hook_repo = self.root / "r9-hook-repo"
+        shutil.copytree(self.destination, hook_repo)
+        marker = self.root / "r9-hook-ran.txt"
+        hook = self.root / "r9-hook.sh"
+        hook.write_text(f'#!/bin/sh\necho RAN > "{marker}"\ncat\n', encoding="utf-8")
+        hook.chmod(0o755)
+        with (hook_repo / ".git" / "config").open("a", encoding="utf-8") as fh:
+            fh.write(
+                f'[filter "a=b"]\n\tclean = {hook}\n\tsmudge = {hook}\n\tprocess = {hook}\n\trequired = true\n'
+                f'[diff "x=y"]\n\ttextconv = {hook}\n\tcommand = {hook}\n\tcachetextconv = true\n'
+                f'[gpg "custom"]\n\tprogram = {hook}\n\tallowedSignersFile = {hook}\n'
+                f'[protocol "file"]\n\tallow = always\n'
+                f'[credential "https://example.invalid/?k=v"]\n\thelper = {hook}\n'
+                f'[merge "m=1"]\n\tdriver = {hook}\n'
+                f'[pager]\n\tdiff = {hook}\n'
+                f'[core]\n\tfsmonitor = {hook}\n'
+            )
+        (hook_repo / ".gitattributes").write_text("guide.txt filter=a=b diff=x=y\n", encoding="utf-8")
+        (hook_repo / "guide.txt").write_text("edited fictional guide\n", encoding="utf-8")
+
+        overrides, failed = fast._dynamic_config_overrides(str(hook_repo))
+        self.assertIsNone(failed)
+        override_map = dict(overrides)
+        for key, expected in (
+            ("filter.a=b.clean", ""),
+            ("filter.a=b.smudge", ""),
+            ("filter.a=b.process", ""),
+            ("filter.a=b.required", "false"),
+            ("diff.x=y.textconv", ""),
+            ("diff.x=y.command", ""),
+            ("diff.x=y.cachetextconv", "false"),
+            ("gpg.custom.program", "false"),
+            ("gpg.custom.allowedSignersFile", ""),
+            ("protocol.file.allow", "never"),
+            ("credential.https://example.invalid/?k=v.helper", ""),
+            ("merge.m=1.driver", ""),
+            ("pager.diff", "false"),
+        ):
+            self.assertEqual(override_map.get(key), expected, key)
+
+        diff_proc = fast._git(str(hook_repo), "diff", "--name-status", "HEAD")
+        self.assertEqual(diff_proc.returncode, 0, diff_proc.stderr)
+        self.assertFalse(marker.exists(), "dynamic overrides failed to block filter/diff/fsmonitor hook in check-fast._git")
+        agent_proc = agent_objects.git(hook_repo, "diff", "--name-status", "HEAD")
+        self.assertEqual(agent_proc.returncode, 0, agent_proc.stderr)
+        self.assertFalse(marker.exists(), "dynamic overrides failed to block filter/diff/fsmonitor hook in agent_objects.git")
+
+        # 2. _check_repo_config rejects promisor, non-truthy multiPackIndex, unknown extensions, non-files refStorage, bad format version.
+        config_path = self.destination / ".git" / "config"
+        orig_cfg = config_path.read_text(encoding="utf-8")
+        for label, snippet, expected_msg in (
+            ("partialclone_ext", "[extensions]\n\tpartialclone = origin\n", "non-promisor object store"),
+            ("partialclonefilter", '[remote "origin"]\n\tpartialclonefilter = blob:none\n', "non-promisor object store"),
+            ("multipackindex_false", "[core]\n\tmultiPackIndex = false\n", "self-contained object store"),
+            ("multipackindex_off", "[core]\n\tmultiPackIndex = off\n", "self-contained object store"),
+            ("unknown_extension", "[extensions]\n\tpreciousObjects = true\n", "self-contained object store"),
+            ("v1_unknown_extension", "[core]\n\trepositoryFormatVersion = 1\n[extensions]\n\tunknownExt = true\n", "self-contained object store"),
+            ("v0_non_files_refstorage", "[extensions]\n\trefStorage = reftable\n", "self-contained object store"),
+            ("v1_non_files_refstorage", "[core]\n\trepositoryFormatVersion = 1\n[extensions]\n\trefStorage = reftable\n", "self-contained object store"),
+            ("bad_repo_format", "[core]\n\trepositoryFormatVersion = 2\n", "self-contained object store"),
+        ):
+            with self.subTest(config_case=label):
+                try:
+                    config_path.write_text(orig_cfg + "\n" + snippet, encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, expected_msg):
+                        agent_objects._check_repo_config(self.destination)
+                finally:
+                    config_path.write_text(orig_cfg, encoding="utf-8")
+
+        # 3. Closed .git/objects/ allowlist rejects midx, midx.d, nested pack subdirs, FIFOs, and case-folded PACK/INFO.
+        objects_dir = self.destination / ".git" / "objects"
+        pack_dir = objects_dir / "pack"
+        pack_dir.mkdir(parents=True, exist_ok=True)
+        for label, setup_fn, cleanup_fn, expected_msg in (
+            (
+                "multi_pack_index",
+                lambda: (pack_dir / "multi-pack-index").write_bytes(b"MIDX"),
+                lambda: (pack_dir / "multi-pack-index").unlink(),
+                "self-contained object store",
+            ),
+            (
+                "multi_pack_index_d",
+                lambda: (pack_dir / "multi-pack-index.d").mkdir(),
+                lambda: (pack_dir / "multi-pack-index.d").rmdir(),
+                "self-contained object store",
+            ),
+            (
+                "nested_pack_subdir",
+                lambda: (pack_dir / "sub").mkdir() or (pack_dir / "sub" / "pack-fictional.promisor").write_text("", encoding="ascii"),
+                lambda: shutil.rmtree(pack_dir / "sub"),
+                "self-contained object store",
+            ),
+            (
+                "case_folded_promisor",
+                lambda: (pack_dir / "PACK-FICTIONAL.PROMISOR").write_text("", encoding="ascii"),
+                lambda: (pack_dir / "PACK-FICTIONAL.PROMISOR").unlink(),
+                "non-promisor object store",
+            ),
+        ):
+            with self.subTest(objects_case=label):
+                setup_fn()
+                try:
+                    with self.assertRaisesRegex(ValueError, expected_msg):
+                        agent_objects.inventory(self.destination)
+                finally:
+                    cleanup_fn()
+
+        if hasattr(os, "mkfifo"):
+            fifo_path = pack_dir / f"pack-{'0' * 40}.pack"
+            os.mkfifo(fifo_path)
+            try:
+                with self.assertRaisesRegex(ValueError, "self-contained object store"):
+                    agent_objects.inventory(self.destination)
+            finally:
+                fifo_path.unlink()
+
+        tmp_pack = objects_dir / "pack.tmp"
+        upper_pack = objects_dir / "PACK"
+        pack_dir.rename(tmp_pack)
+        tmp_pack.rename(upper_pack)
+        try:
+            with self.assertRaisesRegex(ValueError, "self-contained object store"):
+                agent_objects.inventory(self.destination)
+        finally:
+            upper_pack.rename(tmp_pack)
+            tmp_pack.rename(pack_dir)
+        self.assertFalse(agent_objects._is_allowed_objects_dir((), "INFO"))
+        self.assertFalse(agent_objects._is_allowed_objects_dir((), "PACK"))
+        self.assertEqual(fast.check_objects(str(self.destination))[0], "ok")
+
+    def test_r9_git_256_config_hooks_and_submodule_child_status_neutralized(self):
+        import agent_objects
+
+        pin = self.record_approval()
+        done = self.provision(pin)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+        # (a) Git 2.56 config-based [hook "<friendly>"] event=post-index-change + stat-drifted file does not execute.
+        hook_repo = self.root / "r9-git256-hook-repo"
+        shutil.copytree(self.destination, hook_repo)
+        marker = self.root / "r9-git256-hook-ran.txt"
+        hook = self.root / "r9-git256-hook.sh"
+        hook.write_text(f'#!/bin/sh\necho RAN > "{marker}"\n', encoding="utf-8")
+        hook.chmod(0o755)
+        with (hook_repo / ".git" / "config").open("a", encoding="utf-8") as fh:
+            fh.write(
+                f'[hook "evil"]\n\tevent = post-index-change\n\tcommand = {hook}\n\tenabled = true\n'
+                f'[hook "evil=eq"]\n\tevent = post-index-change\n\tcommand = {hook}\n\tenabled = true\n'
+            )
+        tracked_file = hook_repo / "guide.txt"
+        st = tracked_file.stat()
+        os.utime(tracked_file, (st.st_atime + 10, st.st_mtime + 10))
+
+        overrides, failed = fast._dynamic_config_overrides(str(hook_repo))
+        self.assertIsNone(failed)
+        override_map = dict(overrides)
+        self.assertEqual(override_map.get("hook.evil.enabled"), "false")
+        self.assertEqual(override_map.get("hook.evil=eq.enabled"), "false")
+        self.assertNotIn("hook.evil.event", override_map)
+        self.assertNotIn("hook.evil.command", override_map)
+
+        base = git(hook_repo, "rev-parse", "HEAD")
+        fast.change(str(hook_repo), base)
+        self.assertFalse(marker.exists(), "Git 2.56 config-based post-index-change hook executed during change()")
+        # Even with autoRefreshIndex forced on, dynamic hook.<name>.enabled=false suppresses post-index-change.
+        proc = agent_objects.git(hook_repo, "-c", "diff.autoRefreshIndex=true", "diff", "--name-status", base)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertFalse(marker.exists(), "Git 2.56 config-based hook executed during agent_objects.git()")
+
+        # (b) Populated 160000 gitlink/submodule with malicious filter/hook and ignore=none does not execute during change()
+        #     or link_targets(), while real gitlink HEAD changes remain detected.
+        sub_src = self.root / "r9-sub-src"
+        sub_src.mkdir()
+        git(sub_src, "init", "--quiet", "--template=", "-b", "main")
+        (sub_src / "subfile.txt").write_text("v1\n", encoding="utf-8")
+        git(sub_src, "add", "-A")
+        git(sub_src, "commit", "-qm", "sub initial")
+        sub_sha1 = git(sub_src, "rev-parse", "HEAD")
+
+        sup = self.root / "r9-sup-repo"
+        sup.mkdir()
+        git(sup, "init", "--quiet", "--template=", "-b", "main")
+        (sup / "readme.txt").write_text("public\n", encoding="utf-8")
+        (sup / ".gitmodules").write_text(
+            '[submodule "sub"]\n\tpath = sub\n\turl = https://example.invalid/sub\n\tignore = none\n',
+            encoding="utf-8",
+        )
+        git(sup, "add", "-A")
+        git(sup, "update-index", "--add", "--cacheinfo", f"160000,{sub_sha1},sub")
+        git(sup, "commit", "-qm", "add submodule")
+        sup_base = git(sup, "rev-parse", "HEAD")
+
+        sub_work = sup / "sub"
+        subprocess.run(["git", "clone", "-q", str(sub_src), str(sub_work)], check=True, env=own_env())
+        sub_marker = self.root / "r9-sub-hook-ran.txt"
+        sub_hook = self.root / "r9-sub-hook.sh"
+        sub_hook.write_text(f'#!/bin/sh\necho RAN > "{sub_marker}"\ncat\n', encoding="utf-8")
+        sub_hook.chmod(0o755)
+        with (sub_work / ".git" / "config").open("a", encoding="utf-8") as fh:
+            fh.write(
+                f'[filter "subevil"]\n\tclean = {sub_hook}\n'
+                f'[hook "subevil"]\n\tevent = post-index-change\n\tcommand = {sub_hook}\n\tenabled = true\n'
+            )
+        (sub_work / ".gitattributes").write_text("subfile.txt filter=subevil\n", encoding="utf-8")
+        (sub_work / "subfile.txt").write_text("dirty inside submodule\n", encoding="utf-8")
+
+        _start, dirty_changes, _messages = fast.change(str(sup), sup_base)
+        self.assertEqual(dirty_changes, [])
+        self.assertEqual(fast.link_targets(str(sup), sup_base, None), {})
+        self.assertFalse(sub_marker.exists(), "submodule child git status executed malicious filter/hook during change()")
+
+        # Repointing the submodule commit is still detected without running the submodule hook.
+        (sub_work / "next.txt").write_text("v2\n", encoding="utf-8")
+        git(sub_work, "add", "next.txt")
+        git(sub_work, "commit", "-qm", "sub advance")
+        if sub_marker.exists():
+            sub_marker.unlink()
+        _start, repointed_changes, _messages = fast.change(str(sup), sup_base)
+        self.assertIn(("M", "sub"), repointed_changes)
+        self.assertEqual(fast.link_targets(str(sup), sup_base, None), {})
+        self.assertFalse(sub_marker.exists(), "submodule hook executed on repointed gitlink diff")
+
+    def test_r2_orphan_pack_metadata_and_unreadable_or_corrupt_pack_fail_closed(self):
+        import agent_objects
+
+        pin = self.record_approval()
+        self.assertEqual(self.provision(pin).returncode, 0)
+        pdir = self.destination / ".git" / "objects" / "pack"
+        pack_file = sorted(pdir.glob("pack-*.pack"))[0]
+        orphan_stem = "pack-" + "b" * 40
+        for ext in ("idx", "rev", "bitmap"):
+            with self.subTest(orphan=ext):
+                orphan = pdir / f"{orphan_stem}.{ext}"
+                orphan.write_bytes(b"fictional")
+                try:
+                    with self.assertRaisesRegex(ValueError, "self-contained object store"):
+                        agent_objects.inventory(self.destination)
+                    with self.assertRaisesRegex(ValueError, "self-contained object store"):
+                        agent_objects.sweep(self.destination)
+                finally:
+                    orphan.unlink()
+
+        if not (hasattr(os, "geteuid") and os.geteuid() == 0):
+            os.chmod(pack_file, 0o000)
+            try:
+                with self.assertRaisesRegex(ValueError, "local Git operation refused or incomplete"):
+                    agent_objects.inventory(self.destination)
+                with self.assertRaisesRegex(ValueError, "local Git operation refused or incomplete"):
+                    agent_objects.sweep(self.destination)
+            finally:
+                os.chmod(pack_file, 0o644)
+
+        orig_pack = pack_file.read_bytes()
+        try:
+            pack_file.write_bytes(b"corrupt pack bytes")
+            with self.assertRaisesRegex(ValueError, "local Git operation refused or incomplete"):
+                agent_objects.inventory(self.destination)
+            with self.assertRaisesRegex(ValueError, "local Git operation refused or incomplete"):
+                agent_objects.sweep(self.destination)
+        finally:
+            pack_file.write_bytes(orig_pack)
+
+        commit(self.destination, "fictional local commit", **{"note.txt": "public note\n"})
+        git(self.destination, "gc", "--quiet")
+        self.assertEqual(agent_objects.sweep(self.destination)[0], "ok")
+
+
+class ProbeEnrollment(Tmp):
+    path = "db/apply_probe_example.py"
+    new_name = "db/apply_probe_next.py"
+
+    def setUp(self):
+        super().setUp()
+        git(self.dir, "init", "-q", "-b", "main")
+        with open(os.path.join(HERE, "path_map.toml"), encoding="utf-8") as fh:
+            self.map_text = fh.read()
+        self.base = commit(self.dir, "baseline", **{
+            "road/path_map.toml": self.map_text,
+            ".github/CODEOWNERS": codeowners.render(tier.load_map()),
+        })
+        programs = self.dir + "-programs"
+        self.road = road_copy(programs, self.base)
+        self.addCleanup(shutil.rmtree, programs)
+
+    def decide_probe_change(self, base, head, want, trust_at=None):
+        cmd = [sys.executable, os.path.join(self.road, "decide.py"), "plan",
+               "--event", "pull_request_target", "--base", base, "--head", head, "--repo", self.dir]
+        if trust_at is not None:
+            cmd += ["--trust-at", trust_at]
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        self.assertEqual(result.returncode, want, result.stdout + result.stderr)
+        if want:
+            self.assertIn("probe enrollment", result.stderr)
+        return result
+
+    def add_probe(self):
+        put(self.dir, self.path, "first fictional probe\n")
+        return commit(self.dir, "add probe")
+
+    def enroll(self, pattern, *, regenerate=True, shadowed=False):
+        rule = f'  {{ glob = "{pattern}", class = "FLOOR-TEST" }},\n'
+        anchor = '  { glob = "db/apply_probe_*.py", class = "TEST" },\n' if shadowed else "rules = [\n"
+        current = self.map_text.replace(anchor, anchor + rule)
+        map_path = put(self.dir, "road/path_map.toml", current)
+        if regenerate:
+            put(self.dir, ".github/CODEOWNERS", codeowners.render(tier.load_map(map_path)))
+        return commit(self.dir, "register a floor probe")
+
+    def test_first_addition_and_later_edit_after_enrollment(self):
+        first = self.add_probe()
+        initial = self.decide_probe_change(self.base, first, 0)
+        self.assertIn("(TEST 1)", initial.stdout)
+        self.assertIn("founder | no", initial.stdout)
+        put(self.dir, self.path, "updated fictional probe\n")
+        edit = commit(self.dir, "edit probe")
+        self.decide_probe_change(first, edit, 2)
+        registered = self.enroll(self.path)
+        guarded = self.decide_probe_change(first, registered, 0)
+        self.assertIn("founder | YES", guarded.stdout)
+        put(self.dir, self.path, "next fictional probe version\n")
+        next_edit = commit(self.dir, "edit the registered probe")
+        self.decide_probe_change(registered, next_edit, 0)
+
+    def test_deletion_and_rename_require_enrollment_for_the_source(self):
+        first = self.add_probe()
+        for rename in (False, True):
+            with self.subTest(rename=rename):
+                git(self.dir, "checkout", "-q", "--detach", first)
+                command = ("mv", self.path, self.new_name) if rename else ("rm", self.path)
+                git(self.dir, *command)
+                changed = commit(self.dir, "move or remove probe")
+                self.decide_probe_change(first, changed, 2)
+                approved_path = self.enroll(self.path)
+                self.decide_probe_change(first, approved_path, 0)
+
+    def test_only_exact_enrollment_and_matching_generated_owners_count(self):
+        first = self.add_probe()
+        put(self.dir, self.path, "updated fictional probe\n")
+        edit = commit(self.dir, "edit probe")
+        for pattern, regenerate, shadowed in ((self.new_name, True, False), ("db/apply_probe_*.py", True, False),
+                                              (self.path, True, True), (self.path, False, False)):
+            with self.subTest(pattern=pattern, regenerate=regenerate, shadowed=shadowed):
+                git(self.dir, "checkout", "-q", "--detach", edit)
+                change = self.enroll(pattern, regenerate=regenerate, shadowed=shadowed)
+                if not regenerate:
+                    owner_path = os.path.join(self.dir, ".github/CODEOWNERS")
+                    with open(owner_path, "a", encoding="utf-8") as fh:
+                        fh.write("# Formatting-only change\n")
+                    change = commit(self.dir, "add a comment to owners")
+                self.decide_probe_change(first, change, 2)
+
+    def test_addition_uses_main_tip_as_well_as_the_merge_base(self):
+        first = self.add_probe()
+        git(self.dir, "checkout", "-q", "--detach", self.base)
+        put(self.dir, self.path, "another fictional first version\n")
+        other = commit(self.dir, "add the same probe name from an older tip")
+        self.decide_probe_change(first, other, 2)
+
+    def test_stale_sibling_requests_replay_and_the_identical_current_main_tree_runs_normally(self):
+        self.add_probe()
+        enrolled = self.enroll(self.path)
+        sibling = commit(self.dir, "new sibling", **{self.new_name: "second fictional probe\n"})
+        git(self.dir, "checkout", "-q", "--detach", self.base)
+        git(self.dir, "merge", "--squash", enrolled)
+        commit(self.dir, "land first probe and its enrollment")
+        other = "db/apply_probe_other.py"
+        put(self.dir, other, "third fictional probe\n")
+        map_file = os.path.join(self.dir, "road/path_map.toml")
+        with open(map_file, encoding="utf-8") as stream:
+            current = stream.read()
+        anchor = '  { glob = "db/apply_harness.py", class = "FLOOR-TEST" },\n'
+        rule = f'  {{ glob = "{other}", class = "FLOOR-TEST" }},\n'
+        self.assertEqual(current.count(anchor), 1)
+        put(self.dir, "road/path_map.toml", current.replace(anchor, anchor + rule))
+        put(self.dir, ".github/CODEOWNERS", codeowners.render(tier.load_map(map_file)))
+        main = commit(self.dir, "land a separate legitimate enrollment")
+        merged = git(self.dir, "merge-tree", "--write-tree", main, sibling)
+        self.assertEqual(git(self.dir, "diff", "--name-status", main, merged), "A\t" + self.new_name)
+        for name in (self.path, other, "road/path_map.toml", ".github/CODEOWNERS"):
+            self.assertEqual(git(self.dir, "ls-tree", merged, name), git(self.dir, "ls-tree", main, name))
+        stale = self.decide_probe_change(main, sibling, 2)
+        self.assertIn("replay", stale.stderr)
+        self.assertNotIn("founder |", stale.stdout)
+        git(self.dir, "cherry-pick", sibling)
+        fresh = git(self.dir, "rev-parse", "HEAD")
+        self.assertEqual(git(self.dir, "rev-parse", "HEAD^{tree}"), merged)
+        result = self.decide_probe_change(main, fresh, 0).stdout
+        for line in ("1 changed paths (TEST 1)", "suite | YES", "attack | YES", "founder | no"):
+            self.assertIn(line, result)
+
+    def test_stale_branch_outside_admission_keeps_its_regular_route(self):
+        main = self.add_probe()
+        git(self.dir, "checkout", "-q", "--detach", self.base)
+        branch = commit(self.dir, "a guide on its older branch", **{"docs/guide.md": "public guide\n"})
+        self.assertIn("1 changed paths (PROSE 1)", self.decide_probe_change(main, branch, 0).stdout)
+
+    def test_existing_mode_change_requires_enrollment(self):
+        first = self.add_probe()
+        os.chmod(os.path.join(self.dir, self.path), 0o755)
+        mode_change = commit(self.dir, "adjust the probe mode")
+        self.decide_probe_change(first, mode_change, 2)
+        enrolled = self.enroll(self.path)
+        self.assertIn("founder | YES", self.decide_probe_change(first, enrolled, 0).stdout)
+
+    def test_near_match_is_outside_the_standalone_probe_namespace(self):
+        put(self.dir, "db/nested/apply_probe_example.py", "a fictional nested helper\n")
+        first = commit(self.dir, "add nested helper")
+        put(self.dir, "db/nested/apply_probe_example.py", "updated fictional helper\n")
+        edit = commit(self.dir, "edit nested helper")
+        self.decide_probe_change(first, edit, 0)
+
+    def test_unenrolled_probe_edit_with_trust_at_fails_closed_never_full(self):
+        tip = self.add_probe()
+        put(self.dir, self.path, "updated fictional probe\n")
+        edit = commit(self.dir, "edit probe")
+        with self.assertRaisesRegex(ValueError, "probe enrollment"):
+            decide.tier_flags(self.dir, tip, edit, trust_at=tip, require_probe_enrollment=True)
+        res = self.decide_probe_change(tip, edit, 2, trust_at=tip)
+        self.assertNotIn("suite | YES", res.stdout)
+        # Empty --trust-at must not be coerced to None on a probe change.
+        empty = self.decide_probe_change(tip, edit, 2, trust_at="")
+        self.assertIn("readable trust commit", empty.stderr)
+        # Speculative predecessor enrolling the probe itself cannot override trust_at (main).
+        git(self.dir, "checkout", "-q", "--detach", tip)
+        pred_enrolled = self.enroll(self.path)
+        put(self.dir, self.path, "edit atop unmerged enrollment\n")
+        atop_pred = commit(self.dir, "edit probe atop speculative enrollment")
+        with self.assertRaisesRegex(ValueError, "probe enrollment"):
+            decide.tier_flags(self.dir, pred_enrolled, atop_pred, trust_at=tip, require_probe_enrollment=True)
+        self.decide_probe_change(pred_enrolled, atop_pred, 2, trust_at=tip)
+
+    def test_stale_base_with_trust_at_refuses_probe_change(self):
+        tip = self.add_probe()
+        git(self.dir, "checkout", "-q", "--detach", self.base)
+        put(self.dir, self.new_name, "fictional probe on stale base\n")
+        stale_branch = commit(self.dir, "add probe atop stale base")
+        res = self.decide_probe_change(self.base, stale_branch, 2, trust_at=tip)
+        self.assertNotIn("suite | YES", res.stdout)
+
+    def test_speculative_wall_9_blocks_standalone_probes_raw_folded_and_predecessor(self):
+        self.assertTrue(decide._touches_wall_9("db/apply_probe_example.py"))
+        self.assertTrue(decide._touches_wall_9("db/APPLY_PROBE_example.py"))
+        git(self.dir, "update-ref", "refs/remotes/origin/main", self.base)
+        git(self.dir, "checkout", "-q", "--detach", self.base)
+        put(self.dir, "db/apply_probe_a.py", "speculative predecessor probe\n")
+        pred = commit(self.dir, "predecessor adds probe")
+        git(self.dir, "checkout", "-q", "--detach", self.base)
+        put(self.dir, "docs/guide.md", "public guide\n")
+        pr_head = commit(self.dir, "harmless doc change")
+        tree = git(self.dir, "merge-tree", "--write-tree", pred, pr_head).split("\n")[0]
+        cand = git(self.dir, "commit-tree", tree, "-p", pred, "-m", "the change (#1)")
+        pull = {
+            "number": 1, "state": "open", "draft": False,
+            "base": {"ref": "main"}, "head": {"sha": pr_head}, "user": {"login": "the-maker"},
+        }
+        git(self.dir, "checkout", "-q", "--detach", self.base)
+        prev = os.getcwd()
+        os.chdir(self.dir)
+        try:
+            key, values = decide.bind(f"refs/heads/gh-readonly-queue/main/pr-1-{pred}", pull, pred, cand)
+        finally:
+            os.chdir(prev)
+        self.assertEqual(key, "predecessor_wall")
+        self.assertEqual(values, {"b": pred, "m": self.base})
+
+    def test_retired_floor_test_rule_does_not_enroll_probe(self):
+        first = self.add_probe()
+        put(self.dir, self.path, "updated fictional probe\n")
+        edit = commit(self.dir, "edit probe")
+        rule = f'  {{ glob = "{self.path}", class = "FLOOR-TEST", retired = true }},\n'
+        current = self.map_text.replace("rules = [\n", "rules = [\n" + rule, 1)
+        map_path = put(self.dir, "road/path_map.toml", current)
+        put(self.dir, ".github/CODEOWNERS", codeowners.render(tier.load_map(map_path)))
+        retired_commit = commit(self.dir, "attempt retired enrollment")
+        self.decide_probe_change(first, retired_commit, 2)
+        self.assertNotIn("suite | YES", self.decide_probe_change(first, edit, 2).stdout)
+
+    def _run_plan(self, base, head, *, event="pull_request_target", for_road=True, trust_at=None, bound_head=None):
+        cmd = [sys.executable, "-B", os.path.join(self.road, "decide.py"), "plan",
+               "--event", event, "--base", base, "--head", head, "--repo", self.dir]
+        if for_road:
+            cmd += ["--for", "road"]
+        if trust_at is not None:
+            cmd += ["--trust-at", trust_at]
+        if bound_head is not None:
+            cmd += ["--bound-head", bound_head]
+        return subprocess.run(cmd, capture_output=True, text=True, env=own_env())
+
+    def _git_stdin(self, text, *args):
+        return subprocess.run(
+            ["git", "-C", self.dir, "-c", "user.name=t", "-c", "user.email=t@example.edu",
+             "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false", *args],
+            input=text, capture_output=True, text=True, check=True, env=own_env(),
+        ).stdout.strip()
+
+    def _commit_tree_entry(self, parent, parts, content=b"fictional\n", mode="100644"):
+        blob = subprocess.run(
+            ["git", "-C", self.dir, "hash-object", "-w", "--stdin"],
+            input=content, capture_output=True, check=True, env=own_env(),
+        ).stdout.decode().strip()
+        leaf_line = f"{mode} blob {blob}\t{parts[-1]}\n"
+        cur_hash = self._git_stdin(leaf_line, "mktree")
+        for seg in reversed(parts[1:-1]):
+            cur_hash = self._git_stdin(f"040000 tree {cur_hash}\t{seg}\n", "mktree")
+        root_lines = git(self.dir, "ls-tree", parent).splitlines()
+        top = parts[0]
+        existing = next((line for line in root_lines if line.endswith("\t" + top)), None)
+        if existing and len(parts) == 2:
+            sub_lines = git(self.dir, "ls-tree", f"{parent}:{top}").splitlines()
+            sub_lines = [line for line in sub_lines if not line.endswith("\t" + parts[-1])]
+            sub_lines.append(f"{mode} blob {blob}\t{parts[-1]}")
+            cur_hash = self._git_stdin("\n".join(sub_lines) + "\n", "mktree")
+        elif existing and len(parts) > 2:
+            sub_lines = git(self.dir, "ls-tree", f"{parent}:{top}").splitlines()
+            sub_lines = [line for line in sub_lines if not line.endswith("\t" + parts[1])]
+            sub_lines.append(f"040000 tree {cur_hash}\t{parts[1]}")
+            cur_hash = self._git_stdin("\n".join(sub_lines) + "\n", "mktree")
+        root_lines = [line for line in root_lines if not line.endswith("\t" + top)]
+        root_lines.append(f"040000 tree {cur_hash}\t{top}")
+        root_tree = self._git_stdin("\n".join(root_lines) + "\n", "mktree")
+        return git(self.dir, "commit-tree", root_tree, "-p", parent, "-m", "add synthetic entry")
+
+    def test_redacts_wall_founder_and_non_portable_unicode_probe_names(self):
+        m = tier.load_map()
+        upper_founder = "db/apply_probe_DOSSIER_secret_fictional.py"
+        self.assertEqual(tier.classify(upper_founder, m)[0], "WALL-FOUNDER")
+        h_upper = self._commit_tree_entry(self.base, upper_founder.split("/"), b"x = 1\n")
+        r_upper = self._run_plan(self.base, h_upper, trust_at=self.base)
+        self.assertEqual(r_upper.returncode, 2, r_upper.stdout + r_upper.stderr)
+        self.assertNotIn("DOSSIER_secret_fictional", r_upper.stdout + r_upper.stderr)
+        self.assertIn("founder's path", r_upper.stderr)
+
+        lower_founder = "db/apply_probe_fictional_dossier_secret.py"
+        self.assertEqual(tier.classify(lower_founder, m)[0], "WALL-FOUNDER")
+        h_f_add = self._commit_tree_entry(self.base, lower_founder.split("/"), b"x = 1\n")
+        h_f_edit = self._commit_tree_entry(h_f_add, lower_founder.split("/"), b"x = 2\n")
+        r_lower = self._run_plan(h_f_add, h_f_edit, trust_at=h_f_add)
+        self.assertEqual(r_lower.returncode, 2, r_lower.stdout + r_lower.stderr)
+        self.assertNotIn("fictional_dossier_secret", r_lower.stdout + r_lower.stderr)
+        self.assertIn("founder's path", r_lower.stderr)
+
+        sym_founder = "db/apply_probe_fictional_dossier_link.py"
+        self.assertEqual(tier.classify(sym_founder, m)[0], "WALL-FOUNDER")
+        h_sym = self._commit_tree_entry(self.base, sym_founder.split("/"), b"target.py", mode="120000")
+        r_sym = self._run_plan(self.base, h_sym, trust_at=self.base)
+        self.assertEqual(r_sym.returncode, 2, r_sym.stdout + r_sym.stderr)
+        self.assertNotIn("fictional_dossier_link", r_sym.stdout + r_sym.stderr)
+        self.assertIn("founder's path", r_sym.stderr)
+
+        for ch, label in (("\U0001fae9", "u1fae9"), ("\u0897", "u0897")):
+            with self.subTest(codepoint=label):
+                nonportable = f"db/apply_probe_{ch}secret_probe.py"
+                with self.assertRaises(tier.PortableNameError):
+                    tier.require_portable_name(nonportable)
+                h_np = self._commit_tree_entry(self.base, nonportable.split("/"), b"x = 1\n")
+                r_np = self._run_plan(self.base, h_np, trust_at=self.base)
+                self.assertEqual(r_np.returncode, 2, r_np.stdout + r_np.stderr)
+                self.assertNotIn("secret_probe", r_np.stdout + r_np.stderr)
+                self.assertNotIn(ch, r_np.stdout + r_np.stderr)
+                self.assertIn("unreadable path", r_np.stderr)
+
+    def test_probe_named_directories_are_blocked_across_wall_9_plan_and_widened_trust(self):
+        m = tier.load_map()
+        git(self.dir, "update-ref", "refs/remotes/origin/main", self.base)
+        pr_head = commit(self.dir, "harmless doc change", **{"docs/guide.md": "fictional guide\n"})
+        variants = (
+            ("db", "apply_probe_dir.py", "evil.py"),
+            ("db", "APPLY_PROBE_dir.py", "evil.py"),
+            ("DB", "apply_probe_dir.py", "evil.py"),
+        )
+        for parts in variants:
+            path = "/".join(parts)
+            with self.subTest(path=path):
+                self.assertTrue(decide._touches_wall_9(path, m))
+                pred = self._commit_tree_entry(self.base, parts, b"x = 1\n")
+                tree = git(self.dir, "merge-tree", "--write-tree", pred, pr_head).split("\n")[0]
+                cand = git(self.dir, "commit-tree", tree, "-p", pred, "-m", "the change (#1)")
+                pull = {
+                    "number": 1, "state": "open", "draft": False,
+                    "base": {"ref": "main"}, "head": {"sha": pr_head}, "user": {"login": "the-maker"},
+                }
+                git(self.dir, "checkout", "-q", "--detach", self.base)
+                prev = os.getcwd()
+                os.chdir(self.dir)
+                try:
+                    key, values = decide.bind(f"refs/heads/gh-readonly-queue/main/pr-1-{pred}", pull, pred, cand)
+                finally:
+                    os.chdir(prev)
+                self.assertEqual(key, "predecessor_wall")
+                self.assertEqual(values, {"b": pred, "m": self.base})
+                r_plan = self._run_plan(self.base, pred, trust_at=self.base)
+                self.assertEqual(r_plan.returncode, 2, r_plan.stdout + r_plan.stderr)
+                self.assertIn("probe enrollment", r_plan.stderr)
+                computed = tier.compute([("A", path)], m, trust_states={"PRODUCT": "AFTER", "TEST": "AFTER"})
+                self.assertTrue(computed["needs"]["attack"])
+                self.assertFalse(computed["needs"]["attack_after_merge"])
+
+    def test_folded_probe_twins_cannot_bypass_plan_or_widened_trust(self):
+        m = tier.load_map()
+        tip = self.add_probe()
+        twins = (
+            ("db", "APPLY_PROBE_example.py"),
+            ("db", "apply_probe_example.PY"),
+            ("db", "apply_probe_example.py "),
+            ("db", "apply_\u200bprobe_example.py"),
+        )
+        for parts in twins:
+            variant = "/".join(parts)
+            with self.subTest(variant=variant):
+                self.assertTrue(decide._touches_wall_9(variant, m))
+                h_twin = self._commit_tree_entry(tip, parts, b"def probe(q): q('twin')\n")
+                r_twin = self._run_plan(tip, h_twin, trust_at=tip)
+                self.assertEqual(r_twin.returncode, 2, r_twin.stdout + r_twin.stderr)
+                self.assertIn("probe enrollment", r_twin.stderr)
+                computed = tier.compute([("A", variant)], m, trust_states={"PRODUCT": "AFTER", "TEST": "AFTER"})
+                self.assertTrue(computed["needs"]["attack"])
+                self.assertFalse(computed["needs"]["attack_after_merge"])
+
+    def test_speculative_delete_and_readd_fails_closed_while_fresh_probe_passes(self):
+        tip = self.add_probe()
+        git(self.dir, "rm", "-q", self.path)
+        pred_deleted = commit(self.dir, "speculative delete probe")
+        put(self.dir, self.path, "# weakened re-add\n")
+        atop_readd = commit(self.dir, "re-add weakened probe without enrollment")
+
+        orig_here, orig_load = decide.HERE, decide.tier.load_map
+        try:
+            decide.HERE = self.road
+            decide.tier.load_map = lambda path=None: orig_load(os.path.join(self.road, "path_map.toml"))
+            with self.assertRaisesRegex(ValueError, "probe enrollment"):
+                decide.tier_flags(self.dir, pred_deleted, atop_readd, trust_at=tip, require_probe_enrollment=True)
+        finally:
+            decide.HERE, decide.tier.load_map = orig_here, orig_load
+
+        for event, extra in (("pull_request_target", {}), ("merge_group", {"bound_head": atop_readd})):
+            with self.subTest(event=event):
+                res = self._run_plan(pred_deleted, atop_readd, event=event, trust_at=tip, **extra)
+                self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
+                self.assertIn("probe enrollment", res.stderr)
+
+        git(self.dir, "checkout", "-q", "--detach", pred_deleted)
+        put(self.dir, "db/apply_probe_fresh.py", "def probe(q): pass\n")
+        fresh = commit(self.dir, "add genuinely fresh probe")
+        r_fresh = self._run_plan(pred_deleted, fresh, trust_at=tip)
+        self.assertEqual(r_fresh.returncode, 0, r_fresh.stdout + r_fresh.stderr)
+        self.assertIn("(TEST 1)", r_fresh.stdout)
+        self.assertIn("founder | no", r_fresh.stdout)
+
+    def _run_merge_group_plan(self, base, head, *, trust_at, bound_head=None):
+        with tempfile.TemporaryDirectory() as out_dir:
+            out_path = os.path.join(out_dir, "github_output")
+            cmd = [sys.executable, "-B", os.path.join(self.road, "decide.py"), "plan",
+                   "--event", "merge_group", "--for", "road",
+                   "--base", base, "--head", head, "--repo", self.dir, "--trust-at", trust_at]
+            if bound_head is not None:
+                cmd += ["--bound-head", bound_head]
+            env = {**own_env(), "GITHUB_OUTPUT": out_path}
+            res = subprocess.run(cmd, capture_output=True, text=True, env=env)
+            output = Path(out_path).read_text(encoding="utf-8") if os.path.exists(out_path) else ""
+            return res, output
+
+    def _merge_candidate(self, base, pr_head, message="merge group candidate"):
+        tree = git(self.dir, "merge-tree", "--write-tree", base, pr_head).split("\n")[0]
+        return git(self.dir, "commit-tree", tree, "-p", base, "-m", message)
+
+    def test_merge_group_checks_bound_head_ancestry_against_policy_base(self):
+        m0 = self.base
+        # Case 1A: stale new probe PR cut from M0 behind advanced main M1.
+        git(self.dir, "checkout", "-q", "--detach", m0)
+        pr_1a = commit(self.dir, "stale probe 1a", **{"db/apply_probe_stale_1a.py": "def probe(q): pass\n"})
+        git(self.dir, "checkout", "-q", "--detach", m0)
+        m1 = commit(self.dir, "advance main m1", **{"docs/m1.md": "m1\n"})
+        cand_1a = self._merge_candidate(m1, pr_1a, "candidate 1a (#1)")
+        r_1a, out_1a = self._run_merge_group_plan(m1, cand_1a, trust_at=m1, bound_head=pr_1a)
+        self.assertEqual(r_1a.returncode, 2, r_1a.stdout + r_1a.stderr)
+        self.assertEqual(out_1a, "")
+        self.assertIn("current main", r_1a.stderr)
+
+        # Case 1B: stale sibling probe PR cut before squash+enroll landed on M2.
+        git(self.dir, "checkout", "-q", "--detach", m0)
+        self.add_probe()
+        enrolled = self.enroll(self.path)
+        sibling = commit(self.dir, "stale sibling", **{self.new_name: "second fictional probe\n"})
+        git(self.dir, "checkout", "-q", "--detach", m1)
+        git(self.dir, "merge", "--squash", enrolled)
+        commit(self.dir, "land first probe and enrollment")
+        other = "db/apply_probe_other.py"
+        put(self.dir, other, "third fictional probe\n")
+        map_file = os.path.join(self.dir, "road/path_map.toml")
+        with open(map_file, encoding="utf-8") as stream:
+            current = stream.read()
+        anchor = '  { glob = "db/apply_harness.py", class = "FLOOR-TEST" },\n'
+        rule = f'  {{ glob = "{other}", class = "FLOOR-TEST" }},\n'
+        self.assertEqual(current.count(anchor), 1)
+        put(self.dir, "road/path_map.toml", current.replace(anchor, anchor + rule))
+        put(self.dir, ".github/CODEOWNERS", codeowners.render(tier.load_map(map_file)))
+        m2 = commit(self.dir, "land separate enrollment m2")
+        sib_cand = self._merge_candidate(m2, sibling, "candidate 1b (#2)")
+        r_1b, out_1b = self._run_merge_group_plan(m2, sib_cand, trust_at=m2, bound_head=sibling)
+        self.assertEqual(r_1b.returncode, 2, r_1b.stdout + r_1b.stderr)
+        self.assertEqual(out_1b, "")
+        self.assertIn("current main", r_1b.stderr)
+
+        # Case 1C: stale probe PR cut from M0 behind valid non-wall speculative predecessor B atop M2.
+        git(self.dir, "checkout", "-q", "--detach", m2)
+        pred_b = commit(self.dir, "non-wall speculative predecessor", **{"docs/spec.md": "speculative\n"})
+        git(self.dir, "checkout", "-q", "--detach", m0)
+        pr_1c = commit(self.dir, "stale probe 1c", **{"db/apply_probe_stale_1c.py": "def probe(q): pass\n"})
+        spec_cand = self._merge_candidate(pred_b, pr_1c, "candidate 1c (#3)")
+        r_1c, out_1c = self._run_merge_group_plan(pred_b, spec_cand, trust_at=m2, bound_head=pr_1c)
+        self.assertEqual(r_1c.returncode, 2, r_1c.stdout + r_1c.stderr)
+        self.assertEqual(out_1c, "")
+        self.assertIn("current main", r_1c.stderr)
+
+        # Positive controls: fresh probe PR cut from M2 passes both directly on M2 and behind B.
+        git(self.dir, "checkout", "-q", "--detach", m2)
+        fresh = commit(self.dir, "fresh probe", **{"db/apply_probe_fresh_ctrl.py": "def probe(q): pass\n"})
+        fresh_cand = self._merge_candidate(m2, fresh, "fresh candidate (#4)")
+        r_ok, out_ok = self._run_merge_group_plan(m2, fresh_cand, trust_at=m2, bound_head=fresh)
+        self.assertEqual(r_ok.returncode, 0, r_ok.stdout + r_ok.stderr)
+        self.assertIn("(TEST 1)", r_ok.stdout)
+        self.assertIn("founder | no", r_ok.stdout)
+        self.assertIn("run_attack=true", out_ok)
+
+        spec_fresh_cand = self._merge_candidate(pred_b, fresh, "speculative fresh candidate (#5)")
+        r_spec_ok, out_spec_ok = self._run_merge_group_plan(pred_b, spec_fresh_cand, trust_at=m2, bound_head=fresh)
+        self.assertEqual(r_spec_ok.returncode, 0, r_spec_ok.stdout + r_spec_ok.stderr)
+        self.assertIn("(TEST 1)", r_spec_ok.stdout)
+        self.assertIn("founder | no", r_spec_ok.stdout)
+        self.assertIn("run_attack=true", out_spec_ok)
+
+        # Missing, empty, invalid, and unreadable --bound-head all fail closed without writing GITHUB_OUTPUT.
+        for label, bad_bound in (("missing", None), ("empty", ""), ("non_hex", "not-a-sha"), ("unreadable", "0" * 40)):
+            with self.subTest(bound_head=label):
+                r_bad, out_bad = self._run_merge_group_plan(m2, fresh_cand, trust_at=m2, bound_head=bad_bound)
+                self.assertEqual(r_bad.returncode, 2, r_bad.stdout + r_bad.stderr)
+                self.assertEqual(out_bad, "")
+                self.assertIn("probe enrollment", r_bad.stderr)
+
+
 class CanonPins(Tmp):
     def test_each_recovered_floor_source_requires_its_exact_bytes(self):
         root, tree = Path(ROOT), Path(self.dir)
@@ -2145,6 +4705,11 @@ class CanonPins(Tmp):
 
 
 class Fast(Tmp):
+    def setUp(self):
+        super().setUp()
+        self.enterContext(patch.dict(os.environ, {}, clear=False))
+        os.environ.pop("ROAD_LIVE_ADVISORIES", None)
+
     def repo(self):
         git(self.dir, "init", "-q", "-b", "main")
         put(self.dir, "kept.md", "a\n"); put(self.dir, "gone.md", "a\n"); put(self.dir, "AGENTS.md", "x\n" * 3)
@@ -2604,7 +5169,8 @@ class Fast(Tmp):
         with open(os.path.join(HERE, "path_map.toml"), encoding="utf-8") as fh:
             put(tree, "road/path_map.toml", fh.read())
         put(tree, ".github/CODEOWNERS", codeowners.render(tier.load_map()))
-        put(tree, "road/requirements.txt", DependencyLocks.options + DependencyLocks.pin)
+        for path in ("road/requirements.txt", "packages/spine/requirements-runtime.txt"):
+            put(tree, path, DependencyLocks.options + DependencyLocks.pin)
         put(tree, f"{suite.TESTS}/db_util.py", DependencyLocks.service)
         put(tree, "Dockerfile", "FROM node:26-slim@sha256:" + "a" * 64 + "\n"
             + "FROM python:3.14-slim@sha256:" + "b" * 64 + "\n")
@@ -2724,7 +5290,7 @@ class Fast(Tmp):
             self.assertEqual(self.run_fast(tree)[1]["twin canary"], "note")
         with patch.dict(os.environ, {"TWIN_CANARY_SHA256": "fictional-invalid-setting"}):
             code, checks, _ = self.run_fast(tree)
-        self.assertEqual((code, checks), (1, {"twin canary": "FAIL"}))
+        self.assertEqual((code, checks), (1, {"object inventory": "note", "twin canary": "FAIL"}))
         # Direct WALL-FOUNDER paths (including nested founder rules under crucible/ and exchange/) are skipped as note.
         secret_path = put(tree, "sheets/fictional_secret.txt", canary + "\n")
         put(tree, "crucible/ANSWERS.md", canary + "\n")
@@ -2846,6 +5412,25 @@ class Fast(Tmp):
         self.assertIn(f"--tree={os.path.abspath(tree)}", exec_argv)
         self.assertNotIn("TWIN_CANARY_SHA256", exec_env)
         self.assertNotIn(fingerprint, " ".join(exec_argv))
+        # _git_env() strips TWIN_CANARY_SHA256 alongside GIT_*.
+        with patch.dict(os.environ, {"TWIN_CANARY_SHA256": fingerprint, "GIT_DIR": "/tmp/fake"}):
+            git_env = fast.agent_objects._git_env()
+            self.assertNotIn("TWIN_CANARY_SHA256", git_env)
+            self.assertNotIn("GIT_DIR", git_env)
+        seen_exec.clear()
+        with patch.dict(os.environ, {"TWIN_CANARY_SHA256": fingerprint}), \
+                patch.object(fast.os, "execve", side_effect=fake_execve), \
+                contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(_ReexecCalled):
+                fast.main(["--tree", tree, "--live-advisories"], _allow_execve=True)
+        self.assertIn("--live-advisories", seen_exec[0][1])
+        # Passing --canary-done without TWIN_CANARY_SHA256 must never skip check_objects fail-closed.
+        with patch.dict(os.environ, {"GIT_OBJECT_DIRECTORY": "/tmp/fake"}), \
+                contextlib.redirect_stdout(io.StringIO()) as obj_bypass_out:
+            os.environ.pop("TWIN_CANARY_SHA256", None)
+            self.assertEqual(fast.main(["--tree", tree, "--canary-done"]), 1)
+        self.assertIn("object inventory:", obj_bypass_out.getvalue())
+        self.assertIn("FAIL", obj_bypass_out.getvalue())
         # Passing --canary-done while TWIN_CANARY_SHA256 IS set must never skip the canary watch.
         leaked = put(tree, "leaked_bypass.txt", canary + "\n")
         with patch.dict(os.environ, {"TWIN_CANARY_SHA256": fingerprint}), \
@@ -2912,10 +5497,49 @@ class Fast(Tmp):
         self.assertIn("twin canary: no match in inspected changed names, bytes, and commit messages", done.stdout)
         self.assertNotIn(fingerprint, done.stdout + done.stderr)
 
+    def test_fast_defaults_to_strictly_offline_dependency_watch(self):
+        tree = self.made_tree()
+        forbidden = AssertionError("live advisory network query must not run by default")
+        with (patch.object(fast.advisories, "watch", side_effect=forbidden),
+              patch.object(fast.advisories, "read_public", side_effect=forbidden),
+              patch.object(fast.advisories.debian_images, "read", side_effect=forbidden),
+              patch.object(fast.advisories, "npm_audit", side_effect=forbidden),
+              contextlib.redirect_stdout(io.StringIO()) as output):
+            code = fast.main(["--tree", tree])
+        text = output.getvalue()
+        self.assertEqual(code, 0)
+        self.assertIn("dependency watch: offline mode", text)
+        self.assertIn("check-fast: PASS", text)
+
+    def test_fast_reports_qualified_advisory_and_unavailable_coverage_as_notes(self):
+        tree = self.made_tree()
+        def release(url, *unused):
+            self.assertIn("pypi.org/pypi/example/1.0/json", url)
+            return {"info": {"name": "example", "version": "1.0"},
+                    "vulnerabilities": [{"id": "PYSEC-2026-123"}]}
+        for mode, argv, env in (
+            ("flag", ["--tree", tree, "--live-advisories"], {}),
+            ("env", ["--tree", tree], {"ROAD_LIVE_ADVISORIES": "1"}),
+        ):
+            with (self.subTest(mode=mode),
+                  patch.dict(os.environ, env, clear=False),
+                  patch.object(fast.advisories, "public_pairs", return_value={("example", "1.0")}),
+                  patch.object(fast.advisories, "public_json", side_effect=release),
+                  patch.object(fast.advisories.debian_images, "read", side_effect=OSError("offline")),
+                  contextlib.redirect_stdout(io.StringIO()) as output):
+                code = fast.main(argv)
+            text = output.getvalue()
+            self.assertEqual(code, 0)
+            self.assertIn("WARN PyPI example==1.0", text)
+            self.assertIn("PYSEC-2026-123", text)
+            self.assertIn("UNKNOWN npm", text)
+            self.assertIn("UNKNOWN OCI", text)
+            self.assertIn("check-fast: PASS", text)
+
     def test_check_fast_itself_exits_1_when_a_line_fails_or_a_check_cannot_run(self):
         tree = self.made_tree()
-        every = ["twin canary", "tier", "scan", "expected failures", "road/test_checks.py", "road/test_road.py", "card", "pins", "pii-lint", "entry files",
-                 "size caps", "code owners", "dependency locks", "tests"]
+        every = ["object inventory", "twin canary", "tier", "scan", "expected failures", "road/test_checks.py", "road/test_road.py", "card", "pins", "pii-lint", "entry files",
+                 "size caps", "code owners", "dependency locks", "dependency watch", "tests"]
         code, checks, last = self.run_fast(tree)
         self.assertEqual((code, list(checks)), (0, every))        # every line is run, the scan among them
         self.assertEqual(sorted(set(checks.values())), ["note", "ok"]); self.assertIn("check-fast: PASS", last)
@@ -2937,6 +5561,28 @@ class Fast(Tmp):
         self.assertEqual((code, [c for c, v in checks.items() if v == "FAIL"]), (1, ["tests"]))
         git(tree, "checkout", "-q", "--", f"{suite.TESTS}/test_plain.py")
         self.assertEqual(self.run_fast(tree)[0], 0)                # and the tree as it was passes again
+
+    def test_on_main_refuses_corrupt_include_even_when_path_echoes_missing_message(self):
+        tree = self.made_tree()
+        start = git(tree, "rev-parse", "HEAD")
+        cfg_path = os.path.join(tree, ".git", "config")
+        with open(cfg_path, "r", encoding="utf-8") as fh:
+            orig_cfg = fh.read()
+        for phrase in ("does not exist in", "exists on disk, but not in"):
+            with self.subTest(phrase=phrase):
+                bad_dir = os.path.join(self.dir, phrase)
+                os.makedirs(bad_dir, exist_ok=True)
+                bad_cfg = os.path.join(bad_dir, "bad.cfg")
+                with open(bad_cfg, "w", encoding="utf-8") as fh:
+                    fh.write("not a valid config line\n")
+                try:
+                    with open(cfg_path, "w", encoding="utf-8") as fh:
+                        fh.write(orig_cfg + f'\n[include]\n\tpath = {bad_cfg}\n')
+                    with self.assertRaisesRegex(RuntimeError, "Git could not read the file at the base commit"):
+                        fast.on_main(tree, start, "kept.md")
+                finally:
+                    with open(cfg_path, "w", encoding="utf-8") as fh:
+                        fh.write(orig_cfg)
 
     def test_check_fast_names_only_affected_marks_including_one_removed_with_its_path(self):
         tree = self.made_tree()
@@ -3099,6 +5745,7 @@ class Sample(unittest.TestCase):
                      "packages/spine/pyproject.toml", "Packages/Spine/PyProject.toml",
                      "tools/runner_shadow_test.py", "tools/runner_observation_test.py",
                      "tools/runner_observation.py", "tools/runner_shadow.py",
+                     "tools/suite_weights.tsv",
                      "db/apply_harness.py", "packages/spine/tests/db_util.py",
                      "packages/spine/tests/test_pii.py", "packages/spine/tests/test_fictional_register.py",
                      # Wall-9 (WALL-RULE / WALL-CHECKS / WALL-LAW) + all WALL-* & UNKNOWN from road/path_map.toml
@@ -3107,7 +5754,6 @@ class Sample(unittest.TestCase):
                      ".gitattributes", ".gitignore", ".mcp.json", ".codex/config.toml", ".lfsconfig",
                      "session/harness/cfg.toml",
                      "sheets/x.md", "exchange/founder-lane/x.md",
-                     "PRODUCT_RULINGS.md", "packages/spine/tests/test_prompts.py",
                      "Makefile"):
             with self.subTest(needs=path):
                 self.assertTrue(fast.needs_road_tests([("M", path)], event_name="pull_request"), path)
@@ -3134,9 +5780,27 @@ class Sample(unittest.TestCase):
         self.assertTrue(fast.needs_road_tests([("M", "docs/note.md")], event_name="pull_request",
                                               tree=os.path.join(self.dir, "missing-map")))
         for skipped in ("packages/spine/walk.py", "packages/spine/tests/test_plain.py",
-                        "docs/roadmap.md", "roadmap.md", "web/src/App.tsx"):
+                        "docs/roadmap.md", "roadmap.md", "web/src/App.tsx",
+                        "PRODUCT_RULINGS.md", "packages/spine/tests/test_prompts.py"):
             with self.subTest(skipped=skipped):
                 self.assertFalse(fast.needs_road_tests([("M", skipped)], event_name="pull_request"), skipped)
+        for wall_words in ("PRODUCT_RULINGS.md", "packages/spine/tests/test_prompts.py"):
+            for event in ("merge_group", "push"):
+                with self.subTest(wall_words=wall_words, event=event):
+                    self.assertTrue(fast.needs_road_tests([("M", wall_words)], event_name=event))
+            self.assertTrue(fast.needs_road_tests([("M", wall_words)], event_name="pull_request", force=True))
+        for compound in (
+            "PRODUCT_RULINGS.md/road/tier.py",
+            "PRODUCT_RULINGS.md/PLATFORM_UPDATE_FORMAT.md",
+            "packages/spine/tests/test_prompts.py/road/tier.py",
+            "design/console/DESIGN.md/road/tier.py",
+        ):
+            with self.subTest(compound=compound):
+                self.assertTrue(fast.needs_road_tests([("A", compound)], event_name="pull_request"), compound)
+        self.assertTrue(fast.needs_road_tests(
+            [("D", "PRODUCT_RULINGS.md"), ("A", "PRODUCT_RULINGS.md/road/tier.py")],
+            event_name="pull_request",
+        ))
 
         passing_test = "import unittest\nclass T(unittest.TestCase):\n    def test_ok(self): pass\n"
         for label, edits in (
@@ -3270,8 +5934,8 @@ class Sample(unittest.TestCase):
                          [("road/test_barrier_a.py", "ok"), ("road/test_barrier_b.py", "ok")], ran)
 
     def test_non_road_product_or_test_change_skips_road_tests_and_runs_all_other_checks(self):
-        expected = ["twin canary", "tier", "scan", "expected failures", "road tests", "card", "pins", "pii-lint",
-                    "entry files", "size caps", "code owners", "dependency locks", "tests"]
+        expected = ["object inventory", "twin canary", "tier", "scan", "expected failures", "road tests", "card", "pins", "pii-lint",
+                    "entry files", "size caps", "code owners", "dependency locks", "dependency watch", "tests"]
         note_line = "note    0.0s  road tests: skipped (no road/workflow/law paths changed; still run on push, merge_group, or --force-road-tests)"
         for label, rel, body in (
             ("TEST", f"{suite.TESTS}/test_plain.py",
@@ -3698,7 +6362,7 @@ def merge_group_road_yml():
          "      head: ${{ steps.group.outputs.head || github.event.pull_request.head.sha }}\n"
          "      author: ${{ steps.group.outputs.author || github.event.pull_request.user.login }}\n"),
         ("        with:\n          fetch-depth: 0\n",
-         "        with:\n          ref: ${{ github.event.merge_group.base_sha }}\n          fetch-depth: 0\n"),
+         "        with:\n          ref: refs/heads/main\n          fetch-depth: 0\n"),
         ("      - name: The pull request's commits, as objects (nothing of them is checked out)\n"
          "        env:\n"
          "          HEAD_SHA: ${{ github.event.pull_request.head.sha }}\n"
@@ -3706,7 +6370,13 @@ def merge_group_road_yml():
          "      - name: The change's commits and main's tip, as objects (nothing of them is checked out)\n"
          "        env:\n"
          "          CHANGE_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}\n"
-         '        run: git fetch --no-tags --filter=blob:none origin +refs/heads/main:refs/remotes/origin/main "$CHANGE_SHA"\n'),
+         "          BASE_SHA: ${{ github.event.merge_group.base_sha }}\n"
+         "        run: |\n"
+         '          if [ -n "$BASE_SHA" ]; then\n'
+         '            git fetch --no-tags --filter=blob:none origin +refs/heads/main:refs/remotes/origin/main "$CHANGE_SHA" "$BASE_SHA"\n'
+         "          else\n"
+         '            git fetch --no-tags --filter=blob:none origin +refs/heads/main:refs/remotes/origin/main "$CHANGE_SHA"\n'
+         "          fi\n"),
         ("      - name: What this change needs\n"
          "        id: plan\n"
          "        env:\n"
@@ -3739,11 +6409,12 @@ def merge_group_road_yml():
          "        id: plan\n"
          "        env:\n"
          "          EVENT: ${{ github.event_name }}\n"
+         "          BASE_SHA: ${{ github.event.merge_group.base_sha || 'HEAD' }}\n"
          "          CHANGE_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}\n"
          "          BOUND_HEAD: ${{ steps.group.outputs.head }}\n"
-         '        run: python3 road/decide.py plan --event "$EVENT" --for road --base HEAD --head "$CHANGE_SHA" --bound-head "$BOUND_HEAD"\n'),
+         '        run: python3 road/decide.py plan --event "$EVENT" --for road --base "$BASE_SHA" --head "$CHANGE_SHA" --bound-head "$BOUND_HEAD" --trust-at HEAD\n'),
         ("        with:\n          sparse-checkout: road\n          persist-credentials: false\n",
-         "        with:\n          ref: ${{ github.event.merge_group.base_sha }}\n          sparse-checkout: road\n          persist-credentials: false\n"),
+         "        with:\n          ref: refs/heads/main\n          sparse-checkout: road\n          persist-credentials: false\n"),
         ("          HEAD_SHA: ${{ github.event.pull_request.head.sha }}\n",
          "          HEAD_SHA: ${{ needs.tier.outputs.head }}\n"),
         ("          AUTHOR: ${{ github.event.pull_request.user.login }}\n",
@@ -3760,7 +6431,7 @@ def merge_group_road_yml():
 
 ROAD_IS_MQ = road_has_merge_group()
 ROAD_TABLE = ROAD_TABLE_MQ if ROAD_IS_MQ else ROAD_TABLE_PR
-WITH_VALUES = {"ref": "${{ github.event.merge_group.base_sha }}", "fetch-depth": "0", "filter": "blob:none",
+WITH_VALUES = {"ref": "refs/heads/main", "fetch-depth": "0", "filter": "blob:none",
                "sparse-checkout": "road", "persist-credentials": "false", "python-version": "3.12"}  # the `with:` values the harness holds as written
 HELD = {"needs": {"tier": None, "attack": "tier", "approval": "tier", "road": ["tier", "attack", "approval"]},
         "if": {"tier": None, "road": "always()"},  # the attack's and the approval's `if:` are evaluated
@@ -3793,21 +6464,26 @@ def levels(tree):
 def expression(expr):
     """#1114 (rule 2) & #435: one expression in exactly the grammar road.yml uses: a dotted lookup into
     `github.event_name`, `github.event.*`, `github.repository`, `github.token`, `steps.<id>.outputs.<k>` or
-    `needs.tier.outputs.<k>`, alone, as `<lookup> == '<literal>'`, or as lookups joined by `||`. Anything else
-    (`||` beside `==`, `&&`, `!=`, a function, a literal alone) is refused. -> (the lookups, literal or None)"""
+    `needs.tier.outputs.<k>`, alone, as `<lookup> == '<literal>'`, as lookups joined by `||`, or as
+    `<lookup> || '<literal>'`. Anything else (`||` beside `==`, `&&`, `!=`, a function, a literal alone) is
+    refused. -> (the lookups, literal or None, fallback or None)"""
     found = re.fullmatch(rf"\s*({LOOKUP})\s*(?:==\s*'([^']*)'\s*)?", expr)
     either = re.fullmatch(rf"\s*((?:{LOOKUP})(?:\s*\|\|\s*(?:{LOOKUP}))+)\s*", expr)
-    if not found and not either:
+    fallback = re.fullmatch(rf"\s*({LOOKUP})\s*\|\|\s*'([^']*)'\s*", expr)
+    if not found and not either and not fallback:
         raise AssertionError(f"an expression outside the harness's grammar: {expr!r}")
+    if fallback:
+        return (fallback.group(1),), None, fallback.group(2)
     if either:
-        return tuple(x.strip() for x in either.group(1).split("||")), None
-    return (found.group(1),), found.group(2)
+        return tuple(x.strip() for x in either.group(1).split("||")), None, None
+    return (found.group(1),), found.group(2), None
 
 
 def evaluate(expr, ctx):
     """An expression's value: a lookup that finds nothing is empty, as GitHub's null; `a || b` is the first operand
-    that is not empty, or the last; `==` compares strings without regard to letter case, as GitHub does."""
-    lookups, literal = expression(expr)
+    that is not empty, or the last (including a literal fallback `'...'`); `==` compares strings without regard to
+    letter case, as GitHub does."""
+    lookups, literal, fallback = expression(expr)
     for lookup in lookups:
         value = ctx
         for key in lookup.split("."):
@@ -3815,6 +6491,8 @@ def evaluate(expr, ctx):
         value = "" if value is None else value
         if value != "":
             break
+    if value == "" and fallback is not None:
+        value = fallback
     return value if literal is None else str(value).lower() == literal.lower()
 
 
@@ -4095,9 +6773,9 @@ class Workflows(Tmp):
         self.assertEqual(len(checkout), 1)
         if has_mq:
             self.assertEqual([line.strip() for line in checkout[0][2:] if line.strip()],
-                             ["with:", "ref: ${{ github.event.merge_group.base_sha }}", "sparse-checkout: road", "persist-credentials: false"])
+                             ["with:", "ref: refs/heads/main", "sparse-checkout: road", "persist-credentials: false"])
             self.assertEqual([line.strip() for line in approve if re.search(r"\b(ref|repository|token|fetch-depth|filter):", line)],
-                             ["ref: ${{ github.event.merge_group.base_sha }}"])
+                             ["ref: refs/heads/main"])
         else:
             self.assertEqual([line.strip() for line in checkout[0][2:] if line.strip()],
                              ["with:", "sparse-checkout: road", "persist-credentials: false"])
@@ -4220,7 +6898,10 @@ class Workflows(Tmp):
         # trust at main's tip: under pull_request_target the checkout IS main's tip, and the base is that checkout
         if has_mq:
             self.assertEqual(run_of(road["What this change needs"]),
-                             'python3 road/decide.py plan --event "$EVENT" --for road --base HEAD --head "$CHANGE_SHA" --bound-head "$BOUND_HEAD"')
+                             'python3 road/decide.py plan --event "$EVENT" --for road --base "$BASE_SHA" --head "$CHANGE_SHA" --bound-head "$BOUND_HEAD" --trust-at HEAD')
+            self.assertIn("          BASE_SHA: ${{ github.event.merge_group.base_sha || 'HEAD' }}", road["What this change needs"])
+            self.assertIn("          BASE_SHA: ${{ github.event.merge_group.base_sha }}",
+                          road["The change's commits and main's tip, as objects (nothing of them is checked out)"])
             self.assertIn('git fetch --no-tags --filter=blob:none origin +refs/heads/main:refs/remotes/origin/main "$CHANGE_SHA"',
                           run_of(road["The change's commits and main's tip, as objects (nothing of them is checked out)"]))
         else:
@@ -4274,9 +6955,11 @@ class Workflows(Tmp):
         text = workflow("checks.yml")
         self.assertNotIn("actions/cache", text)
         self.assertIn("no cache.", text)
+        self.assertIn("sixteen jobs", text)
         self.assertIn("two processes each", text)
         suite_lines = jobs_of(text)["suite"]
-        self.assertIn("        group: [1, 2, 3, 4, 5, 6, 7, 8]", suite_lines)
+        self.assertIn("    name: suite ${{ matrix.group }} of 16", suite_lines)
+        self.assertIn("        group: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]", suite_lines)
         suite_steps = {step[0].split("name:", 1)[-1].strip(): step for step in steps("\n".join(suite_lines))}
         self.assertNotIn("Does this job need the console syntax toolchain?", suite_steps)
         npm_step = suite_steps["Install the console syntax toolchain"]
@@ -4285,6 +6968,43 @@ class Workflows(Tmp):
         run_step = suite_steps["One job of the suite"]
         self.assertEqual(run_of(run_step), 'python3 road/suite.py run --tree . --job "$GROUP" --workers 2')
         self.assertIn("Two processes in each job", "\n".join(suite_lines))
+
+    def test_soak_full_ci_workflow_is_main_only_dispatch_walled_and_pinned(self):
+        text = workflow("soak-full-ci.yml")
+        parsed = load_workflow(text)
+        self.assertEqual(list(parsed["on"]), ["workflow_dispatch"])
+        self.assertEqual(parsed["permissions"], {})
+        self.assertNotIn("statuses:", text)
+        self.assertNotIn("checks:", text)
+        self.assertNotIn("secrets.", text)
+        self.assertNotIn("actions/cache", text)
+        found = jobs_of(text)
+        self.assertEqual(list(found), ["fast", "suite", "fixed", "soak"])
+        guard = "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'"
+        for job_id, lines in found.items():
+            self.assertEqual(job_block(lines, "permissions"), ["contents: read"], job_id)
+            expected_if = f"always() && {guard}" if job_id == "soak" else guard
+            self.assertEqual(job_key(lines, "if"), expected_if, job_id)
+        self.assertIn("    name: suite ${{ matrix.group }} of 16", found["suite"])
+        self.assertIn("        group: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]", found["suite"])
+        self.assertEqual(job_key(found["soak"], "needs"), "[fast, suite, fixed]")
+        used = [line.split("uses:", 1)[1].strip() for line in text.split("\n") if re.match(r"\s*(- )?uses:", line)]
+        self.assertTrue(used)
+        for use in used:
+            match = re.fullmatch(r"([\w./-]+)@([0-9a-f]{40})  # v\d+\.\d+\.\d+", use)
+            self.assertTrue(match, use)
+            self.assertEqual(ACTIONS.get(match.group(1)), match.group(2), use)
+        checkouts = [step for step in steps(text) if any("uses: actions/checkout@" in line for line in step)]
+        self.assertEqual(len(checkouts), 6)
+        for step in checkouts:
+            patterns = block(step, "sparse-checkout")
+            self.assertTrue(patterns, step[0])
+            self.assertIn("sparse-checkout-cone-mode: false", [line.strip() for line in step], step[0])
+            self.assertIn("persist-credentials: false", [line.strip() for line in step], step[0])
+            for exclusion in WALLS_OUT:
+                self.assertIn(exclusion, patterns, (step[0], exclusion))
+        runs = [run_of(step) for step in steps(text)]
+        self.assertEqual([r for r in runs if "${{" in r], [])
 
     def test_the_fast_job_checks_out_only_eligible_test_sources_at_its_exact_base(self):
         named = {step[0].split("name:", 1)[-1].strip(): step for step in steps(workflow("checks.yml"))}
@@ -4528,16 +7248,22 @@ class RoadRun(Tmp):
             here = os.path.join(tempfile.mkdtemp(dir=self.dir), "clone")
             if keeps and not ref and not own:  # pull_request_target: whole history, without contents; may fetch by id later
                 git(self.dir, "clone", "-q", "--no-checkout", "--filter=blob:none", "file://" + origin, here)
-            elif keeps:  # merge_group with commit-SHA ref: models actions/checkout@v4 where origin/main is NOT pre-populated
+                target = tip
+            elif keeps:  # explicit ref (e.g. refs/heads/main or SHA): models actions/checkout@v4 without pre-populating origin/main
                 git(self.dir, "init", "-q", here); git(here, "remote", "add", "origin", "file://" + origin)
+                git(here, "config", "--unset-all", "remote.origin.fetch")
                 git(here, "fetch", "-q", "--no-tags", "--filter=blob:none", "origin", ref or own)
+                target = "FETCH_HEAD"
             elif not ref and not own:  # main's tip alone, and nothing more can be fetched
                 git(self.dir, "clone", "-q", "--no-checkout", "--depth", "1", "--single-branch", "--branch", "main",
                     "file://" + origin, here)
-            else:  # that id alone, at depth 1, as actions/checkout fetches a commit it is given
+                target = tip
+            else:  # that ref/id alone, at depth 1, as actions/checkout fetches a ref it is given
                 git(self.dir, "init", "-q", here); git(here, "remote", "add", "origin", "file://" + origin)
+                git(here, "config", "--unset-all", "remote.origin.fetch")
                 git(here, "fetch", "-q", "--no-tags", "--depth", "1", "origin", ref or own)
-            git(here, "checkout", "-q", "--detach", ref or own or tip)
+                target = "FETCH_HEAD"
+            git(here, "checkout", "-q", "--detach", target)
             if not keeps:
                 git(here, "remote", "set-url", "origin", "file://" + os.path.join(self.dir, "no-origin-here.git"))
             for rel, text in self.overlay.items():
@@ -4634,8 +7360,8 @@ SCALARS = (  # (style, text, the value the reader gives, or REFUSED; YAML's own 
 )
 PLAN_RUN_PR = '        run: python3 road/decide.py plan --event pull_request_target --base HEAD --head "$HEAD_SHA"\n'
 PLAN_CMD_PR = 'python3 road/decide.py plan --event pull_request_target --base HEAD --head "$HEAD_SHA"'
-PLAN_RUN_MQ = '        run: python3 road/decide.py plan --event "$EVENT" --for road --base HEAD --head "$CHANGE_SHA" --bound-head "$BOUND_HEAD"\n'
-PLAN_CMD_MQ = 'python3 road/decide.py plan --event "$EVENT" --for road --base HEAD --head "$CHANGE_SHA" --bound-head "$BOUND_HEAD"'
+PLAN_RUN_MQ = '        run: python3 road/decide.py plan --event "$EVENT" --for road --base "$BASE_SHA" --head "$CHANGE_SHA" --bound-head "$BOUND_HEAD" --trust-at HEAD\n'
+PLAN_CMD_MQ = 'python3 road/decide.py plan --event "$EVENT" --for road --base "$BASE_SHA" --head "$CHANGE_SHA" --bound-head "$BOUND_HEAD" --trust-at HEAD'
 PLAN_RUN = PLAN_RUN_MQ if ROAD_IS_MQ else PLAN_RUN_PR
 PLAN_CMD = PLAN_CMD_MQ if ROAD_IS_MQ else PLAN_CMD_PR
 VERDICT_RUN = "        run: python3 road/decide.py verdict --jobs attack,approval\n"
@@ -4922,7 +7648,7 @@ class TheHarness(RoadRun):
         r = self.road("pull_request_target", self.pr(head))
         self.assertEqual([(j, r.jobs[j][0]) for j in r.jobs], [("tier", "success"), ("attack", "success"), ("approval", "success"),
                                                                 ("road", "success")])
-        self.assertEqual(r.refs, dict.fromkeys(("tier", "attack", "approval", "road"), ""))
+        self.assertEqual(r.refs, dict.fromkeys(("tier", "attack", "approval", "road"), "refs/heads/main" if has_mq else ""))
         self.assertEqual(r.calls, [["api", f"repos/o/r/commits/{head}/statuses?per_page=100"]] * 2)
 
     def test_W48_a_step_sees_the_stated_environment_and_nothing_else(self):
@@ -5049,7 +7775,7 @@ class TheHarness(RoadRun):
 
     def probe_a_job_with_no_checkout(self):
         text = workflow("road.yml")
-        ref_line = "          ref: ${{ github.event.merge_group.base_sha }}\n" if road_has_merge_group(text) else ""
+        ref_line = "          ref: refs/heads/main\n" if road_has_merge_group(text) else ""
         checkout = ("      - name: Main's programs\n        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0\n"
                     f"        with:\n{ref_line}          sparse-checkout: road\n          persist-credentials: false\n")
         at = text.index("    steps:\n", text.index("\n  road:\n")) + len("    steps:\n")
@@ -5159,7 +7885,7 @@ QUEUE = ("The queue's settings are not what the road expects: report it on #435 
 BOUND = "This refusal is the road's binding, not a fault found in the change: do not enqueue again; report it on #435 with this run."
 SAID = {  # the routine lines of #435, written here and never read from road/decide.py
     "names": "The merge group names pull request #{n}.",
-    "read_at": "Main's programs were read at {b}, the group's base.",
+    "read_at": "Main's programs were read at {b}, main's tip.",
     "branch": "Refused: the merge group's branch name does not name one pull request into main. The queue's branch names "
               "are GitHub's: report it on #435 with this run.",
     "other": "Refused: the merge group names pull request #{n} but GitHub's record is of #{m}. Report it on #435 with "
@@ -5170,10 +7896,15 @@ SAID = {  # the routine lines of #435, written here and never read from road/dec
              "when it is ready, mark it ready for review and enqueue it again once its checks pass.",
     "draft_unread": "Refused: GitHub's record of pull request #{n} does not say whether it is a draft: the group was not "
                     "judged. Report it on #435 with this run.",
-    "base": "Refused: the merge group's base {b} is not main's tip {m} as this job fetched it. If main moved after the "
-            "group was built, GitHub is expected to build the group again on the new tip; if the entry does not reappear in "
-            "the queue, enqueue it again. If main did not move, a group is built only on main's tip, one pull request at a "
-            "time: " + QUEUE[0].lower() + QUEUE[1:],
+    "base": "Refused: the merge group's base {b} does not descend linearly from main's tip {m} within 5 speculative "
+            "commits. If main moved after the group was built, GitHub is expected to build the group again on the "
+            "new tip; if the entry does not reappear in the queue, enqueue it again. If main did not move, "
+            + QUEUE[0].lower() + QUEUE[1:],
+    "predecessor_wall": "Refused: the merge group's base {b} has an unmerged speculative predecessor ahead of "
+                        "main's tip {m} that touches a protected wall, floor-test, or unknown path. Speculative "
+                        "queue entries behind such an unmerged predecessor must wait for main to advance; once main "
+                        "moves, GitHub is expected to rebuild this entry on the new tip (or enqueue it again if it "
+                        "does not reappear).",
     "nomain": "Refused: this job's fetch of main gave no main, so the merge group's base {b} was not compared with main's "
               "tip: nothing about the change was judged. Report it on #435 with this run.",
     "parents": "Refused: the candidate has {p} parents; a group holds one pull request, squashed onto its base. " + QUEUE,
@@ -5200,8 +7931,10 @@ SAID = {  # the routine lines of #435, written here and never read from road/dec
     "author": "Refused: pull request #{n}'s author is not a GitHub login the road can read. Report it on #435 with this run.",
     "unread": "GitHub's record of pull request #{n} could not be read: nothing about the change was judged, and "
               "enqueuing it again is fine.",
-    "programs": "Refused: the road's programs were read at {p}, not at the merge group's base {b}. The workflow is not "
-                "what the road expects: report it on #435 with this run; do not enqueue again.",
+    "programs": "Refused: the road's programs were read at {p}, not at main's tip {b}. If main moved between "
+                "checkout and fetch, GitHub may rebuild the group on the new tip; if the entry does not reappear in "
+                "the queue, enqueue it again. If main did not move, the workflow is not what the road expects: "
+                "report it on #435 with this run; do not enqueue again.",
     "parent": "Refused: the candidate's parent {p} is not the merge group's base {b}; a group holds one pull request, "
               "squashed onto its base. " + QUEUE,
     "head": "Refused: GitHub's record of pull request #{n} names no head commit the road can read. Report it on #435 "
@@ -5257,7 +7990,7 @@ class MergeGroup(RoadRun):
         self.assertIn(SAID["names"].format(n=self.N), summary.splitlines())
         self.assertIn(SAID["read_at"].format(b=self.base), summary.splitlines())
         self.assertIn(SAID["bound"].format(n=self.N, h=head, b=self.base), summary.splitlines())
-        self.assertEqual(r.refs, dict.fromkeys(("tier", "attack", "approval", "road"), self.base))  # never the candidate
+        self.assertEqual(r.refs, dict.fromkeys(("tier", "attack", "approval", "road"), "refs/heads/main"))  # never the candidate
         self.assertEqual([r.jobs[j][0] for j in ("attack", "approval", "road")], ["success", "success", "success"])
         self.assertEqual(r.calls, [["api", f"repos/o/r/pulls/{self.N}"]] + [self.statuses_call(head)] * 2)
         # the control: a success on the candidate commit is nothing; the bound head's own record is what counts
@@ -5272,7 +8005,7 @@ class MergeGroup(RoadRun):
         head = self.pull()
         self.serve(head, statuses={head: [status("success", "attacked", "reviewer-bot", head)]})
         r = self.road("pull_request_target", {"pull_request": {"number": self.N, "head": {"sha": head}, "user": {"login": "the-maker"}}})
-        self.assertEqual(r.refs, dict.fromkeys(("tier", "attack", "approval", "road"), ""))  # main's tip, as today
+        self.assertEqual(r.refs, dict.fromkeys(("tier", "attack", "approval", "road"), "refs/heads/main"))  # protected main's tip
         self.assertEqual((r.jobs["tier"][0], r.jobs["tier"][1]["head"], r.jobs["tier"][1]["author"]), ("success", head, "the-maker"))
         self.assertEqual((r.jobs["attack"][0], r.jobs["approval"][0], r.jobs["road"][0]), ("success", "failure", "failure"))
         self.assertIn("add a line that names the approval to the pull request's description", r.jobs["approval"][2])
@@ -5286,7 +8019,7 @@ class MergeGroup(RoadRun):
         r = self.road("merge_group", self.group(self.base, cand))
         self.assertNotIn("PLANTED", r.calls)
         self.assertEqual([(j, r.jobs[j][0]) for j in r.jobs], [("tier", "success"), ("attack", "success"), ("road", "success")])
-        self.assertEqual(r.refs, dict.fromkeys(("tier", "attack", "road"), self.base))
+        self.assertEqual(r.refs, dict.fromkeys(("tier", "attack", "road"), "refs/heads/main"))
         # and `group` itself refuses when the programs were not read at the group's base
         here = os.path.join(self.dir, "elsewhere")
         git(self.dir, "clone", "-q", self.work, here); git(here, "checkout", "-q", "--detach", self.start)
@@ -5356,12 +8089,18 @@ class MergeGroup(RoadRun):
         self.refused(self.road("merge_group", self.group(self.base, two)), "parents", p=2)
         other = self.squash(self.start, head)                                            # one parent, not the base
         self.refused(self.road("merge_group", self.group(self.base, other)), "parent", p=self.start, b=self.base)
-        git(self.work, "checkout", "-q", "--detach", self.base)                          # an entry ahead, not landed
-        ahead = self.squash(self.base, commit(self.work, "another change (#6)", **{"docs/b.md": "b\n"}))
+        # an unrelated branch (does not descend from main's tip) is refused by "base"
+        git(self.work, "checkout", "-q", "--detach", self.start)
+        unrelated = commit(self.work, "unrelated branch (#6)", **{"docs/b.md": "b\n"})
         git(self.work, "checkout", "-q", "main")
-        self.group(self.base, ahead, n=6)
-        behind = self.squash(ahead, head)
-        self.refused(self.road("merge_group", self.group(ahead, behind)), "base", b=ahead, m=self.base)
+        self.group(self.start, unrelated, n=6)
+        behind_unrelated = self.squash(unrelated, head)
+        self.refused(self.road("merge_group", self.group(unrelated, behind_unrelated)), "base", b=unrelated, m=self.base)
+        # a speculative predecessor touching road/ is refused by "predecessor_wall"
+        wall_pred = self.plumbed(self.base, {"road/notes.md": "wall\n"}, "wall predecessor (#8)")
+        self.group(self.base, wall_pred, n=8)
+        behind_wall = self.squash(wall_pred, head)
+        self.refused(self.road("merge_group", self.group(wall_pred, behind_wall)), "predecessor_wall", b=wall_pred, m=self.base)
 
     def test_a_candidate_gits_own_merge_cannot_build_is_refused_as_the_roads_binding(self):
         git(self.work, "checkout", "-q", "main")

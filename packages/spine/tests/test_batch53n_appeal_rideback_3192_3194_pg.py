@@ -886,8 +886,49 @@ class Batch53NAppealRideBackPgTest(unittest.TestCase):
         t_ap.join(timeout=5.0)
 
         self.assertEqual(len(approve_out), 1)
-        self.assertIsInstance(approve_out[0], ValueError)
-        self.assertIn("elevated", str(approve_out[0]))
+        # Pre-routing elevated card (implicated_refs IS NULL) fails closed with
+        # LookupError (flat 404, no 409 elevated oracle).
+        self.assertIsInstance(approve_out[0], LookupError)
+
+        # (a2) approve() racing retro-elevation on a routed card with disjoint
+        # implicated_refs -> blocks on reports FOR SHARE, then askable() refuses "elevated".
+        with _app_conn(T1) as conn:
+            card_a2, rep_a2 = self._seed_ride_back_card(conn, phone="+12015550195")
+            with conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE spine.cards SET implicated_refs = %s "
+                    "WHERE tenant_id = %s AND card_id = %s",
+                    (["other-operator"], T1, card_a2),
+                )
+        ev_a2_locked, ev_a2_rel = threading.Event(), threading.Event()
+        t_el_a2 = threading.Thread(target=elevate, args=(rep_a2, ev_a2_locked, ev_a2_rel))
+        t_el_a2.start()
+        self.assertTrue(ev_a2_locked.wait(timeout=5.0))
+        approve_a2_out: list[object] = []
+
+        def run_approve_a2():
+            try:
+                with _app_conn(T1) as c_ap2:
+                    approve_a2_out.append(
+                        ride_back.approve(
+                            c_ap2, tenant_id=T1, card_id=card_a2,
+                            approver_ref="dean-rivera",
+                            reason="Fictional racing approval (routed).",
+                        )
+                    )
+            except Exception as exc:  # noqa: BLE001
+                approve_a2_out.append(exc)
+
+        t_ap2 = threading.Thread(target=run_approve_a2)
+        t_ap2.start()
+        time.sleep(0.25)
+        ev_a2_rel.set()
+        t_el_a2.join(timeout=5.0)
+        t_ap2.join(timeout=5.0)
+
+        self.assertEqual(len(approve_a2_out), 1)
+        self.assertIsInstance(approve_a2_out[0], ValueError)
+        self.assertIn("elevated", str(approve_a2_out[0]))
 
         # (b) _send_one() racing retro-elevation -> withdrawn, 0 SMS sent
         with _app_conn(T1) as conn:

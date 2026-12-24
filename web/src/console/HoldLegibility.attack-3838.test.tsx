@@ -1,59 +1,19 @@
 // @vitest-environment node
 /// <reference types="vite/client" />
-// Adversarial review attack test for PR #3838 (`ui/hold-legibility`, head dff7dc93).
+// Adversarial review attack test for PR 3838 (`ui/hold-legibility`, head dff7dc93).
 // Intended repo-relative path: web/src/console/HoldLegibility.attack-3838.test.tsx
 //
 // Proves in real headless Chromium (`forced-colors: active`, dark & light) that
-// PR #3838's `@media (forced-colors: active)` rule on `.console .signhold:disabled`
+// PR 3838's `@media (forced-colors: active)` rule on `.console .signhold:disabled`
 // omits `:not(.holding)` and fails to preserve `ButtonText` on `:disabled.holding`:
 // clearing `#freeze-reason` mid-hold on FreezeSwitch (Stop or Lift) leaves the
 // 3,000 ms hold timer armed and committing while painting action title, signer
 // `<small>`, border, and filling `.holdring` in `GrayText` (disabled system ink).
-import { spawn } from 'node:child_process'
-import { execFile } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { setTimeout as delay } from 'node:timers/promises'
-import { promisify } from 'node:util'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { chromiumPlatformArguments, findChromium } from '../a11y.chromium.mjs'
+import { findChromium } from '../a11y.chromium.mjs'
+import { buildApp, delay, withCdpPage, type BuiltApp, type CdpCall } from './HoldLegibility.browser.mjs'
 import consoleShellCss from './console-shell.css?raw'
-
-const execFileAsync = promisify(execFile)
-
-const buildSource = `
-  import { build } from 'vite'
-  const { output } = await build({
-    configFile: 'vite.config.ts', configLoader: 'runner', envDir: false, logLevel: 'error',
-    plugins: [{
-      name: 'attack-3838-entry',
-      resolveId(id) {
-        if (id === 'attack-3838-entry' || id === 'attack-3838-history') return id
-      },
-      load(id) {
-        if (id === 'attack-3838-entry') return "import 'attack-3838-history'; import '/src/main.tsx'"
-        if (id === 'attack-3838-history') return \`
-          import { createMemoryHistory } from '@tanstack/react-router'
-          import { router } from '/src/router'
-          router.update({ history: createMemoryHistory({ initialEntries: ['/console'] }) })
-        \`
-      }
-    }],
-    build: {
-      write: false, cssCodeSplit: false, modulePreload: false,
-      rolldownOptions: { input: 'attack-3838-entry', output: { format: 'iife', codeSplitting: false } }
-    }
-  })
-  const code = output.find(file => file.type === 'chunk' && file.isEntry)?.code
-  const css = output.find(file => file.type === 'asset' && file.fileName.endsWith('.css'))?.source
-  if (!code || !css) throw new Error('Missing entry or styles')
-  process.stdout.write(JSON.stringify({ code, css: Buffer.from(css).toString('utf8') }))
-`
-
-type BuiltApp = { code: string; css: string }
-type CdpCall = (method: string, params?: Record<string, unknown>) => Promise<Record<string, unknown>>
 
 function consoleFixtures(frozen: boolean): Record<string, unknown> {
   const at = '2026-12-20T18:12:03.000Z'
@@ -107,64 +67,6 @@ function consoleFixtures(frozen: boolean): Record<string, unknown> {
   }
 }
 
-async function withCdpPage<T>(command: string, fn: (cdp: CdpCall) => Promise<T>): Promise<T> {
-  const dir = mkdtempSync(join(tmpdir(), 'libration-attack-3838-'))
-  const child = spawn(command, [
-    '--headless', ...chromiumPlatformArguments(), '--disable-gpu',
-    '--remote-debugging-pipe', '--no-first-run', '--disable-background-networking',
-    '--disable-component-update', '--disable-sync', '--disable-background-timer-throttling',
-    '--host-resolver-rules=MAP * ~NOTFOUND',
-    `--user-data-dir=${join(dir, 'profile')}`,
-    'about:blank',
-  ], {
-    env: { PATH: process.env.PATH, HOME: dir, TMPDIR: dir, MAC_CHROMIUM_TMPDIR: dir },
-    stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'],
-  })
-  const tx = child.stdio[3] as NodeJS.WritableStream
-  const rx = child.stdio[4] as NodeJS.ReadableStream
-  let nextId = 1
-  let buf = Buffer.alloc(0)
-  const pending = new Map<number, { resolve: (v: Record<string, unknown>) => void; reject: (e: Error) => void }>()
-  rx.on('data', (chunk: Buffer) => {
-    buf = Buffer.concat([buf, chunk])
-    let nul
-    while ((nul = buf.indexOf(0)) !== -1) {
-      const msg = JSON.parse(buf.subarray(0, nul).toString('utf8'))
-      buf = buf.subarray(nul + 1)
-      if (msg.id && pending.has(msg.id)) {
-        const entry = pending.get(msg.id)!
-        pending.delete(msg.id)
-        if (msg.error) entry.reject(new Error(msg.error.message || JSON.stringify(msg.error)))
-        else entry.resolve(msg.result ?? {})
-      }
-    }
-  })
-  const send = (method: string, params: Record<string, unknown> = {}, sessionId?: string) =>
-    new Promise<Record<string, unknown>>((resolve, reject) => {
-      const id = nextId++
-      pending.set(id, { resolve, reject })
-      const payload = sessionId ? { id, method, params, sessionId } : { id, method, params }
-      tx.write(Buffer.from(JSON.stringify(payload) + '\0'))
-    })
-  try {
-    const listed = await send('Target.getTargets')
-    const infos = (listed.targetInfos as Array<{ type: string; targetId: string }>) ?? []
-    const targetId = infos.find(t => t.type === 'page')?.targetId
-      ?? String((await send('Target.createTarget', { url: 'about:blank' })).targetId)
-    const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true })
-    const cdp: CdpCall = (m, p = {}) => send(m, p, String(sessionId))
-    await cdp('Page.enable')
-    await cdp('Runtime.enable')
-    await cdp('Network.enable')
-    await cdp('Network.setBlockedURLs', { urls: ['http://*', 'https://*', 'ws://*', 'wss://*'] })
-    return await fn(cdp)
-  } finally {
-    try { await send('Browser.close') } catch {}
-    try { child.kill('SIGKILL') } catch {}
-    rmSync(dir, { recursive: true, force: true })
-  }
-}
-
 async function evalJs<T>(cdp: CdpCall, expression: string): Promise<T> {
   const res = await cdp('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
   if (res.exceptionDetails) {
@@ -173,7 +75,7 @@ async function evalJs<T>(cdp: CdpCall, expression: string): Promise<T> {
   return (res.result as { value: T }).value
 }
 
-describe('PR #3838 attack — forced-colors: active mid-hold disabled state (:disabled.holding)', () => {
+describe('PR 3838 attack — forced-colors: active mid-hold disabled state (:disabled.holding)', () => {
   let command = ''
   let app: BuiltApp
 
@@ -183,12 +85,7 @@ describe('PR #3838 attack — forced-colors: active mid-hold disabled state (:di
       throw new Error(`Chromium unavailable for attack test: ${browser.error}`)
     }
     command = browser.command
-    const { stdout } = await execFileAsync(
-      process.execPath,
-      ['--input-type=module', '-e', buildSource],
-      { cwd: process.cwd(), maxBuffer: 64 * 1024 * 1024 },
-    )
-    app = JSON.parse(stdout) as BuiltApp
+    app = await buildApp()
   }, 60_000)
 
   afterAll(() => {

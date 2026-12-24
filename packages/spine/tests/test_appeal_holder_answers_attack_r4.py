@@ -529,7 +529,8 @@ class AppealPageClockSafety(unittest.TestCase):
         self.assertIn(") SELECT o.handle FROM candidate ", recipient_sql)
         self.assertIn("ap.created_at", recipient_sql)
         self.assertEqual(set(recipient_params),
-                         {"t", "appeal", "non_contested"})
+                         {"t", "appeal", "non_contested", "page_card_id"})
+        self.assertNotIn("created_at", recipient_params)
         self.assertEqual(conn.queries[2][1][4], SECOND)
 
     def test_repeat_alarm_fold_and_non_adverse_acts_contract(self):
@@ -618,11 +619,14 @@ class AppealPageClockSafety(unittest.TestCase):
                 self._last_sql = sql
 
             def fetchone(self):
-                if getattr(self, "_last_sql", "") in (
+                last = getattr(self, "_last_sql", "")
+                if last in (
                     "SHOW transaction_isolation",
                     "SHOW default_transaction_isolation",
                 ):
                     return ("read committed",)
+                if last == "SELECT spine.current_tenant()":
+                    return (tenant,)
                 return self._ones.pop(0)
 
             def fetchall(self):
@@ -635,12 +639,14 @@ class AppealPageClockSafety(unittest.TestCase):
             ones=[
                 (2, OPS, base.EP_PRIMARY),          # _roster
                 (DEAN, base.EP_BACKUP),             # _roster_backup
+                (APPEAL_KIND, aid, card, card, None),  # _lock_page_w63_context meta
+                (card, None),                       # _lock_page_w63_context appeals FOR SHARE
                 (None, None),                       # _lock_page
                 (uuid.uuid4(),),                    # INSERT attempt RETURNING
                 (pid, "backup", 1, "fake", 2),      # _settle UPDATE
                 (card, DEAN),                       # _settle SELECT
             ],
-            alls=[[], [], [], [(pid, APPEAL_KIND, OKAFOR, False, True)]],
+            alls=[[], [], [], [], [(pid, APPEAL_KIND, OKAFOR, None, False, True)]],
         )
         with mock.patch.object(page_delivery, "send_frozen",
                                return_value=(False, False)):
@@ -659,7 +665,7 @@ class AppealPageClockSafety(unittest.TestCase):
                 (None, None),               # _lock_page in _manual_unroutable
                 (pid,),                     # INSERT manual_required RETURNING
             ],
-            alls=[[], [], [], [(pid, APPEAL_KIND, SECOND, False, False)]],
+            alls=[[], [], [], [], [(pid, APPEAL_KIND, SECOND, None, False, False)]],
         )
         with mock.patch.object(page_delivery, "send_frozen",
                                return_value=(False, False)), \
@@ -682,16 +688,21 @@ class AppealPageClockSafety(unittest.TestCase):
         # (d) _escalate_one for APPEAL_KIND skips blocked backup -> manual.
         c_esc = _Conn(
             ones=[
-                (None, "2026-12-06T00:00:00Z"),  # _lock_page
-                None,                            # eligible backup -> None (single-snapshot #3468)
-                (pid,),                          # INSERT manual_required
+                (APPEAL_KIND, aid, card, card, None),  # _lock_page_w63_context meta
+                (card, None),                          # _lock_page_w63_context appeals FOR SHARE
+                (None, "2026-12-06T00:00:00Z"),        # _lock_page
+                None,                                  # eligible backup -> None (single-snapshot #3468)
+                (pid,),                                # INSERT manual_required
             ],
             alls=[[("backup",)]],
         )
         with mock.patch.object(page_delivery, "assert_session_tenant"):
             self.assertEqual(page_delivery._escalate_one(c_esc, tenant, pid),
                              "manual")
-        self.assertIn("spine.appeals ap", c_esc.calls[5][0])
+        self.assertTrue(
+            any("spine.appeals ap" in s and "max(m.revision)" in s
+                for s, _ in c_esc.calls),
+            c_esc.calls)
 
     def test_direct_to_backup_stale_cascade_and_blank_backup_endpoint_fallback(
             self):
@@ -736,11 +747,14 @@ class AppealPageClockSafety(unittest.TestCase):
                 self._last_sql = sql
 
             def fetchone(self):
-                if getattr(self, "_last_sql", "") in (
+                last = getattr(self, "_last_sql", "")
+                if last in (
                     "SHOW transaction_isolation",
                     "SHOW default_transaction_isolation",
                 ):
                     return ("read committed",)
+                if last == "SELECT spine.current_tenant()":
+                    return (tenant,)
                 return self._ones.pop(0)
 
             def fetchall(self):
@@ -779,12 +793,14 @@ class AppealPageClockSafety(unittest.TestCase):
                 ones=[
                     (2, OPS, base.EP_PRIMARY),            # _roster
                     (DEAN, "   "),                        # _roster_backup
+                    (APPEAL_KIND, aid, card, card, None),  # _lock_page_w63_context meta
+                    (card, None),                         # _lock_page_w63_context appeals FOR SHARE
                     (None, None),                         # _lock_page
                     (uuid.uuid4(),),                      # INSERT attempt
                     (str(pid), "primary", 1, "fake", 2),  # _settle UPDATE
                     (card, OPS),                          # _settle SELECT
                 ],
-                alls=[[], [], [], [(str(pid), APPEAL_KIND, DEAN, True, True)]],
+                alls=[[], [], [], [], [(str(pid), APPEAL_KIND, DEAN, None, True, True)]],
             )
             with mock.patch.object(page_delivery, "send_frozen",
                                    return_value=(False, False)):

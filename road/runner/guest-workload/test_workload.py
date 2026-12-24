@@ -75,11 +75,11 @@ class GuestWorkload(unittest.TestCase):
         path.write_bytes(data.encode("utf-8"))
 
     def stage_road_suite(self):
-        for name in ("suite.py", "runner/guest-image/database_image.py"):
+        for name in ("suite.py", "unittest_receipt.py", "runner/guest-image/database_image.py"):
             target = self.checkout / "road" / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(HERE.parents[1] / name, target)
-        self.write("road/suite_weights.tsv", "")
+        self.write("tools/suite_weights.tsv", "")
 
     def git(self, cwd, *args):
         return subprocess.check_output(["/usr/bin/git", "-C", str(cwd), "-c", "user.name=Fictional",
@@ -128,7 +128,7 @@ class GuestWorkload(unittest.TestCase):
                     '    def test_ordinary(self):\n'
                     f'        self.assertFalse({number} == 4 and Path("red.txt").exists())\n')
             self.write(f"packages/spine/tests/test_guest_fixture_{number:02}.py", body)
-        self.git(self.checkout, "add", "road", "packages")
+        self.git(self.checkout, "add", "road", "packages", "tools")
         self.git(self.checkout, "commit", "-qm", "Fictional ordinary unittest modules")
         self.sha = self.git(self.checkout, "rev-parse", "HEAD").strip()
         stage, prepared = self.prepare(self.pack())
@@ -186,7 +186,7 @@ class GuestWorkload(unittest.TestCase):
         self.write("db/apply_harness.py", oracle)
         self.write("evals/run_evals.py", 'GATES = [("db-apply", "python3 db/apply_harness.py")]\n'
                    'GATE_CHECKS = []\nGATE_CHECK_WAIVERS = []\n')
-        self.git(self.checkout, "add", "road", "packages", "db", "evals")
+        self.git(self.checkout, "add", "road", "packages", "db", "evals", "tools")
         self.git(self.checkout, "commit", "-qm", "Fictional immutable database reference")
         self.sha = self.git(self.checkout, "rev-parse", "HEAD").strip()
         for phase, group, phase_args, marker in (
@@ -260,6 +260,120 @@ class GuestWorkload(unittest.TestCase):
         self.assertEqual(refused.returncode, 70)
         self.assertIn("archive path", refused.stderr)
         self.assertFalse(path.exists())
+
+    def test_long_and_utf8_pax_paths_pack_extract_and_index_cleanly(self):
+        long_name = "docs/" + "fictional-long-name-" * 6 + ".md"
+        utf8_name = "docs/équipe.txt"
+        self.write(long_name, "fictional long-path contents\n")
+        self.write(utf8_name, "fictional utf8 contents\n")
+        self.git(self.checkout, "add", long_name, utf8_name)
+        self.git(self.checkout, "commit", "-qm", "Fictional PAX long and UTF-8 paths")
+        self.sha = self.git(self.checkout, "rev-parse", "HEAD").strip()
+        image = self.pack()
+        stage, prepared = self.prepare(image, name="prepared-pax")
+        self.assertEqual(prepared.returncode, 0, prepared.stderr)
+        tree = stage / "tree"
+        self.assertEqual((tree / long_name).read_bytes(), b"fictional long-path contents\n")
+        self.assertEqual((tree / utf8_name).read_bytes(), b"fictional utf8 contents\n")
+        self.assertEqual(self.git(tree, "ls-files", "-z"), self.git(self.checkout, "ls-files", "-z"))
+        self.assertIn(long_name + "\0", self.git(tree, "ls-files", "-z"))
+
+    def test_pax_negative_cases_are_refused(self):
+        manifest_bytes = json.dumps(
+            {"schema": "libration-job-input-1", "sha": self.sha, "job": "fixed", "group": None},
+            separators=(",", ":"),
+        ).encode("ascii") + b"\n"
+        long_path = "tree/docs/" + "fictional-long-name-" * 6 + ".md"
+
+        def write_raw(name, chunks):
+            raw = b"".join(chunks)
+            raw += bytes(2 * tarfile.BLOCKSIZE)
+            raw += bytes(-len(raw) % tarfile.RECORDSIZE)
+            target = self.stage / f"{name}.raw"
+            target.write_bytes(raw)
+            return target
+
+        def ustar_block(path, data, mode=0o644):
+            info = tarfile.TarInfo(path)
+            info.mode = mode
+            info.size = len(data)
+            pad = -len(data) % tarfile.BLOCKSIZE
+            return info.tobuf(format=tarfile.USTAR_FORMAT, encoding="utf-8", errors="strict") + data + bytes(pad)
+
+        def pax_record(key, value):
+            body = f" {key}={value}\n".encode("utf-8")
+            length = len(body) + len(str(len(body)))
+            while len(f"{length}".encode("ascii") + body) != length:
+                length = len(f"{length}".encode("ascii") + body)
+            return f"{length}".encode("ascii") + body
+
+        def xhd_block(records, *, kind=tarfile.XHDTYPE, name="PaxHeader/fictional"):
+            payload = b"".join(records)
+            info = tarfile.TarInfo(name)
+            info.type = kind
+            info.size = len(payload)
+            pad = -len(payload) % tarfile.BLOCKSIZE
+            return info.tobuf(format=tarfile.USTAR_FORMAT, encoding="utf-8", errors="strict") + payload + bytes(pad)
+
+        manifest_chunk = ustar_block("manifest.json", manifest_bytes, mode=0o444)
+        canon_long = tarfile.TarInfo(long_path)
+        canon_long.mode = 0o644
+        canon_long.size = 4
+        canon_long_hdr = canon_long.tobuf(format=tarfile.PAX_FORMAT, encoding="utf-8", errors="strict")
+        long_data = b"ok!\n" + bytes(-4 % tarfile.BLOCKSIZE)
+
+        # (a) Global PAX header (XGLTYPE)
+        global_pax = write_raw("global-pax", [
+            manifest_chunk,
+            xhd_block([pax_record("path", long_path)], kind=tarfile.XGLTYPE),
+            ustar_block("tree/src/example.txt", b"ok!\n"),
+        ])
+        # (b) Extra PAX key (mtime alongside path)
+        extra_key = write_raw("extra-key", [
+            manifest_chunk,
+            xhd_block([pax_record("path", long_path), pax_record("mtime", "1")]),
+            canon_long_hdr[-tarfile.BLOCKSIZE:],
+            long_data,
+        ])
+        # (c) Unnecessary PAX header on a short ASCII path
+        short_pax = write_raw("short-pax", [
+            manifest_chunk,
+            xhd_block([pax_record("path", "tree/src/example.txt")]),
+            ustar_block("tree/src/example.txt", b"ok!\n"),
+        ])
+        # (d) Nested / duplicate PAX headers
+        nested_pax = write_raw("nested-pax", [
+            manifest_chunk,
+            canon_long_hdr[:-tarfile.BLOCKSIZE],
+            canon_long_hdr,
+            long_data,
+        ])
+        # (e) Non-canonical / forged PAX header bytes (altered PaxHeader name)
+        forged_pax = write_raw("forged-pax", [
+            manifest_chunk,
+            xhd_block([pax_record("path", long_path)], name="PaxHeader/forged"),
+            canon_long_hdr[-tarfile.BLOCKSIZE:],
+            long_data,
+        ])
+        # (f) PAX header on manifest.json
+        manifest_pax = write_raw("manifest-pax", [
+            xhd_block([pax_record("path", "manifest.json")]),
+            manifest_chunk,
+            ustar_block("tree/src/example.txt", b"ok!\n"),
+        ])
+
+        for label, image in (
+            ("global", global_pax),
+            ("extra-key", extra_key),
+            ("short-pax", short_pax),
+            ("nested-pax", nested_pax),
+            ("forged-pax", forged_pax),
+            ("manifest-pax", manifest_pax),
+        ):
+            with self.subTest(case=label):
+                dest, refused = self.prepare(image, name=f"refused-{label}")
+                self.assertEqual(refused.returncode, 70, refused.stdout + refused.stderr)
+                self.assertFalse(dest.exists())
 
     def test_boot_entry_refuses_on_workstation_before_device_or_engine_access(self):
         denied = self.cli(SUPERVISOR, "run")

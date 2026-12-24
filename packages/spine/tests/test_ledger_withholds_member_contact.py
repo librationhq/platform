@@ -876,6 +876,10 @@ SQL_HUMAN_ACTOR_SITES = {
     # reads `'human'` only (header comment + event_staging/events actor-type
     # checks); it stages and seals nothing, so no literal here.
     "0153_appeal_answered_requires_sealed_event.sql": (3, 0, frozenset()),
+    # (issue #814) per-card appeal fence trigger on `spine.event_staging`
+    # reads `'human'` only (header comment + `_actor->>'type' = 'human'`
+    # guard); it stages and seals nothing, so no literal here.
+    "0169_appeal_per_card_fence.sql": (2, 0, frozenset()),
 }
 SQL_HUMAN_LITERALS = frozenset().union(
     *(lits for _h, _s, lits in SQL_HUMAN_ACTOR_SITES.values()))

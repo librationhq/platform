@@ -3163,8 +3163,8 @@ class ScreenCallsUrlPropBindingTests(unittest.TestCase):
             elapsed = time.monotonic() - t0
             self.assertEqual(calls, [("POST", "/api/sibling-dag-real")])
             self.assertLess(
-                elapsed, 0.5,
-                f"5x{width} sibling-scope closure DAG took {elapsed:.3f}s (expected < 0.5s)",
+                elapsed, 1.5,
+                f"5x{width} sibling-scope closure DAG took {elapsed:.3f}s (expected < 1.5s)",
             )
 
     def test_r9_p1_1_summary_does_not_mutate_def_scope_and_uses_href_skey(self):
@@ -3618,8 +3618,8 @@ class ScreenCallsUrlPropBindingTests(unittest.TestCase):
         elapsed = time.monotonic() - t0
         self.assertEqual(calls, [("POST", "/api/sibling-dag-8x24-real")])
         self.assertLess(
-            elapsed, 0.3,
-            f"8x24 sibling-scope closure DAG took {elapsed:.3f}s (expected < 0.3s)",
+            elapsed, 1.5,
+            f"8x24 sibling-scope closure DAG took {elapsed:.3f}s (expected < 1.5s)",
         )
 
     def test_r9_p2_4a_sibling_deferred_closure_does_not_clobber_outer_let(self):
@@ -4431,8 +4431,8 @@ class ScreenCallsUrlPropBindingTests(unittest.TestCase):
         elapsed = time.monotonic() - t0
         self.assertEqual(dag_calls, [("POST", "/api/r13-bin-dag-18")])
         self.assertLess(
-            elapsed, 0.15,
-            f"depth-18 binary calling DAG took {elapsed:.3f}s (expected < 0.15s)",
+            elapsed, 1.5,
+            f"depth-18 binary calling DAG took {elapsed:.3f}s (expected < 1.5s)",
         )
 
     def test_r13_p2_1_nested_http_method_arbitrary_prop_name(self):

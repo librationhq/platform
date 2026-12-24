@@ -107,7 +107,15 @@ def _tx_status_label(tx_status: object) -> str:
 
 def _canonical_tenant_id(tenant_id: object) -> str:
     """Validate and canonicalize `tenant_id` without reflecting raw input (#3441)."""
-    if type(tenant_id) is not str and type(tenant_id) is not uuid.UUID:
+    if type(tenant_id) is uuid.UUID:
+        try:
+            raw_int = tenant_id.int
+        except AttributeError:
+            raw_int = None
+        if type(raw_int) is not int or raw_int < 0 or raw_int >= (1 << 128):
+            raise ValueError("tenant_id must be a canonical UUID")
+        return str(uuid.UUID(int=raw_int))
+    if type(tenant_id) is not str:
         raise ValueError(
             "tenant_id must be a valid UUID (hyphenated, 32-hex, or braced)"
         )
@@ -574,14 +582,22 @@ class SeriousEventPosture(BaseModel):
             )
 
         if self.this_seat is not None:
-            if self.this_seat.posture_scope == "none" and has_episodes:
-                raise ValueError(
-                    "this_seat.posture_scope='none' must not carry live episodes"
-                )
-            if self.this_seat.posture_scope == "zone_scoped":
+            if self.this_seat.posture_scope == "none":
+                for ep in self.episodes:
+                    if (
+                        ep.scope_zone is None
+                        or ep.scope_zone.casefold() not in RESERVED_SCOPE_ZONES
+                    ):
+                        raise ValueError(
+                            "this_seat.posture_scope='none' must not carry live episodes"
+                        )
+            elif self.this_seat.posture_scope == "zone_scoped":
                 allowed = set(self.this_seat.allowed_zones)
                 for ep in self.episodes:
-                    if ep.scope_zone is None or ep.scope_zone not in allowed:
+                    if ep.scope_zone is None or (
+                        ep.scope_zone not in allowed
+                        and ep.scope_zone.casefold() not in RESERVED_SCOPE_ZONES
+                    ):
                         raise ValueError(
                             f"zone_scoped posture episode scope_zone={ep.scope_zone!r} "
                             "is outside this_seat.allowed_zones"
@@ -690,14 +706,36 @@ def _is_activatable_scope_zone(zone: object) -> bool:
     return True
 
 
-def _classify_authorized_scopes(rows) -> tuple[bool, frozenset[str]]:
+def _is_visible_scope_zone(zone: object) -> bool:
+    """True iff `zone` is a valid serious-event scope zone including legacy
+    reserved scopes (`'campus'`, `'intake.damper'`), matching
+    `stand_down_serious_event_mode(..., allow_legacy_reserved=True)` (#3463)."""
+    if type(zone) is not str:
+        return False
+    try:
+        validate_scope_zone(zone, allow_legacy_reserved=True)
+    except SeriousEventError:
+        return False
+    return True
+
+
+def _classify_authorized_scopes(
+    rows,
+    *,
+    include_legacy_reserved: bool = False,
+) -> tuple[bool, frozenset[str]]:
     if not rows:
         return (False, frozenset())
     if any(zone is None for (zone,) in rows):
         return (True, frozenset())
+    predicate = (
+        _is_visible_scope_zone
+        if include_legacy_reserved
+        else _is_activatable_scope_zone
+    )
     return (
         False,
-        frozenset(zone for (zone,) in rows if _is_activatable_scope_zone(zone)),
+        frozenset(zone for (zone,) in rows if predicate(zone)),
     )
 
 
@@ -729,6 +767,7 @@ def authorized_serious_event_scopes(
     *,
     tenant_id: str,
     actor_ref: str,
+    include_legacy_reserved: bool = False,
 ) -> tuple[bool, frozenset[str]]:
     """Return `(campus_wide_authorized, allowed_zones)` for `actor_ref` on
     `tenant_id`, matching `notify/serious_event.py` + migration 0154:
@@ -736,11 +775,17 @@ def authorized_serious_event_scopes(
     `spine.operator_roles`, and excluded if holding any shield seat
     (`shield_officer`, `shield_backup`, Ruling 140).
 
-    Excludes `RESERVED_SCOPE_ZONES` (`'campus'`, `'intake.damper'`,
-    case-insensitive) from activatable `allowed_zones` (#3169).
+    By default (`include_legacy_reserved=False`), excludes
+    `RESERVED_SCOPE_ZONES` (`'campus'`, `'intake.damper'`, case-insensitive)
+    from activatable `allowed_zones` (#3169). When `include_legacy_reserved=True`,
+    retains valid legacy reserved zone grants strictly for `/stand-down`
+    authorization and live-episode visibility matching
+    `stand_down_serious_event_mode(..., allow_legacy_reserved=True)` (#3463).
     Fail-closed: non-canonical handles, inactive seats, non-approvers, and
     shield seats all return `(False, frozenset())`.
     """
+    if type(include_legacy_reserved) is not bool:
+        raise ValueError("include_legacy_reserved must be a strict bool")
     with _read_snapshot(conn):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
@@ -752,7 +797,9 @@ def authorized_serious_event_scopes(
                 {"t": tid, "h": actor_ref},
             )
             rows = cur.fetchall()
-    return _classify_authorized_scopes(rows)
+    return _classify_authorized_scopes(
+        rows, include_legacy_reserved=include_legacy_reserved,
+    )
 
 
 def read_serious_event_posture(
@@ -813,10 +860,13 @@ def read_serious_event_posture(
                     cte_rows = cur.fetchall()
                     scope_rows = [(r[1],) for r in cte_rows if r[0] == 0]
                     campus_wide_auth, allowed_zones = _classify_authorized_scopes(
-                        scope_rows
+                        scope_rows, include_legacy_reserved=False,
+                    )
+                    _, visible_zones = _classify_authorized_scopes(
+                        scope_rows, include_legacy_reserved=True,
                     )
                     seat_scope = _build_seat_scope(campus_wide_auth, allowed_zones)
-                    if not campus_wide_auth and not allowed_zones:
+                    if not campus_wide_auth and not visible_zones:
                         return SeriousEventPosture(
                             active=False,
                             campus_wide_active=False,
@@ -833,18 +883,22 @@ def read_serious_event_posture(
                         live = [
                             ep for ep in live
                             if ep.scope_zone is not None
-                            and ep.scope_zone in allowed_zones
+                            and ep.scope_zone in visible_zones
                         ]
                 else:
                     cur.execute(
                         _AUTHORIZED_SERIOUS_EVENT_SCOPES,
                         {"t": tid, "h": actor_ref},
                     )
+                    scope_rows = cur.fetchall()
                     campus_wide_auth, allowed_zones = _classify_authorized_scopes(
-                        cur.fetchall()
+                        scope_rows, include_legacy_reserved=False,
+                    )
+                    _, visible_zones = _classify_authorized_scopes(
+                        scope_rows, include_legacy_reserved=True,
                     )
                     seat_scope = _build_seat_scope(campus_wide_auth, allowed_zones)
-                    if not campus_wide_auth and not allowed_zones:
+                    if not campus_wide_auth and not visible_zones:
                         return SeriousEventPosture(
                             active=False,
                             campus_wide_active=False,
@@ -859,7 +913,7 @@ def read_serious_event_posture(
                         live = [
                             ep for ep in live
                             if ep.scope_zone is not None
-                            and ep.scope_zone in allowed_zones
+                            and ep.scope_zone in visible_zones
                         ]
             else:
                 live = _serious_event.active_serious_event_modes(

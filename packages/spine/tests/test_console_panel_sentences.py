@@ -227,6 +227,13 @@ UNRULED_SURFACES: dict[str, str] = {
         "seats' record-request panel. No sentence sitting has happened since "
         "it existed; its labels are the hand's routine labels inside the "
         "approved behaviour, and no founder wording authority is claimed",
+    "Retention.tsx":
+        "issue #3743 (Founder Ruling B3), prepared 2026-12-20: institutional "
+        "retention policy two-human dual-control proposals, legal holds, and "
+        "report retention clock pauses panel. No sentence sitting has happened "
+        "since it existed; it carries the single F5 DRAFT, not locked mark "
+        "and routine operator labels inside approved behaviour, and no "
+        "founder wording authority is claimed",
     "Appeals.tsx":
         "issue #652 (Founder Ruling F3 Phase 3B PR-1), prepared 2026-12-13: "
         "the open appeals operator panel. No sentence sitting has happened "
@@ -239,6 +246,48 @@ UNRULED_SURFACES: dict[str, str] = {
         "controls under #2397. No sentence sitting has happened since it "
         "existed; its labels are routine operator labels inside approved "
         "behaviour, and no founder wording authority is claimed",
+    "CardNoticeActions.tsx":
+        "Wave J (#3747 PR B1, Founder Ruling B2 + Standing F5), prepared "
+        "2026-12-22: notice action controls sibling panel (withdraw approved "
+        "notice, draft instruction line). No sentence sitting has happened "
+        "since it existed; it carries the single F5 DRAFT, not locked mark "
+        "and routine operator labels inside approved behaviour, and no "
+        "founder wording authority is claimed",
+    "CardWorkActions.tsx":
+        "Wave K (#3748 Group 1, Founder Ruling B2 + Standing F5), prepared "
+        "2026-12-20: card-scoped triage ratification, manual route override, "
+        "not-campus disposition, verification attestation, reporter ride-back "
+        "approval, and work-order closure controls. No sentence sitting has "
+        "happened since it existed; it carries the single F5 DRAFT, not locked "
+        "mark and routine operator labels inside approved behaviour, and no "
+        "founder wording authority is claimed",
+    "ConsoleHealth.tsx":
+        "Wave P (#3748 Group 4, Founder Ruling B2 + F5), prepared 2026-12-20: "
+        "collapsed operator console health posture readout (§8.4). No sentence "
+        "sitting has happened since it existed; it carries the single F5 "
+        "DRAFT, not locked mark and routine operator labels inside approved "
+        "behaviour, and no founder wording authority is claimed",
+    "EmergencyHandoff.tsx":
+        "Wave O (#3748 Group 3, Founder Ruling B2), prepared 2026-12-20: "
+        "governed emergency-handoff artifact ratify/inspect/revoke and "
+        "episode list/per-card/claim controls. No sentence sitting has "
+        "happened since it existed; it carries the single F5 DRAFT, not "
+        "locked mark and routine operator labels inside approved behaviour, "
+        "and no founder wording authority is claimed",
+    "OnCallRoster.tsx":
+        "Wave N (#3748 Group 2, Founder Ruling B2 + Standing F5), prepared "
+        "2026-12-20: PG-1 on-call roster read/update and live manual-required "
+        "pages panel. No sentence sitting has happened since it existed; it "
+        "carries the single F5 DRAFT, not locked mark and routine operator "
+        "labels inside approved behaviour, and no founder wording authority "
+        "is claimed",
+    "StaleTasks.tsx":
+        "Wave P (#3748 Group 4, Founder Ruling B2 + F5), prepared 2026-12-20: "
+        "collapsed campus-wide open stale clocks list and paired task-resolve "
+        "ceremony (with non-resolvable appeal escalations directed to Appeals). "
+        "No sentence sitting has happened since it existed; it carries the "
+        "single F5 DRAFT, not locked mark and routine operator labels inside "
+        "approved behaviour, and no founder wording authority is claimed",
     "WithheldWhy.tsx":
         "issue #515, prepared 2026-12-20: operator-only withheld-reason "
         "labels for non-STOP endpoint_suppressed delivery rungs on the Case "
@@ -3332,6 +3381,28 @@ SHELL_DOCKET: set[str] = {
     "{typeof alarm.observer_looked_at === 'string' && since(alarm.observer_looked_at) && (",
 }
 
+#: Issue #961 ("Two separate presses", Founder Ruling F5): routine
+#: operator-only confirmation chrome (`DRAFT, not locked`) on `CaseRoom.tsx`'s
+#: `SignPanel` and `RefusePanel` inline `.confirmstep` groups, matching
+#: `Holds.tsx`, `Appeals.tsx`, `SeriousEvent.tsx`, and `RecordRequests.tsx`.
+#: Every A43/A44 ratified sentence on `CaseRoom.tsx` remains untouched in TABLE.
+CASEROOM_DOCKET: set[str] = {
+    "Confirm: sign",
+    "Confirm: refuse",
+    "Cancel",
+}
+
+#: DRAFT, not locked (Founder Ruling F5 standing delegation for operator-only
+#: console chrome; Founder Ruling #961 two-separate-presses accessible confirm
+#: route on `Quarantine.tsx`). Every existing ratified A43 sentence on
+#: `Quarantine.tsx` remains untouched in `TABLE`; these 2 routine operator
+#: chrome strings are bounded here by exact equality and positive-presence
+#: checked below so nothing unlisted can land on `Quarantine.tsx`.
+QUARANTINE_DRAFT_DOCKET: set[str] = {
+    "Confirm: put it back",
+    "Cancel",
+}
+
 #: DRAFT, not locked (Founder Ruling F5 standing delegation for operator-only
 #: console chrome; Founder Ruling #961 two-separate-presses accessible confirm
 #: route + Journey B / DD-001 / #1041 / #560 follow-up holder & ack_due readout
@@ -3572,6 +3643,10 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
                 found += 1
                 if where == SHELL and said in SHELL_DOCKET:
                     continue
+                if where == CASEROOM and said in CASEROOM_DOCKET:
+                    continue
+                if where == QUARANTINE and said in QUARANTINE_DRAFT_DOCKET:
+                    continue
                 if where == ESCALATIONS and said in ESCALATIONS_DRAFT_DOCKET:
                     continue
                 # `self.fail` and not `assertIn`: the haystack is a hundred
@@ -3600,18 +3675,24 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
         # **116** since 0143's alarm rows added six shell strings (a DRAFT
         # key twice, its admission, a second DRAFT key and two expression opens;
         # each docketed above), **127** including #1180's 11 freeze-switch
-        # stale-lift & review strings, and **135** including Wave AF's 8
+        # stale-lift & review strings, **135** including Wave AF's 8
         # Escalations.tsx strings (7 DRAFT operator chrome strings in
         # `ESCALATIONS_DRAFT_DOCKET` plus the `#961` confirm-step repeat of
-        # ratified `act:close.small`: Quarantine 20 · CaseRoom 41 ·
-        # Escalations 26 · ConsoleShell 48).
+        # ratified `act:close.small`), **138** including Wave AI's 3
+        # Quarantine.tsx strings (2 DRAFT operator chrome strings in
+        # `QUARANTINE_DRAFT_DOCKET` plus the `#961` confirm-step repeat of
+        # ratified `act:readmit.small`), and **143** including #961's five inline
+        # confirm-step strings on `CaseRoom.tsx` (`SignPanel` + `RefusePanel`
+        # via shared `ActCeremony`: two ratified accountability smalls +
+        # `Confirm: sign` + `Confirm: refuse` + shared `Cancel` button;
+        # Quarantine 23 · CaseRoom 46 · Escalations 26 · ConsoleShell 48).
         self.assertEqual(
-            135, found, f"the JSX-text scan found {found} human-readable "
-            "strings across the ruled surfaces — it reads 135, so the regex "
+            143, found, f"the JSX-text scan found {found} human-readable "
+            "strings across the ruled surfaces — it reads 143, so the regex "
             "has gone deaf or a panel has lost its words")
         self.assertEqual(
-            135, present_found, f"rendered presence count read {present_found} "
-            "(expected 135) — a rendered sentence cannot be replaced by a "
+            143, present_found, f"rendered presence count read {present_found} "
+            "(expected 143) — a rendered sentence cannot be replaced by a "
             "dead binding or unreturned JSX")
         # AND THE DOCKET IS A LIST OF THINGS THAT ARE REALLY THERE. An
         # entry that stops matching is a sentence that moved — the exemption
@@ -3624,6 +3705,19 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             "the shell docket names strings the shell no longer renders: "
             f"{sorted(SHELL_DOCKET - shell_said)}. A standing exemption for "
             "a sentence that is gone is a hole waiting for the next one")
+        caseroom_said = set(_rendered_presence_strings(CASEROOM, source(CASEROOM)))
+        self.assertEqual(
+            [], sorted(CASEROOM_DOCKET - caseroom_said),
+            "the case-room docket names strings CaseRoom.tsx no longer renders: "
+            f"{sorted(CASEROOM_DOCKET - caseroom_said)}. A standing exemption for "
+            "a sentence that is gone is a hole waiting for the next one")
+        quarantine_said = set(_rendered_presence_strings(QUARANTINE, source(QUARANTINE)))
+        self.assertEqual(
+            [], sorted(QUARANTINE_DRAFT_DOCKET - quarantine_said),
+            "the quarantine draft docket names strings Quarantine.tsx no "
+            f"longer renders: {sorted(QUARANTINE_DRAFT_DOCKET - quarantine_said)}. "
+            "A standing exemption for a sentence that is gone is a hole "
+            "waiting for the next one")
         esc_said = set(_rendered_presence_strings(ESCALATIONS, source(ESCALATIONS)))
         self.assertEqual(
             [], sorted(ESCALATIONS_DRAFT_DOCKET - esc_said),
@@ -4338,6 +4432,8 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
         unratified = [
             s for s in scanned
             if not (surf == SHELL and s in SHELL_DOCKET)
+            and not (surf == CASEROOM and s in CASEROOM_DOCKET)
+            and not (surf == QUARANTINE and s in QUARANTINE_DRAFT_DOCKET)
             and not (surf == ESCALATIONS and s in ESCALATIONS_DRAFT_DOCKET)
             and s not in surf_allowed
         ]
@@ -4574,8 +4670,10 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
         readmit_frag = TABLE["act:readmit.small"][1][0]
         quarantine_src = source(QUARANTINE)
         self.assertIn(readmit_frag, quarantine_src)
+        # Delete every rendered occurrence of `act:readmit.small` (`.signhold`
+        # and `.confirmstep`) so the fragment lives only in the EOF comment.
         smuggled_quarantine = (
-            quarantine_src.replace(readmit_frag, "re-admitted quietly", 1)
+            quarantine_src.replace(readmit_frag, "re-admitted quietly")
             + f"\n// {readmit_frag}\n/** trailing doc */"
         )
         with tempfile.TemporaryDirectory() as folder:
@@ -5062,7 +5160,7 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             ):
                 with self.subTest(p0_1_tooth1=label):
                     (copy / QUARANTINE).write_text(
-                        q_src.replace(readmit_frag, "re-admitted quietly", 1) + smuggle
+                        q_src.replace(readmit_frag, "re-admitted quietly") + smuggle
                     )
                     res = unittest.TestResult()
                     with mock.patch(f"{__name__}.CONSOLE", copy):

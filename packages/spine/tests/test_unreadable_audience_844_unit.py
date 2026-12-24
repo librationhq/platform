@@ -697,6 +697,23 @@ class _FakeCursor:
             ):
                 self._rows = [(w.card_id, "ffff0001-0000-4000-8000-000000000844")]
             return
+        if norm.startswith("SELECT a.ask_id, a.card_id, a.report_id") and "FROM spine.ride_back_asks" in norm:
+            if w.ask_state is not None:
+                self._rows = [(
+                    "ffff0001-0000-4000-8000-000000000844",
+                    w.card_id,
+                    w.card_id,
+                    w.card_id,
+                    "access.entrance",
+                    w.ask_state,
+                    None,
+                    None,
+                    FIXED_NOW,
+                    FIXED_NOW,
+                    "fake",
+                    "token",
+                )]
+            return
         if norm.startswith("SELECT synthetic FROM spine.tenants"):
             self._rows = [(True,)]
             return

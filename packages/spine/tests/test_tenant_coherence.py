@@ -282,8 +282,30 @@ class TenantCoherenceTest(unittest.TestCase):
         # Pinned exactly, like the access matrix's totals: a lawful
         # migration moves this number and says so in the same commit.
         self.assertEqual(
-            governed, 78,
-            f"the governed foreign-key count moved to {governed} (77 → 78 "
+            governed, 89,
+            f"the governed foreign-key count moved to {governed} (88 → 89 "
+            "on 2026-12-23, for Phase 3 [P1] harm-risk paging triggers "
+            "(0172): spine.harm_risk_episodes adds one tenancy-carrying "
+            "composite edge (tenant_id, page_id) into spine.pages; its "
+            "tenant_id→tenants edge is the registry's own and is not counted "
+            "here. Before: 79 → 88 "
+            "on 2026-12-22, for issue #3743 (Founder Ruling B3) "
+            "0170_retention_policy_proposals: spine.retention_policy_proposals "
+            "adds seven tenancy-carrying composite edges — six into "
+            "spine.operators (proposed_by, proposed_operator_id, co_signed_by, "
+            "co_signed_operator_id, decided_by, decided_operator_id) and one "
+            "into spine.retention_policies (resulting_policy_id) — plus two "
+            "expand-only composite edges on spine.retention_policies "
+            "(co_signed_by into operators, proposal_id into "
+            "retention_policy_proposals); its tenant_id→tenants edge is the "
+            "registry's own and is not counted here. Before: 78 → 79 "
+            "on 2026-12-22, measured for issue #1522's "
+            "0166_counted_record_request_pages: spine.record_request_page_items "
+            "adds one tenancy-carrying composite edge (tenant_id, page_id) "
+            "into pages; its tenant_id→tenants edge is the registry's own and "
+            "is not counted here, and it stores HMAC subject_id commitments "
+            "only (zero raw request_id, preserving 0147 post-scrub "
+            "unlinkability). Before: 77 → 78 "
             "on 2026-12-21, measured for issue #619's "
             "0165_operator_commands_have_finite_outcomes: "
             "spine.operator_command_windows adds one tenancy-carrying "
@@ -492,9 +514,28 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 616,
+            len(triggers), 676,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(604 → 616 on 2026-12-21, measured for issue #619's "
+            "(668 → 676 on 2026-12-23 for Phase 3 [P1] harm-risk paging "
+            "triggers (0172): two FKs ×4 = +8 — harm_risk_episodes→tenants "
+            "and its composite (tenant_id, page_id) edge into pages, each RI "
+            "ENABLE ALWAYS like all. Before: 628 → 668 on 2026-12-22 for "
+            "issue #3743 (Founder Ruling B3) "
+            "0170_retention_policy_proposals: ten FKs ×4 = +40 — "
+            "retention_policy_proposals→tenants, six composite edges into "
+            "spine.operators, one composite edge into retention_policies, and "
+            "two composite edges added to retention_policies (co_signed_by→"
+            "operators, proposal_id→retention_policy_proposals), each RI "
+            "ENABLE ALWAYS like all. Before: 624 → 628 on 2026-12-22, "
+            "measured for issues #486/#812's "
+            "0167_carrier_message_idempotency: one FK, "
+            "intake_meta.carrier_message_receipts→spine.tenants, ×4 = +4, "
+            "each RI ENABLE ALWAYS like all; governed composite FKs stay at "
+            "79. Before: 616 → 624 on 2026-12-22, measured for issue #1522's "
+            "0166_counted_record_request_pages: two FKs ×4 = +8 — "
+            "record_request_page_items→tenants and its composite edge into "
+            "pages, each RI ENABLE ALWAYS like all. Before: "
+            "604 → 616 on 2026-12-21, measured for issue #619's "
             "0165_operator_commands_have_finite_outcomes: three FKs ×4 = +12 "
             "— operator_command_windows→tenants, operator_command_windows→"
             "operator_command_windows, and operator_commands→tenants, each "

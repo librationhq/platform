@@ -3,11 +3,13 @@
 // have rebuilt an equivalent router — a copy that happens to
 // agree, which is exactly what §IX.10 forbids. The artifact is
 // here; the mount stays there.
+import { useEffect } from 'react'
 import {
   Outlet,
   createRootRoute,
   createRoute,
   createRouter,
+  useRouter,
 } from '@tanstack/react-router'
 import './tokens.css'
 import { ReportPage } from './ReportPage'
@@ -16,9 +18,150 @@ import { SafetyFrame } from './SafetyLine'
 import { ConsoleShell } from './console/ConsoleShell'
 import { SeatMemoryScope } from './console/session'
 
+const ROUTE_TITLES: Record<string, string> = {
+  '/': 'Report a campus issue · Libration (dev)',
+  '/emergency-help': 'Emergency help · Libration (dev)',
+  '/console': 'Operator console · Libration (dev)',
+}
+
+function titleForPath(pathname: string): string {
+  return ROUTE_TITLES[pathname] ?? 'Page not found · Libration (dev)'
+}
+
+// Tracks the last committed route key per router.history instance so state
+// survives root 404/error unmounts within one session while staying isolated
+// across tests that install a fresh memory history (and StrictMode remounts).
+const transitionByHistory = new WeakMap<object, { key: string | null }>()
+
+function applyRouteEffects(
+  historyKey: object,
+  routeKey: string,
+  title: string,
+  fallback = false,
+) {
+  document.title = title
+  let state = transitionByHistory.get(historyKey)
+  if (!state) {
+    state = { key: null }
+    transitionByHistory.set(historyKey, state)
+  }
+  if (state.key === null) {
+    state.key = routeKey
+    return
+  }
+  if (state.key === routeKey) return
+  state.key = routeKey
+
+  const active = document.activeElement
+  // Never pull focus away from the standing emergency banner (911, Campus Safety,
+  // or the standing "Is this an emergency?" link).
+  if (
+    active instanceof Element
+    && active.closest('#standing-safety, [role="note"][aria-label="Emergency guidance"]')
+  ) {
+    return
+  }
+
+  const scope = document.getElementById('root') ?? document.body
+  const target = fallback
+    ? (scope.querySelector<HTMLElement>('main[data-standing-safety-fallback] h1')
+      ?? scope.querySelector<HTMLElement>('main[data-standing-safety-fallback]'))
+    : (scope.querySelector<HTMLElement>('main h1')
+      ?? scope.querySelector<HTMLElement>('main'))
+  if (!target) return
+  if (!target.hasAttribute('tabindex')) {
+    target.setAttribute('tabindex', '-1')
+    target.addEventListener(
+      'blur',
+      () => {
+        if (target.getAttribute('tabindex') === '-1') {
+          target.removeAttribute('tabindex')
+        }
+      },
+      { once: true },
+    )
+  }
+  target.focus({ preventScroll: false })
+}
+
+function RouteEffects() {
+  const appRouter = useRouter({ warn: false })
+  useEffect(() => {
+    if (!appRouter) return
+    let active = true
+    // Record the initial route immediately on mount so the first client-side
+    // navigation is never mistaken for the initial load if initial load settles
+    // without emitting onRendered.
+    let tracker = transitionByHistory.get(appRouter.history)
+    if (!tracker) {
+      tracker = { key: null }
+      transitionByHistory.set(appRouter.history, tracker)
+    }
+    const initScope = document.getElementById('root') ?? document.body
+    const initNotFound = appRouter.state.matches.some((m) => m.globalNotFound)
+    const initHasFallback = initScope.querySelector('main[data-standing-safety-fallback]') !== null
+    if (tracker.key === null && !(initHasFallback && !initNotFound)) {
+      tracker.key = initNotFound ? '__not_found__' : appRouter.state.location.pathname
+      document.title = initNotFound
+        ? 'Page not found · Libration (dev)'
+        : titleForPath(appRouter.state.location.pathname)
+    }
+    const sync = () => {
+      if (!active) return
+      const state = appRouter.state
+      const scope = document.getElementById('root') ?? document.body
+      const ready = state.status === 'idle'
+        && !state.isLoading
+        && (!state.resolvedLocation || state.resolvedLocation.pathname === state.location.pathname)
+      const globalNotFound = state.matches.some((m) => m.globalNotFound)
+      const hasFallbackDom = scope.querySelector('main[data-standing-safety-fallback]') !== null
+      // A render error draws Stranded without globalNotFound; yield entirely to Stranded's effect.
+      if (hasFallbackDom && !globalNotFound) return
+      if (!ready) {
+        document.title = titleForPath(state.location.pathname)
+        return
+      }
+      const pathname = (state.resolvedLocation ?? state.location).pathname
+      const routeKey = globalNotFound ? '__not_found__' : pathname
+      const title = globalNotFound ? 'Page not found · Libration (dev)' : titleForPath(pathname)
+      applyRouteEffects(appRouter.history, routeKey, title, globalNotFound)
+    }
+    sync()
+    // onRendered fires in Match's own useLayoutEffect after the new route DOM commits.
+    const offRendered = appRouter.subscribe('onRendered', sync)
+    // onResolved precedes TanStack's idle/resolvedLocation store batch; re-check next microtask.
+    const offResolved = appRouter.subscribe('onResolved', () => {
+      queueMicrotask(() => { if (active) sync() })
+    })
+    return () => {
+      active = false
+      offRendered()
+      offResolved()
+    }
+  }, [appRouter])
+  return null
+}
+
 // The permanent document banner survives startup and route failures. A frame
 // supplies one native banner when this actual router is rendered standalone.
 function Stranded({ missing = false }: { missing?: boolean }) {
+  // Default error/not-found components can be rendered standalone without a RouterProvider.
+  const appRouter = useRouter({ warn: false })
+  useEffect(() => {
+    const title = missing
+      ? 'Page not found · Libration (dev)'
+      : 'Something went wrong · Libration (dev)'
+    if (!appRouter) {
+      document.title = title
+      return
+    }
+    applyRouteEffects(
+      appRouter.history,
+      missing ? '__not_found__' : '__error__',
+      title,
+      true,
+    )
+  }, [appRouter, missing])
   return (
     <SafetyFrame>
       {/* PR284: render failure need not change a loader match's status. */}
@@ -37,7 +180,7 @@ function Stranded({ missing = false }: { missing?: boolean }) {
 }
 
 const rootRoute = createRootRoute({
-  component: () => <SafetyFrame><SeatMemoryScope><Outlet /></SeatMemoryScope></SafetyFrame>,
+  component: () => <SafetyFrame><RouteEffects /><SeatMemoryScope><Outlet /></SeatMemoryScope></SafetyFrame>,
   notFoundComponent: () => <Stranded missing />,
   errorComponent: () => <Stranded />,
 })

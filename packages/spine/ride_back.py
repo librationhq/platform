@@ -84,6 +84,7 @@ from packages.spine.roles import (is_canonical_operator_handle,
                                   require_active_non_shield_operator)
 from packages.spine.route.apply import ActionRefused, _an_alarm_waits, commit_action
 from packages.spine.statespec.model import OVERLAY_LIVE
+from packages.spine.console.ledger import actor_is_implicated_cur
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.verification import (RIDE_BACK_CLASS, leaf_and_class,
                                          leaf_class_and_source,
@@ -1007,15 +1008,39 @@ def terminal_close_candidates(cur, tenant_id: str) -> dict[str, str] | None:
     return dict(cur.fetchall())
 
 
+def _approver_is_implicated_cur(
+    cur,
+    *,
+    tenant_id: str,
+    approver_ref: object,
+    implicated_refs,
+    elevated: bool,
+) -> bool:
+    """Thin wrapper over ``console.ledger.actor_is_implicated_cur``.
+
+    Fails closed on empty/NULL ``implicated_refs`` when ``elevated=True``
+    (eliminating the ``409 elevated`` existence oracle on pre-routing cards),
+    while allowing non-implicated approvers on default-shield cards with
+    empty/NULL ``implicated_refs`` through to ``askable()``."""
+    return actor_is_implicated_cur(
+        cur,
+        tenant_id=tenant_id,
+        actor_ref=approver_ref,
+        implicated_refs=implicated_refs,
+        fail_closed_on_empty=elevated,
+    )
+
+
 # ── THE ACTS ─────────────────────────────────────────────────────────────
 def approve(conn, *, tenant_id: str, card_id: str, approver_ref: str,
             reason: str) -> dict:
     """A NAMED OPERATOR approves ONE ask (ruling 136) — one transaction.
-    Raises `LookupError` for a card this campus cannot read, `ShieldSeatRefused`
-    (`PermissionError`) for a shield seat (ruling 140), `ValueError` naming
-    the refusing term or invalid/inactive operator, and the index's
-    `UniqueViolation` when an ask is already open on the card (the one fence,
-    the errata's A3)."""
+    Raises `LookupError` for a card this campus cannot read or where
+    `approver_ref` is implicated in `spine.cards.implicated_refs` (W6-3
+    reporter shield), `ShieldSeatRefused` (`PermissionError`) for a shield
+    seat (ruling 140), `ValueError` naming the refusing term or
+    invalid/inactive operator, and the index's `UniqueViolation` when an ask
+    is already open on the card (the one fence, the errata's A3)."""
     tenant_id = _canonical_uuid(tenant_id, field="tenant_id")
     with conn.transaction():
         with conn.cursor() as cur:
@@ -1051,6 +1076,34 @@ def approve(conn, *, tenant_id: str, card_id: str, approver_ref: str,
                         "ORDER BY report_id FOR SHARE",
                         (tenant_id, card_id))
             cur.fetchall()
+            # W6-3 reporter shield (#1920): check elevation under the already
+            # held `reports FOR SHARE` lock and refuse an implicated approver,
+            # corrupted non-empty `implicated_refs`, or pre-routing elevated
+            # card (`implicated_refs` NULL/empty, #3167) with `LookupError`
+            # BEFORE `askable()`, collapsing onto the flat 404 miss so no
+            # `409 elevated` / state oracle leaks.
+            cur.execute(
+                "SELECT EXISTS (SELECT 1 FROM spine.reports "
+                "WHERE tenant_id = %s AND card_id = %s "
+                "AND shield_level = 'elevated')",
+                (tenant_id, card_id),
+            )
+            elev_row = cur.fetchone()
+            elevated = bool(elev_row and elev_row[0])
+            cur.execute(
+                "SELECT implicated_refs FROM spine.cards "
+                "WHERE tenant_id = %s AND card_id = %s",
+                (tenant_id, card_id),
+            )
+            imp_row = cur.fetchone()
+            if imp_row is None or _approver_is_implicated_cur(
+                cur,
+                tenant_id=tenant_id,
+                approver_ref=approver_ref,
+                implicated_refs=imp_row[0],
+                elevated=elevated,
+            ):
+                raise LookupError(card_id)
             ok, term = askable(cur, tenant_id, card_id, at="approve")
             if not ok:
                 raise ValueError(_refusal(term))

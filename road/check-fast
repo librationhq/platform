@@ -2,7 +2,7 @@
 """road/check-fast: the fast checks, one command. What an agent runs before it opens a pull request, and what the
 `fast` job of the required workflow checks.yml runs.
 
-    road/check-fast [--tree DIR] [--base COMMIT] [--history REPO] [--base-tests REPO] [--force-road-tests]
+    road/check-fast [--tree DIR] [--base COMMIT] [--history REPO] [--base-tests REPO] [--force-road-tests] [--live-advisories]
 
 DIR is the tree under check (default: the tree this file is in). The change is everything from the merge base of
 COMMIT (default, and the fall-back when COMMIT is no commit here: origin/main) and HEAD up to the files as they
@@ -12,6 +12,7 @@ The optional --base-tests checkout holds the eligible test sources at the merge 
 --history keeps commit and path names only. This check never fetches historical test blobs.
 One line per check with its seconds; exit 0 when none failed, else 1.
 
+  object inventory  compare local object IDs with the restricted inventory when provisioned
   twin canary     optional SHA-256 watch for a held-out canary GUID in changed names, bytes, and commit messages
   tier            what the change needs, by road/tier.py: printed, never failing
   scan            the change's paths and contents for key shapes (road/scan.py), for wall paths the code-owner
@@ -26,7 +27,8 @@ One line per check with its seconds; exit 0 when none failed, else 1.
   entry files     AGENTS.md and CLAUDE.md byte-equal
   size caps       an entry file 80 lines, 3_Engineering.md 300, REVIEW.md 120
   code owners     .github/CODEOWNERS is what road/codeowners.py prints from the tree's map
-  dependency locks  CI wheel hashes and the digests of the base and test database images
+  dependency locks  CI and runtime wheel hashes and the digests of the base and test database images
+  dependency watch  offline baseline qualification by default; live advisory queries with --live-advisories
   tests           every test module that reaches no database (road/suite.py finds them), dealt over the CPUs
 
 `entry files` and `size caps` BIND ONCE MAIN MEETS THEM: where main's own copy (the file at the commit the
@@ -38,7 +40,7 @@ import argparse, concurrent.futures, hashlib, json, os, re, shlex, stat, subproc
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import codeowners, dependencies, expected_failures, scan, suite  # noqa: E402
+import advisories, agent_objects, codeowners, dependencies, expected_failures, scan, suite  # noqa: E402
 from codeowners import tier  # noqa: E402
 
 CAPS = {"AGENTS.md": 80, "CLAUDE.md": 80, "3_Engineering.md": 300, "REVIEW.md": 120}
@@ -50,7 +52,6 @@ ROAD_TEST_WALL_CLASSES = frozenset({
     "WALL-CHECKS",
     "WALL-LAW",
     "WALL-FOUNDER",
-    "WALL-WORDS",
     "FLOOR-TEST",
     "UNKNOWN",
 })
@@ -67,10 +68,12 @@ ROAD_TEST_FILES = frozenset({
 })
 ROAD_TEST_EXTRA_FILES = frozenset({
     "packages/spine/pyproject.toml",
+    "packages/spine/requirements-runtime.txt",
     "tools/runner_shadow_test.py",
     "tools/runner_observation_test.py",
     "tools/runner_observation.py",
     "tools/runner_shadow.py",
+    "tools/suite_weights.tsv",
     "db/apply_harness.py",
     "db/bootstrap.py",
     "db/__init__.py",
@@ -134,14 +137,19 @@ def needs_road_tests(changes, *, event_name=None, force=False, tree=None):
         if not norm or not norm.strip():
             return True
         try:
-            folded = "/".join(tier._folded_norm(norm))
+            folded_parts = tier._folded_norm(norm)
+            folded = "/".join(folded_parts)
             if not folded:
                 return True
-            klass = tier.measure(cleaned, path_map)[0]
+            if folded_parts != tuple(part.casefold() for part in norm.split("/")):
+                return True
+            klass, rule, needs = tier.measure(cleaned, path_map)
         except Exception:
             return True
         if klass in ROAD_TEST_WALL_CLASSES or klass.startswith("WALL-"):
-            return True
+            if (klass != "WALL-WORDS" or rule is None or not rule["re"].fullmatch(folded)
+                    or "attack" in needs or "founder" in needs):
+                return True
         if folded.startswith("packages/spine/tests/") and status.strip()[:1].upper() in {"D", "R"}:
             return True
         if folded in ROAD_TEST_FILES or folded in ROAD_TEST_EXTRA_FILES:
@@ -192,12 +200,37 @@ def run_road_tests(tree, workers=None):
     return [(name, *results[name]) for name in modules]
 
 
+ALLOWED_AMBIENT_GIT_ENV = {
+    "GIT_NO_LAZY_FETCH": frozenset({"1"}),
+    "GIT_TERMINAL_PROMPT": frozenset({"0"}),
+    "GIT_EDITOR": frozenset({"false", "true", ":"}),
+    "GIT_PAGER": frozenset({"", "cat"}),
+}
+
+
+def _is_blocked_git_env(name, value=None):
+    if not name.startswith("GIT_"):
+        return False
+    allowed = ALLOWED_AMBIENT_GIT_ENV.get(name)
+    if allowed is None:
+        return True
+    return value not in allowed
+
+
+def _git_env(**extra):
+    return agent_objects._git_env(**extra)
+
+
+def _dynamic_config_overrides(repo):
+    return agent_objects._dynamic_config_overrides(repo)
+
+
 def _clean_env(env=None):
     return {k: v for k, v in (os.environ if env is None else env).items() if k != TWIN_CANARY_SETTING}
 
 
 def _git(tree, *args):
-    return subprocess.run(["git", "-C", tree, *args], capture_output=True, env=_clean_env())
+    return agent_objects.git(tree, *args, check=False)
 
 
 def change(tree, base, history=None):
@@ -211,7 +244,8 @@ def change(tree, base, history=None):
     start = against and _git(repo, "merge-base", against, "HEAD").stdout.decode().strip()
     if not start:
         raise RuntimeError("the change cannot be found: no base commit and no origin/main here")
-    tracked = _git(repo, "diff", "--name-status", "--no-renames", "-z", start, *(["HEAD"] if history else []))
+    tracked = _git(repo, "diff", "--no-ext-diff", "--no-textconv", "--ignore-submodules=dirty",
+                   "--name-status", "--no-renames", "-z", start, *(["HEAD"] if history else []))
     if tracked.returncode:
         raise RuntimeError("Git could not list the changed tracked files")
     tok = tracked.stdout.split(b"\0")
@@ -221,7 +255,10 @@ def change(tree, base, history=None):
         if untracked.returncode:
             raise RuntimeError("Git could not list the untracked files")
         changes += [("A", os.fsdecode(p)) for p in untracked.stdout.split(b"\0") if p]
-    messages = _git(repo, "log", "--format=%B%x00", f"{start}..HEAD").stdout.decode("utf-8", "replace").split("\0")
+    log = _git(repo, "log", "--no-show-signature", "--format=%B%x00", f"{start}..HEAD")
+    if log.returncode:
+        raise RuntimeError("Git could not read the commit messages")
+    messages = log.stdout.decode("utf-8", "replace").split("\0")
     return start, changes, [m for m in messages if m.strip()]
 
 
@@ -236,13 +273,26 @@ def _read(path):
 def on_main(repo, start, name, *, local_only=False):
     """Main's copy of a file: the file at the commit the change starts from. None when there is none, or when
     it cannot be read (in the workflow's history checkout a file the change altered has no content there)."""
+    # Always strictly local-only via _git() -> agent_objects.git (--no-lazy-fetch); local_only is kept
+    # for the caller in check_expected_failures.
     if not start:
         return None
-    env = dict(_clean_env(), GIT_TERMINAL_PROMPT="0")
-    if local_only:
-        env["GIT_NO_LAZY_FETCH"] = "1"
-    done = subprocess.run(["git", "-C", repo, "show", f"{start}:{name}"], capture_output=True, env=env)
-    return done.stdout if done.returncode == 0 else None
+    spec = f"{start}:{name}"
+    done = _git(repo, "cat-file", "blob", spec)
+    if done.returncode == 0:
+        return done.stdout
+    err = done.stderr
+    absent = tuple(
+        s.encode("utf-8", "surrogateescape")
+        for s in (
+            f"fatal: path '{name}' does not exist in '{start}'",
+            f"fatal: path '{name}' exists on disk, but not in '{start}'",
+            f"fatal: git cat-file {spec}: bad file",
+        )
+    )
+    if err.strip() in absent:
+        return None
+    raise RuntimeError("Git could not read the file at the base commit")
 
 
 def _lines(data):
@@ -283,8 +333,7 @@ def check_owners(tree):
 def tree_after(repo, start, changes):
     """The paths of the tree after the change: the tree it starts from (names only, from git's tree objects; no
     file is read and nothing is fetched), less what it deletes, plus what it adds."""
-    listed = subprocess.run(["git", "-C", repo, "ls-tree", "-r", "-z", "--name-only", "--end-of-options", start],
-                            capture_output=True, env=dict(_clean_env(), GIT_NO_LAZY_FETCH="1"))
+    listed = _git(repo, "ls-tree", "-r", "-z", "--name-only", "--end-of-options", start)
     if listed.returncode != 0:
         raise RuntimeError("the tree the change starts from cannot be listed")
     paths = {os.fsdecode(p) for p in listed.stdout.split(b"\0") if p}
@@ -297,15 +346,15 @@ def link_targets(repo, start, history):
     """-> {changed path: its target's size in bytes, or None when it cannot be measured here} for each changed path git
     records as a symbolic link (mode 120000). Modes and object ids come from `git diff --raw`; a size from the object's
     header (`cat-file -s`), never its content, and nothing is fetched."""
-    raw = _git(repo, "diff", "--raw", "--no-renames", "-z", "--no-abbrev", start, *(["HEAD"] if history else []))
+    raw = _git(repo, "diff", "--no-ext-diff", "--no-textconv", "--ignore-submodules=dirty",
+               "--raw", "--no-renames", "-z", "--no-abbrev", start, *(["HEAD"] if history else []))
     if raw.returncode:
         raise RuntimeError("Git could not list the changed modes")
     tok, out = raw.stdout.split(b"\0"), {}
     for i in range(0, len(tok) - 1, 2):
         _old_mode, new_mode, _old, new, _status = tok[i].decode("ascii", "replace").lstrip(":").split()
         if new_mode == "120000":
-            size = subprocess.run(["git", "-C", repo, "cat-file", "-s", new], capture_output=True,
-                                  env=dict(_clean_env(), GIT_NO_LAZY_FETCH="1"))
+            size = _git(repo, "cat-file", "-s", new)
             out[os.fsdecode(tok[i + 1])] = int(size.stdout) if size.returncode == 0 else None
     return out
 
@@ -599,6 +648,173 @@ def tests(tree, modules, workers):
     return "ok", said
 
 
+def _is_git_repo(path):
+    if not path:
+        return False
+    path = os.path.realpath(path)
+    if not os.path.isdir(path):
+        return False
+    if os.path.lexists(os.path.join(path, ".git")):
+        return True
+    proc = agent_objects.git(path, "rev-parse", "--git-dir", check=False)
+    if proc.returncode == 0:
+        return True
+    if proc.returncode == 128 and proc.stderr.startswith(b"fatal: not a git repository (or any"):
+        return False
+    raise ValueError("local Git operation refused or incomplete")
+
+
+def _ancestor_inodes(path):
+    try:
+        cur = os.path.realpath(path)
+    except OSError:
+        raise ValueError("local inventory requires a self-contained object store")
+    inodes = set()
+    while True:
+        try:
+            st = os.stat(cur)
+        except (FileNotFoundError, NotADirectoryError):
+            pass
+        except OSError:
+            raise ValueError("local inventory requires a self-contained object store")
+        else:
+            inodes.add((st.st_dev, st.st_ino))
+        parent = os.path.dirname(cur)
+        if parent == cur:
+            break
+        cur = parent
+    return inodes
+
+
+def _inspect_object_store(objects_dir):
+    try:
+        root_st = os.lstat(objects_dir)
+    except OSError:
+        raise ValueError("local inventory requires a self-contained object store")
+
+    members = {(root_st.st_dev, root_st.st_ino)}
+    ancestors = set()
+    has_symlink = False
+    visited_dirs = set()
+    stack = []
+    walk_dev = root_st.st_dev
+
+    if stat.S_ISLNK(root_st.st_mode):
+        has_symlink = True
+        ancestors.update(_ancestor_inodes(objects_dir))
+        try:
+            target_st = os.stat(objects_dir)
+        except (FileNotFoundError, NotADirectoryError):
+            target_st = None
+        except OSError:
+            raise ValueError("local inventory requires a self-contained object store")
+        if target_st is not None:
+            members.add((target_st.st_dev, target_st.st_ino))
+    elif stat.S_ISDIR(root_st.st_mode):
+        ancestors.update(_ancestor_inodes(objects_dir))
+        root_id = (root_st.st_dev, root_st.st_ino)
+        visited_dirs.add(root_id)
+        stack.append(objects_dir)
+    else:
+        raise ValueError("local inventory requires a self-contained object store")
+
+    while stack:
+        cur_dir = stack.pop()
+        try:
+            with os.scandir(cur_dir) as entries:
+                items = list(entries)
+        except OSError:
+            raise ValueError("local inventory requires a self-contained object store")
+        for entry in items:
+            try:
+                est = os.lstat(entry.path)
+            except OSError:
+                raise ValueError("local inventory requires a self-contained object store")
+            entry_id = (est.st_dev, est.st_ino)
+            members.add(entry_id)
+            if stat.S_ISLNK(est.st_mode):
+                has_symlink = True
+                ancestors.update(_ancestor_inodes(entry.path))
+                try:
+                    tst = os.stat(entry.path)
+                except (FileNotFoundError, NotADirectoryError):
+                    pass
+                except OSError:
+                    raise ValueError("local inventory requires a self-contained object store")
+                else:
+                    members.add((tst.st_dev, tst.st_ino))
+            elif stat.S_ISDIR(est.st_mode):
+                if est.st_dev != walk_dev:
+                    ancestors.update(_ancestor_inodes(entry.path))
+                if entry_id in visited_dirs:
+                    raise ValueError("local inventory requires a self-contained object store")
+                visited_dirs.add(entry_id)
+                stack.append(entry.path)
+
+    return members, ancestors, has_symlink
+
+
+def _stores_overlap(store_a, store_b):
+    members_a, ancestors_a = store_a
+    members_b, ancestors_b = store_b
+    return bool(
+        (members_a & members_b)
+        or (members_a & ancestors_b)
+        or (members_b & ancestors_a)
+    )
+
+
+def check_objects(tree, history=None, base_tests=None):
+    try:
+        if any(_is_blocked_git_env(name, value) for name, value in os.environ.items()):
+            raise ValueError("blocked ambient GIT_* variable present (environment redirects Git object store)")
+        repos = []
+        seen_repos = set()
+        store_by_common = {}
+        symlinked_stores = False
+        for candidate in (tree, history, base_tests):
+            if not _is_git_repo(candidate):
+                continue
+            resolved = os.path.realpath(candidate)
+            agent_objects.git(resolved, "rev-parse", "--path-format=absolute", "--git-dir")
+            common_out = agent_objects.git(resolved, "rev-parse", "--path-format=absolute", "--git-common-dir")
+            common_dir = os.path.normpath(os.fsdecode(common_out.stdout.removesuffix(b"\n")))
+            try:
+                common_st = os.stat(common_dir)
+            except OSError:
+                raise ValueError("local inventory requires a self-contained object store")
+            common_key = (common_st.st_dev, common_st.st_ino)
+            if common_key not in store_by_common:
+                objects_dir = os.path.join(common_dir, "objects")
+                members, ancestors, has_symlink = _inspect_object_store(objects_dir)
+                store_info = (members, ancestors)
+                for other_info in store_by_common.values():
+                    if _stores_overlap(store_info, other_info):
+                        raise ValueError("local inventory requires a self-contained object store")
+                store_by_common[common_key] = store_info
+                symlinked_stores = symlinked_stores or has_symlink
+            if resolved not in seen_repos:
+                seen_repos.add(resolved)
+                repos.append(resolved)
+        if not repos:
+            return "note", "no local Git object store; object inventory unavailable"
+        results = [agent_objects.sweep(repo) for repo in repos]
+        if symlinked_stores:
+            raise ValueError("local inventory requires a self-contained object store")
+    except (OSError, ValueError, TypeError) as exc:
+        return "FAIL", agent_objects.refusal(exc)
+    failures = [words for status, words in results if status == "FAIL"]
+    if failures:
+        return "FAIL", "; ".join(failures)
+    oks = list(dict.fromkeys(words for status, words in results if status == "ok"))
+    notes = list(dict.fromkeys(words for status, words in results if status == "note"))
+    if oks and notes:
+        return "note", "; ".join(oks + notes)
+    if oks:
+        return "ok", "; ".join(oks)
+    return "note", "; ".join(notes)
+
+
 def _reexec_argv(args, tree):
     """Build the clean-env stage-2 argv for os.execve after check_twin_canary."""
     flags = []
@@ -622,6 +838,8 @@ def _reexec_argv(args, tree):
         cmd.append(f"--base-tests={args.base_tests}")
     if args.force_road_tests:
         cmd.append("--force-road-tests")
+    if args.live_advisories:
+        cmd.append("--live-advisories")
     return cmd
 
 
@@ -631,9 +849,14 @@ def main(argv=None, *, _allow_execve=False):
     ap.add_argument("--history")
     ap.add_argument("--base-tests")
     ap.add_argument("--force-road-tests", action="store_true")
+    ap.add_argument("--live-advisories", action="store_true",
+                    help="run live network advisory queries (off by default; offline baseline validation only)")
     ap.add_argument("--canary-done", action="store_true", help=argparse.SUPPRESS)
     a = ap.parse_args(argv)
-    tree, began, failed = os.path.abspath(a.tree), time.monotonic(), 0
+    tree, began, failed = os.path.realpath(a.tree), time.monotonic(), 0
+    history = os.path.realpath(a.history) if a.history else None
+    base_tests = os.path.realpath(a.base_tests) if a.base_tests else None
+    a.history, a.base_tests = history, base_tests
 
     def emit(name, verdict, words, elapsed):
         nonlocal failed
@@ -651,9 +874,19 @@ def main(argv=None, *, _allow_execve=False):
     had_canary = TWIN_CANARY_SETTING in os.environ
     canary_fingerprint = os.environ.pop(TWIN_CANARY_SETTING, None)
     try:
+        obj_started = time.monotonic()
         try:
-            found = change(tree, a.base, a.history)
-            names = inspect_names(tree, found, a.history)
+            obj_verdict, obj_words = check_objects(tree, history, base_tests)
+        except Exception as e:  # a check that cannot run has not passed
+            obj_verdict, obj_words = "FAIL", f"{type(e).__name__}: {e}"
+        if not (a.canary_done and not had_canary) or obj_verdict == "FAIL":
+            emit("object inventory", obj_verdict, obj_words, time.monotonic() - obj_started)
+        if failed:
+            print(f"check-fast: FAIL in {time.monotonic() - began:.0f} s ({failed} failed)")
+            return 1
+        try:
+            found = change(tree, a.base, history)
+            names = inspect_names(tree, found, history)
         except Exception as e:  # an unknown inventory cannot certify the proposed test sources
             problem = str(e)
         else:
@@ -687,8 +920,8 @@ def main(argv=None, *, _allow_execve=False):
             tests_began = time.monotonic()
             running = pool.submit(tests, tree, [m for m in lean if m not in pii], cpus)
             line("tier", lambda: check_tier(found))
-            line("scan", lambda: check_scan(tree, found, a.history, names))
-            line("expected failures", lambda: check_expected_failures(tree, found, a.history, a.base_tests))
+            line("scan", lambda: check_scan(tree, found, history, names))
+            line("expected failures", lambda: check_expected_failures(tree, found, history, base_tests))
             if run_road:
                 for name, verdict, words, elapsed in run_road_tests(tree, road_budget):
                     emit(name, verdict, words, elapsed)
@@ -698,10 +931,13 @@ def main(argv=None, *, _allow_execve=False):
             line("pins", lambda: command(tree, pins[0]) if pins else ("FAIL", f"the oracle has no row {PINS_ROW}"))
             line("pii-lint", lambda: command(tree, [sys.executable, "-m", "unittest", *(f"{suite.PKG}.{m}" for m in pii)])
                  if pii else ("FAIL", f"the oracle's row {PII_ROW} has no module without a database"))
-            line("entry files", lambda: check_entry(tree, start, a.history))
-            line("size caps", lambda: check_caps(tree, start, a.history))
+            line("entry files", lambda: check_entry(tree, start, history))
+            line("size caps", lambda: check_caps(tree, start, history))
             line("code owners", lambda: check_owners(tree))
             line("dependency locks", lambda: dependencies.check_locks(tree))
+            live_advisories = a.live_advisories or os.environ.get("ROAD_LIVE_ADVISORIES") == "1"
+            line("dependency watch",
+                 lambda: advisories.watch(tree) if live_advisories else advisories.watch_offline(tree))
             line("tests", running.result, tests_began)
         print(f"check-fast: {'FAIL' if failed else 'PASS'} in {time.monotonic() - began:.0f} s ({failed} failed)")
         return 1 if failed else 0

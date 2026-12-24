@@ -165,7 +165,18 @@ class StoppedBeatRunner(unittest.TestCase):
             conn.transaction.return_value.__enter__.return_value = None
             with patch.object(paging, "assert_session_tenant"), \
                  patch.object(paging, "anyone_can_read", return_value=True), \
-                 patch.object(paging, "_page", return_value=1) as write_page:
+                 patch.object(paging, "_page", return_value=1) as write_page, \
+                 patch(
+                     "packages.spine.harm_risk_paging.sweep_harm_risk_pages",
+                     return_value={
+                         "harm_risk_pages": 0,
+                         "harm_risk_resolved": 0,
+                         "harm_risk_unpaged": 0,
+                         "harm_risk_suppressed": 0,
+                         "harm_risk_roster_unconfigured": False,
+                         "detector_errors": {},
+                     },
+                 ):
                 out = paging.sweep_pages(conn, tenant_id=FICTIONAL_TENANT,
                                          window_at=lambda _m: "business_hours")
             return sqls, out, write_page
@@ -323,7 +334,8 @@ class StoppedBeatRunner(unittest.TestCase):
         expected_check = " ".join(
             f"'{k}'::text" for k in (
                 "appeal_unanswered", "emergency_handoff", "escalation_task",
-                "fold_quarantine", "observer_silent", "record_request_flood",
+                "fold_quarantine", "harm_risk_model", "harm_risk_notify",
+                "observer_silent", "record_request_flood",
                 "record_request_unanswered", "restore_reach_high_need", "stopped_beat"
             )
         )
@@ -336,7 +348,8 @@ class StoppedBeatRunner(unittest.TestCase):
                 for kind in ("stopped_beat", "observer_silent", "escalation_task",
                              "fold_quarantine", "restore_reach_high_need",
                              "appeal_unanswered", "record_request_unanswered",
-                             "record_request_flood"):
+                             "record_request_flood", "harm_risk_model",
+                             "harm_risk_notify"):
                     if f"'{kind}'" in sql:
                         inserted_kinds.append(kind)
                 return "1"
@@ -349,7 +362,9 @@ class StoppedBeatRunner(unittest.TestCase):
         with patch.object(apply_harness, "psql", side_effect=fake_psql):
             apply_harness.probe_stopped_beat_pages()
         self.assertIn("appeal_unanswered", inserted_kinds)
-        self.assertEqual(len(inserted_kinds), 8)
+        self.assertIn("harm_risk_model", inserted_kinds)
+        self.assertIn("harm_risk_notify", inserted_kinds)
+        self.assertEqual(len(inserted_kinds), 10)
 
     def test_read_beat_alarm_acknowledged_page_without_attempt_reports_no_delivery_attempt(self):
         """R3 P1 cure: an acknowledged stopped_beat page with 0 delivery attempts

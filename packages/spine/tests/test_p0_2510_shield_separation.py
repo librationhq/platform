@@ -566,6 +566,10 @@ class RideBackShieldSeparationZeroDbTest(unittest.TestCase):
                 return (True,)
             if compact.startswith("SELECT 1 FROM spine.cards"):
                 return (1,)
+            if compact.startswith("SELECT implicated_refs FROM spine.cards"):
+                return (None,)
+            if compact.startswith("SELECT EXISTS (SELECT 1 FROM spine.reports"):
+                return (False,)
             if compact.startswith("SELECT report_id FROM spine.reports"):
                 return (REPORT_ID,)
             if compact == "SELECT clock_timestamp()":

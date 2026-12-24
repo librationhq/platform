@@ -316,6 +316,11 @@ class RetentionWorkerWiringContractTest(unittest.TestCase):
             _record_request_clock=MagicMock(
                 side_effect=record("record_request_clock", {})
             ),
+            _page_lane=MagicMock(
+                return_value={
+                    "unconfigured": "calendar_window (the page fires after hours)"
+                }
+            ),
             _expire_serious_event_modes=MagicMock(
                 side_effect=record("serious_event_expiry", [])
             ),

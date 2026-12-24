@@ -44,6 +44,8 @@ may follow later if a read ever needs one.
 from __future__ import annotations
 
 from contextlib import contextmanager
+from unittest.mock import Base as _MockBase
+import uuid
 
 try:
     from psycopg.pq import TransactionStatus as _PgTransactionStatus
@@ -70,36 +72,120 @@ from packages.spine.tenancy import assert_session_tenant
 URGENCIES = ("routine", "elevated", "urgent", "critical")
 
 
-def _assert_conn_ready(conn, *, action: str) -> None:
-    """Fail closed with `RuntimeError` when `conn` is closed or in
-    `INERROR`/`ACTIVE`/`UNKNOWN` (#3319). `MagicMock`-compatible."""
-    if getattr(conn, "closed", False) is True:
-        raise RuntimeError(f"{action} refused: database connection is closed")
-    if getattr(conn, "broken", False) is True:
-        raise RuntimeError(f"{action} refused: database connection is broken")
-    info = getattr(conn, "info", None)
-    tx_status = getattr(info, "transaction_status", None) if info is not None else None
-    if _PgTransactionStatus is not None and isinstance(tx_status, _PgTransactionStatus):
-        if tx_status not in (_PG_TX_IDLE, _PG_TX_INTRANS):
-            raise RuntimeError(
-                f"{action} refused: connection transaction_status is "
-                f"{tx_status!r} (expected IDLE or INTRANS)"
+_MISSING = object()
+
+
+def _is_mock_sentinel(value: object) -> bool:
+    return issubclass(type(value), _MockBase)
+
+
+def _safe_canonical_uuid(value: object, *, field: str) -> str:
+    """Canonicalize UUID input without invoking untrusted `__repr__`, echoing
+    raw invalid caller values, or crashing on uninitialized/out-of-range
+    `uuid.UUID` objects (#3496, #3641)."""
+    if type(value) is uuid.UUID:
+        try:
+            v_int = value.int
+        except AttributeError:
+            raise ValueError(
+                f"{field} must be a valid UUID, got malformed UUID"
+            ) from None
+        if type(v_int) is not int or not (0 <= v_int < (1 << 128)):
+            raise ValueError(
+                f"{field} must be a valid UUID, got malformed UUID"
             )
+        return str(uuid.UUID(int=v_int))
+    if type(value) is not str:
+        raise ValueError(
+            f"{field} must be a valid UUID, got {type(value).__name__}"
+        )
+    try:
+        return require_canonical_uuid(value, field=field)
+    except ValueError:
+        raise ValueError(
+            f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
+        ) from None
+
+
+def _flag_is_set(val: object) -> bool:
+    """Fail-closed check for boolean/integer connection flags (`closed`, `broken`):
+    admits only absent (`_MISSING`), genuine `unittest.mock.Base` sentinels,
+    exact `False`, or exact `int` `0` (#3496, #3641)."""
+    if val is _MISSING or _is_mock_sentinel(val):
+        return False
+    if type(val) is bool:
+        return val is not False
+    if type(val) is int:
+        return val != 0
+    return True
+
+
+def _check_conn_usable(conn, *, action: str = "triage ratify"):
+    """Single-read connection health preflight: fails closed on None, closed,
+    broken, non-bool autocommit, missing/None info, spoofed mock-module objects,
+    or unhealthy transaction_status before opening a transaction or cursor
+    (#3319, #3496, #3641). Returns `(info, tx_status, autocommit)`."""
+    if conn is None:
+        raise RuntimeError(f"{action} refused: connection is None")
+    if _flag_is_set(getattr(conn, "closed", _MISSING)):
+        raise RuntimeError(f"{action} refused: connection is closed")
+    if _flag_is_set(getattr(conn, "broken", _MISSING)):
+        raise RuntimeError(f"{action} refused: connection is broken")
+    autocommit = getattr(conn, "autocommit", _MISSING)
+    if autocommit is not _MISSING and not _is_mock_sentinel(autocommit):
+        if type(autocommit) is not bool:
+            raise RuntimeError(
+                f"{action} refused: connection autocommit state is invalid "
+                f"({type(autocommit).__name__})"
+            )
+    info = getattr(conn, "info", _MISSING)
+    if info is None:
+        raise RuntimeError(f"{action} refused: connection info is None")
+    tx_status = _MISSING
+    if info is not _MISSING:
+        tx_status = getattr(info, "transaction_status", _MISSING)
+        if _is_mock_sentinel(info) and _is_mock_sentinel(tx_status):
+            tx_status = None
+        elif _PgTransactionStatus is not None:
+            if not (
+                type(tx_status) is _PgTransactionStatus
+                and (tx_status is _PG_TX_IDLE or tx_status is _PG_TX_INTRANS)
+            ):
+                status_desc = (
+                    tx_status.name
+                    if type(tx_status) is _PgTransactionStatus
+                    else type(tx_status).__name__
+                )
+                raise RuntimeError(
+                    f"{action} refused: connection transaction_status is "
+                    f"{status_desc} (expected IDLE or INTRANS)"
+                )
+    return info, tx_status, autocommit
+
+
+def _safe_label(val: object) -> str:
+    if type(val) is str:
+        return repr(val)
+    return f"<{type(val).__name__}>"
+
+
+def _assert_conn_ready(conn, *, action: str) -> None:
+    """Fail closed with `RuntimeError` when `conn` is None, closed, broken,
+    missing info, or in an unhealthy transaction_status (#3319, #3496)."""
+    _check_conn_usable(conn, action=action)
 
 
 @contextmanager
 def _read_snapshot(conn, *, action: str):
     """Wrap `autocommit=False, IDLE` pre-reads in `REPEATABLE READ, READ ONLY`
     with zero `IDLE -> INTRANS` leak while preserving caller `INTRANS` and
-    `MagicMock` compatibility (#3319)."""
-    _assert_conn_ready(conn, action=action)
-    info = getattr(conn, "info", None)
-    tx_status = getattr(info, "transaction_status", None) if info is not None else None
+    `MagicMock` compatibility (#3319, #3496, #3641)."""
+    _info, tx_status, autocommit = _check_conn_usable(conn, action=action)
     if (
         _PgTransactionStatus is not None
-        and isinstance(tx_status, _PgTransactionStatus)
-        and tx_status == _PG_TX_IDLE
-        and getattr(conn, "autocommit", None) is False
+        and type(tx_status) is _PgTransactionStatus
+        and tx_status is _PG_TX_IDLE
+        and autocommit is False
     ):
         with conn.transaction():
             with conn.cursor() as cur:
@@ -231,8 +317,8 @@ def ratify(conn, *, tenant_id: str, card_id: str, issue_class: str,
     guarantee under concurrency; EXPORT_FORMAT.md says exactly that to the
     reader who has to apply it.
     """
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    _assert_conn_ready(conn, action="triage.ratify.ratify")
+    tenant_id = _safe_canonical_uuid(tenant_id, field="tenant_id")
+    _check_conn_usable(conn, action="triage.ratify.ratify")
     # WHICH base this card is standing in — READ, then re-asserted by the
     # CAS. `commit_action` takes ONE base (it builds `Base(base_now)` and
     # puts that value in the WHERE clause), so a tuple would be a type
@@ -304,7 +390,7 @@ def ratify(conn, *, tenant_id: str, card_id: str, issue_class: str,
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
-            card_id = require_canonical_uuid(card_id, field="card_id")
+            card_id = _safe_canonical_uuid(card_id, field="card_id")
             actor_ref = _named(actor_ref, "a ratification")
             reason = _reasoned(reason, "a ratification")
             if type(urgency) is not str or urgency not in URGENCIES:
@@ -359,20 +445,35 @@ def ratify(conn, *, tenant_id: str, card_id: str, issue_class: str,
                 "SELECT (SELECT max(seq) FROM spine.events "
                 "        WHERE tenant_id = %s AND card_id = %s "
                 "          AND literal = ANY(%s)), "
-                "       (SELECT count(*) FROM spine.event_staging "
-                "        WHERE tenant_id = %s AND card_id = %s "
-                "          AND folded = false AND literal = ANY(%s))",
+                "       (SELECT count(*) FROM spine.event_staging s "
+                "        WHERE s.tenant_id = %s AND s.card_id = %s "
+                "          AND s.folded = false AND s.literal = ANY(%s) "
+                "          AND NOT EXISTS ("
+                "              SELECT 1 FROM spine.staging_quarantine q "
+                "              WHERE q.tenant_id = s.tenant_id "
+                "                AND ("
+                "                    q.staging_row->>'staging_id' = s.staging_id::text "
+                "                    OR ("
+                "                        CASE WHEN q.staging_row->>'staging_id' ~* "
+                "                        '\\A([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+                "|[0-9a-f]{32}"
+                "|\\{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\}"
+                "|\\{[0-9a-f]{32}\\})\\Z' "
+                "                        THEN (q.staging_row->>'staging_id')::uuid END"
+                "                    ) = s.staging_id"
+                "                )"
+                "          ))",
                 (tenant_id, card_id, list(RATIFICATION_LITERALS),
                  tenant_id, card_id, list(RATIFICATION_LITERALS)))
             sealed_seq, staged_count = cur.fetchone()
         if row is None:
             raise ValueError(
-                f"card {card_id!r} is not readable in this campus — "
+                f"card {_safe_label(card_id)} is not readable in this campus — "
                 "there is nothing to ratify")
         base = row[0]
-        if base not in _RATIFY_BASES:
+        if type(base) is not str or base not in _RATIFY_BASES:
             raise ValueError(
-                f"a card in {base!r} cannot be ratified; §5.9 allows it from "
+                f"a card in {_safe_label(base)} cannot be ratified; §5.9 allows it from "
                 f"{_RATIFY_BASES!r}. `triage_review` is the mind asking for a "
                 "human; `triaged` is the unratified limbo his 2026-08-29 "
                 "ruling gave a clock and this act gives a lever")
@@ -489,11 +590,11 @@ def dispose_not_campus(conn, *, tenant_id: str, card_id: str,
     never had a CHECK — as `ActionRefused`, a `ValueError`; the console
     keeps the overlay's and the escalation's own sentences (`_a_refusal`).
     """
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _safe_canonical_uuid(tenant_id, field="tenant_id")
     with _read_snapshot(conn, action="triage.ratify.dispose_not_campus"):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
-            card_id = require_canonical_uuid(card_id, field="card_id")
+            card_id = _safe_canonical_uuid(card_id, field="card_id")
             actor_ref = _named(actor_ref, "a disposition")
             reason = _reasoned(reason, "a disposition")
             cur.execute("SELECT base FROM spine.cards WHERE tenant_id = %s "
@@ -501,12 +602,12 @@ def dispose_not_campus(conn, *, tenant_id: str, card_id: str,
             row = cur.fetchone()
     if row is None:
         raise ValueError(
-            f"card {card_id!r} is not readable in this campus — there is "
+            f"card {_safe_label(card_id)} is not readable in this campus — there is "
             "nothing to dispose")
     base = row[0]
-    if base not in _NOT_CAMPUS_BASES:
+    if type(base) is not str or base not in _NOT_CAMPUS_BASES:
         raise ValueError(
-            f"a card in {base!r} is past the point where 'not ours' is an "
+            f"a card in {_safe_label(base)} is past the point where 'not ours' is an "
             f"early disposition; §5.9 allows it from {_NOT_CAMPUS_BASES!r}. "
             "A card already routed or notified is ended by the acts that "
             "own those tracks, never by re-classing its origin")

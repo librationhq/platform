@@ -1831,8 +1831,8 @@ class TestCLISubprocessAndGitDates(unittest.TestCase):
         if shallow_check == "true" or "true" in promisor_check.lower() or bool(partial_ext):
             p_fail = _run_cli("--repo", str(REPO_ROOT), "--as-of", "2099-01-01", "--format", "json", "--exit-code")
             self.assertEqual(p_fail.returncode, 2)
-            # When not shallow, explicit registry + --git-dates still inspects live repo TOOL scripts
-            # including crucible/check_census.py offline using commit metadata only.
+            # When not shallow, explicit registry + --git-dates still inspects live checked-in
+            # rules offline using commit metadata only.
             if shallow_check != "true":
                 with tempfile.TemporaryDirectory() as tmp:
                     reg = _write_json(
@@ -1840,7 +1840,7 @@ class TestCLISubprocessAndGitDates(unittest.TestCase):
                         {
                             "schema_version": 1,
                             "rules": [
-                                {"id": "live-census", "kind": "machine_check", "path": "crucible/check_census.py"},
+                                {"id": "live-docket", "kind": "machine_check", "path": "tools/rule_expiry_docket.py"},
                                 {"id": "live-kept", "kind": "machine_check", "path": "tools/check_kept_message_references.py"},
                             ],
                         },
@@ -1865,13 +1865,15 @@ class TestCLISubprocessAndGitDates(unittest.TestCase):
                     self.assertEqual(payload["summary"]["due_count"], 2)
             return
 
-        # Full non-shallow, non-partial clone: full discovery includes crucible/check_census.py.
+        # Full non-shallow, non-partial clone: full discovery includes live checked-in rules.
         p_probe = _run_cli("--repo", str(REPO_ROOT), "--as-of", "2099-01-01", "--max-age-days", "60", "--min-landings", "0", "--format", "json")
         self.assertEqual(p_probe.returncode, 0, p_probe.stderr)
         probe_data = json.loads(p_probe.stdout)
         self.assertEqual(probe_data["source"], "repo")
         all_exp = probe_data["due_rules"] + probe_data["active_rules"]
-        self.assertIn("crucible/check_census.py", {r["path"] for r in all_exp})
+        exp_paths = {r["path"] for r in all_exp}
+        self.assertIn("tools/check_kept_message_references.py", exp_paths)
+        self.assertIn("REVIEW.md", exp_paths)
         self.assertGreater(probe_data["summary"]["protected_by_kind"]["wall"], 0)
         self.assertGreater(probe_data["summary"]["protected_by_kind"]["promise"], 0)
         self.assertGreater(probe_data["summary"]["protected_by_kind"]["product_test"], 0)
