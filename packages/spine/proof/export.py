@@ -96,7 +96,8 @@ from packages.spine.proof.export_subjects import (
     read_snapshot_subject_sum,
 )
 from packages.spine.proof.verify import (
-    FORMAT_VERSION, MAX_DEPTH, VerifyResult, _find_string_defect, verify_export)
+    FORMAT_VERSION, MAX_DEPTH, TokenMemory, VerifyResult, _find_string_defect,
+    verify_export)
 from packages.spine.tenancy import assert_session_tenant
 
 # The bytea columns per row-kind — the ONLY fields that need base64 transit.
@@ -439,6 +440,7 @@ def verify_export_for_terminal_seal(
     tenant_id: str,
     card_id: str,
     trusted_ca_pem: bytes | None = None,
+    token_memory: TokenMemory | None = None,
 ) -> tuple[VerifyResult, str, set[tuple[str, str]]]:
     """Internal non-exporting chain self-verification for the worker's terminal
     organ (`worker._terminal`).
@@ -457,6 +459,10 @@ def verify_export_for_terminal_seal(
 
     Because nothing is exported out of process, this internal self-check stays
     strictly internal to terminal sealing without returning any export bundle.
+
+    `token_memory` (the worker loop's own, or None) is handed to
+    `verify_export` and nowhere else; it receives hashes and times, never
+    the bundle. Every row is still read, hashed and verified on every call.
     """
     validated_ca = _validate_trusted_ca_pem(trusted_ca_pem)
     canon_tenant = canonicalize_exact_uuid(tenant_id, field="tenant_id")
@@ -476,7 +482,8 @@ def verify_export_for_terminal_seal(
     export_bytes = serialize_export_bytes(raw_bundle)
     export_sha256 = hashlib.sha256(export_bytes).hexdigest()
     bundle = parse_export_bytes(export_bytes)
-    verdict = verify_export(bundle, trusted_ca_pem=validated_ca)
+    verdict = verify_export(bundle, trusted_ca_pem=validated_ca,
+                            token_memory=token_memory)
     proved_selections: set[tuple[str, str]] = set()
     if verdict.ok:
         proved_selections = {
