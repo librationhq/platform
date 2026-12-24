@@ -124,7 +124,7 @@ async function observe(reply: Reply, owner: Owner, boot: () => void) {
   try {
     boot()
     const guidance = '#root main > .intake-emergency-guidance'
-    const ready = () => (window as Window & { reportReady(): boolean }).reportReady()
+    const ready = () => (window as typeof window & { reportReady(): boolean }).reportReady()
     await until(() => ready() && read && visible(document.querySelector(guidance))
       && visible(document.querySelector('#root main form textarea#content')))
     stage = 'input'
