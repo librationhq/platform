@@ -1,0 +1,81 @@
+// @vitest-environment node
+import { afterEach, expect, it, vi } from 'vitest'
+import { withCdpPage } from './HoldLegibility.browser.mjs'
+
+const { spawn, remove } = vi.hoisted(() => ({ spawn: vi.fn(), remove: vi.fn() }))
+vi.mock('node:child_process', () => ({ spawn, execFile: vi.fn() }))
+vi.mock('node:fs', () => ({ mkdtempSync: () => 'owned', rmSync: remove }))
+vi.mock('../a11y.chromium.mjs', () => ({ chromiumPlatformArguments: () => [] }))
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.clearAllMocks()
+})
+
+// No OS children, profile enumeration or real signals. An empty close reply is
+// different from an invalid packet, even if the child also exits successfully.
+it.each([
+  ['number', '42\0', 0, 'Invalid CDP frame'],
+  ['boolean', 'false\0', 0, 'Invalid CDP frame'],
+  ['array', '[]\0', 0, 'Invalid CDP frame'],
+  ['string', '"ok"\0', 0, 'Invalid CDP frame'],
+  ['null', 'null\0', 0, 'Invalid CDP frame'],
+  ['partial', '{"id":', 0, 'Truncated CDP frame'],
+  ['refused', 'refused', 0, 'close refused'],
+  ['bad exit', '', 9, 'Chromium stopped with 9'],
+  ['no reply', '', 0, ''],
+  ['other command', '', 0, 'CDP pipe closed before reply'],
+] as const)('%s at EOF', async (mode, frame, code, error) => {
+  const { EventEmitter } = await vi.importActual<{
+    EventEmitter: new () => { emit(event: string, ...args: unknown[]): boolean }
+  }>('node:events')
+  const host = (globalThis as unknown as { process: { kill(pid: number): boolean } }).process
+  const signal = vi.spyOn(host, 'kill').mockImplementation(() => { throw new Error('unexpected signal') })
+  const child = new EventEmitter()
+  const rx = new EventEmitter()
+  const stderr = Object.assign(new EventEmitter(), { resume: vi.fn() })
+  const tx = Object.assign(new EventEmitter(), {
+    writable: true, end: vi.fn(),
+    write(data: Uint8Array) {
+      const { id, method } = JSON.parse(new TextDecoder().decode(data).slice(0, -1))
+      const last = method === (mode === 'other command' ? 'Network.enable' : 'Browser.close')
+      const result = { targetInfos: [{ type: 'page', targetId: 'p' }], sessionId: 'session' }
+      const response = !last ? JSON.stringify({ id, result }) + '\0'
+        : frame === 'refused' ? JSON.stringify({ id, error: { message: 'close refused' } }) + '\0' : frame
+      queueMicrotask(() => {
+        if (response) rx.emit('data', new TextEncoder().encode(response))
+        if (!last) return
+        rx.emit('end')
+        rx.emit('close')
+        Object.assign(child, { exitCode: code })
+        child.emit('exit', code, null)
+        stderr.emit('close')
+        tx.emit('close')
+        child.emit('close', code, null)
+      })
+      return true
+    },
+  })
+  spawn.mockReturnValueOnce(Object.assign(child, {
+    spawnfile: 'fictional', pid: 12345, exitCode: null, signalCode: null, stderr, kill: vi.fn(), stdio: [null, null, stderr, tx, rx],
+  }))
+  queueMicrotask(() => child.emit('spawn'))
+  const body = vi.fn(async () => 17)
+  const outcome = withCdpPage('fictional', body)
+  if (error) await expect(outcome).rejects.toThrow(error)
+  else await expect(outcome).resolves.toBe(17)
+  expect(body).toHaveBeenCalledTimes(mode === 'other command' ? 0 : 1)
+  expect(signal).not.toHaveBeenCalled()
+  expect(remove).toHaveBeenCalledExactlyOnceWith('owned', { recursive: true, force: true })
+})
+
+it('keeps a synchronous spawn error ahead of a cleanup failure', async () => {
+  const primary = new Error('spawn failed')
+  const cleanup = new Error('remove failed')
+  spawn.mockImplementationOnce(() => { throw primary })
+  remove.mockImplementationOnce(() => { throw cleanup })
+  await expect(withCdpPage('fictional', async () => 17)).rejects.toMatchObject({
+    cause: primary, errors: [primary, cleanup],
+  })
+  expect(remove).toHaveBeenCalledExactlyOnceWith('owned', { recursive: true, force: true })
+})
