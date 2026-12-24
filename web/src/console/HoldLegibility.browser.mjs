@@ -66,11 +66,31 @@ export async function withCdpPage(command, fn) {
   let nextId = 1
   let buf = Buffer.alloc(0)
   const pending = new Map()
+  // Track shutdown before writing. A CDP acknowledgement is not process exit.
+  const closed = new Promise(resolve => child.once('close', (code, signal) => resolve({ code, signal })))
+  const pipes = [child.stderr, tx, rx]
+  const drained = Promise.all(pipes.map(pipe => new Promise(resolve => pipe.once('close', resolve))))
+  const failures = []
+  let broken
+  const fail = error => {
+    failures.push(error)
+    broken ??= error
+    for (const entry of pending.values()) entry.reject(broken)
+    pending.clear()
+  }
+  child.on('error', fail)
+  for (const pipe of pipes) pipe.on('error', fail)
+  child.stderr.resume()
+  rx.once('close', () => {
+    if (pending.size) fail(new Error('CDP pipe closed before reply'))
+  })
   rx.on('data', (chunk) => {
     buf = Buffer.concat([buf, chunk])
     let nul
     while ((nul = buf.indexOf(0)) !== -1) {
-      const msg = JSON.parse(buf.subarray(0, nul).toString('utf8'))
+      let msg
+      try { msg = JSON.parse(buf.subarray(0, nul).toString('utf8')) }
+      catch (error) { fail(error); return }
       buf = buf.subarray(nul + 1)
       if (msg.id && pending.has(msg.id)) {
         const entry = pending.get(msg.id)
@@ -82,6 +102,8 @@ export async function withCdpPage(command, fn) {
   })
   const send = (method, params = {}, sessionId) =>
     new Promise((resolve, reject) => {
+      if (broken) return reject(broken)
+      if (!tx.writable || rx.destroyed) return reject(new Error('CDP pipe closed'))
       const id = nextId++
       pending.set(id, { resolve, reject })
       const payload = sessionId ? { id, method, params, sessionId } : { id, method, params }
@@ -99,9 +121,28 @@ export async function withCdpPage(command, fn) {
     await cdp('Network.enable')
     await cdp('Network.setBlockedURLs', { urls: ['http://*', 'https://*', 'ws://*', 'wss://*'] })
     return await fn(cdp)
+  } catch (error) {
+    // Keep the caller's assertion first even when teardown also fails.
+    failures.unshift(error)
   } finally {
-    try { await send('Browser.close') } catch {}
-    try { child.kill('SIGKILL') } catch {}
-    rmSync(dir, { recursive: true, force: true })
+    let killed = false
+    try {
+      await send('Browser.close')
+      if (tx.writable) tx.end()
+    } catch (error) {
+      failures.push(error)
+      if (child.pid && child.exitCode === null && child.signalCode === null) {
+        try { killed = child.kill('SIGKILL') } catch (killError) { failures.push(killError) }
+      }
+    }
+    const { code, signal } = await closed
+    await drained
+    if (code !== 0 && !(killed && signal === 'SIGKILL')) {
+      failures.push(new Error(`Chromium stopped with ${signal ?? code}`))
+    }
+    try { rmSync(dir, { recursive: true, force: true }) } catch (error) { failures.push(error) }
+    const errors = [...new Set(failures)]
+    if (errors.length === 1) throw errors[0]
+    if (errors.length > 1) throw new AggregateError(errors, 'CDP page or cleanup failed', { cause: errors[0] })
   }
 }
