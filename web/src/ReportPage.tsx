@@ -1283,7 +1283,7 @@ export function ReportPage() {
           if (!elevateSafetyLineRef.current && !responseLatch.current) {
             // Leaving the last focused link can withdraw this guidance before
             // the focusout microtask. A reply replacing it detaches the ref first.
-            if (state === 'sending' && guidanceRef.current === event.currentTarget
+            if (guidanceRef.current === event.currentTarget
               && lastCall.current?.el === event.target) {
               lastCall.current = null
             }
