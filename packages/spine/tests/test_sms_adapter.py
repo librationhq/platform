@@ -747,10 +747,27 @@ class TheAreaCodeIsDialable(_Case):
         fake = self.fake()
         for area in sorted(GEOGRAPHIC_AREA_CODES):
             with self.subTest(area=area):
-                self.assertTrue(is_dialable_fictional_number(self.number(area)))
-                ref, exc, _ = self.send(self.adapter(fake.port), endpoint=self.number(area))
-                self.assertIsNone(exc, f"{type(exc).__name__}: {exc}")
-                self.assertEqual(ref, fake.rows()[-1]["sid"])
+                try:
+                    stage = "eligibility"
+                    self.assertTrue(is_dialable_fictional_number(self.number(area)))
+                    stage = "adapter-construction"
+                    adapter = self.adapter(fake.port)
+                    stage = "bounded-completion"
+                    ref, exc, _ = self.send(adapter, endpoint=self.number(area))
+                    stage = "send-exception"
+                    self.assertIsNone(exc)
+                    stage = "provider-reference"
+                    self.assertEqual(ref, fake.rows()[-1]["sid"])
+                except self.failureException:
+                    failure = self.failureException
+                except Exception:  # noqa: BLE001 — preserve ERROR without printing untrusted details
+                    failure = RuntimeError
+                else:
+                    continue
+                # Only the subtest header survives in the suite summary. Raise outside the
+                # handlers so neither the exception nor the compared values travel with it.
+                with self.subTest(stage=stage):
+                    raise failure(stage)
 
     def test_every_REFUSED_class_is_refused_before_a_byte(self):
         from packages.spine.notify.twilio_shape import is_dialable_fictional_number
