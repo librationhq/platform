@@ -12,13 +12,13 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
 import axe from 'axe-core'
-import { useLayoutEffect, useRef } from 'react'
+import { Profiler, useLayoutEffect, useRef } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
 
 import { router } from '../router'
 import { ConsoleHealth, type ConsoleHealthSnapshot } from './ConsoleHealth'
-import { Drafts, SeatMemoryScope, useSeatMemory } from './session'
+import { Drafts, SeatMemoryScope, SessionEnds, useSeatMemory } from './session'
 import { HOLD_MS, StaleTasks, type Seat, type StaleTaskRow } from './StaleTasks'
 
 const SEAT: Seat = { handle: 'dean-rivera', display_name: 'Dean Rivera' }
@@ -2344,6 +2344,96 @@ describe('StaleTasks — proactive F1–F4 hardening (settled-read gating, faile
       await Promise.resolve()
     })
     expect(await screen.findByText('not reachable')).toBeTruthy()
+  })
+})
+
+describe('ConsoleHealth Refresh focus ownership', () => {
+  it.each([
+    ['a successful opening', () => json(HEALTH_OK), 500],
+    ['the same refusal', () => json({ detail: 'health read refused' }, 403), 403],
+  ] as const)('focuses only the new refusal when Refresh is activated at the first commit after %s', async (_label, opening, code) => {
+    const reply = deferred<Response>()
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(opening())
+      .mockReturnValueOnce(reply.promise)
+
+    // Activate the real control when it first becomes usable, before passive
+    // effects for the opening result can consume the new focus request.
+    let clicked = false
+    function refreshOnCommit() {
+      const button = screen.queryByRole<HTMLButtonElement>('button', { name: 'Refresh' })
+      if (clicked || !button || button.disabled) return
+      clicked = true
+      button.focus()
+      button.click()
+    }
+    const { container } = render(
+      <Profiler id="health" onRender={refreshOnCommit}>
+        <ConsoleHealth seat={SEAT} />
+      </Profiler>,
+    )
+    await act(async () => { expandDetails(container) })
+    expect(fetchSpy).toHaveBeenCalledTimes(2)
+    const refresh = screen.getByRole<HTMLButtonElement>('button', { name: 'Refresh' })
+    expect(refresh.disabled).toBe(true)
+    expect(document.activeElement).toBe(refresh)
+
+    await act(async () => { reply.resolve(json({ detail: 'health read refused' }, code)) })
+    const refusal = container.querySelector('p.escrefused[role="status"]')
+    expect(refusal?.textContent).toContain('health read refused')
+    expect(refresh.disabled).toBe(false)
+    expect(document.activeElement).toBe(refusal)
+  })
+
+  it('leaves focus on a control chosen while the Refresh reply was pending', async () => {
+    const reply = deferred<Response>()
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(json(HEALTH_OK)).mockReturnValueOnce(reply.promise)
+    const { container } = render(<><ConsoleHealth seat={SEAT} /><button>Other</button></>)
+    await act(async () => { expandDetails(container) })
+    const refresh = screen.getByRole('button', { name: 'Refresh' })
+    refresh.focus()
+    fireEvent.click(refresh)
+    const other = screen.getByRole('button', { name: 'Other' })
+    other.focus()
+    await act(async () => { reply.resolve(json({ detail: 'health read refused' }, 500)) })
+    expect(container.querySelector('p.escrefused')?.textContent).toContain('health read refused')
+    expect(document.activeElement).toBe(other)
+  })
+
+  it.each(['reopen', 'replace the reader'])('does not pass a pending Refresh to a later read when we %s', async (action) => {
+    const refreshReply = deferred<Response>()
+    const laterReply = deferred<Response>()
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(json(HEALTH_OK))
+      .mockReturnValueOnce(refreshReply.promise)
+      .mockReturnValueOnce(laterReply.promise)
+    const view = (check: () => void) => (
+      <SessionEnds.Provider value={check}>
+        <ConsoleHealth seat={SEAT} />
+      </SessionEnds.Provider>
+    )
+    const { container, rerender } = render(view(vi.fn()))
+    await act(async () => { expandDetails(container) })
+    const refresh = screen.getByRole('button', { name: 'Refresh' })
+    refresh.focus()
+    fireEvent.click(refresh)
+    expect(fetchSpy).toHaveBeenCalledTimes(2)
+    if (action === 'reopen') {
+      const details = container.querySelector('details')!
+      details.open = false
+      fireEvent(details, new Event('toggle'))
+      expandDetails(container)
+    } else {
+      rerender(view(vi.fn()))
+    }
+    expect(fetchSpy).toHaveBeenCalledTimes(3)
+    const before = document.activeElement
+    await act(async () => { laterReply.resolve(json({ detail: 'later refusal' }, 403)) })
+    expect(container.querySelector('p.escrefused')?.textContent).toContain('later refusal')
+    expect(document.activeElement).toBe(before)
+    await act(async () => { refreshReply.resolve(json({ detail: 'stale refusal' }, 500)) })
+    expect(container.querySelector('p.escrefused')?.textContent).toContain('later refusal')
+    expect(document.activeElement).toBe(before)
   })
 })
 
