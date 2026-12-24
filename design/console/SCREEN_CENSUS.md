@@ -25,6 +25,7 @@ docket for top-level sources.
 | `Dispatch.tsx` | 2026-08-29 | The council ruled the dispatcher lane and its placement. |
 | `EmergencyHandoff.tsx` | 2026-12-20 | Governed emergency-handoff controls (#3748 Group 3, Founder Ruling B2): ratify/replace, inspect, and revoke standing fictional artifacts; list campus handoff episodes with scope and cursor pagination; inspect per-card episodes; and claim open episodes behind `HoldToSign`, carrying the single F5 DRAFT mark. |
 | `Entry.tsx` | 2026-08-12 | Shared evidence-entry component. A44 row 1 pins the case-room's passed wording. A44 F-A records the drawn L382 wording and the open reporter-withholding question. |
+| `HoldLegibility.browser.mjs` | 2026-12-24 | Test helper for PR 3838. Builds the fictional console fixture and drives Chromium to check the action, signer and ring during a hold in system high contrast. |
 | `Holds.tsx` | 2026-08-30 | Last-mile duties. Ruling 267 seated the texted overlay's W-1 through W-8 on 2026-10-13. PANEL-SITTING-1 asks about adding their pin. |
 | `LateDisposition.tsx` | 2026-09-30 | Facts-only preflight. Ruling 252 seats the appeal path. The panel test retains the pending wording list. |
 | `Ledger.tsx` | 2026-08-12 | Sealed-record read under §5.7, with mapped words held under R8. |
