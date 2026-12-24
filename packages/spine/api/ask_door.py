@@ -65,6 +65,7 @@ from starlette.concurrency import run_in_threadpool
 
 from packages.spine import access, record_requests, ride_back
 from packages.spine.api import receipt_door, session
+from packages.spine.api.connect_bound import connect_bound
 from packages.spine.intake.tripwire import tripwire_hit
 from packages.spine.reasons import (
     FORBIDDEN_SINGLE_LINE_CHARS_RE,
@@ -190,7 +191,8 @@ HEADERS = {"Referrer-Policy": "no-referrer",
 
 @contextmanager
 def _conn(tenant_id: str):
-    conn = psycopg.connect(os.environ["SPINE_DATABASE_URL"], autocommit=True)
+    dsn = os.environ["SPINE_DATABASE_URL"]
+    conn = psycopg.connect(dsn, autocommit=True, **connect_bound(dsn))
     try:
         with conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",

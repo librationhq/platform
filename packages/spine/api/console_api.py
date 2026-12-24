@@ -246,6 +246,7 @@ from packages.spine.appeal import (
     open_appeals, take_over_appeal)
 from packages.spine.api.body_limit import (HANDOFF_MAX_BODY_BYTES,
                                             read_bounded_body)
+from packages.spine.api.connect_bound import connect_bound
 from packages.spine.api.operator_commands import (
     REFUSAL_TENANCY_CONTEXT, REFUSAL_UNKNOWN, _is_transient_db_cause,
     execute_with_command_id, read_command_id)
@@ -466,7 +467,7 @@ def _close_conn_best_effort(conn) -> None:
 
 @contextmanager
 def _open_raw_conn(effective_tenant: str):
-    conn = psycopg.connect(_dsn(), autocommit=True)
+    conn = psycopg.connect(_dsn(), autocommit=True, **connect_bound(_dsn()))
     try:
         with conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",

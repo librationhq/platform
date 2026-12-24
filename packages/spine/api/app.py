@@ -53,6 +53,7 @@ from packages.spine import access, appeal, ride_back
 from packages.spine import consent_commands
 from packages.spine.api import (
     body_limit, json_strict, receipt_door, session, webhook_auth)
+from packages.spine.api.connect_bound import connect_bound
 from packages.spine.console.queue import (
     EvidenceRow, QueuePage, read_evidence, read_queue)
 from packages.spine.intake import carrier_idempotency
@@ -742,7 +743,7 @@ def _dsn() -> str:
 
 @contextmanager
 def _conn():
-    conn = psycopg.connect(_dsn(), autocommit=True)
+    conn = psycopg.connect(_dsn(), autocommit=True, **connect_bound(_dsn()))
     try:
         yield conn
     finally:
@@ -3472,7 +3473,7 @@ class LivenessOut(BaseModel):
 
 
 @app.get("/healthz", response_model=LivenessOut)
-def healthz() -> LivenessOut:
+async def healthz() -> LivenessOut:
     """**IS THIS PROCESS UP.** Public, unauthenticated, no session, no
     internals — the founder's ruling (2026-08-14): *"Public `/healthz`
     answers only 'this process is up' (200/503, no internals) — enough for
@@ -3511,6 +3512,10 @@ def healthz() -> LivenessOut:
     **If he wants the 503, the shape he is choosing is that cascade** — say
     so, and it is a one-line change here.
     """
+    # `async`: answered on the event loop, and it does no I/O. As a plain `def`
+    # it needed one of the 40 worker threads, so 40 requests waiting on a silent
+    # database left the checker unanswered: the cascade named above. It
+    # therefore does not say that a worker thread is free either.
     return LivenessOut(status="up")
 
 
