@@ -223,6 +223,14 @@ _CHROMIUM_REMOVE_PROFILE_FRAME = re.compile(
     rf"(?:^|\s)removeProfile\s+\({_CHROMIUM_PATH_PATTERN}\)\s*$"
 )
 _UNKNOWN_REMOVAL_ERROR_NEEDLE = "Chromium profile removal failed (unknown error)."
+_SHORT_CDP_OUTCOMES = {
+    "cdp_deadline_listing_timeout": "cdp_deadline_listing_timeout",
+    "cdp_deadline_attach_pipe_closed": "cdp_deadline_attach_pipe_closed",
+    "cdp_deadline_before_attach": "cdp_deadline_before_attach",
+    "cdp_deadline_wrong_diagnostic": "cdp_deadline_wrong_diagnostic",
+    "cdp_deadline_other_rejection": "cdp_deadline_other_rejection",
+    "Missing expected rejection (expectAttachTimeout).": "cdp_deadline_unexpected_fulfillment",
+}
 _PROMISE_ALL_INDEX = re.compile(r"^\s*(?:at\s+)?async Promise\.all \(index ([0-9]+)\)\s*$")
 _MAX_REPORTED_PROFILE_FAILURES = 16
 
@@ -413,6 +421,9 @@ def _parse_profile_tap(stdout):
                 return None
             j = i + 2
             fields = {}
+            seen_keys = set()
+            ambiguous = False
+            short_outcome = None
             stack_lines = ()
             current_stack = None
             stop_metadata = False
@@ -451,12 +462,16 @@ def _parse_profile_tap(stdout):
                     if not sep:
                         return None
                     val = rest.strip()
+                    if key in seen_keys or key in ("actual", "expected"):
+                        ambiguous = True
+                    seen_keys.add(key)
                     if key in ("expected", "actual"):
                         stop_metadata = True
                         in_operand_fields = True
                         if _TAP_BLOCK_SCALAR.match(val):
                             in_block_scalar = True
                     elif key == "operator":
+                        fields["operator"] = _unquote_tap_scalar(val)
                         stop_metadata = True
                         in_operand_fields = False
                         stack_lines = ()
@@ -478,6 +493,7 @@ def _parse_profile_tap(stdout):
                                 in_outer_error_block = True
                         elif not stop_metadata and key == "error":
                             err_text = _unquote_tap_text(val)
+                            short_outcome = _SHORT_CDP_OUTCOMES.get(err_text)
                             if err_text and _UNKNOWN_REMOVAL_ERROR_NEEDLE in err_text:
                                 outer_error_is_unknown_removal = True
                         elif not stop_metadata and key in ("type", "failureType", "code", "name") and key not in fields:
@@ -490,6 +506,13 @@ def _parse_profile_tap(stdout):
             node_type = fields.get("type")
             if node_type not in ("test", "suite"):
                 return None
+            # Node's subprocess reporter omits the operator for a missing rejection
+            # with a function validator. Only its exact, named message qualifies.
+            if ambiguous or not (
+                fields.get("operator") == "rejects"
+                or (short_outcome == "cdp_deadline_unexpected_fulfillment" and "operator" not in fields)
+            ):
+                short_outcome = None
             records.append((
                 path,
                 node_type,
@@ -500,6 +523,7 @@ def _parse_profile_tap(stdout):
                 stack_lines,
                 fields.get("location"),
                 outer_error_is_unknown_removal,
+                short_outcome,
             ))
             i = j + 1
             continue
@@ -573,7 +597,9 @@ def _classify_profile_tap_failure(stdout, returncode):
 
     diagnostics = []
     seen = set()
-    for path, _node_type, _is_ok, failure_type, code, name, stack_lines, location, outer_error_is_unknown_removal in primaries:
+    for record in primaries:
+        (path, node_type, _is_ok, failure_type, code, name, stack_lines, location,
+         outer_error_is_unknown_removal, short_outcome) = record
         case_id = _PROFILE_SUBTEST_IDS.get(path)
         if case_id is None:
             triple = ("unclassified", "unclassified", "unclassified")
@@ -586,6 +612,12 @@ def _classify_profile_tap_failure(stdout, returncode):
                 location,
                 outer_error_is_unknown_removal=outer_error_is_unknown_removal,
             )
+            if (
+                node_type == "test" and case_id == "in_process_cdp_command_deadline"
+                and category == "assertion_failure" and name == "AssertionError"
+                and assertion_id == "cdp_deadline_exceeded_rejects" and short_outcome
+            ):
+                assertion_id = short_outcome
             triple = (case_id, category, assertion_id)
         if triple not in seen:
             seen.add(triple)
@@ -866,10 +898,18 @@ class ProfileFailureDiagnosticClassification(unittest.TestCase):
             (f"Promise.reject(new BrowserDiagnostic('{listing} (unclassified startup failure).'))",
              "cdp_deadline_listing_timeout"),
             (f"Promise.reject(new BrowserDiagnostic('{listing}{closed}'))", "cdp_deadline_listing_timeout"),
+            ("Promise.reject(new BrowserDiagnostic('Chromium first reply did not identify a target.'))",
+             "cdp_deadline_before_attach"),
+            ("Promise.reject(new BrowserDiagnostic('Chromium startup failed at Target.getTargets (exit 23): "
+             "unclassified startup failure.'))", "cdp_deadline_before_attach"),
+            ("Promise.reject(new BrowserDiagnostic('Chromium startup failed at Target.attachToTarget (exit 23): "
+             "unclassified startup failure.'))", "cdp_deadline_wrong_diagnostic"),
             (f"Promise.reject(new BrowserDiagnostic('{attach}{closed}'))", "cdp_deadline_attach_pipe_closed"),
             (f"Promise.reject(new BrowserDiagnostic('{listing}. FICTIONAL_RAW'))", "cdp_deadline_wrong_diagnostic"),
             (f"Promise.reject(new Error('{attach}.'))", "cdp_deadline_other_rejection"),
             ("Promise.reject(undefined)", "cdp_deadline_other_rejection"),
+            ("Promise.reject(Object.defineProperty(new BrowserDiagnostic(), 'message', "
+             "{ get() { throw new Error('FICTIONAL_RAW') } }))", "cdp_deadline_other_rejection"),
             ("Promise.resolve('FICTIONAL_RAW')", "cdp_deadline_unexpected_fulfillment"),
         )
         with tempfile.TemporaryDirectory(prefix="libration-short-cdp-") as directory:
@@ -891,6 +931,41 @@ class ProfileFailureDiagnosticClassification(unittest.TestCase):
                     wanted = (("in_process_cdp_command_deadline", "assertion_failure", expected),) if expected else ()
                     self.assertEqual(_classify_profile_tap_failure(tap, result.returncode), wanted)
                     self.assertFalse(b"FICTIONAL_RAW" in result.stdout + result.stderr)
+                    if expected:
+                        case = BrowserLaunchDiagnostics("test_chromium_profile_cleanup")
+                        case._node = "node"
+                        stream = io.StringIO()
+                        with mock.patch.object(subprocess, "run", return_value=result):
+                            run = unittest.TextTestRunner(stream=stream).run(case)
+                        self.assertFalse(run.wasSuccessful())
+                        self.assertTrue(f"assertion='{expected}'" in stream.getvalue())
+                        self.assertFalse("FICTIONAL_RAW" in stream.getvalue())
+
+    def test_short_cdp_outcome_requires_the_outer_rejects_assertion_on_the_short_leg(self):
+        title = "command deadline accommodates slow CDP replies when budgeted and fails fast when exceeded"
+        marker = "cdp_deadline_listing_timeout"
+        short = "cdp_deadline_exceeded_rejects"
+        frames = ("async Promise.all (index 1)", "web/src/a11y.profile.test.mjs:501:9")
+        for stack, outer, extra, expected in (
+            (frames, True, "operator: 'rejects'", marker),
+            (frames, True, "", short),
+            (frames, False, "operator: 'rejects'", short),
+            (frames, True, "operator: 'ifError'", short),
+            (frames, True, "actual: 'fictional'\noperator: 'rejects'", short),
+            (frames, True, "error: 'duplicate'\noperator: 'rejects'", short),
+            (frames, True, "operator: 'rejects'\noperator: 'rejects'", short),
+            (("async Promise.all (index 0)", frames[1]), True, "operator: 'rejects'", "cdp_deadline_budgeted_run"),
+            ((frames[1],), True, "operator: 'rejects'", "unclassified"),
+            (("web/src/a11y.profile.test.mjs:509:12",), True, "operator: 'rejects'", "cdp_deadline_slow_ok_result"),
+        ):
+            with self.subTest(expected=expected, extra=extra):
+                tap = _synthetic_profile_tap(title, stack_frames=stack, extra_yaml=extra, error_block=marker)
+                if outer:
+                    tap = tap.replace(f"error: |-\n{' ' * 16}{marker}", f"error: '{marker}'")
+                self.assertEqual(
+                    _classify_profile_tap_failure(tap, 1),
+                    (("in_process_cdp_command_deadline", "assertion_failure", expected),),
+                )
 
     def test_allowlist_uses_unique_safe_ascii_identifiers(self):
         self.assertEqual(len(_PROFILE_SUBTEST_IDS), 56)
