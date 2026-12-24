@@ -85,6 +85,17 @@ button {
   font-weight: 700;
   cursor: pointer;
 }
+/* Keep the inactive edge inside the button, clear of the outer focus ring. */
+@media screen {
+  .report-form > button:disabled,
+  #contest-why + button:disabled {
+    background: var(--lb-surface);
+    color: var(--lb-text);
+    outline: 2px dashed var(--lb-text-dim);
+    outline-offset: -2px;
+    cursor: default;
+  }
+}
 .safety-line {
   background: var(--lb-danger-bg);
   border: 1px solid var(--lb-danger);
