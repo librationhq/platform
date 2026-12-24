@@ -204,6 +204,7 @@ from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from packages.spine.api import oidc
+from packages.spine.api.connect_bound import connect_bound
 from packages.spine.reasons import (
     has_visible_character,
     is_visible_single_line,
@@ -290,7 +291,7 @@ def _env_tenant_id() -> str:
 @contextmanager
 def _conn():
     tenant_id = _env_tenant_id()
-    conn = psycopg.connect(_dsn(), autocommit=True)
+    conn = psycopg.connect(_dsn(), autocommit=True, **connect_bound(_dsn()))
     try:
         # The session tenant, set once for every operator read (the console_api
         # precedent). ~~"spine.operators is FORCE-RLS: with app.tenant_id
