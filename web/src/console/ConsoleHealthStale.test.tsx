@@ -2400,7 +2400,11 @@ describe('ConsoleHealth Refresh focus ownership', () => {
     expect(document.activeElement).toBe(other)
   })
 
-  it.each(['reopen', 'replace the reader'])('does not pass a pending Refresh to a later read when we %s', async (action) => {
+  it.each([
+    ['reopen', 403],
+    ['replace the reader', 403],
+    ['replace the reader', 200],
+  ] as const)('does not pass a pending Refresh to a later read when we %s (HTTP %i)', async (action, status) => {
     const refreshReply = deferred<Response>()
     const laterReply = deferred<Response>()
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
@@ -2428,12 +2432,17 @@ describe('ConsoleHealth Refresh focus ownership', () => {
     }
     expect(fetchSpy).toHaveBeenCalledTimes(3)
     const before = document.activeElement
-    await act(async () => { laterReply.resolve(json({ detail: 'later refusal' }, 403)) })
-    expect(container.querySelector('p.escrefused')?.textContent).toContain('later refusal')
-    expect(document.activeElement).toBe(before)
+    const later = status === 200 ? json(HEALTH_OK) : json({ detail: 'later refusal' }, 403)
+    function checkLaterRead() {
+      expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Refresh' }).disabled).toBe(false)
+      expect(container.textContent).toContain(status === 200 ? 'reachable' : 'later refusal')
+      expect(container.textContent).not.toContain('Console health refreshed.')
+      expect(document.activeElement).toBe(before)
+    }
+    await act(async () => { laterReply.resolve(later) })
+    checkLaterRead()
     await act(async () => { refreshReply.resolve(json({ detail: 'stale refusal' }, 500)) })
-    expect(container.querySelector('p.escrefused')?.textContent).toContain('later refusal')
-    expect(document.activeElement).toBe(before)
+    checkLaterRead()
   })
 })
 
