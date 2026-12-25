@@ -66,12 +66,6 @@ BURST_COUNTS = {"total_runs": 7, "low_confidence_runs": 4, "abstained_runs": 2,
                 "collapsed_runs": 5, "min_confidence_observed": 0.1}
 
 
-def _nodes(plan: dict):
-    yield plan
-    for child in plan.get("Plans", ()):
-        yield from _nodes(child)
-
-
 class AiRunsReadIndexesPgTest(unittest.TestCase):
 
     @classmethod
@@ -146,37 +140,14 @@ class AiRunsReadIndexesPgTest(unittest.TestCase):
             ("spine_app", False, False))
         return conn
 
-    def _planned(self, relation: str, read):
-        """Run `read`; return its answer and, for the one statement it sent that
-        names `relation`, the role it ran as, how it scanned ai_runs, how many
-        of its rows it visited, and the indexes it used."""
-        seen = []
-        real = psycopg.Cursor.execute
-
-        def execute(cur, query, params=None, **kw):
-            if isinstance(query, str) and f"FROM {relation}" in query:
-                probe = cur.connection.cursor()
-                real(probe, "SELECT current_user::text")
-                role = probe.fetchone()[0]
-                real(probe, "EXPLAIN (ANALYZE, TIMING OFF, FORMAT JSON) " + query, params)
-                seen.append((role, probe.fetchone()[0][0]["Plan"]))
-            return real(cur, query, params, **kw)
-
-        with mock.patch.object(psycopg.Cursor, "execute", execute):
-            answer = read()
-        self.assertEqual(len(seen), 1, f"expected one read of {relation}")
-        role, plan = seen[0]
-        nodes = list(_nodes(plan))
-        over = [n for n in nodes if n.get("Relation Name") == "ai_runs"]
-        self.assertTrue(over, "the plan never reaches spine.ai_runs")
-        visited = sum((n["Actual Rows"] + n.get("Rows Removed by Filter", 0))
-                      * n["Actual Loops"] for n in over)
-        return (answer, role, [n["Node Type"] for n in over], visited,
-                {n["Index Name"] for n in nodes if "Index Name" in n})
-
     def _reads(self):
-        """{name: (answer, role, scans of ai_runs, rows visited, indexes used)}"""
+        """{name: (answer, role, scans of ai_runs, rows visited, pages, indexes used)}"""
         conn = self._app()
+
+        def one(relation, read):
+            answer, seen = db_util.planned(read, relation, "ai_runs")
+            self.assertEqual(len(seen), 1, f"expected one read of {relation}")
+            return answer, *seen[0]
 
         def detector():
             out = sweep_harm_risk_pages(conn, tenant_id=A, now=NOW)
@@ -197,10 +168,10 @@ class AiRunsReadIndexesPgTest(unittest.TestCase):
             return got.json()
 
         return {
-            "detector": self._planned("spine.ai_runs", detector),
-            "spend": self._planned("spine.ai_runs",
-                                   lambda: month_spend(conn, tenant_id=A, now=NOW)),
-            "evidence": self._planned("console.card_evidence", evidence),
+            "detector": one("spine.ai_runs", detector),
+            "spend": one("spine.ai_runs",
+                         lambda: month_spend(conn, tenant_id=A, now=NOW)),
+            "evidence": one("console.card_evidence", evidence),
         }
 
     def _month_total(self) -> Decimal:
@@ -229,7 +200,7 @@ class AiRunsReadIndexesPgTest(unittest.TestCase):
         indexed = self._reads()
         for name, (role, index) in uses.items():
             with self.subTest(read=name):
-                _, ran_as, scans, _, used = indexed[name]
+                _, ran_as, scans, _, _, used = indexed[name]
                 self.assertEqual(ran_as, role)
                 self.assertNotIn("Seq Scan", scans,
                                  f"{name} reads every run ever written: {scans}")
