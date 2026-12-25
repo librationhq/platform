@@ -25,7 +25,7 @@ from packages.spine.api.connect_bound import SEND_SECONDS, connect_wait
 from packages.spine.tests import db_util
 
 BOUND = 110             # a failure bound, under psycopg's 130 s
-REPORTER, STOPPER = "+15555550142", "+15555550143"
+REPORTER, STOPPER = "+12015550142", "+12015550143"
 
 
 def _pass_through(near):

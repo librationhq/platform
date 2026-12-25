@@ -126,7 +126,7 @@ class HungDatabase(unittest.TestCase):
         sent = {
             "report": ("POST", "/api/reports", json.dumps({"content_text": "A fictional lamp is out."})),
             "appeal": ("POST", "/api/reports", json.dumps(
-                {"content_text": "A fictional lamp is still out.", "reporter_ref": "fictional@example.test",
+                {"content_text": "A fictional lamp is still out.", "reporter_ref": "fictional@example.edu",
                  "appeal": {"where": "Fictional hall"}})),
             "contest": ("POST", f"/r/{receipt}", "why=The+lamp+is+still+out", form),
             "answer": ("POST", f"/n/{REPORT}/yes", "", form),
@@ -137,7 +137,7 @@ class HungDatabase(unittest.TestCase):
 
         def text(words, **ids):
             return ("POST", "/webhooks/sms/inbound",
-                    json.dumps({"from_number": "+15555550142", "body": words, **ids}))
+                    json.dumps({"from_number": "+12015550142", "body": words, **ids}))
         unwatched = {
             "text": text("A fictional lamp is out."),
             "text, identified": text("A fictional lamp is out.", carrier_message_id="fictional-1"),
