@@ -231,6 +231,14 @@ class AssetDeliveryTest(unittest.TestCase):
         status, _, body = self.wire(f"/assets/{JS}")
         self.assertEqual((status, gzip.decompress(body)), (200, FILES[JS].encode()))
 
+    def test_a_file_that_cannot_be_read_for_its_gzip_form_is_answered_as_it_always_was(self):
+        """It was there when `StaticFiles` looked, and gone a moment later (a deploy into a live folder)."""
+        with mock.patch.object(asset_delivery, "open", create=True, side_effect=FileNotFoundError):
+            for method, want in (("GET", FILES[JS].encode()), ("HEAD", b"")):
+                status, headers, body = self.wire(f"/assets/{JS}", method)
+                self.assertEqual((status, headers.get("content-encoding"), body), (200, None, want))
+                self.assertEqual(int(headers["content-length"]), len(FILES[JS]))
+
     def test_a_file_replaced_with_the_same_size_and_time_is_new_in_both_forms(self):
         """`cp -p`, `rsync -t` and a build with fixed times keep the time; a corrected number keeps the size."""
         file = self.dist / "assets" / PLAIN
