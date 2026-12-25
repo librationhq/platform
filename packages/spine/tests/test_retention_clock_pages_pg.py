@@ -255,6 +255,9 @@ class RetentionClockPagesPg(unittest.TestCase):
         self.assertEqual(self._q(
             "SELECT count(*) FROM spine.event_staging WHERE created_at > %s "
             "AND literal = 'access.member_view'", (before,))[0][0], 1)
+        # The record of every later look names the card of a hold that still stands.
+        lifted = self.client.post(f"{URL}/legal-holds/{r.json()['hold_id']}/lift", json={"reason": "Matter ended"})
+        self.assertEqual(lifted.status_code, 200, lifted.text)
 
 
 if __name__ == "__main__":
