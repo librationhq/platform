@@ -321,7 +321,7 @@ from packages.spine.store.anchor import (_validate_ca_pem, checkpoint_card,
                                          checkpoint_digest, local_tsa_signer,
                                          make_query, verify_reply,
                                          verify_token)
-from packages.spine.store.fold import fold_staging
+from packages.spine.store.fold import FoldStopped, fold_staging
 from packages.spine.store.merkle import leaf_hash, merkle_root
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.triage.handoff import sweep
@@ -2529,6 +2529,11 @@ def _seal(conn, *, tenant_id: str, sign,
     is `sign`'s own when the refusal is a plain `ValueError` (worded here,
     fixed); otherwise it is the class alone, as at the boot: never
     openssl's argv (the authority's directory), never a driver's DETAIL.
+    A FOLD THAT STOPPED (`FoldStopped`: the database refused an event that is
+    not at fault) is told the same way: what did fold is anchored, and the
+    sentence names the staged event that waits. On a living connection it
+    never ends the beat, whatever its cause: the same event may stop every
+    fold, and the organs after this one would never run.
 
     **THEN THE TENANT'S HEAD**: after
     the cards, `checkpoint_tenant` signs one checkpoint over the whole chain
@@ -2577,9 +2582,16 @@ def _seal(conn, *, tenant_id: str, sign,
     _require_optional_callable(sign, name="sign")
     trusted_ca_pem = _require_trusted_ca_pem(
         trusted_ca_pem, required=False, caller="_seal")
-    report = {**fold_staging(conn, tenant_id=tenant_id), "anchored": 0,
+    stopped = None
+    try:
+        folded = fold_staging(conn, tenant_id=tenant_id)
+    except FoldStopped as exc:
+        folded, stopped = exc.report, str(exc)
+    report = {**folded, "anchored": 0,
               "anchoring": "on" if sign is not None else "unconfigured"}
     if sign is None:
+        if stopped:
+            raise _Partial(report, stopped)
         return report
     # ponytail: stops at the first refusal. Every refusal measured is the
     # authority's, and each later card would meet it too (one openssl each);
@@ -2596,8 +2608,12 @@ def _seal(conn, *, tenant_id: str, sign,
     except Exception as exc:  # noqa: BLE001 — what moved is still reported
         if _is_fatal_world(conn, exc):
             raise
-        raise _Partial(report, f"ValueError: {exc}" if type(exc) is ValueError
-                       else type(exc).__name__) from exc
+        said = (f"ValueError: {exc}" if type(exc) is ValueError
+                else type(exc).__name__)
+        raise _Partial(report, f"{stopped}; {said}" if stopped
+                       else said) from exc
+    if stopped:
+        raise _Partial(report, stopped)
     return report
 
 
